@@ -192,7 +192,7 @@ const TRIM_DB := {
 	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
-	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
+	"verb_fail_select": -12.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -12.0,
 	"verb_fail_roll": -18.0,
 	"active_scrap_rocket": -8.0,
 	"active_cutting_torch": -10.0, "active_cutting_torch_heat": -14.0,
@@ -1156,13 +1156,13 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _fm(0.2, _hz(67), 2.0, 2.0, 18.0, -3.0)
 		"verb_fail_interact":
 			return _mix([[_tone(0.09, 520.0, 330.0, "sine", 32.0), 0, 1.0], [_noise(0.01, 2500.0, 2000.0, 300.0), 0, 0.4]])
-		"verb_fail_select":
-			return _mix([[_tone(0.05, 300.0, 260.0, "square_dark", 45.0), 0, 1.0], [_noise(0.01, 1800.0, 1200.0, 250.0), 0, 0.3]])
+		# A tool that is not ready, whichever it is: a latch is tried and falls back, two dull knocks, the second lower.
+		"verb_fail_select", "verb_fail_active":
+			return _mix([[_tone(0.06, 330.0, 270.0, "square_dark", 38.0), 0, 0.9], [_noise(0.012, 2600.0, 1400.0, 220.0), 0, 0.5],
+				[_tone(0.10, 190.0, 130.0, "square_dark", 26.0), Synth.seconds(0.085), 1.0], [_noise(0.02, 900.0, 500.0, 120.0), Synth.seconds(0.085), 0.6]])
 		"verb_fail_roll":
 			return _mix([[_noise(0.06, 700.0, 300.0, 45.0), 0, 1.0], [_tone(0.07, 95.0, 70.0, "sine", 38.0), 0, 0.8],
 				[_noise(0.012, 3200.0, 2400.0, 280.0), Synth.seconds(0.05), 0.35], [_noise(0.012, 2800.0, 2000.0, 280.0), Synth.seconds(0.11), 0.25]])
-		"verb_fail_active":
-			return _mix([[_fm(0.12, _hz(67), 1.5, 2.0, 24.0, -2.0), 0, 1.0], [_noise(0.05, 900.0, 600.0, 40.0), 0, 0.3]])
 		"active_scrap_rocket":
 			return _mix([[_noise(0.16, 2400.0, 5200.0, 14.0, 0.004), 0, 0.7], [_tone(0.09, 120.0, 60.0, "sine", 30.0), 0, 0.8],
 				[_tone(0.34, 900.0, 2600.0, "sine", 6.0), Synth.seconds(0.06), 0.35], [_noise(0.3, 1200.0, 3600.0, 8.0, 0.02), Synth.seconds(0.06), 0.4]])

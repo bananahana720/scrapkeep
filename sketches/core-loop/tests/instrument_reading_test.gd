@@ -30,6 +30,7 @@ func _init() -> void:
 	_camp_changes_the_glass()
 	_a_key_when_it_is_news()
 	_a_card_keeps_its_number()
+	_a_dark_tool_answers_a_press()
 	_one_source_for_both_tubes()
 	_the_dial_tells_the_truth()
 	_wheels_roll()
@@ -62,6 +63,39 @@ func _a_card_keeps_its_number() -> void:
 	for row in [["key_1", "1"], ["key_3", "3"], ["key_lmb", ""], ["key_f", ""], ["key_shift", ""], ["", ""]]:
 		tool.plate = row[0]
 		check(ToolFace.number(tool) == row[1], "a card taken with '%s' is printed '%s'" % row)
+
+
+# Pressed while it is dark, a tool comes to the ball with the time it still needs. Nobody else does, and it goes again.
+func _a_dark_tool_answers_a_press() -> void:
+	for hz: int in [60, 90, 120]:
+		for slot: String in ["special", "line", "active"]:
+			var reading := Reading.new()
+			var told := func(cooling: float) -> void:
+				_tell(reading, ["weapon", "special", "line", "active"].map(func(one): return _entry(one, "cooling" if one == slot and cooling > 0.0 else "ready", cooling if one == slot else 0.0)))
+			told.call(0.7)
+			for i in hz * 8:
+				reading.step(1.0 / hz, true)
+			check(reading.focus_there < 0.02, "dark and not pressed, %s stays away at %d Hz" % [slot, hz])
+			var tool: Reading.Tool = reading.tools.filter(func(one): return one.slot == slot)[0]
+			tool.no = 1.0
+			reading.step(1.0 / hz, true)
+			tool.no = 0.0
+			for i in hz / 4:
+				reading.step(1.0 / hz, true)
+			check(reading.focus == tool and reading.focus_there > 0.9 and tool.denied > 0.0, "pressed dark, %s stands at the ball at %d Hz" % [slot, hz])
+			check(absf(ToolFace.level(tool) - 0.3) < 0.01, "with the time it still needs at %d Hz: %.2f" % [hz, ToolFace.level(tool)])
+			for i in roundi(hz * (Reading.DENIED_S + 1.5)):
+				reading.step(1.0 / hz, true)
+			check(tool.denied == 0.0 and reading.focus_there < 0.05, "then %s goes at %d Hz" % [slot, hz])
+			tool.no = 1.0
+			reading.step(1.0 / hz, true)
+			tool.no = 0.0
+			told.call(0.0)
+			reading.step(1.0 / hz, true)
+			check(tool.denied == 0.0 and tool.is_lit(), "ready meanwhile, %s drops the ring at %d Hz" % [slot, hz])
+			tool.no = 1.0
+			reading.step(1.0 / hz, true)
+			check(tool.denied == 0.0, "a lit tool that is refused shows no waiting at %d Hz" % hz)
 
 
 func _needle_swings_alike() -> void:

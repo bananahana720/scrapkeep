@@ -40,6 +40,8 @@ var _keys := ToolFace.Layer.new(_draw_key)
 var _reading: Reading
 var _lamps_as := -1
 var _key_as := []
+# The shake of a tool that says no, on top of its place.
+var _no_way := Vector2.ZERO
 
 
 func _init() -> void:
@@ -130,7 +132,7 @@ func _process(_delta: float) -> void:
 # picked tool stays in hand. It follows the ball by its place alone and is drawn anew only when it looks different.
 func _step_key(reading: Reading) -> void:
 	var tool := reading.focus
-	_keys.visible = _tube.visible and tool != null and (tool.key >= 0.02 or tool.left > 0.0)
+	_keys.visible = _tube.visible and tool != null and (tool.key >= 0.02 or tool.left > 0.0 or tool.denied > 0.0)
 	if not _keys.visible:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -140,9 +142,11 @@ func _step_key(reading: Reading) -> void:
 	var foot := _foot(cam)
 	_keys.visible = not cam.is_position_behind(foot)
 	_keys.position = cam.unproject_position(foot)
+	_no_way = ToolFace.jolt(tool) if tool.denied > 0.0 and not reading.reduced else Vector2.ZERO
+	_keys.position += _no_way
 	# It comes and goes with its tool.
 	_keys.modulate.a = reading.focus_there
-	var now := [tool.plate, snappedf(tool.key, 0.02), snappedf(tool.called, 0.02), snappedf(tool.left, 0.03), Kit.tint()]
+	var now := [tool.plate, snappedf(tool.key, 0.02), snappedf(tool.called, 0.02), snappedf(tool.left, 0.03), Kit.tint(), tool.denied > 0.0, snappedf(ToolFace.level(tool), 0.01)]
 	if now != _key_as:
 		_key_as = now
 		_keys.queue_redraw()
@@ -157,7 +161,7 @@ func key_drift() -> float:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not _keys.is_visible_in_tree() or not _mount.is_inside_tree():
 		return 0.0
-	return _keys.position.distance_to(cam.unproject_position(_foot(cam)))
+	return (_keys.position - _no_way).distance_to(cam.unproject_position(_foot(cam)))
 
 
 # The ring lies down on a wall the ball rides, the cards stay upright beside it: the full end of the lamps is always the
@@ -247,6 +251,9 @@ func _draw_key(on: CanvasItem) -> void:
 	if _reading == null or _reading.focus == null:
 		return
 	var tool := _reading.focus
+	if tool.denied > 0.0:
+		ToolFace.wait_ring(on, tool, Vector2(0.0, 18.0))
+		return
 	if tool.left > 0.0:
 		ToolFace.fuse(on, Vector2(0.0, -4.0), Vector2(78.0, 14.0), tool.left)
 	ToolFace.key_plate(on, tool, Vector2(0.0, 24.0 if tool.left > 0.0 else 0.0))

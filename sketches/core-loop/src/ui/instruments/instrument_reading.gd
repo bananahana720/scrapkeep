@@ -20,6 +20,8 @@ const CALL := 16.0
 const WARM_UP_S := 1.5
 # How long a tool that has just changed is the one of the moment, and how long the dash stays awake.
 const SAID_S := 2.4
+# How long a dark tool that was pressed stands at the ball with the time it still needs.
+const DENIED_S := 1.4
 const AWAKE_S := 3.0
 # A tool that was away for less than this is no news when it is back: a gun between two shots.
 const AWAY_S := 2.0
@@ -54,6 +56,8 @@ class Tool extends RefCounted:
 	# How much is left of the time it stays picked, 0 for a tool that stays until another is taken.
 	var left := 0.0
 	var no := 0.0
+	# Seconds left in which it answers a press that came too early.
+	var denied := 0.0
 	var pulse := 0.0
 	# What its key does now, "" for the picture it came with.
 	var picture := ""
@@ -288,7 +292,7 @@ func step_tools(delta: float, may_fit: bool) -> void:
 		var rate := WARM if want > tool.glow else COOL
 		tool.glow = want + (tool.glow - want) * exp(-rate * delta)
 		if absf(tool.glow - want) > 0.02 or tool.fit < 1.0 and tool.fit > 0.0 or tool.fit >= SEATED and tool.warm < 1.0 \
-				or absf(tool.called - roundf(tool.called)) > 0.02 or absf(tool.back - roundf(tool.back)) > 0.02 or tool.no > 0.0 or tool.pulse > 0.0:
+				or absf(tool.called - roundf(tool.called)) > 0.02 or absf(tool.back - roundf(tool.back)) > 0.02 or tool.no > 0.0 or tool.pulse > 0.0 or tool.denied > 0.0:
 			lively = true
 		_listen(tool, delta)
 	_choose(delta)
@@ -313,6 +317,8 @@ func _listen(tool: Tool, delta: float) -> void:
 	else:
 		tool.gone_for += delta
 	tool.stirred += delta
+	# To be had again, it says so itself.
+	tool.denied = 0.0 if tool.is_lit() else DENIED_S if tool.no > 0.5 else maxf(0.0, tool.denied - delta)
 	var now := [tool.picture, tool.state, tool.picked, int(tool.entry.get("charges", 0))]
 	if not tool._was.is_empty() and tool.warm >= 1.0:
 		if now != tool._was and now[0] == tool._was[0] or tool.no > 0.5 or tool.state == WORKING:
@@ -328,6 +334,12 @@ func _choose(delta: float) -> void:
 		if tool.slot == asked:
 			best = tool
 			break
+		# A press on a dark tool is answered where the player looks, before anything else is said there.
+		if tool.denied > 0.0 and asked == "" and (best == null or tool.denied > best.denied):
+			best = tool
+			continue
+		if best != null and best.denied > 0.0:
+			continue
 		# A spent tool does not come to the ball. One that is spent while it stands there goes dark there.
 		if asked == "" and tool.fit >= SEATED and tool.said < SAID_S and (tool.is_lit() or tool == focus) and (best == null or tool.said < best.said):
 			best = tool

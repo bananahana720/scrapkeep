@@ -9,6 +9,7 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EYES := ["special", "movement", "smash", "ultimate"]
 const BARS := 6
 # The signs, as shares of the instrument they stand in. They are read at arm's length at 1280 x 720.
@@ -16,6 +17,7 @@ const TUBE_SIGN := 0.68
 const EYE_SIGN := 0.38
 const EYE_HUB := 0.215
 const FUSE_CELLS := 3
+const WAIT_RING := 26.0
 const FUSE_GAP := 4.0
 
 static var _add: CanvasItemMaterial
@@ -220,6 +222,24 @@ static func cradle(on: CanvasItem, tool: Reading.Tool, box: Rect2) -> void:
 
 
 # How long the picked tool stays in hand: a cell for every second, and they go out one after the other.
+# The answer to a press that came too early: a ring round the tool's key that closes as the tool fills. Whole, it is ready.
+static func wait_ring(on: CanvasItem, tool: Reading.Tool, mid: Vector2) -> void:
+	on.draw_circle(mid, WAIT_RING + 6.0, Kit.PRINT_DARK, true, -1.0, true)
+	on.draw_arc(mid, WAIT_RING, 0.0, TAU, 48, Color(Kit.PRINT_CREAM, 0.22), 6.0, true)
+	var share := clampf(level(tool), 0.0, 1.0)
+	if share > 0.01:
+		on.draw_arc(mid, WAIT_RING, -TAU * 0.25, TAU * (share - 0.25), 48, Kit.PHOSPHOR, 6.0, true)
+	if tool.plate == "" or Keycap.is_mouse(tool.plate):
+		return
+	var said := Keycap.label(tool.plate)
+	var font := UiFonts.bold()
+	var fs := Keycap.font_size(30.0)
+	if UiFonts.width(said, fs) > WAIT_RING * 1.6:
+		fs = maxi(UiTokens.CAPTION, int(fs * WAIT_RING * 1.6 / UiFonts.width(said, fs)))
+	on.draw_string(font, mid + Vector2(-UiFonts.width(said, fs) * 0.5, (font.get_ascent(fs) - font.get_descent(fs)) * 0.5), said,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Kit.PRINT_CREAM, 0.75))
+
+
 static func fuse(on: CanvasItem, mid: Vector2, room: Vector2, left: float) -> void:
 	var from := mid - room * 0.5
 	on.draw_rect(Rect2(from, room).grow(3.0), Kit.PRINT_DARK)
