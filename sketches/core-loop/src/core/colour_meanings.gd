@@ -98,8 +98,10 @@ const KNOWN := [
 		"why": "amber is scrap and world rewards, the near miss, the kill-chain top rung and Kest"},
 	{"path": "res://src/presentation/fx_library.gd", "colour": "AMBER", "kind": "overload",
 		"why": "the stun halo is amber"},
-	{"path": "res://src/combat/projectile.gd", "colour": "AMBER", "kind": "overload",
-		"why": "a batted shell is amber"},
+	{"path": "res://src/combat/lobber.gd", "colour": "ARC", "kind": "ruled",
+		"why": "the sparks where a shell the player sent back comes down: the shell is the player's now"},
+	{"path": "res://src/combat/dispatcher.gd", "colour": "ARC", "kind": "ruled",
+		"why": "a pod the player sent back: it is the player's now"},
 	{"path": "res://src/combat/actives/silo_battery.gd", "colour": "AMBER", "kind": "overload",
 		"why": "the silo ring is amber drawn with the hostile threat code at hostile priority"},
 ]

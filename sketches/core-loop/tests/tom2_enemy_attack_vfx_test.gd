@@ -101,8 +101,8 @@ func _check_projectile() -> void:
 	var after_body := shell.get_surface_override_material(0) as StandardMaterial3D
 	var after_band := shell.get_surface_override_material(1) as StandardMaterial3D
 	var after_trail := trail.material_override as StandardMaterial3D
-	_t.check("returned mortar transforms to AMBER/SAND palette",
-		after_body != null and after_band != null and after_body.albedo_color.is_equal_approx(Palette.AMBER) and after_band.albedo_color.is_equal_approx(Palette.SAND))
+	_t.check("returned mortar transforms to ARC/SAND palette",
+		after_body != null and after_band != null and after_body.albedo_color.is_equal_approx(Palette.ARC) and after_band.albedo_color.is_equal_approx(Palette.SAND))
 	_t.check("returned trail switches away from hostile material", after_trail != null and after_trail != before_trail)
 	_t.check("projectile balance constants remain invariant",
 		is_equal_approx(Projectile.GRAVITY, 26.0) and is_equal_approx(Projectile.BLAST_RADIUS, 3.6) and is_equal_approx(Projectile.DAMAGE, 12.0) and is_equal_approx(Projectile.RETURN_FLIGHT, 0.9))
@@ -154,8 +154,8 @@ func _check_dispatcher_pod() -> void:
 	Dispatcher.paint_returned_pod(pod)
 	var ret_hull := pod.get_surface_override_material(0) as StandardMaterial3D
 	var ret_band := pod.get_surface_override_material(1) as StandardMaterial3D
-	_t.check("dispatcher returned pod uses AMBER/SAND two-surface materials",
-		ret_hull != null and ret_band != null and ret_hull.albedo_color.is_equal_approx(Palette.AMBER) and ret_band.albedo_color.is_equal_approx(Palette.SAND))
+	_t.check("dispatcher returned pod uses ARC/SAND two-surface materials",
+		ret_hull != null and ret_band != null and ret_hull.albedo_color.is_equal_approx(Palette.ARC) and ret_band.albedo_color.is_equal_approx(Palette.SAND))
 	pod.free()
 	_t.check("dispatcher balance constants remain invariant",
 		is_equal_approx(Dispatcher.HP, 60.0) and is_equal_approx(Dispatcher.POD_RADIUS, 0.55) and is_equal_approx(Dispatcher.FLUSH_DAMAGE, 18.0))

@@ -319,9 +319,9 @@ func _check_projectile() -> void:
 	var back: Node3D = shell.ring
 	var bd: Dictionary = back.descriptor()
 	var back_points: PackedVector3Array = _mark(bd, "trace").get("points", PackedVector3Array())
-	_report("batted shell", back.type == Threat.Type.PROJECTILE and back.color == Palette.AMBER and not back_points.is_empty()
+	_report("batted shell", back.type == Threat.Type.PROJECTILE and back.color == Palette.ARC and not back_points.is_empty()
 			and back_points[back_points.size() - 1].is_equal_approx(back.center),
-		"a batted shell draws its own amber projectile reticle and trace to its new landing %s" % [back.center])
+		"a batted shell draws its own teal projectile reticle and trace to its new landing %s" % [back.center])
 	shell.free()
 
 
