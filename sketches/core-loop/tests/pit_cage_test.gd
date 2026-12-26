@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -28,6 +28,8 @@ const ONWARD := [10.0, 17.0, 23.0, 30.0]
 const READS := 1.5
 const READS_UP_TO := 23.0
 const BASKET_TALL := 3.6
+# How fast somebody goes at the timbers who steers against their drift.
+const RUN_UP := 20.0
 # Half the height of his lamp's housing, and how far under the floor of his cage the top of him is.
 const LAMP_HALF := 2.1
 const HIVE_UNDER := 1.0
@@ -944,6 +946,77 @@ func _fresh_ramp(hz: int) -> void:
 		for i in 2 * hz:
 			await physics_frame
 		t.eq("a slam on the used one counts, and its next is asked for there, %s" % id, [pit.hoist.shares_done(), pit.mark_on.held], [1, used])
+
+
+# However hard the ball comes, one ram takes one timber, the one it met, and the sign stands over those that are left.
+func _one_ram_one(hz: int) -> void:
+	for speed: float in [8.0, 22.0, 45.0]:
+		await _to_the_timbers()
+		for blow in pit.Hoist.PROP_CHIPS:
+			var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad([270.0, 180.0, 97.0][blow]))
+			var stood: Array = _standing()
+			await _strike_timbers(out, 11.0, speed)
+			var id := "ram %d at %.0f m/s, at %d Hz" % [blow + 1, speed, hz]
+			t.eq("one ram takes one timber, %s" % id, [pit.hoist.chips, pit.rig.timbers_left()], [blow + 1, pit.Hoist.PROP_CHIPS - blow - 1])
+			if pit.rig.timbers_left() == 0:
+				break
+			var left: Array = _standing()
+			var gone: Array = stood.filter(func(k: int) -> bool: return not k in left)
+			var toward := func(k: int) -> float: return pit.rig.prop_offset(k).dot(out)
+			t.check("it is the one the ball met, %s" % id, gone.size() == 1 and left.all(func(k: int) -> bool: return toward.call(gone[0]) >= toward.call(k) - 0.1), "%s went, %s stand" % [gone, left])
+			if left.size() == 1:
+				# The ball waits in the open, so the sign has nothing to lead round.
+				for i in hz:
+					player.reset_to(_by_ramp(-24.0, 0.0), Vector3.ZERO)
+					await physics_frame
+				var sign_at = pit.where_now(warden)
+				var timber: Vector3 = pit.rig.global_position + pit.rig.prop_offset(left[0])
+				t.check("the sign stands on the last one, %s" % id, sign_at != null and (sign_at - timber).slide(Vector3.UP).length() < 0.2, str(sign_at))
+
+
+func _standing() -> Array:
+	return range(pit.rig.props.size()).filter(func(k: int) -> bool: return is_instance_valid(pit.rig.props[k]))
+
+
+# Who holds forward and keeps the eye on the sign gets to a timber from every side, also with a drift, and is never led
+# into a foot of the tower.
+func _run_up(hz: int) -> void:
+	for deg in range(0, 360, 30 if hz == 90 else 72):
+		for drift: float in [0.0, 12.0]:
+			await _to_the_timbers()
+			var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(deg + 15.0))
+			var at: Vector3 = pit.rig.global_position + out * 34.0
+			at.y = maxf(pit.rig.ground.height(at.x, at.z), pit.rig.surface(at.x, at.z)) + REST
+			# The sign has come to its place before the ball sets off.
+			for i in hz:
+				player.reset_to(at, Vector3.ZERO)
+				await physics_frame
+			player.reset_to(at, out.cross(Vector3.UP) * drift)
+			player.source.hold = {"move": Vector2(0.0, 1.0)}
+			heard.clear()
+			var met := -1.0
+			var knocks := 0
+			var led := 0
+			var speed := 0.0
+			for i in 12 * hz:
+				var place = pit.where_now(warden)
+				if i % maxi(1, hz / 10) == 0 and place != null and place.is_finite():
+					# As a hand does it: against the drift, not only at the sign.
+					var to: Vector3 = (place - player.shown_position()).slide(Vector3.UP).normalized()
+					game.camera.snap((to * RUN_UP - warden.target.planar_velocity()).normalized() if warden.target.planar_velocity().length() < RUN_UP * 1.2 else to)
+				await physics_frame
+				led += int(pit.where_sign(warden).get("head", "") != "ram")
+				var now: float = warden.target.planar_velocity().length()
+				knocks += int(speed - now > 5.0)
+				speed = now
+				if _heard(["hoist_prop_crack", "hoist_prop_out"]) > 0:
+					met = float(i) / hz
+					break
+			player.source.hold = {}
+			var id := "from %d degrees with %.0f m/s aside, at %d Hz" % [deg + 15, drift, hz]
+			print("RUNUP %s: timber after %.1f s, led for %.1f s, %d hard stops" % [id, met, led / float(hz), knocks])
+			t.check("who follows the sign meets a timber within 7 s, %s" % id, met >= 0.0 and met <= 7.0, "%.1f s" % met)
+			t.eq("and runs into no iron on the way, %s" % id, knocks, 0)
 
 
 # With one piece left the timbers under him carry the sign and its colour before the blow. A slow blow brings him down a

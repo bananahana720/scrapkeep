@@ -154,6 +154,17 @@ const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const SPLINTERS := 9
 # A slam this near the middle of the deck is a blow on the prop: the hole and the planks right round it.
 const PROP_SLAM := HATCH + 3.6
+# The straight ways in to the props, one in so many degrees, looked at from this far out to this near with a ball that has
+# this much more room round it. A ball whose way a foot of the tower or a skip stands in is led to the next free one, so
+# far out, and so many ways into a broad gap at the most.
+const WAY_DEG := 3
+const WAY_FROM := 32.0
+const WAY_TO := 5.0
+const WAY_STEP := 1.5
+const WAY_ROOM := 0.5
+const WAY_AT := Vector2(23.0, 30.0)
+const WAY_IN := 4
+const WAYS_A_STEP := 6
 # The planks jump this far when the prop is hit.
 const JOLT := 0.45
 const JOLT_SECONDS := 0.45
@@ -237,6 +248,8 @@ var _clear: Array[float] = []
 var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
+# How near each way is blocked, INF for a free one. Looked at a few in a step.
+var _ways: Array[float] = []
 var _jolted := INF
 var _ropes: Array[Array] = []
 var _splices: Array[Array] = []
@@ -1461,8 +1474,74 @@ func hole() -> Vector3:
 
 
 # Where the sign stands on the props, at the height of the ball's own blow and clear of the planks.
+# It is over those that still stand, so the last one has it to itself.
 func prop_mark() -> Vector3:
-	return global_position + Vector3.UP * PROP_SIGN
+	var middle := Vector3.ZERO
+	var standing := 0
+	for k in props.size():
+		if props[k] != null and is_instance_valid(props[k]):
+			middle += prop_offset(k)
+			standing += 1
+	return global_position + Vector3.UP * PROP_SIGN + middle / maxi(standing, 1)
+
+
+# Looks at the next few ways in. True once all are known.
+func look_for_ways() -> bool:
+	var all := 360 / WAY_DEG
+	if _ways.size() >= all:
+		return true
+	var space := get_world_3d().direct_space_state
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var round_ball := SphereShape3D.new()
+	round_ball.radius = TOUCH + WAY_ROOM
+	ask.shape = round_ball
+	ask.collision_mask = 1
+	if is_instance_valid(_ball_of):
+		ask.exclude = [_ball_of.body().get_rid()]
+	for k in mini(WAYS_A_STEP, all - _ways.size()):
+		var out := _way_of(_ways.size())
+		var near := INF
+		var r := WAY_FROM
+		while r > WAY_TO:
+			var at := global_position + out * r
+			at.y = maxf(ground.height(at.x, at.z), surface(at.x, at.z)) + round_ball.radius + 0.3
+			ask.transform.origin = at
+			if not space.intersect_shape(ask, 1).is_empty():
+				near = r
+			r -= WAY_STEP
+		_ways.append(near)
+	return false
+
+
+func _way_of(k: int) -> Vector3:
+	return Vector3.BACK.rotated(Vector3.UP, deg_to_rad(k * WAY_DEG))
+
+
+func _way_at(ball: Vector3) -> int:
+	return posmod(roundi(rad_to_deg(atan2(ball.x - global_position.x, ball.z - global_position.z)) / WAY_DEG), 360 / WAY_DEG)
+
+
+# Whether a ball here can go straight at the props.
+func way_is_free(ball: Vector3) -> bool:
+	return _ways.size() < 360 / WAY_DEG or _flat_gap(ball) < _ways[_way_at(ball)]
+
+
+# The next free way from here, to the side it is led to already or to the nearer one: {"side", "at"}, empty when it stands in one.
+func way_to_props(ball: Vector3, was := 0.0) -> Dictionary:
+	if way_is_free(ball):
+		return {}
+	var all := _ways.size()
+	var here := _way_at(ball)
+	for k in range(1, all / 2):
+		for side: float in [1.0, -1.0] if was == 0.0 else [was]:
+			if _ways[posmod(here + int(side) * k, all)] < INF:
+				continue
+			var deep := 0
+			while deep < WAY_IN * 2 and _ways[posmod(here + int(side) * (k + deep + 1), all)] == INF:
+				deep += 1
+			var out := _way_of(posmod(here + int(side) * (k + deep / 2), all)) * clampf(_flat_gap(ball), WAY_AT.x, WAY_AT.y)
+			return {"side": side, "at": global_position + Vector3(out.x, _land_at(out) + TIP_UP, out.z)}
+	return {}
 
 
 # The props are the thing to strike now, in the colour of it.
@@ -1510,8 +1589,8 @@ func show_event(event: Dictionary) -> void:
 # worn, the planks round the hole jump and splinters fly.
 func _wear_props(blows: int) -> void:
 	_jolted = 0.0
-	for k in mini(blows, props.size()):
-		_throw_prop(k)
+	while timbers_left() > Hoist.PROP_CHIPS - blows:
+		_throw_prop(_met_prop())
 	for k in props.size():
 		if is_instance_valid(props[k]):
 			props[k].mesh = _worn[k][mini(blows, _worn[k].size() - 1)]
@@ -1520,6 +1599,19 @@ func _wear_props(blows: int) -> void:
 		var bit := Look.view(Look.box(Vector3(0.14, 1.3, 0.14)), _look.timber(), away * PROP_REACH + Vector3.UP * (2.0 + k % 3))
 		add_child(bit)
 		_let_fly(bit, _last_velocity * 0.4 + away * 6.0 + Vector3.UP * 7.0, away.cross(Vector3.UP) * 6.0)
+
+
+# Of the timbers that stand, the one the ball has met.
+func _met_prop() -> int:
+	var met := -1
+	for k in props.size():
+		if props[k] != null and is_instance_valid(props[k]) and (met < 0 or _off_prop(k) < _off_prop(met)):
+			met = k
+	return met
+
+
+func _off_prop(k: int) -> float:
+	return (_last_ball - global_position - prop_offset(k)).slide(Vector3.UP).length() if _last_ball.is_finite() else float(k)
 
 
 func _throw_prop(k: int) -> void:

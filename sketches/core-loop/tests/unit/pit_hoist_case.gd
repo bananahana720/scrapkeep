@@ -155,6 +155,11 @@ func _phases(t) -> void:
 	fast.lose_chunk(1)
 	_run(fast, 3.0)
 	t.eq("one fast hit takes the whole prop", fast.hit_prop(24.0, HEFT), true)
+	var high := Hoist.new(2)
+	high.from_above = true
+	high.lose_chunk(1)
+	_run(high, 3.0)
+	t.eq("let down from above, three fast hits take three", range(3).map(func(_k: int) -> bool: return high.hit_prop(24.0, HEFT)), [false, false, true])
 
 
 # It calls. Nothing but a ball moves the cage.

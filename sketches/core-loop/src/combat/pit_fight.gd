@@ -144,6 +144,8 @@ const COUNT_JUMP_S := 0.35
 const NO_ORE := 60.0
 # What `hoist_first_step` in the stage's row says when the first step is a ram on the hanging cage and not a slam.
 const RAM_CAGE := "ram_cage"
+# Something has to stand between the ball and the timbers this long before the sign leads round it.
+const BARRED := 0.2
 # On a Warden whose fight wants something else first: no key is shown on him.
 const ONE_SIGN := "one_sign"
 const RAM := "ram"
@@ -197,6 +199,9 @@ var _was_inside := false
 # The side of the held ramp the ball is being led round, 0.0 when its plate is in front of the ball.
 var _round := 0.0
 var _round_of := -1
+# The same for the timbers, and for how long something has stood between them and the ball.
+var _prop_round := 0.0
+var _barred := 0.0
 # The ramp the piece that stands now is to be won on, or -1 for whichever suits the ball.
 var _ramp := -1
 var _since_wrong := INF
@@ -703,6 +708,8 @@ func where_sign(warden) -> Dictionary:
 	var head := "ram" if _wants_ram(warden) or hoist.hanging() else "slam"
 	if _leads_round(warden):
 		head = "round_right" if _round < 0.0 else "round_left"
+	elif hoist.hanging() and _prop_round != 0.0:
+		head = "round_right" if _prop_round < 0.0 else "round_left"
 	var sign := {"head": head, "swell": (LOUDER if _louder() else SIGN_SIZE) * _count_jump()}
 	if hoist.hanging():
 		sign["marks"] = Vector2i(hoist.chips, Hoist.PROP_CHIPS)
@@ -740,7 +747,7 @@ func _leads_round(warden) -> bool:
 
 func targets(warden) -> Array:
 	if hoist.phase == Hoist.Phase.PROP:
-		return [{"what": "prop", "at": rig.prop_mark()}] if hoist.hanging() else []
+		return [{"what": "prop", "at": rig.prop_mark()}] if hoist.hanging() and _prop_round == 0.0 else []
 	if hoist.phase > Hoist.Phase.PROP:
 		return []
 	if not mark_on.at.is_finite() or _leads_round(warden):
@@ -769,7 +776,7 @@ func _goal(warden, delta: float) -> Vector3:
 		return warden.strike_point_at() if hoist.phase < Hoist.Phase.PROP else rig.hole()
 	var at := Vector3.INF
 	if hoist.hanging():
-		at = rig.hole()
+		at = rig.hole() if _prop_round == 0.0 or not mark_on.at.is_finite() else mark_on.at
 	elif out != null and _wants_slam(warden) and not _wants_ram(warden) and mark_on.at.is_finite():
 		at = mark_on.at
 	if not at.is_finite():
@@ -793,7 +800,7 @@ func _hold_mark(warden, delta: float) -> void:
 	if hoist.phase > Hoist.Phase.SWARM:
 		mark_on.drop()
 		if hoist.hanging():
-			mark_on.point_at("prop", rig.prop_mark(), delta)
+			_mark_props(warden, delta)
 		else:
 			mark_on.hide()
 		return
@@ -822,6 +829,19 @@ func _hold_mark(warden, delta: float) -> void:
 			mark_on.point_at("round%d" % mark_on.held, rig.round_mark(mark_on.held, _round), delta)
 		else:
 			mark_on.point_at("skip%d" % mark_on.held, rig.plate_mark(mark_on.held), delta)
+
+
+# On the timbers that stand, or beside the foot of the tower that is in the way of them.
+func _mark_props(warden, delta: float) -> void:
+	var ball: Vector3 = warden.target.ball_position()
+	var way: Dictionary = rig.way_to_props(ball, _prop_round) if out != null and rig.look_for_ways() else {}
+	_barred = 0.0 if way.is_empty() else _barred + delta
+	if way.is_empty() or (_prop_round == 0.0 and _barred < BARRED):
+		_prop_round = 0.0
+		mark_on.point_at("prop%d" % hoist.chips, rig.prop_mark(), delta)
+		return
+	_prop_round = way["side"]
+	mark_on.point_at("prop_round", way["at"], delta)
 
 
 # The skip a ball here should go for: a free one before a guarded one, then the nearer run-up.
