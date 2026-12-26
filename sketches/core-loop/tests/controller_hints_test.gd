@@ -87,6 +87,7 @@ func _run() -> void:
 	_t.check("and with the controller's when a button is", _caps.has("pad_a") and _desk(_caps).is_empty(), str(_caps))
 
 	await _help()
+	await _field_notes()
 	var dial := RadioDial.new()
 	dial.teach()
 	_t.check("the radio teaches no keys to a controller", not dial.teaching())
@@ -214,3 +215,21 @@ func _help() -> void:
 	_device(true)
 	await _frames(2)
 	screens.toggle_help()
+
+
+func _field_notes() -> void:
+	var game = _kit.game
+	var notes = game.notes
+	game.flow.choose_class(0)
+	await _frames(5)
+	game.hold_notes(true)
+	notes.show_page(0)
+	await _frames(3)
+	await _check("the Keys page of the field notes", notes, game.notes_held())
+	_t.check("it shows the keyboard's picture only to a keyboard", not notes.diagram().is_visible_in_tree())
+	_device(false)
+	await _frames(3)
+	_t.check("and changes with the thing in hand", notes.diagram().is_visible_in_tree())
+	_device(true)
+	await _frames(3)
+	game.hold_notes(false)

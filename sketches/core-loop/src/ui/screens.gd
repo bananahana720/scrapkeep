@@ -11,6 +11,7 @@ const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const LineScroll := preload("res://src/ui/line_scroll.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -92,12 +93,12 @@ const WON_FOOT := 30.0
 const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
-# Keys that move focus. The jukebox and the radio page leave them to their own controls.
 # The controller buttons game.pad_screen_key() reads on each page. The title's is its first row, set in _action().
 const PAD_ACTIONS := {
 	"dead": {"new": "pad_a", "class": "pad_y", "replay": "pad_x"},
 	"summary": {"supper": "pad_a", "again": "pad_a", "class": "pad_b", "camp": "pad_y"},
 }
+# Keys that move focus. The jukebox and the radio page leave them to their own controls.
 const FOCUS_KEYS := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]
 
 var game
@@ -2119,9 +2120,7 @@ func _run_ledger() -> void:
 	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
 	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var scroll := ScrollContainer.new()
-	scroll.focus_mode = Control.FOCUS_ALL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll := LineScroll.new()
 	_recap.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
@@ -2195,23 +2194,9 @@ func _run_ledger() -> void:
 	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column))
 
 
-static func whole_lines(column: Control, window: float) -> float:
-	var lines := {}
-	for part: Control in column.get_children():
-		var pieces: Array = part.get_children() if part is HFlowContainer else [part]
-		for piece: Control in pieces:
-			var top: float = piece.position.y + (part.position.y if part is HFlowContainer else 0.0)
-			lines[top] = maxf(lines.get(top, 0.0), top + piece.size.y)
-	var end := 0.0
-	for bottom: float in lines.values():
-		if bottom <= window:
-			end = maxf(end, bottom)
-	return end
-
-
 func _end_on_a_line(scroll, column) -> void:
 	if is_instance_valid(scroll) and is_instance_valid(column):
-		scroll.custom_minimum_size.y = whole_lines(column, LEDGER_WINDOW)
+		scroll.custom_minimum_size.y = LineScroll.whole_lines(column, LEDGER_WINDOW)
 		_fit_comic()
 
 
