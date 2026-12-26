@@ -93,6 +93,8 @@ var gates
 var racks
 var field
 var field_rig := FieldRig.new()
+# An item that wants a beaten machine's scrap for itself: (at, amount) -> how much of it does not drop.
+var scrap_taker := Callable()
 var accretion
 var pair_seat: PairSeat
 var waves: RamWave
@@ -1559,8 +1561,9 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		_warden_dropped = [at, at + _heading() * WARDEN_LINE]
 		scrap.end_batch()
 	else:
+		var kept: int = scrap_taker.call(at, amount) if scrap_taker.is_valid() else 0
 		scrap.begin_batch()
-		scrap.drop(at, amount, scrap_rng, true)
+		scrap.drop(at, amount - kept, scrap_rng, true)
 		scrap.drop_cogs(at, amount, true)
 		scrap.end_batch()
 	_drop_panel(kind, at)

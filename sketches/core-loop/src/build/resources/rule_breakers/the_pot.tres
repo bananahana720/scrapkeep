@@ -1,0 +1,31 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/build/rule_breakers/rule_breaker.gd" id="1_item"]
+[ext_resource type="Script" path="res://src/build/rule_breakers/the_pot.gd" id="2_effect"]
+
+[resource]
+script = ExtResource("1_item")
+id = "the_pot"
+display_name = "The Pot"
+breaks = "Loot comes to you."
+text = "Kills feed a boulder. Ram it. Slam to cash in."
+effect = ExtResource("2_effect")
+params = {
+"full": 120,
+"least_radius": 0.9,
+"full_radius": 2.8,
+"ram_speed": 7.0,
+"ram_gain": 1.3,
+"ram_lift": 4.0,
+"ram_gap": 0.3,
+"most_speed": 45.0,
+"drag": 4.0,
+"bank_keeps": 0.9,
+"bowl_speed": 7.0,
+"most_hits": 12,
+"blow": 14.0,
+"blow_per_speed": 0.55,
+"cash_reach": 5.0,
+"idle_seconds": 10.0,
+"crumble_share": 0.25
+}

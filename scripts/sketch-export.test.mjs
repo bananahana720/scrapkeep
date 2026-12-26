@@ -746,7 +746,7 @@ test("--self-play keeps tools/ in the shipped preset and nothing else changes", 
   assert.doesNotMatch(exclude(swapped, "Linux x64"), /tools\//);
   assert.equal(
     exclude(swapped, "Linux x64"),
-    'exclude_filter="tests/*, design-v2/*, design-v3/*, perf-lab/*, assets/music_ace/*"',
+    'exclude_filter="tests/*, src/dev/sandbox/*, design-v2/*, design-v3/*, perf-lab/*, assets/music_ace/*"',
   );
   assert.equal(exclude(swapped, "Linux x64 proof"), exclude(presetsText, "Linux x64 proof"));
   const before = presetsText.split("\n");
