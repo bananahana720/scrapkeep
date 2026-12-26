@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "d782be9e680bcc4ef9ac850c1b64d0e3f274520f3294ad82abd034e4de47f117",
+  "bake_sha256": "889c080a3ccd749a82972987c09716201d7bc91164d2d503c95580fa68fc48d0",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,10 +21,10 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 939468,
-  "edges": 305691,
+  "bytes": 940418,
+  "edges": 305689,
   "files": {
-    "deposits.bin": "2dd724dac472083e1e1fff6b6651b61b1732b06ec22e7fe9c066c2602dde6d32"
+    "deposits.bin": "8ee1d4df4bce3f8843143b3a2ee880453d7dd2bcab38a9aed78c361e8948a336"
   },
   "first_failed": "",
   "flags": {
@@ -37,13 +37,13 @@
   },
   "full_visit_m": 1562,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "2538012944974fa9094702dcad9c159683cdd2d3ea553b33387d20b663e6cf09",
+  "graph_sha256": "7212d5c51271f51ff4952676e6b37b2e34629ccd7e348d80b56fb2c2c8e10ab3",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "e45896f3328eacce99e2a9525a31c0c8482526fa508a4219a0d202d16f63da65",
+  "park_sha256": "a9f0bd0a8720baf22a75d01745412d2478acb7701b13c8e0bd8d31eeae4f4057",
   "pockets": [
     {
       "clear_ring": [],
@@ -334,7 +334,7 @@
         "viable": true
       },
       {
-        "cost": 450.8,
+        "cost": 451.0,
         "d_landmark": 477.4,
         "name": "corkscrew_hill",
         "on_route": false,
