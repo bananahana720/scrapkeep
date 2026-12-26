@@ -93,10 +93,12 @@ func _lives(kind: String, hz: int) -> void:
 		for i in 2:
 			await physics_frame
 		_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+		# The machine appears where the last ball still rolls and can lose health to that: only this ball's ram counts.
+		_struck.clear()
 		var met := -1
 		for i in hz:
 			await physics_frame
-			if met < 0 and enemy.hp < enemy.max_hp:
+			if met < 0 and _struck.has(enemy.get_instance_id()):
 				met = i
 			if met >= 0 and i >= met + 3:
 				break
