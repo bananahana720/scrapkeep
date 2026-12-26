@@ -7,6 +7,7 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const LockhouseBashToy := preload("res://src/boss/lockhouse_bash_toy.gd")
 
 const WAIT := &"yard_wait"
 const ARRIVE_S := 0.5
@@ -21,6 +22,7 @@ var run_seed := 1
 var lines: Array[String] = []
 var tally := {}
 var pack: Array[Node3D] = []
+var bash_toy: Node3D
 
 var _clock := 0.0
 var _due := -1.0
@@ -28,6 +30,7 @@ var _again := -1.0
 var _names := {}
 var _states := {}
 var _speed := Vector3.ZERO
+var _key_was := {}
 
 
 static func hook(game_ref, id: String, seed_value := 1) -> Node:
@@ -91,6 +94,9 @@ func _listen(events) -> void:
 func _clear() -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		enemy.queue_free()
+	if is_instance_valid(bash_toy):
+		bash_toy.queue_free()
+	bash_toy = null
 	pack.clear()
 	_names.clear()
 	_states.clear()
@@ -107,6 +113,7 @@ func _physics_process(delta: float) -> void:
 	if _due >= 0.0 and _clock >= _due:
 		_due = -1.0
 		_arrive()
+	_step_bash_toy_keys()
 	_watch()
 
 
@@ -123,8 +130,50 @@ func _arrive() -> void:
 		counts[kind] = int(counts.get(kind, 0)) + 1
 		_names[enemy.get_instance_id()] = "%s %d" % [kind, counts[kind]]
 		pack.append(enemy)
-	_note("pack stands", ", ".join(_names.values()))
+	if not _names.is_empty():
+		_note("pack stands", ", ".join(_names.values()))
+	if String(row.get("bash_toy", "")) == "lockhouse":
+		_arrive_bash_toy()
 	game.remove_meta(WAIT)
+
+
+func _arrive_bash_toy() -> void:
+	var toy := LockhouseBashToy.new()
+	toy.name = "LockhouseBashToy"
+	var at: Vector2 = Vector2(row["at"])
+	game.ctx.root.add_child(toy)
+	toy.global_position = game.ctx.terrain.drop_point(at.x, at.y, 0.0)
+	toy.rotation.y = deg_to_rad(float(row.get("facing_yaw_deg", 180.0)))
+	var fx = game.combat.effects if game.combat != null else null
+	toy.setup(row, game.ctx, game.audio(), fx)
+	if game.combat != null and game.combat.spatial_hash != null:
+		for target in toy.all_targets():
+			target.track_movement(game.combat.spatial_hash)
+			_names[target.get_instance_id()] = String(target.name)
+	toy.state_changed.connect(func(from_s: String, to_s: String): _note("bash state", "%s -> %s" % [from_s, to_s]))
+	toy.lock_notched.connect(func(side: String, notches: int, req: int): _note("lock notch", "%s %d/%d" % [side, notches, req]))
+	toy.plate_changed.connect(func(pid: String, pst: String): _note("armor plate", "%s %s" % [pid, pst]))
+	toy.bridge_dropped.connect(func(early: bool): _note("drawbridge", "early shortcut" if early else "locks opened"))
+	toy.turret_fired.connect(func(tid: String, _o: Vector3, _t: Vector3, stalled: bool):
+		_note("turret shot", "%s%s" % [tid, " (stalled)" if stalled else ""]))
+	toy.jackpot_triggered.connect(func(cyc: int, chunks: int, _kick: Vector3):
+		_note("jackpot", "cycle %d (-%d chunk)" % [cyc, chunks]))
+	bash_toy = toy
+	_note("bash toy stands", "lockhouse at %.0f, %.0f (7: state, 0: reset)" % [at.x, at.y])
+
+
+func _step_bash_toy_keys() -> void:
+	if not is_instance_valid(bash_toy):
+		return
+	for key in [KEY_7, KEY_0]:
+		var down := Input.is_physical_key_pressed(key)
+		var fresh := down and not bool(_key_was.get(key, false))
+		_key_was[key] = down
+		if fresh:
+			if key == KEY_7:
+				bash_toy.advance_preview_state()
+			elif key == KEY_0:
+				bash_toy.reset_state()
 
 
 # Side by side across the way in, those at the ends a step further back.
