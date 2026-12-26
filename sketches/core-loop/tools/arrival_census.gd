@@ -11,7 +11,7 @@ var _rows := {}
 func spawned(body: Node3D, kind: String, stage := 1) -> void:
 	if kind in ["warden", "vault"]:
 		return
-	var row := {"kind": kind, "stage": stage, "ref": weakref(body), "died": false, "seen": false, "pop_in": false, "warned": false,
+	var row := {"kind": kind, "stage": stage, "ref": weakref(body), "died": false, "seen": false, "pop_in": false, "warned": false, "unheard": false,
 		"seen_before_warning_s": 0.0, "waited_s": 0.0, "heard": false}
 	var id := body.get_instance_id()
 	_rows[id] = row
@@ -21,14 +21,22 @@ func spawned(body: Node3D, kind: String, stage := 1) -> void:
 	if body.has_signal("attack_phase"):
 		body.connect("attack_phase", _phase.bind(row))
 	if body.has_signal("special_tell"):
+		# A Foreman's horn gathers its crew and strikes nobody. Its whistle comes before a blast.
+		var whistles: int = body.get("overtime_whistles") if kind == "foreman" else 0
 		body.connect("special_tell", func(moment: String):
-			if moment == "tell":
-				row.warned = true)
+			if moment == "tell" and (kind != "foreman" or body.get("overtime_whistles") > whistles):
+				_warns(row))
 
 
 func _phase(fact: Dictionary, row: Dictionary) -> void:
 	if fact.get("phase") == "windup":
-		row.warned = true
+		_warns(row)
+
+
+func _warns(row: Dictionary) -> void:
+	if not row.warned:
+		row.unheard = not row.seen and not row.heard
+	row.warned = true
 
 
 func _points(body: Node3D) -> PackedVector3Array:
@@ -80,7 +88,7 @@ func sample(cam: Camera3D, delta: float, ball := Vector3.INF) -> void:
 		if track.was_visible and not row.warned:
 			row.seen_before_warning_s += delta
 		if row.kind == "swarm_remnant" and not WindupRows.state_facts(body).is_empty():
-			row.warned = true
+			_warns(row)
 		var visible := _visible(cam, body, track.points)
 		track.was_visible = visible
 		row.heard = row.heard or bool(body.get_meta("arrival_heard", false))
@@ -92,7 +100,7 @@ func sample(cam: Camera3D, delta: float, ball := Vector3.INF) -> void:
 
 
 func reading(ids = null) -> Dictionary:
-	var out := {"crews": 0, "seen": 0, "pop_ins": 0, "warnings": 0,
+	var out := {"crews": 0, "seen": 0, "pop_ins": 0, "unheard": 0, "warnings": 0,
 		"early_warnings": 0, "short_unwarned": 0, "seen_before_warning_s": null, "heard": 0, "longest_wait_s": 0.0}
 	for id in (_rows.keys() if ids == null else ids):
 		if not _rows.has(id):
@@ -101,6 +109,7 @@ func reading(ids = null) -> Dictionary:
 		out.crews += 1
 		out.seen += int(row.seen)
 		out.pop_ins += int(row.pop_in)
+		out.unheard += int(row.unheard)
 		out.heard += int(row.heard)
 		out.longest_wait_s = maxf(out.longest_wait_s, row.waited_s)
 		var lead := float(row.seen_before_warning_s)
@@ -140,7 +149,7 @@ func ordinary_reading(ending: String) -> Dictionary:
 			fate = "removed"
 		members.append({"spawn": members.size() + 1, "stage": row.stage, "kind": row.kind,
 			"fate": fate, "observation": _observation(row), "warned": row.warned,
-			"seen_before_warning_s": row.seen_before_warning_s, "pop_in": row.pop_in, "heard": row.heard, "waited_s": row.waited_s})
+			"seen_before_warning_s": row.seen_before_warning_s, "pop_in": row.pop_in, "unheard": row.unheard, "heard": row.heard, "waited_s": row.waited_s})
 	out["members"] = members
 	out["ending"] = ending
 	return out
