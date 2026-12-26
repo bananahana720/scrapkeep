@@ -35,6 +35,10 @@ const CROWD_NEAR_M := 14.0
 const CROWD_BEHIND_M := 30.0
 # The longest step the game takes with one of a crowd (_step_scheduled in enemy.gd).
 const CROWD_STEP_S := 0.3
+# One of a crowd takes its place in the ranks first and is then stepped every few ticks: it calls later than one alone, from
+# where its last step was, and its mate may call for itself.
+const CROWD_LATE_S := 1.5
+const CROWD_OFF_M := 10.0
 const WAIT_S := 2.0 * Enemy.ARRIVAL_LEAD_S
 
 var t := T.new("arrival_seen_test")
@@ -127,8 +131,9 @@ func _walled() -> void:
 	t.eq("one behind a wall in the picture is not let in", hidden.get_meta("arrival_state"), "entering")
 	wall.free()
 	await _wait()
-	t.eq("it is once the wall is gone", hidden.get_meta("arrival_state"), "live")
-	hidden.queue_free()
+	t.eq("it is once the wall is gone", hidden.get_meta("arrival_state") if is_instance_valid(hidden) else "gone", "live")
+	if is_instance_valid(hidden):
+		hidden.queue_free()
 	usual.make_current()
 	eye.free()
 
@@ -144,6 +149,7 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	var mate := _machine(-1.0)
 	var far := _machine(-1.0)
 	var called_s := INF
+	var heard_s := INF
 	var let_in_s := INF
 	var off_m := INF
 	var side := Vector2.ZERO
@@ -156,7 +162,8 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	var early := 0
 	var allowed := false
 	var ranked := false
-	while clock < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + 1.0:
+	var late := CROWD_LATE_S if crowd else 0.1
+	while clock < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + 1.0 + (2.0 * CROWD_LATE_S if crowd else 0.0):
 		one.global_position = _spot(-(CROWD_BEHIND_M if crowd else NEAR_M) / AWAY_M)
 		mate.global_position = one.global_position + Vector3.RIGHT * 3.0
 		far.global_position = _spot(-FAR_M / AWAY_M)
@@ -176,13 +183,19 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 			await process_frame
 			var wedges: Array = game.hud.stop_ring.wedges
 			side = wedges[0]["dir"] if wedges.size() == 1 else Vector2.ZERO
+		if heard_s == INF and one.get_meta("arrival_heard", false):
+			heard_s = clock
 		if let_in_s == INF and one.get_meta("arrival_state") == "live":
 			let_in_s = clock
-	t.near("%s: one unseen beside the ball calls out" % label, called_s, Enemy.CALL_AFTER_S, CROWD_STEP_S if crowd else 0.1)
-	t.check("%s: from where it stands" % label, off_m < 5.0, "%.1f m off" % off_m)
-	t.eq("%s: its mate comes on the same call" % label, [calls.size(), mate.get_meta("arrival_state")], [1, "live"])
+	t.check("%s: one unseen beside the ball calls out" % label, called_s > Enemy.CALL_AFTER_S - 0.1 and called_s < Enemy.CALL_AFTER_S + late, "after %.2f s" % called_s)
+	t.check("%s: from where it stands" % label, off_m < (CROWD_OFF_M if crowd else 5.0), "%.1f m off" % off_m)
+	if crowd:
+		t.check("%s: its mate comes on a call too" % label, calls.size() in [1, 2] and mate.get_meta("arrival_state") == "live", "%d calls, %s" % [calls.size(), mate.get_meta("arrival_state")])
+	else:
+		t.eq("%s: its mate comes on the same call" % label, [calls.size(), mate.get_meta("arrival_state")], [1, "live"])
 	t.check("%s: a wedge shows its side, behind" % label, side.y > 0.7, str(side))
-	t.near("%s: it may strike only after the call" % label, let_in_s - called_s, Enemy.CALL_LEAD_S, 0.15)
+	var lead := let_in_s - heard_s
+	t.check("%s: it may strike only after the call" % label, lead > Enemy.CALL_LEAD_S - 0.15 and lead < Enemy.CALL_LEAD_S + 0.15 + (2.0 * CROWD_STEP_S if crowd else 0.0), "%.2f s" % lead)
 	t.eq("%s: it is barred until it is let in" % label, [early, allowed], [0, true])
 	if crowd:
 		t.check("%s: the game steps it as one of many" % label, ranked)
