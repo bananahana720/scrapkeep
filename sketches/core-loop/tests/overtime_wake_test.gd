@@ -22,6 +22,9 @@ const SPEED := 26.0
 const EARLIER := 1.5
 # At this speed an ordinary blow costs health.
 const SLOW := 10.0
+# A line that passes a camp by less rolls into it. Other lines are turned by so much, the nearest first.
+const CAMP_M := 45.0
+const ASIDE: Array[float] = [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]
 # What the goal line says once there is something to break.
 const FIGHT_GOALS := ["break_guard", "smash_core", "grow_return", "break_warden", "line_fight", "ride_sheet"]
 
@@ -104,10 +107,25 @@ func _enter(stage: int, shifts: Array) -> void:
 
 func _place(distance: float, speed: float) -> void:
 	var w: Vector3 = game.beacon.global_position
+	var way := _line()
 	away = distance
-	game.player.reset_to(game.ctx.terrain.drop_point(w.x, w.z - distance, 1.1))
-	game.player.set_velocity_now(Vector3.BACK * speed)
-	game.camera.snap(Vector3.BACK)
+	game.player.reset_to(game.ctx.terrain.drop_point(w.x - way.x * distance, w.z - way.z * distance, 1.1))
+	game.player.set_velocity_now(way * speed)
+	game.camera.snap(way)
+
+
+# Which way the ball rolls to the Warden: straight up the park, or beside that where a camp lies on the way. Where the
+# camp is the yard's job, a ball that rolls through it ends the job and sends the crew home.
+func _line() -> Vector3:
+	var camp = game.world.activities.site("enemy_camp")
+	if camp == null:
+		return Vector3.BACK
+	var to_camp: Vector3 = (camp.global_position - game.beacon.global_position).slide(Vector3.UP)
+	for turn: float in ASIDE:
+		var way := Vector3.BACK.rotated(Vector3.UP, turn)
+		if to_camp.dot(way) > 0.0 or to_camp.slide(way).length() > CAMP_M:
+			return way
+	return Vector3.BACK
 
 
 # The ball comes along the straight line to the Warden at a steady speed, so only the distance decides.
