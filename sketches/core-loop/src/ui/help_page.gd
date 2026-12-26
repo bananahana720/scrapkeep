@@ -220,6 +220,8 @@ func set_run(game) -> void:
 	for slot: String in AbilityState.BAR:
 		var caps := [Glyphs.of_step(ToolTries.select_action(slot))]
 		if slot == AbilityState.LINE:
+			if not AbilityState.loads_at_once(abilities.id_of(slot)):
+				caps.append(Glyphs.of("fire"))
 			caps.append(Glyphs.of("harpoon"))
 		marks[caps[0]] = AbilitySlots.sign_in(game, slot)
 		_tool_line(slot, caps, marks[caps[0]], ToolTries.words_of(slot, abilities.id_of(slot)))

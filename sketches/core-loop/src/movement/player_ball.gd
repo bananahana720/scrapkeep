@@ -1147,6 +1147,9 @@ func _clear_fire() -> void:
 
 
 func _pick(slot: String) -> void:
+	if slot == AbilityState.LINE and AbilityState.loads_at_once(abilities.id_of(slot)):
+		_press_line()
+		return
 	var held: String = abilities.selected
 	if slot == AbilityState.WEAPON or slot == held:
 		if held == AbilityState.WEAPON:
@@ -1168,6 +1171,19 @@ func _pick(slot: String) -> void:
 			snap_slots("swap")
 		return
 	events.slot_selected.emit(slot, "swap" if swapped else "pick")
+
+
+# This tool's number is its whole use: it loads, puts the load away again, or goes off along a line that is out. The
+# gun stays in hand, so the trigger never stops being the gun's.
+func _press_line() -> void:
+	var refusal := "" if _line_loaded() else abilities.pick_refusal(AbilityState.LINE)
+	if refusal != "":
+		_fail("select", refusal)
+		return
+	if abilities.selected != AbilityState.WEAPON:
+		_drop_gauge(abilities.selected, "swap")
+		snap_slots("swap")
+	intent.line_pressed = true
 
 
 func _drop_gauge(slot: String, reason: String) -> bool:

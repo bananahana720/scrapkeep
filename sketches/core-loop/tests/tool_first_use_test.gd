@@ -293,10 +293,9 @@ func _own_words(pilot: String) -> void:
 	var line: String = _player.abilities.id_of("line")
 	var block := _block(START + Vector3(0.0, 4.0, -16.0))
 	_t.check(pilot + ": the line strikes a machine, so a wall alone has no key for it", not await _seen(_key_up, 1.5))
-	await _press({"slot_pick": 2})
-	await _press({"fire_pressed": true, "fire_held": true})
+	await _load(line)
 	_t.check(pilot + ": loaded at a wall it asks for a machine", await _seen(_answered, 0.3, true) and ToolTries.LOADED_PREY in _said(), str(_said()))
-	if AbilityState.ABILITIES[line].get("waits", false):
+	if AbilityState.loads_at_once(line):
 		await _waits(pilot, line)
 	await _press({"harpoon_pressed": true})
 	_t.check(pilot + ": the line on a wall", await _seen(func(): return ToolTries.words_of("line", line, "world") in _said(), 1.5, true), str(_said()))
@@ -306,8 +305,7 @@ func _own_words(pilot: String) -> void:
 	# The key F is offered on a machine first; here it is known already.
 	_profile.add_use(ToolTries.KEY + "active:" + ActiveDefs.STARTER)
 	_t.check(pilot + ": on a machine the key comes", await _seen(func(): return _keys() == ["key_3"], 3.0, true), str(_keys()))
-	await _press({"slot_pick": 2})
-	await _press({"fire_pressed": true, "fire_held": true})
+	await _load(line)
 	_t.check(pilot + ": loaded, the machine says what the hook is for", await _seen(func(): return ToolTries.asked_of(line) in _said(), 1.0, true)
 		and _said_at().distance_to(machine.global_position) < 4.0, str(_said()))
 	await _press({"harpoon_pressed": true})
@@ -317,7 +315,7 @@ func _own_words(pilot: String) -> void:
 		machine.free()
 
 
-# Rivet's stays loaded until the next hook. All the time its tool stands lit with the hook's key; a second press costs nothing.
+# Rivet's stays loaded until the next hook. All the time its tool stands lit with the hook's key; its number again puts it away.
 func _waits(pilot: String, line: String) -> void:
 	await _seen(_answered, ToolTries.ASKED + 1.0)
 	_t.check(pilot + ": the words beside the ball go after a while", not _answered(), str(_said()))
@@ -326,8 +324,18 @@ func _waits(pilot: String, line: String) -> void:
 		and not await _seen(func(): return not told.call(), 2.0), "%s %s" % [_line_tool().state, _line_tool().plate])
 	_t.eq(pilot + ": and it is the tool beside the ball", _display().reading.focus.slot, "line")
 	await _press({"slot_pick": 2})
-	_t.check(pilot + ": a second press asks again and leaves it loaded", await _seen(func(): return ToolTries.LOADED_PREY in _said(), 0.5, true)
-		and _game.combat.line_load().get("id", "") == line and _player.abilities.ready("line"))
+	await _seen(func(): return false, 0.3)
+	_t.check(pilot + ": a second press puts it away, and nothing asks for the hook", _game.combat.line_load().is_empty() and not told.call()
+		and not _answered() and _player.abilities.ready("line"), "%s %s" % [_said(), _line_tool().plate])
+	await _press({"slot_pick": 2})
+	_t.eq(pilot + ": a third loads it again", _game.combat.line_load().get("id", ""), line)
+
+
+# Its number loads this tool, or its number and then the trigger.
+func _load(line: String) -> void:
+	await _press({"slot_pick": 2})
+	if not AbilityState.loads_at_once(line):
+		await _press({"fire_pressed": true, "fire_held": true})
 
 
 func _display():

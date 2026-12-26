@@ -555,21 +555,6 @@ func _end_haul(arrived: bool) -> void:
 	ctx.player.indicator.clear("rivet_haul")
 
 
-func _step_preview() -> void:
-	var player = ctx.player
-	var kit = player.kit
-	if _rivet() and haul.is_empty() and player.abilities.selected == AbilityState.LINE and kit.hooked \
-			and player.abilities.id_of(AbilityState.LINE) == "line_drive":
-		player.indicator.set_shape("rivet_line", geometry(1.0))
-		if not kit.on_body:
-			player.indicator.set_shape("rivet_arrival", player.yours({"kind": "ring", "centre": haul_stop(kit.anchor), "radius": player.tuning.RADIUS}))
-		else:
-			player.indicator.clear("rivet_arrival")
-	else:
-		player.indicator.clear("rivet_line")
-		player.indicator.clear("rivet_arrival")
-
-
 func _on_cc_ignored(_kind: String) -> void:
 	if not _rivet():
 		return
@@ -1155,7 +1140,6 @@ func step(delta: float) -> void:
 	_step_pulses(delta)
 	_step_haul(delta)
 	_step_rail_grind(delta)
-	_step_preview()
 	_step_piece(delta)
 	_step_late()
 	_step_cuts()
@@ -1546,6 +1530,6 @@ func _clear() -> void:
 	_scar_left = 0.0
 	if ctx != null:
 		blade.clear()
-		for layer in ["rivet_line", "rivet_arrival", "rivet_haul", "rivet_rail", "rivet_breach", "rivet_wave", "rivet_ram"]:
+		for layer in ["rivet_haul", "rivet_rail", "rivet_breach", "rivet_wave", "rivet_ram"]:
 			ctx.player.indicator.clear(layer)
 			volume_indicator.clear(layer)

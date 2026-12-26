@@ -67,7 +67,7 @@ func _tick(fields := {}, dt := DT):
 	return intent
 
 
-# Pick 3 and click on one tick: the line skill's cast.
+# 3 and a click on one tick: the number is the cast, the click is the gun's.
 func _cast() -> void:
 	_tick({"slot_pick": 2, "fire_pressed": true, "fire_held": true})
 	_tick({"fire_released": true})
@@ -173,16 +173,54 @@ func _run() -> void:
 	_punch_arrives(a)
 	_t.eq("09 the flavour from a loaded bite strikes once", _line_hits(a), 1)
 
-	# 5. A second cast while a load waits is refused.
+	# 5. The number alone does it: it loads with the gun still in hand, puts the load away again, and both are free.
 	_fresh()
-	_cast()
-	_player.abilities.refill()
-	_fails.clear()
+	var put_away: Array = []
+	var hears := func(slot: String, reason: String): put_away.append([slot, reason])
+	_game.events.slot_selected.connect(hears)
 	_tick({"slot_pick": 2})
-	_t.eq("10 a pick while a load waits is refused (loaded)", [_fails, _player.abilities.selected], [[["select", "loaded"]], "weapon"])
+	_t.eq("10 the number alone loads, with the gun in hand", [String(_combat.line_load().get("id", "")), _player.abilities.selected, _fails], ["line_drive", "weapon", []])
+	var click = _tick({"fire_pressed": true, "fire_held": true})
+	_t.eq("10 the trigger after it is the gun's from its first press", [click.fire_pressed, click.fire_held, _loaded.size(), _fired], [true, true, 1, []])
+	_t.eq("10 nothing was put away yet", put_away, [])
+	click = _tick({"slot_pick": 2, "fire_held": true})
+	_t.eq("10 the number again puts it away, and a held trigger goes on firing", [_combat.line_load(), click.fire_held, put_away], [{}, true, [["weapon", "deselect"]]])
+	_t.eq("10 and that has cost nothing", [_player.abilities.ready("line"), _fails, _fired], [true, [], []])
+	_bite(a)
+	_tick()
+	_t.eq("10 the next bite is a plain one", _fired, [])
+	_player.release_grapple()
+	_tick({"slot_pick": 2})
+	_t.eq("10 a third press loads it once more", String(_combat.line_load().get("id", "")), "line_drive")
+	_game.events.slot_selected.disconnect(hears)
+	_fresh()
+	_player.abilities.spend("line")
+	_tick({"slot_pick": 2})
+	_t.eq("10 while it cools the number is refused", [_fails, _combat.line_load()], [[["select", "cooling"]], {}])
+	_fresh()
+	_tick({"slot_pick": 1})
+	_tick({"slot_pick": 2})
+	_t.eq("10 from the second tool in hand it loads and the gun is back", [String(_combat.line_load().get("id", "")), _player.abilities.selected], ["line_drive", "weapon"])
+	_fresh()
+	_bite(a)
+	_tick({"slot_pick": 2})
+	_t.eq("10 with the hook in a machine the number alone punches", [_fired, _player.abilities.selected], [[["line_drive", a.get_instance_id(), "body"]], "weapon"])
 
-	_tick({"fire_pressed": true, "fire_held": true})
-	_t.eq("10 and the trigger after it is the gun's: one load, nothing used", [_loaded.size(), _fired, String(_combat.line_load().get("id", ""))], [1, [], "line_drive"])
+	# The star of the load stands round the ball as long as it is loaded, and a load that runs out loses its rays.
+	_fresh()
+	var view = _game.find_children("LineView", "", true, false)[0]
+	view.step(1.0)
+	_t.eq("10 nothing loaded, no ray on the ball", [view.load_rays(), view.get_node("LoadStar").visible], [0, false])
+	_tick({"slot_pick": 2})
+	view.step(1.0)
+	_t.eq("10 loaded, all of them", [view.load_rays(), view.get_node("LoadStar").visible], [view.LOAD_RAYS, true])
+	var loads: Callable = _player.line_load_of
+	_player.line_load_of = func() -> Dictionary: return {"left": 1.0, "seconds": 4.0}
+	_t.eq("10 with a quarter of its time left, a quarter of them", view.load_rays(), ceili(view.LOAD_RAYS / 4.0))
+	_player.line_load_of = loads
+	_tick({"slot_pick": 2})
+	view.step(1.0)
+	_t.eq("10 put away, none", [view.load_rays(), view.get_node("LoadStar").visible], [0, false])
 
 	# 6. It waits for as long as it takes, once: a bite uses it up, and the one after that is a plain bite.
 	_fresh()

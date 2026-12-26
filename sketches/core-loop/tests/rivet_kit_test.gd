@@ -73,7 +73,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 61
+var _expected_checks := 59
 var _game
 var _player
 var _combat
@@ -348,25 +348,17 @@ func _run() -> void:
 	_player.kit.sprinting = false
 	_t.near("sprinting punches x1.25", sprint_punch / _combat.punch_of("ram", 8.0), 1.25, 0.001)
 
-	# The drawn arrow is the committed throw; a punched machine pins the one behind it.
+	# The throw goes the way of the cable; a punched machine pins the one behind it.
 	await _fresh()
 	a = _enemy("chaser", 12.0)
 	var b := _enemy("chaser", 12.0 + 2.0 * _combat._hull(a) + 1.0)
 	_player.grapple_to(a.global_position, Vector3.UP, a)
+	var way: Vector3 = _kit.punch_dir(a)
 	_tick({"slot_pick": 2})
-	_kit.step(0.0)
-	var arrow: Dictionary = _player.indicator.shapes.get("rivet_line", {})
-	var drawn := Vector3.ZERO
-	if not arrow.is_empty():
-		drawn = (arrow["to"] as Vector3) - (arrow["from"] as Vector3)
-		drawn.y = 0.0
-	_t.near("the arrow is 6 m long", drawn.length(), Kit.ARROW_LENGTH, 0.01)
-	_tick({"fire_pressed": true, "fire_held": true})
-	_tick({"fire_released": true}, 0.0)
 	_kit.step(0.2)
 	knock = Vector3(a._knock.x, 0.0, a._knock.z)
-	_t.check("drawn arrow equals the committed knock to 1 degree", drawn.length() > 0.0 and knock.length() > 0.0 and rad_to_deg(drawn.angle_to(knock)) <= 1.0,
-		"%.2f degrees" % rad_to_deg(drawn.angle_to(knock)) if knock.length() > 0.0 and drawn.length() > 0.0 else "missing")
+	_t.check("the number alone punches, and the knock goes along the cable to 1 degree", knock.length() > 0.0 and rad_to_deg(way.angle_to(knock)) <= 1.0,
+		"%.2f degrees" % rad_to_deg(way.angle_to(knock)) if knock.length() > 0.0 else "missing")
 	for i in 60:
 		_combat._pin_step(_game.get_tree().get_nodes_in_group("enemy"))
 		_kit.step(DT)
@@ -381,14 +373,9 @@ func _run() -> void:
 	_player.body().freeze = false
 	var anchor: Vector3 = _player.ball_position() + Vector3(30.0, 0.0, 0.0)
 	_player.grapple_to(anchor, Vector3.LEFT, null)
-	_tick({"slot_pick": 2})
-	_kit.step(0.0)
-	var arrival: Dictionary = _player.indicator.shapes.get("rivet_arrival", {})
-	_t.check("world preview draws the arrival ring at the committed haul stop", arrival.get("kind") == "ring" and arrival.get("centre") == _kit.haul_stop(anchor) and float(arrival.get("radius", 0.0)) > 0.0)
 	audio.cue_log.clear()
 	audio.engine.key = 3
-	_tick({"fire_pressed": true, "fire_held": true})
-	_tick({"fire_released": true}, 0.0)
+	_tick({"slot_pick": 2})
 	var haul_cues: Array = audio.cue_log.filter(func(row): return row[1] == "rivet_line_arrive" and row[2] == "now")
 	_t.check("haul cue uses trim plus priority in the live key", haul_cues.size() == 1 and is_equal_approx(float(haul_cues[0][5]), Bank.trim_db("rivet_line_arrive") + audio.PRIORITY_DB[AudioRows.priority("line_skill_fired")]) and is_equal_approx(float(haul_cues[0][4]), Harmony.ratio(audio.live_key())), str(haul_cues))
 	_t.eq("a world cast fires once, as a haul", _fired, [["line_drive", "world"]])

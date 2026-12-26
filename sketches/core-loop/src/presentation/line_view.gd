@@ -97,6 +97,17 @@ const SLACK_SAG := 0.3
 const SLACK_SAG_MOST := 5.0
 const SMASH_FLASH := 0.12
 const POP_TIME := 0.1
+# A loaded line tool stands round the ball as rays: the star that will burst where the hook bites, still on the ball.
+# A load that runs out loses its rays one after the other.
+const LOAD_RAYS := 13
+# How far round they stand, from the top to each side. Below that is the ground.
+const LOAD_SPREAD := deg_to_rad(112.0)
+const LOAD_FROM := 1.2
+const LOAD_LONG := 0.95
+const LOAD_SHORT := 0.45
+const LOAD_WIDE := 0.24
+const LOAD_INK := 0.05
+const LOAD_GROW_S := 0.14
 
 var player
 var camera: Camera3D
@@ -132,6 +143,8 @@ var _cast_wake: MeshInstance3D
 var _load_sparks: MeshInstance3D
 var _load_age := LOAD_SPARK_TIME
 var _load_at := Vector3.ZERO
+var _load_star: MeshInstance3D
+var _load_out := 0.0
 var _load_size := 1.0
 var _body_return := false
 var bite_spark: MeshInstance3D
@@ -222,6 +235,7 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	wake.render_priority = 2
 	_cast_wake = _node("HarpoonWake", wake)
 	_load_sparks = _node("LoadSparks", wake)
+	_load_star = _node("LoadStar", _fuse_material)
 	_bracket_material = _material(true)
 	_bracket_material.vertex_color_use_as_albedo = true
 	brackets = _node("LockBrackets", _bracket_material)
@@ -421,6 +435,7 @@ func step(delta: float) -> void:
 	_draw_swing_arc(snap, ball)
 	_draw_pop()
 	_draw_hanger(ball, delta)
+	_draw_load(kit, ball, delta)
 
 
 func _draw_wires() -> void:
@@ -747,6 +762,49 @@ func metres_per_px(at: Vector3) -> float:
 
 func projected_px(radius: float, depth: float) -> float:
 	return half_width(radius, depth) * 2.0 * focal_px() / depth
+
+
+# How many rays stand round the ball: all of them for a load that stays, none with nothing loaded.
+func load_rays() -> int:
+	var ask = player.get("line_load_of")
+	var waiting: Dictionary = ask.call() if ask is Callable and ask.is_valid() else {}
+	if waiting.is_empty():
+		return 0
+	return LOAD_RAYS if waiting["left"] == INF else ceili(LOAD_RAYS * clampf(waiting["left"] / waiting["seconds"], 0.0, 1.0))
+
+
+func _draw_load(kit, ball: Vector3, delta: float) -> void:
+	var rays := load_rays()
+	# Taken by the hook it is gone at once: from here it is on the cable. Put away, it goes back in.
+	_load_out = 1.0 if rays > 0 and MotionPrefs.reduced_motion else 0.0 if rays == 0 and kit.hooked \
+		else move_toward(_load_out, 1.0 if rays > 0 else 0.0, delta / LOAD_GROW_S)
+	_load_star.visible = _load_out > 0.0
+	if not _load_star.visible:
+		return
+	var lens := _line_lens().global_basis
+	var mesh: ImmediateMesh = _load_star.mesh
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var drawn := rays if rays > 0 else LOAD_RAYS
+	for inked: bool in [true, false]:
+		for i in drawn:
+			var long := i % 2 == 0
+			var turn := LOAD_SPREAD * (2.0 * i / (LOAD_RAYS - 1) - 1.0)
+			var out := lens.y * cos(turn) + lens.x * sin(turn)
+			var side := (lens.x * cos(turn) - lens.y * sin(turn)) * LOAD_WIDE * 0.5
+			var foot := ball + out * LOAD_FROM
+			var tip := foot + out * (LOAD_LONG if long else LOAD_SHORT) * ease(_load_out, 0.4)
+			if inked:
+				mesh.surface_set_color(EventKinds.role_color("slate").darkened(0.75))
+				foot -= out * LOAD_INK + lens.z * 0.02
+				tip += out * LOAD_INK * 3.0 - lens.z * 0.02
+				side *= 1.0 + 2.0 * LOAD_INK / LOAD_WIDE
+			else:
+				mesh.surface_set_color(EventKinds.role_color("cream") if long else player.class_color())
+			mesh.surface_add_vertex(foot + side)
+			mesh.surface_add_vertex(foot - side)
+			mesh.surface_add_vertex(tip)
+	mesh.surface_end()
 
 
 func _advance_cast(toward: Vector3, delta: float) -> bool:

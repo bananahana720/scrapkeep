@@ -694,7 +694,21 @@ func state_of(name: String) -> String:
 	return READY if (_slots[pool_of(name)] as Slot).charges > 0 else COOLING
 
 
+# "waits" in the tool's row: its number loads it at once, and loaded it stays until the next hook.
+static func loads_at_once(id: String) -> bool:
+	return ABILITIES.get(id, {}).get("waits", false)
+
+
 func select(name: String) -> String:
+	var refusal := pick_refusal(name)
+	if refusal == "":
+		selected = name
+		_select_held = 0.0
+	return refusal
+
+
+# Why this tool cannot be picked now, "" when it can.
+func pick_refusal(name: String) -> String:
 	if not name in BAR or not _slots.has(name):
 		return UNAVAILABLE
 	var s: Slot = _slots[name]
@@ -704,8 +718,6 @@ func select(name: String) -> String:
 		return JAMMED
 	if name != WEAPON and not ready(name):
 		return COOLING
-	selected = name
-	_select_held = 0.0
 	return ""
 
 
