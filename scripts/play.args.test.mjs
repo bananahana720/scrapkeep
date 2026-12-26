@@ -87,6 +87,26 @@ test("play.args forwards flags across forms", async (t) => {
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(flagsOf(forwarded), ["--dev"]);
     });
+
+    const recorder = path.join(fixture, "sketches", "demo", "src", "dev", "run_telemetry.gd");
+    mkdirSync(path.dirname(recorder), { recursive: true });
+    writeFileSync(recorder, "");
+
+    await t.test("a game with a run recorder keeps its logs outside the deleted folder", () => {
+      const { result, forwarded } = launch(["demo", "--music=ace"]);
+      assert.equal(result.status, 0, result.stderr);
+      const flags = flagsOf(forwarded);
+      assert.deepEqual(flags.slice(0, 3), ["--music=ace", "--", "--telemetry"]);
+      const dir = flags[3].replace("--telemetry-dir=", "");
+      assert.ok(path.isAbsolute(dir) && path.basename(dir) === "telemetry", flags[3]);
+      assert.ok(!dir.includes("play-home"), dir);
+    });
+
+    await t.test("--no-telemetry leaves the recorder out", () => {
+      const { result, forwarded } = launch(["demo", "--dev", "--no-telemetry"]);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(flagsOf(forwarded), ["--dev", "--no-telemetry"]);
+    });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -78,4 +78,18 @@ test("an empty include filter fails for every park file", () => {
   const broken = presetText.replace(/^include_filter=.*$/gm, 'include_filter=""');
   const { problems } = checkPreset({ sketch, presetText: broken, presetName: "Linux x64" });
   assert.ok(problems.length >= 30);
+});
+
+test("no shipped preset packs the run recorder", () => {
+  const recorder = readdirSync(path.join(sketch, "src/dev"))
+    .filter((file) => file.startsWith("run_telemetry") && file.endsWith(".gd"))
+    .map((file) => `src/dev/${file}`);
+  assert.ok(recorder.includes("src/dev/run_telemetry.gd"));
+  const names = [...presetText.matchAll(/^name="(.*)"$/gm)].map((found) => found[1]);
+  const filters = [...presetText.matchAll(/^exclude_filter=(.*)$/gm)].map((found) => found[1]);
+  assert.deepEqual(names, ["Linux x64", "Linux x64 proof", "macOS"]);
+  assert.equal(filters.length, names.length);
+  for (const [i, filter] of filters.entries())
+    for (const file of recorder)
+      assert.ok(covered(file, filterList(filter)), `${names[i]} would pack ${file}`);
 });
