@@ -158,7 +158,7 @@ func _paint(cell: Vector2i, ball: Vector3) -> void:
 	mat.albedo_color = Color(tone, 0.45 + 0.17 * level)
 	if level >= 2:
 		mat.emission_enabled = true
-		mat.emission = Palette.RUST.lerp(Palette.AMBER, ratio * 0.45)
+		mat.emission = Palette.RUST
 		mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.06, 0.10 + 0.12 * ratio)
 	else:
 		mat.emission_enabled = false

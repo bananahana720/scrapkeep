@@ -280,7 +280,7 @@ func _spawn_vent(at: Vector3) -> void:
 	outer.material_override = _outer_mat
 	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_vent.add_child(outer)
-	_vent_core_mat = Palette.solid(Palette.AMBER, Enemy.FlashGuard.spike(0.4, 0.9))
+	_vent_core_mat = Palette.solid(Palette.RUST, Enemy.FlashGuard.spike(0.4, 0.9))
 	_vent_core = MeshInstance3D.new()
 	_vent_core.name = "BoilCore"
 	_vent_core.mesh = _core_mesh
@@ -302,7 +302,7 @@ func _step_vent(delta: float, progress: float) -> void:
 	var radial := lerpf(0.86, 1.04, u) + 0.04 * pulse
 	var lift := lerpf(0.55, 1.75, u) + 0.18 * pulse
 	_vent_core.scale = Vector3(radial, lift, radial)
-	var tint := Palette.AMBER.lerp(Palette.HAZARD, u)
+	var tint := Palette.RUST.lerp(Palette.HAZARD, u)
 	_vent_core_mat.albedo_color = tint
 	_vent_core_mat.emission = tint
 	_vent_core_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.35, lerpf(0.45, 1.35, u) + 0.25 * pulse)
