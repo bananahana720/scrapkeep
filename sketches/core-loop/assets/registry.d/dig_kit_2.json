@@ -53,7 +53,7 @@
    "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken roof slab chunks)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_roof_slab.py",
-    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint. Origin bottom center."
+    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint, each highest in its middle. pit_props.gd lays them flush on the ground. Origin bottom center."
    },
    "exception": {
     "tris": 2500,
@@ -149,14 +149,14 @@
    "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole collapsed drift shoring set)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
-    "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
+    "note": "Low heap of rock and dirt with the snapped cap beam, the posts and the lagging boards sunk in it, so a ball rolls over it. Origin ground center."
    },
    "exception": {
     "tris": 1500,
     "verts": 3000,
     "draws": 3
    },
-   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+   "exception_why": "Rock heap, and separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_crust_wall",

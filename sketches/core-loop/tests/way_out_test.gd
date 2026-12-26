@@ -54,9 +54,9 @@ const PLACES := {
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [23.0, 12.0, 21.0, ["forward"]], [23.0, -12.0, 21.0, ["forward"]]]},
 	# Open sky lies behind these two, and no water: past the arches is dry deck, and only the net under its edge takes a
 	# ball out. So a ball that lies there untouched has to show that an arch takes it; whoever holds forward has to be out.
-	"islands": {"stage": 5, "won": "warden", "out": Vector2(0.0, 668.0), "leads": 0.0, "wide": INF, "deep": 0.0,
+	"islands": {"stage": 5, "won": "warden", "twice": true, "out": Vector2(0.0, 668.0), "leads": 0.0, "wide": INF, "deep": 0.0,
 		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
-	"crown": {"stage": 6, "won": "warden", "out": Vector2(0.0, 574.0), "leads": 0.0, "wide": INF, "deep": 0.0,
+	"crown": {"stage": 6, "won": "warden", "twice": true, "out": Vector2(0.0, 574.0), "leads": 0.0, "wide": INF, "deep": 0.0,
 		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
 	"brindle": {"stage": 2, "won": "brindle", "leads": 0.0, "wide": INF, "deep": INF, "also": [[23.0, 0.0, 0.0, ["nothing"], true]]},
 	"pit": {"stage": 3, "won": "warden", "back": true, "out": Vector2(-10.0, 306.0), "leads": 0.0, "wide": 24.0, "deep": 57.0,
@@ -66,7 +66,7 @@ const PLACES := {
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 9.0, 12.0, ["forward", "nothing"]], [-16.0, -9.0, 28.0, ["forward", "left", "right"]],
 			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -25.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]], [-8.0, -123.0, 0.0, ["nothing"]]]},
 	"waking": {"stage": 4, "won": "bolt", "twice": true, "leads": 0.0, "wide": INF, "deep": INF},
-	"mind": {"stage": 6, "won": "fight", "leads": 0.0, "wide": INF, "deep": INF},
+	"mind": {"stage": 6, "won": "fight", "twice": true, "leads": 0.0, "wide": INF, "deep": INF},
 }
 # The card a player has from each park won before, in the order of the parks, and the start and sticks ridden with them.
 const CARDS: Array[String] = ["rivet_plating", "runner_overclock", "domino_wire"]

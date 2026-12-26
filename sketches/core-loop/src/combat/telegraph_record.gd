@@ -53,8 +53,8 @@ const MARKERS := ["circle", "line", "text"]
 const HOLD_REASON := "A hold, not a burst: the catch takes the ball, so the warning buys the escape read (BIBLE.md:491, an achievable response)."
 
 const ROWS := {
-	"E01": {"kind": "chaser", "pre_shoot": 0.6, "cooldown": 0.8, "radius": 1.4, "length": 11.0, "marker": "line", "band": "ray",
-		"recovery_before": 0.9, "reason": "A lunge, not a beam: the lane is the whole danger and one roll leaves it, so fodder stays snappy at 0.6 s."},
+	"E01": {"kind": "chaser", "pre_shoot": 0.6, "slow_ball": 0.9, "cooldown": 0.8, "radius": 1.4, "length": 11.0, "marker": "line", "band": "ray",
+		"recovery_before": 0.9, "reason": "A lunge, not a beam: the lane is the whole danger and one roll leaves it, so fodder stays snappy at 0.6 s. A ball at 12 m/s or slower gets 0.9 s, to get going first."},
 	"E02": {"kind": "lobber", "pre_shoot": 1.9, "cooldown": 2.3, "radius": 3.6, "length": 0.0, "marker": "circle", "band": "projectile",
 		"recovery_before": 0.0, "reason": "A mortar shell: the floor ring stands for the whole 1.9 s arc, after a 1.3 s charge on the body."},
 	"E05": {"kind": "mag_trapper", "pre_shoot": 1.1, "cooldown": 2.75, "radius": 4.5, "length": 0.0, "marker": "circle", "band": "area_burst",

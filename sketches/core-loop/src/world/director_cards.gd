@@ -9,6 +9,8 @@ const RELAY_STAKE_MAX := 4
 const NEAR_FIGHTER_CAP := 24
 const HORDE_TOTAL_BASE := 60
 const HORDE_TOTAL_MAX := 112
+# Where the park's own crowd stops growing. A player who wins never meets it: it holds only for one who falls behind.
+const CROWD_STOPS := 64
 const HORDE_STAGE_STEP := 8
 const HORDE_BEACON_STEP := 6
 const ELAPSED_COEFF_RATE := 0.015

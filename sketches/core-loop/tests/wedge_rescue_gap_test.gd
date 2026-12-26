@@ -6,7 +6,8 @@ extends SceneTree
 #   held    without the rescue it creeps more than half a metre and gets nowhere;
 #   freed   after 6 s of pushing all round, at 60, 90 and 120 Hz: at rest, on ground it had rolled over, outside the area;
 #   stick   so is one pushed three ways a third of a turn apart, in the gap and in a corner that closes;
-#   beside  a machine or a gate it waits 15 s at most;
+#   beside  a machine or a gate it waits 15 s at most. This is asked of the area rule alone (NO_STILL). The rule for a ball
+#           that lies still waits as long beside a gate, but beside a machine it still acts after 4 s;
 #   jump    where a jump would bring it out it gets 3 s longer;
 #   never   in a room it can cross, with only two ways pushed, against a current, and beside something that moves: a gate
 #           that may open, a machine. Each case is played again with its one rule taken out, and then the ball is moved.
@@ -14,6 +15,7 @@ extends SceneTree
 # PLANT --plant-forgets -> [60 Hz: a stick turned by thirds sets it free], as when rolling back along the gap was a gain
 # PLANT --plant-two-wide -> [60 Hz: a stick turned by thirds sets it free], as when two ways had to lie 135 degrees apart
 # PLANT --plant-waits-on -> [machines stand round it: after 15 s it is set free]
+# PLANT --plant-still-gate -> [a gate may open: a ball that lies still waits 15 s too]
 # PLANT --plant-no-jump -> [a pit it can jump out of: it gets 3 s longer]
 # PLANT --plant-always -> [the ball is left alone], every rule out at once
 
@@ -57,6 +59,7 @@ func _run() -> void:
 	await _never("machines stand round it", func() -> Vector3: return (await _machines())[0], [[" or body.is_in_group(\"enemy\")", ""]])
 	await _beside("a gate may open", _gate)
 	await _beside("machines stand round it", _machines)
+	await _still_beside_a_gate()
 	await _jump()
 	rig.free_all()
 	quit(t.verdict())
@@ -124,6 +127,22 @@ func _beside(label: String, play: Callable) -> void:
 	var out: Array = await play.call(20.0)
 	rig.clear()
 	t.check("%s: after 15 s it is set free" % label, out[0].is_finite() and out[1] >= MOVING_MOST_S - 0.02 and out[1] <= MOVING_MOST_S + 1.5, "%.2f s" % out[1])
+
+
+# With both rules at work: the one for a ball that lies still waits beside a gate too.
+func _still_beside_a_gate() -> void:
+	rig.rescue = Rig.planted([["not _pen.waited() and Look.new(player, Pen.MOVING_M).carried_at(ball)", "false"]] if T.plant_active("--plant-still-gate") else [])
+	rig.gap(func(size: Vector3, lies: Transform3D) -> void: rig.box(size, lies, AnimatableBody3D.new()))
+	await rig.into_gap()
+	await rig.push(Rig.AHEAD, 2.5)
+	# Between the two sides it cannot creep on.
+	var out := [Vector3.INF, 2.5]
+	while not out[0].is_finite() and out[1] < 20.0:
+		for way: Vector2 in [Rig.RIGHT, Rig.LEFT]:
+			if not out[0].is_finite():
+				out[0] = await rig.push(way, 1.0, {}, func() -> void: out[1] += 1.0 / Engine.physics_ticks_per_second)
+	rig.clear()
+	t.check("a gate may open: a ball that lies still waits 15 s too", out[0].is_finite() and out[1] >= MOVING_MOST_S - 0.02, "%.2f s" % out[1])
 
 
 # Four walls a little wider than the ball and a little higher: the ball lies on the ground between them.

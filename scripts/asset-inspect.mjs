@@ -123,21 +123,23 @@ function imageSides(images, views, bin) {
   }
   return side;
 }
-export function webpSide(b) {
+const webpSide = (b) => Math.max(...webpSize(b));
+// Width and height, both zero for a file that is no WebP.
+export function webpSize(b) {
   if (
     b.length < 30 ||
     b.toString("latin1", 0, 4) !== "RIFF" ||
     b.toString("latin1", 8, 12) !== "WEBP"
   )
-    return 0;
+    return [0, 0];
   const kind = b.toString("latin1", 12, 16);
-  if (kind === "VP8X") return Math.max(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
+  if (kind === "VP8X") return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
   if (kind === "VP8L") {
     const bits = b.readUInt32LE(21);
-    return Math.max((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
+    return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
   }
-  if (kind === "VP8 ") return Math.max(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
-  return 0;
+  if (kind === "VP8 ") return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  return [0, 0];
 }
 export function pixelSide(b) {
   const webp = webpSide(b);
@@ -564,6 +566,7 @@ export function inspectGlb(bytes, selection = {}) {
   }
   check(roots.length > 0, "Selected assembly is empty");
   const selected = new Set(),
+    parts = [],
     worldBounds = bounds();
   let triangles = 0,
     primitiveCount = 0,
@@ -588,8 +591,15 @@ export function inspectGlb(bytes, selection = {}) {
       const mesh = meshes[n.mesh];
       triangles += mesh.triangles;
       primitiveCount += mesh.primitives;
-      if (typeof n.name === "string" && n.name.endsWith("-col")) collisionNodes++;
+      const collision = typeof n.name === "string" && n.name.endsWith("-col");
+      if (collision) collisionNodes++;
       else draws += mesh.primitives;
+      parts.push({
+        name: n.name ?? "",
+        tris: mesh.triangles,
+        verts: mesh.welded_vertices,
+        draws: collision ? 0 : mesh.primitives,
+      });
       instances++;
       unknownBounds ||= n.skin !== undefined || mesh.geometry.some((p) => p.morph);
       const m = world(id);
@@ -666,6 +676,7 @@ export function inspectGlb(bytes, selection = {}) {
       delete m.geometry;
       return m;
     }),
+    parts,
     selection: {
       scene: sceneId,
       roots: [...roots],

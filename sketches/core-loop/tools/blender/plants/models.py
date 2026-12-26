@@ -894,9 +894,10 @@ def ribbed(surface, pts, radii, ribs, cols, depth, u0, tint, ao=(0.85, 1.0), for
                 surface.quad(low[c], low[c + 1], high[c + 1], high[c])
 
 
-def spines(step, rng, pts, radii, ribs, depth, spacing, forks=(), fork_at=0.0, lo=-9.0):
+def spines(step, rng, pts, radii, ribs, depth, spacing, forks=(), fork_at=0.0, lo=-9.0, bare=-9.0):
     """A small fan of pale spines at every cushion along every crest. Each card stands
-    edge on to the skin, so they show at the silhouette and against the light."""
+    edge on to the skin, so they show at the silhouette and against the light. Below `bare` they are left
+    out without moving any other."""
     base = frames(pts)
     runs = [0.0]
     for a, b in zip(pts, pts[1:]):
@@ -916,10 +917,15 @@ def spines(step, rng, pts, radii, ribs, depth, spacing, forks=(), fork_at=0.0, l
                 r = (radii[i] + (radii[i + 1] - radii[i]) * g) * (1.0 - depth * (1.0 - rib_profile(f, 1.0 if k in forks else 0.0)))
                 if at.y > lo:
                     pale = rng.uniform(0.75, 0.95)
-                    card(step.leaf, tiles.TILES["clump"][0], at + out * (r - 0.006), out - UP * rng.uniform(0.05, 0.45),
+                    hang = rng.uniform(0.05, 0.45)
+                    d += spacing * rng.uniform(0.85, 1.15)
+                    if at.y <= bare:
+                        continue
+                    card(step.leaf, tiles.TILES["clump"][0], at + out * (r - 0.006), out - UP * hang,
                          other * math.cos(a) - side * math.sin(a), (0.065, 0.042), at, 0.0, 0.0,
                          (pale * 0.86, pale, pale * 1.25), 0.8, rows=1, curl=0.0, soft=1.0)
-                d += spacing * rng.uniform(0.85, 1.15)
+                else:
+                    d += spacing * rng.uniform(0.85, 1.15)
 
 
 def hole(surface, at, out, r):
@@ -989,7 +995,7 @@ def saguaro(seed, detail, which="a", limb_only=False):
         ribbed(step.bark, pair[0], pair[1], ribs, cols, depth, 0.0, green, forks=forks, fork_at=fork_at, first=torn(0.48),
                last=torn(0.5) if skin_to < 90.0 else None)
         if near:
-            spines(step, rng, pair[0], pair[1], ribs, depth, 0.1, forks, fork_at, foot + 0.2)
+            spines(step, rng, pair[0], pair[1], ribs, depth, 0.1, forks, fork_at, foot + 0.2, form.get("bare", -9.0))
 
         if skin_to < 90.0:
             # The wooden ribs left standing where the flesh has rotted away, round a dark heart.

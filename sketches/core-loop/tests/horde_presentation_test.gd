@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60
+# PLANT --plant-long-toast -> [The pickup toast expires on time in a horde]
 extends SceneTree
 
 const Audio := preload("res://src/presentation/audio.gd")
@@ -46,8 +47,8 @@ func _run() -> void:
 		await process_frame
 	_t.check("The horde is active and audio is ready", game.combat.spatial_hash.size() >= 60 and audio.sound_ready)
 	var start_sample: int = audio.engine.clock
-	game.hud.toast("Rivet Hull", Color.WHITE, "diamond", 3, 0.0)
-	_t.eq("The short pickup toast is on screen", game.hud.toast_on_screen(), "Rivet Hull")
+	game.hud.toast("Rivet Hull", Color.WHITE, "diamond", 3, 1.0 if T.plant_active("--plant-long-toast") else 0.0)
+	_t.eq("The short pickup toast is taken", game.hud.toast_on_screen(), "Rivet Hull")
 	# The first push of a run is shown longer, so this is the second.
 	game.player.show_kick(Vector3.UP)
 	game.player.show_kick(Vector3.UP)
@@ -81,7 +82,15 @@ func _run() -> void:
 	_t.check("The player keeps simulating", Engine.get_physics_frames() > start_tick)
 	_t.check("Aiming marks appear and clear while fighting a horde",
 		showed and not game.player.indicator.shapes.has("kick"), "appeared=%s" % showed)
-	_t.check("The pickup toast expires on time in a horde", game.hud.toast_on_screen() != "Rivet Hull")
+	# It waits while a lesson has the card or the ball flies. Its own time runs from when it is drawn.
+	var drawn := 0.0
+	while elapsed < 6.0 and game.hud.toast_on_screen() == "Rivet Hull":
+		await process_frame
+		elapsed += game.get_process_delta_time()
+		if game.hud.find_children("*", "Label", true, false).any(func(label): return label.text == "Rivet Hull" and label.is_visible_in_tree()):
+			drawn += game.get_process_delta_time()
+	_t.check("The pickup toast expires on time in a horde", drawn > 0.1 and drawn < 0.5 and game.hud.toast_on_screen() != "Rivet Hull",
+		"drawn for %.2f s, gone after %.2f s" % [drawn, elapsed])
 	_t.check("The band advances during a horde", audio.engine.clock > start_sample,
 		"from %d to %d" % [start_sample, audio.engine.clock])
 	game.free()

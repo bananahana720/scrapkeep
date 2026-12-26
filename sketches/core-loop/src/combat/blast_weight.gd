@@ -37,15 +37,20 @@ const SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform float stand = 1.0;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 ball = vec3(0.0, -100000.0, 0.0);
 varying vec3 world;
 varying float seed;
+varying flat vec3 centre;
+varying flat vec3 up;
 void vertex() {
 	seed = INSTANCE_CUSTOM.x;
 	if (stand > 0.5) {
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0].xyz),
 			INV_VIEW_MATRIX[1] * length(MODEL_MATRIX[1].xyz), INV_VIEW_MATRIX[2] * length(MODEL_MATRIX[2].xyz), MODEL_MATRIX[3]);
 	}
+	centre = MODELVIEW_MATRIX[3].xyz;
+	up = normalize(MODELVIEW_MATRIX[1].xyz);
 	world = (INV_VIEW_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
@@ -61,6 +66,16 @@ void fragment() {
 	float along = dot(ball - eye, ray);
 	float behind = smoothstep(0.0, 1.5, length(world - eye) - along);
 	ALPHA = COLOR.a * body * mix(1.0, behind * smoothstep(3.0, 8.0, length(world - eye)), stand);
+	if (stand < 0.5) {
+		// The patch is burnt into ground. Where none lies close under it, past an edge or against the sky, there is no patch.
+		float z = textureLod(scene_depth, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		z = z * 2.0 - 1.0;
+#endif
+		vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
+		float below = dot(hit.xyz / max(0.00001, hit.w) - centre, up);
+		ALPHA *= 1.0 - smoothstep(0.8, 1.8, abs(below));
+	}
 }
 """
 
@@ -142,6 +157,15 @@ func drawn() -> Vector2:
 	for b in _blasts:
 		if b["t"] < _length(b):
 			out = Vector2(maxf(out.x, b["strength"]), maxf(out.y, b["light"]))
+	return out
+
+
+# Where the burnt patches lie, as last drawn.
+func patches() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for b in _blasts:
+		if b["t"] < SCORCH_LIFE and b.has("lies"):
+			out.append(b["lies"])
 	return out
 
 
@@ -252,9 +276,19 @@ func _draw_scorch(slot: int, b: Dictionary) -> void:
 	var came := clampf(t / RISE_IN, 0.0, 1.0)
 	var burnt := Palette.CHARCOAL.darkened(0.35)
 	burnt.a = FlashGuard.info(0.78 * came * (1.0 - smoothstep(SCORCH_LIFE * 0.6, SCORCH_LIFE, t)))
-	var up: Vector3 = b["ground"]["up"]
+	var ground: Dictionary = b["ground"]
+	# It goes where the ground it was burnt into goes: the hoist's skips tip under their dust.
+	var body := Transform3D.IDENTITY
+	if ground["on"] != null:
+		if not is_instance_valid(ground["on"]) or not ground["on"].is_inside_tree():
+			_scorches.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+			return
+		body = ground["on"].get_global_transform_interpolated()
+	var up: Vector3 = (body.basis * (ground["body_up"] as Vector3)).normalized()
+	var at: Vector3 = body * (ground["body_at"] as Vector3)
 	var lie := Basis(Quaternion(Vector3.UP, up))
-	_scorches.set_instance_transform(slot, Transform3D(lie.scaled(Vector3.ONE * b["reach"] * 1.7), b["ground"]["at"] + up * 0.07))
+	b["lies"] = Transform3D(lie.scaled(Vector3.ONE * b["reach"] * 1.7), at + up * 0.07)
+	_scorches.set_instance_transform(slot, b["lies"])
 	_scorches.set_instance_color(slot, burnt.srgb_to_linear())
 	_scorches.set_instance_custom_data(slot, Color(b["bits"][0]["seed"], 0.0, 0.0, 0.0))
 
@@ -266,7 +300,10 @@ func _ground(at: Vector3) -> Variant:
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty():
 		return null
-	return {"at": hit["position"], "up": hit["normal"]}
+	var on := hit["collider"] as Node3D
+	var body := on.global_transform.affine_inverse() if on != null else Transform3D.IDENTITY
+	return {"at": hit["position"], "up": hit["normal"], "on": on, "body_at": body * (hit["position"] as Vector3),
+		"body_up": (body.basis * (hit["normal"] as Vector3)).normalized()}
 
 
 func _hide(slot: int) -> void:
