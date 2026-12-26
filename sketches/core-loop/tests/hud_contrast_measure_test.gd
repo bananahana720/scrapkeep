@@ -5,6 +5,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const CartridgeClip := preload("res://src/ui/instruments/cartridge_clip.gd")
+const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -214,6 +215,9 @@ func _initialize() -> void:
 		cc.drawn_words() == PackedStringArray(["×3"]) and cc_colors.size() == 1 and cc_colors[0].is_equal_approx(ChainCounter.INK))
 	cc.free()
 
+	var inks := ToolFace.key_inks(1.0)
+	_t.check("the key under a tool is dark print on a light card", inks[0].a == 1.0 and inks[1].a == 1.0
+		and Capture.ratio(Capture.luminance(inks[1]), Capture.luminance(inks[0])) >= 4.5, "%s" % [inks])
 	var cs := CartridgeClip.new()
 	_t.check("W1-118: empty CartridgeClip is neither word nor mark", cs.drawn_words().is_empty() and not cs.drawn_marks())
 	cs.set_belt(["cap_charge"], 1)

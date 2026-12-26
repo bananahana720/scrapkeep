@@ -173,9 +173,16 @@ static func cap_sign(on: CanvasItem, tool: Reading.Tool, mid: Vector2, across: f
 		Color(Kit.PRINT_CREAM, there * standing(tool) * (1.0 if tool.is_lit() else 0.35)))
 
 
+# A key that is a picture and no letter, the cross of a gamepad: dark print on a cream card with a brass rim, like the others.
+static func key_inks(there: float) -> Array[Color]:
+	var tint := Kit.tint().lerp(Color.WHITE, 0.55)
+	return [Color(Kit.PRINT_DARK, there), Color(Kit.PRINT_CREAM * tint, there), Color(Kit.BRASS * tint, there)]
+
+
 static func key_plate(on: CanvasItem, tool: Reading.Tool, at: Vector2) -> void:
 	if tool.key > 0.01:
-		Keycap.draw(on, at, tool.plate, Color(Kit.PRINT_DARK, tool.key), 24.0 + 8.0 * tool.called)
+		var inks := key_inks(tool.key)
+		Keycap.draw(on, at, tool.plate, inks[0], 24.0 + 8.0 * tool.called, inks[1], inks[2])
 
 
 # The holder of the gun in hand: a brass cradle that grips it from below. It belongs to the gun and never comes or goes
