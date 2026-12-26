@@ -95,7 +95,8 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		enemies = enemies.duplicate()
 		enemies.erase(marked.blocked)
 		tall.erase(marked.blocked)
-		kit.lock_body = null if kit.lock_body == marked.blocked else kit.lock_body
+		if not is_instance_valid(kit.lock_body) or kit.lock_body == marked.blocked:
+			kit.lock_body = null
 	var last: Dictionary = kit.aim if kit.aim is Dictionary else {}
 	var locked := is_instance_valid(kit.lock_body)
 	var held = kit.lock_body if locked else last.get("beyond", {}).get("body")
