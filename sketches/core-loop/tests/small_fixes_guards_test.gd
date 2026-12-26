@@ -5,12 +5,14 @@ extends SceneTree
 # - Item 2: named Pit, Sinkhole, and Crown valves/walls all carry cache payoffs (and walls have cache.face).
 # - Item 8: Audio champion tree_exiting connects once even after stage reset re-emits enemy_spawned.
 # - Item 9: OrbitalSatellites harpoon_bit handles a weak_part StaticBody3D (no is_dead()) cleanly.
+# - The line's spark strikes a hooked machine, never the load a crane hangs out for the hook.
 
 const T := preload("res://tests/support/t.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
+const CraneLoad := preload("res://src/boss/crane_load.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
 const PAYING_IDS := {
@@ -30,6 +32,27 @@ class FakeKit extends RefCounted:
 
 class FakeEnemy extends Node3D:
 	signal died(a, b)
+
+
+class HookedMachine extends Node3D:
+	func knock(_direction: Vector3, _force: float) -> void:
+		pass
+
+
+class HangingLoad extends CraneLoad:
+	func is_dead() -> bool:
+		return false
+
+
+class FakeCombat extends Node3D:
+	const SYNERGY := "synergy"
+	const HORDE_NEAR_CAP := 0
+	var spatial_hash = null
+	var effects = null
+	var struck: Array = []
+
+	func deal_proc_hit(enemy: Node3D, _kind: String, _damage: float, _direction: Vector3, _knock: float, _part := "", _source := "", _impact := "") -> void:
+		struck.append(enemy)
 
 
 class FakeRun extends RefCounted:
@@ -61,6 +84,7 @@ func _run() -> void:
 	_check_valve_wall_payoffs()
 	_check_champion_signal_guard()
 	_check_weak_part_harpoon_bit()
+	_check_spark_on_the_hooked()
 	quit(t.verdict())
 
 
@@ -159,3 +183,22 @@ func _check_weak_part_harpoon_bit() -> void:
 	sat.free()
 	ctx.player.free()
 	ev.free()
+
+
+func _check_spark_on_the_hooked() -> void:
+	for hooked: Node3D in [HangingLoad.new(), HookedMachine.new()]:
+		var ev := GameEvents.new()
+		var ctx := FakeCtx.new()
+		ctx.events = ev
+		ctx.player = FakePlayer.new()
+		ctx.run = FakeRun.new()
+		var combat := FakeCombat.new()
+		var sat := OrbitalSatellites.new()
+		for node: Node in [ctx.player, combat, sat, hooked]:
+			root.add_child(node)
+		sat.setup(ctx, combat)
+		ev.harpoon_bit.emit(hooked, Vector3(0.0, 0.0, 5.0))
+		t.eq("the spark strikes %s" % ("the hooked machine" if hooked is HookedMachine else "no hanging load"), combat.struck.size(), int(hooked is HookedMachine))
+		for node: Node in [hooked, sat, combat, ctx.player]:
+			node.free()
+		ev.free()

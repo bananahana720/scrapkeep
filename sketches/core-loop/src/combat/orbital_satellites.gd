@@ -1470,7 +1470,8 @@ func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
 	var exclude := [enemy.get_instance_id()] if is_instance_valid(enemy) else []
 	var other := _nearest_enemy(at, float(row.get("reach_m", 7.0)), exclude)
 	if other == null:
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+		# The line holds loads and parts of machines too, and those take no blow.
+		if not is_instance_valid(enemy) or not enemy.has_method("knock") or (enemy.has_method("is_dead") and enemy.is_dead()):
 			return
 		other = enemy
 		at = ctx.player.ball_position()
