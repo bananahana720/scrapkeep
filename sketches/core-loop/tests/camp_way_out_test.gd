@@ -63,6 +63,8 @@ var _t := T.new("camp_way_out_test")
 var _game
 var _hub
 var _source := Intent.Scripted.new()
+# Where the ball was a step ago: a run that starts has already carried it off.
+var _was := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -216,6 +218,7 @@ func _up_the_rock(row: Array) -> void:
 
 # The player steers home, and presses nothing else. Says how that ends.
 func _steered_home(within_s: float) -> String:
+	_was = _here()
 	for i in int(within_s * Engine.physics_ticks_per_second):
 		var here := _here()
 		_game.camera.snap(Vector3(-here.x, 0.0, HOME_AT_Z - here.z).normalized())
@@ -223,9 +226,10 @@ func _steered_home(within_s: float) -> String:
 		await physics_frame
 		here = _here()
 		if _game.launch_take.busy() or _game.flow.state_name() != "title":
-			return "run"
+			return "run" if _was.z < Gate.GONE_Z else "run short of the line"
 		if _hub.has_node("CampRescue"):
 			return "dark"
+		_was = here
 		if maxf(absf(here.x), absf(here.z)) < 110.0 and here.y < 32.0:
 			return "in Camp"
 	return "nowhere"
@@ -253,6 +257,7 @@ func _rock(rate: int) -> void:
 	var over := []
 	var started := []
 	var lost := []
+	var under := []
 	for jumps: bool in [false, true]:
 		for row: Array in AT_THE_ROCK:
 			var turn := deg_to_rad(row[1])
@@ -279,16 +284,22 @@ func _rock(rate: int) -> void:
 					thrown_back.append([row, last.round()])
 					break
 				last = _here()
+				if last.y < _hub.land.height(last.x, last.z) - 1.0:
+					under.append([row, "with jumps" if jumps else "without", last.round()])
+					break
 			_source.press = {}
-			if not left and (last.y < _hub.land.height(last.x, last.z) - 1.0 or maxf(absf(last.x), last.z) > _hub.land.SOLID_M - 3.0):
+			if not left and maxf(absf(last.x), last.z) > _hub.land.SOLID_M - 3.0:
 				if not jumps:
 					over.append([row, last.round()])
 				var end := await _steered_home(BACK_S)
 				if end == "nowhere":
 					lost.append([row, last.round(), _here().round()])
+				elif end == "run short of the line":
+					started.append([row, _was.round()])
 			_source.hold = {}
 			await _back_to_camp()
 	_t.check("at %d Hz nobody is put back at the sides" % rate, thrown_back.is_empty(), str(thrown_back))
+	_t.check("at %d Hz the rock keeps the ball above it, with jumps and without" % rate, under.is_empty(), str(under))
 	_t.check("at %d Hz full boost without a jump stays inside the rim" % rate, over.is_empty(), str(over))
 	_t.check("at %d Hz whoever kicks a way over it comes back" % rate, lost.is_empty(), str(lost))
 	_t.check("at %d Hz none of that starts a run short of the line in the north" % rate, started.is_empty(), str(started))
@@ -304,8 +315,9 @@ func _round_the_rim(rate: int) -> void:
 		var from := Engine.get_physics_frames()
 		var end := await _steered_home(ROUND_HOME_S)
 		_source.hold = {}
-		_t.check("at %d Hz from %.0f degrees a ball beyond the rim comes back" % [rate, degrees], end != "nowhere",
-			"%s at %s after %.1f s" % [end, _here().round(), float(Engine.get_physics_frames() - from) / rate])
+		_t.check("at %d Hz from %.0f degrees a ball beyond the rim comes back" % [rate, degrees],
+			end in ["in Camp", "run", "dark"],
+			"%s at %s after %.1f s" % [end, _was.round(), float(Engine.get_physics_frames() - from) / rate])
 		await _back_to_camp()
 
 
