@@ -99,6 +99,8 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
           `reads ${paths[0]}, which has layers, past the one loader: use BackgroundLoads.scan(). This rule cannot follow a path that comes from a variable, an array, a dictionary or joined pieces: look for those yourself`,
         );
     }
+    // quirk: the pattern tries every word of a script, so it only runs where one of its names stands.
+    if (!/Texture2DArray|Cubemap/.test(text)) continue;
     for (const { 1: kept, 2: made, index } of text.matchAll(MADE)) {
       const length = text.slice(index).search(/^(?:static )?func |^class /m);
       const rest = text.slice(index, length < 0 ? undefined : index + length);
