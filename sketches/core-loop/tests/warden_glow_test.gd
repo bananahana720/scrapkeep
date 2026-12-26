@@ -66,7 +66,8 @@ func _check_bodies(game, anchor: bool) -> void:
 			var energy: float = tool.emission_energy_multiplier * tool.emission.v
 			checks.check("%s glows at rest within the comfort limit" % row[2],
 				tool.emission_enabled and energy > 0.1 and energy <= Guard.emit(2.0))
+			# Teal is the player's: the second one's light is cold and all but white.
 			checks.check("%s has its own glow hue" % row[2],
-				tool.emission.r > tool.emission.g if row[1] == "reactor" else tool.emission.g > tool.emission.r)
+				tool.emission.r > tool.emission.g if row[1] == "reactor" else tool.emission.b > tool.emission.r and tool.emission.s < 0.2)
 		warden.queue_free()
 	await process_frame

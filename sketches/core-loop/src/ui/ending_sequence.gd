@@ -15,6 +15,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const StepList := preload("res://src/core/step_list.gd")
 
 const WORLD_SECONDS := 12.0
 const ESTABLISH_SECONDS := 2.0
@@ -48,6 +49,10 @@ var game
 var viewport: SubViewport
 var camera: Camera3D
 var worlds: Array[Node3D] = []
+# What is still to be built of the three pictures, null before anyone asked for them.
+var _setting: StepList
+# Pieces that start() still had to build, for tests.
+var built_late := 0
 var supper: Node3D
 var shell: Node3D
 var companion: Node3D
@@ -77,6 +82,32 @@ var _credits_source := CREDITS
 var _credits_pages: PackedStringArray = PackedStringArray()
 
 
+# The three pictures ahead of the win, out of sight and asleep until start(). Call set_out_step() until it is true.
+func set_out(game_ref) -> void:
+	game = game_ref
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	var told := company(game)
+	runner_id = String(told.runner)
+	pilots_home.assign(told.home)
+	_build_stage()
+	_set_worlds([(load(QUIET_GUN_PATH) as Script).shapes])
+
+
+func set_out_step() -> bool:
+	_setting.step()
+	return _setting.is_done()
+
+
+# How much of it is still to do.
+func pieces_left() -> int:
+	return _setting.left() if _setting != null else 0
+
+
+func pieces_done() -> int:
+	return _setting.done if _setting != null else 0
+
+
 # `owed` is what a run that was left kept for its supper (company()); it replaces the run in hand.
 func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void:
 	game = game_ref
@@ -89,11 +120,18 @@ func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void
 	var began := Time.get_ticks_usec()
 	_order = _world_order()
 	var told: Dictionary = owed if owed.has("runner") else company(game)
-	runner_id = String(told.runner)
-	pilots_home.assign(told.home)
 	# After the ride only the supper is left, whether or not the ride's numbers were kept. So it is where a world's
 	# end has nothing to tell.
 	var after_ride := not lap.is_empty() or not owed.is_empty() or Worlds.ends_untold(game.ctx.stages.world_of(game.run.stage))
+	if _setting != null:
+		visible = true
+		if after_ride or runner_id != String(told.runner) or pilots_home != told.home:
+			_drop_worlds()
+	runner_id = String(told.runner)
+	pilots_home.assign(told.home)
+	if viewport == null:
+		_build_stage()
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if visible else SubViewport.UPDATE_DISABLED
 	_build_view()
 	_build_crew()
 	if not after_ride:
@@ -120,21 +158,18 @@ func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void
 		audio.engine.menu_theme("summary", true)
 
 
-func _build_view() -> void:
+# Where the pictures stand: a world of their own with its camera, sky and sun.
+func _build_stage() -> void:
 	viewport = SubViewport.new()
 	viewport.name = "EndingView"
 	viewport.own_world_3d = true
 	viewport.size = Vector2i(get_viewport_rect().size)
-	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if visible else SubViewport.UPDATE_DISABLED
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	viewport.gui_disable_input = true
+	# The engine makes pipelines ahead of their first draw for the project's smoothing only. With any other, each is made
+	# while the picture waits for it: 7 s at a player's first win.
+	viewport.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
 	add_child(viewport)
-	_picture = TextureRect.new()
-	_picture.texture = viewport.get_texture()
-	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_picture.stretch_mode = TextureRect.STRETCH_SCALE
-	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_picture)
 	_scene = Node3D.new()
 	# The camera and everything in the picture move by the drawn frame, not by the physics tick.
 	_scene.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -167,6 +202,16 @@ func _build_view() -> void:
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 90.0
 	_scene.add_child(_sun)
+
+
+func _build_view() -> void:
+	_picture = TextureRect.new()
+	_picture.texture = viewport.get_texture()
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_SCALE
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
 	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
 	# The picture has the whole screen; only a soft fade lies under the words.
 	_shade = _fade_to_dark(SHADE_FROM, works.fill)
@@ -368,8 +413,33 @@ func _build_picture(key) -> Node3D:
 
 
 func _build_worlds() -> void:
+	if _setting == null:
+		_set_worlds()
+	built_late = _setting.left()
+	_setting.finish()
+	for picture in worlds:
+		# Behind the crew, where a picture built after them stands.
+		_scene.move_child(picture, -1)
+		picture.board(shell, Tuning.RADIUS)
+
+
+# Hidden from the start: a picture that is seen takes the card's scans, and the park may still be using them.
+func _set_worlds(first: Array[Callable] = []) -> void:
+	var pieces: Array[Callable] = first
 	for row in Worlds.ROWS:
-		worlds.append(_build_picture(int(row.id)))
+		var picture := EndingStage.new()
+		picture.visible = false
+		_scene.add_child(picture)
+		worlds.append(picture)
+		pieces.append(picture.setting.bind(int(row.id), pilots_home.duplicate(), runner_id))
+	_setting = StepList.new(pieces)
+
+
+func _drop_worlds() -> void:
+	for picture in worlds:
+		picture.free()
+	worlds.clear()
+	_setting = null
 
 
 func _snapshot(source: Node, parent: Node3D, root := false) -> void:

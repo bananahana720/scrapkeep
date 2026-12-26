@@ -239,6 +239,7 @@ var _shunned := Vector3.INF
 var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
+var _rides_past := false
 # The face of the wall that stopped it on its way off the ball, or the middle between two.
 var _off_ball_wall := Vector3.ZERO
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
@@ -1676,7 +1677,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
-	_leave_ball()
+	_land_owed_ram()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1785,6 +1786,7 @@ func _clear_telegraph() -> void:
 func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.5, tint := Palette.HAZARD) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, grown(ring_radius), reach, tint)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -1794,6 +1796,7 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 		reach := 3.5, rush_warn := 0.0) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, grown(lane_width), reach, rush_warn)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -2029,7 +2032,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
-	_leave_ball()
+	_land_owed_ram()
 	if _sky_line > -INF and _back_on_deck():
 		return
 	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
@@ -2117,7 +2120,7 @@ func _on_its_feet() -> bool:
 # The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
 # the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
 func _sweep() -> void:
-	_leave_ball()
+	_land_owed_ram()
 	var from := global_position.y
 	_slide_body()
 	if global_position.y < from:
@@ -2127,7 +2130,7 @@ func _sweep() -> void:
 # A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
 # ram speed still rams it.
 func place_in_scene(at: Transform3D) -> void:
-	_leave_ball()
+	_land_owed_ram()
 	velocity = Vector3.ZERO
 	global_transform = at
 	if _ball_is_slow() or _over_ball():
@@ -2145,7 +2148,7 @@ func _come_onto_ball() -> void:
 		return
 	if not player.exceptions.clear_of(self):
 		_off_ball = true
-		player.exceptions.hold(self)
+		player.exceptions.hold_until_clear(self)
 		_ram_owed = rams and not player.touches(self)
 
 
@@ -2159,7 +2162,7 @@ func steps_off_ball() -> void:
 	var player = _ball_owner()
 	if not _off_ball and player != null:
 		_off_ball = true
-		player.exceptions.hold(self)
+		player.exceptions.hold_until_clear(self)
 
 
 func _let_ball_pass() -> void:
@@ -2167,7 +2170,27 @@ func _let_ball_pass() -> void:
 	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
 		return
 	_off_ball = true
-	player.exceptions.hold(self)
+	player.exceptions.hold_until_clear(self)
+
+
+# A claw or a tow carries it faster than a solid may meet the ball, so it passes the ball from the first step on.
+# Let go, it is solid again as soon as it is clear.
+func ride_past_ball(on: bool) -> void:
+	_rides_past = on
+	var player = _ball_owner()
+	if player == null:
+		return
+	if on:
+		_off_ball = true
+		player.exceptions.hold(self)
+	elif _off_ball:
+		player.exceptions.let_go(self)
+
+
+func ball_is_clear() -> void:
+	_off_ball = false
+	_off_ball_wall = Vector3.ZERO
+	_ram_owed = false
 
 
 func _ball_is_slow() -> bool:
@@ -2189,26 +2212,16 @@ func _keeps_charging() -> bool:
 	return false
 
 
-# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
-# moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
-func _leave_ball() -> void:
-	if not _off_ball:
+# The ram it owes lands while the two hulls meet. The hold itself ends on the ball's side (exception_hold.gd), for every
+# kind alike, whatever way it moves.
+func _land_owed_ram() -> void:
+	if not _ram_owed or _rides_past:
 		return
 	var player = _ball_owner()
-	if player == null:
-		_off_ball = false
-		_off_ball_wall = Vector3.ZERO
-		return
-	if _ram_owed:
-		var out: Vector3 = player.exceptions.way_out_of(self)
-		if out != Vector3.ZERO:
-			_ram_owed = false
-			player.ram_in_passing.call_deferred(self, out)
-	if player.exceptions.clear_of(self):
-		_off_ball = false
-		_off_ball_wall = Vector3.ZERO
+	var out: Vector3 = player.exceptions.way_out_of(self) if player != null else Vector3.ZERO
+	if out != Vector3.ZERO:
 		_ram_owed = false
-		player.exceptions.release(self)
+		player.ram_in_passing.call_deferred(self, out)
 
 
 # Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it. From between the ball and
@@ -3102,6 +3115,11 @@ func _casts_shadow() -> bool:
 
 func is_telegraphing() -> bool:
 	return is_instance_valid(_telegraph) or not _atk.is_empty()
+
+
+# It warns of something now, whatever its body shows of it.
+func gives_warning() -> bool:
+	return is_telegraphing()
 
 
 func cache_lod_nodes() -> void:

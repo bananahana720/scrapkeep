@@ -39,7 +39,8 @@ class Runner extends Node:
 		var started := Time.get_ticks_usec()
 		var deadline := started + (budget_usec - spent)
 		while not orphans.is_empty() and Time.get_ticks_usec() < deadline:
-			var top: Node = orphans.back()
+			# Untyped: a typed variable cannot take a node that somebody else has freed.
+			var top = orphans.back()
 			if not is_instance_valid(top):
 				orphans.pop_back()
 				continue
@@ -62,7 +63,7 @@ class Runner extends Node:
 
 	func flush_all() -> void:
 		while not orphans.is_empty():
-			var node: Node = orphans.pop_back()
+			var node = orphans.pop_back()
 			if is_instance_valid(node):
 				for child in node.find_children("*", "MeshInstance3D", true, false):
 					_clear_mesh_overrides(child)

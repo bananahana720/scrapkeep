@@ -570,15 +570,15 @@ func _check_cannon_lock() -> void:
 	for _i in 9: # 0.15 s (< 0.30 s)
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	var pulse: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, pat, pat.rate)
-	_t.check("Cannon release < 0.30 s fires Pulse (16 dmg, 16 m, 1.5x width, no pierce) and starts 0.70 s recover",
+	_t.check("Cannon release < 0.30 s fires Pulse (26 dmg, 16 m, 1.5x width, no pierce) and starts 0.70 s recover",
 		pulse.size() == 1 and String(pulse[0]["kind"]) == WeaponDriver.SHOT_PULSE
-		and is_equal_approx(float(pulse[0]["damage"]), 16.0)
+		and is_equal_approx(float(pulse[0]["damage"]), 26.0)
 		and is_equal_approx(float(pulse[0]["reach"]), 16.0)
 		and is_equal_approx(float(pulse[0]["width_mult"]), 1.5)
 		and not bool(pulse[0]["pierce"]) and not bool(drv.state_snapshot()["painted"])
 		and is_equal_approx(float(drv.state_snapshot()["recover"]), 0.70), str(pulse))
 
-	# 2. Release inside [0.30, 0.46] s fires Rail (42 dmg, 26 m, 1.0x width, pierces) with flush brackets.
+	# 2. Release inside [0.30, 0.46] s fires Rail (54 dmg, 26 m, 1.0x width, pierces) with flush brackets.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, pat, pat.rate)
 	for _i in 20: # 20/60 = 0.333 s inside [0.30, 0.46]
@@ -589,14 +589,14 @@ func _check_cannon_lock() -> void:
 		and String(lock_snap["lock_stage"]) == WeaponDriver.SHOT_RAIL
 		and is_zero_approx(float(lock_snap["lock_bracket"])), str(lock_snap))
 	var rail: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, pat, pat.rate)
-	_t.check("Cannon release in lock fires Rail (42 dmg, 26 m, 1.0x width, pierces)",
+	_t.check("Cannon release in lock fires Rail (54 dmg, 26 m, 1.0x width, pierces)",
 		rail.size() == 1 and String(rail[0]["kind"]) == WeaponDriver.SHOT_RAIL
-		and is_equal_approx(float(rail[0]["damage"]), 42.0)
+		and is_equal_approx(float(rail[0]["damage"]), 54.0)
 		and is_equal_approx(float(rail[0]["reach"]), 26.0)
 		and is_equal_approx(float(rail[0]["width_mult"]), 1.0)
 		and bool(rail[0]["pierce"]), str(rail))
 
-	# 3. Release > 0.46 s fires Barrage (26 dmg, 26 m, 2.0x width, no pierce) with reopened brackets.
+	# 3. Release > 0.46 s fires Barrage (38 dmg, 26 m, 2.0x width, no pierce) with reopened brackets.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, pat, pat.rate)
 	for _i in 32: # 32/60 = 0.533 s > 0.46 s
@@ -607,9 +607,9 @@ func _check_cannon_lock() -> void:
 		and String(over_snap["lock_stage"]) == WeaponDriver.SHOT_BARRAGE
 		and float(over_snap["lock_bracket"]) > 0.0, str(over_snap))
 	var barrage: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, pat, pat.rate)
-	_t.check("Cannon release > 0.46 s fires Barrage (26 dmg, 26 m, 2.0x width, no pierce)",
+	_t.check("Cannon release > 0.46 s fires Barrage (38 dmg, 26 m, 2.0x width, no pierce)",
 		barrage.size() == 1 and String(barrage[0]["kind"]) == WeaponDriver.SHOT_BARRAGE
-		and is_equal_approx(float(barrage[0]["damage"]), 26.0)
+		and is_equal_approx(float(barrage[0]["damage"]), 38.0)
 		and is_equal_approx(float(barrage[0]["reach"]), 26.0)
 		and is_equal_approx(float(barrage[0]["width_mult"]), 2.0)
 		and not bool(barrage[0]["pierce"]), str(barrage))
@@ -1019,8 +1019,8 @@ func _check_warden_reactor_base_dps() -> void:
 		WardenReactor.base_dps(Weapons.CLAW_SWEEP), 40.0, 0.01)
 	_t.near("WardenReactor.base_dps routes Tally through careless sustained (11.0)",
 		WardenReactor.base_dps(Weapons.LEDGER_READER), 11.0, 0.01)
-	_t.near("WardenReactor.base_dps routes Cannon through careless Pulse (16.0 / 0.70)",
-		WardenReactor.base_dps(Weapons.CANNON_LANE), 16.0 / 0.70, 0.01)
+	_t.near("WardenReactor.base_dps routes Cannon through careless Pulse (26.0 / 0.70)",
+		WardenReactor.base_dps(Weapons.CANNON_LANE), 26.0 / 0.70, 0.01)
 
 
 func _run_live() -> void:
@@ -1585,13 +1585,13 @@ func _run_live() -> void:
 		String(paint_barrage["stage"]) == WeaponDriver.SHOT_BARRAGE
 		and (paint_barrage["color"] as Color).is_equal_approx(Palette.SLATE)
 		and float(paint_barrage["bracket_gap"]) > 0.0, str(paint_barrage))
-	# Proc mid-paint fires plain Pulse (16.0) without touching painted lane or weapon_driver.
+	# Proc mid-paint fires plain Pulse (26.0) without touching painted lane or weapon_driver.
 	var c_snap_pre: Dictionary = combat.weapon_driver.state_snapshot()
 	var c_count_pre: int = combat._cannon.size()
 	combat._proc_volley(1.0)
 	var proc_lane: Dictionary = combat._cannon.back()
-	_t.check("live Cannon item_proc fires plain Pulse (16.0) without touching painted lane or weapon_driver",
-		combat._cannon.size() == c_count_pre + 1 and is_equal_approx(float(proc_lane["damage"]), 16.0)
+	_t.check("live Cannon item_proc fires plain Pulse (26.0) without touching painted lane or weapon_driver",
+		combat._cannon.size() == c_count_pre + 1 and is_equal_approx(float(proc_lane["damage"]), 26.0)
 		and not bool(proc_lane["options"].get("pierce_chip", false))
 		and combat.weapon_driver.state_snapshot() == c_snap_pre, str(proc_lane))
 	# Ultimate interrupt clears painted lane and indicator with zero shot fired.
@@ -1775,5 +1775,5 @@ func _check_depth1_keystones_and_items() -> void:
 		rivet_breech.mag == 3 and iron_breech.mag == 1 and rivet_breech.breaks_props
 		and is_equal_approx(rivet_breech.damage, Weapons.base(Weapons.RAPID_LASER).damage * 1.8)
 		and is_equal_approx(rivet_breech.knock, Weapons.base(Weapons.RAPID_LASER).knock * 2.0)
-		and cannon_breech.lock_rail_breaks_props and is_equal_approx(cannon_breech.lock_rail_damage, 42.0 * 1.8),
+		and cannon_breech.lock_rail_breaks_props and is_equal_approx(cannon_breech.lock_rail_damage, 54.0 * 1.8),
 		"rivet_mag=%d iron_mag=%d breaks=%s cannon_rail=%.1f" % [rivet_breech.mag, iron_breech.mag, rivet_breech.breaks_props, cannon_breech.lock_rail_damage])

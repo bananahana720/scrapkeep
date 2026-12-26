@@ -88,6 +88,8 @@ signal ran_through(body: Node3D)
 signal line_tied(now: Node3D, at: Vector3)
 signal struck(enemy: Node3D, kind: String, force: float)
 
+const GIVEN_WAY_MPS := 2.0
+
 var tuning
 var events
 var state := BallState.new()
@@ -232,6 +234,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.kit_fact.connect(_on_kit_fact)
 	tree.events = events
 	tree.picked.connect(_on_tree_picked)
+	tree.chain_grew.connect(func(cap: int): chain.cap = cap)
 	events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): kit.rewind_left = 0.0)
 	events.player_died.connect(func(): kit.drop_line("reset"))
 	events.player_died.connect(func(): dunk.clear("reset"))
@@ -743,6 +746,14 @@ func push_on(gain: float) -> void:
 	keep_chain()
 
 
+# A machine rammed in a sprint, for a pilot who shifts up: a gear more, and a little more sprint.
+func shift_up() -> void:
+	if not kit.sprinting or not tree.knob("sprint_gears"):
+		return
+	kit.sprint_gear = mini(Augments.GEARS, kit.sprint_gear + 1)
+	kit.sprint_left += Augments.GEAR_SPRINT_S
+
+
 # While the sprint goes through machines the gun is silent.
 func gun_silent() -> bool:
 	return kit.sprinting and tree.knob("sprint_through")
@@ -761,6 +772,12 @@ func _step_storm() -> void:
 
 func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
+
+
+# A machine that has nothing to do with the ball any more gets out of its way: the ball rolls on as it came, and that
+# earns nothing.
+func _gives_way(body: Node3D) -> bool:
+	return body.has_method("gives_way") and body.gives_way()
 
 
 # The body the hook's mark is on; null on bare ground or nothing.
@@ -823,7 +840,7 @@ func put_down(body) -> void:
 # A machine run through is thrown to its side of the road, never on ahead into the ball's way.
 func _aside(body: Node3D, away: Vector3) -> Vector3:
 	var way := state.velocity.slide(Vector3.UP).normalized()
-	return _to_side(way, away) if _runs_through(body) and way != Vector3.ZERO else away
+	return _to_side(way, away) if (_runs_through(body) or _gives_way(body)) and way != Vector3.ZERO else away
 
 
 func _to_side(way: Vector3, away: Vector3, ahead := 0.25) -> Vector3:
@@ -1875,13 +1892,18 @@ func _recheck_bow() -> void:
 
 
 func should_bowl_swarm(body: Node3D, speed: float) -> bool:
-	return _at_ram_speed(speed) and _can_bowl(body)
+	return _hits_hard(body, speed) and _can_bowl(body)
+
+
+# Whether a hit at this speed is a ram. A machine that gives way does so for a slow ball too.
+func _hits_hard(body: Node3D, speed: float) -> bool:
+	return _at_ram_speed(speed) or (speed >= GIVEN_WAY_MPS and _gives_way(body))
 
 
 func _can_bowl(body: Node3D) -> bool:
 	if not is_instance_valid(body) or not body.is_in_group("enemy"):
 		return false
-	if _runs_through(body):
+	if _runs_through(body) or _gives_way(body):
 		return true
 	if _rebounds_off(body):
 		return false
@@ -1912,7 +1934,9 @@ func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id) or _rammed_left.has(id) or _turned_from(body):
+	# One that gives way is met once for each pass, however long the ball takes through it, and not again from behind.
+	if _crushing.has(id) or _rammed_left.has(id) or _turned_from(body) \
+			or (_gives_way(body) and (exceptions.holding(body) or planar_velocity().dot(body.global_position - ball_position()) <= 0.0)):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
@@ -1920,7 +1944,7 @@ func _try_crush(body: Node3D) -> void:
 		return
 	_crushing[id] = true
 	_crush_left[id] = CRUSH_PASS
-	if kit.sprinting:
+	if kit.sprinting and not _gives_way(body):
 		kit.sprint_left += tree.knob("crush_refund")
 	exceptions.hold(body)
 	var closing := kit.line_closing
@@ -2537,8 +2561,9 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
-	elif _at_ram_speed(planar) and not _turned_from(enemy):
+	elif _hits_hard(enemy, planar) and not _turned_from(enemy):
 		var gives_way := _knocks_aside(enemy)
+		var done_with_ball := _gives_way(enemy)
 		if _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
@@ -2571,7 +2596,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			var left := _left_after(before, normal, RAM_ROLLS_ON)
 			set_velocity_now(left)
 			_note_roll_on(left)
-		elif _is_side(normal, before):
+		elif _is_side(normal, before) and not done_with_ball:
 			_bounces_back(before, normal)
 	if landing:
 		_finish_landing(enemy, closing)
@@ -2621,7 +2646,7 @@ func _finish_landing(enemy: Node3D, closing: float) -> void:
 
 func _rebounds_off(enemy: Node3D) -> bool:
 	var weight = enemy.get("weight")
-	if _runs_through(enemy):
+	if _runs_through(enemy) or _gives_way(enemy):
 		return false
 	if kit.sprinting and tree.knob("sprint_no_rebound"):
 		return false

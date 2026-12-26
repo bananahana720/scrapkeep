@@ -23,6 +23,8 @@ const MASTER_CEILING_DB := -1.5
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
+#   music_gap     the room for warnings in a fight: the music is this much lower between these two Hz, and as it was
+#                 beside them. It comes and goes with `rest`
 #   warn, shots   with it, warnings and what a shot hits leave the lows to the bass and the ball's own hits: how much
 #                 below which `hz`. Without a row for shots their hits are in the lane of the ball's
 const FIGHT_MIXES := {
@@ -39,6 +41,7 @@ const FIGHT_MIXES := {
 		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
+		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0},
 		"warn": {"hz": 300.0, "db": -6.0},
 		"shots": {"hz": 300.0, "db": -9.0}},
 }
@@ -307,10 +310,20 @@ const LAST_BLOW := {"sound": "last_blow", "db": 0.0, "instead_of": ["chunk_low",
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 
-# Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower. Warnings of one
-# kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
+# Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower: still there, and
+# quiet enough that the one in front is told apart from them. Warnings of one kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
 # is the time left, plus the way to the landing from the ball's line `ahead_s` ahead at `closing_mps`.
-const WARNINGS := {"full": 2, "back_db": -9.0, "step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
+# The next one is heard in full beside the first when it lands near too, at most `soon_s` after it: a warning is short,
+# and one that only came forward after the first blow would have lost its beginning.
+# `beneath_db` is for what belongs to a warning and is no rival of it: the held sound under a name, and its like on the
+# other side of the ball.
+# A Warden's or a boss's warning (its mark's `struck_by`, Roster.is_warden_or_boss) waits at `chief_back_db`. With `chief_leads`
+# the first of them that lands near is in full from its start, beside the small attack that lands before it.
+# `near_db` lifts these sounds, as far as the fight's mix has taken their lows (FIGHT_MIXES `warn`), while they stand in front and their attack lands within `near_m` of that line. They are the
+# ones with room below the ball's hard blow (warning_under_blow_test); from farther away they stay as they are.
+const WARNINGS := {"full": 1, "back_db": -14.0, "beneath_db": -9.0, "chief_back_db": -9.0, "chief_leads": true, "near_m": 20.0, "soon_s": 1.5,
+	"near_db": {"warn_winch": 3.5, "warn_flap": 3.0, "threat_hum": 1.2},
+	"step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
 	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
 const WARNING_FREE_S := 0.12
 
@@ -325,6 +338,15 @@ const COUNTDOWNS := {
 		"attack": {"db": -1.0, "hold_s": 0.05, "back_s": 0.15}},
 }
 const COUNTDOWN_SILENT_DB := -60.0
+
+
+# What its place among several does to a warning: `beneath` belongs to another one, `chief` is a Warden's or a boss's, `back` is behind the one that matters most, `near` lands close to the ball.
+static func warning_place_db(sound: String, back: bool, beneath: bool, near: bool, chief := false, fight := 1.0) -> float:
+	if beneath:
+		return float(WARNINGS["beneath_db"])
+	if back:
+		return float(WARNINGS["chief_back_db" if chief else "back_db"])
+	return float(WARNINGS["near_db"].get(sound, 0.0)) * fight if near else 0.0
 
 
 # The level `heard_s` into a warning of `seconds`.

@@ -46,6 +46,18 @@ func release(body) -> void:
 		_pending[id] = 0.0
 
 
+# Ends as soon as the two are clear, however long that takes: it never sets the ball aside. Asked from here, before any
+# body moves, so it also holds for one that moves by itself and never looks for the ball.
+func let_go(body: PhysicsBody3D) -> void:
+	if _held.has(body.get_instance_id()):
+		_pending[body.get_instance_id()] = -INF
+
+
+func hold_until_clear(body: PhysicsBody3D) -> void:
+	hold(body)
+	let_go(body)
+
+
 func lend(body: PhysicsBody3D) -> void:
 	if not holding(body):
 		hold(body)
@@ -102,6 +114,8 @@ func _end(id: int) -> void:
 	_held.erase(id)
 	_pending.erase(id)
 	_lent.erase(id)
+	if is_instance_valid(entry["body"]) and entry["body"].has_method("ball_is_clear"):
+		entry["body"].ball_is_clear()
 	if is_instance_valid(_ball):
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 

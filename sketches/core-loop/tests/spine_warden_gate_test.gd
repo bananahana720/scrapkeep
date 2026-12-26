@@ -6,6 +6,13 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
 
+class BareEnemy:
+	extends Node3D
+
+	func resting_place() -> Callable:
+		return Callable()
+
+
 # A spawner with no integrity_of(), so flow has to tell this stage's Warden by where
 # the kill happened (within 6 m of where it stood).
 class BareSpawner:
@@ -14,7 +21,7 @@ class BareSpawner:
 	var ctx
 
 	func spawn_enemy(kind: String, at: Vector3, _affix_id := "") -> Node3D:
-		var enemy := Node3D.new()
+		var enemy := BareEnemy.new()
 		enemy.set_meta("kind", kind)
 		ctx.root.add_child(enemy)
 		enemy.global_position = at

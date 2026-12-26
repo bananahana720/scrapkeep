@@ -73,11 +73,11 @@ const NODES := [
 const SNAP_BATTERY := {"id": "c_snap_battery", "name": "Snap Battery", "effect": "Quick lock and short wait, lighter lanes.", "key": "weapon",
 	"icon": "ab_cannon_weapon", "tags": ["ranged", "sustain"],
 	"pattern": {"cannon_lane": {"set": {"window_s": [0.15, 0.31], "recover_s": 0.40,
-		"lock_rail_damage": 26.0, "lock_barrage_damage": 16.0}, "mul": {"damage": 9.0 / 16.0}}}}
+		"lock_rail_damage": 33.0, "lock_barrage_damage": 23.0}, "mul": {"damage": 9.0 / 16.0}}}}
 const SIEGE_RAIL := {"id": "c_siege_rail", "name": "Siege Rail", "effect": "Slow lock fires a 40m prop-breaking rail.", "key": "weapon",
 	"icon": "ab_cannon_weapon", "tags": ["ranged", "burst"],
 	"pattern": {"cannon_lane": {"set": {"window_s": [0.60, 0.76], "recover_s": 1.00,
-		"lock_rail_damage": 66.0, "lock_barrage_damage": 30.0, "lock_rail_width_mult": 0.5,
+		"lock_rail_damage": 85.0, "lock_barrage_damage": 43.0, "lock_rail_width_mult": 0.5,
 		"lock_rail_reach": 40.0, "lock_rail_breaks_props": true}}}}
 # A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [SNAP_BATTERY, SIEGE_RAIL, NODES[2], NODES[0], NODES[1], NODES[5]] + NODES.slice(6)

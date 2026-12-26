@@ -329,7 +329,7 @@ func _check_perf_fixes() -> void:
 	var seq = EndingSequence.new()
 	root.add_child(seq)
 	seq.visible = false
-	seq._build_view()
+	seq._build_stage()
 	_t.eq("EndingSequence hidden SubViewport starts UPDATE_DISABLED", seq.viewport.render_target_update_mode, SubViewport.UPDATE_DISABLED)
 	seq.active = true
 	seq.visible = true

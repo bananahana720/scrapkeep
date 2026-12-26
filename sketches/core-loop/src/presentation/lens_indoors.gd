@@ -160,7 +160,7 @@ func _building_of(body: Object) -> Dictionary:
 			var drawn := _box(node)
 			if drawn.size.x > MOST.x or drawn.size.y > MOST.y or drawn.size.z > MOST.z:
 				break
-			var box := _solid_box(node)
+			var box := _solid_box(node) if drawn.has_volume() else AABB()
 			# A tile of the ground is as large as a building, but nothing hangs on it that is drawn.
 			if drawn.has_volume() and box.size.x >= LEAST.x and box.size.y >= LEAST.y and box.size.z >= LEAST.z:
 				found = {"root": node, "box": box}
@@ -177,8 +177,26 @@ func _solid_box(node: Node) -> AABB:
 		var body := piece.get_parent() as StaticBody3D
 		if body == null or body.collision_layer & WORLD_BIT == 0 or piece.disabled or piece.shape == null:
 			continue
-		var own: AABB = piece.global_transform * piece.shape.get_debug_mesh().get_aabb()
+		var own: AABB = piece.global_transform * _shape_box(piece.shape)
 		box = own if not box.has_volume() else box.merge(own)
+	return box
+
+
+# The box round `shape` alone. The engine would build a picture of its edges for that, which takes far longer than reading
+# the points: 0.2 s for the ground of a park, in the frame the ground first comes before the lens.
+func _shape_box(shape: Shape3D) -> AABB:
+	if shape is BoxShape3D:
+		return AABB((shape as BoxShape3D).size * -0.5, (shape as BoxShape3D).size)
+	var points := PackedVector3Array()
+	if shape is ConcavePolygonShape3D:
+		points = (shape as ConcavePolygonShape3D).get_faces()
+	elif shape is ConvexPolygonShape3D:
+		points = (shape as ConvexPolygonShape3D).points
+	if points.is_empty():
+		return shape.get_debug_mesh().get_aabb()
+	var box := AABB(points[0], Vector3.ZERO)
+	for point in points:
+		box = box.expand(point)
 	return box
 
 
