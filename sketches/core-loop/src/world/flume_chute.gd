@@ -104,13 +104,19 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 			_append(batches, open, place)
 	if not legs.is_empty():
 		_add_body("Legs", legs)
+	trough.seat_end_skirts(ground)
+	var slopes: PackedVector3Array = trough.skirts().get("faces", PackedVector3Array())
+	if not slopes.is_empty():
+		_add_body("Slopes", slopes)
 	_breakables(row, pieces, draw)
 	if not draw:
 		return
 	for d in _every(CRADLE_EVERY_M, 0.0):
 		if d > 1.0 and d < total - 1.0:
 			_append(batches, frames.band, Transform3D(Basis.looking_at(trough.line.tangent(d), Vector3.UP), trough.line.at(d)))
-	_show_shell(shell.faces)
+	_show_boards("Staves", _two_sided(shell.faces, trough.arc_deg))
+	if not slopes.is_empty():
+		_show_boards("SlopeBoards", _boards(slopes))
 	for kind in batches:
 		var view := MeshInstance3D.new()
 		view.name = "Frame_" + String(kind)
@@ -222,23 +228,31 @@ func _add_body(title: String, faces: PackedVector3Array) -> void:
 # The shell is seen from inside by the ball and from below by everyone else, and the timber's material draws one side
 # only: each face goes in twice, wound and lit for its own side.
 static func _two_sided(faces: PackedVector3Array, arc_deg: float) -> Array:
+	return _two_sided_faces(faces, func(quad: int) -> Variant:
+		# Six corners to a stave's length of one plank, the planks in order across the profile.
+		var plank := quad % Trough.PROFILE
+		var lean := absf((plank + 0.5) / Trough.PROFILE * 2.0 - 1.0) * arc_deg
+		if lean > SOLID_DEG and plank not in RAILS:
+			return null
+		@warning_ignore("integer_division")
+		var hooped := quad / Trough.PROFILE % HOOP_EVERY == 0
+		return HOOP if hooped else (FLOOR if absi(plank * 2 + 1 - Trough.PROFILE) <= 3 else PLANKS[plank % 2]))
+
+
+# `tone` answers the colour of every pair of triangles, or null for one that is left out.
+static func _two_sided_faces(faces: PackedVector3Array, tone: Callable) -> Array:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for i in range(0, faces.size(), 3):
-		# Six corners to a stave's length of one plank, the planks in order across the profile.
 		@warning_ignore("integer_division")
-		var plank := (i / 6) % Trough.PROFILE
-		var lean := absf((plank + 0.5) / Trough.PROFILE * 2.0 - 1.0) * arc_deg
-		if lean > SOLID_DEG and plank not in RAILS:
+		var colour = tone.call(i / 6)
+		if colour == null:
 			continue
-		@warning_ignore("integer_division")
-		var hooped := i / (6 * Trough.PROFILE) % HOOP_EVERY == 0
-		var tone: Color = HOOP if hooped else (FLOOR if absi(plank * 2 + 1 - Trough.PROFILE) <= 3 else PLANKS[plank % 2])
 		var out := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
 		for corner: int in [0, 1, 2, 0, 2, 1]:
 			points.append(faces[i + corner])
-			colors.append(tone)
+			colors.append(colour)
 		for side: float in [1.0, 1.0, 1.0, -1.0, -1.0, -1.0]:
 			normals.append(out * side)
 	var arrays := []
@@ -249,15 +263,18 @@ static func _two_sided(faces: PackedVector3Array, arc_deg: float) -> Array:
 	return arrays
 
 
-func _show_shell(inside: PackedVector3Array) -> void:
-	var arrays := _two_sided(inside, trough.arc_deg)
+# The slopes beside the end, board by board from the wall down.
+static func _boards(faces: PackedVector3Array) -> Array:
+	return _two_sided_faces(faces, func(quad: int) -> Color: return PLANKS[quad % Trough.SKIRT_STEPS % 2])
+
+
+func _show_boards(title: String, arrays: Array) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var view := MeshInstance3D.new()
-	view.name = "Staves"
+	view.name = title
 	view.mesh = mesh
-	var material: Material = _material.call("trough_staves")
-	view.material_override = material
+	view.material_override = _material.call("trough_staves")
 	view.visibility_range_end = VIEW_END_M
 	add_child(view)
 

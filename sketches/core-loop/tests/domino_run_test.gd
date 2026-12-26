@@ -8,7 +8,7 @@ extends SceneTree
 # (c) all of them lie inside 9 s at 60, 90 and 120 Hz, each struck no later after the last than that one was,
 #     and they end in the same place at every rate, whether the wedge was hit gently or hard;
 # (d) the last lies 22 degrees or less and its road runs from the ground to the ledge;
-# (e) a ball rolling the trough keeps its speed through the head-gate boards, the rails, the logs and the wedge;
+# (e) a ball rolling the trough keeps its speed, counted with the height it has at the same mark, through the head-gate boards, the rails, the logs and the wedge;
 # (f) a ball parked under a slab is never touched or pinned, and the run still finishes;
 # (g) the mortar crew's machine is broken by the slab that reaches it;
 # (h) a run built again stands again;
@@ -49,6 +49,8 @@ const LANDING_HIGH_M := 3.0
 const LANDING_ROOM_M := 24.0
 const LANES := [-3.0, 0.0, 3.0]
 const SPEEDS := [14.0, 24.0]
+# A rolling solid ball carries 2/5 of its speed's energy again in its spin.
+const ROLLING_SHARE := 1.4
 const EYE_UP_M := 4.0
 const EYE_STEP_M := 20.0
 const SEEN_RAYS := 3
@@ -371,13 +373,20 @@ func _rides() -> void:
 			t.check("(e) the ball stays in the trough, %s" % label, through.stayed, "off %.1f" % through.widest)
 			var worst := 1.0
 			for i in mini(through.speeds.size(), empty.speeds.size()):
-				worst = minf(worst, through.speeds[i] / maxf(empty.speeds[i], 0.1))
+				worst = minf(worst, _speed_at_height_of(through, empty, i) / maxf(empty.speeds[i], 0.1))
 			t.check("(e) and keeps its speed, %s" % label, worst >= 0.95 and through.speeds.size() == empty.speeds.size(),
 				"%.1f%% of the empty trough's, %d boards broke" % [worst * 100.0, through.boards])
 			t.check("(c) all lie inside 9 s with the ball riding on, %s" % label, through.nine > 0.0 and through.nine <= ALL_DOWN_S, "%.2f s" % through.nine)
 			print("DRIVE speed=%d lane=%d wedge=%.1f nine=%.2f leads=%s boards=%d bits=%d off=%.1f end=%.1f" % [speed, lane,
 				through.ram, through.nine, str(through.leads), through.boards, through.bits, through.widest, through.end])
 	_ran.append("_rides")
+
+
+# In a bend the same ball passes a mark a little higher or lower up the wall, and has the speed that goes with it.
+func _speed_at_height_of(ride: Dictionary, other: Dictionary, i: int) -> float:
+	var higher: float = ride.heights[i] - other.heights[i]
+	var fall: float = 2.0 * Tuning.new().f("gravity") / ROLLING_SHARE * higher
+	return sqrt(maxf(0.0, ride.speeds[i] * ride.speeds[i] + fall))
 
 
 func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
@@ -393,7 +402,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 	var line = chute.trough.line
 	var start: Vector3 = line.at(3.0) + line.side(3.0) * lane + Vector3.UP * (1.05 + absf(lane) * 0.3)
 	var ball := _ball(start, line.tangent(3.0) * speed)
-	var out := {"knocked": false, "ram": 0.0, "ram_at": 0.0, "stayed": true, "widest": 0.0, "speeds": [], "nine": -1.0,
+	var out := {"knocked": false, "ram": 0.0, "ram_at": 0.0, "stayed": true, "widest": 0.0, "speeds": [], "heights": [], "nine": -1.0,
 		"leads": [], "boards": 0, "bits": 0, "end": 0.0}
 	var next_mark := 20.0
 	var seen := 0
@@ -430,6 +439,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 			break
 		if at.x >= next_mark:
 			out.speeds.append(v.length())
+			out.heights.append(p.y)
 			next_mark += 20.0
 		if at.x >= line.total - 3.0:
 			out.end = v.length()

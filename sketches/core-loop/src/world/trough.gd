@@ -36,6 +36,9 @@ const SKIRT_BEND_WALL := Vector2(0.4, 1.6)
 # Over this last stretch the slopes draw in to this share of their width.
 const SKIRT_CLOSES_M := 15.0
 const SKIRT_CLOSED := 0.3
+# Where a trough comes down to the ground at its end, the slopes start as a keel under the middle of the floor, this far
+# before and after the place with too little room, so a ball that rolls along under the floor is led out to a side.
+const KEEL_M := Vector2(15.0, 12.0)
 const MOUTH_ARC_DEG := 80.0
 # Over these first metres the wings of the mouth rise out of the ground.
 const APRON_M := 10.0
@@ -103,6 +106,7 @@ var _apron := PackedFloat32Array()
 # For every STEP_M from the mouth on: the left slope and the right one, from the wall to the ground, and what closes the
 # space under the floor behind the last one.
 var _skirts := []
+var _skirts_from := 0.0
 var _skirt_end := PackedVector3Array()
 
 
@@ -406,6 +410,7 @@ func seat_ground_line(ground: Callable) -> void:
 func seat_skirts(ground: Callable) -> void:
 	_skirts.clear()
 	_skirt_end.clear()
+	_skirts_from = mouth_m
 	var last := mouth_m
 	while last + STEP_M <= spans[0].x and _under_floor(last, ground) < SKIRT_ROOM_M:
 		last += STEP_M
@@ -414,6 +419,22 @@ func seat_skirts(ground: Callable) -> void:
 		var wide := lerpf(SKIRT_CLOSED, 1.0, smoothstep(0.0, SKIRT_CLOSES_M, last - d))
 		_skirts.append([_skirt(d, -1, wide, ground), _skirt(d, 1, wide, ground)])
 	_close_skirts(last, ground)
+
+
+# The same slopes at the other end, where the floor comes down to the ground.
+func seat_end_skirts(ground: Callable) -> void:
+	_skirts.clear()
+	_skirt_end.clear()
+	var low := line.total
+	while low > KEEL_M.x and _under_floor(low - STEP_M, ground) < SKIRT_ROOM_M:
+		low -= STEP_M
+	_skirts_from = low - KEEL_M.x
+	for i in floori((line.total - _skirts_from) / STEP_M) + 1:
+		var d := _skirts_from + i * STEP_M
+		var share := clampf((d - _skirts_from) / (KEEL_M.x + KEEL_M.y), 0.0, 1.0)
+		var up_wall := rad_to_deg(asin(share * sin(deg_to_rad(SKIRT_FROM_DEG))))
+		var wide := SKIRT_CLOSED * share + (1.0 - SKIRT_CLOSED) * smoothstep(0.0, SKIRT_CLOSES_M, d - _skirts_from - KEEL_M.x - KEEL_M.y)
+		_skirts.append([_skirt(d, -1, wide, ground, up_wall), _skirt(d, 1, wide, ground, up_wall)])
 
 
 # The stations of both slopes down the trough: [left, right], each from the wall to the foot.
@@ -426,8 +447,8 @@ func _under_floor(d: float, ground: Callable) -> float:
 	return at.y - float(ground.call(at.x, at.z))
 
 
-func _skirt(d: float, way: int, wide: float, ground: Callable) -> PackedVector3Array:
-	var from := _up_wall(d, way, deg_to_rad(SKIRT_FROM_DEG))
+func _skirt(d: float, way: int, wide: float, ground: Callable, up_wall := SKIRT_FROM_DEG) -> PackedVector3Array:
+	var from := _up_wall(d, way, deg_to_rad(up_wall))
 	var tall := from.y - float(ground.call(from.x, from.z))
 	var bend := smoothstep(SKIRT_BEND_WALL.x, SKIRT_BEND_WALL.y, _up_wall(d, way, PI).y - from.y)
 	var sunk := minf(SKIRT_END_M, tall * 0.15)
@@ -469,7 +490,7 @@ func _close_skirts(d: float, ground: Callable) -> void:
 
 # How far the slope on this side of the trough reaches out from the wall here.
 func _skirt_out(d: float, across: float) -> float:
-	var i := roundi((d - mouth_m) / STEP_M)
+	var i := roundi((d - _skirts_from) / STEP_M)
 	if i < 0 or i >= _skirts.size():
 		return 0.0
 	var slope: PackedVector3Array = _skirts[i][0 if across < 0.0 else 1]
@@ -498,9 +519,9 @@ func skirts() -> Dictionary:
 					var start: Vector3 = next[0] if further else here[0]
 					faces.append(p)
 					normals.append(up)
-					uvs.append(Vector2(mouth_m + (i + int(further)) * STEP_M, way * 2.0 - 1.0))
+					uvs.append(Vector2(_skirts_from + (i + int(further)) * STEP_M, way * 2.0 - 1.0))
 					across.append(Vector2((way * 2.0 - 1.0) * (radius * deg_to_rad(SKIRT_FROM_DEG) + p.distance_to(start)), radius))
-	var last := mouth_m + (_skirts.size() - 1) * STEP_M
+	var last := _skirts_from + (_skirts.size() - 1) * STEP_M
 	var middle := line.at(last)
 	for p in _skirt_end:
 		faces.append(p)
