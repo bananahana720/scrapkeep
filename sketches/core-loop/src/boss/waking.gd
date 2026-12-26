@@ -289,9 +289,11 @@ func _physics_process(delta: float) -> void:
 
 
 # A ball in the air that was thrown out over the rim. The rope is the player's, and what touches something is not in the air.
+# Higher than the rim there is only its edge to touch: a ball that circles the hall hops onto it and would roll off outside.
 func lead_back(flat: Vector3, clearance: float) -> void:
 	var player = ctx.player
-	if player.kit.hooked or player.state.grounded or player.in_set_piece() or player.body().get_contact_count() > 0:
+	var lies: bool = clearance <= BANK_RISE and (player.state.grounded or player.body().get_contact_count() > 0)
+	if player.kit.hooked or player.in_set_piece() or lies:
 		rim.let_go()
 		return
 	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
@@ -1023,10 +1025,7 @@ static func bank_profile() -> PackedVector2Array:
 	for j in BANK_STEPS.y + 1:
 		var a := lerpf(BANK_TURN, BANK_LIP, float(j) / BANK_STEPS.y)
 		out.append(from + BANK_CURL * Vector2(sin(a), -cos(a)))
-	var lip := out[-1]
-	for j in range(1, Rim.LEDGE_STEPS + 1):
-		var share := float(j) / Rim.LEDGE_STEPS
-		out.append(Vector2(lerpf(lip.x, PAD_RADIUS, share), lerpf(lip.y, BANK_RISE, Rim.ledge_climb(share))))
+	out.append(Vector2(PAD_RADIUS, BANK_RISE))
 	return out
 
 
@@ -1041,8 +1040,8 @@ func _bank_rise_at(point: Vector3) -> float:
 		return BANK_BEND - sqrt(BANK_BEND * BANK_BEND - out * out)
 	var middle := (BANK_BEND - BANK_CURL) * sin(BANK_TURN)
 	if out > middle + BANK_CURL:
-		var lip := bank_profile()[-1 - Rim.LEDGE_STEPS]
-		return lerpf(lip.y, BANK_RISE, Rim.ledge_climb((r - lip.x) / (PAD_RADIUS - lip.x)))
+		var lip := bank_profile()[-2]
+		return lerpf(lip.y, BANK_RISE, (r - lip.x) / (PAD_RADIUS - lip.x))
 	var x := out - middle
 	return BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN) - sqrt(BANK_CURL * BANK_CURL - x * x)
 

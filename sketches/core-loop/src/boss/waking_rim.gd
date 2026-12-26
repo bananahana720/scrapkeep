@@ -14,14 +14,10 @@ const BANK_CURL := 2.2
 const BANK_LIP := deg_to_rad(165.0)
 # Coarser than this, a ball jolts from face to face in the tight bend and loses its speed there.
 const BANK_STEPS := Vector2i(16, 32)
-# The slope above the lip bends up towards the wall, so that a fast ball that comes down on it rolls round and back in,
-# not out over the edge. This part of its climb is even, the rest lies near the wall.
-const LEDGE_EVEN := 0.35
-const LEDGE_STEPS := 8
 
 # A ball that is thrown out over the lip, as by a kick off the wall, is turned back in before the outer edge.
 # One steady push does it, the same on its way out and on its way back, so it comes back with the speed it had.
-# It adds to what the ball has. It writes nothing, and it leaves a ball alone that lies up there or rolls in the rim.
+# It adds to what the ball has. It writes nothing, and it leaves a ball alone that lies or rolls in the rim. On the edge it holds.
 const EDGE := 35.0
 const FROM := 31.0
 const LEAST_ROOM := 0.6
@@ -37,11 +33,6 @@ var _sent := 0.0
 
 static func lip_height() -> float:
 	return BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN) - BANK_CURL * cos(BANK_LIP)
-
-
-# How much of the climb above the lip lies behind this part of the way to the wall.
-static func ledge_climb(share: float) -> float:
-	return lerpf(share * share * share, share, LEDGE_EVEN)
 
 
 # The push on a ball this far from the middle, this high above the deck and with this speed.
