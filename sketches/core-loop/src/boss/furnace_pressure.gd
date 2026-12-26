@@ -10,6 +10,12 @@ var _heat := ShaderMaterial.new()
 var _banks: Array[MeshInstance3D] = []
 
 
+static func warm_views() -> Array[Node3D]:
+	var wave := Wave.new()
+	wave.visible = true
+	return [wave]
+
+
 # The rolling boiler is still driving in when it vents. The leading edge
 # starts under its wheels and meets the stationary annulus on the cue tick.
 # Everything it lays on the floor is flat: the ring's own light says where it burns.

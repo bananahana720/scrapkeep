@@ -27,6 +27,15 @@ func _init() -> void:
 	visible = false
 
 
+static func warm_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = preload("res://src/movement/rolling_shell.gd").mesh(Tuning.RADIUS, 0)
+	view.material_override = ShaderMaterial.new()
+	(view.material_override as ShaderMaterial).shader = GLASS
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 # The parent is the actual rolling mount. The coating reads motion and kit without steering it.
 func show_speed(speed: float, reduced: bool, roll: RollResponse = null, pilot: Resource = null) -> void:
 	var motion := smoothstep(shows_between.x, shows_between.y, speed)
