@@ -449,7 +449,6 @@ func _update_momentum_pressure(delta: float, ball_pos: Vector3, ball_vel: Vector
 			var turn_rate := absf(wrapf(heading - _last_heading, -PI, PI)) / maxf(0.001, delta)
 			if turn_rate >= 0.45:
 				turning = true
-			else:
 		_last_heading = heading
 		_have_heading = true
 	else:
