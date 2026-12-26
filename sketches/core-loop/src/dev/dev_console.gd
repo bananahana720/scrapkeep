@@ -53,7 +53,7 @@ const READ_ONLY := ["help", "look", "presets", "set", "reset", "colour", "cam", 
 	"vantage", "ui", "pin"]
 # These only answer when they are given no word, or one of these.
 const READ_FORMS := {"tune": ["dump", "interp"], "warden": ["status"], "beacon": ["status"], "flood": ["status"], "parts": ["list"],
-	"yard": ["state"], "minute": [], "director": [], "camera": [], "values": ["copy"]}
+	"yard": ["state"], "minute": [], "director": [], "values": ["copy"]}
 const MODULE_HEADS := ["stage", "warp", "give", "panel", "inspect", "events", "assert", "tune"]
 const LIGHT_KEYS := ["exposure", "saturation", "contrast", "brightness", "ambient", "sun", "sun_pitch", "sun_yaw", "shadow",
 	"sun_size", "fog", "fog_sky", "air", "glow", "bloom", "ssao", "white", "ink_width"]
@@ -1314,12 +1314,15 @@ func _page_fight() -> void:
 	affix.add_theme_font_size_override("font_size", UiTokens.CAPTION)
 	affix.item_selected.connect(func(i: int): _spawn_affix = "" if i == 0 else affix.get_item_text(i))
 	options.add_child(affix)
+	# Only what the player has met, until the switch: the names alone would tell what is still to come.
+	if sandbox != null:
+		sandbox.fill_switch(_page)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", UiTokens.GAP_XS)
 	grid.add_theme_constant_override("v_separation", UiTokens.GAP_XS)
 	_page.add_child(grid)
-	for kind in fight.kinds(0 if _spawn_world == "all" else _spawn_world.to_int()):
+	for kind in sandbox.enemies(0 if _spawn_world == "all" else _spawn_world.to_int()) if sandbox != null else []:
 		var button := _button(fight.label(kind), func(): run(("spawn %s %d %s" % [kind, _spawn_count, _spawn_affix]).strip_edges()))
 		button.tooltip_text = kind
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

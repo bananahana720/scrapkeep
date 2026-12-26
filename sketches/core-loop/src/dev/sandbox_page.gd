@@ -15,6 +15,8 @@ const Values := preload("res://src/dev/sandbox_values.gd")
 const TAB := "Sandbox"
 const REAL_SAVE := "user://"
 const EVERYTHING_FLAG := "--show-everything"
+# The test room for prototypes (src/dev/sandbox_room.gd) hangs itself under the game with this name, where there is one.
+const ROOM := "SandboxRoom"
 const CLOSED := "Start the game with --sandbox to use this page. It then keeps a save of its own."
 const NOTHING := "Nothing met yet. Play first, or show everything."
 const ASK := "This shows enemies, items and parks you have not met. Show them?"
@@ -29,7 +31,7 @@ const LESS := KEY_BRACKETLEFT
 const MORE := KEY_BRACKETRIGHT
 const HAND := UiTokens.Hand.OLD_WORKS
 # What may be typed or scripted before everything is shown, beside the lists' own ids.
-const PLAIN := ["god", "heal", "clear", "time", "freeze", "calm", "minute", "director", "camera", "values", "pin", "tune", "unpause", "cls"]
+const PLAIN := ["god", "heal", "clear", "time", "freeze", "calm", "minute", "director", "values", "pin", "tune", "unpause", "cls"]
 
 var known := Known.new()
 var values := Values.new()
@@ -51,10 +53,10 @@ func setup(game, console, real_save := REAL_SAVE) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_game = game
 	_console = console
-	if not _game.sandbox:
-		return
 	_everything = AppShell.has_flag(EVERYTHING_FLAG)
 	known.read(real_save, _table_id())
+	if not _game.sandbox:
+		return
 	values.setup(game)
 	_register(console.commands)
 	console.commands.gate = refusal
@@ -85,11 +87,11 @@ func show_everything(on: bool) -> void:
 	_asking = false
 	_console.forget_lines()
 	_console.sync_lock()
-	_console.show_tab(TAB)
+	_console.show_tab(_console.shown_tab())
 
 
-func enemies() -> Array:
-	var kinds: Array = _console.fight.kinds()
+func enemies(world := 0) -> Array:
+	var kinds: Array = _console.fight.kinds(world)
 	return kinds.filter(func(kind: String) -> bool: return _everything or known.enemies.has(kind))
 
 
@@ -128,7 +130,6 @@ func refusal(command: String, args: Array[String]) -> String:
 func _register(commands) -> void:
 	commands.add("minute", "[minutes]", "set how long this park has been going, for the spawn director only", _cmd_minute)
 	commands.add("director", "[key <value|reset>]", "read or change one spawn director value", _cmd_value.bind(Values.DIRECTOR))
-	commands.add("camera", "[key <value|reset>]", "read or change one chase camera value", _cmd_value.bind(Values.CAMERA))
 	commands.add("pin", "[key|off]", "the value that [ and ] change while you roll", _cmd_pin)
 	commands.add("values", "[copy|reset]", "copy every changed value, or put them all back", _cmd_values)
 
@@ -268,7 +269,9 @@ func fill(page: Control) -> void:
 	if not _game.sandbox:
 		page.add_child(_words(CLOSED))
 		return
-	_fill_switch(page)
+	fill_switch(page)
+	_fill_help(page)
+	_fill_room(page)
 	var kinds := enemies()
 	var parts := items()
 	var parks := stages()
@@ -283,14 +286,13 @@ func fill(page: Control) -> void:
 	_fill_rows(page, Values.DIRECTOR)
 	_section(page, "Movement")
 	_fill_rows(page, Values.TUNE)
-	_section(page, "Camera")
-	_fill_rows(page, Values.CAMERA)
 	var ends := _flow(page)
 	ends.add_child(_button("Copy these values", _do.bind("values copy")))
 	ends.add_child(_button("Reset all values", _do.bind("values reset")))
 
 
-func _fill_switch(page: Control) -> void:
+# The other tabs that name enemies have the same switch.
+func fill_switch(page: Control) -> void:
 	if _asking:
 		page.add_child(_words(ASK))
 		var answers := _flow(page)
@@ -300,14 +302,29 @@ func _fill_switch(page: Control) -> void:
 		_flow(page).add_child(_button("Hide what I have not met", show_everything.bind(false)))
 	else:
 		_flow(page).add_child(_button("Show everything", _ask.bind(true)))
+
+
+func _fill_help(page: Control) -> void:
 	var help := _flow(page)
 	for pair in [["No damage: %s" % ("on" if _console.fight.god else "off"), "god"], ["Heal", "heal"], ["Clear enemies", "clear"]]:
 		help.add_child(_button(pair[0], _do.bind(pair[1])))
 
 
+func _fill_room(page: Control) -> void:
+	var room = _game.get_node_or_null(ROOM)
+	if room == null:
+		return
+	_section(page, "Prototypes")
+	page.add_child(_words("F9 shows the card with their keys."))
+	var rows := {}
+	for i in room.entries.size():
+		rows[room.entries[i].title] = room.turn_to.bind(i)
+	_fill_list(page, rows)
+
+
 func _ask(on: bool) -> void:
 	_asking = on
-	_console.show_tab(TAB)
+	_console.show_tab(_console.shown_tab())
 
 
 func _fill_enemies(page: Control, kinds: Array) -> void:

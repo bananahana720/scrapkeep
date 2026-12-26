@@ -1,12 +1,10 @@
 extends RefCounted
 
-# The values the sandbox can change: how each is read, set and handed back. Movement and camera values live in the
-# game's own objects. The spawn director is made anew for every stage, so its values are kept here.
+# The values the sandbox can change: how each is read, set and handed back. Movement values live in the game's tuning. The spawn director is made anew for every stage, so its values are kept here.
 
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const TUNE := "tune"
-const CAMERA := "camera"
 const DIRECTOR := "director"
 const NEAR_CAP := "near_cap"
 const MOVEMENT := {
@@ -32,8 +30,6 @@ func setup(game) -> void:
 	_game = game
 	for spec in Tuning.SPECS:
 		_add(spec, TUNE, MOVEMENT.get(spec["key"], spec["label"]), game.tuning.base(spec["key"]))
-	for spec in game.camera.FEEL_SPECS:
-		_add(spec, CAMERA, spec["label"], game.camera.feel_value(spec["key"]))
 	for spec in DIRECTOR_SPECS:
 		_add(spec, DIRECTOR, spec["label"], spec["value"])
 	rows[NEAR_CAP]["was"] = float(game.world.director.NEAR_FIGHTER_CAP)
@@ -48,25 +44,17 @@ func keys_of(head: String) -> Array:
 
 
 func read(key: String) -> float:
-	match rows[key].head:
-		TUNE:
-			return _game.tuning.base(key)
-		CAMERA:
-			return _game.camera.feel_value(key)
-	return _director.get(key, rows[key].was)
+	return _game.tuning.base(key) if rows[key].head == TUNE else _director.get(key, rows[key].was)
 
 
 func write(key: String, value: float) -> void:
 	var row: Dictionary = rows[key]
 	value = clampf(value, row.min, row.max)
-	match row.head:
-		TUNE:
-			_game.tuning.set_value(key, value)
-		CAMERA:
-			_game.camera.set_feel(key, value)
-		DIRECTOR:
-			_director[key] = value
-			_push(key)
+	if row.head == TUNE:
+		_game.tuning.set_value(key, value)
+	else:
+		_director[key] = value
+		_push(key)
 
 
 func nudge(key: String, steps: int) -> void:

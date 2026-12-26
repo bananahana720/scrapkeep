@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
 const Page := preload("res://src/dev/sandbox_page.gd")
 const Values := preload("res://src/dev/sandbox_values.gd")
-const Chase := preload("res://src/movement/chase_camera.gd")
 const Director := preload("res://src/world/director.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
@@ -28,7 +27,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_untouched_director()
-	_check_untouched_camera()
 	_check_save_folders()
 	_write_real_save()
 	var before := _real_bytes()
@@ -48,6 +46,7 @@ func _run() -> void:
 	await process_frame
 	await _check_actions()
 	await _check_nudge()
+	_check_room()
 	_check_everything()
 	_check_new_run_marks()
 	_t.eq("reading the real save changes no byte of it", _real_bytes(), before)
@@ -184,22 +183,6 @@ func _check_untouched_director() -> void:
 	_t.eq("the next step is told again", clock.take_threat_rises(), [1])
 
 
-func _check_untouched_camera() -> void:
-	var camera := Chase.new()
-	var shipped := {"rest_arm": Chase.REST_ARM, "roll_arm": Chase.ROLL_ARM, "fov_rest": Chase.FOV_REST, "fov_fast": Chase.FOV_FAST,
-		"look_ahead_m": Chase.LOOK_AHEAD_MAX_M, "roll_lead_m": Chase.ROLL_LEAD_M, "roll_follow": Chase.ROLL_FOLLOW_GAIN}
-	_t.eq("every camera value has a shipped one", Chase.FEEL_SPECS.map(func(s): return s.key), shipped.keys())
-	for spec in Chase.FEEL_SPECS:
-		_t.check("camera %s starts as shipped" % spec.key, camera.feel_value(spec.key) == shipped[spec.key] and spec.value == shipped[spec.key], "")
-		_t.check("and inside its slider", spec.min <= spec.value and spec.value <= spec.max, "")
-	var aim := Vector2(camera.yaw, camera.pitch)
-	camera.set_feel("rest_arm", 999.0)
-	_t.eq("a camera value stays in its range", camera.rest_arm, 12.0)
-	_t.check("an unknown one is refused", not camera.set_feel("yaw", 1.0), "")
-	_t.eq("the aim is the player's", Vector2(camera.yaw, camera.pitch), aim)
-	camera.free()
-
-
 func _check_save_folders() -> void:
 	for row in [[true, "user://sandbox"], [false, "user://"]]:
 		var game = Game.new()
@@ -219,6 +202,14 @@ func _check_plain_dev() -> void:
 	_t.eq("and holds that one line", _console.find_children("Pinned*", "", true, false).size() + int(_button("Show everything") != null), 0)
 	_t.check("its commands are not there", not _console.commands.has("minute") and not _console.commands.gate.is_valid(), "")
 	_t.check("the other tabs are", _button("Look").is_visible_in_tree(), "")
+	_page.known.read(_real, "park")
+	_console.show_tab("Fight")
+	_t.check("the Fight tab offers an enemy that was met", _button(_console.fight.label(MET)) != null, "")
+	_t.check("and says nothing of one that was not", _button(_console.fight.label(UNMET)) == null and not UNMET in _words(), "")
+	_press("Show everything")
+	_t.check("there too it asks first", Page.ASK in _words() and _button(_console.fight.label(UNMET)) == null, "")
+	_press("Show them")
+	_t.check("and then shows it, on the same tab", _button(_console.fight.label(UNMET)) != null, "")
 	_console.set_open(false)
 	_console.free()
 
@@ -268,16 +259,15 @@ func _check_actions() -> void:
 	_t.check("the page tells the pressure", "Minute 5.0: step 6." in _words(), "")
 
 	_t.check("director value set", _ask("director interval_scale 0.5").ok and _ask("director near_cap 9").ok, "")
-	_t.check("camera value set", _ask("camera rest_arm 9").ok, "")
 	var slider: HSlider = _console.find_children("cruise", "HSlider", true, false).filter(func(n): return not n.is_queued_for_deletion())[0]
 	slider.value = 20.0
 	_t.eq("a slider sets the movement value at once", _game.tuning.base("cruise"), 20.0)
 	slider.drag_ended.emit(true)
-	_t.eq("letting it go is logged", _marks().slice(2), ["minute", "director", "director", "camera", "tune"])
+	_t.eq("letting it go is logged", _marks().slice(2), ["minute", "director", "director", "tune"])
 	var log_row: Dictionary = _game.run.get_meta("sandbox_log")[-1]
 	_t.eq("a log row has its three fields", [log_row.keys(), log_row.args], [["t", "what", "args"], "cruise 20"])
 	var copied: String = _ask("values copy").text
-	for line in ["interval_scale = 0.5 (was 1)", "director near_cap 9", "camera rest_arm 9", "cruise = 20 (was 14)", "tune cruise 20"]:
+	for line in ["interval_scale = 0.5 (was 1)", "director near_cap 9", "cruise = 20 (was 14)", "tune cruise 20"]:
 		_t.check("the copy holds '%s'" % line, line in copied, copied)
 	_t.check("and nothing unchanged", not "gravity" in copied, copied)
 
@@ -287,12 +277,11 @@ func _check_actions() -> void:
 	_t.eq("a park button goes there", _game.run.stage, 2)
 	var director = _game.world.director
 	_t.check("the new park has its own director", director != old, "")
-	_t.eq("the values are still set there", [director.dev_scale("interval_scale"), director.near_fighter_cap, _game.tuning.base("cruise"),
-		_game.camera.rest_arm], [0.5, 9, 20.0, 9.0])
+	_t.eq("the values are still set there", [director.dev_scale("interval_scale"), director.near_fighter_cap, _game.tuning.base("cruise")], [0.5, 9, 20.0])
 	_t.check("its clock is its own", director.stage_time < 300.0, "")
 	_press("Reset all values")
 	_t.eq("reset returns the defaults", [director.dev_scale("interval_scale"), director.near_fighter_cap, _game.tuning.base("cruise"),
-		_game.camera.rest_arm, _page.values.all_changed()], [1.0, Director.NEAR_FIGHTER_CAP, 14.0, Chase.REST_ARM, []])
+		_page.values.all_changed()], [1.0, Director.NEAR_FIGHTER_CAP, 14.0, []])
 
 
 func _key(code: Key, pressed: bool) -> bool:
@@ -320,6 +309,28 @@ func _check_nudge() -> void:
 	_ask("pin off")
 	_t.check("unpinned, the keys are free again", not _key(KEY_BRACKETRIGHT, true), "")
 	await process_frame
+
+
+class Room:
+	extends Node
+	var entries := [{"title": "One"}, {"title": "Two"}]
+	var turned := -1
+
+	func turn_to(index: int) -> void:
+		turned = index
+
+
+func _check_room() -> void:
+	_console.set_open(true)
+	_console.show_tab("Sandbox")
+	_t.check("without a test room the page has no word of it", not "Prototypes" in _words(), "")
+	var room := Room.new()
+	room.name = Page.ROOM
+	_game.add_child(room)
+	_console.show_tab("Sandbox")
+	_press("Two")
+	_t.eq("a prototype's button turns the room to it", room.turned, 1)
+	room.free()
 
 
 func _check_everything() -> void:
