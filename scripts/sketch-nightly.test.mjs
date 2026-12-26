@@ -180,9 +180,11 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       "--table=park",
     ]);
     assert.equal(plan.find((s) => s.kind === "fuzz").args.includes("--seeds=1-200"), true);
+    assert.equal(plan.find((s) => s.kind === "balance").args.includes("--size=nightly"), true);
     assert.equal(plan.filter((s) => s.kind === "perf").length, 3);
     assert.equal(plan.filter((s) => s.kind === "test").length, scripts.length * DEFAULT_RUNS);
-    for (const step of plan.filter((s) => s.command)) assert.ok(step.args.includes("--headless"));
+    for (const step of plan.filter((s) => s.command && s.kind !== "balance"))
+      assert.ok(step.args.includes("--headless"));
     assert.match(plan.find((s) => s.kind === "skip").reason, /headless-only/);
     assert.deepEqual(
       plan.filter((s) => s.kind === "test").map((s) => s.solo),
@@ -453,6 +455,25 @@ test("CLI dry-run never launches Godot", () => {
     exported.stdout,
     /does\/not\/exist\/nightly-godot" "--headless" "--path" "[^"]*" "--rendering/,
   );
+});
+
+test("the item economy step fails on an endless chain or a short run", () => {
+  const outDir = mkdtempSync(path.join(os.tmpdir(), "nightly-balance-"));
+  const report = (chains, loadouts) =>
+    writeFileSync(
+      path.join(outDir, "report.json"),
+      JSON.stringify({ rows: 9, chains, loadouts: Array.from({ length: loadouts }, () => ({})) }),
+    );
+  try {
+    report([], 1000);
+    assert.equal(artifacts({ kind: "balance", out: outDir }).balance.loadouts, 1000);
+    report([{ items: ["a", "b"] }], 1000);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /1 endless chains/);
+    report([], 999);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /999 loadouts/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 test("artifact validation rejects missing seeds and hard fuzz violations", async () =>

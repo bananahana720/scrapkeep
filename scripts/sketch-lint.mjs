@@ -72,7 +72,15 @@ const COUNT_BASELINED_RULES = [
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
-const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
+const TEST_FOLDERS = new Set([
+  "unit",
+  "support",
+  "doubles",
+  "fixtures",
+  "trees",
+  "workshop",
+  "balance_sim",
+]);
 const launchesGame = /SMOKE_FLAGS|--flags|tuning\.gd/;
 const SOURCE_EXTENSIONS = new Set([".gd", ".mjs", ".js", ".sh", ".py"]);
 
@@ -244,7 +252,7 @@ export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
             "L4",
             `${testsPath}/${entry.rel}`,
             1,
-            "stray entry under tests/; allowed: NAME.gd, NAME.gd.uid, QUARANTINE.tsv, unit, support, doubles, fixtures, trees, workshop",
+            "stray entry under tests/; allowed: NAME.gd, NAME.gd.uid, QUARANTINE.tsv, unit, support, doubles, fixtures, trees, workshop, balance_sim",
           ),
         );
     } else if (

@@ -23,6 +23,9 @@ export const DEFAULT_RUNS = 3;
 export const PERF_RUNS = 3;
 export const FUZZ_SEEDS = 200;
 export const FUZZ_SECONDS = 90;
+export const BALANCE_LOADOUTS = 1000;
+const BALANCE_JOBS = 3;
+const BALANCE_TIMEOUT_MS = 35 * 60_000;
 const TOOL_TIMEOUT_MS = 15 * 60_000;
 export const EXPORT_TIMEOUT_MS = 20 * 60_000;
 const FINISH_RESERVE_MS = 45_000;
@@ -30,6 +33,7 @@ const WIDTH = BANDS.parallel;
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
 const GPU_LOCK = "/tmp/scrapkeep-gpu.lock";
+const BALANCE_SCRIPT = path.join(root, "scripts", "balance-sim.mjs");
 export const EXPORT_SCRIPT = path.join(root, "scripts", "sketch-export.mjs");
 
 export function parseArgs(argv) {
@@ -84,6 +88,7 @@ export function buildPlan(
     ),
     outDir,
     imported = existsSync(path.join(directory, ".godot/imported")),
+    day = Math.floor(Date.now() / 86_400_000),
   } = {},
 ) {
   const solo = soloScripts(scripts, baseline, directory);
@@ -148,6 +153,19 @@ export function buildPlan(
       `--out=${fuzz}`,
     ],
     { out: fuzz },
+  );
+  const balance = path.join(outDir, "balance");
+  add(
+    "item economy",
+    "balance",
+    [
+      BALANCE_SCRIPT,
+      "--size=nightly",
+      `--seed=${day}`,
+      `--jobs=${BALANCE_JOBS}`,
+      `--out=${balance}`,
+    ],
+    { command: process.execPath, out: balance, timeout_ms: BALANCE_TIMEOUT_MS },
   );
   for (let run = 1; run <= PERF_RUNS; run++) {
     const out = path.join(outDir, `perf-${run}.json`);
@@ -255,6 +273,20 @@ export function artifacts(step, output = "") {
         hard_anomalies: hardCount,
         soft_anomalies: anomalies.length - hardCount,
         anomalies_file: path.join(step.out, "anomalies.md"),
+      },
+    };
+  }
+  if (step.kind === "balance") {
+    const report = JSON.parse(readFileSync(path.join(step.out, "report.json"), "utf8"));
+    if (report.chains.length > 0 || report.loadouts.length < BALANCE_LOADOUTS)
+      throw new Error(
+        `item economy: ${report.chains.length} endless chains, ${report.loadouts.length} loadouts`,
+      );
+    return {
+      balance: {
+        fights: report.rows,
+        loadouts: report.loadouts.length,
+        report: path.join(step.out, "report.md"),
       },
     };
   }
