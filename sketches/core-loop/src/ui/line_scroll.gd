@@ -4,16 +4,27 @@ extends ScrollContainer
 # always to the top of a line. At either end the press goes on and moves the focus.
 # It cuts off what it draws outside itself, so its owner shows the focus on the plate around it.
 
+# A stick sends an event for every small move: one tilt turns the list once, until the stick is let go.
+var _tilted := 0
+
 
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The tilt that brought the focus here is spent.
+	focus_entered.connect(func(): _tilted = int(signf(Input.get_axis("ui_up", "ui_down"))))
 
 
 func _gui_input(event: InputEvent) -> void:
+	var stick := event is InputEventJoypadMotion
 	for pair in [["ui_up", -1], ["ui_down", 1]]:
-		if event.is_action_pressed(pair[0], true) and _turn(pair[1]):
-			accept_event()
+		if event.is_action_pressed(pair[0], true):
+			var spent: bool = stick and _tilted == pair[1]
+			_tilted = pair[1] if stick else 0
+			if spent or _turn(pair[1]):
+				accept_event()
+		elif stick and _tilted == pair[1] and event.is_action(pair[0]):
+			_tilted = 0
 
 
 func _turn(way: int) -> bool:
@@ -25,8 +36,9 @@ func _turn(way: int) -> bool:
 		tops = tops.filter(func(top): return top > was and top <= want + 1.0)
 		scroll_vertical = int(tops.back() if not tops.is_empty() else want)
 	else:
-		tops = tops.filter(func(top): return top >= want - 1.0)
-		scroll_vertical = int(tops.front() if not tops.is_empty() and want > 0.0 else 0.0)
+		# None between here and there: a line taller than the window, which is left a window at a time.
+		tops = tops.filter(func(top): return top >= want - 1.0 and top < was)
+		scroll_vertical = int(maxf(want, 0.0) if tops.is_empty() or want < 0.0 else tops.front())
 	return scroll_vertical != was
 
 
