@@ -524,7 +524,7 @@ func _play(delta: float) -> void:
 		var beat := floori((_clock - float(act.beat)) / float(act.loop))
 		if beat > stage.beat and delta > 0.0:
 			stage.beat = beat
-			if _pack.any(func(hand: Dictionary) -> bool: return hand.stage == stage and hand.woken < 0.0):
+			if _pack.any(func(hand: Dictionary) -> bool: return is_same(hand.stage, stage) and hand.woken < 0.0):
 				if _sound.stream != null:
 					_sound.play()
 				if _overheard:
@@ -583,8 +583,13 @@ func _hangs_at(prop: Dictionary) -> Vector3:
 
 # As soon as one of them has noticed, the tools of that act stay as they are.
 func _busy(stage: Dictionary) -> bool:
-	return _pack.any(func(hand: Dictionary) -> bool: return hand.stage == stage) \
-		and not _pack.any(func(hand: Dictionary) -> bool: return hand.stage == stage and hand.woken >= 0.0)
+	var manned := false
+	for hand in _pack:
+		if is_same(hand.stage, stage):
+			if hand.woken >= 0.0:
+				return false
+			manned = true
+	return manned
 
 
 # A start, a turn towards the ball, and then it belongs to itself again.
@@ -660,6 +665,11 @@ func _lay_blots() -> void:
 		if prop.blot == null or not is_instance_valid(prop.view):
 			continue
 		var view: MeshInstance3D = prop.view
+		# What stands still keeps the patch it has.
+		var stands := view.global_transform
+		if stands == prop.get("laid"):
+			continue
+		prop.laid = stands
 		var at := view.global_position
 		var ground: float = _terrain.height(at.x, at.z)
 		var low := view.global_transform * view.get_aabb()
