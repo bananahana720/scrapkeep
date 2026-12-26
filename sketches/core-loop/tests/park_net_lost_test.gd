@@ -52,7 +52,7 @@ var _backs := 0
 # Five seconds outside, whatever the ball does there.
 class OldRule extends SafeGround:
 	func _way_left(_ball: Vector3) -> Vector2:
-		return Vector2.INF
+		return Vector2.ZERO
 
 
 # What the ball gained before is forgotten at every look.
