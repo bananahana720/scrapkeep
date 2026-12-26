@@ -3852,6 +3852,11 @@ static func _is_custom_mid_script(script: Script) -> bool:
 	return false
 
 
+# The walks of these are the common one away from the ball: what they add happens only near it. A script with such a
+# function that is not named here takes every kind built on it out of the crowd's shared step.
+const COMMON_FAR_WALKS := ["res://src/combat/chaser.gd", "res://src/combat/counter.gd", "res://src/combat/plated_brute.gd"]
+
+
 static func _is_standard_far_script(script: Script) -> bool:
 	if script == null:
 		return true
@@ -3861,7 +3866,7 @@ static func _is_standard_far_script(script: Script) -> bool:
 	var cur := script
 	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
 		var base := cur.get_base_script()
-		if cur.resource_path != "res://src/combat/chaser.gd" and cur.resource_path != "res://src/combat/plated_brute.gd":
+		if cur.resource_path not in COMMON_FAR_WALKS:
 			var cur_methods := cur.get_script_method_list()
 			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
 			for i in range(maxi(0, own_count)):
