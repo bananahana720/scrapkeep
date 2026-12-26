@@ -3,7 +3,7 @@ extends SceneTree
 
 # The mountain comes down while the ball is in a place of its own. The tip stands beside the road and does not wait for it:
 # it stops a ball as soon as none is in the room it stands in. The road waits until the ball is off its strip.
-#   gates  the ball waits at the gates: the tip is solid, no road comes up under the ball, and it is not moved
+#   gates  the ball waits near the gates, beside the place where it comes down: the tip is solid, no road comes up under the ball, and it is not moved
 #   inside the ball flies in the tip's own room: the rock lets it out and closes behind it
 #   away   the ball is elsewhere: tip and road stand at once
 # PLANT --plant-waits -> [gates: the standing tip is solid] [gates: it stops a ball]
@@ -18,6 +18,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const RIG := "res://src/world/park/isle_rig.gd"
 const GROUND := 46.0
 const GATES := Vector3(0, 47.05, 655)
+# So long after the last blow the mountain goes with the ball no more.
+const SETTLED_S := 3.2
 const PLANTS := {
 	"--plant-waits": ["	if _is_solid() or not _tip_is_clear():", "	if _is_solid() or not _tip_is_clear() or not _road_is_clear():"],
 	"--plant-shuts": ["	if _is_solid() or not _tip_is_clear():", "	if _is_solid():"],
@@ -84,9 +86,12 @@ func _rig_script() -> GDScript:
 func _gates() -> void:
 	await _build(GATES)
 	_rig.bring_to(_rig.FALLING, Bowl.new(), _player)
+	await _wait(SETTLED_S)
+	var waits: Vector3 = _rig.grave() + Vector3(0.0, 1.05, -14.0)
+	_player.reset_to(waits)
 	await _until_down(func() -> void: pass)
 	await _wait(1.0)
-	t.check(_named("gates: the ball is where it was"), _player.shown_position().distance_to(GATES) < 0.3, "%.2v" % _player.shown_position())
+	t.check(_named("gates: the ball is where it was"), _player.shown_position().distance_to(waits) < 0.3, "%.2v" % _player.shown_position())
 	t.check(_named("gates: no road comes up under it"), not _rig.has_road())
 	t.check(_named("gates: the standing tip is solid"), _is_solid())
 	var foot: Vector3 = _rig.tip_point()

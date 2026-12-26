@@ -7,13 +7,16 @@ extends SceneTree
 # only then the fight is over. What he drops lies on the ball's way and not under the mountain. The ball loses nothing by
 # any of it, its camera is left alone and none of his chain lies where it rolls. In the whole game, at 60, 90 and 120 Hz.
 # And wherever in the bowl the ball is and whichever way it rolls or turns, the mountain lands in its pilot's picture, large
-# enough to be seen, and off the ball: only one that leaves the bowl before the mountain can be down has its back to it.
+# enough to be seen, and off the ball. The rock is made while it falls, and no
+# single step until then makes much at once. Only a ball that leaves the bowl before the mountain can be down has its back to it.
 # PLANT --plant-away -> [he stays near]
 # PLANT --plant-late -> [the mountain comes down in time]
 # PLANT --plant-lit -> [his lamp is out]
 # PLANT --plant-slowed -> [the ball loses nothing]
 # PLANT --plant-behind -> [every landing is in the picture]
 # PLANT --plant-stays -> [it lands in the picture]
+# PLANT --plant-heavy -> [no step makes much at once]
+# PLANT --plant-unready -> [the rock is made before it lands]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -29,6 +32,8 @@ const NEAR_M := 85.0
 const LANDS_S := Vector2(3.4, 5.0)
 const ON_HIM_M := 14.0
 const SEEN := 0.97
+# So many objects one step makes at the most, between the blow and the win. It does not depend on how busy the machine is.
+const MAKES_MOST := 120
 const MIDDLE := Vector3(0, 0, 520)
 # So early it can be down at the earliest.
 const SOONEST_S := 3.5
@@ -46,6 +51,7 @@ var _g
 var _source := Intent.Scripted.new()
 # Where he was when what he drops fell.
 var _drops: Array[Vector3] = []
+var _ballast := []
 
 
 func _initialize() -> void:
@@ -190,6 +196,10 @@ func _watch(at: String, hand, driver, hz: int) -> void:
 	var last_at := Vector3.ZERO
 	var shade := false
 	var flat := 1.0
+	var objects := Performance.get_monitor(Performance.OBJECT_COUNT)
+	var most := 0
+	var most_s := 0.0
+	var ready := false
 	while tick < hz * 8 and is_instance_valid(hand) and not hand.is_dead() and rig.coming_down():
 		await physics_frame
 		tick += 1
@@ -197,6 +207,17 @@ func _watch(at: String, hand, driver, hz: int) -> void:
 			rig.set_physics_process(true)
 		if T.plant_active("--plant-slowed") and tick == hz:
 			player.state.velocity *= 0.9
+		if T.plant_active("--plant-heavy") and tick == hz * 2:
+			for k in 600:
+				_ballast.append(RefCounted.new())
+		var there := Performance.get_monitor(Performance.OBJECT_COUNT)
+		# The blow itself breaks him: that is before this.
+		if tick > 3 and rig.coming_down() and int(there - objects) > most:
+			most = int(there - objects)
+			most_s = float(tick) / hz
+		objects = there
+		if rig.coming_down():
+			ready = rig.rock_ready() and not T.plant_active("--plant-unready")
 		var ball: Vector3 = player.shown_position()
 		var pace: float = player.state.velocity.length()
 		dropped = maxf(dropped, was - pace)
@@ -219,6 +240,8 @@ func _watch(at: String, hand, driver, hz: int) -> void:
 			for body: MeshInstance3D in hand.find_children("Body", "MeshInstance3D", true, false):
 				shade = shade or body.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var seconds := float(tick) / hz
+	t.check("the rock is made before it lands, %s" % at, ready)
+	t.check("no step makes much at once, %s" % at, most <= MAKES_MOST, "%d objects after %.2f s" % [most, most_s])
 	t.check("he stays in the picture, %s" % at, seen >= tick * SEEN - 1, "%d of %d" % [seen, tick])
 	t.check("he stays near, %s" % at, far <= NEAR_M, "%.0f m" % far)
 	t.check("he is on the ground and lies down, %s" % at, low > hz and lay > hz * 0.5 and flat < 0.3, "%d low, %d lying, %.2f upright" % [low, lay, flat])

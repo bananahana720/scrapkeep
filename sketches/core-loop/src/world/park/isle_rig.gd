@@ -59,6 +59,8 @@ var _pilot
 # The ball's body, which passes through the tip as long as the mountain hangs.
 var _passer: PhysicsBody3D
 var _road: StaticBody3D
+# The same before it lies there: made ready while the mountain still falls.
+var _rock: StaticBody3D
 var _rising := 0.0
 var _shade: Decal
 var _stamp: Decal
@@ -94,6 +96,8 @@ const HUSH_LEAST_S := 1.0
 # It goes with a ball that turns until here. Then it comes to rest over the Warden, who lies still from the second on.
 const FOLLOWS_S := 2.85
 const SETTLES_S := 3.1
+# The rock is made in a step of its own, after the dust.
+const ROCK_MADE_S := 3.2
 const ASKS_EVERY_S := 0.1
 const GOES_WITH := 2.5
 # So many degrees inside the edge of the picture.
@@ -167,6 +171,11 @@ static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
 	node.add_child(rig)
 	rig.process_physics_priority = 100
 	return rig
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_rock):
+		_rock.free()
 
 
 func _ready() -> void:
@@ -258,6 +267,9 @@ func _put_back() -> void:
 
 
 func _take_road_away() -> void:
+	if is_instance_valid(_rock):
+		_rock.free()
+	_rock = null
 	if is_instance_valid(_road):
 		# What was lifted onto it takes its seat on the bare ground again.
 		_road.collision_layer = 0
@@ -530,6 +542,8 @@ func _land(delta: float) -> void:
 	_follow(delta)
 	if not is_instance_valid(_wave) and not _down and _start >= 0.0 and _release >= SETTLES_S:
 		_lay_wave()
+	elif _rock == null and not _down and _start >= 0.0 and _release >= ROCK_MADE_S:
+		_make_rock()
 	if _start < 0.0:
 		_hang()
 		if _release < _hush:
@@ -642,25 +656,43 @@ func _road_is_clear() -> bool:
 	return absf(p.x - rest.origin.x) >= ASIDE_M + HEAP_REACH.y + 2.0 or p.z <= from or p.z >= rest.origin.z + GATES_AT + 2.0
 
 
-# Returns the road's highest point. Where no road leads by there is only the heap round the tip.
-func _lay_road() -> Vector3:
-	var crest := Vector3(rest.origin.x, 0.0, _seat.z)
-	crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
+# Is the rock made that comes up when the mountain lands?
+func rock_ready() -> bool:
+	return is_instance_valid(_rock) or has_road()
+
+
+# The road's highest point. Where no road leads by it is where the tip goes in.
+func _crest() -> Vector3:
 	if _free:
-		crest = _foot()
-		_road = build_heap(crest, _off_the_way(), _ground)
+		return _foot()
+	return Vector3(rest.origin.x, _ground.height(rest.origin.x, _seat.z) + ROAD_RISE_M, _seat.z)
+
+
+# Where no road leads by there is only the heap round the tip.
+func _make_rock() -> void:
+	if _free:
+		_rock = build_heap(_crest(), _off_the_way(), _ground)
 	else:
-		_road = build_road(crest, _foot(), _ground, rest.origin.z + GATES_AT - _seat.z)
+		_rock = build_road(_crest(), _foot(), _ground, rest.origin.z + GATES_AT - _seat.z)
+
+
+# Returns the highest point of what it lays.
+func _lay_road() -> Vector3:
+	if _rock == null:
+		_make_rock()
+	_road = _rock
+	_rock = null
 	# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
 	landmark.get_parent().add_child(_road)
 	_road.global_transform = Transform3D.IDENTITY
-	return crest
+	return _crest()
 
 
 # From the tip straight away from the line the ball rolls along, so that nothing leans towards that line.
 func _off_the_way() -> Vector3:
-	var off: Vector3 = (_seat - _pilot.shown_position()).slide(Vector3.UP)
 	var v: Vector3 = _pilot.state.velocity.slide(Vector3.UP)
+	var left := maxf(0.0, _start + LIFT_TIME - _release) if not _down else 0.0
+	var off := (_seat - Landing.ball_then(_pilot.shown_position(), v, left)).slide(Vector3.UP)
 	var beside := off.slide(v.normalized()) if v.length() > Landing.ROLLS_MPS else off
 	# One that rolls straight at the heap finds them all behind it.
 	return (beside if beside.length() > HEAP_REACH.y else off).normalized()
