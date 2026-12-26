@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="PopBumperConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/world/pinball/pop_bumper_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+toy_id = &"pop_bumper_default"
+display_name = "Pop Bumper"
+cooldown_s = 0.14
+target_cooldown_s = 0.22
+enemy_impulse = 26.0
+enemy_lift = 6.2
+enemy_weight_exp = 0.45
+enemy_knockdown_s = 0.55
+contact_damage = 12.0
+chain_speed_mult = 1.16
+chain_speed_floor = 4.0
+max_chain_speed = 46.0
+chain_damage_step = 10.0
+max_chain_stacks = 3
+chain_window_s = 2.4
+player_slow_kick = 22.0
+player_fast_kick = 15.5
+player_lift = 4.5
+player_max_exit_speed = 48.0
+bolt_ricochet_bounces = 1
+accent_color = Color(0.898039, 0.627451, 0.266667, 1)
+active_emission = 2.2
+core_radius_m = 1.65
+trigger_radius_m = 2.05
+blast_radius_m = 5.8
+height_m = 3.2
+rearm_leave_margin_m = 1.25
+player_radial_bounce_mult = 1.08
+player_speed_bonus_mps = 4.5
+player_bonus_fade_low_mps = 32.0
+player_bonus_fade_high_mps = 44.0
+shot_trigger_mult = 1.25
+shot_damage_share = 0.65
+shot_cooldown_s = 0.35
+overcharge_force_mult = 1.25
+overcharge_damage_mult = 1.3
+overcharge_max_s = 5.0

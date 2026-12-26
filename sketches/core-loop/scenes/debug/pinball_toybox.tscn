@@ -1,0 +1,98 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/dev/pinball_toybox.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://src/world/pinball/pop_bumper_toy.gd" id="2_bumper"]
+[ext_resource type="Script" path="res://src/world/pinball/slingshot_toy.gd" id="3_sling"]
+[ext_resource type="Script" path="res://src/world/pinball/arena_flipper_toy.gd" id="4_flipper"]
+[ext_resource type="Script" path="res://src/world/pinball/kickout_saucer_toy.gd" id="5_saucer"]
+[ext_resource type="Resource" path="res://resources/pinball/pop_bumper_default.tres" id="6_bumper_cfg"]
+[ext_resource type="Resource" path="res://resources/pinball/slingshot_default.tres" id="7_sling_cfg"]
+[ext_resource type="Resource" path="res://resources/pinball/arena_flipper_default.tres" id="8_flipper_cfg"]
+[ext_resource type="Resource" path="res://resources/pinball/kickout_saucer_default.tres" id="9_saucer_cfg"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_Pinball"]
+sky_top_color = Color(0.28, 0.39, 0.52, 1)
+sky_horizon_color = Color(0.84, 0.72, 0.56, 1)
+ground_bottom_color = Color(0.24, 0.21, 0.19, 1)
+ground_horizon_color = Color(0.68, 0.58, 0.46, 1)
+
+[sub_resource type="Sky" id="Sky_Pinball"]
+sky_material = SubResource("SkyMat_Pinball")
+
+[sub_resource type="Environment" id="Env_Pinball"]
+background_mode = 2
+sky = SubResource("Sky_Pinball")
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.64, 0.74, 1)
+ambient_light_energy = 0.42
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.36
+glow_strength = 0.85
+glow_bloom = 0.12
+glow_hdr_threshold = 1.25
+
+[node name="PinballToybox" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_Pinball")
+
+[node name="SunKey" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.48481, -0.43731, 0.757536, 0, 0.866025, 0.5, -0.87462, 0.242405, -0.419858, 0, 48, 0)
+light_color = Color(1, 0.84, 0.66, 1)
+light_energy = 1.65
+shadow_enabled = true
+directional_shadow_max_distance = 140.0
+
+[node name="Toys" type="Node3D" parent="."]
+
+[node name="BumperSouth" type="Node3D" parent="Toys"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.5)
+script = ExtResource("2_bumper")
+config = ExtResource("6_bumper_cfg")
+escape_hint = Vector3(0, 0, -1)
+
+[node name="BumperNorthWest" type="Node3D" parent="Toys"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, -5.5)
+script = ExtResource("2_bumper")
+config = ExtResource("6_bumper_cfg")
+escape_hint = Vector3(0.6, 0, 0.8)
+
+[node name="BumperNorthEast" type="Node3D" parent="Toys"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -5.5)
+script = ExtResource("2_bumper")
+config = ExtResource("6_bumper_cfg")
+escape_hint = Vector3(-0.6, 0, 0.8)
+
+[node name="SlingshotLeft" type="Node3D" parent="Toys"]
+transform = Transform3D(-0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, -0.5, -17, 0, 6.5)
+script = ExtResource("3_sling")
+config = ExtResource("7_sling_cfg")
+escape_hint = Vector3(0.866, 0, -0.5)
+
+[node name="SlingshotRight" type="Node3D" parent="Toys"]
+transform = Transform3D(-0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, -0.5, 17, 0, 6.5)
+script = ExtResource("3_sling")
+config = ExtResource("7_sling_cfg")
+escape_hint = Vector3(-0.866, 0, -0.5)
+
+[node name="FlipperLeft" type="Node3D" parent="Toys"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, 20.5)
+script = ExtResource("4_flipper")
+config = ExtResource("8_flipper_cfg")
+escape_hint = Vector3(0.4, 0, -0.9)
+handedness = 1.0
+
+[node name="FlipperRight" type="Node3D" parent="Toys"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 0, 20.5)
+script = ExtResource("4_flipper")
+config = ExtResource("8_flipper_cfg")
+escape_hint = Vector3(-0.4, 0, -0.9)
+handedness = -1.0
+
+[node name="KickoutSaucer" type="Node3D" parent="Toys"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -21.5)
+script = ExtResource("5_saucer")
+config = ExtResource("9_saucer_cfg")
+escape_hint = Vector3(0, 0, 1)

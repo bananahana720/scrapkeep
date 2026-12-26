@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="KickoutSaucerConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/world/pinball/kickout_saucer_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+toy_id = &"kickout_saucer_default"
+display_name = "Kickout Saucer"
+cooldown_s = 0.55
+target_cooldown_s = 1.35
+enemy_impulse = 38.0
+enemy_lift = 5.8
+enemy_weight_exp = 0.35
+enemy_knockdown_s = 1.35
+contact_damage = 14.0
+chain_speed_mult = 1.18
+chain_speed_floor = 4.0
+max_chain_speed = 54.0
+chain_damage_step = 10.0
+max_chain_stacks = 3
+chain_window_s = 2.4
+player_slow_kick = 34.0
+player_fast_kick = 34.0
+player_lift = 5.5
+player_max_exit_speed = 52.0
+bolt_ricochet_bounces = 0
+accent_color = Color(0.545098, 0.941176, 0.827451, 1)
+active_emission = 2.6
+outer_funnel_radius_m = 3.1
+inner_pocket_radius_m = 1.85
+capture_height_m = 2.0
+reentry_exit_radius_m = 3.6
+exit_lane_length_m = 15.0
+exit_lane_half_width_m = 2.3
+charge_duration_s = 0.65
+overload_snap_s = 0.09
+actor_reentry_cooldown_s = 1.35
+player_seat_immunity_s = 0.3
+pocket_omega = 15.0
+max_capture_accel = 140.0
+slow_funnel_max_speed_mps = 12.0
+slow_funnel_accel = 20.0
+eject_speed_mps = 34.0
+entry_carry_mult = 0.55
+eject_speed_bonus_mps = 24.0
+eject_speed_cap_mps = 46.0
+eject_lift_mps = 5.5
+overload_speed_mult = 1.25
+enemy_weight_carry = 0.65
+enemy_spin_rad_s = 16.0
+lane_bowl_duration_s = 1.15
+lane_bowl_damage = 30.0
+overload_damage_mult = 1.45

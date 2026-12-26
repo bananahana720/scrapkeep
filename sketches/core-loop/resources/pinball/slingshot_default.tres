@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="SlingshotConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/world/pinball/slingshot_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+toy_id = &"slingshot_default"
+display_name = "Triangular Slingshot"
+cooldown_s = 0.12
+target_cooldown_s = 0.24
+enemy_impulse = 32.0
+enemy_lift = 4.8
+enemy_weight_exp = 0.45
+enemy_knockdown_s = 0.65
+contact_damage = 14.0
+chain_speed_mult = 1.2
+chain_speed_floor = 4.5
+max_chain_speed = 52.0
+chain_damage_step = 11.0
+max_chain_stacks = 3
+chain_window_s = 2.4
+player_slow_kick = 24.0
+player_fast_kick = 18.5
+player_lift = 2.8
+player_max_exit_speed = 50.0
+bolt_ricochet_bounces = 1
+accent_color = Color(0.239216, 0.545098, 1, 1)
+active_emission = 2.4
+face_length_m = 6.4
+apex_depth_m = 2.8
+apex_offset_x_m = -0.65
+mirror_x = false
+post_radius_m = 0.52
+endcap_margin_m = 0.4
+trigger_depth_m = 0.62
+height_m = 3.0
+rearm_leave_margin_m = 1.3
+player_normal_bounce_mult = 1.15
+player_tangent_boost_mps = 3.5
+enemy_tangent_blend = 0.25
+ricochet_damage_mult = 1.45
+ricochet_speed_mult = 1.35
+ricochet_min_knock = 14.0
+ricochet_bonus_range_m = 38.0
+ricochet_home_reach_m = 30.0
+ricochet_home_turn = 0.85
+max_bolt_ricochets = 3
+shell_deflect_flight_s = 0.55
+shell_deflect_damage_mult = 1.5
+overcharge_force_mult = 1.25
+overcharge_damage_mult = 1.3
