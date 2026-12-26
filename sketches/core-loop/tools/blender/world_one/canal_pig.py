@@ -2,8 +2,8 @@
 
 canal_pig       2 across and 3 long, nose towards +z: two cups, two rings of wire brush, an iron body
                 and a face painted on the nose. Pivot at the middle of its axis
-canal_pig_rack  12 x 2.5 x 9: a concrete hump that throws the ball up, its ramp on -z marked with
-                arrows, and a steel cradle on top for five pigs side by side. Pivot on the floor at
+canal_pig_rack  12 x 3.1 x 17.5: a concrete hump that throws the ball up, its ramp on -z marked with
+                arrows, a bare slope down its back, and a steel cradle on top for five pigs side by side. Pivot on the floor at
                 the middle. A racked pig sits at x = -4.4 + 2.2 i, y = 3.0, z = 1.6
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/world_one/canal_pig.py
@@ -95,8 +95,11 @@ def pig():
            boxes)
 
 
-# The hump's side view, (z, y), from the foot of the ramp round to the foot of the back.
-HUMP = [(-4.5, 0.0), (-3.2, 0.22), (-2.0, 0.68), (-0.9, 1.3), (0.0, 1.9), (3.3, 1.9), (4.5, 0.55), (4.5, 0.0)]
+# The hump's side view, (z, y), from the foot of the ramp to the foot of the back: HUMP in src/world/pig_run.gd, point for
+# point. Even kinks, for each takes from the ball what its angle says. Both feet lie under the canal's sloping floor.
+HUMP = [(-5.6, 0.175), (-3.9, 0.34), (-2.6, 0.65), (-1.4, 1.12), (0.0, 1.9), (3.3, 1.9), (5.5, 0.874), (8.1, 0.054),
+        (11.9, -0.616)]
+UNDER = -0.65
 HUMP_HALF = 6.0
 
 
@@ -110,14 +113,13 @@ def rack():
         rings = [[V(x, y, z) for z, y in HUMP] for x in (x0, x1)]
 
         def paint(seg, side, n=n):
-            base = c.CONCRETE if side < 4 else c.CONCRETE_DARK
-            if side == 4:
-                base = c.CONCRETE
+            base = c.CONCRETE if side < len(HUMP) - 1 else c.CONCRETE_DARK
             return shade(base, 0.94 + 0.12 * noise("hump", n, side))
 
         c.loft(b, "dam_concrete", rings, paint)
-    boxes.shape("hump", "PigRack", shape="convex",
-                points=[[x, y, z] for x in (-HUMP_HALF, HUMP_HALF) for z, y in HUMP])
+    for i, (near, far) in enumerate(zip(HUMP, HUMP[1:])):
+        boxes.shape("hump_%d" % i, "PigRack", shape="convex",
+                    points=[[x, y, z] for x in (-HUMP_HALF, HUMP_HALF) for z, top in (near, far) for y in (top, UNDER)])
 
     def ramp_y(z):
         for (z0, y0), (z1, y1) in zip(HUMP, HUMP[1:]):
@@ -166,7 +168,7 @@ def rack():
     b.done(parent=root)
     c.ship(root, "canal_pig_rack", "park_large", RECIPE,
            "A poured hump with painted arrows up its ramp and a steel lip, a iron cradle for five pigs on top. The "
-           "hump stays when the pigs go; use the convex shape for it", "floor, middle; the ramp is on -z "
+           "hump stays when the pigs go; its convex shapes are the stretches; pig_run.gd builds the solid from planes that run on into the ground", "floor, middle; the ramp is on -z "
            "(upstream)", boxes)
 
 

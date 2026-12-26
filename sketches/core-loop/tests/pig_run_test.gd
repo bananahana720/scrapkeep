@@ -6,7 +6,7 @@ extends SceneTree
 # (c) the ball knocks a pig on ahead and is never touched itself;
 # (d) the racked five leave together, ahead of the ball that trips them, once;
 # (e) standing water and the end of the run take a pig;
-# (f) the ball rolls up the hump as it is drawn, and the ramp leaves it its speed.
+# (f) the ball rolls over the hump as it is drawn, and the slope on either side leaves it its speed.
 
 const PigRun := preload("res://src/world/pig_run.gd")
 const Roller := preload("res://src/world/roller.gd")
@@ -95,23 +95,53 @@ func _sign() -> void:
 
 
 func _ramp() -> void:
-	var taken := _taken(PigRun.SOLID)
+	var taken := _taken(PigRun.HUMP, -CANAL_FALL)
 	t.check("(f) the hump's ramp takes no more than 5 % of the speed", taken <= 0.05, "%.1f %%" % (taken * 100.0))
-	taken = _taken([[-4.5, 0.0], [0.0, 1.9], [3.3, 1.9]])
+	taken = _taken([[-4.5, 0.0], [0.0, 1.9], [3.3, 1.9]], -CANAL_FALL)
 	t.check("(f) planted: one straight plane takes more", taken > 0.05, "%.1f %%" % (taken * 100.0))
-	var furthest := 0.0
-	for i in 46:
-		var along: float = -4.5 + i * 0.1
-		# Neither counts where the canal's floor lies over it.
-		var floor_up := -along * CANAL_FALL
-		furthest = maxf(furthest, absf(maxf(floor_up, _height(PigRun.SOLID, along)) - maxf(floor_up, _height(PigRun.HUMP, along))))
-	t.check("(f) the ball rolls where the hump is drawn", furthest <= 0.3, "%.2f m apart" % furthest)
+	taken = _taken(_from_behind(PigRun.HUMP), CANAL_FALL)
+	t.check("(f) nor does the slope down its back, from below", taken <= 0.05, "%.1f %%" % (taken * 100.0))
+	taken = _taken(_from_behind([[3.3, 1.9], [4.5, 0.55], [4.5, -0.2]]), CANAL_FALL)
+	t.check("(f) planted: a back that ends in a step takes more", taken > 0.05, "%.1f %%" % (taken * 100.0))
+	for foot: Array in [PigRun.HUMP[0], PigRun.HUMP[-1]]:
+		t.check("(f) a foot lies under the canal's floor", foot[1] < -foot[0] * CANAL_FALL, str(foot))
+	var drawn := _drawn()
+	t.check("(f) the ball rolls where the hump is drawn", _apart(PigRun.HUMP, drawn) < 0.01, "%.2f m apart" % _apart(PigRun.HUMP, drawn))
+	t.check("(f) planted: another line is not the drawn one", _apart([[-4.5, 0.0]], drawn) > 0.1)
 
 
-## What share of its speed a ball loses at the kinks up to the hump's top: at each one, the part that points into the next plane.
-func _taken(line: Array) -> float:
+func _from_behind(line: Array) -> Array:
+	var turned := line.map(func(p: Array) -> Array: return [-p[0], p[1]])
+	turned.reverse()
+	return turned
+
+
+# Every corner of the model's rack, as [along, up].
+func _drawn() -> Array[Vector2]:
+	var corners: Array[Vector2] = []
+	var model: Node3D = PigRun.RACK.instantiate()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for corner in part.mesh.get_faces():
+			corners.append(Vector2(corner.z, corner.y))
+	model.free()
+	return corners
+
+
+# How far the line's worst corner is from the nearest corner drawn.
+func _apart(line: Array, drawn: Array[Vector2]) -> float:
+	var worst := 0.0
+	for p: Array in line:
+		var nearest := INF
+		for corner in drawn:
+			nearest = minf(nearest, corner.distance_to(Vector2(p[0], p[1])))
+		worst = maxf(worst, nearest)
+	return worst
+
+
+## What share of its speed a ball loses at the kinks up to the hump's top, coming in at the angle `way`:
+## at each one, the part that points into the next plane.
+func _taken(line: Array, way: float) -> float:
 	var kept := 1.0
-	var way := -CANAL_FALL
 	for i in line.size() - 1:
 		var next: float = atan2(line[i + 1][1] - line[i][1], line[i + 1][0] - line[i][0])
 		if next <= way:
@@ -119,13 +149,6 @@ func _taken(line: Array) -> float:
 		kept *= cos(next - way)
 		way = next
 	return 1.0 - kept
-
-
-func _height(line: Array, along: float) -> float:
-	for i in line.size() - 1:
-		if along <= line[i + 1][0]:
-			return lerpf(line[i][1], line[i + 1][1], inverse_lerp(line[i][0], line[i + 1][0], along))
-	return 0.0
 
 
 func _go(run, seconds: float, hz := Engine.physics_ticks_per_second) -> void:
