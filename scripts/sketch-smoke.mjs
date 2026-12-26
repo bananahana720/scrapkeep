@@ -234,8 +234,20 @@ export function batchable(source) {
   );
 }
 
-export function sharesStart(source, timedMs) {
-  return (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) && batchable(source);
+// quirk: these ran out of their time limit even alone, so in a shared start they would cost it twice.
+const OWN_START = new Set([
+  "tests/card_win_hold_test.gd",
+  "tests/on_the_hook_test.gd",
+  "tests/run_continue_jobs_test.gd",
+  "tests/structure_rows_test.gd",
+]);
+
+export function sharesStart(source, timedMs, rel = "") {
+  return (
+    !OWN_START.has(rel) &&
+    (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) &&
+    batchable(source)
+  );
 }
 
 export function takeBatch(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
@@ -1231,7 +1243,8 @@ async function runBatchJobs(batchJobs) {
   const fixedFps = batchJobs[0].fixedFps ?? null;
   const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
   const rels = batchJobs.map((job) => job.rel);
-  const timeoutMs = batchTimeoutMs(batchJobs);
+  const limits = new Map(batchJobs.map((job) => [job.rel, job.timeoutMs]));
+  const longest = Math.max(...limits.values());
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const started = Date.now();
   const result = await new Promise((resolve) => {
@@ -1251,11 +1264,26 @@ async function runBatchJobs(batchJobs) {
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    let hung = false;
+    let timer;
+    const allow = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        hung = true;
+        child.kill("SIGKILL");
+      }, ms);
+    };
+    allow(longest);
+    // quirk: one limit for the whole engine would let a hung test hold it for the sum of all of them.
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      const start = /^BATCH START (\S+)/.exec(line);
+      if (start) allow(limits.get(start[1]) ?? longest);
+      else if (/^BATCH END /.test(line)) allow(longest);
+    });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
-      resolve({ code, signal, output, scriptFailed: scriptFailed() });
+      resolve({ code, signal, output, hung, scriptFailed: scriptFailed() });
     });
   });
   const { done, cut, rest, outside } = splitBatch(result.output, rels, Date.now() - started);
@@ -1265,7 +1293,8 @@ async function runBatchJobs(batchJobs) {
     result.signal !== null ||
     result.code === null ||
     (result.code !== 0 && done.every((row) => row.exit === 0));
-  if (outsideLeak || (unexpectedExit && !result.scriptFailed)) {
+  const stoppedAtTest = result.hung && (done.length > 0 || cut !== null);
+  if (outsideLeak || (unexpectedExit && !result.scriptFailed && !stoppedAtTest)) {
     const soloResults = [];
     for (const job of batchJobs) soloResults.push(await runAsync(job));
     return soloResults;
@@ -1281,11 +1310,14 @@ async function runBatchJobs(batchJobs) {
       out.push(report(job, row.exit, row.output, row.ms, null));
     else reruns.push(job);
   }
-  for (const rel of [...(cut ? [cut] : []), ...rest]) {
+  for (const rel of [...(cut ? [cut] : []), ...(stoppedAtTest ? [] : rest)]) {
     const job = byRel.get(rel);
     if (job) reruns.push(job);
   }
+  const again = stoppedAtTest ? rest.map((rel) => byRel.get(rel)).filter(Boolean) : [];
   for (const job of reruns) out.push(await runAsync(job));
+  if (again.length === 1) out.push(await runAsync(again[0]));
+  else if (again.length > 1) out.push(...(await runBatchJobs(again)));
   return out;
 }
 
@@ -1479,7 +1511,7 @@ async function main() {
         userArgs.length === 0 &&
         hasBatchDriver &&
         !isSoloJob &&
-        sharesStart(source, timedMs);
+        sharesStart(source, timedMs, rel);
       const job = {
         label: `${name} ${script}`,
         args: [...base, ...fixedFpsArgs, "--script", script, ...userArgs],

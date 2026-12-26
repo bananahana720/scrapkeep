@@ -148,7 +148,17 @@ func _run() -> void:
 	var start_size := root.size
 	var start_scale_size := root.content_scale_size
 	var start_aspect := root.content_scale_aspect
+	var start_smoothing := physics_interpolation
+	var start_jitter := Engine.physics_jitter_fix
+	var start_buses := AudioServer.bus_count
+	var start_effects := AudioServer.get_bus_effect_count(0)
+	var start_volume := AudioServer.get_bus_volume_db(0)
 	root.size = Vector2i(1920, 1080)
+	physics_interpolation = not start_smoothing
+	Engine.physics_jitter_fix = start_jitter + 0.25
+	AudioServer.add_bus()
+	AudioServer.add_bus_effect(0, AudioEffectLimiter.new())
+	AudioServer.set_bus_volume_db(0, start_volume - 12.0)
 	root.content_scale_size = Vector2i(1920, 1080)
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	WorldFxGrain.run_seed = 4242
@@ -265,6 +275,11 @@ func _run() -> void:
 	t.eq("root.size resets to startup size", root.size, start_size)
 	t.eq("root.content_scale_size resets to startup size", root.content_scale_size, start_scale_size)
 	t.eq("root.content_scale_aspect resets to startup aspect", root.content_scale_aspect, start_aspect)
+	t.eq("picture smoothing resets", physics_interpolation, start_smoothing)
+	t.near("the jitter fix resets", Engine.physics_jitter_fix, start_jitter)
+	t.eq("added sound buses go", AudioServer.bus_count, start_buses)
+	t.eq("added sound effects go", AudioServer.get_bus_effect_count(0), start_effects)
+	t.near("the master volume resets", AudioServer.get_bus_volume_db(0), start_volume)
 	t.eq("WorldFxGrain.run_seed resets to 0", WorldFxGrain.run_seed, 0)
 	t.eq("WorldFxSound.audio resets to null", WorldFxSound.audio, null)
 	t.check("WorldFxAnchor.live clears on reset", WorldFxAnchor.live.is_empty())

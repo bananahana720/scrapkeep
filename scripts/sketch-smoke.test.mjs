@@ -2303,5 +2303,94 @@ test("a test with a measured time of up to two minutes shares a game start", () 
   assert.equal(smoke.sharesStart(source, undefined), true);
   assert.equal(smoke.sharesStart(source, 100_000), true);
   assert.equal(smoke.sharesStart(source, 121_000), false);
+  assert.equal(smoke.sharesStart(source, 100_000, "tests/on_the_hook_test.gd"), false);
   assert.equal(smoke.sharesStart(`# smoke: solo\n${source}`, 100_000), false);
+});
+
+test("a hung test in a shared start is stopped at its own limit, and only it and those after it run again", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-hung-batch-"));
+  try {
+    copySmokeScripts(dir);
+    // A real test never gets less than three minutes.
+    const runner = path.join(dir, "scripts/sketch-smoke.mjs");
+    const source = readFileSync(runner, "utf8");
+    assert.match(source, /const TIMEOUT_MS = 180_000;/);
+    writeFileSync(
+      runner,
+      source.replace("const TIMEOUT_MS = 180_000;", "const TIMEOUT_MS = 2_000;"),
+    );
+    const names = ["a", "b", "c", "d"].map((name) => `tests/hang_${name}_test.gd`);
+    writeFileSync(
+      path.join(dir, "scripts/sketch-fast.timings.json"),
+      JSON.stringify({ tests: Object.fromEntries(names.map((name, i) => [name, 5_000 - i])) }),
+    );
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    mkdirSync(path.join(sketch, "tools"), { recursive: true });
+    writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
+    writeFileSync(path.join(sketch, "tools/test_batch.gd"), "extends SceneTree\n");
+    for (const name of names) writeFileSync(path.join(sketch, name), "extends SceneTree\n");
+    const fake = path.join(dir, "godot");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { appendFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("fake"); process.exit(0); }
+if (args.includes("--import")) { process.exit(0); }
+const script = args[args.indexOf("--script") + 1];
+const stemOf = (rel) => rel.split("/").pop().replace(/\\.gd$/, "");
+const note = (line) => appendFileSync(process.env.FIXTURE_LOG, line + "\\n");
+if (script === "res://tools/test_batch.gd") {
+  const list = process.env.SCRAPKEEP_TEST_BATCH.split(",");
+  note("shared " + list.map(stemOf).join(","));
+  for (const rel of list) {
+    console.log("BATCH START " + rel);
+    if (rel.includes("hang_b")) await new Promise((done) => setTimeout(done, 60_000));
+    await new Promise((done) => setTimeout(done, 1_200));
+    console.log(stemOf(rel) + ": PASS (1 checks)");
+    console.log("BATCH END " + rel + " exit=0 ms=1200");
+  }
+  console.log("BATCH DONE " + list.length + " tests");
+  process.exit(0);
+}
+note("alone " + stemOf(script));
+if (script.includes("hang_b")) await new Promise((done) => setTimeout(done, 60_000));
+console.log(stemOf(script) + ": PASS (1 checks)");
+`,
+      { mode: 0o755 },
+    );
+    const logFile = path.join(dir, "events.log");
+    const ran = spawnSync(process.execPath, [runner, "--sketch", "core-loop", "--test", "hang_*"], {
+      encoding: "utf8",
+      timeout: 40_000,
+      env: {
+        ...process.env,
+        GODOT_BIN: fake,
+        SMOKE_JOBS: "1",
+        SMOKE_SLOTS: "6",
+        SCRAPKEEP_LOCK_DIR: dir,
+        SMOKE_FLAGS: "",
+        FIXTURE_LOG: logFile,
+      },
+    });
+    assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
+      "shared hang_a_test,hang_b_test,hang_c_test,hang_d_test",
+      "alone hang_b_test",
+      "shared hang_c_test,hang_d_test",
+    ]);
+    const heads = ran.stdout.split("\n").filter((line) => /hang_\w_test\.gd/.test(line));
+    for (const name of ["a", "c", "d"])
+      assert.ok(
+        heads.some((line) => line.startsWith("PASS") && line.includes(`hang_${name}`)),
+        ran.stdout,
+      );
+    assert.ok(
+      heads.some((line) => /^NO VERDICT .*hang_b/.test(line)),
+      ran.stdout,
+    );
+    assert.notEqual(ran.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
