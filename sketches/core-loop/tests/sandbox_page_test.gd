@@ -6,6 +6,7 @@ const Page := preload("res://src/dev/sandbox_page.gd")
 const Values := preload("res://src/dev/sandbox_values.gd")
 const Director := preload("res://src/world/director.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Recorder := preload("res://src/dev/run_telemetry.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -54,6 +55,7 @@ func _run() -> void:
 
 	_console.free()
 	_check_plain_marks()
+	_check_log_keeps_the_mark()
 	for file in DirAccess.get_files_at(_real):
 		DirAccess.remove_absolute(_real.path_join(file))
 	DirAccess.remove_absolute(_real)
@@ -395,4 +397,25 @@ func _check_plain_marks() -> void:
 	_t.eq("what is still on marks the next run", [_marks(), _game.run.get_meta("sandbox_log")[0].args], [["carried"], "god cruise"])
 	_ask("god off")
 	_ask("tune reset")
+	_console.free()
+
+
+# The console wipes the mark when a new run starts, and at that same signal the run log writes the old run's last row.
+# The game mounts the log first, so the log is told first.
+func _check_log_keeps_the_mark() -> void:
+	var recorder = Recorder.new()
+	_game.add_child(recorder)
+	recorder.setup(_game)
+	recorder.dir = _real
+	_mount()
+	_game.events.run_started.emit("x")
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	_ask("heal")
+	_game.events.run_started.emit("x")
+	recorder.finish_writing()
+	var ends := Array(FileAccess.get_file_as_string(recorder.file.path).split("\n", false)).map(JSON.parse_string).filter(
+		func(row): return row["k"] == "end")
+	_t.check("a new run leaves the mark on the old run's last row", ends.size() == 1 and ends[0]["sandbox"] == true, str(ends))
+	_t.check("and the new run starts without it", not _game.run.has_meta("sandbox"), "")
+	recorder.free()
 	_console.free()
