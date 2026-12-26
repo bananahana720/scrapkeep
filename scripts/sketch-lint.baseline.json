@@ -238,7 +238,7 @@
     "sketches/core-loop/tools/player_fx_capture.gd": 9,
     "sketches/core-loop/tools/posture_sweep.gd": 1,
     "sketches/core-loop/tools/power_read.gd": 7,
-    "sketches/core-loop/tools/priority_proof.gd": 6,
+    "sketches/core-loop/tools/priority_proof.gd": 5,
     "sketches/core-loop/tools/qa_watch.gd": 3,
     "sketches/core-loop/tools/qa/collision_sweep.gd": 2,
     "sketches/core-loop/tools/qa/invisible_walls.gd": 1,
