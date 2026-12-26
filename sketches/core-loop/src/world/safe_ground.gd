@@ -10,7 +10,7 @@ extends RefCounted
 # open ground. Where good ground does not go on that way it takes the road, along whichever of its two ways is nearer to
 # that direction, and is never turned by more than a right angle. A place where both ways turn it further, or meet a wall,
 # a rock or a drop, is passed over for the next. When all are, the ball goes to the nearest where any way within a right
-# angle leads on. Only when there is none it takes the nearest place's road however far that turns it.
+# angle leads on, first over good ground for FAR_AHEAD_M, then for AHEAD_M. Only when there is none it takes the nearest place's road however far that turns it.
 # Before the first good place, or with no room at any, that is the stage's start, and the same is asked there.
 # A ball that creeps or bounces over the ground keeps none of these. When none is near, the good ground next to it that a
 # way leads to is kept, however slow it is.
@@ -249,7 +249,7 @@ func _back(lost: Vector2) -> Dictionary:
 		var roomy := from.filter(func(place: Dictionary) -> bool: return _room.call(place["at"], machines))
 		if roomy.is_empty():
 			continue
-		for ask: Array in [[_roads, FAR_AHEAD_M], [_roads, AHEAD_M], [_fan, AHEAD_M]]:
+		for ask: Array in [[_roads, FAR_AHEAD_M], [_open_fan, FAR_AHEAD_M], [_roads, AHEAD_M], [_fan, AHEAD_M]]:
 			for place: Dictionary in roomy:
 				var way := _onward(place["at"], ask[0].call(place), ask[1])
 				if way != Vector3.ZERO:
@@ -278,15 +278,20 @@ func _roads(place: Dictionary) -> Array:
 	if _way == Vector3.ZERO:
 		return ways
 	ways.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.dot(_way) > b.dot(_way))
-	return [_way] + ways if place["named_way"] == Vector3.ZERO and _goes_on(place["at"]) else ways
+	return [_way] + ways if place["named_way"] == Vector3.ZERO and _goes_on(place["at"], _way) else ways
 
 
 func _fan(_place: Dictionary) -> Array:
 	return [_way] + FAN_DEG.map(func(turn: float) -> Vector3: return _way.rotated(Vector3.UP, deg_to_rad(turn)))
 
 
-func _goes_on(at: Vector2) -> bool:
-	return _ahead(at, _way, FAR_AHEAD_M).all(func(node: int) -> bool: return good(_graph, _inside, node))
+# As at the end of a deck, where the road's ways both lead over the edge but there is room to one side.
+func _open_fan(place: Dictionary) -> Array:
+	return _fan(place).filter(func(way: Vector3) -> bool: return _goes_on(place["at"], way))
+
+
+func _goes_on(at: Vector2, way: Vector3) -> bool:
+	return _ahead(at, way, FAR_AHEAD_M).all(func(node: int) -> bool: return good(_graph, _inside, node))
 
 
 func _drops(at: Vector2, way: Vector3, far: float) -> bool:
