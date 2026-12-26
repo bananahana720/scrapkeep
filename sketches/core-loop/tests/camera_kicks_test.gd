@@ -35,7 +35,7 @@ class Piles extends Chase:
 
 class Cuts extends Chase:
 	func kick(direction: Vector3, amount: float) -> void:
-		_kick += (direction.normalized() * amount).limit_length(maxf(KICK_MOST - _kick.length(), 0.0))
+		_kick += (direction.normalized() * amount).limit_length(maxf(values.kick_most - _kick.length(), 0.0))
 
 
 # The lens asks where it stands in the world, and the tree holds nothing yet while it starts up.
@@ -59,7 +59,7 @@ func _feel(mode: String) -> void:
 		var alone := _rig(mode)
 		alone.kick(Vector3.RIGHT, BLOW)
 		var was := Vector3.RIGHT * BLOW
-		var speed := was * Chase.KICK_SPEED
+		var speed: Vector3 = was * Chase.CameraTuning.live().kick_speed
 		var feel: Dictionary = Chase.FEEL_PRESETS[mode]
 		for tick in hz:
 			alone._process(1.0 / hz)
