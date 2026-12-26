@@ -265,6 +265,8 @@ var _pending_stage_id := -1
 static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
+# Off, every site is looked at in every step.
+var may_rest := true
 
 const COMPANION_PIECE := "companion_piece"
 const POCKET_HEAL_SHARE := 0.15
@@ -274,6 +276,12 @@ const POCKET_DAMAGE_PER_S := 8.0
 const MARK_SPACING_M := 80.0
 const MARK_POOL_SIZE := 16
 const RELAY_SLEEP := 4.0
+# A site at rest answers to nothing but the ball. While the ball is this much farther off than all it watches it is
+# left out, and the first step that finds the ball nearer finds it awake.
+const REST_M := 40.0
+const REST_SLACK_M := 10.0
+# A resting site's sign still turns after the ball, in every sixth step.
+const REST_TURN_STEPS := 6
 const RELAY_PROGRESS_STEP := 0.01
 const SURGE_WORDS := {
 	"open": "Head gate: wheel turning. Stay ahead of the water.",
@@ -374,6 +382,8 @@ class Site extends Node3D:
 	var yard_mast: Node3D
 	# Its name in the list of what the park has given.
 	var given_id := ""
+	# How far off the ball must stay for it to rest. Zero while it is awake.
+	var rest_m := 0.0
 
 	func _exit_tree() -> void:
 		for enemy in pack + minibosses:
@@ -793,6 +803,7 @@ func _lay_pickup(s: Site, at: Vector3) -> void:
 	s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.rule.has("bundle") or s.yard != null else s.id)
 	s.add_child(s.pickup)
 	s.pickup.global_position = at
+	s.rest_m = 0.0
 
 
 func is_built() -> bool:
@@ -1963,9 +1974,20 @@ func _physics_process(delta: float) -> void:
 		_dress_find(room)
 		_attach_stage_site(room, {"id": _wire_waiting.id, "at": _wire_waiting.at, "spec": _wire_waiting})
 		_wire_waiting = {}
+	var turn := Engine.get_physics_frames()
 	for s in sites:
 		if not is_instance_valid(s):
 			continue
+		if s.rest_m > 0.0:
+			if _planar(ball, s.global_position) > s.rest_m and _is_idle(s):
+				s.pickup_ball = ball
+				turn += 1
+				if turn % REST_TURN_STEPS == 0:
+					s.view.turn_sign(ball, REST_TURN_STEPS)
+				continue
+			s.rest_m = 0.0
+		elif may_rest and _is_idle(s):
+			_go_to_rest(s, ball)
 		if not s.interior.is_empty() and not s.interior_collision_ready:
 			var local: Vector3 = s.to_local(ball)
 			if absf(local.x) <= s.footprint.x * 0.5 and absf(local.z) <= s.footprint.z * 0.5 \
@@ -2008,6 +2030,27 @@ func _physics_process(delta: float) -> void:
 		_watch_ward(ward, delta, ball)
 	for plate in plates:
 		_watch_plate(plate, ball)
+
+
+# Nothing on it runs, waits or counts by itself.
+func _is_idle(s: Site) -> bool:
+	return (s.done or not s.started) and s.warning_left < 0.0 and s.relay_cooldown <= 0.0 and s.relay_stay <= 0.0 \
+			and s.brute == null and s.pack.is_empty() and s.gate_layers.is_empty() and s.pending_drop == Vector3.INF \
+			and s.course == null and s.round_rewards.is_empty() and (s.done or s.camp_piece_id == "") and not s.rule.has("siren_s") \
+			and not s.view.speaking and (s.done or not s.rule.has("bundle"))
+
+
+# This step still runs whole, so what it leaves behind is what a far ball leaves behind.
+func _go_to_rest(s: Site, ball: Vector3) -> void:
+	var off := _planar(ball, s.global_position)
+	if off <= REST_M + REST_SLACK_M:
+		return
+	var watched := maxf(float(s.rule.ring), s.view.watched_m())
+	watched = maxf(watched, Vector2(s.footprint.x, s.footprint.z).length() * 0.5 + 16.0)
+	if s.pickup != null:
+		watched = maxf(watched, _planar(s.pickup.global_position, s.global_position) + PICKUP_REACH)
+	if off > watched + REST_M + REST_SLACK_M:
+		s.rest_m = watched + REST_M
 
 
 func _planar(a: Vector3, b: Vector3) -> float:

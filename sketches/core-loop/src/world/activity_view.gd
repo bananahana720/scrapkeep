@@ -13,6 +13,8 @@ const RING_VIEW_END_M := 420.0
 const RING_VIEW_MARGIN_M := 30.0
 const WORD_REACH := 30.0
 const WORD_RELEASE_M := 4.0
+# A ball can brush the post from this near.
+const POST_NEAR_M := 3.0
 # A target or a pickup is marked by the same sign at hip height.
 const STAKE_WIDTH_M := 0.9
 const STAKE_CENTRE_M := 1.5
@@ -76,6 +78,18 @@ func near(ball: Vector3) -> void:
 	speaking = Vector2(ball.x - global_position.x, ball.z - global_position.z).length_squared() <= reach * reach
 	if speaking and _tell_audio != null and not _tell_heard:
 		_tell_heard = _tell_audio.play("interaction_found", 0.0, 1.0, "SFX", PresentationRows.heard(cue_record, _tell_audio.cue_context()))
+
+
+# What near() does for the eye alone, for a ball too far off for the word. `steps`: how many steps this one stands for.
+func turn_sign(ball: Vector3, steps: int) -> void:
+	if sign_post != null and shown:
+		sign_post.turn_to(ball, steps)
+
+
+# How far from its middle the ball can still be heard or felt.
+func watched_m() -> float:
+	var post := 0.0 if sign_post == null else Vector2(sign_post.global_position.x - global_position.x, sign_post.global_position.z - global_position.z).length()
+	return maxf(word_reach + WORD_RELEASE_M, post + POST_NEAR_M)
 
 
 func running(on: bool) -> void:
