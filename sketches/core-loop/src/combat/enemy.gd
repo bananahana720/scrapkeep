@@ -859,13 +859,14 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
-# Whether a call from there speaks for this one too.
-func _called_for(from: Vector3) -> bool:
-	if global_position.distance_to(from) <= CALL_TOGETHER_M:
-		return true
-	var ball := _ball()
-	var mine := Vector2(global_position.x - ball.x, global_position.z - ball.z)
-	return absf(mine.angle_to(Vector2(from.x - ball.x, from.z - ball.z))) <= deg_to_rad(CALL_SAME_SIDE_DEG)
+# Whether the last call speaks for this one too. Its side is the one the player heard it from: the ball has rolled on since.
+func _called_for(call: Dictionary) -> bool:
+	return global_position.distance_to(call.at) <= CALL_TOGETHER_M or absf(_side_of_ball().angle_to(call.side)) <= deg_to_rad(CALL_SAME_SIDE_DEG)
+
+
+func _side_of_ball() -> Vector2:
+	var to := _flat_to_ball()
+	return -Vector2(to.x, to.z)
 
 
 # True once the player has heard this one, from its side, and had time to turn.
@@ -879,10 +880,10 @@ func _heard(dt: float) -> bool:
 	if _unseen_s < CALL_AFTER_S:
 		return false
 	var since: float = float(Engine.get_physics_frames() - int(_last_call.get("tick", -Engine.physics_ticks_per_second * 60))) / Engine.physics_ticks_per_second
-	if since < CALL_LEAD_S and _called_for(_last_call.at):
+	if since < CALL_LEAD_S and _called_for(_last_call):
 		_called_left = CALL_LEAD_S
 	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus):
-		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position}
+		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position, "side": _side_of_ball()}
 		_called_left = CALL_LEAD_S
 		_reaction_bus.world_fact.emit("machine_calls", global_position)
 	set_meta("arrival_heard", _called_left >= 0.0)
