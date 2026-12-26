@@ -2537,6 +2537,15 @@ func _on_relic_gained(_part_id: String, _source: String) -> void:
 	sync_relics()
 
 
+# A rack takes back what it just sold.
+func undo_purchase(held: Array, price: int, health: float) -> void:
+	ctx.run.undo_purchase(held, price)
+	makers.refresh()
+	recompute()
+	sync_relics()
+	ctx.run.set_health(health)
+
+
 func sync_relics() -> void:
 	var abilities = ctx.player.get("abilities") if ctx.player != null else null
 	if abilities == null:

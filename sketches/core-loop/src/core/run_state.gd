@@ -585,6 +585,20 @@ func spend_cogs(amount: int) -> bool:
 	return true
 
 
+# A purchase undone: the cogs are neither spent nor earned, and the parts are those from before it.
+func undo_purchase(held: Array, amount: int) -> void:
+	cogs += amount
+	spent_cogs -= amount
+	parts.assign(held)
+	_publish_heft_class()
+
+
+# The health the ball had without what it just gave back.
+func set_health(value: float) -> void:
+	if alive():
+		hp = clampf(value, minf(1.0, max_hp), max_hp)
+
+
 func spend_scrap(amount: int) -> bool:
 	if amount < 0 or scrap < amount:
 		return false

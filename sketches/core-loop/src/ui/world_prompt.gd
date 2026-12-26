@@ -280,6 +280,11 @@ static func price_line(price: int, purse: int) -> String:
 	return "%d%s, you have %d" % [price, PRICE_WORD, purse]
 
 
+# What the key does at the hook that just sold something.
+static func back_line(price: int) -> String:
+	return "Give back for %d%s" % [price, PRICE_WORD]
+
+
 func _line_width(line: String, size: int) -> float:
 	return UiFonts.bold().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 

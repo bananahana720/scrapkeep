@@ -608,6 +608,7 @@ func setup(game_ref, menu_profile = null) -> void:
 				return
 			part_name.show_bought(RackWords.of(row))
 			_seat_part_name())
+		game.build.racks.returned.connect(func(_row: Dictionary) -> void: part_name.clear())
 	part_name = PartName.new()
 	add_child(part_name)
 	part_name.said.connect(func(id: String): _tools_unsaid.erase(id))

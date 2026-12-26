@@ -55,6 +55,10 @@ func _process(_delta: float) -> void:
 		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])
 	var says := "%s\n%s" % [_effect, FREE if what["price"] <= 0 else WorldPrompt.price_line(what["price"], what["purse"])]
+	if what["back"]:
+		says = WorldPrompt.back_line(what["price"])
+		if what["old"] != "":
+			says = "%s comes back\n%s" % [RackWords.name_of(what["old"]), says]
 	if says != plate.parts()["detail"]:
 		plate.set_parts(plate.parts()["title"], says)
 	plate.set_key("interact" if what["key"] else "")

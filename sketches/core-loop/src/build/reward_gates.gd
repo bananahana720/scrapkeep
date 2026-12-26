@@ -105,7 +105,7 @@ var _detail := {}
 var _rows := {}
 var _above := {}
 var playing := Callable()
-# One thing for sale beside the gates, named as they are: {"id", "price", "purse", "key", "top", "low"}, `top` being the highest point it
+# One thing for sale beside the gates, named as they are: {"id", "price", "purse", "key", "back", "top", "low"}, `top` being the highest point it
 # hangs from and `low` a place under its price.
 var beside := {}
 var _beside_name: Label
@@ -672,7 +672,9 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 	if offer.get("punch", 0.0) > 0.0 and not "punch" in first.to_lower():
 		first += ", +%d punch" % int(offer["punch"])
 	var lines := PackedStringArray([first])
-	if offer.get("active", "") != "":
+	if offer.get("back", false):
+		lines = PackedStringArray([WorldPrompt.back_line(offer["price"])])
+	elif offer.get("active", "") != "":
 		var refill := float(offer.get("refill_s", 0.0))
 		var maker := ActiveOffers.maker_name(offer)
 		var caption := (("%ds refill   " % refill if refill > 0.0 else "") + maker).strip_edges()
@@ -1186,7 +1188,7 @@ func tells_beside(row: Dictionary, with_key := true) -> bool:
 
 
 func _name_beside() -> void:
-	var what := {"id": beside["id"], "price": beside["price"], "purse": beside["purse"], "key": beside["key"]} if not beside.is_empty() else {}
+	var what := {"id": beside["id"], "price": beside["price"], "purse": beside["purse"], "key": beside["key"], "back": beside.get("back", false)} if not beside.is_empty() else {}
 	if what == _beside_of:
 		return
 	var same: bool = what.get("id", "") == _beside_of.get("id", "")
@@ -1199,7 +1201,7 @@ func _name_beside() -> void:
 			seen.erase(BESIDE)
 	if what.is_empty():
 		return
-	var offer := _build_offer_record(what["id"], beside["top"], Vector3.BACK).merged({"price": what["price"], "purse": what["purse"]})
+	var offer := _build_offer_record(what["id"], beside["top"], Vector3.BACK).merged({"price": what["price"], "purse": what["purse"], "back": what["back"]})
 	_beside_name = _name_prompt(offer, rarity_color(offer["rarity"]), "interact" if what["key"] else "")
 	add_child(_beside_name)
 
