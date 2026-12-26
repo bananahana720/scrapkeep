@@ -102,9 +102,9 @@ func teaching() -> bool:
 	return _teach > 0.0 and not Glyphs.is_pad()
 
 
-static func blurb_lines(blurb: String) -> int:
+static func blurb_lines(blurb: String, wrap := SWOLLEN.x - 24.0) -> int:
 	var font := UiFonts.bold()
-	return roundi(font.get_multiline_string_size(blurb, HORIZONTAL_ALIGNMENT_LEFT, SWOLLEN.x - 24.0, UiTokens.CAPTION).y / font.get_height(UiTokens.CAPTION))
+	return roundi(font.get_multiline_string_size(blurb, HORIZONTAL_ALIGNMENT_LEFT, wrap, UiTokens.CAPTION).y / font.get_height(UiTokens.CAPTION))
 
 
 func swollen() -> bool:
@@ -185,7 +185,7 @@ func drawn_texts() -> Array[Dictionary]:
 			_text(out, fit(String(_read.get("name", "")), size.x - 24.0, UiTokens.BODY), Vector2(12.0, NAME_Y), UiTokens.BODY, Color(color, a))
 		var blurb := String(RadioTakes.station(String(_read.get("station", ""))).get("blurb", ""))
 		var wrap := size.x - 24.0
-		var foot := BLURB_Y - font.get_ascent(UiTokens.CAPTION) + font.get_multiline_string_size(blurb, HORIZONTAL_ALIGNMENT_LEFT, wrap, UiTokens.CAPTION, BLURB_LINES).y
+		var foot := BLURB_Y + (mini(blurb_lines(blurb, wrap), BLURB_LINES) - 1) * font.get_height(UiTokens.CAPTION) + font.get_descent(UiTokens.CAPTION)
 		if blurb != "" and size.y >= foot:
 			out.append({"text": blurb, "at": Vector2(12.0, BLURB_Y), "px": UiTokens.CAPTION, "color": Color(Palette.SAND, 0.75 * a), "wrap": wrap, "lines": BLURB_LINES})
 	return out
