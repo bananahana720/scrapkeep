@@ -46,8 +46,10 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_twists = Twists.of(_game.ctx)
 	await _stage(1)
+	# A plant that comes alone shows in the 90 Hz part.
+	var planted: bool = ["--plant-shove", "--plant-refund", "--plant-trail"].any(T.plant_active)
 	for hz: int in RATES:
-		if not T.plays("%dhz" % hz):
+		if not T.plays("%dhz" % hz) and not (planted and hz == 90):
 			continue
 		_hz = hz
 		Engine.physics_ticks_per_second = hz
