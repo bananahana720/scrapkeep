@@ -3,6 +3,7 @@ extends RefCounted
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const CHILD_MEMORY_B := 1024 * 1024 * 1024
 const UNKNOWN_MEMORY_CHILDREN := 8
+const STALL_MS := 10000
 
 
 # Other work shares the machine, so one test's children take at most half of the memory that is
@@ -36,7 +37,8 @@ static func elapse_wall(msec: int) -> void:
 # Returns one {code, log, timed_out, seconds} per job, in order. A job is {script, args}.
 # With parallel > 0, at most that many children run at once, each starting as one ends, and
 # timeout_s runs from each child's own start; at 0 every child starts together. memory_ceiling
-# lowers both.
+# lowers both. A child past timeout_s is stopped once it has also used timeout_s of processor time or
+# has used none for STALL_MS, so a child that only waits its turn on a busy machine is left to finish.
 static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 	var project := ProjectSettings.globalize_path("res://")
 	var dir := OS.get_user_data_dir().path_join("tree-children-%d" % OS.get_process_id())
@@ -50,7 +52,7 @@ static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 			r["timed_out"] = r["pid"] > 0 and OS.is_process_running(r["pid"])
 			if not r["timed_out"]:
 				r["live"] = false
-			elif Time.get_ticks_msec() - r["start"] >= timeout_s * 1000.0:
+			elif _over_limit(r, timeout_s):
 				OS.kill(r["pid"])
 				r["live"] = false
 			if not r["live"]:
@@ -69,6 +71,27 @@ static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 			"log": FileAccess.get_file_as_string(r["log"]), "timed_out": timed_out, "seconds": r.get("seconds", 0.0)})
 	remove_tree(dir)
 	return out
+
+
+static func _over_limit(r: Dictionary, timeout_s: float) -> bool:
+	var now := Time.get_ticks_msec()
+	var used := cpu_seconds(r["pid"])
+	if used < 0.0:
+		return now - r["start"] >= timeout_s * 1000.0
+	if used > r.get("cpu", -1.0):
+		r["cpu"] = used
+		r["cpu_at"] = now
+	return now - r["start"] >= timeout_s * 1000.0 and (used >= timeout_s or now - r["cpu_at"] >= STALL_MS)
+
+
+# User plus system time of a live process, or -1 where the machine has no /proc (macOS).
+static func cpu_seconds(pid: int) -> float:
+	var file := FileAccess.open("/proc/%d/stat" % pid, FileAccess.READ)
+	if file == null:
+		return -1.0
+	var line := file.get_line()
+	var fields := line.substr(line.rfind(")") + 2).split(" ")
+	return (int(fields[11]) + int(fields[12])) / 100.0 if fields.size() > 12 else -1.0
 
 
 static func _is_link(path: String) -> bool:

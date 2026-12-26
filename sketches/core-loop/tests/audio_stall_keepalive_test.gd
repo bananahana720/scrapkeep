@@ -7,6 +7,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
 
 class FakeCtx:
@@ -89,6 +90,8 @@ func _verify_live_audio_refills_during_render_draw_stall() -> void:
 		"clock %d -> %d, queued %d" % [draw_clock0, draw_clock1, queued_after])
 
 	_spin_until(func(): return (capacity - music_pb.get_frames_available()) <= Audio.STALL_LEAD_FRAMES - 4096)
+	# The build tops up only this long after the last pump, and a busy machine can drain the ring in one gulp sooner.
+	ChildRuns.elapse_wall(ceili(Audio.NODE_ADD_STALL_USEC / 1000.0) + 1)
 	var post_draw_clock := int(audio.engine.clock)
 	var build_holder := Node3D.new()
 	root.add_child(build_holder)
