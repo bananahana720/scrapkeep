@@ -3,6 +3,7 @@ extends Node3D
 ## ridden, standing pipes, flat boards and bridge cranes. Greybox: one colour each for the way out, what moves and
 ## what breaks, and grey for the rest.
 
+const WayOut := preload("res://src/combat/way_out.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const GantryCrane := preload("res://src/world/park/gantry_crane.gd")
 const Heavy := preload("res://src/core/heavy.gd")
@@ -193,6 +194,7 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 	ClearViewProps.mark(self)
 	_rows = rows
 	add_to_group(GROUP)
+	add_to_group(WayOut.WATER_GROUP)
 	built.emit(rows, ground)
 
 
@@ -512,6 +514,23 @@ func _material(tint: String) -> StandardMaterial3D:
 	return _materials[tint]
 
 
+## How hard the running water pushes a ball at rest at `at`, m/s2.
+func current(at: Vector3) -> Vector3:
+	for flow in _flows:
+		var i := flow.way.place(at)
+		if i >= 0:
+			return flow.way.path[i].forward * flow.push * _wet_share(flow, i, at)
+	return Vector3.ZERO
+
+
+func _wet_share(flow: Flow, i: int, ball: Vector3) -> float:
+	if flow.wet.is_empty():
+		return 1.0
+	var near: PipeSweep.Frame = flow.way.path[i]
+	var off := absf(PipeSweep.along_plate(near, (ball - near.at).dot(near.right)) - flow.wet[i].z)
+	return 1.0 - smoothstep(flow.wet[i].w, flow.wet[i].w + SHORE_M, off)
+
+
 ## Water runs down a channel and pushes whatever sits in it, up to the water's own speed. It is a
 ## force and only ever adds: a ball already faster than the water keeps all of its speed. A row with
 ## `carry` also swings the ball round the channel's bends, but never against the driver's hand. A row
@@ -524,10 +543,7 @@ func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float)
 		if i < 0:
 			continue
 		var near: PipeSweep.Frame = flow.way.path[i]
-		var share := 1.0
-		if not flow.wet.is_empty():
-			var off := absf(PipeSweep.along_plate(near, (ball - near.at).dot(near.right)) - flow.wet[i].z)
-			share = 1.0 - smoothstep(flow.wet[i].w, flow.wet[i].w + SHORE_M, off)
+		var share := _wet_share(flow, i, ball)
 		var turn := _round_the_bend(velocity, near.forward, flow.carry)
 		if _hand().dot(turn) < 0.0:
 			_swing = 0.0

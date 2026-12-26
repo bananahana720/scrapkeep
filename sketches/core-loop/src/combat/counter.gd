@@ -13,6 +13,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WayOut := preload("res://src/combat/way_out.gd")
 
 
 static func reset_for_tests() -> void:
@@ -78,6 +79,12 @@ var keep_near := 9.0
 var keep_far := 24.0
 var attack_range := 22.0
 var warn_seconds := 1.0
+# A warning made longer for a narrow place, and what it was before.
+var _longer_warn := 0.0
+var _own_warn := 0.0
+var _room_mark := 0
+var _room_s := 0.0
+var _settling := false
 var live_seconds := 1.0
 var rest_seconds := 3.0
 var first_rest := 1.5
@@ -136,6 +143,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_work_face = Vector3.INF
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
 	phase = Phase.ROAM
+	_own_warn = 0.0
 	warned = 0
 	caught = 0
 	last_warn = 0.0
@@ -678,13 +686,51 @@ func attack_lead(_to_ball: Vector3) -> float:
 	return warn_seconds
 
 
+# Seconds a slow ball gets on top of this warning, because a wall or a slope makes its way out longer. INF when no way
+# leads out: such a blow does not begin. A row with `fixed_warning` always strikes on its own time.
+func _room_for(mark: Node3D, warn_s: float) -> float:
+	var player = _player()
+	if player == null or spec.get("fixed_warning", false) or not LandingBook.slow() or not player.state.on_floor() or not attack_hurts():
+		return 0.0
+	var water = get_tree().get_first_node_in_group(WayOut.WATER_GROUP)
+	return WayOut.more_time(mark.descriptor(), player.body(), warn_s, water.current if water != null else Callable())
+
+
+# Settles once for each mark how long it warns, before anybody hears or sees of it. False when it must not begin.
+func _makes_room(mark: Node3D) -> bool:
+	if mark.get_instance_id() != _room_mark:
+		_room_mark = mark.get_instance_id()
+		_room_s = _room_for(mark, warn_seconds)
+		if _room_s > 0.0 and _room_s < INF:
+			_own_warn = warn_seconds
+			_longer_warn = warn_seconds + _room_s
+			warn_seconds = _longer_warn
+	return _room_s < INF
+
+
+func _facts_begin(tele: Node3D, managed := false) -> void:
+	if not _settling or _makes_room(tele):
+		super(tele, managed)
+
+
 func _warn(to_ball: Vector3) -> void:
+	if _own_warn > 0.0 and is_equal_approx(warn_seconds, _longer_warn):
+		warn_seconds = _own_warn
+	_own_warn = 0.0
+	_settling = true
 	var tele := _commit(to_ball)
+	_settling = false
+	if tele != null and not _makes_room(tele):
+		_clear_telegraph()
+		_on_end()
+		tele = null
 	if tele == null:
 		AttackBudget.release(self)
 		_rest = 0.5
 		return
 	_voice(tele)
+	if _own_warn > 0.0 and tele.warn_seconds > 0.0:
+		tele.warn_seconds = warn_seconds
 	_facts_manage(tele)
 	warned += 1
 	broken_by = ""
