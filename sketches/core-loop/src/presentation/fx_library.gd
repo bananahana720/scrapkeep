@@ -760,6 +760,7 @@ const BURST_POOL_CAP := 4
 const GROUND_ROUND_M := 2.0
 const GROUND_LOOKS_M := 3.0
 const GROUND_FACES_UP := 0.5
+const GROUND_ROUGH_M := 0.5
 
 
 static func _process_material(id: String) -> ParticleProcessMaterial:
@@ -896,20 +897,30 @@ static func place(p: GPUParticles3D, at: Vector3) -> void:
 		p.set_instance_shader_parameter("ground", _ground_at(p, at))
 
 
-# Which way the ground round this place faces. Level where nothing is under it, or where it is as steep as a wall.
+# Which way the ground round this place faces. Level where nothing is under it, or where it is as steep as a wall. Where one
+# side stands on a pipe or over a ledge, the flatter side counts.
 static func _ground_at(p: GPUParticles3D, at: Vector3) -> Vector3:
 	if not p.is_inside_tree():
 		return Vector3.UP
 	var space := p.get_world_3d().direct_space_state
-	var on: Array[Vector3] = []
-	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-		var from := at + side * GROUND_ROUND_M
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP * GROUND_LOOKS_M, from + Vector3.DOWN * GROUND_LOOKS_M, 1))
-		if hit.is_empty():
-			return Vector3.UP
-		on.append(hit.position)
-	var faces := (on[3] - on[2]).cross(on[1] - on[0]).normalized()
+	var here := _floor_under(space, at)
+	if is_nan(here):
+		return Vector3.UP
+	var faces := Vector3.UP
+	for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		var on := _floor_under(space, at + side * GROUND_ROUND_M) - here
+		var off := here - _floor_under(space, at - side * GROUND_ROUND_M)
+		var rise := (on + off) * 0.5
+		if is_nan(rise) or absf(on - off) > GROUND_ROUGH_M:
+			rise = off if is_nan(on) or absf(off) < absf(on) else on
+		faces -= side * (0.0 if is_nan(rise) else rise / GROUND_ROUND_M)
+	faces = faces.normalized()
 	return faces if faces.y > GROUND_FACES_UP else Vector3.UP
+
+
+static func _floor_under(space: PhysicsDirectSpaceState3D, at: Vector3) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * GROUND_LOOKS_M, at + Vector3.DOWN * GROUND_LOOKS_M, 1))
+	return hit.position.y if not hit.is_empty() else NAN
 
 
 static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:

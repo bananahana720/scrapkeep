@@ -4440,6 +4440,8 @@ const float RING_GONE = 0.62;
 const float RING_M = 4.2;
 // The middle of the blow: a particle knows only its own place.
 instance uniform vec3 middle = vec3(0.0);
+// Which way the ground faces there.
+instance uniform vec3 ground = vec3(0.0, 1.0, 0.0);
 // The share of the chips that fly.
 instance uniform float grit = 1.0;
 varying flat float v_ring;
@@ -4458,7 +4460,8 @@ void vertex() {
 	if (v_ring > 0.5) {
 		float open = 1.0 - pow(1.0 - clamp(v_life / RING_GONE, 0.0, 1.0), 2.5);
 		vec2 flat_at = sign(VERTEX.xy) * mix(0.9, RING_M, open);
-		vec3 lies = (VIEW_MATRIX * vec4(middle + vec3(flat_at.x, 0.05, flat_at.y), 1.0)).xyz;
+		vec3 on = vec3(flat_at.x, 0.05 - (ground.x * flat_at.x + ground.z * flat_at.y) / ground.y, flat_at.y);
+		vec3 lies = (VIEW_MATRIX * vec4(middle + on, 1.0)).xyz;
 		MODELVIEW_MATRIX = mat4(1.0);
 		VERTEX = lies * (1.0 - min(0.4, 0.5 / max(0.01, length(lies))));
 	} else if (v_seed > grit) {

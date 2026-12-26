@@ -178,7 +178,7 @@ func _fired() -> void:
 	ring.free()
 
 
-# Over a slab that leans, over none, and beside a wall.
+# Over a slab that leans, also with a pipe on it, over none, and on a wall.
 func _asks(ring: GPUParticles3D) -> void:
 	var slab := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -194,6 +194,18 @@ func _asks(ring: GPUParticles3D) -> void:
 	if not T.plant_active("--plant-unasked"):
 		FxLibrary.place(ring, over)
 	var asked: Vector3 = ring.get_instance_shader_parameter("ground")
+	var pipe := StaticBody3D.new()
+	var round_ := CollisionShape3D.new()
+	round_.shape = BoxShape3D.new()
+	round_.shape.size = Vector3(1.0, 3.0, 8.0)
+	pipe.add_child(round_)
+	pipe.position = over + Vector3(2.0, 0.0, 0.0)
+	root.add_child(pipe)
+	for i in 3:
+		await physics_frame
+	FxLibrary.place(ring, over)
+	var beside: Vector3 = ring.get_instance_shader_parameter("ground")
+	pipe.free()
 	FxLibrary.place(ring, over + Vector3.UP * 40.0)
 	var none: Vector3 = ring.get_instance_shader_parameter("ground")
 	slab.rotation = Vector3(1.3, 0.0, 0.0)
@@ -201,7 +213,7 @@ func _asks(ring: GPUParticles3D) -> void:
 		await physics_frame
 	FxLibrary.place(ring, slab.global_position + slab.global_basis.y * 0.5)
 	var wall: Vector3 = ring.get_instance_shader_parameter("ground")
-	t.check("the ring asks which way the ground faces", asked.distance_to(up) < 0.01 and none == Vector3.UP and wall == Vector3.UP, "%s for %s, %s in the air, %s on a wall" % [asked, up, none, wall])
+	t.check("the ring asks which way the ground faces", asked.distance_to(up) < 0.01 and beside.distance_to(up) < 0.05 and none == Vector3.UP and wall == Vector3.UP, "%s for %s, %s beside a pipe, %s in the air, %s on a wall" % [asked, up, beside, none, wall])
 	slab.free()
 
 
