@@ -23,6 +23,7 @@ const RewardGates := preload("res://src/build/reward_gates.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const T := preload("res://tests/support/t.gd")
 
 const AT := Vector2(-62.0, -70.0)
@@ -34,7 +35,16 @@ const KEY_AT := 2.0
 const GONE_S := 1.2
 const VIEW := Vector2(1280.0, 720.0)
 
+class OtherName:
+	extends Node
+	var at := Rect2()
+
+	func keep_clear_rects() -> Array[Rect2]:
+		return [at]
+
+
 var _t := T.new("rack_name_test")
+var _other: OtherName
 var _game
 var _racks
 var _rack
@@ -355,6 +365,17 @@ func _put_the_ball_under(plate) -> void:
 		names.ball_box = _game.hud.ball_rect
 	elif _wait == 26:
 		_t.check("and is back once the ball is clear of it", plate.visible)
+		_t.check("the names on the gates are among those it keeps off", _game.build.gates.is_in_group(ScreenCards.CHOICE))
+		var own: Rect2 = names.rect()
+		_other = OtherName.new()
+		_other.at = Rect2(own.end - Vector2(20.0, 20.0), Vector2(120.0, 40.0))
+		_other.add_to_group(ScreenCards.CHOICE)
+		_game.add_child(_other)
+	elif _wait == 34:
+		_t.check("a gate's name that comes over it is left clear", not plate.visible or not names.rect().intersects(_other.at), "%s on %s" % [names.rect(), _other.at])
+		_other.free()
+	elif _wait == 42:
+		_t.check("and it is named again once that is gone", plate.visible)
 
 
 func _judge_answer(what: String) -> void:
