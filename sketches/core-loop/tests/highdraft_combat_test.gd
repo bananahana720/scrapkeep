@@ -360,9 +360,9 @@ func _check_highdraft_ghost_shift_husks() -> void:
 		foe.global_position = at + Vector3(6.0, 0.0, 0.0)
 		mgr._begin_warn(h, foe)
 		var zone: AllyHuskLook.AllyZone = h.zone
-		_t.check("Highdraft husk AllyZone strictly uses B6 AMBER #E5A044 (zero HAZARD)",
+		_t.check("Highdraft husk AllyZone wears the player's own teal (zero HAZARD)",
 			zone != null and zone.is_in_group("ally_zone") and not zone.is_in_group(Threat.GROUP)
-			and zone.color == Palette.AMBER and zone.color != Palette.HAZARD,
+			and zone.color == Palette.ARC and zone.color != Palette.HAZARD,
 			"zone=%s color=%s" % [str(zone), str(zone.color) if zone != null else "null"])
 		foe.free()
 	mgr._reset()

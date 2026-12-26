@@ -267,16 +267,16 @@ func _check_lobber_bung_cluster() -> void:
 	_t.check("10 batting 1 bung fast succeeds", bungs.size() == 3 and bungs[0].bat())
 	await _frames(3)
 	var all_returned: bool = bungs.size() == 3 and bool(bungs[0].returned) and bool(bungs[1].returned) and bool(bungs[2].returned)
-	var all_amber: bool = bungs.size() == 3 and bungs[0].ring.color == Palette.AMBER and bungs[1].ring.color == Palette.AMBER and bungs[2].ring.color == Palette.AMBER
+	var all_own: bool = bungs.size() == 3 and bungs[0].ring.color == Palette.ARC and bungs[1].ring.color == Palette.ARC and bungs[2].ring.color == Palette.ARC
 	var chains_recorded: int = lobber.chain_detonations if is_instance_valid(lobber) else 0
 	# Wait for the 3 returned bungs (0.9 s flight) to land and chain-detonate.
 	await _frames(95)
 	var lobber_dead: bool = (not is_instance_valid(lobber)) or lobber.is_dead()
 	var chaff_dead: bool = (not is_instance_valid(chaff)) or chaff.is_dead()
-	_t.check("11 chain-bat flips all 3 bungs to AMBER and 3x blast wipes nearby chaff",
-		all_returned and all_amber and chains_recorded == 1 and lobber_dead and chaff_dead,
-		"all_returned %s, all_amber %s, chains %d, lobber_dead %s, chaff_dead %s" % [
-			all_returned, all_amber, chains_recorded, lobber_dead, chaff_dead])
+	_t.check("11 chain-bat flips all 3 bungs to the player's teal and 3x blast wipes nearby chaff",
+		all_returned and all_own and chains_recorded == 1 and lobber_dead and chaff_dead,
+		"all_returned %s, all_own %s, chains %d, lobber_dead %s, chaff_dead %s" % [
+			all_returned, all_own, chains_recorded, lobber_dead, chaff_dead])
 
 	# AttackBudget queue cleanliness: a lobber refused a cluster slot then leaving cluster range
 	# must withdraw from WAITING so it never deadlocks other units' attacks.
