@@ -6,10 +6,12 @@ extends SceneTree
 # own or an inherited preload alias, its hex, or its name as a row string) and fails one that
 # sits in a forbidden domain without a KNOWN row. A KNOWN row whose file no longer uses its
 # colour fails too, so a fixed overload deletes its row and the count printed here falls.
-# Amber is the goal's alone, in every script: AMBER_USES names each one that draws it and how often.
+# Amber is the goal's alone, in every script: AMBER_USES names each one that draws it and how often. A colour written in
+# numbers or as a hex counts as amber by how near it comes to it. NEAR_AMBER_USES names the ones that are only close.
 
 const Meanings := preload("res://src/core/colour_meanings.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DefenceBars := preload("res://src/core/defence_bars.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -23,12 +25,14 @@ var _extends := {}
 var _alias_re := RegEx.new()
 var _extends_re := RegEx.new()
 var _amber_re := RegEx.new()
+var _colour_re := RegEx.new()
 
 
 func _initialize() -> void:
 	_alias_re.compile("const\\s+(\\w+)\\s*:?=\\s*preload\\(\"" + PALETTE_PATH + "\"\\)")
 	_extends_re.compile("(?m)^extends\\s+\"(res://[^\"]+)\"")
-	_amber_re.compile("\\.AMBER\\b|\"AMBER\"|\"amber\"|\\.ACCENT\\b|(?i:%s)|\\.of\\(\"goal\"" % Palette.AMBER.to_html(false))
+	_amber_re.compile("\\.AMBER\\b|\"AMBER\"|\"amber\"|\\.ACCENT\\b|\\.of\\(\"goal\"")
+	_colour_re.compile("Color8?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)|\"#?([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?\"|\\bPalette\\.([A-Z_]+)\\b")
 	var scripts := _scripts(ROOT)
 	for path in scripts:
 		var m := _extends_re.search(FileAccess.get_file_as_string(path))
@@ -40,6 +44,7 @@ func _initialize() -> void:
 	_scan(scripts, domains)
 	_known()
 	_amber(scripts)
+	_near_amber(scripts, domains)
 	quit(_t.verdict())
 
 
@@ -150,6 +155,8 @@ func _amber(scripts: Array) -> void:
 		["a draws amber 1 times, 0 written down", "b draws amber 3 times, 2 written down", "c draws amber 1 times, 2 written down", "d draws amber 0 times, 1 written down"])
 	_t.eq("planted: amber is seen by its name, its role, its hex, its meaning and the menus' accent",
 		_amber_uses("Palette.AMBER\nrole_color(\"amber\")\nColor(\"E5A044\")\nMeanings.of(\"goal\")\nUiTokens.ACCENT\n# Palette.AMBER\n\"colour\": \"AMBER\""), 6)
+	_t.eq("planted: amber is seen in numbers, in bytes and a shade beside it",
+		_amber_uses("Color(0.898, 0.627, 0.267)\nColor8(229, 160, 68)\nColor(\"e8a448\")\nColor(0.2, 0.3, 0.4)"), 3)
 
 
 func _amber_faults(drawn: Dictionary, written: Dictionary) -> Array:
@@ -164,7 +171,43 @@ func _amber_faults(drawn: Dictionary, written: Dictionary) -> Array:
 
 
 func _amber_uses(text: String) -> int:
-	return _amber_re.search_all(_code(text)).size()
+	var code := _code(text)
+	return _amber_re.search_all(code).size() + _near(code, 0.0, Meanings.SAME_AMBER, false)
+
+
+# How many colours in `code` lie from `from` up to `to` away from amber. Palette names count only if `named`.
+func _near(code: String, from: float, to: float, named: bool) -> int:
+	var n := 0
+	for m in _colour_re.search_all(code):
+		var colour: Variant = null
+		if m.get_string(5) != "":
+			colour = _palette.get(m.get_string(5)) if named and not m.get_string(5) in ["AMBER", "BRASS"] else null
+		elif m.get_string(4) != "":
+			colour = Color(m.get_string(4))
+		else:
+			var full := 255.0 if m.get_string().begins_with("Color8") else 1.0
+			colour = Color(m.get_string(1).to_float() / full, m.get_string(2).to_float() / full, m.get_string(3).to_float() / full)
+		if colour is Color:
+			var off := DefenceBars.cie76(colour, Palette.AMBER)
+			n += int(off >= from and off < to)
+	return n
+
+
+# In the scripts where a colour speaks to the player, one that only comes near amber is written down as well.
+func _near_amber(scripts: Array, domains: Dictionary) -> void:
+	var drawn := {}
+	for path in scripts:
+		if domains.values().any(func(files) -> bool: return files.has(path)):
+			var n := _near(_code(FileAccess.get_file_as_string(path)), Meanings.SAME_AMBER, Meanings.NEAR_AMBER, true)
+			if n > 0:
+				drawn[path] = n
+	var written := {}
+	for path in Meanings.NEAR_AMBER_USES:
+		written[path] = Meanings.NEAR_AMBER_USES[path].count
+		_t.check("near amber in %s has a reason" % path, String(Meanings.NEAR_AMBER_USES[path].why) != "")
+	_t.eq("every colour near amber in the players', enemies' and rewards' scripts is written down in NEAR_AMBER_USES", _amber_faults(drawn, written), [])
+	_t.eq("planted: lamp yellow is near amber by its name, its hex and its numbers, violet is not",
+		_near("Palette.SODIUM\nColor(\"ffc070\")\nColor(1.0, 0.753, 0.439)\nPalette.RELIC", Meanings.SAME_AMBER, Meanings.NEAR_AMBER, true), 3)
 
 
 func _colours_in(path: String, colours: Array) -> Array:
