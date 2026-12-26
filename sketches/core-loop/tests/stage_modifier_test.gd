@@ -486,6 +486,10 @@ func _trade_alone(game) -> void:
 		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
 		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
 		var pool := Trade.candidates(graph, map)
+		# The game puts the trading place only where its counters stand on this park's ground.
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await physics_frame
+		var stand := Trade.counters_stand.bind(game.ctx.terrain.height)
 		for s in range(100, 100 + ALONE_SEEDS):
 			var row := _expected(game, s, stage)
 			if found > 0 or not row.has("sight_scale"):
@@ -494,7 +498,7 @@ func _trade_alone(game) -> void:
 			game.run.pocket_draw_cache = {}
 			game.run.stage = stage
 			game.run.trade_memory = Trade.memory()
-			var trade := Trade.stage_site(graph, map, game.run, game.ctx.rng.seed, pool)
+			var trade := Trade.stage_site(graph, map, game.run, game.ctx.rng.seed, pool, stand)
 			if trade.is_empty() or not PocketDraw.stage_sites(graph, map, game.run, game.ctx.rng.seed, trade, prepared, row, true).is_empty():
 				continue
 			# Beside the road it is no outer place, and a job that points there falls away.
