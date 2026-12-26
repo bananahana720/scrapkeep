@@ -61782,8 +61782,8 @@
    "ships": true,
    "loader": "src/world/smash_kits.gd (KITS)",
    "provenance": {
-    "recipe": "tools/blender/world_two/crust_wall.py",
-    "notes": "The closed rock beside a breaking wall: thick basalt columns only. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+    "recipe": "tools/blender/world_two/grown_rock.py",
+    "notes": "The closed rock beside a breaking wall: grown stone in low rough beds, no columns. Both faces finished, it reaches 1 m below the foot. Procedural, wears the park's own rock."
    }
   },
   {
