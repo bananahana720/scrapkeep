@@ -50,6 +50,9 @@ class DoubleEnemy:
 	func unhang(_thrown: Vector3) -> void:
 		global_basis = Basis.IDENTITY
 
+	func resting_place() -> Callable:
+		return Callable()
+
 
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref

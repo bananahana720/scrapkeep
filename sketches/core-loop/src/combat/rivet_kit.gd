@@ -1,5 +1,6 @@
 extends Node
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -161,6 +162,9 @@ class VolumeIndicator extends Indicator:
 		return points
 
 
+# A ride on a rail or along the taut line is over: where, which way, how fast, and how long it was.
+signal ride_over(at: Vector3, way: Vector3, speed: float, seconds: float)
+
 var volume_indicator: VolumeIndicator
 var blade: CutterBlade
 var combat
@@ -265,7 +269,7 @@ func setup(owner) -> void:
 		_clear()
 		_stop_watching()
 		if _rivet():
-			_prepare_ground.call_deferred())
+			InPieces.last(_prepare_ground))
 	ctx.events.stage_content_cleared.connect(func(_reason: String):
 		_stop_watching()
 		_clear())
@@ -427,6 +431,28 @@ func _rail_surface(x: float, z: float, rows: Node) -> float:
 	return hit["position"].y if not hit.is_empty() and rows.is_ancestor_of(hit["collider"]) else ground
 
 
+# The rail the ball rides now, "" for none. A pull along the taut line is one too, without a name.
+func ridden_rail() -> String:
+	return String(rail_ride["hit"].get("id", "")) if not rail_ride.is_empty() else ""
+
+
+func riding() -> bool:
+	return not rail_ride.is_empty() or not haul.is_empty()
+
+
+# A rail somebody lays while the park is played, and takes up again.
+func lay_rail(rail: Dictionary) -> void:
+	_extra_rails.append(rail)
+
+
+func lift_rail(id: String) -> void:
+	_extra_rails = _extra_rails.filter(func(rail: Dictionary) -> bool: return rail["id"] != id)
+
+
+func _tell_over(ride) -> void:
+	ride_over.emit(ctx.player.ball_position(), ride.heading, ride.release_speed, ride.time)
+
+
 func set_extra_rails(rails: Array) -> void:
 	_extra_rails = rails.duplicate(true)
 
@@ -498,6 +524,7 @@ func _end_rail_ride(arrived: bool) -> void:
 			ctx.player.body().set_velocity_now(ride.velocity)
 		if String(rail_ride.get("via", "")) == "haul" and ctx.player.kit.hooked:
 			ctx.player.kit.drop_line("let_go")
+		_tell_over(ride)
 	rail_ride = {}
 	_rail_regrab_cd = 0.45
 	if ctx != null and ctx.player != null and ctx.player.indicator != null:
@@ -565,6 +592,7 @@ func _end_haul(arrived: bool) -> void:
 	if arrived:
 		ctx.player.body().set_velocity_now(haul["ride"].velocity)
 		ctx.player.kit.drop_line("let_go")
+	_tell_over(haul["ride"])
 	haul = {}
 	ctx.player.indicator.clear("rivet_haul")
 

@@ -139,9 +139,15 @@ const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
+# The scripts with a move of their own that a body far from the ball needs too. Asking the engine for a script's functions
+# costs up to 50 ms a script, in the middle of play. enemy_far_moves_test keeps this list right.
+const OWN_FAR_MOVES := [
+	"res://src/combat/ballast_heavy.gd", "res://src/combat/burrower.gd", "res://src/combat/cable_crew.gd",
+	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd", "res://src/combat/winch_drone.gd",
+]
 static var _attack_serial := 0
 static var _variables_by_script := {}
-static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
 static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
@@ -233,6 +239,7 @@ var _shunned := Vector3.INF
 var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
+var _rides_past := false
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
@@ -784,7 +791,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_phys_proc = has_method("_physics_process")
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
-		_standard_far_move = _is_standard_far_script(get_script())
+		_standard_far_move = is_standard_far_script(get_script())
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -1677,7 +1684,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
-	_leave_ball()
+	_land_owed_ram()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1786,6 +1793,7 @@ func _clear_telegraph() -> void:
 func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.5, tint := Palette.HAZARD) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, grown(ring_radius), reach, tint)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -1795,6 +1803,7 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 		reach := 3.5, rush_warn := 0.0) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, grown(lane_width), reach, rush_warn)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -2030,7 +2039,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
-	_leave_ball()
+	_land_owed_ram()
 	if _sky_line > -INF and _back_on_deck():
 		return
 	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
@@ -2114,7 +2123,7 @@ func _on_its_feet() -> bool:
 # The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
 # the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
 func _sweep() -> void:
-	_leave_ball()
+	_land_owed_ram()
 	var from := global_position.y
 	_slide_body()
 	if global_position.y < from:
@@ -2124,7 +2133,7 @@ func _sweep() -> void:
 # A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
 # ram speed still rams it.
 func place_in_scene(at: Transform3D) -> void:
-	_leave_ball()
+	_land_owed_ram()
 	velocity = Vector3.ZERO
 	global_transform = at
 	if _ball_is_slow() or _over_ball():
@@ -2142,7 +2151,7 @@ func _come_onto_ball() -> void:
 		return
 	if not player.exceptions.clear_of(self):
 		_off_ball = true
-		player.exceptions.hold(self)
+		player.exceptions.hold_until_clear(self)
 		_ram_owed = rams and not player.touches(self)
 
 
@@ -2156,7 +2165,7 @@ func steps_off_ball() -> void:
 	var player = _ball_owner()
 	if not _off_ball and player != null:
 		_off_ball = true
-		player.exceptions.hold(self)
+		player.exceptions.hold_until_clear(self)
 
 
 func _let_ball_pass() -> void:
@@ -2164,7 +2173,26 @@ func _let_ball_pass() -> void:
 	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
 		return
 	_off_ball = true
-	player.exceptions.hold(self)
+	player.exceptions.hold_until_clear(self)
+
+
+# A claw or a tow carries it faster than a solid may meet the ball, so it passes the ball from the first step on.
+# Let go, it is solid again as soon as it is clear.
+func ride_past_ball(on: bool) -> void:
+	_rides_past = on
+	var player = _ball_owner()
+	if player == null:
+		return
+	if on:
+		_off_ball = true
+		player.exceptions.hold(self)
+	elif _off_ball:
+		player.exceptions.let_go(self)
+
+
+func ball_is_clear() -> void:
+	_off_ball = false
+	_ram_owed = false
 
 
 func _ball_is_slow() -> bool:
@@ -2186,24 +2214,16 @@ func _keeps_charging() -> bool:
 	return false
 
 
-# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
-# moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
-func _leave_ball() -> void:
-	if not _off_ball:
+# The ram it owes lands while the two hulls meet. The hold itself ends on the ball's side (exception_hold.gd), for every
+# kind alike, whatever way it moves.
+func _land_owed_ram() -> void:
+	if not _ram_owed or _rides_past:
 		return
 	var player = _ball_owner()
-	if player == null:
-		_off_ball = false
-		return
-	if _ram_owed:
-		var out: Vector3 = player.exceptions.way_out_of(self)
-		if out != Vector3.ZERO:
-			_ram_owed = false
-			player.ram_in_passing.call_deferred(self, out)
-	if player.exceptions.clear_of(self):
-		_off_ball = false
+	var out: Vector3 = player.exceptions.way_out_of(self) if player != null else Vector3.ZERO
+	if out != Vector3.ZERO:
 		_ram_owed = false
-		player.exceptions.release(self)
+		player.ram_in_passing.call_deferred(self, out)
 
 
 # Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
@@ -2844,6 +2864,14 @@ static func rim_frame_mask() -> ImageTexture:
 	return _frame_mask
 
 
+static func crack_view() -> MeshInstance3D:
+	var bolt := MeshInstance3D.new()
+	bolt.mesh = _crack_fracture_mesh()
+	bolt.material_override = Palette.unshaded(EventKinds.state_color("will_break"))
+	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bolt
+
+
 func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return _add_crack(parent, at, size)
 
@@ -3094,6 +3122,11 @@ func _casts_shadow() -> bool:
 
 func is_telegraphing() -> bool:
 	return is_instance_valid(_telegraph) or not _atk.is_empty()
+
+
+# It warns of something now, whatever its body shows of it.
+func gives_warning() -> bool:
+	return is_telegraphing()
 
 
 func cache_lod_nodes() -> void:
@@ -3873,33 +3906,14 @@ static func _is_custom_mid_script(script: Script) -> bool:
 	return false
 
 
-# The walks of these are the common one away from the ball: what they add happens only near it. A script with such a
-# function that is not named here takes every kind built on it out of the crowd's shared step.
-const COMMON_FAR_WALKS := ["res://src/combat/chaser.gd", "res://src/combat/counter.gd", "res://src/combat/plated_brute.gd"]
-
-
-static func _is_standard_far_script(script: Script) -> bool:
-	if script == null:
-		return true
-	if _standard_far_by_script.has(script):
-		return bool(_standard_far_by_script[script])
-	var standard := true
+## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
+static func is_standard_far_script(script: Script) -> bool:
 	var cur := script
-	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
-		var base := cur.get_base_script()
-		if cur.resource_path not in COMMON_FAR_WALKS:
-			var cur_methods := cur.get_script_method_list()
-			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
-			for i in range(maxi(0, own_count)):
-				var mname := String(cur_methods[i]["name"])
-				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
-					standard = false
-					break
-			if not standard:
-				break
-		cur = base
-	_standard_far_by_script[script] = standard
-	return standard
+	while cur != null:
+		if cur.resource_path in OWN_FAR_MOVES:
+			return false
+		cur = cur.get_base_script()
+	return true
 
 
 func is_proxy_rendered() -> bool:
@@ -4750,7 +4764,6 @@ static func reset_for_tests() -> void:
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
 	_variables_by_script.clear()
-	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false
 	_soa_scratch = null

@@ -232,7 +232,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "scrap_lost", _on_scrap_lost)
 	SignalWire.listen(events, "sticky_detonated", _on_detonated)
 	SignalWire.listen(events, "rocket_jumped", _on_rocket_jumped)
-	SignalWire.listen(events, "part_gained", _on_part)
+	SignalWire.listen_part_shown(events, _on_part)
 	SignalWire.listen(events, "core_gained", _on_core)
 	SignalWire.listen(events, "quick_break", _on_quick_break)
 	SignalWire.listen(events, "harpoon_bit", _on_harpoon_bit)

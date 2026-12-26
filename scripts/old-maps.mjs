@@ -11,6 +11,7 @@ const reasoned = (lines, at) =>
   REASON.test(lines[at]) || (at > 0 && startsComment(lines[at - 1]) && REASON.test(lines[at - 1]));
 
 function gameNames(text) {
+  if (!text.includes("res://src/game.gd")) return new Set();
   const names = new Set(
     [
       ...text.matchAll(

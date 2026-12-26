@@ -558,14 +558,14 @@ func _hooks(player) -> void:
 	_game.hud.clear_achievement_toasts()
 	events.boss_defeated.emit()
 	events.world_entered.emit(2)
-	# In a place without a quiet start the stamp takes its turn behind the world card (post_brindle_turns_test).
+	# The win itself has said it (post_brindle_turns_test).
 	var stamped := false
 	var waited := 0.0
 	while waited < 3.0:
 		await process_frame
 		waited += _game.get_process_delta_time()
 		stamped = stamped or player.has("spillway_clear")
-	_t.check("76 a park entered after Brindle's defeat brings no word about the world before", not stamped and not _game.presentation.flourish_cues.clear_pending())
+	_t.check("76 a park entered after Brindle's defeat brings no word about the world before", not stamped)
 	player.play("spillway_clear")
 	events.stage_entered.emit(1, true)
 	_t.check("76b a retry ends the row", not player.playing, player.id)

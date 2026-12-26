@@ -314,9 +314,13 @@ static func mount_bone_for(kind: String) -> String:
 	return String(MOUNT_BONE.get(kind, ""))
 
 
+static func crown_path(affix_id: String) -> String:
+	return "res://assets/models/elite_crests/%s.glb" % affix_id
+
+
 static func crown_mesh(affix_id: String) -> ArrayMesh:
 	var parts := EnemyModelKit.parts(
-		"res://assets/models/elite_crests/%s.glb" % affix_id,
+		crown_path(affix_id),
 		affix_id,
 		{"finish": EliteMaterials.material_for, "cache_tag": "ea_pbr"},
 	)

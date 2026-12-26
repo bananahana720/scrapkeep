@@ -1,5 +1,6 @@
 extends Node3D
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -202,7 +203,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	if has_relic or has_park:
 		_pending_stage_id = stage
 		_queue_extras_pending = true
-		_place_stage_extras.call_deferred(stage, has_relic, has_park)
+		InPieces.last(_place_stage_extras.bind(stage, has_relic, has_park))
 
 
 func _place_stage_extras(stage: int, has_relic: bool, has_park: bool) -> void:

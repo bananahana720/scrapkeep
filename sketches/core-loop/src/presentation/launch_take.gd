@@ -16,8 +16,12 @@ enum { IDLE, WIND, COVER, HOLD, REVEAL }
 const WIND_S := 0.45
 const COVER_S := 0.24
 const HOLD_MIN_S := 0.1
+const WAIT_WORDS_S := 0.6
 const HOLD_MAX_S := 1.5
 const REVEAL_S := 0.34
+# Between two parks: how many pictures of the new park are drawn under the cover, and how much one slow picture counts.
+const FLIGHT_DRAWS := 0
+const LONGEST_FLIGHT_FRAME_S := 0.1
 const SPIN_RATE := 0.9
 const WORD := "FWOOSH!"
 const LAYER := 120
@@ -67,6 +71,10 @@ var _ready_check := Callable()
 var _cover_gate := Callable()
 var _wind_s := WIND_S
 var _last_menu_frame := 0
+var _flight_clock := 0
+var _hands_back := false
+var _held_frames := 0
+var _cover_s := COVER_S
 var _wordless := false
 var _pictured := false
 var _layer: CanvasLayer
@@ -154,7 +162,10 @@ func play(on_cover: Callable, wind := Callable(), ready_check := Callable(), cov
 
 
 func play_over_flight(on_cover: Callable, cover_gate: Callable, ready_check := Callable(), flight_s := 0.0, taken_part := "") -> bool:
-	return _begin(on_cover, Callable(), ready_check, cover_gate, maxf(0.0, flight_s - COVER_S), true, taken_part)
+	var begun := _begin(on_cover, Callable(), ready_check, cover_gate, maxf(0.0, flight_s - COVER_S), true, taken_part)
+	if begun and flight_s > 0.0:
+		_cover_s = minf(COVER_S, flight_s)
+	return begun
 
 
 func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gate: Callable, wind_s: float, wordless: bool, taken_part := "") -> bool:
@@ -170,6 +181,12 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_cover_gate = cover_gate
 	_wind_s = wind_s
 	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
+	_flight_clock = 0
+	_hands_back = wordless
+	_held_frames = 0
+	_cover_s = COVER_S
+	# Between two parks the ball stays the player's, and so do the clicks that move it.
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE if wordless else Control.MOUSE_FILTER_STOP
 	_cold = first_start
 	_doubt = false
 	first_start = false
@@ -264,6 +281,16 @@ func show_preparation(done: int, total: int) -> void:
 	_preparation.queue_redraw()
 
 
+# A cover that waits for a park says what for. `share` goes from 0 to 1.
+func show_wait(words: String, share: float) -> void:
+	if phase != COVER or _t < WAIT_WORDS_S or _cold:
+		return
+	_start_preparation()
+	_preparation.message = words
+	_preparation.share = share
+	_preparation.queue_redraw()
+
+
 func _start_preparation() -> void:
 	if _preparation == null:
 		_preparation = Preparation.new()
@@ -334,7 +361,14 @@ func _dress_word(taken_part: String) -> bool:
 
 func _process(delta: float) -> void:
 	if _last_menu_frame == 0:
-		advance(minf(delta, 1.0 / 30.0))
+		if phase == HOLD or phase == REVEAL:
+			# The new park stands. A slow picture must not make the way back to the ball longer.
+			var at := Time.get_ticks_usec()
+			var passed := (at - _flight_clock) / 1000000.0 if _flight_clock != 0 else 0.0
+			_flight_clock = at
+			advance(minf(passed, LONGEST_FLIGHT_FRAME_S))
+		else:
+			advance(minf(delta, 1.0 / 30.0))
 		return
 	# A menu swipe follows the clock even during a slow first draw. Flights
 	# still track the moving ball and their simulation gate.
@@ -367,10 +401,10 @@ func advance(delta: float) -> void:
 			# Submit the covered menu before the stage callback builds its scene.
 			# A flight still cuts on the original simulation tick.
 			var was_covered := progress() >= 1.0
-			_set_progress(minf(1.0, _t / COVER_S))
+			_set_progress(minf(1.0, _t / _cover_s))
 			if not was_covered and _last_menu_frame != 0 and not force_live:
 				return
-			if _t >= COVER_S and (not _cover_gate.is_valid() or bool(_cover_gate.call())):
+			if _t >= _cover_s and (not _cover_gate.is_valid() or bool(_cover_gate.call())):
 				_next(HOLD)
 				_cover()
 		HOLD:
@@ -385,7 +419,8 @@ func advance(delta: float) -> void:
 					return
 			elif _slow and _held_draws <= DOUBT_DRAWS:
 				return
-			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
+			_held_frames += 1
+			if (_rested() and drawn) or _t >= HOLD_MAX_S:
 				if settling:
 					print("SCRAPKEEP_COVER_LEFT ms=%d driver_busy_ms=%d gave_up=%s: %s" % [SimClock.display_msec(), _busy_ms, _patience.is_over(), _patience])
 				_stop_monitoring()
@@ -394,6 +429,18 @@ func advance(delta: float) -> void:
 			_set_progress(1.0 + minf(1.0, _t / REVEAL_S))
 			if _t >= REVEAL_S:
 				_end()
+
+
+# A change between two parks gives the ball back once the new park was drawn. Only a name on the picture needs time to be read.
+func _rested() -> bool:
+	if _hands_back and not _word.visible:
+		return _held_frames > FLIGHT_DRAWS
+	return _t >= HOLD_MIN_S
+
+
+# The ball is the player's and they see it: from the first step of the opening picture between two parks.
+func holds_ball() -> bool:
+	return busy() and not (_hands_back and phase == REVEAL)
 
 
 func _next(next: int) -> void:
@@ -432,6 +479,12 @@ func _set_progress(value: float) -> void:
 	_word.pivot_offset = _word.size * 0.5
 
 
+# Where the picture on the panel leads, by its file's name. Empty on the bare panel.
+func leads_to() -> String:
+	var picture: Texture2D = _material.get_shader_parameter("destination")
+	return picture.resource_path.get_file().get_basename() if picture != null else ""
+
+
 # What stands on the panel besides the picture.
 func dressing() -> Dictionary:
 	return {"word": _word.visible, "rays": float(_material.get_shader_parameter("lines")) > 0.0}
@@ -449,10 +502,11 @@ class Preparation extends Control:
 	var done := -1
 	var total := 1
 	var angle := 0.0
+	var message := "First start on this computer. Getting the yard ready."
+	var share := -1.0
 
 	func _draw() -> void:
 		var face := UiFonts.bold()
-		var message := "First start on this computer. Getting the yard ready."
 		var count := "%d / %d" % [done, total] if done >= 0 else ""
 		var width := face.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 172.0
 		var origin := Vector2((size.x - width) * 0.5, size.y - 70.0)
@@ -463,4 +517,4 @@ class Preparation extends Control:
 			draw_line(hub, hub + Vector2.from_angle(angle + TAU * spoke / 3.0) * 12, Palette.AMBER, 3, true)
 		draw_string(face, origin + Vector2(52, 29), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Palette.SAND)
 		draw_string(face, origin + Vector2(width - 112, 29), count, HORIZONTAL_ALIGNMENT_RIGHT, 96, 19, Palette.AMBER)
-		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * maxi(0, done) / total, 4)), Palette.AMBER)
+		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * (share if share >= 0.0 else float(maxi(0, done)) / total), 4)), Palette.AMBER)

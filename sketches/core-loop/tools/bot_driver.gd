@@ -482,6 +482,11 @@ static func class_index_for(seed_number: int, pilot := "") -> int:
 	return -1
 
 
+# What the bot is doing now, for the tools that watch it.
+func goal_now() -> String:
+	return _goal
+
+
 func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	game = game_ref
 	game.bot_driven = true
@@ -1882,7 +1887,7 @@ func _activity_goal(delta: float, local_only := false) -> bool:
 		for c in activities.sites:
 			if not is_instance_valid(c) or not _activity_open(c):
 				continue
-			if c.rule.has("bar_tier"):
+			if c.rule.has("boost_only"):
 				continue
 			if local_only and (_flat(ball, c.global_position) > FIND_NEAR_M or absf(ball.y - c.global_position.y) > LEVEL_BAND * 2.0):
 				continue

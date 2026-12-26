@@ -8,6 +8,7 @@ extends "res://src/combat/island_rope.gd"
 const LONG_M := 480.0
 const GIRTH := 0.13
 const LINKS := 48
+const STEP_M := 0.5
 # Slack, it swings so far to each side of its lane. So long before the blow it starts to pull tight.
 const SLACK_M := 2.4
 const TIGHT_S := 0.2
@@ -33,7 +34,7 @@ var _called := INF
 
 func _init() -> void:
 	name = "Lash"
-	_step = 0.5
+	_step = STEP_M
 	pennants = false
 	visible = false
 	build(Vector3.ZERO, Vector3.FORWARD * LONG_M)

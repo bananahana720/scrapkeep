@@ -94,11 +94,12 @@ static func fits(warden) -> bool:
 	return warden.spec.get("skips") is Array and not (warden.spec["skips"] as Array).is_empty()
 
 
-# Asked while the Warden is set up, before flow reads the mark: the guide beacon would stand lit in the hoist's own
-# ground, where it can be taken for the switch.
+# Asked while the Warden is set up, before flow reads the marks: the guide beacon would stand lit in the hoist's own
+# ground, where it can be taken for the switch, and a shift that wakes Wardens early asks from how far this one calls.
 static func mark(warden) -> void:
 	if fits(warden):
 		warden.set_meta("hides_beacon", true)
+		warden.set_meta("calls_from", CALL_REACH)
 
 
 func open(warden) -> void:

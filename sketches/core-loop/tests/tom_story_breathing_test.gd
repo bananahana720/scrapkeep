@@ -23,6 +23,7 @@ var _t := T.new("tom_story_breathing_test")
 var _game
 var _bubble
 var _profile_seq := 0
+var _foe: MachineNear
 
 
 class MockEngine extends RefCounted:
@@ -113,8 +114,8 @@ func _run() -> void:
 	_game.ctx.lines = null
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	# The pack fights below are the crowd score emitted by hand, which is one only with a machine near.
-	MachineNear.stand(_game)
+	# The pack fights below are this machine's: it winds up near the ball.
+	_foe = MachineNear.stand(_game)
 	for i in 4:
 		await physics_frame
 	# The stage card and the driving lesson hold the screen at a run's start, and lines wait for them.
@@ -160,10 +161,9 @@ func _check_w1_no_prologue_prepend() -> void:
 
 
 func _check_yard_pack_fight_breathing_beat() -> void:
-	var events = _game.events
 	var busy = _game.ctx.screen_busy
 	_quiet()
-	events.pressure_changed.emit(0.85)
+	_foe.fight(true)
 	_t.check("yard pack fight sets ScreenBusy.fighting()", busy.fighting() and not _bubble._fight(),
 		"busy %s, hard_fight %s" % [busy.fighting(), _bubble._fight()])
 	_radio_call()
@@ -173,7 +173,7 @@ func _check_yard_pack_fight_breathing_beat() -> void:
 	_bubble._process(0.5)
 	_t.check("still held while yard pack fight continues", not _bubble.visible and not _bubble._deferred_call.is_empty(),
 		"visible %s" % _bubble.visible)
-	events.pressure_changed.emit(0.05)
+	_foe.fight(false)
 	_t.check("pack fight clears ScreenBusy.fighting()", not busy.fighting(), "busy %s" % busy.fighting())
 	_bubble._process(0.6)
 	_t.check("held during 1.2s post-fight breathing beat (at 0.6s)", not _bubble.visible and not _bubble._deferred_call.is_empty(),
@@ -181,34 +181,32 @@ func _check_yard_pack_fight_breathing_beat() -> void:
 	_step_past_beat(0.7)
 	_t.check("deferred call releases after 1.2s breathing beat", _said_call(CALL),
 		"bubble '%s'" % _bubble.text)
-	events.pressure_changed.emit(0.85)
+	_foe.fight(true)
 	_bubble._process(0.1)
 	_t.check("trap: active non-urgent call hushes when yard pack fight starts", _bubble._hold <= 0.0,
 		"hold %.2f" % _bubble._hold)
-	events.pressure_changed.emit(0.05)
+	_foe.fight(false)
 
 
 func _check_urgent_words_immediate() -> void:
-	var events = _game.events
 	_quiet()
-	events.pressure_changed.emit(0.85)
+	_foe.fight(true)
 	_t.check("the screen is open to an urgent word in a yard pack fight", _bubble.open_for_line(true))
 	_bubble.say_line("moss", "Seal it. Now.", true)
 	_bubble._process(0.1)
 	_t.check("an urgent word is NOT hushed by ongoing combat", _bubble.visible and _bubble._hold > 0.0,
 		"visible %s, hold %.2f" % [_bubble.visible, _bubble._hold])
-	events.pressure_changed.emit(0.05)
+	_foe.fight(false)
 
 
 func _check_stale_combat_drop_trap() -> void:
-	var events = _game.events
 	_quiet()
-	events.pressure_changed.emit(0.85)
+	_foe.fight(true)
 	_radio_call()
 	_t.check("trap setup: the call is deferred in combat", _bubble._deferred_call.get("id", "") == CALL,
 		"deferred %s" % _bubble._deferred_call.get("id", ""))
 	_bubble._process(MossBubble.CALL_DEFER_FRESH_S + 0.2)
-	events.pressure_changed.emit(0.05)
+	_foe.fight(false)
 	_bubble._process(MossBubble.CALL_BREATHE_S + 0.2)
 	var played: bool = _bubble._calls_played.has(CALL)
 	_t.check("trap: combat-deferred call expires after 12.0s TTL",
@@ -217,15 +215,14 @@ func _check_stale_combat_drop_trap() -> void:
 
 
 func _check_beat_quantized_release() -> void:
-	var events = _game.events
 	_quiet()
 	var prev_audio = _game.presentation.audio
 	var mock := MockAudio.new()
 	mock.engine.clock = 8372 # Mid-beat (phase 0.5 at 172 BPM)
 	_game.presentation.audio = mock
-	events.pressure_changed.emit(0.85)
+	_foe.fight(true)
 	_radio_call()
-	events.pressure_changed.emit(0.05)
+	_foe.fight(false)
 	_bubble._process(1.22)
 	_t.check("Proto S-C waits for next 172 BPM beat when engine is mid-beat",
 		not _bubble.visible and _bubble._deferred_call.get("id", "") == CALL,
@@ -242,7 +239,7 @@ func _check_wire_hint() -> void:
 	_bubble.hush()
 	_bubble.hide()
 	var events = _game.events
-	events.pressure_changed.emit(0.85)
+	_foe.fight(true)
 	# A run that would draw the west rim, which lies behind where the crane falls: the radio has to
 	# name the room the park opens, and that is the one ahead.
 	var usual: int = _game.run.run_seed
@@ -252,7 +249,7 @@ func _check_wire_hint() -> void:
 	_bubble._process(LoreRows.CALL_GAP_S + 1.0)
 	_t.check("The wire clue stays out of combat", not _bubble.visible)
 	events.activity_done.emit("hold_the_relay", Vector3.ZERO)
-	_game.ctx.screen_busy.fight_over()
+	_foe.fight(false)
 	_step_past_beat(MossBubble.CALL_BREATHE_S + 0.1)
 	var spot := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam", 400.0)
 	_t.eq("The room lies ahead of where the crane fell", spot.site, "powerhouse")
@@ -276,9 +273,11 @@ func _check_wire_hint() -> void:
 	_stage_card_gone()
 	_bubble._process(0.1)
 	_t.check("The Flume crew is still talking", _bubble.visible and _bubble.caller() != "patch", _bubble.text)
-	events.pressure_changed.emit(0.85)
+	# The new stage took the machine away.
+	_foe = MachineNear.stand(_game)
+	_foe.fight(true)
 	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
-	_game.ctx.screen_busy.fight_over()
+	_foe.fight(false)
 	_step_past_beat(MossBubble.CALL_BREATHE_S + 0.1)
 	var flume := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_flume")
 	_t.check("A route clue takes the next quiet beat without a key press", _bubble.visible and flume.call in _bubble.text, _bubble.text)

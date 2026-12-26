@@ -282,9 +282,13 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
-	events.part_gained.connect(func(id: String, source: String):
-		if source != StartPicks.SOURCE and not (ctx.get("run") != null and Hunts.closes(id, ctx.run.parts)):
-			glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
+	SignalWire.listen_part_shown(events, func(id: String, source: String, gain: Dictionary):
+		if source != StartPicks.SOURCE and not Hunts.closes(id, gain.held):
+			# A part that flew here is answered by its own ring.
+			if not gain.flew:
+				glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5),
+		func() -> Dictionary: return {"held": ctx.run.parts.duplicate() if ctx.get("run") != null else [],
+			"flew": events.part_on_its_way_s > 0.0})
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2
@@ -1060,13 +1064,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		slot["life"] = minf(slot["life"], OwnFx.MOMENT_S)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
-	var fx_mode := "std"
-	if not mark and silhouette in ["ring", "wave"] and _ring_mat != null:
-		fx_mode = "ring"
-	elif not mark and silhouette in ["flash", "disc", "none"] and _flash_mat != null:
-		fx_mode = "flash"
-	elif not mark and silhouette in ["arrow", "chevron"] and _chevron_mat != null:
-		fx_mode = "chevron"
+	var fx_mode := "std" if mark or _ring_mat == null else _sign_of(silhouette)
 	slot["fx_mode"] = fx_mode
 	if fx_mode == "ring":
 		node.material_override = _ring_mat
@@ -2152,6 +2150,39 @@ static func warm_views() -> Array[Node3D]:
 	lines.set_meta("no_shadow", true)
 	out.append(lines)
 	return out
+
+
+# The signs over a blow. Their shaders belong to this node alone, so only its own paint makes them ready.
+func warm_signs() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var shapes := _meshes.duplicate()
+	shapes["mark"] = _mark
+	for shape: String in shapes:
+		var sign_view := MeshInstance3D.new()
+		sign_view.mesh = shapes[shape]
+		sign_view.material_override = _sign_paint(shape)
+		sign_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(sign_view)
+	return out
+
+
+func _sign_paint(shape: String) -> ShaderMaterial:
+	match _sign_of(shape):
+		"ring":
+			return _ring_mat
+		"flash":
+			return _flash_mat
+		"chevron":
+			return _chevron_mat
+	return _glyphs[0].mat
+
+
+static func _sign_of(shape: String) -> String:
+	if shape in ["ring", "wave"]:
+		return "ring"
+	if shape in ["flash", "disc", "none"]:
+		return "flash"
+	return "chevron" if shape in ["arrow", "chevron"] else "std"
 
 
 static func _build_chain_pip_mesh() -> ArrayMesh:

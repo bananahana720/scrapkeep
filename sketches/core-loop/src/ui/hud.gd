@@ -679,7 +679,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_drop_owed)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _drop_owed())
 	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
-	game.events.part_gained.connect(func(part_id: String, source: String):
+	SignalWire.listen_part_shown(game.events, func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)
@@ -920,12 +920,9 @@ func _moss_speaking() -> bool:
 	return shop != null and shop.bubble.greeting()
 
 
-# A new place is still showing its name, still owes the stamp for the one before it, or the first driving
-# lesson has not had its time yet. The stamp goes first: a talk has no end for a ball that does not move.
+# A new place is still showing its name, or the first driving lesson has not had its time yet.
 func arriving() -> bool:
-	var presentation = game.get("presentation")
-	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads()) \
-		or (presentation != null and presentation.clear_pending())
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
 
 
 func _hold_crew() -> bool:
@@ -2257,11 +2254,13 @@ func objective_reading() -> Dictionary:
 	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
+	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
+	var fighting: bool = _engaged and not flow.woke_early()
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
 		"asleep": game.world != null and game.world.warden_asleep(),
-		"engaged": _engaged,
+		"engaged": fighting,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
@@ -2298,7 +2297,7 @@ func objective_reading() -> Dictionary:
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
-	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
+	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
 	if id in ["park_first", "find_activity"]:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
@@ -2319,7 +2318,7 @@ func objective_reading() -> Dictionary:
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
-		"progress": gate.yard_fraction() if id == "break_yard_crew" \
+		"progress": gate.yard_fraction() if id == "break_yard_crew" and not _engaged \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		# The line for a stuck player is read whole.
