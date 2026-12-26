@@ -1,14 +1,7 @@
 {
-  "bake_sha256": "5f74cc9e2a226cc216d577644843d85941d45d5c753d02710ad3028252735654",
+  "bake_sha256": "9348ff3b29319794b6f2faa91bccb01b58c0610a91c6778b8f729140a52c58c4",
   "beacon_ok": true,
-  "breaches": [
-    {
-      "action": "log",
-      "detail": "detour 147 m from the line to the pay point, want 150 to 600",
-      "pocket": "bench_bounty",
-      "rule": "detour"
-    }
-  ],
+  "breaches": [],
   "bytes": 988682,
   "edges": 299187,
   "files": {
@@ -31,7 +24,7 @@
   "longest_est_m": 3835,
   "map": "park_flume",
   "nodes": 40715,
-  "park_sha256": "ab90f0c433118209bc9d6f2c4791da55a2108079b3b70e48d49c461f1484ac2a",
+  "park_sha256": "a0e36636f593b21cfbb536d26209d26f5cea8ad9329eb46e3d7ff4cdf0a4b808",
   "pockets": [
     {
       "clear_ring": [],
@@ -77,7 +70,7 @@
       ],
       "id": "trestle_cache",
       "kind": "cracked_cache",
-      "nearest_door": 255,
+      "nearest_door": 251,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
@@ -132,7 +125,7 @@
       ],
       "id": "bend_cache",
       "kind": "cracked_cache",
-      "nearest_door": 227,
+      "nearest_door": 231,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
@@ -144,14 +137,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 539,
-      "d_spawn": 905,
-      "detour_m": 147,
+      "d_landmark": 544,
+      "d_spawn": 903,
+      "detour_m": 158,
       "door_at": [
-        80,
-        8
+        88,
+        0
       ],
-      "door_m": 147,
+      "door_m": 158,
       "flags": [
         "open",
         "door_ok",
@@ -159,7 +152,7 @@
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 227,
+      "nearest_door": 231,
       "nearest_door_id": "bend_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -187,8 +180,8 @@
       ],
       "id": "weir_valve",
       "kind": "valve",
-      "nearest_door": 301,
-      "nearest_door_id": "bench_bounty",
+      "nearest_door": 310,
+      "nearest_door_id": "bend_cache",
       "pay_named": "",
       "pay_rarities": [],
       "role": "hidden",

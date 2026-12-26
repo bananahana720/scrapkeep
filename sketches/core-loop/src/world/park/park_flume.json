@@ -185,7 +185,7 @@
   {"id": "trestle_cache", "activity": "cracked_cache", "site": "canal_country_low", "at": [11, -214], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}, "extra": "card_2"},
   {"id": "weir_surge", "activity": "surge_run", "site": "butte_gap", "at": [-229, -197], "pack": [], "pay": {"rarities": ["common", "rare"]}, "extra": "card_2", "trough": "trough_big"},
   {"id": "bend_cache", "activity": "cracked_cache", "site": "trestle_hollow", "at": [243, 148], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}},
-  {"id": "bench_bounty", "activity": "hauler_bounty", "site": "canal_country_grade", "at": [80, 9], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "ambush_altar", "pack": ["chaser", "lobber", "lobber"]}]}
+  {"id": "bench_bounty", "activity": "hauler_bounty", "site": "canal_country_grade", "at": [88, 1], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "ambush_altar", "pack": ["chaser", "lobber", "lobber"]}]}
  ],
  "spill_rows": [
   {"at": [220,130], "up_deg": -146.2, "wall_m": 21.5, "notch_m": 6.8, "wide_m": 31.7, "cone_m": 0, "bend": true},

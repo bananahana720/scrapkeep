@@ -47,7 +47,7 @@ const RunLog := preload("res://src/core/run_log.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const FITTED := {"dam": 6, "flume": 8, "pit": 0, "sinkhole": 2, "islands": 9, "crown": 24, "kilns": 0, "track": 0}
+const FITTED := {"dam": 6, "flume": 7, "pit": 0, "sinkhole": 2, "islands": 9, "crown": 24, "kilns": 0, "track": 0}
 const FIT_PATH := "res://src/world/park/anchors/anchor_fit.json"
 const POSTS_PER_PARK := 24
 const MIN_POSTS := 20
