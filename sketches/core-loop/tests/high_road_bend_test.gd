@@ -9,8 +9,8 @@ const T := preload("res://tests/support/t.gd")
 # every speed a ball that is lined up with the kicker gets onto it and keeps its speed round the bend. pipe_works_test
 # reads one drive in the bend; a hit that comes later is seen only here.
 
-## Level speed behind the bend. The slowest start measured has 47, a level bend leaves 44.
-const PAST_MPS := 45.0
+## Level speed behind the bend. The slowest start measured has 51, a level bend leaves 42.
+const PAST_MPS := 48.0
 ## A ball that left by the road is this high over the west wall. The roof way leaves 7 m lower.
 const ROAD_Y := 34.0
 const LEVEL := {
