@@ -8,6 +8,8 @@ import { parkIds, staleMaps } from "./park-bakes.mjs";
 import { runModelCheck } from "./model-check.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { filesPrint, keepPass, passBefore } from "./lib/same-files.mjs";
 import {
   ARCH_COUNT_RULES,
   ARCH_LIST_RULES,
@@ -19,7 +21,7 @@ import {
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
 import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
-import { solidShapeFindings } from "./solid-shapes.mjs";
+import { isleFindings, solidShapeFindings } from "./solid-shapes.mjs";
 import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
@@ -1102,6 +1104,7 @@ export function parseLintArgs(argv) {
     writeBaseline: false,
     syncBaseline: false,
     skipModelCheck: false,
+    fresh: false,
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--sketch" && argv[i + 1]) options.sketch = argv[++i];
@@ -1109,6 +1112,7 @@ export function parseLintArgs(argv) {
     else if (argv[i] === "--sync-baseline" || argv[i] === "--update-arch-baseline")
       options.syncBaseline = true;
     else if (argv[i] === SKIP_MODEL_CHECK) options.skipModelCheck = true;
+    else if (argv[i] === "--fresh") options.fresh = true;
   }
   return options;
 }
@@ -3150,6 +3154,26 @@ export async function lintSketchInParallel(sketch, options = {}) {
   return joined(findings, await rest);
 }
 
+// quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so
+// quirk: that rule runs every time: a finding of its own gives a print no pass was kept with. Null when a file or git
+// quirk: cannot be read: then no pass is looked up or kept and the whole lint runs.
+export function lintPrint(sketch, { skipModelCheck = false, repo = root } = {}) {
+  try {
+    const list = gitOptional(["ls-files", "-s", "--", `sketches/${sketch}`], { cwd: repo });
+    if (!list) return null;
+    return filesPrint(
+      [path.join(repo, "sketches", sketch), path.join(repo, "scripts")],
+      [
+        `${sketch} ${skipModelCheck}`,
+        list,
+        JSON.stringify(isleFindings(path.join(repo, "sketches", sketch))),
+      ],
+    );
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   const options = parseLintArgs(process.argv.slice(2));
   if (
@@ -3165,6 +3189,24 @@ async function main() {
     process.exit(2);
   }
   const { skipModelCheck } = options;
+  // quirk: GitHub throws the checkout away, so a pass kept there would only cost time.
+  const report = !options.writeBaseline && !options.syncBaseline && !process.env.CI;
+  const passFile = path.join(root, "artifacts", "local", "sketch-lint", `${options.sketch}.json`);
+  const print = report ? lintPrint(options.sketch, options) : null;
+  const before = print && !options.fresh ? passBefore(passFile, print) : null;
+  if (before) {
+    for (const line of before.lines) console.log(line);
+    const time = new Date(before.at).toTimeString().slice(0, 5);
+    console.log(
+      `sketch-lint pass: no file has changed since the pass at ${time}, ${Date.now() - started}ms (--fresh reads all again)`,
+    );
+    return;
+  }
+  const lines = [];
+  const say = (line) => {
+    lines.push(line);
+    console.log(line);
+  };
   const raw = await lintSketchInParallel(options.sketch, { skipModelCheck });
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
@@ -3198,30 +3240,28 @@ async function main() {
     baseline,
     (file) => existsSync(path.join(root, file)) && statSync(path.join(root, file)).isFile(),
   );
-  for (const item of findings) console.log(formatFinding(item));
+  for (const item of findings) say(formatFinding(item));
   if (options.sketch === "core-loop") {
     for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(([, info]) => info.open)) {
-      console.log(`L6 open: sketches/core-loop/${rel} ${entry.sites} sites, ${entry.owner}`);
+      say(`L6 open: sketches/core-loop/${rel} ${entry.sites} sites, ${entry.owner}`);
     }
   }
   if (raw.words) {
     for (const entry of raw.words.read)
-      console.log(`words read ${String(entry.count).padStart(4)} ${entry.source}`);
+      say(`words read ${String(entry.count).padStart(4)} ${entry.source}`);
     const byRule = WORD_RULES.map(
       (rule) => `${rule}=${raw.filter((item) => item.rule === rule).length}`,
     ).join(" ");
-    console.log(
-      `words: ${raw.words.total} player strings read; offences before baseline ${byRule}`,
-    );
+    say(`words: ${raw.words.total} player strings read; offences before baseline ${byRule}`);
   }
   if (raw.promises) {
-    console.log(
+    say(
       `promises: ${raw.promises.active} new, ${raw.promises.stale} stale, ${raw.promises.baselined} baselined`,
     );
   }
-  if (skipModelCheck) console.log(MODEL_CHECK_SKIPPED);
+  if (skipModelCheck) say(MODEL_CHECK_SKIPPED);
   if (raw.models) {
-    console.log(
+    say(
       `models: ${raw.models.raised} raised, ${raw.models.stale} stale, ${raw.models.errors} errors (${raw.models.files} GLBs, ${raw.models.skippedHangingFiles} chunk/detail files skipped for L35)`,
     );
   }
@@ -3229,9 +3269,12 @@ async function main() {
     (rule) => `${rule}=${Object.values(baseline[rule] ?? {}).reduce((a, b) => a + b, 0)}`,
   ).join(" ");
   const baselined = `${LIST_BASELINED_RULES.map((rule) => `${rule}=${(baseline[rule] ?? []).length}`).join(" ")} ${countBaseline}`;
-  console.log(
+  say(
     `sketch-lint ${findings.length === 0 ? "pass" : "fail"}: ${findings.length} findings, baseline entries ${baselined}, ${Date.now() - started}ms`,
   );
+  // quirk: a file written while the lint ran may have been read before or after.
+  if (print && findings.length === 0 && lintPrint(options.sketch, options) === print)
+    keepPass(passFile, print, lines);
   process.exit(findings.length === 0 ? 0 : 1);
 }
 
