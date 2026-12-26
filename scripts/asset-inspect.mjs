@@ -124,7 +124,7 @@ function imageSides(images, views, bin) {
   return side;
 }
 const webpSide = (b) => Math.max(...webpSize(b));
-// Width and height, both zero for a file that is no WebP.
+// quirk: width and height, both zero for a file that is no WebP.
 export function webpSize(b) {
   if (
     b.length < 30 ||
