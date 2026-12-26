@@ -6,7 +6,7 @@ extends "res://src/build/rule_breakers/effect.gd"
 
 # How fast a thrown machine comes down again, in m/s each second: more than the ball does.
 const MACHINE_FALL := 26.0
-const STANDS := 2.0
+const STANDS := 0.6
 
 var throws := 0
 var _window := 0.0
@@ -98,6 +98,8 @@ func throw_up() -> void:
 
 func _physics_process(delta: float) -> void:
 	_window = maxf(0.0, _window - delta)
+	if _window <= 0.0 and not _jumping:
+		_flat = Vector3.ZERO
 	_show_window()
 	if not live():
 		return
@@ -139,6 +141,8 @@ func _land_spikes() -> void:
 				landed.append(enemy)
 			else:
 				still.append(enemy)
+		elif is_instance_valid(enemy):
+			ctx.player.put_down(enemy)
 	_spiked = still
 	for enemy in landed:
 		_crash(enemy)

@@ -13,6 +13,7 @@ var item
 
 func _enter_tree() -> void:
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.stage_content_cleared.connect(_on_content_cleared)
 
 
 func _exit_tree() -> void:
@@ -20,6 +21,10 @@ func _exit_tree() -> void:
 
 
 func _on_stage_entered(_stage: int, _retry: bool) -> void:
+	forget()
+
+
+func _on_content_cleared(_why: String) -> void:
 	forget()
 
 
