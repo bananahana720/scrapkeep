@@ -3,7 +3,7 @@ extends SceneTree
 # Work of the next park's entry is done while this one is played, and the ball is given back as soon as the new park was drawn.
 # - Every file named for a park is there.
 # - What is prepared for a Warden's body, on a worker, is what the entry would have made itself.
-# - The stones of the islands are cut once, and the same whoever cuts them.
+# - The stones and the loose rope of the islands are made once, and the same whoever makes them.
 # - A slow picture does not make the way back to the ball longer, and the picture never opens before the park was drawn.
 # PLANT --plant-no-work -> [is ready before the ball comes]
 # PLANT --plant-long-hold -> [do not make it open slower]
@@ -12,6 +12,7 @@ const EntryFiles := preload("res://src/presentation/entry_files.gd")
 const Game := preload("res://src/game.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const IslandBallast := preload("res://src/combat/island_ballast.gd")
+const IslandLash := preload("res://src/combat/island_lash.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const ParkAhead := preload("res://src/presentation/park_ahead.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -109,6 +110,18 @@ func _stones() -> void:
 	var third := IslandBallast.netted()
 	_t.check("a stone cut ahead is the same stone", var_to_bytes(own) == var_to_bytes([_arrays(third.get_child(0).mesh), _arrays(third.get_child(1).mesh)]))
 	third.free()
+	IslandLash.reset_for_tests()
+	var lash := IslandLash.new()
+	var again := IslandLash.new()
+	_t.check("two loose ends share one shape", lash.mesh == again.mesh)
+	var laid := _arrays(lash.mesh)
+	lash.free()
+	again.free()
+	IslandLash.reset_for_tests()
+	IslandLash.keep(IslandLash.LONG_M, IslandLash.STEP_M, IslandLash.strands(IslandLash.LONG_M, IslandLash.STEP_M))
+	var kept := IslandLash.new()
+	_t.check("a loose end laid ahead is the same one", var_to_bytes(laid) == var_to_bytes(_arrays(kept.mesh)))
+	kept.free()
 
 
 func _gives_back() -> void:

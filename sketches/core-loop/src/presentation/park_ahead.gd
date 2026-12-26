@@ -1,8 +1,8 @@
 extends Node
 
-# Does work of the next park's entry while this one is played: its files (entry_files.gd), the stones on its ropes, and the
-# dress of its Warden: the iron and the ink hull of his meshes, and his paint. Each is kept where the entry looks for it, so
-# what is not done when the ball comes is done then, as before.
+# Does work of the next park's entry while this one is played: its files (entry_files.gd), the stones on its ropes and the
+# loose end its Warden throws, and his dress: the iron and the ink hull of his meshes, and his paint. Each is kept where the
+# entry looks for it, so what is not done when the ball comes is done then, as before.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -10,6 +10,7 @@ const EntryFiles := preload("res://src/presentation/entry_files.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const IslandBallast := preload("res://src/combat/island_ballast.gd")
+const IslandLash := preload("res://src/combat/island_lash.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
 const ROOM_USEC := 2000
@@ -90,6 +91,9 @@ func _list() -> void:
 	_listed = true
 	if _stones:
 		_jobs.append(_cut_stones)
+		_jobs.append(_lay_lash)
+		for shader: Shader in [IslandBallast.Rock, IslandBallast.Scan, IslandLash.Paint] + IslandLash.MELTS:
+			_jobs.append(_read_shader.bind(shader))
 	var slots := {}
 	for row in _assets.warden_meshes(_family):
 		var mesh := row.mesh as ArrayMesh
@@ -146,6 +150,16 @@ func _cut_stones() -> void:
 	var cut := {}
 	_keep = IslandBallast.keep.bind(cut)
 	_task = WorkerThreadPool.add_task(IslandBallast.cut_all.bind(cut), false, "island stones")
+
+
+func _lay_lash() -> void:
+	var laid := []
+	_keep = func() -> void: IslandLash.keep(IslandLash.LONG_M, IslandLash.STEP_M, laid)
+	_task = WorkerThreadPool.add_task(_lay_into.bind(laid), false, "island lash")
+
+
+static func _lay_into(laid: Array) -> void:
+	laid.append_array(IslandLash.strands(IslandLash.LONG_M, IslandLash.STEP_M))
 
 
 func _finish_task() -> void:

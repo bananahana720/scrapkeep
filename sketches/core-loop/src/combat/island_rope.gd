@@ -78,6 +78,8 @@ const STRAIGHT_M := 20.0
 # So much of its thickness is left in the hole.
 const SLIM := 0.3
 
+static var _laid := {}
+
 var parted := false
 var shiver_m := SHIVER_M
 var pennants := true
@@ -152,9 +154,11 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	if not wound and down_to < foot.y:
 		_buried = ceilf((foot.y - down_to) / (head.y - foot.y) * _length / STEP) * STEP
 	_set_paints("buried", _buried)
-	mesh = _strands(_length, _step, _buried)
 	if pennants:
+		mesh = _mesh_of(strands(_length, _step, _buried))
 		_tie_pennants(mesh, _length)
+	else:
+		mesh = _plain(_length, _step, _buried)
 	material_override = _paint
 	# Both loose ends stay inside this, wherever they whip.
 	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9).merge(AABB(low_end(), Vector3.ZERO).grow(ORBIT_AND_STRAND_M))
@@ -208,8 +212,32 @@ func low_end() -> Vector3:
 	return _foot + (_foot - _head) / _length * _buried
 
 
+# A rope with nothing tied to it is laid once, however many of that length there are.
+static func _plain(length: float, step: float, below: float) -> ArrayMesh:
+	var key := [length, step, below]
+	if not _laid.has(key):
+		_laid[key] = _mesh_of(strands(length, step, below))
+	return _laid[key]
+
+
+# One that was laid ahead by strands(), on a worker.
+static func keep(length: float, step: float, arrays: Array) -> void:
+	if not _laid.has([length, step, 0.0]):
+		_laid[[length, step, 0.0]] = _mesh_of(arrays)
+
+
+static func reset_for_tests() -> void:
+	_laid.clear()
+
+
+static func _mesh_of(arrays: Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
 # From `below` metres under its foot to its head.
-static func _strands(length: float, step: float, below := 0.0) -> ArrayMesh:
+static func strands(length: float, step: float, below := 0.0) -> Array:
 	var rows := ceili((length + below) / step) + 1
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -236,9 +264,7 @@ static func _strands(length: float, step: float, below := 0.0) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = round_uv
 	arrays[Mesh.ARRAY_TEX_UV2] = lay
 	arrays[Mesh.ARRAY_INDEX] = faces
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
+	return arrays
 
 
 # Each is a strip along x from 0 to 1 and across z from -1 to 1, seen from both sides. The shader hangs it on the rope at
