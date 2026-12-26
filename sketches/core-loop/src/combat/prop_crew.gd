@@ -35,7 +35,6 @@ const WALL_RAM_RADIUS_MULT := 1.35
 
 var prop_up := true
 var drops := 0
-var jack_hammers := 0
 var wall_ram_collapses := 0
 var last_collapse_mult := 1.0
 var jack_primed := false
@@ -205,7 +204,6 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 
 func _go_live() -> void:
-	jack_hammers += 1
 	var ring := telegraph()
 	if ring == null:
 		return

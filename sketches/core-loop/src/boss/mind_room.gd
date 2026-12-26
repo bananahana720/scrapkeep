@@ -349,10 +349,6 @@ func cabinet_tops() -> Array:
 	return _cabinets.map(func(box: Node3D): return {"box": box, "up": CABINET_TOP})
 
 
-func cabinets_left() -> int:
-	return _cabinets.size()
-
-
 func _kicker(angle: float) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Kicker%d" % _kickers.size()

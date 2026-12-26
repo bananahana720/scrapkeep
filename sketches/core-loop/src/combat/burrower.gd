@@ -51,7 +51,6 @@ var _tunnel_from := Vector3.ZERO
 var _tick_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
-var _skim_base_y := 0.0
 var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
@@ -419,7 +418,6 @@ func _go_live() -> void:
 		_set_hidden(false)
 		airborne_skim = true
 		wall_skims += 1
-		_skim_base_y = Telegraph.ground_under(terrain, global_position) + half_height
 		_skim_origin = global_position
 		_skim_hit = false
 		return

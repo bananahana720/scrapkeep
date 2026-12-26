@@ -465,13 +465,6 @@ func light():
 	return _light
 
 
-# For a floor that shows its own heat: the light keeps to the edge.
-func hollow_floor() -> void:
-	if _light != null:
-		_light.hollow = true
-		_light.show_zone(descriptor(), shown_at())
-
-
 func screen_bound_box() -> AABB:
 	if _painter == null or state == DONE:
 		return AABB()

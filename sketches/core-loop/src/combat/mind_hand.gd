@@ -48,7 +48,6 @@ static func _build_finger_mesh() -> ArrayMesh:
 var habit := ""
 var braced_kinds: Array = []
 var adaptations := 0
-var strikes_landed := 0
 var takeovers_started := 0
 var takeovers_interrupted := 0
 var takeovers_completed := 0
@@ -63,7 +62,6 @@ var _lens_glass: MeshInstance3D
 var _icon: Sprite3D
 var _joints: Array = []
 var _fingers: Array[Node3D] = []
-var _finger_tension := 0.0
 var _palm_clock := 0.0
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -236,7 +234,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 func _go_live() -> void:
 	var lane := telegraph()
 	if lane != null and lane.contains(_real_ball()):
-		strikes_landed += 1
 		hit_player.emit(ChallengeDials.damage("mind", STRIKE_DAMAGE, boss_phase), lane.dir * STRIKE_SHOVE)
 	if fleet != null:
 		fleet.events().weak_point_opened.emit("lens", lens_point(), BRACE)
@@ -338,10 +335,6 @@ func _build_palm_fingers() -> void:
 		pivot.add_child(blade)
 		_lens.add_child(pivot)
 		_fingers.append(pivot)
-
-
-func finger_tension() -> float:
-	return _finger_tension
 
 
 func _dress_model() -> void:
@@ -467,7 +460,6 @@ func _pose() -> void:
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	_palm_clock += get_physics_process_delta_time()
 	var warn_u := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
-	_finger_tension = warn_u if phase == Phase.WARN else (-0.45 if braced() else 0.0)
 	for i in _fingers.size():
 		var finger := _fingers[i]
 		if not is_instance_valid(finger):
