@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/roll_seam.gdshaderinc"
+#include "res://assets/shaders/ball_dents.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool vertex_tint = false;
@@ -139,6 +140,7 @@ void fragment() {
 		}
 		float rough_out = rough;
 		float spec_out = 0.45;
+		float metal_out = metal;
 		if (plated) {
 			vec3 weights = abs(local_normal);
 			weights /= max(weights.x + weights.y + weights.z, 0.001);
@@ -165,6 +167,17 @@ void fragment() {
 			}
 			emit += base * mix(0.06, 0.14, panel);
 			rough_out = mix(rough_out, 0.54, panel);
+			if (dent_count > 0) {
+				vec3 push;
+				vec4 dent = ball_dents(normalize(seat_pos), push);
+				base = mix(base, vec3(0.050, 0.046, 0.042), dent.y);
+				base = mix(base, mix(vec3(0.80, 0.77, 0.71), vec3(0.50, 0.48, 0.45), dent.z), dent.x);
+				base = mix(base, ink * 0.3, dent.w);
+				emit = mix(emit, base * 0.12, dent.x);
+				metal_out = mix(metal_out, 0.12, dent.x);
+				rough_out = mix(rough_out, 0.42, dent.x);
+				NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * push, 0.0)).xyz / model_scale * 0.55);
+			}
 		}
 		bool on_ink = false;
 		if (facing > edge) {
@@ -209,7 +222,7 @@ void fragment() {
 			rough_out = mix(rough_out, 0.36, lip);
 		}
 		ALBEDO = base;
-		METALLIC = metal;
+		METALLIC = metal_out;
 		ROUGHNESS = rough_out;
 		SPECULAR = spec_out;
 		EMISSION = emit;
@@ -229,9 +242,19 @@ void fragment() {
 			vec4 marks = roll_marks(n);
 			wall = mix(wall, wall_mark, marked * max(max(marks.x, marks.y), max(marks.z, abs(marks.w))));
 		}
+		float sky = 0.0;
+		if (dent_count > 0) {
+			// From inside, a dent is a bulge lit from above, with a crease round its foot. A split lets the sky in.
+			vec3 push;
+			vec4 dent = ball_dents(n, push);
+			float lit = (MODEL_MATRIX * vec4(push, 0.0)).y / model_scale;
+			wall *= 1.0 - 0.80 * dent.y;
+			wall *= 1.0 + clamp(lit, -1.0, 1.0) * mix(0.55, 0.30, step(0.0, lit)) - 0.22 * dent.x;
+			sky = dent.w;
+		}
 		wall *= 1.0 - 0.30 * shoulder;
 		ALBEDO = facing > edge ? ink : wall;
-		EMISSION = facing > edge ? vec3(0.0) : wall * (0.42 - 0.28 * shoulder);
+		EMISSION = facing > edge ? vec3(0.0) : mix(wall * (0.42 - 0.28 * shoulder), rim_sky * 0.95, sky);
 		ROUGHNESS = 0.92;
 	}
 }

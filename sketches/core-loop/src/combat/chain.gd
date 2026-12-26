@@ -25,6 +25,8 @@ var _active := false
 var _pivot_run := 0
 var _airborne := false
 var _held := false
+# The last chain was taken away (a fall, a restart), so it has no end of its own.
+var _taken := false
 
 
 func active() -> bool:
@@ -75,6 +77,7 @@ func link(on_enemy: bool, grounded: bool) -> Array:
 	_held = false
 	if on_enemy:
 		_active = true
+		_taken = false
 		combo += 1
 		links += 1
 		_pivot_run = 0
@@ -112,6 +115,11 @@ func tick(delta: float, grounded: bool, hooked: bool) -> Array:
 	return []
 
 
+# How much of the time to hook on again is left once the line let go: 1 while it holds.
+func time_left() -> float:
+	return grace_left / GRACE if _active and grace_left > 0.0 else 1.0
+
+
 func dry_fire() -> Array:
 	var out: Array = []
 	misses += 1
@@ -133,6 +141,11 @@ func last_paid_combo() -> int:
 	return int(finished.back().get("combo", 0))
 
 
+# Whether the chain that has just gone was paid, and not dropped or taken away.
+func cashed_in() -> bool:
+	return not _taken and last_paid_combo() > 0
+
+
 func last_burst() -> int:
 	return int(BURST.get(mini(last_paid_combo(), COMBO_CAP), 0))
 
@@ -146,6 +159,7 @@ func reset() -> void:
 	best_combo = 0
 	misses = 0
 	mutations.clear()
+	_taken = false
 	_active = false
 	_pivot_run = 0
 	_airborne = false
@@ -153,6 +167,7 @@ func reset() -> void:
 
 
 func clear_active() -> void:
+	_taken = combo > 0
 	combo = 0
 	links = 0
 	pivots = 0

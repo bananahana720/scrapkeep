@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Handmade := preload("res://src/core/handmade.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
@@ -76,7 +77,15 @@ func _run() -> void:
 	counter.step(0.1, 0)
 	_t.check("b counter still falls 0.1 s after the end", counter.visible, "visible %s" % counter.visible)
 	counter.step(0.4, 0)
+	_t.check("b the reel still stands half a second after it", counter.visible, "visible %s" % counter.visible)
+	counter.step(0.4, 0)
+	_t.check("b and is gone within a second", not counter.visible, "visible %s" % counter.visible)
+	Handmade.reel = false
+	counter.step(0.016, 4)
+	counter.step(0.1, 0)
+	counter.step(0.4, 0)
 	_t.check("b counter hidden after the fall", not counter.visible, "visible %s" % counter.visible)
+	Handmade.reset_for_tests()
 
 	# a: not playing, the counter is hidden over the pause or death screen
 	counter.step(0.016, 3)
@@ -95,7 +104,8 @@ func _run() -> void:
 	events.line_state_changed.emit("chain_end", null, Vector3.ZERO, "ground")
 	_t.eq("c rings cleared on chain_end", view.collar_rings, 0)
 
-	# d: the link's pitch
+	# d: the link's pitch with the pilot's tune off (handmade_test has the tune)
+	Handmade.tune = false
 	var key := Harmony.ratio(audio.live_key())
 	for links in [1, 2, 3, 4, 7]:
 		_fresh(audio)
@@ -109,6 +119,7 @@ func _run() -> void:
 			var expect := Harmony.ladder_ratio(SfxBank.BITE_MIDI, steps) * key
 			var got: float = bites[0][4] if bites.size() == 1 else -1.0
 			_t.check("d link %d pitches %d rungs up" % [links, steps], absf(got - expect) < 0.001, "got %.4f, expected %.4f, cues %s" % [got, expect, audio.cue_log])
+	Handmade.reset_for_tests()
 	# the real bite that follows a chained link is not doubled
 	_fresh(audio)
 	_set_chain(3)

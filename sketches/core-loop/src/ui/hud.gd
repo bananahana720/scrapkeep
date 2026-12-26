@@ -2623,7 +2623,8 @@ func _process(delta: float) -> void:
 	_hud_last_state = flow_state
 	_hud_last_arena = flow_arena
 	if hud_mid:
-		chain_counter.step(mid_delta, game.player.chain.combo)
+		var chain = game.player.chain
+		chain_counter.step(mid_delta, chain.combo, chain.time_left(), chain.cashed_in())
 		var machine: Node3D = boss_plate.body() if boss_plate != null else null
 		if machine != null:
 			var home = machine.get("home")

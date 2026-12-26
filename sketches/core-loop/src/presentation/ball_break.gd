@@ -3,6 +3,9 @@ extends Node3D
 # The end of a run on the ball itself: the shell bursts into curved plates, away from the blow, and the
 # pilot drops out of it onto the ground. It plays on while the world stands still behind the picture.
 
+const BallDents := preload("res://src/presentation/ball_dents.gd")
+const Handmade := preload("res://src/core/handmade.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const RollingShell := preload("res://src/movement/rolling_shell.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
@@ -26,6 +29,9 @@ const SEAT := 0.62
 const STEP := 1.0 / 60.0
 const CREAM := Color("e9dcbd")
 const INSIDE := Color("2a2f33")
+const BARE := Color("a8a196")
+# A plate with dents on it has more corners, so that they keep their shape.
+const SMOOTH_DENTED := 3
 # The ends of a run. Any other state has a whole ball again.
 const BROKEN_IN := ["dead", "summary"]
 
@@ -175,15 +181,31 @@ func _step(delta: float) -> void:
 
 func _make_plates(paint: Color) -> void:
 	var cuts := _cut_shell()
+	var dents := _dents_now()
 	for i in cuts.size():
 		var plate := MeshInstance3D.new()
-		plate.mesh = _plate_mesh(cuts[i], paint if i % 3 != 1 else CREAM)
+		plate.mesh = _plate_mesh(cuts[i], paint if i % 3 != 1 else CREAM, dents)
 		plate.material_override = _paint
 		plate.position = _middle(cuts[i])
 		_plates.append(plate)
 		_speed.append(Vector3.ZERO)
 		_spin.append(Vector3.ZERO)
 		add_child(plate)
+
+
+# The dents of the run, turned the way the shell lay when it burst.
+func _dents_now() -> Array:
+	var shell := HeroAssets.rolling_shell(_ctx.player)
+	if shell == null or not Handmade.dents:
+		return []
+	var turn := shell.global_basis.orthonormalized()
+	var out := BallDents.kept(_ctx.run.extra.get(BallDents.KEY))
+	for row in out:
+		var at := turn * Vector3(row[0], row[1], row[2])
+		row[0] = at.x
+		row[1] = at.y
+		row[2] = at.z
+	return out
 
 
 # The scanned enamel of the workshop, tinted by the colours of each plate.
@@ -219,13 +241,18 @@ static func _middle(corners: Array) -> Vector3:
 	return (corners[0] + corners[1] + corners[2]).normalized() * Tuning.RADIUS * 0.9
 
 
-static func _plate_mesh(corners: Array, paint: Color) -> ArrayMesh:
+static func _plate_mesh(corners: Array, paint: Color, dents := []) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var middle := _middle(corners)
-	var rows := 1 << SMOOTH
+	var rows := 1 << (SMOOTH if dents.is_empty() else SMOOTH_DENTED)
 	var inner := Tuning.RADIUS - THICK
+	var worn := {}
+	var coat := func(n: Vector3) -> Color:
+		if not worn.has(n):
+			worn[n] = paint.lerp(BARE, BallDents.worn_at(dents, n))
+		return worn[n]
 	var spot := func(row: int, col: int) -> Vector3:
 		return (corners[0] * float(rows - row) + corners[1] * float(row - col) + corners[2] * float(col)).normalized()
 	var add := func(p: Vector3, n: Vector3, c: Color) -> void:
@@ -240,7 +267,7 @@ static func _plate_mesh(corners: Array, paint: Color) -> ArrayMesh:
 				tris.append([spot.call(row, col), spot.call(row + 1, col + 1), spot.call(row, col + 1)])
 			for tri in tris:
 				for n in tri:
-					add.call(n * Tuning.RADIUS, n, paint)
+					add.call(n * Tuning.RADIUS, n, coat.call(n))
 				for k in [2, 1, 0]:
 					add.call(tri[k] * inner, -tri[k], INSIDE)
 	for row in rows:
