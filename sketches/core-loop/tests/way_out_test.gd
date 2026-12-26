@@ -14,7 +14,8 @@ extends SceneTree
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
-# own clock after the win, so there the four sticks only show that nothing holds that clock up, and the fault stops it.
+# own clock after the win, so there the four sticks only show that nothing holds that clock up, and the fault keeps
+# the ride from starting. It has no hold on the last boss, whose win ends the run, nor on the places won twice.
 # A hall whose gates wait for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks
 # ride that long and LEAVE_S more, and a ball that took a gate during the hold must be out within LEAVE_S.
 # --plant-marooned throws every ball back into the park just before LEAVE_S and nails it down where it lands: each of
@@ -238,9 +239,10 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, middle + way * 23.0))
-			# A hall leaves on its own clock whatever the ball does, so there the clock is what stands still.
+			# A hall leaves on its own clock whatever the ball does, so there the ride is what never starts.
 			if row.won != "warden":
 				game.flow.play_out = 1.0
+				game.flow.before_ride = func() -> bool: return true
 		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
 			player.reset_to(_mouth(row, way, 0.0 if ticks > (leave_s - 1.0) * hz else 12.0))
 		await physics_frame
