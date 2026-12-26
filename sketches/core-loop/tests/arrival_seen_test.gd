@@ -75,12 +75,13 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _unseen(hz, "%d Hz, in a crowd" % hz, true)
 	game.free()
-	await _start()
 	for hz: int in RATES:
+		Engine.physics_ticks_per_second = usual
+		await _start()
 		Engine.physics_ticks_per_second = hz
 		await _around(hz)
+		game.free()
 	Engine.physics_ticks_per_second = usual
-	game.free()
 	quit(t.verdict())
 
 
