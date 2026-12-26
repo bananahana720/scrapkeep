@@ -43,6 +43,7 @@
     "sketch:appimage": "node scripts/sketch-appimage.mjs",
     "sketch:frametime": "node scripts/frametime-check.mjs",
     "sketch:pacing": "node scripts/pacing-check.mjs",
+    "sketch:pace-sim": "node scripts/pace-sim.mjs",
     "sketch:placeholders": "node scripts/placeholder-gate.mjs",
     "sketch:world1-bands": "node scripts/world1-bands.mjs",
     "sketch:poi": "node scripts/poi-census.mjs",

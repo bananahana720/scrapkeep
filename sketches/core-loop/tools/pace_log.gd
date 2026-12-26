@@ -1,7 +1,8 @@
 extends "res://tools/bot_run.gd"
 
 # A computer player's run, second by second: how many machines there are, how long each one lives once it is hit, what
-# the run earns and what it can buy. `pace_sim.gd` is checked against these logs.
+# the run earns and what it can buy. `pace_sim.gd` is checked against these logs. One JSON object a line: "k" is the row's
+# kind, "t" the seconds of the run, "s" the director's clock in this park, hp a share of full health.
 #   godot --headless --fixed-fps 90 --path . --script res://tools/pace_log.gd -- --out=<dir> --policy=skipper --seeds=1
 # Takes every option of bot_run.gd. Writes pace-<seed>.ndjson next to bots.ndjson.
 
@@ -24,8 +25,12 @@ func _physics_process(delta: float) -> bool:
 	if _game == null or _driver == null or _game.run == null:
 		return over
 	if _pace == null:
+		if _game.world == null or _game.world.director == null:
+			return over
 		_run_seed = _seeds[_index]
 		_pace = FileAccess.open(_out.path_join("pace-%d.ndjson" % _run_seed), FileAccess.WRITE)
+		_pace.store_line(JSON.stringify({"k": "run", "v": 1, "mode": "bot", "pilot": _driver.class_id(), "policy": _driver.policy,
+			"seed": _run_seed, "table": _table(), "hz": Engine.physics_ticks_per_second}))
 		_listen(_game.events)
 	_tick += 1
 	_earned()
@@ -39,6 +44,7 @@ func _physics_process(delta: float) -> bool:
 func _before_game_free() -> void:
 	super()
 	if _pace != null:
+		_put({"k": "end", "outcome": _driver.outcome})
 		_pace.close()
 		_pace = null
 
@@ -48,8 +54,10 @@ func _now() -> float:
 
 
 func _put(row: Dictionary) -> void:
-	row["t_s"] = _now()
+	row["t"] = _now()
 	row["stage"] = _game.run.stage
+	if _game.world.director != null:
+		row["s"] = snappedf(_game.world.director.stage_time, 0.1)
 	_pace.store_line(JSON.stringify(row))
 
 
@@ -60,36 +68,41 @@ func _listen(events) -> void:
 		if _machines.has(id) and _machines[id].hit < 0.0:
 			_machines[id].hit = _now())
 	events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int) -> void:
-		_tally.kills += 1
-		_why = {"kill": _tick})
+		_tally.kills += 1)
+	events.cogs_collected.connect(func(_amount: int, _total: int) -> void: _why["pickup"] = _tick)
 	events.player_hit.connect(func(amount: float, source: String) -> void:
 		_tally.hits += 1
 		_tally.damage += amount
-		_put({"row": "hurt", "amount": snappedf(amount, 0.1), "source": source}))
+		_put({"k": "hurt", "amount": snappedf(amount, 0.1), "source": source}))
 	events.part_gained.connect(func(part_id: String, source: String) -> void:
-		_put({"row": "part", "part": part_id, "source": source}))
-	events.reward_offered.connect(func(offers: Array) -> void: _put({"row": "choice", "of": "gate", "offers": offers.size()}))
+		_put({"k": "part", "part": part_id, "source": source}))
+	events.reward_offered.connect(func(offers: Array) -> void: _put({"k": "choice", "of": "gate", "offers": offers.size()}))
 	events.tree_offered.connect(func(_class: String, depth: int, choices: Array) -> void:
-		_put({"row": "choice", "of": "tree", "depth": depth, "offers": choices.size()}))
+		_put({"k": "choice", "of": "tree", "depth": depth, "offers": choices.size()}))
 	events.heft_class_changed.connect(func(heft_class: int, heft: float) -> void:
-		_put({"row": "grew", "heft_class": heft_class, "heft": snappedf(heft, 0.01)}))
+		_put({"k": "grew", "heft_class": heft_class, "heft": snappedf(heft, 0.01)}))
 	events.activity_done.connect(func(id: String, _at: Vector3) -> void:
 		_why["job"] = _tick
-		_put({"row": "job", "id": id}))
-	events.stage_entered.connect(func(_stage: int, _retry: bool) -> void: _put({"row": "beat", "of": "stage_entered"}))
-	events.stage_cleared.connect(func(_stage: int) -> void: _put({"row": "beat", "of": "stage_cleared"}))
-	events.warden_engaged.connect(func(_stage: int) -> void: _put({"row": "beat", "of": "warden_engaged"}))
-	events.beacon_unsealed.connect(func(_stage: int) -> void: _put({"row": "beat", "of": "warden_beaten"}))
-	events.flow_changed.connect(func(state: String) -> void: _put({"row": "beat", "of": "flow", "state": state}))
-	events.boss_defeated.connect(func() -> void: _put({"row": "beat", "of": "boss_beaten"}))
+		_put({"k": "job", "id": id}))
+	events.stage_entered.connect(func(_stage: int, _retry: bool) -> void: _put({"k": "beat", "of": "stage_entered"}))
+	events.stage_cleared.connect(func(_stage: int) -> void: _put({"k": "beat", "of": "stage_cleared"}))
+	events.warden_engaged.connect(func(_stage: int) -> void: _put({"k": "beat", "of": "warden_engaged"}))
+	events.beacon_unsealed.connect(func(_stage: int) -> void: _put({"k": "beat", "of": "warden_beaten"}))
+	events.flow_changed.connect(func(state: String) -> void: _put({"k": "beat", "of": "flow", "state": state}))
+	events.boss_defeated.connect(func() -> void: _put({"k": "beat", "of": "boss_beaten"}))
 
 
 func _meet(enemy: Node3D, kind: String) -> void:
 	_tally.arrived += 1
-	_machines[enemy.get_instance_id()] = {"node": enemy, "kind": kind, "met": _now(), "hit": -1.0, "near": -1.0,
+	_machines[enemy.get_instance_id()] = {"node": enemy, "kind": kind, "met": _now(), "hit": -1.0, "near": -1.0, "dying": false,
 		"hp": float(enemy.get("max_hp")) if enemy.get("max_hp") != null else 0.0,
 		"plating": float(enemy.get("plating")) if enemy.get("plating") != null else 0.0,
-		"pack": -1, "elite": false, "heft": snappedf(_game.run.heft(), 0.01)}
+		"pack": -1, "elite": false, "pay": int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0, "heft": snappedf(_game.run.heft(), 0.01)}
+	if enemy.has_signal("died"):
+		var id := enemy.get_instance_id()
+		enemy.died.connect(func(_at: Vector3, _scrap: int) -> void:
+			if _machines.has(id):
+				_machines[id].dying = true)
 
 
 func _earned() -> void:
@@ -100,9 +113,9 @@ func _earned() -> void:
 	var why := "other"
 	if _tick - int(_why.get("job", -999)) <= 2:
 		why = "job"
-	elif _tick - int(_why.get("kill", -999)) <= 1:
-		why = "kill"
-	_put({"row": "cogs", "amount": now - _seen_cogs, "of": why})
+	elif _tick - int(_why.get("pickup", -999)) <= 1:
+		why = "pickup"
+	_put({"k": "cogs", "amount": now - _seen_cogs, "of": why})
 	_seen_cogs = now
 
 
@@ -112,16 +125,18 @@ func _look() -> void:
 		var row: Dictionary = _machines[id]
 		var gone: bool = not is_instance_valid(row.node) or not row.node.is_inside_tree()
 		var dead: bool = gone or (row.node.has_method("is_dead") and row.node.is_dead())
+		row.dying = row.dying or (dead and not gone)
 		if not dead:
 			if row.near < 0.0 and row.node.global_position.distance_to(ball) < 40.0:
 				row.near = _now()
 			if row.node.has_meta("pack_seq"):
 				row.pack = int(row.node.get_meta("pack_seq"))
 			row.elite = row.node.has_meta("elite_pack")
+			row.pay = int(row.node.get("scrap_value")) if row.node.get("scrap_value") != null else 0
 			row.hp = maxf(row.hp, float(row.node.get("max_hp")) if row.node.get("max_hp") != null else 0.0)
 			continue
-		_put({"row": "machine", "kind": row.kind, "met": row.met, "near": row.near, "hit": row.hit, "broken": not gone,
-			"hp": row.hp, "plating": row.plating, "pack": row.pack, "elite": row.elite, "heft": row.heft})
+		_put({"k": "kill" if row.dying else "left", "state": _game.flow.state_name(), "kind": row.kind, "spawned_t": row.met, "near_t": row.near, "first_hit_t": row.hit,
+			"hp": row.hp, "plating": row.plating, "pack": row.pack, "worth": roundi(row.pay * float(_game.flow.stage_def().get("kill_scrap", 1.0))), "elite": row.elite, "heft": row.heft})
 		_machines.erase(id)
 
 
@@ -137,12 +152,12 @@ func _second() -> void:
 			alive += 1
 			if node.global_position.distance_to(ball) < 40.0:
 				close += 1
-	_put({"row": "second", "state": _game.flow.state_name(), "stage_t_s": snappedf(director.stage_time, 0.1),
-		"alive": alive, "near": close, "held": _game.world.director_held(), "coming": director.arrivals.size(),
+	_put({"k": "tick", "state": _game.flow.state_name(),
+		"alive": alive, "close": close, "near": _game.world.director_held(), "coming": director.arrivals.size(),
 		"cap": director.cap(), "interval": snappedf(director.interval(), 0.01), "banked": director.banked,
 		"kills": _tally.kills, "arrived": _tally.arrived, "hits": _tally.hits, "damage": snappedf(_tally.damage, 0.1),
 		"cogs": run.cogs, "earned_cogs": run.earned_cogs, "spent_cogs": run.spent_cogs, "scrap": run.scrap,
-		"heft": snappedf(run.heft(), 0.01), "heft_class": run.heft_class(), "hp": snappedf(run.hp, 0.1), "max_hp": run.max_hp,
+		"heft": snappedf(run.heft(), 0.01), "heft_class": run.heft_class(), "hp": snappedf(run.hp / run.max_hp, 0.001), "max_hp": run.max_hp,
 		"parts": run.parts.size(), "speed": snappedf(_game.player.planar_velocity().length(), 0.1),
 		"price": RingRows.base_price(run.stage, "line"), "at": [roundi(ball.x), roundi(ball.y), roundi(ball.z)],
-		"goal": _driver._goal})
+		"goal": _driver.goal_now()})
