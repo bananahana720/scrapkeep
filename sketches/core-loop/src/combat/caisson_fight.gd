@@ -29,8 +29,13 @@ const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
 const ANSWER_GAP := 0.94
 const LONG := 2
-# What a job in the park wins here.
-const OPEN_TUBE := "tube_stays_open"
+# How far beside the middle of a mouth and before it a ball gets round its flare.
+const CORNER_M := Vector2(24.0, 6.0)
+# What a job in the park wins here, and how far ahead of the ball in time he then comes down, how high and how near the wall.
+const HE_DROPS := "he_drops"
+const DROPS_AHEAD_S := 1.5
+const DROPS_HIGH_M := 3.0
+const DROPS_OFF_WALL_M := 9.0
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
@@ -168,8 +173,8 @@ var lets_back := true
 var hangs_aside := true
 # False lets him go out of the ball's view while he is open as well: the same.
 var stays_whole := true
-# The tubes stand open that the player's job has won: the high one answers by itself in every round.
-var stands_open := false
+# The player's job has loosened his chain: in the first round the blow on the plate brings him down, without a ride.
+var drops := false
 var _warden
 var _since_break := INF
 var _age := 0.0
@@ -223,6 +228,7 @@ var _called := false
 var _lamped := false
 var _inside := false
 var _meet := Vector3.ZERO
+var _dropped := false
 var _last := Vector3.INF
 # False is the keys as they were before the tubes turned them: the ride proof's planted fault.
 var turns_keys := true
@@ -329,17 +335,23 @@ func keys_turn(ball: Vector3) -> Variant:
 
 # What the park's finished jobs have taken from him. Asked again until it stands.
 func help(names: Array) -> void:
-	if stands_open or not OPEN_TUBE in names:
+	if drops or not HE_DROPS in names:
 		return
-	stands_open = true
-	rig.fly_pennants(LONG, ways[LONG])
+	drops = true
+	cage.fly_pennants()
 
 
-# With the high tube open the plate has only the near one left to call, in the first round.
-func _calls() -> bool:
-	if _left not in [4, 1] or _reply >= 0.0:
-		return false
-	return lit < 0 or (stands_open and _left == 4 and lit == LONG and alternate < 0)
+# His chain runs out: he comes down in front of the ball and lies open. Missed, the round goes on with its tube as ever.
+func _drop(warden, ball: Vector3) -> void:
+	var travel: Vector3 = warden.target.planar_velocity()
+	var stride := ((ball + travel * DROPS_AHEAD_S - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - DROPS_OFF_WALL_M)
+	_meet = centre + stride + Vector3.UP * (DROPS_HIGH_M + stride.length_squared() * curve_of(bowl))
+	_dropped = true
+	flying = lit
+	_age = 0.0
+	_echo = -1.0
+	warden.open_guard(WINDOW)
+	_sound(warden, warden.global_position, 35.0)
 
 
 func job() -> String:
@@ -370,7 +382,27 @@ func approach(i: int, ball: Vector3) -> Vector3:
 	if depth > 0.0 and not ways[i].contains(ball):
 		# A ball that rolled under the flared side must also back out.
 		outside = maxf(outside, smoothstep(0.0, 3.0, depth))
-	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
+	var before := lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
+	for k in ways.size():
+		if k == i or _across(k, ball) * _across(k, before) < 0.0:
+			before = _past_flare(k, ball, before)
+	return before
+
+
+# How far to the side of the way into the mouth `i` a place lies.
+func _across(i: int, at: Vector3) -> float:
+	return (at - mouth(i)).dot(ways[i].first.x)
+
+
+# Beside a sleeve its flared wall stands between the ball and what lies beyond it: then first past the corner of the flare.
+func _past_flare(i: int, ball: Vector3, to: Vector3) -> Vector3:
+	var axis: Vector3 = ways[i].first.z
+	var depth := (ball - mouth(i)).dot(axis)
+	var side := _across(i, ball)
+	if depth <= 0.0 or absf(side) > CORNER_M.x * 2.0 or ball.y - mouth(i).y > 9.0 or ways[i].contains(ball):
+		return to
+	var corner: Vector3 = mouth(i) + ways[i].first.x * (CORNER_M.x if side >= 0.0 else -CORNER_M.x) - axis * CORNER_M.y
+	return to.lerp(corner, smoothstep(0.0, 3.0, depth))
 
 
 # Whose bar is up: nobody's concern far off, no bar at all until the first lamps, then the
@@ -1022,12 +1054,7 @@ func waiting_for_plate() -> bool:
 func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	var distance := ball.distance_to(centre)
 	var contact := distance < KNOCK_REACH and ball.y < centre.y + 4.5
-	if stands_open and lit < 0 and _calls():
-		_reply = RELAY
-		answering = LONG
-		_steps = 0
-		rig.send(LONG)
-	elif not _inside and contact and speed > 2.0 and _calls():
+	if not _inside and contact and speed > 2.0 and lit < 0 and _reply < 0.0 and _left in [4, 1]:
 		_echo = -1.0
 		_reply = ANSWER
 		answering = LONG if _left == 1 else ahead(ball, warden.target.planar_velocity())
@@ -1156,8 +1183,6 @@ func _answer(warden, ball: Vector3) -> void:
 	if _left == 4:
 		_vent = true
 		_next_mark = 0.80
-	if stands_open and lit != LONG:
-		alternate = LONG
 	if _left == 1:
 		lit = LONG
 		rig.answer_below(lit)
@@ -1174,6 +1199,8 @@ func _answer(warden, ball: Vector3) -> void:
 		rig.send(alternate)
 	_knock(warden, lit)
 	_echo = ECHO
+	if _left == 4 and drops:
+		_drop(warden, ball)
 
 
 func ahead(ball: Vector3, velocity: Vector3) -> int:
@@ -1197,12 +1224,13 @@ func _sound(warden, at: Vector3, speed: float) -> void:
 
 func _ride(warden, ball: Vector3, delta: float) -> void:
 	if flying >= 0:
-		if _age <= 0.55:
+		if _age <= 0.55 and not _dropped:
 			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
 		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
 			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
 		elif _age >= WINDOW:
 			# A miss: the same answer calls again, lamps and knocks.
+			_dropped = false
 			flying = -1
 			_age = 0.0
 			_knock(warden, lit)
@@ -1341,6 +1369,7 @@ func _clear_bank() -> void:
 
 func lose(left: int) -> void:
 	_left = left
+	_dropped = false
 	pointed = -1
 	_since_break = 0.0 if left < 4 else INF
 	if is_instance_valid(cage):
