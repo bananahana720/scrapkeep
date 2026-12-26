@@ -122,6 +122,17 @@ test("a script nobody ever loaded takes no name from anybody, and a loaded one s
     ),
     reported,
   );
+  for (const line of [
+    'load("res://src/fa%s.gd" % kind)',
+    'load("res://src/" + kind + ".gd")',
+    'load("res://src/fa" + kind + ".gd")',
+    'load("res://src/{k}.gd".format({"k": kind}))',
+  ])
+    assert.deepEqual(gone({ "src/user.gd": `func f(kind):\n\t${line}\n` }), reported, line);
+  const elsewhere = 'func f(kind):\n\tload("res://src/camp_%s.gd" % kind)\n';
+  assert.deepEqual(gone({ "src/user.gd": elsewhere }), []);
+  assert.deepEqual(gone({ "../../scripts/x.mjs": 'const tool = "src/fair.gd";\n' }), reported);
+  assert.deepEqual(gone({ "../../scripts/sub/x.py": 'KINDS = ["fair"]\n' }), reported);
   const pair = { "src/tent.gd": 'const Fair := preload("res://src/fair.gd")\n' };
   assert.deepEqual(gone(pair, ["src/fair.gd", "src/tent.gd"]), []);
   assert.deepEqual(
