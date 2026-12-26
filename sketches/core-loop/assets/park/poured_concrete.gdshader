@@ -8,6 +8,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/shaders/world_concrete.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 // Camp pieces copy this material and darken or light their copy through it.
 uniform vec4 tint_color : source_color = vec4(1.0);
@@ -27,7 +28,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || lens_cut(VERTEX, FRAGCOORD.xy))) {
 		discard;
 	}
 	vec3 n = normalize(world_normal);

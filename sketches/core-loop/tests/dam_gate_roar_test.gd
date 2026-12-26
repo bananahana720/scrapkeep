@@ -4,7 +4,7 @@ extends SceneTree
 # A ball in the yard often looks away from the gates, so the roar of one that opens reaches it from anywhere there:
 # hardly quieter at the far end than before the ramp, still a little quieter with every metre, and beyond the yard
 # as faint as any other sound.
-# Plant, must turn this red: --plant-faint-roar (the roar fades like any other sound).
+# PLANT --plant-faint-roar -> [it is hardly quieter at the far end of the yard]: the roar fades like any other sound
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

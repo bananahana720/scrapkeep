@@ -235,7 +235,8 @@ var _horde_fire_frame := -1
 var _horde_fire_count := 0
 
 
-func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P5") -> int:
+# `near_left`: how strongly its motes stay to be seen, small, right before the lens.
+func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P5", near_left := 0.0) -> int:
 	if root == null or not root.is_inside_tree():
 		return 0
 	var fired := 0
@@ -261,7 +262,7 @@ func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P
 			p.set_meta("_last_fire_frame", phys_frame)
 			_horde_fire_count += 1
 		var fx_style := 2.0 if id == "phase_ring" and tint == Palette.ANCIENT else -1.0
-		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style)
+		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style, near_left)
 		spawned[id] = spawned.get(id, 0) + 1
 		fired += 1
 	return fired
@@ -271,6 +272,12 @@ static func _class_of(id: String, cls: String) -> String:
 	if cls == "P1":
 		return cls
 	return "P7" if id in ["steam_puff", "steam_jet", "seam_motes"] else cls
+
+
+# The bursts of one kind, the longest ago first and the newest last.
+func bursts(id: String) -> Array:
+	var next: int = _fx_next[id]
+	return _fx[id].slice(next) + _fx[id].slice(0, next)
 
 
 func _thin(count: int, cls: String) -> int:
@@ -540,7 +547,8 @@ func _on_spawned(enemy: Node3D, kind: String) -> void:
 		for id in presence:
 			follow(id, enemy, int(presence[id]), _lift(enemy) + 0.6)
 	else:
-		fire(MOMENTS[family]["arrive"], at)
+		# An ancient machine arrives without a sound or a sign at the edge, so its motes never go out altogether.
+		fire(MOMENTS[family]["arrive"], at, Color.TRANSPARENT, "P5", 1.0 if family == "ancient" else 0.0)
 		_note("arrive", family, at)
 	if enemy.has_signal("attack_phase"):
 		enemy.attack_phase.connect(_on_phase.bind(enemy, family))

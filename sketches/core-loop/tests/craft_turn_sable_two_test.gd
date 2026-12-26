@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 # - "live fence": a wire joins the last two poles or the last two walls launched from, machines on it are
 #   shocked again and again, others are not, and one end alone is no wire;
 # - "storm drum": rolling fills it, slowness empties it, the first ram lets all of it go once.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [rolling fills the drum, turn_s_pass at 60 Hz], [rolling fills the drum, turn_s_standing at 60 Hz]: both sides are played without the turn
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"

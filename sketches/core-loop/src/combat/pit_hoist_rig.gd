@@ -3,6 +3,7 @@ extends Node3D
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
 # and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Spill := preload("res://src/combat/pit_spill.gd")
@@ -1574,6 +1575,7 @@ func pieces_flying() -> int:
 
 
 func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
+	LoosePaint.wear(node)
 	_pieces.append({"node": node, "velocity": velocity, "spin": spin, "left": PIECE_SECONDS})
 
 

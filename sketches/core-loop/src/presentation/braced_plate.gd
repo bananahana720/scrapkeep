@@ -3,6 +3,7 @@ extends RefCounted
 ## brace. Upright it is a door of one or more leaves, flat it is a grate. The frame round the opening stays, with
 ## the torn roots of the plates still in it.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
 const WorksSound := preload("res://src/presentation/works_sound.gd")
 
@@ -351,6 +352,7 @@ static func burst(parent: Node3D, place: Transform3D, size: Vector3, at: Vector3
 		var view := MeshInstance3D.new()
 		view.mesh = kinds[k % kinds.size()]
 		shard.add_child(view)
+		LoosePaint.wear(shard)
 		shard.face = axes[2]
 		parent.add_child(shard)
 		shard.transform = place * Transform3D(Basis(), spot)

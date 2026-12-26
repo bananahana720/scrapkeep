@@ -15,6 +15,7 @@ const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
+const LevelLane := preload("res://tests/support/level_lane.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The remembered cannon through the real game (calm, stage 1): the class row and the
@@ -483,8 +484,16 @@ func _check_phase() -> void:
 		"lanes %d warn %s" % [lanes.size(), lanes[0].warn_seconds if not lanes.is_empty() else "none"])
 
 
+# Both machines stand on level ground: a lane does not climb the hill ahead of the park's start.
 func _line_charge_start() -> void:
 	_as_class("remembered_cannon")
+	var place := LevelLane.find(_game, 24.0)
+	if not _t.check("the first park has level ground for the cable lane", not place.is_empty()):
+		return
+	_player.reset_to(place["at"])
+	_player.body().global_position = place["at"]
+	_game.camera.snap(place["dir"])
+	_game.camera._process(0.0)
 	var aim := _aim_flat()
 	var target := _target(_ball_flat() + aim * 10.0)
 	target.global_position.y += 8.0

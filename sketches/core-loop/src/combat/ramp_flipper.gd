@@ -275,6 +275,7 @@ func _turbo_launch() -> void:
 		var blazing_floor := cruise * SpeedTier.MULTIPLES[SpeedTier.BLAZING] + 0.5
 		var target_speed := maxf(cur_planar + TURBO_KICK, blazing_floor)
 		var launch_vel := Vector3(dir.x * target_speed, maxf(cur_vel.y, 0.0) + TURBO_UP, dir.z * target_speed)
+		player.end_smash()
 		player.set_velocity_now(launch_vel, "launched")
 		player.state.velocity = launch_vel
 		player.state.tier = SpeedTier.BLAZING

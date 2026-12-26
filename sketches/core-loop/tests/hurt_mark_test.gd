@@ -7,7 +7,7 @@ const T := preload("res://tests/support/t.gd")
 # along -Z, so +Z is behind the ball.
 # PLANT --plant-turned -> [a blow from behind stands under the ball]
 # PLANT --plant-one-size -> [a quarter of a hit is short and thin]
-# PLANT --plant-bare -> [the picture stands clear of the ball]: the mark hears nothing of the ball's armour
+# PLANT --plant-bare -> [the picture stands clear of the ball: 7.5 m away, armour to 1.6 m, heavy]: the mark hears nothing of the ball's armour
 
 const VIEW := Vector2i(1600, 900)
 const BEHIND := Vector3(0.0, 1.0, 9.0)

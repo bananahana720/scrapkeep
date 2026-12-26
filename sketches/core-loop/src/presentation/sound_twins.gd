@@ -371,6 +371,8 @@ const NOT_ACT := [
 		"facts": ["bank:field_sign", "bank:field_withdraw"]},
 	{"why": "a bell for a thing the ball has taken from its post: it pays and asks nothing, and the ring round the ball is drawn in the same call (carried_thing.gd _land)", "traced": true,
 		"facts": ["site:carried_thing.gd:_land:bay_bell_ring"]},
+	{"why": "a cache lets out the ball that dropped into it: the walls sink in the same call that starts the grind (activities.gd _watch_gate)", "traced": true,
+		"facts": ["site:activities.gd:top:ride_rolling_metal"]},
 	{"why": "echo of the player's own ram on a cage: it sways and rings, or bursts apart, as it sounds (rescue_site.gd _ring, _burst)", "traced": true,
 		"facts": ["site:rescue_site.gd:top:clank", "site:rescue_site.gd:top:destructible_steel"]},
 	{"why": "a quiet row: nothing plays it, it hands a stage's new thing to the view that draws it (presentation.gd)", "traced": true,
