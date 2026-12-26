@@ -63,10 +63,6 @@ const HIVE_LAMPS_OUT_S := 1.5
 const HIVE_DRONES_GONE_S := 0.45
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
-# Where his fight gives him a resting place, the blow carries him there in this time.
-const HIVE_THROWN_S := 1.15
-# The share of that time in which he gets up to full speed.
-const HIVE_KICK := 0.14
 # The last blow heats his armour, and the clock that cools it goes with him, so the wreck cools here. His
 # own paint is so near to black that he would be a hole without that heat: the wreck is dull ash all over,
 # and the light that is there gives him his shape and one lit edge.
@@ -3754,13 +3750,20 @@ func _choose_rest(rec: Dictionary) -> void:
 	rec.struck_at = rec.wreck.middle()
 	var ball = warden.target
 	var known: bool = ball != null and ball.has_method("shown_position")
-	rec.spot = place.call(rec.struck_at, ball.shown_position() if known else rec.struck_at, ball.body().linear_velocity if known else Vector3.ZERO)
+	var spot: Vector3 = place.call(rec.struck_at, ball.shown_position() if known else rec.struck_at, ball.body().linear_velocity if known else Vector3.ZERO)
+	if spot.is_finite():
+		spot.y = rec.floor.call(spot.x, spot.z)
+		rec.spot = spot
+		var flight: Vector3 = ball.body().linear_velocity.slide(Vector3.UP) if known else Vector3.ZERO
+		rec.way = flight.normalized() if flight.dot(spot - rec.struck_at) > 0.0 else (spot - rec.struck_at).slide(Vector3.UP).normalized()
+		rec.bears = WardenWreck.free_way(rec.body.get_world_3d().direct_space_state, rec.struck_at, spot, rec.way)
 
 
 # From the first touch on he gives way. From then on his marks lie where he lies, also when the floor comes up under him.
 func _lie_down(rec: Dictionary, gap: float, at: Vector3, floor_y: float) -> void:
 	if gap <= 0.0 and not rec.wreck.landed:
 		rec.wreck.land(at - rec.get("struck_at", at), rec.lain)
+		preload("res://src/presentation/fx_library.gd").burst(self, "slam_dust", Vector3(at.x, floor_y, at.z))
 	if rec.wreck.landed:
 		if rec.wreck.give(rec.lain):
 			_keep_cells(rec)
@@ -4633,11 +4636,18 @@ static func burst_paint(enamel: StandardMaterial3D, zinc := false) -> void:
 # such fade, so it goes as the lens comes near.
 func _clear_lens(rec: Dictionary) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera != null and rec.has("wreck"):
-		shade_wreck(rec, camera)
-	if camera == null or rec.has("open"):
+	if camera == null:
 		return
-	if not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(camera.global_position):
+	if rec.has("open"):
+		if rec.has("wreck"):
+			shade_wreck(rec, camera)
+		return
+	var from := camera.global_position
+	if rec.has("wreck"):
+		# This one stays solid until he really stands before the ball.
+		if not rec.wreck.hides(from, ctx.player.shown_position()):
+			return
+	elif not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(from):
 		return
 	rec.open = true
 	var faded := {}
@@ -4709,12 +4719,11 @@ func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
 	# His own middle, for his box changes when he gives way.
 	var at: Vector3 = rec.wreck.middle() if rec.has("wreck") else box.get_center()
 	var floor_y: float = rec.ground.height(at.x, at.z)
+	var flies := false
 	if rec.has("spot"):
-		# The blow drives him off at once, faster than the ball, and the floor stops him.
-		var gone := clampf(rec.lain / HIVE_THROWN_S, 0.0, 1.0)
-		var share := gone * gone / HIVE_KICK if gone < HIVE_KICK else 1.0 - (1.0 - gone) * (1.0 - gone) / (1.0 - HIVE_KICK)
-		var on: Vector3 = rec.struck_at.lerp(rec.spot, share)
-		rec.body.global_position += (on - at) * Vector3(1, 0, 1)
+		var on: Vector3 = WardenWreck.flown(rec.lain, rec.struck_at, rec.spot, rec.way, rec.bears)
+		flies = not rec.wreck.landed
+		rec.body.global_position += (on - at) * (Vector3.ONE if flies else Vector3(1, 0, 1))
 		at = on
 		floor_y = rec.floor.call(on.x, on.z)
 	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
@@ -4727,6 +4736,8 @@ func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
 		rec.drop_mps = 0.0
 		if rec.has("tip_axis"):
 			rec.body.global_position.y -= gap
+		return
+	if flies:
 		return
 	rec.drop_mps += FALLEN_GRAVITY * delta
 	rec.body.global_position.y -= minf(gap, rec.drop_mps * delta)

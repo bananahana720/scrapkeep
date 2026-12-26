@@ -64,16 +64,21 @@ const ASIDE := 0.08
 const PARTS_NEAR := Vector2(14.0, 26.0)
 # From the last blow until he lies still and his lamps are out. So long no card may cover him.
 const FALLS_S := 2.0
-# Beaten, he is driven on ahead of the ball and comes down beside its way, so that whoever broke him sees it: so far on from
-# where he was struck, and so far aside. The farther on and the nearer to the way, the longer he stays in the picture.
-const LIES_AHEAD: Array[float] = [34.0, 31.0, 28.0, 25.0, 22.0, 19.0, 16.0]
-const LIES_ASIDE: Array[float] = [10.0, 12.0, 14.0]
-const ASIDE_COSTS := 1.5
-# He lies this far from the middle of the plate, at least and at most, with this much room round him.
-const LIES_FROM_PLATE := Vector2(15.0, 29.0)
-const LIES_ROOM_M := 7.5
-# Where every such place is taken.
-const LIES_AT := Vector2(-21.0, -9.0)
+# Beaten, he is driven on ahead of the ball and comes to lie beside its way, so that whoever broke him sees him go and crash:
+# about as far on as the ball gets in this time, and so far beside its line. A blow that no flight gave drives him the least of it.
+const LIES_AHEAD_S := 1.1
+const LIES_AHEAD := Vector2(16.0, 52.0)
+const LIES_ASIDE := 14.0
+# The places looked at lie this far from where he was struck, all round.
+const LIES_TRIES_M: Array[float] = [54.0, 50.0, 46.0, 42.0, 38.0, 34.0, 30.0, 26.0, 22.0, 18.0, 14.0, 10.0]
+const LIES_TRIES_ROUND := 48
+# He keeps this far from the middle of the plate and has this much room round him. No ledge is his floor.
+const LIES_FROM_PLATE_M := 15.0
+const LIES_ROOM_M := 6.5
+const LIES_OVER_PLATE_M := 7.0
+# He comes down before he gets there and slides the rest: from this share of the way on it must be free, too.
+const SLIDES_FROM := 0.8
+const SLIDES_ROOM_M := 4.0
 # A ball slower than this, or farther from him than that, did not break him by flying into him.
 const FLIES_MPS := 6.0
 const FLIES_NEAR_M := 12.0
@@ -410,28 +415,32 @@ func falling() -> bool:
 	return dark >= 0.0 and dark < falls_s
 
 
-# Where the Warden comes to lie who was struck at `struck_at` by a ball at `ball`.
+# Where he comes to lie. Every place is looked at before it is taken. Without a free one he falls where he is: Vector3.INF.
 func resting_place(struck_at: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
 	var flight := velocity.slide(Vector3.UP)
 	var off := (struck_at - ball).slide(Vector3.UP)
 	_ball_from = ball
 	_ball_way = flight.normalized() if flight.length() > FLIES_MPS else Vector3.ZERO
-	var way := _ball_way if _ball_way != Vector3.ZERO and off.length() < FLIES_NEAR_M else off.normalized()
+	var rammed := _ball_way != Vector3.ZERO and off.length() < FLIES_NEAR_M
+	var way := _ball_way if rammed else off.normalized()
 	if way == Vector3.ZERO:
 		way = Vector3.RIGHT
-	var spot := global_position + Vector3(LIES_AT.x, 0.0, LIES_AT.y)
-	var best := -INF
-	for ahead in LIES_AHEAD:
-		for aside in LIES_ASIDE:
-			var worth := ahead - aside * ASIDE_COSTS
-			for side: float in [-1.0, 1.0]:
-				var at := struck_at + way * ahead + way.cross(Vector3.UP) * aside * side
-				var from_plate := Vector2(at.x - global_position.x, at.z - global_position.z).length()
-				if worth > best and from_plate > LIES_FROM_PLATE.x and from_plate < LIES_FROM_PLATE.y and not _before_gates(at) and clear_at(at, LIES_ROOM_M):
-					best = worth
-					spot = at
-	spot.y = floor_at(spot.x, spot.z)
-	return spot
+	var ahead := clampf(flight.length() * LIES_AHEAD_S, LIES_AHEAD.x, LIES_AHEAD.y) if rammed else LIES_AHEAD.x
+	var tries := []
+	for i in LIES_TRIES_ROUND:
+		var out := way.rotated(Vector3.UP, TAU * i / LIES_TRIES_ROUND)
+		for far in LIES_TRIES_M:
+			var from_ball := off + out * far
+			tries.append([absf(out.dot(way) * far - ahead) + absf(from_ball.slide(way).length() - LIES_ASIDE), i, far])
+	tries.sort()
+	for each: Array in tries:
+		var on: Vector3 = way.rotated(Vector3.UP, TAU * each[1] / LIES_TRIES_ROUND) * each[2]
+		var at := struck_at + on
+		if (at - global_position).slide(Vector3.UP).length() < LIES_FROM_PLATE_M or floor_at(at.x, at.z) > global_position.y + LIES_OVER_PLATE_M:
+			continue
+		if not _before_gates(at) and clear_at(at, LIES_ROOM_M) and _free_at(struck_at + on * SLIDES_FROM, SLIDES_ROOM_M):
+			return Vector3(at.x, floor_at(at.x, at.z), at.z)
+	return Vector3.INF
 
 
 func floor_at(x: float, z: float) -> float:
@@ -443,6 +452,10 @@ func clear_at(at: Vector3, room: float) -> bool:
 	var off := (at - _ball_from).slide(Vector3.UP)
 	if _ball_way != Vector3.ZERO and off.dot(_ball_way) > 0.0 and off.slide(_ball_way).length() < room + BALL_ROOM_M:
 		return false
+	return _free_at(at, room)
+
+
+func _free_at(at: Vector3, room: float) -> bool:
 	var shape := CylinderShape3D.new()
 	shape.radius = room
 	shape.height = 3.0

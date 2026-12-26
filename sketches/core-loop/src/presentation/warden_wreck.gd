@@ -15,6 +15,8 @@ const FLAT_AT_M := 2.35
 const FLAT_LEFT := 0.12
 # So deep the flat side lies in the floor.
 const BED_M := 0.3
+# From his middle to his side, and to his farthest end.
+const HULL_M := Vector2(3.2, 4.5)
 const MIDDLE := Vector3(0.0, 4.0, 0.0)
 # Where the fall drove him in, as seen from his middle: the way it faces, how far out the hull ends there now, and what is
 # left of all that stood out past it. The first is on top towards the player, the second on his foot, the third on his shoulder,
@@ -27,6 +29,17 @@ const BLOWS := [
 	[Vector3(-0.90, -0.40, 0.05), 1.7, -0.3],
 ]
 const WRINKLE_M := 0.14
+# The last blow drives him off much faster than the ball that dealt it. He crashes after CRASHES_S and slides on until SLIDES_S.
+# His speed over the ground as shares of his fastest: it is there after KICK_S, falls to CRASH_SHARE until he crashes, then to 0.
+const KICK_S := 0.04
+const CRASHES_S := 0.8
+const SLIDES_S := 1.3
+const CRASH_SHARE := 0.5
+const FLIES_FALL := 34.0
+# He goes on along the ball's way and only bears off to his place late: this power of his share of the way. Where something
+# solid stands in that way he takes the next one. The last goes straight to his place.
+const BEARS_OFF: Array[float] = [3.0, 2.2, 1.5, 1.0]
+const LOOKS_AHEAD_S := 0.15
 const HULL_BONES := ["Root", "Hull"]
 # The cells that tore off leave him at different times after the last blow, land this far from him and fly this long.
 const LEAVES_S := Vector2(0.12, 0.85)
@@ -34,7 +47,7 @@ const THROW_M := Vector2(5.2, 11.0)
 const THROW_S := Vector2(0.5, 1.15)
 const THROW_FALLS := 22.0
 const THROW_TURNS := 2
-const THROW_FASTEST := 40.0
+const THROW_FASTEST := 60.0
 const CELL_ROOM_M := 2.5
 const THROW_TRIES := 24
 # The hop after the first touch, as a share of its flight's time and of its way.
@@ -128,6 +141,49 @@ func tip(share: float) -> void:
 
 func middle() -> Vector3:
 	return _body.global_transform * MIDDLE
+
+
+# Where his middle is `lain` seconds after a last blow along `way`, going from `from` to the place `to` on the floor. Once he
+# has come down only its x and z count: the floor carries him.
+static func flown(lain: float, from: Vector3, to: Vector3, way: Vector3, bears: float) -> Vector3:
+	var gone := _way_gone(lain) / _way_gone(SLIDES_S)
+	var all := (to - from).slide(Vector3.UP)
+	var ahead := way * maxf(all.dot(way), 0.0)
+	var on := from + ahead * gone + (all - ahead) * pow(gone, bears)
+	var share := lain / CRASHES_S
+	on.y = lerpf(from.y, to.y + FLAT_AT_M - BED_M, share) + 0.5 * FLIES_FALL * CRASHES_S * CRASHES_S * share * (1.0 - share)
+	return on
+
+
+# Which of the ways to his place nothing solid stands in.
+static func free_way(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, way: Vector3) -> float:
+	for bears in BEARS_OFF:
+		var free := true
+		var at := from
+		for i in range(1, ceili(SLIDES_S / LOOKS_AHEAD_S)):
+			var on := flown(LOOKS_AHEAD_S * i, from, to, way, bears)
+			on.y = maxf(on.y, to.y + FLAT_AT_M)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, on, 1))
+			free = free and (hit.is_empty() or not hit.collider is StaticBody3D)
+			at = on
+		if free:
+			return bears
+	return BEARS_OFF.back()
+
+
+static func _way_gone(lain: float) -> float:
+	var kick := clampf(lain, 0.0, KICK_S)
+	var flies := clampf(lain - KICK_S, 0.0, CRASHES_S - KICK_S)
+	var slides := clampf(lain - CRASHES_S, 0.0, SLIDES_S - CRASHES_S)
+	return kick * kick / KICK_S * 0.5 + flies * (1.0 - (1.0 - CRASH_SHARE) * 0.5 * flies / (CRASHES_S - KICK_S)) + CRASH_SHARE * slides * (1.0 - 0.5 * slides / (SLIDES_S - CRASHES_S))
+
+
+# Whether his hull stands between the lens and the ball, or the lens is in it.
+func hides(lens: Vector3, ball: Vector3) -> bool:
+	var at := middle()
+	if lens.distance_to(at) < HULL_M.y:
+		return true
+	return ball.distance_to(at) > HULL_M.x and Geometry3D.get_closest_point_to_segment(at, lens, ball).distance_to(at) < HULL_M.x
 
 
 # How far his flat side is over a floor at `floor_y`.
