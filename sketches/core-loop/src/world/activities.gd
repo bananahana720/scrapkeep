@@ -1046,6 +1046,11 @@ func _on_flow_changed(state: String) -> void:
 		return
 	if state != "victory":
 		return
+	prepare_next()
+
+
+# Starts to build the places of the next park, one a tick, hidden and still.
+func prepare_next() -> void:
 	_drop_ahead()
 	var flow = ctx.get("flow")
 	if flow == null or not flow.has_method("run_ends_after") or flow.run_ends_after(ctx.run.stage):
@@ -1162,6 +1167,10 @@ func _uncover(ahead: Dictionary) -> void:
 	ahead.holder.visible = true
 	ahead.holder.process_mode = Node.PROCESS_MODE_INHERIT
 	_holders.append(ahead.holder)
+
+
+func next_prepared() -> bool:
+	return not _ahead.is_empty() and not _ahead.plan.is_empty() and _ahead.built.size() == _ahead.plan.sites.size()
 
 
 func _drop_ahead() -> void:
@@ -2743,7 +2752,7 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 	if spec.has("trough"):
 		var ride := TroughCourse.new()
 		s.add_child(ride)
-		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), true, ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
 		s.course = ride
 	elif String(spec.get("route", "")) != "":
 		var course := SurgeCourse.new()

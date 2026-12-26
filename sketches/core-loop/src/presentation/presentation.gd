@@ -66,6 +66,8 @@ const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
 const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
+# The timber loads it by its path, so that the two can name each other. Held here, a park does not wait for its files.
+const TroughFeet := preload("res://src/presentation/trough_feet.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")

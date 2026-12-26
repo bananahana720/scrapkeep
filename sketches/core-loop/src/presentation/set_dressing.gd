@@ -67,6 +67,8 @@ var _pending_planned := {}
 var _batch_queue: Array = []
 var _entry_skip_frame := -1
 const BATCH_SLICE_USEC := 1500
+# A park has over a thousand patches of litter. Two a frame left the last of them out for ten seconds.
+const BATCHES_A_FRAME := 8
 static var _broken_rock: ArrayMesh
 
 class Plan:
@@ -221,7 +223,7 @@ func _step_batch_queue() -> void:
 		return
 	var deadline := Time.get_ticks_usec() + BATCH_SLICE_USEC
 	var built := 0
-	while not _batch_queue.is_empty() and built < 2:
+	while not _batch_queue.is_empty() and built < BATCHES_A_FRAME:
 		_run_batch_step(_batch_queue.pop_front())
 		built += 1
 		if Time.get_ticks_usec() >= deadline:
