@@ -6,6 +6,7 @@ extends SceneTree
 # - No ring comes down while the ball is high over the ground.
 # - A landing held up by bad ground past MUSTER_LATE_S gives a second, short call before it lands.
 # - A ball that comes to rest a little off free ground after such a delay gets its crew after one or two calls.
+# - Free ground that lies between the eight bearings the search asks first is found too.
 # - A Warden's fight that begins during the siren drops the call.
 # - Near a structure the ground is no room for a ring, and no machine lands on one.
 
@@ -16,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 const SPEED := 28.0
 const HIGH_M := 12.0
-const EXPECTED_CHECKS := 24
+const EXPECTED_CHECKS := 27
 
 var _t := T.new("muster_behind_test")
 
@@ -86,7 +87,8 @@ func _pick_off(game, s, least: float, most: float, reach := 80, step := 8) -> Ve
 
 
 # A place without room, with none within a short roll at most of the eight bearings the search asks, but at one or two.
-func _pick_beside(game, s, step: int) -> Vector2:
+# With `between` none of those is free, but one of the eight bearings between them is.
+func _pick_beside(game, s, step: int, between := false) -> Vector2:
 	var row := Vector2(s.global_position.x, s.global_position.z)
 	var acts = game.world.activities
 	for ox in range(-300, 301, step):
@@ -96,11 +98,16 @@ func _pick_beside(game, s, step: int) -> Vector2:
 				continue
 			var level: float = game.ctx.terrain.height(p.x, p.y)
 			var free := 0
+			var free_between := 0
 			for off in acts.MUSTER_WIDE_M:
-				for k in 8:
-					var at: Vector2 = p + Vector2.from_angle(TAU * k / 8.0) * off
-					free += int(absf(game.ctx.terrain.height(at.x, at.y) - level) < 7.0 and acts.clear_ground(PackedVector2Array([at]), float(s.rule["ring"]), s))
-			if free in [1, 2]:
+				for k in 16:
+					var at: Vector2 = p + Vector2.from_angle(TAU * k / 16.0) * off
+					var fits := int(absf(game.ctx.terrain.height(at.x, at.y) - level) < 7.0 and acts.clear_ground(PackedVector2Array([at]), float(s.rule["ring"]), s))
+					if k % 2 == 0:
+						free += fits
+					else:
+						free_between += fits
+			if (free == 0 and free_between > 0) if between else free in [1, 2]:
 				return p
 	return Vector2.INF
 
@@ -282,6 +289,17 @@ func _run_at_hz(hz: int) -> bool:
 		rests.append({"at": rest, "landed": s.started, "calls": announced.size() - 1, "s": snappedf(float(ticks) / hz, 0.01)})
 	_t.check("%d Hz: a ball that rests off free ground after a late landing gets its crew after one or two calls" % hz,
 		rests.all(func(r): return r.landed and r.calls in [1, 2] and r.at != Vector2.INF), "%s" % [rests])
+
+	var gap := _pick_beside(game, s, 20, true)
+	s = await _fresh_stage(game, called_seed)
+	clear = _pick_spot(game, s, true)
+	await _until_siren_ends(game, s, clear, 2)
+	ticks = 0
+	while not s.started and ticks < 3 * hz:
+		await _hold_at(game, gap, Vector3.ZERO, 1)
+		ticks += 1
+	_t.check("%d Hz: free ground between the eight bearings is found too, within two seconds" % hz,
+		gap != Vector2.INF and s.started and ticks <= 2 * hz, "at %s, landed %s after %.2f s" % [gap, s.started, float(ticks) / hz])
 
 	var ended := []
 	var hears := func(id: String, how: String) -> void: if id == "stocktake_muster": ended.append(how)
