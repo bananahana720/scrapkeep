@@ -10,8 +10,8 @@ extends SceneTree
 # Balls that roll in from in front and through never touch the rock or the fill below the bore; planted: with the rock
 # lifted by its distance from the bore, they do.
 # Of those named places only the ones in FILLED may have no room for a ball; how many had none is printed.
-# PLANT --plant-hollow -> nothing is filled
-# PLANT --plant-filled -> a block fills one more named place
+# PLANT --plant-hollow -> [no room for a ball under its bank or low pipe]: nothing is filled
+# PLANT --plant-filled -> [no further named place is filled]: a block fills one more named place
 # `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 
 const Terrain := preload("res://src/world/terrain.gd")

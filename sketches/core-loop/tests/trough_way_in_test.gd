@@ -12,7 +12,7 @@ extends SceneTree
 # (d) the mouth is no ramp: until its walls have closed no tenth of a second costs the ball more than 1 m/s, and up to a
 #     brisk pace it never leaves the floor. Read on the floor only, not up the curl beside it.
 # (e) the crane that hunts the ball never stands in the trough ahead of it: it comes down beside the trough.
-# PLANT --plant-crane-anywhere -> the crane does not know the ride: it waits in the mouth and lands in the trough.
+# PLANT --plant-crane-anywhere -> [no crane stands in the trough ahead of the ball]: the crane does not know the ride: it waits in the mouth and lands in the trough.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

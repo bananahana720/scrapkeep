@@ -7,7 +7,7 @@ extends SceneTree
 # - From four places on the plateau, at two speeds, steered straight at the ridge or left alone, no ball gets behind it.
 # - The curve leads every steered ball round, out towards the valley, and none is put back by the game.
 # - It keeps its speed: at least KEEPS of what the same ball has after the same time on level ground.
-# PLANT the ground before this change (git checkout of the park's layout and its baked maps) -> balls end behind the ridge.
+# By hand: on the ground before this change (the park's layout and its baked maps of then) balls end behind the ridge.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
