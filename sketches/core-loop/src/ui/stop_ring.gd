@@ -66,7 +66,7 @@ func _on_fact(kind: String, at: Vector3) -> void:
 		var call := {"at": at, "left": CALL_S, "who": who, "id": who.get_instance_id() if who != null else 0,
 			"foe": FoeShapes.id_of(String(who.get("kind"))) if who != null else FoeShapes.NEUTRAL}
 		_calls.append(call)
-		if who != null:
+		if who != null and who.has_signal("died"):
 			# In a big fight a dead machine is not freed but kept for the next one, so its node says nothing.
 			who.connect("died", func(_at: Vector3, _value: int) -> void: call.left = 0.0, CONNECT_ONE_SHOT)
 

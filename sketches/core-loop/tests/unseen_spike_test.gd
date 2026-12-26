@@ -34,6 +34,11 @@ class Machine extends Node3D:
 	var kind := "lobber"
 
 
+# A boss part is among the enemies too, and never tells that it died.
+class BossPart extends Node3D:
+	var kind := "brindle_hull"
+
+
 class Stand:
 	var events := Events.new()
 	var flow := Flow.new()
@@ -92,6 +97,14 @@ func _run() -> void:
 	kept.died.emit(kept.global_position, 0)
 	await _drawn()
 	t.eq("it is gone when its machine dies and is kept", ring.wedges.size(), 0)
+	kept.free()
+	var part := BossPart.new()
+	part.add_to_group("enemy")
+	root.add_child(part)
+	part.global_position = Vector3(0.0, 1.0, 40.0)
+	game.events.world_fact.emit(StopRing.CALL_FACT, part.global_position)
+	await _drawn()
+	t.eq("a call beside a boss part shows too", ring.wedges.size(), 1)
 	quit(t.verdict())
 
 
