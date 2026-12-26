@@ -111,6 +111,7 @@ func _red_side(cam: Camera3D) -> void:
 	var ball: Vector3 = _game.player.shown_position()
 	var at := cam.unproject_position(ball)
 	var in_view := 0
+	var near := 0
 	var wrong := []
 	for k in 16:
 		for far: float in [6.0, 12.0, 24.0]:
@@ -121,12 +122,16 @@ func _red_side(cam: Camera3D) -> void:
 				if cam.is_position_behind(source):
 					if red.pointer.y <= 0.0:
 						wrong.append([k, far, high, red.pointer])
+				# Right over the lens, nearer than half way to the ball, its height counts less and less: see source_dir().
+				elif cam.to_local(source).z > cam.to_local(ball).z * DangerMark.FULL_HEIGHT_AT:
+					near += 1
 				elif cam.get_viewport().get_visible_rect().has_point(at + off) and off.length() > red.ball_box.size.x * 0.5:
 					in_view += 1
 					if absf(red.pointer.angle_to(off)) > deg_to_rad(30.0):
 						wrong.append([k, far, high, red.pointer, off])
 	red.free()
-	_t.check("the red danger mark stands where the picture shows the danger", in_view > 30 and wrong.is_empty(), "%d in view, wrong %s" % [in_view, wrong])
+	_t.check("the red danger mark stands where the picture shows the danger", in_view > 100 and near < 20 and wrong.is_empty(),
+		"%d in view, %d close to the lens, wrong %s" % [in_view, near, wrong])
 
 
 func _run() -> void:
