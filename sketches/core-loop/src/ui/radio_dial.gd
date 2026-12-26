@@ -102,9 +102,9 @@ func teaching() -> bool:
 	return _teach > 0.0 and not Glyphs.is_pad()
 
 
-static func blurb_lines(blurb: String, wrap := SWOLLEN.x - 24.0) -> int:
+static func blurb_lines(blurb: String, width := SWOLLEN.x - 24.0) -> int:
 	var font := UiFonts.bold()
-	return roundi(font.get_multiline_string_size(blurb, HORIZONTAL_ALIGNMENT_LEFT, wrap, UiTokens.CAPTION).y / font.get_height(UiTokens.CAPTION))
+	return roundi(font.get_multiline_string_size(blurb, HORIZONTAL_ALIGNMENT_LEFT, width, UiTokens.CAPTION).y / font.get_height(UiTokens.CAPTION))
 
 
 func swollen() -> bool:
