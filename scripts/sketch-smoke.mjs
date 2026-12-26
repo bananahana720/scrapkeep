@@ -206,7 +206,8 @@ export const BATCH_MAX_TESTS = 8;
 export const BATCH_MAX_MS = 60_000;
 export const BATCH_TEST_MAX_MS = 15_000;
 export const SMOKE_BATCH_SIZE_DEFAULT = 24;
-export const SMOKE_BATCH_TEST_MAX_MS = 25_000;
+export const SMOKE_BATCH_TEST_MAX_MS = 120_000;
+export const SMOKE_BATCH_MS_PER_PLACE = 20_000;
 export const SMOKE_BATCH_FALLBACK_MS = 10_000;
 
 export function smokeBatchSize(env = process.env) {
@@ -230,6 +231,22 @@ export function batchable(source) {
     !isSolo(source) &&
     !BATCH_SOLO.test(source) &&
     !plantedScriptErrors(source)
+  );
+}
+
+// quirk: these ran out of their time limit even alone, so in a shared start they would cost it twice.
+const OWN_START = new Set([
+  "tests/card_win_hold_test.gd",
+  "tests/on_the_hook_test.gd",
+  "tests/run_continue_jobs_test.gd",
+  "tests/structure_rows_test.gd",
+]);
+
+export function sharesStart(source, timedMs, rel = "") {
+  return (
+    !OWN_START.has(rel) &&
+    (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) &&
+    batchable(source)
   );
 }
 
@@ -1219,6 +1236,12 @@ function readSmokeTimings(file = TIMINGS_FILE) {
   }
 }
 
+export const SHARED_RED = "RED IN A SHARED START, GREEN ALONE";
+
+export function sharedRedLines(label, lines) {
+  return [`${SHARED_RED} ${label}`, ...lines.map((line) => "  >> " + line)];
+}
+
 let warmBatchLeaks = 0;
 
 async function runBatchJobs(batchJobs) {
@@ -1226,7 +1249,8 @@ async function runBatchJobs(batchJobs) {
   const fixedFps = batchJobs[0].fixedFps ?? null;
   const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
   const rels = batchJobs.map((job) => job.rel);
-  const timeoutMs = batchTimeoutMs(batchJobs);
+  const limits = new Map(batchJobs.map((job) => [job.rel, job.timeoutMs]));
+  const longest = Math.max(...limits.values());
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const started = Date.now();
   const result = await new Promise((resolve) => {
@@ -1246,11 +1270,26 @@ async function runBatchJobs(batchJobs) {
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    let hung = false;
+    let timer;
+    const allow = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        hung = true;
+        child.kill("SIGKILL");
+      }, ms);
+    };
+    allow(longest);
+    // quirk: one limit for the whole engine would let a hung test hold it for the sum of all of them.
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      const start = /^BATCH START (\S+)/.exec(line);
+      if (start) allow(limits.get(start[1]) ?? longest);
+      else if (/^BATCH END /.test(line)) allow(longest);
+    });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
-      resolve({ code, signal, output, scriptFailed: scriptFailed() });
+      resolve({ code, signal, output, hung, scriptFailed: scriptFailed() });
     });
   });
   const { done, cut, rest, outside } = splitBatch(result.output, rels, Date.now() - started);
@@ -1260,9 +1299,30 @@ async function runBatchJobs(batchJobs) {
     result.signal !== null ||
     result.code === null ||
     (result.code !== 0 && done.every((row) => row.exit === 0));
-  if (outsideLeak || (unexpectedExit && !result.scriptFailed)) {
+  const stoppedAtTest = result.hung && (done.length > 0 || cut !== null);
+  const sharedReds = new Map();
+  for (const row of done) {
+    const judged = judge({ test: `res://${row.test}`, status: row.exit, output: row.output });
+    if (judged.ok) continue;
+    const lines = [...(judged.reason ? [judged.reason] : []), ...failingLines(row.output)];
+    sharedReds.set(row.test, lines.length > 0 ? lines : [`exit ${row.exit}`]);
+  }
+  if (cut)
+    sharedReds.set(cut, [
+      result.hung
+        ? "ran into its time limit"
+        : `the game ended in it (${result.signal ?? result.code})`,
+    ]);
+  const runAlone = async (job) => {
+    const row = await runAsync(job);
+    const lines = sharedReds.get(job.rel);
+    if (!row.ok || !lines) return row;
+    for (const line of sharedRedLines(job.label, lines)) console.log(line);
+    return { ...row, shared_red: lines };
+  };
+  if (outsideLeak || (unexpectedExit && !result.scriptFailed && !stoppedAtTest)) {
     const soloResults = [];
-    for (const job of batchJobs) soloResults.push(await runAsync(job));
+    for (const job of batchJobs) soloResults.push(await runAlone(job));
     return soloResults;
   }
   const byRel = new Map(batchJobs.map((job) => [job.rel, job]));
@@ -1276,11 +1336,14 @@ async function runBatchJobs(batchJobs) {
       out.push(report(job, row.exit, row.output, row.ms, null));
     else reruns.push(job);
   }
-  for (const rel of [...(cut ? [cut] : []), ...rest]) {
+  for (const rel of [...(cut ? [cut] : []), ...(stoppedAtTest ? [] : rest)]) {
     const job = byRel.get(rel);
     if (job) reruns.push(job);
   }
-  for (const job of reruns) out.push(await runAsync(job));
+  const again = stoppedAtTest ? rest.map((rel) => byRel.get(rel)).filter(Boolean) : [];
+  for (const job of reruns) out.push(await runAlone(job));
+  if (again.length === 1) out.push(await runAsync(again[0]));
+  else if (again.length > 1) out.push(...(await runBatchJobs(again)));
   return out;
 }
 
@@ -1298,7 +1361,7 @@ async function pool(
       : explicitBatchSize || width <= 1
         ? batchSize
         : Math.min(batchSize, Math.max(2, Math.ceil(batchableCount / width)));
-  const effectiveBatchMaxMs = Math.max(BATCH_MAX_MS, effectiveBatchSize * 8_000);
+  const effectiveBatchMaxMs = Math.max(BATCH_MAX_MS, effectiveBatchSize * SMOKE_BATCH_MS_PER_PLACE);
   async function worker() {
     while (queue.length > 0) {
       const first = queue[0];
@@ -1474,8 +1537,7 @@ async function main() {
         userArgs.length === 0 &&
         hasBatchDriver &&
         !isSoloJob &&
-        (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) &&
-        batchable(source);
+        sharesStart(source, timedMs, rel);
       const job = {
         label: `${name} ${script}`,
         args: [...base, ...fixedFpsArgs, "--script", script, ...userArgs],
@@ -1518,6 +1580,13 @@ async function main() {
   for (const result of skipped) {
     console.log(`  ${result.label}`);
     for (const line of result.skips.slice(0, 3)) console.log(`    ${line}`);
+  }
+  const sharedOnly = results.filter((result) => result.shared_red);
+  if (sharedOnly.length > 0) {
+    console.log(`${sharedOnly.length} tests were red in a shared start and green alone:`);
+    for (const result of sharedOnly)
+      for (const line of [result.label, ...result.shared_red.map((text) => "  >> " + text)])
+        console.log(`  ${line}`);
   }
   const leaks = leakLine(results.map((result) => result.leak).filter(Boolean), warmBatchLeaks);
   if (leaks) console.log(leaks);

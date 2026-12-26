@@ -28,6 +28,7 @@ import {
   nearLimit,
   numbered,
   orderChunksByDuration,
+  parseSharedReds,
   parseSmokeLog,
   parseWeekly,
   parseWindow,
@@ -98,6 +99,22 @@ test("a runner log yields one result per test and ignores import and summary lin
     { test: "a_test", ok: true, exit: "0", seconds: 12 },
     { test: "b_test", ok: false, exit: "null", seconds: 360.1 },
     { test: "c_test", ok: false, exit: "null", seconds: 180 },
+  ]);
+});
+
+test("a test that was red only in a shared start is named with its failed lines", () => {
+  const log = [
+    "PASS sketches/core-loop res://tests/a_test.gd exit=0 12.0s",
+    "RED IN A SHARED START, GREEN ALONE sketches/core-loop res://tests/a_test.gd",
+    "  >> [the ball rolls on] stopped -> FAIL",
+    "FAIL sketches/core-loop res://tests/b_test.gd exit=1 3.0s",
+    "  >> [small median] 119.1 s -> FAIL",
+    "1 tests were red in a shared start and green alone:",
+    "  sketches/core-loop res://tests/a_test.gd",
+    "    >> [the ball rolls on] stopped -> FAIL",
+  ].join("\n");
+  assert.deepEqual(parseSharedReds(log), [
+    { test: "a_test", lines: ["[the ball rolls on] stopped -> FAIL"] },
   ]);
 });
 
@@ -1242,6 +1259,18 @@ test("orderChunksByDuration packs slowest-first across chunks without changing t
   assert.equal(single.length, 1);
   assert.deepEqual(single[0], ["b_test", "d_test", "e_test", "f_test", "c_test", "a_test"]);
   assert.deepEqual(orderChunksByDuration([], 60, timings), []);
+});
+
+test("orderChunksByDuration spreads tests without a time over both lanes", () => {
+  const untimed = Array.from({ length: 30 }, (_, i) => `new_${String(i).padStart(2, "0")}_test`);
+  const timed = Array.from({ length: 10 }, (_, i) => `old_${i}_test`);
+  const timings = Object.fromEntries(timed.map((name) => [`tests/${name}.gd`, 10_000]));
+  const lanes = orderChunksByDuration([...untimed, ...timed], 30, timings);
+  assert.deepEqual(
+    lanes.map((lane) => lane.length),
+    [20, 20],
+  );
+  assert.deepEqual(lanes.flat().sort(), [...untimed, ...timed].sort());
 });
 
 test("godotBinary falls back to the sketch-smoke default binary when GODOT_BIN is unset", () => {

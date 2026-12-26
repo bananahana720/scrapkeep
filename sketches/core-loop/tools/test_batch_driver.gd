@@ -229,6 +229,9 @@ var root_size := Vector2i.ZERO
 var content_scale_size := Vector2i.ZERO
 var content_scale_aspect := Window.CONTENT_SCALE_ASPECT_KEEP
 var mouse_mode := Input.MOUSE_MODE_VISIBLE
+var smoothing: bool
+var jitter_fix: float
+var buses: AudioBusLayout
 
 
 func _init(owner: SceneTree, list: Array) -> void:
@@ -238,6 +241,9 @@ func _init(owner: SceneTree, list: Array) -> void:
 	content_scale_size = tree.root.content_scale_size
 	content_scale_aspect = tree.root.content_scale_aspect
 	mouse_mode = Input.mouse_mode
+	smoothing = tree.physics_interpolation
+	jitter_fix = Engine.physics_jitter_fix
+	buses = AudioServer.generate_bus_layout()
 
 
 func finish(code: int) -> void:
@@ -258,7 +264,14 @@ func _schedule_next(callback: Callable) -> void:
 	tree.root.add_child(_NextGate.new(tree, callback))
 
 
+# A game lets go of the sound buses and the keys only when the test's script is gone, so they go back after that.
+func reset_engine() -> void:
+	AudioServer.set_bus_layout(buses)
+	InputMap.load_from_project_settings()
+
+
 func next() -> void:
+	reset_engine()
 	index += 1
 	if index >= paths.size():
 		tree.set_script(null)
@@ -304,6 +317,9 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	Engine.physics_jitter_fix = jitter_fix
+	if tree.physics_interpolation != smoothing:
+		tree.physics_interpolation = smoothing
 	FrameArrivals.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
