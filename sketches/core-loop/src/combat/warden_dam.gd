@@ -719,7 +719,10 @@ func _pass_by(w, ball: Vector3, v: Vector3) -> void:
 # Every opening counts once: it is a miss when the ball has gone by, when the drum goes up without a part, or when the ball
 # comes just after that.
 func _try(w, ball: Vector3, v: Vector3) -> void:
-	if not w.fleet.ctx.flow.engaged() or w.hp <= 0.0 or riding:
+	if not w.fleet.ctx.flow.engaged() or w.hp <= 0.0:
+		return
+	if riding:
+		_tried = count.turns if _counted != count.turns else -1
 		return
 	var off: Vector3 = w.family_point_at() - ball
 	var flat := Vector2(off.x, off.z).length()

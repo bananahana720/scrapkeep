@@ -14,6 +14,9 @@ const Dam := preload("res://src/combat/warden_dam.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
+# Beside the drum by so much a ball still tried for it, and even the drum that leans furthest does not reach it.
+const WIDE := 13.8
+
 var t := T.new("dam_second_try_test")
 var game
 var w
@@ -51,6 +54,8 @@ func _fresh() -> void:
 
 # One opening of the middle gate and a ball that rolls by the drum this far beside it, at this speed.
 func _pass(beside: float, speed: float) -> void:
+	# Each pass has an opening of its own.
+	d.count.turns += 1
 	d.count.lane = 0
 	d.count.from_x = 0.0
 	d.count.time = Count.COUNT
@@ -80,7 +85,7 @@ func _counts() -> void:
 	await _ticks(int((Count.STAYS + 0.5) * hz))
 	t.eq(says + "an opening nobody tries for is no miss", _misses(), 0)
 	for i in Count.MISSES + 2:
-		await _pass(11.0, 14.0)
+		await _pass(WIDE, 14.0)
 		t.eq(says + "opening %d, passed beside, counts once" % (i + 1), _misses(), mini(i + 1, Count.MISSES))
 	t.check(says + "after that an opening lasts longer", d.count.stays() > Count.STAYS + 5.0, "%.1f s" % d.count.stays())
 	t.eq(says + "and no part has fallen for it", w.chunks_left(), 3)

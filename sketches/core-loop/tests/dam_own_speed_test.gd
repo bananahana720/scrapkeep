@@ -112,7 +112,12 @@ func _keeps_the_way() -> void:
 			var fast := 0
 			game.camera.snap(Vector3.BACK * side)
 			var at: Vector3 = d.crest(w) + Vector3.FORWARD * side * (Dam.CORE_RADIUS + 3.0)
-			game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.z, 1.05), Vector3.BACK * side * start)
+			at = game.ctx.terrain.drop_point(at.x, at.z, 1.05)
+			# The eye has turned to the ball, as it has to one that rolls up by itself.
+			for i in hz:
+				game.player.reset_to(at + Vector3.FORWARD * side * 6.0)
+				await physics_frame
+			game.player.reset_to(at, Vector3.BACK * side * start)
 			game.player.source.hold = {"move": Vector2.DOWN}
 			for i in hz * 6:
 				await physics_frame
