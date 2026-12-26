@@ -76,6 +76,8 @@ const CRASH_PUFFS := 18
 const CRASH_DUST_S := 0.7
 # He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
 const HIVE_LENS_M := Vector2(7.0, 11.0)
+# So long after the last blow the one that is thrown is solid, unless he stands before the ball.
+const HIVE_SOLID_S := 1.4
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const MIND_CHUNK_FINGERS := [
 	{"clip": "chunk_lost", "seam": "ancient_light_seam3"},
@@ -4645,8 +4647,8 @@ func _clear_lens(rec: Dictionary) -> void:
 			shade_wreck(rec, camera)
 		return
 	var from := camera.global_position
-	if rec.has("wreck"):
-		# This one stays solid until he really stands before the ball.
+	if rec.has("wreck") and rec.lain < HIVE_SOLID_S:
+		# The player shall see this one crash: so long he is only clear where he stands before the ball.
 		if not rec.wreck.hides(from, ctx.player.shown_position()):
 			return
 	elif not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(from):
