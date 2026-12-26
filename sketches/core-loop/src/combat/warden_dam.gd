@@ -62,7 +62,8 @@ const YIELDS_M := 7.5
 const YIELDS_S := 0.25
 const CLEAR_M := 6.5
 # The eye sees a slow ball coming and shuts its slats before it: a blow is a matter of being there first. It does so this
-# many seconds ahead of the touch and looks out again so long after.
+# many seconds ahead of the touch and keeps them shut as long as the ball comes on slowly. In the moment the ball is fast
+# they are open, so the player sees their own speed do it. Before one that turns off it looks out again so long after.
 const BLINKS_AHEAD_S := 0.4
 const BLINK_S := 0.33
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
@@ -353,7 +354,7 @@ func where_open(w):
 # Whether the arrowheads in the picture call the ball to that place: in the fight only while the eye there is open.
 # Out of the picture the sign at its edge leads there all the time.
 func where_calls(w) -> bool:
-	return sheet_live() or not w.fleet.ctx.flow.engaged()
+	return (sheet_live() and not blinks()) or not w.fleet.ctx.flow.engaged()
 
 
 # On the leaf that opens next, low enough to stay clear of the drum before it.
@@ -590,7 +591,7 @@ func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 func _comes_slowly(w, ball: Vector3, v: Vector3) -> bool:
 	var to: Vector3 = w.family_point_at() - ball
 	var closing := v.dot(to.normalized())
-	return v.length() < HITS_AT and closing > 1.0 and to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S
+	return v.length() < HITS_AT and closing > 1.0 and (_yielding or to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S)
 
 
 # Whether the open eye has shut its slats before a slow ball.

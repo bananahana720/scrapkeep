@@ -3,7 +3,7 @@ extends SceneTree
 
 # A part falls off the Dam's Warden only to a ball with speed of its own or to a jump into the open eye. A ball that drifts
 # or lies where the drum comes down is seen coming: the eye shuts its slats before the touch, the drum backs off, stays before
-# it and opens its eye again, and nothing touches the ball. If it then finds the speed, the part falls. The arrowheads over the gate show only while the eye is open, a helper's
+# it with its eye shut, and nothing touches the ball. If it then finds the speed, the part falls. The arrowheads over the gate show only while the eye is open, a helper's
 # shell wears no ring in this fight.
 # Plants, each must turn this red: --plant-any-speed, --plant-mark-stays, --plant-shell-ring,
 # --plant-no-answer, --plant-jump-too-slow, --plant-eye-leaves, --plant-stays-slow.
@@ -18,8 +18,9 @@ const T := preload("res://tests/support/t.gd")
 # What fell off to the last players' hits, in m/s, and the one that only drifted.
 const GOOD := [18.0, 24.0]
 const DRIFTS := 8.0
-# So long the struck eye has to hang before a slow ball, open and in its picture.
+# So long the struck eye has to hang before a slow ball, shut and in its picture, and so soon it is open for a fast one.
 const EYE_SEEN_S := 0.5
+const OPENS_S := 0.15
 
 var t := T.new("dam_own_speed_test")
 var game
@@ -66,7 +67,7 @@ func _aside() -> void:
 
 
 # Keeps the ball at this speed along the ground until it is past the drum or a part falls. What it sees on the way:
-# parts lost, whether the ball met the drum, how far the eye was shut at the touch, how long it was seen open after that,
+# parts lost, whether the ball met the drum, how far the eye was shut at the touch, how long it was seen shut before it after that,
 # and the largest step in the ball's speed.
 func _roll(speed: float) -> Dictionary:
 	var parts: int = w.chunks_left()
@@ -86,7 +87,7 @@ func _roll(speed: float) -> Dictionary:
 		if met and out.lid < 0.0:
 			out.lid = 0.0 if T.plant_active("--plant-no-answer") else view.lid()
 		var drum: Vector3 = w.family_point_at()
-		if out.met and view.lid() < 0.1 and _sees(drum) and drum.z - game.player.shown_position().z > Dam.CORE_RADIUS:
+		if out.met and view.lid() > 0.9 and _sees(drum) and drum.z - game.player.shown_position().z > Dam.CORE_RADIUS:
 			out.eye += 1.0 / hz
 		if met:
 			out.jerk = maxf(out.jerk, (game.player.body().linear_velocity - Vector3(0.0, 0.0, speed)).length())
@@ -131,15 +132,22 @@ func _finds_speed(speed: float) -> void:
 	var parts: int = w.chunks_left()
 	var told := false
 	var after := 0
+	var fast_for := 0
+	var opened := INF
 	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 14.0, Vector3.BACK * DRIFTS)
 	for i in hz * 4:
 		after += int(told)
 		var fast: bool = after > hz / 3 and not T.plant_active("--plant-stays-slow")
 		game.player.body().linear_velocity = Vector3(0.0, 0.0, speed if fast else DRIFTS)
 		await physics_frame
+		if fast and opened == INF:
+			fast_for += 1
+			if view.lid() < 0.1:
+				opened = float(fast_for) / hz
 		told = told or d.blinks() and d.touches(w, game.player.shown_position())
 		if w.chunks_left() < parts:
 			break
+	t.check("%d Hz: the eye is open at once for a ball that has found %.1f m/s" % [hz, speed], opened <= OPENS_S, "%.2f s" % opened)
 	t.check("%d Hz: a ball that was told and then comes at %.1f m/s takes the part off within a second and a half" % [hz, speed],
 		told and w.chunks_left() == parts - 1 and after < hz * 1.5, "told %s parts %d after %.2f s" % [told, w.chunks_left(), float(after) / hz])
 
@@ -155,7 +163,7 @@ func _speeds() -> void:
 		var seen := await _roll(speed)
 		t.check(says + "a ball at %.1f m/s takes nothing" % speed, seen.met and not seen.lost, str(seen))
 		t.check(says + "for the eye has shut before it", seen.lid > 0.9, str(seen))
-		t.check(says + "then the eye hangs open before it", seen.eye >= EYE_SEEN_S, str(seen))
+		t.check(says + "then the eye hangs shut before it", seen.eye >= EYE_SEEN_S, str(seen))
 		# One step of weight, water and grip, no throw.
 		t.check(says + "and is not thrown", seen.jerk < 90.0 / hz * 1.5, str(seen))
 

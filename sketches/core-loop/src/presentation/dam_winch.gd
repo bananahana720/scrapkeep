@@ -191,6 +191,7 @@ var _swings := Vector3.BACK
 var _shove := 1.0
 var _snap := 0.0
 var _blinked := false
+var _quick := false
 var _knocked := KNOCK_S
 var _knock_way := Vector3.BACK
 # From the ball to the drum at the blow.
@@ -589,7 +590,8 @@ func pose(w, driver) -> void:
 	if blinks and not _blinked:
 		_play("clank", _core.global_position, 1.5, CLANK_DB)
 	_blinked = blinks
-	_shutter.pose(open and _snap == 0.0 and not blinks, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or blinks else 1.0))
+	_quick = blinks or (_quick and _shutter.shut() > 0.0)
+	_shutter.pose(open and _snap == 0.0 and not blinks, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or _quick else 1.0))
 	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
