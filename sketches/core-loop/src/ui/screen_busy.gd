@@ -27,6 +27,11 @@ const HIT_S := 1.0
 # go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
 const NEAR_M := 60.0
 const CLEAR_S := 5.0
+# Ordinary machines fight the player for this long after a blow or the start of an attack this near the ball. With none of
+# them left there it is over after BRAWL_OVER_S. One that only passes by, or is still at its work, does not count.
+const BRAWL_M := 35.0
+const BRAWL_S := 4.0
+const BRAWL_OVER_S := 1.0
 # A card that is fading out holds the next one back no longer than this, in real time: a fade cut off
 # half way is never taken back, and nothing may wait on it for good.
 const LEAVE_MAX_S := 0.6
@@ -44,6 +49,8 @@ var _starter := ""
 var _win_left := 0.0
 var _combat := false
 var _clear_for := 0.0
+var _brawl_left := 0.0
+var _machines_by := false
 # Cards still fading, key to the seconds left.
 var _leaving := {}
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
@@ -107,7 +114,10 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S; _brawl_left = BRAWL_S if _machines_by else _brawl_left)
+	events.enemy_struck.connect(func(enemy: Node3D, _kind: String, _force: float):
+		if is_instance_valid(enemy) and enemy.is_inside_tree() and is_instance_valid(_ctx.get("player")) and _off(enemy) <= BRAWL_M:
+			_brawl_left = BRAWL_S)
 
 
 func _hold_for_win() -> void:
@@ -125,6 +135,7 @@ func add_source(source: Callable) -> void:
 
 func fight_over() -> void:
 	_combat = false
+	_brawl_left = 0.0
 	_end_named_fights()
 
 
@@ -163,6 +174,16 @@ func gate_fight() -> bool:
 	return _fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow)
 
 
+# Machines and the player go for each other right here, whatever the rest of the park does.
+func brawling() -> bool:
+	return _brawl_left > 0.0
+
+
+# Nothing is sold in a fight, in a stall or at an auction.
+func trade_shut() -> bool:
+	return gate_fight() or brawling()
+
+
 func fighting() -> bool:
 	return _combat and _clear_for < CLEAR_S or named_fight()
 
@@ -187,6 +208,29 @@ func _machine_near() -> bool:
 				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
 			return true
 	return false
+
+
+func _tend_brawl(delta: float) -> void:
+	_brawl_left = maxf(0.0, _brawl_left - delta)
+	var player = _ctx.get("player") if _ctx != null else null
+	if not is_instance_valid(player) or not is_inside_tree():
+		return
+	_machines_by = false
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if not node.has_method("winding_up") or node.is_dead() or node.is_at_work() or _off(node) > BRAWL_M:
+			continue
+		_machines_by = true
+		if node.winding_up():
+			_brawl_left = BRAWL_S
+			return
+	if not _machines_by:
+		_brawl_left = minf(_brawl_left, BRAWL_OVER_S)
+
+
+# How far a machine is from the ball, on the level.
+func _off(node: Node3D) -> float:
+	var off: Vector3 = node.global_position - _ctx.player.shown_position()
+	return Vector2(off.x, off.z).length()
 
 
 func combat_quiet() -> float:
@@ -467,6 +511,7 @@ func step(delta: float) -> void:
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
 	_clear_for = 0.0 if _machine_near() else _clear_for + delta
+	_tend_brawl(delta)
 	var tree := get_tree() if is_inside_tree() else null
 	var warned := WhyCallout.threat_live(tree)
 	if tree == null or not tree.paused:

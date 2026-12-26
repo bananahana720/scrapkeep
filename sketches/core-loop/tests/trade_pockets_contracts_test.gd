@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-open-in-fight -> [in a fight its light is out]
 
 const Game := preload("res://src/game.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
@@ -25,6 +26,8 @@ func _run() -> void:
 	await process_frame
 	_draws()
 	_auction()
+	_shut_in_a_fight(Trade.SALVAGE_AUCTION)
+	_shut_in_a_fight(Trade.OVERTIME_CONTRACT)
 	_double_shift()
 	_live_double_shift()
 	game.free()
@@ -43,6 +46,33 @@ func _device(kind: String):
 		if device.get_meta("trade_contract", "") == kind:
 			return device
 	return null
+
+
+# No deal is offered while somebody fights the player. Outside a fight its words come only with the key that takes it.
+func _shut_in_a_fight(kind: String) -> void:
+	var device = _device(kind)
+	if not t.check("%s: it stands there" % kind, device != null):
+		return
+	var interact = game.world.interact
+	var busy = game.ctx.screen_busy
+	game.run.cogs = 200
+	game.player.reset_to(device.reach_point())
+	device.show_prompt(false)
+	t.check("%s: without the key it shows its sign alone" % kind, device.prompt.parts()["title"] == "" and device.prompt.parts()["detail"] == "" and device.prompt.keycap == "" and not device.prompt.is_empty())
+	device.show_prompt(true)
+	t.check("%s: its words name the key" % kind, device.prompt.parts()["title"] != "" and device.prompt.keycap != "", device.prompt.keycap)
+	t.check("%s: with nobody near the key takes it" % kind, interact.find_target() == device)
+	var struck := Node3D.new()
+	root.add_child(struck)
+	struck.global_position = game.player.shown_position()
+	if not t.plant_active("--plant-open-in-fight"):
+		game.ctx.events.enemy_struck.emit(struck, "ram", 10.0)
+	device.show_prompt(false)
+	t.check("%s: in a fight its light is out and nothing hangs over it" % kind, not device.ready_now() and device.prompt.is_empty() and device.prompt.keycap == "")
+	t.check("%s: and the key passes it by" % kind, interact.find_target() != device)
+	busy.fight_over()
+	struck.free()
+	t.check("%s: after the fight it is open again" % kind, device.ready_now() and interact.find_target() == device)
 
 
 func _auction() -> void:

@@ -393,7 +393,16 @@ func cycle_bid() -> void:
 	select_bid(Trade.BIDS[(Trade.BIDS.find(offer.cost) + 1) % Trade.BIDS.size()])
 
 
+# A deal or a part for cogs waits until nobody fights the player: its light is out, no words hang over it and the use key
+# passes it by.
+func _shut() -> bool:
+	var busy = ctx.get("screen_busy")
+	return busy != null and (spec.has("contract") or offer.get("cost_kind") == "cogs") and busy.trade_shut()
+
+
 func ready_now() -> bool:
+	if _shut():
+		return false
 	if spec.has("contract"):
 		return not spent and ctx.run.alive()
 	if kind == CHALLENGE_DEVICE:
@@ -489,8 +498,11 @@ func tick(_delta: float) -> void:
 		_signal.available(ready_now())
 
 
+# From afar a deal shows its sign alone. Its words come with the key that takes it.
 func show_prompt(targeted: bool) -> void:
-	if spec.has("contract") and not spent:
+	if _shut() and not spent:
+		prompt.set_interact("", "", "", -1.0)
+	elif spec.has("contract") and not spent:
 		var auction: bool = spec.contract == Trade.SALVAGE_AUCTION
 		var detail := "Scrap Auction · Tap to cycle"
 		if not auction:
@@ -498,7 +510,7 @@ func show_prompt(targeted: bool) -> void:
 			detail = "+%d cogs, core & part\nLate · −%d%% HP and +1 curse" % [row.payout_cogs, roundi(row.penalty_hp_share * 100.0)]
 		prompt.detail_range = Interactables.RELEASE_REACH + 4.0
 		_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
-		prompt.set_interact("res_scrap" if auction else "res_timer", words(), Glyphs.of("interact") if targeted else "", -1.0, detail)
+		prompt.set_interact("res_scrap" if auction else "res_timer", words() if targeted else "", Glyphs.of("interact") if targeted else "", -1.0, detail if targeted else "")
 	else:
 		super.show_prompt(targeted)
 	if targeted and spot_owner == "kindness" and not _offered and not spent:

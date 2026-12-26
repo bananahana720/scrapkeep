@@ -97,8 +97,8 @@ const HOIST_S := 0.45
 # A dear piece is for sale only once it has hung as long as a free gate stands before it takes: wound up out of reach
 # at first, it swings down into place in the last HOIST_S of that wait.
 const DEAR_WAIT_S := RewardGates.READY_S
-# While a Warden or a boss fights, every rack is wound up. Afterwards a hook comes down only once the ball is this far from
-# where it hangs, now and on the way it rolls for this long.
+# While a Warden or a boss fights, or machines fight the player close by, every rack is wound up. Afterwards a hook comes
+# down only once the ball is this far from where it hangs, now and on the way it rolls for this long.
 const FREE_M := 6.0
 const FREE_S := 1.5
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
@@ -1160,8 +1160,10 @@ func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:
 	return node
 
 
+# No trade in a fight: every hook is wound up until it is over. The gift costs nothing, so only a Warden or a boss shuts it.
 func _stow(rack: Rack, ball: Vector3, velocity: Vector3) -> void:
-	var fight: bool = ctx.get("screen_busy") != null and ctx.screen_busy.gate_fight()
+	var busy = ctx.get("screen_busy")
+	var fight: bool = busy != null and (busy.gate_fight() if rack.kind == GIFT else busy.trade_shut())
 	var from := Vector2(ball.x, ball.z)
 	var to := from + Vector2(velocity.x, velocity.z) * FREE_S
 	for hook in rack.hooks:

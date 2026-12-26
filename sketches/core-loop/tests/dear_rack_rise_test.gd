@@ -9,8 +9,8 @@ extends SceneTree
 # 1.5 s more, and must not buy it. One kind also runs at 90 and 120 Hz. In a park whose break sends the ball down a
 # river, the same courses run again with the Warden breaking for real each time, so the river carries the ball as it
 # carries a player's. Rows count per kind of course, with the nearest pass. Then a ball that comes for the piece once
-# it is for sale buys it at its first hit. Last, a ball that rolls right under the piece as it hangs, at the speed the
-# Dam's course once bought it at, neither buys it nor slows.
+# it is for sale buys it with the use key as it rolls by. Last, a ball that rolls right under the piece as it hangs, at
+# the speed the Dam's course once bought it at, neither buys it nor slows.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -148,7 +148,8 @@ func _count(stage: int, name: String, home: Vector3, hang_s: float, river: bool)
 	Engine.physics_ticks_per_second = RATES[0]
 
 
-# Once the piece is for sale, a ball rolling straight at it at 15 m/s buys it the first time it comes within reach.
+# Once the piece is for sale, a ball rolling straight at it at 15 m/s buys it with the use key, the first time the key
+# is offered.
 func _on_purpose(name: String, stage: int, home: Vector3) -> void:
 	await _enter(stage)
 	_build.racks.clear()
@@ -173,18 +174,22 @@ func _on_purpose(name: String, stage: int, home: Vector3) -> void:
 			"still %.2f s to wait" % rack.hooks[0].wait):
 		return
 	_place_ball(start, facing * PURPOSE_SPEED, {"move": Vector2(0.0, 1.0)})
+	# The gates that name the piece are closed here, so the key does not wait for its sign (rack_key_needs_sign_test does).
+	var offers: Callable = _build.racks.dear_offers
+	_build.racks.dear_offers = Callable()
 	var first := -1
 	var paid := -1
 	for i in roundi(PURPOSE_S * hz):
-		await physics_frame
-		var ball: Vector3 = _game.player.shown_position()
-		if first < 0 and (rack.purchases > 0 or ball.distance_to(rack.hooks[0].at()) <= Tuning.RADIUS + HookRacks.PART_REACH):
+		if first < 0 and _build.racks.can_buy():
 			first = i
+			_source.hold = {"move": Vector2(0.0, 1.0), "interact_pressed": true}
+		await physics_frame
 		if rack.purchases > 0:
 			paid = i
 			break
-	_t.check("%s: a ball that comes for the piece once it is for sale buys it at the first hit" % name, paid >= 0 and paid <= first + 1,
-		"came within reach at tick %d, bought at tick %d" % [first, paid])
+	_build.racks.dear_offers = offers
+	_t.check("%s: a ball that comes for the piece once it is for sale buys it with the use key at once" % name, first >= 0 and paid >= 0 and paid <= first + 1,
+		"the key was offered at tick %d, bought at tick %d" % [first, paid])
 
 
 # The piece still waits, high, when it has just hung: a ball that rolls through its place then goes under it untouched.
