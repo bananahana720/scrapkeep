@@ -2273,7 +2273,6 @@
   "tools/test_batch_driver.gd: The constant \"CampCraftMeshes\" has the same name as a global class defined in \"camp_craft_meshes.gd\".": 1,
   "tools/test_batch_driver.gd: The constant \"ChallengeDials\" has the same name as a global class defined in \"challenge_dials.gd\".": 1,
   "tools/test_batch_driver.gd: The constant \"CraftPropMeshes\" has the same name as a global class defined in \"craft_prop_meshes.gd\".": 1,
-  "tools/test_batch_driver.gd: The constant \"CraftShowcaseAssembly\" has the same name as a global class defined in \"craft_showcase_assembly.gd\".": 1,
   "tools/test_batch_driver.gd: The constant \"EnemyBossCraft\" has the same name as a global class defined in \"enemy_boss_craft.gd\".": 1,
   "tools/test_batch_driver.gd: The constant \"ExperimentalAudioBank\" has the same name as a global class defined in \"experimental_audio_bank.gd\".": 1,
   "tools/test_batch_driver.gd: The constant \"ExperimentalSetpieceCraft\" has the same name as a global class defined in \"experimental_setpiece_craft.gd\".": 1,
