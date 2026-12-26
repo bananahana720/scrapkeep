@@ -176,12 +176,13 @@ func _show(delta: float) -> void:
 	reading.swing(delta)
 	_since += delta
 	_look_at_light(delta)
-	if _rest_due and delta > 0.0:
+	var just_asked := _just_asked()
+	if _rest_due and delta > 0.0 and not just_asked:
 		_rest_due = false
 		_look.show_rest(reading, delta)
 		_look.swing(reading, delta)
 		return
-	if delta > 0.0 and _since < LOOK_S and not reading.lively and not _tools_changed():
+	if delta > 0.0 and _since < LOOK_S and not reading.lively and not just_asked and not _tools_changed():
 		_look.swing(reading, delta)
 		return
 	_look_at_tools(_since)
@@ -223,6 +224,16 @@ func _show_camp(delta: float) -> void:
 	reading.swing(delta)
 	_look_at_light(delta)
 	_look.alone(reading, _camp_up.at)
+
+
+# The slam is asked for since the last picture. While its key belongs at the thing, the one on the ball goes in that same
+# picture and does not wait for the next tick that asks.
+func _just_asked() -> bool:
+	var steps = _game.hud.first_steps
+	if _slam_mark or not _bar.slam_written() or not steps.key_at_thing() or not steps.slam_asked():
+		return false
+	_slam_mark = true
+	return true
 
 
 # A cheap look at what a player would see change at once.
