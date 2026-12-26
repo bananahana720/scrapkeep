@@ -5,7 +5,8 @@ extends "res://tests/graze_test.gd"
 # machine flies to the side, out of its way. A row of them slows the ball, one after another. The side of one costs less.
 # Two or three met at once, or one a step after the other, all give way, and the ball stays on its line.
 # A heavy machine that lives through the ram throws the ball back. One that the ram wrecks costs a third and never does.
-# Seen red by hand: `_finishes` in _rebound() of player_ball.gd answering false (the wrecks), and only `_rigid.is_unlaunched()` in _knocks_aside() of player_ball.gd (the packs).
+# Seen red by hand: `_finishes` in _rebound() of player_ball.gd answering false (the wrecks), `_turned_from` answering false (the plated
+# brute at 90 Hz), and only `_rigid.is_unlaunched()` in _knocks_aside() of player_ball.gd (the packs).
 # PLANT --plant-stands -> [90 Hz, a ram at 26 m/s: the ball rolls on]: no machine gives way, so the ball bounces back
 
 const LIGHT := "chaser"
@@ -56,6 +57,7 @@ func _all() -> void:
 			for speed: float in WRECKS[kind]:
 				await _heavy(kind, speed, true, hz)
 			await _heavy(kind, 29.0, false, hz)
+		await _plated(hz)
 		await _row(hz)
 		for label: String in PACKS:
 			await _pack(label, hz)
@@ -145,6 +147,14 @@ func _heavy(kind: String, speed: float, wrecked: bool, hz: int) -> void:
 		_t.check(label + "it is wrecked and the ball rolls on", fell and now.z >= came * (WRECK_SHARE - SHARE_OFF) and absf(now.x) <= now.length() * STRAIGHT, says)
 	else:
 		_t.check(label + "it lives and throws the ball back", met >= 0 and not fell and now.z < 0.0, says)
+
+
+# A plated machine that throws the ball back takes one blow for it, not one more while the ball flies away.
+func _plated(hz: int) -> void:
+	for speed: float in [22.0, 25.0, 29.0]:
+		await _heavy("plated_brute", speed, false, hz)
+		var blows: int = _rams.values().max() if not _rams.is_empty() else 0
+		_t.check("%d Hz, a ram at %.0f m/s on a plated brute is one blow" % [hz, speed], blows == 1, "%d" % blows)
 
 
 func _row(hz: int) -> void:

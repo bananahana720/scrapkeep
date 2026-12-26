@@ -1877,7 +1877,7 @@ func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id) or _rammed_left.has(id):
+	if _crushing.has(id) or _rammed_left.has(id) or _turned_from(body):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
@@ -2480,7 +2480,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
-	elif _at_ram_speed(planar):
+	elif _at_ram_speed(planar) and not _turned_from(enemy):
 		var gives_way := _knocks_aside(enemy)
 		if _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
@@ -2614,6 +2614,12 @@ func _bounces_back(before: Vector3, normal: Vector3) -> void:
 	if Augments.holding(kit) or not _rigid.is_unlaunched():
 		return
 	set_velocity_now(Contact.rebound_velocity(before, _level(normal), tuning.f("jump_speed"), _rigid.physics_material_override.bounce))
+
+
+# The ball has just rammed this machine and flies away from it. The engine may report that touch once more a few steps
+# later: it is no second ram.
+func _turned_from(enemy: Node3D) -> bool:
+	return _rammed_solid.has(enemy.get_instance_id()) and state.velocity.dot((enemy.global_position - ball_position()).slide(Vector3.UP)) < 0.0
 
 
 # A heavy machine that stood up to the ram is struck once more by the ball that turns back from it. If that ends it, the
