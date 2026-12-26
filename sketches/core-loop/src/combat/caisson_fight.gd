@@ -49,6 +49,14 @@ const POINT_AHEAD_M := 40.0
 const ON_ITS_WAY := 8.0
 # While he is open the machines of his bowl start nothing: asked again every tick, this long at a time.
 const QUIET_S := 0.2
+# Knocked down by a middling ball he lies open in the bowl, so far ahead of where that ball lands, or across the bowl
+# where there is less room than DOWN_ROOM_M: the ball has to be driven at him. So high over the floor, from so long after
+# the blow and for so long.
+const DOWN_AHEAD_M := 42.0
+const DOWN_ROOM_M := 30.0
+const DOWN_HIGH_M := 7.0
+const DOWN_AFTER_S := 1.9
+const DOWN_S := 9.0
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -79,6 +87,8 @@ var _steps := 0
 var _echo_below := Vector3.INF
 var _below_delay := 0.0
 var _left := 4
+# How long he still lies there, or zero.
+var _down := 0.0
 var _vent := false
 var _next_mark := 6.0
 var _nest := 0.0
@@ -193,7 +203,7 @@ func keys_turn(ball: Vector3) -> Variant:
 func job() -> String:
 	if not _called:
 		return ""
-	if flying >= 0 or (riding >= 0 and way_out):
+	if flying >= 0 or _down > 0.0 or (riding >= 0 and way_out):
 		return "ram_warden"
 	# The water carries a ball up a lit tube, and the ride is left without a word.
 	if riding >= 0 and (riding == lit or riding == alternate):
@@ -243,8 +253,8 @@ func targets(warden) -> Array:
 
 func offset(warden, delta: float) -> Vector3:
 	var look := centre + Vector3.UP * (4.0 if warden.chunks_left() == 1 else 11.0)
-	if flying >= 0:
-		look = _meet
+	if flying >= 0 or _down > 0.0:
+		return warden.global_position.move_toward(_meet, delta * STEP_SPEED) - warden.home
 	elif _left == 1:
 		look += Vector3.BACK * 6.0
 	elif lit >= 0:
@@ -281,7 +291,9 @@ func step(warden, delta: float) -> void:
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
 	_last = ball
-	if riding < 0 and flying < 0:
+	if _down > 0.0:
+		_lie(warden, ball, delta)
+	elif riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 	_clear_way(warden)
 	_lamped = _lamped or lit >= 0
@@ -460,7 +472,7 @@ func ahead(ball: Vector3, velocity: Vector3) -> int:
 
 # How much of the time to ram is left, 1 to 0; below zero while there is none.
 func open_share() -> float:
-	return clampf(1.0 - _age / WINDOW, 0.0, 1.0) if flying >= 0 else -1.0
+	return clampf(1.0 - _age / WINDOW, 0.0, 1.0) if flying >= 0 else (_down / DOWN_S if _down > 0.0 and _down <= DOWN_S else -1.0)
 
 
 func _knock(warden, i: int) -> void:
@@ -470,6 +482,26 @@ func _knock(warden, i: int) -> void:
 
 func _sound(warden, at: Vector3, speed: float) -> void:
 	warden.fleet.events().caisson_knock.emit(at, speed)
+
+
+# The ride is spared: one more ram while he lies there. Who misses it is called to the tubes as ever.
+func _lie(warden, ball: Vector3, delta: float) -> void:
+	var before := _down
+	_down = maxf(0.0, _down - delta)
+	if before > DOWN_S and _down <= DOWN_S:
+		warden.open_guard(DOWN_S)
+		_sound(warden, warden.global_position, 35.0)
+	if warden.staggered() and ball.distance_to(warden.global_position) <= TOUCH:
+		warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
+
+
+# On the way the ball goes after it has come down, and inside the bowl.
+func _lying_place(ball: Vector3, velocity: Vector3) -> Vector3:
+	var at := (landing(centre, ball, velocity, false, curve_of(bowl)) - centre) * Vector3(1, 0, 1)
+	var rim := bowl.x - 8.0
+	var ahead_of := (at + (velocity * Vector3(1, 0, 1)).normalized() * DOWN_AHEAD_M).limit_length(rim)
+	at = ahead_of if ahead_of.distance_to(at) >= DOWN_ROOM_M else -at.normalized() * rim
+	return centre + at + Vector3.UP * (DOWN_HIGH_M + at.length_squared() * curve_of(bowl))
 
 
 func _ride(warden, ball: Vector3, delta: float) -> void:
@@ -622,6 +654,11 @@ func repeats(warden) -> bool:
 
 
 func lose(left: int) -> void:
+	_down = 0.0
+	if left == 2 and _left == 3 and _warden.middling():
+		_down = DOWN_AFTER_S + DOWN_S
+		_warden.tell_weight()
+		_meet = _lying_place(_warden.target.shown_position(), _warden.target.body().linear_velocity)
 	_left = left
 	pointed = -1
 	_since_break = 0.0 if left < 4 else INF

@@ -55,6 +55,9 @@ const CHOIR_BRACE_MULT := 1.6
 const MOUNTINGS := {"reactor:": "dam_face", "reactor:meltdown": "flume", "swarm:": "headframe",
 		"swarm:brood": "sinkhole", "mind:": "under_island", "mind:choir": "spires"}
 const SHRUG_DELAYS := {"under_island": 1.2}
+# How strongly the ball tells that its weight took a second piece, or only spared a step of the round.
+const HEAVY_TOLD := 0.6
+const MIDDLING_TOLD := 0.35
 const CENTRE_BITE := 0.5
 const HARDPOINTS := [Vector3(0.0, HALF_HEIGHT, 0.0), Vector3(RADIUS, 0.0, 0.0), Vector3(-RADIUS, 0.0, 0.0)]
 
@@ -1382,10 +1385,23 @@ func monster_build() -> bool:
 # How many of his pieces a blow of this ball breaks now. Only a round that repeats the one before can be cut short, so
 # every different one is played, however heavy the ball is.
 func blow_takes() -> int:
+	return BossPosture.HEAVY_CHUNKS if _before_repeat() and pilot_heft() >= MonsterHeft.heavy_for_stage(_own_stage()) else 1
+
+
+# A ball of half that weight breaks one piece, and its blow knocks the first step out of the round that repeats. What
+# falls away is the machine's to show.
+func blow_spares() -> bool:
+	return middling() and _before_repeat()
+
+
+func middling() -> bool:
+	var heft := pilot_heft()
+	return heft >= MonsterHeft.middling_for_stage(_own_stage()) and heft < MonsterHeft.heavy_for_stage(_own_stage())
+
+
+func _before_repeat() -> bool:
 	var fight = mount_driver.caisson if mount_driver != null and "caisson" in mount_driver else mount_driver
-	if fight == null or not fight.has_method("repeats") or not fight.repeats(self):
-		return 1
-	return BossPosture.HEAVY_CHUNKS if pilot_heft() >= MonsterHeft.heavy_for_stage(_own_stage()) else 1
+	return fight != null and fight.has_method("repeats") and fight.repeats(self)
 
 
 func _own_stage() -> int:
@@ -1457,6 +1473,13 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 
 func _break_second_piece() -> void:
 	_discharge.burst(CoreDischarge.Beat.BREAK)
+	tell_weight(HEAVY_TOLD)
+
+
+# The player sees at the ball that its weight did this.
+func tell_weight(strength := MIDDLING_TOLD) -> void:
+	if fleet != null and fleet.events() != null:
+		fleet.events().weight_told.emit(strength)
 
 
 # True while the place's own machine decides when the guard opens. A blow on the body then only scratches.

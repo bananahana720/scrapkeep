@@ -13,6 +13,11 @@ static func heavy_for_stage(stage: int) -> float:
 	return _number("heavy_blow", str(stage))
 
 
+# From half that weight on one blow knocks a step out of the round that repeats.
+static func middling_for_stage(stage: int) -> float:
+	return heavy_for_stage(stage) * 0.5
+
+
 static func waking_threshold() -> float:
 	return _number("waking")
 

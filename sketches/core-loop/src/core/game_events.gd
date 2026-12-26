@@ -160,6 +160,8 @@ signal prompt_shown(verb: String)
 signal cause_armed(id: String)
 signal cause_fired(id: String, target: Node3D, at: Vector3)
 signal posture_changed(enemy: Node3D, posture: float, staggered: bool)
+# A blow did more than usual because the ball is heavy. From 0 to 1.
+signal weight_told(strength: float)
 signal activity_done(id: String, at: Vector3)
 signal achievement_earned(id: String)
 signal rescue_completed(quest_id: String)

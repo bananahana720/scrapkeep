@@ -508,7 +508,8 @@ func _signal_hit(w, speed: float) -> void:
 func _strike(w, v: Vector3) -> void:
 	_signal_hit(w, v.length())
 	_sound(w, "smash_crack", w.global_position, 0.85)
-	var heavy: bool = w.blow_takes() > 1
+	var ropes: int = w.blow_takes()
+	var spares: bool = w.blow_spares()
 	hits += 1
 	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
@@ -529,9 +530,12 @@ func _strike(w, v: Vector3) -> void:
 	_swing_from = _hang
 	_fling = heading * 62.0 + Vector3.UP * 34.0
 	_reload = QUIET_S
-	if heavy:
+	if ropes > 1 or spares:
 		_snap_another(w, heading)
-	_pay(w, 2 if heavy else 1)
+		hits += ropes - 1
+	if spares:
+		w.tell_weight()
+	_pay(w, ropes)
 
 
 # The rounds of the first two ropes are the same.
@@ -539,12 +543,12 @@ func repeats(_w) -> bool:
 	return hits == 0
 
 
-# The blow of a heavy ball pulls at the mountain so hard that the next rope snaps as well.
+# The blow of a heavy ball pulls at the mountain so hard that the next rope snaps as well. After a lighter one that rope
+# still has to be paid for with a ram, but nobody has to ride and cut it.
 func _snap_another(w, way: Vector3) -> void:
 	var i := _next_rope(_next_string if _next_string >= 0 else 0)
 	var at := rope_middle(i, w.global_position.y)
 	gone[i] = true
-	hits += 1
 	_next_string = _next_rope(i)
 	_clear_marks()
 	_run_cables(w)

@@ -78,6 +78,9 @@ var _split := false
 var _mouth := 0.0
 var _lined_up := false
 var _crashing := false
+# The blow shook the next bolt loose: it jumps to the ball by itself, once the hand has landed on its next post. Any
+# sooner, and a ball at the post he leaves would set off right under him.
+var _loose := false
 var _hand
 var _carry
 var _rows
@@ -300,7 +303,10 @@ func step(delta: float, ball: Vector3) -> void:
 		_flash()
 		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
 	if _carry.seconds_left() == 0.0:
-		if _carry.live() and _inside(ball, source, FOOT) and _carry.take():
+		if _carry.live() and (_loose and _hand.mount_driver.phase == "perched" or _inside(ball, source, FOOT)) and _carry.take():
+			if _loose:
+				_hand.tell_weight()
+			_loose = false
 			bolt.emit(source + Vector3.UP * 4.0, ball)
 			bolt.emit(ball, destination + Vector3.UP * 4.0)
 			_call_wait = 0.0
@@ -329,8 +335,10 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		_hand.mount_driver.pull_down_to(_hand, _center + _ahead * CRASH_M + _drift_free_side() * (GAP + pull_beside_m))
 	else:
 		_hand.mount_driver.pull_down_to(_hand, _in_view(ball))
+	var loose: bool = _hand.blow_spares()
 	if not _hand.receive_strike():
 		return
+	_loose = loose
 	_carry.spend()
 	bolt.emit(ball, at)
 	if _hand.fleet != null:

@@ -4,6 +4,7 @@ const Hand := preload("res://src/combat/warden.gd")
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const Habits := preload("res://src/combat/habits.gd")
+const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const CrackLight := preload("res://src/presentation/crack_light.gd")
@@ -166,6 +167,7 @@ func _run() -> void:
 		_glass(hz)
 		_calls(spec, hz)
 		_waits(spec, hz)
+		_weighs(spec, hz)
 		_rings(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
@@ -698,6 +700,55 @@ func _waits(row: Dictionary, hz: int) -> void:
 			relay.step(dt, first + Vector3.RIGHT * want[2])
 			mind.mount_offset(hand, now + tick * dt)
 		t.check("%s %d" % [want[0], hz], (relay.source == first) == want[3])
+		arena.free()
+
+
+# After the first delivery the hand goes round the posts the other way, however many pieces a heavy ball broke with it. A
+# ball of half that weight breaks one, and the next bolt jumps to it, but not before the hand has landed.
+func _weighs(row: Dictionary, hz: int) -> void:
+	var dt := 1.0 / hz
+	var heavy := MonsterHeft.heavy_for_stage(6)
+	var middling := MonsterHeft.middling_for_stage(6)
+	for want in [["a light ball", middling - 0.1, 3, false, 0], ["a middling ball", middling + 0.1, 3, true, 1], ["a heavy ball", heavy + 0.1, 2, false, 0]]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		var spec := row.duplicate(true)
+		spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir", "heft": func() -> float: return want[1]})
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		hand.fleet = Fleet.new()
+		var told := []
+		hand.fleet.events().weight_told.connect(func(strength: float): told.append(strength))
+		var mind = hand.mount_driver
+		var hops := []
+		mind.took_off.connect(func(from: int, to: int): hops.append(posmod(to - from, mind.perch_offsets.size() - 1)))
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		mind.mount_offset(hand, 30.0)
+		relay.start(hand, carry, Bowl.new(), null)
+		mind.mount_offset(hand, 32.5)
+		relay.step(dt, relay.source)
+		mind.mount_offset(hand, 37.0)
+		roller.at = relay.destination
+		relay.step(dt, relay.destination)
+		var jumped := ""
+		# Far from every bolt, so that only one that jumps by itself reaches the ball.
+		var far := Vector3(0, 129, 700)
+		for tick in 16 * hz:
+			mind.mount_offset(hand, 37.0 + tick * dt)
+			relay.step(dt, far)
+			if jumped == "" and carry.seconds_left() > 0.0:
+				jumped = mind.phase
+		t.check("%s: the first delivery leaves %d pieces %d" % [want[0], want[2], hz], hand.chunks_left() == want[2], str(hand.chunks_left()))
+		t.check("%s: then the hand goes round the other way %d" % [want[0], hz], hops.slice(0, 2) == [1, mind.perch_offsets.size() - 2], str(hops))
+		t.check("%s: the next bolt jumps to it: %s %d" % [want[0], want[3], hz], jumped == ("perched" if want[3] else ""), jumped)
+		t.check("%s: tells its weight %d times by then %d" % [want[0], want[4], hz], told.size() == want[4], str(told))
 		arena.free()
 
 

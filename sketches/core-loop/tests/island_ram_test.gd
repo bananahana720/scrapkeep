@@ -371,20 +371,27 @@ func _slow_after_the_cut(speed: float) -> void:
 
 func _heavy_blow() -> void:
 	var bar := MonsterHeft.heavy_for_stage(5)
-	for row: Array in [["just too light", bar - 0.1, [2, 1, 0]], ["heavy", bar + 0.1, [1, 0]]]:
+	var half := MonsterHeft.middling_for_stage(5)
+	# The pieces left and the ropes gone after each ram. A ball of half the weight breaks one, but its first ram snaps the
+	# next rope too: that one is paid with a ram, without a ride and a cut.
+	for row: Array in [["light", half - 0.1, [2, 1, 0], [1, 2, 3]], ["half heavy", half + 0.1, [2, 1, 0], [2, 2, 3]],
+			["just too light", bar - 0.1, [2, 1, 0], [2, 2, 3]], ["heavy", bar + 0.1, [1, 0], [2, 3]]]:
 		_build(true)
 		_hand.spec["heft"] = func() -> float: return row[1]
 		var bars: Array[int] = []
+		var ropes: Array[int] = []
 		for blow in row[2].size():
-			var rope: int = _driver.gone.find(false)
+			var rope: int = _driver.gone.rfind(true) if _driver.gone.count(true) > _driver.hits else _driver.gone.find(false)
 			await _start(rope, 24.0, 0.0)
 			var end := await _rolls_past(LEAD_S * 2.2)
 			if not t.check("%d Hz: ram %d of a ball %s counts" % [_hz, blow + 1, row[0]], end.hit):
 				break
 			bars.append(_hand.chunks_left())
+			ropes.append(_driver.gone.count(true))
 			for i in int(2.2 * _hz):
 				await physics_frame
 		t.eq("%d Hz: the pieces left after each ram of a ball %s" % [_hz, row[0]], bars, row[2])
+		t.eq("%d Hz: the ropes gone after each ram of a ball %s" % [_hz, row[0]], ropes, row[3])
 		_world.free()
 
 

@@ -2708,7 +2708,7 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 		at += fight.ways[0].first.z * 17.0
 	var wish: Vector3 = at - ball
 	wish.y = 0.0
-	if fight.flying >= 0:
+	if _goal == "ram_warden":
 		at = target.global_position
 		wish = (at - ball) * Vector3(1, 0, 1)
 	elif fight.lit >= 0:
