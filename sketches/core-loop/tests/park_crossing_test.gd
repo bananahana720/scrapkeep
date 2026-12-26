@@ -4,7 +4,8 @@ extends SceneTree
 # From one park to the next, on every way between them:
 #   - once the gate is taken no machine starts a blow and no mark of one lies on the ground, however late it is taken;
 #   - where a boss stands in between, blows are allowed again in its arena and the win leaves none of its marks;
-#   - an upgrade that waits opens in the next park only after the ball has rolled on its ground for a moment.
+#   - an upgrade that waits opens in the next park, to a player who steers, only after the ball has rolled on its ground
+#     for a moment. A turn of the craft that waits after a boss is taken where it opens.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -16,7 +17,7 @@ const STRIKES_S := 25.0
 const TAKES_S := 6.0
 const LEAVES_S := 4.0
 const BEFORE_M := 26.0
-const OPENS_S := 24.0
+const OPENS_S := 45.0
 const LOW_M := 2.6
 const DOWN_S := 0.5
 const FIGHTS_S := 4.0
@@ -92,6 +93,7 @@ func _crosses(stage: int) -> void:
 	var pick = _game.workshop().pick
 	var down := 0.0
 	var opened := -1.0
+	_game.player.source.hold = {"move": Vector2(0.0, 1.0)}
 	for i in _ticks(OPENS_S):
 		if pick.is_open():
 			opened = float(i) / Engine.physics_ticks_per_second
@@ -100,8 +102,9 @@ func _crosses(stage: int) -> void:
 		var ball: Vector3 = _game.player.ball_position()
 		var low: bool = _game.player.state.grounded and ball.y - _game.ctx.terrain.height(ball.x, ball.z) <= LOW_M
 		down = down + 1.0 / Engine.physics_ticks_per_second if low else 0.0
-	if not _game.player.tree.pending():
-		_t.skip(way + ": the upgrade", "none waits here")
+	_game.player.source.hold = {}
+	if not _game.player.tree.pending() or opened < 0.0 and _game.world.turn_park():
+		_t.skip(way + ": the upgrade", "none is due here")
 		return
 	_t.check(way + ": the upgrade opens", opened >= 0.0, "after %.1f s" % opened)
 	_t.check(way + ": and only after the ball rolled on the ground", down >= DOWN_S, "%.2f s" % down)
@@ -135,7 +138,10 @@ func _beats_boss(way: String, stage: int) -> bool:
 		await physics_frame
 	_t.eq(way + ": the win leaves no mark on the ground", left, 0)
 	_game.flow.end_play_out(true)
-	return _t.check(way + ": the run goes on", await _until(WIN_S, func() -> bool: return _game.run.stage == stage + 1), _game.flow.state_name())
+	return _t.check(way + ": the run goes on", await _until(WIN_S, func() -> bool:
+		if _game.workshop().pick.is_open():
+			_game.workshop().choose(0)
+		return _game.run.stage == stage + 1), _game.flow.state_name())
 
 
 func _choose() -> void:

@@ -32,6 +32,8 @@ var spill: float
 var objective := OBJECTIVE
 var veil := 0.0
 var gives := -1
+# Every way out is told whether the player turns the view by hand. This one carries nobody off who waits, so it never asks.
+var looks := Callable()
 var _at: Vector3
 var _way: Vector3
 var _row: Dictionary
