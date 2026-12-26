@@ -141,8 +141,7 @@ func _stop_one_run_short() -> void:
 	if _stopped or not _boss.charging():
 		return
 	_stopped = true
-	_boss._charge["into_wall"] = false
-	_boss._charge["length"] = minf(_boss._charge["length"], 20.0)
+	_boss.end_run_after(20.0)
 
 
 func _record(source: String) -> void:

@@ -1828,8 +1828,13 @@ func _brake_charge(h, clear := false) -> void:
 	var room := float(_charge["length"]) - float(_charge["travelled"]) - CHARGE_RIM_CLEAR
 	var stop := minf(room, Rules.CHARGE_SPEED * Rules.CHARGE_SPEED / (2.0 * Rules.CHARGE_BRAKE))
 	var passes := clear or room >= Rules.CHARGE_PASS
-	_charge["length"] = float(_charge["travelled"]) + (stop if passes else clampf(room, 0.0, 0.5))
+	end_run_after(stop if passes else clampf(room, 0.0, 0.5))
 	_charge["room"] = float(_charge["travelled"]) + room if passes else float(_charge["length"])
+
+
+# He runs so many metres more at most and stops there, short of the wall.
+func end_run_after(metres: float) -> void:
+	_charge["length"] = minf(_charge["length"], float(_charge["travelled"]) + metres)
 	_charge["into_wall"] = false
 
 
