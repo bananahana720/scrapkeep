@@ -88,6 +88,9 @@ func _crashes() -> void:
 			if h.attack_id == "charge" and not h.aiming() and h != dodged:
 				dodged = h
 				way = -way
+		# He no longer runs while the wall burns, so the test lights it where he will crash.
+		if _boss.charging() and not _boss.hazards.any(func(h): return is_instance_valid(h) and h is BankFlood):
+			_light(_boss.charge_aim())
 		_game.player.intent.move = Vector2.RIGHT * way
 		angle += way * 15.0 / 52.0 * dt
 		Harness.put_ball(_game, _boss.arena.point_at(angle, 52.0, 1.05))
@@ -135,6 +138,15 @@ func _crashes() -> void:
 		shortest = 2.6
 	_t.check("a rolling ball reaches him from the far bank while he is open", shortest >= need - 0.05 and shortest < INF,
 		"open %.2f s, the roll takes %.2f s" % [shortest, need])
+
+
+func _light(run: Dictionary) -> void:
+	var mark = BankFlood.new()
+	mark.ground = _boss.arena.ground
+	Works.heat_bank(mark, _boss.arena, run.from + run.heading * 55.0, Vector3.ZERO)
+	_boss.arena.add_child(mark)
+	_boss.hazards.append(mark)
+	mark.step(mark.warn_seconds + 0.01)
 
 
 func _wet(h) -> bool:

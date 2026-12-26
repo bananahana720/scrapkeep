@@ -230,9 +230,9 @@ func _waits(hz: int) -> void:
 			_enter()
 			var angle: float = from
 			var waited := 0.0
-			var cold := true
 			var was_lane := false
 			var was_bank := false
+			var fire := false
 			for i in 50 * hz:
 				if _boss.phase != 3 or _boss.state != _boss.FIGHT:
 					break
@@ -243,25 +243,24 @@ func _waits(hz: int) -> void:
 				_look(seen)
 				_boss.advance(dt)
 				var bank: bool = _boss.hazards.any(func(h): return is_instance_valid(h) and h.attack_id == "slag_ring_bank" and not h.is_done() and not h.is_live())
+				fire = _boss.hazards.any(func(h): return is_instance_valid(h) and h.attack_id == "slag_ring_bank" and not h.is_done())
 				var lane = _lane()
 				var warned: bool = lane != null and not lane.is_live()
-				if bank and (warned or _boss.charging() or (_planted(hz, "--plant-two-reds") and i % hz == 0)):
+				if fire and (warned or _boss.charging() or (_planted(hz, "--plant-two-reds") and i % hz == 0)):
 					both += 1
 				banks += 1 if bank and not was_bank else 0
 				var held: bool = _boss.holds_charge()
 				if held:
-					waited += dt
-					cold = cold and not bank
+					waited += 0.0 if fire else dt
 					if not _boss.ship.revving() or _planted(hz, "--plant-silent-wait"):
 						dumb += 1
 				if warned and not was_lane:
 					lanes += 1
 					# The cued second run has its own cue and never waits.
-					if cold and not lane.cued:
+					if not lane.cued:
 						longest[seen] = maxf(longest[seen], waited + (0.3 if _planted(hz, "--plant-long-wait") else 0.0))
 						shortest[seen] = minf(shortest[seen], waited)
 					waited = 0.0
-					cold = true
 				was_lane = warned
 				was_bank = bank
 	_t.check("%d Hz he waits to be seen, and not for long" % hz, shortest[true] < 0.05 and shortest[false] < INF and shortest[false] > Rules.CHARGE_HOLD - 0.05

@@ -386,8 +386,8 @@ func _marker_checks(at: Vector3) -> void:
 	var aside := -(eye.direction_to(at) + eye.direction_to(Vector3(hull.x, eye.y, hull.z)))
 	cam.look_at_from_position(eye, eye + aside)
 	var away: Array = markers.markers(size)
-	_t.check("P6 out of view, his own head alone stands at the edge of the play view", away.size() == 1
-			and away[0].get("head", "") == "rogue_crane" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
+	_t.check("P6 out of view, the sign of a valve alone stands at the edge of the play view", away.size() == 1
+			and away[0].get("head", "") == "cog" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
 	cam.global_transform = was
 
 

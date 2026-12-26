@@ -7,7 +7,11 @@ extends SceneTree
 # PLANT --plant-outer-again -> [90 Hz the ring over the wheels never comes twice in a row]
 # PLANT --plant-red-wheel -> [90 Hz a marked wheel and the straight way to it are dry]
 # PLANT --plant-no-wheel -> [90 Hz a wheel is marked for half of the phase]
+# PLANT --plant-shut-in -> [90 Hz who waits in the middle soon has a way out that lasts]
+# PLANT --plant-sign-to-hull -> [90 Hz the sign leads to a wheel that stands, also while all lie in the red]
 # PLANT --plant-late-words -> [90 Hz the words for the wall come before his first run, and end with his first crash]
+# PLANT --plant-run-in-fire -> [90 Hz he never starts a run while the wall burns or is about to]
+# PLANT --plant-short-run-mark -> [90 Hz his run warns long enough to roll clear of it]
 # PLANT --plant-mute-admiral -> [90 Hz a shot at the admiral is answered with a dull mark, and he points once]
 # PLANT --plant-deaf-aim -> [90 Hz a shot that falls short of him leaves no mark, and he points]
 # PLANT --plant-at-machine -> [90 Hz nor does a shot at the machine]
@@ -21,8 +25,11 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const RIDE_S := 40.0
+const WAY_OUT_S := 4.0
+const SHUT_IN_MOST_S := 20.0
 # He looks for a wheel ten times a second, so a mark may outlive the first red by that.
 const LOOK_S := 0.12
+const RUN_WARN_S := 2.3
 
 var _t := T.new("brindle_way_in_test")
 var _game
@@ -45,7 +52,9 @@ func _run() -> void:
 	Harness.start_run(_game)
 	for hz in [60, 90, 120]:
 		_ride(hz)
+		_middle(hz)
 		_wall_words(hz)
+		_wall_runs(hz)
 		_admiral(hz)
 	_game.free()
 	quit(_t.verdict())
@@ -63,14 +72,14 @@ func _enter(phase: int) -> void:
 		_boss.jump_to_phase(phase)
 
 
-# Red on the floor at this spot, by the marks themselves.
-func _red(at: Vector3) -> bool:
+# Red on the floor at this spot, by the marks themselves. A crate over the ball does not count: each way leads out of it.
+func _red(at: Vector3, ball: Vector3) -> bool:
 	var spot := Vector3(at.x, _boss.arena.ground(at) + Tuning.RADIUS, at.z)
-	return _boss.active_hazards().any(func(h): return h.contains(spot))
+	return _boss.active_hazards().any(func(h): return h.contains(spot) and not (h.attack_id == Toss.ATTACK and h.contains(ball)))
 
 
 func _way_red(from: Vector3, to: Vector3) -> bool:
-	return range(21).any(func(i): return _red(from.lerp(to, i / 20.0)))
+	return range(21).any(func(i): return _red(from.lerp(to, i / 20.0), from))
 
 
 func _rings() -> Array:
@@ -138,6 +147,36 @@ func _ride(hz: int) -> void:
 	_t.check("%d Hz a wheel is marked for half of the phase" % hz, marked >= ticks * 0.5, "%.2f" % (float(marked) / ticks))
 
 
+# In the middle of the bowl every way crosses every ring. A way out has to last as long as the roll to a wheel takes.
+func _middle(hz: int) -> void:
+	var dt := 1.0 / hz
+	_enter(2)
+	var angle := 0.4
+	var held := 0.0
+	var waited := 0.0
+	var longest := 0.0
+	var astray := 0
+	var unmarked := 0
+	for i in roundi(RIDE_S * 2.0 * hz):
+		angle += 9.0 / 9.0 * dt
+		Harness.put_ball(_game, _boss.arena.point_at(angle, 9.0, Tuning.RADIUS))
+		_game.player.state.velocity = _boss.arena.tangent(angle) * 9.0
+		_game.run.heal(1000.0)
+		_boss.advance(dt)
+		if _boss.trace_snapshot().in_transition:
+			continue
+		var open: bool = not _boss.plate_targets().is_empty() and not _planted(hz, "--plant-shut-in")
+		held = held + dt if open else 0.0
+		waited = 0.0 if held >= WAY_OUT_S else waited + dt
+		longest = maxf(longest, waited)
+		if not open:
+			unmarked += 1
+			var sign: Vector3 = _boss.ship.hull.global_position if _planted(hz, "--plant-sign-to-hull") else _boss.whereabouts()
+			astray += 0 if _boss.works.vents.any(func(vent): return vent.visible and vent.global_position.distance_to(sign) < 3.0) else 1
+	_t.check("%d Hz who waits in the middle soon has a way out that lasts" % hz, longest <= SHUT_IN_MOST_S, "%.1f s" % longest)
+	_t.check("%d Hz the sign leads to a wheel that stands, also while all lie in the red" % hz, astray == 0 and unmarked > hz, "%d of %d" % [astray, unmarked])
+
+
 func _wall_words(hz: int) -> void:
 	_enter(3)
 	Harness.put_ball(_game, _boss.arena.point_at(0.4, 40.0, Tuning.RADIUS))
@@ -154,6 +193,37 @@ func _wall_words(hz: int) -> void:
 	_boss.works.score(3, _boss.ship.global_position)
 	_t.check("%d Hz the words for the wall come before his first run, and end with his first crash" % hz,
 		first < 1.0 and first < run and not _boss.plate_reading().stuck, "%.2f s, his run at %.2f s" % [first, run])
+
+
+# Round the foot of the wall, as the words ask: his run and the burning iron take turns.
+func _wall_runs(hz: int) -> void:
+	_enter(3)
+	var dt := 1.0 / hz
+	var angle := 0.4
+	var seen := {}
+	var in_fire := 0
+	var least := INF
+	var fires := {}
+	for i in roundi(RIDE_S * hz):
+		angle += 14.0 / 44.0 * dt
+		Harness.put_ball(_game, _boss.arena.point_at(angle, 44.0, Tuning.RADIUS))
+		_game.player.state.velocity = _boss.arena.tangent(angle) * 14.0
+		_game.run.heal(1000.0)
+		_boss.advance(dt)
+		if _boss.phase != 3:
+			break
+		var iron: Array = _boss.active_hazards().filter(func(h): return h.attack_id == "slag_ring_bank" and not h.is_done())
+		for h in iron:
+			fires[h.get_instance_id()] = true
+		for h in _boss.active_hazards():
+			if h.attack_id != "charge" or h.cued or seen.has(h.get_instance_id()):
+				continue
+			seen[h.get_instance_id()] = true
+			in_fire += 1 if not iron.is_empty() or _planted(hz, "--plant-run-in-fire") else 0
+			least = minf(least, 1.6 if _planted(hz, "--plant-short-run-mark") else h.warn_seconds)
+	_t.check("%d Hz he never starts a run while the wall burns or is about to" % hz, in_fire == 0 and seen.size() >= 3 and fires.size() >= 2,
+		"%d of %d runs, %d fires" % [in_fire, seen.size(), fires.size()])
+	_t.check("%d Hz his run warns long enough to roll clear of it" % hz, least >= RUN_WARN_S and least < INF, "%.2f s" % least)
 
 
 func _admiral(hz: int) -> void:
