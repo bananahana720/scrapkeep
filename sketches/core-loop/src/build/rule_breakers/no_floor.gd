@@ -4,6 +4,9 @@ extends "res://src/build/rule_breakers/effect.gd"
 # around it with it. Slam again while they hang there and they are driven into the ground, each into those beside it.
 # Without the jump a slam is the slam it always was. Capped: three throws in a row, so many machines, one spike each.
 
+# How fast a thrown machine comes down again, in m/s each second: more than the ball does.
+const MACHINE_FALL := 26.0
+
 var throws := 0
 var _window := 0.0
 var _flat := Vector3.ZERO
@@ -65,6 +68,8 @@ func throw_up() -> void:
 	ctx.player.add_velocity(back + Vector3.UP * maxf(0.0, up - now.y))
 	ctx.player.refresh_air()
 	_drop_all()
+	var lift := up * p("pack_share")
+	_air = 2.0 * lift / MACHINE_FALL
 	for enemy in ctx.build.enemies_near(ball, p("radius"), 40):
 		if _up.size() >= int(p("most")):
 			break
@@ -75,9 +80,7 @@ func throw_up() -> void:
 		_up.append(enemy)
 		ctx.player.hold_ahead(enemy)
 		enemy.break_attack()
-		var lift := up * p("pack_share")
-		enemy.knockdown(2.0 * lift / 26.0 + 0.3, out.normalized() * 0.12 + Vector3.UP, lift * float(enemy.weight))
-	_air = 2.2 * up / 26.0
+		enemy.knockdown(_air + 0.3, out.normalized() * 0.12 + Vector3.UP, lift * float(enemy.weight))
 	ctx.build.field.flash_ring(ball, p("radius"), Palette.ARC)
 	sound("shell_spring", 2.0, 0.8 + 0.18 * throws)
 

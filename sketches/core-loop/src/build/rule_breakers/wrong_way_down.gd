@@ -34,14 +34,14 @@ func _ready() -> void:
 		ring.outer_radius = 1.6 + 1.7 * i
 		ring.inner_radius = ring.outer_radius - 0.22
 		piece(_mark, ring, _mat)
-	# Arrow heads that point into the wall: the way down.
+	# Flat arrow heads round the blow that point at it: that way is down.
 	for i in ARROWS:
-		var head := CylinderMesh.new()
-		head.top_radius = 0.42
-		head.bottom_radius = 0.0
-		head.height = 0.9
+		var head := PrismMesh.new()
+		head.size = Vector3(1.3, 1.1, 0.06)
 		var turn := TAU * float(i) / ARROWS
-		piece(_mark, head, _mat, Vector3(cos(turn) * 4.1, 1.2, sin(turn) * 4.1))
+		var out := Vector3(cos(turn), 0.0, sin(turn))
+		var arrow := piece(_mark, head, _mat, out * 4.2 + Vector3.UP * 0.05)
+		arrow.basis = Basis(Vector3.UP.cross(out), -out, Vector3.UP)
 
 
 func _exit_tree() -> void:

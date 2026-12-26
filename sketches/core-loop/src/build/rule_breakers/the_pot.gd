@@ -10,7 +10,11 @@ const NUDGE_OVER := 2.0
 const STEEP := 0.5
 const FALL := 30.0
 const LOST_M := 40.0
-const SHARDS := 26
+const SHARDS := 34
+const BALL_M := 1.0
+# How clear it goes while it stands between the eye and the ball, and how much further off it must be to go solid again.
+const SEE_THROUGH := 0.8
+const CLEAR_MORE_M := 0.6
 
 var worth := 0
 var speed := Vector3.ZERO
@@ -24,6 +28,7 @@ var _last_ground := Vector3.ZERO
 var _rock: Node3D
 var _band: MeshInstance3D
 var _band_mat: StandardMaterial3D
+var _clear := false
 
 
 func _ready() -> void:
@@ -36,10 +41,10 @@ func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var core := SphereMesh.new()
-	core.radius = 0.86
-	core.height = 1.72
-	core.radial_segments = 10
-	core.rings = 6
+	core.radius = 0.92
+	core.height = 1.84
+	core.radial_segments = 14
+	core.rings = 8
 	piece(_rock, core, Palette.solid(Palette.RUST.darkened(0.35)))
 	# Plates and bars pressed into it, of a radius of one.
 	for i in SHARDS:
@@ -47,8 +52,8 @@ func _ready() -> void:
 		var turn := float(i) * 2.39996
 		var out := Vector3(cos(turn) * sqrt(1.0 - y * y), y, sin(turn) * sqrt(1.0 - y * y))
 		var plate := BoxMesh.new()
-		plate.size = Vector3(rng.randf_range(0.25, 0.62), rng.randf_range(0.12, 0.3), rng.randf_range(0.2, 0.55))
-		var shard := piece(_rock, plate, Palette.solid([Palette.STEEL, Palette.COPPER, Palette.RUST, Palette.SAND][i % 4]), out * 0.84)
+		plate.size = Vector3(rng.randf_range(0.25, 0.6), rng.randf_range(0.1, 0.2), rng.randf_range(0.2, 0.5))
+		var shard := piece(_rock, plate, Palette.solid([Palette.STEEL, Palette.COPPER, Palette.RUST, Palette.SAND][i % 4]), out * 0.9)
 		shard.basis = Basis(Quaternion(Vector3.UP, out)) * Basis(Vector3.UP, rng.randf() * TAU)
 	# The ring on the ground says it is the player's own, and runs shut as the boulder gets old.
 	_band_mat = glow(Palette.ARC, 0.8)
@@ -110,6 +115,7 @@ func _physics_process(delta: float) -> void:
 	_radius = move_toward(_radius, lerpf(p("least_radius"), p("full_radius"), sqrt(worth / p("full"))), delta * 2.5)
 	_ram()
 	_roll(delta)
+	_make_way()
 	_bowl()
 	_look(delta)
 	if _idle >= p("idle_seconds"):
@@ -122,7 +128,7 @@ func _physics_process(delta: float) -> void:
 # The ball gives it a punt and rolls on as if nothing had been there.
 func _ram() -> void:
 	var gap: Vector3 = global_position - ctx.player.ball_position()
-	if gap.length() > _radius + 1.0 + TOUCH_M:
+	if gap.length() > _radius + BALL_M + TOUCH_M:
 		return
 	var ball: Vector3 = ctx.player.state.velocity
 	var way := Vector3(gap.x, 0.0, gap.z).normalized()
@@ -141,6 +147,23 @@ func _ram() -> void:
 	speed = (on + way * 0.35).normalized() * minf(p("most_speed"), fast * p("ram_gain")) + Vector3.UP * p("ram_lift")
 	sound("slam_boom", 0.0, 1.5 - 0.8 * _radius / p("full_radius"))
 	ctx.spawner.effects.spark(ctx.player.ball_position() + way, Palette.ARC)
+
+
+# It never stands in the ball: whatever overlap is left, the boulder is the one that moves. With a wall behind it, up.
+func _make_way() -> void:
+	var gap: Vector3 = global_position - ctx.player.ball_position()
+	var short := _radius + BALL_M - gap.length()
+	if short <= 0.0:
+		return
+	var way := Vector3(gap.x, 0.0, gap.z)
+	if way.length() < 0.05:
+		way = -Vector3(ctx.player.state.velocity.x, 0.0, ctx.player.state.velocity.z)
+	way = way.normalized()
+	if way != Vector3.ZERO and _wall(global_position, global_position + way * (short + _radius)).is_empty():
+		global_position += way * short
+	else:
+		global_position.y += short
+		speed.y = maxf(speed.y, 0.0)
 
 
 func _roll(delta: float) -> void:
@@ -198,6 +221,13 @@ func _look(_delta: float) -> void:
 	var left := clampf(1.0 - _idle / p("idle_seconds"), 0.0, 1.0)
 	_band.position = Vector3(0.0, _floor(global_position) - global_position.y + 0.12, 0.0)
 	_band.scale = Vector3(1.0, 1.0, 1.0) * _radius * lerpf(1.0, 1.9, left)
+	var eye: Vector3 = ctx.camera.global_position
+	var near := Geometry3D.get_closest_point_to_segment(global_position, eye, ctx.player.ball_position())
+	var clear := near.distance_to(global_position) < _radius * 1.1 + (CLEAR_MORE_M if _clear else 0.0)
+	if clear != _clear:
+		_clear = clear
+		for part in _rock.get_children():
+			part.transparency = SEE_THROUGH if clear else 0.0
 	# The last three seconds blink slowly, twice a second at most.
 	_band_mat.albedo_color.a = 0.8 if left > 0.3 or fposmod(_idle, 0.6) < 0.4 else 0.25
 
