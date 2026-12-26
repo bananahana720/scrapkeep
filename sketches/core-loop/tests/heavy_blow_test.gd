@@ -7,8 +7,13 @@ extends SceneTree
 # (b) a heavy one breaks two in the repeated round and one in all others, so every different round is still played;
 # (c) nobody loses the last piece together with another one: the last round is always fought;
 # (d) the second piece bursts by itself a moment after the first, and its low hit is heard then, deeper.
+# (e) the ball tells its weight once, with the second piece;
+# (f) a ball of half that weight breaks one piece in every round. In the park of the tubes his second fall leaves him open
+#     in the bowl, away from the ball: one ram breaks him there, without a ride. A lighter ball has to ride.
+# The other half-heavy rounds are in island_ram_test and perch_relay_test.
 # The Warden who hangs from ropes is hit by a real ram in island_ram_test.
 # PLANT --plant-heavy -> [a ball just too light breaks one piece in every round]
+# PLANT --plant-light -> [he lies open for one ram]
 # PLANT --plant-never -> [the heavy ball breaks two pieces in the repeated round only]
 
 const Game := preload("res://src/game.gd")
@@ -16,6 +21,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const CoreDischarge := preload("res://src/combat/core_discharge.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 
 const ROUNDS := {4: [4, 3, 1], 6: [4, 2, 1]}
@@ -26,6 +32,7 @@ const LOW_HIT := "chunk_low"
 
 var t := T.new("heavy_blow_test")
 var game
+var told := []
 
 
 func _initialize() -> void:
@@ -47,6 +54,7 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.run.set_max_hp(99999.0)
+	game.events.weight_told.connect(func(strength: float): told.append(strength))
 	var rate := Engine.physics_ticks_per_second
 	for stage: int in ROUNDS:
 		for hz in [60, 90, 120]:
@@ -57,6 +65,10 @@ func _run() -> void:
 			t.eq("park %d, %d Hz: the heavy ball breaks two pieces in the repeated round only" % [stage, hz], over.rounds, ROUNDS[stage])
 			t.check("park %d, %d Hz: the second piece bursts after the first" % [stage, hz], over.bursts.max() == 2 and under.bursts.max() == 1, "%s, one by one %s" % [over.bursts, under.bursts])
 			t.check("park %d, %d Hz: and is heard, a low hit of its own" % [stage, hz], over.lows.max() == 2 and under.lows.max() == 1, "%s, one by one %s" % [over.lows, under.lows])
+			t.check("park %d, %d Hz: the ball tells once that its weight took a second piece, a lighter one never" % [stage, hz], over.told == 1 and under.told == 0, "%d, light %d" % [over.told, under.told])
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _lying(hz)
 	Engine.physics_ticks_per_second = rate
 	StageLocks.active = locks
 	game.free()
@@ -77,6 +89,7 @@ func _fight(stage: int, heft: float) -> Dictionary:
 	var rounds := []
 	var bursts := []
 	var lows := []
+	told.clear()
 	while is_instance_valid(warden) and warden.chunks_left() > 0 and rounds.size() < 5:
 		rounds.append(warden.chunks_left())
 		# What he rolled over since the last round weighs too.
@@ -89,7 +102,49 @@ func _fight(stage: int, heft: float) -> Dictionary:
 		await _strike(warden)
 		bursts.append(await _bursts(warden))
 		lows.append(game.audio().cues_since(mark).filter(func(cue: Array) -> bool: return cue[0] == "posture_changed" and cue[1] == LOW_HIT).size())
-	return {"rounds": rounds, "bursts": bursts, "lows": lows}
+	return {"rounds": rounds, "bursts": bursts, "lows": lows, "told": told.count(Warden.HEAVY_TOLD)}
+
+
+func _lying(hz: int) -> void:
+	var half := MonsterHeft.middling_for_stage(4)
+	for row: Array in [["light", half - 0.1, false], ["half heavy", half + 0.1, true]]:
+		game.flow.enter_stage(4, Vector3.ZERO, false)
+		for i in 2000:
+			await physics_frame
+			var there = game.flow.warden
+			if i > 40 and game.ctx.terrain.is_ready(4) and is_instance_valid(there) and there.mount_driver.caisson != null:
+				break
+		var warden = game.flow.warden
+		var fight = warden.mount_driver.caisson
+		var name := "%d Hz, a %s ball" % [hz, row[0]]
+		game.player.reset_to(fight.centre + Vector3(0, 3, -14), Vector3.ZERO)
+		var left := []
+		told.clear()
+		for blow in 2:
+			_weigh(1.0 if T.plant_active("--plant-light") else row[1])
+			await _strike(warden)
+			left.append(warden.chunks_left())
+		t.eq(name + ": one piece a blow", left, [3, 2])
+		var from: Vector3 = game.player.shown_position()
+		var early := false
+		for i in int(1.7 * hz):
+			await physics_frame
+			early = early or warden.staggered()
+		t.check(name + ": he lies open for one ram" if row[2] else name + ": he calls it to the tubes", (fight.job() == "ram_warden") == row[2], fight.job())
+		t.eq(name + ": tells its weight", told.size(), int(row[2]))
+		if not row[2] or fight.job() != "ram_warden":
+			continue
+		t.check(name + ": not before he lies still", not early)
+		for i in int(0.6 * hz):
+			await physics_frame
+		var way: Vector3 = (warden.global_position - from) * Vector3(1, 0, 1)
+		t.check(name + ": the ball has to drive to him", way.length() > 20.0, "%.1f m" % way.length())
+		game.player.reset_to(warden.global_position - way.normalized() * 12.0, way.normalized() * 24.0)
+		for i in 2 * hz:
+			await physics_frame
+			if warden.chunks_left() < 2:
+				break
+		t.eq(name + ": one ram breaks him there", warden.chunks_left(), 1)
 
 
 func _weigh(heft: float) -> void:
