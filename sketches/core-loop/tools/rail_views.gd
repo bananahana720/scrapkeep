@@ -1,5 +1,5 @@
-extends "res://tools/look_walk.gd"
 # old map: only the tool it extends can start one; this one is started with --table=park
+extends "res://tools/look_walk.gd"
 
 # Draws each rail and cable of a park as the player's lens has it two seconds before the hop at 30 m/s (rail_views.json:
 # lens position and turn in radians, field of view, ball).

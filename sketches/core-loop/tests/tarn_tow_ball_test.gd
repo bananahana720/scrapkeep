@@ -1,5 +1,5 @@
-extends "res://tests/tarn_claw_drag_test.gd"
 # old map: only the test it extends plays one; this one names the parks itself
+extends "res://tests/tarn_claw_drag_test.gd"
 # smoke: fixed-fps=60
 
 # Tarn's own moves pull, throw and leap past machines at up to 90 m/s. No machine strikes the ball while such a move has it in

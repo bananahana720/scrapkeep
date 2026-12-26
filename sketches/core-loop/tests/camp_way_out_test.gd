@@ -42,6 +42,7 @@ const BACK_S := 25.0
 # From the west over the south to the east, in degrees: 0 is east, 90 is south.
 # The slowest way home took 9.8 s.
 const ROUND_HOME_S := 15.0
+const THROWN_MPS := 60.0
 const ROUND_THE_RIM := [-15.0, 15.0, 45.0, 75.0, 105.0, 135.0, 165.0, 195.0]
 # Where the ball is driven at the rock from, and which way: the south, its corners, both sides.
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
@@ -263,7 +264,7 @@ func _rock(rate: int) -> void:
 			var turn := deg_to_rad(row[1])
 			var way := Vector3(sin(turn), 0.0, -cos(turn))
 			await _walk_in()
-			_set_down(row[0], way * 30.0 + (Vector3.UP * 60.0 if T.plant_active("--plant-thrown") else Vector3.ZERO))
+			_set_down(row[0], way * 30.0 + (Vector3.UP * THROWN_MPS if T.plant_active("--plant-thrown") else Vector3.ZERO))
 			await physics_frame
 			var last := _here()
 			var left := false
