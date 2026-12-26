@@ -292,6 +292,7 @@ func _look_round() -> void:
 			_detour = way
 	_detour_s = maxf(free_m, LOOK_STEP_M) / HOMEWARD_MPS
 	_tried.append(_detour)
+	@warning_ignore("integer_division")
 	if _tried.size() > HEADINGS / 2:
 		_tried.pop_front()
 

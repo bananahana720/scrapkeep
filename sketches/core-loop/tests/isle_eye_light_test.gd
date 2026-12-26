@@ -12,7 +12,6 @@ extends "res://tests/isle_again_test.gd"
 # PLANT --plant-stays -> [it is out from the blow on]
 # PLANT --plant-two -> [no other light says so]
 const BossSpot := preload("res://src/ui/boss_spot.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 
 const RAMS := [[14.0, -3.0], [14.0, 0.0], [14.0, 3.0], [28.0, -3.0], [28.0, 0.0], [28.0, 3.0]]
 const LAMPS := ["ancient_light_seam0", "ancient_light_knuckle", "ancient_light_thumb", "ancient_light_lens"]

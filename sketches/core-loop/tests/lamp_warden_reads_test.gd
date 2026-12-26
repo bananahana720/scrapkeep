@@ -286,6 +286,7 @@ func _scattered() -> void:
 		if from.length() < 40.0 and from.distance_to(way * along) < 12.0:
 			off.append(from.distance_to(way * along))
 	off.sort()
+	@warning_ignore("integer_division")
 	var middle: float = off[off.size() / 2] if not off.is_empty() else 0.0
 	t.check("his scrap lies scattered, and all of it where it flies after the ball", off.size() > 40 and middle > 1.8 and off.back() <= 8.0,
 		"%d pieces, half of them more than %.1f m off, the farthest %.1f m" % [off.size(), middle, off.back() if not off.is_empty() else 0.0])

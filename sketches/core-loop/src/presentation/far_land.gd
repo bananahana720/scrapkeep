@@ -186,9 +186,9 @@ static func bring_ahead(map: String) -> bool:
 
 
 # A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here.
-static func _unpack_ahead(files: Dictionary, into: Dictionary) -> void:
-	unpack(files, into)
-	for part in files.values():
+static func _unpack_ahead(kept: Dictionary, into: Dictionary) -> void:
+	unpack(kept, into)
+	for part in kept.values():
 		if part is Shader:
 			part.get_rid()
 
