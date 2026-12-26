@@ -10,6 +10,7 @@ const MakerSets := preload("res://src/build/maker_sets.gd")
 const Parts := preload("res://src/build/parts.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const Director := preload("res://src/world/director.gd")
 
 const WARDEN_SPECS := [
@@ -27,6 +28,8 @@ const BOSS_TRIALS := [
 	{"id": "mind", "stage": 6, "phases": [1, 2, 3, 4]},
 ]
 
+# A part that moves less than this is a tremble, not something a player sees at the size of a boss.
+const PART_MOVES_M := 0.5
 const STUB_BOSS_FILE := "stub_boss.gd"
 const AFFIX_SIM_TICKS := 360
 
@@ -792,6 +795,18 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 		DirAccess.remove_absolute(path)
 		results.append(_grade_boss_record("planted_stub_boss", 2, "<dynamic>", chain, {"clamped_under_3s": false}, []))
 
+	if Util.plant_has(plant, "behav_boss_dead_phase"):
+		# One phase of a boss who moves about, and one of a boss who keeps his place.
+		for row in [["planted_frozen_boss", "brindle", 2, 3, "frozen"], ["planted_unseen_boss", "mind", 6, 2, "hidden"]]:
+			game.flow.enter_stage(row[2], Vector3.ZERO, false)
+			await Util.wait_stage_ready(tree, game, row[2], 120, false)
+			game.flow.enter_boss(Vector3.ZERO)
+			await Util.step_frames(tree, 4, 3)
+			var dead := await _probe_boss_phase_diffs(tree, game.ctx.boss, row[1], [row[3]], row[4])
+			game.ctx.boss.exit_arena()
+			await Util.step_frames(tree, 2, 2)
+			results.append(_grade_boss_record(row[0], row[2], "res://src/boss/boss.gd", [], {"clamped_under_3s": false}, dead))
+
 	if Util.plant_has(plant, "behav_boss_phase_clamp"):
 		game.flow.enter_stage(2, Vector3.ZERO, false)
 		await Util.wait_stage_ready(tree, game, 2, 120, false)
@@ -831,70 +846,41 @@ static func _script_inheritance_chain(script: Script) -> Array:
 	return out
 
 
+# Takes the boss's first piece the way his own rules do, and asks that the next phase starts at once. A phase that does
+# not start counts as held back, whatever the pieces say, so a boss who loses nothing here never passes unseen.
 static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bid: String) -> Dictionary:
-	var phase_before := int(boss.phase) if "phase" in boss else 1
-	var elapsed_before := float(boss.clock) if "clock" in boss else 0.0
-	var chunks_before := -1
-	if bid == "brindle":
-		var hull = boss.ship.hull if is_instance_valid(boss.ship) and "hull" in boss.ship else boss.ship
-		chunks_before = int(boss.chunks_left()) if boss.has_method("chunks_left") else 4
-		var prev_smash = game.player.smash_landing
-		for _i in 45:
-			if (boss.has_method("reeling") and boss.reeling()) or (int(boss.phase) if "phase" in boss else 1) > phase_before:
-				break
-			if is_instance_valid(hull) and game.combat.has_method("strike"):
-				game.player.smash_landing = hull
-				game.combat.strike(hull, "slam", 400.0)
-			await Util.step_physics(tree, 1)
-		game.player.smash_landing = prev_smash
-		var elapsed := float(boss.phase_clock) if "phase_clock" in boss else float(boss.clock)
-		var phase_after := int(boss.phase) if "phase" in boss else 1
-		var chunks_after := int(boss.chunks_left()) if boss.has_method("chunks_left") else chunks_before
-		var is_reeling := bool(boss.reeling()) if boss.has_method("reeling") else false
-		var mstate: Dictionary = boss.music_state() if boss.has_method("music_state") else {}
-		var held := bool(mstate.get("held", false)) or is_reeling
-		var clamped := elapsed < 3.0 and phase_after == phase_before and (held or chunks_after < chunks_before)
-		return {
-			"elapsed_s": Util.round_f(elapsed),
-			"phase_before": phase_before,
-			"phase_after": phase_after,
-			"chunks_before": chunks_before,
-			"chunks_after": chunks_after,
-			"held": held,
-			"clamped_under_3s": clamped,
-		}
-	else:
-		var w = boss.get("warden")
-		var prev_smash = game.player.smash_landing
-		if is_instance_valid(w):
-			chunks_before = int(w.chunks_left()) if w.has_method("chunks_left") else -1
-			for _i in 60:
-				if not is_instance_valid(w) or w.chunks_left() < chunks_before:
+	var phase_before := int(boss.phase)
+	var chunks_before := int(boss.chunks_left() if bid == "brindle" else boss.warden.chunks_left())
+	var start := Engine.get_physics_frames()
+	match bid:
+		"brindle":
+			for _i in 45:
+				if boss.reeling() or int(boss.phase) > phase_before:
 					break
-				if game.combat.has_method("strike"):
-					game.player.smash_landing = w
-					game.combat.strike(w, "slam", 400.0)
+				boss.works.score(phase_before, boss.ship.global_position)
 				await Util.step_physics(tree, 1)
-		game.player.smash_landing = prev_smash
-		await Util.step_physics(tree, 2)
-		var elapsed := float(boss.clock) - elapsed_before if "clock" in boss else 0.0
-		var hold_active := bool(boss.hold_active()) if boss.has_method("hold_active") else false
-		var chunks_after := int(w.chunks_left()) if is_instance_valid(w) and w.has_method("chunks_left") else chunks_before
-		var phase_after := int(boss.phase)
-		var clamped := elapsed < 3.0 and (hold_active or (chunks_after < chunks_before and phase_after == phase_before))
-		return {
-			"elapsed_s": Util.round_f(elapsed),
-			"phase_before": phase_before,
-			"phase_after": phase_after,
-			"chunks_before": chunks_before,
-			"chunks_after": chunks_after,
-			"hold_active": hold_active,
-			"clamped_under_3s": clamped,
-		}
+		"waking":
+			boss.floors.opening = 0
+			game.player.reset_to(boss.arena_center() + Vector3.UP * (boss.floors.floor_height(1) - 4.0), Vector3.ZERO)
+		"mind":
+			boss.warden.posture_model().chunks = chunks_before - 1
+	await Util.step_physics(tree, 2)
+	return {
+		"elapsed_s": Util.round_f(float(Engine.get_physics_frames() - start) / Engine.physics_ticks_per_second),
+		"phase_before": phase_before,
+		"phase_after": int(boss.phase),
+		"chunks_before": chunks_before,
+		"chunks_after": int(boss.chunks_left() if bid == "brindle" else boss.warden.chunks_left()),
+		"clamped_under_3s": int(boss.phase) == phase_before,
+	}
 
 
-static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, phases: Array) -> Array:
+# Each phase has six seconds to threaten the ball and to move. A phase that keeps its place by design names, in the
+# boss's row, the drawn part that moves instead. "frozen" and "hidden" are planted: a boss who does nothing, and one who
+# threatens while that part cannot be seen.
+static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, phases: Array, planted := "") -> Array:
 	var out: Array = []
+	var stands: Dictionary = Worlds.BOSSES[bid].get("stands", {})
 	for p in phases:
 		if p > 1:
 			boss.jump_to_phase(p)
@@ -904,27 +890,59 @@ static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, ph
 		var before := int(boss.get("attack_count")) if "attack_count" in boss else 0
 		var hazards_peak := 0
 		var travel := 0.0
+		var part_travel := 0.0
+		var part_from := {}
 		var active := false
+		if planted == "frozen":
+			boss.process_mode = Node.PROCESS_MODE_DISABLED
 		# Allow for the arena intro and the full warning before a charge moves.
-		for _t in 6 * Engine.physics_ticks_per_second:
+		for t in 6 * Engine.physics_ticks_per_second:
 			await Util.step_physics(tree, 1)
 			if not is_instance_valid(actor) or not boss.active() or boss.phase != p:
 				break
 			travel = maxf(travel, actor.global_position.distance_to(start))
 			hazards_peak = maxi(hazards_peak, boss.active_hazards().size())
-			var chasing: bool = boss.scooter_landed() if bid == "brindle" else boss.warden.chunks_left() == 1
-			active = (travel > 6.0 and chasing) if p == 4 else (travel > 0.2 and hazards_peak > 0)
+			if stands.has(p):
+				if t % 10 == 0:
+					part_travel = maxf(part_travel, _part_moved(tree, String(stands[p]), part_from, planted == "hidden"))
+				active = part_travel > PART_MOVES_M and hazards_peak > 0
+			else:
+				var chasing: bool = boss.scooter_landed() if bid == "brindle" else boss.warden.chunks_left() == 1
+				active = (travel > 6.0 and chasing) if p == 4 else (travel > 0.2 and hazards_peak > 0)
 			if active:
 				break
+		boss.process_mode = Node.PROCESS_MODE_INHERIT
 		var after := int(boss.get("attack_count")) if "attack_count" in boss else 0
 		out.append({
 			"phase": p,
 			"attack_count_delta": after - before,
 			"hazards_peak": hazards_peak,
 			"locomotion_delta_m": Util.round_f(travel),
+			"stands": stands.has(p),
+			"part_delta_m": Util.round_f(part_travel),
 			"active_delta": active,
 		})
 	return out
+
+
+# How far the farthest corner of the named part, or of anything drawn under it, has moved since it was first seen.
+static func _part_moved(tree: SceneTree, part: String, from: Dictionary, hide: bool) -> float:
+	var most := 0.0
+	for node in tree.root.find_children(part + "*", "Node3D", true, false):
+		if hide:
+			node.visible = false
+		var drawn: Array = node.find_children("*", "MeshInstance3D", true, false)
+		if node is MeshInstance3D:
+			drawn.append(node)
+		for mesh: MeshInstance3D in drawn:
+			if mesh.mesh == null or not mesh.is_visible_in_tree():
+				continue
+			var box := mesh.get_aabb()
+			var corners: Array = range(8).map(func(k): return mesh.global_transform * box.get_endpoint(k))
+			var was: Array = from.get_or_add(mesh.get_instance_id(), corners)
+			for k in 8:
+				most = maxf(most, corners[k].distance_to(was[k]))
+	return most
 
 
 static func _diff_dict(a: Dictionary, b: Dictionary) -> Dictionary:

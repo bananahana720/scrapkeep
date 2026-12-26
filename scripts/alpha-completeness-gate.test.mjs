@@ -20,6 +20,7 @@ import {
   parseArgs,
   renderMarkdown,
   runGate,
+  runGodotSection,
   scanMossReferences,
   summarizeReport,
   validateProbeSections,
@@ -27,6 +28,7 @@ import {
 
 const GATE_CLI = path.resolve(import.meta.dirname, "alpha-completeness-gate.mjs");
 const execFileAsync = promisify(execFile);
+const BEHAVIORAL_LIMIT_S = 600;
 const NOT_RUN =
   process.env.SCRAPKEEP_NOT_IMPORTED === "1" &&
   !existsSync(path.join(DEFAULT_PROJECT, ".godot", "uid_cache.bin")) &&
@@ -37,6 +39,8 @@ test("parseArgs supports flags, defaults, and rejects invalid --only", () => {
   assert.equal(d.only, "");
   assert.equal(d.allowFailures, false);
   assert.equal(d.json, false);
+  assert.equal(parseArgs(["--limit=90"]).limitS, 90);
+  assert.equal(parseArgs(["--limit", "90"]).limitS, 90);
 
   const p = parseArgs([
     "--out",
@@ -347,6 +351,50 @@ test("scanMossReferences enumerates live Moss references and throws on non-ENOEN
   }
 });
 
+test("a section fails over its game time or on a clock that stands still, not on a slow machine", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-clock-"));
+  const engine = path.join(dir, "engine.mjs");
+  writeFileSync(
+    engine,
+    `#!${process.execPath}
+import { writeFileSync } from "node:fs";
+const out = process.argv.find((a) => a.startsWith("--out=")).slice(6);
+const plant = process.argv.find((a) => a.startsWith("--plant="))?.slice(8);
+let second = 0;
+setInterval(() => {
+  if (plant !== "stands_still") console.log("game clock " + second + " s");
+  second += 1;
+  if (plant === "too_long" && second === 2) process.exit(3);
+  if (second < 8) return;
+  writeFileSync(out, JSON.stringify({ sections: { moss: { ok: true } } }));
+  process.exit(0);
+}, 500);
+`,
+  );
+  chmodSync(engine, 0o755);
+  const play = (plant) =>
+    runGodotSection({
+      godot: engine,
+      projectDir: dir,
+      section: "moss",
+      plant,
+      limitS: 60,
+      stallS: 2,
+    });
+  try {
+    const [slow, still, long] = await Promise.allSettled([
+      play("slow"),
+      play("stands_still"),
+      play("too_long"),
+    ]);
+    assert.deepEqual(slow.value?.data, { ok: true }, String(slow.reason));
+    assert.match(String(still.reason), /stood still for 2 s/);
+    assert.match(String(long.reason), /over its limit of 60 game seconds/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("live headless Godot planted-fault proofs catch spatial, behavioral, and Moss faults", async (t) => {
   if (NOT_RUN) return t.skip(NOT_RUN);
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-planted-"));
@@ -362,14 +410,14 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
         only: "moss",
         plant: "",
         project: DEFAULT_PROJECT,
-        timeoutSec: 120,
+        limitS: 60,
       }),
       runGate({
         out: outPlantedMoss,
         only: "moss",
         plant: "moss_treepick_broken,moss_bubble_broken,moss_save_corrupt,hybrid_broken",
         project: DEFAULT_PROJECT,
-        timeoutSec: 120,
+        limitS: 60,
       }),
       runGate({
         out: outPlantedSpatial,
@@ -377,14 +425,15 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
         plant:
           "spatial_prim_box,spatial_floating_prop,spatial_detached_rig,spatial_greybox_row,spatial_w1_leak",
         project: DEFAULT_PROJECT,
-        timeoutSec: 180,
+        limitS: 60,
       }),
       runGate({
         out: outPlantedBehav,
         only: "behavioral",
-        plant: "behav_placebo_flash,behav_dead_mutation,behav_boss_stub,behav_boss_phase_clamp",
+        plant:
+          "behav_placebo_flash,behav_dead_mutation,behav_boss_stub,behav_boss_phase_clamp,behav_boss_dead_phase",
         project: DEFAULT_PROJECT,
-        timeoutSec: 480,
+        limitS: BEHAVIORAL_LIMIT_S,
       }),
     ]);
 
@@ -481,6 +530,17 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
         plantedClamp.verdict === "fail",
       "real early phase clamp detector must flip between clamped and bypassed boss",
     );
+    for (const [id, stands, threats] of [
+      ["planted_frozen_boss", false, 0],
+      ["planted_unseen_boss", true, 1],
+    ]) {
+      const [dead] = bh.bosses.find((b) => b.id === id)?.phase_diffs ?? [];
+      assert.deepEqual(
+        [dead?.stands, Math.min(dead?.hazards_peak, 1), dead?.active_delta],
+        [stands, threats, false],
+        `a dead phase must be named: ${id}`,
+      );
+    }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -514,8 +574,16 @@ test("CLI exits non-zero on failure and exits 0 with --allow-failures", async (t
     const [failResult, allowedResult] = await Promise.all([
       execFileAsync(
         process.execPath,
-        [GATE_CLI, "--only=moss", "--plant=moss_save_corrupt", "--out", outFail, "--json"],
-        { encoding: "utf8", timeout: 120_000 },
+        [
+          GATE_CLI,
+          "--only=moss",
+          "--plant=moss_save_corrupt",
+          "--limit=60",
+          "--out",
+          outFail,
+          "--json",
+        ],
+        { encoding: "utf8" },
       ).then(
         () => ({ code: 0 }),
         (err) => ({ code: err.code ?? 1 }),
@@ -526,12 +594,13 @@ test("CLI exits non-zero on failure and exits 0 with --allow-failures", async (t
           GATE_CLI,
           "--only=moss",
           "--plant=moss_save_corrupt",
+          "--limit=60",
           "--out",
           outAllowed,
           "--allow-failures",
           "--json",
         ],
-        { encoding: "utf8", timeout: 120_000 },
+        { encoding: "utf8" },
       ),
     ]);
 
