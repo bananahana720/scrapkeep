@@ -463,6 +463,34 @@ func refill() -> void:
 			s.gauge.cancel()
 
 
+# How full every ability is: charges and, for one that refills, the seconds of the next one.
+func fill() -> Dictionary:
+	var out := {}
+	for name in SLOTS:
+		var s: Slot = _slots[name]
+		out[name] = [s.pressure_val if s.is_pressure else float(s.charges), s.recharge]
+	return out
+
+
+# As full as `before`, with what `seconds` have refilled since, but never fuller than `left`.
+func set_fill(before: Dictionary, seconds: float, left: Dictionary) -> void:
+	for name in SLOTS:
+		var s: Slot = _slots[name]
+		_put(s, before[name])
+		_recharge(s, seconds)
+		var now := s.pressure_val if s.is_pressure else float(s.charges)
+		if now > left[name][0] or now == left[name][0] and s.recharge > left[name][1] and now < s.max_charges:
+			_put(s, left[name])
+
+
+func _put(s: Slot, filled: Array) -> void:
+	if s.is_pressure:
+		s.pressure_val = minf(filled[0], float(s.max_charges))
+	else:
+		s.charges = mini(int(filled[0]), s.max_charges)
+	s.recharge = filled[1] if s.charges < s.max_charges else 0.0
+
+
 func set_max_charges(name: String, count: int) -> void:
 	var s: Slot = _slots[name]
 	s.max_charges = maxi(1, count)

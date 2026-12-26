@@ -30,7 +30,7 @@ const HEAD := "grapple_mut:hot_wire"
 # ledger leaves, for good ("racks/known").
 const COUNTS := ["run_time", "stage_time", "metrics", "wear_accum", "entry_", "camera_yaw", "/yaw", "/ball", "profile.json", "/facing", "/at", "start_at", "since_", "/clock", "/time", "active/charges", "active/progress", "racks/known"]
 
-var _t := T.new("purchase_given_back_test")
+var _t := T.new(_suite())
 var _c
 var _game
 var _racks
@@ -38,8 +38,12 @@ var _start := Vector3.ZERO
 var _hz := ""
 
 
+func _suite() -> String:
+	return "purchase_given_back_test"
+
+
 func _initialize() -> void:
-	_c = Continued.new(self, "purchase_given_back_test")
+	_c = Continued.new(self, _suite())
 	_run.call_deferred()
 
 

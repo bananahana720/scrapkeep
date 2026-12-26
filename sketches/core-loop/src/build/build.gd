@@ -2537,13 +2537,22 @@ func _on_relic_gained(_part_id: String, _source: String) -> void:
 	sync_relics()
 
 
-# A rack takes back what it just sold.
-func undo_purchase(held: Array, price: int, health: float) -> void:
-	ctx.run.undo_purchase(held, price)
+# What a purchase can change on the ball.
+func standing() -> Dictionary:
+	return {"parts": ctx.run.parts.duplicate(), "health": ctx.run.hp, "mass_health": _mass_hp, "fill": ctx.player.abilities.fill()}
+
+
+# A rack takes back what it sold this many seconds ago. The ball stands as before, but for what it has refilled since.
+func undo_purchase(price: int, before: Dictionary, after: Dictionary, seconds: float) -> void:
+	var left := standing()
+	ctx.run.undo_purchase(before["parts"], price)
+	# It never falls by itself while the ball wears its scrap.
+	_mass_hp = before["mass_health"]
 	makers.refresh()
 	recompute()
 	sync_relics()
-	ctx.run.set_health(health)
+	ctx.player.abilities.set_fill(before["fill"], seconds, left["fill"])
+	ctx.run.set_health(left["health"] + before["health"] - after["health"])
 
 
 func sync_relics() -> void:

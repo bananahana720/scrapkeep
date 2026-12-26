@@ -700,7 +700,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var eye := lens.global_position if lens != null else Vector3.INF
 	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
 	_last = ball
-	_end_offers(ball)
+	_end_offers(ball, delta)
 	for rack: Rack in racks.duplicate():
 		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:
 			continue
@@ -1373,8 +1373,7 @@ func _fly_to_hook(hook: Hook, ball: Vector3, way: Vector3) -> void:
 # What a sale may change on the ball, and what else it could have brought along.
 func _ball_now() -> Dictionary:
 	var run = ctx.run
-	return {"parts": run.parts.duplicate(), "health": run.hp,
-		"else": [run.mass, run.scrap, run.bonus_cores, run.consumables.duplicate(), run.panels.duplicate()]}
+	return ctx.build.standing().merged({"else": [run.mass, run.scrap, run.bonus_cores, run.consumables.duplicate(), run.panels.duplicate()]})
 
 
 # Only a piece that brought nothing but itself can be given back: no copy, no scrap, no part that grew out of two.
@@ -1387,18 +1386,29 @@ func _offer_back(hook: Hook, price: int, before: Dictionary) -> void:
 		due.append(hook.row["id"])
 	if hook.row["kind"] == GIFT or hook.row.has("instead_of") or after["parts"] != due or after["else"] != before["else"]:
 		return
-	hook.back = {"price": price, "old": swapped, "before": before, "after": after}
+	hook.back = {"price": price, "old": swapped, "before": before, "after": after, "seconds": 0.0}
 	_read_out_back(hook)
 
 
 # The offer ends when the ball leaves the rack, and when the piece has done something for it: a part more or less, or
-# health that is gone again.
-func _end_offers(ball: Vector3) -> void:
+# health or a charge that is gone again.
+func _end_offers(ball: Vector3, delta: float) -> void:
 	for rack in racks:
 		for hook in rack.hooks:
-			if not hook.back.is_empty() and (rack.global_position.distance_to(ball) > LEFT_M or ctx.run.parts != hook.back["after"]["parts"] \
-					or ctx.run.hp < hook.back["after"]["health"] - 0.01):
+			if hook.back.is_empty():
+				continue
+			hook.back["seconds"] += delta
+			if (rack.global_position.distance_to(ball) > LEFT_M or ctx.run.parts != hook.back["after"]["parts"] \
+					or ctx.run.hp < hook.back["after"]["health"] - 0.01 or _charge_used(hook.back)):
 				_end_offer(hook)
+
+
+# Whether a charge that came with the piece has been spent.
+func _charge_used(back: Dictionary) -> bool:
+	var now: Dictionary = ctx.player.abilities.fill()
+	return now.keys().any(func(slot: String) -> bool:
+		var got: float = back["after"]["fill"][slot][0]
+		return got > back["before"]["fill"][slot][0] and now[slot][0] < got)
 
 
 func _end_offer(hook: Hook) -> void:
@@ -1427,7 +1437,7 @@ func _take_back(rack: Rack, hook: Hook) -> void:
 	_fly_to_hook(hook, ball, way)
 	rack.purchases -= 1
 	sold -= 1
-	ctx.build.undo_purchase(back["before"]["parts"], int(back["price"]), ctx.run.hp + back["before"]["health"] - back["after"]["health"])
+	ctx.build.undo_purchase(int(back["price"]), back["before"], back["after"], back["seconds"])
 	ctx.events.world_fact.emit(HELD, hook.at())
 	returned.emit(hook.row)
 
