@@ -50,6 +50,12 @@ class Controls:
 	func slam_key_busy() -> bool:
 		return true
 
+	func is_frozen() -> bool:
+		return false
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
 	func shown_position() -> Vector3:
 		asked += 1
 		return ball
@@ -90,6 +96,20 @@ class Gates:
 		return words
 
 
+class Quiet:
+	func showing() -> String:
+		return ""
+
+
+class Context:
+	var screen_busy := Quiet.new()
+
+
+class Opening:
+	func waits(_for: String) -> bool:
+		return false
+
+
 class Build:
 	var gates := Gates.new()
 
@@ -102,6 +122,8 @@ class Play:
 	var flow := camera
 	var player := camera
 	var events := camera
+	var opening := Opening.new()
+	var ctx := Context.new()
 
 
 var _t := T.new("key_room_test")
@@ -291,7 +313,9 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([])
 	_game.camera.used.clear()
 	_steps.new_run()
-	_steps.step(0.016)
+	# The lesson waits until the ball has stood still for a while.
+	for i in ceili(FirstSteps.DRIVE_WAIT / 0.016) + 1:
+		_steps.step(0.016)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()
 	_t.check("%s the steering keys stand left of the ball" % size, usual.size() == 1 and usual[0].end.x < ball.x, "%s %s" % [usual, _steps.shown_ids()])
