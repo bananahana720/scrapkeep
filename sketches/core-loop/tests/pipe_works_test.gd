@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s (about 20 drives of the Dam's powerhouse from the canal's lip)
+# smoke: solo fixed-fps=90 timeout=600s (about 20 drives of the Dam's powerhouse from the canal's lip)
 extends SceneTree
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
@@ -26,6 +26,8 @@ const T := preload("res://tests/support/t.gd")
 #    through the grate is not anchored and leaves fast;
 #  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
 #    plain mesh does not.
+# Machines let the ball pass here: which of them stands in the lane differs from run to run, and each ram comes out a
+# little different. `--hz=60` drives at another tick rate, with the same --fixed-fps.
 # The gantry's hook hangs beside the ways, clear of every driven line, and takes the harpoon.
 
 ## The roof stands at 20; a way out below this left by the hall's door.
@@ -74,7 +76,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(1)
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
 	_game = await Drive.boot(self)
+	Drive.let_ball_pass_machines(self)
 	_park = _game.ctx.terrain.map().park
 	_lines = Lines.all()
 	for row: Dictionary in _park["pipe_rows"]:
@@ -225,13 +231,16 @@ func _high_road(over: Dictionary) -> void:
 	var high: Dictionary = await _drive("skill high")
 	_t.check("the high road leaves higher than the roof way", high.exit_y >= over.exit_y + HIGHER_M,
 		"y %.0f against %.0f" % [high.exit_y, over.exit_y])
-	_t.check("the high road pays over holding forward", high.exit_mps >= over.exit_mps + PAYS_MPS,
-		"%.0f against %.0f" % [high.exit_mps, over.exit_mps])
+	# Read behind both bends: at the building's wall the ball is still in the middle of the high road's.
+	_t.check("the high road pays over holding forward", high.past_mps >= over.past_mps + PAYS_MPS,
+		"%.1f against %.1f" % [high.past_mps, over.past_mps])
 	_t.check("the kick puts the ball on the high road", _lowest_beside_road(high) >= ON_ROAD_Y, "y %.0f at its lowest" % _lowest_beside_road(high))
 	var rows: Array = _park["pipe_rows"]
 	_park["pipe_rows"] = rows.filter(func(r): return r["id"] != "high_kick")
 	var low: Dictionary = await _drive("skill high")
 	_park["pipe_rows"] = rows
+	_t.check("planted: without its kick the same keys do not pay", low.past_mps < over.past_mps + PAYS_MPS,
+		"%.1f against %.1f" % [low.past_mps, over.past_mps])
 	_t.check("planted: without its kick the same keys stay low", _lowest_beside_road(low) > 0.0 and _lowest_beside_road(low) < ON_ROAD_Y, "y %.0f" % _lowest_beside_road(low))
 
 

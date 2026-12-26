@@ -49,7 +49,7 @@ func _run() -> void:
 	_rows = _game.ctx.terrain.map().park["pipe_rows"]
 	var stopped: float = await _past_a_machine()
 	_t.check("planted: a machine in the lane stops the ball", stopped < MACHINE_STOPS_MPS, "%.0f m/s" % stopped)
-	physics_frame.connect(_let_ball_pass_machines)
+	Drive.let_ball_pass_machines(self)
 	var passed: float = await _past_a_machine()
 	_t.check("and here it lets the ball pass", passed >= MACHINE_STOPS_MPS, "%.0f m/s" % passed)
 	var held: float = await _across()
@@ -97,11 +97,6 @@ func _across() -> float:
 		await physics_frame
 		lowest = minf(lowest, _game.player.ball_position().y)
 	return lowest
-
-
-func _let_ball_pass_machines() -> void:
-	for machine: CollisionObject3D in get_nodes_in_group("enemy"):
-		machine.collision_layer = 0
 
 
 ## The slowest that ball gets within half a second, with no key held.
