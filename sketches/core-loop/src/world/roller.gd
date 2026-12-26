@@ -143,8 +143,8 @@ func meet_enemies(tree: SceneTree, source: String) -> int:
 # Nearly always nobody is. The long questions are for those it could reach.
 static func _anybody_near(tree: SceneTree, foot: Vector3, reach: float) -> bool:
 	for enemy: Node3D in tree.get_nodes_in_group("enemy"):
-		var at := enemy.global_position
-		if Vector2(at.x - foot.x, at.z - foot.z).length() < reach:
+		var stands := enemy.global_position
+		if Vector2(stands.x - foot.x, stands.z - foot.z).length() < reach:
 			return true
 	return false
 

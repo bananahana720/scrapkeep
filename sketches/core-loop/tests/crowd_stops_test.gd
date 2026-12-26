@@ -55,8 +55,10 @@ func _limit() -> void:
 			_t.eq("%s, tier %d: before that it is as large as the clock asks" % [row.map, tier], unlike, [])
 			d.stage_time = 900.0
 			_t.check("%s, tier %d: with the crowd at its limit the park counts as full" % [row.map, tier], d.pressure(limit) >= FULL, "%.2f" % d.pressure(limit))
+			@warning_ignore("integer_division")
 			_t.check("%s, tier %d: with a tenth of them beaten it is not" % [row.map, tier], d.pressure(limit * 9 / 10) < FULL, "%.2f" % d.pressure(limit * 9 / 10))
 			d.spike = true
+			@warning_ignore("integer_division")
 			_t.check("%s, tier %d: the last push makes it count as full, even with a third of them beaten" % [row.map, tier], d.pressure(limit * 2 / 3) >= FULL, "%.2f" % d.pressure(limit * 2 / 3))
 			d.spike = false
 			d.stage_time = 0.0

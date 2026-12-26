@@ -293,6 +293,7 @@ func _lens(row: Dictionary) -> void:
 		line.clear_view(tipple.to_global(Vector3(1.0, 5.0, 1.8)), tipple.to_global(Vector3(0.0, 1.0, -7.0)), 1.0 / rate)
 		var before: int = out_of_sight.call()
 		var away := hub + Vector3.UP * 1000.0
+		@warning_ignore("integer_division")
 		for i in rate / 2 if not T.plant_active("--plant-stuck") else 0:
 			line.clear_view(away, away + Vector3.RIGHT * 8.0, 1.0 / rate)
 		_t.check("a lens gone far away at once leaves nothing out, at %d Hz" % rate, before > 0 and out_of_sight.call() == 0, "%d, then %d" % [before, out_of_sight.call()])

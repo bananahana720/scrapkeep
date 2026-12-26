@@ -78,6 +78,7 @@ func _watch(warden, skeleton: Skeleton3D, hz: int, far: bool) -> void:
 	var away: bool = far or T.plant_active("--plant-far")
 	var at: Vector3 = warden.global_position + Vector3(0.0, 30.0, Warden.FAR_SOLID_M * 1.5 if away else 60.0)
 	_game.player.reset_to(at, Vector3.ZERO)
+	@warning_ignore("integer_division")
 	for i in hz / 4:
 		await physics_frame
 	var seen := [0, 0, 0, 0]
@@ -85,9 +86,9 @@ func _watch(warden, skeleton: Skeleton3D, hz: int, far: bool) -> void:
 		seen[0] += 1
 		skeleton.set_bone_pose_rotation(bone, Quaternion(Vector3.RIGHT, 0.4 * sin(seen[0]))), Callable())
 	var last := Hand.new(Callable(), func() -> void:
-		var fits := _fits(warden, skeleton, bone)
-		seen[1] += int(fits)
-		seen[2] = 0 if fits else seen[2] + 1
+		var sits := _fits(warden, skeleton, bone)
+		seen[1] += int(sits)
+		seen[2] = 0 if sits else seen[2] + 1
 		seen[3] = maxi(seen[3], seen[2]))
 	root.add_child(first)
 	root.add_child(last)
