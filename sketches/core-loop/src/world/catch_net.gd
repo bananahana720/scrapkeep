@@ -10,7 +10,7 @@ extends RefCounted
 # For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
 # all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
 # fight. Only a ball that has rolled on the deck before it, and falls time after time without coming by itself to a deck it
-# does not know, may go over: whoever cannot cross a gap has the net carry the ball from deck to deck, and then to the
+# does not know, may go over (a fall after a long roll on that deck hardly counts, while other decks are left to find): whoever cannot cross a gap has the net carry the ball from deck to deck, and then to the
 # fight. And one lucky catch: whoever leaps from the deck before it straight at the landmark's and falls short beyond the
 # middle of the gap is thrown on to it. While that fight runs nothing is left to start, and a hard hit must not cost the
 # player the fight:
@@ -144,6 +144,10 @@ const TOUCH_M := 1.6
 const DECK_EVERY_M := 24.0
 # With this many falls in a row and no new deck between them but those the net threw it onto, a ball may go over to the landmark's.
 const FALLS_TO_GO_OVER := 3
+# A ball that rolled so long on the deck before the landmark's since its last fall was not on its way to the gap: a slow one
+# that goes straight for it falls after 5 s. So many of its falls do not count.
+const ROAM_S := 8.0
+const FALLS_SPARED := 2
 # The net reaches further than the park, but not past the end of the map. There it holds a ball back while it hangs.
 const RIM_ACCEL := 120.0
 const RIM_SPARE_M := 5.0
@@ -169,6 +173,11 @@ var _caught := Vector2.ZERO
 var _known := {}
 var _asked := Vector3.INF
 var _falls := 0
+# How long it has rolled on its own speed since it was last caught, and how many of its falls did not count.
+var _free_s := 0.0
+var _spared := 0
+# Whether this fall is one of those.
+var _roamed := false
 var _fight_on := false
 var _gate := Vector2.INF
 var _inside := Rect2()
@@ -281,13 +290,14 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		_caught = Vector2(ball.x, ball.z)
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
-		_falls += 1
+		_count_fall()
 	if velocity.y > -PAY_FALL and ball.y > _net_y:
 		var deck := _ground(ball)
 		if deck > _net_y and ball.y < deck + TOUCH_M:
 			_rolled = ball
 			_left_with = Vector2(velocity.x, velocity.z)
 			_aloft = 0.0
+			_free_s += delta if _left_with.length() > OWN_WAY_SPEED else 0.0
 			_know_deck(ball)
 	match state:
 		IDLE:
@@ -418,6 +428,22 @@ func _know_deck(ball: Vector3) -> void:
 		_known[deck] = true
 		if state == IDLE or not _goal.is_finite() or _landings.deck_at(_goal) != deck:
 			_falls = 0
+			_spared = 0
+
+
+# Whoever rolls about on the deck before the landmark's while there are decks left to find looks for one, and does not fail at
+# the gap. Such a fall does not count and never leads to the landmark's, but only so often: nobody is held back for good.
+func _count_fall() -> void:
+	_roamed = _free_s >= ROAM_S and _spared < FALLS_SPARED and _landings.deck_at(_rolled) == _landings.deck_before and _decks_to_find()
+	if _roamed:
+		_spared += 1
+	else:
+		_falls += 1
+	_free_s = 0.0
+
+
+func _decks_to_find() -> bool:
+	return range(_landings.step.size()).any(func(deck: int) -> bool: return deck != _landings.landmark_deck and not _known.has(deck))
 
 
 # Whether the ball left the deck before the landmark's in a leap at it and fell beyond the middle of that gap.
@@ -437,7 +463,7 @@ func _leapt_over(from_deck: int) -> bool:
 
 
 func _may_go_over() -> bool:
-	return _falls >= FALLS_TO_GO_OVER and _known.has(_landings.deck_before)
+	return not _roamed and _falls >= FALLS_TO_GO_OVER and _known.has(_landings.deck_before)
 
 
 func _ground(ball: Vector3) -> float:

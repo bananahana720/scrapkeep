@@ -14,7 +14,7 @@ extends SceneTree
 #   - a ball that flew out over the gate comes down rolling toward it;
 #   - a slow ball that falls off a deck is never set down on an earlier one, and no other fall is changed by that;
 #   - a ball is not thrown onto the landmark's deck from another one, except on its third fall in a row with no new deck
-#     between them that it came to by itself if it knows the deck before the landmark's, or with nothing else in reach;
+#     between them (two falls after a long roll on the deck before it do not count while a deck is left to find) that it came to by itself if it knows the deck before the landmark's, or with nothing else in reach;
 #   - and except after a leap: fast and straight at it, from the deck before it, and caught beyond the middle of that gap;
 #   - planted: a place that stands over open sky is never thrown at.
 
@@ -269,6 +269,16 @@ func _spares_the_landmark() -> void:
 	_t.eq("one it did know does not", _lands_on(spots, net, 1), [goal])
 	# It has only rolled on the far deck. The net sets it down on the near one.
 	_t.eq("a deck the net threw it onto does not start the count again", _lands_on(spots, _known(spots, [far], 2, 1), 3), [near, near, goal])
+	var side := Vector2(500.0, -150.0)
+	var wide := [far, near, goal, side]
+	_t.eq("whoever rolls about on the deck before the landmark's with a deck left to find may miss it twice more",
+		_roams(wide, _known(wide, [far, near], 2, 1), near, CatchNet.ROAM_S + 0.5, 12.0, 5), [near, near, near, near, goal])
+	var late := _known(wide, [far, near], 2, 1)
+	_lands_on(wide, late, 2)
+	_t.eq("also after two falls", _roams(wide, late, near, CatchNet.ROAM_S + 0.5, 12.0, 3), [near, near, goal])
+	_t.eq("whoever goes straight for the gap may not", _roams(wide, _known(wide, [far, near], 2, 1), near, CatchNet.ROAM_S - 2.0, 12.0, 3), [near, near, goal])
+	_t.eq("nor whoever waits there", _roams(wide, _known(wide, [far, near], 2, 1), near, CatchNet.ROAM_S + 0.5, 1.0, 3), [near, near, goal])
+	_t.eq("nor whoever has found every deck", _roams(wide, _known(wide, [far, side, near], 2, 1), near, CatchNet.ROAM_S + 0.5, 12.0, 3), [near, near, goal])
 	spots = [far, goal]
 	_t.eq("with nothing else in reach the landmark's deck is taken", _lands_on(spots, _known(spots, [far], 1, 0), 1), [goal])
 
@@ -301,6 +311,16 @@ func _known(spots: Array, rolled: Array, landmark: int, before: int) -> CatchNet
 
 func _roll(net: CatchNet, deck: Vector2, velocity := Vector3.ZERO) -> void:
 	net.step(TICK, Vector3(deck.x, DECK_Y + 1.0, deck.y), velocity, Vector3.BACK)
+
+
+# Falls time after time, and rolls on a deck for so long before each of them.
+func _roams(spots: Array, net: CatchNet, deck: Vector2, seconds: float, speed: float, falls: int) -> Array:
+	var out := []
+	for i in falls:
+		for tick in int(seconds / TICK):
+			_roll(net, deck, Vector3.BACK * speed)
+		out.append_array(_lands_on(spots, net, 1))
+	return out
 
 
 func _lands_on(spots: Array, net: CatchNet, falls: int) -> Array:
