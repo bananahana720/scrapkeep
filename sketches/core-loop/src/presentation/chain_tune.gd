@@ -52,7 +52,7 @@ static func answer(motif: String, links: int) -> Array:
 	return out
 
 
-# Every note it can ask for, so that none is made in the moment it is due.
+# Every note a link can ask for, so that none is made in the moment it is due. The answer is made while the slam sounds.
 static func notes(motif: String, most := 12) -> Array[int]:
 	var out: Array[int] = []
 	for links in range(FIRST, most + 1):

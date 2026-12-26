@@ -1252,7 +1252,6 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 	return carriage
 
 
-# The hand-built ball this player sits in, null for any other look, and the shell of it that rolls.
 # The part of the ball that rolls, or null before it is dressed.
 static func rolling_shell(player: Node) -> Node3D:
 	return player.roll_node().get_parent().find_child(CORE_NODE, true, false) as Node3D if player != null else null

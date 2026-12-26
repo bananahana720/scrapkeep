@@ -2846,9 +2846,9 @@ func _dev_key(key: int) -> bool:
 		return false
 	match key:
 		KEY_F12:
-			Handmade.all(not Handmade.any())
+			var on := Handmade.turn()
 			get_tree().call_group(Handmade.FOLLOWERS, "handmade_changed")
-			hud.toast("handmade touches %s" % ("on" if Handmade.any() else "off"))
+			hud.toast("handmade touches %s" % ("on" if on else "off"))
 			return true
 		KEY_F3:
 			toggle_interpolation()

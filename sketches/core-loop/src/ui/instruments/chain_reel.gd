@@ -1,7 +1,8 @@
 extends Control
 
 # How many links the hook chain has, on a number reel as in an old pinball table: it knocks over by one figure for every
-# link. When the line lets go a shutter comes down over the window, and it is down when the time to hook on again is over.
+# link. When the line lets go two shutters close over the window from its sides, and they meet when the time to hook on again
+# is over: the figure is the last thing they cover.
 # The round eye beside it lights a quarter for every step the chain has climbed. A slam that cashes the chain in kicks the
 # case and lights the whole eye; a dropped chain hangs from one screw.
 
@@ -14,6 +15,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Chain := preload("res://src/combat/chain.gd")
 
 # The case is the money counter's, with a window for one large figure: the middle of its picture is cut short.
+const WORD := Kit.PRINT_DARK
 const SIZE := Vector2(116.0, 58.0)
 const ENDS := Vector2(124.0, 24.0)
 # Where slot and eye lie in that picture, in its own pixels.
@@ -38,7 +40,7 @@ var _knock := Needle.new(6.5, 0.22)
 var _case := Control.new()
 var _window := Control.new()
 var _figures := ToolFace.Layer.new(_draw_figures)
-var _shutter := ToolFace.Layer.new(_draw_shutter)
+var _shutters: Array[ToolFace.Layer] = [ToolFace.Layer.new(_draw_shutter), ToolFace.Layer.new(_draw_shutter)]
 var _eye := ToolFace.Layer.new(_draw_eye)
 var _front := ToolFace.Layer.new(_draw_front)
 var _drawn := INF
@@ -62,7 +64,8 @@ func _init() -> void:
 	for part: CanvasItem in [_front, _eye, _window]:
 		_case.add_child(part)
 	_window.add_child(_figures)
-	_window.add_child(_shutter)
+	for shutter in _shutters:
+		_window.add_child(shutter)
 
 
 func reset() -> void:
@@ -118,7 +121,9 @@ func _process(delta: float) -> void:
 		_knock.step(0.0, delta)
 	_case.position.y = -absf(_knock.at) * 10.0
 	_case.rotation = _knock.at * 0.10 + (0.16 if _over and not _paid and not UiTokens.reduced_motion else 0.0)
-	_shutter.position.y = -_window.size.y * _left
+	var half := _window.size.x * 0.5
+	_shutters[0].position.x = -half * _left
+	_shutters[1].position.x = half + half * _left
 	if absf(_turn.at - _drawn) > 0.004:
 		_drawn = _turn.at
 		_figures.queue_redraw()
@@ -128,7 +133,8 @@ func _repaint() -> void:
 	_figures.queue_redraw()
 	_eye.queue_redraw()
 	_front.queue_redraw()
-	_shutter.queue_redraw()
+	for shutter in _shutters:
+		shutter.queue_redraw()
 
 
 static func _light() -> Color:
@@ -162,17 +168,18 @@ func _draw_figures(on: CanvasItem) -> void:
 			PackedColorArray([dark, dark, clear, clear]))
 
 
-# A roller blind of steel slats, with a cream lip that shows how far down it is.
+# One of the two: upright steel slats with a cream lip on either side, so that both are one drawing.
 func _draw_shutter(on: CanvasItem) -> void:
-	var room := _window.size
+	var room := Vector2(_window.size.x * 0.5, _window.size.y)
 	var light := _light()
 	on.draw_rect(Rect2(Vector2.ZERO, room), Kit.STEEL.darkened(0.45) * light)
-	var y: float = room.y
-	while y > 0.0:
-		on.draw_line(Vector2(0.0, y - SLAT), Vector2(room.x, y - SLAT), Kit.PRINT_DARK, 1.5)
-		on.draw_line(Vector2(0.0, y - SLAT + 1.5), Vector2(room.x, y - SLAT + 1.5), Kit.STEEL * light, 1.0)
-		y -= SLAT
-	on.draw_rect(Rect2(0.0, room.y - 3.0, room.x, 3.0), Kit.PRINT_CREAM * light)
+	var x: float = SLAT
+	while x < room.x:
+		on.draw_line(Vector2(x, 0.0), Vector2(x, room.y), Kit.PRINT_DARK, 1.5)
+		on.draw_line(Vector2(x + 1.5, 0.0), Vector2(x + 1.5, room.y), Kit.STEEL * light, 1.0)
+		x += SLAT
+	for lip: float in [0.0, room.x - 2.0]:
+		on.draw_rect(Rect2(lip, 0.0, 2.0, room.y), Kit.PRINT_CREAM * light)
 
 
 func _draw_eye(on: CanvasItem) -> void:

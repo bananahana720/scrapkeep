@@ -171,10 +171,10 @@ void fragment() {
 				vec3 push;
 				vec4 dent = ball_dents(normalize(seat_pos), push);
 				base = mix(base, vec3(0.050, 0.046, 0.042), dent.y);
-				base = mix(base, mix(vec3(0.60, 0.57, 0.52), vec3(0.30, 0.29, 0.28), dent.z), dent.x);
+				base = mix(base, mix(vec3(0.80, 0.77, 0.71), vec3(0.50, 0.48, 0.45), dent.z), dent.x);
 				base = mix(base, ink * 0.3, dent.w);
 				emit = mix(emit, base * 0.12, dent.x);
-				metal_out = mix(metal_out, 0.35, dent.x);
+				metal_out = mix(metal_out, 0.12, dent.x);
 				rough_out = mix(rough_out, 0.42, dent.x);
 				NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * push, 0.0)).xyz / model_scale * 0.55);
 			}

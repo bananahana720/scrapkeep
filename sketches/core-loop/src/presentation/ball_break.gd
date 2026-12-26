@@ -29,9 +29,9 @@ const SEAT := 0.62
 const STEP := 1.0 / 60.0
 const CREAM := Color("e9dcbd")
 const INSIDE := Color("2a2f33")
-const BARE := Color("5b5a57")
+const BARE := Color("a8a196")
 # A plate with dents on it has more corners, so that they keep their shape.
-const SMOOTH_DENTED := 4
+const SMOOTH_DENTED := 3
 # The ends of a run. Any other state has a whole ball again.
 const BROKEN_IN := ["dead", "summary"]
 
@@ -248,6 +248,11 @@ static func _plate_mesh(corners: Array, paint: Color, dents := []) -> ArrayMesh:
 	var middle := _middle(corners)
 	var rows := 1 << (SMOOTH if dents.is_empty() else SMOOTH_DENTED)
 	var inner := Tuning.RADIUS - THICK
+	var worn := {}
+	var coat := func(n: Vector3) -> Color:
+		if not worn.has(n):
+			worn[n] = paint.lerp(BARE, BallDents.worn_at(dents, n))
+		return worn[n]
 	var spot := func(row: int, col: int) -> Vector3:
 		return (corners[0] * float(rows - row) + corners[1] * float(row - col) + corners[2] * float(col)).normalized()
 	var add := func(p: Vector3, n: Vector3, c: Color) -> void:
@@ -262,7 +267,7 @@ static func _plate_mesh(corners: Array, paint: Color, dents := []) -> ArrayMesh:
 				tris.append([spot.call(row, col), spot.call(row + 1, col + 1), spot.call(row, col + 1)])
 			for tri in tris:
 				for n in tri:
-					add.call(n * Tuning.RADIUS, n, paint.lerp(BARE, BallDents.worn_at(dents, n)))
+					add.call(n * Tuning.RADIUS, n, coat.call(n))
 				for k in [2, 1, 0]:
 					add.call(tri[k] * inner, -tri[k], INSIDE)
 	for row in rows:

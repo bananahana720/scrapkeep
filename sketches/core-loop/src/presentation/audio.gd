@@ -319,6 +319,8 @@ const CHAIN_TUNE_WARNED_DB := -8.0
 const CHAIN_ANSWER_DB := 4.0
 const CHAIN_ANSWER_BODY := "brass"
 const CHAIN_ANSWER_AFTER_S := 0.45
+# It is also left out this long after a warning, and after a quote of the same tune.
+const CHAIN_ANSWER_CLEAR_S := 1.5
 const HOME_TRIAD := [62, 65, 69]
 const DUNK_VOICE := "mallet"
 const DUNK_STORED_MIDI := 81
@@ -593,6 +595,10 @@ static func _sound_ids() -> Array:
 				ids.append(SfxBank.grid_note_id(whip[0], midi))
 	for midi in [DUNK_STORED_MIDI, DUNK_SPENT_MIDI]:
 		ids.append(SfxBank.grid_note_id(DUNK_VOICE, midi))
+	for class_id in Harmony.CLASS_MOTIFS:
+		for midi in ChainTune.notes(class_id):
+			if not SfxBank.grid_note_id(ChainTune.SOLO, midi) in ids:
+				ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	for midi in DEATH_FALL:
 		ids.append(SfxBank.grid_note_id(DEATH_FALL_VOICE, midi))
 	return ids
@@ -3777,6 +3783,7 @@ func _admit(kind: String, sound: String, pitch: float, part := {}) -> bool:
 	_last_start[sound] = roundi(clock * 1000.0)
 	if _is_telegraph(kind, sound):
 		_warned_at = clock
+		_hush_answer()
 	return true
 
 
@@ -4607,7 +4614,7 @@ func _on_chain_state(state: String, cause: String) -> void:
 			if cause == "paid":
 				var payer = ctx.get("player")
 				if Handmade.tune and payer != null and payer.get("chain") != null and not payer.chain.finished.is_empty():
-					answer_chain(int(payer.chain.finished.back()["links"]), _warned())
+					answer_chain(int(payer.chain.finished.back()["links"]), clock - _warned_at < CHAIN_ANSWER_CLEAR_S)
 				return
 			var ender = ctx.get("player")
 			if ender == null or ender.get("chain") == null or ender.chain.finished.is_empty():
@@ -4631,20 +4638,39 @@ func _pilot_tune() -> String:
 	return _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
 
 
+# The notes of the band's answer that may still be due.
+var _answer_ids: Array[String] = []
+
+
+func answer_due() -> bool:
+	return not _answer_ids.is_empty()
+
+
+# A warning, or a longer quote of the tune, takes the place of an answer that is due or sounding.
+func _hush_answer() -> void:
+	for id in _answer_ids:
+		engine.cancel_stinger(id)
+	_answer_ids.clear()
+
+
 # The slam that cashed the chain in is heard first; then the band plays what is left of the tune, on the beat. It stays
-# away from a warning, and from a quote of the same tune that is already on its way.
+# away from a warning, and from a quote of the same tune that has just begun.
 func answer_chain(links: int, warned := false) -> Array:
-	if warned or not sound_ready or engine.mode != MusicEngine.PLAY:
+	var quoted := float(_gates.get("pilot_quote", -1000.0)) - pilot_quote_gap()
+	if warned or not sound_ready or engine.mode != MusicEngine.PLAY or clock - quoted < CHAIN_ANSWER_CLEAR_S:
 		return []
 	var cells := ChainTune.answer(_pilot_tune(), links)
 	if cells.is_empty() or not _gate("chain_answer", float(grid_unit(1) * 2) / Harmony.RATE):
 		return []
 	var unit := grid_unit(4)
 	var start := next_grid(2, engine.clock + ceili(CHAIN_ANSWER_AFTER_S * Harmony.RATE))
+	_answer_ids.clear()
 	for i in cells.size():
 		var at := start + int(cells[i][0]) * unit
+		_answer_ids.append(SfxBank.grid_note_id(ChainTune.SOLO, int(cells[i][1])))
 		_note_at("line_state_changed", ChainTune.SOLO, int(cells[i][1]), at, CHAIN_ANSWER_DB)
 		if i == cells.size() - 1:
+			_answer_ids.append(SfxBank.grid_note_id(CHAIN_ANSWER_BODY, int(cells[i][1]) - 12))
 			_note_at("line_state_changed", CHAIN_ANSWER_BODY, int(cells[i][1]) - 12, at, CHAIN_ANSWER_DB + SfxBank.GRID_UNDER_DB)
 	return cells
 
@@ -6427,6 +6453,7 @@ func land_streak(rung: int) -> int:
 func _quote_pilot(at: int) -> void:
 	if not _gate("pilot_quote", pilot_quote_gap()):
 		return
+	_hush_answer()
 	var id := _pilot_quote_id()
 	engine.schedule_stinger_at(id, at, PRIORITY_DB[Rows.priority("enemy_killed")], false, grid_unit(4))
 	_log_cue(["enemy_killed", id, "quote", at, 1.0])

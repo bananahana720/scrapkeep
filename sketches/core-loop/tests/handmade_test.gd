@@ -14,7 +14,7 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 # The handmade touches (src/core/handmade.gd):
 #   a  a hard knock leaves a dent where it landed, a soft one none, a slanting one a scrape along its way
 #   b  a hit beside an old dent makes that one larger; a full shell keeps the worst; a broken save is read as whole paint
-#   c  the dents outlive a save and go with the run; the ball rolls the same with them
+#   c  the dents outlive a save and go with the run
 #   d  every link after the first plays the next note of the pilot's tune, and the cashed chain is answered with the rest
 #   e  the answer stays away while a warning sounds
 #   f  the reel shows the links, its shutter the time left; off, all three are as before
@@ -72,7 +72,8 @@ func _rows() -> void:
 	t.check("b a larger one takes the place of the smallest", worse.size() == BallDents.MOST and is_equal_approx(worse[0][3], 0.3), "%s" % [worse[0]])
 	for broken in [null, "x", [[1, 2]], [[0, 0, 1, "a", 0, 0, 0, 0]], [[NAN, 0, 1, 0.2, 0, 0, 0, 0]]]:
 		t.eq("b a broken save %s is whole paint" % [broken], BallDents.kept(broken), [])
-	t.eq("c a save gives the same dents back", BallDents.kept(JSON.parse_string(JSON.stringify(full))).size(), BallDents.MOST)
+	var back := BallDents.kept(JSON.parse_string(JSON.stringify(full)))
+	t.check("c a save gives the same dents back", back.size() == BallDents.MOST and range(back.size()).all(func(i): return range(8).all(func(k): return absf(back[i][k] - full[i][k]) < 0.0001)), "%s" % [back])
 	t.check("the paint is off in a dent and whole beside it", BallDents.worn_at(one, Vector3.RIGHT) == 1.0 and BallDents.worn_at(one, Vector3.LEFT) == 0.0, "")
 
 
@@ -165,14 +166,19 @@ func _chain() -> void:
 	t.eq("d the cashed chain is answered with the rest", answer.size(), ChainTune.answer(motif, 3).size())
 	if answer.size() > 0:
 		t.check("d not before the slam is over", answer[0][3] >= from + ceili(audio.CHAIN_ANSWER_AFTER_S * Harmony.RATE), "%d after %d" % [answer[0][3], from])
+	t.check("e an answer is due", audio.answer_due(), "")
+	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
+	t.check("e a warning that comes later takes its place", not audio.answer_due(), "")
+	t.eq("e nor is there one soon after it", (await _cues(audio, "chain_end", "paid", 1.0)).size(), 0)
 	Handmade.tune = false
 	t.eq("f switched off a cashed chain is silent", (await _cues(audio, "chain_end", "paid")).size(), 0)
 	Handmade.tune = true
 
 
 # What one word of the chain plays, long enough after the last one that nothing is held back.
-func _cues(audio, state: String, cause: String) -> Array:
-	for i in 100:
+func _cues(audio, state: String, cause: String, after := 1.8) -> Array:
+	var until: float = audio.clock + after
+	while audio.clock < until:
 		await physics_frame
 	audio.cue_log.clear()
 	_game.events.line_state_changed.emit(state, null, Vector3.ZERO, cause)
@@ -189,6 +195,13 @@ func _reel() -> void:
 	chain.tick(chain.GRACE * 0.5, false, false)
 	t.check("f half of it later", is_equal_approx(chain.time_left(), 0.5), "%.2f" % chain.time_left())
 	chain.reset()
+	chain.link(true, false)
+	chain.pay()
+	t.check("f a paid chain is cashed in", chain.cashed_in(), "")
+	chain.link(true, false)
+	chain.clear_active()
+	t.check("f one that was taken away is not, though the one before it was", not chain.cashed_in(), "")
+	chain.reset()
 	var counter = _game.hud.chain_counter
 	var reel: ChainReel = counter.get_child(0)
 	counter.step(0.016, 3, 0.5)
@@ -198,3 +211,6 @@ func _reel() -> void:
 	t.check("f and gives way to it", not reel.visible, "")
 	Handmade.reel = true
 	counter.reset()
+	Handmade.reel = false
+	t.check("f the key turns all three on when one is off", Handmade.turn() and Handmade.dents and Handmade.reel and Handmade.tune, "")
+	t.check("f and off when all are on", not Handmade.turn() and not Handmade.dents and not Handmade.reel and not Handmade.tune, "")

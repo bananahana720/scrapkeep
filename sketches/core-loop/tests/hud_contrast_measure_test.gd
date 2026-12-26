@@ -210,8 +210,8 @@ func _initialize() -> void:
 	_t.check("W1-118: hidden ChainCounter exposes no drawn_words", cc.drawn_words().is_empty())
 	cc.step(0.016, 3)
 	var reel_colors := cc.word_colors()
-	_t.check("the chain's reel exposes its cream figures",
-		cc.drawn_words() == PackedStringArray(["×3"]) and reel_colors.size() == 1 and reel_colors[0].is_equal_approx(Palette.LEDGER_CREAM))
+	_t.check("the chain's reel exposes its dark figures",
+		cc.drawn_words() == PackedStringArray(["×3"]) and reel_colors.size() == 1 and reel_colors[0].is_equal_approx(ChainCounter.ChainReel.WORD))
 	Handmade.reel = false
 	cc.step(0.016, 3)
 	Handmade.reset_for_tests()

@@ -19,8 +19,10 @@ static func all(on: bool) -> void:
 	tune = on
 
 
-static func any() -> bool:
-	return dents or reel or tune
+# All of them on, unless they all are already.
+static func turn() -> bool:
+	all(not (dents and reel and tune))
+	return tune
 
 
 static func reset_for_tests() -> void:

@@ -2,12 +2,12 @@
 // runs out of it along the way of the hit. All in the shell's own space, on a ball of radius 1.
 uniform int dent_count = 0;
 // Where, and how large.
-uniform vec4 dents[12];
+uniform vec4 dents[8];
 // The way of the scrape, and its length.
-uniform vec4 dent_ways[12];
+uniform vec4 dent_ways[8];
 
 // The least size that splits the plating.
-const float DENT_SPLITS = 0.30;
+const float DENT_SPLITS = 0.36;
 
 // x bare metal, y the chipped edge, z how deep, w a split that lets the sky in. `push` is how far the surface leans, in the
 // shell's own space.
@@ -41,7 +41,7 @@ vec4 ball_dents(vec3 n, out vec3 push) {
 			float far = length(flat_at);
 			float turn = atan(flat_at.y, flat_at.x) + float(i) * 1.7 + 0.45 * sin(far * 9.0 + float(i));
 			float arm = far * abs(sin(turn * 2.0)) * 0.5;
-			float half_wide = 0.15 * (1.0 - smoothstep(0.1, 0.72 + 0.22 * sin(turn), far));
+			float half_wide = 0.19 * (1.0 - smoothstep(0.1, 0.72 + 0.22 * sin(turn), far));
 			split = (1.0 - smoothstep(half_wide - aa * 0.35, half_wide + aa * 0.35, arm)) * step(0.004, half_wide);
 		}
 		seen = max(seen, vec4(bare, edge, deep, split));

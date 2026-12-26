@@ -268,7 +268,7 @@ static func _roll_panel(cut: ShaderMaterial, enamel: Vector3) -> Color:
 
 const DENTS_META := "ball_dents"
 # The room for them in ball_dents.gdshaderinc.
-const DENTS := 12
+const DENTS := 8
 const SOURCE_META := "ball_window_source"
 const TWINS_META := "ball_window_twins"
 const WINDOW_PARAMETERS := ["window", "ink_width", "fringe", "inside", "held", "centre_at", "centre_local", "keep_within",

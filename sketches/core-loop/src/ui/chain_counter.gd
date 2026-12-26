@@ -96,7 +96,7 @@ func word_colors() -> Array[Color]:
 	if not showing():
 		return []
 	if _reel.visible:
-		return [Palette.LEDGER_CREAM]
+		return [ChainReel.WORD]
 	var color := tier_color(_tier)
 	if _tier_flash >= 0.0:
 		color = color.lerp(Palette.LEDGER_CREAM, 0.55 * (1.0 - _tier_flash / TIER_FLASH_S))

@@ -14,12 +14,12 @@ const MOST := BallLooks.DENTS
 const FROM_SPEED := 14.0
 const TO_SPEED := 42.0
 # In shares of the ball's radius.
-const SMALL := 0.18
-const LARGE := 0.42
-const LARGEST := 0.50
+const SMALL := 0.24
+const LARGE := 0.50
+const LARGEST := 0.58
 const SCRAPE := 0.62
 # A second hit this near the first works on the same dent.
-const NEAR := 0.50
+const NEAR := 0.60
 const GROWS := 1.22
 # The share of the hull a blow takes that dents like a wall at full speed.
 const HARD_BLOW := 0.3
