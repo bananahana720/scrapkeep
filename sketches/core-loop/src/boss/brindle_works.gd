@@ -192,6 +192,9 @@ func enter(phase: int) -> void:
 		bundle.retire()
 	if _mouth != null:
 		_mouth.visible = true
+	# Nothing on the floor shows that he has to hit the wall, so the words come before his first run.
+	if phase == 3:
+		explain()
 
 
 func score(phase: int, at: Vector3, part := "cockpit") -> void:
@@ -384,6 +387,11 @@ static func run_on(elapsed: float) -> float:
 # No load in the furnace, no valve, no crash and no hit on the scooter for a long while.
 func stuck() -> bool:
 	return _since_gain >= _patience
+
+
+# The words for this phase now, not after the long wait. They are said once a phase whoever asks.
+func explain() -> void:
+	_since_gain = maxf(_since_gain, _patience)
 
 
 func no_gain(dt: float) -> void:

@@ -1,11 +1,13 @@
 extends SceneTree
-# What he asks for can be done: the mark never leads into the red, two dangers do not come at once.
+# What he asks for can be done: the mark never leads into the red, two dangers do not come at once, and the
+# words for the wall are there in time.
 # PLANT --plant-burning-crate -> [90 Hz no crate comes down while a ring burns]
 # PLANT --plant-idle-hold -> [90 Hz he still throws between the rings]
 # PLANT --plant-short-outer -> [90 Hz the ring over the wheels always warns in full]
 # PLANT --plant-outer-again -> [90 Hz the ring over the wheels never comes twice in a row]
 # PLANT --plant-red-wheel -> [90 Hz a marked wheel and the straight way to it are dry]
 # PLANT --plant-no-wheel -> [90 Hz a wheel is marked for half of the phase]
+# PLANT --plant-late-words -> [90 Hz the words for the wall come before his first run, and end with his first crash]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -39,6 +41,7 @@ func _run() -> void:
 	Harness.start_run(_game)
 	for hz in [60, 90, 120]:
 		_ride(hz)
+		_wall_words(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -128,3 +131,21 @@ func _ride(hz: int) -> void:
 	_t.check("%d Hz the ring over the wheels never comes twice in a row" % hz, again == 0, "%d of %d" % [again, outer])
 	_t.check("%d Hz a marked wheel and the straight way to it are dry" % hz, led_in == 0, "%d of %d steps" % [led_in, marked])
 	_t.check("%d Hz a wheel is marked for half of the phase" % hz, marked >= ticks * 0.5, "%.2f" % (float(marked) / ticks))
+
+
+func _wall_words(hz: int) -> void:
+	_enter(3)
+	Harness.put_ball(_game, _boss.arena.point_at(0.4, 40.0, Tuning.RADIUS))
+	var first := INF
+	var run := INF
+	for i in roundi(10.0 * hz):
+		_boss.advance(1.0 / hz)
+		var at: float = _boss.phase_clock
+		if _boss.plate_reading().stuck and first == INF:
+			first = at + (20.0 if _planted(hz, "--plant-late-words") else 0.0)
+		if _boss.charge_coming():
+			run = at
+			break
+	_boss.works.score(3, _boss.ship.global_position)
+	_t.check("%d Hz the words for the wall come before his first run, and end with his first crash" % hz,
+		first < 1.0 and first < run and not _boss.plate_reading().stuck, "%.2f s, his run at %.2f s" % [first, run])
