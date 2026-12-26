@@ -8,6 +8,12 @@ extends SceneTree
 #   heard   one that stays unseen near the ball calls out from its side after CALL_AFTER_S, with a wedge beside the ball on that
 #           side, and is let in CALL_LEAD_S later, not before. Its mate beside it comes on the same call. One far off is silent.
 #           The same for one far down the list of a crowd, which the game steps with less care.
+#   beside  the same for one close beside the ball, just outside the picture. The camera's sight line is wider there.
+#   drones  a rack of swarm drones marks and dives only once its lead was let in, seen or heard, and then it does.
+#           With a lead that is never let in another drone asks for the pack.
+# PLANT --plant-wide -> [90 Hz, beside: one unseen beside the ball calls out]: the picture is not asked
+# PLANT --plant-drones -> [90 Hz: drones behind wait until they are let in]: the swarm's own way in does not ask, as before
+# PLANT --plant-first -> [90 Hz: drones with an unmet lead do attack then]: only the first drone is ever asked
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
@@ -31,6 +37,17 @@ const OTHERS := 10
 const OTHERS_APART_M := 4.0
 # The longest step the game takes with one of a crowd (_step_scheduled in enemy.gd).
 const CROWD_STEP_S := 0.3
+const PLANTS := {
+	"--plant-silent": ["res://src/combat/enemy.gd", " or _heard(dt)"],
+	"--plant-wide": ["res://src/combat/enemy.gd", " and picture.is_position_in_frustum(point)"],
+	"--plant-first": ["res://src/combat/swarm.gd", "				_hand_over()\n"],
+	"--plant-drones": ["res://src/combat/attack_budget.gd", " or (clocked_out(unit) and not unit.is_in_group(ATTACKING))"],
+}
+# Beside the ball, a little behind it: inside the sight line's view, outside the picture's.
+const BESIDE := deg_to_rad(105.0)
+const BESIDE_M := 12.0
+const RACK_M := 18.0
+const RACK_S := 12.0
 const WAIT_S := 2.0 * Enemy.ARRIVAL_LEAD_S
 
 var t := T.new("arrival_seen_test")
@@ -38,12 +55,12 @@ var game
 
 
 func _initialize() -> void:
-	if T.plant_active("--plant-silent"):
-		var enemy: GDScript = load("res://src/combat/enemy.gd")
-		const HEARD := " or _heard(dt)"
-		assert(enemy.source_code.contains(HEARD), "the planted line is gone from enemy.gd")
-		enemy.source_code = enemy.source_code.replace(HEARD, "")
-		enemy.reload()
+	for plant: String in PLANTS:
+		if T.plant_active(plant):
+			var script: GDScript = load(PLANTS[plant][0])
+			assert(script.source_code.contains(PLANTS[plant][1]), "the planted line is gone")
+			script.source_code = script.source_code.replace(PLANTS[plant][1], "")
+			script.reload()
 	_run.call_deferred()
 
 
@@ -76,6 +93,16 @@ func _run() -> void:
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		await _unseen(hz, "%d Hz, in a crowd" % hz, true)
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _beside(hz)
+	game.free()
+	await _start()
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _rack("%d Hz: drones behind" % hz, hz, -1.0)
+		await _rack("%d Hz: drones ahead" % hz, hz, 1.0)
+		await _rack("%d Hz: drones with an unmet lead" % hz, hz, 1.0, true)
 	Engine.physics_ticks_per_second = usual
 	game.free()
 	quit(t.verdict())
@@ -146,6 +173,51 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	game.events.world_fact.disconnect(hear)
 	for machine in [one, mate, far] + others:
 		machine.free()
+
+
+func _beside(hz: int) -> void:
+	Enemy.reset_for_tests()
+	var calls: Array[Vector3] = []
+	var hear := func(kind: String, at: Vector3):
+		if kind == CALL:
+			calls.append(at)
+	game.events.world_fact.connect(hear)
+	var one := _machine(-1.0)
+	var called_s := INF
+	for i in ceili((Enemy.CALL_AFTER_S + 0.5) * hz):
+		var ahead := (_spot(1.0) - _spot(0.0)).normalized()
+		one.global_position = _spot(0.0) + ahead.rotated(Vector3.UP, BESIDE) * BESIDE_M
+		await physics_frame
+		if called_s == INF and not calls.is_empty():
+			called_s = float(i + 1) / hz
+	t.near("%d Hz, beside: one unseen beside the ball calls out" % hz, called_s, Enemy.CALL_AFTER_S, 0.1)
+	game.events.world_fact.disconnect(hear)
+	one.free()
+
+
+# The ball stands, so nothing scatters the rack.
+func _rack(label: String, hz: int, side: float, unmet := false) -> void:
+	Enemy.reset_for_tests()
+	var stand: Vector3 = game.player.shown_position()
+	var rack = game.combat.spawn_enemy("swarm_remnant", _spot(side * RACK_M / AWAY_M)).swarm
+	var first = rack.lead()
+	var let_in_s := INF
+	var marked_s := INF
+	var clock := 0.0
+	while clock < RACK_S and rack.dives == 0:
+		await physics_frame
+		game.player.reset_to(stand)
+		clock += 1.0 / hz
+		if unmet:
+			first.set_meta("arrival_state", "entering")
+		if let_in_s == INF and rack.lead().get_meta("arrival_state") == "live":
+			let_in_s = clock
+		if marked_s == INF and rack.locks > 0:
+			marked_s = clock
+	t.check("%s wait until they are let in" % label, marked_s >= let_in_s, "marked at %.1f s, let in at %.1f s" % [marked_s, let_in_s])
+	t.check("%s do attack then" % label, rack.dives > 0, "%d marks, %d dives in %.1f s" % [rack.locks, rack.dives, clock])
+	for drone in rack.alive():
+		drone.free()
 
 
 func _spot(side: float) -> Vector3:

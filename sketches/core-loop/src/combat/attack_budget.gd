@@ -263,7 +263,7 @@ static func _stamp(unit: Node, tree: SceneTree) -> void:
 # For attacks a rolling ball never paced (a mortar shell, a swarm's dive): only
 # a slow ball makes them wait for a booked landing.
 static func ask_if_slow(unit: Node, lead: float) -> bool:
-	if OnTheHook.holds(unit):
+	if OnTheHook.holds(unit) or (clocked_out(unit) and not unit.is_in_group(ATTACKING)):
 		withdraw(unit)
 		return false
 	if not unit.is_inside_tree() or _off(unit):
