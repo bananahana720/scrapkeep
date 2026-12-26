@@ -15,6 +15,7 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 #   helps      what a job that is done changes at the Warden's place, whichever job the run asks for:
 #              nobody_comes: no crew in the yard, and no machine joins his fight
 #              no_crew: no machine sits on the hoist's skips; he_slips: he comes half of the way down by himself, once
+#              rope_frays: the rope he throws in the second round snaps, and he comes down without a climb
 #   help_sign  x, z of the crew's sign, in the picture with the Warden for a ball that comes in or off the ride. Its lamp goes out once their help is taken from him
 const ROWS := {
 	"park_dam": {
@@ -48,7 +49,9 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "drill_crew"}},
 	},
 	"park_islands": {
-		"jobs": [CAMP, HAULER, {}], "breach_bit": 8, "before_warden": Vector2(0.0, 390.0),
+		# One of the ropes that hold his mountain is cut half through.
+		"helps": {"hold_the_relay": "rope_frays"},
+		"jobs": [RELAY, HAULER, {}], "breach_bit": 8, "before_warden": Vector2(0.0, 390.0),
 		"lock": {"id": "mooring_crew", "within_m": 200.0, "sentry": {"kind": "line_cutter", "within_m": 320.0, "ahead_m": 60.0, "side_m": 18.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "line_cutter", "kite_drone"], ["anchor_crew", "kite_drone", "line_cutter"], ["line_cutter", "kite_drone", "gap_net"], ["anchor_crew", "line_cutter", "line_cutter", "kite_drone"], ["kite_drone", "kite_drone", "gap_net", "line_cutter"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},

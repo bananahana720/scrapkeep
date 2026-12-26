@@ -923,6 +923,8 @@ const WORLD_CALLS := [
 		"text": ["Beat the chute. We heard you over the wind.", "Chute's clear. That's your whistle we heard downwind."]},
 	{"id": "call.highdraft.ring_out", "on": "enemy_ringed_out", "world": 3, "speaker": "roost_crew",
 		"text": ["Over the cloud lip. We call that weather.", "One less on the deck. The net's asking for a rest."]},
+	{"id": "call.highdraft.isles_relay", "spoken": true, "through_fight": true, "reward": true, "stage": 5, "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 3, "speaker": "roost_crew",
+		"text": ["One of his ropes is half cut. Let him pull it.", "We've sawn at a rope. It'll snap in his hand."]},
 	{"id": "call.highdraft.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 3, "speaker": "crown_watch",
 		"text": ["Highdraft outpost quiet. The wind took their clipboard anyway.", "Deck cleared at golden hour. Tea stays tethered up here."]},
 	{"id": "call.highdraft.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 3, "speaker": "crown_watch",

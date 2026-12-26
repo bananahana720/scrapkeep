@@ -1,6 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Paint := preload("res://src/core/craft_prop_meshes.gd")
+const PitLook := preload("res://src/combat/pit_hoist_look.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
 const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
@@ -25,6 +27,11 @@ const BITS_MPS := Vector2(22, 34)
 const PUFFS_MPS := Vector2(16, 28)
 # None of it is drawn this close to the lens, and it is whole from here on. The ball is seen from 7 to 9 m away.
 const CLEAR_M := Vector2(4, 7)
+# The player's own pennants on a rope: width and length, how many hang round it in one row, how high over its foot the rows are.
+const FLAG := Vector2(6.0, 9.0)
+const FLAGS_ROUND := 3
+const FLAG_ROWS_M: Array[float] = [28.0, 44.0]
+const FLAG_OUT_M := 11.7
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
 
 var eye: Node3D
@@ -45,6 +52,8 @@ var _ballast := Ballast.new()
 # Where the ropes hold on to the mountain while it hangs upright, and what knows how it hangs.
 var _holds: Array = []
 var _rig
+var _flags: Array[MeshInstance3D] = []
+var _flagged := -1
 var _wind: Node3D
 var _dark := _dye(Palette.CHARCOAL)
 var _gold := _dye(Palette.AMBER)
@@ -129,6 +138,30 @@ func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 		_rims.append(rim)
 
 
+# The player's own pennants round the rope their job has cut half through, or none (-1).
+func flag(index: int) -> void:
+	_flagged = index
+	if index >= 0 and _flags.is_empty():
+		var cloth: StandardMaterial3D = Paint.weathered_material(Palette.ARC, 0.9, 0.0, 0.35).duplicate()
+		Palette.fade_scenery(cloth)
+		for i in FLAGS_ROUND * FLAG_ROWS_M.size():
+			var flag_node := _mesh(self, PitLook.pennant(Vector3.RIGHT, FLAG.x, FLAG.y), cloth, "Pennant%d" % (i + 1))
+			flag_node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			_flags.append(flag_node)
+	_hang_flags()
+
+
+# They lie on the rope's skin and go where it goes.
+func _hang_flags() -> void:
+	for i in _flags.size():
+		_flags[i].visible = _flagged >= 0
+		if _flagged < 0:
+			continue
+		var high: float = _winches[_flagged].position.y + FLAG_ROWS_M[i / FLAGS_ROUND]
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * (i % FLAGS_ROUND) / FLAGS_ROUND)
+		_flags[i].global_transform = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), middle_of(_flagged, high) + out * FLAG_OUT_M)
+
+
 func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: bool, rig) -> void:
 	eye.global_position = point
 	var aim := ball - point
@@ -144,6 +177,7 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 # Each drawn frame, after the mountain has moved.
 func _process(_delta: float) -> void:
 	_hang_on()
+	_hang_flags()
 
 
 # Every eye sits on the rock, whichever way it leans, and the rope's end goes with it. That holds for a cut one too.
