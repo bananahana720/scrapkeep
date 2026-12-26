@@ -13,6 +13,7 @@ empty_throw_s = 0.6
 hook_tap_s = 0.1
 boost_impulse = 11.0
 boost_cooldown = 1.1
+boost_by_key = 0.0
 brake_resistance = 4.0
 brake_turn_boost = 2.2
 steer_full_at = 1.3

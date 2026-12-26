@@ -29,6 +29,8 @@ static var _live: Resource = null
 @export_range(0.0, 40.0, 0.5) var boost_impulse := 0.0
 ## Seconds until the next one.
 @export_range(0.15, 5.0, 0.05) var boost_cooldown := 0.0
+## 1: a boost pressed while the keys hold against the roll goes where the keys hold. 0: it always goes on along the roll.
+@export_range(0.0, 1.0, 1.0) var boost_by_key := 0.0
 
 @export_group("Brake and turn")
 ## How hard the brake slows the ball.

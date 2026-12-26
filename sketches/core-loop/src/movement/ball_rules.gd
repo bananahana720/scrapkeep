@@ -5,6 +5,8 @@ const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
+# Keys hold against the roll from 120 degrees off it.
+const AGAINST_ROLL := 0.5
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -301,8 +303,10 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 
 
 # Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.
+# With boost_by_key on, keys that hold against the roll win over it.
 static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Vector3:
-	if velocity.length() > 2.5:
+	var against: bool = wish.dot(velocity.normalized()) < -AGAINST_ROLL and FeelTuning.live().boost_by_key > 0.0
+	if velocity.length() > 2.5 and not against:
 		return velocity.normalized()
 	return wish if wish != Vector3.ZERO else fallback
 
