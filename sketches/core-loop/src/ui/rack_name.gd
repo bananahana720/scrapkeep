@@ -9,6 +9,7 @@ const RackWords := preload("res://src/ui/rack_words.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
+const FREE := "Free"
 const SPEECH_GROUP := "speech_keep_clear"
 const GAP := 8.0
 # This much more room than it needs before a name goes back up onto the beam.
@@ -22,6 +23,7 @@ var playing := Callable()
 var ball_box := Callable()
 var plate: WorldPrompt
 var _named := []
+var _effect := ""
 var _under := false
 var _off := false
 
@@ -49,8 +51,17 @@ func _process(_delta: float) -> void:
 	if named != _named:
 		_named = named
 		var words := RackWords.of(what["row"])
-		plate.set_parts(words["name"], words["effect"])
+		_effect = words["effect"]
+		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])
+	var says := "%s\n%s" % [_effect, FREE if what["price"] <= 0 else WorldPrompt.price_line(what["price"], what["purse"])]
+	if what["back"]:
+		says = WorldPrompt.back_line(what["price"], what["unused"])
+		if what["old"] != "":
+			says = "%s comes back\n%s" % [RackWords.name_of(what["old"]), says]
+	if says != plate.parts()["detail"]:
+		plate.set_parts(plate.parts()["title"], says)
+	plate.set_key("interact" if what["key"] else "")
 	var view := get_viewport().get_visible_rect().size
 	var space := Rect2(0.0, ScreenRegions.rect("top", view).end.y, view.x, 0.0)
 	space.end.y = ScreenRegions.rect("bottom", view).position.y
@@ -74,6 +85,11 @@ static func stand(top: Vector2, low: Vector2, extent: Vector2, space: Rect2, was
 
 static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
+
+
+# The player sees this piece named, with the key on its sign. With too few cogs the sign has no key, and the name is enough.
+func offers(row: Dictionary, with_key := true) -> bool:
+	return plate.is_visible_in_tree() and (plate.keycap != "" or not with_key) and _named == [row["kind"], row["id"]]
 
 
 func rect() -> Rect2:

@@ -31,9 +31,13 @@ const SHORT := {
 static func of(row: Dictionary) -> Dictionary:
 	var id := String(row["id"])
 	if Parts.has(id):
-		return {"name": _first(Parts.display_name(id), NAME_WORDS), "effect": effect_of(id), "mark": EquipmentMarks.for_id(id)}
+		return {"name": name_of(id), "effect": effect_of(id), "mark": EquipmentMarks.for_id(id)}
 	var plain: Dictionary = REPAIR if id == "" else StartPicks.row(StartPicks.LISTS.keys()[0], id)
 	return {"name": plain["name"], "effect": plain["effect"], "mark": Icons.texture(plain["icon"])}
+
+
+static func name_of(id: String) -> String:
+	return _first(Parts.display_name(id), NAME_WORDS)
 
 
 static func effect_of(id: String) -> String:

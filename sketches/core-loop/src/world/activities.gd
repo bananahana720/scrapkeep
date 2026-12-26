@@ -114,6 +114,7 @@ const RULES := {
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
+			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
 	},
 	"ambush_altar": {
@@ -264,7 +265,6 @@ static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
 
-const COMPANION_PIECE := "companion_piece"
 const POCKET_HEAL_SHARE := 0.15
 const POCKET_FOG_SIZE := Vector3(32, 8, 32)
 const POCKET_SAFE_M := 4.0
@@ -314,6 +314,7 @@ class Site extends Node3D:
 	var target_views: Array = []
 	var taken := {}
 	var marks_taken := 0
+	var crew_left := false
 	var next_target := 0
 	var ticks := 0
 	var failed := false
@@ -561,9 +562,9 @@ func _enter_stage(retry: bool) -> void:
 	last_entry_adopted = 0
 	_site_parent = null
 	if not retry:
-		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
+		_piece_paid = _given() != null and _given().taken(ParkGiven.COMPANION_PIECE)
 	elif _piece_paid and _given() != null:
-		_given().take(COMPANION_PIECE)
+		_given().take(ParkGiven.COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -2528,6 +2529,10 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 	if s.id == "enemy_camp" and machine_dead:
 		if _alive(s.pack) == 0:
 			_finish(s, s.global_position)
+		elif s.stakes != null and not s.crew_left:
+			# The post is down and its crew still holds it.
+			s.crew_left = true
+			s.stakes.set_stakes(s.rule.pay.merged({"held_do": "Smash its crew for a part"}, true))
 		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn():
@@ -3397,7 +3402,7 @@ func _pay_piece() -> void:
 	if piece_owner != null:
 		piece_owner._pay_piece()
 		return
-	if _piece_paid:
+	if _piece_paid or _given() != null and _given().taken(ParkGiven.COMPANION_PIECE):
 		return
 	var id := Companion.next_drop(ctx.run.companion)
 	if id == "":
@@ -3407,7 +3412,7 @@ func _pay_piece() -> void:
 		ctx.run.companion = Companion.reseat(ctx.run.companion, id)
 	_piece_paid = true
 	if _given() != null:
-		_given().take(COMPANION_PIECE)
+		_given().take(ParkGiven.COMPANION_PIECE)
 
 
 func _route_parts(s: Site, rarities: Array) -> Array:

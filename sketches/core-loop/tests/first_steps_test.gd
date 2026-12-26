@@ -9,7 +9,8 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # The FIRST-TIMER lessons (ui/first_steps.gd) on a fresh profile:
-#   - the drive keys show at the ball on the drop, as keys and no word, and say so on the bus;
+#   - nothing shows on the drop. The drive keys come to a ball that has lain still for DRIVE_WAIT, as keys and no word,
+#     and say so on the bus; a ball that rolls starts the wait over, and somebody who speaks then keeps the card;
 #   - a chosen part waits for Drive and the crew. A field pickup rides above the ball's top edge, clear
 #     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
 #   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
@@ -20,6 +21,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # The clear pixels a part's name keeps over the prompt rows beside the ball.
 const NAME_CLEAR := 16.0
+const WAIT_S := 4.0
 const STEP_RATES := [60, 90, 120]
 
 # A Warden stand-in: the lesson reads only staggered() and where it stands.
@@ -131,8 +133,11 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	var lessons = _game.hud.first_steps
 	var profile = _game.hud.profile
+	_lie_still(lessons)
 	lessons.step(0.016)
-	_report("drive shows on the drop", "roll" in lessons.shown_ids() and _words(lessons).size() == 4 and "roll" in _prompts,
+	_report("no driving lesson on the drop", not "roll" in lessons.shown_ids() and not lessons.drive_leads(), str(lessons.shown_ids()))
+	lessons.step(lessons.DRIVE_WAIT)
+	_report("drive shows once the ball has lain still", "roll" in lessons.shown_ids() and _words(lessons).size() == 4 and "roll" in _prompts,
 		"shown %s, words %s, prompts %s" % [lessons.shown_ids(), _words(lessons), _prompts])
 	var ball_x: float = _game.camera.cam.unproject_position(_game.player.shown_position()).x
 	var placed: Array = lessons._placements()
@@ -171,13 +176,16 @@ func _physics_process(_delta: float) -> bool:
 	_game.player.intent.move = Vector2.ZERO
 	var stage: int = _game.flow.state
 	_game.flow.state = _game.flow.BOSS
-	lessons.new_run()
-	lessons.step(0.016)
+	_lie_still(lessons)
+	lessons.step(lessons.DRIVE_WAIT)
 	_report("an unlearned Drive never covers the boss targets", not lessons.drive_leads() and not "roll" in lessons.shown_ids(),
 		str(lessons.shown_ids()))
 	_game.flow.state = stage
 	for hz in [60, 90, 120]:
-		lessons.new_run()
+		var wrong := _wait_faults(lessons, hz)
+		_report("the lesson waits for a ball at rest at %d Hz" % hz, wrong.is_empty(), str(wrong))
+		_lie_still(lessons)
+		lessons.step(lessons.DRIVE_WAIT)
 		lessons.visible = false
 		lessons.step(lessons.DRIVE_LEAD + 0.1)
 		var held: bool = lessons.drive_leads() and lessons.shown_ids().is_empty()
@@ -191,7 +199,8 @@ func _physics_process(_delta: float) -> bool:
 		_report("drive gets its own turn at %d Hz, then the crew can speak even at rest" % hz,
 			held and absf(float(ticks) / hz - lessons.DRIVE_LEAD) <= 1.01 / hz and "roll" in lessons.shown_ids(),
 			"held %s, ticks %s, shown %s" % [held, ticks, lessons.shown_ids()])
-	lessons.new_run()
+	_planted_wait(lessons)
+	_lie_still(lessons)
 	_game.player.intent.move = Vector2(0.0, 1.0)
 	for i in int(ceil(lessons.DRIVE_LEARNED / 0.1)) + 1:
 		lessons.step(0.1)
@@ -263,6 +272,58 @@ func _physics_process(_delta: float) -> bool:
 	print("first_steps_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+# A new run with an empty screen and a ball at rest that nobody steers.
+func _lie_still(lessons) -> void:
+	_game.player.set_velocity_now(Vector3.ZERO)
+	_game.ctx.screen_busy.drop_all()
+	lessons.new_run()
+
+
+func _wait_faults(lessons, hz: int) -> Array[String]:
+	var wrong: Array[String] = []
+	_lie_still(lessons)
+	var ticks := 0
+	while not "roll" in lessons.shown_ids() and ticks < hz * 6:
+		lessons.step(1.0 / hz)
+		ticks += 1
+	if absf(float(ticks) / hz - WAIT_S) > 1.01 / hz:
+		wrong.append("came after %.2f s" % (float(ticks) / hz))
+	if not lessons.drive_leads():
+		wrong.append("did not take the free screen")
+	_lie_still(lessons)
+	for i in hz * 3:
+		lessons.step(1.0 / hz)
+	_game.player.set_velocity_now(Vector3(8.0, 0.0, 0.0))
+	for i in hz * 6:
+		lessons.step(1.0 / hz)
+	_game.player.set_velocity_now(Vector3.ZERO)
+	for i in hz * 3:
+		lessons.step(1.0 / hz)
+	if "roll" in lessons.shown_ids():
+		wrong.append("a rolling ball did not start the wait over")
+	_lie_still(lessons)
+	_game.ctx.screen_busy.claim("moss", ScreenBusy.Rank.LINE)
+	for i in hz * 5:
+		lessons.step(1.0 / hz)
+	if lessons.drive_leads() or not "roll" in lessons.shown_ids():
+		wrong.append("a voice lost the card to it")
+	_game.ctx.screen_busy.drop_all()
+	return wrong
+
+
+func _planted_wait(lessons) -> void:
+	var source := FileAccess.get_file_as_string("res://src/ui/first_steps.gd")
+	for fault in [["return _still_for >= DRIVE_WAIT", "return true"], ["_still_for = 0.0 if", "_still_for = _still_for if"], ['screen_busy.showing() != ""', "screen_busy == null"]]:
+		var script := GDScript.new()
+		script.source_code = source.replace(fault[0], fault[1])
+		script.reload()
+		var bent = script.new()
+		bent.game = _game
+		bent.profile = lessons.profile
+		_report("planted, '%s' is found out" % fault[1], fault[0] in source and not _wait_faults(bent, 90).is_empty(), "")
+		bent.free()
 
 
 # A plate only a slam breaks: its key stands on it, where the ball would land, and only for a ball in the air above it.
@@ -392,7 +453,8 @@ func _starting_part(lessons) -> void:
 	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
 	_report("and none slips in between Drive and the crew's first frame",
-		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty(), "crew %.3f, showing %s" % [crew.clock, gate.showing()])
+		not lessons.drive_leads() and crew.playing and kit.view.card.is_empty(), "crew %s %.3f, showing %s" % [crew.playing, crew.clock, gate.showing()])
+	_report("a first run's opening has no ticket and holds the card for nothing", not crew.reading() and not gate.holds("flourish"), "showing '%s'" % gate.showing())
 	crew.stop_all()
 	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)

@@ -870,6 +870,8 @@ func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	out.append_array(game.hud.first_steps.last_rects())
 	out.append_array(_red_marks())
 	out.append_array(_find_words())
+	if game.hud.rack_name.rect().has_area():
+		out.append(game.hud.rack_name.rect())
 	return out
 
 

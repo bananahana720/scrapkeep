@@ -528,6 +528,12 @@ func _live(_delta: float) -> bool:
 	return along < lane.length
 
 
+func _ran_its_course() -> void:
+	if _charging and telegraph() != null and not _charge_hit_player and not _charge_crashed and _look_along_miss() \
+			and world_root != null and is_inside_tree():
+		FxLibrary.burst(world_root, "steam_puff", global_position, 4)
+
+
 func _on_end() -> void:
 	_slam_recovery = phase == Phase.LIVE and not (_charging or _hurl or _affix_attack)
 	_charging = false

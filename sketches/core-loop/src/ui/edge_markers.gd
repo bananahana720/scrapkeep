@@ -66,6 +66,9 @@ const LAMP_FAR := 1.35
 const LAMP_GROWS := Vector2(40.0, 120.0)
 const CABLE_S := 0.3
 const CABLE := 64.0
+# It goes out and comes back in this time, and comes back once it is this far from the price.
+const PRICE_FADE_S := 0.2
+const PRICE_AIR := 12.0
 # The lamp at the edge keeps its goal this long, and leaves it only for one clearly nearer. A place
 # the ball has just rolled past counts as further away than it is.
 const LEAD_S := 2.0
@@ -140,6 +143,10 @@ var keep_clear: Array[Rect2] = []
 var find_words := Callable()
 var _off_words := false
 var sign_rects: Array[Rect2] = []
+# Prices on the screen. The lamp on its cable goes out before one.
+var price_rects: Array[Rect2] = []
+var _off_price := 1.0
+var _on_price := false
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
 var discovered := {}
@@ -321,6 +328,10 @@ func targets() -> Array[Dictionary]:
 		"gates":
 			for at in gate_points if not flow.leaves_by_the_net() else []:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+		"victory":
+			if flow.has_method("choice_points"):
+				for at in flow.choice_points():
+					out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"launch":
 			var out_at: Vector3 = flow.ride_out()
 			if out_at.is_finite():
@@ -349,6 +360,12 @@ func near_warden() -> bool:
 	var far: float = game.player.shown_position().distance_to(warden.global_position)
 	_by_warden = engaged or far < (WARDEN_NEAR.y if _by_warden else WARDEN_NEAR.x)
 	return _by_warden
+
+
+# Whether a place lies so near the Warden that a ball standing on it hears of nothing else.
+func lies_by_warden(at: Vector3) -> bool:
+	var warden = game.flow.warden
+	return is_instance_valid(warden) and at.distance_to(warden.global_position) < WARDEN_NEAR.x
 
 
 # False for a side place far behind the ball. `key` keeps the answer steady at the border.
@@ -653,7 +670,7 @@ static func job_view(size: Vector2, tag: String) -> Rect2:
 
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not game.flow.in_play():
+	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()):
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)
@@ -742,6 +759,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			"of": group["targets"].map(func(target): return target["at"])})
 	_off_words = off_words
 	var view := view_rect(size)
+	_on_price = _on_price and not lit.is_empty()
 	taken.append_array(sign_rects)
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
@@ -767,7 +785,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(blow)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
+		var hangs := LAMP_SIZE * lamp_scale(far)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		var lamp_box := Rect2(clampf(lit.lamp.x, view.position.x, view.end.x) - hangs.x * 0.5, view.position.y, hangs.x, hangs.y)
+		_on_price = strength > 0.0 and price_rects.any(func(price: Rect2) -> bool: return price.grow(PRICE_AIR if _on_price else 0.0).intersects(lamp_box))
+		strength *= _off_price
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
@@ -1306,6 +1328,7 @@ func _process(delta: float) -> void:
 	step_incoming(delta)
 	_clock_s += delta
 	_step_mast(delta)
+	_off_price = move_toward(_off_price, 0.0 if _on_price else 1.0, delta / PRICE_FADE_S)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
 	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null

@@ -274,6 +274,7 @@ func setup(ctx_ref) -> void:
 	racks.name = "HookRacks"
 	ctx.root.add_child(racks)
 	racks.setup(ctx)
+	racks.dear_offers = gates.tells_beside
 	lanes = Lanes.new()
 	makers = MakerBonuses.new(self)
 	ctx.build = self
@@ -1183,6 +1184,11 @@ func _on_synergy_live(synergy_id: String) -> void:
 # Where on the ball a part that flies in arrives.
 func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
+
+
+# How a part drawn on its own must stand at the end of its way, so that the ball's own takes over unseen.
+func arrival_pose(part_id: String) -> Transform3D:
+	return pair_seat.arrival_pose(part_id) if Hunts.pair_of(part_id) != "" else Transform3D(Basis.IDENTITY, ctx.player.shown_position())
 
 
 # The look of a pair's trick without its damage, for a guard that wears half of it.
@@ -2529,6 +2535,24 @@ func sync_curses() -> void:
 
 func _on_relic_gained(_part_id: String, _source: String) -> void:
 	sync_relics()
+
+
+# What a purchase can change on the ball.
+func standing() -> Dictionary:
+	return {"parts": ctx.run.parts.duplicate(), "health": ctx.run.hp, "mass_health": _mass_hp, "fill": ctx.player.abilities.fill()}
+
+
+# A rack takes back what it sold this many seconds ago. The ball stands as before, but for what it has refilled since.
+func undo_purchase(price: int, before: Dictionary, after: Dictionary, seconds: float) -> void:
+	var left := standing()
+	ctx.run.undo_purchase(before["parts"], price)
+	# It never falls by itself while the ball wears its scrap.
+	_mass_hp = before["mass_health"]
+	makers.refresh()
+	recompute()
+	sync_relics()
+	ctx.player.abilities.take_out(before["fill"], after["fill"], left["fill"], seconds)
+	ctx.run.set_health(left["health"] + before["health"] - after["health"])
 
 
 func sync_relics() -> void:

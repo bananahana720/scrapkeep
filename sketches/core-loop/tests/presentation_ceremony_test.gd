@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -278,6 +279,8 @@ func _physics_process(_delta: float) -> bool:
 			# The run's opening story runs on the wall clock and takes the card from a find while it
 			# speaks; this test times cards on its own clock, so the story is put away first.
 			_game.presentation.flourish.stop_all()
+			# This ball lies still. A player who has never steered would get the driving lesson over the cards.
+			ClearScreen.arrived(_game)
 			_ceremony = _game.presentation.ceremony
 			_check_unlocks()
 			_ceremony.set_process(false)

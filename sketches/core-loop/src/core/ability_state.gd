@@ -219,6 +219,7 @@ class Slot:
 
 var movement_key: String = KEYS[MOVEMENT]
 var _slots := {}
+var _uses := {}
 var _icons := {}
 var selected := WEAPON
 var _select_held := 0.0
@@ -364,6 +365,7 @@ func spend(name: String, cost := 1.0) -> bool:
 	if not ready(name, cost):
 		return false
 	var payer: Slot = _slots[pool_of(name)]
+	_uses[pool_of(name)] = int(_uses.get(pool_of(name), 0)) + 1
 	if payer.is_pressure:
 		payer.pressure_val = maxf(0.0, payer.pressure_val - maxf(cost, 0.0))
 		if payer.pressure_val <= PRESSURE_EPS:
@@ -461,6 +463,45 @@ func refill() -> void:
 		s.active = false
 		if s.gauge != null:
 			s.gauge.cancel()
+
+
+# How full every ability is, and how often it was used so far: {slot: {"full", "uses"}}. `full` counts charges, with the
+# part of the next one that has refilled.
+func fill() -> Dictionary:
+	var out := {}
+	for name in SLOTS:
+		out[name] = {"full": _full(_slots[name]), "uses": int(_uses.get(name, 0))}
+	return out
+
+
+# Something that came with charges goes again, `seconds` later. What it brought goes with it, and what was earned since
+# stays. An ability it filled up has not refilled meanwhile, so it gets at least what it would have without it.
+func take_out(before: Dictionary, after: Dictionary, left: Dictionary, seconds: float) -> void:
+	for name in SLOTS:
+		var s: Slot = _slots[name]
+		var brought: float = after[name]["full"] - before[name]["full"]
+		var full: float = left[name]["full"]
+		if brought > 0.0:
+			var cd := floored(s.cooldown, s.cooldown_scale)
+			var alone: float = before[name]["full"] + (seconds / cd if cd > 0.0 and not s.is_pressure else 0.0)
+			full = minf(full, maxf(full - brought, alone))
+		_fill_to(s, full)
+
+
+func _full(s: Slot) -> float:
+	if s.is_pressure:
+		return s.pressure_val
+	var cd := floored(s.cooldown, s.cooldown_scale)
+	return s.charges + (minf(s.recharge / cd, 0.9999) if cd > 0.0 and s.charges < s.max_charges else 0.0)
+
+
+func _fill_to(s: Slot, full: float) -> void:
+	full = clampf(full, 0.0, s.max_charges)
+	if s.is_pressure:
+		s.pressure_val = full
+		return
+	s.charges = floori(full + RUN_EPSILON)
+	s.recharge = maxf(0.0, full - s.charges) * floored(s.cooldown, s.cooldown_scale) if s.charges < s.max_charges else 0.0
 
 
 func set_max_charges(name: String, count: int) -> void:

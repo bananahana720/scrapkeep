@@ -45,6 +45,7 @@ var _missing := -1
 var _halves: Array[MeshInstance3D] = []
 var _lock_left := 0.0
 var _arriving: MeshInstance3D
+var _edge: MeshInstance3D
 var _line: MeshInstance3D
 var _line_side := 1.0
 var _charged := false
@@ -74,17 +75,21 @@ static func loose_view(part_id: String) -> MeshInstance3D:
 	if side >= 0:
 		var outline := Hunts.outline(Hunts.pair_of(part_id))
 		view.mesh = PairShapes.loose(outline, side)
-		var edge := MeshInstance3D.new()
-		edge.name = "DarkEdge"
-		edge.mesh = PairShapes.loose_edge(outline, side)
-		edge.material_override = _dark()
-		edge.position.y = 0.25 * view.mesh.get_aabb().size.y
-		view.add_child(edge)
+		view.add_child(_dark_edge(outline, side))
 	else:
 		var d: Resource = Parts.def(part_id)
 		view.mesh = CraftedGear.part_mesh(part_id, d.family if d != null else "stat")
 	view.material_override = _metal("loose%d" % maxi(side, 0))
 	return view
+
+
+static func _dark_edge(outline: String, side: int) -> MeshInstance3D:
+	var edge := MeshInstance3D.new()
+	edge.name = "DarkEdge"
+	edge.mesh = PairShapes.loose_edge(outline, side)
+	edge.material_override = _dark()
+	edge.position.y = 0.5 * edge.mesh.get_aabb().size.y
+	return edge
 
 
 func _init() -> void:
@@ -127,7 +132,14 @@ func take_in(part_id: String, parts: Array) -> bool:
 		return false
 	charge(false)
 	_lock_left = DROP_S + TURN_S
-	_arriving = _halves[Hunts.side_of(part_id)]
+	var side := Hunts.side_of(part_id)
+	_arriving = _halves[side]
+	# It goes in as bright and as sharply edged as it came; the edge sinks into the base.
+	_arriving.material_override = _metal("loose%d" % side)
+	var middle := PairShapes.middle(Hunts.outline(_pair), side)
+	_edge = _dark_edge(Hunts.outline(_pair), side)
+	_edge.position += Vector3(middle.x, 0.0, middle.y)
+	_arriving.add_child(_edge)
 	if is_inside_tree() and not MotionPrefs.reduced_motion:
 		_line = MeshInstance3D.new()
 		_line.mesh = PairShapes.closed_line(Hunts.outline(_pair))
@@ -138,6 +150,12 @@ func take_in(part_id: String, parts: Array) -> bool:
 		_line_side = -1.0 if (global_position - _ball()).dot(_view().x) < 0.0 else 1.0
 	_lock(0.0)
 	return true
+
+
+# Where a loose view of this half stands just as take_in() begins.
+func arrival_pose(part_id: String) -> Transform3D:
+	var middle := PairShapes.middle(Hunts.outline(Hunts.pair_of(part_id)), Hunts.side_of(part_id))
+	return global_transform * Transform3D(Basis.IDENTITY, Vector3(middle.x, DROP_FROM, middle.y))
 
 
 # Burning steadily: the next hit is the big one.
@@ -229,6 +247,10 @@ func _lock(delta: float) -> void:
 	var down := clampf(spent / DROP_S, 0.0, 1.0)
 	var turned := clampf((spent - DROP_S) / TURN_S, 0.0, 1.0)
 	_arriving.position.y = DROP_FROM * (1.0 - down * down)
+	if is_instance_valid(_edge):
+		_edge.position.y = lerpf(0.5, -2.0, down) * _edge.mesh.get_aabb().size.y
+		if down >= 1.0:
+			_edge.queue_free()
 	_halves[0].rotation.y = PI * 0.5 * (1.0 - pow(1.0 - turned, 3.0))
 	var in_by := spent / (DROP_S + TURN_S)
 	if _line != null:

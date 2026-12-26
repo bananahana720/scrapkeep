@@ -72,6 +72,9 @@ var key_elsewhere := false
 # The one tool a thing out there asks for: it alone comes forward, and the row shows no key.
 var asked := ""
 var _was_asked := ""
+# The tools whose key the player has not learned yet: while such a tool can be used, its key stands under it, also on the way.
+var learning: Array[String] = []
+var _taught := {}
 var _key_of := ""
 var _slam_for := 0.0
 var _was_elsewhere := false
@@ -128,7 +131,7 @@ func front() -> Array[String]:
 func key_presence(slot: String) -> float:
 	if asked != "":
 		return 0.0
-	return maxf(_keys, presence(slot) if slot == _key_of and not key_elsewhere else 0.0)
+	return maxf(maxf(_keys, float(_taught.get(slot, 0.0))), presence(slot) if slot == _key_of and not key_elsewhere else 0.0)
 
 
 func _any_key() -> bool:
@@ -157,6 +160,10 @@ func _step_presence(delta: float) -> void:
 		var at := float(_forward.get(name, goes))
 		_forward[name] = move_toward(at, goes, delta / STEP_S)
 		moved = moved or _forward[name] != at or not _called_x.has(name)
+		var taught := float(_taught.get(name, 0.0))
+		var teach := name in learning and usable(entry)
+		_taught[name] = move_toward(taught, 1.0 if teach else 0.0, delta / (COME_S if teach else LEAVE_S))
+		moved = moved or _taught[name] != taught
 		var picked: bool = entry.get("selected", false)
 		if _speaks(entry) or picked != bool(_was_picked.get(name, picked)):
 			_stay[name] = STAY_S

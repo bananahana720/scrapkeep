@@ -53,6 +53,8 @@ const MAKER_SLOGANS := {
 const SLOT := "hud:pickups"
 
 var lines: Array = []
+# Bright sand and smoke lie behind this corner, so each line has its own dark plate, as the signs out there have.
+var _ground := UiTokens.plate(Color.TRANSPARENT, 0)
 # The screen's one card slot (screen_busy.gd); a name that cannot show now is not worth waiting for.
 var busy = null
 
@@ -203,10 +205,13 @@ func _draw() -> void:
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		if wide > size.x - EXTRA:
 			px = floori(px * (size.x - EXTRA) / wide)
+			wide = size.x - EXTRA
 		var ink := Color(line[1] as Color, alpha)
 		var ground := Color(UiDraw.OUTLINE, alpha)
 		var tip := Vector2(PAD_X + UP * 0.5, base - font.get_ascent(px) * 0.72)
 		var arrow := PackedVector2Array([tip + Vector2(-UP * 0.5, UP * 0.6), tip, tip + Vector2(UP * 0.5, UP * 0.6)])
+		_ground.bg_color.a = UiTokens.PLATE_ALPHA * alpha
+		draw_style_box(_ground, Rect2(0.0, base + font.get_descent(FONT) - ROW + PAD_Y * 2.0, wide + EXTRA, ROW - PAD_Y))
 		draw_polyline(arrow, ground, 7.0, true)
 		draw_polyline(arrow, ink, 3.5, true)
 		var at := Vector2(PAD_X + UP + 8.0, base)

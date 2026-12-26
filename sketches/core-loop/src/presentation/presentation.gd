@@ -640,6 +640,8 @@ func _dismiss_banner() -> void:
 
 func _on_flow_changed(state: String) -> void:
 	banner.dismiss(state in BANNER_SCREENS)
+	if ctx.flow != null and ctx.flow.calm():
+		banner.drop_deeds()
 	if not state in BANNER_SCREENS:
 		banner.show_next()
 

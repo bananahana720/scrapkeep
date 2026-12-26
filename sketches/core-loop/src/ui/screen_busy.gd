@@ -27,6 +27,20 @@ const HIT_S := 1.0
 # go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
 const NEAR_M := 60.0
 const CLEAR_S := 5.0
+# Ordinary machines fight the player for this long after a blow or the start of an attack this near the ball. With none of
+# them left there it is over after BRAWL_OVER_S. One that only passes by, or is still at its work, does not count.
+const BRAWL_M := 35.0
+const BRAWL_S := 4.0
+const BRAWL_OVER_S := 1.0
+# A hit on the player counts from wherever it came, and longer than the slowest thrower needs for its next one. With no
+# machine left even this far around, that fight is over too.
+const BRAWL_HIT_S := 6.0
+const BRAWL_FAR_M := 70.0
+# A machine that goes for the player for so long while neither hits the other does not reach them. It counts again after
+# the next blow.
+const BRAWL_TRY_S := 8.0
+# What has opened stays open this long, unless the ball is hit.
+const TRADE_OPEN_S := 2.0
 # A card that is fading out holds the next one back no longer than this, in real time: a fade cut off
 # half way is never taken back, and nothing may wait on it for good.
 const LEAVE_MAX_S := 0.6
@@ -44,6 +58,13 @@ var _starter := ""
 var _win_left := 0.0
 var _combat := false
 var _clear_for := 0.0
+var _brawl_left := 0.0
+var _hit_left := 0.0
+# Seconds each machine has gone for the player since the last blow of either side.
+var _tries := {}
+# Whether the last step was a fight, and how long none has been.
+var _brawl := false
+var _open_for := INF
 # Cards still fading, key to the seconds left.
 var _leaving := {}
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
@@ -65,6 +86,10 @@ var _carry = null
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
+# Until a park's first smash (first_words.gd): what somebody says comes up, and everything written waits.
+var only_speech := false
+# A park's first seconds and its first words (first_words.gd): a gift's card waits, and so does the radio's.
+var view_first := false
 var _hit := 0.0
 var _gift := ""
 var _gift_up := 0.0
@@ -103,7 +128,11 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S; _hit_left = BRAWL_HIT_S; _tries.clear())
+	events.enemy_struck.connect(func(enemy: Node3D, _kind: String, _force: float):
+		if is_instance_valid(enemy) and enemy.is_inside_tree() and is_instance_valid(_ctx.get("player")) and _off(enemy) <= BRAWL_M:
+			_brawl_left = BRAWL_S
+			_tries.clear())
 
 
 func _hold_for_win() -> void:
@@ -121,6 +150,11 @@ func add_source(source: Callable) -> void:
 
 func fight_over() -> void:
 	_combat = false
+	_brawl_left = 0.0
+	_hit_left = 0.0
+	_tries.clear()
+	_brawl = false
+	_open_for = INF
 	_end_named_fights()
 
 
@@ -154,6 +188,21 @@ func _enemy_fighting() -> bool:
 	return false
 
 
+# A Warden's fight or a boss's arena.
+func gate_fight() -> bool:
+	return _fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow)
+
+
+# Machines and the player go for each other right here, whatever the rest of the park does.
+func brawling() -> bool:
+	return _hit_left > 0.0 or _brawl_left > 0.0 and (_brawl or _open_for >= TRADE_OPEN_S)
+
+
+# Nothing is sold in a fight, in a stall or at an auction.
+func trade_shut() -> bool:
+	return gate_fight() or brawling()
+
+
 func fighting() -> bool:
 	return _combat and _clear_for < CLEAR_S or named_fight()
 
@@ -178,6 +227,50 @@ func _machine_near() -> bool:
 				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
 			return true
 	return false
+
+
+func _tend_brawl(delta: float) -> void:
+	_brawl_left = maxf(0.0, _brawl_left - delta)
+	_hit_left = maxf(0.0, _hit_left - delta)
+	var player = _ctx.get("player") if _ctx != null else null
+	if not is_instance_valid(player) or not is_inside_tree():
+		return
+	_look_for_brawl(delta)
+	_brawl = brawling()
+	_open_for = 0.0 if _brawl else _open_for + delta
+
+
+func _look_for_brawl(delta: float) -> void:
+	var close := false
+	var about := false
+	var tries := {}
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if not node.has_method("winding_up") or node.is_dead() or node.is_at_work():
+			continue
+		var off := _off(node)
+		about = about or off <= BRAWL_FAR_M
+		var id: int = node.get_instance_id()
+		if off > BRAWL_M:
+			if _tries.has(id):
+				tries[id] = _tries[id]
+			continue
+		close = true
+		var winds: bool = node.winding_up()
+		if winds or _tries.has(id):
+			tries[id] = _tries.get(id, 0.0) + delta
+		if winds and tries[id] <= BRAWL_TRY_S:
+			_brawl_left = BRAWL_S
+	_tries = tries
+	if not close:
+		_brawl_left = minf(_brawl_left, BRAWL_OVER_S)
+	if not about:
+		_hit_left = minf(_hit_left, BRAWL_OVER_S)
+
+
+# How far a machine is from the ball, on the level.
+func _off(node: Node3D) -> float:
+	var off: Vector3 = node.global_position - _ctx.player.shown_position()
+	return Vector2(off.x, off.z).length()
 
 
 func combat_quiet() -> float:
@@ -254,8 +347,8 @@ func settling() -> bool:
 	return _flying >= FLIGHT_S or _hit > 0.0
 
 
-func _not_now(rank: Rank) -> bool:
-	return settling() and rank < Rank.BOSS
+func _not_now(rank: Rank, spoken := false) -> bool:
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken
 
 
 # The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
@@ -299,11 +392,11 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# Whether a claim at this rank would be given the card now.
-func open_to(key: String, rank: Rank) -> bool:
+# Whether a claim at this rank would be given the card now. `spoken`: for what somebody says, whatever it gives way to.
+func open_to(key: String, rank: Rank, spoken := false) -> bool:
 	if _kept:
 		return key == _holder
-	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+	return not held_back() and (_holder == key or not _not_now(rank, spoken) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:
@@ -336,7 +429,7 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 
 # The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
 func may_show_gift(key: String, earned := false) -> bool:
-	if key != _holder and _gift_rest > 0.0 and not earned:
+	if key != _holder and (view_first or _gift_rest > 0.0 and not earned):
 		_asked.erase(key)
 		return false
 	if not may_show(key, FIND_HOLD):
@@ -407,6 +500,8 @@ func clearing(key: String) -> bool:
 
 
 func drop_all() -> void:
+	only_speech = false
+	view_first = false
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()
@@ -456,6 +551,7 @@ func step(delta: float) -> void:
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
 	_clear_for = 0.0 if _machine_near() else _clear_for + delta
+	_tend_brawl(delta)
 	var tree := get_tree() if is_inside_tree() else null
 	var warned := WhyCallout.threat_live(tree)
 	if tree == null or not tree.paused:

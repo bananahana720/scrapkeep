@@ -213,10 +213,19 @@ static func hang_rack(game: Node, stage := 1):
 	return rack
 
 
-# The ball's way through one hook in a single step, as the rack sees it.
+# The ball's way through one hook in a single step, as the rack sees it. What has a price is bought with the use key on the way.
 static func ram_hook(game: Node, hook, speed := 24.0) -> void:
 	var racks = game.build.racks
 	var way: Vector3 = -hook.get_parent().global_basis.z
+	# The time in which a second press buys nothing goes by high above everything.
+	racks.step(hook.at() + Vector3.UP * 400.0, Vector3.ZERO, racks.BUY_AGAIN_S)
 	racks.step(hook.at() - way * 8.0, way * speed, 0.0)
 	racks.step(hook.at(), way * speed, 0.0)
+	# No frame is drawn in between, so no sign can show the piece: here the reach alone decides.
+	racks.sign_offers = Callable()
+	racks.dear_offers = Callable()
+	if hook.open and racks.in_reach():
+		racks.buy()
+	racks.sign_offers = game.hud.rack_name.offers
+	racks.dear_offers = game.build.gates.tells_beside
 	racks.step(hook.at() + way * 8.0, way * speed, 0.0)

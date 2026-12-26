@@ -1,6 +1,7 @@
 extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 
 
@@ -9,6 +10,8 @@ const SHOWN_SECONDS := 0.5
 const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal"]
 const RISE_OUT := 16.0
 const RISE_UP := 12.0
+# A part taken through Brindle's gates has its chime and the ring on the ball to itself before the win's next beat.
+const TAKEN_BEAT_S := 1.2
 
 var ctx
 var player
@@ -26,6 +29,7 @@ var _chain: Array[String] = []
 var _victory_ids := {}
 var _chain_from := ""
 var _beat_due := false
+var _taken_left := 0.0
 var _playing := {}
 var _world := []
 var _slow := {}
@@ -48,6 +52,7 @@ func setup(ctx_ref, player_ref) -> void:
 		_drop_clear()
 		_chain.clear()
 		_beat_due = false
+		_taken_left = 0.0
 		_end_slow()
 		if player != null:
 			player.stop_all())
@@ -58,6 +63,7 @@ func setup(ctx_ref, player_ref) -> void:
 	events.beacon_unsealed.connect(_on_beacon_unsealed)
 	events.stage_entered.connect(_on_stage_entered)
 	events.rescue_completed.connect(_on_rescue_completed)
+	events.part_gained.connect(_on_part_gained)
 	events.warden_sighted.connect(_on_warden_sighted)
 	events.warden_engaged.connect(_on_warden_engaged)
 	events.achievement_earned.connect(func(id: String): _earned_in_fight[id] = true)
@@ -203,6 +209,7 @@ func _on_boss_defeated() -> void:
 		_world_beaten[ctx.stages.world_of(int(ctx.run.stage))] = true
 
 
+# The stamp for the world before. The win page has said it already, so a park that begins quietly leaves it out.
 func _on_world_entered(world: int) -> void:
 	var cleared_world := world - 1
 	if not _world_beaten.get(cleared_world, false):
@@ -215,6 +222,8 @@ func _on_world_entered(world: int) -> void:
 	if _played_this_run.has(id):
 		return
 	_drop_clear()
+	if LockRows.begins_quietly(ctx):
+		return
 	_clear_due = id
 	var busy = ctx.get("screen_busy")
 	if busy != null:
@@ -390,13 +399,15 @@ func _on_finished(id: String, skipped: bool) -> void:
 		player.played.back()["held"] = snappedf(held, 0.01)
 	elif skipped:
 		held = 0.0
-	if cut in ["", "skipped"] and id == _chain_from and not _chain.is_empty():
+	# Words that waited too long are dropped, and the win's next beat still comes.
+	if cut in ["", "skipped", "expired"] and id == _chain_from and not _chain.is_empty():
 		_next_beat()
 
 
-# The new crew member waits for the trophy: the hit, the trophy, then the crew.
+# The new crew member waits for the gates and the trophy: the hit, a gate taken, the trophy, then the crew.
 func _next_beat() -> void:
-	_beat_due = reward_pending.is_valid() and bool(reward_pending.call())
+	_beat_due = reward_pending.is_valid() and bool(reward_pending.call()) or _taken_left > 0.0 \
+		or ctx.flow != null and ctx.flow.has_method("choice_open") and ctx.flow.choice_open()
 	if _beat_due:
 		set_process(true)
 		return
@@ -405,17 +416,24 @@ func _next_beat() -> void:
 	_play(next, float(_playing.get(next, {}).get("held", 0.0)))
 
 
+func _on_part_gained(_part_id: String, source: String) -> void:
+	if source == "boss_cobalt" and ctx.flow != null and ctx.flow.has_method("plays_out") and ctx.flow.plays_out():
+		_taken_left = TAKEN_BEAT_S
+		set_process(true)
+
+
 func _telling_win() -> bool:
-	return reward_pending.is_valid() and bool(reward_pending.call()) or not _chain.is_empty() \
+	return reward_pending.is_valid() and bool(reward_pending.call()) or _taken_left > 0.0 or not _chain.is_empty() \
 		or player != null and player.playing and _victory_ids.has(player.id)
 
 
 func _rest() -> void:
-	set_process(_beat_due or _clear_due != "" or not _slow.is_empty())
+	set_process(_beat_due or _taken_left > 0.0 or _clear_due != "" or not _slow.is_empty())
 
 
 func _on_flow_changed(state: String) -> void:
 	if state in ["title", "class_select", "summary", "dead"]:
+		_taken_left = 0.0
 		_drop_clear()
 		_after_clear = ""
 		_after_fight.clear()
@@ -485,7 +503,9 @@ func _slow_for(id: String, at: float, seconds: float, scale: float) -> void:
 	set_process(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not get_tree().paused:
+		_taken_left = maxf(0.0, _taken_left - delta)
 	if _clear_due != "":
 		_ask_clear()
 	if _beat_due:
