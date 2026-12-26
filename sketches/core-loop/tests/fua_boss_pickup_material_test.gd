@@ -28,7 +28,7 @@ func _run() -> void:
 	var mat := first.material_override as ShaderMaterial
 	if mat != null:
 		t.eq("shared material keeps field slot", mat.resource_name, "field")
-		t.eq("shared material glows amber", mat.get_shader_parameter("glow_color"), Palette.AMBER)
+		t.eq("shared material glows cream", mat.get_shader_parameter("glow_color"), Palette.LEDGER_CREAM)
 		t.near("shared material keeps face energy", mat.get_shader_parameter("face_energy"), 0.06)
 		t.near("shared material keeps rim energy", mat.get_shader_parameter("rim_energy"), 1.25)
 		t.near("shared material keeps emission ceiling", mat.get_shader_parameter("emission_ceiling"), 1.35)

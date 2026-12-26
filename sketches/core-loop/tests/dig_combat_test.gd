@@ -317,21 +317,21 @@ func _check_ghost_shift_dig(base: Vector3) -> void:
 		var e = _game.combat.spawn_enemy(kind, base + Vector3(5.0, 0.0, 5.0))
 		var wreck: Dictionary = husks.record_wreck(e)
 		var raised: Array = husks.raise_in_radius(base + Vector3(5.0, 0.0, 5.0), 12.0)
-		var amber_ok := raised.size() == 1
+		var own_ok := raised.size() == 1
 		var hazard_ok := true
 		if raised.size() == 1:
 			var unit = raised[0]
 			var zone = AllyHuskLook.create_ring_zone(_game, base + Vector3(5.0, 0.0, 5.0), 3.0)
-			amber_ok = amber_ok and zone.color == Palette.AMBER and not zone.is_hostile() and not zone.has_hazard_stripes()
+			own_ok = own_ok and zone.color == Palette.ARC and not zone.is_hostile() and not zone.has_hazard_stripes()
 			hazard_ok = not zone.is_in_group(Threat.GROUP) and not unit.is_in_group(Threat.GROUP)
 			zone.free()
-		if not (eligible and profile_ok and not wreck.is_empty() and amber_ok and hazard_ok):
+		if not (eligible and profile_ok and not wreck.is_empty() and own_ok and hazard_ok):
 			all_ok = false
-			detail.append("%s(elig=%s prof=%s wreck=%s amber=%s no_haz=%s)" % [kind, str(eligible), str(profile_ok), str(not wreck.is_empty()), str(amber_ok), str(hazard_ok)])
+			detail.append("%s(elig=%s prof=%s wreck=%s own=%s no_haz=%s)" % [kind, str(eligible), str(profile_ok), str(not wreck.is_empty()), str(own_ok), str(hazard_ok)])
 		if is_instance_valid(e):
 			e.free()
 	husks._reset()
-	_t.check("Ghost Shift raises all 5 Dig enemies strictly B6 AMBER (#E5A044) with zero HAZARD telegraphs",
+	_t.check("Ghost Shift raises all 5 Dig enemies in the player's own teal with zero HAZARD telegraphs",
 		all_ok, "issues=%s" % str(detail))
 
 
