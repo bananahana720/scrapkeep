@@ -6,22 +6,20 @@ const T := preload("res://tests/support/t.gd")
 
 # Rule: the game sounds the same on a sound device with a low mix rate, such as a headset in a call. A filter that stands
 # above half the rate makes the sound grow until it is no number any more, and its bus is silent from then on.
-# Each rate is a game of its own (support/low_rate.gd). The filters close and open once, a tone plays on every bus, and each bus is as loud as at 44.1 kHz.
+# Each rate is a game of its own (support/low_rate.gd). The filters close and open once, a tone plays on one bus after the other, and each bus is as loud as at 44.1 kHz.
 
 const RATE_ARG := "child_rate="
 const TOLD := "BUS LEVELS "
 const USUAL := 44100
 const LOW := [32000, 16000, 8000]
-# Each bus has a tone of its own: where one bus runs into another, equal tones would add up or cancel by chance.
-const TONE_HZ := 300.0
-const TONE_STEP_HZ := 37.0
+const TONE_HZ := 440.0
 const TONE := 0.1
 const APART_DB := 3.0
 const SILENT_DB := -60.0
 const DARK_HZ := 2500.0
 const HZ := 60
 # The part of the tone that is measured, by the sound device's own clock.
-const MEASURED_S := [1.0, 1.5]
+const MEASURED_S := [0.5, 0.8]
 const TONE_S := 3
 
 var t := T.new("sound_low_rate_test")
@@ -87,33 +85,33 @@ func _child() -> void:
 	for own in game.find_children("*", "", true, false):
 		if own is AudioStreamPlayer or own is AudioStreamPlayer2D or own is AudioStreamPlayer3D:
 			own.stop()
-	var player: AudioStreamPlayer
+	# One bus at a time: where one runs into another, their tones would add up or cancel by chance.
+	var levels := {}
 	for i in AudioServer.bus_count:
-		player = AudioStreamPlayer.new()
-		player.stream = _tone(TONE_HZ + TONE_STEP_HZ * i)
-		player.bus = AudioServer.get_bus_name(i)
+		var bus := AudioServer.get_bus_name(i)
+		var player := AudioStreamPlayer.new()
+		player.stream = _tone()
+		player.bus = bus
 		root.add_child(player)
 		player.play()
-	var levels := {}
-	while player.get_playback_position() < MEASURED_S[1]:
-		await process_frame
-		if player.get_playback_position() < MEASURED_S[0]:
-			continue
-		for i in AudioServer.bus_count:
-			var bus := AudioServer.get_bus_name(i)
-			levels[bus] = maxf(levels.get(bus, -200.0), AudioServer.get_bus_peak_volume_left_db(i, 0))
+		levels[bus] = -200.0
+		while player.get_playback_position() < MEASURED_S[1]:
+			await process_frame
+			if player.get_playback_position() >= MEASURED_S[0]:
+				levels[bus] = maxf(levels[bus], AudioServer.get_bus_peak_volume_left_db(i, 0))
+		player.free()
 	print(TOLD + JSON.stringify({"rate": AudioServer.get_mix_rate(), "levels": levels}))
 	quit(0)
 
 
-func _tone(hz: float) -> AudioStreamWAV:
+func _tone() -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = USUAL
 	var data := PackedByteArray()
 	data.resize(USUAL * TONE_S * 2)
 	for i in USUAL * TONE_S:
-		data.encode_s16(i * 2, int(sin(TAU * hz * i / USUAL) * TONE * 32767.0))
+		data.encode_s16(i * 2, int(sin(TAU * TONE_HZ * i / USUAL) * TONE * 32767.0))
 	wav.data = data
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_end = USUAL * TONE_S
