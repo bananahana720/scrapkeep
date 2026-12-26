@@ -324,6 +324,9 @@ func _against_code(kinds: Array) -> void:
 			var ok: bool = not own.is_empty() and absf(float(row.get("pre_shoot", -1.0)) - float(own["pre_shoot"])) < 0.0001 \
 				and absf(float(row.get("cooldown", -1.0)) - float(own["cooldown"])) < 0.0001
 			_test.check(kind + " existing warn and cycle numbers match the record", ok, "record %s, code %s" % [row, own])
+			if kind == "chaser":
+				_test.check("chaser warning for a slow ball matches the record", absf(float(row.get("slow_ball", -1.0)) - Chaser.PATIENT_WINDUP) < 0.0001,
+					"record %.2f, code %.2f" % [row.get("slow_ball", -1.0), Chaser.PATIENT_WINDUP])
 			await _check_recovery(kind, id, row)
 			continue
 		var probe = _spawn(kind)

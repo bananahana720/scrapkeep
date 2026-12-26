@@ -200,13 +200,24 @@ func _wants_attack(to_ball: Vector3) -> bool:
 		return false
 	if next_attack == "boomerang":
 		return true
-	return player.kit.hooked or not player.state.on_floor() or (throws > boomerangs and player.speed_tier() < SpeedTier.CRUISE)
+	if _rolls(player):
+		return (_landing() - global_position).length() <= attack_range
+	return true
+
+
+# A ball on the ground has no line to cut: the disc comes down where it is rolling to.
+func _rolls(player) -> bool:
+	return player != null and player.state.on_floor() and not player.kit.hooked
+
+
+func _landing() -> Vector3:
+	return _ball() + target.planar_velocity() * (PRIMARY_WARN + FLIGHT)
 
 
 func _use_boomerang() -> bool:
 	if next_attack == "boomerang":
 		return true
-	if next_attack == "line":
+	if next_attack == "line" or _rolls(_player()):
 		return false
 	return throws > boomerangs and not RosterHighdraft.grown(self)
 
@@ -234,8 +245,8 @@ func _commit(to_ball: Vector3) -> Node3D:
 		return _commit_lane(Threat.Type.LANE, global_position, _boom_dir, BOOMERANG_LENGTH, BOOMERANG_WIDTH, RING_REACH)
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
-	var landing: Vector3 = _ball() + target.planar_velocity() * (FLIGHT + warn_seconds)
-	aim = "landing" if RosterHighdraft.grown(self) and throws % 2 == 1 else "line"
+	var landing := _landing()
+	aim = "landing" if _rolls(_player()) or (RosterHighdraft.grown(self) and throws % 2 == 1) else "line"
 	_target = landing
 	if aim == "landing" and terrain != null:
 		_target.y = terrain.height(landing.x, landing.z)
@@ -284,14 +295,16 @@ func _live(_delta: float) -> bool:
 	throws += 1
 	var player = _player()
 	var ball := _real_ball()
-	if player == null or not ring.contains(ball):
+	if player == null:
 		return false
 	if aim == "landing":
-		if player.state.grounded:
+		if ring.contains(ball) and player.state.grounded:
 			landing_hits += 1
 			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
 		else:
-			dodged += 1
+			_dodge(ball)
+		return false
+	if not ring.contains(ball):
 		return false
 	if player.kit.hooked and not player.kit.gliding and not _over_gap(ball):
 		grazed += 1
@@ -301,10 +314,14 @@ func _live(_delta: float) -> bool:
 		hit_player.emit(STING, Vector3.ZERO)
 		_offer_rebite(player)
 	else:
-		dodged += 1
-		if fleet != null:
-			fleet.discover("line_cut", ball)
+		_dodge(ball)
 	return false
+
+
+func _dodge(ball: Vector3) -> void:
+	dodged += 1
+	if fleet != null:
+		fleet.discover("line_cut", ball)
 
 
 func _live_boomerang(lane: Node3D) -> bool:

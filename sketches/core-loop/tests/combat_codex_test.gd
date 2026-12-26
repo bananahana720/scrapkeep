@@ -218,9 +218,11 @@ func _w9_tricks() -> void:
 	cutter.phase = cutter.Phase.LIVE
 	cutter._go_live()
 	cutter._t = cutter.FLIGHT + 0.01
+	_game.player.reset_to(home + Vector3(8.0, 0.0, 0.0))
 	cutter._live(0.0)
+	_game.player.reset_to(home)
 	_report("line_cut", _combat.discovered.has("line_cut") and cutter.dodged == 1,
-		"an unhooked ball in the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
+		"a ball that left the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
 
 	# A crew in tow bowls over what it touches: it stands clear of the kite.
 	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 18.0))

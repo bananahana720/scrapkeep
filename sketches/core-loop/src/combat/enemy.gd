@@ -3055,6 +3055,10 @@ func elite_warning() -> bool:
 	return is_instance_valid(_elite_warn)
 
 
+func elite_mark() -> Node3D:
+	return _elite_warn if elite_warning() else null
+
+
 func _clear_elite_warning() -> void:
 	if is_instance_valid(_elite_warn):
 		_elite_warn.queue_free()
@@ -3075,7 +3079,7 @@ func _step_elite_attack(dt: float) -> void:
 		return
 	_elite_rest -= dt
 	var heading := _flat_to_ball()
-	if _elite_rest > 0.0 or heading.length_squared() > 324.0 or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
+	if _elite_rest > 0.0 or heading.length() > _EliteAffixes.range_of(row) or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
 		return
 	heading = heading.normalized() if heading.length_squared() > 0.01 else -global_basis.z
 	var at := global_position
@@ -3085,10 +3089,7 @@ func _step_elite_attack(dt: float) -> void:
 			at = _ball() - heading * float(row.length) * 0.5
 		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
 	else:
-		if row.behaviour in ["target_stamp", "burrow_ambush", "line_snare"]:
-			at = _ball()
-		elif row.has("offset"):
-			at -= heading * float(row.offset)
+		at = at - heading * float(row.offset) if row.has("offset") else _EliteAffixes.ring_at(row, at, _ball(), row.radius)
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds

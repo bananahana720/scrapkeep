@@ -132,6 +132,18 @@ const SLOTS := {
 		"desat": 1.0,
 		"edge_lift": 0.04,
 	},
+	# Worn steel of the same mark's edges: paint rubbed off, light enough to draw the points on dark rock and in the evening.
+	"ea_steel_worn": {
+		"albedo": "res://assets/textures/ancient-enamel-ceramic.webp",
+		"normal": "res://assets/textures/pbr/nb3_riveted_gyro_metal_normal.png",
+		"roughness_tex": "res://assets/textures/pbr/nb3_riveted_gyro_metal_roughness.png",
+		"tint": Color("c3ccd4"),
+		"metallic": 0.15,
+		"roughness": 0.60,
+		"normal_scale": 0.60,
+		"desat": 1.0,
+		"edge_lift": 0.10,
+	},
 	# Dull weathered grey-brown salvage plate (zero rust orange-red).
 	"ea_paint_plate": {
 		"albedo": "res://assets/textures/rusted-salvaged-plate-worn.webp",
