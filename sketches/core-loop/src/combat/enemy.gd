@@ -243,6 +243,7 @@ var _strike_tint := STRIKE_TINT
 var _own_paint := {}
 var _strike_glow := STRIKE_GLOW
 var _dead := false
+var _lives := 0
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
 var _telegraph: Node3D
@@ -1132,6 +1133,11 @@ func crowd_tint() -> Color:
 	return Color(1.0 + lift * 2.0, 1.0 + lift * 1.7, 1.0 + lift)
 
 
+## Which life of this body it is. The dead of a crowd come back as other machines.
+func life() -> int:
+	return _lives
+
+
 func is_dead() -> bool:
 	return _dead
 
@@ -1605,6 +1611,7 @@ const LIFE_TAGS: Array[StringName] = [
 
 
 func reset_for_pool() -> void:
+	_lives += 1
 	_leave_work()
 	for part in _shed_parts:
 		if is_instance_valid(part):

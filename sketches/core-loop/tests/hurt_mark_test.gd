@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-one-size -> [a quarter of a hit is short and thin]
 # PLANT --plant-bare -> [the picture stands clear of the ball]: the mark hears nothing of the ball's armour
 # PLANT --plant-nobody -> [a machine ahead in plain sight is marked too]: the blow names nobody
+# PLANT --plant-reborn -> [the next machine in that body is not marked]: a body does not say which life it is
 # PLANT --plant-stays -> [its next warning takes the mark away]
 
 const VIEW := Vector2i(1600, 900)
@@ -20,6 +21,7 @@ const STEP := 0.05
 
 class Bus extends RefCounted:
 	signal player_blow(blow: Dictionary)
+	signal stage_entered(stage: int, retry: bool)
 
 
 class Flow extends RefCounted:
@@ -57,6 +59,14 @@ class Build extends RefCounted:
 class Machine extends Node3D:
 	var radius := 1.0
 	var winds := false
+	var dead := false
+	var lives := 0
+
+	func is_dead() -> bool:
+		return dead
+
+	func life() -> int:
+		return 0 if "--plant-reborn" in OS.get_cmdline_user_args() else lives
 
 	func winding_up() -> bool:
 		return winds
@@ -313,8 +323,34 @@ func _who(world: World, mark) -> void:
 	_strike(world, machine)
 	_emit(world, "pocket_veil", Vector3.INF, 0.3)
 	_t.check("what wears the ball down bit by bit hides no machine", mark.striker() == machine)
+	mark.clear()
+
+	# The dead of a crowd come back as another machine in the same body.
+	machine.global_position = BEHIND * 3.0
+	_strike(world, machine)
+	machine.lives += 1
+	mark._process(STEP)
+	_t.check("the next machine in that body is not marked", mark.shown() and mark.striker() == null and mark.faces() == null)
+	_strike(world, machine)
+	_t.check("until it hits as well", mark.faces() == machine)
+	mark.clear()
+	machine.global_position = AHEAD
+	_strike(world, machine)
+	machine.dead = true
+	mark._process(STEP)
+	_t.check("a machine that dies of its own blow leaves the arc and no face", mark.shown() and mark.shape().way.y < -0.95 and mark.splinters().is_empty() and not mark.rect().has_area())
+	mark.clear()
+	_strike(world, machine)
+	_t.check("also when it was dead before the blow was told", mark.shown() and not mark.rect().has_area())
+	machine.dead = false
+	mark.clear()
+	_strike(world, machine)
+	world.events.stage_entered.emit(2, false)
+	_t.check("the next park starts without it", not mark.shown())
+	_strike(world, machine)
 	machine.free()
 	mark._process(STEP)
+	_t.check("nor does one that is freed", mark.shown() and not mark.rect().has_area())
 	_t.check("a machine that is gone leaves nothing round it", mark.splinters().is_empty() and mark.faces() == null)
 	mark.clear()
 

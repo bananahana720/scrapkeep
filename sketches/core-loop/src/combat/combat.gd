@@ -6303,7 +6303,10 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
 	# The shell can outlive whoever fired it.
 	var sender: WeakRef = weakref(lobber)
-	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
+	var life: int = lobber.life() if lobber is EnemyBase else 0
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3):
+		var by = sender.get_ref()
+		_hit_shooter = by if not by is EnemyBase or (by.life() == life and not by.is_dead()) else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))

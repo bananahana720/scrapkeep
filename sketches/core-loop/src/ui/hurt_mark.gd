@@ -80,8 +80,9 @@ var _age := SECONDS
 var _ball_m := CAGE_M
 # Which way round the picture went last, 1 or -1.
 var _turned := 0.0
-# Who dealt it, null for what has no body, and the last place it was seen.
+# Who dealt it, null for what has no body, and which life of that body: the dead of a crowd come back as other machines.
 var _by: WeakRef
+var _life := 0
 var _tick := -1
 var _out_of_picture := false
 var _was_winding := false
@@ -95,6 +96,7 @@ func setup(game_ref) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game.events.player_blow.connect(take)
+	game.events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
 
 
 func shown() -> bool:
@@ -113,10 +115,16 @@ func clear() -> void:
 	queue_redraw()
 
 
-## The machine that dealt the standing blow, null when it had no body or is gone.
+## The machine that dealt the standing blow, null when it had no body, is dead or is gone.
 func striker() -> Node3D:
 	var body = _by.get_ref() if _by != null and shown() else null
-	return body if body is Node3D and body.is_inside_tree() else null
+	if not body is Node3D or not body.is_inside_tree() or _life_of(body) != _life:
+		return null
+	return null if body.has_method("is_dead") and body.is_dead() else body
+
+
+static func _life_of(body: Node3D) -> int:
+	return body.life() if body != null and body.has_method("life") else 0
 
 
 ## The machine whose face stands at the edge of the picture now, else null.
@@ -143,7 +151,7 @@ func take(blow: Dictionary) -> void:
 	if body == null and place.is_finite() and _seen_ahead(place, ball):
 		return
 	var next := FoeShapes.id_of(String(blow["source"]), by if is_instance_valid(by) else null)
-	var again := shown() and next == id and striker() == body
+	var again := shown() and next == id and _of(body)
 	# The last one wins, and within one step the dearer one. What burns or soaks the ball bit by bit hides no machine.
 	var tick := int(blow.get("frame", -1))
 	var dearer := (_little and not little) or (_little == little and cost >= weight)
@@ -162,11 +170,19 @@ func take(blow: Dictionary) -> void:
 		_out_of_picture = false
 	from = place
 	_by = weakref(body) if body != null else null
+	_life = _life_of(body)
 	_was_winding = _winding(body)
 	_was_warning = _warning(body)
 	# The same thing hitting on keeps its mark standing, it does not come in anew.
 	_age = minf(_age, IN_S) if again else 0.0
 	queue_redraw()
+
+
+# Whether the standing blow is this machine's too.
+func _of(body: Node3D) -> bool:
+	if body == null or _by == null:
+		return body == null and _by == null
+	return _by.get_ref() == body and _life == _life_of(body)
 
 
 func _seen_ahead(place: Vector3, ball: Vector3) -> bool:
@@ -280,9 +296,11 @@ func shape() -> Dictionary:
 		from = body.global_position
 	var way := StopRing.ground_dir(cam, ball, from) if from.is_finite() else Vector2.DOWN
 	var radius := maxf(maxf(ball_px * RING + RING_PAD, RING_MIN), ball_px * _ball_m / Tuning.RADIUS + disc + UNDER + GAP)
-	var turn := 0.0 if body != null else _turn(centre, way * radius, Rect2(Vector2.ZERO, size).grow(-disc - EDGE))
+	# A machine that died of its own blow leaves the arc alone: its face would claim it stands somewhere else.
+	var bodied := _by != null
+	var turn := 0.0 if bodied else _turn(centre, way * radius, Rect2(Vector2.ZERO, size).grow(-disc - EDGE))
 	return {"centre": centre, "radius": radius, "way": way, "seat": way.rotated(turn), "half": PI if not from.is_finite() else (HALF.y if heavy else HALF.x) * (LITTLE_LENGTH if _little else 1.0),
-		"disc": disc, "picture": picture, "stroke": stroke, "bodied": body != null}
+		"disc": disc, "picture": picture, "stroke": stroke, "bodied": bodied}
 
 
 # How far round the ring the picture has to go to be whole on the screen.
