@@ -34,12 +34,14 @@ const HELP = `Usage: npm run sketch:ready [-- --full | --again | --only <part> |
 The check every piece of work that changed the game passes before it is called done. It plays the files as they
 lie there, committed or not, in headless games side by side. Every run does this:
   game     every .gd file under src/ compiles, and none has a GDScript warning that scripts/ready-warnings.json does
-           not list; then the real game starts and fights ten seconds of game time in its first park against one
-           machine of every kind but the Wardens, the same fight each time
+           not list
   changed  the tests and tools you changed, and those that use a name you changed, compile the same way; every .tscn
            and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere; no signal lost
            its last listener through your change
+It starts no fight, so a null, a freed object or a missing node that only shows in play passes it.
 With --full, as the pull request and a push to the trunk need it, also:
+  game     the real game starts and fights ten seconds of game time in its first park against one machine of every
+           kind but the Wardens, the same fight each time
   places   the screens open, and every other park of the run stands with the player in it
   tests    every other script compiles
 A SCRIPT ERROR or an engine error in any of them is red, whatever the exit code says.
@@ -71,7 +73,7 @@ const GRACE_MS = 1500;
 const GB = 2 ** 30;
 const PART_GB = 2.5;
 const QUEUE_CORES = { quick: 2, full: 5 };
-const TARGET_S = 15;
+const TARGET_S = { quick: 20, full: 75 };
 
 // quirk: GDScript is read in millions of small pieces, and with this allocator that takes a quarter less time. The check
 // quirk: says the same without it.
@@ -305,7 +307,7 @@ export function planParts(work, { scripts, scenes, asked, full }) {
     return part(name, [`--scripts=${list(name, own)}`, ...files], true);
   });
   const places = part("places", [source, "--screens", `--stages=${OTHER_PARKS.join(",")}`]);
-  return [part("game", [source, `--fight=${FIGHT_S}`]), ...(full ? [places] : []), ...reading];
+  return [part("game", [source, ...(full ? [`--fight=${FIGHT_S}`] : [])]), ...(full ? [places] : []), ...reading];
 }
 
 const LISTENS = [
@@ -494,7 +496,7 @@ function show({ verdict, faults, broken }, { seconds, width, partial, folder, fu
   const took = `${seconds.toFixed(1)} s, ${width} games at once`;
   if (verdict === "pass")
     console.log(
-      `ready: ${partial ? "these parts pass, which is NO pass for the work" : full ? "PASS, full" : "PASS"} (${took})`,
+      `ready: ${partial ? "these parts pass, which is NO pass for the work" : full ? "PASS, full" : "PASS, scripts and scenes; no fight was played"} (${took})`,
     );
   else if (verdict === "red")
     console.error(
@@ -684,8 +686,9 @@ async function main(argv) {
   }
   if (!partial) record(key, { verdict: outcome.verdict, full, seconds, course });
   show(outcome, { seconds, width, partial, folder, full });
-  if (outcome.verdict === "pass" && seconds > TARGET_S)
-    console.log(`  over the ${TARGET_S} s it should take`);
+  const target = TARGET_S[full ? "full" : "quick"];
+  if (outcome.verdict === "pass" && seconds > target)
+    console.log(`  over the ${target} s it should take`);
   return { pass: 0, red: 1, broken: BROKEN }[outcome.verdict];
 }
 
