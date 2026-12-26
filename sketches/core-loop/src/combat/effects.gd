@@ -29,6 +29,7 @@ const PRESS_POP := 0.4
 const STATUS_ARC_CAP := 18
 const STATUS_ARC_LIFE := 0.14
 const BOLT_LIFE := 0.4
+const PUNCH_RAYS := 12
 const BOLT_CAP := 16
 const BOLT_ALPHA := 0.9
 # The thick lines are the ball's own. None is drawn as a surface close to the lens, or wider than this share of the
@@ -187,6 +188,19 @@ func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Colo
 			var t := float(i) / 5.0
 			points.append(at + way * (1.4 - 2.2 * t * t) + (row[0] as Vector3) * reach * t + Vector3.UP * (reach * float(row[1]) * sin(t * PI * 0.6) + 0.2))
 		ribbon(points, row[2], row[3])
+
+
+# A blow that comes along a line and goes on behind what it struck: pointed rays that fly out all round it, past the
+# star a hook makes there.
+func punch_burst(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
+	var side := way.cross(Vector3.UP).normalized() if absf(way.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	var up := side.cross(way).normalized()
+	for i in PUNCH_RAYS:
+		var turn := TAU * (float(i) + 0.25) / PUNCH_RAYS
+		var out := side * cos(turn) + up * sin(turn)
+		var far := reach * (0.5 if i % 2 == 0 else 0.36)
+		ribbon(PackedVector3Array([at + out * reach * 0.12, at + out * far + way * 0.4]), crest if i % 2 == 0 else color, 1.1)
+		_bolts[-1]["flies"] = (out * reach * 0.5 + way * 1.5)
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
@@ -388,6 +402,10 @@ func _draw_bolt(entry: Dictionary) -> void:
 	var points: PackedVector3Array = entry["points"]
 	var color := Color(entry["color"], bolt_alpha(entry))
 	var half := float(entry["width"]) * 0.5
+	var pointed: bool = entry.has("flies")
+	var flown := Vector3.ZERO
+	if pointed:
+		flown = entry["flies"] * ease(1.0 - clampf(float(entry["life"]) / BOLT_LIFE, 0.0, 1.0), 0.4)
 	var lens := get_viewport().get_camera_3d()
 	var eye := Vector3.ZERO
 	var way := Vector3.ZERO
@@ -400,8 +418,8 @@ func _draw_bolt(entry: Dictionary) -> void:
 		var wide := frame.x / frame.y if lens.keep_aspect == Camera3D.KEEP_HEIGHT else 1.0
 		per_metre = tan(deg_to_rad(lens.fov) * 0.5) * wide * LENS_SHARE
 	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
+		var a := points[i] + flown
+		var b := points[i + 1] + flown
 		if a.is_equal_approx(b):
 			continue
 		var along := (b - a).normalized()
@@ -420,6 +438,8 @@ func _draw_bolt(entry: Dictionary) -> void:
 				b = b.lerp(a, (LENS_CUT_M - deep_b) / (deep_a - deep_b))
 			half_a = minf(half, maxf(deep_a, LENS_CUT_M) * per_metre)
 			half_b = minf(half, maxf(deep_b, LENS_CUT_M) * per_metre)
+		if pointed:
+			half_b = 0.0
 		if not _thick_open:
 			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
 			_thick_open = true

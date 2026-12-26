@@ -72,7 +72,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 58
+var _expected_checks := 60
 var _game
 var _player
 var _combat
@@ -399,10 +399,14 @@ func _run() -> void:
 	_t.check("a cast with no line loads", not _combat.line_load().is_empty() and _fired.is_empty(), str(_fired))
 	_tick({}, 3.99)
 	_player.grapple_to(a.global_position, Vector3.UP, a)
+	_combat.effects.clear()
 	_tick({}, 0.0)
+	var in_flight: int = _combat.effects.live_mark_count()
+	_t.check("the punch is seen on its way along the cable", in_flight > 0, str(in_flight))
 	_kit.step(0.2)
 	_t.eq("the body bite at 3.99 s fires once", _fired, [["line_drive", "body"]])
 	_t.eq("and punches", _hits(a).size(), 1)
+	_t.check("and bursts out round the machine", _combat.effects.live_mark_count() >= in_flight + _combat.effects.PUNCH_RAYS, str(_combat.effects.live_mark_count()))
 	await _fresh()
 	_cast()
 	_tick({}, 3.99)

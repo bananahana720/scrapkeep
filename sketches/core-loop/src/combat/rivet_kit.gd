@@ -29,6 +29,8 @@ const SHAPE_DISPATCH := {
 	"juggernaut_drive": ["tech", "peak", "landing", "drive_step"],
 }
 const LINE_TRUE_PUNCHES := 10
+const PULSE_WIDTH := 0.5
+const PUNCH_REACH := 6.5
 const SHRUG_HITS := 30
 const CUTTER_CARD_CUTS := 3
 const PIN_WINDOW := 1.5
@@ -359,7 +361,7 @@ func on_body(target: Node3D, _fraction: float, mult: float) -> void:
 	var delay: float = ctx.player.ball_position().distance_to(target.global_position) / Weapons.LINE_PULSE_SPEED
 	pulses.append({"target": target, "force": punch_force(), "mult": mult, "dir": punch_dir(target), "left": delay})
 	last_cue = {"on": "body", "delay": delay}
-	combat.effects.arc(ctx.player.ball_position() + Vector3.UP * 0.5, target.global_position + Vector3.UP * 0.5, ctx.player.class_color())
+	combat.effects.bolt(ctx.player.ball_position() + Vector3.UP * 0.5, target.global_position + Vector3.UP * 0.5, ctx.player.class_color(), PULSE_WIDTH)
 
 
 func on_world(anchor: Vector3, _fraction: float, _mult: float) -> void:
@@ -516,6 +518,8 @@ func _punch(target: Node3D, force: float, mult: float, dir: Vector3) -> void:
 	else:
 		combat.apply_kit_hit(target, "ram", ram_force(punch), dir, {"knock": Weapons.LINE_PUNCH_KNOCK, "source": "special", "impact": "overdrive"})
 	last_punch = {"id": target.get_instance_id(), "clock": _clock, "punch": punch, "dir": dir}
+	# The hook's own star stands on the machine just then: the burst is wider than it.
+	combat.effects.punch_burst(target.global_position, dir, PUNCH_REACH, ctx.player.class_color(), Palette.LEDGER_CREAM)
 	_punches += 1
 	if _punches == LINE_TRUE_PUNCHES:
 		_discover("rivet_line_true", "loaded_line", target.global_position)
