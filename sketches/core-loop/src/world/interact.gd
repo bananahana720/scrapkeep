@@ -51,6 +51,8 @@ var devices: Array = []
 # The device E reaches this tick, or null, and the lock it keeps (see find_target).
 var target = null
 var lock = null
+# The tick in which a press bought something. That press is answered, though nothing is left to reach.
+var _bought_tick := -1
 var _hold := {}
 var _last_ball := Vector3.INF
 var _owned: Array = []
@@ -574,7 +576,7 @@ func claims(face_in_reach := false) -> bool:
 	if device != null:
 		return not face_in_reach or device.near(ctx.player.shown_position())
 	var racks = _racks()
-	if racks != null and (racks.can_buy() or racks.turning()):
+	if racks != null and (racks.can_buy() or racks.turning()) or _bought_tick == Engine.get_physics_frames():
 		return true
 	# With too few cogs the key only makes the lights swell, so a pole that can be thrown goes first.
 	return not face_in_reach and (_call_available() or racks != null and racks.too_dear() and not ctx.player.pole_ready())
@@ -625,6 +627,7 @@ func _physics_process(delta: float) -> void:
 	if intent.interact_pressed and target != null:
 		_consent(target)
 	elif intent.interact_pressed and racks != null and racks.can_buy():
+		_bought_tick = Engine.get_physics_frames()
 		racks.buy()
 	elif intent.interact_pressed and _call_available():
 		ctx.build.called_shot.call_shot()

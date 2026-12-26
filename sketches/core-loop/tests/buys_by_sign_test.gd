@@ -9,6 +9,7 @@ extends SceneTree
 # PLANT --plant-blind-key -> [the key buys nothing without a sign]
 # PLANT --plant-hasty-key -> [a press as the sign turns to the next piece buys nothing]
 # PLANT --plant-lost-key -> [a press as the sign turns throws no pole]
+# PLANT --plant-loose-press -> [the press that bought it is answered]
 # PLANT --plant-greedy-rack -> [too few cogs: the key throws the pole]
 # PLANT --plant-deaf-rack -> [the sign shows no key beside a device]
 # PLANT --plant-stubborn-lamp -> [the lamp makes way for a price]
@@ -39,6 +40,8 @@ var _rack
 var _way := Vector3.ZERO
 # What was bought while no sign showed it with the key.
 var _unsigned := []
+# Whether the use key was still taken right after each purchase, in the same tick.
+var _answered := []
 
 
 func _initialize() -> void:
@@ -108,6 +111,10 @@ func _keyed() -> bool:
 
 
 func _on_bought(row: Dictionary) -> void:
+	if T.plant_active("--plant-loose-press"):
+		var racks = _game.build.racks
+		_game.player.interact_claim = func(_face: bool) -> bool: return racks.can_buy() or racks.turning()
+	_answered.append(_game.player.use_taken())
 	if not _keyed() or not _game.hud.rack_name.offers(row):
 		_unsigned.append(row["id"])
 
@@ -282,6 +289,7 @@ func _keeps(label: String) -> void:
 # With the pole in hand too, the piece on the sign goes first.
 func _buys(label: String) -> void:
 	_game.run.cogs = PURSE
+	_answered.clear()
 	await _stands(7.0)
 	var before: int = _game.combat.poles.thrown
 	var price: int = _rack.price(_hook().row)
@@ -289,6 +297,7 @@ func _buys(label: String) -> void:
 	_presses()
 	await _run.ticks(3)
 	t.check(label + ": and the key buys the piece", _game.run.cogs == PURSE - price and _rack.purchases == 1 and _unsigned.is_empty() and _game.combat.poles.thrown == before, "%d cogs" % _game.run.cogs)
+	t.check(label + ": the press that bought it is answered", _answered == [true], str(_answered))
 
 
 func _ticks(seconds: float) -> int:
