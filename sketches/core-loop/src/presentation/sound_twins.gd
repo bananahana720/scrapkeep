@@ -363,8 +363,6 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:stone_marked", "site:stone_marks.gd:top:destructible_rock"]},
 	{"why": "echo of the player's own knock in Camp: what the ball hit swings, rattles or goes up over it in the same frame (camp_answers.gd _answer)", "traced": true,
 		"facts": ["WORLD_ROWS:camp_answer", "site:camp_answers.gd:top:anchor_clunk"]},
-	{"why": "a ball that fell out of the park is back on its ground: it lands, and in the same call dust is thrown up where it touches (fall_view.gd _physics_process). The dust hangs for 0.8 s, so it is still there when the picture has only just opened again", "traced": true,
-		"facts": ["site:fall_view.gd:top:drop_thud"]},
 	{"why": "the toppled rod is seen to fall and lie before the call that reports it (strike_field.gd _lower_rails)", "traced": true,
 		"facts": ["ROWS:rail_fell"]},
 	{"why": "danger-listed enemy_arrive: the spawned body appears at the same call (combat.gd spawn_enemy adds it before the emit) and asks nothing until its windup, which is its own row", "traced": true,
