@@ -39,8 +39,10 @@ const LIFT_STEP_MAX := 0.6
 const STONE_UP_M := 1.3
 const STONE_RADIUS_M := 2.0
 const STONES_AT_M: Array[float] = [1.4, 5.0]
-# A machine that is rammed so high over the plate lands while it is bowled over.
-const FALL_FROM_M := 8.0
+# A machine that is rammed so high over the plate lands while it is bowled over, or stands again long before it lands.
+const FALLS_M: Array[float] = [8.0, 30.0]
+# In the air there is nothing to roll over, so it stays about where its body is.
+const FALL_LIFT_MAX := 1.1
 const RAMMED_FROM := 12
 const PLATE_UP_M := 60.0
 const PLATE_GAP_M := 20.0
@@ -103,10 +105,11 @@ func _run() -> void:
 				stones.free()
 				_t.check("%s rides over stones when it is rammed on %.0f degrees, %d Hz" % [kind, tilt, hz],
 					over.tipped > 20.0 and over.step <= LIFT_STEP_MAX, "tipped %.0f degrees; lifted %.2f m in one step" % [over.tipped, over.step])
-				var fell := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]), hz, false, FALL_FROM_M)
-				_t.check("%s lands on the ground, not in it, %.0f degrees, %d Hz" % [kind, tilt, hz],
-					fell.tipped > 20.0 and fell.landed == RAMMED_FROM and fell.sink <= RAMMED_SINK_MAX,
-					"tipped %.0f degrees, sinks %.2f m, %d landed" % [fell.tipped, fell.sink, fell.landed])
+				for from_m: float in FALLS_M:
+					var fell := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]), hz, false, from_m)
+					_t.check("%s falls %.0f m with its body and lands on the ground, not in it, %.0f degrees, %d Hz" % [kind, from_m, tilt, hz],
+						fell.tipped > 20.0 and fell.landed == RAMMED_FROM and fell.sink <= RAMMED_SINK_MAX and fell.lift <= FALL_LIFT_MAX,
+						"tipped %.0f degrees, sinks %.2f m, lifted %.2f m, %d landed" % [fell.tipped, fell.sink, fell.lift, fell.landed])
 				for hard in [1.0, 2.0]:
 					var force: float = float(EventKinds.impact("ram")["knock"]) * hard
 					var got := await _rammed(kind, plate, force, hz)
@@ -249,9 +252,9 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 		# A machine that hangs is never lifted.
 		crew[i].hangs = T.plant_active("--plant-no-rock")
 		lifted.append(crew[i].machine.lifted())
-	var got := {"sink": 0.0, "tipped": 0.0, "step": 0.0, "sides": [], "landed": 0}
+	var got := {"sink": 0.0, "tipped": 0.0, "lift": 0.0, "step": 0.0, "sides": [], "landed": 0}
 	var floor_up := plate.global_basis.y
-	for i in hz * 3 / 2:
+	for i in (hz * 2 if from_m > 0.0 else hz * 3 / 2):
 		await physics_frame
 		if again and i == hz / 4:
 			for k in RAMMED_FROM:
@@ -261,6 +264,7 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 			var shift: Vector3 = crew[k].machine.lifted()
 			got.step = maxf(got.step, shift.distance_to(lifted[k]) * hz / 90.0)
 			lifted[k] = shift
+			got.lift = maxf(got.lift, shift.length())
 			if crew[k].is_on_floor() and i > 2:
 				down[k] = true
 			var tip := rad_to_deg(pivot.global_basis.y.angle_to(Vector3.UP))

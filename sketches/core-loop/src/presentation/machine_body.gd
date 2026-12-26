@@ -1017,9 +1017,16 @@ func _rock_lift(delta: float) -> float:
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
-	var goal := stands_on if upright else _ground_below(stands_on).lerp(stands_on, digs)
+	var stands: bool = enemy.is_on_floor()
+	var goal := stands_on
+	if not (upright and stands):
+		goal = _ground_below(stands_on if stands else Vector3(_rolls_on.x, -GROUND_SEEK_M / enemy.scale.y, _rolls_on.z))
+		if stands:
+			goal = goal.lerp(stands_on, digs)
 	var turn := Vector2(_rolls_on.x, _rolls_on.z).move_toward(Vector2(goal.x, goal.z), GROUND_TURN * delta)
-	_rolls_on = Vector3(turn.x, move_toward(_rolls_on.y, goal.y, GROUND_RISE * delta), turn.y)
+	# A machine never falls past the ground it remembers: that goes down as fast as the machine, down to the real one.
+	var falls := maxf(0.0, -went.y) / enemy.scale.y if goal.y < _rolls_on.y else 0.0
+	_rolls_on = Vector3(turn.x, move_toward(_rolls_on.y, goal.y, GROUND_RISE * delta + falls), turn.y)
 	var seat := transform * Transform3D(Basis.IDENTITY, _seat)
 	var lift := maxf(0.0, _deep_under(pivot.transform * seat, _rolls_on) - (_deep_under(seat, stands_on) * digs if digs > 0.0 else 0.0))
 	_lift = move_toward(_lift, lift, (LIFT_UP if lift > _lift else LIFT_DOWN) * delta)
