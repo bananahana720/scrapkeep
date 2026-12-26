@@ -9,7 +9,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const FALLS := [3.0, 10.0, 25.0]
-const FLAT := [15.0, 25.0]
+# The last is what the river at the Flume's end can give. Jolt's own limit let no body turn faster than a ball rolls at 47 m/s.
+const FLAT := [15.0, 25.0, 67.0]
 const HZ := [60, 90, 120]
 const KEEPS := 0.9
 const LOOK_S := 0.5
