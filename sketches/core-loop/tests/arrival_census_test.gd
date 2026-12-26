@@ -336,8 +336,29 @@ func _parent() -> void:
 	t.check("bot runs measured first warnings", rows.filter(func(r): return r["case"] in ["skipper", "camper"] and r.warnings > 0).size() == 8)
 	var complete := t.failures == 0 and rows.size() == jobs.size()
 	complete = complete and bot_stages.get("skipper", 0) == 2 and bot_stages.get("camper", 0) == 2
-	print("RECEIPT " + JSON.stringify(_receipt(rows, complete)))
+	var receipt := _receipt(rows, complete)
+	print("RECEIPT " + JSON.stringify(receipt))
+	_read_receipt(receipt)
 	quit(t.verdict())
+
+
+# What the rides showed, so that a green census means the promise and not only that the rides ended.
+func _read_receipt(receipt: Dictionary) -> void:
+	var popped := PackedStringArray()
+	var late := PackedStringArray()
+	var open := PackedStringArray()
+	for row: Dictionary in receipt.runs:
+		var label := "%s seed %d" % [row["case"], int(row.seed)]
+		if int(row.pop_ins) > 0:
+			popped.append("%s: %d" % [label, int(row.pop_ins)])
+		if row.seen_before_warning_s == null or row.seen_before_warning_s + 0.000001 < Chaser.WINDUP:
+			late.append("%s: %d early, shortest %s s" % [label, int(row.early_warnings), row.seen_before_warning_s])
+		if not row.crew_coverage_complete:
+			open.append("%s: %s, %d of %d seen, %d only briefly" % [label, row.ending, int(row.seen), int(row.crews), int(row.short_unwarned)])
+	t.check("no machine popped in on any ride", receipt.pop_ins == 0, ", ".join(popped))
+	t.check("every machine was in view long enough before its first warning", late.is_empty() and not receipt.runs.is_empty(), "; ".join(late))
+	t.check("the receipt covers every machine of every ride", receipt.coverage_complete, "; ".join(open))
+	t.check("the receipt passes", receipt.pass)
 
 
 func _receipt(rows: Array, complete: bool) -> Dictionary:
