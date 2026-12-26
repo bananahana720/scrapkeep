@@ -8,7 +8,7 @@ extends "res://tests/support/stay_rig.gd"
 # machine beside the way strikes nobody and no new crew comes. Lamps the ball passes between pay and take no speed from
 # it, lamps it comes to too late do not pay. From the top of the throw the first lamp calls, and no sign of anything else
 # is up until the end. Then the ground sinks, the ride is closed and all is as before.
-# --hz=60 or 120 runs it at another rate, --only=ground, home, late, each or continue only that part.
+# --hz=60 or 120 runs it at another rate, --only=ground, home, back, late, each or continue only that part.
 
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const RideLamp := preload("res://src/world/ride_lamp.gd")
@@ -48,6 +48,9 @@ func _run() -> void:
 		await _rises_into_nobody(ride)
 	if _plays("home"):
 		await _home(await _thrown(0.0))
+	if _plays("back"):
+		for speed: float in [0.0, 25.0]:
+			await _looks_back(speed)
 	if _plays("late"):
 		await _late(await _thrown(25.0))
 	if _plays("each"):
@@ -163,6 +166,49 @@ func _trucks(ride) -> Array:
 	for view: MeshInstance3D in g.ctx.destructibles.find_children("*", "MeshInstance3D", true, false):
 		bright += int(view.material_override is ShaderMaterial and view.material_override.shader == RideLook.TRUCK_SHADER)
 	return [range(burst.at.size()).filter(func(k: int) -> bool: return g.ctx.destructibles.body_of("%s_%d" % [burst.id, k]) != null).size(), bright]
+
+
+# During the whole throw the player looks back at where the trucks will stand. None may appear before their eyes, and all
+# are there long before the ball comes.
+func _looks_back(speed: float) -> void:
+	await _enter(PIT, false)
+	var ride = g.world.home_ride()
+	g.flow.unseal()
+	await physics_frame
+	var burst: Dictionary = ride.row_of("park_pit").burst
+	var spot := Vector3(burst.at[1].x, g.ctx.terrain.height(burst.at[1].x, burst.at[1].y) + burst.size.y * 0.5, burst.at[1].y)
+	var lift: Vector3 = ride.lift_at()
+	g.player.source.hold = {}
+	g.player.reset_to(lift + Vector3.UP * 1.5, Vector3(0.0, 0.0, -speed))
+	if speed > 0.0:
+		g.events.slammed.emit(lift, 1.0, 1.0)
+	var before := 0
+	var popped := []
+	var framed := 0
+	var came := []
+	for i in int((FLIGHT_S + 6.0) * _hz()):
+		var ball: Vector3 = g.player.shown_position()
+		g.camera.snap(Vector3(spot.x - ball.x, 0.0, spot.z - ball.z).normalized())
+		if ride.rolling():
+			g.player.source.hold = {"move": Vector2(0, -1)}
+		await physics_frame
+		framed += int(g.camera.cam.is_position_in_frustum(spot))
+		var now: int = _trucks(ride)[0]
+		if now > before:
+			came.append("%.1f s, ball %.0f m away" % [float(i) / _hz(), ball.distance_to(spot)])
+			var at: Vector2 = burst.at[now - 1]
+			var top := Vector3(at.x, g.ctx.terrain.height(at.x, at.y) + burst.size.y - 0.5, at.y)
+			for rise: float in [0.0, 2.0, 4.0]:
+				var ray := PhysicsRayQueryParameters3D.create(g.camera.cam.global_position, top - Vector3.UP * rise, 1)
+				ray.exclude = range(burst.at.size()).map(func(k: int): return g.ctx.destructibles.body_of("%s_%d" % [burst.id, k])).filter(func(body) -> bool: return body != null).map(func(body) -> RID: return body.get_rid())
+				if g.camera.cam.is_position_in_frustum(ray.to) and g.camera.cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+					popped.append(now)
+			before = now
+		if before == burst.at.size():
+			break
+	print("home ride: looking back at %.0f m/s the trucks came at %s" % [speed, came])
+	t.check("%.0f m/s, looking back: no truck appears before the player's eyes" % speed, popped.is_empty() and framed > _hz(), "%s, their place in the picture %.1f s" % [popped, float(framed) / _hz()])
+	t.eq("%.0f m/s, looking back: all the trucks still come" % speed, before, burst.at.size())
 
 
 # A ball at rest where the ramp at the second bench rises.

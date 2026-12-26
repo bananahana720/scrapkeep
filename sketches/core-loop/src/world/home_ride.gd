@@ -20,8 +20,8 @@ extends Node3D
 #   kicks     where the ramps end, each at the edge of a bench
 #   road      x, z of the way from the end of the bank to where it is over
 #   lamps     at; wide: how far to each side a pole stands; on_wall: it stands on the bank
-#   burst     the big things at the end, side by side across the way. They come while the ball flies, far behind its
-#             back. Before that they would stand in the way to the Warden
+#   burst     the big things at the end, side by side across the way. They come while the ball flies, far off and out of
+#             the player's sight. Before that they would stand in the way to the Warden
 #   dark_mps  how fast the lamps go out, after head_s from the landing
 #   calm_s    how long it is quiet after the last lamp before the find is paid
 #   crew      at: the lamp that calls it, stand: where, kinds: who
@@ -80,6 +80,8 @@ const RISE_AFTER_S := 0.5
 const DUST_M := 13.0
 # The ball is this far away when the big things at the end are put there.
 const BURST_FAR_M := 120.0
+# Whoever looks at their place all the time gets them when the ball passes this lamp, up on the bank: from there they are small.
+const BURST_LAST_LAMP := 1
 
 # Under this name the park remembers that the ride was taken.
 const TAKEN := "home_ride"
@@ -191,16 +193,35 @@ func _dust(places: Array[Vector3]) -> void:
 		_ctx.root.world.steam_cloud(_ground(Vector2(at.x, at.z)), DUST_M)
 
 
-# One at a time. They give way to any ball from the start.
+# One at a time, and only where nobody sees it appear. They give way to any ball from the start.
 func _bring_burst(ball: Vector3) -> void:
 	var burst: Dictionary = _row.burst
 	if not _cleared or _bursts >= burst.at.size() or Vector2(ball.x, ball.z).distance_to(burst.at[_bursts]) < BURST_FAR_M:
 		return
+	var at: Vector3 = _ground(burst.at[_bursts]) + Vector3.UP * burst.size.y * 0.5
+	var late := _rolling and _road.project(Vector2(ball.x, ball.z)).x > _lamps[BURST_LAST_LAMP].along_m
+	if not late and _seen(at, burst.size):
+		return
 	var id := "%s_%d" % [burst.id, _bursts]
 	_ctx.destructibles.add_piece({"id": id, "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
-		"at": _ground(burst.at[_bursts]) + Vector3.UP * burst.size.y * 0.5, "model": burst.model, "finish": burst.finish})
+		"at": at, "model": burst.model, "finish": burst.finish})
 	_ctx.destructibles.loosen(id, true)
 	_bursts += 1
+
+
+# Would something of this size be in the picture there, with nothing solid before it?
+func _seen(at: Vector3, size: Vector3) -> bool:
+	var eye := get_viewport().get_camera_3d()
+	if eye == null:
+		return false
+	var reach := size.length() * 0.5
+	if eye.get_frustum().any(func(side: Plane) -> bool: return side.distance_to(at) > reach):
+		return false
+	var space := get_world_3d().direct_space_state
+	var aside := eye.global_basis.x * maxf(size.x, size.z) * 0.5
+	var up := Vector3.UP * size.y * 0.5
+	return [at, at + up, at + up + aside, at + up - aside, at + aside, at - aside].any(func(point: Vector3) -> bool:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(eye.global_position, point, 1)).is_empty())
 
 
 func _hang(row: Dictionary, i: int) -> RideLamp:
