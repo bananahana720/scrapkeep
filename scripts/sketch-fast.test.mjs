@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -61,6 +70,7 @@ import {
   knownFailingOverdueGate,
   parksNamed,
   buildIndex,
+  seedImport,
 } from "./sketch-fast.mjs";
 import {
   IMPORT_TRIES,
@@ -2087,4 +2097,27 @@ test("a changed model runs the test that compares it with its solid shape", () =
   for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
     assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
   assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
+});
+
+test("the base starts from the head's import, and an import it already has is left alone", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "seed-import-"));
+  try {
+    const [head, base] = ["head", "base"].map((name) => path.join(dir, name));
+    mkdirSync(path.join(head, ".godot", "imported"), { recursive: true });
+    mkdirSync(base);
+    writeFileSync(path.join(head, ".godot", "imported", "a.ctex"), "head");
+    writeFileSync(path.join(head, ".godot", "global_script_class_cache.cfg"), "head");
+    assert.equal(await seedImport(head, base), true);
+    const copy = path.join(base, ".godot", "imported", "a.ctex");
+    assert.equal(readFileSync(copy, "utf8"), "head");
+    assert.equal(existsSync(path.join(base, ".godot", "global_script_class_cache.cfg")), false);
+    writeFileSync(copy, "base");
+    assert.equal(readFileSync(path.join(head, ".godot", "imported", "a.ctex"), "utf8"), "head");
+    assert.equal(await seedImport(head, base), false);
+    assert.equal(readFileSync(copy, "utf8"), "base");
+    assert.equal(await seedImport(base, path.join(dir, "nowhere", "x")), true);
+    assert.equal(existsSync(path.join(dir, "nowhere", "x", ".godot", "imported", "a.ctex")), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

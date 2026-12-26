@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
+  constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -8,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { cp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -1444,6 +1446,22 @@ export function usableBaseRun(rerun, baseRun) {
   return baseRun;
 }
 
+// The base differs from the head in few files. Godot compares the md5 of each source, so it only redoes those. Only the
+// packed results are shared: the class list and the other caches of .godot belong to one commit.
+export async function seedImport(from, to, log = () => {}) {
+  const source = path.join(from, ".godot", "imported");
+  const target = path.join(to, ".godot", "imported");
+  if (!existsSync(source) || existsSync(target)) return false;
+  try {
+    await cp(source, target, { recursive: true, mode: constants.COPYFILE_FICLONE });
+    return true;
+  } catch (error) {
+    rmSync(target, { recursive: true, force: true });
+    log(`  the base starts its import from nothing (${error.message})`);
+    return false;
+  }
+}
+
 function importForFast(sketchDir, name, timeoutMs, log) {
   return importWithRetry(
     name,
@@ -2151,6 +2169,7 @@ async function main() {
     if (cancel.cancelled || shouldStop()) return null;
     baseImport ??= inLane(async () => {
       if (shouldStop()) return false;
+      await seedImport(sketchDir, baseSketch, log);
       const imported = await importForFast(baseSketch, `${SKETCH} (base)`, 600_000, log);
       return imported.ok;
     });

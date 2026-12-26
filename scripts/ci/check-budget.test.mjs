@@ -21,7 +21,12 @@ test("parseBudgetArgs parses label, budget and command", () => {
     "run",
     "sketch:lint",
   ]);
-  assert.deepEqual(parsed, { label: "lint", budgetS: 5, command: ["npm", "run", "sketch:lint"] });
+  assert.deepEqual(parsed, {
+    label: "lint",
+    budgetS: 5,
+    hardS: 5,
+    command: ["npm", "run", "sketch:lint"],
+  });
 });
 
 test("parseBudgetArgs rejects missing separator, empty/missing values or command", () => {
@@ -65,6 +70,19 @@ test("evaluateBudget handles pass, over-budget millisecond boundary, signal and 
   assert.equal(killed.ok, false);
   assert.equal(killed.status, "FAIL");
   assert.equal(killed.signal, "SIGTERM");
+});
+
+test("between budget and hard limit a check is slow but green, past the hard limit it is red", () => {
+  const at = (elapsedMs, exitCode = 0) =>
+    evaluateBudget({ label: "lint", budgetS: 5, hardS: 20, elapsedMs, exitCode, signal: null });
+  assert.deepEqual([at(6900).ok, at(6900).status], [true, "SLOW"]);
+  assert.deepEqual([at(20_001).ok, at(20_001).status], [false, "OVER_BUDGET"]);
+  assert.deepEqual([at(6900, 1).ok, at(6900, 1).status], [false, "FAIL"]);
+  assert.match(formatSummaryRow(at(6900)), /SLOW/);
+  assert.throws(
+    () => parseBudgetArgs(["--label", "x", "--budget", "5", "--hard", "4", "--", "true"]),
+    /--hard/,
+  );
 });
 
 test("runWithBudget handles over-budget, child exit code, spawn error and summary output", () => {

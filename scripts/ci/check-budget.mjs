@@ -7,6 +7,7 @@ import { isMain } from "../lib/cli.mjs";
 export function parseBudgetArgs(argv) {
   let label = null;
   let budgetS = null;
+  let hardS = null;
   const sep = argv.indexOf("--");
   if (sep < 0) {
     throw new Error("usage: check-budget.mjs --label <name> --budget <seconds> -- <cmd> [args...]");
@@ -22,6 +23,9 @@ export function parseBudgetArgs(argv) {
     } else if (arg === "--budget") {
       if (i + 1 >= head.length) throw new Error("--budget requires a value");
       budgetS = Number(head[++i]);
+    } else if (arg === "--hard") {
+      if (i + 1 >= head.length) throw new Error("--hard requires a value");
+      hardS = Number(head[++i]);
     } else {
       throw new Error(`unknown argument: ${arg}`);
     }
@@ -30,15 +34,28 @@ export function parseBudgetArgs(argv) {
   if (!Number.isFinite(budgetS) || budgetS <= 0) {
     throw new Error("--budget must be a positive number of seconds");
   }
-  return { label, budgetS, command };
+  hardS ??= budgetS;
+  if (!Number.isFinite(hardS) || hardS < budgetS) {
+    throw new Error("--hard must be a number of seconds at or above --budget");
+  }
+  return { label, budgetS, hardS, command };
 }
 
-export function evaluateBudget({ label, budgetS, elapsedMs, exitCode, signal }) {
+export function evaluateBudget({
+  label,
+  budgetS,
+  hardS = budgetS,
+  elapsedMs,
+  exitCode,
+  signal,
+}) {
   const exactS = elapsedMs / 1000;
   const childOk = exitCode === 0 && !signal;
   const overBudget = exactS > budgetS;
-  const status = !childOk ? "FAIL" : overBudget ? "OVER_BUDGET" : "PASS";
-  const ok = childOk && !overBudget;
+  // Between budget and hard limit the check is reported as slow and stays green: GitHub's machines differ by half in speed.
+  const overHard = exactS > hardS;
+  const status = !childOk ? "FAIL" : overHard ? "OVER_BUDGET" : overBudget ? "SLOW" : "PASS";
+  const ok = childOk && !overHard;
   const elapsedDisplay =
     overBudget && exactS.toFixed(2) === budgetS.toFixed(2) ? exactS.toFixed(3) : exactS.toFixed(2);
   return {
@@ -55,7 +72,7 @@ export function evaluateBudget({ label, budgetS, elapsedMs, exitCode, signal }) 
 }
 
 export function formatSummaryRow(result) {
-  const icon = result.ok ? "PASS" : result.status;
+  const icon = result.status;
   return `| ${result.label} | ${result.elapsedDisplay}s | ${result.budgetS}s | ${icon} |\n`;
 }
 
@@ -69,7 +86,7 @@ export function runWithBudget(
     errLog = console.error,
   } = {},
 ) {
-  const { label, budgetS, command } = parseBudgetArgs(argv);
+  const { label, budgetS, hardS, command } = parseBudgetArgs(argv);
   const started = now();
   const child = spawn(command[0], command.slice(1), { stdio: "inherit" });
   const elapsedMs = Math.max(0, now() - started);
@@ -80,6 +97,7 @@ export function runWithBudget(
   const result = evaluateBudget({
     label,
     budgetS,
+    hardS,
     elapsedMs,
     exitCode: child.status,
     signal: child.signal,
