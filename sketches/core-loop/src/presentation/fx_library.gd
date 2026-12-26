@@ -26,10 +26,11 @@ const SPECS := {
 		"size": Vector3(0.17, 0.17, 0.8), "colour": "row", "attach": "world", "blend": "mix", "shape": "point", "align": true},
 	"crit_halo": {"pool": 2, "max": 24, "life": 0.4, "speed": [9.0, 19.0], "spread": 180.0, "gravity": -12.0,
 		"size": Vector3(0.3, 0.3, 1.1), "colour": "row", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 2.5},
-	"slam_ring": {"pool": 2, "max": 48, "life": 0.42, "speed": [0.0, 0.0], "radial": [11.0, 12.0], "spread": 0.0, "gravity": 0.0,
-		"size": 0.5, "colour": "row", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.6},
-	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [2.0, 5.5], "spread": 70.0, "gravity": 1.0,
-		"size": 0.7, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
+	# One pressure ring on the first card, grit on the others. The grit hops less than half a metre.
+	"slam_ring": {"pool": 2, "max": 48, "life": 0.42, "speed": [0.8, 2.6], "radial": [4.0, 12.0], "spread": 0.0, "gravity": -9.0,
+		"size": 0.2, "colour": "SAND", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 0.6, "look": "front"},
+	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [1.2, 3.6], "radial": [1.4, 4.0], "spread": 70.0, "gravity": 0.6, "tail": 0.6,
+		"size": 0.55, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
 	"latch_ring": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
 		"size": 0.42, "colour": "row", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2, "glow": 1.5},
 	"latch_halo": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
@@ -84,13 +85,14 @@ const SPECS := {
 
 # Per-spec visual style passed via instance uniform `fx_style` so specs share one GPU shader/material per look
 # while cleanly separating Fleet dieselpunk (1.0), Old Works ancient ceramic/arc (2.0), Dig basalt (2.0 on puff),
-# and Highdraft airy slate (3.0 on puff).
+# Highdraft airy slate (3.0 on puff) and a blow's own dust (4.0 on puff).
 const SPEC_STYLE := {
 	"steam_puff": 1.0,
 	"steam_jet": 1.0,
 	"cache_wisp": 2.0,
 	"dig_dust": 2.0,
 	"net_dust": 3.0,
+	"slam_dust": 4.0,
 	"brass_spark": 1.0,
 	"steel_spark": 1.0,
 	"cache_ember": 1.0,
@@ -133,7 +135,7 @@ instance uniform float near_left = 0.0;
 # A fast ball leaves its streaks standing in the air and the eye flies through them. A streak this near the eye would be a
 # flat fan across the picture, so it shrinks to nothing on the way in.
 const LENS_SHRINK := Vector2(3.0, 8.0)
-const _BILLBOARD := """
+const _FACING := """
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	v_life = INSTANCE_CUSTOM.y;
@@ -145,79 +147,109 @@ void vertex() {
 	float k = length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * facing * mat4(vec4(k, 0.0, 0.0, 0.0), vec4(0.0, k, 0.0, 0.0), vec4(0.0, 0.0, k, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+"""
+const _BILLBOARD := _FACING + "}\n"
+# Smoke thins over a quarter of its width before a floor or wall, so a big cloud does it over more metres than a small one.
+# Fresh dust starts at the wall itself, so there it thins over much less.
+const _PUFF_VERTEX := "varying flat float v_soft;\nvarying flat vec2 v_light;" + _FACING + """	v_soft = abs(VERTEX.x) * k * mix(0.06, 0.5, smoothstep(0.12, 0.35, INSTANCE_CUSTOM.y));
+	// The card is turned by its own angle. The light is turned back by it, so the dark side is always below.
+	v_light = vec2(-0.53 * c - 0.85 * s, 0.85 * c - 0.53 * s);
+}
+"""
+# The first card is the ring: it lies on the ground round the blow, as wide as its age says. It is drawn a little
+# nearer to the eye, at the same size, so uneven ground does not cut it. Every other card is a chip of grit.
+const _FRONT_VERTEX := "// The ring lasts this share of its life and runs this many metres from the middle.\nconst float RING_GONE = 0.62;\nconst float RING_M = 4.2;\n// The middle of the blow: a particle knows only its own place.\ninstance uniform vec3 middle = vec3(0.0);\n// Which way the ground faces there.\ninstance uniform vec3 ground = vec3(0.0, 1.0, 0.0);\n// The share of the chips that fly.\ninstance uniform float grit = 1.0;\nvarying flat float v_ring;" + _FACING + """	v_ring = INSTANCE_ID == 0 ? 1.0 : 0.0;
+	if (v_ring > 0.5) {
+		float open = 1.0 - pow(1.0 - clamp(v_life / RING_GONE, 0.0, 1.0), 2.5);
+		vec2 flat_at = sign(VERTEX.xy) * mix(0.9, RING_M, open);
+		vec3 on = vec3(flat_at.x, 0.05 - (ground.x * flat_at.x + ground.z * flat_at.y) / ground.y, flat_at.y);
+		vec3 lies = (VIEW_MATRIX * vec4(middle + on, 1.0)).xyz;
+		MODELVIEW_MATRIX = mat4(1.0);
+		VERTEX = lies * (1.0 - min(0.4, 0.5 / max(0.01, length(lies))));
+	} else if (v_seed > grit) {
+		VERTEX = vec3(0.0);
+	}
 }
 """
 const _LOOKS := {
-	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "billboard", """
+	"front": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "front", """
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	vec3 base = tint.rgb * COLOR.rgb;
+	if (v_ring > 0.5) {
+		float r = length(p);
+		float aa = max(fwidth(r), 0.003);
+		float age = clamp(v_life / RING_GONE, 0.0, 1.0);
+		float lip = mix(0.075, 0.03, age);
+		float wake = mix(0.22, 0.10, age);
+		// Hard outside, a pale lip, and a short drag of dust behind it that is darker than sand.
+		float front = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+		float on_lip = smoothstep(1.0 - lip - aa, 1.0 - lip, r);
+		float drag = smoothstep(1.0 - lip - wake, 1.0 - lip, r);
+		ALBEDO = mix(base * vec3(0.30, 0.24, 0.20), mix(base, vec3(0.93, 0.86, 0.70), 0.7), on_lip);
+		ALPHA = front * mix(drag * drag * 0.5, 0.92, on_lip) * (1.0 - smoothstep(0.45, 1.0, age));
+	} else {
+		// A broken chip: a lit face above, a dark one below.
+		vec2 q = vec2(p.x + p.y * (v_seed - 0.5), p.y * (1.15 + v_seed * 0.7));
+		float edge = max(abs(q.x) * 0.85 + abs(q.y) * 0.55, abs(q.y) + q.x * 0.22);
+		float aa = max(fwidth(edge), 0.02);
+		ALBEDO = mix(base * vec3(0.20, 0.155, 0.13), base * (0.8 + 0.3 * v_seed), step(p.y, 0.25 * p.x - 0.05));
+		ALPHA = 1.0 - smoothstep(0.86 - aa, 0.86, edge);
+	}
+	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
+}
+"""],
+	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "puff", """
 uniform vec2 lens_fade = vec2(1.5, 4.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
-uniform float erosion_cutoff = 0.14;
-uniform float erosion_rim = 0.18;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+// The atlas is a web of sharp cells. Blurred this far, only slow light and dark is left of it.
+const float SOFT_LOD = 4.0;
 void fragment() {
-	vec2 uv_p = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
-	vec2 p = vec2(uv_p.x * 2.0 - 1.0, 1.0 - uv_p.y * 2.0);
+	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
+	float age = clamp(v_life, 0.0, 1.0);
+	vec3 slow = textureLod(erosion_mask, UV * 0.44 + vec2(v_seed * 7.3, v_seed * 3.7 - age * 0.06), SOFT_LOD).rgb - 0.5;
+	// Lumps push the edge in and out and leave the middle whole. Nothing is cut: the puff thins outward and with age.
 	float r = length(p);
-	float rad_lobe = texture(radial_mask, uv_p).r;
-	float tile_noise = texture(erosion_mask, uv_p * 0.85 + vec2(v_seed * 0.73, v_seed * 0.37)).r;
-	float field = rad_lobe * (0.58 + 0.42 * tile_noise) * (1.0 - smoothstep(0.68, 0.98, r));
-	float aa = max(fwidth(field), 0.015);
-	float thresh = erosion_cutoff > 0.001
-		? mix(erosion_cutoff, 0.90, pow(clamp(v_life, 0.0, 1.0), 1.35))
-		: 0.18;
-	if (field < thresh) {
-		discard;
-	}
-	float band = field - thresh;
-	float rim_w = max(erosion_rim, 0.04);
-	// Stepped 3-band gouache cel lighting from upper-left key light.
-	float ndl = dot(normalize(vec3(p * 0.85, sqrt(max(0.04, 1.0 - min(r * r, 0.96))))), normalize(vec3(-0.45, 0.72, 0.52)));
-	float hi_band = smoothstep(0.32 - aa, 0.42 + aa, ndl);
-	float sh_band = 1.0 - smoothstep(-0.22 - aa, -0.08 + aa, ndl);
+	r += (slow.r * 0.9 + slow.g * 0.45) * smoothstep(0.1, 0.6, r);
+	// Soot is dark and hides more than its size, so it stays smaller than steam.
+	float reach = fx_style > 1.5 && fx_style < 2.5 ? 0.0 : (fx_style > 0.5 && fx_style < 1.5 ? 0.09 : mix(0.06, 0.04, smoothstep(0.12, 0.3, age)));
+	float body = (1.0 - smoothstep(0.30 + reach, 0.75 + reach, r)) * (1.0 - smoothstep(0.72, 1.0, length(p)));
+	// Thickest while the blow is fresh.
+	float thin = (1.0 - smoothstep(0.08, 0.78, age)) * (fx_style < 0.5 ? mix(1.12, 0.78, smoothstep(0.15, 0.45, age)) : 1.0);
+	float light = 0.47 + 0.68 * dot(p, v_light) + slow.g * 0.6 + slow.b * 0.3;
+	float lit = smoothstep(0.05, 0.80, light);
 	vec3 base = tint.rgb * COLOR.rgb;
 	vec3 col_hi = mix(base * 1.15, vec3(0.86, 0.80, 0.66), 0.42);
-	vec3 col_mid = base * 0.82;
-	vec3 col_sh = base * vec3(0.40, 0.35, 0.36);
-	vec3 edge_ink = vec3(0.015, 0.013, 0.011);
-	if (fx_style > 2.5) {
-		// Highdraft airy net dust: true-linear #E3E1CD ivory highlight, #ABC1C8 sky shadow, bold #3A444B slate ink.
+	vec3 col_sh = base * vec3(0.25, 0.195, 0.165);
+	if (fx_style > 3.5) {
+		// A blow's dust: pale on top and dark at the foot, so it stands off pale sand and dark rock alike. It is
+		// thinner than fresh dust but keeps that for most of its life.
+		thin = 0.86 * (1.0 - smoothstep(0.42, 0.92, age));
+		lit = smoothstep(0.22, 0.66, light);
+		col_hi = mix(base * 1.25, vec3(0.90, 0.82, 0.66), 0.5);
+		col_sh = base * vec3(0.20, 0.155, 0.13);
+	} else if (fx_style > 2.5) {
+		// Highdraft: ivory light, sky shadow.
 		col_hi = mix(base, vec3(0.768, 0.753, 0.610), 0.72);
-		col_mid = mix(base * 0.82, vec3(0.560, 0.640, 0.620), 0.60);
 		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
-		edge_ink = vec3(0.024, 0.035, 0.044);
 	} else if (fx_style > 1.5) {
-		// Dig volcanic basalt soot: true dark charcoal (#352B25/#4C372B) with warm rust (#9A5931) & molten under-glow!
-		col_hi = vec3(0.055, 0.035, 0.024);
-		col_mid = vec3(0.032, 0.020, 0.014);
-		col_sh = vec3(0.016, 0.011, 0.008);
-		float under_lit = smoothstep(0.22, -0.55, p.y) * (1.0 - smoothstep(0.0, 0.82, v_life));
-		float ember_rim = (1.0 - smoothstep(0.0, 0.74, v_life)) * smoothstep(rim_w * 0.45, rim_w * 1.10, band) * (1.0 - smoothstep(rim_w * 1.10, rim_w * 2.10, band));
-		col_mid = mix(col_mid, vec3(0.360, 0.115, 0.030), under_lit * 0.88);
-		col_mid = mix(col_mid, vec3(0.920, 0.310, 0.035), ember_rim * 0.82);
-		col_hi = mix(col_hi, vec3(0.480, 0.160, 0.040), under_lit * 0.62);
-		edge_ink = vec3(0.010, 0.007, 0.005);
+		// Dig: basalt soot, brown-grey. It has no glow of its own, for orange tells the player to hit. Its lit side stands off
+		// dark rock, its shaded one off sand.
+		lit = smoothstep(0.30, 0.68, light);
+		col_hi = vec3(0.230, 0.190, 0.155);
+		col_sh = vec3(0.009, 0.007, 0.006);
 	} else if (fx_style > 0.5) {
-		// Fleet pressurized steam & soot: warm parchment highlight, soot-taupe shadow, pitch-black oil flecks.
+		// Fleet: steam with soot in its shadow.
 		col_hi = mix(base * 1.05, vec3(0.78, 0.68, 0.48), 0.42);
-		col_sh = mix(base * 0.45, vec3(0.095, 0.075, 0.058), 0.58);
-		// Crisp #0E0E0C pitch-black oil & soot splatter flecks near outer dissolving rim.
-		float soot = step(0.58, texture(erosion_mask, uv_p * 2.8 + vec2(v_seed * 0.51, -v_seed * 0.63)).g) * (1.0 - hi_band * 0.65);
-		col_mid = mix(col_mid, vec3(0.012, 0.012, 0.010), soot * 0.78);
-		edge_ink = vec3(0.008, 0.008, 0.007);
+		col_sh = mix(base * 0.62, vec3(0.095, 0.075, 0.058), 0.3);
 	}
-	vec3 col = mix(col_mid, col_hi, hi_band);
-	col = mix(col, col_sh, sh_band * 0.86);
-	// Soft warm shadow rim instead of a heavy black cartoon outline so dust and smoke
-	// sit inside the sunlit 3D canyon instead of reading as pasted 2D stickers.
-	float ink_w = max(rim_w * 0.90, aa * 2.6);
-	float e_ink = 1.0 - smoothstep(ink_w * 0.35, ink_w, band);
-	col = mix(col, edge_ink, e_ink * 0.14);
-	ALBEDO = col;
-	float soft_edge = smoothstep(0.0, max(rim_w * 1.45, aa * 3.0), band);
-	float life_fade = smoothstep(1.0, 0.22, v_life);
-	float solid_a = soft_edge * smoothstep(0.0, 0.16, COLOR.a) * life_fade;
-	float base_a = clamp(tint.a, 0.48, 0.72);
-	ALPHA = clamp(base_a * solid_a, 0.0, 0.76) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	ALBEDO = mix(col_sh, col_hi, lit);
+	// It thins where it meets the floor or a wall.
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_texture, SCREEN_UV, 0.0).r, 1.0);
+	float room = VERTEX.z - behind.z / behind.w;
+	ALPHA = clamp(tint.a, 0.48, 0.72) * body * thin * smoothstep(0.0, 0.16, COLOR.a) * smoothstep(0.0, v_soft, room);
+	ALPHA *= smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
@@ -509,7 +541,7 @@ void vertex() {
 	NORMAL = turn * NORMAL;
 }
 """
-const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0, "star": 0.0}
+const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0, "star": 0.0, "front": 0.0}
 
 const _EROSION_ATLAS: Texture2D = preload(EROSION_ATLAS_PATH)
 const _RADIAL_MASKS: Texture2D = preload(RADIAL_MASKS_PATH)
@@ -636,7 +668,7 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 	ALPHA *= max(smoothstep(lens_fade.x, lens_fade.y, length(VERTEX)), near_left * off_ball);
 }
 """
-		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
+		var vertex: String = {"billboard": _BILLBOARD, "puff": _PUFF_VERTEX, "front": _FRONT_VERTEX, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
 		if lens and kind != "streak":
 			vertex = _NEAR_LEFT + vertex.replace("	float k = length(MODEL_MATRIX[0].xyz);\n", """	float k = length(MODEL_MATRIX[0].xyz);
 	float off = length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz);
@@ -655,10 +687,6 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 				mat.set_shader_parameter("lens_fade", LENS_FADE)
 				if atlas != null:
 					mat.set_shader_parameter("erosion_mask", atlas)
-				if rad != null:
-					mat.set_shader_parameter("radial_mask", rad)
-				mat.set_shader_parameter("erosion_cutoff", 0.14 if atlas != null else 0.0)
-				mat.set_shader_parameter("erosion_rim", 0.18)
 			"glow":
 				mat.set_shader_parameter("lens_fade", LENS_FADE)
 				if atlas != null:
@@ -777,6 +805,11 @@ static func _shard(size: Vector3) -> ArrayMesh:
 
 
 const BURST_POOL_CAP := 4
+# The ring of a slam asks for the ground this far round the blow and so far above and below it. Steeper than this is a wall.
+const GROUND_ROUND_M := 2.0
+const GROUND_LOOKS_M := 3.0
+const GROUND_FACES_UP := 0.5
+const GROUND_ROUGH_M := 0.5
 
 
 static func _process_material(id: String) -> ParticleProcessMaterial:
@@ -810,7 +843,7 @@ static func _process_material(id: String) -> ParticleProcessMaterial:
 		pm.emission_ring_height = 0.0
 	var fade := Curve.new()
 	fade.add_point(Vector2(0.0, 1.0))
-	var tail := 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
+	var tail: float = s["tail"] if s.has("tail") else 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
 	fade.add_point(Vector2(1.0, tail))
 	var fade_tex := CurveTexture.new()
 	fade_tex.curve = fade
@@ -889,10 +922,15 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 	if not p.visible:
 		p.visible = true
 	p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
+	if look(id) == "front":
+		# A share of the particles is drawn by lot, and the ring must not be the one left out.
+		p.set_instance_shader_parameter("grit", p.amount_ratio)
+		p.amount_ratio = 1.0
 	if toward.length() > 0.01 and spec(id).get("forward", false):
 		p.global_transform = Transform3D(Basis.looking_at(toward.normalized(), Vector3.UP), at)
 	else:
 		p.global_transform = Transform3D(Basis.IDENTITY, at)
+	place(p, at)
 	p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else colour(id, kind))
 	p.set_instance_shader_parameter("fx_style", style if style >= 0.0 else style_of(id))
 	if spec(id).get("lens", false) and look(id) != "streak":
@@ -900,6 +938,40 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 	set_heat(p, look(id))
 	p.restart()
 	p.emitting = true
+
+
+## Moves an effect that has just been fired, with the ring it may have.
+static func place(p: GPUParticles3D, at: Vector3) -> void:
+	p.global_position = at
+	if p.get_meta("fx_look", "") == "front":
+		p.set_instance_shader_parameter("middle", at)
+		p.set_instance_shader_parameter("ground", _ground_at(p, at))
+
+
+# Which way the ground round this place faces. Level where nothing is under it, or where it is as steep as a wall. Where one
+# side stands on a pipe or over a ledge, the flatter side counts.
+static func _ground_at(p: GPUParticles3D, at: Vector3) -> Vector3:
+	if not p.is_inside_tree():
+		return Vector3.UP
+	var space := p.get_world_3d().direct_space_state
+	var here := _floor_under(space, at)
+	if is_nan(here):
+		return Vector3.UP
+	var faces := Vector3.UP
+	for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		var on := _floor_under(space, at + side * GROUND_ROUND_M) - here
+		var off := here - _floor_under(space, at - side * GROUND_ROUND_M)
+		var rise := (on + off) * 0.5
+		if is_nan(rise) or absf(on - off) > GROUND_ROUGH_M:
+			rise = off if is_nan(on) or absf(off) < absf(on) else on
+		faces -= side * (0.0 if is_nan(rise) else rise / GROUND_ROUND_M)
+	faces = faces.normalized()
+	return faces if faces.y > GROUND_FACES_UP else Vector3.UP
+
+
+static func _floor_under(space: PhysicsDirectSpaceState3D, at: Vector3) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * GROUND_LOOKS_M, at + Vector3.DOWN * GROUND_LOOKS_M, 1))
+	return hit.position.y if not hit.is_empty() else NAN
 
 
 static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:

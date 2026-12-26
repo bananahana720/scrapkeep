@@ -1189,10 +1189,14 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 			_roll.press(_motion, strength)
 		return
 	# A mid-air harpoon smash has no ground plane.
-	glyph("slammed", at + Vector3.UP * 0.15, 1.0, radius, 0.35, player.state.contact_normal)
+	var normal: Vector3 = player.state.contact_normal
+	glyph("slammed", at + Vector3.UP * 0.15, 1.0, radius, 0.35, normal, "ring", Palette.SAND)
 	play_fx("slammed", at + Vector3.UP * 0.15)
 	if strength >= 0.65:
-		impact_shockwave(at + Vector3.UP * 0.2, 16.0 + strength * 18.0, player.state.contact_normal, Palette.AMBER, "slam_shockwave")
+		# The pressure ring is the shape of the blow. More of it is more dust and stone, not a star on top.
+		var share := clampf((strength - 0.65) / 0.35, 0.0, 1.0)
+		burst("dust", at + Vector3.UP * 0.2 + normal * 0.2, Palette.SANDSTONE, int(round(lerpf(8.0, 12.0, share))))
+		burst("debris", at + Vector3.UP * 0.2 + normal * 0.35, Palette.CHARCOAL, int(round(lerpf(7.0, 10.0, share))))
 
 
 func _on_mounted(at: Vector3, _banked: float) -> void:
