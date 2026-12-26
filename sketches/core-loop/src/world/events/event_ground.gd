@@ -513,6 +513,8 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 	bare.add_child(sides.body)
 	steps.append_array(sides.steps)
 	steps.append(func() -> void: roof["sides"] = sides.body)
+	# A game that quits, or a park let go, while a worker still reads for this lid waits for it: the engine aborts otherwise.
+	bare.tree_exiting.connect(settle_roof.bind(roof))
 	# Into the tree last: a body that stands in it is built anew for every shape it is given.
 	steps.append(func() -> void: owner.add_child(bare))
 	roof["steps"] = RoofSteps.run(owner, steps, bare)
