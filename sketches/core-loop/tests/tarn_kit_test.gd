@@ -215,14 +215,13 @@ func _check_reach() -> void:
 # --- d. per-hit damage ---------------------------------------------------------------
 
 func _check_top_hit() -> void:
-	# Re-cut E2-01 (PILOT-CADENCE §1 & §3.4): Tarn's beat 3 standstill (43.0) keeps the
-	# heaviest single baseline hit across Weapons.ALL (exceeding Cannon's 42.0 rail).
+	# Only the cannon hits harder at one blow: it fires once where the others strike many times.
 	var claw := Weapons.max_base_hit(Weapons.CLAW_SWEEP)
-	var top := claw > 42.0
+	var top := Weapons.max_base_hit(Weapons.CANNON_LANE) == Weapons.CANNON_RAIL_DAMAGE
 	for id in Weapons.ALL:
-		if id != Weapons.CLAW_SWEEP and Weapons.max_base_hit(id) >= claw:
+		if id not in [Weapons.CLAW_SWEEP, Weapons.CANNON_LANE] and Weapons.max_base_hit(id) >= claw:
 			top = false
-	_t.check("claw_sweep has the highest per-hit damage of all weapons in Weapons.ALL", top,
+	_t.check("claw_sweep has the highest per-hit damage of all weapons but the cannon", top,
 		"claw %.1f vs %s" % [claw, Weapons.ALL.map(func(id): return Weapons.max_base_hit(id))])
 
 

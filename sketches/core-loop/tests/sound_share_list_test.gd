@@ -65,7 +65,7 @@ const SHARED := {
 	"destructible_wood": {"count": 2, "why": "the player's own knock on wood: a thing in Camp and a plank sign"},
 	"destructible_timber": {"count": 3, "why": "timber giving way: a trestle cracked or wrecked and the chocks under a tank"},
 	"valve_womp_hiss": {"count": 3, "why": "pressure let out: a valve, a tank and a burning cinder"},
-	"destructible_steel": {"count": 3, "why": "heavy iron struck: a rail that falls beside the ball, an iron pig the ball hits and iron too heavy for it to move"},
+	"destructible_steel": {"count": 4, "why": "heavy iron struck: a rail that falls beside the ball, an iron pig the ball hits, iron too heavy for it to move and a rogue machine that gives up"},
 	"sluice_gush_roar": {"count": 2, "why": "a flood of liquid let go: the sluice and a dye vat"},
 	"ride_ledge_scuff": {"count": 2, "why": "the ball scraping along or into something that carries it: a ledge and a net"},
 	"chain_crash": {"count": 3, "why": "what hung on a chain comes down: the hoist's rope, the Mind's weight and a rake's load"},
