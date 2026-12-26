@@ -268,7 +268,6 @@ func _every_place() -> void:
 	var stays := 0
 	var bad: Array[String] = []
 	var through: Array[String] = []
-	var times := PackedFloat32Array()
 	for ring: float in [0.0, 8.0, 15.0]:
 		for i in 8 if ring > 0.0 else 1:
 			var struck: Vector3 = rig.global_position + Vector3(0, 6, ring).rotated(Vector3.UP, TAU * i / 8)
@@ -279,10 +278,8 @@ func _every_place() -> void:
 				lens.look_at_from_position(ball - looks * 9.0 + Vector3.UP * 3.0, ball)
 				tried += 1
 				rig.resting_places(struck, ball, flies)
-				var from := Time.get_ticks_usec()
 				var spots: PackedVector3Array = rig.resting_places(struck, ball, flies)
 				var goes := Wreck.way_down(space, lens, struck, ball, flies, spots, rig.floor_at)
-				times.append((Time.get_ticks_usec() - from) / 1000.0)
 				if goes.is_empty():
 					stays += 1
 					continue
@@ -292,8 +289,6 @@ func _every_place() -> void:
 					bad.append("%s from %s" % [goes.spot, struck])
 				if _touches(space, struck, goes):
 					through.append("%s to %s" % [struck, goes.spot])
-	times.sort()
-	print("CHOICE takes %.1f ms, one in ten over %.1f ms, at most %.1f ms" % [times[times.size() / 2], times[times.size() * 9 / 10], times[-1]])
 	t.check("there is a free place for him from everywhere", bad.is_empty() and tried > 300, "%d of %d: %s" % [bad.size(), tried, bad.slice(0, 3)])
 	t.check("he seldom has to fall where he is", stays <= tried * STAYS, "%d of %d" % [stays, tried])
 	t.check("he goes through nothing solid", through.is_empty(), "%d of %d: %s" % [through.size(), tried, through.slice(0, 3)])
