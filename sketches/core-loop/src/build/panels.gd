@@ -24,7 +24,7 @@ const ROWS := {
 	"rope_spool": {"name": "Rope Spool", "stat": "rope_range", "kind": "pct", "step": 0.05, "silhouette": "spool",
 		"sound": "panel_ratchet", "answers": ["range", "air"], "words": "Rope range", "noun": "spool", "plain": "Longer rope"},
 	"dunk_tank": {"name": "Dunk Tank", "stat": "dunk_store", "kind": "pct", "step": 0.06, "silhouette": "tank",
-		"sound": "panel_ratchet", "answers": [], "words": "Stored dunk damage", "noun": "tank", "plain": "Bigger dunk"},
+		"sound": "panel_ratchet", "answers": [], "words": "Stored dunk damage", "noun": "tank", "plain": "Harder hit after a slam"},
 	"ram_bumper": {"name": "Ram Bumper", "stat": "ram_force", "kind": "pct", "step": 0.05, "silhouette": "bumper",
 		"sound": "panel_ratchet", "answers": ["plating"], "words": "Ram force", "noun": "bumper", "plain": "Harder ram"},
 	"hull_tile": {"name": "Hull Tile", "stat": "max_hp_bonus", "kind": "hp", "step": 5.0, "silhouette": "tile",

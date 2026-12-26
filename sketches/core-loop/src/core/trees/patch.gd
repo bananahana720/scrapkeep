@@ -58,7 +58,7 @@ const LATE := [
 		"icon": "ab_patch_weapon", "tags": ["mounted", "ranged"], "knob": {"ult_beats": 2, "sentry": 5.0}},
 	{"id": "p_dead_bus", "name": "Dead Bus", "effect": "Eight pulses run down each wire", "key": "line",
 		"icon": "ab_patch_line", "tags": ["traps", "sustain"], "knob": {"ult_radius": 2.0, "splice_pulses": 4}},
-	{"id": "p_breach_tap", "name": "Breach Tap", "effect": "Planting hurls every machine in reach", "key": "movement",
+	{"id": "p_breach_tap", "name": "Breach Tap", "effect": "Grabbing a wall hurls every machine near", "key": "movement",
 		"icon": "ab_patch_line", "tags": ["mounted", "close"], "knob": {"ult_encore": true, "plant_all": true, "plant_repel": 2.0}},
 ]
 
