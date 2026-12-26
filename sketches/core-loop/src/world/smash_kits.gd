@@ -3,6 +3,7 @@ extends RefCounted
 ## size, how hard it is and what is left of it; the row gives only its id, place and heading.
 
 const LoosePaint := preload("res://src/core/loose_paint.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
@@ -19,16 +20,20 @@ const WAKE_M := 30.0
 const COSTUME := "Costume"
 ## What a broken wall leaves is named after the wall, with this behind it.
 const RUBBLE := "_rubble"
+## The cream collar round a post that can be rammed.
+const BAND := "Band"
+const BAND_CREAM := Color("e2d8c5")
+const BAND_WIDE_M := 0.48
 
-# size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks.
+# band: the lower and upper end of the cream collar round a post. size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks.
 const KITS := {
 	"lamp_post": {"model": "sink_lamp_post", "remains": "sink_lamp_post_stump", "size": Vector3(0.9, 4.2, 0.9),
-		"hp": 30.0, "tier": 2, "family": "timber", "dust": "timber", "scrap": 2, "lamp": Vector3(0.0, 3.05, 1.04)},
+		"hp": 30.0, "tier": 2, "family": "timber", "dust": "timber", "scrap": 2, "lamp": Vector3(0.0, 3.05, 1.04), "band": [Vector3(0.0, 2.84, 0.0), Vector3(0.0, 3.72, 0.0)]},
 	"lamp_post_false": {"model": "sink_lamp_post_false", "remains": "sink_lamp_post_stump", "size": Vector3(0.9, 4.2, 0.9),
-		"hp": 30.0, "tier": 2, "family": "timber", "dust": "iron", "scrap": 6, "lamp": Vector3(1.28, 3.72, 0.83)},
+		"hp": 30.0, "tier": 2, "family": "timber", "dust": "iron", "scrap": 6, "lamp": Vector3(1.28, 3.72, 0.83), "band": [Vector3(0.39, 1.95, 0.09), Vector3(0.58, 2.81, 0.13)]},
 	# Not a piece: it stands as a false post until the ball comes near, then walks as the enemy it names.
 	"lamp_post_walker": {"model": "sink_lamp_post_false", "size": Vector3(0.9, 4.2, 0.9), "walks": "lamp_swarm",
-		"lamp": Vector3(1.28, 3.72, 0.83)},
+		"lamp": Vector3(1.28, 3.72, 0.83), "band": [Vector3(0.39, 1.95, 0.09), Vector3(0.58, 2.81, 0.13)]},
 	"crust_wall": {"model": "crust_wall", "remains": "crust_wall_ring", "bleach": Vector3(5.2, 4.9, 4.4), "size": Vector3(10.0, 8.0, 1.0),
 		"hp": 60.0, "tier": 3, "family": "masonry", "dust": "rock", "scrap": 4, "parts": "crust_wall_plates",
 		"part_names": ["Plate_1", "Plate_2", "Plate_3", "Plate_4", "Plate_5", "Plate_6", "Plate_7", "Plate_8", "Plate_9", "Plate_10", "Plate_11",
@@ -74,6 +79,7 @@ static func walkers(destructible_rows: Array, height: Callable, draw: bool, ball
 		post.add_child(worn)
 		if draw:
 			_model(worn, kit.model, Vector3.ZERO)
+			_band(worn, kit, Vector3.ZERO)
 		var lamp := Marker3D.new()
 		lamp.name = "Lamp"
 		lamp.position = kit.lamp
@@ -172,6 +178,7 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 			i += 1
 		out["fly_parts"] = specs
 	_bleach(visual, kit)
+	_band(visual, kit, drop)
 	if kit.has("lamp"):
 		var lamp := Marker3D.new()
 		lamp.name = "Lamp"
@@ -184,7 +191,7 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 	out["visual"] = visual
 	var remains := Node3D.new()
 	remains.name = String(row.id) + "_remains"
-	_model(remains, kit.remains, drop)
+	_bleach(_model(remains, kit.remains, drop), kit)
 	LoosePaint.wear_left(remains)
 	out["remains"] = remains
 	return out
@@ -201,7 +208,9 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 		broken.name = body.name + RUBBLE
 		parent.add_child(broken)
 		broken.global_transform = at
-		LoosePaint.wear_left(_model(broken, kit.remains, drop))
+		var left := _model(broken, kit.remains, drop)
+		_bleach(left, kit)
+		LoosePaint.wear_left(left)
 		var parts := _model(broken, kit.parts, drop)
 		_bleach(parts, kit)
 		var local := broken.global_basis.inverse() * along
@@ -235,6 +244,22 @@ static func _bleach(root: Node3D, kit: Dictionary) -> void:
 				paler[rock] = rock.duplicate()
 				paler[rock].set_shader_parameter("bleach", kit.bleach)
 			view.set_surface_override_material(i, paler[rock])
+
+
+static func _band(root: Node3D, kit: Dictionary, at: Vector3) -> void:
+	if not kit.has("band"):
+		return
+	var foot: Vector3 = kit.band[0]
+	var along: Vector3 = kit.band[1] - foot
+	var collar := BoxMesh.new()
+	collar.size = Vector3(BAND_WIDE_M, along.length(), BAND_WIDE_M)
+	collar.material = PropMeshes.weathered_material(BAND_CREAM, 0.9, 0.0)
+	var view := MeshInstance3D.new()
+	view.name = BAND
+	view.mesh = collar
+	view.basis = Basis(Quaternion(Vector3.UP, along.normalized()))
+	view.position = at + foot + along * 0.5
+	root.add_child(view)
 
 
 static func _model(parent: Node3D, model: String, at: Vector3) -> Node3D:
