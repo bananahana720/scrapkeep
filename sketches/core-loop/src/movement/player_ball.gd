@@ -2620,7 +2620,7 @@ func _bounces_back(before: Vector3, normal: Vector3) -> void:
 # blow lands before the ball turns: a machine wrecked by a hit never throws the ball back.
 func _finishes(enemy: Node3D, out: Vector3) -> bool:
 	var speed := out.slide(Vector3.UP).length()
-	if not is_instance_valid(enemy) or enemy.is_dead() or state.tier < SpeedTier.CRUISE \
+	if not is_instance_valid(enemy) or not enemy.has_method("is_dead") or enemy.is_dead() or state.tier < SpeedTier.CRUISE \
 			or not crush_check.is_valid() or not crush_check.call(enemy, RAM, speed):
 		return false
 	_strike_body(enemy, RAM, speed, speed)
