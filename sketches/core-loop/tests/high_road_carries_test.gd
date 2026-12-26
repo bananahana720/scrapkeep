@@ -23,6 +23,9 @@ const MAY_LOSE := 0.05
 const MAY_LOSE_AT_60 := 0.06
 ## The hardest single step of the clock, in m/s. A straight road takes 0.0, a blow is felt from about 5.
 const BLOW_MPS := 3.0
+## A ball that brakes on the road for a second must have lost at least this share of its speed.
+const BRAKES := 0.2
+const BRAKE_FROM := 30.0
 const PLANT_CLOCK := 90
 const PLANT_SPEED := 55.0
 ## The same road as it was: hardly any foot under its walls, so the outer one stands up like a corner.
@@ -43,6 +46,13 @@ func _run() -> void:
 	_game = await Drive.boot(self)
 	var rows: Array = _game.ctx.terrain.map().park["pipe_rows"]
 	_row = rows.filter(func(row: Dictionary) -> bool: return row["id"] == "high_road")[0]
+	for clock: int in CLOCKS:
+		var kept := await _brake(clock)
+		_t.check("%d Hz: the brake holds although nothing grips" % clock, kept <= 1.0 - BRAKES, "%.0f %% left" % (kept * 100.0))
+	for flow in _game.world.pipe_works._flows:
+		flow.yields = false
+	var pushed := await _brake(PLANT_CLOCK)
+	_t.check("planted: water that goes on pushing beats the brake", pushed > 1.0 - BRAKES, "%.0f %% left" % (pushed * 100.0))
 	_row.merge({"flow_mps": 0, "push": 0, "carry": 0}, true)
 	await _lay()
 	for clock: int in CLOCKS:
@@ -73,6 +83,20 @@ func _lay() -> void:
 	_game.world.rebuild_pipe_works()
 	for i in 4:
 		await physics_frame
+
+
+## What share of its speed a ball has left after braking for a second.
+func _brake(clock: int) -> float:
+	Engine.physics_ticks_per_second = clock
+	var player = _game.player
+	var start: Sweep.Frame = Sweep.frames(_row)[3]
+	player.source.hold = {}
+	player.reset_to(start.at + start.up * (Tuning.RADIUS + 0.03), start.forward * BRAKE_FROM)
+	_game.camera.snap(start.forward)
+	for tick in clock:
+		player.source.hold = {"move": Vector2(0, -1), "brake_held": true}
+		await physics_frame
+	return player.state.velocity.length() / BRAKE_FROM
 
 
 ## A ball set on the road's start and driven with forward held and the view on its travel.
