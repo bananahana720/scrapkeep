@@ -1313,6 +1313,15 @@ async function runBatchJobs(batchJobs) {
         ? "ran into its time limit"
         : `the game ended in it (${result.signal ?? result.code})`,
     ]);
+  if (sharedReds.size === 0 && (outsideLeak || unexpectedExit)) {
+    const how = outsideLeak
+      ? "an error between its tests"
+      : result.hung
+        ? "ran into its time limit"
+        : `exit ${result.signal ?? result.code}`;
+    const names = rels.map((rel) => path.basename(rel, ".gd")).join(", ");
+    console.log(`SHARED START ENDED BADLY, NO TEST IN IT WAS RED (${how}): ${names}`);
+  }
   const runAlone = async (job) => {
     const row = await runAsync(job);
     const lines = sharedReds.get(job.rel);

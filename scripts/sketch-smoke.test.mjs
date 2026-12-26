@@ -2353,6 +2353,7 @@ if (script === "res://tools/test_batch.gd") {
     console.log("BATCH END " + rel + " exit=" + (red ? 1 : 0) + " ms=1200");
   }
   console.log("BATCH DONE " + list.length + " tests");
+  if (list.length === 2) await new Promise((done) => setTimeout(done, 60_000));
   process.exit(0);
 }
 note("alone " + stemOf(script));
@@ -2386,6 +2387,12 @@ console.log(stemOf(script) + ": PASS (1 checks)");
       /^RED IN A SHARED START, GREEN ALONE \S+ res:\/\/tests\/hang_a_test\.gd\n(?: {2}>> .*\n)* {2}>> .*\[the ball rolls on\] stopped -> FAIL$/m,
     );
     assert.match(ran.stdout, /^1 tests were red in a shared start and green alone:$/m);
+    assert.deepEqual(
+      ran.stdout.split("\n").filter((line) => line.startsWith("SHARED START ENDED BADLY")),
+      [
+        "SHARED START ENDED BADLY, NO TEST IN IT WAS RED (ran into its time limit): hang_c_test, hang_d_test",
+      ],
+    );
     const heads = ran.stdout.split("\n").filter((line) => /hang_\w_test\.gd/.test(line));
     for (const name of ["a", "c", "d"])
       assert.ok(
