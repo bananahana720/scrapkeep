@@ -8,11 +8,12 @@ extends SceneTree
 #   Brindle  no danger mark, no blow and no announced attack before the spray is gone and the ball has landed.
 #   marks    while the spray hides the picture no mark at its edge or in it shows a way; without the spray one stands there.
 #   sounds   the end-of-park sting comes first; the launch roar and Brindle's own sound come as the spray opens, one by
-#            one, each once, also at SLOW_FPS pictures a second; in a pause they wait; a way out that does not lead to a boss roars at once, as before.
+#            one, each once, also where the game's clock falls behind the music's; in a pause they wait; a way out that does not lead to a boss roars at once, as before.
 # PLANT --plant-tug -> [90 Hz: the ride asks the same of the ball in every step]: the spray slows the ball a little as it closes
 # PLANT --plant-at-once -> [90 Hz: the roar and Brindle's sound come while the spray opens]: the ride does not say that it leaves for a boss
 # PLANT --plant-bare -> [90 Hz: the spray is shut when the ball changes place]: the river ends without spray, as it did
 # PLANT --plant-marks -> [90 Hz: no mark shows a way while the spray hides the picture]: the marks do not know of the spray
+# PLANT --plant-two-clocks -> [the game lags behind the music: sting, roar and Brindle's sound are each heard once, in this order]: Brindle's sound waits on the music's clock, as it did
 # PLANT --plant-no-wait -> [paused: no sound of the arrival comes in the pause]: the arrival's sounds do not know of the pause
 
 const Game := preload("res://src/game.gd")
@@ -33,13 +34,15 @@ const APART_S := 0.09
 const STING_BY_S := 0.16
 const OPENS_FROM_S := 0.12
 
-# The slowest machine a reader rode through the change with.
-const SLOW_FPS := 9
+# A slow machine: the music plays on while the game loses this share of the time.
+const LAGS := 0.6
 # What a child draws a second otherwise.
 const PICTURES := 90.0
 const PAUSE_AT_S := 0.2
 const PAUSE_S := 1.0
 const AUDIO := "res://src/presentation/audio.gd"
+const ONE_LINE := "\tif _leaves_shut():\n\t\t_opening.append("
+const TWO_CLOCKS := "\tif kind == \"boss_arena_entered\" and _leaves_shut():\n\t\t_clash_at(kind, next_grid(4, engine.clock + int(OPENING_S[kind] * Harmony.RATE)))\n\telif _leaves_shut():\n\t\t_opening.append("
 const WAITS := "\tif _paused_now():\n\t\tfor item in _opening:"
 
 const RATES := [60, 90, 120]
@@ -47,7 +50,7 @@ const START := Vector2(380.0, 482.0)
 const START_MPS := 24.0
 const STEERS := Vector2(0.3, 0.0)
 const OPEN_S := 0.65
-const PLANTS := ["--plant-at-once", "--plant-marks", "--plant-no-wait"]
+const PLANTS := ["--plant-at-once", "--plant-marks", "--plant-no-wait", "--plant-two-clocks"]
 const AFTER_S := 1.5
 const LANDS_S := 1.0
 # Two runs of the very same game, both without the spray, were up to 0.16 m apart when the machine was busy.
@@ -107,14 +110,20 @@ func _initialize() -> void:
 		ride.source_code = ride.source_code.replace(DRAWN, "return 0.0 if")
 	ride.reload()
 	if T.plant_active("--plant-no-wait"):
-		var audio: GDScript = load(AUDIO)
-		assert(audio.source_code.contains(WAITS), "the arrival's sounds no longer wait in %s" % AUDIO)
-		audio.source_code = audio.source_code.replace(WAITS, WAITS.replace("_paused_now()", "false"))
-		audio.reload()
+		_plant_audio(WAITS, WAITS.replace("_paused_now()", "false"))
+	if T.plant_active("--plant-two-clocks"):
+		_plant_audio(ONE_LINE, TWO_CLOCKS)
 	for arg in args:
 		if arg.begins_with("--hz="):
 			Engine.physics_ticks_per_second = int(arg.substr(5))
 	_tell_ride.call_deferred()
+
+
+func _plant_audio(line: String, instead: String) -> void:
+	var audio: GDScript = load(AUDIO)
+	assert(audio.source_code.count(line) == 1, "the planted line is gone from %s" % AUDIO)
+	audio.source_code = audio.source_code.replace(line, instead)
+	audio.reload()
 
 
 # Every ride has a game of its own: a second ride in one game differs in the last digit by itself.
@@ -126,8 +135,8 @@ func _compare() -> void:
 			jobs.append({"script": script, "args": ["--child", "--table=park", "--hz=%d" % hz] + (["--bare"] if bare else [])
 				+ PLANTS.filter(func(plant): return T.plant_active(plant))})
 	var hz_args := ["--child", "--table=park", "--hz=%d" % RATES[0]]
-	jobs.append({"script": script, "args": hz_args, "fps": SLOW_FPS})
-	jobs.append({"script": script, "args": hz_args + ["--pause"] + PLANTS.filter(func(plant): return T.plant_active(plant))})
+	for how: String in ["--lag", "--pause"]:
+		jobs.append({"script": script, "args": hz_args + [how] + PLANTS.filter(func(plant): return T.plant_active(plant))})
 	var rides := []
 	for result: Dictionary in ChildRuns.run(jobs, WALL_S, AT_ONCE):
 		var errors: Array = ChildRuns.summary(result)["errors"]
@@ -143,7 +152,7 @@ func _compare() -> void:
 			t.check("%s: both games rode" % label, false)
 		else:
 			_judge(RATES[i], rides[i * 2 + 1], rides[i * 2])
-	for case: Array in [["%d pictures a second" % SLOW_FPS, rides[-2]], ["paused", rides[-1]]]:
+	for case: Array in [["the game lags behind the music", rides[-2]], ["paused", rides[-1]]]:
 		_judge_order(case[0], case[1])
 	t.check("paused: no sound of the arrival comes in the pause", rides[-1].get("in_pause", ["no ride"]).is_empty(), str(rides[-1].get("in_pause")))
 	quit(t.verdict())
@@ -273,6 +282,8 @@ func _down_the_river() -> Dictionary:
 			out.cut = step + 1
 			out.shut = _wash(spray)
 		var since: float = float(step + 1 - out.cut) / hz
+		if OS.get_cmdline_user_args().has("--lag"):
+			audio.clock -= LAGS / hz
 		if OS.get_cmdline_user_args().has("--pause") and not out.has("in_pause") and since >= PAUSE_AT_S:
 			var before: int = audio.cue_log_total
 			paused = true
