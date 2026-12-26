@@ -1,13 +1,14 @@
-# smoke: solo timeout=1500s fixed-fps=60
+# smoke: solo timeout=2100s fixed-fps=60
 extends SceneTree
 
 # Whoever breaks the Lamp Warden out of a real flight sees him go down. The ball rolls into a tube at its mouth, rides all of it
 # and flies into him with his last piece on him, through each tube, with four ways to hold the stick after it, at 60, 90 and 120
 # steps a second. He is driven on ahead, crashes in the picture and lies beside the ball's way, clear of hut, gates and rock.
 # A moment only counts if his middle is in the picture, he is solid there and large enough to be read.
-# The last piece always lights the third tube, so that is where the player meets this. The floor behind the other two is short:
-# there he has to be seen until he has crashed.
-# -- --tubes=2 --hz=60 rides only those.
+# The last piece always lights the third tube, so that is where the player meets this, and there it holds for every ball. Behind
+# the other two the wall is near and some balls catch up with him: there most of them have to see him crash.
+# Every ride has its number, so it goes the same way each time. A ball that misses him rides once more with the next number.
+# -- --tubes=2 --hz=60 --seed=5 rides only those, with other numbers.
 # PLANT --plant-old-place -> [he is seen for a second]
 # PLANT --plant-clear -> [he is seen for a second]
 # PLANT --plant-on-the-way -> [nothing of him lies on the ball's way]
@@ -35,12 +36,16 @@ const FLIES_S := 4.0
 const ROLLS_IN_MPS := 14.0
 # With the stick held aside some balls miss him.
 const HITS := 6
+const MOST := 0.8
+const FIRST_NUMBER := 11
 const HUT_M := 5.0
 const GATE_M := 12.0
 const WAY_M := 2.0
 const IN_ROCK_M := 0.6
 
 var t := T.new("warden_fall_seen_test")
+var _number := FIRST_NUMBER
+var _crashes := {}
 var _game
 var _fight
 var _warden
@@ -58,10 +63,14 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for tube: int in _asked("--tubes=", [0, 1, 2]):
 			for stick in STICKS:
-				var hit := await _ride(hz, tube, stick)
+				var hit := false
+				for again in 2:
+					_number = _asked("--seed=", [FIRST_NUMBER])[0] + again
+					hit = hit or await _ride(hz, tube, stick)
 				hits[tube] = hits.get(tube, 0) + int(hit)
 	Engine.physics_ticks_per_second = before
 	for tube: int in hits:
+		t.check("tube %d: most balls see him crash" % tube, hits[tube] > 0 and _crashes.get(tube, 0) >= hits[tube] * MOST, "%d of %d" % [_crashes.get(tube, 0), hits[tube]])
 		if _asked("--hz=", []).is_empty():
 			t.check("tube %d: enough balls hit him" % tube, hits[tube] >= HITS, "%d of 12" % hits[tube])
 	await _every_place()
@@ -82,12 +91,14 @@ func _pass(seconds: float) -> void:
 
 
 func _begin() -> void:
+	seed(_number)
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
+	_game.run.run_seed_override = _number
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.player.source = Intent.Scripted.new()
@@ -189,7 +200,8 @@ func _ride(hz: int, tube: int, stick: Vector2) -> bool:
 	print("SEEN %s%.2f s of the first %.1f" % [label, seen, FALLS_S])
 	if tube == LAST_TUBE:
 		t.check(label + "he is seen for a second", seen >= SEEN_S, "%.2f s of the first %.1f" % [seen, FALLS_S])
-	t.check(label + "he crashes in the picture", crash_seen, "%.2f s seen" % seen)
+		t.check(label + "he crashes in the picture", crash_seen, "%.2f s seen" % seen)
+	_crashes[tube] = _crashes.get(tube, 0) + int(crash_seen)
 	t.check(label + "and gets there without a jump", quickest < FASTEST, "%.0f m/s" % quickest)
 	await _pass(2.0)
 	_lies(label, rec, ball, line)

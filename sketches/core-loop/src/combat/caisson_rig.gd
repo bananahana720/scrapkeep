@@ -66,12 +66,14 @@ const PARTS_NEAR := Vector2(14.0, 26.0)
 const FALLS_S := 2.0
 # Beaten, he is driven on ahead of the ball and comes to lie beside its way, so that whoever broke him sees him go and crash:
 # about as far on as the ball gets in this time, and so far beside its line. A blow that no flight gave drives him the least of it.
-const LIES_AHEAD_S := 1.1
-const LIES_AHEAD := Vector2(16.0, 52.0)
+const LIES_AHEAD_S := 1.3
+const LIES_AHEAD := Vector2(16.0, 54.0)
 const LIES_ASIDE := 14.0
+# Too near counts more than too far: the ball would be past him while he still falls.
+const LIES_SHORT_COUNTS := 2.0
 # The places looked at lie this far from where he was struck, all round.
 const LIES_TRIES_M: Array[float] = [54.0, 50.0, 46.0, 42.0, 38.0, 34.0, 30.0, 26.0, 22.0, 18.0, 14.0, 10.0]
-const LIES_TRIES_ROUND := 48
+const LIES_TRIES_ROUND := 96
 # He keeps this far from the middle of the plate and has this much room round him. No ledge is his floor.
 const LIES_FROM_PLATE_M := 15.0
 const LIES_ROOM_M := 6.5
@@ -431,7 +433,8 @@ func resting_place(struck_at: Vector3, ball: Vector3, velocity: Vector3) -> Vect
 		var out := way.rotated(Vector3.UP, TAU * i / LIES_TRIES_ROUND)
 		for far in LIES_TRIES_M:
 			var from_ball := off + out * far
-			tries.append([absf(out.dot(way) * far - ahead) + absf(from_ball.slide(way).length() - LIES_ASIDE), i, far])
+			var short := ahead - out.dot(way) * far
+			tries.append([maxf(short * LIES_SHORT_COUNTS, -short) + absf(from_ball.slide(way).length() - LIES_ASIDE), i, far])
 	tries.sort()
 	for each: Array in tries:
 		var on: Vector3 = way.rotated(Vector3.UP, TAU * each[1] / LIES_TRIES_ROUND) * each[2]
