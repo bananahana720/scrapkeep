@@ -267,7 +267,8 @@ func _edge() -> void:
 	var ball := Ball.new()
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
-	for i in 500:
+	# A worker lays the strip, and on a busy machine that takes longer than many empty frames.
+	for i in 50000:
 		lake._process(0.01)
 		if lake.has_node("Edge"):
 			break

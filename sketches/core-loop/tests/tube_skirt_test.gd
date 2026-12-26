@@ -9,6 +9,8 @@ extends SceneTree
 # fill. Seen from above, the fill comes through the way in nowhere; planted: lifted by a metre and a half, it does.
 # Balls that roll in from in front and through never touch the rock or the fill below the bore; planted: with the rock
 # lifted by its distance from the bore, they do.
+# A ball that rolls against that rock meets a wall, never a slope that throws it up: seen from every metre around it, what
+# it touches first stands within UPRIGHT_DEG of upright.
 # Of those named places only the ones in FILLED may have no room for a ball; how many had none is printed.
 # With --plant-hollow nothing is filled, with --plant-filled a block fills one more named place.
 # PLANT --plant-hollow
@@ -48,6 +50,7 @@ const THROUGH_M := [-6.0, -3.0, 0.0, 3.0, 6.0]
 const THROUGH_SPEEDS := [14.0, 24.0, 38.0]
 const THROUGH_S := 10.0
 const CELL_M := 0.5
+const UPRIGHT_DEG := 12.0
 const OPEN_M := 14.0
 const ROLL_FROM_M := 8.0
 const ROLL_SPEEDS := [5.0, 15.0]
@@ -103,6 +106,7 @@ func _run() -> void:
 	await physics_frame
 	var args := OS.get_cmdline_user_args()
 	for tube in _tubes:
+		_upright(tube)
 		_room_under(tube)
 		await _way_in(tube)
 	_roads()
@@ -279,6 +283,34 @@ func _met(tube: WaterTube) -> Array[String]:
 							found.append("%s at s %.1f, %d m/s in at %.0f m: %.1f to %.1f m/s" % [other.name, s, int(speed), across, was, velocity.length()])
 				was = velocity.length()
 	return found
+
+
+# Level rays from both sides at the heights where a ball on the ground touches a slope or a wall.
+func _upright(tube: WaterTube) -> void:
+	if not tube.has_node("Skirt"):
+		return
+	var way = tube.course
+	var space := world.get_world_3d().direct_space_state
+	var met := 0
+	var slopes: Array[String] = []
+	var s: float = way.throat()
+	while s <= way.straight:
+		var f: Transform3D = way.frame(s)
+		for turn: float in [-1.0, 1.0]:
+			for high: float in [0.25, 0.6, 0.95]:
+				var to: Vector3 = f.origin
+				to.y = _ground(to) + high
+				var from: Vector3 = to + f.basis.x * turn * OPEN_M
+				from.y = to.y
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Augments.WORLD_MASK))
+				if hit.is_empty() or hit.collider.name != "Skirt":
+					continue
+				met += 1
+				var lean := rad_to_deg(asin(clampf(absf(hit.normal.y), 0.0, 1.0)))
+				if lean > UPRIGHT_DEG:
+					slopes.append("%.0f degrees at %s" % [lean, hit.position.snappedf(0.1)])
+		s += 1.0
+	t.check("%s: the rock under it stands upright" % tube.name, met >= 30 and slopes.is_empty(), "%d looks, %d slopes, %s" % [met, slopes.size(), slopes.slice(0, 4)])
 
 
 func _under(tube: WaterTube, speeds: Array, modes: Array) -> void:

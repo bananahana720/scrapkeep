@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "d782be9e680bcc4ef9ac850c1b64d0e3f274520f3294ad82abd034e4de47f117",
+  "bake_sha256": "67d50d25cb8f10d15fefc197d403d74f8f42babb664b42e629d077dd1470a1f9",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,10 +21,10 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 939468,
-  "edges": 305691,
+  "bytes": 940154,
+  "edges": 305692,
   "files": {
-    "deposits.bin": "2dd724dac472083e1e1fff6b6651b61b1732b06ec22e7fe9c066c2602dde6d32"
+    "deposits.bin": "38a89df2fae19cc1e3e727b9fefc9f6961e13778fb3928249ef532e55414e3b1"
   },
   "first_failed": "",
   "flags": {
@@ -37,13 +37,13 @@
   },
   "full_visit_m": 1562,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "2538012944974fa9094702dcad9c159683cdd2d3ea553b33387d20b663e6cf09",
+  "graph_sha256": "587af1b89dc10317c3fc516b6d1231a98fcab73bba5fb4e69608e686c1ece401",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "e45896f3328eacce99e2a9525a31c0c8482526fa508a4219a0d202d16f63da65",
+  "park_sha256": "bddbb6d0a9592eacd876f3d6e6f9b3b81b5f04de9a02d431200343f24de2065d",
   "pockets": [
     {
       "clear_ring": [],
@@ -310,7 +310,7 @@
         "viable": false
       },
       {
-        "cost": 673.6,
+        "cost": 673.7,
         "d_landmark": 461.3,
         "name": "west_chamber",
         "on_route": false,
@@ -334,7 +334,7 @@
         "viable": true
       },
       {
-        "cost": 450.8,
+        "cost": 451.0,
         "d_landmark": 477.4,
         "name": "corkscrew_hill",
         "on_route": false,
@@ -358,11 +358,11 @@
         "viable": false
       }
     ],
-    "count": 153,
+    "count": 155,
     "crossings": {
       "drop": 35,
       "ride": 8,
-      "walk": 317
+      "walk": 321
     },
     "hidden": [
       {
