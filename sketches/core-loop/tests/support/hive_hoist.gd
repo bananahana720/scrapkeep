@@ -20,7 +20,8 @@ var _drop_time := 0.0
 func mount_offset(warden, mount_clock: float) -> Vector3:
 	var dt := maxf(0.0, mount_clock - _last_mount)
 	_last_mount = mount_clock
-	if warden.staggered():
+	# A stagger that ends on the way down does not end the fall: from here to the floor is no single step.
+	if warden.staggered() or (dropping and height > 0.0):
 		if not dropping:
 			dropping = true
 			_drop_from = height
