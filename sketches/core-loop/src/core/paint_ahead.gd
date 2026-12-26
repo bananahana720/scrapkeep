@@ -16,3 +16,10 @@ static func on(view: MeshInstance3D, paint: Material, mesh: Mesh = null) -> void
 	for mark in view.get_meta_list():
 		twin.set_meta(mark, view.get_meta(mark))
 	view.add_child(twin)
+
+
+# For a paint whose own light goes on and off: the twin has it the other way round.
+static func glow(view: MeshInstance3D, paint: StandardMaterial3D) -> void:
+	var other := paint.duplicate() as StandardMaterial3D
+	other.emission_enabled = not other.emission_enabled
+	on(view, other)

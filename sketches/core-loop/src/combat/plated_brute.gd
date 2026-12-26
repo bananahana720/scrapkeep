@@ -683,13 +683,17 @@ func _plate_shard() -> MeshInstance3D:
 	return view
 
 
-# Its plate, in the paint it flies off in.
+# Its plate, in the paint it flies off in: as it is, and still bright from the blow.
 func warm_later() -> Array[Node3D]:
 	if _plate == null or _plate.mesh == null or _plate.mesh is PrimitiveMesh:
 		return []
 	var shard := _plate_shard()
+	var bright := _plate_shard()
+	bright.material_override = _plate.material_override.duplicate()
+	bright.material_override.emission_enabled = not bright.material_override.emission_enabled
 	LoosePaint.wear(shard)
-	return [shard]
+	LoosePaint.wear(bright)
+	return [shard, bright]
 
 
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:

@@ -102,13 +102,11 @@ func build(owner_warden, half_height: float) -> void:
 
 # The body's paint glows while it warns and is dull after: two paints for the engine.
 func _ready_other_paint() -> void:
-	var other := body_material.duplicate() as StandardMaterial3D
-	other.emission_enabled = not other.emission_enabled
 	var done: Array[Mesh] = []
 	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if view.material_override == body_material and view.mesh not in done:
 			done.append(view.mesh)
-			PaintAhead.on(view, other)
+			PaintAhead.glow(view, body_material)
 
 
 func jaws_node() -> Node3D:
