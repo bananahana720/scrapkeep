@@ -393,7 +393,8 @@ func _river_sheet(ride) -> MeshInstance3D:
 	var path := _climb(ride)
 	# The dam stands in warm shade: like the fight's wave, this water is green with air and keeps its foam white. It runs
 	# up the wall in long strings and not in crumbs, nearly as fast as it carries. Where it lies level it is the lake's own.
-	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH], ["breaks_m", BREAKS_M]]:
+	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH], ["breaks_m", BREAKS_M],
+			["closes", 1.0]]:
 		_surface.set_shader_parameter(setting[0], setting[1])
 	return _sheet("Spillway", ride, path, ride.APRON)
 

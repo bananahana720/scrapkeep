@@ -44,6 +44,8 @@ uniform float greens : hint_range(0.0, 1.0) = 0.0;
 uniform float froths : hint_range(0.0, 1.0) = 1.0;
 // Metres downstream of a wave that runs over water already standing here. Without one the front itself is the wave.
 uniform float wave = -1e4;
+// 1 where the water stays shut right up to the ball, so that no dry ground and no sign shows through round it.
+uniform float closes = 0.0;
 // 1 while it is drawn but does not carry yet: it leaves a ball that stands in its way dry.
 uniform float spares : hint_range(0.0, 1.0) = 0.0;
 // The part of its bed it runs in: metres across to the middle, half its width where it starts, how much that grows with every
@@ -156,8 +158,17 @@ void vertex() {
 	frame = mat3(normalize(to_view * TANGENT), normalize(to_view * BINORMAL), normalize(to_view * NORMAL));
 }
 
+// 0 where the ball lies behind this place, 1 beside it.
+float past_the_ball(vec3 eye, mat4 view) {
+	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	return smoothstep(1.0, 1.5, length(eye.xy * (ball.z / min(eye.z, -0.01)) - ball.xy));
+}
+
 void fragment() {
 	float shown = mix(chase_coverage(VERTEX, VIEW_MATRIX), 1.0, keep_center);
+	if (closes > 0.0) {
+		shown = max(shown, closes * past_the_ball(VERTEX, VIEW_MATRIX));
+	}
 	float t = TIME * motion;
 	vec2 run = at_m - vec2(t * flow_mps + motion * hurried_m, 0.0);
 	float back = lip_m > 0.0 ? surge_past(front - at_m.x, at_m.y, t) : front - abs(at_m.x) + (texture(water_foam, vec2(at_m.y / 11.0, t * 0.17)).r - 0.5) * 7.0;
