@@ -3155,8 +3155,8 @@ function lintForms(directory, relative, { skipModelCheck }) {
       imports: imports.map(inside),
       resources: resources.map(inside),
       scripts: godotFiles
-        .filter((rel) => rel.startsWith("src/") && rel.endsWith(".gd"))
-        .map((rel) => ({ rel, text: read(rel) })),
+        .filter((file) => file.startsWith("src/") && file.endsWith(".gd"))
+        .map((file) => ({ rel: file, text: read(file) })),
     }),
     ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
     ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),

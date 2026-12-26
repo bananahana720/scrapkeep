@@ -1260,6 +1260,18 @@ test("L12 flags cross-file private reach-ins and reflection while exempting self
   );
 });
 
+test("the whole-file look of a rule lets no fault through that its line by line look finds", () => {
+  const lines = (found) => found.map((item) => item.line);
+  const odd = "a = 1\nb.\"c\" _hidden = 2\nd .\t_deep()\ne.call( '_far')\n";
+  assert.deepEqual(lines(lintL12File("p/src/a.gd", odd)), [2, 3, 4]);
+  const flags = [
+    { path: "t.gd", text: '# "ghost"\nx = "--told=1"\ny = "--untold=1"\nz = "told"\n' },
+  ];
+  assert.deepEqual(lines(lintL3(flags, tuning)), [3]);
+  const made = "var a = Foo.new # why\n(1)\nvar b = Foo.new(\n2)\n";
+  assert.deepEqual(lines(lintL40("p/src/a.gd", made)), [1]);
+});
+
 test("syncBaseline strictly ratchets downward and refuses any raised count, new SCC, or expanded SCC", () => {
   const current = {
     L1: [],
