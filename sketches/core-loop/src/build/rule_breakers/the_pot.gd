@@ -15,6 +15,8 @@ const BALL_M := 1.0
 # While it stands between the eye and the ball only its hoops are drawn. So much further off it goes solid again.
 const CLEAR_M := 0.3
 const CLEAR_MORE_M := 0.3
+# Room kept free right around the eye, where even a small plate fills the picture.
+const EYE_M := 2.0
 
 var worth := 0
 var speed := Vector3.ZERO
@@ -246,7 +248,8 @@ func _look(_delta: float) -> void:
 	_band.scale = Vector3(1.0, 1.0, 1.0) * _radius * lerpf(1.0, 1.9, left)
 	var eye: Vector3 = get_viewport().get_camera_3d().global_position
 	var near := Geometry3D.get_closest_point_to_segment(global_position, eye, ctx.player.ball_position())
-	var clear := near.distance_to(global_position) < _radius * 1.1 + CLEAR_M + (CLEAR_MORE_M if _clear else 0.0)
+	var off := minf(near.distance_to(global_position), eye.distance_to(global_position) - EYE_M)
+	var clear := off < _radius * 1.1 + CLEAR_M + (CLEAR_MORE_M if _clear else 0.0)
 	if clear != _clear:
 		_clear = clear
 		_rock.visible = not clear
