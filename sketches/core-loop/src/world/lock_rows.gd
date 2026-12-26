@@ -15,8 +15,9 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 # When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,
 # and `fight_goal_s` after the first smash in a fight that never stops. Two orders start at least `order_gap_s` apart,
 # and no second voice begins within `voice_gap_s` of the arrival. The first `view_s` belong to the view and the ball: a
-# gift's card, the radio's card and the foreman's note wait for their end.
-const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
+# gift's card, the radio's card and the foreman's note wait for their end. Before the first smash one voice speaks; only
+# the pilot's own first words may follow it, and begin within `pilot_s`.
+const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0, "pilot_s": Vector2(15.0, 20.0)}
 
 # What a park shows before its Warden (src/core/park_first.gd says what each limit means).
 const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 40.0, "near_m": 30.0, "pass_s": 0.5,

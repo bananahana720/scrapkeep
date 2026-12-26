@@ -213,7 +213,8 @@ func cut() -> void:
 		heard[row.id] = _last.was
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
-	if not MOMENTS[_last.moment].get("after_fight", false):
+	# What passes the machines about the ball is asked for again by its owner.
+	if not (MOMENTS[_last.moment].get("after_fight", false) or MOMENTS[_last.moment].get("past_machines", false)):
 		_again.append({"row": row, "moment": _last.moment})
 	_rest = minf(_rest, CUT_REST)
 	dropped.emit(_last.moment, "cut")
@@ -410,12 +411,13 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 				continue
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
-			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
-			if owed and rule.get("first_call", false):
+			var machines: bool = rule.get("past_machines", false)
+			var room := "free_opening" if machines else "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			if owed and rule.get("first_call", false) and not machines:
 				room = "free_first"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past or machines):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))

@@ -131,7 +131,7 @@ const RULES := {
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
-		"stay_s": 2.0, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
+		"stay_s": 2.5, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
@@ -2756,13 +2756,13 @@ func relay_standing(s: Site) -> int:
 
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
-	# Its ring lies across the road, so a ball that only rolls through starts nothing.
+	# Its ring lies across the road, so a ball that only rolls through at 20 m/s or more starts nothing.
 	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= HoldRelay.REACH_UP
 	# It wakes while the ball stays and falls asleep faster than it woke.
 	var stay_s := float(s.rule["stay_s"])
 	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
 	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
-	s.view.ring.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
+	s.view.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s, relay.progress() if s.started or relay.kept else 0.0)
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta

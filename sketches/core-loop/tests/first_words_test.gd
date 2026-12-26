@@ -143,6 +143,19 @@ func _voices(words, hz: int, smash_at: float, seconds: float) -> Array:
 	return out
 
 
+# From when to when the pilot may speak, with nothing smashed and the hello given.
+func _pilot(words, hz: int) -> Vector2:
+	words.begin(LockRows.QUIET_START, false)
+	words.voice_given()
+	var out := Vector2(INF, -INF)
+	for i in int(24.0 * hz):
+		words.step(1.0 / hz)
+		var at := float(i + 1) / hz
+		if words.pilot_free() and not words.voice_free():
+			out = Vector2(minf(out.x, at), at)
+	return out
+
+
 func _closest(starts: Array) -> float:
 	var sorted := starts.duplicate()
 	sorted.sort()
@@ -179,6 +192,8 @@ func _clock(hz: int) -> void:
 	_t.check("%d Hz: a smash after 3 s, and the second voice still waits for the 6 s" % hz, early.size() >= 2 and early[0] < tick and absf(early[1] - GAP_S) < tick, str(early))
 	var late := _voices(FirstWords.new(), hz, 15.0, 20.0)
 	_t.check("%d Hz: one voice before the smash" % hz, late.size() >= 2 and absf(late[1] - 15.0) < tick, str(late))
+	var pilot := _pilot(FirstWords.new(), hz)
+	_t.check("%d Hz: only the pilot's own first words may follow it, from 15 s to 20 s" % hz, absf(pilot.x - 15.0) < tick and absf(pilot.y - 20.0) < tick, str(pilot))
 
 
 func _planted() -> void:

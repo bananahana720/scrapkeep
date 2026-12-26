@@ -293,6 +293,9 @@ func _songs() -> void:
 	var song: String = _deck.radio.track
 	_deck.radio.why = "on_air"
 	_t.check("a song is on the air and not at its end", song != "" and not _deck.radio.tick(Radio.AIRTIME - 0.1, _deck.context()), song)
+	# A song plays to its last note. Held with no band behind it, as here, it has none left.
+	_game.audio().radio_hold = song
+	_t.eq("(premise) its last note has sounded", _deck.context().song_left, 0.0)
 	var changed := INF
 	var clock := 0.0
 	while clock < 0.4:
@@ -301,6 +304,7 @@ func _songs() -> void:
 		clock += _game.get_process_delta_time()
 		if _deck.radio.track != song:
 			changed = minf(changed, clock)
+	_game.audio().radio_hold = ""
 	_t.check("the next song is on the moment this one has had its time", changed < 0.2, "%.2f s" % changed)
 	_t.check("a song that has had its time takes no card's place", _busy.holds(OTHER) and not _card_up() and _dial.waits(), _busy.showing())
 	_deck.turn(1)
