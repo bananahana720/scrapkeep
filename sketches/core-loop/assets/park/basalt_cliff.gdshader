@@ -11,6 +11,7 @@ shader_type spatial;
 varying vec3 at;
 varying vec3 side;
 varying float foot;
+varying flat float flies;
 
 // The light of the cave is warm: under it this grey comes out as the dark grey-brown of the rock round it.
 const vec3 FRESH = vec3(0.268, 0.258, 0.258);
@@ -30,13 +31,17 @@ const float GAIN = 0.30;
 uniform vec3 bleach = vec3(1.0);
 
 void vertex() {
+	flies = COLOR.a < 0.5 ? 1.0 : 0.0;
+	if (flies > 0.5) {
+		VERTEX *= chase_piece(NODE_POSITION_WORLD, inverse(MAIN_CAM_INV_VIEW_MATRIX));
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	side = MODEL_NORMAL_MATRIX * NORMAL;
 	foot = VERTEX.y * length(MODEL_MATRIX[1].xyz);
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && flies < 0.5 && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 n = normalize(side);
 	vec3 w = max(pow(abs(n), vec3(6.0)) - 0.002, vec3(0.0));
 	w /= dot(w, vec3(1.0));

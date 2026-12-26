@@ -29,6 +29,9 @@ const WALL_SKIM_ARC_H := 4.5
 const AIRBORNE_PIN_RADIUS := 3.2
 # Freshly turned earth tones (darker desaturated grey-brown than the road, never orange).
 const EARTH_TONES := {"park_pit": Color("5e544b"), "park_sinkhole": Color("353230")}
+const UP_MOUND := 2.1
+const UP_MOUND_TALL := 1.7
+const MOUND_FEEL_M := 1.5
 const EARTH_FALLBACK := Color("5a5149")
 static var _earth_mats := {}
 
@@ -86,10 +89,15 @@ func crowd_model_root() -> Node3D:
 
 func set_proxy_rendered(proxied: bool) -> void:
 	super(proxied and hidden)
-	if _marker != null:
-		_marker.visible = hidden and not is_proxy_rendered()
+	_show_mound()
 	if _spoil != null and is_proxy_rendered():
 		_spoil.hide()
+
+
+# A built one stands in the dark earth it threw up, so its pale body shows on a white floor too. In the leap it leaves it.
+func _show_mound() -> void:
+	if _marker != null:
+		_marker.visible = (hidden or (machine != null and not _wall_skim)) and not is_proxy_rendered()
 
 
 func set_lod_tier(next_tier: int) -> void:
@@ -274,18 +282,18 @@ func _pose() -> void:
 	if motion <= 0.0:
 		if _marker != null:
 			_marker.position.y = _marker_y
-			_marker.scale = Vector3.ONE
-			_marker.rotation.y = 0.0
+			_lay_mound(0.0, Vector3.ONE)
 		if _crew != null:
 			_crew.position.y = -SINK if hidden else 0.0
 			_crew.rotation = Vector3.ZERO
 			_crew.scale = Vector3.ONE
 		return
 	if _marker != null and _marker.visible:
-		var pulse := 1.0 + (0.04 * sin(_pose_clock * 4.5) + 0.10 * progress * progress) * motion
-		_marker.rotation.y = (0.35 * _pose_clock + 0.9 * progress * progress) * motion
-		_marker.scale = Vector3(pulse, 1.0 + 0.25 * progress * motion, pulse)
-		_marker.position.y = _marker_y + (half_height / body_size + _marker_y) * (_marker.scale.y - 1.0)
+		# Up, it stands in the middle of the mound, so the earth lies further out.
+		var pulse := (1.0 if hidden else UP_MOUND) + (0.04 * sin(_pose_clock * 4.5) + 0.10 * progress * progress) * motion
+		var tall := (1.0 if hidden else UP_MOUND_TALL) + 0.25 * progress * motion
+		_lay_mound((0.35 * _pose_clock + 0.9 * progress * progress) * motion, Vector3(pulse, tall, pulse))
+		_marker.position.y = _marker_y + (half_height / body_size + _marker_y) * (tall - 1.0)
 	if _crew != null and not hidden:
 		if _surfaced and _t < 0.28:
 			var u := _t / 0.28
@@ -310,6 +318,18 @@ func _pose() -> void:
 	elif machine != null and machine.skin != null:
 		var dive := smoothstep(live_seconds - 0.19, live_seconds, _t) * motion if (not hidden and _surfaced and _t >= 0.28) else 0.0
 		machine.skin.scale = Vector3(1.0 + 0.15 * dive, 1.0 - 0.29 * dive, 1.0 + 0.15 * dive)
+
+
+# Thrown-up earth lies along the slope. Level, half of it would be under the ground.
+func _lay_mound(turn: float, size: Vector3) -> void:
+	var lie := Basis.IDENTITY
+	if machine != null and terrain != null:
+		var at := global_position
+		var rise := Vector2(terrain.height(at.x + MOUND_FEEL_M, at.z) - terrain.height(at.x - MOUND_FEEL_M, at.z),
+				terrain.height(at.x, at.z + MOUND_FEEL_M) - terrain.height(at.x, at.z - MOUND_FEEL_M)) / (2.0 * MOUND_FEEL_M)
+		var up := Vector3(-rise.limit_length(1.0).x, 1.0, -rise.limit_length(1.0).y).normalized()
+		lie = global_basis.orthonormalized().inverse() * Basis(Quaternion(Vector3.UP, up))
+	_marker.basis = lie * Basis(Vector3.UP, turn).scaled_local(size)
 
 
 # The hidden hull follows the travelling spoil. It is already seated
@@ -346,8 +366,8 @@ func _set_hidden(value: bool) -> void:
 		var crown := _elite_cue.get_node_or_null("AffixCrown") as Node3D
 		if crown != null:
 			crown.visible = not value
+	_show_mound()
 	if _marker != null:
-		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)
 
 
