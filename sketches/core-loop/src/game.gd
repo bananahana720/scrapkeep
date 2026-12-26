@@ -19,6 +19,7 @@ const HIT_LOG_PATH := "res://src/core/hit_log.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Handmade := preload("res://src/core/handmade.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
 const SHIFT_BOARD_PATH := "res://src/core/shift_board.gd"
@@ -1071,6 +1072,7 @@ func _prepare_run() -> void:
 	if not test_mode:
 		AppShell.apply()
 	dev = dev or _launch_flag("--dev")
+	Handmade.all(not _launch_flag(Handmade.OFF_FLAG))
 	# Replays need the tick clock before the title park chooses how to build.
 	if dev and _launch_flag("--dev-replay"):
 		SimClock.ticks = true
@@ -2843,6 +2845,11 @@ func _dev_key(key: int) -> bool:
 	if not dev:
 		return false
 	match key:
+		KEY_F12:
+			Handmade.all(not Handmade.any())
+			get_tree().call_group(Handmade.FOLLOWERS, "handmade_changed")
+			hud.toast("handmade touches %s" % ("on" if Handmade.any() else "off"))
+			return true
 		KEY_F3:
 			toggle_interpolation()
 			return true

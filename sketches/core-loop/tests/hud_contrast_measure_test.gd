@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Capture := preload("res://tools/hud_contrast_capture.gd")
+const Handmade := preload("res://src/core/handmade.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
@@ -208,6 +209,12 @@ func _initialize() -> void:
 	var cc := ChainCounter.new()
 	_t.check("W1-118: hidden ChainCounter exposes no drawn_words", cc.drawn_words().is_empty())
 	cc.step(0.016, 3)
+	var reel_colors := cc.word_colors()
+	_t.check("the chain's reel exposes its cream figures",
+		cc.drawn_words() == PackedStringArray(["×3"]) and reel_colors.size() == 1 and reel_colors[0].is_equal_approx(Palette.LEDGER_CREAM))
+	Handmade.reel = false
+	cc.step(0.016, 3)
+	Handmade.reset_for_tests()
 	var cc_colors := Capture._word_colors(cc)
 	_t.check("W1-118: active ChainCounter exposes drawn_words and tier word_colors",
 		cc.drawn_words() == PackedStringArray(["×3"]) and cc_colors.size() == 1 and cc_colors[0].is_equal_approx(ChainCounter.tier_color(0)))

@@ -24,6 +24,8 @@ const Worlds := preload("res://src/core/worlds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Streak := preload("res://src/presentation/streak.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Handmade := preload("res://src/core/handmade.gd")
+const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -310,6 +312,13 @@ const STREAK_BAR_RUNG := 5
 const STREAK_VOICE := "bell"
 const STREAK_BODY := "keys"
 const CHAIN_CRASH := "chain_crash"
+# The tune of a hook chain (chain_tune.gd): its notes, and the band's answer to the slam that cashes it in.
+const CHAIN_TUNE_DB := 6.0
+# Under a warning a note of it is this much softer, and the answer is left out.
+const CHAIN_TUNE_WARNED_DB := -8.0
+const CHAIN_ANSWER_DB := 4.0
+const CHAIN_ANSWER_BODY := "brass"
+const CHAIN_ANSWER_AFTER_S := 0.45
 const HOME_TRIAD := [62, 65, 69]
 const DUNK_VOICE := "mallet"
 const DUNK_STORED_MIDI := 81
@@ -4585,10 +4594,20 @@ func _on_chain_state(state: String, cause: String) -> void:
 			if sound == EventKinds.NONE or sound == "":
 				return
 			var steps := mini(links - 1, CHAIN_STEPS)
-			if _grammar_cue("line_state_changed", sound, "SFX", Harmony.ladder_ratio(SfxBank.BITE_MIDI, steps)):
+			var pitch := Harmony.ladder_ratio(SfxBank.BITE_MIDI, steps)
+			var tune := ChainTune.note(_pilot_tune(), links) if Handmade.tune else -1
+			if tune >= 0:
+				# The bite is the hammer of the same note, so the two are heard as one.
+				pitch = Harmony.ratio(posmod(tune - SfxBank.BITE_MIDI + 5, 12) - 5)
+			if _grammar_cue("line_state_changed", sound, "SFX", pitch):
 				_chain_bite_ms = clock
+			if tune >= 0:
+				play("line_state_changed", CHAIN_TUNE_DB + (CHAIN_TUNE_WARNED_DB if _warned() else 0.0), Harmony.ratio(live_key()), "SFX", SfxBank.grid_note_id(ChainTune.SOLO, tune))
 		"chain_end":
 			if cause == "paid":
+				var payer = ctx.get("player")
+				if Handmade.tune and payer != null and payer.get("chain") != null and not payer.chain.finished.is_empty():
+					answer_chain(int(payer.chain.finished.back()["links"]), _warned())
 				return
 			var ender = ctx.get("player")
 			if ender == null or ender.get("chain") == null or ender.chain.finished.is_empty():
@@ -4602,6 +4621,32 @@ func _on_chain_state(state: String, cause: String) -> void:
 			var sound := EventKinds.line_sound(state)
 			if sound != EventKinds.NONE and sound != "" and _gate("dry_tick", DRY_TICK_GAP):
 				_grammar_cue("line_state_changed", sound)
+
+
+func _warned() -> bool:
+	return clock - _warned_at < MixRows.WARNING_FREE_S
+
+
+func _pilot_tune() -> String:
+	return _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
+
+
+# The slam that cashed the chain in is heard first; then the band plays what is left of the tune, on the beat. It stays
+# away from a warning, and from a quote of the same tune that is already on its way.
+func answer_chain(links: int, warned := false) -> Array:
+	if warned or not sound_ready or engine.mode != MusicEngine.PLAY:
+		return []
+	var cells := ChainTune.answer(_pilot_tune(), links)
+	if cells.is_empty() or not _gate("chain_answer", float(grid_unit(1) * 2) / Harmony.RATE):
+		return []
+	var unit := grid_unit(4)
+	var start := next_grid(2, engine.clock + ceili(CHAIN_ANSWER_AFTER_S * Harmony.RATE))
+	for i in cells.size():
+		var at := start + int(cells[i][0]) * unit
+		_note_at("line_state_changed", ChainTune.SOLO, int(cells[i][1]), at, CHAIN_ANSWER_DB)
+		if i == cells.size() - 1:
+			_note_at("line_state_changed", CHAIN_ANSWER_BODY, int(cells[i][1]) - 12, at, CHAIN_ANSWER_DB + SfxBank.GRID_UNDER_DB)
+	return cells
 
 
 # The end of the line whose sound the slack hook has just taken, or "". The event comes right before that end.
@@ -6343,6 +6388,8 @@ func _warm_grid_key() -> void:
 	if row.has("band") and not row["cells"].is_empty():
 		var last: Array = row["cells"][row["cells"].size() - 1]
 		ids.append(SfxBank.grid_note_id(String(row["band"]), int(last[1]) + int(row.get("band_octave", 0))))
+	for midi in ChainTune.notes(motif):
+		ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	if _horde_on_cached:
 		_warm_grid_pending = ids
 		return

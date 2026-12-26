@@ -227,6 +227,34 @@ static func _cut(core: Node) -> void:
 						cut.set_shader_parameter("roll_panel", _roll_panel(cut, enamel))
 				cuts[key] = cut
 			_wear(view, i, cuts[key])
+	_draw_dents(core)
+
+
+# The dents of the run on the shell `core`, as rows of ball_dents.gd. A shell that is dressed anew keeps them.
+static func show_dents(core: Node, rows: Array) -> void:
+	core.set_meta(DENTS_META, rows)
+	_draw_dents(core)
+
+
+static func _draw_dents(core: Node) -> void:
+	if not core.has_meta(DENTS_META):
+		return
+	var rows: Array = core.get_meta(DENTS_META)
+	var dents := PackedVector4Array()
+	var ways := PackedVector4Array()
+	dents.resize(DENTS)
+	ways.resize(DENTS)
+	for i in rows.size():
+		var row: Array = rows[i]
+		dents[i] = Vector4(row[0], row[1], row[2], row[3])
+		ways[i] = Vector4(row[4], row[5], row[6], row[7])
+	for view in _views(core):
+		var worn: Array = range(view.mesh.get_surface_count()).map(func(i): return view.get_active_material(i))
+		for mat in worn + view.get_meta(WORN_META, []):
+			if mat is ShaderMaterial and mat.shader == CUTAWAY_SHADER_RES and mat.get_shader_parameter("roll_panel") != null:
+				mat.set_shader_parameter("dents", dents)
+				mat.set_shader_parameter("dent_ways", ways)
+				mat.set_shader_parameter("dent_count", rows.size())
 
 
 static func _roll_panel(cut: ShaderMaterial, enamel: Vector3) -> Color:
@@ -238,10 +266,14 @@ static func _roll_panel(cut: ShaderMaterial, enamel: Vector3) -> Color:
 	return Palette.CHARCOAL if coat.get_luminance() > 0.35 else Palette.ARC
 
 
+const DENTS_META := "ball_dents"
+# The room for them in ball_dents.gdshaderinc.
+const DENTS := 12
 const SOURCE_META := "ball_window_source"
 const TWINS_META := "ball_window_twins"
 const WINDOW_PARAMETERS := ["window", "ink_width", "fringe", "inside", "held", "centre_at", "centre_local", "keep_within",
-	"tube", "back_is_kit", "seat_back_top", "back_above", "back_behind", "enamel", "enamel_take", "roll_panel"]
+	"tube", "back_is_kit", "seat_back_top", "back_above", "back_behind", "enamel", "enamel_take", "roll_panel",
+	"dents", "dent_ways", "dent_count"]
 
 static func keep_window(view: MeshInstance3D, surface: int, mat: Material) -> Material:
 	var worn := view.get_surface_override_material(surface) as ShaderMaterial

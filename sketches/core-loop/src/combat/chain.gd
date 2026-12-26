@@ -112,6 +112,11 @@ func tick(delta: float, grounded: bool, hooked: bool) -> Array:
 	return []
 
 
+# How much of the time to hook on again is left once the line let go: 1 while it holds.
+func time_left() -> float:
+	return grace_left / GRACE if _active and grace_left > 0.0 else 1.0
+
+
 func dry_fire() -> Array:
 	var out: Array = []
 	misses += 1

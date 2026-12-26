@@ -4,6 +4,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Handmade := preload("res://src/core/handmade.gd")
+const ChainReel := preload("res://src/ui/instruments/chain_reel.gd")
 
 
 const FONT := UiTokens.HEADING
@@ -12,6 +14,11 @@ const SWELL := 0.35
 const FALL := 0.3
 const DROP := 18.0
 const BOX := Vector2(104.0, 48.0)
+# The reel is the larger of the two; the layout keeps its room free for both.
+const ROOM := ChainReel.SIZE
+# How long the reel stands after the end, so that a paid chain and a dropped one can be told apart; it fades at the last.
+const REEL_STANDS := 0.9
+const REEL_FADES := 0.2
 const LINK := 9.0
 const LINK_W := 2.5
 const TIMES := "×"
@@ -34,13 +41,15 @@ var _fast_links := 0
 var _tier := 0
 var _tier_flash := -1.0
 var _punch_peak := SWELL
+var _reel := ChainReel.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = BOX
-	size = BOX
+	custom_minimum_size = ROOM
+	size = ROOM
 	visible = false
+	add_child(_reel)
 
 
 static func momentum_tier(combo: int, fast := 0) -> int:
@@ -86,11 +95,13 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not showing():
 		return []
+	if _reel.visible:
+		return [Palette.LEDGER_CREAM]
 	var color := tier_color(_tier)
 	if _tier_flash >= 0.0:
 		color = color.lerp(Palette.LEDGER_CREAM, 0.55 * (1.0 - _tier_flash / TIER_FLASH_S))
 	if _fall >= 0.0:
-		color.a = 1.0 - _fall / FALL
+		color.a = maxf(0.0, 1.0 - _fall / FALL)
 	return [color]
 
 
@@ -113,6 +124,7 @@ func reset() -> void:
 	_tier = 0
 	_tier_flash = -1.0
 	_punch_peak = SWELL
+	_reel.reset()
 	visible = false
 	queue_redraw()
 
@@ -131,8 +143,12 @@ func draw_scale() -> float:
 	return scale
 
 
-func step(delta: float, combo: int) -> void:
+# `left` is how much of the time to hook on again is left, 1 while the line holds; `paid` is on when the last chain was
+# cashed in by a slam and not dropped.
+func step(delta: float, combo: int, left := 1.0, paid := false) -> void:
 	var was := showing()
+	_reel.visible = Handmade.reel
+	_reel.step(combo, left, paid)
 	var prev_combo := _combo
 	var was_animating := _pulse >= 0.0 or _tier_flash >= 0.0 or _fall >= 0.0
 	_since_bump += delta
@@ -149,6 +165,7 @@ func step(delta: float, combo: int) -> void:
 			_pulse = 0.0
 			_since_bump = 0.0
 		_fall = -1.0
+		_reel.modulate.a = 1.0
 		shown = combo
 	elif _combo >= 2 and _fall < 0.0:
 		_fall = 0.0
@@ -166,7 +183,9 @@ func step(delta: float, combo: int) -> void:
 			_tier_flash = -1.0
 	if _fall >= 0.0:
 		_fall += delta
-		if _fall >= FALL:
+		var lasts := REEL_STANDS if _reel.visible else FALL
+		_reel.modulate.a = clampf((lasts - _fall) / REEL_FADES, 0.0, 1.0)
+		if _fall >= lasts:
 			_fall = -1.0
 			_tier = 0
 			_clock = 0.0
@@ -177,7 +196,7 @@ func step(delta: float, combo: int) -> void:
 
 
 func _draw() -> void:
-	if not showing():
+	if not showing() or _reel.visible:
 		return
 	var color := tier_color(_tier)
 	if _tier_flash >= 0.0:
@@ -189,7 +208,7 @@ func _draw() -> void:
 		var kick := 1.0 - _pulse / PULSE
 		tilt = -KICK_TILT_RAD * kick * (1.0 if shown % 2 == 0 else -1.0)
 	if _fall >= 0.0:
-		var t := _fall / FALL
+		var t := minf(1.0, _fall / FALL)
 		drop = DROP * t
 		color.a = 1.0 - t
 	var digits := str(shown)
