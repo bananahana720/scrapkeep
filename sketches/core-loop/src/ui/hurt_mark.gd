@@ -23,6 +23,12 @@ const FROM_SCALE := 1.35
 # The stroke of the loop round the machine that ended a run.
 const STROKE := 7.0
 const UNDER := 5.0
+# The dark edge of the arc, on each side and at both ends. On red water it is all that tells the arc from the ground, so
+# a little blow's arc keeps all of it.
+const RIM := 4.0
+const RIM_DARK := 0.92
+# Charcoal is as bright as dark red water.
+static var rim_ink := UiTokens.INK.darkened(0.75)
 # Half the arc and the picture's size: a light blow, then a heavy one.
 const HALF := Vector2(0.66, 1.1)
 const PICTURE := Vector2(52.0, 72.0)
@@ -300,7 +306,7 @@ func shape() -> Dictionary:
 	var bodied := _by != null
 	var turn := 0.0 if bodied else _turn(centre, way * radius, Rect2(Vector2.ZERO, size).grow(-disc - EDGE))
 	return {"centre": centre, "radius": radius, "way": way, "seat": way.rotated(turn), "half": PI if not from.is_finite() else (HALF.y if heavy else HALF.x) * (LITTLE_LENGTH if _little else 1.0),
-		"disc": disc, "picture": picture, "stroke": stroke, "bodied": bodied}
+		"disc": disc, "picture": picture, "stroke": stroke, "rim": RIM, "bodied": bodied}
 
 
 # How far round the ring the picture has to go to be whole on the screen.
@@ -360,13 +366,13 @@ func _draw() -> void:
 	var turn: float = at.way.angle()
 	var seat: float = at.way.angle_to(at.seat)
 	var stroke: float = at.stroke
-	var under := UNDER * stroke / STROKE
 	var skip: float = 0.0 if at.bodied else (at.disc + stroke * 0.5 + GAP) / radius
-	for side: float in [-1.0, 1.0]:
-		var near := turn + seat + side * skip
-		var far := turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12))
-		_arc(at.centre, radius, near, far, stroke + under, Color(UiTokens.INK, 0.7 * there))
-		_arc(at.centre, radius, near, far, stroke, Color(Palette.HAZARD, there))
+	# Both halves' edge first, or the second one's would cut the red in two.
+	for coat: Array in [[stroke + 2.0 * at.rim, Color(rim_ink, RIM_DARK * there)], [stroke, Color(Palette.HAZARD, there)]]:
+		for side: float in [-1.0, 1.0]:
+			var near := turn + seat + side * skip
+			var far := turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12))
+			_arc(at.centre, radius, near, far, coat[0], coat[1])
 	var middle: Vector2 = at.centre + at.seat * radius
 	if at.bodied:
 		_draw_splinters(there)
@@ -376,8 +382,10 @@ func _draw() -> void:
 		middle = edge.middle
 		var across: Vector2 = edge.dir.orthogonal() * at.disc * 0.8
 		var root: Vector2 = middle + edge.dir * at.disc * 0.5
-		draw_colored_polygon(PackedVector2Array([edge.tip, root + across, root - across]), Color(Palette.HAZARD, there))
-	draw_circle(middle, at.disc + (stroke + under) * 0.5, Color(UiTokens.INK, 0.7 * there), true, -1.0, true)
+		var point := PackedVector2Array([edge.tip, root + across, root - across])
+		draw_polyline(point + PackedVector2Array([edge.tip]), Color(rim_ink, RIM_DARK * there), at.rim * 2.0, true)
+		draw_colored_polygon(point, Color(Palette.HAZARD, there))
+	draw_circle(middle, at.disc + stroke * 0.5 + at.rim, Color(rim_ink, RIM_DARK * there), true, -1.0, true)
 	draw_circle(middle, at.disc, Color(UiTokens.STEEL_FILL, there), true, -1.0, true)
 	draw_arc(middle, at.disc, 0.0, TAU, 48, Color(Palette.HAZARD, there), stroke, true)
 	FoeShapes.draw_on(self, id, middle, at.picture, there)

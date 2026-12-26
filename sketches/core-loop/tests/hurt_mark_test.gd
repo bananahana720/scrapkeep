@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-bare -> [the picture stands clear of the ball]: the mark hears nothing of the ball's armour
 # PLANT --plant-nobody -> [a machine ahead in plain sight is marked too]: the blow names nobody
 # PLANT --plant-reborn -> [the next machine in that body is not marked]: a body does not say which life it is
+# PLANT --plant-thin -> [on red ground a dark edge parts the arc from it]
 # PLANT --plant-stays -> [its next warning takes the mark away]
 
 const VIEW := Vector2i(1600, 900)
@@ -295,6 +296,8 @@ func _who(world: World, mark) -> void:
 	_t.eq("it stands on the machine's side", wrong_way, [])
 	machine.global_position = BEHIND * 3.0
 	_strike(world, machine)
+	_on_red(world, mark, machine)
+	_strike(world, machine)
 	_t.check("a machine behind the ball has its face at the edge and no splinters", mark.faces() == machine and mark.rect().has_area() and mark.splinters().is_empty())
 
 	# Out of the picture and only just back in: the face does not flicker there.
@@ -352,6 +355,21 @@ func _who(world: World, mark) -> void:
 	mark._process(STEP)
 	_t.check("nor does one that is freed", mark.shown() and not mark.rect().has_area())
 	_t.check("a machine that is gone leaves nothing round it", mark.splinters().is_empty() and mark.faces() == null)
+	mark.clear()
+
+
+# In red water the view away from the machine has the arc alone, red on red. The dark edge has to part them: wide enough to be
+# seen on both sides, as dark as the splinters' own, and as wide for a little blow.
+func _on_red(world: World, mark, machine: Machine) -> void:
+	var red := Color("8e1f16")
+	for cost: float in [0.3, 10.0]:
+		mark.clear()
+		_emit(world, "chaser", RIGHT, cost, 0.0, false, machine)
+		var at: Dictionary = mark.shape()
+		var rim: float = 1.0 if "--plant-thin" in OS.get_cmdline_user_args() else at.rim
+		var edge := red.lerp(HurtMark.rim_ink, HurtMark.RIM_DARK)
+		_t.check("on red ground a dark edge parts the arc from it: %s" % ("a little blow" if cost < 1.0 else "a full one"),
+			rim >= 3.5 and edge.get_luminance() < red.get_luminance() * 0.4, "%.1f px, %.3f on %.3f" % [rim, edge.get_luminance(), red.get_luminance()])
 	mark.clear()
 
 
