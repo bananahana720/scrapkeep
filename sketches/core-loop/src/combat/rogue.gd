@@ -330,6 +330,20 @@ func _unwatched() -> bool:
 	return true
 
 
+# On its way home it looks round for itself. Skirting what stands before it, as the crowd does, takes that way from it again.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	return way if leaving else super._round_block(way, delta)
+
+
+# Its place can lie on another island. No bridge has to lead there: it goes over the rim, and out of sight down there.
+func _short_of_sky(way: Vector3, delta: float) -> Vector3:
+	return way if leaving else super._short_of_sky(way, delta)
+
+
+func _back_on_deck() -> bool:
+	return false if leaving else super._back_on_deck()
+
+
 # A ball that comes to where it waits does not have to go round it.
 func _out_of_the_way() -> Vector3:
 	var to_ball := _flat_to_ball()

@@ -7,7 +7,7 @@ extends SceneTree
 # nothing for that. A blow it had begun is over, and its mark goes. Back at its own place it is met again with what it
 # had lost, its phase and its pieces too. A Warden still far off sends nobody home. A Warden's fight that began sends it
 # home the same way, and one the ball follows home fights on there. One that stands in the way of a rolling ball costs
-# that ball no speed.
+# that ball no speed. Where its place is on another island it goes over the rim.
 # PLANT --plant-stays -> [park_dam 60 Hz: and it is gone], [park_dam 60 Hz: beside the Warden it is not met]
 # PLANT --plant-whole -> [park_dam 60 Hz: with what it had lost]
 
@@ -85,6 +85,9 @@ func _run() -> void:
 			if CORNERS.has(_map()):
 				await _enter(stage)
 				await _out_of_a_corner(hz)
+			if game.ctx.terrain.map().sky_below() > -INF:
+				await _enter(stage)
+				await _over_the_rim(hz)
 			if stage == 1:
 				await _enter(stage)
 				await _warden_wakes(hz)
@@ -263,6 +266,46 @@ func _out_of_a_corner(hz: int) -> void:
 		await physics_frame
 		ticks += 1
 	t.check(says + "it finds a way out", ticks < OUT_OF_CORNER_S * hz, "after %.1f s" % (ticks / float(hz)))
+	game.world.rogue = null
+
+
+# Its place is on another island and no bridge leads there. It goes over the rim, does not come back up, and is gone in
+# the end also when the player looks down after it the whole time.
+func _over_the_rim(hz: int) -> void:
+	var says := "%s %d Hz, over the rim: " % [_map(), hz]
+	var home: Vector2 = game.world.rogue_plan.get("at", Vector2.ZERO)
+	var rogue: Node3D = await _wake()
+	if not t.check(says + "the rogue is met", is_instance_valid(rogue)):
+		return
+	_fights(rogue)
+	var sky: float = game.ctx.terrain.map().sky_below()
+	var beacon: Vector3 = game.ctx.terrain.beacon_point(game.run.stage)
+	var rim := Vector2(beacon.x, beacon.z - maxf(55.0, game.ctx.terrain.map().reach_m + 15.0))
+	var out: Vector2 = rim.direction_to(home)
+	_put(rim)
+	while game.ctx.terrain.height(rim.x, rim.y) >= sky and rim.distance_to(home) > 1.0:
+		rim += out
+	var before := rim - out * BESIDE_M
+	rogue.global_position = game.ctx.terrain.drop_point(before.x, before.y, rogue.half_height + 0.2)
+	rogue.velocity = Vector3.ZERO
+	var looks := Camera3D.new()
+	root.add_child(looks)
+	looks.global_position = Vector3(rim.x + 3.0, sky + 150.0, rim.y)
+	looks.make_current()
+	var under := false
+	var back := false
+	var ticks := 0
+	while is_instance_valid(rogue) and not rogue.is_queued_for_deletion() and ticks < GONE_WITHIN_S * hz:
+		looks.look_at(rogue.global_position)
+		await physics_frame
+		ticks += 1
+		if is_instance_valid(rogue):
+			under = under or rogue.global_position.y < sky
+			back = back or (under and rogue.global_position.y >= sky)
+	t.check(says + "it goes down and stays down", under and not back)
+	t.check(says + "and it is gone, watched or not", ticks < GONE_WITHIN_S * hz, "after %.1f s" % (ticks / float(hz)))
+	game.camera.cam.make_current()
+	looks.free()
 	game.world.rogue = null
 
 
