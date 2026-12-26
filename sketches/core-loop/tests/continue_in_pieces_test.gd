@@ -172,7 +172,7 @@ func _disk_follows() -> void:
 		await process_frame
 	game.run.add_cogs(9)
 	var cogs: int = game.run.cogs
-	await create_timer(game.flow.KEEP_EVERY_S + 1.0).timeout
+	await _c.ticks(ceili((game.flow.KEEP_EVERY_S + 1.0) * Engine.physics_ticks_per_second))
 	while game.flow.keeping():
 		await process_frame
 	_t.check("ends: after the last piece the run is saved again by itself", await _c.again() and _c.game.run.cogs == cogs, "%d of %d" % [_c.game.run.cogs, cogs])

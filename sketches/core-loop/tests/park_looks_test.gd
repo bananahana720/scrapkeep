@@ -5,6 +5,7 @@ extends SceneTree
 # picture in which the game moves. --plant-eager shows it before the driver is done.
 
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const LONGEST_MS := 40000
 const T := preload("res://tests/support/t.gd")
 
@@ -45,8 +46,8 @@ func _run() -> void:
 	var since := 0
 	var ended := false
 	# It waits for worker threads in between, on a busy computer for many pictures.
-	var until := Time.get_ticks_msec() + LONGEST_MS
-	while Time.get_ticks_msec() < until:
+	var until := SimClock.display_msec() + LONGEST_MS
+	while SimClock.display_msec() < until:
 		ended = looks.enough(maker, false)
 		if ended:
 			break
