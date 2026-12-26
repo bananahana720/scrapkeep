@@ -26,7 +26,26 @@ const SPEC := {"mounting": "headframe"}
 const LONGEST_FRAMES := 1200
 const NEAR := 0.002
 
+
+class ScriptErrors extends Logger:
+	var _lock := Mutex.new()
+	var _seen: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			_lock.lock()
+			_seen.append("%s:%d %s" % [file, line, rationale if rationale != "" else code])
+			_lock.unlock()
+
+	func seen() -> Array[String]:
+		_lock.lock()
+		var now := _seen.duplicate()
+		_lock.unlock()
+		return now
+
+
 var _t := T.new("park_ahead_test")
+var _errors := ScriptErrors.new()
 var _game
 var _covered := false
 
@@ -38,6 +57,7 @@ func _initialize() -> void:
 func _run() -> void:
 	if _t.refused:
 		return
+	OS.add_logger(_errors)
 	_files()
 	_game = Game.new()
 	_game.test_mode = true
@@ -48,10 +68,13 @@ func _run() -> void:
 	await process_frame
 	await _warden()
 	await _dresses_whom()
+	await _without_body()
 	await _goes_on()
 	_stones()
 	await _gives_back()
 	_game.free()
+	_t.eq("no script error on the way", _errors.seen(), [])
+	OS.remove_logger(_errors)
 	quit(_t.verdict())
 
 
@@ -136,6 +159,19 @@ func _dresses_whom() -> void:
 		stands_as[stage] = work.dresses_warden()
 		work.free()
 	_t.eq("a body is prepared for the Wardens who wear one", stands_as, {1: false, 2: false, 3: true, 4: true, 5: true, 6: true})
+
+
+# With no body to prepare the work still reads its files, and is done without waiting for a picture.
+func _without_body() -> void:
+	_covered = false
+	_game.work_ahead(1)
+	var work: Node = _game.get_node("ParkAhead")
+	var frames := 0
+	while frames < LONGEST_FRAMES and not work.is_done():
+		await process_frame
+		frames += 1
+	_t.check("the work ahead of a Warden without a body gets done", work.is_done(), "%d frames" % frames)
+	work.free()
 
 
 func _goes_on() -> void:

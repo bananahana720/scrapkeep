@@ -115,7 +115,8 @@ func _list() -> void:
 		_jobs.append(_lay_lash)
 		for shader: Shader in [IslandBallast.Rock, IslandBallast.Scan, IslandLash.Paint] + IslandLash.MELTS:
 			_jobs.append(_read_shader.bind(shader))
-	_unread = _assets.warden_meshes(_family) if _dressed else []
+	if _dressed:
+		_unread = _assets.warden_meshes(_family)
 
 
 # Everything his dress needs of his meshes, at once: reading them stops the game until the graphics card has caught up.
