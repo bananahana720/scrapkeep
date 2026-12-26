@@ -158,6 +158,10 @@ func pose(eye: Vector3, rider: Vector3, sheave: Vector3, tied: bool, hung: Vecto
 		from = to
 
 
+func hive() -> MeshInstance3D:
+	return _hive
+
+
 func topple(lean: Basis, middle: Vector3) -> void:
 	_hive.transform = Transform3D(lean, middle + lean * (_hive.position - middle))
 

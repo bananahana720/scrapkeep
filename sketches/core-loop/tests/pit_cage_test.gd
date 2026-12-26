@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -32,6 +32,23 @@ const BASKET_TALL := 3.6
 const LAMP_HALF := 2.1
 const HIVE_UNDER := 1.0
 const MOVES := ["hoist_cage_hauled", "hoist_cage_down", "hoist_cage_stopped"]
+
+# How many throws ended by the ball's touch, and how many alone.
+var touched := {}
+
+
+# Another machine that lies open far off.
+class Other extends Node3D:
+	signal arrived
+	signal died
+	var row := {"crew": "31"}
+	var hp := 10.0
+	var max_hp := 10.0
+	func is_dead() -> bool: return false
+	func is_weak() -> bool: return true
+	func in_the_fight() -> bool: return true
+	func break_off() -> void: pass
+
 
 var heard: Array[String] = []
 
@@ -930,8 +947,8 @@ func _fresh_ramp(hz: int) -> void:
 
 
 # With one piece left the timbers under him carry the sign and its colour before the blow. A slow blow brings him down a
-# clear step. The one that takes the last timber throws him clear of his shaft: from every side and at every speed he comes
-# into the picture the player already has, crashes on open ground beside the ball's way, and only there it is over.
+# clear step. The one that takes the last timber throws him out between the tower's legs, from every side and at every
+# speed, into the line the ball rolls in. The ball's own touch breaks him there, and costs it nothing.
 func _last_blow(hz: int) -> void:
 	await _to_the_timbers()
 	var side: Vector3 = pit.rig.bearings[0].cross(Vector3.UP)
@@ -944,16 +961,95 @@ func _last_blow(hz: int) -> void:
 		await physics_frame
 	t.check("a slow blow brings him down a step, at %d Hz" % hz, high - warden.global_position.y >= 2.8, "%.1f m in 0.4 s" % (high - warden.global_position.y))
 	var row := 0
-	for k in 8:
-		for speed: float in [9.0, 20.0, 30.0]:
+	for deg: float in [0.0, 22.5, 60.0, 67.5, 112.5, 135.0, 157.5, 202.5, 247.5, 270.0, 292.5, 337.5]:
+		for speed: float in [9.0, 20.0, 30.0, 40.0, 55.0]:
 			row += 1
-			# Every one of them at one rate, and every third at the others.
-			if hz == 90 or row % 3 == k % 3:
-				await _thrown(hz, 22.5 + 45.0 * k, speed)
+			# Every one of them at one rate, and every fifth at the others.
+			if hz == 90 or row % 5 == (row / 5) % 5:
+				await _thrown(hz, deg, speed)
+	if hz == 90:
+		t.check("most balls that are left alone roll into him themselves", touched.get(false, 0) > touched.get(true, 0), str(touched))
 	# A slam takes the last timber too, and leaves the ball standing or barely rolling over his shaft.
 	for speed: float in [0.0, 2.0]:
 		await _thrown(hz, 67.5, speed, true)
 		await _stays_up(hz, "after a slam, rolling at %.0f m/s, at %d Hz" % [speed, hz])
+
+
+# A blow of any kind that beats him while he falls takes his cage and his lamp with him as well.
+func _struck_down(hz: int) -> void:
+	for kind: String in ["slam", "stomp"]:
+		for at_share: float in [0.55, 0.82, 1.0]:
+			await _to_the_timbers()
+			pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
+			var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(270.0))
+			await _slam_timbers(out, 0.0)
+			for i in 2 * hz:
+				await physics_frame
+				if pit.hoist.thrown_share() >= at_share:
+					break
+			await physics_frame
+			var id := "by a %s at %.2f of his way, at %d Hz" % [kind, at_share, hz]
+			t.check("his cage is still about him, %s" % id, pit.rig.cage.visible)
+			warden.fleet.combat.strike(warden, kind, 1000.0)
+			var beaten: bool = not is_instance_valid(warden) or warden.is_dead()
+			await physics_frame
+			await physics_frame
+			t.eq("the blow beats him, and neither cage nor lamp stays, %s" % id, [beaten, pit.rig.cage.visible, pit.rig.get_node("Eye").visible], [true, false, false])
+
+
+# The deck over his shaft stays whole for as long as the ball is on it, however far off the eye is.
+func _deck_holds(hz: int) -> void:
+	await _to_the_timbers()
+	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
+	await _slam_timbers(pit.rig.bearings[0], 0.0)
+	for i in 6 * hz:
+		await physics_frame
+		if not is_instance_valid(warden) or warden.is_dead():
+			break
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.global_position = pit.rig.global_position + Vector3(200.0, 40.0, 0.0)
+	eye.make_current()
+	var at: Vector3 = pit.rig.hole()
+	at.y = pit.rig.surface(at.x, at.z) + REST
+	for i in hz:
+		player.reset_to(at, Vector3.ZERO)
+		await physics_frame
+	t.eq("with the ball on it the deck holds, the eye being far off, at %d Hz" % hz, [pit.rig.get_viewport().get_camera_3d() == eye, pit.rig.deck != null], [true, true])
+	at += pit.rig.bearings[0] * 80.0
+	at.y = pit.rig.ground.height(at.x, at.z) + REST
+	for i in hz:
+		player.reset_to(at, Vector3.ZERO)
+		await physics_frame
+	t.check("with both well off it falls in, at %d Hz" % hz, pit.rig.deck == null)
+	eye.free()
+
+
+# His mark goes as he breaks. That of another machine, open far behind him, comes only when his moment is over.
+func _no_other_mark(hz: int) -> void:
+	await _to_the_timbers()
+	var other := Other.new()
+	root.add_child(other)
+	game.world.rogue = other
+	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
+	await _strike_timbers(pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(270.0)), 13.0, 20.0)
+	for i in 6 * hz:
+		if not is_instance_valid(warden) or warden.is_dead():
+			break
+		await physics_frame
+	var early := 0
+	var later := 0
+	for i in 4 * hz:
+		var lens: Camera3D = game.camera.cam
+		other.global_position = lens.global_position - lens.global_basis.z * 40.0
+		await physics_frame
+		var share: float = i / float(hz)
+		early += int(share > 0.25 and share < pit.rig.BREAK_HELD - 0.1 and game.hud.boss_spot.shown())
+		later += int(share > pit.rig.BREAK_HELD + 0.5 and game.hud.boss_spot.shown())
+	t.eq("no other machine is marked while he comes apart, at %d Hz" % hz, early, 0)
+	t.check("it is marked once that is over, at %d Hz" % hz, later > 0, "%d steps" % later)
+	game.world.rogue = null
+	other.free()
 
 
 func _to_the_timbers() -> void:
@@ -1017,43 +1113,114 @@ func _thrown(hz: int, deg: float, speed: float, slam := false) -> void:
 	else:
 		await _strike_timbers(out, 13.0, speed)
 	var id := "%sfrom %.0f degrees at %.0f m/s, at %d Hz" % ["by a slam, " if slam else "", deg, speed, hz]
-	var ball = warden.target
-	var cam: Camera3D = game.camera.cam
-	var seen := 0
-	var hidden := 0
-	var steps := 0
-	var near := INF
-	var last := false
-	var after := 0
-	var run: Vector3 = ball.body().linear_velocity
-	var slowed := 0.0
-	var lay := Vector3.INF
 	var fell := [Vector3.INF]
 	warden.died.connect(func(at: Vector3, _scrap: int) -> void: fell[0] = at)
-	while after < 3 * hz and is_instance_valid(warden) and not warden.is_dead():
+	var ball = warden.target
+	var in_iron := 0
+	var after := 0
+	var lay := Vector3.INF
+	var gap := INF
+	var landed := -1.0
+	var boxes := 0
+	var cam: Camera3D = game.camera.cam
+	var steps := 0
+	var seen := 0
+	var last := false
+	var hidden := 0
+	var runs: Array[Vector3] = []
+	var run: Vector3 = ball.body().linear_velocity
+	var start: Vector3 = ball.ball_position()
+	var line := run.slide(Vector3.UP).normalized() if run.length() > 1.0 else Vector3.ZERO
+	var passed := false
+	while after < 6 * hz and is_instance_valid(warden) and not warden.is_dead():
 		await physics_frame
 		after += 1
 		if not is_instance_valid(warden) or warden.is_dead():
 			break
-		steps += 1
+		run = ball.body().linear_velocity
+		runs.append(run)
 		lay = warden.global_position
-		last = cam.is_position_in_frustum(lay)
-		seen += int(last)
-		if after > hz / 2:
-			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, warden.global_position + Vector3.UP * 3.0, 1)
-			hidden += int(not cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
-		near = minf(near, warden.global_position.distance_to(ball.ball_position()))
+		gap = _drawn_gap(ball.ball_position()) if pit.rig.fallen_gap(ball.ball_position()) < 4.0 else INF
+		# Rolling on in its line it gets to where he lies.
+		var gone: Vector3 = ball.ball_position() - start
+		passed = passed or (line != Vector3.ZERO and pit.hoist.thrown_share() >= 1.0 and absf(gone.dot(line.cross(Vector3.UP))) < 1.5 and gone.dot(line) >= (lay - start).dot(line))
+		var share: float = pit.hoist.thrown_share()
+		in_iron += int(share > 0.1 and _in_iron(lay + Vector3.UP * 1.5))
+		if landed < 0.0:
+			steps += 1
+			last = cam.is_position_in_frustum(lay)
+			seen += int(last)
+			if share > 0.5:
+				var ray := PhysicsRayQueryParameters3D.create(cam.global_position, lay + Vector3.UP * 3.0, 1)
+				hidden += int(not cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
+		landed = after / float(hz) if landed < 0.0 and share >= 1.0 else landed
+		boxes += int(not game.ctx.screen_busy.held_back())
+	var alone: bool = landed > 0.0 and after / float(hz) - landed > 2.95
+	var kept := INF
+	var at_iron := false
+	var turned := 0.0
+	var eye: Vector3 = -game.camera.cam.global_basis.z
+	for i in roundi(0.5 * hz):
 		var now: Vector3 = ball.body().linear_velocity
-		slowed = maxf(slowed, run.length() - now.length())
-		run = now
-	print("THROWN %s: in the picture %d%% of the way, at the crash %s, behind iron %d%% of the second half, over after %.2f s, never nearer than %.1f m" % [id, 100 * seen / maxi(1, steps), last, 200 * hidden / hz, after / float(hz), near])
-	t.check("he is in the picture most of the way and where he crashes, %s" % id, last and seen >= 0.6 * steps and hidden <= 0.2 * hz, "%d of %d, last %s, hidden %d" % [seen, steps, last, hidden])
-	t.check("it is over with the crash, about a second after the blow, %s" % id, absf(after / float(hz) - 1.0) < 0.1, "%.2f s" % (after / float(hz)))
-	t.check("he comes nowhere near the ball, and nothing hurts or stops it, %s" % id, near > 5.0 and game.run.hp >= hp and slowed < 3.0, "%.1f m, slowed %.1f m/s in a step" % [near, slowed])
+		at_iron = at_iron or (i < 4 and _in_iron(ball.ball_position()))
+		if i < 4:
+			kept = minf(kept, now.length() - run.length())
+			if run.length() > 3.0:
+				turned = maxf(turned, rad_to_deg(now.slide(Vector3.UP).angle_to(run.slide(Vector3.UP))))
+		boxes += int(not game.ctx.screen_busy.held_back())
+		await physics_frame
+	var swung := rad_to_deg(eye.slide(Vector3.UP).angle_to((-game.camera.cam.global_basis.z).slide(Vector3.UP)))
+	print("THROWN %s: down after %.2f s, broken after %.2f s %s, ball %.1f m from what is drawn, in the picture %d%% and hidden %d steps, in iron %d steps, ball lost %.1f m/s and turned %.1f degrees, view turned %.1f" % [id, landed, after / float(hz), "alone" if alone else ("by the ball" if landed > 0.0 else "in the air by the ball"), gap, 100 * seen / maxi(1, steps), hidden, in_iron, -kept, turned, swung])
+	touched[alone] = touched.get(alone, 0) + 1
+	t.check("he is beaten, %s" % id, fell[0].is_finite())
+	t.check("he is in the picture most of the way and where he comes down, %s" % id, last and seen >= 0.6 * steps and hidden <= 0.2 * hz, "%d of %d, last %s, hidden %d" % [seen, steps, last, hidden])
+	t.eq("he flies clear of the tower and the ramps, %s" % id, in_iron, 0)
+	t.check("a ball that keeps its line and gets there touches him, %s" % id, not (alone and passed), "in the line, passed him: %s" % passed)
+	if alone:
+		t.check("left alone he breaks after about three seconds, %s" % id, absf(after / float(hz) - landed - 3.0) < 0.1, "%.2f s after he lay there" % (after / float(hz) - landed))
+	else:
+		t.check("it is the ball's touch that breaks him, %s" % id, gap < 1.6 + speed / hz, "%.1f m" % gap)
+	# The turn it was in already, over as many steps, is its own.
+	var bent := rad_to_deg(runs[-5].slide(Vector3.UP).angle_to(run.slide(Vector3.UP))) if runs.size() > 4 and run.length() > 3.0 else 0.0
+	# What a leg of the tower or a ramp does to it in that same moment is not his doing.
+	if not at_iron:
+		t.check("it costs the ball no speed and no turn, %s" % id, kept > -1.5 and turned < 2.0 + bent, "%.1f m/s, %.1f degrees, %.1f before" % [kept, turned, bent])
+	t.check("it costs no health and no turn of the view, %s" % id, swung < 4.0 and game.run.hp >= hp, "%.1f degrees" % swung)
+	t.eq("no box comes up while he falls and breaks, %s" % id, boxes, 0)
 	var ends: Vector3 = fell[0]
-	t.check("he ends where he crashed and not at his shaft, %s" % id, ends.distance_to(lay) < 3.0, "%.1f m from there" % ends.distance_to(lay))
-	await physics_frame
+	t.check("he ends where he lay and not at his shaft, %s" % id, ends.distance_to(lay) < 3.0, "%.1f m from there" % ends.distance_to(lay))
 	t.check("no cage is left hanging, %s" % id, not pit.rig.cage.visible and not pit.rig.get_node("Eye").visible)
+
+
+# How far this place is from what is drawn of him and his cage.
+func _drawn_gap(at: Vector3) -> float:
+	var nearest := INF
+	for view: MeshInstance3D in pit.rig.find_children("*", "MeshInstance3D", true, false) + warden.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or not view.is_visible_in_tree() or not (pit.rig.cage.is_ancestor_of(view) or view == pit.rig.hive() or warden.is_ancestor_of(view)):
+			continue
+		var faces := view.mesh.get_faces()
+		for k in range(0, faces.size(), 3):
+			var a := view.global_transform * faces[k]
+			var b := view.global_transform * faces[k + 1]
+			var c := view.global_transform * faces[k + 2]
+			var up := (b - a).cross(c - a).normalized()
+			var foot := at - up * (at - a).dot(up)
+			if (b - a).cross(foot - a).dot(up) >= 0.0 and (c - b).cross(foot - b).dot(up) >= 0.0 and (a - c).cross(foot - c).dot(up) >= 0.0:
+				nearest = minf(nearest, foot.distance_to(at))
+			for pair: Array in [[a, b], [b, c], [c, a]]:
+				nearest = minf(nearest, Geometry3D.get_closest_point_to_segment(at, pair[0], pair[1]).distance_to(at))
+	return nearest
+
+
+func _in_iron(at: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = 1.5
+	query.collision_mask = 1
+	query.transform.origin = at
+	return pit.rig.get_world_3d().direct_space_state.intersect_shape(query, 8).any(func(got: Dictionary) -> bool:
+		var path := str(got["collider"].get_path())
+		return "Landmark" in path or "Ramp" in path or "Skip" in path)
 
 
 # A ram on the shut Warden costs him nothing and answers dull: no light on him, no ring, no shards. A ball that is already on

@@ -181,7 +181,7 @@ func _killed_early(hz: int) -> void:
 			warden.lose_piece()
 			await _run(2.0)
 		pit.hoist.lose_chunk(0)
-		for i in 4 * hz:
+		for i in 5 * hz:
 			if pit.hoist.settled():
 				break
 			await _step()
