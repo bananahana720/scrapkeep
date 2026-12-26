@@ -288,9 +288,8 @@ func claim_sound(speaking: bool) -> bool:
 
 
 # `scene` says what this instant is like, see moment_watch.gd. Clocks always run; the scene is
-# only read while a moment is waiting. A `scene` may be a glance: fighting, speaking, aloft and the
-# pilot, with `whole` to call for all of it once a line may be said. It will do for a pilot whose
-# first line was said, see first_call_open().
+# only read while a moment is waiting. A `scene` may be a glance: fighting, speaking and aloft, with
+# `whole` to call for all of it in the step in which it matters.
 func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	_rest = maxf(0.0, _rest - delta)
 	_since_hit += delta
@@ -324,8 +323,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
-		if scene.has("whole"):
-			scene = scene.whole.call()
+		_look_round(scene)
 		var again := _come_again(scene) if alone.is_empty() else {}
 		if not again.is_empty():
 			return again
@@ -333,6 +331,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+func _look_round(scene: Dictionary) -> void:
+	if scene.has("whole"):
+		scene.merge(scene.whole.call(), true)
+		scene.erase("whole")
 
 
 # A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
@@ -645,17 +649,13 @@ func heard_but_last() -> Dictionary:
 
 # Whether this pilot still owes the line that opens a new game.
 func first_call_due(scene: Dictionary) -> bool:
+	_look_round(scene)
 	var facts: Dictionary = scene.get("facts", {})
 	for moment in _first_calls(String(scene.get("pilot", ""))):
 		for row in _in_turn(moment, MOMENTS[moment], scene):
 			if _needs_hold(row, MOMENTS[moment], facts):
 				return true
 	return false
-
-
-# Whether a first call of this pilot has never been said: first_call_due() then asks for the facts.
-func first_call_open(pilot: String) -> bool:
-	return not _first_calls(pilot).is_empty()
 
 
 func _first_calls(pilot: String) -> Array:

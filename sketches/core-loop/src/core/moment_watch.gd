@@ -294,11 +294,7 @@ func step(delta: float) -> void:
 # What decides whether anybody may speak now. The rest of the scene takes far longer to gather, and
 # is asked for in the step in which a line may be said.
 func _glance() -> Dictionary:
-	var pilot := _pilot()
-	if director.first_call_open(pilot):
-		return _scene()
 	var out := _air_and_voices()
-	out["pilot"] = pilot
 	out["whole"] = _scene
 	return out
 
