@@ -429,6 +429,11 @@ func too_dear() -> bool:
 	return in_reach() and _too_poor() and _seen(false)
 
 
+# The key is on its way from one signed piece to the next. It takes nothing then, and nobody else gets the press either.
+func turning() -> bool:
+	return in_reach() and not key_busy and _turn_s > 0.0 and _seen(false)
+
+
 func _seen(with_key: bool) -> bool:
 	var offers := dear_offers if _rack_of(_in_reach).kind == DEAR else sign_offers
 	return not offers.is_valid() or offers.call(_in_reach.row, with_key)

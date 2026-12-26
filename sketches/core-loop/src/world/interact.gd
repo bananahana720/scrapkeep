@@ -574,7 +574,7 @@ func claims(face_in_reach := false) -> bool:
 	if device != null:
 		return not face_in_reach or device.near(ctx.player.shown_position())
 	var racks = _racks()
-	if racks != null and racks.can_buy():
+	if racks != null and (racks.can_buy() or racks.turning()):
 		return true
 	# With too few cogs the key only makes the lights swell, so a pole that can be thrown goes first.
 	return not face_in_reach and (_call_available() or racks != null and racks.too_dear() and not ctx.player.pole_ready())

@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-short-key -> [the sign shows the key long enough to press it]
 # PLANT --plant-blind-key -> [the key buys nothing without a sign]
 # PLANT --plant-hasty-key -> [a press as the sign turns to the next piece buys nothing]
+# PLANT --plant-lost-key -> [a press as the sign turns throws no pole]
 # PLANT --plant-greedy-rack -> [too few cogs: the key throws the pole]
 # PLANT --plant-deaf-rack -> [the sign shows no key beside a device]
 # PLANT --plant-stubborn-lamp -> [the lamp makes way for a price]
@@ -70,6 +71,7 @@ func _play() -> void:
 			await _turns("%d Hz" % hz)
 			await _device("%d Hz" % hz)
 			await _pole("%d Hz" % hz)
+			await _keeps("%d Hz" % hz)
 			await _buys("%d Hz" % hz)
 		_game.world.goal_mast = mast
 		_run.close()
@@ -254,6 +256,27 @@ func _pole(label: String) -> void:
 	_presses()
 	await _run.ticks(3)
 	t.check(label + ": past the rack the key throws the pole", poles.thrown == before + 1 and _game.run.cogs == PURSE, "%d thrown, %d cogs" % [poles.thrown - before, _game.run.cogs])
+
+
+# With the pole in hand: as the sign turns to the next piece, the press goes to nobody.
+func _keeps(label: String) -> void:
+	var side: Vector3 = _rack.hooks[0].global_position - _hook().global_position
+	await _stands(7.0, side)
+	var racks = _game.build.racks
+	var poles = _game.combat.poles
+	var claim: Callable = _game.player.interact_claim
+	if T.plant_active("--plant-lost-key"):
+		_game.player.interact_claim = func(face: bool) -> bool: return not racks.turning() and claim.call(face)
+	var before: int = poles.thrown
+	var from: Vector3 = _hook().global_position - _way * 7.0 - side
+	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), Vector3.ZERO)
+	await _run.ticks(3)
+	var ready: bool = _game.player.pole_ready() and racks.turning()
+	for i in _ticks(TURN_S - 0.1):
+		_presses()
+		await physics_frame
+	_game.player.interact_claim = claim
+	t.check(label + ": a press as the sign turns throws no pole", ready and poles.thrown == before and _game.run.cogs == PURSE, "ready %s, %d thrown, %d cogs" % [ready, poles.thrown - before, _game.run.cogs])
 
 
 # With the pole in hand too, the piece on the sign goes first.
