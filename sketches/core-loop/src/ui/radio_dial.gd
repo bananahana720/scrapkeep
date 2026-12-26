@@ -93,6 +93,12 @@ func fold() -> void:
 	_swell = 0.0
 
 
+# Something small is about to be read: a card that came by itself makes way, one the player asked for stays.
+func make_way() -> void:
+	if _by_itself and swollen():
+		fold()
+
+
 func teach() -> void:
 	_teach = TEACH
 

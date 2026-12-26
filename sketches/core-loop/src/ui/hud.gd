@@ -1711,6 +1711,8 @@ func _name_taken(part_id: String) -> void:
 	if look.is_empty():
 		return
 	var mark: Texture2D = EquipmentMarks.for_id(part_id)
+	if _corner_chip is RadioDial:
+		_corner_chip.make_way()
 	part_name.show_taken(look["name"], mark if mark != null else Icons.texture(look["icon"]))
 	_seat_part_name()
 

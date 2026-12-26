@@ -18,8 +18,8 @@ const NAME_WORDS := 2
 const FONT := UiTokens.BODY
 const FADE := 0.25
 const LIFT := Vector2(0.0, -28.0)
-# Under the row of beads at the side of the ball.
-const DROP := Vector2(0.0, 48.0)
+# Under the row of beads at one side of the ball and the gear at the other, however long the name.
+const DROP := Vector2(0.0, 60.0)
 const SIDE := 34.0
 const AVOID_GAP := 4.0
 
@@ -153,16 +153,22 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not speaks():
 		return []
-	var c := EventKinds.role_color("amber")
+	var c := _ink()
 	var alpha := clampf(left / FADE, 0.0, 1.0)
 	return [Color(c, 1.0) if alpha >= 0.99 else Color.BLACK.lerp(c, alpha)]
+
+
+# A card just taken is the player's own.
+func _ink() -> Color:
+	return Palette.ARC if under else EventKinds.role_color("amber")
 
 
 func _draw() -> void:
 	if not speaks():
 		return
-	var color := EventKinds.role_color("amber")
-	color.a = clampf(left / FADE, 0.0, 1.0)
+	var color := _ink()
+	# Plate, sign and letters with their dark edge go together.
+	self_modulate.a = clampf(left / FADE, 0.0, 1.0)
 	var plate := rect()
 	UiDraw.pill(self, plate, UiDraw.OUTLINE, color, color.a)
 	var x := plate.position.x + 10.0
