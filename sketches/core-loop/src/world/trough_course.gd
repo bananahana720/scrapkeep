@@ -187,6 +187,7 @@ func _bents() -> Array:
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
 			var under: Array[float] = []
+			var tops: Array[Transform3D] = []
 			for way: float in [-1.0, 1.0]:
 				var leg_y := float(_ground.call(at.x, at.z))
 				var foot := Vector3.ZERO
@@ -196,8 +197,10 @@ func _bents() -> Array:
 				foot.y = leg_y
 				feet.append(foot)
 				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
+				tops.append(_timber.feet.top_for(foot, side, _ground) if _timber != null else Transform3D.IDENTITY)
 			bent["feet"] = feet
 			bent["under"] = under
+			bent["tops"] = tops
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
 			bent["frame"] = _upright(bent)
 			return bent))
@@ -283,7 +286,7 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 		var feet := []
 		for bent: Dictionary in row:
 			if float(bent.tall) >= LEG_TOP_M:
-				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
+				feet.append_array(range(2).map(func(i: int) -> Array: return [bent.feet[i], bent.side, bent.under[i], bent.tops[i]]))
 		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
 	out["mouth"] = _shape_and_mesh(of, of.mouth_m, of.spans[0].x)
 	var skirts := of.skirts()
@@ -468,11 +471,7 @@ func _show_ground(shell: ShaderMaterial) -> void:
 		var mesh: ArrayMesh = _baked.footings[i]
 		if mesh == null:
 			continue
-		var label := "Footings_Span%d" % (i + 1)
-		add_child(_timber.feet.view(mesh, _timber, label))
-		var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
-		if not faces.is_empty():
-			add_child(_solid("%s_Body" % label, _shape(faces)))
+		add_child(_timber.feet.view(mesh, _timber, "Footings_Span%d" % (i + 1)))
 	var leaks := PackedFloat32Array()
 	leaks.resize(LEAK_CELLS)
 	for row: Array in _baked.bents:

@@ -29,6 +29,7 @@ const SKIRT_OUT := 2.4
 const SKIRT_STEPS := 8
 const SKIRT_ROOM_M := 2.1
 const SKIRT_SUNK_M := 0.3
+const SKIRT_END_M := 0.05
 const MOUTH_ARC_DEG := 80.0
 # Over these first metres the wings of the mouth rise out of the ground.
 const APRON_M := 10.0
@@ -419,7 +420,7 @@ func _skirt(d: float, way: int, ground: Callable) -> PackedVector3Array:
 		var p := from + line.side(d) * way * maxf(tall, 0.0) * SKIRT_OUT * share
 		p.y = float(ground.call(p.x, p.z)) + tall * (1.0 - share) * (1.0 - share) if tall > 0.0 else from.y - SKIRT_SUNK_M
 		out.append(p)
-	out[SKIRT_STEPS].y -= SKIRT_SUNK_M
+	out[SKIRT_STEPS].y -= SKIRT_END_M
 	return out
 
 

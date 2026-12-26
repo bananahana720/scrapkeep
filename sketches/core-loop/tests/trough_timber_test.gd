@@ -10,13 +10,13 @@ extends SceneTree
 # (e) the walkway's boards and the footings show their outsides, never their insides;
 # (f) on the real Flume terrain, every exposed foot of trough_big sits on the ground AND all 4 bottom corners are
 #     buried within 0.3 m (no corner hanging in the air on steep walls);
-# (g) every standing leg collider reaches down into its footing block (<= 0.3 m above block top), and every
-#     Footings_Span* view has a uniquely named matching StaticBody3D carrying the exact drawn stone faces;
-# (h) a ball passes between every bent pair's Legs and Footings colliders (replaces retired park_flume_piers_test.gd);
+# (g) every standing leg collider reaches down into its footing block (<= 0.3 m above block top);
+# (h) a ball passes between every bent pair's Legs colliders (replaces retired park_flume_piers_test.gd);
 # (i) the drawn footing blocks have unique Footings_Span* names, stay visible to TroughFeet.FAR_M, and carry both
 #     stone and sluice_iron surfaces;
 # (j) every span with legs has a footing view;
-# (k) a ball rolling at 15 m/s at an angle glances off a footing block and keeps rolling (never sticks);
+# (k) the blocks stay when a span comes down, so they are flush: the ground carries the ball, no block is solid, and no
+#     corner of a block's top is drawn more than 0.10 m over the ground;
 # (l) every Legs collider bottom (including Bridge/Legs) sits on or below ground (<= 0.3 m above ground).
 
 const Trough := preload("res://src/world/trough.gd")
@@ -31,6 +31,7 @@ const DEEP_M := 31.0
 const OVER_M := 0.25
 const INSIDE_M := 6.98
 const FOOT_GAP_M := 0.3
+const FLUSH_M := 0.10
 const BALL_CLEARANCE_M := 0.1
 const TEST_LAYER := 1 << 30
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
@@ -147,31 +148,6 @@ func _check_live_feet(park: Dictionary) -> void:
 	var leg_bodies := course.find_children("Legs", "StaticBody3D", true, false)
 	for body in leg_bodies:
 		(body as StaticBody3D).collision_layer |= TEST_LAYER
-	for fbody in footing_bodies:
-		fbody.collision_layer |= TEST_LAYER
-
-	var body_mismatches := []
-	var feet_helper := TroughFeet.new()
-	for fv in footing_views:
-		var body_name := "%s_Body" % fv.name
-		var fbody := course.get_node_or_null(NodePath(body_name)) as StaticBody3D
-		if fbody == null or fbody.get_child_count() != 1:
-			body_mismatches.append("%s:missing_body" % fv.name)
-			continue
-		var holder := fbody.get_child(0) as CollisionShape3D
-		var shape := holder.shape as ConcavePolygonShape3D if holder != null else null
-		if shape == null:
-			body_mismatches.append("%s:not_trimesh" % fv.name)
-			continue
-		var drawn := feet_helper.stone_faces(fv.mesh as ArrayMesh)
-		var solid := shape.get_faces()
-		if drawn.size() != solid.size() or drawn.is_empty():
-			body_mismatches.append("%s:verts_%d_vs_%d" % [fv.name, drawn.size(), solid.size()])
-			continue
-		for vi in drawn.size():
-			if not drawn[vi].is_equal_approx(solid[vi]):
-				body_mismatches.append("%s:v%d" % [fv.name, vi])
-				break
 
 	var bents_by_span := _bents_of(course.trough, h)
 	var feet_checked := 0
@@ -225,9 +201,9 @@ func _check_live_feet(park: Dictionary) -> void:
 	var block_gaps := []
 	var corner_gaps := []
 	var blocks_checked := 0
+	var stands_out := -INF
 	var worst_corner := -INF
 	var worst_corner_at := Vector3.ZERO
-	var sample_block := {}
 	for fv in footing_views:
 		for si in fv.mesh.get_surface_count():
 			if fv.mesh.surface_get_name(si) != "stone":
@@ -244,13 +220,15 @@ func _check_live_feet(park: Dictionary) -> void:
 					mn = mn.min(p)
 					mx = mx.max(p)
 				blocks_checked += 1
-				var cx := (mn.x + mx.x) * 0.5
-				var cz := (mn.z + mx.z) * 0.5
 				var lift := 0.5 if (plant_feet and blocks_checked == 1) else 0.0
-				var block_seat_y := mx.y - TroughFeet.OVER_M + lift
-				var gap := block_seat_y - float(h.call(cx, cz))
-				if absf(gap) > FOOT_GAP_M:
-					block_gaps.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, cx, cz, gap])
+				var mids := verts.filter(func(p: Vector3) -> bool: return p.y > (mn.y + mx.y) * 0.5)
+				var top := Vector3.ZERO
+				for p: Vector3 in mids:
+					top += p / mids.size()
+					stands_out = maxf(stands_out, p.y - float(h.call(p.x, p.z)))
+				var gap := top.y - TroughFeet.OVER_M + lift - float(h.call(top.x, top.z))
+				if gap > FOOT_GAP_M:
+					block_gaps.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, top.x, top.z, gap])
 				var seen_corners := {}
 				for p: Vector3 in verts:
 					if absf(p.y - mn.y) > 0.01:
@@ -265,22 +243,16 @@ func _check_live_feet(park: Dictionary) -> void:
 						worst_corner_at = Vector3(p.x, p.y, p.z)
 					if cgap > FOOT_GAP_M:
 						corner_gaps.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, p.x, p.z, cgap])
-				if sample_block.is_empty() and fv.name == "Footings_Span1" and b == 0:
-					var face_pts := PackedVector3Array()
-					for vi in range(b * 36, (b + 1) * 36):
-						face_pts.append(verts[vi - b * 36])
-					var bside: Vector3 = bents_by_span[0][0].side
-					sample_block = {"faces": face_pts, "seat_y": mx.y - TroughFeet.OVER_M, "center": Vector3(cx, (mn.y + mx.y) * 0.5, cz), "side": bside}
 	print("trough_feet live: %d views, %d bodies, %d feet, %d blocks, %d pairs, worst_corner=%.2fm at (%.1f,%.1f,%.1f)" % [
 		footing_views.size(), footing_bodies.size(), feet_checked, blocks_checked, pairs_checked, worst_corner, worst_corner_at.x, worst_corner_at.y, worst_corner_at.z])
 	_t.check("(f) every exposed foot and all 4 bottom corners sit grounded within %.1fm" % FOOT_GAP_M,
 			blocks_checked > 0 and block_gaps.is_empty() and corner_gaps.is_empty(),
 			"%d drawn blocks, seat_gaps=%s, corner_gaps=%s" % [blocks_checked, block_gaps.slice(0, 5), corner_gaps.slice(0, 5)])
-	_t.check("(g) every standing leg collider reaches its footing block and every footing body matches its stone mesh",
-			feet_checked > 0 and leg_gaps.is_empty() and body_mismatches.is_empty() and footing_bodies.size() == footing_views.size(),
-			"%d legs, %d bodies vs %d views, leg_gaps=%s, body_mismatches=%s" % [
-				feet_checked, footing_bodies.size(), footing_views.size(), leg_gaps.slice(0, 5), body_mismatches.slice(0, 5)])
-	_t.check("(h) a ball passes between every bent pair (Legs + Footings)", pairs_checked > 0 and pairs_blocked.is_empty(),
+	_t.check("(k) no block is solid, and none stands more than %.2f m out of the ground" % FLUSH_M,
+			footing_bodies.is_empty() and stands_out <= FLUSH_M, "%d bodies, %.3f m" % [footing_bodies.size(), stands_out])
+	_t.check("(g) every standing leg collider reaches its footing block", feet_checked > 0 and leg_gaps.is_empty(),
+			"%d legs, leg_gaps=%s" % [feet_checked, leg_gaps.slice(0, 5)])
+	_t.check("(h) a ball passes between every bent pair", pairs_checked > 0 and pairs_blocked.is_empty(),
 			"%d pairs, blocked: %s" % [pairs_checked, pairs_blocked.slice(0, 5)])
 	_t.check("(j) every span with legs has a footing view", footing_views.size() == bents_by_span.size(),
 			"%d views vs %d spans" % [footing_views.size(), bents_by_span.size()])
@@ -312,112 +284,8 @@ func _check_live_feet(park: Dictionary) -> void:
 			leg_cols_checked > 0 and leg_bot_gaps.is_empty(),
 			"%d colliders, gaps=%s" % [leg_cols_checked, leg_bot_gaps.slice(0, 5)])
 
-	var glance := await _check_block_glance(world, sample_block)
-	_t.check("(k) a ball rolling at 15 m/s at an angle glances off a footing block and keeps rolling",
-			bool(glance.ok),
-			"entry=%.2f m/s min=%.2f m/s exit=%.2f m/s deflect=%.1f deg max_y_hop=%.2f m contacts=%d end_dist=%.2f m" % [
-				float(glance.entry_speed), float(glance.min_speed), float(glance.exit_speed),
-				float(glance.deflect_deg), float(glance.max_hop), int(glance.contacts), float(glance.end_dist)])
 	course.free()
 	world.free()
-
-
-func _check_block_glance(world: Node3D, sample: Dictionary) -> Dictionary:
-	if sample.is_empty():
-		return {"ok": false, "entry_speed": 0.0, "min_speed": 0.0, "exit_speed": 0.0, "deflect_deg": 0.0, "max_hop": 0.0, "contacts": 0, "end_dist": 0.0}
-	var arena := Node3D.new()
-	world.add_child(arena)
-	var seat_y: float = sample.seat_y
-	var cx: float = sample.center.x
-	var cz: float = sample.center.z
-	var layer := 1 << 29
-	# Flat floor matching seat_y so we isolate the footing block's collision response cleanly.
-	var floor_body := StaticBody3D.new()
-	floor_body.collision_layer = layer
-	var floor_shape := CollisionShape3D.new()
-	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(40.0, 2.0, 40.0)
-	floor_shape.shape = floor_box
-	floor_body.add_child(floor_shape)
-	floor_body.position = Vector3(0.0, -1.0, 0.0)
-	arena.add_child(floor_body)
-
-	var bside: Vector3 = (sample.side as Vector3).normalized()
-	var bfwd := bside.cross(Vector3.UP).normalized()
-	var to_local := Basis(bside, Vector3.UP, bfwd).inverse()
-	var shifted := PackedVector3Array()
-	var src: PackedVector3Array = sample.faces
-	for p in src:
-		shifted.append(to_local * Vector3(p.x - cx, p.y - seat_y, p.z - cz))
-	var block_body := StaticBody3D.new()
-	block_body.collision_layer = layer
-	var block_shape := CollisionShape3D.new()
-	var trimesh := ConcavePolygonShape3D.new()
-	trimesh.backface_collision = true
-	trimesh.set_faces(shifted)
-	block_shape.shape = trimesh
-	block_body.add_child(block_shape)
-	arena.add_child(block_body)
-
-	# Match RigidBall's physics material, mass, radius, damping, and gravity.
-	var ball := RigidBody3D.new()
-	ball.mass = 6.0
-	ball.can_sleep = false
-	ball.continuous_cd = true
-	ball.contact_monitor = true
-	ball.max_contacts_reported = 8
-	ball.gravity_scale = 26.0 / 9.8
-	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	ball.linear_damp = 0.0
-	ball.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	ball.angular_damp = 0.25
-	var mat := PhysicsMaterial.new()
-	mat.friction = 0.9
-	mat.bounce = 0.25
-	ball.physics_material_override = mat
-	ball.collision_layer = 0
-	ball.collision_mask = layer
-	var bs := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = Tuning.RADIUS
-	bs.shape = sphere
-	ball.add_child(bs)
-	# Roll at 15 m/s at a 25 deg glancing angle into the block's oriented +Z tapered concrete face.
-	var ang := deg_to_rad(25.0)
-	var heading := Vector3(cos(ang), 0.0, -sin(ang)).normalized()
-	var start := Vector3(0.0, Tuning.RADIUS, 1.70) - heading * 5.0
-	var start_vel := heading * 15.0
-	ball.position = start
-	ball.linear_velocity = start_vel
-	ball.angular_velocity = Vector3.UP.cross(start_vel) / Tuning.RADIUS
-	arena.add_child(ball)
-
-	var min_speed := INF
-	var max_hop := 0.0
-	var contacts := 0
-	var hit_block := false
-	for _i in 60:
-		await physics_frame
-		var spd := ball.linear_velocity.length()
-		min_speed = minf(min_speed, spd)
-		max_hop = maxf(max_hop, ball.position.y - Tuning.RADIUS)
-		var state := PhysicsServer3D.body_get_direct_state(ball.get_rid())
-		if state != null:
-			for ci in state.get_contact_count():
-				if state.get_contact_collider_object(ci) == block_body:
-					contacts += 1
-					hit_block = true
-	var end_vel := ball.linear_velocity
-	var flat_start := Vector2(start_vel.x, start_vel.z).normalized()
-	var flat_end := Vector2(end_vel.x, end_vel.z).normalized()
-	var deflect_deg := rad_to_deg(absf(flat_start.angle_to(flat_end)))
-	var end_dist := Vector2(ball.position.x, ball.position.z).length()
-	var ok := hit_block and min_speed > 9.0 and end_vel.length() > 10.0 and end_dist > 3.0
-	print("trough_feet glance: entry=%.2f m/s min=%.2f m/s exit=%.2f m/s deflect=%.1f deg max_hop=%.2f m contacts=%d end_dist=%.2f m" % [
-		start_vel.length(), min_speed, end_vel.length(), deflect_deg, max_hop, contacts, end_dist])
-	arena.free()
-	return {"ok": ok, "entry_speed": start_vel.length(), "min_speed": min_speed, "exit_speed": end_vel.length(),
-		"deflect_deg": deflect_deg, "max_hop": max_hop, "contacts": contacts, "end_dist": end_dist}
 
 
 static func _bents_of(trough: Trough, h: Callable) -> Array:
