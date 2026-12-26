@@ -34,6 +34,8 @@ const GEAR := 0.72
 const MEET := 0.45
 # In the air the ball rises and falls on its line, so there the horn holds to the line itself and loses this much on it.
 const MEET_TIPPED := 0.6
+# It never falls behind the line: a ball swung fast is already outside the ring near the end, and no horn catches up with it.
+const LEAST_AHEAD := 0.06
 # How far ahead of the line the horn stands when the cap opens.
 const AHEAD := 0.38
 # A ball let go while the cap stands open is caught: the horn leans over and lifts on its boom to where the ball will cross
@@ -174,7 +176,7 @@ func turn(dt: float, ball: Vector3, motion: Vector3, wound: float) -> void:
 		var want := lerp_angle(circle, _goal, wound) + side * lerpf(_start, AHEAD, wound)
 		turned = clampf(angle_difference(horn_yaw(live), want), -SLEW * dt, SLEW * dt)
 	elif tip > 0.5:
-		_lead -= MEET_TIPPED * dt
+		_lead = maxf(LEAST_AHEAD, _lead - MEET_TIPPED * dt)
 		turned = clampf(angle_difference(horn_yaw(live), _goal + side * _lead), -SLEW * dt, SLEW * dt)
 	else:
 		turned = side * (turned * side - maxf(turned * side * (1.0 - GEAR), MEET * dt))
