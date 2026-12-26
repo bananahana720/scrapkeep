@@ -56,6 +56,7 @@ func _run() -> void:
 		await _every_form()
 		await _tough_one()
 		await _content_cleared()
+		await _walls()
 		await _let_go()
 	Engine.physics_ticks_per_second = usual
 	_t.eq("nobody who was set off struck at the ball", _hurt, 0)
@@ -214,6 +215,27 @@ func _content_cleared() -> void:
 	_game.events.stage_content_cleared.emit("test")
 	_t.eq(_at + "the end of a stage ends it", _rule.busy(), 0)
 	_t.check(_at + "and nobody hangs", pack.all(func(e): return not is_instance_valid(e) or not e.hangs), "")
+	await _clear(pack)
+
+
+# A wall ends the lane, in the drawing and in the blow.
+func _walls() -> void:
+	var pack := _line(4, 16.0, "plated_brute")
+	await _ticks(6)
+	var wall := StaticBody3D.new()
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(12, 14, 1)
+	wall.add_child(box)
+	_game.add_child(wall)
+	wall.global_position = pack[0].global_position + Vector3(0, 0, 1.9)
+	await _ticks(3)
+	var others: Array[Node3D] = []
+	others.assign(pack)
+	var one = _rule.plan(pack[0], Vector3(0, 0, 1), 8, others)[0]
+	_t.check(_at + "a wall cuts the lane", one.walled and one.length < 3.0, "%.1f m" % one.length)
+	_t.eq(_at + "nobody behind the wall is met", one.hits.size(), 0)
+	wall.queue_free()
 	await _clear(pack)
 
 

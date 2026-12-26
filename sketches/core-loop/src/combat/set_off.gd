@@ -12,6 +12,8 @@ const Contact := preload("res://src/movement/contact.gd")
 
 const BY_THE_BALL := ["ram", "stomp", "slam"]
 const BALL_RADIUS := 1.05
+# The ball meets nobody farther off than this in its next steps.
+const NEAR_BY_M := 8.0
 # The drawing looks this far along the ball's way.
 const AHEAD_S := 0.9
 const AHEAD_M := 5.0
@@ -363,9 +365,13 @@ func _roll_through(delta: float) -> void:
 			continue
 		var to: Vector3 = enemy.global_position - ball
 		var along := to.dot(on)
-		var reach: float = enemy.radius + BALL_RADIUS
-		var aside := absf(Vector3(to.x, 0.0, to.z).cross(on).y)
-		if along <= 0.0 or aside >= reach or along - sqrt(reach * reach - aside * aside) > (way.length() + enemy.velocity.length()) * delta * 1.5 or absf(to.y) > enemy.half_height + BALL_RADIUS:
+		if along <= 0.0 or along > NEAR_BY_M or absf(to.y) > enemy.half_height + BALL_RADIUS:
+			continue
+		var flat := Vector3(to.x, 0.0, to.z)
+		var beside := flat - on * along
+		if beside.length() >= BALL_RADIUS + _reaches(enemy, -beside.normalized()):
+			continue
+		if flat.length() - BALL_RADIUS - _reaches(enemy, -flat.normalized()) > (way.length() + enemy.velocity.length()) * delta * 1.5:
 			continue
 		if holds(enemy) or not may_go_off(enemy) or wound(enemy) < 0.0:
 			continue
@@ -379,6 +385,25 @@ func _roll_through(delta: float) -> void:
 		if is_instance_valid(enemy) and not holds(enemy):
 			_leaving.append(enemy)
 		return
+
+
+# How far its solids reach from its middle along `dir`, which lies flat. Many a machine is wider than its radius.
+static func _reaches(enemy: Node3D, dir: Vector3) -> float:
+	var most := 0.0
+	for id in enemy.get_shape_owners():
+		if enemy.is_shape_owner_disabled(id):
+			continue
+		var at: Transform3D = Transform3D(enemy.global_basis) * enemy.shape_owner_get_transform(id)
+		for i in enemy.shape_owner_get_shape_count(id):
+			var shape: Shape3D = enemy.shape_owner_get_shape(id, i)
+			var out := 0.0
+			if shape is BoxShape3D:
+				var half: Vector3 = shape.size * 0.5
+				out = absf(at.basis.x.dot(dir)) * half.x + absf(at.basis.y.dot(dir)) * half.y + absf(at.basis.z.dot(dir)) * half.z
+			elif shape.get("radius") != null:
+				out = float(shape.get("radius")) * at.basis.x.length()
+			most = maxf(most, at.origin.dot(dir) + out)
+	return most
 
 
 # Never on a clock: a body that turns solid round the ball would throw it.
