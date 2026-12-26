@@ -10,6 +10,8 @@ extends "res://tests/support/stay_rig.gd"
 
 const SwingFrame := preload("res://src/presentation/swing_frame.gd")
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+
 const PIT := 3
 const FROM_M := 12.0
 const RATES := [60, 90, 120]
@@ -80,7 +82,7 @@ func _through(speed: float) -> void:
 	var near := path.map(func(tick): return Vector2(tick[0].x - foot.x, tick[0].z - foot.z).length())
 	t.check("the ball met the middle of the post", near.min() < 1.0, name + "%.2f m" % near.min())
 	t.eq("what it met flies apart", g.ctx.destructibles.state_of(low), "shattered")
-	t.check("a hook over the post is no part of what breaks", not g.ctx.destructibles.contains_point(frame.post_id(1, true), frame.global_transform * Vector3(11.5, 17.85, 0.0), 0.05))
+	t.check("a hook over the post is no part of what breaks", not g.ctx.destructibles.contains_point(frame.post_id(1, true), frame.global_transform * Vector3(11.5, 17.85, 0.0), PlayerBall.SHATTER_MARGIN))
 	t.eq("the other post still stands", g.ctx.destructibles.state_of(frame.post_id(1, false)), "intact")
 	t.eq("the frame leans on it", frame.state, SwingFrame.LEANS)
 
@@ -118,8 +120,8 @@ func _comes_down() -> void:
 	kit.hooked = not T.plant_active("--plant-drops")
 	kit.anchor = body.global_transform * Vector3(11.5, 17.8, 0.0)
 	pieces.hit_piece(frame.post_id(1, true), "ram", 0.0, _foot(frame, 1) + Vector3.UP * 16.0, Vector3.FORWARD, 20.0)
+	t.eq("a rope over a post is not let go when it breaks", kit.hooked, not T.plant_active("--plant-drops"))
 	for i in 30:
-		kit.hooked = not T.plant_active("--plant-drops")
 		await physics_frame
 	t.eq("the beam holds while somebody hangs from it", [frame.state, body.collision_layer], [SwingFrame.LEANS, 1])
 	kit.hooked = false

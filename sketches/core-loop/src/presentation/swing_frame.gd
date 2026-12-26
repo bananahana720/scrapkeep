@@ -27,7 +27,7 @@ const SLIDE := 0.6
 const SINK_S := 0.6
 const ROPE_NEAR_M := 3.0
 # A hook right over a post holds the beam, so what breaks of the post ends this far below it.
-const GRIP_M := 0.4
+const GRIP_M := 0.7
 # Only a ball this near takes the timbers along.
 const MET_M := 6.0
 
