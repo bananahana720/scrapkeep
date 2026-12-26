@@ -72,6 +72,9 @@ func _park(stage: int) -> void:
 	if not T.plant_active("--plant-no-win"):
 		warden.give_out()
 	await _stand(spot, 1.0)
+	# After a win only a machine that the player hits still has its bar and its mark.
+	game.combat.strike(game.world.rogue, "ram", 1.0)
+	await _stand(spot, 0.2)
 	t.check(label + "the way out is open and that machine lives on", game.flow.state_name() == "gates" and is_instance_valid(marks.foe) and marks.foe == game.world.rogue, game.flow.state_name())
 	var dark := []
 	for k in TURNS:

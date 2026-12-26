@@ -228,6 +228,7 @@ var _plate_floor := Vector2.ZERO
 var boss_plate: Control
 # What the Warden's fight says of the bar, as last seated.
 var _plate_claim := ""
+var _hit_after_win: Node3D
 var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
@@ -666,6 +667,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.boss_arena_entered.connect(_stuck.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
+	game.events.enemy_struck.connect(func(enemy: Node3D, _kind: String, _force: float): _on_struck_after_win(enemy))
+	game.events.flow_changed.connect(_on_flow_plate)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
 	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _done.note(Objectives.done_words(kind)))
@@ -1260,7 +1263,7 @@ func _seat_boss_plate() -> void:
 	var claimed := _plate_claim == "warden"
 	var warden = game.flow.warden if _engaged or claimed else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
-	var body = warden if posture else game.world.rogue
+	var body = warden if posture else _rogue_in_the_fight()
 	# A rogue gets its plate when it comes down to fight, not while it stands far off.
 	if is_instance_valid(body) and _plate_claim != "wait" \
 			and (posture or not body.has_method("in_the_fight") or body.in_the_fight()):
@@ -1275,6 +1278,25 @@ func _seat_boss_plate() -> void:
 		boss_plate.unbind()
 		boss_plate.queue_free()
 		boss_plate = null
+
+
+# After a win the machines walk off and none has a plate, but for one that the player hits.
+func _rogue_in_the_fight():
+	var rogue = game.world.rogue
+	return rogue if not game.flow.calm() or is_instance_valid(_hit_after_win) and _hit_after_win == rogue else null
+
+
+func _on_struck_after_win(enemy: Node3D) -> void:
+	if game.flow.calm() and enemy != _hit_after_win and enemy == game.world.rogue:
+		_hit_after_win = enemy
+		_seat_boss_plate()
+
+
+func _on_flow_plate(state: String) -> void:
+	if state in ["gates", "launch"]:
+		_seat_boss_plate()
+	else:
+		_hit_after_win = null
 
 
 func _warden_claim() -> String:
