@@ -51,7 +51,7 @@ func _run() -> void:
 	var arm := rig.cut()
 	t.eq("the arm and the dam have all the triangles the model had", _triangles(landmark), whole)
 	t.eq("the arm is taken out of each of the dam's views", arm.get_child_count(), VIEWS.size())
-	var line := DamRig._over_crest(river.bend_m, river.rise_m)
+	var line := DamRig.over_crest(river.bend_m, river.rise_m)
 	line.insert(0, Vector2(river.bend_m, 40.0))
 	line.insert(0, Vector2(23.0, 23.0))
 	line.insert(0, Vector2(17.5, 10.0))

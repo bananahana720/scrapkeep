@@ -361,7 +361,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0)])
-	path.append_array(_over_crest(bend, height))
+	path.append_array(over_crest(bend, height))
 	path.append(Vector2(ride.run + 10.0, height))
 	# The dam stands in warm shade: like the fight's wave, this water is green with air and keeps its foam white. It runs
 	# up the wall in long strings and not in crumbs, nearly as fast as it carries. Where it lies level it is the lake's own.
@@ -371,7 +371,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 
 
 # From the straight wall over the crest to where the water lies level, in metres downstream of the ride's foot and up.
-static func _over_crest(bend: float, height: float) -> PackedVector2Array:
+static func over_crest(bend: float, height: float) -> PackedVector2Array:
 	return PackedVector2Array([
 		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
 		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
@@ -519,7 +519,7 @@ func _open_water(path: PackedVector2Array, size: Vector2) -> ArrayMesh:
 
 
 func _lay_lake(foot: Vector3, bend: float, rise: float) -> void:
-	var crest := _over_crest(bend, rise)
+	var crest := over_crest(bend, rise)
 	_lake.mesh = _open_water(crest, LAKE_SIZE)
 	# The dam's own model is turned around, the ride is not.
 	_lake.global_transform = Transform3D(Basis.IDENTITY, foot + Vector3(0.0, -LAKE_UNDER_M, LAKE_UNDER_M))
