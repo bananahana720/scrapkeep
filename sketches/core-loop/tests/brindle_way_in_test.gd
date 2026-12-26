@@ -175,8 +175,8 @@ func _middle(hz: int) -> void:
 		longest = maxf(longest, waited)
 		if not open:
 			unmarked += 1
-			var sign: Vector3 = _boss.ship.hull.global_position if _planted(hz, "--plant-sign-to-hull") else _boss.whereabouts()
-			astray += 0 if _boss.works.vents.any(func(vent): return vent.visible and vent.global_position.distance_to(sign) < 3.0) else 1
+			var mark: Vector3 = _boss.ship.hull.global_position if _planted(hz, "--plant-sign-to-hull") else _boss.whereabouts()
+			astray += 0 if _boss.works.vents.any(func(vent): return vent.visible and vent.global_position.distance_to(mark) < 3.0) else 1
 	_t.check("%d Hz who waits in the middle soon has a way out that lasts" % hz, longest <= SHUT_IN_MOST_S, "%.1f s" % longest)
 	_t.check("%d Hz the sign leads to a wheel that stands, also while all lie in the red" % hz, astray == 0 and unmarked > hz, "%d of %d" % [astray, unmarked])
 

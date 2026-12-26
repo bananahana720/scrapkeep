@@ -425,9 +425,9 @@ func _name_news(asked: Array) -> void:
 	for kind: String in found:
 		if not spied.has(kind):
 			spied[kind] = true
-			var view: Node3D = found[kind]
-			news.append({"picture": frames.size(), "kind": kind, "at": str(game.get_path_to(view)), "seen": view.is_visible_in_tree()})
-			print("spy: picture %d, %s, %s" % [frames.size(), game.get_path_to(view), kind])
+			var part: Node3D = found[kind]
+			news.append({"picture": frames.size(), "kind": kind, "at": str(game.get_path_to(part)), "seen": part.is_visible_in_tree()})
+			print("spy: picture %d, %s, %s" % [frames.size(), game.get_path_to(part), kind])
 	print("spy: picture %d compiled %s, before it %s" % [frames.size(), asked, compiled])
 
 

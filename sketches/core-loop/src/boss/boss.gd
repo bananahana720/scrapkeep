@@ -2812,8 +2812,8 @@ func _at_admiral(from: Vector3, to: Vector3) -> void:
 func _counts(ball: Vector3) -> Node3D:
 	if phase == 2:
 		return _wheel_to_show()
-	var load := works.nearest(ball, 1) if phase == 1 else null
-	return load if load != null else ship.hull
+	var near_load := works.nearest(ball, 1) if phase == 1 else null
+	return near_load if near_load != null else ship.hull
 
 
 func charge_coming() -> bool:
@@ -2845,7 +2845,9 @@ func whereabouts():
 	if state != FIGHT or phase != 2:
 		return null
 	var wheel: Node3D = _wheel if is_instance_valid(_wheel) and _wheel.visible else works.nearest(ctx.player.shown_position(), 2)
-	return wheel.global_position + Vector3.UP * SIGN_LIFT_M if wheel != null else null
+	if wheel == null:
+		return null
+	return wheel.global_position + Vector3.UP * SIGN_LIFT_M
 
 
 func _way_is_dry(from: Vector3, to: Vector3) -> bool:

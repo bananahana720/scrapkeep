@@ -147,10 +147,10 @@ func _run_at_hz(hz: int) -> bool:
 		await physics_frame
 	var map = game.ctx.terrain.map()
 	var called_seed := -1
-	for seed in 60:
-		game.run.run_seed = seed
+	for tried in 60:
+		game.run.run_seed = tried
 		if not game.world.activities.survival_spec(map, "stocktake_muster").is_empty():
-			called_seed = seed
+			called_seed = tried
 			break
 	if called_seed < 0:
 		_t.check("%d Hz called seed found" % hz, false, "no seed in 0..59 called stocktake_muster")
@@ -167,21 +167,21 @@ func _run_at_hz(hz: int) -> bool:
 	var arrived := 0
 	for k in 8:
 		announced.clear()
-		var s = await _fresh_stage(game, called_seed)
-		var spot := _pick_spot(game, s, true)
+		var site = await _fresh_stage(game, called_seed)
+		var spot := _pick_spot(game, site, true)
 		var way := Vector2.from_angle(TAU * k / 8.0)
-		await _until_siren_ends(game, s, spot, 2)
+		await _until_siren_ends(game, site, spot, 2)
 		# The ball sets off just before the siren ends, so the ring lands under it at full speed.
 		var vel := Vector3(way.x, 0.0, way.y) * SPEED
 		for tick in 6:
 			await _hold_at(game, spot + way * SPEED * tick / hz, vel, 1)
-			if not s.pack.is_empty():
+			if not site.pack.is_empty():
 				break
-		if s.pack.is_empty():
+		if site.pack.is_empty():
 			continue
 		arrived += 1
 		var ball: Vector3 = game.player.shown_position()
-		var machine: Vector3 = s.pack[0].global_position
+		var machine: Vector3 = site.pack[0].global_position
 		var to := Vector2(machine.x - ball.x, machine.z - ball.z)
 		if _stands_in(game, Vector2(machine.x, machine.z), 2.0) != "":
 			wrong.append("%s: on %s" % [way, _stands_in(game, Vector2(machine.x, machine.z), 2.0)])

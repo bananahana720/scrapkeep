@@ -70,7 +70,7 @@ func _run() -> void:
 	await process_frame
 	await _warden("park_pit", SPEC, false)
 	await _warden("park_sinkhole", ZINC_SPEC, true)
-	await _dresses_whom()
+	_dresses_whom()
 	await _without_body()
 	await _goes_on()
 	_stones()

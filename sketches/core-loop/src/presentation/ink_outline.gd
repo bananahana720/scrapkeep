@@ -258,7 +258,10 @@ static func hull(mesh: Mesh) -> Mesh:
 	if mesh.has_meta("ink_hull"):
 		return mesh.get_meta("ink_hull") as Mesh if mesh.get_meta("ink_hull") is Mesh else null
 	var made := _weld(mesh)
-	mesh.set_meta("ink_hull", made if made != null else false)
+	if made != null:
+		mesh.set_meta("ink_hull", made)
+	else:
+		mesh.set_meta("ink_hull", false)
 	return made
 
 

@@ -16,6 +16,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const EdgeRail := preload("res://src/combat/edge_rail.gd")
@@ -45,7 +46,7 @@ const EXPECTED_CHECKS := 75
 var _game
 var _source := Intent.Scripted.new()
 var _done := []
-var _t := preload("res://tests/support/t.gd").new("hauler_over_edge_test")
+var _t := T.new("hauler_over_edge_test")
 
 
 func _initialize() -> void:
@@ -138,7 +139,7 @@ func _over_the_edge(land: String) -> void:
 			and _game.ctx.terrain.height(beyond.x, beyond.z) < _game.ctx.terrain.height(rim.at.x, rim.at.z) - SHEER_M,
 			"%s, rim %s" % [hauler.global_position, rim])
 	var rails := get_nodes_in_group(EdgeRail.GROUP).filter(func(rail): return rail.global_position.distance_to(rim.at) < EdgeRail.SAME_M)
-	if _t.plant_active("--plant-no-rail"):
+	if T.plant_active("--plant-no-rail"):
 		rails.clear()
 	var sides := {}
 	for rail in rails:
@@ -151,13 +152,13 @@ func _over_the_edge(land: String) -> void:
 	var gone := [false]
 	var on_gone := func(kind: String, _at: Vector3):
 		gone[0] = gone[0] or kind == hauler.kind
-		if _t.plant_active("--plant-crate-falls"):
+		if T.plant_active("--plant-crate-falls"):
 			hauler.ringed_out = false
 	_game.events.enemy_ringed_out.connect(on_gone)
 	var hz := Engine.physics_ticks_per_second
 	var early := hz == EARLY_HZ
 	var stands: Vector3 = hauler.global_position
-	if _t.plant_active("--plant-at-the-edge"):
+	if T.plant_active("--plant-at-the-edge"):
 		hauler.stands_in = 6.0
 		stands = rim.at - rim.dir * 6.0
 		hauler.global_position = _game.ctx.terrain.drop_point(stands.x, stands.z, BALL_UP_M)
@@ -191,7 +192,7 @@ func _over_the_edge(land: String) -> void:
 	var came := 0.0
 	var last := -INF
 	for i in int(RAM_S * hz):
-		if _t.plant_active("--plant-heavy") and is_instance_valid(hauler):
+		if T.plant_active("--plant-heavy") and is_instance_valid(hauler):
 			hauler.spent_left = 0.0
 		_source.hold = {"brake_held": true, "move": Vector2(0.0, -1.0)} if met >= 0 and i - met > BRAKES_AFTER_S * hz \
 			else ({"move": Vector2(0.0, 1.0)} if met < 0 else {})

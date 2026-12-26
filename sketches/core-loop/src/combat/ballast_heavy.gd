@@ -244,10 +244,10 @@ func take_damage(amount: float) -> float:
 
 
 # How far in from this rim it stands.
-static func post_in(terrain, rim: Dictionary) -> float:
-	if IslandEdge.depth(terrain, rim, POST_IN + RUN_UP, RIM_DROP) < POST_IN + RUN_UP:
+static func post_in(land, edge: Dictionary) -> float:
+	if IslandEdge.depth(land, edge, POST_IN + RUN_UP, RIM_DROP) < POST_IN + RUN_UP:
 		return POST_AT_EDGE
-	return IslandEdge.level_from(terrain, rim, POST_IN, POST_FAR, POST_SLOPE)
+	return IslandEdge.level_from(land, edge, POST_IN, POST_FAR, POST_SLOPE)
 
 
 func _post() -> Vector3:

@@ -302,13 +302,13 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 
 # Starts a park's scenery under `stage_root`, a piece in a picture, in the pictures in which `may_go` says yes.
 static func build_ahead(stage_root: Node3D, map, ground: Callable, may_go := Callable(), player = null) -> Node3D:
-	var build := ParkBuild.new()
-	build.name = "ParkBuild"
-	build.fetch(HEAVY.get(landmark_kind(map), []))
-	build.steps = _begin_park(stage_root, map, null, ground, player)
-	build.may_go = may_go
+	var works := ParkBuild.new()
+	works.name = "ParkBuild"
+	works.fetch(HEAVY.get(landmark_kind(map), []))
+	works.steps = _begin_park(stage_root, map, null, ground, player)
+	works.may_go = may_go
 	var scenery: Node3D = stage_root.get_node(NODE_NAME)
-	scenery.add_child(build)
+	scenery.add_child(works)
 	return scenery
 
 

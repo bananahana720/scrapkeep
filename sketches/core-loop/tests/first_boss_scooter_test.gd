@@ -154,6 +154,7 @@ func _bumped(hz: int, speed: float, side: float) -> void:
 		else:
 			came = now
 			continue
+		@warning_ignore("integer_division")
 		if left >= hz / 4 - 1:
 			least = minf(least, now)
 			most = maxf(most, now)

@@ -63,6 +63,7 @@ func _look_at(park: String) -> void:
 	var is_cut: bool = _ground.holes.has(GroundSquares.TURNED)
 	var cells := _bent(is_cut)
 	var odd := cells.filter(func(cell): return (cell % GroundSquares.CELLS + cell / GroundSquares.CELLS) % 2 == 1).size()
+	@warning_ignore("integer_division")
 	_t.check(park + ": squares to look at, odd and even places", mini(odd, cells.size() - odd) >= PLACES / 4, "%d and %d" % [odd, cells.size() - odd])
 	var squares: Node3D = _ground.find_child("DrawnSquares", true, false)
 	_t.eq(park + ": squares of its own are drawn only where some are turned", squares != null, is_cut)
@@ -92,16 +93,19 @@ func _bent(is_cut: bool) -> Array:
 		var at := _corners(cell)
 		if absf(_middle(at, true) - _middle(at, false)) > APART_M and _points(cell).all(func(k): return covered[k] == 0 and _is_as_solid(k)):
 			found.append(cell)
+	@warning_ignore("integer_division")
 	return range(0, found.size(), maxi(1, found.size() / PLACES)).map(func(k): return found[k])
 
 
 func _points(cell: int) -> Array:
+	@warning_ignore("integer_division")
 	var k := cell / GroundSquares.CELLS * GroundSquares.SIDE + cell % GroundSquares.CELLS
 	return [k, k + 1, k + GroundSquares.SIDE, k + GroundSquares.SIDE + 1]
 
 
 # Under a skin of its own the park lowers the drawn ground (sunk_rows).
 func _is_as_solid(k: int) -> bool:
+	@warning_ignore("integer_division")
 	var at := Vector3(k % GroundSquares.SIDE, 0.0, k / GroundSquares.SIDE) * GroundSquares.STEP - Vector3(GroundSquares.HALF, 0.0, GroundSquares.HALF)
 	return absf(_ground.terrain3d.data.get_height(at) - _ground.heights[k]) < 0.01
 
@@ -121,6 +125,7 @@ func _wrong(cells: Array, turned: bool) -> Array:
 		var at := _corners(cell)
 		var half := (_middle(at, true) + _middle(at, false)) * 0.5
 		var x := (cell % GroundSquares.CELLS + 0.5) * GroundSquares.STEP - GroundSquares.HALF
+		@warning_ignore("integer_division")
 		var z := (cell / GroundSquares.CELLS + 0.5) * GroundSquares.STEP - GroundSquares.HALF
 		_mark.position = Vector3(x, half, z)
 		_lens.look_at_from_position(Vector3(x, half + LENS_M, z), _mark.position, Vector3.FORWARD)
@@ -129,6 +134,7 @@ func _wrong(cells: Array, turned: bool) -> Array:
 			await physics_frame
 			await process_frame
 		var picture := root.get_texture().get_image()
+		@warning_ignore("integer_division")
 		var seen := picture.get_pixel(picture.get_width() / 2, picture.get_height() / 2)
 		var shows := seen.r > 0.7 and seen.b > 0.7 and seen.g < 0.3
 		if shows != (_middle(at, turned) < half):

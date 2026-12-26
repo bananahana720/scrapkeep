@@ -52,6 +52,7 @@ func _win() -> void:
 # The highest place of the wall a ball can lie at, and one on the ground right beside it.
 func _beside(aside: float) -> Vector3:
 	var path: Array = PipeSweep.frames(_row())
+	@warning_ignore("integer_division")
 	var frame = path[path.size() / 2]
 	var out: Vector3 = frame.up
 	out.y = 0.0

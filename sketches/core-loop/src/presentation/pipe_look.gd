@@ -1154,6 +1154,7 @@ func shatter(id: String, carried: Vector3) -> void:
 	if not _skylights.has(id):
 		return
 	var path: Array[PipeSweep.Frame] = _skylights[id]
+	@warning_ignore("integer_division")
 	WorksSound.one_shot("works_glass_burst", self, path[path.size() / 2].at)
 	for i in SHARDS:
 		var f := path[_dice.randi_range(0, path.size() - 1)]

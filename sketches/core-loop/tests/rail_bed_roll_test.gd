@@ -85,6 +85,7 @@ func _cross(rail: Dictionary, bed: CollisionObject3D, rate: int) -> void:
 		on_top = minf(on_top, least)
 		if left < KEPT or least < KEPT_ON_TOP:
 			slow.append("%.0f m/s at %d deg, %+.0f m beside: %.0f%%, on top %.0f%%" % [over[i].speed, over[i].turn, over[i].beside, left * 100.0, least * 100.0])
+	@warning_ignore("integer_division")
 	_t.check("%s at %d a second: a ball keeps its speed over the bed" % [rail["id"], rate], counted > over.size() / 2 and slow.is_empty(),
 		"%d of %d balls count, the worst has %.1f%% behind it and %.1f%% on top; %s" % [counted, over.size(), after * 100.0, on_top * 100.0, slow.slice(0, 8)])
 

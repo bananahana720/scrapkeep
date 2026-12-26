@@ -322,8 +322,8 @@ func _check_win_goes_on(holder: Node3D) -> void:
 
 # On the ride to a boss the scenery of the park behind the arena waits. It goes up in the win and behind the title.
 func _check_dressing_waits(flow: Flow, ctx: Context) -> void:
-	for ride: int in [Flow.GATES, Flow.LAUNCH]:
-		flow.state = ride
+	for at_gates: bool in [true, false]:
+		flow.state = Flow.GATES if at_gates else Flow.LAUNCH
 		ctx.run.stage = 4
 		t.check("on the ride to a boss the park behind it is not dressed", not flow.can_dress_ahead(5) and flow.can_prepare_stage())
 		ctx.run.stage = 5

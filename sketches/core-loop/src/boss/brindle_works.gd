@@ -783,9 +783,9 @@ func scatter_sheets(middle: Vector3, heading: Vector3) -> void:
 		LoosePaint.own(sheet.material_override, LoosePaint.clearance(plate.size.z))
 		var side := heading.cross(Vector3.UP) * (i - 3.0) * 2.4
 		var launch := heading * (13.0 + 2.0 * (i % 3)) + side + Vector3.UP * (8.0 + 1.5 * (i % 4))
-		var spin := Vector3(1.0, 0.4 * (i - 3.0), 0.7).normalized()
+		var axis := Vector3(1.0, 0.4 * (i - 3.0), 0.7).normalized()
 		sheet.create_tween().tween_method(func(t: float):
-			sheet.global_transform = Transform3D(Basis(spin, 7.0 * t), middle + side * 0.3 + launch * t + Vector3.DOWN * 13.0 * t * t), 0.0, 1.5, 1.5)
+			sheet.global_transform = Transform3D(Basis(axis, 7.0 * t), middle + side * 0.3 + launch * t + Vector3.DOWN * 13.0 * t * t), 0.0, 1.5, 1.5)
 		sheet.create_tween().tween_callback(sheet.queue_free).set_delay(1.5)
 
 
@@ -977,10 +977,10 @@ static func spin(eject: Dictionary) -> void:
 
 
 # Which way he faces after this step on his ring. While he spins the road does not steer him: turn and steering never add up.
-static func facing_on_ring(eject: Dictionary, yaw: float, ahead: Vector3, speed: float, delta: float) -> float:
+static func facing_on_ring(eject: Dictionary, yaw: float, road: Vector3, speed: float, delta: float) -> float:
 	var left := float(eject.get("spin_left", 0.0))
 	if left <= 0.0:
-		return scooter_facing(yaw, ahead, delta * 1.6).get_euler().y
+		return scooter_facing(yaw, road, delta * 1.6).get_euler().y
 	var rate := minf(minf(SPIN_RATE, (POINT_MPS - speed) / CORNER_M), sqrt(2.0 * SPIN_BRAKE * left) + 0.5)
 	var step := minf(left, rate * delta)
 	eject["spin_left"] = left - step

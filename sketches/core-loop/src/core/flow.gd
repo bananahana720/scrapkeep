@@ -1711,18 +1711,18 @@ func build_punch() -> float:
 	return punch
 
 
-func arrival_heading_after(stage: int) -> Vector3:
-	if ctx.stages.is_world_last(stage) and ctx.stages.BOSS != "":
-		var row: Dictionary = boss_row(ctx.stages.world_of(stage))
+func arrival_heading_after(done_stage: int) -> Vector3:
+	if ctx.stages.is_world_last(done_stage) and ctx.stages.BOSS != "":
+		var row: Dictionary = boss_row(ctx.stages.world_of(done_stage))
 		if bool(row.get("built", false)):
 			var path := String(row.get("script", SCENE_BOSS))
 			var boss = _scene_boss() if path == SCENE_BOSS else _row_modules.get(path)
 			if is_instance_valid(boss) and boss.has_method("arrival_heading"):
 				return boss.arrival_heading()
 			return Vector3.ZERO
-	if ctx.stages.is_run_last(stage):
+	if ctx.stages.is_run_last(done_stage):
 		return Vector3.ZERO
-	return ctx.terrain.entry_heading(stage + 1)
+	return ctx.terrain.entry_heading(done_stage + 1)
 
 
 func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := false) -> void:
