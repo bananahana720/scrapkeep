@@ -71,7 +71,7 @@ constexpr float WINCH_HOVER           = 5.5f;
 constexpr float WINCH_CLIMB           = 4.0f;
 constexpr float NEAR_MAX_SLOPE        = 1.7320508f;
 constexpr float PI_F                  = 3.14159265358979323846f;
-constexpr float TAU_F                 = 6.28318530717958647692f;
+constexpr double TAU_D                = 6.28318530717958647692;
 
 // Event codes returned to GDScript as [index_or_bid, code] pairs
 constexpr int32_t EVT_NEAR_NATIVE_DUE    = 1;
@@ -212,9 +212,15 @@ static inline float lerpf_c(float a, float b, float t) {
 	return a + (b - a) * t;
 }
 
-static inline float angle_diff_c(float from, float to) {
-	float d = std::fmod(to - from, TAU_F);
-	return std::fmod(2.0f * d, TAU_F) - d;
+// GDScript does trigonometry in float64 and narrows on store. The float32 libm calls
+// round differently from one glibc version to the next, so they cannot match it.
+static inline double yaw_towards(float x, float z) {
+	return std::atan2(static_cast<double>(x), static_cast<double>(z));
+}
+
+static inline double angle_diff_c(double from, double to) {
+	double d = std::fmod(to - from, TAU_D);
+	return std::fmod(2.0 * d, TAU_D) - d;
 }
 
 static inline float fade_hit_light(float fl, float dur, float mix, float peak) {
@@ -921,23 +927,23 @@ struct HordeStepperNative {
 							if ((f & FLAG_FLAT_PARENT) != 0 && steer_mesh_id[i] != 0) {
 								GDExtensionObjectPtr mesh = g_api.object_from_id(steer_mesh_id[i]);
 								if (mesh) {
-									float next_yaw = std::atan2(-dx, -dz);
+									double next_yaw = yaw_towards(-dx, -dz);
 									GDVector3 rot{0, 0, 0};
 									if (std::isinf(cur_yaw)) {
 										g_api.ptrcall(g_api.mb_get_rotation, mesh, nullptr, &rot);
 										cur_yaw = rot.y;
 									}
-									if (std::fabs(angle_diff_c(cur_yaw, next_yaw)) > 0.025f) {
-										yaw[i] = next_yaw;
-										rot.y = next_yaw;
+									if (std::fabs(angle_diff_c(cur_yaw, next_yaw)) > 0.025) {
+										yaw[i] = static_cast<float>(next_yaw);
+										rot.y = yaw[i];
 										const void *a_rot[1] = { &rot };
 										g_api.ptrcall(g_api.mb_set_rotation, mesh, a_rot, nullptr);
 										if (bid >= 0 && pslot >= 0 && bid < n_batches) {
 											float *ptr = get_batch_ptr(bid);
 											int64_t o = static_cast<int64_t>(pslot) * b_strides[bid];
 											if (ptr && o + 11 < local_lens[bid]) {
-												float cy = std::cos(next_yaw);
-												float sy = std::sin(next_yaw);
+												float cy = static_cast<float>(std::cos(next_yaw));
+												float sy = static_cast<float>(std::sin(next_yaw));
 												ptr[o]     = cy;  ptr[o + 1] = 0.0f; ptr[o + 2]  = sy;
 												ptr[o + 4] = 0.0f; ptr[o + 5] = 1.0f; ptr[o + 6]  = 0.0f;
 												ptr[o + 8] = -sy; ptr[o + 9] = 0.0f; ptr[o + 10] = cy;
@@ -1069,7 +1075,7 @@ struct HordeStepperNative {
 				write_node_pos(obj, (f & FLAG_FLAT_PARENT) != 0, nx, py, nz);
 
 				if (is_sw && (f & FLAG_PROXIED) == 0 && (dx * dx + dz * dz) > 0.25f) {
-					GDVector3 rot{0.0f, std::atan2(dx, dz), 0.0f};
+					GDVector3 rot{0.0f, static_cast<float>(yaw_towards(dx, dz)), 0.0f};
 					const void *a_rot[1] = { &rot };
 					g_api.ptrcall(g_api.mb_set_rotation, obj, a_rot, nullptr);
 				}

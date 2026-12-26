@@ -134,8 +134,19 @@ func meet_enemies(tree: SceneTree, source: String) -> int:
 		return 0
 	var foot := at - Vector3.UP * radius
 	var reach := radius + HIT_MORE_M
+	if not _anybody_near(tree, foot, reach):
+		return 0
 	return HazardHits.strike(tree, func(feet: Vector3) -> bool: return Vector2(feet.x - foot.x, feet.z - foot.z).length() < reach and absf(feet.y - foot.y) < reach,
 		source, damage, toss, _struck, func(_feet: Vector3) -> Vector3: return velocity.normalized() + Vector3.UP * 0.6)
+
+
+# Nearly always nobody is. The long questions are for those it could reach.
+static func _anybody_near(tree: SceneTree, foot: Vector3, reach: float) -> bool:
+	for enemy: Node3D in tree.get_nodes_in_group("enemy"):
+		var at := enemy.global_position
+		if Vector2(at.x - foot.x, at.z - foot.z).length() < reach:
+			return true
+	return false
 
 
 func show() -> void:

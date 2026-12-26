@@ -29,6 +29,7 @@ const WearTrail := preload("res://src/combat/wear_trail.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -557,6 +558,8 @@ func setup(ctx_ref) -> void:
 	flail.name = "Flail"
 	add_child(flail)
 	flail.setup(ctx, self)
+	# Loaded with the park, not in the step of the first warning.
+	GroundLight.shared_material()
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)

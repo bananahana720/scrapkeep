@@ -38,6 +38,8 @@ const CHOICES := ["lunch_eaten", "freed", "bell_rung", "brindle_hooked", "lamp_t
 # Kills that were neither a ram nor a weapon.
 const ODD_KILLS := ["hazard", "spark", "ring_out", "lightning"]
 
+# How long a waiting line may wait for the next look at the scene.
+const LOOK_S := 0.033
 const LONG_FLIGHT_S := 3.0
 const SETUP_FLIGHT_S := 2.0
 const OFF_GROUND_S := 0.15
@@ -98,6 +100,7 @@ var _dry_of := ""
 var _warden_body := 0
 var _warden_hp := 0.0
 var _dry := 0.0
+var _unwatched := 0.0
 var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
@@ -258,7 +261,14 @@ func _physics_process(delta: float) -> void:
 func step(delta: float) -> void:
 	if not _playing() or _game.player == null:
 		return
+	# The shortest touch of the ground ends a flight, so that is asked in every step. All else here only leads to a
+	# line somebody says, and is looked at every LOOK_S.
 	_watch_flight(delta)
+	_unwatched += delta
+	if _unwatched < LOOK_S:
+		return
+	delta = _unwatched
+	_unwatched = 0.0
 	_watch_quiet(delta)
 	_watch_places()
 	_watch_fights()

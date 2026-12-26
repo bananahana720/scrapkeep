@@ -244,6 +244,7 @@ var opening
 var next_morning
 var key_gate: KeyGate
 var _hands_on := false
+var _aim_old := false
 var _first_control_said := false
 var camp_hub:
 	get:
@@ -820,6 +821,7 @@ func _setup_gameplay_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
@@ -1096,6 +1098,7 @@ func _prepare_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
@@ -1892,7 +1895,7 @@ func _physics_process(delta: float) -> void:
 	if flow.hands_on():
 		if not _first_control_said and keyboard != null and not bot_driven:
 			_say_first_control()
-		aim_along(camera.aim_origin(), camera.aim_forward())
+		_aim_old = true
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
 
@@ -1919,6 +1922,8 @@ func _process(delta: float) -> void:
 		_step_camp()
 	if _gameplay_ready and _pending_pilot >= 0:
 		_step_morning()
+	if _gameplay_ready:
+		_look_for_aim()
 	if test_mode:
 		return
 	_step_menu_modules_later()
@@ -1947,6 +1952,15 @@ func stick_on_target() -> bool:
 func apply_look() -> void:
 	if camera != null:
 		camera.apply_look_settings(settings_store())
+
+
+# What the hook would take is looked for once for each picture, after its last step. Whoever acts on it in a step
+# asks first, and gets the look of that step.
+func _look_for_aim() -> void:
+	if not _aim_old:
+		return
+	_aim_old = false
+	aim_along(camera.aim_origin(), camera.aim_forward())
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:

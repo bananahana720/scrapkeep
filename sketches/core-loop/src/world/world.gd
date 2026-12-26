@@ -13,6 +13,7 @@ const WORK_FROM_M := 48.0
 # A pack that lives there waits for the ball, and so does the first one of a
 # park. Any other was sent after the ball and stops for this long at most.
 const WORK_MOST_S := 6.0
+const LateSight := preload("res://src/world/late_sight.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -299,6 +300,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
 	ctx.given.keep(ROGUE_LOST, _rogue_lost)
+	ctx.events.hung_machine_ended.connect(_attackers_changed.unbind(3))
 	ctx.given.keep(PICKS, owed_picks)
 	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
 		if depth < 0 and ctx.flow.in_stage():
@@ -1048,6 +1050,75 @@ func dismiss(enemy: Node3D) -> void:
 	enemy.remove_from_group("enemy")
 	enemy.remove_from_group("enemy_shot")
 	enemy.queue_free()
+
+
+# How far above its feet a machine is looked for: most of it stands below this, so what hides this point hides the machine.
+const SEEN_AT_M := 2.0
+
+
+# A pack may leave when the player has not had it in the picture for this long.
+const UNSEEN_S := 5.0
+# How often every far pack is looked for, each in its turn.
+const SEEN_LOOK_S := 0.25
+# When a far pack was last in the picture, by its number.
+var _pack_seen := {}
+
+
+# Notes which far packs are in the picture. Only a few are asked in one step.
+func _look_for_packs() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var turns := maxi(1, roundi(SEEN_LOOK_S * Engine.physics_ticks_per_second))
+	var turn := _director_scan_tick % turns
+	var at: Vector3 = ctx.player.shown_position()
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		var pack := int(enemy.get_meta("pack_seq", -1))
+		if pack < 0 or pack % turns != turn or not enemy is Node3D or _pack_seen.get(pack, -INF) == director.stage_time:
+			continue
+		var spot: Vector3 = enemy.global_position
+		if Vector2(spot.x - at.x, spot.z - at.z).length() <= Director.ROOM_M or _in_the_picture(camera, spot + Vector3.UP * SEEN_AT_M):
+			_pack_seen[pack] = director.stage_time
+
+
+# Sends away the pack farthest from the ball of those that are whole beyond ROOM_M and have been out of the picture for
+# UNSEEN_S, and says how many machines that was. Guards, elites, wounded machines and those somebody called for stay.
+func _make_room() -> int:
+	var at: Vector3 = ctx.player.shown_position()
+	var ball := Vector2(at.x, at.z)
+	var camera := get_viewport().get_camera_3d()
+	var packs := {}
+	var gaps := {}
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not enemy is Node3D or enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var pack := int(enemy.get_meta("pack_seq", -1))
+		if pack < 0:
+			continue
+		var gap := Vector2(enemy.global_position.x, enemy.global_position.z).distance_to(ball)
+		var stays: bool = gap <= Director.ROOM_M or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
+			or director.stage_time - float(_pack_seen.get(pack, -INF)) < UNSEEN_S or _wounded(enemy) or activities.keeps(enemy) \
+			or camera != null and _in_the_picture(camera, enemy.global_position + Vector3.UP * SEEN_AT_M)
+		gaps[pack] = -INF if stays else minf(gap, gaps.get(pack, INF))
+		packs.get_or_add(pack, []).append(enemy)
+	var farthest := -1
+	for pack: int in gaps:
+		if gaps[pack] > (0.0 if farthest < 0 else gaps[farthest]):
+			farthest = pack
+	if farthest < 0:
+		return 0
+	for enemy in packs[farthest]:
+		dismiss(enemy)
+	return packs[farthest].size()
+
+
+static func _wounded(enemy: Node3D) -> bool:
+	return "hp" in enemy and "max_hp" in enemy and enemy.hp < enemy.max_hp
+
+
+# Whether the camera sees this place: inside its view, and no ground or wall between.
+static func _in_the_picture(camera: Camera3D, at: Vector3) -> bool:
+	return camera.is_position_in_frustum(at) and LateSight.in_the_open(camera, at)
 
 
 func _untrack_home_enemy_id(eid: int) -> void:
@@ -1888,8 +1959,10 @@ func _spawn_vault() -> void:
 
 func _author_director(def := {}) -> void:
 	director.author(def, ctx.stages)
+	_attackers_changed()
 	_director_scan_tick = 0
 	_director_alive_cached = -1
+	_pack_seen.clear()
 
 
 func director_alive() -> int:
@@ -1904,8 +1977,27 @@ func _hold_crowd() -> void:
 		director.near_warden(spec, Vector2(off.x, off.z).length())
 
 
+# How long one count of the free machines holds.
+const ATTACKERS_S := 0.1
+var _attackers := 0
+var _attackers_until := -1
+
+
 # The machines free to fight near the ball: none that somebody holds, none that guards a site.
 func attackers() -> int:
+	var now := Engine.get_physics_frames()
+	if now >= _attackers_until:
+		_attackers = _count_attackers()
+		_attackers_until = now + maxi(1, floori(ATTACKERS_S * Engine.physics_ticks_per_second + 0.001))
+	return _attackers
+
+
+# After this the next question counts anew, so that two machines let go together never both take the last place.
+func _attackers_changed() -> void:
+	_attackers_until = -1
+
+
+func _count_attackers() -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	return get_tree().get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool:
 		return enemy is Node3D and enemy.get("hangs") != true and not (enemy.has_method("is_dead") and enemy.is_dead()) \
@@ -2061,6 +2153,9 @@ func _step_director(delta: float) -> void:
 	_hold_crowd()
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
+	_look_for_packs()
+	if director.needs_room(_director_alive_cached):
+		_director_alive_cached -= _make_room()
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
