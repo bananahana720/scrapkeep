@@ -58,9 +58,10 @@ const CRATE_CLEAR := 11.0
 const CRATE_FIRST := 3.5
 const CRATE_SCRAP := 3
 const OUTER_RING := 1
-# How often he looks which wheel to show, and how far apart the way to it is tested.
+# How often he looks which wheel to show, how far apart the way to it is tested, and how much nearer another one must be.
 const WHEEL_LOOK_S := 0.05
-const WHEEL_STEP := 2.0
+const WHEEL_STEP := 1.0
+const WHEEL_NEARER := 2.0
 const SIGN_LIFT_M := 2.0
 # So long a wheel stays marked before he pours again: the roll from a stand in the middle of the bowl to a wheel. The iron
 # waits for the way and not the other way round, so nobody is shut in.
@@ -1232,7 +1233,8 @@ func _step_furnace(delta: float) -> void:
 			var gap := ChallengeDials.period("brindle", Rules.SLAG_GAP, 2)
 			if _follow_ups() > 0:
 				var at := clock + slag_warn + Rules.SLAG_LIVE
-				var reprise_slot := _slag_turn % 3
+				# Never twice in a row over the wheels here either.
+				var reprise_slot := 0 if _slag_turn % 3 == OUTER_RING and _outer_last else _slag_turn % 3
 				_reprise = {"at": at, "cue_at": at - FightPhases.CUE_LEAD, "cued": false, "turn": reprise_slot}
 				_combo_left = -1
 				_next_attack = at + _slag_warn(reprise_slot, true) + Rules.SLAG_LIVE + gap
@@ -1383,7 +1385,7 @@ func _slag_id(turn: int) -> String:
 			return "slag_ring_inner"
 
 
-# The outer ring lies over every wheel and the way to it, so it never comes on the short warning.
+# The outer ring lies over two wheels and the way to them, so it never comes on the short warning.
 func _slag_warn(turn: int, cued: bool) -> float:
 	if cued and turn % 3 != OUTER_RING:
 		return maxf(0.9, FightPhases.CUED_WARN)
@@ -2762,8 +2764,8 @@ func _update_readout() -> void:
 func _cockpit_exposed() -> bool:
 	if charge_coming():
 		return false
-	# A ball behind him can hold him in the wall longer than he is open.
-	return staggered() or stunned() and clock < float(_charge.get("shut_at", INF))
+	# Not before a ram counts, and a ball behind him can hold him in the wall longer than he is open.
+	return staggered() or stunned() and clock >= _ram_from and clock < float(_charge.get("shut_at", INF))
 
 
 func backing_out() -> bool:
@@ -2823,7 +2825,7 @@ func _wheel_to_show() -> Node3D:
 	var ball: Vector3 = ctx.player.shown_position()
 	var by_way: Array = works.vents.filter(func(vent): return vent.visible and _way_is_dry(ball, vent.global_position))
 	by_way.sort_custom(func(a, b): return a.global_position.distance_squared_to(ball) < b.global_position.distance_squared_to(ball))
-	if not _wheel in by_way or by_way[0].global_position.distance_to(ball) + WHEEL_STEP < _wheel.global_position.distance_to(ball):
+	if not _wheel in by_way or by_way[0].global_position.distance_to(ball) + WHEEL_NEARER < _wheel.global_position.distance_to(ball):
 		_wheel = by_way[0] if not by_way.is_empty() else null
 	_wheel_from = INF if _wheel == null else minf(_wheel_from, clock)
 	return _wheel

@@ -109,7 +109,7 @@ func _stage_charge(ship_pos: Vector3, dir: Vector3, bait_dist: float) -> Node3D:
 		ship.move_to(ship_pos, dir)
 		Harness.put_ball(_game, bait + Vector3.UP * 25.0)
 		await physics_frame
-	# He waits out the first burning bank.
+	# He looks for a lane first, and a burning bank would hold him too.
 	for _i in 90 * 10:
 		var st: String = _boss._charge.get("state", "")
 		if st == _boss.CHARGE_REST:

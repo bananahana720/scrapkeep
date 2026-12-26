@@ -25,6 +25,9 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const RIDE_S := 40.0
+# Where he pours goes by turns, and the turns meet the place of the ball only after a while.
+const LONG_RIDE_S := 80.0
+const RIDES := [18.5, 26.0, 36.0]
 const WAY_OUT_S := 4.0
 const SHUT_IN_MOST_S := 20.0
 # He looks for a wheel twenty times a second, so a mark may outlive the first red by that.
@@ -97,14 +100,14 @@ func _ride(hz: int) -> void:
 	var led_in := 0
 	var marked := 0
 	var ticks := 0
-	for radius in [18.5, 26.0, 36.0]:
+	for radius in RIDES:
 		_enter(2)
 		var angle := 0.4
 		var landed := {}
 		var seen := {}
 		var last := ""
 		var red_for := 0.0
-		for i in roundi(RIDE_S * hz):
+		for i in roundi(LONG_RIDE_S * hz):
 			angle += 14.0 / radius * dt
 			var ball: Vector3 = _boss.arena.point_at(angle, radius, Tuning.RADIUS)
 			Harness.put_ball(_game, ball)
@@ -141,8 +144,8 @@ func _ride(hz: int) -> void:
 	if _planted(hz, "--plant-no-wheel"):
 		marked = 0
 	_t.check("%d Hz no crate comes down while a ring burns" % hz, burned == 0, "%d of %d" % [burned, crates])
-	_t.check("%d Hz he still throws between the rings" % hz, crates >= 9, "%d crates in %.0f s" % [crates, ticks * dt])
-	_t.check("%d Hz the ring over the wheels always warns in full" % hz, short == 0 and outer >= 3, "%d of %d" % [short, outer])
+	_t.check("%d Hz he still throws between the rings" % hz, crates >= 18, "%d crates in %.0f s" % [crates, ticks * dt])
+	_t.check("%d Hz the ring over the wheels always warns in full" % hz, short == 0 and outer >= 6, "%d of %d" % [short, outer])
 	_t.check("%d Hz the ring over the wheels never comes twice in a row" % hz, again == 0, "%d of %d" % [again, outer])
 	_t.check("%d Hz a marked wheel and the straight way to it are dry" % hz, led_in == 0, "%d of %d steps" % [led_in, marked])
 	_t.check("%d Hz a wheel is marked for half of the phase" % hz, marked >= ticks * 0.5, "%.2f" % (float(marked) / ticks))

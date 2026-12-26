@@ -34,7 +34,7 @@ const CLASH_STUN := 2.0
 const WALL_STUN := 5.0
 # Slag keeps this far from him while he is open, and his next lane waits until he has shut.
 const OPEN_DRY_R := 14.0
-# A ram that stops his run and opens him does not count twice. After the ram that counts he shuts this soon.
+# A ram that stops his run only opens him. The next one counts, from here on. After the ram that counts he shuts this soon.
 const CLASH_RAM_AFTER := 0.4
 const OPEN_AFTER_RAM := 0.6
 const SHUT_BEAT := 0.5

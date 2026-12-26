@@ -145,10 +145,13 @@ func _clash_checks() -> void:
 	var held_149: bool = _boss.charging() and _boss.clashes == 0
 	_double.strike(hull, "ram", _double.force_for("ram", 151.0))
 	var stunned_151: bool = _boss.stunned() and _boss.clashes == 1
+	# The clash itself pays nothing, so he shows green only once the next ram counts.
+	var green_early: bool = _boss.exposed() or _boss.plate_targets().any(func(row): return row.what == "ram")
 	var plating_stunned: float = _double.plating_of(hull)
 	for _tick in int(1.9 / DT):
 		_boss.advance(DT)
 	var still: bool = _boss.stunned()
+	_report("after a clash he is green once a ram counts, not before", not green_early and _boss.exposed(), "at once %s, at 1.9 s %s" % [green_early, _boss.exposed()])
 	for _tick in int(0.2 / DT) + 1:
 		_boss.advance(DT)
 	_report("clash threshold", plating_charging == 150.0 and held_149 and stunned_151 and plating_stunned < 1.0 and still and not _boss.stunned(),

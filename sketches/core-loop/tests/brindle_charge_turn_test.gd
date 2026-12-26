@@ -238,7 +238,7 @@ func _reach_hook() -> bool:
 	var bait: Vector3 = stand - out * 28.0
 	bait.y = _boss.arena.ground(bait) + Tuning.RADIUS + 0.05
 	var lead := false
-	# He waits out a burning bank first, up to 6 s, and then warns for 2.4 s.
+	# He looks for a lane first and waits out a burning bank, up to 6 s, and then warns for 2.4 s.
 	for i in 90 * 15:
 		var state: String = _boss._charge.get("state", "")
 		if state == _boss.CHARGE_REST:
