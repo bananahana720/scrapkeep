@@ -159,7 +159,8 @@ func label_of(key: String) -> String:
 func drawn_words() -> PackedStringArray:
 	var out := PackedStringArray()
 	for key in _keys:
-		if key != LOOK:
+		# The mouse is drawn whole, its buttons carry no words.
+		if key != LOOK and key not in MOUSE_KEYS:
 			out.append_array(Keycap.words(key))
 		for field in ["label", "extra"]:
 			if _keys[key][field] != "":
