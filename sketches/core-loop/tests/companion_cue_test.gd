@@ -81,6 +81,7 @@ func _run() -> void:
 	var stood := 0.0
 	var lasted := 0.0
 	var farthest := 0.0
+	var before_lamps := 0.0
 	while ring.showing() and lasted < 2.0:
 		await process_frame
 		var step: float = root.get_process_delta_time()
@@ -88,9 +89,13 @@ func _run() -> void:
 		var ball: Rect2 = hud.ball_rect()
 		if ring.showing() and ring.stands():
 			stood += step if ring.modulate.a > 0.9 else 0.0
+			before_lamps += step if ring.seen_at(180.0) > 0.1 else 0.0
 			farthest = maxf(farthest, ring.position.distance_to(ball.get_center()) / ball.size.x)
 	_t.check("the ring stands round the ball and goes", stood >= 0.3 and lasted <= 1.0 and farthest < 0.1,
 		"stood %.2f s, gone after %.2f s, at most %.3f balls beside it" % [stood, lasted, farthest])
+
+	_t.check("the ring clears the hull's lamps at once and stays whole elsewhere", stood >= 0.3 and before_lamps <= 0.15 and is_equal_approx(ring.seen_at(0.0), 1.0)
+		and is_equal_approx(ring.seen_at(270.0), 1.0), "%.2f s before the lamps" % before_lamps)
 
 	run._on_stage_entered(run.stage, false)
 	await _frames(3)

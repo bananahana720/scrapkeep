@@ -99,12 +99,7 @@ func _draw_tin(on: CanvasItem) -> void:
 
 
 func _draw_ring(on: CanvasItem) -> void:
-	draw_ring(on, RING_SIZE.x)
-
-
-# The one life ring, around the middle of what it is drawn on. The canvas needs Kit.lit() as its material.
-static func draw_ring(on: CanvasItem, side: float) -> void:
-	Kit.part(on, "buoy", Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), RING_GLOW, RING_BRIGHT)
+	Kit.part(on, "buoy", Rect2(-RING_SIZE * 0.5, RING_SIZE), RING_GLOW, RING_BRIGHT)
 
 
 func _draw_glow(on: CanvasItem) -> void:
