@@ -1007,8 +1007,8 @@ func _physics_process(delta: float) -> void:
 	_route_slots(delta)
 	abilities.movement_key = _burst_key()
 	_read_mass()
-	_route_interact()
 	_step_early_plant(delta)
+	_route_interact()
 	_read_grammar(delta)
 	abilities.tick(delta)
 	immune_left = maxf(0.0, immune_left - delta)
@@ -1743,12 +1743,13 @@ func _route_interact() -> void:
 			_fail("interact", "nothing")
 
 
-# At speed a wall is in reach for a few hundredths of a second. A press a little too early waits for it, and is refused
-# only when none came. Any other move the player starts takes the place of the one that waits.
+# At speed a wall is in reach for a few hundredths of a second. A press a little too early counts again once the wall is
+# in reach, like one made there: whatever goes before a plant still does. It is refused only when no wall came. Any other
+# move the player starts takes its place.
 func _step_early_plant(delta: float) -> void:
 	if _plant_waits <= 0.0:
 		return
-	if _frozen or kit.mounted or kit.hooked or in_set_piece() or intent.cancel_pressed or intent.interact_pressed or intent.starts_a_move():
+	if _frozen or kit.mounted or kit.hooked or in_set_piece() or intent.mount_pressed or intent.cancel_pressed or intent.starts_a_move():
 		_plant_waits = 0.0
 	elif face_in_reach():
 		_plant_waits = 0.0
