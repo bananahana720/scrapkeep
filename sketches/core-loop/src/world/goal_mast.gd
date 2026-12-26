@@ -27,6 +27,7 @@ const SWAY_S := 3.1
 const LOOK_S := 0.15
 # A ray that ends this close to the lantern has reached it.
 const REACH_M := 5.0
+const CLEAR_M := Vector2(1.7, 3.2)
 # High on a great building it has to be bigger to be read as a lamp.
 const HUNG_SCALE := 1.6
 const WORLD_MASK := 1
@@ -97,6 +98,15 @@ func leave() -> void:
 
 func lamp_at() -> Vector3:
 	return _lantern.global_position if _lantern != null else global_position
+
+
+# How much of a sign at this place may show, from 0 to 1, so that it never stands before the lamp for this eye: nothing of
+# it within CLEAR_M.x of the line of sight, all of it from CLEAR_M.y on.
+func leaves_clear(sign_at: Vector3, eye: Vector3) -> float:
+	if not visible or _lantern == null:
+		return 1.0
+	var near := Geometry3D.get_closest_point_to_segment(sign_at, eye, _flare.global_position)
+	return smoothstep(CLEAR_M.x, CLEAR_M.y, near.distance_to(sign_at))
 
 
 # Is the burning lamp itself in this picture, with nothing before it?

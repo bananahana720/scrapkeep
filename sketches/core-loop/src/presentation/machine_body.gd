@@ -44,6 +44,11 @@ const WAITS_AFTER := 1.0
 const WAITS_IN := 1.2
 const WAITS_OUT := 0.15
 const PUFF_S := 1.3
+# Until the start is called its head hangs by this much and nods this much more, once in so many seconds. From then on
+# it looks at the ball, and it gets there faster than it ever turns else.
+const NODS := {"low": deg_to_rad(16.0), "by": deg_to_rad(9.0), "s": 4.4}
+const WAKE_RATE := 16.0
+const WAKE_S := 0.5
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
 const SHUFFLE_RATE := 4.4
@@ -134,6 +139,9 @@ var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 # How much of its waiting it shows, 0 to 1.
 var _waits := 0.0
+var _asleep := false
+# How long ago the start was called.
+var _awake_for := INF
 var _chip := -1.0
 var _load := 1.0
 var _lamp := 0.0
@@ -341,6 +349,8 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
 	_waits = 0.0
+	_asleep = false
+	_awake_for = INF
 	_load = 1.0
 	_burn(0.0)
 	_gone.clear()
@@ -495,8 +505,11 @@ func _physics_process(delta: float) -> void:
 func _wait(delta: float) -> void:
 	if not WAITS.has(kind):
 		return
+	var slept := _asleep
+	_asleep = enemy.waits_for_start()
+	_awake_for = 0.0 if slept and not _asleep else _awake_for + delta
 	if _big_lamp != null:
-		_big_lamp.stay(delta, not enemy.waits_for_start(), _lamp, EnemyMotion.motion_scale)
+		_big_lamp.stay(delta, _lamp)
 	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and not enemy.gives_warning() and EnemyMotion.motion_scale > 0.0
 	_waits = move_toward(_waits, 1.0 if waits else 0.0, delta / (WAITS_IN if waits else WAITS_OUT))
 	if waits and WAITS[kind].puffs and fposmod(_clock, PUFF_S) < delta:
@@ -548,17 +561,20 @@ func _turn_head(delta: float) -> void:
 	if _head_bone < 0:
 		return
 	var point := _look_point
-	if _pose.trim_suffix(LEFT) in WATCHING and enemy.target != null:
+	var watches: bool = WAITS.has(kind) and _pose == REST and not _asleep and not _look_point.is_finite()
+	if (watches or _pose.trim_suffix(LEFT) in WATCHING) and enemy.target != null:
 		point = enemy.target.shown_position() + Vector3.UP * LOOK_OVER
 	var want := Vector2.ZERO
-	if point.is_finite():
+	if _asleep and _pose == REST:
+		want.y = -float(NODS.low) - float(NODS.by) * sin(_clock / float(NODS.s) * TAU) * EnemyMotion.motion_scale
+	elif point.is_finite():
 		var to := skeleton.global_basis.orthonormalized().inverse() * (point - skeleton.to_global(skeleton.get_bone_global_pose(_head_bone).origin))
 		want = Vector2(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
 	else:
 		# A new spot every so often, and still in between.
 		want.x = (absi(hash(int(_clock / IDLE_LOOK_S) * 31 + number)) % 200 / 100.0 - 1.0) * IDLE_LOOK
 	want = Vector2(clampf(want.x, -HEAD_YAW, HEAD_YAW), clampf(want.y, -HEAD_DOWN, HEAD_UP))
-	_head = _head.lerp(want, 1.0 - exp(-HEAD_RATE * delta))
+	_head = _head.lerp(want, 1.0 - exp(-(WAKE_RATE if _awake_for < WAKE_S else HEAD_RATE) * delta))
 
 
 func _choose(delta: float) -> String:

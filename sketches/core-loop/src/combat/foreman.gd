@@ -47,6 +47,9 @@ const BODY_CENTER := Vector3(0.0, 0.8, 0.0)
 const LEAD_PARTS := [Vector3(3.4, 3.2, 3.4), Vector3(3.9, 0.55, 3.9)]
 # The size of those that run to its crew, and as it calls them.
 const CREW_DIAMOND := Vector2(1.2, 1.7)
+# At most so many of those run at once, those of the first of the crew. With the large one and the goal that is five moving
+# signs. The rest of the crew has its line alone.
+const RUNNERS := 3
 const LEAD_UP_M := 1.9
 const LEAD_TURN := 0.9
 const TETHER_FALLBACK := Vector3(0.0, 4.2, 0.0)
@@ -750,7 +753,14 @@ func _face(to_ball: Vector3) -> void:
 func lead_diamond(part: Vector3 = LEAD_PARTS[0]) -> Transform3D:
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var top := to_global(_sockets.get("HornMouth", Vector3(0.0, 4.4, 0.0))) + Vector3.UP * LEAD_UP_M
-	return Transform3D(Basis(Vector3.UP, 0.0 if calm else _mend_clock * LEAD_TURN) * Basis.from_scale(part), top)
+	return Transform3D(Basis(Vector3.UP, 0.0 if calm else _mend_clock * LEAD_TURN) * Basis.from_scale(part * maxf(_beside_goal(top), 0.001)), top)
+
+
+# It makes room for the goal's lamp behind it.
+func _beside_goal(at: Vector3) -> float:
+	var mast := world_root.get_node_or_null("GoalMast") if world_root != null else null
+	var cam := get_viewport().get_camera_3d()
+	return mast.leaves_clear(at, cam.global_position) if mast != null and cam != null else 1.0
 
 
 func _draw_tethers() -> void:
@@ -765,14 +775,15 @@ func _draw_tethers() -> void:
 	var speed := 1.65 if (_overtime_active or _horn_pulse_age >= 0.0) else 0.75
 	var color := Palette.HAZARD if _overtime_active else Palette.LEDGER_CREAM
 	var beads := _beads.multimesh
-	if beads.instance_count < members.size() + LEAD_PARTS.size():
-		beads.instance_count = members.size() + LEAD_PARTS.size()
-	beads.visible_instance_count = members.size() + LEAD_PARTS.size()
+	var runners := mini(members.size(), RUNNERS)
+	if beads.instance_count < runners + LEAD_PARTS.size():
+		beads.instance_count = runners + LEAD_PARTS.size()
+	beads.visible_instance_count = runners + LEAD_PARTS.size()
 	_beads.visible = true
 	# The big one over its horn: here is who leads. The small ones run down from there to its crew.
 	for i in LEAD_PARTS.size():
-		beads.set_instance_transform(members.size() + i, lead_diamond(LEAD_PARTS[i]))
-		beads.set_instance_color(members.size() + i, color if i == 0 else Palette.CHARCOAL)
+		beads.set_instance_transform(runners + i, lead_diamond(LEAD_PARTS[i]))
+		beads.set_instance_color(runners + i, color if i == 0 else Palette.CHARCOAL)
 	_tether_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for i in members.size():
 		var reel: Vector3 = _reels[i % _reels.size()] if not _reels.is_empty() else TETHER_FALLBACK
@@ -782,6 +793,8 @@ func _draw_tethers() -> void:
 		_tether_mesh.surface_add_vertex(from_pt)
 		_tether_mesh.surface_set_uv(Vector2(1.0, 0.5))
 		_tether_mesh.surface_add_vertex(to_pt)
+		if i >= runners:
+			continue
 		var u := 0.5 if calm else fposmod(_mend_clock * speed + float(i) * 0.27, 1.0)
 		var big := CREW_DIAMOND.y if (_overtime_active or _horn_pulse_age >= 0.0) else CREW_DIAMOND.x
 		beads.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * big), from_pt.lerp(to_pt, u)))
