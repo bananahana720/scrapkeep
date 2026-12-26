@@ -233,15 +233,15 @@ func _line(hz: int) -> void:
 	_t.check("%d Hz: a place to hook has the key" % hz, await _seen(_key_up, 2.0, true), str(_player.kit.aim))
 	_t.eq("%d Hz: it is the line tool's number" % hz, _keys(), ["key_3"])
 	await _press({"slot_pick": 2})
-	await _seen(_key_up, 0.1)
-	_t.eq("%d Hz: with the tool in hand the trigger" % hz, _keys(), ["key_lmb"])
-	await _press({"fire_pressed": true, "fire_held": true})
+	_t.eq("%d Hz: the number alone loads it, with the gun in hand" % hz, [_game.combat.line_load().get("id", ""), _player.abilities.selected], ["bank_shot", "weapon"])
 	_t.check("%d Hz: loaded, it asks for the hook at the place where it bites" % hz,
 		await _seen(_answered, 0.3, true) and ToolTries.asked_of("bank_shot") in _said() and _said_at().distance_to(_player.kit.aim["point"]) < 1.0, str(_said()))
+	_t.check("%d Hz: and the cone shows where that would fling the ball" % hz, _player.indicator.shapes.has("bank"))
 	_t.eq("%d Hz: with the hook's key" % hz, _game.hud.key_glyphs.shown_glyphs(), ["key_rmb"])
 	block.position.y += 500.0
 	_t.check("%d Hz: with nothing in reach it says what can be hooked" % hz,
 		await _seen(func(): return ToolTries.LOADED in _said(), 1.0, true) and not _game.hud.key_glyphs.on_thing(KeyGlyphs.ANSWER), str(_said()))
+	_t.check("%d Hz: and no cone" % hz, not _player.indicator.shapes.has("bank"))
 	block.position.y -= 500.0
 	_t.check("%d Hz: and the place again" % hz, await _seen(func(): return ToolTries.asked_of("bank_shot") in _said(), 0.5, true), str(_said()))
 	await _press({"harpoon_pressed": true})
@@ -293,10 +293,9 @@ func _own_words(pilot: String) -> void:
 	var line: String = _player.abilities.id_of("line")
 	var block := _block(START + Vector3(0.0, 4.0, -16.0))
 	_t.check(pilot + ": the line strikes a machine, so a wall alone has no key for it", not await _seen(_key_up, 1.5))
-	await _load(line)
+	await _press({"slot_pick": 2})
 	_t.check(pilot + ": loaded at a wall it asks for a machine", await _seen(_answered, 0.3, true) and ToolTries.LOADED_PREY in _said(), str(_said()))
-	if AbilityState.loads_at_once(line):
-		await _waits(pilot, line)
+	await _waits(pilot, line)
 	await _press({"harpoon_pressed": true})
 	_t.check(pilot + ": the line on a wall", await _seen(func(): return ToolTries.words_of("line", line, "world") in _said(), 1.5, true), str(_said()))
 	block.free()
@@ -305,7 +304,7 @@ func _own_words(pilot: String) -> void:
 	# The key F is offered on a machine first; here it is known already.
 	_profile.add_use(ToolTries.KEY + "active:" + ActiveDefs.STARTER)
 	_t.check(pilot + ": on a machine the key comes", await _seen(func(): return _keys() == ["key_3"], 3.0, true), str(_keys()))
-	await _load(line)
+	await _press({"slot_pick": 2})
 	_t.check(pilot + ": loaded, the machine says what the hook is for", await _seen(func(): return ToolTries.asked_of(line) in _said(), 1.0, true)
 		and _said_at().distance_to(machine.global_position) < 4.0, str(_said()))
 	await _press({"harpoon_pressed": true})
@@ -315,27 +314,30 @@ func _own_words(pilot: String) -> void:
 		machine.free()
 
 
-# Rivet's stays loaded until the next hook. All the time its tool stands lit with the hook's key; its number again puts it away.
+# It stays loaded until the next hook, lit and without a key of its own: the hook's key stands where the hook would bite,
+# with this tool's picture as long as the hook would take it along. Its number again puts it away.
 func _waits(pilot: String, line: String) -> void:
 	await _seen(_answered, ToolTries.ASKED + 1.0)
 	_t.check(pilot + ": the words beside the ball go after a while", not _answered(), str(_said()))
-	var told := func() -> bool: return _line_tool().state == Reading.WORKING and _line_tool().plate == "key_rmb" and _line_tool().key > 0.9
-	_t.check(pilot + ": the tool stays loaded and shows the hook's key", not _game.combat.line_load().is_empty()
+	var told := func() -> bool: return _line_tool().state == Reading.WORKING and _line_tool().key < 0.1
+	_t.check(pilot + ": the tool stays loaded and has no key of its own", not _game.combat.line_load().is_empty()
 		and not await _seen(func(): return not told.call(), 2.0), "%s %s" % [_line_tool().state, _line_tool().plate])
 	_t.eq(pilot + ": and it is the tool beside the ball", _display().reading.focus.slot, "line")
+	var hook_key := func() -> bool: return _game.hud.key_glyphs.shown_glyphs() == ["key_rmb"] and _game.hud.key_glyphs.on_thing("harpoon")
+	_profile.glyph_uses["harpoon"] = KeyGlyphs.RETIRE_AFTER["harpoon"]
+	_profile.glyph_uses[ToolTries.DID + line] = 1
+	_t.check(pilot + ": for one who knows the hook its key stands there with the tool's picture", await _seen(func() -> bool:
+		return hook_key.call() and _game.hud.key_glyphs.shows_tool_picture(), 1.5, true), str(_game.hud.key_glyphs.shown_glyphs()))
+	_t.eq(pilot + ": a wall that would stop the ball has its ring, for the one whose tool pulls the ball", _player.indicator.shapes.has("rivet_arrival"), line == "line_drive")
 	await _press({"slot_pick": 2})
 	await _seen(func(): return false, 0.3)
+	_t.check(pilot + ": the ring goes with the load", not _player.indicator.shapes.has("rivet_arrival"))
 	_t.check(pilot + ": a second press puts it away, and nothing asks for the hook", _game.combat.line_load().is_empty() and not told.call()
 		and not _answered() and _player.abilities.ready("line"), "%s %s" % [_said(), _line_tool().plate])
+	_t.check(pilot + ": and the hook's key, known long since, is gone with it", not hook_key.call())
+	_profile.glyph_uses.erase(ToolTries.DID + line)
 	await _press({"slot_pick": 2})
 	_t.eq(pilot + ": a third loads it again", _game.combat.line_load().get("id", ""), line)
-
-
-# Its number loads this tool, or its number and then the trigger.
-func _load(line: String) -> void:
-	await _press({"slot_pick": 2})
-	if not AbilityState.loads_at_once(line):
-		await _press({"fire_pressed": true, "fire_held": true})
 
 
 func _display():
@@ -433,8 +435,10 @@ func _row() -> void:
 	_t.eq("the line tool its number", _row_key("line"), "key_3")
 	await _press({"slot_pick": 2})
 	await physics_frame
-	_t.eq("with the line tool in hand the gun has its number", _row_key("weapon"), "key_1")
-	_t.eq("and the line tool the trigger", _row_key("line"), "key_lmb")
+	_t.eq("loaded, the line tool leaves the trigger to the gun", [_row_key("weapon"), _row_key("line")], ["key_lmb", "key_3"])
+	await _press({"slot_pick": 1})
+	await physics_frame
+	_t.eq("with the special in hand the gun has its number and the special the trigger", [_row_key("weapon"), _row_key("special")], ["key_1", "key_lmb"])
 
 
 func _row_key(slot: String) -> String:

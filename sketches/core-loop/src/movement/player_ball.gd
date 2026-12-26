@@ -475,9 +475,9 @@ var bank_last := {}
 var _bank_logging_deferred := false
 
 
-func bank_geometry() -> Dictionary:
+func bank_geometry(anchor: Vector3 = kit.anchor) -> Dictionary:
 	var at := ball_position()
-	var launch := Augments.bank_exit(state.velocity.length(), at - kit.anchor, view_basis(), kit)
+	var launch := Augments.bank_exit(state.velocity.length(), at - anchor, view_basis(), kit)
 	return _aim_cone(at, launch.normalized(), AIM_CONE_LENGTH * (1.0 + launch.length() / Augments.LAUNCH_CEILING), {"speed": launch.length()})
 
 
@@ -1194,6 +1194,13 @@ func _drop_gauge(slot: String, reason: String) -> bool:
 	indicator.collapse(slot)
 	events.gauge_cancelled.emit(abilities.id_of(slot), reason)
 	return true
+
+
+# Where the hook would bite now and set off the loaded line tool, INF with nothing loaded or nothing in reach.
+func loaded_bite() -> Vector3:
+	if not _line_loaded() or not verb_ready("harpoon") or kit.aim.get("state", Augments.AIM_NONE) == Augments.AIM_NONE:
+		return Vector3.INF
+	return kit.aim["point"]
 
 
 func _line_loaded() -> bool:
@@ -2193,7 +2200,12 @@ static func in_skid_cone(to: Vector3, ahead: Vector3, reach := SKID_REACH, inner
 
 
 func _update_aim_cones(at: Vector3) -> void:
-	if abilities.selected == AbilityState.LINE and abilities.id_of(AbilityState.LINE) in AbilityState.BANK_LINES and kit.hooked:
+	var bites := loaded_bite()
+	if not abilities.id_of(AbilityState.LINE) in AbilityState.BANK_LINES:
+		indicator.clear("bank")
+	elif bites.is_finite():
+		indicator.set_shape("bank", bank_geometry(bites))
+	elif abilities.selected == AbilityState.LINE and kit.hooked:
 		indicator.set_shape("bank", bank_geometry())
 	else:
 		indicator.clear("bank")

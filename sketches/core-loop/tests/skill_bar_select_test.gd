@@ -127,11 +127,11 @@ func _run() -> void:
 	_tick({"slot_pick": 1})
 	_t.eq("03 2 again snaps home (deselect)", [_abilities().selected, _last_reason()], ["weapon", "deselect"])
 
-	# 4. 3 then 1 is the undo too.
+	# 4. 2 then 1 is the undo too. (3 is never in hand: it loads, see line_skill_hook_test.)
 	_fresh()
-	_tick({"slot_pick": 2})
+	_tick({"slot_pick": 1})
 	_tick({"slot_pick": 0})
-	_t.eq("04 3 then 1 snaps home (deselect)", [_abilities().selected, _selected], ["weapon", [["line", "pick"], ["weapon", "deselect"]]])
+	_t.eq("04 2 then 1 snaps home (deselect)", [_abilities().selected, _selected], ["weapon", [["special", "pick"], ["weapon", "deselect"]]])
 
 	# 5. 1 at home publishes nothing.
 	_fresh()
@@ -172,8 +172,9 @@ func _run() -> void:
 		[_charges("special"), _specials, _casts, _abilities().selected, _last_reason()], [before - 1, 1, ["special"], "weapon", "cast"])
 
 	# 11. The latch after a tap cast with the click held: the weapon sees nothing until the
-	# click comes up, then the next press is the weapon's.
+	# click comes up, then the next press is the weapon's. Tapped with a line tool that is still picked and clicked.
 	_fresh()
+	_abilities().swap("line", "jumper_splice")
 	_tick({"slot_pick": 2})
 	_tick({"fire_pressed": true, "fire_held": true})
 	var cast_home: bool = _abilities().selected == "weapon" and _casts == ["line"] and _last_reason() == "cast"
@@ -184,6 +185,7 @@ func _run() -> void:
 	out = _tick({"fire_pressed": true, "fire_held": true})
 	_t.check("11 the release latch after a tap cast", cast_home and held_dead and up_dead and out.fire_pressed and out.fire_held,
 		"cast home %s, held dead %s, release dead %s, next press %s" % [cast_home, held_dead, up_dead, out.fire_pressed])
+	_abilities().swap("line", "bank_shot")
 
 	# 12. A gauge held to its grace auto-fires; the click still down fires no weapon.
 	_fresh()
@@ -227,16 +229,16 @@ func _run() -> void:
 		[_gauge().charging, _charges("special"), _abilities().selected, _last_reason(), _cancelled.has(["detonation_gauge", "cancel"])],
 		[false, before, "weapon", "cancel", true])
 
-	# 16. Another number mid-gauge: the gauge drops, the new slot is picked.
+	# 16. 3 mid-gauge: the gauge drops, the line tool is loaded and the gun is back in hand, silent until the click comes up.
 	_fresh()
 	before = _charges("special")
 	_tick({"slot_pick": 1})
 	_tick({"fire_pressed": true, "fire_held": true})
 	_ticks(0.2, {"fire_held": true})
-	_tick({"slot_pick": 2, "fire_held": true})
-	_t.eq("16 3 mid-gauge cancels it (swap) and picks the line",
-		[_gauge().charging, _charges("special"), _abilities().selected, _cancelled, _selected[-1]],
-		[false, before, "line", [["detonation_gauge", "swap"]], ["line", "swap"]])
+	out = _tick({"slot_pick": 2, "fire_held": true})
+	_t.eq("16 3 mid-gauge cancels it (swap) and loads the line",
+		[_gauge().charging, _charges("special"), _abilities().selected, _cancelled, _selected[-1], _combat.line_load().get("id", ""), out.fire_held],
+		[false, before, "weapon", [["detonation_gauge", "swap"]], ["weapon", "swap"], "bank_shot", false])
 
 	# 17. The same number mid-gauge: the gauge drops and the pick goes home.
 	_fresh()
@@ -269,12 +271,12 @@ func _run() -> void:
 	_abilities().slot("line").available = true
 	_t.eq("20 an unavailable slot is refused", [_abilities().selected, _fails], ["weapon", [["select", "unavailable"]]])
 
-	# 21. A harpoon bite keeps the pick ("pick 3, bite, click").
+	# 21. A harpoon bite keeps the pick ("pick 2, bite, click").
 	_fresh()
-	_tick({"slot_pick": 2})
+	_tick({"slot_pick": 1})
 	_player.grapple_to(_player.ball_position() + Vector3(6.0, 4.0, 0.0), Vector3.RIGHT, null)
 	_tick()
-	_t.eq("21 a harpoon bite keeps the pick", [_player.kit.hooked, _abilities().selected], [true, "line"])
+	_t.eq("21 a harpoon bite keeps the pick", [_player.kit.hooked, _abilities().selected], [true, "special"])
 	_player.kit.drop_line("reset")
 
 	# 22. Damage and a hostile hold keep the pick.
@@ -287,7 +289,7 @@ func _run() -> void:
 
 	# 23. A stage clear is a reset point.
 	_fresh()
-	_tick({"slot_pick": 2})
+	_tick({"slot_pick": 1})
 	_game.events.stage_content_cleared.emit("test")
 	_t.eq("23 stage_content_cleared snaps home (reset)", [_abilities().selected, _last_reason()], ["weapon", "reset"])
 
@@ -324,7 +326,7 @@ func _run() -> void:
 
 	# 27. Retry is a reset point.
 	_fresh()
-	_tick({"slot_pick": 2})
+	_tick({"slot_pick": 1})
 	_game.flow.retry_stage()
 	_t.eq("27 a retry snaps home (reset)", [_abilities().selected, _last_reason()], ["weapon", "reset"])
 

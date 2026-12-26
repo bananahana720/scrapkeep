@@ -774,7 +774,7 @@ func _bite_run(leash: bool) -> Dictionary:
 
 
 func _check_leash() -> void:
-	for pair in [["pylon_engineer", ""], ["tally", "link_clips"], ["tally", "link_double"]]:
+	for pair in [["demolitions_caster", ""], ["tally", "link_clips"], ["tally", "link_double"]]:
 		var pilot: String = pair[0]
 		await _as(pilot)
 		var line_id: String = pair[1] if pair[1] != "" else _player.abilities.id_of(AbilityState.LINE)

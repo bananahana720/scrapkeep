@@ -1,5 +1,6 @@
 extends Control
 
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -128,6 +129,8 @@ var _stood := 0.0
 var _winch_held := false
 var _winch_s := 0.0
 var _release_cued := false
+# The hook would take a loaded tool along.
+var _carries := false
 var _line := ""
 var _points := {}
 var _vault := Vector3.INF
@@ -516,13 +519,14 @@ func step(delta: float, view: Dictionary) -> void:
 	if _face.is_finite():
 		_points["interact"] = _face
 	_line = line
+	_carries = view.get("loaded", false)
 	var teach_pull: bool = line == "world" and ready["winch"] and not _release_cued and (
 		_winch_held or (profile.uses("winch") == 0 and _stood < LINE_STAND))
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
 		if not ready[verb] or (verb == "winch" and line != "body" and _stood < LINE_STAND and not teach_pull):
 			continue
-		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
+		if verb == "harpoon" and _carries or _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
 			var word := word_for(verb, line, _word_state(verb, view))
 			assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
@@ -727,8 +731,11 @@ func _glyph(verb: String) -> String:
 	return Glyphs.of_step(_lessons[verb].action) if _lessons.has(verb) else glyph_of(verb)
 
 
-# The picture of the tool itself, for a key that names one.
+# The picture of the tool itself, for a key that names one. The hook's key has it while the hook would take a loaded
+# tool along: then the same press does something else.
 func _mark(verb: String) -> Texture2D:
+	if verb == "harpoon" and _carries:
+		return AbilitySlots.sign_in(game, AbilityState.LINE)
 	return _answer.get("mark") if verb == ANSWER else (_lessons[verb].get("mark") if _lessons.has(verb) else null)
 
 
@@ -1090,6 +1097,7 @@ func _physics_process(delta: float) -> void:
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
+	view["loaded"] = game.get("combat") != null and not game.combat.line_load().is_empty()
 	view["hump"] = _hump_ahead()
 	view["pull"] = _read_pull(delta)
 	if view["ready"]["interact"]:

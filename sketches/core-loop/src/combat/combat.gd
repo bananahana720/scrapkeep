@@ -4215,10 +4215,6 @@ func _step_cannon(delta: float) -> void:
 	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()
-	if ctx.player.abilities.selected == AbilityState.LINE and ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge" and ctx.player.kit.hooked:
-		ctx.player.indicator.set_shape(AbilityState.LINE, _cannon_line_geometry(1.0))
-	elif ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge":
-		ctx.player.indicator.clear(AbilityState.LINE)
 	if _cannon.is_empty():
 		return
 	var enemies := _enemies_pool()

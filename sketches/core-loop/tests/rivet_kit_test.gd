@@ -7,6 +7,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Kit := preload("res://src/combat/rivet_kit.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const T := preload("res://tests/support/t.gd")
@@ -73,7 +74,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 59
+var _expected_checks := 62
 var _game
 var _player
 var _combat
@@ -400,6 +401,16 @@ func _run() -> void:
 	await _fresh()
 	a = _enemy("chaser", 15.0)
 	_cast()
+	_player.kit.aim = {"state": Augments.AIM_REACH, "point": _player.ball_position() + Vector3(20.0, 0.0, 0.0), "normal": Vector3.LEFT}
+	_kit.step(0.0)
+	var arrival: Dictionary = _player.indicator.shapes.get("rivet_arrival", {})
+	_t.check("loaded, a ring stands where a wall would stop the ball", arrival.get("centre", Vector3.INF).distance_to(_player.ball_position() + Vector3(17.5, 0.0, 0.0)) < 0.01, str(arrival))
+	_player.kit.aim["body"] = a
+	_kit.step(0.0)
+	_t.check("none on a machine, which is punched instead", not _player.indicator.shapes.has("rivet_arrival"))
+	_player.kit.aim = {"state": Augments.AIM_NONE}
+	_kit.step(0.0)
+	_t.check("and none with nothing in reach", not _player.indicator.shapes.has("rivet_arrival"))
 	_t.check("a cast with no line loads", not _combat.line_load().is_empty() and _fired.is_empty(), str(_fired))
 	_tick({}, 3.99)
 	_player.grapple_to(a.global_position, Vector3.UP, a)

@@ -555,6 +555,16 @@ func _end_haul(arrived: bool) -> void:
 	ctx.player.indicator.clear("rivet_haul")
 
 
+# While the tool is loaded: the ring in which the ball would stop, at a wall in reach. A machine is punched instead.
+func _step_arrival() -> void:
+	var player = ctx.player
+	var at: Vector3 = player.loaded_bite() if _rivet() and player.abilities.id_of(AbilityState.LINE) == "line_drive" else Vector3.INF
+	if at.is_finite() and not _alive(player.kit.aim.get("body")):
+		player.indicator.set_shape("rivet_arrival", player.yours({"kind": "ring", "centre": haul_stop(at), "radius": player.tuning.RADIUS}))
+	else:
+		player.indicator.clear("rivet_arrival")
+
+
 func _on_cc_ignored(_kind: String) -> void:
 	if not _rivet():
 		return
@@ -1139,6 +1149,7 @@ func step(delta: float) -> void:
 	_warm_terrain()
 	_step_pulses(delta)
 	_step_haul(delta)
+	_step_arrival()
 	_step_rail_grind(delta)
 	_step_piece(delta)
 	_step_late()
@@ -1530,6 +1541,6 @@ func _clear() -> void:
 	_scar_left = 0.0
 	if ctx != null:
 		blade.clear()
-		for layer in ["rivet_haul", "rivet_rail", "rivet_breach", "rivet_wave", "rivet_ram"]:
+		for layer in ["rivet_arrival", "rivet_haul", "rivet_rail", "rivet_breach", "rivet_wave", "rivet_ram"]:
 			ctx.player.indicator.clear(layer)
 			volume_indicator.clear(layer)
