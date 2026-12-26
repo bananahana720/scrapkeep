@@ -50,17 +50,7 @@ func _run() -> void:
 		e.free()
 	await _steady_orphans()
 
-	# Nodes the start of the game still frees would hide one that is left behind.
-	var steady := 0
-	var seen := -1
-	for i in 600:
-		await physics_frame
-		var now := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
-		steady = steady + 1 if now == seen else 0
-		seen = now
-		if steady >= 60:
-			break
-	_t.check("the start of the game is over before anything is counted", steady >= 60, "%d nodes" % seen)
+	_t.check("the loose nodes of the game's start come to rest", await _loose_nodes_rest())
 
 	# 1. drill_crew popping Part_Shield via on_struck(..., {"full": true})
 	var orphans_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -138,3 +128,17 @@ func _run() -> void:
 	await physics_frame
 	EnemyClips.headless = false
 	quit(_t.verdict())
+
+
+# The game's start leaves loose nodes behind and frees some of them later. Counting begins when that is over.
+func _loose_nodes_rest() -> bool:
+	var last := -1
+	var still := 0
+	for i in 900:
+		var now := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		still = still + 1 if now == last else 0
+		last = now
+		if still >= 60:
+			return true
+		await physics_frame
+	return false

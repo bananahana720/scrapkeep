@@ -1,4 +1,5 @@
-extends "res://tests/tarn_claw_drag_test.gd"  # old map: only the parent starts one, this file starts its own game on "park"
+# old map: extends tarn_claw_drag_test.gd to reuse its calm flat shelf for isolated Tarn claw and ram collision checks
+extends "res://tests/tarn_claw_drag_test.gd"
 # smoke: fixed-fps=60
 
 # Tarn's own moves pull, throw and leap past machines at up to 90 m/s. No machine strikes the ball while such a move has it in
@@ -47,7 +48,6 @@ func _initialize() -> void:
 		_plant(CLAW, "ctx.player.ram_passing(enemy)", "pass")
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "park"
 	root.add_child(_game)
 	_t = T.new("tarn_tow_ball_test")
 	_run()

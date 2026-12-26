@@ -29,8 +29,8 @@ func _run() -> void:
 	_t.check("EXP-03 Variant A preserves heavy-elite rebound feel at base heft",
 		bool(variant_a["elite_rebounded"]),
 		str(variant_a))
-	_t.check("EXP-03 Variant B loses speed on 0.7 swarmers at heft=1.0 (<90%) OR breaks heavy-elite feel at heft=2.0 vs Variant A",
-		float(variant_b_low["retained_pct"]) < 90.0 and bool(variant_b_high_heft["variant_a_rebound_kept"]) and not bool(variant_b_high_heft["variant_b_rebound_kept"]),
+	_t.check("EXP-03 Variant B loses more speed on 0.7 swarmers at heft=1.0 than Variant A on its own, and breaks heavy-elite feel at heft=2.0",
+		float(variant_b_low["retained_pct"]) < float(variant_a["retained_pct"]) - 1.0 and bool(variant_b_high_heft["variant_a_rebound_kept"]) and not bool(variant_b_high_heft["variant_b_rebound_kept"]),
 		"b_low_retained=%.2f%% high_heft=%s" % [float(variant_b_low["retained_pct"]), str(variant_b_high_heft)])
 	_t.check("EXP-03 active grapple tether survives bowling through a 12-mob swarmer pack",
 		bool(tether_bowl["hooked_after"]) and int(tether_bowl["punted"]) == PACK_COUNT and float(tether_bowl["retained_pct"]) >= 90.0,

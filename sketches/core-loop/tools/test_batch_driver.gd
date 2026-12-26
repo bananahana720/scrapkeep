@@ -5,6 +5,7 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
@@ -325,6 +326,7 @@ func _reset() -> void:
 	Engine.physics_jitter_fix = jitter_fix
 	if tree.physics_interpolation != smoothing:
 		tree.physics_interpolation = smoothing
+	GroundTouch.reset_for_tests()
 	FrameArrivals.reset_for_tests()
 	FarLand.reset_for_tests()
 	ParkDefs.reset()

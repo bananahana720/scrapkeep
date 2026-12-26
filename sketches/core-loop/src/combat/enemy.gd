@@ -90,7 +90,6 @@ const SQUARE_ON := 0.95
 const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
-const ARRIVAL_CLOCK_HOLD_FRAMES := 2
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
 # beside it that waited as long come with it on the same call.
 const CALL_AFTER_S := 4.0
@@ -241,6 +240,8 @@ var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
 var _rides_past := false
+# The face of the wall that stopped it on its way off the ball, or the middle between two.
+var _off_ball_wall := Vector3.ZERO
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
@@ -849,6 +850,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	collision_mask = 0
 	set_collision_layer_value(3, true)
 	set_collision_mask_value(1, true)
+	# Nothing rubs along a machine: a ball that grazes one pays for its turn and no more.
+	PhysicsServer3D.body_set_param(get_rid(), PhysicsServer3D.BODY_PARAM_FRICTION, 0.0)
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = false
@@ -879,7 +882,6 @@ func _init_arrival_gate() -> void:
 		return
 	_arrival_ready = false
 	set_meta("arrival_state", "entering")
-	set_meta("clocked_out_until", Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES)
 
 
 func _step_arrival(dt: float) -> void:
@@ -902,9 +904,6 @@ func _step_arrival(dt: float) -> void:
 		set_meta("arrival_state", "live")
 		return
 	set_meta("arrival_state", "entering")
-	var hold_until := Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES
-	if int(get_meta("clocked_out_until", 0)) < hold_until:
-		set_meta("clocked_out_until", hold_until)
 
 
 # True once the player has heard this one, from its side, and had time to turn.
@@ -2074,6 +2073,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	var grounded := is_on_floor()
 	var falling := -velocity.y
 	_sweep()
+	if _off_ball and is_on_wall() and get_wall_normal().dot(horizontal) < -0.5 * horizontal.length():
+		var face := get_wall_normal().slide(Vector3.UP).normalized()
+		# In a corner it keeps both walls in mind and walks out between them.
+		_off_ball_wall = (_off_ball_wall + face).normalized() if _off_ball_wall.dot(face) > -0.5 else face
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -2186,6 +2189,7 @@ func ride_past_ball(on: bool) -> void:
 
 func ball_is_clear() -> void:
 	_off_ball = false
+	_off_ball_wall = Vector3.ZERO
 	_ram_owed = false
 
 
@@ -2220,7 +2224,8 @@ func _land_owed_ram() -> void:
 		player.ram_in_passing.call_deferred(self, out)
 
 
-# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it. From between the ball and
+# a wall it comes out past the ball, which it passes through.
 func _way_off_ball() -> Vector3:
 	var player = _ball_owner()
 	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
@@ -2229,6 +2234,8 @@ func _way_off_ball() -> Vector3:
 		out = out.slide(rolls.normalized())
 	if out.length() < 0.1:
 		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	if out.dot(_off_ball_wall) < 0.0:
+		out = out.normalized().slide(_off_ball_wall) + _off_ball_wall
 	return out.normalized()
 
 
