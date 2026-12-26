@@ -54,14 +54,6 @@ var _slot_plates := {}
 var _plinth_plates := {}
 
 
-static func snap_curve(x: float, reduced := false) -> float:
-	if reduced:
-		return 1.0
-	var u := clampf(x, 0.0, 1.0)
-	var inv := 1.0 - u
-	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
-
-
 func focus_lift() -> float:
 	return _lift
 
@@ -69,7 +61,7 @@ func focus_lift() -> float:
 func focus_pop_scale() -> float:
 	if UiTokens.reduced_motion:
 		return 1.0
-	var pop := snap_curve(_lift, false) if _was_focused else _lift
+	var pop := UiTokens.spring_snap(_lift, false) if _was_focused else _lift
 	return 1.0 + 0.05 * pop
 
 
@@ -279,7 +271,7 @@ func _draw() -> void:
 	var accent := Palette.AMBER if _taken else (Palette.AMBER.lerp(color, 0.35) if focused else color).lerp(Color.WHITE, 0.25 * rim_pop)
 	var bar_alpha := 1.0 if _taken or not disabled else 0.35
 	draw_rect(Rect2(18.0, 10.0, size.x - 36.0, 4.0), Color(accent, bar_alpha))
-	var lift_px := 0.0 if rm else 6.0 * snap_curve(_lift, false)
+	var lift_px := 0.0 if rm else 6.0 * UiTokens.spring_snap(_lift, false)
 	var slot_side := SLOT * focus_pop_scale()
 	var centre := Vector2(size.x * 0.5, 28.0 + SLOT * 0.5 - lift_px)
 	var rect := Rect2(centre - Vector2(slot_side, slot_side) * 0.5, Vector2(slot_side, slot_side))
@@ -312,7 +304,7 @@ func _draw() -> void:
 	Keycap.draw(self, plinth.get_center(), KitArt.pick_key(key, has_focus() or _taken), bright, KEY_H - 4.0)
 	if _taken:
 		var badge := Vector2(size.x - 28.0, 30.0)
-		var sc := 1.0 if rm else lerpf(1.24, 1.0, snap_curve(_stamp_t, false))
+		var sc := 1.0 if rm else lerpf(1.24, 1.0, UiTokens.spring_snap(_stamp_t, false))
 		var r := 13.0 * sc
 		draw_circle(badge, r, Palette.AMBER)
 		draw_arc(badge, r, 0.0, TAU, 24, Palette.CHARCOAL, 2.0, true)
