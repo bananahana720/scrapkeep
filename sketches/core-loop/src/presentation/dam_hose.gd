@@ -4,7 +4,7 @@ extends MultiMeshInstance3D
 # blows next, and a bulge of pressure runs along it. A picture only: it stays high over the yard and stops no ball.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const Fx := preload("res://src/presentation/fx_library.gd")
+const SteamPuff := preload("res://src/world/steam_puff.gd")
 
 const IRON := "res://assets/textures/pbr/nb3_w1_sluice_iron"
 const FLIES := 0.28
@@ -22,17 +22,32 @@ const OVER_M := 5.0
 const BULGE := 0.35
 const RUNS := 1.7
 # The nozzle is one funnel, so many ribs long.
-const FUNNEL := 2.6
+const FUNNEL := 1.8
 # Steam leaks from it this often before it blows.
-const LEAKS_S := 0.28
+const LEAKS_S := 0.16
 const RIB := Color(0.42, 0.50, 0.56)
-const CLAMP := Color(1.0, 1.05, 1.1)
+const CLAMP := Color(0.62, 0.72, 0.8)
+# The blow: clouds down the way from the nozzle, and a ring of them rolling out over the place it hits.
+const COLUMN := 6
+const COLUMN_WIDE := 2.6
+const FALLS := 9.0
+const ROUND := 9
+const ROUND_M := 2.4
+const ROUND_WIDE := 3.6
+const ROLLS := 4.5
+const LEAK_WIDE := 1.3
+const STEAM := Color(0.93, 0.95, 0.96)
+const DENSE := 0.8
 
 var _to := Vector3.ZERO
 var _from := Vector3.ZERO
 var _age := 0.0
 var _left := 0.0
 var _leaked := 0.0
+var _clouds: Node3D
+var _steam: ShaderMaterial
+# Each cloud of steam with the way it is blown, in metres a second.
+var _blown: Array[Array] = []
 
 
 func _init() -> void:
@@ -55,7 +70,7 @@ func _init() -> void:
 	skin.normal_enabled = true
 	skin.normal_texture = load(IRON + "_normal.png")
 	skin.roughness_texture = load(IRON + "_roughness.png")
-	skin.metallic = 0.3
+	skin.metallic = 0.6
 	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -67,6 +82,24 @@ func _init() -> void:
 
 func _ready() -> void:
 	global_transform = Transform3D.IDENTITY
+	_clouds = Node3D.new()
+	_clouds.name = "HoseSteam"
+	_clouds.top_level = true
+	get_parent().add_child.call_deferred(_clouds)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_clouds):
+		_clouds.queue_free()
+
+
+# The steam outlives the hose, which is already on its way back.
+func _process(dt: float) -> void:
+	for cloud: Array in _blown.duplicate():
+		cloud[0].position += (cloud[1] as Vector3) * dt
+		if not cloud[0].step(dt):
+			cloud[0].queue_free()
+			_blown.erase(cloud)
 
 
 ## The place `at` blows in `seconds`.
@@ -101,13 +134,28 @@ func pose(from: Vector3, dt: float, works: bool) -> void:
 	_leaked += dt
 	if _leaked >= LEAKS_S and _left > STAYS:
 		_leaked = 0.0
-		Fx.burst(get_parent(), "steam_puff", ends()[1], 4, Color.TRANSPARENT, Vector3.DOWN, true)
+		_cloud(ends()[1] + Vector3.DOWN * 0.6, LEAK_WIDE, Vector3.DOWN * FALLS * 0.7)
 
 
 ## The steam goes down from the nozzle to the ground.
 func blow() -> void:
-	for i in 4:
-		Fx.burst(get_parent(), "steam_jet", _to + Vector3.DOWN * OVER_M * i * 0.25, 10, Color.TRANSPARENT, Vector3.DOWN, true)
+	for i in COLUMN:
+		_cloud(_to + Vector3.DOWN * OVER_M * i / COLUMN, COLUMN_WIDE, Vector3.DOWN * FALLS * (1.0 - float(i) / COLUMN))
+	for i in ROUND:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / ROUND)
+		_cloud(_to + Vector3.DOWN * (OVER_M - 0.8) + way * ROUND_M, ROUND_WIDE, way * ROLLS + Vector3.DOWN * SteamPuff.RISE_SPEED * 0.6)
+
+
+func _cloud(at: Vector3, wide: float, way: Vector3) -> void:
+	var puff := SteamPuff.new(wide, _to.y - OVER_M)
+	if _steam == null:
+		_steam = puff.material_override.duplicate()
+		_steam.set_shader_parameter("tint", STEAM)
+		_steam.set_shader_parameter("dense", DENSE)
+	puff.material_override = _steam
+	puff.position = at
+	_clouds.add_child(puff)
+	_blown.append([puff, way])
 
 
 ## Where the hose begins and where its nozzle is.
