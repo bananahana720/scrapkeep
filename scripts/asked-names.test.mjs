@@ -124,7 +124,6 @@ test("a script nobody ever loaded takes no name from anybody, and a loaded one s
   );
   const pair = { "src/tent.gd": 'const Fair := preload("res://src/fair.gd")\n' };
   assert.deepEqual(gone(pair, ["src/fair.gd", "src/tent.gd"]), []);
-  // The tent goes too, and a kept script loaded the tent: then the fair was alive as well.
   assert.deepEqual(
     gone({ ...pair, "src/user.gd": 'load("res://src/tent.gd")\n' }, ["src/fair.gd", "src/tent.gd"]),
     reported,
