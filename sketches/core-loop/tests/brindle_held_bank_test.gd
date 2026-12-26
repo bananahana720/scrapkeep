@@ -111,7 +111,9 @@ func _run() -> void:
 			await _hit(hull, "ram", RAM_FORCE)
 			var opened: float = _boss.posture()
 			_advance(BossPosture.DRAIN_DELAY + 1.0)
-			_report("the new bar builds and drains", not _boss._in_transition() and opened > _boss.posture(),
+			# In the third phase only his own crash opens him, so no blow builds the bar there.
+			_report("the new bar builds and drains" if next < 3 else "no blow builds the bar of the third phase",
+					not _boss._in_transition() and (opened > _boss.posture() if next < 3 else opened == 0.0),
 					"%.1f to %.1f" % [opened, _boss.posture()])
 	_report("one phase change per break", _phases == [1, 2, 3, 4], str(_phases))
 

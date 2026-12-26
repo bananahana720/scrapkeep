@@ -191,7 +191,9 @@ func _build_hull(boss) -> void:
 	_deck.name = "Suspension"
 	add_child(_deck)
 	hull = Target.new()
-	hull.set_meta("head", "brindle")
+	# The sign at the edge of the picture leads to the machine. With the face of the admiral, who hangs in plain sight and
+	# cannot be hurt, it seemed to mean him.
+	hull.set_meta("head", "rogue_crane")
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
 	add_child(hull)

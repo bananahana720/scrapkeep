@@ -101,8 +101,7 @@ func _run() -> void:
 			str(slag.warn_seconds if slag != null else -1.0))
 	if slag != null:
 		# The shipped Furnace period (brindle.period_by_phase) scales the gap; the warn and live do not.
-		# The ring close to him cools sooner than the outer two.
-		var live: float = Rules.REEL_SLAG_LIVE if slag.attack_id == "slag_ring_inner" else Rules.SLAG_LIVE
+		var live: float = Rules.SLAG_LIVE
 		var want: float = slag.warn_seconds + live + ChallengeDials.period("brindle", Rules.SLAG_GAP, 2)
 		_t.near("next slag is scheduled on the hazard's own warn", _boss._next_attack - _boss.clock, want, 0.02)
 	_boss._cancel_hazards()

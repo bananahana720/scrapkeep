@@ -13,6 +13,13 @@ const Palette := preload("res://src/core/palette.gd")
 const SIDE := 6.6
 const AHEAD := 8.6
 const SIZE := Rider.SEATED_SCALE
+# The man and his chair as a ball, for what is aimed at him.
+const MIDDLE := Vector3(0.0, 1.4, 0.0)
+const BODY_R := 2.6
+# He always hangs aside of where the ball looks and slides off when the view turns to him. So a shot in his
+# direction is as near as a player gets.
+const MEANT_DEG := 45.0
+const POINT_S := 2.2
 var _crane := Polar.new()
 var _empty_time := 0.0
 var _man := Rider.new()
@@ -22,6 +29,8 @@ var _height := 0.0
 var _reach := 0.0
 var _time := 0.0
 var _warn := 0.0
+var _point := 0.0
+var _shown: Node3D
 var _arena
 var _lamp := Palette.unshaded(Palette.BRASS)
 
@@ -52,6 +61,35 @@ func _notification(what: int) -> void:
 
 func warn(seconds: float) -> void:
 	_warn = seconds
+
+
+func middle() -> Vector3:
+	return to_global(MIDDLE)
+
+
+# Whether the line from `from` to `to` meets him. He has no solid: nothing in the fight may stop at him.
+func struck(from: Vector3, to: Vector3) -> bool:
+	var at := middle()
+	return _man.visible and Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= BODY_R
+
+
+# Whether a shot along this line is meant for him though it does not reach him. Many tools fire level, so only the
+# way across the floor counts.
+func meant(from: Vector3, to: Vector3) -> bool:
+	var at := middle()
+	var way := (to - from).slide(Vector3.UP)
+	var there := (at - from).slide(Vector3.UP)
+	return _man.visible and way.length_squared() > 0.01 and way.angle_to(there) <= deg_to_rad(MEANT_DEG)
+
+
+# He turns to `target` and points at it with a thrust of the arm.
+func point(target: Node3D) -> void:
+	_shown = target
+	_point = POINT_S
+
+
+func pointing() -> bool:
+	return _point > 0.0
 
 
 func occupied(aboard: bool) -> void:
@@ -90,7 +128,8 @@ func travel(ball: Vector3, camera: Camera3D, delta: float) -> void:
 	y = minf(y, _arena.global_position.y + 15.0)
 	hook.y = move_toward(before.y, y, delta * 19.0) if _started else y
 	global_position = hook
-	var facing := (ball - global_position).slide(Vector3.UP)
+	_point = maxf(0.0, _point - delta) if is_instance_valid(_shown) else 0.0
+	var facing := ((_shown.global_position if _point > 0.0 else ball) - global_position).slide(Vector3.UP)
 	if facing.length_squared() > 0.1:
 		global_basis = Basis.looking_at(facing)
 	if _started and not MotionPrefs.reduced_motion:
@@ -98,4 +137,7 @@ func travel(ball: Vector3, camera: Camera3D, delta: float) -> void:
 		rotate_object_local(Vector3.BACK, clampf(lean * 0.003, -0.13, 0.13))
 	_started = true
 	_crane.rig(self)
-	_man.signal_order(_warn, _side)
+	if _point > 0.0:
+		_man.point_ahead(POINT_S - _point, _side)
+	else:
+		_man.signal_order(_warn, _side)

@@ -18,10 +18,10 @@ const Toss := preload("res://src/boss/crate_toss.gd")
 const Lamp := preload("res://src/combat/warning_lamp.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EJECT_MARK_LIVE := 0.3
-const BANK_LIVE := 5.0
+const BANK_LIVE := 2.5
 const BANK_RUNOFF := 2.25
 const RESIDUAL_HEAT := 2.2
-const BANK_GAP := 3.1
+const BANK_GAP := 5.6
 const BANK_LEAD := 1.5
 const CUT_STEP_S := 0.05
 const CUT_MAX_S := 5.0
@@ -42,6 +42,9 @@ const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
 # A crash takes the player far longer to earn than a hit in the phases before.
 const QUOTAS := [0, 4, 4, 3]
 const WALL_NEAR := 5.0
+# A tool that fires ten times a second does not get ten answers.
+const DULL_EVERY_S := 0.35
+const AIM_AT_TARGET_DEG := 25.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
 const LAMP_FURNACE := Vector3(0.0, 16.2, 3.0)
 const LAMP_HOLD := Vector3(3.2, 5.1, -3.0)
@@ -49,7 +52,15 @@ const LAMP_SCOOTER := Vector3(0.0, 1.5, -1.5)
 const NEAR_SPEED := 17.0
 const FLEE_SPEED := 23.0
 const FLEE_S := 1.5
-const SPIN_S := 0.7
+# How fast he turns at most while he spins out, in radians a second, and how hard he brakes the turn as it comes
+# round. He is solid: his corners sweep with the turn on top of his way, and no point of him may outrun POINT_MPS. The
+# middle of a ball beside him, a metre farther out, then stays under SolidWatch.MOST_MPS, so he never lets it pass.
+const SPIN_RATE := 7.5
+const SPIN_BRAKE := 20.0
+const POINT_MPS := 44.0
+const CORNER_M := 2.6
+# On a faster flight than this there is no room for the turn, and he only drives.
+const SPIN_BELOW := 33.0
 # His coat and head as they are drawn on the seat, a hand's breadth smaller. Hat and feather are left out.
 const RIDER_R := 1.6
 const RIDER_H := 3.8
@@ -64,6 +75,10 @@ const CLANG_NEAR := 18.0
 const CLANG_CARRY_DB := 12.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
+var dull_hits := 0
+var _dull
+var _dull_wait := 0.0
+var _pointed := false
 var toss := Toss.new()
 # One caged lamp above the root of each tool that hits: both cranes, the bow, the furnace, the hold, the scooter.
 var _lamps := {}
@@ -107,6 +122,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	arena.add_child(self)
 	var presentation = ctx.root.get("presentation")
 	_audio = presentation.audio if presentation != null else null
+	_dull = presentation.dull_hit if presentation != null else null
 	for i in 2:
 		var bundle := Load.new()
 		add_child(bundle)
@@ -120,10 +136,10 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	_lamps["charge"] = Lamp.fit(ship, LAMP_BOW, 1.9)
 	_lamps["slag"] = Lamp.fit(ship, LAMP_FURNACE, 1.9)
 	_lamps["crate"] = Lamp.fit(ship, LAMP_HOLD, 1.5)
-	for degrees in arena.VENT_ANGLES:
+	for i in arena.VENT_ANGLES.size():
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
-		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, WHEEL_UP)
+		vent.global_position = arena.point_at(deg_to_rad(arena.VENT_ANGLES[i]), arena.VENT_RADII[i], WHEEL_UP)
 		var axis := (vent.global_position - global_position).slide(Vector3.UP).normalized()
 		axis = axis.rotated(Vector3.UP, VALVE_SKEW[vents.size()])
 		vent.global_basis = Basis.looking_at(-axis) * Basis(Vector3.RIGHT, PI / 2)
@@ -179,12 +195,25 @@ func enter(phase: int) -> void:
 	if phase <= 2:
 		opened = 0
 	_idle = 0.0
+	_pointed = false
 	for vent in vents:
 		vent.visible = phase == 2
 	for bundle in loads:
 		bundle.retire()
 	if _mouth != null:
 		_mouth.visible = true
+	# Nothing on the floor shows that he has to hit the wall, so the words come before his first run.
+	if phase == 3:
+		explain()
+
+
+# He is in the wall and open. Nothing is off the bar yet.
+func crash(at: Vector3) -> void:
+	_since_gain = 0.0
+	_burst.call(self, "slam_ring", at, 28)
+	_burst.call(self, "slam_dust", at, 18)
+	if _audio != null:
+		_audio.play_at("slammed", at, -2.0, 0.78, "SFX", "smash_crack")
 
 
 func score(phase: int, at: Vector3, part := "cockpit") -> void:
@@ -379,6 +408,11 @@ func stuck() -> bool:
 	return _since_gain >= _patience
 
 
+# The words for this phase now, not after the long wait. They are said once a phase whoever asks.
+func explain() -> void:
+	_since_gain = maxf(_since_gain, _patience)
+
+
 func no_gain(dt: float) -> void:
 	_since_gain += dt
 
@@ -410,6 +444,42 @@ func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:
 					_spin(vent, TAU)
 			return
 		_spin(target, PI * 0.5)
+
+
+# The admiral hangs over the bowl and nothing can hurt him. A shot that reaches him, or the ball, leaves the mark of a
+# hit that changes nothing. The first try in a phase also gets an answer, even with a tool too short to reach him:
+# he points at what does count, and the words for the phase come.
+func hit_admiral(from: Vector3, to: Vector3, ball: Vector3, target: Node3D) -> bool:
+	if _river == null:
+		return false
+	var chair = _river.chair
+	var reached: bool = chair.struck(from, to)
+	if not reached and (_pointed or not chair.meant(from, to) or _aims_at(from, to, target)):
+		return false
+	if reached and _dull_wait <= 0.0:
+		_dull_wait = DULL_EVERY_S
+		dull_hits += 1
+		var at: Vector3 = chair.middle()
+		if _dull != null:
+			_dull.marks.stamp(chair, at.move_toward(from, 1.5), at.direction_to(ball), 0.5)
+		if _audio != null:
+			_audio.play_at("strike_deflected", at, 0.0, 1.0, "SFX")
+	if not _pointed and is_instance_valid(target):
+		_pointed = true
+		chair.point(target)
+		_burst.call(self, "steam_puff", target.global_position, 14)
+		if target is Load:
+			target.rattle()
+		explain()
+	return true
+
+
+# Who already shoots at what counts needs no pointing.
+func _aims_at(from: Vector3, to: Vector3, target: Node3D) -> bool:
+	if not is_instance_valid(target):
+		return false
+	var way := (to - from).slide(Vector3.UP)
+	return way.angle_to((target.global_position - from).slide(Vector3.UP)) < deg_to_rad(AIM_AT_TARGET_DEG)
 
 
 func _spin(vent: Node3D, arc: float) -> void:
@@ -527,6 +597,7 @@ func shed_case(at: Vector3) -> bool:
 
 
 func cooling(dt: float, phase: int, ball: Vector3) -> void:
+	_dull_wait -= dt
 	if _river != null:
 		_river.chair.travel(ball, get_viewport().get_camera_3d(), dt)
 	if phase == 1 or phase == 3:
@@ -900,12 +971,20 @@ static func landing(arena, ball: Vector3, velocity: Vector3) -> float:
 	return angle + travel / Rules.SCOOTER_RING + side * 0.34
 
 
-# One full turn on the spot of the bump, slowing down as it comes round.
-static func spin_out(eject: Dictionary, clock: float) -> float:
-	var since: float = clock - float(eject.get("spun_at", -INF))
-	if since >= SPIN_S or MotionPrefs.reduced_motion:
-		return 0.0
-	return TAU * (1.0 - pow(1.0 - since / SPIN_S, 2.0))
+# A bump throws him into one full turn.
+static func spin(eject: Dictionary) -> void:
+	eject["spin_left"] = 0.0 if MotionPrefs.reduced_motion or float(eject.get("flee", FLEE_SPEED)) > SPIN_BELOW else TAU
+
+
+# Which way he faces after this step on his ring. While he spins the road does not steer him: turn and steering never add up.
+static func facing_on_ring(eject: Dictionary, yaw: float, ahead: Vector3, speed: float, delta: float) -> float:
+	var left := float(eject.get("spin_left", 0.0))
+	if left <= 0.0:
+		return scooter_facing(yaw, ahead, delta * 1.6).get_euler().y
+	var rate := minf(minf(SPIN_RATE, (POINT_MPS - speed) / CORNER_M), sqrt(2.0 * SPIN_BRAKE * left) + 0.5)
+	var step := minf(left, rate * delta)
+	eject["spin_left"] = left - step
+	return yaw + step
 
 
 # He looks over his shoulder at a ball that comes close, and leans on the horn. Closer is quicker and shriller.

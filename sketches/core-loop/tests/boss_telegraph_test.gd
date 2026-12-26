@@ -37,6 +37,7 @@ var _announced: Array = []
 var _seen := {}
 # attack id -> [boss clock at the cue, seconds it announced]; cued -> the follow-ups seen.
 var _cues := {}
+var _stopped := false
 var _cued := {"slag": 0, "charge": 0}
 var _short_cued := 0
 
@@ -83,6 +84,8 @@ func _physics_process(_delta: float) -> bool:
 			_cranes_until = until
 		while _boss.clock < until:
 			_expose()
+			if phase == 2:
+				_stop_one_run_short()
 			_boss.advance(DT)
 			# The pause between two big hits runs on the run's own clock.
 			_game.run.advance(DT)
@@ -130,6 +133,15 @@ func _expose() -> void:
 				spot = newest.centre + newest.heading * newest.length * 0.6
 	Harness.put_ball(_game, Vector3(spot.x, _boss.arena.ground(spot) + 1.0, spot.z))
 	_game.player.body().external_accel = Vector3.ZERO
+
+
+# He turns for a second run only after one that ended short of the wall, and he takes care to find a lane that does not.
+# So the test ends his first run after 20 m.
+func _stop_one_run_short() -> void:
+	if _stopped or not _boss.charging():
+		return
+	_stopped = true
+	_boss.end_run_after(20.0)
 
 
 func _record(source: String) -> void:

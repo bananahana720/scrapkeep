@@ -1,13 +1,14 @@
 extends SceneTree
 # A charge ends one of two ways. He gets the ball, brakes and has won nothing back, or the ball got
-# out of the way and he pays for it at the wall. Only the player's own doing earns that. He waits a moment until he is seen, and his lane
-# never shares the red with a bank that is about to burn.
-# PLANT --plant-dodge-for-nothing -> [90 Hz a dodged charge ends in the wall and counts]
+# out of the way and he stands open in the wall. That alone takes nothing off him (brindle_opening_test), and only the
+# player's own doing earns it. He waits a moment until he is seen, a little longer for a lane that ends in the wall, and
+# his lane never shares the red with a bank that is about to burn.
+# PLANT --plant-dodge-for-nothing -> [90 Hz a dodged charge ends in the wall and opens him]
 # PLANT --plant-strict-dodge -> [90 Hz a slow ball that rolls out of the lane gets the crash too]
 # PLANT --plant-free-crash -> [90 Hz a ball knocked out of the lane while the player does nothing costs him nothing]
 # PLANT --plant-safe-lip -> [90 Hz his bow at the wall gets a ball on top of the bank]
 # PLANT --plant-self-made-hit -> [90 Hz he loses nothing in any phase to a player who does nothing]
-# PLANT --plant-paid-hit -> [90 Hz a charge that got the ball counts nothing]
+# PLANT --plant-paid-hit -> [90 Hz a charge that got the ball does not open him]
 # PLANT --plant-aim-behind -> [90 Hz whoever only circles is hit by at least half of the charges]
 # PLANT --plant-long-wait -> [90 Hz he waits to be seen, and not for long]
 # PLANT --plant-silent-wait -> [90 Hz he revs for as long as he waits]
@@ -31,6 +32,7 @@ var _struck := 0
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -113,7 +115,7 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, ste
 		_look(true)
 		var lane = _lane()
 		if lane != null and row.is_empty():
-			row = {"struck": _struck, "hits": _boss.works.hits}
+			row = {"struck": _struck, "opened": _boss.stuns}
 			turned = false
 		if dodge and knocked and lane != null and not lane.aiming() and not turned:
 			turned = true
@@ -122,7 +124,7 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, ste
 		if not row.is_empty() and not _boss.charge_coming():
 			var out: float = (_boss.ship.global_position - _boss.arena.global_position).slide(Vector3.UP).length()
 			if knocked:
-				rows.append({"struck": _struck > row.struck, "counted": _boss.phase != 3 or _boss.works.hits > row.hits, "wall": out >= Rules.CHARGE_STOP_R - 0.5})
+				rows.append({"struck": _struck > row.struck, "counted": _boss.phase != 3 or _boss.stuns > row.opened, "wall": out >= Rules.CHARGE_STOP_R - 0.5})
 			knocked = knocked or _struck > row.struck
 			row = {}
 	return rows
@@ -140,8 +142,8 @@ func _dodges(hz: int) -> void:
 	var wall := missed.size() - short
 	if _planted(hz, "--plant-dodge-for-nothing"):
 		paid -= 1
-	_t.check("%d Hz a dodged charge ends in the wall and counts" % hz, wall >= 24 and paid == wall and short * 6 <= missed.size()
-		and missed.all(func(r): return r.wall or not r.counted), "%d dodged, %d at the wall, %d counted, %d pulled up short" % [missed.size(), wall, paid, short])
+	_t.check("%d Hz a dodged charge ends in the wall and opens him" % hz, wall >= 24 and paid == wall and short * 6 <= missed.size()
+		and missed.all(func(r): return r.wall or not r.counted), "%d dodged, %d at the wall, %d open, %d pulled up short" % [missed.size(), wall, paid, short])
 
 
 # The same way out of the lane, once at a crawl and once without the player's doing.
@@ -209,7 +211,7 @@ func _circles(hz: int) -> void:
 	_t.check("%d Hz whoever only circles is hit by at least half of the charges" % hz, rows.size() >= 9 and hit * 2 >= rows.size(),
 		"%d of %d charges" % [hit, rows.size()])
 	var paid := struck.filter(func(r): return r.counted).size() + (1 if _planted(hz, "--plant-paid-hit") else 0)
-	_t.check("%d Hz a charge that got the ball counts nothing" % hz, struck.size() > 0 and paid == 0, "%d of %d" % [paid, struck.size()])
+	_t.check("%d Hz a charge that got the ball does not open him" % hz, struck.size() > 0 and paid == 0, "%d of %d" % [paid, struck.size()])
 
 
 # The ball rests mid-bowl with a clear lane. He is in the picture, or behind the player's back.
@@ -230,9 +232,9 @@ func _waits(hz: int) -> void:
 			_enter()
 			var angle: float = from
 			var waited := 0.0
-			var cold := true
 			var was_lane := false
 			var was_bank := false
+			var fire := false
 			for i in 50 * hz:
 				if _boss.phase != 3 or _boss.state != _boss.FIGHT:
 					break
@@ -243,29 +245,28 @@ func _waits(hz: int) -> void:
 				_look(seen)
 				_boss.advance(dt)
 				var bank: bool = _boss.hazards.any(func(h): return is_instance_valid(h) and h.attack_id == "slag_ring_bank" and not h.is_done() and not h.is_live())
+				fire = _boss.hazards.any(func(h): return is_instance_valid(h) and h.attack_id == "slag_ring_bank" and not h.is_done())
 				var lane = _lane()
 				var warned: bool = lane != null and not lane.is_live()
-				if bank and (warned or _boss.charging() or (_planted(hz, "--plant-two-reds") and i % hz == 0)):
+				if fire and (warned or _boss.charging() or (_planted(hz, "--plant-two-reds") and i % hz == 0)):
 					both += 1
 				banks += 1 if bank and not was_bank else 0
 				var held: bool = _boss.holds_charge()
 				if held:
-					waited += dt
-					cold = cold and not bank
+					waited += 0.0 if fire else dt
 					if not _boss.ship.revving() or _planted(hz, "--plant-silent-wait"):
 						dumb += 1
 				if warned and not was_lane:
 					lanes += 1
 					# The cued second run has its own cue and never waits.
-					if cold and not lane.cued:
-						longest[seen] = maxf(longest[seen], waited + (0.3 if _planted(hz, "--plant-long-wait") else 0.0))
+					if not lane.cued:
+						longest[seen] = maxf(longest[seen], waited + (Rules.CHARGE_SEEK if _planted(hz, "--plant-long-wait") else 0.0))
 						shortest[seen] = minf(shortest[seen], waited)
 					waited = 0.0
-					cold = true
 				was_lane = warned
 				was_bank = bank
 	_t.check("%d Hz he waits to be seen, and not for long" % hz, shortest[true] < 0.05 and shortest[false] < INF and shortest[false] > Rules.CHARGE_HOLD - 0.05
-		and longest[false] <= Rules.CHARGE_HOLD + 0.05 and longest[true] <= Rules.CHARGE_HOLD + 0.05,
+		and longest[false] <= Rules.CHARGE_SEEK + 0.05 and longest[true] <= Rules.CHARGE_SEEK + 0.05,
 		"in the picture %.2f to %.2f s, behind the player %.2f to %.2f s" % [shortest[true], longest[true], shortest[false], longest[false]])
 	_t.check("%d Hz he revs for as long as he waits" % hz, dumb == 0, "%d silent ticks" % dumb)
 	_t.check("%d Hz a lane never lies while a bank is about to burn" % hz, both == 0 and banks >= 3 and lanes >= 5,

@@ -4042,6 +4042,10 @@ func _fight_boss(delta: float) -> void:
 		_drive_clear(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
 		return
 	if phase == 3:
+		if boss.stunned() and not boss.plate_targets().is_empty():
+			_goal = "boss ram"
+			_drive_clear(hull.global_position, {"at": hull.global_position + Vector3.UP * 3.5}, delta)
+			return
 		_goal = "boss bait"
 		_act(_orbit_point(arena, ball, 47.0), {"at": hull.global_position + Vector3.UP * 3.5}, delta)
 		return
