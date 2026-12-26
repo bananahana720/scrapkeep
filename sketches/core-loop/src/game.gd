@@ -2,6 +2,7 @@ extends Node3D
 
 const InPieces := preload("res://src/core/in_pieces.gd")
 const WorkerLine := preload("res://src/core/worker_line.gd")
+const ParkLooks := preload("res://src/presentation/park_looks.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const FX_LIBRARY_PATH := "res://src/presentation/fx_library.gd"
@@ -243,9 +244,7 @@ var first_draws
 # While a saved run is taken up behind the cover.
 var _going_on := false
 var _worker_line := WorkerLine.new()
-# The park is let through for single pictures under the cover (`_looked` counts them), and is dark in between.
-var _looking := false
-var _looked := 0
+var _looks: ParkLooks
 var _park_asked := false
 var _arrivals: RefCounted
 var opening
@@ -560,7 +559,7 @@ func _show_first_draws() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	covered = covered or (first_draws != null or _going_on) and not _looking
+	covered = covered or (first_draws != null or _going_on) and not (_looks != null and _looks.shows)
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -1893,6 +1892,7 @@ func _exit_tree() -> void:
 	# Closed in the middle of a Continue: what is left would outlive the engine and end it with an error.
 	InPieces.drop()
 	_going_on = false
+	_looks = null
 	cover_park(false)
 	slow_motion(1.0)
 	_unfreeze_frozen_targets()
@@ -2182,7 +2182,7 @@ func _shop_pausing() -> bool:
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or _shop_pausing() or _going_on and not (_looking and _looked > 1) or (launch_take != null and launch_take.settling) \
+	return _pause_toggled or _notes_held or _shop_pausing() or _going_on and not (_looks != null and _looks.moves) or (launch_take != null and launch_take.settling) \
 			or (next_morning != null and next_morning.holding())
 
 
@@ -2416,13 +2416,12 @@ func _step_continue(stage: int) -> bool:
 				InPieces.step(FRAME_USEC)
 			return false
 		if first_draws != null and not _first_start:
-			# Everything that stands is drawn for the first time in one picture, so the driver makes it before that.
-			if not _park_asked:
-				_park_asked = true
-				first_draws.mark(presentation.has_lit_room())
-			if _looked == 0 and not first_draws.settled():
-				return false
-			if not _looked_enough():
+			if _looks == null:
+				_looks = ParkLooks.new()
+			var enough := _looks.enough(first_draws, presentation.has_lit_room())
+			cover_park(false)
+			sync_holds()
+			if not enough:
 				return false
 		_end_going_on()
 		return true
@@ -2434,9 +2433,7 @@ func _step_continue(stage: int) -> bool:
 		return false
 	screens.stop_walk_for_launch()
 	_going_on = true
-	_park_asked = false
-	_looked = 0
-	_looking = false
+	_looks = null
 	_rest_warm_up(not _first_start)
 	if first_draws == null and not AppShell.headless():
 		first_draws = (load(FIRST_DRAWS_PATH) as Script).new()
@@ -2445,28 +2442,6 @@ func _step_continue(stage: int) -> bool:
 	cover_park(true)
 	InPieces.begin()
 	InPieces.then(func(): _enter_saved_run())
-	sync_holds()
-	return false
-
-
-# The first real pictures give the driver a last long list to make. Whatever is new in the next one would stand behind
-# that list, and the picture with it, so the park is dark again until the list is done. The first look is at a park that
-# stands still, the later ones at one that moves, because its enemies only come out then.
-func _looked_enough() -> bool:
-	const LOOKS := 5
-	if _looking:
-		_looking = false
-		_worker_line.ask_again()
-		cover_park(true)
-		sync_holds()
-		return false
-	if _looked > 0 and not _worker_line.answers():
-		return false
-	if _looked == LOOKS:
-		return true
-	_looking = true
-	_looked += 1
-	cover_park(false)
 	sync_holds()
 	return false
 
@@ -2480,6 +2455,7 @@ func _rest_warm_up(rest: bool) -> void:
 
 func _end_going_on() -> void:
 	_going_on = false
+	_looks = null
 	# On a first start the rest of the cover goes on with them.
 	if not _first_start:
 		_show_first_draws()
