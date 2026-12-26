@@ -125,6 +125,8 @@ func load_best(path: String, ticks_per_second: float) -> void:
 		if text == "" or json.parse(text) != OK or not json.data is Dictionary:
 			continue
 		var parsed: Dictionary = json.data
+		if parsed.get("sandbox") == true:
+			continue
 		for row in parsed.get("stages", []):
 			if not row is Dictionary or row.get("ticks_to_warden_break") == null:
 				continue

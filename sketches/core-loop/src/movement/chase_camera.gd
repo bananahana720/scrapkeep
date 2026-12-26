@@ -208,6 +208,17 @@ const FEEL_PRESETS := {
 	"overdrive": {"kick_return": 22.0, "kick_spring": 0.0, "kick_damp": 0.0, "roll_gain": 0.0034, "roll_cap": 0.19, "fov_fast_add": 4.0, "bank_return": 16.0},
 }
 
+# What the sandbox can change while the ball rolls. "value" is what the game ships with.
+const FEEL_SPECS := [
+	{"key": "rest_arm", "label": "Distance at rest", "min": 4.5, "max": 12.0, "step": 0.1, "value": REST_ARM},
+	{"key": "roll_arm", "label": "Distance while rolling", "min": 4.5, "max": 14.0, "step": 0.1, "value": ROLL_ARM},
+	{"key": "fov_rest", "label": "View width at rest", "min": 50.0, "max": 85.0, "step": 0.5, "value": FOV_REST},
+	{"key": "fov_fast", "label": "View width at speed", "min": 55.0, "max": 88.0, "step": 0.5, "value": FOV_FAST},
+	{"key": "look_ahead_m", "label": "Look ahead", "min": 0.0, "max": 5.0, "step": 0.05, "value": LOOK_AHEAD_MAX_M},
+	{"key": "roll_lead_m", "label": "Look ahead while rolling", "min": 0.0, "max": 6.0, "step": 0.05, "value": ROLL_LEAD_M},
+	{"key": "roll_follow", "label": "How closely it follows", "min": 0.0, "max": 30.0, "step": 0.5, "value": ROLL_FOLLOW_GAIN},
+]
+
 # The two arms follow the same obstruction rules. Only the rendered view
 # closes the gap at speed, lifts over drops and looks into the turn.
 class ChaseArm extends SpringArm3D:
@@ -248,6 +259,13 @@ var shoulder_blend := 0.0
 var motion_scale := 1.0
 var reduced_motion := false
 var feel_mode := "snap"
+var rest_arm := REST_ARM
+var roll_arm := ROLL_ARM
+var fov_rest := FOV_REST
+var fov_fast := FOV_FAST
+var look_ahead_m := LOOK_AHEAD_MAX_M
+var roll_lead_m := ROLL_LEAD_M
+var roll_follow := ROLL_FOLLOW_GAIN
 
 var arm: ChaseArm
 var cam: ChaseView
@@ -393,6 +411,18 @@ func setup(target_ref, tuning_ref) -> void:
 	# The camera is placed per frame from the ball's shown (interpolated) position, so
 	# the renderer must not interpolate it a second time.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
+func set_feel(key: String, value: float) -> bool:
+	for spec in FEEL_SPECS:
+		if spec["key"] == key:
+			set(key, clampf(value, spec["min"], spec["max"]))
+			return true
+	return false
+
+
+func feel_value(key: String) -> float:
+	return float(get(key))
 
 
 func apply_look_settings(store) -> void:
@@ -842,7 +872,7 @@ func _follow_sight(delta: float, ball: Vector3, velocity: Vector3, shoulder: Vec
 	var lead := Vector3.ZERO
 	if speed > LOOK_AHEAD_SPEED_START:
 		var share := clampf((speed - LOOK_AHEAD_SPEED_START) / (LOOK_AHEAD_SPEED_FULL - LOOK_AHEAD_SPEED_START), 0.0, 1.0)
-		lead = (velocity / speed) * (LOOK_AHEAD_MAX_M * smoothstep(0.0, 1.0, share) * (1.0 - shoulder_blend))
+		lead = (velocity / speed) * (look_ahead_m * smoothstep(0.0, 1.0, share) * (1.0 - shoulder_blend))
 	_sight_lead = _sight_lead.lerp(lead, 1.0 - exp(-LOOK_AHEAD_RATE * delta))
 	var anchor := _inside(ball + Vector3.UP * 0.8 + _sight_lead + shoulder * shoulder_blend)
 	var follow := 1.0 - exp(-lerpf(6.0, 15.0, fraction) * delta)
@@ -890,12 +920,12 @@ func _process(delta: float) -> void:
 	_follow_sight(delta, ball, flat_vel, shoulder, fraction)
 	var rolling := _roll_framing(flat_speed)
 	# At cruise, the pivot needs to catch the ball before it can lead the turn.
-	var follow_rate := lerpf(6.0, 15.0, fraction) + ROLL_FOLLOW_GAIN * rolling
+	var follow_rate := lerpf(6.0, 15.0, fraction) + roll_follow * rolling
 	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
 	if not reduced_motion and not MotionPrefs.reduced_motion:
-		var lead := LOOK_AHEAD_MAX_M * smoothstep(LOOK_AHEAD_SPEED_START, LOOK_AHEAD_SPEED_FULL, flat_speed)
-		lead_target = flat_vel.normalized() * lerpf(lead, ROLL_LEAD_M, rolling) * (1.0 - shoulder_blend)
+		var lead := look_ahead_m * smoothstep(LOOK_AHEAD_SPEED_START, LOOK_AHEAD_SPEED_FULL, flat_speed)
+		lead_target = flat_vel.normalized() * lerpf(lead, roll_lead_m, rolling) * (1.0 - shoulder_blend)
 	var lead_rate := lerpf(LOOK_AHEAD_RATE, ROLL_LEAD_RATE, rolling)
 	# Slide the pivot into the exit. Yaw also drives steering, so leave it to the player.
 	var automatic := rolling > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
@@ -928,7 +958,7 @@ func _process(delta: float) -> void:
 	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right))
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
-	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
+	var speed_arm := lerpf(rest_arm, 10.5, fraction)
 	var rows := active_profiles()
 	var bias_target := 0.0
 	var add_target := 0.0
@@ -947,7 +977,7 @@ func _process(delta: float) -> void:
 	cam.sight.rotation = Vector3(pitch - _sight_arm.rotation.x, 0.0, 0.0)
 	# Apply chase framing to the picture after resolving the sight line.
 	rotation = Vector3(0.0, yaw, 0.0)
-	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
+	speed_arm = lerpf(speed_arm, lerpf(rest_arm, roll_arm, fraction), rolling)
 	# Keep launch clearance snappy through the opening gate instead of lagging back.
 	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
@@ -955,9 +985,9 @@ func _process(delta: float) -> void:
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
 	var feel: Dictionary = FEEL_PRESETS[feel_mode]
 	var high_speed_breathe := FOV_BREATHE_MAX * smoothstep(0.35, 1.0, fraction)
-	_sight_fov = lerpf(_sight_fov, lerpf(FOV_REST, FOV_FAST + high_speed_breathe, fraction), ease)
-	var fast_fov := FOV_FAST + (float(feel["fov_fast_add"]) + high_speed_breathe) * _comfort_scale()
-	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, fast_fov, fraction), ease)
+	_sight_fov = lerpf(_sight_fov, lerpf(fov_rest, fov_fast + high_speed_breathe, fraction), ease)
+	var fast_fov := fov_fast + (float(feel["fov_fast_add"]) + high_speed_breathe) * _comfort_scale()
+	_base_fov = lerpf(_base_fov, lerpf(fov_rest, fast_fov, fraction), ease)
 
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
@@ -1467,26 +1497,26 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var foot := float(floor_at.call(ball.x, ball.z))
 	# At speed the lens stands to one side of the view.
 	var turn := yaw_basis()
-	var back := turn.z * REST_ARM + turn.x * turn.x.dot(desired - ball)
+	var back := turn.z * rest_arm + turn.x * turn.x.dot(desired - ball)
 	var way := Vector2(back.x, back.z).normalized()
-	var high := float(floor_at.call(ball.x + way.x * REST_ARM, ball.z + way.y * REST_ARM)) - foot
+	var high := float(floor_at.call(ball.x + way.x * rest_arm, ball.z + way.y * rest_arm)) - foot
 	# The more the player looks up, the lower the lens stands and the less ground holds it.
 	var up := smoothstep(HUMP_LOOK.x, HUMP_LOOK.y, look)
 	var top := high
 	if up > 0.0:
 		for i in range(1, 4):
-			top = maxf(top, float(floor_at.call(ball.x + way.x * REST_ARM * 0.25 * i, ball.z + way.y * REST_ARM * 0.25 * i)) - foot)
+			top = maxf(top, float(floor_at.call(ball.x + way.x * rest_arm * 0.25 * i, ball.z + way.y * rest_arm * 0.25 * i)) - foot)
 	_humped = top > high + HUMP_OVER_M and look < (HUMP_MOST.y if held else HUMP_MOST.x)
 	if not _humped or foot + high <= desired.y - (DROP_KEEPS_M if _drop else 0.0):
 		top = high
 	var climbs := smoothstep(lerpf(DROP_LOW_M, HUMP_LOW_M, up), lerpf(DROP_FULL_M, HUMP_FULL_M, up), lerpf(high, top, up))
 	# Where the lens would come out over the ground again it does not go in, or what lies before the ball stayed open.
 	var flies := maxf(ball.y - foot - FLIES_M, 0.0) if _humped else 0.0
-	if climbs <= 0.0 or high - flies < DROP_LENS_M - REST_ARM * look - (DROP_KEEPS_M if _drop else 0.0):
+	if climbs <= 0.0 or high - flies < DROP_LENS_M - rest_arm * look - (DROP_KEEPS_M if _drop else 0.0):
 		return false
 	var last := foot
 	var most := 0.0
-	var gap := REST_ARM * 0.25
+	var gap := rest_arm * 0.25
 	for i in range(1, 5):
 		var here := float(floor_at.call(ball.x + way.x * gap * i, ball.z + way.y * gap * i))
 		most = maxf(most, (here - last) / gap)

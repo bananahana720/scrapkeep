@@ -1,0 +1,117 @@
+extends RefCounted
+
+# The values the sandbox can change: how each is read, set and handed back. Movement and camera values live in the
+# game's own objects. The spawn director is made anew for every stage, so its values are kept here.
+
+const Tuning := preload("res://src/movement/tuning.gd")
+
+const TUNE := "tune"
+const CAMERA := "camera"
+const DIRECTOR := "director"
+const NEAR_CAP := "near_cap"
+const MOVEMENT := {
+	"drive_accel": "Push", "cruise": "Rolling speed", "air_control": "Steering in the air", "gravity": "Gravity",
+	"jump_speed": "Jump", "restitution": "Bounce", "rolling_resistance": "Rolling drag", "slam_speed": "Slam speed",
+	"dash_impulse": "Dash speed, at least", "harpoon_smash_speed": "Harpoon smash speed", "harpoon_lock_deg": "Harpoon aim help",
+	"harpoon_rewind": "Harpoon rewind time", "rope_range": "Rope reach", "rope_spring": "Rope spring",
+	"reel_force": "Winch pull", "reel_speed": "Winch speed", "slingshot_keep": "Speed kept on release",
+	"slingshot_boost": "Speed added on release"}
+const DIRECTOR_SPECS := [
+	{"key": "interval_scale", "label": "Time between groups, times", "min": 0.2, "max": 3.0, "step": 0.05, "value": 1.0},
+	{"key": "pack_scale", "label": "Enemies at once, times", "min": 0.2, "max": 3.0, "step": 0.05, "value": 1.0},
+	{"key": "elite_rate", "label": "More elite groups, times", "min": 0.0, "max": 10.0, "step": 0.5, "value": 1.0},
+	{"key": NEAR_CAP, "label": "Close fighters, at most", "min": 1.0, "max": 48.0, "step": 1.0, "value": 24.0},
+]
+
+var rows := {}
+var _game
+var _director := {}
+
+
+func setup(game) -> void:
+	_game = game
+	for spec in Tuning.SPECS:
+		_add(spec, TUNE, MOVEMENT.get(spec["key"], spec["label"]), game.tuning.base(spec["key"]))
+	for spec in game.camera.FEEL_SPECS:
+		_add(spec, CAMERA, spec["label"], game.camera.feel_value(spec["key"]))
+	for spec in DIRECTOR_SPECS:
+		_add(spec, DIRECTOR, spec["label"], spec["value"])
+	rows[NEAR_CAP]["was"] = float(game.world.director.NEAR_FIGHTER_CAP)
+
+
+func _add(spec: Dictionary, head: String, label: String, was: float) -> void:
+	rows[spec["key"]] = {"head": head, "label": label, "min": spec["min"], "max": spec["max"], "step": spec["step"], "was": was}
+
+
+func keys_of(head: String) -> Array:
+	return MOVEMENT.keys() if head == TUNE else rows.keys().filter(func(key: String) -> bool: return rows[key].head == head)
+
+
+func read(key: String) -> float:
+	match rows[key].head:
+		TUNE:
+			return _game.tuning.base(key)
+		CAMERA:
+			return _game.camera.feel_value(key)
+	return _director.get(key, rows[key].was)
+
+
+func write(key: String, value: float) -> void:
+	var row: Dictionary = rows[key]
+	value = clampf(value, row.min, row.max)
+	match row.head:
+		TUNE:
+			_game.tuning.set_value(key, value)
+		CAMERA:
+			_game.camera.set_feel(key, value)
+		DIRECTOR:
+			_director[key] = value
+			_push(key)
+
+
+func nudge(key: String, steps: int) -> void:
+	write(key, snappedf(read(key) + steps * rows[key].step, 0.0001))
+
+
+func changed(key: String) -> bool:
+	return not is_equal_approx(read(key), rows[key].was)
+
+
+func all_changed() -> Array:
+	return rows.keys().filter(changed)
+
+
+func reset(key: String) -> void:
+	write(key, rows[key].was)
+	_director.erase(key)
+
+
+# A new stage has a new director.
+func push_director() -> void:
+	for key in _director:
+		_push(key)
+
+
+func _push(key: String) -> void:
+	var director = _game.world.director
+	if key == NEAR_CAP:
+		director.near_fighter_cap = int(_director[key])
+	else:
+		director.set_dev_scale(key, _director[key])
+
+
+func command(key: String) -> String:
+	return "%s %s %s" % [rows[key].head, key, text_of(read(key))]
+
+
+func summary() -> String:
+	var lines := PackedStringArray()
+	for key in all_changed():
+		lines.append("%s = %s (was %s)" % [key, text_of(read(key)), text_of(rows[key].was)])
+	for key in all_changed():
+		lines.append(command(key))
+	return "\n".join(lines)
+
+
+static func text_of(value: float) -> String:
+	return str(int(value)) if value == floorf(value) else ("%.4f" % value).rstrip("0")

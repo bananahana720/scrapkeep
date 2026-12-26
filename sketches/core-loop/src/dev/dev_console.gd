@@ -37,6 +37,8 @@ const SAME_LUMA := 0.002
 const INSPECT_PATH := "res://src/dev/dev_inspect.gd"
 const AGENT_PATH := "res://src/dev/dev_agent.gd"
 const TURNTABLE_PATH := "res://src/dev/dev_turntable.gd"
+const SANDBOX_PATH := "res://src/dev/sandbox_page.gd"
+const SANDBOX_TAB := "Sandbox"
 const TAB_PAD := 6
 const DOT_PX := 6.0
 const RESET_PX := 20.0
@@ -44,6 +46,14 @@ const HAND := UiTokens.Hand.OLD_WORKS
 const TABS := ["Look", "Paint", "Print", "Lens", "Fight", "Debug", "Bake"]
 const OVERLAY_WORDS := ["off", "all", "bounds", "telegraphs", "vel", "perf", "+bounds", "+telegraphs", "+vel", "+perf",
 	"-bounds", "-telegraphs", "-vel", "-perf"]
+# Commands that leave a run as it was played. Every other one marks it as a sandbox run.
+const READ_ONLY := ["help", "look", "presets", "set", "reset", "colour", "cam", "ortho", "hud", "instruments", "used", "kinds", "run",
+	"bake", "load", "baked", "shot", "qa_pack", "sheet", "pick", "kit", "unpause", "access", "camp", "status", "cls", "freeze", "pilot",
+	"quality", "press", "release", "mouse", "inspect", "events", "assert", "anomalies", "perf", "prims", "overlay", "debug", "catalog",
+	"vantage", "ui", "pin"]
+# These only answer when they are given no word, or one of these.
+const READ_FORMS := {"tune": ["dump", "interp"], "warden": ["status"], "beacon": ["status"], "flood": ["status"], "parts": ["list"],
+	"yard": ["state"], "minute": [], "director": [], "camera": [], "values": ["copy"]}
 const MODULE_HEADS := ["stage", "warp", "give", "panel", "inspect", "events", "assert", "tune"]
 const LIGHT_KEYS := ["exposure", "saturation", "contrast", "brightness", "ambient", "sun", "sun_pitch", "sun_yaw", "shadow",
 	"sun_size", "fog", "fog_sky", "air", "glow", "bloom", "ssao", "white", "ink_width"]
@@ -63,6 +73,7 @@ var overlay: DevOverlay
 var inspect
 var agent
 var turntable
+var sandbox
 var shot_dir := SHOT_DIR
 var open := false
 var _drawer: PanelContainer
@@ -73,6 +84,10 @@ var _dots := {}
 var _tab := "Look"
 var _log: RichTextLabel
 var _line: LineEdit
+var _title: Label
+var _strip: Control
+var _prompt: Control
+var _base_tuning := {}
 var _hint: Label
 var _status: Label
 var _lines: Array[String] = []
@@ -133,8 +148,21 @@ func setup(game_ref) -> void:
 		agent = load(AGENT_PATH).new()
 		add_child(agent)
 		agent.setup(game, self)
+	if ResourceLoader.exists(SANDBOX_PATH):
+		sandbox = load(SANDBOX_PATH).new()
+		add_child(sandbox)
+		sandbox.setup(game, self)
 	commands.said.connect(_say)
+	commands.ran.connect(_on_ran)
+	for spec in DevFight.Tuning.SPECS:
+		_base_tuning[spec["key"]] = game.tuning.base(spec["key"])
+	if game.sandbox:
+		_tab = SANDBOX_TAB
+		_flag_run()
 	_build()
+	sync_lock()
+	game.events.run_started.connect(_on_run_started)
+	game.events.stage_entered.connect(_on_stage_entered)
 	_drawer.visible = false
 	game.events.flow_changed.connect(_on_flow_changed)
 	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array):
@@ -157,6 +185,8 @@ func _exit_tree() -> void:
 		get_tree().node_added.disconnect(_on_node_added)
 	if game != null and game.events.flow_changed.is_connected(_on_flow_changed):
 		game.events.flow_changed.disconnect(_on_flow_changed)
+		game.events.run_started.disconnect(_on_run_started)
+		game.events.stage_entered.disconnect(_on_stage_entered)
 	open = false
 
 
@@ -191,7 +221,7 @@ func set_open(on: bool) -> void:
 
 
 func _focus_line() -> void:
-	if open and is_instance_valid(_line):
+	if open and is_instance_valid(_line) and _line.is_visible_in_tree():
 		_line.grab_focus()
 
 
@@ -320,7 +350,69 @@ static func needs_script(line: String) -> bool:
 	return false
 
 
+# The run is no longer one that was only played. The telemetry reads both metas; the save keeps the mark with it.
+func mark_run(what: String, args: String) -> void:
+	var run_state = game.get("run")
+	if run_state == null:
+		return
+	_flag_run()
+	var rows: Array = run_state.get_meta("sandbox_log", [])
+	rows.append({"t": snappedf(run_state.run_time, 0.01), "what": what, "args": args})
+	run_state.set_meta("sandbox_log", rows)
+
+
+func _flag_run() -> void:
+	var run_state = game.get("run")
+	if run_state != null:
+		run_state.set_meta("sandbox", true)
+		run_state.extra["sandbox"] = true
+
+
+func _on_ran(command: String, args: Array[String]) -> void:
+	if command in READ_ONLY:
+		return
+	if READ_FORMS.has(command) and (args.is_empty() or args[0] in READ_FORMS[command]):
+		return
+	if command == "tune" and args.size() == 1 and args[0] != "reset":
+		return
+	mark_run(command, " ".join(args))
+
+
+func _on_run_started(_class_id: String) -> void:
+	game.run.remove_meta("sandbox")
+	game.run.remove_meta("sandbox_log")
+	if game.sandbox:
+		_flag_run()
+
+
+# A run that goes on from a save keeps its mark, and what an earlier run was given may still be on.
+func _on_stage_entered(_stage: int, _retry: bool) -> void:
+	if game.sandbox or bool(game.run.extra.get("sandbox", false)):
+		_flag_run()
+	elif not game.run.get_meta("sandbox", false):
+		var carried := _still_changed()
+		if carried != "":
+			mark_run("carried", carried)
+
+
+func _still_changed() -> String:
+	var out := PackedStringArray()
+	if fight.god:
+		out.append("god")
+	if game.ctx.calm:
+		out.append("calm")
+	if not is_equal_approx(fight.time_scale(), 1.0):
+		out.append("time")
+	for key in _base_tuning:
+		if game.tuning.base(key) != _base_tuning[key]:
+			out.append(key)
+	return " ".join(out)
+
+
 func _input(event: InputEvent) -> void:
+	if sandbox != null and not open and sandbox.nudged_by(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode in TOGGLE_KEYS:
 			toggle()
@@ -344,7 +436,7 @@ func _process(delta: float) -> void:
 		_status_wait = STATUS_EVERY
 		_sweep_input()
 		_sync_dots()
-		_status.text = "%d fps  %s  cam %s  %s" % [Engine.get_frames_per_second(), look.preset_name, lens.mode,
+		_status.text = "%d fps" % Engine.get_frames_per_second() if sandbox != null and sandbox.shut() else "%d fps  %s  cam %s  %s" % [Engine.get_frames_per_second(), look.preset_name, lens.mode,
 			"frozen" if fight.frozen() else "x%.2f" % fight.time_scale()]
 
 
@@ -924,19 +1016,20 @@ func _build() -> void:
 
 	var head := HBoxContainer.new()
 	column.add_child(head)
-	var title := _text("Dev", UiTokens.LABEL, _ink(), UiFonts.face(HAND))
-	head.add_child(title)
+	_title = _text("Dev", UiTokens.LABEL, _ink(), UiFonts.face(HAND))
+	head.add_child(_title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
 	_status = _text("", UiTokens.CAPTION, _quiet(), UiFonts.mono())
 	head.add_child(_status)
 
-	var strip := HBoxContainer.new()
-	strip.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	var strip := HFlowContainer.new()
+	strip.add_theme_constant_override("h_separation", UiTokens.GAP_XS)
 	column.add_child(strip)
+	_strip = strip
 	var group := ButtonGroup.new()
-	for id in TABS:
+	for id in TABS + ([SANDBOX_TAB] if sandbox != null else []):
 		var tab := _button(id, func(): _show_tab(id))
 		tab.toggle_mode = true
 		tab.button_group = group
@@ -985,6 +1078,7 @@ func _build() -> void:
 
 	var prompt := HBoxContainer.new()
 	column.add_child(prompt)
+	_prompt = prompt
 	prompt.add_child(_text(">", UiTokens.BODY, UiTokens.ACCENT, UiFonts.mono()))
 	_line = LineEdit.new()
 	_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1002,7 +1096,32 @@ func _build() -> void:
 	_hint = _text("` or F10 closes. Tab completes, Up/Down recalls.", UiTokens.CAPTION, _quiet(), UiFonts.mono())
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_hint)
-	_tabs[0].button_pressed = true
+	for tab in _tabs:
+		tab.set_pressed_no_signal(tab.text == _tab)
+
+
+# Until everything is shown, a sandbox start has its one page and no way to type.
+func sync_lock() -> void:
+	var shut: bool = sandbox != null and sandbox.shut()
+	for part in [_strip, _prompt, _hint]:
+		part.visible = not shut
+	_title.text = SANDBOX_TAB if shut else "Dev"
+	if shut:
+		_tab = SANDBOX_TAB
+
+
+func show_tab(id: String) -> void:
+	_show_tab(id)
+
+
+func shown_tab() -> String:
+	return _tab if open else ""
+
+
+func forget_lines() -> void:
+	_lines.clear()
+	_log.text = ""
+	commands.history.clear()
 
 
 func _on_viewport_resized() -> void:
@@ -1033,6 +1152,8 @@ func _show_tab(id: String) -> void:
 			_page_debug()
 		"Bake":
 			_page_bake()
+		SANDBOX_TAB:
+			sandbox.fill(_page)
 	_sync_dots()
 	_scroll.scroll_vertical = keep
 	_keep_scroll(id, keep)
@@ -1064,6 +1185,8 @@ func _tab_live(id: String) -> bool:
 			return fight.god or fight.frozen() or not is_equal_approx(fight.time_scale(), 1.0) or (game.ctx != null and game.ctx.calm)
 		"Debug":
 			return overlay.any_active()
+		SANDBOX_TAB:
+			return sandbox.live()
 	return false
 
 
@@ -1400,7 +1523,9 @@ func _slider_row(key: String, span: Array, current: float, apply: Callable, echo
 			undo.visible = look.touched(key))
 	slider.drag_ended.connect(func(changed: bool):
 		if changed:
-			_echo(echo % _fmt(slider.value)))
+			var line := echo % _fmt(slider.value)
+			_echo(line)
+			_on_ran(line.get_slice(" ", 0), DevCommands.words_after(line)))
 	if key in look.keys():
 		name_label.gui_input.connect(func(event: InputEvent):
 			if event is InputEventMouseButton and event.double_click:

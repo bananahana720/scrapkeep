@@ -142,6 +142,7 @@ var stage := 0
 var _row := {}
 var pressure_row := {}
 var breath := ""
+var _dev_scales := {}
 var build := {}
 var packs: Array[Dictionary] = []
 var authored: Array = []
@@ -1612,7 +1613,31 @@ func _park_safe(spot: Vector2) -> bool:
 
 func scale(key: String) -> float:
 	var breath_row: Dictionary = BREATH.get(breath, BREATH_NORMAL)
-	return float(pressure_row.get(key, 1.0)) * float(breath_row.get(key, 1.0))
+	var mult := float(pressure_row.get(key, 1.0)) * float(breath_row.get(key, 1.0))
+	return mult if _dev_scales.is_empty() else mult * dev_scale(key)
+
+
+# The sandbox's own factor on top of the park's. With none set, scale() answers as it always did.
+func set_dev_scale(key: String, value: float) -> void:
+	if value == 1.0:
+		_dev_scales.erase(key)
+	else:
+		_dev_scales[key] = value
+
+
+func dev_scale(key: String) -> float:
+	return float(_dev_scales.get(key, 1.0))
+
+
+# Sets the park's pressure clock. A jump up is told once, as the step it lands on, not once per step passed.
+func set_clock(seconds: float) -> void:
+	stage_time = maxf(0.0, seconds)
+	_rises.clear()
+	var now := effective_tier()
+	if now > _last_tier:
+		_rises.append(now)
+	_last_tier = now
+	_timer = minf(_timer, interval())
 
 
 func _unlock_base() -> int:

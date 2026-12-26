@@ -498,6 +498,8 @@ func _write(outcome: String) -> void:
 	if run != null and String(run.run_id) != "":
 		line["run_id"] = run.run_id
 	line["outcome"] = outcome
+	if run != null and run.get_meta("sandbox", false):
+		line["sandbox"] = true
 	line["flow_share"] = _traversal.flow_share() if _traversal != null else null
 	line["dead_stops"] = _traversal.dead_stops if _traversal != null else 0
 	var stages: Array = []
