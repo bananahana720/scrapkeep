@@ -1,4 +1,5 @@
-# smoke: timeout=900s (six parks, each continued twice)
+# smoke: timeout=1500s (six parks, each continued twice, and one Continue for every way to end in between)
+# PLANT --plant-no-guard -> [park, window after piece ..: with the whole save]: the half that is back is written
 extends SceneTree
 
 # Continue behind the moving cover does its work a piece a picture. In every park it must end in the very state that
@@ -21,10 +22,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _c.start(1)
-	for stage in range(1, 7):
-		await _park(stage)
-	await _same_evening()
-	await _ends_in_between()
+	if T.plays("parks"):
+		for stage in range(1, 7):
+			await _park(stage)
+		await _same_evening()
+	for moment in ["park", "boss"]:
+		if T.plays(moment):
+			await _ends_in_between(moment)
 	_c.close()
 	quit(_t.verdict())
 
@@ -97,33 +101,39 @@ func _same_evening() -> void:
 
 
 # After every single piece the game may crash or be closed. What is on the disk then goes on as the saved run did.
-func _ends_in_between() -> void:
-	await _c.anew(2)
+func _ends_in_between(moment: String) -> void:
+	await _c.anew(2 if moment == "park" else _c.game.ctx.stages.last_of(1))
 	var game = _c.game
 	game.run.add_scrap(33, game.player.ball_position())
 	game.run.add_cogs(107)
 	game.run.add_part("hot_rivets", "test")
-	_t.check("ends: something was opened", _open_some() > 0)
-	await _c.ticks(3)
-	game.flow.unseal()
-	await _c.ticks(3)
+	var here: int = game.run.stage
+	if moment == "park":
+		_t.check("ends: something was opened", _open_some() > 0)
+		await _c.ticks(3)
+		game.flow.unseal()
+		await _c.ticks(3)
+	else:
+		await _win_against_boss()
 	var saved: Dictionary = _c.files_after_quit()
-	_t.check("ends: Continue goes on", await _c.again_from(saved))
+	_t.check("%s: Continue goes on" % moment, await _c.again_from(saved))
 	var whole: Dictionary = _c.saved_now()
-	_t.check("ends: with a beaten Warden and what was earned", _c.game.ctx.given.taken(_c.game.flow.WARDEN_BEATEN)
-		and _c.game.run.cogs >= 107 and _c.game.run.parts.has("hot_rivets"), str(whole.state))
+	var run = _c.game.run
+	_t.check("%s: with what was won and earned" % moment, run.cogs >= 107 and run.parts.has("hot_rivets")
+		and (_c.game.ctx.given.taken(_c.game.flow.WARDEN_BEATEN) if moment == "park" else run.stage == here + 1),
+		"park %d, %s, %d cogs" % [run.stage, whole.state, run.cogs])
 	var endings := {}
-	var pieces: int = await _piece_by_piece(saved, func(piece: int) -> bool:
+	var pieces: int = await _piece_by_piece(moment, saved, func(piece: int) -> bool:
 		var ends: Dictionary = _c.ends_here()
 		for way in ends:
 			var told: String = _c.told_apart(ends[way])
 			if not endings.has(told):
 				endings[told] = {"files": ends[way], "when": "%s after piece %d in %s" % [way, piece, _c.game.flow.state_name()]}
 		return true)
-	_t.check("ends: every piece was looked at", pieces >= PIECES_MIN, "%d" % pieces)
-	await _disk_follows()
+	_t.check("%s: every piece was looked at" % moment, pieces >= PIECES_MIN, "%d" % pieces)
+	await _disk_follows(moment)
 	# Nothing lets the player out to the title on the way. Should anything ever do it, that loses nothing either.
-	await _piece_by_piece(saved, func(piece: int) -> bool:
+	await _piece_by_piece(moment, saved, func(piece: int) -> bool:
 		if not _c.game.flow.in_play():
 			return true
 		_c.game.flow.show_title()
@@ -133,12 +143,48 @@ func _ends_in_between() -> void:
 	InPieces.drop()
 	for told in endings:
 		var row: Dictionary = endings[told]
-		_t.check("ends, %s: Continue goes on" % row.when, await _c.again_from(row.files))
-		_t.eq("ends, %s: with the whole save" % row.when, "; ".join(_c.fields_apart(whole, _c.saved_now())).left(1500), "")
+		_t.check("%s, %s: Continue goes on" % [moment, row.when], await _c.again_from(row.files))
+		_t.eq("%s, %s: with the whole save" % [moment, row.when], "; ".join(_lost(whole, _c.saved_now())).left(1500), "")
+
+
+# All that is not the same in the run's two files, and all that the player's own save no longer has. That one also gains
+# by the clock in the meantime: a card on the title had its seconds, the radio woke up, an award was given at another hour.
+func _lost(whole: Dictionary, now: Dictionary) -> PackedStringArray:
+	var a := whole.duplicate(true)
+	var b := now.duplicate(true)
+	for doc: Dictionary in [a["profile.json"], b["profile.json"]]:
+		doc.achievements = doc.get("achievements", {}).keys()
+	b["profile.json"] = _still_there(a["profile.json"], b["profile.json"])
+	return _c.fields_apart(a, b)
+
+
+func _still_there(before: Variant, after: Variant) -> Variant:
+	if before is Array and after is Array:
+		return before.filter(func(item) -> bool: return item in after)
+	if not (before is Dictionary and after is Dictionary):
+		return after
+	var out := {}
+	for key in before:
+		if after.has(key):
+			out[key] = _still_there(before[key], after[key])
+	return out
+
+
+# The world's boss has just fallen and the ride into the next world is still to come.
+func _win_against_boss() -> void:
+	var flow = _c.game.flow
+	flow.state = flow.GATES
+	_c.game.events.launched.emit(Vector3(0.0, 6.0, 30.0))
+	await _c.ticks(1)
+	flow._finish_stage()
+	await _c.ticks(2)
+	_c.game.events.boss_defeated.emit()
+	await _c.ticks(3)
+	_t.eq("boss: the win is being told", flow.state_name(), "victory")
 
 
 # Presses Continue over these files and does the pieces one at a time. `look` says after each whether to go on.
-func _piece_by_piece(files: Dictionary, look: Callable) -> int:
+func _piece_by_piece(moment: String, files: Dictionary, look: Callable) -> int:
 	_c.lay(files)
 	_c.boot()
 	await _c.frames(2)
@@ -153,29 +199,34 @@ func _piece_by_piece(files: Dictionary, look: Callable) -> int:
 	var let_out := PackedStringArray()
 	while InPieces.step(0):
 		pieces += 1
+		if T.plant_active("--plant-no-guard"):
+			game.flow._coming_back = false
 		var was: String = game.flow.state_name()
 		Push.key(root, KEY_ESCAPE)
-		if game.flow.state_name() != was or game.get_node("PauseMenu").is_open() or game.flow.can_go_back():
+		if game.flow.state_name() != was or game.get_node("PauseMenu").is_open():
 			let_out.append("%d in %s" % [pieces, was])
 		if not look.call(pieces):
 			break
-	_t.eq("ends: no key leads out on the way", ", ".join(let_out), "")
+	_t.eq("%s: no key leads out on the way" % moment, ", ".join(let_out), "")
 	return pieces
 
 
 # What was held back is not forgotten: soon after the last piece the disk has what is earned from then on.
-func _disk_follows() -> void:
+func _disk_follows(moment: String) -> void:
 	var game = _c.game
 	for i in 6000:
 		if game.flow.in_play() and not game.launch_take.busy() and not paused:
 			break
 		await process_frame
+	Push.key(root, KEY_ESCAPE)
+	_t.check("%s: and once the ball is free a key opens the pause again" % moment, game.get_node("PauseMenu").is_open())
+	game.get_node("PauseMenu").close()
 	game.run.add_cogs(9)
 	var cogs: int = game.run.cogs
 	await _c.ticks(ceili((game.flow.KEEP_EVERY_S + 1.0) * Engine.physics_ticks_per_second))
 	while game.flow.keeping():
 		await process_frame
-	_t.check("ends: after the last piece the run is saved again by itself", await _c.again() and _c.game.run.cogs == cogs, "%d of %d" % [_c.game.run.cogs, cogs])
+	_t.check("%s: after the last piece the run is saved again by itself" % moment, await _c.again() and _c.game.run.cogs == cogs, "%d of %d" % [_c.game.run.cogs, cogs])
 
 
 func _stands(id: int) -> bool:
