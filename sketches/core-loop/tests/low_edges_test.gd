@@ -31,14 +31,15 @@ const KNOWN := {
 	},
 	"park_flume": {
 		"FlumeChute/Legs": 6.0,
+		# This and the next two kickers: the plate launches a ball that comes up it. The side is a wall that starts at nothing and grows to 3 m.
 		"Park_forecourt_pad_kicker": 14.0,
-		# Its plate launches a ball that comes up it. Its side is a wall that starts at nothing and grows to 3 m.
 		"Park_mesa_entry_kicker": 14.0,
+		"Park_spill_leap_kicker": 11.0,
 		# A trough 2 m deep over a cliff. A ball that comes over the cliff's notch meets the outside of its near wall.
 		"Park_pour_channel": 5.0,
-		"Park_spill_leap_kicker": 11.0,
 	},
 	"park_crown": {
+		# Five rock needles, 9 m high. The ball hits the rock that is drawn, some of them in the air at 4 to 5 m over the ground.
 		"Park_drum_post_e": 13.0,
 		"Park_landing_gate_e": 4.0,
 		"Park_landing_gate_w": 4.0,
