@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=420s fixed-fps=90
+# smoke: timeout=360s fixed-fps=90 (the 90 Hz part and the short ones; the others play in twists_*_test.gd)
 # The two twists in the parks the player gets (src/world/twists), rolled by a player that takes them and one that does not.
 # Short Fuse: the frame takes nothing from a ball that passes beside it; rolling through lights the charge and leaves the
 # roll as it was; a beaten machine adds a stick; the slam beats the ring and pays each once per stick; held too long it
@@ -32,6 +32,15 @@ func _initialize() -> void:
 		_run()
 
 
+# What this file plays. Its sisters name the rest, so that none of them runs for more than a few minutes.
+func parts() -> Array[String]:
+	return ["90hz", "half", "warden", "room", "death"]
+
+
+func _plays(part: String) -> bool:
+	return part in parts() and T.plays(part)
+
+
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -49,7 +58,7 @@ func _run() -> void:
 	# A plant that comes alone shows in the 90 Hz part.
 	var planted: bool = ["--plant-shove", "--plant-refund", "--plant-trail"].any(T.plant_active)
 	for hz: int in RATES:
-		if not T.plays("%dhz" % hz) and not (planted and hz == 90):
+		if not _plays("%dhz" % hz) and not (planted and hz == 90):
 			continue
 		_hz = hz
 		Engine.physics_ticks_per_second = hz
@@ -59,27 +68,27 @@ func _run() -> void:
 		await _shots_rolled()
 	_hz = 90
 	Engine.physics_ticks_per_second = 90
-	if T.plays("half"):
+	if _plays("half"):
 		await _half_is_half()
-	if T.plays("stake"):
+	if _plays("stake"):
 		await _at_stake()
-	if T.plays("hurry"):
+	if _plays("hurry"):
 		for stage: int in [1, 3]:
 			await _stage(stage)
 			await _hurried(stage)
 		await _stage(1)
-	if T.plays("warden"):
+	if _plays("warden"):
 		await _warden_takes_it_away()
-	if T.plays("room"):
+	if _plays("room"):
 		await _key_calls_them()
-	if T.plays("route"):
+	if _plays("route"):
 		await _stand_on_the_route()
 	for stage in range(2, _last_stage() + 1):
-		if not T.plays("park%d" % stage):
+		if not _plays("park%d" % stage):
 			continue
 		await _stage(stage)
 		await _stands_in(stage)
-	if T.plays("death"):
+	if _plays("death"):
 		await _stage(1)
 		await _dies_in_it()
 	quit(_t.verdict())
@@ -132,6 +141,9 @@ func _roll(from: Vector3, way: Vector3, speed: float, seconds: float, each := Ca
 
 
 func _call(id: String) -> Dictionary:
+	# Rolling wears the armour by itself, one scrap now and then; here only a twist may take any. The build may turn it on
+	# again, so it goes off at each call.
+	_game.run.wear_on = false
 	_twists.clear()
 	var why := "not asked"
 	# As with the key: a place too tight for it is left, and the next is tried.
