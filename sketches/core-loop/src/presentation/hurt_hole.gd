@@ -4,6 +4,7 @@ extends RefCounted
 # `hurt_hole`). The small effects only go dull here: the hurt's own room lowers them (MAKE_ROOM). The hurt, what the ball
 # strikes, every warning and the stingers, on which a warning can wait for its beat, are on other buses and stay whole.
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const MusicDsp := preload("res://src/presentation/music_dsp.gd")
 
 const FILTER := "hurt_dull"
 const LEVEL := "hurt_low"
@@ -82,7 +83,7 @@ func reset() -> void:
 
 func _set_share(share: float) -> void:
 	for filter in _filters:
-		filter.cutoff_hz = OPEN_HZ * pow(float(_row.get("hz", OPEN_HZ)) / OPEN_HZ, share)
+		filter.cutoff_hz = MusicDsp.playable_hz(OPEN_HZ * pow(float(_row.get("hz", OPEN_HZ)) / OPEN_HZ, share))
 	for i in _levels.size():
 		_levels[i].volume_db = float(_row.get(_depths[i], 0.0)) * share
 

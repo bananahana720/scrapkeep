@@ -6,7 +6,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Rule: the game sounds the same on a sound device with a low mix rate, such as a headset in a call. A filter that stands
 # above half the rate makes the sound grow until it is no number any more, and its bus is silent from then on.
-# Each rate is a game of its own (support/low_rate.gd). The filters close and open once, a tone plays on one bus after the other, and each bus is as loud as at 44.1 kHz.
+# Each rate is a game of its own (support/low_rate.gd). The filters close and open once, a bad hurt's too, a tone plays on one bus after the other, and each bus is as loud as at 44.1 kHz.
 
 const RATE_ARG := "child_rate="
 const TOLD := "BUS LEVELS "
@@ -18,6 +18,7 @@ const APART_DB := 3.0
 const SILENT_DB := -60.0
 const DARK_HZ := 2500.0
 const HZ := 60
+const HURT := {"hz": 900.0, "hold_s": 0.25, "back_s": 0.4, "gap_s": 0.7}
 # The part of the tone that is measured, by the sound device's own clock.
 const MEASURED_S := [0.5, 0.8]
 const TONE_S := 3
@@ -76,9 +77,12 @@ func _child() -> void:
 		for stem: String in audio.ACE_STEM_BUSES:
 			audio.filter_stem(stem, DARK_HZ if busy else audio.MusicDsp.LPF_REST_HZ)
 		audio.music_dsp.step(0.0, {"slowed": busy})
+		if busy:
+			audio.hurt_hole.open(HURT)
 		for i in HZ:
 			audio.step_stem_filters(1.0 / HZ)
 			audio.music_dsp.step_moments(1.0 / HZ)
+			audio.hurt_hole.step(1.0 / HZ)
 	audio.set_muted(false)
 	# The game's own sounds stay out of the measuring.
 	game.process_mode = Node.PROCESS_MODE_DISABLED
