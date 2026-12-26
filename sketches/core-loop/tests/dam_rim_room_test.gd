@@ -5,7 +5,7 @@ extends SceneTree
 # terrace the shelf is reached from, and only the stick moves it: along the terrace, round onto the shelf, into the wall.
 # On the way it keeps EDGE_M from the canyon and never leaves the level ground.
 #
-# Planted (-- --plant-canyon-face): the room stands across the shelf and faces the canyon. The same ride leaves it shut.
+# PLANT --plant-canyon-face -> [A ride along the shelf opens the wall]: the room stands across the shelf and faces the canyon
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

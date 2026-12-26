@@ -91,6 +91,25 @@ func _park(stage: int, called := str(stage)) -> void:
 	_t.eq("%s: everything held is as it was" % called, _c.difference(before, _c.held()), "")
 	await _peace(called)
 	await _way_in(called)
+	await _bought_after_the_win(called)
+
+
+# A relic hangs beside the way out. Who bought it does not roll the whole way there again.
+func _bought_after_the_win(called: String) -> void:
+	var game = _c.game
+	game.flow.unseal()
+	await _c.ticks(4)
+	var before := LockRows.before_warden(game.ctx.terrain.map().title)
+	var card: Vector3 = game.build.gates.offers[0]["at"]
+	await _c.roll_to(game.ctx.terrain.drop_point(card.x, card.z))
+	var here: Vector3 = game.player.ball_position()
+	_t.check("%s: the way out is far from the place before the Warden" % called, _flat(here, Vector3(before.x, 0.0, before.y)) > 50.0, "%.0f m" % _flat(here, Vector3(before.x, 0.0, before.y)))
+	game.events.world_fact.emit("forge_sold", here)
+	game.flow.keep_now()
+	_t.check("%s: Continue after a purchase at the way out" % called, await _c.again_at_once())
+	game = _c.game
+	_t.check("%s: the ball is where it bought" % called, _flat(game.player.ball_position(), here) < 3.0, "%s, bought at %s" % [game.player.ball_position(), here])
+	_t.check("%s: the win stands and the way out is open" % called, game.flow.state_name() == "gates" and not game.flow.sealed and not is_instance_valid(game.flow.warden), game.flow.state_name())
 
 
 func _sign_asks() -> bool:

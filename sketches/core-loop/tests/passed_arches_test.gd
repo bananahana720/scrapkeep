@@ -1,7 +1,7 @@
 # smoke: solo timeout=300s fixed-fps=90
 extends SceneTree
 # The way out of a park over open sky, with the arches, the deck and the net that really are there. A ball that last rolled
-# behind the arches' line, through a gap, beside the row or because it lay there when they rose, and falls off the deck leaves
+# behind the arches' line, beside the row or because it lay there when they rose, and falls off the deck leaves
 # the park with the card of the arch nearest to where it left the deck, and with all that the Warden dropped. The net throws
 # back every other ball: one that last rolled before the line, one that sailed since, one that falls while the arches rise, and any
 # before the win.
@@ -12,6 +12,8 @@ extends SceneTree
 # thrown it a third time. One that stands behind the arches gets out, whichever way it is pushed, and one that is wedged after it has its card
 # leaves with the park all the same. The card comes as the ball touches the net, from whatever height it falls, and the ball
 # is not seen sinking through the ropes. One that the net throws back may touch the ground deep under it: that is no rolling.
+# The arches are one row: a ball between two of them has its card at the line. So the balls that turn round behind the line, and
+# those that go on without a card, pass beside the row.
 # The lamps that lead to the arches are out from the moment the ball rolls on behind them until the park has ended, and back
 # once for a ball that stops there or turns round. Before the line, and in a park without a net, they stay lit.
 # Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|deep|behind|lamp]
@@ -387,7 +389,7 @@ func _flies(park: String, aside: float, mps: float, stick: String) -> void:
 # The same drop, once for a ball that comes through an open arch and once for one that the net takes out.
 func _keeps_the_drop(park: String) -> void:
 	var gains := []
-	for aside: float in [0.0, GAP_M]:
+	for aside: float in [0.0, BESIDE_M]:
 		if not await _won(park):
 			return
 		var player = game.player
@@ -434,12 +436,12 @@ func _lamps() -> int:
 	return game.hud.edge_markers.targets().size()
 
 
-# Through a gap and over the edge: no lamp in any step until the park has ended.
+# Beside the row and over the edge: no lamp in any step until the park has ended.
 func _lamps_out(park: String, stick: String) -> void:
 	if not await _won(park):
 		return
 	var way := _way(offers[0])
-	game.player.reset_to(_spot(offers, -BEFORE_M, GAP_M), way * 21.0)
+	game.player.reset_to(_spot(offers, -BEFORE_M, BESIDE_M), way * 21.0)
 	game.camera.snap(way)
 	var first := _lamps()
 	var behind := 0
@@ -459,12 +461,12 @@ func _lamps_out(park: String, stick: String) -> void:
 	t.check("%s %d Hz no lamp leads back a ball on its way out, %s" % [park, hz, stick], first > 0 and steps > hz and lit == 0 and cards.size() == 1, "%d first, lit in %d of %d steps, %s" % [first, lit, steps, cards])
 
 
-# Through a gap, stopped behind it, and back: the lamps go out once and come back once.
+# Beside the row, stopped behind it, and back: the lamps go out once and come back once.
 func _lamps_come_back(park: String) -> void:
 	if not await _won(park):
 		return
 	var way := _way(offers[0])
-	game.player.reset_to(_spot(offers, -BEFORE_M, GAP_M), way * 12.0)
+	game.player.reset_to(_spot(offers, -BEFORE_M, BESIDE_M), way * 12.0)
 	game.camera.snap(way)
 	var was := true
 	var out := 0
@@ -548,11 +550,11 @@ func _thrown_back(park: String, turned: bool) -> void:
 		return
 	var way := _way(offers[0])
 	if turned:
-		game.player.reset_to(_spot(offers, -2.0, GAP_M), way * 21.0)
+		game.player.reset_to(_spot(offers, -2.0, BESIDE_M), way * 21.0)
 		for i in hz / 3:
 			await physics_frame
 		t.check("%s %d Hz the ball that turns back had passed the line" % [park, hz], (game.player.ball_position() - offers[0].at).dot(way) > 1.0)
-		game.player.reset_to(_spot(offers, -20.0, GAP_M), -way * 12.0)
+		game.player.reset_to(_spot(offers, -20.0, BESIDE_M), -way * 12.0)
 		for i in hz / 3:
 			await physics_frame
 	var off: Array = PARKS[park].off

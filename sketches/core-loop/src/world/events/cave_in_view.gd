@@ -4,6 +4,7 @@ extends Node3D
 ## the floor trembles, dust seeps out of the crack, and the same stones are thrown up and fall back.
 ## Every pose follows from the age alone, so it is the same at any tick rate.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -63,7 +64,7 @@ var _dust: Array[MeshInstance3D] = []
 
 
 static func warm_materials() -> Array[Material]:
-	return [_dust_material(), _soil_material(Palette.SANDSTONE)]
+	return [_dust_material(), _soil_material(Palette.SANDSTONE), LoosePaint.of(_soil_material(Palette.SANDSTONE))]
 
 
 func _init() -> void:
@@ -73,6 +74,7 @@ func _init() -> void:
 				_rock_material(STONES[i].rock)))
 	_rebar = _part("CaveInRebar", CraftPropMeshes.cached_mesh("cavein_rebar", _rebar_mesh),
 			CraftPropMeshes.weathered_material(Palette.RUST.darkened(0.25), 0.72, 0.48, 0.0, "cavein_rebar"))
+	LoosePaint.wear(_rebar)
 	_grit = _many("CaveInGrit", CraftPropMeshes.cached_mesh("cavein_grit", _stone_mesh.bind(Vector3.ONE, 29)), GRIT)
 	_plates = _many("CaveInPlates", CraftPropMeshes.cached_mesh("cavein_plate", _plate_mesh), PLATES)
 	_bits_at.resize(GRIT + PLATES)
@@ -94,10 +96,11 @@ func begin(at: Vector3, radius: float, warn_s: float, roof_y: float, ground: Cal
 	_from_y = at.y + DROP_M if not _under_rock else maxf(at.y + LAND_LIFT_M, minf(at.y + DROP_M, roof_y - UNDER_ROCK_M))
 	_plates.visible = not _under_rock
 	for many: MultiMeshInstance3D in [_grit, _plates]:
-		many.material_override = _soil_material(dust.darkened(0.12))
+		many.material_override = LoosePaint.of(_soil_material(dust.darkened(0.12)))
 		many.custom_aabb = AABB(at + Vector3(-radius, -3.0, -radius), Vector3(radius * 2.0, _from_y - at.y + 5.0, radius * 2.0))
 	for i in _stones.size():
 		_stones[i].material_override = _rock_material(STONES[i].rock) if _under_rock else _soil_material(dust.darkened(FRESH_BREAK[STONES[i].rock]))
+		LoosePaint.wear(_stones[i])
 	var haze := Color.from_hsv(dust.h, dust.s, minf(dust.v * DUST_UNDER_ROCK, 1.0) if _under_rock else 1.0)
 	for cloud in _dust:
 		cloud.set_instance_shader_parameter("cloud_tint", haze)

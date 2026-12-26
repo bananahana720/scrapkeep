@@ -2,6 +2,7 @@ extends Node3D
 
 signal landed(at: Vector3, direction: Vector3)
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Shapes := preload("res://src/core/craft_prop_meshes.gd")
@@ -368,6 +369,7 @@ func _add_part(label: String, mesh: ArrayMesh) -> void:
 	part.mesh = mesh
 	part.material_override = _scrap.material_override
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	LoosePaint.wear(part)
 	part.hide()
 	add_child(part)
 	_parts.append(part)
@@ -406,7 +408,7 @@ func _scatter_plates(kit: Wreckage) -> void:
 	pieces.use_colors = true
 	pieces.mesh = kit.plate
 	pieces.instance_count = 42
-	_scrap.material_override = kit.paint
+	_scrap.material_override = LoosePaint.of(kit.paint)
 	_scrap.multimesh = pieces
 	_scrap.hide()
 	add_child(_scrap)

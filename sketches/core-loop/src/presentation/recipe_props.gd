@@ -68,6 +68,8 @@ static func scenery_finish(source: BaseMaterial3D) -> Material:
 	return PropMeshes.cached_material(key, func() -> Material:
 		var mat := source.duplicate() as BaseMaterial3D
 		Palette.fade_scenery(mat)
+		# Held by its copy, the paint is the same one when the park is built again, and so is the key.
+		mat.set_meta("faded_from", source)
 		return mat)
 
 

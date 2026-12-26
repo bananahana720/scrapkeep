@@ -131,6 +131,7 @@ func _run() -> void:
 	# The hello is asked for at the end of the frame: put away after it, it cannot come before the cards.
 	await _frames(3)
 	ClearScreen.now(_game)
+	ClearScreen.openings_heard(_game)
 	await _settle(1.0)
 	_t.check("the look card exists", _look_id() != "", "row '%s'" % _look_id())
 	_t.check("a fleet-grade part exists", _rare_part() != "", "part '%s'" % _rare_part())

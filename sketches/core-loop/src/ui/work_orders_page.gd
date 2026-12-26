@@ -318,7 +318,7 @@ func _rebuild() -> void:
 			_hints.setup(HINT_PARTS_TABS)
 			_build_licenses_body()
 		"overrides":
-			_header_sub.text = "%d of %d override codes armed   %d of %d head starts open" % [active_ov, MetaOptions.OVERRIDE_CODES.size(), MetaOptions.level(_profile), MetaOptions.ids().size()]
+			_header_sub.text = "%d of %d override codes armed   %d of %d head starts open" % [active_ov, WorkOrders.listed_codes(_profile, _sitting).size(), MetaOptions.level(_profile), MetaOptions.ids().size()]
 			_pinned_row.visible = false
 			_hints.setup(HINT_PARTS_TOGGLE)
 			_build_overrides_body()
@@ -558,7 +558,8 @@ func _license_card(maker: String) -> PanelContainer:
 func _build_overrides_body() -> void:
 	_body.add_child(_section_heading("Foreman override codes   Give and take run rules"))
 	var active := MetaOptions.active_overrides(_profile, false, _sitting)
-	for cid in MetaOptions.override_ids():
+	for raw_cid in WorkOrders.listed_codes(_profile, _sitting):
+		var cid := String(raw_cid)
 		var row := MetaOptions.override_row(cid)
 		var open := MetaOptions.override_open(cid, _profile, _sitting)
 		var on: bool = cid in active

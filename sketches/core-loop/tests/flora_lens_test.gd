@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=60
 # A plant right before the lens is not drawn, and from 3 m on nothing about it changes. Headless this looks at what
 # every plant is painted with. Drawn, it compares each plant with and without the rule.
-# Plant: -- --plant=bare (the rule is taken out).
+# PLANT --plant=bare -> [The shared rule fades a plant at the lens]: the rule is taken out
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")

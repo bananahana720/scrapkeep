@@ -4,8 +4,8 @@ extends SceneTree
 # six parks, with the Warden standing: a ball that flies over the ring and lands outside leaves the fight unstarted
 # for good, a falling one starts it as soon as it is low enough, and a rolling one at the ring's edge as ever.
 # A Warden that hangs higher than that is still woken by a ball that rams it up there.
-# Plants, each must turn this red: --plant-tall (no height is too high), --plant-miss (the ball flies past the
-# Warden it should ram).
+# PLANT --plant-tall -> [stage 2: a ball far overhead passes the ring by]: no height is too high
+# PLANT --plant-miss -> [stage 5: a ball that rams the Warden in the air starts the fight], [stage 6: a ball that rams the Warden in the air starts the fight]: the ball flies past what it should ram
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")

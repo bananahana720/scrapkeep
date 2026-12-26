@@ -4,6 +4,7 @@ extends Node3D
 # posts and cross beams break and tip over outwards, its hoops topple round it, and brown dust stands over both rims for a
 # moment. Nothing of it is ever solid. A few boards and two broken posts stay for a while, beside the way the ball rolls.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Trough := preload("res://src/world/trough.gd")
 
 # So many bursts can lie about at once. The oldest gives its pieces to the next.
@@ -110,6 +111,7 @@ func setup(of: Trough, baked: Array, timber: RefCounted, ground: Callable) -> vo
 		var mesh: Mesh = baked[piece.kind]
 		piece.node = timber.view(mesh) if mesh != null and timber != null else Node3D.new()
 		piece.node.visible = false
+		LoosePaint.wear(piece.node)
 		add_child(piece.node)
 		_loose.append(piece)
 	for i in PUFFS if timber != null else 0:

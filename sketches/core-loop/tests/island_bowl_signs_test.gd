@@ -2,7 +2,8 @@ extends SceneTree
 
 # Nothing in the last bowl of the Islands may look like the switch of the fight except the ropes: no guide beacon and no
 # lit goal mast, from the way there until the Warden is beaten. The player is still shown where to go.
-# PLANT --plant-beacon -> [no beacon stands in the bowl]   --plant-mast -> [no goal mast stands in the bowl]
+# PLANT --plant-beacon -> [no beacon stands in the bowl, seen from in the bowl]
+# PLANT --plant-mast -> [no goal mast stands in the bowl, seen from far away], [no goal mast stands in the bowl, seen from before the bowl]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")

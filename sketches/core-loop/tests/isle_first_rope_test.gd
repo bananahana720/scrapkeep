@@ -3,8 +3,8 @@ extends SceneTree
 
 # The foot of the first rope stands in the cloud, 26 m under the bowl. The rope that whips from there meets the ball in the
 # bowl all the same, and a ball that jumps it goes free. Real balls on the real ground, with the fight's own mark.
-# PLANT --plant-cliff -> [a ball in the lane is struck] : the mark ends at the cliff under the bowl
-# PLANT --plant-no-jump -> [a ball that jumps goes free]
+# PLANT --plant-cliff -> [a ball in the lane is struck (ball 1 at 60 Hz)]: the mark ends at the cliff under the bowl
+# PLANT --plant-no-jump -> [a ball that jumps goes free (ball 1 at 60 Hz)]
 # PLANT --plant-short -> [the first rope ends under the cloud] [and inside the rock]
 const T := preload("res://tests/support/t.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")

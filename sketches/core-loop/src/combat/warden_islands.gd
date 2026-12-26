@@ -48,6 +48,10 @@ const SKIN := 0.05
 const MISSED_S := 2.2
 const FLUNG_S := 1.9
 const FALL := 2.2
+# What a job in the park wins here: one rope is cut half through. He throws it first in the second round, and it snaps in his hand.
+const FRAYS := "rope_frays"
+# So high over its foot it snaps.
+const SNAPS_AT_M := 30.0
 # What the world is told when a rope is cut.
 const ROPE_SNAPS := "warp_snapped"
 # The last blow carries him off along the ball's own line, over the rim of the bowl and down behind it.
@@ -149,6 +153,7 @@ var struck := {"pluck": 0, "ballast": 0}
 var knocks := 0
 var answer_every_s := ANSWER_EVERY_S
 var _knocked := PackedFloat32Array([INF, INF, INF])
+var _frays := false
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -217,6 +222,16 @@ func draws_hook() -> bool:
 	return open() and _flung < 0.0 and _fall <= 0.0
 
 
+# What the park's finished jobs have taken from him. Asked again until it stands.
+func help(names: Array) -> void:
+	_frays = _frays or FRAYS in names
+
+
+# The rope that is cut half through, or -1. It is one the player has not cut, and only the second round is spared the climb.
+func frayed() -> int:
+	return gone.rfind(false) if _frays and cuts() <= 1 else -1
+
+
 func charge_allowed(_warden) -> bool:
 	return false
 
@@ -269,6 +284,7 @@ func step(w, delta: float) -> void:
 	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
 	_view.advance(delta)
+	_view.flag(frayed())
 	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
 	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
@@ -279,7 +295,7 @@ func step(w, delta: float) -> void:
 	if i < 0:
 		return
 	if rope_at(w.terrain, at) == i and v.length() >= RAM:
-		_cut(w, i, at, v)
+		cut(w, i, at, v)
 	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at):
 		_hold(w, i, at, v)
 
@@ -347,7 +363,7 @@ func _hold(w, i: int, at: Vector3, v: Vector3) -> void:
 
 
 # The mountain falls over sideways in the picture of whoever cut the rope: away from the side the rope stood on.
-func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
+func cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	gone[i] = true
 	_since_cut = 0.0
 	_down = 0.0
@@ -683,6 +699,8 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	if _reload > 0.00001 or _down < down_s:
 		return
 	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
+	if cuts() == 1 and frayed() >= 0:
+		string = frayed()
 	var warn := PLUCK_WARN
 	var pause: float = between_s[clampi(cuts() - 1, 0, 1)]
 	if string >= 0 and (_stands or ropes_running == 0):
@@ -765,7 +783,11 @@ func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
 		if not mark.contains(at) or w.deal_big_hit(Vector3.ZERO):
 			_sound(w, "womp", spot, 0.85)
 		w.landed_attack = ""
+		var snaps: bool = row.kind == "pluck" and row.index == frayed() and hits == 1
 		_erase(i)
+		if snaps:
+			cut(w, frayed(), rope_middle(frayed(), FEET[frayed()].y + SNAPS_AT_M), v)
+			return
 
 
 # The stone bursts where it falls. The rope lashes the ground along its whole length, and dust flies where the ball is.

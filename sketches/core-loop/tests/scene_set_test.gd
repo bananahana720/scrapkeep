@@ -15,8 +15,8 @@ extends SceneTree
 #     stay up;
 # (i) a fourth, a deck beside fallen rock: whatever stands on the deck goes with it, and the hammer comes down with the
 #     plank it hangs on.
-# PLANT --plant-solid -> (b) a solid stands in it
-# PLANT --plant-rate  -> (g) one run is thrown a little harder
+# PLANT --plant-solid -> [nothing in it is solid]: (b) a solid stands in it
+# PLANT --plant-rate -> [and lie in the same places]: (g) one run is thrown a little harder
 
 const T := preload("res://tests/support/t.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")

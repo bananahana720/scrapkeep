@@ -2,7 +2,7 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), open_for_first_words(), say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -55,8 +55,9 @@ const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
-# The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
-const FIRST_RUN_REST := 12.0
+# The rest between the crew's hello, once read, and a pilot's first words. It is short: the first
+# empty stretch of a park is a few seconds long, and those words belong there.
+const FIRST_RUN_REST := 4.0
 
 var director: Director
 var memory := LineMemory.blank()
@@ -87,6 +88,8 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
+# The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
+var _hello_open := false
 # The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
 # last seen for it and what that had left, the seconds by it without a dent, and whether it has
 # had its hint.
@@ -203,7 +206,9 @@ func hushed() -> bool:
 
 
 func _on_hush() -> void:
-	# The line the scene takes down is not owed again.
+	# The line the scene takes down is not owed again, save a pilot's opening: that is asked for until it was heard.
+	if not _on_air.is_empty() and director.last_pick.moment == "opening":
+		director.cut()
 	_on_air = {}
 	director.drop_all("hush")
 	_drawer.stand_down()
@@ -275,7 +280,7 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false))
+	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -292,6 +297,7 @@ func _scene() -> Dictionary:
 	var place := _place()
 	return {
 		"free": _drawer.open_for_line(false),
+		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_marks": _drawer.open_for_line(false, true, true),
@@ -501,9 +507,13 @@ func _watch_reading(delta: float) -> void:
 	if _on_air.is_empty():
 		return
 	_up_for += delta
+	var up: bool = _drawer.still_up(String(_on_air.text))
 	if _up_for >= READ_S + READ_WORD_S * int(_on_air.words):
-		_on_air = {}
-	elif not _drawer.still_up(String(_on_air.text)):
+		# One that stands to its end is heard when that has come.
+		if not (up and MomentRows.ROWS[director.last_pick.moment].get("to_end", false)):
+			_on_air = {}
+			_keep(false)
+	elif not up:
 		director.cut()
 		if Director.question(_on_air) != "":
 			memory.told = ""
@@ -537,18 +547,31 @@ func _watch_opening() -> void:
 
 
 # A pilot's first words leave a rest after the crew's hello: it starts when the hello has been
-# read, not when it went up.
+# read, not when it went up. One taken down unread leaves no more than a cut line does, and once
+# a fight has come it stays away: the pilot's words are next.
 func _watch_greeting() -> void:
-	if _drawer.greeting() and director.first_call_due({"pilot": _pilot(), "facts": _facts()}):
-		director.spoke(_game.ctx.stages.world_of(_run().stage), _hello_rest())
+	var up: bool = _drawer.greeting()
+	if not (up or _hello_open):
+		return
+	if not _first_words_owed():
+		_hello_open = false
+	elif up:
+		_hello_open = true
+		director.spoke(_world(), Director.CUT_REST)
+	elif _hello_open and _drawer.greeted():
+		_hello_open = false
+		director.spoke(_world(), FIRST_RUN_REST)
+	elif _hello_open and _drawer.in_combat():
+		_hello_open = false
+		_drawer.dismiss_exchange()
 
 
-# What the crew's hello leaves before the pilot's first words: 0 is a full rest. In a player's very
-# first run it is short, so that they are heard before the first Warden.
-func _hello_rest() -> float:
-	var facts := _facts()
-	var soon: bool = facts.runs == 0 and director.first_call_due({"pilot": _pilot(), "facts": facts})
-	return FIRST_RUN_REST if soon else 0.0
+func _first_words_owed() -> bool:
+	return director.first_call_due({"pilot": _pilot(), "facts": _facts()})
+
+
+func _world() -> int:
+	return _game.ctx.stages.world_of(_run().stage)
 
 
 func _pair(trigger: String) -> void:
@@ -559,7 +582,7 @@ func _pair(trigger: String) -> void:
 
 
 func _on_said(mood: String) -> void:
-	director.spoke(_game.ctx.stages.world_of(_run().stage), _hello_rest() if mood == "exchange" else 0.0)
+	director.spoke(_world(), Director.CUT_REST if mood == "exchange" and _first_words_owed() else 0.0)
 	# The crew's hello is the first words of a morning when it plays.
 	if mood == "exchange":
 		director.forget("first_words")
@@ -591,6 +614,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_finishers.clear()
 		_habit = ""
 		_opening_ready = 0
+		_on_air = {}
 		if new_run:
 			director.notice("first_words")
 	var breakables = _game.ctx.destructibles
@@ -691,7 +715,8 @@ func _keep(disk: bool) -> void:
 	var profile = _game.ctx.profile
 	if profile == null or _run_id == "":
 		return
-	memory.heard = director.heard
+	# A run that ends under a line nobody has read yet still owes it.
+	memory.heard = director.heard if _on_air.is_empty() else director.heard_but_last()
 	memory.marks = director.recent
 	memory.now = RunFacts.of(_run())
 	memory.now_where = RunFacts.places(_run())
