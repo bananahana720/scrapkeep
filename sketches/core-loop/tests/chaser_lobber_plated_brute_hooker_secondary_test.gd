@@ -310,6 +310,8 @@ func _check_lobber_bung_cluster() -> void:
 
 func _check_plated_brute_bulldoze() -> void:
 	_clear_field()
+	# The slam is timed here, and it would keep its distance from the last blows of the scene before.
+	AttackBudget.reset_tree(self)
 	# Clear the Gorge spawn platform behind the player so the charge reaches its target.
 	var lane: Vector3 = _game.ctx.terrain.drop_point(_ball_at.x, _ball_at.z + 6.0, 1.05)
 	var at := lane + Vector3(11.0, 0.0, 0.0)
@@ -333,8 +335,8 @@ func _check_plated_brute_bulldoze() -> void:
 
 	# Now player orbits 11 m away with a Tier 5 Heft Destructible wall directly in the charge lane!
 	# Square the brute on the spawn line first, so the lane misses the ledge beside it. The line lies higher: stand it on
-	# the ground there, clear of the ledge at its nose, or it starts half buried.
-	brute.global_position = _game.ctx.terrain.drop_point(brute.global_position.x - 0.6, _ball_at.z, brute.half_height + 0.05)
+	# the ground there, clear of the ledge at its nose and at its shoulder, or it starts half buried.
+	brute.global_position = _game.ctx.terrain.drop_point(brute.global_position.x - 0.6, _ball_at.z + 0.6, brute.half_height + 0.05)
 	var wall_pos: Vector3 = brute.global_position + Vector3(-5.0, 0.0, 0.0)
 	var wall_y: float = _game.ctx.terrain.height(wall_pos.x, wall_pos.z) + 1.5
 	var props := Destructibles.new()
@@ -342,6 +344,8 @@ func _check_plated_brute_bulldoze() -> void:
 		{"root": _game.ctx.root, "no_visuals": true})
 	_game.ctx.destructibles = props
 	await _park_rolling(brute.global_position + Vector3(-11.0, 0.0, 0.0))
+	# The gap after the slam is another test's: here the brute would use it to walk up to the wall.
+	AttackBudget.reset_tree(self)
 	brute._rest = 0.0
 	brute.recover_left = 0.0
 
