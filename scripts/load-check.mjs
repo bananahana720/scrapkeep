@@ -440,21 +440,31 @@ export async function loadCheck(
   if (!all && !push) must = list.length;
   else if (!all && first.length <= LARGE_PUSH) must += atRisk(users, texts, earlier).length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
-  const inputs = proofs
-    ? loadInputs(sketchDir, texts, {
-        engine: engineBehind(testGodot(godot).binary),
-        classOf: className,
-        standIn: standInFor,
-        rules: [LOADER, ...RULES].map((file) =>
-          readFileSync(file === LOADER ? path.join(sketchDir, file) : file, "utf8"),
-        ),
-      })
-    : null;
-  const known = (kind, rel) => !all && !fresh && Boolean(proofs?.has(inputs.key(kind, rel)));
-  const prove = (kind, scripts) => {
-    if (!inputs?.unchangedSince(begun)) return;
-    proofs.add(scripts.map((rel) => inputs.key(kind, rel)).filter(Boolean));
+  const read = () =>
+    loadInputs(sketchDir, texts, {
+      engine: engineBehind(testGodot(godot).binary),
+      classOf: className,
+      standIn: standInFor,
+      rules: [LOADER, ...RULES].map((file) =>
+        readFileSync(file === LOADER ? path.join(sketchDir, file) : file, "utf8"),
+      ),
+    });
+  // quirk: whatever goes wrong with the proofs, the scripts are loaded as if there were none.
+  const orElse = (instead, work) => {
+    try {
+      return work();
+    } catch {
+      return instead;
+    }
   };
+  const inputs = proofs ? orElse(null, read) : null;
+  const known = (kind, rel) =>
+    Boolean(inputs) && !all && !fresh && orElse(false, () => proofs.has(inputs.key(kind, rel)));
+  const prove = (kind, scripts) =>
+    orElse(null, () => {
+      if (!inputs?.unchangedSince(begun)) return;
+      proofs.add(scripts.map((rel) => inputs.key(kind, rel)).filter(Boolean));
+    });
   // quirk: a script that cannot be used as a preload prints no error in a group, only when it is loaded by itself. So
   // quirk: what a group proved never stands in for a changed script.
   const changedOnes = new Set(first);

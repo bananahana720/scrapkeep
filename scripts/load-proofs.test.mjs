@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -278,5 +279,29 @@ test("a run broken off proves only what was read, and a crash nothing", async ()
     const rest = await load(BALL);
     assert.deepEqual(rest.read, ["src/scene_user.gd", "src/user.gd", "tests/ball_test.gd"]);
     assert.equal(exitCode(rest.result), 0);
+  });
+});
+
+test("when the proofs cannot be read, kept or worked out, every script is loaded", async () => {
+  await game(async ({ root, at, put, load }) => {
+    const folder = path.join(root, "proofs");
+    writeFileSync(folder, "a file where the folder belongs");
+    for (let i = 0; i < 2; i++) {
+      const { result, read } = await load(BALL);
+      assert.deepEqual(read, ALL);
+      assert.equal(exitCode(result), 0);
+    }
+    rmSync(folder);
+    await load(BALL);
+    mkdirSync(path.join(folder, "9999-12-31.txt"));
+    assert.deepEqual((await load(BALL)).read, []);
+    symlinkSync("nowhere", at("src/far.json"));
+    put("src/deep.gd", 'const F := preload("res://src/far.json")\n');
+    for (let i = 0; i < 2; i++) assert.deepEqual((await load(BALL)).read, ALL);
+    mkdirSync(path.join(root, "elsewhere"));
+    writeFileSync(path.join(root, "elsewhere/far.json"), "{}");
+    symlinkSync(path.join(root, "elsewhere"), at("src/linked"));
+    put("src/deep.gd", 'const F := preload("res://src/linked/far.json")\n');
+    for (let i = 0; i < 2; i++) assert.deepEqual((await load(BALL)).read, ALL);
   });
 });

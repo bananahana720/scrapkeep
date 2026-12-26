@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {
-  appendFileSync,
   existsSync,
+  appendFileSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -49,10 +49,18 @@ const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 export function openProofs(folder, { now = Date.now() } = {}) {
   const known = new Set();
   const oldest = `${day(now - KEPT_DAYS * DAY_MS)}.txt`;
-  for (const name of existsSync(folder) ? readdirSync(folder) : []) {
-    if (name < oldest) rmSync(path.join(folder, name), { force: true });
-    else
-      for (const line of readFileSync(path.join(folder, name), "utf8").split("\n")) known.add(line);
+  const quietly = (work) => {
+    try {
+      return work();
+    } catch {
+      return [];
+    }
+  };
+  // quirk: a folder or file that cannot be read holds no proof.
+  for (const name of quietly(() => readdirSync(folder))) {
+    const file = path.join(folder, name);
+    if (name < oldest) quietly(() => rmSync(file, { force: true }));
+    else for (const line of quietly(() => readFileSync(file, "utf8").split("\n"))) known.add(line);
   }
   return {
     has: (key) => known.has(key),
@@ -96,11 +104,15 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
   const nodes = new Map();
   const node = (rel) => {
     if (nodes.has(rel)) return nodes.get(rel);
-    const found = { print: rel, next: [], unclear: false };
+    // quirk: unclear until it has been read to the end, so a file that cannot be read never counts as known.
+    const found = { print: rel, next: [], unclear: !standIn(rel) };
     nodes.set(rel, found);
-    if (standIn(rel)) return found;
+    if (!found.unclear) return found;
     found.print = `${rel} ${sha(body(rel))}`;
-    if (!FOLLOWED.test(rel)) return found;
+    if (!FOLLOWED.test(rel)) {
+      found.unclear = false;
+      return found;
+    }
     const text = String(body(rel));
     const next = new Set();
     const missing = new Set();
@@ -120,7 +132,13 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
     if (classWord) for (const [word] of text.matchAll(classWord)) next.add(classes.get(word));
     next.delete(rel);
     found.next = [...next];
-    found.unclear = !parted || (rel.endsWith(".gd") && text.includes("uid://"));
+    // quirk: a file behind a linked folder is there but in no list.
+    const unlisted = [...missing].some((ref) =>
+      [ref, path.posix.join(path.posix.dirname(rel), ref)].some((at) =>
+        existsSync(path.join(sketchDir, at)),
+      ),
+    );
+    found.unclear = !parted || unlisted || (rel.endsWith(".gd") && text.includes("uid://"));
     if (missing.size) found.print += ` without ${[...missing].sort().join(" ")}`;
     return found;
   };
