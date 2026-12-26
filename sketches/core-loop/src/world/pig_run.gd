@@ -18,6 +18,9 @@ const SENT_UP_M := 1.0
 
 # The hump's side line as the model has it, [along, up], its ramp towards the ball. Rack slots: across, up, along.
 const HUMP := [[-4.5, 0.0], [-3.2, 0.22], [-2.0, 0.68], [-0.9, 1.3], [0.0, 1.9], [3.3, 1.9], [4.5, 0.55], [4.5, 0.0]]
+# What the ball rolls on, within 0.3 m of the side line. It turns the ball upward in four even steps, for a kink takes from
+# the speed what its angle says. It starts below the canal's floor, which slopes down towards it.
+const SOLID := [[-5.6, 0.175], [-3.9, 0.34], [-2.6, 0.65], [-1.4, 1.12], [0.0, 1.9], [3.3, 1.9], [4.5, 0.55]]
 const HUMP_HALF_M := 6.0
 # Where a sign about the hump stands: beside its foot, on the ramp's side and off the ball's line.
 const HUMP_GROUP := "launch_hump"
@@ -91,20 +94,21 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 
 func _build_hump(at: Vector2, yaw_deg: float, draw: bool) -> void:
 	_rack = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(at.x, _ctx.terrain.height(at.x, at.y), at.y))
-	var points := PackedVector3Array()
-	for p in HUMP:
-		for side: float in [-HUMP_HALF_M, HUMP_HALF_M]:
-			points.append(Vector3(side, p[1], p[0]))
-			if p[1] == 0.0:
-				points.append(Vector3(side, -1.5, p[0]))
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = points
-	var shape := CollisionShape3D.new()
-	shape.shape = hull
 	var body := StaticBody3D.new()
 	body.name = "Hump"
+	# One hull for each stretch: a single one would span the hollow of the ramp and stand up to 0.4 m over it.
+	for i in SOLID.size() - 1:
+		var points := PackedVector3Array()
+		for p: Array in [SOLID[i], SOLID[i + 1]]:
+			for side: float in [-HUMP_HALF_M, HUMP_HALF_M]:
+				points.append(Vector3(side, p[1], p[0]))
+				points.append(Vector3(side, -1.5, p[0]))
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = points
+		var shape := CollisionShape3D.new()
+		shape.shape = hull
+		body.add_child(shape)
 	add_child(body)
-	body.add_child(shape)
 	body.transform = _rack
 	if draw:
 		var view: Node3D = RACK.instantiate()

@@ -5,7 +5,8 @@ extends SceneTree
 # (b) a pig keeps inside the channel, no faster than a solid may, at 60, 90 and 120 Hz alike;
 # (c) the ball knocks a pig on ahead and is never touched itself;
 # (d) the racked five leave together, ahead of the ball that trips them, once;
-# (e) standing water and the end of the run take a pig.
+# (e) standing water and the end of the run take a pig;
+# (f) the ball rolls up the hump as it is drawn, and the ramp leaves it its speed.
 
 const PigRun := preload("res://src/world/pig_run.gd")
 const Roller := preload("res://src/world/roller.gd")
@@ -14,6 +15,8 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const ROW := {"id": "pigs", "muzzle": [8, 0], "period_s": 3.0, "crew": "crew", "run": [[8, 0, 2], [0, 20, 9], [0, 200, 9]], "rack": [5, 80], "rack_yaw_deg": 0}
 const SOLID_MPS := 60.0
 const POND_Z := 150.0
+## The Dam's canal falls by 2.5 degrees towards the hump.
+const CANAL_FALL := 0.044
 
 var t := preload("res://tests/support/t.gd").new("pig_run_test")
 
@@ -62,6 +65,7 @@ func _initialize() -> void:
 	_rack()
 	_ends()
 	_sign()
+	_ramp()
 	quit(t.verdict())
 
 
@@ -88,6 +92,40 @@ func _sign() -> void:
 	t.check("(e) a ball there still has the ramp ahead", made[0].before_hump(at))
 	t.check("(e) one on the far side has not", not made[0].before_hump(Vector3(2.0 * rack.x - at.x, at.y, 2.0 * rack.y - at.z)))
 	_drop(made)
+
+
+func _ramp() -> void:
+	var taken := _taken(PigRun.SOLID)
+	t.check("(f) the hump's ramp takes no more than 5 % of the speed", taken <= 0.05, "%.1f %%" % (taken * 100.0))
+	taken = _taken([[-4.5, 0.0], [0.0, 1.9], [3.3, 1.9]])
+	t.check("(f) planted: one straight plane takes more", taken > 0.05, "%.1f %%" % (taken * 100.0))
+	var furthest := 0.0
+	for i in 46:
+		var along: float = -4.5 + i * 0.1
+		# Neither counts where the canal's floor lies over it.
+		var floor_up := -along * CANAL_FALL
+		furthest = maxf(furthest, absf(maxf(floor_up, _height(PigRun.SOLID, along)) - maxf(floor_up, _height(PigRun.HUMP, along))))
+	t.check("(f) the ball rolls where the hump is drawn", furthest <= 0.3, "%.2f m apart" % furthest)
+
+
+## What share of its speed a ball loses at the kinks up to the hump's top: at each one, the part that points into the next plane.
+func _taken(line: Array) -> float:
+	var kept := 1.0
+	var way := -CANAL_FALL
+	for i in line.size() - 1:
+		var next: float = atan2(line[i + 1][1] - line[i][1], line[i + 1][0] - line[i][0])
+		if next <= way:
+			break
+		kept *= cos(next - way)
+		way = next
+	return 1.0 - kept
+
+
+func _height(line: Array, along: float) -> float:
+	for i in line.size() - 1:
+		if along <= line[i + 1][0]:
+			return lerpf(line[i][1], line[i + 1][1], inverse_lerp(line[i][0], line[i + 1][0], along))
+	return 0.0
 
 
 func _go(run, seconds: float, hz := Engine.physics_ticks_per_second) -> void:
