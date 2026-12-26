@@ -25,7 +25,9 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_test"}, {"stage": 2, "world": 1, "map": "park_test"},
 	{"stage": 3, "world": 1, "map": "park_test"}]}
-const BUILD_FRAMES_MAX := 6000
+# A build runs on worker threads, so its wait is counted in real time: a frame without a picture is over in 0.06 ms, and
+# thousands of them pass before a thread has read one file. These are 6000 pictures at 90 a second.
+const BUILD_MS_MAX := 66000
 
 var t := T.new("park_prepare_test")
 
@@ -106,10 +108,7 @@ func _run() -> void:
 	t.check("they wait while the stage is not calm (the Warden fight)", ahead != null
 		and ahead._unbuilt.size() == ahead.map.contraptions.size())
 	var rows = terrain.park_rows(2)
-	for frame in BUILD_FRAMES_MAX:
-		if rows == null or rows.phase != rows.Phase.LOADING:
-			break
-		await process_frame
+	await _until(func() -> bool: return rows == null or rows.phase != rows.Phase.LOADING, BUILD_MS_MAX)
 	for frame in 8:
 		await process_frame
 	t.check("the next park loads during combat without placing its scenery in the fight", rows != null
@@ -118,11 +117,12 @@ func _run() -> void:
 	await process_frame
 	BuildBudget.record(BuildBudget.FRAME_BUDGET_USEC)
 	var builders_before: int = int(BuildBudget.stats()["active_builders"])
+	var parts_before: int = ahead.get_child_count()
 	world._process(0.0)
 	t.check("stage 2's contraptions yield when the shared frame budget is spent",
 		not world.contraptions.has(2) and ahead.unbuilt()
 		and int(BuildBudget.stats()["active_builders"]) == builders_before
-		and ahead.get_child_count() == 0)
+		and ahead.get_child_count() == parts_before and ahead._unbuilt.size() == ahead.map.contraptions.size())
 	var calls := 0
 	while world._building.has(2) and calls < 100:
 		await process_frame
@@ -131,10 +131,7 @@ func _run() -> void:
 	t.check("stage 2's contraptions add a device a frame, then join the cache",
 		ahead != null and world.contraptions.get(2) == ahead and calls == ahead.map.contraptions.size() + 1, "%d frames" % calls)
 
-	for frame in BUILD_FRAMES_MAX:
-		if terrain.rows_ready(2):
-			break
-		await process_frame
+	await _until(func() -> bool: return terrain.rows_ready(2), BUILD_MS_MAX)
 	t.check("the loaded scenery joins the park when the gates open", terrain.rows_ready(2)
 		and rows.get_child_count() > 0 and rows == terrain.park_rows(2))
 
@@ -238,9 +235,8 @@ func _check_background_builds(parent: Node3D) -> void:
 	terrain.build(parent, true)
 	var first = terrain.park_ground(1)
 	var exposed: bool = first.terrain3d.visible
-	for frame in BUILD_FRAMES_MAX:
-		if first.is_ready():
-			break
+	var started_at := Time.get_ticks_msec()
+	while not first.is_ready() and Time.get_ticks_msec() - started_at < BUILD_MS_MAX:
 		exposed = exposed or first.terrain3d.visible
 		await process_frame
 	t.check("the menu shows the park only after attachment", not exposed and first.is_ready() and first.terrain3d.visible)
@@ -248,10 +244,7 @@ func _check_background_builds(parent: Node3D) -> void:
 		terrain.prepare(3)
 		var ahead = terrain.park_ground(3)
 		if phase != first.Phase.LOADING:
-			for frame in BUILD_FRAMES_MAX:
-				if ahead.phase == phase and ahead.has_active_workers():
-					break
-				await process_frame
+			await _until(func() -> bool: return ahead.phase == phase and ahead.has_active_workers(), BUILD_MS_MAX)
 		var started: bool = ahead.phase == phase and ahead.has_active_workers()
 		var slot: Node3D = ahead.terrain3d
 		terrain.use(1)
@@ -336,8 +329,12 @@ func _check_dressing_waits(flow: Flow, ctx: Context) -> void:
 
 
 # Waits as long as it takes: on a slow machine the runner's own limit ends a wait that never comes true, and that is red.
-func _until(done: Callable) -> bool:
+# With `limit_ms` it gives up after that time and says no.
+func _until(done: Callable, limit_ms := 0) -> bool:
+	var began := Time.get_ticks_msec()
 	while not done.call():
+		if limit_ms > 0 and Time.get_ticks_msec() - began >= limit_ms:
+			return false
 		await process_frame
 	return true
 
@@ -377,10 +374,7 @@ func _check_tick_builds(holder: Node3D) -> void:
 
 
 func _wait_ready(terrain, index: int) -> void:
-	var frames := 0
-	while not terrain.is_ready(index) and frames < BUILD_FRAMES_MAX:
-		await process_frame
-		frames += 1
+	await _until(func() -> bool: return terrain.is_ready(index), BUILD_MS_MAX)
 
 
 func _finish(holder: Node, events: Node, world: Node) -> void:
