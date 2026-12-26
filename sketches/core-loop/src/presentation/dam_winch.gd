@@ -9,6 +9,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const Glance := preload("res://src/presentation/dam_glance.gd")
+const Hose := preload("res://src/presentation/dam_hose.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
@@ -50,9 +51,8 @@ const KNOCK_HIGH := 8.5
 const CLANK_DB := 10.0
 # A ball that only just misses it sets it swinging this much of the way, and it rings, clearly weaker than from a blow.
 const BRUSHED := 0.4
-const HOSE_FLIES := 0.28
-const HOSE_STAYS := 0.2
-const HOSE_THICK := 3.2
+# Under the drum, inside its shell.
+const HOSE_FROM := Vector3(0.0, -3.9, 0.0)
 # Beside a ball that went by it swings to the ball, a little less than from a blow.
 const POINTS := 0.8
 const RING_DB := 0.0
@@ -194,10 +194,7 @@ var _swings := Vector3.BACK
 var _shove := 1.0
 var _snap := 0.0
 var _blinked := false
-var _hose: MeshInstance3D
-var _hose_to := Vector3.ZERO
-var _hose_age := 0.0
-var _hose_left := 0.0
+var _hose := Hose.new()
 var _quick := false
 var _knocked := KNOCK_S
 var _knock_way := Vector3.BACK
@@ -392,9 +389,7 @@ func build(w) -> void:
 	_mount(_hoist, Carriage, Vector3(0, 23, 0))
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.26, 0.26, 1.0)
-	_hose = _part(self, wire, Vector3.ZERO, _iron)
-	_hose.name = "SteamHose"
-	_hose.visible = false
+	add_child(_hose)
 	for side in [-1.0, 1.0]:
 		var spool := _mount(_hoist, CableDrum, Vector3(side * 5.0, 24, -2.8))
 		# The spools have the Warden's shape. Bare iron keeps anybody from aiming at them.
@@ -552,7 +547,7 @@ func pose(w, driver) -> void:
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
 	_glance.pose(get_physics_process_delta_time())
-	_pose_hose(w, get_physics_process_delta_time())
+	_hose.pose(_core.global_position + HOSE_FROM, get_physics_process_delta_time(), w.hp > 0.0)
 	var bursts: bool = c.jammed and not c.given
 	var spin := 15.0 if bursts else (6.0 if open else 0.7)
 	for drum in _drums:
@@ -849,20 +844,6 @@ func points(ball: Vector3) -> void:
 	_swings = -_away(Vector3(ball.x - at.x, 0.0, 0.0))
 
 
-# The steam is seen to come from the Warden: a hose flies out of the drum to the place, pulses, and is drawn in again
-# once it has blown.
-func _pose_hose(w, dt: float) -> void:
-	_hose_left = maxf(0.0, _hose_left - dt)
-	_hose_age += dt
-	_hose.visible = _hose_left > 0.0 and w.hp > 0.0
-	if not _hose.visible:
-		return
-	var from := _core.global_position
-	var out := smoothstep(0.0, HOSE_FLIES, _hose_age) * smoothstep(0.0, HOSE_STAYS, _hose_left)
-	var beat := 0.0 if MotionPrefs.reduced_motion else 0.35 * sin(_hose_age * 26.0)
-	_stretch(_hose, from, from.lerp(_hose_to, maxf(0.02, out)), HOSE_THICK + beat)
-
-
 # A hook on its way to the drum: the rope shows how far it gets.
 func throw_hook(at: Vector3, seconds: float) -> void:
 	_glance.hook(at, seconds)
@@ -870,9 +851,7 @@ func throw_hook(at: Vector3, seconds: float) -> void:
 
 # The vent under `at` blows in `seconds`.
 func whistle(at: Vector3, seconds: float) -> void:
-	_hose_to = at
-	_hose_age = 0.0
-	_hose_left = seconds + HOSE_STAYS
+	_hose.reach(at, seconds)
 	_play("anchor_clunk", _core.global_position, 0.7, CLANK_DB)
 	if is_instance_valid(Anchor.WorldSound.audio):
 		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0)
