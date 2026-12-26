@@ -6,6 +6,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Counter := preload("res://src/combat/counter.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -401,13 +402,11 @@ func _step_nitro_siphon(enemies: Array) -> int:
 			if enemy.global_position.distance_to(ball) <= rip_r + 12.0:
 				if enemy.has_method("pop_all_floats"):
 					ripped += enemy.pop_all_floats(false)
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
+				enemy.break_attack()
 		elif kind == "jolt_layer":
 			if enemy.get("field") != null and enemy.global_position.distance_to(ball) <= rip_r + 10.0:
+				enemy.break_attack()
 				enemy.field = null
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
 				ripped += 1
 		elif kind == "gap_net":
 			var nets = enemy.get("nets")
@@ -419,8 +418,8 @@ func _step_nitro_siphon(enemies: Array) -> int:
 							enemy.tear_net(net)
 							ripped += 1
 		elif kind == "netcaster":
-			if enemy.global_position.distance_to(ball) <= rip_r + 8.0 and enemy.has_method("cancel_attack"):
-				enemy.cancel_attack()
+			if enemy.phase != Counter.Phase.ROAM and enemy.global_position.distance_to(ball) <= rip_r + 8.0:
+				enemy.break_attack()
 				ripped += 1
 	return ripped
 
@@ -502,8 +501,8 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			slot_pos.y = float(combat.ground.height(slot_pos.x, slot_pos.z)) + hh
 		else:
 			slot_pos.y = enemy.global_position.y
-		if enemy.has_method("cancel_attack"):
-			enemy.cancel_attack()
+		if enemy is EnemyBase:
+			enemy.break_attack()
 		var id := enemy.get_instance_id()
 		if not _memo_frozen.has(id):
 			_memo_frozen[id] = {
