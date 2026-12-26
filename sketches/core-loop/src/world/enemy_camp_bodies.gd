@@ -69,7 +69,7 @@ const DEFAULT_SPEC := {
 	"shape": "generic_depot",
 	"color_body": Palette.VERDIGRIS,
 	"color_trim": Palette.RUST,
-	"color_accent": Palette.AMBER,
+	"color_accent": Palette.COPPER,
 	"remains_height": 1.4,
 }
 
@@ -200,7 +200,7 @@ const SPECS := {
 		"shape": "w2_burrower",
 		"color_body": Palette.SLATE,
 		"color_trim": Palette.RUST,
-		"color_accent": Palette.AMBER,
+		"color_accent": Palette.COPPER,
 		"remains_height": 1.78,
 	},
 	"prop_crew": {
@@ -218,7 +218,7 @@ const SPECS := {
 		"shape": "w2_prop_crew",
 		"color_body": Palette.RUST,
 		"color_trim": Palette.CHARCOAL,
-		"color_accent": Palette.AMBER,
+		"color_accent": Palette.COPPER,
 		"remains_height": 2.78,
 	},
 	"drill_crew": {
@@ -273,7 +273,7 @@ const SPECS := {
 		"shape": "w2_lamp_swarm",
 		"color_body": Palette.CHARCOAL,
 		"color_trim": Palette.COPPER,
-		"color_accent": Palette.AMBER,
+		"color_accent": Palette.COPPER,
 		"remains_height": 0.86,
 	},
 	# World 3 — five Highdraft GLB pairs

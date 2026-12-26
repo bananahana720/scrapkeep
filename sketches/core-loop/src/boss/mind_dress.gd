@@ -429,7 +429,7 @@ func _build_phase_assemblies() -> void:
 	var vane_mat := Palette.solid(Palette.CHARCOAL.lightened(0.10))
 	vane_mat.roughness = 0.48
 	vane_mat.metallic = 0.52
-	_crown_conduit_mat = Palette.solid(Palette.AMBER, 0.85, false)
+	_crown_conduit_mat = Palette.solid(Palette.BRASS, 0.85, false)
 	var crown := base.find_child("CrownFrame", true, false) as Node3D if base != null else null
 	if crown != null:
 		_crown_halo = Node3D.new()
@@ -597,13 +597,13 @@ func _step_phase_visuals(delta: float) -> void:
 		if is_instance_valid(blade):
 			blade.rotation.y = iris_rad
 	if _crown_conduit_mat != null:
-		var col := Palette.ANCIENT if _open else Color("82d9ff").lerp(Palette.AMBER, 0.16 * idx + 0.5 * focus)
+		var col := Palette.ANCIENT if _open else Color("82d9ff").lerp(Palette.BRASS, 0.16 * idx + 0.5 * focus)
 		var e := FlashGuard.spike(2.0, 2.8) if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else FlashGuard.spike(2.0, 2.9)))
 		_crown_conduit_mat.albedo_color = col
 		_crown_conduit_mat.emission = col
 		_crown_conduit_mat.emission_energy_multiplier = FlashGuard.spike(e, e * (1.0 + amp * wave)) * _life
 	if _iris_core_mat != null:
-		var icol := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.30 * float(idx))
+		var icol := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.BRASS, 0.30 * float(idx))
 		var ie := FlashGuard.spike(2.0, 3.2) if _open else (1.0 + 0.75 * float(idx) if idx < 2 else FlashGuard.spike(1.5, 1.0 + 0.75 * float(idx)))
 		_iris_core_mat.albedo_color = icol
 		_iris_core_mat.emission = icol

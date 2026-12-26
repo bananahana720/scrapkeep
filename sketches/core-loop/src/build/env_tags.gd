@@ -49,7 +49,7 @@ const VISUAL_GRAMMAR := {
 		"word": "Hot slag flame",
 	},
 	TAG_SLAG_COATED: {
-		"color": Palette.AMBER,
+		"color": Palette.RUST,
 		"shape": "hex_puddle",
 		"sound": "slag_bubble",
 		"word": "Conductive slag",

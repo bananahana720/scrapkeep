@@ -116,7 +116,6 @@ const NEAR_AMBER_USES := {
 	"res://src/combat/cable_crew.gd": {"count": 1, "why": "a spark"},
 	"res://src/combat/chaser.gd": {"count": 1, "why": "its accent paint"},
 	"res://src/combat/drill_crew.gd": {"count": 2, "why": "paint of its cutters"},
-	"res://src/combat/enemy.gd": {"count": 1, "why": "the light in a machine's body, no sign"},
 	"res://src/combat/kite_drone.gd": {"count": 1, "why": "its beacon"},
 	"res://src/combat/splitter.gd": {"count": 2, "why": "the seams and scutes of its hatch"},
 	"res://src/combat/splitter_pod.gd": {"count": 1, "why": "the rings on its body"},
@@ -148,10 +147,8 @@ const AMBER_USES := {
 	"hits": {
 		"why": "The marks of the player's own blows, tools and part effects. Open: they are the player's, so teal; stills first.",
 		"files": {
-			"res://src/build/accretion.gd": 2,
 			"res://src/build/build.gd": 3,
 			"res://src/build/consumables.gd": 3,
-			"res://src/build/env_tags.gd": 1,
 			"res://src/build/item_effects.gd": 3,
 			"res://src/build/parts.gd": 5,
 			"res://src/build/synergies.gd": 4,
@@ -169,7 +166,6 @@ const AMBER_USES := {
 			"res://src/combat/rivet_turns.gd": 1,
 			"res://src/combat/tally_kit.gd": 11,
 			"res://src/combat/threat_grammar.gd": 1,
-			"res://src/combat/warden_kit.gd": 1,
 			"res://src/combat/wear_trail.gd": 1,
 			"res://src/core/ability_state.gd": 1,
 			"res://src/core/class_def.gd": 1,
@@ -208,8 +204,21 @@ const AMBER_USES := {
 			"res://src/world/victory_lap.gd": 5,
 		},
 	},
+	"names": {
+		"why": "The inner name of a state, not a colour: the plate that would break now is drawn in the live colour.",
+		"files": {
+			"res://src/combat/enemy.gd": 5,
+		},
+	},
+	"light": {
+		"why": "Warm light from below, in a hall. Nobody takes it for a goal.",
+		"files": {
+			"res://src/boss/mind_below.gd": 1,
+			"res://src/boss/mind_room.gd": 1,
+		},
+	},
 	"foes": {
-		"why": "Lamps and paint on enemies and bosses. Open: to be sorted from pictures.",
+		"why": "Brindle's lamps and paint. Open: they wait for the next version of that fight.",
 		"files": {
 			"res://src/boss/arena.gd": 2,
 			"res://src/boss/boss.gd": 4,
@@ -217,20 +226,8 @@ const AMBER_USES := {
 			"res://src/boss/crane_boom.gd": 2,
 			"res://src/boss/crane_drive.gd": 6,
 			"res://src/boss/crane_field.gd": 1,
-			"res://src/boss/mind_below.gd": 1,
-			"res://src/boss/mind_dress.gd": 3,
-			"res://src/boss/mind_room.gd": 1,
 			"res://src/boss/requisition.gd": 10,
-			"res://src/combat/creature_forge.gd": 3,
-			"res://src/combat/creature_rig.gd": 1,
-			"res://src/combat/enemy.gd": 12,
-			"res://src/combat/island_moorings.gd": 1,
-			"res://src/combat/kite_drone.gd": 1,
-			"res://src/combat/nemesis.gd": 1,
-			"res://src/combat/pit_hoist_look.gd": 1,
 			"res://src/presentation/brindle_fall.gd": 1,
-			"res://src/presentation/craft/enemy_boss_craft.gd": 2,
-			"res://src/world/enemy_camp_bodies.gd": 4,
 		},
 	},
 	"paint": {

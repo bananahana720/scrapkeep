@@ -51,7 +51,7 @@ func fit_variant(hero: Node3D) -> void:
 	crown.name = "VariantCrown"
 	hero.add_child(crown)
 	crown.position = point_offset() - hero.position
-	var trim := Palette.solid(Palette.AMBER, 0.85)
+	var trim := Palette.solid(Palette.BRASS, 0.85)
 	match warden.variant:
 		"meltdown":
 			for side in [-1.0, 1.0]:

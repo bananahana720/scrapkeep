@@ -40,8 +40,8 @@ const ICE := Color("c8f0ff")
 const PART_GLB := "res://assets/models/item_parts/part_%s_tripo.glb"
 const TAG_COLORS := {
 	"frost": ICE, "arc": Palette.ARC, "kinetic": Palette.COPPER, "split": Palette.SAND,
-	"spiral": Palette.AMBER, "chain": Palette.ARC, "anchor": Palette.VERDIGRIS,
-	"speed": Palette.AMBER, "mass": Palette.RUST,
+	"spiral": Palette.SAND, "chain": Palette.ARC, "anchor": Palette.VERDIGRIS,
+	"speed": Palette.ARC, "mass": Palette.RUST,
 }
 
 var _chunks: Array[MeshInstance3D] = []

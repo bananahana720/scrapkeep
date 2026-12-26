@@ -128,7 +128,7 @@ func _build_tool() -> void:
 		batch.instance_count = 4
 		_tails = Forge.Assembly.new(batch)
 		_tails.name = "SailTails"
-		_tails.material_override = Palette.solid(Palette.AMBER, 0.0, false)
+		_tails.material_override = Palette.solid(Palette.COPPER, 0.0, false)
 		_tails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_visual_parent().add_child(_tails)
 		_pose()

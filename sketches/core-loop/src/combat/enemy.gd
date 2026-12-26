@@ -4348,20 +4348,20 @@ static func _status_mat(key: String) -> StandardMaterial3D:
 			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		"slag_seams":
 			mat = StandardMaterial3D.new()
-			mat.albedo_color = Palette.HAZARD.lerp(Palette.AMBER, 0.30)
+			mat.albedo_color = Palette.HAZARD.lerp(Palette.COPPER, 0.30)
 			mat.roughness = 0.28
 			mat.emission_enabled = true
-			mat.emission = Palette.HAZARD.lerp(Palette.AMBER, 0.45)
+			mat.emission = Palette.HAZARD.lerp(Palette.COPPER, 0.45)
 			mat.emission_energy_multiplier = FlashGuard.emit(2.0)
 		"target_chevron":
-			mat = Palette.unshaded(Palette.SODIUM.lerp(Palette.AMBER, 0.35))
+			mat = Palette.unshaded(Palette.STEEL_QUIET)
 		"heat_wisp":
 			mat = StandardMaterial3D.new()
-			mat.albedo_color = Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.42)
+			mat.albedo_color = Color(Palette.RUST, 0.42)
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.emission_enabled = true
-			mat.emission = Palette.AMBER
+			mat.emission = Palette.RUST
 			mat.emission_energy_multiplier = 0.9
 		"stagger_fracture":
 			mat = Palette.unshaded(EventKinds.state_color("will_break"))

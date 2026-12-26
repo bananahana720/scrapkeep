@@ -43,7 +43,7 @@ func _init(parent: Node3D, fitting: Dictionary, chassis: Node3D, half_height: fl
 		_pair = Forge.cluster(parent, fitting.style, 2, fitting.get("light", Paint.ICE))
 		_bank = fitting.get("bank", 0.0)
 		if _bank > 0.0:
-			var yoke := Forge.cluster(_pair, "FlightYoke", 1, Paint.AMBER)
+			var yoke := Forge.cluster(_pair, "FlightYoke", 1, Paint.COPPER)
 			yoke.place(0, Transform3D(Basis.from_scale(Vector3.ONE * _size), Vector3(0.0, _hinge.y, _hinge.z)))
 	reset()
 
