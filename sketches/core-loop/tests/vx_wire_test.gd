@@ -133,6 +133,10 @@ func _run() -> void:
 	_t.check("a prompt, a bubble and a Label3D can show before the switch", prompt.is_visible_in_tree() and bubble.is_visible_in_tree() and label.is_visible_in_tree())
 	_game.presentation.hide_ui()
 	await _frames(10)
+	var player_words: Node3D = _game.presentation.player_fx.root.get_node_or_null("Words")
+	var machine_words: Node3D = _game.presentation.machine_fx.root.get_node_or_null("Words")
+	_t.check("word roots stay hidden after hide_ui",
+		player_words != null and not player_words.visible and machine_words != null and not machine_words.visible)
 	var shown := _visible_ui()
 	_t.check("after hide_ui no Label, bubble or Control is visible", shown.is_empty(), ", ".join(shown))
 	_game.free()

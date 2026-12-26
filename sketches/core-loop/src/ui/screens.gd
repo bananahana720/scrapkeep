@@ -27,6 +27,7 @@ const RADIO_PAGE_PATH := "res://src/ui/radio_page.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
+const EndingPrep := preload("res://src/ui/ending_prep.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
@@ -175,6 +176,7 @@ var _ending_title: Label
 var _ending_body: Label
 var _ending_left := 0.0
 var ending_sequence
+var _ending_prep: EndingPrep
 var _guard := 0.0
 var _tween: Tween
 var _stamp_tween: Tween
@@ -310,6 +312,9 @@ func setup(game_ref) -> void:
 	_latch_cue = CreditsHint.new()
 	_latch_cue.visible = false
 	add_child(_latch_cue)
+	_ending_prep = EndingPrep.new()
+	add_child(_ending_prep)
+	_ending_prep.setup(game)
 	game.events.flow_changed.connect(_on_flow_changed)
 	game.events.run_started.connect(func(_class_id):
 		_victory_boss = {}
@@ -1628,6 +1633,15 @@ func _ending_sequence_script() -> Script:
 	return script
 
 
+# The one the last fight set out, or a new one. Either way it is the last thing on the page.
+func _open_sequence(script: Script) -> void:
+	ending_sequence = _ending_prep.take_sequence()
+	if ending_sequence == null:
+		ending_sequence = script.new()
+		add_child(ending_sequence)
+	move_child(ending_sequence, -1)
+
+
 # What the supper shows of the run in hand: who ran, and who they got home.
 func supper_company() -> Dictionary:
 	var script := _ending_sequence_script()
@@ -1647,8 +1661,7 @@ func start_ending_sequence(owed := {}) -> void:
 	if game.hud != null:
 		game.hud.hold_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = script.new()
-	add_child(ending_sequence)
+	_open_sequence(script)
 	ending_sequence.finished.connect(_close_ending)
 	ending_sequence.start(game, owed.get("lap", game.flow.lap_stats), false, owed)
 
@@ -1678,8 +1691,7 @@ func start_ending_prelude() -> void:
 	if game.hud != null:
 		game.hud.hold_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = script.new()
-	add_child(ending_sequence)
+	_open_sequence(script)
 	ending_sequence.finished.connect(_close_prelude)
 	ending_sequence.start(game, {}, true)
 

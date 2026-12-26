@@ -124,6 +124,8 @@ var launch
 var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
+# The plan the rogue that is out now came from.
+var _rogue_met := {}
 var rogue: Node3D:
 	set(body):
 		if rogue == body:
@@ -188,6 +190,7 @@ const HAULERS := "haulers"
 const PIECES := "pieces"
 const CLOCKS := "clocks"
 const ROGUE := "rogue"
+const ROGUE_LOST := "rogue_lost"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
@@ -292,6 +295,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
+	ctx.given.keep(ROGUE_LOST, _rogue_lost)
 	ctx.given.keep(PICKS, owed_picks)
 	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
 		if depth < 0 and ctx.flow.in_stage():
@@ -645,6 +649,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	rogue = null
 	if ctx.given.taken(ROGUE):
 		rogue_plan = {}
+	var lost: Variant = ctx.given.kept(ROGUE_LOST)
+	if lost is Dictionary and lost.get("kept") is Dictionary and lost.get("site") == rogue_plan.get("site"):
+		rogue_plan["kept"] = lost.kept
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -1515,8 +1522,11 @@ func _physics_process(delta: float) -> void:
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
-	if rogue != null and ctx.flow != null and ctx.flow.big_fight_on():
-		rogue.break_off()
+	if rogue != null:
+		var turns: bool = rogue.go_home() if _warden_is_next(_rogue_met.get("place", {}), ball) \
+			else RogueDirector.wakes(_rogue_met, ball) and rogue.fight_on()
+		if turns:
+			rogue_changed.emit()
 	_watch_layer(delta, ball)
 	if flood.visible:
 		flood.render()
@@ -1705,10 +1715,11 @@ func _spawn_miniboss(at: Vector2) -> void:
 
 
 func _watch_rogue(ball: Vector3) -> void:
-	if not RogueDirector.wakes(rogue_plan, ball):
+	if not RogueDirector.wakes(rogue_plan, ball) or _warden_is_next(rogue_plan.get("place", {}), ball):
 		return
 	var plan: Dictionary = rogue_plan
 	rogue_plan = {}
+	_rogue_met = plan
 	if ctx.calm or not ctx.can_spawn():
 		return
 	var rect: Rect2 = terrain.map().play_rect
@@ -1722,15 +1733,47 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.take_place(plan.get("place", {}))
 		rogue.keep_beside(activities.beside_rides)
 		rogue.fit_site(float(plan.radius_m))
+		rogue.take_up(plan.get("kept", {}))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
+		if rogue.has_signal("beaten_off"):
+			rogue.beaten_off.connect(_on_rogue_beaten_off, CONNECT_ONE_SHOT)
 		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
 
 
+# In a big fight, or with a Warden waking next, no other machine fights the ball. A place may set its own line.
+func _warden_is_next(place: Dictionary, ball: Vector3) -> bool:
+	if ctx.flow == null:
+		return false
+	return ctx.flow.big_fight_on() or (RogueDirector.ends(place, ball) if place.has("ends_past_z") else ctx.flow.on_warden_ground(ball))
+
+
+# What the roaming rogue has lost so far, for a run that is continued later; null while this park is not built.
+func _rogue_lost() -> Variant:
+	if events == null:
+		return null
+	if is_instance_valid(rogue) and not rogue.is_dead():
+		return {"site": _rogue_met.get("site", ""), "kept": rogue.keeps()}
+	return {"site": rogue_plan.site, "kept": rogue_plan.kept} if rogue_plan.has("kept") else {}
+
+
+# It flees, and what fell off it lies there to be rolled over.
+func _on_rogue_beaten_off(at: Vector3, scrap: int) -> void:
+	ctx.given.take(ROGUE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _stage_seed ^ 0x0ff
+	if is_instance_valid(ctx.build):
+		ctx.build.scrap.drop(terrain.loot_point(at, ctx.player.ball_position()), scrap, rng, true)
+	ctx.events.world_fact.emit("rogue_beaten_off", at)
+
+
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
-	RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+	if wound != "":
+		RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
 	if rogue == body:
+		if body.sent_home:
+			rogue_plan = _rogue_met.merged({"kept": body.keeps()}, true)
 		rogue = null
 
 
@@ -1880,10 +1923,10 @@ func director_held(dismiss_left := false) -> int:
 		if activities.keeps(enemy):
 			continue
 		total += 1
-		if limited:
-			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
 		var named := String(kind) if kind != null else ""
+		if limited:
+			_tell_yard(enemy, named, spot, ball)
 		if Director.holds(named, spot, ball):
 			held += 1
 			if director.is_large(named):
@@ -1892,11 +1935,11 @@ func director_held(dismiss_left := false) -> int:
 	return Director.held_count(held, total, director.total_cap())
 
 
-func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
+func _tell_yard(enemy: Node3D, kind: String, spot: Vector2, ball: Vector2) -> void:
 	if enemy.has_method("is_dead") and enemy.is_dead():
 		return
 	var seq := int(enemy.get_meta("pack_seq", -1))
-	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(String(enemy.get("kind")), spot, ball):
+	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(kind, spot, ball):
 		director.yard_packs.append(seq)
 	if spot.distance_to(ball) > Director.STRIKE_M:
 		return
