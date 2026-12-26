@@ -17,8 +17,10 @@ extends SceneTree
 # (k) what the run and the trough draw builds, the slabs in the shared rock slot;
 # (l) on the real stage no moving piece wears a finish whose pattern is fixed in the world;
 # (m) the number plates show their paint and lie on the slabs' faces, so a fallen slab carries nothing in the air.
-# (n) no leg of the first trough stands where the ball lands beside it, and the legs next to that place still stand.
+# (n) no leg of the first trough stands where the ball lands beside it, and the legs next to that place still stand;
+#     its grapple towers all stand down in the yard, none in the landing's way and none on the mesa the ball falls from.
 # PLANT --plant-legs -> [(n) no leg stands where the ball lands]: the pair is left out 36 m further along instead
+# PLANT --plant-tower -> [(n) every tower stands in the yard]: the field reaches back to the mesa
 # PLANT --plant-stop -> [(b) no slab comes into the ride], [(e) and keeps its speed, from 24 on lane 0]: a slab stands in the trough and the ball runs into it
 # PLANT --plant-late -> [(c) all lie inside 9 s at 60 Hz, wedge hit at 14]: the run takes longer than 9 s
 # PLANT --plant-short -> [(d) its road ends on the ledge]: the last slab falls short of it
@@ -28,6 +30,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const Trough := preload("res://src/world/trough.gd")
 const DominoFall := preload("res://src/world/domino_fall.gd")
@@ -43,6 +46,7 @@ const PARK := "res://src/world/park/park_flume.json"
 const ALL_DOWN_S := 9.0
 const LANDING_LONG_M := 10.0
 const LANDING_HIGH_M := 3.0
+const LANDING_ROOM_M := 24.0
 const LANES := [-3.0, 0.0, 3.0]
 const SPEEDS := [14.0, 24.0]
 const EYE_UP_M := 4.0
@@ -205,6 +209,17 @@ func _landing() -> void:
 	t.check("(n) no leg stands where the ball lands", near[-1] == INF and near[1] == INF, str(near))
 	t.check("(n) the legs beside it still stand", beside < INF, "%.1f m along" % beside)
 	chute.free()
+	var rows: Array = park.park_rows.duplicate(true)
+	var field := rows.find_custom(func(r: Dictionary) -> bool: return r.id == "weir_trestles")
+	if T.plant_active("--plant-tower"):
+		rows[field].at = [-340.3, -549.9]
+		rows[field].size[0] = 140
+	var foot: Vector3 = line.at(open_d) + line.side(open_d) * LANDING_ROOM_M * 0.5
+	var land := float(ground.call(foot.x, foot.z))
+	var towers: PackedVector2Array = ParkRecipes.field_posts(rows, ParkRecipes.clear_zones(park))[field]
+	var wrong := Array(towers).filter(func(at: Vector2) -> bool:
+		return absf(float(ground.call(at.x, at.y)) - land) > LANDING_HIGH_M or at.distance_to(Vector2(foot.x, foot.z)) < LANDING_ROOM_M)
+	t.check("(n) every tower stands in the yard", towers.size() > 0 and wrong.is_empty(), "%d towers, wrong %s" % [towers.size(), wrong])
 	_ran.append("_landing")
 
 
