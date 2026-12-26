@@ -6,6 +6,7 @@ extends SceneTree
 # own or an inherited preload alias, its hex, or its name as a row string) and fails one that
 # sits in a forbidden domain without a KNOWN row. A KNOWN row whose file no longer uses its
 # colour fails too, so a fixed overload deletes its row and the count printed here falls.
+# Amber is the goal's alone, in every script: AMBER_USES names each one that draws it and how often.
 
 const Meanings := preload("res://src/core/colour_meanings.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -21,11 +22,13 @@ var _palette: Dictionary = (Palette as GDScript).get_script_constant_map()
 var _extends := {}
 var _alias_re := RegEx.new()
 var _extends_re := RegEx.new()
+var _amber_re := RegEx.new()
 
 
 func _initialize() -> void:
 	_alias_re.compile("const\\s+(\\w+)\\s*:?=\\s*preload\\(\"" + PALETTE_PATH + "\"\\)")
 	_extends_re.compile("(?m)^extends\\s+\"(res://[^\"]+)\"")
+	_amber_re.compile("\\.AMBER\\b|\"AMBER\"|\"amber\"|\\.ACCENT\\b|(?i:%s)|\\.of\\(\"goal\"" % Palette.AMBER.to_html(false))
 	var scripts := _scripts(ROOT)
 	for path in scripts:
 		var m := _extends_re.search(FileAccess.get_file_as_string(path))
@@ -36,6 +39,7 @@ func _initialize() -> void:
 	var domains := _domains(scripts)
 	_scan(scripts, domains)
 	_known()
+	_amber(scripts)
 	quit(_t.verdict())
 
 
@@ -64,6 +68,8 @@ func _meanings() -> void:
 	_t.eq("ancient is ANCIENT", Meanings.of("ancient"), Palette.ANCIENT)
 	_t.eq("loss is RUST", Meanings.of("loss"), Palette.RUST)
 	_t.eq("boss is BRASS", Meanings.of("boss"), Palette.BRASS)
+	_t.eq("the goal is AMBER", Meanings.of("goal"), Palette.AMBER)
+	_t.eq("the relic rung is RELIC, the goal's no more", Meanings.rung("relic"), Palette.RELIC)
 	_t.eq("the rare rung is COBALT", Meanings.rung("rare"), Palette.COBALT)
 	var rivet := ClassDef.new()
 	rivet.color = Color("b77843")
@@ -121,6 +127,44 @@ func _known() -> void:
 		if exists:
 			_t.check("known row %s still draws %s" % [row.path, row.colour], row.colour in _colours_in(row.path, [row.colour]),
 				"fixed: delete its KNOWN row in colour_meanings.gd")
+
+
+func _amber(scripts: Array) -> void:
+	var drawn := {}
+	for path in scripts:
+		if path == HOME or path == PALETTE_PATH:
+			continue
+		var n := _amber_uses(FileAccess.get_file_as_string(path))
+		if n > 0:
+			drawn[path] = n
+	var written := {}
+	for group in Meanings.AMBER_USES:
+		_t.check("amber group %s has a reason" % group, String(Meanings.AMBER_USES[group].why) != "")
+		var files: Dictionary = Meanings.AMBER_USES[group].files
+		for path in files:
+			_t.check("%s stands in one amber group" % path, not written.has(path), group)
+			written[path] = files[path]
+	_t.eq("every amber in the game is written down in AMBER_USES", _amber_faults(drawn, written), [])
+	_t.eq("planted: a new amber, one more, one less and one gone are named",
+		_amber_faults({"a": 1, "b": 3, "c": 1}, {"b": 2, "c": 2, "d": 1}),
+		["a draws amber 1 times, 0 written down", "b draws amber 3 times, 2 written down", "c draws amber 1 times, 2 written down", "d draws amber 0 times, 1 written down"])
+	_t.eq("planted: amber is seen by its name, its role, its hex, its meaning and the menus' accent",
+		_amber_uses("Palette.AMBER\nrole_color(\"amber\")\nColor(\"E5A044\")\nMeanings.of(\"goal\")\nUiTokens.ACCENT\n# Palette.AMBER\n\"colour\": \"AMBER\""), 6)
+
+
+func _amber_faults(drawn: Dictionary, written: Dictionary) -> Array:
+	var out := []
+	var paths := drawn.keys()
+	paths.append_array(written.keys().filter(func(path): return not drawn.has(path)))
+	paths.sort()
+	for path in paths:
+		if drawn.get(path, 0) != written.get(path, 0):
+			out.append("%s draws amber %d times, %d written down" % [path, drawn.get(path, 0), written.get(path, 0)])
+	return out
+
+
+func _amber_uses(text: String) -> int:
+	return _amber_re.search_all(_code(text)).size()
 
 
 func _colours_in(path: String, colours: Array) -> Array:
