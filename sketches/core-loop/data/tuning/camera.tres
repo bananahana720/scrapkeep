@@ -1,0 +1,41 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/movement/camera_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+rest_arm = 7.5
+roll_arm = 8.1
+fast_arm = 10.5
+roll_lift = 0.09
+zoom_rate = 4.0
+follow_slow = 6.0
+follow_fast = 15.0
+roll_follow = 13.5
+look_ahead_m = 1.65
+look_ahead_from = 6.0
+look_ahead_full = 36.0
+look_ahead_rate = 4.5
+roll_lead_m = 2.1
+roll_lead_rate = 7.0
+turn_lead_m = 0.96
+exit_lead_m = 2.22
+exit_look_s = 0.89
+exit_approach_s = 0.28
+exit_release_s = 0.58
+look_hold_s = 0.65
+fov_rest = 65.0
+fov_fast = 85.0
+fov_breathe = 3.0
+fov_cap = 88.0
+fov_punch_most = 20.0
+surge_gain = 0.08
+surge_rate = 5.5
+kick_most = 0.76
+kick_speed = 4.5
+roll_rate = 11.5
+air_roll_rate = 3.0
+shoulder_arm = 4.2
+shoulder_side = 1.5
+shoulder_up = 0.7
+shoulder_rate = 12.0

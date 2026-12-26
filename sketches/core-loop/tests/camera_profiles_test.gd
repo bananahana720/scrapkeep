@@ -215,7 +215,7 @@ func _fov_cap() -> void:
 	for i in 120:
 		cam._process(DT)
 		worst = maxf(worst, cam.cam.fov)
-	_t.check("C3-1 top speed with the largest punch stays at or under 88", worst <= ChaseCamera.FOV_CAP, "peak %.3f" % worst)
+	_t.check("C3-1 top speed with the largest punch stays at or under 88", worst <= ChaseCamera.CameraTuning.live().fov_cap, "peak %.3f" % worst)
 	_t.check("C3-1 the cap is reached, so the clamp is what holds it", worst >= 87.9, "peak %.3f" % worst)
 	cam.free()
 

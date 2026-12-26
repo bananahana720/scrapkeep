@@ -27,39 +27,11 @@ const ROOM_WIDE_RATE := 25.0
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
 const AIM_ASSIST_SLOW := 0.8
-const SHOULDER_ARM := 4.2
-const SHOULDER_SIDE := 1.5
-const SHOULDER_UP := 0.7
-const SHOULDER_RATE := 12.0
-const KICK_RETURN := 14.0
-# The hardest single blow moves the lens this far, and many kicks together move it no farther.
-const KICK_MOST := 0.76
-const KICK_SPEED := 4.5
-const MAX_PUNCH := 20.0
-const FOV_CAP := 88.0
-const FOV_REST := 65.0
-const FOV_FAST := 85.0
-const FOV_BREATHE_MAX := 3.0
-const LOOK_AHEAD_MAX_M := 1.65
-const LOOK_AHEAD_SPEED_START := 6.0
-const LOOK_AHEAD_SPEED_FULL := 36.0
-const LOOK_AHEAD_RATE := 4.5
-const REST_ARM := 7.5
-const ROLL_ARM := 8.1
-const ROLL_LIFT := 0.09
-const ROLL_LEAD_M := 2.1
-const ROLL_LEAD_RATE := 7.0
-const TURN_LEAD_M := 0.96
-const EXIT_LEAD_M := 2.22
-const EXIT_LOOK_S := 0.89
-const EXIT_APPROACH_S := 0.28
-const EXIT_RELEASE_S := 0.58
-const LOOK_HOLD := 0.65
-const ROLL_FOLLOW_GAIN := 13.5
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
 const PROFILE_EASE := 5.0
@@ -236,6 +208,8 @@ class ChaseView extends Camera3D:
 
 var target
 var tuning
+# The feel values. Every camera reads the same copy, so a change counts from the next picture on.
+var values: CameraTuning = CameraTuning.live()
 var yaw := PI
 var pitch := -0.30
 var stick_sensitivity := STICK_YAW
@@ -265,8 +239,8 @@ var _punch := 0.0
 var _punch_decay := 0.0
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
-var _base_fov := FOV_REST
-var _sight_fov := FOV_REST
+var _base_fov := values.fov_rest
+var _sight_fov := values.fov_rest
 var _surge_fov := 0.0
 var _locked := false
 var _boss_reach := false
@@ -415,7 +389,7 @@ func look(relative: Vector2) -> void:
 
 func _turn(angle: Vector2) -> void:
 	if angle != Vector2.ZERO:
-		_look_hold = LOOK_HOLD
+		_look_hold = values.look_hold_s
 	yaw -= angle.x
 	pitch = clampf(pitch - angle.y, -PI * 0.5, PI * 0.5)
 
@@ -776,15 +750,15 @@ func shake_amplitude() -> float:
 
 
 func punch_fov(amount: float, time: float) -> void:
-	_punch = clampf(_punch + amount * _comfort_scale(), -MAX_PUNCH, MAX_PUNCH)
+	_punch = clampf(_punch + amount * _comfort_scale(), -values.fov_punch_most, values.fov_punch_most)
 	_punch_decay = absf(_punch) / maxf(0.01, time)
 
 
 func kick(direction: Vector3, amount: float) -> void:
 	var impulse := direction.normalized() * amount * _comfort_scale() if direction.length_squared() > 0.0001 else Vector3.ZERO
-	_kick = _kicks_together(_kick, impulse, KICK_MOST)
+	_kick = _kicks_together(_kick, impulse, values.kick_most)
 	if float(FEEL_PRESETS[feel_mode]["kick_spring"]) > 0.0:
-		_kick_vel = _kicks_together(_kick_vel, impulse * KICK_SPEED, KICK_MOST * KICK_SPEED)
+		_kick_vel = _kicks_together(_kick_vel, impulse * values.kick_speed, values.kick_most * values.kick_speed)
 
 
 # Two kicks at once. The stronger one is felt whole, and the weaker adds only what is left up to `most`.
@@ -822,7 +796,7 @@ func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
 	if not is_inside_tree() or room() != null or travel.dot(-yaw_basis().z) < 6.0:
 		return 0.0
 	var heading := travel.normalized()
-	var reach := minf(travel.length() * EXIT_LOOK_S, 14.2)
+	var reach := minf(travel.length() * values.exit_look_s, 14.2)
 	_wall_ray.from = ball
 	_wall_ray.to = ball + heading * reach
 	var face := get_world_3d().direct_space_state.intersect_ray(_wall_ray)
@@ -840,12 +814,12 @@ func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
 func _follow_sight(delta: float, ball: Vector3, velocity: Vector3, shoulder: Vector3, fraction: float) -> void:
 	var speed := velocity.length()
 	var lead := Vector3.ZERO
-	if speed > LOOK_AHEAD_SPEED_START:
-		var share := clampf((speed - LOOK_AHEAD_SPEED_START) / (LOOK_AHEAD_SPEED_FULL - LOOK_AHEAD_SPEED_START), 0.0, 1.0)
-		lead = (velocity / speed) * (LOOK_AHEAD_MAX_M * smoothstep(0.0, 1.0, share) * (1.0 - shoulder_blend))
-	_sight_lead = _sight_lead.lerp(lead, 1.0 - exp(-LOOK_AHEAD_RATE * delta))
+	if speed > values.look_ahead_from:
+		var share := clampf((speed - values.look_ahead_from) / (values.look_ahead_full - values.look_ahead_from), 0.0, 1.0)
+		lead = (velocity / speed) * (values.look_ahead_m * smoothstep(0.0, 1.0, share) * (1.0 - shoulder_blend))
+	_sight_lead = _sight_lead.lerp(lead, 1.0 - exp(-values.look_ahead_rate * delta))
 	var anchor := _inside(ball + Vector3.UP * 0.8 + _sight_lead + shoulder * shoulder_blend)
-	var follow := 1.0 - exp(-lerpf(6.0, 15.0, fraction) * delta)
+	var follow := 1.0 - exp(-lerpf(values.follow_slow, values.follow_fast, fraction) * delta)
 	_sight.global_position = _sight.global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	_sight.rotation = Vector3(0.0, yaw, 0.0)
 
@@ -856,7 +830,7 @@ func _place_arm(rig: ChaseArm, length_m: float, bias: float, ease: float, profil
 	var tight := _tight_target(pivot, pitch + rig.bias)
 	rig.tight = tight if tight < rig.tight else lerpf(rig.tight, tight, profile_ease)
 	var lift := maxf(-TIGHT_LIFT * rig.tight, MAX_ARM_PITCH - (pitch + rig.bias))
-	rig.spring_length = lerpf(rig.spring_length, lerpf(length_m, SHOULDER_ARM, shoulder_blend), maxf(ease, shoulder_blend * 0.25))
+	rig.spring_length = lerpf(rig.spring_length, lerpf(length_m, values.shoulder_arm, shoulder_blend), maxf(ease, shoulder_blend * 0.25))
 	var angle := minf(pitch + rig.bias + lift, -MAX_ARM_PITCH)
 	var contact := _boss_contact_lift(pivot, angle, rig.spring_length, _contact_subject)
 	rig.lift = lerpf(rig.lift, contact, 1.0 - exp(-CONTACT_LIFT_RATE * delta))
@@ -880,23 +854,23 @@ func _process(delta: float) -> void:
 	_step_glance(minf(delta / maxf(Engine.time_scale, 0.01), GLANCE_STEP_CAP))
 	var velocity: Vector3 = target.state.velocity
 	var fraction := SpeedTier.fraction(velocity.length(), tuning.f("cruise"))
-	shoulder_blend = move_toward(shoulder_blend, clampf(shoulder_target, 0.0, 1.0), SHOULDER_RATE * delta)
+	shoulder_blend = move_toward(shoulder_blend, clampf(shoulder_target, 0.0, 1.0), values.shoulder_rate * delta)
 
 	var ball: Vector3 = target.shown_position()
 	var right := yaw_basis().x
-	var shoulder := right * SHOULDER_SIDE + Vector3.UP * SHOULDER_UP
+	var shoulder := right * values.shoulder_side + Vector3.UP * values.shoulder_up
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var flat_speed := flat_vel.length()
 	_follow_sight(delta, ball, flat_vel, shoulder, fraction)
 	var rolling := _roll_framing(flat_speed)
 	# At cruise, the pivot needs to catch the ball before it can lead the turn.
-	var follow_rate := lerpf(6.0, 15.0, fraction) + ROLL_FOLLOW_GAIN * rolling
+	var follow_rate := lerpf(values.follow_slow, values.follow_fast, fraction) + values.roll_follow * rolling
 	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
 	if not reduced_motion and not MotionPrefs.reduced_motion:
-		var lead := LOOK_AHEAD_MAX_M * smoothstep(LOOK_AHEAD_SPEED_START, LOOK_AHEAD_SPEED_FULL, flat_speed)
-		lead_target = flat_vel.normalized() * lerpf(lead, ROLL_LEAD_M, rolling) * (1.0 - shoulder_blend)
-	var lead_rate := lerpf(LOOK_AHEAD_RATE, ROLL_LEAD_RATE, rolling)
+		var lead := values.look_ahead_m * smoothstep(values.look_ahead_from, values.look_ahead_full, flat_speed)
+		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, rolling) * (1.0 - shoulder_blend)
+	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, rolling)
 	# Slide the pivot into the exit. Yaw also drives steering, so leave it to the player.
 	var automatic := rolling > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
 	_look_hold = maxf(0.0, _look_hold - delta)
@@ -911,24 +885,24 @@ func _process(delta: float) -> void:
 			if bank_side * turn > 0.0:
 				turn += bank_side * 0.27
 		var weight := rolling * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
-		lead_target += right * signf(turn) * TURN_LEAD_M * weight
+		lead_target += right * signf(turn) * values.turn_lead_m * weight
 		lead_rate += 8.0 * weight
 		if target.state.carving and target.state.grounded:
 			carve = signf(turn) * weight
 		var side := _bank_exit(ball, flat_vel, right)
 		# Begin the slide farther out and ease progressively into and out of the exit lead.
-		var exit_rate := 1.0 / (EXIT_APPROACH_S if absf(side) > absf(_exit_side) else EXIT_RELEASE_S)
+		var exit_rate := 1.0 / (values.exit_approach_s if absf(side) > absf(_exit_side) else values.exit_release_s)
 		_exit_side = move_toward(_exit_side, side, exit_rate * delta)
 		var exit_weight := absf(_exit_side) * rolling * _comfort_scale()
-		lead_target += right * (signf(_exit_side) * EXIT_LEAD_M - lead_target.dot(right)) * exit_weight
+		lead_target += right * (signf(_exit_side) * values.exit_lead_m - lead_target.dot(right)) * exit_weight
 		lead_rate += 1.2 * exit_weight
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
 	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right))
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
-	var ease := 1.0 - exp(-4.0 * delta)
-	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
+	var ease := 1.0 - exp(-values.zoom_rate * delta)
+	var speed_arm := lerpf(values.rest_arm, values.fast_arm, fraction)
 	var rows := active_profiles()
 	var bias_target := 0.0
 	var add_target := 0.0
@@ -947,33 +921,33 @@ func _process(delta: float) -> void:
 	cam.sight.rotation = Vector3(pitch - _sight_arm.rotation.x, 0.0, 0.0)
 	# Apply chase framing to the picture after resolving the sight line.
 	rotation = Vector3(0.0, yaw, 0.0)
-	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
+	speed_arm = lerpf(speed_arm, lerpf(values.rest_arm, values.roll_arm, fraction), rolling)
 	# Keep launch clearance snappy through the opening gate instead of lagging back.
 	speed_arm += 0.48 * load_gain
-	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
+	bias_target = lerpf(bias_target, -values.roll_lift, rolling)
 	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
 	var feel: Dictionary = FEEL_PRESETS[feel_mode]
-	var high_speed_breathe := FOV_BREATHE_MAX * smoothstep(0.35, 1.0, fraction)
-	_sight_fov = lerpf(_sight_fov, lerpf(FOV_REST, FOV_FAST + high_speed_breathe, fraction), ease)
-	var fast_fov := FOV_FAST + (float(feel["fov_fast_add"]) + high_speed_breathe) * _comfort_scale()
-	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, fast_fov, fraction), ease)
+	var high_speed_breathe := values.fov_breathe * smoothstep(0.35, 1.0, fraction)
+	_sight_fov = lerpf(_sight_fov, lerpf(values.fov_rest, values.fov_fast + high_speed_breathe, fraction), ease)
+	var fast_fov := values.fov_fast + (float(feel["fov_fast_add"]) + high_speed_breathe) * _comfort_scale()
+	_base_fov = lerpf(_base_fov, lerpf(values.fov_rest, fast_fov, fraction), ease)
 
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
 	var forward_accel := accel.dot(-yaw_basis().z)
-	var surge_target := clampf(forward_accel * 0.08, -1.2, 3.0) * rolling * _comfort_scale()
-	_surge_fov = lerpf(_surge_fov, surge_target, 1.0 - exp(-5.5 * delta))
+	var surge_target := clampf(forward_accel * values.surge_gain, -1.2, 3.0) * rolling * _comfort_scale()
+	_surge_fov = lerpf(_surge_fov, surge_target, 1.0 - exp(-values.surge_rate * delta))
 	var roll_cap := float(feel["roll_cap"])
 	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.88
-	var bank_rate := 11.5
+	var bank_rate: float = values.roll_rate
 	# Ignore shallow ripples and lean strongly into carves and canyon banks.
 	var bank_weight := rolling * _comfort_scale()
 	if target.state.grounded:
 		var slope: float = target.state.contact_normal.dot(right)
 		bank -= signf(slope) * pow(absf(slope), 0.62) * roll_cap * 0.99 * bank_weight
 	else:
-		bank_rate = lerpf(bank_rate, 3.0, bank_weight)
+		bank_rate = lerpf(bank_rate, values.air_roll_rate, bank_weight)
 	_roll = lerpf(_roll, clampf(bank, -roll_cap, roll_cap), 1.0 - exp(-bank_rate * delta))
 	_bank_kick = lerpf(_bank_kick, 0.0, 1.0 - exp(-float(feel["bank_return"]) * delta))
 
@@ -1002,8 +976,8 @@ func _process(delta: float) -> void:
 		cam.sight.global_position = _inside(cam.sight.global_position)
 	if room() == null:
 		_room_wide = lerpf(_room_wide, 0.0, ease)
-	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, FOV_CAP) + _room_wide
-	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
+	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, values.fov_cap) + _room_wide
+	cam.sight.fov = minf(_sight_fov + _fov_add, values.fov_cap)
 
 
 # Lift only the resolved camera position off ground/road slabs and occluding crests
@@ -1467,26 +1441,26 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var foot := float(floor_at.call(ball.x, ball.z))
 	# At speed the lens stands to one side of the view.
 	var turn := yaw_basis()
-	var back := turn.z * REST_ARM + turn.x * turn.x.dot(desired - ball)
+	var back := turn.z * values.rest_arm + turn.x * turn.x.dot(desired - ball)
 	var way := Vector2(back.x, back.z).normalized()
-	var high := float(floor_at.call(ball.x + way.x * REST_ARM, ball.z + way.y * REST_ARM)) - foot
+	var high := float(floor_at.call(ball.x + way.x * values.rest_arm, ball.z + way.y * values.rest_arm)) - foot
 	# The more the player looks up, the lower the lens stands and the less ground holds it.
 	var up := smoothstep(HUMP_LOOK.x, HUMP_LOOK.y, look)
 	var top := high
 	if up > 0.0:
 		for i in range(1, 4):
-			top = maxf(top, float(floor_at.call(ball.x + way.x * REST_ARM * 0.25 * i, ball.z + way.y * REST_ARM * 0.25 * i)) - foot)
+			top = maxf(top, float(floor_at.call(ball.x + way.x * values.rest_arm * 0.25 * i, ball.z + way.y * values.rest_arm * 0.25 * i)) - foot)
 	_humped = top > high + HUMP_OVER_M and look < (HUMP_MOST.y if held else HUMP_MOST.x)
 	if not _humped or foot + high <= desired.y - (DROP_KEEPS_M if _drop else 0.0):
 		top = high
 	var climbs := smoothstep(lerpf(DROP_LOW_M, HUMP_LOW_M, up), lerpf(DROP_FULL_M, HUMP_FULL_M, up), lerpf(high, top, up))
 	# Where the lens would come out over the ground again it does not go in, or what lies before the ball stayed open.
 	var flies := maxf(ball.y - foot - FLIES_M, 0.0) if _humped else 0.0
-	if climbs <= 0.0 or high - flies < DROP_LENS_M - REST_ARM * look - (DROP_KEEPS_M if _drop else 0.0):
+	if climbs <= 0.0 or high - flies < DROP_LENS_M - values.rest_arm * look - (DROP_KEEPS_M if _drop else 0.0):
 		return false
 	var last := foot
 	var most := 0.0
-	var gap := REST_ARM * 0.25
+	var gap := values.rest_arm * 0.25
 	for i in range(1, 5):
 		var here := float(floor_at.call(ball.x + way.x * gap * i, ball.z + way.y * gap * i))
 		most = maxf(most, (here - last) / gap)
