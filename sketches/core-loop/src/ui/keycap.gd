@@ -114,12 +114,15 @@ static func _draw_made(canvas: CanvasItem, rect: Rect2, key: String, alpha: floa
 
 
 static func _draw_dpad(canvas: CanvasItem, at: Vector2, lit: Vector2, color: Color, height: float) -> void:
-	var arm := height * 0.18
+	var arm := height * 0.24
 	var lit_arm := height * 0.32
 	var reach := height * 0.38
-	var dim := Color(color, 0.18)
+	# The whole cross is seen, and the arm to press stands out from it.
+	var dim := Color(color, 0.42 * color.a)
 	canvas.draw_rect(Rect2(at - Vector2(reach, arm * 0.5), Vector2(reach * 2.0, arm)), dim)
-	canvas.draw_rect(Rect2(at - Vector2(arm * 0.5, reach), Vector2(arm, reach * 2.0)), dim)
+	for side: float in [-1.0, 1.0]:
+		var middle := at + Vector2(0.0, side * (reach + arm * 0.5) * 0.5)
+		canvas.draw_rect(Rect2(middle - Vector2(arm, reach - arm * 0.5) * 0.5, Vector2(arm, reach - arm * 0.5)), dim)
 	var tip := at + lit * reach
 	var across := Vector2(lit.y, lit.x).abs()
 	canvas.draw_rect(Rect2(at.min(tip) - across * lit_arm * 0.5, lit.abs() * reach + across * lit_arm), color)
