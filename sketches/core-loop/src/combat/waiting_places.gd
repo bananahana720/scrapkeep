@@ -235,6 +235,7 @@ static func _ray(unit: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 
 
 # The whole crowd asks in one step, and one look a step is enough for all of them.
+# One deleted outright in the middle of a step keeps its place until the next; nothing in the game does that today.
 static func _lapse(frame: int) -> void:
 	if frame == _lapsed_in:
 		return
