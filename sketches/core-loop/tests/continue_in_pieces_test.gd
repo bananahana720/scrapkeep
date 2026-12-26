@@ -22,6 +22,7 @@ func _run() -> void:
 	await _c.start(1)
 	for stage in range(1, 7):
 		await _park(stage)
+	await _same_evening()
 	_c.close()
 	quit(_t.verdict())
 
@@ -70,6 +71,22 @@ func _continue_covered() -> Dictionary:
 	_c.close()
 	_c.boot()
 	await _c.frames(2)
+	return await _press_continue()
+
+
+# Out to the title and on again without closing the game.
+func _same_evening() -> void:
+	# No key counts until the cover has opened.
+	while _c.game.launch_take.busy():
+		await process_frame
+	_c.game.flow.show_title()
+	await _c.frames(2)
+	var here: int = _c.game.flow.waiting_stage()
+	var seen: Dictionary = await _press_continue()
+	_t.check("back at the title Continue goes on", seen.rolls and _c.game.run.stage == here, str(seen))
+
+
+func _press_continue() -> Dictionary:
 	var game = _c.game
 	game.launch_take.force_live = not T.plant_active("--plant-one-go")
 	game.continue_run()

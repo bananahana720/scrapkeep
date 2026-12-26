@@ -366,19 +366,22 @@ func _prepare_after(stage: int) -> void:
 
 # Behind the title stands more than one park. The one that `stage` names is built first and the others wait for it;
 # 0 lets them all go on. One that is not begun yet is begun here.
-func lead_behind_title(stage: int) -> void:
+func lead_behind_title(stage: int) -> bool:
 	_lead = 0
 	if Terrain.worker_builds() and stage >= 1 and stage <= terrain.maps.size():
 		var begun := range(1, terrain.maps.size() + 1).filter(func(n: int) -> bool: return terrain.park_ground(n) != null)
 		# The ground is drawn for two parks at most.
 		if not begun.has(stage) and begun.size() < 2:
 			terrain.prepare(stage)
-			begun.append(stage)
+			if terrain.park_ground(stage) != null:
+				begun.append(stage)
 		if begun.has(stage):
 			_lead = stage
 			if is_instance_valid(activities):
 				activities.prepare_park(stage)
+	var comes := _lead > 0
 	_keep_the_lead()
+	return comes
 
 
 func _keep_the_lead() -> void:

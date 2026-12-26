@@ -2430,8 +2430,8 @@ func _step_continue(stage: int) -> bool:
 		return true
 	if flow.state_name() != "title":
 		return true
-	if stage > 0 and not world.park_stands(stage):
-		world.lead_behind_title(stage)
+	# Nobody builds a map that is no park, nor a third park beside two others. The entry builds those itself.
+	if stage > 0 and not world.park_stands(stage) and world.lead_behind_title(stage):
 		launch_take.show_wait(WORDS, float(world.parts_standing(stage)) / (world.PARK_PARTS + 1.0))
 		return false
 	screens.stop_walk_for_launch()
