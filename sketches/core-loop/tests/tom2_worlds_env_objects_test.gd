@@ -305,14 +305,19 @@ func _check_wake_wobble() -> void:
 func _check_world_fx_atmosphere() -> void:
 	var sfx := SpillwayFx.new()
 	root.add_child(sfx)
-	sfx._attach_mist_veil(sfx, Vector3.ZERO, Vector3.FORWARD)
-	var mist_before: Vector3 = (sfx.mist_veils[0]["node"] as MeshInstance3D).position
-	sfx.step_mist(0.6, false)
-	var mist_after: Vector3 = (sfx.mist_veils[0]["node"] as MeshInstance3D).position
-	t.check("spillway mist veil drifts dynamically", not mist_before.is_equal_approx(mist_after))
-	sfx.step_mist(0.6, true)
-	t.check("spillway mist veil resets under reduced_motion",
-		(sfx.mist_veils[0]["node"] as MeshInstance3D).position.is_equal_approx(sfx.mist_veils[0]["base"]))
+	sfx.add_mist(Vector3.ZERO)
+	var veil: ShaderMaterial = sfx.mist[0]
+	var before := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = false
+	call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
+	t.eq("spillway mist drifts", veil.get_shader_parameter("motion"), 1.0)
+	MotionPrefs.reduced_motion = true
+	call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
+	t.eq("spillway mist stands once reduced motion is switched on", veil.get_shader_parameter("motion"), 0.0)
+	sfx.add_mist(Vector3.ZERO)
+	t.eq("spillway mist made with reduced motion on stands from the start",
+		sfx.mist[1].get_shader_parameter("motion"), 0.0)
+	MotionPrefs.reduced_motion = before
 	sfx.free()
 
 	var sky := Node3D.new()
