@@ -303,7 +303,7 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 
 
 # Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.
-# With boost_by_key on, keys that hold against the roll win over it.
+# Keys that hold against the roll win over it (boost_by_key).
 static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Vector3:
 	var against: bool = wish.dot(velocity.normalized()) < -AGAINST_ROLL and FeelTuning.live().boost_by_key > 0.0
 	if velocity.length() > 2.5 and not against:

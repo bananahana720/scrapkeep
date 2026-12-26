@@ -1,9 +1,9 @@
 extends SceneTree
 # smoke: fixed-fps=60
 
-# A boost goes on along the roll. With boost_by_key on, a boost pressed while W holds against a backward slide goes where
-# W holds, and the ball turns sooner than without a boost. A boost along the roll or across it stays as it is.
-# PLANT --plant-off -> [with the switch on, the boost turns the slide sooner]
+# As the game ships, a boost pressed while W holds against a backward slide goes where W holds, and the ball turns sooner
+# than without a boost. A boost along the roll or across it goes on along the roll. With boost_by_key off, every boost does.
+# PLANT --plant-off -> [as it ships, the boost turns the slide sooner]
 
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -42,13 +42,15 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		var plain := await _turns_after(hz, false)
 		FeelTuning.live().boost_by_key = 0.0
-		var today := await _turns_after(hz, true)
-		t.check("as it ships, the boost goes on along the slide", today > plain, "%d Hz: %.2f s, without a boost %.2f s" % [hz, today, plain])
+		var off := await _turns_after(hz, true)
+		t.check("with the switch off, the boost goes on along the slide", off > plain, "%d Hz: %.2f s, without a boost %.2f s" % [hz, off, plain])
 		var ahead := await _after_boost(hz, Vector2(0.0, 1.0), -SLIDE)
 		var across := await _after_boost(hz, Vector2(1.0, 0.0), -SLIDE)
-		FeelTuning.live().boost_by_key = 0.0 if T.plant_active("--plant-off") else 1.0
+		FeelTuning.live().restore()
+		if T.plant_active("--plant-off"):
+			FeelTuning.live().boost_by_key = 0.0
 		var turned := await _turns_after(hz, true)
-		t.check("with the switch on, the boost turns the slide sooner", turned < plain * 0.5, "%d Hz: %.2f s, without a boost %.2f s" % [hz, turned, plain])
+		t.check("as it ships, the boost turns the slide sooner", turned < plain * 0.5, "%d Hz: %.2f s, without a boost %.2f s" % [hz, turned, plain])
 		var ahead_now := await _after_boost(hz, Vector2(0.0, 1.0), -SLIDE)
 		var across_now := await _after_boost(hz, Vector2(1.0, 0.0), -SLIDE)
 		t.check("a boost along the roll stays the same", ahead_now.distance_to(ahead) < SAME_MPS, "%d Hz: %s and %s" % [hz, ahead, ahead_now])
