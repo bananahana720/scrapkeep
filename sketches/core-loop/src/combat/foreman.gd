@@ -312,7 +312,7 @@ func _build_tethers() -> void:
 	if _horn_pulse_mesh == null:
 		_horn_pulse_mesh = CraftGeo.bevel_ring(0.85, 0.16, 0.12, 18)
 	_horn_pulse.mesh = _horn_pulse_mesh
-	_horn_pulse_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.AMBER, 2.4, false), 1.4, true)
+	_horn_pulse_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 2.4, false), 1.4, true)
 	_horn_pulse_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_horn_pulse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_horn_pulse.material_override = _horn_pulse_mat
@@ -629,7 +629,7 @@ func _step_horn_pulse(delta: float) -> void:
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var s := 1.4 if calm else lerpf(0.9, 3.6, t)
 	_horn_pulse.scale = Vector3(s, 1.0, s)
-	var col := Palette.HAZARD if _overtime_active else Palette.AMBER
+	var col := Palette.HAZARD if _overtime_active else Palette.BRASS
 	_horn_pulse_mat.albedo_color = Color(col.r, col.g, col.b, FlashGuard.alpha(1.0 - t))
 	_horn_pulse_mat.emission = col
 	_horn_pulse_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.8 * (1.0 - t * 0.6))
@@ -716,7 +716,7 @@ func _show_signal(level: float) -> void:
 		_bells.step(get_physics_process_delta_time(), Vector3.ZERO, level, _horn_pulse_age, motion)
 	if _signal_material != null:
 		_signal_material.emission_enabled = level > 0.0
-		_signal_material.emission = Palette.AMBER
+		_signal_material.emission = Palette.BRASS
 		_signal_material.emission_energy_multiplier = FlashGuard.spike(0.0, 3.0 * level)
 	if _tether_material != null:
 		_tether_material.albedo_color = Palette.BRASS if level > 0.0 else Palette.CABLE
@@ -752,7 +752,7 @@ func _draw_tethers() -> void:
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var speed := 1.65 if (_overtime_active or _horn_pulse_age >= 0.0) else 0.75
 	if _mend_bead_mat != null:
-		var col := Palette.HAZARD if _overtime_active else (Palette.AMBER if _horn_pulse_age >= 0.0 else Palette.BRASS)
+		var col := Palette.HAZARD if _overtime_active else Palette.BRASS
 		_mend_bead_mat.albedo_color = col
 		_mend_bead_mat.emission = col
 		_mend_bead_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.4 if _overtime_active else 1.7)

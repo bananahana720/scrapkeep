@@ -181,7 +181,7 @@ func _step_rank_signifier(delta: float) -> void:
 	var weak := state == State.WEAK
 	var telegraphing := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.TURN]
 	var phase_boost := 1.0 + 0.35 * float(maxi(0, phase - 1))
-	var col := Palette.live() if weak else (Palette.HAZARD if telegraphing else (Palette.AMBER if phase >= 2 else Palette.BRASS))
+	var col := Palette.live() if weak else (Palette.HAZARD if telegraphing else Palette.BRASS)
 	if _rank_crown != null and _rank_crown_mat != null:
 		if not calm:
 			_rank_crown.rotate_y(delta * (3.6 if weak else (2.4 if telegraphing else 1.1)) * phase_boost)

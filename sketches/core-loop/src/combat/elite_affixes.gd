@@ -103,7 +103,7 @@ const ROWS := {
 	"slag_wake": {"name": "Slag-wake Spillway Elite", "behaviour": "slag_wake", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.5, 12.0, 13.5]}, "cap": 13.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "chunk_low",
-		"radius": 3.6, "aside": 0.6, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
+		"radius": 3.6, "aside": 0.6, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.RUST,
 		"biome": 1, "shape_carrier": "spout_crescent", "glyph": "crescent", "caption": "Slag Wake", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"pressure_surge": {"name": "Pressure-surge Spillway Elite", "behaviour": "pressure_surge", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.9, 4.5, 5.1]}, "cap": 5.1,
