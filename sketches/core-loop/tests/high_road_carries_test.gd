@@ -49,9 +49,11 @@ func _run() -> void:
 	for clock: int in CLOCKS:
 		var kept := await _brake(clock)
 		_t.check("%d Hz: the brake holds although nothing grips" % clock, kept <= 1.0 - BRAKES, "%.0f %% left" % (kept * 100.0))
-	for flow in _game.world.pipe_works._flows:
-		flow.yields = false
+	# A trace of grip holds no ball, but it is enough for the water to push on.
+	_row["grip"] = 0.01
+	await _lay()
 	var pushed := await _brake(PLANT_CLOCK)
+	_row["grip"] = 0
 	_t.check("planted: water that goes on pushing beats the brake", pushed > 1.0 - BRAKES, "%.0f %% left" % (pushed * 100.0))
 	_row.merge({"flow_mps": 0, "push": 0, "carry": 0}, true)
 	await _lay()
