@@ -121,6 +121,7 @@ float seed_of(int id) {
 }
 """
 const LENS_FADE := Vector2(1.5, 4.0)
+const _OWN_FADE := "	ALPHA *= smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));\n"
 # What is left right before the lens of a burst that nothing else tells of: pieces no larger than this share of their way
 # off, and none of them on the ball. `near_left` 0: nothing is left.
 const NEAR_SHARE := 0.06
@@ -129,6 +130,9 @@ uniform vec2 lens_fade = vec2(-1.0, 0.0);
 uniform float near_scale = 0.0;
 instance uniform float near_left = 0.0;
 """
+# A fast ball leaves its streaks standing in the air and the eye flies through them. A streak this near the eye would be a
+# flat fan across the picture, so it shrinks to nothing on the way in.
+const LENS_SHRINK := Vector2(3.0, 8.0)
 const _BILLBOARD := """
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
@@ -218,6 +222,7 @@ void fragment() {
 }
 """],
 	"glow": ["unshaded, cull_disabled, blend_add, depth_draw_never", "billboard", """
+uniform vec2 lens_fade = vec2(1.5, 4.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D wind_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
@@ -292,7 +297,7 @@ void fragment() {
 		ALBEDO = mix(col, vec3(0.98, 0.92, 0.72), hot);
 		ALPHA = tint.a * COLOR.a * smoothstep(0.0, 0.10 + aa, band) * clamp(0.62 + 0.08 * min(g, 2.0), 0.0, 0.74);
 	}
-}
+""" + _OWN_FADE + """}
 """],
 	"streak": ["unshaded, cull_disabled, %s", "streak", """
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -468,6 +473,7 @@ void fragment() {
 """],
 }
 const _STREAK_VERTEX := """
+uniform vec2 lens_shrink = vec2(3.0, 8.0);
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	v_life = INSTANCE_CUSTOM.y;
@@ -478,7 +484,9 @@ void vertex() {
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
 	vec3 side = cross(along, to_eye);
 	side = length(side) > 0.0001 ? normalize(side) : normalize(INV_VIEW_MATRIX[0].xyz);
-	float wid = length(MODEL_MATRIX[0].xyz);
+	float near = smoothstep(lens_shrink.x, lens_shrink.y, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
+	len *= near;
+	float wid = length(MODEL_MATRIX[0].xyz) * near;
 	mat4 facing = mat4(vec4(side * wid, 0.0), vec4(along * len, 0.0), vec4(cross(side, along), 0.0), MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = VIEW_MATRIX * facing;
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
@@ -622,6 +630,8 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 		if kind == "streak" and blend == "add":
 			body = "\nuniform vec2 lens_fade = vec2(-1.0, 0.0);" + body
 		elif lens:
+			# Its fade at the lens takes the place of the look's own.
+			body = body.replace("uniform vec2 lens_fade = vec2(1.5, 4.0);\n", "").replace(_OWN_FADE, "")
 			body = body.trim_suffix("}\n") + """	float off_ball = horde_sight_ball.w <= 0.0 || horde_ball_view.z >= 0.0 ? 1.0 : rim_coverage(VERTEX, horde_ball_view, horde_sight_ball.w);
 	ALPHA *= max(smoothstep(lens_fade.x, lens_fade.y, length(VERTEX)), near_left * off_ball);
 }
@@ -650,6 +660,7 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 				mat.set_shader_parameter("erosion_cutoff", 0.14 if atlas != null else 0.0)
 				mat.set_shader_parameter("erosion_rim", 0.18)
 			"glow":
+				mat.set_shader_parameter("lens_fade", LENS_FADE)
 				if atlas != null:
 					mat.set_shader_parameter("erosion_mask", atlas)
 				if rad != null:
@@ -657,6 +668,7 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 				if wind != null:
 					mat.set_shader_parameter("wind_mask", wind)
 			"streak":
+				mat.set_shader_parameter("lens_shrink", LENS_SHRINK)
 				if atlas != null:
 					mat.set_shader_parameter("erosion_mask", atlas)
 				if rad != null:

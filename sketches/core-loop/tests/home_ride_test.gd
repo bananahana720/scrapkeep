@@ -108,6 +108,23 @@ func _sign_up() -> bool:
 	return up
 
 
+# The camera looks at the first gate from near by, and the ball stands before it. Is its name up?
+func _gates_named() -> bool:
+	var gates = g.build.gates
+	var eye := Camera3D.new()
+	g.add_child(eye)
+	var gate: Vector3 = gates.offers[0]["at"]
+	eye.global_position = gate + Vector3(0.0, 4.0, 25.0)
+	eye.look_at(gate + Vector3.UP * 4.0)
+	var was: Camera3D = g.camera.cam
+	eye.make_current()
+	await process_frame
+	var up: bool = not gates.keep_clear_rects().is_empty()
+	was.make_current()
+	eye.free()
+	return up
+
+
 # A ball at rest where the ramp at the second bench rises.
 func _rises_into_nobody(ride) -> void:
 	var ground = ride.grounds()[3]
@@ -150,6 +167,7 @@ func _throw(ride, speed: float) -> void:
 	await _wait(1.0)
 	t.check("%d m/s: a crew stands on the way before the throw" % speed, is_instance_valid(stood) and not stood.is_queued_for_deletion())
 	t.check("%d m/s: before the throw a sign on the way is up" % speed, _sign_up())
+	t.check("%d m/s: and the names at the gates may be read" % speed, await _gates_named())
 	t.check("and all its lamps are cream, for the goal is the gates", ride.all_lamps().all(func(lamp) -> bool: return lamp.state == RideLamp.WAITS))
 	var way: Vector3 = ride.lamp_at(0) - ride.lift_at()
 	g.camera.snap(Vector3(way.x, 0.0, way.z).normalized())
@@ -307,6 +325,7 @@ func _late(ride) -> void:
 	t.check("a machine beside the way strikes nobody", is_instance_valid(foe) and g.run.hp >= hull, "%.0f of %.0f" % [g.run.hp, hull])
 	foe.queue_free()
 	t.check("and beside a ball at rest no sign of anything else is up", ride.rolling() and not _sign_up())
+	t.check("nor a name at the gates", ride.rolling() and not await _gates_named())
 	var had: int = ride.passed()
 	await _through(ride, 3)
 	t.eq("a lamp that is out does not pay", ride.passed(), had)
