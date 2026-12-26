@@ -1121,6 +1121,19 @@ func _pose() -> void:
 				node.transform = _boots.shoulders * rest if _boots != null else rest
 
 
+# Its back is solid for the ball. On its own way it is no part of the body: to test it
+# against the park in every step is dear. Only out of iron it comes whole.
+func _slide_body() -> void:
+	if _fresh_near or iron_exit.inside:
+		super()
+		return
+	for owner_id in _rear:
+		shape_owner_set_disabled(owner_id, true)
+	super()
+	for owner_id in _rear:
+		shape_owner_set_disabled(owner_id, false)
+
+
 # The body never turns, only its picture does. The solid at its back goes after the picture and waits for the ball. Out
 # of the ball's reach it follows in few, big steps, because a crowd turns all the time.
 func _turn_rear(dt: float) -> void:
