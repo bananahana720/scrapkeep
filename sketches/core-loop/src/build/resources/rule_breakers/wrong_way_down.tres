@@ -21,5 +21,5 @@ params = {
 "speed_up": 0.6,
 "pull_every": 0.2,
 "blow": 18.0,
-"blow_per_speed": 0.8
+"blow_per_speed": 1.2
 }
