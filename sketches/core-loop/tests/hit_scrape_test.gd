@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DangerMark := preload("res://src/ui/danger_mark.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const T := preload("res://tests/support/t.gd")
@@ -104,6 +105,30 @@ func _sizes(scrape: HitScrape, cam: Camera3D) -> void:
 	_t.check("and on every larger one it shows", seen > 40, "%d of 120 drawn" % seen)
 
 
+# The red danger mark under the game's own lens: on the side where the picture shows the danger, and never ahead for one behind.
+func _red_side(cam: Camera3D) -> void:
+	var red = DangerMark.new()
+	var ball: Vector3 = _game.player.shown_position()
+	var at := cam.unproject_position(ball)
+	var in_view := 0
+	var wrong := []
+	for k in 16:
+		for far: float in [6.0, 12.0, 24.0]:
+			for high: float in [-2.0, 0.0, 2.0, 4.8]:
+				var source := ball + (cam.global_basis.x.slide(Vector3.UP).normalized() * far).rotated(Vector3.UP, k * TAU / 16.0) + Vector3.UP * high
+				red.aim(cam, ball, {"source": source})
+				var off := cam.unproject_position(source) - at
+				if cam.is_position_behind(source):
+					if red.pointer.y <= 0.0:
+						wrong.append([k, far, high, red.pointer])
+				elif cam.get_viewport().get_visible_rect().has_point(at + off) and off.length() > red.ball_box.size.x * 0.5:
+					in_view += 1
+					if absf(red.pointer.angle_to(off)) > deg_to_rad(30.0):
+						wrong.append([k, far, high, red.pointer, off])
+	red.free()
+	_t.check("the red danger mark stands where the picture shows the danger", in_view > 30 and wrong.is_empty(), "%d in view, wrong %s" % [in_view, wrong])
+
+
 func _run() -> void:
 	await _heaviest()
 	_game = Game.new()
@@ -136,6 +161,7 @@ func _run() -> void:
 	var mark = _game.hud.hurt_mark
 	_t.check("every warning is drawn over the look back at a blow", _game.hud.danger_mark.is_greater_than(mark) and _game.hud.stop_ring.is_greater_than(mark))
 	_t.check("and the look back hears of it", mark.warned_from.is_valid())
+	_red_side(cam)
 	_t.check("a full ordinary hit keeps the arc and the scrape as large as ever",
 		is_equal_approx(mark.shape().half, mark.HALF.x) and is_equal_approx(scrape.span(), HitScrape.SPAN),
 		"%.2f %.2f" % [mark.shape().half, scrape.span()])

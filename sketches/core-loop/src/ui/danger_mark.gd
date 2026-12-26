@@ -16,6 +16,8 @@ const ARROW_INK := 9.0
 const ARROW_LINE := 4.5
 const POINTER_MIN_PX := 14.0
 const POINTER_HIDE_PX := 8.0
+# From this share of the ball's own depth on, the height of a danger counts whole.
+const FULL_HEIGHT_AT := 0.5
 
 var pointer := Vector2.ZERO
 # Screen direction of the clear side, or zero when no arrow stands.
@@ -52,10 +54,9 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 		if not cam.is_position_behind(ball):
 			var c := cam.unproject_position(ball).round()
 			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
-			# Never by how high it stands: one behind the lens and above the ball would seem to come from ahead.
 			var aside := Vector2(source.x - ball.x, source.z - ball.z).length() * r / Tuning.RADIUS
 			_pointer_latched = aside >= threshold
-			dir = ground_dir(cam, ball, source) if _pointer_latched else (Vector2.UP if source.y >= ball.y else Vector2.DOWN)
+			dir = source_dir(cam, ball, source) if _pointer_latched else (Vector2.UP if source.y >= ball.y else Vector2.DOWN)
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 			var clear: Vector3 = escape.get("dir", Vector3.ZERO)
 			if clear != Vector3.ZERO:
@@ -67,6 +68,21 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 		way = out
 		ball_box = box
 		queue_redraw()
+
+
+# The side of the ball a danger comes from on the screen. In view it is where the picture shows it. The nearer it comes to
+# the lens and behind it, the less its height counts: one behind the lens and above the ball would seem to come from ahead.
+# Nothing is divided by the depth, so nothing jumps where it passes the lens.
+static func source_dir(cam: Camera3D, ball: Vector3, source: Vector3) -> Vector2:
+	var to_lens := cam.global_transform.affine_inverse()
+	var b := to_lens * ball
+	var seen := clampf((to_lens * source).z / (FULL_HEIGHT_AT * b.z), 0.0, 1.0)
+	var at := to_lens * Vector3(source.x, lerpf(ball.y, source.y, seen), source.z)
+	# Both depths are negative in front of the lens.
+	var out := Vector2(b.x * at.z - at.x * b.z, at.y * b.z - b.y * at.z)
+	# One that the ball itself hides has no side in the picture: there the ground says it.
+	var clear := smoothstep(0.0, 1.0, out.length() / maxf(absf(at.z) * Tuning.RADIUS, 0.01))
+	return ground_dir(cam, ball, source).slerp(out.normalized(), clear) if out.length() > 0.001 else ground_dir(cam, ball, source)
 
 
 # Where a world point lies from the ball, as a direction on the screen: up is ahead, down is behind.
