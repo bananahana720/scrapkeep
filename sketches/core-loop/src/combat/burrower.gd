@@ -116,6 +116,7 @@ func _configure(threat: float) -> void:
 	live_seconds = 1.2
 	rest_seconds = 3.0
 	attack_range = BURST_REACH
+	keep_far = WALL_SKIM_LENGTH - 2.0
 
 
 func _build_marker() -> void:
@@ -380,7 +381,11 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	var player = _player()
 	if player == null or not FloorRule.on_floor(player.state) or player.speed_tier() >= SpeedTier.CRUISE:
 		return false
-	return to_ball.length() <= attack_range
+	return to_ball.length() <= (_strike_reach() if LandingBook.slow() else attack_range)
+
+
+func _strike_reach() -> float:
+	return WALL_SKIM_LENGTH - 0.5 if _use_wall_skim() else attack_range
 
 
 func _use_wall_skim() -> bool:
