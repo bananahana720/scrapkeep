@@ -6,6 +6,7 @@ extends Node3D
 # loads and unpacks on a worker thread with the park. No collision, no shadows.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const StepList := preload("res://src/core/step_list.gd")
@@ -42,6 +43,10 @@ const LEVELS := {"Collar": [1400.0, 2, 6, 7], "Near": [3072.0, 0, 1, 4], "Wide":
 # Up to how many metres a pillar of size 1 shows each of its meshes. The last goes on to the horizon.
 const PILLAR_NUMBERS := 7
 const PILLAR_LEVELS := [620.0, 1300.0, INF]
+# How long a picture may take over the pieces of a land that stands up by itself: little while the ball is still in the
+# park before, more once this land is the one to look at.
+const EARLY_USEC := 2000
+const HERE_USEC := 8000
 
 var _bundle := ""
 # A map's land brought in ahead of its standing: the file by the background loader, the pictures
@@ -62,6 +67,12 @@ static var _searched_at := -1
 var _files := {}
 var _maps := {}
 var _unpacking := -1
+# What is left to stand up, and whether somebody else goes through it.
+var _steps: StepList
+var _led := false
+var _stands := false
+# The ball is still in the park before.
+var _early := false
 var _row: Dictionary
 var _map := ""
 var _paints: Array[ShaderMaterial] = []
@@ -80,15 +91,40 @@ var _pillars := []
 
 # `guests` are views of the place's own that stand out there, drawn in this land's light and air.
 static func stand(stage_root: Node3D, map: String, environment: Environment, guests: Array[MeshInstance3D] = []) -> void:
-	if not ROWS.has(map) or stage_root == null or stage_root.get_node_or_null(NAME) != null:
+	var there := stage_root.get_node_or_null(NAME) if stage_root != null else null
+	if not ROWS.has(map) or stage_root == null or there != null:
 		for view in guests:
 			view.free()
+		if there != null:
+			there.arrive(environment)
 		return
 	var land: Node3D = new()
 	land.name = NAME
 	stage_root.add_child(land)
 	land._guests = guests
 	land.start(map, environment)
+
+
+# The land of a park the ball is not in yet: it loads, unpacks and stands up behind what goes on here.
+static func stand_ahead(stage_root: Node3D, map: String) -> void:
+	if not ROWS.has(map) or stage_root == null or stage_root.get_node_or_null(NAME) != null:
+		return
+	var land: Node3D = new()
+	land.name = NAME
+	stage_root.add_child(land)
+	land._early = true
+	land.start(map, null)
+
+
+# The ball is here now, and so are this park's sun and air.
+func arrive(environment: Environment) -> void:
+	if not _early:
+		return
+	_early = false
+	_environment = environment
+	_seen.clear()
+	follow_light()
+	_enter_tree()
 
 
 # An arena that hides its stage takes the stage's land along, and with it come the clock towers. An arena without a
@@ -181,13 +217,16 @@ static func bring_ahead(map: String) -> bool:
 		return false
 	var bundle := BackgroundLoads.take_claimed(ahead.claims, path)
 	ahead.files = bundle.get_meta("files") if bundle != null else {}
-	ahead.task = WorkerThreadPool.add_task(_unpack_ahead.bind(ahead.files, ahead.maps), false, "far land maps")
+	ahead.task = WorkerThreadPool.add_task(_unpack_ahead.bind(ahead.files, ahead.maps, BackgroundLoads.lanes() > 0), false, "far land maps")
 	return false
 
 
-# A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here.
-static func _unpack_ahead(files: Dictionary, into: Dictionary) -> void:
+# A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here,
+# where loads may run on a worker at all.
+static func _unpack_ahead(files: Dictionary, into: Dictionary, shaders: bool) -> void:
 	unpack(files, into)
+	if not shaders:
+		return
 	for part in files.values():
 		if part is Shader:
 			part.get_rid()
@@ -237,16 +276,16 @@ static func files(map: String) -> Array[String]:
 
 
 func is_ready() -> bool:
-	return not _paints.is_empty()
+	return _stands
 
 
 func is_coming() -> bool:
-	return not _bundle.is_empty()
+	return not _bundle.is_empty() or (_steps != null and not _steps.is_done())
 
 
 # Whether there is still something to load or unpack before it stands.
 func is_pending() -> bool:
-	return not is_ready() and not _bundle.is_empty()
+	return not is_ready() and is_coming()
 
 
 func _process(_delta: float) -> void:
@@ -255,17 +294,29 @@ func _process(_delta: float) -> void:
 
 func prepare_frame() -> void:
 	if not is_ready():
-		if _bundle.is_empty():
+		if _led or not is_coming():
+			return
+		if _steps != null:
+			_stand_a_little()
 			return
 		if _unpacking < 0:
 			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
-			_unpacking = WorkerThreadPool.add_task(unpack.bind(_files, _maps), false, "far land maps")
-		if not WorkerThreadPool.is_task_completed(_unpacking):
-			return
-		finish()
+			_unpacking = WorkerThreadPool.add_task(_unpack_ahead.bind(_files, _maps, BackgroundLoads.lanes() > 0), false, "far land maps")
+		if WorkerThreadPool.is_task_completed(_unpacking):
+			_steps = StepList.new([_open] as Array[Callable])
+		return
 	follow_light()
+
+
+func _stand_a_little() -> void:
+	if _early and BuildBudget.priority_active():
+		return
+	while not _steps.is_done() and BuildBudget.has_room(EARLY_USEC if _early else HERE_USEC):
+		var from := Time.get_ticks_usec()
+		_steps.step()
+		BuildBudget.record(Time.get_ticks_usec() - from)
 
 
 # Taken here: the unpacking runs on a worker, and loads belong to the main thread.
@@ -279,7 +330,7 @@ static func unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
 		if key == "stand":
 			into.sea_banks = _banks(files.stand)
-			into.sea_mesh = _sea_mesh()
+			into.sea_sheet = _sea_sheet()
 		if key == "pillar_solids":
 			into[key] = files[key].map(_solid)
 		if not key.ends_with("_maps"):
@@ -354,14 +405,26 @@ static func _round(quarters: Array) -> ImageTexture:
 
 
 func finish() -> void:
-	StepList.new(standing()).finish()
+	if is_ready() or not is_coming():
+		return
+	if _steps == null:
+		_steps = StepList.new([_open] as Array[Callable])
+	_steps.finish()
 
 
-# finish() in pieces, for whoever has frames to spread it over.
+# finish() in pieces, for whoever has frames to spread it over. From here on the land does none of them by itself.
 func standing() -> Array[Callable]:
-	if is_ready() or _bundle.is_empty():
+	if is_ready() or not is_coming():
 		return []
-	return [_open]
+	_led = true
+	if _steps == null:
+		_steps = StepList.new([_open] as Array[Callable])
+	return [_next_piece]
+
+
+func _next_piece() -> Array[Callable]:
+	_steps.step()
+	return [] if _steps.is_done() else [_next_piece]
 
 
 func _open() -> Array[Callable]:
@@ -381,8 +444,7 @@ func _open() -> Array[Callable]:
 		pieces.append(_fill_lake)
 	if _files.has("towers"):
 		pieces.append(_stand_towers)
-	if _files.has("signs"):
-		pieces.append(_stand_signs)
+	pieces.append_array(StepList.each(_files.get("signs", []), _stand_signs))
 	if _row.has("sea"):
 		pieces.append_array([_stand_pillars, _spread_sea] as Array[Callable])
 	pieces.append_array([_seat_guests, _dome, _light_up] as Array[Callable])
@@ -411,7 +473,10 @@ func _fill_lake() -> void:
 
 func _spread_sea() -> void:
 	var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
-	get_node("CloudSea").mesh = _maps.sea_mesh
+	# Made here and not on the worker: without a screen the engine loses meshes that two threads make at once.
+	var sheet := ArrayMesh.new()
+	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _maps.sea_sheet)
+	get_node("CloudSea").mesh = sheet
 	_inside_cloud()
 	cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	for paint in _paints:
@@ -437,6 +502,7 @@ func _seat_guests() -> void:
 func _light_up() -> void:
 	_files = {}
 	_maps = {}
+	_stands = true
 	# A land nobody sees yet takes the light in its first frame.
 	if is_visible_in_tree():
 		follow_light()
@@ -445,7 +511,7 @@ func _light_up() -> void:
 
 # Also when the land moves to another parent.
 func _enter_tree() -> void:
-	if is_ready() and not RenderingServer.frame_pre_draw.is_connected(_show_slices):
+	if is_ready() and not _early and not RenderingServer.frame_pre_draw.is_connected(_show_slices):
 		RenderingServer.frame_pre_draw.connect(_show_slices)
 
 
@@ -488,7 +554,7 @@ func _slice(scene: PackedScene, ring: String, paint: ShaderMaterial) -> void:
 
 
 # Small cells near the park, wider ones farther out: 24 m to 420 m, as sea_cell in far_cloud.gdshaderinc has it.
-static func _sea_mesh() -> ArrayMesh:
+static func _sea_sheet() -> Array:
 	var line := PackedFloat32Array([0.0])
 	while line[-1] < 12500.0:
 		line.append(line[-1] + clampf(0.16 * (line[-1] - 900.0), 24.0, 420.0))
@@ -508,9 +574,7 @@ static func _sea_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = index
-	var sheet := ArrayMesh.new()
-	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return sheet
+	return arrays
 
 
 # Rows of kind, x, foot, z, yaw, size and how much taller than wide (tools/far_stand.py).
@@ -587,23 +651,22 @@ func _stand_towers() -> void:
 
 
 # What the run has set going, far behind the first lip: a mine's wheel that turns and a thread of falling water.
-func _stand_signs() -> void:
-	for scene: PackedScene in _files.signs:
-		var model := scene.instantiate()
-		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			view.owner = null
-			view.get_parent().remove_child(view)
-			var paint := ShaderMaterial.new()
-			paint.shader = _files.fall_shader if view.name == "Fall" else _files.sign_shader
-			view.material_override = paint
-			if view.name != "Fall":
-				view.transform = _files.signs_at[int(view.name == "Wheel")]
-				paint.set_shader_parameter("turns", view.name == "Wheel")
-			_always_drawn(view)
-			_slices.append(view)
-			add_child(view)
-			_paints.append(paint)
-		model.free()
+func _stand_signs(scene: PackedScene) -> void:
+	var model := scene.instantiate()
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		view.owner = null
+		view.get_parent().remove_child(view)
+		var paint := ShaderMaterial.new()
+		paint.shader = _files.fall_shader if view.name == "Fall" else _files.sign_shader
+		view.material_override = paint
+		if view.name != "Fall":
+			view.transform = _files.signs_at[int(view.name == "Wheel")]
+			paint.set_shader_parameter("turns", view.name == "Wheel")
+		_always_drawn(view)
+		_slices.append(view)
+		add_child(view)
+		_paints.append(paint)
+	model.free()
 
 
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.
@@ -769,7 +832,7 @@ static func _find_sun(tree: SceneTree) -> DirectionalLight3D:
 
 
 func follow_light() -> void:
-	if _environment == null or _paints.is_empty():
+	if _environment == null or not _stands or not is_inside_tree():
 		return
 	var sun: DirectionalLight3D
 	if _seen.is_empty():
