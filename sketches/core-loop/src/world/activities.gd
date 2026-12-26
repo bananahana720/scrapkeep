@@ -3073,7 +3073,8 @@ func _muster_spot(s: Site, under: Vector2, level: float) -> Vector2:
 	var rolls: Vector3 = ctx.player.planar_velocity()
 	var ahead := atan2(rolls.z, rolls.x)
 	var offs: Array = MUSTER_WIDE_M if s.yard_siren < -MUSTER_WIDEN_S else MUSTER_NEAR_M
-	var turn: int = MUSTER_SEEK[s.yard_seeks % MUSTER_SEEK.size()]
+	# Every second round asks between the bearings of the first.
+	var turn: float = MUSTER_SEEK[s.yard_seeks % MUSTER_SEEK.size()] + 0.5 * (s.yard_seeks / (MUSTER_SEEK.size() * offs.size()) % 2)
 	var off: float = offs[s.yard_seeks / MUSTER_SEEK.size() % offs.size()]
 	s.yard_seeks += 1
 	var at := under + Vector2.from_angle(ahead + PI * 0.25 * turn) * off
