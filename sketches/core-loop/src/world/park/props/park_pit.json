@@ -2629,7 +2629,7 @@
  "spots": [
   {"id": "step_1_truck", "template": "parked_truck", "at": [-80, -209], "yaw_deg": 112, "near": "fall_ore_1"},
   {"id": "step_2_hut", "template": "bench_hut", "at": [-66, -129], "yaw_deg": 188, "near": "fall_ore_2"},
-  {"id": "step_3_truck", "template": "parked_truck", "at": [-82, -42], "yaw_deg": 75, "near": "fall_ore_3"},
+  {"id": "step_3_truck", "template": "parked_truck", "at": [-98, -44], "yaw_deg": 75, "near": "fall_ore_3"},
   {"id": "step_5_truck", "template": "parked_truck", "at": [64, 154], "yaw_deg": 205, "near": "fall_ore_5"},
   {
    "id": "pit_011",
