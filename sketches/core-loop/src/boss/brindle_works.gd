@@ -216,6 +216,19 @@ func _carry(at: Vector3) -> float:
 	return clampf(linear_to_db(camera.global_position.distance_to(at) / CLANG_NEAR), 0.0, CLANG_CARRY_DB)
 
 
+# The hanging load nearest to this place, or INF while neither hangs.
+func hanging_load(from: Vector3) -> Vector3:
+	var out := Vector3.INF
+	for bundle in loads:
+		if bundle.droppable() and bundle.global_position.distance_to(from) < out.distance_to(from):
+			out = bundle.global_position
+	return out
+
+
+func load_hooked() -> bool:
+	return loads.any(func(bundle) -> bool: return bundle.hooks > 0)
+
+
 func mouth() -> Vector3:
 	return _mouth.global_position
 

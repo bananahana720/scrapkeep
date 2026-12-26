@@ -134,9 +134,14 @@ var _samples: Node3D
 var _surfaces: Array[Node] = []
 
 
-# His card names the furnace: this is a place over its mouth.
-func card_mark() -> Vector3:
-	return works.mouth() + Vector3.UP * CARD_MARK_UP_M if works != null else Vector3.INF
+# His card names a hanging load and then the furnace: a place over the load nearest to the ball until one is hooked, and
+# from then on one over the mouth.
+func card_mark(picture: String) -> Vector3:
+	if works == null:
+		return Vector3.INF
+	if picture == "fire":
+		return works.mouth() + Vector3.UP * CARD_MARK_UP_M if works.load_hooked() else Vector3.INF
+	return Vector3.INF if works.load_hooked() else works.hanging_load(ctx.player.shown_position()) + Vector3.UP * CARD_MARK_UP_M
 
 
 func setup(ctx_ref) -> void:

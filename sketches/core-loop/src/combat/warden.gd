@@ -958,7 +958,7 @@ static func pulse_cycle(at_stage := 0) -> float:
 
 
 # Where the thing stands that his card names, or INF where the card needs no board.
-func card_mark() -> Vector3:
+func card_mark(_picture: String) -> Vector3:
 	return mount_driver.card_mark(self) if mount_driver != null and mount_driver.has_method("card_mark") else Vector3.INF
 
 

@@ -4,6 +4,7 @@ signal finished(id: String, skipped: bool)
 signal started(id: String)
 
 const Rows := preload("res://src/presentation/flourish_rows.gd")
+const CardPictures := preload("res://src/presentation/card_pictures.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
@@ -50,6 +51,7 @@ const PLAY_VIEW := Rect2(0.34, 0.30, 0.60, 0.28)
 const INSET_VIEW := Rect2(0.715, 0.295, 0.25, 0.32)
 const INSET_TILT := 2.0
 const BASE_HEIGHT := 1080.0
+const PICTURE_PX := 52.0
 
 static var reduced_motion := false
 
@@ -563,7 +565,7 @@ func _build(piece: Dictionary) -> Node:
 		return _ticket(piece)
 	match String(piece.kind):
 		"card":
-			return _card(piece.card, String(piece.get("slot", "left_top")))
+			return _card(piece.card, String(piece.get("slot", "left_top")), piece.get("pictures", []))
 		"stamp":
 			return _stamp(piece)
 		"caption":
@@ -697,7 +699,7 @@ func _steel() -> PanelContainer:
 	return panel
 
 
-func _card(card: Array, slot: String) -> Control:
+func _card(card: Array, slot: String, pictures: Array) -> Control:
 	var s := _scale()
 	var panel := _steel()
 	panel.name = "FlourishCard"
@@ -707,10 +709,36 @@ func _card(card: Array, slot: String) -> Control:
 	column.add_child(_label(String(card[0]), int(40 * s), Palette.LEDGER_CREAM))
 	if card.size() > 1:
 		column.add_child(_label(String(card[1]), maxi(WordBudget.CAPTION_MIN_PX, int(22 * s)), Palette.STEEL_QUIET))
+	if not pictures.is_empty():
+		column.add_child(_pictures(pictures, s))
 	_overlay.add_child(panel)
 	_seat(panel, _column_at(slot))
 	_pop(panel, 1.12, 0.0)
 	return panel
+
+
+# The boards over the named things, small: dark with the same picture, in the order of the words.
+func _pictures(ids: Array, s: float) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Pictures"
+	row.add_theme_constant_override("separation", int(10 * s))
+	for id: String in ids:
+		var board := PanelContainer.new()
+		var paper := StyleBoxFlat.new()
+		paper.bg_color = Palette.CHARCOAL
+		paper.border_color = Palette.LEDGER_CREAM
+		paper.set_border_width_all(maxi(1, int(3 * s)))
+		paper.set_corner_radius_all(int(4 * s))
+		paper.set_content_margin_all(7 * s)
+		board.add_theme_stylebox_override("panel", paper)
+		var face := TextureRect.new()
+		face.texture = CardPictures.of(id)
+		face.custom_minimum_size = Vector2.ONE * PICTURE_PX * s
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		board.add_child(face)
+		row.add_child(board)
+	return row
 
 
 func _caption(text: String, slot: String) -> Control:

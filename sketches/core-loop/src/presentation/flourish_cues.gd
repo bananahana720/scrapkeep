@@ -1,5 +1,6 @@
 extends Node
 
+const CardPictures := preload("res://src/presentation/card_pictures.gd")
 const TagSign := preload("res://src/presentation/tag_sign.gd")
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
@@ -317,6 +318,9 @@ func _on_warden_engaged(_stage: int) -> void:
 	if _clear_due != "":
 		_drop_clear()
 	_after_clear = ""
+	# The card of this Warden says what to do first, so it stays its short time when the ball flies straight in.
+	if player != null and player.playing and String(FlourishRows.row(player.id).get("on", "")) == "warden_reveal":
+		return
 	if player != null and (
 		(player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE)
 		or player.queued().any(func(q): return String(FlourishRows.row(q).get("on", "")) in STOP_ON_ENGAGE)
@@ -443,7 +447,7 @@ func _reduced_motion() -> bool:
 
 func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 	if beat.get("kind") == "mark":
-		_mark_named(anchors, float(beat.get("for", 0.0)))
+		_mark_named(anchors, beat)
 		return
 	var still := _reduced_motion()
 	if still and (beat.get("kind") != "collapse" or FlourishRows.row(id).has("fall")):
@@ -478,16 +482,19 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
 
 
-# The thing a card names has a board over it while the card shows and shortly after.
-func _mark_named(anchors: Dictionary, seconds: float) -> void:
+# The thing a card names has a board over it with the card's own picture, for a few seconds. What is not there
+# yet gets its board as it comes: the first load that hangs, then the furnace once a load is on the line.
+func _mark_named(anchors: Dictionary, beat: Dictionary) -> void:
+	var picture := String(beat.picture)
+	var patience := float(beat.get("patience", 0.0))
 	var named := [anchors.get("warden"), ctx.get("boss")].filter(func(who) -> bool:
-		return who != null and who.has_method("card_mark") and (who.card_mark() as Vector3).is_finite())
+		return who != null and who.has_method("card_mark") and (patience > 0.0 or (who.card_mark(picture) as Vector3).is_finite()))
 	if named.is_empty():
 		return
-	var sign := TagSign.new(false)
+	var sign := TagSign.new(CardPictures.of(picture))
 	add_child(sign)
-	sign.stand_over(named[0].card_mark, seconds)
 	_world.append(sign)
+	sign.stand_over((named[0].card_mark as Callable).bind(picture), float(beat.get("for", 0.0)), patience)
 
 
 func _hands_on() -> bool:
