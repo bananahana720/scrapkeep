@@ -7,6 +7,11 @@ const COUNT := 3.0
 const OPEN := 3.0
 const STAYS := 6.0
 const RESET := 3.5
+# Every opening a player tried for and got nothing from makes the later ones this much longer, up to so many misses.
+# From the second miss on the next gate is the one before the ball.
+const MISS_STAYS := 1.5
+const MISSES := 4
+const MISSES_CALL := 2
 # Until the water has carried the ball once every opening is a gift: all three gates together, so that whoever rolls at
 # the dam ends on the wave, and long enough to see it from the far end of the yard and still roll up on it.
 const GIFT_OPEN := 8.0
@@ -61,6 +66,7 @@ var idle := 0.0
 # Seconds since the start or the last piece.
 var dry := 0.0
 var turns := 0
+var misses := 0
 var jammed := false
 # This opening is a gift: all gates, but nothing has burst.
 var given := false
@@ -111,6 +117,17 @@ func hold(dt: float) -> void:
 	duration = maxf(duration, time - COUNT + 2.0 * dt)
 
 
+# How long an ordinary opening lasts for this player.
+func stays() -> float:
+	return STAYS + MISS_STAYS * misses
+
+
+func missed() -> void:
+	misses = mini(misses + 1, MISSES)
+	if not live() and not jammed:
+		duration = maxf(duration, stays())
+
+
 func jam(seconds: float) -> void:
 	if seconds > 0.0:
 		broken = true
@@ -127,7 +144,7 @@ func _begin(next: int, delay: float) -> void:
 	jammed = phase == 3 or _pending > 0.0 or _gift
 	if jammed:
 		lane = 0
-	duration = _pending if _pending > 0.0 else GIFT_OPEN if _gift else JAM if jammed else STAYS
+	duration = _pending if _pending > 0.0 else GIFT_OPEN if _gift else JAM if jammed else stays()
 	_pending = 0.0
 	if _asked:
 		_pause = ASKED_PAUSE
@@ -179,7 +196,7 @@ static func nearest(across: float) -> int:
 
 # Whether the next water goes to the gate before the ball instead of the one whose turn it is.
 func _calls(across: float) -> bool:
-	return phase == 1 or stuck() or (phase == 2 and absf(across) > AWAY_M)
+	return phase == 1 or stuck() or (phase == 2 and misses >= MISSES_CALL) or (phase == 2 and absf(across) > AWAY_M)
 
 
 func _next(across: float) -> int:

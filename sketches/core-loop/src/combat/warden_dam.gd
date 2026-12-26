@@ -81,6 +81,17 @@ const MEETS_M := 16.0
 # A ball whose way leads past it this close has it lean over. One that only rolls by does not.
 const LEANS := 4.0
 const PASS_ENDS := 6.0
+# With every miss it leans this much further. Two gates are 22 m apart, so it stays in its own lane.
+const LEANS_MORE := 1.0
+# A ball that comes at the gates and this near to the drum tried for it, and still did when the drum went up no longer ago
+# than this. One that goes by beside it no farther than this sees it swing to its side.
+const TRIES_M := 14.0
+const TRIES_MPS := 6.0
+const LATE_S := 2.0
+const BESIDE_M := 12.0
+# So many shots at the drum with no longer pause than this between them, and it answers as it does to a blow.
+const SHOTS := 8
+const SHOTS_APART_S := 1.5
 const BODY_BLOWS := ["ram", "stomp", "slam"]
 # It would throw the ball out of the yard, onto the ledge above.
 const YARD_VENT := "apron_overlook_geyser"
@@ -148,6 +159,11 @@ var _lifts := 0.0
 var _backed := 0.0
 var _backs := 1.0
 var _blink := 0.0
+# The opening the ball has tried for, and whether that has been counted as a miss.
+var _tried := -1
+var _counted := -1
+var _shots := 0
+var _shot_at := -INF
 var _yielding := false
 var _leaping := false
 # From the drum to the ball a step ago, how near this pass has come, and whether the drum has had its answer in it.
@@ -410,6 +426,7 @@ func step(w, delta: float) -> void:
 	_yield(w, ball, v, delta)
 	_leap(w, ball, v)
 	_pass_by(w, ball, v)
+	_try(w, ball, v)
 	_hook_flies -= delta
 	if _hook_flies <= 0.0:
 		_hook_flies = INF
@@ -442,7 +459,8 @@ func step(w, delta: float) -> void:
 	elif sheet_live() and absf(gap) < MEETS_M:
 		# It does not run away from a ball that has come off the water right before it, and leans over to one that comes at it.
 		var passes: float = ball.x - w.home.x - count.lane * Count.PITCH + (v.x * gap / v.z if v.z * gap > 0.0 else INF)
-		across = clampf(passes, -LEANS, LEANS) if not count.jammed and absf(passes) < LEANS + CORE_RADIUS and absf(passes - _reach) > 1.0 else _reach
+		var leans := LEANS + LEANS_MORE * count.misses
+		across = clampf(passes, -leans, leans) if not count.jammed and absf(passes) < leans + CORE_RADIUS and absf(passes - _reach) > 1.0 else _reach
 	elif count.jammed and sheet_live() and not _beyond:
 		# While the water of all gates runs it stands before whoever comes up the yard, and near a ball it stands still.
 		across = clampf(target, -side, side) if gap > MEETS_M and gap < Count.RUN * 2.0 and v.z > 0.0 else _reach
@@ -694,6 +712,47 @@ func _pass_by(w, ball: Vector3, v: Vector3) -> void:
 		_view.brush(ball)
 
 
+# Every opening counts once: it is a miss when the ball has gone by, when the drum goes up without a part, or when the ball
+# comes just after that.
+func _try(w, ball: Vector3, v: Vector3) -> void:
+	if not w.fleet.ctx.flow.engaged() or w.hp <= 0.0 or riding:
+		return
+	var off: Vector3 = w.family_point_at() - ball
+	var flat := Vector2(off.x, off.z).length()
+	if _tried == count.turns:
+		if off.z < -CORE_RADIUS and not _yielding:
+			_miss(w, ball, flat)
+		return
+	if _tried >= 0:
+		_miss(w, ball, INF)
+		return
+	var late := count.turns > 0 and _counted != count.turns - 1 and count.time < LATE_S - Count.RESET
+	if _counted != count.turns and off.z > 0.0 and flat < TRIES_M and v.z >= TRIES_MPS and v.z > absf(v.x):
+		if sheet_live():
+			_tried = count.turns
+		elif late and _recoil <= 0.0:
+			_tried = count.turns
+			_miss(w, ball, INF)
+
+
+func _miss(w, ball: Vector3, beside: float) -> void:
+	_counted = _tried
+	_tried = -1
+	count.missed()
+	_log(w, "missed %d" % count.misses)
+	if _view != null and not _answered and beside < BESIDE_M:
+		_view.points(ball)
+
+
+# A shot has glanced off the drum. A player who goes on shooting wants something from it, and is shown the gate.
+func shot_off(w) -> void:
+	_shots = _shots + 1 if _clock - _shot_at < SHOTS_APART_S else 1
+	_shot_at = _clock
+	if _shots >= SHOTS and w.fleet.ctx.flow.engaged() and not sheet_live() and _recoil <= 0.0 and _shrugged >= SHRUG:
+		_shots = 0
+		_ask(w, false)
+
+
 func _drum(w) -> Vector3:
 	return _view.wreck_at() if _view != null else w.family_point_at()
 
@@ -754,6 +813,8 @@ func log_position(w) -> Vector3:
 func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
+	_tried = -1
+	_counted = count.turns
 	if left == 0:
 		_clear_yard(w)
 		if _view != null:

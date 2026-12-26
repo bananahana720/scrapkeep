@@ -50,6 +50,8 @@ const KNOCK_HIGH := 8.5
 const CLANK_DB := 10.0
 # A ball that only just misses it sets it swinging this much of the way, and it rings, clearly weaker than from a blow.
 const BRUSHED := 0.4
+# Beside a ball that went by it swings to the ball, a little less than from a blow.
+const POINTS := 0.8
 const RING_DB := 0.0
 const NOSE_UP := 0.9
 # Against a gate it flies in this time, and is home again before the lamps are out.
@@ -344,6 +346,10 @@ func build(w) -> void:
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
+	_glance.ticked.connect(func(_at: Vector3) -> void:
+		_shutter.rattle()
+		if is_instance_valid(w) and w.mount_driver != null and w.mount_driver.has_method("shot_off"):
+			w.mount_driver.shot_off(w))
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -816,6 +822,18 @@ func brush(ball: Vector3) -> void:
 	_shove = BRUSHED
 	_aim = Dam.NO_GATE
 	_swings = _away(at.direction_to(ball))
+
+
+# The ball went by beside it: it swings to that side, where the eye is after it already.
+func points(ball: Vector3) -> void:
+	if _aim != Dam.NO_GATE and _shrugged < FROM_GATE:
+		return
+	var at := _core.global_position
+	_play("clank", at, 0.6, CLANK_DB)
+	_shrugged = 0.0
+	_shove = POINTS
+	_aim = Dam.NO_GATE
+	_swings = -_away(Vector3(ball.x - at.x, 0.0, 0.0))
 
 
 # A hook on its way to the drum: the rope shows how far it gets.
