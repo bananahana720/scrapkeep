@@ -4,7 +4,8 @@ extends SceneTree
 # outside and below each of the six parks it is brought back once and not again within ten seconds, with nobody steering.
 # Then the running game: a ball that rolls off the back of the Islands' first deck is on a deck again, by the net or by one
 # rescue, and is not brought back a second time.
-# Behind the Dam's edge walls a ball that rests, turns back or rolls on is back in the park after five seconds, and
+# Behind the Dam's edge walls a ball that rests or rolls on is back in the park after five seconds, one that turns back
+# five seconds after the wall stops it, for up to there it comes nearer, and
 # nothing a park offers lies on ground that counts as behind.
 # Planted: a keeper that remembers the edge of the park.
 # PLANT --plant-whole-map -> [60 Hz: behind the wall a ball is lost after five seconds, in the park never]: a play area as large as the map, so that nothing lies behind anything
@@ -135,7 +136,7 @@ func _park(id: String) -> void:
 		var node: int = good[_rng.randi() % good.size()]
 		var keeper = _keeper(terrain, graph, BackPlaces.of(id))
 		player.reset_to(terrain.drop_point(graph.px[node], graph.pz[node], 1.1), keeper.velocity())
-		balls.append({"player": player, "keeper": keeper, "backs": 0, "stood": false, "first": -1.0, "slow": INF, "at": Vector3.ZERO})
+		balls.append({"player": player, "keeper": keeper, "backs": 0, "stood": false, "first": -1.0, "slow": INF, "at": Vector3.ZERO, "heading": Vector3.ZERO})
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	var clock := 0.0
 	var thrown := false
@@ -152,7 +153,7 @@ func _park(id: String) -> void:
 	var lost := balls.filter(func(b: Dictionary) -> bool: return b["backs"] != 1)
 	var places := []
 	for b: Dictionary in lost:
-		places.append("%d times from %s" % [b["backs"], b["at"]])
+		places.append("%d times from %s, heading %s" % [b["backs"], b["at"], b["heading"].snappedf(0.1)])
 	_t.check("%s: each of %d lost balls comes back once" % [id, BALLS], lost.is_empty(), str(places.slice(0, 6)))
 	_t.check("%s: and stands on ground" % id, balls.all(func(b: Dictionary) -> bool: return b["stood"]))
 	var slow := balls.filter(func(b: Dictionary) -> bool: return b["slow"] < SLOWEST)
@@ -380,7 +381,8 @@ func _step(terrain, ball: Dictionary, tick: float, thrown: bool, clock: float) -
 		var at: Vector2 = ball["keeper"].place()
 		ball["at"] = terrain.drop_point(at.x, at.y)
 		ball["first"] = clock
-		player.reset_to(ball["at"], ball["keeper"].velocity())
+		ball["heading"] = ball["keeper"].velocity()
+		player.reset_to(ball["at"], ball["heading"])
 		return
 	ball["keeper"].roll(tick, p, v, player.state.on_floor())
 	if ball["backs"] > 0 and player.state.on_floor() and not ball["stood"]:
@@ -457,7 +459,7 @@ func _behind_the_wall() -> void:
 	for i in 2 * hz:
 		await physics_frame
 	var rect: Rect2 = game.ctx.terrain.map().play_rect
-	for case: Array in [["rests", BEHIND[1], Vector3.ZERO], ["turns back", BEHIND[0], Vector3.LEFT], ["rolls on", BEHIND[0], Vector3.RIGHT]]:
+	for case: Array in [["rests", BEHIND[1], Vector3.ZERO, 6.0], ["turns back", BEHIND[0], Vector3.LEFT, 9.0], ["rolls on", BEHIND[0], Vector3.RIGHT, 6.0]]:
 		var way: Vector3 = case[2]
 		game.player.reset_to(Vector3(case[1].x, game.ctx.terrain.height(case[1].x, case[1].z) + 1.1, case[1].z), way * 14.0)
 		if way != Vector3.ZERO:
@@ -466,7 +468,7 @@ func _behind_the_wall() -> void:
 		var back := -1.0
 		var backs := 0
 		var before: Vector3 = game.player.ball_position()
-		for i in 9 * hz:
+		for i in 12 * hz:
 			await physics_frame
 			var ball: Vector3 = game.player.ball_position()
 			if ball.distance_to(before) > 8.0:
@@ -475,7 +477,7 @@ func _behind_the_wall() -> void:
 					back = float(i) / hz
 					game.player.source.hold = {}
 			before = ball
-		_t.check("behind the wall, a ball that %s is back in the park once, after five seconds" % case[0], back > 4.5 and back < 6.0 and backs == 1 and rect.has_point(Vector2(before.x, before.z)),
+		_t.check("behind the wall, a ball that %s is back in the park once, after %s" % [case[0], "its last gain" if case[3] > 6.0 else "five seconds"], back > 4.5 and back < case[3] and backs == 1 and rect.has_point(Vector2(before.x, before.z)),
 			"%.1f s, %d times, now at %s" % [back, backs, before.round()])
 	var rest: Vector3 = PARK[0]
 	game.player.reset_to(Vector3(rest.x, game.ctx.terrain.height(rest.x, rest.z) + 1.1, rest.z), Vector3.ZERO)

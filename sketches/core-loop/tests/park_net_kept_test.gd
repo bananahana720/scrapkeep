@@ -10,8 +10,12 @@ extends SceneTree
 # there does not.
 # In the Pit the hoist's skips and ramps are hollow and open below. No place under one has room, with the skip up, down and
 # between, and beside them there is room.
+# A third round rolls against the road, at 200 places in each park, and the ball is lost beside it. It comes back turned by
+# no more than a right angle from the way it rolled, with its speed, and no deep drop lies in its line.
 # PLANT --plant-shut -> [the stage's start stays rare]: no place has room
+# PLANT --plant-road-only -> [turned by a right angle at most]: the road's own way, whichever way the ball rolled
 
+const BackPlaces := preload("res://src/world/back_places.gd")
 const Activities := preload("res://src/world/activities.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const FlumeGate := preload("res://src/combat/flume_gate.gd")
@@ -40,6 +44,10 @@ const HOISTS := {"park_pit": [Vector2(12.53, 216.14), Vector2(-12.98, 216.29)]}
 const BESIDE_M := 45.0
 # The middle of a drum with a gate, and a place on the floor its leaves sweep.
 const GATES := {"park_flume": {"drum": Vector2(230.0, 480.0), "place": Vector2(264.0, 488.7)}}
+
+# Nodes of the road a ball rolls over against it.
+const AGAINST := 8
+const TURNED_DEG := 90.1
 
 var _t := T.new("park_net_kept_test")
 var _rng := RandomNumberGenerator.new()
@@ -106,6 +114,7 @@ func _park(id: String) -> void:
 	_risen(id, level)
 	_spread(id, level)
 	_nearest(id, level)
+	_against(id, good)
 	_never_under(id)
 	_t.check("%s: asked for room, the park looked" % id, WholePark.asked(_terrain) > 0, "%d times" % WholePark.asked(_terrain))
 	if HOISTS.has(id):
@@ -122,7 +131,7 @@ func _nearest(id: String, level: Array) -> void:
 	var wrong := []
 	for i in BALLS:
 		var shut := []
-		var keeper = _keeper(func(_ball) -> bool: return true, func(place, _machines) -> bool: return place not in shut)
+		var keeper = _keeper(func(_ball) -> bool: return true, func(place, _machines) -> bool: return place not in shut, AnyWay)
 		for at: Vector2 in _line_from(level[_rng.randi() % level.size()]):
 			keeper.roll(SafeGround.LOOK_EVERY_S, Vector3(at.x, _graph.py[ParkGraph.lattice_index(at.x, at.y)] + 1.0, at.y), Vector3.RIGHT * 20.0, true)
 		var lost := _at(level[_rng.randi() % level.size()])
@@ -133,6 +142,89 @@ func _nearest(id: String, level: Array) -> void:
 				wrong.append("%s for a ball lost at %s, not %s" % [keeper.place(lost), lost, kept[k]])
 			shut.append(kept[k])
 	_t.check("%s: a lost ball comes back to the nearest place kept that has room" % id, wrong.is_empty(), str(wrong.slice(0, 3)))
+
+
+# Asks only which place is near and has room, not which way a ball heads there.
+class AnyWay extends SafeGround:
+	func _onward(_at: Vector2, ways: Array, _far: float) -> Vector3:
+		return ways[0]
+
+
+# The road's own way, as if the ball had none.
+class RoadOnly extends SafeGround:
+	func _onward(at: Vector2, ways: Array, far: float) -> Vector3:
+		_way = Vector3.ZERO
+		return super(at, ways, far)
+
+
+func _against(id: String, good: Array) -> void:
+	var made: GDScript = RoadOnly if T.plant_active("--plant-road-only") else SafeGround
+	var turns := []
+	var away := []
+	var wrong := []
+	var slow := 0
+	var starts := 0
+	var falls := []
+	while turns.size() < BALLS:
+		var road: Array = _road_from(good[_rng.randi() % good.size()])
+		if road.size() < 4:
+			continue
+		road.reverse()
+		var keeper = made.new(_graph, _terrain.map().play_rect, _terrain.map().spawn, _terrain.entry_heading(_stage), _terrain.free_run,
+			BackPlaces.of(id), _terrain.on_ground, _terrain.has_room)
+		var speed := _rng.randf_range(8.0, 40.0)
+		var way := Vector3.ZERO
+		for i in range(1, road.size()):
+			var step := _at(road[i]) - _at(road[i - 1])
+			way = Vector3(step.x, 0.0, step.y).normalized()
+			keeper.roll(SafeGround.LOOK_EVERY_S, _graph.position(road[i]) + Vector3.UP * Tuning.RADIUS, way * speed, true)
+		var side := way.cross(Vector3.UP) * _rng.randf_range(-60.0, 60.0)
+		var lost := _at(road[-1]) + Vector2(side.x, side.z)
+		var at: Vector2 = keeper.place(lost)
+		var back: Vector3 = keeper.velocity(lost)
+		var turn := rad_to_deg(way.angle_to(back.normalized()))
+		turns.append(turn)
+		away.append(at.distance_to(_at(road[-1])))
+		starts += int(at == _terrain.map().spawn)
+		slow += int(absf(back.length() - maxf(speed, SafeGround.SPEED_MIN)) > 0.01)
+		if turn > TURNED_DEG:
+			wrong.append("%.0f degrees at %s" % [turn, at])
+		var drop := _drop_ahead(at, back.normalized())
+		if drop > SafeGround.ROOM_M:
+			falls.append("%.0f m at %s" % [drop, at])
+	turns.sort()
+	away.sort()
+	print("[kept] %s against the road: %d balls, turned %.0f degrees in the middle, %.0f for the farthest tenth, %.0f at most, %d by less than 1; back %.1f m off in the middle, %.1f m for the farthest tenth; start %d times; a drop ahead %d"
+		% [id, turns.size(), turns[turns.size() / 2], turns[turns.size() * 9 / 10], turns[-1], turns.filter(func(turn: float) -> bool: return turn < 1.0).size(),
+			away[away.size() / 2], away[away.size() * 9 / 10], starts, falls.size()])
+	_t.check("%s: a ball lost while it rolls against the road is turned by a right angle at most" % id, wrong.is_empty(), "%d of %d, %s" % [wrong.size(), turns.size(), wrong.slice(0, 4)])
+	_t.check("%s: and comes back with the speed it had" % id, slow == 0, str(slow))
+	_t.check("%s: and heads for no drop" % id, falls.is_empty(), "%d of %d, %s" % [falls.size(), turns.size(), falls.slice(0, 4)])
+
+
+# The nodes a road leads over from here towards the landmark, on the ground.
+func _road_from(node: int) -> Array:
+	var out := [node]
+	while out.size() < AGAINST:
+		var next := -1
+		var best: float = _graph.d_land[out[-1]]
+		for e in range(_graph.off[out[-1]], _graph.off[out[-1] + 1]):
+			var to: int = _graph.to[e]
+			if _graph.ride[e] < 0 and _graph.node_flags[to] & ParkGraph.OPEN and _graph.d_land[to] < best:
+				best = _graph.d_land[to]
+				next = to
+		if next < 0:
+			break
+		out.append(next)
+	return out
+
+
+# How far the ground falls below a place within the first metres of a way.
+func _drop_ahead(at: Vector2, way: Vector3) -> float:
+	var deep := 0.0
+	for step in int(SafeGround.AHEAD_M / 2.0):
+		deep = maxf(deep, _terrain.height(at.x, at.y) - _terrain.height(at.x + way.x * step * 2.0, at.y + way.z * step * 2.0))
+	return deep
 
 
 # Up to twelve good places in a row, 8 m apart, from a node on.
@@ -244,15 +336,15 @@ func _lying(on: Vector2) -> Vector3:
 	return from + query.motion * part if part < 1.0 else Vector3.INF
 
 
-func _keeper(lies: Callable, room: Callable):
-	return SafeGround.new(_graph, _terrain.map().play_rect, _terrain.map().spawn, _terrain.entry_heading(_stage), _terrain.free_run, [], lies, room)
+func _keeper(lies: Callable, room: Callable, made: GDScript = SafeGround):
+	return made.new(_graph, _terrain.map().play_rect, _terrain.map().spawn, _terrain.entry_heading(_stage), _terrain.free_run, [], lies, room)
 
 
 # Bodies that rise after the ball rolled: over its newest place, then over all of them.
 func _risen(id: String, level: Array) -> void:
 	var shut := []
 	var manned := []
-	var keeper = _keeper(func(_ball) -> bool: return true, func(place: Vector2, machines: bool) -> bool: return not place in shut and not (machines and place in manned))
+	var keeper = _keeper(func(_ball) -> bool: return true, func(place: Vector2, machines: bool) -> bool: return not place in shut and not (machines and place in manned), AnyWay)
 	var spawn: Vector2 = _terrain.map().spawn
 	var apart := []
 	for node: int in level:

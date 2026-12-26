@@ -6,15 +6,21 @@ extends RefCounted
 # is, it is the named place (BackPlaces) the ball rolled past.
 # A few such places are kept. The ball goes to the one nearest to where it was lost of those where a ball has room now,
 # for things rise in a park. When a machine stands on every one of them, only what is not a machine counts.
-# The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
-# place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
-# Before the first good place that is the stage's start.
+# The ball comes back to that very spot with the speed it had when it left the ground, in the direction it last rolled on
+# open ground. Where good ground does not go on that way it takes the road, along whichever of its two ways is nearer to
+# that direction, and is never turned by more than a right angle. A place where both ways turn it further, or meet a wall,
+# a rock or a drop, is passed over for the next. When all are, the ball goes to the nearest where any way within a right
+# angle leads on. Only when there is none it takes the nearest place's road however far that turns it.
+# Before the first good place, or with no room at any, that is the stage's start, and the same is asked there.
 # A ball that creeps or bounces over the ground keeps none of these. When none is near, the good ground next to it that a
 # way leads to is kept, however slow it is.
 # A Warden's fight can open at the end of a long flight or a ride high over the ground. Then the good ground nearest to
 # where it opens is kept, at a few spots, for something may stand on one.
-# A ball that stands or rolls STRAYED_S on ground outside the play area that no way leads back from is lost too, and so
-# is one that is so long under the park's ground.
+# A ball that stands or rolls STRAYED_S on ground outside the play area that no way leads back from is lost too, unless it
+# gets nearer: the time starts anew whenever the ball is NEARER_M closer to the nearest place with a way back than it has
+# been since it went astray, in height as long as it is too slow to roll up to there freely, else in distance. What it
+# gained once does not count again, so rocking to and fro in a hollow ends.
+# One that is STRAYED_S under the park's ground is lost whatever it does.
 
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
@@ -30,6 +36,18 @@ const SPEED_MIN := 14.0
 const ROLLING := 6.0
 const STRAYED_S := 5.0
 const AIR_SHARE := 0.3
+const NEARER_M := 1.0
+# How far round a ball astray a way back is looked for. Beyond that it is the edge of the play area.
+const WAY_BACK_M := 48.0
+const GRAVITY := 26.0
+# So far ahead of a place no drop may lie in the way the ball heads, and so far where a place gives that much. The ball
+# keeps its own direction only where good ground goes on that far.
+const AHEAD_M := 40.0
+const FAR_AHEAD_M := 80.0
+# Slower than this a ball has no direction of its own.
+const MOVING := 1.0
+const RIGHT_ANGLE := -0.001
+const FAN_DEG := [30.0, -30.0, 60.0, -60.0, 90.0, -90.0]
 # How far from where a fight opens its ground may lie, at how many spots it is remembered, and how far apart those lie.
 const FIGHT_M := 48.0
 const FIGHT_SPOTS := 3
@@ -51,8 +69,13 @@ var _next := {}
 var _named := []
 var _inside := Rect2()
 var _speed := 0.0
+# The direction the ball last rolled on open ground.
+var _way := Vector3.ZERO
 var _look_left := 0.0
 var _beyond_s := 0.0
+# The least distance and the least height to a way back since the ball went astray.
+var _least := Vector2.INF
+var _least_look := 0.0
 
 
 # `free` takes a place and a way, and says whether a ball can roll off along it. `named` are the park's BackPlaces.
@@ -78,8 +101,14 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, under 
 		return
 	if not on_floor:
 		return
-	_beyond_s = _beyond_s + delta if beyond(_graph, _inside, ball) else 0.0
 	_speed = Vector2(velocity.x, velocity.z).length()
+	if beyond(_graph, _inside, ball):
+		_astray_for(delta, ball)
+	else:
+		came_back()
+		var on := ParkGraph.lattice_index(ball.x, ball.z)
+		if _speed >= MOVING and _graph.node_flags[on] & ParkGraph.OPEN and is_finite(_graph.d_land[on]):
+			_way = Vector3(velocity.x, 0.0, velocity.z).normalized()
 	if _look_left > 0.0:
 		return
 	_look_left = LOOK_EVERY_S
@@ -100,6 +129,34 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, under 
 	if not row.is_empty():
 		_next = {"node": ParkGraph.lattice_index(row["at"].x, row["at"].y), "at": row["at"],
 			"named_way": Vector3(row["way"].x, 0.0, row["way"].y).normalized()}
+
+
+func _astray_for(delta: float, ball: Vector3) -> void:
+	_least_look -= delta
+	if _least_look <= 0.0:
+		_least_look = LOOK_EVERY_S
+		var left := _way_left(ball)
+		var fast := _speed * _speed >= 2.0 * GRAVITY * left.y
+		if left.y <= _least.y - NEARER_M and left.x <= _least.x + NEARER_M or fast and left.x <= _least.x - NEARER_M:
+			_least = _least.min(left)
+			_beyond_s = 0.0
+	_beyond_s += delta
+
+
+# How far the nearest place with a way back is, and how high the ground on the line there rises over the ball.
+func _way_left(ball: Vector3) -> Vector2:
+	var here := Vector2(ball.x, ball.z)
+	var to := here.clamp(_inside.position, _inside.end)
+	for node: int in _graph.disc_nodes(here, minf(WAY_BACK_M, here.distance_to(to))):
+		var at := Vector2(_graph.px[node], _graph.pz[node])
+		if is_finite(_graph.d_land[node]) and at.distance_to(here) < to.distance_to(here):
+			to = at
+	var away := to.distance_to(here)
+	var top := -INF
+	for step in ceili(away / ParkGraph.STEP_M) + 1:
+		var on := here.move_toward(to, step * ParkGraph.STEP_M)
+		top = maxf(top, _graph.py[ParkGraph.lattice_index(on.x, on.y)])
+	return Vector2(away, maxf(0.0, top - ball.y))
 
 
 # The newest is always kept. The one before it stays only if it lies apart from the older ones, else the older one near it
@@ -181,7 +238,7 @@ static func _always(_what, _machines := false) -> bool:
 	return true
 
 
-# The nearest place kept that has room, empty when there is none. Without a `lost` it is the newest.
+# Where the ball goes back to and the way it heads there. Without a `lost` the newest place counts as the nearest.
 func _back(lost: Vector2) -> Dictionary:
 	var from := _kept.duplicate()
 	from.reverse()
@@ -189,10 +246,57 @@ func _back(lost: Vector2) -> Dictionary:
 		from.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return a["at"].distance_squared_to(lost) < b["at"].distance_squared_to(lost))
 	for machines: bool in [true, false]:
-		for place: Dictionary in from:
-			if _room.call(place["at"], machines):
-				return place
-	return {}
+		var roomy := from.filter(func(place: Dictionary) -> bool: return _room.call(place["at"], machines))
+		if roomy.is_empty():
+			continue
+		for ask: Array in [[_roads, FAR_AHEAD_M], [_roads, AHEAD_M], [_fan, AHEAD_M]]:
+			for place: Dictionary in roomy:
+				var way := _onward(place["at"], ask[0].call(place), ask[1])
+				if way != Vector3.ZERO:
+					return {"at": place["at"], "way": way}
+		return {"at": roomy[0]["at"], "way": _heading(roomy[0])}
+	var start := _onward(_start, [_start_way, -_start_way] + _fan({}), AHEAD_M)
+	return {"at": _start, "way": start if start != Vector3.ZERO else _start_way}
+
+
+# The first of these ways that turns the ball by no more than a right angle and leads on from there.
+func _onward(at: Vector2, ways: Array, far: float) -> Vector3:
+	for way: Vector3 in ways:
+		if way != Vector3.ZERO and way.dot(_way) >= RIGHT_ANGLE and not _drops(at, way, far) and _free.call(at, way):
+			return way
+	return Vector3.ZERO
+
+
+# The ball's own direction where good ground goes on that way, then the road's two ways, the one nearer to it first.
+func _roads(place: Dictionary) -> Array:
+	var ways := []
+	if place["named_way"] != Vector3.ZERO:
+		ways = [place["named_way"], -place["named_way"]]
+	else:
+		ways = [_road(place["node"], ROAD_HOPS, 1.0), _road(place["node"], ROAD_HOPS, -1.0), _road(place["node"], 1, 1.0), _road(place["node"], 1, -1.0),
+			place["way"], -place["way"]]
+	if _way == Vector3.ZERO:
+		return ways
+	ways.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.dot(_way) > b.dot(_way))
+	return [_way] + ways if place["named_way"] == Vector3.ZERO and _goes_on(place["at"]) else ways
+
+
+func _fan(_place: Dictionary) -> Array:
+	return [_way] + FAN_DEG.map(func(turn: float) -> Vector3: return _way.rotated(Vector3.UP, deg_to_rad(turn)))
+
+
+func _goes_on(at: Vector2) -> bool:
+	return _ahead(at, _way, FAR_AHEAD_M).all(func(node: int) -> bool: return good(_graph, _inside, node))
+
+
+func _drops(at: Vector2, way: Vector3, far: float) -> bool:
+	var ground: float = _graph.py[ParkGraph.lattice_index(at.x, at.y)]
+	return _ahead(at, way, far).any(func(node: int) -> bool: return ground - _graph.py[node] > ROOM_M)
+
+
+func _ahead(at: Vector2, way: Vector3, far: float) -> Array:
+	return range(1, int(far / ParkGraph.STEP_M) + 1).map(func(step: int) -> int:
+		return ParkGraph.lattice_index(at.x + way.x * step * ParkGraph.STEP_M, at.y + way.z * step * ParkGraph.STEP_M))
 
 
 # The nearest named place the ball rolls past, empty when there is none.
@@ -243,38 +347,39 @@ func astray(ball: Vector3, netted: bool) -> float:
 
 func came_back() -> void:
 	_beyond_s = 0.0
+	_least = Vector2.INF
+	_least_look = 0.0
 
 
 func place(lost := Vector2.INF) -> Vector2:
-	return _back(lost).get("at", _start)
+	return _back(lost)["at"]
 
 
 func velocity(lost := Vector2.INF) -> Vector3:
-	return _heading(_back(lost)) * maxf(_speed, SPEED_MIN)
+	return _back(lost)["way"] * maxf(_speed, SPEED_MIN)
 
 
 func _heading(back: Dictionary) -> Vector3:
-	if back.is_empty():
-		return _start_way
 	if back["named_way"] != Vector3.ZERO:
 		return back["named_way"]
 	for hops in [ROAD_HOPS, 1]:
-		var way := _road(back["node"], hops)
+		var way := _road(back["node"], hops, 1.0)
 		if way != Vector3.ZERO and _free.call(back["at"], way):
 			return way
 	return back["way"]
 
 
-# The way a road leaves a node, a few nodes on so that it does not follow the grid's own corners.
-func _road(from: int, hops: int) -> Vector3:
+# The way a road leaves a node, a few nodes on so that it does not follow the grid's own corners. `on` is 1 towards the
+# landmark and -1 away from it.
+func _road(from: int, hops: int, on: float) -> Vector3:
 	var node := from
 	for hop in hops:
 		var next := -1
-		var best: float = _graph.d_land[node]
+		var best: float = _graph.d_land[node] * on
 		for e in range(_graph.off[node], _graph.off[node + 1]):
 			# At a deck's lip only a flight leads on, and that is the way to face there.
-			if (hop == 0 or _graph.ride[e] < 0) and _graph.d_land[_graph.to[e]] < best:
-				best = _graph.d_land[_graph.to[e]]
+			if (hop == 0 or _graph.ride[e] < 0) and is_finite(_graph.d_land[_graph.to[e]]) and _graph.d_land[_graph.to[e]] * on < best:
+				best = _graph.d_land[_graph.to[e]] * on
 				next = _graph.to[e]
 		if next < 0:
 			break
