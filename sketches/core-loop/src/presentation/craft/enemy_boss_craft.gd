@@ -586,8 +586,8 @@ static func dispatch_pod(radius: float, height: float) -> ArrayMesh:
 static func apply_dispatch_pod_materials(mesh_instance: MeshInstance3D) -> void:
 	if mesh_instance == null:
 		return
-	var oxide := craft_shader_material("dispatch_pod_oxide", "oxidized_hull_plating", Palette.RUST, Palette.CHARCOAL, 0.64, 0.32, Palette.AMBER, 1.8)
-	var brass := craft_shader_material("dispatch_pod_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.42, 0.72, Palette.AMBER, 0.6)
+	var oxide := craft_shader_material("dispatch_pod_oxide", "oxidized_hull_plating", Palette.RUST, Palette.CHARCOAL, 0.64, 0.32, Palette.HAZARD, 1.8)
+	var brass := craft_shader_material("dispatch_pod_brass", "oxidized_hull_plating", Palette.BRASS, Palette.COPPER, 0.42, 0.72, Palette.HAZARD, 0.6)
 	apply_pair(mesh_instance, oxide, brass)
 
 

@@ -96,7 +96,7 @@ func _build_crew() -> void:
 	radius = BODY_RADIUS
 	half_height = BODY_HALF
 	_add_capsule(BODY_RADIUS, BODY_HALF * 2.0, Palette.RUST).free()
-	_glow = Palette.solid(Palette.AMBER, GLOW_IDLE)
+	_glow = Palette.solid(Palette.RUST, GLOW_IDLE)
 	var model := Splitter.SpecialRig.seat(self, _visual_parent(), BODY, "splitter_piece")
 	if model != null:
 		_body = model
@@ -304,7 +304,7 @@ func _pose_eyes(intent: float, fade: float) -> void:
 		var side := Vector3(1 - 2 * index, 1.0, 1.0)
 		var brow := Basis(Vector3.BACK, side.x * (0.06 + 0.37 * intent))
 		_eyes.place(index, Transform3D(brow * Basis.from_scale(Vector3(1.0, 1.0 - 0.42 * intent, 1.0)), side * Vector3(0.23, 0.07, 1.0)))
-	_eyes.set_instance_shader_parameter(&"inst_emit_color", Palette.ICE.lerp(Palette.AMBER, intent).srgb_to_linear())
+	_eyes.set_instance_shader_parameter(&"inst_emit_color", Palette.ICE.lerp(Palette.HAZARD, intent).srgb_to_linear())
 
 
 static func slam_pose(rest: Transform3D, stroke: float, motion: float) -> Transform3D:
@@ -348,7 +348,7 @@ func _pose() -> void:
 		return
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var blink := 1.0 if calm else (0.5 + 0.5 * sin(_t * TAU * FlashGuard.rate(lerpf(3.0, 10.0, burn))))
-	var col := Palette.AMBER.lerp(Palette.HAZARD, burn)
+	var col := Palette.RUST.lerp(Palette.HAZARD, burn)
 	if not _glow.albedo_color.is_equal_approx(col):
 		_glow.albedo_color = col
 	if not _glow.emission.is_equal_approx(col):

@@ -411,7 +411,7 @@ func _light_cable_warn(progress: float) -> void:
 	if _cable_material == null:
 		return
 	_cable_material.emission_enabled = true
-	_cable_material.emission = Palette.AMBER.lerp(EventKinds.role_color("live"), progress)
+	_cable_material.emission = Palette.CABLE.lerp(EventKinds.role_color("live"), progress)
 	_cable_material.emission_energy_multiplier = FlashGuard.spike(0.25, lerpf(0.25, PLATE_GLOW_LIVE, progress))
 
 

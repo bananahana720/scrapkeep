@@ -615,7 +615,7 @@ func _pose() -> void:
 			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.8, 3.2 * pulse)
 		else:
 			_signal_material.emission_enabled = warn or escalation > 0
-			_signal_material.emission = Palette.AMBER
+			_signal_material.emission = Palette.HAZARD if warn else Palette.RUST
 			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.6 * escalation, 2.5 * clampf(_t / SUCK, 0.0, 1.0)) if warn else 0.6 * escalation
 	if warn and _flush_active and _t < suck_s:
 		_siren_fx_t += get_physics_process_delta_time()

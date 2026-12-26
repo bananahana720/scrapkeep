@@ -346,7 +346,7 @@ func _step_lamp_anticipation(delta: float) -> void:
 		var s := 1.0 + (0.12 if is_live else 0.10 * warn_u) * (0.5 if calm else pulse)
 		lamp.scale = Vector3.ONE * s
 		if i < _lamp_emitter_mats.size() and _lamp_emitter_mats[i] != null:
-			var tint := Palette.HAZARD.lerp(Palette.AMBER, 0.25 if _flash_beam else 0.0)
+			var tint := Palette.HAZARD
 			_lamp_emitter_mats[i].albedo_color = tint
 			_lamp_emitter_mats[i].emission = tint
 			var peak := 1.65 if is_live else lerpf(0.75, 1.55, warn_u)
