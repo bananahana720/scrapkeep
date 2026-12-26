@@ -3,6 +3,7 @@ extends RefCounted
 ## Its middle is the ground between the posts, the beam lies along x. One mesh for every frame of the same size.
 
 const ThrowLook := preload("res://src/world/throw_look.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SawnTimber := preload("res://src/presentation/sawn_timber.gd")
 
 const KEY := 1910
@@ -43,13 +44,18 @@ static func build(look: ThrowLook, high: float, half: float, reach: float) -> Ar
 	return timber.mesh(look, weld.mesh())
 
 
+## A post is as wide as the ball, and nothing solid keeps the lens out of it. So it opens for the ball as the masts do.
+static func open(frame: MeshInstance3D, paints: Dictionary) -> void:
+	ClearViewProps.mark(frame, paints)
+
+
 ## Drawn once out of sight, so the first frame that comes into view costs nothing.
 static func warm_materials() -> Array:
 	var look := ThrowLook.new()
 	var out := []
 	out.append_array(SawnTimber.paints(look))
 	out.append(look.iron())
-	return out
+	return out.map(func(paint: Material) -> Material: return ClearViewProps.material(paint))
 
 
 static func _post(timber: SawnTimber, weld: ThrowLook.Weld, iron: Material, x: float, high: float) -> void:

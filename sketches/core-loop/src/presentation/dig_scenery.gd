@@ -1284,6 +1284,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 
 	# Every frame has the same size, so one mesh serves them all.
 	var gantry := SwingGantry.build(ThrowLook.new(), SWING_HIGH_M, SWING_HALF_M, SWING_REACH_M)
+	var opened := {}
 	var marker_mat := StandardMaterial3D.new()
 	marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	marker_mat.albedo_color = Color(1.0, 0.78, 0.34)
@@ -1311,6 +1312,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 		var frame := MeshInstance3D.new()
 		frame.name = "Timber"
 		frame.mesh = gantry
+		SwingGantry.open(frame, opened)
 		g_vis.add_child(frame)
 		if marker_mesh != null:
 			var beacon := MeshInstance3D.new()

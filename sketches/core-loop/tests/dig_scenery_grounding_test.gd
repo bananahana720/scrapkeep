@@ -4,6 +4,7 @@ extends SceneTree
 # and the Sinkhole (stage 4). Every arch, cut face, rubble/strut/shell/timber piece, swing frame,
 # lamp post, and rail base must sit on or in the ground at its feet with <= 0.5 m of air below.
 # A heap of rubble has a flat underside, so it lies in the ground over its whole footprint.
+# A swing frame opens where it stands between the lens and the ball (`-- --plant-shut` closes one timber).
 # Includes a planted fault using the old floating arch near the Pit adit (-385, 185).
 
 const T := preload("res://tests/support/t.gd")
@@ -178,6 +179,16 @@ func _check_stage(stage: int) -> void:
 			frames.append((g.get_node("Timber") as MeshInstance3D).mesh)
 		_t.check("%s swing frames share one mesh of scanned timber and iron" % map_id,
 			frames.size() == 3 and frames.count(frames[0]) == 3 and _flat_surfaces(frames[0]) == 0)
+		var shut: Array[String] = []
+		for g: Node in gantries.get_children():
+			var frame := g.get_node("Timber") as MeshInstance3D
+			if g.get_index() == 0 and T.plant_active("--plant-shut"):
+				frame.set_surface_override_material(0, null)
+			for i in frame.mesh.get_surface_count():
+				var paint := frame.get_active_material(i) as ShaderMaterial
+				if paint == null or not paint.shader.code.contains("chase_cut("):
+					shut.append("%s %d" % [g.name, i])
+		_t.check("%s swing frames open for the ball, every timber and iron" % map_id, shut.is_empty(), str(shut))
 		# Planted fault: a post in one flat colour.
 		var flat := BoxMesh.new()
 		flat.material = StandardMaterial3D.new()
