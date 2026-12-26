@@ -88,6 +88,8 @@ export function formatFinding(item) {
   return `${item.rule} ${item.path}:${item.line} ${item.message}`;
 }
 
+// quirk: the rules ask for one file after another. Keeping every file's lines costs more to hold than to split again.
+const KEPT_TEXTS = 4;
 const codeLinesCache = new Map();
 
 function codeLines(text) {
@@ -97,7 +99,7 @@ function codeLines(text) {
     .split("\n")
     .map((raw, index) => ({ raw, number: index + 1, code: raw.trim() }))
     .filter((line) => !line.code.startsWith("#") && !line.code.startsWith("//"));
-  if (codeLinesCache.size > 4096) codeLinesCache.clear();
+  if (codeLinesCache.size >= KEPT_TEXTS) codeLinesCache.clear();
   codeLinesCache.set(text, cached);
   return cached;
 }
@@ -491,6 +493,7 @@ const tickRead = /\bball_position\b|\b(?:active_)?body\(\)\s*\.\s*global_(?:posi
 
 export function lintL8(file, rel, text, allowed = SIM_READS) {
   if (!/^src\/(?:presentation|ui)\//.test(rel)) return [];
+  if (!allowed[rel] && text.search(tickRead) < 0) return [];
   const reads = codeLines(text).flatMap((line) =>
     (line.raw.replace(tickGuard, "").match(tickRead) ?? []).map(() => line),
   );
@@ -558,6 +561,8 @@ function parseCallArgsAt(text, openParenIdx) {
   return args;
 }
 
+const placeReadOf =
+  /(?<![\w.])([A-Za-z_]\w*)\s*\.\s*(?:global_position|global_transform|position)\b/g;
 const placeRead = /\.\s*(?:global_position|global_transform|position)\b/;
 
 const depthOf = (line) => {
@@ -568,6 +573,9 @@ const depthOf = (line) => {
 
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
+  const read = new Set(
+    Array.from(maskedLines.join("\n").matchAll(placeReadOf), (match) => match[1]),
+  );
   const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
   for (let i = 0; i < maskedLines.length; i++) {
     if (!maskedLines[i].includes("func")) continue;
@@ -579,7 +587,7 @@ function findUnsafePlaceHelpers(maskedLines) {
       const m = part.trim().match(/^([A-Za-z_]\w*)/);
       return m ? m[1] : "";
     });
-    if (params.every((p) => !p)) continue;
+    if (!params.some((param) => read.has(param))) continue;
     const bodyLines = [];
     const colonIdx = match[4].indexOf(":");
     if (colonIdx !== -1 && match[4].slice(colonIdx + 1).trim()) {
@@ -614,7 +622,7 @@ function findUnsafePlaceHelpers(maskedLines) {
 }
 
 export function lintL9(file, text, rel = "") {
-  const results = codeLines(text)
+  const results = (text.includes("player") && placeRead.test(text) ? codeLines(text) : [])
     .filter(
       (line) =>
         line.raw.includes("player") &&
@@ -684,6 +692,7 @@ const handMove =
   /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
 
 export function lintL10(file, rel, text, allowed = HAND_MOVED) {
+  if (!allowed[rel] && text.search(handMove) < 0) return [];
   const writes = codeLines(text).flatMap((line) =>
     (line.raw.match(handMove) ?? []).map(() => line),
   );
@@ -1197,10 +1206,19 @@ function faultWrite(name) {
   return re;
 }
 
+const anyOf = new Map();
+
+function namedIn(text, names) {
+  const key = names.join("|");
+  if (!key) return [];
+  if (!anyOf.has(key)) anyOf.set(key, new RegExp(key));
+  return anyOf.get(key).test(text) ? names.filter((name) => text.includes(name)) : [];
+}
+
 export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
   const out = [];
   const names = Object.keys(switches);
-  const activeNames = names.filter((name) => text.includes(name));
+  const activeNames = namedIn(text, names);
   if (activeNames.length > 0) {
     let resetting = false;
     for (const line of codeLines(text)) {
@@ -1969,7 +1987,7 @@ export function maskGdStringsAndComments(text) {
   let masked = maskedTexts.get(text);
   if (masked === undefined) {
     masked = maskText(text);
-    if (maskedTexts.size > 4096) maskedTexts.clear();
+    if (maskedTexts.size >= KEPT_TEXTS) maskedTexts.clear();
     maskedTexts.set(text, masked);
   }
   return masked;
@@ -2964,7 +2982,17 @@ function lintTests(sketch) {
     ),
   ];
   findings.push(...lintL3(flagFiles, tuning));
-  if (sketch === "core-loop") findings.push(...lintOldMaps(testFiles, toolFiles, relative));
+  if (sketch === "core-loop") {
+    const texts = new Map(
+      [...testFiles, ...toolFiles].map((file) => [file.path.slice(relative.length + 1), file.text]),
+    );
+    const scripts = [...texts.keys()].filter((rel) => rel.endsWith(".gd"));
+    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (rel) =>
+      texts.get(rel),
+    ))
+      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
+    findings.push(...lintOldMaps(testFiles, toolFiles, relative));
+  }
   findings.push(...testFiles.filter((file) => file.path.endsWith(".gd")).flatMap(lintL62));
   const tests = walkEntries(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
@@ -3098,12 +3126,15 @@ function lintLayers(directory, relative) {
     prefix: relative,
     preloadedFiles,
   });
-  return arch.findings;
+  return {
+    findings: arch.findings,
+    texts: new Map(preloadedFiles.map(({ rel, text }) => [rel, text])),
+  };
 }
 
 function lintPromises(directory, relative) {
-  const findings = lintLayers(directory, relative);
-  const promises = runPromiseCheck({ sketchDir: directory });
+  const { findings, texts } = lintLayers(directory, relative);
+  const promises = runPromiseCheck({ sketchDir: directory, texts });
   for (const item of promises.findings) {
     findings.push(
       finding(
@@ -3122,6 +3153,8 @@ function lintPromises(directory, relative) {
   };
   return { findings, promises: sums };
 }
+
+const IN_TESTS_THREAD = /^(?:tests|tools)\/.*\.gd$/;
 
 function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
@@ -3144,7 +3177,8 @@ function lintForms(directory, relative, { skipModelCheck }) {
     if (!texts.has(rel)) texts.set(rel, readFileSync(path.join(directory, rel), "utf8"));
     return texts.get(rel);
   };
-  const godotFiles = sketchSources(directory);
+  // quirk: the tests' thread holds the scripts of tests/ and tools/, so their names are read there.
+  const godotFiles = sketchSources(directory).filter((rel) => !IN_TESTS_THREAD.test(rel));
   for (const { rule, rel, line, message, unconditional } of [
     ...lintNames(godotFiles, read),
     ...lintShaderText(godotFiles, read),

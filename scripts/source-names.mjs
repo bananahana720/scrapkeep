@@ -32,7 +32,7 @@ const TOP_LEVELS =
 export function twiceDeclared(text) {
   const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
   // quirk: nearly every script names each thing once, and then no line has to be looked at alone.
-  const names = Array.from(code.matchAll(TOP_LEVELS), (match) => match[1]);
+  const names = (code.match(TOP_LEVELS) ?? []).map((hit) => /\w+$/.exec(hit)[0]);
   if (new Set(names).size === names.length) return [];
   const seen = new Map();
   const out = [];

@@ -471,7 +471,7 @@ function calledAlive(callers, deadFuncs) {
   return false;
 }
 
-export function indexGdSource(sketchDir) {
+export function indexGdSource(sketchDir, texts = new Map()) {
   const srcDir = path.join(sketchDir, "src");
   const tuningPath = path.join(srcDir, "movement", "tuning.gd");
   const offOptions = existsSync(tuningPath)
@@ -483,7 +483,7 @@ export function indexGdSource(sketchDir) {
     if (entry.dir || path.extname(entry.rel) !== ".gd") continue;
     const rel = `src/${entry.rel.split(path.sep).join("/")}`;
     if (VALIDATOR_FILES.has(rel) || rel.startsWith("src/dev/")) continue;
-    files.push(parseGdFile(rel, readFileSync(entry.full, "utf8"), offOptions));
+    files.push(parseGdFile(rel, texts.get(rel) ?? readFileSync(entry.full, "utf8"), offOptions));
   }
   const callersByName = new Map();
   const addCaller = (callee, caller) => {
@@ -1096,8 +1096,8 @@ function checkCore(coreTables, index) {
   return [...unique.values()];
 }
 
-export function checkPromises(sketchDir) {
-  const index = indexGdSource(sketchDir);
+export function checkPromises(sketchDir, texts) {
+  const index = indexGdSource(sketchDir, texts);
   const tables = collectTables(sketchDir);
   const asked = new Set(
     [
@@ -1160,8 +1160,9 @@ export function applyPromiseBaseline(findings, baselineEntries = []) {
 export function runPromiseCheck({
   sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
   baselinePath = BASELINE_FILE,
+  texts,
 } = {}) {
-  const result = checkPromises(sketchDir);
+  const result = checkPromises(sketchDir, texts);
   const baselineEntries =
     baselinePath && existsSync(baselinePath)
       ? (JSON.parse(readFileSync(baselinePath, "utf8")).entries ?? [])

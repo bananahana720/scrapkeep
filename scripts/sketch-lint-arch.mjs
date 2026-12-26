@@ -232,6 +232,13 @@ export function extractGdEdges(files) {
   const word = initials ? new RegExp(`(?<![.\\w])[${initials}]\\w*`, "g") : null;
   const classRefs = (code) =>
     word ? (code.match(word) ?? []).filter((name) => classNames.has(name)) : [];
+  const placesOf = (text, names) =>
+    names.size === 0
+      ? []
+      : Array.from(
+          text.matchAll(new RegExp(`(?<![.\\w])(?:${[...names].join("|")})\\b`, "g")),
+          (match) => match.index,
+        );
   const edges = [];
 
   for (const file of files) {
@@ -256,10 +263,8 @@ export function extractGdEdges(files) {
     if (!file.rel.endsWith(".gd")) continue;
     const mayHaveRes = file.text.includes("res://");
     // quirk: blanking a string never makes a new word, so a line without a class outside needs no second look.
-    const named = word
-      ? [...file.text.matchAll(word)].filter((match) => classNames.has(match[0]))
-      : [];
-    const mayHaveClassRef = named.length > 0;
+    const named = new Set(classRefs(file.text));
+    const mayHaveClassRef = named.size > 0;
     if (!mayHaveRes && !mayHaveClassRef) continue;
     const shadowed = mayHaveClassRef ? collectShadowedNames(file.text) : null;
     const hasLoadCall =
@@ -269,7 +274,7 @@ export function extractGdEdges(files) {
         FILE_LOAD_CALL_RE.test(file.text));
 
     const places = [
-      ...named.map((match) => match.index),
+      ...placesOf(file.text, named),
       ...(mayHaveRes ? [...file.text.matchAll(/res:\/\//g)].map((match) => match.index) : []),
     ].sort((a, b) => a - b);
     const lines = file.text.split("\n");
@@ -450,10 +455,11 @@ const REFLECT_PRIVATE_RE =
   /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(get|set|call|call_deferred|has_method)\s*\(\s*["'](_[A-Za-z][A-Za-z0-9_]*)["']/g;
 
 // quirk: looser than the two rules below. A blanked string counts as space, so .  _x may hide behind a quote.
-const MAY_REACH_IN = /\.\s*(?:_[A-Za-z]|["'])|["']_/;
+const MAY_REACH_IN = /\.[^\S\n]*(?:_[A-Za-z]|["'])|["']_/g;
 
 function lintPrivateReachIn(filePath, text, rule) {
-  if (!MAY_REACH_IN.test(text)) return [];
+  const places = Array.from(text.matchAll(MAY_REACH_IN), (match) => match.index);
+  if (places.length === 0) return [];
   let ownPrivates;
   const isOwn = (member) => {
     ownPrivates ??= collectOwnPrivateMembers(text);
@@ -467,12 +473,9 @@ function lintPrivateReachIn(filePath, text, rule) {
       ? "assert via public API instead"
       : "add a narrow public method on the owning module";
 
-  for (let index = 0; index < lines.length; index += 1) {
-    const rawLine = lines[index];
-    if (!rawLine.includes(".") || !MAY_REACH_IN.test(rawLine)) continue;
-    const code = stripGdLineComment(rawLine);
+  for (const lineNumber of lineNumbers(text, places)) {
+    const code = stripGdLineComment(lines[lineNumber - 1]);
     if (!code.includes(".") || !code.includes("_")) continue;
-    const lineNumber = index + 1;
 
     const stripped = blankGdStrings(code);
     if (PRIVATE_MEMBER_RE.test(stripped)) {
