@@ -6,7 +6,7 @@ extends SceneTree
 #   lay-out   scrap_field.gd trail_spots on made ground: the spacing, the phrases and the rest on the flat; the same
 #             rolled distance up a slope; no piece on a ledge's face and none in a gap, with the beat kept; a phrase the
 #             line ends inside left out; the same answer twice, with no rng to draw.
-#   maps      park_map.gd scrap_trail for the dam and the flume: the line's floor row, from the spawn through the camp to
+#   maps      park_map.gd scrap_trail for the dam, the flume, the pit and the sinkhole: the line's floor row, from the spawn through the camp to
 #             the engage ring, a gap for each built kicker the line crosses; only ring_rows place hoops;
 #             the other parks and a floor line with no scrap row carry no trail.
 #   schema    park_schema.gd validate_lines takes the scrap row, and a planted bad row turns it red.
@@ -25,7 +25,9 @@ const T := preload("res://tests/support/t.gd")
 const SPACING := 9.8
 const TRAIL := {"spacing_m": SPACING, "phrase": 8, "rest": 4}
 const WORLD_1 := {"park_dam": "domes_camp", "park_flume": "siphon_camp"}
-const OTHER_PARKS := ["park_pit", "park_sinkhole", "park_islands", "park_crown", "park_test"]
+# World 2's lines pass their camps by.
+const TRAILS := {"park_dam": "domes_camp", "park_flume": "siphon_camp", "park_sinkhole": ""}
+const OTHER_PARKS := ["park_pit", "park_islands", "park_crown", "park_test"]
 const CRUISE := 14.0
 const TICK := 1.0 / 90.0
 
@@ -92,7 +94,7 @@ func _lay_out() -> void:
 
 
 func _maps() -> void:
-	for id: String in WORLD_1:
+	for id: String in TRAILS:
 		var map = ParkMap.new("res://src/world/park/%s.json" % id)
 		var trail: Dictionary = map.scrap_trail
 		if not t.check("%s carries a scrap trail" % id, map.ok and trail.get("points", PackedVector2Array()).size() > 2):
@@ -102,8 +104,9 @@ func _maps() -> void:
 			is_equal_approx(trail["spacing_m"], SPACING) and trail["phrase"] == 8 and trail["rest"] == 4, str(trail.keys()))
 		t.check("%s: the trail starts at the drop-in" % id, points[0].is_equal_approx(map.spawn), str(points[0]))
 		t.near("%s: and ends on the engage ring" % id, points[-1].distance_to(map.beacon), map.reach_m, 0.01)
-		var camp: Vector2 = ParkMap.place_of(map.park, WORLD_1[id])
-		t.check("%s: it leads through the camp" % id, camp in points, str(camp))
+		if TRAILS[id] != "":
+			var camp: Vector2 = ParkMap.place_of(map.park, TRAILS[id])
+			t.check("%s: it leads through the camp" % id, camp in points, str(camp))
 		t.check("%s: a gap for each built kicker the line crosses" % id,
 			_gaps_match(map.park.park_rows, points, trail.gaps), str(trail.gaps))
 		t.check("planted: a gap across the whole trail fails", not _gaps_match(map.park.park_rows, points, [[0.0, INF]]))

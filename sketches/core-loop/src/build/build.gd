@@ -39,8 +39,11 @@ const PanelShell := preload("res://src/build/panel_shell.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 
 
+# More than the half width of a tube's lip.
+const TUBE_CLEAR_M := 8.0
 const GATE_CHOICES := 2
 const SHELL_SCRAP_PER_HP := 5.0
 const SHELL_AIR_FACTOR := 0.75
@@ -1419,6 +1422,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_speed_tier = ctx.player.speed_tier()
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
+	for at in tube_places(ctx.terrain.map_for(stage)):
+		scrap.keep_clear(at, TUBE_CLEAR_M)
 	racks.lay_out(ctx.terrain, stage)
 	for at in racks.on_the_road():
 		scrap.keep_clear(at, racks.CLEAR_M)
@@ -2597,3 +2602,18 @@ func _relic_undo(abilities, slot: String, fx: Dictionary) -> void:
 	var tree_owns: bool = tree != null and tree.gives_swap(slot, Relics.swap_of(fx["relic"]))
 	if fx["swapped"] and abilities.id_of(slot) == Relics.swap_of(fx["relic"]) and not tree_owns:
 		abilities.swap(slot, fx["prev"])
+
+
+# Where a water tube carries the ball over the ground, from its mouth to its lip: scrap laid there would lie in the rock.
+static func tube_places(map) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for row: Dictionary in map.park.get("contraption_rows", []) if "park" in map else []:
+		if row.kind != WaterTube.KIND:
+			continue
+		var course := WaterTube.Course.new(row)
+		var from: float = -course.mouth_m - course.apron_m
+		var steps := ceili((course.total - from) / TUBE_CLEAR_M)
+		for i in steps + 1:
+			var at: Vector3 = course.frame(lerpf(from, course.total, float(i) / steps)).origin
+			out.append(Vector2(at.x, at.z))
+	return out

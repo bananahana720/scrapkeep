@@ -1,7 +1,8 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The scrap trail on the real dam and flume (ruling cd; the lay-out rules are scrap_trail_test's). The real Game on the
+# PLANT by hand: build.gd lays the trail under a tube too -> [park_sinkhole: no piece lies in the rock under a water tube]
+# The scrap trail on the real dam and flume, pit and sinkhole (ruling cd; the lay-out rules are scrap_trail_test's). The real Game on the
 # park table, calm, no Warden; each of stages 1 and 2 entered and left to build its park rows, then read:
 #   field     on entry the scrap field holds the pieces the lay-out rule gives and nothing else: no gears, no panels;
 #   racks     a ball that comes by every rack spot of the park's file puts up one rack for each, on the shoulder beside it,
@@ -16,11 +17,15 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
+const Build := preload("res://src/build/build.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 const T := preload("res://tests/support/t.gd")
 
 const OVER := ScrapField.TRAIL_OVER_GROUND
 const SEAT_SLACK_M := 0.5
 const PIECE_RADIUS_M := 0.6
+const FEWEST := {"park_pit": 60}
+const UNDER_TUBE_M := 4.0
 const BUILD_TICKS := 900
 # A rack stands on the first free shoulder: so far beside its row and so far along the road at most.
 const RACK_OFF_M := 22.0
@@ -44,7 +49,7 @@ func _run() -> void:
 	game.flow.force_warden = false
 	game.flow.press_start()
 	game.flow.choose_class(1)
-	for stage in [1, 2]:
+	for stage in _stages():
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var terrain = game.ctx.terrain
 		var field = game.build.scrap
@@ -55,9 +60,11 @@ func _run() -> void:
 		var laid: Array[Vector3] = field.trail_points()
 		var spots := ScrapField.trail_spots(trail, ground)
 		var racks_at: Array = game.build.racks.on_the_road()
+		var tubes: PackedVector2Array = Build.tube_places(terrain.map_for(stage))
 		var kept: Array[Vector3] = []
 		for spot in spots:
-			if not racks_at.any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < HookRacks.CLEAR_M):
+			if not racks_at.any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < HookRacks.CLEAR_M) \
+					and not Array(tubes).any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < Build.TUBE_CLEAR_M):
 				kept.append(spot)
 		var cleared := spots.size() - kept.size()
 		var diffs := _trail_diffs(laid, kept)
@@ -80,7 +87,10 @@ func _run() -> void:
 		if not t.check("%s: the park rows are built" % title, terrain.rows_ready(stage)):
 			continue
 		await _racks(title, terrain, terrain.map_for(stage).path)
-		t.check("%s: 80 to 130 pieces" % title, spots.size() >= 80 and spots.size() <= 130, str(spots.size()))
+		# The Pit's way down is the shortest of the four.
+		var fewest: int = FEWEST.get(title, 80)
+		t.check("%s: %d to 130 pieces" % [title, fewest], spots.size() >= fewest and spots.size() <= 130, str(spots.size()))
+		t.eq("%s: no piece lies in the rock under a water tube" % title, _under_tubes(laid, terrain.map_for(stage)), [])
 		t.eq("%s: every piece is seated on open ground" % title, _unseated(laid), [])
 		if (trail["gaps"] as Array).is_empty():
 			continue
@@ -93,6 +103,28 @@ func _run() -> void:
 		t.check("%s: planted, a trail with no gaps buries pieces in a kicker" % title,
 			buried.any(func(row: String) -> bool: return row.contains("kicker")), str(buried))
 	quit(t.verdict())
+
+
+# A tube's rock is built when the ball comes near, so the line down its middle is read here instead.
+func _under_tubes(laid: Array[Vector3], map) -> Array:
+	var out := []
+	for row: Dictionary in map.park.contraption_rows.filter(func(r: Dictionary) -> bool: return r.kind == "water_tube"):
+		var course := WaterTube.Course.new(row)
+		for at in laid:
+			for s in range(int(-course.mouth_m), int(course.total) + 1, 2):
+				var over: Vector3 = course.frame(s).origin
+				if Vector2(over.x - at.x, over.z - at.z).length() < UNDER_TUBE_M:
+					out.append("(%.0f, %.0f) under %s" % [at.x, at.z, row.id])
+					break
+	return out
+
+
+# `-- --stage=4` reads one park.
+func _stages() -> Array:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--stage="):
+			return [int(arg.trim_prefix("--stage="))]
+	return [1, 2, 4]
 
 
 func _trail_matches(laid: Array, kept: Array[Vector3]) -> bool:
