@@ -347,13 +347,14 @@ func _build_rail(channel: StaticBody3D, feet: PackedVector3Array) -> void:
 
 
 ## A channel's surface as it meets its neighbours: less what lies inside a channel it merges with, plus
-## its run-out.
+## its run-out and the bank behind its wall.
 func _closed(tris: Array, row: Dictionary, paths: Dictionary) -> Array:
 	var out := tris.duplicate()
 	for other: String in row.get("merges", []):
 		out = out.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
 	if row.has("hem_to"):
 		out.append_array(PipeSweep.hem(paths[row["id"]], float(row["hem_to"])))
+	out.append_array(PipeSweep.back(row, paths[row["id"]]))
 	return out
 
 
