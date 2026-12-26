@@ -115,6 +115,8 @@ var feel_mode := "snap"
 
 var arm: ChaseArm
 var cam: ChaseView
+var audio_listener: AudioListener3D
+const LISTENER_OFFSET := Vector3(0.0, 0.5, 1.4)
 
 var _roll := 0.0
 var _bank_kick := 0.0
@@ -193,6 +195,11 @@ func setup(target_ref, tuning_ref) -> void:
 	cam.sight.far = cam.far
 	cam.sight.fov = cam.fov
 	_sight_arm.rest.add_child(cam.sight)
+	audio_listener = AudioListener3D.new()
+	audio_listener.name = "BallAudioListener"
+	audio_listener.position = LISTENER_OFFSET
+	add_child(audio_listener)
+	audio_listener.make_current()
 	global_position = target.shown_position()
 	_sight.global_position = global_position
 	# The camera is placed per frame from the ball's shown (interpolated) position, so

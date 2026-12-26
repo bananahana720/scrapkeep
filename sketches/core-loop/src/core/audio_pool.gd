@@ -13,6 +13,7 @@ const DEFAULT_FILTER_CUTOFF_HZ := 5000.0
 const DEFAULT_FILTER_DB := -24.0
 const SILENT_DB := -60.0
 const PRESENCE_CAP := 2
+const JITTER_RNG_SEED := 0x5C8A9
 
 static var _slots: Array[Dictionary] = []
 static var _last_played_ms: Dictionary = {}
@@ -20,6 +21,13 @@ static var _presence_groups: Dictionary = {}
 static var _room_duck_db: float = 0.0
 static var _clock_override_ms: int = -1
 static var _stats: Dictionary = {}
+static var _rng: RandomNumberGenerator = _make_rng()
+
+
+static func _make_rng() -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = JITTER_RNG_SEED
+	return rng
 
 
 static func reset_for_tests() -> void:
@@ -38,6 +46,16 @@ static func reset_for_tests() -> void:
 	_room_duck_db = 0.0
 	_clock_override_ms = -1
 	_stats.clear()
+	_rng = _make_rng()
+
+
+static func jitter_pitch_and_db(cents: float, db: float) -> Vector2:
+	var pitch_mult := 1.0
+	if cents > 0.0:
+		var c := _rng.randf_range(-cents, cents)
+		pitch_mult = pow(2.0, c / 1200.0)
+	var db_offset := _rng.randf_range(-db, db) if db > 0.0 else 0.0
+	return Vector2(pitch_mult, db_offset)
 
 
 static func now_ms() -> int:
@@ -148,17 +166,21 @@ static func play_one_shot(
 		"attenuation_model",
 		AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE,
 	) as AudioStreamPlayer3D.AttenuationModel
-	var effective_db := base_db + (_room_duck_db if bus_name == "SFX" else 0.0)
+	var jitter_cents := float(opts.get("jitter_cents", 0.0))
+	var jitter_db := float(opts.get("jitter_db", 0.0))
+	var jitter := jitter_pitch_and_db(jitter_cents, jitter_db)
+	var varied_base_db := base_db + jitter.y
+	var effective_db := varied_base_db + (_room_duck_db if bus_name == "SFX" else 0.0)
 
 	configure_spatial_player(player, stream_val, bus_name, effective_db, unit_size, max_dist, atten_model)
 	player.name = String(opts.get("node_name", "Pooled_" + sound_id))
-	player.pitch_scale = maxf(float(opts.get("pitch_scale", 1.0)), 0.05)
+	player.pitch_scale = maxf(float(opts.get("pitch_scale", 1.0)) * jitter.x, 0.05)
 	if opts.has("reach_m"):
 		player.set_meta("reach_m", float(opts["reach_m"]))
 
 	slot["sound"] = sound_id
 	slot["bus"] = bus_name
-	slot["base_db"] = base_db
+	slot["base_db"] = varied_base_db
 	slot["started_ms"] = now
 	slot["active"] = true
 	_last_played_ms[sound_id] = now

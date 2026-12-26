@@ -1,6 +1,7 @@
 extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientHomes := preload("res://src/presentation/ambient_homes.gd")
@@ -649,9 +650,11 @@ func _voice(m: AmbientPool.Member, which: String) -> void:
 	for voice in voices:
 		if not voice.playing:
 			voice.stream = stream
-			var level := float(m.row["volume_db"]) - (3.0 if which == "react" else 0.0)
+			var jitter := AudioPool.jitter_pitch_and_db(75.0, 1.5)
+			var level := float(m.row["volume_db"]) - (3.0 if which == "react" else 0.0) + jitter.y
 			voice.volume_db = level
 			voice.max_db = level
+			voice.pitch_scale = jitter.x
 			voice.position = m.pos
 			voice.play()
 			return

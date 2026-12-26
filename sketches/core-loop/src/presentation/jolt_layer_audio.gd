@@ -49,6 +49,8 @@ static func one_shot(part: String, parent: Node, at: Vector3) -> bool:
 		"max_distance": MAX_DISTANCE,
 		"min_gap_ms": ONE_SHOT_GAP_MS,
 		"max_voices": ONE_SHOT_VOICE_CAP,
+		"jitter_cents": 40.0,
+		"jitter_db": 1.0,
 		"node_name": "Jolt_" + part,
 		"require_in_tree": false,
 	}) != null

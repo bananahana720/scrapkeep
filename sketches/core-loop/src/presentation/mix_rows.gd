@@ -145,6 +145,77 @@ const MENU_FLOWS := ["title", "class_select"]
 const OVER_FLOWS := ["summary", "dead", "victory"]
 const FIGHT_TRACKS := ["miniboss", "warden"]
 
+# Anti-fatigue micro-variation per sound ID: [pitch_cents, volume_db].
+# Musical / KEYED_SOUNDS / KEST_SOUNDS / kill_pop MUST keep pitch_cents == 0.0
+# so harmonic tuning and SOUND-BIBLE pitch locks stay exact.
+const JITTER := {
+	"hit_thwack": [45.0, 1.0],
+	"grown_sub": [35.0, 1.0],
+	"grown_crack": [45.0, 1.0],
+	"grown_tail": [40.0, 1.0],
+	"grown_rattle": [50.0, 1.0],
+	"weapon_zap": [15.0, 1.2],
+	"clank": [60.0, 1.2],
+	"shatter": [50.0, 1.2],
+	"chunk_low": [40.0, 1.0],
+	"armor_crack": [50.0, 1.2],
+	"slag_sizzle": [55.0, 1.2],
+	"zap_hum": [45.0, 1.0],
+	"destructible_wood": [70.0, 1.5],
+	"destructible_scrap": [70.0, 1.5],
+	"destructible_masonry": [65.0, 1.5],
+	"destructible_steel": [65.0, 1.5],
+	"cracked_wall_crumble": [50.0, 1.2],
+	"breach_crack": [45.0, 1.0],
+	"scrap_rip": [50.0, 1.0],
+	"line_zip": [45.0, 1.0],
+	"wear_sputter": [55.0, 1.2],
+	"crit_ping": [15.0, 0.8],
+	"land_thud": [45.0, 1.0],
+	"hop": [30.0, 0.8],
+	"boost_whoosh": [35.0, 1.0],
+	"dash_whoosh": [35.0, 1.0],
+	"carve_release": [35.0, 1.0],
+	"hurt": [35.0, 0.8],
+	"armor_deflect": [45.0, 1.0],
+	"armor_shed": [40.0, 1.0],
+	"armor_shed_small": [45.0, 1.0],
+	"armor_shed_big": [35.0, 1.0],
+	"slam_boom": [35.0, 1.0],
+	"womp": [35.0, 1.0],
+	"panel_ratchet": [45.0, 1.0],
+	"kest_kick_thump": [35.0, 1.0],
+	"kest_snare_crack": [45.0, 1.0],
+	"active_scrap_rocket": [35.0, 1.0],
+	"active_glass_lance": [35.0, 1.0],
+	"active_slag_mortar": [35.0, 1.0],
+	"active_quake_knock": [35.0, 1.0],
+	"active_lift_pulse": [35.0, 1.0],
+	"active_silo_battery": [35.0, 1.0],
+	"foreman_tell": [25.0, 0.8],
+	"dispatcher_tell": [25.0, 0.8],
+	"splitter_tell": [25.0, 0.8],
+	"linker_tell": [25.0, 0.8],
+	"foreman_break": [30.0, 1.0],
+	"dispatcher_break": [30.0, 1.0],
+	"splitter_break_clean": [30.0, 1.0],
+	"splitter_break_split": [30.0, 1.0],
+	"linker_break": [30.0, 1.0],
+	# Pitch-locked / keyed repetitive cues: volume-only micro-variation.
+	"kill_pop": [0.0, 1.2],
+	"ice_form": [0.0, 1.0],
+	"element_resolved": [0.0, 1.0],
+	"shell_spring": [0.0, 1.0],
+	"core_slam": [0.0, 0.8],
+	"smash_crack": [0.0, 0.8],
+	"pin_double_thwack": [0.0, 1.0],
+	"rebound_spring_snap": [0.0, 1.0],
+}
+
+
+static func jitter_of(sound: String) -> Array:
+	return JITTER.get(sound, [0.0, 0.0])
+
 
 static func resolve(flow: String, camp_open: bool, track: String, boss_phase: int, shop: bool, combat: bool) -> String:
 	if flow in MENU_FLOWS or flow == "":

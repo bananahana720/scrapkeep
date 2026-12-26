@@ -194,6 +194,8 @@ var _babble_queue: Array = []
 var _babble_asked := {}
 var sound_ready := false
 var _pitch_rng := RandomNumberGenerator.new()
+var _jitter_rng := RandomNumberGenerator.new()
+var _last_variation := {}
 var cue_log: Array = []
 var cue_log_total: int = 0
 var cue_log_cap: int = LOG_CAP
@@ -387,6 +389,17 @@ static func reset_for_tests() -> void:
 
 func _init() -> void:
 	_pitch_rng.seed = 0xA0D10
+	_jitter_rng.seed = AudioPool.JITTER_RNG_SEED
+
+
+func reset_jitter_for_tests() -> void:
+	_pitch_rng.seed = 0xA0D10
+	_jitter_rng.seed = AudioPool.JITTER_RNG_SEED
+	_last_variation.clear()
+
+
+func last_played_variation() -> Dictionary:
+	return _last_variation.duplicate()
 
 
 func _log_cue(entry: Array) -> void:
@@ -1137,13 +1150,14 @@ func _step_menu_sounds() -> void:
 		nav = nav or Input.is_physical_key_pressed(code)
 	var held := get_viewport().gui_get_focus_owner() != null
 	for kind in _menu_sounds.step(nav, Input.is_action_pressed("ui_accept"), Input.is_action_pressed("ui_cancel"), held):
+		var p := _menu_sounds.tactile_pitch(kind)
 		match kind:
 			"menu_move":
-				play("menu_move", 0.0, 1.0, "UI", "menu_move", 0)
+				play("menu_move", 0.0, p, "UI", "menu_move", 0)
 			"menu_confirm":
-				play("menu_confirm", 0.0, 1.0, "UI", "menu_confirm", 1)
+				play("menu_confirm", 0.0, p, "UI", "menu_confirm", 1)
 			"menu_back":
-				play("menu_back", 0.0, 1.0, "UI", "menu_back", 1)
+				play("menu_back", 0.0, p, "UI", "menu_back", 1)
 
 
 var _poll_step := 0
@@ -2836,6 +2850,10 @@ func _hear_splice(a: Vector3, b: Vector3) -> void:
 	_play_hardware("splice", "field_splice", at, pitch)
 
 
+const HARDWARE_UNIT_SIZE := 12.0
+const HARDWARE_MAX_DISTANCE := 80.0
+
+
 func _play_hardware(kind: String, sound: String, at: Vector3, pitch: float) -> void:
 	if not live_output or sound.is_empty():
 		return
@@ -2844,7 +2862,7 @@ func _play_hardware(kind: String, sound: String, at: Vector3, pitch: float) -> v
 		return
 	var voice: AudioStreamPlayer3D = _hardware.get(kind)
 	if voice == null:
-		voice = FoleyAudio.spatial_player(kind, stream, FoleyAudio.sfx_bus(), -5.0, 32.0, 130.0)
+		voice = FoleyAudio.spatial_player(kind, stream, FoleyAudio.sfx_bus(), -5.0, HARDWARE_UNIT_SIZE, HARDWARE_MAX_DISTANCE)
 		_hardware[kind] = voice
 		add_child(voice)
 	else:
@@ -2918,10 +2936,15 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 const HEARD_NEAR_M := 10.0
 const HEARD_FAR_M := 45.0
 const HEARD_FAR_DB := -12.0
+const HEARD_CULL_M := 85.0
+const HEARD_SILENT_DB := -28.0
 
 
 func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "") -> bool:
-	return play(kind, db + distance_db(at), pitch, bus, sound_override)
+	var atten := spatial_distance_db(at)
+	if atten <= AudioPool.SILENT_DB:
+		return false
+	return play(kind, db + atten, pitch, bus, sound_override)
 
 
 func distance_db(at: Vector3) -> float:
@@ -2930,6 +2953,20 @@ func distance_db(at: Vector3) -> float:
 		return 0.0
 	var far := (at.distance_to(ball.shown_position()) - HEARD_NEAR_M) / (HEARD_FAR_M - HEARD_NEAR_M)
 	return HEARD_FAR_DB * clampf(far, 0.0, 1.0)
+
+
+func spatial_distance_db(at: Vector3) -> float:
+	var ball = ctx.player if ctx != null else null
+	if ball == null or not is_instance_valid(ball) or not ball.has_method("shown_position"):
+		return 0.0
+	var dist := at.distance_to(ball.shown_position())
+	if dist >= HEARD_CULL_M:
+		return AudioPool.SILENT_DB
+	if dist <= HEARD_FAR_M:
+		var far := (dist - HEARD_NEAR_M) / (HEARD_FAR_M - HEARD_NEAR_M)
+		return HEARD_FAR_DB * clampf(far, 0.0, 1.0)
+	var tail := (dist - HEARD_FAR_M) / (HEARD_CULL_M - HEARD_FAR_M)
+	return lerpf(HEARD_FAR_DB, HEARD_SILENT_DB, clampf(tail, 0.0, 1.0))
 
 
 const WARDEN_FIGHT := "warden"
@@ -3158,9 +3195,36 @@ func _admit(kind: String, sound: String, pitch: float, bus := "SFX") -> bool:
 	return true
 
 
+func _sample_jitter(sound: String, pitch := 1.0) -> Vector2:
+	var spec: Array = MixRows.jitter_of(sound)
+	var cents := float(spec[0])
+	var db := float(spec[1])
+	# Never pitch-detune musical/keyed cues, SOUND-BIBLE pitch-locked kill_pop,
+	# or harmonically pitched posture/warden hit_thwack strikes.
+	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS or sound == "kill_pop":
+		cents = 0.0
+	elif sound == "hit_thwack" and not is_equal_approx(pitch, 1.0) and not is_equal_approx(pitch, 1.15):
+		cents = 0.0
+	var pitch_mult := 1.0
+	if cents > 0.0:
+		pitch_mult = pow(2.0, _jitter_rng.randf_range(-cents, cents) / 1200.0)
+	var db_offset := _jitter_rng.randf_range(-db, db) if db > 0.0 else 0.0
+	return Vector2(pitch_mult, db_offset)
+
+
 func _start(kind: String, sound: String, stream: AudioStream, volume: float, pitch: float, bus: String) -> void:
 	_last_start_ok = true
 	_last_evicted = 0
+	var jitter := _sample_jitter(sound, pitch)
+	var play_pitch := maxf(pitch * jitter.x, 0.05)
+	var play_volume := volume + jitter.y
+	_last_variation = {
+		"sound": sound,
+		"pitch_scale": play_pitch,
+		"volume_db": play_volume,
+		"jitter_mult": jitter.x,
+		"jitter_db": jitter.y,
+	}
 	var playback: AudioStreamPlaybackPolyphonic = _ui if bus == "UI" else (_priority if (bus == "CombatPriority" and _priority != null) else _sfx)
 	if playback != null:
 		var cls := SfxBudget.voice_class(kind, _is_telegraph(kind, sound), bus)
@@ -3192,7 +3256,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 			_voice_pb.erase(old_vid)
 			_last_evicted += 1
 		var room := _room_offset(sound, false) if playback != _ui else 0.0
-		var id := playback.play_stream(stream, 0.0, volume + room, pitch, AudioServer.PLAYBACK_TYPE_DEFAULT, bus)
+		var id := playback.play_stream(stream, 0.0, play_volume + room, play_pitch, AudioServer.PLAYBACK_TYPE_DEFAULT, bus)
 		_voices[voice_key] = live
 		if id == AudioStreamPlaybackPolyphonic.INVALID_ID:
 			_log_cue([kind, sound, "skip", -1, pitch if _logged_pitch < 0.0 else _logged_pitch, volume])
@@ -3202,9 +3266,9 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		_voice_pb[id] = playback
 		_sfx_budget.record(cls, id)
 		if playback != _ui:
-			_voice_db[id] = [sound, volume, engine.clock]
+			_voice_db[id] = [sound, play_volume, engine.clock]
 			if room != 0.0:
-				_roomed[id] = volume
+				_roomed[id] = play_volume
 				_log_gain(kind, sound, "duck", engine.clock, room)
 	last_play_frame = Engine.get_process_frames()
 	_log_cue([kind, sound, "now", engine.clock, pitch if _logged_pitch < 0.0 else _logged_pitch, volume])
@@ -3241,6 +3305,19 @@ func _on_node_added(node: Node) -> void:
 		_warn_threat.call_deferred(node)
 
 
+const THREAT_NEAR_M := 20.0
+const THREAT_MID_M := 60.0
+const THREAT_CULL_M := 85.0
+const THREAT_MID_DB := 9.0
+const THREAT_FAR_DB := 24.0
+
+
+func _threat_distance(node: Node) -> float:
+	if ctx == null or ctx.player == null or not node.has_method("threat_at"):
+		return 0.0
+	return (node.threat_at() as Vector3).distance_to(ctx.player.shown_position())
+
+
 func _warn_threat(node) -> void:
 	if not is_instance_valid(node) or not (node is Node):
 		return
@@ -3250,6 +3327,8 @@ func _warn_threat(node) -> void:
 	var kind: String = threat.threat_kind()
 	var row: Dictionary = EventKinds.THREAT_ROWS.get(kind, {})
 	if row.is_empty():
+		return
+	if _threat_distance(threat) >= THREAT_CULL_M:
 		return
 	var db: float = PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)] - _threat_distance_db(threat)
 	var sounded := play(kind, db, 1.0, "SFX", row["sound"])
@@ -3263,7 +3342,7 @@ func _warn_threat(node) -> void:
 			if layer is String and layer != "":
 				play(kind, db, 1.0, "SFX", layer)
 	if int(row["priority"]) >= 2:
-		engine.duck(0.55, 0.35)
+		_duck(0.55, 0.35)
 	if kind in THREAT_RELEASE and threat.has_signal("went_live"):
 		if sounded:
 			var voices: Array = _voices.get(row["sound"], [])
@@ -3276,6 +3355,8 @@ func _release_threat(node: Node, kind: String) -> void:
 	_end_hum(node.get_instance_id())
 	if not is_instance_valid(node) or not node.is_inside_tree():
 		return
+	if _threat_distance(node) >= THREAT_CULL_M:
+		return
 	var row: Dictionary = EventKinds.THREAT_ROWS[kind]
 	play(kind, PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)] - _threat_distance_db(node), 1.0, "SFX", THREAT_RELEASE[kind])
 
@@ -3285,16 +3366,19 @@ func _end_hum(node_id: int) -> void:
 		return
 	var id: int = lane_hums[node_id]
 	lane_hums.erase(node_id)
-	if id >= 0 and _sfx != null and _sfx.is_stream_playing(id):
-		_sfx.stop_stream(id)
+	var pb: AudioStreamPlaybackPolyphonic = _voice_pb.get(id, _sfx) as AudioStreamPlaybackPolyphonic
+	if id >= 0 and pb != null and pb.is_stream_playing(id):
+		pb.stop_stream(id)
+	_voice_pb.erase(id)
 	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
 
 
 func _threat_distance_db(node: Node) -> float:
-	if ctx == null or ctx.player == null or not node.has_method("threat_at"):
-		return 0.0
-	var gap: float = (node.threat_at() as Vector3).distance_to(ctx.player.shown_position())
-	return 9.0 * clampf((gap - 20.0) / 40.0, 0.0, 1.0)
+	var gap := _threat_distance(node)
+	if gap <= THREAT_MID_M:
+		return THREAT_MID_DB * clampf((gap - THREAT_NEAR_M) / (THREAT_MID_M - THREAT_NEAR_M), 0.0, 1.0)
+	var tail := clampf((gap - THREAT_MID_M) / (THREAT_CULL_M - THREAT_MID_M), 0.0, 1.0)
+	return lerpf(THREAT_MID_DB, THREAT_FAR_DB, tail)
 
 
 func on_beat(kind: String, db := 0.0, lane := false, repeats := 1, sound_override := "") -> int:

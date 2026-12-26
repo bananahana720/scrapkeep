@@ -38,6 +38,8 @@ static func play_world_foley(world: int, kind: String, parent: Node, at: Vector3
 	var s: AudioStreamWAV = sfx_bank.stream(id)
 	if s == null:
 		return false
+	# World 3 foley is in KEYED_SOUNDS: keep pitch exact, apply subtle gain jitter only.
+	var cents := 0.0 if clampi(world, 1, 3) == 3 else 50.0
 	return AudioPool.play_one_shot(parent, at, s, id, {
 		"bus": sfx_bus(),
 		"volume_db": sfx_bank.trim_db(id),
@@ -45,6 +47,8 @@ static func play_world_foley(world: int, kind: String, parent: Node, at: Vector3
 		"max_distance": MAX_DISTANCE,
 		"min_gap_ms": ONE_SHOT_GAP_MS,
 		"max_voices": ONE_SHOT_VOICE_CAP,
+		"jitter_cents": cents,
+		"jitter_db": 1.2,
 		"node_name": "Foley_" + id,
 	}) != null
 
@@ -142,5 +146,7 @@ static func one_shot(id: String, parent: Node, at: Vector3) -> bool:
 		"max_distance": MAX_DISTANCE,
 		"min_gap_ms": ONE_SHOT_GAP_MS,
 		"max_voices": ONE_SHOT_VOICE_CAP,
+		"jitter_cents": 50.0,
+		"jitter_db": 1.2,
 		"node_name": "Foley_" + id,
 	}) != null

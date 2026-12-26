@@ -82,6 +82,7 @@ static func one_shot(key: String, parent: Node, at: Vector3, extra_db := 0.0) ->
 		"attenuation_model": AudioStreamPlayer3D.ATTENUATION_DISABLED,
 		"min_gap_ms": ONE_SHOT_GAP_MS,
 		"max_voices": ONE_SHOT_VOICE_CAP,
+		"jitter_cents": 60.0,
 		"anchor_name": "WorldSound_" + key,
 		"node_name": "Sound_" + key,
 		"reach_m": reach_m,
