@@ -2,7 +2,10 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
@@ -57,6 +60,7 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const WardenWreck := preload("res://src/presentation/warden_wreck.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -229,6 +233,9 @@ var root_size := Vector2i.ZERO
 var content_scale_size := Vector2i.ZERO
 var content_scale_aspect := Window.CONTENT_SCALE_ASPECT_KEEP
 var mouse_mode := Input.MOUSE_MODE_VISIBLE
+var smoothing: bool
+var jitter_fix: float
+var buses: AudioBusLayout
 
 
 func _init(owner: SceneTree, list: Array) -> void:
@@ -238,6 +245,9 @@ func _init(owner: SceneTree, list: Array) -> void:
 	content_scale_size = tree.root.content_scale_size
 	content_scale_aspect = tree.root.content_scale_aspect
 	mouse_mode = Input.mouse_mode
+	smoothing = tree.physics_interpolation
+	jitter_fix = Engine.physics_jitter_fix
+	buses = AudioServer.generate_bus_layout()
 
 
 func finish(code: int) -> void:
@@ -258,7 +268,14 @@ func _schedule_next(callback: Callable) -> void:
 	tree.root.add_child(_NextGate.new(tree, callback))
 
 
+# A game lets go of the sound buses and the keys only when the test's script is gone, so they go back after that.
+func reset_engine() -> void:
+	AudioServer.set_bus_layout(buses)
+	InputMap.load_from_project_settings()
+
+
 func next() -> void:
+	reset_engine()
 	index += 1
 	if index >= paths.size():
 		tree.set_script(null)
@@ -304,7 +321,12 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	Engine.physics_jitter_fix = jitter_fix
+	if tree.physics_interpolation != smoothing:
+		tree.physics_interpolation = smoothing
+	GroundTouch.reset_for_tests()
 	FrameArrivals.reset_for_tests()
+	FarLand.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
@@ -376,6 +398,7 @@ func _reset() -> void:
 	SimClock.reset_for_tests()
 	PaintKeep.reset_for_tests()
 	WardenIron.reset_for_tests()
+	WardenWreck.reset_for_tests()
 	PitHoistLook.reset_for_tests()
 	RadioTakes.reset_for_tests()
 	MusicCredit.reset_for_tests()
@@ -413,6 +436,7 @@ func _reset() -> void:
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
 	BackgroundLoads._reset()
+	LayeredTextures._reset()
 	AttackBudget._reset()
 	LandingBook._reset()
 	WaitingPlaces._reset()

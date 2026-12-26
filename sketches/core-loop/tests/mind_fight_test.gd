@@ -96,6 +96,7 @@ func _walk() -> void:
 	var held_slap := false
 	var slaps := {2: [], 3: [], 4: []}
 	var frames := 0
+	var unsigned := {}
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
 		var phase: int = mod.phase
 		if mod.clock > 3.0:
@@ -151,12 +152,15 @@ func _walk() -> void:
 			upper_followed = upper_followed or (lower_first and upper.position.y > 5.0)
 		for attack in mod.attacks:
 			var mark = attack["hazards"].front()
+			if not Roster.is_warden_or_boss(mark.struck_by):
+				unsigned[attack["family"]] = mark.struck_by
 			if attack["family"] == "plate" and mark.is_live():
 				held_slap = held_slap or mod.beat.held()
 				slaps[mod.phase].append(_glove_on(mod.gloves, mark))
 		frames += 1
 		await physics_frame
 	var defeated: bool = seen.defeated > defeated_before and not Harness._alive(Harness.target(mod))
+	_t.check("every mark of the fight says that a boss strikes it", mod.attack_count > 0 and unsigned.is_empty(), str(unsigned))
 	print("mind fight: %d frame(s), %d attack(s), %d landing(s), phase %d, blows %s" % [frames, mod.attack_count,
 		mod.landings.size(), mod.phase, blows])
 	_t.check("defeated within the cap", defeated, "%d of %d frames" % [frames, FIGHT_CAP])

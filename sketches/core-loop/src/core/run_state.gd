@@ -527,6 +527,15 @@ func companion_whole() -> Dictionary:
 	return Companion.reseat(companion, core_seat)
 
 
+# As it is without a core on board; one that rides along takes its seat out of it.
+func fit_companion(sockets: Array) -> void:
+	companion["sockets"] = sockets.duplicate()
+	if carried_core > 0:
+		var out: Array = Companion.unseat(companion)
+		companion = out[0]
+		core_seat = out[1]
+
+
 func end_ride() -> void:
 	companion = companion_whole()
 	core_seat = ""

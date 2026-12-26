@@ -108,6 +108,7 @@ var mass_gap := 0.0
 
 var sprinting := false
 var sprint_left := 0.0
+var sprint_gear := 0
 var movement_buffer := 0.0
 var harpoon_buffer := 0.0
 # A hook thrown at nothing: how long it has been out (below 0 none is), which way from the ball and how far it flies,

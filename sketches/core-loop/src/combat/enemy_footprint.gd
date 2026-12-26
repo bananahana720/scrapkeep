@@ -358,3 +358,13 @@ static func mount(body: CharacterBody3D, at: Vector3, shape: Shape3D) -> int:
 	body.shape_owner_add_shape(id, shape)
 	body.shape_owner_set_transform(id, Transform3D(Basis.IDENTITY, at))
 	return id
+
+
+# Turns one box about a pivot in the body's own space, both for the ball and for a shot.
+static func turn_part(body: CharacterBody3D, id: int, part: int, turn: Quaternion, pivot: Vector3, factor: float) -> void:
+	var row: Array = PARTS[body.kind][part]
+	var size: Vector3 = row[1] * factor
+	var at: Vector3 = row[0] * factor - Vector3.UP * body.half_height
+	var turned := Transform3D(Basis(turn), pivot + turn * (at - pivot))
+	body.shape_owner_set_transform(id, turned)
+	body.part_boxes[part] = turned * AABB(size * -0.5, size)
