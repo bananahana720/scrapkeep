@@ -19,6 +19,7 @@ const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
+const ARRIVAL_META := "arrival_state"
 const HOLD_MOST_S := 3.0
 # How long one that has left the waiting ring has to get its turn before it gives way to the next, and
 # how long ago it may last have asked and still count as out there.
@@ -446,8 +447,9 @@ static func clock_out(unit: Node, seconds: float) -> void:
 	unit.set_meta(CLOCKED_OUT_META, maxi(until, int(unit.get_meta(CLOCKED_OUT_META, 0))))
 
 
+# Also out: one that the player has neither seen nor heard yet (enemy.gd, _step_arrival), however rarely it is stepped.
 static func clocked_out(unit: Node) -> bool:
-	return Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
+	return String(unit.get_meta(ARRIVAL_META, "")) == "entering" or Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
 
 
 # The attack is over or broken off: whatever had not landed never will.

@@ -90,7 +90,14 @@ const SQUARE_ON := 0.95
 const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
-const ARRIVAL_CLOCK_HOLD_FRAMES := 2
+# One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
+# beside it that waited as long come with it on the same call.
+const CALL_AFTER_S := 4.0
+const CALL_NEAR_M := 40.0
+const CALL_LEAD_S := 1.0
+const CALL_GAP_S := 0.6
+const CALL_TOGETHER_M := 8.0
+static var _last_call := {}
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
@@ -143,7 +150,6 @@ static var _attack_serial := 0
 static var _variables_by_script := {}
 static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
-static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _ink_70m: ShaderMaterial = null
 static var _horde_tag_frame := -1
@@ -233,6 +239,9 @@ var _shunned := Vector3.INF
 var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
+var _rides_past := false
+# The face of the wall that stopped it on its way off the ball, or the middle between two.
+var _off_ball_wall := Vector3.ZERO
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
@@ -365,7 +374,11 @@ var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
+var _unseen_s := 0.0
+var _called_left := -1.0
 var _arrival_points := PackedVector3Array()
+var _arrival_point := 0
+var _arrival_look_tick := -ARRIVAL_RAY_INTERVAL_TICKS
 
 const SPATIAL_UNSET := 0x7FFFFFFF
 
@@ -837,6 +850,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	collision_mask = 0
 	set_collision_layer_value(3, true)
 	set_collision_mask_value(1, true)
+	# Nothing rubs along a machine: a ball that grazes one pays for its turn and no more.
+	PhysicsServer3D.body_set_param(get_rid(), PhysicsServer3D.BODY_PARAM_FRICTION, 0.0)
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = false
@@ -856,20 +871,21 @@ func _arrival_calm() -> bool:
 func _init_arrival_gate() -> void:
 	_arrival_seen_s = 0.0
 	_arrival_was_visible = false
+	_unseen_s = 0.0
+	_called_left = -1.0
+	remove_meta("arrival_heard")
 	_arrival_points = PackedVector3Array()
+	_arrival_look_tick = -ARRIVAL_RAY_INTERVAL_TICKS
 	if _arrival_calm():
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
 		return
 	_arrival_ready = false
 	set_meta("arrival_state", "entering")
-	set_meta("clocked_out_until", Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES)
 
 
 func _step_arrival(dt: float) -> void:
 	if _arrival_ready or _dead:
-		return
-	if _lod_horde_active and lod_tier != LodTier.NEAR and not is_telegraphing():
 		return
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true
@@ -883,28 +899,35 @@ func _step_arrival(dt: float) -> void:
 	if _arrival_was_visible:
 		_arrival_seen_s += dt
 	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam))
-	if _arrival_seen_s >= ARRIVAL_LEAD_S:
+	if _arrival_seen_s >= ARRIVAL_LEAD_S or _heard(dt):
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
 		return
 	set_meta("arrival_state", "entering")
-	var hold_until := Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES
-	if int(get_meta("clocked_out_until", 0)) < hold_until:
-		set_meta("clocked_out_until", hold_until)
 
 
-func _arrival_pack_key() -> String:
-	if has_meta("pack_seq"):
-		return "pack:%d" % int(get_meta("pack_seq", 0))
-	var sw = get("swarm")
-	if sw != null:
-		if not sw.has_meta("swarm_serial"):
-			sw.set_meta("swarm_serial", _claim_slot(world_root))
-		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
-	var at := global_position
-	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
+# True once the player has heard this one, from its side, and had time to turn.
+func _heard(dt: float) -> bool:
+	if _called_left >= 0.0:
+		_called_left -= dt
+		return _called_left < 0.0
+	if _arrival_was_visible or not _in_play() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
+		return false
+	_unseen_s += dt
+	if _unseen_s < CALL_AFTER_S:
+		return false
+	var since: float = float(Engine.get_physics_frames() - int(_last_call.get("tick", -Engine.physics_ticks_per_second * 60))) / Engine.physics_ticks_per_second
+	if since < CALL_LEAD_S and global_position.distance_to(_last_call.at) <= CALL_TOGETHER_M:
+		_called_left = CALL_LEAD_S
+	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus):
+		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position}
+		_called_left = CALL_LEAD_S
+		_reaction_bus.world_fact.emit("machine_calls", global_position)
+	set_meta("arrival_heard", _called_left >= 0.0)
+	return false
 
 
+# Each machine asks for itself. One that comes from behind or over a hill has not been seen because its pack has.
 func _arrival_visible(cam: Camera3D) -> bool:
 	if not is_visible_in_tree():
 		return false
@@ -920,45 +943,22 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			Vector3(0.0, 0.0, r),
 			Vector3(0.0, 0.0, -r),
 		])
-	var frame := Engine.get_physics_frames()
-	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get_or_add(pack_key, {"frame": -100, "visible": false, "point_idx": 0, "by": 0, "asked": {}, "looks": {}})
-	var me := get_instance_id()
-	cached["asked"][me] = frame
-	if frame - int(cached["frame"]) < ARRIVAL_RAY_INTERVAL_TICKS or not _arrival_my_look(cached, me, frame):
-		return bool(cached["visible"])
+	var tick := Engine.get_physics_frames()
+	if tick - _arrival_look_tick < ARRIVAL_RAY_INTERVAL_TICKS:
+		return _arrival_was_visible
+	_arrival_look_tick = tick
 	var world := cam.get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return false
-	var start_idx := int(cached["point_idx"]) % _arrival_points.size()
-	cached["frame"] = frame
-	cached["visible"] = false
-	cached["point_idx"] = (start_idx + 1) % _arrival_points.size()
-	cached["by"] = me
-	cached["looks"][me] = frame
-	for offset in _arrival_points.size():
-		var idx := (start_idx + offset) % _arrival_points.size()
-		var point := to_global(_arrival_points[idx])
+	for i in _arrival_points.size():
+		var at := (_arrival_point + i) % _arrival_points.size()
+		var point := to_global(_arrival_points[at])
 		if cam.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
-			cached["visible"] = world.direct_space_state.intersect_ray(ray).is_empty()
-			cached["point_idx"] = (idx + 1) % _arrival_points.size()
-			break
-	return bool(cached["visible"])
-
-
-# A pack has one look at a time. Whoever was seen last keeps it. While nobody is seen it goes round, so one behind the
-# camera or a wall does not hide those in plain sight.
-static func _arrival_my_look(cached: Dictionary, me: int, frame: int) -> bool:
-	var asked: Dictionary = cached["asked"]
-	var looks: Dictionary = cached["looks"]
-	for other: int in asked:
-		if other == me or frame - int(asked[other]) > ARRIVAL_RAY_INTERVAL_TICKS * 2:
-			continue
-		if other == int(cached["by"]) if cached["visible"] else int(looks.get(other, -1)) < int(looks.get(me, -1)):
-			return false
-	return true
+			_arrival_point = (at + 1) % _arrival_points.size()
+			return world.direct_space_state.intersect_ray(ray).is_empty()
+	return false
 
 
 func _set_health(value: float) -> void:
@@ -1677,7 +1677,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
-	_leave_ball()
+	_land_owed_ram()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1786,6 +1786,7 @@ func _clear_telegraph() -> void:
 func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.5, tint := Palette.HAZARD) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, grown(ring_radius), reach, tint)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -1795,6 +1796,7 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 		reach := 3.5, rush_warn := 0.0) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, grown(lane_width), reach, rush_warn)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -2030,7 +2032,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
-	_leave_ball()
+	_land_owed_ram()
 	if _sky_line > -INF and _back_on_deck():
 		return
 	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
@@ -2071,6 +2073,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	var grounded := is_on_floor()
 	var falling := -velocity.y
 	_sweep()
+	if _off_ball and is_on_wall() and get_wall_normal().dot(horizontal) < -0.5 * horizontal.length():
+		var face := get_wall_normal().slide(Vector3.UP).normalized()
+		# In a corner it keeps both walls in mind and walks out between them.
+		_off_ball_wall = (_off_ball_wall + face).normalized() if _off_ball_wall.dot(face) > -0.5 else face
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -2114,7 +2120,7 @@ func _on_its_feet() -> bool:
 # The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
 # the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
 func _sweep() -> void:
-	_leave_ball()
+	_land_owed_ram()
 	var from := global_position.y
 	_slide_body()
 	if global_position.y < from:
@@ -2124,7 +2130,7 @@ func _sweep() -> void:
 # A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
 # ram speed still rams it.
 func place_in_scene(at: Transform3D) -> void:
-	_leave_ball()
+	_land_owed_ram()
 	velocity = Vector3.ZERO
 	global_transform = at
 	if _ball_is_slow() or _over_ball():
@@ -2142,7 +2148,7 @@ func _come_onto_ball() -> void:
 		return
 	if not player.exceptions.clear_of(self):
 		_off_ball = true
-		player.exceptions.hold(self)
+		player.exceptions.hold_until_clear(self)
 		_ram_owed = rams and not player.touches(self)
 
 
@@ -2156,7 +2162,7 @@ func steps_off_ball() -> void:
 	var player = _ball_owner()
 	if not _off_ball and player != null:
 		_off_ball = true
-		player.exceptions.hold(self)
+		player.exceptions.hold_until_clear(self)
 
 
 func _let_ball_pass() -> void:
@@ -2164,7 +2170,27 @@ func _let_ball_pass() -> void:
 	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
 		return
 	_off_ball = true
-	player.exceptions.hold(self)
+	player.exceptions.hold_until_clear(self)
+
+
+# A claw or a tow carries it faster than a solid may meet the ball, so it passes the ball from the first step on.
+# Let go, it is solid again as soon as it is clear.
+func ride_past_ball(on: bool) -> void:
+	_rides_past = on
+	var player = _ball_owner()
+	if player == null:
+		return
+	if on:
+		_off_ball = true
+		player.exceptions.hold(self)
+	elif _off_ball:
+		player.exceptions.let_go(self)
+
+
+func ball_is_clear() -> void:
+	_off_ball = false
+	_off_ball_wall = Vector3.ZERO
+	_ram_owed = false
 
 
 func _ball_is_slow() -> bool:
@@ -2186,27 +2212,20 @@ func _keeps_charging() -> bool:
 	return false
 
 
-# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
-# moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
-func _leave_ball() -> void:
-	if not _off_ball:
+# The ram it owes lands while the two hulls meet. The hold itself ends on the ball's side (exception_hold.gd), for every
+# kind alike, whatever way it moves.
+func _land_owed_ram() -> void:
+	if not _ram_owed or _rides_past:
 		return
 	var player = _ball_owner()
-	if player == null:
-		_off_ball = false
-		return
-	if _ram_owed:
-		var out: Vector3 = player.exceptions.way_out_of(self)
-		if out != Vector3.ZERO:
-			_ram_owed = false
-			player.ram_in_passing.call_deferred(self, out)
-	if player.exceptions.clear_of(self):
-		_off_ball = false
+	var out: Vector3 = player.exceptions.way_out_of(self) if player != null else Vector3.ZERO
+	if out != Vector3.ZERO:
 		_ram_owed = false
-		player.exceptions.release(self)
+		player.ram_in_passing.call_deferred(self, out)
 
 
-# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it. From between the ball and
+# a wall it comes out past the ball, which it passes through.
 func _way_off_ball() -> Vector3:
 	var player = _ball_owner()
 	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
@@ -2215,6 +2234,8 @@ func _way_off_ball() -> Vector3:
 		out = out.slide(rolls.normalized())
 	if out.length() < 0.1:
 		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	if out.dot(_off_ball_wall) < 0.0:
+		out = out.normalized().slide(_off_ball_wall) + _off_ball_wall
 	return out.normalized()
 
 
@@ -3094,6 +3115,11 @@ func _casts_shadow() -> bool:
 
 func is_telegraphing() -> bool:
 	return is_instance_valid(_telegraph) or not _atk.is_empty()
+
+
+# It warns of something now, whatever its body shows of it.
+func gives_warning() -> bool:
+	return is_telegraphing()
 
 
 func cache_lod_nodes() -> void:
@@ -4757,7 +4783,7 @@ static func reset_for_tests() -> void:
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null
-	_arrival_los_cache.clear()
+	_last_call = {}
 	_crack_mat = null
 	_ink_70m = null
 	_horde_tag_frame = -1

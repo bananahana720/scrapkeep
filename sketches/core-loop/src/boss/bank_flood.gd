@@ -39,7 +39,7 @@ func _ready() -> void:
 # The iron is cast to the ground it will cover, so it waits until the edge has stopped.
 func _cast() -> void:
 	var fill := Threat.marks(descriptor(), false).filter(func(m): return m.layer == "fill")
-	var fitted := GroundMark.new().fit(fill, ground_at, ground_many, DRAW_LIFT)
+	var fitted := GroundMark.new().fit(fill, ground_at, ground_many, DRAW_LIFT, false)
 	var vertices: PackedVector3Array = fitted[0].tris.duplicate()
 	for i in vertices.size():
 		var p := vertices[i]

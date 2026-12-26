@@ -15,7 +15,7 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 # Nothing talks over a fight (PF-19, wave 36 unit hud), and an unlock note never talks over play.
 # On the real game in a run:
-#   - with a fight on (the bus's pressure), a record, a B-side, an achievement, a look, a field
+#   - with a fight on (a machine winds up near the ball), a record, a B-side, an achievement, a look, a field
 #     note, a synergy and a fleet-grade find are raised and none of the seven shows;
 #   - when the fight ends the synergy and the find come one at a time, oldest first, with the rest between two small
 #     gifts between them, not before the screen has been quiet for two seconds; the five unlock notes stay waiting;
@@ -126,8 +126,8 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	# The fights below are the crowd score emitted by hand, which is one only with a machine near.
-	MachineNear.stand(_game)
+	# The fights below are this machine's: it winds up near the ball.
+	var foe := MachineNear.stand(_game)
 	# The hello is asked for at the end of the frame: put away after it, it cannot come before the cards.
 	await _frames(3)
 	ClearScreen.now(_game)
@@ -146,14 +146,14 @@ func _run() -> void:
 	_game.ctx.screen_busy.drop_all()
 
 	# A fight is on: the seven cards wait.
-	_game.events.pressure_changed.emit(0.9)
+	foe.fight(true)
 	await _frames(2)
 	_raise_all()
 	var seen_in_fight: Array = await _collect(SETTLE_S + SLACK_S)
 	_t.eq("with a fight on none of the seven shows", seen_in_fight, [])
 
 	# The fight ends: one at a time, oldest first, after two quiet seconds, the second a second at most after the rest between two gifts.
-	_game.events.pressure_changed.emit(0.0)
+	foe.fight(false)
 	var over_at := _clock
 	var first_at := -1.0
 	var order: Array = []
@@ -183,29 +183,30 @@ func _run() -> void:
 	_t.check("no unlock note comes up over play", not (order + in_play).any(func(kind): return kind in NOTES), "seen %s" % [order + in_play])
 
 	# A death is not a run end: after a death and a retry of the same run the notes are still kept.
-	_game.events.pressure_changed.emit(0.9)
+	foe.fight(true)
 	await _frames(2)
 	_game.hud.tune_found("Death Record")
 	_texts["Death Record\nOn Moss's jukebox at camp"] = "record"
 	await _frames(5)
 	_game.events.player_died.emit()
+	# The retry takes the machine away.
 	_game.flow.retry_stage()
-	_game.events.pressure_changed.emit(0.0)
 	await _settle(SETTLE_S + SLACK_S)
 	var kept: Array = _game.hud.tune_waiting() + _game.hud.ach_waiting()
 	_t.check("after a death and a retry the waiting record and achievement are kept",
 		kept.has("Death Record\nOn Moss's jukebox at camp") and kept.has(Achievements.toast_text("first_win")), "waiting %s" % [kept])
 
 	# The run ends with a banner card and a crate waiting: those are dropped, the notes come up.
+	foe = MachineNear.stand(_game)
 	_game.presentation.ceremony.crest_armed = true
-	_game.events.pressure_changed.emit(0.9)
+	foe.fight(true)
 	await _frames(2)
 	_game.presentation.banner.show_discovery("Late Synergy", "build", "Two parts work as one.", "New synergy", "late_synergy")
 	_game.run.add_part(BossRules.CREST_PART, "boss")
 	await _frames(5)
 	var crate_waits: Array = _crate_state()
 	_game.flow._end_run(false)
-	_game.events.pressure_changed.emit(0.0)
+	foe.fight(false)
 	var late: Array = []
 	var two := false
 	var waiting: int = _game.hud.tune_waiting().size() + _game.hud.ach_waiting().size()

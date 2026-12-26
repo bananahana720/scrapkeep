@@ -302,9 +302,7 @@ func lead_back(flat: Vector3, clearance: float) -> void:
 # Where the player looks, level with the deck. The machine moves itself into this
 # view. The view is never moved to the machine.
 func _gaze() -> Vector3:
-	if ctx.camera == null or not ctx.camera.has_method("yaw_basis"):
-		return Vector3.FORWARD
-	return -ctx.camera.yaw_basis().z
+	return ctx.heading()
 
 
 # A slam that hit nothing that counts. A dull knock, dust where it fell, and the leaf that
@@ -523,6 +521,7 @@ func _shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 func _commit_blow(bite: bool) -> void:
 	_clear_blow()
 	var mark := Hazard.new()
+	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = FAIR_WARN
 	mark.ground = Callable(self, "ground_height_at")
 	# Off the climb the slab comes for a ball on the deck, also under the planks.
@@ -574,6 +573,7 @@ func _step_strips(delta: float) -> void:
 	if strip.is_empty():
 		return
 	var mark := Hazard.new()
+	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = 0.0
 	mark.fine_lines = true
 	mark.hatched = true
