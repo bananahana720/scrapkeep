@@ -12,7 +12,9 @@ const RATE_ARG := "child_rate="
 const TOLD := "BUS LEVELS "
 const USUAL := 44100
 const LOW := [32000, 16000, 8000]
-const TONE_HZ := 440.0
+# Each bus has a tone of its own: where one bus runs into another, equal tones would add up or cancel by chance.
+const TONE_HZ := 300.0
+const TONE_STEP_HZ := 37.0
 const TONE := 0.1
 const APART_DB := 3.0
 const SILENT_DB := -60.0
@@ -80,10 +82,15 @@ func _child() -> void:
 			audio.step_stem_filters(1.0 / HZ)
 			audio.music_dsp.step_moments(1.0 / HZ)
 	audio.set_muted(false)
+	# The game's own sounds stay out of the measuring.
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	for own in game.find_children("*", "", true, false):
+		if own is AudioStreamPlayer or own is AudioStreamPlayer2D or own is AudioStreamPlayer3D:
+			own.stop()
 	var player: AudioStreamPlayer
 	for i in AudioServer.bus_count:
 		player = AudioStreamPlayer.new()
-		player.stream = _tone()
+		player.stream = _tone(TONE_HZ + TONE_STEP_HZ * i)
 		player.bus = AudioServer.get_bus_name(i)
 		root.add_child(player)
 		player.play()
@@ -99,14 +106,14 @@ func _child() -> void:
 	quit(0)
 
 
-func _tone() -> AudioStreamWAV:
+func _tone(hz: float) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = USUAL
 	var data := PackedByteArray()
 	data.resize(USUAL * TONE_S * 2)
 	for i in USUAL * TONE_S:
-		data.encode_s16(i * 2, int(sin(TAU * TONE_HZ * i / USUAL) * TONE * 32767.0))
+		data.encode_s16(i * 2, int(sin(TAU * hz * i / USUAL) * TONE * 32767.0))
 	wav.data = data
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_end = USUAL * TONE_S
