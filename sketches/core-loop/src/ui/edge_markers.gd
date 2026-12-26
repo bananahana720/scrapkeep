@@ -82,6 +82,17 @@ const BEHIND := 0.1
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
+# Where the name of a find stands in its place the hanging lamp makes way, up over that name. How much air it keeps,
+# how much more it asks for to go there or to go back, how near the top of the picture it may hang as a
+# share of its height, how fast it goes there in pixels a second, and how long it is away with no room and stays up with room.
+const LAMP_AIR := 12.0
+const LAMP_ROOM := 12.0
+const LAMP_TOP := 0.07
+const LAMP_SLIDE := 1600.0
+const LAMP_AWAY_S := 2.0
+const LAMP_BACK_S := 1.0
+# It goes under a name but not down into the middle of the picture.
+const LAMP_UNDER := 160.0
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
 # which hangs lower than its point when the way is nearly level.
 const CORNER_AIR := 46.0
@@ -192,6 +203,12 @@ var _lead_kind := ""
 var _lead_since := 0.0
 var _arch_lead := ArchLead.new()
 var _lit_at := Vector3.INF
+var _lamp_rise := 0.0
+var _lamp_kept_at := 0.0
+var _no_room_at := -INF
+var _lamp_aside := Vector2.ZERO
+var _lamp_hung := Vector2.INF
+var _lamp_of := Vector3.INF
 
 
 func setup(game_ref) -> void:
@@ -795,8 +812,15 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
-			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
-				"strength": snappedf(strength, 0.02), "scale": scaled, "of": lit.at})
+			var hung := Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round()
+			var others: Array[Rect2] = covered.duplicate()
+			others.append_array(sign_rects)
+			var aside := _beside_names(hung, lamp_room(scaled), words, others, view, size.y * LAMP_TOP, lit.on_way)
+			# With no room by the name, the name alone says which arch it is, and for a moment after.
+			if not aside.is_finite():
+				_no_room_at = _clock_s
+			elif _clock_s - _no_room_at >= LAMP_AWAY_S:
+				out.append({"lamp": hung + aside, "strength": snappedf(strength, 0.02), "scale": scaled, "of": lit.at, "aside": aside, "on_way": lit.on_way})
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
@@ -834,6 +858,54 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["share"] = target.get("share", 0.0)
 	_slide = slid_now
 	return out
+
+
+# What the hanging lamp covers.
+static func lamp_room(scaled: float) -> Vector2:
+	return Vector2(LAMP_SIZE.x, LAMP_SIZE.y * 1.25) * scaled
+
+
+# How far the lamp goes up, out of the way of the names of the finds, from where it would hang: it stays in line with what it
+# means. One that leads to a place on the ground may go under them too. INF with no room. It comes back only after a while
+# with nothing in its place.
+func _beside_names(hung: Vector2, room: Vector2, names: Array[Rect2], others: Array[Rect2], view: Rect2, top: float, on_way: bool) -> Vector2:
+	var was := _lamp_rise
+	var plates: Array[Rect2] = names.duplicate()
+	plates.append_array(others)
+	var rise := _rise(hung, room, names, plates, view, top, on_way)
+	if absf(rise) > absf(was) - 1.0:
+		_lamp_kept_at = _clock_s
+	elif _clock_s - _lamp_kept_at < LAMP_BACK_S and _hit_by(Rect2(hung + Vector2(0.0, was) - room * 0.5, room), plates).is_empty():
+		rise = was
+	_lamp_rise = rise if is_finite(rise) else 0.0
+	return Vector2(0.0, roundf(rise)) if is_finite(rise) else Vector2.INF
+
+
+func _rise(hung: Vector2, room: Vector2, names: Array[Rect2], plates: Array[Rect2], view: Rect2, top: float, on_way: bool) -> float:
+	var rest := Rect2(hung - room * 0.5, room)
+	if _hit_by(rest.grow(LAMP_AIR + (LAMP_ROOM if _lamp_rise != 0.0 else 0.0)), names).is_empty():
+		return 0.0
+	var sides := [-1.0, 1.0] if on_way else [-1.0]
+	if on_way and _lamp_rise > 0.0:
+		sides.reverse()
+	for side: float in sides:
+		var more := 0.0 if side == signf(_lamp_rise) else LAMP_ROOM
+		rest.position = hung - room * 0.5
+		# Each plate moves it at most once.
+		for i in plates.size():
+			var hit := _hit_by(rest.grow(LAMP_AIR - 1.0), plates)
+			if hit.is_empty():
+				break
+			var all: Rect2 = hit.reduce(func(a: Rect2, b: Rect2) -> Rect2: return a.merge(b))
+			rest.position.y = all.position.y - LAMP_AIR - room.y if side < 0.0 else all.end.y + LAMP_AIR
+		var rise := rest.get_center().y - hung.y
+		if rest.position.y - more >= top and rise + more <= LAMP_UNDER and rest.end.y + more <= view.end.y:
+			return rise
+	return INF
+
+
+static func _hit_by(box: Rect2, plates: Array[Rect2]) -> Array[Rect2]:
+	return plates.filter(func(plate: Rect2) -> bool: return plate.intersects(box))
 
 
 # With the way out open no fight has the lamp, though a machine of one may still be about: it hangs at the arches.
@@ -1240,7 +1312,10 @@ static func marker_color(target: Dictionary) -> Color:
 # where it belongs from the start.
 func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
 	var way := Vector2.ZERO
+	var hung := Vector2.INF
 	for mark in marks:
+		if mark.has("lamp"):
+			hung = _hung_lamp(mark, delta)
 		if not mark.has("at") or mark.has("head"):
 			continue
 		way = mark.dir
@@ -1254,7 +1329,22 @@ func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dict
 		mark.at = edge_point(view, size * 0.5, way, corner_rects) + aside * maxf(0.0, 1.0 - left / GLIDE_LANDS)
 		mark.dir = way
 	_lamp_way = way
+	_lamp_hung = hung
 	return marks
+
+
+# The hanging lamp goes along with its place at once. To another place, and out of the way of a name, it slides.
+func _hung_lamp(mark: Dictionary, delta: float) -> Vector2:
+	var rest: Vector2 = mark.lamp - mark.aside
+	if not _lamp_hung.is_finite():
+		_lamp_aside = mark.aside
+	elif mark.of.distance_to(_lamp_of) >= SAME_PLACE_M:
+		_lamp_aside = _lamp_hung - rest
+	_lamp_of = mark.of
+	_lamp_aside = _lamp_aside.move_toward(mark.aside, LAMP_SLIDE * delta)
+	mark.slides = _lamp_aside != mark.aside
+	mark.lamp = (rest + _lamp_aside).round()
+	return mark.lamp
 
 
 # Where the way from the middle meets the edge, or the gauge and the tools before it. `corner` stands in

@@ -2421,8 +2421,6 @@ func _process(delta: float) -> void:
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)
-		if not edge_markers.gate_points.is_empty():
-			signs.append_array(game.build.gates.keep_clear_rects())
 		var flourish = game.presentation.flourish if game.presentation != null else null
 		if flourish != null and flourish.playing:
 			signs.append_array(flourish.keep_clear_rects())
