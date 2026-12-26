@@ -232,7 +232,7 @@ func _machine(reach: float) -> Node3D:
 		_look = LOOK_PERIOD
 		var near: Array[Node3D] = game.combat.nearest_enemies(game.player.shown_position(), reach, 8)
 		var seen := near.filter(_in_view)
-		_prey = _prey if _prey in seen else (seen[0] if not seen.is_empty() else null)
+		_prey = _prey if is_instance_valid(_prey) and _prey in seen else (seen[0] if not seen.is_empty() else null)
 	return _prey if is_instance_valid(_prey) and _prey.is_inside_tree() else null
 
 

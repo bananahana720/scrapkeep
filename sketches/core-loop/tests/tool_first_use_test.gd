@@ -210,6 +210,11 @@ func _rack(hz: int) -> void:
 	await process_frame
 	await process_frame
 	_t.check("%d Hz: with the tool's picture" % hz, _game.hud.key_glyphs.shows_tool_picture())
+	var stood: Vector3 = machine.global_position
+	machine.free()
+	machine = _machine(stood)
+	_t.check("%d Hz: that machine gone, the key goes to the next one" % hz, await _seen(_key_up, 1.0, true)
+		and _game.hud.key_glyphs.prompt_point(id).distance_to(machine.global_position) < 1.5)
 	_player.set_velocity_now(Vector3(0.0, 0.0, -9.0), "test")
 	await physics_frame
 	var before: Vector3 = _player.state.velocity
