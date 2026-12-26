@@ -147,7 +147,7 @@ export function judge({ part, log, code, signal, timedOut }) {
     else if (!(part.reads && EXIT_LEFTOVERS.test(row.message)))
       faults.push(`${row.kind}: ${place(row)}`);
   }
-  for (const [, said] of log.matchAll(/^READY FAIL (.*)$/gm)) faults.push(said);
+  for (const [, said] of log.matchAll(/^READY FAIL (.*)$/gm)) faults.push(said.startsWith("res://") ? said : `this does not hold: ${said}`);
   let broken = null;
   if (!faults.length && timedOut) broken = `it did not end within ${Math.round(timedOut)} s`;
   else if (!faults.length && (!/^READY end, \d+ failed$/m.test(log) || code !== 0)) {
@@ -402,7 +402,7 @@ export function verdictOf(results, extra) {
 
 // quirk: one broken script makes many others complain. The complaints that only follow from it come last.
 const FOLLOWS =
-  /Failed to compile depended|Could not (?:resolve|preload)|Cannot infer the type|Failed to load script| compiles$/;
+  /Failed to compile depended|Could not (?:resolve|preload)|Failed to load script|does not compile$/;
 
 function show({ verdict, faults, broken }, { seconds, width, partial, folder, full }) {
   const unique = [...new Map(faults.map((fault) => [fault.text, fault])).values()].toSorted(

@@ -48,7 +48,17 @@ func _file(path: String) -> void:
 		return
 	for node: Node in [scene] + scene.find_children("*", "", true, false):
 		_exports("%s node %s" % [path, scene.get_path_to(node)], node, node)
+	_connections(path, (resource as PackedScene).get_state(), scene)
 	scene.free()
+
+
+# The engine connects a signal to a method that is not there without a word, and complains when it is sent.
+func _connections(path: String, state: SceneState, scene: Node) -> void:
+	for i in state.get_connection_count():
+		var target := scene.get_node_or_null(state.get_connection_target(i))
+		var method := state.get_connection_method(i)
+		ready.check_quiet("%s: %s is connected to %s, which is there" % [path, state.get_connection_signal(i), method],
+			target != null and target.has_method(method))
 
 
 func _exports(label: String, object: Object, node: Node) -> void:

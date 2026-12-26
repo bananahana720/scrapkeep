@@ -68,7 +68,7 @@ func _compile(paths: PackedStringArray) -> bool:
 		var script = ResourceLoader.load(path)
 		if script == null or not script is GDScript or not (script.can_instantiate() or script.is_abstract()):
 			failed += 1
-			print("READY FAIL res://%s compiles" % path.trim_prefix("res://"))
+			print("READY FAIL %s does not compile" % path)
 		held.append(script)
 	print("READY compiled %d of %d" % [paths.size() - failed, paths.size()])
 	_took("scripts")
