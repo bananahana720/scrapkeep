@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "too_late", "marked_way", "way_out", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "too_late", "marked_way", "way_out", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -857,8 +857,41 @@ func _own_shares(hz: int) -> void:
 		t.check("and the second brings him down, %s" % id, opened)
 
 
-func _slam_plate() -> void:
-	game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+func _slam_plate(i := 0) -> void:
+	game.events.slammed.emit(pit.rig.plate_mark(i) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+
+
+# When the piece won on one ramp goes, the sign stands at the other one at once and does not leave it, wherever the ball
+# is and goes. Who slams on the used one all the same is counted, and stays there.
+func _fresh_ramp(hz: int) -> void:
+	for used in 2:
+		await _to_the_slam()
+		player.reset_to(pit.rig.crest_mark(used) + Vector3.UP * REST, Vector3.ZERO)
+		_slam_plate(used)
+		for i in 3 * hz:
+			await physics_frame
+			if pit.hoist.is_open():
+				break
+		var out: Vector3 = pit.rig.bearings[used]
+		var id := "ramp %d used, at %d Hz" % [used, hz]
+		warden.lose_piece()
+		var first := -1.0
+		var wrong := 0
+		for i in 4 * hz:
+			# Past the used one, slower and slower, and back towards it, as a ball rolls that has just struck him.
+			var since := i / float(hz)
+			player.reset_to(pit.rig.global_position + out * (20.0 + 20.0 * since - 5.0 * since * since) + Vector3.UP * 12.0, out * (20.0 - 10.0 * since))
+			await physics_frame
+			var place = pit.where_now(warden)
+			if place == null or not place.is_finite():
+				continue
+			first = i / float(hz) if first < 0.0 else first
+			wrong += int(pit.mark_on.held == used or place.distance_to(pit.rig.crest_mark(used)) < place.distance_to(pit.rig.crest_mark(1 - used)))
+		t.check("the sign stands at the fresh ramp at once and stays, %s" % id, first >= 0.0 and first < 0.3 and wrong == 0, "after %.2f s, %d steps at the used one" % [first, wrong])
+		_slam_plate(used)
+		for i in 2 * hz:
+			await physics_frame
+		t.eq("a slam on the used one counts, and its next is asked for there, %s" % id, [pit.hoist.shares_done(), pit.mark_on.held], [1, used])
 
 
 # With one piece left the timbers under him carry the sign and its colour before the blow. A slow blow brings him down a
