@@ -123,6 +123,7 @@ const ROWS := {
 	"miners_cap": {"family": "tunnels", "budget": "park_large"},
 	"great_room_deck": {"family": "bowls", "budget": "park_large"},
 	"haulage_bed": {"family": "grind_lines", "budget": "park_large", "hull": true},
+	"haulage_run": {"family": "grind_lines", "budget": "park_large", "hull": true},
 }
 
 ## Ground that rises this much under one face of a draped piece, and this steeply, is a step in the rock.

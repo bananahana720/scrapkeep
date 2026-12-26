@@ -63,6 +63,7 @@
   {"id": "trestle_hollow", "element": "half_pipe", "landform": "arroyo", "society": "none", "at": [-185, 10], "y": null, "size": [289, 8, 40], "yaw_deg": 14, "verb": "pump", "ride_fact": "ride_chute", "home": "", "recipe": "liner_trestle_hollow", "stamp": "wash", "hole": false, "budget": "landform", "routes": ["flume_mid"], "fragment": ""},
   {"id": "the_siphon", "element": "drop", "landform": "canal", "society": "dam_era", "at": [-21.7, 186.3], "y": null, "size": [45, 3, 40], "yaw_deg": 31, "verb": "drop", "ride_fact": "ride_drop", "home": "", "recipe": "scatter", "stamp": "wash", "hole": false, "budget": "landform", "routes": ["canal_lower"], "fragment": "dam_era_siphon_plate", "clear_view": {"depth_m": 40, "half_width_m": 10}},
   {"id": "wasteway_chute", "element": "half_pipe", "landform": "canal", "society": "dam_era", "at": [85.0, 335.0], "y": null, "size": [214.0, 10, 30], "yaw_deg": 37.4, "verb": "pump", "ride_fact": "ride_chute", "home": "wasteway_chasers", "recipe": "liner_wasteway_chute", "stamp": "wash", "hole": false, "budget": "landform", "routes": ["canal_lower"], "fragment": "dam_era_wasteway_gauge"},
+  {"id": "wasteway_rails", "element": "grind_line", "landform": "canal", "society": "dam_era", "at": [85.0, 335.0], "y": null, "size": [4.0, 0.5, 48], "yaw_deg": -52.6, "verb": "grind", "ride_fact": "ride_grapple_line", "home": "", "recipe": "haulage_run", "stamp": "", "hole": false, "budget": "park_large", "routes": [], "fragment": "", "fit": "seat"},
   {"id": "wasteway_wall_line", "element": "bank", "landform": "canal", "society": "dam_era", "at": [45.0, 365.0], "y": null, "size": [214.0, 2, 16], "yaw_deg": 37.4, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "", "stamp": "ridge", "hole": false, "budget": "detail", "routes": ["wasteway_wall"], "fragment": ""},
   {"id": "forecourt_yard_levee", "element": "ground", "landform": "canal", "society": "dam_era", "at": [92.7, 303.9], "y": null, "size": [50, 4, 18], "yaw_deg": 37.4, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ridge", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "forecourt_yard_bowl", "element": "ground", "landform": "penstock", "society": "dam_era", "at": [124.0, 328.0], "y": null, "size": [64, 5.6, 50], "yaw_deg": 37.4, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "bowl", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
@@ -182,9 +183,9 @@
  ],
  "activity_rows": [
   {"id": "siphon_camp", "activity": "enemy_camp", "site": "the_siphon", "at": [-21.76, 169.76], "pack": ["lobber", "lobber", "lobber"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["lobber", "winch_drone", "lobber"]}]},
-  {"id": "trestle_cache", "activity": "cracked_cache", "site": "canal_country_low", "at": [17, -223], "face": [0, 1], "pack": [], "pay": {"rarities": ["rare"]}, "extra": "card_2"},
+  {"id": "trestle_cache", "activity": "cracked_cache", "site": "canal_country_low", "at": [11, -214], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}, "extra": "card_2"},
   {"id": "weir_surge", "activity": "surge_run", "site": "butte_gap", "at": [-229, -197], "pack": [], "pay": {"rarities": ["common", "rare"]}, "extra": "card_2", "trough": "trough_big"},
-  {"id": "bend_cache", "activity": "cracked_cache", "site": "trestle_hollow", "at": [249, 151], "face": [0, 1], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "bend_cache", "activity": "cracked_cache", "site": "trestle_hollow", "at": [243, 148], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_bounty", "activity": "hauler_bounty", "site": "canal_country_grade", "at": [88, 9], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "ambush_altar", "pack": ["chaser", "lobber", "lobber"]}]}
  ],
  "spill_rows": [

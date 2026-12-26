@@ -96,7 +96,7 @@ const RECIPES := [
 	"anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn",
 	"ore_bin", "ore_bin_row", "timber_portal",
 	"lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
-	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed",
+	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed", "haulage_run",
 ]
 const GREYBOX := "greybox:"
 const SCATTER := "scatter"

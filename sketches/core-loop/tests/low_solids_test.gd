@@ -1,6 +1,6 @@
 extends SceneTree
 
-# A fixed solid lower than the ball does not take its speed. A real ball rolls over each of the Sinkhole's low pieces on a
+# A fixed solid lower than the ball does not take its speed. A real ball rolls over each of the parks' low pieces on a
 # bare floor, from every side and beside their middle too, and is compared with one that rolls over the bare floor.
 
 const T := preload("res://tests/support/t.gd")
@@ -13,7 +13,7 @@ const Recipes := preload("res://src/world/park/park_recipes.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 
-const SWELLS := ["skylight_lip", "haulage_bed"]
+const SWELLS := ["skylight_lip", "haulage_bed", "haulage_run"]
 const RATES := [60, 90, 120]
 const SPEED := 22.0
 const FROM_M := 24.0

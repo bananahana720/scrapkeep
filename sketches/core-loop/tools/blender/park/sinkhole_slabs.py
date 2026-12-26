@@ -17,6 +17,7 @@ speed. Their -col is the drawn surface, and the seat fit reads the length from t
   miners_cap      W 18 L 4 wedge  upper_tube_cap, great_room_cap: the miners' steel cap plate over a breach, slammed open
   great_room_deck W 44 L 8 box    great_room_floor: the bank's floor, basalt flags with a polish ring
   haulage_bed     W 16 L 4 swell  haulage_rails, bore_rails: the miners' rail bed, two copper rails along the way it is ridden
+  haulage_run     W 48 L 4 swell  wasteway_rails: one long bed without a joint, flush at 0.1 m, its two copper rails along the way it is ridden
 
 Run (memory-capped with prlimit, 12 GiB of address space):
   prlimit <address-space cap> -- blender --background --threads 2 --python-exit-code 1 --python \
@@ -89,6 +90,7 @@ RECIPES = {
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
     "great_room_deck": {"shape": "box", "length": 8.0, "height": 0.5, "width": 44.0, "look": "deck"},
     "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "track"},
+    "haulage_run": {"shape": "swell", "length": 4.0, "height": 0.1, "slope": 0.05, "flat": 0.5, "width": 48.0, "look": "track"},
 }
 
 

@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # A rail or cable that is seen too late has a sign beside the road: free to be seen two seconds before, at 30 m/s, and never
 # in the way. --plant-sign puts it on the road. --park=N looks at one park only.
 
-const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: [], 3: ["conveyor_gallery"],
+const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: ["wasteway_rails"], 3: ["conveyor_gallery"],
 	4: ["bore_rails", "haulage_rails"], 5: [], 6: []}
 const SPEED := 14.0
 const STEP_M := 2.0
