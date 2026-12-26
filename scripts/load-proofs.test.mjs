@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {
+  appendFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -12,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { exitCode, loadCheck, render } from "./load-check.mjs";
-import { openProofs } from "./lib/load-proofs.mjs";
+import { openProofs, preloadNames } from "./lib/load-proofs.mjs";
 
 // quirk: notes every script it was asked for, and names each one that holds the word BROKEN. One with SHY fails only
 // quirk: when it is loaded by itself, as in Godot; with SAYS_SO the group at least says that something is wrong.
@@ -39,7 +41,10 @@ for (const res of new Set(asked)) {
 }
 const slow = path.join(__dirname, "while-loading.js");
 if (fs.existsSync(slow)) require(slow);
-console.log("LOADED " + list.length);
+const cut = path.join(__dirname, "cut");
+const end = fs.existsSync(cut) ? fs.readFileSync(cut, "utf8") : "";
+console.log("LOADED " + (end && list.length > 1 ? 2 : list.length));
+if (end === "crash" && list.length > 1) process.exit(9);
 `;
 
 const FILES = {
@@ -67,12 +72,18 @@ async function game(run) {
   const asked = path.join(root, "asked");
   writeFileSync(godot, GODOT, { mode: 0o755 });
   for (const [rel, text] of Object.entries(FILES)) put(rel, text);
-  const load = async (changed, options = {}) => {
+  const load = async (changed, options = {}, checkout = root) => {
     rmSync(asked, { force: true });
     // quirk: a file written in the same moment as the start would count as edited during the run.
     await new Promise((resolve) => setTimeout(resolve, 20));
     const proofs = openProofs(path.join(root, "proofs"));
-    const result = await loadCheck(root, { changed, godot, proofs, room: () => true, ...options });
+    const result = await loadCheck(checkout, {
+      changed,
+      godot,
+      proofs,
+      room: () => true,
+      ...options,
+    });
     const read = existsSync(asked) ? readFileSync(asked, "utf8").trim().split("\n") : [];
     return { result, read: [...new Set(read)].sort() };
   };
@@ -183,5 +194,89 @@ test("proofs older than two weeks go, and a line cut short is no proof", async (
     assert.deepEqual(readdirSync(folder).sort(), ["2026-01-19.txt", "2026-01-20.txt"]);
     assert.ok(proofs.has("abcdef") && proofs.has("12345"));
     assert.ok(!proofs.has("old") && !proofs.has("6789"));
+  });
+});
+
+test("a file name put together from parts is followed as far as it stands in the text", () => {
+  const names = (inside, before = "") => preloadNames(`${before}const X := preload(${inside})\n`);
+  assert.deepEqual(names('"res://src/a.gd"'), []);
+  assert.deepEqual(names('DIR + "part.glb"'), ["part.glb"]);
+  assert.deepEqual(names('DIR + WHO + "_part.gd"'), ["_part.gd"]);
+  assert.deepEqual(names("PATH", 'const PATH := "res://a.png" # why\n'), []);
+  for (const unclear of [
+    'DIR + WHO + ".gd"',
+    '"res://%s.gd" % WHO',
+    "PATH",
+    "Other.PATH",
+    '"a.gd" + END',
+  ])
+    assert.equal(names(unclear), null, unclear);
+  assert.equal(names("PATH", 'const PATH := DIR + ".gd"\n'), null);
+  assert.equal(names('"res://a.unheard"'), null);
+});
+
+test("a script whose needs cannot be read from the text is loaded every time, and so is what uses it", async () => {
+  await game(async ({ put, load }) => {
+    put(
+      "src/deep.gd",
+      'const DIR := "res://src/"\nconst WHO := "far"\nconst F := preload(DIR + WHO + ".gd")\n',
+    );
+    await load(BALL);
+    assert.deepEqual((await load(BALL)).read, ALL);
+    put("src/deep.gd", 'const DIR := "res://src/"\nconst F := preload(DIR + "far.gd")\n');
+    await load(BALL);
+    assert.deepEqual((await load(BALL)).read, []);
+    put("src/far.gd", "var far := 3\n");
+    assert.deepEqual((await load(BALL)).read, ALL);
+  });
+});
+
+test("nothing is proven when a script loaded alone has an error", async () => {
+  await game(async ({ put, load }) => {
+    put("tests/ball_test.gd", 'extends "res://src/ball.gd" # SHY\n');
+    assert.equal(exitCode((await load(BALL)).result), 1);
+    const { result, read } = await load(BALL);
+    assert.deepEqual(read, ALL);
+    assert.equal(exitCode(result), 1);
+  });
+});
+
+test("another checkout takes the proofs for the same files and for no others", async () => {
+  await game(async ({ root, load }) => {
+    await load(BALL);
+    const twin = path.join(root, "twin");
+    cpSync(path.join(root, "sketches"), path.join(twin, "sketches"), { recursive: true });
+    assert.deepEqual((await load(BALL, {}, twin)).read, []);
+    writeFileSync(path.join(twin, "sketches/core-loop/src/user.gd"), "var ball: Ball # BROKEN\n");
+    const there = await load(BALL, {}, twin);
+    assert.deepEqual(there.read, ["src/user.gd"]);
+    assert.equal(exitCode(there.result), 1);
+    assert.deepEqual((await load(BALL)).read, []);
+  });
+});
+
+test("another engine in the same place trusts no proof of the old one", async () => {
+  await game(async ({ root, load }) => {
+    await load(BALL);
+    appendFileSync(path.join(root, "godot"), "// a newer engine\n");
+    assert.deepEqual((await load(BALL)).read, ALL);
+    assert.deepEqual((await load(BALL)).read, []);
+  });
+});
+
+test("a run broken off proves only what was read, and a crash nothing", async () => {
+  await game(async ({ root, load }) => {
+    const cut = path.join(root, "cut");
+    writeFileSync(cut, "crash");
+    await assert.rejects(() => load(BALL), /Godot ended with 9/);
+    assert.equal(existsSync(path.join(root, "proofs")), false);
+
+    writeFileSync(cut, "time ran out");
+    const { result } = await load(BALL);
+    assert.deepEqual([result.planned, result.loaded], [4, 1]);
+    rmSync(cut);
+    const rest = await load(BALL);
+    assert.deepEqual(rest.read, ["src/scene_user.gd", "src/user.gd", "tests/ball_test.gd"]);
+    assert.equal(exitCode(rest.result), 0);
   });
 });

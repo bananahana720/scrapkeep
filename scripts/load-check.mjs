@@ -380,7 +380,7 @@ async function loadScripts({
   return {
     errors: readErrors(ran.stderr),
     // quirk: readErrors leaves out what only the group itself says; for a proof that is already too much.
-    clean: !/(?:Parse|Compile) Error:|Failed to load script/.test(ran.stderr),
+    clean: !ran.error && !/(?:Parse|Compile) Error:|Failed to load script/.test(ran.stderr),
     loaded: steps.slice(0, done).reduce((sum, step) => sum + step.scripts, 0),
   };
 }
@@ -506,11 +506,7 @@ export async function loadCheck(
     };
     const now = unknown.length
       ? await run("project", { plan: grouped, must })
-      : { errors: [], loaded: 0 };
-    if (now.clean) {
-      prove("own", news.slice(0, now.loaded));
-      prove("group", unknown.slice(news.length, now.loaded));
-    }
+      : { errors: [], loaded: 0, clean: true };
     const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
     const until = performance.now() + limit * 1000;
     const waiting = [...alone.entries()];
@@ -534,6 +530,10 @@ export async function loadCheck(
       alone.filter((_, at) => found[at]?.loaded && found[at].clean),
     );
     const notAlone = alone.filter((_, at) => !found[at]?.loaded).length;
+    if (now.clean && alone.every((_, at) => found[at]?.loaded && found[at].clean)) {
+      prove("own", news.slice(0, now.loaded));
+      prove("group", unknown.slice(news.length, now.loaded));
+    }
     for (const error of found.flatMap((one) => one?.errors ?? []))
       if (!now.errors.some((seen) => same(seen, error))) now.errors.push(error);
     const sorted =

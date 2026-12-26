@@ -17,6 +17,31 @@ const FOLLOWED = /\.(?:gd|tscn|tres|gdshader|gdshaderinc)$/;
 const PATH_IN_TEXT =
   /[\w./:-]*[\w-]\.(?:gd|tscn|scn|tres|res|gdshader|gdshaderinc|json|cfg|csv|txt|bin|png|webp|jpe?g|svg|exr|hdr|bmp|tga|glb|gltf|fbx|blend|obj|wav|ogg|mp3|ttf|otf)\b/g;
 
+const FILE_NAME = new RegExp(`^${PATH_IN_TEXT.source}$`);
+const LITERAL = /^(["'])([^"'\\]+)\1$/;
+
+// quirk: what a script preloads, as the end of a path. Null when a file name does not stand whole in one text, as in
+// quirk: preload(DIR + WHO + ".gd"): then nobody can tell from the text what is loaded.
+export function preloadNames(text) {
+  const names = [];
+  for (const [, inside] of text.matchAll(/\bpreload\s*\(([^)]*)/g)) {
+    const parts = inside.split("+").map((part) => part.trim());
+    if (parts.length === 1 && !parts[0]) continue;
+    if (parts.length === 1 && /^\w+$/.test(parts[0])) {
+      const held = new RegExp(
+        `^const[ \\t]+${parts[0]}\\b[^=\\n]*=[ \\t]*(\\S+)[ \\t]*(?:#.*)?$`,
+        "m",
+      );
+      parts[0] = held.exec(text)?.[1] ?? "";
+    }
+    const last = LITERAL.exec(parts.at(-1))?.[2];
+    if (!last || !FILE_NAME.test(last)) return null;
+    if (!parts.every((part) => LITERAL.test(part) || /^[\w.]+$/.test(part))) return null;
+    if (parts.length > 1) names.push(last);
+  }
+  return names;
+}
+
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -71,7 +96,7 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
   const nodes = new Map();
   const node = (rel) => {
     if (nodes.has(rel)) return nodes.get(rel);
-    const found = { print: rel, next: [], uid: false };
+    const found = { print: rel, next: [], unclear: false };
     nodes.set(rel, found);
     if (standIn(rel)) return found;
     found.print = `${rel} ${sha(body(rel))}`;
@@ -89,10 +114,13 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
       if (like.length) for (const at of like) next.add(at);
       else missing.add(ref);
     }
+    const parted = rel.endsWith(".gd") ? preloadNames(text) : [];
+    for (const end of parted ?? [])
+      for (const at of files) if (at.endsWith(end.replace(/^.*res:\/\//, ""))) next.add(at);
     if (classWord) for (const [word] of text.matchAll(classWord)) next.add(classes.get(word));
     next.delete(rel);
     found.next = [...next];
-    found.uid = rel.endsWith(".gd") && text.includes("uid://");
+    found.unclear = !parted || (rel.endsWith(".gd") && text.includes("uid://"));
     if (missing.size) found.print += ` without ${[...missing].sort().join(" ")}`;
     return found;
   };
@@ -115,8 +143,8 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
   const keyOf = (asked, rel) => {
     const seen = new Set([rel]);
     for (const at of seen) {
-      const { next, uid } = node(at);
-      if (uid) return null;
+      const { next, unclear } = node(at);
+      if (unclear) return null;
       for (const to of next) seen.add(to);
     }
     return sha([shared, asked, ...[...seen].sort().map((at) => node(at).print)].join("\n"));
