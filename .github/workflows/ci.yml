@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+      # A pull request can only read caches of its base branch and of main, so the trunk keeps its own import here.
+      # Without it every machine of every pull request imports the whole project again.
+      - t3/trunk
       - 'stage/*'
   merge_group:
   workflow_dispatch:
@@ -306,7 +309,8 @@ jobs:
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # A clean import on a push takes up to 20 minutes by itself.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
