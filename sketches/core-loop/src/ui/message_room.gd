@@ -1,7 +1,10 @@
 extends RefCounted
 
 # Five moving messages are what a player can follow. Above that the least important give way, the chain counter first,
-# then the head of a machine met on the way, then the mark of a side job. The goal, danger and the fight never do.
+# then the head of a machine met on the way, then the mark of a side job. The goal and danger never do.
+# In a fight what is drawn in the park counts too, and the order is another: red marks and the way out of them always
+# stay, then the place to hit or roll to, then what is out of the picture, then a key, then the hook's ring, and who
+# dealt the last blow goes first.
 
 const LIMIT := 5
 # One that gave way comes back only when there has been room this long, so nothing blinks at the limit.
@@ -9,9 +12,13 @@ const BACK_S := 0.6
 const SIDE := "side"
 const ROGUE := "rogue"
 const CHAIN := "chain"
+const SPOT := "spot"
+const HEAD := "head"
+const KEY := "key"
+const HOOK := "hook"
+const HURT := "hurt"
 const ORDER := [SIDE, ROGUE, CHAIN]
-# In a fight a job's mark goes before the head of the machine that is at the ball.
-const FIGHT_ORDER := [ROGUE, SIDE, CHAIN]
+const FIGHT_ORDER := [SPOT, HEAD, KEY, HOOK, HURT, SIDE, CHAIN]
 
 var _wait := {}
 
@@ -24,8 +31,8 @@ func step(delta: float, fixed: int, asking: Array, order := ORDER) -> void:
 		if used + wants > LIMIT:
 			_wait[who] = BACK_S
 			continue
-		used += wants
 		_wait[who] = maxf(0.0, float(_wait.get(who, 0.0)) - delta)
+		used += wants
 
 
 func shows(who: String) -> bool:

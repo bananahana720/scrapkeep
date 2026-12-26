@@ -586,7 +586,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	why_callout.setup(game, profile)
 	why_callout.ball_box = ball_rect
 	rack_name = RackName.new()
-	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait()) and not _duel()
 	rack_name.ball_box = ball_rect
 	add_child(rack_name)
 	if game.build != null:
@@ -824,7 +824,8 @@ func _cards_time() -> bool:
 # Everything on the picture now that comes, goes or follows something and tells the player something, but for the marks
 # of edge_markers and the chain counter. The fixed instruments and the numbers of a hit are none.
 func moving_messages() -> Array[String]:
-	var up := {"stop ring": stop_ring.shown(), "danger": danger_mark.visible and danger_mark.rect().has_area(),
+	var danger: bool = danger_mark.visible and danger_mark.rect().has_area()
+	var up := {"stop ring": stop_ring.shown(), "danger": danger, "way out": danger and danger_mark.way != Vector2.ZERO,
 		"hurt": hurt_mark.shown(), "needle": _strike_ring.visible, "weak spot": boss_spot.shown(), "way picture": way_picture.shown(),
 		"message": toast_visible(), "place": launch_card.showing(), "unlock": _ach_panel.is_visible_in_tree(), "note": _lore_panel.is_visible_in_tree(),
 		"called shot": _called_shot_row != null and _called_shot_row.is_visible_in_tree(), "pickup": pickup_lines.showing(), "part": part_name.visible,
@@ -849,23 +850,87 @@ func moving_messages() -> Array[String]:
 	return out
 
 
+# The same for a fight, where a player follows what is drawn in the park as well: every red mark in the picture, the
+# marks at the edge and on things, and the hook's ring.
+func fight_messages() -> Array[String]:
+	var out := moving_messages()
+	for i in _red_marks_seen():
+		out.append("red mark")
+	for mark in edge_markers.shown():
+		out.append("blow" if mark.get("head", "") == EdgeMarkers.BLOW else "mark")
+	if chain_counter.visible:
+		out.append("chain")
+	var rig = _hook_rig()
+	if rig != null and rig.ring_up():
+		out.append("hook")
+	return out
+
+
+func _red_marks_seen() -> int:
+	var cam: Camera3D = game.camera.cam
+	var screen := Rect2(Vector2.ZERO, _screen_size())
+	var seen := 0
+	for mark in get_tree().get_nodes_in_group(Threat.GROUP):
+		if mark is Node3D and mark.is_visible_in_tree() and not cam.is_position_behind(mark.global_position) \
+				and screen.has_point(cam.unproject_position(mark.global_position)):
+			seen += 1
+			if seen == MessageRoom.LIMIT:
+				break
+	return seen
+
+
+func _hook_rig():
+	var stage = game.get("presentation")
+	return stage.grapple_rig if stage != null else null
+
+
+# A Warden, a boss, a mini-boss or a rogue has the screen to itself.
+func _duel() -> bool:
+	return boss_bar_up() or rogue_bar_up() or _busy != null and _busy.named_fight()
+
+
 # The marks there is room for beside them.
 func _make_room(marks: Array[Dictionary], delta: float) -> Array[Dictionary]:
-	var fight: bool = edge_markers.fighting()
-	var named := boss_bar_up() or rogue_bar_up()
+	var duel := _duel()
+	var fight: bool = duel or edge_markers.fighting()
+	if duel:
+		marks = marks.filter(func(mark): return not mark.get("job", false))
 	var kind := func(mark: Dictionary) -> String:
-		if fight:
-			# Warnings stay, and where to hit or roll. A job's mark is neither, nor the head of a machine whose bar is up.
-			if mark.get("job", false):
-				return MessageRoom.SIDE
-			return MessageRoom.ROGUE if named and mark.get("head", EdgeMarkers.BLOW) != EdgeMarkers.BLOW else ""
-		return MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+		if not fight:
+			return MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+		if mark.get("job", false):
+			return MessageRoom.SIDE
+		if mark.has("box"):
+			return MessageRoom.SPOT
+		return "" if mark.get("head", "") == EdgeMarkers.BLOW else MessageRoom.HEAD
 	var asking := marks.map(kind).filter(func(who): return who != "")
 	var fixed := moving_messages().size() + marks.size() - asking.size()
 	if chain_counter.showing():
 		asking.append(MessageRoom.CHAIN)
+	if fight:
+		fixed += _red_marks_seen()
+		if hurt_mark.shown():
+			fixed -= 1
+		if hurt_mark.standing():
+			asking.append(MessageRoom.HURT)
+		if boss_spot.shown():
+			fixed -= 1
+		if boss_spot.asks():
+			asking.append(MessageRoom.SPOT)
+		var keys: int = key_glyphs.could_wait()
+		if not key_glyphs.gives_way:
+			fixed -= keys
+		for i in keys:
+			asking.append(MessageRoom.KEY)
+		if _hook_rig() != null and _hook_rig().ring_wanted():
+			asking.append(MessageRoom.HOOK)
 	_room.step(delta, fixed, asking, MessageRoom.FIGHT_ORDER if fight else MessageRoom.ORDER)
 	chain_counter.gives_way = not _room.shows(MessageRoom.CHAIN)
+	boss_spot.gives_way = fight and not _room.shows(MessageRoom.SPOT)
+	hurt_mark.gives_way = fight and not _room.shows(MessageRoom.HURT)
+	key_glyphs.gives_way = fight and not _room.shows(MessageRoom.KEY)
+	if _hook_rig() != null:
+		_hook_rig().ring_room(not fight or _room.shows(MessageRoom.HOOK), not duel)
 	return marks.filter(func(mark): return _room.shows(kind.call(mark)))
 
 
@@ -1346,6 +1411,10 @@ func _warden_claim() -> String:
 # A Warden's or a boss's bar stands on the screen.
 func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+func rogue_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
 func _on_rogue_changed() -> void:

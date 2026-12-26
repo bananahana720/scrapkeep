@@ -670,6 +670,20 @@ static func glyph_of(verb: String) -> String:
 func _drawn(prompt: Dictionary) -> bool:
 	if prompt["verb"] in RETICLE_VERBS:
 		return true
+	return not (gives_way and _waits(prompt)) and _has_place(prompt)
+
+
+# Not the key against a closing hit, nor the way out of an ultimate.
+func _waits(prompt: Dictionary) -> bool:
+	return prompt["verb"] != urgent and not prompt["verb"] in RETICLE_VERBS
+
+
+# How many keys would be up that can give way.
+func could_wait() -> int:
+	return shown.filter(func(prompt): return _waits(prompt) and _has_place(prompt) and not _covered.has(prompt["verb"])).size() if visible else 0
+
+
+func _has_place(prompt: Dictionary) -> bool:
 	# One key at a time: a sign on a thing goes first, unless a hit is closing.
 	var hud = game.get("hud")
 	if not calls_first() and hud != null and hud.has_method("key_sign_up") and hud.key_sign_up():
@@ -971,6 +985,8 @@ static func _past(rect: Rect2, x: float, boxes: Array[Rect2], way: float) -> flo
 
 # The verb a closing hit makes urgent: its key is drawn double size.
 var urgent := ""
+# Too much else is moving (ui/message_room.gd).
+var gives_way := false
 # Where that key stands, the machines that have sent it away, and how long no hit has been closing.
 var _escape := ""
 var _escaped := {}

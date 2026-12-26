@@ -30,6 +30,11 @@ var _in_stage := false
 var _faces: Array[Socket] = []
 var _field: GrappleMark
 var _machine: GrappleMark
+# Whether there is room for the ring of what the hook would take, whether it may show what is out of reach too, and
+# whether it has something to show.
+var _ring_room := true
+var _ring_beyond := true
+var _ring_wanted := false
 var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
@@ -186,6 +191,7 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 		return
 	var ball: Vector3 = state.shown_position
 	_clock += delta
+	_ring_wanted = false
 	var still := HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
 	_step_signals(delta, ball, still)
 	for face in _faces:
@@ -310,6 +316,26 @@ func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening:
 	face.pose()
 
 
+# The ring that shows what the hook would take. `room` is whether there is room for it, `beyond` whether it may also
+# show what a longer rope would take. One that holds always stays.
+func ring_room(room: bool, beyond: bool) -> void:
+	_ring_room = room
+	_ring_beyond = beyond
+
+
+func ring_wanted() -> bool:
+	return _ring_wanted
+
+
+func ring_up() -> bool:
+	return not holding() and [_field, _machine].any(func(ring): return ring != null and ring.visible)
+
+
+func _may_ring(far: bool) -> bool:
+	_ring_wanted = _ring_wanted or not far or _ring_beyond
+	return _ring_room and (not far or _ring_beyond)
+
+
 # Whether the forged ring is closed on the anchor, so nothing else needs to say so.
 func holding() -> bool:
 	return _field != null and _field.holding() or _machine != null and _machine.holding()
@@ -334,6 +360,8 @@ func _step_machine(delta: float, state: Dictionary, still: bool) -> void:
 			body = out if far else null
 	# Nothing hangs on a machine that is not drawn. The hook takes it all the same.
 	if body != null and body.get("gone_at_lens") == true:
+		body = null
+	if body != null and not held and not _may_ring(far):
 		body = null
 	if body == null and (_machine == null or not _machine.visible):
 		return
@@ -377,7 +405,8 @@ func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vect
 	if hooked and world and normal.is_zero_approx():
 		normal = point.direction_to(ball)
 	var margin := HIDE_MARGIN if _field != null and _field.visible and point.distance_squared_to(_field.global_position) < 4.0 else 0.0
-	if world and not normal.is_zero_approx() and (hooked or far or point.distance_squared_to(ball) <= (reach + margin) ** 2):
+	if world and not normal.is_zero_approx() and (hooked or far or point.distance_squared_to(ball) <= (reach + margin) ** 2) \
+			and (hooked or _may_ring(far)):
 		if _field == null:
 			_field = GrappleMark.new()
 			_field.name = "FieldSocket"

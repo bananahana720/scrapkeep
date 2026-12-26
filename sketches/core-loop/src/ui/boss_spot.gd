@@ -29,6 +29,8 @@ const CLEAR := 14.0
 # The same for one that gave way to the words of a find.
 const WORDS_CLEAR := 24.0
 
+# Too much else is moving (ui/message_room.gd).
+var gives_way := false
 # Asks for this frame's step. The mark is placed last in the frame: before the camera has settled it would trail its boss.
 var place := Callable()
 
@@ -37,6 +39,7 @@ var _r := RADIUS.x
 var _guard := 0.0
 var _open := 0.0
 var _there := 0.0
+var _asks := false
 # The words of the finds at the gates, as rectangles on the screen: the player chooses by them.
 var find_words := Callable()
 var _waiting := false
@@ -54,6 +57,11 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if place.is_valid():
 		place.call(delta)
+
+
+# It has something to say, whether or not there is room for it.
+func asks() -> bool:
+	return _asks
 
 
 func open() -> bool:
@@ -110,6 +118,7 @@ static func over_mark(plate: Rect2, mark: Rect2) -> Rect2:
 # same, and the open mark slides until it stands clear.
 func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, ball := Rect2(), ball_at := Vector3.INF) -> void:
 	var wanted := false
+	_asks = false
 	if is_instance_valid(body) and cam != null and (left > 0.0 or guard > SHOW):
 		var point := spot_of(body)
 		if not cam.is_position_behind(point):
@@ -121,7 +130,8 @@ func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, 
 				_at = clear_of(_at, ball.get_center(), ball.size.x * 0.5 + _r + RIM)
 			_close = ball_at.is_finite() and too_near(ball_at.distance_to(point), _close)
 			_off_words = find_words.is_valid() and over_words(_room(), find_words.call(), _off_words)
-			wanted = get_viewport_rect().has_point(_at) and not _waiting and not _off_words
+			_asks = get_viewport_rect().has_point(_at) and not _waiting and not _off_words
+			wanted = _asks and not gives_way
 			_guard = guard
 			_open = left
 	var was := _there
