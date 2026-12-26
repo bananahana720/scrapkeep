@@ -245,7 +245,7 @@ func _run() -> void:
 		t.near("WARN uses existing clock", unit._marker.get_blend_shape_value(unit._marker_lip), clock)
 		t.near("pose does not advance clock", unit._t, clock)
 		t.near("all body stays sunk in WARN", unit._crew.position.y, -3.0)
-		t.check("no body leaks above nominal floor", top + unit._crew.position.y < -1.1)
+		t.check("no body leaks above nominal floor", top + crew.position.y < -1.1)
 		t.check("marker visible in WARN", unit._marker.visible)
 	unit.phase = unit.Phase.LIVE
 	unit._set_hidden(false)
