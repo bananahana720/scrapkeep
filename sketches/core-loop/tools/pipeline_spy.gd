@@ -1,7 +1,7 @@
 extends "res://tools/self_play.gd"
 
 # The bot's play as always, with a line for every slow picture and every picture the driver had to compile for:
-#   ... -- --self-play --self-play-script=res://tools/pipeline_spy.gd --pipeline-spy=/abs/spy.ndjson [--pipeline-spy-names=1]
+#   ... -- --self-play --self-play-script=res://tools/pipeline_spy.gd --self-play-spy=/abs/spy.ndjson [--self-play-spy-names=1]
 # With names it also says what was new in the game since the last such picture. The search takes time itself, so a run
 # with names is for names and one without is for times. Only a drawn game compiles anything.
 
@@ -24,12 +24,12 @@ var _picture := 0
 func _ready() -> void:
 	super()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--pipeline-spy="):
-			_spy_file = FileAccess.open(arg.trim_prefix("--pipeline-spy="), FileAccess.WRITE)
-		elif arg == "--pipeline-spy-names=1":
-			_names = true
+		if arg.begins_with("--self-play-spy="):
+			_spy_file = FileAccess.open(arg.trim_prefix("--self-play-spy="), FileAccess.WRITE)
+		elif arg.begins_with("--self-play-spy-names="):
+			_names = arg.trim_prefix("--self-play-spy-names=") == "1"
 	if _spy_file == null:
-		push_error("pipeline_spy: --pipeline-spy wants a file that can be written")
+		push_error("pipeline_spy: --self-play-spy wants a file that can be written")
 		get_tree().quit.call_deferred(2)
 		return
 	RenderingServer.frame_post_draw.connect(_after_picture)
