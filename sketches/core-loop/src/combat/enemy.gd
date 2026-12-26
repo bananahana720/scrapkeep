@@ -82,12 +82,14 @@ const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
-# beside it that waited as long come with it on the same call.
+# beside it, and those on the same side of the ball, that waited as long come with it on the same call. Calls closer
+# together than CALL_GAP_S run into one long sound.
 const CALL_AFTER_S := 4.0
 const CALL_NEAR_M := 40.0
 const CALL_LEAD_S := 1.0
-const CALL_GAP_S := 0.6
+const CALL_GAP_S := 1.2
 const CALL_TOGETHER_M := 8.0
+const CALL_SAME_SIDE_DEG := 50.0
 static var _last_call := {}
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
@@ -857,6 +859,15 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
+# Whether a call from there speaks for this one too.
+func _called_for(from: Vector3) -> bool:
+	if global_position.distance_to(from) <= CALL_TOGETHER_M:
+		return true
+	var ball := _ball()
+	var mine := Vector2(global_position.x - ball.x, global_position.z - ball.z)
+	return absf(mine.angle_to(Vector2(from.x - ball.x, from.z - ball.z))) <= deg_to_rad(CALL_SAME_SIDE_DEG)
+
+
 # True once the player has heard this one, from its side, and had time to turn.
 func _heard(dt: float) -> bool:
 	if _called_left >= 0.0:
@@ -868,7 +879,7 @@ func _heard(dt: float) -> bool:
 	if _unseen_s < CALL_AFTER_S:
 		return false
 	var since: float = float(Engine.get_physics_frames() - int(_last_call.get("tick", -Engine.physics_ticks_per_second * 60))) / Engine.physics_ticks_per_second
-	if since < CALL_LEAD_S and global_position.distance_to(_last_call.at) <= CALL_TOGETHER_M:
+	if since < CALL_LEAD_S and _called_for(_last_call.at):
 		_called_left = CALL_LEAD_S
 	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus):
 		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position}

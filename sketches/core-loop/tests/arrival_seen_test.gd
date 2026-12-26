@@ -7,6 +7,8 @@ extends SceneTree
 #   heard   one that stays unseen near the ball calls out from its side after CALL_AFTER_S, with a wedge beside the ball on that
 #           side, and is let in CALL_LEAD_S later, not before. Its mate beside it comes on the same call. One far off is silent.
 #           The same for one far down the list of a crowd, which the game steps with less care.
+#   around  of eight that stand unseen around the ball's back, each is let in on a call from its own side. There are few calls,
+#           far enough apart to be heard one by one, and nobody waits much longer for it.
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
@@ -27,6 +29,12 @@ const OTHERS := 10
 const OTHERS_APART_M := 4.0
 # The longest step the game takes with one of a crowd (_step_scheduled in enemy.gd).
 const CROWD_STEP_S := 0.3
+const AROUND := 8
+const AROUND_DEG := [100.0, 260.0]
+# Calls closer together were heard as one long sound.
+const CALLS_APART_S := 1.2
+const CALLS_MOST := 3
+const LAST_LATER_S := 2.6
 const WAIT_S := 2.0 * Enemy.ARRIVAL_LEAD_S
 
 var t := T.new("arrival_seen_test")
@@ -66,6 +74,11 @@ func _run() -> void:
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		await _unseen(hz, "%d Hz, in a crowd" % hz, true)
+	game.free()
+	await _start()
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _around(hz)
 	Engine.physics_ticks_per_second = usual
 	game.free()
 	quit(t.verdict())
@@ -135,6 +148,49 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	t.eq("%s: one far off is neither heard nor let in" % label, far.get_meta("arrival_state"), "entering")
 	game.events.world_fact.disconnect(hear)
 	for machine in [one, mate, far] + others:
+		machine.free()
+
+
+func _around(hz: int) -> void:
+	Enemy.reset_for_tests()
+	var clock := [0.0]
+	var calls := []
+	var hear := func(kind: String, at: Vector3):
+		if kind == CALL:
+			calls.append([clock[0], at])
+	game.events.world_fact.connect(hear)
+	var machines := range(AROUND).map(func(_i): return _machine(-1.0))
+	var ball: Vector3 = game.player.shown_position()
+	for i in OPENING_S * hz:
+		if machines[0].in_play():
+			break
+		await physics_frame
+	var let_in := {}
+	while clock[0] < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + LAST_LATER_S + 1.0:
+		for i in AROUND:
+			var turn := deg_to_rad(lerpf(AROUND_DEG[0], AROUND_DEG[1], i / (AROUND - 1.0)))
+			machines[i].global_position = ball + (_spot(NEAR_M / AWAY_M) - ball).rotated(Vector3.UP, turn)
+		await physics_frame
+		clock[0] += 1.0 / hz
+		for i in AROUND:
+			if not let_in.has(i) and machines[i].get_meta("arrival_state") == "live":
+				let_in[i] = clock[0]
+	var label := "%d Hz, eight around the ball's back" % hz
+	var gaps := range(1, calls.size()).map(func(i): return calls[i][0] - calls[i - 1][0])
+	t.check("%s: few calls speak for all" % label, calls.size() >= 2 and calls.size() <= CALLS_MOST, "%d calls" % calls.size())
+	t.check("%s: each is heard for itself" % label, gaps.all(func(gap): return gap >= CALLS_APART_S - 0.05), str(gaps))
+	t.eq("%s: all are let in" % label, let_in.size(), AROUND)
+	if let_in.size() == AROUND and not calls.is_empty():
+		var unheard := []
+		for i in AROUND:
+			var at: Vector3 = machines[i].global_position - ball
+			var spoke := calls.filter(func(one): return let_in[i] - one[0] >= Enemy.CALL_LEAD_S - 0.05 and absf(at.signed_angle_to(one[1] - ball, Vector3.UP)) <= deg_to_rad(60.0))
+			if spoke.is_empty():
+				unheard.append(i)
+		t.eq("%s: each a second after a call from its side" % label, unheard, [])
+		t.check("%s: the last soon after the first" % label, let_in.values().max() - let_in.values().min() <= LAST_LATER_S, "%.2f s" % (let_in.values().max() - let_in.values().min()))
+	game.events.world_fact.disconnect(hear)
+	for machine in machines:
 		machine.free()
 
 
