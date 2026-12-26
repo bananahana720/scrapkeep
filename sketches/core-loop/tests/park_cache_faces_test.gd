@@ -6,6 +6,7 @@ extends SceneTree
 #   ledge where the ground behind its walls rises more than RISE_M within BACK_M, a ball can roll off that ledge onto
 #         the room. A room in a housing then has a roof that a ball lands on, wherever over the room it comes down.
 #         An open room lets the ball in and sinks its front for it, so it rolls out again (cache_way_out_test).
+#         A shutter without a hut has no walls beside or behind it, so a ball that lands there rolls away.
 #
 # Secret spots (secrets.gd FINDS, DOOR and ROOMS, pilot_story.gd PATCH_TRAIL) are checked spot by spot from
 # the tables, not only the ones this run drew, and on top of the two checks above:
@@ -17,6 +18,7 @@ extends SceneTree
 # back wall, a crest beside one side wall, a slot in the run-up and a ramp up to the face.
 # PLANT --plant-no-roof -> [under a roof]
 # PLANT --plant-shut-gate -> [lets a ball out]
+# PLANT --plant-walled -> [holds no ball behind its shutter]
 # PLANT --plant-no-boost -> [is broken from below]
 
 const T := preload("res://tests/support/t.gd")
@@ -39,6 +41,9 @@ const BREAK_S := 4.0
 # A roof lies at least this far over the floor of its room.
 const ROOF_M := 4.0
 const OVER_M := 16.0
+# Out from behind a shutter, over the unevenness of the ground.
+const OUT_M := 12.0
+const CLEAR_M := 1.0
 
 var _t := T.new("park_cache_faces_test")
 # Housings that stand under a ledge somewhere, and those a ball was let down on.
@@ -87,7 +92,9 @@ func _run() -> void:
 				"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
 			if s.rule.get("housing", "") != "":
 				_lands_on_roof(game, "%s %s" % [map_id, s.name], s)
-			elif not s.has_meta("front_state"):
+			elif s.has_meta("front_state"):
+				_stands_open(game, "%s %s" % [map_id, s.name], s)
+			else:
 				await _lets_out(game, "%s %s" % [map_id, s.name], s)
 		spots += await _secret_spots(game, ground, map_id)
 	for housing: String in _need_roof:
@@ -148,6 +155,22 @@ func _lets_out(game, label: String, s) -> void:
 	for i in 10:
 		await physics_frame
 	_t.check("%s lets a ball out" % label, s.wall.collision_layer == 0)
+
+
+# A shutter without a hut stands alone: no wall behind it holds a ball that came down there. One side is enough.
+func _stands_open(game, label: String, s) -> void:
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = Tuning.RADIUS
+	query.collision_mask = Augments.WORLD_MASK
+	query.transform.origin = s.to_global(Vector3(0.0, Tuning.RADIUS + CLEAR_M, -Activities.WALL_DEPTH * 0.5))
+	var free := []
+	for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD]:
+		query.motion = s.global_basis * way * OUT_M + Vector3.UP * CLEAR_M
+		if space.cast_motion(query)[0] >= 1.0 and not T.plant_active("--plant-walled"):
+			free.append(way)
+	_t.check("%s holds no ball behind its shutter" % label, not free.is_empty(), str(free))
 
 
 func _breaks(game, label: String, s, below: String) -> void:

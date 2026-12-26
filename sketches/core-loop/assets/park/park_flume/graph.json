@@ -1,39 +1,46 @@
 {
-  "bake_sha256": "40d1b87208dd436929474d282cd2f8489ea6faf5c46efd230735344d991103a2",
+  "bake_sha256": "2f831ce9249c464245a59fad750491e9c720b20e2d664aad059b4f22534fd5dd",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 989777,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "bench_bounty",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 988682,
   "edges": 299187,
   "files": {
-    "deposits.bin": "47403c6c472e0602edbc0f633a60b773754a35582dba6629b36f975b90ed48c1"
+    "deposits.bin": "51e1d3b5e0d1a0b161d89da0eb61259d4f913732847118c2f4233be6825615bd"
   },
   "first_failed": "",
   "flags": {
     "deck": 314,
-    "door_ok": 39895,
-    "line": 429,
+    "door_ok": 39905,
+    "line": 419,
     "open": 40653,
-    "sight_ok": 8252,
+    "sight_ok": 8265,
     "under": 0
   },
-  "full_visit_m": 2010,
-  "full_visit_ratio": "1.393",
-  "graph_sha256": "8d826d7d60522bb0b15901a5b8f0e67b8fbbab531cd45f4fe10c42564b2f3f19",
+  "full_visit_m": 1984,
+  "full_visit_ratio": "1.376",
+  "graph_sha256": "99a6fdb0f423afd9058af285d9b5a75fe346e4b85578a81211e6dfa8cce99f55",
   "line_errors": [],
   "line_path_nodes": 137,
   "longest_est_m": 3835,
   "map": "park_flume",
   "nodes": 40715,
-  "park_sha256": "3b1a23ac60d2508f58487a45109c252175ff018c4df9d6f684879c7848c7fdab",
+  "park_sha256": "371247418084533884b67925f3e61930eb65ffef2b06febc8d102b460b05b38d",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 422,
-      "d_spawn": 1022,
+      "d_landmark": 395,
+      "d_spawn": 1048,
       "detour_m": 0,
       "door_at": [
-        -24,
-        168
+        0,
+        184
       ],
       "door_m": 0,
       "flags": [
@@ -139,16 +146,15 @@
       "clear_ring": [],
       "d_landmark": 536,
       "d_spawn": 911,
-      "detour_m": 178,
+      "detour_m": 155,
       "door_at": [
         88,
         8
       ],
-      "door_m": 178,
+      "door_m": 155,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
@@ -160,7 +166,7 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "canal_country_grade"
     },
     {
@@ -224,7 +230,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.393
+      "value": 1.376
     }
   ],
   "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
