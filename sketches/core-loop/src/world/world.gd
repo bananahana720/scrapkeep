@@ -191,6 +191,7 @@ const ROGUE := "rogue"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
+var _door_checked := 0
 var _turn_taken_in := 0
 var _class_picks_owed := 0
 var _pressure := -1.0
@@ -287,6 +288,7 @@ func setup(ctx_ref, staged := false) -> void:
 		_picks_opened.clear()
 		_picks_waiting.clear()
 		_turn_checked = 0
+		_door_checked = 0
 		_turn_taken_in = 0
 		_class_picks_owed = 0)
 	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
@@ -1445,6 +1447,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = ctx.player
 	offer_turn()
+	if _door_checked != ctx.run.stage and ctx.flow.state == ctx.flow.GATES and _pick_calm():
+		_door_checked = ctx.run.stage
+		offer_door_turn()
 	_deliver_waiting_picks()
 	_deliver_class_picks()
 	if _vault_pending:
@@ -2334,7 +2339,17 @@ func park_opens() -> bool:
 	return ride != null or launch.flying() or events != null and (events.warning() or events.holds(ctx.player.ball_position()))
 
 
-# The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
+# The way out of the run's last park is the door of its last fight. The last turn is offered when it opens, and asked for once
+# more on the ground behind it, for whoever went through without choosing. True while it is not chosen.
+func offer_door_turn() -> bool:
+	if not ctx.flow.run_ends_after(ctx.run.stage):
+		return false
+	offer_last_turn()
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	return tree != null and tree.turn_pending()
+
+
+# Opens the last turn, and with it the longest chain.
 func offer_last_turn() -> bool:
 	var tree = ctx.player.tree if "tree" in ctx.player else null
 	return tree != null and tree.open_turns(ctx.stages.world_of(ctx.run.stage), true)

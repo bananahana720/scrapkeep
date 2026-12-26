@@ -101,6 +101,7 @@ func setup(game_ref) -> void:
 		_put_off = false
 		_kit_waits = armed and tree() != null and tree().pending())
 	game.flow.before_ride = hold_ride
+	game.events.boss_arena_entered.connect(_ask_at_the_door)
 	game.events.flow_changed.connect(func(s: String):
 		if s != "victory":
 			_asked_ahead = false
@@ -188,6 +189,13 @@ func hold_ride() -> bool:
 	return pick.is_open()
 
 
+# The last turn, where it was not chosen before the ball went through the last door: time stands still before the first blow.
+func _ask_at_the_door() -> void:
+	var world = game.get("world")
+	if armed and world != null and world.has_method("offer_door_turn") and world.offer_door_turn():
+		open_pick(true)
+
+
 # In the park behind a fallen boss, and in one where a turn was taken, an upgrade waits one park.
 func _card_due(t) -> bool:
 	if t == null or not t.pending():
@@ -203,11 +211,11 @@ func _resync_start_card() -> void:
 		game.flow.show_start_card()
 
 
-func open_pick() -> void:
+func open_pick(at_the_door := false) -> void:
 	var t = tree()
 	if not _card_due(t):
 		return
-	if not pick.is_open() and game.flow.in_play() and game.flow.choice_blocked():
+	if not at_the_door and not pick.is_open() and game.flow.in_play() and game.flow.choice_blocked():
 		_kit_waits = true
 		return
 	_kit_waits = false
