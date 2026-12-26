@@ -143,8 +143,13 @@ func _clash_checks() -> void:
 	var plating_charging: float = _double.plating_of(hull)
 	_double.strike(hull, "ram", _double.force_for("ram", 149.0))
 	var held_149: bool = _boss.charging() and _boss.clashes == 0
+	# The ram at 149 bounced off. Its sound has to be over before the next one can be told apart.
+	for _tick in int(Rules.REBUFF_GAP / DT) + 1:
+		_boss.advance(DT)
+	var rebuffs: int = _boss.works.rebuffs
 	_double.strike(hull, "ram", _double.force_for("ram", 151.0))
 	var stunned_151: bool = _boss.stunned() and _boss.clashes == 1
+	_report("the clash does not sound like a ram that bounced off", _boss.works.rebuffs == rebuffs, "%d" % (_boss.works.rebuffs - rebuffs))
 	# The clash itself pays nothing, so he shows green only once the next ram counts.
 	var green_early: bool = _boss.exposed() or _boss.plate_targets().any(func(row): return row.what == "ram")
 	var plating_stunned: float = _double.plating_of(hull)

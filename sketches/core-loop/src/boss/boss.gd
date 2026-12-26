@@ -2574,7 +2574,9 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 	if target.role == "hull" and kind in Rules.CONTACT_KINDS:
 		_reel_hit()
 		_ram_open()
-		if not _cockpit_exposed() and clock - _rebuffed_at >= Rules.REBUFF_GAP:
+		# The ram that stopped his run took nothing, but it did not bounce off either.
+		var clashed := stunned() and clock < _ram_from
+		if not _cockpit_exposed() and not clashed and clock - _rebuffed_at >= Rules.REBUFF_GAP:
 			_rebuffed_at = clock
 			works.rebuff(ctx.player.shown_position(), ship.hull.global_position, phase)
 	if target.role == "hull" and result.has("gain"):
