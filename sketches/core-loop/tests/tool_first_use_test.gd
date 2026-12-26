@@ -288,6 +288,15 @@ func _line(hz: int) -> void:
 		await _seen(_answered, 0.3, true) and ToolTries.asked_of("bank_shot") in _said() and _said_at().distance_to(_player.kit.aim["point"]) < 1.0, str(_said()))
 	_t.check("%d Hz: and the cone shows where that would fling the ball" % hz, _player.indicator.shapes.has("bank"))
 	_t.eq("%d Hz: with the hook's key" % hz, _game.hud.key_glyphs.shown_glyphs(), ["key_rmb"])
+	var kept := {}
+	var lost := 0
+	for i in hz:
+		var away: bool = i % (hz / 2) < 3
+		block.position.y = (504.0 if away else 4.0) + START.y
+		await _seen(func(): return false, 1.0 / hz)
+		lost += int(not _player.kit.aim.get("point", Vector3.INF).is_finite() or not _player.verb_ready("harpoon"))
+		kept[[_said(), _game.hud.key_glyphs.shown_glyphs()]] = true
+	_t.check("%d Hz: aim lost for three ticks, the words and the key stay" % hz, lost > 0 and kept.size() == 1, "%d ticks lost, %s" % [lost, kept.keys()])
 	block.position.y += 500.0
 	_t.check("%d Hz: with nothing in reach it says what can be hooked" % hz,
 		await _seen(func(): return ToolTries.LOADED in _said(), 1.0, true) and not _game.hud.key_glyphs.on_thing(KeyGlyphs.ANSWER), str(_said()))

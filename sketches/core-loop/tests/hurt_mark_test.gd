@@ -1,6 +1,8 @@
 extends SceneTree
 
 const HurtMark := preload("res://src/ui/hurt_mark.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const StopRing := preload("res://src/ui/stop_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What hurt you, from where: the red arc round the ball (ui/hurt_mark.gd). The camera looks
@@ -86,6 +88,7 @@ func _run() -> void:
 	_one_at_a_time(world, mark)
 	_by_cost(world, mark)
 	_clear_of_the_ball(world, mark)
+	await _wedge_place(world, view)
 	view.free()
 	quit(_t.verdict())
 
@@ -97,7 +100,7 @@ func _sides(world: World, mark) -> void:
 	_t.check("a blow from behind stands under the ball", mark.shown() and at.way.y > 0.95, str(at))
 	_t.check("the picture is whole on the screen", mark.rect().has_area() and Rect2(Vector2.ZERO, Vector2(VIEW)).encloses(mark.rect()), str(mark.rect()))
 	var arc_end: Vector2 = at.centre + at.way.rotated(at.half * 0.95) * at.radius
-	_t.check("its red is at its picture and along its arc", mark.touches(mark.rect().get_center(), 10.0) and mark.touches(arc_end, 10.0))
+	_t.check("its red is at its picture and along its arc", mark.touches(mark.rect().get_center() + at.seat * at.disc * 0.9, 2.0) and mark.touches(arc_end, 2.0))
 	_t.check("and neither on the ball nor on the far side", not mark.touches(at.centre, 10.0) and not mark.touches(at.centre - at.way * at.radius, 10.0))
 	mark.clear()
 	_t.check("gone, it is nowhere", not mark.touches(arc_end, 10.0))
@@ -170,6 +173,29 @@ func _clear_of_the_ball(world: World, mark) -> void:
 	cam.global_transform = stood
 	mark.in_sight = Callable()
 	mark.clear()
+
+
+# The red wedge round a slow ball (stop_ring.gd) is asked for its place the same way, by the key at the ball.
+func _wedge_place(world: World, view: SubViewport) -> void:
+	var ring := StopRing.new()
+	view.add_child(ring)
+	ring.setup(world)
+	var ball := world.player.shown_position()
+	var centre: Vector2 = world.camera.cam.unproject_position(ball)
+	var foe := Node3D.new()
+	view.add_child(foe)
+	foe.global_position = RIGHT
+	await process_frame
+	_t.check("with no blow on its way no wedge is anywhere", not ring.touches(centre + Vector2.RIGHT * 140.0, 10.0))
+	LandingBook.watch(ball, 0.0, true, 1)
+	LandingBook.claim(foe, 0.5)
+	await process_frame
+	await process_frame
+	_t.check("a blow from the right has its wedge there", ring.wedges.size() == 1 and ring.touches(centre + Vector2.RIGHT * 140.0, 10.0), str(ring.wedges))
+	_t.check("and neither on the left, nor below, nor far out", not [Vector2.LEFT * 140.0, Vector2.DOWN * 140.0, Vector2.RIGHT * 600.0].any(func(off): return ring.touches(centre + off, 10.0)))
+	LandingBook.cancel(foe)
+	ring.free()
+	foe.free()
 
 
 func _one_at_a_time(world: World, mark) -> void:

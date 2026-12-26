@@ -289,10 +289,12 @@ func answer(id: String, action: String, mark: Texture2D, words: String) -> void:
 
 
 # The same place for a question that stays as long as it is asked: call it every step, with the place it is about or
-# INF for beside the ball. An answer comes first.
+# INF for beside the ball. An answer comes first. Who gives a place has seen that the press works there, and holds it through
+# a short loss of aim: the key holds with it.
 func ask(action: String, mark: Texture2D, words: String, at: Vector3) -> void:
 	if _answer.is_empty() or _answer.id == "":
-		_answer = {"id": "", "action": action, "mark": mark, "words": words, "left": QUESTION_LEFT, "read": 0.0, "at": at, "dark": AbilityBar.dark(game, action)}
+		_answer = {"id": "", "action": action, "mark": mark, "words": words, "left": QUESTION_LEFT, "read": 0.0, "at": at,
+			"dark": not at.is_finite() and AbilityBar.dark(game, action)}
 
 
 func drop_question() -> void:
@@ -357,7 +359,7 @@ func _answer_now(delta: float, view: Dictionary) -> bool:
 		return false
 	_answer.left -= delta
 	# For good: a gun that is dark for a moment between two shots does not make the key flicker.
-	_answer.dark = _answer.dark or AbilityBar.dark(game, _answer.action)
+	_answer.dark = _answer.dark or _answer.id != "" and AbilityBar.dark(game, _answer.action)
 	if _was_drawn.has(ANSWER):
 		_answer.read += delta
 		if _answer.read >= ANSWER_READ and _answer.id != "" and profile.uses(_answer.id) == 0:
