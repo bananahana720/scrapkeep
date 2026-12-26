@@ -1,12 +1,14 @@
 extends SceneTree
 # smoke: fixed-fps=60 timeout=300s
 # PLANT --plant-open-in-brawl -> [while a machine fights close by every hook is wound up]
+# PLANT --plant-tries-for-ever -> [a machine that never reaches the player]
 
 # While a Warden fights every rack in the park is wound up: the use key buys nothing, a ball that rolls through gets
 # nothing and keeps its speed. A piece bought in the step before the fight is paid once and stays the player's. Once the
 # Warden is broken the hooks come down again, but never on the ball or in front of it. After Continue in the middle of a
 # fight they hang until the Warden stirs again. Ordinary machines shut them too, but only while they and the player go for
-# each other close by: not one that passes by, nor a fight far away. The free gift stays.
+# each other: not one that passes by, nor the player's blow at one far away, nor one that tries for long and never reaches
+# them. A hit on the player shuts them from wherever it came. The free gift stays.
 # On the first park, at 60, 90 and 120 Hz, and the Warden once on the third.
 
 const Continued := preload("res://tests/support/continued_run.gd")
@@ -26,8 +28,30 @@ const GIFT_ASIDE := 12.0
 const FAR := 60.0
 # A machine this near attacks sooner than this.
 const ATTACK_S := 8.0
+# A thrower this far off still hits, at this pace.
+const THROWN_FROM := 41.0
+const THROW_S := 4.5
 # How much two rolls over the same ground may differ.
 const SAME := 0.01
+
+const TRIES_S := 18.0
+
+
+# One behind a wall: it winds up again and again.
+class Tries extends Node3D:
+	var kind := "chaser"
+	var clock := 0
+
+	func winding_up() -> bool:
+		clock += 1
+		return fmod(float(clock) / Engine.physics_ticks_per_second, 2.5) < 0.6
+
+	func is_dead() -> bool:
+		return false
+
+	func is_at_work() -> bool:
+		return false
+
 
 var _t := T.new("rack_shut_in_warden_fight_test")
 var _c
@@ -163,8 +187,43 @@ func _brawl(hz: int) -> void:
 	_t.check("%d Hz: the key is free for what it does otherwise" % hz, not _racks.in_reach() and not _racks.can_buy())
 	_t.check("%d Hz: the free gift does not wait for that" % hz, not _game.ctx.screen_busy.gate_fight() and gift.hooks.all(func(hook) -> bool: return not hook.stowed))
 	machine.queue_free()
-	await _stay(under - _way(rack) * 20.0, SETTLE_S * 2.0)
+	# The other machine still stands in the park, so the last hit on the ball counts to its end.
+	await _stay(under - _way(rack) * 20.0, SETTLE_S * 7.0)
 	_t.check("%d Hz: soon after it is gone they hang again" % hz, rack.hooks[0].open and rack.hooks[0].hoist <= 0.0)
+
+	far.global_position = _ground(under - _way(rack) * THROWN_FROM)
+	var open := 0
+	for blow in 3:
+		_game.ctx.events.player_hit.emit(1.0, "lobber")
+		await _stay(under, 0.1 if blow == 0 else 0.0)
+		for i in roundi(THROW_S * hz):
+			await _stay(under, 0.0)
+			open += int(not _game.ctx.screen_busy.trade_shut())
+	_t.check("%d Hz: hits thrown from far keep them wound up without a gap" % hz, open == 0 and _up(rack), "%d ticks open" % open)
+	far.queue_free()
+	await _stay(under - _way(rack) * 20.0, SETTLE_S * 2.0)
+	_t.check("%d Hz: with the thrower gone they hang again" % hz, rack.hooks[0].open)
+	await _stay(under, SETTLE_S * 2.0)
+
+	var tries := Tries.new()
+	tries.add_to_group("enemy")
+	root.add_child(tries)
+	tries.global_position = beside
+	await _stay(under, SETTLE_S)
+	_t.check("%d Hz: a machine that goes for the player shuts them before any hit" % hz, _up(rack))
+	var flips := 0
+	var shut := true
+	for i in roundi(TRIES_S * hz):
+		if T.plant_active("--plant-tries-for-ever") and i % hz == 0:
+			_game.ctx.events.enemy_struck.emit(tries, "ram", 1.0)
+		await _stay(under - _way(rack) * 20.0, 0.0)
+		flips += int(_game.ctx.screen_busy.trade_shut() != shut)
+		shut = _game.ctx.screen_busy.trade_shut()
+	_t.check("%d Hz: a machine that never reaches the player opens them again, once" % hz, not shut and flips == 1, "%d changes" % flips)
+	_game.ctx.events.player_hit.emit(1.0, "chaser")
+	await _stay(under, SETTLE_S)
+	_t.check("%d Hz: when it does hit they are wound up again" % hz, _up(rack))
+	tries.queue_free()
 
 
 func _ground(at: Vector3) -> Vector3:
@@ -172,7 +231,7 @@ func _ground(at: Vector3) -> Vector3:
 
 
 func _stay(at: Vector3, seconds: float) -> void:
-	for i in roundi(seconds * Engine.physics_ticks_per_second):
+	for i in maxi(1, roundi(seconds * Engine.physics_ticks_per_second)):
 		_game.player.reset_to(at)
 		if T.plant_active("--plant-open-in-brawl"):
 			_game.ctx.screen_busy.fight_over()
