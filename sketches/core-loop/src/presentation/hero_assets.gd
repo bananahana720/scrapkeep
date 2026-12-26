@@ -3743,24 +3743,20 @@ func _throw_cells(rec: Dictionary) -> void:
 			rec.wreck.throw(rec.cells[i].bone, i, rec.lain, rec.get("spot", rec.body.global_position), rec.floor, rec.clear)
 
 
-# Where he comes to lie is settled with the last blow. Without a place of his own he falls straight down.
+# Where he comes to lie is settled with the last blow. Without a place, or a way to it, he falls straight down.
 func _choose_rest(rec: Dictionary) -> void:
 	var warden = rec.warden
-	var place: Callable = warden.resting_place()
-	rec.floor = warden.resting_floor() if place.is_valid() else warden.terrain.height
+	var places: Callable = warden.resting_places()
+	rec.floor = warden.resting_floor() if places.is_valid() else warden.terrain.height
 	rec.clear = warden.resting_clear()
-	if not place.is_valid():
+	if not places.is_valid():
 		return
 	rec.struck_at = rec.wreck.middle()
 	var ball = warden.target
 	var known: bool = ball != null and ball.has_method("shown_position")
-	var spot: Vector3 = place.call(rec.struck_at, ball.shown_position() if known else rec.struck_at, ball.body().linear_velocity if known else Vector3.ZERO)
-	if spot.is_finite():
-		spot.y = rec.floor.call(spot.x, spot.z)
-		rec.spot = spot
-		var flight: Vector3 = ball.body().linear_velocity.slide(Vector3.UP) if known else Vector3.ZERO
-		rec.way = flight.normalized() if flight.dot(spot - rec.struck_at) > 0.0 else (spot - rec.struck_at).slide(Vector3.UP).normalized()
-		rec.bears = WardenWreck.free_way(rec.body.get_world_3d().direct_space_state, rec.struck_at, spot, rec.way)
+	var at: Vector3 = ball.shown_position() if known else rec.struck_at
+	var flies: Vector3 = ball.body().linear_velocity if known else Vector3.ZERO
+	rec.merge(WardenWreck.way_down(rec.body.get_world_3d().direct_space_state, get_viewport().get_camera_3d(), rec.struck_at, at, flies, places.call(rec.struck_at, at, flies), rec.floor))
 
 
 # From the first touch on he gives way. From then on his marks lie where he lies, also when the floor comes up under him.
@@ -4642,11 +4638,12 @@ func _clear_lens(rec: Dictionary) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	var from := camera.global_position
 	if rec.has("open"):
 		if rec.has("wreck"):
+			_show_through(rec, rec.lain >= HIVE_SOLID_S or rec.wreck.hides(from, ctx.player.shown_position()))
 			shade_wreck(rec, camera)
 		return
-	var from := camera.global_position
 	if rec.has("wreck") and rec.lain < HIVE_SOLID_S:
 		# The player shall see this one crash: so long he is only clear where he stands before the ball.
 		if not rec.wreck.hides(from, ctx.player.shown_position()):
@@ -4659,7 +4656,9 @@ func _clear_lens(rec: Dictionary) -> void:
 		# The see-through list would paint its own fade over this one.
 		part.remove_from_group(HordeCover.HULL_GROUP)
 		if part.material_override is StandardMaterial3D:
-			part.material_override = _lens_faded(part.material_override)
+			var own: StandardMaterial3D = part.material_override
+			faded[own] = _lens_faded(own)
+			part.material_override = faded[own]
 			continue
 		for i in part.mesh.get_surface_count():
 			var paint := part.get_active_material(i) as StandardMaterial3D
@@ -4668,9 +4667,21 @@ func _clear_lens(rec: Dictionary) -> void:
 			if not faded.has(paint):
 				faded[paint] = _lens_faded(paint)
 			Palette.override_surface(part, i, faded[paint])
+	rec.faded = faded
 	# What still dims him must reach the paint he now wears.
 	for slot in rec.materials:
 		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
+
+
+# A blow with the lens behind him leaves him before the ball for a moment. He is solid again as soon as he is out of its way.
+func _show_through(rec: Dictionary, on: bool) -> void:
+	if on == rec.get("through", true):
+		return
+	rec.through = on
+	for paint: StandardMaterial3D in rec.faded:
+		var worn: StandardMaterial3D = rec.faded[paint]
+		worn.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if on else BaseMaterial3D.DISTANCE_FADE_DISABLED
+		worn.next_pass = null if on else paint.next_pass
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.

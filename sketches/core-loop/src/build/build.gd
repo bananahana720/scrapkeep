@@ -1546,7 +1546,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		amount *= 2
 	if kind == "warden":
 		scrap.begin_batch()
-		var wide := WRECK_SCATTER_M if ctx.flow.warden != null and ctx.flow.warden.resting_place().is_valid() else ScrapField.LINE_WIDE_M
+		var wide := WRECK_SCATTER_M if ctx.flow.warden != null and ctx.flow.warden.resting_places().is_valid() else ScrapField.LINE_WIDE_M
 		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng, wide)
 		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount, wide)
 		_warden_dropped = [at, at + _heading() * WARDEN_LINE]

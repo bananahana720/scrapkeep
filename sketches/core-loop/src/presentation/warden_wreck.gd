@@ -46,9 +46,22 @@ const SLIDES_S := 1.3
 const CRASH_SHARE := 0.5
 const FLIES_FALL := 34.0
 # He goes on along the ball's way and only bears off to his place late: this power of his share of the way. Where something
-# solid stands in that way he takes the next one. The last goes straight to his place.
-const BEARS_OFF: Array[float] = [3.0, 2.2, 1.5, 1.0]
-const LOOKS_AHEAD_S := 0.15
+# solid stands in that way, or the player would not see him, he takes the next one. The last goes straight to his place.
+const BEARS_OFF: Array[float] = [3.0, 1.6, 1.0]
+# The player has to see him this long of the first LOOKS_S: well inside the picture, not between the lens and the ball, and
+# so near that he is this share of the picture's height.
+const LOOKS_S := 1.5
+const LOOKS_EACH_S := 0.1
+const SEEN_ENOUGH_S := 1.2
+const IN_PICTURE := 0.8
+const READ_SHARE := 0.105
+# The lens keeps this near the ball, also when the blow finds it farther off.
+const LENS_M := 9.2
+# His hull is swept along the way there as a ball of this size, this far over the floor. So many ways are swept at most, twice.
+const SWEEP_M := 2.4
+const SWEEP_OVER_M := 0.4
+const SWEEP_EACH_S := 0.13
+const SWEEPS := 12
 const HULL_BONES := ["Root", "Hull"]
 # The cells that tore off leave him at different times after the last blow, land this far from him and fly this long.
 const LEAVES_S := Vector2(0.12, 0.85)
@@ -172,20 +185,90 @@ static func flown(lain: float, from: Vector3, to: Vector3, way: Vector3, bears: 
 	return on
 
 
-# Which of the ways to his place nothing solid stands in.
-static func free_way(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, way: Vector3) -> float:
-	for bears in BEARS_OFF:
-		var free := true
-		var at := from
-		for i in range(1, ceili(SLIDES_S / LOOKS_AHEAD_S)):
-			var on := flown(LOOKS_AHEAD_S * i, from, to, way, bears)
-			on.y = maxf(on.y, to.y + FLAT_AT_M)
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, on, 1))
-			free = free and (hit.is_empty() or not hit.collider is StaticBody3D)
-			at = on
-		if free:
-			return bears
-	return BEARS_OFF.back()
+# The place he goes to and the way there: `spot`, `way` and `bears` for flown(), or nothing where no way is free. `spots` has the
+# best first. The first he can be seen at long enough is taken, and seen coming down. The player's view stays his own: it is
+# taken to go on with the ball as it looks now, so a player who looks back at him gets a short fall and one who looks ahead a long one.
+static func way_down(space: PhysicsDirectSpaceState3D, lens: Camera3D, from: Vector3, ball: Vector3, velocity: Vector3, spots: PackedVector3Array, ground: Callable) -> Dictionary:
+	var looks := _looks_ahead(lens, ball, velocity, ground)
+	var flight := velocity.slide(Vector3.UP)
+	var others := []
+	var swept := 0
+	for i in spots.size():
+		var way := flight.normalized() if flight.dot(spots[i] - from) > 0.0 else (spots[i] - from).slide(Vector3.UP).normalized()
+		for k in BEARS_OFF.size():
+			var seen := _seen_s(looks, from, spots[i], way, k)
+			if seen < SEEN_ENOUGH_S or swept >= SWEEPS:
+				if seen > 0.0:
+					others.append([-seen, i, k, way])
+				continue
+			swept += 1
+			if _free_way(space, from, spots[i], way, BEARS_OFF[k], ground):
+				return {"spot": spots[i], "way": way, "bears": BEARS_OFF[k]}
+	others.sort()
+	for each: Array in others.slice(0, SWEEPS):
+		if _free_way(space, from, spots[each[1]], each[3], BEARS_OFF[each[2]], ground):
+			return {"spot": spots[each[1]], "way": each[3], "bears": BEARS_OFF[each[2]]}
+	return {}
+
+
+# What the lens will see: for each moment the way from the world into its picture, and what flown() needs then.
+static func _looks_ahead(lens: Camera3D, ball: Vector3, velocity: Vector3, ground: Callable) -> Array:
+	var looks := []
+	if lens == null:
+		return looks
+	var size := lens.get_viewport().get_visible_rect().size
+	var high := tan(deg_to_rad(lens.fov) * 0.5) * IN_PICTURE
+	var wide := high * size.x / maxf(size.y, 1.0)
+	var far := HULL_M.x * IN_PICTURE / high / READ_SHARE
+	var sits := lens.global_transform
+	sits.origin = ball + (sits.origin - ball).limit_length(LENS_M)
+	var ball_sits := sits.affine_inverse() * ball
+	for i in range(1, roundi(LOOKS_S / LOOKS_EACH_S) + 1):
+		var lain := LOOKS_EACH_S * i
+		var on := ball + velocity.slide(Vector3.UP) * lain
+		on.y = maxf(ball.y + velocity.y * lain - 0.5 * FLIES_FALL * lain * lain, minf(ball.y, ground.call(on.x, on.z) + 1.0))
+		var gone := _way_gone(lain) / _way_gone(SLIDES_S)
+		looks.append([sits.translated(on - ball).affine_inverse(), Vector3(wide, high, far), gone, BEARS_OFF.map(func(bears: float) -> float: return pow(gone, bears)), lain, ball_sits])
+	looks.push_front(looks.pop_at(roundi(CRASHES_S / LOOKS_EACH_S) - 1))
+	return looks
+
+
+static func _seen_s(looks: Array, from: Vector3, to: Vector3, way: Vector3, k: int) -> float:
+	var all := (to - from).slide(Vector3.UP)
+	var ahead := way * maxf(all.dot(way), 0.0)
+	var aside := all - ahead
+	var down := to.y + FLAT_AT_M - BED_M
+	var seen := 0.0
+	for look: Array in looks:
+		var on: Vector3 = from + ahead * look[2] + aside * look[3][k]
+		var share: float = look[4] / CRASHES_S
+		on.y = down if share >= 1.0 else lerpf(from.y, down, share) + 0.5 * FLIES_FALL * CRASHES_S * CRASHES_S * share * (1.0 - share)
+		var off: Vector3 = look[0] * on
+		if off.z < 0.0 and absf(off.x) < look[1].x * -off.z and absf(off.y) < look[1].y * -off.z and off.length() > HULL_M.y and off.length() < look[1].z and not _between(off, Vector3.ZERO, look[5]):
+			seen += LOOKS_EACH_S
+		elif seen == 0.0:
+			# The first look is at the crash, and a place where that is missed is not worth another.
+			return 0.0
+	return seen
+
+
+# Whether nothing solid stands where his hull goes.
+static func _free_way(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, way: Vector3, bears: float, ground: Callable) -> bool:
+	var ball := SphereShape3D.new()
+	ball.radius = SWEEP_M
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.collision_mask = 1
+	var at := from
+	for i in range(1, ceili(SLIDES_S / SWEEP_EACH_S) + 1):
+		var on := flown(minf(SWEEP_EACH_S * i, SLIDES_S), from, to, way, bears)
+		on.y = maxf(on.y, ground.call(on.x, on.z) + SWEEP_M + SWEEP_OVER_M)
+		query.transform.origin = at
+		query.motion = on - at
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		at = on
+	return true
 
 
 static func _way_gone(lain: float) -> float:
@@ -200,6 +283,10 @@ func hides(lens: Vector3, ball: Vector3) -> bool:
 	var at := middle()
 	if lens.distance_to(at) < HULL_M.y:
 		return true
+	return _between(at, lens, ball)
+
+
+static func _between(at: Vector3, lens: Vector3, ball: Vector3) -> bool:
 	return ball.distance_to(at) > HULL_M.x and Geometry3D.get_closest_point_to_segment(at, lens, ball).distance_to(at) < HULL_M.x
 
 

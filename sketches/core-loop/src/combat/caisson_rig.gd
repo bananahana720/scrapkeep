@@ -71,16 +71,15 @@ const LIES_AHEAD := Vector2(16.0, 54.0)
 const LIES_ASIDE := 14.0
 # Too near counts more than too far: the ball would be past him while he still falls.
 const LIES_SHORT_COUNTS := 2.0
-# The places looked at lie this far from where he was struck, all round.
-const LIES_TRIES_M: Array[float] = [54.0, 50.0, 46.0, 42.0, 38.0, 34.0, 30.0, 26.0, 22.0, 18.0, 14.0, 10.0]
-const LIES_TRIES_ROUND := 96
+# A place is this far from where he was struck. All round the plate they are looked at this far out and this far apart.
+const LIES_AWAY_M := Vector2(8.0, 54.0)
+const LIES_REACH_M := 72.0
+const LIES_STEP_M := 4.0
+const LIES_LOOKS := 8
 # He keeps this far from the middle of the plate and has this much room round him. No ledge is his floor.
 const LIES_FROM_PLATE_M := 15.0
 const LIES_ROOM_M := 6.5
 const LIES_OVER_PLATE_M := 7.0
-# He comes down before he gets there and slides the rest: from this share of the way on it must be free, too.
-const SLIDES_FROM := 0.8
-const SLIDES_ROOM_M := 4.0
 # A ball slower than this, or farther from him than that, did not break him by flying into him.
 const FLIES_MPS := 6.0
 const FLIES_NEAR_M := 12.0
@@ -105,6 +104,9 @@ var surface := -INF
 # The ball at the last blow, and the way it flew on: nothing of him comes to lie on that.
 var _ball_from := Vector3.ZERO
 var _ball_way := Vector3.ZERO
+# Where there is room for him, and how many places have been looked at.
+var _places := PackedVector3Array()
+var _looked_at := 0
 # INF holds the cards back for good, for the proof that this is noticed.
 var falls_s := FALLS_S
 var _terrain
@@ -417,8 +419,10 @@ func falling() -> bool:
 	return dark >= 0.0 and dark < falls_s
 
 
-# Where he comes to lie. Every place is looked at before it is taken. Without a free one he falls where he is: Vector3.INF.
-func resting_place(struck_at: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
+# Where he could come to lie, the best for a player who looks along the ball's way first. Each has room for him, and nothing of
+# it lies on that way.
+func resting_places(struck_at: Vector3, ball: Vector3, velocity: Vector3) -> PackedVector3Array:
+	_look_round(LIES_REACH_M * LIES_REACH_M)
 	var flight := velocity.slide(Vector3.UP)
 	var off := (struck_at - ball).slide(Vector3.UP)
 	_ball_from = ball
@@ -428,22 +432,34 @@ func resting_place(struck_at: Vector3, ball: Vector3, velocity: Vector3) -> Vect
 	if way == Vector3.ZERO:
 		way = Vector3.RIGHT
 	var ahead := clampf(flight.length() * LIES_AHEAD_S, LIES_AHEAD.x, LIES_AHEAD.y) if rammed else LIES_AHEAD.x
-	var tries := []
-	for i in LIES_TRIES_ROUND:
-		var out := way.rotated(Vector3.UP, TAU * i / LIES_TRIES_ROUND)
-		for far in LIES_TRIES_M:
-			var from_ball := off + out * far
-			var short := ahead - out.dot(way) * far
-			tries.append([maxf(short * LIES_SHORT_COUNTS, -short) + absf(from_ball.slide(way).length() - LIES_ASIDE), i, far])
-	tries.sort()
-	for each: Array in tries:
-		var on: Vector3 = way.rotated(Vector3.UP, TAU * each[1] / LIES_TRIES_ROUND) * each[2]
-		var at := struck_at + on
-		if (at - global_position).slide(Vector3.UP).length() < LIES_FROM_PLATE_M or floor_at(at.x, at.z) > global_position.y + LIES_OVER_PLATE_M:
+	var found := []
+	for i in _places.size():
+		var at := _places[i]
+		var far := (at - struck_at).slide(Vector3.UP)
+		if far.length_squared() < LIES_AWAY_M.x * LIES_AWAY_M.x or far.length_squared() > LIES_AWAY_M.y * LIES_AWAY_M.y or _on_ball_way(at, LIES_ROOM_M):
 			continue
-		if not _before_gates(at) and clear_at(at, LIES_ROOM_M) and _free_at(struck_at + on * SLIDES_FROM, SLIDES_ROOM_M):
-			return Vector3(at.x, floor_at(at.x, at.z), at.z)
-	return Vector3.INF
+		var short := ahead - far.dot(way)
+		found.append([maxf(short * LIES_SHORT_COUNTS, -short) + absf((far + off).slide(way).length() - LIES_ASIDE), i])
+	found.sort()
+	var out := PackedVector3Array()
+	for each: Array in found:
+		var at := _places[each[1]]
+		out.append(Vector3(at.x, floor_at(at.x, at.z), at.z))
+	return out
+
+
+# The ground does not change, so it is looked at a little each step while he still hangs there, and the last blow waits for nothing.
+func _look_round(count: int) -> void:
+	var wide := ceili(LIES_REACH_M * 2.0 / LIES_STEP_M)
+	while count > 0 and _looked_at < wide * wide:
+		var out := Vector3(_looked_at % wide, 0.0, _looked_at / wide) * LIES_STEP_M - Vector3(LIES_REACH_M, 0.0, LIES_REACH_M)
+		_looked_at += 1
+		count -= 1
+		if out.length() < LIES_FROM_PLATE_M or out.length() > LIES_REACH_M:
+			continue
+		var at := global_position + out
+		if floor_at(at.x, at.z) <= global_position.y + LIES_OVER_PLATE_M and not _before_gates(at) and _free_at(at, LIES_ROOM_M):
+			_places.append(at)
 
 
 func floor_at(x: float, z: float) -> float:
@@ -452,10 +468,12 @@ func floor_at(x: float, z: float) -> float:
 
 # Nothing solid stands within `room` of this place, and the way the ball had at the last blow does not lead over it.
 func clear_at(at: Vector3, room: float) -> bool:
+	return not _on_ball_way(at, room) and _free_at(at, room)
+
+
+func _on_ball_way(at: Vector3, room: float) -> bool:
 	var off := (at - _ball_from).slide(Vector3.UP)
-	if _ball_way != Vector3.ZERO and off.dot(_ball_way) > 0.0 and off.slide(_ball_way).length() < room + BALL_ROOM_M:
-		return false
-	return _free_at(at, room)
+	return _ball_way != Vector3.ZERO and off.dot(_ball_way) > 0.0 and off.slide(_ball_way).length() < room + BALL_ROOM_M
 
 
 func _free_at(at: Vector3, room: float) -> bool:
@@ -745,6 +763,7 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 	deck.light(_glow if flash > 0.0 else null)
 	if dark >= 0.0:
 		return
+	_look_round(LIES_LOOKS)
 	for i in strings.size():
 		var on := i == lit or i == alternate
 		var pulse := minf(1.0, kicks[i] + delta / 0.65)

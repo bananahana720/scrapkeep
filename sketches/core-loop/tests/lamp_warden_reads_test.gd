@@ -213,9 +213,9 @@ func _lies(hz: int) -> void:
 	if T.plant_active("--plant-goes"):
 		_warden.spec["lies_s"] = 4.5
 	if T.plant_active("--plant-sinks"):
-		_warden.spec["resting_place"] = Callable()
+		_warden.spec["resting_places"] = Callable()
 	if T.plant_active("--plant-column"):
-		_warden.spec["resting_place"] = Callable()
+		_warden.spec["resting_places"] = Callable()
 	if T.plant_active("--plant-stuck"):
 		rig.falls_s = INF
 	t.check("no card is held back while he fights", rig.is_in_group(ScreenCards.FALLING) and not rig.falling())
@@ -230,8 +230,8 @@ func _lies(hz: int) -> void:
 		_warden.open_guard(3.0)
 	# The ball lies just where he comes down.
 	var spot := Vector3(rig.global_position.x - 21.0, 0.0, rig.global_position.z - 9.0)
-	if _warden.resting_place().is_valid():
-		_warden.spec["resting_place"] = func(_struck: Vector3, _ball: Vector3, _flies: Vector3) -> Vector3: return spot
+	if _warden.resting_places().is_valid():
+		_warden.spec["resting_places"] = func(_struck: Vector3, _ball: Vector3, _flies: Vector3) -> PackedVector3Array: return [spot]
 	_at_rest(_over(spot))
 	await _pass(0.1)
 	_strike()

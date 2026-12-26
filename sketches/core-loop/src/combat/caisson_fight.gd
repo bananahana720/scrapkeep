@@ -158,7 +158,7 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	warden.spec["is_shut"] = shut
 	# Beaten, he stays beside the plate until the player leaves by a gate.
 	warden.spec["lies_s"] = INF
-	warden.spec["resting_place"] = rig.resting_place
+	warden.spec["resting_places"] = rig.resting_places
 	warden.spec["resting_floor"] = rig.floor_at
 	warden.spec["resting_clear"] = rig.clear_at
 

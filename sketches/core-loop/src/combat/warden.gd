@@ -1563,9 +1563,9 @@ func lies_seconds() -> float:
 	return float(spec.get("lies_s", LIES_S))
 
 
-# Told where he was struck, where the ball is and how it flies, it says where he comes to lie. Without one he falls straight down.
-func resting_place() -> Callable:
-	return spec.get("resting_place", Callable())
+# Told where he was struck, where the ball is and how it flies, it says where he could come to lie. Without one he falls straight down.
+func resting_places() -> Callable:
+	return spec.get("resting_places", Callable())
 
 
 # The floor's height at x, z, also where one has come up over the ground.
