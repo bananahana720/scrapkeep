@@ -1,6 +1,6 @@
 extends SceneTree
-# What he asks for can be done: the mark never leads into the red, two dangers do not come at once, and the
-# words for the wall are there in time.
+# What he asks for can be done: the mark never leads into the red, two dangers do not come at once, and who tries
+# the wrong thing is told so and shown the right one.
 # PLANT --plant-burning-crate -> [90 Hz no crate comes down while a ring burns]
 # PLANT --plant-idle-hold -> [90 Hz he still throws between the rings]
 # PLANT --plant-short-outer -> [90 Hz the ring over the wheels always warns in full]
@@ -8,6 +8,10 @@ extends SceneTree
 # PLANT --plant-red-wheel -> [90 Hz a marked wheel and the straight way to it are dry]
 # PLANT --plant-no-wheel -> [90 Hz a wheel is marked for half of the phase]
 # PLANT --plant-late-words -> [90 Hz the words for the wall come before his first run, and end with his first crash]
+# PLANT --plant-mute-admiral -> [90 Hz a shot at the admiral is answered with a dull mark, and he points once]
+# PLANT --plant-deaf-aim -> [90 Hz a shot that falls short of him leaves no mark, and he points]
+# PLANT --plant-at-machine -> [90 Hz nor does a shot at the machine]
+# PLANT --plant-wide-admiral -> [90 Hz a shot away from him says nothing]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -42,6 +46,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_ride(hz)
 		_wall_words(hz)
+		_admiral(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -149,3 +154,38 @@ func _wall_words(hz: int) -> void:
 	_boss.works.score(3, _boss.ship.global_position)
 	_t.check("%d Hz the words for the wall come before his first run, and end with his first crash" % hz,
 		first < 1.0 and first < run and not _boss.plate_reading().stuck, "%.2f s, his run at %.2f s" % [first, run])
+
+
+func _admiral(hz: int) -> void:
+	_enter(1)
+	var dt := 1.0 / hz
+	for i in hz:
+		_boss.advance(dt)
+	var chair = _boss.arena.get_node("RiverIntake").chair
+	var at: Vector3 = chair.middle()
+	var from: Vector3 = _game.player.shown_position()
+	var away := at if _planted(hz, "--plant-wide-admiral") else from + (from - at)
+	_game.events.shot_fired.emit("rapid_laser", from, away)
+	_t.check("%d Hz a shot away from him says nothing" % hz, _boss.works.dull_hits == 0 and not _boss.plate_reading().stuck,
+		"%d" % _boss.works.dull_hits)
+	# Nor does one at the machine itself, which is what counts here.
+	var hull: Vector3 = at if _planted(hz, "--plant-at-machine") else _boss.ship.hull.global_position
+	_game.events.shot_fired.emit("arc_caster", from, from.move_toward(hull, 4.0))
+	_t.check("%d Hz nor does a shot at the machine" % hz, not chair.pointing() and not _boss.plate_reading().stuck)
+	# A short tool aimed at him: nothing reached him, but the player has asked.
+	if not _planted(hz, "--plant-deaf-aim"):
+		_game.events.shot_fired.emit("arc_caster", from, from.move_toward(Vector3(at.x, from.y, at.z), 4.0))
+	_t.check("%d Hz a shot that falls short of him leaves no mark, and he points" % hz,
+		_boss.works.dull_hits == 0 and chair.pointing() and _boss.plate_reading().stuck, "%d" % _boss.works.dull_hits)
+	if not _planted(hz, "--plant-mute-admiral"):
+		for i in 2:
+			_game.events.shot_fired.emit("rapid_laser", from, at.lerp(from, -0.5))
+	var points: bool = chair.pointing()
+	var words: bool = _boss.plate_reading().stuck
+	for i in roundi(4.0 * hz):
+		_boss.advance(dt)
+	from = _game.player.shown_position()
+	_game.events.shot_fired.emit("rapid_laser", from, chair.middle())
+	_t.check("%d Hz a shot at the admiral is answered with a dull mark, and he points once" % hz,
+		points and words and _boss.works.dull_hits == 2 and not chair.pointing(),
+		"points %s, words %s, %d marks" % [points, words, _boss.works.dull_hits])
