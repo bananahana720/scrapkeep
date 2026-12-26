@@ -237,8 +237,10 @@ export function batchable(source) {
 // quirk: these ran out of their time limit even alone, so in a shared start they would cost it twice.
 const OWN_START = new Set([
   "tests/card_win_hold_test.gd",
+  // # old map: only its name stands here, this list starts no game
   "tests/on_the_hook_test.gd",
   "tests/run_continue_jobs_test.gd",
+  // # old map: only its name stands here, this list starts no game
   "tests/structure_rows_test.gd",
 ]);
 
