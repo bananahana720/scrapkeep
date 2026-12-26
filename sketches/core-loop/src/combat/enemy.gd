@@ -249,7 +249,7 @@ var _shunned := Vector3.INF
 var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
-# The face of the wall that stopped it on its way off the ball.
+# The face of the wall that stopped it on its way off the ball, or the middle between two.
 var _off_ball_wall := Vector3.ZERO
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
@@ -2113,7 +2113,9 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	var falling := -velocity.y
 	_sweep()
 	if _off_ball and is_on_wall() and get_wall_normal().dot(horizontal) < -0.5 * horizontal.length():
-		_off_ball_wall = get_wall_normal().slide(Vector3.UP).normalized()
+		var face := get_wall_normal().slide(Vector3.UP).normalized()
+		# In a corner it keeps both walls in mind and walks out between them.
+		_off_ball_wall = (_off_ball_wall + face).normalized() if _off_ball_wall.dot(face) > -0.5 else face
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
