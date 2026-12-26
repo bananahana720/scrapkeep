@@ -2539,6 +2539,9 @@ func _step_back() -> void:
 			s.warning_left = -1.0
 			_activity_music(s.id, "end")
 		if not s.started:
+			# A crew comes only at the end of its own siren, so its call is off.
+			if s.yard_called:
+				_drop_call(s)
 			continue
 		if s.relay != null:
 			s.relay.call_off()
@@ -3061,11 +3064,6 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 
 
 func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
-	if ctx.flow.engaged():
-		# A crew comes only at the end of its own siren, so a Warden's fight drops the call.
-		if s.yard_called:
-			_drop_call(s)
-		return false
 	if not s.yard_called:
 		var close: bool = _planar(ball, s.global_position) <= float(s.rule["call_m"])
 		if not close:
