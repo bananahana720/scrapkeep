@@ -34,9 +34,9 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 
 
-enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
+enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP, CAMP }
 
-const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
+const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap", "camp"]
 const VICTORY_SECONDS := 2.5
 const HELD_TOOL := "active"
 const FORGE_SOLD := "forge_sold"
@@ -90,6 +90,9 @@ var victory_veil := 0.0
 var victory_waits := Callable()
 # Asked once the win has told all it has to tell and before the ride to the next world: true holds the ride back.
 var before_ride := Callable()
+# Asked with the won park when the ride to the next world begins. True lets the ball roll through Camp first, until
+# ride_on() is called.
+var by_camp := Callable()
 var choice_wait := ChoiceWait.new()
 const WIN_TELL_CAP := 12.0
 # How much longer the player keeps the ball after a win, while the boss falls.
@@ -251,7 +254,7 @@ func in_play() -> bool:
 
 
 func hands_on() -> bool:
-	return in_play() or plays_out()
+	return in_play() or plays_out() or state == CAMP
 
 
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
@@ -1313,7 +1316,7 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var over_crest := riding_exit() and state == LAUNCH
-	_arriving = not retry and state in [LAUNCH, VICTORY]
+	_arriving = not retry and state in [LAUNCH, VICTORY, CAMP]
 	_arriving_s = 0.0
 	_down_s = 0.0
 	var height := entry_lift(index)
@@ -1327,7 +1330,7 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_flight = 0.0
 	_last_percent = -1
 	var heading: Vector3 = ctx.terrain.entry_heading(index)
-	var velocity := arrival_velocity(index, carried, not retry and state in [LAUNCH, VICTORY])
+	var velocity := arrival_velocity(index, carried, not retry and state in [LAUNCH, VICTORY, CAMP])
 	if over_crest:
 		var incoming := Vector3(carried.x, 0.0, carried.z)
 		ctx.camera.yaw += incoming.signed_angle_to(heading, Vector3.UP)
@@ -1397,7 +1400,7 @@ func run_key() -> int:
 
 
 func retry_stage() -> void:
-	if not ctx.run.has_snapshot() or state == TITLE or state == CLASS_SELECT or state == SUMMARY or state == VICTORY or state == LAP:
+	if not ctx.run.has_snapshot() or state == TITLE or state == CLASS_SELECT or state == SUMMARY or state == VICTORY or state == LAP or state == CAMP:
 		return
 	_flush_pending()
 	if in_arena:
@@ -1902,7 +1905,16 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		_end_run_won()
 		return
 	_settle_brindle_cobalt_pick()
+	if state != CAMP and by_camp.is_valid() and by_camp.call(cleared):
+		_set_state(CAMP)
+		return
 	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+
+
+# Out of Camp and into the next world. The win was saved before Camp, so whoever quits there comes back to its entrance.
+func ride_on() -> void:
+	if state == CAMP:
+		_advance_from(ctx.run.stage)
 
 
 func _settle_brindle_cobalt_pick() -> void:

@@ -1353,6 +1353,9 @@ func _menu_step_once() -> void:
 			camp_morning.setup(hub, self)
 			camp_morning.darkened.connect(_raise_first_park)
 			hub.guests.append(CAMP_ANSWERS)
+			var stop: Node = load("res://src/world/camp_stop.gd").new()
+			add_child(stop)
+			stop.setup(self)
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
@@ -2202,12 +2205,12 @@ func walk_input(live: bool) -> void:
 	capture_mouse(live)
 
 
-func _take_live() -> bool:
+func take_live() -> bool:
 	return launch_take.force_live or (not test_mode and not bot_driven and not AppShell.headless())
 
 
 func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Callable, flight_s: float, taken_part := "") -> bool:
-	if launch_take.busy() or not _take_live():
+	if launch_take.busy() or not take_live():
 		return false
 	launch_take.live = true
 	var next: Dictionary = ctx.stages.of(run.stage + 1)
@@ -2232,7 +2235,7 @@ func pick_pilot(index: int) -> void:
 		return
 	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
 		return
-	if launch_take.force_live or not _take_live():
+	if launch_take.force_live or not take_live():
 		_take_off(index)
 		return
 	_pending_pilot = index
@@ -2279,7 +2282,7 @@ func _raise_first_park() -> void:
 
 func _take_off(index: int) -> void:
 	cover_park(false)
-	launch_take.live = _take_live()
+	launch_take.live = take_live()
 	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
 		if morning_playing():
@@ -2325,7 +2328,7 @@ func launch_from_gate(thrown: bool) -> void:
 	var wind := _fire_gate if thrown else _roll_out
 	var waiting: Dictionary = flow.saved_run()
 	if not waiting.is_empty():
-		launch_take.live = _take_live()
+		launch_take.live = take_live()
 		launch_take.destination(ctx.stages.of(int(waiting["stage"])))
 		launch_take.play(func():
 			if flow.state_name() == "title":
@@ -2347,7 +2350,7 @@ func _launch_known(wind: Callable) -> void:
 		flow.press_start()
 		return
 	cover_park(false)
-	launch_take.live = _take_live()
+	launch_take.live = take_live()
 	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
 		if flow.state_name() != "title":

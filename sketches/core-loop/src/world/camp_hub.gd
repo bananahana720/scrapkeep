@@ -48,6 +48,8 @@ const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radi
 const FALL_BELOW := -12.0
 # Whoever got over the open rim and rolls on comes back from here, long before the land ends.
 const TOO_FAR_M := 500.0
+# What answers to a run that only comes by. The rest of Camp belongs to the time between runs.
+const PASSING := ["gate", "pet"]
 const RESCUE_FADE_S := [0.16, 0.12, 0.4]
 
 const CREW_ZONE_M := 6.0
@@ -91,6 +93,9 @@ var guests: Array[String] = []
 var root: Node3D
 var built := false
 var walking := false
+# A run rolls through: its way out goes to `way_out`, and only the places in PASSING answer.
+var passing := false
+var way_out := Callable()
 var pet_reactions := 0
 var crew_reactions := 0
 var lamps := Lamps.new()
@@ -306,7 +311,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _takes_station_input() -> bool:
-	if not walking or game == null or game.screens == null or not game.screens.walk_live():
+	if not walking or game == null or game.screens == null or not (passing or game.screens.walk_live()):
 		return false
 	var take = game.get("launch_take")
 	return take == null or not take.busy()
@@ -349,16 +354,33 @@ func set_prompts_visible(shown: bool) -> void:
 func enter_walk() -> void:
 	if walking:
 		return
-	ensure_built()
-	walking = true
-	_set_zones_monitoring(true)
 	var stage = _title_stage()
 	if stage != null:
 		stage.set_camp_walk(true)
-	light_yard()
+	_open_yard()
 	_place_ball()
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
+
+
+# A run comes by: the ball keeps its speed and rolls up the road towards the gate. `out` is called once with whether
+# the gate threw it.
+func pass_through(speed: float, out: Callable) -> void:
+	if walking:
+		return
+	passing = true
+	way_out = out
+	_open_yard()
+	_place_ball()
+	game.player.set_velocity_now(Vector3.FORWARD * speed)
+	set_label("gate", "Ride on")
+
+
+func _open_yard() -> void:
+	ensure_built()
+	walking = true
+	_set_zones_monitoring(true)
+	light_yard()
 	gate.open()
 	stove.rest()
 	fence.mend()
@@ -404,6 +426,29 @@ func darken_yard() -> void:
 func leave_walk() -> void:
 	if not walking:
 		return
+	_close_yard()
+	var player = game.player
+	player.set_frozen(true)
+	var home: Vector3 = game.ctx.terrain.spawn_point(1)
+	player.reset_to(home)
+	game.camera.snap(game.ctx.terrain.entry_heading(1))
+	var stage = _title_stage()
+	if stage != null:
+		stage.set_camp_walk(false)
+	walk_left.emit()
+
+
+# The run rolls on. Where the ball goes next is the run's own matter.
+func passed_through() -> void:
+	if not passing:
+		return
+	passing = false
+	way_out = Callable()
+	_close_yard()
+	walk_left.emit()
+
+
+func _close_yard() -> void:
 	walking = false
 	if _fetch != null:
 		_fetch.reset()
@@ -416,15 +461,6 @@ func leave_walk() -> void:
 	_set_zones_monitoring(false)
 	_prompts.visible = false
 	darken_yard()
-	var player = game.player
-	player.set_frozen(true)
-	var home: Vector3 = game.ctx.terrain.spawn_point(1)
-	player.reset_to(home)
-	game.camera.snap(game.ctx.terrain.entry_heading(1))
-	var stage = _title_stage()
-	if stage != null:
-		stage.set_camp_walk(false)
-	walk_left.emit()
 
 
 func spawn_position() -> Vector3:
@@ -559,13 +595,20 @@ func _physics_process(delta: float) -> void:
 	# Nobody leaves in the dark that brings a fallen ball back.
 	var ready := _takes_station_input() and _rescue == null
 	if gate.step(delta, here, going, ready, _motion_enabled(), steered):
-		game.launch_from_gate(true)
+		_go(true)
 	elif ready and Gate.leaves(here, going, steered):
-		game.launch_from_gate(false)
+		_go(false)
 	fence.step(delta, here, going)
 	var lost := here.y < land.height(here.x, here.z) + FALL_BELOW or maxf(absf(here.x), absf(here.z)) > TOO_FAR_M
 	if lost and _rescue == null and not game.launch_take.busy():
 		_rescue_ball()
+
+
+func _go(thrown: bool) -> void:
+	if passing:
+		way_out.call(thrown)
+	else:
+		game.launch_from_gate(thrown)
 
 
 # A ball that fell out of the world comes back to the start, behind a short dark.
@@ -810,7 +853,7 @@ func to_local_point(global_point: Vector3) -> Vector3:
 func _build_stations() -> void:
 	var screens = game.screens
 	var lift := Vector3(0.0, 0.0, 0.0)
-	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): game.launch_from_gate(true))
+	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): _go(true))
 	_station("lockers", "camp_lockers", "interact", "Customize", "key_c", ZONE_RADIUS, lift, func(): screens.walk_customize())
 	add_station("spil9", socket("camp_pet_pen", "bench").origin, "SPIL-9 bench", "key_m", ZONE_RADIUS, screens.walk_companion)
 	var cabinet: Node3D = _pieces.get("moss_jukebox")
@@ -853,8 +896,9 @@ func _make_zone(id: String, at: Vector3, radius: float) -> Area3D:
 
 
 func _set_zones_monitoring(on: bool) -> void:
+	# While a run comes by only a few places answer, and the crew speaks as ever.
 	for id in _zones:
-		(_zones[id]["area"] as Area3D).set_deferred("monitoring", on)
+		(_zones[id]["area"] as Area3D).set_deferred("monitoring", on and (not passing or id in PASSING or id.begins_with("crew_")))
 
 
 func _is_ball(body: Node) -> bool:
