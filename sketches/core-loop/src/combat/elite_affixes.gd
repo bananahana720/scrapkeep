@@ -369,23 +369,26 @@ const MARK_POINTS := 6
 const MARK_RADIUS := 0.62
 const MARK_HIGH := 1.05
 const MARK_FLARE := deg_to_rad(14.0)
-const MARK_RIM := 0.09
+const MARK_RIM := 0.11
 const MARK_THICK := 0.05
 const MARK_POST := 0.45
-# The post goes this far down into the crest, which is open in the middle on some.
+# The post goes this far down from the top of the crest, and further on a crest that is open in the middle.
 const MARK_ROOT := 0.6
+const MARK_ROOTS := {"rail": 0.76, "arc_fence": 1.02, "stamp": 1.08, "rearblast": 0.84}
 
 
-static func elite_mark_mesh() -> ArrayMesh:
-	return EnemyModelKit.cached_mesh("elite_mark", _build_elite_mark)
+static func elite_mark_mesh(affix_id := "") -> ArrayMesh:
+	var root: float = MARK_ROOTS.get(affix_id, MARK_ROOT)
+	return EnemyModelKit.cached_mesh("elite_mark:%.2f" % root, _build_elite_mark.bind(root))
 
 
-static func _build_elite_mark() -> ArrayMesh:
+static func _build_elite_mark(root: float) -> ArrayMesh:
 	var iron := SurfaceTool.new()
 	var paint := SurfaceTool.new()
-	for tool: SurfaceTool in [iron, paint]:
+	var steel := SurfaceTool.new()
+	for tool: SurfaceTool in [iron, paint, steel]:
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	iron.append_from(bevel_cyl(0.09, 0.07, MARK_ROOT + MARK_POST), 0, Transform3D(Basis.IDENTITY, Vector3.UP * (MARK_POST - MARK_ROOT) * 0.5))
+	iron.append_from(bevel_cyl(0.09, 0.07, root + MARK_POST), 0, Transform3D(Basis.IDENTITY, Vector3.UP * (MARK_POST - root) * 0.5))
 	iron.append_from(bevel_ring(MARK_RADIUS - 0.02, 0.16, 0.12, 20), 0, Transform3D(Basis.IDENTITY, Vector3.UP * MARK_POST))
 	iron.append_from(bevel_box(Vector3(MARK_RADIUS * 2.0, 0.08, 0.1)), 0, Transform3D(Basis.IDENTITY, Vector3.UP * MARK_POST))
 	iron.append_from(bevel_box(Vector3(0.1, 0.08, MARK_RADIUS * 2.0)), 0, Transform3D(Basis.IDENTITY, Vector3.UP * MARK_POST))
@@ -393,11 +396,11 @@ static func _build_elite_mark() -> ArrayMesh:
 	for i in MARK_POINTS:
 		var on := Transform3D(Basis(Vector3.UP, TAU * i / MARK_POINTS), Vector3.UP * MARK_POST) \
 			* Transform3D(Basis(Vector3.RIGHT, MARK_FLARE), Vector3.BACK * MARK_RADIUS)
-		_point_plate(iron, on, wide, MARK_HIGH, 0.0, MARK_THICK)
+		_point_plate(steel, on, wide, MARK_HIGH, 0.0, MARK_THICK)
 		_point_plate(paint, on, wide, MARK_HIGH, MARK_RIM, MARK_THICK + 0.03)
 	# Made of the same parts as a crest's mesh, so that it needs no shader of its own.
 	var mesh := ArrayMesh.new()
-	for part: Array in [[iron, "ea_iron_dark"], [paint, "ea_paint_blue"]]:
+	for part: Array in [[iron, "ea_iron_dark"], [paint, "ea_paint_blue"], [steel, "ea_steel_worn"]]:
 		var tool: SurfaceTool = part[0]
 		tool.index()
 		tool.generate_tangents()
@@ -461,7 +464,7 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	rig.add_child(crown)
 	var mark := MeshInstance3D.new()
 	mark.name = "EliteMark"
-	mark.mesh = elite_mark_mesh()
+	mark.mesh = elite_mark_mesh(affix_id)
 	mark.position.y = crown.mesh.get_aabb().end.y
 	mark.scale = Vector3.ONE / crown.scale.x
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

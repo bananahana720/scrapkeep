@@ -7,6 +7,7 @@ extends SceneTree
 # - Every pilot opens the Sinkhole's with a press close to the wall too, from a slow roll and from a stand against it.
 # - A boost pressed where the arrows can be read, a little before the sign asks, opens it too. One from far off does not
 #   count, nor does one from longer ago, nor a kick off a wall.
+# - A fast ball boosted on the Dam's slope, where the sign asks, opens it too, also when the boost lifts it over the cache.
 # - Without a boost a slow and a fast roll both go straight through and leave with at least 95 % of the speed the same
 #   roll has through the open cache. The part stays sealed in, and the cage above swings.
 # - The lock rattles while the cage is still in the picture for RATTLE_SEEN_S, and never before a boost that opens it.
@@ -35,6 +36,9 @@ const SLOW := [[0.0, 1.3], [3.0, 2.5], [3.0, 4.0], [7.0, 2.5], [10.0, 2.5]]
 # The fast one is on the level, because a fast ball leaves the Dam's slope and can fly over the whole cache.
 const EARLY := [[14.0, 30.0, 1], [22.0, 32.0, 1], [30.0, 38.0, 3]]
 const TOO_EARLY := [22.0, 88.0, 1]
+# A fast ball boosted on the Dam's slope, where the sign asks. It can fly over the whole cache.
+const FLIES_MS := 30.0
+const FLIES_M := [30.0, 25.0, 20.0]
 const PLAIN_MS := [6.0, 14.0, 28.0, 55.0]
 const SHORT_M := 25.0
 const FAST_MS := 40.0
@@ -71,6 +75,7 @@ func _run() -> void:
 			await _pilot("%s, %d Hz" % [pilots[i].id, hz])
 			await _slow_presses("%s, %d Hz" % [pilots[i].id, hz])
 			await _early_presses("%s, %d Hz" % [pilots[i].id, hz])
+			await _flying_presses("%s, %d Hz" % [pilots[i].id, hz])
 			if _game.player.kit.on("vault") and hz == 90:
 				await _real_kick()
 		Engine.physics_ticks_per_second = before
@@ -333,6 +338,16 @@ func _early_presses(who: String) -> void:
 		_t.check("%s: a boost from %.0f m/s, %.0f m before the wall, comes before the sign asks" % [who, row[0], row[1]], not _asked_at_press)
 		_t.check("%s: and it %s" % [who, "does not count" if row == TOO_EARLY else "opens the cache"], opened == (row != TOO_EARLY),
 			"%.1f m high at the front, after %.2f s" % [_front_y, _press_s])
+
+
+func _flying_presses(who: String) -> void:
+	for from_m: float in FLIES_M:
+		await _stage(1)
+		var s = _barred()[0]
+		await _until_ready()
+		var opened := await _press(s, FLIES_MS, from_m)
+		_t.check("%s: a boost from %.0f m/s, %.0f m before the wall on the Dam's slope, opens it at any height" % [who, FLIES_MS, from_m], _asked_at_press and opened,
+			"asked %s, %.1f m high at the front" % [_asked_at_press, _front_y])
 
 
 # Which boosts count: one made where the sign asks, for a while, and no kick off a wall.
