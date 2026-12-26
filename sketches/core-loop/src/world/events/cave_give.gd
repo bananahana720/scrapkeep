@@ -19,7 +19,7 @@ const LOOK_STEP_M := 0.5
 # How deep the trough is, no deeper than what is drawn may stand off the solid. It starts so far before the landing, and
 # falls away over so much ground, or less where the edge of the hole is near.
 const DEEP_M := 0.4
-const BEFORE_M := 1.3
+const BEFORE_M := 0.8
 const FALLS_M := 3.3
 const RISES_M := 8.0
 # This share of what is left to the edge is for the way up.
