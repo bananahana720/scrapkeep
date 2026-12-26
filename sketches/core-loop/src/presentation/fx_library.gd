@@ -142,11 +142,12 @@ const _PUFF_VERTEX := "varying flat float v_soft;\nvarying flat vec2 v_light;" +
 """
 # The first card is the ring: it lies on the ground round the blow, as wide as its age says. It is drawn a little
 # nearer to the eye, at the same size, so uneven ground does not cut it. Every other card is a chip of grit.
-const _FRONT_VERTEX := "// The ring lasts this share of its life and runs this many metres from the middle.\nconst float RING_GONE = 0.62;\nconst float RING_M = 4.2;\n// The middle of the blow: a particle knows only its own place.\ninstance uniform vec3 middle = vec3(0.0);\n// The share of the chips that fly.\ninstance uniform float grit = 1.0;\nvarying flat float v_ring;" + _FACING + """	v_ring = INSTANCE_ID == 0 ? 1.0 : 0.0;
+const _FRONT_VERTEX := "// The ring lasts this share of its life and runs this many metres from the middle.\nconst float RING_GONE = 0.62;\nconst float RING_M = 4.2;\n// The middle of the blow: a particle knows only its own place.\ninstance uniform vec3 middle = vec3(0.0);\n// Which way the ground faces there.\ninstance uniform vec3 ground = vec3(0.0, 1.0, 0.0);\n// The share of the chips that fly.\ninstance uniform float grit = 1.0;\nvarying flat float v_ring;" + _FACING + """	v_ring = INSTANCE_ID == 0 ? 1.0 : 0.0;
 	if (v_ring > 0.5) {
 		float open = 1.0 - pow(1.0 - clamp(v_life / RING_GONE, 0.0, 1.0), 2.5);
 		vec2 flat_at = sign(VERTEX.xy) * mix(0.9, RING_M, open);
-		vec3 lies = (VIEW_MATRIX * vec4(middle + vec3(flat_at.x, 0.05, flat_at.y), 1.0)).xyz;
+		vec3 on = vec3(flat_at.x, 0.05 - (ground.x * flat_at.x + ground.z * flat_at.y) / ground.y, flat_at.y);
+		vec3 lies = (VIEW_MATRIX * vec4(middle + on, 1.0)).xyz;
 		MODELVIEW_MATRIX = mat4(1.0);
 		VERTEX = lies * (1.0 - min(0.4, 0.5 / max(0.01, length(lies))));
 	} else if (v_seed > grit) {
@@ -755,6 +756,10 @@ static func _shard(size: Vector3) -> ArrayMesh:
 
 
 const BURST_POOL_CAP := 4
+# The ring of a slam asks for the ground this far round the blow and so far above and below it. Steeper than this is a wall.
+const GROUND_ROUND_M := 2.0
+const GROUND_LOOKS_M := 3.0
+const GROUND_FACES_UP := 0.5
 
 
 static func _process_material(id: String) -> ParticleProcessMaterial:
@@ -888,6 +893,23 @@ static func place(p: GPUParticles3D, at: Vector3) -> void:
 	p.global_position = at
 	if p.get_meta("fx_look", "") == "front":
 		p.set_instance_shader_parameter("middle", at)
+		p.set_instance_shader_parameter("ground", _ground_at(p, at))
+
+
+# Which way the ground round this place faces. Level where nothing is under it, or where it is as steep as a wall.
+static func _ground_at(p: GPUParticles3D, at: Vector3) -> Vector3:
+	if not p.is_inside_tree():
+		return Vector3.UP
+	var space := p.get_world_3d().direct_space_state
+	var on: Array[Vector3] = []
+	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var from := at + side * GROUND_ROUND_M
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP * GROUND_LOOKS_M, from + Vector3.DOWN * GROUND_LOOKS_M, 1))
+		if hit.is_empty():
+			return Vector3.UP
+		on.append(hit.position)
+	var faces := (on[3] - on[2]).cross(on[1] - on[0]).normalized()
+	return faces if faces.y > GROUND_FACES_UP else Vector3.UP
 
 
 static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:
