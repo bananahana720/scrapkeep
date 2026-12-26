@@ -1,5 +1,4 @@
 # smoke: timeout=1500s (six parks, each continued twice, and one Continue for every way to end in between)
-# PLANT --plant-no-guard -> [park, window after piece ..: with the whole save]: the half that is back is written
 extends SceneTree
 
 # Continue behind the moving cover does its work a piece a picture. In every park it must end in the very state that
@@ -173,10 +172,7 @@ func _still_there(before: Variant, after: Variant) -> Variant:
 # The world's boss has just fallen and the ride into the next world is still to come.
 func _win_against_boss() -> void:
 	var flow = _c.game.flow
-	flow.state = flow.GATES
-	_c.game.events.launched.emit(Vector3(0.0, 6.0, 30.0))
-	await _c.ticks(1)
-	flow._finish_stage()
+	flow.enter_boss(Vector3(18.0, 0.0, 0.0))
 	await _c.ticks(2)
 	_c.game.events.boss_defeated.emit()
 	await _c.ticks(3)
@@ -199,8 +195,6 @@ func _piece_by_piece(moment: String, files: Dictionary, look: Callable) -> int:
 	var let_out := PackedStringArray()
 	while InPieces.step(0):
 		pieces += 1
-		if T.plant_active("--plant-no-guard"):
-			game.flow._coming_back = false
 		var was: String = game.flow.state_name()
 		Push.key(root, KEY_ESCAPE)
 		if game.flow.state_name() != was or game.get_node("PauseMenu").is_open():
