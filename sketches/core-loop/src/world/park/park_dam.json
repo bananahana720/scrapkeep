@@ -192,7 +192,7 @@
   {"id": "monsoon_buildup", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 20.0, "live_s": 90.0, "gap_s": 60.0, "fog": {"density": 0.0014, "color": "#7d8b99"}, "sky": "storm_build", "sound": "monsoon_far_thunder", "event_odds": {"slot_flash_flood": 2.5, "rim_lightning": 3.0, "plunge_pool_flood": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
-  {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [114, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
+  {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [120.5, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
   {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "corkscrew_slot", "at": [0, -176], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "hauler_bounty", "pack": []}]},
   {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [6, 436], "face": [-0.1, -0.995], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing", "through": true}
@@ -601,9 +601,10 @@
   {"id": "slot_board_8", "tier": 1, "at": [12.4, 106.46, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "headworks_box_1", "tier": 1, "at": [121, 139.11, -374], "size": [4.0, 3.0, 3.0], "yaw_deg": 62, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headworks_box_2", "tier": 1, "at": [135.5, 138.76, -367], "size": [4.0, 3.0, 3.0], "yaw_deg": -38, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
-  {"id": "headrace_box_1", "tier": 1, "at": [119, 121.36, -178], "size": [4.0, 3.0, 3.0], "yaw_deg": 12, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
-  {"id": "headrace_box_2", "tier": 1, "at": [136, 121.09, -172], "size": [4.0, 3.0, 3.0], "yaw_deg": -20, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
-  {"id": "headrace_box_3", "tier": 1, "at": [126, 120.7, -164], "size": [4.0, 3.0, 3.0], "yaw_deg": 40, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headrace_box_1", "tier": 1, "at": [115.5, 0.0, -176], "ground_offset": 1.43, "size": [4.0, 3.0, 3.0], "yaw_deg": 80.4, "pitch_deg": 15.5, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented", "ram_mark": [1, 0.12]},
+  {"id": "headrace_box_2", "tier": 1, "at": [140.5, 0.0, -128], "ground_offset": 1.43, "size": [4.0, 3.0, 3.0], "yaw_deg": -80.4, "pitch_deg": 15.5, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented", "ram_mark": [-1, 0.12]},
+  {"id": "headrace_box_3", "tier": 1, "at": [115.5, 0.0, -80], "ground_offset": 1.43, "size": [4.0, 3.0, 3.0], "yaw_deg": 80.4, "pitch_deg": 15.5, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented", "ram_mark": [1, 0.12]},
+  {"id": "headrace_box_4", "tier": 1, "at": [115.5, 0.0, -22], "ground_offset": 1.43, "size": [4.0, 3.0, 3.0], "yaw_deg": 80.4, "pitch_deg": 15.5, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented", "ram_mark": [1, 0.12]},
   {"id": "lip_board_1", "tier": 1, "at": [122.8, 35.18, 345], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "lip_board_2", "tier": 1, "at": [128.2, 35.18, 345], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "lip_board_3", "tier": 1, "at": [133.6, 35.18, 345], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},

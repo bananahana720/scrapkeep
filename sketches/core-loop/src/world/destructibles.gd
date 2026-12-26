@@ -2,6 +2,7 @@ extends Node3D
 
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const RamMark := preload("res://src/world/ram_mark.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
@@ -1581,6 +1582,8 @@ func _register(row: Dictionary) -> Piece:
 		var foot := _model_foot(row["model"])
 		p.visual = _model_view(row["model"], foot)
 		add_child(p.visual)
+		if row.has("ram_mark"):
+			RamMark.hang(p.visual, p.half, float(row["ram_mark"][0]), float(row["ram_mark"][1]))
 		if row.has("wreck"):
 			p.remains = _model_view(row["wreck"], foot)
 		elif row.has("stays"):

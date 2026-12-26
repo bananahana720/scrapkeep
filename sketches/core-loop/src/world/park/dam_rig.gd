@@ -11,7 +11,6 @@ const SEEK_EVERY := 0.5
 
 const Augments := preload("res://src/movement/augments.gd")
 
-const REACTOR := "res://src/combat/warden_reactor.gd"
 const DamWater := preload("res://src/world/park/dam_water.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const RIVER := preload("res://src/world/park/river.gdshader")
@@ -25,6 +24,21 @@ const POUR_PAST_M := 1.6
 const SPREADS := 0.7
 # Its foam boils this far round the place where it lands.
 const BOILS_M := 9.0
+# Over the reservoir the water that came up the dam breaks into ribbons of foam, this far before its end.
+const FRAYS_M := 92.0
+# The reservoir comes over the crest in the same curve as the climbing water, as wide as that and this far under and behind it.
+# The climbing water opens around the ball so that the ball shows whole. What shows through there is this water, which never
+# opens, and not the road on the dam. To both sides it lies level from LAKE_FROM_M behind the wall, so far that whoever
+# crosses it never sees an edge, and it shows only from above.
+const LAKE_FROM_M := 10.0
+const LAKE_UNDER_M := 1.5
+const LAKE_ROUGH := 0.6
+const LAKE_SIZE := Vector2(1400.0, 900.0)
+# What the dam's own model holds out over the yard: the arm with the ring, and its stays. All of it lies beyond ARM_FROM_M, and
+# while the gates open it folds up around ARM_HINGE against the wall. The water climbs in front of it.
+const ARM_FROM_M := 14.0
+const ARM_HINGE := Vector3(0.0, 44.0, 0.0)
+const ARM_FOLDED := -PI * 0.5
 const QUIET := 0.8
 # The leaves swing open behind the falling Warden. The water waits until the ride does.
 const BREAKTHROUGH := preload("res://src/world/park/dam_ride.gd").STILL
@@ -38,10 +52,14 @@ var props
 var _elapsed := 0.0
 var _water: MeshInstance3D
 var _pour: MeshInstance3D
-var _edge: ShaderMaterial
+var _length_m := 0.0
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
+var _lake_y := 0.0
+var _wide: MeshInstance3D
+var _level_y := 0.0
 var _spans: Node3D
+var _arm: Node3D
 var _swell: AudioEffectAmplify
 var _start := 0.0
 var _races: Array[Node3D] = []
@@ -72,6 +90,7 @@ static func attach(node: Node3D, recipe_props) -> Node:
 	for view in found:
 		rig.rests.append(view.transform)
 	node.add_child(rig)
+	rig.cut_arm()
 	return rig
 
 
@@ -80,10 +99,9 @@ func _ready() -> void:
 	if AppShell.headless():
 		return
 	_surface = _water_material()
-	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
-		var falls: Node3D = props.Anchor.make("spill_falls")
+		var falls: Node3D = props.Anchor.make("spill_crest")
 		falls.visible = false
 		add_child(falls)
 		_races.append(falls)
@@ -105,19 +123,18 @@ func release_gates(ride, heading: Vector3) -> void:
 		_swell = AudioEffectAmplify.new()
 		_swell.volume_db = -55.0
 		AudioServer.add_bus_effect(music, _swell)
-	if not _channel_mode:
-		_surface = DamWater.river_material()
-		_surface.set_shader_parameter("breadth", ride.width)
-	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
 	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
 	_water.visible = false
+	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else _length_m - FRAYS_M)
 	if _channel_mode:
 		var foot := _pours_at(ride)
 		_races[0].global_position = ride.foot + Vector3(foot, _path_y(ride.sample_path(foot), foot) + 0.5, 0.0)
 		return
+	if is_instance_valid(_wide):
+		_wide.free()
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
-	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
+	_lay_lake(ride)
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
 	_spans.global_transform = Transform3D(course, crown + Vector3(0.0, -3.5, 10.0))
 	_races[0].global_position = ride.foot + Vector3(0, 0, 9)
@@ -176,6 +193,10 @@ func bind_curtain(anchor: Node3D) -> void:
 	_curtain.visible = _released
 
 
+func arm() -> Node3D:
+	return _arm
+
+
 func jam_gates(seconds: float) -> void:
 	if not _released:
 		_jam = maxf(_jam, seconds)
@@ -191,8 +212,9 @@ func reset_gates() -> void:
 			view.queue_free()
 	for falls in _races:
 		falls.visible = false
+	if is_instance_valid(_arm):
+		_arm.rotation.x = 0.0
 	if is_instance_valid(_lake):
-		_lake.visible = false
 		_spans.visible = false
 	_released = false
 	set_physics_process(true)
@@ -237,6 +259,8 @@ func _open_river(delta: float) -> void:
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
 		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+	if is_instance_valid(_arm):
+		_arm.rotation.x = ARM_FOLDED * smoothstep(QUIET, BREAKTHROUGH, _elapsed)
 	# The first wash comes down the apron and the climb starts behind it.
 	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
 		_water.visible = true
@@ -258,7 +282,6 @@ func _open_river(delta: float) -> void:
 		if _elapsed >= surge + 0.7:
 			_restore_music()
 	if is_instance_valid(_water):
-		_lake.visible = true
 		_spans.visible = true
 	if _elapsed > surge + 4.0:
 		set_physics_process(false)
@@ -267,9 +290,15 @@ func _open_river(delta: float) -> void:
 # Here and not in the physics step: an opened river stops stepping and goes on being drawn.
 func _process(_delta: float) -> void:
 	var lake: Material = _lake.material_override if is_instance_valid(_lake) else null
-	for sheet in [_surface, _edge, lake]:
+	for sheet in [_surface, lake]:
 		if sheet != null:
 			sheet.set_shader_parameter("motion", DamWater.motion())
+	# From the yard one would see where it ends. Once the camera is as high as that, the climbing water stands before it.
+	if is_instance_valid(_lake):
+		var camera := get_viewport().get_camera_3d()
+		_lake.visible = _spans.visible and camera != null and camera.global_position.y > _lake_y
+		if is_instance_valid(_wide):
+			_wide.visible = _lake.visible and camera.global_position.y > _level_y
 
 
 func _physics_process(delta: float) -> void:
@@ -336,50 +365,29 @@ static func find_reactor(tree: SceneTree, at: Vector3) -> Node3D:
 	return best
 
 
-# Use the Warden's foam and chase-camera cutout on the two outer races.
-# The rising centre is a single strip with distance along the stream in UV.y.
+# The water that climbs the dam, off the yard's ground, up in front of the wall and over its crest into the reservoir.
 func _river_sheet(ride) -> MeshInstance3D:
 	var bend: float = ride.bend
 	var height: float = ride.rise
-	var width: float = ride.width
 	var path := PackedVector2Array([
 		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
-		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
+		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0)])
+	path.append_array(over_crest(bend, height))
+	path.append(Vector2(ride.run + 10.0, height))
+	# The dam stands in warm shade: like the fight's wave, this water is green with air and keeps its foam white. It runs
+	# up the wall in long strings and not in crumbs, nearly as fast as it carries. Where it lies level it is the lake's own.
+	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH]]:
+		_surface.set_shader_parameter(setting[0], setting[1])
+	return _sheet("Spillway", ride, path, ride.APRON)
+
+
+# From the straight wall over the crest to where the water lies level, in metres downstream of the ride's foot and up.
+static func over_crest(bend: float, height: float) -> PackedVector2Array:
+	return PackedVector2Array([
 		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
 		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
-		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
-		Vector2(ride.run + 10.0, height)])
-	var mesh := ArrayMesh.new()
-	for edge in [false, true]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance: float = ride.APRON
-		for i in path.size():
-			if i > 0:
-				distance += path[i].distance_to(path[i - 1])
-			var half := width * 0.5
-			var xz := PackedFloat32Array([-half + 1.7, half - 1.7])
-			if edge:
-				xz = PackedFloat32Array([-half, -half + 1.7, half - 1.7, half])
-			for j in xz.size():
-				st.set_uv(Vector2(xz[j] / width + 0.5, distance))
-				st.set_color(Color(0.1, 0.25, 0.6))
-				st.add_vertex(Vector3(xz[j], path[i].y, path[i].x))
-				if i > 0 and j % 2 == 1:
-					var n := i * xz.size() + j
-					var prev := n - xz.size()
-					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
-						st.add_index(index)
-		st.set_material(_edge if edge else _surface)
-		st.commit(mesh)
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.name = "Spillway"
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	landmark.add_child(view)
-	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
-	return view
+		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height)])
 
 
 func _channel_sheet(ride) -> MeshInstance3D:
@@ -447,6 +455,7 @@ func _sheet(title: String, ride, path: PackedVector2Array, from: float, mouth :=
 	for p in path:
 		middle.add_point(p)
 	var length := middle.get_baked_length()
+	_length_m = from + length
 	var rows := ceili(length / ROW_M)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -493,6 +502,150 @@ func _path_y(path: PackedVector2Array, s: float) -> float:
 	return path[path.size() - 1].y
 
 
+# Deep water without a shore along `path` and then level toward +z to `end`, between the places across in `lanes`. `from`: how
+# far the water has run where it starts. Where it falls, its first and last lane are a bank. river.gdshader explains what its
+# vertices carry.
+func _open_water(path: PackedVector2Array, end: float, lanes: PackedFloat32Array, from := 0.0) -> ArrayMesh:
+	const DEEP_M := 40.0
+	const NO_BANK_M := 1e3
+	var line := path.duplicate()
+	line.append(Vector2(end, path[-1].y))
+	var level := path.size() - 1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var s := from
+	for i in line.size():
+		var way := Vector2.RIGHT if i >= level else (line[i + 1] - line[maxi(i - 1, 0)]).normalized()
+		s += line[i].distance_to(line[i - 1]) if i > 0 else 0.0
+		for j in lanes.size():
+			st.set_uv(Vector2(s, lanes[j]))
+			st.set_uv2(Vector2(DEEP_M, minf(lanes[-1] - lanes[j], lanes[j] - lanes[0]) if line[i].y < path[-1].y else NO_BANK_M))
+			st.set_normal(Vector3(0.0, way.x, -way.y))
+			st.set_tangent(Plane(Vector3(0.0, way.y, way.x), 1.0))
+			st.add_vertex(Vector3(lanes[j], line[i].y, line[i].x))
+			if i > 0 and j > 0:
+				var b := i * lanes.size() + j
+				var a := b - lanes.size()
+				for index in [a - 1, a, b, b, b - 1, a - 1]:
+					st.add_index(index)
+	return st.commit()
+
+
+func _lay_lake(ride) -> void:
+	const SIDE_M := 4.0
+	var crest := over_crest(ride.bend, ride.rise)
+	var half: float = ride.half_width_at(ride.run)
+	var end: float = ride.bend + LAKE_SIZE.y
+	_lake.mesh = _open_water(crest, end, PackedFloat32Array([-half, SIDE_M - half, half - SIDE_M, half]))
+	# The dam's own model is turned around, the ride is not.
+	_lake.global_transform = Transform3D(Basis.IDENTITY, ride.foot + Vector3(0.0, -LAKE_UNDER_M, LAKE_UNDER_M))
+	_lake_y = _lake.global_position.y + crest[0].y
+	_level_y = _lake.global_position.y + crest[-1].y
+	var fell := 0.0
+	for i in range(1, crest.size()):
+		fell += crest[i].distance_to(crest[i - 1])
+	# Side by side with the middle it has the same corners and has run as far, so its waves meet that one's.
+	var beside := PackedVector2Array([Vector2(ride.bend + LAKE_FROM_M, crest[-1].y), crest[-1]])
+	var sides := ArrayMesh.new()
+	for lanes: PackedFloat32Array in [PackedFloat32Array([-LAKE_SIZE.x * 0.5, -half]), PackedFloat32Array([half, LAKE_SIZE.x * 0.5])]:
+		var one := _open_water(beside, end, lanes, fell - beside[0].distance_to(beside[1]))
+		sides.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, one.surface_get_arrays(0))
+	_wide = MeshInstance3D.new()
+	_wide.name = "HeadwaterSides"
+	_wide.mesh = sides
+	_wide.material_override = _lake.material_override
+	_wide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lake.add_child(_wide)
+
+
+# Takes the arm out of the dam's views and hangs it on a hinge, so that it can fold.
+func cut_arm() -> void:
+	_arm = Node3D.new()
+	_arm.name = "Arm"
+	add_child(_arm)
+	_arm.position = ARM_HINGE
+	var views := landmark.find_children("landmark_dam*", "MeshInstance3D", true, false)
+	# A view that a finer one waits for takes no new mesh, so until all are cut they do not wait for each other.
+	var coarser := views.map(func(view: MeshInstance3D) -> Node: return view.get_node_or_null(view.visibility_parent))
+	var waits := []
+	for view: GeometryInstance3D in landmark.find_children("*", "GeometryInstance3D", true, false):
+		if not view.visibility_parent.is_empty():
+			waits.append([view, view.get_node(view.visibility_parent)])
+			view.visibility_parent = NodePath()
+	for k in views.size():
+		var view: MeshInstance3D = views[k]
+		var parts := _parted(view.mesh, func(at: Vector3) -> bool: return at.z > ARM_FROM_M)
+		if parts.is_empty():
+			continue
+		var own := MeshInstance3D.new()
+		own.name = "Arm_" + view.name
+		own.mesh = parts[1]
+		for surface in parts[2].size():
+			own.set_surface_override_material(surface, view.get_active_material(parts[2][surface]))
+		for range_field: String in ["visibility_range_begin", "visibility_range_end", "visibility_range_begin_margin",
+				"visibility_range_end_margin", "visibility_range_fade_mode", "cast_shadow", "gi_mode", "layers"]:
+			own.set(range_field, view.get(range_field))
+		view.mesh = parts[0]
+		_arm.add_child(own)
+		own.position = -ARM_HINGE
+		if coarser[k] != null:
+			waits.append([own, coarser[k]])
+	for wait: Array in waits:
+		wait[0].visibility_parent = wait[0].get_path_to(wait[1])
+
+
+# `mesh` without the triangles that have a corner in `far`, those triangles alone, and the surfaces they came from. Both keep the
+# coarser levels of detail that `mesh` has.
+static func _parted(mesh: Mesh, far: Callable) -> Array:
+	var kept := ArrayMesh.new()
+	var cut := ArrayMesh.new()
+	var from: Array[int] = []
+	for k in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(k)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var beyond := PackedByteArray()
+		beyond.resize(at.size())
+		for i in at.size():
+			beyond[i] = 1 if far.call(at[i]) else 0
+		var full := _split(arrays[Mesh.ARRAY_INDEX], beyond)
+		var levels := [{}, {}]
+		for level: Dictionary in RenderingServer.mesh_get_surface(mesh.get_rid(), k).get("lods", []):
+			var halves := _split(_indices(level.index_data, at.size()), beyond)
+			for half in 2:
+				if not halves[half].is_empty() and halves[half].size() < full[half].size():
+					levels[half][level.edge_length] = halves[half]
+		arrays[Mesh.ARRAY_INDEX] = full[0]
+		kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels[0])
+		kept.surface_set_material(k, mesh.surface_get_material(k))
+		if not full[1].is_empty():
+			arrays[Mesh.ARRAY_INDEX] = full[1]
+			cut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels[1])
+			from.append(k)
+	return [] if from.is_empty() else [kept, cut, from]
+
+
+# The triangles without a corner in `beyond`, and those with one.
+static func _split(index: PackedInt32Array, beyond: PackedByteArray) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
+	for i in range(0, index.size(), 3):
+		var half := beyond[index[i]] | beyond[index[i + 1]] | beyond[index[i + 2]]
+		out[half].append(index[i])
+		out[half].append(index[i + 1])
+		out[half].append(index[i + 2])
+	return out
+
+
+# The engine stores the indices of a surface with at most 65536 corners in two bytes each.
+static func _indices(data: PackedByteArray, corners: int) -> PackedInt32Array:
+	if corners > 65536:
+		return data.to_int32_array()
+	var out := PackedInt32Array()
+	out.resize(data.size() / 2)
+	for i in out.size():
+		out[i] = data.decode_u16(i * 2)
+	return out
+
+
 func _water_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = RIVER
@@ -504,29 +657,11 @@ func _water_material() -> ShaderMaterial:
 # actual spans, without bringing its collision or rail triggers into play.
 func _reservoir() -> void:
 	var lake := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(390.0, 310.0)
-	lake.mesh = plane
 	lake.name = "Headwater"
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = """shader_type spatial;
-uniform float motion;
-void fragment() {
-	vec2 uv = UV * vec2(390.0, 310.0);
-	float t = TIME * motion;
-	float swell = sin(uv.y * 1.45 + sin(uv.x * 0.36 + t) + t);
-	float chop = sin(uv.x * 0.86 + uv.y * 2.3 - t * 1.3);
-	float rim = pow(1.0 - max(0.0, dot(VIEW, NORMAL)), 3.0);
-	float glint = smoothstep(1.48, 1.86, swell + chop);
-	ALBEDO = mix(vec3(0.015,0.105,0.12), vec3(0.30,0.52,0.53), 0.12 + 0.07 * swell + 0.64 * rim);
-	EMISSION = vec3(0.63, 0.73, 0.68) * glint * 0.42;
-	NORMAL = normalize(NORMAL + vec3(0.02 * chop, 0.035 * swell, 0.0));
-	ROUGHNESS = 0.31;
-	ALPHA = (1.0 - smoothstep(0.38, 0.5, abs(UV.x - 0.5))) * smoothstep(0.0, 0.09, UV.y) * smoothstep(0.0, 0.09, 1.0 - UV.y);
-}"""
-	mat.set_shader_parameter("motion", DamWater.motion())
+	var mat := _water_material()
+	for setting: Array in [["greens", 1.0], ["flow_mps", 5.0], ["front", 1e5], ["tumbles", 0.0], ["rough_m", LAKE_ROUGH], ["keep_center", 1.0]]:
+		mat.set_shader_parameter(setting[0], setting[1])
 	lake.material_override = mat
 	_lake = lake
 	_spans = Node3D.new()
