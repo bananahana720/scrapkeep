@@ -31,12 +31,11 @@ const WIDE := Rim.BANK_BEND - 1.0
 const TIGHT := Rim.BANK_CURL - 1.0
 const WIDE_WAY := WIDE * Rim.BANK_TURN
 const WHOLE_WAY := WIDE_WAY + TIGHT * (Rim.BANK_LIP - Rim.BANK_TURN)
-# Fitted to a ball rolling here with nobody at the controls: how hard the bank pulls it back, how it slows,
-# what the tight bend costs it for each metre, and how its way over the deck gains when it falls off the lip.
-const PULL := 12.5
+# Fitted to a ball rolling here with nobody at the controls: how hard the bank pulls it back, how it slows on
+# the deck, and what the landing leaves of its way when it falls off the lip. The bend itself costs it nothing (waking_rim.gd).
+const PULL := 19.0
 const DRAG := 0.05
-const RUB := 0.18
-const LANDS := 1.2
+const LANDS := 0.85
 const TICK := 0.02
 
 
@@ -71,11 +70,9 @@ static func roll_on(ball: Vector3, travel: Vector3, seconds: float) -> PackedVec
 			continue
 		var here := _bank(along)
 		climb += (here.x * turn * turn * cos(here.y) - PULL * sin(here.y)) * TICK
-		var kept := 1.0 - (DRAG + (RUB * absf(climb) if along > WIDE_WAY else 0.0)) * TICK
-		climb *= kept
 		along += climb * TICK
 		var next := _bank(clampf(along, 0.0, WHOLE_WAY))
-		turn *= kept * here.x * here.x / next.x / next.x
+		turn *= here.x * here.x / next.x / next.x
 		angle += turn * TICK
 		at = Vector2.from_angle(angle) * next.x
 		if along > 0.0 and along < WHOLE_WAY:
