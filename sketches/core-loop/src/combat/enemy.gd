@@ -69,7 +69,7 @@ const KNOCK_DECAY := 16.0
 const FAR_DOWN := 8
 # A hit shows on a machine that thinks this seldom in every third step.
 const HIT_SHOWN_STEPS := 3
-# A machine that is bowled over comes back up with this many radians per second.
+# A machine that is bowled over comes back up with this many radians per second in the mean.
 const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5

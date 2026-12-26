@@ -39,6 +39,8 @@ const LIFT_STEP_MAX := 0.6
 const STONE_UP_M := 1.3
 const STONE_RADIUS_M := 2.0
 const STONES_AT_M: Array[float] = [1.4, 5.0]
+# A machine that is rammed so high over the plate lands while it is bowled over.
+const FALL_FROM_M := 8.0
 const RAMMED_FROM := 12
 const PLATE_UP_M := 60.0
 const PLATE_GAP_M := 20.0
@@ -101,6 +103,10 @@ func _run() -> void:
 				stones.free()
 				_t.check("%s rides over stones when it is rammed on %.0f degrees, %d Hz" % [kind, tilt, hz],
 					over.tipped > 20.0 and over.step <= LIFT_STEP_MAX, "tipped %.0f degrees; lifted %.2f m in one step" % [over.tipped, over.step])
+				var fell := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]), hz, false, FALL_FROM_M)
+				_t.check("%s lands on the ground, not in it, %.0f degrees, %d Hz" % [kind, tilt, hz],
+					fell.tipped > 20.0 and fell.landed == RAMMED_FROM and fell.sink <= RAMMED_SINK_MAX,
+					"tipped %.0f degrees, sinks %.2f m, %d landed" % [fell.tipped, fell.sink, fell.landed])
 				for hard in [1.0, 2.0]:
 					var force: float = float(EventKinds.impact("ram")["knock"]) * hard
 					var got := await _rammed(kind, plate, force, hz)
@@ -221,8 +227,8 @@ func _stones(plate: StaticBody3D) -> StaticBody3D:
 
 
 # The ball rams a machine from each side, with the shove and the reaction the game gives that hit. `again`: a small blow
-# finds it bowled over, as when it lands.
-func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := false) -> Dictionary:
+# finds it bowled over, as when it lands. `from_m` over the plate it falls.
+func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := false, from_m := 0.0) -> Dictionary:
 	var crew := []
 	for i in RAMMED_FROM:
 		var spot := _ram_spot(i)
@@ -234,14 +240,16 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 		await physics_frame
 	var ram: Dictionary = EventKinds.impact("ram")
 	var lifted := []
+	var down := {}
 	for i in RAMMED_FROM:
+		crew[i].global_position.y += from_m
 		var way := _ram_way(i)
 		crew[i].knock(way + Vector3.UP * float(ram["lift"]), force)
 		crew[i].react(String(ram["react"]), way)
 		# A machine that hangs is never lifted.
 		crew[i].hangs = T.plant_active("--plant-no-rock")
 		lifted.append(crew[i].machine.lifted())
-	var got := {"sink": 0.0, "tipped": 0.0, "step": 0.0, "sides": []}
+	var got := {"sink": 0.0, "tipped": 0.0, "step": 0.0, "sides": [], "landed": 0}
 	var floor_up := plate.global_basis.y
 	for i in hz * 3 / 2:
 		await physics_frame
@@ -253,6 +261,8 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 			var shift: Vector3 = crew[k].machine.lifted()
 			got.step = maxf(got.step, shift.distance_to(lifted[k]) * hz / 90.0)
 			lifted[k] = shift
+			if crew[k].is_on_floor() and i > 2:
+				down[k] = true
 			var tip := rad_to_deg(pivot.global_basis.y.angle_to(Vector3.UP))
 			got.tipped = maxf(got.tipped, tip)
 			if tip < 1.0 or crew[k].global_position.distance_to(_game.player.ball_position()) > NEAR_BALL_M:
@@ -263,6 +273,7 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 			got.sink = maxf(got.sink, sink)
 			if sink > RAMMED_SINK_MAX and not got.sides.has(k * 360 / RAMMED_FROM):
 				got.sides.append(k * 360 / RAMMED_FROM)
+	got.landed = down.size()
 	for enemy in crew:
 		enemy.free()
 	await physics_frame

@@ -190,6 +190,7 @@ var _feet := 0.0
 # along Z.
 var _rolls_on := Vector3.ZERO
 var _rolling := false
+var _was_at := Vector3.ZERO
 var _lift := 0.0
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
@@ -1004,9 +1005,15 @@ func _rock_lift(delta: float) -> float:
 		_lift = 0.0
 		return 0.0
 	var stands_on := Vector3(-_up.x / _up.y, _feet - _gap(), -_up.z / _up.y)
+	var here: Vector3 = enemy.global_position
 	if not _rolling:
 		_rolls_on = stands_on
+		_was_at = here
 		_rolling = true
+	# The ground stays where it is while the machine flies or falls: only a change of the ground itself is slowed.
+	var went := here - _was_at
+	_was_at = here
+	_rolls_on.y += (_rolls_on.x * went.x + _rolls_on.z * went.z - went.y) / enemy.scale.y
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
