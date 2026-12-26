@@ -70,10 +70,11 @@ func _open_gate() -> void:
 		await physics_frame
 
 
-# Balls thrown at the drum past the open water: from both sides, from above and from behind.
+# Balls thrown at the drum past the open water, from where its eye does not look: from above, and from behind before it
+# has turned. The eye turns to a ball from the side, that is in dam_gate_side.
 func _without_the_water() -> void:
 	rides = 0
-	for from in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3(0, 0.4, 1).normalized()]:
+	for from in [Vector3.UP, Vector3(0, 0.4, 1).normalized()]:
 		await _open_gate()
 		# The drum comes down to the crest once a ball is near.
 		game.player.reset_to(d.crest(w) + from * 9.0, -from * 30.0)

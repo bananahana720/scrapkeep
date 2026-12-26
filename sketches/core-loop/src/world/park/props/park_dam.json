@@ -2041,8 +2041,8 @@
    "id": "low_spool_stub_121",
    "template": "low_spool_stub",
    "at": [
-    52,
-    470
+    53,
+    469
    ],
    "yaw_deg": 81,
    "near": "kest line z 473: A cable spool on its side with a sandbag chock."
@@ -2051,8 +2051,8 @@
    "id": "mid_hat_wall_122",
    "template": "mid_hat_wall",
    "at": [
-    42,
-    471
+    46,
+    465
    ],
    "yaw_deg": -126,
    "near": "the_eye: A hat wall sagging in the sun"
@@ -2720,5 +2720,5 @@
   {"id": "dam_gauge_board", "at": [-148, 510], "yaw_deg": 86, "hit_node": "Hit_needle", "hit_kind": "spin", "hit_axis": "z", "needle_full_deg": 0.0, "needle_empty_deg": 165.0},
   {"id": "dam_wash_line", "at": [148, 498], "yaw_deg": -168, "hit_node": "Hit_laundry", "hit_kind": "snap", "hit_axis": "x"}
  ],
- "pin": 3416514567
+ "pin": 80180287
 }

@@ -2319,8 +2319,8 @@ func _lift_weight() -> bool:
 	return true
 
 
-func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if sealed and enemy == warden:
+func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if sealed and enemy == warden and (_engaged or not enemy.has_method("wakes_to") or enemy.wakes_to(kind, ctx.player.ball_position())):
 		_engage()
 
 

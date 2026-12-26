@@ -65,7 +65,8 @@ func _before_eyes(seconds: float, wall: Node3D) -> void:
 	var cam: Camera3D = _game.camera.cam
 	var warden: Node3D = _game.flow.warden
 	var point: Vector3 = warden.family_point_at()
-	var at := Vector3(point.x, point.y + 6.0, warden.global_position.z - float(warden.get_meta("sight_radius")) * 0.9)
+	# From the Warden's own place, as the game measures it: the machine itself may hang before that.
+	var at := Vector3(point.x, point.y + 6.0, warden.home.z - float(warden.get_meta("sight_radius")) * 0.9)
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		_game.player.reset_to(at)
 		_game.camera.snap(Vector3.BACK, -0.3)
@@ -121,13 +122,12 @@ func _run() -> void:
 	await _roll_to(ALONG)
 	_t.eq("after a death the way begins again", _goal(), first)
 	await _roll_to(second)
-	var warden := Vector2(flow.warden.global_position.x, flow.warden.global_position.z)
 	_t.check("past the last stop the Warden is the goal", _goal().is_equal_approx(_lead()), str(_goal()))
 
 	# The lamp says the same as the eyes: a Warden in plain view is the goal, whatever stops are left.
 	flow.enter_stage(1, Vector3.ZERO, false)
 	_game.camera.snap(Vector3.FORWARD)
-	await _roll_to(warden + Vector2(0.0, -float(flow.warden.get_meta("sight_radius")) * 0.9))
+	await _roll_to(Vector2(flow.warden.home.x, flow.warden.home.z) + Vector2(0.0, -float(flow.warden.get_meta("sight_radius")) * 0.9))
 	_t.eq("near the Warden the stop is still the goal while it is not seen", _goal(), first)
 	var told: Array[int] = []
 	_game.events.warden_sighted.connect(func(stage: int): told.append(stage))

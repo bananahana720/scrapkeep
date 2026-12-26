@@ -18,7 +18,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
-	1: "db49df7823c02b7ff1a5b7f84d5b2a25397be1fa7ad81218ca2f8506f050e436",
+	1: "938294f0b31da30a487f898e76f9dc3ee3221f44a9106084e7601946163eddde",
 	2: "10d9f5249f39ae3fe6abfeb86d3769c85851540eef84d74093030434e2ce0829",
 	3: "7b41cf9dc089e8ea3557ef8c8e9052f7e270099d1140ac8ec8b0cbc07117ec9f",
 	4: "3d00fc2e5e9821df2b4bb1f7b89a77a4764a90921cd67f2dd1450bdf3722f2cf",
@@ -486,6 +486,10 @@ func _trade_alone(game) -> void:
 		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
 		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
 		var pool := Trade.candidates(graph, map)
+		# The game puts the trading place only where its counters stand on this park's ground.
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await physics_frame
+		var stand := Trade.counters_stand.bind(game.ctx.terrain.height)
 		for s in range(100, 100 + ALONE_SEEDS):
 			var row := _expected(game, s, stage)
 			if found > 0 or not row.has("sight_scale"):
@@ -494,7 +498,7 @@ func _trade_alone(game) -> void:
 			game.run.pocket_draw_cache = {}
 			game.run.stage = stage
 			game.run.trade_memory = Trade.memory()
-			var trade := Trade.stage_site(graph, map, game.run, game.ctx.rng.seed, pool)
+			var trade := Trade.stage_site(graph, map, game.run, game.ctx.rng.seed, pool, stand)
 			if trade.is_empty() or not PocketDraw.stage_sites(graph, map, game.run, game.ctx.rng.seed, trade, prepared, row, true).is_empty():
 				continue
 			# Beside the road it is no outer place, and a job that points there falls away.

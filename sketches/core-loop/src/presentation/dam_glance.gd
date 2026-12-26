@@ -1,7 +1,7 @@
 extends Node
 
 # Shots do not count on this Warden, and neither does the hook. Where one meets the drawn drum it glances off:
-# a grey spark and a dull tick. A shot is also seen to fly off again, from as far away as a player tries it.
+# a grey spark, a dull knock, and the slats shake. A shot is also seen to fly off again, from as far away as a player tries it.
 # The drum hangs still, because it only swings from a blow.
 
 signal ticked(at: Vector3)
@@ -23,7 +23,9 @@ const BESIDE := 3.0
 # A gun is answered from here even where its bolts die sooner. A claw's sweep, which ends within `SWEEP`, is not.
 const FAR := 90.0
 const SWEEP := 25.0
-const PUFF := 16
+const PUFF := 28
+# Dull iron, as loud as the answer to a blow, from as far away as it can be shot at.
+const DULL_DB := 8.0
 # What flies off: metres long and thick at `NEAR` metres from the lens, larger further away, so it stays as large
 # in the picture.
 const STREAK := Vector2(5.0, 0.22)
@@ -131,6 +133,7 @@ func _tick(at: Vector3, off: Vector3) -> void:
 		Fx.burst(_drum, "slam_dust", at, PUFF, GREY, off, true)
 		_fly(at, off)
 	_sound.call("anchor_clunk", at, 1.4)
+	_sound.call("clank", at, 0.62, DULL_DB)
 	ticked.emit(at)
 
 

@@ -107,7 +107,7 @@ const ROW_COLOR := {"park_first": "activity_done", "find_warden": "warden_engage
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
-	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
+	"ride_sheet": "warden_engaged", "await_sheet": "warden_engaged", "line_fight": "warden_engaged",
 	"knock_caisson": "warden_engaged", "hear_tube": "warden_engaged", "ride_tube": "warden_engaged",
 	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged", "cut_rope": "warden_engaged",
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
@@ -115,7 +115,7 @@ const ROW_COLOR := {"park_first": "activity_done", "find_warden": "warden_engage
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight", "knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
+	"ride_sheet", "await_sheet", "line_fight", "knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
@@ -2196,15 +2196,22 @@ func keep_clear_rects() -> Array[Rect2]:
 func _step_way_picture(delta: float) -> void:
 	way_picture.size = _screen_size()
 	var warden = game.flow.warden if _engaged and is_instance_valid(game.flow.warden) else null
-	way_picture.step(delta, warden, game.camera.cam, ball_rect(), _beside_the_fight)
+	way_picture.step(delta, warden, game.camera.cam, ball_rect(), _beside_the_fight, _something_to_read())
 	# The sign of its drum has to be there with it, or the picture says nothing about this machine.
 	edge_markers.point_out = way_picture.shown()
+
+
+# A card, a line of the crew or the sign of a key. The job line stands there the whole fight and does not count.
+func _something_to_read() -> bool:
+	return key_sign_up() or not key_glyphs.shown_glyphs().is_empty() or not card_rects().filter(func(rect: Rect2) -> bool: return rect != objective_rect()).is_empty()
 
 
 func _beside_the_fight() -> Array[Rect2]:
 	var out: Array[Rect2] = card_rects()
 	out.append_array(edge_markers.drawn_rects())
 	out.append_array(_ball_readouts())
+	out.append(_rect_of(_health))
+	out.append(_rect_of(ability_bar))
 	if boss_plate != null and boss_plate.is_visible_in_tree():
 		out.append(boss_plate.get_global_rect())
 	return out
@@ -2295,6 +2302,7 @@ func objective_reading() -> Dictionary:
 		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
 		"struggling": _struggle.struggling and not (warden != null and warden.get("guard_words")),
+		"stuck": _stuck.saying,
 		"distance": distance,
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,

@@ -70,6 +70,7 @@ func _physics_process(_delta: float) -> bool:
 	driving.ready.interact = false
 	glyphs.step(0.016, driving)
 	_report("then the hook", glyphs.shown_verbs() == ["harpoon"], str(glyphs.shown_verbs()))
+	_aim_over_an_edge(glyphs, driving)
 	glyphs.new_run()
 	glyphs.step(0.016, view)
 	var fresh: Array = glyphs.shown_verbs()
@@ -124,3 +125,26 @@ func _physics_process(_delta: float) -> bool:
 	print("ui_key_glyph_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+# An aim that crosses the edge of what leads out of a fight never makes the hook's sign blink. --plant-blink has to fail.
+func _aim_over_an_edge(glyphs, view: Dictionary) -> void:
+	var on: Dictionary = view.duplicate(true)
+	on.fight = not "--plant-blink" in OS.get_cmdline_user_args()
+	var off: Dictionary = on.duplicate(true)
+	on.hook_leads_away = true
+	var blinks := 0
+	for i in 12:
+		glyphs.step(0.064, on)
+		blinks += int("harpoon" in glyphs.shown_verbs())
+		for k in 3:
+			glyphs.step(0.064, off)
+			blinks += int("harpoon" in glyphs.shown_verbs())
+	_report("the hook's sign does not blink at the edge of the gates", blinks == 0, "%d times" % blinks)
+	for i in 3:
+		glyphs.step(0.064, off)
+	_report("after 0.3 s away from them it is back", "harpoon" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	glyphs.step(0.064, on)
+	off.fight = false
+	glyphs.step(0.016, off)
+	_report("and at once when the fight is over", "harpoon" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))

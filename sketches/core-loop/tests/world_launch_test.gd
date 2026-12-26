@@ -6,6 +6,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Launch := preload("res://src/world/launch.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 
 # The stage exit through the real flow, once: roll through a gate, ride the launch
 # rail, enter the next stage from above and land on its hill. The ball's horizontal
@@ -176,6 +177,9 @@ func _on_offered(offers: Array) -> void:
 		return
 	_offer = offers[0]
 	_phase = "shut"
+	# No Warden is here to fall, and what stands in the way out only for the fight goes with the Warden.
+	if is_instance_valid(_game.world.pipe_works):
+		_game.world.pipe_works.sink(PipeWorks.WITH_WARDEN, false)
 
 
 # The gates stand shut until they have been seen (reward_gates READY_S), so the ball rolls once the first one is open.

@@ -13,7 +13,6 @@ extends SceneTree
 const Winch := preload("res://src/presentation/dam_winch.gd")
 const Pump := preload("res://src/presentation/flume_pump.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
-const RiverSheets := preload("res://src/world/park/dam_water.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -26,18 +25,19 @@ const LAMP_GLOW := 1.05
 class RigProbe extends DamRig:
 	func fill() -> Array:
 		_surface = _water_material()
-		_edge = load(REACTOR).sheet_material()
 		_lake = MeshInstance3D.new()
 		_lake.material_override = _water_material()
 		add_child(_lake)
-		return [_surface, _edge, _lake.material_override]
+		_spans = Node3D.new()
+		add_child(_spans)
+		return [_surface, _lake.material_override]
 
 	# Opened and at rest: the rig steps no more.
 	func rest_open() -> Array:
-		_surface = RiverSheets.river_material()
+		_surface = _water_material()
 		_released = true
 		set_physics_process(false)
-		return [_surface, _edge]
+		return [_surface, _lake.material_override]
 
 
 class WinchProbe extends Winch:

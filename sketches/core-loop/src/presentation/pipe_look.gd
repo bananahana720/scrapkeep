@@ -25,6 +25,10 @@ const COURSE := 3
 const STRAKE_M := 2.6
 const SKIN_M := 0.05
 const RIB_M := 0.5
+## Where a wall that stands free rises out of the ground, a cream band this deep follows its edge, so its shape can be seen
+## from beside it.
+const END_BAND_M := 1.7
+const END_BAND_PROUD_M := 0.03
 const BRACE_FROM_M := 5.0
 const CHUNK := 8
 ## Steps to one pour of a ramp.
@@ -33,6 +37,8 @@ const POUR := 6
 const RING_M := 3.1
 ## How far one can see into a cut main.
 const DARK_RINGS := 6
+## How much of the daylight reaches the lining of an outlet just inside its mouth.
+const LINED := 0.8
 const IRON_RANGE_M := 420.0
 ## A thin board whose foot is higher than this stands on towers.
 const HANGS_M := 24.0
@@ -83,7 +89,12 @@ const LOW_SIDE_M := 16.0
 const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
+## Every how many metres of a bank a painted course comes down it.
+const BAND_EVERY := 8
 const LITTER := 70
+## A row that gives way goes this far down, in this time.
+const SINKS_M := 20.0
+const SINKS_S := 1.1
 ## The mouth of an outlet: how thick its flange is, how far apart its bolts sit, how deep in its bars stand.
 const LIP_M := 0.42
 const BOLT_M := 0.75
@@ -98,6 +109,8 @@ class Spot:
 
 var _dice := RandomNumberGenerator.new()
 var _skylights := {}
+## The channel being drawn shows its back to a yard: see `back` in pipe_sweep.gd.
+var _banked := false
 ## What the edge of a channel takes turns with: cream, and yellow where the road goes high.
 var _stripe := Iron.Paint.CREAM
 ## The room the boards close in. Nothing in there sees the sky.
@@ -140,6 +153,7 @@ class Raised extends RefCounted:
 static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 	var script := load("res://src/presentation/pipe_look.gd") as GDScript
 	Iron.steel()
+	Iron.bleached()
 	Iron.concrete()
 	Iron.glass()
 	var out := Raised.new()
@@ -257,13 +271,13 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	whole.add_child(shafts)
 	fires.resize(4)
 	ways.resize(4)
-	for near: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+	for near: ShaderMaterial in [Iron.steel(), Iron.bleached(), Iron.concrete()]:
 		near.set_shader_parameter("hall_fires", fires)
 		near.set_shader_parameter("hall_fire_ways", ways)
 	for row: Dictionary in rows:
 		if StandingWall.stands(row) and whole.has_node(String(row["id"])):
 			var wall := StandingWall.new()
-			whole.add_child(wall)
+			whole.get_node(String(row["id"])).add_child(wall)
 			wall.watch(works, row, whole.get_node(String(row["id"])), ground)
 		elif row.get("kind", "") == "channel" and whole.has_node(String(row["id"])):
 			var shell := OpenShell.new()
@@ -274,7 +288,26 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	var sound := WorksSound.new()
 	whole.add_child(sound)
 	sound.follow(works, rows)
+	works.sank.connect(_sinks.bind(whole, rows))
+	for row: Dictionary in rows:
+		if row.get("kind", "") == "channel" and not works.stands(String(row["id"])):
+			_sinks(String(row["id"]), false, whole, rows)
 	return whole
+
+
+## It goes down into the ground like a sluice that is let go.
+static func _sinks(id: String, seen: bool, whole: Node3D, rows: Array) -> void:
+	var part := whole.get_node_or_null(id) as Node3D
+	if part == null:
+		return
+	if not seen:
+		part.queue_free()
+		return
+	var path := PipeSweep.frames(rows.filter(func(row: Dictionary) -> bool: return row["id"] == id)[0])
+	WorksSound.one_shot("works_door_burst", whole, path[path.size() / 2].at)
+	var down := part.create_tween()
+	down.tween_property(part, "position:y", part.position.y - SINKS_M, SINKS_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	down.tween_callback(part.queue_free)
 
 
 ## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
@@ -343,7 +376,7 @@ static func _mirror(hall: AABB, rows: Array) -> void:
 	bulks.resize(4)
 	var low := hall.position - Vector3.UP * WALL_IN_M
 	var tall := hall.size.y + WALL_IN_M * 2.0
-	for wet: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+	for wet: ShaderMaterial in [Iron.steel(), Iron.bleached(), Iron.concrete()]:
 		wet.set_shader_parameter("hall_low", low)
 		wet.set_shader_parameter("hall_bulks", bulks)
 		wet.set_shader_parameter("hall_blank", blank)
@@ -459,11 +492,12 @@ func _channel_among(row: Dictionary, ground: Callable, rows: Array) -> void:
 func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := _from_wall(PipeSweep.frames(row))
-	var lanes := PipeSweep.lanes(path, row.get("sheet", false))
+	var lanes := _drawn_lanes(row, PipeSweep.lanes(path, row.get("sheet", false)))
 	var courses := floori(float(path.size() - 1) / COURSE)
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
 	var bed := Iron.new(_dice)
+	_banked = row.has("back")
 	_stripe = Iron.Paint.YELLOW if String(row.get("tint", "")) == "moves" else Iron.Paint.CREAM
 	var middles := others.map(func(other: Array) -> Array: return other.slice(0, other.size(), MIDDLE_STEP))
 	var sides := middles.map(func(middle: Array) -> float: return _side(middle, path[0].at))
@@ -501,7 +535,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		iron.outside = false
 		if posmod(c + 1, CHUNK) == 0 or c == courses - 1:
 			skin.show(self)
-			iron.show(self, IRON_RANGE_M)
+			iron.show(self, IRON_RANGE_M, Iron.bleached() if _banked else Iron.steel())
 			skin = Iron.new(_dice)
 			iron = Iron.new(_dice)
 	bed.show(self, 0.0, Iron.concrete())
@@ -509,6 +543,12 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		var run_out := Iron.new(_dice)
 		_hem(run_out, PipeSweep.hem(path, float(row["hem_to"])))
 		run_out.show(self)
+	var back := PipeSweep.back(row, path)
+	if not back.is_empty():
+		var bank := Iron.new(_dice)
+		_bank(bank, back)
+		_end_band(bank, back, float(row["back"][1]))
+		bank.show(self, 0.0, Iron.bleached())
 	if row.get("stilts", false):
 		for bent in PipeSweep.bents(path, ground):
 			var legs := Iron.new(_dice)
@@ -516,16 +556,64 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 			legs.show(self, IRON_RANGE_M)
 
 
-## The run-out beside a low floor, as the ball rolls on it: two triangles to a step.
-func _hem(iron: Iron, tris: Array) -> void:
-	var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON)
+## Where balls have rolled a channel's steel bare and where its water lies. A row whose best line is not where a ball
+## settles by itself names both: "rubbed" and "water" are [metres right of the middle, half the width].
+static func _drawn_lanes(row: Dictionary, lanes: Array[Vector4]) -> Array[Vector4]:
+	var rubbed: Array = row.get("rubbed", [])
+	var water: Array = row.get("water", [])
+	for i in lanes.size():
+		if not rubbed.is_empty():
+			lanes[i].x = rubbed[0]
+			lanes[i].y = rubbed[1]
+		if not water.is_empty():
+			lanes[i].z = water[0]
+			lanes[i].w = water[1]
+	return lanes
+
+
+## The run-out beside a low floor or the bank behind a wall, as the ball rolls on it: two triangles to a plate.
+func _hem(iron: Iron, tris: Array, paint := Iron.Paint.IRON) -> void:
+	_plates(iron, tris, iron.tone(Iron.Rivets.EDGE, paint))
+
+
+## The bank behind a wall, one plate after another. A cream course runs along its top and one comes down it every so often:
+## they follow its shape, so a ball at its foot sees where it lies flat enough to roll up.
+func _bank(iron: Iron, tris: Array) -> void:
+	var strips := PipeSweep.BACK_PARTS
+	for k in range(0, tris.size(), 2):
+		var down := (k >> 1) % strips
+		var on := (k >> 1) / strips
+		var band := down == 0 or on % BAND_EVERY == BAND_EVERY - 1
+		_plates(iron, tris.slice(k, k + 2), iron.tone(Iron.Rivets.EDGE, Iron.Paint.CREAM if band else Iron.Paint.TEAL))
+
+
+## The band at the free end, over the first `upto` metres of the bank.
+func _end_band(iron: Iron, tris: Array, upto: float) -> void:
+	for k in range(0, tris.size(), PipeSweep.BACK_PARTS * 2):
+		if float(tris[k][3]) >= upto:
+			return
+		var low: Array = tris[k + PipeSweep.BACK_PARTS * 2 - 2]
+		var far: Array = tris[k + PipeSweep.BACK_PARTS * 2 - 1]
+		var near_top: Vector3 = tris[k][0]
+		var far_top: Vector3 = tris[k + 1][2]
+		var near_foot: Vector3 = low[1]
+		var far_foot: Vector3 = far[1]
+		var out := (far_top - near_top).cross(Vector3.UP).normalized()
+		out *= END_BAND_PROUD_M * signf(out.dot(near_foot - near_top + far_foot - far_top))
+		var near_low := near_top + (near_foot - near_top).limit_length(END_BAND_M)
+		var far_low := far_top + (far_foot - far_top).limit_length(END_BAND_M)
+		_plates(iron, [[near_top + out, near_low + out, far_low + out], [near_top + out, far_low + out, far_top + out]],
+			iron.tone(Iron.Rivets.EDGE, Iron.Paint.CREAM))
+
+
+func _plates(iron: Iron, tris: Array, tone: Color) -> void:
 	for k in range(0, tris.size(), 2):
 		var corners := [tris[k][0], tris[k][1], tris[k][2], tris[k + 1][2]]
 		var out: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0])
 		if out.length_squared() < 0.0001:
 			out = (corners[3] - corners[0]).cross(corners[2] - corners[0])
 		out = out.normalized() * signf(out.y)
-		var along: Vector3 = Vector3.FORWARD.slide(out).normalized()
+		var along: Vector3 = (Vector3.UP if absf(out.y) < 0.5 else Vector3.FORWARD).slide(out).normalized()
 		var across := out.cross(along)
 		var ring := corners.map(func(p: Vector3) -> int:
 			var rel: Vector3 = p - corners[0]
@@ -615,6 +703,9 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 		var side := signf(cuts[k] + cuts[k + 1])
 		var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL)
 		var under := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.6))
+		if _banked:
+			# Seen from a yard, with its back to the light: every fourth course is a cream band.
+			under = Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.CREAM if (c & 3) == 0 else Iron.Paint.TEAL))
 		var edge := k == 0 or k == cuts.size() - 2
 		if edge and PipeSweep.foot(mid, side) > 1.2:
 			tone.a = (_stripe if ((c >> 1) & 1) == 0 else Iron.Paint.TEAL) / 8.0
@@ -716,8 +807,8 @@ func _rib(iron: Iron, f: PipeSweep.Frame, gone: Callable) -> void:
 	var left := -_reach(f, -1.0)
 	var right := _reach(f, 1.0)
 	var steps := maxi(2, ceili((right - left) / 1.3))
-	var web := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.62)
-	var foot := iron.tone(Iron.Rivets.ROWS, Iron.Paint.IRON, 0.7)
+	var web := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.9 if _banked else 0.62)
+	var foot := iron.tone(Iron.Rivets.ROWS, Iron.Paint.IRON, 1.0 if _banked else 0.7)
 	for k in steps:
 		var a := _spot(f, lerpf(left, right, float(k) / steps))
 		var b := _spot(f, lerpf(left, right, float(k + 1) / steps))
@@ -1172,13 +1263,15 @@ func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool, outlet
 	var rings := roundi(from.distance_to(to) / RING_M)
 	var step := along * from.distance_to(to) / rings
 	var shell := Iron.new(_dice)
+	# A ball rolls up to an outlet and looks in: there the lining takes the light that the wet ground throws back.
+	var lining := Iron.new(_dice) if outlet else shell
 	for k in rings:
 		var lap := radius + (0.0 if (k & 1) == 0 else 0.028)
 		var paint := Iron.Paint.TEAL if not chimney else Iron.Paint.CREAM if k in [1, 2] else Iron.Paint.PRIMER
 		if k == 0 and not joined:
-			_ring(shell, from + step, -step, side, up, lap, k, paint, not (chimney or outlet) or row.get("torn", false), true)
+			_ring(shell, from + step, -step, side, up, lap, k, paint, not (chimney or outlet) or row.get("torn", false), true, lining)
 		else:
-			_ring(shell, from + step * k, step, side, up, lap, k, paint, false, not joined and k < DARK_RINGS)
+			_ring(shell, from + step * k, step, side, up, lap, k, paint, false, not joined and k < DARK_RINGS, lining)
 		if (k & 1) == 1 or (chimney and k == 0):
 			_band(shell, from + step * k, along, side, up, radius + 0.03, paint)
 		if posmod(k + 1, CHUNK) == 0 or k == rings - 1:
@@ -1186,7 +1279,10 @@ func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool, outlet
 			shell = Iron.new(_dice)
 	if not joined:
 		var deep := from + step * minf(DARK_RINGS, rings if row.get("torn", false) else rings * 0.5)
-		shell.round_bar(PackedVector3Array([deep, deep + along * 0.1]), PackedFloat32Array([radius - 0.04, radius - 0.04]), 32, Iron.Paint.IRON, 0.0)
+		lining.round_bar(PackedVector3Array([deep, deep + along * 0.1]), PackedFloat32Array([radius - 0.04, radius - 0.04]), 32,
+			Iron.Paint.TEAL if outlet else Iron.Paint.IRON, LINED * 0.5 if outlet else 0.0)
+		if outlet:
+			lining.show(self, 0.0, Iron.bleached())
 		shell.show(self)
 		shell = Iron.new(_dice)
 	if joined:
@@ -1272,7 +1368,9 @@ func _joint(shell: Iron, middle: Vector3, radius: float) -> void:
 
 
 func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float, k: int,
-		paint: Iron.Paint, cut: bool, inside: bool) -> void:
+		paint: Iron.Paint, cut: bool, inside: bool, lining: Iron = null) -> void:
+	if lining == null:
+		lining = shell
 	var x := along.normalized()
 	var plates := maxi(4, roundi(TAU * radius / 3.2))
 	var parts := 5
@@ -1280,7 +1378,10 @@ func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vecto
 	var of := Vector2(along.length() + 0.12, wide)
 	for faced: float in ([1.0, -1.0] if inside else [1.0]):
 		for n in plates:
-			var look := shell.tone(Iron.Rivets.EDGE, paint if faced > 0.0 else Iron.Paint.IRON, 0.95 if faced > 0.0 else 0.5 / (k + 1.0))
+			var pile := shell if faced > 0.0 else lining
+			var lit := lining != shell
+			var within := LINED * (1.0 - 0.1 * k) if lit else 0.5 / (k + 1.0)
+			var look := pile.tone(Iron.Rivets.EDGE, paint if faced > 0.0 or lit else Iron.Paint.IRON, 0.95 if faced > 0.0 else within)
 			var turn := TAU * (n + 0.5 * (k & 1)) / plates
 			var ends := PackedInt32Array()
 			for j in parts + 1:
@@ -1292,10 +1393,10 @@ func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vecto
 					reach *= 0.55 + 0.45 * sin(angle * 3.0 + 1.0) * sin(angle * 7.0) + 0.2 * sin(angle * 23.0)
 				for end in 2:
 					var s := reach * end
-					ends.append(shell.point(start + x * s + out * (radius - (0.03 if faced < 0.0 else 0.0)), out * faced, x, round_way,
+					ends.append(pile.point(start + x * s + out * (radius - (0.03 if faced < 0.0 else 0.0)), out * faced, x, round_way,
 						Vector2(s, wide * j / parts), of, look))
 			for j in parts:
-				shell.quad(ends[j * 2], ends[j * 2 + 1], ends[j * 2 + 3], ends[j * 2 + 2])
+				pile.quad(ends[j * 2], ends[j * 2 + 1], ends[j * 2 + 3], ends[j * 2 + 2])
 
 
 ## A rolled T round a main, where the ground pushes back.

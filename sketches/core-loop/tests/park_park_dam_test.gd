@@ -50,8 +50,10 @@ const ROLES := {"domes_camp": "online", "rim_cache": "reward", "bench_altar": "r
 const BEACON := [0, 575]
 const SIGHT_SHARE := 0.8
 # The marked line runs down the canal, 330 m east of the rim cache, so the graph's own sight rule cannot hold for that
-# pocket. _check_rim_cache_sight asks the same rule of the route the cache is seen from, the descent under the Eye.
-const OFF_LINE_SIGHT := ["rim_cache", "sight"]
+# pocket. _check_rim_cache_sight asks the same rule of the route the cache is seen from, the descent under the Eye. The
+# cache at the foot of the construction incline faces up that incline, and the marked line does not come down it:
+# _check_incline_cache_sight asks the rule of the incline.
+const OFF_LINE_SIGHT := [["rim_cache", "sight"], ["incline_cache", "sight"]]
 # A post is 8 m square (park_recipes.gd ANCHOR_POST_M); 15 m from its centre leaves the ball about 10 m
 # of drift either side of a line before it meets a post.
 const LINE_CLEAR_M := 15.0
@@ -110,6 +112,7 @@ func _run() -> void:
 	_check_gallery(park)
 	t.check("no cable on the ground leads to a lock", not park.has("cable_rows"))
 	_check_rim_cache_sight(park)
+	_check_incline_cache_sight(park)
 
 	# Plants: each change must turn the pins red.
 	var planted: Dictionary = park.duplicate(true)
@@ -182,10 +185,22 @@ func _check_rim_cache_sight(park: Dictionary) -> void:
 	t.check("planted: a ridge between them hides it", _seen_from_descent(at, ridge) == 0)
 
 
-static func _seen_from_descent(at: Vector2, ground: Callable) -> int:
+# The cache at the incline's foot in clear view all the way down the incline.
+func _check_incline_cache_sight(park: Dictionary) -> void:
+	var cache: Dictionary = park.activity_rows.filter(func(row): return row.id == "incline_cache")[0]
+	var at := Vector2(cache.at[0], cache.at[1])
+	var ground := ParkGround.ground(MAP)
+	var way := range(290, 427, 8)
+	t.check("the whole incline sees the cache at its foot", _seen_from_descent(at, ground, way) == way.size(), "%d of %d points" % [_seen_from_descent(at, ground, way), way.size()])
+	var ridge := func(x: float, z: float) -> float:
+		return ground.call(x, z) + (60.0 if absf(z - 431.0) < 2.0 else 0.0)
+	t.check("planted: a ridge before it hides it", _seen_from_descent(at, ridge, way) == 0)
+
+
+static func _seen_from_descent(at: Vector2, ground: Callable, way := range(240, 401, 8)) -> int:
 	var seen := 0
 	var eye := Vector3(at.x, ground.call(at.x, at.y) + GraphTool.EYE_M, at.y)
-	for z in range(240, 401, 8):
+	for z in way:
 		var from := Vector3(0, ground.call(0, z) + GraphTool.EYE_M, z)
 		if Vector2(from.x, from.z).distance_to(at) > GraphTool.SIGHT_M:
 			continue
@@ -289,7 +304,7 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 		if roles.get(id) != ROLES[id]:
 			out.append("pocket %s is %s in graph.json, want %s" % [id, roles.get(id), ROLES[id]])
 	for breach in graph.get("breaches", [{"pocket": "graph.json", "rule": "missing"}]):
-		if [breach.get("pocket"), breach.get("rule")] != OFF_LINE_SIGHT:
+		if not [breach.get("pocket"), breach.get("rule")] in OFF_LINE_SIGHT:
 			out.append("graph.json breaches: %s" % str(breach))
 	if graph.get("map") != MAP:
 		out.append("graph.json map %s" % graph.get("map"))

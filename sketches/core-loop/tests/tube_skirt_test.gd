@@ -12,9 +12,8 @@ extends SceneTree
 # A ball that rolls against that rock meets a wall, never a slope that throws it up: seen from every metre around it, what
 # it touches first stands within UPRIGHT_DEG of upright.
 # Of those named places only the ones in FILLED may have no room for a ball; how many had none is printed.
-# With --plant-hollow nothing is filled.
+# With --plant-hollow nothing is filled, with --plant-filled a block fills one more named place.
 # PLANT --plant-hollow
-# With --plant-filled a block fills one more named place.
 # PLANT --plant-filled
 # `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 

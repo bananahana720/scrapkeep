@@ -1186,6 +1186,8 @@ func _host_pipe_works(map) -> void:
 	pipe_works.name = "PipeWorks"
 	ctx.root.add_child(pipe_works)
 	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+	if ctx.given.taken(ctx.flow.WARDEN_BEATEN):
+		pipe_works.sink(PipeWorks.WITH_WARDEN, false)
 
 
 func _release_pipe_works() -> void:
@@ -1746,6 +1748,8 @@ func _awake_warden() -> Dictionary:
 
 
 func _on_park_warden_broken(_stage: int) -> void:
+	if is_instance_valid(pipe_works):
+		pipe_works.sink(PipeWorks.WITH_WARDEN, true)
 	if events != null:
 		events.notify_warden_phase("broken")
 
@@ -2000,7 +2004,7 @@ func _hold_crowd() -> void:
 	var spec = warden.get("spec") if is_instance_valid(warden) else null
 	if spec is Dictionary:
 		var off: Vector3 = warden.global_position - ctx.player.shown_position()
-		director.near_warden(spec, Vector2(off.x, off.z).length())
+		director.near_warden(spec, Vector2(off.x, off.z).length(), maxi(_warden_phase, 1))
 
 
 # How long one count of the free machines holds.

@@ -24,6 +24,7 @@ const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.94, 0
 const NO_EDGE := Vector2(400.0, 400.0)
 
 static var _steel: ShaderMaterial
+static var _bleached: ShaderMaterial
 static var _concrete: ShaderMaterial
 static var _glass: ShaderMaterial
 
@@ -53,20 +54,40 @@ func _init(dice: RandomNumberGenerator) -> void:
 
 static func reset() -> void:
 	_steel = null
+	_bleached = null
 	_concrete = null
 	_glass = null
 
 
 static func steel() -> ShaderMaterial:
 	if not is_instance_valid(_steel):
-		_steel = ShaderMaterial.new()
-		_steel.shader = STEEL
-		_steel.resource_name = "works_steel"
-		_steel.set_shader_parameter("wear_tex", WEAR)
-		_steel.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
-		_steel.set_shader_parameter("dents_tex", DENTS)
-		_steel.set_shader_parameter("paints", PackedColorArray(PAINTS))
+		_steel = _painted("works_steel", PackedColorArray(PAINTS))
 	return _steel
+
+
+## The same steel where a wall stands in the shade of the dam all day: its teal and its cream are bleached and chalky, and it
+## takes more of the daylight that the ground throws back, so that its shape can be read from its dark side.
+static func bleached() -> ShaderMaterial:
+	if not is_instance_valid(_bleached):
+		var paints := PackedColorArray(PAINTS)
+		paints[Paint.TEAL] = Color("6f9088")
+		paints[Paint.CREAM] = Color("d6cbae")
+		paints[Paint.IRON] = Color("8d9a94")
+		_bleached = _painted("works_steel_bleached", paints)
+		_bleached.set_shader_parameter("age", 0.24)
+		_bleached.set_shader_parameter("shade_fill", 1.4)
+	return _bleached
+
+
+static func _painted(title: String, paints: PackedColorArray) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = STEEL
+	out.resource_name = title
+	out.set_shader_parameter("wear_tex", WEAR)
+	out.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
+	out.set_shader_parameter("dents_tex", DENTS)
+	out.set_shader_parameter("paints", paints)
+	return out
 
 
 static func concrete() -> ShaderMaterial:
