@@ -43,6 +43,9 @@ func _run() -> void:
 		_scene(holder)
 	_needle(holders)
 	_lamp(parent, holders)
+	# The light of the first park hangs on that park, so it goes with it.
+	parent.free()
+	_light_outlasts_the_park(rows)
 	ParkScenes.reset_cache()
 	print("park_scenes_test: %s %d/%d" % ["PASS" if failures == 0 else "FAIL", checks - failures, checks])
 	quit(0 if failures == 0 else 1)
@@ -101,3 +104,26 @@ func _lamp(parent: Node3D, holders: Array[Node3D]) -> void:
 		_check(light != null and light.visible and light.light_energy > 0.0, "the stoplog rack's lamp is lit")
 		return
 	_check(false, "a stoplog rack to light")
+
+
+# A light freed with its park crashes the renderer. It stays, dark, and the next park's lamp takes it over.
+func _light_outlasts_the_park(rows: Array) -> void:
+	var stays := Node3D.new()
+	root.add_child(stays)
+	var first: OmniLight3D
+	for turn in 3:
+		var park := Node3D.new()
+		park.position = Vector3(10.0 * turn, 0.0, 0.0)
+		root.add_child(park)
+		ParkScenes.attach_for_map(park, "park_dam", rows, func(x: float, z: float, _y: float) -> Vector3: return Vector3(x, 0.0, z), stays)
+		var lights := stays.find_children("*", "OmniLight3D", true, false)
+		_check(lights.size() == 1 and park.find_children("*", "Light3D", true, false).is_empty(), "park %d: one light, outside the park" % turn)
+		first = lights[0] if turn == 0 else first
+		var bulb := park.find_child("SceneLampBulb", true, false) as Node3D
+		_check(first == lights[0] and first.visible and first.global_position.distance_to(bulb.global_position) < 0.07, "park %d: the same light burns at the bulb" % turn)
+		park.visible = false
+		_check(not first.visible, "park %d: a hidden park's lamp is dark" % turn)
+		park.visible = true
+		_check(first.visible, "park %d: and burns when the park is shown again" % turn)
+		park.free()
+		_check(is_instance_valid(first) and not first.visible, "park %d: the light stays, dark, when the park goes" % turn)

@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Spillway := preload("res://src/presentation/spillway_scenery.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -63,8 +64,8 @@ func build(arena: Node3D) -> void:
 	# Replace the striped sandstone strip with the unified cinder-and-desert foundry ground shader.
 	var far_mat := ShaderMaterial.new()
 	far_mat.shader = load("res://assets/shaders/foundry_bowl.gdshader")
-	far_mat.set_shader_parameter("foundry_ah", load("res://assets/textures/surfaces/foundry_ah.webp"))
-	far_mat.set_shader_parameter("foundry_nr", load("res://assets/textures/surfaces/foundry_nr.webp"))
+	far_mat.set_shader_parameter("foundry_ah", BackgroundLoads.scan("res://assets/textures/surfaces/foundry_ah.webp"))
+	far_mat.set_shader_parameter("foundry_nr", BackgroundLoads.scan("res://assets/textures/surfaces/foundry_nr.webp"))
 	far_mat.set_shader_parameter("surface_mode", 4)
 	_strip(self, [Vector2(59, 7), Vector2(82, 4), Vector2(109, 5), Vector2(131, 0),
 		Vector2(153, -3), Vector2(168, 5), Vector2(195, 10), Vector2(325, -8)],

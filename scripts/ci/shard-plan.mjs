@@ -9,7 +9,7 @@ import { shuffleFiles } from "./node-tests.mjs";
 const root = REPO_ROOT;
 const DEFAULT_SKETCH = "sketches/core-loop";
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
-const FALLBACK_MS = 10_000;
+export const FALLBACK_MS = 10_000;
 
 function compareCodePoint(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;

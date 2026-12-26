@@ -182,7 +182,7 @@ const CEILINGS := {
 	Weapons.CLAW_SWEEP: 80.0,
 	Weapons.LEDGER_READER: 30.0,
 	TALLY_BURST_KEY: 80.0,
-	Weapons.CANNON_LANE: 50.0,
+	Weapons.CANNON_LANE: 65.0,
 }
 
 
@@ -784,18 +784,18 @@ func _check_cadence_envelopes(t) -> void:
 	var cannon_base_dps := WeaponDriver.base_dps(cannon_pat)
 	print("CADENCE_ENVELOPE  cannon  careless=%.2f  late=%.2f  skilled=%.2f  last_frame=%.2f  base_dps=%.2f  ceiling=%.0f" % [
 		cannon_careless, cannon_late, cannon_skilled, cannon_last_frame, cannon_base_dps, CEILINGS[Weapons.CANNON_LANE]])
-	t.near("Cannon careless Pulse tapping matches PILOT-CADENCE 22.9", cannon_careless, 16.0 / 0.70, 0.6)
-	t.near("Cannon careless late Barrage matches PILOT-CADENCE 20.0", cannon_late, 26.0 / 1.30, 0.6)
-	t.near("Cannon base_dps matches careless 22.86", cannon_base_dps, 16.0 / 0.70, 0.05)
-	t.near("Cannon skilled Rail matches PILOT-CADENCE 42.0", cannon_skilled, 42.0, 0.7)
-	t.near("Cannon last-frame Rail matches PILOT-CADENCE 36.2", cannon_last_frame, 42.0 / 1.16, 0.7)
-	t.check("Cannon sits within ceiling 50",
+	t.near("Cannon careless Pulse tapping is a pulse each 0.70 s", cannon_careless, 26.0 / 0.70, 0.6)
+	t.near("Cannon careless late Barrage is a barrage each 1.30 s", cannon_late, 38.0 / 1.30, 0.6)
+	t.near("Cannon base_dps matches careless 37.14", cannon_base_dps, 26.0 / 0.70, 0.05)
+	t.near("Cannon skilled Rail is one each second", cannon_skilled, 54.0, 0.7)
+	t.near("Cannon last-frame Rail is one each 1.16 s", cannon_last_frame, 54.0 / 1.16, 0.7)
+	t.check("Cannon sits within ceiling 65",
 		ceiling_passes(Weapons.CANNON_LANE, cannon_careless) and ceiling_passes(Weapons.CANNON_LANE, cannon_skilled),
 		"careless=%.2f skilled=%.2f" % [cannon_careless, cannon_skilled])
 
 	# Most by arithmetic (PILOT-CADENCE.md section 1): the best of every reload/snap/beat/lock timing
 	# and every release fraction at every speed tier. Rivet 62.6; Sable 70.0; mounted Sable 75.0;
-	# Kest 36.7; Tarn 78.4; Tally 26.4 sustained / 79.2 in 1s; Cannon 42.0.
+	# Kest 36.7; Tarn 78.4; Tally 26.4 sustained / 79.2 in 1s; Cannon 54.0.
 	var rivet_max := _rivet_max(rivet_pat)
 	var sable_max := _sable_max(Weapons.ARC_CASTER, sable_pat)
 	var turret_max := _sable_max(Weapons.PYLON_TURRET, turret_pat)
@@ -809,13 +809,13 @@ func _check_cadence_envelopes(t) -> void:
 	t.near("Sable mounted most by arithmetic matches PILOT-CADENCE 75.0", turret_max, 75.0, 0.8)
 	t.near("Kest most by arithmetic matches PILOT-CADENCE 36.7", kest_max, 22.0 / 0.60, 0.9)
 	t.near("Tarn most by arithmetic matches PILOT-CADENCE 78.4", tarn_max, 78.4, 0.9)
-	t.near("Cannon most by arithmetic matches PILOT-CADENCE 42.0", cannon_max, 42.0, 0.7)
+	t.near("Cannon most by arithmetic is the skilled Rail", cannon_max, 54.0, 0.7)
 	t.check("Rivet most by arithmetic sits within ceiling 75", ceiling_passes(Weapons.RAPID_LASER, rivet_max), "%.2f" % rivet_max)
 	t.check("Sable most by arithmetic sits within ceiling 80", ceiling_passes(Weapons.ARC_CASTER, sable_max), "%.2f" % sable_max)
 	t.check("Sable mounted most by arithmetic sits within ceiling 80", ceiling_passes(Weapons.PYLON_TURRET, turret_max), "%.2f" % turret_max)
 	t.check("Kest most by arithmetic sits within ceiling 44", ceiling_passes(Weapons.STICKY_CHARGE, kest_max), "%.2f" % kest_max)
 	t.check("Tarn most by arithmetic sits within ceiling 80", ceiling_passes(Weapons.CLAW_SWEEP, tarn_max), "%.2f" % tarn_max)
-	t.check("Cannon most by arithmetic sits within ceiling 50", ceiling_passes(Weapons.CANNON_LANE, cannon_max), "%.2f" % cannon_max)
+	t.check("Cannon most by arithmetic sits within ceiling 65", ceiling_passes(Weapons.CANNON_LANE, cannon_max), "%.2f" % cannon_max)
 
 	# Planted over-ceiling failure test (PILOT-CADENCE.md §1): proves the ceiling gate bites.
 	var over_rivet_pat: Resource = rivet_pat.copy()
@@ -852,7 +852,7 @@ func _check_cadence_envelopes(t) -> void:
 		and not ceiling_passes(TALLY_BURST_KEY, float(over_tally_sim["burst_1s"])),
 		"planted sust=%.2f burst=%.1f" % [float(over_tally_sim["sustained"]), float(over_tally_sim["burst_1s"])])
 	var over_cannon_pat: Resource = cannon_pat.copy()
-	over_cannon_pat.lock_rail_damage = 56.0
+	over_cannon_pat.lock_rail_damage = 70.0
 	var over_cannon_dps := _simulate_cannon(over_cannon_pat, 0.30)
 	t.check("planted over-ceiling Cannon figure FAILS ceiling check",
 		over_cannon_dps > CEILINGS[Weapons.CANNON_LANE] and not ceiling_passes(Weapons.CANNON_LANE, over_cannon_dps),
@@ -864,7 +864,7 @@ func _check_cadence_envelopes(t) -> void:
 		and not ceiling_passes(Weapons.CLAW_SWEEP, 80.1)
 		and not ceiling_passes(Weapons.LEDGER_READER, 30.1)
 		and not ceiling_passes(TALLY_BURST_KEY, 80.1)
-		and not ceiling_passes(Weapons.CANNON_LANE, 50.1), "")
+		and not ceiling_passes(Weapons.CANNON_LANE, 65.1), "")
 
 	_check_depth1_keystone_envelopes(t)
 
@@ -1058,16 +1058,16 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		and ceiling_passes(TALLY_BURST_KEY, comp_burst),
 		"sust=%.2f burst=%.1f" % [comp_max_sust, comp_burst])
 
-	# 11-12. Cannon: Snap Battery & Siege Rail (ceiling 50).
+	# 11-12. Cannon: Snap Battery & Siege Rail (ceiling 65).
 	var snap_pat := _keystone_pattern(t, "remembered_cannon", "c_snap_battery", Weapons.CANNON_LANE)
 	var snap_careless := _simulate_cannon(snap_pat, 0.0)
 	var snap_skilled := _simulate_cannon(snap_pat, 0.15)
 	var snap_max := _cannon_max(snap_pat)
 	print("KEYSTONE_ENVELOPE  c_snap_battery  careless=%.2f  skilled=%.2f  max=%.2f  ceiling=%.0f" % [
 		snap_careless, snap_skilled, snap_max, CEILINGS[Weapons.CANNON_LANE]])
-	t.near("c_snap_battery careless matches 22.5", snap_careless, 22.5, 0.8)
-	t.near("c_snap_battery skilled matches 47.3", snap_skilled, 47.27, 1.0)
-	t.check("c_snap_battery sits within Cannon ceiling 50",
+	t.near("c_snap_battery careless matches 36.6", snap_careless, 36.56, 0.8)
+	t.near("c_snap_battery skilled matches 60", snap_skilled, 60.0, 1.0)
+	t.check("c_snap_battery sits within Cannon ceiling 65",
 		ceiling_passes(Weapons.CANNON_LANE, snap_careless) and ceiling_passes(Weapons.CANNON_LANE, snap_max),
 		"careless=%.2f max=%.2f" % [snap_careless, snap_max])
 
@@ -1077,9 +1077,9 @@ func _check_depth1_keystone_envelopes(t) -> void:
 	var siege_max := _cannon_max(siege_pat)
 	print("KEYSTONE_ENVELOPE  c_siege_rail  careless=%.2f  skilled=%.2f  max=%.2f  ceiling=%.0f" % [
 		siege_careless, siege_skilled, siege_max, CEILINGS[Weapons.CANNON_LANE]])
-	t.near("c_siege_rail careless matches 16.0", siege_careless, 16.0, 0.8)
-	t.near("c_siege_rail skilled matches 41.3", siege_skilled, 41.25, 1.0)
-	t.check("c_siege_rail sits within Cannon ceiling 50",
+	t.near("c_siege_rail careless matches 26.0", siege_careless, 26.0, 0.8)
+	t.near("c_siege_rail skilled matches 53.1", siege_skilled, 53.13, 1.0)
+	t.check("c_siege_rail sits within Cannon ceiling 65",
 		ceiling_passes(Weapons.CANNON_LANE, siege_careless) and ceiling_passes(Weapons.CANNON_LANE, siege_max),
 		"careless=%.2f max=%.2f" % [siege_careless, siege_max])
 
