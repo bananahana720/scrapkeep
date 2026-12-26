@@ -55,13 +55,16 @@ const ROWS := {
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
 	"brindle_arrival": {"priority": 3, "on": "arrival", "boss": "brindle",
-		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}, {"kind": "mark", "for": 4.0}], "short": [{"kind": "mark", "for": 3.0}]},
+		"world": {
+			"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}, {"kind": "mark", "picture": "load", "for": 5.0, "patience": 60.0}, {"kind": "mark", "picture": "fire", "for": 5.0, "patience": 90.0}],
+			"short": [{"kind": "mark", "picture": "load", "for": 5.0, "patience": 60.0}, {"kind": "mark", "picture": "fire", "for": 5.0, "patience": 90.0}],
+		},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Hook his crane loads, hit his furnace"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Hook his crane loads, hit his furnace"], "pictures": ["load", "fire"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Hook his crane loads, hit his furnace"]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Hook his crane loads, hit his furnace"], "pictures": ["load", "fire"]},
 		]},
 	# A boss's change of phase writes nothing: the boss and the floor show it.
 	"brindle_chase": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [4],
@@ -157,12 +160,12 @@ const ROWS := {
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Fly off a cable, snap his rope"]},
 		]},
 	"crown_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", "choir"],
-		"world": {"full": [{"kind": "mark", "for": 4.0}], "short": [{"kind": "mark", "for": 3.0}]},
+		"world": {"full": [{"kind": "mark", "picture": "lightning", "for": 4.0}], "short": [{"kind": "mark", "picture": "lightning", "for": 3.0}]},
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Take his lightning to the lit post"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Take his lightning to the lit post"], "pictures": ["lightning"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Take his lightning to the lit post"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Take his lightning to the lit post"], "pictures": ["lightning"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": CAGE_LINE, "short": CAGE_LINE},

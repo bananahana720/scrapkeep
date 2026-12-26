@@ -1,10 +1,15 @@
 extends SceneTree
 
 # A card that names a thing nobody has seen yet puts a board over it: the post where the lightning will land at the
-# Crown, and the furnace of the Admiral. The board goes away again, and the cards of the other Wardens put up none.
+# Crown, and at the Admiral the first load that hangs, then the furnace once a load was hooked, in the order of the words. The card shows the same
+# picture as the board, nothing in the world hides the board, and it goes away again. The cards of the other Wardens put
+# up none. A ball that flies straight into the fight still gets its card for the whole time.
+# PLANT --plant-blank -> [(d) the card and the board show the same picture]
+# PLANT --plant-cut -> [(e) the card stays its time when the fight starts at once]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Pictures := preload("res://src/presentation/card_pictures.gd")
 const TagSign := preload("res://src/presentation/tag_sign.gd")
 
 const NEAR_M := 14.0
@@ -44,14 +49,40 @@ func _run() -> void:
 		var post: Vector3 = warden.home + mind.perch_offsets[mind.perch]
 		_t.check("(b) at the Crown one board stands over the post he sits on", signs.size() == 1 and _flat(signs[0].global_position, post) < 1.0,
 			"%s, post %s" % [signs.map(func(s) -> Vector3: return s.global_position.round()), post.round()])
+		_pictures(cues, "at the Crown")
+		var player = _game.presentation.flourish
+		_game.events.warden_engaged.emit(stage)
+		if "--plant-cut" in OS.get_cmdline_user_args():
+			player.stop_all()
+		var stayed := 0.0
+		while player.playing and stayed < 5.0:
+			await process_frame
+			stayed += root.get_process_delta_time()
+		_t.check("(e) the card stays its time when the fight starts at once", stayed > 1.2 and stayed < 4.5, "%.1f s" % stayed)
 		await _gone(cues, "at the Crown")
 	_game.flow.enter_stage(2, Vector3.ZERO, true)
 	_game.flow.enter_boss(Vector3.ZERO)
 	for i in 10:
 		await physics_frame
-	var boards := _signs(cues)
-	_t.check("(c) one board stands over the Admiral's furnace", boards.size() == 1 and boards[0].global_position.distance_to(_game.boss.works.mouth()) < NEAR_M, str(boards))
-	await _gone(cues, "at the Admiral")
+	var works = _game.boss.works
+	var seen := []
+	var spent := 0.0
+	works.lift(0, _game.player.shown_position(), _game.run)
+	while spent < LONGEST_S * 2.0:
+		var boards := _signs(cues)
+		if boards.size() > 1:
+			seen.append("two at once")
+		elif boards.size() == 1:
+			var at: Vector3 = boards[0].global_position
+			var name := "furnace" if at.distance_to(works.mouth()) < NEAR_M and _texture(boards[0]) == Pictures.of("fire") else ("load" if works.loads.any(func(l) -> bool:
+				return l.global_position.distance_to(at) < 3.0) and _texture(boards[0]) == Pictures.of("load") else "nothing")
+			if seen.is_empty() or seen[-1] != name:
+				seen.append(name)
+		if spent > 3.0 and works.loads[0].hooks == 0:
+			works.loads[0].hooks = 1
+		await process_frame
+		spent += root.get_process_delta_time()
+	_t.check("(c) at the Admiral the board hangs over a load, then over the furnace, then is gone", seen == ["load", "furnace"] and _signs(cues).is_empty(), str(seen))
 	_game.free()
 	await physics_frame
 	quit(_t.verdict())
@@ -59,6 +90,23 @@ func _run() -> void:
 
 func _signs(cues) -> Array:
 	return cues.get_children().filter(func(node: Node) -> bool: return node is TagSign and node.visible)
+
+
+func _texture(sign) -> Texture2D:
+	var face := sign.get_node_or_null("Picture") as MeshInstance3D
+	return (face.material_override as StandardMaterial3D).albedo_texture if face != null else null
+
+
+func _pictures(cues, where: String) -> void:
+	var boards := _signs(cues)
+	var row: Control = _game.presentation.flourish.find_child("Pictures", true, false)
+	if row != null and "--plant-blank" in OS.get_cmdline_user_args():
+		for face in row.find_children("*", "TextureRect", true, false):
+			face.texture = null
+	var shown := row.find_children("*", "TextureRect", true, false).map(func(face) -> Texture2D: return face.texture) if row != null else []
+	_t.check("(d) the card and the board show the same picture " + where, boards.size() == 1 and _texture(boards[0]) != null and shown == [_texture(boards[0])], str(shown))
+	var free: bool = not boards.is_empty() and boards[0].get_children().all(func(part) -> bool: return (part.material_override as BaseMaterial3D).no_depth_test)
+	_t.check("(d) nothing in the world hides the board " + where, free)
 
 
 func _flat(a: Vector3, b: Vector3) -> float:
