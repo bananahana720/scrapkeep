@@ -44,6 +44,9 @@ const QUIET := 0.8
 const BREAKTHROUGH := preload("res://src/world/park/dam_ride.gd").STILL
 const CLIMB := 1.27
 const FRONT_MPS := 97.0
+# The climbing water breaks this far in from both its sides, and throws spray there at these heights.
+const BREAKS_M := 9.0
+const EDGE_SPRAY_M: Array[float] = [14.0, 38.0, 64.0, 92.0]
 # The first of the water is ragged for this many metres.
 const FRAYS_AHEAD_M := 8.0
 const STAGGER := 0.32
@@ -68,6 +71,7 @@ var _arm_under_m := INF
 var _swell: AudioEffectAmplify
 var _start := 0.0
 var _races: Array[Node3D] = []
+var _edges: Array[Node3D] = []
 var landmark: Node3D
 var leaves: Array[MeshInstance3D] = []
 var rests: Array[Transform3D] = []
@@ -110,6 +114,11 @@ func _ready() -> void:
 		falls.visible = false
 		add_child(falls)
 		_races.append(falls)
+	for i in EDGE_SPRAY_M.size() * 2:
+		var spray: Node3D = props.Anchor.make("spill_edge")
+		spray.visible = false
+		add_child(spray)
+		_edges.append(spray)
 
 
 func release_gates(ride, heading: Vector3) -> void:
@@ -144,6 +153,10 @@ func release_gates(ride, heading: Vector3) -> void:
 	_lay_lake(ride)
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
 	_spans.global_transform = Transform3D(course, crown + Vector3(0.0, -3.5, 10.0))
+	var climb := _climb(ride)
+	for i in _edges.size():
+		var at := _reaches(climb, EDGE_SPRAY_M[i >> 1])
+		_edges[i].global_position = ride.foot + Vector3((ride.half_width_at(at.x) - 1.0) * (1.0 if i & 1 else -1.0), at.y, at.x - 0.5)
 	_races[0].global_position = ride.foot + Vector3(0, 0, 9)
 	_races[1].global_position = ride.foot + Vector3(0, ride.rise, ride.bend + 18.0)
 	_races[2].global_position = crown
@@ -217,7 +230,7 @@ func reset_gates() -> void:
 	for view in [_water, _pour]:
 		if is_instance_valid(view):
 			view.queue_free()
-	for falls in _races:
+	for falls: Node3D in _races + _edges:
 		falls.visible = false
 	if is_instance_valid(_arm):
 		_arm.rotation.x = 0.0
@@ -284,7 +297,7 @@ func _open_river(delta: float) -> void:
 	if previous < surge:
 		if is_instance_valid(_curtain):
 			_curtain.visible = true
-		for falls in _races:
+		for falls: Node3D in _races + _edges:
 			falls.visible = true
 		if is_instance_valid(sound) and not _races.is_empty(): sound.play_at("ride_sheet", _races[0].global_position, 5.0, 1.0, "SFX", "dam_surge_rush")
 	if _swell != null:
@@ -380,7 +393,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	var path := _climb(ride)
 	# The dam stands in warm shade: like the fight's wave, this water is green with air and keeps its foam white. It runs
 	# up the wall in long strings and not in crumbs, nearly as fast as it carries. Where it lies level it is the lake's own.
-	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH]]:
+	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH], ["breaks_m", BREAKS_M]]:
 		_surface.set_shader_parameter(setting[0], setting[1])
 	return _sheet("Spillway", ride, path, ride.APRON)
 
@@ -395,6 +408,14 @@ static func _climb(ride) -> PackedVector2Array:
 	path.append_array(over_crest(bend, height))
 	path.append(Vector2(ride.run + 10.0, height))
 	return path
+
+
+# Where water along `path` is `height` up.
+static func _reaches(path: PackedVector2Array, height: float) -> Vector2:
+	for i in range(1, path.size()):
+		if path[i].y >= height:
+			return path[i - 1].lerp(path[i], inverse_lerp(path[i - 1].y, path[i].y, height))
+	return path[-1]
 
 
 # How far water that starts at `from` has run along `path` when it is `height` up.

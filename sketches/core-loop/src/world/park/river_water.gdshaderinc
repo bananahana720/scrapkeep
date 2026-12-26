@@ -14,6 +14,8 @@ uniform float hurried_m = 0.0;
 uniform float keep_center = 0.0;
 // Where water falls into it: metres downstream, metres across, and how far its foam boils round there.
 uniform vec3 lands = vec3(-1e4, 0.0, 1.0);
+// How many metres in from its sides water that climbs a wall breaks against it, and at its foot where it turns up. 0 for none.
+uniform float breaks_m = 0.0;
 // Half the width of what comes down there. Along its sides the water boils too, back to where it begins.
 uniform float beside_m = 0.0;
 
@@ -244,6 +246,15 @@ void fragment() {
 			float strings = texture(water_foam, run / vec2(90.0, 9.0)).r * 0.65 + texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.35;
 			w.cover = max(w.cover * (1.0 - 0.5 * aired), aired * smoothstep(0.42, 0.90, strings) * 0.72);
 			milky = aired * smoothstep(0.25, 0.75, strings);
+		}
+		if (breaks_m > 0.0) {
+			// The wall holds this foam back: the ball overtakes one clump after another and sees how fast it is.
+			vec2 held = at_m - vec2(t * flow_mps * 0.35, 0.0);
+			float clump = texture(water_foam, held / vec2(26.0, 11.0) + 0.63).r * 0.6 + texture(water_foam, held / vec2(9.0, 4.0) + 0.27).g * 0.4;
+			float against = 1.0 - smoothstep(0.0, 1.0, bank.y / breaks_m + (clump - 0.5) * 1.6);
+			float turns = smoothstep(0.05, 0.35, steep) * (1.0 - smoothstep(26.0, 58.0, at_m.x + (clump - 0.5) * 30.0));
+			float whole = max(against * smoothstep(0.02, 0.2, steep), turns * 0.75);
+			w.cover = max(w.cover * (1.0 - 0.4 * turns), whole * smoothstep(0.52, 0.74, clump + 0.22 * against));
 		}
 		// Its foam is fine, and finest where it is torn.
 		if (lip_m > 0.0) {

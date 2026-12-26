@@ -328,6 +328,7 @@ const SETS := {
 	"highdraft": ["hd_wind_streaks", "hd_cloud_wisps", "hd_ice_glints"],
 	"spill_falls": ["spill_falls_spray", "spill_falls_mist"],
 	"spill_crest": ["spill_crest_spray", "spill_crest_haze"],
+	"spill_edge": ["spill_crest_spray"],
 	"spill_pipe": ["spill_pipe_drip"],
 	"spill_pool": ["spill_ripples"],
 	"spill_wake": ["spill_wake_spray", "spill_wake_foam"],
