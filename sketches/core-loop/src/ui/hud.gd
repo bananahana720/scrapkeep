@@ -2324,12 +2324,12 @@ func objective_reading() -> Dictionary:
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
 	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
-	var job := ""
+	var job_key := ""
 	if id in ["park_first", "find_activity"]:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
-		job = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
+		job_key = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
 		# A relay keeps what it has while the ball is away, and its line goes on saying so.
 		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
@@ -2346,7 +2346,7 @@ func objective_reading() -> Dictionary:
 				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "job": job, "color": color,
+	return {"id": id, "icon": icon, "words": "" if shown else words, "job": job_key, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" and not _engaged \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
