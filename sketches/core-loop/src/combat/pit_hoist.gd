@@ -312,7 +312,8 @@ func hit_prop(ball_speed: float, heft: float) -> bool:
 	if not hanging():
 		return false
 	idle = 0.0
-	chips += PROP_CHIPS if ball_speed * share_of(heft) >= PROP_BREAK else 1
+	# Let down from above, each blow takes the one timber it met, however hard it is: the marks on the sign say how many.
+	chips += PROP_CHIPS if not from_above and ball_speed * share_of(heft) >= PROP_BREAK else 1
 	if chips < PROP_CHIPS:
 		_events.append({"kind": CHIPPED, "left": PROP_CHIPS - chips})
 		return false
