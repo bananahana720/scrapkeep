@@ -3088,16 +3088,23 @@ export async function lintSketchInParallel(sketch, options = {}) {
 }
 
 // quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so
-// quirk: that rule runs every time: a finding of its own gives a print no pass was kept with.
+// quirk: that rule runs every time: a finding of its own gives a print no pass was kept with. Null when a file or git
+// quirk: cannot be read: then no pass is looked up or kept and the whole lint runs.
 export function lintPrint(sketch, { skipModelCheck = false, repo = root } = {}) {
-  return filesPrint(
-    [path.join(repo, "sketches", sketch), path.join(repo, "scripts")],
-    [
-      `${sketch} ${skipModelCheck}`,
-      gitOptional(["ls-files", "-s", "--", `sketches/${sketch}`], { cwd: repo }) ?? "no git",
-      JSON.stringify(isleFindings(path.join(repo, "sketches", sketch))),
-    ],
-  );
+  try {
+    const list = gitOptional(["ls-files", "-s", "--", `sketches/${sketch}`], { cwd: repo });
+    if (!list) return null;
+    return filesPrint(
+      [path.join(repo, "sketches", sketch), path.join(repo, "scripts")],
+      [
+        `${sketch} ${skipModelCheck}`,
+        list,
+        JSON.stringify(isleFindings(path.join(repo, "sketches", sketch))),
+      ],
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function main() {
@@ -3119,7 +3126,7 @@ async function main() {
   const report = !options.writeBaseline && !options.syncBaseline && !process.env.CI;
   const passFile = path.join(root, "artifacts", "local", "sketch-lint", `${options.sketch}.json`);
   const print = report ? lintPrint(options.sketch, options) : null;
-  const before = report && !options.fresh ? passBefore(passFile, print) : null;
+  const before = print && !options.fresh ? passBefore(passFile, print) : null;
   if (before) {
     for (const line of before.lines) console.log(line);
     const time = new Date(before.at).toTimeString().slice(0, 5);
@@ -3199,7 +3206,7 @@ async function main() {
     `sketch-lint ${findings.length === 0 ? "pass" : "fail"}: ${findings.length} findings, baseline entries ${baselined}, ${Date.now() - started}ms`,
   );
   // quirk: a file written while the lint ran may have been read before or after.
-  if (report && findings.length === 0 && lintPrint(options.sketch, options) === print)
+  if (print && findings.length === 0 && lintPrint(options.sketch, options) === print)
     keepPass(passFile, print, lines);
   process.exit(findings.length === 0 ? 0 : 1);
 }

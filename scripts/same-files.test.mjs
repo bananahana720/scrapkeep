@@ -6,6 +6,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -90,6 +91,13 @@ test("a commit that parts the Hanging Isle's rock from its test undoes a kept pa
     const staged = print();
     git("commit", "-qm", "rock", "--", rock);
     assert.notEqual(print(), staged);
+    const gone = path.join(repo, "scripts/gone.mjs");
+    symlinkSync("nowhere", gone);
+    assert.equal(print(), null, "a file that cannot be read");
+    rmSync(gone);
+    assert.ok(print());
+    rmSync(path.join(repo, ".git"), { recursive: true });
+    assert.equal(print(), null, "no list from git");
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
