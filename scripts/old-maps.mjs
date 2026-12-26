@@ -13,11 +13,10 @@ const reasoned = (lines, at) =>
 function gameNames(text) {
   if (!text.includes("res://src/game.gd")) return new Set();
   const names = new Set(
-    [
-      ...text.matchAll(
-        new RegExp(`\\b(\\w+)\\s*(?::\\s*\\w+\\s*)?:?=\\s*${GAME_FILE}(?!\\.)`, "g"),
-      ),
-    ].map((match) => match[1]),
+    [...text.matchAll(new RegExp(`${GAME_FILE}(?!\\.)`, "g"))].flatMap(({ index }) => {
+      const before = text.slice(Math.max(0, index - 200), index);
+      return /\b(\w+)\s*(?::\s*\w+\s*)?:?=\s*$/.exec(before)?.[1] ?? [];
+    }),
   );
   const own = new Set();
   const classes = [
@@ -80,13 +79,16 @@ const OLD_DEFAULT = new RegExp(`\\bget\\(&?"table",\\s*${OLD_TABLE}`);
 const OLD_ARGUMENT = /--table=(?:default|alpha|slice)\b/;
 
 export function ownStarts(text) {
+  const mayFallBack = OLD_DEFAULT.test(text) || OLD_ARGUMENT.test(text);
+  if (!mayFallBack && !text.includes("res://src/game.gd")) return [];
   const lines = text.split("\n");
   const found = new Map(directStarts(text, lines).map((item) => [item.at, item.why]));
-  lines.forEach((line, at) => {
-    if (startsComment(line) || found.has(at)) return;
-    if (OLD_DEFAULT.test(line)) found.set(at, "falls back to an old map");
-    else if (OLD_ARGUMENT.test(line)) found.set(at, "asks a child game for an old map");
-  });
+  if (mayFallBack)
+    lines.forEach((line, at) => {
+      if (startsComment(line) || found.has(at)) return;
+      if (OLD_DEFAULT.test(line)) found.set(at, "falls back to an old map");
+      else if (OLD_ARGUMENT.test(line)) found.set(at, "asks a child game for an old map");
+    });
   return [...found]
     .filter(([at]) => !reasoned(lines, at))
     .sort(([a], [b]) => a - b)
@@ -111,6 +113,7 @@ export function oldMapStarts(files) {
     return parent !== undefined && !/func _chosen_table\(/.test(text) && plays(parent, seen);
   };
   return files.flatMap(({ rel, text }) => {
+    if (!own.get(rel).length && !text.includes(".gd") && !OLD_ARGUMENT.test(text)) return [];
     const lines = text.split("\n");
     const found = own.get(rel).map((item) => ({ rel, ...item }));
     const taken = new Set(found.map((item) => item.line));
@@ -125,7 +128,7 @@ export function oldMapStarts(files) {
         `extends ${parent}, which plays an old map`,
       );
     lines.forEach((line, at) => {
-      if (startsComment(line)) return;
+      if ((!line.includes(".gd") && !line.includes("--table=")) || startsComment(line)) return;
       if (!rel.endsWith(".gd") && OLD_ARGUMENT.test(line))
         return add(at, "asks a child game for an old map");
       const child = /["'`](?:res:\/\/)?((?:tests|tools)\/[\w/]+\.gd)["'`]/.exec(line)?.[1];

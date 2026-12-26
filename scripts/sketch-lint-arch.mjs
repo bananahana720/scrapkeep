@@ -100,9 +100,12 @@ const finding = (rule, file, line, message, extra = {}) => ({
 });
 
 export function stripGdLineComment(rawLine) {
-  if (!rawLine.includes("#")) return rawLine;
+  const hash = rawLine.indexOf("#");
+  if (hash < 0) return rawLine;
+  const opens = rawLine.search(/["']/);
+  if (opens < 0 || opens > hash) return rawLine.slice(0, hash);
   let quote = null;
-  for (let i = 0; i < rawLine.length; i += 1) {
+  for (let i = opens; i < rawLine.length; i += 1) {
     const ch = rawLine[i];
     if (quote) {
       if (ch === "\\" && i + 1 < rawLine.length) {
@@ -205,21 +208,35 @@ const EXTENDS_RE = /(?:^|\s)extends\s+["'](res:\/\/[^"']+)["']/g;
 const TSCN_EXT_RE = /\[ext_resource\b[^\]]*\bpath="(res:\/\/[^"]+)"/g;
 const INDIRECT_SCRIPT_RE = /["'](res:\/\/(?:src|tools|tests)\/[^"']+\.(?:gd|tscn))["']/g;
 const RESOURCE_PATH_CHECK_RE = /\bresource_path\s*(?:==|!=)/;
+
+// quirk: at has the places in rising order.
+function lineNumbers(text, at) {
+  const out = [];
+  let number = 1;
+  let end = text.indexOf("\n");
+  for (const place of at) {
+    while (end >= 0 && end < place) {
+      number += 1;
+      end = text.indexOf("\n", end + 1);
+    }
+    if (out.at(-1) !== number) out.push(number);
+  }
+  return out;
+}
+
 const FILE_LOAD_CALL_RE = /(?:\bResourceLoader\s*\.\s*|\b)load(?:_threaded_request)?\s*\(/;
 
 export function extractGdEdges(files) {
   const classNames = collectClassNames(files);
-  const classNameKeys = [...classNames.keys()];
-  const classNameRegex =
-    classNameKeys.length > 0
-      ? new RegExp(`(?<![.\\w])\\b(${classNameKeys.join("|")})\\b`, "g")
-      : null;
+  const initials = [...new Set([...classNames.keys()].map((name) => name[0]))].join("");
+  const word = initials ? new RegExp(`(?<![.\\w])[${initials}]\\w*`, "g") : null;
+  const classRefs = (code) =>
+    word ? (code.match(word) ?? []).filter((name) => classNames.has(name)) : [];
   const edges = [];
 
   for (const file of files) {
-    const lines = file.text.split("\n");
     if (file.rel.endsWith(".tscn")) {
-      lines.forEach((rawLine, index) => {
+      file.text.split("\n").forEach((rawLine, index) => {
         for (const match of rawLine.matchAll(TSCN_EXT_RE)) {
           const to = normalizeResTarget(match[1]);
           if (to && to !== file.rel) {
@@ -238,9 +255,11 @@ export function extractGdEdges(files) {
 
     if (!file.rel.endsWith(".gd")) continue;
     const mayHaveRes = file.text.includes("res://");
-    const mayHaveClassRef = Boolean(
-      classNameRegex && new RegExp(classNameRegex.source).test(file.text),
-    );
+    // quirk: blanking a string never makes a new word, so a line without a class outside needs no second look.
+    const named = word
+      ? [...file.text.matchAll(word)].filter((match) => classNames.has(match[0]))
+      : [];
+    const mayHaveClassRef = named.length > 0;
     if (!mayHaveRes && !mayHaveClassRef) continue;
     const shadowed = mayHaveClassRef ? collectShadowedNames(file.text) : null;
     const hasLoadCall =
@@ -249,12 +268,16 @@ export function extractGdEdges(files) {
         INDIRECT_PATH_PREFIXES.some((prefix) => file.rel.startsWith(prefix)) ||
         FILE_LOAD_CALL_RE.test(file.text));
 
-    lines.forEach((rawLine, index) => {
+    const places = [
+      ...named.map((match) => match.index),
+      ...(mayHaveRes ? [...file.text.matchAll(/res:\/\//g)].map((match) => match.index) : []),
+    ].sort((a, b) => a - b);
+    const lines = file.text.split("\n");
+    for (const lineNumber of lineNumbers(file.text, places)) {
+      const rawLine = lines[lineNumber - 1];
       const lineHasRes = mayHaveRes && rawLine.includes("res://");
-      if (!lineHasRes && !mayHaveClassRef) return;
       const code = stripGdLineComment(rawLine);
-      if (!code.trim()) return;
-      const lineNumber = index + 1;
+      if (!code.trim()) continue;
       const seenOnLine = new Set();
       const push = (to, kind, compileTime) => {
         if (!to || to === file.rel) return;
@@ -284,9 +307,7 @@ export function extractGdEdges(files) {
         }
       }
       if (mayHaveClassRef) {
-        const stripped = blankGdStrings(code);
-        for (const match of stripped.matchAll(classNameRegex)) {
-          const name = match[1];
+        for (const name of classRefs(blankGdStrings(code))) {
           if (shadowed.has(name)) continue;
           const target = classNames.get(name);
           if (target && target !== file.rel) {
@@ -294,7 +315,7 @@ export function extractGdEdges(files) {
           }
         }
       }
-    });
+    }
   }
   return edges;
 }
@@ -428,8 +449,11 @@ const PRIVATE_MEMBER_RE = /\.\s*_[A-Za-z]/;
 const REFLECT_PRIVATE_RE =
   /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(get|set|call|call_deferred|has_method)\s*\(\s*["'](_[A-Za-z][A-Za-z0-9_]*)["']/g;
 
+// quirk: looser than the two rules below. A blanked string counts as space, so .  _x may hide behind a quote.
+const MAY_REACH_IN = /\.\s*(?:_[A-Za-z]|["'])|["']_/;
+
 function lintPrivateReachIn(filePath, text, rule) {
-  if (!text.includes("_")) return [];
+  if (!MAY_REACH_IN.test(text)) return [];
   let ownPrivates;
   const isOwn = (member) => {
     ownPrivates ??= collectOwnPrivateMembers(text);
@@ -445,7 +469,7 @@ function lintPrivateReachIn(filePath, text, rule) {
 
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
-    if (!rawLine.includes(".") || !rawLine.includes("_")) continue;
+    if (!rawLine.includes(".") || !MAY_REACH_IN.test(rawLine)) continue;
     const code = stripGdLineComment(rawLine);
     if (!code.includes(".") || !code.includes("_")) continue;
     const lineNumber = index + 1;

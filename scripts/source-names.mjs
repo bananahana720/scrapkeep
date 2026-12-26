@@ -26,7 +26,13 @@ const blank = (text, pattern) => text.replace(pattern, (hit) => hit.replace(/[^\
 const TOP_LEVEL =
   /^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(?:func|var|const|signal|enum|class)\s+(\w+)/;
 
+const TOP_LEVELS =
+  /^(?:@\w+(?:\([^)\n]*\))?[^\S\n]+)*(?:static[^\S\n]+)?(?:func|var|const|signal|enum|class)[^\S\n]+(\w+)/gm;
+
 export function twiceDeclared(text) {
+  // quirk: nearly every script names each thing once, and then no line has to be looked at alone.
+  const names = Array.from(text.matchAll(TOP_LEVELS), (match) => match[1]);
+  if (new Set(names).size === names.length) return [];
   const seen = new Map();
   const out = [];
   const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
