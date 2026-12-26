@@ -5,6 +5,7 @@ extends SceneTree
 # too early still plants the ball there, at 60, 90 and 120 ticks a second. Pressed earlier it is refused once, a slow ball
 # is refused at once, and a jump or a throw meanwhile ends the wait. The wait leaves the ball's way and speed alone.
 # PLANT --plant-forgets -> [a press a little too early still plants]
+# PLANT --plant-forgets -> [and is refused once]
 # PLANT --plant-keeps-waiting -> [a press much too early does not plant]
 # PLANT --plant-keeps-waiting -> [a jump meanwhile ends the wait]
 
@@ -39,6 +40,8 @@ func _run() -> void:
 	_player.setup(Tuning.new(), events, Vector3.ZERO)
 	_player.fit_class(ClassDef.by_id("pylon_engineer"))
 	_player.source = _source
+	# Nothing to open or buy stands here.
+	_player.interact_claim = func(_wall_first: bool) -> bool: return false
 	_wall(Vector3(0.0, HIGH, WALL_Z - 1.0), Vector3(60.0, 80.0, 2.0))
 	events.verb_failed.connect(func(verb: String, reason: String, _at): _fails.append("%s %s" % [verb, reason]))
 	for hz: int in RATES:
@@ -63,15 +66,16 @@ func _speed(hz: int, speed: float) -> void:
 
 
 func _others(hz: int) -> void:
-	var reach := await _in_reach_after(20.0)
-	for other: String in ["jump_pressed", "harpoon_pressed"]:
-		var seen := await _press(20.0, reach - roundi(0.08 * hz), reach, other)
-		t.check("a jump meanwhile ends the wait" if other == "jump_pressed" else "a throw meanwhile ends the wait", not seen.planted, "%d Hz: %s" % [hz, seen])
-	await _start(2.0)
+	await _start(20.0)
+	_player.set_velocity_now(Vector3(0.0, 0.0, -2.0))
 	_source.press = {"mount_pressed": true}
 	await physics_frame
 	await physics_frame
 	t.check("a slow ball is refused at once", _fails == ["interact nothing"], "%d Hz: %s" % [hz, _fails])
+	var reach := await _in_reach_after(20.0)
+	for other: String in ["jump_pressed", "harpoon_pressed"]:
+		var seen := await _press(20.0, reach - roundi(0.08 * hz), reach, other)
+		t.check("a jump meanwhile ends the wait" if other == "jump_pressed" else "a throw meanwhile ends the wait", not seen.planted, "%d Hz: %s" % [hz, seen])
 
 
 func _start(speed: float) -> void:
