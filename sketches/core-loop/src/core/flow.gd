@@ -133,6 +133,8 @@ var store = null:
 var store_error := ""
 # What changed since the entrance goes to its own file, so a run that is closed anywhere is continued as it was.
 const KEEP_EVERY_S := 2.0
+# A won Warden is on the disk this soon, and not with the win's own work in one step.
+const KEEP_WIN_S := 0.25
 const KEEP_HP_SHARE := 0.3
 const WARDEN_BEATEN := "warden"
 const START_AT := "start_at"
@@ -2431,6 +2433,7 @@ func _set_state(next: int) -> void:
 		_passed = PassedArches.new()
 		# The beacon a Warden hid stays hidden after its fall.
 		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
+		_keep_wait = minf(_keep_wait, KEEP_WIN_S)
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):

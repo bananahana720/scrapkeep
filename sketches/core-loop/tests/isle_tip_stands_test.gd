@@ -5,7 +5,7 @@ extends SceneTree
 # it stops a ball as soon as none is in the room it stands in. The road waits until the ball is off its strip.
 #   gates  the ball waits near the gates, beside the place where it comes down: the tip is solid, no road comes up under the ball, and it is not moved
 #   inside the ball flies in the tip's own room: the rock lets it out and closes behind it
-#   away   the ball is elsewhere: tip and road stand at once
+#   away   the ball is elsewhere: tip and road stand as soon as the tip is as deep as it goes
 # PLANT --plant-waits -> [gates: the standing tip is solid, 60 Hz], [gates: it stops a ball, 60 Hz]
 # PLANT --plant-shuts -> [inside: the rock stays soft round the ball, 60 Hz]
 const T := preload("res://tests/support/t.gd")
@@ -21,8 +21,8 @@ const GATES := Vector3(0, 47.05, 655)
 # So long after the last blow the mountain goes with the ball no more.
 const SETTLED_S := 3.2
 const PLANTS := {
-	"--plant-waits": ["	if _is_solid() or not _tip_is_clear():", "	if _is_solid() or not _tip_is_clear() or not _road_is_clear():"],
-	"--plant-shuts": ["	if _is_solid() or not _tip_is_clear():", "	if _is_solid():"],
+	"--plant-waits": ["	if _is_solid() or _bored() < 1.0 or not _tip_is_clear():", "	if _is_solid() or _bored() < 1.0 or not _tip_is_clear() or not _road_is_clear():"],
+	"--plant-shuts": ["	if _is_solid() or _bored() < 1.0 or not _tip_is_clear():", "	if _is_solid() or _bored() < 1.0:"],
 }
 
 class Bowl:
@@ -140,7 +140,7 @@ func _away() -> void:
 	await _build(Vector3(-80, 47.05, 520))
 	_rig.bring_to(_rig.FALLING, Bowl.new(), _player)
 	await _until_down(func() -> void: pass)
-	await _wait(0.2)
+	await _wait(_rig.SINKS_S + 0.2)
 	t.check(_named("away: tip and road stand at once"), _is_solid() and _rig.has_road())
 	_close()
 

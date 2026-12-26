@@ -357,16 +357,16 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 	t.check("the blow takes no speed", after > fast * 0.95, "%.1f to %.1f" % [fast, after])
 
 
-# The tip comes down where the ball rolls, whichever way that is.
+# The tip strikes the ground where the ball rolls, whichever way that is.
 func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 	t.check("a blow that counts is never called guarded", hand.laid_open())
 	# At every rate it rolls through the middle of the bowl towards the gates.
 	player.reset_to(Vector3(-4, 47, 470), Vector3.BACK * 24.0)
 	var tick := 0
-	while rig.tip_point().y > 46.1 - IsleRig.STUCK_M and tick < hz * 12:
+	while rig.tip_point().y > 46.1 and tick < hz * 12:
 		await physics_frame
 		tick += 1
-	t.near("the mountain is down when he has lain for a moment", float(tick) / hz, IsleRig.LANDS_S, 0.3)
+	t.near("the mountain strikes when he has lain for a moment", float(tick) / hz, IsleRig.LANDS_S, 0.3)
 	if T.plant_active("--plant-behind"):
 		player.reset_to(Vector3(0, 47, 650), Vector3.BACK * SPEED)
 	var ahead: Vector3 = rig.tip_point() - player.shown_position()
