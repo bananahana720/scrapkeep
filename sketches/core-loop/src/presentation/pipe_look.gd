@@ -528,6 +528,11 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		var run_out := Iron.new(_dice)
 		_hem(run_out, PipeSweep.hem(path, float(row["hem_to"])))
 		run_out.show(self)
+	var back := PipeSweep.back(row, path)
+	if not back.is_empty():
+		var bank := Iron.new(_dice)
+		_hem(bank, back, Iron.Paint.TEAL)
+		bank.show(self)
 	if row.get("stilts", false):
 		for bent in PipeSweep.bents(path, ground):
 			var legs := Iron.new(_dice)
@@ -535,7 +540,6 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 			legs.show(self, IRON_RANGE_M)
 
 
-## The run-out beside a low floor, as the ball rolls on it: two triangles to a step.
 ## Where balls have rolled a channel's steel bare and where its water lies. A row whose best line is not where a ball
 ## settles by itself names both: "rubbed" and "water" are [metres right of the middle, half the width].
 static func _drawn_lanes(row: Dictionary, lanes: Array[Vector4]) -> Array[Vector4]:
@@ -551,8 +555,9 @@ static func _drawn_lanes(row: Dictionary, lanes: Array[Vector4]) -> Array[Vector
 	return lanes
 
 
-func _hem(iron: Iron, tris: Array) -> void:
-	var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON)
+## The run-out beside a low floor or the bank behind a wall, as the ball rolls on it: two triangles to a plate.
+func _hem(iron: Iron, tris: Array, paint := Iron.Paint.IRON) -> void:
+	var tone := iron.tone(Iron.Rivets.EDGE, paint)
 	for k in range(0, tris.size(), 2):
 		var corners := [tris[k][0], tris[k][1], tris[k][2], tris[k + 1][2]]
 		var out: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0])
