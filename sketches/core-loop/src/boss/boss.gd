@@ -1286,14 +1286,19 @@ func _crate_clears_him(at: Vector3) -> bool:
 	return (at - ship.global_position).slide(Vector3.UP).length() >= CRATE_CLEAR
 
 
-# Every band where iron lies or is marked, and the one he announces before a crate that lands in `left` is down.
+# Every band where iron burns when a crate comes down in `left`, and the one he announces before a crate that lands in `left` is down.
 func _iron(left: float) -> Array[Vector2]:
 	var bands: Array[Vector2] = []
 	for turn in 3:
 		var due: bool = not _reprise.is_empty() and int(_reprise.turn) % 3 == turn and _reprise.cue_at <= clock + left + Toss.LIVE
-		if due or _slag_lies(turn):
+		if due or _slag_burns_at(turn, clock + left):
 			bands.append(_slag_band(turn))
 	return bands
+
+
+# Iron that is out when the crate comes down keeps no crate away from the ball.
+func _slag_burns_at(turn: int, landing: float) -> bool:
+	return _lying(_slag_id(turn)).any(func(h): return clock + h.warn_seconds + h.live_seconds - h.age >= landing)
 
 
 func _slag_lies(turn: int) -> bool:
