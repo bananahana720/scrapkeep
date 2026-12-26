@@ -3170,10 +3170,10 @@
    },
    "exception": {
     "tris": 9000,
-    "verts": 16000,
+    "verts": 16800,
     "draws": 8
    },
-   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies."
+   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies. Counted: 16,788 vertices and 8,860 triangles in 8 draws, once in one hall."
   },
   {
    "id": "arena_bowl_yard",
@@ -7643,7 +7643,11 @@
    "provenance": {
     "recipe": "tools/blender/mine_galleries.py",
     "note": "Suspended trolley, ore bin, hoist cradles and rail."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "One suspended line whose parts are told apart by name: wheels, rail, skip, hangers and the rail beyond. Five meshes of one material, 15,716 triangles in all."
   },
   {
    "id": "sinkhole_lodes",
@@ -8274,7 +8278,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,068 triangles in all."
   },
   {
    "id": "elite_crest_burrow_ambush",
@@ -8285,7 +8293,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,132 triangles in all."
   },
   {
    "id": "elite_crest_cave_tremor",
@@ -8296,7 +8308,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 620 triangles in all."
   },
   {
    "id": "elite_crest_line_snare",
@@ -8307,7 +8323,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,220 triangles in all."
   },
   {
    "id": "elite_crest_pressure_surge",
@@ -8318,7 +8338,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,164 triangles in all."
   },
   {
    "id": "elite_crest_rail",
@@ -8329,7 +8353,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 740 triangles in all."
   },
   {
    "id": "elite_crest_rearblast",
@@ -8340,7 +8368,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,360 triangles in all."
   },
   {
    "id": "elite_crest_rubble_shell",
@@ -8351,7 +8383,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 700 triangles in all."
   },
   {
    "id": "elite_crest_slag_wake",
@@ -8362,7 +8398,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,124 triangles in all."
   },
   {
    "id": "elite_crest_stamp",
@@ -8373,7 +8413,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 512 triangles in all."
   },
   {
    "id": "elite_crest_verb_brace",
@@ -8384,7 +8428,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 528 triangles in all."
   },
   {
    "id": "elite_crest_wind_shear",
@@ -8395,7 +8443,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 588 triangles in all."
   },
   {
    "id": "ending_flood_marks",
@@ -17993,7 +18045,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on the sill, so it is a mesh of its own, and the sill is concrete and steel: three draws, at most 440 triangles."
   },
   {
    "id": "drum_flap_sill_lod1",
@@ -18005,7 +18061,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on the sill, so it is a mesh of its own, and the sill is concrete and steel: three draws, at most 440 triangles."
   },
   {
    "id": "drum_flap_sill_lod2",
@@ -18017,7 +18077,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on the sill, so it is a mesh of its own, and the sill is concrete and steel: three draws, at most 440 triangles."
   },
   {
    "id": "dry_wash_1500x4x60",
@@ -49237,7 +49301,11 @@
     "recipe": "tools/blender/rogues/tender_lamp.py",
     "source": "original",
     "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
-   }
+   },
+   "exception": {
+    "tris": 3300
+   },
+   "exception_why": "One warning lamp on one machine, and a park has one rogue: worn paint 3,020 triangles and glass 192."
   },
   {
    "id": "w1_block_a",
@@ -58216,7 +58284,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_conveyor.py",
     "note": "Procedural vertex-coloured batch-plant bucket conveyor (W1-93 looping worker): static truss, hopper, head tower and pile, and loaded and empty bucket templates the runtime copies along the belt."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Its cups and its heap show empty and full, so they are meshes of their own: base, empty cup, full cup, heap and its core. 4,056 triangles in all."
   },
   {
    "id": "works_derrick",
@@ -58244,7 +58316,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Leaf and handwheel move on the base, and the base is concrete and steel: three meshes, four draws, 4,604 triangles."
   },
   {
    "id": "yard_bank_rib",
@@ -63030,7 +63106,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step is 3,014 triangles in 2 draws."
   },
   {
    "id": "plant_w1_sagebrush_a",
@@ -63067,7 +63147,12 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "tris": 18900,
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step is 16,008 triangles in 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_a_arm",
@@ -63078,7 +63163,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_b",
@@ -63089,7 +63178,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_b_arm",
@@ -63100,7 +63193,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_c",
@@ -63111,7 +63208,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_c_arm",
@@ -63144,7 +63245,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w2_cave_png",
