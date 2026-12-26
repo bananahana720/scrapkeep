@@ -58,16 +58,20 @@ func _ride(stage: int, river: bool) -> void:
 	game.camera.snap(facing)
 	var said := []
 	var ticks := 0
+	var last := Engine.get_physics_frames()
 	var off := []
 	for i in WATCHED_S * hz:
 		await physics_frame
 		await process_frame
+		# A picture may take more than one step of the game.
+		var steps := Engine.get_physics_frames() - last
+		last += steps
 		if game.run.stage != stage:
 			break
 		var words: PackedStringArray = game.hud.part_name.drawn_words()
 		if words.is_empty() or _taken == "":
 			continue
-		ticks += 1
+		ticks += steps
 		if not words[0] in said:
 			said.append(words[0])
 		var plate: Rect2 = game.hud.part_name.rect()
