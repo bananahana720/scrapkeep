@@ -13,6 +13,7 @@ import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { takePlace } from "../lib/push-places.mjs";
 import { quietFile, quietUntil } from "../lib/quiet.mjs";
+import { isGameFile, keyAt, readReceipt } from "../lib/ready-state.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
@@ -146,6 +147,27 @@ export function checkNeverPublic(tips, { cwd = root, list, errLog = console.erro
   );
   errLog("then push that one. Do not send this branch in any other way.");
   return false;
+}
+
+const SHARED = new Set(["refs/heads/t3/trunk", "refs/heads/main"]);
+
+// quirk: a feature branch may carry unfinished work, so there a missing pass is only named. Nothing reaches the
+// quirk: branch everybody starts from without one.
+export function checkReady(
+  text,
+  { cwd = root, look = (sha) => readReceipt(keyAt(cwd, sha)), errLog = console.error } = {},
+) {
+  let ok = true;
+  for (const line of (text || "").split("\n")) {
+    const [, sha, remoteRef] = line.trim().split(/\s+/);
+    if (!remoteRef || sha === ZERO_SHA || look(sha)?.verdict === "pass") continue;
+    const stops = SHARED.has(remoteRef);
+    if (stops) ok = false;
+    errLog(
+      `pre-push[ready]: ${sha.slice(0, 10)} has no pass of the ready check${stops ? `, so nothing was sent to ${remoteRef}` : ", so its work is NOT DONE"}. Run: npm run sketch:ready`,
+    );
+  }
+  return ok;
 }
 
 function runStep(label, cmd, args, { cwd = root, spawn = spawnSync, stdio = "inherit" } = {}) {
@@ -392,12 +414,14 @@ if (isMain(import.meta.url)) {
     let unpublished = [];
     let tips = [];
     let trial = false;
+    let pushed = "";
     if (opts.base) {
       files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
       unpublished = [`${opts.base}..HEAD`];
       tips = ["HEAD"];
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
+      pushed = stdin;
       const ranges = parsePushStdin(stdin);
       trial = onlyCloudTrials(stdin);
       tips = ranges.map((range) => range.localSha);
@@ -435,9 +459,10 @@ if (isMain(import.meta.url)) {
     plan.scripts = plan.scripts.filter((file) => written.has(file));
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
+    const ready = !files.some(isGameFile) || checkReady(pushed);
     noticeLostAssets(unpublished);
     const checked = executeHookPlan(plan);
-    const ok = named && clean && checked.ok;
+    const ok = named && clean && ready && checked.ok;
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
