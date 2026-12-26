@@ -30,6 +30,8 @@ const GOAL := [
 ]
 
 var back: Button
+# Straight back to the game, where Help stands over a paused one.
+var resume: Button
 var diagram
 var pictures := {}
 var page_button: Button
@@ -99,8 +101,16 @@ func _init() -> void:
 	back = ChoiceButton.new("back", "key_esc", "Back")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	actions.add_child(back)
+	resume = ChoiceButton.new("resume", Glyphs.of_action("cl_pause", "key_p"), "Resume")
+	resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	resume.visible = false
+	actions.add_child(resume)
 	add_child(actions)
 	visibility_changed.connect(_reset_page)
+
+
+func pages() -> int:
+	return _rows.size() + 3
 
 
 func toggle_pictures() -> void:
@@ -198,6 +208,7 @@ func credit_text() -> String:
 
 
 func refresh_keys() -> void:
+	resume.set_key(Glyphs.of_action("cl_pause", "key_p"))
 	if diagram != null and diagram.has_method("set_class"):
 		diagram.set_class(diagram.def)
 	for rule in FieldNotes.FIELD_RULES:

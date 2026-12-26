@@ -147,6 +147,8 @@ func setup(game_ref) -> void:
 	_help.tuning = game.tuning
 	_help.visible = false
 	_help.back.pressed.connect(_back_from_help)
+	_help.resume.pressed.connect(close)
+	_help.resume.visible = true
 	_content.add_child(_help)
 	_show_breath()
 	_set_live(false)
@@ -530,7 +532,11 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _open and _help.visible:
-		if _toggles(event) or event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H):
+		# The key that says Resume means it on every page. Only the one that says Back goes one page back.
+		if _toggles(event) and not event.is_action_pressed("ui_cancel"):
+			close()
+			get_viewport().set_input_as_handled()
+		elif _toggles(event) or event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H):
 			_back_from_help()
 			get_viewport().set_input_as_handled()
 		return

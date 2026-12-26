@@ -138,4 +138,11 @@ func _help() -> void:
 	_t.check("closing the menu closes Help and lets the game run", not menu.help_open() and not paused)
 	menu.open()
 	_t.check("and it opens on its rows again", menu.row("resume").is_visible_in_tree() and not menu.help_open())
+	for index in help.pages():
+		menu.press("help")
+		help.show_page(index)
+		_t.check("page %d of Help shows the key back to the game" % index, help.resume.is_visible_in_tree() and help.resume.key == "key_p", help.resume.key)
+		Push.key(root, KEY_P)
+		_t.check("and one press of it goes there", not menu.is_open() and not menu.help_open() and not paused)
+		menu.open()
 	menu.close()
