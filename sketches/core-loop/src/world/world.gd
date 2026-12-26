@@ -1520,7 +1520,10 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	if ride != null or launch.flying():
 		catch_net.reset()
 		return
-	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.flow != null and ctx.flow.big_fight_on())
+	const Augments := preload("res://src/movement/augments.gd")
+	var kit = ctx.player.kit
+	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), kit.gliding or kit.hooked, ctx.flow != null and ctx.flow.big_fight_on(),
+		Augments.held_up(kit, terrain.map().sky_below()))
 	if push != Vector3.ZERO:
 		ctx.player.add_external_accel(push)
 	for fact in catch_net.facts:
