@@ -46,6 +46,9 @@ const RAM_KEEPS := 0.25
 # The share it keeps when it knocks a light machine aside that lives: a crowd of them slows it, one does not. A ball that
 # meets its side pays less, one that only brushes it nothing.
 const RAM_ROLLS_ON := 0.85
+# How fast that machine flies off. It comes to rest about 8 m away, beside the ball's way and ahead of the ram, where the
+# player finds it again. The full shove of a ram carries a light one three times as far.
+const ASIDE_MPS := 16.0
 # The share of its speed a ball brings toward a machine that it means to ram: within 60 degrees.
 const HEAD_ON := 0.5
 # So long after a shove a meeting is still judged by the way the ball had before it.
@@ -179,6 +182,9 @@ var _rammed_solid := {}
 var _came := Vector3.ZERO
 var _shoved_left := 0.0
 var _crush_left := {}
+# The step in which a ram last let the ball roll on, and the speed it left, as long as nothing else has set one since.
+var _rolled_on_step := -2
+var _rolled_on := Vector3.ZERO
 var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
@@ -454,6 +460,7 @@ func set_hemmed_in(value: bool) -> void:
 func set_velocity_now(velocity: Vector3, cause := "launched") -> void:
 	cut_line(cause)
 	_clear_speed_bank()
+	_rolled_on_step = -2
 	_rigid.set_velocity_now(velocity)
 
 
@@ -803,9 +810,9 @@ func _aside(body: Node3D, away: Vector3) -> Vector3:
 	return _to_side(way, away) if _runs_through(body) and way != Vector3.ZERO else away
 
 
-func _to_side(way: Vector3, away: Vector3) -> Vector3:
+func _to_side(way: Vector3, away: Vector3, ahead := 0.25) -> Vector3:
 	var side := Vector3(-way.z, 0.0, way.x)
-	return (side * (1.0 if away.dot(side) >= 0.0 else -1.0) + way * 0.25).normalized()
+	return (side * (1.0 if away.dot(side) >= 0.0 else -1.0) + way * ahead).normalized()
 
 
 # Every machine run through fills the sprint again and is a link of the hook chain.
@@ -2454,7 +2461,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if landing:
 		smash_landing = enemy
 	var to_enemy := enemy.global_position - ball_position()
-	var before := pre_contact_velocity()
+	var before := _brings()
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
@@ -2480,11 +2487,15 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			exceptions.hold(enemy)
 			if not Augments.holding(kit) and _rigid.bowl_restores():
 				_rigid.set_velocity_now(before)
+				_note_roll_on(before)
 			away = _aside(enemy, away)
 			_ran_through(enemy)
 		elif gives_way:
-			away = _to_side(before.slide(Vector3.UP).normalized(), away)
+			away = _to_side(before.slide(Vector3.UP).normalized(), away, 1.0)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+		if gives_way:
+			var weight = enemy.get("weight")
+			shove = minf(shove, ASIDE_MPS * (float(weight) if weight != null else 1.0))
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
 		shockwave.emit(enemy.global_position, 1.0)
@@ -2501,7 +2512,9 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			# The rise of a jump pressed just before stays whole.
 			var rise := before.project(state.contact_normal)
 			var square := clampf(-before.normalized().dot(normal), 0.0, 1.0)
-			set_velocity_now(rise + (before - rise) * lerpf(1.0, RAM_ROLLS_ON, square))
+			var left := rise + (before - rise) * lerpf(1.0, RAM_ROLLS_ON, square)
+			set_velocity_now(left)
+			_note_roll_on(left)
 		elif _is_side(normal, before):
 			_bounces_back(before, normal)
 	if landing:
@@ -2607,13 +2620,38 @@ func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
 		return false
 	_let_pass(enemy)
 	set_velocity_now(before)
+	_note_roll_on(before)
 	return true
 
 
+func _note_roll_on(speed: Vector3) -> void:
+	_rolled_on = speed
+	_rolled_on_step = Engine.get_physics_frames()
+
+
+func _just_rolled_on() -> bool:
+	return Engine.get_physics_frames() - _rolled_on_step <= 1
+
+
+# What the ball brings to a machine. The solver still turns it off the first of a pack for a step, and the next one is met
+# with the speed that the first ram left. A jump or a boost in between counts.
+func _brings() -> Vector3:
+	var before := pre_contact_velocity()
+	if not _just_rolled_on():
+		return before
+	var up := state.contact_normal
+	var flat := before.slide(up)
+	var left := _rolled_on.slide(up)
+	var boosted := _rolled_on_step < Engine.get_physics_frames() and flat.length() > left.length()
+	return before.project(up) + (flat if boosted else left)
+
+
 # A light machine gives way to a ram, whether it lives or not: it flies to its side of the road and the ball rolls on.
+# So does the next one of a pack, met in the same step or the one after.
 func _knocks_aside(enemy: Node3D) -> bool:
 	return enemy.has_method("lets_through") and enemy.lets_through() and not _can_bowl(enemy) \
-		and not Augments.holding(kit) and _rigid.is_unlaunched()
+		and not Augments.holding(kit) \
+		and (_rigid.is_unlaunched() or _just_rolled_on())
 
 
 func _let_pass(enemy: Node3D) -> void:

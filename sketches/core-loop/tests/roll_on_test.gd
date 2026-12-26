@@ -3,6 +3,8 @@ extends "res://tests/graze_test.gd"
 
 # A light machine that lives through a ram gives way: the ball rolls on with most of its speed, straight ahead, and the
 # machine flies to the side, out of its way. A row of them slows the ball, one after another. The side of one costs less.
+# Two or three met at once, or one a step after the other, all give way, and the ball stays on its line.
+# Seen red by hand: only `_rigid.is_unlaunched()` in _knocks_aside() of player_ball.gd (the packs).
 # PLANT --plant-stands -> [90 Hz, a ram at 26 m/s: the ball rolls on]: no machine gives way, so the ball bounces back
 
 const LIGHT := "chaser"
@@ -11,6 +13,20 @@ const SHARE_OFF := 0.03
 const STRAIGHT := 0.05
 # Where the machine is a third of a second after the ram: this far beside the ball's way.
 const ASIDE_M := 1.5
+# Machines side by side, by how far they stand to the side and how much farther ahead than the nearest.
+const PACKS := {
+	"two side by side": [Vector2(-1.65, 0.0), Vector2(1.65, 0.0)],
+	"two, one 0.05 m behind": [Vector2(-1.65, 0.0), Vector2(1.65, 0.05)],
+	"two, one 0.2 m behind": [Vector2(-1.65, 0.0), Vector2(1.65, 0.2)],
+	"two, one 0.5 m behind": [Vector2(-1.65, 0.0), Vector2(1.65, 0.5)],
+	"two, askew": [Vector2(-1.9, 0.0), Vector2(1.7, 0.6)],
+	"three": [Vector2(-1.65, 0.0), Vector2(1.65, 0.0), Vector2(0.0, 0.8)],
+	"three, each a little behind": [Vector2(-1.65, 0.0), Vector2(1.65, 0.2), Vector2(0.0, 0.9)],
+}
+const PACK_STRAIGHT := 0.12
+# A rammed machine stays within reach: this far from where it stood once it has come to rest, and not behind.
+const REACH_M := 10.0
+const RESTS_S := 1.2
 const ROW := 4
 const ROW_GAP_M := 5.0
 
@@ -32,6 +48,8 @@ func _all() -> void:
 			await _one(speed, 0.0, hz)
 		await _one(26.0, 1.6, hz)
 		await _row(hz)
+		for label: String in PACKS:
+			await _pack(label, hz)
 
 
 func _light(at: Vector3) -> Node3D:
@@ -79,6 +97,10 @@ func _one(speed: float, beside: float, hz: int) -> void:
 	_t.check(label + "the ball rolls on", met >= 0 and now.z > 0.0 and share >= SHARE - SHARE_OFF and share <= (1.0 if beside > 0.0 else SHARE + SHARE_OFF), "%.0f %% left" % (share * 100.0))
 	_t.check(label + "straight ahead", absf(now.x) <= now.length() * STRAIGHT, "%.1f m/s to the side" % now.x)
 	_t.check(label + "the machine lies beside its way", absf(enemy.global_position.x - spot.x) >= ASIDE_M, "%.1f m" % (enemy.global_position.x - spot.x))
+	for i in int(RESTS_S * hz):
+		await physics_frame
+	var flew: Vector3 = (enemy.global_position - spot - Vector3(beside, 0.0, 9.0)).slide(Vector3.UP)
+	_t.check(label + "it comes to rest within reach, not behind", flew.length() <= REACH_M and flew.z >= 0.0, "%.1f m, %.1f of them ahead" % [flew.length(), flew.z])
 	_t.check(label + "it took its damage, once", enemy.hp < enemy.max_hp and _rams.get(enemy, 0) == 1, "%d rams" % _rams.get(enemy, 0))
 
 
@@ -99,3 +121,29 @@ func _row(hz: int) -> void:
 	_t.check("%d Hz, a row of %d: each is rammed once and each costs its share" % [hz, ROW],
 		row.all(func(enemy) -> bool: return _rams.get(enemy, 0) == 1) and left >= least and left <= 30.0 * pow(SHARE + SHARE_OFF, ROW),
 		"%.1f m/s left of 30, rams %s" % [left, str(_rams.values())])
+
+
+func _pack(label: String, hz: int) -> void:
+	_clear_ground()
+	var spot := _spot("open")
+	var pack: Array = PACKS[label].map(func(at: Vector2) -> Node3D: return _light(spot + Vector3(at.x, 0.0, 9.0 + at.y)))
+	for i in 2:
+		await physics_frame
+	_rams.clear()
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, 26.0))
+	var came := 26.0
+	var met := -1
+	for i in hz:
+		if met < 0:
+			came = _game.player.planar_velocity().length()
+		await physics_frame
+		if met < 0 and not _rams.is_empty():
+			met = i
+		if met >= 0 and i >= met + hz / 5:
+			break
+	var now: Vector3 = _game.player.planar_velocity()
+	var rammed := pack.filter(func(enemy) -> bool: return _rams.get(enemy, 0) == 1).size()
+	var says := "%s m/s of %.1f, rams %s" % [now.snapped(Vector3.ONE * 0.1), came, str(_rams.values())]
+	_t.check("%d Hz, %s: the ball rolls on through all of them" % [hz, label],
+		now.z >= came * pow(SHARE - SHARE_OFF, pack.size()) and now.z <= came * (1.0 - (1.0 - SHARE) * 0.5) and absf(now.x) <= now.length() * PACK_STRAIGHT, says)
+	_t.check("%d Hz, %s: each takes its blow once" % [hz, label], rammed == pack.size(), says)
