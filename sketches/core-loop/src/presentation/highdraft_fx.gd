@@ -305,10 +305,6 @@ void fragment() {
 	return mat
 
 
-func _make_thermal_shader() -> Shader:
-	return _build_thermal_shader()
-
-
 static func _build_thermal_shader() -> Shader:
 	if _thermal_shader == null:
 		_thermal_shader = Shader.new()
@@ -420,7 +416,7 @@ static func _shader(file: String) -> Shader:
 
 func _thermal(row: Dictionary, shader: Shader) -> void:
 	var material := ShaderMaterial.new()
-	material.shader = _make_thermal_shader() if shader != null else null
+	material.shader = _build_thermal_shader() if shader != null else null
 	material.set_shader_parameter("column_height", row.height)
 	material.set_shader_parameter("column_radius", row.radius)
 	material.set_shader_parameter("lift_tint", EventKinds.world_row("thermal_ride").color)

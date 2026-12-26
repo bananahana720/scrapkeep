@@ -250,6 +250,15 @@ static func theme() -> Theme:
 	return t
 
 
+# Runs past its end a little and settles: how a card or a tile lands.
+static func spring_snap(x: float, reduced := false) -> float:
+	if reduced:
+		return 1.0
+	var u := clampf(x, 0.0, 1.0)
+	var inv := 1.0 - u
+	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
+
+
 static func contrast(a: Color, b: Color) -> float:
 	var la := _luminance(a)
 	var lb := _luminance(b)
