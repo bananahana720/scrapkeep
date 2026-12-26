@@ -318,7 +318,8 @@ func _listen(tool: Tool, delta: float) -> void:
 		tool.gone_for += delta
 	tool.stirred += delta
 	# To be had again, it says so itself.
-	tool.denied = 0.0 if tool.is_lit() else DENIED_S if tool.no > 0.5 else maxf(0.0, tool.denied - delta)
+	# One that is refused with nothing to refill, a pull on a Warden who still stands firm, only shakes: waiting would not help.
+	tool.denied = 0.0 if tool.is_lit() else DENIED_S if tool.no > 0.5 and tool.state == FILLING else maxf(0.0, tool.denied - delta)
 	var now := [tool.picture, tool.state, tool.picked, int(tool.entry.get("charges", 0))]
 	if not tool._was.is_empty() and tool.warm >= 1.0:
 		if now != tool._was and now[0] == tool._was[0] or tool.no > 0.5 or tool.state == WORKING:

@@ -96,6 +96,10 @@ func _a_dark_tool_answers_a_press() -> void:
 			tool.no = 1.0
 			reading.step(1.0 / hz, true)
 			check(tool.denied == 0.0, "a lit tool that is refused shows no waiting at %d Hz" % hz)
+			_tell(reading, [_entry(slot, "unavailable")])
+			tool.no = 1.0
+			reading.step(1.0 / hz, true)
+			check(tool.state == Reading.EMPTY and tool.denied == 0.0, "nor does %s with nothing to refill at %d Hz" % [slot, hz])
 
 
 func _needle_swings_alike() -> void:
