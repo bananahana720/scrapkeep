@@ -3113,7 +3113,8 @@ async function main() {
     process.exit(2);
   }
   const { skipModelCheck } = options;
-  const report = !options.writeBaseline && !options.syncBaseline;
+  // quirk: GitHub throws the checkout away, so a pass kept there would only cost time.
+  const report = !options.writeBaseline && !options.syncBaseline && !process.env.CI;
   const passFile = path.join(root, "artifacts", "local", "sketch-lint", `${options.sketch}.json`);
   const print = report ? lintPrint(options.sketch, options) : null;
   const before = report && !options.fresh ? passBefore(passFile, print) : null;
@@ -3196,7 +3197,7 @@ async function main() {
     `sketch-lint ${findings.length === 0 ? "pass" : "fail"}: ${findings.length} findings, baseline entries ${baselined}, ${Date.now() - started}ms`,
   );
   // quirk: a file written while the lint ran may have been read before or after.
-  if (findings.length === 0 && lintPrint(options.sketch, options) === print)
+  if (report && findings.length === 0 && lintPrint(options.sketch, options) === print)
     keepPass(passFile, print, lines);
   process.exit(findings.length === 0 ? 0 : 1);
 }
