@@ -85,7 +85,6 @@ const ANCHORS := {
 
 const ZONE_PRIORITY := 36
 const ZONE_LIFT := 0.18
-const AMBER_HEX := "e5a044"
 
 
 static func attach_husk_look(host: Node3D, kind: String, body_radius := 1.0, half_height := 1.5, elite := false) -> Dictionary:
@@ -107,11 +106,11 @@ static func attach_husk_look(host: Node3D, kind: String, body_radius := 1.0, hal
 	body_node.name = "HuskChassis"
 	chassis_root.add_child(body_node)
 
-	var amber_mats: Array = []
-	var clip_l := _instantiate_overlay(CLIP_PATH, "ClipL", amber_mats)
-	var clip_r := _instantiate_overlay(CLIP_PATH, "ClipR", amber_mats)
-	var tag := _instantiate_overlay(TAG_PATH, "WorkOrderTag", amber_mats)
-	var mast := _instantiate_overlay(MAST_PATH, "ClipMast", amber_mats)
+	var mine_mats: Array = []
+	var clip_l := _instantiate_overlay(CLIP_PATH, "ClipL", mine_mats)
+	var clip_r := _instantiate_overlay(CLIP_PATH, "ClipR", mine_mats)
+	var tag := _instantiate_overlay(TAG_PATH, "WorkOrderTag", mine_mats)
+	var mast := _instantiate_overlay(MAST_PATH, "ClipMast", mine_mats)
 
 	clip_l.position = anchor["clip_l"]
 	clip_l.rotation_degrees = anchor["clip_l_rot"]
@@ -127,10 +126,10 @@ static func attach_husk_look(host: Node3D, kind: String, body_radius := 1.0, hal
 	chassis_root.add_child(tag)
 	chassis_root.add_child(mast)
 
-	var lead_l := _bridge_lead(chassis_root, clip_l, mast, "socket_clip_feed_l", "JumperLeadL", amber_mats)
-	var lead_r := _bridge_lead(chassis_root, clip_r, mast, "socket_clip_feed_r", "JumperLeadR", amber_mats)
+	var lead_l := _bridge_lead(chassis_root, clip_l, mast, "socket_clip_feed_l", "JumperLeadL", mine_mats)
+	var lead_r := _bridge_lead(chassis_root, clip_r, mast, "socket_clip_feed_r", "JumperLeadR", mine_mats)
 
-	var foot_ring := _build_footprint_ring(maxf(1.35, body_radius * 1.45), amber_mats)
+	var foot_ring := _build_footprint_ring(maxf(1.35, body_radius * 1.45), mine_mats)
 	foot_ring.name = "AllyFootprintRing"
 	visual.add_child(foot_ring)
 
@@ -146,7 +145,7 @@ static func attach_husk_look(host: Node3D, kind: String, body_radius := 1.0, hal
 		"lead_l": lead_l,
 		"lead_r": lead_r,
 		"footprint": foot_ring,
-		"amber_mats": amber_mats,
+		"mine_mats": mine_mats,
 		"tick_pips": tick_pips,
 		"base_y": float(anchor["body_y"]),
 		"base_yaw": PI if float(anchor["forward_z"]) > 0.0 else 0.0,
@@ -167,11 +166,11 @@ static func update_husk_look(look: Dictionary, shift_fraction: float, overclocke
 	var rest_energy := 2.6 if overclocked else 1.55
 	var peak_energy := 3.7 if overclocked else 1.90
 	var energy := lerpf(rest_energy, FlashGuard.spike(rest_energy, peak_energy), pulse)
-	for mat in look.get("amber_mats", []):
+	for mat in look.get("mine_mats", []):
 		if mat is StandardMaterial3D:
 			var sm := mat as StandardMaterial3D
-			sm.albedo_color = Palette.AMBER
-			sm.emission = Palette.AMBER
+			sm.albedo_color = Palette.ARC
+			sm.emission = Palette.ARC
 			sm.emission_energy_multiplier = energy
 	var chassis = look.get("chassis")
 	if chassis != null and is_instance_valid(chassis):
@@ -195,8 +194,8 @@ static func build_wreck_marker(parent: Node3D, at: Vector3, radius := 1.0, elite
 	parent.add_child(root)
 
 	var s := 1.15 if elite else 0.92
-	var amber_mats: Array = []
-	var wreck := _instantiate_overlay(WRECK_PATH, "WreckBody", amber_mats)
+	var mine_mats: Array = []
+	var wreck := _instantiate_overlay(WRECK_PATH, "WreckBody", mine_mats)
 	if wreck.get_child_count() > 0:
 		wreck.scale = Vector3.ONE * s
 		root.add_child(wreck)
@@ -274,7 +273,7 @@ static func _dress_husk_chassis(root: Node) -> void:
 		mi.material_override = null
 
 
-static func _instantiate_overlay(path: String, node_name: String, amber_mats: Array) -> Node3D:
+static func _instantiate_overlay(path: String, node_name: String, mine_mats: Array) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = node_name
 	if not ResourceLoader.exists(path):
@@ -298,13 +297,13 @@ static func _instantiate_overlay(path: String, node_name: String, amber_mats: Ar
 			else:
 				mat = StandardMaterial3D.new()
 			if slot == "class_accent":
-				mat.albedo_color = Palette.AMBER
+				mat.albedo_color = Palette.ARC
 				mat.emission_enabled = true
-				mat.emission = Palette.AMBER
+				mat.emission = Palette.ARC
 				mat.emission_energy_multiplier = FlashGuard.emit(1.8)
 				mat.roughness = 0.35
 				_dress_painted(mat, 1.4)
-				amber_mats.append(mat)
+				mine_mats.append(mat)
 			elif slot == "hydraulic":
 				mat.vertex_color_use_as_albedo = true
 				mat.metallic = 0.45
@@ -317,8 +316,8 @@ static func _instantiate_overlay(path: String, node_name: String, amber_mats: Ar
 	return holder
 
 
-static func _bridge_lead(parent: Node3D, clip: Node3D, mast: Node3D, mast_socket_name: String, lead_name: String, amber_mats: Array) -> Node3D:
-	var lead := _instantiate_overlay(LEAD_PATH, lead_name, amber_mats)
+static func _bridge_lead(parent: Node3D, clip: Node3D, mast: Node3D, mast_socket_name: String, lead_name: String, mine_mats: Array) -> Node3D:
+	var lead := _instantiate_overlay(LEAD_PATH, lead_name, mine_mats)
 	parent.add_child(lead)
 	var clip_sock := clip.find_child("socket_lead", true, false) as Node3D
 	var mast_sock := mast.find_child(mast_socket_name, true, false) as Node3D
@@ -359,20 +358,20 @@ static func _build_tick_pips(tag: Node3D) -> Array:
 		var pip := MeshInstance3D.new()
 		pip.name = "ShiftTickPip_%d" % i
 		pip.mesh = CraftMeshes.bevel_prop_box(Vector3(0.085, 0.095, 0.085))
-		pip.material_override = _dress_painted(Palette.solid(Palette.AMBER, 2.2, false), 1.2)
+		pip.material_override = _dress_painted(Palette.solid(Palette.ARC, 2.2, false), 1.2)
 		pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sock.add_child(pip)
 		pips.append(pip)
 	return pips
 
 
-static func _build_footprint_ring(radius: float, amber_mats: Array) -> Node3D:
+static func _build_footprint_ring(radius: float, mine_mats: Array) -> Node3D:
 	var holder := Node3D.new()
 	var key := _build_ring_mesh(radius, 0.16, Palette.CHARCOAL, 0.85, ZONE_PRIORITY - 2)
 	key.position = Vector3(0.0, ZONE_LIFT - 0.02, 0.0)
 	holder.add_child(key)
-	var rim_mat := _zone_material(Palette.AMBER, 0.95, ZONE_PRIORITY - 1)
-	amber_mats.append(rim_mat)
+	var rim_mat := _zone_material(Palette.ARC, 0.95, ZONE_PRIORITY - 1)
+	mine_mats.append(rim_mat)
 	var rim := _build_ring_mesh_with_mat(radius, 0.11, rim_mat)
 	rim.position = Vector3(0.0, ZONE_LIFT, 0.0)
 	holder.add_child(rim)
@@ -428,7 +427,7 @@ static func _build_ring_mesh_with_mat(radius: float, thickness: float, mat: Mate
 
 class AllyZone extends Node3D:
 	const PaletteRef := preload("res://src/core/palette.gd")
-	const color: Color = PaletteRef.AMBER
+	const color: Color = PaletteRef.ARC
 
 	var shape := "ring"
 	var center := Vector3.ZERO
@@ -453,7 +452,7 @@ class AllyZone extends Node3D:
 
 
 	func descriptor() -> Dictionary:
-		assert(color == PaletteRef.AMBER and color != PaletteRef.HAZARD, "B6: AllyZone color must stay Palette.AMBER")
+		assert(color == PaletteRef.ARC and color != PaletteRef.HAZARD, "B6: AllyZone color must stay Palette.ARC")
 		return {
 			"shape": shape,
 			"color": color,
@@ -493,9 +492,9 @@ class AllyZone extends Node3D:
 		var key := _ring_mesh(radius, 0.28, PaletteRef.CHARCOAL, 0.90, ZONE_PRIORITY - 1)
 		key.position.y = -0.02
 		add_child(key)
-		var rim := _ring_mesh(radius, 0.18, PaletteRef.AMBER, 0.96, ZONE_PRIORITY + 1)
+		var rim := _ring_mesh(radius, 0.18, PaletteRef.ARC, 0.96, ZONE_PRIORITY + 1)
 		add_child(rim)
-		_fill_mat = _mat(PaletteRef.AMBER, 0.20, ZONE_PRIORITY)
+		_fill_mat = _mat(PaletteRef.ARC, 0.20, ZONE_PRIORITY)
 		_fill_node = _build_disc_mesh(radius, _fill_mat)
 		_fill_node.scale = Vector3(0.12, 1.0, 0.12)
 		add_child(_fill_node)
@@ -515,7 +514,7 @@ class AllyZone extends Node3D:
 		add_to_group("ally_zone")
 		var hw := width * 0.5
 		var key_mat := _mat(PaletteRef.CHARCOAL, 0.90, ZONE_PRIORITY - 1)
-		var rim_mat := _mat(PaletteRef.AMBER, 0.96, ZONE_PRIORITY + 1)
+		var rim_mat := _mat(PaletteRef.ARC, 0.96, ZONE_PRIORITY + 1)
 		for sx in [-1.0, 1.0]:
 			var rail_key := _quad_mesh(0.24, length, key_mat)
 			rail_key.position = Vector3(sx * hw, -0.02, -length * 0.5)
@@ -529,7 +528,7 @@ class AllyZone extends Node3D:
 		var cap := _quad_mesh(width + 0.15, 0.16, rim_mat)
 		cap.position = Vector3(0.0, 0.0, -length)
 		add_child(cap)
-		_fill_mat = _mat(PaletteRef.AMBER, 0.22, ZONE_PRIORITY)
+		_fill_mat = _mat(PaletteRef.ARC, 0.22, ZONE_PRIORITY)
 		_fill_node = _quad_mesh(maxf(0.2, width - 0.18), length, _fill_mat)
 		_fill_node.position = Vector3(0.0, -0.005, -length * 0.5)
 		_fill_node.scale = Vector3(0.15, 1.0, 1.0)
@@ -591,7 +590,7 @@ class AllyZone extends Node3D:
 		else:
 			_fill_node.scale = Vector3(fill_scale, 1.0, 1.0)
 		if _fill_mat != null:
-			_fill_mat.albedo_color = Color(PaletteRef.AMBER.r, PaletteRef.AMBER.g, PaletteRef.AMBER.b, lerpf(0.16, 0.42, progress))
+			_fill_mat.albedo_color = Color(PaletteRef.ARC.r, PaletteRef.ARC.g, PaletteRef.ARC.b, lerpf(0.16, 0.42, progress))
 
 
 	func _ground_at(at: Vector3) -> float:
@@ -886,7 +885,7 @@ static func spawn_clamp_burst(parent: Node3D, at: Vector3, body_radius: float, h
 	var cap := MeshInstance3D.new()
 	cap.name = "BurstBeaconCap"
 	cap.mesh = distress_beacon_core_mesh()
-	cap.material_override = Palette.solid(Palette.AMBER, FlashGuard.spike(1.4, 2.8))
+	cap.material_override = Palette.solid(Palette.ARC, FlashGuard.spike(1.4, 2.8))
 	cap.position = Vector3(0.0, half_height + 1.4, 0.0)
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	burst.add_child(cap)

@@ -329,7 +329,7 @@ func refresh_all_shifts() -> int:
 		h.shift_left = SHIFT_SECONDS
 		count += 1
 		if combat != null and combat.effects != null:
-			combat.effects.ring(h.global_position, maxf(1.8, h.body_radius * 1.8), Palette.AMBER)
+			combat.effects.ring(h.global_position, maxf(1.8, h.body_radius * 1.8), Palette.ARC)
 	return count
 
 
@@ -349,7 +349,7 @@ func share_overclock(seconds := OVERCLOCK_SECONDS, overcharge := false) -> int:
 			h.overcharged = true
 			h.overcharge_left = maxf(h.overcharge_left, seconds)
 		if not was and combat != null and combat.effects != null:
-			combat.effects.spark(h.global_position + Vector3.UP * 1.8, Palette.AMBER)
+			combat.effects.spark(h.global_position + Vector3.UP * 1.8, Palette.ARC)
 		count += 1
 	return count
 
@@ -379,7 +379,7 @@ func command_charge(at: Vector3) -> int:
 		h.charge_left = CHARGE_SECONDS
 		count += 1
 		if combat != null and combat.effects != null:
-			combat.effects.arc(h.global_position + Vector3.UP * 1.4, target_pt + Vector3.UP * 0.6, Palette.AMBER)
+			combat.effects.arc(h.global_position + Vector3.UP * 1.4, target_pt + Vector3.UP * 0.6, Palette.ARC)
 	return count
 
 
@@ -488,8 +488,8 @@ func _raise_wreck(w: Dictionary) -> HuskUnit:
 	raises_total += 1
 
 	if combat != null and combat.effects != null:
-		combat.effects.ring(at, maxf(1.8, unit.body_radius * 1.6), Palette.AMBER)
-		combat.effects.spark(at + Vector3.UP * 1.3, Palette.AMBER)
+		combat.effects.ring(at, maxf(1.8, unit.body_radius * 1.6), Palette.ARC)
+		combat.effects.spark(at + Vector3.UP * 1.3, Palette.ARC)
 	return unit
 
 
@@ -506,7 +506,7 @@ func _apply_pass_by_overclock() -> int:
 			var was: bool = h.is_overclocked()
 			h.overclock_left = maxf(h.overclock_left, OVERCLOCK_SECONDS)
 			if not was and combat != null and combat.effects != null:
-				combat.effects.spark(h.global_position + Vector3.UP * 1.8, Palette.AMBER)
+				combat.effects.spark(h.global_position + Vector3.UP * 1.8, Palette.ARC)
 			hit += 1
 	return hit
 
@@ -608,7 +608,7 @@ func _resolve_husk_strike(h: HuskUnit, enemies: Array) -> void:
 		combat.ally_husk_hit(h, enemy, h.effective_damage(), origin, bits)
 		strikes_total += 1
 	if combat.effects != null:
-		combat.effects.ring(origin, h.zone_radius if h.zone_shape == "ring" else h.zone_width, Palette.AMBER)
+		combat.effects.ring(origin, h.zone_radius if h.zone_shape == "ring" else h.zone_width, Palette.ARC)
 
 
 func _severance_blast(h: HuskUnit, enemies: Array, cause: String) -> void:
@@ -626,11 +626,11 @@ func _severance_blast(h: HuskUnit, enemies: Array, cause: String) -> void:
 		combat.ally_husk_hit(h, enemy, dmg, at, bits)
 		hits += 1
 	severance_total += 1
-	last_severance = {"at": at, "cause": cause, "hits": hits, "damage": dmg, "color": Palette.AMBER}
+	last_severance = {"at": at, "cause": cause, "hits": hits, "damage": dmg, "color": Palette.ARC}
 	if combat.effects != null:
-		combat.effects.shockwave(at, SEVERANCE_RADIUS, Palette.AMBER)
-		combat.effects.ring(at, SEVERANCE_RADIUS, Palette.AMBER)
-		combat.effects.spark(at + Vector3.UP * 1.2, Palette.AMBER)
+		combat.effects.shockwave(at, SEVERANCE_RADIUS, Palette.ARC)
+		combat.effects.ring(at, SEVERANCE_RADIUS, Palette.ARC)
+		combat.effects.spark(at + Vector3.UP * 1.2, Palette.ARC)
 
 
 func _pick_target(h: HuskUnit, enemies: Array) -> Node3D:
@@ -758,8 +758,8 @@ func interrupt_takeover(h: HuskUnit, by := "tap") -> bool:
 	if ctx != null and ctx.root != null:
 		AllyHuskLook.spawn_clamp_burst(ctx.root, h.global_position, h.body_radius, h.half_height)
 	if combat != null and combat.effects != null:
-		combat.effects.ring(h.global_position, maxf(2.4, h.body_radius * 2.2), Palette.AMBER)
-		combat.effects.spark(node_pos, Palette.AMBER)
+		combat.effects.ring(h.global_position, maxf(2.4, h.body_radius * 2.2), Palette.ARC)
+		combat.effects.spark(node_pos, Palette.ARC)
 	return true
 
 

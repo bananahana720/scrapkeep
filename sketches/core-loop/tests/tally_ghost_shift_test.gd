@@ -27,10 +27,10 @@ const T := preload("res://tests/support/t.gd")
 #   seat caps 2 (Heft I), 3 (III), 4 (V), Elites = 2 seats, tl_plate_rack +1 seat.
 # - Kit synergies: stamp_slam refreshes 12 s timers; flywheel_surge overclocks +50% speed/rate for 3 s;
 #   plate_return flight beats raise passed wrecks & landing commands active husks to charge.
-# - Depth-3 upgrades: tl_return_slip Severance Blast (AMBER pop on shift-end & Tally ram)
+# - Depth-3 upgrades: tl_return_slip Severance Blast (ARC pop on shift-end & Tally ram)
 #   and ShotBits inheritance (heat, pull, pierce, split at depth 1).
 # - Dedicated Ally Attack Budget isolated from hostile enemy AttackBudget.
-# - Mandatory B6 readability contract: AMBER #E5A044 zones only, zero HAZARD/stripes/enemy telegraphs,
+# - Mandatory B6 readability contract: ARC (teal, mine) zones only, zero HAZARD/stripes/enemy telegraphs,
 #   W47-TALLY-B-3D overlays (2x clips, tag, mast, leads) attached cleanly per instance.
 # - Clean _reset() across attempt / retry / death with zero leaks.
 
@@ -408,7 +408,7 @@ func _check_depth3_severance_and_shot_bits() -> void:
 	_t.check("tl_return_slip enables Severance Blast and ShotBits inheritance",
 		_combat.ghost_shift_has_severance() and _combat.ghost_shift_inherits_bits())
 
-	# Severance Blast on shift expiry deals AMBER damage to nearby enemy.
+	# Severance Blast on shift expiry deals its damage to nearby enemy.
 	_kill_enemy(_spawn("chaser", 3.0, 0.0))
 	_combat._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	var target := _spawn("chaser", 4.5, 0.0)
@@ -418,10 +418,10 @@ func _check_depth3_severance_and_shot_bits() -> void:
 	var h = _husks.husks[0]
 	h.shift_left = 0.05
 	_husks.step(0.1, [target])
-	_t.check("Severance Blast fires in AMBER on shift-end and damages foe",
+	_t.check("Severance Blast fires in ARC on shift-end and damages foe",
 		_husks.active_count() == 0 and target.hp < hp_before
 		and _husks.last_severance.get("cause", "") == "shift_end"
-		and _husks.last_severance.get("color") == Palette.AMBER,
+		and _husks.last_severance.get("color") == Palette.ARC,
 		"hp %.1f->%.1f sev=%s" % [hp_before, target.hp, str(_husks.last_severance)])
 
 	# Severance Blast on Tally high-speed ram-through.
@@ -432,10 +432,10 @@ func _check_depth3_severance_and_shot_bits() -> void:
 	_player.state.velocity = Vector3(18.0, 0.0, 0.0)
 	hp_before = target.hp
 	_husks.step(0.05, [target])
-	_t.check("Severance Blast pops in AMBER on Tally ram-through",
+	_t.check("Severance Blast pops in ARC on Tally ram-through",
 		_husks.active_count() == 0 and target.hp < hp_before
 		and _husks.last_severance.get("cause", "") == "ram"
-		and _husks.last_severance.get("color") == Palette.AMBER,
+		and _husks.last_severance.get("color") == Palette.ARC,
 		"hp %.1f->%.1f sev=%s" % [hp_before, target.hp, str(_husks.last_severance)])
 	_player.state.velocity = Vector3.ZERO
 
@@ -613,7 +613,7 @@ func _check_ally_attack_budget_and_b6() -> void:
 	AttackBudget.withdraw_ally(u2)
 	AttackBudget.reset_ally(_game.get_tree())
 
-	# B6 (a) & (b): step husk into WARN against a live foe -> verify AMBER zone, zero HAZARD/stripes/threat group.
+	# B6 (a) & (b): step husk into WARN against a live foe -> verify ARC zone, zero HAZARD/stripes/threat group.
 	var foe := _spawn("chaser", 8.0, 0.0)
 	foe.hp = 500.0
 	foe.max_hp = 500.0
@@ -625,7 +625,7 @@ func _check_ally_attack_budget_and_b6() -> void:
 			break
 	_t.check("husk commits allied attack zone during WARN", active_zone != null)
 	if active_zone != null:
-		_t.eq("B6(a) allied zone color is strictly Palette.AMBER #E5A044", active_zone.color, Palette.AMBER)
+		_t.eq("B6(a) allied zone color is strictly Palette.ARC", active_zone.color, Palette.ARC)
 		_t.check("B6(a) allied zone color is NEVER Palette.HAZARD #FF5A3C", active_zone.color != Palette.HAZARD)
 		_t.eq("B6(b) allied zone is_hostile() is false", active_zone.is_hostile(), false)
 		_t.eq("B6(b) allied zone has_hazard_stripes() is false", active_zone.has_hazard_stripes(), false)
@@ -636,7 +636,7 @@ func _check_ally_attack_budget_and_b6() -> void:
 	var hp_before: float = foe.hp
 	for _i in 15:
 		_husks.step(0.06, [foe])
-	_t.check("raised husk strikes foe through committed AMBER zone", foe.hp < hp_before, "hp %.1f->%.1f" % [hp_before, foe.hp])
+	_t.check("raised husk strikes foe through committed ARC zone", foe.hp < hp_before, "hp %.1f->%.1f" % [hp_before, foe.hp])
 
 
 # --- 7. Clean reset across attempt / retry / death ----------------------------------------

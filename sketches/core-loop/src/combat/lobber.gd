@@ -604,7 +604,7 @@ class ClusterWatcher extends Node:
 		var at: Vector3 = shell.landing if "landing" in shell else shell.global_position
 		if _root != null and is_instance_valid(_root):
 			FxLibrary.burst(_root, "brass_spark", at, 12)
-			FxLibrary.burst(_root, "spark_core", at, 12, Palette.AMBER)
+			FxLibrary.burst(_root, "spark_core", at, 12, Palette.ARC)
 		var combat = _target.get("combat") if _target != null and "combat" in _target else null
 		var sh = combat.get("spatial_hash") if combat != null else null
 		var pool: Array = sh.query_radius(at, CHAIN_BLAST_RADIUS) if sh != null and sh.size() > 24 else get_tree().get_nodes_in_group("enemy")

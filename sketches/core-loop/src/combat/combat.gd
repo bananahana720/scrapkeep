@@ -2505,7 +2505,7 @@ func _bat_by_ball(shells: Array) -> void:
 func _bat(shell: Node3D) -> bool:
 	if not is_instance_valid(shell) or not shell.bat():
 		return false
-	effects.spark(shell.global_position, Palette.AMBER)
+	effects.spark(shell.global_position, Palette.ARC)
 	return true
 
 

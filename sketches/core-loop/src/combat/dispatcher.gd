@@ -156,7 +156,7 @@ static func paint_flush_pod(pod: MeshInstance3D) -> void:
 static func paint_returned_pod(pod: MeshInstance3D) -> void:
 	if pod == null:
 		return
-	var hull_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.AMBER, FlashGuard.spike(0.25, 0.55)))
+	var hull_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.ARC, FlashGuard.spike(0.25, 0.55)))
 	hull_mat.metallic = 0.42
 	hull_mat.roughness = 0.38
 	var band_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.SAND, FlashGuard.spike(0.65, 1.25)))
