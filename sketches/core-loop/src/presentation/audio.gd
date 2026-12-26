@@ -1064,7 +1064,7 @@ func _make_buses() -> void:
 		AudioServer.set_bus_send(idx, "Music")
 		AudioServer.set_bus_volume_db(idx, 0.0)
 		var lpf := AudioEffectLowPassFilter.new()
-		lpf.cutoff_hz = MusicDsp.LPF_REST_HZ
+		lpf.cutoff_hz = MusicDsp.playable_hz(MusicDsp.LPF_REST_HZ)
 		lpf.resonance = 0.707
 		AudioServer.add_bus_effect(idx, lpf)
 	for bus in MixRows.GLIDED:
@@ -1139,7 +1139,7 @@ func _open_fight_room() -> void:
 	for end: Array in [["low", "AudioEffectLowShelfFilter"], ["high", "AudioEffectHighShelfFilter"]]:
 		var shelf: AudioEffectFilter = MixRows.effect_of(MixRows.REST_BUS, end[1])
 		var side: Dictionary = rest[end[0]]
-		shelf.cutoff_hz = float(side["hz"])
+		shelf.cutoff_hz = MusicDsp.playable_hz(float(side["hz"]))
 		shelf.gain = MusicDsp.shelf_gain(float(side["db"]) * _fight_room)
 	(MixRows.effect_of(MixRows.REST_BUS, "AudioEffectCompressor") as AudioEffectCompressor).ratio = lerpf(1.0, float(rest["warn_comp"]["ratio"]), _fight_room)
 
@@ -1804,7 +1804,7 @@ func filter_stem(stem: String, hz: float) -> void:
 func step_stem_filters(delta: float) -> void:
 	for stem: String in ACE_STEM_BUSES:
 		var lpf := MixRows.effect_of(ACE_STEM_BUSES[stem], "AudioEffectLowPassFilter") as AudioEffectLowPassFilter
-		var goal: float = _stem_goals.get(stem, MusicDsp.LPF_REST_HZ)
+		var goal := MusicDsp.playable_hz(_stem_goals.get(stem, MusicDsp.LPF_REST_HZ))
 		if lpf != null and lpf.cutoff_hz != goal:
 			lpf.cutoff_hz = MusicDsp.open_towards(lpf.cutoff_hz, goal, delta)
 
