@@ -240,7 +240,7 @@ func setup(ctx_ref) -> void:
 	called_shot.setup(ctx)
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
-	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
+	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up()) and not _rides_home()
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
@@ -323,6 +323,11 @@ func setup(ctx_ref) -> void:
 	makers.setup()
 	if _codex() != null and not _declared:
 		_declare()
+
+
+func _rides_home() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("rides_home") and world.rides_home()
 
 
 func pattern_level(pattern_id: String) -> int:

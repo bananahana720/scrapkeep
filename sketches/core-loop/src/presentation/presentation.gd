@@ -31,6 +31,8 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const HomeRide := preload("res://src/world/home_ride.gd")
+const RideLook := preload("res://src/presentation/ride_look.gd")
 const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
@@ -450,6 +452,8 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	if node is HomeRide:
+		node.set_up.connect(func() -> void: RideLook.new().dress(node))
 
 
 # The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.
