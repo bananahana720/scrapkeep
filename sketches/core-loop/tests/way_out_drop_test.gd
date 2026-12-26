@@ -53,6 +53,9 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for stage in _some("stages", STAGES):
 		Engine.physics_ticks_per_second = 90
+		_game.ctx.calm = true
+		for part: Node in [_game.world, _game.presentation, _game.hud]:
+			part.process_mode = Node.PROCESS_MODE_INHERIT
 		_game.flow.enter_stage(int(stage), Vector3.ZERO, false)
 		for i in 10:
 			await physics_frame
