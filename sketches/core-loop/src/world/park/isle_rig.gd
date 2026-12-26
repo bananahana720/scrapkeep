@@ -92,6 +92,9 @@ const GATES_AT := 146.0
 const LANDS_S := 4.4
 const LIFT_TIME := 2.5
 const HUSH_S := LANDS_S - LIFT_TIME
+# The tip strikes the ground at its full speed, and bores in to where it stays, slower and slower.
+const SINKS_S := 0.42
+const SINKS_SLOWER := 1.3
 const HUSH_LEAST_S := 1.0
 # It goes with a ball that turns until here. Then it comes to rest over the Warden, who lies still from the second on.
 const FOLLOWS_S := 2.85
@@ -295,7 +298,7 @@ func _put(place: Transform3D) -> void:
 func _stand() -> void:
 	_put(Transform3D(rest.basis, _place()))
 	_from = landmark.transform
-	_release = LIFT_TIME
+	_release = LIFT_TIME + SINKS_S
 	_start = 0.0
 	_down = true
 	_harden()
@@ -569,7 +572,7 @@ func _land(delta: float) -> void:
 	end.origin = _place()
 	# It swings out over the ball, falls faster and faster, and rocks once past level on the way.
 	var place := _from.origin.lerp(end.origin, 1.0 - (1.0 - t) * (1.0 - t))
-	place.y = lerpf(_from.origin.y, end.origin.y, pow(t, 2.4))
+	place.y = lerpf(_from.origin.y, end.origin.y + STUCK_M, pow(t, 2.4)) - STUCK_M * (1.0 - pow(1.0 - _bored(), SINKS_SLOWER))
 	var level := 1.0 - exp(-2.2 * t) * cos(1.5 * PI * t)
 	var lean := Quaternion(rest.basis.orthonormalized().inverse() * _from.basis.orthonormalized())
 	var left := Basis(lean.get_axis(), lean.get_angle() * (1.0 - level)) if lean.get_angle() > 0.001 and t < 1.0 else Basis.IDENTITY
@@ -580,7 +583,14 @@ func _land(delta: float) -> void:
 		return
 	if not _down:
 		_strike()
+	elif tip != null and not tip.global_transform.is_equal_approx(landmark.global_transform):
+		tip.global_transform = landmark.global_transform
 	_raise(delta)
+
+
+# How far the tip is in the ground: 0 when it strikes, 1 when it stays.
+func _bored() -> float:
+	return clampf((_release - _start - LIFT_TIME) / SINKS_S, 0.0, 1.0)
 
 
 # The tip goes in: dust and stones fly, and it stands.
@@ -634,7 +644,7 @@ func _raise(delta: float) -> void:
 
 # The rock stops a ball from the moment none is in the room it stands in, so that none is ever shut in.
 func _harden() -> void:
-	if _is_solid() or not _tip_is_clear():
+	if _is_solid() or _bored() < 1.0 or not _tip_is_clear():
 		return
 	if is_instance_valid(_passer):
 		_passer.remove_collision_exception_with(tip)

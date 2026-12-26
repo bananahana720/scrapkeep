@@ -7,8 +7,8 @@ extends SceneTree
 # only then the fight is over. What he drops lies on the ball's way and not under the mountain. The ball loses nothing by
 # any of it, its camera is left alone and none of his chain lies where it rolls. In the whole game, at 60, 90 and 120 Hz.
 # And wherever in the bowl the ball is and whichever way it rolls or turns, the mountain lands in its pilot's picture, large
-# enough to be seen, and off the ball. The rock is made while it falls, and no
-# single step until then makes much at once. Only a ball that leaves the bowl before the mountain can be down has its back to it.
+# enough to be seen, and off the ball. Its tip strikes the ground in that moment and bores in after it. The rock is made while
+# it falls, and no single step until then makes much at once. Only a ball that leaves the bowl before the mountain can be down has its back to it.
 # PLANT --plant-away -> [he stays near]
 # PLANT --plant-late -> [the mountain comes down in time]
 # PLANT --plant-lit -> [his lamp is out]
@@ -16,6 +16,7 @@ extends SceneTree
 # PLANT --plant-behind -> [every landing is in the picture]
 # PLANT --plant-stays -> [it lands in the picture]
 # PLANT --plant-heavy -> [no step makes much at once]
+# PLANT --plant-sunk -> [it strikes the ground at the win]
 # PLANT --plant-unready -> [the rock is made before it lands]
 
 const T := preload("res://tests/support/t.gd")
@@ -24,6 +25,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Landing := preload("res://src/world/park/isle_landing.gd")
+const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const STAGE := 5
 # The way the ball leaves each rope towards him.
 const HEADINGS := [8.1, -104.9, 29.2]
@@ -31,6 +33,8 @@ const NEAR_M := 85.0
 # Earlier only for a ball that would be out of the bowl by then.
 const LANDS_S := Vector2(3.4, 5.0)
 const ON_HIM_M := 14.0
+# As far as the mountain falls in one step.
+const STRIKES_M := 1.0
 const SEEN := 0.97
 # So many objects one step makes at the most, between the blow and the win. It does not depend on how busy the machine is.
 const MAKES_MOST := 120
@@ -139,11 +143,22 @@ func _ride(ride: Array, hz: int) -> void:
 		await physics_frame
 		tick += 1
 	_source.hold = {}
+	if T.plant_active("--plant-sunk"):
+		await _bores(hz)
 	var tip: Vector3 = rig.tip_point()
 	var ball: Vector3 = _g.player.shown_position()
+	var ground: float = _g.ctx.terrain.height(tip.x, tip.z)
+	t.near("it strikes the ground at the win, %s" % at, tip.y, ground, STRIKES_M)
 	var far := (tip - ball).slide(Vector3.UP).length()
 	t.check("it lands in the picture, %s" % at, not rig.coming_down() and _g.camera.cam.is_position_in_frustum(tip + Vector3.UP * 6.0), "%.0f m off after %.2f s" % [far, float(tick) / hz])
 	t.check("near enough and off the ball, %s" % at, far > 18.0 and far < Landing.FARTHEST_M + 6.0, "%.0f m" % far)
+	await _bores(hz)
+	t.near("it stands as deep as it should, %s" % at, rig.tip_point().y, ground - IsleRig.STUCK_M, 0.05)
+
+
+func _bores(hz: int) -> void:
+	for i in ceili(hz * IsleRig.SINKS_S) + 2:
+		await physics_frame
 
 
 func _last_blow(last: int, hz: int) -> void:

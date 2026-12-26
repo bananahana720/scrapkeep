@@ -6,6 +6,9 @@ extends SceneTree
 # eight sides at 8, 16 and 26 m/s never sinks into the picture, and can always roll away again: over bare ground, where
 # the rock never lifts it, with the road and its slabs round the foot, and where it came down away from the way to the
 # gates, in its heap. At 60, 90 and 120 Hz.
+# As wide as it is there, it stands clear of the way over the road and of the way beside which it comes down, and a ball is
+# out of the room it stands in before it turns solid.
+# PLANT --plant-wide -> [it stands clear of the road's way], [it stands clear of the ball's way]: it is a third wider
 # PLANT --plant-shallow -> [what is drawn is solid]: it stands 6 m higher
 # PLANT --plant-thin -> [what is drawn is solid], [60 Hz, bare ground, 26 m/s: no ball sinks into the picture]: the solid is two metres thinner
 # PLANT --plant-sill -> [60 Hz, bare ground, 26 m/s: the rock lifts no ball]: a low sill round it that is not drawn
@@ -56,6 +59,7 @@ func _run() -> void:
 		_drawn = _tree(_faces_drawn())
 		_solid = _tree(_faces_solid())
 		_matches()
+		_takes_no_room()
 		await _rolls_at("bare ground")
 		await _road_comes(Vector3(-60, 0, 430))
 		await _rolls_at("road")
@@ -229,6 +233,24 @@ func _matches() -> void:
 	print("the ground round the foot is up to %.2f m higher or lower" % uneven)
 	for way in 2:
 		t.check("what is %s" % ["drawn is solid", "solid is drawn"][way], most[way] <= APART_M, "at most %.2f m apart, %s" % [most[way], where[way]])
+
+
+func _takes_no_room() -> void:
+	var stuck: float = _floor(rig.tip_point()) - rig.tip_point().y
+	var wide := 1.35 if T.plant_active("--plant-wide") else 1.0
+	var widest := 0.0
+	var shut := -INF
+	for k in int(HIGH_M / STEP_M) + 1:
+		var up := k * STEP_M
+		for n in WAYS:
+			var here := maxf(_reach(_solid, TAU * n / WAYS, stuck + up), _reach(_drawn, TAU * n / WAYS, stuck + up)) * wide
+			# As high as a ball on the ground.
+			if up <= Tuning.RADIUS * 2.0:
+				widest = maxf(widest, here)
+			shut = maxf(shut, here + Tuning.RADIUS - IsleRig.TIP_ROOM_M - (stuck + up) * IsleRig.TIP_WIDENS)
+	t.check("it stands clear of the road's way", IsleRig.ASIDE_M - widest >= IsleRig.ROAD_LANE_M, "%.1f m wide to each side, %.1f m from the middle of the road" % [widest, IsleRig.ASIDE_M - widest])
+	t.check("it stands clear of the ball's way", widest + Tuning.RADIUS + APART_M <= Landing.BESIDE_AT_RIM_M, "%.1f m between them" % (Landing.BESIDE_AT_RIM_M - widest - Tuning.RADIUS))
+	t.check("a ball is out of its room before it turns solid", shut <= 0.0, "%.1f m to spare" % -shut)
 
 
 # Beside the way to the gates, and anywhere in the bowl off what stands there.
