@@ -378,6 +378,8 @@ func _ground_after(way: Dictionary, at: Vector3, middle: Vector3, strays := true
 		if known[0] == out and known[1] == way["spot"] and known[2] == strays:
 			return known[3]
 	var metres := _ground_after(way, at, middle, false) if strays else INF
+	if metres == UNSEEN:
+		return UNSEEN
 	var end: Vector3 = middle + way["spot"]
 	var on: Vector3 = way["rolls"].normalized() if _speed > SLOW else out
 	var reach := _to_stop(way) * SPARE if _speed > SLOW else ROLL_ON_M
