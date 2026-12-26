@@ -3,6 +3,7 @@ extends SceneTree
 const Needle := preload("res://src/ui/instruments/needle.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const Meaning := preload("res://src/ui/instruments/tool_meaning.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const BallLook := preload("res://src/ui/instruments/ball_look.gd")
 const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
@@ -35,6 +36,7 @@ func _init() -> void:
 	_tool_states()
 	_one_tool_answers()
 	_the_tool_of_the_moment()
+	_every_tool_has_its_own_picture()
 	_a_pick_burns_down()
 	_tubes_warm_up()
 	_sign_cut_from_a_sheet()
@@ -394,6 +396,23 @@ func _the_pilots_own_way() -> void:
 		check(shown == (Meaning.GO if bursts else Meaning.HOOK), "%s: the picture is the move this pilot has: %s" % [def.display_name, shown])
 		check(key == Glyphs.of("boost" if bursts else "harpoon"), "%s: and the key is the same move's: %s" % [def.display_name, key])
 		check([shown, said.picture(line, false)].count(Meaning.HOOK) <= 1, "%s: one hook in the row at most" % def.display_name)
+
+
+# A picture that is not known is drawn as a plain disc, so two of them in one row look the same.
+func _every_tool_has_its_own_picture() -> void:
+	var disc := Meaning.sign_of("disc").get_image().get_data()
+	var unknown := Meaning.sign_of("no such picture").get_image().get_data()
+	check(Meaning.sign_of(Meaning.REEL).get_image().get_data() not in [disc, unknown], "the reel has a picture")
+	for def: Resource in ClassDef.all():
+		var icons := AbilityState.icons_for(def)
+		var seen := []
+		for slot: String in ["weapon", "special", "line"]:
+			var entry := _entry(slot)
+			entry["icon"] = AbilityState.icon_for(icons, slot, def.get("line_id" if slot == "line" else slot + "_id"))
+			var look := AbilitySlots.sign_of(entry).get_image().get_data()
+			check(look not in [disc, unknown], "%s: the %s (%s) has a picture" % [def.display_name, slot, entry["icon"]])
+			check(look not in seen, "%s: the %s looks like no other tool in the row" % [def.display_name, slot])
+			seen.append(look)
 
 
 # The tube on the ball shows the sign alone, not the sheet it is cut from.

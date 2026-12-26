@@ -20,7 +20,7 @@ static func reset_for_tests() -> void:
 
 static func shape(name: String) -> Texture2D:
 	if not _shapes.has(name):
-		_shapes[name] = raster(SHAPES.get(name, "disc"))
+		_shapes[name] = raster(SHAPES.get(name, name))
 	return _shapes[name]
 
 
@@ -116,13 +116,19 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var b := _seg(p, Vector2(-0.2, 0.05), Vector2(0.2, -0.05), 0.12)
 			return minf(minf(a, b), _seg(p, Vector2(0.2, -0.05), Vector2(-0.3, -0.8), 0.12))
 		"barrel":
-			return minf(_box(p, Vector2(0.15, 0.1), Vector2(0.65, 0.16)), _box(p, Vector2(-0.35, -0.25), Vector2(0.14, 0.35)))
+			# A gun by what leaves it: three rounds on their way. The gun itself reads as a letter.
+			var rounds := 99.0
+			for at: Vector2 in [Vector2(-0.1, 0.52), Vector2(0.3, 0.0), Vector2(-0.1, -0.52)]:
+				rounds = minf(rounds, minf(_seg(p, at, at + Vector2(0.34, 0.0), 0.16), _seg(p, at - Vector2(0.66, 0.0), at - Vector2(0.34, 0.0), 0.06)))
+			return rounds
 		"turret":
 			return minf(_box(p, Vector2(0.0, -0.3), Vector2(0.12, 0.55)), p.distance_to(Vector2(0.0, 0.35)) - 0.3)
 		"wing":
 			return minf(_seg(p, Vector2(-0.85, -0.1), Vector2(0.0, 0.3), 0.1), _seg(p, Vector2(0.0, 0.3), Vector2(0.85, -0.1), 0.1))
 		"reel":
-			return minf(_ring(p, Vector2(-0.1, 0.2), 0.45, 0.12), _seg(p, Vector2(0.35, 0.2), Vector2(0.35, -0.8), 0.1))
+			# A drum that winds a cable in, with the cable level: hanging down it reads as a nine.
+			var drum := minf(_ring(p, Vector2(-0.3, -0.1), 0.5, 0.1), p.distance_to(Vector2(-0.3, -0.1)) - 0.17)
+			return minf(drum, _seg(p, Vector2(-0.3, 0.42), Vector2(0.9, 0.42), 0.08))
 		"smash":
 			var shaft := _seg(p, Vector2(0.0, 0.8), Vector2(0.0, -0.2), 0.13)
 			var head := _chevron(Vector2(p.x, -(p.y + 0.15)))
@@ -202,6 +208,15 @@ static func distance(glyph: String, p: Vector2) -> float:
 			return minf(jaw, distance("crate", p / 0.36) * 0.36)
 		"lane":
 			return minf(_box(p, Vector2(-0.15, 0.0), Vector2(0.6, 0.2)), _chevron(Vector2(p.y, p.x - 0.55)))
+		# The tools that work through the hook: the ball on its cable, the cable on a wall, and what then happens.
+		"cable_fling":
+			var held := minf(_box(p, Vector2(-0.84, 0.06), Vector2(0.11, 0.62)), _seg(p, Vector2(-0.8, 0.34), Vector2(-0.12, -0.42), 0.06))
+			var away := minf(_seg(p, Vector2(0.2, -0.06), Vector2(0.78, 0.6), 0.11), minf(_seg(p, Vector2(0.8, 0.62), Vector2(0.3, 0.6), 0.11), _seg(p, Vector2(0.8, 0.62), Vector2(0.78, 0.12), 0.11)))
+			return minf(minf(held, p.distance_to(Vector2(-0.08, -0.46)) - 0.32), away)
+		"cable_shot":
+			var wall := _box(p, Vector2(0.85, 0.0), Vector2(0.11, 0.7))
+			var shot := minf(_seg(p, Vector2(0.02, 0.42), Vector2(0.46, 0.0), 0.12), _seg(p, Vector2(0.46, 0.0), Vector2(0.02, -0.42), 0.12))
+			return minf(minf(wall, shot), minf(_seg(p, Vector2(-0.6, 0.0), Vector2(0.8, 0.0), 0.06), p.distance_to(Vector2(-0.58, 0.0)) - 0.32))
 		"mouse_left", "mouse_right", "mouse_wheel":
 			return _mouse(glyph, p)
 		"pips_1", "pips_2", "pips_3":
