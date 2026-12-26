@@ -100,6 +100,7 @@ func _run() -> void:
 	# (world._process), so none of them lands in the entry frame.
 	t.check("stage 2's contraptions start once its ground is built", world._building.has(2) and not world.contraptions.has(2))
 	var ahead: Node = world._building.get(2)
+	var parts_before: int = ahead.get_child_count()
 	for n in 5:
 		world._process(0.0)
 	t.check("they wait while the stage is not calm (the Warden fight)", ahead != null
@@ -114,7 +115,6 @@ func _run() -> void:
 	await process_frame
 	BuildBudget.record(BuildBudget.FRAME_BUDGET_USEC)
 	var builders_before: int = int(BuildBudget.stats()["active_builders"])
-	var parts_before: int = ahead.get_child_count()
 	world._process(0.0)
 	t.check("stage 2's contraptions yield when the shared frame budget is spent",
 		not world.contraptions.has(2) and ahead.unbuilt()
