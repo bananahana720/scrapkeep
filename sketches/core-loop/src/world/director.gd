@@ -83,6 +83,10 @@ const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
 const MIN_GAP := Footing.MIN_GAP
 const RIM_SEEK := 24.0
+# Nobody is set down where the way to the ball drops by more than this within two steps. The rim of the dam, 24 m over its
+# beacon, is a way in.
+const FALL_MOST_M := 30.0
+const WALL_STEP_M := 4.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
 const MAX_GROUND_SLOPE_M := 2.8
@@ -362,7 +366,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			for shift: float in shifts:
 				var candidate: Vector2 = ball + ideal_rel.rotated(shift)
 				if not play_rect.has_point(candidate) or candidate.distance_to(ball) < MIN_GAP \
-						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate)) \
+						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate, ball)) \
 						or not _spot_supported(candidate, max_slope):
 					continue
 				var h := float(terrain.height(candidate.x, candidate.y))
@@ -372,7 +376,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		else:
 			var candidate := ball + ideal_rel
 			if play_rect.has_point(candidate) and candidate.distance_to(ball) >= MIN_GAP \
-					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)) \
+					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate, ball)) \
 					and _spot_supported(candidate, MAX_GROUND_SLOPE_M):
 				chosen = candidate
 		if chosen == Vector2.INF:
@@ -381,7 +385,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			for bump: float in [1.25, -1.35, 2.5, -2.5]:
 				var stepped := ball + ideal_rel + ray_dir * (PACK_SPREAD * bump)
 				if play_rect.has_point(stepped) and stepped.distance_to(ball) >= MIN_GAP \
-						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped)) \
+						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped, ball)) \
 						and _spot_supported(stepped, max_slope):
 					chosen = stepped
 					break
@@ -392,7 +396,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 					var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
 					var ring := 1 + floori(attempt / 4.0)
 					var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
-					if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
+					if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at, ball)):
 						continue
 					if pass_idx == 0 and not _spot_supported(at, max_slope):
 						continue
@@ -801,7 +805,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				continue
 			if not _forward_homes.is_empty():
 				spot = home_spots.get(i, Vector2.INF)
-			if spot == Vector2.INF or not _park_safe(spot) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
+			if spot == Vector2.INF or not _park_safe(spot, ball) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
@@ -1438,7 +1442,7 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 		var along := heading if heading != Vector2.ZERO else (ahead[k] - ball).normalized()
 		var side := Vector2(-along.y, along.x) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var spot: Vector2 = ahead[k] + side * _rng.randf_range(LINE_SIDE.x, LINE_SIDE.y)
-		if play_rect.has_point(spot) and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot):
+		if play_rect.has_point(spot) and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot, ball):
 			return spot
 	return Vector2.INF
 
@@ -1457,7 +1461,7 @@ func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball
 		var probe: Vector2 = at + offset + side * shift
 		probe.x = clampf(probe.x, play_rect.position.x, play_rect.end.x)
 		probe.y = clampf(probe.y, play_rect.position.y, play_rect.end.y)
-		if probe.distance_to(ball) < MIN_GAP or not _pack_gap(probe, assigned) or (_park_map != null and not _park_safe(probe)):
+		if probe.distance_to(ball) < MIN_GAP or not _pack_gap(probe, assigned) or (_park_map != null and not _park_safe(probe, ball)):
 			continue
 		if not _spot_supported(probe, MAX_OVERLOOK_SLOPE_M):
 			continue
@@ -1548,7 +1552,7 @@ func _pack_gap(spot: Vector2, assigned: Array[Vector2]) -> bool:
 
 func _home_point_safe(site: Dictionary, spot: Vector2, ball: Vector2, assigned: Array[Vector2]) -> bool:
 	return play_rect.has_point(spot) and _park_map.footprint_contains(site, spot) and _ahead(spot, ball) \
-		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot) and _pack_gap(spot, assigned)
+		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot, ball) and _pack_gap(spot, assigned)
 
 
 func _home_spot(home: Dictionary, ball: Vector2, preferred := Vector2.ZERO, assigned: Array[Vector2] = []) -> Vector2:
@@ -1594,12 +1598,33 @@ func _yard_spot(ball: Vector2) -> Vector2:
 	_forward_homes = []
 	for _i in TRIES * 4:
 		var spot: Vector2 = _park_map.beacon + Vector2.RIGHT.rotated(_rng.randf_range(-PI, PI)) * _rng.randf_range(far.x, far.y)
-		if spot.distance_to(ball) >= MIN_GAP + PACK_SPREAD and _park_safe(spot):
+		if spot.distance_to(ball) >= MIN_GAP + PACK_SPREAD and _park_safe(spot, ball):
 			return spot
 	return Vector2.INF
 
 
-func _park_safe(spot: Vector2) -> bool:
+# A machine walks towards the ball. From the top of a wall it would step over the edge and drop past the player's head.
+func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
+	if terrain == null or float(terrain.height(spot.x, spot.y)) - float(terrain.height(ball.x, ball.y)) <= FALL_MOST_M:
+		return false
+	var sky := float(_park_map.sky_below())
+	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)
+	var before := INF
+	var last := INF
+	for i in steps + 1:
+		var on_way := spot.lerp(ball, float(i) / steps)
+		var h := float(terrain.height(on_way.x, on_way.y))
+		# Machines stop at the edge of the sky.
+		if h < sky:
+			return false
+		if before < INF and before - h > FALL_MOST_M:
+			return true
+		before = last
+		last = h
+	return false
+
+
+func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
 	for line in _corridors.pilot_lines():
@@ -1607,7 +1632,7 @@ func _park_safe(spot: Vector2) -> bool:
 			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
 			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
 				return false
-	return true
+	return not _over_a_wall(spot, ball)
 
 
 func scale(key: String) -> float:
@@ -1739,8 +1764,8 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
 			return by_line
-	# A ball that looks at the free side has nowhere ahead for a group: it comes from another side then.
-	for i in TRIES * (2 if ahead and beacon_crowd.has("free") else 1):
+	# A ball that looks at the free side or at a wall has nowhere ahead for a group: it comes from another side then.
+	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
 			ahead = false
 		var angle: float
@@ -1754,6 +1779,6 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var spot := ball + heading.rotated(angle) * dist
 		spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
 		spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
-		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot)):
+		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot, ball)):
 			return spot
 	return Vector2.INF
