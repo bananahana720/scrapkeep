@@ -187,6 +187,7 @@ var _counted := 0
 var _dawdled := 0.0
 var _prop_owed := -1.0
 var _slam_spent := false
+var _creaked := false
 var _owed := {}
 var _since_said := INF
 var _said := {}
@@ -500,6 +501,9 @@ func step(warden, delta: float) -> void:
 	_send_crew_home()
 	_hold_window(warden, delta)
 	_show_height(warden)
+	if rig.in_last_seconds() and not _creaked:
+		_tell(warden, OreFall.CREAK, warden.strike_point_at())
+	_creaked = rig.in_last_seconds()
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
 	if out != null and out.stage != CageOut.Stage.HOME:

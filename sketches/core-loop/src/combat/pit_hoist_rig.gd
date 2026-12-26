@@ -5,6 +5,7 @@ extends Node3D
 
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Spill := preload("res://src/combat/pit_spill.gd")
@@ -169,6 +170,20 @@ const WAYS_A_STEP := 6
 const JOLT := 0.45
 const JOLT_SECONDS := 0.45
 const PIECE_SECONDS := 2.4
+# A timber breaks into so many logs, which tumble: whole it would stand in the ground like a post while it sinks.
+const LOGS := 4
+# In the last seconds that he lies open his rope strains: he jerks up this far, so often in a second, and his bars lose their
+# colour in the same beat.
+const LAST_SECONDS := 2.0
+const STRAIN_UP := 0.4
+const STRAIN_HZ := 2.5
+const STRAIN_PALES := 0.8
+# What hangs round the lens is not drawn nearer to it than this, while it is within so far of his cage's middle, and
+# this much further out not at all. His bars reach this far down.
+const LENS_CLEARS := 9.0
+const LENS_IN := 4.6
+const LENS_BY := 2.0
+const LENS_DOWN := 9.5
 # A ball that loses this much of its speed in one step has run into something hard. Nothing it does by itself comes near it.
 const KNOCK := 6.0
 # He hangs this far under the floor of his cage, the top of his head measured, and his lamp stands this far over that.
@@ -248,6 +263,10 @@ var _clear: Array[float] = []
 var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
+var _log: Mesh
+var _cage_paints: Array[StandardMaterial3D] = []
+var _lens_cleared := 0.0
+var _last := 0.0
 # How near each way is blocked, INF for a free one. Looked at a few in a step.
 var _ways: Array[float] = []
 var _jolted := INF
@@ -820,8 +839,45 @@ func _step_cage_out(delta: float) -> void:
 	if is_instance_valid(_roof):
 		_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
 	if _yard != null:
-		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0, _hoist.is_open() or _hoist.coming())
+		_last = _last + delta if _hoist.is_open() and _hoist.open_left <= LAST_SECONDS else 0.0
+		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0, _hoist.is_open() or _hoist.coming(), STRAIN_PALES * strain())
 		_harness.step(delta)
+
+
+# His time is nearly up: he goes back up in LAST_SECONDS or less.
+func in_last_seconds() -> bool:
+	return _last > 0.0
+
+
+# How hard his rope pulls at him now, 0 to 1 and back in every beat.
+func strain() -> float:
+	return 0.5 - 0.5 * cos(TAU * STRAIN_HZ * _last)
+
+
+func _strained_up() -> float:
+	return 0.0 if MotionPrefs.reduced_motion else STRAIN_UP * strain()
+
+
+# With the lens in his cage the bars round it are not drawn. Those far ahead of it stay.
+func clear_lens(eye: Vector3) -> void:
+	var local := cage.global_transform.affine_inverse() * eye
+	var inside := 1.0 - smoothstep(LENS_IN, LENS_IN + LENS_BY, Vector2(local.x, local.z).length())
+	inside *= smoothstep(-LENS_DOWN - LENS_BY, -LENS_DOWN, local.y) * (1.0 - smoothstep(Hoist.LEVEL + Look.CAGE_PITCH, Hoist.LEVEL + Look.CAGE_PITCH + LENS_BY, local.y))
+	if inside == _lens_cleared:
+		return
+	_lens_cleared = inside
+	for paint in cage_paints():
+		Look.clear_at_lens(paint, LENS_CLEARS * inside)
+
+
+# All that his cage and his bars are painted with.
+func cage_paints() -> Array[StandardMaterial3D]:
+	var all := _cage_paints.duplicate()
+	if is_instance_valid(_roof):
+		all.append(_roof.material_override)
+	if _yard != null:
+		all.append(_yard.hive().material_override)
+	return all
 
 
 # Whether the cage is painted as the thing to strike now.
@@ -1015,11 +1071,14 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.dark_iron()), Vector3.DOWN * 0.2))
+	var floor_plate := Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.dark_iron()), Vector3.DOWN * 0.2)
+	cage.add_child(floor_plate)
 	_frame = Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron()))
 	cage.add_child(_frame)
 	_roof = Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.worn_steel()), Vector3.UP * Hoist.LEVEL)
 	cage.add_child(_roof)
+	_cage_paints.assign([floor_plate.material_override, _frame.material_override])
+	_log = Look.drum(PROP_RADIUS, Hoist.HUNG / LOGS - 0.3, 8)
 	# The long props span the resting camera arm as they swing past the ball.
 	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:
@@ -1145,7 +1204,7 @@ func rider_shift() -> Vector3:
 	if _yard == null or _hoist.phase >= Hoist.Phase.PROP:
 		return Vector3.ZERO
 	var aside := _yard.out.sway()
-	var shift := Vector3(aside.x, _yard.out.lift() + _dip(), aside.y)
+	var shift := Vector3(aside.x, _yard.out.lift() + _dip() + _strained_up(), aside.y)
 	var off := (_last_ball - global_position).slide(Vector3.UP).length() if _last_ball.is_finite() else 0.0
 	return shift.limit_length(lerpf(BOUND_SWING, maxf(BOUND_SWING, shift.length()), smoothstep(FREE_SWING.x, FREE_SWING.y, off)))
 
@@ -1155,7 +1214,7 @@ func rider_top() -> Vector3:
 
 
 func pose() -> void:
-	var home := _answer.cage_shake() + Vector3.UP * (_hoist.ride() + _dip()) + cast
+	var home := _answer.cage_shake() + Vector3.UP * (_hoist.ride() + _dip() + _strained_up()) + cast
 	cage.transform = _yard.cage_place(home).scaled_local(Vector3(_yard.wide(), 1.0, _yard.wide())) if _is_out() else Transform3D(Basis.IDENTITY, home)
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
@@ -1619,9 +1678,13 @@ func _throw_prop(k: int) -> void:
 	if prop == null or not is_instance_valid(prop):
 		return
 	props[k] = null
-	prop.reparent(self)
 	var away := _aside(prop, k)
-	_let_fly(prop, _last_velocity * 0.6 + away * 13.0 + Vector3.UP * 9.0, away.cross(Vector3.UP) * -4.0)
+	for j in LOGS:
+		var bit := Look.view(_log, prop.material_override)
+		add_child(bit)
+		bit.global_transform = prop.global_transform * Transform3D(Basis.IDENTITY, Vector3.DOWN * Hoist.HUNG * (j + 0.5) / LOGS)
+		_let_fly(bit, _last_velocity * 0.6 + away * (13.0 + 2.0 * (j % 2)) + Vector3.UP * (9.0 - j), away.cross(Vector3.UP) * -(4.0 + j))
+	prop.queue_free()
 
 
 # Off to the nearer side of the picture and a little into it, so that nothing thrown crosses the middle of it.
@@ -1712,6 +1775,10 @@ func shatter_rock(rock: Node3D) -> void:
 		_let_fly(bit, away * 7.0 + Vector3.UP * 8.0, away * 3.0)
 
 
+func loose_pieces() -> Array:
+	return _pieces.map(func(piece: Dictionary): return piece["node"]).filter(func(node) -> bool: return is_instance_valid(node))
+
+
 # How many loose pieces are in the air or on their way down now.
 func pieces_flying() -> int:
 	return _pieces.size()
@@ -1782,6 +1849,8 @@ func _physics_process(delta: float) -> void:
 	if _beaten:
 		_open_shaft()
 	var lens := get_viewport().get_camera_3d()
+	if lens != null and cage.visible:
+		clear_lens(lens.global_position)
 	if lens != null and _last_ball.is_finite():
 		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
