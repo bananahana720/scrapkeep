@@ -42,6 +42,7 @@ const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
 const ParkLead := preload("res://src/world/park_lead.gd")
+const Twists := preload("res://src/world/twists/twists.gd")
 const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -340,6 +341,8 @@ func setup(ctx_ref, staged := false) -> void:
 	park_lead = ParkLead.new()
 	ctx.root.add_child(park_lead)
 	park_lead.setup(ctx)
+	if Twists.wanted():
+		Twists.of(ctx)
 
 
 func _setup_gorge() -> void:

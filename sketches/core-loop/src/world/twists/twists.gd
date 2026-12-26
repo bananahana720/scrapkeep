@@ -1,0 +1,116 @@
+extends Node3D
+# Things that tempt the ball into a worse spot in the middle of a park. Each is self-contained and starts from call_up(),
+# which lays it on open ground in front of the ball. In a normal run none appears unless the game was started with FLAG:
+# then both stand beside the scrap trail of every park.
+
+const AppShell := preload("res://src/core/app_shell.gd")
+const ShortFuse := preload("res://src/world/twists/short_fuse.gd")
+const WalkingShots := preload("res://src/world/twists/walking_shots.gd")
+const OpenGround := preload("res://src/world/twists/open_ground.gd")
+const FLAG := "--twists"
+const NODE := "Twists"
+# How far along the scrap trail each stands in a run started with FLAG.
+const ALONG_M := {"short_fuse": 170.0, "walking_shots": 420.0}
+const ALONG_STEP_M := 30.0
+const ALONG_TRIES := 12
+
+var ctx
+var fuse: ShortFuse
+var shots: WalkingShots
+# Seconds until each is tried again, for those that still have no place.
+var _later := {}
+
+
+static func wanted() -> bool:
+	return AppShell.has_flag(FLAG)
+
+
+# The one owner in this game, made when somebody first asks for it.
+static func of(ctx_ref) -> Node3D:
+	var there: Node3D = ctx_ref.root.get_node_or_null(NODE)
+	if there == null:
+		there = (load("res://src/world/twists/twists.gd") as GDScript).new()
+		there.name = NODE
+		ctx_ref.root.add_child(there)
+		there.setup(ctx_ref)
+	return there
+
+
+func setup(ctx_ref) -> void:
+	ctx = ctx_ref
+	fuse = ShortFuse.new()
+	shots = WalkingShots.new()
+	for twist: Node3D in [fuse, shots]:
+		add_child(twist)
+		twist.setup(ctx)
+	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
+	ctx.events.warden_engaged.connect(func(_stage: int): clear())
+	ctx.events.player_died.connect(clear)
+	set_physics_process(wanted())
+	if wanted():
+		ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): _lay_out.call_deferred())
+
+
+func clear() -> void:
+	fuse.clear()
+	shots.clear()
+
+
+func open() -> bool:
+	return ctx.flow.in_stage() and ctx.run.alive() and not ctx.flow.big_fight_on()
+
+
+# Lays the twist in front of the ball. Returns why not, or "" when it stands.
+func call_up(id: String) -> String:
+	if not open():
+		return "only while rolling through a park, outside a Warden's fight"
+	var twist = _of(id)
+	if twist == null:
+		return "no twist '%s'" % id
+	var way: Vector3 = ctx.player.planar_velocity()
+	if way.length() < 4.0:
+		way = ctx.player.held_heading()
+	var found := OpenGround.ahead(self, ctx.terrain, ctx.player.shown_position(), way, twist.NEED)
+	return "" if _lay(twist, found) else "no open ground here, roll on and try again"
+
+
+func _of(id: String):
+	return {"short_fuse": fuse, "walking_shots": shots}.get(id)
+
+
+func _lay(twist, way: Array[Dictionary]) -> bool:
+	if way.is_empty():
+		return false
+	twist.lay(way)
+	return true
+
+
+# In a run started with FLAG. A park with a scrap trail has both beside it from the start; in one without, each comes up
+# far in front of the ball once it has rolled for a while.
+func _lay_out() -> void:
+	clear()
+	_later.clear()
+	var trail: Dictionary = ctx.terrain.scrap_trail(ctx.flow.stage())
+	for id: String in ALONG_M:
+		if trail.is_empty() or not _lay_along(id, trail["points"]):
+			_later[id] = float(ALONG_M[id]) / 14.0
+
+
+func _lay_along(id: String, points: PackedVector2Array) -> bool:
+	for i in ALONG_TRIES:
+		var here := OpenGround.along(points, ALONG_M[id] + i * ALONG_STEP_M)
+		if here.is_empty():
+			return false
+		var way := Vector3(here.way.x, 0.0, here.way.y)
+		if _lay(_of(id), OpenGround.ahead(self, ctx.terrain, Vector3(here.at.x, 0.0, here.at.y), way, _of(id).NEED)):
+			return true
+	return false
+
+
+func _physics_process(delta: float) -> void:
+	for id: String in _later.keys():
+		_later[id] -= delta
+		if _later[id] <= 0.0:
+			_later[id] = 1.0
+			if call_up(id) == "":
+				_later.erase(id)
