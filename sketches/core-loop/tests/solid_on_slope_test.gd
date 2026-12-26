@@ -46,6 +46,7 @@ func _run() -> void:
 	seed(5)
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await process_frame

@@ -17,8 +17,8 @@ extends SceneTree
 # - A slam does not open it, and a plain cache still opens for an ordinary ram.
 # - The Sinkhole's cache has rock behind it, so it is not open at both ends: its front gives way to a plain roll at
 #   every speed, and the part stays sealed in.
-# PLANT --plant-any-speed -> the row's rule is gone, and a plain roll takes the part.
-# PLANT --plant-kick-counts -> a kick off a wall counts like a boost.
+# PLANT --plant-any-speed -> [a plain roll goes through and leaves the part]: the row's rule is gone, and a plain roll takes the part.
+# PLANT --plant-kick-counts -> [a kick off a wall does not count while the sign asks]: a kick off a wall counts like a boost.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

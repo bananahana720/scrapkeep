@@ -47,6 +47,7 @@ func _initialize() -> void:
 		_plant(CLAW, "ctx.player.ram_passing(enemy)", "pass")
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_t = T.new("tarn_tow_ball_test")
 	_run()

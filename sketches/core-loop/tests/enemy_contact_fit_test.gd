@@ -146,7 +146,8 @@ func _warden(row: Dictionary) -> void:
 
 # The ball comes from 16 sides at every half metre of his height. Where it stops at his drawing his solid is at most LIMIT
 # away, and where it stops at his solid his drawing is at most BLOW_LIMIT away.
-# PLANT --plant-fat-warden -> [is drawn where he is solid], --plant-still-drones -> [drones give way]
+# PLANT --plant-fat-warden -> [is drawn where he is solid]: his solid is fatter than he is
+# PLANT --plant-still-drones -> [drones give way]: the drones stand still
 func _both_ways(row: Dictionary, warden: Node3D) -> void:
 	if T.plant_active("--plant-fat-warden"):
 		var fat := BoxShape3D.new()

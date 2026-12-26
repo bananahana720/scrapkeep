@@ -329,7 +329,7 @@ func _drawn_edge(lake: StillLake) -> void:
 
 
 # On a gentle bank the wet ground ends in bays as well. A wall stays dry.
-# PLANT: WASH_M 0.0 in still_lake_edge.gd -> [the wet ground on a gentle bank has bays of two metres and more].
+# Seen red by hand: WASH_M 0.0 in still_lake_edge.gd (no bays of two metres and more).
 func _wet_ground(box: Rect2) -> void:
 	var gentle := func(at: Vector2) -> float: return level + clampf((SHORE.position.y - at.y) * GENTLE, -0.1, 3.0) if SHORE.grow(60.0).has_point(at) else level + 3.0
 	var out := {}

@@ -9,7 +9,7 @@ extends SceneTree
 # A kick off the same walls in the air keeps the same rule.
 # Looking a little beside straight away sends the ball nearly the same way.
 # PLANT --plant-usual-place -> [park_dam: the ball has room wherever it hangs]: the ball hangs at the usual distance, whatever is there.
-# PLANT --plant-low-jump -> red: a jump or a kick straight away from a face that slopes back goes down along it.
+# PLANT --plant-low-jump -> [no jump goes lower than the look], [no kick goes lower than the look]: a jump or a kick straight away from a face that slopes back goes down along it.
 
 const Augments := preload("res://src/movement/augments.gd")
 const Game := preload("res://src/game.gd")

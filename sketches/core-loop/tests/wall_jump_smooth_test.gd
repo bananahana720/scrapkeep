@@ -4,8 +4,8 @@ extends SceneTree
 # A hair's breadth of look or slope never throws the ball another way off a wall, from a hold, in a kick or from a line's
 # anchor. More than 30 degrees off straight away or straight at the wall every launch goes where it always went.
 # A throw off an anchor above the ball never goes down. Off an anchor below it goes where it always went.
-# PLANT --plant-dive -> red: the throw pushes the ball straight away from an anchor above it.
-# PLANT --plant-step -> red: the look along the face counts in full from 6 degrees on.
+# PLANT --plant-dive -> [no throw off an anchor above the ball goes down]: the throw pushes the ball straight away from an anchor above it.
+# PLANT --plant-step -> [one degree of look turns a jump off a wall only a little]: the look along the face counts in full from 6 degrees on.
 
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")

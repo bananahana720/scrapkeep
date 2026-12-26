@@ -2,7 +2,7 @@ extends "res://tools/look_walk.gd"
 
 # Draws each rail and cable of a park as the player's lens has it two seconds before the hop at 30 m/s (rail_views.json:
 # lens position and turn in radians, field of view, ball).
-#   godot --path . --script res://tools/rail_views.gd -- --out=<folder> --stage=1..6 --pilot=runner_gunner --size=1920x1080
+#   godot --path . --script res://tools/rail_views.gd -- --table=park --out=<folder> --stage=1..6 --pilot=runner_gunner --size=1920x1080
 
 const VIEWS := "res://tools/rail_views.json"
 # The park settles in a small picture, which costs less.
