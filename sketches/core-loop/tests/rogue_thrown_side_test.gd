@@ -5,14 +5,23 @@ extends "res://tests/rogue_locked_test.gd"
 # the ball does not meet it a second time. At 60, 90 and 120 Hz: every kind is clipped off its middle on both sides, turned
 # four ways, on open ground. In the Sinkhole a skip is clipped where rock stands a few metres beside it.
 # PLANT --plant-other-side -> [60 Hz, rogue_skip: clipped off its middle it flies to its own side]
+# PLANT --plant-feet-catch -> [90 Hz, rogue_crane: clipped off its middle the ball never rolls through it]
+# PLANT --plant-solid-at-once -> [90 Hz, rogue_crane: that acts freely is hit once]
 
 const CLIPPED_MPS := 27.0
 const TURNS := [0.0, 90.0, 180.0, 270.0]
 const OFF_M := [-3.5, -1.5, 1.5, 3.5]
 const RUN_UP := 7.0
 const WATCH_S := 1.3
-# As soon as the throw is over the crane leaps away, and in the air it lets the ball pass without a blow.
+# As soon as the throw is over the crane may leap away, and in the air it lets the ball pass without a blow.
 const CRANE_HELD_S := 0.45
+# At this pace and from there a crane that is free was hit twice: its throw was over with the ball still beside it.
+const CRANE_CLIPPED_MPS := 20.0
+const CRANE_CLIPPED := Vector2(1.5, 90.0)
+const PLANTS := {
+	"--plant-feet-catch": ["	_fly_aside(delta)\n", "	_slide_body()\n"],
+	"--plant-solid-at-once": ["	if not _ball_passes():\n", "	if true:\n"],
+}
 const SINKHOLE := "park_sinkhole"
 const ParkDefs := preload("res://src/core/park_defs.gd")
 # Where the ball and the skip stood when it was thrown across the ball's line.
@@ -24,6 +33,12 @@ var stage := 1
 
 func _initialize() -> void:
 	t = T.new("rogue_thrown_side_test")
+	for plant: String in PLANTS:
+		if T.plant_active(plant):
+			var script: GDScript = load("res://src/combat/rogue.gd")
+			assert(script.source_code.contains(PLANTS[plant][0]), "the planted line is gone")
+			script.source_code = script.source_code.replace(PLANTS[plant][0], PLANTS[plant][1])
+			script.reload()
 	super._initialize()
 
 
@@ -56,14 +71,17 @@ func _goes_home(hz: int, kind: String) -> void:
 			if way.hits > 1:
 				twice.append("%.1f m off, turned %d: %d" % [off, turn, way.hits])
 	t.check(says + "clipped off its middle it flies to its own side", met >= 12 and across.is_empty(), "%d met; across: %s" % [met, ", ".join(across)])
-	# The crane is too wide to be out of the way at once where the ground holds its feet. It is only printed.
-	if kind == "rogue_crane":
-		print("%sthe ball dips into it: %s" % [says, ", ".join(through)])
-	else:
-		t.check(says + "clipped off its middle the ball never rolls through it", through.is_empty(), ", ".join(through))
+	t.check(says + "clipped off its middle the ball never rolls through it", through.is_empty(), ", ".join(through))
 	t.check(says + "clipped off its middle it is hit once", twice.is_empty(), ", ".join(twice))
 	rogue.queue_free()
 	game.world.rogue = null
+	if kind == "rogue_crane":
+		await _enter()
+		rogue = await _sent_home(kind)
+		var free := await _clip(rogue, OPEN_GROUND + Vector2(0.0, -RUN_UP), OPEN_GROUND + Vector2(CRANE_CLIPPED.x, 0.0), Vector3.BACK, CRANE_CLIPPED.y, INF)
+		t.eq(says + "that acts freely is hit once", free.hits, 1)
+		rogue.queue_free()
+		game.world.rogue = null
 	if kind != "rogue_skip":
 		return
 	stage = range(1, ParkDefs.PARKS.size() + 1).filter(func(n): return ParkDefs.of(n).map == SINKHOLE)[0]
@@ -103,14 +121,14 @@ func _sent_home(kind: String) -> Node3D:
 
 # How often the ball hits the machine on one pass, and how far aside of the ball's line it ends, to the side it stood on
 # or with a minus across it.
-func _clip(rogue: Node3D, from: Vector2, at: Vector2, way: Vector3, turn: float) -> Dictionary:
+func _clip(rogue: Node3D, from: Vector2, at: Vector2, way: Vector3, turn: float, held_s := CRANE_HELD_S) -> Dictionary:
 	# Held still, or it would step aside or leap away before the ball is there. So it flies one tick later than in play.
 	rogue.set_physics_process(false)
 	rogue.velocity = Vector3.ZERO
 	rogue.end_throw()
 	rogue.global_position = game.ctx.terrain.drop_point(at.x, at.y, rogue.half_height + 0.1)
 	rogue.rotation.y = deg_to_rad(turn)
-	game.player.reset_to(game.ctx.terrain.drop_point(from.x, from.y, Tuning.RADIUS + 0.05), way * CLIPPED_MPS)
+	game.player.reset_to(game.ctx.terrain.drop_point(from.x, from.y, Tuning.RADIUS + 0.05), way * (CLIPPED_MPS if held_s == CRANE_HELD_S else CRANE_CLIPPED_MPS))
 	game.camera.snap(way)
 	game.player.exceptions.release(rogue)
 	var side := way.cross(Vector3.UP)
@@ -126,7 +144,7 @@ func _clip(rogue: Node3D, from: Vector2, at: Vector2, way: Vector3, turn: float)
 		await physics_frame
 		nearest = minf(nearest, Footprint.gap(rogue, game.player.ball_position()) - Tuning.RADIUS)
 		flies += int(deflected > 0)
-		if rogue.kind == "rogue_crane" and flies > CRANE_HELD_S * Engine.physics_ticks_per_second:
+		if rogue.kind == "rogue_crane" and flies > held_s * Engine.physics_ticks_per_second:
 			rogue.set_physics_process(false)
 		if deflected > 0 and rogue.is_flung():
 			aside = (rogue.global_position - began).dot(side)
