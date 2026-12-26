@@ -242,6 +242,8 @@ func _set_up(scenario: Dictionary) -> void:
 	for id in scenario["parts"]:
 		run.add_part(id, "balance_sim")
 	build.recompute()
+	# Without a pickup the gun would keep the shot of the build before.
+	_game.ctx.spawner.register_part("", [])
 	seed(LUCK_SEED + int(scenario.get("luck", 0)))
 	build.loot_rng.seed = LUCK_SEED + int(scenario.get("luck", 0))
 	_game.ctx.rng.seed = LUCK_SEED + int(scenario.get("luck", 0))
@@ -278,6 +280,7 @@ func _clear_up() -> void:
 		target.free()
 	_targets.clear()
 	_late.clear()
+	_game.ctx.build.field.clear()
 	combat.bolts.clear()
 	combat.effects.clear()
 
