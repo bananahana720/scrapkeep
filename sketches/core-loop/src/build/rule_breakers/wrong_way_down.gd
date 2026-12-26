@@ -44,8 +44,9 @@ func _ready() -> void:
 		arrow.basis = Basis(Vector3.UP.cross(out), -out, Vector3.UP)
 
 
-func _exit_tree() -> void:
+func forget() -> void:
 	_let_go()
+	_rest = 0.0
 
 
 func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:

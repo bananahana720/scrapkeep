@@ -12,8 +12,7 @@ const FALL := 30.0
 const LOST_M := 40.0
 const SHARDS := 34
 const BALL_M := 1.0
-# How clear it goes while it stands between the eye and the ball, and how much further off it must be to go solid again.
-const SEE_THROUGH := 0.8
+# While it stands between the eye and the ball only its hoops are drawn. So much further off it goes solid again.
 const CLEAR_MORE_M := 0.6
 
 var worth := 0
@@ -28,6 +27,7 @@ var _last_ground := Vector3.ZERO
 var _rock: Node3D
 var _band: MeshInstance3D
 var _band_mat: StandardMaterial3D
+var _hoops: Node3D
 var _clear := false
 
 
@@ -61,6 +61,21 @@ func _ready() -> void:
 	band.outer_radius = 1.0
 	band.inner_radius = 0.9
 	_band = piece(self, band, _band_mat)
+	_hoops = Node3D.new()
+	_hoops.visible = false
+	add_child(_hoops)
+	var hoop := TorusMesh.new()
+	hoop.outer_radius = 1.0
+	hoop.inner_radius = 0.96
+	for turn in [Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3(0, 0, PI / 2)]:
+		piece(_hoops, hoop, _band_mat).rotation = turn
+
+
+func forget() -> void:
+	worth = 0
+	speed = Vector3.ZERO
+	visible = false
+	_struck.clear()
 
 
 func _exit_tree() -> void:
@@ -68,6 +83,7 @@ func _exit_tree() -> void:
 		ctx.build.scrap_taker = Callable()
 	if worth > 0 and live():
 		_pay(worth)
+	super()
 
 
 func radius() -> float:
@@ -207,7 +223,7 @@ func _bowl() -> void:
 		var side: Vector3 = enemy.global_position - global_position
 		side.y = 0.0
 		if throwable(enemy, 99.0):
-			enemy.knock(flat.normalized() + side.normalized() * 0.6 + Vector3.UP * 0.35, flat.length() * 0.8 * float(enemy.weight))
+			enemy.knock(flat.normalized() + side.normalized() * 0.6 + Vector3.UP * 0.35, shove(enemy, flat.length() * 0.8))
 		_own_blow = true
 		ctx.build.item_hit(enemy, p("blow") + p("blow_per_speed") * flat.length() * _radius, "", item.id)
 		_own_blow = false
@@ -219,6 +235,7 @@ func _look(_delta: float) -> void:
 	_rock.scale = Vector3.ONE
 	_rock.basis = _rock.basis.orthonormalized().scaled(Vector3.ONE * _radius)
 	var left := clampf(1.0 - _idle / p("idle_seconds"), 0.0, 1.0)
+	_hoops.basis = _rock.basis
 	_band.position = Vector3(0.0, _floor(global_position) - global_position.y + 0.12, 0.0)
 	_band.scale = Vector3(1.0, 1.0, 1.0) * _radius * lerpf(1.0, 1.9, left)
 	var eye: Vector3 = ctx.camera.global_position
@@ -226,8 +243,8 @@ func _look(_delta: float) -> void:
 	var clear := near.distance_to(global_position) < _radius * 1.1 + (CLEAR_MORE_M if _clear else 0.0)
 	if clear != _clear:
 		_clear = clear
-		for part in _rock.get_children():
-			part.transparency = SEE_THROUGH if clear else 0.0
+		_rock.visible = not clear
+		_hoops.visible = clear
 	# The last three seconds blink slowly, twice a second at most.
 	_band_mat.albedo_color.a = 0.8 if left > 0.3 or fposmod(_idle, 0.6) < 0.4 else 0.25
 

@@ -50,6 +50,7 @@ func _run() -> void:
 		_t.eq("%s: its parts are gone" % one.title, _game.run.parts, parts)
 		_t.eq("%s: no hook is left in the scrap" % one.title, _game.build.scrap_taker.is_valid(), false)
 	_t.eq("a run with a prototype in it saves nothing", [_game.flow.store, _game.ctx.profile.can_save], [null, false])
+	_t.check("asked for by the test ground later on, it becomes the test ground's", SandboxRoom.hook(_game, true) == _room and _room.on_yard, "")
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())

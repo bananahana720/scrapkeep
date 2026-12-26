@@ -2,7 +2,7 @@ extends CanvasLayer
 
 # The test room for prototypes. On the flat test ground: --yard=sandbox. In any stage of an ordinary run: --dev, then F9.
 # F7 next (Shift: the one before), F2 on and off to compare old with new, F5 fresh machines, F11 make it happen, F9 hide the card.
-# --proto=<number> starts with that one. Editor builds only: a release neither packs nor loads this. A prototype joins by putting one file into src/dev/sandbox/.
+# --proto=<number> starts with that one. Editor builds only: a release leaves the entries out and never opens the room. A prototype joins by putting one file into src/dev/sandbox/.
 
 const Entry := preload("res://src/dev/sandbox_entry.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -22,6 +22,7 @@ const DROP_M := 2.4
 const AHEAD_M := 30.0
 const CARD_W := 430.0
 const KEYS := "F7 next    F2 on / off    F5 machines    F9 hide"
+const NOT_SAVED := "This run is not saved."
 
 var game
 # True on the flat test ground, false in an ordinary stage.
@@ -47,12 +48,15 @@ static func hook(game_ref, yard := false) -> Node:
 		return null
 	var there: Node = game_ref.get_node_or_null(NODE)
 	if there != null:
+		if yard:
+			there.take_yard()
 		return there
 	var room = load("res://src/dev/sandbox_room.gd").new()
 	room.name = NODE
 	room.game = game_ref
-	room.on_yard = yard
 	game_ref.add_child(room)
+	if yard:
+		room.take_yard()
 	return room
 
 
@@ -80,7 +84,14 @@ func _ready() -> void:
 	game.add_child(stand)
 	_build_card()
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _on_stage.call_deferred())
-	_card.visible = on_yard
+	_card.visible = false
+
+
+# From here on the room is the test ground's. Marked at once: the start of a run already writes the profile.
+func take_yard() -> void:
+	on_yard = true
+	_card.visible = true
+	_mark_run()
 
 
 func _exit_tree() -> void:
@@ -185,6 +196,7 @@ func poke() -> void:
 
 
 # A run with a prototype in it is no ordinary run: it writes neither the saved run nor the profile.
+# The scrapbook and the finds have writers of their own: give the game its own save folder to keep those apart too.
 func _mark_run() -> void:
 	if _marked:
 		return
@@ -214,10 +226,14 @@ func _input(event: InputEvent) -> void:
 		return
 	match event.physical_keycode:
 		KEY_F9:
+			if at < 0 and not ready_to_play():
+				return
 			_card.visible = not _card.visible
 			if _card.visible and at < 0:
 				turn_to(0)
 		KEY_F7:
+			if not ready_to_play():
+				return
 			_card.visible = true
 			turn_to(at + (-1 if event.shift_pressed else 1))
 		KEY_F2:
@@ -246,7 +262,7 @@ func _show() -> void:
 	# The mark beside the word: a full square is on, an empty one is off.
 	_state.text = "■  on" if on else "□  off"
 	_state.add_theme_color_override("font_color", Palette.ARC if on else Palette.SAND)
-	_keys.text = KEYS + ("    F11 %s" % one.poke_name if one.poke_name != "" else "")
+	_keys.text = KEYS + ("    F11 %s" % one.poke_name if one.poke_name != "" else "") + "\n" + NOT_SAVED
 
 
 func _build_card() -> void:

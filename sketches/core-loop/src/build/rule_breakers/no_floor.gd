@@ -6,10 +6,12 @@ extends "res://src/build/rule_breakers/effect.gd"
 
 # How fast a thrown machine comes down again, in m/s each second: more than the ball does.
 const MACHINE_FALL := 26.0
+const STANDS := 2.0
 
 var throws := 0
 var _window := 0.0
 var _flat := Vector3.ZERO
+var _jumping := false
 var _rolling := 0.0
 var _slam_was := false
 var _up: Array[Node3D] = []
@@ -30,8 +32,12 @@ func _ready() -> void:
 	_hoop.top_level = true
 
 
-func _exit_tree() -> void:
+func forget() -> void:
 	_drop_all()
+	throws = 0
+	_window = 0.0
+	_jumping = false
+	_flat = Vector3.ZERO
 
 
 func in_air() -> Array[Node3D]:
@@ -53,7 +59,8 @@ func _on_jumped(air: bool) -> void:
 	if air or _window <= 0.0 or not live():
 		return
 	_window = 0.0
-	throw_up()
+	# The jump itself only shows in the ball's speed from the next step on.
+	_jumping = true
 
 
 func throw_up() -> void:
@@ -61,10 +68,14 @@ func throw_up() -> void:
 	var up := p("throw_speed") + p("throw_more") * throws
 	throws += 1
 	_rolling = 0.0
-	# The jump has begun already: add what is missing, and give back the speed over the ground the slam had eaten.
+	# Up: what the jump has not given yet. Over the ground: the speed the slam had eaten, the way the ball rolls now,
+	# or the old way if the slam has stopped it.
+	# Never less than it has, and never another way.
 	var now: Vector3 = ctx.player.state.velocity
-	var lost := _flat - Vector3(now.x, 0.0, now.z)
-	var back := lost if lost.dot(_flat) > 0.0 else Vector3.ZERO
+	var rolling := Vector3(now.x, 0.0, now.z)
+	var way := rolling if rolling.length() > STANDS else _flat
+	var back := way.normalized() * maxf(0.0, _flat.length() - rolling.length())
+	_flat = Vector3.ZERO
 	ctx.player.add_velocity(back + Vector3.UP * maxf(0.0, up - now.y))
 	ctx.player.refresh_air()
 	_drop_all()
@@ -90,6 +101,9 @@ func _physics_process(delta: float) -> void:
 	_show_window()
 	if not live():
 		return
+	if _jumping:
+		_jumping = false
+		throw_up()
 	var slamming: bool = ctx.player.kit.slamming
 	if slamming and not _slam_was and not _up.is_empty():
 		_spike()
@@ -97,12 +111,7 @@ func _physics_process(delta: float) -> void:
 	_air -= delta
 	if _air <= 0.0 and not _up.is_empty():
 		_drop_all()
-	for enemy in _spiked.duplicate():
-		if not is_instance_valid(enemy) or enemy.is_dead():
-			_spiked.erase(enemy)
-		elif enemy.is_on_floor():
-			_spiked.erase(enemy)
-			_crash(enemy)
+	_land_spikes()
 	if ctx.player.state.grounded and not slamming and _window <= 0.0:
 		_rolling += delta
 		if _rolling >= p("rest"):
@@ -122,10 +131,17 @@ func _spike() -> void:
 
 
 func _land_spikes() -> void:
-	for enemy in _spiked.duplicate():
-		if is_instance_valid(enemy) and not enemy.is_dead() and enemy.is_on_floor():
-			_spiked.erase(enemy)
-			_crash(enemy)
+	var landed: Array[Node3D] = []
+	var still: Array[Node3D] = []
+	for enemy in _spiked:
+		if is_instance_valid(enemy) and not enemy.is_dead():
+			if enemy.is_on_floor():
+				landed.append(enemy)
+			else:
+				still.append(enemy)
+	_spiked = still
+	for enemy in landed:
+		_crash(enemy)
 
 
 func _crash(enemy: Node3D) -> void:
@@ -138,7 +154,7 @@ func _crash(enemy: Node3D) -> void:
 			continue
 		var away: Vector3 = other.global_position - at
 		away.y = 0.0
-		other.knock(away.normalized() + Vector3.UP * 0.3, p("crash_push") * float(other.weight))
+		other.knock(away.normalized() + Vector3.UP * 0.3, shove(other, p("crash_push")))
 		ctx.build.item_hit(other, p("crash_blow"), "", item.id)
 	ctx.build.item_hit(enemy, p("spike_blow"), "", item.id)
 
