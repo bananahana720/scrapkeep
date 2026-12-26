@@ -123,7 +123,7 @@ const ENTRIES := [
 		"id": "line_cut", "name": "Under the Cutter",
 		"hint": "A spinning blade leaves room beneath its arc.",
 		"clue": "a cutter crossing your line over a gap + a glide under it, or a fresh hook at once",
-		"text": "Throws a spinning cutter that severs your line over a gap. Hook a fresh line within half a second and the swing keeps a kick.",
+		"text": "Throws a spinning cutter at the spot you roll to, or through your line over a gap. Hook a fresh line within half a second and the swing keeps a kick.",
 	},
 	{
 		"id": "deck_winch", "name": "Off the Deck",
@@ -147,7 +147,7 @@ const ENTRIES := [
 		"id": "gap_sling", "name": "Faster Than the Net",
 		"hint": "A net holds what it can hold.",
 		"clue": "a live net across a gap + a crossing at full swing",
-		"text": "A slow crossing catches the net and lifts you. Cross fast enough and you tear straight through.",
+		"text": "The live net shocks a slow ball on its mark, and lifts one that crosses in the air. Cross fast enough and you tear straight through.",
 	},
 	{
 		"id": "cable_cut", "name": "Cut the Line",

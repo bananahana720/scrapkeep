@@ -13,6 +13,8 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WayOut := preload("res://src/combat/way_out.gd")
+const WayRound := preload("res://src/combat/way_round.gd")
 
 
 static func reset_for_tests() -> void:
@@ -59,6 +61,14 @@ const SPENT_S := 0.6
 const HELD_GAP := 0.5
 const HELD_REACH := 6.0
 const LET_OUT_MPS := 12.0
+# Held back this long, or no further than STANDS_M in that time, a machine goes another way.
+const OTHER_SIDE_AFTER_S := 5.0
+const STANDS_M := 1.0
+# It is at a place of its way round when this near, and looks anew when the ball went this far.
+const ROUND_THERE_M := 0.6
+const ROUND_STALE_M := 5.0
+# With no way round found it does not search again for this long.
+const LOOK_AGAIN_S := 10.0
 # So far along the wind-up it stands in that pose.
 const WOUND_UP := 0.25
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
@@ -78,6 +88,20 @@ var keep_near := 9.0
 var keep_far := 24.0
 var attack_range := 22.0
 var warn_seconds := 1.0
+# A warning made longer for a narrow place, and what it was before.
+var _longer_warn := 0.0
+var _own_warn := 0.0
+var _room_mark := 0
+# Seconds since a blow was first held back for want of a way out, with none begun since. Below zero: none was.
+var _held_back := -1.0
+# The sides of the ball it was held back on since its last blow.
+var _held_from: Array[Vector3] = []
+var _way_round: WayRound
+var _stood_at := Vector3.INF
+var _stood_s := 0.0
+var _look_again_s := 0.0
+var _room_s := 0.0
+var _settling := false
 var live_seconds := 1.0
 var rest_seconds := 3.0
 var first_rest := 1.5
@@ -136,6 +160,12 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_work_face = Vector3.INF
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
 	phase = Phase.ROAM
+	_own_warn = 0.0
+	_held_back = -1.0
+	_held_from.clear()
+	_way_round = null
+	_stood_s = 0.0
+	_look_again_s = 0.0
 	warned = 0
 	caught = 0
 	last_warn = 0.0
@@ -457,6 +487,50 @@ func _roam(to_ball: Vector3) -> Vector3:
 	return PackPressure.elbow_room(go, global_position, target, walk_speed, room)
 
 
+# Its way round something solid, or to another side of the ball. Until that is found it goes on as before.
+func _along_way_round(roam: Vector3) -> Vector3:
+	if _way_round == null:
+		return roam
+	if WayRound.flat(_way_round.goal, _ball()) > ROUND_STALE_M or _way_round.failed:
+		_look_again_s = LOOK_AGAIN_S if _way_round.failed else 0.0
+		_way_round = null
+		_held_from.clear()
+		return roam
+	if not _way_round.found:
+		_way_round.look()
+		return roam
+	while not _way_round.points.is_empty() and WayRound.flat(_way_round.points[0], global_position) < ROUND_THERE_M:
+		_way_round.points.pop_front()
+	if _way_round.points.is_empty():
+		_way_round = null
+		return roam
+	return ((_way_round.points[0] - global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * walk_speed
+
+
+# After some seconds in which it got nowhere, or no blow from here left the ball a way out, it goes another way.
+func _notice_standing(delta: float, wanted: Vector3) -> void:
+	_look_again_s -= delta
+	if _look_again_s > 0.0 or walk_speed <= 0.0 or lod_tier != LodTier.NEAR or (_way_round != null and not _way_round.found):
+		_stood_s = 0.0
+		return
+	if _held_back >= OTHER_SIDE_AFTER_S and _way_round == null:
+		_held_back = -1.0
+		_held_from.append((global_position - _ball()) * Vector3(1.0, 0.0, 1.0))
+		_go_round()
+		return
+	if _stood_s == 0.0 or wanted.length() < walk_speed * 0.4 or WayRound.flat(global_position, _stood_at) > STANDS_M:
+		_stood_s = 0.0
+		_stood_at = global_position
+	_stood_s += delta
+	if _stood_s >= OTHER_SIDE_AFTER_S:
+		_go_round()
+
+
+func _go_round() -> void:
+	_stood_s = 0.0
+	_way_round = WayRound.new(self, _ball(), clampf(attack_range * 0.8, keep_near, maxf(keep_near, keep_far)), _held_from)
+
+
 # Zero outside a big fight. One that strikes from close up comes in only while
 # it could be let in.
 func _waiting_room() -> float:
@@ -533,6 +607,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_idle(delta)
 		return
 	_t += delta
+	if _held_back >= 0.0:
+		_held_back += delta
 	var open := recovering()
 	_step_timers(tick_dt if stunned() else delta)
 	var to_ball := _flat_to_ball()
@@ -549,6 +625,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
+				roam = _along_way_round(roam)
+				_notice_standing(delta, roam)
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
 				if _lod_horde_active and lod_tier == LodTier.MID:
@@ -561,7 +639,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 			elif watches:
 				_gait.aim(_facing_yaw(seek))
 			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
-				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
+				if not WayOut.busy() and AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
 					_warn(seek)
 			else:
 				AttackBudget.withdraw(self)
@@ -678,13 +756,56 @@ func attack_lead(_to_ball: Vector3) -> float:
 	return warn_seconds
 
 
+# Seconds a slow ball gets on top of this warning, because a wall or a slope makes its way out longer. INF when no way
+# leads out: such a blow does not begin. A row with `fixed_warning` always strikes on its own time.
+func _room_for(mark: Node3D, warn_s: float) -> float:
+	var player = _player()
+	if player == null or spec.get("fixed_warning", false) or not LandingBook.slow() or not player.state.on_floor() or not attack_hurts():
+		return 0.0
+	var water = get_tree().get_first_node_in_group(WayOut.WATER_GROUP)
+	return WayOut.more_time(mark.descriptor(), player.body(), warn_s, water.current if water != null else Callable())
+
+
+# Settles once for each mark how long it warns, before anybody hears or sees of it. False when it must not begin.
+func _makes_room(mark: Node3D) -> bool:
+	if mark.get_instance_id() != _room_mark:
+		_room_mark = mark.get_instance_id()
+		_room_s = _room_for(mark, warn_seconds)
+		if _room_s > 0.0 and _room_s < INF:
+			_own_warn = warn_seconds
+			_longer_warn = warn_seconds + _room_s
+			warn_seconds = _longer_warn
+	return _room_s < INF
+
+
+func _facts_begin(tele: Node3D, managed := false) -> void:
+	if not _settling or _makes_room(tele):
+		super(tele, managed)
+
+
 func _warn(to_ball: Vector3) -> void:
+	if _own_warn > 0.0 and is_equal_approx(warn_seconds, _longer_warn):
+		warn_seconds = _own_warn
+	_own_warn = 0.0
+	_settling = true
 	var tele := _commit(to_ball)
+	_settling = false
+	if tele != null and not _makes_room(tele):
+		_clear_telegraph()
+		_on_end()
+		tele = null
+		if _held_back < 0.0:
+			_held_back = 0.0
 	if tele == null:
 		AttackBudget.release(self)
 		_rest = 0.5
 		return
+	_held_back = -1.0
+	_held_from.clear()
+	_way_round = null
 	_voice(tele)
+	if _own_warn > 0.0 and tele.warn_seconds > 0.0:
+		tele.warn_seconds = warn_seconds
 	_facts_manage(tele)
 	warned += 1
 	broken_by = ""

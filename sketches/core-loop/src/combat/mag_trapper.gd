@@ -53,6 +53,7 @@ var _disc_material: StandardMaterial3D
 var _top_link: MeshInstance3D
 var _polarity_flip := false
 var _flip_t := 0.0
+var _flip_warn := REPULSE_WARN
 var _flip_center := Vector3.ZERO
 var _deployed_disc: MeshInstance3D
 var _deployed_base := Transform3D.IDENTITY
@@ -197,11 +198,17 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var motion: Vector3 = target.planar_velocity()
 	var aim: Vector3 = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST) if _player().speed_tier() >= SpeedTier.CRUISE else _ball() + motion * LEAD
 	_facing(aim - global_position)
-	if machine != null:
-		machine.throw_at(1.0 - FLIGHT_S / warn_seconds, CLEAR_AT * FLIGHT_S / warn_seconds)
 	var pit := Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true)
 	pit.lands_dry = true
 	return _seat_strike(pit)
+
+
+# The arm lets go when the disc leaves, so it is told only once the length of the warning is settled.
+func _makes_room(mark: Node3D) -> bool:
+	var room := super(mark)
+	if room and machine != null:
+		machine.throw_at(1.0 - FLIGHT_S / warn_seconds, CLEAR_AT * FLIGHT_S / warn_seconds)
+	return room
 
 
 func _go_live() -> void:
@@ -392,14 +399,21 @@ func _lose_pile(player) -> void:
 	FxLibrary.burst(world_root, "brass_spark", _real_ball(), 14)
 
 
-func _start_polarity_flip(pit: Node3D) -> void:
+# False when the ball stands where it could not get out in time: the magnet then lets go without a second blow.
+func _start_polarity_flip(pit: Node3D) -> bool:
 	var center: Vector3 = pit.center
 	var saved_disc: MeshInstance3D = _deployed_disc if is_instance_valid(_deployed_disc) else null
 	if saved_disc != null and saved_disc.get_parent() == pit:
 		pit.remove_child(saved_disc)
 	_clear_telegraph()
 	_telegraph = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, center, grown(REPULSE_RADIUS), REPULSE_REACH, Palette.HAZARD)
-	_telegraph.warn_seconds = REPULSE_WARN
+	_flip_warn = REPULSE_WARN + _room_for(_telegraph, REPULSE_WARN)
+	if _flip_warn == INF:
+		_flip_warn = REPULSE_WARN
+		if saved_disc != null:
+			saved_disc.queue_free()
+		return false
+	_telegraph.warn_seconds = _flip_warn
 	_voice(_telegraph)
 	if saved_disc != null:
 		_telegraph.add_child(saved_disc)
@@ -409,9 +423,10 @@ func _start_polarity_flip(pit: Node3D) -> void:
 	_flip_t = 0.0
 	_flip_center = center
 	polarity_flips += 1
-	live_seconds = maxf(live_seconds, _t + REPULSE_WARN + 0.15)
+	live_seconds = maxf(live_seconds, _t + _flip_warn + 0.15)
 	if world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "brass_spark", center + Vector3.UP * 0.4, 12)
+	return true
 
 
 class PuntedDisc extends Node3D:
@@ -586,7 +601,7 @@ func _live(delta: float) -> bool:
 				_punt_disc()
 				return false
 		_flip_t += delta
-		var u := clampf(_flip_t / REPULSE_WARN, 0.0, 1.0)
+		var u := clampf(_flip_t / _flip_warn, 0.0, 1.0)
 		pit.set_progress(u)
 		_lay_disc(delta)
 		if is_instance_valid(_deployed_disc):
@@ -594,7 +609,7 @@ func _live(delta: float) -> bool:
 			var free := smoothstep(_disc_wide + Tuning.RADIUS - DISC_IN_BALL, _disc_wide + BESIDE - 0.05, _off_disc(ball)) if ball.y < _deployed_base.origin.y + _disc_wide + Tuning.RADIUS + 0.75 else 1.0
 			var flip_basis := _deployed_base.basis.rotated(Vector3.RIGHT, PI * u * free).rotated(Vector3.UP, TAU * 2.0 * u)
 			_deployed_disc.global_transform = Transform3D(flip_basis, _deployed_base.origin + Vector3.UP * (0.75 * sin(u * PI) * free - _sunk))
-		if _flip_t >= REPULSE_WARN:
+		if _flip_t >= _flip_warn:
 			repulse_blasts += 1
 			var rolls: bool = player != null and player.speed_tier() >= SpeedTier.CRUISE
 			_pile.throw_out(pit.center if rolls else ball)
@@ -610,7 +625,7 @@ func _live(delta: float) -> bool:
 		return true
 	_lay_disc(delta)
 	if _t >= GATHER_S and AttackBudget.ask_follow_up(self, REPULSE_WARN):
-		_start_polarity_flip(pit)
+		return _start_polarity_flip(pit)
 	return true
 
 
