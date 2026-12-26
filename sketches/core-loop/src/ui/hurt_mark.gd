@@ -28,8 +28,6 @@ const LITTLE_LENGTH := 0.55
 const LITTLE_THICKNESS := 0.5
 const LITTLE_PICTURE := 0.65
 const LITTLE_SECONDS := 0.6
-# Clear steel between the picture and the red.
-const CLEAR := 0.03
 const GAP := 7.0
 # Outside the health arc a badly hurt ball wears.
 const RING := 1.5
@@ -152,7 +150,7 @@ func shape() -> Dictionary:
 	var ball_px := centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS))
 	var picture := (PICTURE.y if heavy else PICTURE.x) * (LITTLE_PICTURE if _little else 1.0)
 	var stroke := STROKE * (LITTLE_THICKNESS if _little else 1.0)
-	var disc := picture * (FoeShapes.REACH + CLEAR) + stroke * 0.5
+	var disc := FoeShapes.badge_radius(picture, stroke)
 	var way := StopRing.ground_dir(cam, ball, from) if from.is_finite() else Vector2.DOWN
 	var radius := maxf(maxf(ball_px * RING + RING_PAD, RING_MIN), ball_px * _ball_m / Tuning.RADIUS + disc + UNDER + GAP)
 	var turn := _turn(centre, way * radius, Rect2(Vector2.ZERO, size).grow(-disc - EDGE))
@@ -214,11 +212,7 @@ func _draw() -> void:
 		var far := turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12))
 		_arc(at.centre, radius, near, far, stroke + under, Color(UiTokens.INK, 0.7 * there))
 		_arc(at.centre, radius, near, far, stroke, Color(Palette.HAZARD, there))
-	var middle: Vector2 = at.centre + at.seat * radius
-	draw_circle(middle, at.disc + (stroke + under) * 0.5, Color(UiTokens.INK, 0.7 * there), true, -1.0, true)
-	draw_circle(middle, at.disc, Color(UiTokens.STEEL_FILL, there), true, -1.0, true)
-	draw_arc(middle, at.disc, 0.0, TAU, 48, Color(Palette.HAZARD, there), stroke, true)
-	FoeShapes.draw_on(self, id, middle, at.picture, there)
+	FoeShapes.draw_badge(self, id, at.centre + at.seat * radius, at.picture, stroke, under, there)
 
 
 func _arc(centre: Vector2, radius: float, a: float, b: float, width: float, color: Color) -> void:

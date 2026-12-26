@@ -1,8 +1,9 @@
 extends SceneTree
 
 # A machine that calls out unseen gets one red spike beside the ball. It points at the machine, goes with it, and is gone
-# with it. While that machine's own hit closes in on a standing ball, only the wedge of the hit speaks for it.
-# `--plant-stays` leaves the spike where the machine stood when it called.
+# with it, also in a big fight, where a dead machine is not freed but kept for the next one. At its end it carries the badge
+# of that machine, the one the player knows from its hits. While that machine's own hit closes in on a standing ball, only the wedge of the hit speaks for it.
+# `--plant-stays` leaves the spike where the machine stood when it called, `--plant-kept` hides the death of a kept machine from it.
 
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -26,6 +27,11 @@ class View:
 class Ball:
 	func shown_position() -> Vector3:
 		return BALL
+
+
+class Machine extends Node3D:
+	signal died(at: Vector3, value: int)
+	var kind := "lobber"
 
 
 class Stand:
@@ -73,14 +79,24 @@ func _run() -> void:
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	await _drawn()
 	t.eq("the ball rolls off, the spike is back", ring.wedges.map(func(wedge: Dictionary) -> bool: return wedge.has("left")), [true])
+	t.eq("it carries the badge of that machine", ring.wedges[0].foe, "lobber")
+	t.check("at its outer end, not on it", StopRing.badge_ahead() > points[0].x + StopRing.BADGE * 0.5, str(StopRing.badge_ahead()))
 	machine.free()
 	await _drawn()
 	t.eq("it is gone with the machine", ring.wedges.size(), 0)
+	var kept := _machine(Vector3(0.0, 1.0, 30.0))
+	game.events.world_fact.emit(StopRing.CALL_FACT, kept.global_position)
+	await _drawn()
+	t.eq("another one calls", ring.wedges.size(), 1)
+	kept.set_block_signals(T.plant_active("--plant-kept"))
+	kept.died.emit(kept.global_position, 0)
+	await _drawn()
+	t.eq("it is gone when its machine dies and is kept", ring.wedges.size(), 0)
 	quit(t.verdict())
 
 
-func _machine(at: Vector3) -> Node3D:
-	var body := Node3D.new()
+func _machine(at: Vector3) -> Machine:
+	var body := Machine.new()
 	body.add_to_group("enemy")
 	root.add_child(body)
 	body.global_position = at

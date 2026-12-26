@@ -3,13 +3,14 @@ extends Control
 # Red light round a slow ball, drawn over it: a solid wedge closes in from each attacker's side
 # and touches the ball as its hit lands. Two cream arrowheads show the side nobody covers.
 # A machine the player has not seen that calls out (enemy.gd) has a long spike instead, that points away from the ball at
-# the machine and goes with it. While its hit already closes in, that wedge alone speaks for it.
+# the machine and goes with it, and carries that machine's badge at its end, the one it has when it hits. While its hit already closes in, that wedge alone speaks for it.
 # Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 
 const BALL_RADIUS_M := 1.05
 # Screen sizes at a 1080 line viewport.
@@ -26,11 +27,14 @@ const CHEVRON_RUN := 1.1
 const CALL_FACT := "machine_calls"
 const CALL_S := 1.5
 # The spike: how far off the ring it begins, its length and half its width, with an ink rim so that it stands off rust.
-const SPIKE_GAP := 34.0
-const SPIKE_LENGTH := 108.0
-const SPIKE_HALF := 19.0
-const SPIKE_NOTCH := 22.0
+const SPIKE_GAP := 26.0
+const SPIKE_LENGTH := 80.0
+const SPIKE_HALF := 15.0
+const SPIKE_NOTCH := 18.0
 const SPIKE_RIM := 7.0
+const BADGE := 52.0
+const BADGE_STROKE := 7.0
+const BADGE_UNDER := 5.0
 # It shoots out to its length in this time, and is gone in that.
 const SPIKE_IN_S := 0.12
 const SPIKE_OUT_S := 0.2
@@ -51,6 +55,7 @@ func setup(game_ref) -> void:
 	game = game_ref
 	name = "StopRing"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game.events.world_fact.connect(_on_fact)
 
@@ -58,7 +63,12 @@ func setup(game_ref) -> void:
 func _on_fact(kind: String, at: Vector3) -> void:
 	if kind == CALL_FACT:
 		var who := _caller(at)
-		_calls.append({"at": at, "left": CALL_S, "who": who, "id": who.get_instance_id() if who != null else 0})
+		var call := {"at": at, "left": CALL_S, "who": who, "id": who.get_instance_id() if who != null else 0,
+			"foe": FoeShapes.id_of(String(who.get("kind"))) if who != null else FoeShapes.NEUTRAL}
+		_calls.append(call)
+		if who != null:
+			# In a big fight a dead machine is not freed but kept for the next one, so its node says nothing.
+			who.connect("died", func(_at: Vector3, _value: int) -> void: call.left = 0.0, CONNECT_ONE_SHOT)
 
 
 # The machine that stands where the call came from.
@@ -95,7 +105,7 @@ func _process(delta: float) -> void:
 	_calls = _calls.filter(func(call): return call.left > 0.0 and game != null and game.flow.in_play())
 	for call in _calls:
 		if not closing.has(call.id):
-			wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(call.at), "left": call.left})
+			wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(call.at), "left": call.left, "foe": call.foe})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
 	if was or not wedges.is_empty() or shown():
 		queue_redraw()
@@ -158,6 +168,11 @@ static func spike(foot: Vector2, dir: Vector2, length: float, half: float, notch
 	return PackedVector2Array([foot + dir * length, foot + side, foot + dir * notch, foot - side])
 
 
+# How far beyond a spike's foot the middle of its badge lies, at a 1080 line viewport.
+static func badge_ahead() -> float:
+	return SPIKE_LENGTH + FoeShapes.badge_radius(BADGE, BADGE_STROKE) + (BADGE_STROKE + BADGE_UNDER) * 0.5
+
+
 func _draw_spike(centre: Vector2, radius: float, scale_px: float, call: Dictionary) -> void:
 	var foot := _on_ring(centre, call.dir, radius + SPIKE_GAP * scale_px)
 	var dir := (foot - centre).normalized()
@@ -169,6 +184,8 @@ func _draw_spike(centre: Vector2, radius: float, scale_px: float, call: Dictiona
 	draw_polyline(rim, Color(UiTokens.INK, 0.85 * shows), SPIKE_RIM * 2.0 * scale_px, true)
 	draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2]]), Color(Palette.HAZARD, shows))
 	draw_colored_polygon(PackedVector2Array([points[0], points[2], points[3]]), Color(Palette.HAZARD, shows))
+	var ahead := points[0].distance_to(foot) + (badge_ahead() - SPIKE_LENGTH) * scale_px
+	FoeShapes.draw_badge(self, call.foe, foot + dir * ahead, BADGE * scale_px, BADGE_STROKE * scale_px, BADGE_UNDER * scale_px, shows)
 
 
 func _draw_way_out(centre: Vector2, radius: float, scale_px: float) -> void:
