@@ -147,7 +147,7 @@ func _live_wiring() -> void:
 		if d.breathers.is_empty():
 			continue
 		var b: Dictionary = d.breathers[0]
-		t.check("%s: the director refuses a pack spot inside it" % row.map, not d._park_safe(b["at"]))
+		t.check("%s: the director refuses a pack spot inside it" % row.map, not d._park_safe(b["at"], b["at"]))
 		var points := Breath.line_points(ParkGraph.read("res://assets/park/%s/graph.bin" % row.map))
 		var in_view := func(at_director: Director, p: Vector2, heading: Vector2) -> bool:
 			return not at_director._window_homes(p, heading).is_empty()
