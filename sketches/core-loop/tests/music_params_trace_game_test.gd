@@ -171,6 +171,14 @@ func _release_fixture() -> void:
 	var graph = audio._parameter_graph
 	game.player.reset_to(graph.position(graph.beacon_node))
 	t.near("landmark approach reaches one", float(audio.sample_run_parameters().get("approach", -1.0)), 1.0)
+	var farthest: int = graph.spawn_node
+	for node in graph.node_count():
+		if is_finite(graph.d_landmark_node(node)) and graph.d_landmark_node(node) > graph.d_landmark_node(farthest):
+			farthest = node
+	game.player.reset_to(graph.position(farthest))
+	t.check("the park has ground farther from the landmark than the spawn", graph.d_landmark(game.player.shown_position()) > graph.d_landmark_node(graph.spawn_node),
+		"%.1f m, spawn %.1f m" % [graph.d_landmark(game.player.shown_position()), graph.d_landmark_node(graph.spawn_node)])
+	t.near("approach stays at zero out there", float(audio.sample_run_parameters().get("approach", -1.0)), 0.0)
 	game.player.reset_to(initial)
 	t.near("Game armour fraction uses the run peak", float(audio.sample_run_parameters().get("armour", -1.0)), 1.0)
 	game.run.mass = 20.0

@@ -27,7 +27,7 @@ func _initialize() -> void:
 		var folder := base.path_join(str(arm))
 		jobs.append({"script": "res://tests/trees/presentation_random_child.gd", "home": folder, "args": [
 			"--out=" + folder, "--policy=skipper", "--seeds=11", "--pilot=remembered_cannon",
-			"--from-stage=4", "--trace-ticks=1", "--ticks=%d" % TICKS,
+			"--from-stage=4", "--trace-ticks=1", "--ticks=%d" % TICKS, "--warm-opening=0",
 			"--presentation-draws=%d" % (17 if arm == 1 else 0)]})
 	var results := ChildRuns.run(jobs, 180.0)
 	for arm in jobs.size():

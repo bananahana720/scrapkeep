@@ -232,7 +232,8 @@ func mount_offset(_body, elapsed: float) -> Vector3:
 	if not is_instance_valid(pad):
 		return _travel
 	var to := _route(elapsed)
-	if phase == LAST_PHASE:
+	# The machine takes one more step after its arena is gone.
+	if phase == LAST_PHASE and is_instance_valid(pad):
 		to = _step_towards(to)
 	_travel = _travel.move_toward(to, LOOSE_SPEED * get_physics_process_delta_time())
 	return _travel
@@ -993,6 +994,7 @@ func _slap_way(to: Vector3) -> Vector3:
 func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
 	attack_count += 1
 	var h = MindAttacks.build(d)
+	h.struck_by = String(_row()["kind"])
 	h.ground = Callable(self, "ground_height_at")
 	h.tall = true  # The hand and the gloves come down from above, on the bank as on the floor.
 	ctx.root.add_child(h)

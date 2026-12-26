@@ -1,6 +1,7 @@
 extends RefCounted
 
-# How far the hook chain counts with no turn taken, with one, and so on.
+# How far the hook chain counts in the first world, in the second, and so on. The last is behind the last door.
+# The same for every pilot, whether or not they have a turn there.
 const CHAIN_CAPS := [6, 9, 12, 16, 24]
 
 # Which tool a press belongs to. The key to open and use things belongs to none.
@@ -56,6 +57,30 @@ const ROWS := {
 				"key": "movement", "icon": "ab_rivet_weapon", "tags": ["ranged", "mobility"],
 				"press": ["boost", "fire"], "rig": "barrels", "knob": {"sprint_feed": true}, "dead": ["r_shrug", "r_iron_will", "r_push_back"]},
 		]},
+		{"after_world": 2, "pair": [
+			{"id": "turn_r_rail", "name": "Own Rail", "effect": "Sprint straight and leave a rail to ride.",
+				"key": "movement", "icon": "ab_rivet_move", "tags": ["mobility", "sustain"],
+				"rig": "rail_spool", "knob": {"own_rail": true}, "dead": []},
+			{"id": "turn_r_road", "name": "Burning Road", "effect": "Your sprint leaves fire behind you.",
+				"key": "movement", "icon": "ab_rivet_move", "tags": ["traps", "mobility"],
+				"rig": "tar_pot", "knob": {"burn_road": true}, "dead": []},
+		]},
+		{"after_world": 3, "pair": [
+			{"id": "turn_r_train", "name": "The Train", "effect": "Riding a rail or your line, you flatten all.",
+				"key": "line", "icon": "ab_rivet_move", "tags": ["burst", "mobility"],
+				"rig": "smoke_stack", "knob": {"ride_train": true}, "dead": []},
+			{"id": "turn_r_gears", "name": "Shift Up", "effect": "Break machines in a sprint. Each one shifts up.",
+				"key": "movement", "icon": "ab_rivet_move", "tags": ["close", "mobility"],
+				"press": ["boost"], "rig": "gear_stack", "knob": {"sprint_gears": true}, "dead": []},
+		]},
+		{"after_world": 4, "at_door": true, "pair": [
+			{"id": "turn_r_cart", "name": "Runaway Cart", "effect": "Leave a rail and a cart races on.",
+				"key": "line", "icon": "ab_rivet_special", "tags": ["burst", "mobility"],
+				"rig": "buffers", "knob": {"ride_cart": true}, "dead": []},
+			{"id": "turn_r_sides", "name": "Guns Left and Right", "effect": "Sprinting, guns fire to both sides.",
+				"key": "movement", "icon": "ab_rivet_weapon", "tags": ["ranged", "mobility"],
+				"press": ["boost"], "rig": "side_guns", "knob": {"sprint_sides": true}, "dead": []},
+		]},
 	],
 	"demolitions_caster": [
 		{"after_world": 1, "pair": [
@@ -98,6 +123,30 @@ const ROWS := {
 				"press": ["fire"], "rig": "shell_rack", "knob": {"lane_load": true},
 				"dead": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever"]},
 		]},
+		{"after_world": 2, "pair": [
+			{"id": "turn_c_back", "name": "Both Ways", "effect": "Every shot also fires behind you.",
+				"key": "weapon", "icon": "ab_cannon_weapon", "tags": ["ranged", "close"],
+				"press": ["fire"], "rig": "tail_gun", "knob": {"lane_back": true}, "dead": []},
+			{"id": "turn_c_breech", "name": "Kick and Shoot", "effect": "After a recoil your next shot hits double.",
+				"key": "movement", "icon": "ab_cannon_move", "tags": ["burst", "mobility"],
+				"press": ["boost", "fire"], "rig": "breech", "knob": {"kick_loads": true}, "dead": []},
+		]},
+		{"after_world": 3, "pair": [
+			{"id": "turn_c_row", "name": "Line Them Up", "effect": "More machines in your shot, harder it hits.",
+				"key": "weapon", "icon": "ab_cannon_weapon", "tags": ["ranged", "burst"],
+				"press": ["fire"], "rig": "long_sight", "knob": {"lane_row": true}, "dead": []},
+			{"id": "turn_c_again", "name": "Kick Again", "effect": "Hit with the recoil and kick again.",
+				"key": "movement", "icon": "ab_cannon_move", "tags": ["mobility", "sustain"],
+				"press": ["boost"], "rig": "recoil_springs", "knob": {"kick_again": true}, "dead": []},
+		]},
+		{"after_world": 4, "at_door": true, "pair": [
+			{"id": "turn_c_twice", "name": "Twice Over", "effect": "Every shot strikes the same place twice.",
+				"key": "weapon", "icon": "ab_cannon_weapon", "tags": ["ranged", "burst"],
+				"press": ["fire"], "rig": "twin_chambers", "knob": {"lane_twice": true}, "dead": []},
+			{"id": "turn_c_ahead", "name": "Clear the Way", "effect": "Your recoil blasts the way ahead free.",
+				"key": "movement", "icon": "ab_cannon_move", "tags": ["mobility", "burst"],
+				"press": ["boost"], "rig": "bow_guns", "knob": {"kick_ahead": true}, "dead": []},
+		]},
 	],
 	"line_splicer": [
 		{"after_world": 1, "pair": [
@@ -123,8 +172,9 @@ static func due(class_id: String, world: int, table: Dictionary = ROWS, at_door 
 		return int(row["after_world"]) < world or (at_door and bool(row.get("at_door", false)) and int(row["after_world"]) == world)).size()
 
 
-static func chain_cap(taken: int) -> int:
-	return CHAIN_CAPS[clampi(taken, 0, CHAIN_CAPS.size() - 1)]
+static func chain_cap(world: int, at_door := false) -> int:
+	var door := at_door and world == CHAIN_CAPS.size() - 1
+	return CHAIN_CAPS[clampi(world if door else world - 1, 0, CHAIN_CAPS.size() - 1 if door else CHAIN_CAPS.size() - 2)]
 
 
 static func pair(class_id: String, number: int, table: Dictionary = ROWS) -> Array:

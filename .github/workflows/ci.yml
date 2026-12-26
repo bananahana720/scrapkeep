@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+      # A pull request can only read caches of its base branch and of main, so the trunk keeps its own import here.
+      # Without it every machine of every pull request imports the whole project again.
+      - t3/trunk
       - 'stage/*'
   merge_group:
   workflow_dispatch:
@@ -142,7 +145,7 @@ jobs:
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
             node scripts/ci/check-budget.mjs --label format:changed --budget 5 -- node scripts/ci/format-changed.mjs --base "$PR_BASE_SHA"
           fi
-          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- npm run sketch:lint -- --skip-model-check
+          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
@@ -213,6 +216,7 @@ jobs:
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/addons/
@@ -289,7 +293,6 @@ jobs:
       - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:
           SCRAPKEEP_WHOLE_TESTS: '1'
-          SCRAPKEEP_NOT_IMPORTED: '1'
         run: |
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
@@ -306,7 +309,8 @@ jobs:
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # A clean import on a push takes up to 20 minutes by itself.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -441,7 +445,10 @@ jobs:
         run: |
           set -euo pipefail
           tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          engine=0
+          if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
+          exit "$engine"
 
       - name: Publish Godot shard receipt
         if: always()

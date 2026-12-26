@@ -46,6 +46,8 @@ const HUB_ORIGIN := Vector3(3000.0, 0.0, 3000.0)
 const ZONE_RADIUS := 2.5
 const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radio"]
 const FALL_BELOW := -12.0
+# Whoever got over the open rim and rolls on comes back from here, long before the land ends.
+const TOO_FAR_M := 500.0
 const RESCUE_FADE_S := [0.16, 0.12, 0.4]
 
 const CREW_ZONE_M := 6.0
@@ -561,7 +563,8 @@ func _physics_process(delta: float) -> void:
 	elif ready and Gate.leaves(here, going, steered):
 		game.launch_from_gate(false)
 	fence.step(delta, here, going)
-	if here.y < land.height(here.x, here.z) + FALL_BELOW and _rescue == null and not game.launch_take.busy():
+	var lost := here.y < land.height(here.x, here.z) + FALL_BELOW or maxf(absf(here.x), absf(here.z)) > TOO_FAR_M
+	if lost and _rescue == null and not game.launch_take.busy():
 		_rescue_ball()
 
 
