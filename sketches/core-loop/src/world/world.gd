@@ -1295,6 +1295,8 @@ func _host_pipe_works(map) -> void:
 	pipe_works.name = "PipeWorks"
 	ctx.root.add_child(pipe_works)
 	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+	if ctx.given.taken(ctx.flow.WARDEN_BEATEN):
+		pipe_works.sink(PipeWorks.WITH_WARDEN, false)
 
 
 func _release_pipe_works() -> void:
@@ -1854,6 +1856,8 @@ func _awake_warden() -> Dictionary:
 
 
 func _on_park_warden_broken(_stage: int) -> void:
+	if is_instance_valid(pipe_works):
+		pipe_works.sink(PipeWorks.WITH_WARDEN, true)
 	if events != null:
 		events.notify_warden_phase("broken")
 
