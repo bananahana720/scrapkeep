@@ -353,7 +353,6 @@ func _waits() -> void:
 	print("measure: landing spots by fault (\"\" fits): round the row %s, on the ride line %s" % [faults, line_faults])
 	_t.check("round its row at least one landing in four fits at once and one in ten travels", tally["wait"] * 4 < cases * 3 and travels * 10 > cases,
 		"%d of %d wait, %d travel" % [tally["wait"], cases, travels])
-	var row := Vector2(s.global_position.x, s.global_position.z)
 	var near: Vector3 = _clear_near(s, -float(s.rule["call_m"]) + 20.0, false)
 	_announced.clear()
 	for frame in 30:

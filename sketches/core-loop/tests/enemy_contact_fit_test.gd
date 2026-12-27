@@ -31,6 +31,8 @@ const POSE_STEP := 0.02
 const WOUND_UP := {"drill_crew": 0.8}
 # Machines whose solid follows their drawing through a blow.
 const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
+# Their drawing stays on the round hull through the whole blow, so the hull is measured too.
+const NEVER_REARS := ["mag_trapper"]
 # The Wardens that wear a body, each with the heights from his middle at which a ball meets him. One that is part of its
 # place, at the Dam and in the Flume, has neither body nor solid without that place.
 const WARDENS := [
@@ -429,7 +431,7 @@ func _measure(label: String, body: Node3D, both_ways := 0.0, middle := Vector3.U
 	proxy.add_child(shape)
 	root.add_child(proxy)
 	await physics_frame
-	var hull: float = body.radius + Tuning.RADIUS if both_ways > 0.0 else 0.0
+	var hull: float = body.radius + Tuning.RADIUS if both_ways > 0.0 and not String(body.get("kind")) in NEVER_REARS else 0.0
 	var worst := -INF
 	var sides := []
 	var touched := false

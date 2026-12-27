@@ -56,10 +56,10 @@ func _run() -> void:
 				var plain: PackedVector3Array = Threat.landing(zone)[0].tris
 				var want := _whole(zone, one, many)
 				bent += int(want != plain)
-				var ready := LandingFit.new(zone, one, many, LIFT)
+				var stepped := LandingFit.new(zone, one, many, LIFT)
 				for turn in [0, 7, 40][i % 3]:
-					ready.step()
-				var got := ready.take(zone)
+					stepped.step()
+				var got := stepped.take(zone)
 				if got.is_empty() or got[0].tris != want:
 					wrong.append([at, zone.form])
 		_t.eq("%s: the cracks are those of a single fit" % row.map, wrong, [])

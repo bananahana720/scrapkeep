@@ -10,12 +10,13 @@ const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const CraterScenery := preload("res://src/presentation/crater_scenery.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const Daylight := preload("res://src/presentation/daylight.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
-# Scripts the win starts with and nobody has read before, and the one files() itself looks into.
-const SCRIPTS: Array[String] = [CampSurfaces.DIG_SCENERY, "res://src/world/victory_lap.gd", "res://src/world/old_hole.gd", EndingSequence.QUIET_GUN_PATH]
+# Scripts the win starts with and nobody has read before.
+const SCRIPTS: Array[String] = [Daylight.DIG_SCENERY, "res://src/world/victory_lap.gd", "res://src/world/old_hole.gd", EndingSequence.QUIET_GUN_PATH]
 
 var _wanted: Array[String] = []
 var _claims := {}
@@ -87,15 +88,11 @@ func sequence() -> EndingSequence:
 	return _sequence
 
 
-# One file or one map at a time, so that no frame takes more than one of them over. The list reads a long script,
-# so that one comes first.
+# One file or one map at a time, so that no frame takes more than one of them over.
 func _bring() -> bool:
 	if not _listed:
-		if _claims.is_empty():
-			BackgroundLoads.claim(_claims, CampSurfaces.DIG_SCENERY)
-		elif not _is_coming(CampSurfaces.DIG_SCENERY):
-			_wanted = files()
-			_listed = true
+		_wanted = files()
+		_listed = true
 		return false
 	if not _wanted.is_empty():
 		BackgroundLoads.claim(_claims, _wanted.pop_back())

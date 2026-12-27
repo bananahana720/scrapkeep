@@ -163,6 +163,7 @@ func _game_fetches() -> void:
 		return is_finite(isles.d_land[n]) and isles.node_flags[n] & ParkGraph.OPEN != 0 and absf(isles.py[n] - flume.py[n]) < 3.0 and not is_finite(flume.d_land[n]) and flume.node_flags[n] & ParkGraph.OPEN != 0)
 	both = both.filter(func(n: int) -> bool: return LostLand.is_part(flume, n))
 	if _t.check("the Islands have good ground where the Flume's is lost", not both.is_empty(), str(both.size())):
+		@warning_ignore("integer_division")
 		var n: int = both[both.size() / 2]
 		var seen: Dictionary = await _stay(game, -1.0, {}, false, [], "", Vector2(isles.px[n], isles.pz[n]))
 		_t.check("on the Islands after the Flume a ball on good ground is left alone", seen.backs == 0 and seen.wind == 0.0, str(seen))
@@ -188,6 +189,7 @@ func _stay(game, speed: float, keys: Dictionary, looks: bool, foes := [], do := 
 	for i in (9 if foes.is_empty() else 14) * hz:
 		if speed >= 0.0 and seen.backs == 0:
 			# It rolls to and fro, so that it stays on the same land.
+			@warning_ignore("integer_division")
 			game.player.set_velocity_now(Vector3(speed if i / hz % 2 == 0 else -speed, minf(game.player.state.velocity.y, 0.0), 0.0))
 		if i % (4 * hz) == 0:
 			for foe in foes:
@@ -195,9 +197,10 @@ func _stay(game, speed: float, keys: Dictionary, looks: bool, foes := [], do := 
 					foe.global_position += (before - foe.global_position).limit_length(4.0)
 				elif do == "strikes":
 					foe.add_to_group(AttackBudget.ATTACKING)
-		elif do == "strikes" and i % (4 * hz) == hz / 2:
+		elif do == "strikes" and i % (4 * hz) == int(hz * 0.5):
 			for foe in foes:
 				foe.remove_from_group(AttackBudget.ATTACKING)
+		@warning_ignore("integer_division")
 		if looks and i % (hz / 2) == 0:
 			game.camera.look(Vector2(3.0, 0.0))
 		await physics_frame

@@ -24,6 +24,7 @@ const LINE_FADE := 1.2
 const LINE_LIFT := 152.0
 const PAGE_H := 560.0
 const HINT_PARTS := [{"cap": "key_q", "say": "Q"}, {"cap": "key_e", "say": "E"}, {"say": "turn"}, {"cap": "key_esc", "say": "Esc"}, {"say": "back"}]
+const HINT_PARTS_PAD := [{"cap": "pad_lb", "say": "LB"}, {"cap": "pad_rb", "say": "RB"}, {"say": "turn"}, {"cap": "pad_b", "say": "B"}, {"say": "back"}]
 
 var pages: Array = []
 var index := 0
@@ -54,7 +55,7 @@ func _init() -> void:
 	add_child(_count)
 	_hint = CreditsHint.new()
 	_hint.name = "Keys"
-	_hint.setup(HINT_PARTS)
+	_hint.setup(HINT_PARTS, HINT_PARTS_PAD)
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -52.0
 	add_child(_hint)

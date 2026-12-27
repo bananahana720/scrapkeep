@@ -123,6 +123,7 @@ func _start(pilot: String, at: Vector3, way: Vector3, sprint: bool, rate: int) -
 	_game.world.let_ride_go()
 	_game.camera.snap(way, 0.0)
 	# Out of every ring's reach, and long enough that each takes a ball again.
+	@warning_ignore("integer_division")
 	for i in rate * 5 / 4:
 		_game.player.reset_to(at + Vector3.UP * WAIT_M)
 		await physics_frame
@@ -223,6 +224,7 @@ func _on_again(id: String, rate: int) -> void:
 	_source.press = {"shift_pressed": true}
 	_source.hold = {"shift_held": true, "move": Vector2(0, 1)}
 	var anew := false
+	@warning_ignore("integer_division")
 	for i in rate / 4:
 		await physics_frame
 		_source.press = {}

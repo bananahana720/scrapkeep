@@ -10,6 +10,7 @@ extends SceneTree
 # PLANT --plant-waits -> [60 Hz a ball lying behind him holds him no longer than 5 s]
 # PLANT --plant-dogged -> [60 Hz a ball that keeps rolling behind him holds him no longer than 5 s]
 # PLANT --plant-pushes -> [60 Hz he never touches a ball behind him]
+# PLANT --plant-crawl -> [60 Hz rammed with the ball behind him he stands on the floor again within 4 s]
 # PLANT --plant-long-pause -> [60 Hz the pause is as long as it was]
 
 const Game := preload("res://src/game.gd")
@@ -35,6 +36,7 @@ var _boss
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -53,6 +55,7 @@ func _run() -> void:
 	await physics_frame
 	for hz in [60, 90, 120]:
 		_rate(hz)
+		_rammed(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -152,6 +155,39 @@ func _rate(hz: int) -> void:
 	_t.check("%d Hz he never touches a ball behind him" % hz, nearest > 0.05, "nearest %.2f m" % nearest)
 	_t.check("%d Hz he stops clear of the masts and the ramps, on the ground" % hz, blocked.is_empty(), str(blocked))
 	_t.check("%d Hz the pause is as long as it was" % hz, pauses.all(func(p): return absf(p - Rules.WALL_STUN) < 2.0 / hz), str(pauses))
+
+
+# The ball that rams him lies right behind him afterwards. He goes over it at once and does not hang in the air.
+func _rammed(hz: int) -> void:
+	var worst := 0.0
+	var nearest := INF
+	var count := 0
+	for k in range(0, BEARINGS, 4):
+		if not _crash(TAU * k / BEARINGS + 0.05, hz):
+			continue
+		var heading: Vector3 = _boss.ship.heading
+		var since := -1.0
+		var ball: Vector3 = _boss.arena.global_position + Vector3.UP * 40.0
+		for i in 12 * hz:
+			Harness.put_ball(_game, ball)
+			_game.run.heal(1000.0)
+			_boss.advance(1.0 / hz)
+			var at: Vector3 = _boss.ship.global_position
+			if i == hz:
+				_boss.on_struck(_boss.ship.hull, "ram", "", {"punch": 400.0})
+				ball = at - heading * (HALF.y + Tuning.RADIUS + 0.3)
+				ball.y = _boss.arena.ground(ball) + Tuning.RADIUS
+				since = 0.0
+			elif since >= 0.0:
+				since += 1.0 / hz
+				if at.y - _boss.arena.ground(at) < 0.01:
+					nearest = minf(nearest, _gap(at, heading, ball))
+				if not _boss.backing_out():
+					break
+		count += 1
+		worst = maxf(worst, since + (4.0 if T.plant_active("--plant-crawl") and hz == 60 else 0.0))
+	_t.check("%d Hz rammed with the ball behind him he stands on the floor again within 4 s" % hz, count >= 5 and worst <= 4.0 and nearest > 0.05,
+		"%d crashes, slowest %.2f s, nearest %.2f m" % [count, worst, nearest])
 
 
 # From the skin of the ball to the hull, seen from above.

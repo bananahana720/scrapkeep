@@ -254,6 +254,7 @@ func _rolls(hz: int, ground: String) -> void:
 					break
 			least = minf(least, gained)
 			if gained < AWAY_M:
+				@warning_ignore("integer_division")
 				stayed += "%d " % (n * 360 / SIDES)
 		game.player.source.hold = {}
 		var label := "%d Hz, %s, %.0f m/s: " % [hz, ground, speed]

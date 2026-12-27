@@ -33,7 +33,7 @@ static func parts_listed() -> bool:
 
 
 static func elite_arrival() -> int:
-	return 3
+	return ELITE_ARRIVAL
 
 
 static func has_vault() -> bool:
