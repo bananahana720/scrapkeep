@@ -93,6 +93,8 @@ const GLYPH_PX := 17.0
 # Clear of the arch and what stands on top of it, and the middle of its opening.
 const ARCH_TOP_M := 9.0
 const ARCH_MIDDLE_M := 3.5
+# In the picture this long, all in all, an arch has been seen.
+const ARCH_SEEN_S := 0.5
 # The air between a gate's lamp and the names on the arches, and how fast it makes way for them.
 const NAME_AIR := 8.0
 const ASIDE_PX_S := 900.0
@@ -156,6 +158,8 @@ var foe_open := false
 var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
+# How long a prize arch has been in the picture since the goal line began to ask for one.
+var _arch_seen_s := 0.0
 var _in_spray := false
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
@@ -229,6 +233,7 @@ func setup(game_ref) -> void:
 		for offer in offers:
 			gate_points.append(offer["at"]))
 	game.events.flow_changed.connect(func(state: String):
+		_arch_seen_s = 0.0
 		if state != "gates":
 			gate_points.clear())
 	game.events.run_started.connect(func(_class_id: String):
@@ -1081,6 +1086,24 @@ func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 		and (not behind_rock or in_sight(cam, at))
 
 
+# The goal line asks for a prize arch, and the player has not had one in the picture yet: they are still to rise, lie behind
+# the ball or behind a rock. Until then another opening in the picture could be taken for the one meant.
+func arch_unseen() -> bool:
+	return game.flow.state_name() == "gates" and game.build != null and game.build.gates.is_open() \
+		and not game.flow.leaves_by_the_net() and _arch_seen_s < ARCH_SEEN_S
+
+
+func _step_arch_seen(delta: float) -> void:
+	if gate_points.is_empty() or get_tree().paused or not arch_unseen():
+		return
+	var cam := _projection_camera()
+	for at in gate_points:
+		var arch := at + Vector3.UP * ARCH_MIDDLE_M
+		if not cam.is_position_behind(arch) and get_viewport_rect().has_point(cam.unproject_position(arch)) and in_sight(cam, arch):
+			_arch_seen_s += delta
+			return
+
+
 # Is the ball about to go through one of the gates, whichever it is?
 func _gate_ahead(cam: Camera3D, screen: Rect2, ball: Vector3) -> bool:
 	var reach := AT_GATE_M.y if _at_gate else AT_GATE_M.x
@@ -1503,6 +1526,7 @@ func _process(delta: float) -> void:
 	step_incoming(delta)
 	_clock_s += delta
 	_step_mast(delta)
+	_step_arch_seen(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
 	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
