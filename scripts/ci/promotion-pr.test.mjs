@@ -159,10 +159,14 @@ test("ci-gate accepts a skipped godot-affected and the merge queue still runs go
   assert.match(jobBlock("godot-full"), /github\.event_name == 'merge_group'/);
 });
 
-test("workflow concurrency isolates pushes by run_id and godot-affected wires CI speed flags", () => {
+test("workflow concurrency coalesces pushes per branch without cancelling main and godot-affected wires CI speed flags", () => {
   assert.match(
     workflow,
-    /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.event\.pull_request\.number\) \|\| github\.run_id \}\}/,
+    /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.event\.pull_request\.number\) \|\| github\.event_name == 'push' && github\.ref \|\| github\.run_id \}\}/,
+  );
+  assert.match(
+    workflow,
+    /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \|\| \(github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/heads\/stage\/'\)\) \}\}/,
   );
   const job = jobBlock("godot-affected");
   assert.match(
@@ -176,15 +180,27 @@ test("workflow concurrency isolates pushes by run_id and godot-affected wires CI
   assert.match(job, /uses: actions\/cache\/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
 });
 
-test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmpeg, and shards godot-full to 16", () => {
+test("ci workflow avoids fetch-depth 0, shards node-tests to 2 with shard-1 ffmpeg, excludes park .bin, and restores git-files in godot-full", () => {
   assert.doesNotMatch(workflow, /fetch-depth:\s*0\b/);
+  const lintJob = jobBlock("lint");
+  assert.match(lintJob, /!\/sketches\/core-loop\/assets\/park\/\*\*\/\*\.bin/);
   const nodeJob = jobBlock("node-tests");
-  assert.match(nodeJob, /shard:\s*\[1,\s*2,\s*3,\s*4\]/);
-  assert.match(nodeJob, /--shard "\$\{\{ matrix\.shard \}\}\/4"/);
+  assert.match(nodeJob, /name: Node unit tests \(\$\{\{ matrix\.shard \}\}\/2\)/);
+  assert.match(nodeJob, /shard:\s*\[1,\s*2\]/);
+  assert.match(nodeJob, /--label "node-tests-\$\{\{ matrix\.shard \}\}\/2"/);
+  assert.match(nodeJob, /--shard "\$\{\{ matrix\.shard \}\}\/2"/);
+  assert.match(nodeJob, /!\/sketches\/core-loop\/assets\/park\/\*\*\/\*\.bin/);
   assert.equal((nodeJob.match(/if:\s*matrix\.shard == 1/g) ?? []).length, 4);
+  const liveJob = jobBlock("completeness-live");
+  assert.match(liveJob, /fetch-depth:\s*1\b/);
+  assert.doesNotMatch(liveJob, /fetch-depth:\s*2\b/);
   const fullJob = jobBlock("godot-full");
   assert.match(fullJob, /shard:\s*\[1,\s*2,.*16\]/);
   assert.match(fullJob, /--shard "\$\{\{ matrix\.shard \}\}\/16"/);
+  assert.match(fullJob, /restore-keys:\s*\$\{\{ format\('\{0\}-git-files-v1-', runner\.os\) \}\}/);
+  assert.match(fullJob, /GIT_ALTERNATE_OBJECT_DIRECTORIES:\s*\$\{\{ runner\.temp \}\}\/git-files/);
+  assert.match(fullJob, /\.git\/objects\/info\/alternates/);
+  assert.doesNotMatch(fullJob, /uses:\s*actions\/cache\/save@/);
   assert.match(jobBlock("godot-affected"), /-godot-import-v3-/);
   assert.match(fullJob, /-godot-import-v3-/);
   const setupGodot = readFileSync(
