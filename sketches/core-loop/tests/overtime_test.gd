@@ -133,6 +133,10 @@ func _on() -> void:
 	_t.eq("each ring is heard", _count("overtime_rung"), 3)
 	_t.eq("the ground shows a ring for each", _ground_rings(game), Overtime.MAX_RINGS)
 
+	# From here on the flood may carry the ball into the pot, which pays out just the same.
+	var parts: int = game.ctx.run.parts.size()
+	var cores: int = game.ctx.run.bonus_cores
+
 	# The sluice: warning, then a flood as long as the third rung, soaking the yard.
 	game.player.reset_to(ot.centre + Vector3.UP * 0.5, Vector3.ZERO)
 	_t.check("the sluice opens", ot.open_sluice() and ot.sluice == "warning")
@@ -172,9 +176,9 @@ func _on() -> void:
 	_t.check("arc jumps to a soaked neighbour", b.hp < b_before, "neighbour lost %.1f" % (b_before - b.hp))
 
 	# The pot pays by rings and ends the overtime.
-	var parts: int = game.ctx.run.parts.size()
-	var cores: int = game.ctx.run.bonus_cores
-	_t.check("the pot pays", ot.cash() and ot.state == "spent")
+	var by_ball: bool = ot.state == "spent"
+	_t.check("the pot pays, once", ot.cash() != by_ball and ot.state == "spent" and _count("overtime_paid") == 1,
+		"by the ball: %s, state %s, paid %d times" % [by_ball, ot.state, _count("overtime_paid")])
 	var words := game.find_children("*", "Label3D", true, false).filter(func(label): return label.is_visible_in_tree() and (label.text.begins_with("POT ·") or label.text.begins_with("BELL ")))
 	_t.eq("a paid pot takes its words along", words.map(func(label): return label.text), [])
 	_t.eq("and its rings on the ground", _ground_rings(game), 0)
