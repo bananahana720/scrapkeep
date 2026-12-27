@@ -45,6 +45,17 @@ func _run() -> void:
 	var kit = combat.get_node("RivetKit")
 	_t.near("a special's slam of 200 stays 200", combat.punch_of("slam", kit.slam_force(200.0)), 200.0, 0.01)
 	_t.near("a special's ram of 200 stays 200", combat.punch_of("ram", kit.ram_force(200.0)), 200.0, 0.01)
+	_fit(game, [])
+	for weight in [1.0, 10.0]:
+		combat.heft_override = weight
+		_rivet(game, 0)
+		var plain := _rammed(game)
+		var special := _rammed(game, "special")
+		_rivet(game, 10)
+		_t.near("ten rivet panels add ten to a ram at weight %d" % weight, _rammed(game) - plain, 10.0, 0.01)
+		_t.near("and nothing to a special's ram at weight %d" % weight, _rammed(game, "special"), special, 0.01)
+	_rivet(game, 0)
+	_fit(game, ["rime_rounds"])
 	combat.heft_override = 1.0
 	_t.near("a machine that is rammed loses the whole blow", _rammed(game), 14.0 + 6.0 + SPEED * 1.3, 0.01)
 	game.free()
@@ -59,12 +70,20 @@ func _fit(game, parts: Array) -> void:
 	game.build.recompute()
 
 
-func _rammed(game) -> float:
+func _rivet(game, count: int) -> void:
+	game.run.panels.clear()
+	for i in count:
+		game.run.panels.append("punch_rivet")
+	game.build.recompute()
+
+
+func _rammed(game, source := "") -> float:
 	var foe = game.combat.spawn_enemy("chaser", game.player.shown_position() + Vector3(0.0, 0.0, 9.0))
+	foe.plating = 0.0
 	foe.max_hp = 100000.0
 	foe.hp = foe.max_hp
 	foe.set_physics_process(false)
-	game.combat.strike(foe, "ram", SPEED)
+	game.combat.strike(foe, "ram", SPEED, "", source)
 	var lost: float = foe.max_hp - foe.hp
 	foe.free()
 	return lost
