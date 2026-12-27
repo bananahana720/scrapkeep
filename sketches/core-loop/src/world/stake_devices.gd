@@ -410,9 +410,9 @@ func reward_words() -> String:
 func words() -> String:
 	if spec.get("contract") == Trade.SALVAGE_AUCTION:
 		var grade: String = ["Common", "Rare", "Rare/relic"][Trade.BIDS.find(offer.cost)]
-		return "%s %d cogs · %s" % ["Hold" if ctx.run.cogs >= offer.cost else "Need", offer.cost, grade]
+		return "%s%d cogs · %s" % ["" if ctx.run.cogs >= offer.cost else "Need ", offer.cost, grade]
 	if spec.get("contract") == Trade.OVERTIME_CONTRACT:
-		return "Hold to bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
+		return "Bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
 	if spec.has("risk"):
 		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
