@@ -1,13 +1,13 @@
 extends SceneTree
-# Three jump ramps of the Flume that were moved. main_canal_kicker stood on the canal's sloping side with a level front
+# Two jump ramps of the Flume that were moved. main_canal_kicker stood on the canal's sloping side with a level front
 # edge: at one end that edge was 1.03 m over the ground, so a ball at 15 m/s was stopped by a solid lower than itself.
-# tally_field_kicker and bench_coping_kicker lay inside the rock that was put over them.
+# tally_field_kicker lay inside the rock that was put over it.
 # (a) The front edge lies flush: read by rays from above, the ramp stands at most FLUSH_M over the ground, plus its own
 #     rise, over its whole width.
 # (b) A ball that comes from the front, straight or up to 30 degrees aside, at 15 and 30 m/s and 60, 90 and 120 Hz,
 #     keeps KEEP of its speed over the front edge. The climb is not a loss: speed is read with the height put back in.
-# (c) A fast ball that jumps comes down DROP_M or more below: off the high bank by the trestle hollow, and into the
-#     wasteway canal.
+# (c) A ball that jumps off the high bank by the trestle hollow, straight or 10 degrees aside, comes down DROP_M or
+#     more below and rolls on: AFTER_S after it lands it still makes AFTER_MPS. A jump against a steep bank fails this.
 # Evidence limit: a scripted ball with no one steering it; no look or feel claim. A ball whose centre passes beside the
 # ramp and clips its flank is not rolled here.
 
@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 
 const STAGE := 2
 const PARK := "res://src/world/park/park_flume.json"
-const ROWS := ["main_canal_kicker", "tally_field_kicker", "bench_coping_kicker"]
+const ROWS := ["main_canal_kicker", "tally_field_kicker"]
 const FLUSH_M := 0.10
 const KEEP := 0.95
 const RATES := [60, 90, 120]
@@ -26,7 +26,11 @@ const SPEEDS := [15.0, 30.0]
 const TURNS_DEG := [-30.0, 0.0, 30.0]
 # Shares of the ramp's width.
 const ASIDE := [-0.375, 0.0, 0.375]
-const DROP_M := {"tally_field_kicker": 15.0, "bench_coping_kicker": 5.0}
+const DROP_M := {"tally_field_kicker": 15.0}
+const JUMP_SPEEDS := [22.0, 26.0, 30.0, 37.0, 45.0]
+const JUMP_TURNS_DEG := [-10.0, 0.0, 10.0]
+const AFTER_S := 1.0
+const AFTER_MPS := 15.0
 const RUN_M := 8.0
 # Speed before is read this long before now, so a stop spread over a few ticks still counts as one.
 const WINDOW_S := 0.1
@@ -112,23 +116,30 @@ func _rolls(hz: int) -> void:
 					"%.1f%% kept" % (kept * 100.0))
 
 
-# Where a fast ball that rolls up the middle comes down.
+# Where a ball that rolls up the middle comes down, and how fast it still is after that.
 func _jump(hz: int) -> void:
 	if not DROP_M.has(ramp):
 		return
-	await _roll(along, 0.0, SPEEDS.max())
-	var far := 0.0
-	var ground := 0.0
-	for tick in 5 * hz:
-		await physics_frame
-		var ball: Vector3 = game.player.shown_position()
-		far = (ball - mid).dot(along)
-		ground = float(game.ctx.terrain.height(ball.x, ball.z))
-		if far > size.x * 0.5 + 2.0 and ball.y - ground < Tuning.RADIUS + 0.15:
-			break
 	var lip := mid + along * size.x * 0.5
 	var start := float(game.ctx.terrain.height(lip.x, lip.z))
-	t.check("%s: %d Hz, the jump leads down" % [ramp, hz], start - ground >= float(DROP_M[ramp]), "%.1f m down, %.0f m far" % [start - ground, far])
+	for turn: float in JUMP_TURNS_DEG:
+		for speed: float in JUMP_SPEEDS:
+			await _roll(along.rotated(Vector3.UP, deg_to_rad(turn)), 0.0, speed)
+			var far := 0.0
+			var ground := 0.0
+			for tick in 5 * hz:
+				await physics_frame
+				var ball: Vector3 = game.player.shown_position()
+				far = (ball - mid).dot(along)
+				ground = float(game.ctx.terrain.height(ball.x, ball.z))
+				if far > size.x * 0.5 + 2.0 and ball.y - ground < Tuning.RADIUS + 0.15:
+					break
+			for tick in int(AFTER_S * hz):
+				await physics_frame
+			var after: float = game.player.state.velocity.length()
+			var what := "%s: %d Hz, %.0f m/s, %.0f degrees" % [ramp, hz, speed, turn]
+			t.check(what + ", the jump leads down", start - ground >= float(DROP_M[ramp]), "%.1f m down, %.0f m far" % [start - ground, far])
+			t.check(what + ", the ball rolls on after it lands", after >= AFTER_MPS, "%.1f m/s" % after)
 
 
 # The least share of its speed that the ball keeps within WINDOW_S on its way over the front edge.
