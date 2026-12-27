@@ -61,6 +61,12 @@ const BESIDE := {
 	"lob_draw": [1.3, 0.0, 1.0, true, 1.5],
 	"sluice_valve_warning": [5.0, 0.0, 1.0, false, 1.0],
 	"rock_grind_dust_hiss": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_burrow": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_bore": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_lure": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_cut": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_dive": [5.0, 0.0, 1.0, false, 1.0],
+	"boil_rumble": [5.0, 0.0, 1.0, false, 1.2],
 }
 # With --plant=far the warning loses by its distance from the ball, and fades by the camera's, as other warnings do.
 const PLANT_FADE := {"max_m": 140.0, "dull_db": -24.0}
