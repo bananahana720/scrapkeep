@@ -118,6 +118,7 @@ var consumable_cap := CONSUMABLE_CAP
 
 var _pieces := {}
 var _order: Array[String] = []
+var cells_searched := 0  # the most that one search looked at
 var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
@@ -1494,7 +1495,9 @@ func _near(a: Vector3, b: Vector3, reach: float) -> Array[Piece]:
 	var box := AABB(a, Vector3.ZERO).expand(b).grow(reach)
 	var seen := {}
 	var out: Array[Piece] = []
-	for cell in _filled_cells(box):
+	var cells := _filled_cells(box)
+	cells_searched = maxi(cells_searched, cells.size())
+	for cell in cells:
 		for p in _grid.get(cell, []):
 			if not seen.has(p.id):
 				seen[p.id] = true
