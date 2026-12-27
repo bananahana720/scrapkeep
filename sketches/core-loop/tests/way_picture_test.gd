@@ -317,4 +317,9 @@ func _nothing_to_say() -> void:
 	_until(true, 0.05)
 	_sign.step(0.05, null, _cam, _ball(), _others)
 	_t.check("the end of the fight takes it away", not _sign.shown())
+	_begin()
+	_until(true, 0.05)
 	_warden.free()
+	_sign.step(0.05, null, _cam, _ball(), _others)
+	_t.check("also when he is freed with it", not _sign.shown())
+	_warden = null

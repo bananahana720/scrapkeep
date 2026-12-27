@@ -39,6 +39,14 @@ static func sign_of(shown: String) -> Texture2D:
 	return SIGNS[shown] if SIGNS.has(shown) else Icons.shape(shown)
 
 
+# The picture of what a tool is, whatever its key would do just now.
+static func sign_for(entry: Dictionary, moves_by: String) -> Texture2D:
+	var meaning := new()
+	meaning.step(true, false, moves_by)
+	var shown := meaning.picture(entry, false)
+	return AbilitySlots.sign_of(entry) if shown == "" else sign_of(shown)
+
+
 # "" where the picture the tool brought along is right.
 func picture(entry: Dictionary, hooked: bool) -> String:
 	var plain: String = PLAIN.get(entry.get("id", ""), "")

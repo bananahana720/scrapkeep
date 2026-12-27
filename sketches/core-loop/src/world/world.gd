@@ -415,6 +415,9 @@ func _keep_the_lead() -> void:
 	var stood := _lead if _lead > 0 and park_stands(_lead) else 0
 	if stood > 0:
 		_lead = 0
+	elif _lead > 0 and terrain.is_ready(_lead):
+		# The machines are begun when the park is told of. Where that was missed, nobody else would begin them.
+		_begin_machines(_lead)
 	for n in range(1, terrain.maps.size() + 1):
 		var ground: Node = terrain.park_ground(n)
 		if ground != null:
@@ -443,13 +446,25 @@ func parts_standing(stage: int) -> int:
 	return 1 + done.count(true)
 
 
+# Changes as a park that is built ahead gets on: with every part, every step of the ground and every machine.
+func how_far(stage: int) -> Array:
+	var ground: Node = terrain.park_ground(stage) if stage > 0 else null
+	var machines = _building.get(stage)
+	return [parts_standing(stage), ground.phase if ground != null else -1, machines.unbuilt_count() if is_instance_valid(machines) else -1]
+
+
 func _on_stage_freed(stage: int) -> void:
 	contraptions.erase(stage)
 	_building.erase(stage)
 
 
 func _on_stage_built(stage: int) -> void:
-	if not terrain.built_threaded(stage) or contraptions.has(stage) or _building.has(stage):
+	if terrain.built_threaded(stage):
+		_begin_machines(stage)
+
+
+func _begin_machines(stage: int) -> void:
+	if contraptions.has(stage) or _building.has(stage):
 		return
 	var root: Node3D = terrain.geometry_root(stage)
 	var rows: Node = terrain.park_rows(stage)
@@ -2459,6 +2474,13 @@ func _hold_ride(delta: float) -> void:
 		return
 	ctx.player.set_velocity_now(ride.release_velocity())
 	ride = null
+
+
+# Contraptions.still_lifts for the stage being played.
+func still_lifts(near: Vector3, reach: float, still: bool) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].still_lifts(near, reach, still)
 
 
 # Contraptions.aim_lift for the stage being played.

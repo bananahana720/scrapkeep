@@ -7,6 +7,9 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TURNED_SQUARE := 4
 
 const FLAG_ALIVE := EnemyBase.SOA_FLAG_ALIVE
+# Out past the first distance a machine that is drawn in full steps more rarely, inside the second it is itself again.
+const AFAR_M := 70.0
+const AFAR_BACK_M := 60.0
 const FLAG_PRIORITY := EnemyBase.SOA_FLAG_PRIORITY
 const FLAG_STD_FAR := EnemyBase.SOA_FLAG_STD_FAR
 const FLAG_CHASER := EnemyBase.SOA_FLAG_CHASER
@@ -142,7 +145,6 @@ var _cell_head := PackedInt32Array()
 var _cell_next := PackedInt32Array()
 var _cell_cx := PackedInt32Array()
 var _cell_cz := PackedInt32Array()
-var _grid_built_tick := -1
 
 # Archetype MultiMesh batch table (indices stored in batch_id)
 var _batches: Array[InstanceBuffer] = []
@@ -236,7 +238,6 @@ func clear() -> void:
 	_last_rank_tick = -100
 	_last_rank_ball = Vector3.INF
 	_last_uncloaked = true
-	_grid_built_tick = -1
 	_native_synced = false
 	_native_active = false
 	_hf_ground = null
@@ -772,7 +773,6 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 									pos_y[pi] = pos3[o3 + 1]
 									pos_z[pi] = pos3[o3 + 2]
 						_build_spatial_grid(count)
-						_grid_built_tick = tick
 						grid_ready = true
 					var sx := steer_x[idx]
 					var sz := steer_z[idx]
@@ -985,6 +985,8 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		var dz := pos_z[idx] - bz
 		var d2 := dx * dx + dy * dy + dz * dz
 		dist_sq[idx] = d2
+		var limit := AFAR_BACK_M if eb.is_afar() else AFAR_M
+		eb.set_afar(d2 > limit * limit)
 		var sticky_bias := 0.85 if tier[idx] == EnemyBase.LodTier.NEAR else 1.0
 		var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFF)
 		var tree_ord := mini(eb.get_index() if eb.is_inside_tree() else serial[idx], 0xFFFF)
@@ -1254,6 +1256,8 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	# and keeping GDScript and native C++ parity for pack_centre() and spatial queries).
 	if horde_on:
 		_step_near_roster(tick_dt, slot_tick, player_ref, flow_cb, uncloaked, direct_mode)
+	else:
+		_step_afar(tick_dt, slot_tick, player_ref, flow_cb, uncloaked)
 
 	# 2. Option B fast path: native C++ GDExtension hot-loop stepper (before O(N) GDScript scan!)
 	if try_native:
@@ -1271,7 +1275,6 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 
 	if need_grid:
 		_build_spatial_grid(n)
-		_grid_built_tick = slot_tick
 
 	_fast_idx.clear()
 	_fast_dt.clear()
@@ -1573,6 +1576,18 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			if _batch_dirty[b_idx] != 0 and is_instance_valid(_batches[b_idx]):
 				_batches[b_idx].flush()
 			_batch_dirty[b_idx] = 0
+
+
+# In a small crowd every near machine steps by itself, and only those that stand afar take turns.
+func _step_afar(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> void:
+	for i in _near_indices:
+		if i >= count or tier[i] != EnemyBase.LodTier.NEAR or (flags[i] & FLAG_ALIVE) == 0 or (flags[i] & FLAG_FROZEN) != 0:
+			continue
+		var eb := nodes[i]
+		if is_instance_valid(eb) and eb.is_afar():
+			eb.step_near_due(tick_dt, slot_tick)
+			# Always: nobody else notes where it is now, and by that it is called back.
+			_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 
 
 func _step_near_roster(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Callable,
@@ -2098,7 +2113,6 @@ func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick
 							pos_y[pi] = snap3[o3 + 1]
 							pos_z[pi] = snap3[o3 + 2]
 					_build_spatial_grid(count)
-					_grid_built_tick = slot_tick
 					if (f & FLAG_CHASER) != 0:
 						if (f & FLAG_FLANKER) == 0:
 							var stx := steer_x[i]

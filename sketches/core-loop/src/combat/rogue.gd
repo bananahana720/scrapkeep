@@ -45,11 +45,14 @@ const ATTACKS := {
 
 const MODELS := {
 	"rogue_crane": {"path": "res://assets/models/rogues/gate_crane.glb", "prefix": "GateCrane", "bone": "Crane",
-		"moving": ["Hook", "Leaf"], "reach": 6.9},
+		"moving": ["Hook", "Leaf"], "reach": 6.9,
+		"cracks": {"PlateLeft": Vector3(0.36, 0.0, 0.15), "PlateRight": Vector3(-0.36, 0.0, 0.15), "out": Vector3.BACK, "size": 0.75}},
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
-		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
+		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0,
+		"cracks": {"PlateLeft": Vector3(0.32, 0.0, 0.1), "PlateRight": Vector3(-0.32, 0.0, 0.1), "out": Vector3.BACK, "size": 0.62}},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
 		"moving": ["Spool", "Boom", "Harpoon"], "reach": 6.0,
+		"cracks": {"PlateLeft": Vector3(-0.09, 0.0, 0.32), "PlateRight": Vector3(-0.09, 0.0, -0.32), "out": Vector3.LEFT, "size": 0.62},
 		"lamp": {"path": "res://assets/models/rogues/tender_lamp.glb", "bulb": Vector3(0.0, 3.68, 0.0), "foot": 3.30}},
 }
 const MODEL_PARTS := {"Hull": "fleet_paint", "Armour": "part_state", "Core": "core_state"}
@@ -417,6 +420,10 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_set_leads()
 	_build_body()
 	_fit(1.0)
+
+
+func _may_stand_afar() -> bool:
+	return false
 
 
 func _refresh_priority() -> void:
@@ -1097,6 +1104,8 @@ func _build_model() -> bool:
 			"Core":
 				_core = mi
 				mi.material_override = _core_material
+	for leaf: String in ["PlateLeft", "PlateRight"]:
+		_crack_leaf(_rig, String(model.bone) + leaf, model.cracks[leaf], model.cracks.out, model.cracks.size)
 	if model.has("lamp"):
 		_lamp = RogueLamp.fit(model.lamp)
 		_body.add_child(_lamp)

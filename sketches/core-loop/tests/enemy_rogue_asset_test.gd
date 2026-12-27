@@ -125,9 +125,14 @@ func _assembly(rogue, kind: String) -> void:
 	var worn := [0, 0]
 	var primitive := false
 	var lamps := 0
+	var cracks := 0
 	for child in rogue.find_children("*", "MeshInstance3D", true, false):
 		var mi := child as MeshInstance3D
 		primitive = primitive or mi.mesh is PrimitiveMesh
+		# Drawn only while the next blow gets through, and counted on their own.
+		if mi.name == "FractureChevron":
+			cracks += int(not mi.is_visible_in_tree())
+			continue
 		if mi.name == LAMP:
 			lamps += 1
 			var lamp_tris := 0
@@ -147,6 +152,7 @@ func _assembly(rogue, kind: String) -> void:
 			draws += 1
 	print("%s live: %d T / %d V / %d D, and %d pieces worn with %d V" % [kind, tris, vertices, draws, worn[0], worn[1]])
 	_check(worn[0] <= WORN_DRAWS and worn[1] <= WORN_VERTICES, kind + " wears few and plain pieces")
+	_check(cracks == 2, "%s has a hidden crack for each leaf of its armour, %d" % [kind, cracks])
 	_check(lamps == int(Rogue.MODELS[kind].has("lamp")), kind + " has its warning lamp")
 	_check(rogue._rig != null, kind + " loads its GLB")
 	_check(tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3, kind + " fits the shared enemy budget")

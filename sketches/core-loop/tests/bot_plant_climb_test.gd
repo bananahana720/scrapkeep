@@ -73,6 +73,37 @@ class Probe extends BotDriver:
 		t.eq("the bot keeps steering toward the face", super._plant(target, delta), face)
 		t.check("the first usable mount gets the press", source.press.get("mount_pressed", false))
 
+	func check_ram(t, warden: Node3D, fight: Node3D, step: Vector3, delta: float) -> void:
+		_plant_state = "seek"
+		_hoist_fight(warden, delta)
+		t.eq("open hoist Warden: the bot rolls at him", steered, warden.mount_driver.pit.rig.global_position)
+		t.eq("open hoist Warden: the plant cycle does not run", plants, 0)
+		t.eq("open hoist Warden: a seek in progress drops to idle", _plant_state, "idle")
+		_act(step, null, delta, fight)
+		t.eq("after the opening the plant cycle runs again", plants, 1)
+
+
+class FakeRig:
+	var global_position := Vector3(2.0, 0.0, 3.0)
+
+
+class FakePit:
+	var rig := FakeRig.new()
+
+	func job(_target: Node3D) -> String:
+		return "ram_warden"
+
+
+class FakeDriver:
+	var pit := FakePit.new()
+
+
+class OpenWarden extends Node3D:
+	var mount_driver := FakeDriver.new()
+
+	func staggered() -> bool:
+		return true
+
 
 var _done := false
 
@@ -104,6 +135,11 @@ func _process(_delta: float) -> bool:
 	level._act(CLIMB_STEP, null, 1.0 / 90.0, fight)
 	t.check("level: the plant face replaces the steer", level.steered == FACE, str(level.steered))
 	t.eq("level: the plant cycle runs", level.plants, 1)
+
+	var warden := OpenWarden.new()
+	root.add_child(warden)
+	Probe.new(FakeGame.new()).check_ram(t, warden, fight, CLIMB_STEP, 1.0 / 90.0)
+	warden.free()
 
 	Probe.new(FakeGame.new()).check_mount(t, fight, 1.0 / 90.0)
 	fight.free()

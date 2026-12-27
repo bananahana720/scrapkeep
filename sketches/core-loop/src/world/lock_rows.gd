@@ -9,7 +9,6 @@ const SURGE := {"needs": ["surge_run"], "memo": "Outrun surge. Double cogs."}
 const AMBUSH := {"needs": ["ambush_altar"], "memo": "Survive ambush. Double cogs."}
 const HAULER := {"needs": ["hauler_bounty"], "memo": "Stop hauler. Double cogs."}
 const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Relay + outpost. Double cogs."}
-const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Outpost + hauler. Double cogs."}
 const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + hauler. Double cogs."}
 
 # When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,

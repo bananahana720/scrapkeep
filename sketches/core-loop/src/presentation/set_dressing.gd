@@ -16,7 +16,6 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
-const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
 const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
@@ -1039,17 +1038,6 @@ static func _broken_mesh(source: Mesh) -> ArrayMesh:
 	for vertex in source.get_faces():
 		var worn := 0.90 + 0.10 * sin(vertex.x * 17.0 + vertex.y * 11.0 + vertex.z * 23.0)
 		st.add_vertex(vertex * worn)
-	st.generate_normals()
-	return st.commit()
-
-static func _tuft_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for angle in [0.0, PI / 3.0, PI * 2.0 / 3.0]:
-		var side := Vector3(cos(angle), 0.0, sin(angle)) * 0.5
-		st.add_vertex(-side + Vector3.DOWN * 0.5)
-		st.add_vertex(Vector3(0.08, 0.5, 0.0))
-		st.add_vertex(side + Vector3.DOWN * 0.5)
 	st.generate_normals()
 	return st.commit()
 
