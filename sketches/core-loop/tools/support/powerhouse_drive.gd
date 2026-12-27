@@ -60,6 +60,7 @@ static func let_ball_pass_machines(tree: SceneTree) -> void:
 ## "jump", "slam" (pressed once, coming within reach of the point), "brake" and "coast" (held while
 ## heading there) and "follow", which looks where the ball is going instead of at the point, as a
 ## driver who only holds forward does. A line with "from_y" starts at that height, going level, instead of on the ground.
+## One with "until_past" ends behind both bends and says nothing of the landing or the Warden.
 static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.world.rebuild_pipe_works()
 	game.world.rebuild_destructibles()
@@ -155,6 +156,8 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 		# Behind both bends, where nothing of the building can take speed any more. Level, so a fall adds nothing.
 		if out.exit_mps > 0.0 and out.past_mps == 0.0 and at.x <= PAST_X:
 			out.past_mps = Vector2(player.state.velocity.x, player.state.velocity.z).length()
+			if line.has("until_past"):
+				break
 		if out.exit_mps > 0.0 and out.landing == Vector3.INF:
 			airborne = airborne + 1 if not player.state.grounded else 0
 			if airborne == 0 and out.has("flew"):
