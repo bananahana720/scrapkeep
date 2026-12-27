@@ -233,6 +233,11 @@ func refresh_prompt(ball: Vector3, targeted: bool) -> void:
 	_prompt_live = needed
 
 
+# Whether the words over it are up, or ready to come up.
+func hint_up() -> bool:
+	return _prompt_live
+
+
 func show_prompt(targeted: bool) -> void:
 	_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
 	var icon: String = Interactables.row(family)["icon"]
