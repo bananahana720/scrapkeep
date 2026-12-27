@@ -4,7 +4,7 @@ extends SceneTree
 # parks, the crews, the machines' health and pay, the jobs and the prices are the game's own. Only the ball's way and how
 # soon a machine near it falls are a model, with its numbers from real runs (pace_log.gd, scripts/pace-sim.mjs --fit).
 #   godot --headless --path . --script res://tools/pace_sim.gd -- --players=<json> --policy=skipper --luck=average
-#     --seeds=1-50 --out=<dir> [--director=credit] [--job-pay=1/1/1/1/1/1] [--price=1/1/1/1/1/1] [--tune=...]
+#     --seeds=1-50 --out=<dir> [--director=credit] [--job-pay=1/1/1/1/1/1] [--price=1/1/1/1/1/1]
 # Writes minutes-<policy>-<luck>.csv, stages-<policy>-<luck>.csv.
 
 const Director := preload("res://src/world/director.gd")
@@ -27,7 +27,7 @@ const MINUTE_KEYS := ["seed", "minute", "stage", "phase", "alive", "near", "clos
 	"kill_s", "still_s", "longest_still_s", "cap_full_s", "cogs", "earned", "price", "parts"]
 const STAGE_KEYS := ["seed", "stage", "seconds", "seek_s", "fight_s", "out_s", "boss_s", "groups", "groups_seek", "groups_fight", "arrived", "kills", "left",
 	"elites", "kill_s", "alive_mean", "close_mean", "close_most", "still_s", "longest_still_s", "first_near_s", "cap_full_s",
-	"earned_kills", "earned_jobs", "earned", "bought", "jobs", "parts_in", "parts_out", "longest_wait_s", "price"]
+	"cap_full_out_s", "earned_kills", "earned_jobs", "earned", "bought", "jobs", "parts_in", "parts_out", "longest_wait_s", "price"]
 
 var _fleet := Fleet.new()
 var _stats := {}
@@ -230,7 +230,7 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 	var paid := jobs.map(func(job): return {"at": Vector2(job["at"][0], job["at"][1]), "row": job})
 	var tally := {"seed": seed_value, "stage": stage, "seek_s": seek, "fight_s": fight, "out_s": leave, "groups": 0, "groups_seek": 0, "groups_fight": 0,
 		"arrived": 0, "kills": 0, "left": 0, "elites": 0, "kill_s": 0.0, "alive_mean": 0.0, "close_mean": 0.0,
-		"close_most": 0, "still_s": 0.0, "longest_still_s": 0.0, "first_near_s": -1.0, "cap_full_s": 0.0, "earned_kills": 0.0,
+		"close_most": 0, "still_s": 0.0, "longest_still_s": 0.0, "first_near_s": -1.0, "cap_full_s": 0.0, "cap_full_out_s": 0.0, "earned_kills": 0.0,
 		"earned_jobs": 0.0, "earned": 0.0, "bought": 0, "jobs": jobs.size(), "parts_in": run["parts"], "longest_wait_s": 0.0,
 		"price": roundi(RingRows.base_price(stage, "line") * _by_stage("price", stage))}
 	var machines: Array[Dictionary] = []
@@ -353,6 +353,7 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 			tally["first_near_s"] = clock
 		if near + director.arrivals.size() >= director.cap():
 			tally["cap_full_s"] += DT
+			tally["cap_full_out_s"] += DT if phase == "out" else 0.0
 			row["cap_full_s"] = float(row.get("cap_full_s", 0.0)) + DT
 		tally["close_most"] = maxi(tally["close_most"], close)
 		tally["close_mean"] += close

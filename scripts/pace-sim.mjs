@@ -21,7 +21,7 @@ const PILOTS = ["runner_gunner", "pylon_engineer", "tarn", "remembered_cannon"];
 const STAGES = [1, 2, 3, 4, 5, 6];
 const STRAY_S = 5;
 const TUNE_STEPS = 5;
-const PASSED_ON = ["director", "job-pay", "price", "tune", "ticks"];
+const PASSED_ON = ["director", "job-pay", "price"];
 
 export function quantile(values, q) {
   if (values.length === 0) return null;
@@ -328,13 +328,15 @@ const COMPARED = [
   "earned",
 ];
 
+const fullShare = (row) => (row.cap_full_s - row.cap_full_out_s) / (row.seek_s + row.fight_s);
+
 function modelStage(row) {
   const ticks = row.seek_s + row.fight_s;
   return {
     ...row,
     seconds: row.seconds - row.boss_s,
     still_share: row.still_s / ticks,
-    cap_full_share: row.cap_full_s / (ticks + row.out_s),
+    cap_full_share: fullShare(row),
   };
 }
 
@@ -415,7 +417,7 @@ const DEAD_AIR_S = 15;
 const FULL_SHARE = 0.25;
 const WAIT_S = 120;
 
-export function report(sets, minutes) {
+export function report(sets, minutes, players = null) {
   const lines = [
     "| Player | Luck | Park | Seconds | Way there | Fight | First machine near | Longest still | Still | Near ball, mean | Most | Fall after | Crowd limit reached | Elite groups' machines | Earned | Part costs | Bought | Longest wait for a part |",
     `|${"---|".repeat(18)}`,
@@ -428,7 +430,7 @@ export function report(sets, minutes) {
       if (!park.length) continue;
       const m = (key) => median(park.map((r) => r[key]));
       const still = median(park.map((r) => r.still_s / (r.seek_s + r.fight_s)));
-      const full = median(park.map((r) => r.cap_full_s / (r.seek_s + r.fight_s)));
+      const full = median(park.map(fullShare));
       lines.push(
         `| ${policy} | ${luck} | ${stage} | ${Math.round(m("seconds"))} | ${Math.round(m("seek_s"))} | ${Math.round(m("fight_s"))} | ${Math.round(m("first_near_s"))} | ${Math.round(m("longest_still_s"))} | ${Math.round(still * 100)} % | ${round(m("close_mean"), 1)} | ${m("close_most")} | ${round(m("kill_s"), 1)} | ${Math.round(full * 100)} % | ${round(mean(park.map((r) => r.elites)), 1)} | ${Math.round(m("earned"))} | ${m("price")} | ${round(mean(park.map((r) => r.bought)), 1)} | ${Math.round(m("longest_wait_s"))} |`,
       );
@@ -447,17 +449,18 @@ export function report(sets, minutes) {
     }
   }
   const sum = Object.entries(sets).map(([name, rows]) => {
-    const whole = STAGES.length
-      ? rows.reduce((a, r) => ((a[r.seed] = (a[r.seed] ?? 0) + r.seconds), a), {})
-      : {};
+    const whole = rows.reduce((a, r) => ((a[r.seed] = (a[r.seed] ?? 0) + r.seconds), a), {});
+    const parks = STAGES.filter((s) => rows.some((r) => r.stage === s));
+    const measured = players?.policies[name.split("-")[0]]?.stages;
+    const behind = measured ? parks.map((s) => measured[s]?.n ?? 0).join(", ") : "";
     const lasts = Object.values(whole).map((s) => s / 60);
-    return `| ${name} | ${lasts.length} | ${round(median(lasts), 1)} | ${round(quantile(lasts, 0.1), 1)} to ${round(quantile(lasts, 0.9), 1)} |`;
+    return `| ${name} | ${lasts.length} | ${parks.length} of ${STAGES.length} | ${behind} | ${round(median(lasts), 1)} | ${round(quantile(lasts, 0.1), 1)} to ${round(quantile(lasts, 0.9), 1)} |`;
   });
   return [
     "# Run pacing",
     "",
-    "| Player and luck | Runs | Minutes, middle | One in ten below, above |",
-    "|---|---|---|---|",
+    "| Player and luck | Runs | Parks played | Real runs behind each of them | Minutes for these parks, middle | One in ten below, above |",
+    "|---|---|---|---|---|---|",
     ...sum,
     "",
     "## Out of bounds",
@@ -590,7 +593,7 @@ async function main(argv) {
   if (!existsSync(args.players ?? PLAYERS))
     throw new Error("no player model yet: --log, then --fit");
   const { sets, minutes } = await simulate(args, out);
-  const text = report(sets, minutes);
+  const text = report(sets, minutes, JSON.parse(readFileSync(args.players ?? PLAYERS, "utf8")));
   writeFileSync(path.join(out, "report.md"), text);
   console.log(text);
   if (args.check) {

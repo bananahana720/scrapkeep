@@ -87,6 +87,7 @@ const row = {
   close_most: 5,
   kill_s: 4,
   cap_full_s: 5,
+  cap_full_out_s: 0,
   elites: 1,
   earned: 300,
   price: 300,
@@ -99,10 +100,16 @@ const row = {
 
 test("the report names a park out of its bounds and no other", () => {
   assert.match(report({ "skipper-average": [row] }, 1), /- none/);
+  const players = { policies: { skipper: { stages: { 1: { n: 4 } } } } };
+  assert.match(report({ "skipper-average": [row] }, 1, players), /\| 1 \| 1 of 6 \| 4 \| 1 \|/);
   const still = report({ "skipper-average": [{ ...row, longest_still_s: 21 }] }, 1);
   assert.match(still, /park 1: 21 s with no machine/);
   const full = report({ "skipper-average": [{ ...row, cap_full_s: 30 }] }, 1);
   assert.match(full, /limit holds groups back 60 %/);
+  const late = { ...row, cap_full_s: 30, cap_full_out_s: 30 };
+  const text = report({ "skipper-average": [late] }, 1);
+  assert.match(text, /- none/);
+  assert.match(text, /\| 4 \| 0 % \|/);
 });
 
 test("the comparison shows how far off the model is", () => {
