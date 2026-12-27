@@ -124,6 +124,8 @@ func _run() -> void:
 			struck = enemy
 	# A mute of these buses is undone at the next change of the mix.
 	for bus in ["Music", "Ambient"]:
+		# The player has no slider for the weather, and set_volume leaves a bus without one as it is.
+		_audio.volumes[bus] = 0.0
 		_audio.set_volume(bus, 0.0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("StingerMusic"), true)
 	# What the enemies say on their arrival has to be over.
@@ -236,6 +238,7 @@ func _before_the_fight(ball: Vector3, hard: Callable) -> void:
 	await _take(CALM_WAIT_S)
 	_strayed = strayed
 	_t.check("the mix is no longer that of a fight", _audio.fight_room() == 0.0, _audio.mix_state())
+	_t.check("no music and no weather plays into the takes", ["Music", "Ambient"].all(func(bus): return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) < SILENCE_DB))
 	var blow := await _loudest("the hard blow before the fight's mix", hard, 0.8, ["womp"])
 	for sound: String in MixRows.WARNINGS["near_db"]:
 		var said := {}
