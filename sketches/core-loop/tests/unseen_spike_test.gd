@@ -39,7 +39,13 @@ class BossPart extends Node3D:
 	var kind := "brindle_hull"
 
 
+class Fight:
+	func open_way() -> Vector3:
+		return Vector3.ZERO
+
+
 class Stand:
+	var combat := Fight.new()
 	var events := Events.new()
 	var flow := Flow.new()
 	var camera := View.new()
