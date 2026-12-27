@@ -44,6 +44,9 @@ class Crew extends CharacterBody3D:
 	func gives_warning() -> bool:
 		return false
 
+	func is_afar() -> bool:
+		return false
+
 	func at_work() -> bool:
 		return false
 

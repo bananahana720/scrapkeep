@@ -174,6 +174,8 @@ var _give := 0.0
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
+# Steps in a row in which it stood still although it is under way.
+var _waited := 0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 # How much of its waiting it shows, 0 to 1.
@@ -920,7 +922,16 @@ func _travel(delta: float) -> void:
 	if _last_at == Vector3.INF or delta <= 0.0:
 		_last_at = at
 		return
+	# Far off it moves in every third step, three times as far. The drawing goes on evenly in between.
+	if at == _last_at and enemy.is_afar() and _waited < enemy.AFAR_EVERY - 1:
+		_waited += 1
+	else:
+		_waited = 0
 	var step := global_basis.orthonormalized().inverse() * (at - _last_at)
+	if _waited > 0:
+		step = Vector3(0.0, 0.0, -_speed * delta)
+	elif enemy.is_afar():
+		step /= float(enemy.AFAR_EVERY)
 	_last_at = at
 	if step.length_squared() > 4.0:
 		return

@@ -6,6 +6,8 @@ extends SceneTree
 
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Game := preload("res://src/game.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,6 +15,8 @@ const T := preload("res://tests/support/t.gd")
 
 # Level round the place where the ball comes in.
 const STAGE := 2
+# Degrees in one step.
+const ROCKS_AT_MOST := 4.0
 
 var _t := T.new("horde_afar_test")
 var _game
@@ -23,6 +27,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Without a screen no machine is drawn walking, unless asked.
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -49,6 +56,11 @@ func _run() -> void:
 func _on_ground(at: Vector3) -> Vector3:
 	at.y = _game.world.terrain.height(at.x, at.z) + 1.5
 	return at
+
+
+# How the body stands on its wheels.
+func _pose_of(skeleton: Skeleton3D) -> Quaternion:
+	return skeleton.get_bone_pose_rotation(0)
 
 
 func _place(enemy: Enemy, at: Vector3) -> void:
@@ -83,8 +95,16 @@ func _case(few: bool) -> void:
 	for tick in 60:
 		await physics_frame
 	var starts := walkers.map(func(e): return e.global_position)
+	var drawn := walkers.map(func(e): return e.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D)
+	var poses := drawn.map(_pose_of)
+	var jerk := 0.0
 	for tick in 90:
 		await physics_frame
+		for i in drawn.size():
+			var pose := _pose_of(drawn[i])
+			jerk = maxf(jerk, rad_to_deg(pose.angle_to(poses[i])))
+			poses[i] = pose
+	_t.check("%s: its drawing rocks evenly from step to step" % name, jerk > 0.01 and jerk < ROCKS_AT_MOST, "%.2f degrees" % jerk)
 	var paces := []
 	for i in walkers.size():
 		paces.append(starts[i].distance_to(walkers[i].global_position) / walkers[i].walk_speed)
