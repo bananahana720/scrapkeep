@@ -1023,3 +1023,33 @@ function realDate(text) {
 export function overdueFindings(rows, today) {
   return rows.filter((row) => row.review < today);
 }
+
+export function parsePlaceholderGateResult(p) {
+  if (p?.error) {
+    throw new Error(`placeholder-gate spawn failed: ${p.error.message ?? p.error}`);
+  }
+  if (p?.signal) {
+    throw new Error(`placeholder-gate killed by signal ${p.signal}`);
+  }
+  const stderr = String(p?.stderr ?? "").trim();
+  const detail = stderr ? `: ${stderr.split("\n")[0].slice(0, 200)}` : "";
+  let rows;
+  try {
+    rows = JSON.parse(String(p?.stdout ?? ""));
+  } catch (err) {
+    throw new Error(
+      `placeholder-gate exited ${p?.status ?? "null"} with invalid JSON (${err.message})${detail}`,
+      { cause: err },
+    );
+  }
+  if (!Array.isArray(rows)) {
+    throw new Error(`placeholder-gate exited ${p?.status ?? "null"} with non-array JSON${detail}`);
+  }
+  const findingsExit = p.status === 1 && rows.length > 0;
+  if (p.status !== 0 && !findingsExit) {
+    throw new Error(`placeholder-gate failed with exit ${p.status}${detail}`);
+  }
+  const byKind = {};
+  for (const r of rows) byKind[r.kind] = (byKind[r.kind] ?? 0) + (r.count ?? 1);
+  return { total: Object.values(byKind).reduce((a, b) => a + b, 0), byKind };
+}
