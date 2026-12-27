@@ -79,6 +79,13 @@ const FLAG_UP_M := 19.5
 
 
 static func build(parent: Node3D, map, ground: Callable) -> Node3D:
+	for piece: Callable in pieces(parent, map, ground):
+		piece.call()
+	return parent.get_node("HighdraftCloth")
+
+
+# Puts the bare cloth under `parent` and hands out its pieces, in the order they are sewn.
+static func pieces(parent: Node3D, map, ground: Callable) -> Array[Callable]:
 	var root := Node3D.new()
 	root.name = "HighdraftCloth"
 	parent.add_child(root)
@@ -89,27 +96,37 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var rows: Array = map.park.get("park_rows", [])
 	# Cloth and planks that end at a terrace run on into the foot of its wall.
 	var deck := DeckGround.without_terraces(rows, ground)
+	var out: Array[Callable] = []
 	for row: Dictionary in rows:
 		if String(row["stamp"]) == "butte" and row.has("catch"):
-			_ring(root, row, deck, kit, ropes)
+			for k in RING_SHEETS:
+				out.append_array(_ring_sheet(k, root, row, deck, kit, ropes))
 		elif row.has("catch"):
-			_apron(root, row, deck, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
+			out.append_array(_apron(root, row, deck, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails))
 		if row.get("hem", false):
-			_bare_end(root, row, deck, ropes)
+			out.append(_bare_end.bind(root, row, deck, ropes))
 		if row.get("roped", false):
-			var edge := edge_pieces(row, deck)
-			for piece: String in edge:
-				kit[piece] = (kit.get(piece, [] as Array[Transform3D]) as Array[Transform3D]) + edge[piece]
+			out.append(_edge.bind(row, deck, kit))
 	for row: Dictionary in map.park.get("wear_rows", []):
 		if row.has("runner"):
-			_runner(root, row, ground, kit)
+			out.append(_runner.bind(root, row, ground, kit))
 	for row: Dictionary in map.park.get("trace_rows", []):
 		if TRACE_M.has(row["kind"]):
-			_trace(root, row, ground, kit)
+			out.append(_trace.bind(root, row, ground, kit))
+	out.append(_place_kit.bind(root, kit))
+	out.append(_ropes.bind(root, ropes))
+	return out
+
+
+static func _edge(row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+	var edge := edge_pieces(row, ground)
+	for piece: String in edge:
+		kit[piece] = (kit.get(piece, [] as Array[Transform3D]) as Array[Transform3D]) + edge[piece]
+
+
+static func _place_kit(root: Node3D, kit: Dictionary) -> void:
 	for piece: String in kit:
 		_place(root, piece, kit[piece])
-	_ropes(root, ropes)
-	return root
 
 
 static func _y(ground: Callable, at: Vector2) -> float:
@@ -130,14 +147,24 @@ static func _landing(row: Dictionary, tracks: Array) -> float:
 	return best
 
 
-static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], sails: DeckSails) -> void:
+static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], sails: DeckSails) -> Array[Callable]:
 	var f := ParkStamps.frame(row)
+	var along: Vector2 = f["along"]
+	var across: Vector2 = f["across"]
+	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
+	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
+	var sheet := {}
+	var out := _sheet(sheet, root, row, ground, landing, kit, ropes, f["length"], f["width"], lie, String(row["id"]))
+	out.append(_masts.bind(sheet, f, ground, kit, ropes, sails))
+	return out
+
+
+# The two masts at the far corners of a landing curve, with their sails and stays.
+static func _masts(sheet: Dictionary, f: Dictionary, ground: Callable, kit: Dictionary, ropes: Array[Transform3D], sails: DeckSails) -> void:
 	var along: Vector2 = f["along"]
 	var across: Vector2 = f["across"]
 	var half: float = f["width"] * 0.5
 	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
-	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
-	var sheet := _sheet(root, row, ground, landing, kit, ropes, f["length"], f["width"], lie, String(row["id"]))
 	var at: Callable = sheet["at"]
 	var spar: float = sheet["end"] + SPAR_OUT_M
 	var linen := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
@@ -155,21 +182,19 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), spar)))
 
 
-# The same curve all the way round a deck, sheet by sheet.
-static func _ring(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary, ropes: Array[Transform3D]) -> void:
+# One sheet of the same curve all the way round a deck.
+static func _ring_sheet(k: int, root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary, ropes: Array[Transform3D]) -> Array[Callable]:
 	var f := ParkStamps.frame(row)
 	var radius: float = f["width"] * 0.5
-	for k in RING_SHEETS:
-		var middle := TAU * k / RING_SHEETS
-		var lie := func(u: float, v: float) -> Vector2: return f["at"] + Vector2.UP.rotated(middle - u / radius) * (radius - v)
-		_sheet(root, row, ground, 0.0, kit, ropes, ParkStamps.butte_side_m(f), TAU * radius / RING_SHEETS, lie, "%s_%d" % [row["id"], k])
+	var middle := TAU * k / RING_SHEETS
+	var lie := func(u: float, v: float) -> Vector2: return f["at"] + Vector2.UP.rotated(middle - u / radius) * (radius - v)
+	return _sheet({}, root, row, ground, 0.0, kit, ropes, ParkStamps.butte_side_m(f), TAU * radius / RING_SHEETS, lie, "%s_%d" % [row["id"], k])
 
 
 # One sheet of a landing curve and the cloths that hang below its foot. `lie` gives the place `u` metres along the edge
-# from the sheet's middle and `v` metres in from the foot. Returns `at`, the same place on the sheet itself, and `end`, the
-# `v` where sheet and spar end.
-static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], length: float, width: float, lie: Callable, label: String) -> Dictionary:
-	var half := width * 0.5
+# from the sheet's middle and `v` metres in from the foot. The first piece puts `at` into `sheet`, the same place on the sheet
+# itself, and `end`, the `v` where sheet and spar end.
+static func _sheet(sheet: Dictionary, root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], length: float, width: float, lie: Callable, label: String) -> Array[Callable]:
 	var along: Vector2 = (lie.call(0.0, 1.0) - lie.call(0.0, 0.0)).normalized()
 	var across: Vector2 = (lie.call(1.0, 0.0) - lie.call(-1.0, 0.0)).normalized()
 	var material := _material(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along)
@@ -186,24 +211,35 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 			p = lie.call(u, v)
 			y += v * float(row["catch"]["foot_slope"])
 		return Vector3(p.x, y, p.y)
-	var end := _ground_end(at, ground, half)
+	sheet["at"] = at
+	return [_sew.bind(sheet, root, ground, length, width, label, material),
+		func() -> void: _hang(root, at, lie, width, sheet["end"], label, material, ropes),
+		_spars.bind(sheet, lie, length, width, kit)]
 
-	var sheet := SurfaceTool.new()
-	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+static func _sew(sheet: Dictionary, root: Node3D, ground: Callable, length: float, width: float, label: String, material: ShaderMaterial) -> void:
+	var at: Callable = sheet["at"]
+	var half := width * 0.5
+	var end := _ground_end(at, ground, half)
+	sheet["end"] = end
+	var cloth := SurfaceTool.new()
+	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var long_cells := int(ceilf((length - end) / CELL_M))
 	var wide_cells := int(ceilf(width / CELL_M))
 	for j in long_cells + 1:
 		var v := minf(end + j * CELL_M, length)
 		for i in wide_cells + 1:
 			var u := minf(-half + i * CELL_M, half)
-			sheet.set_uv(Vector2(u, v))
-			sheet.set_color(Color.BLACK)
-			sheet.add_vertex(at.call(u, v))
-	_weld(sheet, wide_cells, long_cells)
-	_show(root, "Sheet_" + label, sheet, material)
+			cloth.set_uv(Vector2(u, v))
+			cloth.set_color(Color.BLACK)
+			cloth.add_vertex(at.call(u, v))
+	_weld(cloth, wide_cells, long_cells)
+	_show(root, "Sheet_" + label, cloth, material)
 
-	_hang(root, at, lie, width, end, label, material, ropes)
 
+static func _spars(sheet: Dictionary, lie: Callable, length: float, width: float, kit: Dictionary) -> void:
+	var at: Callable = sheet["at"]
+	var end: float = sheet["end"]
 	var tiles := _tiles(width)
 	# As long as its share of the edge, so that the last one does not stand out past the side.
 	var stretch := Vector3(width / tiles.size() / TILE_M, 1.0, 1.0)
@@ -216,7 +252,6 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		var edge: Vector2 = (lie.call(u + 1.0, 0.0) - lie.call(u - 1.0, 0.0)).normalized()
 		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
 		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
-	return {"at": at, "end": end}
 
 
 # The cloths of uneven length that hang down before an edge, each on its own ropes. `at` and `lie` as for a sheet, `end` is the
@@ -239,13 +274,22 @@ static func _hang(root: Node3D, at: Callable, lie: Callable, width: float, end: 
 		while absf(drop - last) < 1.8 or drop == 0.0:
 			drop = rng.randf_range(HANG_M.x, HANG_M.y)
 		var tail := rng.randf_range(-0.3, 0.3)
+		# What a cloth hangs from is the same all the way down.
+		var tops: Array[Vector3] = []
+		var rims: Array[Vector3] = []
+		var outs: Array[Vector2] = []
+		for i in wide * HANG_CELLS + 1:
+			var u := left + float(i) / (wide * HANG_CELLS) * wide * STRIP_M
+			tops.append(_hem(at, u))
+			rims.append(at.call(u, 0.0))
+			outs.append(_out(lie, u))
 		for j in HANG_ROWS + 1:
 			var down := float(j) / HANG_ROWS
 			for i in wide * HANG_CELLS + 1:
 				var share := float(i) / (wide * HANG_CELLS)
-				var top: Vector3 = _hem(at, left + share * wide * STRIP_M)
-				var rim: Vector3 = at.call(left + share * wide * STRIP_M, 0.0)
-				var out := _out(lie, left + share * wide * STRIP_M)
+				var top := tops[i]
+				var rim := rims[i]
+				var out := outs[i]
 				# One side hangs lower, and between the seams the hem sags in a slack curve.
 				var ragged := 1.0 - down * (absf(tail) * 0.5 - tail * (share - 0.5) + 0.2 * (1.0 - absf(sin(share * wide * PI))))
 				var bulge := sin(down * PI) * 0.8 + down * 0.7

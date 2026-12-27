@@ -114,7 +114,7 @@ func _burst(at: Vector3, reach: float, damage: float, knock: float) -> void:
 # --- shifting up
 
 
-func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+func _on_struck(enemy: Node3D, kind: String, _blow: float) -> void:
 	if not ctx.player.kit.sprinting or not ctx.player.tree.knob("sprint_gears"):
 		return
 	if kind == "ram":

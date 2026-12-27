@@ -450,6 +450,11 @@ func _is_mounted_dam() -> bool:
 	return spec.get("park_landmark", false) and family == Roster.REACTOR and mounting == "dam_face"
 
 
+# The Wardens of the first two parks are built of the works they hang in, and wear no body. `at` is where a Warden hangs.
+static func wears_works(at: String) -> bool:
+	return at in ["dam_face", "flume"]
+
+
 func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
 

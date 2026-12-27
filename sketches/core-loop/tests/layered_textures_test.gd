@@ -311,7 +311,7 @@ func _writers() -> Array[String]:
 			folders.append(folder.path_join(sub))
 		for file in DirAccess.get_files_at(folder):
 			var text := FileAccess.get_file_as_string(folder.path_join(file)) if file.ends_with(".gd") else ""
-			if [".update_layer(", "texture_2d_update(", "texture_replace("].any(func(call: String) -> bool: return text.contains(call)):
+			if [".update_layer(", "texture_2d_update(", "texture_replace("].any(func(written: String) -> bool: return text.contains(written)):
 				found.append(folder.path_join(file))
 	return found
 

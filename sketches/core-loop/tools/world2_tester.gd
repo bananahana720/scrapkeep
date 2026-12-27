@@ -203,10 +203,16 @@ func _write_row() -> void:
 		nearest = minf(nearest, gap)
 		near += int(gap < NEAR_M)
 	var warden = game.flow.warden
+	var nearest_m: Variant = null
+	if is_finite(nearest):
+		nearest_m = snappedf(nearest, 0.1)
+	var warden_m: Variant = null
+	if is_instance_valid(warden):
+		warden_m = snappedf(warden.global_position.distance_to(ball), 0.1)
 	_rows.store_line(JSON.stringify({"f": Engine.get_process_frames(), "at": _v(ball), "speed": snappedf(game.player.state.velocity.length(), 0.1),
-		"hp": snappedf(game.run.hp, 0.1), "near": near, "nearest": snappedf(nearest, 0.1) if is_finite(nearest) else null,
+		"hp": snappedf(game.run.hp, 0.1), "near": near, "nearest": nearest_m,
 		"attacking": get_tree().get_nodes_in_group(AttackBudget.ATTACKING).size(), "chunks": _chunks(),
-		"warden_m": snappedf(warden.global_position.distance_to(ball), 0.1) if is_instance_valid(warden) else null,
+		"warden_m": warden_m,
 		"state": game.flow.state_name(), "held": get_tree().paused or game.player.frozen() or game.launch_take.busy(), "goal": _driver.goal_now(),
 		"mounted": game.player.kit.mounted, "hooked": game.player.kit.hooked, "brake": bool(_driver.source.hold.get("brake_held", false)),
 		"cpu_ms": snappedf(_cpu_ms, 0.01), "wall_ms": snappedf(_wall_ms, 0.01), "music_db": _bus_db("Music"), "sfx_db": _bus_db("SFX"),
