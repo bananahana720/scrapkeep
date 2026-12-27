@@ -231,7 +231,7 @@ func refresh(profile, radio) -> void:
 	_fill(_tape, _tape_rows, read["ids"], true, read["ids"], active_track)
 	tune_button.text = "On the radio" if tape_live else "Play on the radio"
 	if focused != "":
-		focus(focused[0] == "t", focused.substr(2))
+		focus(focused[0] == "t", focused.substr(2), true)
 	_suppress_focus_audio = false
 
 
@@ -287,17 +287,21 @@ func focused_id() -> String:
 	return ""
 
 
-func focus(on_tape: bool, id: String) -> void:
+func focus(on_tape: bool, id: String, quiet := false) -> void:
 	var rows := _tape_rows if on_tape else _rows
 	if rows.has(id):
-		_focus_row.call_deferred(rows[id])
+		_focus_row.call_deferred(rows[id], quiet)
 	elif not _rows.is_empty():
-		_focus_row.call_deferred(_rows.values()[0])
+		_focus_row.call_deferred(_rows.values()[0], quiet)
 
 
-func _focus_row(row: Button) -> void:
-	if is_instance_valid(row) and row.is_visible_in_tree():
-		row.grab_focus()
+func _focus_row(row, quiet := false) -> void:
+	if is_instance_valid(row) and row is Control and (row as Control).is_visible_in_tree():
+		var was := _suppress_focus_audio
+		if quiet:
+			_suppress_focus_audio = true
+		(row as Control).grab_focus()
+		_suppress_focus_audio = was
 
 
 func focus_first() -> void:

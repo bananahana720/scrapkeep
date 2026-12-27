@@ -30,9 +30,6 @@ static func confirm_pitch(step_index: int) -> float:
 	return Harmony.ratio(Harmony.pentatonic_step(clampi(step_index, 0, 7)))
 
 
-func streak_intensity() -> float:
-	return clampf(float(streak) / float(PHRASE_LENGTH), 0.0, 1.0)
-
 var ctx
 var audio
 var phrase: Array = []
@@ -55,7 +52,7 @@ func setup(ctx_ref, audio_ref, vfx_ref = null) -> void:
 	add_child(vanes)
 	vanes.setup(ctx)
 	if vfx_ref != null:
-		vanes.landed.connect(vfx_ref.landing_ring)
+		vanes.landed.connect(vfx_ref.landing_light)
 
 
 func _on_run_started(_class_id: String) -> void:

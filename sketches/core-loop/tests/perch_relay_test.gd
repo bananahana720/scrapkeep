@@ -548,7 +548,7 @@ func _calls(row: Dictionary, hz: int) -> void:
 		if held:
 			t.check("with the bolt only its post has a ring", hoops.filter(func(hoop): return hoop.is_visible_in_tree()).size() == 1
 					and lit.call().size() == 1 and lit.call()[0].global_position.distance_to(post) < 1.0)
-			t.check("and the goal line says carry", hand.guard_words == spec.guard_line)
+			t.check("and the goal line says carry", hand.guard_words == spec.guard_line and not hand.fetch_bolt)
 		var same := true
 		var tick := 0
 		var tops := {}
@@ -571,7 +571,7 @@ func _calls(row: Dictionary, hz: int) -> void:
 					and beats[-1][0] - beats[-2][0] < beats[1][0] - beats[0][0] and beats.all(func(beat): return beat[1] == post), str(beats.size()))
 			t.check("its arrows stamp", tops.size() >= 5)
 			relay.expire()
-			t.check("a lost bolt puts the post's ring out and the line says fetch", hand.guard_words == spec.fetch_line and carry.burnt_out == 1
+			t.check("a lost bolt puts the post's ring out and the line says fetch", hand.guard_words == spec.fetch_line and hand.fetch_bolt and carry.burnt_out == 1
 					and lit.call().size() == 1 and lit.call()[0].global_position.distance_to(relay.source) < 1.0)
 			t.check("a miss costs no health and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
 		arena.free()

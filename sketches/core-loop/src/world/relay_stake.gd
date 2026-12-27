@@ -350,7 +350,7 @@ func reach_point() -> Vector3:
 
 
 func ready_now() -> bool:
-	return relay != null and not spent and not relay.charging()
+	return relay != null and not spent and not relay.charging() and not relay.kept
 
 
 func visual_state() -> String:

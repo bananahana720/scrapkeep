@@ -1,11 +1,16 @@
+# PLANT --plant-lamp-cold -> [hooker machine's lamp burns red before the blow]
 extends SceneTree
 
 # A crew's eye (W1-83, CrewLamp): every job head carries one lamp on its own part, facing the way
 # the crew faces and standing on the head's front, not buried in it; it brightens with the warning
 # exactly as the telegraph fills, holds through the live phase, fades after, and goes dark at death.
+# A crew machine (machine_body.gd) has its lamp in its own head: one of them, warm at rest, red from the
+# wind-up on, warm again after the blow and out at death.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 
 # How far in front of the lens the head may still stand (the bola's lantern bars are 0.03 m out).
@@ -23,7 +28,10 @@ func _run() -> void:
 	await _boot()
 	var ball: Vector3 = _game.player.ball_position()
 	for kind in CrewLamp.ROWS:
-		await _seated(kind, ball + Vector3(14.0, 1.6, 0.0))
+		if MachineBody.built(kind):
+			await _machine_seated(kind, ball + Vector3(14.0, 1.6, 0.0))
+		else:
+			await _seated(kind, ball + Vector3(14.0, 1.6, 0.0))
 	await _one_draw(ball)
 	await _follows_warning()
 	quit(_t.verdict())
@@ -32,7 +40,7 @@ func _run() -> void:
 func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -77,12 +85,21 @@ func _seated(kind: String, at: Vector3) -> void:
 	await physics_frame
 
 
+func _machine_seated(kind: String, at: Vector3) -> void:
+	var enemy = _game.combat.spawn_enemy(kind, at)
+	await physics_frame
+	var lamps: Array = enemy.machine.find_children("WarningLamp", "Node3D", true, false) if enemy.machine != null else []
+	_t.check(kind + " machine has one lamp and no second one", lamps.size() == 1 and enemy.find_child("CrewLamp", true, false) == null, str(lamps.size()))
+	enemy.free()
+	await physics_frame
+
+
 # Every eye in the world is one instance of one MultiMesh: the lamps add one draw in all, and an
 # instance leaves with its crew.
 func _one_draw(ball: Vector3) -> void:
 	var crews := []
 	for i in 4:
-		crews.append(_game.combat.spawn_enemy(["hooker", "swatter", "netcaster", "mag_trapper"][i], ball + Vector3(12.0 + 4.0 * i, 1.6, 6.0)))
+		crews.append(_game.combat.spawn_enemy(["deflector", "swatter", "netcaster", "gyro_jammer"][i], ball + Vector3(12.0 + 4.0 * i, 1.6, 6.0)))
 	await process_frame
 	var fields: Array = root.find_children(CrewLamp.FIELD, "MultiMeshInstance3D", true, false)
 	_t.check("one lamp field in the world", fields.size() == 1, str(fields.size()))
@@ -106,7 +123,7 @@ func _one_draw(ball: Vector3) -> void:
 	var room: int = field.multimesh.instance_count
 	var crowd := []
 	for i in room:
-		crowd.append(_game.combat.spawn_enemy("hooker", ball + Vector3(12.0 + float(i % 8) * 3.0, 1.6, -8.0 - float(i / 8) * 3.0)))
+		crowd.append(_game.combat.spawn_enemy("swatter", ball + Vector3(12.0 + float(i % 8) * 3.0, 1.6, -8.0 - float(i / 8) * 3.0)))
 	await process_frame
 	_t.check("a full field grows to take every lamp", field.lamps() == room + 3 and field.multimesh.instance_count >= room + 3, "%d lamps, room %d" % [field.lamps(), field.multimesh.instance_count])
 	_t.check("the field runs while the tree is paused (stills)", field.process_mode == Node.PROCESS_MODE_ALWAYS)
@@ -119,8 +136,60 @@ func _one_draw(ball: Vector3) -> void:
 func _follows_warning() -> void:
 	# The bola thrower's telegraph stays open all wind-up (its _warn_progress is 0); its lamp still
 	# follows the wind-up's own clock.
-	for kind in ["hooker", "bola_thrower"]:
-		await _warns(kind, _game.player.ball_position())
+	await _warns("bola_thrower", _game.player.ball_position())
+	await _machine_warns("hooker", _game.player.ball_position())
+
+
+# 0 is the warm light, 1 the red, -1 is out. A lamp that was never lit has no value yet.
+func _red(enemy) -> float:
+	var red = enemy.machine.skin.get_instance_shader_parameter("inst_lamp")
+	return 0.0 if red == null or T.plant_active("--plant-lamp-cold") else float(red)
+
+
+func _machine_warns(kind: String, ball: Vector3) -> void:
+	# Without a window the machines stand still unless a test asks them to play.
+	EnemyClips.headless = true
+	var enemy = _game.combat.spawn_enemy(kind, ball + Vector3(10.0, 1.6, 0.0))
+	enemy.hp = 100000.0
+	var rest := -1.0
+	var rising := true
+	var last := 0.0
+	var warned := false
+	var lived := false
+	var held := true
+	for i in 900:
+		# A rolling ball would tear the hooker along.
+		_game.player.reset_to(ball)
+		await physics_frame
+		if enemy.phase == enemy.Phase.ROAM and not warned and rest < 0.0 and i > 5:
+			rest = _red(enemy)
+		if enemy.phase == enemy.Phase.WARN:
+			warned = true
+			rising = rising and _red(enemy) >= last
+			last = _red(enemy)
+		elif enemy.phase == enemy.Phase.LIVE:
+			held = held and (lived or _red(enemy) > 0.99)
+			lived = true
+		elif lived:
+			break
+	_t.check(kind + " machine warned and went live", warned and lived)
+	_t.check(kind + " machine's lamp is warm at rest", rest == 0.0, "%.2f" % rest)
+	_t.check(kind + " machine's lamp burns red before the blow", rising and last > 0.99 and held, "%.2f" % last)
+	for i in 60:
+		_game.player.reset_to(ball)
+		await physics_frame
+	_t.check(kind + " machine's lamp is warm again after the blow", _red(enemy) < 0.01, "%.2f" % _red(enemy))
+	var skin: MeshInstance3D = enemy.machine.skin
+	enemy.hp = 1.0
+	enemy.take_damage(10.0)
+	# It falls first; what lies there has no light.
+	var lit := 0
+	while is_instance_valid(skin) and skin.get_instance_shader_parameter("inst_lamp") != -1.0 and lit < 360:
+		await physics_frame
+		lit += 1
+	_t.check(kind + " machine lies dark after its fall", lit < 360, "%d ticks" % lit)
+	EnemyClips.reset_for_tests()
+	await physics_frame
 
 
 func _warns(kind: String, ball: Vector3) -> void:

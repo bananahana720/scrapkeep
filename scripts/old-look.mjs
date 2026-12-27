@@ -1,10 +1,18 @@
 const OUTLINE = "src/presentation/ink_outline.gd";
 const WORD = "src/presentation/world_fx/world_fx_word.gd";
 
-const code = (text) => text.replace(/(^|\s)#[^\n"]*$/gm, "$1");
+let last = { text: null };
+
+// quirk: the three rules and their line numbers read the same file one after another.
+function code(text) {
+  if (last.text !== text) last = { text, code: text.replace(/(^|\s)#[^\n"]*$/gm, "$1") };
+  return last.code;
+}
+
 const lineAt = (text, at) => text.slice(0, at).split("\n").length;
 
 function aliases(text, target) {
+  if (!text.includes(target)) return [];
   const load = `(?:preload|load)\\("res://${target.replaceAll(".", "\\.")}"\\)`;
   return [...text.matchAll(new RegExp(`\\b(\\w+)\\s*:?=\\s*${load}`, "g"))].map((m) => m[1]);
 }
@@ -17,10 +25,12 @@ function calls(text, target, method) {
 }
 
 export function outlineUses(text) {
+  if (!text.includes(OUTLINE)) return [];
   return calls(code(text), OUTLINE, "apply|ink|hull|rider_material");
 }
 
 export function wordStamps(text, rel = "") {
+  if (!text.includes(WORD) && !text.includes('"word"')) return [];
   const src = code(text);
   const rows = rel.startsWith("src/ui/")
     ? []
@@ -29,6 +39,7 @@ export function wordStamps(text, rel = "") {
 }
 
 export function flatMaterials(text) {
+  if (!text.includes("StandardMaterial3D.new()")) return [];
   const src = code(text);
   return [...src.matchAll(/(?:\b(\w+)\s*(?::\s*\w+\s*)?:?=\s*)?\bStandardMaterial3D\.new\(\)/g)]
     .filter((match) => {

@@ -1,39 +1,23 @@
 extends RefCounted
 
 const Gauge := preload("res://src/ui/ball_gauge.gd")
-const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-# The gauge in the corner: health is the arc, armour the plates round it. A quarter or less is
-# told three ways besides the arc's length: another colour, a broken heart that beats, and steam.
-# Every change says its cause: a gift swells, mending by itself breathes, a loss stays cut off.
+# How the ball is doing, as numbers over time: a gift lights up and settles, or waits for its spark, a loss
+# stays for half a second, the plates come off one by one. What the dash makes of them: instrument_reading_test.
 # `-- --plant-mute-gift` hides the gifts from the gauge and must turn this red.
 
 
 func run(t) -> void:
 	var reduced: bool = UiTokens.reduced_motion
-	UiTokens.reduced_motion = false
 	var gauge = Gauge.new()
 	t.check("nothing is drawn before the first reading", not gauge.drawn_marks())
 	gauge.set_health(100.0, 100.0, 0.0)
-	t.check("a whole ball is at peace", not gauge.low() and gauge.steam().is_empty() and gauge.beat() == 0.0 and gauge.arc_color() == Palette.LEDGER_CREAM)
+	t.check("a whole ball is at peace", not gauge.low())
 	gauge.set_health(26.0, 100.0, 0.0)
-	t.check("just over a quarter is not low", not gauge.low() and gauge.steam().is_empty())
+	t.check("just over a quarter is not low", not gauge.low())
 	gauge.set_health(25.0, 100.0, 0.0)
-	t.check("a quarter is low, and the arc changes colour", gauge.low() and gauge.arc_color() == Palette.BRICK)
-	t.check("the red light that means danger stays out of it", gauge.arc_color() != Palette.HAZARD)
-	t.check("steam blows", not gauge.steam().is_empty())
-	var height := 0.0
-	for i in 60:
-		gauge._process(0.02)
-		height = maxf(height, gauge.beat())
-	t.check("the broken heart beats", height > 0.8, "%.2f" % height)
-	UiTokens.reduced_motion = true
-	var still: PackedVector3Array = gauge.steam()
-	gauge._process(0.3)
-	t.check("with little motion the heart rests and the steam hangs still", gauge.beat() == 0.0 and not still.is_empty() and gauge.steam() == still)
-	UiTokens.reduced_motion = reduced
-
+	t.check("a quarter is low", gauge.low())
 	gauge.set_armour(0.0)
 	t.check("who never had armour sees no place for it", gauge.beds() == 0 and gauge.plates_on() == 0)
 	gauge.set_armour(1.0)
@@ -69,7 +53,7 @@ func _causes(t) -> void:
 	var gauge = _gauge_at(60.0)
 	_give(gauge)
 	gauge.set_health(75.0, 100.0, 0.0)
-	t.check("a gift lights up at once", gauge.gift_glow() == 1.0 and gauge.filled() == 0.75 and gauge.breath() < 0.0)
+	t.check("a gift lights up at once", gauge.gift_glow() == 1.0 and gauge.filled() == 0.75)
 	gauge._process(Gauge.GIFT_S * 0.5)
 	t.near("and settles", gauge.gift_glow(), 0.5, 0.01)
 	gauge._process(Gauge.GIFT_S * 0.5 + 0.001)
@@ -101,18 +85,12 @@ func _causes(t) -> void:
 
 	for rate: int in [60, 90, 120]:
 		gauge = _gauge_at(50.0)
-		var low := 1.0
-		var high := 0.0
-		for i in rate * 3:
+		var glowed := 0.0
+		for i in rate:
 			gauge.set_health(50.0 + 3.0 * (i + 1) / rate, 100.0, 0.0)
 			gauge._process(1.0 / rate)
-			if i > rate:
-				low = minf(low, gauge.breath())
-				high = maxf(high, gauge.breath())
-		t.check("mending by itself breathes, %d a second" % rate, low < 0.1 and low >= 0.0 and high > 0.9 and gauge.gift_glow() == 0.0, "%.2f to %.2f" % [low, high])
-		for i in rate:
-			gauge._process(1.0 / rate)
-		t.check("and stops with it", gauge.breath() < 0.0)
+			glowed = maxf(glowed, gauge.gift_glow())
+		t.check("mending by itself is no gift, %d a second" % rate, glowed == 0.0 and is_equal_approx(gauge.filled(), 0.53))
 		gauge.free()
 
 	gauge = _gauge_at(100.0)

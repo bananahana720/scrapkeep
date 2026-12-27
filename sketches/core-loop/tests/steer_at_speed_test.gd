@@ -8,6 +8,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -97,7 +98,7 @@ func _held(deg: float, brake := false) -> Intent:
 func _old_push(state, tuning, deg: float, brake := false) -> Vector3:
 	var wish := Rules.wish_direction(_held(deg), Basis.IDENTITY, state)
 	var head := clampf(1.0 - state.velocity.dot(wish) / (tuning.f("cruise") * state.cruise_boost), 0.0, 1.0)
-	var scale: float = tuning.f("air_control") if not state.grounded else (Tuning.BRAKE_TURN_BOOST if brake else 1.0)
+	var scale: float = tuning.f("air_control") if not state.grounded else (FeelTuning.live().brake_turn_boost if brake else 1.0)
 	return wish * tuning.f("drive_accel") * head * scale
 
 

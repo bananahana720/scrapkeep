@@ -36,18 +36,14 @@ func _run() -> void:
 		DirAccess.remove_absolute(file)
 	_game.settings_store().load_saved()
 	var cam = _game.camera
-	var edge = _game.presentation.vfx.edge
 
-	# RM-1: off by default; a shake, a punch and a flash have their full size.
+	# RM-1: off by default; a shake and a punch have their full size.
 	_t.check("RM-1 off by default", not _game.settings_store().reduced_motion(), "store default")
 	cam.shake(0.8, 0.4)
 	cam.punch_fov(6.0, 0.3)
 	_t.near("RM-1 shake amplitude is the full shake", cam.shake_amplitude(), 0.8)
 	var full_punch: float = cam._punch
 	_t.near("RM-1 FOV punch is the full punch", full_punch, 6.0)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
-	var full_flash: float = edge.alpha
-	_t.near("RM-1 flash alpha is the full strength", full_flash, 0.8)
 
 	# RM-2: the settings page toggle turns it on, saves it and applies it at once.
 	var page = _game.get_node("PauseMenu").settings_page()
@@ -73,8 +69,6 @@ func _run() -> void:
 	_t.near("RM-4 shake amplitude is 0", cam.shake_amplitude(), 0.0)
 	_t.near("RM-4 FOV punch is 0", cam._punch, 0.0)
 	_t.near("RM-4 kick is 0", cam._kick.length(), 0.0)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
-	_t.check("RM-4 flash alpha is at most a quarter of normal", edge.alpha <= full_flash * 0.25 + 0.0001 and edge.alpha > 0.0, "%f vs %f" % [edge.alpha, full_flash])
 	_t.near("RM-4 enemy idle motion is off", EnemyMotion.motion_scale, 0.0)
 
 	# RM-5: boot applies the saved value; turning it off restores everything.
@@ -83,7 +77,7 @@ func _run() -> void:
 	_game.apply_saved_display(["--preset=high"])
 	_t.check("RM-5 launch applies the saved setting", cam.reduced_motion and EnemyMotion.motion_scale == 0.0, "camera and enemy motion")
 	page.press("reduced_motion")
-	_t.check("RM-5 off again", not cam.reduced_motion and EnemyMotion.motion_scale == 1.0 and edge.flash_scale == 1.0, "restored")
+	_t.check("RM-5 off again", not cam.reduced_motion and EnemyMotion.motion_scale == 1.0, "restored")
 	cam._shake = 0.0
 	cam.shake(0.8, 0.4)
 	_t.near("RM-5 the shake is back", cam.shake_amplitude(), 0.8)

@@ -125,6 +125,7 @@ export const SOURCES = [
     voice: true,
   },
   { path: "src/world/trade_pockets.gd", read: "rows", fields: ["name", "line"] },
+  { path: "src/build/consumables.gd", read: "rows", fields: ["does"] },
   {
     path: "src/presentation/music_credit.gd",
     read: "rows",
@@ -145,52 +146,73 @@ const finding = (rule, file, line, string, fix) => ({
 });
 const clip = (text) => (text.length > 70 ? `${text.slice(0, 67)}...` : text).replaceAll("\n", " ");
 
+let lastTokens = { text: null };
+
+// quirk: a page is read for its words and for its rows, one after the other.
 export function tokenize(text) {
+  if (lastTokens.text !== text) lastTokens = { text, ...readTokens(text) };
+  return lastTokens;
+}
+
+function readTokens(text) {
+  const opens = /["'#\n]/g;
+  const stops = /["'\\\n]/g;
   const tokens = [];
-  const masked = text.split("");
+  let masked = "";
   let i = 0;
   let line = 1;
-  while (i < text.length) {
+  for (;;) {
+    opens.lastIndex = i;
+    const at = opens.exec(text)?.index ?? text.length;
+    masked += text.slice(i, at);
+    i = at;
+    if (i >= text.length) break;
     const c = text[i];
     if (c === "\n") {
       line++;
+      masked += c;
       i++;
       continue;
     }
     if (c === "#") {
-      while (i < text.length && text[i] !== "\n") masked[i++] = " ";
-      continue;
-    }
-    if (c !== '"' && c !== "'") {
-      i++;
+      const end = text.indexOf("\n", i);
+      const to = end < 0 ? text.length : end;
+      masked += " ".repeat(to - i);
+      i = to;
       continue;
     }
     const quote = text.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
     const start = i;
     const startLine = line;
     let value = "";
+    masked += quote;
     i += quote.length;
-    while (i < text.length && !text.startsWith(quote, i)) {
+    while (i < text.length) {
+      stops.lastIndex = i;
+      const stop = stops.exec(text)?.index ?? text.length;
+      value += text.slice(i, stop);
+      masked += "_".repeat(stop - i);
+      i = stop;
+      if (i >= text.length || text.startsWith(quote, i)) break;
       if (text[i] === "\\" && i + 1 < text.length) {
         const e = text[i + 1];
-        if (e === "u" && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) {
-          value += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16));
-          i += 6;
-          continue;
-        }
-        value += e === "n" ? "\n" : e === "t" ? "\t" : e;
-        i += 2;
+        const letter = e === "u" && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6));
+        const length = letter ? 6 : 2;
+        if (letter) value += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16));
+        else value += e === "n" ? "\n" : e === "t" ? "\t" : e;
+        masked += text.slice(i, i + length);
+        i += length;
         continue;
       }
       if (text[i] === "\n") {
         line++;
         if (quote.length === 1) break;
-      } else {
-        masked[i] = "_";
-      }
+        masked += "\n";
+      } else masked += "_";
       value += text[i];
       i++;
     }
+    masked += text.slice(i, i + quote.length);
     i += quote.length;
     const prefix = text[start - 1];
     tokens.push({
@@ -201,7 +223,7 @@ export function tokenize(text) {
       kind: prefix === "&" ? "name" : prefix === "^" ? "path" : "string",
     });
   }
-  return { tokens, masked: masked.join("") };
+  return { tokens, masked };
 }
 
 const isKey = (masked, token) => /^\s*:(?!=)/.test(masked.slice(token.end, token.end + 40));

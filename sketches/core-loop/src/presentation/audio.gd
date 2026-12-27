@@ -14,8 +14,10 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
+const Again := preload("res://src/presentation/again.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
@@ -139,6 +141,12 @@ const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
 const LAUNCH_BUILD_SECONDS := 1.6
+# A park left under shut spray for a boss's: the park's sting comes at once, and these as the view opens, this long after
+# the ball has changed place: the roar once the sting's tail has died down, the boss's own sound on the next quarter of a
+# beat from its time.
+const OPENING_S := {"launched": 0.42, "boss_arena_entered": 0.53, "bay_jukebox": 1.1}
+const OPENING_APART_S := 0.1
+const OPENING_SHUT_S := 0.5
 const KEYED_SOUNDS := SfxBank.KEYED_SOUNDS
 const KEST_SOUNDS := SfxBank.KEST_SOUNDS
 const LINE_CLAW_DRAG := {"sound": "line_claw_drag", "ratchet": "clank", "motif": "tarn", "step_seconds": 0.1}
@@ -153,7 +161,7 @@ const EVENT_SECONDS := {"hold_the_relay": 18.0, "surge_run": 22.0, "scrap_stampe
 
 const CHARACTER_KINDS := ["enemy_rebounded", "enemy_pinned", "vault_kicked", "gauge_charging", "gauge_released",
 	"gauge_cancelled", "sprint_started", "cc_ignored", "cloak_started", "cloak_broken", "sticky_detonated",
-	"rocket_jumped", "blink_used", "arc_slammed", "skid_smashed", "demo_slammed", "tree_offered", "tree_picked"]
+	"rocket_jumped", "blink_used", "arc_slammed", "skid_smashed", "demo_slammed", "tree_picked"]
 const ENEMY_KINDS := ["hold_broken", "hold_ended", "tenacity_gained",
 	"shield_vaulted", "swarm_scattered", "mind_adapted", "weak_point_opened", "enemy_ringed_out"]
 
@@ -268,6 +276,9 @@ var _spatial_slots: Array[Dictionary] = []
 var _spatial_roomed := {}
 var _last_spatial_handle := {}
 var _warnings := WarningQueue.new()
+var _again := Again.new()
+# What the last admitted sound is worth as a repeat (again.gd).
+var _told := {"plays": true, "db": 0.0, "pitch": 1.0}
 # Held voices on their way out: {speaker, slot, seq, left}.
 var _releasing: Array[Dictionary] = []
 const RELEASE_S := 0.06
@@ -336,6 +347,8 @@ var _hum_lane: AudioStreamPlaybackPolyphonic
 var _gates := {}
 var _fired_this_run := {}
 var _notes: Array = []
+var _opening: Array = []
+var _shut_until := -1.0
 var scrap_streak := Streak.for_kind("scrap_collected")
 var cog_streak := Streak.for_kind("cogs_collected")
 var kill_streak := Streak.for_kind("enemy_killed")
@@ -1073,9 +1086,18 @@ func tend_fight_mix() -> void:
 	_open_fight_room()
 
 
-# 0 while small effects, warnings and shots play as they are, 1 in the middle of a fight.
+# 0 while warnings and shots play as they are, 1 in the middle of a fight.
 var _fight_room := 0.0
+# The same for the small effects, which also step back on the open road while the ball's own weapon fires.
+var _rest_room := 0.0
+var _shot_at := -100.0
 var _room_wanted := false
+# A test measures in one mix for as long as it likes: 1 holds that of a fight, 0 the one outside it, below 0 the game decides.
+var held_pressure := -1.0
+
+
+func fight_room() -> float:
+	return _fight_room
 
 
 ## Lets the small effects step back as a fight begins, and come forward again after it.
@@ -1084,10 +1106,16 @@ func tend_fight_room(state: String, delta: float) -> void:
 	var rest: Dictionary = fight_mix().get("rest", {})
 	if rest.is_empty():
 		return
-	var next := move_toward(_fight_room, 1.0 if _room_wanted else 0.0, delta / float(rest["in_s" if _room_wanted else "out_s"]))
-	if next != _fight_room:
-		_fight_room = next
+	var fight := _room_after(_fight_room, _room_wanted, rest, delta)
+	var small := _room_after(_rest_room, _room_wanted or (state == "roam" and clock - _shot_at <= float(rest["gun_s"])), rest, delta)
+	if fight != _fight_room or small != _rest_room:
+		_fight_room = fight
+		_rest_room = small
 		_open_fight_room()
+
+
+static func _room_after(room: float, wanted: bool, rest: Dictionary, delta: float) -> float:
+	return move_toward(room, 1.0 if wanted else 0.0, delta / float(rest["in_s" if wanted else "out_s"]))
 
 
 func _open_fight_room() -> void:
@@ -1096,17 +1124,18 @@ func _open_fight_room() -> void:
 		var lows: AudioEffectFilter = MixRows.effect_of(MixRows.LANES[lane]["bus"], "AudioEffectLowShelfFilter")
 		lows.cutoff_hz = float(row["hz"])
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
+	music_dsp.set_gap(fight_mix().get("music_gap", {}), _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
-	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room + (blow_hush_db() if _hushed else 0.0))
+	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _rest_room + (blow_hush_db() if _hushed else 0.0))
 	if rest.is_empty():
 		return
 	for end: Array in [["low", "AudioEffectLowShelfFilter"], ["high", "AudioEffectHighShelfFilter"]]:
 		var shelf: AudioEffectFilter = MixRows.effect_of(MixRows.REST_BUS, end[1])
 		var side: Dictionary = rest[end[0]]
 		shelf.cutoff_hz = float(side["hz"])
-		shelf.gain = MusicDsp.shelf_gain(float(side["db"]) * _fight_room)
-	(MixRows.effect_of(MixRows.REST_BUS, "AudioEffectCompressor") as AudioEffectCompressor).ratio = lerpf(1.0, float(rest["warn_comp"]["ratio"]), _fight_room)
+		shelf.gain = MusicDsp.shelf_gain(float(side["db"]) * _rest_room)
+	(MixRows.effect_of(MixRows.REST_BUS, "AudioEffectCompressor") as AudioEffectCompressor).ratio = lerpf(1.0, float(rest["warn_comp"]["ratio"]), _rest_room)
 
 
 static func _bus_has_limiter(bus_idx: int) -> bool:
@@ -1143,6 +1172,7 @@ var _live_sfx := 0
 var _live_ranks: Array[int] = [0, 0, 0]
 var _small_at := -100.0
 var _warned_at := -100.0
+var _pack_called_at := {}
 var _hard_blow_at := -100.0
 var _live_frame := -1
 
@@ -1412,7 +1442,8 @@ func _process(delta: float) -> void:
 		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
 	var step_dt := delta
 	var accum_cap := (0.110 if (live_output and phys_ticks >= 2) else 0.045) if ran_phys_poll else 0.014
-	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty():
+	# A read ends when a worker gets to it, so on the tick clock it must not move the beat the music is pumped on.
+	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and (SimClock.ticks or _ace_ahead.is_empty()):
 		_au_horde_accum += delta
 		if paused == _au_last_paused and _flow_queue.is_empty() and _au_horde_accum < accum_cap:
 			if not _notes.is_empty():
@@ -1455,6 +1486,8 @@ func _process(delta: float) -> void:
 		_warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
+	if not _opening.is_empty():
+		_play_opening(delta)
 	tend_blow()
 	tend_gun()
 	if hum_on or _line_was in HUM_STATES:
@@ -2447,7 +2480,8 @@ func knows_tune(id: String) -> void:
 	_ear.knows(id)
 
 
-func spin(id: String, live := false, row: Dictionary = {}) -> bool:
+# at: the frame the record starts on, now if it is left out.
+func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 	if row.is_empty():
 		row = TuneRows.row(id)
 	if row.is_empty() or not sound_ready:
@@ -2463,21 +2497,22 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_spin_replaced = false
 	spinning = id
 	engine.cancel_pending()
+	var start := maxi(at, engine.clock)
 	if ace_playing():
 		ace.set_bay(false)
 	var source: Dictionary = row["source"]
 	var kind := String(source["kind"])
 	if kind == "menu":
 		var won := bool(source.get("won", true))
-		engine.schedule_mode(engine.clock, MusicEngine.IDLE)
-		engine.menu_theme(source["pack"], won, engine.clock)
-		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), engine.clock, false, won)
+		engine.schedule_mode(start, MusicEngine.IDLE)
+		engine.menu_theme(source["pack"], won, start)
+		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), start, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
 		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
-		_ace_named(String(source.get("pack", boss)), engine.clock, true, true, _START_OTHER if live else _START_RECORD)
+		_ace_named(String(source.get("pack", boss)), start, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
@@ -2486,7 +2521,7 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ensure_full_band_bakes()
 	engine.force_track("miniboss" if miniboss else ("warden" if kind == "warden" else "level"), zone_theme)
 	if miniboss:
-		_ace_named("miniboss", engine.clock, true, true, _START_OTHER if live else _START_RECORD)
+		_ace_named("miniboss", start, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var tune: String = MusicRows.take_manifest(id) if kind == "pack" and id.begins_with("take-") else (MusicRows.ROWS.get(id, {}).get("ace_manifest", "") if kind == "pack" else "")
 	_select_ace_manifest(tune)
@@ -2496,9 +2531,10 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		ace.start_level(engine.clock)
+		var fight := kind == "warden" and at > engine.clock
+		ace.start_level(start, fight)
 		engine.grid = ace
-		if kind == "warden":
+		if kind == "warden" and not fight:
 			ace.commit_warden()
 	else:
 		_ace_end()
@@ -2536,7 +2572,8 @@ func _release_spin() -> void:
 		ace.set_bay(false)
 
 
-func radio_play(id: String, record: String, pinned := false) -> bool:
+# after_song: the record waits for the last note of the one that plays. Without it, it cuts in at once.
+func radio_play(id: String, record: String, pinned := false, after_song := false) -> bool:
 	var parent := TuneRows.row(record)
 	if parent.is_empty() or not sound_ready:
 		return false
@@ -2553,7 +2590,11 @@ func radio_play(id: String, record: String, pinned := false) -> bool:
 		row = parent.duplicate()
 		row["source"] = source
 		play_id = id
-	if not spin(play_id, true, row):
+	var at := _hold_to_song_end() if after_song else -1
+	var spun := spin(play_id, true, row, at)
+	if at >= 0:
+		ace.let_go_at_start()
+	if not spun:
 		return false
 	radio_hold = id
 	radio_pinned = pinned
@@ -2571,7 +2612,26 @@ func _radio_respin() -> void:
 		radio_play(_radio_args[0], _radio_args[1], _radio_args[2])
 
 
-func radio_release() -> void:
+# Seconds until the song on the radio has played to its last note: INF while none is known, 0 where no recorded band plays.
+func radio_song_left() -> float:
+	if radio_hold == "":
+		return INF
+	if not ace_playing():
+		return 0.0
+	var end := ace.song_end()
+	return float(end - ace.clock) / Harmony.RATE if end >= 0 else INF
+
+
+# Lets the playing song sound until its end under whatever is started next. Returns that frame, or -1 without one.
+func _hold_to_song_end() -> int:
+	var end := ace.song_end() if ace_playing() else -1
+	if end >= 0:
+		ace.plays_out = true
+	return end
+
+
+# after_song: the score waits for the last note of the song that plays. Without it, it is back on the next bar.
+func radio_release(after_song := false) -> void:
 	if radio_hold == "":
 		return
 	var held_boss := _active_boss_track()
@@ -2602,8 +2662,11 @@ func radio_release() -> void:
 	else:
 		engine.force_track("level", _stage_theme(_stage_now))
 	_moment_playing = ""
-	_ace_return(_stage_now, engine.next_bar())
-	_log_cue(["radio", "score", "bar", engine.next_bar(), 1.0])
+	var at := _hold_to_song_end() if after_song else -1
+	_ace_return(_stage_now, at if at >= 0 else engine.next_bar())
+	if at >= 0:
+		ace.let_go_at_start()
+	_log_cue(["radio", "score", "bar", at if at >= 0 else engine.next_bar(), 1.0])
 
 
 func _radio_drop(reason: String) -> void:
@@ -3040,12 +3103,18 @@ func reset_room_for_tests() -> void:
 	_last_start.clear()
 	_small_at = -100.0
 	_warned_at = -100.0
+	_pack_called_at.clear()
 	_room_until_ms = -1
 	_room_for = ""
 	_restore_roomed()
 
 
 # The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
+func clear_crowd_for_tests() -> void:
+	_live_sfx_voices()
+	_live_ranks.fill(0)
+
+
 func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
 	_sfx = voices
 
@@ -3254,8 +3323,10 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	sound = part.get("as", sound)
 	if bus == "SFX" and _blow_takes(kind, sound, part, play.bind(kind, db + float(MixRows.HARD_BLOW["answer_db"]), pitch, bus, sound_override, priority_override, shot)):
 		return false
-	if not _admit(kind, sound, pitch, part):
+	if not _admit(kind, sound, pitch, part, shot):
 		return false
+	db += float(_told["db"])
+	pitch *= float(_told["pitch"])
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
@@ -3293,6 +3364,8 @@ const DANGER_FAR_DB := 4.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
+# What a 3D player takes off its highs as it gets quieter, the engine's own default.
+const SPATIAL_DULL_DB := -24.0
 const WEATHER_EVENT_POOL_SIZE := 4
 
 
@@ -3330,6 +3403,11 @@ static func danger_distance_db(raw_distance_db: float, is_danger: bool) -> float
 	if is_danger:
 		return maxf(-DANGER_FAR_DB, raw_distance_db)
 	return raw_distance_db
+
+
+# What a warning loses by its distance from the ball.
+func _warning_distance_db(sound: String, at: Vector3) -> float:
+	return 0.0 if MixRows.keeps_level(sound) else danger_distance_db(distance_db(at), true)
 
 
 func spatial_pool_size() -> int:
@@ -3407,14 +3485,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
+	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
+	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
+	# loses neither. All of them keep their side.
+	var keeps := MixRows.keeps_level(sound)
+	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
 	if is_danger:
-		# Disable 3D rolloff so warnings keep full stereo panning with <= 4 dB loss at range.
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-		dist_adj = danger_distance_db(distance_db(at), true)
+		dist_adj = _warning_distance_db(sound, at)
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
-		chosen.max_distance = SPATIAL_MAX_M
 	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
 	var room := _room_offset(sound, false)
 	_spatial_seq += 1
@@ -3455,15 +3537,20 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 		sound = part.get("as", sound)
 		if _blow_takes(kind, sound, part, play_at.bind(kind, at, db + float(MixRows.HARD_BLOW["answer_db"]), pitch, bus, sound_override, priority_override, shot)):
 			return false
-		if sound != "" and _admit(kind, sound, pitch, part):
-			if _play_spatial(kind, at, sound, db, pitch, priority_override, shot):
+		if sound != "" and _admit(kind, sound, pitch, part, shot):
+			if _play_spatial(kind, at, sound, db + float(_told["db"]), pitch * float(_told["pitch"]), priority_override, shot):
 				return true
 			return false
 	var extra_db := distance_db(at)
 	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
-		extra_db = danger_distance_db(extra_db, true)
+		extra_db = _warning_distance_db(eff_sound, at)
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
+
+
+func _near_ball(at: Vector3, within_m: float) -> bool:
+	var ball = ctx.player if ctx != null else null
+	return ball != null and is_instance_valid(ball) and ball.has_method("shown_position") and at.distance_to(ball.shown_position()) <= within_m
 
 
 func distance_db(at: Vector3) -> float:
@@ -3674,6 +3761,7 @@ func clear_sound_gap(sound := "") -> void:
 	if sound == "":
 		_last_start.clear()
 		_small_at = -100.0
+		_again.forget()
 	else:
 		_last_start.erase(sound)
 
@@ -3707,7 +3795,7 @@ func _has_place(part: Dictionary) -> bool:
 	return true
 
 
-func _admit(kind: String, sound: String, pitch: float, part := {}) -> bool:
+func _admit(kind: String, sound: String, pitch: float, part := {}, shot := false) -> bool:
 	if not sound_ready or sound == "":
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
@@ -3715,6 +3803,10 @@ func _admit(kind: String, sound: String, pitch: float, part := {}) -> bool:
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
 	if not _has_place(part):
+		_log_cue([kind, sound, "skip", -1, pitch])
+		return false
+	_told = _again.next(sound, clock, shot or kind.begins_with("shot_"), _in_fight())
+	if not _told["plays"]:
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
 	_last_start[sound] = roundi(clock * 1000.0)
@@ -3818,6 +3910,7 @@ func _warn_threat(node) -> void:
 	var db: float = base_db - (_threat_distance_db(threat) if not has_pos else 0.0)
 	var holds := kind in THREAT_RELEASE and threat.has_signal("went_live")
 	var one := WarningQueue.attack(threat, at_pos, clock, float(threat.get("warn_seconds")) if threat.get("warn_seconds") is float else 1.0)
+	one["chief"] = Roster.is_warden_or_boss(_struck_by(threat))
 	if MixRows.COUNTDOWNS.has(row["sound"]):
 		one["lands"] = clock + LandingTimes.lands_in(threat)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
@@ -3856,13 +3949,15 @@ func _warn_threat(node) -> void:
 
 # The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
 # warning of that mark then stays away, and this one is as loud as that would have been. One that `peaks_at_end` is
-# cut to its last `seconds` when the attack is nearer than the sound is long. Returns the attack, for end_attack_warning().
-func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false) -> Dictionary:
+# cut to its last `seconds` when the attack is nearer than the sound is long. `struck_by` names the machine's kind where
+# no mark does. Returns the attack, for end_attack_warning().
+func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false, struck_by := "") -> Dictionary:
 	var strikes: Vector3 = tele.threat_at() if tele != null and tele.has_method("threat_at") else attacker
 	const KIND := "threat_projectile"
 	var priority := int(EventKinds.THREAT_ROWS[KIND]["priority"])
 	var one := WarningQueue.attack(tele, strikes, clock, seconds)
 	one["named"] = true
+	one["chief"] = Roster.is_warden_or_boss(struck_by if struck_by != "" else _struck_by(tele))
 	var voice := _say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
 	if voice.is_empty():
 		return one
@@ -3884,6 +3979,10 @@ func end_attack_warning(one: Dictionary, called_off := false) -> void:
 		return
 	if _spatial_voice(handle) != null:
 		_stop_held_voice(handle, CALLED_OFF_S if called_off else RELEASE_S)
+
+
+static func _struck_by(mark: Node) -> String:
+	return String(mark.get("struck_by")) if mark != null and mark.get("struck_by") is String else ""
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -3929,7 +4028,7 @@ func _warning_level(voice: Dictionary) -> float:
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + (float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0)
+	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
 
 
 func warning_voices() -> Array[Dictionary]:
@@ -3982,7 +4081,7 @@ func _bring_nearer(voice: Dictionary, at: Vector3) -> void:
 	var here: Vector3 = ball.shown_position()
 	if at.distance_to(here) >= (voice["from"] as Vector3).distance_to(here):
 		return
-	_shift_voice(voice["handle"], danger_distance_db(distance_db(at), true) - danger_distance_db(distance_db(voice["from"]), true))
+	_shift_voice(voice["handle"], _warning_distance_db(voice["sound"], at) - _warning_distance_db(voice["sound"], voice["from"]))
 	voice["from"] = at
 	speaker.global_position = at
 
@@ -4118,6 +4217,7 @@ func _connect_all(events) -> void:
 		_boss_phase = 1
 		_phase_music_done = 0
 		_hull_seen = 0.0
+		_harm_at.clear()
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
 		_parameter_armour_arena_entered = false
@@ -4181,7 +4281,7 @@ func _connect_all(events) -> void:
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
-	events.part_gained.connect(_on_part_gained)
+	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -4252,6 +4352,7 @@ func wire_optional() -> void:
 		_warden_fighting = false
 		_flow_queue.append(["unseal"]))
 	_listen_optional(events, "heft_class_changed", _on_heft_class)
+	_listen_optional(events, "weight_lifted", _on_weight_lifted)
 	_listen_optional(events, "heft_class_dropped", _on_heft_dropped)
 	_listen_optional(events, "scrap_lost", func(amount: int, _at: Vector3, _total: int, _cause: String): play("scrap_lost", clampf(amount / 20.0, 0.0, 1.0) * 4.0 - 3.0))
 	_listen_optional(events, "strike_deflected", _on_deflected)
@@ -4289,6 +4390,8 @@ func wire_optional() -> void:
 		elif not row.is_empty():
 			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
+		if kind == "rogue_beaten_off" and _miniboss_survivor() == null:
+			_end_miniboss()
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
 		if kind == "bay_jukebox":
@@ -4317,8 +4420,10 @@ func wire_optional() -> void:
 	_listen_optional(events, "evolution_fired", func(_part: String): play("evolution_fired"))
 	_listen_optional(events, "quick_break", func(_stage: int, _seconds: float, _at: Vector3): play("quick_break"))
 	_listen_optional(events, "near_miss", _on_near_miss)
+	_listen_optional(events, "machine_passed", func(at: Vector3): play_at("machine_passed", at))
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
+	_listen_optional(events, "hook_went_slack", _on_hook_slack)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
 	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
@@ -4419,8 +4524,7 @@ func wire_optional() -> void:
 		play("stage_content_cleared"))
 	_listen_optional(events, "hold_started", func(kind: String, _at: Vector3):
 		play("hold_started", 0.0, 1.0, "SFX", Rows.sound("hold_started", cue_context().merged({"hold": kind}))))
-	_listen_optional(events, "pack_arrived", func(faction: String, _at: Vector3, _kinds: Array):
-		play("pack_arrived", 0.0, 1.0, "SFX", Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))))
+	_listen_optional(events, "pack_arrived", _on_pack_arrived)
 	for kind in CHARACTER_KINDS + ENEMY_KINDS:
 		if events.has_signal(kind) and not _character_wired.has(kind):
 			_character_wired[kind] = true
@@ -4434,6 +4538,17 @@ func wire_optional() -> void:
 				events.connect(kind, play.bind(kind).unbind(_argc(events, kind)))
 
 
+# A pack calls from where it is. While no fight is on, one call stands for those of its faction that come soon after:
+# they have their marker at the edge of the picture. One that arrives close to the ball always calls.
+func _on_pack_arrived(faction: String, at: Vector3, _kinds: Array) -> void:
+	var sound := Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))
+	if not _in_fight() and not _near_ball(at, MixRows.PACK_CALL_NEAR_M) and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
+		_log_cue(["pack_arrived", sound, "skip", -1, 1.0])
+		return
+	if play_at("pack_arrived", at, 0.0, 1.0, "SFX", sound):
+		_pack_called_at[faction] = clock
+
+
 func _play_horde_gated(kind: String) -> void:
 	if _admit_horde_event(kind, 1):
 		play(kind)
@@ -4442,8 +4557,6 @@ func _play_horde_gated(kind: String) -> void:
 static func motif_of(class_id: String) -> String:
 	var def: Resource = ClassDef.by_id(class_id)
 	return String(def.motif) if def != null else class_id
-
-
 
 
 # Never the same blast twice in a row.
@@ -4545,6 +4658,14 @@ func _on_chain_state(state: String, cause: String) -> void:
 				_grammar_cue("line_state_changed", sound)
 
 
+# The end of the line whose sound the slack hook has just taken, or "". The event comes right before that end.
+var _slack_end := ""
+
+
+func _on_hook_slack(reason: String, at: Vector3) -> void:
+	_slack_end = EventKinds.SLACK_ENDS.get(reason, "") if play_at("hook_went_slack", at) else ""
+
+
 func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String) -> void:
 	if state.begins_with("chain_"):
 		_on_chain_state(state, cause)
@@ -4557,7 +4678,9 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 	_line_was = state
 	if docked:
 		_grammar_cue("line_state_changed", EventKinds.line_sound("rewinding"))
-	if state == "rewinding":
+	var told := state == _slack_end
+	_slack_end = ""
+	if state == "rewinding" or told:
 		return
 	var sound := EventKinds.line_sound(state)
 	if sound == EventKinds.NONE or sound == "":
@@ -4927,7 +5050,9 @@ func _on_event_ended(event_id: String, outcome: String) -> void:
 	var participatory := event_id == _event_id and engine.track == "level"
 	_event_id = ""
 	if not participatory or not sound_ready:
-		on_beat("event_ended", -6.0 if outcome != "won" else 0.0)
+		# What only ended because its park was left says nothing over the boss's arrival.
+		if clock >= _shut_until:
+			on_beat("event_ended", -6.0 if outcome != "won" else 0.0)
 		return
 	if outcome == "won":
 		var at := engine.resolve_event(true)
@@ -5027,7 +5152,7 @@ func _end_lap() -> void:
 
 
 func mix_state() -> String:
-	_combat = MixRows.combat_after(_combat, _pressure)
+	_combat = MixRows.combat_after(_combat, _pressure if held_pressure < 0.0 else held_pressure)
 	var lounge := engine != null and engine.lounge
 	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat, _last_run_won)
 
@@ -5319,6 +5444,9 @@ var _blow_from := Vector3.INF
 var _blow_cost := -1.0
 var _little_hurts: Array[float] = []
 var _hurt_kick_at := -100.0
+# When each source last hurt the ball, and when the harm that goes on was last heard.
+var _harm_at := {}
+var _harm_heard_at := -100.0
 
 
 # A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
@@ -5350,24 +5478,16 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 		play(kind, db, pitch, bus, sound, priority)
 
 
-const WRONG_WAY_FROM_MPS := 12.0
-const WRONG_WAY_FULL_MPS := 30.0
-
-
-# The ball rams what will not give: faster is louder and lower, never brighter. False below 12 m/s.
-func wrong_way(at: Vector3, speed_mps: float) -> bool:
-	if speed_mps < WRONG_WAY_FROM_MPS:
-		return false
-	var force := minf(1.0, inverse_lerp(WRONG_WAY_FROM_MPS, WRONG_WAY_FULL_MPS, speed_mps))
-	return play_at("warden_wrong_way", at, lerpf(-8.0, 1.0, force), lerpf(1.08, 0.92, force), "SFX", "warden_wrong_way")
-
-
 func _on_blow_glanced(from: Vector3) -> void:
 	_blow_from = from
 	_side_play("blow_glanced")
 
 
-func _on_player_hit(amount: float, _source: String) -> void:
+func _on_player_hit(amount: float, source: String) -> void:
+	var goes_on := _harm_goes_on(amount, source)
+	_harm_at[source] = clock
+	if not goes_on:
+		_harm_heard_at = clock
 	var cost := _blow_cost if _blow_cost >= 0.0 else amount
 	_blow_cost = -1.0
 	if _armor_on():
@@ -5377,14 +5497,32 @@ func _on_player_hit(amount: float, _source: String) -> void:
 		var shed := _shed_heard
 		_shed_heard = false
 		if took <= 0.0001 or cost <= 0.0:
-			if not shed:
+			if goes_on and shed:
+				_tell_harm()
+			elif not goes_on and not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
 	if DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT:
 		_side_play("player_hit")
 		_kick_for_hurt()
+	elif goes_on:
+		_tell_harm()
 	else:
 		_side_play("player_hit", _little_hurt_db(), 1.0, "SFX", "hurt_little", 1)
+
+
+# Whether this is one more tick of a harm that lasts, and not a hit (MixRows.HURT_GOES_ON).
+func _harm_goes_on(amount: float, source: String) -> bool:
+	var row: Dictionary = MixRows.HURT_GOES_ON["sources"].get(source, MixRows.HURT_GOES_ON)
+	return amount <= float(row["tick_hp"]) and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
+
+
+func _tell_harm() -> void:
+	var row: Dictionary = MixRows.HURT_GOES_ON
+	if clock - _harm_heard_at < float(row["every_s"]):
+		return
+	_harm_heard_at = clock
+	_side_play("player_hit", float(row["db"]), 1.0, "SFX", row["sound"], 1)
 
 
 func _ordinary_hit() -> float:
@@ -5430,8 +5568,10 @@ func _wire_armor() -> void:
 		field.recovered.connect(_on_spill_recovered)
 
 
-func _on_armor_hit(removed: float, _spill: int, _source: String) -> void:
+func _on_armor_hit(removed: float, _spill: int, source: String) -> void:
 	_shed_heard = true
+	if _harm_goes_on(removed / ctx.run.scrap_per_hp, source):
+		return
 	var size := clampf(removed / ARMOR_SHED_FULL, 0.0, 1.0)
 	var sound := "armor_shed_small" if removed < ARMOR_SHED_BIG_FROM * 0.4 else ("armor_shed_big" if removed >= ARMOR_SHED_BIG_FROM else "armor_shed")
 	play("armor_hit", lerpf(-2.0, 2.0, size), Harmony.ratio(lerpf(2.0, -3.0, size)), "SFX", sound)
@@ -5581,7 +5721,10 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		_ensure_full_band_bakes()
 	if radio_hold != "":
 		if radio_pinned:
-			on_beat(kind, 0.0, true)
+			if clock < _shut_until:
+				play_as_it_opens(kind)
+			else:
+				on_beat(kind, 0.0, true)
 			_radio_boss = [kind, music]
 			return
 		_radio_drop("boss")
@@ -5600,10 +5743,13 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 	_phase_music_done = 1
 	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
 	at = int(build.get("at", at))
-	var sound := Rows.sound(kind)
-	if sound != "":
-		engine.schedule_stinger_at(sound, at)
-	_log_cue([kind, sound, "bar", at, 1.0])
+	if clock < _shut_until:
+		play_as_it_opens(kind)
+	else:
+		var sound := Rows.sound(kind)
+		if sound != "":
+			engine.schedule_stinger_at(sound, at)
+		_log_cue([kind, sound, "bar", at, 1.0])
 	_log_loop(kind, pack, build)
 
 
@@ -6027,7 +6173,7 @@ func _miniboss_survivor() -> Node3D:
 	elif is_inside_tree():
 		pool = get_tree().get_nodes_in_group("enemy")
 	for enemy in pool:
-		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead():
+		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead() and enemy.get("leaving") != true:
 			return enemy
 	return null
 
@@ -6041,6 +6187,16 @@ static func miniboss_tune(kind: String) -> String:
 	return anthem if TuneMoments.TUNES.has(anthem) else "miniboss"
 
 
+# Its fight is won: the tune ends on its own last bar.
+func _end_miniboss() -> void:
+	if is_instance_valid(_miniboss):
+		var key := str(_miniboss.get_instance_id())
+		end_moment("miniboss", key)
+	if engine.track == "miniboss":
+		engine.miniboss_drop()
+		_miniboss = null
+
+
 func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	var killed_kind := _kind
 	if Rogue.ROWS.has(killed_kind) and _site_markers() == null:
@@ -6048,12 +6204,8 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	if is_miniboss(_kind) and _miniboss_survivor() != null:
 		_miniboss = _miniboss_survivor()
 		_kind = ""
-	if is_miniboss(_kind) and is_instance_valid(_miniboss):
-		var key := str(_miniboss.get_instance_id())
-		end_moment("miniboss", key)
-	if is_miniboss(_kind) and engine.track == "miniboss":
-		engine.miniboss_drop()
-		_miniboss = null
+	if is_miniboss(_kind):
+		_end_miniboss()
 	if _kind == "vault":
 		play("enemy_killed", 2.0, 1.0, "SFX", VAULT_KILL_SOUND)
 	var rung: int = kill_streak.bump(SimClock.msec())
@@ -6351,8 +6503,44 @@ func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 		play("slammed", lerpf(-6.0, -1.5, clamped_strength) + above, lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
 
+# Plays a sound now, or, when the ball is just leaving for a boss under shut spray, in its turn as the view opens.
+func play_as_it_opens(kind: String, bus := "SFX") -> void:
+	if _leaves_shut():
+		_opening.append([clock + OPENING_S[kind], kind, bus])
+		_opening.sort()
+	else:
+		play(kind, 0.0, 1.0, bus)
+
+
+func _leaves_shut() -> bool:
+	if ctx != null and ctx.flow != null and ctx.flow.has_method("opens_on_boss") and ctx.flow.opens_on_boss():
+		_shut_until = clock + OPENING_SHUT_S
+	return clock < _shut_until
+
+
+# One at a time and in their order, however slow the frames are. A pause holds them back.
+func _play_opening(delta: float) -> void:
+	if _paused_now():
+		for item in _opening:
+			item[0] += delta
+		_shut_until += delta
+		return
+	if ctx != null and ctx.flow != null and not ctx.flow.in_play():
+		_opening.clear()
+		return
+	if _opening[0][0] > clock:
+		return
+	var now: Array = _opening.pop_front()
+	if now[1] == "boss_arena_entered":
+		_clash_at(now[1], next_grid(4))
+	else:
+		play(now[1], 0.0, 1.0, now[2])
+	for item in _opening:
+		item[0] = maxf(item[0], clock + OPENING_APART_S)
+
+
 func _on_launched(_velocity: Vector3) -> void:
-	play("launched")
+	play_as_it_opens("launched")
 	if not sound_ready or engine.mode != MusicEngine.PLAY or engine.track == _boss_track():
 		return
 	_ult_armed = false
@@ -6625,8 +6813,7 @@ func _answer_armour(enemy: Node3D, shot: bool) -> void:
 
 # The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
 func _is_futile(enemy: Node3D) -> bool:
-	var spawner = ctx.get("spawner") if ctx != null else null
-	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+	return ctx != null and DullHit.futile(ctx, enemy)
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
@@ -6687,7 +6874,7 @@ func _pay_beat(enemy: Node3D, kind: String) -> void:
 	_onbeat_at = engine.clock
 	var stab := SfxBank.rendered(ONBEAT_SOUND)
 	if stab != null:
-		_start("hit_on_beat", ONBEAT_SOUND, stab, PRIORITY_DB[Rows.priority("enemy_struck")] + ONBEAT_DB, 1.0, "SFX")
+		_start("hit_on_beat", ONBEAT_SOUND, stab, PRIORITY_DB[Rows.priority("enemy_struck")] + ONBEAT_DB + float(_again.next(ONBEAT_SOUND, clock)["db"]), 1.0, "SFX")
 	else:
 		_log_cue(["hit_on_beat", ONBEAT_SOUND, "absent", engine.clock, 1.0])
 	hit_on_beat.emit(enemy, kind)
@@ -7077,6 +7264,7 @@ var _cadence_shot_frame := -1
 
 
 func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
+	_shot_at = clock
 	var frame := Engine.get_physics_frames()
 	if frame != _cadence_shot_frame:
 		_cadence_shot_frame = frame
@@ -7141,6 +7329,16 @@ func _on_offered(_offers: Array) -> void:
 		return
 	_gates_announced = true
 	_flow_queue.append(["gates"])
+
+
+# The step a Warden leaves sounds like a new weight class, once, also when the class is the highest already.
+func _on_weight_lifted(_heft: float) -> void:
+	_heft_class = int(ctx.run.heft_class())
+	engine.set_heft_lift(_heft_class - 1)
+	if clock < _reward_until:
+		_class_waits = true
+	else:
+		on_beat("heft_class_changed")
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
@@ -7247,8 +7445,8 @@ func _on_core(_source: String, _at: Vector3, count: int) -> void:
 
 
 # The half that closes a hunted pair is heard once: when it locks.
-func _on_part_gained(part_id: String, _source: String) -> void:
-	if ctx.get("run") == null or not Hunts.closes(part_id, ctx.run.parts):
+func _on_part_gained(part_id: String, _source: String, held: Array) -> void:
+	if not Hunts.closes(part_id, held):
 		play("part_gained")
 
 
@@ -7409,7 +7607,7 @@ func _flush_flow() -> void:
 				if "end" in kinds:
 					_disarm_launch()
 					continue
-				var start := on_beat("stage_cleared", 0.0, true)
+				var start := _clash_at("stage_cleared", next_grid(4)) if clock < _shut_until else on_beat("stage_cleared", 0.0, true)
 				if start >= 0 and not _launch_armed:
 					engine.schedule_cadence(start)
 			"end":
@@ -7807,7 +8005,6 @@ func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String)
 		func(note: Dictionary, hat: Dictionary): play.call(SkillSounds.roll(note, hat, RIVET_LINE["roll_step"], seconds, pitch)), drop)
 
 
-const TALLY_SOUNDS := {"plate": "plate_tally", "clip": "clip_tally", "stroke": "stroke_tally", "settle": "settle_tally"}
 const TALLY_CUES := {
 	"tally_plate": {"kind": "special_used", "sound": "plate_tally", "steps": [-12]},
 	"tally_clip": {"kind": "line_skill_fired", "sound": "clip_tally", "steps": [0, 2, 3]},
@@ -7913,7 +8110,6 @@ var _overtime_ring := 0
 var _set_incoming_at := -1.0
 var _set_answer := ""
 var _set_answer_at := -1
-const SET_ANSWER_YIELDS := ["open", "drop", "break"]
 
 
 func set_director_on() -> bool:
@@ -7952,8 +8148,17 @@ func _tend_set() -> void:
 	if at == _set_bar_at or at - ace.clock > ace.grid_bar / 2:
 		return
 	_set_bar_at = at
-	var plan := set_director.read(set_room(at))
+	var room := set_room(at)
+	var plan := set_director.read(room)
 	var ramp := grid_unit(4)
+	if plan.answer != "" and not engine.stinger_ready(SfxBank.SET_ANSWER + plan.answer, at, false, ramp):
+		set_director.take_back()
+		return
+	var coming := set_director.coming(room)
+	if not coming.is_empty():
+		SfxBank.forget_melodies(SfxBank.SET_ANSWER, coming)
+	for id in coming:
+		engine.warm_stinger(SfxBank.SET_ANSWER + id, at + ace.grid_bar, false, ramp)
 	if not plan.trims.is_empty() or plan.sweep > 0.0:
 		ace.trim_bar(at, plan.trims, ace.grid_bar, ramp, plan.sweep, ace.trim_epoch)
 	if plan.answer != "":

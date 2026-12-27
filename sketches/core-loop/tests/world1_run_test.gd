@@ -12,8 +12,9 @@ const QaWatch := preload("res://tools/qa_watch.gd")
 #   - the run gets there: the dam's exit, the flume, Brindle's arena, Brindle down, stage 3;
 #   - nothing a player would report: no script error or engine ERROR line, the ball never wedged
 #     against a wall at rest and never fell through the floor (tools/qa_watch.gd);
-#   - the objective plate is never empty in play for PLATE_BLANK_S or more, and the hull bar never
-#     stands off the hull for BAR_OFF_S or more;
+#   - the objective plate is never empty in play for PLATE_BLANK_S or more outside a fight. Since 417a255f7 a fight
+#     writes a line only for a player who is stuck in it, so there a stuck pilot must have one within UNHELPED_S;
+#   - the hull bar never stands off the hull for BAR_OFF_S or more;
 #   - the pilot's skill slots 2 and 3 are each cast at least once (the guard the old-map
 #     bot_six_<pilot> proofs carried, which now run weekly);
 #   - the run saved into its own folder.
@@ -44,6 +45,7 @@ const CHILD_S := 1500.0
 # three is killed here and named in its own row, not left running when the runner kills this test.
 const BUDGET_S := 1650.0
 const PLATE_BLANK_S := 10.0
+const UNHELPED_S := 12.0
 const BAR_OFF_S := 3.0
 const AGAIN_SEED := 2
 const AGAIN_MAX := 2
@@ -121,6 +123,10 @@ func _initialize() -> void:
 		var stuck_bar: Dictionary = planted.duplicate()
 		stuck_bar["text"] = RegEx.create_from_string(" bar_off_max=\\S+").sub(String(good["text"]), " bar_off_max=40.0")
 		t.eq("control: nor a hull bar that stood off the hull", _failed(_judge(PILOTS[0], [stuck_bar, good])), ["the hull bar never stands off the hull for %d s of play" % int(BAR_OFF_S)])
+		var unhelped: Dictionary = planted.duplicate()
+		unhelped["text"] = RegEx.create_from_string(" unhelped_max=\\S+").sub(String(good["text"]), " unhelped_max=20.0")
+		t.eq("control: nor a pilot left stuck in a fight without a word", _failed(_judge(PILOTS[0], [unhelped, good])),
+			["a pilot stuck in a fight is told what to do within %d s" % int(UNHELPED_S)])
 	else:
 		print("world1_run_test: the second go's controls did not run (%s did not pass)" % PILOTS[0])
 	var code := t.verdict()
@@ -153,9 +159,12 @@ func _judge(pilot: String, goes: Array) -> Array:
 	rows.append(["the ball never wedged at rest and never fell through",
 		not watches.is_empty() and watches.all(func(w): return int(w.get("wedged", -1)) == 0 and int(w.get("fell", -1)) == 0),
 		"wedged %s, fell %s (stuck %s, hung %s, not judged)%s" % [_each(watches, "wedged"), _each(watches, "fell"), _each(watches, "stuck"), _each(watches, "hung"), _where(goes)]])
-	rows.append(["the objective plate is never empty for %d s of play" % int(PLATE_BLANK_S),
+	rows.append(["the objective plate is never empty for %d s of play outside a fight" % int(PLATE_BLANK_S),
 		not watches.is_empty() and watches.all(func(w): return float(w.get("blank_max", INF)) < PLATE_BLANK_S),
 		"longest empty stretch %s s, %s plate changes" % [_each(watches, "blank_max"), _each(watches, "objectives")]])
+	rows.append(["a pilot stuck in a fight is told what to do within %d s" % int(UNHELPED_S),
+		not watches.is_empty() and watches.all(func(w): return float(w.get("unhelped_max", INF)) < UNHELPED_S),
+		"longest wait %s s" % _each(watches, "unhelped_max")])
 	rows.append(["the hull bar never stands off the hull for %d s of play" % int(BAR_OFF_S),
 		not watches.is_empty() and watches.all(func(w): return float(w.get("bar_off_max", INF)) < BAR_OFF_S),
 		"longest stretch off %s s" % _each(watches, "bar_off_max")])

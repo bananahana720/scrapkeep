@@ -143,6 +143,7 @@ func _final_world() -> int:
 func _boot():
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	game.run_store_path = PATH
 	root.add_child(game)
 	return game

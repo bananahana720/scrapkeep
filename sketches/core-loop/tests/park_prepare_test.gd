@@ -25,7 +25,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_test"}, {"stage": 2, "world": 1, "map": "park_test"},
 	{"stage": 3, "world": 1, "map": "park_test"}]}
-const BUILD_FRAMES_MAX := 6000
 
 var t := T.new("park_prepare_test")
 
@@ -65,7 +64,7 @@ func _run() -> void:
 	world.terrain = terrain
 	# Without the hooks the checks below still run, so a red run names each broken rule.
 	if t.check("world.gd wires the terrain's prepare and free hooks", world.has_method("_wire_terrain") and terrain.has_signal("stage_freed")):
-		world._wire_terrain()
+		_wire(world)
 
 	ctx.root = holder
 	var probe := RivetKit.new()
@@ -106,10 +105,7 @@ func _run() -> void:
 	t.check("they wait while the stage is not calm (the Warden fight)", ahead != null
 		and ahead._unbuilt.size() == ahead.map.contraptions.size())
 	var rows = terrain.park_rows(2)
-	for frame in BUILD_FRAMES_MAX:
-		if rows == null or rows.phase != rows.Phase.LOADING:
-			break
-		await process_frame
+	await _until(func() -> bool: return rows == null or rows.phase != rows.Phase.LOADING)
 	for frame in 8:
 		await process_frame
 	t.check("the next park loads during combat without placing its scenery in the fight", rows != null
@@ -131,10 +127,7 @@ func _run() -> void:
 	t.check("stage 2's contraptions add a device a frame, then join the cache",
 		ahead != null and world.contraptions.get(2) == ahead and calls == ahead.map.contraptions.size() + 1, "%d frames" % calls)
 
-	for frame in BUILD_FRAMES_MAX:
-		if terrain.rows_ready(2):
-			break
-		await process_frame
+	await _until(func() -> bool: return terrain.rows_ready(2))
 	t.check("the loaded scenery joins the park when the gates open", terrain.rows_ready(2)
 		and rows.get_child_count() > 0 and rows == terrain.park_rows(2))
 
@@ -226,6 +219,7 @@ func _run() -> void:
 	holder.add_child(menu)
 	await _check_background_builds(menu)
 	menu.queue_free()
+	await _check_win_goes_on(holder)
 	await _check_tick_builds(holder)
 	_finish(holder, events, world)
 
@@ -237,9 +231,7 @@ func _check_background_builds(parent: Node3D) -> void:
 	terrain.build(parent, true)
 	var first = terrain.park_ground(1)
 	var exposed: bool = first.terrain3d.visible
-	for frame in BUILD_FRAMES_MAX:
-		if first.is_ready():
-			break
+	while not first.is_ready():
 		exposed = exposed or first.terrain3d.visible
 		await process_frame
 	t.check("the menu shows the park only after attachment", not exposed and first.is_ready() and first.terrain3d.visible)
@@ -247,10 +239,7 @@ func _check_background_builds(parent: Node3D) -> void:
 		terrain.prepare(3)
 		var ahead = terrain.park_ground(3)
 		if phase != first.Phase.LOADING:
-			for frame in BUILD_FRAMES_MAX:
-				if ahead.phase == phase and ahead.has_active_workers():
-					break
-				await process_frame
+			await _until(func() -> bool: return ahead.phase > phase or ahead.phase == phase and ahead.has_active_workers())
 		var started: bool = ahead.phase == phase and ahead.has_active_workers()
 		var slot: Node3D = ahead.terrain3d
 		terrain.use(1)
@@ -260,6 +249,86 @@ func _check_background_builds(parent: Node3D) -> void:
 		t.check("a released render slot has no visible or stale regions",
 			not slot.visible and slot.data.get_region_count() == 0)
 		await process_frame
+
+
+# The world's hooks for a park built ahead, without the rest of its start.
+func _wire(world: Node) -> void:
+	world._wire_terrain()
+
+
+# A boss is fought in an arena, which stops every park. The win lets the next park go on with its building, still out of
+# sight, so that less of it is left for the picture in which the ball comes in. After the last win nothing is built.
+func _check_win_goes_on(holder: Node3D) -> void:
+	var place := Node3D.new()
+	holder.add_child(place)
+	var events := GameEvents.new()
+	place.add_child(events)
+	var ctx := Context.new()
+	ctx.events = events
+	ctx.run = RunState.new(events)
+	ctx.tuning = Tuning.new()
+	ctx.root = place
+	var flow := Flow.new()
+	flow.ctx = ctx
+	ctx.flow = flow
+	place.add_child(flow)
+	var terrain := Terrain.new(TABLE)
+	terrain.build(place)
+	ctx.terrain = terrain
+	var world := World.new()
+	world.ctx = ctx
+	world.terrain = terrain
+	_wire(world)
+	ctx.run.stage = 1
+	flow.state = Flow.BEACON
+	terrain.use(1)
+	events.warden_engaged.emit(1)
+	t.check("before the arena the next park has its ground and has read its rows", await _until(func() -> bool:
+		var read = terrain.park_rows(2) if terrain.is_ready(2) else null
+		return read != null and read.phase == read.Phase.BUILDING))
+	var rows = terrain.park_rows(2)
+	flow.state = Flow.BOSS
+	terrain.park_all()
+	var next: Node3D = terrain.park_ground(2).get_parent()
+	for frame in 30:
+		await process_frame
+		world._process(0.0)
+	t.check("the arena stops the next park", rows.get_child_count() == 0 and not next.can_process() and not world.contraptions.has(2))
+	flow.state = Flow.VICTORY
+	events.flow_changed.emit("victory")
+	t.check("after the win the next park puts up its rows and machines", await _until(func() -> bool:
+		world._process(0.0)
+		return rows.is_ready() and world.contraptions.has(2)))
+	t.check("it stays out of sight and out of the way", not next.visible and _parked(next))
+	ctx.run.stage = ctx.stages.COUNT
+	t.check("after the last win nothing is prepared", flow.run_ends_after(ctx.run.stage) and not flow.can_prepare_stage())
+	_check_dressing_waits(flow, ctx)
+	world.free()
+	place.queue_free()
+	await process_frame
+
+
+# On the ride to a boss the scenery of the park behind the arena waits. It goes up in the win and behind the title.
+func _check_dressing_waits(flow: Flow, ctx: Context) -> void:
+	for at_gates: bool in [true, false]:
+		flow.state = Flow.GATES if at_gates else Flow.LAUNCH
+		ctx.run.stage = 4
+		t.check("on the ride to a boss the park behind it is not dressed", not flow.can_dress_ahead(5) and flow.can_prepare_stage())
+		ctx.run.stage = 5
+		t.check("on the ride to the next park of the same world it is", flow.can_dress_ahead(6))
+	ctx.run.stage = 4
+	flow.state = Flow.VICTORY
+	t.check("in the win the park behind the boss is dressed", flow.can_dress_ahead(5))
+	flow.state = Flow.TITLE
+	t.check("behind the title it is dressed", flow.can_dress_ahead(5))
+
+
+# Waits as long as it takes: on a slow machine the runner's own limit ends a wait that never comes true, and that is red.
+# A count of frames is no limit for a thread: without a picture 6000 of them are over in a third of a second.
+func _until(done: Callable) -> bool:
+	while not done.call():
+		await process_frame
+	return true
 
 
 func _parked(root: Node) -> bool:
@@ -282,9 +351,9 @@ func _check_tick_builds(holder: Node3D) -> void:
 	t.check("ticks: stage 1's scatter is built at setup", scatter != null and scatter.is_ready())
 	ticked.prepare(2)
 	var ground = ticked.park_ground(2)
-	# _roots, not geometry_root(): geometry_root() finishes a build still in progress.
-	var root = ticked.geometry_root(2)
-	t.check("ticks: parked tiles and scenery stay out of collision", _parked(root))
+	# Read Stage2 from parent (not geometry_root()): geometry_root() finishes a build still in progress.
+	var root = parent.get_node_or_null("Stage2")
+	t.check("ticks: parked tiles and scenery stay out of collision", root != null and _parked(root))
 	var rows = root.get_node_or_null("ParkRows") if root != null else null
 	var scatter2 = root.get_node_or_null("GroundScatter") if root != null else null
 	t.check("ticks: prepare(2) builds stage 2's ground on the spot", ground != null and ground.is_ready())
@@ -297,10 +366,7 @@ func _check_tick_builds(holder: Node3D) -> void:
 
 
 func _wait_ready(terrain, index: int) -> void:
-	var frames := 0
-	while not terrain.is_ready(index) and frames < BUILD_FRAMES_MAX:
-		await process_frame
-		frames += 1
+	await _until(func() -> bool: return terrain.is_ready(index))
 
 
 func _finish(holder: Node, events: Node, world: Node) -> void:

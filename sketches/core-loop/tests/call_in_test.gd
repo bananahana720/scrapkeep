@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -8,6 +9,10 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 # belongs to the last world and stays up in a fight.
 const TRESTLE := "call.spillway.trestle"
 const ADAPTED := "call.highdraft.adapted"
+# The longest wait for the music's beat (moss_bubble.gd counts at least 120 beats a minute), and what a few slow
+# frames may add or take.
+const BEAT_S := 0.5
+const FRAMES_S := 0.3
 
 # Call-ins (design-v3/STORY-MAP.md, "Call-ins"): a named caller says one line because of what
 # the player just did, and a late reaction is dropped.
@@ -27,12 +32,12 @@ const ADAPTED := "call.highdraft.adapted"
 # 12. The killing hit calls nobody, and a call that is up does not follow the run off the field.
 # 13. A caller's voice goes with a line that is cut short (a fight, another line taking the
 #     bubble) and is left alone when the line runs out its time.
-# 14. For a second after a hit nothing new comes up; the call waits that second and then speaks.
+# 14. A hit is an exchange of blows (screen_busy.gd LULL_S): the call waits until that is over, takes the
+#     breath a line waits for after a fight, and then speaks on the next beat of the music.
 #
 # PLANT --plant-no-card -> [nobody speaks under the Warden's name card]
 # PLANT --plant-no-hit-hold -> [a call right after a hit waits]
-# PLANT --plant-hit-again -> [and speaks once the second is over]
-# smoke: timeout=180s
+# PLANT --plant-hit-again -> [and speaks once the fight is over]
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const T := preload("res://tests/support/t.gd")
@@ -130,6 +135,8 @@ func _run() -> void:
 		await physics_frame
 	_game.player.state.grounded = true
 	_game.player.state.velocity = Vector3.ZERO
+	# Held still, or it rolls down a real park's slope and rams a machine: that is a new fight.
+	_game.player.active_body().freeze = true
 	await _check()
 	_game.free()
 	quit(_t.verdict())
@@ -358,14 +365,16 @@ func _check_after_hit() -> void:
 	_trestle()
 	if T.plant_active("--plant-no-hit-hold"):
 		busy.step(busy.HIT_S)
+	var calm: float = busy.LULL_S + _bubble.CALL_BREATHE_S
+	var latest := calm + BEAT_S + FRAMES_S
 	var early := false
 	var waited := 0.0
-	while not _said(TRESTLE) and waited < LoreRows.CALL_FRESH_S + 1.0:
+	while not _said(TRESTLE) and waited < latest + 1.0:
 		if T.plant_active("--plant-hit-again"):
 			_game.events.player_hit.emit(1.0, "test")
 		await process_frame
 		waited += root.get_process_delta_time()
-		early = early or _bubble.visible and waited < busy.HIT_S * 0.9
-	_t.check("a call right after a hit waits", not early and waited >= busy.HIT_S * 0.9, "up after %.2f s" % waited)
-	_t.check("and speaks once the second is over", _said(TRESTLE) and waited < LoreRows.CALL_FRESH_S,
+		early = early or _bubble.visible and waited < calm - FRAMES_S
+	_t.check("a call right after a hit waits", not early and waited >= calm - FRAMES_S, "up after %.2f s" % waited)
+	_t.check("and speaks once the fight is over", _said(TRESTLE) and waited < latest,
 		"after %.2f s, bubble '%s'" % [waited, _bubble.text])

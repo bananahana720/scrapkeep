@@ -16,6 +16,13 @@ static func _reset() -> void:
 
 
 static func under(holder: Node3D) -> MeshInstance3D:
+	var blot := view()
+	blot.top_level = true
+	holder.add_child(blot)
+	return blot
+
+
+static func view() -> MeshInstance3D:
 	if _paint == null:
 		_make()
 	var blot := MeshInstance3D.new()
@@ -24,8 +31,6 @@ static func under(holder: Node3D) -> MeshInstance3D:
 	blot.material_override = _paint
 	blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blot.visibility_range_end = SEEN_M
-	blot.top_level = true
-	holder.add_child(blot)
 	return blot
 
 

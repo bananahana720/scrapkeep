@@ -18,6 +18,9 @@ signal stage_content_cleared(reason: String)
 signal scrap_collected(amount: int, at: Vector3, total: int)
 signal cogs_collected(amount: int, total: int)
 signal part_gained(part_id: String, source: String)
+# Set while part_gained is told of a part still flying to the ball: what shows or sounds at the ball waits this long
+# (SignalWire.listen_part_shown). The part itself works at once.
+var part_on_its_way_s := 0.0
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 # A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
@@ -37,6 +40,8 @@ signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
 signal milestone_won(event_id: String)
 signal heft_class_changed(heft_class: int, heft: float)
+@warning_ignore("unused_signal")
+signal weight_lifted(heft: float)
 signal heft_class_dropped(heft_class: int, heft: float)
 signal scrap_lost(amount: int, at: Vector3, total: int, cause: String)
 signal core_gained(source: String, at: Vector3, count: int)
@@ -111,7 +116,7 @@ signal cloak_broken(reason: String)
 signal sticky_detonated(at: Vector3, crit: bool)
 signal rocket_jumped(at: Vector3, speed: float)
 signal blink_used(from: Vector3, to: Vector3)
-signal arc_slammed(at: Vector3, faces: int)
+signal arc_slammed(at: Vector3)
 signal skid_smashed(at: Vector3, hits: int)
 signal demo_slammed(at: Vector3)
 signal tree_offered(class_id: String, depth: int, choices: Array)
@@ -136,6 +141,8 @@ signal mind_adapted(habit: String, icon: String)
 signal weak_point_opened(point_id: String, at: Vector3, seconds: float)
 
 signal near_miss(kind: String, at: Vector3)
+# A machine too fast to be solid went through the ball, which did not ram it.
+signal machine_passed(at: Vector3)
 # Something worth a remark, named by a row of moment_rows.gd.
 signal moment_seen(moment: String, detail: Dictionary)
 signal interact_armed(family: String, device_id: String, at: Vector3)
@@ -192,7 +199,6 @@ signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
-var lunch_wanted: Signal
 var lunch_eaten: Signal
 
 
@@ -212,8 +218,6 @@ func _init() -> void:
 		{"name": "cause", "type": TYPE_STRING},
 	])
 	environment_baited_kill = Signal(self, &"environment_baited_kill")
-	add_user_signal("lunch_wanted")
-	lunch_wanted = Signal(self, &"lunch_wanted")
 	add_user_signal("lunch_eaten")
 	lunch_eaten = Signal(self, &"lunch_eaten")
 

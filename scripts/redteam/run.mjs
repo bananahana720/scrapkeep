@@ -13,6 +13,7 @@ import {
   grade,
   hitches,
   parseNdjson,
+  parsePlaceholderGateResult,
   planWave,
   readBotJob,
   renderMarkdown,
@@ -288,15 +289,7 @@ function placeholders() {
     [path.join(root, "scripts/placeholder-gate.mjs"), "--json", "--limit", "1000"],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
-  let rows = [];
-  try {
-    rows = JSON.parse(p.stdout);
-  } catch {
-    rows = [];
-  }
-  const byKind = {};
-  for (const r of rows) byKind[r.kind] = (byKind[r.kind] ?? 0) + (r.count ?? 1);
-  extras.placeholders = { total: Object.values(byKind).reduce((a, b) => a + b, 0), byKind };
+  extras.placeholders = parsePlaceholderGateResult(p);
   log(`placeholders: ${extras.placeholders.total}`);
 }
 

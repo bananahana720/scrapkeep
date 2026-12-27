@@ -55,7 +55,6 @@ var mind_memory: Array = []
 var packs: Array = []
 var last_pack := {}
 var scatters := 0
-var follower_pins := 0
 
 var _batch: Array = []
 var _joining = null
@@ -238,7 +237,6 @@ func _on_pinned(victim: Node3D, _damage: float) -> void:
 	if not _launched.has(id):
 		return
 	if Engine.get_physics_frames() - int(_launched[id]) <= PIN_WINDOW_FRAMES:
-		follower_pins += 1
 		discover("awaiting_operator", victim.global_position)
 	_launched.erase(id)
 

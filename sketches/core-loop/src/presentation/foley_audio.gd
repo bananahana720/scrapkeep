@@ -32,15 +32,6 @@ static func world_foley_stream(world: int, kind: String) -> AudioStreamWAV:
 	return sfx_bank.stream(world_foley_id(world, kind))
 
 
-static func play_world_foley(world: int, kind: String, parent: Node, at: Vector3) -> bool:
-	var id := world_foley_id(world, kind)
-	var sfx_bank := preload("res://src/presentation/sfx_bank.gd")
-	var s: AudioStreamWAV = sfx_bank.stream(id)
-	if s == null:
-		return false
-	return play_one_shot_at(parent, at, func(anchor): return spatial_player("Foley_" + id, s, sfx_bus(), sfx_bank.trim_db(id), UNIT_SIZE, MAX_DISTANCE, anchor)) != null
-
-
 static func path(id: String) -> String:
 	return DIR + id + ".wav"
 

@@ -2,8 +2,11 @@ extends RefCounted
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
+const Cage := preload("res://src/combat/caisson_cage.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
@@ -24,7 +27,12 @@ const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
 const ANSWER_GAP := 0.94
 const LONG := 2
-const TOUCH := 7.5
+# The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
+# still counts, at its nearest point.
+const TOUCH := 0.5
+const BRUSH := 1.5
+# The way of a fast ball between two ticks is looked at in steps of this length.
+const WAY_STEP := 0.25
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
 # No guard stands this near a lit mouth, at about its height.
@@ -37,6 +45,18 @@ const EXIT_CUE := 0.3
 # How level the bore must run again before the held keys turn with it, so they do not swing about
 # on the upright leg.
 const KEYS_TURN_LEVEL := 0.35
+# With two tubes lit one of them is pointed out. It keeps the mark until the ball is this much nearer to the other.
+const POINT_GAIN_M := 24.0
+# Two mouths that are close together ask for less: this share of the way between them.
+const POINT_GAIN_SHARE := 0.43
+# How far ahead of a rolling ball the first choice looks.
+const POINT_AHEAD_M := 40.0
+# Slower than this towards a mouth, a ball only rolls back down the bank.
+const ON_ITS_WAY := 8.0
+# While he is open the machines of his bowl start nothing: asked again every tick, this long at a time.
+const QUIET_S := 0.2
+# So long after a blow that broke him the ball may still lean on him without being told no.
+const AFTER_BREAK_S := 0.6
 
 var ways := []
 var bowl := Vector2.ZERO
@@ -49,6 +69,15 @@ var answering := -1
 var flying := -1
 var way_out := false
 var alternate := -1
+# Which of the two lit tubes the mark is on.
+var pointed := -1
+# Zero lets the mark jump to whichever is nearer, for the proof that it does not.
+var point_gain := POINT_GAIN_M
+var cage: Cage
+# False leaves the marks where they lie, for the proof that they lay in the way.
+var clears_open := true
+var _warden
+var _since_break := INF
 var _age := 0.0
 var _reply := -1.0
 var _echo := -1.0
@@ -65,6 +94,9 @@ var _lamped := false
 var _inside := false
 var _meet := Vector3.ZERO
 var _last := Vector3.INF
+# Where he stood at the last tick, and the least air there was since the ball left the tube.
+var _stood := Vector3.INF
+var _nearest := INF
 # False is the keys as they were before the tubes turned them: the ride proof's planted fault.
 var turns_keys := true
 var _list_in := 0.0
@@ -129,6 +161,18 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	# Its bar is the pieces alone: the time left to ram is shown on the Warden.
 	warden.set_meta("guardless", true)
 	_meet = centre + Vector3.UP * 10.0
+	_warden = warden
+	cage = Cage.new()
+	cage.build(warden)
+	warden.spec["is_shut"] = shut
+	# Beaten, he stays beside the plate until the player leaves by a gate.
+	warden.spec["lies_s"] = INF
+	warden.spec["resting_place"] = rig.resting_place
+
+
+# Whether he is shut, so that a blow on him costs him nothing. It does not say so to the ball that has just broken him.
+func shut() -> bool:
+	return is_instance_valid(_warden) and not _warden.staggered() and _since_break > AFTER_BREAK_S
 
 
 func warning() -> bool:
@@ -199,10 +243,9 @@ func targets(warden) -> Array:
 		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
 		"ride_tube":
 			# The lamps alone tell the tubes apart: the marks read the same.
-			var choices := [{"what": "tube", "at": approach(lit, warden.target.shown_position()), "go": true}]
-			if alternate >= 0:
-				choices.append({"what": "tube", "at": approach(alternate, warden.target.shown_position()), "go": true})
-			return choices
+			# Both tubes are lit and either will do, but one mark that stays is easier to follow than one that jumps.
+			var tube := pointed if pointed in [lit, alternate] else lit
+			return [{"what": "tube", "at": approach(tube, warden.target.shown_position()), "go": true}]
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
 
@@ -247,13 +290,50 @@ func step(warden, delta: float) -> void:
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
 	_last = ball
+	_stood = warden.global_position
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
+	_clear_way(warden)
 	_lamped = _lamped or lit >= 0
+	_point_out(ball, warden.target.planar_velocity())
+	_since_break += delta
+	cage.pose(delta, warden.staggered())
 	rig.pose(delta, lit, _age, alternate)
+	rig.hang(delta, ways, lit, alternate, ball)
 	rig.beckon(wants_knock())
 	if not warden.staggered():
 		warden.show_guard(0.75 if riding >= 0 else (0.45 if lit >= 0 else 0.0))
+
+
+# The way to the open Warden is free: what was about to fall or to spout there is called off, and no machine of his bowl
+# strikes or begins to. It holds from just before the ball leaves the lit tube, so nobody is hit for being early.
+func _clear_way(warden) -> void:
+	if not clears_open or warden.is_dead() or not (warden.staggered() or (riding >= 0 and way_out)):
+		return
+	rig.call_off()
+	AttackBudget.hold_new(QUIET_S)
+	for foe in rig.get_tree().get_nodes_in_group("enemy"):
+		if foe != warden and foe is Enemy and not foe.is_dead() and foe.is_telegraphing() \
+				and ((foe.global_position - centre) * Vector3(1, 0, 1)).length() <= bowl.x + BANK_BEYOND:
+			foe.break_attack()
+
+
+# The first choice is the mouth the ball is heading for. From then on the mark moves only for a ball that is clearly at the
+# other one and no longer on its way to this one.
+func _point_out(ball: Vector3, travel: Vector3) -> void:
+	if lit < 0:
+		pointed = -1
+	elif alternate < 0:
+		pointed = lit
+	elif pointed not in [lit, alternate]:
+		var soon := ball + travel.limit_length(POINT_AHEAD_M)
+		pointed = lit if soon.distance_to(mouth(lit)) <= soon.distance_to(mouth(alternate)) else alternate
+	elif riding < 0 and flying < 0:
+		var other := alternate if pointed == lit else lit
+		var gain := minf(point_gain, mouth(other).distance_to(mouth(pointed)) * POINT_GAIN_SHARE)
+		var left_behind := ball.distance_to(mouth(other)) + gain < ball.distance_to(mouth(pointed))
+		if left_behind and travel.dot((mouth(pointed) - ball).normalized()) < ON_ITS_WAY:
+			pointed = other
 
 
 # The plate is the next thing to hit: at the start, and once more at the bottom.
@@ -303,7 +383,7 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	if distance > 60.0:
 		return
 	_next_mark -= delta
-	if _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0):
+	if _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0) and not (clears_open and warden.staggered()):
 		_mark(warden, ball)
 	if _left > 1 and speed < 7.0:
 		_nest += delta
@@ -406,7 +486,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 	if flying >= 0:
 		if _age <= 0.55:
 			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
-		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
+		if touched(warden, _last, ball, _stood, delta) and warden.staggered():
 			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
 		elif _age >= WINDOW:
 			# A miss: the same answer calls again, lamps and knocks.
@@ -433,6 +513,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 			return
 		flying = riding
 		riding = -1
+		_nearest = INF
 		_age = 0.0
 		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
 		warden.open_guard(WINDOW)
@@ -440,6 +521,22 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 		_sound(warden, warden.global_position, 35.0)
 	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
 		riding = -1
+
+
+# Whether the ball meets him on its way from `from` to `ball`. He moves too, so the way is laid from where he stood.
+func touched(warden, from: Vector3, ball: Vector3, stood: Vector3, delta: float) -> bool:
+	var start: Vector3 = from - stood + warden.global_position
+	# A ball that was put somewhere else has no way there.
+	if not start.is_finite() or start.distance_to(ball) > (warden.target.body().linear_velocity.length() + STEP_SPEED) * delta * 2.0 + 1.0:
+		start = ball
+	var air := INF
+	var steps := maxi(1, ceili(start.distance_to(ball) / WAY_STEP))
+	for i in steps + 1:
+		var at := start.lerp(ball, float(i) / steps)
+		air = minf(air, warden.nearest_point(at).distance_to(at) - Tuning.RADIUS)
+	var leaves := air > _nearest and _nearest <= BRUSH
+	_nearest = minf(_nearest, air)
+	return air <= TOUCH or leaves
 
 
 # The tender steps into the descending arc. The ball is free to steer past it.
@@ -548,6 +645,13 @@ func _clear_bank() -> void:
 
 func lose(left: int) -> void:
 	_left = left
+	pointed = -1
+	_since_break = 0.0 if left < 4 else INF
+	if is_instance_valid(cage):
+		if left == 0:
+			cage.fall_away()
+		else:
+			cage.stand()
 	if left == 1:
 		_clear_bank()
 	# The guards he called are part of his fight: they and their marks go with him.
@@ -560,6 +664,7 @@ func lose(left: int) -> void:
 	alternate = -1
 	riding = -1
 	flying = -1
+	_nearest = INF
 	answering = -1
 	way_out = false
 	_age = 0.0

@@ -6,7 +6,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 
 
-const SITES := ["edge", "pop_glyph", "ring_glyph", "enemy_hit", "word"]
+const SITES := ["pop_glyph", "ring_glyph", "enemy_hit", "word"]
 const SETTLE_FRAMES := 10
 const FLASH_LINE := 3.0
 const FLASH_DELTA := 0.05
@@ -134,8 +134,6 @@ func _place(site: String) -> void:
 func _fire(site: String) -> void:
 	var vfx = _game.presentation.vfx
 	match site:
-		"edge":
-			vfx.edge.pulse_rim(Color(1.0, 0.25, 0.2), 0.65, 0.4)
 		"pop_glyph":
 			vfx.glyph("sticky_detonated", _ahead(5.0) + Vector3.UP * 1.0, 3.0, 3.0, 2.0, Vector3.ZERO, "flash")
 		"ring_glyph":

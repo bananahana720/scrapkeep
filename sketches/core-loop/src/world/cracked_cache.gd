@@ -159,7 +159,7 @@ func build() -> void:
 				_build_model(kit)
 			display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 			_build_rim_glow()
-			_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
+			_clamps = hang_clamps(self)
 			var seal_at := Vector3(0, HEIGHT * 0.5, HALF_D + 1.75)
 			_signal = SalvageSignal.mount(self, seal_at, Interactables.row(family).shape, 1.36, ground_y(seal_at))
 			chest.z = -HALF_D + 1.2
@@ -375,6 +375,12 @@ func _lower_shutter(open: float) -> void:
 	_back.position.y = (HEIGHT - SINK) * 0.5 - 8.0 * open
 	if _shell != null:
 		_shell.set_blend_shape_value(_shell.find_blend_shape_by_name("Open"), open)
+
+
+static func hang_clamps(parent: Node3D) -> MeshInstance3D:
+	var clamps: MeshInstance3D = Altar.Hopper.hardware(parent, "CacheClamps", _clamp_mesh)
+	clamps.set_instance_shader_parameter("post", 1.0)
+	return clamps
 
 
 static func _clamp_mesh() -> ArrayMesh:

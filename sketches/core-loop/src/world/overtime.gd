@@ -88,7 +88,6 @@ var _tier_ring_mats: Array[StandardMaterial3D] = []
 var _guide_arc: MeshInstance3D
 var _bell_prompt: Label3D
 var _pot_prompt: Label3D
-var _wheel_prompt: Label3D
 var _bell_swing := 0.0
 var _bell_swing_t := 0.0
 var _pot_pop := 0.0
@@ -159,7 +158,6 @@ func clear() -> void:
 	_guide_arc = null
 	_bell_prompt = null
 	_pot_prompt = null
-	_wheel_prompt = null
 	_bell_swing = 0.0
 	_bell_swing_t = 0.0
 	_pot_pop = 0.0
@@ -201,6 +199,7 @@ func cash() -> bool:
 		_pot.visible = false
 	if _pot_next != null:
 		_pot_next.visible = false
+	_dress_pot()
 	changed.emit(state, rings)
 	return true
 
@@ -504,7 +503,7 @@ func _build_props() -> void:
 			CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.28, 0.24, 0.32, 8, 0.04, 0.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)))
 		hub.material_override = brass_mat
 		_wheel_spin_node.add_child(hub)
-	_wheel_prompt = _prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
+	_prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
 
 	_build_floor_signifiers()
 
@@ -779,6 +778,7 @@ func _dress_pot() -> void:
 		_bands[i].visible = i < MAX_RINGS - rings
 	for i in _tier_ring_mats.size():
 		var lit := i < rings
+		_tier_rings[i].visible = state == "offered"
 		var mat := _tier_ring_mats[i]
 		mat.albedo_color = Color(Palette.BRASS if lit else Palette.STEEL, 0.72 if lit else 0.16)
 		mat.emission = Palette.AMBER if lit else Palette.STEEL
@@ -786,6 +786,7 @@ func _dress_pot() -> void:
 	if _guide_arc != null:
 		_guide_arc.visible = state == "offered"
 	if _pot_prompt != null:
+		_pot_prompt.visible = state == "offered"
 		var detail := "POT · RING"
 		if rings == 1:
 			detail = "POT · 1 PANEL"
@@ -797,6 +798,7 @@ func _dress_pot() -> void:
 		_pot_prompt.position.y = 4.95 + float(rings) * 0.75
 		_pot_prompt.modulate = Palette.SODIUM if rings >= 3 else (Palette.BRASS if rings > 0 else Palette.LEDGER_CREAM)
 	if _bell_prompt != null:
+		_bell_prompt.visible = state == "offered"
 		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d · %s" % [rings, MAX_RINGS, next_reward()]
 
 

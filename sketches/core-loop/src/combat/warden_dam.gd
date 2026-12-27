@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Count := preload("res://src/combat/dam_count.gd")
+const Miss := preload("res://src/combat/dam_miss.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -75,6 +76,7 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 
 var count := Count.new()
 var vent := Vent.new()
+var misses := Miss.new()
 var riding := false
 var timber := false
 var _broken_timbers := 0
@@ -206,6 +208,11 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
+# Why the last try missed, and how many have been told so far.
+func last_miss() -> Dictionary:
+	return {"why": misses.why, "told": misses.told}
+
+
 # From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
 func where_clears(w) -> bool:
 	return w.hp > 0.0 and count.time >= 0.0 and not _beyond
@@ -272,7 +279,7 @@ func step(w, delta: float) -> void:
 		_just_missed(w)
 	if asleep or w.hp <= 0.0:
 		if _view != null:
-			_view.pose(w, self)
+			_view.follow(w, self, asleep and w.hp > 0.0, delta)
 			if count.lamps() < before:
 				_clunk(w)
 		return
@@ -284,6 +291,7 @@ func step(w, delta: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
+	misses.watch(delta, ball - foot(w), v, player.held_heading(), count, _wide(), riding)
 	_bank(ball - w.home, Vector3(v.x, 0.0, v.z))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	# When all three doors open the drum can pay out across the whole
@@ -302,7 +310,7 @@ func step(w, delta: float) -> void:
 	if count.lamps() < before or (cycle != count.turns and count.helped):
 		_clunk(w)
 	if _view != null:
-		_view.pose(w, self)
+		_view.follow(w, self, false, delta)
 	if _trace:
 		if Engine.get_physics_frames() % 30 == 0:
 			_log(w, "roll")
@@ -310,7 +318,7 @@ func step(w, delta: float) -> void:
 			_log(w, _after.pop_front().event)
 	var base := foot(w)
 	var rel := ball - base
-	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
+	var wide := _wide()
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
@@ -343,7 +351,7 @@ func step(w, delta: float) -> void:
 		_leave(w)
 		return
 	if not riding:
-		if rel.z > Count.RUN - 7.0 or rel.y > Count.RISE:
+		if rel.z > Count.TAKES_TO or rel.y > Count.RISE:
 			return
 		riding = true
 		_entry_speed = speed
@@ -393,6 +401,8 @@ func _ask(w, struck: bool) -> void:
 	var ball: Vector3 = ctx.player.shown_position()
 	var across: float = ball.x - w.home.x
 	var cycle := count.turns
+	if ctx.flow.engaged():
+		misses.went_for_it(count)
 	var opens: bool = ctx.flow.engaged() and count.ask(across)
 	if cycle != count.turns:
 		_reset_sheet(w)
@@ -439,9 +449,17 @@ func _pass_by(w, ball: Vector3, v: Vector3) -> void:
 	if not w.fleet.ctx.flow.engaged() or (not riding and ball.y - w.terrain.height(ball.x, ball.z) < LEAP):
 		return
 	_answered = true
+	# A rider's ride is over soon enough, and then it is told.
+	if not riding:
+		misses.went_for_it(count)
 	_log(w, "brush")
 	if _view != null:
 		_view.brush(ball)
+
+
+# Where the drum is seen. The picture lowers it into view, so this can be metres away from where it is hit.
+func drawn_at(w) -> Vector3:
+	return _drum(w)
 
 
 func _drum(w) -> Vector3:
@@ -500,6 +518,7 @@ func log_position(w) -> Vector3:
 func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
+	misses.hit()
 	if left == 0:
 		_clear_yard(w)
 		if _view != null:
@@ -528,6 +547,11 @@ func _reset_sheet(w) -> void:
 	_struck = false
 	timber = count.phase == 2
 	_log(w, "reset")
+
+
+# How far to either side of the middle the water takes a ball.
+func _wide() -> float:
+	return 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 
 
 func _leave(w) -> void:

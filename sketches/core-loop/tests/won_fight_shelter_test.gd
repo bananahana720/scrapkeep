@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Arena := preload("res://tests/doubles/module_harness.gd")
 const Brindle := preload("res://tools/support/boss_harness.gd")
+const Boss := preload("res://src/boss/boss.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -17,7 +18,8 @@ const BOSSES := {1: "brindle", 2: "waking", 3: "mind"}
 const FATAL := 5000.0
 const REWARD_TICKS := 45
 const FIGHT_CAP := 90 * 60
-const VICTORY_CAP := 90 * 30
+# The two gates after Brindle hold the win for a ball that takes neither. After that the ride has its usual time.
+const VICTORY_CAP := 90 * (int(Boss.CHOICE_LIMIT_S) + 30)
 
 var _t := T.new("won_fight_shelter_test")
 var _game
@@ -43,6 +45,7 @@ func _enter(world: int) -> void:
 	_deaths = 0
 	_falls = 0
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null:
@@ -75,7 +78,7 @@ func _beat(world: int, whole := false) -> void:
 	for i in FIGHT_CAP:
 		if whole:
 			_game.run.hp = _game.run.max_hp
-		Arena.hit(boss)
+		Arena.blow(boss)
 		if _falls > 0:
 			return
 		await physics_frame

@@ -13,6 +13,7 @@ extends SceneTree
 #   C  stability: the ball crosses a symmetric row's centre line and the camera sways a pixel for 120 frames
 #   D  approach: the real dam row spacing (16 m), three and four gates, from 120 m to 20 m
 #   E  keep_clear_rects()
+#   H  two heights: every other sign hangs lower where the effects have no room side by side
 #   F  the launch take's stamp, in every path
 #   G  through the game: the speech bubble’s seat, and the hand-over from the gate's
 #      event to the take, in both orders and scrapless
@@ -32,7 +33,7 @@ const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
 const TYPICAL_FROM := {3: 120.0, 4: 120.0}
-const LONGEST_FROM := {3: 51.0, 4: 51.0}
+const LONGEST_FROM := {3: 120.0, 4: 68.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
 const LINE_WAITS := 400
@@ -59,6 +60,15 @@ class FakeKeepClear:
 
 	func keep_clear_rects() -> Array[Rect2]:
 		return [rect]
+
+
+# Stands in for a big enemy on its way down.
+class Faller:
+	extends Node
+	var down := false
+
+	func falling() -> bool:
+		return not down
 
 
 func _initialize() -> void:
@@ -178,6 +188,7 @@ func _fit_part() -> void:
 	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
 	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
 	_price_part(space)
+	_two_heights_part()
 
 
 # What is for sale: the price shows only from where the ball can turn in, and nothing of it covers the ball.
@@ -216,6 +227,40 @@ func _price_part(space: Rect2) -> void:
 	_t.check("B. a gate's own name is not for sale and stays", RewardGates.fit_names([gate], space, Rect2(340.0, 290.0, 120.0, 120.0))[0]["shown"])
 
 
+# Gates by their column on the screen; `sale` adds what hangs beside them, in the last column.
+func _signs(columns: Array, dw: float, sale := false) -> Array:
+	var out := []
+	for i in columns.size():
+		var e := _entry(i, columns[i], 40.0, 120.0, false, 80.0, dw)
+		e["over"] = sale and i == columns.size() - 1
+		e["low"] = Vector2(columns[i], 320.0)
+		if e["over"]:
+			e["index"] = RewardGates.BESIDE
+		out.append(e)
+	return out
+
+
+# Two heights: every other sign hangs lower where that lets more of them show their effects.
+func _two_heights_part() -> void:
+	var space := Rect2(24.0, 126.0, 1552.0, 650.0)
+	var near := [544.0, 800.0, 1056.0]
+	var down := func(shown: Array, was: Array, ball := Rect2()) -> Array: return RewardGates.lowered(shown, space, ball, was)
+	_t.eq("H. effects that fit side by side: one row", down.call(_signs(near, 200.0), []), [])
+	_t.eq("H. effects that do not fit side by side: the middle one hangs lower", down.call(_signs(near, 340.0), []), [1])
+	_t.eq("H. too wide at two heights as well: one row", down.call(_signs(near, 1600.0), []), [])
+	_t.eq("H. next to something for sale: what is for sale stays up, its neighbour hangs lower", down.call(_signs(near + [1250.0], 340.0, true), []), [0, 2])
+	_t.eq("H. a lowered sign stays until all fit side by side with ease", down.call(_signs(near, 240.0), [1]), [1])
+	_t.eq("H. then it goes back up", down.call(_signs(near, 200.0), [1]), [])
+	_t.eq("H. no lowered sign covers the ball", down.call(_signs(near, 340.0), [1], Rect2(740.0, 400.0, 120.0, 120.0)), [])
+	_t.eq("H. nor comes down close to it", down.call(_signs(near, 340.0), [], Rect2(740.0, 470.0, 120.0, 120.0)), [])
+	var signs := _signs(near, 340.0)
+	for e: Dictionary in signs:
+		e["lowered"] = e["index"] == 1
+	var got := RewardGates.fit_names(signs, space)
+	_t.check("H. at two heights every sign shows its effects", got.all(func(g): return g["shown"] and g["detail"]), str(got))
+	_t.check("H. and none touches another", not (got[1]["rect"] as Rect2).intersects(got[0]["rect"]) and not (got[1]["rect"] as Rect2).intersects(got[2]["rect"]) and not (got[0]["rect"] as Rect2).intersects(got[2]["rect"]), str(got))
+
+
 func _focal() -> float:
 	var view := Vector2(root.get_visible_rect().size)
 	return view.y * 0.5 / tan(deg_to_rad(_cam.fov) * 0.5)
@@ -231,6 +276,15 @@ func _named(gates: Node3D) -> Array:
 		if _name_of(gates._gates[i]).visible:
 			out.append(i)
 	return out
+
+
+# How much further down a lowered sign hangs: the tallest sign and the gap under it.
+func _tallest(row: Array) -> float:
+	var tall := 0.0
+	for gate in row:
+		var fit: Dictionary = _name_of(gate).get_meta("fit")
+		tall = maxf(tall, float(fit["h1"]) + float(fit["dh"]))
+	return tall + RewardGates.LOWER_GAP
 
 
 func _stand(gates: Node3D, xs: Array, y: float, z: float) -> void:
@@ -281,23 +335,27 @@ func _gates_part() -> void:
 	print("reward_gate_nameplate_test: measured cap height of the name font at size %d: %.2f canvas px, %.2f px on a 1280x720 window" % [WorldPrompt.SIGN_NAME_SIZE, cap / WINDOW_SCALE, cap])
 	_t.check("A. the name font's measured cap height is at least 14 px on a 1280x720 window", cap >= 14.0, "%.2f px" % cap)
 	# In the top HUD band the name drops straight down its own gate's column to the band's lower edge.
+	var row: Array = gates._gates
 	_stand(gates, [-9.0, 0.0, 9.0], 24.0, -38.0)
 	await process_frame
 	var top_ok := true
 	var band_end := ScreenRegions.rect("top", view).end.y
 	var notes := []
-	for gate in gates._gates:
+	var tall := _tallest(row)
+	for i in row.size():
+		var gate: Node3D = row[i]
 		var prompt := _name_of(gate)
 		var col := _cam.unproject_position(gate.global_position + Vector3.UP * RewardGates.HEIGHT)
-		top_ok = top_ok and prompt.visible and prompt.position.y >= band_end - 0.01 and absf(prompt.position.y - band_end) < 0.6 and absf(Rect2(prompt.position, prompt.size).get_center().x - col.x) < 0.6 and col.y < band_end
+		var top := band_end + (tall if gates.signs_now()[i]["lowered"] else 0.0)
+		top_ok = top_ok and prompt.visible and prompt.position.y >= band_end - 0.01 and absf(prompt.position.y - top) < 0.6 and absf(Rect2(prompt.position, prompt.size).get_center().x - col.x) < 0.6 and col.y < band_end
 		notes.append("col %.0f,%.0f name top %.0f" % [col.x, col.y, prompt.position.y])
-	_t.check("A. a crossbar point in the top HUD band: the name's top is at the band's lower edge and its centre x is its gate's column", top_ok, "%s, band ends %.0f" % [notes, band_end])
+	_t.check("A. a crossbar point in the top HUD band: the name's top is at the band's lower edge, a lowered one's a sign further down, and its centre x is its gate's column", top_ok, "%s, band ends %.0f" % [notes, band_end])
 	_stand(gates, [-9.0, 0.0, 9.0], 0.0, -38.0)
 	await process_frame
 	var back_ok := true
-	for gate in gates._gates:
-		var col := _cam.unproject_position(gate.global_position + Vector3.UP * RewardGates.HEIGHT)
-		back_ok = back_ok and absf(_name_of(gate).position.y - (col.y + RewardGates.NAME_DROP)) < 0.6 and col.y > band_end
+	for i in row.size():
+		var col := _cam.unproject_position((row[i] as Node3D).global_position + Vector3.UP * RewardGates.HEIGHT)
+		back_ok = back_ok and absf(_name_of(row[i]).position.y - (col.y + RewardGates.NAME_DROP + (tall if gates.signs_now()[i]["lowered"] else 0.0))) < 0.6 and col.y > band_end
 	_t.check("A. and returns to the crossbar point once that is below the band", back_ok)
 
 	# E. keep_clear_rects.
@@ -305,6 +363,17 @@ func _gates_part() -> void:
 	var rects := gates.keep_clear_rects()
 	var same := rects.size() == 3 and gates._gates.all(func(g): return rects.has(Rect2(_name_of(g).position, _name_of(g).size)))
 	_t.check("E. keep_clear_rects returns each shown name's rect", same, "%d rects" % rects.size())
+	var faller := Faller.new()
+	faller.add_to_group("big_fall")
+	root.add_child(faller)
+	await process_frame
+	await process_frame
+	_t.check("E. no name stands before a big enemy that still falls", _named(gates).is_empty() and gates.keep_clear_rects().is_empty(), "%d names" % _named(gates).size())
+	faller.down = true
+	await process_frame
+	await process_frame
+	_t.check("E. they come when it lies still", gates.keep_clear_rects().size() == rects.size(), "%d rects" % gates.keep_clear_rects().size())
+	faller.free()
 	_t.check("E. the gates join the groups word_keep_clear and speech_keep_clear", gates.is_in_group("word_keep_clear") and gates.is_in_group("speech_keep_clear"))
 	var behind := gates._gates[1] as Node3D
 	behind.global_position = Vector3(0.0, 0.0, 40.0)
@@ -392,7 +461,7 @@ func _gates_part() -> void:
 	var edge := out_set
 	var edge_d := 30.0
 	var out_d := 30.0
-	while out_d < 118.0:
+	while out_d < 260.0:
 		out_d += 0.25
 		_cam.position = Vector3(0.0, 8.0, -100.0 + out_d)
 		gates._ball = _cam.position
@@ -660,8 +729,13 @@ func _game_part() -> void:
 	_t.check("G. a rect only in the sound words' group does not move the bubble", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	other.queue_free()
 	await process_frame
-	var without: int = gates.keep_clear_rects().size()
-	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
+	var piece = racks.hang_dear(dear_at, dear_facing, dear_id, 1).hooks[0]
+	# It hangs wound up at first and swings down as it comes up for sale. Its name is read where it hangs then.
+	for _i in 240:
+		if piece.open and piece.hoist <= 0.0:
+			break
+		await process_frame
+	_t.check("G. the dear piece has come down for sale", piece.open and piece.hoist <= 0.0, "hoist %.2f" % piece.hoist)
 	# The player looks so that the piece hangs in the bubble's column, whatever the camera settled on.
 	for _i in 90:
 		await process_frame
@@ -671,7 +745,11 @@ func _game_part() -> void:
 			game.camera.pitch -= off.y * LOOK_PER_PX
 	for _i in 20:
 		await process_frame
-	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it, the piece at %s on screen" % [gates.keep_clear_rects().size(), without, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
+	# The look turned to the piece, so a gate may have left the picture: the gates' own names are counted now.
+	var of_gates := _named(gates).size()
+	var kept: int = gates.keep_clear_rects().size()
+	var tops: Array = gates.offers.map(func(offer): return root.get_camera_3d().unproject_position(offer["at"] + Vector3.UP * RewardGates.HEIGHT).round())
+	_t.check("G. the dear piece's name is one more to keep clear of", kept == of_gates + 1, "%d names, %d of them the gates' (at %s), the piece at %s on screen" % [kept, of_gates, tops, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
 	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f, bubble %s '%s', names %s" % [bubble.position.y, base_y, bubble.size, bubble.text if bubble.visible else "", gates.keep_clear_rects()])
 	# Gates open: once the bubble has settled it is clear of the shown names.
 	for _i in 40:
@@ -679,7 +757,8 @@ func _game_part() -> void:
 	var names: Array[Rect2] = gates.keep_clear_rects()
 	var box := Rect2(bubble.position, bubble.size)
 	_t.check("G. the real gates are open and show names", gates.is_open() and not names.is_empty(), "%d names" % names.size())
-	_t.check("G. the bubble is clear of the shown names while gates are open", not names.any(func(r): return r.intersects(box)), "bubble %s names %s" % [box, names])
+	# The line goes when the look finds it no place; then there is no bubble to be in the way.
+	_t.check("G. the bubble is clear of the shown names while gates are open", not bubble.visible or not names.any(func(r): return r.intersects(box)), "bubble %s names %s" % [box, names])
 	# A rect so low the bubble cannot clear it before the prompts band: the gates' words stay, the line goes.
 	var low := FakeKeepClear.new()
 	low.rect = Rect2(0.0, base_y, 500.0, view.y)

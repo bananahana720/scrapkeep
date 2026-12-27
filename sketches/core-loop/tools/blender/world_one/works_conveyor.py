@@ -95,13 +95,13 @@ chute = [(-0.9, 0.0), (0.9, 0.0), (0.6, -4.5), (-0.6, -4.5)]
 p.prism(SLOT, chute, 1.2, matrix=common.mtx(g(0, HEAD_TOP[1] - 1.2, hz - 1.9), (math.pi / 2 - 0.35, 0, 0)), color=RUST)
 finish(p, parent=root)
 
-# The spoil heap: one rounded mound, no side steeper than 30 degrees, so a ball rolls over it.
+# The spoil heap: one rounded mound, no side steeper than 14 degrees, so a ball rolls over it and keeps its speed.
 # HEAP is (x half-width, reach to the tower side, reach away from it, height). The toe stops 1.3 m
 # short of the tower in the world, so a ball against the tower rests on the ground and is not
 # wedged there by the slope. "HeapSolid" is the smooth hit shape work_machines.gd makes a convex hull of.
 HEAP_Z = hz - 6.75
-HEAP = (4.4, 4.15, 4.15, 1.7)
-ROUND = 0.35
+HEAP = (4.4, 4.15, 4.15, 0.9)
+ROUND = 0.15
 # The toe ring lies 0.2 under the floor, level with the cups parked below the belt.
 TOE = 1.085
 

@@ -28,6 +28,8 @@ var game
 # Wedges as last drawn, for checks: attacker id, how far in (0 to 1), and the
 # screen direction it comes from.
 var wedges: Array = []
+# The screen direction of the arrowheads, ZERO while there are none.
+var way := Vector2.ZERO
 # A machine that called out: where it stood, and how long its wedge still shows.
 var _calls: Array[Dictionary] = []
 var _linger := 0.0
@@ -54,6 +56,7 @@ func shown() -> bool:
 func _process(delta: float) -> void:
 	var was := shown() or not wedges.is_empty()
 	wedges = []
+	way = Vector2.ZERO
 	if game != null and game.flow.in_play() and LandingBook.slow():
 		for hit in LandingBook.incoming():
 			if hit.left <= hit.warn:
@@ -62,11 +65,15 @@ func _process(delta: float) -> void:
 		_linger = LINGER_S if not wedges.is_empty() else maxf(0.0, _linger - delta)
 	else:
 		_linger = 0.0
-	for call in _calls:
-		call.left -= delta
-	_calls = _calls.filter(func(call): return call.left > 0.0 and game != null and game.flow.in_play())
-	for call in _calls:
-		wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(call.at)})
+	if shown():
+		var out: Vector3 = game.combat.open_way()
+		if out != Vector3.ZERO:
+			way = _screen_dir(game.player.shown_position() + out)
+	for one in _calls:
+		one.left -= delta
+	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
+	for one in _calls:
+		wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(one.at)})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
 	if was or not wedges.is_empty() or shown():
 		queue_redraw()
@@ -121,12 +128,10 @@ func _draw() -> void:
 
 
 func _draw_way_out(centre: Vector2, radius: float, scale_px: float) -> void:
-	if not LandingBook.exit_open():
+	if way == Vector2.ZERO:
 		return
-	var yaw := LandingBook.exit_yaw()
-	var out := _screen_dir(game.player.shown_position() + Vector3(sin(yaw), 0.0, cos(yaw)))
 	for i in 2:
 		var at := radius + (float(i) + _run) * DangerMark.ARROW * 1.5 * scale_px
-		var base := _on_ring(centre, out, at)
-		var dir := (_on_ring(centre, out, at + 1.0) - base).normalized()
+		var base := _on_ring(centre, way, at)
+		var dir := (_on_ring(centre, way, at + 1.0) - base).normalized()
 		DangerMark.draw_arrowhead(self, DangerMark.arrowhead(base, dir, DangerMark.ARROW * scale_px), scale_px)

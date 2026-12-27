@@ -6,6 +6,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const WorkOrders := preload("res://src/core/work_orders.gd")
 
 const CAST_ORDER: Array[String] = [
 	"pylon_engineer",
@@ -34,15 +35,6 @@ const SHORT_TOKENS := {
 	"tarn": "tarn",
 	"tally": "tally",
 	"remembered_cannon": "cannon",
-}
-const TOKEN_TO_CLASS := {
-	"patch": "line_splicer",
-	"sable": "pylon_engineer",
-	"rivet": "runner_gunner",
-	"kest": "demolitions_caster",
-	"tarn": "tarn",
-	"tally": "tally",
-	"cannon": "remembered_cannon",
 }
 
 const CHAPTERS_PER_CAST := 5
@@ -1149,6 +1141,16 @@ static func card_visible(cast_id: String, profile, sitting := false, codex = nul
 	return true
 
 
+# Every way into this chapter asks for a pilot whose body is not ready.
+static func _chapter_waits(row: Dictionary) -> bool:
+	return row.get("accepts", []).all(func(way): return Array(String(way).split("+", false)).any(WorkOrders.out_of_reach))
+
+
+# Neither of the two can ride, and one of them has to.
+static func pair_waits(pid: String) -> bool:
+	return PAIRS[pid]["pilots"].all(ClassDef.waits_for_body)
+
+
 static func card_for(cast_id: String, profile, sitting := false, codex = null) -> Dictionary:
 	if not cast_id in CAST_ORDER:
 		return {}
@@ -1161,6 +1163,8 @@ static func card_for(cast_id: String, profile, sitting := false, codex = null) -
 	for i in rows.size():
 		var item: Dictionary = rows[i]
 		var punched: bool = i < mask.size() and mask[i]
+		if not punched and _chapter_waits(item):
+			continue
 		item["punched"] = punched
 		if punched:
 			count += 1
@@ -1172,7 +1176,7 @@ static func card_for(cast_id: String, profile, sitting := false, codex = null) -
 		"visible": visible,
 		"mask": mask,
 		"punched": count,
-		"total": CHAPTERS_PER_CAST,
+		"total": decorated.size(),
 		"overtime": overtime_rung(cast_id, profile),
 		"chapters": decorated,
 		"next_chase": chase,
@@ -1185,7 +1189,7 @@ static func next_chase(pilot_id: String, profile, sitting := false, codex = null
 	var rows := chapters_for(pilot_id)
 	var mask := punch_mask(pilot_id, profile, codex)
 	for i in rows.size():
-		if i < mask.size() and not mask[i]:
+		if i < mask.size() and not mask[i] and not _chapter_waits(rows[i]):
 			return (rows[i] as Dictionary).duplicate(true)
 	return {}
 
@@ -1206,19 +1210,25 @@ static func chapters_matching_trigger(trigger_id: String, profile, codex = null)
 
 
 static func record_overtime(pilot_id: String, run_tier: int, profile) -> bool:
-	if profile == null or not pilot_id in CAST_ORDER or run_tier <= 0:
+	var cast_id := _cast_of(pilot_id)
+	if profile == null or not cast_id in CAST_ORDER or run_tier <= 0:
 		return false
 	var clamped := clampi(run_tier, 0, 5)
-	if clamped <= overtime_rung(pilot_id, profile):
+	if clamped <= overtime_rung(cast_id, profile):
 		return false
-	profile.set_stat(STAT_OVERTIME_PREFIX + pilot_id, float(clamped))
+	profile.set_stat(STAT_OVERTIME_PREFIX + cast_id, float(clamped))
 	return true
 
 
 static func overtime_rung(pilot_id: String, profile) -> int:
 	if profile == null or pilot_id == "":
 		return 0
-	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + pilot_id)), 0, 5)
+	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + _cast_of(pilot_id))), 0, 5)
+
+
+# A run knows its pilot by class id. The cards know one of them by another name.
+static func _cast_of(pilot_id: String) -> String:
+	return pilot_id if pilot_id in CAST_ORDER else String(SHORT_TOKENS.get(pilot_id, pilot_id))
 
 
 static func _accepts_mentions(accepts: Array, candidates: Array) -> bool:
@@ -1610,12 +1620,6 @@ static func _all_present(pilots: Array, flying_class: String, standing_ids: Arra
 		if String(p) != flying_class and not String(p) in standing_ids:
 			return false
 	return true
-
-
-static func patch_node(node_id: String) -> Dictionary:
-	if not PATCH_TRAIL.has(node_id):
-		return {}
-	return (PATCH_TRAIL[node_id] as Dictionary).duplicate(true)
 
 
 # The rogue whose clue opens a room fell here, in this run: from now on the room lies further along the

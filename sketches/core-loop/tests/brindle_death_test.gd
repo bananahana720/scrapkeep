@@ -18,9 +18,6 @@ const T := preload("res://tests/support/t.gd")
 #   lane:   _run_charge running the committed lane into the ball, which went on to _charge["travelled"]
 #   ring:   _step_hazards with both slag rings live, the ball in ring A: the loop went on to ring B and
 #           put the torn-down hazards back on the list exit_arena had cleared
-#   drone:  a slag kill with a dropped lobber standing in the bowl. The lobber is freed at the frame's
-#           end, so it ticked once more that frame and read its ground from the bowl, which had left
-#           the tree: three engine errors (w35 gate, world1_run_test, tally's lost run)
 #   tick-*: the same deaths through boss.advance, as in the game: the tick itself went on after the
 #           hazards had ended the run, to lamps that were gone. The crate's own blow stands in the
 #           middle of the hazard loop and put the torn-down marks back on the list.
@@ -55,7 +52,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for how in ["slag", "charge", "lane", "ring", "drone"] + TICKS.keys():
+	for how in ["slag", "charge", "lane", "ring"] + TICKS.keys():
 		await _die_to(how)
 	DirAccess.remove_absolute(PATH)
 	OS.remove_logger(_log)
@@ -64,6 +61,7 @@ func _run() -> void:
 
 func _die_to(how: String) -> void:
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	game.run_store_path = PATH
 	root.add_child(game)
@@ -85,12 +83,6 @@ func _die_to(how: String) -> void:
 	_log.engine.clear()
 	var ball: Vector3 = game.player.shown_position()
 	match how:
-		"drone":
-			boss._drop_drone(Harness.ground_spot(boss, 2.0, Arena.FLOOR_R * 0.5, 0.0))
-			_t.eq("drone: a lobber stands in the bowl", boss._lobbers.size(), 1)
-			var fake := Node.new()
-			boss._slag_hit(fake, ball)
-			fake.free()
 		"slag", "charge":
 			var fake := Node.new()
 			if how == "slag":

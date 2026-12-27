@@ -5,7 +5,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # One row per strength of hit. `hold` is seconds of sampled artwork held on the struck pose,
-# independent of the combat stop timer. The rest shapes the ring round the machine (hit_ring.gd):
+# independent of the combat stop timer. The rest shapes the light on the machine (hit_light.gd):
 # `rank` decides which of two hits takes it, `width` is in machine widths, `band` is how much of
 # the ring's radius is painted. A gun round or a blocked blow gets a small ring `at_contact`: it
 # says where it landed and leaves the machine to be seen.

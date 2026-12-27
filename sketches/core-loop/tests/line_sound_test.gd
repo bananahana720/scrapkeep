@@ -1,3 +1,4 @@
+# PLANT --plant=late -> [a hook that came off undone]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -17,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 #   HLs-4  the dry tick sits 12 to 16 dB under the bite, by the RMS of the baked samples and the trims
 #   HLs-5  a motif's first two notes on arming, its third on the first firing, then once per 4 s
 #   HLs-6  each verb's refusal plays its cue, once per 0.25 s per verb
+#   HLs-7  a hook that came off undone says so once and at its place, in place of the line's own end; the next end is heard
 # The cue log and the audio clock, not speakers; the clock is stepped by hand, never read.
 
 const STATES_WITH_SOUND := ["locked", "dry_fire", "latched_world", "latched_body", "smash_committed", "smash_lands",
@@ -82,6 +84,7 @@ func _run() -> void:
 	_resolves()
 	_levels()
 	_states()
+	_slack()
 	_fails()
 	_motifs()
 	await _hum()
@@ -140,6 +143,26 @@ func _levels() -> void:
 	_t.check("refusals are quiet and short", quiet.is_empty(), "louder than 10 dB under the bite, or past 0.3 s: %s" % [quiet])
 	var crack: bool = SfxBank.samples("smash_crack").size() > 0 and _level_db("smash_crack") > clunk
 	_t.check("the crack is audible", crack, "crack %.1f dB against clunk %.1f dB" % [_level_db("smash_crack"), clunk])
+
+
+func _slack() -> void:
+	var events = _game.events
+	var late := "--plant=late" in OS.get_cmdline_user_args()
+	for reason: String in EventKinds.SLACK_ENDS:
+		var end: String = EventKinds.SLACK_ENDS[reason]
+		var own := EventKinds.line_sound(end)
+		_fresh()
+		_step(0.5)
+		if late:
+			events.line_state_changed.emit(end, null, Vector3.ZERO, "")
+		events.hook_went_slack.emit(reason, _player.shown_position())
+		if not late:
+			events.line_state_changed.emit(end, null, Vector3.ZERO, "")
+		_t.eq("HLs-7 a hook that came off undone (%s) has its own sound and not %s" % [reason, own], [_count("hook_slack", "now"), _count(own)], [1, 0])
+		_fresh()
+		_step(0.5)
+		events.line_state_changed.emit(end, null, Vector3.ZERO, "")
+		_t.eq("HLs-7 the next end, meant so (%s), sounds as ever" % end, [_count("hook_slack"), _count(own, "now")], [0, 1])
 
 
 func _states() -> void:

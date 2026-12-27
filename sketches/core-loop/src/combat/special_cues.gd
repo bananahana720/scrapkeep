@@ -44,8 +44,6 @@ static func break_moment(enemy: Node) -> String:
 static func rammed(enemy: Object) -> bool:
 	if enemy == null:
 		return false
-	if enemy.has_method("rammed_at_ground"):
-		return bool(enemy.rammed_at_ground())
 	var value = enemy.get("rammed_at_ground")
 	return (value is bool and value) or bool(enemy.get_meta("split", false))
 
@@ -55,15 +53,6 @@ static func cues(special: String) -> Dictionary:
 		return {}
 	return {"presence": [sound(special, PRESENCE)], "tell": [sound(special, TELL)],
 		"death": (SPECIALS[special]["breaks"] as Array).map(func(m: String): return sound(special, m))}
-
-
-static func all_sounds() -> Array:
-	var out := []
-	for special in SPECIALS:
-		out.append(sound(special, SPAWN))
-		for cue in CUES:
-			out.append_array(cues(special)[cue])
-	return out
 
 
 static func attach(enemy: Node) -> bool:

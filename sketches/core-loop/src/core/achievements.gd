@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 
@@ -239,10 +240,6 @@ static func hard_ids() -> Array:
 	return MASTERY_ROWS.keys().filter(func(id): return MASTERY_ROWS[id].get("need") == "run_tier")
 
 
-static func mastery_ids() -> Array:
-	return MASTERY_ROWS.keys()
-
-
 static func all_rows() -> Dictionary:
 	var out := ROWS.duplicate(false)
 	for id in MASTERY_ROWS:
@@ -270,7 +267,8 @@ static func toast_text(id: String) -> String:
 	if beat != "":
 		return "%s\n%s" % [title, beat]
 	var item := String(reward_of(id).get("cosmetic", ""))
-	if item != "" and not Cosmetics.is_pending(item) and not Cosmetics.row(item).is_empty():
+	if item != "" and not Cosmetics.is_pending(item) and not Cosmetics.row(item).is_empty() \
+			and not ClassDef.waits_for_body(String(Cosmetics.row(item).get("pilot", ""))):
 		return "%s\nNew look: %s" % [title, Cosmetics.row(item)["name"]]
 	return title
 

@@ -1,3 +1,4 @@
+# PLANT --plant-silent-crate -> [crate warns with one danger sound]
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -19,6 +20,8 @@ const ATTACKS := {
 	"crane_sweep": "tele_crane_sweep", "slag_ring_a": "tele_slag_ring", "slag_ring_b": "tele_slag_ring",
 	"slag_ring_inner": "tele_slag_ring", "charge": "tele_charge", "charge_wall": "tele_charge_wall", "eject": "tele_eject",
 }
+# The crate he throws and the furnace's bank warn with the shared telegraph; the throw and the mouth have a voice of their own.
+const SHARED_WARNING := ["crate", "slag_ring_bank"]
 const SIREN := "sluice_siren_two_tone"
 # Ride and movement facts that heard a stand-in, and the sound each now hears.
 const RIDES := {
@@ -27,6 +30,9 @@ const RIDES := {
 	"ride_sheet": "ride_sheet_swell", "launcher_charging": "steam_whistle_rise", "cannon_fired": "cannon_bang_rail_whoosh",
 	"sluice_landed": "sluice_gush_roar",
 }
+
+# Two facts of one kind may share a sound on purpose; sound_share_list_test says why.
+const ALSO_HEARD_BY := {"ride_ledge": ["net_catch"], "sluice_landed": ["dye_spilled"]}
 
 class FakeCtx:
 	extends RefCounted
@@ -75,14 +81,19 @@ func _rig() -> Dictionary:
 	return {"audio": audio, "events": events}
 
 
+# No sound played yet, so none is held back as a repeat.
+func _hush(audio) -> void:
+	audio._last_start.clear()
+	audio.cue_log.clear()
+
+
 func _telegraphs(t) -> void:
 	var rig := _rig()
 	var audio = rig["audio"]
 	var heard := {}
 	var looped := 0
 	for id in ATTACKS:
-		audio._last_start.clear()
-		audio.cue_log.clear()
+		_hush(audio)
 		rig["events"].boss_attack_telegraphed.emit(id, 1.0)
 		var played := []
 		for cue in audio.cue_log:
@@ -102,14 +113,18 @@ func _telegraphs(t) -> void:
 		t.check("%s is a danger sound" % sound, sound in SfxBank.DANGER_SOUNDS)
 		t.check("%s is heard by no row" % sound, not _hearers().has(sound))
 	# An attack id the table does not name (the Mind's, the Warden's) keeps the shared telegraph.
-	audio._last_start.clear()
-	audio.cue_log.clear()
+	_hush(audio)
 	rig["events"].boss_attack_telegraphed.emit("some_other_attack", 1.0)
 	var other := []
 	for cue in audio.cue_log:
 		if cue[2] == "now":
 			other.append(cue[1])
 	t.eq("an unlisted attack id keeps boss_telegraph", other, ["boss_telegraph"])
+	for id in SHARED_WARNING:
+		_hush(audio)
+		if not T.plant_active("--plant-silent-crate"):
+			rig["events"].boss_attack_telegraphed.emit(id, 1.0)
+		t.eq("%s warns with one danger sound" % id, audio.cue_log.filter(func(cue): return cue[2] == "now" and cue[1] in SfxBank.DANGER_SOUNDS).size(), 1)
 	for node in [audio, rig["events"]]:
 		node.free()
 
@@ -124,7 +139,8 @@ func _rows(t) -> void:
 		looped += 1
 		var heard := Rows.heard(EventKinds.world_row(kind))
 		t.eq("%s hears its own sound" % kind, heard, RIDES[kind])
-		t.eq("%s is heard by that row alone" % RIDES[kind], hearers.get(RIDES[kind], []), [kind])
+		var owners: Array = [kind] + ALSO_HEARD_BY.get(kind, [])
+		t.eq("%s is heard by %s alone" % [RIDES[kind], owners], hearers.get(RIDES[kind], []), owners)
 	t.eq("looped over ten ride and movement rows", looped, 10)
 
 
@@ -139,21 +155,23 @@ func _releases(t) -> void:
 	t.check("looped over every class", looped >= 6, str(looped))
 
 
-# boss.gd has no public list of its attack ids, so the source is read: every literal id it publishes
-# must have a row in ATTACKS, and the four publish sites are all that exist (the slag id is computed
-# and its three values are the three slag entries).
+# boss.gd has no public list of its attack ids, so the source is read: every id it publishes by name must
+# have its sound above. Two sites publish an id worked out elsewhere: the slag rings and the furnace's bank.
 func _attack_sites(t) -> void:
 	var text := FileAccess.get_file_as_string("res://src/boss/boss.gd")
+	var quoted := RegEx.create_from_string("\"(\\w+)\"")
 	var sites := 0
-	var at := text.find("_publish(\"boss_attack_telegraphed\"")
-	while at >= 0:
+	var unnamed := 0
+	for line in text.split("\n"):
+		if not line.contains("_publish(\"boss_attack_telegraphed\""):
+			continue
 		sites += 1
-		var line := text.substr(at, text.find("\n", at) - at)
-		for lit in ["crane_sweep", "charge_wall", "eject"]:
-			if line.contains("\"%s\"" % lit):
-				t.check("%s has a telegraph sound" % lit, ATTACKS.has(lit))
-		at = text.find("_publish(\"boss_attack_telegraphed\"", at + 1)
-	t.eq("boss.gd publishes its telegraph at four sites", sites, 4)
+		var ids := quoted.search_all(line).slice(1).map(func(hit): return hit.get_string(1))
+		unnamed += int(ids.is_empty())
+		for id in ids:
+			t.check("%s has a telegraph sound" % id, ATTACKS.has(id) or id in SHARED_WARNING)
+	t.eq("boss.gd publishes its telegraph at seven sites", sites, 7)
+	t.eq("two of them publish an id worked out elsewhere", unnamed, 2)
 
 
 func _bank(t) -> void:

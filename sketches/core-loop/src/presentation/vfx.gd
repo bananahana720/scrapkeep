@@ -7,9 +7,9 @@ const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -24,7 +24,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
-const HitRing := preload("res://src/presentation/hit_ring.gd")
+const HitLight := preload("res://src/presentation/hit_light.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -56,7 +56,6 @@ const BURSTS := {
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
 	"fountain": {"pool": 3, "max": 24, "life": 0.9, "speed": [6.0, 10.0], "spread": 22.0, "gravity": -18.0, "size": Vector3.ONE * 0.18},
 }
-const BACK_SPREAD := 30.0
 const BURST_LOOKS := {"debris": "chunk", "dust": "puff", "fountain": "bead"}
 const PIPS := 8
 const PIP_RADIUS := 0.9
@@ -127,7 +126,6 @@ var _pip_mat: Material
 var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
-var edge: Control
 var scrape: HitScrape
 var _root_cached: Node = null
 var might := 0.0
@@ -139,7 +137,7 @@ const HEAT_GLYPH := Color(1.0, 0.5, 0.12)
 var trails := false
 var pops := PopGate.new()
 var kill_mark: KillMark
-var hit_ring: HitRing
+var hit_light: HitLight
 var hero_fx: HeroFx
 var _impact_spray: ImpactSpray
 var _pickup_flight: PickupFlight
@@ -251,12 +249,10 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	_build_pips()
 	var layer := CanvasLayer.new()
-	layer.name = "EdgeFlashLayer"
+	layer.name = "HitScrapeLayer"
 	# Under the instruments: a hit must not hide how much health is left.
 	layer.layer = 0
 	add_child(layer)
-	edge = EdgeFlash.new()
-	layer.add_child(edge)
 	scrape = HitScrape.new()
 	scrape.setup(ctx.camera, player)
 	layer.add_child(scrape)
@@ -286,9 +282,13 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
-	events.part_gained.connect(func(id: String, source: String):
-		if source != StartPicks.SOURCE and not (ctx.get("run") != null and Hunts.closes(id, ctx.run.parts)):
-			glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
+	SignalWire.listen_part_shown(events, func(id: String, source: String, gain: Dictionary):
+		if source != StartPicks.SOURCE and not Hunts.closes(id, gain.held):
+			# A part that flew here is answered by its own ring.
+			if not gain.flew:
+				glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5),
+		func() -> Dictionary: return {"held": ctx.run.parts.duplicate() if ctx.get("run") != null else [],
+			"flew": events.part_on_its_way_s > 0.0})
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2
@@ -304,6 +304,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "field_tool", _on_tool)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
+	SignalWire.listen(events, "weight_lifted", _on_weight_lifted)
 	SignalWire.listen(events, "world_fact", _on_world_fact_fx)
 	SignalWire.listen(events, "stage_entered", func(_stage: int, _retry: bool): stop_embers())
 	SignalWire.listen(events, "stage_content_cleared", func(_reason: String): stop_embers())
@@ -361,6 +362,21 @@ func _on_ambush_ended(_id: String, won: bool, at: Vector3) -> void:
 
 func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 	glyph("bet_resolved", at + Vector3.UP * 5.0, 0.6, 2.6 if won else 1.0, 0.5, Vector3.ZERO, "star" if won else "cross", Palette.ARC if won else Palette.RUST)
+
+
+# A beaten Warden's metal goes onto the ball: rings run in to it from the ground, and plates fly to it.
+const RING_CLOSES_S := 0.35
+
+
+func _on_weight_lifted(_heft: float) -> void:
+	var normal: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
+	var at: Vector3 = player.shown_position()
+	# The rings close where the ball will be by then.
+	var ahead: Vector3 = at + player.planar_velocity() * RING_CLOSES_S
+	glyph("heft_class_changed", ahead - normal * 0.9, 9.0, 1.4, 0.45, normal, "ring")
+	glyph("heft_class_changed", ahead - normal * 0.85, 6.0, 1.2, 0.6, normal, "ring")
+	if not (camera != null and camera.get("reduced_motion") == true):
+		_pickup_flight.gather(at, _clock)
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
@@ -578,6 +594,9 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 	# A hard landing already has its own low pressure ring.
 	if on_ground and player.state.planar_speed() > 6.0:
 		return
+	# The ring and its ticks answer for the ground. Against a wall or a plate they would stand up in front of the ball.
+	if axis.y <= BallState.MAX_SLOPE_DOT:
+		return
 	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER)
 	var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 	base_right = (base_right - axis * base_right.dot(axis)).normalized()
@@ -690,8 +709,8 @@ func clear() -> void:
 	_pip_pop = 0.0
 	if kill_mark != null:
 		kill_mark.clear()
-	if hit_ring != null:
-		hit_ring.clear()
+	if hit_light != null:
+		hit_light.clear()
 	if hero_fx != null:
 		hero_fx.clear()
 	if _impact_spray != null:
@@ -744,8 +763,9 @@ func _build_glyphs() -> void:
 		_glyphs.append({"node": glyph, "mat": mat, "fx_mode": "std", "t": 1.0, "life": 1.0, "from": 1.0, "to": 1.0, "color": Color.WHITE})
 	kill_mark = KillMark.new()
 	root.add_child(kill_mark)
-	hit_ring = HitRing.new()
-	root.add_child(hit_ring)
+	hit_light = HitLight.new()
+	root.add_child(hit_light)
+	hit_light.ball_at = func() -> Vector3: return player.shown_position()
 
 
 const _GLYPH_RING_SHADER := """
@@ -1060,13 +1080,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		slot["life"] = minf(slot["life"], OwnFx.MOMENT_S)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
-	var fx_mode := "std"
-	if not mark and silhouette in ["ring", "wave"] and _ring_mat != null:
-		fx_mode = "ring"
-	elif not mark and silhouette in ["flash", "disc", "none"] and _flash_mat != null:
-		fx_mode = "flash"
-	elif not mark and silhouette in ["arrow", "chevron"] and _chevron_mat != null:
-		fx_mode = "chevron"
+	var fx_mode := "std" if mark or _ring_mat == null else _sign_of(silhouette)
 	slot["fx_mode"] = fx_mode
 	if fx_mode == "ring":
 		node.material_override = _ring_mat
@@ -1202,7 +1216,8 @@ func _on_mounted(at: Vector3, _banked: float) -> void:
 
 
 func _on_dismounted(velocity: Vector3) -> void:
-	if velocity.length() > 1.0:
+	# Off a wall the ball's own arrow says it (player_ball.gd).
+	if velocity.length() > 1.0 and not player.kick_shown():
 		glyph("dismounted", player.shown_position(), 0.8, 1.6, 0.22, velocity)
 
 
@@ -1227,36 +1242,34 @@ func _hot(kind: String) -> Color:
 
 
 
-## The vanes' leap arrived: the plain hit ring round that machine, unless one is still up.
-func landing_ring(enemy: Node3D) -> void:
-	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()) or DullHit.futile(ctx, enemy):
+## The vanes' leap arrived: the plain hit light on that machine, unless one still burns.
+func landing_light(enemy: Node3D) -> void:
+	if hit_light == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()) or DullHit.futile(ctx, enemy):
 		return
-	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	hit_ring.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
+	hit_light.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
 
 
-## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
-func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
-	if hit_ring == null or DullHit.futile(ctx, enemy):
+## The strongest light: the ball's own blow on the beat, or a pin streak.
+func beat_light(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
+	if hit_light == null or DullHit.futile(ctx, enemy):
 		return
-	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	hit_ring.double(enemy, ImpactLook.CONTACT.heavy, tint, _govern_fx("enemy_struck").x)
+	hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null or DullHit.futile(ctx, enemy):
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_light == null or DullHit.futile(ctx, enemy):
 		return
 	var look := ImpactLook.current(enemy)
 	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
 	if look.get("crit", false) and beat.rank == ImpactLook.CONTACT.heavy.rank:
 		beat = ImpactLook.CONTACT.wreck
-	var tint := _hot("enemy_struck")
-	if not look.is_empty() and look.finish.form != ImpactLook.Form.STEEL:
+	var tint := Palette.LEDGER_CREAM
+	if not look.is_empty() and look.finish.form in [ImpactLook.Form.SPARK, ImpactLook.Form.ICE]:
 		tint = look.finish.color
-	elif tint.a <= 0.0:
-		tint = Palette.LEDGER_CREAM
-	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	if hit_ring.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x, look.get("at", Vector3.INF)):
+	var at: Vector3 = look.get("at", Vector3.INF)
+	if not at.is_finite():
+		at = ImpactLook.contact_point(enemy, player.shown_position())
+	if hit_light.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x, at):
 		spawned["enemy_struck"] = spawned.get("enemy_struck", 0) + 1
 
 
@@ -1786,12 +1799,7 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	_burst(kind, at, color, count, null)
 
 
-## A burst thrown one way, for a hit that comes off, in place of the kind's own upward fan.
-func burst_back(kind: String, at: Vector3, way: Vector3, color: Color, count: int) -> void:
-	_burst(kind, at, color, count, null, way)
-
-
-func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material, way := Vector3.ZERO) -> void:
+func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
 	if not is_instance_valid(_root_cached):
@@ -1816,8 +1824,6 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 		p.amount = amount
 	p.lifetime = maxf(0.12, float(BURSTS[kind]["life"]) * governed.z)
 	p.global_position = at
-	p.direction = Vector3.UP if way == Vector3.ZERO else way
-	p.spread = BURSTS[kind]["spread"] if way == Vector3.ZERO else BACK_SPREAD
 	var tint := color
 	tint.a *= governed.x
 	p.color = tint
@@ -1937,8 +1943,6 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var size := KILL_MARK_M * scale
 	if not OwnFx.claim(1, at):
 		size = minf(size, OwnFx.SPARK_M)
-	if hit_ring != null:
-		hit_ring.release(at, size)
 	kill_mark.fire(at, size, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
@@ -2162,6 +2166,39 @@ static func warm_views() -> Array[Node3D]:
 	lines.set_meta("no_shadow", true)
 	out.append(lines)
 	return out
+
+
+# The signs over a blow. Their shaders belong to this node alone, so only its own paint makes them ready.
+func warm_signs() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var shapes := _meshes.duplicate()
+	shapes["mark"] = _mark
+	for shape: String in shapes:
+		var sign_view := MeshInstance3D.new()
+		sign_view.mesh = shapes[shape]
+		sign_view.material_override = _sign_paint(shape)
+		sign_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(sign_view)
+	return out
+
+
+func _sign_paint(shape: String) -> ShaderMaterial:
+	match _sign_of(shape):
+		"ring":
+			return _ring_mat
+		"flash":
+			return _flash_mat
+		"chevron":
+			return _chevron_mat
+	return _glyphs[0].mat
+
+
+static func _sign_of(shape: String) -> String:
+	if shape in ["ring", "wave"]:
+		return "ring"
+	if shape in ["flash", "disc", "none"]:
+		return "flash"
+	return "chevron" if shape in ["arrow", "chevron"] else "std"
 
 
 static func _build_chain_pip_mesh() -> ArrayMesh:

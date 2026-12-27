@@ -29,6 +29,7 @@ var _dt := 0.0
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -79,9 +80,11 @@ func _advance(seconds: float) -> void:
 
 
 # What shows on the arena floor apart from the Warden himself and the lights on the ground.
+# The steam vents and their handwheels are built, not laid: the hook takes them high up on their pipes.
 func _floor_meshes() -> Array:
 	return _boss.arena.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
-		return m.is_visible_in_tree() and m.get_script() != GroundLight and not _boss.ship.is_ancestor_of(m))
+		return m.is_visible_in_tree() and m.get_script() != GroundLight and not _boss.ship.is_ancestor_of(m) \
+			and not _boss.works.vents.any(func(vent: Node) -> bool: return vent.is_ancestor_of(m)))
 
 
 # The preview, the whole charge and the first half second of the burn: the ring is light on the

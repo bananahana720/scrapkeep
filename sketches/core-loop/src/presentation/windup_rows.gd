@@ -5,7 +5,7 @@ const PackRat := preload("res://src/combat/pack_rat.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const ROWS := {
-	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["WINDUP"]},
+	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["wind_s"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
 			"shell": {"kit": "Rat", "split": 0.12, "size": 1.0, "paint": PackRat.PAINT[PackRat.BLUE]}}},
 	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "lob_draw", "ends_with_windup": true, "attacks": {"E02": ["TELEGRAPH"]},
@@ -141,12 +141,6 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 	return {"attack": attack, "phase": "none" if attack == EventKinds.NONE else "windup",
 		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound,
 		"heard_from_body": spec.get("heard_from_body", false), "ends_with_windup": spec.get("ends_with_windup", false)}
-
-
-static func timing_window(kind: String, enemy: Object, attack: String) -> Dictionary:
-	var cue := row(kind, enemy, attack)
-	var startup := float(cue.get("lead_seconds", -1.0)) if not cue.is_empty() else -1.0
-	return TelegraphRecord.window_of(attack if attack != "" else kind, startup)
 
 
 static func remaining_seconds(cue: Dictionary, progress: float) -> float:

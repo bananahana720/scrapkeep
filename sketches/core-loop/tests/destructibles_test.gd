@@ -83,6 +83,7 @@ func _run() -> void:
 	await _under_tier()
 	await _zero_snag()
 	await _debris()
+	_wide_blast()
 	_loot_cap()
 	_rng_isolation()
 	await _teardown_and_determinism()
@@ -597,6 +598,34 @@ func _break_all(mod: Node3D, order: Array = []) -> void:
 	for id in ids:
 		var at: Vector3 = Vector3(0, 1.5, 12.0 * int(String(id).substr(1)))
 		mod.on_blast(at + Vector3(-3, -0.5, 0), 5.0, "test", 1, 5)
+
+
+# A shot whose reach was raised again and again breaks props kilometres wide. It may not count empty air.
+func _wide_blast() -> void:
+	var near: Array = []
+	for i in 40:
+		near.append(_row("w%d" % i, 1, Vector3(9.0 * i, 1.5, -7.0 * (i % 6)), Vector3(2, 3, 2)))
+	var far: Array = near.duplicate()
+	for i in 900:
+		far.append(_row("f%d" % i, 1, Vector3(5000.0 + 13.0 * (i % 30), 1.5, 13.0 * floorf(i / 30.0)), Vector3(2, 3, 2)))
+	var same := 0
+	var tried := 0
+	for reach in range(1, 58, 4):
+		for x in [-3.0, 60.0, 131.0]:
+			var broken: Array = []
+			for rows in [near, far]:
+				var yard := _make(rows)
+				yard.on_blast(Vector3(x, 1, 0), reach, "test", 1, 5)
+				broken.append(rows.size() - yard.intact_count())
+				_drop(yard)
+			tried += 1
+			same += int(broken[0] == broken[1])
+	t.eq("wide: a yard of 40 props and one of 940 lose the same props to the same blast", same, tried)
+	var mod := _make(near)
+	mod.on_blast(Vector3(100, 1, 0), 1500.0, "cannon_rail", 1, 5)
+	t.eq("wide: a blast of 1500 m breaks every prop", mod.intact_count(), 0)
+	t.check("wide: and looks at no more cells than hold a prop", mod.cells_searched < 1000, "%d" % mod.cells_searched)
+	_drop(mod)
 
 
 func _loot_cap() -> void:

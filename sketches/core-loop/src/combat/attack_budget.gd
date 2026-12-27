@@ -204,6 +204,10 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	# Two machines in one place look like one. A turn or a landing it has is kept: the wait is short, and a landing
+	# given up leaves a hole in the beat of hits on a stopped ball.
+	if unit.has_method("waits_to_part") and unit.waits_to_part():
+		return false
 	var tree := unit.get_tree()
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
@@ -268,7 +272,9 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
-	if _held(unit) and not unit.is_in_group(ATTACKING):
+	# A thrower the camera has not found yet is clocked out. It must not book: it drops the booking on its next step and
+	# books again, so its blow never comes and its place is never free.
+	if (clocked_out(unit) or _held(unit)) and not unit.is_in_group(ATTACKING):
 		withdraw(unit)
 		return false
 	if LandingBook.slow():
@@ -354,7 +360,7 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 			var head_ticket := _ticket_for(head, group)
 			if _before(head_ticket, mine):
 				return false
-			# `unit` joined this frame with a lower instance id than the cached head.
+			# `unit` joined this frame and stands before the cached head in the tree.
 			_head_cache[meta_key] = [root_id, frame, unit.get_instance_id()]
 			return true
 	var best: Node = unit
@@ -382,7 +388,7 @@ static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = nul
 
 
 static func _ticket_for(unit: Node, group: String) -> Array:
-	return [int(unit.get_meta(group, 0)), unit.get_instance_id()]
+	return [int(unit.get_meta(group, 0)), unit]
 
 
 static func volley_of(unit: Node) -> Array:
@@ -422,6 +428,10 @@ static func hold_new(seconds: float) -> void:
 # It ends by itself, or with the stage.
 static func make_peace(seconds: float) -> void:
 	_peace_until = maxf(_peace_until, LandingBook.now() + LandingBook.ticks(seconds))
+
+
+static func end_peace() -> void:
+	_peace_until = -INF
 
 
 static func at_peace() -> bool:
@@ -471,12 +481,9 @@ static func _queue(unit: Node) -> void:
 		unit.add_to_group(WAITING)
 
 
-static func _ticket(unit: Node) -> Array:
-	return [int(unit.get_meta(WAITING, 0)), unit.get_instance_id()]
-
-
+# Who asked first goes first. Of two that asked on one tick, the first in the tree.
 static func _before(a: Array, b: Array) -> bool:
-	return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+	return a[0] < b[0] or (a[0] == b[0] and b[1].is_greater_than(a[1]))
 
 
 static func ally_cap_at(heft_class: int) -> int:
@@ -551,7 +558,3 @@ static func _queue_ally(unit: Node) -> void:
 	if not unit.is_in_group(ALLY_WAITING):
 		unit.set_meta(ALLY_WAITING, Engine.get_physics_frames())
 		unit.add_to_group(ALLY_WAITING)
-
-
-static func _ally_ticket(unit: Node) -> Array:
-	return [int(unit.get_meta(ALLY_WAITING, 0)), unit.get_instance_id()]

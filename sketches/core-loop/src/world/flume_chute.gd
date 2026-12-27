@@ -16,6 +16,16 @@ const CRADLE_EVERY_M := 12.0
 const CAP_BEAM_M := 1.62
 const LEG_KITS := [12, 24, 48]
 const LEG_MIN_M := 1.5
+# The posts of a kit of any size end this far over its foot. That much of it goes into the ground, under the lowest spot
+# the bent spans.
+const SILL_M := 1.0
+# Across the posts lies a girt at every so many metres of a kit, with crossed braces between them. A ball has room under
+# the lowest girt that is left: what would lie across its way is neither built nor drawn.
+const GIRT_EVERY_M := 8.0
+const OPEN_M := 2.8
+# How far the posts lean out for each metre down, and how far apart they start.
+const SPLAY := 0.16
+const POSTS_M := 6.0
 const BOARDS := 6
 const BOARD_M := Vector3(3.0, 4.96, 0.4)
 const RAIL_M := Vector3(10.0, 1.6, 1.4)
@@ -71,7 +81,8 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 		if draw:
 			_append(batches, frames.cradle, Transform3D(Basis.looking_at(along, Vector3.UP), at))
 		var top := at.y - CAP_BEAM_M
-		var tall := top - float(_ground.call(at.x, at.z))
+		var under := _ground_span(at, trough.line.side(d), top)
+		var tall := top - under.x
 		if tall < LEG_MIN_M:
 			continue
 		var kit: int = LEG_KITS[LEG_KITS.size() - 1]
@@ -79,11 +90,14 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 			if tall <= size * 1.4:
 				kit = size
 				break
+		tall /= 1.0 - SILL_M / kit
+		var girts := floorf((kit - SILL_M - (OPEN_M + under.y - under.x) * kit / tall) / GIRT_EVERY_M)
 		var place := Transform3D(Basis(Vector3.UP, flat).scaled_local(Vector3(1.0, tall / kit, 1.0)), Vector3(at.x, top, at.z))
-		for part in frames.legs[kit]:
+		var open := _open_legs(frames, kit, maxf(girts, 0.0) * GIRT_EVERY_M)
+		for part in open:
 			legs.append_array(place * (part[0] as Mesh).get_faces())
 		if draw:
-			_append(batches, frames.legs[kit], place)
+			_append(batches, open, place)
 	if not legs.is_empty():
 		_add_body("Legs", legs)
 	_breakables(row, pieces, draw)
@@ -102,6 +116,50 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 		add_child(view)
 	_trickle()
 	_head_gate(row)
+
+
+# The lowest and the highest ground under a bent that reaches down from `top`.
+func _ground_span(at: Vector3, side: Vector3, top: float) -> Vector2:
+	var low := float(_ground.call(at.x, at.z))
+	var high := low
+	var level := Vector3(side.x, 0.0, side.z).normalized()
+	var reach := POSTS_M + maxf(top - low, 0.0) * SPLAY + 1.0
+	for share: float in [-1.0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.0]:
+		var p := at + level * reach * share
+		var y := float(_ground.call(p.x, p.z))
+		low = minf(low, y)
+		high = maxf(high, y)
+	return Vector2(low, high)
+
+
+# The legs of a kit without what lies under the girt `last` metres down, all but the posts.
+static func _open_legs(frames: Dictionary, kit: int, last: float) -> Array:
+	var key := "%d:%d" % [kit, int(last)]
+	if not frames.has(key):
+		frames[key] = frames.legs[kit].map(func(part: Array) -> Array: return [_cut_under(part[0], kit, last)] + part.slice(1))
+	return frames[key]
+
+
+static func _cut_under(mesh: Mesh, kit: int, last: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept := PackedInt32Array()
+		for i in range(0, corners.size(), 3):
+			var a := points[corners[i]].y
+			var b := points[corners[i + 1]].y
+			var c := points[corners[i + 2]].y
+			var low := minf(a, minf(b, c))
+			var post := low < SILL_M - kit and maxf(a, maxf(b, c)) > -SILL_M
+			if post or low > -last - SILL_M:
+				kept.append_array(corners.slice(i, i + 3))
+		if kept.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = kept
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 func _every(step: float, first: float) -> Array:

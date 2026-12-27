@@ -1,6 +1,8 @@
+# PLANT --plant-old-body -> [the machine is the body]
 extends SceneTree
 
 const Burrower := preload("res://src/combat/burrower.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_burrower.glb"
 const NAMED := ["BurrowBody", "BurrowHull", "ShovelNose", "SidePaddles", "CrewVisor", "Exhaust",
@@ -57,7 +59,47 @@ func _spawn():
 	return unit
 
 
+# What stands in the parks: the crew machine, with the same collider, the same numbers and the same warning.
+func _met_by_the_player() -> void:
+	MachineBody.enabled = not T.plant_active("--plant-old-body")
+	fixture = Node3D.new()
+	root.add_child(fixture)
+	var unit = _spawn()
+	if not t.check("the machine is the body", unit.machine != null and unit.machine.skin != null):
+		fixture.free()
+		return
+	_check_contract(unit)
+	var earth := unit.find_child("BurrowMarker", true, false) as Node3D
+	t.check("only the earth shows until it strikes", earth.is_visible_in_tree() and not unit.machine.skin.is_visible_in_tree())
+	unit._set_hidden(false)
+	t.check("the machine is up in the blow and the earth is gone", unit.machine.skin.is_visible_in_tree() and not earth.is_visible_in_tree())
+	t.eq("it can be hit when it is up", unit.collision_layer, 4)
+	unit._on_end()
+	t.check("it sinks again after the blow", unit.hidden and earth.is_visible_in_tree() and not unit.machine.skin.is_visible_in_tree())
+	fixture.free()
+
+
+# The collider and the numbers do not depend on the body.
+func _check_contract(unit) -> void:
+	t.check("marker outside hidden body", unit.find_child("BurrowMarker", true, false).get_parent() == unit)
+	t.eq("hidden collision layer", unit.collision_layer, 0)
+	var shapes: Array = unit.find_children("*", "CollisionShape3D", true, false)
+	t.eq("one existing collider", shapes.size(), 1)
+	if shapes.size() == 1:
+		var cap := shapes[0].shape as CapsuleShape3D
+		t.check("existing capsule dimensions", cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2))
+	t.check("base runtime tuning and hidden start", unit.hidden and is_equal_approx(unit.hp, 45.0) and unit.scrap_value == 4
+		and is_equal_approx(unit.weight, 1.4) and is_equal_approx(unit.walk_speed, 4.5) and is_equal_approx(unit.warn_seconds, 1.0)
+		and is_equal_approx(unit.live_seconds, 1.2) and is_equal_approx(unit.rest_seconds, 3.0) and is_equal_approx(unit.attack_range, 18.0))
+	var consts: Dictionary = unit.get_script().get_script_constant_map()
+	for key in CONSTANTS:
+		t.near("unchanged constant " + key, consts[key], CONSTANTS[key])
+
+
 func _run() -> void:
+	_met_by_the_player()
+	# The hull from the GLB still stands behind the "machines off" switch. The rest is about that one.
+	MachineBody.enabled = false
 	var packed := load(GLB) as PackedScene
 	if not t.check("GLB loads", packed != null):
 		quit(t.verdict())
@@ -112,21 +154,10 @@ func _run() -> void:
 		quit(t.verdict())
 		return
 	_measure(unit)
-	t.check("GLB replaces complete primitive crew", unit._crew != null and unit._crew.mesh is ArrayMesh and unit._crew.name == "BurrowBody")
-	t.check("body keeps reaction parenting", unit._crew.get_parent() == unit.reaction_pivot)
-	t.check("marker outside hidden body", unit._marker.get_parent() == unit)
-	t.eq("hidden collision layer", unit.collision_layer, 0)
-	var shapes := unit.find_children("*", "CollisionShape3D", true, false)
-	t.eq("one existing collider", shapes.size(), 1)
-	if shapes.size() == 1:
-		var cap := shapes[0].shape as CapsuleShape3D
-		t.check("existing capsule dimensions", cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2))
-	t.check("base runtime tuning and hidden start", unit.hidden and is_equal_approx(unit.hp, 45.0) and unit.scrap_value == 4
-		and is_equal_approx(unit.weight, 1.4) and is_equal_approx(unit.walk_speed, 4.5) and is_equal_approx(unit.warn_seconds, 1.0)
-		and is_equal_approx(unit.live_seconds, 1.2) and is_equal_approx(unit.rest_seconds, 3.0) and is_equal_approx(unit.attack_range, 18.0))
-	var consts: Dictionary = unit.get_script().get_script_constant_map()
-	for key in CONSTANTS:
-		t.near("unchanged constant " + key, consts[key], CONSTANTS[key])
+	var crew: MeshInstance3D = unit._crew
+	t.check("GLB replaces complete primitive crew", crew != null and crew.mesh is ArrayMesh and crew.name == "BurrowBody")
+	t.check("body keeps reaction parenting", crew.get_parent() == unit.reaction_pivot)
+	_check_contract(unit)
 	for clock in [0.0, 0.25, 0.5, 1.0]:
 		unit.phase = unit.Phase.WARN
 		unit._t = clock

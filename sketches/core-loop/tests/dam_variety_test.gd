@@ -1,3 +1,4 @@
+# PLANT --plant-unpaid-camp -> [each of the Crown's four camps pays a part]
 extends SceneTree
 # smoke: solo timeout=300s (a park game entering the dam for six run seeds, then the flume)
 
@@ -88,9 +89,14 @@ func _run() -> void:
 		waited2 += 1
 	await physics_frame
 	_camp(game, acts, "flume", "loose_trigger")
-	for later in ["park_pit", "park_sinkhole", "park_islands", "park_crown"]:
+	for later in ["park_pit", "park_sinkhole", "park_islands"]:
 		var rows: Array = Map.new("res://src/world/park/%s.json" % later).park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
 		t.check("%s's authored camp keeps its named part" % later, rows.size() == 1 and String(rows[0].pay.get("named", "")) != "", str(rows))
+	# The Crown's four camps are the parts of its one job, and each pays a part of the kind its row names.
+	var crown: Array = Map.new("res://src/world/park/park_crown.json").park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
+	if T.plant_active("--plant-unpaid-camp"):
+		crown[0] = crown[0].merged({"pay": {}}, true)
+	t.check("each of the Crown's four camps pays a part", crown.size() == 4 and crown.all(func(row): return not row.pay.get("rarities", []).is_empty()), str(crown.map(func(row): return row.pay)))
 	game.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://dam-variety-test.json"))
 	quit(t.verdict())

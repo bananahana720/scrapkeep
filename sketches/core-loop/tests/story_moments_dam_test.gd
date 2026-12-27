@@ -1,9 +1,9 @@
 extends SceneTree
+# smoke: solo timeout=280s
 
 # The Dam's own moments, in the real park: the Warden's line waits for the ball to be on its floor
 # and comes through its own fight, a fight with no dent for a long while asks for one hint once no
 # machine is left by the ball, and a work crew behind the ball tells what became of it.
-# smoke: solo timeout=280s
 #
 #   --plant-no-floor   the Warden has no floor of its own, so its line comes from the yard
 

@@ -159,7 +159,7 @@ func _break_warden() -> void:
 
 
 func _on_offered(offers: Array) -> void:
-	if not _game.flow.in_stage() or offers.is_empty() or _phase == "gate":
+	if not _game.flow.in_stage() or offers.is_empty() or _phase in ["shut", "gate"]:
 		return
 	_offer = offers[0]
 	for offer in offers:
@@ -167,6 +167,11 @@ func _on_offered(offers: Array) -> void:
 		if d == null or not String(d.effect.get("do", "")) in BALL_MOVERS:
 			_offer = offer
 			break
+	_phase = "shut"
+
+
+# The gates stand shut until they have been seen (reward_gates READY_S), so the ball rolls once the first one is open.
+func _roll_at_gate() -> void:
 	var facing: Vector3 = _offer["facing"]
 	var start: Vector3 = _offer["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
@@ -194,6 +199,9 @@ func _step() -> void:
 				_build().racks.hang_shop(_game.player.shown_position() + Vector3.RIGHT * 40.0, Vector3.FORWARD, RingRows.LAMP_STAGES[0])
 				_phase = "live"
 				_wait = 0
+		"shut":
+			if _build().gates.armed(_build().gates.offers.find(_offer)):
+				_roll_at_gate()
 		"gate":
 			if flow.state_name() == "launch" or flow.state_name() == "stage":
 				_source.hold = {}

@@ -152,6 +152,7 @@ func _run() -> void:
 	_t.near("06 a chaser spawned on the dam carries the 0.7 lead", slow.lead, 0.7)
 	_t.check("07 a ball crawling across its front is lunged", slow.hit, "%.1f m/s at %.0f m: hit %s" % [SLOW, GAP, slow.hit])
 	_t.check("08 the lane stood the whole wind-up first", slow.tell >= Chaser.WINDUP - tick - 0.0001, "lane to lunge %.3f s, WINDUP %.2f s" % [slow.tell, Chaser.WINDUP])
+	_t.near("08b and a ball this slow is given the longer warning", slow.tell, Chaser.PATIENT_WINDUP, 1.5 * tick)
 	# The planted case: the same pass with the lead off is the game before this unit, and it must miss, or
 	# check 07 says nothing about the lead.
 	var planted: Dictionary = await _pass(SLOW, LEAD_OFF)
@@ -183,6 +184,7 @@ func _run() -> void:
 	_t.check("18 planted: with the fade off the chaser winds up beyond its lunge range", early.wound_m > Chaser.LUNGE_RANGE + 2.0, "lane laid with the ball %.1f m off, range %.1f m" % [early.wound_m, Chaser.LUNGE_RANGE])
 	_t.check("19 planted: and the same roll is hit", early.hit, "hit %s" % early.hit)
 	_t.check("20 planted: its lane still stood the whole wind-up", early.tell >= Chaser.WINDUP - tick - 0.0001, "lane to lunge %.3f s" % early.tell)
+	_t.near("20b and a fast ball the short one", early.tell, Chaser.WINDUP, 1.5 * tick)
 	# The same roll on a chaser at the speed the stage ships (the game as played): not hit with the fade.
 	var shipped: Dictionary = await _pass(FAST, {}, true, false)
 	_t.check("21 at the stage's own chaser speed the ball rolling straight at it at %.0f m/s is not hit" % FAST, not shipped.hit and (shipped.wound_m < 0.0 or shipped.wound_m <= Chaser.LUNGE_RANGE + 0.5),

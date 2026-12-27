@@ -108,7 +108,6 @@ func _run() -> void:
 		await _quiet()
 		if _wanted("slag"):
 			boss.jump_to_phase(2)
-			boss._next_lobber = INF
 			var parked := 0
 			while parked < WAIT_TICKS and _flat_length(boss.ship.global_position - centre) > 0.3:
 				parked += 1
@@ -158,7 +157,7 @@ func _run() -> void:
 	var size := root.get_visible_rect().size
 	file.store_string(JSON.stringify({"tool": "danger_read_capture.gd", "at": at, "size": [size.x, size.y], "table": game.table,
 		"adapter": RenderingServer.get_video_adapter_name(), "danger_mark": _danger_mark() != null, "frames": records,
-		"limits": "The lobber, the slag ring and the charge lane are the game's own attacks. The boil ring and the yard wall are staged through the game's builders and sizes with no fight running, the wall where the run starts and not where the lock fires. No crew is on screen, Brindle's drones are held off, and the crew's hello is put down as a press of fire does. Each still lists the warnings on screen under threats. Size, place and read only on a software renderer."}, "\t"))
+		"limits": "The lobber, the slag ring and the charge lane are the game's own attacks. The boil ring and the yard wall are staged through the game's builders and sizes with no fight running, the wall where the run starts and not where the lock fires. No crew is on screen, and the crew's hello is put down as a press of fire does. Each still lists the warnings on screen under threats. Size, place and read only on a software renderer."}, "\t"))
 	file.close()
 	quit(0)
 

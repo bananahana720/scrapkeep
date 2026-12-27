@@ -22,6 +22,8 @@ const SKIM := 10.0
 const COMES := 0.7
 const STEERS_IN := 0.2
 const RUN := 34.0
+# Up to here the water still takes a ball that is already on the ramp.
+const TAKES_TO := RUN - 7.0
 const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
 const RISE := 10.0
@@ -45,10 +47,16 @@ var _delay := RESET
 var _followed := false
 var _asked := false
 var _pause := 0.0
+# Seconds since the last water stopped, endless before the first.
+var _dry_for := INF
 
 
 func live() -> bool:
 	return time >= COUNT and time < COUNT + duration
+
+
+func just_shut(seconds: float) -> bool:
+	return not live() and _dry_for < seconds
 
 
 func lit_steps() -> int:
@@ -137,6 +145,7 @@ static func nearest(across: float) -> int:
 func advance(dt: float, across: float) -> void:
 	idle += dt
 	dry += dt
+	_dry_for = 0.0 if live() else _dry_for + dt
 	_pause = maxf(0.0, _pause - dt)
 	time += dt * (ASKED_PACE if _asked and time >= 0.0 and time < COUNT else 1.0)
 	if absf(time - COUNT) < 0.000001:

@@ -239,6 +239,16 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 	_worlds.append(world)
 	_apply_world(world)
 
+# The sun over the world this viewport shows.
+static func sun_of(viewport: Viewport) -> DirectionalLight3D:
+	for world in _worlds:
+		if world.viewport.get_ref() == viewport:
+			var sun: DirectionalLight3D = world.sun.get_ref()
+			if is_instance_valid(sun) and sun.is_inside_tree():
+				return sun
+	return null
+
+
 # Each park brings its own scenery and takes it away again.
 static func _drop_gone_scenery() -> void:
 	_scenery = _scenery.filter(func(w): return w.get_ref() != null)

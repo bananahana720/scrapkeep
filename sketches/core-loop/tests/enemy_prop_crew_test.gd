@@ -15,6 +15,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningGap := preload("res://src/world/events/warning_gap.gd")
 const T := preload("res://tests/support/t.gd")
 
+# From the crew's middle to a ball next to it: clear of its body, still under its roof.
+const BESIDE_M := 2.3
+
 var game
 var t := T.new("enemy_prop_crew_test")
 var ball := Vector3.ZERO
@@ -131,7 +134,8 @@ func _run() -> void:
 	await _frames(2)
 	crew.set_physics_process(false)
 	var here: Vector3 = game.player.ball_position()
-	crew.global_position += Vector3(here.x, 0.0, here.z) - Vector3(crew.roof_centre().x, 0.0, crew.roof_centre().z)
+	# The crew stands under the middle of its roof. It is just downhill, so the ball leans on it and stays there.
+	crew.global_position += Vector3(here.x, 0.0, here.z) - Vector3(crew.roof_centre().x, 0.0, crew.roof_centre().z) + Vector3.BACK * BESIDE_M
 	var hp: float = game.run.hp
 	t.check("the ball sits on the floor", game.player.state.grounded)
 	root.remove_meta(WarningGap.LAST_META)

@@ -23,13 +23,6 @@ const SURFACE_SLOTS := {
 	"cable_rubber": "oil_slicked_iron",
 }
 
-const VERTEX_COLOR_CONTRACT := {
-	"r": "edge_wear",
-	"g": "cavity_grime",
-	"b": "emissive_mask",
-	"a": "blend_weight",
-}
-
 const FOOT_GRIME_HEIGHT_M := 0.52
 const FOOT_GRIME_STRENGTH := 0.86
 

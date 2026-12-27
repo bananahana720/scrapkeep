@@ -1,5 +1,6 @@
 extends SceneTree
 
+const QaWatch := preload("res://tools/qa_watch.gd")
 const PlayWatch := preload("res://src/core/play_watch.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -19,6 +20,8 @@ const T := preload("res://tests/support/t.gd")
 #   objective  one row a plate change
 #   bar     a hull bar off the hull for BAR_S of play, once a stretch; not a bar that catches up
 #           sooner, not one within BAR_OFF, not one reading off after a long gap, not outside play
+#   fight   the runs' own watch (tools/qa_watch.gd) counts no empty plate in a fight, but the wait of a stuck player for
+#           the one line a fight writes; not while a red mark stands, not once the line has come
 # Evidence limit: the stand-in is not the game. That the game's own members still carry these
 # names is what sitting_notes_test (a real game, a real stuck row) and world1_run_test hold.
 
@@ -57,9 +60,14 @@ class Flow:
 	var now := "stage"
 	var gate = null
 	var sealed := false
+	var fighting := false
+	var warden = null
 
 	func state_name() -> String:
 		return now
+
+	func engaged() -> bool:
+		return fighting
 
 	func in_play() -> bool:
 		return now in ["stage", "beacon", "gates", "launch", "boss", "lap"]
@@ -81,8 +89,16 @@ class Terrain:
 		return 0.0
 
 
+class Boss:
+	var lost := false
+
+	func plate_reading() -> Dictionary:
+		return {"stuck": lost}
+
+
 class Ctx:
 	var terrain := Terrain.new()
+	var boss = null
 
 
 class Hud:
@@ -114,11 +130,17 @@ var _rows := []
 
 
 func _initialize() -> void:
+	# The tree counts no groups before its first frame.
+	_run.call_deferred()
+
+
+func _run() -> void:
 	_fell()
 	_rest()
 	_stuck()
 	_plate()
 	_bar()
+	_fight()
 	quit(_t.verdict())
 
 
@@ -287,6 +309,47 @@ func _plate() -> void:
 	for i in 6:
 		_watch.read_text(1.0)
 	_t.check("nor is an empty plate outside play", _count("blank") == 0 and _watch.plates == 0, "%d rows" % _count("blank"))
+
+
+func _fight() -> void:
+	_fresh()
+	_watch = QaWatch.new()
+	_watch.watch(_game, func(row): _rows.append(row))
+	_step(2)
+	_game.hud.id = ""
+	_game.hud.words = ""
+	_game.flow.sealed = true
+	_game.flow.fighting = true
+	_read(20)
+	_t.check("an empty plate in a Warden's fight is no fault", _count("blank") == 0 and _watch.blank_max == 0.0 and _watch.unhelped_max == 0.0, str(_watch.blank_max))
+	_game.flow.fighting = false
+	_read(5)
+	_t.check("and is one again as soon as the fight is over", _count("blank") == 1 and _watch.blank_max == 5.0, str(_watch.blank_max))
+	_game.flow.now = "boss"
+	_game.ctx.boss = Boss.new()
+	_game.ctx.boss.lost = true
+	var mark := Node.new()
+	mark.add_to_group(QaWatch.Threat.GROUP)
+	root.add_child(mark)
+	_read(9)
+	_t.check("a stuck player's wait does not count while a red mark stands", _watch.unhelped_max == 0.0, str(_watch.unhelped_max))
+	mark.free()
+	_read(4)
+	_game.hud.words = "SLAM THE CAPS"
+	_read(2)
+	_game.hud.words = ""
+	_read(9)
+	_t.check("it counts until the line has come, and not after it", _watch.unhelped_max == 4.0, str(_watch.unhelped_max))
+	_game.flow.now = "stage"
+	_read(1)
+	_game.flow.now = "boss"
+	_read(14)
+	_t.check("a next fight owes the line anew", _watch.unhelped_max == 14.0 and _watch.blank_max == 5.0, "%s, %s" % [_watch.unhelped_max, _watch.blank_max])
+
+
+func _read(seconds: int) -> void:
+	for i in seconds:
+		_watch.read_text(1.0)
 
 
 func _bar() -> void:

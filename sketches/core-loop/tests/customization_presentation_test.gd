@@ -203,9 +203,14 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# The display hangs its tubes on the ring while the ball is ridden. They are no part of the shell and wear no paint.
+func _shell_meshes(view, node: Node) -> Array:
+	return view._meshes(node).filter(func(mesh): return String(mesh.get_parent().name) != "BallInstruments")
+
+
 func _materials(view, node: Node) -> Array:
 	var out := []
-	for mesh in view._meshes(node):
+	for mesh in _shell_meshes(view, node):
 		if mesh.name == "DecalSurfaceProbe":
 			continue
 		for surface in mesh.mesh.get_surface_count():
@@ -231,7 +236,7 @@ func _check_core(label: String, originals: Array) -> void:
 func _check_fallback(view, pod: Node, originals: Array, decal: Material) -> void:
 	var index := 0
 	var eligible := 0
-	for mesh in view._meshes(pod):
+	for mesh in _shell_meshes(view, pod):
 		for surface in mesh.mesh.get_surface_count():
 			var original: Material = originals[index]
 			var placement: bool = mesh.name == "WeaponRing" or (mesh.name == "Pod" and String(mesh.get_parent().name) in ["HeftC2", "HeftC3", "HeftC4", "HeftC5"])

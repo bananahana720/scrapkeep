@@ -1,0 +1,99 @@
+{
+  "generation": 3,
+  "run": {
+    "bonus_cores": 0,
+    "boss_won": true,
+    "brindle_cobalt_pending": "echo_charge",
+    "camera_yaw": -1.1344640188370794,
+    "class_id": "pylon_engineer",
+    "class_rewarded": 1,
+    "cleared": true,
+    "codex_run": {
+      "found": [],
+      "seen": []
+    },
+    "cogs": 0,
+    "companion": {},
+    "craft_turns": [],
+    "death_save_spent": false,
+    "earned_cogs": 0,
+    "entry_position": [
+      -17.327348709106445,
+      54.75909423828125,
+      80.84138488769531
+    ],
+    "entry_velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "events_won": [],
+    "fact_places": {
+      "brindle_beaten": [
+        "reach"
+      ]
+    },
+    "facts": {
+      "brindle_beaten": true
+    },
+    "heft_class": 1,
+    "hp": 100.0,
+    "kills": 1,
+    "mass": 0.0,
+    "max_hp": 100.0,
+    "part_offers": {},
+    "parts": [
+      "admirals_crest"
+    ],
+    "pocket_draw_cache": {},
+    "relics": {},
+    "retries": 0,
+    "retries_spent": {},
+    "run_id": "1798089272-630572",
+    "run_tallies": {
+      "deaths": 0,
+      "kills": 1,
+      "stages_cleared": 0,
+      "time": 0.13333333333333333,
+      "wardens_seen": 0
+    },
+    "run_time": 0.13333333333333333,
+    "schema": 1,
+    "scrap": 0,
+    "seed": 3411210590,
+    "seen_wardens": [],
+    "settled": [
+      "reward:brindle_routed:pilot",
+      "reward:brindle_routed:pilot:tarn",
+      "reward:brindle_mark_sable:item",
+      "reward:brindle_mark_sable:item:strike_pocket",
+      "ledger.found.1"
+    ],
+    "spent_cogs": 0,
+    "stage": 2,
+    "start_pick": {
+      "options": [
+        "rivet_plating",
+        "cogs",
+        "focus_lens"
+      ],
+      "rerolls_left": 1,
+      "taken": ""
+    },
+    "trade_memory": {
+      "decisions": {},
+      "last_appeared": -100,
+      "last_refused": -100,
+      "last_seen": -100,
+      "offers": {},
+      "risk_taken": false,
+      "seen": []
+    },
+    "tree_allowed": 1,
+    "tree_late_skipped": false,
+    "tree_picks": [],
+    "wear_accum": 0.0,
+    "world": 1
+  },
+  "schema": 1
+}

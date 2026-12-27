@@ -241,7 +241,7 @@ func _pulse(bar: AbilityBar) -> void:
 		for calm in [false, true]:
 			UiTokens.reduced_motion = calm
 			var ticks := 0
-			var lit := bar.confirm_fit(AbilityState.WEAPON, Palette.ARC)
+			var lit := bar.confirm_fit(AbilityState.WEAPON)
 			while bar.fitted_slot() == AbilityState.WEAPON and ticks < hz:
 				ticks += 1
 				bar.step(1.0 / hz)

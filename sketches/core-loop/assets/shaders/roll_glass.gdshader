@@ -13,6 +13,10 @@ uniform float far_paint : hint_range(0.0, 1.0) = 1.0;
 uniform float marked = 0.0;
 // The pilot's own colour for the pale stripe. At alpha 0 the stripe takes the colour of the ground, as on every other ball.
 uniform vec4 stripe : source_color = vec4(0.0);
+// The paint the player chose, in place of the orange. Alpha 0 is none.
+uniform vec4 worn_paint : source_color = vec4(0.0);
+// An earned shell's fittings stand over the coat: it then lies on the plating instead of in front of it.
+uniform bool under_fittings = false;
 instance uniform float strength;
 instance uniform vec4 airflow; // Slipstream, travel phase, compression, drift.
 instance uniform vec3 pressure_axis = vec3(0.0, 1.0, 0.0);
@@ -26,7 +30,7 @@ varying flat vec3 hub;
 void vertex() {
 	// Interpolate shell coordinates cleanly so stripes, chevrons and rivets stay
 	// razor-sharp across every triangle as the ball rolls over the crown.
-	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 view_pos = MODELVIEW_MATRIX * vec4(under_fittings ? VERTEX * 0.985 : VERTEX, 1.0);
 	hub = MODELVIEW_MATRIX[3].xyz;
 	shell_pos = VERTEX;
 	vec3 n = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
@@ -37,7 +41,7 @@ void vertex() {
 	shoulder_data = vec4(0.0, load, flow, abs(n.x));
 	panel_data = vec4(dot(n, normalize(-view_pos.xyz)), sun, 0.0, 0.0);
 	// Sit proud of the cutaway rim fasteners so depth never z-fights or flickers.
-	view_pos.z += 0.075;
+	view_pos.z += under_fittings ? 0.0 : 0.075;
 	POSITION = PROJECTION_MATRIX * view_pos;
 }
 
@@ -88,15 +92,16 @@ void fragment() {
 	// Heavy high-contrast industrial shell: obsidian-petrol gores directly opposite
 	// saturated cream-brass and burnt-oxide panels so spin cadence & weight hit hard.
 	vec3 petrol = vec3(0.006, 0.014, 0.024);
-	vec3 oxide = vec3(0.98, 0.36, 0.04);
+	vec3 oxide = mix(vec3(0.98, 0.36, 0.04), worn_paint.rgb, worn_paint.a);
+	vec3 night = roll_night(petrol, worn_paint);
 	vec3 cream = vec3(1.0, 0.88, 0.56);
 	float meridian = 1.0 - smoothstep(0.22 - ang_aa, 0.22 + ang_aa, abs(stripe_wave));
 	float meridian_edge = 1.0 - smoothstep(0.30 - ang_aa, 0.30 + ang_aa, abs(stripe_wave));
 	float crown_belt = 1.0 - smoothstep(0.11 - aa, 0.11 + aa, abs(seam - 0.44));
-	vec3 warm_half = mix(oxide, petrol, meridian * 0.96);
+	vec3 warm_half = mix(oxide, night, meridian * 0.96);
 	warm_half = mix(warm_half, cream, max(0.0, meridian_edge - meridian) * 0.96);
 	warm_half = mix(warm_half, cream, crown_belt * 0.96);
-	vec3 dark_half = mix(petrol, oxide, meridian * 0.92);
+	vec3 dark_half = mix(night, oxide, meridian * 0.92);
 	dark_half = mix(dark_half, cream, max(0.0, meridian_edge - meridian) * 0.88);
 	vec3 paint = mix(dark_half, warm_half, panel);
 	paint = mix(paint, enamel.rgb, 1.0 - smoothstep(0.056 - aa, 0.056 + aa, abs(seam + 0.21)));
@@ -117,7 +122,7 @@ void fragment() {
 		paint = mix(paint, mix(pilot_ink.rgb, vec3(1.0), 0.28), shoulder * cutout);
 	}
 	if (marked > 0.0) {
-		paint = mix(paint, roll_paint(sn, mix(enamel.rgb, stripe.rgb, stripe.a)), marked);
+		paint = mix(paint, roll_paint(sn, mix(enamel.rgb, stripe.rgb, stripe.a), worn_paint), marked);
 		paint = mix(paint, brass, lip * marked);
 	}
 	// Slipstream glint & landing-load brass accent ride the shell shoulders.

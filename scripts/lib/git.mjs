@@ -5,13 +5,14 @@ export const DEFAULT_GIT_MAX_BUFFER = 64 * 1024 * 1024;
 
 export function gitRun(
   args,
-  { cwd = REPO_ROOT, spawn = spawnSync, maxBuffer = DEFAULT_GIT_MAX_BUFFER, timeout } = {},
+  { cwd = REPO_ROOT, spawn = spawnSync, maxBuffer = DEFAULT_GIT_MAX_BUFFER, timeout, input } = {},
 ) {
   return spawn("git", args, {
     cwd,
     encoding: "utf8",
     maxBuffer,
     ...(timeout ? { timeout } : {}),
+    ...(input === undefined ? {} : { input }),
   });
 }
 

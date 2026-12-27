@@ -15,6 +15,7 @@ const POP := 9.0
 const SHOVE := 3.0
 const SINK := 3.0
 const TUNNEL_SPEED := 4.5
+const SETTLED_M := 0.1
 const WARN := 1.0
 const BURST_REACH := 18.0
 const PRIMARY_LIVE := 1.2
@@ -47,9 +48,9 @@ var last_pin := {}
 var _ring_had_ball := false
 var _wall_skim := false
 var _tunnel_from := Vector3.ZERO
+var _tick_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
-var _skim_base_y := 0.0
 var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
@@ -196,6 +197,11 @@ static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMe
 	return st.commit()
 
 
+# What it leaves on the ground as it goes down.
+func warm_later() -> Array[Node3D]:
+	return [Spoil.warm_clod(_earth_material())]
+
+
 func _earth_material() -> StandardMaterial3D:
 	var map_id := String(terrain.park.get("map", "")) if terrain != null and "park" in terrain and terrain.park is Dictionary else ""
 	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)
@@ -329,6 +335,7 @@ func _follow_ring(ring: Node3D, progress: float) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_pose_clock += delta
+	_tick_from = global_position
 	super(delta, tick_dt)
 
 
@@ -349,6 +356,18 @@ func _set_hidden(value: bool) -> void:
 	if _marker != null:
 		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)
+
+
+# A body that is solid in the tick it is set down strikes with the speed of that step. The hull that came up a stretch on
+# is there to see at once, and to touch one tick later, when it stands.
+func _be_solid_next_tick() -> void:
+	set_collision_layer_value(3, false)
+	get_tree().physics_frame.connect(_stand_solid, CONNECT_ONE_SHOT)
+
+
+func _stand_solid() -> void:
+	if not hidden and not is_dead():
+		set_collision_layer_value(3, true)
 
 
 # It only goes for a ball it can reach: on the floor and under cruise.
@@ -404,7 +423,6 @@ func _go_live() -> void:
 		_set_hidden(false)
 		airborne_skim = true
 		wall_skims += 1
-		_skim_base_y = Telegraph.ground_under(terrain, global_position) + half_height
 		_skim_origin = global_position
 		_skim_hit = false
 		return
@@ -413,6 +431,8 @@ func _go_live() -> void:
 		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
+	if _tick_from.distance_to(global_position) > SETTLED_M:
+		_be_solid_next_tick()
 	bursts += 1
 	if ring == null:
 		return
@@ -464,6 +484,26 @@ func _on_end() -> void:
 		if terrain != null:
 			global_position.y = Telegraph.ground_under(terrain, global_position) + half_height
 		_set_hidden(true)
+
+
+# Held while it is up, it stays up: its attack ends without the dive that follows one.
+func hold_still() -> void:
+	var up := not hidden
+	super()
+	if up and not is_dead():
+		_dived = false
+		_spoil.hide()
+		_set_hidden(false)
+		_pose()
+
+
+func let_go() -> void:
+	if hidden or phase != Phase.ROAM or is_dead() or not is_inside_tree():
+		return
+	_dived = true
+	_t = 0.0
+	_spoil.dive(_floor_point(global_position))
+	_set_hidden(true)
 
 
 func _pin_airborne(at: Vector3) -> void:

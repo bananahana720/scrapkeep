@@ -52,7 +52,7 @@ func _main() -> void:
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
 	for i in 900:
 		await process_frame
-		if _game.ctx.terrain.is_ready(1) and _game.flow.in_play() and i > 120:
+		if _game.ctx.terrain.is_ready(2) and _game.flow.in_play() and i > 120:
 			break
 	_game.player.set_frozen(true)
 	_game.player.body().global_position = Vector3(-700, 400, 700)

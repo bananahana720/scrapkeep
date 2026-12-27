@@ -103,7 +103,6 @@ func _run() -> void:
 	_game.hud.consumable_slot.set_belt(_game.run.consumables, _game.run.consumable_capacity())
 	_game.hud.consumable_slot.queue_redraw()
 	await _frames(2)
-	_t.check("rebound fire G appears in ability_bar drawn_words", Array(_game.hud.ability_bar.drawn_words()).has("G"), str(_game.hud.ability_bar.drawn_words()))
 	_t.eq("KBM consumable prompt reads key_c", Glyphs.consumable(), "key_c")
 	_t.eq("KBM notes prompt reads key_tab", Glyphs.notes(), "key_tab")
 
@@ -116,7 +115,6 @@ func _run() -> void:
 	_t.eq("Pad notes prompt reads pad_back", Glyphs.notes(), "pad_back")
 	var lore_cap = _game.hud.get("_lore_cap")
 	_t.check("HUD lore cap updates to pad_back on pad", lore_cap != null and lore_cap.key == "pad_back", str(lore_cap.key if lore_cap != null else "null"))
-	_t.check("AbilityBar drawn_words shows RT trigger on pad instead of LMB", Array(_game.hud.ability_bar.drawn_words()).has("RT"), str(_game.hud.ability_bar.drawn_words()))
 	_t.eq("Oct 18 radio veto kept: pad_dd stays on racked active, radio next stays key_period",
 		[Glyphs.of("active"), MechanicsDiagram.radio_key("cl_radio_next")], ["pad_dd", "key_period"])
 

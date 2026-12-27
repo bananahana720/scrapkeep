@@ -57,7 +57,7 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -102,6 +102,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --fold-timings <receipt.json ...>   take test times from receipts`;
 
 export const ALWAYS = [
+  "tests/save_fuzz_test.gd",
   "tests/unit_suite_test.gd",
   "tests/new_world_cost_test.gd",
   "tests/colour_meanings_test.gd",
@@ -1538,6 +1539,11 @@ function sourceOf(sketchDir, test) {
 }
 
 async function main() {
+  // quirk: process.exit() skips `finally`, so the base checkout goes on exit, whichever way the run ends.
+  await runMain((cleanup) => process.on("exit", cleanup));
+}
+
+async function runMain(registerCleanup) {
   const options = parseArgs(process.argv.slice(2));
   const startedAt = new Date().toISOString();
   const started = Date.now();
@@ -1579,10 +1585,19 @@ async function main() {
     return ok;
   };
   let baseTree = null;
+  const cleanupBaseTree = () => {
+    if (!baseTree) return;
+    const dir = baseTree;
+    baseTree = null;
+    gitRun(["worktree", "remove", "--force", dir]);
+    rmSync(dir, { recursive: true, force: true });
+  };
+  registerCleanup(cleanupBaseTree);
   const baseDir = () => {
     if (baseTree) return baseTree;
-    baseTree = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
-    rmSync(baseTree, { recursive: true, force: true });
+    const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
+    rmSync(dir, { recursive: true, force: true });
+    baseTree = dir;
     git(["worktree", "add", "--detach", baseTree, mergeBase]);
     for (const pr of options.pre)
       git(
@@ -1634,7 +1649,7 @@ async function main() {
     const leaks = leakLine([...leaking].sort(), leakyBatches);
     if (leaks) log(leaks);
     receipt.wall_ms = Date.now() - started;
-    if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
+    cleanupBaseTree();
     const file = path.join(receiptDirectory, `${receiptName}.json`);
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
@@ -1952,9 +1967,8 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
-            timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.test.mjs")
-              ? 660_000
-              : 300_000,
+            // quirk: The gate limits its own runs in game time. This one only ends a run that hangs.
+            timeoutMs: nodeTests.some((file) => ENGINE_TESTS.includes(file)) ? 1_800_000 : 300_000,
           })
         : Promise.resolve(null),
     ]);
@@ -2061,10 +2075,8 @@ async function main() {
   });
   receipt.failed_runs = [];
   const redRuns = new Map();
-  const keepRed =
-    (where) =>
-    ({ output, ...run }) => {
-      if (run.ok || run.killed) return run;
+  const keepRed = (where) => (result) =>
+    keepRedResult(result, (run, output) => {
       const key = `${run.test} ${where}`;
       const attempt = (redRuns.get(key) ?? 0) + 1;
       redRuns.set(key, attempt);
@@ -2104,8 +2116,7 @@ async function main() {
         );
       }
       receipt.failed_runs.push(kept);
-      return run;
-    };
+    });
   const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
@@ -2494,6 +2505,13 @@ async function main() {
   if (lanePlan.deferred.length)
     log(`past the budget, for the staging full gate: ${lanePlan.deferred.length} tests`);
   finish();
+}
+
+export function keepRedResult(result, onRed) {
+  if (result.ok || result.killed) return result;
+  const { output, ...run } = result;
+  onRed?.(run, output);
+  return run;
 }
 
 if (isMain(import.meta.url)) {

@@ -61,29 +61,38 @@ test("the missing-MangoHud message names the Arch install and downloads nothing"
 
 test("findOnPath finds only executable files", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "ft-path-"));
-  writeFileSync(path.join(dir, "mangohud"), "#!/bin/sh\n");
-  assert.equal(findOnPath("mangohud", dir), null);
-  chmodSync(path.join(dir, "mangohud"), 0o755);
-  assert.equal(findOnPath("mangohud", dir), path.join(dir, "mangohud"));
+  try {
+    writeFileSync(path.join(dir, "mangohud"), "#!/bin/sh\n");
+    assert.equal(findOnPath("mangohud", dir), null);
+    chmodSync(path.join(dir, "mangohud"), 0o755);
+    assert.equal(findOnPath("mangohud", dir), path.join(dir, "mangohud"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("resolveTarget prefers --exe, then the installed AppImage, then the newest export", () => {
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "ft-data-"));
   const exports = mkdtempSync(path.join(os.tmpdir(), "ft-export-"));
-  assert.throws(() => resolveTarget({ exe: null, dataHome, exports }), /npm run sketch:export/);
-  mkdirSync(path.join(exports, "abc1234"));
-  writeFileSync(path.join(exports, "abc1234", "core-loop.x86_64"), "");
-  assert.equal(
-    resolveTarget({ exe: null, dataHome, exports }),
-    path.join(exports, "abc1234", "core-loop.x86_64"),
-  );
-  mkdirSync(path.join(dataHome, "scrapkeep"));
-  writeFileSync(path.join(dataHome, "scrapkeep", "Scrapkeep.AppImage"), "");
-  assert.equal(
-    resolveTarget({ exe: null, dataHome, exports }),
-    path.join(dataHome, "scrapkeep", "Scrapkeep.AppImage"),
-  );
-  assert.throws(() => resolveTarget({ exe: "/no/such/build", dataHome, exports }), /no build at/);
+  try {
+    assert.throws(() => resolveTarget({ exe: null, dataHome, exports }), /npm run sketch:export/);
+    mkdirSync(path.join(exports, "abc1234"));
+    writeFileSync(path.join(exports, "abc1234", "core-loop.x86_64"), "");
+    assert.equal(
+      resolveTarget({ exe: null, dataHome, exports }),
+      path.join(exports, "abc1234", "core-loop.x86_64"),
+    );
+    mkdirSync(path.join(dataHome, "scrapkeep"));
+    writeFileSync(path.join(dataHome, "scrapkeep", "Scrapkeep.AppImage"), "");
+    assert.equal(
+      resolveTarget({ exe: null, dataHome, exports }),
+      path.join(dataHome, "scrapkeep", "Scrapkeep.AppImage"),
+    );
+    assert.throws(() => resolveTarget({ exe: "/no/such/build", dataHome, exports }), /no build at/);
+  } finally {
+    rmSync(dataHome, { recursive: true, force: true });
+    rmSync(exports, { recursive: true, force: true });
+  }
 });
 
 test("mangohudConfig logs every frame after the warm-up, vsync off and no overlay by default", () => {
@@ -138,22 +147,22 @@ test("summarize passes a steady run and times each hitch from the start of the l
 
 test("main runs the build under a stand-in mangohud and grades its log", () => {
   const base = mkdtempSync(path.join(os.tmpdir(), "ft-main-"));
-  const bin = path.join(base, "bin");
-  mkdirSync(bin);
-  const game = path.join(base, "core-loop.x86_64");
-  writeFileSync(game, "");
-  const fake = path.join(bin, "mangohud");
-  const rows = Array.from({ length: 200 }, () => "125,8,1,1,1,1,0").join("\\n");
-  writeFileSync(
-    fake,
-    `#!/bin/sh\nout=$(printf '%s' "$MANGOHUD_CONFIG" | tr ',' '\\n' | sed -n 's/^output_folder=//p')\n` +
-      `printf '${SYSTEM.replace(/\n/g, "\\n")}${HEADER.replace(/\n/g, "\\n")}${rows}\\n' > "$out/core-loop_2026.csv"\n`,
-  );
-  chmodSync(fake, 0o755);
-  const out = path.join(base, "out");
   const log = console.log;
-  console.log = () => {};
   try {
+    const bin = path.join(base, "bin");
+    mkdirSync(bin);
+    const game = path.join(base, "core-loop.x86_64");
+    writeFileSync(game, "");
+    const fake = path.join(bin, "mangohud");
+    const rows = Array.from({ length: 200 }, () => "125,8,1,1,1,1,0").join("\\n");
+    writeFileSync(
+      fake,
+      `#!/bin/sh\nout=$(printf '%s' "$MANGOHUD_CONFIG" | tr ',' '\\n' | sed -n 's/^output_folder=//p')\n` +
+        `printf '${SYSTEM.replace(/\n/g, "\\n")}${HEADER.replace(/\n/g, "\\n")}${rows}\\n' > "$out/core-loop_2026.csv"\n`,
+    );
+    chmodSync(fake, 0o755);
+    const out = path.join(base, "out");
+    console.log = () => {};
     assert.equal(
       main(
         [`--exe=${game}`, "--seconds=1"],
@@ -172,26 +181,32 @@ test("main runs the build under a stand-in mangohud and grades its log", () => {
     );
   } finally {
     console.log = log;
+    rmSync(base, { recursive: true, force: true });
   }
 });
 
 test("main --log grades an existing log without launching anything", () => {
   const base = mkdtempSync(path.join(os.tmpdir(), "ft-log-"));
-  const file = path.join(base, "run.csv");
-  writeFileSync(file, csv([...Array(500).fill(8), 45]));
-  const out = path.join(base, "out");
   const log = console.log;
-  const lines = [];
-  console.log = (line) => lines.push(line);
   try {
-    assert.equal(main([`--log=${file}`], { PATH: "" }, out, "darwin"), 1);
+    const file = path.join(base, "run.csv");
+    writeFileSync(file, csv([...Array(500).fill(8), 45]));
+    const out = path.join(base, "out");
+    const lines = [];
+    console.log = (line) => lines.push(line);
+    try {
+      assert.equal(main([`--log=${file}`], { PATH: "" }, out, "darwin"), 1);
+    } finally {
+      console.log = log;
+    }
+    assert.match(lines.join("\n"), /OVER BUDGET/);
+    const [stampDir] = readdirSync(out);
+    const summary = JSON.parse(readFileSync(path.join(out, stampDir, "summary.json"), "utf8"));
+    assert.equal(summary.over_hitch, 1);
   } finally {
     console.log = log;
+    rmSync(base, { recursive: true, force: true });
   }
-  assert.match(lines.join("\n"), /OVER BUDGET/);
-  const [stampDir] = readdirSync(out);
-  const summary = JSON.parse(readFileSync(path.join(out, stampDir, "summary.json"), "utf8"));
-  assert.equal(summary.over_hitch, 1);
 });
 
 test("--self-play passes the flag and its options to the game; the default launch is unchanged", () => {
@@ -253,60 +268,69 @@ test("worstFrameNear reads the window around a stage entry", () => {
 
 function selfPlayRun(exitCode, stdoutLines) {
   const base = mkdtempSync(path.join(os.tmpdir(), "ft-self-"));
-  const bin = path.join(base, "bin");
-  mkdirSync(bin);
-  const game = path.join(base, "core-loop.x86_64");
-  writeFileSync(game, "");
-  const fake = path.join(bin, "mangohud");
-  const rows = Array.from({ length: 200 }, () => "125,8,1,1,1,1,0").join("\\n");
-  writeFileSync(
-    fake,
-    `#!/bin/sh\nout=$(printf '%s' "$MANGOHUD_CONFIG" | tr ',' '\\n' | sed -n 's/^output_folder=//p')\n` +
-      `printf '%s\\n' "$@" > "$out/args.txt"\n` +
-      `printf '%s\\n%s\\n' "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" > "$out/xdg.txt"\n` +
-      `printf '${SYSTEM.replace(/\n/g, "\\n")}${HEADER.replace(/\n/g, "\\n")}${rows}\\n' > "$out/core-loop_2026.csv"\n` +
-      stdoutLines.map((line) => `echo '${line}'\n`).join("") +
-      `exit ${exitCode}\n`,
-  );
-  chmodSync(fake, 0o755);
-  const out = path.join(base, "out");
   const write = process.stdout.write.bind(process.stdout);
   const log = console.log;
-  const lines = [];
-  console.log = (line) => lines.push(line);
-  process.stdout.write = () => true;
-  let code;
-  const held = [];
   try {
-    code = main(
-      [
-        `--exe=${game}`,
-        "--seconds=1",
-        "--self-play",
-        "--self-play-from=6",
-        "--self-play-stall=100",
-      ],
-      { PATH: [bin, "/usr/bin", "/bin"].join(path.delimiter), XDG_DATA_HOME: base },
-      out,
-      "linux",
-      () => {
-        held.push("taken");
-        return { release: () => held.push("released") };
-      },
+    const bin = path.join(base, "bin");
+    mkdirSync(bin);
+    const game = path.join(base, "core-loop.x86_64");
+    writeFileSync(game, "");
+    const fake = path.join(bin, "mangohud");
+    const rows = Array.from({ length: 200 }, () => "125,8,1,1,1,1,0").join("\\n");
+    writeFileSync(
+      fake,
+      `#!/bin/sh\nout=$(printf '%s' "$MANGOHUD_CONFIG" | tr ',' '\\n' | sed -n 's/^output_folder=//p')\n` +
+        `printf '%s\\n' "$@" > "$out/args.txt"\n` +
+        `printf '%s\\n%s\\n' "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" > "$out/xdg.txt"\n` +
+        `printf '${SYSTEM.replace(/\n/g, "\\n")}${HEADER.replace(/\n/g, "\\n")}${rows}\\n' > "$out/core-loop_2026.csv"\n` +
+        stdoutLines.map((line) => `echo '${line}'\n`).join("") +
+        `exit ${exitCode}\n`,
     );
+    chmodSync(fake, 0o755);
+    const out = path.join(base, "out");
+    const lines = [];
+    console.log = (line) => lines.push(line);
+    process.stdout.write = () => true;
+    let code;
+    const held = [];
+    try {
+      code = main(
+        [
+          `--exe=${game}`,
+          "--seconds=1",
+          "--self-play",
+          "--self-play-from=6",
+          "--self-play-stall=100",
+        ],
+        { PATH: [bin, "/usr/bin", "/bin"].join(path.delimiter), XDG_DATA_HOME: base },
+        out,
+        "linux",
+        () => {
+          held.push("taken");
+          return { release: () => held.push("released") };
+        },
+      );
+    } finally {
+      console.log = log;
+      process.stdout.write = write;
+    }
+    const [stampDir] = readdirSync(out);
+    const dir = path.join(out, stampDir);
+    assert.deepEqual(held, ["taken", "released"]);
+    return {
+      code,
+      lines,
+      dir,
+      argsText: readFileSync(path.join(dir, "args.txt"), "utf8"),
+      xdgText: readFileSync(path.join(dir, "xdg.txt"), "utf8"),
+      selfPlayLog: readFileSync(path.join(dir, "self-play.log"), "utf8"),
+      summary: JSON.parse(readFileSync(path.join(dir, "summary.json"), "utf8")),
+    };
   } finally {
     console.log = log;
     process.stdout.write = write;
+    rmSync(base, { recursive: true, force: true });
   }
-  const [stampDir] = readdirSync(out);
-  const dir = path.join(out, stampDir);
-  assert.deepEqual(held, ["taken", "released"]);
-  return {
-    code,
-    lines,
-    dir,
-    summary: JSON.parse(readFileSync(path.join(dir, "summary.json"), "utf8")),
-  };
 }
 
 test("main --self-play launches the game with the flag and records the self-play lines", () => {
@@ -315,17 +339,18 @@ test("main --self-play launches the game with the flag and records the self-play
     "self-play: done at 40.00 s",
   ]);
   assert.equal(run.code, 0);
-  assert.deepEqual(
-    readFileSync(path.join(run.dir, "args.txt"), "utf8").trim().split("\n").slice(1),
-    ["--audio-driver", "Dummy", "--", "--self-play", "--self-play-from=6", "--self-play-stall=100"],
-  );
-  const [data, config] = readFileSync(path.join(run.dir, "xdg.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(run.argsText.trim().split("\n").slice(1), [
+    "--audio-driver",
+    "Dummy",
+    "--",
+    "--self-play",
+    "--self-play-from=6",
+    "--self-play-stall=100",
+  ]);
+  const [data, config] = run.xdgText.trim().split("\n");
   assert.equal(data, path.join(run.dir, "xdg-data"));
   assert.equal(config, path.join(run.dir, "xdg-config"));
-  assert.equal(
-    readFileSync(path.join(run.dir, "self-play.log"), "utf8").trim().split("\n").length,
-    2,
-  );
+  assert.equal(run.selfPlayLog.trim().split("\n").length, 2);
   assert.equal(run.summary.self_play.exit, 0);
   assert.equal(run.summary.self_play.stages[0].stage, 6);
   assert.equal(run.summary.self_play.stages[0].log_s, 0.5);
@@ -356,14 +381,18 @@ test("--capture picks engine or mangohud; without it MangoHud wins where install
   assert.equal(parseArgs(["--capture=engine"]).capture, "engine");
   assert.throws(() => parseArgs(["--capture=vulkan"]), /--capture takes engine or mangohud/);
   const base = mkdtempSync(path.join(os.tmpdir(), "ft-mode-"));
-  const fake = path.join(base, "mangohud");
-  writeFileSync(fake, "#!/bin/sh\n");
-  chmodSync(fake, 0o755);
-  assert.equal(captureMode(parseArgs([]), "darwin", ""), "engine");
-  assert.equal(captureMode(parseArgs([]), "linux", ""), "mangohud");
-  assert.equal(captureMode(parseArgs([]), "darwin", base), "mangohud");
-  assert.equal(captureMode(parseArgs(["--capture=engine"]), "linux", base), "engine");
-  assert.equal(captureMode(parseArgs(["--capture=mangohud"]), "darwin", ""), "mangohud");
+  try {
+    const fake = path.join(base, "mangohud");
+    writeFileSync(fake, "#!/bin/sh\n");
+    chmodSync(fake, 0o755);
+    assert.equal(captureMode(parseArgs([]), "darwin", ""), "engine");
+    assert.equal(captureMode(parseArgs([]), "linux", ""), "mangohud");
+    assert.equal(captureMode(parseArgs([]), "darwin", base), "mangohud");
+    assert.equal(captureMode(parseArgs(["--capture=engine"]), "linux", base), "engine");
+    assert.equal(captureMode(parseArgs(["--capture=mangohud"]), "darwin", ""), "mangohud");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });
 
 test("engineLaunch runs the editor on the project windowed, vsync off, with the frame log on the same warmup and seconds", () => {
@@ -452,102 +481,110 @@ test("all direct Mac captures refuse before any executable runs or the machine i
 
 test("main on Linux launches the engine capture with scratch XDG data and grades the game's own log", () => {
   const base = mkdtempSync(path.join(os.tmpdir(), "ft-engine-"));
-  const fake = path.join(base, "Godot");
-  const rows = Array.from({ length: 200 }, () => "8.000").join("\\n");
-  writeFileSync(
-    fake,
-    `#!/bin/sh\nfor a in "$@"; do case "$a" in --frame-log=*) log="\${a#--frame-log=}";; esac; done\n` +
-      `printf '%s\\n' "$@" > "$(dirname "$log")/args.txt"\nprintf '%s\\n' "$XDG_DATA_HOME" > "$(dirname "$log")/home.txt"\n` +
-      `printf 'scrapkeep_frame_log,engine\\nscrapkeep_frame_log,4.7.2\\nframetime\\n${rows}\\n' > "$log"\n` +
-      `echo 'self-play: stage 1 entered at 12.00 s'\n`,
-  );
-  chmodSync(fake, 0o755);
-  const out = path.join(base, "out");
-  const write = process.stdout.write.bind(process.stdout);
-  const log = console.log;
-  const error = console.error;
-  const lines = [];
-  console.log = (line) => lines.push(line);
-  console.error = (line) => lines.push(line);
-  process.stdout.write = () => true;
-  let code;
-  let missing;
-  let reused;
-  const held = [];
   const localRoot = path.resolve(import.meta.dirname, "../artifacts/local");
   mkdirSync(localRoot, { recursive: true });
   const keptHome = mkdtempSync(path.join(localRoot, "frametime-test-home-"));
-  const outReused = path.join(base, "out3");
+  const write = process.stdout.write.bind(process.stdout);
+  const log = console.log;
+  const error = console.error;
   try {
-    const quiet = () => {
-      held.push("taken");
-      return { release: () => held.push("released") };
-    };
-    code = main(
-      ["--capture=engine", "--self-play", "--seconds=1"],
-      { PATH: "/usr/bin:/bin", GODOT_BIN: fake },
-      out,
-      "linux",
-      quiet,
+    const fake = path.join(base, "Godot");
+    const rows = Array.from({ length: 200 }, () => "8.000").join("\\n");
+    writeFileSync(
+      fake,
+      `#!/bin/sh\nfor a in "$@"; do case "$a" in --frame-log=*) log="\${a#--frame-log=}";; esac; done\n` +
+        `printf '%s\\n' "$@" > "$(dirname "$log")/args.txt"\nprintf '%s\\n' "$XDG_DATA_HOME" > "$(dirname "$log")/home.txt"\n` +
+        `printf 'scrapkeep_frame_log,engine\\nscrapkeep_frame_log,4.7.2\\nframetime\\n${rows}\\n' > "$log"\n` +
+        `echo 'self-play: stage 1 entered at 12.00 s'\n`,
     );
-    missing = main(
-      ["--capture=engine"],
-      { PATH: "/usr/bin:/bin" },
-      path.join(base, "out2"),
-      "linux",
-      () => assert.fail("no launch, no hold"),
-    );
-    assert.throws(
-      () =>
-        main(
-          ["--capture=engine", "--self-play", "--seconds=1"],
-          { PATH: "/usr/bin:/bin", GODOT_BIN: fake },
-          path.join(base, "out4"),
-          "linux",
-          () => {
-            throw new Error("no frame reading taken");
-          },
-        ),
-      (thrown) => thrown instanceof FrametimeError && /no frame reading taken/.test(thrown.message),
-    );
-    reused = main(
-      ["--capture=engine", "--self-play", "--seconds=1", "--home=" + keptHome],
-      { PATH: "/usr/bin:/bin", GODOT_BIN: fake },
-      outReused,
-      "linux",
+    chmodSync(fake, 0o755);
+    const out = path.join(base, "out");
+    const lines = [];
+    console.log = (line) => lines.push(line);
+    console.error = (line) => lines.push(line);
+    process.stdout.write = () => true;
+    let code;
+    let missing;
+    let reused;
+    const held = [];
+    const outReused = path.join(base, "out3");
+    try {
+      const quiet = () => {
+        held.push("taken");
+        return { release: () => held.push("released") };
+      };
+      code = main(
+        ["--capture=engine", "--self-play", "--seconds=1"],
+        { PATH: "/usr/bin:/bin", GODOT_BIN: fake },
+        out,
+        "linux",
+        quiet,
+      );
+      missing = main(
+        ["--capture=engine"],
+        { PATH: "/usr/bin:/bin" },
+        path.join(base, "out2"),
+        "linux",
+        () => assert.fail("no launch, no hold"),
+      );
+      assert.throws(
+        () =>
+          main(
+            ["--capture=engine", "--self-play", "--seconds=1"],
+            { PATH: "/usr/bin:/bin", GODOT_BIN: fake },
+            path.join(base, "out4"),
+            "linux",
+            () => {
+              throw new Error("no frame reading taken");
+            },
+          ),
+        (thrown) =>
+          thrown instanceof FrametimeError && /no frame reading taken/.test(thrown.message),
+      );
+      reused = main(
+        ["--capture=engine", "--self-play", "--seconds=1", "--home=" + keptHome],
+        { PATH: "/usr/bin:/bin", GODOT_BIN: fake },
+        outReused,
+        "linux",
+      );
+    } finally {
+      console.log = log;
+      console.error = error;
+      process.stdout.write = write;
+    }
+    assert.equal(code, 0);
+    assert.deepEqual(held, ["taken", "released"]);
+    assert.equal(missing, 2);
+    assert.match(lines.join("\n"), /GODOT_BIN/);
+    const [stampDir] = readdirSync(out);
+    const dir = path.join(out, stampDir);
+    const args = readFileSync(path.join(dir, "args.txt"), "utf8").trim().split("\n");
+    assert.deepEqual(args.slice(0, 4), [
+      "--path",
+      path.resolve(import.meta.dirname, "../sketches/core-loop"),
+      "--windowed",
+      "--disable-vsync",
+    ]);
+    assert.ok(args.includes("--self-play"));
+    assert.equal(readFileSync(path.join(dir, "home.txt"), "utf8").trim(), path.join(dir, "home"));
+    assert.match(lines.join("\n"), /Engine frame log: .*frames\.csv/);
+    const summary = JSON.parse(readFileSync(path.join(dir, "summary.json"), "utf8"));
+    assert.equal(summary.frames, 200);
+    assert.equal(summary.self_play.stages[0].log_s, 2);
+    assert.equal(reused, 0);
+    const reusedDir = path.join(outReused, readdirSync(outReused)[0]);
+    assert.equal(readFileSync(path.join(reusedDir, "home.txt"), "utf8").trim(), keptHome);
+    assert.equal(
+      JSON.parse(readFileSync(path.join(reusedDir, "summary.json"), "utf8")).cache,
+      "shared",
     );
   } finally {
     console.log = log;
     console.error = error;
     process.stdout.write = write;
+    rmSync(keptHome, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true });
   }
-  assert.equal(code, 0);
-  assert.deepEqual(held, ["taken", "released"]);
-  assert.equal(missing, 2);
-  assert.match(lines.join("\n"), /GODOT_BIN/);
-  const [stampDir] = readdirSync(out);
-  const dir = path.join(out, stampDir);
-  const args = readFileSync(path.join(dir, "args.txt"), "utf8").trim().split("\n");
-  assert.deepEqual(args.slice(0, 4), [
-    "--path",
-    path.resolve(import.meta.dirname, "../sketches/core-loop"),
-    "--windowed",
-    "--disable-vsync",
-  ]);
-  assert.ok(args.includes("--self-play"));
-  assert.equal(readFileSync(path.join(dir, "home.txt"), "utf8").trim(), path.join(dir, "home"));
-  assert.match(lines.join("\n"), /Engine frame log: .*frames\.csv/);
-  const summary = JSON.parse(readFileSync(path.join(dir, "summary.json"), "utf8"));
-  assert.equal(summary.frames, 200);
-  assert.equal(summary.self_play.stages[0].log_s, 2);
-  assert.equal(reused, 0);
-  const reusedDir = path.join(outReused, readdirSync(outReused)[0]);
-  assert.equal(readFileSync(path.join(reusedDir, "home.txt"), "utf8").trim(), keptHome);
-  assert.equal(
-    JSON.parse(readFileSync(path.join(reusedDir, "summary.json"), "utf8")).cache,
-    "shared",
-  );
-  rmSync(keptHome, { recursive: true });
 });
 
 test("an engine reading says whether it measured a packed build and on what caches", async () => {
@@ -571,25 +608,28 @@ test("--home reuses an existing scratch HOME under artifacts/local and refuses a
   assert.equal(parseFrametimeArgs(["--home=/l/run/home"]).home, "/l/run/home");
   assert.equal(parseFrametimeArgs([]).home, null);
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "home-")));
-  const local = path.join(base, "local");
-  const kept = path.join(local, "frametime/a/home");
-  const outside = path.join(base, "outside");
-  mkdirSync(kept, { recursive: true });
-  mkdirSync(outside);
-  assert.equal(engineHome({ home: null }, "/out", local), "/out/home");
-  assert.equal(engineHome({ home: kept }, "/out", local), kept);
-  for (const bad of [outside, local, path.join(local, "../outside")])
-    assert.throws(() => engineHome({ home: bad }, "/out", local), /under artifacts\/local/);
-  assert.throws(
-    () => engineHome({ home: path.join(local, "missing") }, "/out", local),
-    /no folder/,
-  );
-  symlinkSync(outside, path.join(local, "escape"));
-  assert.throws(
-    () => engineHome({ home: path.join(local, "escape") }, "/out", local),
-    /under artifacts\/local/,
-  );
-  symlinkSync(kept, path.join(local, "inside"));
-  assert.equal(engineHome({ home: path.join(local, "inside") }, "/out", local), kept);
-  rmSync(base, { recursive: true });
+  try {
+    const local = path.join(base, "local");
+    const kept = path.join(local, "frametime/a/home");
+    const outside = path.join(base, "outside");
+    mkdirSync(kept, { recursive: true });
+    mkdirSync(outside);
+    assert.equal(engineHome({ home: null }, "/out", local), "/out/home");
+    assert.equal(engineHome({ home: kept }, "/out", local), kept);
+    for (const bad of [outside, local, path.join(local, "../outside")])
+      assert.throws(() => engineHome({ home: bad }, "/out", local), /under artifacts\/local/);
+    assert.throws(
+      () => engineHome({ home: path.join(local, "missing") }, "/out", local),
+      /no folder/,
+    );
+    symlinkSync(outside, path.join(local, "escape"));
+    assert.throws(
+      () => engineHome({ home: path.join(local, "escape") }, "/out", local),
+      /under artifacts\/local/,
+    );
+    symlinkSync(kept, path.join(local, "inside"));
+    assert.equal(engineHome({ home: path.join(local, "inside") }, "/out", local), kept);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

@@ -106,6 +106,9 @@ const POSES := {
 	"turn": {"body": 0.12, "lean": 0.3, "splay": 0.45, "tuck": 0.0, "shield_in": 0.7, "shield_drop": 0.0, "hazard": false},
 	"cue": {"body": -0.05, "lean": -0.12, "splay": 0.35, "tuck": 0.0, "shield_in": 0.3, "shield_drop": 0.35, "hazard": false},
 }
+# The crack on each leaf of the armour, from its hinge towards the middle.
+const CRACK_AT := Vector3(1.02, 0.15, -0.48)
+const CRACK_SIZE := 1.6
 const CORE_SOCKET := Vector3(0.0, 0.6, -RADIUS * 0.75)
 const MODEL_PATH := "res://assets/models/world_one/enemy_miniboss.glb"
 const MODEL_PARTS := ["MinibossHull", "MinibossArmour", "MinibossCore"]
@@ -346,6 +349,12 @@ func break_attack() -> void:
 		_open_weak_window()
 
 
+# The slam is 0, the charge 1.
+func begin_attack_seq(to_ball: Vector3, seq: int) -> void:
+	_next_attack = seq
+	_begin_attack(to_ball)
+
+
 func _begin_attack(to_ball: Vector3) -> void:
 	if OnTheHook.holds(self) or AttackBudget.at_peace():
 		return
@@ -511,6 +520,8 @@ func _build_model() -> bool:
 			"MinibossCore":
 				_core = mi
 				mi.set_surface_override_material(0, _core_material)
+	for side: float in [-1.0, 1.0]:
+		_crack_leaf(_pose_rig, "MinibossPlateLeft" if side < 0.0 else "MinibossPlateRight", Vector3(-side * CRACK_AT.x, CRACK_AT.y, CRACK_AT.z), Vector3.FORWARD, CRACK_SIZE)
 	_init_motion_rig()
 	_model_pose(0.0)
 	return true
@@ -842,7 +853,7 @@ func _pose(delta: float) -> void:
 
 func _slide_body() -> void:
 	var before := global_position
-	super._slide_body()
+	move_and_slide()
 	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
 
 

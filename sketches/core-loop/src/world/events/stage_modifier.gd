@@ -119,11 +119,28 @@ static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true,
 	return row
 
 
-static func for_stage(run, terrain, stage: int) -> Dictionary:
+# What the seed rolls. The rooms are drawn with this row, and drawn with it again after loading.
+static func rolled(run, terrain, stage: int, job_open := true) -> Dictionary:
 	var map = _park_map(terrain, stage)
 	if run == null or map == null:
 		return {}
-	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
+	return pick(int(run.run_seed), stage, authored(map), job_open and run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
+
+
+# What the stage offers: a job that points to the outer rooms only once this run's draw has placed one where it can be done.
+static func for_stage(run, terrain, stage: int, job_open := true) -> Dictionary:
+	var row := rolled(run, terrain, stage, job_open)
+	return {} if row.get("far", false) and not _can_be_done(row, run, stage) else row
+
+
+# A job about how far signs are read can also be done at a trading place off the road, which has a sign and no loot to search.
+static func _can_be_done(row: Dictionary, run, stage: int) -> bool:
+	var drawn: Dictionary = run.pocket_draw_cache.get(str(stage), {})
+	if row.has("sight_scale") and drawn.get("trade_off_road", false):
+		return true
+	var crates_shut: bool = run.override_on("shops_and_crates_shut")
+	return drawn.get("sites", []).any(func(site: Dictionary) -> bool:
+		return not (crates_shut and String(site.id) == "cracked_cache"))
 
 
 static func _park_map(terrain, stage: int):
@@ -160,21 +177,21 @@ static func memo(run_seed: int, stage: int, row: Dictionary, jobs_enabled := tru
 const CURSE := {"id": "curse", "word": "Cursed Run", "line": "You shook on it. Nobody made you."}
 
 
-static func card_line(run, terrain, stage: int, profile = null, pages: Array = []) -> String:
+static func card_line(run, terrain, stage: int, profile = null, pages: Array = [], job_open := true) -> String:
 	var lines := []
 	if run != null and run.cursed():
 		lines.append(caption(CURSE))
 	for row in ShiftVariants.card_rows(run, stage):
 		lines.append(caption(row))
 	if run != null and _park_map(terrain, stage) != null:
-		var row := for_stage(run, terrain, stage)
+		var row := for_stage(run, terrain, stage, job_open)
 		var adaptive := ""
 		if row.is_empty() and profile != null:
 			if stage == 6:
 				adaptive = PilotStory.foreman_crown_line(int(run.run_seed), profile, pages, run)
 			if adaptive == "":
 				adaptive = PilotStory.foreman_stage_memo(int(run.run_seed), stage, profile, pages, run)
-		lines.append(adaptive if adaptive != "" else memo(ParkDefs.rotation_seed(run), stage, row, run.get_meta("yard_jobs_enabled", true)))
+		lines.append(adaptive if adaptive != "" else memo(ParkDefs.rotation_seed(run), stage, row, job_open and run.get_meta("yard_jobs_enabled", true)))
 	return "  /  ".join(lines)
 
 

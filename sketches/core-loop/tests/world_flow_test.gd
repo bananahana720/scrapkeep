@@ -1,3 +1,4 @@
+# PLANT --plant-shut-gate -> [timeout]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -47,6 +48,7 @@ var _started := false
 var _done := false
 var _phase := "boot"
 var _wait := 0
+var _gate := {}
 var _bus: Array = []
 var _cleared: Array[int] = []
 var _launched := false
@@ -109,6 +111,9 @@ func _put(at: Vector3) -> void:
 
 func _step() -> void:
 	match _phase:
+		"shut":
+			if _game.ctx.build.gates.armed(0) and not "--plant-shut-gate" in OS.get_cmdline_user_args():
+				_roll_at_gate()
 		"arm_stampede":
 			if _offer("scrap_stampede")["phase"] == EventDirector.ARMED:
 				_put(_game.flow.beacon.global_position + Vector3.UP * 1.5)
@@ -168,9 +173,14 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 func _on_offered(offers: Array) -> void:
 	if _phase != "to_gates":
 		return
-	var offer: Dictionary = offers[0]
-	var facing: Vector3 = offer["facing"]
-	var start: Vector3 = offer["at"] - facing * APPROACH
+	_gate = offers[0]
+	_phase = "shut"
+
+
+# The gates stand shut until they have been seen (reward_gates READY_S), so the ball rolls once the first one is open.
+func _roll_at_gate() -> void:
+	var facing: Vector3 = _gate["facing"]
+	var start: Vector3 = _gate["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
 	_game.player.reset_to(at, facing * APPROACH_SPEED)
 	_game.player.body().global_position = at

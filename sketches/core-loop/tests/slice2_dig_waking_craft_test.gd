@@ -1,3 +1,4 @@
+# PLANT --plant-no-deck -> [a sculpted deck lies over the pool floor]
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -191,8 +192,20 @@ func _check_runtime() -> void:
 	if t.check("stage 4 sinkhole warden spawns", is_instance_valid(s4_warden) and s4_warden.mounting == WardenSwarm.SINKHOLE):
 		var slab: Node3D = s4_warden.mount_driver._slab
 		var pool_mesh := slab.get_node_or_null("SwarmPoolMesh") as MeshInstance3D if is_instance_valid(slab) else null
-		t.check("SwarmPoolFloor uses sculpted ArrayMesh and ShaderMaterial",
-			pool_mesh != null and pool_mesh.mesh is ArrayMesh and pool_mesh.material_override is ShaderMaterial)
+		# The planked deck is the floor the player sees. The disc under it only fills the gaps with dark iron.
+		t.check("SwarmPoolFloor uses sculpted ArrayMesh",
+			pool_mesh != null and pool_mesh.mesh is ArrayMesh and pool_mesh.material_override != null)
+		var deck := game.find_child("CaissonDeck", true, false) as Node3D
+		if "--plant-no-deck" in OS.get_cmdline_user_args():
+			deck = null
+		var planks: Array = []
+		if deck != null:
+			planks = deck.find_children("*", "GeometryInstance3D", true, false)
+		var plain := planks.filter(func(view):
+			var drawn: Mesh = view.mesh if view is MeshInstance3D else (view.multimesh.mesh if view is MultiMeshInstance3D else null)
+			return drawn is PrimitiveMesh)
+		t.check("a sculpted deck lies over the pool floor", not planks.is_empty() and plain.is_empty() and deck.is_visible_in_tree(),
+			"%d pieces, plain %s" % [planks.size(), plain])
 
 	ModuleHarness.enter_world(game, 2)
 	await _frames(6)

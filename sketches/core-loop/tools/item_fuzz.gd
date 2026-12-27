@@ -195,6 +195,7 @@ func _next() -> void:
 	seed(_seeds[_index])
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_driver = null
 	_build = null

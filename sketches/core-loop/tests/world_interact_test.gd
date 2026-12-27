@@ -8,7 +8,7 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 # The interact key (LOOP-REDESIGN section 9) in the running game, as Sable on stage 1 in
 # calm. E takes an interactable in reach over a steep face and mounts at a bare face;
 # a lock farther than the reach yields to the face; a move already under way (the hook
-# in) keeps E. A tap never arms a hold and a held E arms it after HOLD_SECONDS. A lock
+# in) keeps E. A tap never arms a hold, whose sign says HOLD and fills, and a held E arms it after HOLD_SECONDS. A lock
 # made at 40 m/s finishes its hold after the ball has passed the device, at speed. A
 # roll-through lane fires at 30 m/s as the ball crosses its mouth without slowing it,
 # and a ball that crosses wide of the mouth fires nothing and loses nothing. Every
@@ -109,6 +109,7 @@ func _begin() -> void:
 		[_hold_probe, 20, _tap_e],
 		[_noop, 40, _check_tap],
 		[_noop, 2, _hold_e],
+		[_noop, 12, _check_hold_sign],
 		[_noop, 40, _check_hold],
 		[_lane_run.bind(0.0), 2, _press_e],
 		[_noop, 24, _check_lane_fired],
@@ -273,6 +274,17 @@ func _hold_probe() -> void:
 func _check_tap() -> void:
 	_report("a tap does nothing", _probe.fired_at < 0 and _facts["interact_armed"].is_empty(),
 		"E pressed for one tick at a hold device: fired %s, armed facts %d" % [_probe.fired_at > 0, _facts["interact_armed"].size()])
+	_report("after a tap the track is empty again", _probe.prompt.hold == 0.0, "track %.2f" % _probe.prompt.hold)
+
+
+# The sign says HOLD before the key, and its track fills with the press. A tap leaves it empty.
+func _check_hold_sign() -> void:
+	var words: PackedStringArray = _probe.prompt.drawn_words()
+	var at: float = _probe.prompt.hold
+	_report("the sign asks to hold, and fills", _probe.prompt.held() and words[0] == "HOLD" and words[1] == "E" and at > 0.1 and at < 1.0,
+		"E held for a moment: sign %s, track %.2f" % [words, at])
+	_probe.prompt.set_parts("Hold 5")
+	_report("the word stands there once", _probe.prompt.drawn_words()[0] == "E", str(_probe.prompt.drawn_words()))
 
 
 func _check_hold() -> void:

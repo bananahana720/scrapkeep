@@ -1,9 +1,12 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
-# The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks, into the hole and out of its
-# floor, at two speeds and on all four bearings, and is never under the ground and never stopped dead. It rolls out by
-# the long ramp without a jump.
-# PLANT --plant-open -> [across east at 14: never under the ground], [into east at 28: never under the ground]: the hole has no sides
+# The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks and across the floor afterwards,
+# on eight bearings at two speeds and two physics rates, and is followed until it is out. It is never under the ground,
+# never stopped dead, and no single tick takes more than a quarter of its speed. Nobody steers until it has met the
+# side ahead. Then the player pushes on, and it gets out. The solid bank has no notch to pinch a
+# ball, and the drawn rock stays by it.
+# PLANT --plant-open -> [across east at 15, 60 Hz: never under the ground], [floor east at 28, 60 Hz: gets out]: the hole has no sides
 # PLANT --plant-loose -> [loose on the lid, lid down 2.5 m]: what lies on the lid does not know that it does
 # Headless draws nothing: look at the sides in a drawn run.
 
@@ -12,6 +15,7 @@ const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveSides := preload("res://src/world/events/cave_sides.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
@@ -33,8 +37,13 @@ class World:
 const ID := "west_roof_cave_in"
 const DEPTH_M := 2.5
 const FILL_S := 3.0
-const SPEEDS := [14.0, 28.0]
-const BEARINGS := {"west": Vector2.LEFT, "east": Vector2.RIGHT, "north": Vector2.UP, "south": Vector2.DOWN}
+const SPEEDS := [15.0, 28.0]
+const RATES := [60, 120]
+const BEARINGS := {"west": Vector2(-1, 0), "east": Vector2(1, 0), "north": Vector2(0, -1), "south": Vector2(0, 1),
+		"north-west": Vector2(-1, -1), "north-east": Vector2(1, -1), "south-west": Vector2(-1, 1), "south-east": Vector2(1, 1)}
+const FOLLOW_S := 8.0
+const GAP_M := 0.3
+const NOTCH_DEG := 25.0
 const CENTRE := Vector2(-262.0, -520.0)
 const HALF := Vector2(16.0, 20.0)
 
@@ -42,6 +51,7 @@ var t := T.new("park_cave_sides_test")
 var w: World
 var roof: Dictionary
 var ball: PlayerBall
+var push := Intent.Scripted.new()
 var tuning := Tuning.new()
 
 
@@ -76,25 +86,29 @@ func _run() -> void:
 	w.add_child(events)
 	ball = PlayerBall.new()
 	w.add_child(ball)
+	ball.source = push
 	ball.setup(tuning, events, Vector3(CENTRE.x, _ground(CENTRE) + 5.0, CENTRE.y))
+	_rock(sides)
 	var ramp: Vector2 = Vector2(sides.get_meta("ramp"))
-	for bearing: String in BEARINGS:
-		var way: Vector2 = BEARINGS[bearing]
-		var half := absf(way.dot(HALF))
-		# Standing on the lid by the edge as it goes.
-		var rest := await _trial("rest " + bearing, CENTRE + way * (half - 1.5), Vector2.ZERO, true)
-		t.check("%s: never under the ground" % rest.label, rest.under == 0, str(rest))
-		for speed: float in SPEEDS:
-			var label := "%s at %d" % [bearing, int(speed)]
-			# Across the lid while it sinks: from the far half, so that the side ahead is well down when the ball is there.
-			var across := await _trial("across " + label, CENTRE - way * (half - 3.0), way * speed, true)
-			var into := await _trial("into " + label, CENTRE - way * (half + 10.0), way * speed, false)
-			var out := await _trial("floor " + label, CENTRE - way * (half * 0.4), way * speed, false)
-			for trial: Dictionary in [across, into, out]:
-				t.check("%s: never under the ground" % trial.label, trial.under == 0, str(trial))
-				t.check("%s: never stopped dead" % trial.label, trial.slowest > speed * 0.3, str(trial))
-			if way == ramp:
-				t.check("%s: the ramp lets it out without a jump" % out.label, out.left, str(out))
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		for bearing: String in BEARINGS:
+			var way: Vector2 = (BEARINGS[bearing] as Vector2).normalized()
+			# From three metres inside the far edge, behind the middle.
+			var reach := minf(HALF.x / maxf(absf(way.x), 0.001), HALF.y / maxf(absf(way.y), 0.001)) - 3.0
+			for speed: float in SPEEDS:
+				var label := "%s at %d, %d Hz" % [bearing, int(speed), hz]
+				var across := await _trial("across " + label, CENTRE - way * reach, way * speed, true)
+				var floored := await _trial("floor " + label, CENTRE - way * reach * 0.4, way * speed, false)
+				for trial: Dictionary in [across, floored]:
+					t.check("%s: never under the ground" % trial.label, trial.under == 0, str(trial))
+					t.check("%s: never stopped dead" % trial.label, trial.slowest > speed * 0.3, str(trial))
+					t.check("%s: no tick takes a quarter of the speed" % trial.label, trial.worst <= 0.25, str(trial))
+					t.check("%s: gets out" % trial.label, trial.out, str(trial))
+				if way == ramp:
+					t.check("%s: the ramp lets it out without a jump" % floored.label, floored.left, str(floored))
+	Engine.physics_ticks_per_second = rate
 	ball.free()
 	w.free()
 	quit(t.verdict())
@@ -135,8 +149,43 @@ func _open_hole() -> void:
 	roof.sides.collision_layer = 0
 
 
-# Three seconds of a ball that nobody steers. `slowest` is its least speed over the first second and a half, in which it
-# meets the side ahead; `under` counts the ticks it spent below the ground.
+# The drawn rock by the solid bank, and no two faces of the bank turned in on each other sharply enough to hold a ball.
+func _rock(sides: StaticBody3D) -> void:
+	var drawn: PackedVector3Array = (sides.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var holder := sides.get_child(1) as CollisionShape3D
+	var solid: PackedVector3Array = (holder.shape as ConcavePolygonShape3D).get_faces()
+	var apart := 0.0
+	var edges := {}
+	var sharpest := 0.0
+	var same := drawn.size() == solid.size()
+	for k in range(0, solid.size(), 3):
+		var tri := [solid[k] + holder.position, solid[k + 1] + holder.position, solid[k + 2] + holder.position]
+		var normal: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
+		var centre: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
+		for n in 3:
+			if same:
+				apart = maxf(apart, drawn[k + n].distance_to(tri[n]))
+			var a: Vector3 = tri[n]
+			var b: Vector3 = tri[(n + 1) % 3]
+			# Below the floor no ball reaches the bank.
+			if minf(a.y, b.y) < _ground(Vector2(a.x, a.z)) - DEPTH_M + 0.05:
+				continue
+			var ends := [Vector3i((a * 100.0).round()), Vector3i((b * 100.0).round())]
+			ends.sort()
+			if edges.has(ends):
+				var other: Array = edges[ends]
+				if (centre - other[1]).dot(other[0]) > 0.001:
+					sharpest = maxf(sharpest, rad_to_deg((other[0] as Vector3).angle_to(normal)))
+			else:
+				edges[ends] = [normal, centre]
+	t.check("the drawn rock is within %.1f m of the solid bank" % GAP_M, same and apart <= GAP_M, "%.2f m, %d and %d corners" % [apart, drawn.size(), solid.size()])
+	t.check("no inward notch in the solid bank", sharpest <= NOTCH_DEG, "%.0f degrees" % sharpest)
+	print("ROCK apart %.2f m, sharpest inward fold %.1f degrees, %d triangles" % [apart, sharpest, solid.size() / 3])
+
+
+# A ball followed until it is out. After a second and a half the player pushes on, the way it was sent. `slowest` is its
+# least speed before that, while it meets the side ahead; `worst` is the largest share of its speed one tick took;
+# `under` counts the ticks it spent below the ground.
 func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> Dictionary:
 	EventGround.lower_roof(roof, 0.0 if sinking else DEPTH_M)
 	await physics_frame
@@ -148,7 +197,14 @@ func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> D
 	var lowest := INF
 	var under := 0
 	var left := false
-	for tick in hz * 3:
+	var gone := false
+	var worst := 0.0
+	var before := velocity.length()
+	push.hold = {}
+	for tick in int(hz * FOLLOW_S):
+		if tick == hz * 3 / 2 and velocity != Vector2.ZERO:
+			ball.drive_basis = Basis.looking_at(Vector3(velocity.x, 0.0, velocity.y))
+			push.hold = {"move": Vector2(0.0, 1.0)}
 		if sinking:
 			EventGround.lower_roof(roof, DEPTH_M * clampf(float(tick) / hz / FILL_S, 0.0, 1.0))
 		await physics_frame
@@ -158,13 +214,23 @@ func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> D
 		lowest = minf(lowest, above)
 		if above < 0.0:
 			under += 1
+		var now := (ball.body().linear_velocity as Vector3).length()
 		if tick < hz * 3 / 2:
-			slowest = minf(slowest, (ball.body().linear_velocity as Vector3).length())
+			slowest = minf(slowest, now)
+		# The first ticks settle the ball where it was put.
+		if tick > 2 and before > 5.0:
+			worst = maxf(worst, 1.0 - now / before)
+		before = now
 		var off := (flat - CENTRE).abs()
 		if (off.x > HALF.x + 1.0 or off.y > HALF.y + 1.0) and above > 0.0 and at.y > _ground(flat):
 			left = left or (flat - CENTRE).dot(velocity) > 0.0
+			gone = true
+			if tick >= hz * 3 / 2:
+				break
 	var end := ball.shown_position()
 	var found := {"label": label, "slowest": snappedf(slowest, 0.1), "lowest": snappedf(lowest, 0.01), "under": under,
-			"left": left, "end": Vector3i(end.round()), "speed_end": snappedf((ball.body().linear_velocity as Vector3).length(), 0.1)}
-	print("BALL %-18s slowest %5.1f lowest %7.2f under %3d left %s end %s speed %.1f" % [label, found.slowest, found.lowest, under, left, found.end, found.speed_end])
+			"left": left, "out": gone, "worst": snappedf(worst, 0.01), "end": Vector3i(end.round()),
+			"speed_end": snappedf((ball.body().linear_velocity as Vector3).length(), 0.1)}
+	print("BALL %-34s before %4.1f after %5.1f slowest %5.1f worst tick %3.0f %% under %3d out %s left %s" % [label, velocity.length(),
+			found.speed_end, found.slowest, found.worst * 100.0, under, gone, left])
 	return found

@@ -54,6 +54,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	_game.run_store_path = PATH
 	root.add_child(_game)
 	OS.add_logger(_log)

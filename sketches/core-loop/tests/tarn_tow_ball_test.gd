@@ -1,3 +1,4 @@
+# old map: only the parent starts one, this file starts its own game on "park"
 extends "res://tests/tarn_claw_drag_test.gd"
 # smoke: fixed-fps=60
 
@@ -47,6 +48,7 @@ func _initialize() -> void:
 		_plant(CLAW, "ctx.player.ram_passing(enemy)", "pass")
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_t = T.new("tarn_tow_ball_test")
 	_run()
@@ -140,7 +142,7 @@ func _play(row: Array, out_of_the_way: bool) -> Dictionary:
 		await physics_frame
 		if flies and _combat.ultimate.phase() == "flight":
 			for machine in machines:
-				var by := _struck.slice(0, landed_from).filter(func(row): return row[0] == machine.get_instance_id()).map(func(row): return row[1])
+				var by := _struck.slice(0, landed_from).filter(func(blow): return blow[0] == machine.get_instance_id()).map(func(blow): return blow[1])
 				out.both = out.both or ("ram" in by and "claw" in by)
 		out.way.append([_player.ball_position(), _player.state.velocity])
 		var in_hand := _in_hand()

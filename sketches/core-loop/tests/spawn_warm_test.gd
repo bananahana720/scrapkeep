@@ -27,10 +27,18 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# A machine that wakes asks where the ball is.
+class Ball:
+	extends Node3D
+
+	func ball_position() -> Vector3:
+		return global_position
+
+
 func _run() -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
-	var target := Node3D.new()
+	var target := Ball.new()
 	stage.add_child(target)
 	var sent := _sent()
 	var kits := BakeWarm.WORLD_KITS[1].filter(func(kit): return BakeWarm.kind_of(kit) in sent)

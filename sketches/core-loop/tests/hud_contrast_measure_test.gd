@@ -8,12 +8,11 @@ const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
-const SpeedGlyph := preload("res://src/ui/speed_glyph.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
-const Gauge := preload("res://src/ui/gauge.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
@@ -246,9 +245,6 @@ func _initialize() -> void:
 	var nr := NixieRail.new()
 	_t.check("W1-118: empty NixieRail reports drawn_marks() == false", not nr.drawn_marks())
 	nr.free()
-	var sg := SpeedGlyph.new()
-	_t.check("W1-118: visible SpeedGlyph reports drawn_marks() == true", sg.drawn_marks())
-	sg.free()
 
 	var lc := LaunchCard.new()
 	lc.visible = true
@@ -269,19 +265,14 @@ func _initialize() -> void:
 	_t.check("W1-118: RunStatus word_colors matches SAND", Capture._word_colors(rs)[0].is_equal_approx(Palette.SAND))
 	rs.free()
 
-	var cog := Hud.CogChip.new()
-	cog.set_hook(2)
-	_t.check("W1-118: CogChip with hook writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
+	var cog := Hud.CogCounter.new()
+	cog.modulate.a = 1.0
+	_t.check("W1-118: the cog counter writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
 	cog.free()
-
-	var gg := Gauge.new("res_health", 120.0, false, "HEALTH")
-	gg.set_reading(1.0, Palette.ARC, "100")
-	_t.check("W1-118: Gauge word_colors matches gauge color", Capture._word_colors(gg)[0].is_equal_approx(Palette.ARC))
-	gg.free()
 
 	var ab := AbilityBar.new()
 	ab.slots = [{"id": "a", "key": "key_1", "state": "ready", "selected": true, "icon": "res_scrap", "cooldown_frac": 0.0}]
-	_t.check("W1-118: AbilityBar word_colors exposes selected cap ink", not Capture._word_colors(ab).is_empty())
+	_t.check("W1-118: AbilityBar word_colors is the dark print on its brass caps", Capture._word_colors(ab) == [InstrumentKit.PRINT_DARK])
 	ab.free()
 
 	var piece := WhyCallout.Piece.new()

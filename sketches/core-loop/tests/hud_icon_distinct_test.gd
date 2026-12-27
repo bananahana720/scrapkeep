@@ -3,6 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
+const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
+const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
 # Health, armour and money never read as one another (playtest entry 7): health is the arc round
@@ -48,7 +50,7 @@ func _process(_delta: float) -> bool:
 	_report("the dial carries health and armour at once", gauge.drawn_marks() and gauge.fraction > 0.0 and gauge.armour >= 0.0,
 		"arc at %.2f, plates %.2f" % [gauge.fraction, gauge.armour])
 	# Money is a cog and a number in the one cream; what sets it apart is the cog, not a colour.
-	_report("the purse is a cog in cream", chip.word_colors() == [Palette.LEDGER_CREAM] and chip.ICON == "res_scrap", "%s" % [chip.word_colors()])
+	_report("the purse is a cog in cream", chip.word_colors() == [Palette.LEDGER_CREAM] and chip is CogCounter and Kit.flat("counter_gear") != null, "%s" % [chip.word_colors()])
 	print("hud_icon_distinct_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(0 if _failures == 0 else 1)

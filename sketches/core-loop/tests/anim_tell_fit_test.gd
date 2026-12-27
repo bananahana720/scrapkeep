@@ -159,7 +159,6 @@ func _brindle() -> void:
 	var b := M + "bosses/boss_brindle.glb"
 	_tell(b, "crane_warn", Rules.CRANE_WARN, "boss_rules.gd:48 CRANE_WARN", ["covers", "fits"])
 	_tell(b, "charge_warn", Rules.CHARGE_WARN, "boss_rules.gd:92 CHARGE_WARN", ["covers", "fits"])
-	_tell(b, "drone_deploy", Rules.DRONE_WARN, "boss_rules.gd:84 DRONE_WARN", ["covers", "fits"])
 	_tell(b, "slag_warn", Rules.SLAG_WARN, "boss_rules.gd:69 SLAG_WARN, 9 s clip = warn + live", ["covers"])
 	# key: the throat reaches its held pose on SLAG_WARN (brindle_animation.py:20,157: keyed 0 ->
 	# up .25 at 2.5 -> held to 8.5). The importer resamples, so read the pose, not a key: it must be
@@ -181,7 +180,6 @@ func _brindle() -> void:
 	_peak("boss_brindle", "crane_warn", BossModel.blend_for("crane_warn"), Rules.CRANE_WARN, "boss_model.gd:158 BLENDS")
 	_peak("boss_brindle", "charge_warn", BossModel.blend_for("charge_warn"), Rules.CHARGE_WARN, "boss_model.gd:158 BLENDS")
 	_peak("boss_brindle", "slag_warn", BossModel.blend_for("slag_warn"), Rules.SLAG_WARN, "boss_model.gd:158 BLENDS")
-	_peak("boss_brindle", "drone_deploy", BossModel.blend_for("drone_deploy"), Rules.DRONE_WARN, "boss_model.gd:158 BLENDS")
 
 
 # Wardens: the charge clip hero_assets.gd:48 WARDEN_BODY_CHARGE plays against PULSE_TELEGRAPH.

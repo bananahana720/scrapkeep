@@ -25,6 +25,9 @@ const TURN_REST := 5.0
 const TURN_PAUSE := 1.0
 const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
+# Only a ball that has lain still this long, with a player who could have steered it, is told how to drive.
+const DRIVE_WAIT := 4.0
+const ROLLING_MPS := 1.0
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_KEY := 26.0
@@ -70,6 +73,7 @@ var _refused := false
 # A held key bounces the ball into the thing again and again: one press is one hit.
 var _hit_held := false
 var _lead_left := 0.0
+var _still_for := 0.0
 var _drive_done := false
 var _was_drawn := {}
 var _glance := {}
@@ -95,6 +99,7 @@ func setup(game_ref, profile_ref) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.events.run_started.connect(func(_class_id: String): new_run())
+	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _still_for = 0.0)
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		if not _hit_held and game.flow.in_play() and not game.player.harpoon_landing() and _slam_hit(at):
@@ -112,6 +117,7 @@ func new_run() -> void:
 	_hit_held = false
 	_steered = 0.0
 	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
+	_still_for = 0.0
 	_drive_done = false
 	shown = []
 	_was_drawn = {}
@@ -129,11 +135,25 @@ func retired(id: String) -> bool:
 
 
 func drive_leads() -> bool:
-	return _lead_left > 0.0 and _can_teach_drive()
+	return _lead_left > 0.0 and _drive_due() and _can_teach_drive()
 
 
 func _can_teach_drive() -> bool:
 	return not _drive_done and game.flow.in_stage() and not game.flow.engaged()
+
+
+func _drive_due() -> bool:
+	return _still_for >= DRIVE_WAIT
+
+
+# Once the lesson is due it stays due until somebody steers. If a card or a voice is up just then, the keys stand by
+# the ball and take the card from nobody.
+func _wait_to_teach(delta: float, player) -> void:
+	if _drive_due() or player.is_frozen() or game.opening.waits("title"):
+		return
+	_still_for = 0.0 if player.planar_velocity().length() > ROLLING_MPS else _still_for + delta
+	if _drive_due() and game.ctx.screen_busy.showing() != "":
+		_lead_left = 0.0
 
 
 func core_open() -> bool:
@@ -210,15 +230,18 @@ func step(delta: float, stage_card := false) -> void:
 	var player = game.player
 	if _hit_held and not player.intent.brake_held:
 		_hit_held = false
-	if _lead_left > 0.0 and visible and not stage_card and not _refused:
-		_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
+	if visible and not stage_card and not _refused:
+		if drive_leads():
+			_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
+		elif _can_teach_drive():
+			_wait_to_teach(delta, player)
 	if _can_teach_drive() and not retired("roll"):
 		if player.intent.move.length() > STEER_DEADZONE:
 			_steered += delta
 		if _steered >= DRIVE_LEARNED:
 			_drive_done = true
 			profile.add_use("roll")
-		elif not player.kit.hooked and not _refused:
+		elif _drive_due() and not player.kit.hooked and not _refused:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
 	if retired("slam"):
 		_end_chance()
@@ -305,6 +328,30 @@ func _landing(player, ball: Vector3, floor_y: float) -> Vector3:
 	return ball + Vector3(player.planar_velocity()) * (maxf(ball.y - floor_y, 0.0) / SLAM_FALL)
 
 
+# Whether a slam from here would hit something that wants one, learned or not.
+func slam_asked() -> bool:
+	var player = game.player
+	if not game.flow.in_play() or not _would_slam(player):
+		return false
+	if core_open() or not _skips().is_empty():
+		return _slam_below(player).is_finite()
+	var ball: Vector3 = player.shown_position()
+	# What is asked for at the thing is kept as long here, so that no edge lies between the two.
+	var grow := PLATE_GROW + (KEPT_GROW if _over > 0.0 else 0.0)
+	return _slam_plates().any(func(box: AABB): return ball.y > box.end.y and _on_box(box, _landing(player, ball, box.end.y), grow))
+
+
+# The key stands once. After the very first slam the tool on the ball names it (ui/instruments/ball_look.gd), and the
+# thing below keeps only its mark.
+func _told_on_the_ball() -> bool:
+	return profile.uses("slam") > 0
+
+
+# The key belongs at the thing, so the tool on the ball comes forward without one, also in the moment before it is asked for.
+func key_at_thing() -> bool:
+	return visible and not _told_on_the_ball()
+
+
 func _teach_slam(delta: float, player) -> void:
 	_plate_held += delta
 	var at := _slam_below(player) if _would_slam(player) else Vector3.INF
@@ -326,6 +373,8 @@ func _teach_slam(delta: float, player) -> void:
 		return
 	# One key: the drive keys wait.
 	shown = shown.filter(func(lesson): return lesson["id"] != "roll")
+	if _told_on_the_ball():
+		return
 	shown.append({"id": "slam", "world": at, "offset": Vector2.ZERO, "align": "thing",
 		"parts": [{"sign": "slam"}, {"key": AbilitySlots.slam_key(game)}]})
 

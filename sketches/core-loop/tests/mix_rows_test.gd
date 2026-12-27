@@ -63,6 +63,8 @@ func _rows() -> void:
 	_check("every state names known buses", MixRows.STATES.values().all(func(row: Dictionary): return row.keys().all(func(bus): return MixRows.BUS_DB.has(bus))))
 	_check("no state lifts a bus over its row", MixRows.STATES.values().all(func(row: Dictionary): return row.values().all(func(v): return float(v) <= 0.0)))
 	_check("a fight is never quieter than roaming", MixRows.state_db("miniboss", "Music") >= MixRows.state_db("roam", "Music") and MixRows.state_db("boss_3", "Music") >= MixRows.state_db("boss_1", "Music"))
+	var lift: float = MixRows.state_db("combat", "Music") - MixRows.state_db("roam", "Music")
+	_check("a fight lifts the music, and the open road does not hide its tune", lift >= 0.5 and lift <= 2.0, "%.1f dB" % lift)
 	_check("a warning never steps back", MixRows.crowd_db(MixRows.RANK_WARNING, 64, 64) == 0.0)
 	_check("a small sound steps back for one that matters more, a blow only for a warning", MixRows.crowd_db(MixRows.RANK_SMALL, 1, 0) < 0.0 and MixRows.crowd_db(MixRows.RANK_BLOW, 1, 0) < 0.0
 		and MixRows.rank_of("hit_thwack", false) > MixRows.rank_of("scrap_tick", false) and MixRows.rank_of("threat_tick", true) > MixRows.rank_of("hit_thwack", false))
@@ -171,6 +173,10 @@ func _states() -> void:
 func _boss_arc() -> void:
 	var track := [-20.5, -19.2, -17.3, -17.7]
 	var heard := range(4).map(func(i): return track[i] + MixRows.state_db("boss_%d" % (i + 1), "Music", "waking"))
+	_check("the Waking keeps its four levels", range(4).all(func(i): return is_equal_approx(MixRows.state_db("boss_%d" % (i + 1), "Music", "waking"), [-2.2, -1.8, -2.0, 0.0][i])),
+		str(range(1, 5).map(func(i): return MixRows.state_db("boss_%d" % i, "Music", "waking"))))
+	_check("a boss begins above the open road and climbs from there", MixRows.state_db("roam", "Music") < MixRows.state_db("boss_1", "Music")
+		and MixRows.state_db("boss_1", "Music") < MixRows.state_db("boss_2", "Music"))
 	_check("the Waking starts as loud as the Warden before it", heard[0] >= -22.75, str(heard))
 	_check("each phase of the Waking is a step louder", range(3).all(func(i): return heard[i + 1] - heard[i] >= 1.45 and heard[i + 1] - heard[i] <= 2.05), str(heard))
 	_check("no step lifts the music over its row", range(1, 5).all(func(i): return MixRows.state_db("boss_%d" % i, "Music", "waking") <= 0.0))
@@ -330,12 +336,25 @@ func _fight_mix() -> void:
 		_check("%s thins them bit by bit" % state, is_equal_approx(lane.call()[0], float(row["db"]) * 0.5), str(lane.call()))
 		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
 		_check("and wholly after %.0f s" % float(row["in_s"]), is_equal_approx(lane.call()[0], float(row["db"])) and lane.call()[1] > 1.0 and is_equal_approx(lane.call()[3], float(row["warn_comp"]["ratio"])), str(lane.call()))
+	var gap: Dictionary = MixRows.FIGHT_MIXES["room"]["music_gap"]
+	var gap_db: Array = audio.music_dsp.snapshot()["gap_db"]
+	_check("a fight's music leaves warnings a gap, and is whole above it", is_equal_approx(gap_db[0], float(gap["db"])) and gap_db[0] < 0.0 and is_equal_approx(gap_db[1], -gap_db[0]), str(gap_db))
+	for way: Array in [["miniboss", "in_s", "comes"], ["roam", "out_s", "goes"]]:
+		audio.tend_fight_room("roam" if way[0] == "miniboss" else "miniboss", 10.0)
+		var shares := []
+		for i in 4:
+			audio.tend_fight_room(way[0], float(row[way[1]]) / 4.0)
+			shares.append(snappedf(audio.music_dsp.snapshot()["gap_db"][0] / float(gap["db"]), 0.01))
+		_check("the gap %s bit by bit over %.0f s" % [way[2], row[way[1]]], shares == ([0.25, 0.5, 0.75, 1.0] if way[0] == "miniboss" else [0.75, 0.5, 0.25, 0.0]), str(shares))
+	audio.tend_fight_room("miniboss", 10.0)
 	_check("a warning gives up lows alone, under its own place", is_equal_approx(linear_to_db(warn_shelf.gain) * 2.0, float(warn_row["db"])) and warn_row["db"] < 0.0 and warn_shelf.cutoff_hz <= 300.0)
 	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
 	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
 	audio.tend_fight_room("miniboss", 10.0)
 	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
 		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
+	var above := linear_to_db((AudioServer.get_bus_effect(rest, 1) as AudioEffectFilter).gain) * 2.0
+	_check("above the tune they are as loud in a fight as on the road", AudioServer.get_bus_volume_db(rest) + above >= 0.0, "%.1f dB and %+.1f dB above the tune" % [AudioServer.get_bus_volume_db(rest), above])
 	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("threat_tick", true)) == "SfxWarn")
 	_check("being hurt has its weight with the hits, though it is protected like a warning", MixRows.lane_of("hurt", true) == "hits")

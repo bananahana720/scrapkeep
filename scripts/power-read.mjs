@@ -81,9 +81,8 @@ export const net = (row, k) =>
   row.rendered ? Math.max(0, row[k] - (row[`noise_${k}`] ?? 0)) : null;
 
 function presence(first, grown) {
-  const parts = PRESENCE_PARTS.map((k) =>
-    first.rendered ? ratio(net(grown, k), net(first, k)) : null,
-  );
+  const rendered = Boolean(first.rendered && grown.rendered);
+  const parts = PRESENCE_PARTS.map((k) => (rendered ? ratio(net(grown, k), net(first, k)) : null));
   if (parts.some((v) => v === null)) return null;
   if (parts.some((v) => v === Infinity)) return Infinity;
   return Math.cbrt(parts[0] * parts[1] * parts[2]);
@@ -103,17 +102,18 @@ export function summarize(rows, targets = TARGETS) {
       errors: [first, grown].filter((r) => r?.error).map((r) => r.error),
     };
     if (first && grown && !entry.errors.length) {
+      const rendered = Boolean(first.rendered && grown.rendered);
       entry.ratios = {
         presence: presence(first, grown),
-        area: first.rendered ? ratio(net(grown, "area"), net(first, "area")) : null,
+        area: rendered ? ratio(net(grown, "area"), net(first, "area")) : null,
         knock: ratio(grown.knock_m, first.knock_m),
         layers: ratio(grown.sound_layers, first.sound_layers),
       };
       entry.damage = ratio(grown.damage, first.damage);
       entry.parts = Object.fromEntries(
-        PRESENCE_PARTS.map((k) => [k, first.rendered ? ratio(net(grown, k), net(first, k)) : null]),
+        PRESENCE_PARTS.map((k) => [k, rendered ? ratio(net(grown, k), net(first, k)) : null]),
       );
-      const centre = first.rendered ? ratio(net(grown, "centre"), net(first, "centre")) : null;
+      const centre = rendered ? ratio(net(grown, "centre"), net(first, "centre")) : null;
       entry.centre = {
         ratio: centre,
         clear: centre === null ? null : centre <= CENTRE_LIMIT + 1e-9,

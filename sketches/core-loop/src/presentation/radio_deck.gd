@@ -1,5 +1,6 @@
 extends Node
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -20,6 +21,7 @@ var _counts := {}
 var cut_in := ""
 var _plan_left := 0.0
 var _dirty := false
+var _after_song := false
 var _tick_accum := 0.0
 var _pending_takes_by_sig := {}
 var _pending_takes_profile = null
@@ -51,10 +53,13 @@ func setup(game_ref) -> void:
 		game.hud.mount_corner(dial)
 	var events = game.events
 	if events != null:
-		events.run_started.connect(func(_class_id: String): _counts.clear())
+		events.run_started.connect(func(_class_id: String):
+			_counts.clear()
+			_drop_card())
 		events.flow_changed.connect(_on_flow_changed)
 		events.stage_entered.connect(func(_stage: int, _retry: bool):
-			_place_caches.call_deferred()
+			_drop_card()
+			InPieces.last(_place_caches)
 			_plan_now())
 		var bus_args := _signal_args(events)
 		for on in RadioTakes.by_signal():
@@ -128,7 +133,7 @@ func find(id: String) -> bool:
 		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
 			MusicCredit.line(MusicCredit.of_track(id)))
 	if _audio != null:
-		_audio.play("bay_jukebox", 0.0, 1.0, "UI")
+		_audio.play_as_it_opens("bay_jukebox", "UI")
 	var before := radio.station
 	if radio.premiere(id, context()) and radio.station != before and dial != null and not game.opening.live:
 		dial.swell()
@@ -207,11 +212,19 @@ func tune(id: String) -> void:
 	_changed()
 
 
-func _changed() -> void:
+# `asked`: the player pressed something. A song that has had its time changes by itself.
+func _changed(asked := true) -> void:
 	_dirty = true
 	if dial != null:
-		dial.swell(true)
+		dial.swell(asked)
+		if radio.station == Radio.OFF:
+			dial.forget()
 	_plan_now()
+
+
+func _drop_card() -> void:
+	if dial != null:
+		dial.drop()
 
 
 func _blip(step: int) -> void:
@@ -248,7 +261,8 @@ func context() -> Dictionary:
 	var boss: bool = flow.state_name() == "boss" or (flow.has_method("engaged") and flow.engaged() and bool(flow.get("sealed")))
 	var moment: bool = _audio != null and _audio.has_method("moment_live") and _audio.moment_live()
 	var finale: bool = _audio != null and bool(_audio.get("radio_finale"))
-	return {"found": game.ctx.profile.tune_ids(), "world": world, "boss": boss, "fresh": fresh, "moment": moment, "finale": finale}
+	return {"found": game.ctx.profile.tune_ids(), "world": world, "boss": boss, "fresh": fresh, "moment": moment, "finale": finale,
+		"song_left": _audio.radio_song_left() if _audio != null and _audio.has_method("radio_song_left") else 0.0}
 
 
 func _process(delta: float) -> void:
@@ -262,7 +276,9 @@ func _process(delta: float) -> void:
 	_tick_accum = 0.0
 	var ctx := context()
 	if radio.tick(step_dt, ctx):
-		_changed()
+		_after_song = true
+		_changed(false)
+		_after_song = false
 	if _plan_left <= 0.0:
 		_apply(radio.decide(ctx))
 
@@ -281,12 +297,12 @@ func _apply(plan: Dictionary) -> void:
 	match plan["play"]:
 		"track":
 			if _audio.radio_hold != plan["id"]:
-				if not _audio.radio_play(plan["id"], RadioTakes.record_of(plan["id"]), radio.pinned):
+				if not _audio.radio_play(plan["id"], RadioTakes.record_of(plan["id"]), radio.pinned, _after_song):
 					return
 			_audio.radio_pinned = radio.pinned
 		_:
 			if _audio.radio_hold != "":
-				_audio.radio_release()
+				_audio.radio_release(_after_song)
 	applied = plan
 
 

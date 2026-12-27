@@ -50,58 +50,6 @@ static func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
 	return mesh
 
 
-static func _bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 16, bevel := 0.02, uv_scale := 0.5) -> void:
-	var hh := height * 0.5
-	var b := minf(bevel, minf(hh * 0.42, (r_out - r_in) * 0.25))
-	var prof := [
-		Vector2(r_in + b, hh),
-		Vector2(r_out - b, hh),
-		Vector2(r_out, hh - b),
-		Vector2(r_out, -hh + b),
-		Vector2(r_out - b, -hh),
-		Vector2(r_in + b, -hh),
-		Vector2(r_in, -hh + b),
-		Vector2(r_in, hh - b),
-	]
-	if b <= 0.0001:
-		prof = [Vector2(r_in, hh), Vector2(r_out, hh), Vector2(r_out, -hh), Vector2(r_in, -hh)]
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var radial := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-		for k in prof.size():
-			var p0: Vector2 = prof[k]
-			var p1: Vector2 = prof[(k + 1) % prof.size()]
-			var dr := p1.x - p0.x
-			var dy := p1.y - p0.y
-			var fn := (radial * (-dy) + Vector3.UP * dr).normalized()
-			var q0 := center + Vector3(c0 * p0.x, p0.y, s0 * p0.x)
-			var q1 := center + Vector3(c1 * p0.x, p0.y, s1 * p0.x)
-			var q2 := center + Vector3(c1 * p1.x, p1.y, s1 * p1.x)
-			var q3 := center + Vector3(c0 * p1.x, p1.y, s0 * p1.x)
-			_ring_tri(st, q0, q1, q2, fn, uv_scale)
-			_ring_tri(st, q0, q2, q3, fn, uv_scale)
-
-
-static func _ring_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, uv_scale: float) -> void:
-	var p1 := b
-	var p2 := c
-	if (p1 - a).cross(p2 - a).dot(n) > 0.0:
-		var tmp := p1
-		p1 = p2
-		p2 = tmp
-	for v in [a, p1, p2]:
-		st.set_normal(n)
-		var an := Vector3(absf(n.x), absf(n.y), absf(n.z))
-		var uv := Vector2(v.x, v.z) if (an.y >= an.x and an.y >= an.z) else (Vector2(v.z, v.y) if an.x >= an.z else Vector2(v.x, v.y))
-		st.set_uv(uv * uv_scale)
-		st.add_vertex(v)
-
-
 static func build(kind: String, node: Node3D, to_world: Transform3D, ground := Callable(), anchor_y := INF) -> int:
 	var before := node.get_child_count()
 	match kind:
@@ -167,7 +115,7 @@ static func _tower(node: Node3D) -> void:
 	_view(node, "SurgeTower", shaft_mesh, at + Vector3(0.0, 41.0, 0.0), CONCRETE)
 	_cylinder(node, "Bell", 7.0, 10.0, 8.0, at + Vector3(0.0, 86.0, 0.0), CONCRETE)
 	var gallery_mesh := _cached_mesh("proxy_penstock_gallery", func(st: SurfaceTool) -> void:
-		_bevel_ring(st, Vector3.ZERO, 9.2, 11.4, 1.4, 12, 0.18, 0.15)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, 9.2, 11.4, 1.4, 12, 0.18, 0.15)
 		for k in 6:
 			var a := TAU * float(k) / 6.0
 			var pos := Vector3(cos(a) * 10.6, 1.8, sin(a) * 10.6)
@@ -186,14 +134,14 @@ static func _headframe(node: Node3D, to_world: Transform3D, ground: Callable) ->
 		_leg(node, "BackLeg", Vector3(72.0, 0.0, 40.0 + 12.0 * sz), Vector3(4.0, 110.0, 4.0 * sz), to_world, ground)
 	var deck_mesh := _cached_mesh("proxy_headframe_deck", func(st: SurfaceTool) -> void:
 		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(14.0, 3.0, 14.0), 0.35, 0.12)
-		_bevel_ring(st, Vector3(0.0, 2.2, 0.0), 6.2, 7.6, 1.4, 8, 0.16, 0.15)
+		CraftPropMeshes.bevel_ring(st, Vector3(0.0, 2.2, 0.0), 6.2, 7.6, 1.4, 8, 0.16, 0.15)
 		for sx in [-1.0, 1.0]:
 			CraftPropMeshes.bevel_box(st, Vector3(sx * 5.8, 9.0, 0.0), Vector3(1.6, 16.0, 12.0), 0.2, 0.14)
 		CraftPropMeshes.bevel_box(st, Vector3(0.0, 17.4, 0.0), Vector3(14.4, 2.4, 13.0), 0.28, 0.14)
 	)
 	_view(node, "SheaveDeck", deck_mesh, Vector3(0.0, 110.0, 0.0), IRON)
 	var sheave_mesh := _cached_mesh("proxy_headframe_sheave", func(st: SurfaceTool) -> void:
-		_bevel_ring(st, Vector3.ZERO, 5.6, SHEAVE_RADIUS, 1.2, 16, 0.16, 0.18)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, 5.6, SHEAVE_RADIUS, 1.2, 16, 0.16, 0.18)
 		CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 1.8, 1.8, 1.6, 12, 0.16, 0.2)
 		for k in 4:
 			var a := k * PI * 0.25
@@ -208,7 +156,7 @@ static func _headframe(node: Node3D, to_world: Transform3D, ground: Callable) ->
 static func _sinkhole(node: Node3D) -> void:
 	_ring(node, "RimCoping", 125.0, 3.0, 0.6, Vector3(0.0, 0.3, 0.0), BASALT)
 	var lip_mesh := _cached_mesh("proxy_sinkhole_caisson", func(st: SurfaceTool) -> void:
-		_bevel_ring(st, Vector3.ZERO, 39.2, 41.0, 1.6, 24, 0.18, 0.12)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, 39.2, 41.0, 1.6, 24, 0.18, 0.12)
 		for k in 8:
 			var a := TAU * float(k) / 8.0
 			var pos := Vector3(cos(a) * 40.4, 0.2, sin(a) * 40.4)
@@ -259,13 +207,13 @@ static func _spire(node: Node3D) -> void:
 		CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 25.0, 10.0, 210.0, 12, 0.85, 0.04)
 		for y in [-60.0, 10.0, 72.0]:
 			var r := lerpf(25.0, 10.0, (y + 105.0) / 210.0)
-			_bevel_ring(st, Vector3(0.0, y, 0.0), r - 0.8, r + 1.8, 3.2, 12, 0.35, 0.08)
+			CraftPropMeshes.bevel_ring(st, Vector3(0.0, y, 0.0), r - 0.8, r + 1.8, 3.2, 12, 0.35, 0.08)
 	)
 	_view(node, "UpperShaft", upper_mesh, Vector3(0.0, 225.0, 0.0), Palette.RUST)
 	_cylinder(node, "Caprock", 8.0, 10.0, 12.0, Vector3(0.0, 336.0, 0.0), CAPROCK)
 	var crown_cage := _cached_mesh("proxy_spire_crown_cage", func(st: SurfaceTool) -> void:
-		_bevel_ring(st, Vector3(0.0, -3.2, 0.0), 5.6, 8.6, 2.2, 8, 0.25, 0.1)
-		_bevel_ring(st, Vector3(0.0, 3.6, 0.0), 4.6, 7.2, 1.8, 8, 0.22, 0.1)
+		CraftPropMeshes.bevel_ring(st, Vector3(0.0, -3.2, 0.0), 5.6, 8.6, 2.2, 8, 0.25, 0.1)
+		CraftPropMeshes.bevel_ring(st, Vector3(0.0, 3.6, 0.0), 4.6, 7.2, 1.8, 8, 0.22, 0.1)
 		for k in 4:
 			var a := k * PI * 0.5 + PI * 0.25
 			var pos := Vector3(cos(a) * 6.8, 0.2, sin(a) * 6.8)
@@ -325,7 +273,7 @@ static func _ring(node: Node3D, name: String, radius: float, width: float, heigh
 		var r_in := maxf(0.2, radius - width * 0.5)
 		var r_out := radius + width * 0.5
 		var bevel := minf(0.22, minf(height * 0.3, width * 0.2))
-		_bevel_ring(st, Vector3.ZERO, r_in, r_out, height, 24, bevel, 0.12)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, r_in, r_out, height, 24, bevel, 0.12)
 	)
 	return _view(node, name, mesh, at, color, emissive)
 

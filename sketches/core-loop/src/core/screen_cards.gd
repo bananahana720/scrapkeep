@@ -18,6 +18,11 @@ static func rects(tree: SceneTree) -> Array[Rect2]:
 	return out
 
 
+# Whether a big enemy is still on its way down: nothing new stands before it.
+static func falls(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(FALLING).any(func(node: Node) -> bool: return node.falling())
+
+
 static func over_choice(tree: SceneTree, box: Rect2) -> bool:
 	return tree.get_nodes_in_group(CHOICE).any(func(node) -> bool:
 		return node.keep_clear_rects().any(func(words: Rect2) -> bool: return box.intersects(words)))

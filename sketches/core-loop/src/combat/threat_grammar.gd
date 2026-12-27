@@ -463,57 +463,6 @@ static func all_marks(d: Dictionary) -> Array:
 	return marks(d, false) + marks(d, true)
 
 
-# While a machine still aims, its mark is the bare edge. It moves every tick, so it is laid straight on
-# the ground here and skips the fitting a resting mark gets.
-static func aim_marks(d: Dictionary, ground: Callable, lift: float) -> Array:
-	var alpha := hostile_edge_alpha() if stance(d["tone"]) == "hostile" else EDGE_ALPHA
-	var half := (RAIL if d["form"] == "lane" else edge_width(d) * 0.5)
-	var under := PackedVector3Array()
-	var line := PackedVector3Array()
-	for run: PackedVector3Array in _aim_runs(d):
-		_ribbon(under, run, half + UNDERLAY * 0.5, ground, lift)
-		_ribbon(line, run, half, ground, lift + 0.02)
-	var out := [_mark("edge_under", "under", Color(Palette.CHARCOAL, UNDERLAY_ALPHA), under), _mark("edge", "base", Color(d["tone"], alpha), line)]
-	for m in out:
-		m["abs"] = true
-	return out
-
-
-# The outline as lines with a point every AIM_STEP metres.
-static func _aim_runs(d: Dictionary) -> Array:
-	var c: Vector3 = d["centre"]
-	var runs := []
-	if d["form"] == "lane":
-		var half: float = d["half_width"]
-		var back := -float(d["back"])
-		var length: float = d["length"]
-		for ends in [[back, -half, length, -half], [back, half, length, half], [length, -half, length, half]]:
-			runs.append(_aim_run(_lane_at(d, ends[0], ends[1]), _lane_at(d, ends[2], ends[3])))
-		return runs
-	var a0: float = d["a0"]
-	var a1: float = d["a1"]
-	for r: float in [d["r_in"], d["r_out"]]:
-		if r <= 0.05:
-			continue
-		var n := maxi(12, ceili(absf(a1 - a0) * r / AIM_STEP))
-		var run := PackedVector3Array()
-		for i in n + 1:
-			run.append(_at(c, lerpf(a0, a1, float(i) / n), r))
-		runs.append(run)
-	if not is_full(d):
-		for a: float in [a0, a1]:
-			runs.append(_aim_run(_at(c, a, d["r_in"]), _at(c, a, d["r_out"])))
-	return runs
-
-
-static func _aim_run(from: Vector3, to: Vector3) -> PackedVector3Array:
-	var n := maxi(1, ceili(from.distance_to(to) / AIM_STEP))
-	var run := PackedVector3Array()
-	for i in n + 1:
-		run.append(from.lerp(to, float(i) / n))
-	return run
-
-
 static func _ribbon(tris: PackedVector3Array, run: PackedVector3Array, half: float, ground: Callable, lift: float) -> void:
 	var last := run.size() - 1
 	var left := Vector3.ZERO
@@ -1552,6 +1501,8 @@ class Painter:
 
 	var ground := Callable()
 	var ground_many := Callable()
+	# `ground_many` gives the heights `ground` gives point by point (see GroundMark.fit).
+	var same_ground := false
 	var flat_ground := false
 	var floor_y := 0.0
 	var lift := 0.2
@@ -1622,14 +1573,13 @@ class Painter:
 		return look_now() in ["clear", "edges", "tape", "lamp"]
 
 	# Paint goes no further up a wall than the blow whose floor `reach` laid.
-	func hold(reach, raw: Callable, many := Callable()) -> void:
+	func hold(reach, raw: Callable, many := Callable(), same := false) -> void:
+		same_ground = same
 		ground = func(point: Vector3) -> float: return reach.held(point, float(raw.call(point)), raw)
 		if many.is_valid():
 			ground_many = func(points: PackedVector2Array) -> PackedFloat64Array:
 				var heights: PackedFloat64Array = many.call(points)
-				for i in heights.size():
-					heights[i] = reach.held(Vector3(points[i].x, 0.0, points[i].y), heights[i], raw)
-				return heights
+				return reach.held_many(points, heights, raw, many if same else Callable())
 
 	static func lamp_on() -> bool:
 		return look_now() == "lamp"
@@ -2262,7 +2212,7 @@ class Painter:
 
 	func paint(all: Array, layers: Array) -> void:
 		if not flat_ground and not _ground_planar and ground.is_valid():
-			all = GroundMark.new().fit(all, ground, ground_many, lift)
+			all = GroundMark.new().fit(all, ground, ground_many, lift, same_ground)
 		if batching_enabled and is_inside_tree():
 			var driven_list: Array = []
 			var batch_list: Array = []
@@ -3013,9 +2963,11 @@ static func _edge_points(d: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
-static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, ground := Callable(), ground_many := Callable()) -> Node3D:
+# `prepared`: what `landing` gives for `d`, where the owner has it already (landing_fit.gd).
+static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, ground := Callable(), ground_many := Callable(), same_ground := false,
+		prepared := []) -> Node3D:
 	var instant := int(d["type"]) == Type.INSTANT
-	var landed := landing(d)
+	var landed := landing(d) if prepared.is_empty() else prepared
 	if not instant and landed.is_empty():
 		return null
 	var node := Flash.new()
@@ -3023,6 +2975,7 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 	node.lift = lift
 	node.ground = ground
 	node.ground_many = ground_many
+	node.same_ground = same_ground
 	parent.add_child(node)
 	var fill: Array = []
 	if instant:

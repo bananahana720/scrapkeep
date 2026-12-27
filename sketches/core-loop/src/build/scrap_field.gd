@@ -12,7 +12,10 @@ const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
+const ScrapEdges := preload("res://src/build/scrap_edges.gd")
 const REDUCED_FLASH_SCALE := 0.55
+# The paint the pieces once had. The cogs and the pilot's own spilled scrap have none.
+const ENAMEL := Color("35a196")
 static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
@@ -110,6 +113,7 @@ var expired_values: Array[int] = []
 const COG_LINE_EVERY := 2
 const COG_LINE_VALUE := 2
 const COG_LINE_SIDE := 1.5
+const LINE_WIDE_M := 1.5
 const COG_RING := 1.8
 var cog_values: Array[int] = []
 var _panels := {}
@@ -278,6 +282,7 @@ func setup() -> void:
 	_panel_material = Palette.solid(Palette.SLATE, 0.9)
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
+		(_material as ShaderMaterial).set_shader_parameter("enamel", ENAMEL)
 		_cluster_material = _pickup_material(Palette.AMBER)
 		(_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_STEEL)
 		(_material as ShaderMaterial).set_shader_parameter("clean_color", CLEAN_STEEL)
@@ -324,7 +329,7 @@ static func warm_views() -> Array[Node3D]:
 	if meshes.is_empty():
 		return views
 	var material := _pickup_material(Palette.ARC)
-	for mesh in meshes + _recovery_mesh_cache:
+	for mesh in drawn_meshes() + _recovery_mesh_cache:
 		var view := MeshInstance3D.new()
 		view.mesh = mesh
 		view.material_override = material
@@ -343,7 +348,7 @@ static func extra_warm_views() -> Array[Node3D]:
 	if not meshes.is_empty():
 		var material := _pickup_material(Palette.ARC)
 		var rec_material := _pickup_material(Palette.AMBER)
-		for mesh in meshes:
+		for mesh in drawn_meshes():
 			views.append(_warm_mm_node(mesh, material))
 		for mesh in _recovery_mesh_cache:
 			views.append(_warm_mm_node(mesh, rec_material))
@@ -420,6 +425,18 @@ static func _pickup_meshes() -> Array[Mesh]:
 			_recovery_mesh_cache.append(cluster)
 	_pickup_assets[model_path] = {"meshes": _pickup_mesh_cache, "recovery": _recovery_mesh_cache, "cog": _cog_model}
 	return _pickup_mesh_cache
+
+
+# The pieces as they are drawn: the model's shapes, which also know where their edges are.
+static func drawn_meshes() -> Array[Mesh]:
+	var meshes := _pickup_meshes()
+	var kit: Dictionary = _pickup_assets[model_path]
+	if not kit.has("drawn"):
+		var drawn: Array[Mesh] = []
+		for mesh in meshes:
+			drawn.append(ScrapEdges.of(mesh))
+		kit["drawn"] = drawn
+	return kit["drawn"]
 
 
 static func _valid_pickup(part: MeshInstance3D) -> bool:
@@ -573,7 +590,7 @@ func lay_again(left: Array) -> void:
 	_finish_drop()
 
 
-# Where the trail's pieces still on the field float, in the order laid.
+# Where the trail's pieces still on the field float, in no fixed order once keep_clear has removed one.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for item in _items:
@@ -676,7 +693,7 @@ func _clear_multimeshes() -> void:
 func _rebuild_multimeshes() -> void:
 	_clear_multimeshes()
 	if not _pickup_mesh_cache.is_empty():
-		for mesh in _pickup_mesh_cache:
+		for mesh in drawn_meshes():
 			_piece_mms.append(_make_multimesh_node(mesh, _material, maxi(1, max_pieces)))
 		for mesh in _recovery_mesh_cache:
 			_recovery_mms.append(_make_multimesh_node(mesh, _cluster_material, RECOVERY_MAX_CLUSTERS))
@@ -1089,6 +1106,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
+# Everything already flying to the ball is there at once.
+func bring_caught(ball: Vector3) -> void:
+	for item in _caught:
+		item.global_position = ball
+
+
 # Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
 # cache is tied to its lamp post and stays.
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
@@ -1285,15 +1308,18 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 
 
 # A Warden's cogs along the same line as its scrap, offset to one side.
-func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -> void:
+func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, wide := COG_LINE_SIDE) -> void:
 	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
-	var side := flat.cross(Vector3.UP).normalized() * COG_LINE_SIDE
+	var side := flat.cross(Vector3.UP).normalized()
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
-		var spot := at + flat * length * t + side
+		var spot := at + flat * length * t + side * (wide if wide <= COG_LINE_SIDE else lerpf(-wide, wide, fposmod(i * 0.618034, 1.0)))
 		# A Warden's line reaches far: each piece drops onto its own place in it.
-		_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), spot, spot)
+		if wide > COG_LINE_SIDE:
+			_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), at, spot, i)
+		else:
+			_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), spot, spot)
 	_fold_gears()
 	_batch_depth -= 1
 	_sync_multimeshes()
@@ -1606,14 +1632,18 @@ func pull_scale() -> float:
 	return heft_reach() / MAGNET_PER_ROOT_HEFT
 
 
-# Scrap scattered along a line, for a Warden's payout thrown toward the gates.
-func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: RandomNumberGenerator) -> void:
+# Scrap scattered along a line, for a Warden's payout thrown toward the gates. `wide` is how far off it a piece may lie.
+func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: RandomNumberGenerator, wide := LINE_WIDE_M) -> void:
 	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
-		var spot := at + flat * length * t + Vector3(rng.randf_range(-1.5, 1.5), FALL_FROM, rng.randf_range(-1.5, 1.5))
-		_burst(_add(spot), Vector3(spot.x, at.y, spot.z), spot)
+		var spot := at + flat * length * t + Vector3(rng.randf_range(-wide, wide), FALL_FROM, rng.randf_range(-wide, wide))
+		if wide > LINE_WIDE_M:
+			# So many pieces so far apart would stand in the air like a sheet until each has its ground.
+			_burst(_add(spot), at, spot, i)
+		else:
+			_burst(_add(spot), Vector3(spot.x, at.y, spot.z), spot)
 	_fold_pieces()
 	_batch_depth -= 1
 	_sync_multimeshes()

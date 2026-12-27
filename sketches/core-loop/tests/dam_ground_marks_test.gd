@@ -116,7 +116,7 @@ func _splash() -> void:
 
 
 func _pose() -> void:
-	_ground.pose(_w, _driver, _base)
+	_ground.pose(_w, _driver, _base, 1.0 / Engine.physics_ticks_per_second)
 
 
 func _marks() -> Array:

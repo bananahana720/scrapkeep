@@ -7,7 +7,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Reduce flashes (Andrew, design question 7, 17 Oct 2026): a saved toggle on the settings
 # page that cuts the brightness of flashes and stops strobes. Measured on the real nodes:
-# the edge tint, glyph alphas, an enemy's hit whitening, the tenacity bracket's blink,
+# the edge tint, glyph alphas, an enemy's hit whitening, the steady tenacity bracket,
 # that no sound word is written, and FlashGuard's rate cap; plus the save round trip and launch. Rendered peak brightness
 # per site comes from tools/flash_capture.gd and still_compare --peak.
 
@@ -70,21 +70,8 @@ func _settings() -> void:
 
 
 func _sites() -> void:
-	var edge = _game.presentation.vfx.edge
 	var vfx = _game.presentation.vfx
 	var ball: Vector3 = _game.player.ball_position()
-
-	# RF-4: the edge tint keeps the information share, still visible.
-	_game.set_reduce_flashes(false)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
-	var full: float = edge.alpha
-	_game.set_reduce_flashes(true)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
-	_t.near("RF-4 the edge tint keeps the information share", edge.alpha, full * FlashGuard.INFO_SHARE)
-	_game.set_reduced_motion(true)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
-	_t.check("RF-4 with reduced motion too, the lower share wins and it still shows", absf(edge.alpha - full * SettingsStore.REDUCED_FLASH) < 0.001 and edge.alpha > 0.1, "%f" % edge.alpha)
-	_game.set_reduced_motion(false)
 
 	# RF-5: a pop glyph drops to the decorative share, a reach ring to the information share.
 	_game.set_reduce_flashes(false)
@@ -115,16 +102,17 @@ func _sites() -> void:
 	_t.check("RF-6 hit glow is lower", lit[true]["energy"] < lit[false]["energy"] * 0.5 and lit[true]["energy"] > 0.0, "%s" % [lit])
 	_t.check("RF-6 hit whitening keeps the white share and is still there", push_off > 0.0 and absf(push_on - push_off * FlashGuard.WHITE_SHARE) < 0.002, "push %f -> %f" % [push_off, push_on])
 
-	# RF-7: the tenacity bracket's 9 Hz blink holds steady instead.
+	# RF-7: the tenacity bracket never blinks, with the toggle or without it.
 	var holds = _game.ctx.spawner.fleet.holds
 	holds.immune_left = 5.0
-	holds._clock = 0.8 / holds.FLICKER_HZ
-	_game.set_reduce_flashes(false)
-	holds._draw_bracket(ball)
-	var blinked_off: bool = not holds._bracket.visible
-	_game.set_reduce_flashes(true)
-	holds._draw_bracket(ball)
-	_t.check("RF-7 the bracket blinks off normally and holds steady with the toggle", blinked_off and holds._bracket.visible, "off-phase visible %s" % holds._bracket.visible)
+	for mode in [false, true]:
+		_game.set_reduce_flashes(mode)
+		var shown := 0
+		for i in 20:
+			holds._clock = i / 60.0
+			holds._draw_bracket(ball)
+			shown += int(holds._bracket.visible)
+		_t.check("RF-7 the bracket is steady, reduced %s" % mode, shown == 20, "drawn in %d of 20 pictures" % shown)
 	holds.immune_left = 0.0
 
 	# RF-9: no sound word is written over a hit, so there is none to dim.

@@ -29,6 +29,18 @@ class FakeSpecial extends Node3D:
 		return [global_position, global_position + Vector3(6, 3, 0)]
 
 
+# A Warden as the posture listeners ask after it.
+class FakeWarden extends FakeSpecial:
+	func chunks_left() -> int:
+		return 4
+
+	func glances() -> int:
+		return 0
+
+	func posture() -> float:
+		return 100.0
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -181,6 +193,29 @@ func _run() -> void:
 	fx.special_moment("linker", "tell", linker)
 	t.check("the Linker's tell runs an arc down its cable", fx._cables.size() == 1)
 	linker.queue_free()
+
+	# A stunned crew machine wears its stars; a Warden that staggers wears none.
+	var stars: int = fx.spawned.get("daze_halo", 0)
+	var stunned: Node3D = game.ctx.spawner.spawn_enemy("swatter", ball + Vector3(-14, 1, 0))
+	stunned.stun_left = 5.0
+	for i in 120:
+		await process_frame
+		if fx.spawned.get("daze_halo", 0) > stars:
+			break
+	t.eq("a stunned crew machine wears stars", fx.spawned.get("daze_halo", 0), stars + 1)
+	stunned.queue_free()
+	await _frames(2)
+	stars = fx.spawned.get("daze_halo", 0)
+	var warden := FakeWarden.new()
+	warden.kind = "warden"
+	game.ctx.root.add_child(warden)
+	var follows: int = fx.alive_follows()
+	game.ctx.events.posture_changed.emit(warden, 1.0, true)
+	await _frames(2)
+	t.check("a staggered Warden vents", fx.alive_follows() == follows + 1, "%d %d" % [follows, fx.alive_follows()])
+	t.eq("and wears no stars", fx.spawned.get("daze_halo", 0), stars)
+	warden.queue_free()
+	await _frames(2)
 
 	# The governor thins body effects but never a tell.
 	Density.live().force(1.0)

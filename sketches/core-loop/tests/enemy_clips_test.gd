@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-doubled-windup -> [seated clip enemy skips double WindupPoses transform]
 
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
@@ -70,7 +71,7 @@ func _spawn(kind: String, x := -100.0):
 func _headless_default() -> void:
 	var enemy = _spawn("chaser")
 	await _frames(2)
-	_t.check("headless seats nothing", enemy._clips == null and enemy.find_child("EnemyClips", true, false) == null,
+	_t.check("headless seats nothing", enemy.seated_clips() == null and enemy.find_child("EnemyClips", true, false) == null,
 		"EnemyClips.headless false: no driver, no joints")
 	enemy.free()
 
@@ -422,8 +423,19 @@ func _no_double_windup() -> void:
 	var before_idle := EnemyMotion.headless_idle
 	EnemyMotion.headless_idle = true
 	root.remove_meta("attack_budget_last")
+	# On level ground and held still: a ball left where the checks before it rolled it may lie in a dip, and
+	# a chaser put down beside it at its height starts inside the slope and falls through the park.
+	var flat: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_game.player.reset_to(_game.ctx.terrain.drop_point(flat.x, flat.z, 1.05))
+	_game.player.set_frozen(true)
+	await _frames(3)
+	var beside: Vector3 = _game.ctx.terrain.drop_point(flat.x, flat.z + 4.0, 1.6)
 	var enemy = _spawn("chaser")
-	enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
+	enemy.global_position = beside
+	await _frames(2)
+	var seated_clips: Node = enemy.seated_clips()
+	if T.plant_active("--plant-doubled-windup"):
+		enemy._clips = null
 	var seated_wound := false
 	var seated_tilted := false
 	for _i in 240:
@@ -434,7 +446,6 @@ func _no_double_windup() -> void:
 				seated_tilted = true
 		elif seated_wound:
 			break
-	var seated_clips: Node = enemy.seated_clips()
 	_t.check("seated clip enemy skips double WindupPoses transform",
 		seated_clips != null and seated_wound and not seated_tilted,
 		"clips=%s wound=%s tilted=%s" % [seated_clips != null, seated_wound, seated_tilted])
@@ -443,7 +454,7 @@ func _no_double_windup() -> void:
 	EnemyClips.headless = false
 	root.remove_meta("attack_budget_last")
 	var unseated = _spawn("chaser")
-	unseated.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
+	unseated.global_position = beside
 	var unseated_wound := false
 	var unseated_tilted := false
 	for _i in 240:
@@ -458,6 +469,7 @@ func _no_double_windup() -> void:
 		unseated.seated_clips() == null and unseated_wound and unseated_tilted,
 		"clips=%s wound=%s tilted=%s" % [unseated.seated_clips() == null, unseated_wound, unseated_tilted])
 	unseated.free()
+	_game.player.set_frozen(false)
 	EnemyClips.headless = true
 	# Missing GLB part must fall through to has_procedural() instead of returning null.
 	for kind in ["lamp_swarm", "chaser"]:

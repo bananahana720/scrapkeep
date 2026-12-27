@@ -8,6 +8,7 @@ const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BITE_SPARK_TIME := 0.24
 # A ray of the bite's star is this long before it is scaled, and at most this share of its distance to the lens: a bite
@@ -39,6 +40,7 @@ const INK_PX := 2.4
 # A line about to part: how thick the knot on it is, and how far it reaches, as a share of the line.
 const KNOT := 3.0
 const KNOT_LENGTH := 0.16
+const KNOT_SHARE := 0.95
 const BRIDLE_REACH := 2.7
 const BRIDLE_TRAVEL_TIME := 0.1
 const BRIDLE_ANGLE := 1.07
@@ -168,6 +170,7 @@ var hardware_delegated := false
 var swing_arc: MeshInstance3D
 var _swing_arc_material: StandardMaterial3D
 
+var _knot_from := -1.0
 var _clock := 0.0
 var _state := "searching"
 var _lock_age := 0.0
@@ -566,7 +569,7 @@ func empty_way() -> float:
 		return -1.0
 	age += Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 	var out := _sent_s if _sent_s > 0.0 else clampf(player.kit.empty_reach / CAST_SPEED, 0.06, CAST_MAX_TIME)
-	var back := Tuning.EMPTY_THROW_S - out
+	var back: float = FeelTuning.live().empty_throw_s - out
 	if _sent_s <= 0.0:
 		back = clampf(player.kit.empty_reach / EMPTY_HOME_SPEED, EMPTY_HOME_MIN_S, back)
 	if age < out:
@@ -644,7 +647,7 @@ func slack_way() -> float:
 func throw_to(at: Vector3, seconds: float) -> void:
 	if player.kit.empty_age >= 0.0:
 		_sent_at = at
-		_sent_s = clampf(seconds, 0.06, Tuning.EMPTY_THROW_S * 0.8)
+		_sent_s = clampf(seconds, 0.06, FeelTuning.live().empty_throw_s * 0.8)
 		_sent_new = true
 		return
 	var from: Vector3 = player.shown_position()
@@ -743,10 +746,6 @@ func rope_share(at: Vector3) -> float:
 func metres_per_px(at: Vector3) -> float:
 	var lens := _line_lens()
 	return lens.global_position.distance_to(at) / focal_px(lens)
-
-
-func projected_px(radius: float, depth: float) -> float:
-	return half_width(radius, depth) * 2.0 * focal_px() / depth
 
 
 func _advance_cast(toward: Vector3, delta: float) -> bool:
@@ -1185,10 +1184,24 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 		elif not fuse.taut:
 			points[i].y -= 1.7 * sin(t * PI)
 	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
-	_ribbon_points(mesh, points, thickness, _cable_ink, Color.WHITE, fuse.heat, fuse.parting())
+	_ribbon_points(mesh, points, thickness, _cable_ink, Color.WHITE, fuse.heat, _knot_place(points, fuse.parting()))
 
 
-func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE, heat := -1.0, parting := 0.0) -> void:
+# Where the knot of a line about to part is, 0 at the ball and 1 at the hook, or -1 without one. Where the hook hangs over
+# the lens the rope runs out before it, so the knot starts at the far end of the rope that keeps its width.
+func _knot_place(points: Array[Vector3], parting: float) -> float:
+	if parting <= 0.0:
+		_knot_from = -1.0
+		return -1.0
+	if _knot_from < 0.0:
+		var far := points.size() - 1
+		while far > 1 and rope_share(points[far]) < KNOT_SHARE:
+			far -= 1
+		_knot_from = float(far) / (points.size() - 1)
+	return _knot_from * (1.0 - parting)
+
+
+func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE, heat := -1.0, knot := -1.0) -> void:
 	var lens := _line_lens()
 	var eye := lens.global_position
 	var focal := focal_px(lens)
@@ -1217,10 +1230,10 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 			# Winding is the right thing to do, so the line turns yellow.
 			var hot := EventKinds.role_color("amber").lightened(0.92 if front <= 0.06 else 0.0)
 			mesh.surface_set_color(hot if front >= 0.0 else EventKinds.role_color("live").lightened(TAUT_LIGHTEN))
-			if parting > 0.0:
+			if knot >= 0.0:
 				# About to part: all of it is red at once, and a thick knot runs down it. The knot reaches the ball as it parts.
 				mesh.surface_set_color(EventKinds.role_color("hazard"))
-				width *= lerpf(1.2, KNOT, smoothstep(KNOT_LENGTH, 0.0, absf(along - (1.0 - parting))))
+				width *= lerpf(1.2, KNOT, smoothstep(KNOT_LENGTH, 0.0, absf(along - knot)))
 			elif absf(front) < 0.055:
 				width *= 1.8
 		if ink != null:

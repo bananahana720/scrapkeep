@@ -85,7 +85,7 @@ func _check_sculpted_canon_chassis() -> void:
 		var bumper_mat := (hauler.get_node("Bumper") as MeshInstance3D).material_override as StandardMaterial3D
 		var plate_mat := (hauler.get_node("StencilPlate") as MeshInstance3D).material_override as StandardMaterial3D
 		var core_mat := (hauler.get_node("UraniumCore") as MeshInstance3D).material_override as StandardMaterial3D
-		var ok := body_mat != null and body_mat.albedo_color.is_equal_approx(Palette.CHARCOAL) \
+		var ok := body_mat != null and body_mat.albedo_color.is_equal_approx(Palette.STEEL_RIM) and body_mat.metallic < 0.1 \
 			and bumper_mat != null and bumper_mat.albedo_color.is_equal_approx(Palette.STEEL) \
 			and plate_mat != null and plate_mat.albedo_color.is_equal_approx(Palette.LEDGER_CREAM) \
 			and core_mat != null and core_mat.albedo_color.is_equal_approx(Palette.ANCIENT) \
@@ -96,7 +96,7 @@ func _check_sculpted_canon_chassis() -> void:
 	t.eq("zero BoxMesh or CylinderMesh primitives on WorksHauler", primitive_meshes, 0)
 	t.eq("every WorksHauler mesh is a valid ArrayMesh with non-empty surfaces", invalid_array_meshes, 0)
 	t.eq("zero Palette.BRASS material on WorksHauler chassis", brass_materials, 0)
-	t.check("chassis uses charcoal, steel, ledger cream, and ancient uranium core", canon_colors_ok)
+	t.check("chassis uses dull rim steel that shows in shade, steel, ledger cream, and ancient uranium core", canon_colors_ok)
 
 	works.teardown()
 	await process_frame

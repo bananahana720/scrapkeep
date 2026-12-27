@@ -9,7 +9,7 @@ const MomentWatch := preload("res://src/core/moment_watch.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The first minute of a new player, through the launch take, with a ball that never stops. Moss's
-# hello is the first thing said: the crew's ticket is left out. The pilot's own first line follows
+# hello is the first thing said: the crew's ticket is left out, and nothing is held for it. The pilot's own first line follows
 # after the first run's own rest, however late that falls, and nothing else is said in between or in the first
 # START_S. The next run has the ticket.
 
@@ -27,6 +27,8 @@ var _picked: Array = []
 var _ticket_words: Array = []
 var _ticket_nodes := 0
 var _cold_open_ran := false
+# The frames on which the row held the screen's one card, with a ticket or without.
+var _card_held := 0
 var _hello_read_at := -1.0
 
 
@@ -34,6 +36,7 @@ func _initialize() -> void:
 	Engine.max_physics_steps_per_frame = 1
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run.call_deferred()
 
@@ -73,6 +76,7 @@ func _play_frame() -> void:
 	var flourish = _game.presentation.flourish
 	if flourish.playing and flourish.id == "cold_open":
 		_cold_open_ran = true
+		_card_held += int(_game.ctx.screen_busy.holds(flourish.SLOT))
 		for node in flourish.live_nodes():
 			if not node.is_visible_in_tree():
 				continue
@@ -114,6 +118,7 @@ func _run() -> void:
 	_t.check("the first thing said to a new player is Moss's hello", first.get("mood", "") == "exchange" and String(first.get("text", "")).begins_with("Moss: ")
 		and first.at < START_S, "first %s" % [first])
 	_t.check("the cold open runs without drawing its ticket", _cold_open_ran and _ticket_nodes == 0, "ran %s, frames with a ticket %d, words %s" % [_cold_open_ran, _ticket_nodes, _ticket_words])
+	_t.check("and without holding the screen's one card", _cold_open_ran and _card_held == 0, "%d frames" % _card_held)
 	_t.check("no third line in the first %d seconds" % START_S, early.size() <= 2, "%s" % [early])
 	_t.check("the pilot's first line is said after the hello and is not lost", not opening.is_empty() and _said.size() >= 2
 		and absf(float(_said[1].at) - float(opening.at)) < 0.5, "opening %s, said %s" % [opening, _said])
@@ -121,6 +126,7 @@ func _run() -> void:
 		and float(opening.at) - _hello_read_at >= MomentWatch.FIRST_RUN_REST - 0.5, "read at %.1f, opening at %.1f" % [_hello_read_at, float(opening.get("at", -1.0))])
 
 	_cold_open_ran = false
+	_card_held = 0
 	_ticket_words.clear()
 	await _start_run()
 	_clock = 0.0
@@ -128,6 +134,7 @@ func _run() -> void:
 		await _play_frame()
 	var words: Array = FlourishRows.pieces("cold_open", false)[0].text
 	_t.check("the next run has the ticket, with its words", _ticket_words.any(func(line): return line in words), "ran %s, words %s" % [_cold_open_ran, _ticket_words])
+	_t.check("and holds the card for it", _card_held > 0)
 
 	_game.bot_driven = true
 	var code: int = _t.verdict()

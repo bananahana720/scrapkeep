@@ -6,6 +6,7 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 const StrikeRig := preload("res://src/world/strike_rig.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Whine := preload("res://assets/audio/foley/zipline_whine.wav")
 
 const POP_M := 10.0
@@ -17,16 +18,34 @@ const ARC_S := 0.36
 const HUM_UNIT_M := 30.0
 const HUM_FAR_M := 170.0
 const HUM_PITCH := 0.5
+# The sound swells over its two seconds. A warning of one second starts where it can be heard already, and comes up
+# within its first share instead of with a click.
+const SWELLED_S := 0.7
+const COMES_UP := 0.12
 const LOST_DB := 10.0
 
 const HINGE := 0.95
 const RAM_M := 2.0
 const RAM_SPEED := 10.0
+# A fallen needle lies as a rail until a ball would run into it. Then the ball's weight presses it into the ground,
+# before they touch, and it stays there: nothing solid ever lies in the ball's way. This is how soon it is seen to come.
+const PRESS_LOOK_S := 0.2
+const PRESS_STEPS := 8
+const SHAFT_R := 0.44
+const CUP_R := 1.3
+const CUP_FROM_M := 20.0
+const REACH_M := SHAFT_R + Tuning.RADIUS + 0.1
+# At most this much of it stands out of the ground then.
+const FLUSH_M := 0.1
+# A ball this high over the needle's middle that rolls along it rides on it.
+const RIDES_UP_M := 0.85
+const RIDES_ALONG := 0.95
 # A ball thrown by a thrower the storm rests on counts as landed after this long on the ground.
 const LANDED_S := 0.1
 
 var _standing := {}
 var _falling: Array[Dictionary] = []
+var _lying: Array[Dictionary] = []
 var relay: Relay
 # The cups on the posts of a Warden who hops between them.
 var _posts: Relay.Rig
@@ -38,6 +57,8 @@ var _machines
 var _voice: AudioStreamPlayer3D
 # The post that waits for the bolt hums while the ball carries it.
 var _hum: AudioStreamPlayer3D
+# The warning on a waiting ball: the storm may hum at a mark of its own meanwhile.
+var _nears: AudioStreamPlayer3D
 var _contacts := {}
 var bite_from := 0.0
 var bite_left := 0.0
@@ -76,8 +97,23 @@ func setup(world, needles: Array, jars := [], rests_on := []) -> void:
 			var at := Vector3(xz[0], world.terrain.height(xz[0], xz[1]) + 2.0, xz[1])
 			_add_jar(world.ctx.destructibles, at)
 	if not AppShell.headless():
-		_voice = _loop_voice(18, 95)
-		_hum = _loop_voice(HUM_UNIT_M, HUM_FAR_M)
+		give_voices()
+
+
+func give_voices() -> void:
+	_voice = _loop_voice(18, 95)
+	_hum = _loop_voice(HUM_UNIT_M, HUM_FAR_M)
+	_nears = _loop_voice(18, 95)
+
+
+# What sounds just now, by the place it comes from: "mark", "post", "ball".
+func sounding() -> Array[String]:
+	var list: Array[String] = []
+	var voices := {"mark": _voice, "post": _hum, "ball": _nears}
+	for from: String in voices:
+		if voices[from] != null and voices[from].playing:
+			list.append(from)
+	return list
 
 
 # A Warden with a relay sits in the cup of his post from the moment the park stands.
@@ -212,6 +248,7 @@ func release() -> void:
 	if _voice != null:
 		_voice.stop()
 		_hum.stop()
+		_nears.stop()
 	set_physics_process(false)
 	visible = false
 
@@ -238,6 +275,7 @@ func _physics_process(delta: float) -> void:
 		for at in batch:
 			_burst(at)
 	_lower_rails(delta, ball)
+	_press_rails(delta, ball, ctx.player.planar_velocity())
 	if relay != null:
 		if carry.tick_fuse(delta):
 			_miss(ctx, ball)
@@ -253,7 +291,7 @@ func _physics_process(delta: float) -> void:
 		_miss(ctx, ball)
 		return
 	if _machines != null:
-		_machines.pass_on_rescue(ball)
+		_machines.pass_on_rescue(ball, ctx.player.state.velocity, delta)
 	if carry.rescue_due() and _machines != null:
 		var mouth: Vector3 = _machines.rescue_thrower(ball)
 		if mouth.is_finite():
@@ -296,20 +334,53 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 		if not rail.has("lies"):
 			rail["lies"] = {"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail", "from": a, "to": b, "width": 1.0, "floor": 14.0, "clear": false}
 			_world.ctx.events.rail_fell.emit(rail["lies"])
-		# Never insert a collision shape under the ball that just toppled it.
+		# The ball that toppled it rolls on beside it and does not count as one that comes.
 		if ball.distance_to(Geometry3D.get_closest_point_to_segment(ball, a, b)) < 2.5:
 			continue
-		var body := StaticBody3D.new()
-		var collider := CollisionShape3D.new()
-		var shape := CylinderShape3D.new()
-		shape.radius = 0.44
-		shape.height = a.distance_to(b)
-		collider.shape = shape
-		body.add_child(collider)
-		rail.rod.add_child(body)
-		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
 		rail["lies"]["clear"] = true
 		_falling.remove_at(i)
+		_lying.append(rail)
+
+
+func _press_rails(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	for i in range(_lying.size() - 1, -1, -1):
+		var rail := _lying[i]
+		if not rail.has("bed"):
+			if not _runs_into(ball, velocity, rail.from, rail.to):
+				continue
+			rail["bed"] = _bed(rail.from, rail.to)
+		var bed: Dictionary = rail["bed"]
+		if rail.rod.press(delta, bed["drop"], bed["along"]):
+			# The ride leads over the ground it lies in.
+			rail["lies"]["from"] = bed["from"]
+			rail["lies"]["to"] = bed["to"]
+			_lying.remove_at(i)
+
+
+static func _runs_into(ball: Vector3, velocity: Vector3, a: Vector3, b: Vector3) -> bool:
+	var along := (b - a).normalized()
+	for i in PRESS_STEPS + 1:
+		var there := ball + velocity * (PRESS_LOOK_S * i / PRESS_STEPS)
+		var off := there - Geometry3D.get_closest_point_to_segment(there, a, b)
+		if off.length() < REACH_M:
+			return off.y < RIDES_UP_M or absf(velocity.normalized().dot(along)) < RIDES_ALONG
+	return false
+
+
+# Where a needle that lay from `a` to `b` lies pressed in: straight, and nowhere more than FLUSH_M out of the ground.
+func _bed(a: Vector3, b: Vector3) -> Dictionary:
+	var length := a.distance_to(b)
+	var ground_a := Vector3(a.x, _world.terrain.height(a.x, a.z), a.z)
+	var ground_b := Vector3(b.x, _world.terrain.height(b.x, b.z), b.z)
+	var out := 0.0
+	for metre in floori(length) + 1:
+		var share := metre / length
+		var on := ground_a.lerp(ground_b, share)
+		var top := on.y + lerpf(0.0, SHAFT_R - CUP_R, share) + (CUP_R if metre >= CUP_FROM_M else SHAFT_R)
+		out = maxf(out, top - _world.terrain.height(on.x, on.z))
+	var foot := ground_a + Vector3.DOWN * (out - FLUSH_M)
+	var tip := ground_b + Vector3.DOWN * (out - FLUSH_M + CUP_R - SHAFT_R)
+	return {"drop": a.y - foot.y, "along": (tip - foot).normalized(), "from": ground_a, "to": ground_b}
 
 
 func _miss(ctx, ball: Vector3) -> void:
@@ -407,6 +478,25 @@ func _crack(at: Vector3) -> void:
 	_world.ctx.events.world_fact.emit("lightning_mark_landed", at)
 
 
+# Where the storm is about to strike. A ball that waits in a thrower carries the mark itself, so it is never out of view.
+func strikes_at(ball: Vector3) -> Vector3:
+	return ball if _warns_thrower() else carry.needle()
+
+
+# Whether the bolt at that mark can be taken now.
+func strikes_now() -> bool:
+	return carry.live() and not _warns_thrower()
+
+
+func _warns_thrower() -> bool:
+	return thrower_warning() >= 0.0
+
+
+# How much of the warning is still to run for a ball that waits in a thrower, from 1 to 0. Below 0 there is none.
+func thrower_warning() -> float:
+	return _machines.storm_warning() if is_physics_processing() and relay == null and _machines != null else -1.0
+
+
 func _sound(ball: Vector3) -> void:
 	if _voice == null:
 		return
@@ -419,12 +509,26 @@ func _sound(ball: Vector3) -> void:
 		_hum.pitch_scale = HUM_PITCH
 		if not _hum.playing:
 			_hum.play()
-	if not holding and not carry.needle().is_finite():
+	_sound_warning(ball)
+	var strikes: Vector3 = carry.needle()
+	if not holding and not strikes.is_finite():
 		_voice.stop()
 		return
 	var burn := 1.0 - carry.seconds_left() / Strike.FUSE_S
-	_voice.global_position = ball if holding else carry.needle() + Vector3.UP * 3.0
+	_voice.global_position = ball if holding else strikes + Vector3.UP * 3.0
 	_voice.pitch_scale = lerpf(0.75, 1.85, burn) if holding else (0.7 if carry.live() else 0.48)
 	_voice.volume_db = lerpf(-12, -5, burn) if holding else -3.0
 	if not _voice.playing:
 		_voice.play()
+
+
+func _sound_warning(ball: Vector3) -> void:
+	var left := thrower_warning()
+	if left < 0.0:
+		_nears.stop()
+		return
+	_nears.global_position = ball
+	_nears.pitch_scale = lerpf(1.3, 0.7, left)
+	_nears.volume_db = linear_to_db(clampf((1.0 - left) / COMES_UP, 0.01, 1.0))
+	if not _nears.playing:
+		_nears.play(SWELLED_S)

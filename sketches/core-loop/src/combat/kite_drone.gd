@@ -4,7 +4,6 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 
 const HOVER := 6.0
 const CLIMB := 4.0
@@ -44,7 +43,6 @@ const SLIPSTREAM_HOP := 4.5
 
 var dives := 0
 var batted := 0
-var air_rams := 0
 var swoops := 0
 var slipstream_rides := 0
 var slipstream_active := false
@@ -169,7 +167,7 @@ func _pose() -> void:
 		return
 	var tension := 0.0
 	if phase == Phase.WARN:
-		tension = clampf(_warn_progress(), 0.0, 1.0)
+		tension = windup_run()
 	elif phase == Phase.LIVE:
 		tension = 1.0
 	var motion := _creature_motion()
@@ -258,6 +256,15 @@ func _commit(to_ball: Vector3) -> Node3D:
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, landing, grown(MARK_RADIUS), MARK_REACH, Palette.HAZARD, true))
 
 
+# The mark fills until the dive lands, not until it starts.
+func _warn_progress() -> float:
+	return super() if _swoop else _t / (warn_seconds + DIVE)
+
+
+func _fitting_charge() -> float:
+	return windup_run() if phase == Phase.WARN else 0.0
+
+
 func _go_live() -> void:
 	if _swoop:
 		swoops += 1
@@ -296,11 +303,13 @@ func _live(delta: float) -> bool:
 			hit_player.emit(SWOOP_DAMAGE, _swoop_dir * 4.0 + Vector3.UP * 5.0)
 		return _t < SWOOP_LIVE
 	if _t < DIVE:
+		ring.set_progress((warn_seconds + _t) / (warn_seconds + DIVE))
 		_fly_to(_dive_from.lerp(_dive_goal(ring), _t / DIVE), delta)
 		return true
 	if not _landed:
 		_fly_to(_dive_goal(ring), delta)
 		_landed = true
+		ring.set_progress(1.0)
 		var ball := _real_ball()
 		if ring.contains(ball):
 			var dir := ball - global_position
@@ -499,7 +508,6 @@ func _watch_air_ram() -> void:
 		return
 	if terrain != null and global_position.y - terrain.height(global_position.x, global_position.z) < AIR_CLEAR:
 		return
-	air_rams += 1
 	last_damage_source = "air_ram"
 	if RosterHighdraft.grown(self) and riding == "gap":
 		var heading: Vector3 = player.planar_velocity()

@@ -4,12 +4,11 @@ const AimPose := preload("res://tools/support/aim_pose.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
@@ -117,15 +116,14 @@ func _run() -> void:
 	await _test_aerial_slam_buffers()
 	await _test_slam_plant_cancels()
 	await _test_ability_cast_buffers()
-	await _test_reticle_frame0_feedback()
 
 	_game.free()
 	quit(_t.verdict())
 
 
 func _test_constants() -> void:
-	_t.near("unified action buffer is 0.12 s", Tuning.ACTION_BUFFER_S, 0.12, 0.0001)
-	_t.near("slam transition buffer is 0.10 s", Tuning.SLAM_BUFFER_S, 0.10, 0.0001)
+	_t.near("unified action buffer is 0.12 s", FeelTuning.live().action_buffer_s, 0.12, 0.0001)
+	_t.near("slam transition buffer is 0.10 s", FeelTuning.live().slam_buffer_s, 0.10, 0.0001)
 
 
 func _test_burst_movement_buffers() -> void:
@@ -252,7 +250,7 @@ func _test_harpoon_buffers() -> void:
 	_player.kit.rewind_left = 0.06
 	_clear_counts()
 	_source.press = {"harpoon_pressed": true}
-	await _ticks(roundi((Tuning.EMPTY_THROW_S + 0.2) * Engine.physics_ticks_per_second))
+	await _ticks(roundi((FeelTuning.live().empty_throw_s + 0.2) * Engine.physics_ticks_per_second))
 	_t.check("expired harpoon buffer with no target preserves dry-fire feedback",
 		not _player.kit.hooked and _lines.has("dry_fire") and _fails.has(["harpoon", "no_aim"]),
 		"hooked %s, lines %s, fails %s" % [_player.kit.hooked, _lines, _fails])
@@ -498,20 +496,3 @@ func _test_ability_cast_buffers() -> void:
 	_t.check("ultimate_pressed at empty meter refuses uncharged immediately",
 		_fails == [["ultimate", "uncharged"]] and _ult_started == 0,
 		"fails %s, started %d" % [_fails, _ult_started])
-
-
-func _test_reticle_frame0_feedback() -> void:
-	var reticle := AimReticle.new()
-	root.add_child(reticle)
-	reticle.setup(_player, _game.camera.cam)
-	_t.near("reticle ack starts at zero", reticle.ack_fraction(), 0.0, 0.0001)
-	_game.events.grapple_fired.emit(_player.ball_position())
-	_t.near("grapple_fired triggers frame-0 reticle ack pulse", reticle.ack_fraction(), 1.0, 0.0001)
-	reticle.step(AimReticle.ACK_PULSE_S * 0.5)
-	_t.check("reticle ack decays smoothly mid-pulse", reticle.ack_fraction() > 0.3 and reticle.ack_fraction() < 0.7,
-		"frac %.3f" % reticle.ack_fraction())
-	reticle.step(AimReticle.ACK_PULSE_S)
-	_t.near("reticle ack returns cleanly to zero", reticle.ack_fraction(), 0.0, 0.0001)
-	_game.events.shot_fired.emit("arc_caster", Vector3.ZERO, Vector3.FORWARD)
-	_t.near("shot_fired triggers frame-0 reticle ack pulse", reticle.ack_fraction(), 1.0, 0.0001)
-	reticle.free()

@@ -7,7 +7,12 @@ const OFF := "off"
 const LIVE := RadioTakes.LIVE
 const AUTO := RadioTakes.AUTO
 const MIXTAPE := RadioTakes.MIXTAPE
-const AIRTIME := 150.0
+# The station changes at the first end of a song after this long: one of two minutes or more plays once, a shorter one
+# comes round whole.
+const AIRTIME := 110.0
+# How long before a song's last note the next one is chosen, so that it can start on that note's end. A picture that
+# hangs for less than this cannot carry the song past its end.
+const CHANGE_AHEAD := 1.0
 const MAX_MIXTAPES := 6
 const MAX_TRACKS := 20
 const MIXTAPE_NAMES := ["Night Shift", "Overtime", "Ballast", "Long Haul", "Spare Parts", "Last Call"]
@@ -20,6 +25,8 @@ var mixtape := 0
 var why := ""
 var _aired := 0.0
 var _last_on := LIVE
+# The station the player chose, and the one a save keeps: a found song that is on by itself only borrows the dial.
+var _chosen := LIVE
 var _premiere_from := ""
 var _cursor := {}
 
@@ -86,18 +93,20 @@ func rotation_of(id: String, context: Dictionary) -> Array:
 	return ids
 
 
+# context.song_left: seconds until the song on the air ends, INF while no end is known. Left out, the station changes on time alone.
 func tick(delta: float, context: Dictionary) -> bool:
 	if track == "" or station in [OFF, LIVE] or why != "on_air":
 		return false
 	_aired += delta
-	if _aired < AIRTIME:
+	var left := float(context.get("song_left", 0.0))
+	if left > CHANGE_AHEAD or _aired + left < AIRTIME:
 		return false
 	if _premiere_from != "":
 		if bool(context.get("boss", false)):
 			return false
 		var back := _premiere_from
 		_premiere_from = ""
-		tune(back)
+		_borrow(back)
 		return true
 	skip(context)
 	return true
@@ -134,10 +143,18 @@ func tune(id: String) -> void:
 	station = id
 	if id != OFF:
 		_last_on = id
+		_chosen = id
+
+
+# Tunes to a station the player did not choose.
+func _borrow(id: String) -> void:
+	var chosen := _chosen
+	tune(id)
+	_chosen = chosen
 
 
 func toggle_off() -> String:
-	tune(_last_on if station == OFF else OFF)
+	_borrow(_last_on if station == OFF else OFF)
 	return station
 
 
@@ -151,7 +168,7 @@ func premiere(id: String, context := {}) -> bool:
 	if station == OFF or home == "" or not home in dial() or bool(context.get("boss", false)):
 		return false
 	var back := station if _premiere_from == "" else _premiere_from
-	tune(home)
+	_borrow(home)
 	_premiere_from = back if back != home else ""
 	track = id
 	_aired = 0.0
@@ -215,7 +232,7 @@ func shuffle_mixtape(list: int, rng: RandomNumberGenerator) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"station": station, "last_on": _last_on, "mixtape": mixtape, "mixtapes": mixtapes.duplicate(true)}
+	return {"station": OFF if station == OFF else _chosen, "last_on": _chosen, "mixtape": mixtape, "mixtapes": mixtapes.duplicate(true)}
 
 
 func from_dict(saved: Dictionary) -> void:
@@ -239,3 +256,4 @@ func from_dict(saved: Dictionary) -> void:
 	_last_on = on if on is String and on in dial() and on != OFF else LIVE
 	var at = saved.get("station", LIVE)
 	station = at if at is String and at in dial() else LIVE
+	_chosen = station if station != OFF else _last_on

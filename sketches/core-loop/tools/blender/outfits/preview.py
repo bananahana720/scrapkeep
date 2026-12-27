@@ -7,6 +7,7 @@ in game, and a Replace_<name> node hides the rig's <name>. The pilot's glass dom
 import argparse
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -22,6 +23,10 @@ import rig_space
 from build_outfits import ITEMS, SKETCH
 
 ROOT = SKETCH.parents[1]
+
+
+def _base_name(name):
+    return re.sub(r"\.\d{3}$", "", name)
 
 
 def import_glb(path):
@@ -45,11 +50,12 @@ def wear(rig_glb, outfit_glb, pose=None):
     frames = rig_space.joint_frames(rig_glb)
     worn = import_glb(outfit_glb) if outfit_glb else []
     for o in worn:
-        if o.parent is None and o.name.split(".")[0] in frames:
-            o.matrix_world = frames[o.name.split(".")[0]]
-    hidden = {o.name.split(".")[0][len("Replace_"):] for o in worn if o.name.startswith("Replace_")}
+        key = _base_name(o.name)
+        if o.parent is None and key in frames:
+            o.matrix_world = frames[key]
+    hidden = {_base_name(o.name)[len("Replace_"):] for o in worn if o.name.startswith("Replace_")}
     for o in rig:
-        if o.name.split(".")[0] in hidden:
+        if _base_name(o.name) in hidden:
             o.hide_render = True
     if pose:
         pose(worn)

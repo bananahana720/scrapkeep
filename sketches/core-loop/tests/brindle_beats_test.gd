@@ -165,11 +165,16 @@ func _first_run() -> void:
 	player.advance(Rows.length("brindle_rout", false) + 0.01)
 	_t.check("25 the victory card waits while the new crew member signs on", not screens.visible, "")
 	_t.check("26 Tarn signs on after the rout", player.playing and player.id == "tarn_sign_on", player.id)
+	var tarn_full: Array = Rows.ROWS["tarn_sign_on"]["full"]
 	var tarn_short: Array = Rows.ROWS["tarn_sign_on"]["short"]
-	_t.check("26b one card says a pilot joined, from frame 0 of Tarn sign-on (full and short)", player.live_kinds() == ["card"]
-		and String(Rows.ROWS["tarn_sign_on"]["full"][0]["card"][1]).to_lower().contains("pilot")
-		and String(tarn_short[0]["card"][1]).to_lower().contains("pilot") and tarn_short.size() == 1,
-		"%s short=%s" % [player.live_kinds(), tarn_short])
+	var says_pilot := func(card: Array) -> bool: return card.any(func(line): return String(line).to_lower().contains("pilot"))
+	_t.check("26b one card names Tarn from frame 0 of the sign-on, the full card adds the trade, and neither card says pilot",
+		player.live_kinds() == ["card"] and tarn_full.size() == 1 and tarn_short.size() == 1
+		and tarn_full[0]["kind"] == "card" and tarn_short[0]["kind"] == "card"
+		and String(tarn_full[0]["card"][0]) == "TARN" and String(tarn_short[0]["card"][0]) == "TARN"
+		and (tarn_full[0]["card"] as Array).size() > 1 and not String(tarn_full[0]["card"][1]).strip_edges().is_empty()
+		and not says_pilot.call(tarn_full[0]["card"]) and not says_pilot.call(tarn_short[0]["card"]),
+		"%s full=%s short=%s" % [player.live_kinds(), tarn_full, tarn_short])
 	player.advance(Rows.length("tarn_sign_on", false) + 0.01)
 	var log: Array = _game.run.get_meta("flourishes", [])
 	var paid := 0.0

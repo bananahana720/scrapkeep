@@ -19,6 +19,9 @@ const WALK_HINTS := [{"cap": "key_w", "say": "W"}, {"cap": "key_a", "say": "A"},
 	{"cap": "key_k", "say": "K"}, {"say": "back to the menu"}]
 const STRIP_LIFT := 14
 const LEAVE_HINT := [{"cap": "key_k", "say": "K"}, {"say": "back to the menu"}]
+const WALK_HINTS_PAD := [{"cap": "pad_ls", "say": "L"}, {"say": "roll"}, {"say": "·"}, {"cap": "pad_a", "say": "A"}, {"say": "jump"}, {"say": "·"},
+	{"cap": "pad_rs", "say": "R"}, {"say": "look"}, {"say": "·"}, {"cap": "pad_start", "say": "Start"}, {"say": "back to the menu"}]
+const LEAVE_HINT_PAD := [{"cap": "pad_start", "say": "Start"}, {"say": "back to the menu"}]
 const PAINT := "Choose paint on each pilot's card after Launch."
 
 var back: Button
@@ -79,7 +82,7 @@ func _init() -> void:
 	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_S)
 	_walk_keys = CreditsHint.new()
 	_walk_keys.name = "WalkKeys"
-	_walk_keys.setup(WALK_HINTS)
+	_walk_keys.setup(WALK_HINTS, WALK_HINTS_PAD)
 	plate.add_child(_walk_keys)
 	var lifted := MarginContainer.new()
 	lifted.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -97,14 +100,18 @@ func practice_hint(line: String) -> void:
 	if line == _practice:
 		return
 	_practice = line
-	_walk_keys.setup(LEAVE_HINT if line == "" else [{"say": line}, {"say": "·"}] + LEAVE_HINT)
+	var told := [] if line == "" else [{"say": line}, {"say": "·"}]
+	_walk_keys.setup(told + LEAVE_HINT, told + LEAVE_HINT_PAD)
 	if line != "":
 		_walk_keys.custom_minimum_size.x = maxf(_walk_keys.custom_minimum_size.x, 440.0)
 
 
 func set_walk(on: bool) -> void:
 	if on and not walk:
-		_walk_keys.setup(LEAVE_HINT if walked else WALK_HINTS)
+		if walked:
+			_walk_keys.setup(LEAVE_HINT, LEAVE_HINT_PAD)
+		else:
+			_walk_keys.setup(WALK_HINTS, WALK_HINTS_PAD)
 		walked = true
 	walk = on
 	_strip.visible = on

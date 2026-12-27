@@ -61,6 +61,7 @@ func _frames(count: int) -> void:
 func _run() -> void:
 	_rows()
 	_named_once()
+	_pump_card()
 	_seeds()
 	_last_lines()
 	_budget()
@@ -156,6 +157,19 @@ func _rows() -> void:
 							loud.append(line)
 		_t.eq("05 %s lore lines are dry (no exclamation marks)" % id, loud, [])
 	_t.eq("06 world 1's rows are all present", WORLD_ONE.filter(func(id): return Rows.has(id)), WORLD_ONE)
+
+
+# The card before the pump tells what opens it in the first minute, and it is read in the 1.4 s it stands there.
+func _pump_card() -> void:
+	var said := []
+	for short in [false, true]:
+		for piece in Rows.pieces("flume_warden_reveal", short):
+			said.append(piece.get("card", []))
+	_t.check("07 the pump's card says the same at every meeting", said.size() == 2 and said[0] == said[1], str(said))
+	var lines := Rows.lines("flume_warden_reveal")
+	_t.eq("08 in seven words at most", lines.filter(func(line): return Rows.words(line) > 7), [])
+	_t.eq("09 and nothing of the flood, which comes only in the last round",
+		lines.filter(func(line): return String(line).to_lower().contains("flood") or String(line).to_lower().contains("water")), [])
 
 
 func _in_piece(piece: Dictionary, line: String) -> bool:
@@ -298,6 +312,8 @@ func _live(player) -> void:
 	# are about the ticket, so that time is behind them.
 	_game.ctx.profile.mark_seen(Rows.SEEN_PREFIX + "cold_open" + FlourishPlayer.NO_TICKET)
 	_game.ctx.terrain.map_for(1).goal_stops = [STOP]
+	# What a park shows before its Warden is park_lead_test's.
+	_game.world.park_lead.set_physics_process(false)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
@@ -311,11 +327,17 @@ func _live(player) -> void:
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	var lessons = _game.hud.first_steps
-	_t.check("the first turn belongs to Drive, with a full ticket still waiting",
-		lessons.drive_leads() and player.clock == 0.0 and not player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	_t.check("a park opens with the ticket: no driving lesson and no stage card",
+		not lessons.drive_leads() and not _game.hud.launch_card.visible and player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	while not lessons.retired("roll"):
+		lessons.profile.add_use("roll")
 	var gate = _game.ctx.screen_busy
+	player.stop_all()
+	_game.hud.launch_card.show_card("obj_beacon", "Stage", Color.WHITE)
+	await _frames(1)
+	player.play("cold_open")
+	await _frames(1)
 	_t.check("a hidden crew line leaves discovery chimes free", not gate.opening_line.call())
-	lessons.step(lessons.DRIVE_LEAD + 0.05)
 	await _frames(2)
 	_t.check("the crew line waits behind the stage card", gate.showing() == "hud:launch" and not player.live_nodes()[0].is_visible_in_tree(),
 		"holder '%s'" % gate.showing())
@@ -550,12 +572,15 @@ func _hooks(player) -> void:
 	_game.hud.clear_achievement_toasts()
 	events.boss_defeated.emit()
 	events.world_entered.emit(2)
-	# The shift log takes its turn behind the world card (screen_busy.gd): it starts when the card is gone.
+	# The win itself has said it (post_brindle_turns_test).
+	var stamped := false
 	var waited := 0.0
-	while player.id != "spillway_clear" and waited < 20.0:
+	while waited < 3.0:
 		await process_frame
 		waited += _game.get_process_delta_time()
-	_t.eq("76 world 2's entry after Brindle's defeat plays spillway_clear (after the world card)", player.id, "spillway_clear")
+		stamped = stamped or player.has("spillway_clear")
+	_t.check("76 a park entered after Brindle's defeat brings no word about the world before", not stamped)
+	player.play("spillway_clear")
 	events.stage_entered.emit(1, true)
 	_t.check("76b a retry ends the row", not player.playing, player.id)
 	player.play("cold_open")

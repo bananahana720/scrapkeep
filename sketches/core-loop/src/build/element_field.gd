@@ -35,8 +35,6 @@ const MAX_ZAPS := 12
 const ZAP_SECONDS := 0.12
 const ZAP_SPACING := 0.105
 const MAX_FUSIONS := 24
-const ZONE_MAX_TARGETS := 6
-const FUSION_MAX_TARGETS := 8
 const FUSION_HORDE_MAX_TARGETS := 3
 const SHARD_CONE_LENGTH := 7.0
 const SHARD_CONE_DEG := 28.0
@@ -587,10 +585,6 @@ func clear_dynamic_materials() -> void:
 func register_status_source(source_id: String, reader: Callable) -> void:
 	if source_id != "" and reader.is_valid():
 		_status_sources[source_id] = reader
-
-
-func unregister_status_source(source_id: String) -> void:
-	_status_sources.erase(source_id)
 
 
 func clear_providers() -> void:
@@ -1506,14 +1500,11 @@ func _draw_cone(cone: Dictionary) -> MeshInstance3D:
 	var length: float = cone["length"]
 	var half: float = cone["half_angle"]
 	_evict_puffs()
-	var node := MeshInstance3D.new()
-	node.name = "ShardCone"
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := _acquire_puff()
 	node.mesh = _cone_mesh(length, half)
 	if _cone_material == null:
 		_cone_material = _fx_material(CONE_SHADER)
 	node.material_override = _cone_material
-	add_child(node)
 	node.global_position = apex + Vector3.UP * 0.1
 	node.rotation.y = atan2(-dir.x, -dir.z)
 	_puffs.append({"node": node, "left": PUFF_SECONDS})
@@ -2048,6 +2039,9 @@ func step(delta: float) -> void:
 	_clock += delta
 	var horde_on := _horde_active()
 	var step_mod := int(Engine.get_physics_frames() % 3) if horde_on else 0
+	# A crowd steps the field every third tick, but a push on the ball counts for one tick only.
+	if horde_on:
+		_lift_ball()
 	if horde_on and step_mod == 0:
 		return
 	var env_dt := delta * 3.0 if horde_on else delta
@@ -2087,6 +2081,8 @@ func step(delta: float) -> void:
 					zone["node"].queue_free()
 			_zones.remove_at(i)
 		i -= 1
+	if not horde_on:
+		_lift_ball()
 	i = _steam_clouds.size() - 1
 	while i >= 0:
 		var cloud: Dictionary = _steam_clouds[i]
@@ -2097,22 +2093,26 @@ func step(delta: float) -> void:
 				vent.scale.y = 1.0 if MotionPrefs.reduced_motion else minf(1.0, vent.scale.y + 2.0 * env_dt)
 			if not MotionPrefs.reduced_motion:
 				vent.rotate_y(0.32 * env_dt)
-		if ctx != null and ctx.player != null:
-			var ball: Vector3 = ctx.player.ball_position()
-			var at: Vector3 = cloud["at"]
-			var r_cloud := float(cloud["radius"])
-			var dx_c := ball.x - at.x
-			var dz_c := ball.z - at.z
-			if dx_c * dx_c + dz_c * dz_c <= r_cloud * r_cloud \
-					and ball.y >= at.y - 1.0 and ball.y <= at.y + 8.0:
-				if ctx.player.has_method("add_external_accel"):
-					ctx.player.add_external_accel(Vector3.UP * float(cloud["updraft"]))
-				cloud["lifts"] = int(cloud.get("lifts", 0)) + 1
 		if cloud["left"] <= 0.0:
 			if is_instance_valid(cloud["node"]):
 				cloud["node"].queue_free()
 			_steam_clouds.remove_at(i)
 		i -= 1
+
+
+func _lift_ball() -> void:
+	if _steam_clouds.is_empty() or ctx == null or ctx.player == null:
+		return
+	var ball: Vector3 = ctx.player.ball_position()
+	for cloud in _steam_clouds:
+		var at: Vector3 = cloud["at"]
+		var radius := float(cloud["radius"])
+		var dx := ball.x - at.x
+		var dz := ball.z - at.z
+		if dx * dx + dz * dz <= radius * radius and ball.y >= at.y - 1.0 and ball.y <= at.y + 8.0:
+			if ctx.player.has_method("add_external_accel"):
+				ctx.player.add_external_accel(Vector3.UP * float(cloud["updraft"]))
+			cloud["lifts"] = int(cloud.get("lifts", 0)) + 1
 
 
 func _zap_zone(zone: Dictionary) -> void:
