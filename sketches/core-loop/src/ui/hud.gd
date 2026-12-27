@@ -2802,19 +2802,11 @@ func _step_ultimate(tint: Color) -> void:
 	var ult: Dictionary = AbilitySlots.ultimate_of(game)
 	var active: bool = ult["state"] == "active"
 	reticle.meter_active = active
-	reticle.meter = _set_piece_left(float(ult["fill"])) if active else 0.0
+	reticle.meter = float(ult["left"])
 	reticle.meter_color = AimReticle.meter_fill_color(tint)
 	ability_bar.set_piece = active
 	var combat = game.get("combat")
 	ability_bar.line_loaded = combat != null and combat.has_method("line_load") and not (combat.line_load() as Dictionary).is_empty()
-
-
-func _set_piece_left(fill: float) -> float:
-	var combat = game.get("combat")
-	var piece = combat.get("ultimate") if combat != null else null
-	if piece != null and piece is Object and piece.has_method("progress"):
-		return clampf(1.0 - float(piece.progress()), 0.0, 1.0)
-	return fill
 
 
 func _build_called_shot_cue() -> void:
