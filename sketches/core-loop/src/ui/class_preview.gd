@@ -31,6 +31,7 @@ const SHOW_FACE := 1.6
 const PULL_BACK := 0.65
 const NEAR_OFFSET := Vector3(0.46, 0.39, 1.83)
 const SHELL_PORTRAITS := {"remembered_cannon": Vector3(-1.65, 0.76, 3.45)}
+const PORTRAIT_WINDOW := 0.93
 const NEAR_LOOK := Vector3(0.0, 0.19, 0.0)
 const NEAR_FOV := 33.0
 # A card showing less width over height than this steps the close view back, so the pilot's face and paws stay in it.
@@ -187,6 +188,10 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 		_camera.transform = Transform3D(Basis(), Vector3(-0.58, 0.39, -1.50)).looking_at(Vector3(0.0, 0.15, 0.0))
 		return
 	if def != null and _has_shell(def.id):
+		if portrait:
+			# The view steps back until the whole ball is in it. No lane or target stands beside it.
+			_window_w = size_hint.x * PORTRAIT_WINDOW
+			_locked = true
 		_build_shell()
 		_finish_preview()
 

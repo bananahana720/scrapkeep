@@ -57,6 +57,7 @@ func _check_results() -> void:
 	for id in ["pylon_engineer", "remembered_cannon"]:
 		await _check_pose(id)
 	_check_worn()
+	await _check_whole_ball()
 	quit(_t.verdict())
 
 
@@ -84,6 +85,27 @@ func _check_worn() -> void:
 		choice.prepare_preview(ClassPreview)
 	_t.eq("the class card shows the worn shell", choice.preview.variant, "shell_cannon_choir")
 	choice.free()
+
+
+# The Cannon's results picture shows its ball: whole, and without the lane and targets of the card's demonstration.
+func _check_whole_ball() -> void:
+	var card := ResultsPilot.new(ClassDef.by_id("remembered_cannon"), false)
+	root.add_child(card)
+	for i in 5:
+		await process_frame
+	var preview: ClassPreview = card.preview
+	var camera: Camera3D = preview.find_children("*", "Camera3D", true, false).front()
+	var frame := Rect2(Vector2.ZERO, camera.get_viewport().get_visible_rect().size)
+	var outside := 0
+	for i in 24:
+		var side := camera.basis * (Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 24.0))
+		if not frame.has_point(camera.unproject_position(preview.ball.global_position + side)):
+			outside += 1
+	_t.eq("the results picture holds the whole ball", outside, 0)
+	var shown: Array = camera.get_viewport().get_children().filter(func(node):
+		return node is Node3D and node.visible and node != preview.ball and not node is Camera3D and not node is Light3D)
+	_t.check("no lane or target stands beside it", shown.is_empty(), str(shown))
+	card.free()
 
 
 func _check_pose(id: String) -> void:

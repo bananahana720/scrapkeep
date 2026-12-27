@@ -5,6 +5,8 @@ extends Control
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 
+const SIDE_FADE := preload("res://assets/shaders/ui_side_fade.gdshader")
+
 const WIDTH := 250.0
 const HEIGHT := 320.0
 const EDGE := 16.0
@@ -25,6 +27,11 @@ func _init(def: Resource, won: bool, profile = null) -> void:
 	offset_top = -HEIGHT - EDGE
 	offset_bottom = -EDGE
 	preview = ClassPreview.new(def, Vector2(WIDTH, HEIGHT), true)
+	if ClassPreview.SHELL_PORTRAITS.has(def.id):
+		# The guns on the ball are longer than the picture is wide.
+		var fade := ShaderMaterial.new()
+		fade.shader = SIDE_FADE
+		preview.material = fade
 	add_child(preview)
 	preview.wear(profile)
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
