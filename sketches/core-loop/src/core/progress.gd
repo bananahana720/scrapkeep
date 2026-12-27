@@ -115,11 +115,12 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 func backfill_rewards() -> int:
 	if _profile == null:
 		return 0
+	var active: Dictionary = _active_rows if not _active_rows.is_empty() else (Achievements.all_rows() if rows == Achievements.ROWS else rows)
 	var owed: Array = []
-	for id in rows:
+	for id in active:
 		if not _profile.earned(id):
 			continue
-		var reward: Dictionary = rows[id].get("reward", {})
+		var reward: Dictionary = active[id].get("reward", {})
 		for kind in reward:
 			if _paid_in_memory(id, String(kind), String(reward[kind])):
 				_grant_reward_now(id, String(kind), String(reward[kind]))

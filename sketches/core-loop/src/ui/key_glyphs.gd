@@ -487,8 +487,8 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
-	# A Warden that hangs on a held pull goes first: that chance is short.
-	if view.get("too_hot", false) and urgent == "" and pull.is_empty():
+	# Only a pull that is under way goes first: a Warden that merely offers one costs nothing, the shell does.
+	if view.get("too_hot", false) and urgent == "" and not pull.get("on", false):
 		_points[VENT] = _points["boost"]
 		candidates = [{"verb": VENT, "state": "", "word": VENT_WORD}]
 	if candidates.size() > 1:
@@ -1053,7 +1053,7 @@ func _physics_process(delta: float) -> void:
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
 		view["lunch"] = lunch.asks()
-	view["too_hot"] = game.player.redline.fuse_left() > 0.0 and not game.player.kit.hooked and not game.player.kit.mounted
+	view["too_hot"] = game.player.wants_vent()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 

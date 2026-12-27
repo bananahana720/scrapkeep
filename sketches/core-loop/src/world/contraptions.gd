@@ -87,7 +87,6 @@ class SluicePayDevice extends "res://src/world/device.gd":
 			and owner_contraptions.pay_sluice(valve_id)
 
 
-const GAUGE_REACH := 60.0
 const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
@@ -385,7 +384,6 @@ const WALL_BITE_UP_M := 3.2
 const KIT_MODEL_PATH := "res://assets/models/%s.glb"
 const MAST_MIN_H := 1.2
 const MAST_MAX_H := 55.0
-const GRAPPLE_POP_SPEED := 6.0
 
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
@@ -527,26 +525,12 @@ func unbuilt() -> bool:
 	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
 
 
-func building_sheen() -> bool:
-	return not _glaze_job.is_empty()
+func unbuilt_count() -> int:
+	return _unbuilt.size()
 
 
 func is_built() -> bool:
 	return _unbuilt.is_empty() and _glaze_job.is_empty()
-
-
-func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
-	var r2 := radius_m * radius_m
-	var remain: Array = []
-	for spec in _unbuilt:
-		if _spec_pos_xz(spec).distance_squared_to(spawn_xz) <= r2:
-			_build_spec(spec, false)
-		else:
-			remain.append(spec)
-	_unbuilt = remain
-	_setup_caches()
-	reset()
-	_activated = true
 
 
 func next_ready() -> bool:

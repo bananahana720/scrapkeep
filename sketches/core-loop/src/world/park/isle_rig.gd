@@ -62,7 +62,6 @@ var _rising := 0.0
 # Which side of the road the tip stands on: the one the ball does not roll to.
 var _side := 1.0
 var _shade: Decal
-var _stamp: Decal
 var _dust: CPUParticles3D
 # Dust and stones of the blow.
 var _litter := []
@@ -206,12 +205,11 @@ func has_road() -> bool:
 
 # Nothing is left of the fight before.
 func _put_back() -> void:
-	for node in [_shade, _stamp] + _litter:
+	for node in [_shade] + _litter:
 		if is_instance_valid(node):
 			node.queue_free()
 	_litter.clear()
 	_shade = null
-	_stamp = null
 	_take_road_away()
 	_release = -1.0
 	_start = -1.0
@@ -394,12 +392,6 @@ func _hold_up() -> void:
 	_shade.top_level = true
 	landmark.add_child(_shade)
 	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
-	_stamp = Decal.new()
-	_stamp.name = "StampShadow"
-	_stamp.texture_albedo = rim
-	_stamp.top_level = true
-	_stamp.visible = false
-	landmark.add_child(_stamp)
 	if tip != null:
 		tip.collision_layer = Augments.WORLD_MASK
 		# Once only: a second fight in the same park still finds it, and what is added twice is not gone when taken away
@@ -471,17 +463,7 @@ static func _keel_dust() -> CPUParticles3D:
 	return dust
 
 
-func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
-	_stamp.global_position = point
-	_stamp.visible = progress < 1.0
-	var span := radius * lerpf(4.0, 2.0, progress)
-	_stamp.size = Vector3(span, 16.0, span)
-	_stamp.modulate = Color(0.035, 0.045, 0.09, lerpf(0.12, 0.82, progress))
-
-
 func _let_go() -> void:
-	if is_instance_valid(_stamp):
-		_stamp.visible = false
 	if tether != null:
 		tether.visible = false
 	if tip != null:

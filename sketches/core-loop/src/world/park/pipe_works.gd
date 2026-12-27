@@ -109,7 +109,6 @@ class Flow:
 	var wet: Array[Vector4] = []
 
 
-
 var _flows: Array[Flow] = []
 ## How much of its swing round a bend the water has, 0 while the driver steers against it.
 var _swing := 1.0
@@ -251,13 +250,6 @@ func channel_under(ball: Vector3) -> String:
 		if _channels[id].place(ball) >= 0:
 			return id
 	return ""
-
-
-func kicker_intact(id: String) -> bool:
-	for k in _kickers:
-		if k.id == id:
-			return k.intact
-	return false
 
 
 func _ready() -> void:

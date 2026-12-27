@@ -307,7 +307,7 @@ func prepare_new_run() -> void:
 		return
 	for i in _roots.size():
 		if _roots[i] != null and _is_park[i] and i != stage - 1:
-			_free_stage(i)
+			free_stage(i + 1)
 	prepare(1)
 	_grounds[0].build_while_held()
 
@@ -413,6 +413,17 @@ func _on_park_built(i: int) -> void:
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
 	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1), maps[i].sky_below())
 	_perch_read_ahead(i)
+	# Whoever hears of a new park may count on all of it, the rock too.
+	if ground.is_ready():
+		_tell_built(i)
+	else:
+		# By then the park can be gone, or another one stand in its place.
+		ground.rock_hung.connect(func() -> void:
+			if _grounds[i] == ground:
+				_tell_built(i), CONNECT_ONE_SHOT)
+
+
+func _tell_built(i: int) -> void:
 	_show_render()
 	stage_built.emit(i + 1)
 
@@ -443,7 +454,8 @@ func _ensure(index: int) -> int:
 			for j in maps.size():
 				if _worlds[j] == _worlds[i] and _roots[j] == null and not _is_park[j]:
 					_build_stage(j)
-	elif _is_park[i] and not _grounds[i].is_ready():
+	# Whoever asks for a height needs the ground, not the rock on it. The park's own parts ask while the rock still comes.
+	elif _is_park[i] and not _grounds[i].stands():
 		if i == 0 and _threaded_first:
 			_threaded[i] = false
 		_grounds[i].finish()
@@ -456,8 +468,12 @@ func use(index: int) -> void:
 	var target := _index(index)
 	for i in _roots.size():
 		if _roots[i] != null and _is_park[i] and i != target and i != target + 1:
-			_free_stage(i)
-	stage = _ensure(target + 1) + 1
+			free_stage(i + 1)
+	_ensure(target + 1)
+	if _is_park[target]:
+		# Shown from now on, so its rock has to hang too.
+		_grounds[target].finish()
+	stage = target + 1
 	_arena = false
 	_stage_rev += 1
 	_safe = null
@@ -490,7 +506,9 @@ func _show_render() -> void:
 		_render[n].visible = not _arena and not _veiled and _render_owner[n] == stage - 1 and is_ready(stage)
 
 
-func _free_stage(i: int) -> void:
+# A park nobody plays goes. Whoever asks for it again gets a new one.
+func free_stage(index: int) -> void:
+	var i := _index(index)
 	if _sample_stage == i + 1:
 		_sample_stage = 0
 		_sample_grid = PackedFloat32Array()

@@ -257,14 +257,6 @@ static func row_width(line: String, size: int) -> float:
 	return UiFonts.bold().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
-static func sign_font() -> Font:
-	return UiFonts.bold()
-
-
-static func top_band_y(view_size: Vector2) -> float:
-	return ScreenRegions.rect("top", view_size).end.y
-
-
 func cap_width() -> float:
 	return Keycap.size_of(keycap, ICON).x + ICON_GAP + _hold_word_width() if keycap != "" else 0.0
 

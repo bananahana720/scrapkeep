@@ -46,6 +46,7 @@ const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const HurtMark := preload("res://src/ui/hurt_mark.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
+const MissSign := preload("res://src/ui/miss_sign.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
@@ -174,6 +175,7 @@ var rack_name: RackName
 var danger_mark
 var hurt_mark
 var way_picture
+var miss_sign
 var _strike_ring: StrikeRing
 var launch_card
 var _title_stage := 0
@@ -637,6 +639,12 @@ func setup(game_ref, menu_profile = null) -> void:
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
+	way_picture.knows = func(picture: String) -> bool: return profile != null and profile.uses("way:" + picture) > 0
+	way_picture.learned.connect(func(picture: String):
+		if profile != null and profile.uses("way:" + picture) == 0:
+			profile.add_use("way:" + picture))
+	miss_sign = MissSign.new()
+	add_child(miss_sign)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
 	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
@@ -860,7 +868,7 @@ func _cards_time() -> bool:
 # of edge_markers and the chain counter. The fixed instruments and the numbers of a hit are none.
 func moving_messages() -> Array[String]:
 	var up := {"stop ring": stop_ring.shown(), "danger": danger_mark.visible and danger_mark.rect().has_area(),
-		"hurt": hurt_mark.shown(), "needle": _strike_ring.visible, "weak spot": boss_spot.shown(), "way picture": way_picture.shown(),
+		"hurt": hurt_mark.shown(), "needle": _strike_ring.visible, "weak spot": boss_spot.shown(), "way picture": way_picture.shown(), "miss": miss_sign.shown(),
 		"message": toast_visible(), "place": launch_card.showing(), "unlock": _ach_panel.is_visible_in_tree(), "note": _lore_panel.is_visible_in_tree(),
 		"called shot": _called_shot_row != null and _called_shot_row.is_visible_in_tree(), "pickup": pickup_lines.showing(), "part": part_name.visible,
 		"rack": rack_name.rect().has_area(), "lesson": first_steps.is_visible_in_tree() and not first_steps.shown.is_empty(),
@@ -2187,6 +2195,7 @@ func keep_clear_rects() -> Array[Rect2]:
 	out.append(danger_mark.rect())
 	out.append(hurt_mark.rect())
 	out.append(way_picture.rect())
+	out.append(miss_sign.rect())
 	out.append(open_core_rect())
 	return out
 
@@ -2197,11 +2206,23 @@ func _step_way_picture(delta: float) -> void:
 	way_picture.step(delta, warden, game.camera.cam, ball_rect(), _beside_the_fight)
 	# The sign of its drum has to be there with it, or the picture says nothing about this machine.
 	edge_markers.point_out = way_picture.shown()
+	miss_sign.size = way_picture.size
+	var cam: Camera3D = game.camera.cam
+	var machine := WayPicture.machine_box(warden, cam) if warden != null and cam != null else Rect2()
+	miss_sign.step(delta, warden, machine.intersection(Rect2(Vector2.ZERO, way_picture.size)), ball_rect(), _beside_the_miss,
+		func(box: Rect2) -> bool: return way_picture.on_warning(box, cam))
+
+
+func _beside_the_miss() -> Array[Rect2]:
+	var out := _beside_the_fight()
+	out.append(way_picture.rect())
+	return out
 
 
 func _beside_the_fight() -> Array[Rect2]:
 	var out: Array[Rect2] = card_rects()
 	out.append_array(edge_markers.drawn_rects())
+	out.append_array(edge_markers.here_rooms())
 	out.append_array(_ball_readouts())
 	if boss_plate != null and boss_plate.is_visible_in_tree():
 		out.append(boss_plate.get_global_rect())
@@ -2520,6 +2541,16 @@ var _hud_last_pframe := -1
 var _hud_fast_accum := 0.0
 
 
+# In every picture: the red wedge runs up to the ball as the blow lands, and a held one jumps.
+func _step_danger(playing: bool) -> void:
+	danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
+	if playing:
+		danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
+	else:
+		danger_mark.aim(null, Vector3.ZERO, {})
+	danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
+
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
@@ -2546,6 +2577,7 @@ func _process(delta: float) -> void:
 	_step_ride()
 	if playing:
 		_step_bar(delta)
+	_step_danger(playing)
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
 	var step_dt := delta
@@ -2614,15 +2646,9 @@ func _process(delta: float) -> void:
 	elif not _quiet:
 		_hud_last_quiet = false
 	way_picture.visible = playing
+	miss_sign.visible = playing
 	if playing:
 		_step_way_picture(delta)
-	if hud_mid or not playing:
-		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
-		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
-		else:
-			danger_mark.aim(null, Vector3.ZERO, {})
-		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
@@ -2702,6 +2728,8 @@ func _process(delta: float) -> void:
 			signs.append_array(flourish.keep_clear_rects())
 		if way_picture.shown():
 			signs.append(way_picture.rect())
+		if miss_sign.shown():
+			signs.append(miss_sign.rect())
 		var crew = game.get_node_or_null("Workshop")
 		if crew != null:
 			signs.append_array(crew.bubble.card_rects())
@@ -2973,7 +3001,7 @@ func quiet(on: bool) -> void:
 	if banner != null:
 		banner.quiet(on)
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, pickup_lines, _corner_chip]:
+	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, miss_sign, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:

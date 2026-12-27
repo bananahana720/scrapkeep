@@ -145,4 +145,23 @@ func _run() -> void:
 	t.check("KD-5 slow ball", live and slow_tier == 0 and drone.batted == 0 and still_live and drone.dives == 1 and drone._landed,
 		"live %s, tier %d, batted %d, still live after the ram %s, landed %s" % [live, slow_tier, drone.batted, still_live, drone._landed])
 	drone.free()
+
+	# The mark, its sound and the red wedge end when the dive lands.
+	var usual := Engine.physics_ticks_per_second
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		game.player.reset_to(ball)
+		drone = _spawn(HOVER, 0.0)
+		await _until(drone, drone.Phase.WARN)
+		var clock := {"tick": 0, "full": [], "hurt": []}
+		drone.telegraph().went_live.connect(func(): clock.full.append(clock.tick))
+		drone.hit_player.connect(func(_damage, _shove): clock.hurt.append(clock.tick))
+		while drone.phase != drone.Phase.ROAM and clock.tick < 4 * hz:
+			clock.tick += 1
+			game.player.reset_to(ball)
+			await physics_frame
+		t.check("KD-6 the warning lasts until the dive hurts, %d Hz" % hz, clock.full.size() == 1 and clock.full == clock.hurt,
+			"full at tick %s, hurt at tick %s" % [clock.full, clock.hurt])
+		drone.free()
+	Engine.physics_ticks_per_second = usual
 	quit(t.verdict())

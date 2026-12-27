@@ -276,6 +276,9 @@ static func _too_hot(t, glyphs, profile) -> void:
 	hot["pull"] = {"on": true, "at": Vector3.ZERO, "word": KeyGlyphs.PULL_WORD}
 	glyphs.step(DT, hot)
 	t.eq("a held pull goes first", glyphs.shown_prompts(), [KeyGlyphs.PULL])
+	hot["pull"]["on"] = false
+	glyphs.step(DT, hot)
+	t.eq("a pull that is only offered does not hide it", glyphs.shown_prompts(), [KeyGlyphs.VENT])
 	hot["pull"] = {}
 	hot["too_hot"] = false
 	glyphs.step(DT, hot)

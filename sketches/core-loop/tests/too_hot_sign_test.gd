@@ -1,4 +1,4 @@
-# smoke: solo timeout=240s
+# smoke: solo timeout=240s fixed-fps=90 (every wait is counted in physics frames)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -76,6 +76,10 @@ func _burn(hz: int, place: Vector2, up: float, acts: bool) -> void:
 		elif not acts:
 			player.set_velocity_now(Vector3.FORWARD * SPEED)
 		await physics_frame
+		# Cold, by the key or by going off: nothing more can come of this one.
+		if red.value < Redline.MAX:
+			break
+	await _frames(hz * 0.2)
 	_source.hold = {}
 	t.eq(say + "the shell went off", _own, 0 if acts else 1)
 	t.eq(say + "the sign is gone", _shown(), false)

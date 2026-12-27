@@ -218,10 +218,6 @@ static func _near(spot, at: Vector2, to: Vector2, metres: float) -> bool:
 	return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, at, to)) <= metres
 
 
-func combat_quiet() -> float:
-	return _combat_quiet
-
-
 func calm_for(hold: float) -> bool:
 	if is_inside_tree() and get_tree().paused:
 		return false

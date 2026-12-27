@@ -888,11 +888,6 @@ static func _at(edge: Dictionary, c: float, a: float) -> Vector2:
 	return n * c + t * a
 
 
-static func _tangent(edge: Dictionary) -> Vector2:
-	var yaw: float = edge["yaw"]
-	return Vector2(cos(yaw), -sin(yaw))
-
-
 static func _seat(ground: Callable, edge: Dictionary, c: float, a: float, half: float) -> Vector2:
 	var low := INF
 	var high := -INF

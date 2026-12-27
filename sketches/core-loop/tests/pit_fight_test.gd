@@ -154,6 +154,7 @@ func _initialize() -> void:
 			_lens()
 		if _plays("ore"):
 			_ore_marks()
+			_ore_beside_the_way()
 			_ore_damage()
 		if _plays("retry"):
 			await _retry_fall()
@@ -883,6 +884,33 @@ func _ore_marks() -> void:
 				t.check("the next ore of the first phase lands where the ball is going",
 					ore.falls.any(func(fall): return fall.ring.contains(aim)), "%.0f m/s" % speed)
 				ore.clear()
+
+
+# A slam that opens the Warden also shakes the next ore loose. None of it may be marked on the ball's way to him.
+func _ore_beside_the_way() -> void:
+	var middle: Vector3 = pit.rig.global_position
+	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM]:
+		var on_the_way := []
+		var marks := 0
+		for out: Vector3 in pit.rig.bearings:
+			# On the skip, over its lip, and past him on the far side; rolling at him, across, and away.
+			for from: Vector3 in [out * 38.0, out * 30.0 + out.cross(Vector3.UP) * 6.0, -out * 16.0]:
+				var ball := _stood(middle + from)
+				for run: Vector3 in [Vector3.ZERO, -out * 12.0, -out * 30.0, out.cross(Vector3.UP) * 14.0]:
+					player.reset_to(ball, run)
+					var ore := _ore_for(phase)
+					warden.open_guard(4.0)
+					ore.step(Ore.GAP[phase], true, phase)
+					marks += ore.falls.size()
+					for i in 21:
+						var at := _stood(ball.lerp(middle, i / 20.0))
+						if ore.falls.any(func(fall): return fall.ring.contains(at)):
+							on_the_way.append("%s at %s, mark %s" % [(ball - middle).round(), run.round(), (ore.falls[0].at - middle).round()])
+							break
+					ore.clear()
+					_fresh()
+		t.eq("no ore is marked on the way to the open Warden, phase %d" % phase, on_the_way, [])
+		t.check("ore still falls beside that way, phase %d" % phase, marks > 0, "%d marks" % marks)
 
 
 # Drive the real ore ring through the Warden's damage signal, including the shared hit gap.

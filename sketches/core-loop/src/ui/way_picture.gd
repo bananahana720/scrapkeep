@@ -1,17 +1,22 @@
 extends Control
 
-# How a Warden is broken, as one picture without a word, for a player who has not found out: after a
-# while without a broken piece it stands beside the fight for a moment, and comes again now and then.
-# Two broken pieces say the player knows. The picture belongs to the head a Warden names for itself.
+# How a Warden is broken, as one picture without a word. To a player who has never broken two pieces of it, it comes
+# as the fight begins and stands longer. To one who has, only after a while without a broken piece. It stands beside
+# the fight for a moment, and comes again now and then. Two broken pieces say the player knows. The picture belongs to the head a Warden names for itself.
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
+signal learned(picture: String)
+
 const META := "head"
 const PICTURES := {
 	"dam": preload("res://assets/ui/signs/ways/dam_wave.svg"),
 }
+# Whoever does not know it yet gets it once the machine has its picture to itself, and long enough to read it.
+const NEW_FIRST_S := 0.6
+const NEW_SHOWN_S := 5.0
 const FIRST_S := 15.0
 # A broken piece shows that the player is finding out alone.
 const AFTER_PIECE_S := 40.0
@@ -25,7 +30,7 @@ const RETRY_S := 0.4
 const KNOWN_AT := 2
 const FADE_S := 0.2
 const RISE := 14.0
-const PICTURE := Vector2(264.0, 132.0)
+const PICTURE := Vector2(360.0, 120.0)
 const PAD := 14.0
 # Where its middle may stand, as shares of the screen, the best place first.
 const PLACES: Array[Vector2] = [Vector2(0.77, 0.4), Vector2(0.23, 0.4), Vector2(0.84, 0.6), Vector2(0.84, 0.24), Vector2(0.16, 0.24), Vector2(0.8, 0.76)]
@@ -35,6 +40,10 @@ const ROOM_KEPT := 8.0
 const MACHINE_M := 7.0
 const ROUND := 20
 
+# Whether this player has broken two pieces of the machine with that picture before.
+var knows := Callable()
+var _new := false
+var _stands := SHOWN_S
 var _warden: Node3D
 var _pieces := 0
 var _wait := FIRST_S
@@ -49,7 +58,7 @@ func _init() -> void:
 
 
 func shown() -> bool:
-	return _age < SHOWN_S
+	return _age < _stands
 
 
 func rect() -> Rect2:
@@ -62,7 +71,8 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 	if warden != _warden:
 		_warden = warden
 		_pieces = 0
-		_wait = FIRST_S
+		_new = warden != null and knows.is_valid() and not knows.call(_picture())
+		_wait = NEW_FIRST_S if _new else FIRST_S
 		_leave()
 	if warden == null or cam == null or not PICTURES.has(_picture()):
 		return
@@ -71,25 +81,30 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		_pieces = broken
 		_wait = AFTER_PIECE_S
 		_leave()
+		if _pieces == KNOWN_AT:
+			learned.emit(_picture())
 	if _pieces >= KNOWN_AT:
 		return
 	if shown():
 		_age += delta
 		if not shown():
 			_wait = AGAIN_S
+			_new = false
 		elif not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call()):
+			_new = _new and _age < READ_S
 			_wait = AGAIN_S if _age >= READ_S else RETRY_S
 			_leave()
 		queue_redraw()
 		return
 	_wait -= delta
-	if _wait > 0.0 or (_wait > -MOMENT_S and not _its_moment()):
+	if _wait > 0.0 or (not _new and _wait > -MOMENT_S and not _its_moment()):
 		return
 	var others: Array[Rect2] = taken.call()
 	for place in PLACES:
 		var box := Rect2(place * size - PICTURE * 0.5, PICTURE).grow(PAD)
 		if _free(box.grow(ROOM), cam, ball, others):
 			_at = box
+			_stands = NEW_SHOWN_S if _new else SHOWN_S
 			_age = 0.0
 			queue_redraw()
 			return
@@ -108,21 +123,35 @@ func _its_moment() -> bool:
 
 
 func _leave() -> void:
-	_age = SHOWN_S
+	_age = _stands
 	queue_redraw()
 
 
 func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> bool:
 	if box.intersects(ball) or box.intersects(_machine(cam)) or taken.any(func(thing: Rect2) -> bool: return thing.has_area() and box.intersects(thing)):
 		return false
-	for node in get_tree().get_nodes_in_group(Threat.GROUP):
-		if node.has_method("descriptor") and _covers(box, _outline(node.descriptor()), cam):
-			return false
-	return true
+	return not on_warning(box, cam)
+
+
+# Whether a place in the picture lies on ground that is marked red now.
+func on_warning(box: Rect2, cam: Camera3D) -> bool:
+	return get_tree().get_nodes_in_group(Threat.GROUP).any(func(node: Node) -> bool:
+		return node.has_method("descriptor") and _covers(box, _outline(node.descriptor()), cam))
 
 
 func _machine(cam: Camera3D) -> Rect2:
-	var at: Vector3 = _warden.family_point_at()
+	return machine_box(_warden, cam)
+
+
+# Where a Warden stands in the picture, empty when it is behind the camera.
+static func machine_box(warden: Node3D, cam: Camera3D) -> Rect2:
+	var driver = warden.get("mount_driver")
+	var at := warden.global_position
+	if driver != null and driver.has_method("drawn_at"):
+		at = driver.drawn_at(warden)
+	# A chaser that stands in for a Warden has no point of its own to strike.
+	elif warden.has_method("family_point_at"):
+		at = warden.family_point_at()
 	if cam.is_position_behind(at):
 		return Rect2()
 	var middle := cam.unproject_position(at)
@@ -165,7 +194,7 @@ static func _covers(box: Rect2, ground: PackedVector3Array, cam: Camera3D) -> bo
 func _draw() -> void:
 	if not shown() or _warden == null:
 		return
-	var there := smoothstep(0.0, FADE_S, _age) * (1.0 - smoothstep(SHOWN_S - FADE_S, SHOWN_S, _age))
+	var there := smoothstep(0.0, FADE_S, _age) * (1.0 - smoothstep(_stands - FADE_S, _stands, _age))
 	var rise := 0.0 if UiTokens.reduced_motion else (1.0 - smoothstep(0.0, FADE_S, _age)) * RISE
 	var box := Rect2(_at.position + Vector2(0.0, rise), _at.size)
 	UiDraw.steel_plate(self, box, there)

@@ -12,6 +12,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Redline := preload("res://src/combat/redline.gd")
 const SecondLunch := preload("res://src/core/second_lunch.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -405,5 +406,21 @@ func _sign_up(ctx, combat) -> void:
 			_key_down(pad, false)
 			await _tick(pocket, hz, 0.1)
 			_t.check("sign up, %s: health fills during the press, both stay" % who, run.has_consumable() and not SecondLunch.eaten(run))
+			run.hp = run.max_hp * 0.28
+			run.extra.erase(SecondLunch.KEY)
+			run.since_damage = 0.0
+			ctx.player.reset_to(ctx.player.shown_position() + Vector3.UP * 20.0, Vector3.FORWARD * 33.0)
+			ctx.player.redline.set_mode(Redline.ON)
+			ctx.player.redline.add_heat(Redline.MAX)
+			await _tick(pocket, hz, 0.1)
+			var hot: bool = ctx.player.wants_vent() and not pocket.lunch.asks()
+			_key_down(pad, true)
+			await _tick(pocket, hz, 0.1)
+			_key_down(pad, false)
+			await _tick(pocket, hz, 0.1)
+			_t.check("too hot, %s: the lunch neither asks nor is eaten by a short press" % who, hot and not SecondLunch.eaten(run))
+			ctx.player.redline.clear()
+			await _tick(pocket, hz, 0.1)
+			_t.check("cooled, %s: it asks again" % who, pocket.lunch.asks())
 	pocket.clear()
 	combat.process_mode = Node.PROCESS_MODE_INHERIT

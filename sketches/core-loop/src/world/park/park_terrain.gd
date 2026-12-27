@@ -2,6 +2,8 @@ extends Node3D
 
 
 signal built
+# The rock hangs. It can be earlier than `built` or later.
+signal rock_hung
 
 static var draw_regions := true
 # The whole ground is one body. Where two bodies meet on level ground, a fast ball also hits the hidden edge of the next
@@ -104,7 +106,6 @@ var heights_picture: Texture2D
 var heights := PackedFloat32Array()
 var berm_rows: Dictionary = PylonBite.BERM_ROWS
 var bite_masked := 0
-var _bite_mask := PackedByteArray()
 var holes := PackedByteArray()
 var under := PackedFloat32Array()
 var terrain3d: Node3D
@@ -411,8 +412,13 @@ static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
 	return {"regions": built, "bite_masked": state.bite_masked}
 
 
+# The ground itself can be stood on and asked for its height. The rock on it may still be coming.
+func stands() -> bool:
+	return phase == Phase.READY
+
+
 func is_ready() -> bool:
-	return phase == Phase.READY and (_skin == null or _skin.is_ready())
+	return stands() and (_skin == null or _skin.is_ready())
 
 
 static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
@@ -876,6 +882,7 @@ func build_while_held() -> void:
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
 	_skin = CliffSkin.new()
 	add_child(_skin)
+	_skin.hung.connect(rock_hung.emit)
 	_skin.start(map_id, threaded)
 	return _skin
 
@@ -913,6 +920,8 @@ func _align_on_cut() -> void:
 
 
 func stop_build() -> void:
+	if _skin != null:
+		_skin.set_process(false)
 	if is_instance_valid(terrain3d) and terrain3d.visibility_changed.is_connected(_show_surface):
 		terrain3d.visibility_changed.disconnect(_show_surface)
 	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):

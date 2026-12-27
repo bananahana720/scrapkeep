@@ -189,6 +189,7 @@ func profile(r: float) -> float:
 
 
 # The lane is wide at its mouth and hollow from its foot on, a trough at its top, so a ball that drifts is carried back to the middle.
+# A skip is hollow at the crest and flat at its lip: from the shaft a ball rolls onto it over the whole width.
 static func half_width(r: float) -> float:
 	return lerpf(HALF_WIDTH, MOUTH, smoothstep(FLARE_FROM, FOOT, r))
 
@@ -198,7 +199,7 @@ static func half_width(r: float) -> float:
 func lane_height(r: float, off: float) -> float:
 	var half := half_width(r)
 	var u := minf(1.0, absf(off) / half)
-	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r))
+	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r)) * clampf((r - LIP) / (CREST - LIP), 0.0, 1.0)
 	return profile(r) + rim * u * u - maxf(0.0, absf(off) - half) / BANK
 
 
