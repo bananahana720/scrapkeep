@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 # PLANT --plant-tall -> [no puff rises over the ball's top by more than a metre]: the cloud lies 2 m higher
+# PLANT --plant-dry -> [in standing water it is all splash]: nobody knows of the water
 # PLANT --plant-stuck -> [soon it is gone]: its clock stands still
 extends SceneTree
 
@@ -12,6 +13,9 @@ const T := preload("res://tests/support/t.gd")
 # The Dam's return wall (park_dam.json) leaves a low puff along its foot when it drops. The puff waits unseen while the
 # wall stands, never comes when the wall was gone before the player looked, and is no curtain: a ball is 2.1 m high.
 
+const DamGround := preload("res://src/presentation/dam_ground.gd")
+const Count := preload("res://src/combat/dam_count.gd")
+const Vent := preload("res://src/combat/dam_vent.gd")
 const PARK := "res://src/world/park/park_dam.json"
 const WALL := "return_wall"
 const GROUND_Y := -0.5
@@ -20,6 +24,26 @@ const GONE_S := 1.5
 ## The wall is about 50 m long, and no gap in its dust is wider than this.
 const LONG_M := 40.0
 const GAP_M := 1.5
+
+class Floor extends RefCounted:
+	func height(_x: float, _z: float) -> float:
+		return GROUND_Y
+
+
+## The Warden's yard, as its water asks for it. The wall stands in the middle of it.
+class Winch extends RefCounted:
+	var terrain := Floor.new()
+	var home := Vector3(-15.0, 0.0, 640.0)
+	var fleet: Object = null
+
+
+class Driver extends RefCounted:
+	var count := Count.new()
+	var vent := Vent.new()
+
+	func in_backwash() -> bool:
+		return false
+
 
 var _t := T.new("sink_dust_test")
 var _row: Dictionary
@@ -36,6 +60,7 @@ func _run() -> void:
 	_low()
 	await _drops()
 	await _was_gone()
+	await _splashes()
 	quit(_t.verdict())
 
 
@@ -85,6 +110,32 @@ func _drops() -> void:
 	works.free()
 
 
+# From the second drum on the whole yard is under water, before that only a lane for a moment.
+func _splashes() -> void:
+	for phase: int in [1, 2]:
+		var winch := Winch.new()
+		var driver := Driver.new()
+		driver.count.phase = phase
+		var water := DamGround.new()
+		root.add_child(water)
+		water.position = Vector3(winch.home.x, 0.0, winch.home.z)
+		water.build(winch, StandardMaterial3D.new(), StandardMaterial3D.new())
+		water.pose(winch, driver, Vector3(0.0, 0.0, -46.0), 0.01)
+		if T.plant_active("--plant-dry"):
+			water.remove_from_group(DamGround.GROUP)
+		var works := _works()
+		var dust: SinkDust = _cloud(works).get_parent()
+		var all := dust.puffs()
+		works.sink([WALL], true)
+		if phase == 1:
+			_t.eq("on dry ground it is all dust", dust.puffs(), Vector2i(all.x, 0))
+		else:
+			_t.eq("in standing water it is all splash", dust.puffs(), Vector2i(0, all.y))
+		works.free()
+		water.free()
+		await _frames(1)
+
+
 func _was_gone() -> void:
 	var works := _works()
 	works.sink([WALL], false)
@@ -102,8 +153,10 @@ func _low() -> void:
 	var place := Node3D.new()
 	root.add_child(place)
 	dust.build_along(place, foot, 1)
+	var splash := BlastDust.new()
+	splash.build_splash_along(place, foot, 1)
 	place.free()
-	var top := dust.top_y() - GROUND_Y
+	var top := maxf(dust.top_y(), splash.top_y()) - GROUND_Y
 	_t.check("no puff rises over the ball's top by more than a metre", top <= LOW_M, "%.1f m" % top)
 
 

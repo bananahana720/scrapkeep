@@ -1,28 +1,49 @@
 extends Node3D
 ## The dust a wall leaves when it drops into the ground: low puffs along the line where it stood, rolling off to both
-## sides. It is planned and drawn, unseen, while the wall still stands, so nothing is made in the moment it drops.
+## sides, and a white splash where water stands. Both are planned and drawn, unseen, while the wall still stands, so
+## nothing is made in the moment it drops.
 
 const BlastDust := preload("res://src/world/blast_dust.gd")
+const DamGround := preload("res://src/presentation/dam_ground.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 
 const STEP_M := 1.1
 const LOOK_M := 0.7
 
 var _dust := BlastDust.new()
+var _splash := BlastDust.new()
 var _clock := 0.0
 
 
 ## Waits for `works` to take `row` away.
 func wait(works: Node3D, row: Dictionary, ground: Callable) -> void:
-	_dust.build_along(self, foot(row, ground), hash(row["id"]))
+	var line := foot(row, ground)
+	_dust.build_along(self, line, hash(row["id"]))
+	_splash.build_splash_along(self, line, hash(row["id"]))
 	set_process(false)
 	works.sank.connect(func(id: String, seen: bool) -> void:
 		if id != row["id"]:
 			return
 		if seen:
+			var wet: Array[bool] = []
+			var dry: Array[bool] = []
+			for at in line:
+				wet.append(_wet(at))
+				dry.append(not wet[-1])
+			_dust.keep(dry)
+			_splash.keep(wet)
 			set_process(true)
 		else:
 			queue_free())
+
+
+func _wet(at: Vector3) -> bool:
+	return get_tree().get_nodes_in_group(DamGround.GROUP).any(func(water: DamGround) -> bool: return water.wet_at(at))
+
+
+## How many puffs of dust and how many of the splash are left to draw.
+func puffs() -> Vector2i:
+	return Vector2i(_dust.count(), _splash.count())
 
 
 ## Where the ridden face of `row` comes out of the ground, from one end to the other, a point every STEP_M or closer.
@@ -64,5 +85,6 @@ static func _on_ground(at: Vector3, ground: Callable) -> Vector3:
 func _process(delta: float) -> void:
 	_clock += delta
 	_dust.pose(_clock)
+	_splash.pose(_clock)
 	if _clock >= _dust.ends_at():
 		queue_free()

@@ -97,10 +97,15 @@ static func yard(area: Rect2, drape: Callable) -> ArrayMesh:
 		var at := Vector3(area.position.x + x * area.size.x, 0.0, z)
 		var here: Vector3 = drape.call(at)
 		var next: Vector3 = drape.call(at + Vector3.FORWARD)
-		# The lanes of the side gates lie higher than the middle one.
-		var level := maxf(drape.call(Vector3(0.0, 0.0, z)).y, drape.call(Vector3(-Count.PITCH, 0.0, z)).y)
 		return [here, (next - here).normalized(), Vector2(down * area.size.y, at.x),
-			Vector2(YARD_DEEP_M - maxf(0.0, here.y - level - MOUND_M) - _off_outlet(at.x, down * area.size.y), (0.5 - absf(x - 0.5)) * area.size.x)])
+			Vector2(deep_m(area, drape, at.x, z), (0.5 - absf(x - 0.5)) * area.size.x)])
+
+
+# How deep the water stands at a place of the yard. Below zero the ground is dry.
+static func deep_m(area: Rect2, drape: Callable, x: float, z: float) -> float:
+	# The lanes of the side gates lie higher than the middle one.
+	var level := maxf(drape.call(Vector3(0.0, 0.0, z)).y, drape.call(Vector3(-Count.PITCH, 0.0, z)).y)
+	return YARD_DEEP_M - maxf(0.0, drape.call(Vector3(x, 0.0, z)).y - level - MOUND_M) - _off_outlet(x, area.end.y - z)
 
 
 # What the bed lacks in depth up in the outlet: it starts thin, and beside the opening there is none.
@@ -187,19 +192,24 @@ static func sink(water: ShaderMaterial, u: float) -> void:
 	water.set_shader_parameter("upright", lerpf(1.0, -0.15, smoothstep(0.0, 1.0, u)))
 
 
+# Whether the whole yard is under water, and not only the lane the gate pours on.
+static func stands(count: Count, back: bool) -> bool:
+	return count.phase > 1 or back
+
+
 # The yard's water, from the gates on. `starts_z` is where its bed begins. Says whether there is any.
 static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, starts_z: float, back: bool) -> bool:
-	var stands := count.phase > 1 or back
+	var full := stands(count, back)
 	var out := starts_z - foot.z
 	var past := front_m(now.ran) - Count.RUN
 	var running := now.dry < YARD_DRIES_S
 	# Over standing water the wave runs on until it has left the yard.
-	water.set_shader_parameter("wave", out + past + (6.0 * maxf(0.0, now.ran - Count.COUNT) if stands else 0.0) if now.dry < INF else -9e2)
-	water.set_shader_parameter("front", 1e4 if stands else out + past)
+	water.set_shader_parameter("wave", out + past + (6.0 * maxf(0.0, now.ran - Count.COUNT) if full else 0.0) if now.dry < INF else -9e2)
+	water.set_shader_parameter("front", 1e4 if full else out + past)
 	water.set_shader_parameter("hurts", hurts(count) if running else 0.0)
-	water.set_shader_parameter("tail", -1e4 if stands else (out + YARD_M) * now.dry / YARD_DRIES_S - 5.0)
+	water.set_shader_parameter("tail", -1e4 if full else (out + YARD_M) * now.dry / YARD_DRIES_S - 5.0)
 	# Where the sheet comes down on it, and along its sides, it boils.
 	water.set_shader_parameter("beside_m", 42.0 if count.jammed else Count.SPAN if count.phase > 1 else 12.0)
 	water.set_shader_parameter("lands", Vector3(out + 1.0, foot.x, 13.0) if count.live() else Vector3(-1e4, 0.0, 1.0))
-	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, 12.0, 0.12, out))
-	return stands or running
+	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if full else Vector4(foot.x, 12.0, 0.12, out))
+	return full or running

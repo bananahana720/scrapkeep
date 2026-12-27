@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_m
 // Powder smoke and rock dust of a blast, all puffs in one draw. Each puff flies, grows and thins out as a
 // function of `clock` alone, so nothing is moved from outside and the same clock is the same cloud.
 //   MODEL_MATRIX[0] speed at the start, [1] radius at the start and at the end, then how fast it rises
+//   MODEL_MATRIX[2] the height of the water it stands on, and 1 if there is any
 //   INSTANCE_CUSTOM  when it starts, how long it lives, its own number, how thick it is
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 
@@ -18,6 +19,7 @@ varying flat float seed;
 varying flat float thick;
 varying flat float radius;
 varying flat float there;
+varying flat vec2 water;
 varying vec3 puff_view;
 
 float dust_noise(vec2 p) {
@@ -32,6 +34,7 @@ void vertex() {
 	age = gone / INSTANCE_CUSTOM.y;
 	seed = INSTANCE_CUSTOM.z;
 	thick = INSTANCE_CUSTOM.w;
+	water = MODEL_MATRIX[2].xy;
 	float t = max(gone, 0.0);
 	vec3 middle = MODEL_MATRIX[3].xyz + MODEL_MATRIX[0].xyz * (1.0 - exp(-drag * t)) / drag;
 	middle.y += MODEL_MATRIX[1].z * t;
@@ -61,6 +64,9 @@ void fragment() {
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_texture, SCREEN_UV).r, 1.0);
 	float behind = puff_view.z - hit.z / hit.w;
 	float soft = smoothstep(0.0, radius * 0.7, behind);
+	// Water is no part of the depth behind, so a puff thins out towards it by its height and is not cut off by it.
+	float over = (INV_VIEW_MATRIX * vec4(puff_view, 1.0)).y - water.x;
+	soft *= mix(1.0, smoothstep(0.0, radius * 0.6, over), water.y);
 	// The ball and the pilot stay clear.
 	float clear = horde_coverage(puff_view, horde_ball_view);
 	ALBEDO = seen;

@@ -15,6 +15,9 @@ const JET := Color(0.66, 0.6, 0.54)
 const SMOKE := Color(0.5, 0.44, 0.38)
 const LOW_TINT := Color(0.6, 0.54, 0.47)
 const GRIT := Color(0.2, 0.16, 0.13)
+const SPRAY := Color(0.7, 0.79, 0.77)
+## Water that stands on the ground lies about this high.
+const WATER_M := 0.2
 const LATTICE := 64
 ## Puffs, and as many bits of grit, to each step of a line, and how long the puffs last.
 const LOW := 4
@@ -24,6 +27,8 @@ var _view: MultiMeshInstance3D
 var _paint: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 var _puffs: Array[Dictionary] = []
+## The point of the line each puff belongs to.
+var _of := PackedInt32Array()
 
 
 ## `place` and `size` are the block's (x across, y above its top, z forward). `cuts` holds shots, shot_gap_s
@@ -55,18 +60,48 @@ func build(parent: Node3D, place: Transform3D, size: Vector3, waits: PackedFloat
 
 ## A low puff to both sides of `line` on the ground, gone after LOW_S.
 func build_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
+	_along(parent, line, key, func(at: Vector3, out: Vector3) -> void:
+		_puff(at + Vector3(_some(0.4), 0.2, _some(0.4)), out * _rng.randf_range(1.0, 5.0), Vector3(0.6, _rng.randf_range(1.1, 1.9), 0.3),
+			_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, LOW_TINT)
+		_puff(at + Vector3(_some(0.5), 0.1, _some(0.5)), out * _rng.randf_range(2.0, 7.0), Vector3(0.05, _rng.randf_range(0.08, 0.16), _rng.randf_range(1.5, 5.0)),
+			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.45), 1.0, GRIT))
+
+
+## The same where water stands on the ground: a white splash with drops, that thins out towards the water.
+func build_splash_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
+	_along(parent, line, key, func(at: Vector3, out: Vector3) -> void:
+		var top := at.y + WATER_M
+		_puff(at + Vector3(_some(0.4), 0.5, _some(0.4)), out * _rng.randf_range(0.5, 3.0), Vector3(0.5, _rng.randf_range(0.8, 1.3), 0.5),
+			_rng.randf() * 0.08, _rng.randf_range(0.5, 0.85), 0.75, SPRAY, top)
+		_puff(at + Vector3(_some(0.5), 0.4, _some(0.5)), out * _rng.randf_range(1.0, 5.0), Vector3(0.05, _rng.randf_range(0.08, 0.15), _rng.randf_range(2.0, 4.5)),
+			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.4), 1.0, SPRAY, top))
+
+
+func _along(parent: Node3D, line: PackedVector3Array, key: int, throw: Callable) -> void:
 	_rng.seed = key
 	var box := AABB(line[0], Vector3.ZERO)
 	for i in line.size():
 		box = box.expand(line[i])
-		var way := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).cross(Vector3.UP).normalized()
+		var out := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).cross(Vector3.UP).normalized()
 		for k in LOW:
-			var side := 1.0 if k % 2 == 0 else -1.0
-			_puff(line[i] + Vector3(_some(0.4), 0.2, _some(0.4)), way * side * _rng.randf_range(1.0, 5.0), Vector3(0.6, _rng.randf_range(1.1, 1.9), 0.3),
-				_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, LOW_TINT)
-			_puff(line[i] + Vector3(_some(0.5), 0.1, _some(0.5)), way * side * _rng.randf_range(2.0, 7.0), Vector3(0.05, _rng.randf_range(0.08, 0.16), _rng.randf_range(1.5, 5.0)),
-				_rng.randf() * 0.05, _rng.randf_range(0.25, 0.45), 1.0, GRIT)
+			throw.call(line[i], out if k % 2 == 0 else -out)
+		_of.resize(_puffs.size())
+		for k in range(i * 2 * LOW, _of.size()):
+			_of[k] = i
 	_draw(parent, Transform3D.IDENTITY, box.grow(6.0))
+
+
+## Of a cloud along a line, only the puffs of those points stay that `kept` has at their place.
+func keep(kept: Array[bool]) -> void:
+	for i in _puffs.size():
+		if not kept[_of[i]]:
+			_puffs[i].thick = 0.0
+			_view.multimesh.set_instance_custom_data(i, Color(_puffs[i].start, _puffs[i].life, _puffs[i].seed, 0.0))
+
+
+## How many puffs are drawn at all.
+func count() -> int:
+	return _puffs.filter(func(puff: Dictionary) -> bool: return puff.thick > 0.0).size()
 
 
 func pose(t: float) -> void:
@@ -88,9 +123,9 @@ func _some(most: float) -> float:
 	return _rng.randf_range(-most, most)
 
 
-func _puff(at: Vector3, fly: Vector3, grow: Vector3, start: float, life: float, thick: float, tint: Color) -> void:
+func _puff(at: Vector3, fly: Vector3, grow: Vector3, start: float, life: float, thick: float, tint: Color, water_y := NAN) -> void:
 	_puffs.append({"at": at, "fly": fly, "grow": grow, "start": start, "life": life, "thick": thick,
-		"tint": tint.srgb_to_linear() * _rng.randf_range(0.8, 1.2), "seed": _rng.randf()})
+		"tint": tint.srgb_to_linear() * _rng.randf_range(0.8, 1.2), "seed": _rng.randf(), "water": Vector3.ZERO if is_nan(water_y) else Vector3(water_y, 1.0, 0.0)})
 
 
 func _lattice() -> ImageTexture:
@@ -116,7 +151,7 @@ func _draw(parent: Node3D, place: Transform3D, seen_in: AABB) -> void:
 	multi.instance_count = _puffs.size()
 	for i in _puffs.size():
 		var puff := _puffs[i]
-		multi.set_instance_transform(i, Transform3D(Basis(place.basis * puff.fly, puff.grow, Vector3.ZERO), place * puff.at))
+		multi.set_instance_transform(i, Transform3D(Basis(place.basis * puff.fly, puff.grow, puff.water), place * puff.at))
 		multi.set_instance_color(i, puff.tint)
 		multi.set_instance_custom_data(i, Color(puff.start, puff.life, puff.seed, puff.thick))
 	_view = MultiMeshInstance3D.new()
