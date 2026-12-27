@@ -65,6 +65,7 @@ func run(t) -> void:
 	_icons_and_ball_verbs(t, glyphs)
 	_let_go(t, glyphs, profile, game)
 	_second_lunch(t, glyphs, profile, game)
+	_too_hot(t, glyphs, profile)
 
 	glyphs.free()
 	game.events.free()
@@ -237,6 +238,18 @@ static func _words(t, glyphs, profile, game) -> void:
 		profile.add_use("interact")
 	t.eq("E still reads MOUNT after its prompt first retires", glyphs.word_for("interact", "", Bindings.ball_state("", false, false, false)), "MOUNT")
 	t.eq("and Space keeps its own count", glyphs.word_for("jump", "", Bindings.ball_state("", false, false, false)), "JUMP")
+
+
+# The last seconds before the shell goes off: its key alone, and only then.
+static func _too_hot(t, glyphs, profile) -> void:
+	_fresh(glyphs, profile)
+	var hot := _view(["harpoon", "jump"])
+	hot["too_hot"] = true
+	glyphs.step(DT, hot)
+	t.eq("a shell about to go off asks for the brake alone", [glyphs.shown_prompts(), KeyGlyphs.glyph_of(KeyGlyphs.VENT)], [[KeyGlyphs.VENT], KeyGlyphs.glyph_of("haul")])
+	hot["too_hot"] = false
+	glyphs.step(DT, hot)
+	t.check("cooled, it goes", not KeyGlyphs.VENT in glyphs.shown_prompts() and not glyphs.shown_prompts().is_empty(), str(glyphs.shown_prompts()))
 
 
 # Low health is the one moment its key goes before every other, and it goes when the tin is empty.
