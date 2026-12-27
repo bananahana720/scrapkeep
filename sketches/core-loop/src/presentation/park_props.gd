@@ -111,6 +111,14 @@ var _low := false
 var _next := {}
 var _next_meshes: Array = []
 var _next_reads: Array = []
+var next_file_checks := 0
+var _next_checked_stage := -1
+var _next_checked_map := ""
+var _next_checked_low := false
+var _next_checked_root_id := 0
+var _next_checked_path := ""
+var _next_checked_overridden := false
+var _next_checked_exists := false
 
 
 class Context:
@@ -1700,6 +1708,7 @@ func _exit_tree() -> void:
 		_next = {}
 	_next_meshes = []
 	_next_reads = []
+	_clear_next_probe()
 
 
 func _free_views() -> void:
@@ -1724,16 +1733,21 @@ func _free_views() -> void:
 	instances = []
 	_built_for = []
 	map_id = ""
+	_clear_next_probe()
 
 
 func _build_stage() -> void:
 	_pending = false
 	var stage: int = ctx.terrain.stage
 	var map = ctx.terrain.map_for(stage)
-	if not ParkSites.is_park(map) or not FileAccess.file_exists(file_path(String(map.park.get("map", "")))):
+	if not ParkSites.is_park(map):
 		_free_views()
 		return
-	var id := String(map.park["map"])
+	var id := String(map.park.get("map", ""))
+	var path := file_path(id)
+	if not FileAccess.file_exists(path):
+		_free_views()
+		return
 	var low: bool = Preset.current == LOW_PRESET
 	var key := _key(stage)
 	visible = true
@@ -1743,12 +1757,13 @@ func _build_stage() -> void:
 	map_id = id
 	_built_for = key
 	_low = low
-	if not _next.is_empty() and _next.key == key:
+	if not _next.is_empty() and _next.key == key and String(_next.get("path", "")) == path:
 		_task = _next.task
 		_out = _next.out
 		_next = {}
 		_next_meshes = []
 		_next_reads = []
+		_clear_next_probe()
 		return
 	var out := {}
 	_out = out
@@ -1795,24 +1810,145 @@ func _key(stage: int) -> Array:
 	return [stage, String(ctx.terrain.map_for(stage).park["map"]), Preset.current == LOW_PRESET, ctx.terrain.geometry_root(stage).get_instance_id()]
 
 
+func _clear_next_probe() -> void:
+	_next_checked_stage = -1
+	_next_checked_map = ""
+	_next_checked_low = false
+	_next_checked_root_id = 0
+	_next_checked_path = ""
+	_next_checked_overridden = false
+	_next_checked_exists = false
+
+
+func _clear_next_queues() -> void:
+	if not _next_meshes.is_empty():
+		_next_meshes.clear()
+	if not _next_reads.is_empty():
+		_next_reads.clear()
+
+
+func _reap_stale_next() -> void:
+	if not _next.is_empty() and WorkerThreadPool.is_task_completed(_next.task):
+		WorkerThreadPool.wait_for_task_completion(_next.task)
+		_next = {}
+
+
+func _matches_key(key: Array, stage: int, id: String, low: bool, root_id: int) -> bool:
+	return key.size() == 4 and key[0] == stage and key[1] == id and key[2] == low and key[3] == root_id
+
+
+func _next_matches(stage: int, id: String, low: bool, root_id: int, path: String) -> bool:
+	return not _next.is_empty() and _matches_key(_next.key, stage, id, low, root_id) and String(_next.get("path", "")) == path
+
+
+func _probe_next_file(next: int, id: String, low: bool, root_id: int) -> bool:
+	var overridden: bool = not file_overrides.is_empty() and file_overrides.has(id)
+	if (
+		_next_checked_stage == next
+		and _next_checked_map == id
+		and _next_checked_low == low
+		and _next_checked_root_id == root_id
+		and _next_checked_overridden == overridden
+		and (not overridden or _next_checked_path == String(file_overrides[id]))
+	):
+		return _next_checked_exists
+	var path: String = String(file_overrides[id]) if overridden else FILE_DIR + id + ".json"
+	var exists: bool = FileAccess.file_exists(path)
+	next_file_checks += 1
+	_next_checked_stage = next
+	_next_checked_map = id
+	_next_checked_low = low
+	_next_checked_root_id = root_id
+	_next_checked_path = path
+	_next_checked_overridden = overridden
+	_next_checked_exists = exists
+	return exists
+
+
 func _next_key() -> Array:
 	var terrain = ctx.terrain
 	if not "maps" in terrain:
+		_clear_next_probe()
 		return []
 	var next: int = terrain.stage + 1
 	if next > terrain.maps.size() or not terrain.is_ready(next):
+		_clear_next_probe()
 		return []
 	var map = terrain.map_for(next)
-	if not ParkSites.is_park(map) or not FileAccess.file_exists(file_path(String(map.park.get("map", "")))):
+	if not ParkSites.is_park(map):
+		_clear_next_probe()
 		return []
-	return _key(next)
+	var id := String(map.park.get("map", ""))
+	var low: bool = Preset.current == LOW_PRESET
+	var geom_root: Object = terrain.geometry_root(next)
+	var root_id: int = geom_root.get_instance_id() if geom_root != null else 0
+	if not _probe_next_file(next, id, low, root_id):
+		return []
+	return [next, id, low, root_id]
+
+
+func _clear_next_if_stale() -> void:
+	if _next_checked_stage >= 0:
+		_clear_next_probe()
+	if not _next_meshes.is_empty() or not _next_reads.is_empty():
+		_clear_next_queues()
+	if not _next.is_empty():
+		_reap_stale_next()
 
 
 func _prepare_next() -> void:
-	var key := _next_key()
-	if _next.is_empty() or _next.key != key:
-		_next_meshes = []
-		_next_reads = []
+	var terrain = ctx.terrain
+	if not "maps" in terrain:
+		_clear_next_if_stale()
+		return
+	var next: int = terrain.stage + 1
+	if next > terrain.maps.size() or not terrain.is_ready(next):
+		_clear_next_if_stale()
+		return
+	var map = terrain.map_for(next)
+	if not ParkSites.is_park(map):
+		_clear_next_if_stale()
+		return
+	var id: String = map.park.get("map", "")
+	var low: bool = Preset.current == LOW_PRESET
+	var geom_root: Object = terrain.geometry_root(next)
+	var root_id: int = geom_root.get_instance_id() if geom_root != null else 0
+	var overridden: bool = not file_overrides.is_empty() and file_overrides.has(id)
+	var same_probe: bool = (
+		_next_checked_stage == next
+		and _next_checked_map == id
+		and _next_checked_low == low
+		and _next_checked_root_id == root_id
+		and _next_checked_overridden == overridden
+		and (not overridden or _next_checked_path == String(file_overrides[id]))
+	)
+	if same_probe:
+		if not _next_checked_exists:
+			if _next.is_empty() and _next_meshes.is_empty() and _next_reads.is_empty():
+				return
+			_clear_next_queues()
+			_reap_stale_next()
+			return
+		if (
+			_next_meshes.is_empty()
+			and _next_reads.is_empty()
+			and not _next.is_empty()
+			and _next.listed
+			and _next.key[0] == next
+			and _next.key[1] == id
+			and _next.key[2] == low
+			and _next.key[3] == root_id
+			and _next.path == _next_checked_path
+		):
+			return
+	elif not _probe_next_file(next, id, low, root_id):
+		_clear_next_queues()
+		_reap_stale_next()
+		return
+	var path := _next_checked_path
+	var matches_next := _next_matches(next, id, low, root_id, path)
+	if not matches_next:
+		_clear_next_queues()
 	if not _next_meshes.is_empty():
 		var started := Time.get_ticks_usec()
 		_mesh(_next_meshes.pop_front())
@@ -1824,27 +1960,24 @@ func _prepare_next() -> void:
 		last_steps.append("pre-read %.1f" % ((Time.get_ticks_usec() - started) / 1000.0))
 		return
 	if not _next.is_empty():
-		if _next.key != key:
-			if WorkerThreadPool.is_task_completed(_next.task):
-				WorkerThreadPool.wait_for_task_completion(_next.task)
-				_next = {}
-		elif not _next.listed and WorkerThreadPool.is_task_completed(_next.task):
-			_next.listed = true
-			var planned: Dictionary = _next.out
-			if not planned.is_empty() and planned["errors"].is_empty():
-				_next_meshes = _uncached(planned["paths"])
-				_next_reads = far_paths(planned["list"], planned["kit"])
+		if not matches_next:
+			_reap_stale_next()
+			if not _next.is_empty():
+				return
+		else:
+			if not _next.listed and WorkerThreadPool.is_task_completed(_next.task):
+				_next.listed = true
+				var planned: Dictionary = _next.out
+				if not planned.is_empty() and planned["errors"].is_empty():
+					_next_meshes = _uncached(planned["paths"])
+					_next_reads = far_paths(planned["list"], planned["kit"])
+			return
+	if _matches_key(_built_for, next, id, low, root_id):
 		return
-	if key.is_empty() or key == _built_for:
-		return
-	var stage: int = key[0]
-	var id: String = key[1]
-	var low: bool = key[2]
-	var map = ctx.terrain.map_for(stage)
-	var ground: Callable = ctx.terrain.ground_callable(stage)
+	var ground: Callable = terrain.ground_callable(next)
 	var out := {}
-	_next = {"key": key, "out": out, "listed": false,
-		"task": WorkerThreadPool.add_task(_prepare_task.bind(id, map, ground, stage, low, out), false, "park props next plan")}
+	_next = {"key": [next, id, low, root_id], "path": path, "out": out, "listed": false,
+		"task": WorkerThreadPool.add_task(_prepare_task.bind(id, map, ground, next, low, out), false, "park props next plan")}
 
 
 func next_read(stage: int) -> bool:

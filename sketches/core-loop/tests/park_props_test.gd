@@ -68,6 +68,7 @@ func _run() -> void:
 	_check_scan(file, kit, world)
 	_check_synthetic(file, kit, world)
 	_check_prepare(file, kit, world, list)
+	await _check_next_prepare_cache(world)
 	await _check_game()
 	quit(_t.verdict())
 
@@ -1388,5 +1389,180 @@ func _check_game() -> void:
 	await physics_frame
 	await physics_frame
 	_t.check("No static keeps a map, mesh, shape or material once the Game is freed: ParkProps' mesh cache is empty", ParkProps._meshes.is_empty() and ParkProps._cache_owner == "", str(ParkProps._meshes.size()))
+	ParkProps.file_overrides.clear()
+	ParkProps.release_shared()
+
+
+class _NextProbeEvents:
+	extends RefCounted
+	signal stage_entered(stage: int, retry: bool)
+	signal stage_content_cleared(reason: String)
+
+
+class _NextProbeTerrain:
+	extends RefCounted
+	var stage := 1
+	var maps: Array = []
+	var grounds: Array = []
+	var ready: Array[bool] = []
+	var roots: Array[Node3D] = []
+
+	func is_ready(index: int) -> bool:
+		return index >= 1 and index <= ready.size() and ready[index - 1]
+
+	func map_for(index: int):
+		return maps[index - 1]
+
+	func ground_callable(index: int) -> Callable:
+		return grounds[index - 1]
+
+	func geometry_root(index: int) -> Node3D:
+		return roots[index - 1]
+
+
+class _NextProbeCtx:
+	extends RefCounted
+	var events: _NextProbeEvents
+	var terrain: _NextProbeTerrain
+	var player = null
+	var dev := false
+
+
+func _wait_next_prepared(props: Node, stage: int) -> bool:
+	for _i in 600:
+		props._process(0.0)
+		if props.next_read(stage):
+			return true
+		await process_frame
+	return props.next_read(stage)
+
+
+func _check_next_prepare_cache(world: Dictionary) -> void:
+	var prev_preset := Preset.current
+	Preset.current = "high"
+	ParkProps.file_overrides.clear()
+	ParkProps.file_overrides[FIXTURE_MAP] = FIXTURE_FILE
+	ParkProps.release_shared()
+
+	var events := _NextProbeEvents.new()
+	var terrain := _NextProbeTerrain.new()
+	var r1 := Node3D.new()
+	var r2 := Node3D.new()
+	var r3 := Node3D.new()
+	root.add_child(r1)
+	root.add_child(r2)
+	root.add_child(r3)
+	terrain.maps = [world["map"], world["map"], world["map"]]
+	terrain.grounds = [world["ground"], world["ground"], world["ground"]]
+	terrain.ready = [true, false, true]
+	terrain.roots = [r1, r2, r3]
+
+	var ctx := _NextProbeCtx.new()
+	ctx.events = events
+	ctx.terrain = terrain
+
+	var props := ParkProps.new()
+	root.add_child(props)
+	props.setup(ctx)
+	props.finish()
+
+	# Next stage not ready yet: repeated ticks perform zero file_exists checks.
+	for _i in 20:
+		props._process(0.0)
+	_t.check("next-stage cache: unready next stage runs zero file checks and prepares nothing",
+		props.next_file_checks == 0 and not props.next_read(2),
+		"checks=%d ready=%s" % [props.next_file_checks, str(props.next_read(2))])
+
+	# terrain.is_ready(next) flipping false -> true triggers exactly one file check and prepares stage 2.
+	terrain.ready[1] = true
+	var s2_ready := await _wait_next_prepared(props, 2)
+	_t.check("next-stage cache: is_ready(next) false -> true prepares stage 2 with one file check",
+		s2_ready and props.next_file_checks == 1,
+		"ready=%s checks=%d" % [str(s2_ready), props.next_file_checks])
+
+	# Steady state (existing file): 600 consecutive frames perform zero additional file_exists checks.
+	for _i in 600:
+		props._process(0.0)
+	_t.check("next-stage cache: 600 unchanged frames hit the fast path with zero extra file checks",
+		props.next_file_checks == 1 and props.next_read(2),
+		"checks=%d ready=%s" % [props.next_file_checks, str(props.next_read(2))])
+
+	# file_overrides changing to a missing file invalidates the prepared plan and caches the negative lookup.
+	ParkProps.file_overrides[FIXTURE_MAP] = "res://tests/fixtures/park_props/no_such_file.json"
+	for _i in 600:
+		props._process(0.0)
+	_t.check("next-stage cache: missing file_overrides invalidates and checks once across 600 frames",
+		not props.next_read(2) and props.next_file_checks == 2,
+		"ready=%s checks=%d" % [str(props.next_read(2)), props.next_file_checks])
+
+	# file_overrides switching back to a valid file immediately invalidates the negative cache and prepares again.
+	ParkProps.file_overrides[FIXTURE_MAP] = FIXTURE_FILE
+	var restored := await _wait_next_prepared(props, 2)
+	_t.check("next-stage cache: restoring file_overrides invalidates negative cache and prepares stage 2",
+		restored and props.next_file_checks == 3,
+		"ready=%s checks=%d" % [str(restored), props.next_file_checks])
+
+	# Toggling LOW_PRESET mid-stage invalidates the fast path and re-prepares stage 2 for low preset.
+	var checks_before_low: int = props.next_file_checks
+	Preset.current = ParkProps.LOW_PRESET
+	props._process(0.0)
+	var low_invalidated := not props.next_read(2)
+	var low_ready := await _wait_next_prepared(props, 2)
+	for _i in 60:
+		props._process(0.0)
+	_t.check("next-stage cache: toggling LOW_PRESET invalidates once and re-prepares stage 2",
+		low_invalidated and low_ready and props.next_file_checks == checks_before_low + 1,
+		"inv=%s ready=%s checks=%d/%d" % [str(low_invalidated), str(low_ready), props.next_file_checks, checks_before_low + 1])
+
+	# Entering stage 2 adopts the low-preset plan (views built, no litter).
+	terrain.stage = 2
+	events.stage_entered.emit(2, false)
+	props.finish()
+	_t.check("next-stage cache: adopted LOW_PRESET next plan drops litter",
+		props.views.size() > 0 and props.get_node_or_null("Litter") == null,
+		"views=%d litter=%s" % [props.views.size(), str(props.get_node_or_null("Litter") != null)])
+
+	# Return to stage 1 on high preset and prepare stage 2 before testing root rebuild and stage advance.
+	Preset.current = "high"
+	terrain.stage = 1
+	events.stage_entered.emit(1, false)
+	props.finish()
+	await process_frame
+	var back_s2 := await _wait_next_prepared(props, 2)
+	_t.check("next-stage cache: stage 2 re-prepares on high preset", back_s2)
+
+	# Rebuilding terrain.geometry_root(next) changes root_id and invalidates the cached next plan.
+	var checks_before_root: int = props.next_file_checks
+	var r2_rebuilt := Node3D.new()
+	root.add_child(r2_rebuilt)
+	terrain.roots[1] = r2_rebuilt
+	r2.free()
+	props._process(0.0)
+	var root_invalidated := not props.next_read(2)
+	var root_ready := await _wait_next_prepared(props, 2)
+	for _i in 60:
+		props._process(0.0)
+	_t.check("next-stage cache: geometry_root rebuild invalidates once and re-prepares stage 2",
+		root_invalidated and root_ready and props.next_file_checks == checks_before_root + 1,
+		"inv=%s ready=%s checks=%d/%d" % [str(root_invalidated), str(root_ready), props.next_file_checks, checks_before_root + 1])
+
+	# Advancing terrain.stage shifts next from 2 to 3, invalidating stage 2 and preparing stage 3.
+	var checks_before_stage: int = props.next_file_checks
+	terrain.stage = 2
+	props._process(0.0)
+	var stage_invalidated := not props.next_read(2)
+	var s3_ready := await _wait_next_prepared(props, 3)
+	for _i in 60:
+		props._process(0.0)
+	_t.check("next-stage cache: advancing terrain.stage invalidates stage 2 and prepares stage 3 once",
+		stage_invalidated and s3_ready and not props.next_read(2) and props.next_file_checks == checks_before_stage + 1,
+		"inv=%s s3=%s checks=%d/%d" % [str(stage_invalidated), str(s3_ready), props.next_file_checks, checks_before_stage + 1])
+
+	props.free()
+	r1.free()
+	r2_rebuilt.free()
+	r3.free()
+	await process_frame
+	Preset.current = prev_preset
 	ParkProps.file_overrides.clear()
 	ParkProps.release_shared()
