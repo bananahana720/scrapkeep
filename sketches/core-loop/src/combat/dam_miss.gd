@@ -49,6 +49,9 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 	if _crossed >= CROSSED:
 		_is_behind = behind
 		_crossed = 0.0
+	# The next water is there: what was said about the time no longer holds.
+	if count.live() and (why == EARLY or why == LATE):
+		why = ""
 	if riding:
 		# Being carried is a try of its own, whatever was said on the way to it.
 		if not _rode:

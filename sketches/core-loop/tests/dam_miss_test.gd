@@ -48,6 +48,7 @@ func _run() -> void:
 		await _misses()
 		await _silence()
 		await _learned()
+		await _opens()
 	game.free()
 	quit(t.verdict())
 
@@ -259,3 +260,31 @@ func _silence() -> void:
 	await _fight(-3.0)
 	_ball(Vector3(-30.0, 0.0, -70.0), Vector3.RIGHT * 24.0, true)
 	t.eq(label + "a ball that rolls about in the yard says nothing", (await _told(2.0)).words, [])
+
+
+# With the water running nobody is too early: that word goes as the gate opens, and never comes after it.
+func _opens() -> void:
+	var label := "%d Hz: " % hz
+	await _fight(-0.5)
+	_ball(Vector3(0.0, 10.0, -28.0), Vector3.BACK * 30.0 + Vector3.UP * 5.0)
+	var tries := 0
+	while not game.hud.miss_sign.shown() and tries < 2 * hz:
+		await process_frame
+		tries += 1
+	t.eq(label + "too early, and it can be read", [game.hud.miss_sign.shown(), d.last_miss().why], [true, "early"])
+	d.count.time = Count.COUNT
+	for i in 3:
+		await physics_frame
+	await process_frame
+	t.eq(label + "it goes as the gate opens", [d.count.live(), game.hud.miss_sign.shown(), d.last_miss().why], [true, false, ""])
+
+	await _fight(Count.COUNT)
+	d.count.lose_chunk()
+	d.count.advance(0.0, 0.0)
+	for i in ceili(0.5 * hz):
+		d.count.time = Count.COUNT - 0.2
+		await physics_frame
+	_ball(d.foot(w) - w.home + Vector3(0.0, 0.0, 5.0), Vector3.ZERO, true)
+	var health: float = game.run.hp
+	var got := await _told(1.0)
+	t.eq(label + "the wave that breaks over a waiting ball hurts, and does not call it early", [game.run.hp < health, d.count.live(), got.words], [true, true, []])
