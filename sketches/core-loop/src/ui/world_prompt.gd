@@ -306,9 +306,10 @@ func set_key(verb: String) -> void:
 		queue_redraw()
 
 
-# "1750 cogs, you have 2100"
-static func price_line(price: int, purse: int) -> String:
-	return "%d%s, you have %d" % [price, PRICE_WORD, purse]
+# "1750 cogs, you have 2100". Where a buy makes the next one dearer: "1750 cogs, next +60%, you have 2100".
+static func price_line(price: int, purse: int, rise := 0) -> String:
+	var next := ", next +%d%%" % rise if rise > 0 else ""
+	return "%d%s%s, you have %d" % [price, PRICE_WORD, next, purse]
 
 
 func _line_width(line: String, size: int) -> float:
