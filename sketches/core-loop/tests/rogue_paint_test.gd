@@ -32,7 +32,7 @@ func _run() -> void:
 		rogue.set_physics_process(false)
 		rogue.live = func(): return false
 		if T.plant_active("--plant-old-glow"):
-			var hull := rogue.find_child(String(Rogue.MODELS[kind].prefix) + "Hull", true, false) as MeshInstance3D
+			var hull := rogue.find_child(String(Rogue.MODELS[kind].prefix) + "Hull", true, false) as MeshInstance3D  # gone-name-ok
 			EnemyModelKit.enamel_trim(hull.material_override, Palette.TURQUOISE)
 		_wait(rogue)
 		var before := _colours(rogue)

@@ -95,7 +95,6 @@ var run
 var player
 var codex
 var storage_dir := "user://"
-var records_written := 0
 
 var _record := {}
 var _fight_open := false
@@ -538,8 +537,7 @@ func _write(outcome: String) -> void:
 		if codex != null and codex.has_method("settle_run_log"):
 			codex.settle_run_log(outcome, totals)
 	_dirty = false
-	if codex.append_line(storage_dir.path_join(LOG_FILE), JSON.stringify(line)):
-		records_written += 1
+	codex.append_line(storage_dir.path_join(LOG_FILE), JSON.stringify(line))
 
 
 func _bank_gain() -> void:

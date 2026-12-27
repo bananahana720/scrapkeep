@@ -360,13 +360,6 @@ static func order(id: String) -> Dictionary:
 	return SHIFT_ORDERS.get(id, {})
 
 
-static func all_orders() -> Dictionary:
-	var out := CREW_ORDERS.duplicate(false)
-	for id in SHIFT_ORDERS:
-		out[id] = SHIFT_ORDERS[id]
-	return out
-
-
 static func order_ids() -> Array:
 	return CREW_ORDERS.keys() + SHIFT_ORDERS.keys()
 
@@ -648,28 +641,6 @@ static func opened_items(profile, bot_driven := false) -> Array:
 			var item := String(LICENSES[maker][t].get("pays", {}).get("item", ""))
 			if item != "" and not out.has(item):
 				out.append(item)
-	return out
-
-
-static func opened_override_codes(profile) -> Array:
-	if profile == null:
-		return []
-	var out: Array = []
-	for id in CREW_ORDERS:
-		var code := String(CREW_ORDERS[id].get("pays", {}).get("override_code", ""))
-		if code != "" and completed(id, profile) and not out.has(code):
-			out.append(code)
-	return out
-
-
-static func opened_alt_loadouts(profile) -> Array:
-	if profile == null:
-		return []
-	var out: Array = []
-	for id in CREW_ORDERS:
-		var alt := String(CREW_ORDERS[id].get("pays", {}).get("alt_loadout", ""))
-		if alt != "" and completed(id, profile) and not out.has(alt):
-			out.append(alt)
 	return out
 
 

@@ -12,7 +12,6 @@ const BODY_RADIUS := 1.6
 const BODY_HALF := 1.2
 
 var vents := 0
-var eruptions_hit := 0
 var burns := 0
 var _inside := false
 var _stacks: Array = []
@@ -184,7 +183,6 @@ func _go_live() -> void:
 	if fleet != null:
 		fleet.events().vent_erupted.emit(ring.center)
 	if ring.contains(_real_ball()):
-		eruptions_hit += 1
 		hit_player.emit(ERUPT_DAMAGE, Vector3.UP * ERUPT_LIFT)
 
 

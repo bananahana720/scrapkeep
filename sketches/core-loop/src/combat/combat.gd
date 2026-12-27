@@ -266,7 +266,6 @@ signal flung(enemy: Node3D)
 var assist_charge := 0.0
 var assists := 0
 var last_assist := {}
-var escape_acts := 0
 var escape_lane := {}
 var _escape := {}
 var _clamped := {}
@@ -411,11 +410,6 @@ var last_consumable: Dictionary:
 		return consumables.last_consumable
 	set(value):
 		consumables.last_consumable = value
-var _nitro_left: float:
-	get:
-		return consumables.nitro_left
-	set(value):
-		consumables.nitro_left = value
 var _overclock_left: float:
 	get:
 		return consumables.overclock_left
@@ -473,7 +467,6 @@ var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
-var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_mid_list: Array[EnemyBase] = []
 var _plated_enemies: Array = []
 var _enemy_group_dirty := true
@@ -750,7 +743,6 @@ func setup(ctx_ref) -> void:
 		_heated = {}
 		_escape = {}
 		escape_lane = {}
-		escape_acts = 0
 		_free_cannon()
 		_cannon_count = 0
 		_reset_cards()
@@ -777,7 +769,6 @@ func setup(ctx_ref) -> void:
 		weapon_driver.reset()
 		_reset_ledger()
 		_lod_last_count = -1
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		_horde_mid_cache.clear()
 		_enemy_group_dirty = true
@@ -1668,7 +1659,6 @@ func _escape_act() -> void:
 			"half_width": Companion.ESCAPE_LANE_HALF_WIDTH, "friction": Companion.ESCAPE_LANE_FRICTION,
 			"hold": maxf(v.dot(dir), Companion.ESCAPE_LANE_FLOOR), "until": _escape["until"]}
 		effects.arc(ball, ball + dir * Companion.ESCAPE_LANE_LENGTH, Palette.VERDIGRIS)
-	escape_acts += 1
 	escape_acted.emit(piece, style)
 
 
@@ -2026,11 +2016,6 @@ func transformer_ids() -> PackedStringArray:
 	return PackedStringArray(Pattern.TRANSFORMERS.keys())
 
 
-func transformer_info(id: String) -> Dictionary:
-	var row: Dictionary = Pattern.TRANSFORMERS.get(id, {})
-	return {"label": row.get("label", id), "text": row.get("text", "")}
-
-
 func active_transformers() -> Array:
 	var ids := []
 	if ctx == null or ctx.run == null:
@@ -2216,13 +2201,11 @@ func _physics_process(delta: float) -> void:
 		var mid_radius := 44.0 if is_cards else 24.0
 		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_dirty or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
-			_horde_mid_enemy_count = enemies.size()
 			_horde_mid_radius = mid_radius
 			_horde_mid_dirty = false
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		mid_range = local_enemies
 	var ball_near: Array = []
@@ -2368,7 +2351,6 @@ func _rebuild_enemy_hash() -> void:
 var _lod_last_count := -1
 var _sim_tick := 0
 var _horde_mid_cache: Array = []
-var _horde_mid_enemy_count := -1
 var _horde_mid_radius := 0.0
 var _horde_mid_dirty := false
 var _lod_candidates: Array[EnemyBase] = []
@@ -3549,12 +3531,6 @@ func flat_aim() -> Vector3:
 
 func discover(id: String, at: Vector3) -> void:
 	_discover(id, at)
-
-
-func discover_once(id: String, at: Vector3) -> void:
-	var codex = _codex()
-	if codex != null and not codex.has(id):
-		_discover(id, at)
 
 
 func discover_when_known(id: String, after: String, at: Vector3) -> bool:
@@ -5212,25 +5188,8 @@ func _on_card_struck(enemy: Node3D, kind: String, force: float) -> void:
 	tally.on_card_struck(enemy, kind, force)
 
 
-func _book_ink(at: Vector3) -> void:
-	tally.book_ink(at)
-
-
-func _ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, source: String) -> float:
-	return tally.ledger_hit(enemy, damage, from, knock, source)
-
-
-func tally_target(id: String, ball: Vector3, aim: Dictionary) -> Dictionary:
-	return tally.target(id, ball, aim) if tally != null else {}
-
-
 func tally_tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	return tally.tech(id, beat, ball, aim, heft) if tally != null else 0
-
-
-func tally_peak(id: String, at: Vector3) -> void:
-	if tally != null:
-		tally.peak(id, at)
 
 
 func tally_landing(id: String, at: Vector3, heft: float, chain: float) -> Array:

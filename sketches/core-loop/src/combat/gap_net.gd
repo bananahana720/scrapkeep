@@ -106,7 +106,6 @@ class ElectricAura extends Node3D:
 var slung := 0
 var torn := 0
 var crossings := 0
-var shock_nets := 0
 var shock_rips := 0
 var shock_layer_active := false
 var next_attack := ""
@@ -292,7 +291,6 @@ func _commit(_to_ball: Vector3) -> Node3D:
 		warn_seconds = SHOCK_WARN
 		live_seconds = SHOCK_LIVE
 		shock_layer_active = true
-		shock_nets += 1
 		_deploy_shock_layer(net)
 	else:
 		warn_seconds = PRIMARY_WARN

@@ -8,14 +8,11 @@ const PartResource := preload("res://src/build/part_resource.gd")
 signal part_fired(receipt: Dictionary)
 signal synergy_emerged(synergy: Dictionary)
 signal heat_band_changed(old_band: StringName, new_band: StringName)
-signal overclock_vented(vent: Dictionary)
-signal meltdown_cooked(cook: Dictionary)
 
 const BAND_COOL: StringName = &"cool"
 const BAND_HOT: StringName = &"hot"
 const BAND_REDLINE: StringName = &"redline"
 
-const HEAT_MAX := 100.0
 const HEAT_OVERDRIVE_CAP := 120.0
 const HEAT_HOT_AT := 40.0
 const HEAT_REDLINE_AT := 80.0
@@ -63,8 +60,6 @@ var heft_bonus_tiers := 0
 var _equipped: Dictionary = {}
 var _extra_parts: Array[Resource] = []
 var _synergies_log: Array[Dictionary] = []
-var _dispatch_log: Array[Dictionary] = []
-var _last_band: StringName = BAND_COOL
 var _in_dispatch := false
 var _active_depth := 0
 var _active_dispatch_queue: Array[Dictionary] = []
@@ -151,8 +146,6 @@ func clear() -> void:
 	_equipped.clear()
 	_extra_parts.clear()
 	_synergies_log.clear()
-	_dispatch_log.clear()
-	_last_band = BAND_COOL
 	_in_dispatch = false
 	_active_dispatch_queue.clear()
 	_pending_band_changes.clear()
@@ -222,7 +215,6 @@ func add_heat(delta: float) -> void:
 	heat = clampf(heat + delta, 0.0, HEAT_OVERDRIVE_CAP)
 	var new_band := heat_band()
 	if new_band != old_band:
-		_last_band = new_band
 		if _in_dispatch:
 			_pending_band_changes.append({"old": old_band, "new": new_band})
 		else:
@@ -243,11 +235,6 @@ func step(dt: float, ball_speed_mps: float, ball_pos: Vector3 = Vector3.ZERO) ->
 		var stall_ratio := clampf(1.0 - (ball_speed_mps / STALL_SPEED_MPS), 0.25, 1.0)
 		cook_damage = COOK_DPS_STALLED * stall_ratio * dt
 		hull_cooked_total += cook_damage
-		meltdown_cooked.emit({
-			"cook_damage": cook_damage,
-			"heat": heat,
-			"ball_speed_mps": ball_speed_mps,
-		})
 
 	var cool_rate := AIRFLOW_COOL_STALL
 	if ball_speed_mps >= CRUISE_MPS:
@@ -330,7 +317,6 @@ func attempt_redline_vent(origin: Vector3, ball_speed_mps: float, verb: StringNa
 		"reactions": extra_reactions,
 		"synergies": synergies,
 	}
-	overclock_vented.emit(receipt)
 	return receipt
 
 
@@ -498,12 +484,7 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 		"depth_capped": depth_capped,
 		"max_depth_seen": max_depth_seen,
 	}
-	_dispatch_log.append(receipt)
 	return receipt
-
-
-func dispatch_log() -> Array[Dictionary]:
-	return _dispatch_log.duplicate(true)
 
 
 func synergies_log() -> Array[Dictionary]:

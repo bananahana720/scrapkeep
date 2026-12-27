@@ -123,6 +123,69 @@ function stillOpen(root, sketch, other, taken) {
     .filter(({ name, only }) => !only || words.has(name));
 }
 
+// quirk: a script that nobody loads has no instance, so whoever asks for one of its names means a different thing.
+// quirk: naming it anywhere counts as loading it: in a test, a scene, a list, a comment or a tool under scripts/.
+// quirk: so does a path built from pieces that its own path fits. Not seen here, so silent: a folder read whole, and
+// quirk: other built paths, such as DIR + kind + ".gd", path_join(kind + ".gd"), str(...), "%02d" or a call with a quote in it.
+const TOOLS = ["mjs", "js", "py", "sh"].map((kind) => `scripts/*.${kind}`);
+const HOLE = /%(?:\d*s|d)|\{\w*\}/;
+
+// quirk: "res://src/warden_%s.gd" and "res://src/warden_" + kind + ".gd" stand for every file they fit.
+function builtPaths(root, old, sketch) {
+  const rows =
+    gitOptional(["grep", "-I", "-h", "-F", "-e", ".gd", old, "--", sketch, ...TOOLS], {
+      cwd: root,
+    }) ?? "";
+  const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...new Set(rows.split("\n"))]
+    .map((row) => row.replace(/(["'])\s*\+[^"']+\+\s*\1/g, "%s"))
+    .flatMap((row) => row.match(/[^\s"'`]*(?:%|\})[^\s"'`]*\.gd(?=["'`])/g) ?? [])
+    .map((text) => text.replace(/^res:\/\//, "").split(HOLE))
+    .filter((pieces) => pieces.length > 1)
+    .map((pieces) => new RegExp(`(?:^|/)${pieces.map(literal).join("\\w+")}$`));
+}
+
+export function neverLoaded(root, { sketch = DEFAULT_SKETCH, old, files }) {
+  const scripts = files.filter((file) => file.endsWith(".gd"));
+  if (!scripts.length) return new Set();
+  const texts = blobs(
+    root,
+    scripts.flatMap((file) => [`${old}:${file}`, `${old}:${file}.uid`]),
+  );
+  const marks = new Map(
+    scripts.map((file) => {
+      const uid = texts.get(`${old}:${file}.uid`)?.trim();
+      const klass = className(texts.get(`${old}:${file}`) ?? "");
+      return [file, [path.posix.basename(file, ".gd"), uid, klass].filter(Boolean)];
+    }),
+  );
+  const patterns = [...new Set([...marks.values()].flat())].flatMap((mark) => ["-e", mark]);
+  const listed = gitOptional(["grep", "-I", "-w", "-F", ...patterns, old, "--", sketch, ...TOOLS], {
+    cwd: root,
+  });
+  const built = builtPaths(root, old, sketch);
+  const lines = (listed ?? "").split("\n").map((row) => {
+    const [file, text] = row.slice(old.length + 1).split(/:(.*)/s);
+    return { file, text: text ?? "" };
+  });
+  const alone = new Set(scripts.filter((file) => !built.some((shape) => shape.test(file))));
+  // quirk: two scripts that go together may load each other; one that a kept script loads keeps its helpers too.
+  for (let before = -1; before !== alone.size;) {
+    before = alone.size;
+    for (const file of alone) {
+      const named = lines.some(
+        (row) =>
+          row.file !== file &&
+          row.file !== `${file}.uid` &&
+          !alone.has(row.file) &&
+          marks.get(file).some((mark) => new RegExp(`(?<!\\w)${mark}(?!\\w)`).test(row.text)),
+      );
+      if (named) alone.delete(file);
+    }
+  }
+  return alone;
+}
+
 export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD", other = null } = {}) {
   const changed = gitLines(
     [
@@ -143,6 +206,9 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD", other 
       .filter((name) => !kept.has(name))
       .map((name) => ({ name, file, after, klass: className(before) }));
   });
+  const gone = changed.filter((file) => !both.has(`:${file}`));
+  const unloaded = neverLoaded(root, { sketch, old, files: gone });
+  taken = taken.filter(({ file }) => !unloaded.has(file));
   if (other) taken = stillOpen(root, sketch, other, taken);
   if (!taken.length) return [];
 

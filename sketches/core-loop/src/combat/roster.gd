@@ -31,7 +31,6 @@ const WARDEN_NAMES := {REACTOR: {"": "Gate Warden", "meltdown": "Pump Warden"}, 
 const WARDEN_HEADS := {REACTOR: "reactor", SWARM: "hive", MIND: "hand"}
 
 const T_INSTANT := Threat.Type.INSTANT
-const T_WAVE := Threat.Type.WAVE
 const T_PROJECTILE := Threat.Type.PROJECTILE
 const T_LANE := Threat.Type.LANE
 

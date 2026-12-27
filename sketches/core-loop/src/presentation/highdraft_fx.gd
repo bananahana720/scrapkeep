@@ -59,7 +59,6 @@ const BOLT_SECONDS := 0.32
 const BOLT_HEIGHT := 140.0
 const BOLT_SEGMENTS := 9
 const BOLT_WIDTH := 1.1
-const BOLT_COLOUR := Color("e4ecff")
 var rings: Array[Dictionary] = []
 var buckets: Array[Dictionary] = []
 var rods: Array[Dictionary] = []

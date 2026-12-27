@@ -27,7 +27,6 @@ const STEP_30 := 30.0
 const STEP_HZ := STEP_30
 const FIXED_SUBSTEP := 1.0 / 360.0
 const DOME_CLEARANCE_RADIUS_M := 0.94
-const GLASS_DOME_RADIUS_M := 0.98
 const VERLET_CHAINS := {
 	"tail.01": {"stiffness": 58.0, "damping": 7.5, "drive": 1.05, "max_rad": 0.42, "tip_m": 0.24, "child": "tail.02"},
 	"tail.02": {"stiffness": 46.0, "damping": 6.4, "drive": 1.35, "max_rad": 0.52, "tip_m": 0.18, "parent_chain": "tail.01"},
@@ -68,11 +67,6 @@ var _substep_accum := 0.0
 var _substep_count := 0
 var _step_clock := 0.0
 var _step_bucket := -1
-var _held_phase := 0.0
-var _held_secondary := 0.0
-var _held_bank_sec := 0.0
-var _held_bounce_sec := 0.0
-var _held_recoil_sec := 0.0
 var _held_verlet := {}
 var _has_held := false
 
@@ -203,11 +197,6 @@ func reset_state() -> void:
 	_substep_count = 0
 	_step_clock = 0.0
 	_step_bucket = -1
-	_held_phase = 0.0
-	_held_secondary = 0.0
-	_held_bank_sec = 0.0
-	_held_bounce_sec = 0.0
-	_held_recoil_sec = 0.0
 	_held_verlet.clear()
 	_verlet_pos.clear()
 	_verlet_prev.clear()
@@ -392,11 +381,6 @@ func _step_fixed_substep(
 
 
 func _latch_held_secondary() -> void:
-	_held_phase = _phase
-	_held_secondary = _secondary_lag
-	_held_bank_sec = _bank
-	_held_bounce_sec = _bounce
-	_held_recoil_sec = _recoil
 	for chain_name in VERLET_CHAINS:
 		_held_verlet[chain_name] = _verlet_pos.get(chain_name, Vector2.ZERO)
 	_has_held = true
