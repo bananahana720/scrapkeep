@@ -603,6 +603,11 @@ func strip_plate() -> bool:
 	return strip_outer_plate()
 
 
+# Torn off by the flail on the line.
+func shed_plate() -> bool:
+	return strip_outer_plate()
+
+
 func strip_outer_plate() -> bool:
 	if plates <= 0:
 		return false

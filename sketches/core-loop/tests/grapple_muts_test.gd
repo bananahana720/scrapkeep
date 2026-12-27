@@ -653,8 +653,11 @@ func _check_wrecking_flail_gameplay() -> void:
 	var prev_dest = _game.ctx.destructibles
 	_game.ctx.destructibles = dest
 	var brute = _combat.spawn_enemy("plated_brute", ball_at + Vector3(1.2, 0.0, 1.8))
+	var driller = _combat.spawn_enemy("drill_crew", ball_at + Vector3(1.2, 0.0, -2.2))
 	await _sim(2)
 	var plates_before: int = brute.plates
+	var wore := [_wears_armour(brute), _wears_armour(driller)]
+	var flung_before := _flung()
 	ball_at = _player.ball_position()
 	anchor = ball_at + Vector3(0.0, 8.0, -10.0)
 	_player.set_velocity_now(Vector3(16.0, 0.0, 0.0), "test")
@@ -665,6 +668,11 @@ func _check_wrecking_flail_gameplay() -> void:
 	var t_plus2_intact: bool = dest.state_of("wf_t3") == "intact"
 	var loot_once := dest.loot()
 	var plate_stripped: bool = is_instance_valid(brute) and brute.plates < plates_before
+	_t.eq("7. before the swing both machines wear their armour", wore, [true, true])
+	_t.check("7. the brute's armour flies off when the flail takes it", brute.plates == 0 and not _wears_armour(brute) and _flung() > flung_before,
+		"plates %d, still drawn %s, pieces in the air %d" % [brute.plates, _wears_armour(brute), _flung() - flung_before])
+	_t.check("7. the drill crew's shield comes off when the flail takes it", driller.plates == 0 and not _wears_armour(driller),
+		"plates %d, still drawn %s" % [driller.plates, _wears_armour(driller)])
 	await _sim(3)
 	_t.check("7. Wrecking Flail adds strictly +1 effective Heft tier on taut swing (breaks Tier+1 once, spares Tier+2, strips armor)",
 		t_plus1_broke and t_plus2_intact and dest.loot() == loot_once and plate_stripped,
@@ -676,7 +684,22 @@ func _check_wrecking_flail_gameplay() -> void:
 	dest.queue_free()
 	if is_instance_valid(brute):
 		brute.queue_free()
+	if is_instance_valid(driller):
+		driller.queue_free()
 	await _sim(2)
+
+
+# What the player sees of it.
+func _wears_armour(enemy: Node3D) -> bool:
+	if enemy.kind == "plated_brute":
+		return (enemy.find_child("BrutePlates", true, false) as MeshInstance3D).is_visible_in_tree()
+	if enemy.machine != null:
+		return enemy.machine.parts().any(func(part): return part.name == "Part_Shield")
+	return (enemy.find_child("DrillPlate", true, false) as MeshInstance3D).is_visible_in_tree()
+
+
+func _flung() -> int:
+	return root.find_children("FlungBrutePlate*", "Node3D", true, false).size()
 
 
 func _check_attempt_reset_hygiene() -> void:
