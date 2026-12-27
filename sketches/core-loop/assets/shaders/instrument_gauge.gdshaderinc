@@ -1,5 +1,5 @@
-// The gauge's face: a black dial with a slot, a shutter disc painted cream behind it, a needle, the glass
-// and what is left of the glass. `p` is measured in bezels: 1 is the rim, up is up.
+// The gauge's face: a brass plate with a window cut into it in the shape of a heart, cream paint that fills the
+// window from below, the glass and what is left of the glass. `p` is measured in bezels: 1 is the rim, up is up.
 #include "res://assets/shaders/instrument_light.gdshaderinc"
 uniform sampler2D body : filter_linear_mipmap;
 uniform sampler2D plates : filter_linear_mipmap;
@@ -19,10 +19,13 @@ uniform float wake = 1.0;
 // The glass being changed: from 0 to 1 the old pane drops out of the bezel, from 1 to 2 a new one drops in.
 uniform float pane = 0.0;
 
-const float SWEEP = 2.35619449;
-// The red field ends at the first quarter, whatever else the flag says.
-const float RED = 0.25;
-const vec2 SLOT = vec2(0.27, 0.775);
+// The window: half its width, or nearly, and how far its middle sits under the middle of the dial.
+const float HEART = 0.64;
+const float HEART_DOWN = 0.05;
+// The heart in its own measure: the middle of its right lobe and how round that is, then its lowest and highest point.
+const float ROUND = 0.12;
+const vec3 LOBE = vec3(0.49, 0.38, 0.55);
+const vec2 HEART_ENDS = vec2(-1.02, 0.93);
 
 float hash1(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
@@ -52,15 +55,26 @@ vec2 cracks(vec2 p, vec2 hit, float reach, float seed) {
 	return vec2(best, fract(shard) * step(r, reach));
 }
 
-float needle_mask(vec2 p, float turn, float soft, float grow) {
-	vec2 way = vec2(sin(turn), cos(turn));
-	float along = dot(p, way);
-	float across = abs(dot(p, vec2(way.y, -way.x)));
-	float wide = mix(0.052, 0.014, clamp((along + 0.05) / 0.80, 0.0, 1.0));
-	wide = along < 0.0 ? 0.036 + 0.05 * smoothstep(-0.12, -0.2, along) : wide;
-	wide += grow;
-	float m = smoothstep(wide + soft, wide - soft, across);
-	return m * smoothstep(-0.27 - grow, -0.25 - grow, along) * smoothstep(0.80 + grow, 0.77 + grow, along);
+// Below zero inside a heart: two circles, and from each a straight flank down to the tip, all of it swollen by ROUND.
+float heart(vec2 q) {
+	q.x = abs(q.x);
+	float tip = HEART_ENDS.x + ROUND;
+	float lobe = LOBE.z - ROUND;
+	vec2 up = LOBE.xy - vec2(0.0, tip);
+	float far = length(up);
+	up /= far;
+	float slant = lobe / far;
+	float along = sqrt(1.0 - slant * slant);
+	vec2 flank = up * along + vec2(up.y, -up.x) * slant;
+	vec2 from_tip = q - vec2(0.0, tip);
+	float way = dot(from_tip, flank);
+	if (way < 0.0) {
+		return length(from_tip) - ROUND;
+	}
+	if (way < far * along) {
+		return dot(from_tip, vec2(flank.y, -flank.x)) - ROUND;
+	}
+	return length(q - LOBE.xy) - LOBE.z;
 }
 
 vec4 gauge(vec2 p) {
@@ -82,70 +96,57 @@ vec4 gauge(vec2 p) {
 	}
 	vec4 b = lit(body, (flat_uv / 2.2 + 0.5) * 0.5, lamp);
 	vec3 white = on_white(lamp);
-	float turn = atan(p.x, p.y);
-	float share = (turn + SWEEP) / (2.0 * SWEEP);
-	float in_slot = smoothstep(SLOT.x - soft, SLOT.x + soft, r) * smoothstep(SLOT.y + soft, SLOT.y - soft, r) * step(abs(turn), SWEEP);
+	vec2 q = vec2(p.x, p.y + HEART_DOWN) / HEART;
+	float from_edge = heart(q) * HEART;
+	// The plate is part of the casing, so nothing dark on the face is anything but lost health.
+	float plate_on = smoothstep(0.80 + soft, 0.80 - soft, r);
+	vec3 metal = vec3(0.30, 0.175, 0.070) * white * (0.80 + 0.30 * p.y) * mix(0.45, 1.0, smoothstep(0.80, 0.70, r));
+	// The window's edge is turned over: light above it, dark all round, so the whole heart shows however empty it is.
+	metal *= 1.0 + 0.9 * smoothstep(0.075, 0.045, from_edge) * smoothstep(0.03, 0.045, from_edge) * clamp(0.4 + p.y, 0.0, 1.0);
+	b.rgb = mix(b.rgb, mix(vec3(0.012), metal, smoothstep(0.035 - soft, 0.035 + soft, from_edge)), plate_on);
+	// How high in the window, from 0 at the tip to 1 at the top.
+	float share = (q.y - HEART_ENDS.x) / (HEART_ENDS.y - HEART_ENDS.x);
+	// The paint sloshes with whatever shakes the ball. In the middle it always stands at the truth.
+	float level = shutter + clamp(needle - shutter, -0.12, 0.12) * q.x * 0.9;
+	float in_slot = smoothstep(soft, -soft, from_edge);
 	if (in_slot > 0.0) {
-		float cut = soft / (r * 2.0 * SWEEP);
+		float cut = soft / (HEART * (HEART_ENDS.y - HEART_ENDS.x));
 		// Little left: red with pale bars across it, as on a barrier, and a pale edge. It is told by its bars where red is
 		// not to be told, so the bars stay wide enough for a small picture.
-		float along = share * 2.0 * SWEEP * 0.52 / 0.150;
-		float bar = smoothstep(0.5 + soft * 5.0, 0.5 - soft * 5.0, abs(fract(along + r * 1.9) - 0.5) * 2.0);
-		float ends = step(shutter - 0.012, share);
+		float bar = smoothstep(0.5 + soft * 5.0, 0.5 - soft * 5.0, abs(fract((p.x + p.y) * 4.2) - 0.5) * 2.0);
+		float ends = step(level - 0.025, share);
 		vec3 alarm = mix(vec3(0.80, 0.045, 0.015), vec3(1.0, 0.90, 0.72), max(bar, ends));
-		vec3 cream = mix(vec3(0.86, 0.77, 0.57), alarm, low * step(share, RED));
-		vec3 paint = mix(vec3(0.012), cream, smoothstep(shutter + cut, shutter - cut, share));
+		vec3 cream = mix(vec3(0.86, 0.77, 0.57), alarm, low);
+		vec3 paint = mix(vec3(0.012), cream, smoothstep(level + cut, level - cut, share));
 		float torn = step(lost.x, share) * step(share, lost.y) * step(0.0001, lost.y - lost.x);
 		paint = mix(paint, vec3(0.42, 0.35, 0.25) * step(0.5, fract((p.x + p.y) * 11.0)), torn);
 		paint = mix(paint, vec3(0.05) + 0.12 * step(0.5, fract((p.x - p.y) * 9.0)), step(held + 0.004, share));
-		// Quarters are marked with long strokes and eighths with short ones, dark on the disc and pale where it is gone,
-		// so that what is missing is as plain as what is left.
-		float gone = step(shutter, share);
+		// Where the paint is gone, a quarter, a half and three quarters are marked at both sides.
+		float gone = step(level, share);
 		float quarter = abs(fract(share * 4.0 + 0.5) - 0.5) / 4.0;
-		float eighth = abs(fract(share * 8.0 + 0.5) - 0.5) / 8.0;
-		float stroke = smoothstep(cut * 2.6, cut * 1.2, quarter) * step(0.60, r);
-		stroke = max(stroke, smoothstep(cut * 1.8, cut * 0.8, eighth) * step(0.69, r));
-		// Along the empty part runs the line of the scale, to its end at full.
-		stroke = max(stroke, gone * smoothstep(0.735 - soft, 0.735 + soft, r));
-		// The bad end is marked at all times, as on a fuel gauge, so that the dial tells which way is down.
-		float zone = step(share, RED) * smoothstep(0.655 - soft, 0.655 + soft, r) * (1.0 - low * (1.0 - gone));
-		paint = mix(paint, mix(vec3(0.80, 0.045, 0.015), vec3(1.0, 0.90, 0.72), bar) * mix(1.0, 0.30, gone), zone);
-		stroke *= 1.0 - zone;
-		paint = mix(paint, mix(vec3(0.02), vec3(0.46, 0.41, 0.31), gone), stroke);
-		// The dial's edge throws its shadow on the disc behind it.
-		float rim = min(r - SLOT.x, SLOT.y - r);
-		float side = min(share, 1.0 - share) * 2.0 * SWEEP * r;
-		float deep = smoothstep(0.0, 0.055, min(rim, side));
+		float stroke = gone * smoothstep(cut * 1.6, cut * 0.6, quarter) * smoothstep(-0.13 - soft, -0.13 + soft, from_edge) * step(0.1, share) * step(share, 0.9);
+		// Where the paint is gone, a line follows the window's edge: this much there is when it is full.
+		stroke = max(stroke, gone * smoothstep(-0.042 - soft, -0.042 + soft, from_edge));
+		paint = mix(paint, vec3(0.66, 0.58, 0.42), stroke);
+		// The plate throws its shadow on what is behind it.
+		float deep = max(smoothstep(0.0, 0.055, -from_edge), stroke);
 		float day = clamp(dot(white, vec3(0.6)), 0.0, 1.0);
 		vec3 lit_paint = paint * white * mix(0.42, 1.0, deep) * (1.0 + gift * 1.2);
-		// Luminous paint: in the dark the disc still shows.
+		// Luminous paint: in the dark it still shows.
 		lit_paint += paint * (0.42 + 0.25 * glow) * (1.0 - day * 0.8);
 		// The little that is left burns, by day too.
-		lit_paint += paint * low * step(share, RED) * (1.0 - gone) * 0.55 * lamp;
+		lit_paint += paint * low * (1.0 - gone) * 0.55 * lamp;
 		b.rgb = mix(b.rgb, lit_paint, in_slot);
 	}
-	float at = mix(-SWEEP, SWEEP, needle);
-	float shade = needle_mask(p - vec2(0.025, -0.045), at, 0.03, 0.01);
-	b.rgb *= 1.0 - 0.6 * shade * step(r, 0.84);
-	float n = needle_mask(p, at, soft, 0.012);
-	float edge = needle_mask(p, at, soft, 0.040);
-	vec2 way = vec2(cos(at), -sin(at));
-	float ridge = 0.72 + 0.28 * sign(dot(p, way));
-	// Black steel with a light edge: to be seen on the cream disc and on the empty dial.
-	b.rgb = mix(b.rgb, vec3(0.93, 0.88, 0.76) * max(white, vec3(0.42)), edge);
-	b.rgb = mix(b.rgb, vec3(0.016, 0.018, 0.02) + 0.05 * white * ridge, n);
-	float hub = smoothstep(0.125 + soft, 0.125 - soft, r);
-	float dome = clamp(0.55 + dot(p / 0.125, vec2(-0.35, 0.55)), 0.05, 1.3);
-	b.rgb = mix(b.rgb, vec3(0.62, 0.36, 0.13) * white * dome, hub);
 	vec2 on_pane = p + vec2(0.0, 1.8 * (pane <= 1.0 ? pane * pane : pane - 2.0));
 	float pane_r = length(on_pane);
 	if (r < 0.84 && pane_r < 0.84) {
 		vec4 g = lit(glass, (vec2(on_pane.x, -on_pane.y) / 2.2 + 0.5) * 0.5, 0.0);
-		vec2 q = on_pane / 1.15;
-		vec3 shine = g.rgb * 0.6 + mirror(vec3(q, sqrt(1.0 - dot(q, q))));
+		vec2 bulge = on_pane / 1.15;
+		vec3 shine = g.rgb * 0.6 + mirror(vec3(bulge, sqrt(1.0 - dot(bulge, bulge))));
 		if (crack > 0.01) {
 			bool web = crack > 0.5;
-			// Few cracks are hairlines that start at the rim and end before they reach the hand or the middle.
+			// Few cracks are hairlines that start at the rim and end before they reach the middle.
 			vec2 c = web ? cracks(on_pane, vec2(0.30, 0.34), 0.25 + 1.15 * crack, 3.0)
 				: vec2(cracks(on_pane, vec2(0.55, 0.60), 0.20 + 1.2 * crack, 3.0).x, 0.0);
 			if (web) {
@@ -158,10 +159,10 @@ vec4 gauge(vec2 p) {
 				shine *= 0.7 + 1.5 * c.y;
 				b.rgb *= 1.0 - 0.10 * c.y;
 			} else {
-				line *= 0.7 * smoothstep(0.60, 0.70, r) * (1.0 - needle_mask(p, at, 0.02, 0.06));
+				line *= 0.7 * smoothstep(0.60, 0.70, r);
 			}
-			// A crack never hides what is to be read: it is faint across the disc and the needle.
-			line *= mix(mix(0.62, 0.38, low), 0.16 * (1.0 - low), max(in_slot * step(share, shutter), n));
+			// A crack never hides what is to be read: it is faint across the paint.
+			line *= mix(mix(0.62, 0.38, low), 0.16 * (1.0 - low), in_slot * step(share, level));
 			b.rgb = mix(b.rgb, white * 0.62 + 0.03, line);
 		}
 		// The cut edge of a pane on its way.

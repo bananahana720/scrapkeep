@@ -24,7 +24,7 @@ const AWAKE_S := 3.0
 # A tool that was away for less than this is no news when it is back: a gun between two shots.
 const AWAY_S := 2.0
 const ASLEEP := 0.40
-# At full speed the hand trembles this much of its way.
+# At full speed the paint in the gauge trembles this much of its height.
 const TREMBLE := 0.010
 # The flag comes up below the first share of the hull and goes down above the second.
 const LOW := 0.25
@@ -184,7 +184,7 @@ func ride(speed: float, push: float, knock: float) -> void:
 		rattle.kick(knock * 60.0)
 
 
-# Where the hand stands now: the health, and the tremble of the ride on it.
+# Where the paint stands at the right side of the gauge: the health, and the tremble of the ride on it.
 func hand() -> float:
 	if reduced:
 		return needle.at
