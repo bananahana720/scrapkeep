@@ -197,7 +197,12 @@ func _machine(cam: Camera3D) -> Rect2:
 # Where a Warden stands in the picture, empty when it is behind the camera.
 static func machine_box(warden: Node3D, cam: Camera3D) -> Rect2:
 	var driver = warden.get("mount_driver")
-	var at: Vector3 = driver.drawn_at(warden) if driver != null and driver.has_method("drawn_at") else warden.family_point_at()
+	var at := warden.global_position
+	if driver != null and driver.has_method("drawn_at"):
+		at = driver.drawn_at(warden)
+	# A chaser that stands in for a Warden has no point of its own to strike.
+	elif warden.has_method("family_point_at"):
+		at = warden.family_point_at()
 	if cam.is_position_behind(at):
 		return Rect2()
 	var middle := cam.unproject_position(at)
