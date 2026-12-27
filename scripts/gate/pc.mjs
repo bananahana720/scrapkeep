@@ -764,7 +764,11 @@ export function seedGodotCache({
     const srcGodot = path.join(srcSketch, ".godot");
     if (!existsSync(srcGodot)) continue;
     if (!checkImportStamp(src, sketch, { verifySidecars: false }).ok) continue;
-    if (headSketchTree && sketchState(src, sketch).tree !== headSketchTree) continue;
+    if (
+      headSketchTree &&
+      sketchState(src, sketch, { includeDigest: false }).tree !== headSketchTree
+    )
+      continue;
     try {
       copyDirFast(srcGodot, dstGodot, platform);
       const { missingSidecar } = syncImportSidecars(srcSketch, dstSketch);

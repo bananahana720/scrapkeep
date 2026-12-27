@@ -30,6 +30,13 @@ const FIXED_ASSET_TIME = new Date("2025-01-01T00:00:00Z");
 const FETCH_TIMEOUT_MS = 60_000;
 export const MAX_INCREMENTAL_IMPORTS = 20;
 const GD_CACHE_HEADER_RE = /^\s*(?:@tool\b|@abstract\b|@icon\b|class_name\b|extends\b)/;
+const NON_GODOT_DIGEST_EXT = /\.(?:md|py|tla|sh|txt|csv|tsv|html|patch|mjs|gitignore)$/i;
+
+export function isNonGodotDigestFile(filePath) {
+  const slash = filePath.lastIndexOf("/");
+  const base = slash < 0 ? filePath : filePath.slice(slash + 1);
+  return base === "NOTICE" || NON_GODOT_DIGEST_EXT.test(base);
+}
 
 export function godotIdentity(godotBin = resolveGodotBinary()) {
   if (!godotBin || !existsSync(godotBin)) return null;
@@ -74,7 +81,7 @@ export function computeImportDigest(root, sketch = DEFAULT_SKETCH) {
   const entries = listing.split("\0").filter(Boolean);
   if (entries.length === 0) return null;
   const hash = createHash("sha256");
-  hash.update("v1\0");
+  hash.update("v2\0");
   for (const entry of entries) {
     const tab = entry.indexOf("\t");
     if (tab < 0) return null;
@@ -82,6 +89,7 @@ export function computeImportDigest(root, sketch = DEFAULT_SKETCH) {
     if (meta.length !== 3) return null;
     const [mode, , oid] = meta;
     const filePath = entry.slice(tab + 1);
+    if (isNonGodotDigestFile(filePath)) continue;
     if (filePath.toLowerCase().endsWith(".gd")) {
       const fullPath = path.join(root, filePath);
       let text;
@@ -98,7 +106,7 @@ export function computeImportDigest(root, sketch = DEFAULT_SKETCH) {
   return hash.digest("hex");
 }
 
-export function sketchState(root, sketch = DEFAULT_SKETCH) {
+export function sketchState(root, sketch = DEFAULT_SKETCH, { includeDigest = true } = {}) {
   const status = gitOptional(["status", "--porcelain", "--untracked-files=all", "--", sketch], {
     cwd: root,
     trim: false,
@@ -113,7 +121,7 @@ export function sketchState(root, sketch = DEFAULT_SKETCH) {
   return {
     tree: gitOptional(["rev-parse", `HEAD:${sketch}`], { cwd: root }),
     head: gitOptional(["rev-parse", "HEAD"], { cwd: root }),
-    importDigest: computeImportDigest(root, sketch),
+    importDigest: includeDigest ? computeImportDigest(root, sketch) : null,
     dirty,
   };
 }
@@ -391,7 +399,8 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
   } catch {
     return { ok: false, reason: `${sketch}/.godot/${STAMP} is not readable JSON` };
   }
-  const now = sketchState(root, sketch);
+  const computeDigest = options.computeDigest ?? computeImportDigest;
+  const now = sketchState(root, sketch, { includeDigest: false });
   if (!now.tree) return { ok: false, reason: `git cannot name the tree of ${sketch} at HEAD` };
   if (stamp.dirty)
     return { ok: false, reason: `${sketch}/.godot was imported with uncommitted sketch edits` };
@@ -402,8 +411,8 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
     !exactTree &&
     typeof stamp.importDigest === "string" &&
     stamp.importDigest.length > 0 &&
-    stamp.importDigest === now.importDigest &&
-    hasValidUidCache(root, sketch);
+    hasValidUidCache(root, sketch) &&
+    stamp.importDigest === computeDigest(root, sketch);
   if (!exactTree && !matchingImportDigest)
     return {
       ok: false,
@@ -584,11 +593,28 @@ function countImportedSince(root, sketch, startMs) {
 const sidecarSummary = ({ ok, restored, reason }) =>
   `restored ${restored} sidecar .import files${ok ? "" : `: ${reason}`}`;
 
+function untrackedUidFiles(root, sketch = DEFAULT_SKETCH) {
+  const listing = gitOptional(["ls-files", "-z", "--others", "--exclude-standard", "--", sketch], {
+    cwd: root,
+    trim: false,
+  });
+  if (listing === null) return null;
+  return listing
+    .split("\0")
+    .filter((entry) => entry.toLowerCase().endsWith(".uid"))
+    .sort();
+}
+
+class SeedCacheDirtyError extends Error {}
+
 // quirk: hashFiles hashes contents without names, so an exact cache hit does not rule out a renamed asset.
 export function ciImport(root, sketch = DEFAULT_SKETCH, options = {}) {
   const { cacheHit = false, log = console.log, runPass = runGodotImportPass } = options;
   const godot = "godot" in options ? options.godot : godotIdentity();
-  const strict = Boolean(options.seedsCache) && !cacheHit;
+  const seedsCache = Boolean(options.seedsCache);
+  const strict = seedsCache && !cacheHit;
+  const uidsBefore = seedsCache ? untrackedUidFiles(root, sketch) : null;
+  const beforeUidSet = uidsBefore ? new Set(uidsBefore) : null;
   const cacheDir = path.join(root, sketch, ".godot");
   const timed = (label, run) => {
     const start = performance.now();
@@ -603,6 +629,24 @@ export function ciImport(root, sketch = DEFAULT_SKETCH, options = {}) {
     const { passes } = importSketch(root, sketch, {
       runPass: (...args) => timed(`Godot pass ${args[2]}`, () => runPass(...args)),
     });
+    if (seedsCache) {
+      const uidsAfter = untrackedUidFiles(root, sketch);
+      if (!beforeUidSet || !uidsAfter) {
+        rmSync(stampPath(root, sketch), { force: true });
+        throw new SeedCacheDirtyError(
+          `cannot verify untracked .uid files in ${sketch} during cache-seeding import; refusing to write stamp`,
+        );
+      }
+      const generatedUids = uidsAfter.filter((file) => !beforeUidSet.has(file));
+      if (generatedUids.length > 0) {
+        rmSync(stampPath(root, sketch), { force: true });
+        const shown = generatedUids.slice(0, 10).join(", ");
+        const extra = generatedUids.length > 10 ? ` (+${generatedUids.length - 10} more)` : "";
+        throw new SeedCacheDirtyError(
+          `Godot generated ${generatedUids.length} untracked .uid file${generatedUids.length === 1 ? "" : "s"} during cache-seeding import (${shown}${extra}); commit them so the cached import stamp stays clean`,
+        );
+      }
+    }
     timed("stamp", () => writeImportStamp(root, sketch, { godot, incrementalImports }));
     log(
       `imported ${countImportedSince(root, sketch, start)} assets of ${sketch} in ${passes} pass${passes === 1 ? "" : "es"}, ${incrementalImports} incremental imports after a clean one`,
@@ -628,6 +672,7 @@ export function ciImport(root, sketch = DEFAULT_SKETCH, options = {}) {
     try {
       importAndStamp(chain + 1);
     } catch (error) {
+      if (error instanceof SeedCacheDirtyError) throw error;
       return `the incremental import failed: ${error.message}`;
     }
     return "";

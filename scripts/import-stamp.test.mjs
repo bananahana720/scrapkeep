@@ -24,8 +24,10 @@ import {
   hasValidUidCache,
   importSketch,
   isCleanImportPass,
+  isNonGodotDigestFile,
   restoreSidecarImports,
   sidecarsPath,
+  sketchState,
   stampPath,
   unreferencedImports,
   writeImportStamp,
@@ -699,6 +701,220 @@ test("a shallow blobless clone fetches the stamped commit alone and keeps the hi
     execFileSync("git", ["-C", clone, "remote", "set-url", "origin", path.join(dir, "nowhere")]);
     writeFileSync(stampPath(clone, "sk"), JSON.stringify({ ...stamped, head: "1".repeat(40) }));
     assert.equal(fetchStampCommit(clone, "sk"), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("checkImportStamp skips computeImportDigest on exact-tree hits and sketchState honors includeDigest", () => {
+  const { dir, commit } = repo();
+  try {
+    commit("sk/a.gd", "extends RefCounted\nclass_name FastHit\nfunc f() -> int:\n\treturn 1\n");
+    const full = sketchState(dir, "sk");
+    assert.equal(typeof full.importDigest, "string");
+    assert.equal(full.importDigest.length, 64);
+
+    const fast = sketchState(dir, "sk", { includeDigest: false });
+    assert.equal(fast.tree, full.tree);
+    assert.equal(fast.head, full.head);
+    assert.equal(fast.dirty, false);
+    assert.equal(fast.importDigest, null);
+
+    mkdirSync(path.join(dir, "sk", ".godot"), { recursive: true });
+    writeImportStamp(dir, "sk", { godot: null });
+
+    let digestCalls = 0;
+    const countedDigest = (root, sketch) => {
+      digestCalls++;
+      return computeImportDigest(root, sketch);
+    };
+
+    assert.equal(
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: countedDigest }).ok,
+      true,
+    );
+    assert.equal(digestCalls, 0);
+
+    writeFileSync(path.join(dir, "sk", "a.gd"), "uncommitted\n");
+    assert.equal(
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: countedDigest }).ok,
+      false,
+    );
+    assert.equal(digestCalls, 0);
+
+    commit("sk/a.gd", "extends RefCounted\nclass_name FastHit\nfunc f() -> int:\n\treturn 2\n");
+    assert.equal(
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: countedDigest }).ok,
+      false,
+    );
+    assert.equal(digestCalls, 0);
+
+    writeFileSync(path.join(dir, "sk", ".godot", "uid_cache.bin"), "uid-cache");
+    assert.equal(
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: countedDigest }).ok,
+      true,
+    );
+    assert.equal(digestCalls, 1);
+
+    const savedStamp = readFileSync(stampPath(dir, "sk"), "utf8");
+    editJson(stampPath(dir, "sk"), ({ importDigest: _drop, ...rest }) => rest);
+    assert.equal(
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: countedDigest }).ok,
+      false,
+    );
+    assert.equal(digestCalls, 1);
+
+    writeFileSync(stampPath(dir, "sk"), savedStamp);
+    editJson(stampPath(dir, "sk"), (stamp) => ({ ...stamp, dirty: true }));
+    assert.equal(
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: countedDigest }).ok,
+      false,
+    );
+    assert.equal(digestCalls, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("v2 importDigest ignores non-Godot extensions and NOTICE while keeping imported images and Godot files", () => {
+  const { dir, commit } = repo();
+  try {
+    commit("sk/a.gd", "extends RefCounted\nclass_name DigestKeep\nfunc v() -> int:\n\treturn 1\n");
+    commit("sk/project.godot", "config_version=5\n");
+    commit("sk/export_presets.cfg", "[preset.0]\n");
+    commit("sk/assets/concepts/hero.png", "png-v1");
+    commit("sk/design-v3/ref.webp", "webp-v1");
+    commit("sk/assets/reference/board.jpg", "jpg-v1");
+    mkdirSync(path.join(dir, "sk", ".godot"), { recursive: true });
+    writeFileSync(path.join(dir, "sk", ".godot", "uid_cache.bin"), "uid-cache");
+    writeImportStamp(dir, "sk", { godot: null });
+
+    const baseline = computeImportDigest(dir, "sk");
+    assert.equal(typeof baseline, "string");
+    assert.equal(baseline.length, 64);
+
+    assert.equal(isNonGodotDigestFile("sk/NOTICE"), true);
+    assert.equal(isNonGodotDigestFile("sk/.gitignore"), true);
+    assert.equal(isNonGodotDigestFile("sk/formal/spec.md"), true);
+    assert.equal(isNonGodotDigestFile("sk/formal/.gdignore"), false);
+    assert.equal(isNonGodotDigestFile("sk/assets/concepts/hero.png"), false);
+    assert.equal(isNonGodotDigestFile("sk/project.godot"), false);
+    assert.equal(isNonGodotDigestFile("sk/export_presets.cfg"), false);
+
+    for (const [rel, body] of [
+      ["sk/formal/spec.md", "# spec\n"],
+      ["sk/tools/gen.py", "print(1)\n"],
+      ["sk/formal/Model.tla", "---- MODULE Model ----\n"],
+      ["sk/tools/run.sh", "#!/bin/sh\n"],
+      ["sk/LICENSE.txt", "MIT\n"],
+      ["sk/data/table.csv", "a,b\n1,2\n"],
+      ["sk/tests/list.tsv", "a\tb\n1\t2\n"],
+      ["sk/design-v3/storyboards/index.html", "<html></html>\n"],
+      ["sk/tools/fix.patch", "--- a\n+++ b\n"],
+      ["sk/tools/audit.mjs", "export const x = 1;\n"],
+      ["sk/.gitignore", ".godot/\n*.import\n"],
+      ["sk/NOTICE", "notice v1\n"],
+    ]) {
+      commit(rel, body);
+      assert.equal(computeImportDigest(dir, "sk"), baseline, `${rel} must not change importDigest`);
+      assert.equal(
+        checkImportStamp(dir, "sk", { godot: null }).ok,
+        true,
+        `${rel} edit must keep stamp valid`,
+      );
+    }
+
+    for (const [label, rel, body] of [
+      ["concept png", "sk/assets/concepts/hero.png", "png-v2"],
+      ["design-v3 webp", "sk/design-v3/ref.webp", "webp-v2"],
+      ["reference jpg", "sk/assets/reference/board.jpg", "jpg-v2"],
+      [".gdignore", "sk/formal/.gdignore", ""],
+      ["export_presets.cfg", "sk/export_presets.cfg", '[preset.0]\nname="p"\n'],
+      [
+        "gd header",
+        "sk/a.gd",
+        "extends Node\nclass_name DigestKeep\nfunc v() -> int:\n\treturn 1\n",
+      ],
+    ]) {
+      const before = computeImportDigest(dir, "sk");
+      commit(rel, body);
+      assert.notEqual(
+        computeImportDigest(dir, "sk"),
+        before,
+        `${label} edit must bust importDigest`,
+      );
+      assert.equal(
+        checkImportStamp(dir, "sk", { godot: null }).ok,
+        false,
+        `${label} edit must invalidate stamp`,
+      );
+      writeImportStamp(dir, "sk", { godot: null });
+      assert.equal(checkImportStamp(dir, "sk", { godot: null }).ok, true);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("ci-import --seeds-cache fails closed without writing a dirty stamp if Godot generates untracked .uid files", () => {
+  const { dir, commit } = importedRepo();
+  try {
+    commit("sk/new_script.gd", "extends Node\n");
+    const uidFile = path.join(dir, "sk", "new_script.gd.uid");
+
+    let incrementalPasses = 0;
+    const godotInc = fakeGodot(dir);
+    assert.throws(
+      () =>
+        ciImport(dir, "sk", {
+          seedsCache: true,
+          godot: null,
+          log: () => {},
+          runPass: () => {
+            incrementalPasses++;
+            writeFileSync(uidFile, "uid://generated-inc\n");
+            return godotInc.runPass();
+          },
+        }),
+      /Godot generated 1 untracked \.uid file during cache-seeding import \(sk\/new_script\.gd\.uid\)/,
+    );
+    assert.equal(incrementalPasses, 1);
+    assert.equal(existsSync(stampPath(dir, "sk")), false);
+    assert.equal(checkImportStamp(dir, "sk", { godot: null }).ok, false);
+
+    rmSync(uidFile, { force: true });
+    rmSync(path.join(dir, "sk", ".godot"), { recursive: true, force: true });
+    const godotClean = fakeGodot(dir);
+    assert.throws(
+      () =>
+        ciImport(dir, "sk", {
+          seedsCache: true,
+          godot: null,
+          log: () => {},
+          runPass: () => {
+            writeFileSync(uidFile, "uid://generated-clean\n");
+            return godotClean.runPass();
+          },
+        }),
+      /Godot generated 1 untracked \.uid file during cache-seeding import \(sk\/new_script\.gd\.uid\)/,
+    );
+    assert.equal(existsSync(stampPath(dir, "sk")), false);
+
+    rmSync(uidFile, { force: true });
+    rmSync(path.join(dir, "sk", ".godot"), { recursive: true, force: true });
+    const godotPr = fakeGodot(dir);
+    const prResult = ciImport(dir, "sk", {
+      seedsCache: false,
+      godot: null,
+      log: () => {},
+      runPass: () => {
+        writeFileSync(uidFile, "uid://generated-pr\n");
+        return godotPr.runPass();
+      },
+    });
+    assert.equal(prResult.clean, true);
+    assert.equal(readJson(stampPath(dir, "sk")).dirty, true);
+    assert.equal(checkImportStamp(dir, "sk", { godot: null }).ok, false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
