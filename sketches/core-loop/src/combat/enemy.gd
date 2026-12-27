@@ -3005,6 +3005,17 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return glyph
 
 
+# The same crack on a leaf of armour that a bone swings: `at` from the bone at rest, `out` the way the leaf looks.
+func _crack_leaf(rig: Skeleton3D, bone: String, at: Vector3, out: Vector3, size: float) -> void:
+	var leaf := BoneAttachment3D.new()
+	leaf.name = "Cracked" + bone
+	rig.add_child(leaf)
+	leaf.bone_name = bone
+	var crack := _add_crack(leaf, at, size)
+	crack.basis = Basis.looking_at(-out)
+	_EnemyModelKit.dress_plate((crack.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D)
+
+
 func is_tracking_movement(index: RefCounted) -> bool:
 	return _movement_index == index
 
