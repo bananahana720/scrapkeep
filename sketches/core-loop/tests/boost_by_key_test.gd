@@ -85,7 +85,7 @@ func _turns_after(hz: int, boosts: bool) -> float:
 func _after_boost(hz: int, way: Vector2, speed_z: float) -> Vector3:
 	await _start(way, speed_z)
 	_source.press = {"shift_pressed": true}
-	for tick in hz / 4:
+	for tick in floori(hz * 0.25):
 		await physics_frame
 	return _player.state.velocity
 
