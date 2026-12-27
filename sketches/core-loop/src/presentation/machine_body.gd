@@ -957,6 +957,11 @@ func _travel(delta: float) -> void:
 	_lean = (_lean + _lean_speed * delta).limit_length(LEAN_MAX)
 
 
+# How fast it is drawn driving, forward.
+func drawn_speed() -> float:
+	return _speed
+
+
 func _write() -> void:
 	var root: int = _row.root
 	var sway := EnemyMotion.motion_scale

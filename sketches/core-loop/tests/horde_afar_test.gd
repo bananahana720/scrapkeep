@@ -163,7 +163,7 @@ func _comes_back(few: bool) -> void:
 	for tick in 60:
 		_game.player.reset_to(home, Vector3.ZERO)
 		await physics_frame
-		drawn += absf(elite.machine._speed) / 90.0
+		drawn += absf(elite.machine.drawn_speed()) / Engine.physics_ticks_per_second
 	var went := from.distance_to(elite.global_position)
 	_t.check("%s: one that is knocked far off is drawn as fast as it goes" % name, afar and went > 2.0 and absf(drawn - went) < went * 0.15, "%.2f of %.2f m" % [drawn, went])
 
