@@ -9,6 +9,7 @@
 extends SceneTree
 
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
+const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const BallCarry := preload("res://src/core/ball_carry.gd")
@@ -123,11 +124,12 @@ func _stand_fight() -> void:
 	_t.check("planted control: the Warden is engaged", _game.flow.sealed and _game.flow.engaged(), "")
 
 
-func _owe() -> void:
+# The beaten Warden's weight makes an upgrade due by itself, a moment after the fall. Before that nothing may be due.
+func _owe(after_weight := false) -> void:
 	var tree = _game.player.tree
 	var before: bool = tree.pending()
 	tree.open_checkpoint()
-	_t.check("planted control: an upgrade falls due", not before and tree.pending(), "allowed %d of %d" % [tree.allowed, tree.max_depth])
+	_t.check("planted control: an upgrade falls due", before == after_weight and tree.pending(), "allowed %d of %d" % [tree.allowed, tree.max_depth])
 
 
 func _break_warden() -> void:
@@ -183,7 +185,7 @@ func _pick_due(due: float) -> void:
 	if due >= 0.0:
 		if due > 0.0:
 			await _wait_s(due)
-		_owe()
+		_owe(due > Flow.WEIGHT_AFTER_S)
 	var free := await _free_after(COMES_WITHIN_S)
 	var after := float(Engine.get_physics_frames() - _blow) / Engine.physics_ticks_per_second
 	_t.check("%s: nothing may open the pick for four seconds" % name, free >= 0.0 and after >= BEFORE_S and after <= 4.0 + LATE_S,
