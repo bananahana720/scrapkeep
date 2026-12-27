@@ -7,6 +7,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
 import {
+  CAT_FILE_MAX_BUFFER,
+  catFileBatch,
+  checksRemovedFromGit,
+  isAncestorWithFetch,
   nodeTestsForPaths,
   defaultWidth,
   mergedBranch,
@@ -2136,4 +2140,229 @@ test("sketch-fast cleans up detached base worktree on unmatched --test", () => {
   );
   assert.equal(res.status, 2, res.stderr + res.stdout);
   assert.deepEqual(listBaseWorktrees(), before);
+});
+
+test("referrers reverse index matches linear scan on hyphenated paths, boundaries, self-refs, and odd-path fallback", () => {
+  const entries = {
+    "design-v3/ui-audit/principles.json":
+      '{"self":"res://design-v3/ui-audit/principles.json","ref":"res://src/foo.gd"}',
+    "src/foo.gd": 'const SELF := "res://src/foo.gd"\n',
+    "src/foo.gdshader": "",
+    "src/uses_hyphen.gd":
+      'const A := "res://design-v3/ui-audit/principles.json"\nconst B := "res://design-v3/ui-audit/principles.json"\n',
+    "src/uses_foo_after_shader.gd":
+      'const S := preload("res://src/foo.gdshader")\nconst F := preload("res://src/foo.gd")\n',
+    "src/prefix_only.gd":
+      'const U := "res://src/foo.gd.uid"\nconst T := "res://src/foo.gd2"\nconst S := "res://src/foo.gdshader"\n',
+    "src/my file (1).gd": 'const SELF := "res://src/my file (1).gd"\n',
+    "tests/odd_test.gd":
+      'const O := load("res://src/my file (1).gd")\nconst U := load("res://src/my file (1).gd.uid")\n',
+    "tests/odd_prefix_only_test.gd": 'const U := load("res://src/my file (1).gd.uid")\n',
+    "tests/hyphen_test.gd": 'const P := "res://design-v3/ui-audit/principles.json"\n',
+  };
+  const index = files(entries);
+  assert.deepEqual(Object.keys(index), ["files", "tests", "cache"]);
+
+  assert.deepEqual(referrers(index, "design-v3/ui-audit/principles.json"), [
+    "src/uses_hyphen.gd",
+    "tests/hyphen_test.gd",
+  ]);
+  assert.deepEqual(referrers(index, "src/foo.gd"), [
+    "design-v3/ui-audit/principles.json",
+    "src/uses_foo_after_shader.gd",
+  ]);
+  assert.deepEqual(referrers(index, "src/foo.gdshader"), [
+    "src/uses_foo_after_shader.gd",
+    "src/prefix_only.gd",
+  ]);
+  assert.deepEqual(referrers(index, "src/my file (1).gd"), ["tests/odd_test.gd"]);
+  assert.deepEqual(referrers(index, "src/does_not_exist.gd"), []);
+  assert.deepEqual(Object.keys(index), ["files", "tests", "cache"]);
+});
+
+test("catFileBatch handles multi-byte UTF-8, missing specs, empty blobs, and skips git on empty spec list", () => {
+  let calls = 0;
+  const neverExec = () => {
+    calls++;
+    throw new Error("should not spawn git for empty spec list");
+  };
+  assert.equal(catFileBatch(process.cwd(), [], { execFile: neverExec }).size, 0);
+  assert.equal(calls, 0);
+  assert.equal(CAT_FILE_MAX_BUFFER, 256 * 1024 * 1024);
+
+  const observed = [];
+  const utf8Text = "— → 🚀\n";
+  const utf8Payload = Buffer.from(utf8Text, "utf8");
+  assert.ok(utf8Payload.length > utf8Text.length);
+  const fakeBuf = Buffer.concat([
+    Buffer.from(`${"a".repeat(40)} blob ${utf8Payload.length}\n`, "utf8"),
+    utf8Payload,
+    Buffer.from("\n", "utf8"),
+    Buffer.from("HEAD:missing.gd missing\n", "utf8"),
+  ]);
+  const mocked = catFileBatch("/tmp", ["HEAD:utf8.gd", "HEAD:missing.gd", "HEAD:utf8.gd"], {
+    execFile: (cmd, args, opts) => {
+      observed.push({ cmd, args, opts });
+      return fakeBuf;
+    },
+  });
+  assert.equal(observed.length, 1);
+  assert.equal(observed[0].opts.encoding, null);
+  assert.equal(observed[0].opts.maxBuffer, CAT_FILE_MAX_BUFFER);
+  assert.equal(mocked.get("HEAD:utf8.gd"), utf8Text);
+  assert.equal(mocked.get("HEAD:missing.gd"), null);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-cat-batch-"));
+  try {
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    git("init", "-q");
+    const testsDir = path.join(dir, "sketches/core-loop/tests");
+    mkdirSync(testsDir, { recursive: true });
+    const utf8Base =
+      'extends SceneTree\nfunc _initialize():\n\t_check("dash — arrow → rocket 🚀", true, "")\n\t_check("kept check", true, "")\n';
+    const noNewlineUtf8 = "# no trailing newline — → 🎯";
+    writeFileSync(path.join(testsDir, "utf8_test.gd"), utf8Base, "utf8");
+    writeFileSync(path.join(testsDir, "empty_test.gd"), "", "utf8");
+    writeFileSync(path.join(testsDir, "no_nl_test.gd"), noNewlineUtf8, "utf8");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "base",
+      "--no-gpg-sign",
+    );
+
+    const blobs = catFileBatch(dir, [
+      "HEAD:sketches/core-loop/tests/utf8_test.gd",
+      "HEAD:sketches/core-loop/tests/does_not_exist_test.gd",
+      "HEAD:sketches/core-loop/tests/empty_test.gd",
+      "HEAD:sketches/core-loop/tests/no_nl_test.gd",
+      "HEAD:sketches/core-loop/tests/utf8_test.gd",
+    ]);
+    assert.equal(blobs.get("HEAD:sketches/core-loop/tests/utf8_test.gd"), utf8Base);
+    assert.equal(blobs.get("HEAD:sketches/core-loop/tests/does_not_exist_test.gd"), null);
+    assert.equal(blobs.get("HEAD:sketches/core-loop/tests/empty_test.gd"), "");
+    assert.equal(blobs.get("HEAD:sketches/core-loop/tests/no_nl_test.gd"), noNewlineUtf8);
+
+    writeFileSync(
+      path.join(testsDir, "utf8_test.gd"),
+      'extends SceneTree\nfunc _initialize():\n\t_check("kept check", true, "")\n',
+      "utf8",
+    );
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "head",
+      "--no-gpg-sign",
+    );
+
+    const diffLines = git("diff", "--name-status", "-M", "HEAD~1", "HEAD").split("\n");
+    assert.deepEqual(checksRemovedFromGit(diffLines, "HEAD~1", "HEAD", dir), [
+      { test: "utf8_test.gd", labels: ["dash — arrow → rocket 🚀"] },
+    ]);
+
+    let zeroBatchSpecs = null;
+    assert.deepEqual(
+      checksRemovedFromGit(
+        ["A\tsketches/core-loop/tests/new_test.gd", "M\tscripts/sketch-fast.mjs"],
+        "HEAD~1",
+        "HEAD",
+        dir,
+        {
+          batch: (_cwd, specs) => {
+            zeroBatchSpecs = specs;
+            return catFileBatch(dir, specs, { execFile: neverExec });
+          },
+        },
+      ),
+      [],
+    );
+    assert.deepEqual(zeroBatchSpecs, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("isAncestorWithFetch skips git fetch when locally an ancestor and falls back to fetch otherwise", () => {
+  const sha = "a".repeat(40);
+  const runCase = (statuses) => {
+    const calls = [];
+    const queue = [...statuses];
+    const ok = isAncestorWithFetch(sha, {
+      cwd: "/repo",
+      run: (_cmd, args) => {
+        calls.push(args.slice(2));
+        return { status: queue.shift() };
+      },
+    });
+    return { ok, calls };
+  };
+
+  const localHit = runCase([0]);
+  assert.equal(localHit.ok, true);
+  assert.deepEqual(localHit.calls, [["merge-base", "--is-ancestor", sha, "HEAD"]]);
+
+  const missingThenFound = runCase([128, 0, 0]);
+  assert.equal(missingThenFound.ok, true);
+  assert.deepEqual(missingThenFound.calls, [
+    ["merge-base", "--is-ancestor", sha, "HEAD"],
+    ["fetch", "-q", "origin", sha],
+    ["merge-base", "--is-ancestor", sha, "HEAD"],
+  ]);
+
+  const shallowNotAncestorThenFound = runCase([1, 0, 0]);
+  assert.equal(shallowNotAncestorThenFound.ok, true);
+  assert.deepEqual(shallowNotAncestorThenFound.calls, [
+    ["merge-base", "--is-ancestor", sha, "HEAD"],
+    ["fetch", "-q", "origin", sha],
+    ["merge-base", "--is-ancestor", sha, "HEAD"],
+  ]);
+
+  const trulyNotAncestor = runCase([1, 0, 1]);
+  assert.equal(trulyNotAncestor.ok, false);
+  assert.equal(trulyNotAncestor.calls.length, 3);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-ancestor-"));
+  try {
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    git("init", "-q");
+    writeFileSync(path.join(dir, "a.txt"), "one\n");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "first",
+      "--no-gpg-sign",
+    );
+    const first = git("rev-parse", "HEAD");
+    writeFileSync(path.join(dir, "a.txt"), "two\n");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "second",
+      "--no-gpg-sign",
+    );
+    assert.equal(isAncestorWithFetch(first, { cwd: dir }), true);
+    assert.equal(isAncestorWithFetch("b".repeat(40), { cwd: dir }), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
