@@ -182,6 +182,39 @@ func _test_boom_tender_buoy_throw() -> void:
 	_clear_field()
 
 
+# A slow ball beside the red lane is safe, one inside it is hit, whatever the size of the drawn float.
+func _test_boom_tender_buoy_mark() -> void:
+	var usual := Engine.physics_ticks_per_second
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for beside: float in [-0.3, 0.3]:
+			for side: float in [-1.0, 1.0]:
+				_clear_field()
+				await _frames(2)
+				_game.player.reset_to(_ball_at)
+				var unit = _game.combat.spawn_enemy("boom_tender", _game.ctx.terrain.drop_point(_ball_at.x + 8.0, _ball_at.z, 1.5))
+				unit.popped[0] = true
+				unit.popped[1] = true
+				unit.pops = 2
+				unit._rest = 0.05
+				var hits := [0]
+				unit.hit_player.connect(func(_damage, _shove): hits[0] += 1)
+				await _step_until(func(): return unit.phase == unit.Phase.LIVE, 4 * hz)
+				var lane = unit.telegraph()
+				var thrown: bool = lane != null and unit._buoy_throw
+				if thrown:
+					var out: Vector3 = lane.dir.cross(Vector3.UP) * side * (lane.width * 0.5 + beside)
+					var to: Vector3 = lane.center + lane.dir * 8.0 + out
+					var stand: Vector3 = _game.ctx.terrain.drop_point(to.x, to.z, 1.05)
+					await _step_until(func():
+						_game.player.reset_to(stand)
+						return unit.phase != unit.Phase.LIVE, 2 * hz)
+				_t.check("%d Hz: a slow ball %.1f m %s the lane's edge" % [hz, absf(beside), "inside" if beside < 0.0 else "outside"],
+					thrown and hits[0] == (1 if beside < 0.0 else 0), "thrown %s, hit %d times" % [thrown, hits[0]])
+	Engine.physics_ticks_per_second = usual
+	_clear_field()
+
+
 func _test_netcaster_ceiling_drop() -> void:
 	_clear_field()
 	await _frames(2)
@@ -318,6 +351,7 @@ func _run() -> void:
 	_test_tell_floors()
 	await _test_swatter_sky_spank()
 	await _test_boom_tender_buoy_throw()
+	await _test_boom_tender_buoy_mark()
 	await _test_netcaster_ceiling_drop()
 	await _test_jolt_layer_cable_whip()
 	_game.free()
