@@ -19,6 +19,7 @@ const SPRAY := Color(0.7, 0.79, 0.77)
 ## Water that stands on the ground lies about this high.
 const WATER_M := 0.2
 const LATTICE := 64
+const EVERYWHERE_M := 5000.0
 ## Puffs, and as many bits of grit, to each step of a line, and how long the puffs last.
 const LOW := 4
 const LOW_S := 1.3
@@ -27,8 +28,9 @@ var _view: MultiMeshInstance3D
 var _paint: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 var _puffs: Array[Dictionary] = []
-## The point of the line each puff belongs to.
-var _of := PackedInt32Array()
+var _seen_in: AABB
+var _splashes := false
+var _flooded := false
 
 
 ## `place` and `size` are the block's (x across, y above its top, z forward). `cuts` holds shots, shot_gap_s
@@ -69,6 +71,7 @@ func build_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
 
 ## The same where water stands on the ground: a white splash with drops, that thins out towards the water.
 func build_splash_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
+	_splashes = true
 	_along(parent, line, key, func(at: Vector3, out: Vector3) -> void:
 		var top := at.y + WATER_M
 		_puff(at + Vector3(_some(0.4), 0.5, _some(0.4)), out * _rng.randf_range(0.5, 3.0), Vector3(0.5, _rng.randf_range(0.8, 1.3), 0.5),
@@ -85,23 +88,32 @@ func _along(parent: Node3D, line: PackedVector3Array, key: int, throw: Callable)
 		var out := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).cross(Vector3.UP).normalized()
 		for k in LOW:
 			throw.call(line[i], out if k % 2 == 0 else -out)
-		_of.resize(_puffs.size())
-		for k in range(i * 2 * LOW, _of.size()):
-			_of[k] = i
 	_draw(parent, Transform3D.IDENTITY, box.grow(6.0))
 
 
-## Of a cloud along a line, only the puffs of those points stay that `kept` has at their place.
-func keep(kept: Array[bool]) -> void:
-	for i in _puffs.size():
-		if not kept[_of[i]]:
-			_puffs[i].thick = 0.0
-			_view.multimesh.set_instance_custom_data(i, Color(_puffs[i].start, _puffs[i].life, _puffs[i].seed, 0.0))
+## For a cloud along a line: at this point of it the bed can flood.
+func mark_bed(point: int) -> void:
+	for i in range(point * 2 * LOW, (point + 1) * 2 * LOW):
+		_puffs[i].water.z = 1.0
+		_view.multimesh.set_instance_transform(i, _stance(_puffs[i], Transform3D.IDENTITY))
 
 
-## How many puffs are drawn at all.
+## Whether the bed is under water. Then the splash is seen there, and the dust only beside it.
+func flood(under_water: bool) -> void:
+	_flooded = under_water
+	_paint.set_shader_parameter("flooded", float(under_water))
+
+
+## How many puffs there are to see.
 func count() -> int:
-	return _puffs.filter(func(puff: Dictionary) -> bool: return puff.thick > 0.0).size()
+	return _puffs.filter(func(puff: Dictionary) -> bool: return (_flooded and puff.water.z > 0.0) == _splashes).size()
+
+
+## Draws it with nothing to see, wherever the lens looks, so that the graphics card has all it needs before the first puff.
+func rehearse(on: bool) -> void:
+	pose(-1.0)
+	_view.visible = on
+	_view.custom_aabb = _seen_in.grow(EVERYWHERE_M) if on else _seen_in
 
 
 func pose(t: float) -> void:
@@ -128,6 +140,10 @@ func _puff(at: Vector3, fly: Vector3, grow: Vector3, start: float, life: float, 
 		"tint": tint.srgb_to_linear() * _rng.randf_range(0.8, 1.2), "seed": _rng.randf(), "water": Vector3.ZERO if is_nan(water_y) else Vector3(water_y, 1.0, 0.0)})
 
 
+static func _stance(puff: Dictionary, place: Transform3D) -> Transform3D:
+	return Transform3D(Basis(place.basis * puff.fly, puff.grow, puff.water), place * puff.at)
+
+
 func _lattice() -> ImageTexture:
 	var bytes := PackedByteArray()
 	bytes.resize(LATTICE * LATTICE)
@@ -142,6 +158,7 @@ func _draw(parent: Node3D, place: Transform3D, seen_in: AABB) -> void:
 	_paint = ShaderMaterial.new()
 	_paint.shader = SHADER
 	_paint.set_shader_parameter("lattice", _lattice())
+	_paint.set_shader_parameter("splashes", float(_splashes))
 	quad.material = _paint
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -151,13 +168,14 @@ func _draw(parent: Node3D, place: Transform3D, seen_in: AABB) -> void:
 	multi.instance_count = _puffs.size()
 	for i in _puffs.size():
 		var puff := _puffs[i]
-		multi.set_instance_transform(i, Transform3D(Basis(place.basis * puff.fly, puff.grow, puff.water), place * puff.at))
+		multi.set_instance_transform(i, _stance(puff, place))
 		multi.set_instance_color(i, puff.tint)
 		multi.set_instance_custom_data(i, Color(puff.start, puff.life, puff.seed, puff.thick))
 	_view = MultiMeshInstance3D.new()
 	_view.name = "BlastDust"
 	_view.multimesh = multi
 	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_seen_in = seen_in
 	_view.custom_aabb = seen_in
 	parent.add_child(_view)
 	pose(-1.0)

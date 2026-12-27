@@ -1,7 +1,7 @@
 extends Node3D
 ## The dust a wall leaves when it drops into the ground: low puffs along the line where it stood, rolling off to both
 ## sides, and a white splash where water stands. Both are planned and drawn, unseen, while the wall still stands, so
-## nothing is made in the moment it drops.
+## nothing is made or asked in the moment it drops.
 
 const BlastDust := preload("res://src/world/blast_dust.gd")
 const DamGround := preload("res://src/presentation/dam_ground.gd")
@@ -10,35 +10,79 @@ const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const STEP_M := 1.1
 const LOOK_M := 0.7
 
+## This many pictures the clouds are drawn with nothing to see while the wall stands.
+const REHEARSED := 30
+
 var _dust := BlastDust.new()
 var _splash := BlastDust.new()
+var _line := PackedVector3Array()
+var _water: DamGround
+var _pictures := 0
+var _asked := 0
+var _drops := false
 var _clock := 0.0
 
 
 ## Waits for `works` to take `row` away.
 func wait(works: Node3D, row: Dictionary, ground: Callable) -> void:
-	var line := foot(row, ground)
-	_dust.build_along(self, line, hash(row["id"]))
-	_splash.build_splash_along(self, line, hash(row["id"]))
-	set_process(false)
+	_line = foot(row, ground)
+	_dust.build_along(self, _line, hash(row["id"]))
+	_splash.build_splash_along(self, _line, hash(row["id"]))
+	_rehearse(true)
 	works.sank.connect(func(id: String, seen: bool) -> void:
 		if id != row["id"]:
 			return
 		if seen:
-			var wet: Array[bool] = []
-			var dry: Array[bool] = []
-			for at in line:
-				wet.append(_wet(at))
-				dry.append(not wet[-1])
-			_dust.keep(dry)
-			_splash.keep(wet)
-			set_process(true)
+			_drop()
 		else:
 			queue_free())
 
 
-func _wet(at: Vector3) -> bool:
-	return get_tree().get_nodes_in_group(DamGround.GROUP).any(func(water: DamGround) -> bool: return water.wet_at(at))
+## One place a picture, so that nothing is left to ask when the wall drops.
+func _get_ready() -> void:
+	_pictures += 1
+	if _pictures == REHEARSED:
+		_rehearse(false)
+	if not _finds_water():
+		return
+	if is_ready():
+		set_process(_pictures < REHEARSED)
+	else:
+		_ask()
+
+
+## Whether the water's bed is known along the whole line.
+func is_ready() -> bool:
+	return _asked == _line.size()
+
+
+func _finds_water() -> bool:
+	if not is_instance_valid(_water):
+		_water = get_tree().get_first_node_in_group(DamGround.GROUP) as DamGround
+	return _water != null
+
+
+func _ask() -> void:
+	if _water.floods_at(_line[_asked]):
+		_dust.mark_bed(_asked)
+		_splash.mark_bed(_asked)
+	_asked += 1
+
+
+func _drop() -> void:
+	_drops = true
+	_rehearse(false)
+	var full := _finds_water() and _water.is_full()
+	while full and not is_ready():
+		_ask()
+	_dust.flood(full)
+	_splash.flood(full)
+	set_process(true)
+
+
+func _rehearse(on: bool) -> void:
+	_dust.rehearse(on)
+	_splash.rehearse(on)
 
 
 ## How many puffs of dust and how many of the splash are left to draw.
@@ -83,6 +127,9 @@ static func _on_ground(at: Vector3, ground: Callable) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if not _drops:
+		_get_ready()
+		return
 	_clock += delta
 	_dust.pose(_clock)
 	_splash.pose(_clock)

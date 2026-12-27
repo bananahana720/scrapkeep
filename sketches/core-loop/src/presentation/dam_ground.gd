@@ -92,10 +92,15 @@ func pose(w, driver, base: Vector3, dt: float) -> void:
 	_warn_splash(w, count, base)
 
 
-# Whether water stands at a place of the world. A lane that only runs with it for a moment does not count.
-func wet_at(at: Vector3) -> bool:
+# Whether the whole yard is under water. A lane that only runs with it for a moment does not count.
+func is_full() -> bool:
+	return _full and _pool.visible
+
+
+# Whether a place of the world is under water when the yard is.
+func floods_at(at: Vector3) -> bool:
 	var here := to_local(at)
-	return _full and _pool.visible and YARD.has_point(Vector2(here.x, here.z)) and GateWater.deep_m(YARD, _bed, here.x, here.z) > 0.0
+	return YARD.has_point(Vector2(here.x, here.z)) and GateWater.deep_m(YARD, _bed, here.x, here.z) > 0.0
 
 
 # The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.

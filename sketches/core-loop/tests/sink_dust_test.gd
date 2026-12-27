@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 timeout=60s
 # PLANT --plant-tall -> [no puff rises over the ball's top by more than a metre]: the cloud lies 2 m higher
 # PLANT --plant-dry -> [in standing water it is all splash]: nobody knows of the water
+# PLANT --plant-late -> [phase 2: before the wall drops the water's bed is known]: the wall drops at once
 # PLANT --plant-stuck -> [soon it is gone]: its clock stands still
 extends SceneTree
 
@@ -21,6 +22,8 @@ const WALL := "return_wall"
 const GROUND_Y := -0.5
 const LOW_M := 3.1
 const GONE_S := 1.5
+## No fight is shorter than this.
+const FIGHT_FRAMES := 90
 ## The wall is about 50 m long, and no gap in its dust is wider than this.
 const LONG_M := 40.0
 const GAP_M := 1.5
@@ -101,10 +104,12 @@ func _drops() -> void:
 	if T.plant_active("--plant-stuck"):
 		cloud.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(10)
-	_t.check("while the wall stands no dust is seen", not cloud.visible)
+	_t.check("while the wall stands it is drawn, for the graphics card, with no puff begun", cloud.visible and _clock(cloud) < 0.0)
+	await _frames(SinkDust.REHEARSED)
+	_t.check("and soon no longer", not cloud.visible)
 	works.sink([WALL], true)
 	await _frames(3)
-	_t.check("as it drops the dust is there", cloud.visible or T.plant_active("--plant-stuck"))
+	_t.check("as it drops the dust is there", (cloud.visible and _clock(cloud) > 0.0) or T.plant_active("--plant-stuck"))
 	await _frames(int(GONE_S * 60.0))
 	_t.check("soon it is gone", _cloud(works) == null)
 	works.free()
@@ -112,7 +117,9 @@ func _drops() -> void:
 
 # From the second drum on the whole yard is under water, before that only a lane for a moment.
 func _splashes() -> void:
-	for phase: int in [1, 2]:
+	for case: Array in [[1, true], [2, true], [2, false]]:
+		var phase: int = case[0]
+		var waits: bool = case[1]
 		var winch := Winch.new()
 		var driver := Driver.new()
 		driver.count.phase = phase
@@ -126,14 +133,24 @@ func _splashes() -> void:
 		var works := _works()
 		var dust: SinkDust = _cloud(works).get_parent()
 		var all := dust.puffs()
+		if waits and not T.plant_active("--plant-late"):
+			await _frames(FIGHT_FRAMES)
+		if waits:
+			_t.check("phase %d: before the wall drops the water's bed is known" % phase, dust.is_ready())
 		works.sink([WALL], true)
 		if phase == 1:
 			_t.eq("on dry ground it is all dust", dust.puffs(), Vector2i(all.x, 0))
+		elif waits:
+			_t.eq("in standing water it is all splash", dust.puffs(), Vector2i(0, all.x))
 		else:
-			_t.eq("in standing water it is all splash", dust.puffs(), Vector2i(0, all.y))
+			_t.eq("and so it is when the wall drops at once", dust.puffs(), Vector2i(0, all.x))
 		works.free()
 		water.free()
 		await _frames(1)
+
+
+func _clock(cloud: MultiMeshInstance3D) -> float:
+	return (cloud.multimesh.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("clock")
 
 
 func _was_gone() -> void:

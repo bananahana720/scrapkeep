@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_m
 // Powder smoke and rock dust of a blast, all puffs in one draw. Each puff flies, grows and thins out as a
 // function of `clock` alone, so nothing is moved from outside and the same clock is the same cloud.
 //   MODEL_MATRIX[0] speed at the start, [1] radius at the start and at the end, then how fast it rises
-//   MODEL_MATRIX[2] the height of the water it stands on, and 1 if there is any
+//   MODEL_MATRIX[2] the height of the water it stands on, 1 if there is any, and 1 where the bed can flood
 //   INSTANCE_CUSTOM  when it starts, how long it lives, its own number, how thick it is
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 
@@ -13,6 +13,9 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D lattice : filter_linear, repeat_enable;
 uniform float clock = -1.0;
 uniform float drag = 1.1;
+// Whether the bed is under water, and whether this cloud is what is thrown up there or what is left on dry ground.
+uniform float flooded = 0.0;
+uniform float splashes = 0.0;
 
 varying float age;
 varying flat float seed;
@@ -43,6 +46,8 @@ void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	// It comes and goes with its age, and the metres in front of the lens stay clear.
 	there = step(0.0, age) * smoothstep(0.0, 0.07, age) * (1.0 - smoothstep(0.4, 1.0, age)) * smoothstep(4.0, 12.0, -puff_middle.z);
+	float wet = MODEL_MATRIX[2].z * flooded;
+	there *= mix(1.0 - wet, wet, splashes);
 	// A puff that nobody can see has no size, so it costs no pixel.
 	puff_view = puff_middle + (there > 0.004 ? vec3(VERTEX.xy * radius, 0.0) : vec3(0.0));
 	POSITION = PROJECTION_MATRIX * vec4(puff_view, 1.0);
