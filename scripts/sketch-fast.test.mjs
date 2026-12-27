@@ -74,6 +74,7 @@ import {
   removedChecks,
   checksRemoved,
   parseSkipsAndXfails,
+  extractRunNotes,
   uiAuditGate,
   knownFailingOverdueGate,
   parksNamed,
@@ -583,9 +584,9 @@ test("a test with no timings row is priced at 180 s", () => {
   assert.equal(out.estimateMs, 90_000);
 });
 
-test("parseArgs defaults to origin/main and a 15 minute budget", () => {
+test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.deepEqual(parseArgs([]), {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -609,7 +610,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   assert.equal(parseArgs(["--ci-godot-only"]).ciGodotOnly, true);
   assert.deepEqual(parseArgs(["--shard", "1/2"]).shard, { index: 1, total: 2 });
   assert.deepEqual(parseArgs(["--shard", "2/2", "--ci-godot-only", "--width", "4"]), {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -630,7 +631,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   assert.throws(() => parseArgs(["--shard", "3/2"]), /out of range/);
   assert.throws(() => parseArgs(["--width", "0"]), /positive integer/);
   assert.deepEqual(parseArgs(["--test", "a_test", "--test", "b_*"]), {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -1747,6 +1748,35 @@ test("parseSkipsAndXfails separates SKIP, XFAIL, and XPASS without polluting cou
   });
   assert.deepEqual(countChecks(output), { passes: 1, fails: 0 });
   assert.deepEqual(failingChecks(output), []);
+
+  const strippedSoloRun = {
+    test: "tests/solo_xpass_test.gd",
+    ok: true,
+    notes: parseSkipsAndXfails(output),
+  };
+  assert.deepEqual(extractRunNotes(strippedSoloRun, new Set()), {
+    skips: ["SKIP missing asset (no ogg)"],
+    xfails: ["open tag overlap"],
+    xpasses: ["fixed tag fit"],
+  });
+  assert.equal(
+    extractRunNotes(
+      { test: "tests/clean_test.gd", ok: true, notes: { skips: [], xfails: [], xpasses: [] } },
+      new Set(),
+    ),
+    null,
+  );
+  assert.deepEqual(
+    extractRunNotes(
+      {
+        test: "tests/changed_test.gd",
+        ok: true,
+        notes: { skips: ["SKIP x"], xfails: [], xpasses: [] },
+      },
+      new Set(["tests/changed_test.gd"]),
+    ),
+    { skips: ["SKIP x"], xfails: [], xpasses: [] },
+  );
 });
 
 test("PATH_RULES route colour, save-store, and test-batch edits to guard tests and ALWAYS includes presentation_random_lint_test", () => {

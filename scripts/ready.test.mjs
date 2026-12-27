@@ -262,12 +262,52 @@ testIn(
     const git = repository(root);
     const since = () =>
       workSince(root, path.join(root, SKETCH), git("rev-parse", "origin/t3/trunk"));
-    assert.deepEqual(since(), { asked: [], lost: [] });
+    assert.deepEqual(since(), { asked: [], lost: [], alone: [] });
     put(root, `${SKETCH}/src/ball.gd`, "extends Node\nsignal hit\nfunc roll(speed):\n\tpass\n");
     put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
-    const { asked, lost } = since();
+    const { asked, lost, alone } = since();
     assert.deepEqual(asked, ["tests/ball_test.gd"]);
     assert.equal(lost.length, 1);
+    assert.deepEqual(alone, []);
+  },
+);
+
+testIn(
+  "a changed base class adds an extending subclass to alone and planParts schedules it isolated",
+  (root) => {
+    const git = repository(root);
+    put(root, `${SKETCH}/src/base.gd`, "class_name BaseThing\nextends Node\n");
+    put(root, `${SKETCH}/tests/sub_test.gd`, "extends BaseThing\n");
+    put(root, `${SKETCH}/src/leaf.gd`, "extends Node\n");
+    git("add", "-A");
+    git("commit", "-qm", "add base and sub");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+    const base = git("rev-parse", "origin/t3/trunk");
+
+    put(root, `${SKETCH}/src/leaf.gd`, "extends Node\nvar n := 1\n");
+    assert.deepEqual(workSince(root, path.join(root, SKETCH), base).alone, []);
+
+    put(root, `${SKETCH}/src/base.gd`, "class_name BaseThing\nextends Node\nvar v := 1\n");
+    assert.deepEqual(workSince(root, path.join(root, SKETCH), base).alone, ["tests/sub_test.gd"]);
+
+    const work = path.join(root, "work");
+    mkdirSync(work, { recursive: true });
+    const parts = planParts(work, {
+      scripts: ["src/base.gd", "tests/sub_test.gd"],
+      scenes: [],
+      asked: [],
+      alone: ["tests/sub_test.gd"],
+      full: true,
+    });
+    const alonePart = parts.at(-1);
+    assert.equal(alonePart.name, "alone-1");
+    assert.equal(alonePart.reads, true);
+    const listArg = alonePart.args.find((arg) => arg.startsWith("--scripts="));
+    assert.ok(listArg);
+    assert.equal(
+      readFileSync(listArg.slice("--scripts=".length), "utf8"),
+      "res://tests/sub_test.gd",
+    );
   },
 );
 
@@ -595,29 +635,100 @@ test("a push without a pass: named on our machines, refused from the cloud and t
 });
 
 testIn(
-  "workSince in --full mode keeps lost-listener detection while skipping asked and non-src reads",
+  "workSince in --full mode skips asked and tests textsAt while preserving lost and full alone coverage",
   (root) => {
     const git = repository(root);
     const sketchDir = path.join(root, SKETCH);
-    const base = git("rev-parse", "origin/t3/trunk");
-    put(root, `${SKETCH}/src/ball.gd`, "extends Node\nsignal hit\nfunc roll(speed):\n\tpass\n");
-    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+    put(
+      root,
+      `${SKETCH}/src/ball.gd`,
+      "extends Node\nsignal hit\nsignal lonely\nfunc roll():\n\tpass\n",
+    );
+    put(root, `${SKETCH}/src/base.gd`, "class_name FullBase\nextends Node\n");
+    put(
+      root,
+      `${SKETCH}/tests/sub_test.gd`,
+      "extends FullBase\nfunc watch(b):\n\tb.lonely.connect(watch)\n",
+    );
+    put(root, `${SKETCH}/src/src_base.gd`, "class_name SrcBase\nextends Node\n");
+    put(root, `${SKETCH}/src/src_child.gd`, "extends SrcBase\n");
+    git("add", "-A");
+    git("commit", "-qm", "add base classes and subclasses");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+    const fullBase = git("rev-parse", "origin/t3/trunk");
 
-    const normal = workSince(root, sketchDir, base);
+    put(
+      root,
+      `${SKETCH}/src/ball.gd`,
+      "extends Node\nsignal hit\nsignal lonely\nfunc roll(speed):\n\tpass\n",
+    );
+    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+    put(root, `${SKETCH}/src/base.gd`, "class_name FullBase\nextends Node\nvar x := 1\n");
+
+    const normal = workSince(root, sketchDir, fullBase);
     assert.deepEqual(normal.asked, ["tests/ball_test.gd"]);
     assert.equal(normal.lost.length, 1);
+    assert.match(normal.lost[0], /the signal hit /);
+    assert.deepEqual(normal.alone, ["tests/sub_test.gd"]);
 
-    symlinkSync(
-      path.join(root, "does-not-exist.gd"),
-      path.join(sketchDir, "tests", "unreadable_test.gd"),
-    );
-    const fullResult = workSince(root, sketchDir, base, { full: true });
-    assert.deepEqual(fullResult.asked, []);
-    assert.deepEqual(fullResult.lost, normal.lost);
+    const fullWithTestSub = workSince(root, sketchDir, fullBase, { full: true });
+    assert.deepEqual(fullWithTestSub.asked, []);
+    assert.deepEqual(fullWithTestSub.lost, normal.lost);
+    assert.deepEqual(fullWithTestSub.alone, ["tests/sub_test.gd"]);
 
     git("checkout", "--", `${SKETCH}/src`);
+    put(root, `${SKETCH}/tests/sub_test.gd`, "extends FullBase\n");
+    assert.deepEqual(workSince(root, sketchDir, fullBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: ["tests/sub_test.gd"],
+    });
+
+    git("checkout", "--", `${SKETCH}/tests`);
     put(root, `${SKETCH}/tests/ball_test.gd`, "# edited test only\n");
-    assert.deepEqual(workSince(root, sketchDir, base, { full: true }), { asked: [], lost: [] });
+    assert.deepEqual(workSince(root, sketchDir, fullBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: [],
+    });
+
+    git("checkout", "--", `${SKETCH}/tests`);
+    put(root, `${SKETCH}/src/src_base.gd`, "class_name SrcBase\nextends Node\nvar y := 1\n");
+    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+    const fullWithSrcChild = workSince(root, sketchDir, fullBase, { full: true });
+    assert.deepEqual(fullWithSrcChild.asked, []);
+    assert.equal(fullWithSrcChild.lost.length, 1);
+    assert.match(fullWithSrcChild.lost[0], /the signal hit /);
+    assert.deepEqual(fullWithSrcChild.alone, ["src/src_child.gd"]);
+  },
+);
+
+testIn(
+  "workSince in --full mode short-circuits without reading scripts when no .gd file changed",
+  (root) => {
+    const git = repository(root);
+    const sketchDir = path.join(root, SKETCH);
+    const brokenLink = path.join(sketchDir, "tests", "unreadable_test.gd");
+    symlinkSync(path.join(root, "does-not-exist.gd"), brokenLink);
+    git("add", "-A");
+    git("commit", "-qm", "commit unreadable test symlink");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+    const cleanBase = git("rev-parse", "origin/t3/trunk");
+
+    assert.throws(() => readFileSync(brokenLink, "utf8"));
+    assert.deepEqual(workSince(root, sketchDir, cleanBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: [],
+    });
+
+    put(root, "README.md", "updated\n");
+    put(root, `${SKETCH}/notes.txt`, "not a gd script\n");
+    assert.deepEqual(workSince(root, sketchDir, cleanBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: [],
+    });
   },
 );
 

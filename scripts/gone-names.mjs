@@ -8,11 +8,12 @@ import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 
-const HELP = `node scripts/gone-names.mjs --base <ref>
+const HELP = `node scripts/gone-names.mjs --base <ref> [--pr]
 
 Names each script line that still uses a func, var, const, signal or class which is declared no more, where
 the call is untyped and so loads without a word: thing.name, call("name"), has_method("name"). It compares
 with <ref> and with the other side of every merge made since. sketch:load and the push check run it.
+Pass --pr on a pull request merge so only <ref> is excused as pre-existing trunk.
 A line that means a different thing with the same name ends with  # gone-name-ok`;
 
 const DECLARES =
@@ -252,7 +253,7 @@ function rowsNaming(texts, names) {
   return rows;
 }
 
-export function goneNames(root, { base, sketch = DEFAULT_SKETCH } = {}) {
+export function goneNames(root, { base, sketch = DEFAULT_SKETCH, pr = false } = {}) {
   const sources = `${sketch}/src/*.gd`;
   const scripts = `${sketch}/*.gd`;
   const listed = (args) => gitLines(args, { cwd: root });
@@ -277,7 +278,9 @@ export function goneNames(root, { base, sketch = DEFAULT_SKETCH } = {}) {
     if (used.length) candidates.push([name, used]);
   }
   if (!candidates.length) return [];
-  const old = brokenBefore(root, before.revs, sources);
+  // quirk: on a pull request merge (HEAD^1 = base, HEAD^2 = PR head), only base is already merged trunk,
+  // quirk: so PR head's own broken lines are not excused as pre-existing trunk breaks.
+  const old = brokenBefore(root, pr ? [base] : before.revs, sources);
   const unbroken = [];
   for (const [name, used] of candidates) {
     const fresh = used.filter((row) => !old(row, name));
@@ -329,10 +332,10 @@ export function renderGone(found) {
 }
 
 function main(argv) {
-  const { values } = parseCliArgs(argv, { flags: ["help"], values: ["base"] });
+  const { values } = parseCliArgs(argv, { flags: ["help", "pr"], values: ["base"] });
   if (values.help || !values.base) return console.log(HELP);
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
-  const found = goneNames(root, { base: values.base });
+  const found = goneNames(root, { base: values.base, pr: values.pr });
   console.log(renderGone(found));
   process.exitCode = found.length ? 1 : 0;
 }

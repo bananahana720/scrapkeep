@@ -255,3 +255,117 @@ test("a merge that loses a name by hand warns", () => {
     ({ found }) => assert.deepEqual(found, ["Gauge probe.gd"]),
   );
 });
+
+test("CLI --constants passes on clean repo and fails with file:line on undeclared constant", () => {
+  const script = path.join(import.meta.dirname, "asked-names.mjs");
+  repo(
+    {
+      "src/reactor.gd": "const KEPT := 1\n",
+      "tests/ok_test.gd": "func run(sheet):\n\tprint(sheet.KEPT)\n",
+    },
+    ({ root, write }) => {
+      const run = () =>
+        spawnSync(process.execPath, [script, "--constants"], { cwd: root, encoding: "utf8" });
+      const clean = run();
+      assert.equal(clean.status, 0, clean.stderr);
+      assert.match(clean.stdout, /0 unknown constants/);
+
+      write({ "tests/bad_test.gd": "func run(sheet):\n\tprint(sheet.BOGUS_CONST)\n" });
+      const red = run();
+      assert.equal(red.status, 1);
+      assert.match(
+        red.stderr,
+        /sketches\/core-loop\/tests\/bad_test\.gd:2\s+asks for sheet\.BOGUS_CONST/,
+      );
+    },
+  );
+});
+
+test("CLI --base checks committed PR removals on synthetic PR merge and fails loud on bad ref", () => {
+  const script = path.join(import.meta.dirname, "asked-names.mjs");
+  const commit = (git, message) =>
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message);
+  const sha = (root, ref) =>
+    spawnSync("git", ["rev-parse", ref], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const prMerge = (files, prChanges, run) =>
+    repo(files, ({ root, write, git }) => {
+      const baseSha = sha(root, "HEAD");
+      git("checkout", "-qb", "pr-head");
+      write(prChanges);
+      commit(git, "pr work");
+      git("checkout", "-q", "-");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "merge",
+        "-q",
+        "--no-ff",
+        "--no-edit",
+        "pr-head",
+      );
+      return run({ root, baseSha });
+    });
+
+  prMerge(
+    {
+      "src/a.gd": "class_name AlphaA\nconst SPAN := 1\n",
+      "src/b.gd": "const SPAN := 2\n",
+      "tests/a_test.gd":
+        'const A = preload("res://src/a.gd")\nfunc run():\n\tprint(A.SPAN, AlphaA.SPAN)\n',
+      "tests/b_test.gd": "func run(b):\n\tprint(b.SPAN)\n",
+    },
+    { "src/a.gd": "class_name AlphaA\nconst OTHER := 1\n" },
+    ({ root, baseSha }) => {
+      const red = spawnSync(process.execPath, [script, "--base", baseSha], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.equal(red.status, 1, red.stdout + red.stderr);
+      assert.match(red.stderr, /a_test\.gd:3/);
+      assert.doesNotMatch(red.stderr, /b_test\.gd/);
+
+      const badRef = spawnSync(process.execPath, [script, "--base", "nonexistent_ref_xyz"], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.notEqual(badRef.status, 0);
+    },
+  );
+
+  prMerge(
+    {
+      "tests/support/h.gd": "static func helper() -> int:\n\treturn 1\n",
+      "tests/use_test.gd":
+        'const H = preload("res://tests/support/h.gd")\nfunc run():\n\tprint(H.helper())\n',
+    },
+    { "tests/support/h.gd": "static func other() -> int:\n\treturn 2\n" },
+    ({ root, baseSha }) => {
+      const red = spawnSync(process.execPath, [script, "--base", baseSha], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.equal(red.status, 1, red.stdout + red.stderr);
+      assert.match(red.stderr, /use_test\.gd:3/);
+    },
+  );
+
+  prMerge(
+    {
+      "src/a.gd": "const SPAN := 1\n",
+      "tests/a_test.gd": 'const A = preload("res://src/a.gd")\nfunc run():\n\tprint(A.SPAN)\n',
+    },
+    {
+      "src/a.gd": "const OTHER := 1\n",
+      "tests/a_test.gd": 'const A = preload("res://src/a.gd")\nfunc run():\n\tprint(A.OTHER)\n',
+    },
+    ({ root, baseSha }) => {
+      const green = spawnSync(process.execPath, [script, "--base", baseSha], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.equal(green.status, 0, green.stderr);
+    },
+  );
+});

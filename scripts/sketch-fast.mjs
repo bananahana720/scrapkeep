@@ -48,7 +48,7 @@ import {
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
-import { readLedger } from "./known-failing.mjs";
+import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
   checkLedger as checkUiLedger,
@@ -57,7 +57,7 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { ENGINE_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, discoverCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -86,7 +86,7 @@ const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
 
-  --base <ref>       what you changed is what differs from this commit (default origin/main)
+  --base <ref>       what you changed is what differs from this commit (default origin/t3/trunk)
   --test <name>      run this test and no other; may be given more than once, * is a wildcard
   --list             print the tests a hand-in needs and start nothing
   --dry-run          print the plan and start nothing
@@ -275,7 +275,7 @@ export function resolveNamedTests(allTests, patterns) {
 
 export function parseArgs(argv) {
   const options = {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -1340,10 +1340,17 @@ export function runGodot(
         killed: child.killedByLane === true,
         timedOut,
         leaked: leakedAtExit(output),
+        notes: parseSkipsAndXfails(output),
         output,
       });
     });
   });
+}
+
+export function extractRunNotes(result, changedTests) {
+  const runNotes = result.notes ?? (result.output ? parseSkipsAndXfails(result.output) : null);
+  if (!runNotes) return null;
+  return changedTests.has(result.test) || runNotes.xpasses.length > 0 ? runNotes : null;
 }
 
 function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = null) {
@@ -1392,6 +1399,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           leaked: leakedAtExit(row.output),
           killed: false,
           timedOut: false,
+          notes: parseSkipsAndXfails(row.output),
           output: row.output,
           batched: true,
         };
@@ -2028,12 +2036,7 @@ async function runMain(registerCleanup) {
         .filter((file) => file && !file.startsWith(SKETCH) && !file.includes("node_modules"));
       let coveredByCi = [];
       if (options.ciGodotOnly) {
-        try {
-          const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-          coveredByCi = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
-        } catch {
-          coveredByCi = [];
-        }
+        coveredByCi = discoverCiTestFiles(root);
       }
       nodeTests = selectStage1NodeTests({
         changedNode: changed.node,
@@ -2154,7 +2157,8 @@ async function runMain(registerCleanup) {
   const results = [];
   const flaky = [];
   const ledgerFlaky = [];
-  const flakeRows = ledgerFlakes((await readLedger(root))?.rows ?? []);
+  const ledgerRows = (await readLedger(root))?.rows ?? [];
+  const flakeRows = ledgerFlakes(ledgerRows);
   const baseRed = [];
   const noVerdict = [];
   let prRed = null;
@@ -2344,8 +2348,9 @@ async function runMain(registerCleanup) {
     if (result.leaked) leaking.add(result.test);
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
     const cut = result.killed === true && !result.ok;
-    if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
-      notesByTest.set(result.test, parseSkipsAndXfails(result.output));
+    const runNotes = extractRunNotes(result, changedTests);
+    if (runNotes) {
+      notesByTest.set(result.test, runNotes);
     }
     results.push({
       test: result.test,
@@ -2516,6 +2521,22 @@ async function runMain(registerCleanup) {
     stage("xfails", false, {
       note: `newly passing xfail reported: ${detail}`,
       xpasses: receipt.newly_passing_xfails,
+    });
+  }
+  const ledgerXpasses = findLedgerXpasses(
+    results.filter((row) => row.ok && !row.stopped).map((row) => row.test),
+    ledgerRows,
+  );
+  receipt.ledger_xpasses = ledgerXpasses.map((row) => ({
+    test: row.test,
+    owner: row.owner,
+    review: row.review,
+  }));
+  if (ledgerXpasses.length > 0) {
+    for (const line of xpassLines(ledgerXpasses)) log(`  ${line}`);
+    stage("known-failing xpass", false, {
+      note: `${ledgerXpasses.length} red ledger row(s) passed unexpectedly: ${ledgerXpasses.map((row) => row.test).join(", ")}`,
+      xpasses: receipt.ledger_xpasses,
     });
   }
   if (prRed) {

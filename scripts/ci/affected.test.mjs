@@ -17,6 +17,7 @@ test("full mode and empty changed-file list fail safe to full suite", () => {
     node: true,
     godot: true,
     ready: true,
+    models: true,
     godot_shards: 1,
     godot_matrix: "[1]",
     changedCount: 0,
@@ -154,4 +155,21 @@ test("the ready check runs for a change to the game and for a change to the chec
     assert.deepEqual({ ready, godot }, { ready: true, godot: false }, file);
   }
   assert.equal(classifyAffected(["README.md"]).ready, false);
+});
+
+test("model-check runs when models, registry, grain maps, model-check or workflows change", () => {
+  for (const file of [
+    "sketches/core-loop/assets/models/foo.glb",
+    "scripts/model-check.mjs",
+    "scripts/model-check.baseline.json",
+    "sketches/core-loop/assets/registry.json",
+    "sketches/core-loop/src/presentation/spillway_scenery.gd",
+    "sketches/core-loop/src/presentation/dig_scenery.gd",
+    "sketches/core-loop/src/world/enemy_camp_bodies.gd",
+    ".github/workflows/ci.yml",
+  ]) {
+    assert.equal(classifyAffected([file]).models, true, file);
+  }
+  assert.equal(classifyAffected(["README.md"]).models, false);
+  assert.equal(classifyAffected(["sketches/core-loop/src/ui/badge.gd"]).models, false);
 });
