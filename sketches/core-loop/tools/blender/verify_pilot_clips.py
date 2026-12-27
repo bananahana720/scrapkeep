@@ -422,8 +422,6 @@ def check_pose(glb, data, pilot, table, info):
         _basis(arm, bpy, (frames[11] - 1) / FPS)
         info['preen_contact_error'] = check_preen(arm)
         require_metric(info, 17, info['preen_contact_error'], .005, 'Kest retained preen contact')
-    for check in (13, 14, 17):
-        info['checks'][str(check)]['status'] = 'PASS'
 
 
 def require_metric(info, check, value, cap, label):
@@ -433,6 +431,8 @@ def require_metric(info, check, value, cap, label):
     if value > cap:
         row['status'] = 'FAIL'
         raise Failure('check %d: %s %.7f exceeds %.7f' % (check, label, value, cap))
+    if row.get('status') != 'FAIL':
+        row['status'] = 'PASS'
 
 
 def check_preen(arm):

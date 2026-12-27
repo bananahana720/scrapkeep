@@ -6,8 +6,21 @@ OUT="${1:-$SKETCH/assets/models/camp}"
 mkdir -p "$OUT"
 LOG="$(mktemp)"
 for recipe in plaza moss gate_lockers stations dressing skee pet practice; do
-  blender -b --threads 2 --python-exit-code 1 -P "$HERE/$recipe.py" -- --out-dir "$OUT" 2>&1 | tee -a "$LOG" | grep -E "^CAMP_EXPORT|Error|Traceback" || true
-  grep -q "Traceback" "$LOG" && { echo "recipe $recipe failed; see $LOG" >&2; exit 1; }
+  REC_LOG="$(mktemp)"
+  if ! blender -b --threads 2 --python-exit-code 1 -P "$HERE/$recipe.py" -- --out-dir "$OUT" > "$REC_LOG" 2>&1; then
+    cat "$REC_LOG" >> "$LOG"
+    grep -E "^CAMP_EXPORT|Error|Traceback" "$REC_LOG" || true
+    rm -f "$REC_LOG"
+    echo "recipe $recipe failed; see $LOG" >&2
+    exit 1
+  fi
+  cat "$REC_LOG" >> "$LOG"
+  grep -E "^CAMP_EXPORT|Error|Traceback" "$REC_LOG" || true
+  rm -f "$REC_LOG"
+  if grep -q "Traceback" "$LOG"; then
+    echo "recipe $recipe failed; see $LOG" >&2
+    exit 1
+  fi
 done
 if [ "$OUT" = "$SKETCH/assets/models/camp" ]; then
   python3 "$HERE/registry_fragment.py" "$LOG" > "$SKETCH/assets/registry.d/camp.json"

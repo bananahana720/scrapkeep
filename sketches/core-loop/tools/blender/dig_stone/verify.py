@@ -15,7 +15,17 @@ SKETCH = HERE.parents[2]
 ROOT = SKETCH.parents[1]
 MODELS = SKETCH / "assets/models/dig_stone"
 EVIDENCE = ROOT / "artifacts/local/dress-preview/MDS"
-GODOT = Path("/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64")
+def _find_godot():
+    env = os.environ.get("GODOT") or os.environ.get("GODOT_BIN")
+    if env:
+        return Path(env)
+    found = shutil.which("godot") or shutil.which("godot4")
+    if found:
+        return Path(found)
+    return Path.home() / ".local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64"
+
+
+GODOT = _find_godot()
 TEST = "dress_mds_assets_test"
 
 
