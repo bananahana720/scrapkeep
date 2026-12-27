@@ -12,8 +12,6 @@ const OFF := "off"
 const PAST := "past"
 # This long after the gate closed the player came for the wave that is gone. After that they are early for the next.
 const JUST_SHUT := 1.6
-# So far up the dry ramp nobody is only waiting any more.
-const DEEP := 0.5
 const COMES_UP := 4.0
 # So long before standing water, pressing on, is a try.
 const TRIED := 0.6
@@ -31,10 +29,15 @@ var _slow := 0.0
 var _wide := 0.0
 
 
-# `rel` is the ball from the foot of the water, `held` the level way the player asks for.
-func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Count, riding: bool) -> void:
+# `rel` is the ball from the foot of the water, `held` the level way the player asks for,
+# `wide` how far to either side the water takes a ball.
+func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Count, wide: float, riding: bool) -> void:
 	_rest = maxf(0.0, _rest - dt)
 	if riding:
+		# Being carried is a try of its own, whatever was said on the way to it.
+		if not _rode:
+			_rest = 0.0
+			why = ""
 		_rode = true
 		_slow = 0.0
 		_wide = 0.0
@@ -45,20 +48,20 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 			tell(PAST)
 		elif velocity.z > 0.0:
 			tell(OFF)
-	var beside := 0.0 if count.jammed else absf(rel.x) - Count.SPAN - BESIDE
-	var on_ramp := beside <= 0.0 and rel.z > 0.0 and rel.z < Count.RUN
+	var on_ramp := absf(rel.x) <= wide + BESIDE and rel.z > 0.0 and rel.z < Count.RUN
 	if on_ramp and count.live():
 		if held.z > PRESSES:
 			if not Count.skims(Vector2(velocity.x, velocity.z).length()):
 				_slow += dt
-			elif absf(rel.x) > Count.SPAN:
+			elif absf(rel.x) > wide:
 				_wide += dt
 		return
 	if _slow + _wide >= TRIED:
 		tell(SLOW if _slow >= _wide else OFF)
 	_slow = 0.0
 	_wide = 0.0
-	if on_ramp and rel.z > Count.RUN * DEEP and velocity.z > maxf(COMES_UP, absf(velocity.x)) and held.z > PRESSES:
+	# Before that the water may still come in time and take it along.
+	if on_ramp and rel.z > Count.TAKES_TO and velocity.z > maxf(COMES_UP, absf(velocity.x)) and held.z > PRESSES:
 		tell(when(count))
 
 

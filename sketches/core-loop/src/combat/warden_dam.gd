@@ -291,7 +291,7 @@ func step(w, delta: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
-	misses.watch(delta, ball - foot(w), v, player.held_heading(), count, riding)
+	misses.watch(delta, ball - foot(w), v, player.held_heading(), count, _wide(), riding)
 	_bank(ball - w.home, Vector3(v.x, 0.0, v.z))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	# When all three doors open the drum can pay out across the whole
@@ -318,7 +318,7 @@ func step(w, delta: float) -> void:
 			_log(w, _after.pop_front().event)
 	var base := foot(w)
 	var rel := ball - base
-	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
+	var wide := _wide()
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
@@ -352,7 +352,7 @@ func step(w, delta: float) -> void:
 		_leave(w)
 		return
 	if not riding:
-		if rel.z > Count.RUN - 7.0 or rel.y > Count.RISE:
+		if rel.z > Count.TAKES_TO or rel.y > Count.RISE:
 			return
 		riding = true
 		_entry_speed = speed
@@ -548,6 +548,11 @@ func _reset_sheet(w) -> void:
 	_struck = false
 	timber = count.phase == 2
 	_log(w, "reset")
+
+
+# How far to either side of the middle the water takes a ball.
+func _wide() -> float:
+	return 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 
 
 func _leave(w) -> void:

@@ -41,6 +41,7 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	game.run.set_max_hp(99999.0)
 	game.run.heal(99999.0)
+	_sides()
 	for rate in [60, 90, 120]:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
@@ -64,7 +65,7 @@ func _fight(time: float) -> void:
 	game.ctx.spawner.strike(w, "bolt", 1.0)
 	# Past the first opening, which runs ahead for a ball that comes in fast.
 	d.count.turns = 1
-	for i in hz / 2:
+	for i in ceili(0.5 * hz):
 		d.count.time = time
 		await physics_frame
 
@@ -157,6 +158,19 @@ func _say(what: String, got: Dictionary, want: String) -> void:
 	t.check(what + ": the sign is up and whole", got.sign and got.clear, str(got))
 
 
+# The same ball at the side of the water: beside the narrow one, on the wide one of the last phase.
+func _sides() -> void:
+	for wide: float in [12.0, 42.0]:
+		var miss := Miss.new()
+		var count := Count.new()
+		count.time = Count.COUNT + 0.5
+		for i in 90:
+			miss.watch(1.0 / 90.0, Vector3(14.0, 0.0, 15.0), Vector3(20.0, 0.0, 5.0), Vector3.BACK, count, wide, false)
+		count.time = 0.0
+		miss.watch(1.0 / 90.0, Vector3(14.0, 0.0, 15.0), Vector3.ZERO, Vector3.ZERO, count, wide, false)
+		t.eq("14 m from the middle with water to %d m" % int(wide), miss.why, "off" if wide < 14.0 else "")
+
+
 func _silence() -> void:
 	var label := "%d Hz: " % hz
 	await _fight(Count.COUNT)
@@ -166,6 +180,15 @@ func _silence() -> void:
 	var pieces: int = w.chunks_left()
 	var hit := await _told(3.0)
 	t.eq(label + "a hit costs a piece and says nothing", [w.chunks_left(), hit.words], [pieces - 1, []])
+	await _fight(Count.COUNT - 0.8)
+	_hold_in()
+	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
+	var rolling := await _told(0.7)
+	var taken := false
+	for i in hz:
+		await physics_frame
+		taken = taken or d.riding
+	t.eq(label + "who starts at the lamps and is taken by the water on the way is not told off", [rolling.words, taken], [[], true])
 	await _fight(-2.0)
 	for i in 10:
 		game.ctx.spawner.strike(w, "bolt", 30.0)

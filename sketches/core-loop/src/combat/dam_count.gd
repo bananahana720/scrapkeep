@@ -22,6 +22,8 @@ const SKIM := 10.0
 const COMES := 0.7
 const STEERS_IN := 0.2
 const RUN := 34.0
+# Up to here the water still takes a ball that is already on the ramp.
+const TAKES_TO := RUN - 7.0
 const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
 const RISE := 10.0
