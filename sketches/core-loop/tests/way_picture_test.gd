@@ -65,6 +65,7 @@ func _run() -> void:
 	_waves()
 	_places()
 	_nothing_to_say()
+	_newcomers()
 	quit(_t.verdict())
 
 
@@ -182,6 +183,27 @@ func _places() -> void:
 	_taken.append(_sign.rect())
 	_step(0.05)
 	_t.near("read and then pushed away, it takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
+
+
+# Who never broke two pieces gets it as the fight begins, wave or not, and has longer to read it.
+func _newcomers() -> void:
+	var known: Array[String] = []
+	_sign.knows = func(picture: String) -> bool: return picture in known
+	_sign.learned.connect(func(picture: String): known.append(picture))
+	_sign.size = Vector2(root.size)
+	_begin()
+	_warden.mount_driver = Wave.new()
+	_t.near("a newcomer gets it as the fight begins, without waiting for the wave", _until(true, 0.05), WayPicture.NEW_FIRST_S, 0.11)
+	_t.near("and it stands for five seconds", _until(false, 0.05), WayPicture.NEW_SHOWN_S, 0.11)
+	_warden.mount_driver = null
+	_t.near("after that it comes as to everybody", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
+	_t.near("and stands for three", _until(false, 0.05), WayPicture.SHOWN_S, 0.11)
+	_warden.broken = 2
+	_step(0.05)
+	_t.eq("two pieces and it is learned, once", known, ["dam"])
+	_begin()
+	_t.near("in the next fight it waits its fifteen seconds", _until(true, 0.05), WayPicture.FIRST_S, 0.11)
+	_sign.knows = Callable()
 
 
 func _ground(at: Vector2) -> Vector3:

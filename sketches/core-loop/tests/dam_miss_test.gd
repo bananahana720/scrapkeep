@@ -1,0 +1,164 @@
+# smoke: solo fixed-fps=90 timeout=300s
+extends SceneTree
+
+# A try at the drum of the Dam's Warden that comes to nothing says why, once: too early, too late, too slow or off the
+# wave. The sign stands beside the fight, clear of the ball and the drum. A hit says nothing, and neither does a ball
+# that only rolls about in the yard or shoots.
+# `-- --plant-mute` keeps every reason to itself and must turn this red.
+
+const Game := preload("res://src/game.gd")
+const Count := preload("res://src/combat/dam_count.gd")
+const Miss := preload("res://src/combat/dam_miss.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+
+
+class Mute extends Miss:
+	func tell(_reason: String) -> void:
+		pass
+
+
+var t := T.new("dam_miss_test")
+var game
+var w
+var d
+var hz := 90
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	game.run.set_max_hp(99999.0)
+	game.run.heal(99999.0)
+	for rate in [60, 90, 120]:
+		hz = rate
+		Engine.physics_ticks_per_second = hz
+		await _misses()
+		await _silence()
+	game.free()
+	quit(t.verdict())
+
+
+# A running fight with the gate's clock set to `time`, the ball waiting in the yard.
+func _fight(time: float) -> void:
+	game.player.source.hold = {}
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	w = game.flow.warden
+	d = w.mount_driver
+	if "--plant-mute" in OS.get_cmdline_user_args():
+		d.misses = Mute.new()
+	_ball(Vector3(0.0, 0.0, -90.0), Vector3.ZERO, true)
+	game.ctx.spawner.strike(w, "bolt", 1.0)
+	# Past the first opening, which runs ahead for a ball that comes in fast.
+	d.count.turns = 1
+	for i in hz / 2:
+		d.count.time = time
+		await physics_frame
+
+
+# Puts the ball down, measured from the middle of the Warden's place.
+func _ball(at: Vector3, speed: Vector3, ground := false) -> void:
+	var spot: Vector3 = w.home + at
+	spot.y = game.ctx.terrain.drop_point(spot.x, spot.z, 1.05).y if ground else at.y
+	game.player.reset_to(spot, speed)
+	game.camera.snap(Vector3.BACK)
+
+
+# The words told in so many seconds, and whether the sign was up and clear of the ball and the drum.
+func _told(seconds: float) -> Dictionary:
+	var out := {"words": [], "sign": false, "clear": true}
+	var before: int = d.last_miss().told
+	var up := false
+	for i in ceili(seconds * hz):
+		await physics_frame
+		var miss: Dictionary = d.last_miss()
+		if miss.told != before:
+			before = miss.told
+			out.words.append(miss.why)
+		await process_frame
+		var hud = game.hud
+		if hud.miss_sign.shown():
+			out.sign = true
+			var box: Rect2 = hud.miss_sign.rect()
+			out.clear = out.clear and Rect2(Vector2.ZERO, hud.miss_sign.size).encloses(box)
+			# Where it is put; while it stands the ball may roll on.
+			if not up:
+				out.clear = out.clear and not box.intersects(hud.ball_rect())
+		up = hud.miss_sign.shown()
+	return out
+
+
+func _misses() -> void:
+	var label := "%d Hz: " % hz
+	await _fight(-0.5)
+	_ball(Vector3(0.0, 10.0, -28.0), Vector3.BACK * 30.0 + Vector3.UP * 5.0)
+	_say(label + "a leap into the drum before the water", await _told(1.5), "early")
+
+	await _fight(Count.COUNT + 0.5)
+	d.count.duration = 0.6
+	for i in ceili(0.4 * hz):
+		await physics_frame
+	_ball(Vector3(0.0, 10.0, -28.0), Vector3.BACK * 30.0 + Vector3.UP * 5.0)
+	_say(label + "the same leap just after it", await _told(1.2), "late")
+
+	await _fight(-3.0)
+	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
+	_say(label + "a roll up the dry ramp", await _told(1.5), "early")
+
+	await _fight(Count.COUNT)
+	d.count.duration = 1.4
+	_hold_in()
+	for i in ceili(1.3 * hz):
+		_ball(Vector3(0.0, 0.0, -38.0), Vector3.BACK * 5.0, true)
+		await physics_frame
+	_ball(Vector3(0.0, 0.0, -90.0), Vector3.ZERO, true)
+	_say(label + "pushing on at 5 m/s until the gate shuts", await _told(1.0), "slow")
+
+	await _fight(Count.COUNT)
+	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
+	for i in 8:
+		await physics_frame
+	var rode: bool = d.riding
+	_ball(Vector3(30.0, 0.0, -30.0), Vector3.BACK * 5.0, true)
+	var off := await _told(1.0)
+	_say(label + "a ride that leaves the wave (rode %s)" % rode, off, "off")
+
+
+func _hold_in() -> void:
+	game.player.source.hold = {"move": Vector2.DOWN}
+
+
+func _say(what: String, got: Dictionary, want: String) -> void:
+	t.eq(what + " says why, once", got.words, [want])
+	t.check(what + ": the sign is up and whole", got.sign and got.clear, str(got))
+
+
+func _silence() -> void:
+	var label := "%d Hz: " % hz
+	await _fight(Count.COUNT)
+	d.count.duration = 8.0
+	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 30.0, true)
+	_hold_in()
+	var pieces: int = w.chunks_left()
+	var hit := await _told(3.0)
+	t.eq(label + "a hit costs a piece and says nothing", [w.chunks_left(), hit.words], [pieces - 1, []])
+	await _fight(-2.0)
+	for i in 10:
+		game.ctx.spawner.strike(w, "bolt", 30.0)
+	t.eq(label + "shots say nothing", (await _told(1.0)).words, [])
+	await _fight(-3.0)
+	_ball(Vector3(-30.0, 0.0, -70.0), Vector3.RIGHT * 24.0, true)
+	t.eq(label + "a ball that rolls about in the yard says nothing", (await _told(2.0)).words, [])

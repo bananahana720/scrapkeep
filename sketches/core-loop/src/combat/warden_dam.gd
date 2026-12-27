@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Count := preload("res://src/combat/dam_count.gd")
+const Miss := preload("res://src/combat/dam_miss.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -75,6 +76,7 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 
 var count := Count.new()
 var vent := Vent.new()
+var misses := Miss.new()
 var riding := false
 var timber := false
 var _broken_timbers := 0
@@ -206,6 +208,11 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
+# Why the last try missed, and how many have been told so far.
+func last_miss() -> Dictionary:
+	return {"why": misses.why, "told": misses.told}
+
+
 # From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
 func where_clears(w) -> bool:
 	return w.hp > 0.0 and count.time >= 0.0 and not _beyond
@@ -284,6 +291,7 @@ func step(w, delta: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
+	misses.watch(delta, ball - foot(w), v, player.held_heading(), count, riding)
 	_bank(ball - w.home, Vector3(v.x, 0.0, v.z))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	# When all three doors open the drum can pay out across the whole
@@ -322,6 +330,7 @@ func step(w, delta: float) -> void:
 	# behind it is the ride, not a lingering floor attack.
 	if count.phase > 1 and not pouring and Count.in_splash(rel):
 		_hurt(w, "water")
+		misses.tell(Miss.EARLY)
 	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		# A rider's bow wave reaches the rack before the lens can.
@@ -393,6 +402,8 @@ func _ask(w, struck: bool) -> void:
 	var ball: Vector3 = ctx.player.shown_position()
 	var across: float = ball.x - w.home.x
 	var cycle := count.turns
+	if ctx.flow.engaged():
+		misses.went_for_it(count)
 	var opens: bool = ctx.flow.engaged() and count.ask(across)
 	if cycle != count.turns:
 		_reset_sheet(w)
@@ -439,6 +450,9 @@ func _pass_by(w, ball: Vector3, v: Vector3) -> void:
 	if not w.fleet.ctx.flow.engaged() or (not riding and ball.y - w.terrain.height(ball.x, ball.z) < LEAP):
 		return
 	_answered = true
+	# A rider's ride is over soon enough, and then it is told.
+	if not riding:
+		misses.went_for_it(count)
 	_log(w, "brush")
 	if _view != null:
 		_view.brush(ball)
@@ -500,6 +514,7 @@ func log_position(w) -> Vector3:
 func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
+	misses.hit()
 	if left == 0:
 		_clear_yard(w)
 		if _view != null:
