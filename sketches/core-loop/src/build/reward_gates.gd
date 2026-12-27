@@ -105,6 +105,9 @@ const NAME_HOLD := 32.0
 const DETAIL_BACK := 16.0
 const ROWS_BACK := 16.0
 const NAME_TIE_M := 1.0
+# Where the signs of a row have no room for their effects side by side, every other one hangs lower, clear of its
+# neighbours by this much. It goes back up once all of them fit side by side with NAME_HOLD to spare.
+const LOWER_GAP := 10.0
 # Air between a name with its effect and the left and right edge of the picture.
 const NAME_SIDE := 24.0
 const KEEP_CLEAR_GROUP := "word_keep_clear"
@@ -128,6 +131,7 @@ var _shown := {}
 var _detail := {}
 var _rows := {}
 var _above := {}
+var _lowered: Array = []
 var playing := Callable()
 # One thing for sale beside the gates, named as they are: {"id", "price", "purse", "key", "top", "low"}, `top` being the highest point it
 # hangs from and `low` a place under its price.
@@ -200,6 +204,7 @@ func close() -> void:
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
+	_lowered = []
 	for gate in _gates:
 		gate.queue_free()
 	_gates.clear()
@@ -1331,6 +1336,11 @@ static func taken_look(part_id: String) -> Dictionary:
 	}
 
 
+# What each gate's sign shows now: its name, its part's effect, and whether it hangs lower than its neighbours.
+func signs() -> Array:
+	return range(_gates.size()).map(func(i: int) -> Dictionary: return {"shown": _shown.get(i, false), "detail": _detail.get(i, false), "lowered": _lowered.has(i)})
+
+
 func _name_beside() -> void:
 	var what := {"id": beside["id"], "price": beside["price"], "purse": beside["purse"], "key": beside["key"]} if not beside.is_empty() else {}
 	if what == _beside_of:
@@ -1389,7 +1399,12 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball), ScreenRegions.corner(view.size))
+	var space := name_space(view.size)
+	var ball := ScreenRegions.ball_box(cam, _ball)
+	_lowered = lowered(entries, space, ball, _lowered)
+	for e: Dictionary in entries:
+		e["lowered"] = _lowered.has(e["index"])
+	var out := fit_names(entries, space, ball, ScreenRegions.corner(view.size))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1416,6 +1431,64 @@ static func name_space(view: Vector2) -> Rect2:
 	return Rect2(NAME_SIDE, band_end, view.x - 2.0 * NAME_SIDE, ScreenRegions.rect("bottom", view).position.y - band_end)
 
 
+# Which signs hang lower: every other gate, if more signs then show their effects than in one row. What is for sale beside
+# the gates stays up, so counting starts next to it. `was` are the lowered ones of the last frame. No lowered sign covers the ball.
+static func lowered(entries: Array, space: Rect2, ball: Rect2, was: Array) -> Array:
+	var row := entries.duplicate()
+	row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["col"].x) < float(b["col"].x))
+	var stays := 0
+	for i in row.size():
+		if row[i]["over"]:
+			stays = i % 2
+	var down: Array = was.duplicate()
+	if was.is_empty():
+		for i in row.size():
+			if i % 2 != stays:
+				down.append(row[i]["index"])
+	var hold := NAME_HOLD if was.is_empty() else 0.0
+	var spare := DETAIL_BACK if was.is_empty() else NAME_HOLD
+	var in_row := 0
+	var in_two := 0
+	var gates := 0
+	for e: Dictionary in row:
+		if e["over"]:
+			continue
+		gates += 1
+		var level := row.filter(func(o: Dictionary) -> bool: return down.has(o["index"]) == down.has(e["index"]))
+		in_row += int(float(e["dw"]) + spare <= _side_room(e, row, space))
+		in_two += int(float(e["dw"]) + spare <= _side_room(e, level, space))
+		if down.has(e["index"]):
+			var tall := float(e["h1"]) + float(e["dh"])
+			var y := _lower_y(e, row, space)
+			var sign_box := Rect2(float(e["col"].x) - float(e["dw"]) * 0.5, y, float(e["dw"]), tall)
+			if sign_box.end.y + hold > space.end.y or ball.has_area() and sign_box.grow(hold).intersects(ball):
+				return []
+	if in_row == gates or was.is_empty() and in_two <= in_row:
+		return []
+	return down
+
+
+# The top of a lowered sign: under the highest sign of its row, and clear of the name of what is for sale.
+static func _lower_y(e: Dictionary, entries: Array, space: Rect2) -> float:
+	var tallest := 0.0
+	var under := 0.0
+	for other: Dictionary in entries:
+		if other["over"]:
+			under = float(other["low"].y) + NAME_DROP + float(other["h1"]) + NAME_HOLD
+		else:
+			tallest = maxf(tallest, float(other["h1"]) + float(other["dh"]))
+	return maxf(maxf(float(e["col"].y) + NAME_DROP, space.position.y) + tallest + LOWER_GAP, under)
+
+
+# The width a sign has before it meets the next one at its own height.
+static func _side_room(e: Dictionary, entries: Array, space: Rect2) -> float:
+	var room := space.size.x
+	for other: Dictionary in entries:
+		if other != e and bool(other.get("lowered", false)) == bool(e.get("lowered", false)):
+			room = minf(room, absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP)
+	return room
+
+
 # `ball` is the box the ball fills on the screen. What is for sale never covers it: first its price gives way, then its name.
 # `gauges` is the corner of the gauges: a name stands above it.
 static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2(), gauges := Rect2()) -> Array:
@@ -1434,12 +1507,10 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 	var out: Array = []
 	out.resize(entries.size())
 	var placed: Array[Rect2] = []
+	var heights: Array[bool] = []
 	for k in order:
 		var e: Dictionary = entries[k]
-		var room := space.size.x
-		for other in entries:
-			if other != e:
-				room = minf(room, absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP)
+		var room := _side_room(e, entries, space)
 		var forms: Array = []
 		var one_row := float(e["w1"]) + (ROWS_BACK if int(e.get("was_rows", 1)) == 2 else 0.0) <= room
 		if one_row:
@@ -1462,7 +1533,7 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 				continue
 			var column: Vector2 = e["col"]
 			var x := clampf(column.x - width * 0.5, space.position.x, space.end.x - width)
-			var y := maxf(column.y + NAME_DROP, space.position.y)
+			var y := _lower_y(e, entries, space) if e.get("lowered", false) else maxf(column.y + NAME_DROP, space.position.y)
 			# What hangs under a beam keeps its own sign in sight: its name stands on the beam.
 			var above := bool(e.get("over", false)) or y + height > bottom - (0.0 if not e.get("was_above", false) else NAME_HOLD)
 			if above:
@@ -1478,11 +1549,14 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 			var stood: bool = e["was_detail"] if form["detail"] else e["was_shown"]
 			if e.get("over", false) and ball.has_area() and rect.intersects(ball.grow(0.0 if stood else NAME_HOLD)):
 				continue
-			if placed.all(func(r): return _overlap(rect, r) <= reach):
+			# Signs at the two heights are LOWER_GAP apart by their places: they need no more air to appear.
+			var down: bool = e.get("lowered", false)
+			if range(placed.size()).all(func(i: int) -> bool: return _overlap(rect, placed[i]) <= (reach if heights[i] == down else 0.0)):
 				result = {"shown": true, "rows": form["rows"], "detail": form["detail"], "above": above, "rect": rect}
 				break
 		if result["shown"]:
 			placed.append(result["rect"])
+			heights.append(e.get("lowered", false))
 		out[k] = result
 	return out
 
