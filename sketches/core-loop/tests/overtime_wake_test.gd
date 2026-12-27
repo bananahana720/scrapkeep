@@ -18,10 +18,15 @@ const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["", "park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const SPEED := 26.0
+# The yard's job goes by it. With this one the Crown's is the camp, which stands on the straight line.
+const SEED := 2
 # What counts as early: half as far again as without the shift.
 const EARLIER := 1.5
 # At this speed an ordinary blow costs health.
 const SLOW := 10.0
+# A line that passes a camp by less rolls into it. Other lines are turned by so much, the nearest first.
+const CAMP_M := 45.0
+const ASIDE: Array[float] = [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]
 # What the goal line says once there is something to break.
 const FIGHT_GOALS := ["break_guard", "smash_core", "grow_return", "break_warden", "line_fight", "ride_sheet"]
 
@@ -62,10 +67,12 @@ func _run() -> void:
 		if arg.begins_with("--stages="):
 			stages = Array(arg.trim_prefix("--stages=").split_floats(",")).map(func(n): return int(n))
 	var others := 0
+	var jobs := {}
 	for stage: int in stages:
 		var usual: Dictionary = await _roll_up(stage, [])
 		var early: Dictionary = await _roll_up(stage, [ShiftVariants.OVERTIME])
 		var tag: String = PARKS[stage]
+		jobs[stage] = early.yard[1]
 		t.eq("%s is the park of its place" % tag, usual.park, tag)
 		t.check("%s: a ball that rolls up wakes the Warden" % tag, usual.woke > 0.0)
 		t.check("%s: with Overtime it wakes clearly earlier" % tag, early.woke >= usual.woke * EARLIER,
@@ -83,6 +90,8 @@ func _run() -> void:
 		t.check("%s: and go where the Warden would have woken by itself" % tag, early.gone > 0.0 and early.gone <= usual.woke + 1.0,
 			"at %.1f m, without the shift at %.1f m" % [early.gone, usual.woke])
 	t.check("other machines were on that ground", others > 0, str(others))
+	if 6 in stages:
+		t.check("the Crown's job was its camp", jobs.get(6) == ["enemy_camp"], str(jobs))
 	await _crew_goes_first()
 	await _crew_comes_after_the_wake()
 	ShiftVariants.clear_force()
@@ -94,6 +103,7 @@ func _run() -> void:
 func _enter(stage: int, shifts: Array) -> void:
 	ShiftVariants.force(shifts)
 	game.ctx.calm = false
+	game.run.run_seed_override = SEED
 	game.flow.show_title()
 	game.flow.press_start()
 	game.flow.choose_class(0)
@@ -104,10 +114,23 @@ func _enter(stage: int, shifts: Array) -> void:
 
 func _place(distance: float, speed: float) -> void:
 	var w: Vector3 = game.beacon.global_position
+	var way := _line()
 	away = distance
-	game.player.reset_to(game.ctx.terrain.drop_point(w.x, w.z - distance, 1.1))
-	game.player.set_velocity_now(Vector3.BACK * speed)
-	game.camera.snap(Vector3.BACK)
+	game.player.reset_to(game.ctx.terrain.drop_point(w.x - way.x * distance, w.z - way.z * distance, 1.1))
+	game.player.set_velocity_now(way * speed)
+	game.camera.snap(way)
+
+
+# Which way the ball rolls to the Warden: straight up the park, or beside that where a camp lies on the way. Where the
+# camp is the yard's job, a ball that rolls through it ends the job and sends the crew home.
+func _line() -> Vector3:
+	var camps: Array = game.world.activities.sites.filter(func(s) -> bool: return is_instance_valid(s) and s.id == "enemy_camp").map(func(s) -> Vector3:
+		return (s.global_position - game.beacon.global_position).slide(Vector3.UP))
+	for turn: float in ASIDE:
+		var way := Vector3.BACK.rotated(Vector3.UP, turn)
+		if camps.all(func(to_camp: Vector3) -> bool: return to_camp.dot(way) > 0.0 or to_camp.slide(way).length() > CAMP_M):
+			return way
+	return Vector3.BACK
 
 
 # The ball comes along the straight line to the Warden at a steady speed, so only the distance decides.

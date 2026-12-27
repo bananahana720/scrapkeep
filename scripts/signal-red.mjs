@@ -58,6 +58,7 @@ export function lintSignalRed(rels, read) {
   const scripts = rels.filter((rel) => rel.endsWith(".gd") && rel.startsWith("src/"));
   if (!scripts.includes(DOMAINS_FILE)) return [];
   const isPlayer = playerDomain(read);
+  const looks = new RegExp(`"(?:${LOOK_KEYS})"`, "g");
   const out = new Map();
   const add = (rel, code, at, colour, whose) => {
     const line = code.slice(0, at).split("\n").length;
@@ -69,10 +70,15 @@ export function lintSignalRed(rels, read) {
     });
   };
   for (const rel of scripts) {
-    const code = read(rel).replace(/(^|\s)#[^\n"]*$/gm, "$1");
-    if (isPlayer(rel))
+    const text = read(rel);
+    const player = isPlayer(rel);
+    const mayHaveRows = (text.match(looks) ?? []).length >= 2;
+    if (!text.includes("Color") && !text.includes("Palette.HAZARD")) continue;
+    if (!player && !mayHaveRows) continue;
+    const code = text.replace(/(^|\s)#[^\n"]*$/gm, "$1");
+    if (player)
       for (const { at, colour } of redsIn(code)) add(rel, code, at, colour, "a player effect");
-    for (const row of rowsOfLooks(code)) {
+    for (const row of mayHaveRows ? rowsOfLooks(code) : []) {
       const found = [
         ...redsIn(row.text),
         ...[...row.text.matchAll(NAMED)].map((m) => ({ at: m.index, colour: m[0] })),

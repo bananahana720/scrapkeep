@@ -62,6 +62,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
@@ -1993,7 +1994,6 @@ func wipe_shred(enemy: Node3D) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_shred.erase(enemy.get_instance_id())
-	_show_shred(enemy, 0.0)
 
 
 func integrity_of(enemy: Node3D) -> float:
@@ -2458,7 +2458,6 @@ func _add_shred(enemy: Node3D, punch: float) -> void:
 		entry["cap"] = maxf(entry["cap"], enemy.plating_now())
 	entry["amount"] = minf(entry["amount"] + punch * SHRED_PER_PUNCH, entry["cap"])
 	entry["idle"] = 0.0
-	_show_shred(enemy, entry["amount"])
 
 
 func _decay_shred(delta: float) -> void:
@@ -2475,14 +2474,6 @@ func _decay_shred(delta: float) -> void:
 		entry["amount"] *= exp(-(SHRED_REST_DECAY if resting else SHRED_HOLD_DECAY) * delta)
 		if resting and entry["amount"] < SHRED_FLOOR:
 			_shred.erase(id)
-			_show_shred(enemy, 0.0)
-		else:
-			_show_shred(enemy, entry["amount"])
-
-
-func _show_shred(enemy: Node3D, amount: float) -> void:
-	if enemy.has_method("set_shred"):
-		enemy.set_shred(amount)
 
 
 func _bat_by_ball(shells: Array) -> void:
@@ -3827,8 +3818,8 @@ func _step_active_buffer(intent, delta: float) -> void:
 		if ready_this_tick:
 			_active_buffer = 0.0
 			return
-		if wait_s <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_active_buffer = BallTuning.ACTION_BUFFER_S
+		if wait_s <= FeelTuning.live().action_buffer_s + 0.0001:
+			_active_buffer = FeelTuning.live().action_buffer_s
 			intent.active_pressed = false
 		return
 	if had_buffer and ready_this_tick:
@@ -3865,8 +3856,8 @@ func _step_special(intent, delta: float) -> void:
 					_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 				else:
 					var tap_wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-					if tap_wait > 0.0 and tap_wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_special_buffer = BallTuning.ACTION_BUFFER_S
+					if tap_wait > 0.0 and tap_wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_special_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 			elif had_buffer and abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED:
@@ -3882,8 +3873,8 @@ func _step_special(intent, delta: float) -> void:
 		return
 	if not gauge.charging and intent.special_pressed and not abilities.ready(AbilityState.SPECIAL):
 		var wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-		if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_special_buffer = BallTuning.ACTION_BUFFER_S
+		if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+			_special_buffer = FeelTuning.live().action_buffer_s
 		else:
 			_refuse_cast(AbilityState.SPECIAL, "cooling")
 	if not gauge.charging and (intent.special_pressed or had_buffer or auto) and abilities.ready(AbilityState.SPECIAL) \
@@ -4985,8 +4976,8 @@ func _step_line(intent, delta: float) -> void:
 				else:
 					var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 					var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-					if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_line_buffer = BallTuning.ACTION_BUFFER_S
+					if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_line_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_line_cast_ok()
 			elif had_buffer and _line_load.is_empty() and abilities.ready(AbilityState.LINE):
@@ -5011,8 +5002,8 @@ func _step_line(intent, delta: float) -> void:
 		else:
 			var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 			var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-			if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-				_line_buffer = BallTuning.ACTION_BUFFER_S
+			if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+				_line_buffer = FeelTuning.live().action_buffer_s
 			else:
 				_line_cast_ok()
 			return
@@ -8887,8 +8878,6 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
 	if ctx.player != null:
 		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.AMBER)
-	if ctx.events != null and ctx.events.has_signal("cooldown_refunded"):
-		ctx.events.emit_signal("cooldown_refunded")
 	var audio = _h1_audio()
 	if audio != null:
 		audio.play_at("baited_kill_refund", enemy_pos, -2.0, 1.15, "SFX", "crit_ping")

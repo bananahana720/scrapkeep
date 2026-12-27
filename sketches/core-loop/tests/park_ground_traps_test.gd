@@ -3,12 +3,12 @@ extends SceneTree
 # Nobody is locked in: on the baked ground of these parks every spot a ball gets into has a way out again
 # (tests/support/ground_traps.gd, on the ground's own 2 m grid).
 # Planted: a pit four metres wide between the graph's nodes fails, the same pit is fine when a ball climbs its sides, and
-# when a lift stands in it.
+# when a lift stands in it. Under open sky the same pit is one in a deck, and none below the net.
 
 const T := preload("res://tests/support/t.gd")
 const Traps := preload("res://tests/support/ground_traps.gd")
 
-const PARKS := ["park_dam", "park_flume", "park_sinkhole", "park_kilns"]
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown", "park_kilns"]
 
 var t := T.new("park_ground_traps_test")
 
@@ -30,6 +30,11 @@ func _planted() -> void:
 	var lifted := _dug(land, pit, 9.0)
 	lifted["ways_out"].append(Vector3(pit.x, pit.y, 2.0))
 	t.check("plant: a pit with a lift in it is none", not _caught(lifted, pit))
+	var deck := Traps.of_park("park_islands")
+	var start: Vector3 = deck["graph"].position(deck["graph"].spawn_node)
+	var hole := Vector2(start.x + 4.0, start.z + 4.0)
+	t.check("plant: a pit in a deck is a trap", _caught(_dug(deck, hole, 9.0), hole))
+	t.check("plant: a hole through to the net is none", not _caught(_dug(deck, hole, 200.0), hole))
 
 
 static func _dug(land: Dictionary, pit: Vector2, depth: float) -> Dictionary:

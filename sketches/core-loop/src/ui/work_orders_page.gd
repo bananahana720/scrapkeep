@@ -36,6 +36,18 @@ const HINT_PARTS_TABS := [
 	{"cap": "key_e", "say": "E"},
 	{"say": "tabs"},
 ]
+const HINT_PARTS_TOGGLE_PAD := [
+	{"cap": "pad_lb", "say": "LB"},
+	{"cap": "pad_rb", "say": "RB"},
+	{"say": "tabs"},
+	{"cap": "pad_a", "say": "A"},
+	{"say": "toggle"},
+]
+const HINT_PARTS_TABS_PAD := [
+	{"cap": "pad_lb", "say": "LB"},
+	{"cap": "pad_rb", "say": "RB"},
+	{"say": "tabs"},
+]
 
 var back: Button
 var active_tab := "orders"
@@ -143,7 +155,7 @@ func _init() -> void:
 
 	_hints = CreditsHint.new()
 	_hints.name = "Keys"
-	_hints.setup(HINT_PARTS_TOGGLE)
+	_hints.setup(HINT_PARTS_TOGGLE, HINT_PARTS_TOGGLE_PAD)
 	foot.add_child(_hints)
 
 	back = ChoiceButton.new("back", "key_esc", "Back")
@@ -301,12 +313,12 @@ func _rebuild() -> void:
 	match active_tab:
 		"contracts":
 			_pinned_row.visible = false
-			_hints.setup(HINT_PARTS_TOGGLE)
+			_hints.setup(HINT_PARTS_TOGGLE, HINT_PARTS_TOGGLE_PAD)
 			_show_contracts()
 		"orders":
 			_header_sub.text = "%d of %d crew orders stamped" % [done, total]
 			_pinned_row.visible = true
-			_hints.setup(HINT_PARTS_TOGGLE)
+			_hints.setup(HINT_PARTS_TOGGLE, HINT_PARTS_TOGGLE_PAD)
 			_build_pinned_strip()
 			_build_orders_body()
 		"licenses":
@@ -315,12 +327,12 @@ func _rebuild() -> void:
 				stamps_total += mini(WorkOrders.license_stamps(String(maker), _profile), WorkOrders.LICENSE_STAMPS_MAX)
 			_header_sub.text = "%d of %d stamps earned" % [stamps_total, WorkOrders.LICENSES.size() * WorkOrders.LICENSE_STAMPS_MAX]
 			_pinned_row.visible = false
-			_hints.setup(HINT_PARTS_TABS)
+			_hints.setup(HINT_PARTS_TABS, HINT_PARTS_TABS_PAD)
 			_build_licenses_body()
 		"overrides":
 			_header_sub.text = "%d of %d override codes armed   %d of %d head starts open" % [active_ov, WorkOrders.listed_codes(_profile, _sitting).size(), MetaOptions.level(_profile), MetaOptions.ids().size()]
 			_pinned_row.visible = false
-			_hints.setup(HINT_PARTS_TOGGLE)
+			_hints.setup(HINT_PARTS_TOGGLE, HINT_PARTS_TOGGLE_PAD)
 			_build_overrides_body()
 	_scroll.scroll_vertical = 0
 

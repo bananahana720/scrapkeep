@@ -593,7 +593,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_move(delta, Vector3.ZERO)
 			else:
 				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
-				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
+				# In its pause after a blow it stands still for the ball, also on the side the way out leads to.
+				if walk_speed > 0.0 and not open and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())

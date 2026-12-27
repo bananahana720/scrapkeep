@@ -181,6 +181,14 @@ func _shine(hits: Array) -> void:
 				decal.visible = false
 
 
+# A pair on ground or a wall with this normal: side by side as the view has it. On a wall that runs along the view the
+# two lights stand one behind the other.
+static func lying_on(normal: Vector3, view: Basis) -> Basis:
+	var across := view.x.slide(normal)
+	across = (across if across.length() > 0.05 else view.z.slide(normal)).normalized()
+	return Basis(across, normal, across.cross(normal))
+
+
 func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool:
 	var view := get_viewport().get_visible_rect().size
 	var forward := -cam.global_basis.z
@@ -195,13 +203,10 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return false
-	var normal: Vector3 = hit["normal"]
-	var across := cam.global_basis.x - normal * cam.global_basis.x.dot(normal)
-	across = across.normalized() if across.length() > 0.05 else Vector3.RIGHT
+	var basis := lying_on(hit["normal"], cam.global_basis)
 	var size := lerpf(LIGHT_SMALL, LIGHT_BIG, near)
-	var basis := Basis(across, normal, across.cross(normal))
 	for i in 2:
-		var at: Vector3 = hit["position"] + across * (float(i) * 2.0 - 1.0) * (LIGHT_APART + size * 0.3)
+		var at: Vector3 = hit["position"] + basis.x * (float(i) * 2.0 - 1.0) * (LIGHT_APART + size * 0.3)
 		for layer in 2:
 			var decal: Decal = pair[i][layer]
 			var share := near if layer == 1 else 1.0 - near

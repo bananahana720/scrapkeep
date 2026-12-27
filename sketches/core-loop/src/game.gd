@@ -20,6 +20,7 @@ const SECRETS_PATH := "res://src/core/secrets.gd"
 const CODEX_PATH := "res://src/core/codex.gd"
 const RUN_LOG_PATH := "res://src/core/run_log.gd"
 const HIT_LOG_PATH := "res://src/core/hit_log.gd"
+const RUN_TELEMETRY_PATH := "res://src/dev/run_telemetry.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -193,6 +194,9 @@ const LAUNCH_TABLE := "park"
 # The fight at the end of the stages only `--table=beyond` has.
 const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
 const YARD_PATH := "res://src/dev/yard.gd"
+const SANDBOX_PATH := "res://src/dev/sandbox_page.gd"
+const SANDBOX_FLAG := "--sandbox"
+const SANDBOX_DIR := "user://sandbox"
 const YARD_TABLE_PATH := "res://src/dev/yard_table.gd"
 
 var test_mode := false:
@@ -214,6 +218,9 @@ var dev := false:
 		dev = value
 		if ctx != null:
 			ctx.dev = value
+
+# Set by --sandbox: the dev console with its Sandbox page, and a save folder of its own.
+var sandbox := false
 
 var events
 var run
@@ -612,19 +619,31 @@ func prepare(report := Callable()) -> void:
 	_gameplay_ready = true
 
 
-func _init_storage_dir() -> void:
+func choose_save_folder() -> void:
 	if test_mode:
 		storage_dir = "user://test-%d" % OS.get_process_id()
 		DirAccess.make_dir_recursive_absolute(storage_dir)
 	elif _launch_flag("--self-play"):
 		storage_dir = "user://self-play-%s" % _self_play_save()
 		DirAccess.make_dir_recursive_absolute(storage_dir)
+	elif sandbox:
+		_save_beside(SANDBOX_DIR)
 	elif tuning != null and tuning.sitting_earned():
-		storage_dir = "user://sitting-earned"
-		DirAccess.make_dir_recursive_absolute(storage_dir)
-		var settings := storage_dir.path_join(SettingsStore.FILE)
-		if not FileAccess.file_exists(settings) and FileAccess.file_exists("user://".path_join(SettingsStore.FILE)):
-			DirAccess.copy_absolute("user://".path_join(SettingsStore.FILE), settings)
+		_save_beside("user://sitting-earned")
+
+
+# A save folder of its own that starts with the player's settings.
+func _save_beside(dir: String) -> void:
+	storage_dir = dir
+	DirAccess.make_dir_recursive_absolute(storage_dir)
+	var settings := storage_dir.path_join(SettingsStore.FILE)
+	if not FileAccess.file_exists(settings) and FileAccess.file_exists("user://".path_join(SettingsStore.FILE)):
+		DirAccess.copy_absolute("user://".path_join(SettingsStore.FILE), settings)
+
+
+func _read_dev_flags() -> void:
+	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
+	dev = dev or sandbox or _launch_flag("--dev")
 
 
 func _prepare_menu_core() -> void:
@@ -632,7 +651,7 @@ func _prepare_menu_core() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not test_mode:
 		AppShell.apply()
-	dev = dev or _launch_flag("--dev")
+	_read_dev_flags()
 	ground_behind_menu = ground_behind_menu or not test_mode
 	_register_actions()
 	events = GameEvents.new()
@@ -647,7 +666,7 @@ func _prepare_menu_core() -> void:
 			_dead_c_latched = false)
 	tuning = Tuning.new()
 	tuning.apply_cmdline("launch")
-	_init_storage_dir()
+	choose_save_folder()
 	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	apply_saved_bindings()
@@ -886,6 +905,7 @@ func _setup_gameplay_run() -> void:
 	run_log.setup(events, run, player, codex, storage_dir)
 	ctx.run_log = run_log
 	_start_hit_log()
+	_start_run_telemetry()
 	run_moments = _take_script(RUN_MOMENTS_PATH).new()
 	add_child(run_moments)
 	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
@@ -1126,7 +1146,7 @@ func _prepare_run() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not test_mode:
 		AppShell.apply()
-	dev = dev or _launch_flag("--dev")
+	_read_dev_flags()
 	# Replays need the tick clock before the title park chooses how to build.
 	if dev and _launch_flag("--dev-replay"):
 		SimClock.ticks = true
@@ -1183,7 +1203,7 @@ func _prepare_run() -> void:
 	opening = (load(OPENING_PATH) as Script).new()
 	add_child(opening)
 	opening.setup(self)
-	_init_storage_dir()
+	choose_save_folder()
 	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	apply_saved_bindings()
@@ -1200,6 +1220,7 @@ func _prepare_run() -> void:
 	run_log.setup(events, run, player, codex, storage_dir)
 	ctx.run_log = run_log
 	_start_hit_log()
+	_start_run_telemetry()
 	run_moments = (load(RUN_MOMENTS_PATH) as Script).new()
 	add_child(run_moments)
 	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
@@ -1425,6 +1446,16 @@ func _start_hit_log() -> void:
 	var hit_log: Node = (load(HIT_LOG_PATH) as Script).new()
 	add_child(hit_log)
 	hit_log.setup(events, run, player, path)
+
+
+# Release builds leave the recorder out, so there it is never found.
+func _start_run_telemetry() -> void:
+	var wanted := _launch_flag("--telemetry") or _launch_flag("--dev") or _launch_flag("--sandbox")
+	if not wanted or _launch_flag("--no-telemetry") or not ResourceLoader.exists(RUN_TELEMETRY_PATH):
+		return
+	var recorder: Node = (load(RUN_TELEMETRY_PATH) as Script).new()
+	add_child(recorder)
+	recorder.setup(self)
 
 
 func _take_script(path: String) -> Script:
@@ -2982,7 +3013,9 @@ func note_device(event: InputEvent) -> void:
 		last_device = "kbm"
 	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.2):
 		last_device = "pad"
-	Glyphs.device = last_device
+	if Glyphs.device != last_device:
+		Glyphs.device = last_device
+		get_tree().call_group(Glyphs.GROUP, "sync_glyphs")
 
 
 func _windowed() -> bool:
