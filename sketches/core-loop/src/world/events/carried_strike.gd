@@ -168,7 +168,12 @@ func _beat_moved_away(delta: float) -> bool:
 
 
 func rescue_due() -> bool:
-	return _rescue.is_empty() and _dry + CLOCK_EPS >= RESCUE_S
+	return _rescue.is_empty() and storm_ready()
+
+
+# The ball has found no bolt for so long that the storm helps, wherever that help lies now.
+func storm_ready() -> bool:
+	return _dry + CLOCK_EPS >= RESCUE_S
 
 
 func rescue(id: String) -> void:

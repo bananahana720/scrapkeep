@@ -20,6 +20,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
+const Strike := preload("res://src/world/events/carried_strike.gd")
 const CableHoop := preload("res://src/world/cable_hoop.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
@@ -290,6 +291,10 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+const STRIKE_WANTS := ["strike", "strike_once"]
+# A ball that rests in a dark thrower's mouth this long waits there for the storm. A faster one rolls, and is left alone.
+const WAITS_S := 2.5
+const RESTS_MPS := 1.0
 # So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
 const HAND_ON_S := 1.0
 # Cables whose starts are this near each other start at the same wheel.
@@ -389,6 +394,8 @@ var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
 var _strike
+var _rests_at := ""
+var _rested := 0.0
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
@@ -789,7 +796,7 @@ func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 	var next := {}
 	var distance := INF
 	for l in launchers:
-		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+		if l.spec.get("wants", "") not in STRIKE_WANTS:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
@@ -805,18 +812,51 @@ static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
 	return (launcher.mouth - ball).dot(launcher.aim) < -float(launcher.spec.radius)
 
 
-# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next.
-func pass_on_rescue(ball: Vector3) -> void:
-	if launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next,
+# and one that rests in the mouth of another gets it there.
+func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
+	var mouth := _dark_mouth(ball)
+	if mouth.is_empty() or mouth != _rests_at or velocity.length() >= RESTS_MPS:
+		_rested = 0.0
+	else:
+		# The last second is the warning, and it runs only when the storm is ready to strike.
+		_rested = minf(_rested + delta, WAITS_S if _strike.storm_ready() else WAITS_S - Strike.HUM_S)
+	_rests_at = mouth
+	if _has_rested() or launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
 		_strike.rescue("")
 
 
+# While the storm is about to light the thrower the ball rests in: the share of the warning still to run, from 1 to 0.
+# Below 0 it warns of nothing.
+func storm_warning() -> float:
+	var warned := _rested - (WAITS_S - Strike.HUM_S)
+	return clampf(1.0 - warned / Strike.HUM_S, 0.0, 1.0) if warned > Strike.CLOCK_EPS else -1.0
+
+
+func _has_rested() -> bool:
+	return _rested + Strike.CLOCK_EPS >= WAITS_S
+
+
+# No thrower is lit under a ball that rolls: the storm holds back until the ball is out of the mouth or has rested there.
 func rescue_thrower(ball: Vector3) -> Vector3:
-	var next := _next_thrower(ball, true)
+	var here := _dark_mouth(ball)
+	if not here.is_empty() and not _has_rested():
+		return Vector3.INF
+	var next: Dictionary = _next_thrower(ball, true) if here.is_empty() else launchers.filter(func(l): return l.spec.id == here)[0]
 	if next.is_empty():
 		return Vector3.INF
 	_strike.rescue(next.spec.id)
+	_rested = 0.0
 	return next.mouth
+
+
+# As near as the lit ring would take the ball.
+func _dark_mouth(ball: Vector3) -> String:
+	for l in launchers:
+		if l.spec.get("wants", "") in STRIKE_WANTS and not _strike.powered(l.spec.id) and not _is_shut(l) \
+				and _at_mouth(ball, l.mouth, float(l.spec.radius) + Tuning.RADIUS):
+			return l.spec.id
+	return ""
 
 
 func strike_target(ball: Vector3) -> Vector3:
@@ -836,6 +876,8 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	_rests_at = ""
+	_rested = 0.0
 	_cable_ride = null
 	rest_air()
 	for b in barges:
