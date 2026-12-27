@@ -42,6 +42,7 @@ const AUGMENTS_PATH := "res://src/movement/augments.gd"
 const HUD_PATH := "res://src/ui/hud.gd"
 const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
 const DriverCache := preload("res://src/core/driver_cache.gd")
+const ROLLING := ["stage", "beacon", "gates", "launch", "boss"]
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -1598,6 +1599,11 @@ func _covers_park() -> bool:
 	return _cover_shut or (launch_take != null and launch_take.covering())
 
 
+# Whether a picture that stands would be felt: in a park, with no cover over it and time running.
+func _ball_rolls() -> bool:
+	return flow != null and flow.state_name() in ROLLING and not _covers_park() and not get_tree().paused
+
+
 func _drop_work_ahead() -> void:
 	if is_instance_valid(_park_ahead):
 		_park_ahead.queue_free()
@@ -1978,6 +1984,7 @@ func deeds_share() -> float:
 
 
 func _exit_tree() -> void:
+	DriverCache.hold_writing(false)
 	var frame_log := get_node_or_null("FrameLog")
 	if frame_log != null and not bool(frame_log.get("written")):
 		frame_log.call("write")
@@ -2046,6 +2053,7 @@ func keys_frame(boss: Variant, delta: float) -> Basis:
 
 func _process(delta: float) -> void:
 	step_summary_latch()
+	DriverCache.hold_writing(_ball_rolls())
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
