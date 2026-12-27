@@ -162,16 +162,16 @@ func _fills_the_picture(kind: String) -> void:
 		_hold(near, body)
 		_t.near("%s: about to strike and seen as a whole, it has all of its red line" % kind, near.line_drawn(body), 1.0, 0.01)
 	# Far enough away to be seen as a whole, but the player looks past it.
-	var from := box.get_center() + Vector3(0.0, 0.0, 1.0) * 2.2 * box.size.length() / 2.0
+	var back := box.get_center() + Vector3(0.0, 0.0, 1.0) * 2.2 * box.size.length() / 2.0
 	var beside := 0.0
 	for side: float in [-1.0, 1.0]:
-		_view.look_at_from_position(from, box.get_center())
+		_view.look_at_from_position(back, box.get_center())
 		_view.rotate_y(side * deg_to_rad(across_deg * 0.5))
 		_hold(near, body)
 		beside = maxf(beside, near.line_drawn(body))
 	_t.check("%s: cut in half by the side of the picture it has no line" % kind, beside < 0.08, "%.2f of it" % beside)
 	# It sways a little just where two thirds of it are in the picture.
-	_view.look_at_from_position(from, box.get_center())
+	_view.look_at_from_position(back, box.get_center())
 	var straight := _view.rotation.y
 	var turn := 0.0
 	while turn < across_deg and NearLens.share_in_view(box, _view) > 0.66:
