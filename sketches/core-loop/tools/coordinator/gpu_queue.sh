@@ -23,14 +23,38 @@ if [ -z "$gpu" ] || [ -z "$name" ] || [ $# -eq 0 ]; then
 	exit 2
 fi
 
+LOG_DIR="${TMPDIR:-/tmp}/scrapkeep-gpu-queue-${UID:-$(id -u)}"
+
 log_line() {
 	local line=$1
-	mkdir -p /tmp/claude-1000
-	echo "$line" >> /tmp/claude-1000/scrapkeep-gpu-queue.log
+	mkdir -p "$LOG_DIR"
+	echo "$line" >> "$LOG_DIR/scrapkeep-gpu-queue.log"
 	if [ -n "${SCRAPKEEP_GPU_LOG:-}" ]; then
 		echo "$line" >> "$SCRAPKEEP_GPU_LOG"
 	fi
 }
+
+xvnc_pid=""
+cmd_pid=""
+cleanup() {
+	if [ -n "$xvnc_pid" ]; then
+		kill "$xvnc_pid" 2>/dev/null || true
+		wait "$xvnc_pid" 2>/dev/null || true
+		xvnc_pid=""
+	fi
+}
+on_signal() {
+	local sig=$1
+	if [ -n "$cmd_pid" ]; then
+		kill "-$sig" "$cmd_pid" 2>/dev/null || true
+		wait "$cmd_pid" 2>/dev/null || true
+	fi
+	cleanup
+	exit $(( 128 + $(kill -l "$sig") ))
+}
+trap cleanup EXIT
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
 
 if [ "$gpu" != "0" ]; then
 	gpus=$(nvidia-smi --query-gpu index --format csv,noheader,nounits 2>/dev/null | tr -d ' ' || true)
@@ -63,7 +87,6 @@ while true; do
 	waited=$(( waited + 15 ))
 done
 
-xvnc_pid=""
 display="-"
 if [ "$want_display" -eq 1 ]; then
 	exec 8>/tmp/scrapkeep-display.lock
@@ -86,7 +109,7 @@ if [ "$want_display" -eq 1 ]; then
 	while [ ! -S "/tmp/.X11-unix/X$n" ]; do
 		if [ "$t" -ge 20 ]; then
 			echo "BLOCKED: Xvnc :$n gave no socket in 10 s"
-			kill "$xvnc_pid"
+			cleanup
 			log_line "$(date -Is) gpu=$gpu name=$name need=$need pid=- rc=3 wall=$(( $(date +%s) - start )) display=:$n"
 			exit 3
 		fi
@@ -108,13 +131,12 @@ fi
 export CUDA_VISIBLE_DEVICES=$gpu
 export SCRAPKEEP_GPU_INDEX=$gpu
 run_start=$(date +%s)
-"$@" 8>&- &
+"$@" 9>&- &
 cmd_pid=$!
+run_pid=$cmd_pid
 wait "$cmd_pid"
 rc=$?
-if [ -n "$xvnc_pid" ]; then
-	kill "$xvnc_pid"
-	wait "$xvnc_pid" 2>/dev/null
-fi
-log_line "$(date -Is) gpu=$gpu name=$name need=$need pid=$cmd_pid rc=$rc wall=$(( $(date +%s) - run_start )) display=$display"
+cmd_pid=""
+cleanup
+log_line "$(date -Is) gpu=$gpu name=$name need=$need pid=$run_pid rc=$rc wall=$(( $(date +%s) - run_start )) display=$display"
 exit "$rc"

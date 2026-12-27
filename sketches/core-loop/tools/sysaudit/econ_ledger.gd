@@ -73,8 +73,8 @@ func _watch() -> void:
 		var gained: int = now["cogs"] - _last["cogs"]
 		if gained > _emitted:
 			_row("cogs+", {"amount": gained - _emitted, "source": "unsignalled"})
-		elif gained < 0 and _emitted == 0:
-			_row("cogs-", {"amount": -gained})
+		elif gained < _emitted:
+			_row("cogs-", {"amount": _emitted - gained})
 		var grown: float = maxf(0.0, now["max_hp"] - _last["max_hp"])
 		var hp_gain: float = now["hp"] - _last["hp"]
 		_max_grown += grown

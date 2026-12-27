@@ -9,21 +9,23 @@ bytecode into the repo.
     python -B build_hybrid.py timeline <take>      prints the expected lead notes (json) for checks
 """
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
-SCORE = "/home/andrew/Projects/scrapkeep/.claude/worktrees/focused-curie-deb115/sketches/core-loop/design-v3/score"
-sys.path.insert(0, SCORE)
+HERE = Path(__file__).resolve().parent
+SCORE = Path(os.environ.get("SCRAPKEEP_SCORE_DIR", str(HERE.parents[1] / "score")))
+sys.path.insert(0, str(SCORE))
 import themes as T  # noqa: E402
 
 SR = T.SR
-RADIO = Path("/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/src")
-DOWN3 = Path("/home/andrew/scratch/w17/qp/remake/src")
-WORK = Path("/home/andrew/scratch/w17/qp/hybrid-work")
-OUT = Path("/home/andrew/scratch/w17/qp/remake/src")
+RADIO = Path(os.environ.get("SCRAPKEEP_RADIO_SRC", str(Path.home() / "Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/src")))
+DOWN3 = Path(os.environ.get("SCRAPKEEP_HYBRID_DOWN3", str(Path.home() / "scratch/w17/qp/remake/src")))
+WORK = Path(os.environ.get("SCRAPKEEP_HYBRID_WORK", str(Path.home() / "scratch/w17/qp/hybrid-work")))
+OUT = Path(os.environ.get("SCRAPKEEP_HYBRID_OUT", str(Path.home() / "scratch/w17/qp/remake/src")))
 GAINS_DB = {"bass": 0.0, "drums": -9.0, "other": -12.0}
 
 
@@ -288,8 +290,8 @@ def build(take, spec):
     lead *= lead_gain
     ctr *= lead_gain * 10 ** (-6 / 20)
     mix = band.copy()
-    mix[:, 0] += 0.55 * lead + 0.6 * ctr  # lead a touch left of centre, counter a touch right
-    mix[:, 1] += 0.45 * lead + 0.4 * ctr
+    mix[:, 0] += 0.55 * lead + 0.4 * ctr  # lead a touch left of centre, counter a touch right
+    mix[:, 1] += 0.45 * lead + 0.6 * ctr
     lead_mono = lead / (np.abs(lead).max() or 1) * 0.8
     peak = np.abs(mix).max()
     ceiling = 10 ** (-1.5 / 20)
@@ -311,7 +313,15 @@ def build(take, spec):
 
 
 def main(argv):
+    if len(argv) < 3 or argv[1] not in ("build", "timeline"):
+        raise SystemExit("usage: build_hybrid.py <build|timeline> <take|all> [...]")
+    cmd = argv[1]
     allt = takes()
+    if cmd == "timeline":
+        take = argv[2]
+        lead_ev, ctr_ev = timeline(take, allt[take], 0.0)
+        print(json.dumps({"take": take, "bpm": allt[take]["bpm"], "lead": lead_ev, "counter": ctr_ev}, indent=1))
+        return
     names = list(allt) if argv[2] == "all" else argv[2:]
     for t in names:
         stem_dir = WORK / "stems" / "htdemucs" / allt[t]["src"].stem

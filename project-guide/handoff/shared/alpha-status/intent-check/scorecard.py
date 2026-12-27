@@ -29,26 +29,87 @@ def lines_of(paths):
     return sum(read(p).count("\n") for p in paths if os.path.exists(p))
 
 
+def _const_arrays(src):
+    return {m.group(1): m.group(2) for m in re.finditer(r"^const ([A-Z0-9_]+) := \[\n(.*?)\n\]", src, re.M | re.S)}
+
+
+def _const_elites(src):
+    out = {}
+    for m in re.finditer(r'const ([A-Z0-9_]+) := \{[^\n]*"kinds": \[(.*?)\]', src):
+        out[m.group(1)] = re.findall(r'"([a-z_]+)"', m.group(2))
+    return out
+
+
+def _resolve_pack_items(expr, arrays):
+    if expr.startswith("["):
+        chunks = []
+        for idx_ref in re.finditer(r"([A-Z0-9_]+)\[(\d+)\]", expr):
+            arr = arrays.get(idx_ref.group(1), "")
+            rows = re.findall(r'"kinds": \[(.*?)\]', arr)
+            i = int(idx_ref.group(2))
+            if i < len(rows):
+                chunks.append(rows[i])
+        chunks.extend(re.findall(r'"kinds": \[(.*?)\]', expr))
+        return chunks
+    return re.findall(r'"kinds": \[(.*?)\]', arrays.get(expr, ""))
+
+
 def park_defs(game):
-    """stage, world, map, music ace and pack kinds per stage, from park_defs.gd DEFS."""
-    src = read(os.path.join(game, "src/core/park_defs.gd"))
-    w1 = re.search(r"const PACKS := \[(.*?)\n\]", src, re.S).group(1)
-    elite = re.findall(r'"([a-z_]+)"', re.search(r"const ELITE := \{.*?\[(.*?)\]", src, re.S).group(1))
+    """stage, world, map, music ace and pack kinds per stage, from park_defs.gd + alpha_defs.gd."""
+    stage_src = read(os.path.join(game, "src/core/stage_table.gd"))
+    alpha_src = read(os.path.join(game, "src/core/alpha_defs.gd"))
+    park_src = read(os.path.join(game, "src/core/park_defs.gd"))
+
+    arrays = {}
+    arrays.update(_const_arrays(stage_src))
+    arrays.update(_const_arrays(alpha_src))
+    if "COMMON_PACKS" in arrays and "PACKS" not in arrays:
+        arrays["PACKS"] = arrays["COMMON_PACKS"]
+    arrays.update(_const_arrays(park_src))
+
+    elites = {}
+    elites.update(_const_elites(stage_src))
+    elites.update(_const_elites(alpha_src))
+    elites.update(_const_elites(park_src))
+
+    overrides = []
+    parks_block = re.search(r"const PARKS := \[(.*?)\n\]", park_src, re.S)
+    if parks_block:
+        for line in parks_block.group(1).splitlines():
+            mm = re.search(r'"map": "([a-z_]+)"', line)
+            if not mm:
+                continue
+            pm = re.search(r'"packs": ([A-Z0-9_]+)', line)
+            overrides.append({"map": mm.group(1), "packs": pm.group(1) if pm else None})
+
+    defs_src = alpha_src if overrides else park_src
     rows = []
-    for m in re.finditer(r'\{"stage": (\d), "world": (\d), "music": \{"theme": (\d), "ace": "([a-z_]+)"\}.*?"map": "([a-z_]+)"(.*?)"warden_variant"', src, re.S):
+    world_elites = C.defaultdict(set)
+    for idx, m in enumerate(re.finditer(
+        r'\{"stage": (\d), "world": (\d), "music": \{"theme": (\d), "ace": "([a-z_]+)"\}.*?"map": "([a-z_]+)"(.*?)"warden_variant"',
+        defs_src, re.S,
+    )):
         body = m.group(6)
-        packs = re.search(r'"packs": ([A-Z_]+|\[.*?\]),\s*"elite"', body, re.S).group(1)
-        text = packs
-        if packs[0] != "[":
-            text = w1 if packs == "PACKS" else re.search(r"const " + packs + r" := \[(.*?)\n\]", src, re.S).group(1)
-        kinds = re.findall(r'"kinds": \[(.*?)\]', text)
+        packs_match = re.search(r'"packs": ([A-Z0-9_]+|\[.*?\]),\s*"elite": ([A-Z0-9_]+)', body, re.S)
+        packs_expr = packs_match.group(1)
+        elite_name = packs_match.group(2)
+        map_name = m.group(5)
+        if idx < len(overrides):
+            map_name = overrides[idx]["map"]
+            if overrides[idx]["packs"]:
+                packs_expr = overrides[idx]["packs"]
+        kinds = _resolve_pack_items(packs_expr, arrays)
+        stage_elites = elites.get(elite_name, [])
+        world = int(m.group(2))
+        world_elites[world].update(stage_elites)
         rows.append({
-            "stage": int(m.group(1)), "world": int(m.group(2)), "theme": int(m.group(3)),
-            "ace": m.group(4), "map": m.group(5),
+            "stage": int(m.group(1)), "world": world, "theme": int(m.group(3)),
+            "ace": m.group(4), "map": map_name,
             "pack_count": len(kinds),
-            "pack_kinds": sorted({k for ks in kinds for k in re.findall(r'"([a-z_]+)"', ks)}),
+            "pack_kinds": sorted({k for ks in kinds for k in re.findall(r'"([a-z_]+)"', ks)} | set(stage_elites)),
         })
-    return rows, elite
+    shared_elite = sorted(set.intersection(*world_elites.values())) if world_elites else []
+    return rows, shared_elite
 
 
 def roster(game):

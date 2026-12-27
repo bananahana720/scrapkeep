@@ -106,14 +106,6 @@ const SUBJECTS := {
 		"cameras": [["face", Vector3(0, 1, -22), Vector3.ZERO, 55.0], ["three_q", Vector3(16, 4, -16), Vector3.ZERO, 55.0], ["side", Vector3(22, 2, 0), Vector3.ZERO, 55.0]]},
 	"gpw_pylon_reach_e": {"group": "props", "stage": 2, "kind": "prop", "owner": "VX-SURF", "anchor": "reach_e", "tick": 270,
 		"cameras": [["face", Vector3(0, 1, -22), Vector3.ZERO, 55.0], ["three_q", Vector3(16, 4, -16), Vector3.ZERO, 55.0], ["side", Vector3(22, 2, 0), Vector3.ZERO, 55.0]]},
-	"cv2_camp_bay": {"group": "bay", "stage": 3, "kind": "prop", "owner": "VX-GROUND", "anchor": "bay", "scale": true, "tick": 0,
-		"cameras": [["three_q", Vector3(0.7, 0.45, -0.7), Vector3.ZERO, 60.0], ["side", Vector3(1, 0.25, 0), Vector3.ZERO, 60.0], ["rear", Vector3(-0.7, 0.45, 0.7), Vector3.ZERO, 60.0], ["top", Vector3(0.1, 1.1, 0.1), Vector3.ZERO, 60.0], ["close", Vector3(0.35, 0.15, -0.35), Vector3.ZERO, 60.0]],
-		"reaim": {"all": "alpha stage 1 has no bay dock (the bay never docks, aabb empty, every camera aimed at the origin under the map; rear and top flat 0.887 and 1.0); the subject moves to stage 3, the first stage after stage 2 where the bay docks, so it differs from cv2_camp_bay_stage2", "top": "w7 top eye (1, 1.1r, 1) is a unit offset on a radius scale; written as (0.1, 1.1, 0.1) of r, the same direction with no degenerate look-down"}},
-	"cv2_camp_bay_stage2": {"group": "bay", "stage": 2, "kind": "prop", "owner": "VX-GROUND", "anchor": "bay", "scale": true, "tick": 0,
-		"cameras": [["three_q", Vector3(0.7, 0.45, -0.7), Vector3.ZERO, 60.0], ["side", Vector3(1, 0.25, 0), Vector3.ZERO, 60.0], ["rear", Vector3(-0.7, 0.45, 0.7), Vector3.ZERO, 60.0], ["top", Vector3(0.1, 1.1, 0.1), Vector3.ZERO, 60.0], ["close", Vector3(0.35, 0.15, -0.35), Vector3.ZERO, 60.0]]},
-	"swp_bay": {"group": "bay", "stage": 2, "kind": "prop", "owner": "SWAP-WAVE", "anchor": "bay_jukebox", "basis": true, "tick": 0,
-		"cameras": [["close", Vector3(2.5, 1.7, -6), Vector3.ZERO, 50.0], ["mid", Vector3(66, 10.7, -33.6), Vector3.ZERO, 55.0, ["bay_jukebox", "bay"]],
-			["far", Vector3(126, 68.7, -118.6), Vector3.ZERO, 30.0, ["bay_jukebox", "bay"]]]},
 	"cag_rivet_locked": {"group": "cages", "stage": 1, "kind": "prop", "owner": "VX-SURF", "anchor": "cage", "basis": true, "tick": 120,
 		"cameras": [["front", Vector3(0, 2.5, -11), Vector3.ZERO, 55.0], ["three_q", Vector3(6.427876, 3, -7.660444), Vector3.ZERO, 55.0], ["side", Vector3(10, 2, 0), Vector3.ZERO, 55.0], ["rear", Vector3(0, 3, 10), Vector3.ZERO, 55.0]]},
 	"cag_rivet_freeing": {"group": "cages", "stage": 1, "kind": "prop", "owner": "VX-SURF", "anchor": "cage", "basis": true, "tick": 180,
@@ -223,7 +215,7 @@ const SUBJECTS := {
 	"warden_body_mind": {"group": "warden_bodies", "stage": 1, "kind": "actor", "owner": "KF8a", "anchor": "warden", "scale": true, "tick": 260, "cameras": WARDEN_BODY_MIND_CAMERAS, "ball": WARDEN_BODY_BALL, "ball_reason": WARDEN_BODY_BALL_REASON},
 }
 
-const GROUPS := ["smalls", "pickup", "dig_fx", "hd_fx", "hd_redo", "arenas", "arw2", "devices", "props", "bay", "cages", "scrap", "workshop", "dig_deep", "title", "title2", "ending", "customize", "cge", "warden_bodies"]
+const GROUPS := ["smalls", "pickup", "dig_fx", "hd_fx", "hd_redo", "arenas", "arw2", "devices", "props", "cages", "scrap", "workshop", "dig_deep", "title", "title2", "ending", "customize", "cge", "warden_bodies"]
 
 
 static func names() -> Array:

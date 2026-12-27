@@ -599,7 +599,7 @@ def check_recipe(rid, length, base, col, d1, d2):
             continue
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
-        if max(xs) > lane[0] + LANE_PAD and min(xs) < lane[1] and min(ys) > SHELF_Y + .02 and min(ys) < SHELF_Y + CLEAR_ABOVE and max(ys) > SHELF_Y + .02:
+        if max(xs) > lane[0] + LANE_PAD and min(xs) < lane[1] and max(ys) > SHELF_Y + .02 and min(ys) < SHELF_Y + CLEAR_ABOVE:
             raise AssertionError((rid, "solid inside the ball's lane", pts))
     assert lane[1] - lane[0] >= MIN_DEPTH, (rid, "lane at least 8 m deep", lane)
 

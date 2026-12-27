@@ -167,6 +167,7 @@ TRIANGLE_PTS = "32,4 61,58 3,58"
 
 def plate_triangle(pid):
     return [
+        STRIPE_DEF.format(pid=pid),
         f'<polygon points="{TRIANGLE_PTS}" fill="{CHARCOAL}" stroke="{HAZARD}" stroke-width="4" stroke-linejoin="miter"/>',
         f'<clipPath id="{pid}-clip"><rect x="3" y="46" width="58" height="12"/></clipPath>',
         f'<polygon points="{TRIANGLE_PTS}" fill="url(#{pid})" clip-path="url(#{pid}-clip)"/>',

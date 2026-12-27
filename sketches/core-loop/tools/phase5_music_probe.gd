@@ -94,7 +94,12 @@ func _run() -> void:
 		var original := Rows.stem_dir
 		var physics_rate := Engine.physics_ticks_per_second
 		if not Rows.pack_on_disk(PACKS + "spillway/manifest.json"):
-			for dir in ["/home/andrew/scratch/music-reno/canonical-oggs", "/home/andrew/Projects/scrapkeep/sketches/core-loop/assets/music_ace"]:
+			var candidates: Array[String] = []
+			var env_dir := OS.get_environment("SCRAPKEEP_STEM_DIR")
+			if not env_dir.is_empty():
+				candidates.append(env_dir)
+			candidates.append(ProjectSettings.globalize_path(PACKS).rstrip("/"))
+			for dir in candidates:
 				if DirAccess.dir_exists_absolute(dir):
 					Rows.stem_dir = dir
 					break
