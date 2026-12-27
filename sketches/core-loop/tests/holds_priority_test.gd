@@ -45,8 +45,9 @@ func _initialize() -> void:
 	holds.player = _Ball.new()
 	holds.immune_left = 1.0
 	holds._process(0.0)
-	var centre: Vector3 = holds._bracket.mesh.get_aabb().get_center()
-	_check("free of holds: the bracket is on the ball", holds._bracket.visible and centre.distance_to(_Ball.AT) < 1.0, "bracket at %s, ball at %s" % [centre, _Ball.AT])
+	var bracket := holds.get_child(1) as MeshInstance3D
+	var centre := bracket.mesh.get_aabb().get_center()
+	_check("free of holds: the bracket is on the ball", bracket.visible and centre.distance_to(_Ball.AT) < 1.0, "bracket at %s, ball at %s" % [centre, _Ball.AT])
 	var holder := Node3D.new()
 	root.add_child(holder)
 	BakeWarm.warm_wave_shaders(holder)

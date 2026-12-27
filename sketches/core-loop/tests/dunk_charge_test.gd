@@ -190,12 +190,15 @@ func _run() -> void:
 	# Every machine beside the dunked one takes a share off the boost's wait, as the dunk itself does.
 	_fresh()
 	var peers := [_enemy(), _enemy(), _enemy(), _enemy()]
-	_combat._sync_enemy_hash()
+	await _sim(0.1)
 	var was: Vector3 = _player.state.velocity
-	_player.state.velocity = Vector3.FORWARD * 60.0
+	_player.state.velocity = Vector3.FORWARD * 2.0 * SPEED
 	_player.state.boost_cooldown = 10.0
 	var own := float(Dunk.cash_in_pressure(int(_player.speed_tier()))["boost_refund_share"])
-	_combat._on_dunk_cashed_in(peers[0], peers[0].global_position, 40.0)
+	_player.dunk.store(stored_expect, "", "", Color.WHITE)
+	_player.smash_landing = peers[0]
+	_combat.strike(peers[0], "stomp", FORCE)
+	_player.smash_landing = null
 	var wait: float = _player.state.boost_cooldown
 	var wait_expect: float = 10.0 * (1.0 - own) * (1.0 - float(Dunk.dunk_chain_bonus(3)["refund_share"]))
 	_check("11 three beside it shorten the boost's wait by their share", absf(wait - wait_expect) < 0.01,
