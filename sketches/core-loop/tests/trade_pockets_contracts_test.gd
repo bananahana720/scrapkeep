@@ -3,6 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
 const Library := preload("res://src/world/pockets/pocket_library.gd")
+const WordBudget := preload("res://src/ui/word_budget.gd")
+const Interactables := preload("res://src/world/interactables.gd")
 const Stake := preload("res://src/world/stake_devices.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
@@ -31,6 +33,27 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# From afar the offer alone, with no word for a key that is not there yet. In reach the key and HOLD stand before it.
+func _sign(device) -> void:
+	if device == null:
+		return
+	device.show_prompt(false)
+	var words: String = device.prompt.parts().title
+	var auction: bool = device.get_meta("trade_contract") == Trade.SALVAGE_AUCTION
+	t.check("from afar no key and no hold", not device.prompt.held() and not words.begins_with("Hold"), words)
+	t.check("five words at most", WordBudget.words_in(words) <= Interactables.PROMPT_WORDS, words)
+	device.show_prompt(true)
+	var had: int = game.run.cogs
+	game.run.cogs = 0
+	device.show_prompt(true)
+	t.eq("without the cogs the sign says Need and doesn't ask to hold", [device.prompt.held(), device.prompt.parts().title.begins_with("Need")],
+		[not auction, auction])
+	game.run.cogs = 500
+	device.show_prompt(true)
+	t.check("in reach the key asks to be held", device.prompt.held(), device.prompt.keycap)
+	game.run.cogs = had
+
+
 func _device(kind: String):
 	for key in 64:
 		if Trade.contract_for_stage(1, key).id == kind:
@@ -49,6 +72,7 @@ func _auction() -> void:
 	var run = game.run
 	for bid in [40, 90, 160]:
 		var device = _device(Trade.SALVAGE_AUCTION)
+		_sign(device)
 		if not t.check("auction spawned", device != null):
 			return
 		run.cogs = 39
@@ -86,6 +110,7 @@ func _double_shift() -> void:
 	var run = game.run
 	for end in [90.0, 105.0, 115.0]:
 		var device = _device(Trade.OVERTIME_CONTRACT)
+		_sign(device)
 		if not t.check("Double Shift spawned", device != null):
 			return
 		run.stage_time = 60.0
