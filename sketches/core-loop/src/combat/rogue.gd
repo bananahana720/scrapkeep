@@ -419,6 +419,10 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_fit(1.0)
 
 
+func _may_stand_afar() -> bool:
+	return false
+
+
 func _refresh_priority() -> void:
 	super._refresh_priority()
 	_is_priority = _is_priority or bool(row.get("drawn_whole", false))

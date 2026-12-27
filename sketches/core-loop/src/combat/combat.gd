@@ -2381,6 +2381,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				var eb := e as EnemyBase
 				eb.set_lod_horde_context(0, false)
 				eb.set_lod_tier(EnemyBase.LodTier.NEAR)
+				eb.set_afar(false)
 				eb.set_lod_separation(Vector3.ZERO)
 		return
 	_lod_last_count = enemies.size()
