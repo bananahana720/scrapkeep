@@ -44,6 +44,8 @@ const LEAP_M := 8.0
 # has not touched the stick and nothing has thrown it (THROWN_MS2, more than any slope gives).
 const TOUCHED := 0.15
 const THROWN_MS2 := 60.0
+# A card or the menu covered the gates and stopped the game: the ball rolls on from there, but the player's hand was
+# elsewhere. Until the stick is pressed past TOUCHED or something throws the ball, no gate takes it. Its speed stays.
 # A gate standing in one of the map's slots remembers a ball that came in from outside and went through while the gate
 # was still shut, no flatter to its line than 30 degrees (ONWARD). Once its bar is up the ball gets its card, if it is
 # still behind the gate and the stick presses on (PRESSES) or it rolls on (ROLLS_MS). Steering or rolling back ends it.
@@ -157,6 +159,7 @@ var _passed := -1
 var _passed_up_s := -1.0
 var _last_at := Vector3.INF
 var _drifts := false
+var _covered := false
 var _rolled_ms := 0.0
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
@@ -257,7 +260,7 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 		if onward or (_takes_back(i) and was > 0.0 and along <= 0.0):
 			# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
 			if gate_at(from.lerp(ball, was / (was - along))) == i:
-				if _armed[i]:
+				if _armed[i] and not _covered:
 					_choose(i)
 					return
 				if onward and _remembers(i, ball - from):
@@ -317,6 +320,7 @@ func _read_drift(rolls: float, dt: float) -> void:
 	var touched := not steers.is_valid() or (steers.call() as Vector3).length() > TOUCHED
 	if touched or absf(rolls - _rolled_ms) > THROWN_MS2 * dt:
 		_drifts = false
+		_covered = false
 	elif rolls >= -ROLLS_MS:
 		_drifts = true
 	_rolled_ms = rolls
@@ -329,6 +333,8 @@ func _remembers(i: int, way: Vector3) -> bool:
 
 
 func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
+	if _covered:
+		return -1
 	if _passed >= 0:
 		return _passed
 	var facing: Vector3 = offers[0]["facing"]
@@ -387,6 +393,7 @@ func _forget() -> void:
 	_ahead = -1
 	_last_at = Vector3.INF
 	_drifts = false
+	_covered = false
 	_rolled_ms = 0.0
 
 
@@ -404,7 +411,7 @@ func _give_late(ball: Vector3, dt: float) -> void:
 		return
 	# The bar starts to go up in the step that opens the gate: that step's own time is before it.
 	_passed_up_s = _passed_up_s + minf(dt, SLOW_GAP_S) if _passed_up_s >= 0.0 else 0.0
-	if _passed_up_s >= BAR_LIFT_S and (presses > PRESSES or rolls > ROLLS_MS):
+	if _passed_up_s >= BAR_LIFT_S and not _covered and (presses > PRESSES or rolls > ROLLS_MS):
 		_choose(_passed)
 
 
@@ -433,7 +440,11 @@ func armed(index: int) -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_inside_tree() or get_tree().paused:
+	if not is_inside_tree():
+		return
+	if get_tree().paused:
+		_covered = true
+		_light(-1)
 		return
 	_run_ticks += 1
 	if offers.is_empty() or not visible or (playing.is_valid() and not playing.call()):
