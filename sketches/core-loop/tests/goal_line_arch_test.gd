@@ -75,7 +75,7 @@ func _park(stage: int, hz: int) -> void:
 	var read := 0.0
 	for i in int(GONE_S * hz):
 		_look(middle, -BEFORE_M)
-		if _t.plant_active("--plant-stuck"):
+		if T.plant_active("--plant-stuck"):
 			_line.stays = true
 		await physics_frame
 		read += 1.0 / hz if _up() >= 0.9 else 0.0
