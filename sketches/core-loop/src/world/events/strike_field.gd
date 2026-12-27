@@ -269,7 +269,7 @@ func _physics_process(delta: float) -> void:
 		_miss(ctx, ball)
 		return
 	if _machines != null:
-		_machines.pass_on_rescue(ball, delta)
+		_machines.pass_on_rescue(ball, ctx.player.state.velocity, delta)
 	if carry.rescue_due() and _machines != null:
 		var mouth: Vector3 = _machines.rescue_thrower(ball)
 		if mouth.is_finite():
@@ -456,6 +456,20 @@ func _crack(at: Vector3) -> void:
 	_world.ctx.events.world_fact.emit("lightning_mark_landed", at)
 
 
+# Where the storm is about to strike. A ball that waits in a thrower carries the mark itself, so it is never out of view.
+func strikes_at(ball: Vector3) -> Vector3:
+	return ball if _warns_thrower() else carry.needle()
+
+
+# Whether the bolt at that mark can be taken now.
+func strikes_now() -> bool:
+	return carry.live() and not _warns_thrower()
+
+
+func _warns_thrower() -> bool:
+	return relay == null and _machines != null and _machines.storm_warns()
+
+
 func _sound(ball: Vector3) -> void:
 	if _voice == null:
 		return
@@ -468,12 +482,13 @@ func _sound(ball: Vector3) -> void:
 		_hum.pitch_scale = HUM_PITCH
 		if not _hum.playing:
 			_hum.play()
-	if not holding and not carry.needle().is_finite():
+	var strikes := strikes_at(ball)
+	if not holding and not strikes.is_finite():
 		_voice.stop()
 		return
 	var burn := 1.0 - carry.seconds_left() / Strike.FUSE_S
-	_voice.global_position = ball if holding else carry.needle() + Vector3.UP * 3.0
-	_voice.pitch_scale = lerpf(0.75, 1.85, burn) if holding else (0.7 if carry.live() else 0.48)
+	_voice.global_position = ball if holding else strikes + Vector3.UP * 3.0
+	_voice.pitch_scale = lerpf(0.75, 1.85, burn) if holding else (0.7 if strikes_now() else 0.48)
 	_voice.volume_db = lerpf(-12, -5, burn) if holding else -3.0
 	if not _voice.playing:
 		_voice.play()

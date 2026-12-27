@@ -36,12 +36,13 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 	_target = Vector2.INF
 	if cam == null:
 		return
-	if carry.needle().is_finite():
-		var mark: Vector3 = field.relay.guide(ball) if field.relay != null else carry.needle()
+	var strikes: Vector3 = field.strikes_at(ball)
+	if strikes.is_finite():
+		var mark: Vector3 = field.relay.guide(ball) if field.relay != null else strikes
 		var at := mark + Vector3.UP * 4.0
 		if not cam.is_position_behind(at):
 			_target = cam.unproject_position(at) - position
-			_live = carry.live()
+			_live = field.strikes_now()
 			_waits = carry.waiting()
 	for i in range(0, field.arcs.size(), 2):
 		var a: Vector3 = field.arcs[i]

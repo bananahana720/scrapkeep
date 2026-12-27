@@ -2,8 +2,9 @@
 extends SceneTree
 
 # The storm lights one dark thrower for a ball that found no bolt. In the whole game, at 60, 90 and 120 Hz: a ball that
-# goes back and waits in the mouth of another dark thrower gets the help there and is thrown, in the middle and near
-# the ring. One that only rolls through gets nothing, and the help stays where it was. `-- hz=90` runs one clock alone.
+# goes back and rests in the mouth of another dark thrower is warned for a second and thrown from there, in the middle and
+# near the ring. One that rolls through, turns on the spot or rolls off in the warning is left alone, also when the help
+# falls due just then. `-- hz=90` runs one clock alone.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -17,6 +18,9 @@ const NEXT := "thrower_drum"
 # Metres to the side of the middle of the mouth.
 const PLACES := {"middle": 0.0, "near the ring": 8.0}
 const SPARE_S := 0.5
+const TURNS_MPS: Array[float] = [3.0, 9.0, 15.0]
+const TURN_M := 6.0
+const TURNS_FOR_S := 5.0
 
 var _t := T.new("thrower_help_test")
 var _game
@@ -51,6 +55,10 @@ func _run() -> void:
 		for place: String in PLACES:
 			await _waits(hz, place)
 		await _rolls_through(hz)
+		for speed: float in TURNS_MPS:
+			await _turns(hz, speed, false)
+		await _turns(hz, TURNS_MPS[0], true)
+		await _rolls_off(hz)
 	Engine.physics_ticks_per_second = normal
 	_game.free()
 	quit(_t.verdict())
@@ -72,26 +80,67 @@ func _help_is_ahead() -> Dictionary:
 	return here
 
 
+func _put(at: Vector3, velocity := Vector3.ZERO) -> void:
+	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05), velocity)
+	await physics_frame
+
+
+func _warned() -> bool:
+	return _field.strikes_at(_game.player.shown_position()).is_equal_approx(_game.player.shown_position())
+
+
 func _waits(hz: int, place: String) -> void:
 	var label := "%d Hz, %s" % [hz, place]
 	var here: Dictionary = await _help_is_ahead()
 	_t.eq("%s: the help lies at the next thrower" % label, _field.carry.rescued(), NEXT)
 	var at: Vector3 = here.mouth + here.aim.cross(Vector3.UP) * PLACES[place]
 	var ticks := 0
+	var warned := 0
 	while _thrown.is_empty() and ticks < (Contraptions.WAITS_S + SPARE_S) * hz:
-		_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05))
-		await physics_frame
+		await _put(at)
 		ticks += 1
+		warned += int(_warned())
 	_t.eq("%s: a ball that waits is thrown from where it waits" % label, _thrown, [HERE] as Array[String])
 	_t.check("%s: and not before it has waited" % label, ticks >= Contraptions.WAITS_S * hz, "%.2f s" % (float(ticks) / hz))
+	_t.check("%s: the mark of the storm warns it for a second" % label, absf(float(warned) / hz - Strike.HUM_S) < 0.05, "%.2f s" % (float(warned) / hz))
 
 
 func _rolls_through(hz: int) -> void:
-	var label := "%d Hz, rolls through" % hz
 	var here: Dictionary = await _help_is_ahead()
-	var ticks := int(Contraptions.WAITS_S * 0.9 * hz)
+	var ticks := int(TURNS_FOR_S * hz)
+	var pace: Vector3 = here.aim * 18.0 / TURNS_FOR_S
 	for i in ticks:
-		var at: Vector3 = here.mouth + here.aim * lerpf(-9.0, 9.0, float(i) / ticks)
-		_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05))
-		await physics_frame
-	_t.check("%s: nothing throws it, the help stays ahead" % label, _thrown.is_empty() and _field.carry.rescued() == NEXT, "%s, help at %s" % [_thrown, _field.carry.rescued()])
+		await _put(here.mouth + here.aim * lerpf(-9.0, 9.0, float(i) / ticks), pace)
+	_left_alone("%d Hz, rolls through" % hz, NEXT)
+
+
+# `due`: the first help falls due while the ball turns, so none lies anywhere yet.
+func _turns(hz: int, speed: float, due: bool) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	if due:
+		_field.carry.reset()
+		_field.carry.step(Strike.RESCUE_S - 1.0, here.mouth, Vector3.ZERO, true)
+	var warned := false
+	for i in int(TURNS_FOR_S * hz):
+		var way := Vector3.RIGHT.rotated(Vector3.UP, speed / TURN_M * i / hz)
+		await _put(here.mouth + way * TURN_M, Vector3.UP.cross(way) * speed)
+		warned = warned or _warned()
+	var label := "%d Hz, turns at %d m/s%s" % [hz, speed, " as help falls due" if due else ""]
+	_t.check("%s: no warning" % label, not warned)
+	_left_alone(label, "" if due else NEXT)
+
+
+func _rolls_off(hz: int) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	for i in int((Contraptions.WAITS_S - Strike.HUM_S * 0.5) * hz):
+		await _put(here.mouth)
+	_t.check("%d Hz, rolls off: it was warned" % hz, _warned())
+	for i in hz:
+		await _put(here.mouth + here.aim * 6.0 * i / hz, here.aim * 6.0)
+	_t.check("%d Hz, rolls off: the warning ends" % hz, not _warned())
+	_left_alone("%d Hz, rolls off" % hz, NEXT)
+
+
+func _left_alone(label: String, help_at: String) -> void:
+	_t.check("%s: nothing throws it, the help stays where it was" % label, _thrown.is_empty() and _field.carry.rescued() == help_at,
+		"%s, help at '%s'" % [_thrown, _field.carry.rescued()])
