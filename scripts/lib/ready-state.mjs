@@ -111,7 +111,7 @@ export function writeReceipt(key, receipt, folder = receiptFolder()) {
 }
 
 const changedFiles = (root, args) =>
-  (gitOptional([...args, "-z", "--", SKETCH], { cwd: root, trim: false }) ?? "")
+  gitExec([...args, "-z", "--", SKETCH], { cwd: root, trim: false })
     .split("\0")
     .filter(isGameFile);
 
@@ -130,10 +130,10 @@ function uncommittedSince(root, since) {
 }
 
 function committedSince(root, since) {
-  const log = gitOptional(["reflog", "show", "--date=unix", "--format=%H%x09%gd%x09%gs", "HEAD"], {
+  const log = gitExec(["reflog", "show", "--date=unix", "--format=%H%x09%gd%x09%gs", "HEAD"], {
     cwd: root,
   });
-  const rows = (log ?? "")
+  const rows = log
     .split("\n")
     .filter(Boolean)
     .map((line) => {
@@ -143,6 +143,9 @@ function committedSince(root, since) {
   return rows.some(({ sha, at, what }, i) => {
     if (at < Math.floor(since / 1000) * 1000 || !AUTHORED.test(what)) return false;
     const before = rows[i + 1]?.sha ?? `${sha}^`;
+    // quirk: a commit whose parent is not in this clone counts as changed; the comparison with the trunk then decides.
+    if (!gitOptional(["rev-parse", "--verify", "-q", `${before}^{commit}`], { cwd: root }))
+      return true;
     return changedFiles(root, ["diff", "--no-renames", "--name-only", before, sha]).length > 0;
   });
 }
