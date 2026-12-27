@@ -9,7 +9,7 @@ extends SceneTree
 # PLANT --plant-still -> [the paint has the ball's last place]: (1) nobody tells the paint
 # PLANT --plant-slow -> [a sign comes round as fast]: (2) two steps count as one
 # PLANT --plant-tired -> [the hint is up after two steps]: (3) the hints rest for three steps
-# PLANT --plant-blink -> [the ultimate's key stays without a gap]: (4) the key goes on every second step
+# PLANT --plant-blink -> [90 Hz: the ultimate's key stays without a gap]: (4) the key goes on every second step
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -130,7 +130,7 @@ func _stays() -> void:
 		for i in 40:
 			await physics_frame
 			if T.plant_active("--plant-blink") and i % 2 == 1:
-				glyphs._take_down("ultimate")
+				glyphs.hold("ultimate")
 			there += str(int("ultimate" in glyphs.shown_verbs()))
 		_t.check("%d Hz: the ultimate's key stays without a gap" % hz, there == "1".repeat(40), there)
 
