@@ -35,12 +35,61 @@ class StubHud:
 	var stop_warning = null
 
 
+class StubUltimate:
+	extends RefCounted
+
+	var current := "windup"
+
+	func phase() -> String:
+		return current
+
+
+class StubCombat:
+	extends RefCounted
+
+	var ultimate := StubUltimate.new()
+
+
+class StubPlayer:
+	extends RefCounted
+
+	var set_piece := false
+
+	func in_set_piece() -> bool:
+		return set_piece
+
+
 class StubGame:
 	extends RefCounted
 
 	var events
 	var flow := StubFlow.new()
 	var hud := StubHud.new()
+	var player := StubPlayer.new()
+	var combat := StubCombat.new()
+
+
+class CountingProfile:
+	extends UiProfile
+
+	var saves := 0
+
+	func save() -> void:
+		saves += 1
+		super.save()
+
+
+class StubProfile:
+	extends RefCounted
+
+	var counts := {}
+
+	func uses(action: String) -> int:
+		return int(counts.get(action, 0))
+
+	func add_use(action: String) -> int:
+		counts[action] = uses(action) + 1
+		return counts[action]
 
 
 func run(t) -> void:
@@ -65,6 +114,7 @@ func run(t) -> void:
 	_icons_and_ball_verbs(t, glyphs)
 	_let_go(t, glyphs, profile, game)
 	_second_lunch(t, glyphs, profile, game)
+	_retired_stops_writing(t, dir)
 
 	glyphs.free()
 	game.events.free()
@@ -363,3 +413,109 @@ static func _let_go(t, glyphs, profile, game) -> void:
 	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "world"))
 	t.eq("the winch prompt goes before LET GO", glyphs.shown_prompts(), ["winch"])
 	t.eq("the bar is told its glyph", glyphs.shown_glyphs(), ["key_z"])
+
+
+static func _retired_stops_writing(t, dir: String) -> void:
+	var sub := dir.path_join("retired-io")
+	DirAccess.make_dir_recursive_absolute(sub)
+	var game := StubGame.new()
+	game.events = GameEvents.new()
+	var profile := CountingProfile.new(sub)
+	var glyphs := KeyGlyphs.new()
+	glyphs.setup(game, profile)
+
+	# First 3 world latches coalesce harpoon + letgo into 1 save each; latches 4+ write 0 times and do not stick LET GO on.
+	var latch_saves: Array[int] = []
+	var letgo_shown: Array[bool] = []
+	for i in 5:
+		var before := profile.saves
+		game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
+		latch_saves.append(profile.saves - before)
+		glyphs.step(DT, _view([], "world"))
+		letgo_shown.append("letgo" in glyphs.shown_prompts())
+		glyphs.step(DT, _view([]))
+	t.eq("latched_world coalesces to 1 save for uses 1..3 and 0 for uses 4+", latch_saves, [1, 1, 1, 0, 0])
+	t.eq("LET GO still shows only on latches 1..3 after capping", letgo_shown, [true, true, true, false, false])
+	t.eq("capped harpoon and letgo stay at retirement threshold", [profile.uses("harpoon"), profile.uses("letgo")], [3, 3])
+	glyphs.new_run()
+	var before_restart := profile.saves
+	game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
+	glyphs.step(DT, _view([], "world"))
+	t.eq("after new_run a retired world latch does not write or show LET GO", [profile.saves - before_restart, "letgo" in glyphs.shown_prompts()], [0, false])
+
+	# Asymmetric counts: retired harpoon with fresh letgo still records letgo once and shows LET GO.
+	_fresh(glyphs, profile)
+	profile.saves = 0
+	for i in 3:
+		game.events.line_state_changed.emit("latched_body", null, Vector3.ZERO, "")
+	var before_asym := profile.saves
+	game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
+	glyphs.step(DT, _view([], "world"))
+	t.eq("retired harpoon + fresh letgo writes once and shows LET GO",
+		[profile.saves - before_asym, profile.uses("harpoon"), profile.uses("letgo"), "letgo" in glyphs.shown_prompts()],
+		[1, 3, 1, true])
+
+	# Retired actions skip disk writes while keeping in-memory return resets intact.
+	_fresh(glyphs, profile)
+	profile.saves = 0
+	for i in 3:
+		glyphs.record_use("boost")
+	t.eq("three boosts persist three times", profile.saves, 3)
+	glyphs.step(KeyGlyphs.IDLE_RETURN, _view([]))
+	glyphs.step(DT, _view(["boost"]))
+	t.eq("idle return still brings boost back", glyphs.shown_verbs(), ["boost"])
+	var before_retired_boost := profile.saves
+	glyphs.record_use("boost")
+	glyphs.step(DT, _view(["boost"]))
+	t.eq("retired boost writes 0 times and still clears idle return", [profile.saves - before_retired_boost, profile.uses("boost"), glyphs.shown_verbs()], [0, 3, []])
+
+	# Smash caps at 5; custom lesson IDs outside RETIRE_AFTER cap at 1 without crashing.
+	_fresh(glyphs, profile)
+	profile.saves = 0
+	for i in 8:
+		game.events.line_state_changed.emit("smash_committed", null, Vector3.ZERO, "")
+	t.eq("smash writes 5 times then stops", [profile.saves, profile.uses("smash")], [5, 5])
+	var before_custom := profile.saves
+	glyphs.teach("turn_custom_move", "cl_boost")
+	glyphs.record_use("turn_custom_move")
+	glyphs.record_use("turn_custom_move")
+	t.eq("custom lesson ID writes once and stops", [profile.saves - before_custom, profile.uses("turn_custom_move")], [1, 1])
+
+	# Ultimate persists up to RETIRE_AFTER + 1 (4) so ULTIMATE_EXITS retires on use #4 and stops writing on use #5+.
+	_fresh(glyphs, profile)
+	profile.saves = 0
+	game.player.set_piece = true
+	var ult_saves: Array[int] = []
+	var ult_exits: Array[bool] = []
+	for i in 5:
+		var before := profile.saves
+		game.events.ultimate_started.emit("u", "p", Vector3.ZERO, Vector3.ONE, 1.0)
+		ult_saves.append(profile.saves - before)
+		glyphs.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+		ult_exits.append("recall" in glyphs.shown_prompts())
+	game.player.set_piece = false
+	t.eq("ultimate writes 4 times then stops on use 5", ult_saves, [1, 1, 1, 1, 0])
+	t.eq("ULTIMATE_EXITS shows on uses 1..3 and retires on uses 4+", ult_exits, [true, true, true, false, false])
+	t.eq("ultimate count caps at 4", profile.uses("ultimate"), 4)
+
+	# Fake profile stub without add_uses falls back cleanly to add_use.
+	var stub_game := StubGame.new()
+	stub_game.events = GameEvents.new()
+	var stub := StubProfile.new()
+	var stub_glyphs := KeyGlyphs.new()
+	stub_glyphs.setup(stub_game, stub)
+	var stub_letgo: Array[bool] = []
+	for i in 4:
+		stub_game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
+		stub_glyphs.step(DT, _view([], "world"))
+		stub_letgo.append("letgo" in stub_glyphs.shown_prompts())
+		stub_glyphs.step(DT, _view([]))
+	t.eq("stub profile without add_uses handles latched_world", [stub.uses("harpoon"), stub.uses("letgo"), stub_letgo], [3, 3, [true, true, true, false]])
+
+	stub_glyphs.free()
+	stub_game.events.free()
+	glyphs.free()
+	game.events.free()
+	for file in DirAccess.get_files_at(sub):
+		DirAccess.remove_absolute(sub.path_join(file))
+	DirAccess.remove_absolute(sub)
