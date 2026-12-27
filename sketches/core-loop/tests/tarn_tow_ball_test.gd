@@ -142,7 +142,7 @@ func _play(row: Array, out_of_the_way: bool) -> Dictionary:
 		await physics_frame
 		if flies and _combat.ultimate.phase() == "flight":
 			for machine in machines:
-				var by := _struck.slice(0, landed_from).filter(func(row): return row[0] == machine.get_instance_id()).map(func(row): return row[1])
+				var by := _struck.slice(0, landed_from).filter(func(blow): return blow[0] == machine.get_instance_id()).map(func(blow): return blow[1])
 				out.both = out.both or ("ram" in by and "claw" in by)
 		out.way.append([_player.ball_position(), _player.state.velocity])
 		var in_hand := _in_hand()

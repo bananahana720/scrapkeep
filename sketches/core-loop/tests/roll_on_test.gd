@@ -100,6 +100,7 @@ func _one(speed: float, beside: float, hz: int) -> void:
 			met = i
 			# From here on it flies by its own rules.
 			enemy.set_physics_process(true)
+		@warning_ignore("integer_division")
 		if met >= 0 and i >= met + hz / 3:
 			break
 	var now: Vector3 = _game.player.planar_velocity()
@@ -137,6 +138,7 @@ func _heavy(kind: String, speed: float, wrecked: bool, hz: int) -> void:
 		await physics_frame
 		if met < 0 and not _rams.is_empty():
 			met = i
+		@warning_ignore("integer_division")
 		if met >= 0 and i >= met + hz / 6:
 			break
 	var now: Vector3 = _game.player.planar_velocity()
@@ -192,6 +194,7 @@ func _pack(label: String, hz: int) -> void:
 		await physics_frame
 		if met < 0 and not _rams.is_empty():
 			met = i
+		@warning_ignore("integer_division")
 		if met >= 0 and i >= met + hz / 5:
 			break
 	var now: Vector3 = _game.player.planar_velocity()

@@ -653,10 +653,10 @@ func _build_drill_floor(_freed: Array[String], _runner: String) -> void:
 func _build_deck(_freed: Array[String], _runner: String) -> Array[Callable]:
 	var boards: Array[Material] = []
 	for shade in [1.0, 0.84, 0.93, 0.74]:
-		var board := CampSurfaces.resolve(3, "ash_planks").duplicate() as StandardMaterial3D
-		board.albedo_color = board.albedo_color * Color(shade, shade, shade)
-		board.uv1_world_triplanar = true
-		boards.append(board)
+		var plank := CampSurfaces.resolve(3, "ash_planks").duplicate() as StandardMaterial3D
+		plank.albedo_color = plank.albedo_color * Color(shade, shade, shade)
+		plank.uv1_world_triplanar = true
+		boards.append(plank)
 	var pieces := StepList.each(range(58), _deck_row.bind(boards, _surface("iron"), {}))
 	pieces.append(_deck_frame)
 	return pieces

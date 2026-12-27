@@ -41,6 +41,7 @@ func _run() -> void:
 	_t.eq("the same cards hang there", _cards(game), cards)
 	_t.check("the beacon stays hidden", not game.flow.beacon.visible)
 	await _c.ticks(200)
+	_t.check("the wall of the fight stays gone, drawn and solid", not game.world.pipe_works.stands("return_wall") and not game.world.pipe_works.has_node("PipeLook/return_wall"))
 	_t.check("nothing wakes a Warden again", game.flow.state_name() == "gates" and not is_instance_valid(game.flow.warden))
 
 	# A park may lie still for a moment before it shows its cards; the relic comes with them.

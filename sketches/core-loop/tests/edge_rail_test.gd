@@ -70,7 +70,7 @@ func _roll(speed: float, deg: float, off: float, hz: int) -> Array:
 	for i in int(hz * 14.0 / speed):
 		ball.global_position += way * speed / hz
 		await physics_frame
-		if _t.plant_active("--plant-slow"):
+		if T.plant_active("--plant-slow"):
 			for bay in rail.bays:
 				bay.speed *= 0.5
 		for part: MeshInstance3D in rail.find_children("*", "MeshInstance3D", true, false):
