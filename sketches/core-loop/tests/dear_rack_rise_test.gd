@@ -181,6 +181,7 @@ func _on_purpose(name: String, stage: int, home: Vector3, key: bool) -> void:
 	var presses := key != T.plant_active("--plant-key-swapped")
 	var first := -1
 	var paid := -1
+	var told := ""
 	for i in roundi(PURPOSE_S * hz):
 		await physics_frame
 		var ball: Vector3 = _game.player.shown_position()
@@ -191,12 +192,15 @@ func _on_purpose(name: String, stage: int, home: Vector3, key: bool) -> void:
 		if rack.purchases > 0:
 			paid = i
 			break
+		if first >= 0 and i == first + 1:
+			told = "the key is on %s, taken by something else %s, open %s, state %s, %d cogs, ball %s, piece %s" % [_build.racks.on_the_key().get("id"),
+				_build.racks.key_busy, rack.hooks[0].open, _game.flow.state_name(), _game.run.cogs, ball, rack.hooks[0].at()]
 	if not key:
 		_t.check("%s: a ball that rolls through the piece without the key pays nothing" % name, first >= 0 and paid < 0 and _game.run.cogs >= purse,
 			"came within reach at tick %d, bought at tick %d" % [first, paid])
 		return
 	_t.check("%s: a ball that comes for the piece once it is for sale buys it with the key at the first hit" % name, paid >= 0 and paid <= first + 1,
-		"came within reach at tick %d, bought at tick %d" % [first, paid])
+		"came within reach at tick %d, bought at tick %d; a tick after the press: %s" % [first, paid, told])
 
 
 # The piece still waits, high, when it has just hung: a ball that rolls through its place then goes under it untouched.
