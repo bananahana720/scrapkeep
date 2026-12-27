@@ -94,6 +94,16 @@ func wedge() -> PackedVector2Array:
 	return PackedVector2Array([tip, base + side, base - side])
 
 
+# The screen directions it takes up round the ball: the wedge's and the arrowheads'.
+func sides() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if is_visible_in_tree() and not wedge().is_empty():
+		out.append(pointer if pointer != Vector2.ZERO else Vector2.UP)
+		if way != Vector2.ZERO:
+			out.append(way)
+	return out
+
+
 # The outlines of the arrowheads, inner one first.
 func arrows() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []

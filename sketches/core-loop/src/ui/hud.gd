@@ -629,6 +629,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
+	stop_ring.beside = danger_mark
 	add_child(danger_mark)
 	hurt_mark = HurtMark.new()
 	add_child(hurt_mark)

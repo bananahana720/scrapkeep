@@ -5,6 +5,7 @@ extends Control
 # A machine the player has not seen that calls out (enemy.gd) has a long spike instead, that points away from the ball at
 # the machine and goes with it, and carries that machine's badge at its end, the one it has when it hits. While a hit already
 # closes in from that side, its own or another's, the wedge of that hit alone speaks for the side. No spike stands on the way out.
+# Both hold for the marks of a strike the ball rolls through as well (danger_mark.gd).
 # Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -51,6 +52,8 @@ var game
 var wedges: Array = []
 # The screen direction of the arrowheads, ZERO while there are none.
 var way := Vector2.ZERO
+# The other mark round the ball.
+var beside: DangerMark
 # A machine that called out: itself, where it was last, and how long its spike still shows.
 var _calls: Array[Dictionary] = []
 var _linger := 0.0
@@ -118,13 +121,15 @@ func _process(delta: float) -> void:
 		elif one.id != 0:
 			one.left = 0.0
 	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
-	var taken: Array = wedges.map(func(hit: Dictionary) -> Vector2: return hit.dir)
+	var taken: Array = wedges.map(func(hit: Dictionary) -> Vector2: return _drawn_dir(hit.dir))
 	if way != Vector2.ZERO:
-		taken.append(way)
+		taken.append(_drawn_dir(way))
+	if beside != null:
+		taken.append_array(beside.sides())
 	for one in _calls:
 		var dir := _screen_dir(one.at)
 		var limit := same_side.y if one.covered else same_side.x
-		one.covered = taken.any(func(side: Vector2) -> bool: return dir.dot(side) > limit)
+		one.covered = taken.any(func(side: Vector2) -> bool: return _drawn_dir(dir).dot(side) > limit)
 		if not closing.has(one.id) and not one.covered:
 			wedges.append({"id": 0, "near": 0.0, "dir": dir, "left": one.left, "foe": one.foe})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
@@ -148,6 +153,10 @@ static func ground_dir(cam: Camera3D, ball: Vector3, point: Vector3) -> Vector2:
 	var to := point - ball
 	var out := Vector2(to.dot(right), -to.dot(forward))
 	return out.normalized() if out.length() > 0.05 else Vector2.DOWN
+
+
+func _drawn_dir(dir: Vector2) -> Vector2:
+	return Vector2(dir.x, dir.y * SQUASH).normalized()
 
 
 func _on_ring(centre: Vector2, dir: Vector2, radius: float) -> Vector2:

@@ -9,7 +9,7 @@ extends SceneTree
 # and on the way out.
 # PLANT --plant-stays -> [it goes behind the ball with the machine]
 # PLANT --plant-kept -> [it is gone when its machine dies and is kept]
-# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out]
+# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out], [the strike it rolls through comes from the caller's side: no spike], [the way out of that strike leads to the caller: no spike]
 
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -140,7 +140,7 @@ func _beside_a_hit() -> void:
 	await physics_frame
 	await _drawn()
 	t.eq("another machine's hit from its side: only the hit shows", [ring.wedges.size(), spikes.call()], [1, 0])
-	caller.global_position = Vector3(18.0, 1.0, -30.0)
+	caller.global_position = Vector3(15.5, 1.0, -30.0)
 	await _drawn()
 	t.eq("a little further off it does not flicker back", spikes.call(), 0)
 	caller.global_position = Vector3(30.0, 1.0, 0.0)
@@ -153,11 +153,33 @@ func _beside_a_hit() -> void:
 	await _drawn()
 	t.eq("the way out is elsewhere, the spike is back", spikes.call(), 1)
 	game.combat.out = Vector3.ZERO
+	await _beside_the_rolling_mark(caller, spikes)
 	t.eq("of two that stand together the nearer one gives the badge", ring.wedges[-1].foe, "lobber")
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	for machine: Machine in [striker, caller, farther]:
 		machine.free()
 	await _drawn()
+
+
+# A ball that rolls through a marked strike has the danger mark instead of the ring's own wedges.
+func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
+	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
+	var mark := DangerMark.new()
+	root.add_child(mark)
+	ring.beside = mark
+	mark.show_run(0.3)
+	for row: Array in [["the strike it rolls through comes from the caller's side: no spike", caller.global_position, Vector3.FORWARD, 0],
+			["the way out of that strike leads to the caller: no spike", Vector3(0.0, 1.0, -8.0), Vector3.RIGHT, 0],
+			["strike and way out are elsewhere: the spike shows", Vector3(0.0, 1.0, -8.0), Vector3.LEFT, 1]]:
+		mark.visible = true
+		mark.aim(game.camera.cam, BALL, {"source": row[1], "dir": row[2]})
+		await _drawn()
+		t.eq(row[0], [mark.sides().size(), spikes.call()], [2, row[3]])
+		mark.visible = false
+		await _drawn()
+		t.eq("%s, and with that mark gone it shows" % row[0], spikes.call(), 1)
+	ring.beside = null
+	mark.free()
 
 
 func _machine(at: Vector3) -> Machine:
