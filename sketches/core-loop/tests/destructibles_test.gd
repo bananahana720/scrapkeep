@@ -83,6 +83,7 @@ func _run() -> void:
 	await _under_tier()
 	await _zero_snag()
 	await _debris()
+	_wide_blast()
 	_loot_cap()
 	_rng_isolation()
 	await _teardown_and_determinism()
@@ -597,6 +598,27 @@ func _break_all(mod: Node3D, order: Array = []) -> void:
 	for id in ids:
 		var at: Vector3 = Vector3(0, 1.5, 12.0 * int(String(id).substr(1)))
 		mod.on_blast(at + Vector3(-3, -0.5, 0), 5.0, "test", 1, 5)
+
+
+# A shot whose reach was raised again and again breaks props kilometres wide. It may not count empty air.
+func _wide_blast() -> void:
+	var rows: Array = []
+	for i in 40:
+		rows.append(_row("w%d" % i, 1, Vector3(9.0 * i, 1.5, -7.0 * (i % 6)), Vector3(2, 3, 14)))
+	var mod := _make(rows)
+	for reach in [0.5, 6.0, 25.0, 90.0, 400.0]:
+		for at in [Vector3(-3, 1, 5), Vector3(100, -30, -20), Vector3(351, 1, -21)]:
+			var box := AABB(at, Vector3.ZERO).grow(reach)
+			var counted: Array = mod._cells_of(box).filter(func(cell: Vector3i) -> bool: return mod._grid.has(cell))
+			var found: Array = mod._filled_cells(box).filter(func(cell: Vector3i) -> bool: return mod._grid.has(cell))
+			counted.sort()
+			found.sort()
+			t.check("wide: at %s, %.1f m finds the cells that counting finds" % [at, reach], found == counted, "%d of %d" % [found.size(), counted.size()])
+	var looked: int = mod._filled_cells(AABB(Vector3(100, 1, 0), Vector3.ZERO).grow(1500.0)).size()
+	t.check("wide: a blast of 1500 m looks at no more cells than hold a prop", looked <= mod._grid.size(), "%d of %d" % [looked, mod._grid.size()])
+	mod.on_blast(Vector3(100, 1, 0), 1500.0, "cannon_rail", 1, 5)
+	t.eq("wide: and it breaks every prop", mod.intact_count(), 0)
+	_drop(mod)
 
 
 func _loot_cap() -> void:
