@@ -104,6 +104,14 @@ jobs:
             !/sketches/core-loop/assets/textures/
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
+            !/sketches/core-loop/assets/far/**/*.glb
+            !/sketches/core-loop/assets/far/**/*.webp
+            !/sketches/core-loop/assets/far/**/*.hdr
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/arrival/
+            !/sketches/core-loop/assets/app/
             !/sketches/core-loop/addons/*
             /sketches/core-loop/addons/terrain_3d/
             !/sketches/core-loop/addons/terrain_3d/*
@@ -168,7 +176,16 @@ jobs:
             /*
             !/sketches/core-loop/assets/models/
             !/sketches/core-loop/assets/audio/
-            !/sketches/core-loop/assets/park/**/*.bin
+            !/sketches/core-loop/assets/park/
+            !/sketches/core-loop/assets/far/
+            !/sketches/core-loop/assets/plants/
+            !/sketches/core-loop/assets/ui/
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/generated/
+            !/sketches/core-loop/assets/arrival/
+            !/sketches/core-loop/assets/app/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             !/sketches/core-loop/assets/fonts/
@@ -220,6 +237,22 @@ jobs:
             /sketches/core-loop/assets/textures/**/*.import
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
+            !/sketches/core-loop/assets/park/*/cliffs.res
+            !/sketches/core-loop/assets/park/*/region_*.bin
+            !/sketches/core-loop/assets/park/**/*.png
+            !/sketches/core-loop/assets/park/**/*.webp
+            !/sketches/core-loop/assets/park/*/rim.bin
+            !/sketches/core-loop/assets/park/*/solid.bin
+            !/sketches/core-loop/assets/far/
+            !/sketches/core-loop/assets/plants/
+            !/sketches/core-loop/assets/ui/**/*.png
+            !/sketches/core-loop/assets/ui/**/*.webp
+            !/sketches/core-loop/assets/ui/**/*.svg
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/generated/
+            !/sketches/core-loop/assets/arrival/
             !/sketches/core-loop/addons/
           sparse-checkout-cone-mode: false
           persist-credentials: true
@@ -228,17 +261,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
 
       - name: Detect Ubuntu release for apt cache key
         if: matrix.shard == 1
@@ -274,7 +296,7 @@ jobs:
           if [[ -n "$(missing)" ]]; then
             sudo rm -f /var/lib/man-db/auto-update
             if [[ "$CACHE_HIT" == "true" && -d "$DEB_DIR" ]] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
-              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
+              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb >/dev/null && sudo ldconfig); then
                 sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
                 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -f
               fi
@@ -538,13 +560,46 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        env:
+          MERGE_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          base="${MERGE_BASE_REF#refs/heads/}"
+          base="${base:-${BASE_REF:-$REF_NAME}}"
+          printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-
+
       - name: Checkout (shallow, blobless)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 1
           fetch-tags: false
           persist-credentials: false
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
