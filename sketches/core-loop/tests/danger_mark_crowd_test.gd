@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 # Beside more than 24 machines the screen refreshes in turns. The red wedge does not: it closes in on the ball as the
@@ -40,7 +41,7 @@ func _run() -> void:
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
-		for i in hz / 2:
+		for i in ceili(hz * 0.5):
 			game.player.reset_to(ball)
 			await process_frame
 		var ring: Node3D = Telegraph.ring(game.ctx.root, game.ctx.terrain, Threat.Type.INSTANT, ball + Vector3(3.0, 0.0, -2.0), 6.0)
