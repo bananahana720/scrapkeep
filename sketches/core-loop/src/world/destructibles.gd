@@ -118,6 +118,7 @@ var consumable_cap := CONSUMABLE_CAP
 
 var _pieces := {}
 var _order: Array[String] = []
+var cells_searched := 0  # the most that one search looked at
 var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
@@ -1485,11 +1486,23 @@ func _cells_of(box: AABB) -> Array[Vector3i]:
 	return out
 
 
+# A reach can grow without end, and the cells of its box with the cube of it. The yard's own cells cannot.
+func _filled_cells(box: AABB) -> Array:
+	var wide := box.size / CELL_M
+	if wide.x * wide.y * wide.z < float(_grid.size()):
+		return _cells_of(box)
+	var lo := Vector3i((box.position / CELL_M).floor())
+	var hi := Vector3i((box.end / CELL_M).floor())
+	return _grid.keys().filter(func(cell: Vector3i) -> bool: return cell.clamp(lo, hi) == cell)
+
+
 func _near(a: Vector3, b: Vector3, reach: float) -> Array[Piece]:
 	var box := AABB(a, Vector3.ZERO).expand(b).grow(reach)
 	var seen := {}
 	var out: Array[Piece] = []
-	for cell in _cells_of(box):
+	var cells := _filled_cells(box)
+	cells_searched = maxi(cells_searched, cells.size())
+	for cell in cells:
 		for p in _grid.get(cell, []):
 			if not seen.has(p.id):
 				seen[p.id] = true
