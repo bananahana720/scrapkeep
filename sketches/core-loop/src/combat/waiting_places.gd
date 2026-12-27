@@ -137,18 +137,38 @@ static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 	var own := atan2(unit.global_position.x - ball.x, unit.global_position.z - ball.z)
 	var out := near + RING_STEP_M
 	var second := out if out <= PackPressure.HOLD_M else minf(near, PackPressure.WAIT_M + 0.5)
-	for wade: bool in [false, true]:
-		for far: float in [near, second]:
-			# The free bearing nearest to where it stands, so nobody crosses the ring for a place.
-			for step in range(0, BEARINGS + 1):
-				var yaw := own + ceilf(step * 0.5) * (1.0 if step % 2 else -1.0) * TAU / BEARINGS
-				if _clear_of_others(ball, yaw, far, apart) and _clear_of_exit(ball, yaw, far) \
-						and _reachable(unit, ball, floor_y, _point(ball, yaw, far), wade):
-					_held[id] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "wade": wade,
-						"frame": frame, "look": frame + every}
-					return _point(ball, yaw + _sway(unit, far, frame), far)
+	var feet := _feet(unit)
+	# The first place in water, for when nothing dry is left.
+	var wet := {}
+	for far: float in ([near] if near == second else [near, second]):
+		# The free bearing nearest to where it stands, so nobody crosses the ring for a place.
+		for step in range(0, BEARINGS + 1):
+			var yaw := own + ceilf(step * 0.5) * (1.0 if step % 2 else -1.0) * TAU / BEARINGS
+			if not _clear_of_others(ball, yaw, far, apart) or not _clear_of_exit(ball, yaw, far):
+				continue
+			var spot := _point(ball, yaw, far)
+			# Its own way first: one that is shut in finds that out at its first stride.
+			var walked := _from_unit(unit, feet, spot)
+			if walked == INF and feet != INF:
+				continue
+			var there := _from_ball(unit, ball, floor_y, spot)
+			if there == INF or not _meets(unit, walked, spot, there):
+				continue
+			if not _is_wet(unit, spot, there):
+				return _take(unit, ball, yaw, far, apart, false)
+			if wet.is_empty():
+				wet = {"yaw": yaw, "far": far}
+	if not wet.is_empty():
+		return _take(unit, ball, wet.yaw, wet.far, apart, true)
 	_refused[id] = frame + every
 	return Vector3.INF
+
+
+static func _take(unit: Node3D, ball: Vector3, yaw: float, far: float, apart: float, wade: bool) -> Vector3:
+	var frame := Engine.get_physics_frames()
+	_held[unit.get_instance_id()] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "wade": wade,
+		"frame": frame, "look": frame + ceili(RECHECK_S * Engine.physics_ticks_per_second)}
+	return _point(ball, yaw + _sway(unit, far, frame), far)
 
 
 static func _point(ball: Vector3, yaw: float, far: float) -> Vector3:
@@ -190,19 +210,40 @@ static func _under(unit: Node3D, ball: Vector3) -> float:
 # Floor at the ball's level, dry unless it may `wade`, with a clear walk to it from the ball and from
 # the unit.
 static func _reachable(unit: Node3D, ball: Vector3, floor_y: float, spot: Vector3, wade: bool) -> bool:
+	var there := _from_ball(unit, ball, floor_y, spot)
+	if there == INF or (not wade and _is_wet(unit, spot, there)):
+		return false
+	var feet := _feet(unit)
+	var walked := _from_unit(unit, feet, spot)
+	return feet == INF or (walked != INF and _meets(unit, walked, spot, there))
+
+
+# The floor at the spot when the ball could roll there on its own level, or INF.
+static func _from_ball(unit: Node3D, ball: Vector3, floor_y: float, spot: Vector3) -> float:
 	var there := _walk(unit, Vector3(ball.x, floor_y, ball.z), spot, INF)
-	if there == INF or absf(there - floor_y) > LEVEL_M:
-		return false
+	return INF if there == INF or absf(there - floor_y) > LEVEL_M else there
+
+
+static func _is_wet(unit: Node3D, spot: Vector3, there: float) -> bool:
 	var ground = unit.terrain
-	if not wade and ground != null and ground.has_method("on_water") and ground.on_water(Vector3(spot.x, there + 0.05, spot.z)):
-		return false
+	return ground != null and ground.has_method("on_water") and ground.on_water(Vector3(spot.x, there + 0.05, spot.z))
+
+
+# The floor the unit stands on, or INF.
+static func _feet(unit: Node3D) -> float:
 	var at := unit.global_position
-	var feet := _floor(unit, Vector3(at.x, at.y - float(unit.half_height), at.z), STEP_M)
-	if feet == INF:
-		return true
-	var walked := _walk(unit, Vector3(at.x, feet, at.z), spot, AHEAD_M)
-	var whole := Vector2(spot.x - at.x, spot.z - at.z).length() <= AHEAD_M
-	return walked != INF and (not whole or absf(walked - there) <= STEP_M)
+	return _floor(unit, Vector3(at.x, at.y - float(unit.half_height), at.z), STEP_M)
+
+
+# The floor where the unit's own walk to the spot ends, or INF. One in the air has not begun to walk.
+static func _from_unit(unit: Node3D, feet: float, spot: Vector3) -> float:
+	return INF if feet == INF else _walk(unit, Vector3(unit.global_position.x, feet, unit.global_position.z), spot, AHEAD_M)
+
+
+# Whether the unit's walk and the ball's end on the same floor. A walk cut short, or none, says nothing against it.
+static func _meets(unit: Node3D, walked: float, spot: Vector3, there: float) -> bool:
+	var at := unit.global_position
+	return walked == INF or Vector2(spot.x - at.x, spot.z - at.z).length() > AHEAD_M or absf(walked - there) <= STEP_M
 
 
 # Walks the floor from a point on it towards `to`, `limit` metres at most. The floor's height where
@@ -211,10 +252,22 @@ static func _walk(unit: Node3D, from: Vector3, to: Vector3, limit: float) -> flo
 	var way := Vector2(to.x - from.x, to.z - from.z).limit_length(limit)
 	var strides := maxi(1, ceili(way.length() / STRIDE_M))
 	var at := from
+	# A search walks many hundred strides at once, so one question to the park serves them all.
+	var query := _question(unit)
+	var space := unit.get_world_3d().direct_space_state
+	var up := Vector3.UP * (STEP_M + 0.1)
+	var shin := Vector3.UP * SHIN_M
 	for i in range(1, strides + 1):
 		var next := Vector3(from.x + way.x * i / strides, at.y, from.z + way.y * i / strides)
-		next.y = _floor(unit, next, STEP_M)
-		if next.y == INF or not _ray(unit, at + Vector3.UP * SHIN_M, next + Vector3.UP * SHIN_M).is_empty():
+		query.from = next + up
+		query.to = next - up
+		var floor_hit := space.intersect_ray(query)
+		if floor_hit.is_empty():
+			return INF
+		next.y = floor_hit.position.y
+		query.from = at + shin
+		query.to = next + shin
+		if not space.intersect_ray(query).is_empty():
 			return INF
 		at = next
 	return at.y
@@ -222,16 +275,20 @@ static func _walk(unit: Node3D, from: Vector3, to: Vector3, limit: float) -> flo
 
 # The floor within `reach` above or below a point, or INF.
 static func _floor(unit: Node3D, point: Vector3, reach: float) -> float:
-	var hit := _ray(unit, point + Vector3.UP * (reach + 0.1), point + Vector3.DOWN * (reach + 0.1))
+	var query := _question(unit)
+	query.from = point + Vector3.UP * (reach + 0.1)
+	query.to = point + Vector3.DOWN * (reach + 0.1)
+	var hit := unit.get_world_3d().direct_space_state.intersect_ray(query)
 	return INF if hit.is_empty() else float(hit.position.y)
 
 
-static func _ray(unit: Node3D, from: Vector3, to: Vector3) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_LAYER)
+# A look at the solid park, past the ball.
+static func _question(unit: Node3D) -> PhysicsRayQueryParameters3D:
+	var query := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_LAYER)
 	var target = unit.get("target")
 	if target is CollisionObject3D:
 		query.exclude = [target.get_rid()]
-	return unit.get_world_3d().direct_space_state.intersect_ray(query)
+	return query
 
 
 # The whole crowd asks in one step, and one look a step is enough for all of them.
