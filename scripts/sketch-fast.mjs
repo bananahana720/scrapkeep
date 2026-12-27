@@ -1539,14 +1539,8 @@ function sourceOf(sketchDir, test) {
 }
 
 async function main() {
-  let cleanup = () => {};
-  try {
-    await runMain((fn) => {
-      cleanup = fn;
-    });
-  } finally {
-    cleanup();
-  }
+  // quirk: process.exit() skips `finally`, so the base checkout goes on exit, whichever way the run ends.
+  await runMain((cleanup) => process.on("exit", cleanup));
 }
 
 async function runMain(registerCleanup) {
@@ -1855,7 +1849,6 @@ async function runMain(registerCleanup) {
     const matched = resolveNamedTests(index.tests, options.tests);
     if (matched.length === 0) {
       console.error(`sketch:fast: no tests/*.gd matched ${options.tests.join(", ")}`);
-      cleanupBaseTree();
       process.exit(2);
     }
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
@@ -1919,7 +1912,6 @@ async function runMain(registerCleanup) {
       log(
         `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
       );
-    cleanupBaseTree();
     process.exit(0);
   }
 
