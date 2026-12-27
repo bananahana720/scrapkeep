@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=300s
 
 # Shown damage equals removed damage (red team probe445 on fcddfe10, made a test). For every
 # spawnable world 1 and fleet kind, six hits (rams at 20, 45 and 90 m/s, a frost and an arc weapon
@@ -6,7 +7,6 @@ extends SceneTree
 # (combat.resolve: the damage number, crit flash and hit-stop) equals the HP the hit removed, or the
 # hit is marked absorbed and removed nothing; and would_crush never promises a kill the same strike
 # does not land. crew_fitter, which no player hit hurts, was the one kind showing numbers (12 rows).
-# smoke: timeout=300s
 
 const Game := preload("res://src/game.gd")
 const Roster := preload("res://src/combat/roster.gd")

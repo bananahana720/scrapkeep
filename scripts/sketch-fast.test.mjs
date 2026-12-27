@@ -1,9 +1,21 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
 import {
   nodeTestsForPaths,
@@ -20,6 +32,7 @@ import {
   trustedBaseEntry,
   LEDGER_FLAKE_RUNS,
   classifyFailure,
+  keepRedResult,
   ledgerFlakes,
   settleLedgerFlake,
   indexFromFiles,
@@ -2087,4 +2100,71 @@ test("a changed model runs the test that compares it with its solid shape", () =
   for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
     assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
   assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
+});
+
+test("keepRedResult preserves .output on passing solo/unbatched runs so XPASS and changed_notes work", () => {
+  const seen = [];
+  const passRun = {
+    test: "tests/solo_xpass_test.gd",
+    ok: true,
+    killed: false,
+    exit: 0,
+    output: "XPASS [fixed_bug] unexpectedly green\nSKIP [slow_case] deferred\n",
+  };
+  const kept = keepRedResult(passRun, (run, output) => seen.push({ run, output }));
+  assert.equal(seen.length, 0);
+  assert.equal(kept.output, passRun.output);
+  assert.ok(kept.output.includes("XPASS ["));
+
+  const redRun = {
+    test: "tests/red_test.gd",
+    ok: false,
+    killed: false,
+    exit: 1,
+    output: "FAIL [broken]\n",
+  };
+  const stripped = keepRedResult(redRun, (run, output) => seen.push({ run, output }));
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].output, "FAIL [broken]\n");
+  assert.equal("output" in stripped, false);
+});
+
+test("sketch-fast removes its base checkout however it exits", () => {
+  const scripts = path.dirname(fileURLToPath(import.meta.url));
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sketch-fast-exit-")));
+  const repo = path.join(dir, "repo");
+  const temp = path.join(dir, "temp");
+  const run = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  try {
+    mkdirSync(path.join(repo, "sketches/core-loop/tests"), { recursive: true });
+    mkdirSync(temp);
+    cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
+    writeFileSync(path.join(repo, "sketches/core-loop/tests/one_test.gd"), "extends SceneTree\n");
+    run("init", "-q", "-b", "trunk");
+    run("add", ".");
+    run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", "all");
+    run("update-ref", "refs/pull/7/head", "HEAD");
+    run("remote", "add", "origin", repo);
+    for (const [args, status] of [
+      [["--dry-run", "--test", "nonexistent_test_pattern_xyz"], 2],
+      [["--list"], 0],
+    ]) {
+      const trace = path.join(dir, `trace-${status}`);
+      const res = spawnSync(
+        process.execPath,
+        [path.join(repo, "scripts/sketch-fast.mjs"), "--base", "HEAD", "--pre", "7", ...args],
+        { cwd: repo, encoding: "utf8", env: { ...process.env, TMPDIR: temp, GIT_TRACE: trace } },
+      );
+      assert.equal(res.status, status, res.stderr + res.stdout);
+      assert.match(
+        readFileSync(trace, "utf8"),
+        /worktree add --detach/,
+        "a base checkout was made",
+      );
+      assert.equal(run("worktree", "list").trim().split("\n").length, 1, args.join(" "));
+      assert.deepEqual(readdirSync(temp), [], args.join(" "));
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

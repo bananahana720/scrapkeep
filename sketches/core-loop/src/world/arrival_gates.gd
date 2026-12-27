@@ -83,7 +83,7 @@ func present(arrivals: Array, terrain, toward: Vector3) -> void:
 		var at: Vector2 = warning.at
 		var kind: String = Director.KIND_NAMES[warning.kind]
 		if i >= kept or _sites[i] != at or _kinds[i] != warning.kind:
-			var origin := _anchor(kind, terrain, at)
+			var origin := _anchor(kind, terrain, at, warning)
 			var front := Vector3(toward.x - origin.x, 0.0, toward.z - origin.z)
 			var basis_at := Basis.looking_at(front) if not front.is_zero_approx() else Basis.IDENTITY
 			_sites[i] = at
@@ -112,9 +112,9 @@ func present(arrivals: Array, terrain, toward: Vector3) -> void:
 		_crowns[id].visible = drawn.has(id)
 
 
-static func _anchor(kind: String, terrain, at: Vector2) -> Vector3:
+static func _anchor(kind: String, terrain, at: Vector2, warning := {}) -> Vector3:
 	if kind == "dispatcher" and terrain.has_method("perch_near"):
-		var perch: Vector3 = terrain.perch_near(Vector3(at.x, 0.0, at.y), terrain.stage)
+		var perch: Vector3 = warning["perch"] if warning.has("perch") else terrain.perch_near(Vector3(at.x, 0.0, at.y), terrain.stage)
 		if perch.is_finite():
 			return perch
 		# Without a natural perch the dispatcher builds its own mast.
@@ -124,23 +124,41 @@ static func _anchor(kind: String, terrain, at: Vector2) -> Vector3:
 
 func _crown(id: String, slot: int, pose: Transform3D) -> void:
 	if not _crowns.has(id):
-		var batch := MultiMeshInstance3D.new()
-		batch.name = "Incoming_" + id
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		batch.multimesh = MultiMesh.new()
-		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		batch.multimesh.mesh = EliteAffixes.crown_mesh(id)
 		if _crown_paint == null:
-			_crown_paint = ShaderMaterial.new()
-			_crown_paint.shader = GateShader
-			_crown_paint.set_shader_parameter("is_crown", true)
-		batch.material_override = _crown_paint
+			_crown_paint = _crown_material()
+		var batch := _crown_batch(id, _crown_paint)
 		add_child(batch)
 		_crowns[id] = batch
 	var crowns := _crowns[id].multimesh
 	if slot == 0 and crowns.instance_count < multimesh.instance_count:
 		crowns.instance_count = multimesh.instance_count
 	crowns.set_instance_transform(slot, pose)
+
+
+static func _crown_material() -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = GateShader
+	paint.set_shader_parameter("is_crown", true)
+	return paint
+
+
+static func _crown_batch(id: String, paint: Material) -> MultiMeshInstance3D:
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "Incoming_" + id
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = EliteAffixes.crown_mesh(id)
+	batch.material_override = paint
+	return batch
+
+
+# The crown over an elite on its way in. The gate itself stands in the park from the start.
+static func warm_view(id: String) -> MultiMeshInstance3D:
+	var batch := _crown_batch(id, _crown_material())
+	batch.multimesh.instance_count = 1
+	batch.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	return batch
 
 
 static func _gate() -> ArrayMesh:

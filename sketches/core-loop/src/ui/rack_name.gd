@@ -10,6 +10,7 @@ const ScreenCards := preload("res://src/core/screen_cards.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
+const FREE := "Free"
 const GAP := 8.0
 # This much more room than it needs before a name goes back up onto the beam.
 const BACK_PX := 32.0
@@ -26,6 +27,7 @@ var playing := Callable()
 var ball_box := Callable()
 var plate: WorldPrompt
 var _named := []
+var _effect := ""
 var _under := false
 var _off := false
 # How far the name has moved along the beam; INF while no place there is free.
@@ -56,8 +58,14 @@ func _process(_delta: float) -> void:
 	if named != _named:
 		_named = named
 		var words := RackWords.of(what["row"])
-		plate.set_parts(words["name"], words["effect"])
+		_effect = words["effect"]
+		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])
+	# On one line with the price: a fourth line would hang so low that the ball hides the sign where the player decides.
+	var says := "%s\n%s" % [_effect, FREE if what["price"] <= 0 else WorldPrompt.price_line(what["price"], what["purse"], what["rise"])]
+	if says != plate.parts()["detail"]:
+		plate.set_parts(plate.parts()["title"], says)
+	plate.set_key("interact" if what["key"] else "")
 	var view := get_viewport().get_visible_rect().size
 	var space := Rect2(0.0, ScreenRegions.rect("top", view).end.y, view.x, 0.0)
 	space.end.y = ScreenRegions.rect("bottom", view).position.y

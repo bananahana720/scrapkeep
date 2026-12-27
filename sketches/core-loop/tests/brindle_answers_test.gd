@@ -90,11 +90,11 @@ func _crust(hz: int) -> void:
 		var burns: bool = mark.is_live() and mark.contains(ball)
 		# Glowing slag under the ball: the pour takes a moment to run down to it.
 		var glows: bool = mark.heat() > 0.0 and Poured.over(mark, ball)
-		if hz == 90 and T.plant_active("--plant-black-burn") and mark.age > mark.warn_seconds + 3.0:
+		if hz == 90 and T.plant_active("--plant-black-burn") and mark.age > mark.warn_seconds + Works.BANK_LIVE * 0.6:
 			glows = false
 		burnt += int(burns)
 		wrong += int(burns != glows)
-	_t.check("%d Hz the bank burns only while it glows" % hz, burnt > 3 * hz and wrong == 0, "%d steps hot, %d wrong" % [burnt, wrong])
+	_t.check("%d Hz the bank burns only while it glows" % hz, burnt > Works.BANK_LIVE * 0.6 * hz and wrong == 0, "%d steps hot, %d wrong" % [burnt, wrong])
 	mark.free()
 
 

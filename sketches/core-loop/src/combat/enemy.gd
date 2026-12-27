@@ -15,6 +15,7 @@ const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const StruckCream := preload("res://src/combat/struck_cream.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -28,6 +29,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const IronExit := preload("res://src/combat/iron_exit.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -64,8 +66,18 @@ const OUTLINE_CULL_DIST_M := 70.0
 
 const GRAVITY := 26.0
 const KNOCK_DECAY := 16.0
+const FAR_DOWN := 8
+# A hit shows on a machine that thinks this seldom in every third step.
+const HIT_SHOWN_STEPS := 3
+# A machine that is bowled over comes back up with this many radians per second in the mean.
+const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
+# This near the middle of another a machine hides it: a player sees one and is struck by two.
+const SAME_PLACE_M := 0.8
+# The longest a machine waits with its attack until it stands clear, and how fast it steps out.
+const PART_MOST_S := 0.5
+const PART_MPS := 4.0
 const RALLY_MAX_SPEED := 48.0
 const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
@@ -80,7 +92,6 @@ const SQUARE_ON := 0.95
 const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
-const ARRIVAL_CLOCK_HOLD_FRAMES := 2
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
 # beside it that waited as long come with it on the same call.
 const CALL_AFTER_S := 4.0
@@ -94,7 +105,6 @@ const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_r
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
 const _NON_ORDINARY := {"warden": true, "vault": true, "miniboss": true, "rogue_crane": true, "rogue_skip": true, "rogue_tender": true}
 const PLATE_CLOSED := Color("3b403d")
-const TINT_ENERGY := 0.9
 const PLATE_GLOW_LIVE := 1.8
 const PLATE_GLOW_SLATE := 0.5
 const PULSE_DEPTH := 0.14
@@ -130,15 +140,23 @@ const DROP_SINK_S := 0.3
 const DROP_TILT := 0.6
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
+const OWN_PAINT := ["albedo_color", "emission_enabled", "emission", "emission_energy_multiplier"]
 const STRIKE_GLOW := 1.6
 # The light that stays on whoever cost the ball something: so little that paint, light and shadow stay readable.
 const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
+# The scripts with a move of their own that a body far from the ball needs too. Asking the engine for a script's functions
+# costs up to 50 ms a script, in the middle of play. enemy_far_moves_test keeps this list right.
+const OWN_FAR_MOVES := [
+	"res://src/combat/ballast_heavy.gd", "res://src/combat/burrower.gd", "res://src/combat/cable_crew.gd",
+	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/rogue.gd", "res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd",
+	"res://src/combat/winch_drone.gd",
+]
 static var _attack_serial := 0
 static var _variables_by_script := {}
-static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _ink_70m: ShaderMaterial = null
@@ -195,6 +213,9 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+var iron_exit := IronExit.new()
+# Turned near since its last sweep: a machine that stands still sweeps once as well, in case it stands in something.
+var _fresh_near := false
 # The wide low parts from enemy_footprint.gd in the body's own space, which of them are round, and how far they reach
 # from the middle, 0 without any. Shots and blasts meet them; radius stays what pushes, rams and spacing go by.
 var part_boxes: Array[AABB] = []
@@ -213,28 +234,53 @@ var wall_slams := 0
 var _walled_knock := -1
 
 var _knock := Vector3.ZERO
+var _press := Vector3.ZERO
+var _press_until := 0
+var _reel_left := 0.0
+var _slow_left := 0.0
+var _slow := 0.0
 var _knockdown_left := 0.0
 var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
 var _shun_reach := 0.0
+# Whether the ball passes through this body, because it came down on it.
+var _off_ball := false
+var _rides_past := false
+# The face of the wall that stopped it on its way off the ball, or the middle between two.
+var _off_ball_wall := Vector3.ZERO
+# The ball came at ram speed, and its ram lands once, when the two hulls really meet.
+var _ram_owed := false
+# How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
+const ON_BALL_M := 0.5
+# Rise over run from the ball's middle to the body's, from which on the body lies on the ball: 30 degrees.
+const OVER_BALL_SLOPE := 0.58
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
 const SOLO_HIT := Vector3(DEFAULT_HIT_FLASH_SECONDS, 1.0, 0.0)
+# Metres round the place struck that a hit turns cream: at least this, and more on a big body, or the ball that
+# struck it stands in front of the whole patch.
+const HIT_CREAM_M := 1.6
+const HIT_CREAM_MOST_M := 3.1
 const CROWD_HITS := [
 	Vector3(0.15, 0.38, 0.046), Vector3(0.085, 0.52, 0.0),
 	Vector3(0.125, 0.42, 0.032), Vector3(0.105, 0.48, 0.016),
 ]
 var _hit_profile := SOLO_HIT
 var _flash := 0.0
+# Where the last hit's cream sits, in this body's own space.
+var _flash_spot := Vector3.ZERO
+var _struck_cream := StruckCream.new()
 var _strike_frames := 0
 # How long the strike's red light still burns after its blow cost the ball something.
 var _strike_held := 0.0
 var _strike_held_for := 1.0
 # How red the strike paints it now, and whether it glows with it.
 var _strike_tint := STRIKE_TINT
+# What a big body wore before a strike's red went over it. Empty while no red lies on it.
+var _own_paint := {}
 var _strike_glow := STRIKE_GLOW
 var _dead := false
 var _material: StandardMaterial3D
@@ -292,14 +338,15 @@ var reaction_pivot: Node3D
 var _reaction_bus: Node
 var _react_row := {}
 var _react_time := 0.0
-var _react_twist := 0.0
-var _reeling := false
-var _reel_left := 0.0
 var _react_duration := 0.0
 var _react_start := Quaternion.IDENTITY
 var _react_pose := Quaternion.IDENTITY
+var _react_rise := 0.0
 var _react_direction := Vector3.FORWARD
 var _react_speed := 0.0
+var _react_twist := 0.0
+var _react_lean := 1.0
+var _reeling := false
 var _reaction_handed := false
 var _line_lean := 0.0
 var _line_lean_goal := 0.0
@@ -356,6 +403,15 @@ var stands_out := false
 var _falls := false
 var _fell_mps := 0.0
 var _is_priority := false
+# Far from the ball one that is drawn in full takes every third step, and that one three times as long.
+var _afar := false
+# How many steps the sweep of this one covers.
+var _strides := 1.0
+# What is left of its last move: so many steps, each so far.
+var _glides := 0
+var _glide := Vector3.ZERO
+# The tick in which it went far.
+var _afar_from := -1
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
@@ -375,16 +431,22 @@ var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _hull_parts: Array[GeometryInstance3D] = []
+# In the machine's own space, measured once at the first shot that lands on it.
+var _shown_box := AABB()
+const ARMOUR_REACH := 3.0
 var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
 var _shoulder_push := Vector3.ZERO
 var _shoulder_tick := -1
+var _parting_since := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
 var _lod_manual_frame := -1
 var _lod_pending_dt := 0.0
+# How much of that its picture has had already.
+var _shown_dt := 0.0
 var _lod_motion_dt := 0.0
 var _hitstop_frozen := false
 var _proxy: InstanceBuffer
@@ -406,12 +468,17 @@ var _shader_instances: Array[GeometryInstance3D] = []
 var _shader_rest_emit: Dictionary = {}
 var _masked_hulls: Array[GeometryInstance3D] = []
 var _shader_sync_dirty := true
+var _last_inst_spot := Vector4.ZERO
+# Parts that came or went since the lists of parts were last right, by instance id. Only these are looked at then:
+# a Warden has over two hundred, and a scrape hung on it for a moment is no reason to search them all.
+var _parts_in := {}
+var _parts_out := {}
+## How many parts were looked at so far to know what the body is made of.
+var parts_looked_at := 0
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
 var _dressed := false
-var _ring_out_tid := -1
-var _ring_out_cached := false
 
 
 # "" when it is not attacking.
@@ -511,11 +578,16 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_direction = Vector3(direction.x, 0.0, direction.z).normalized()
 	_react_speed = _knocked_speed()
 	_react_time = 0.0
+	# What it has waited for its next thought was before this hit.
+	_shown_dt = _lod_pending_dt
 	_react_twist = 0.0
+	_react_lean = 1.0
 	_reeling = reaction == "reel"
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
-	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
+	# A small blow that finds it bowled over does not snap it upright: it rolls back.
+	_react_rise = maxf(float(_react_row["rise"]), _react_start.angle_to(Quaternion.IDENTITY) / ROLL_BACK_RATE)
+	_react_duration = _react_rise + float(_react_row["hold"]) + float(_react_row["recover"])
 	if float(_react_row["tumble"]) > 0.0:
 		_react_duration = minf(float(_react_row["limit"]), maxf(_react_duration, _react_speed / KNOCK_DECAY + float(_react_row["recover"])))
 	_visual_parent()
@@ -586,10 +658,10 @@ func _update_reaction(delta: float) -> void:
 		_line_lean_from = 0.0
 	if not _react_row.is_empty():
 		_react_time += delta * (EventKinds.REEL_CATCH if _reeling and _braced() else 1.0)
-		var rise := float(_react_row["rise"])
+		var rise := _react_rise
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
-		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle
+		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle * _react_lean
 		var twist := deg_to_rad(_react_twist)
 		if _react_time >= _react_duration:
 			_react_pose = Quaternion.IDENTITY
@@ -617,7 +689,8 @@ func _update_reaction(delta: float) -> void:
 	var turn := Transform3D.IDENTITY
 	if _gait != null and reaction_pivot != null and not _dead:
 		var walking := is_on_floor() and _knocked_speed() < 1.0
-		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking else Vector3.UP, radius / body_size)
+		# A crew machine lays itself on the slope.
+		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking and machine == null else Vector3.UP, radius / body_size)
 		tilt = _gait.tilt
 		turn = _gait.turn
 	if reaction_pivot != null and not _dead:
@@ -748,7 +821,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_phys_proc = has_method("_physics_process")
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
-		_standard_far_move = _is_standard_far_script(get_script())
+		_standard_far_move = is_standard_far_script(get_script())
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -762,10 +835,12 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
+	_parting_since = -1
 	_shoulder_push = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
@@ -799,6 +874,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	collision_mask = 0
 	set_collision_layer_value(3, true)
 	set_collision_mask_value(1, true)
+	# Nothing rubs along a machine: a ball that grazes one pays for its turn and no more.
+	PhysicsServer3D.body_set_param(get_rid(), PhysicsServer3D.BODY_PARAM_FRICTION, 0.0)
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = false
@@ -829,7 +906,6 @@ func _init_arrival_gate() -> void:
 		return
 	_arrival_ready = false
 	set_meta("arrival_state", "entering")
-	set_meta("clocked_out_until", Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES)
 
 
 func _step_arrival(dt: float) -> void:
@@ -852,9 +928,6 @@ func _step_arrival(dt: float) -> void:
 		set_meta("arrival_state", "live")
 		return
 	set_meta("arrival_state", "entering")
-	var hold_until := Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES
-	if int(get_meta("clocked_out_until", 0)) < hold_until:
-		set_meta("clocked_out_until", hold_until)
 
 
 # True once the player has heard this one, from its side, and had time to turn.
@@ -995,19 +1068,51 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 	_track_knocked()
 
 
-# A charge's hit beyond its shove (EventKinds.SHOT_FORCE): a heavy machine reels on its feet, and every body is turned
-# by it. None of it counts as knock speed, so it never breaks an attack or bowls a body.
-func take_shot(hit: String, direction: Vector3) -> void:
+# A weapon's hit beyond its shove (EventKinds.SHOT_FORCE): quick shots add up until a light machine walks
+# backwards, a heavy one rocks and slows or reels on its feet, and the body turns toward the side it was hit on. None of it counts
+# as knock speed, so it never breaks an attack or bowls a body.
+func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share := 1.0) -> void:
 	var row: Dictionary = EventKinds.SHOT_FORCE.get(hit, {})
 	# A machine on the hook answers to the rope alone.
 	if row.is_empty() or _dead or not _ordinary_reaction() or _line_lean_goal != 0.0:
 		return
 	var body: Dictionary = EventKinds.force_class(weight)
+	var along := Vector3(direction.x, 0.0, direction.z).normalized()
 	_knock.y *= float(body["hop"])
-	if bool(body["reels"]):
+	var side := 0.4 if knocks % 2 == 0 else -0.4
+	if contact.is_finite():
+		side = clampf((contact - global_position).cross(along).y / maxf(radius, 0.1) + 0.5 * side, -1.0, 1.0)
+	if float(row["reel_s"]) > 0.0 and bool(body["reels"]):
 		_reel_left = maxf(_reel_left, float(row["reel_s"]))
-		react("reel", Vector3(direction.x, 0.0, direction.z).normalized(), true, false)
-	_react_twist = float(body["blast_twist"]) * (0.4 if knocks % 2 == 0 else -0.4)
+		react("reel", along, true, false)
+	elif row["react"] != "":
+		if body["rocks"] != "":
+			react(body["rocks"], along.rotated(Vector3.UP, deg_to_rad(float(body["sway"])) * signf(side)), true, false)
+		else:
+			react(row["react"], along, true, false)
+	if float(row["slow"]) > 0.0 and bool(body["slows"]):
+		_slow = float(row["slow"])
+		_slow_left = EventKinds.SLOW_S
+		soa_dirty = true
+	_react_twist = float(body["blast_twist" if float(row["reel_s"]) > 0.0 else "twist"]) * side
+	var push := float(row["press"]) * float(body["press"]) * clampf(share, 0.0, 1.0)
+	if push <= 0.0 or _braced():
+		return
+	_press = ((_press if is_pressed() else Vector3.ZERO) + along * push).limit_length(EventKinds.PRESS_CAP * float(body["press"]))
+	_press_until = Engine.get_physics_frames() + ceili(_press.length() / EventKinds.PRESS_DECAY * Engine.physics_ticks_per_second) + 1
+	soa_dirty = true
+
+
+# The shot that just landed was held first: `charge` 0 to 1.
+func deepen_shot(charge: float) -> void:
+	if _dead or _react_row.is_empty() or _line_lean_goal != 0.0:
+		return
+	_react_lean = lerpf(1.0, EventKinds.CHARGED_LEAN, clampf(charge, 0.0, 1.0))
+	_react_twist *= _react_lean
+
+
+func is_pressed() -> bool:
+	return _press != Vector3.ZERO and Engine.get_physics_frames() < _press_until
 
 
 # A charge has just taken its step from it.
@@ -1020,18 +1125,54 @@ func _braced() -> bool:
 	return is_telegraphing() or winding_up()
 
 
+func _step_press(delta: float) -> Vector3:
+	if not is_pressed():
+		_press = Vector3.ZERO
+		return Vector3.ZERO
+	var now := _press
+	_press = _press.move_toward(Vector3.ZERO, EventKinds.PRESS_DECAY * delta)
+	return Vector3.ZERO if _braced() else now
+
+
+# How much of its walk the guns leave a heavy machine right now. An attack is never slowed.
+func walk_share() -> float:
+	if _slow_left <= 0.0 or _braced():
+		return 1.0
+	return 1.0 - _slow * minf(1.0, _slow_left / EventKinds.SLOW_EASE)
+
+
+func _forced_stride(stride: Vector3, pressed: Vector3) -> Vector3:
+	if _reel_left > 0.0 and not _braced():
+		stride = Vector3.ZERO
+	if stride.length() < EventKinds.SLOW_UPTO:
+		stride *= walk_share()
+	return stride * (1.0 - minf(1.0, pressed.length() / EventKinds.PRESS_STOPS_WALK)) + pressed
+
+
 # What feels nothing does not light up either, whoever asks for it: the ball does at the contact, before the hit is judged.
 func flash() -> void:
 	if hit_is_futile({}):
 		return
 	_flush_soa_clocks()
 	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
-	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty:
+	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty and _parts_in.is_empty():
 		return
 	_hit_profile = profile
 	_flash = 1.0
 	soa_dirty = true
+	_flash_spot = _struck_spot()
 	_paint_flash()
+
+
+# Where the blow being told of landed, or else the side the ball is on, in this body's own space.
+func _struck_spot() -> Vector3:
+	var at: Vector3 = _impact_look.get("at", Vector3.INF)
+	if not at.is_finite():
+		var player = target.get("player") if is_instance_valid(target) and "player" in target else target
+		if not is_inside_tree() or not is_instance_valid(player) or not player.has_method("shown_position"):
+			return Vector3.ZERO
+		at = ImpactLook.contact_point(self, player.shown_position())
+	return to_local(at)
 
 
 func _hit_light() -> float:
@@ -1147,11 +1288,6 @@ func note_hand() -> void:
 func had_hand(window := PLAYER_BAIT_WINDOW) -> bool:
 	_flush_soa_clocks()
 	return _bait_clock - _hand_at <= window
-
-
-func clear_player_bait() -> void:
-	_player_bait_at = -INF
-	_player_bait_cause = ""
 
 
 func advance_bait_clock(delta: float) -> void:
@@ -1499,6 +1635,8 @@ func shed_shell() -> void:
 
 func _exit_tree() -> void:
 	set_proxy_rendered(false)
+	# The paint of a hit must not outlive the plates it lies on.
+	_struck_cream.lift()
 	if is_instance_valid(_reaction_bus) and _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
 		_reaction_bus.line_state_changed.disconnect(_on_reaction_line)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.enemy_struck.is_connected(_on_reaction_hit):
@@ -1551,6 +1689,7 @@ func reset_for_pool() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	if _lod_geo_cached:
+		_settle_parts()
 		for col in _lod_colliders:
 			if is_instance_valid(col):
 				col.disabled = true
@@ -1558,6 +1697,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
+	_land_owed_ram()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1587,7 +1727,9 @@ func reset_for_pool() -> void:
 	soa_dirty = true
 	_hitstop_frozen = false
 	_knock = Vector3.ZERO
+	_press = Vector3.ZERO
 	_reel_left = 0.0
+	_slow_left = 0.0
 	velocity = Vector3.ZERO
 	_rally_left = 0.0
 	_flash = 0.0
@@ -1596,6 +1738,7 @@ func reset_for_pool() -> void:
 	_strike_held = 0.0
 	_last_inst_energy = -1.0
 	_soaked_left = 0.0
+	iron_exit.stop(self)
 	_spec_armour = ""
 	_bait_clock = 0.0
 	_player_bait_at = -INF
@@ -1619,6 +1762,7 @@ func reset_for_pool() -> void:
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_soa_owner = null
@@ -1662,6 +1806,7 @@ func _clear_telegraph() -> void:
 func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.5, tint := Palette.HAZARD) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, grown(ring_radius), reach, tint)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -1671,6 +1816,7 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 		reach := 3.5, rush_warn := 0.0) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, grown(lane_width), reach, rush_warn)
+	_telegraph.struck_by = kind
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
@@ -1692,6 +1838,15 @@ func drop_everything() -> void:
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
+
+
+# Something else holds it in place from now on, until let_go.
+func hold_still() -> void:
+	drop_everything()
+
+
+func let_go() -> void:
+	pass
 
 
 # A machine's marked blow. No attacker says how much it costs: the stage's row
@@ -1722,8 +1877,9 @@ func in_play() -> bool:
 	return _in_play()
 
 
+# Nothing begins to fight out of the iron it stands in.
 func _in_play() -> bool:
-	return not live.is_valid() or live.call()
+	return not iron_exit.waits and (not live.is_valid() or live.call())
 
 
 func _ball() -> Vector3:
@@ -1798,6 +1954,11 @@ func rally_to(spot: Vector3, seconds: float) -> bool:
 	return true
 
 
+# Where it stands, or will stand once it has walked where it was sent.
+func stands_at() -> Vector3:
+	return _rally_target if is_rallying() else global_position
+
+
 func is_rallying() -> bool:
 	return _rally_left > 0.0 and not _dead
 
@@ -1851,7 +2012,40 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# Asked before an attack begins. True while it stands in another machine and has not waited its most.
+func waits_to_part() -> bool:
+	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
+		_parting_since = -1
+		return false
+	if _parting_since < 0:
+		_parting_since = Engine.get_physics_frames()
+	return Engine.get_physics_frames() - _parting_since < PART_MOST_S * Engine.physics_ticks_per_second
+
+
+func _shares_place_with() -> Node3D:
+	if is_swarm:
+		return null
+	for other in _AttackBudget.nearby_units(global_position, SAME_PLACE_M, get_tree()):
+		if other != self and other.has_method("waits_to_part") and not other.is_dead() and not other.is_swarm and absf(other.global_position.y - global_position.y) < 2.0:
+			return other
+	return null
+
+
+# The later of two in one place walks out of it, or the one that can while the other strikes.
+func _step_off() -> Vector3:
+	var other := _shares_place_with()
+	if other == null:
+		_parting_since = -1
+		return Vector3.ZERO
+	if _unit_serial < int(other.lod_slot_id()) and not other.is_telegraphing():
+		return Vector3.ZERO
+	var off := Vector3(global_position.x - other.global_position.x, 0.0, global_position.z - other.global_position.z)
+	return (off.normalized() if off.length() > 0.05 else global_basis.x.slide(Vector3.UP).normalized()) * PART_MPS
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	if _parting_since >= 0 and desired == Vector3.ZERO and not is_telegraphing():
+		desired = _step_off()
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
@@ -1867,25 +2061,30 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	_land_owed_ram()
 	if _sky_line > -INF and _back_on_deck():
 		return
-	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
+	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
+	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
+		desired = _way_off_ball() * WALK_OFF
+	var pressed := _step_press(delta)
+	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and pressed == Vector3.ZERO and _reel_left <= 0.0 and _slow_left <= 0.0:
 		_move_distant(delta, _short_of_sky(desired + _lod_separation, delta) if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
-	if horizontal.length() < 1.0:
-		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
-			horizontal = _rally_velocity(delta, desired) + _lod_separation
-			if _reel_left > 0.0 and not _braced():
-				horizontal = Vector3.ZERO
+	if horizontal.length() < maxf(1.0, pressed.length()):
+		# Sent out of a door it walks on however far the ball is, or the next one comes out into it.
+		if accepts_crowd_steering or lod_tier == LodTier.NEAR or _rally_left > 0.0:
+			horizontal = _forced_stride(_rally_velocity(delta, desired) + _lod_separation, pressed)
 		else:
 			horizontal = Vector3.ZERO
 		horizontal = _short_of_sky(_round_block(horizontal, delta), delta)
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
+	_slow_left = maxf(0.0, _slow_left - delta)
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
@@ -1895,14 +2094,18 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
-	var stationary_on_floor := _lod_horde_active and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
+	var stationary_on_floor := not _fresh_near and not iron_exit.inside and _lod_horde_active and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
 	if stationary_on_floor:
 		_knock = Vector3.ZERO
 		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
 	var falling := -velocity.y
-	_slide_body()
+	_sweep()
+	if _off_ball and is_on_wall() and get_wall_normal().dot(horizontal) < -0.5 * horizontal.length():
+		var face := get_wall_normal().slide(Vector3.UP).normalized()
+		# In a corner it keeps both walls in mind and walks out between them.
+		_off_ball_wall = (_off_ball_wall + face).normalized() if _off_ball_wall.dot(face) > -0.5 else face
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -1917,12 +2120,168 @@ func _move_body(delta: float, desired: Vector3) -> void:
 # Only the near tier sweeps a collision shape. Overriding the sweep
 # leaves the distant movement eligible for the shared horde step.
 func _slide_body() -> void:
+	_step_clear_of_iron()
+
+
+func _step_clear_of_iron() -> void:
+	var from := global_position
+	# The engine's sweep always takes one step's time.
+	velocity *= _strides
+	var before := velocity
 	move_and_slide()
+	velocity /= _strides
+	# A step that a landing's push alone may take holds no shove, however fast the machine was: nearly every step ends here.
+	var least := IronExit.SHOVE_MPS * get_physics_process_delta_time()
+	if _fresh_near or iron_exit.inside or from.distance_squared_to(global_position) > least * least:
+		_settle_in_iron(from, before)
+
+
+# After its own step from `from`, with the speed `before` it.
+func _settle_in_iron(from: Vector3, before: Vector3) -> void:
+	var was_inside := iron_exit.inside
+	# A step no longer than its own speed and a landing's push holds no shove.
+	if not was_inside and not _fresh_near:
+		var most := (before.length() + IronExit.SHOVE_MPS) * get_physics_process_delta_time()
+		if from.distance_squared_to(global_position) <= most * most:
+			return
+	# With no ball there is none to leave room for.
+	var ball := _reaction_ball() if is_instance_valid(target) else Vector3.INF
+	iron_exit.settle(self, from, before.length(), ball, _fresh_near)
+	_fresh_near = false
+	if iron_exit.inside != was_inside:
+		soa_dirty = true
 
 
 # The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
 func _on_its_feet() -> bool:
 	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
+
+
+# The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
+# the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
+func _sweep() -> void:
+	_land_owed_ram()
+	var from := global_position.y
+	_slide_body()
+	if global_position.y < from:
+		_come_onto_ball()
+
+
+# A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
+# ram speed still rams it.
+func place_in_scene(at: Transform3D) -> void:
+	_land_owed_ram()
+	velocity = Vector3.ZERO
+	global_transform = at
+	if _ball_is_slow() or _over_ball():
+		_let_ball_pass()
+
+
+# Not on the hook, where touching is the landing, and not beside a ball fast enough to ram: that contact is the ram.
+func _come_onto_ball() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
+		return
+	var off: Vector3 = global_position - player.ball_position()
+	var rams: bool = player.rolls_to_ram()
+	if off.y - half_height < -ON_BALL_M or (rams and off.slide(Vector3.UP).length() > radius and not _over_ball()):
+		return
+	if not player.exceptions.clear_of(self):
+		_off_ball = true
+		player.exceptions.hold_until_clear(self)
+		_ram_owed = rams and not player.touches(self)
+
+
+# Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
+func is_big_body() -> bool:
+	return _Roster.is_warden_or_boss(kind)
+
+
+# It passed through the ball at speed (fast_solids.gd) and has come to stand in it: from here on it walks out of it.
+func steps_off_ball() -> void:
+	var player = _ball_owner()
+	if not _off_ball and player != null:
+		_off_ball = true
+		player.exceptions.hold_until_clear(self)
+
+
+func _let_ball_pass() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
+		return
+	_off_ball = true
+	player.exceptions.hold_until_clear(self)
+
+
+# A claw or a tow carries it faster than a solid may meet the ball, so it passes the ball from the first step on.
+# Let go, it is solid again as soon as it is clear.
+func ride_past_ball(on: bool) -> void:
+	_rides_past = on
+	var player = _ball_owner()
+	if player == null:
+		return
+	if on:
+		_off_ball = true
+		player.exceptions.hold(self)
+	elif _off_ball:
+		player.exceptions.let_go(self)
+
+
+func ball_is_clear() -> void:
+	_off_ball = false
+	_off_ball_wall = Vector3.ZERO
+	_ram_owed = false
+
+
+func _ball_is_slow() -> bool:
+	var player = _ball_owner()
+	return player != null and not player.rolls_to_ram()
+
+
+# Whether a touch now would press the ball down more than push it aside.
+func _over_ball() -> bool:
+	var player = _ball_owner()
+	if player == null:
+		return false
+	var off: Vector3 = global_position - player.ball_position()
+	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
+
+
+# Whether it keeps to its own way while the ball passes through it.
+func _keeps_charging() -> bool:
+	return false
+
+
+# The ram it owes lands while the two hulls meet. The hold itself ends on the ball's side (exception_hold.gd), for every
+# kind alike, whatever way it moves.
+func _land_owed_ram() -> void:
+	if not _ram_owed or _rides_past:
+		return
+	var player = _ball_owner()
+	var out: Vector3 = player.exceptions.way_out_of(self) if player != null else Vector3.ZERO
+	if out != Vector3.ZERO:
+		_ram_owed = false
+		player.ram_in_passing.call_deferred(self, out)
+
+
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it. From between the ball and
+# a wall it comes out past the ball, which it passes through.
+func _way_off_ball() -> Vector3:
+	var player = _ball_owner()
+	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
+	var rolls: Vector3 = player.planar_velocity()
+	if rolls.length() > 1.0:
+		out = out.slide(rolls.normalized())
+	if out.length() < 0.1:
+		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	if out.dot(_off_ball_wall) < 0.0:
+		out = out.normalized().slide(_off_ball_wall) + _off_ball_wall
+	return out.normalized()
+
+
+func _ball_owner():
+	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
+	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 
 
 func _move_distant(delta: float, horizontal: Vector3) -> void:
@@ -1955,9 +2314,11 @@ func _committed() -> bool:
 
 
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
+# While the ball passes through it, it keeps the way that takes it off the ball.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var pace := Vector2(way.x, way.z).length()
-	if pace < 0.5 or _committed():
+	# One that steps off the ball walks the short way out, though a wall stands there.
+	if pace < 0.5 or _committed() or _off_ball:
 		_skirt_left = 0.0
 		return way
 	_skirt_left -= delta
@@ -2042,7 +2403,7 @@ func _knocked_speed() -> float:
 
 
 func _wall_slam() -> void:
-	if _dead or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
+	if _dead or iron_exit.inside or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
 		return
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
@@ -2152,22 +2513,88 @@ static func _mesh_uses_archetype_shader(mi: MeshInstance3D) -> bool:
 	return false
 
 
-func _on_visual_children_changed() -> void:
-	_shader_sync_dirty = true
-	_lod_geo_cached = false
+func _on_part_in(part: Node) -> void:
+	var id := part.get_instance_id()
+	if not _parts_out.erase(id):
+		_parts_in[id] = true
+
+
+func _on_part_out(part: Node) -> void:
+	var id := part.get_instance_id()
+	if not _parts_in.erase(id):
+		_parts_out[id] = true
+
+
+# Brings the lists of parts up to date with what came and went.
+func _settle_parts() -> void:
+	if _shader_sync_dirty:
+		sync_shader_instances(true)
+		return
+	if not _parts_out.is_empty():
+		_shader_instances.assign(_shader_instances.filter(_is_whole))
+		_masked_hulls.assign(_masked_hulls.filter(_is_whole))
+		_lod_geos.assign(_lod_geos.filter(_is_carried))
+		_hull_parts.assign(_hull_parts.filter(_is_carried))
+		_lod_colliders.assign(_lod_colliders.filter(_is_carried))
+		_parts_out.clear()
+	if _parts_in.is_empty():
+		return
+	var fresh := _parts_in.keys()
+	_parts_in.clear()
+	for id: int in fresh:
+		var part := instance_from_id(id) as Node
+		if part == null or not is_ancestor_of(part):
+			continue
+		_take_part(part)
+		for below in part.find_children("*", "Node3D", true, false):
+			_take_part(below)
+
+
+func _is_whole(part: Variant) -> bool:
+	return is_instance_valid(part)
+
+
+func _is_carried(part: Variant) -> bool:
+	return is_instance_valid(part) and not _parts_out.has(part.get_instance_id())
+
+
+func _take_part(part: Node) -> void:
+	parts_looked_at += 1
+	if not part is Node3D:
+		return
+	_watch_shader_subtree(part)
+	if part is MeshInstance3D and _mesh_uses_archetype_shader(part as MeshInstance3D):
+		register_shader_instance(part as MeshInstance3D)
+	if not _lod_geo_cached:
+		return
+	if part is GeometryInstance3D and not _lod_geos.has(part):
+		_list_drawn(part as GeometryInstance3D)
+	elif part is CollisionShape3D and part.get_parent() == self and not _lod_colliders.has(part):
+		_lod_colliders.append(part as CollisionShape3D)
+
+
+func _list_drawn(part: GeometryInstance3D) -> void:
+	_lod_geos.append(part)
+	if part is MultiMeshInstance3D or (part is MeshInstance3D and not _shader_instances.has(part)):
+		_hull_parts.append(part)
 
 
 func _watch_shader_subtree(node: Node) -> void:
 	if node == null or not is_instance_valid(node):
 		return
-	if not node.child_order_changed.is_connected(_on_visual_children_changed):
-		node.child_order_changed.connect(_on_visual_children_changed)
+	if not node.child_entered_tree.is_connected(_on_part_in):
+		node.child_entered_tree.connect(_on_part_in)
+		node.child_exiting_tree.connect(_on_part_out)
 
 
 func sync_shader_instances(force := false) -> void:
 	if not force and not _shader_sync_dirty:
+		_settle_parts()
 		return
 	_shader_sync_dirty = false
+	if not _parts_in.is_empty() or not _parts_out.is_empty():
+		_lod_geo_cached = false
+	_parts_in.clear()
 	var write := 0
 	for i in _shader_instances.size():
 		var existing := _shader_instances[i]
@@ -2183,6 +2610,7 @@ func sync_shader_instances(force := false) -> void:
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		_watch_shader_subtree(reaction_pivot)
 	for node in find_children("*", "Node3D", true, false):
+		parts_looked_at += 1
 		_watch_shader_subtree(node)
 		if node is MeshInstance3D and _mesh_uses_archetype_shader(node as MeshInstance3D):
 			register_shader_instance(node as MeshInstance3D)
@@ -2210,19 +2638,19 @@ func register_shader_instance(gi: GeometryInstance3D) -> void:
 
 
 func shader_instances() -> Array[GeometryInstance3D]:
-	if _shader_sync_dirty:
-		sync_shader_instances()
+	_settle_parts()
 	return _shader_instances.duplicate()
 
 
-func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float) -> void:
-	if _shader_sync_dirty:
-		sync_shader_instances()
+# `spot` is the place struck and how far round it a hit's cream reaches; no reach paints the whole body.
+func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float, spot := Vector4.ZERO) -> void:
+	_settle_parts()
 	if _shader_instances.is_empty():
 		return
 	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
-	if fv == _last_inst_flash and emit_col == _last_inst_emit and is_equal_approx(emit_energy, _last_inst_energy):
+	if fv == _last_inst_flash and spot == _last_inst_spot and emit_col == _last_inst_emit and is_equal_approx(emit_energy, _last_inst_energy):
 		return
+	_last_inst_spot = spot
 	_last_inst_flash = fv
 	_last_inst_emit = emit_col
 	_last_inst_energy = emit_energy
@@ -2238,6 +2666,7 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 					part_fv.w *= 0.65
 					part_energy *= 0.22
 			gi.set_instance_shader_parameter("inst_flash_albedo", part_fv)
+			gi.set_instance_shader_parameter("inst_flash_spot", spot)
 			var gid := gi.get_instance_id()
 			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):
 				var rest: Dictionary = _shader_rest_emit[gid]
@@ -2264,19 +2693,32 @@ func _paint_flash() -> void:
 	var w := FlashGuard.whiten(light)
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
-	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy)
-	if _material != null:
+	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
+	var reach_m := hit_cream_reach()
+	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, reach_m))
+	if _too_big_to_repaint():
+		_struck_cream.paint(self, spot, reach_m, Color(1.0, 1.0, 0.85), w, emit_c, energy)
+	elif _material != null:
 		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
 		_material.emission_enabled = true
 		_material.emission = emit_c
 		_material.emission_energy_multiplier = energy
 
 
+func hit_cream_reach() -> float:
+	return clampf(radius * 1.3, HIT_CREAM_M, HIT_CREAM_MOST_M) if _too_big_to_repaint() else HIT_CREAM_M
+
+
+# A body wider than the cream's reach takes it on the struck part only, and its own paint, which need
+# not be its plain base colour, is never written: not by the hit and not on the way back to rest.
+func _too_big_to_repaint() -> bool:
+	return radius > HIT_CREAM_M
+
+
 func _update_flash(delta: float) -> void:
 	if _flash > 0.0 and not _lod_manual_tick:
 		_fade_hit(delta)
-	if _shader_sync_dirty:
-		sync_shader_instances()
+	_settle_parts()
 	if _material == null and _shader_instances.is_empty():
 		return
 	if _strike_held > 0.0:
@@ -2345,6 +2787,9 @@ func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 		_push_instance_shader(Palette.HAZARD, mix_amt, Palette.HAZARD, energy)
 		mat = _material
 		base = _base_color
+		if mat != null and _too_big_to_repaint():
+			_keep_own_paint()
+			base = _own_paint["albedo_color"]
 	if mat == null:
 		return
 	mat.albedo_color = base.lerp(Palette.HAZARD, mix_amt)
@@ -2355,6 +2800,11 @@ func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 
 func flash_amount() -> float:
 	return _flash
+
+
+# The flash a whole body may be washed with: none on one that takes its cream on the struck part only.
+func whole_flash_amount() -> float:
+	return 0.0 if _too_big_to_repaint() else _flash
 
 
 func strike_flashing() -> bool:
@@ -2374,9 +2824,26 @@ func _settle_look() -> void:
 	_update_flash(0.0)
 
 
+# A strike's red does write a big body's paint, so what it wore before is kept and given back.
+func _keep_own_paint() -> void:
+	if not _own_paint.is_empty():
+		return
+	for part in OWN_PAINT:
+		_own_paint[part] = _material.get(part)
+
+
+func _give_back_own_paint() -> void:
+	if _material != null:
+		for part in _own_paint:
+			_material.set(part, _own_paint[part])
+	_own_paint.clear()
+
+
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
-	if _material == null:
+	_struck_cream.lift()
+	_give_back_own_paint()
+	if _material == null or _too_big_to_repaint():
 		return
 	_material.albedo_color = _base_color
 	_material.emission_enabled = false
@@ -2502,6 +2969,14 @@ static func rim_frame_mask() -> ImageTexture:
 	return _frame_mask
 
 
+static func crack_view() -> MeshInstance3D:
+	var bolt := MeshInstance3D.new()
+	bolt.mesh = _crack_fracture_mesh()
+	bolt.material_override = Palette.unshaded(EventKinds.state_color("will_break"))
+	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bolt
+
+
 func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return _add_crack(parent, at, size)
 
@@ -2528,6 +3003,17 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	parent.add_child(glyph)
 	_cracks.append(glyph)
 	return glyph
+
+
+# The same crack on a leaf of armour that a bone swings: `at` from the bone at rest, `out` the way the leaf looks.
+func _crack_leaf(rig: Skeleton3D, bone: String, at: Vector3, out: Vector3, size: float) -> void:
+	var leaf := BoneAttachment3D.new()
+	leaf.name = "Cracked" + bone
+	rig.add_child(leaf)
+	leaf.bone_name = bone
+	var crack := _add_crack(leaf, at, size)
+	crack.basis = Basis.looking_at(-out)
+	_EnemyModelKit.dress_plate((crack.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D)
 
 
 func is_tracking_movement(index: RefCounted) -> bool:
@@ -2576,10 +3062,9 @@ func _notification(what: int) -> void:
 				else:
 					_proxy.follow(self)
 	elif what == NOTIFICATION_CHILD_ORDER_CHANGED:
-		_shader_sync_dirty = true
-		if _is_priority:
-			# Bosses can replace their provisional hull with an articulated rig
-			# after the first LOD pass. Include the new parts in the next cutaway.
+		# In the tree every part says itself when it comes or goes.
+		if not is_inside_tree():
+			_shader_sync_dirty = true
 			_lod_geo_cached = false
 	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
 		var p := get_parent()
@@ -2608,7 +3093,7 @@ func _advance_lod_clocks(dt: float) -> void:
 		_soaked_left = maxf(0.0, _soaked_left - dt)
 
 
-func _lod_base_step(dt: float) -> void:
+func _lod_base_step(dt: float, shown := 0.0) -> void:
 	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
 		_step_elite_attack(dt)
 	if not _clips_tried:
@@ -2643,7 +3128,7 @@ func _lod_base_step(dt: float) -> void:
 			_facts_poll()
 	else:
 		_update_status_visuals(dt)
-		_update_reaction(dt)
+		_update_reaction(maxf(0.0, dt - shown))
 		step_affix_rig(dt)
 		_facts_poll()
 	if tint_state == "amber" and _pulses():
@@ -2734,6 +3219,50 @@ func _refresh_priority() -> void:
 	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
+	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.
+	if _afar:
+		_leave_afar()
+
+
+# The crowd's roster says how far off it is. One that hangs, works in a scene, guards a part or is a boss takes every step.
+func set_afar(far_off: bool) -> void:
+	far_off = far_off and _is_priority and lod_tier == LodTier.NEAR and _may_stand_afar()
+	if far_off == _afar:
+		return
+	if not far_off:
+		_leave_afar()
+		return
+	_afar = true
+	_glides = 0
+	soa_dirty = true
+	# Its own step in this tick may still be to come. The roster takes over with the next.
+	_afar_from = Engine.get_physics_frames()
+	_lod_last_step_tick = -1
+
+
+# It has missed no step: one that has not moved in this tick does so now, before its drawing looks where it is.
+func _leave_afar() -> void:
+	_afar = false
+	_glides = 0
+	soa_dirty = true
+	_wake_in_step()
+
+
+func _wake_in_step() -> void:
+	var slept := not is_physics_processing()
+	_sync_step_rate()
+	if slept and is_physics_processing() and Engine.is_in_physics_frame():
+		var frame := Engine.get_physics_frames()
+		_finish_lod_wake(frame)
+		_lod_manual_frame = frame
+
+
+func is_afar() -> bool:
+	return _afar
+
+
+func _may_stand_afar() -> bool:
+	return not hangs and not stands_out and _work == null and kind not in ["warden", "miniboss"]
 
 
 func is_horde_throttled_clip() -> bool:
@@ -2754,22 +3283,27 @@ func is_telegraphing() -> bool:
 	return is_instance_valid(_telegraph) or not _atk.is_empty()
 
 
+# It warns of something now, whatever its body shows of it.
+func gives_warning() -> bool:
+	return is_telegraphing()
+
+
 func cache_lod_nodes() -> void:
 	_cache_lod_nodes()
 
 
 func _cache_lod_nodes() -> void:
 	if _lod_geo_cached:
+		_settle_parts()
 		return
 	sync_shader_instances(true)
+	_parts_out.clear()
 	_lod_geo_cached = true
 	_lod_geos.clear()
 	_hull_parts.clear()
 	_lod_colliders.clear()
 	for node in find_children("*", "GeometryInstance3D", true, false):
-		_lod_geos.append(node as GeometryInstance3D)
-		if node is MultiMeshInstance3D or (node is MeshInstance3D and not _shader_instances.has(node)):
-			_hull_parts.append(node)
+		_list_drawn(node as GeometryInstance3D)
 	for child in get_children():
 		if child is CollisionShape3D:
 			_lod_colliders.append(child as CollisionShape3D)
@@ -2777,6 +3311,28 @@ func _cache_lod_nodes() -> void:
 
 func hull_reach() -> float:
 	return maxf(radius, half_height) + 5.0
+
+
+# Where a shot on its way to `point` meets what one sees of this machine: the box round its parts, which stands
+# further out than the body the shot is tested against.
+func armour_at(point: Vector3, dir: Vector3) -> Vector3:
+	if not _shown_box.has_volume():
+		_shown_box = _measure_shown()
+	var met = _shown_box.intersects_segment(to_local(point - dir * ARMOUR_REACH), to_local(point + dir * 0.1))
+	return to_global(met) if met != null else point - dir * radius
+
+
+func _measure_shown() -> AABB:
+	_cache_lod_nodes()
+	var out := AABB(Vector3(-radius, -half_height, -radius), Vector3(radius, half_height, radius) * 2.0)
+	var most := out.grow(ARMOUR_REACH * 0.5)
+	for part in _lod_geos:
+		var view := part as MeshInstance3D
+		if is_instance_valid(view) and view.mesh != null and view.is_visible_in_tree() and not view.top_level:
+			var box := (global_transform.affine_inverse() * view.global_transform) * view.get_aabb()
+			if most.encloses(box):
+				out = out.merge(box)
+	return out
 
 
 # A large part it has laid down away from its body, such as a ramp plate. Null while it carries everything.
@@ -2838,10 +3394,13 @@ func set_lod_tier(next_tier: int) -> void:
 	soa_dirty = true
 	_far_yaw_cached = INF
 	_shoulder_tick = -1
+	_parting_since = -1
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1
 	lod_tier = next_tier
+	iron_exit.stop(self)
+	_fresh_near = next_tier == LodTier.NEAR
 	if next_tier == LodTier.FAR:
 		_lod_last_step_tick = Engine.get_physics_frames()
 		_lod_steer = Vector3.ZERO
@@ -2890,6 +3449,12 @@ func _needs_active_physics() -> bool:
 	return false
 
 
+# Behind the eight that matter most a machine thinks in every tenth step, and in every one it still moves: what a shot gives
+# it to walk it walks in full.
+func _far_down_the_crowd() -> bool:
+	return _lod_horde_rank >= FAR_DOWN
+
+
 func _sync_step_rate(resume := false) -> void:
 	if _dead:
 		return
@@ -2897,11 +3462,13 @@ func _sync_step_rate(resume := false) -> void:
 	var near := lod_tier == LodTier.NEAR
 	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
 	_animate_clips(animate)
+	if _afar and near and not attacking and _afar_from != Engine.get_physics_frames():
+		animate = false
 	if attacking and is_proxy_rendered():
 		set_proxy_rendered(false)
 	if _hitstop_frozen:
 		return
-	var full_rate := animate or _needs_active_physics() or (near and (_needs_airborne_wake() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0)))
+	var full_rate := animate or _needs_active_physics() or (near and (_needs_airborne_wake() or (is_pressed() and not _far_down_the_crowd()) or _knocked_speed() >= (3.0 if _far_down_the_crowd() else 1.0)))
 	if not resume and _lod_mode == LodStepMode.NATIVE and not is_physics_processing():
 		return
 	if is_physics_processing() != full_rate or resume:
@@ -2922,6 +3489,7 @@ func _animate_clips(wanted: bool) -> void:
 
 
 func _resume_lod_physics() -> void:
+	_glides = 0
 	_flush_soa_clocks()
 	_lod_mode = LodStepMode.NATIVE
 	soa_dirty = true
@@ -2960,11 +3528,38 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
 	_flush_soa_clocks()
-	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _lod_horde_rank >= 8 else slot_tick % 5 == _unit_serial % 5
+	if _afar:
+		if _lod_mode == LodStepMode.BATCHED and _glides > 0 and not is_telegraphing() and _knocked_speed() < 1.0:
+			_glides -= 1
+			_lod_last_step_tick = slot_tick
+			_lod_manual_frame = slot_tick
+			global_position += _glide
+			return
+		_wake_in_step()
+		if _lod_mode == LodStepMode.BATCHED:
+			_stride_ahead(tick_dt, slot_tick)
+		return
+	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _far_down_the_crowd() else slot_tick % 5 == _unit_serial % 5
 	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
 	if _lod_mode == LodStepMode.BATCHED:
 		_step_scheduled(tick_dt, slot_tick, due)
+
+
+# Walks the way up to its next turn at once, walls and all, and is then moved along it evenly.
+func _stride_ahead(tick_dt: float, slot_tick: int) -> void:
+	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
+		return
+	var from := global_position
+	var steps := AFAR_EVERY - (slot_tick + _unit_serial) % AFAR_EVERY
+	_lod_last_step_tick = slot_tick - 1
+	_step_scheduled(tick_dt * steps, slot_tick, true)
+	var way := global_position - from
+	if _dead or not _afar or _lod_mode != LodStepMode.BATCHED or steps == 1 or way.length_squared() > GLIDES_AT_MOST * GLIDES_AT_MOST:
+		return
+	_glide = way / steps
+	_glides = steps - 1
+	global_position = from + _glide
 
 
 func step_lod_due(tick_dt: float, slot_tick: int) -> void:
@@ -2976,6 +3571,11 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _lod_mode == LodStepMode.BATCHED:
 		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
 		_step_scheduled(tick_dt, slot_tick, due)
+
+
+const AFAR_EVERY := 3
+# Metres. A longer way is no walk: it was put somewhere else.
+const GLIDES_AT_MOST := 2.0
 
 
 static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: int,
@@ -3059,7 +3659,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_floor_is_height() or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and not is_pressed() and _reel_left <= 0.0 and _slow_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_floor_is_height() or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
@@ -3183,16 +3783,8 @@ func soa_last_step_tick() -> int:
 	return _lod_last_step_tick
 
 
-func soa_manual_frame() -> int:
-	return _lod_manual_frame
-
-
 func soa_pending_dt() -> float:
 	return _lod_pending_dt
-
-
-func soa_steer() -> Vector3:
-	return _lod_steer
 
 
 func soa_set_steer(v: Vector3) -> void:
@@ -3201,10 +3793,6 @@ func soa_set_steer(v: Vector3) -> void:
 
 func soa_separation() -> Vector3:
 	return _lod_separation
-
-
-func soa_shoulder_tick() -> int:
-	return _shoulder_tick
 
 
 func soa_shoulder_push() -> Vector3:
@@ -3218,10 +3806,6 @@ func soa_set_shoulder(push: Vector3, tick: int) -> void:
 
 func soa_set_separation_clean(push: Vector3) -> void:
 	_lod_separation = push
-
-
-func soa_horde_rank() -> int:
-	return _lod_horde_rank
 
 
 func soa_far_yaw() -> float:
@@ -3238,10 +3822,6 @@ func soa_steers_mesh() -> Node3D:
 
 func soa_proxy_buffer() -> InstanceBuffer:
 	return _proxy
-
-
-func soa_flash_state() -> Vector4:
-	return Vector4(_flash, _hit_profile.x, _hit_profile.y, _hit_profile.z)
 
 
 func soa_set_flash_raw(val: float) -> void:
@@ -3296,25 +3876,6 @@ func soa_fallback_near_slide(move_dt: float, desired: Vector3) -> void:
 	_move(move_dt, desired)
 
 
-func soa_apply_pos(nx: float, ny: float, nz: float, vx: float, vy: float, vz: float, hash_ref: RefCounted) -> void:
-	velocity.x = vx
-	velocity.y = vy
-	velocity.z = vz
-	var had_notif := is_local_transform_notification_enabled()
-	if had_notif:
-		set_notify_local_transform(false)
-	if _flat_parent:
-		position = Vector3(nx, ny, nz)
-	else:
-		global_position = Vector3(nx, ny, nz)
-	if had_notif:
-		set_notify_local_transform(true)
-	var idx := _movement_index if _movement_index != null else hash_ref
-	if idx != null and _spatial_cx != SPATIAL_UNSET:
-		if floori(nx * _spatial_inv_cell) != _spatial_cx or floori(nz * _spatial_inv_cell) != _spatial_cz:
-			idx.relocate(self)
-
-
 func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
 		return
@@ -3340,19 +3901,26 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		return
 	_lod_pending_dt += elapsed
 	if not due:
+		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and lod_tier == LodTier.NEAR:
+			_update_reaction(maxf(0.0, _lod_pending_dt - _shown_dt))
+			_shown_dt = _lod_pending_dt
 		_lod_motion_dt = 0.0
 		_move(tick_dt, _continue_stride(tick_dt) if _in_play() else Vector3.ZERO)
 		return
 	var step_dt := _lod_pending_dt
+	var shown := _shown_dt
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	_lod_steer = Vector3.ZERO
-	_lod_base_step(step_dt)
+	_lod_base_step(step_dt, shown)
 	if _has_phys_proc:
 		var prev_mode := _lod_mode
 		_lod_mode = LodStepMode.MANUAL_TICK
-		_lod_motion_dt = tick_dt
+		_lod_motion_dt = step_dt if _afar else tick_dt
+		_strides = maxf(1.0, step_dt / get_physics_process_delta_time()) if _afar else 1.0
 		call("_physics_process", step_dt)
 		_lod_motion_dt = 0.0
+		_strides = 1.0
 		if _lod_mode == LodStepMode.MANUAL_TICK:
 			_lod_mode = prev_mode
 		if is_telegraphing():
@@ -3415,18 +3983,23 @@ func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead or hangs:
 		return 0.0
 	if at_work():
-		if not is_on_floor() or is_rallying():
+		if is_rallying():
 			_move_body(delta, Vector3.ZERO)
+		# The scene holds it, on a barrel or in the air. Whatever it fell with ends here, and it is let go at rest.
+		velocity = Vector3.ZERO
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
 		return delta
 	if _lod_mode == LodStepMode.BATCHED or _lod_manual_frame == Engine.get_physics_frames():
 		return 0.0
+	if _afar:
+		_lod_manual_frame = Engine.get_physics_frames()
 	# A wake-up consumes the unfinished stride, but moves the hull just once.
 	_lod_motion_dt = delta if _lod_pending_dt > 0.0 else 0.0
 	var elapsed := delta + _lod_pending_dt
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	return elapsed
 
 
@@ -3494,28 +4067,14 @@ static func _is_custom_mid_script(script: Script) -> bool:
 	return false
 
 
-static func _is_standard_far_script(script: Script) -> bool:
-	if script == null:
-		return true
-	if _standard_far_by_script.has(script):
-		return bool(_standard_far_by_script[script])
-	var standard := true
+## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
+static func is_standard_far_script(script: Script) -> bool:
 	var cur := script
-	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
-		var base := cur.get_base_script()
-		if cur.resource_path != "res://src/combat/chaser.gd" and cur.resource_path != "res://src/combat/plated_brute.gd":
-			var cur_methods := cur.get_script_method_list()
-			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
-			for i in range(maxi(0, own_count)):
-				var mname := String(cur_methods[i]["name"])
-				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
-					standard = false
-					break
-			if not standard:
-				break
-		cur = base
-	_standard_far_by_script[script] = standard
-	return standard
+	while cur != null:
+		if cur.resource_path in OWN_FAR_MOVES:
+			return false
+		cur = cur.get_base_script()
+	return true
 
 
 func is_proxy_rendered() -> bool:
@@ -3741,6 +4300,11 @@ func _own_status_flags() -> Dictionary:
 	return out
 
 
+# How far the body hangs without a mark over it, 0 to 1.
+func _hang_share() -> float:
+	return 0.0
+
+
 func _update_status_visuals(dt: float) -> void:
 	if _dead:
 		if is_instance_valid(_status_rig):
@@ -3754,7 +4318,7 @@ func _update_status_visuals(dt: float) -> void:
 	if _status_external.is_empty() and _soaked_left <= 0.0 and _knockdown_left <= 0.0 and _line_lean == 0.0 \
 			and (not _has_stun_prop or float(get("stun_left")) <= 0.0) \
 			and (not _has_staggered_method or not bool(call("staggered"))):
-		if _status_active.is_empty() and _status_droop <= 0.0:
+		if _status_active.is_empty() and _status_droop <= 0.0 and _hang_share() <= 0.0:
 			return
 	_sync_diegetic_statuses(dt)
 
@@ -3765,7 +4329,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		merged[k] = true
 	_status_active = merged
 	var line_held := not is_zero_approx(_line_lean)
-	var want_droop := 1.0 if (bool(_status_active.get("stagger", false)) and not line_held) else 0.0
+	var want_droop := 0.0 if line_held else (1.0 if bool(_status_active.get("stagger", false)) else _hang_share())
 	if line_held or dt <= 0.0:
 		_status_droop = want_droop
 		if dt > 0.0:
@@ -4361,7 +4925,6 @@ static func reset_for_tests() -> void:
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
 	_variables_by_script.clear()
-	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false
 	_soa_scratch = null

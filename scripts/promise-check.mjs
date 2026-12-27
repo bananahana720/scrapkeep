@@ -158,11 +158,11 @@ const AUX_SPECS = [
   { rel: "src/presentation/work_machine_rows.json", aliases: ["work_machine_rows", "ROWS_PATH"] },
 ];
 const GD_STRING_RE = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
-const CALL_RE = /\b([a-zA-Z_]\w*)\s*\(/g;
 const DOT_READ_RE =
   /(?:(?<![a-zA-Z_])|(?=\.))(?:([a-zA-Z_]\w*)\s*\.)?\.?([a-zA-Z_]\w*)\s*\.\s*([a-zA-Z_]\w*)\b(?!\s*\()|\.([a-zA-Z_]\w*)\b(?!\s*\()/g;
 const BRACKET_READ_RE =
   /(?:\b([a-zA-Z_]\w*)\s*)?(?:\[\s*["']([a-zA-Z_]\w*)["']\s*\]|\.(?:get|has|erase|has_key|get_or_add)\(\s*["']([a-zA-Z_]\w*)["'])/g;
+const MAY_READ_BRACKET = /[[(]\s*["'][a-zA-Z_]/;
 const REFLECT_CALL_RE =
   /(?:Callable\([^,]+,\s*|call(?:_deferred)?\(\s*|connect\([^,]+,\s*)["']([a-zA-Z_]\w*)["']/g;
 const CONNECT_HANDLER_RE = /\.connect\(\s*(?:self\s*\.\s*)?([A-Za-z_]\w*)\b/g;
@@ -289,18 +289,66 @@ function lineHasIdent(line, name) {
   return false;
 }
 
+function linesWith(file, name) {
+  const code = (file.code ??= [file.preamble, ...file.funcs]
+    .flatMap((scope) => scope.lines)
+    .join("\n"));
+  const lines = [];
+  for (let at = code.indexOf(name); at >= 0;) {
+    const end = code.indexOf("\n", at);
+    lines.push(code.slice(code.lastIndexOf("\n", at) + 1, end < 0 ? undefined : end));
+    at = end < 0 ? -1 : code.indexOf(name, end + 1);
+  }
+  return lines;
+}
+
+// quirk: one search per script for all the names the tables ask for costs far less than one per name.
+function namesIn(file, names) {
+  if (!names.size) return names;
+  const word = new RegExp(`\\b(?:${[...names].join("|")})\\b`, "g");
+  return new Set(file.text.match(word) ?? []);
+}
+
+function mayHold(file, name) {
+  if (!file.asked?.has(name)) return file.text.includes(name);
+  file.held ??= namesIn(file, file.asked);
+  return file.held.has(name);
+}
+
 function hasIdent(file, name) {
+  if (!name) return false;
   let found = file.identCache.get(name);
   if (found === undefined) {
     found =
       name === path.basename(file.rel, ".gd") ||
-      (file.text.includes(name) &&
-        [file.preamble, ...file.funcs].some((scope) =>
-          scope.lines.some((line) => line.includes(name) && lineHasIdent(line, name)),
-        ));
+      (mayHold(file, name) && linesWith(file, name).some((line) => lineHasIdent(line, name)));
     file.identCache.set(name, found);
   }
   return found;
+}
+
+const isWord = (code) =>
+  (code >= 97 && code <= 122) ||
+  (code >= 65 && code <= 90) ||
+  code === 95 ||
+  (code >= 48 && code <= 57);
+const isSpace = (code) =>
+  code === 32 || code === 9 || ((code < 32 || code > 127) && /\s/.test(String.fromCharCode(code)));
+
+function wordBefore(line, at) {
+  let from = at;
+  while (from > 0 && isSpace(line.charCodeAt(from - 1))) from -= 1;
+  while (from > 0 && isWord(line.charCodeAt(from - 1))) from -= 1;
+  return from;
+}
+
+// quirk: one sign more than the last read, because a bracket behind it makes the read a call.
+function afterLastRead(line) {
+  let to = line.lastIndexOf(".") + 1;
+  while (to < line.length && isSpace(line.charCodeAt(to))) to += 1;
+  while (to < line.length && isWord(line.charCodeAt(to))) to += 1;
+  while (to < line.length && isSpace(line.charCodeAt(to))) to += 1;
+  return to + 1;
 }
 
 function scanLineInto(rawLine, scope) {
@@ -308,10 +356,9 @@ function scanLineInto(rawLine, scope) {
   if (!line.trim()) return "";
   const masked = maskLineStrings(line);
   if (line.includes("(")) {
-    CALL_RE.lastIndex = 0;
-    let c;
-    while ((c = CALL_RE.exec(masked)) !== null) {
-      if (!GD_KEYWORDS.has(c[1])) scope.calls.add(c[1]);
+    for (let at = masked.indexOf("("); at >= 0; at = masked.indexOf("(", at + 1)) {
+      const called = masked.slice(wordBefore(masked, at), at).trimEnd();
+      if (called && !/^\d/.test(called) && !GD_KEYWORDS.has(called)) scope.calls.add(called);
     }
     if (
       line.includes("call(") ||
@@ -329,10 +376,12 @@ function scanLineInto(rawLine, scope) {
       }
     }
   }
-  if (line.includes(".")) {
-    DOT_READ_RE.lastIndex = 0;
+  const dot = masked.indexOf(".");
+  if (dot >= 0) {
+    const reads = masked.slice(0, afterLastRead(masked));
+    DOT_READ_RE.lastIndex = wordBefore(masked, dot);
     let d;
-    while ((d = DOT_READ_RE.exec(masked)) !== null) {
+    while ((d = DOT_READ_RE.exec(reads)) !== null) {
       if (d[2] && d[3]) {
         scope.reads.add(`${d[2]}.${d[3]}`);
         scope.reads.add(d[3]);
@@ -340,10 +389,11 @@ function scanLineInto(rawLine, scope) {
     }
   }
   if (
-    line.includes("[") ||
-    line.includes(".get(") ||
-    line.includes(".has(") ||
-    line.includes(".erase(")
+    (line.includes("[") ||
+      line.includes(".get(") ||
+      line.includes(".has(") ||
+      line.includes(".erase(")) &&
+    MAY_READ_BRACKET.test(line)
   ) {
     BRACKET_READ_RE.lastIndex = 0;
     let b;
@@ -361,6 +411,8 @@ function makeScope() {
   return { reads: new Set(), calls: new Set(), lines: [], optionGate: null };
 }
 
+const FUNC_RE = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
+
 function parseGdFile(rel, rawText, offOptions) {
   const rawLines = rawText.split("\n");
   const preamble = makeScope();
@@ -369,9 +421,9 @@ function parseGdFile(rel, rawText, offOptions) {
   let cur = null;
   for (let i = 0; i < rawLines.length; i += 1) {
     const raw = rawLines[i];
-    const header = raw.match(/^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/);
-    if (header && header[1].length === 0) {
-      cur = { name: header[2], rel, line: i + 1, ...makeScope() };
+    const header = FUNC_RE.exec(raw);
+    if (header) {
+      cur = { name: header[1], rel, line: i + 1, ...makeScope() };
       funcs.push(cur);
       const code = scanLineInto(raw, cur);
       if (code) cur.lines.push(code);
@@ -414,7 +466,12 @@ function parseGdFile(rel, rawText, offOptions) {
   return { rel, text: rawText, preamble, funcs, preloadSet, allReads, identCache: new Map() };
 }
 
-export function indexGdSource(sketchDir) {
+function calledAlive(callers, deadFuncs) {
+  for (const name of callers) if (name === "<preamble>" || !deadFuncs.has(name)) return true;
+  return false;
+}
+
+export function indexGdSource(sketchDir, texts = new Map()) {
   const srcDir = path.join(sketchDir, "src");
   const tuningPath = path.join(srcDir, "movement", "tuning.gd");
   const offOptions = existsSync(tuningPath)
@@ -426,7 +483,7 @@ export function indexGdSource(sketchDir) {
     if (entry.dir || path.extname(entry.rel) !== ".gd") continue;
     const rel = `src/${entry.rel.split(path.sep).join("/")}`;
     if (VALIDATOR_FILES.has(rel) || rel.startsWith("src/dev/")) continue;
-    files.push(parseGdFile(rel, readFileSync(entry.full, "utf8"), offOptions));
+    files.push(parseGdFile(rel, texts.get(rel) ?? readFileSync(entry.full, "utf8"), offOptions));
   }
   const callersByName = new Map();
   const addCaller = (callee, caller) => {
@@ -455,7 +512,7 @@ export function indexGdSource(sketchDir) {
     for (const name of allNames) {
       if (deadFuncs.has(name) || GODOT_VIRTUALS.has(name)) continue;
       const callers = callersByName.get(name);
-      if (callers && ![...callers].some((c) => c === "<preamble>" || !deadFuncs.has(c))) {
+      if (callers && !calledAlive(callers, deadFuncs)) {
         deadFuncs.add(name);
         changed = true;
       }
@@ -1039,9 +1096,17 @@ function checkCore(coreTables, index) {
   return [...unique.values()];
 }
 
-export function checkPromises(sketchDir) {
-  const index = indexGdSource(sketchDir);
+export function checkPromises(sketchDir, texts) {
+  const index = indexGdSource(sketchDir, texts);
   const tables = collectTables(sketchDir);
+  const asked = new Set(
+    [
+      ...Object.values(PARK_TABLE_ALIASES).flat(),
+      ...[...tables.parkKeys.keys()].map((key) => key.split(/[.[]/)[0]),
+      ...tables.auxGroups.flatMap((group) => group.aliases),
+    ].filter((name) => /^\w+$/.test(name)),
+  );
+  for (const file of index.files) file.asked = asked;
   const interactive = checkInteractive(tables.parkFiles, index);
   const findings = [
     ...interactive,
@@ -1095,8 +1160,9 @@ export function applyPromiseBaseline(findings, baselineEntries = []) {
 export function runPromiseCheck({
   sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
   baselinePath = BASELINE_FILE,
+  texts,
 } = {}) {
-  const result = checkPromises(sketchDir);
+  const result = checkPromises(sketchDir, texts);
   const baselineEntries =
     baselinePath && existsSync(baselinePath)
       ? (JSON.parse(readFileSync(baselinePath, "utf8")).entries ?? [])

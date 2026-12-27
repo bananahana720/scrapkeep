@@ -296,10 +296,6 @@ func grapple_mutation(mut_id: String) -> Dictionary:
 	return (grapple_mutation_ids.get(mid, {}) as Dictionary).duplicate(true)
 
 
-func grapple_mutation_for_slot(slot: String) -> Dictionary:
-	return (grapple_mutations.get(slot, {}) as Dictionary).duplicate(true)
-
-
 static func part_synergy_info(part_id: String) -> Dictionary:
 	var d: Resource = Parts.def(part_id)
 	if d == null:
@@ -322,10 +318,6 @@ func has_cross_synergy(id: String, context := {}) -> bool:
 func has_cross_synergy_for(id: String, held: Array, context := {}) -> bool:
 	sync_held(held)
 	return Synergies.pair_awake_indexed(id, _live_sys_count, _live_sys_only, context)
-
-
-func cross_synergy_row(id: String) -> Dictionary:
-	return Synergies.cross_system_row(id)
 
 
 func part_copies(part_id: String) -> int:
@@ -553,7 +545,7 @@ func resolve_globals(c) -> void:
 		_armed_hit = 0.0
 		_last_word_pending = false
 		_clear_buff("item_armed_hit")
-		build.item_hit(c.enemy, c.amount * bonus, "")
+		build.share_hit(c.enemy, c.amount * bonus)
 		_count("armed_hit")
 
 
@@ -609,10 +601,9 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 	match fx.get("do", ""):
 		"burden_payout":
 			var bonus := burden_payout(d, int(copies.get(id, 0)))
-			var weapon_scale: float = build.sheet.mod("weapon_damage")
-			if bonus <= 0.0 or weapon_scale <= 0.0 or c.amount <= 0.0 or not is_instance_valid(c.enemy):
+			if bonus <= 0.0 or c.amount <= 0.0 or not is_instance_valid(c.enemy):
 				return false
-			build.item_hit(c.enemy, c.amount * bonus / weapon_scale, element)
+			build.share_hit(c.enemy, c.amount * bonus, element)
 			return true
 		"zap":
 			var from: Vector3 = c.enemy.global_position if is_instance_valid(c.enemy) else c.at
@@ -630,7 +621,7 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 		"extra_hit":
 			if not is_instance_valid(c.enemy):
 				return false
-			build.item_hit(c.enemy, c.amount * fx.get("mult", 1.0), element)
+			build.share_hit(c.enemy, c.amount * fx.get("mult", 1.0), element)
 			return true
 		"arm_hit":
 			_armed_hit = maxf(_armed_hit, power)
@@ -931,7 +922,7 @@ func _step_pins() -> void:
 				continue
 			match d.effect.get("do", ""):
 				"pin_bonus":
-					build.item_hit(victim, pin["damage"] * stacked(d, "bonus", n), "")
+					build.share_hit(victim, pin["damage"] * stacked(d, "bonus", n))
 					_count(id)
 				"pin_chain":
 					var pushed := 0

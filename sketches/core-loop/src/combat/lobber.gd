@@ -49,6 +49,7 @@ var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
 
 var _clock := 0.0
+var _sits_out := false
 var _cluster_active := false
 var _cluster_clock := 0.0
 var _cluster_dir := Vector3.FORWARD
@@ -329,10 +330,10 @@ func _step_attack(step_dt: float) -> void:
 			if AttackBudget.ask(self, CLUSTER_TELEGRAPH + CLUSTER_FLIGHT):
 				_begin_cluster(to_ball)
 			else:
-				_clock = CYCLE - TELEGRAPH
+				_wait_for_turn()
 			return
 		elif not AttackBudget.ask_if_slow(self, TELEGRAPH + FLIGHT):
-			_clock = CYCLE - TELEGRAPH
+			_wait_for_turn()
 			return
 	_show_charge(clampf((_clock - (CYCLE - TELEGRAPH)) / TELEGRAPH, 0.0, 1.0))
 	if _clock < CYCLE:
@@ -343,6 +344,7 @@ func _step_attack(step_dt: float) -> void:
 	var aim: Vector3 = _ball() + lead
 	var landing := Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
 	shots += 1
+	_sits_out = false
 	_watch_shot(landing, FLIGHT)
 	_pose(1.0)
 	recover_left = recovery_seconds
@@ -351,12 +353,30 @@ func _step_attack(step_dt: float) -> void:
 	released.emit(_shell_ring())
 
 
+func _wait_for_turn() -> void:
+	_clock = CYCLE - TELEGRAPH
+	if AttackBudget.at_peace():
+		_sit_out()
+
+
+# In a peace a crew goes through its round without a shot, and that takes it as long as one with a shot: so the crews are
+# as far apart when the peace ends as they were before. The recoil a round begins with is left out.
+func _sit_out() -> void:
+	_clock -= CYCLE
+	_sits_out = true
+
+
 func break_attack() -> void:
 	if _cluster_active:
+		if AttackBudget.at_peace():
+			_clock += _cluster_clock
 		_cancel_cluster()
 	# What a cluster had drawn would go on as an ordinary shot.
 	if charge > 0.0:
-		_clock = 0.0
+		if AttackBudget.at_peace():
+			_sit_out()
+		else:
+			_clock = 0.0
 		_show_charge(0.0)
 
 
@@ -431,6 +451,7 @@ func _fire_cluster() -> void:
 	_cluster_active = false
 	_cluster_clock = 0.0
 	_clock = 0.0
+	_sits_out = false
 	_show_charge(0.0)
 	recover_left = recovery_seconds
 	AttackBudget.loose(self)
@@ -771,7 +792,7 @@ func _pose(progress := -1.0) -> void:
 	var tuck := 0.0
 	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	var track := 0.0
-	if progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY:
+	if progress < 0.0 and charge == 0.0 and shots > 0 and not _sits_out and _clock < POSE_RECOVERY:
 		sight = -0.28 * (smoothstep(0.02, 0.125, _clock) - smoothstep(0.13, 0.275, _clock))
 		blink = smoothstep(0.0, 0.055, _clock) - smoothstep(0.15, 0.245, _clock)
 		spread = _barrel.rebound(_clock)

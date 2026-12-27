@@ -33,6 +33,7 @@ func _run() -> void:
 func _lie_in_the_lane(hz: int, bearing: float) -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

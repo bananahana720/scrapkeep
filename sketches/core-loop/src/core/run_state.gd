@@ -27,6 +27,10 @@ const ESCAPE_LOW_HULL := 0.25
 const ESCAPE_WINDOW_SECONDS := 2.0
 const HEFT_PER_MASS := 1.0 / 450.0
 const HEFT_PER_PART := 0.2
+# How much of a piece of loose scrap stays on the ball as weight. The Wardens make the ball heavy (lift_weight). Up to
+# LIGHT_HEFT every piece counts whole: a lighter ball is thrown back by a machine that runs at it.
+const LOOSE_WEIGHT := 0.35
+const LIGHT_HEFT := 2.0
 const HEFT_CLASS_AT := [1.0, 1.5, 2.2, 3.2, 4.6]
 const CORE_TIER_CAP := 2
 const FREED_KEY := "freed"
@@ -158,10 +162,6 @@ var _snapshot := {}
 var _heft_class := 1
 var _stage_starts := {}
 var _id_rng := RandomNumberGenerator.new()
-
-
-static func roman(n: int) -> String:
-	return ["0", "I", "II", "III", "IV", "V", "VI"][clampi(n, 0, 6)]
 
 
 func _init(events_ref = null, session_seed = null) -> void:
@@ -355,13 +355,25 @@ func regen_needs_roll() -> bool:
 	return ChallengeDials.by_stage_or("pilot.regen_rolling_by_stage", stage, 0.0) > 0.0
 
 
-func add_scrap(amount: int, at: Vector3) -> void:
+# `weight` is the share of it that stays on the ball: 1.0 for what was the ball's own before.
+func add_scrap(amount: int, at: Vector3, weight := LOOSE_WEIGHT) -> void:
 	if amount <= 0 or not alive():
 		return
 	scrap += amount
-	mass += amount
+	var whole := clampf((LIGHT_HEFT - heft()) / HEFT_PER_MASS, 0.0, amount)
+	mass += whole + (amount - whole) * weight
 	metrics["fresh"] += amount
 	events.scrap_collected.emit(amount, at, scrap)
+	_publish_heft_class()
+
+
+## Makes the ball at least this heavy, in one step. A ball that is heavier stays as it is. Its roll does not change.
+func lift_weight(least_heft: float) -> void:
+	var missing := least_heft - heft()
+	if missing <= 0.0 or not is_finite(missing) or not alive():
+		return
+	mass += missing / HEFT_PER_MASS
+	events.weight_lifted.emit(heft())
 	_publish_heft_class()
 
 
@@ -411,15 +423,6 @@ func heft_class() -> int:
 			break
 		held -= 1
 	return maxi(held, raw)
-
-
-func heft_progress() -> float:
-	var c := heft_class()
-	if c >= HEFT_CLASS_AT.size():
-		return 1.0
-	var low: float = HEFT_CLASS_AT[c - 1]
-	var high: float = HEFT_CLASS_AT[c]
-	return clampf((heft() - low) / (high - low), 0.0, 1.0)
 
 
 func remove_part(part_id: String) -> bool:
@@ -527,6 +530,15 @@ func companion_whole() -> Dictionary:
 	return Companion.reseat(companion, core_seat)
 
 
+# As it is without a core on board; one that rides along takes its seat out of it.
+func fit_companion(sockets: Array) -> void:
+	companion["sockets"] = sockets.duplicate()
+	if carried_core > 0:
+		var out: Array = Companion.unseat(companion)
+		companion = out[0]
+		core_seat = out[1]
+
+
 func end_ride() -> void:
 	companion = companion_whole()
 	core_seat = ""
@@ -576,16 +588,6 @@ func spend_scrap(amount: int) -> bool:
 		return false
 	scrap -= amount
 	return true
-
-
-func weigh_out(amount: int) -> int:
-	if amount <= 0 or not alive():
-		return 0
-	var taken := int(minf(float(amount), mass))
-	mass = maxf(0.0, mass - taken)
-	scrap -= mini(taken, scrap)
-	_publish_heft_class()
-	return taken
 
 
 func add_part(part_id: String, source: String) -> void:

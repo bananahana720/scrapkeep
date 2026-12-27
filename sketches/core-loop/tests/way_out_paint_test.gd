@@ -1,3 +1,5 @@
+# PLANT --plant-corner-heights -> [the chevron lies on one surface]
+# PLANT --plant-park-heights -> [a mark on a deck over a shaft: the chevron lies on the deck]
 extends SceneTree
 
 # W1-05 (PF-16, the telegraph half): a warning showed where the hit lands and not where to go. While
@@ -9,6 +11,7 @@ extends SceneTree
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -26,6 +29,7 @@ class _Bus:
 func _initialize() -> void:
 	_reach()
 	_strokes()
+	_surfaces()
 	_watched.call_deferred()
 
 
@@ -105,8 +109,107 @@ func _strokes() -> void:
 	paint.free()
 
 
+# Keeps the corners it paints, four to a stroke. Planted, every corner takes its own height, as it was.
+class _Seen extends WayOutPaint:
+	var corners_seen := PackedVector3Array()
+	var cornered := OS.get_cmdline_user_args().has("--plant-corner-heights")
+
+	func _tri(corners: Array[Vector3], heights: Array[float], color: Color, origin: Vector2) -> void:
+		for i in corners.size():
+			if cornered:
+				heights[i] = _height(corners[i]) + LIFT_M
+			corners_seen.append(Vector3(corners[i].x, heights[i], corners[i].z))
+		super(corners, heights, color, origin)
+
+
+# Whole on one surface over ledges, on a slope and beside a step, and never gone.
+func _surfaces() -> void:
+	var grounds := {
+		"level": [0.0, func(_x: float, _z: float) -> float: return 0.0],
+		"a 43 % slope": [0.43, func(x: float, z: float) -> float: return 0.43 * (x * 0.6 + z * 0.8)],
+		"a step beside one arm": [0.0, func(x: float, _z: float) -> float: return 1.0 if x > 0.3 else 0.0],
+		"a slope down to a ledge": [0.3, func(x: float, _z: float) -> float: return -0.3 * x - (1.0 if x > 4.0 else 0.0)],
+	}
+	for drop: float in [1.0, 3.0]:
+		grounds["a ledge down %d m" % drop] = [0.0, func(_x: float, z: float) -> float: return -drop if z > 4.0 else 0.0]
+		grounds["a ledge down %d m, slanted" % drop] = [0.0, func(x: float, z: float) -> float: return -drop if x + z > 5.6 else 0.0]
+		grounds["a ledge up %d m" % drop] = [0.0, func(_x: float, z: float) -> float: return drop if z > 4.0 else 0.0]
+	for name: String in grounds:
+		var height: Callable = grounds[name][1]
+		var allowed := rad_to_deg(atan(grounds[name][0])) + 10.0
+		var steep := []
+		var gone := []
+		var near := []
+		var split := []
+		for way: Vector3 in [Vector3.BACK, Vector3(1.0, 0.0, 1.0).normalized(), Vector3.RIGHT]:
+			for i in range(0, 61):
+				var metres := i * 0.1
+				var paint := _Seen.new()
+				paint.setup(null, func() -> Vector3: return Vector3(0.0, height.call(0.0, 0.0) + 1.0, 0.0), height)
+				paint.paint({"dir": way, "metres": metres}, Vector3(0.0, height.call(0.0, 0.0) + 1.0, 0.0))
+				if not paint.visible or paint.mesh.get_surface_count() == 0:
+					gone.append(metres)
+					paint.free()
+					continue
+				var points := paint.corners_seen
+				for k in range(0, points.size(), 4):
+					for side in 4:
+						var edge := points[k + (side + 1) % 4] - points[k + side]
+						var lean := rad_to_deg(atan2(absf(edge.y), Vector2(edge.x, edge.z).length()))
+						if lean > allowed:
+							steep.append([way, metres, roundi(lean)])
+				# Every corner lies near the ground, wherever no step runs along beside the way.
+				if name != "a step beside one arm" and not (name.contains("slanted") and way == Vector3.RIGHT):
+					for p in points:
+						if absf(p.y - height.call(p.x, p.z)) > 0.7:
+							split.append([way, metres, p])
+							break
+				for p in points:
+					if Vector2(p.x, p.z).length() < 1.2:
+						near.append([way, metres])
+				paint.free()
+		_t.check("%s: the chevron lies on one surface" % name, steep.is_empty(), "%d edges, first %s" % [steep.size(), steep.slice(0, 3)])
+		_t.check("%s: it always stands, clear of the ball" % name, gone.is_empty() and near.is_empty(), "%s, %s" % [gone.slice(0, 3), near.slice(0, 3)])
+		_t.check("%s: and on the ground there" % name, split.is_empty(), "%d, first %s" % [split.size(), split.slice(0, 3)])
+
+
+class _Shaft:
+	func height(_x: float, _z: float) -> float:
+		return -20.0
+
+
+# A deck that only the mark's own ground knows, like the Hoist Warden's over his shaft.
+class _Deck extends _Shaft:
+	func height(x: float, z: float) -> float:
+		return 0.0 if Vector2(x, z).length() <= 13.0 else super(x, z)
+
+
+func _on_a_deck() -> void:
+	var at := Vector3(1.0, 1.0, 0.0)
+	var watch := NearMiss.new()
+	watch.setup(_Bus.new(), func() -> Vector3: return at)
+	root.add_child(watch)
+	var mark := Telegraph.ring(root, _Deck.new(), Threat.Type.INSTANT, Vector3.ZERO, 5.0)
+	watch.step(1.0 / 60.0)
+	var escape := watch.escape().duplicate()
+	if OS.get_cmdline_user_args().has("--plant-park-heights"):
+		escape.erase("terrain")
+	var paint := _Seen.new()
+	paint.setup(watch, func() -> Vector3: return at, _Shaft.new().height)
+	paint.paint(escape, at)
+	var low := 0
+	for p in paint.corners_seen:
+		if absf(p.y) > 0.5:
+			low += 1
+	_t.check("a mark on a deck over a shaft: the chevron lies on the deck", paint.visible and paint.corners_seen.size() > 0 and low == 0, "%d of %d corners off it, way %s" % [low, paint.corners_seen.size(), escape])
+	paint.free()
+	mark.free()
+	watch.free()
+
+
 # The dodge watch reads threats in the tree, which takes them only once _initialize returns.
 func _watched() -> void:
+	_on_a_deck()
 	var at := [Vector3(1.0, 0.0, -20.0)]
 	var bus := _Bus.new()
 	var watch := NearMiss.new()

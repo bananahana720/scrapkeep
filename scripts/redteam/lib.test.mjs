@@ -20,6 +20,7 @@ import {
   logErrors,
   overdueFindings,
   parseFindings,
+  parsePlaceholderGateResult,
   pileUps,
   planWave,
   readBotJob,
@@ -569,5 +570,56 @@ test("the play findings list: every row has an owner and a date, and a late row 
       (problem) => problem.line,
     ),
     [2],
+  );
+});
+
+test("parsePlaceholderGateResult counts clean and finding-bearing placeholder-gate runs", () => {
+  assert.deepEqual(parsePlaceholderGateResult({ status: 0, stdout: "[]\n", stderr: "" }), {
+    total: 0,
+    byKind: {},
+  });
+  assert.deepEqual(
+    parsePlaceholderGateResult({
+      status: 1,
+      stdout: JSON.stringify([{ kind: "text", count: 2 }, { kind: "icon" }, { kind: "text" }]),
+      stderr: "",
+    }),
+    { total: 4, byKind: { text: 3, icon: 1 } },
+  );
+});
+
+test("parsePlaceholderGateResult fails loudly on subprocess errors, non-zero exit, or invalid JSON", () => {
+  assert.throws(
+    () => parsePlaceholderGateResult({ error: new Error("ENOENT"), status: null, stdout: "" }),
+    /spawn failed: ENOENT/,
+  );
+  assert.throws(
+    () => parsePlaceholderGateResult({ signal: "SIGKILL", status: null, stdout: "[]" }),
+    /killed by signal SIGKILL/,
+  );
+  assert.throws(
+    () => parsePlaceholderGateResult({ status: 1, stdout: "", stderr: "SyntaxError: boom" }),
+    /exited 1 with invalid JSON.*SyntaxError: boom/,
+  );
+  assert.throws(
+    () => parsePlaceholderGateResult({ status: 0, stdout: "not json", stderr: "" }),
+    /exited 0 with invalid JSON/,
+  );
+  assert.throws(
+    () => parsePlaceholderGateResult({ status: 0, stdout: "{}", stderr: "" }),
+    /non-array JSON/,
+  );
+  assert.throws(
+    () => parsePlaceholderGateResult({ status: 1, stdout: "[]", stderr: "unexpected error" }),
+    /failed with exit 1: unexpected error/,
+  );
+  assert.throws(
+    () =>
+      parsePlaceholderGateResult({
+        status: 2,
+        stdout: '[{"kind":"text"}]',
+        stderr: "bad flag",
+      }),
+    /failed with exit 2: bad flag/,
   );
 });

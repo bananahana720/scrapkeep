@@ -16,6 +16,8 @@ const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "
 var tree: SceneTree
 var path := ""
 var table: String = Game.LAUNCH_TABLE
+# A test may play a game of its own kind.
+var game_script: GDScript = Game
 var game
 # A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
 var _profile := PackedByteArray()
@@ -31,7 +33,7 @@ func _init(scene_tree: SceneTree, folder: String) -> void:
 
 
 func boot():
-	game = Game.new()
+	game = game_script.new()
 	game.test_mode = true
 	game.run_store_path = path
 	game.table = table
@@ -57,6 +59,13 @@ func start(stage := 1, pilot := 1, draw: Variant = null) -> void:
 	await built()
 
 
+# A new run of a player who has won nothing yet, in place of the one that stands.
+func anew(stage := 1) -> void:
+	close()
+	_profile = PackedByteArray()
+	await start(stage)
+
+
 func built() -> void:
 	for owner in [game.world.activities, game.world.rescue, game.world.interact]:
 		owner.finish_build()
@@ -80,6 +89,105 @@ func again() -> bool:
 	boot()
 	await frames(2)
 	return game.flow.resume_run()
+
+
+# What quitting now would leave on the disk. The disk itself stays as it is.
+func files_after_quit() -> Dictionary:
+	var before := _files()
+	game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	# What these two do as they leave the tree.
+	game.progress.flush_pending_io()
+	game.ctx.run_log.abandon_open_run()
+	var after := _files()
+	_put_files(before)
+	return after
+
+
+# What a crash at this moment would leave, and what closing the window would. The disk stays as it is, the profile too.
+func ends_here() -> Dictionary:
+	var crash := _files()
+	var window := files_after_quit()
+	for at in crash:
+		put_file(at, crash[at])
+	return {"crash": crash, "window": window}
+
+
+# The same for two endings that a later Continue cannot tell apart.
+static func told_apart(files: Dictionary) -> String:
+	var out := {}
+	for at in files:
+		var doc: Dictionary = JSON.parse_string(files[at].get_string_from_utf8())
+		doc.erase("seal")
+		doc.erase("generation")
+		out[at.get_file()] = doc
+	return JSON.stringify(out, "", true, true)
+
+
+func _files() -> Dictionary:
+	var out := {}
+	for at in [path, path + ".park", game.storage_dir.path_join(PROFILE)]:
+		if FileAccess.file_exists(at):
+			out[at] = FileAccess.get_file_as_bytes(at)
+	return out
+
+
+func _put_files(files: Dictionary) -> void:
+	for at in [path, path + ".park"]:
+		if files.has(at):
+			put_file(at, files[at])
+		elif FileAccess.file_exists(at):
+			DirAccess.remove_absolute(at)
+
+
+# Continues in a new game over the files that a quit left.
+func again_from(files: Dictionary) -> bool:
+	lay(files)
+	boot()
+	await frames(2)
+	return game.flow.resume_run()
+
+
+# Closes the game and puts these files in the place of its own.
+func lay(files: Dictionary) -> void:
+	var profile_at: String = game.storage_dir.path_join(PROFILE)
+	close()
+	_put_files(files)
+	_profile = files.get(profile_at, PackedByteArray())
+
+
+# Everything a save says of this moment, and where the ball stands. The profile is written too, with the totals of
+# this run booked: a game does that at its own time, the same in the end whether the run was closed in between or not.
+func saved_now() -> Dictionary:
+	game.flow.keep_now()
+	game.codex.settle_run_log("", game.run.tallies())
+	game.ctx.profile.save()
+	var at: Vector3 = game.player.shown_position()
+	var out := {"state": game.flow.state_name(), "ball": [at.x, at.y, at.z], "yaw": game.camera.yaw}
+	for file in _files():
+		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+		doc.erase("seal")
+		# How often the file was written.
+		doc.erase("generation")
+		out[String(file).get_file()] = doc
+	return out
+
+
+# Every field that is not the same in both, by its path.
+static func fields_apart(a: Variant, b: Variant, at := "") -> PackedStringArray:
+	var out := PackedStringArray()
+	if a is Dictionary and b is Dictionary:
+		var keys: Array = a.keys()
+		for key in b:
+			if not a.has(key):
+				keys.append(key)
+		for key in keys:
+			out.append_array(fields_apart(a.get(key), b.get(key), "%s/%s" % [at, key]))
+	elif a is Array and b is Array and a.size() == b.size():
+		for i in a.size():
+			out.append_array(fields_apart(a[i], b[i], "%s/%d" % [at, i]))
+	elif JSON.stringify(a) != JSON.stringify(b):
+		out.append("%s: %s and %s" % [at, a, b])
+	return out
 
 
 # Faults a test must notice, asked for on the command line: the file is lost, or a part of it is.
@@ -110,6 +218,18 @@ func again_at_once() -> bool:
 		return false
 	game.flow.keep_now()
 	return await again()
+
+
+# The orderly ways out, up to the moment before the game goes.
+func leave(way: String) -> void:
+	match way:
+		"window":
+			game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		"pause":
+			game.get_node("PauseMenu").open()
+			tree.paused = false
+		"title":
+			game.flow.show_title()
 
 
 func close() -> void:

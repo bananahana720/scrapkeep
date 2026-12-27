@@ -126,6 +126,6 @@ func run(t) -> void:
 
 func _purity(t, path: String) -> void:
 	var source := FileAccess.get_file_as_string(path)
-	var forbidden := RegEx.create_from_string("\bNode\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)")
+	var forbidden := RegEx.create_from_string("\\bextends\\s+Node\\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)")
 	var hit := forbidden.search(source)
 	t.check("%s references no node, profile or stat module" % path.get_file(), hit == null and source != "", "found %s" % [hit.get_string() if hit != null else "empty file"])

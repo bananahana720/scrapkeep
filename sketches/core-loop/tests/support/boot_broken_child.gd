@@ -10,6 +10,7 @@ extends SceneTree
 # the repository), in a folder named for this process because user:// is shared by every worktree.
 # The process leaves with the boot's own exit code; 3 means the boot never answered.
 
+const T := preload("res://tests/support/t.gd")
 const BOOT_SCENE := "res://src/boot/boot.tscn"
 const FRAMES_MAX := 2000
 
@@ -38,7 +39,7 @@ func _finalize() -> void:
 
 
 func _run() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := T.own_words()
 	var mode: String = args[0] if not args.is_empty() else "sync"
 	var boot = load(BOOT_SCENE).instantiate()
 	boot.game_scene = "res://no_such_game.tscn" if mode == "missing" else _broken_scene()

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   COLUMNS,
   LEDGER,
@@ -140,4 +142,14 @@ test("results are read from the smoke receipt by test name, and a red test marks
     [lines[1].held, lines[1].red, lines[1].quarantined],
     ["held", [], ["c_test.gd"]],
   );
+});
+
+test("ui-audit --json outputs pure valid JSON without plain-text summary trailer", () => {
+  const script = fileURLToPath(new URL("./ui-audit.mjs", import.meta.url));
+  const res = spawnSync(process.execPath, [script, "--json"], { encoding: "utf8" });
+  assert.equal(res.status, 0, res.stderr + res.stdout);
+  const parsed = JSON.parse(res.stdout);
+  assert.ok(Array.isArray(parsed.principles) && parsed.principles.length > 0);
+  assert.deepEqual(parsed.errors, []);
+  assert.doesNotMatch(res.stdout, /ui-audit:\s+(PASS|FAIL)/);
 });

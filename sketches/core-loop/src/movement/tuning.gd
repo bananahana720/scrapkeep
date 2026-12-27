@@ -2,6 +2,7 @@ extends RefCounted
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 
 const SPECS := [
 	{"key": "drive_accel", "label": "Drive accel", "min": 5.0, "max": 90.0, "step": 1.0, "value": 34.0},
@@ -78,32 +79,10 @@ const DISCOVERY_KEY := "discovery"
 const TELEGRAPH_KEY := "telegraph"
 const BALL_LOOK_KEY := "ball_look"
 
-const BRAKE_RESISTANCE := 4.0
-const BRAKE_TURN_BOOST := 2.2
-# From cruise up to this many times cruise, a hand on W+D gets its turn back.
-const STEER_FULL_AT := 1.3
-# How hard W+D then pushes across, against its plain share of the push (0.71 of D alone).
-const STEER_GAIN := 1.1
 # The share of the stick from which it counts as holding W, and as holding A or D beside it.
 const STEER_KEY := 0.25
-# How fast the turn follows a sprint's higher cruise, per second: a sprint's 0.25 takes half a second.
-const STEER_FOLLOW := 0.5
-const BOOST_IMPULSE := 11.0
-const BOOST_COOLDOWN := 1.1
 const BOOST_COOLDOWN_FLOOR := 0.15
-const COYOTE_TIME := 0.10
-const JUMP_BUFFER := 0.14
-const BOOST_BUFFER := JUMP_BUFFER
-const ACTION_BUFFER_S := 0.12
-# A hook thrown at nothing is out and home again in this time. While its key stays down it takes what comes into
-# reach on its way. Let go sooner than a tap lasts, it was meant as an empty throw.
-const EMPTY_THROW_S := 0.6
-const HOOK_TAP_S := 0.1
-const SLAM_BUFFER_S := 0.10
 const MAX_SLOPE_DOT := 0.45
-const STICK_ACCEL := 22.0
-const STICK_SPEED := 18.0
-const QUAD_DRAG := 0.0045
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
 const SKIN := 0.12
@@ -321,7 +300,7 @@ func harpoon_rewind() -> float:
 
 
 func boost_cooldown() -> float:
-	return maxf(BOOST_COOLDOWN * boost_cooldown_scale, BOOST_COOLDOWN_FLOOR)
+	return maxf(float(FeelTuning.live().boost_cooldown) * boost_cooldown_scale, BOOST_COOLDOWN_FLOOR)
 
 
 func set_value(key: String, value: float) -> void:

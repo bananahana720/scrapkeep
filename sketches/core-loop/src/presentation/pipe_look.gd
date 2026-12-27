@@ -18,6 +18,7 @@ const ChimneySmoke := preload("res://src/presentation/chimney_smoke.gd")
 const BoilerHouse := preload("res://src/presentation/boiler_house.gd")
 const TurbineRunner := preload("res://src/presentation/turbine_runner.gd")
 const StandingWall := preload("res://src/presentation/standing_wall.gd")
+const SinkDust := preload("res://src/presentation/sink_dust.gd")
 const OpenShell := preload("res://src/presentation/open_shell.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
@@ -81,6 +82,9 @@ const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
 const LITTER := 70
+## A row that gives way goes this far down, in this time.
+const SINKS_M := 20.0
+const SINKS_S := 0.6
 ## The mouth of an outlet: how thick its flange is, how far apart its bolts sit, how deep in its bars stand.
 const LIP_M := 0.42
 const BOLT_M := 0.75
@@ -183,11 +187,14 @@ static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 			out.parts.append(pipes)
 			jobs.append(BoilerHouse.plumb.bind(pipes, boilers, rows.filter(func(row: Dictionary) -> bool: return row.get("chimney", false)),
 				hall.end.y + WALL_IN_M, HALL_DAYLIGHT, pipes._dice))
-	# The stand-in renderer of a game without a screen loses meshes when two threads make them at once.
-	var workers := 1 if AppShell.headless() else maxi(1, OS.get_processor_count() / 2) if ahead else -1
-	out.start(jobs, workers, not ahead)
-	if ahead and AppShell.headless():
-		out.finish()
+	# The stand-in renderer of a game without a screen loses meshes, or stops the game, when two threads use them at
+	# once. One worker is a second thread: the main thread takes the old park's meshes away beside it.
+	if AppShell.headless():
+		for job in jobs:
+			job.call()
+		return out
+	@warning_ignore("integer_division")
+	out.start(jobs, maxi(1, OS.get_processor_count() / 2) if ahead else -1, not ahead)
 	return out
 
 
@@ -260,8 +267,11 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	for row: Dictionary in rows:
 		if StandingWall.stands(row) and whole.has_node(String(row["id"])):
 			var wall := StandingWall.new()
-			whole.add_child(wall)
+			whole.get_node(String(row["id"])).add_child(wall)
 			wall.watch(works, row, whole.get_node(String(row["id"])), ground)
+			var dust := SinkDust.new()
+			whole.add_child(dust)
+			dust.wait(works, row, ground)
 		elif row.get("kind", "") == "channel" and whole.has_node(String(row["id"])):
 			var shell := OpenShell.new()
 			whole.add_child(shell)
@@ -271,7 +281,27 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	var sound := WorksSound.new()
 	whole.add_child(sound)
 	sound.follow(works, rows)
+	works.sank.connect(_sinks.bind(whole, rows))
+	for row: Dictionary in rows:
+		if row.get("kind", "") == "channel" and not works.stands(String(row["id"])):
+			_sinks(String(row["id"]), false, whole, rows)
 	return whole
+
+
+## It drops into the ground like a sluice that is let go, the most of it at once: what is solid is gone already, and a
+## ball may be a few metres away.
+static func _sinks(id: String, seen: bool, whole: Node3D, rows: Array) -> void:
+	var part := whole.get_node_or_null(id) as Node3D
+	if part == null:
+		return
+	if not seen:
+		part.queue_free()
+		return
+	var path := PipeSweep.frames(rows.filter(func(row: Dictionary) -> bool: return row["id"] == id)[0])
+	WorksSound.one_shot("works_door_burst", whole, path[path.size() / 2].at)
+	var down := part.create_tween()
+	down.tween_property(part, "position:y", part.position.y - SINKS_M, SINKS_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	down.tween_callback(part.queue_free)
 
 
 ## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
@@ -502,11 +532,32 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 			skin = Iron.new(_dice)
 			iron = Iron.new(_dice)
 	bed.show(self, 0.0, Iron.concrete())
+	if row.has("hem_to"):
+		var run_out := Iron.new(_dice)
+		_hem(run_out, PipeSweep.hem(path, float(row["hem_to"])))
+		run_out.show(self)
 	if row.get("stilts", false):
 		for bent in PipeSweep.bents(path, ground):
 			var legs := Iron.new(_dice)
 			_bent(legs, bent)
 			legs.show(self, IRON_RANGE_M)
+
+
+## The run-out beside a low floor, as the ball rolls on it: two triangles to a step.
+func _hem(iron: Iron, tris: Array) -> void:
+	var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON)
+	for k in range(0, tris.size(), 2):
+		var corners := [tris[k][0], tris[k][1], tris[k][2], tris[k + 1][2]]
+		var out: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0])
+		if out.length_squared() < 0.0001:
+			out = (corners[3] - corners[0]).cross(corners[2] - corners[0])
+		out = out.normalized() * signf(out.y)
+		var along: Vector3 = Vector3.FORWARD.slide(out).normalized()
+		var across := out.cross(along)
+		var ring := corners.map(func(p: Vector3) -> int:
+			var rel: Vector3 = p - corners[0]
+			return iron.point(p, out, along, across, Vector2(rel.dot(along), rel.dot(across)), Vector2(PipeSweep.STEP_M, PipeSweep.STEP_M), tone))
+		iron.quad(ring[0], ring[1], ring[2], ring[3])
 
 
 ## A channel that starts in a doorway starts behind the wall.
@@ -1108,6 +1159,7 @@ func shatter(id: String, carried: Vector3) -> void:
 	if not _skylights.has(id):
 		return
 	var path: Array[PipeSweep.Frame] = _skylights[id]
+	@warning_ignore("integer_division")
 	WorksSound.one_shot("works_glass_burst", self, path[path.size() / 2].at)
 	for i in SHARDS:
 		var f := path[_dice.randi_range(0, path.size() - 1)]

@@ -7,6 +7,8 @@ const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const WAKE_M := 108.0
 const NOTICE_M := 17.0
+# So long after the landing nobody comes. Longer, and the ball crosses the whole first deck and its throw alone.
+const SETTLE_S := 4.0
 
 class Station:
 	var home: Dictionary
@@ -50,7 +52,7 @@ func stop(id: String) -> void:
 
 
 func quiet() -> bool:
-	return _time < 10.0 or _world.launch.flying()
+	return _time < SETTLE_S or _world.launch.flying()
 
 
 func step(delta: float) -> void:

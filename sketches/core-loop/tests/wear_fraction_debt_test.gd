@@ -2,6 +2,7 @@ extends SceneTree
 
 const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("wear_fraction_debt_test")
@@ -19,7 +20,8 @@ func _initialize() -> void:
 	run.wear_on = true
 	run.grant_start_mass(100.0)
 	run.mitigation = 0.005
-	run.damage(10.0, "probe")
+	# The armour takes its share of a hit: enough of one for that share to cost all but half a unit.
+	run.damage(10.0 / DamageRule.ARMOUR_SHARE, "probe")
 	_check(is_equal_approx(run.mass, 0.5), "a mitigated hit leaves mass 0.5, got %s" % run.mass)
 	for i in 3600:
 		run.wear_step(1.0 / 60.0, 14.0, 14.0, true)

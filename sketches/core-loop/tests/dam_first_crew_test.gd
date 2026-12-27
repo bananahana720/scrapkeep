@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=560s
 
 # The first machines to hit in the Dam: three at the headworks, in the line a ball rolls from the start with the forward
 # key alone, and three on the canal's west bank, for a ball that leaves the headworks to the right.
@@ -7,7 +8,6 @@ extends SceneTree
 # (b) the first is met 3 to 6 s after the run-up begins, and none of them strikes before.
 # (c) with no hook at all, at 90 Hz, at least one bursts and the ball rolls on.
 # Planted, for each crew: BESIDE_M beside the line the hook has nobody to go through.
-# smoke: solo timeout=560s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -31,6 +31,7 @@ const ROLLS_ON_MPS := 10.0
 var t := T.new("dam_first_crew_test")
 var _game
 var _crew: Node
+var _built: Array[Node] = []
 
 
 func _initialize() -> void:
@@ -59,11 +60,15 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = usual
 	StageLocks.active = true
 	_game.free()
+	for crew in _built:
+		if is_instance_valid(crew):
+			crew.free()
 	quit(t.verdict())
 
 
 func _meet(row: Dictionary) -> void:
 	_crew = root.find_child("Crew_" + String(row.id), true, false)
+	_built.append(_crew)
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		for throw_m: float in THROWS_M:
@@ -89,7 +94,11 @@ func _roll(row: Dictionary, throw_m: float, aimed_as := {}) -> Dictionary:
 	for machine in _crew.machines():
 		if machine.body() != null:
 			machine.body().queue_free()
-	_crew.free()
+	# The world goes on reading the crew it built, so that one is only set aside.
+	if _built.has(_crew):
+		host.remove_child(_crew)
+	else:
+		_crew.free()
 	# Each roll is a new visit: nobody has been beaten yet.
 	_game.ctx.given.begin()
 	_crew = WorkCrew.new()

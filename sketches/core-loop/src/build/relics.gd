@@ -55,7 +55,7 @@ const ROWS := {
 		"pilots": ["remembered_cannon"], "slot": AbilityState.WEAPON, "swap": "cannon_lane_walk", "world": 1},
 	"rush_wake": {"maker": "waking", "name": "Rush Wake", "text": "Rush landings leave a lane behind",
 		"pilots": ["remembered_cannon"], "slot": AbilityState.SMASH, "swap": "cannon_rush_wake", "world": 1},
-	"spare_cell": {"maker": "moss", "name": "Spare Cell", "text": "Bank a second discharge",
+	"spare_cell": {"maker": "moss", "name": "Twin Cell", "text": "Bank a second discharge",
 		"pilots": ["pylon_engineer"], "slot": AbilityState.SPECIAL, "charges": 1, "world": 2},
 	"pit_coil": {"maker": "waking", "name": "Pit Coil", "text": "Bank Shot refills 30% sooner",
 		"pilots": ["pylon_engineer"], "class_id": "pylon_engineer", "stack_rule": "capped", "slot": AbilityState.LINE, "cooldown": 0.7, "world": 2},
@@ -170,12 +170,6 @@ static func alt_ids(world := 0) -> Array:
 	if world == 0:
 		return ALT_ROWS.keys()
 	return ALT_ROWS.keys().filter(func(id): return int(ALT_ROWS[id]["world"]) == world)
-
-
-static func world_swap_ids(world := 0) -> Array:
-	if world == 0:
-		return WORLD_SWAPS.keys()
-	return WORLD_SWAPS.keys().filter(func(id): return int(WORLD_SWAPS[id]["world"]) == world)
 
 
 static func all_rows() -> Dictionary:

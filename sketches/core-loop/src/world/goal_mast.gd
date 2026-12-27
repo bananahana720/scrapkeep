@@ -16,6 +16,9 @@ const LANTERN_M := 2.0
 # How far beside the place it stands, so that it is never in the way of what happens there.
 const BESIDE_M := 13.0
 const TRIES := 12
+# On a gate its pole stands on the arch's post, this far beside the middle, and begins at the post's top.
+const GATE_BESIDE_M := 4.25
+const ARCH_TOP_M := 6.9
 # A place that drifts less than this keeps its mast.
 const MOVED_M := 40.0
 # Lamp on, lamp half shut: a beat nothing else in the park has.
@@ -39,6 +42,7 @@ const LIGHT := Color("ff9a2e")
 
 var _at := Vector3.INF
 var _mast_parts: Array[Node3D] = []
+var _arch_parts: Array[Node3D] = []
 var _lantern: Node3D
 var _flare: MeshInstance3D
 var _glass: StandardMaterial3D
@@ -64,8 +68,7 @@ func hang_from(place: Dictionary) -> void:
 	visible = true
 	_seen = false
 	_look = 0.0
-	for part in _mast_parts:
-		part.visible = false
+	_show_pole([])
 	scale = Vector3.ONE * HUNG_SCALE
 	var out: Vector3 = place.out
 	rotation.y = atan2(-out.z, out.x)
@@ -80,13 +83,32 @@ func stand_at(at: Vector3, from: Vector3, ground: Callable) -> void:
 	visible = true
 	_seen = false
 	_look = 0.0
-	for part in _mast_parts:
-		part.visible = true
+	_show_pole(_mast_parts)
 	scale = Vector3.ONE
 	global_position = beside(at, from, ground)
 	# The arm stands across the way there, so that whoever comes sees the lamp hang from it.
 	var to := at - from
 	rotation.y = atan2(-to.z, to.x) + PI * 0.5
+
+
+# Bolt it onto a gate: the pole stands on top of the arch's post, above every rolling ball, and the arm
+# reaches back so that the lantern hangs over the arch.
+func stand_over(at: Vector3, facing: Vector3) -> void:
+	if visible and _at == at:
+		return
+	_at = at
+	visible = true
+	_seen = false
+	_look = 0.0
+	_show_pole(_arch_parts)
+	scale = Vector3.ONE
+	global_position = at + facing.cross(Vector3.UP).normalized() * GATE_BESIDE_M
+	rotation.y = atan2(global_position.z - at.z, at.x - global_position.x)
+
+
+func _show_pole(shown: Array[Node3D]) -> void:
+	for part in _mast_parts + _arch_parts:
+		part.visible = part in shown
 
 
 func leave() -> void:
@@ -153,8 +175,10 @@ func _process(delta: float) -> void:
 func _build() -> void:
 	var steel := PropMeshes.weathered_material(Color("2b3335"), 0.6, 0.3)
 	var enamel := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.6, 0.0)
-	_mast_parts = [_part("Mast", _mast(), steel), _part("Bands", _bands(), enamel)]
-	for part in _mast_parts:
+	var bands := _part("Bands", _bands(), enamel)
+	_mast_parts = [_part("Mast", _mast(), steel), bands]
+	_arch_parts = [_part("ArchPole", _arch_pole(), steel), bands]
+	for part: Node3D in [_mast_parts[0], _arch_parts[0], bands]:
 		add_child(part)
 	add_child(_part("Arm", _arm(), steel))
 	_lantern = Node3D.new()
@@ -201,6 +225,13 @@ static func _mast() -> ArrayMesh:
 		PropMeshes.bevel_cyl(st, Vector3(0.0, TALL_M * 0.5, 0.0), 0.3, 0.19, TALL_M, 10)
 		for i in 16:
 			PropMeshes.bevel_box(st, Vector3(0.0, 3.0 + i * 1.3, 0.0), Vector3(0.1, 0.1, 1.1), 0.02))
+
+
+static func _arch_pole() -> ArrayMesh:
+	return _made("arch_pole", func(st: SurfaceTool):
+		PropMeshes.bevel_box(st, Vector3(0.0, ARCH_TOP_M + 0.35, 0.0), Vector3(1.1, 0.7, 1.1), 0.08)
+		var tall := TALL_M - ARCH_TOP_M
+		PropMeshes.bevel_cyl(st, Vector3(0.0, ARCH_TOP_M + tall * 0.5, 0.0), 0.26, 0.19, tall, 10))
 
 
 static func _arm() -> ArrayMesh:

@@ -192,8 +192,11 @@ func _move_body(delta: float, desired: Vector3) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	super(delta, tick_dt)
-	if towing() and _eye != null:
-		_eye.panic(delta, _creature_motion())
+	if towing():
+		if machine != null:
+			machine.panic(delta, _creature_motion())
+		elif _eye != null:
+			_eye.panic(delta, _creature_motion())
 
 
 func _pull_along(delta: float) -> void:
@@ -245,7 +248,7 @@ func _fall(delta: float) -> void:
 	var fell := -_tow_v.y
 	var was_down := is_on_floor()
 	velocity = _tow_v
-	_slide_body()
+	_sweep()
 	_tow_v = velocity
 	if is_on_floor() and not was_down and fell > BOUNCE_FROM:
 		_tow_v.y = fell * BOUNCE

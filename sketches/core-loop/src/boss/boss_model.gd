@@ -138,12 +138,6 @@ static func _names(node_path: String, node_name: String) -> bool:
 	return node_path == node_name or node_path.ends_with("/" + node_name)
 
 
-static func strip_except(player: AnimationPlayer, node_name: String, keep: Array) -> void:
-	for clip in player.get_animation_list():
-		if not keep.has(String(clip)):
-			strip_tracks(player, node_name, [String(clip)])
-
-
 static func split_player(player: AnimationPlayer, clips: Array, node_names: Array) -> AnimationPlayer:
 	var side := AnimationPlayer.new()
 	side.name = "Side" + String(player.name)
@@ -199,7 +193,7 @@ const BLENDS := {
 
 
 # A clip that is cued for a longer window than it was made for plays slower, so its pose holds to the end.
-const PACES := {"charge_warn": 0.875}
+const PACES := {"charge_warn": 1.4 / 2.4}
 
 
 static func pace_for(clip: String) -> float:
@@ -320,8 +314,24 @@ static func clear_around(views: Array, eye: Vector3, near := 3.0, widest := 14.0
 		if inside and view.layers != 0:
 			view.set_meta("drawn_layers", view.layers)
 			view.layers = 0
-		elif not inside and view.layers == 0 and view.has_meta("drawn_layers"):
-			view.layers = view.get_meta("drawn_layers")
+		elif not inside:
+			_draw_again(view)
+
+
+# The rule ends here: whoever calls clear_around() calls this when it stops, or a part it took stays away for good.
+static func give_back(views: Array) -> void:
+	for view in views:
+		if is_instance_valid(view):
+			_draw_again(view)
+
+
+# Layers that somebody else has set since are theirs, and what was taken is given back once.
+static func _draw_again(view: MeshInstance3D) -> void:
+	if not view.has_meta("drawn_layers"):
+		return
+	if view.layers == 0:
+		view.layers = view.get_meta("drawn_layers")
+	view.remove_meta("drawn_layers")
 
 
 static func _thinned(look: Material, copies: Dictionary) -> Material:

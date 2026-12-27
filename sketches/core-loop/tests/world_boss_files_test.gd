@@ -1,3 +1,4 @@
+# PLANT --plant-same-job -> [mind's objective is a job of its own]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -21,6 +22,7 @@ var _game
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -49,6 +51,8 @@ func _run() -> void:
 		return
 	_t.check("the Waking and the Mind are distinct instances", waking != mind, "")
 	_t.check("neither is the scene's boss", waking != _game.boss and mind != _game.boss, "")
+	# In a fight neither falls back on the shared words of colossal_boss.gd, and no two say the same.
+	var jobs := [String(waking.objective_text()), String(mind.objective_text())]
 	for pair in [[waking, Worlds.BOSSES["waking"], "waking"], [mind, Worlds.BOSSES["mind"], "mind"]]:
 		var module = pair[0]
 		var row: Dictionary = pair[1]
@@ -59,9 +63,12 @@ func _run() -> void:
 		module.enter_arena(Vector3.ZERO)
 		await _frames(2)
 		var warden = module.warden
-		_t.eq("%s's plate name" % label, String(warden.get_meta("plate_name", "")) if is_instance_valid(warden) else "", String(row["name"]))
-		var objective: String = module.objective_text()
-		_t.check("%s's objective names it" % label, objective.contains(String(row["name"])), objective)
+		var objective: String = jobs[-1] if T.plant_active("--plant-same-job") and label == "mind" else module.objective_text()
+		# The Waking's plate says the job of its floor (waking.gd _name_job), the Mind's says who it is.
+		_t.eq("%s's plate name" % label, String(warden.get_meta("plate_name", "")) if is_instance_valid(warden) else "",
+			objective if label == "waking" else String(row["name"]))
+		_t.check("%s's objective is a job of its own" % label, objective != "" and objective not in jobs, objective)
+		jobs.append(objective)
 		_t.eq("%s's music id" % label, module.music_state().get("id", ""), String(row["music"]))
 		module.exit_arena()
 		await _frames(1)

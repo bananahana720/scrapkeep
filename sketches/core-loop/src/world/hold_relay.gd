@@ -22,6 +22,7 @@ var share := 1.0
 var stakes := 0
 var _relay_y := 0.0
 var _charging := false
+var kept := false
 
 
 func _init(site: Dictionary, relay_y: float) -> void:
@@ -31,9 +32,17 @@ func _init(site: Dictionary, relay_y: float) -> void:
 
 
 func begin() -> void:
-	held = 0.0
+	if not kept:
+		held = 0.0
+	kept = false
 	elapsed = 0.0
 	_charging = true
+
+
+# A bigger fight comes first. The charge it has stays for the next time, with the stake it was won under.
+func call_off() -> void:
+	_charging = false
+	kept = held > 0.0
 
 
 func charging() -> bool:
@@ -41,7 +50,7 @@ func charging() -> bool:
 
 
 func set_stakes(k: int) -> bool:
-	if _charging:
+	if _charging or kept:
 		return false
 	stakes = clampi(k, 0, Cards.RELAY_STAKE_MAX)
 	return true

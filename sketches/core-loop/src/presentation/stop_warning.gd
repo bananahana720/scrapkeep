@@ -4,6 +4,7 @@ extends Node3D
 # attackers' headlights on the rock the camera faces, an engine climbing from
 # where each one is, and the way out drawn as a bright path.
 
+const Indicator := preload("res://src/movement/indicator.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Reach := preload("res://src/combat/reach.gd")
@@ -30,6 +31,9 @@ const PATH_HALF := 0.42
 const PATH_LONG := 0.55
 const PATH_RUN_M_PER_S := 3.0
 const WORLD_MASK := 1
+# The boost key shows while a press would send the ball this close to the way out, and stays up to the wider angle.
+const BOOST_SHOWS := deg_to_rad(45.0)
+const BOOST_KEEPS := deg_to_rad(55.0)
 # A dark arrowhead with a bright one on it: how much bigger, and its colour.
 const ARROW_LAYERS := [[1.45, Color(Palette.CHARCOAL, 0.8)], [1.0, Color(Palette.SAND, 0.95)]]
 const ARROW_LIFT := 0.12
@@ -77,6 +81,11 @@ func setup(game_ref) -> void:
 	_path.name = "WayOut"
 	_path.mesh = _path_mesh
 	_path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_path.material_override = _way_paint()
+	add_child(_path)
+
+
+static func _way_paint() -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
@@ -84,8 +93,13 @@ func setup(game_ref) -> void:
 	paint.no_depth_test = true
 	paint.render_priority = 8
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_path.material_override = paint
-	add_child(_path)
+	return paint
+
+
+static func warm_view() -> MeshInstance3D:
+	var view := Indicator.warm_view()
+	view.material_override = _way_paint()
+	return view
 
 
 # A round spot of light: a soft glow at hardness 0, a hard disc near 1.
@@ -118,6 +132,7 @@ func _process(delta: float) -> void:
 	var hits: Array = LandingBook.incoming().filter(func(h: Dictionary) -> bool: return h.left <= h.warn) if live else []
 	if not live:
 		_armed = false
+		_offscreen.clear()
 	elif not hits.is_empty():
 		_armed = true
 	_sound(hits)
@@ -177,6 +192,14 @@ func _shine(hits: Array) -> void:
 				decal.visible = false
 
 
+# A pair on ground or a wall with this normal: side by side as the view has it. On a wall that runs along the view the
+# two lights stand one behind the other.
+static func lying_on(normal: Vector3, view: Basis) -> Basis:
+	var across := view.x.slide(normal)
+	across = (across if across.length() > 0.05 else view.z.slide(normal)).normalized()
+	return Basis(across, normal, across.cross(normal))
+
+
 func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool:
 	var view := get_viewport().get_visible_rect().size
 	var forward := -cam.global_basis.z
@@ -191,13 +214,10 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return false
-	var normal: Vector3 = hit["normal"]
-	var across := cam.global_basis.x - normal * cam.global_basis.x.dot(normal)
-	across = across.normalized() if across.length() > 0.05 else Vector3.RIGHT
+	var basis := lying_on(hit["normal"], cam.global_basis)
 	var size := lerpf(LIGHT_SMALL, LIGHT_BIG, near)
-	var basis := Basis(across, normal, across.cross(normal))
 	for i in 2:
-		var at: Vector3 = hit["position"] + across * (float(i) * 2.0 - 1.0) * (LIGHT_APART + size * 0.3)
+		var at: Vector3 = hit["position"] + basis.x * (float(i) * 2.0 - 1.0) * (LIGHT_APART + size * 0.3)
 		for layer in 2:
 			var decal: Decal = pair[i][layer]
 			var share := near if layer == 1 else 1.0 - near
@@ -213,6 +233,7 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 # boost's run through the gap on the ground.
 func _point_out() -> void:
 	_path_mesh.clear_surfaces()
+	var off := BOOST_KEEPS if urgent == "boost" else BOOST_SHOWS
 	urgent = ""
 	if not _armed or not LandingBook.stopped():
 		return
@@ -226,8 +247,13 @@ func _point_out() -> void:
 		urgent = "jump"
 		points = _launch_path(at, aim["dir"] * float(aim["speed"]))
 	elif LandingBook.exit_open():
-		urgent = "boost"
-		_draw_arrows(way_out(ground_path(at, LandingBook.exit_yaw())))
+		var press: Vector3 = player.boost_heading()
+		var out: Vector3 = game.combat.open_way()
+		if absf(angle_difference(atan2(out.x, out.z), atan2(press.x, press.z))) <= off:
+			urgent = "boost"
+		# In a warning the arrow on the floor (way_out_paint.gd) stands there already.
+		if game.combat.near_miss.escape().is_empty():
+			_draw_arrows(way_out(ground_path(at, LandingBook.exit_yaw())))
 		return
 	_draw_arrows(_facing_arrows(points))
 

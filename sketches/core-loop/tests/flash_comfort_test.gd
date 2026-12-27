@@ -60,7 +60,6 @@ const SITES := [
 	["ui/ability_bar.gd", "FlashGuard.info(clampf(_refusals.get(slot, 0.0) / SHAKE_TIME, 0.0, 1.0))"],
 	["ui/ability_bar.gd", "if reduced_motion or _refusals.get(slot, 0.0) <= 0.0:"],
 	["ui/aim_reticle.gd", "if reduced_motion or _shake_left <= 0.0:"],
-	["ui/heft_dial.gd", "FlashGuard.info(_flash / FLASH_SECONDS)"],
 	["game.gd", "AbilityBar.reduced_motion = on"],
 	["game.gd", "AimReticle.reduced_motion = on"],
 	["combat/gap_net.gd", "FlashGuard.rate(CRACKLE_RATE + CRACKLE_RATE_GAIN * t)"],
@@ -70,7 +69,6 @@ const SITES := [
 	["world/event_view.gd", "FlashGuard.spike(1.2, 1.2 + pulse * 2.0)"],
 	["world/radio_cache.gd", "_lamp.visible = FlashGuard.blink(fmod(_age, BLINK) < BLINK * 0.5)"],
 	["ui/moss_bubble.gd", "if reduced_motion:\n\t\tshake = Vector2.ZERO"],
-	["ui/moss_bubble.gd", "var wag := 0.0 if reduced_motion else"],
 	["ui/class_card.gd", "rotation = 0.0 if reduced_motion else sin(_shake * 70.0)"],
 	["presentation/pilot_antics.gd", "* 0.035 * growl * (0.0 if reduced_motion else 1.0)"],
 	["ui/class_preview.gd", "(0.0 if reduced_motion else 0.25 * sin(t * 40.0))"],
@@ -112,7 +110,8 @@ const SITES := [
 	["boss/boss_model.gd", "FlashGuard.emit(energy)"],
 	["presentation/hero_assets.gd", "FlashGuard.emit(lit * 2.0)"],
 	["combat/crew_fitter.gd", "FlashGuard.emit(energy)"],
-	["combat/elite_affixes.gd", "FlashGuard.spike(energy * 0.65, peak)"],
+	["combat/enemy.gd", "half_height / body_size, FlashGuard.on, _EliteAffixes.mount_y_for("],
+	["combat/elite_affixes.gd", "_spike(0.7, rank_energy(t) * 0.8, flash_guarded)"],
 ]
 
 # Scripts whose static `reduced_motion` Game.set_reduced_motion must reach (check 12b).
@@ -135,6 +134,7 @@ var _game
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()

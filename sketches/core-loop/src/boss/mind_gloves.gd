@@ -35,6 +35,11 @@ const SHUT_SCALE := 1.25
 const SHUT_SECONDS := 0.5
 const ARROW_R := 7.0
 const ARROW_BOB := 0.7
+# The cream of a boss's open part (core_discharge.gd), so one colour says "this way, now". The glow stays low enough not
+# to burn out to white, and the dark edge parts the arrow from light floor.
+const ARROW_COLOR := Color("edd096")
+const ARROW_GLOW := 0.5
+const ARROW_EDGE := 0.17
 const OFFER_UP := 2.2
 const OFFER_SETTLE := 5.0
 const OFFER_FOLLOWS := 1.4
@@ -58,6 +63,8 @@ const SLAP_FALLS_AT := 0.86
 const SLAP_TIP := 3.5
 const SLAP_STAYS := 0.35
 const SLAP_SETTLE := 9.0
+# An arrow this near a strike's edge points through it.
+const ARROW_CLEAR := 1.2
 
 signal landed(at)
 
@@ -99,22 +106,24 @@ func _init() -> void:
 		add_child(hand)
 		_hands.append(hand)
 		_near.append_array(hand.find_children("*", "MeshInstance3D", true, false))
-	var lit := Palette.solid(Palette.ANCIENT, 1.4, false)
-	lit.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var lit := Palette.solid(ARROW_COLOR, ARROW_GLOW, false)
+	var edge := Palette.solid(Palette.CHARCOAL, 0.0, false)
+	for look: BaseMaterial3D in [lit, edge]:
+		look.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_from_above = Node3D.new()
 	for turn in 2:
-		var down := _arrow(lit)
+		var down := _arrow(lit, edge)
 		down.rotation = Vector3(0.0, PI * 0.5 * turn, -PI * 0.5)
 		_from_above.add_child(down)
 	add_child(_from_above)
 	_from_sides = Node3D.new()
 	for k in 4:
-		var inward := _arrow(lit)
+		var inward := _arrow(lit, edge)
 		inward.position = Vector3.RIGHT.rotated(Vector3.UP, -TAU * k / 4.0) * ARROW_R + Vector3.UP * 0.4
 		inward.rotation.y = PI - TAU * k / 4.0
 		_from_sides.add_child(inward)
 	add_child(_from_sides)
-	_from_behind = _arrow(lit)
+	_from_behind = _arrow(lit, edge)
 	add_child(_from_behind)
 	_shut = StopSign.new()
 	_shut.name = "ShutSign"
@@ -127,6 +136,12 @@ func _process(_delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye != null:
 		BossModel.clear_around(_near, eye.global_position)
+	else:
+		BossModel.give_back(_near)
+
+
+func _exit_tree() -> void:
+	BossModel.give_back(_near)
 
 
 func clear_sight(eye: Vector3, ball: Vector3) -> void:
@@ -136,7 +151,7 @@ func clear_sight(eye: Vector3, ball: Vector3) -> void:
 
 
 # A flat arrow that points along +x: the way in the gloves leave clear.
-func _arrow(material: Material) -> MeshInstance3D:
+func _arrow(material: Material, edge: Material) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = PropMeshes.cached_mesh("mind_way_in", func() -> ArrayMesh:
 		var st := SurfaceTool.new()
@@ -148,7 +163,24 @@ func _arrow(material: Material) -> MeshInstance3D:
 		return st.commit())
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rim := MeshInstance3D.new()
+	rim.mesh = PropMeshes.cached_mesh("mind_way_in_edge", _arrow_edge)
+	rim.material_override = edge
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(rim)
 	return view
+
+
+# A flat sheet through the middle of the arrow that stands out all round it, seen from either side.
+static func _arrow_edge() -> ArrayMesh:
+	var shape := PackedVector2Array([Vector2(-1.8, -0.35), Vector2(0.0, -0.35), Vector2(0.0, -1.2), Vector2(1.6, 0.0), Vector2(0.0, 1.2), Vector2(0.0, 0.35), Vector2(-1.8, 0.35)])
+	var wide := Geometry2D.offset_polygon(shape, ARROW_EDGE, Geometry2D.JOIN_MITER)[0]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in Geometry2D.triangulate_polygon(wide):
+		st.add_vertex(Vector3(wide[i].x, 0.0, wide[i].y))
+	return st.commit()
 
 
 func _glove() -> Node3D:
@@ -238,6 +270,8 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_from_above.position.y = 8.6 + bob
 	_from_sides.visible = open and cover != MindGuard.SIDES and not lone
 	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
+	for arrow: Node3D in _from_sides.get_children():
+		arrow.visible = not _under_slap(arrow.global_position)
 	_from_behind.visible = lone
 	_from_behind.position = -facing * (ARROW_R + bob) + Vector3.UP * 0.4
 	_from_behind.rotation.y = atan2(-facing.z, facing.x)
@@ -248,6 +282,16 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 # Where the last glove is, seen from the machine.
 func lone_at() -> Vector3:
 	return _hands[0].position if not _hands.is_empty() else Vector3.ZERO
+
+
+func _under_slap(at: Vector3) -> bool:
+	return is_instance_valid(_slap) and _slap.lane_along(at) > -ARROW_CLEAR and _slap.lane_along(at) < _slap.length \
+		and absf(_slap.lane_lateral(at)) < _slap.half_width + ARROW_CLEAR
+
+
+# The arrows on the floor that point in from the sides.
+func side_arrows() -> Array[Node]:
+	return _from_sides.get_children()
 
 
 # The arrow that lies behind the last glove and points at the open side.

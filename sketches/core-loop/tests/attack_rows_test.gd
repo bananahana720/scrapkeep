@@ -1,5 +1,6 @@
 # 2026-10-12, W13 smoke triage: class c re-pin for 8bfcc13; earlier ROWS changes b50a7e8, d37f62c, 17c0b65.
 # ROWS hash 1435315606 -> 997489691; merged impact voice rows, not a design number.
+# ROWS hash 2177221709 -> 2713794742; one new row, weight_lifted; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 
@@ -28,10 +29,12 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 # when every danger became one signal red (Palette.HAZARD, 2026-12-22); ROWS with it for five new facts
 # (hung_machine_ended, moment_seen, player_blow, blow_glanced, rail_fell), the bomb's own sound and the blow taken's.
 # ROWS once more for new facts (hook_thrown_empty, hook_went_slack, pack_idle, pack_work, hoist_weak, hoist_tap) and two new sounds (pack_offshift, blow_glanced).
+# ROWS again for the sound of a hook that comes off undone (hook_went_slack).
+# ROWS again for the air of a machine that passes through the ball (machine_passed).
 # THREAT_ROWS: a shot on its way counts down to the hit, so threat_projectile sounds as leave_spot.
 const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
-const ROWS_HASH := 3057831298
+const ROWS_HASH := 2713794742
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]

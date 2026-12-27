@@ -1,3 +1,4 @@
+# PLANT --plant-wrong-threat -> [alpha stage 4 director threat]
 extends SceneTree
 
 # Rule: each entered stage consumes its structure row, each world announces once,
@@ -11,6 +12,7 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 # The Mind opens only by its own clock, so its fight takes about 55 s of ticks.
+# Ticks a run may stay in one stage or one arena before it counts as stuck.
 const TICK_LIMIT := 9000
 
 class TwoWorldGame extends "res://src/game.gd":
@@ -85,9 +87,11 @@ func _start() -> void:
 		_worlds.append(world)
 		_order.append("world %d" % world))
 	bus.stage_entered.connect(func(stage: int, _retry: bool):
+		_ticks = 0
 		_stages.append(stage)
 		_order.append("stage %d" % stage))
 	bus.boss_arena_entered.connect(func():
+		_ticks = 0
 		var world: int = _game.ctx.stages.world_of(_game.run.stage)
 		_arenas.append(world)
 		_order.append("boss %d" % world))
@@ -129,7 +133,7 @@ func _check_stage(stage: int) -> void:
 		and director._row.has("ancient"), str(director._row))
 	_report(label + " director unlock", director._unlock_base() == row["unlock_base"], str(director._unlock_base()))
 	_report(label + " director ancient", director._ancient() == row["ancient"], director._ancient())
-	_report(label + " director threat", is_equal_approx(director.threat, row["threat"]), str(director.threat))
+	_report(label + " director threat", is_equal_approx(director.threat, row["threat"] + (0.1 if "--plant-wrong-threat" in OS.get_cmdline_user_args() else 0.0)), str(director.threat))
 	for key in ["event_mix", "scrap_density"]:
 		if row.has(key) and not director._row.has(key):
 			if not _gaps.has(key):
@@ -150,7 +154,7 @@ func _fight() -> void:
 	var warden = module.warden
 	if not is_instance_valid(warden) or warden.is_dead():
 		return
-	Harness.hit(module)
+	Harness.blow(module)
 
 
 func _physics_process(_delta: float) -> bool:

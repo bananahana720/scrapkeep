@@ -35,7 +35,6 @@ const LAMP_DARK := 0.25
 const NEARER_M := 20.0
 
 signal job_finished(id: String)
-signal woke
 
 var finished: Array[String] = []
 
@@ -224,8 +223,6 @@ func _finish(id: String, job: Dictionary) -> void:
 	if String(job.row.pays) == "panel":
 		_ctx.build.job_paid(_ctx.player.shown_position())
 	job_finished.emit(id)
-	if finished.size() == _need:
-		woke.emit()
 
 
 func _place_warden(ball: Vector3, delta: float) -> void:

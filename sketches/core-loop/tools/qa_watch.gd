@@ -1,11 +1,18 @@
 extends "res://src/core/play_watch.gd"
 
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const DETAIL_M := 15.0
 const TOLD := ["fell", "wedged"]
 const TOLD_PREFIX := "play-watch: "
 
+# The longest a fight left a player without a word who found nothing to do in it.
+var unhelped_max := 0.0
+
 var _driver
+var _unhelped := 0.0
+var _helped := false
 var _file: FileAccess
 
 
@@ -36,3 +43,39 @@ func _detail(ball: Vector3) -> Dictionary:
 				near.append({"at": _v(p["at"]), "source": p["source"], "d": snappedf(ball.distance_to(p["at"]), 0.1)})
 		out["pickups"] = near
 	return out
+
+
+# A fight writes no line on purpose (417a255f7), but one for a player who is stuck in it. So an empty plate counts only
+# outside a fight, and inside one the wait of a stuck player for that line.
+func read_text(since := 1.0) -> void:
+	if _game == null or _game.hud == null or _game.flow == null or not _game.flow.in_play() or not KeyGlyphs.fight_live(_game.flow):
+		_unhelped = 0.0
+		_helped = false
+		super(since)
+		return
+	var outside := blank_max
+	_blank = 0.0
+	super(since)
+	_blank = 0.0
+	blank_max = outside
+	if String(_game.hud.objective_reading().get("words", "")).strip_edges() != "":
+		_helped = true
+		_unhelped = 0.0
+	elif not _helped and _lost() and not _marked():
+		_unhelped += since
+		unhelped_max = maxf(unhelped_max, _unhelped)
+
+
+# Whether the fight itself says that the player has found nothing to do in it.
+func _lost() -> bool:
+	var boss = _game.ctx.boss
+	if is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false):
+		return true
+	var warden = _game.flow.warden
+	var driver = warden.get("mount_driver") if is_instance_valid(warden) else null
+	return driver != null and driver.has_method("plate_reading") and driver.plate_reading(warden).get("stuck", false)
+
+
+# The line waits while a red mark lies on the ground.
+func _marked() -> bool:
+	return (Engine.get_main_loop() as SceneTree).get_node_count_in_group(Threat.GROUP) > 0

@@ -63,6 +63,8 @@ const REFREEZE_RING := 4.0
 const WARDEN_LINE := 20.0
 # How far beside that line a piece can lie.
 const WARDEN_LINE_WIDE := 8.0
+# One whose wreck stays lies in his scrap: it is thrown this wide and still within what flies after the ball.
+const WRECK_SCATTER_M := 5.5
 const ROD_REACH := 12.0
 const ROD_DAMAGE := 10.0
 const ROD_PER_SECOND := 6.0
@@ -244,6 +246,8 @@ func setup(ctx_ref) -> void:
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
+	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(gates.ball_put_down)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -456,14 +460,20 @@ func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	return _combat.nearest_enemies(at, radius, count) if _combat != null else []
 
 
+# A blow of an item's own size: the build's weapon damage and curses raise it.
 func item_hit(enemy: Node3D, damage: float, element := "", source_part := "") -> void:
+	share_hit(enemy, damage * sheet.mod("weapon_damage") * damage_mult(), element, source_part)
+
+
+# A share of a blow that already landed. That blow carried every modifier, so none is applied again.
+func share_hit(enemy: Node3D, damage: float, element := "", source_part := "") -> void:
 	if not is_instance_valid(enemy) or damage <= 0.0:
 		return
 	var prev_part := _active_proc_part
 	if source_part != "":
 		_active_proc_part = source_part
 	var at := enemy.global_position
-	_strike(enemy, SYNERGY_KIND, damage * sheet.mod("weapon_damage") * damage_mult())
+	_strike(enemy, SYNERGY_KIND, damage)
 	if element != "":
 		field.apply(element, at, "item")
 	_active_proc_part = prev_part
@@ -751,7 +761,14 @@ func _on_struck_trigger(enemy: Node3D, kind: String, force: float) -> void:
 	_last_strike_kind = kind
 	var player_node = ctx.get("player") if ctx != null else null
 	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) else (player_node.ball_position() if player_node != null else Vector3.ZERO)
-	post_trigger(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force, _active_proc_part)
+	post_trigger(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, _punch_behind(enemy, force), _active_proc_part)
+
+
+# What the blow being announced is worth in damage. A ram announces its speed, a slam its strength.
+func _punch_behind(enemy: Node3D, force: float) -> float:
+	if _combat == null or not _combat.has_method("pending_strike_result"):
+		return force
+	return float(_combat.pending_strike_result(enemy).get("punch", force))
 
 
 func _on_grapple_released_trigger() -> void:
@@ -815,7 +832,7 @@ func _step_loot(delta: float) -> void:
 		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
-	var pending_n: int = bus.pending.size()
+	var pending_n: int = bus.waiting()
 	var used_load: int = _horde_tick_load() if horde_now else 0
 	var busy_tick: bool = horde_now and used_load >= 3 and pending_n < HORDE_BUS_ROOT_BUDGET
 	if horde_now and ((pending_n == 0 and (Engine.get_physics_frames() & 1) == 0) or (busy_tick and _horde_loot_accum < 0.035)):
@@ -1017,7 +1034,10 @@ func _hotwire_to_open_gates() -> void:
 	if gates.is_open() and not _hotwire_id in gates.offers.map(func(offer): return offer["part_id"]):
 		var ids: Array = gates.offers.map(func(offer): return offer["part_id"])
 		ids.append(_hotwire_id)
-		ctx.events.reward_offered.emit(gates.open(ids, ctx.player.ball_position(), _heading(), ctx.run.parts))
+		var offers: Array = gates.open(ids, ctx.player.ball_position(), _heading(), ctx.run.parts)
+		gates.visible = gates.is_open()
+		if gates.visible:
+			ctx.events.reward_offered.emit(offers)
 
 
 func _hotwire_save() -> void:
@@ -1180,9 +1200,39 @@ func _on_synergy_live(synergy_id: String) -> void:
 		ctx.events.cause_armed.emit(synergy_id)
 
 
+# A part that flies to the ball works at once, but the ball wears it only when it has landed. put_on() must follow.
+func hold_back(part_id: String) -> void:
+	accretion.hold_back(part_id)
+	pair_seat.hold_back(part_id)
+
+
+func put_on(part_id: String, pop := true) -> void:
+	if is_instance_valid(accretion):
+		accretion.put_on(part_id, pop)
+	if is_instance_valid(pair_seat):
+		pair_seat.put_on(part_id)
+
+
+# Where the ball wears a part, from the ball's middle, once the ball has rolled on by `turn`. `none` if it has no place.
+func place_worn(part_id: String, none: Transform3D, turn := Basis.IDENTITY) -> Transform3D:
+	var middle: Vector3 = ctx.player.shown_position()
+	var piece: Node3D = accretion.piece_of(part_id)
+	if piece != null:
+		var at := Transform3D(piece.global_basis.orthonormalized(), piece.global_position - middle)
+		return at if accretion.on_ring() else Transform3D(turn, Vector3.ZERO) * at
+	if Hunts.pair_of(part_id) != "" and pair_seat.pair_shown() == Hunts.pair_of(part_id):
+		return Transform3D(pair_seat.global_basis.orthonormalized(), pair_seat.global_position - middle)
+	return none
+
+
 # Where on the ball a part that flies in arrives.
 func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
+
+
+# How a part drawn on its own must stand at the end of its way, so that the ball's own takes over unseen.
+func arrival_pose(part_id: String) -> Transform3D:
+	return pair_seat.arrival_pose(part_id) if Hunts.pair_of(part_id) != "" else Transform3D(Basis.IDENTITY, ctx.player.shown_position())
 
 
 # The look of a pair's trick without its damage, for a guard that wears half of it.
@@ -1257,7 +1307,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
-		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position())
+		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position(), 1.0)
 	if source not in ["duplicator_spool", "alt_loadout", "evolution"] and not Relics.is_relic(part_id) \
 			and not Parts.maxed(part_id, ctx.run.parts):
 		Consumables.try_clone_pickup(ctx, ctx.spawner, "part", part_id, ctx.player.ball_position())
@@ -1515,7 +1565,7 @@ func queue_stats() -> Dictionary:
 		"landings": _landings.size(),
 		"shots": _shots.size(),
 		"synergy_strikes": _pending_synergy_strikes.size(),
-		"bus_pending": bus.pending.size() if bus != null else 0,
+		"bus_pending": bus.waiting() if bus != null else 0,
 	}
 
 
@@ -1544,8 +1594,9 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		amount *= 2
 	if kind == "warden":
 		scrap.begin_batch()
-		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
-		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount)
+		var wide := WRECK_SCATTER_M if ctx.flow.warden != null and ctx.flow.warden.resting_place().is_valid() else ScrapField.LINE_WIDE_M
+		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng, wide)
+		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount, wide)
 		_warden_dropped = [at, at + _heading() * WARDEN_LINE]
 		scrap.end_batch()
 	else:
@@ -1811,8 +1862,8 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	# Shown at once unless the exit ride still hides them; each gate takes only once it has been seen.
-	gates.visible = ctx.flow.presenting_gates()
+	# Shown at once unless the exit ride still hides them or they wait for a place; each gate takes only once it has been seen.
+	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
@@ -1827,7 +1878,7 @@ func _open_same_gates(stage: int) -> bool:
 	if not before is Array or before.is_empty() or not before.all(func(id): return id is String and _is_offer(id)):
 		return false
 	var offers: Array = gates.open(before.duplicate(), ctx.player.ball_position(), _heading(), ctx.run.parts)
-	gates.visible = ctx.flow.presenting_gates()
+	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
@@ -1853,12 +1904,23 @@ func _on_gate_unbarred(_index: int, at: Vector3) -> void:
 	ctx.events.world_fact.emit("gate_unbarred", at)
 
 
+# Both ends of the line the last Warden's scrap was thrown along, or nothing.
+func warden_line() -> Array[Vector3]:
+	return _warden_dropped
+
+
 func _on_gate_chosen(part_id: String) -> void:
 	# The water carries the ball off, so what the Warden dropped flies after it.
 	if ctx.flow.riding_exit() and not _warden_dropped.is_empty():
 		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
 	if ctx.get("given") != null:
 		ctx.given.take(GATE_CARDS)
+	# The card ends the park, and without a river there is no time for what the Warden dropped to fly to the ball.
+	if not _warden_dropped.is_empty() and not ctx.flow.riding_exit():
+		var ball: Vector3 = ctx.player.ball_position()
+		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
+		scrap.bring_caught(ball)
+		collect_pickups(ball, ctx.player.planar_velocity().length(), 0.0)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():
@@ -2142,7 +2204,7 @@ func _physics_process(delta: float) -> void:
 			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
 		gates.beside = racks.dear_on_sale() if gates.visible else {}
-		gates.step(ball)
+		gates.step(ball, _heading())
 	_step_elements(ball, delta)
 	_step_synergies(ball, delta)
 	field.step(delta)
@@ -2302,12 +2364,6 @@ func grant_evolutions(park_start := false) -> void:
 			continue
 		ctx.events.evolution_fired.emit(part_id)
 		ctx.run.add_part(part_id, "evolution")
-
-
-func synergy_read() -> Array:
-	return sheet.synergies.map(func(key):
-		var row := Synergies.row(String(key))
-		return {"id": key, "name": row.get("name", key), "maker": row.get("maker", "")})
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:

@@ -48,10 +48,19 @@ static func boot(tree: SceneTree) -> Node:
 	return game
 
 
+## From here on the ball passes machines. One that happens to stand in the lane and survives the ram takes the ball from
+## 24 m/s to 6, and each ram comes out a little different from run to run, which says nothing about the powerhouse.
+static func let_ball_pass_machines(tree: SceneTree) -> void:
+	tree.physics_frame.connect(func() -> void:
+		for machine: CollisionObject3D in tree.get_nodes_in_group("enemy"):
+			machine.collision_layer = 0)
+
+
 ## A line is {from: Vector2, speed, via: [[x, z, {key: true}], ...], seconds}. Keys are "boost",
 ## "jump", "slam" (pressed once, coming within reach of the point), "brake" and "coast" (held while
 ## heading there) and "follow", which looks where the ball is going instead of at the point, as a
-## driver who only holds forward does.
+## driver who only holds forward does. A line with "from_y" starts at that height, going level, instead of on the ground.
+## One with "until_past" ends behind both bends and says nothing of the landing or the Warden.
 static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.world.rebuild_pipe_works()
 	game.world.rebuild_destructibles()
@@ -65,8 +74,8 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	var toward := (Vector2(first[0], first[1]) - from).normalized()
 	var ground: float = game.ctx.terrain.height(from.x, from.y)
 	var ahead: float = game.ctx.terrain.height(from.x + toward.x * 4.0, from.y + toward.y * 4.0)
-	var at := Vector3(from.x, ground + 1.15, from.y)
-	var heading := Vector3(toward.x * 4.0, ahead - ground, toward.y * 4.0).normalized()
+	var at := Vector3(from.x, float(line.get("from_y", ground + 1.15)), from.y)
+	var heading := Vector3(toward.x * 4.0, 0.0 if line.has("from_y") else ahead - ground, toward.y * 4.0).normalized()
 	player.source.hold = {}
 	player.reset_to(at, heading * float(line.speed))
 	game.camera.snap(Vector3(toward.x, 0.0, toward.y))
@@ -147,6 +156,8 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 		# Behind both bends, where nothing of the building can take speed any more. Level, so a fall adds nothing.
 		if out.exit_mps > 0.0 and out.past_mps == 0.0 and at.x <= PAST_X:
 			out.past_mps = Vector2(player.state.velocity.x, player.state.velocity.z).length()
+			if line.has("until_past"):
+				break
 		if out.exit_mps > 0.0 and out.landing == Vector3.INF:
 			airborne = airborne + 1 if not player.state.grounded else 0
 			if airborne == 0 and out.has("flew"):

@@ -157,7 +157,7 @@ func _run() -> void:
 	rig.pose(driver, _dt)
 	t.check("a cut sheet starts the leaves home", rig.angle() < was, "%.4f from %.4f" % [rig.angle(), was])
 	shut_after = _close_time(rig, driver)
-	t.check("a cut sheet shuts within CLOSE_SECONDS", shut_after <= DamRig.CLOSE_SECONDS + 2.0 * _dt, "%.3f s" % shut_after)
+	t.check("a cut sheet shuts within CLOSE_SECONDS", shut_after > 0.0 and shut_after <= DamRig.CLOSE_SECONDS + 2.0 * _dt, "%.3f s" % shut_after)
 
 	# A dead reactor leaves them shut, sheet or no sheet.
 	driver.count.time = driver.count.COUNT

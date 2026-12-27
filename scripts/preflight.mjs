@@ -14,7 +14,12 @@ import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitExec, gitOptional } from "./lib/git.mjs";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
-import { loadPrivateWords, scanChanges, scanCommits } from "./lib/private-words.mjs";
+import {
+  loadPrivateWords,
+  scanChanges,
+  scanCommits,
+  suspectCommits,
+} from "./lib/private-words.mjs";
 import { findStates, gigabytes, measureState, statesDir } from "./lib/state-folders.mjs";
 import { DEFAULT_SKETCH, checkImportStamp } from "./import-stamp.mjs";
 import { replayedFiles } from "./merge-replayed.mjs";
@@ -329,10 +334,12 @@ export function checkPrivate(root, { base, env = process.env }) {
     return [note("private", `no common commit with ${base}, so your changes were not read`)];
   const leaks = scanChanges(root, { base: from, words });
   const told = new Set(leaks.map(({ where, why }) => `${where.replace(/:\d+$/, "")} ${why}`));
-  const unpublished = gitExec(["rev-list", "HEAD", "--not", "--remotes"], { cwd: root });
-  const buried = unpublished
+  const unpublished = gitExec(["rev-list", "HEAD", "--not", "--remotes"], { cwd: root })
     .split("\n")
-    .filter(Boolean)
+    .filter(Boolean);
+  const suspects = suspectCommits(root, { commits: unpublished, words });
+  const buried = unpublished
+    .filter((commit) => suspects.has(commit))
     .flatMap((commit) =>
       scanCommits(root, { commits: [commit], words })
         .filter(({ where, why }) => !told.has(`${where.replace(/:\d+$/, "")} ${why}`))

@@ -210,10 +210,10 @@ func _runtime(model) -> void:
 		var trials := 1 if "--render-summary" in OS.get_cmdline_user_args() else 20
 		for trial in trials:
 			acts.clear()
+			# A new visitor: the park has not given this counter's trade to anybody yet.
+			game.ctx.given.begin()
 			game.combat._start_attempt()
 			game.run.begin(game.run.class_def)
-			# A park remembers a used shop until the next entrance, and each round is a new one.
-			game.ctx.given.begin()
 			game.ctx.build.recompute()
 			game.run.hp = game.run.max_hp
 			game.run.trade_memory = model.memory()

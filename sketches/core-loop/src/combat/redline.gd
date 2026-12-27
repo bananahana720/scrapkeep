@@ -191,12 +191,14 @@ func tick(delta: float, tier: int, at := Vector3.ZERO, force := 0.0) -> void:
 		blazing_s += delta
 	if mode != ON:
 		return
-	spend_left = maxf(0.0, spend_left - delta)
-	if _held_s > 0.0:
+	if _held_s <= 0.0:
+		spend_left = maxf(0.0, spend_left - delta)
+	else:
 		_held_s = maxf(0.0, _held_s - delta)
 		if _held_s == 0.0:
 			waited = minf(waited, COOK_OFF_S - WAY_OUT_S)
 			if redline():
+				spend_left = maxf(spend_left, COOK_OFF_S - waited)
 				fuse_lit.emit(true)
 	if value >= MAX and tier >= SpeedTier.FAST:
 		if _held_s > 0.0:

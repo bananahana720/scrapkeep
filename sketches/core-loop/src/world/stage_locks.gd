@@ -54,6 +54,8 @@ var _sentry: WeakRef = null
 var _sentry_due := {}
 var _job_left: Array = []
 var _first_stop := ""
+# A Warden woke before its time: the crew and its job stay until the ball is where it would have woken by itself.
+var _kept := false
 var _clock := CrewClock.new()
 var _tunnels: Array = []
 var _leaving: Array = []
@@ -80,12 +82,24 @@ func lock_row() -> Dictionary:
 	return row.get("lock", {})
 
 
+# Where a run left in the Warden's fight comes back, by the row of this park. INF without one.
+func before_warden() -> Vector2:
+	var map = ctx.terrain.map()
+	return LockRows.before_warden(String(map.title)) if map != null and "title" in map else Vector2.INF
+
+
 func lock_active() -> bool:
 	return lock_state == "fighting"
 
 
 func yard_ahead() -> bool:
 	return lock_state in ["armed", "fighting"]
+
+
+# Does the crew go before a Warden that a shift wakes early? One that fights does, and one that lands for a ball that
+# stopped. A ball that rolls on has passed it by.
+func crew_first(ball: Vector3) -> bool:
+	return lock_active() or crew_stop(ball)
 
 
 func crew_alive() -> Array:
@@ -124,7 +138,8 @@ func yard_crew(ball: Vector3) -> Node3D:
 	return best
 
 
-# The park's card promised this pay, so a crew that came and went does not end it. Only the Warden waking does.
+# The park's card promised this pay, so a crew that came and went does not end it. Only the Warden waking does, and not
+# before its time.
 func job_remaining() -> Array:
 	return _job_left.duplicate()
 
@@ -132,12 +147,22 @@ func job_remaining() -> Array:
 func job_words() -> String:
 	if _job_left.size() == 1 and _first_stop.is_empty():
 		return Objectives.yard_job(job_remaining())
-	var stop := job_target()
+	var stop := open_part()
 	return "" if stop.is_empty() else Objectives.yard_step(stop)
 
 
-# Either order counts. Follow the live carrier, never an empty starting pad.
+# What the marks on the screen show of the job. Nothing while the goal lamp leads through the park by itself.
 func job_target() -> Dictionary:
+	return {} if ctx.flow.leads_alone() else open_part()
+
+
+# One part of two is done and the other can still be: from here on this job leads.
+func second_part() -> Dictionary:
+	return {} if _first_stop.is_empty() else open_part()
+
+
+# The part to do now. Either order counts. Follow the live carrier, never an empty starting pad.
+func open_part() -> Dictionary:
 	if _job_left.size() != 2 and _first_stop.is_empty():
 		return {}
 	if lock_active() or not ctx.flow.sealed or not ctx.flow.in_stage():
@@ -212,12 +237,19 @@ func _clear() -> void:
 	_sentry = null
 	_job_left.clear()
 	_first_stop = ""
+	_kept = false
 	_tunnels.clear()
 	_clock.elapsed = 0.0
 	overtime.clear()
 
 
 func _on_warden_engaged(_stage: int) -> void:
+	_kept = ctx.flow.woke_early()
+	if not _kept:
+		_make_way()
+
+
+func _make_way() -> void:
 	_job_left.clear()
 	_first_stop = ""
 	if yard_ahead():
@@ -291,6 +323,12 @@ func _on_activity_done(id: String, _at: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if not _leaving.is_empty():
 		_step_leaving(ctx.player.shown_position())
+	if _kept and not ctx.flow.woke_early():
+		_kept = false
+		var waited := yard_ahead()
+		_make_way()
+		if waited:
+			ctx.flow.show_start_card()
 	if not yard_ahead() or not ctx.flow.in_stage():
 		return
 	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):

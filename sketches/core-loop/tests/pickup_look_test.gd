@@ -1,7 +1,14 @@
 extends SceneTree
 
+# PLANT --plant-bare -> [the scrap pieces carry their enamel]
+# PLANT --plant-smeared -> [cogs, spilled scrap and boss rewards carry none]
+# PLANT --plant-unmarked -> [every drawn piece knows its edges]
+# PLANT --plant-shiny-steel -> [only the paint of a laid piece shines]
+# PLANT --plant-dark-laid -> [only a piece that lies fallen has a dark foot]
+
 const Game := preload("res://src/game.gd")
 const Field := preload("res://src/build/scrap_field.gd")
+const Edges := preload("res://src/build/scrap_edges.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const SHADER := "res://assets/shaders/pickup.gdshader"
@@ -43,6 +50,11 @@ func _pickup(material: Material, color: Color, label: String) -> void:
 	t.check(label + " view-dependent glow with a ceiling", code.contains("dot(normalize(NORMAL), normalize(VIEW))")
 		and code.contains("EMISSION = glow_color.rgb * min(") and code.contains("emission_ceiling"))
 	t.check(label + " gentle pulse cannot extinguish rim", code.contains("0.9 + 0.1 * sin(TIME * 2.0)"))
+
+
+func _enamel(mat: ShaderMaterial) -> Color:
+	var set_to: Variant = mat.get_shader_parameter("enamel")
+	return set_to if set_to is Color else Color.TRANSPARENT
 
 
 # A piece's paint seen face on from above, before the light, at `u` of its fall.
@@ -116,8 +128,75 @@ func _flying_metal() -> void:
 	field.free()
 
 
+# The four numbers per corner that tell the paint how far the sharp edges are.
+func _to_edges(mesh: Mesh) -> PackedFloat32Array:
+	var said: Variant = mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+	return said if said is PackedFloat32Array else PackedFloat32Array()
+
+
+# Paint breaks at the edges, so the drawn pieces have to know them, and they stay the same pieces.
+func _broken_edges() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.6
+	var arrays := box.get_mesh_arrays()
+	var white := PackedColorArray()
+	white.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	white.fill(Color.WHITE)
+	arrays[Mesh.ARRAY_COLOR] = white
+	var cube := ArrayMesh.new()
+	cube.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var far := _to_edges(Edges.of(cube))
+	var wrong := 0
+	for corner in floori(far.size() / 4.0):
+		var four := Array(far.slice(corner * 4, corner * 4 + 4))
+		four.sort()
+		if absf(four[0]) > 0.001 or absf(four[1]) > 0.001 or absf(four[2] - 0.6) > 0.001 or absf(four[3] - 0.6) > 0.001:
+			wrong += 1
+	t.check("a corner of a cube touches two edges and is a side away from the other two", far.size() == 36 * 4 and wrong == 0,
+		"%d numbers, %d corners wrong" % [far.size(), wrong])
+	var field := Field.new()
+	root.add_child(field)
+	field.setup()
+	var known := []
+	var same := []
+	var feet := []
+	var kit := (load(Field.PICKUP_GLB) as PackedScene).instantiate()
+	var assets := Field.PICKUP_VARIANTS.map(func(part: String) -> Mesh: return (kit.find_child(part, true, false) as MeshInstance3D).mesh)
+	kit.free()
+	var drawn := Field.drawn_meshes()
+	for i in drawn.size():
+		var piece: Mesh = assets[i] if t.plant_active("--plant-unmarked") else drawn[i]
+		var touch := 0
+		var edges := _to_edges(piece)
+		for corner in floori(edges.size() / 4.0):
+			touch += 1 if edges[corner * 4] < 0.001 else 0
+		known.append(touch / maxf(edges.size() / 4.0, 1.0))
+		var heights: Variant = piece.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		var share := Array(heights).map(func(at: Vector2) -> float: return at.x) if heights is PackedVector2Array else [-1.0]
+		feet.append([share.min(), share.max()])
+		var was: Array = assets[i].surface_get_arrays(0)
+		var corners: int = (was[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if typeof(was[Mesh.ARRAY_INDEX]) != TYPE_NIL else was[Mesh.ARRAY_VERTEX].size()
+		same.append((drawn[i] as Mesh).get_aabb().is_equal_approx(assets[i].get_aabb())
+			and (drawn[i] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == corners)
+	t.check("every drawn piece knows its edges", known.size() == 4 and known.all(func(share: float) -> bool: return share > 0.3), "%s" % [known])
+	t.check("every drawn piece keeps its size and its triangles", same.size() == 4 and not same.has(false), "%s" % [same])
+	t.check("every drawn piece knows its foot from its head", feet.size() == 4 and feet.all(func(ends: Array) -> bool:
+		return absf(ends[0]) < 0.001 and absf(ends[1] - 1.0) < 0.001), "%s" % [feet])
+	field.free()
+	var code: String = (load(SHADER) as Shader).code
+	if t.plant_active("--plant-dark-laid"):
+		code = code.replace("float lying = worn * (1.0 - clean);", "float lying = 1.0;")
+	t.check("only a piece that lies fallen has a dark foot", code.contains("float lying = worn * (1.0 - clean);")
+		and code.contains("foot_dark * lying *") and code.contains("flank_ink * lying *"))
+	if t.plant_active("--plant-shiny-steel"):
+		code = code.replace("* coat * (1.0 - worn) * shine", "* shine")
+	t.check("only the paint of a laid piece shines", code.contains("EMISSION += glow_color.rgb * coat * (1.0 - worn) * shine;")
+		and code.contains("* (1.0 - bare);"))
+
+
 func _run() -> void:
 	_flying_metal()
+	_broken_edges()
 	var field := Field.new()
 	root.add_child(field)
 	field.setup()
@@ -135,6 +214,14 @@ func _run() -> void:
 	t.near("reduce_flashes dims live cog flash_scale to 0.55", float(cog_mat.get_shader_parameter("flash_scale")), 0.55)
 	var dimmed := Field._pickup_material(Palette.ARC)
 	t.near("a new pickup material made under reduce_flashes starts at 0.55", float(dimmed.get_shader_parameter("flash_scale")), 0.55)
+	if T.plant_active("--plant-bare"):
+		scrap_mat.set_shader_parameter("enamel", Color.TRANSPARENT)
+	if T.plant_active("--plant-smeared"):
+		cog_mat.set_shader_parameter("enamel", Field.ENAMEL)
+	t.check("the scrap pieces carry their enamel", _enamel(scrap_mat) == Field.ENAMEL, "%s" % _enamel(scrap_mat))
+	var others := [cog_mat, recovery.material_override as ShaderMaterial, dimmed]
+	t.check("cogs, spilled scrap and boss rewards carry none", others.all(func(mat: ShaderMaterial) -> bool: return _enamel(mat).a == 0.0),
+		"%s" % [others.map(_enamel)])
 	Field.reset_for_tests()
 	t.eq("reset_for_tests clears reduce_flashes", Field.reduce_flashes, false)
 	t.near("reset_for_tests restores live scrap flash_scale to 1.0", float(scrap_mat.get_shader_parameter("flash_scale")), 1.0)

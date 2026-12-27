@@ -177,19 +177,10 @@ const GLYPH_AT := Vector3(0.0, -0.05, 1.64)
 const GLYPH_SIZE := 1.5
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	if mat == null:
-		return null
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 func _build_tool() -> void:
 	_crew.free()
 	var parts := _parts()
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	_boots = BruteStride.new(_windup_rig)
@@ -227,14 +218,14 @@ func _build_tool() -> void:
 	crack.name = "PlateCrack"
 	for child in crack.get_children():
 		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
-			_dress_painted(child.material_override as StandardMaterial3D)
+			EnemyModelKit.dress_plate(child.material_override as StandardMaterial3D)
 
 
 static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
-	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL))
+	var charcoal := EnemyModelKit.dress_plate(Palette.solid(Palette.CHARCOAL))
 	var painted := Palette.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
@@ -440,6 +431,11 @@ func _voice(tele: Node3D) -> void:
 		tele.warn_seconds = CHARGE_WARN
 
 
+func begin_charge(to_ball: Vector3) -> void:
+	_charge_primed = true
+	_warn(to_ball)
+
+
 func trigger_affix_warn(to_ball: Vector3) -> void:
 	_next_affix = true
 	_warn(to_ball)
@@ -526,6 +522,12 @@ func _live(_delta: float) -> bool:
 	if along >= 2.0 and (_try_break_destructible() or _try_crash_brute() or _try_crash_wall()):
 		return false
 	return along < lane.length
+
+
+func _ran_its_course() -> void:
+	if _charging and telegraph() != null and not _charge_hit_player and not _charge_crashed and _look_along_miss() \
+			and world_root != null and is_inside_tree():
+		FxLibrary.burst(world_root, "steam_puff", global_position, 4)
 
 
 func _on_end() -> void:
@@ -663,12 +665,7 @@ func _fling_plate() -> void:
 	flung.name = "FlungBrutePlate"
 	world_root.add_child(flung)
 	flung.global_transform = _plate.global_transform
-	var view := MeshInstance3D.new()
-	view.name = "PlateShard"
-	view.mesh = _plate.mesh
-	view.material_override = _plate.material_override
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flung.add_child(view)
+	flung.add_child(_plate_shard())
 	LoosePaint.wear(flung)
 	var out := global_position - _real_ball()
 	out.y = 0.0
@@ -677,6 +674,28 @@ func _fling_plate() -> void:
 	flung.spin = Vector3(11.0, 6.5, -8.0)
 	if terrain != null and terrain.has_method("height"):
 		flung.floor_y = float(terrain.height(at.x, at.z)) + 0.15
+
+
+func _plate_shard() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = "PlateShard"
+	view.mesh = _plate.mesh
+	view.material_override = _plate.material_override
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
+# Its plate, in the paint it flies off in: as it is, and still bright from the blow.
+func warm_later() -> Array[Node3D]:
+	if _plate == null or _plate.mesh == null or _plate.mesh is PrimitiveMesh:
+		return []
+	var shard := _plate_shard()
+	var bright := _plate_shard()
+	bright.material_override = _plate.material_override.duplicate()
+	bright.material_override.emission_enabled = not bright.material_override.emission_enabled
+	LoosePaint.wear(shard)
+	LoosePaint.wear(bright)
+	return [shard, bright]
 
 
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:

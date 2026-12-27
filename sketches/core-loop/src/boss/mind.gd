@@ -12,6 +12,7 @@ const MindBeat := preload("res://src/boss/mind_beat.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindGloves := preload("res://src/boss/mind_gloves.gd")
+const WrongWay := preload("res://src/boss/mind_wrong_way.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const MindBelow := preload("res://src/boss/mind_below.gd")
@@ -54,7 +55,6 @@ const PLATE_SECONDS := 0.7
 # From how near the last glove reaches for a ball that comes at its shut side, so a blow it turns away meets the glove.
 const PARRY_NEAR := 10.0
 const CLANG_APART := 0.25
-const FLASH_NEAR := 6.0
 # A slower ball has no line to read.
 const BEND_SPEED := 4.0
 const BEND_MOST := 2.5
@@ -140,15 +140,12 @@ var _hidden_stage_nodes: Array = []
 var _disabled_colliders: Array = []
 var _paused_viewports: Array = []
 var _phases: FightPhases
-var _music_phase_emitted := 1
 var _armed_phase := 0
 var _cycle := 0
 var _struck := false
 var _shut_due := false
 var _late := 0.0
 var _blow_at := -INF
-var _blow_tick := -1
-var _bounce_tick := -1
 var _clang_at := -INF
 var _plate_left := 0.0
 var _aim := Vector3.FORWARD
@@ -229,9 +226,13 @@ func _lying_weights() -> Array[Vector3]:
 	return out
 
 
+# The Warden steps once more after its room is gone, and stays where it stood.
 func mount_offset(_body, elapsed: float) -> Vector3:
+	if not is_instance_valid(pad):
+		return _travel
 	var to := _route(elapsed)
-	if phase == LAST_PHASE:
+	# The machine takes one more step after its arena is gone.
+	if phase == LAST_PHASE and is_instance_valid(pad):
 		to = _step_towards(to)
 	_travel = _travel.move_toward(to, LOOSE_SPEED * get_physics_process_delta_time())
 	return _travel
@@ -264,7 +265,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_opening.reset()
 	super(entry_velocity)
 	phase = 1
-	_music_phase_emitted = 1
 	_takeover_husk = null
 	_takeover_cd = 3.0
 	_cycle = 0
@@ -415,7 +415,6 @@ func exit_arena() -> void:
 		remove_child(_dress)
 		_dress.queue_free()
 	_dress = null
-	_music_phase_emitted = 1
 	if is_instance_valid(_takeover_husk):
 		_takeover_husk.clear_takeover()
 	_takeover_husk = null
@@ -740,8 +739,8 @@ func _step_bend(delta: float) -> void:
 	_bend = lerpf(_bend, turn, 1.0 - exp(-delta / BEND_SECONDS))
 
 
-# The first phase marks where the ball is. From the second on the hand and the glove both strike where it is going, so a
-# ball that only rolls on is never safe. Steer, brake or jump.
+# The first phase marks where the ball is. From the second on the hand strikes where it is going, so a ball that only
+# rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var center := _hub()
@@ -777,8 +776,8 @@ func _hub() -> Vector3:
 	return Vector3(pad.global_position.x, _top(), pad.global_position.z)
 
 
-# The glove strikes after the hand, unless the hand has just hit the ball. The first time it opens in the second phase
-# the glove holds back too: a newcomer learns there that the way in is free.
+# The glove strikes after the hand, unless the hand has just hit the ball, and never on the way in that is free. The first
+# time it opens in the second phase the glove holds back too. A hand that burns on the free way goes out with the opening.
 func _open() -> void:
 	hand.slam()
 	room.burst_under(hand)
@@ -787,10 +786,23 @@ func _open() -> void:
 	_opened_in = phase
 	var ball: Vector3 = ctx.player.ball_position()
 	var warn := (SLAP_LANDS - BANG) * beat.seconds
+	var center := _hub()
+	var from := _flat(ball - center)
+	var asked := WrongWay.ways_in(guard.cover, from, room.ramps())
+	for attack in attacks:
+		var h = attack["hazards"][0]
+		attack["brief"] = asked.any(func(line: PackedVector2Array) -> bool:
+			return WrongWay.apart(line, _flat(h.heading * WrongWay.FROM_R), _flat(h.heading * h.length)) < h.half_width + float(ctx.tuning.RADIUS))
 	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(warn):
-		var center := _hub()
-		var out := _way_ahead(center, warn)
-		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
+		var there := ahead_of(ball, ctx.player.planar_velocity(), warn, center, _bend)
+		var strike := WrongWay.strike(guard.cover, from, _flat(there - center), room.ramps())
+		if not strike.is_empty():
+			var way := Vector3(strike["way"].x, 0.0, strike["way"].y)
+			_lay(MindAttacks.glove_slap(center + way * strike["near"], way, warn, strike["far"] - strike["near"]), ball, BANG, SLAP_LANDS)
+
+
+static func _flat(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 # Whether the ball had already set off for the machine: rolling at it from near by, or in the air and there in time.
@@ -835,8 +847,6 @@ func machine_judge(result: Dictionary, kind: String) -> Dictionary:
 	var covered: bool = fit and kind in CONTACTS and _way(kind) == guard.cover
 	if fit and not covered:
 		return result.merged({"full": true, "glance": false}, true) if kind in CONTACTS else result
-	if kind in CONTACTS:
-		_bounce_tick = Engine.get_physics_frames()
 	var out := result.duplicate()
 	out.merge({"full": false, "shatter": false, "crack": false, "dealt": 0.0, "covered": covered}, true)
 	return out
@@ -869,7 +879,6 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 	_struck = true
 	_shut_due = true
 	_blow_at = clock
-	_blow_tick = Engine.get_physics_frames()
 	if is_instance_valid(_dress):
 		_dress.jerk(warden.global_position - ball)
 	beat.release()
@@ -903,14 +912,6 @@ func strike_point() -> Vector3:
 
 func guard_fields() -> Dictionary:
 	return guard.fields()
-
-
-# Whether a flash at `at` would show a blow that bounced off as one that counted.
-func holds_flash(at: Vector3) -> bool:
-	if state != FIGHT or not is_instance_valid(warden) or _blow_tick == Engine.get_physics_frames():
-		return false
-	var off := Vector2(at.x - warden.global_position.x, at.z - warden.global_position.z).length()
-	return off < FLASH_NEAR and (_struck or not guard_open() or _bounce_tick == Engine.get_physics_frames())
 
 
 # A blow that does not count rings and sparks where it met the machine, and a stop sign says this way is shut.
@@ -990,6 +991,7 @@ func _slap_way(to: Vector3) -> Vector3:
 func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
 	attack_count += 1
 	var h = MindAttacks.build(d)
+	h.struck_by = String(_row()["kind"])
 	h.ground = Callable(self, "ground_height_at")
 	h.tall = true  # The hand and the gloves come down from above, on the bank as on the floor.
 	ctx.root.add_child(h)
@@ -1011,6 +1013,8 @@ func _step_attacks() -> void:
 		if not is_instance_valid(h):
 			attacks.erase(attack)
 			continue
+		if attack.get("over", false):
+			h.finish()
 		var gone := delta
 		# A clock that is held open does not hold up the slap: it still lands the same number of counts later.
 		if attack["from"] == BANG and beat.held():
@@ -1024,6 +1028,7 @@ func _step_attacks() -> void:
 			_hit_at = clock
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
 			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
+		attack["over"] = h.is_live() and attack.get("brief", false)
 		if h.is_done():
 			h.queue_free()
 			attacks.erase(attack)
@@ -1152,7 +1157,6 @@ func _enter_phase(next: int) -> void:
 		hand.go_limp()
 		bells.lose_time()
 		below.keep_beating(WALK_OUT_COUNTS * beat.seconds)
-	_music_phase_emitted = phase
 	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
 

@@ -28,7 +28,6 @@ var boss
 var ball
 var source := Intent.Scripted.new()
 var kicks := 0
-var marks := 0
 var boosts := 0
 var landed := {}
 
@@ -54,8 +53,7 @@ func _run() -> void:
 		ball.tree.restore_turns([])
 		ball.kit.set_on(Augments.VAULT, true)
 		game.events.vault_kicked.connect(func(_at: Vector3, _speed: float):
-			kicks += 1
-			marks = maxi(marks, ball.face_tags.size()))
+			kicks += 1)
 	if T.plant_active("--plant-upright-rim"):
 		_upright_rim()
 	_prepare()
@@ -74,8 +72,8 @@ func _run() -> void:
 					highest = maxf(highest, top if top != INF else 0.0)
 				gone.append("%d at %d deg" % [out, slant])
 				left += out
-			print("rim holds [%s] %3d Hz %2d m/s: of %d each gone %s, highest ball that stayed %.1f m, %d kicks or boosts, at most %d marks" % [_act(), hz, speed,
-				SIDES, ", ".join(gone), highest, kicks + boosts - acts, marks])
+			print("rim holds [%s] %3d Hz %2d m/s: of %d each gone %s, highest ball that stayed %.1f m, %d kicks or boosts" % [_act(), hz, speed,
+				SIDES, ", ".join(gone), highest, kicks + boosts - acts])
 	Engine.physics_ticks_per_second = 90
 	if _act() != "roll":
 		t.check("the pilot did it out there", kicks + boosts > 40, "%d times" % (kicks + boosts))

@@ -7,6 +7,7 @@ const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
+const PadDiagram := preload("res://src/ui/pad_diagram.gd")
 const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -24,6 +25,7 @@ const GOAL := [
 ]
 
 var back: Button
+var pad_diagram: PadDiagram
 var diagram
 var pictures := {}
 var page_button: Button
@@ -61,6 +63,10 @@ func _init() -> void:
 	diagram = ControlsDiagram.new()
 	diagram.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_diagram_plate.add_child(diagram)
+	pad_diagram = PadDiagram.new(diagram.custom_minimum_size)
+	pad_diagram.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pad_diagram.visible = false
+	_diagram_plate.add_child(pad_diagram)
 	add_child(_diagram_plate)
 	for ids in MechanicsDiagram.PAGES:
 		var row := _mechanics_row(ids)
@@ -100,7 +106,7 @@ func toggle_pictures() -> void:
 func show_page(index: int) -> void:
 	page = index
 	var rules_page := page == _rows.size() + 1
-	diagram.visible = page == 0
+	_show_diagram()
 	if _diagram_plate != null:
 		_diagram_plate.visible = page == 0
 	for i in _rows.size():
@@ -121,6 +127,11 @@ func show_page(index: int) -> void:
 		page_button.text = "Rules"
 	else:
 		page_button.text = "Controls"
+
+
+func _show_diagram() -> void:
+	diagram.visible = page == 0 and not Glyphs.is_pad()
+	pad_diagram.visible = page == 0 and Glyphs.is_pad()
 
 
 func _show(name: String) -> void:
@@ -178,6 +189,8 @@ func credit_text() -> String:
 func refresh_keys() -> void:
 	if diagram != null and diagram.has_method("set_class"):
 		diagram.set_class(diagram.def)
+	_show_diagram()
+	pad_diagram.queue_redraw()
 	for rule in FieldNotes.FIELD_RULES:
 		rules[rule["id"]].setup(FieldNotes.rule_parts(rule))
 

@@ -25,7 +25,6 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
-const REDUCED_FLASH: float = SettingsStore.REDUCED_FLASH
 const SPINE_CAP_MS := 60.0
 const SHAKE_CAP := 0.5
 const IMPACT_ZOOM_FRAMES := 2
@@ -51,21 +50,21 @@ const PUNCH_PRESETS := {
 		"shot_kick": 1.35, "shot_recoil": 1.45, "shot_rumble": 0.90, "shot_cooldown_ms": 75,
 		"move_fov": 1.10, "move_squash": 1.30, "carve_bank": 0.11, "carve_kick": 0.16,
 		"bump_squash": 1.30, "bump_kick": 1.25,
-		"heavy_stop_mult": 1.22, "impact_zoom_mult": 1.35, "rim_alpha": 0.42, "rim_s": 0.24,
+		"heavy_stop_mult": 1.22, "impact_zoom_mult": 1.35,
 		"spring": 340.0, "damping": 12.5, "speed_couple": 0.0, "fov_snap_s": 0.28,
 	},
 	"snap": {
 		"shot_kick": 1.00, "shot_recoil": 1.00, "shot_rumble": 0.75, "shot_cooldown_ms": 70,
 		"move_fov": 1.00, "move_squash": 1.05, "carve_bank": 0.08, "carve_kick": 0.12,
 		"bump_squash": 1.10, "bump_kick": 1.10,
-		"heavy_stop_mult": 1.08, "impact_zoom_mult": 1.15, "rim_alpha": 0.30, "rim_s": 0.18,
+		"heavy_stop_mult": 1.08, "impact_zoom_mult": 1.15,
 		"spring": 460.0, "damping": 19.0, "speed_couple": 0.0, "fov_snap_s": 0.22,
 	},
 	"overdrive": {
 		"shot_kick": 1.20, "shot_recoil": 1.15, "shot_rumble": 1.00, "shot_cooldown_ms": 65,
 		"move_fov": 1.35, "move_squash": 1.20, "carve_bank": 0.14, "carve_kick": 0.22,
 		"bump_squash": 1.20, "bump_kick": 1.35,
-		"heavy_stop_mult": 0.96, "impact_zoom_mult": 1.28, "rim_alpha": 0.38, "rim_s": 0.15,
+		"heavy_stop_mult": 0.96, "impact_zoom_mult": 1.28,
 		"spring": 560.0, "damping": 20.0, "speed_couple": 0.35, "fov_snap_s": 0.19,
 	},
 }
@@ -87,7 +86,6 @@ const PULSE_MAX := 0.22
 const SHELL_SWING := 0.15
 
 const SPRING := 420.0
-const DAMPING := 17.0
 const MAX_SQUASH := 0.50
 const SPRING_STEP := 1.0 / 120.0
 const MAX_SPRING_STEPS := 64
@@ -133,6 +131,8 @@ var hit_stop_log: Array = []
 var hit_stop_sink: Callable
 var localized_stop_sink: Callable
 var _pending_localized := {}
+# A weak point's longer hold waits for the blow that found it. A shot holds nothing, there too.
+var _weak_stop_ms := 0.0
 var resolve_of: Callable
 var plating_of: Callable
 var heft_of: Callable
@@ -226,6 +226,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "beacon_unsealed", _on_unsealed)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
+	SignalWire.listen(events, "weight_lifted", _on_weight_lifted)
 	SignalWire.listen(events, "heft_class_dropped", _on_heft_class)
 	SignalWire.listen(events, "boss_weak_point_hit", _on_weak_point)
 	SignalWire.listen(events, "enemy_rebounded", _on_rebounded)
@@ -233,7 +234,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "scrap_lost", _on_scrap_lost)
 	SignalWire.listen(events, "sticky_detonated", _on_detonated)
 	SignalWire.listen(events, "rocket_jumped", _on_rocket_jumped)
-	SignalWire.listen(events, "part_gained", _on_part)
+	SignalWire.listen_part_shown(events, _on_part)
 	SignalWire.listen(events, "core_gained", _on_core)
 	SignalWire.listen(events, "quick_break", _on_quick_break)
 	SignalWire.listen(events, "harpoon_bit", _on_harpoon_bit)
@@ -391,8 +392,6 @@ func set_reduced_motion(on: bool) -> void:
 	_reduced_motion = on
 	if camera != null:
 		camera.reduced_motion = on
-	if vfx != null and vfx.edge != null:
-		vfx.edge.flash_scale = REDUCED_FLASH if on else 1.0
 
 
 func comfort(id: String) -> float:
@@ -424,18 +423,6 @@ func _speed_boost_mult() -> float:
 func _escalate_heavy_stop(base_ms: float) -> float:
 	var mult := float(punch_preset()["heavy_stop_mult"])
 	return clampf(maxf(base_ms, HEAVY_STOP_FLOOR_MS) * mult, HEAVY_STOP_FLOOR_MS, HEAVY_STOP_CAP_MS)
-
-
-func _rim_flash(tint: Color, scale := 1.0) -> void:
-	if _reduced_motion or shake_scale <= 0.0:
-		return
-	var preset := punch_preset()
-	var strength := clampf(float(preset["rim_alpha"]) * scale * shake_scale, 0.0, 0.55)
-	if strength <= 0.01:
-		return
-	_log_push(hook_log, ["rim_flash", punch_mode()])
-	if vfx != null and vfx.edge != null and vfx.edge.has_method("pulse_rim"):
-		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
 # Loads the springs and throws the pilot in the seat. The shell is steel and keeps its shape.
@@ -486,7 +473,6 @@ func _on_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
 	rumble("slammed", minf(strength, 1.0))
 	_camera("kick", "slammed", Vector3.DOWN, (0.38 + 0.38 * minf(strength, 1.5)) * float(preset["bump_kick"]) * couple)
 	_camera("punch_fov", "slammed", Vector3.ZERO, -4.6 * minf(strength, 1.5) * float(preset["impact_zoom_mult"]), float(preset["fov_snap_s"]))
-	_rim_flash(Palette.AMBER, clampf(strength, 0.5, 1.2))
 
 
 func _process(delta: float) -> void:
@@ -732,8 +718,11 @@ func flush() -> void:
 	if camera != null and shake > 0.0:
 		request_shake(shake, 0.3 if float(landed["shake"]) > float(struck["shake"]) else 0.2, String(landed["fact"]) if float(landed["shake"]) > float(struck["shake"]) else "enemy_struck")
 	var stop := maxf(float(landed["stop"]), float(struck["stop"]))
-	if stop > 0.0:
+	if stop > 0.0 and _weak_stop_ms > stop:
+		request_hit_stop(_weak_stop_ms / 1000.0, "boss_weak_point_hit")
+	elif stop > 0.0:
 		request_hit_stop(stop / 1000.0, String(landed["fact"]) if float(landed["stop"]) > float(struck["stop"]) else "enemy_struck")
+	_weak_stop_ms = 0.0
 	_pending_localized.clear()
 	_flush_kills()
 
@@ -775,8 +764,6 @@ func _flush_weighed() -> Dictionary:
 	if float(out["stop"]) >= 25.0:
 		if float(out["stop"]) < 55.0:
 			out["stop"] = _escalate_heavy_stop(float(out["stop"]))
-		var rim_tint: Color = Palette.BRASS if String(out["fact"]) in ["posture_break", "boss_defeated"] else Palette.AMBER
-		_rim_flash(rim_tint, 1.0)
 	_weighed.clear()
 	return out
 
@@ -873,7 +860,6 @@ func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
 	_camera("kick", fact, along, kick * float(preset["bump_kick"]) * couple)
 	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy")
 	squash(0.28 * float(preset["move_squash"]), along)
-	_rim_flash(Palette.AMBER, 0.85)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.5, EventKinds.color("landed"), dust)
 
@@ -890,8 +876,8 @@ func _on_weak_point(_point_id: String) -> void:
 	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
 	impact_zoom("boss_weak_point_hit")
 	rumble("boss_weak_point_hit")
-	_rim_flash(Palette.BRASS, 0.95)
-	request_hit_stop(_escalate_heavy_stop(stop_ms_for(30.0, true)) / 1000.0, "boss_weak_point_hit")
+	_weak_stop_ms = _escalate_heavy_stop(stop_ms_for(30.0, true))
+	_queue_flush()
 
 
 func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
@@ -973,7 +959,6 @@ func _flush_kills() -> void:
 	for mark in [2, 4, 8]:
 		if before < mark and _multi_size >= mark:
 			_log_push(multi_log, [mark, now])
-			request_hit_stop(float(row["multi_stop_ms"]) / 1000.0, "multi_kill")
 			rumble("multi_kill", minf(0.5 + mark / 8.0, 1.0))
 			_camera("punch_fov", "multi_kill", Vector3.ZERO, -2.0 - mark * 0.5, 0.3)
 			if audio != null:
@@ -1015,7 +1000,6 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 	pulse(0.16)
 	impact_zoom("core_gained")
 	rumble("piece_shattered", 0.8)
-	_rim_flash(EventKinds.color("core_gained"), 0.85)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("fountain", at + Vector3.UP * 0.6, EventKinds.color("core_gained"), int(EventKinds.juice("core_gained")["fountain"]))
 
@@ -1145,6 +1129,12 @@ func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
 	squash(-float(row["squash"]), Vector3.UP)
 
 
+func _on_weight_lifted(_heft: float) -> void:
+	squash(0.32, Vector3.UP)
+	rumble("heft_class_changed")
+	_log_push(hook_log, ["weight_lifted", "heft_class_changed"])
+
+
 func _on_heft_class(heft_class: int, _heft: float) -> void:
 	if heft_class > _heft_class:
 		squash(0.32, Vector3.UP)
@@ -1220,7 +1210,6 @@ func _on_redline_blast(_at: Vector3, force: float) -> void:
 	_camera("kick", "heat_blast", Vector3.DOWN, 0.42 * clampf(force / 20.0, 0.8, 1.4) * float(preset["bump_kick"]))
 	impact_zoom("heat_blast")
 	squash(0.32 * float(preset["move_squash"]), Vector3.UP)
-	_rim_flash(Palette.HAZARD, 1.0)
 
 
 func _wire_loop_rumble(events) -> void:
@@ -1290,7 +1279,8 @@ func request_hit_stop(seconds: float, fact: String) -> void:
 	if not in_play or not spaced or wanted < STOP_FLOOR_MS or sent < minf(wanted, STOP_TRIM_FLOOR_MS):
 		_log_push(hit_stop_log, [seconds, 0.0, fact, now])
 		return
-	_stops.append([now, sent])
+	if not _only_wrecks():
+		_stops.append([now, sent])
 	_log_push(hit_stop_log, [seconds, sent / 1000.0, fact, now])
 	_log_push(hook_log, ["hit_stop", fact])
 	if hit_stop_sink.is_valid():
@@ -1303,6 +1293,12 @@ func request_hit_stop(seconds: float, fact: String) -> void:
 			_pending_localized.get("at", Vector3.ZERO),
 			bool(_pending_localized.get("shear", false))
 		)
+
+
+# A wreck is not held, so a blow that only left wrecks leaves the next machine its hold.
+func _only_wrecks() -> bool:
+	var targets: Array = _pending_localized.get("targets", [])
+	return not targets.is_empty() and targets.all(func(body): return not is_instance_valid(body) or (body.has_method("is_dead") and body.is_dead()))
 
 
 func reset_stops() -> void:

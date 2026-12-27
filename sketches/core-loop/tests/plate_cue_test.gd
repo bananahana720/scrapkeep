@@ -53,6 +53,14 @@ func _added(mat: StandardMaterial3D, u: float, v: float) -> float:
 	return mat.emission_energy_multiplier * px.r
 
 
+func _look_again(combat, machines = null) -> void:
+	combat._tint(machines)
+
+
+func _cracks_shown(node: Node) -> int:
+	return node.find_children("FractureChevron*", "MeshInstance3D", true, false).filter(func(crack: Node) -> bool: return crack.is_visible_in_tree()).size()
+
+
 func _draws(node: Node) -> int:
 	var n := 0
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -184,7 +192,7 @@ func _run() -> void:
 			combat._shred[brute.get_instance_id()] = {"amount": 1.0e9, "cap": 1.0e9, "idle": 0.0}
 		else:
 			combat._shred.erase(brute.get_instance_id())
-		combat._tint()
+		_look_again(combat)
 		var expect: String = "amber" if combat.punch_now() >= combat.plating_of(brute) else "slate"
 		_check(brute.tint_state == expect, "combat _tint writes tint_state (%s, expected %s)" % [brute.tint_state, expect])
 		var want := EventKinds.state_color("will_break") if brute.tint_state == "amber" else EventKinds.role_color("slate")
@@ -231,5 +239,21 @@ func _run() -> void:
 			var b_face := _added(bmat, 1.0 / 6.0, 0.25)
 			_check(b_slate > 0.0 and b_slate < b_edge and is_zero_approx(b_face) and bmat.albedo_color == Enemy.PLATE_CLOSED,
 				"%s: amber lights the plate rim (%.2f), not the face (%.2f); slate lights the rim lower (%.2f)" % [kind, b_edge, b_face, b_slate])
+	# Colour alone is no sign: every plated miniboss cracks as the brute does, on both leaves of its armour, once hits have
+	# softened it so far that the next blow gets through, and the cracks go again when it holds.
+	for kind in ["miniboss", "rogue_crane", "rogue_skip", "rogue_tender"]:
+		var boss: Node3D = game.ctx.spawner.spawn_enemy(kind, Vector3(120, 30, 0))
+		await process_frame
+		var wants: float = boss.plating_now()
+		_look_again(combat, [boss])
+		var whole := _cracks_shown(boss)
+		combat.add_shred(boss, wants / combat.SHRED_PER_PUNCH)
+		_look_again(combat, [boss])
+		var soft := _cracks_shown(boss)
+		combat.wipe_shred(boss)
+		_look_again(combat, [boss])
+		_check(wants > 0.0 and whole == 0 and soft == 2 and _cracks_shown(boss) == 0,
+			"%s: %.0f of plating, cracks shown whole %d, softened %d, whole again %d" % [kind, wants, whole, soft, _cracks_shown(boss)])
+		boss.queue_free()
 	print("plate_cue_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)

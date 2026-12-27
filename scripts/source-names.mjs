@@ -26,10 +26,16 @@ const blank = (text, pattern) => text.replace(pattern, (hit) => hit.replace(/[^\
 const TOP_LEVEL =
   /^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(?:func|var|const|signal|enum|class)\s+(\w+)/;
 
+const TOP_LEVELS =
+  /^(?:@\w+(?:\([^)\n]*\))?[^\S\n]+)*(?:static[^\S\n]+)?(?:func|var|const|signal|enum|class)[^\S\n]+(\w+)/gm;
+
 export function twiceDeclared(text) {
+  const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
+  // quirk: nearly every script names each thing once, and then no line has to be looked at alone.
+  const names = (code.match(TOP_LEVELS) ?? []).map((hit) => /\w+$/.exec(hit)[0]);
+  if (new Set(names).size === names.length) return [];
   const seen = new Map();
   const out = [];
-  const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
   for (const [i, line] of code.split("\n").entries()) {
     const name = TOP_LEVEL.exec(line)?.[1];
     if (!name) continue;

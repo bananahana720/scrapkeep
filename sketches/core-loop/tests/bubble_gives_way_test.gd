@@ -380,7 +380,12 @@ func _waiting_find() -> void:
 	var lines = _game.ctx.lines
 	lines.notice("opening")
 	var before: bool = _bubble.open_for_line(false) and _bubble.open_for_first_words()
-	_game.ctx.screen_busy.may_show("find:test")
+	# It asks while a line is still being read, so it waits.
+	var busy = _game.ctx.screen_busy
+	var reading: Callable = busy.opening_line
+	busy.opening_line = func(_starter: bool) -> bool: return true
+	busy.may_show("find:test")
+	busy.opening_line = reading
 	var owed: bool = lines.director.is_waiting("opening") and lines.director.told_of("opening", "sable") == 0
 	var plain: bool = _bubble.open_for_first_words() if T.plant_active("--plant-passes-finds") else _bubble.open_for_line(false)
 	_t.check("F1 a line waits behind a find that waits, also with a pilot's first words owed",

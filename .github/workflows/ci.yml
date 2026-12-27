@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+      # A pull request can only read caches of its base branch and of main, so the trunk keeps its own import here.
+      # Without it every machine of every pull request imports the whole project again.
+      - t3/trunk
       - 'stage/*'
   merge_group:
   workflow_dispatch:
@@ -42,6 +45,7 @@ jobs:
       docs: ${{ steps.select.outputs.docs }}
       node: ${{ steps.select.outputs.node }}
       godot: ${{ steps.select.outputs.godot }}
+      ready: ${{ steps.select.outputs.ready }}
       godot_shards: ${{ steps.select.outputs.godot_shards }}
       godot_matrix: ${{ steps.select.outputs.godot_matrix }}
     steps:
@@ -87,13 +91,23 @@ jobs:
           fetch-tags: false
           sparse-checkout: |
             /*
-            !/sketches/core-loop/assets/models/
+            !/sketches/core-loop/assets/models/*
+            /sketches/core-loop/assets/models/park/
+            !/sketches/core-loop/assets/models/park/*
+            /sketches/core-loop/assets/models/park/anchor_*.glb
+            /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/
+            !/sketches/core-loop/assets/models/park/props/*/*
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
-            !/sketches/core-loop/addons/
+            !/sketches/core-loop/addons/*
+            /sketches/core-loop/addons/terrain_3d/
+            !/sketches/core-loop/addons/terrain_3d/*
+            /sketches/core-loop/addons/terrain_3d/src/
           sparse-checkout-cone-mode: false
           persist-credentials: true
 
@@ -132,7 +146,7 @@ jobs:
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
             node scripts/ci/check-budget.mjs --label format:changed --budget 5 -- node scripts/ci/format-changed.mjs --base "$PR_BASE_SHA"
           fi
-          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- npm run sketch:lint
+          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
@@ -188,7 +202,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 1
+          fetch-depth: 2
           fetch-tags: false
           sparse-checkout: |
             /*
@@ -196,9 +210,14 @@ jobs:
             /sketches/core-loop/assets/models/park/
             !/sketches/core-loop/assets/models/park/*
             /sketches/core-loop/assets/models/park/half_pipe_concrete.glb
+            /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/
+            !/sketches/core-loop/assets/models/park/props/*/*
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/addons/
@@ -280,6 +299,97 @@ jobs:
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
             node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
 
+  godot-ready:
+    name: Ready check (scripts, scenes, parks, ten seconds of fight)
+    needs: changes
+    # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
+    # in the cloud may have no hooks, so this is where nobody gets past it.
+    if: needs.changes.outputs.ready == 'true' && github.event_name == 'pull_request'
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Without an import cache the first import takes up to 20 minutes by itself.
+    timeout-minutes: 30
+    steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
+
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Ensure PR base commit for diff
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Godot import cache
+        id: import-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+          clean-on-push-miss: ${{ github.event_name == 'push' }}
+
+      - name: Play it
+        shell: bash
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ready.mjs --full --base "$PR_BASE_SHA"
+
   godot-affected:
     name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
     needs: changes
@@ -291,19 +401,60 @@ jobs:
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # A clean import on a push takes up to 20 minutes by itself.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 2
           fetch-tags: false
           persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Collect repository files for the cache
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+
+      - name: Save repository file cache
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ steps.git-files.outputs.cache-primary-key }}
 
       - name: Ensure PR base commit for diff
         if: github.event_name == 'pull_request'
@@ -426,7 +577,10 @@ jobs:
         run: |
           set -euo pipefail
           tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          engine=0
+          if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
+          exit "$engine"
 
       - name: Publish Godot shard receipt
         if: always()
@@ -441,7 +595,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, godot-ready, godot-affected, godot-full]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -452,6 +606,7 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           NODE_RESULT: ${{ needs.node-tests.result }}
+          GODOT_READY_RESULT: ${{ needs.godot-ready.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
         run: |
@@ -464,6 +619,7 @@ jobs:
             "lint:$LINT_RESULT" \
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
+            "godot-ready:$GODOT_READY_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
             "godot-full:$GODOT_FULL_RESULT"; do
             name="${pair%%:*}"

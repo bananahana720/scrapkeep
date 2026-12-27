@@ -3,6 +3,7 @@ extends SceneTree
 
 # A machine may strike only once the player has had it in view for a moment itself (combat/enemy.gd, "arrival_state").
 #   alone   of a pack of two, one before the camera and one behind it, the first is let in and the second is not;
+#           Nor may it strike in the step after a while without one: a chaser did, 4 m from the ball.
 #   turned  the second is let in once it stands before the camera too.
 #   heard   one that stays unseen near the ball calls out from its side after CALL_AFTER_S, with a wedge beside the ball on that
 #           side, and is let in CALL_LEAD_S later, not before. Its mate beside it comes on the same call. One far off is silent.
@@ -11,6 +12,7 @@ extends SceneTree
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
 const Game := preload("res://src/game.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -21,6 +23,8 @@ const RATES := [60, 90, 120]
 const NEAR_M := 20.0
 const FAR_M := 60.0
 const CALL := "machine_calls"
+# As long as a machine far off can go without a step.
+const RESTS := 30
 const OPENING_S := 10
 const CROWD_RANK := 20
 const OTHERS := 10
@@ -50,9 +54,15 @@ func _run() -> void:
 	await _wait()
 	t.eq("the one in view is let in", front.get_meta("arrival_state"), "live")
 	t.eq("the one behind is not let in by its mate", behind.get_meta("arrival_state"), "entering")
+	behind.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in RESTS:
+		await physics_frame
+	t.check("nor may it strike when the game has not stepped it for a while", AttackBudget.clocked_out(behind))
+	behind.process_mode = Node.PROCESS_MODE_INHERIT
 	behind.global_position = _spot(1.0) + Vector3.UP
 	await _wait()
 	t.eq("it is once it has been in view itself", behind.get_meta("arrival_state"), "live")
+	t.check("and may strike then", not AttackBudget.clocked_out(behind))
 	front.queue_free()
 	behind.queue_free()
 	var usual := Engine.physics_ticks_per_second

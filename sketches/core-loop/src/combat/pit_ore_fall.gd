@@ -3,6 +3,7 @@ extends RefCounted
 # The first piece teaches the shadow. From the second piece on, one rock leads the ball.
 # While the first piece stands no rock lands on a ramp: a player who is still finding out what the skip is for is not
 # thrown off the way to it.
+# While the Warden is open the rocks land beside the ball's way to it, never on it.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -71,6 +72,9 @@ func _loose(phase: int) -> void:
 	var ahead := run.normalized() if run.length() > 0.01 else Vector3.FORWARD
 	_side = -_side
 	var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
+	if _warden.staggered():
+		_beside_the_way(ball, run.length() * warn, phase, warn)
+		return
 	var aim := ball + run * warn
 	# The very first piece drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
 	var first := _place(aim if _taught else ball, phase)
@@ -90,6 +94,20 @@ func _loose(phase: int) -> void:
 		_warden.fleet.events().world_fact.emit(CREAK, ball)
 
 
+# One rock on each side of the straight way from the ball to the open Warden, as far along as the ball will be by then.
+func _beside_the_way(ball: Vector3, along: float, phase: int, warn: float) -> void:
+	var way: Vector3 = (_warden.global_position - ball).slide(Vector3.UP)
+	var ahead := way.normalized() if way.length() > 0.01 else Vector3.FORWARD
+	var aim := ball + ahead * minf(along, way.length())
+	var across := ahead.cross(Vector3.UP) * BESIDE * _side
+	for spot: Vector3 in [aim + across, aim - across]:
+		var beside := _place(spot, phase)
+		if _unmarked(beside):
+			_mark(beside, warn)
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(CREAK, ball)
+
+
 func _place(at: Vector3, phase: int) -> Vector3:
 	return _rig.beside_ramps(at, OFF_RAMP) if phase == Hoist.Phase.SKIP else at
 
@@ -104,6 +122,7 @@ func _unmarked(at: Vector3) -> bool:
 func _mark(at: Vector3, warn: float) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
 	var ring: Node3D = Telegraph.secondary_ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS, warn)
+	ring.struck_by = _warden.kind
 	ring.tall = true  # The rock falls from above.
 	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
 	cue.name = "OreWarning"

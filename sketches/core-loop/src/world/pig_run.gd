@@ -16,9 +16,11 @@ const LANES := [-0.45, 0.35, 0.0, 0.55, -0.2]
 const AWAKE_M := 260.0
 const SENT_UP_M := 1.0
 
-# The hump's side line as the model has it, [along, up], its ramp towards the ball. Rack slots: across, up, along.
-const HUMP := [[-4.5, 0.0], [-3.2, 0.22], [-2.0, 0.68], [-0.9, 1.3], [0.0, 1.9], [3.3, 1.9], [4.5, 0.55], [4.5, 0.0]]
+# The hump's side line as the model has it, [along, up], its ramp towards the ball. A ball from
+# behind rolls up the long back. Both ends lie under the ground. Rack slots: across, up, along.
+const HUMP := [[-4.8, -0.05], [-3.2, 0.22], [-2.0, 0.68], [-0.9, 1.3], [0.0, 1.9], [3.3, 1.9], [11.6, -0.8]]
 const HUMP_HALF_M := 6.0
+const HUMP_BACK_M := 4.5
 # Where a sign about the hump stands: beside its foot, on the ramp's side and off the ball's line.
 const HUMP_GROUP := "launch_hump"
 const SIGN := Vector3(7.0, 1.6, -5.0)
@@ -95,7 +97,7 @@ func _build_hump(at: Vector2, yaw_deg: float, draw: bool) -> void:
 	for p in HUMP:
 		for side: float in [-HUMP_HALF_M, HUMP_HALF_M]:
 			points.append(Vector3(side, p[1], p[0]))
-			if p[1] == 0.0:
+			if p[1] < 0.0:
 				points.append(Vector3(side, -1.5, p[0]))
 	var hull := ConvexPolygonShape3D.new()
 	hull.points = points
@@ -179,7 +181,7 @@ func _send(least := 0.0) -> void:
 
 func _tripped(ball: Vector3, velocity: Vector3) -> bool:
 	var near := _rack.affine_inverse() * ball
-	return absf(near.x) < HUMP_HALF_M + 1.0 and near.z > -TRIP_M and near.z < HUMP[-1][0] and near.y < 6.0 and velocity.length() > TRIP_MPS
+	return absf(near.x) < HUMP_HALF_M + 1.0 and near.z > -TRIP_M and near.z < HUMP_BACK_M and near.y < 6.0 and velocity.length() > TRIP_MPS
 
 
 # The five leave together, ahead of the ball that set them off.

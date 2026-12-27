@@ -35,6 +35,9 @@ const FLUME_STAGE := 2
 const HANG_M := 0.13 + ParkRecipes.SURFACE_LAYER_M
 const SUNK_M := 0.05
 const RAY_EVERY := 23
+# A lining's corners lie on the sides of the ground's squares, where a ray can slip between two triangles. A hole is
+# still there this far to the side.
+const BESIDE_SEAM := Vector3(0.0013, 0.0, 0.0007)
 ## Decks that tools/park_crags.py ends flush with the ground (FLUSH there): the park row, and its park.
 const FLUSH_DECKS := {"net_bowl_deck": "islands"}
 const FLOOR_M := 3.0
@@ -221,11 +224,9 @@ func _check_solid(game: Node, linings: Dictionary) -> void:
 		var missed := 0
 		var seen := 0
 		for i in range(0, points.size(), RAY_EVERY):
-			var ray := PhysicsRayQueryParameters3D.create(points[i] + Vector3.UP * 3.0, points[i] + Vector3.DOWN * 12.0)
-			var hit := space.intersect_ray(ray)
-			while not hit.is_empty() and not String(hit.collider.name).begins_with("Tile"):
-				ray.exclude = ray.exclude + [hit.rid]
-				hit = space.intersect_ray(ray)
+			var hit := _ground_under(space, points[i])
+			if hit.is_empty():
+				hit = _ground_under(space, points[i] + BESIDE_SEAM)
 			seen += 1
 			if hit.is_empty():
 				missed += 1
@@ -234,6 +235,15 @@ func _check_solid(game: Node, linings: Dictionary) -> void:
 			low = minf(low, points[i].y - hit.position.y)
 		_t.check("(f) %s lies on what holds the ball: %.2f to %.2f m over it at %d points" % [lining, low, high, seen],
 			seen > 100 and missed == 0 and high <= HANG_M and low >= -SUNK_M, "%d points without ground" % missed)
+
+
+func _ground_under(space: PhysicsDirectSpaceState3D, at: Vector3) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 12.0)
+	var hit := space.intersect_ray(ray)
+	while not hit.is_empty() and not String(hit.collider.name).begins_with("Tile"):
+		ray.exclude = ray.exclude + [hit.rid]
+		hit = space.intersect_ray(ray)
+	return hit
 
 
 func _check_rim(deck: String, name: String) -> void:

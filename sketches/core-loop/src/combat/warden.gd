@@ -22,14 +22,13 @@ const WardenSolid := preload("res://src/combat/warden_solid.gd")
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
-# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s", and INF is until the stage goes.
 const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
 const PULSE_CYCLE := 6.0
 const PULSE_TELEGRAPH := 2.0
 const PULSE_LIFT := 10.0
-const PULSE_DAMAGE := 10.0
 const REST_FLOOR := 1.0
 const CORE_RADIUS := 6.0
 const LIFT_REACH_UP := 8.0
@@ -100,6 +99,8 @@ var mount_driver = null
 var goal := Callable()
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
+# The place this fight sends the ball to is where its bolt lies.
+var fetch_bolt := false
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
@@ -276,6 +277,10 @@ func family_point() -> String:
 
 
 func family_point_at() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("open_point"):
+		var held_out: Vector3 = mount_driver.open_point(self)
+		if held_out.is_finite():
+			return held_out
 	if mount_driver != null and mount_driver.has_method("core_point"):
 		return mount_driver.core_point()
 	var at: Vector3 = global_position + (_kit.point_offset() if _kit != null else Vector3.UP * 4.0)
@@ -386,7 +391,11 @@ func _physics_process(delta: float) -> void:
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
 	if _solid != null:
-		_solid.follow()
+		_solid_waited += delta
+		if _solid_waited + delta > FAR_SOLID_S + 0.0001 or target == null \
+				or global_position.distance_squared_to(target.shown_position()) < FAR_SOLID_M * FAR_SOLID_M:
+			_solid.follow()
+			_solid_waited = 0.0
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -411,7 +420,9 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered(), open_share())
+	# A fight with a light of its own for the place to hit wants no second one.
+	var own_light: bool = mount_driver != null and mount_driver.has_method("open_point")
+	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -440,6 +451,11 @@ func _step_slag(delta: float) -> void:
 
 func _is_mounted_dam() -> bool:
 	return spec.get("park_landmark", false) and family == Roster.REACTOR and mounting == "dam_face"
+
+
+# The Wardens of the first two parks are built of the works they hang in, and wear no body. `at` is where a Warden hangs.
+static func wears_works(at: String) -> bool:
+	return at in ["dam_face", "flume"]
 
 
 func _is_mounted_flume() -> bool:
@@ -504,6 +520,7 @@ func _leave_slag() -> void:
 		out = Vector3(ball.x - origin.x, 0.0, ball.z - origin.z)
 	var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
 	var node := Telegraph.lane(world_root, terrain, Threat.Type.LANE, origin, dir, SLAG_LENGTH, SLAG_WIDTH)
+	node.struck_by = kind
 	node.set_progress(0.0)
 	_attack_serial += 1
 	var lane := {"from": origin, "dir": dir, "length": SLAG_LENGTH, "width": SLAG_WIDTH,
@@ -866,9 +883,11 @@ func _step_pulse(delta: float, inside: bool) -> void:
 			var crossing: Vector3 = mount_driver.crossing(self)
 			if crossing.is_finite():
 				_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, crossing, mount_driver.MARK_M, 3.0)
+				_core_ring.struck_by = kind
 		else:
 			_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
 			_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
+			_core_ring.struck_by = kind
 			_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		_facts_manage(telegraph())
 		if family == Roster.REACTOR and fleet != null:
@@ -906,6 +925,7 @@ func _step_counter(delta: float) -> void:
 	var reach_bonus := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
 	var radius_m := CORE_RADIUS + 0.75 * escalation + float(reach_bonus.get(variant, 0.0))
 	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)
+	_counter_ring.struck_by = kind
 	_counter_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 	_attack_serial += 1
 	_counter_instance = _attack_serial
@@ -991,6 +1011,11 @@ static func pulse_telegraph(at_stage := 0) -> float:
 	return minf(base, pulse_cycle(at_stage))
 
 
+# No blow opens this guard, only what the ball brings to its place.
+func opened_by_machine() -> bool:
+	return bool(spec.get("strike_relay", false)) and not staggered()
+
+
 # The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.
 func _strikes_relay() -> bool:
 	return bool(spec.get("strike_relay", false)) and mount_driver != null
@@ -1062,8 +1087,13 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+# No ball reaches him within a second from here, and no hook, so his solid takes the shape of his picture less often.
+const FAR_SOLID_M := 200.0
+const FAR_SOLID_S := 0.05
+
 var _drum: CollisionShape3D
 var _solid: WardenSolid
+var _solid_waited := 0.0
 
 
 # The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
@@ -1084,6 +1114,11 @@ func nearest_point(point: Vector3) -> Vector3:
 	var local := global_transform.affine_inverse() * point
 	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
 	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where this bone of his picture is, or he himself when he wears none.
+func bone_place(bone: String) -> Transform3D:
+	return _solid.place_of(bone) if _solid != null else global_transform
 
 
 # Where a blow on his picture lights up, or INF when the plain drum says it.
@@ -1115,6 +1150,10 @@ func _build_body() -> void:
 	_base_color = Palette.CHARCOAL
 	_material = _look.body_material
 	_discharge = CoreDischarge.new(family)
+	if variant == "brood":
+		_discharge.open_color = CoreDischarge.ZINC_CREAM
+		_discharge.rest_color = CoreDischarge.ZINC_REST
+		_discharge.mask_rest = CoreDischarge.ZINC_REST_SHARE
 	add_child(_discharge)
 	fit_camera_shell()
 
@@ -1279,6 +1318,16 @@ func staggered() -> bool:
 	return _posture.staggered
 
 
+# Whether "hit this now" stands on him. A fight that knows when a blow counts says so itself.
+func shows_open() -> bool:
+	return mount_driver.shows_open() if mount_driver != null and mount_driver.has_method("shows_open") else staggered()
+
+
+# Whether his own lamps are dark now, because one light alone says where to hit.
+func lamps_out() -> bool:
+	return mount_driver != null and mount_driver.has_method("lamps_out") and mount_driver.lamps_out()
+
+
 func laid_open() -> bool:
 	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
 
@@ -1339,6 +1388,10 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	# Shut, a blow has no number, no light and no kick: it cost him nothing.
+	var is_shut = spec.get("is_shut")
+	if is_shut is Callable and is_shut.is_valid() and is_shut.call():
+		result.merge({"gain": 0.0, "full": false, "absorbed": true, "futile": true}, true)
 	if _machine_runs() and mount_driver.has_method("machine_judge"):
 		return mount_driver.machine_judge(result, hit_kind)
 	return result
@@ -1553,6 +1606,11 @@ func shed_shell() -> void:
 
 func lies_seconds() -> float:
 	return float(spec.get("lies_s", LIES_S))
+
+
+# Told where he was struck, it says where he comes to lie and how high the floor stands there. Without one he falls straight down.
+func resting_place() -> Callable:
+	return spec.get("resting_place", Callable())
 
 
 func take_damage(_amount: float) -> float:

@@ -102,11 +102,18 @@ func _each_pilot() -> void:
 		var things: int = page.get_parent().get_child_count() if page != null else 0
 		for again in 2:
 			_t.eq("key %d shows its pilot, call %d" % [i + 1, again + 1], page.texture.resource_path if page != null and _page() == page and page.texture != null else "none", PORTRAIT % choice[i].id)
-			_game.screens.wait_for_park(_game.flow.classes.find(choice[i]))
+			_game.screens.wait_for_park(_index(choice[i].id))
 		_t.check("and one page only", page != null and page.get_parent().get_child_count() == things)
 		_game.flow.show_title()
 		await _frames(1)
 	_t.check("the park still loads", not _game.gameplay_ready())
+
+
+# ClassDef makes new rows at every call, so a pilot is looked up in the game's own list by id.
+func _index(id: String) -> int:
+	var at: int = _game.flow.classes.find_custom(func(def): return def.id == id)
+	_t.check("%s is in the game's list" % id, at >= 0)
+	return at
 
 
 func _card_not_dealt() -> void:
@@ -126,7 +133,7 @@ func _card_not_dealt() -> void:
 		"none" if page == null else str(page.texture))
 	_t.check("with the loading bar", _bar().is_visible_in_tree() and _game.play_pending())
 	var things: int = page.get_parent().get_child_count() if page != null else 0
-	_game.screens.wait_for_park(_game.flow.classes.find(ClassDef.by_id(THIRD)))
+	_game.screens.wait_for_park(_index(THIRD))
 	_t.check("asked again, the same page stands alone", page != null and _page() == page and page.get_parent().get_child_count() == things)
 	await _frames(3)
 	_t.check("and stays filled", page != null and _page() == page and (page.texture != null or page.get_child_count() > 0))

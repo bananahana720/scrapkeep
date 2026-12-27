@@ -147,6 +147,26 @@ describe("which names count", () => {
   });
 });
 
+describe("a script that was deleted whole", () => {
+  const raised = (more) =>
+    repo(({ dir, git, commit }) => {
+      const asks = ["extends Node", "func f(row):", "\tprint(row.economy)"];
+      commit("base", { "src/build.gd": BUILD, "src/other.gd": asks, ...more });
+      git("rm", "-q", `${SKETCH}/src/build.gd`);
+      git("commit", "-q", "-m", "gone");
+      return goneNames(dir, { base: "HEAD~1" }).map(({ name }) => name);
+    });
+
+  it("takes no name along if nothing ever loaded it", () => assert.deepEqual(raised({}), []));
+
+  it("takes its names along if a script or a scene loaded it", () => {
+    assert.deepEqual(raised({ "src/user.gd": ['var b = load("res://src/build.gd")'] }), [
+      "economy",
+    ]);
+    assert.deepEqual(raised({ "src/a.tscn": ['path="res://src/build.gd"'] }), ["economy"]);
+  });
+});
+
 describe("where it runs", () => {
   it("is part of sketch:load after a merge, without an engine", () => {
     joined(["\tgame.sell()"], ({ dir }) => {

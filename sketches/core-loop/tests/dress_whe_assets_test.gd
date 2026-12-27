@@ -23,8 +23,13 @@ const MANTLES := {
 }
 
 class MissingMantles extends Hero:
+	var intercepted := 0
+
 	func _warden_scene(path: String) -> Node3D:
-		return null if path.contains("warden_mantle_") else super._warden_scene(path)
+		if path.contains("warden_mantle_"):
+			intercepted += 1
+			return null
+		return super._warden_scene(path)
 
 var _t := T.new("dress_whe_assets_test")
 var game
@@ -77,7 +82,7 @@ func _run() -> void:
 	var bare_rec: Dictionary = game.presentation.hero_assets.warden_of(bare)
 	_t.check("stage 3 stays bare", not bare_rec.is_empty() and bare_rec.mantle == null, "no mantle row")
 	bare.free()
-	# Fallback: the same stage-3 Warden under a loader whose mantle files are missing keeps the bare kit.
+	# Fallback: the same stage-2 Warden under a loader whose mantle files are missing keeps the bare kit.
 	var old = game.presentation.hero_assets
 	game.presentation.remove_child(old)
 	old.queue_free()
@@ -85,9 +90,9 @@ func _run() -> void:
 	game.presentation.add_child(lacking)
 	game.presentation.hero_assets = lacking
 	lacking.setup(game.ctx)
-	var warden := await _warden("reactor", 3)
+	var warden := await _warden("reactor", 2)
 	var rec: Dictionary = lacking.warden_of(warden)
-	_t.check("missing mantle GLB keeps the bare kit", not rec.is_empty() and rec.mantle == null and rec.kit.find_child("MeltRearShell", true, false) == null, "dressed kit without mantle")
+	_t.check("missing mantle GLB keeps the bare kit", lacking.intercepted > 0 and not rec.is_empty() and rec.mantle == null and rec.kit.find_child("MeltRearShell", true, false) == null, "dressed kit without mantle (intercepted %d)" % lacking.intercepted)
 	warden.free()
 	quit(_t.verdict())
 

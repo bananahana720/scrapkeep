@@ -20,6 +20,8 @@ const FISH := {
 	# A stand further down the way: it leaves for it early enough to be there this long before the ball, and
 	# no later than that it gives the stand up for the next. From the ball's edge a stand is clear_of off its line.
 	"there_before": 2.2, "too_late": 1.2, "off_line": 45.0, "clear_of": 8.0,
+	# So much room it leaves between its own side and a ride of the ball.
+	"off_rides": 1.5,
 	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
 	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
@@ -52,6 +54,9 @@ const WEARS := [
 const BOILER := {"radius": 1.1, "length": 2.8}
 # While it waits: how far below its jib the boiler swings, how wide and how fast, and how much bigger.
 const SWING := {"down": 18.5, "out": 10.0, "angle": 0.95, "seconds": 3.4, "size": 1.7}
+
+# Straight away from the ball, or the nearest way past a ride.
+const LEAVES_TO: Array[float] = [0.0, 40.0, -40.0, 80.0, -80.0]
 
 enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE, AIM, STAND, SLUMP }
 
@@ -283,11 +288,11 @@ func stand_ahead() -> Vector3:
 	var soonest := INF
 	var widest := 0.0
 	for at in place.get("goes_ahead", []):
-		var spot := _on_ground(Vector3(float(at[0]), 0.0, float(at[1])))
+		var spot := _stand_at(Vector3(float(at[0]), 0.0, float(at[1])))
 		var to := spot - _ball()
 		var along := to.dot(v.normalized())
 		var beside := absf(to.dot(v.normalized().cross(Vector3.UP)))
-		if along <= 0.0 or beside > float(FISH.off_line) or beside - Tuning.RADIUS < float(FISH.clear_of) or not _gets_to(spot) or seconds_ahead(spot) < float(FISH.too_late):
+		if along <= 0.0 or beside > float(FISH.off_line) or beside - Tuning.RADIUS < float(FISH.clear_of) or not _gets_to(spot) or seconds_ahead(spot) < float(FISH.too_late) or not _clears_rides(spot, seconds_over(spot)):
 			continue
 		# Of two stands side by side the one further off the ball's line.
 		if along < soonest - 5.0 or (along < soonest + 5.0 and beside > widest):
@@ -420,7 +425,7 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 			continue
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
-		if not View.shows(cam, from, ball, touches_down(spot, seconds)):
+		if not View.shows(cam, from, ball, touches_down(spot, seconds)) or not _clears_rides(spot, seconds):
 			continue
 		var faults := 0.0
 		if tried >= int(FISH.tries) or not ball_can_come(spot, ball):
@@ -471,7 +476,10 @@ func _spot_behind() -> Vector3:
 	var way := PackPressure.predict(target, FISH.leap_beats * beat()) - global_position
 	way.y = 0.0
 	var far := way.length() - float(FISH.stays_off)
-	return _within(global_position + way.normalized() * far) if far > float(FISH.shortest) else Vector3.INF
+	if far <= float(FISH.shortest):
+		return Vector3.INF
+	var spot := _within(global_position + way.normalized() * far)
+	return spot if _clears_rides(spot, seconds_over(spot)) else Vector3.INF
 
 
 # Close by, but behind the player's back or in front of the lens.
@@ -493,7 +501,12 @@ func _goes_in_front() -> bool:
 func _within(spot: Vector3, reach: float = FISH.leap_max) -> Vector3:
 	var step := spot - global_position
 	step.y = 0.0
-	return _on_ground(global_position + step.limit_length(reach))
+	return _stand_at(global_position + step.limit_length(reach))
+
+
+# On the ground there, or beside the ride it would stand in the way of.
+func _stand_at(spot: Vector3) -> Vector3:
+	return _on_ground(_beside.call(spot, radius + float(FISH.off_rides)) if _beside.is_valid() else spot)
 
 
 func _on_ground(spot: Vector3) -> Vector3:
@@ -522,21 +535,43 @@ func seconds_over(to: Vector3, least := 0.0) -> float:
 # The ground's own height does not know them, and a line down its middle passes beside an edge its body lands on.
 # Flown tick by tick it comes in lower than on paper, so an edge it would only just clear counts as met.
 func touches_down(to: Vector3, seconds: float) -> Vector3:
-	var t := 0.9
-	var high := global_position.lerp(to, t) + Vector3.UP * (GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t) - float(FISH.comes_in_low))
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _shape.shape
-	query.transform = Transform3D(_shape.global_basis, high + _shape.global_position - global_position)
-	query.motion = to - high
-	query.collision_mask = Hitscan.WORLD
-	var share := get_world_3d().direct_space_state.cast_motion(query)[0]
-	return to if share >= 1.0 else high + query.motion * share
+	return _meets(to, seconds, 0.9, 1)
+
+
+# From this share of the way on, in so many straight pieces: where it meets something, or `to`.
+func _meets(to: Vector3, seconds: float, from: float, pieces: int) -> Vector3:
+	var high := _on_the_arc(to, seconds, from)
+	for k in range(1, pieces + 1):
+		var next := to if k == pieces else _on_the_arc(to, seconds, lerpf(from, 1.0, float(k) / pieces))
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = _shape.shape
+		query.transform = Transform3D(_shape.global_basis, high + _shape.global_position - global_position)
+		query.motion = next - high
+		query.collision_mask = Hitscan.WORLD
+		var share := get_world_3d().direct_space_state.cast_motion(query)[0]
+		if share < 1.0:
+			return high + query.motion * share
+		high = next
+	return to
+
+
+func _on_the_arc(to: Vector3, seconds: float, t: float) -> Vector3:
+	return global_position.lerp(to, t) + Vector3.UP * (GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t) - float(FISH.comes_in_low))
+
+
+# Its way down does not end on the wall of a ride of the ball's: over the second half of the leap it meets no wall there.
+func _clears_rides(to: Vector3, seconds: float) -> bool:
+	if not _beside.is_valid():
+		return true
+	var meets := _meets(to, seconds, 0.5, 5)
+	return (_beside.call(meets, radius) as Vector3).is_equal_approx(meets)
 
 
 func _leap(to: Vector3, seconds: float) -> void:
 	var way := to - global_position
 	velocity = Vector3(way.x / seconds, way.y / seconds + GRAVITY * seconds * 0.5, way.z / seconds)
-	_hook_at = to + Vector3.UP * 1.0
+	# On its way out it takes its hook along.
+	_hook_at = Vector3.INF if leaving else to + Vector3.UP * 1.0
 	goes_to = to
 	if not leaving:
 		_make_room(to)
@@ -940,15 +975,27 @@ func _drop_load(landed: bool, hit := false) -> void:
 # --- it gets away ---
 
 func _start_leaving() -> void:
+	# Sent home in mid-leap it comes down where it was going, not on what is below.
+	var flown := _clock if _airborne and sent_home else -1.0
 	_drop_load(false)
 	_clear_telegraph()
 	_facts_end(true)
-	_pass_through(false)
-	_airborne = false
+	if flown < 0.0:
+		_pass_through(false)
+		_airborne = false
 	_leaps = 0
 	_hook_at = Vector3.INF
 	_begin(Act.LEAVE)
+	if flown >= 0.0:
+		_clock = flown
 	_tell("rogue_left")
+
+
+func fight_on() -> bool:
+	if _airborne or not super.fight_on():
+		return false
+	_begin(Act.LEAP)
+	return true
 
 
 func _step_leave(delta: float) -> void:
@@ -956,16 +1003,66 @@ func _step_leave(delta: float) -> void:
 		if _fly_body(delta, _leap_s):
 			_leaps += 1
 			_clock = _beat_of(FISH.leave_beats) - beat()
-			if _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
-				_gone()
+			if sent_home:
+				if _unwatched():
+					gone()
+			elif _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
+				gone()
 		return
-	_move(delta, Vector3.ZERO)
+	_move(delta, _out_of_the_way() if sent_home else Vector3.ZERO)
+	if sent_home and is_home():
+		_hook_at = Vector3.INF
+		return
 	_whirl()
-	if _clock >= _beat_of(FISH.leave_beats):
+	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)) and not is_flung():
+		if sent_home:
+			_leap_home()
+			return
 		var out := -_flat_to_ball()
 		out = out.normalized() if out.length() > 0.5 else global_basis.z
-		var spot := _on_ground(global_position + out * float(FISH.leave_metres))
-		_leap(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
+		for degrees in LEAVES_TO:
+			var spot := _stand_at(global_position + out.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres))
+			var seconds := maxf(FISH.leave_seconds, seconds_over(spot))
+			if _clears_rides(spot, seconds) or degrees == LEAVES_TO[-1]:
+				_leap(spot, seconds)
+				break
+
+
+# Home, or a leap nearer to it, over what stands in the way or past it: a machine that flies into a wall slides along it.
+func _leap_home() -> void:
+	var straight := way_home(FISH.leave_metres)
+	var first := Vector3.INF
+	for degrees in WAYS_ROUND:
+		var spot := _on_ground(global_position + straight.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres))
+		if first == Vector3.INF:
+			if place.has("at") and Vector2(place.at[0] - global_position.x, place.at[1] - global_position.z).length() < float(FISH.leave_metres):
+				spot = _on_ground(Vector3(float(place.at[0]), 0.0, float(place.at[1])))
+			first = spot
+		elif not _leaves_room(spot):
+			continue
+		for seconds in [maxf(FISH.leave_seconds, seconds_over(spot)), float(FISH.leap_longest)]:
+			if _flies_free(spot, seconds):
+				_leap(spot, seconds)
+				return
+	_leap(first, maxf(FISH.leave_seconds, seconds_over(first)))
+
+
+# Whether nothing built stands in the arc of a leap, up to where it comes down.
+func _flies_free(to: Vector3, seconds: float) -> bool:
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _shape.shape
+	query.collision_mask = Hitscan.WORLD
+	var from := global_position + Vector3.UP
+	for k in range(1, 13):
+		var t := k / 13.0
+		var next := global_position.lerp(to, t) + Vector3.UP * (GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t))
+		query.transform = Transform3D(_shape.global_basis, from + _shape.global_position - global_position)
+		query.motion = next - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		from = next
+	return true
 
 
 func _die() -> void:
@@ -1022,11 +1119,12 @@ func _show_core() -> void:
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
-	if _hook_at.is_finite():
-		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
 	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
+	# Once the body leans as it is drawn, or the hook would hang beside its rope.
+	if _hook_at.is_finite():
+		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 
 
 func _leaning(way: Vector3, angle: float) -> Basis:

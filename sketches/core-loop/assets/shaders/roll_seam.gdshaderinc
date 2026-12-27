@@ -32,14 +32,20 @@ vec4 roll_marks(vec3 position_on_shell) {
 	return vec4(broad * (1.0 - foreign), narrow, foreign, max(seams, scratch) * (seams > scratch ? -1.0 : 1.0));
 }
 
+// The half that sets off the paint somebody chose: dark as always, but pale beside a paint that is dark itself.
+vec3 roll_night(vec3 night, vec4 worn) {
+	float light = dot(worn.rgb, vec3(0.2126, 0.7152, 0.0722));
+	return mix(night, vec3(0.60, 0.55, 0.43), worn.a * (1.0 - smoothstep(0.045, 0.085, light)));
+}
+
 // Paint with the marks on it. The broad belt is dark because it runs over the light half, the narrower one ochre because it
 // runs over the dark half: both stand out on the resting coat too. No red: on the ground red means danger.
-vec3 roll_marked(vec3 paint, vec4 marks) {
+vec3 roll_marked(vec3 paint, vec4 marks, vec3 belt) {
 	const vec3 DARK = vec3(0.008, 0.020, 0.028);
 	const vec3 OCHRE = vec3(0.479, 0.238, 0.027);
 	const vec3 PLUM = vec3(0.065, 0.008, 0.030);
 	const vec3 CREAM = vec3(0.86, 0.80, 0.66);
-	paint = mix(paint, DARK, marks.x);
+	paint = mix(paint, belt, marks.x);
 	paint = mix(paint, OCHRE, marks.y);
 	paint = mix(paint, PLUM, marks.z);
 	return mix(paint, marks.w < 0.0 ? DARK : CREAM, abs(marks.w));
@@ -47,9 +53,10 @@ vec3 roll_marked(vec3 paint, vec4 marks) {
 
 // The whole paint of a hand-built ball: a warm half and a dark half, two wide stripes from pole to pole, one stripe in the
 // pilot's colour, and the marks. The resting coat and the rolling coat both draw this, so nothing changes as the ball starts.
-vec3 roll_paint(vec3 position_on_shell, vec3 stripe) {
-	const vec3 WARM = vec3(0.90, 0.36, 0.05);
-	const vec3 NIGHT = vec3(0.008, 0.020, 0.030);
+// A paint the player chose, with alpha 1, takes the place of the orange.
+vec3 roll_paint(vec3 position_on_shell, vec3 stripe, vec4 worn) {
+	vec3 WARM = mix(vec3(0.90, 0.36, 0.05), worn.rgb, worn.a);
+	vec3 NIGHT = roll_night(vec3(0.008, 0.020, 0.030), worn);
 	const vec3 EDGE = vec3(0.90, 0.80, 0.55);
 	vec3 n = normalize(position_on_shell);
 	float seam = roll_seam(n);
@@ -64,5 +71,5 @@ vec3 roll_paint(vec3 position_on_shell, vec3 stripe) {
 	paint = mix(paint, EDGE, wide_edge);
 	paint = mix(paint, mix(WARM, NIGHT, warm_side), wide);
 	paint = mix(paint, stripe, 1.0 - smoothstep(0.075 - aa, 0.075 + aa, abs(seam + 0.21)));
-	return roll_marked(paint, roll_marks(n));
+	return roll_marked(paint, roll_marks(n), NIGHT);
 }

@@ -26,6 +26,7 @@ var _grids := {}
 
 func _initialize() -> void:
 	_check_rebuilds()
+	# old map: the landing hill, momentum kit and event rings it asks for exist on no park (park_places_test has the parks)
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

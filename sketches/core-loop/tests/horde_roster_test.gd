@@ -163,6 +163,17 @@ func _carries_hit(body: Enemy, whole: bool) -> bool:
 			if paint != null:
 				rest[paint] = paint.albedo_color
 	body.flash()
+	# A body wider than the cream's reach keeps its paint and takes the cream as a layer round the place struck.
+	if body.radius > Enemy.HIT_CREAM_M:
+		var worn := body.find_children("*", "MeshInstance3D", true, false).any(func(part: MeshInstance3D):
+			var layer := part.material_overlay as ShaderMaterial
+			return layer != null and float(layer.get_shader_parameter("weight")) > 0.0)
+		if not worn or whole:
+			return worn
+		body.set_lod_tier(Enemy.LodTier.FAR)
+		var told: bool = body.is_proxy_rendered() and body.crowd_tint().r > 1.0
+		body.set_lod_tier(Enemy.LodTier.NEAR)
+		return told
 	if not body.shader_instances().is_empty():
 		if DisplayServer.get_name() == "headless":
 			return body.crowd_tint().r > 1.0

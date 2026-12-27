@@ -26,7 +26,6 @@ var credit_pool := 0.0
 var credits_accrued := 0.0
 var credits_spent := 0.0
 var hazard_tier := 1
-var setpiece_spike_tiers := 0
 var alive_cap := 18
 
 var stall_meter := 0.0
@@ -39,7 +38,6 @@ var _stall_tier_active := false
 var _highest_announced_tier := 1
 var _last_heading := 0.0
 var _have_heading := false
-var _held_line_s := 0.0
 
 var _purchase_serial := 0
 var _elite_cooldown_s := 0.0
@@ -127,18 +125,6 @@ func behavioral_escalation_snapshot() -> Dictionary:
 		"unlocked_hazards": unlocked_hazards,
 		"income_rate": effective_income_rate(),
 	}
-
-
-func trigger_setpiece_spike(extra_tiers: int = 1, bonus_credits: float = -1.0) -> void:
-	var credits_add := float(_cfg("setpiece_spike_credits", 12.0)) if bonus_credits < 0.0 else bonus_credits
-	var cap_val := float(_cfg("credit_pool_cap", 48.0))
-	setpiece_spike_tiers = maxi(0, setpiece_spike_tiers + extra_tiers)
-	credit_pool = minf(cap_val, credit_pool + maxf(0.0, credits_add))
-	credits_accrued += maxf(0.0, credits_add)
-
-
-func clear_setpiece_spike() -> void:
-	setpiece_spike_tiers = 0
 
 
 func effective_income_rate() -> float:
@@ -463,14 +449,10 @@ func _update_momentum_pressure(delta: float, ball_pos: Vector3, ball_vel: Vector
 			var turn_rate := absf(wrapf(heading - _last_heading, -PI, PI)) / maxf(0.001, delta)
 			if turn_rate >= 0.45:
 				turning = true
-				_held_line_s = 0.0
-			else:
-				_held_line_s += delta
 		_last_heading = heading
 		_have_heading = true
 	else:
 		_have_heading = false
-		_held_line_s = 0.0
 
 	if speed_ratio < stall_ratio or camping:
 		var stall_rate := stall_rise * (1.35 if speed_ratio < stall_ratio and camping else 1.0)
@@ -497,13 +479,12 @@ func _update_hazard_tier(facts: Array) -> void:
 	elif stall_meter <= 0.60:
 		_stall_tier_active = false
 	var stall_tier := 1 if _stall_tier_active else 0
-	var desired := clock_tier + setpiece_spike_tiers + stall_tier
+	var desired := clock_tier + stall_tier
 	if desired > hazard_tier:
 		for next_tier in range(hazard_tier + 1, desired + 1):
 			if next_tier > _highest_announced_tier:
 				_highest_announced_tier = next_tier
-				var reason := "stall_pressure" if stall_tier > 0 and next_tier == desired else \
-					("setpiece_spike" if setpiece_spike_tiers > 0 else "clock_escalation")
+				var reason := "stall_pressure" if stall_tier > 0 and next_tier == desired else "clock_escalation"
 				var memo_idx := clampi(next_tier - 1, 0, maxi(0, memos.size() - 1))
 				facts.append({
 					"kind": "hazard_tier_rose",

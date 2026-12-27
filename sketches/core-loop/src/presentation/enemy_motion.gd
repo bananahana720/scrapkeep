@@ -16,13 +16,8 @@ const ImpactLook := preload("res://src/combat/impact_look.gd")
 
 
 const REST_SWAY := {"style": "sway", "amplitude": 0.045, "beats": 3.0}
-const IDLE_STYLES := ["bob", "sway", "breathe", "hover", "tick"]
-const DEATH_STYLES := ["scatter", "collapse", "spin_down", "pop"]
-const AMPLITUDE_MIN := 0.02
-const AMPLITUDE_MAX := 0.08
 const PARTS_MIN := 3
 const PARTS_MAX := 8
-const SECONDS_MIN := 0.4
 const SECONDS_MAX := 0.7
 const REST_CLOCK := 1.0
 const LOW_PART_CAP := 4
@@ -354,18 +349,6 @@ static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land 
 
 static func active() -> bool:
 	return headless_idle or not AppShell.headless()
-
-
-static func valid_idle(idle: Dictionary) -> bool:
-	return String(idle.get("style", "")) in IDLE_STYLES and _number(idle, "amplitude") \
-		and float(idle.amplitude) >= AMPLITUDE_MIN and float(idle.amplitude) <= AMPLITUDE_MAX \
-		and _number(idle, "beats") and float(idle.beats) > 0.0
-
-
-static func valid_death(death: Dictionary) -> bool:
-	return String(death.get("style", "")) in DEATH_STYLES and death.get("parts") is int \
-		and int(death.parts) >= PARTS_MIN and int(death.parts) <= PARTS_MAX \
-		and _number(death, "seconds") and float(death.seconds) >= SECONDS_MIN and float(death.seconds) <= SECONDS_MAX
 
 
 static func _number(row: Dictionary, field: String) -> bool:
@@ -705,8 +688,16 @@ const FLING_UP := [6.4, 5.0, 7.2, 8.6, 4.4, 6.0]
 # Loose parts that still stand where they were, in the world: {node, weight,
 # rolls}. Light ones fly far, heavy ones drop. Round ones run on.
 static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}) -> Node3D:
-	var held := rows.filter(func(row) -> bool: return row.node is MeshInstance3D and row.node.mesh != null)
+	var held := []
+	for row in rows:
+		if row.node is MeshInstance3D and row.node.mesh != null:
+			held.append(row)
+		elif row.node is Node and row.node.get_parent() == null:
+			row.node.free()
 	if held.is_empty() or parent == null:
+		for row in held:
+			if row.node.get_parent() == null:
+				row.node.free()
 		return null
 	_make_room(held.size())
 	var node: Node3D = (load("res://src/presentation/enemy_motion.gd") as GDScript).new()
@@ -732,6 +723,7 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var world := view.transform
 		var rolls: bool = held[i].rolls and land.is_valid()
 		var piece := MeshInstance3D.new()
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(piece)
 		var box := _hold(piece, view, world, rolls)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -904,7 +896,12 @@ func _physics_process(delta: float) -> void:
 		var mi: MeshInstance3D = piece.node
 		if piece.landed:
 			if size < 1.0:
+				# It shrinks down to the ground it lies on, not round its middle in the air.
+				if not piece.has("lies"):
+					piece.lies = mi.position.y
+					piece.low = maxf(0.0, -(Transform3D(piece.turn, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
 				mi.basis = (piece.turn as Basis) * size
+				mi.position.y = float(piece.lies) - float(piece.low) * (1.0 - size)
 			continue
 		if piece.has("roll") and piece.bounced:
 			_roll_on(piece, world, delta, size)

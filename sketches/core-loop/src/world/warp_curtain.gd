@@ -9,8 +9,6 @@ extends Node3D
 # - Plays existing soft airy brush sound `res://assets/audio/baked_sfx/near_whoosh.wav` from the
 #   touched threads on pass, louder and brisker with speed.
 
-signal post_broken(side: int, at: Vector3)
-signal threads_brushed(speed: float, at: Vector3)
 
 const SHADER := preload("res://assets/materials/highdraft/warp_curtain.gdshader")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -102,10 +100,6 @@ func clear_opening_m() -> float:
 
 func strand_count() -> int:
 	return STRAND_COUNT
-
-
-func is_standing() -> bool:
-	return _standing
 
 
 func has_thread_collider() -> bool:
@@ -219,7 +213,6 @@ func break_post(side: int, going: Vector3 = Vector3.BACK) -> void:
 			_mat.set_shader_parameter("u_fall_dir", _fall_dir)
 			_mat.set_shader_parameter("u_fall_bar_x", _fall_side * FALL_BAR_X_M)
 			_mat.set_shader_parameter("u_fall_bar_z", _fall_dir * FALL_BAR_Z_M)
-	post_broken.emit(s, to_global(Vector3(float(s) * POST_HALF_SPAN_M, 1.0, 0.0)))
 
 
 func step(delta: float, ball_pos: Vector3, ball_vel: Vector3, cam_pos: Vector3) -> void:
@@ -298,14 +291,12 @@ func _play_brush(local_x: float, speed: float) -> void:
 	var db := lerpf(-18.0, -4.5, k)
 	_brush_count += 1
 	_last_brush_db = db
-	var at := to_global(Vector3(local_x, 2.2, 0.0))
 	if _brush != null and is_inside_tree():
 		_brush.position = Vector3(local_x, 2.2, 0.0)
 		_brush.volume_db = db
 		_brush.pitch_scale = lerpf(0.86, 1.18, k)
 		if not AppShell.headless():
 			_brush.play()
-	threads_brushed.emit(speed, at)
 
 
 func _node_local_aabb(node: Node3D) -> AABB:

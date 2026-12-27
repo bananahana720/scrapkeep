@@ -378,10 +378,6 @@ func reach_point() -> Vector3:
 	return global_position + Vector3.UP * 1.2
 
 
-func signal_top() -> float:
-	return _signal.top_height() if _signal != null else 0.0
-
-
 func select_bid(bid: int) -> bool:
 	if spent or spec.get("contract") != Trade.SALVAGE_AUCTION or bid not in Trade.BIDS:
 		return false
@@ -499,6 +495,7 @@ func show_prompt(targeted: bool) -> void:
 		prompt.detail_range = Interactables.RELEASE_REACH + 4.0
 		_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
 		prompt.set_interact("res_scrap" if auction else "res_timer", words(), Glyphs.of("interact") if targeted else "", -1.0, detail)
+		show_hold()
 	else:
 		super.show_prompt(targeted)
 	if targeted and spot_owner == "kindness" and not _offered and not spent:

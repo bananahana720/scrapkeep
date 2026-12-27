@@ -13,6 +13,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const SOUND := "res://assets/audio/foley/%s.wav"
 const DRAWN_M := 170.0
+# From here on what is only drawn moves once for each picture, however many steps lie between two.
+const STEPPED_M := 45.0
 const OVERHEARD_M := 55.0
 const LOOK_EVERY_S := 0.1
 # What gives the ball away, as a share of the row's own `alert` distance.
@@ -78,6 +80,7 @@ var _acts: Array[Dictionary] = []
 var _props: Array[Dictionary] = []
 var _clock := 0.0
 var _look := 0.0
+var _picture := -1
 var _overheard := false
 # A pack sent after the ball only stops for a moment. One that lives here waits.
 var _patience := INF
@@ -176,6 +179,7 @@ static func line_up(row: Dictionary, pack: Array, parent: Node3D, player, terrai
 	node._run.act = row.act
 	node._add_sound(row.sound)
 	node._play(0.0)
+	node._move_props()
 	return node
 
 
@@ -288,6 +292,7 @@ func _cast(able: Array) -> void:
 		_join(idle[i], _acts[0], Acts.BYSTANDER, true, Vector3(3.4 * i - 4.0, 0.0, 6.4), 32.0)
 	_add_sound(Roster.row(_acts[0].kind).work.get("sound", ""))
 	_play(0.0)
+	_move_props()
 
 
 # The leader of a pack is bigger than its crew, and so are its tools.
@@ -458,11 +463,15 @@ func _physics_process(delta: float) -> void:
 			_startle(hand, ball, delta)
 		elif _clock >= hand.tell:
 			hand.enemy.notice("told")
+	var fresh := away < STEPPED_M or racing() or _picture != Engine.get_process_frames()
 	if away < DRAWN_M:
 		_keep_up()
 		_play(delta)
+		if fresh:
+			_picture = Engine.get_process_frames()
+			_move_props()
 	_kick(ball, delta)
-	if away < DRAWN_M:
+	if fresh and away < DRAWN_M:
 		_lay_blots()
 	if _pack.is_empty():
 		_pack_up(delta, away)
@@ -542,7 +551,15 @@ func _play(delta: float) -> void:
 			spot = hand.from.lerp(spot, smoothstep(0.0, 1.0, _clock / PLACES_S))
 			if racing():
 				spot.y += LEAP_UP * sin(PI * _clock / PLACES_S)
-		hand.enemy.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn) * Basis(Vector3.UP, hand.front), spot)
+		var pose_at := Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn) * Basis(Vector3.UP, hand.front), spot)
+		if racing():
+			hand.enemy.place_in_scene(pose_at)
+		else:
+			hand.enemy.global_transform = pose_at
+
+
+# The tools they work with.
+func _move_props() -> void:
 	for prop in _props:
 		if prop.loose or not is_instance_valid(prop.view) or not (racing() or _busy(prop.stage)):
 			continue
@@ -622,7 +639,7 @@ func _fall_off(hand: Dictionary, delta: float) -> void:
 	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
 	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * SPILL_UP)
 	var tips := sin(TAU * WOBBLES * shaky) * WOBBLE * shaky * (1.0 - t)
-	enemy.global_transform = Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks), spot)
+	enemy.place_in_scene(Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks), spot))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()
@@ -656,6 +673,10 @@ func _lay_blots() -> void:
 		if prop.blot == null or not is_instance_valid(prop.view):
 			continue
 		var view: MeshInstance3D = prop.view
+		# Under one that has not moved it lies right already.
+		if prop.get("laid") == view.global_transform:
+			continue
+		prop.laid = view.global_transform
 		var at := view.global_position
 		var ground: float = _terrain.height(at.x, at.z)
 		var low := view.global_transform * view.get_aabb()
@@ -679,7 +700,7 @@ func _tumble(hand: Dictionary, delta: float) -> void:
 	var spot: Vector3 = hand.from + _run.way * TUMBLE_M * (1.0 - (1.0 - t) * (1.0 - t))
 	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
 	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * TUMBLE_UP)
-	enemy.global_transform = Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)), spot)
+	enemy.place_in_scene(Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)), spot))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()

@@ -18,6 +18,10 @@ const Intent := preload("res://src/movement/intent.gd")
 const PROBE_RADIUS := 1.0
 const RUN_OUT := 6.0
 const SEEDS := 20
+# Gates open only in the player's view. Where nothing in view is clear they wait; then the ball turns, an eighth at a
+# time, and rolls on, and within ROLL_ON metres (two seconds at 20 m/s) the gates must open.
+const ROLL_STEP := 4.0
+const ROLL_ON := 40.0
 
 var _game
 var _failures := 0
@@ -109,13 +113,25 @@ func _open_and_check(label: String, stage: int, ball_xz: Vector3, heading: Vecto
 	terrain.use(stage)
 	_game.run.stage = stage
 	build.gates.close()
-	var at: Vector3 = terrain.drop_point(ball_xz.x, ball_xz.z, 1.05)
-	_game.player.reset_to(at, heading * 20.0)
-	_game.player.body().global_position = at
-	build._on_flow_changed("gates")
-	var offers: Array = build.gates.offers
+	var at := Vector3.ZERO
+	var offers: Array = []
+	for try in 8 * (1 + int(ROLL_ON / ROLL_STEP)):
+		var way := heading.rotated(Vector3.UP, TAU * (try % 8) / 8.0)
+		var there := ball_xz + way * ROLL_STEP * (try / 8)
+		if not is_finite(terrain.height(there.x, there.z)):
+			continue
+		at = terrain.drop_point(there.x, there.z, 1.05)
+		_game.player.reset_to(at, way * 20.0)
+		_game.player.body().global_position = at
+		build.gates.close()
+		build._on_flow_changed("gates")
+		offers = build.gates.offers
+		if not offers.is_empty():
+			if try > 0:
+				print("%s: the gates wait until the ball has turned %d degrees and rolled %.0f m" % [label, 45 * (try % 8), ROLL_STEP * (try / 8)])
+			break
 	if offers.is_empty():
-		bad.append("%s: no gates opened" % label)
+		bad.append("%s: no gates opened, whichever way the ball rolls %.0f m" % [label, ROLL_ON])
 		return
 	var exclude := [_ground_rid(stage)] + _parked_rids(stage)
 	for offer in offers:

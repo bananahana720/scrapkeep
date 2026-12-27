@@ -115,7 +115,7 @@ static func _worn_cream(glow: float) -> StandardMaterial3D:
 
 static func _metalwork(slot: String) -> StandardMaterial3D:
 	var cfg: Dictionary = Dig.NB3_W2_PBR[slot]
-	var path := "res://assets/textures/pbr/%s" % cfg.prefix
+	var path := "res://assets/textures/pbr/%s" % cfg.prefix  # gone-name-ok
 	var mat := StandardMaterial3D.new()
 	mat.resource_name = slot
 	mat.albedo_texture = load(path + "_albedo.png")

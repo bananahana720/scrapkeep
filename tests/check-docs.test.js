@@ -292,4 +292,20 @@ test("sitting-kit areas.js try/where prompts reject raw CLI flags, .gd files, an
   assert.ok(skFailures.some((f) => f.message.includes("danger_mark.gd")));
   assert.ok(skFailures.some((f) => f.message.includes("WorldLook.consumed_material")));
   assert.ok(skFailures.some((f) => f.message.includes("--called-shot=on")));
+  assert.match(failRun.stdout, /4 sitting-kit findings/);
+});
+
+test("invalid package.json fails check:docs instead of silently skipping npm script checks", async () => {
+  const brokenPkg = await runCustomRepo({
+    "package.json": "{ not valid json",
+  });
+  assert.equal(brokenPkg.status, 1, brokenPkg.stdout);
+  const hit = brokenPkg.report.findings.find(
+    (entry) =>
+      entry.level === "failure" &&
+      entry.check === "npm-scripts" &&
+      entry.file === "package.json" &&
+      /invalid package\.json/i.test(entry.message),
+  );
+  assert.ok(hit, brokenPkg.stdout);
 });

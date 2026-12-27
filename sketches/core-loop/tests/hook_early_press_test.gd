@@ -12,6 +12,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
@@ -71,11 +72,11 @@ func _rate(hz: int) -> void:
 		t.check("and nothing says it was empty", _dry.is_empty() and _misses == 0 and _fails.is_empty(), "%s: %s %s" % [rate, _dry, _fails])
 		t.check("the pull starts at the catch and nothing jumps", seen.jolt <= PULL / hz, "%s: %.2f m/s in one tick" % [rate, seen.jolt])
 	var soon := await _press({"comes": 0.03})
-	t.check("in reach within a tap, a held press still hooks it", soon.body == _ahead and soon.hooked <= Tuning.HOOK_TAP_S + tick,
+	t.check("in reach within a tap, a held press still hooks it", soon.body == _ahead and soon.hooked <= FeelTuning.live().hook_tap_s + tick,
 		"%s: after %.3f s" % [rate, soon.hooked])
 	var late := await _press({"comes": 0.7})
 	t.check("once the hook is home the press is over", late.body == null, rate)
-	t.check("and is told as empty once, at its end", _dry.size() == 1 and absf(float(_dry[0]) / hz - Tuning.EMPTY_THROW_S) <= tick \
+	t.check("and is told as empty once, at its end", _dry.size() == 1 and absf(float(_dry[0]) / hz - FeelTuning.live().empty_throw_s) <= tick \
 		and _misses == 1 and _fails == ["harpoon no_aim"], "%s: ticks %s, %s" % [rate, _dry, _fails])
 	var free := await _press({"throws": false})
 	t.check("an empty throw leaves speed and course alone", late.velocity.distance_to(free.velocity) <= 0.001,
@@ -95,7 +96,7 @@ func _rate(hz: int) -> void:
 		t.check("a new press counts at once, out, on the way home or just home", second.body == _aside and absf(second.hooked - again) <= tick,
 			"%s, pressed again after %.2f s: hooked after %.3f s" % [rate, again, second.hooked])
 	var renewed := await _press({"again": 0.4})
-	t.check("a new press into nothing starts from the ball", _dry.size() == 1 and absf(float(_dry[0]) / hz - 0.4 - Tuning.EMPTY_THROW_S) <= tick \
+	t.check("a new press into nothing starts from the ball", _dry.size() == 1 and absf(float(_dry[0]) / hz - 0.4 - FeelTuning.live().empty_throw_s) <= tick \
 		and renewed.restarted <= tick, "%s: ticks %s, hook %.3f s out after the new press" % [rate, _dry, renewed.restarted])
 	var low := await _press({"look": Vector3(0.0, -0.3, -1.0), "floor": true})
 	var off := rad_to_deg(Vector3.FORWARD.angle_to(low.way))
@@ -156,7 +157,7 @@ func _press(plan: Dictionary) -> Dictionary:
 		if T.plant_active("--plant-forgets"):
 			kit.empty_held = false
 		if T.plant_active("--plant-tap-throws") and kit.empty_age >= 0.0:
-			kit.empty_age = maxf(kit.empty_age, Tuning.HOOK_TAP_S)
+			kit.empty_age = maxf(kit.empty_age, FeelTuning.live().hook_tap_s)
 		if T.plant_active("--plant-into-the-sand"):
 			kit.empty_way = kit.look
 			kit.empty_reach = 4.0

@@ -4,7 +4,8 @@ extends SceneTree
 # Rolls the ball onto the foot of each of the hoist's ramps and counts how many it keeps: free and with forward held, straight and
 # askew, down the middle and near an edge. Nothing steers a ball here and nothing holds it. A ball that runs out of
 # speed and rolls back down inside the ramp was kept. One that leaves over a side was not.
-# `ramp0` or `ramp1` after `--` rolls onto that one alone.
+# Then it rolls the ball from the shaft at the inner lip of each skip, over its whole width: none may be thrown back.
+# `ramp0` or `ramp1` after `--` rolls onto that one alone, `lip` rolls at the lips alone. `lip hz=60` runs that on another clock.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -19,6 +20,11 @@ const BEFORE_FOOT := 8.0
 const MOST_SECONDS := 7.0
 # Of the 15 rolls of a kind onto one ramp, at least this many stay on. A ramp that is flat at its foot kept 9 and 3.
 const KEPT := {"free": 11, "driven": 13}
+# Metres beside the middle where it meets the lip, and speeds. The ball starts this far out from the shaft.
+const LIP_WAYS := [-7.0, -4.0, 0.0, 4.0, 7.0]
+const LIP_SPEEDS := [8.0, 22.0]
+const LIP_FROM := 16.0
+const LIP_SECONDS := 2.5
 
 var t := T.new("pit_ramp_test")
 var game
@@ -26,6 +32,9 @@ var player
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("hz="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("hz="))
 	seed(1)
 	StageLocks.active = false
 	game = Game.new()
@@ -49,12 +58,38 @@ func _initialize() -> void:
 	var warden = game.flow.warden
 	var rig = warden.mount_driver.pit.rig if is_instance_valid(warden) and warden.mount_driver != null else null
 	if t.check("the Pit stands its hoist", rig != null):
-		var parts := OS.get_cmdline_user_args()
 		for ramp in rig.bearings.size():
-			if parts.is_empty() or "ramp%d" % ramp in parts:
+			if T.plays("ramp%d" % ramp):
 				for kind: String in KEPT:
 					await _table(rig, ramp, kind)
+		if T.plays("lip"):
+			for ramp in rig.bearings.size():
+				await _lip(rig, ramp)
 	quit(t.verdict())
+
+
+func _lip(rig, ramp: int) -> void:
+	var out: Vector3 = rig.bearings[ramp]
+	var side := out.cross(Vector3.UP)
+	var thrown := []
+	player.source.hold = {"move": Vector2(0, 1)}
+	for speed: float in LIP_SPEEDS:
+		for beside: float in LIP_WAYS:
+			var from: Vector3 = rig.global_position + out * LIP_FROM + side * beside
+			from.y = rig.ground.height(from.x, from.z) + 1.05
+			player.reset_to(from, out * speed)
+			var least := INF
+			var far := 0.0
+			for i in roundi(LIP_SECONDS * Engine.physics_ticks_per_second):
+				game.camera.snap(out)
+				await physics_frame
+				far = maxf(far, (player.shown_position() - rig.global_position).dot(out))
+				least = minf(least, player.state.velocity.dot(out))
+				if far > Rig.BAIL_R:
+					break
+			if least < 0.0 or far <= Rig.BAIL_R:
+				thrown.append("%.0f m/s %+.0f m: %.1f m/s, %.0f m out" % [speed, beside, least, far])
+	t.eq("skip %d lets a ball from the shaft on over its whole width" % ramp, thrown, [])
 
 
 func _table(rig, ramp: int, kind: String) -> void:

@@ -1,3 +1,4 @@
+# PLANT --plant-lost-chunk -> [three: each stub Warden lost its four chunks]
 extends SceneTree
 
 const GameScript := preload("res://src/game.gd")
@@ -17,6 +18,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 # finish step, so the test pins the flow's routing, not the beacon, which spine_run_test
 # covers.
 
+# Ticks a run may stay in one stage or one arena before it counts as stuck.
 const TICK_LIMIT := 9000
 
 # The game with the six-stage table in place of the default one.
@@ -81,6 +83,7 @@ var _replays: Array[int] = []
 # Scenario C: the module script behind each arena, and the chunks each stub Warden lost.
 var _modules: Array[String] = []
 var _chunks: Array[int] = []
+var _left := 0
 var _boss_kills := 0
 
 
@@ -144,9 +147,11 @@ func _start() -> void:
 		_worlds.append(w)
 		_events.append("world %d" % w))
 	events.stage_entered.connect(func(s: int, _retry: bool):
+		_ticks = 0
 		_entered.append(s)
 		_events.append("stage %d" % s))
 	events.boss_arena_entered.connect(func():
+		_ticks = 0
 		_events.append("arena")
 		_replays.append(_game.flow.final_stage())
 		var module = _game.flow._boss_module()
@@ -178,8 +183,7 @@ func _start() -> void:
 	_game.flow.choose_class(0)
 
 
-# One posture strike per tick on the stub's Warden: a smash fills its bar to a stagger,
-# the next tick's smash lands on the open core and takes a chunk. The Mind opens by its own clock. Brindle, the scene
+# One right blow per tick, wherever that boss can be hurt. The Mind opens by its own clock, the Waking by its floors. Brindle, the scene
 # module, is routed by his own defeat step.
 func _fight(module) -> void:
 	if module == _game.boss:
@@ -192,9 +196,12 @@ func _fight(module) -> void:
 		return
 	if _chunks.size() < _modules.size():
 		_chunks.append(0)
-	var was: int = warden.chunks_left()
-	Harness.hit(module)
-	_chunks[_chunks.size() - 1] += was - warden.chunks_left()
+		_left = warden.chunks_left()
+	Harness.blow(module)
+	# The Waking loses its piece ticks after the blow, when the ball has gone through the floor.
+	if not T.plant_active("--plant-lost-chunk"):
+		_chunks[_chunks.size() - 1] += _left - warden.chunks_left()
+	_left = warden.chunks_left()
 
 
 func _conclude_three() -> bool:

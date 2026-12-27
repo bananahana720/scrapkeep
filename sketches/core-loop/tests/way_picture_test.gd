@@ -4,6 +4,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
+const MissSign := preload("res://src/ui/miss_sign.gd")
 
 # The picture of how a Warden is broken comes only to a player who does not find out alone, never
 # lies over the ball, the machine or a red warning, and stops for good once two pieces are off.
@@ -65,6 +66,8 @@ func _run() -> void:
 	_waves()
 	_places()
 	_nothing_to_say()
+	_newcomers()
+	_miss_steps_aside()
 	quit(_t.verdict())
 
 
@@ -146,6 +149,12 @@ func _places() -> void:
 	_t.check("clear of the ball", not first.intersects(_ball()), str(first))
 	_t.check("and of the machine", not first.has_point(_cam.unproject_position(_warden.global_position)), str(first))
 
+	var plain := Node3D.new()
+	root.add_child(plain)
+	plain.global_position = _warden.global_position
+	_t.eq("a machine without a point of its own to strike has its place too", WayPicture.machine_box(plain, _cam), WayPicture.machine_box(_warden, _cam))
+	plain.free()
+
 	_begin()
 	_taken.append(first)
 	_until(true, 0.05)
@@ -184,6 +193,91 @@ func _places() -> void:
 	_t.near("read and then pushed away, it takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
 
 
+# Who never broke two pieces gets it as the fight begins, wave or not, and has longer to read it.
+func _newcomers() -> void:
+	var known: Array[String] = []
+	_sign.knows = func(picture: String) -> bool: return picture in known
+	_sign.learned.connect(func(picture: String): known.append(picture))
+	_sign.size = Vector2(root.size)
+	_begin()
+	_warden.mount_driver = Wave.new()
+	_t.near("a newcomer gets it as the fight begins, without waiting for the wave", _until(true, 0.05), WayPicture.NEW_FIRST_S, 0.11)
+	_t.near("and it stands for five seconds", _until(false, 0.05), WayPicture.NEW_SHOWN_S, 0.11)
+	_warden.mount_driver = null
+	_t.near("after that it comes as to everybody", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
+	_t.near("and stands for three", _until(false, 0.05), WayPicture.SHOWN_S, 0.11)
+	_warden.broken = 2
+	_step(0.05)
+	_t.eq("two pieces and it is learned, once", known, ["dam"])
+	_begin()
+	_t.near("in the next fight it waits its fifteen seconds", _until(true, 0.05), WayPicture.FIRST_S, 0.11)
+	_sign.knows = Callable()
+
+
+class Misses extends RefCounted:
+	var told := 0
+	var why := "early"
+
+	func last_miss() -> Dictionary:
+		return {"why": why, "told": told}
+
+
+# The sign of a miss is put beside the drum. When the drum comes under it, it goes to a free place and stays there.
+func _miss_steps_aside() -> void:
+	var plate := MissSign.new()
+	root.add_child(plate)
+	plate.size = Vector2(1280.0, 720.0)
+	var misses := Misses.new()
+	_warden.mount_driver = misses
+	var none := func() -> Array[Rect2]: return []
+	var warning := [Rect2()]
+	var red := func(box: Rect2) -> bool: return warning[0].intersects(box)
+	var ball := Rect2(600.0, 400.0, 80.0, 80.0)
+	var drum := Rect2(560.0, 60.0, 160.0, 160.0)
+	plate.step(0.1, _warden, drum, ball, none, red)
+	misses.told = 1
+	plate.step(0.1, _warden, drum, ball, none, red)
+	var first: Rect2 = plate.rect()
+	_t.check("a miss puts its plate up", first.has_area())
+	drum = Rect2(first.position, drum.size)
+	plate.step(0.1, _warden, drum, ball, none, red)
+	_t.eq("it keeps its place for a moment", plate.rect(), first)
+	for i in 5:
+		plate.step(0.1, _warden, drum, ball, none, red)
+	var second: Rect2 = plate.rect()
+	_t.check("then it steps aside from the drum", second.has_area() and not second.intersects(drum) and not second.intersects(ball), str(second))
+	for i in 5:
+		plate.step(0.1, _warden, drum, ball, none, red)
+	_t.eq("and stands still there", plate.rect(), second)
+	warning[0] = second
+	for i in 2:
+		plate.step(0.1, _warden, drum, ball, none, red)
+	var third: Rect2 = plate.rect()
+	_t.check("a red warning under it sends it on", third.has_area() and not third.intersects(second), str(third))
+	misses.told = 2
+	warning[0] = Rect2(Vector2.ZERO, plate.size)
+	plate.step(0.1, _warden, drum, ball, none, red)
+	_t.check("with red everywhere there is none", not plate.shown())
+	warning[0] = Rect2()
+	plate.step(0.1, _warden, drum, ball, none, red)
+	_t.check("it waits a moment for a free place", plate.shown())
+	warning[0] = Rect2(Vector2.ZERO, plate.size)
+	misses.told = 3
+	for i in 12:
+		plate.step(0.1, _warden, drum, ball, none, red)
+	warning[0] = Rect2()
+	plate.step(0.1, _warden, drum, ball, none, red)
+	_t.check("but not for ever", not plate.shown())
+	misses.told = 4
+	plate.step(0.1, _warden, drum, ball, none, red)
+	_t.check("it is back with the next miss", plate.shown())
+	misses.why = ""
+	plate.step(0.1, _warden, drum, ball, none, red)
+	_t.check("a blow that counts takes it away", not plate.shown())
+	_warden.mount_driver = null
+	plate.queue_free()
+
+
 func _ground(at: Vector2) -> Vector3:
 	var from := _cam.project_ray_origin(at)
 	var way := _cam.project_ray_normal(at)
@@ -197,4 +291,9 @@ func _nothing_to_say() -> void:
 	_until(true, 0.05)
 	_sign.step(0.05, null, _cam, _ball(), _others)
 	_t.check("the end of the fight takes it away", not _sign.shown())
+	_begin()
+	_until(true, 0.05)
 	_warden.free()
+	_sign.step(0.05, null, _cam, _ball(), _others)
+	_t.check("also when he is freed with it", not _sign.shown())
+	_warden = null

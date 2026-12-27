@@ -248,7 +248,8 @@ func _set_spiral() -> void:
 	combat.chain_from(first, first.global_position, bolt)
 	_report("a spiral needs a neighbour", circled.is_empty() and not _build.is_known("linked_spiral")
 		and not _build.found().any(func(line): return "spiral" in String(line).to_lower()), str(_build.found()))
-	var second := _spawn(Vector3(20.5, 0.0, 0.0))
+	# Beside the first one, whatever the ground does there.
+	var second: Node3D = combat.spawn_enemy("chaser", first.global_position + Vector3(2.5, 0.0, 0.0))
 	var hp_before: float = first.hp
 	spec.entry.centre = true
 	var straight: Dictionary = combat.spawn_bolt("rapid_laser", spec)
@@ -256,7 +257,8 @@ func _set_spiral() -> void:
 	straight.chain_range = 5.0
 	var jump = combat.chain_from(first, first.global_position, straight)
 	_report("straight chain stays open", jump == second and circled.is_empty() and first.hp == hp_before,
-		"original %.1f after %.1f" % [hp_before, first.hp])
+		"original %.1f after %.1f, jumped to %s, wanted %s, %.1f m away, circled %s" % [hp_before, first.hp, jump, second,
+			first.global_position.distance_to(second.global_position), circled])
 	var other_before: float = second.hp
 	for attempt in 2:
 		combat.chain_from(first, first.global_position, bolt)

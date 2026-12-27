@@ -7,6 +7,7 @@ extends SceneTree
 # the headless (dummy) renderer like every test here.
 
 const T := preload("res://tests/support/t.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
@@ -257,6 +258,7 @@ func _check_covered_draw() -> void:
 	var foam := flood.find_children("*", "GPUParticles3D", true, false)
 	var powers := warmer.mount("combat_group", 10, "fx_player_1")
 	_check_charge(warmer.mount("combat_group", 10, "fx_effects"))
+	_check_rings(warmer.mount("combat_group", 10, "misc_word_ring"))
 	var previews := foam + powers.find_children("*", "GPUParticles3D", true, false)
 	var processes := previews.map(func(p): return weakref(p.process_material))
 	var water: WeakRef
@@ -264,8 +266,8 @@ func _check_covered_draw() -> void:
 		var mat = plane.material_override
 		if mat is ShaderMaterial and mat.shader == FloodWater.WATER:
 			water = weakref(mat)
-	t.check("the first flood draws water, crest, boundary and both foam emitters",
-		planes.size() == 3 and foam.size() == 2 and foam.all(func(p): return p.emitting))
+	t.check("the first flood draws water, crest, boundary, danger ground with its edge, and both foam emitters",
+		planes.size() == 5 and foam.size() == 2 and foam.all(func(p): return p.emitting))
 	var single := false
 	var batch := false
 	for child in props.get_children():
@@ -313,6 +315,18 @@ func _check_charge(warmed: Node3D) -> void:
 	var missing := owed.keys().filter(func(look): return not ready.has(look)).map(func(look): return owed[look])
 	t.check("the smoke and the flying bits of a charge are drawn before the first charge", missing.is_empty(), str(missing))
 	effects.free()
+
+
+# Every ring the ball can wear has its mesh before the first of them comes in a fight.
+func _check_rings(warmed: Node3D) -> void:
+	var made := warmed.find_children("*", "MeshInstance3D", true, false).map(func(view): return view.mesh)
+	var missing := []
+	for i in Vfx.MAX_RINGS:
+		var ring := Vfx.ring_view(i, Color.WHITE)
+		if ring.mesh not in made:
+			missing.append(i)
+		ring.free()
+	t.check("all %d rings round the ball are made before the first fight" % Vfx.MAX_RINGS, missing.is_empty(), "missing %s" % [missing])
 
 
 # What decides how a pool is drawn: its shader, the shape of its mesh and what each piece carries.

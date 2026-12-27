@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { maskGdStringsAndComments } from "./sketch-lint.mjs";
-import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
+import {
+  definedMethods,
+  definedSignals,
+  methodFindings,
+  signalFindings,
+} from "./sketch-lint-methods.mjs";
 
 const file = (rel, text) => ({ rel, path: `sketches/x/${rel}`, text });
 const tables = { engine: new Set(["get_faces"]), onPurpose: {}, waiting: [] };
@@ -53,4 +58,22 @@ test("a row asked on purpose is stale once the name is defined or nobody asks", 
     findings([file("tests/a.gd", `${ask}func gone():\n\tpass\n`)], { onPurpose })[0].message,
     /is defined now/,
   );
+});
+
+test("a has_signal name nobody declares is named, one made with add_user_signal is not", () => {
+  const files = [
+    file(
+      "src/a.gd",
+      'signal told(at: Vector3)\nfunc go(o):\n\to.add_user_signal("made")\n\tif o.has_signal("told") and o.has_signal(&"made"):\n\t\tpass\n\t# has_signal("in_a_comment")\n\tif o.has_signal("nobody"):\n\t\tpass\n',
+    ),
+  ];
+  const found = (onPurpose) =>
+    signalFindings(files, definedSignals(files), maskGdStringsAndComments, onPurpose);
+  assert.deepEqual(
+    found({}).map((item) => [item.file, item.line]),
+    [["sketches/x/src/a.gd", 7]],
+  );
+  assert.deepEqual(found({ nobody: "a test asserts that it is gone" }), []);
+  assert.match(found({ nobody: "", other: "" })[0].message, /nothing asks/);
+  assert.match(found({ nobody: "", told: "" })[0].message, /is declared now/);
 });

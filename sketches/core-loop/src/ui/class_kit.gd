@@ -158,9 +158,12 @@ static func _shared(_def, verb: String, row_name: String, live := false) -> Dict
 		"words": WORDS.get(verb, verb), "card": true, "row": row_name}
 
 
+# Before a pilot is chosen there is no kit, and every ball boosts.
 static func slot_verb(slot: String, def) -> String:
 	if slot != AbilityState.MOVEMENT:
 		return SLOT_VERBS[slot]
+	if def == null:
+		return "boost"
 	var movement: Dictionary = AbilityState.ABILITIES.get(String(def.movement_id), {})
 	return "harpoon" if "grapple" in movement.get("augments", []) else "boost"
 

@@ -110,6 +110,7 @@ func _play_while_the_park_loads() -> void:
 	_quit("by the game being killed")
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	_game.run_store_path = PATH
 	_game.staged_boot_override = true
 	root.add_child(_game)
@@ -222,6 +223,7 @@ func _finish_supper(where: String) -> void:
 func _boot():
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	game.run_store_path = PATH
 	root.add_child(game)
 	_game = game

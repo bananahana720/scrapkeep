@@ -87,16 +87,6 @@ func extension() -> float:
 	return 0.0
 
 
-func seconds_to_fire() -> float:
-	if phase == CHARGING:
-		return charge - t
-	if phase == RETURNING:
-		return sink - t + charge
-	if phase == HOLDING:
-		return hold - t + sink + charge
-	return 0.0
-
-
 func visual_state() -> String:
 	match phase:
 		READY:

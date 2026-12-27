@@ -1,5 +1,6 @@
 extends RefCounted
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -30,9 +31,12 @@ const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const DigSurfaces := preload("res://src/presentation/dig_surfaces.gd")
+const NB3_W2_PBR := DigSurfaces.NB3_W2_PBR
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
+const MineTrack := preload("res://src/world/mine_track.gd")
 const ThrowLook := preload("res://src/world/throw_look.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 # The swing frames: the middle of the beam over the ground, and how far out the posts and the beam's ends are.
@@ -50,7 +54,7 @@ static var cart_dir := CART_DIR
 
 
 static func reset_for_tests() -> void:
-	_basalt_cliff = null
+	DigSurfaces.reset_for_tests()
 	stone_dir = STONE_DIR
 	mech_dir = MECH_DIR
 	cart_dir = CART_DIR
@@ -131,7 +135,7 @@ class ParkBuild extends Node:
 	var flow
 
 	func _process(_delta: float) -> void:
-		if flow != null and not flow.calm() or builder.waits():
+		if flow != null and not flow.can_prepare_stage() or builder.waits():
 			return
 		if not builder._park_step():
 			finish()
@@ -170,7 +174,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 			if lake != null:
 				lake.bind(ctx.player)
 			# The rescue sites stand on the same signal: dress theirs once they are all in.
-			CounterweightDress.dress.call_deferred(ctx)
+			InPieces.last(CounterweightDress.dress.bind(ctx))
 		return
 
 
@@ -284,6 +288,12 @@ func _ask_ahead() -> void:
 				files.append(BASALT_COLUMN_DIR + "sk_columns_" + String(fallen[2]) + ".glb")
 		for row: Dictionary in BASALT_CLIFFS:
 			files.append(BASALT_COLUMN_DIR + String(row.kind) + ".glb")
+	if _landmark_kind == "headframe":
+		files.append_array(MineTrack.files())
+		files.append_array(SwingGantry.files())
+		files.append(MINE_LAMP_GLB)
+	elif _landmark_kind == "sinkhole":
+		files.append_array(ThrowLook.iron_files())
 	for model: String in W2_BLOCKS + W2_SCREES:
 		_models.append(RUBBLE_DIR + model)
 	for stem: String in MINE_LEFTOVERS:
@@ -629,19 +639,6 @@ func _ground_beds(scenery: Node3D, stage_root: Node3D) -> void:
 	GraphicsPreset.register_dressing_host(host)
 
 
-const NB3_W2_PBR := {
-	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
-	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
-	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 16.0, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
-	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
-	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(0.90, 1.06, 1.40), "world": false, "grain": "plank"},
-	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "vertical"},
-	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "horizontal"},
-	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
-}
-
-
 func _slot_material(slot: String) -> Material:
 	if NB3_W2_PBR.has(slot):
 		if _dir_cache.has(slot):
@@ -889,11 +886,6 @@ static func _at(edge: Dictionary, c: float, a: float) -> Vector2:
 	var yaw: float = edge["yaw"]
 	var t := Vector2(cos(yaw), -sin(yaw))
 	return n * c + t * a
-
-
-static func _tangent(edge: Dictionary) -> Vector2:
-	var yaw: float = edge["yaw"]
-	return Vector2(cos(yaw), -sin(yaw))
 
 
 static func _seat(ground: Callable, edge: Dictionary, c: float, a: float, half: float) -> Vector2:
@@ -1152,20 +1144,21 @@ static func _lamp_volume() -> ArrayMesh:
 
 func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: String) -> void:
 	if landmark_kind == "headframe":
-		_place_moab_arches(batches, sites)
-		_place_copper_benches(batches, sites)
-		_lay_command_cables(_scenery, sites, [
+		_jobs.append(_place_moab_arches.bind(batches, sites))
+		_jobs.append(_place_copper_benches.bind(batches, sites))
+		_jobs.append(_lay_command_cables.bind(_scenery, sites, [
 			[Vector2(-235.0, -320.0), Vector2(-180.0, -240.0), Vector2(-130.0, -140.0), Vector2(-95.0, -30.0),
 				Vector2(-75.0, 90.0), Vector2(-42.0, 195.0), Vector2(-12.0, 248.0)],
 			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(100.0, 56.0), Vector2(88.0, 92.0),
 				Vector2(76.0, 130.0), Vector2(54.0, 172.0), Vector2(46.0, 210.0), Vector2(18.0, 250.0)],
-		])
-		_build_pit_waylamps(_scenery, sites)
-		_build_pit_swing_frames(_scenery, sites)
-		var pools := MineWater.new()
-		_scenery.add_child(pools)
-		pools.setup(sites.map.park.works.rows, func(x: float, z: float) -> float: return sites.height(Vector2(x, z)))
-		_build_pit_hill3_trace(_scenery, sites)
+		]))
+		_jobs.append(func() -> void: _build_pit_waylamps(_scenery, sites))
+		_jobs.append(_build_pit_swing_frames.bind(_scenery, sites))
+		_jobs.append(func() -> void:
+			var pools := MineWater.new()
+			_scenery.add_child(pools)
+			pools.setup(sites.map.park.works.rows, func(x: float, z: float) -> float: return sites.height(Vector2(x, z))))
+		_jobs.append(_build_pit_hill3_trace.bind(_scenery, sites))
 		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
@@ -1477,11 +1470,19 @@ func _build_pit_hill3_trace(scenery: Node3D, sites: ParkSites) -> void:
 # 1) wet mineral streak left of lip 4 behind the shored brow (-138, -12),
 # 2) warm radio wink behind the ore bins (236, -98),
 # 3) cart tracks running straight into solid rock with an overhead mine lamp at barge_apron (-336, 248).
+const ADIT_TRACK_FROM := Vector2(-320.0, 248.0)
+const ADIT_TRACK_M := 28.0
+
+
 func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 	var holder := Node3D.new()
 	holder.name = "PitSecretClues"
 	scenery.add_child(holder)
+	_jobs.append_array([_build_pit_seep.bind(holder, sites), _build_pit_radio.bind(holder, sites),
+		_build_pit_adit_track.bind(holder, sites), _build_pit_adit_lamp.bind(holder, sites)])
 
+
+func _build_pit_seep(holder: Node3D, sites: ParkSites) -> void:
 	# 1. Wet seam puddle + runoff strip hugging the bench floor right outside the shored brow.
 	var seep_st := SurfaceTool.new()
 	seep_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1519,6 +1520,8 @@ func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 	seep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(seep)
 
+
+func _build_pit_radio(holder: Node3D, sites: ParkSites) -> void:
 	# 2. Small steady amber wireless lantern behind the ore bins (uses modelled Lamp mesh).
 	var radio_at := Vector2(236.0, -98.0)
 	var radio_gy := sites.height(radio_at)
@@ -1541,31 +1544,22 @@ func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 				holder.add_child(radio)
 			r_inst.free()
 
-	# 3. Off-book adit cart tracks running straight into the rock wall at barge_apron (-336, 248).
-	var track_st := SurfaceTool.new()
-	track_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.24, 0.21, 0.19)
-	iron.metallic = 0.65
-	iron.roughness = 0.55
-	var rail_box := BoxMesh.new()
-	rail_box.size = Vector3(28.0, 0.24, 0.24)
-	var tie_box := BoxMesh.new()
-	tie_box.size = Vector3(0.35, 0.14, 2.5)
-	var adit_z := 248.0
-	var adit_x_mid := -334.0
-	var adit_y := sites.height(Vector2(adit_x_mid, adit_z))
-	for dz: float in [-0.82, 0.82]:
-		track_st.append_from(rail_box, 0, Transform3D(Basis.IDENTITY, Vector3(adit_x_mid, adit_y + 0.18, adit_z + dz)))
-	for k in range(14):
-		var tx := adit_x_mid - 13.0 + float(k) * 2.0
-		track_st.append_from(tie_box, 0, Transform3D(Basis.IDENTITY, Vector3(tx, adit_y + 0.08, adit_z)))
-	var tracks := MeshInstance3D.new()
+
+func _build_pit_adit_track(holder: Node3D, sites: ParkSites) -> void:
+	# 3. Off-book adit cart tracks running straight into the rock wall at barge_apron (-336, 248): the carts' own track.
+	var tracks := Node3D.new()
 	tracks.name = "PitAditTracks"
-	tracks.mesh = track_st.commit()
-	tracks.material_override = iron
-	tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(tracks)
+	var bed := func(along: float) -> Vector3:
+		var at := ADIT_TRACK_FROM + Vector2.LEFT * along
+		return Vector3(at.x, sites.height(at), at.y)
+	MineTrack.lay(tracks, func(along: float) -> Transform3D: return Transform3D(Basis.looking_at(bed.call(along + 1.0) - bed.call(along), Vector3.UP), bed.call(along)),
+		0.0, ADIT_TRACK_M, 248)
+	for part: MultiMeshInstance3D in tracks.get_children():
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_pit_adit_lamp(holder: Node3D, sites: ParkSites) -> void:
 	if ResourceLoader.exists(MINE_LAMP_GLB):
 		var packed := load(MINE_LAMP_GLB) as PackedScene
 		if packed != null:
@@ -1782,9 +1776,7 @@ static func malpais_basalt_specs() -> Array:
 	return []
 
 
-const BASALT_CLIFF_SHADER := preload("res://assets/park/basalt_cliff.gdshader")
 const BASALT_CLIFF_NEAR_M := 100.0
-static var _basalt_cliff: ShaderMaterial = null
 # Pieces of tools/blender/park/basalt_cliff.py, set into a bare cliff. `at` is the cliff's face, `floor` a place on
 # the ground before it: on the face itself the height map is halfway up. `scale` is the size of the whole piece.
 const BASALT_CLIFFS := [
@@ -1804,7 +1796,7 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 	var holder := Node3D.new()
 	holder.name = "BasaltCliffs"
 	_scenery.add_child(holder)
-	var rock := basalt_cliff_material()
+	var rock := DigSurfaces.basalt_cliff_material()
 	for row: Dictionary in BASALT_CLIFFS:
 		_jobs.append(func() -> void:
 			var kind := String(row.kind)
@@ -1822,15 +1814,6 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 				else:
 					view.visibility_range_end = BASALT_CLIFF_NEAR_M
 					view.visibility_range_end_margin = 6.0)
-
-
-static func basalt_cliff_material() -> ShaderMaterial:
-	if _basalt_cliff == null:
-		_basalt_cliff = ShaderMaterial.new()
-		_basalt_cliff.shader = BASALT_CLIFF_SHADER
-		# Plates of it burst out of a wall.
-		_basalt_cliff.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
-	return _basalt_cliff
 
 
 ## A cliff piece or a stand at the given size, with its solids as one body. The body itself stays unscaled:
@@ -2077,11 +2060,7 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 		if _fx != null:
 			_fx.lamp_centres.append(Vector3(p.x, gy + 4.62, p.y))
 
-	var post_mat := StandardMaterial3D.new()
-	post_mat.albedo_color = Color(0.18, 0.16, 0.15)
-	post_mat.roughness = 0.85
-	post_mat.metallic = 0.45
-
+	var post_mat := ThrowLook.new().iron()
 	var bulb_mat := StandardMaterial3D.new()
 	bulb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bulb_mat.albedo_color = Color(1.0, 0.82, 0.42)
@@ -2108,7 +2087,10 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	bulbs.visibility_range_end = 420.0
 	holder.add_child(bulbs)
 	GraphicsPreset.register_scenery(bulbs)
+	_jobs.append(_build_lamp_wire.bind(holder, sites, post_mat))
 
+
+func _build_lamp_wire(holder: Node3D, sites: ParkSites, post_mat: StandardMaterial3D) -> void:
 	# Sagging catenary wire built directly along the exact span tangent (1 draw call, zero rotation drift).
 	var wire_st := SurfaceTool.new()
 	wire_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2139,7 +2121,10 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	var wire := MeshInstance3D.new()
 	wire.name = "LampStringWire"
 	wire.mesh = wire_st.commit()
-	wire.material_override = post_mat
+	# The same scan, near black: a cable, not a pipe.
+	var wire_mat := post_mat.duplicate() as StandardMaterial3D
+	wire_mat.albedo_color = Color(0.2, 0.19, 0.18)
+	wire.material_override = wire_mat
 	wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wire.visibility_range_end = 380.0
 	holder.add_child(wire)

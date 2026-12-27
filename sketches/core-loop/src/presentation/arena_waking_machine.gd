@@ -75,14 +75,12 @@ var _rises := false
 var _ball_was := Vector2.INF
 var _rotor := Node3D.new()
 var _eyelid: Node3D
-var _pupil: Node3D
 var _iris_outer: Array[Node3D] = []
 var _iris_inner: Array[Node3D] = []
 var _hub := Node3D.new()
 var _rail := Node3D.new()
 var _jaws: Array[Node3D] = []
 var _lamps: Array[Node3D] = []
-var _at_impact := Vector3.ZERO
 var _glow: OmniLight3D
 var _look: OmniLight3D
 var _ram := Node3D.new()
@@ -298,7 +296,6 @@ func _build_face() -> void:
 			else:
 				view.material_override = _iron_vc
 		_eyelid = scene.find_child("EyeLid", true, false) as Node3D
-		_pupil = scene.find_child("EyePupil", true, false) as Node3D
 		_iris_outer.clear()
 		_iris_inner.clear()
 		for i in 8:
@@ -534,7 +531,6 @@ func _lay_track(f: Floors) -> void:
 	var offset := radial.rotated(Vector3.UP, PI * 0.5)
 	var lift := 4.1 + 1.5 * smoothstep(1.0, 2.0, a) + end * 1.2
 	_head.position = at - radial * 8 + offset * 3.8 * end + Vector3.UP * lift
-	_at_impact = _head.position
 	var face := f.ball_at - _head.position
 	_head.rotation.y = atan2(face.x, face.z)
 	_hand.position = at - radial * 8 + Vector3.UP * (4.65 + 0.6 * absf(sin(step * PI)) + end * 2)

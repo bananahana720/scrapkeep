@@ -347,15 +347,17 @@ func _throws_onto_its_mark(lobber) -> void:
 # In a big fight every machine that is drawn whole plays its poses, not only the nearest few.
 func _all_move() -> void:
 	var ball: Vector3 = _game.player.ball_position()
-	var near: Array[Enemy] = []
+	var crowd: Array[Enemy] = []
 	for i in CROWD:
 		var close := i < NEAR
 		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / (NEAR if close else CROWD - NEAR))
 		var at := ball + way * (22.0 if close else 34.0)
-		var enemy: Enemy = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 2.1))
-		if close:
-			near.append(enemy)
+		crowd.append(_game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 2.1)))
 	await _frames(30)
+	# Too steep a place sets a machine down further off, so the nearest are counted where they stand.
+	ball = _game.player.ball_position()
+	crowd.sort_custom(func(a, b): return a.global_position.distance_squared_to(ball) < b.global_position.distance_squared_to(ball))
+	var near := crowd.slice(0, NEAR)
 	for enemy in near:
 		enemy.machine.answer("wave")
 	var still := near.duplicate()

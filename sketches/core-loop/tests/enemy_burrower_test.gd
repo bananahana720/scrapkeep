@@ -8,9 +8,13 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Prefs := preload("res://src/core/motion_prefs.gd")
+const Spoil := preload("res://src/combat/burrower_spoil.gd")
 
 # The yard's flat, empty ground: on a slope a resting ball rolls out of the ring before a burst.
 const MIDDLE := Vector2(0.0, -40.0)
+# How much higher burrower_spoil.gd lifts the inner earth clods from the start of a wind-up to its end, without their bob.
+const RISE_M := 0.08
+const SPAWN_TICKS := 2
 
 
 class YardGame extends Game:
@@ -60,7 +64,7 @@ func _spawn(offset: Vector3):
 	var at := Vector3(ball.x + offset.x, 0.0, ball.z + offset.z)
 	at.y = game.ctx.terrain.height(at.x, at.z) + 0.5
 	var unit = game.combat.spawn_enemy("burrower", at)
-	await _frames(2)
+	await _frames(SPAWN_TICKS)
 	return unit
 
 
@@ -95,13 +99,35 @@ func _attack() -> void:
 	var waited := 0.0
 	var aim: Vector3 = unit.telegraph().center
 	aim.y = game.ctx.terrain.height(aim.x, aim.z)
-	var lifted := false
+	# The clods bob with the time since the machine came, and that time is not the same in each attack. So each tick is
+	# measured against a second mound that bobs alike and never rises.
+	var still := Node3D.new()
+	game.add_child(still)
+	var rest := Spoil.new(still)
+	rest.use_earth_clods()
+	var flat_stones = still.find_child("BasaltClods", true, false)
+	var seen := 0
+	var low := []
+	var astray := []
 	while unit.phase == unit.Phase.WARN and waited < unit.warn_seconds + 1.0:
-		if waited > 0.9:
-			lifted = stones.visible and stones.global_position.distance_to(aim) < 0.1 and stones.pose(0).origin.y > 0.3
 		await physics_frame
 		waited += tick
-	t.check("mound rises at committed ring", lifted)
+		if unit.phase != unit.Phase.WARN or waited < 0.9 - 0.0001:
+			continue
+		rest.pose(aim, (SPAWN_TICKS + frames) * tick + waited, 0.0, -1.0, -1.0, Motion.motion_scale)
+		var rise: float = stones.pose(0).origin.y - flat_stones.pose(0).origin.y
+		if T.plant_active("--plant-burrow-half-rise"):
+			rise *= 0.5
+		if T.plant_active("--plant-burrow-elsewhere"):
+			stones.global_position += Vector3.RIGHT * 0.5
+		seen += 1
+		if rise < RISE_M * (waited - tick) / unit.warn_seconds - 0.0005:
+			low.append("%.3f m at %.3f s" % [rise, waited])
+		if not stones.visible or stones.global_position.distance_to(aim) >= 0.1:
+			astray.append("%.2f m off at %.3f s" % [stones.global_position.distance_to(aim), waited])
+	still.free()
+	t.check("mound rises to the strike", seen >= floori(0.1 / tick) - 1 and low.is_empty(), "%d ticks, low %s" % [seen, low])
+	t.check("mound rises at committed ring", seen > 0 and astray.is_empty(), "%d ticks, astray %s" % [seen, astray])
 	t.check("surfaces within one tick of warn_seconds", unit.phase == unit.Phase.LIVE and absf(waited - 1.0) <= tick + 0.0001,
 		"waited %.3f of %.2f" % [waited, unit.warn_seconds])
 	t.check("surfaced and solid", not unit.hidden and unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
@@ -132,6 +158,33 @@ func _attack() -> void:
 	t.check("dive leaves dust and gravel", contact.visible and stones.multimesh.visible_instance_count > 14)
 	await _frames(ceili(0.6 / tick))
 	t.check("wake clears", not contact.visible and stones.multimesh.visible_instance_count == 14)
+	unit.free()
+
+
+# A thinned step can bring it up a stretch from where it was. The physics server takes such a step for speed, and a body
+# that is solid in that tick strikes the ball with it. PLANT --plant-burrow-solid -> [it is not solid in the step].
+func _comes_up_far_on() -> void:
+	game.player.reset_to(ball)
+	await _frames(30)
+	var unit = await _spawn(Vector3(9.0, 0.0, 3.0))
+	unit.hp = 100000.0
+	var frames := 0
+	while unit.phase != unit.Phase.WARN and frames < 10 * Engine.physics_ticks_per_second:
+		await physics_frame
+		frames += 1
+	unit.warn_seconds = 0.0
+	var was: Vector3 = unit.global_position
+	while unit.phase == unit.Phase.WARN and frames < 12 * Engine.physics_ticks_per_second:
+		was = unit.global_position
+		await physics_frame
+		frames += 1
+	if T.plant_active("--plant-burrow-solid"):
+		unit.set_collision_layer_value(3, true)
+	var step: float = unit.global_position.distance_to(was)
+	t.check("(premise) it comes up a stretch on", unit.phase == unit.Phase.LIVE and step > 1.0, "%.2f m" % step)
+	t.check("it is not solid in the step that sets it down", not unit.hidden and not unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
+	await _frames(2)
+	t.check("it is solid once it stands", unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
 	unit.free()
 
 
@@ -199,6 +252,7 @@ func _run() -> void:
 	for rate in [60, 90, 120]:
 		Engine.physics_ticks_per_second = rate
 		await _attack()
+		await _comes_up_far_on()
 	Engine.physics_ticks_per_second = old_rate
 	Motion.headless_idle = old_idle
 	Motion.motion_scale = old_scale
