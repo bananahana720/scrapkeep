@@ -485,6 +485,13 @@ func tick(_delta: float) -> void:
 		_signal.available(ready_now())
 
 
+# At the auction a tap still cycles the bids, so the key stays, but holding it buys nothing without the cogs.
+func show_hold() -> void:
+	super.show_hold()
+	if spec.get("contract") == Trade.SALVAGE_AUCTION and ctx.run.cogs < offer.cost:
+		prompt.set_hold(-1.0)
+
+
 func show_prompt(targeted: bool) -> void:
 	if spec.has("contract") and not spent:
 		var auction: bool = spec.contract == Trade.SALVAGE_AUCTION

@@ -39,10 +39,19 @@ func _sign(device) -> void:
 		return
 	device.show_prompt(false)
 	var words: String = device.prompt.parts().title
+	var auction: bool = device.get_meta("trade_contract") == Trade.SALVAGE_AUCTION
 	t.check("from afar no key and no hold", not device.prompt.held() and not words.begins_with("Hold"), words)
 	t.check("five words at most", WordBudget.words_in(words) <= Interactables.PROMPT_WORDS, words)
 	device.show_prompt(true)
+	var had: int = game.run.cogs
+	game.run.cogs = 0
+	device.show_prompt(true)
+	t.eq("without the cogs the sign says Need and doesn't ask to hold", [device.prompt.held(), device.prompt.parts().title.begins_with("Need")],
+		[not auction, auction])
+	game.run.cogs = 500
+	device.show_prompt(true)
 	t.check("in reach the key asks to be held", device.prompt.held(), device.prompt.keycap)
+	game.run.cogs = had
 
 
 func _device(kind: String):
