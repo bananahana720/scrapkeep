@@ -47,7 +47,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _has_scrap_credit() -> bool:
-	return is_instance_valid(_scrapped_at)
+	return _site != null and is_instance_valid(_scrapped_at) and _site == _scrapped_at
 
 
 func _init(host) -> void:
