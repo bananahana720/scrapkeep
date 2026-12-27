@@ -4,7 +4,7 @@ import { sideOf } from "./asset-preset.mjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset, openedFiles } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
-import { bareCover, measureLinings, offGround, readTriangles } from "./lib/linings.mjs";
+import { bareCover, measureLinings, offGround, readTrianglesFlat } from "./lib/linings.mjs";
 import { parkIds, staleMaps } from "./park-bakes.mjs";
 import { runModelCheck } from "./model-check.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
@@ -25,8 +25,7 @@ import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { glibcFindings } from "./glibc-floor.mjs";
 import { isleFindings, solidShapeFindings } from "./solid-shapes.mjs";
 import {
-  definedMethods,
-  definedSignals,
+  definedMethodsAndSignals,
   methodFindings,
   signalFindings,
 } from "./sketch-lint-methods.mjs";
@@ -186,37 +185,96 @@ const parsedFlag =
   /(?:begins_with|trim_prefix|startsWith|startswith|replace)\(\s*["']--([a-z][a-z0-9-]*)=/g;
 const tuningCall = /\.(?:option|set_option|f|set_value)\(\s*"([^"]+)"/g;
 
+function isParsedFlagPrefix(text, quoteIndex) {
+  let k = quoteIndex - 1;
+  while (k >= 0) {
+    const code = text.charCodeAt(k);
+    if (code <= 32 || code > 127) k -= 1;
+    else break;
+  }
+  return (
+    k >= 7 &&
+    text.charCodeAt(k) === 40 &&
+    (text.endsWith("begins_with", k) ||
+      text.endsWith("trim_prefix", k) ||
+      text.endsWith("startsWith", k) ||
+      text.endsWith("startswith", k) ||
+      text.endsWith("replace", k))
+  );
+}
+
+function hasTuningCallHint(text) {
+  let pos = 0;
+  while ((pos = text.indexOf("(", pos)) !== -1) {
+    if (pos >= 2) {
+      const prev = text.charCodeAt(pos - 1);
+      if (prev === 102 && text.charCodeAt(pos - 2) === 46) return true;
+      if (prev === 110 && (text.endsWith(".option", pos) || text.endsWith(".set_option", pos)))
+        return true;
+      if (prev === 101 && text.endsWith(".set_value", pos)) return true;
+    }
+    pos += 1;
+  }
+  return false;
+}
+
 export function lintL3(files, tuning) {
   const parsed = new Set();
+  const flagsOf = new Map();
   for (const file of files) {
-    if (!file.text.includes('"--') && !file.text.includes("'--")) continue;
-    for (const line of codeLines(file.text)) {
-      if (!line.raw.includes("--")) continue;
-      for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
+    const { text } = file;
+    if (!text.includes("--")) continue;
+    let unknown = null;
+    let mayParse = false;
+    for (const match of text.matchAll(flagLiteral)) {
+      const name = match[1];
+      if (!tuning.flags.has(name)) {
+        unknown ??= [];
+        unknown.push(name);
+      }
+      if (!mayParse && match.index > 0) {
+        const before = text.charCodeAt(match.index - 1);
+        if ((before === 34 || before === 39) && isParsedFlagPrefix(text, match.index - 1))
+          mayParse = true;
+      }
+    }
+    if (unknown !== null) flagsOf.set(file, unknown);
+    if (mayParse) {
+      for (const line of codeLines(text)) {
+        if (!line.raw.includes("--")) continue;
+        for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
+      }
     }
   }
-  const flagsOf = new Map(
-    files.map((file) => [
-      file,
-      [...file.text.matchAll(flagLiteral)]
-        .map((match) => match[1])
-        .filter((name) => !tuning.flags.has(name)),
-    ]),
-  );
-  const asked = new Set([...flagsOf.values()].flat().filter((name) => !parsed.has(name)));
-  const quotedFlagName = new RegExp(`"(${[...asked].join("|")})(?=")`, "g");
-  const quoted = new Set(
-    asked.size === 0
-      ? []
-      : files.flatMap((file) => (file.text.match(quotedFlagName) ?? []).map((hit) => hit.slice(1))),
-  );
+  const asked = new Set();
+  for (const names of flagsOf.values()) {
+    for (const name of names) if (!parsed.has(name)) asked.add(name);
+  }
+  const quoted = new Set();
+  if (asked.size > 0) {
+    const quotedFlagName = new RegExp(`"(${[...asked].join("|")})(?=")`, "g");
+    for (const file of files) {
+      const hits = file.text.match(quotedFlagName);
+      if (hits) for (const hit of hits) quoted.add(hit.slice(1));
+    }
+  }
   const owned = (name) => parsed.has(name) || quoted.has(name);
   const findings = [];
   for (const file of files) {
-    const hasDash = flagsOf.get(file).length > 0;
-    const hasParen = file.text.search(tuningCall) >= 0;
+    const fileFlags = flagsOf.get(file);
+    const hasDash = fileFlags !== undefined && fileFlags.some((name) => !owned(name));
+    const { text } = file;
+    let hasParen = false;
+    if (hasTuningCallHint(text)) {
+      for (const match of text.matchAll(tuningCall)) {
+        if (!tuning.keys.has(match[1])) {
+          hasParen = true;
+          break;
+        }
+      }
+    }
     if (!hasDash && !hasParen) continue;
-    for (const line of codeLines(file.text)) {
+    for (const line of codeLines(text)) {
       if (hasDash && line.raw.includes("--")) {
         for (const match of line.raw.matchAll(flagLiteral)) {
           if (!tuning.flags.has(match[1]) && !owned(match[1])) {
@@ -2795,7 +2853,7 @@ const BUILD_LININGS =
 export function lintL60(sketchDir, prefix) {
   const read = new Map();
   const triangles = (file) => {
-    if (!read.has(file)) read.set(file, readTriangles(file));
+    if (!read.has(file)) read.set(file, readTrianglesFlat(file));
     return read.get(file);
   };
   const hung = offGround(measureLinings(sketchDir, undefined, triangles)).map(
@@ -2875,12 +2933,15 @@ export function lintL62(file) {
   );
 }
 
-function lintOldMaps(testFiles, toolFiles, relative) {
+function lintOldMaps(testFiles, toolFiles, relative, scriptFiles) {
   const gdscript = [...testFiles, ...toolFiles]
     .filter((file) => file.path.endsWith(".gd"))
     .map((file) => ({ rel: file.path.slice(relative.length + 1), text: file.text }));
-  const launchers = sources(path.join(root, "scripts"), new Set([".mjs", ".sh"]))
-    .filter((file) => !file.path.endsWith(".test.mjs"))
+  const launchers = scriptFiles
+    .filter((file) => {
+      const ext = path.extname(file.path);
+      return (ext === ".mjs" || ext === ".sh") && !file.path.endsWith(".test.mjs");
+    })
     .map((file) => ({ rel: file.path, text: file.text }));
   return lintL61([...gdscript, ...launchers], relative);
 }
@@ -2971,8 +3032,7 @@ function lintScripts(sketch) {
       rel: file.path.slice(relative.length + 1),
     }));
     const addons = sources(path.join(directory, "addons"), new Set([".gd"]));
-    const defined = definedMethods([...scripts, ...addons]);
-    const signals = definedSignals([...scripts, ...addons]);
+    const { methods: defined, signals } = definedMethodsAndSignals([...scripts, ...addons]);
     for (const { file, line, message } of [
       ...methodFindings(scripts, defined, maskGdStringsAndComments),
       ...signalFindings(scripts, signals, maskGdStringsAndComments),
@@ -3022,13 +3082,12 @@ function lintTests(sketch) {
     findings.push(...lintL15Baseline(seenTestRels, relative));
     findings.push(...lintL28Baseline(seenTestRels, relative));
   }
+  const scriptFiles = sources(path.join(root, "scripts"), SOURCE_EXTENSIONS);
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const flagFiles = [
     ...testFiles,
     ...toolFiles,
-    ...sources(path.join(root, "scripts"), SOURCE_EXTENSIONS).filter(
-      (file) => !lintSelf.has(file.path) && launchesGame.test(file.text),
-    ),
+    ...scriptFiles.filter((file) => !lintSelf.has(file.path) && launchesGame.test(file.text)),
   ];
   findings.push(...lintL3(flagFiles, tuning));
   if (sketch === "core-loop") {
@@ -3040,7 +3099,7 @@ function lintTests(sketch) {
       texts.get(name),
     ))
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
-    findings.push(...lintOldMaps(testFiles, toolFiles, relative));
+    findings.push(...lintOldMaps(testFiles, toolFiles, relative, scriptFiles));
   }
   findings.push(...testFiles.filter((file) => file.path.endsWith(".gd")).flatMap(lintL62));
   const tests = walkEntries(path.join(directory, "tests"));
