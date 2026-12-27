@@ -15,6 +15,12 @@ static var _test_pending: Array[String] = []
 static func reset_for_tests() -> void:
 	_test_pending.clear()
 	_warning_counts.clear()
+	_asset_paths_cache.clear()
+	_asset_paths_loaded = false
+	_art_manifest_cache.clear()
+	_art_manifest_loaded = false
+	_registry_parse_count = 0
+	_manifest_parse_count = 0
 const ALLOWED := ["slot", "pilot", "name", "starter", "tint", "asset", "mask"]
 const HOSTILE := [Palette.HAZARD, Palette.BRASS]
 const HOSTILE_DISTANCE := 0.2
@@ -233,26 +239,54 @@ static func fits(id: String, owner: String, slot: String) -> bool:
 
 var _warned := {}
 static var _warning_counts := {}
+static var _asset_paths_cache := {}
+static var _asset_paths_loaded := false
+static var _art_manifest_cache := {}
+static var _art_manifest_loaded := false
+static var _registry_parse_count := 0
+static var _manifest_parse_count := 0
 var _resolved := {}
 
 
+static func _ensure_art_manifest() -> void:
+	if _art_manifest_loaded:
+		return
+	_manifest_parse_count += 1
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cosmetics/cua_manifest.json"))
+	_art_manifest_cache = doc if doc is Dictionary else {}
+	_art_manifest_loaded = true
+
+
 static func asset_paths() -> Dictionary:
-	var paths := {}
-	var registry = JSON.parse_string(FileAccess.get_file_as_string("res://assets/registry.json"))
-	if registry is Dictionary:
-		for entry in registry.get("assets", []):
-			if entry is Dictionary and entry.has("id") and entry.has("path"):
-				paths[entry["id"]] = entry["path"]
-	var manifest := art_manifest()
-	for group in ["trails", "decals", "paints"]:
-		for entry in manifest.get(group, []):
-			paths[entry["id"]] = "res://assets/cosmetics/" + entry["path"]
-	return paths
+	if not _asset_paths_loaded:
+		_registry_parse_count += 1
+		var paths := {}
+		var registry = JSON.parse_string(FileAccess.get_file_as_string("res://assets/registry.json"))
+		if registry is Dictionary:
+			for entry in registry.get("assets", []):
+				if entry is Dictionary and entry.has("id") and entry.has("path"):
+					paths[entry["id"]] = entry["path"]
+		_ensure_art_manifest()
+		for group in ["trails", "decals", "paints"]:
+			for entry in _art_manifest_cache.get(group, []):
+				paths[entry["id"]] = "res://assets/cosmetics/" + entry["path"]
+		_asset_paths_cache = paths
+		_asset_paths_loaded = true
+	return _asset_paths_cache.duplicate()
 
 
 static func art_manifest() -> Dictionary:
-	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cosmetics/cua_manifest.json"))
-	return doc if doc is Dictionary else {}
+	_ensure_art_manifest()
+	return _art_manifest_cache.duplicate(true)
+
+
+static func cache_stats() -> Dictionary:
+	return {
+		"asset_paths_loaded": _asset_paths_loaded,
+		"art_manifest_loaded": _art_manifest_loaded,
+		"registry_parses": _registry_parse_count,
+		"manifest_parses": _manifest_parse_count,
+	}
 
 
 func resolve(id: String, assets: Dictionary) -> Dictionary:
