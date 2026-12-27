@@ -19,6 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-no-lead -> [park_pit: the lamp shows the park first]
 # PLANT --plant-short-reach -> [park_islands: from the guard the lamp goes straight to the outpost]
 # PLANT --plant-two-leaders -> [an untouched job of two parts leaves the lamp alone]
+# PLANT --plant-side-line -> [park_sinkhole: with the lamp on the Warden no place beside the road takes the goal line]
 # PLANT --plant-back-wall -> [park_islands: no cache shows the road its back]
 
 const ARRIVES_S := 2.0
@@ -64,6 +65,9 @@ func _go() -> void:
 			await _guard_first(map_id)
 			_game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await _arrival(map_id)
+		await _only_his(map_id)
+		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await _hold(_game.player.shown_position(), ARRIVES_S)
 		if not handed_over and _game.world.park_lead.leading().get("site") != null and _game.ctx.terrain.map().goal_stops.is_empty():
 			handed_over = true
 			await _handing_over()
@@ -206,6 +210,24 @@ func _arrival(map_id: String) -> void:
 			if way.slide(Vector3.UP).normalized().dot(offer.site.global_basis.z) < -0.5:
 				backward.append(offer.key)
 	_t.eq(map_id + ": no cache shows the road its back", backward, [])
+
+
+# The lamp has gone on to the Warden. The ball rolls past what the park still has, also what the lamp never shows.
+func _only_his(map_id: String) -> void:
+	var park_lead = _game.world.park_lead
+	var row: Dictionary = LockRows.park_first(map_id)
+	row.merge({"most": 0, "stops": []}, true)
+	park_lead.begin(map_id, {} if T.plant_active("--plant-side-line") else row)
+	var places: Array = _game.world.activities.sites.filter(func(site): return site.id in ["enemy_camp", "cracked_cache"])
+	var took := []
+	for site in places:
+		# As after the ball has come near it: its crew is awake, or its box stands ready.
+		site.started = true
+		await _hold(site.global_position + Vector3(0.0, 30.0, 0.0), 0.3)
+		var reading: Dictionary = _game.hud.objective_reading()
+		if reading.id == "find_activity":
+			took.append("%s: %s" % [site.given_id, reading.words])
+	_t.eq(map_id + ": with the lamp on the Warden no place beside the road takes the goal line", took, [])
 
 
 func _handing_over() -> void:

@@ -10,6 +10,8 @@ const Activities := preload("res://src/world/activities.gd")
 
 # The activity sites a ball can use without stopping.
 const SITES := ["enemy_camp", "elite_arena", "cracked_cache", "hauler_bounty"]
+# Those that wait for the ball. The other two take the goal line only once they have the ball in a fight of their own.
+const WAITS := ["enemy_camp", "cracked_cache"]
 # A ball that just rolls along is this fast. A cache that asks for more, shows the road its back, or stops the ball at
 # a back wall that never opens, is left out.
 const ROLL_MPS := 25.0
@@ -44,8 +46,13 @@ func leading() -> Dictionary:
 
 
 # Whether this place may take the goal line. One the lamp has led to and left has had its turn, though its crew is awake.
+# Until the Warden's fight, what the lamp can show speaks only while the lamp stands on it, also what it never came to.
 func may_speak(site: Node3D) -> bool:
-	return _choice == null or not _choice.has_left(_key(site.id, site.get_instance_id()))
+	if _choice == null:
+		return true
+	if _asks() and site.id in WAITS:
+		return leading().get("site") == site
+	return not _choice.has_left(_key(site.id, site.get_instance_id()))
 
 
 func _on_stage_entered(stage: int, _retry := false) -> void:
