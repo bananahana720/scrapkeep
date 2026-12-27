@@ -13,8 +13,9 @@ const RIM := 160.0
 const FACE := 0.70
 const STEPS: Array[float] = [1.0, 0.95, 0.8, 0.6, 0.4, 0.2, 0.05]
 # In rims from the middle: the middle of each sign, and how large a piece of it is looked at.
-const SIGN_AT := Vector2(0.365, 0.38)
-const SIGN_PIECE := 0.09
+const LOW_AT := Vector2(-0.485, 0.50)
+const FULL_AT := Vector2(0.36, 0.42)
+const SIGN_PIECE := 0.045
 
 var _failed := 0
 var _canvas := SubViewport.new()
@@ -76,8 +77,8 @@ func _measure(health: float) -> Dictionary:
 	var middle := face.size * 0.5
 	face.queue_free()
 	return {"light": _share(picture, middle, FACE, _is_light), "dark": _share(picture, middle, FACE, _is_dark),
-		"low_sign": _share(picture, middle + SIGN_AT * Vector2(-RIM, RIM), SIGN_PIECE, _is_light),
-		"full_sign": _share(picture, middle + SIGN_AT * RIM, SIGN_PIECE, _is_light)}
+		"low_sign": _share(picture, middle + LOW_AT * RIM, SIGN_PIECE, _is_light),
+		"full_sign": _share(picture, middle + FULL_AT * RIM, SIGN_PIECE, _is_light)}
 
 
 static func _is_light(c: Color) -> bool:

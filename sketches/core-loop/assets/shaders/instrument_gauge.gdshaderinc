@@ -19,14 +19,15 @@ uniform float wake = 1.0;
 // The glass being changed: from 0 to 1 the old pane drops out of the bezel, from 1 to 2 a new one drops in.
 uniform float pane = 0.0;
 
-// The scale is the upper half of the dial, so that the lower half has room for two signs that are read at a glance.
-const float SWEEP = 1.57079633;
+const float SWEEP = 2.0943951;
 // The red field ends at the first quarter, whatever else the flag says.
 const float RED = 0.25;
 const vec2 SLOT = vec2(0.27, 0.775);
-// The two signs: how far they sit beside and under the middle, and half their width.
-const vec2 SIGN_AT = vec2(0.365, 0.345);
-const float SIGN = 0.265;
+// The scale grows wider from its low end to its full one: where its inner edge runs at each.
+const vec2 INNER = vec2(0.64, 0.27);
+// The sign past each end of the scale, on the line of its middle: how far beside and under the middle, and half its width.
+const vec3 LOW_SIGN = vec3(-0.485, -0.485, 0.110);
+const vec3 FULL_SIGN = vec3(0.360, -0.430, 0.190);
 // The heart in its own measure: the middle of its right lobe and how round that is, how round its tip is, and where the
 // tip ends.
 const vec3 LOBE = vec3(0.49, 0.38, 0.55);
@@ -97,14 +98,15 @@ float heart(vec2 q) {
 
 // Below zero on one of the two signs.
 float on_sign(vec2 p) {
-	return heart((p + vec2(p.x < 0.0 ? SIGN_AT.x : -SIGN_AT.x, SIGN_AT.y)) / SIGN);
+	vec3 at = p.x < 0.0 ? LOW_SIGN : FULL_SIGN;
+	return heart((p - at.xy) / at.z);
 }
 
 // The plate is part of the casing, so nothing dark on the face is anything but lost health. Its signs tell the ends of the
 // scale apart: an empty heart under the bad one, a full heart under the good one.
 vec3 face_plate(vec2 p, float r, float soft, vec3 white) {
 	vec3 metal = vec3(0.30, 0.175, 0.070) * white * (0.85 + 0.30 * p.y) * mix(0.45, 1.0, smoothstep(0.80, 0.70, r));
-	float fine = soft / SIGN;
+	float fine = soft / (p.x < 0.0 ? LOW_SIGN.z : FULL_SIGN.z);
 	float d = on_sign(p);
 	float inside = smoothstep(fine, -fine, d);
 	vec3 seen = max(white, vec3(0.45));
@@ -115,7 +117,7 @@ vec3 face_plate(vec2 p, float r, float soft, vec3 white) {
 	// Only a line, with the bare plate in it: a dark filling would read as a heart of another colour, not as an empty one.
 	// Once little is left the line is red.
 	vec3 line = mix(vec3(0.012), vec3(0.95, 0.055, 0.02) * seen, low);
-	return mix(metal, line, inside * smoothstep(-0.20 - fine, -0.20 + fine, d));
+	return mix(metal, line, inside * smoothstep(-0.32 - fine, -0.32 + fine, d));
 }
 
 vec4 gauge(vec2 p) {
@@ -140,7 +142,8 @@ vec4 gauge(vec2 p) {
 	float turn = atan(p.x, p.y);
 	float share = (turn + SWEEP) / (2.0 * SWEEP);
 	b.rgb = mix(b.rgb, face_plate(p, r, soft, white), smoothstep(0.80 + soft, 0.80 - soft, r));
-	float in_slot = smoothstep(SLOT.x - soft, SLOT.x + soft, r) * smoothstep(SLOT.y + soft, SLOT.y - soft, r) * step(abs(turn), SWEEP);
+	float inner = mix(INNER.x, INNER.y, clamp(share, 0.0, 1.0));
+	float in_slot = smoothstep(inner - soft, inner + soft, r) * smoothstep(SLOT.y + soft, SLOT.y - soft, r) * step(abs(turn), SWEEP);
 	if (in_slot > 0.0) {
 		float cut = soft / (r * 2.0 * SWEEP);
 		// Little left: red with pale bars across it, as on a barrier, and a pale edge. It is told by its bars where red is
@@ -169,7 +172,7 @@ vec4 gauge(vec2 p) {
 		stroke *= 1.0 - zone;
 		paint = mix(paint, mix(vec3(0.02), vec3(0.46, 0.41, 0.31), gone), stroke);
 		// The dial's edge throws its shadow on the disc behind it.
-		float rim = min(r - SLOT.x, SLOT.y - r);
+		float rim = min(r - inner, SLOT.y - r);
 		float side = min(share, 1.0 - share) * 2.0 * SWEEP * r;
 		float deep = smoothstep(0.0, 0.055, min(rim, side));
 		float day = clamp(dot(white, vec3(0.6)), 0.0, 1.0);
