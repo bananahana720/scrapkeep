@@ -2461,6 +2461,13 @@ func _hold_ride(delta: float) -> void:
 	ride = null
 
 
+# Contraptions.still_lifts for the stage being played.
+func still_lifts(near: Vector3, reach: float, still: bool) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].still_lifts(near, reach, still)
+
+
 # Contraptions.aim_lift for the stage being played.
 func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	var stage: int = ctx.flow.stage()

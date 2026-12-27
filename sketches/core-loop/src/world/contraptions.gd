@@ -1882,7 +1882,7 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	var held := out <= radius + LIFT_BESIDE_M
 	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
 		cycle.step(delta)
-	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	var on: bool = not l["still"] and not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
 	# A ball that rolls across fast gets no answer: nothing moves or sounds that could read as a hit.
 	var taken := on and Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
 	if taken and not l["laden"]:
@@ -1901,7 +1901,7 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	var hold: float = clampf(l["rested"] / float(weigh["rest_s"]), 0.0, 1.0) if resting else cycle.gauge()
 	_needle(l["needle"], hold)
 	_close_rim(l, hold)
-	_breathe(l, delta, resting and not taken and out <= LIFT_BREATH_NEAR_M)
+	_breathe(l, delta, resting and not taken and not l["still"] and out <= LIFT_BREATH_NEAR_M)
 
 
 func _close_rim(l: Dictionary, share: float) -> void:
@@ -2045,7 +2045,7 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
 	var item := {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
-		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false}
+		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false, "still": false}
 	if not item["weigh"].is_empty():
 		item.merge({"foot": foot, "breath": 0.0})
 		item.merge(_build_rim(spec, foot))
@@ -2116,9 +2116,28 @@ func _rest_lift(l: Dictionary) -> void:
 	l["laden"] = false
 	l["plate"].position = Vector3.ZERO
 	if not l["weigh"].is_empty():
+		_still_lift(l, false)
 		_close_rim(l, 0.0)
 		_breathe(l, 0.0, false)
 	_place_lift(l)
+
+
+# Weighed lifts within `reach` of a fight throw nobody while it is on. Their plates are dark and their rims gone, or they
+# would be the brightest target on the ground. One that is aimed for somebody keeps working.
+func still_lifts(near: Vector3, reach: float, still: bool) -> void:
+	for l in lifts:
+		if l["weigh"].is_empty() or Vector2(l["home"].x - near.x, l["home"].z - near.z).length() > reach:
+			continue
+		_still_lift(l, still and l["aim"].is_empty())
+
+
+func _still_lift(l: Dictionary, still: bool) -> void:
+	if l["still"] == still:
+		return
+	l["still"] = still
+	l["rim"].visible = not still
+	for view: MeshInstance3D in l["plate"].find_children("*", "MeshInstance3D", true, false):
+		view.material_overlay = _needle_mat if still else null
 
 
 func _place_lift(l: Dictionary) -> void:
@@ -2136,6 +2155,8 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	for l in lifts:
 		if String(l["spec"]["id"]) == id:
 			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
+			if not l["aim"].is_empty():
+				_still_lift(l, false)
 			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK
 	return Vector3.INF
 
