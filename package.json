@@ -52,6 +52,7 @@
     "sketch:gate": "npm run sketch:lint && node scripts/sketch-smoke.mjs --sketch core-loop --receipt gate && node scripts/sketch-smoke.mjs --sketch core-loop --bots --receipt gate-bots",
     "play": "node scripts/play.mjs",
     "sketch:checkpoint": "node scripts/checkpoint.mjs",
+    "sketch:balance": "node scripts/balance-sim.mjs",
     "sketch:nightly": "node scripts/sketch-nightly.mjs",
     "alpha:rc": "node scripts/alpha-rc.mjs",
     "gate:pc": "node scripts/gate/pc.mjs",

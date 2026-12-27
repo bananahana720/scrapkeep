@@ -180,9 +180,11 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       "--table=park",
     ]);
     assert.equal(plan.find((s) => s.kind === "fuzz").args.includes("--seeds=1-200"), true);
+    assert.equal(plan.find((s) => s.kind === "balance").args.includes("--size=nightly"), true);
     assert.equal(plan.filter((s) => s.kind === "perf").length, 3);
     assert.equal(plan.filter((s) => s.kind === "test").length, scripts.length * DEFAULT_RUNS);
-    for (const step of plan.filter((s) => s.command)) assert.ok(step.args.includes("--headless"));
+    for (const step of plan.filter((s) => s.command && s.kind !== "balance"))
+      assert.ok(step.args.includes("--headless"));
     assert.match(plan.find((s) => s.kind === "skip").reason, /headless-only/);
     assert.deepEqual(
       plan.filter((s) => s.kind === "test").map((s) => s.solo),
@@ -421,7 +423,8 @@ test("dry-run produces ordered plan without invoking runner", async () =>
     assert.deepEqual(result, { exit: 0, receipt: null });
     assert.equal(lines.length, plan.length);
     assert.match(lines[0], /bot completionist 1/);
-    assert.match(lines.at(-1), /run 3 \[solo\]/);
+    assert.match(lines.at(-2), /run 3 \[solo\]/);
+    assert.match(lines.at(-1), /item economy/);
     assert.equal(lines.filter((line) => line.startsWith("SKIP")).length, 1);
   }));
 
@@ -453,6 +456,32 @@ test("CLI dry-run never launches Godot", () => {
     exported.stdout,
     /does\/not\/exist\/nightly-godot" "--headless" "--path" "[^"]*" "--rendering/,
   );
+});
+
+test("the item economy step fails on an endless chain, a runaway build or a short run", () => {
+  const outDir = mkdtempSync(path.join(os.tmpdir(), "nightly-balance-"));
+  const report = (chains, loadouts, runaways = []) =>
+    writeFileSync(
+      path.join(outDir, "report.json"),
+      JSON.stringify({
+        rows: 9,
+        chains,
+        runaways,
+        loadouts: Array.from({ length: loadouts }, () => ({})),
+      }),
+    );
+  try {
+    report([], 1000);
+    assert.equal(artifacts({ kind: "balance", out: outDir }).balance.loadouts, 1000);
+    report([{ items: ["a", "b"] }], 1000);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /1 endless chains/);
+    report([], 1000, [{ parts: ["a"] }]);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /1 runaway builds/);
+    report([], 999);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /999 loadouts/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 test("artifact validation rejects missing seeds and hard fuzz violations", async () =>
