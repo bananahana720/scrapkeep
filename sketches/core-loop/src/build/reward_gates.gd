@@ -58,6 +58,9 @@ const PRESSES := 0.3
 const MEANT_S := 1.0
 const AIMED_S := 0.25
 const SAME_WAY := 0.5
+# A launch has the ball (`launched`): neither the way it flies nor a press held through it means a gate, and for THROWN_S
+# after it neither does the way it rolls on. A press begun since, or a dash, ends that at once.
+const THROWN_S := 2.0
 # A hard turn into the arch presses a little back as well. It counts as braking only this close to straight against the
 # ball's own way, and as steering out only where it leads away from the middle by more than OUT_M.
 const STRAIGHT_BACK := 0.87
@@ -135,6 +138,8 @@ var mark_for: Callable
 var active_row: Callable
 # The way the stick presses the ball, level.
 var steers := Callable()
+# Whether the player's launch has the ball right now.
+var launched := Callable()
 
 var _terrain
 var _ball := Vector3.INF
@@ -183,6 +188,8 @@ var _meant_ago := INF
 var _kept := -1
 var _kept_stick := Vector3.ZERO
 var _new_press := false
+# How long the last launch still counts.
+var _thrown_s := 0.0
 var _rolled_ms := 0.0
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
@@ -249,12 +256,14 @@ func ball_put_down() -> void:
 	_last_at = Vector3.INF
 	_kept = -1
 	_heads_s = 0.0
+	_thrown_s = 0.0
 
 
 # The player sent the ball off with a dash. That is a press like one of the stick, also with the hand off it.
 func ball_dashed(_direction := Vector3.ZERO) -> void:
 	_meant_ago = 0.0
 	_new_press = true
+	_thrown_s = 0.0
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
@@ -371,9 +380,17 @@ func _stick() -> Vector3:
 func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
 	var stick := _stick()
 	var way := (velocity * Vector3(1.0, 0.0, 1.0)).normalized()
-	_meant_ago = 0.0 if stick.dot(way) > PRESSES else _meant_ago + dt
-	if stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < SAME_WAY:
+	if launched.is_valid() and launched.call():
+		_thrown_s = THROWN_S
+		_kept_stick = stick
+		_new_press = false
+	elif stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < SAME_WAY:
 		_new_press = true
+	_thrown_s = 0.0 if _new_press and stick.length() > PRESSES else maxf(0.0, _thrown_s - dt)
+	if _thrown_s > 0.0:
+		_meant_ago = INF
+	else:
+		_meant_ago = 0.0 if stick.dot(way) > PRESSES else _meant_ago + dt
 	var facing: Vector3 = offers[0]["facing"]
 	var along: float = (ball - offers[0]["at"]).dot(facing)
 	var closes := -signf(along) * velocity.dot(facing)
@@ -382,7 +399,7 @@ func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
 	var near := _nearest(cut, false)
 	cut.y = (offers[near]["at"] as Vector3).y
 	var heads := gate_at(cut) if closes > 0.0 else _heads_for
-	_heads_s = _heads_s + dt if heads == _heads_for else 0.0
+	_heads_s = _heads_s + dt if heads == _heads_for and _thrown_s <= 0.0 else 0.0
 	_heads_for = heads
 
 
@@ -398,14 +415,14 @@ func _means(i: int, way: Vector3, cut: Vector3) -> bool:
 	return presses or _meant_ago <= MEANT_S or _leads_out(i, cut) < -PRESSES or (_heads_for == i and _heads_s >= AIMED_S)
 
 
-# Braking, steering out of the arch sideways, or still the press with which the gate was turned down.
+# Thrown there, braking, steering out of the arch sideways, or still the press with which the gate was turned down.
 func _turns_down(i: int, way: Vector3, cut: Vector3) -> bool:
 	if not steers.is_valid():
 		return false
 	var stick := _stick()
 	var through: Vector3 = offers[i]["facing"] * signf(way.dot(offers[i]["facing"]))
 	var onward := stick.dot(through)
-	if _kept == i and not _new_press:
+	if _thrown_s > 0.0 or _kept == i and not _new_press:
 		return true
 	var brakes := stick.dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) < -STRAIGHT_BACK
 	return brakes or onward <= PRESSES and _leads_out(i, cut) > PRESSES
@@ -499,6 +516,7 @@ func _forget() -> void:
 	_meant_ago = INF
 	_kept = -1
 	_new_press = false
+	_thrown_s = 0.0
 
 
 func _give_late(ball: Vector3, dt: float) -> void:

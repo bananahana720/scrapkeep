@@ -244,6 +244,7 @@ func setup(ctx_ref) -> void:
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
+	gates.launched = func() -> bool: return ctx.player.in_launch()
 	ctx.events.boosted.connect(gates.ball_dashed)
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)

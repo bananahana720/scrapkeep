@@ -5,10 +5,12 @@ extends SceneTree
 # hand off that has headed for this gate for a moment. A ball that brakes in the arch, that is steered out of it sideways or
 # that was thrown there a moment ago rolls through, no gate lights up for it, and the part stays: the same press
 # doesn't get it on the way back, a new one does, and so does another run at it from the front.
+# A launch that has the ball means no gate, and neither does how the ball rolls on from it, until the player presses anew.
 # Other hands: --seed=<n>.
 # The sweep is the other half: whoever wants the part, at any speed, angle and place in the arch, still gets it, with a hand that lets go early or corrects late.
 # PLANT --plant-every-ball -> [60 Hz: braking through the arch takes nothing], [90 Hz: braking through the arch takes nothing], [120 Hz: braking through the arch takes nothing]
 # PLANT --plant-slow-hand -> [60 Hz: everyone who wants the part gets it], [90 Hz: everyone who wants the part gets it], [120 Hz: everyone who wants the part gets it]: only a press at the very moment counts
+# PLANT --plant-no-launch -> [60 Hz: a launch throws the ball through, the part stays], [90 Hz: a launch throws the ball through, the part stays], [120 Hz: a launch throws the ball through, the part stays]
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -21,6 +23,8 @@ const BACK := Vector3.BACK
 const OUT := Vector3.RIGHT
 const NONE := Vector3.ZERO
 const HANDS := 300
+const DASH := "dash"
+const LAUNCH := "launch"
 # About what the stick gives a rolling ball, in m/s2.
 const PUSH := 22.0
 
@@ -28,6 +32,7 @@ var _t := T.new("gate_meant_test")
 var _holder: Node3D
 var _stick := NONE
 var _got := 0
+var _launched := false
 var _lit := false
 
 
@@ -70,7 +75,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Each leg: seconds, velocity, stick, and whether it begins with a dash.
+# Each leg: seconds, velocity, stick, and what it is besides: DASH begins with one, LAUNCH carries the ball.
 func _turned_down(rate: int) -> void:
 	var on := ON * 14.0
 	var back := BACK * 8.0
@@ -86,7 +91,18 @@ func _turned_down(rate: int) -> void:
 	var round_it := [[0.6, on, ON], [0.8, on, BACK], [1.5, Vector3(22.0, 0.0, 0.0), OUT], [2.0, BACK * 15.0, BACK], [1.5, Vector3(-22.0, 0.0, 0.0), -OUT]]
 	await _takes("%d Hz: braked through, round the row and aimed with the hand off, the gate gives its part" % rate, 14.0, round_it + [[2.5, on, NONE]], 1)
 	await _takes("%d Hz: a jump on the way does not end the aiming" % rate, 6.0, [[0.3, Vector3(0.0, 14.0, -4.0), NONE], [0.3, Vector3(0.0, -12.0, -20.0), NONE]], 1)
-	await _takes("%d Hz: a dash just before the arch counts as a press" % rate, 3.0, [[0.5, Vector3(-3.0, 0.0, 0.0), NONE], [0.4, ON * 30.0, NONE, true]], 1)
+	await _takes("%d Hz: a dash just before the arch counts as a press" % rate, 3.0, [[0.5, Vector3(-3.0, 0.0, 0.0), NONE], [0.4, ON * 30.0, NONE, DASH]], 1)
+	# A launch sets the ball down 9 m before the arch, and it rolls on through.
+	var fly := [1.0, ON * 20.0, NONE, LAUNCH]
+	var held := [1.0, ON * 20.0, ON, LAUNCH]
+	await _takes("%d Hz: a launch throws the ball through, the part stays" % rate, 9.0, [fly], 0)
+	await _takes("%d Hz: nor with the stick held through the launch" % rate, 9.0, [held], 0)
+	await _takes("%d Hz: nor when the ball rolls on after it with the hand off" % rate, 29.0, [fly, [0.9, ON * 25.0, NONE]], 0)
+	await _takes("%d Hz: nor when it rolls on with the same press still held" % rate, 29.0, [held, [0.9, ON * 25.0, ON]], 0)
+	await _takes("%d Hz: a press begun after the launch gets the part" % rate, 29.0, [fly, [0.9, ON * 25.0, ON]], 1)
+	await _takes("%d Hz: so does a dash after it" % rate, 29.0, [fly, [0.9, ON * 25.0, NONE, DASH]], 1)
+	await _takes("%d Hz: and the same press, once the launch is long over" % rate, 50.0, [held, [3.0, ON * 12.0, ON]], 1)
+	await _takes("%d Hz: and a ball aimed with the hand off, once the launch is long over" % rate, 50.0, [fly, [3.0, ON * 12.0, NONE]], 1)
 	await _takes("%d Hz: steered out of the arch sideways takes nothing" % rate, 14.0, [[0.7, on, NONE], [0.8, Vector3(5.0, 0.0, -14.0), OUT]], 0)
 	# Along the row, then thrown through: it headed for no gate until then.
 	await _takes("%d Hz: thrown through a moment ago, hand off, takes nothing" % rate, 3.0, [[0.5, Vector3(-3.0, 0.0, 0.0), NONE], [0.4, ON * 30.0, NONE]], 0)
@@ -181,7 +197,8 @@ func _roll(from: Vector3, legs: Array) -> void:
 	var at := from
 	for leg: Array in legs:
 		_stick = leg[2]
-		if leg.size() > 3:
+		_launched = leg.size() > 3 and leg[3] == LAUNCH
+		if leg.size() > 3 and leg[3] == DASH:
 			gates.ball_dashed()
 		if T.plant_active("--plant-slow-hand") and leg == legs[-1]:
 			_stick = -_stick
@@ -203,9 +220,12 @@ func _row(from: Vector3) -> RewardGates:
 	gates.setup(Ground.new())
 	if not T.plant_active("--plant-every-ball"):
 		gates.steers = func() -> Vector3: return _stick
+	if not T.plant_active("--plant-no-launch"):
+		gates.launched = func() -> bool: return _launched
 	_got = 0
 	_lit = false
 	_stick = NONE
+	_launched = false
 	gates.chosen.connect(func(_id: String) -> void: _got += 1)
 	gates.open(["impact_driver", "rivet_plating", "pylon_capacitor"], from, ON)
 	# Far off until they are up: that wait is no aiming.

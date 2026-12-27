@@ -586,6 +586,11 @@ func in_set_piece() -> bool:
 	return phase != "idle" and phase != ""
 
 
+# Whether a launch is carrying the ball right now, whatever the player holds.
+func in_launch() -> bool:
+	return set_piece_phase.is_valid() and String(set_piece_phase.call()) == "flight"
+
+
 func fit_class(def: Resource) -> void:
 	class_def = def
 	air_draw_active = false
