@@ -195,6 +195,13 @@ func _lane() -> void:
 
 func _in_a_fight() -> void:
 	_t.eq("in a fight the rows for the road rest", ["weapon_zap", "cadence_sable_bolt", "cadence_sable_full", "boost_whoosh", "hit_thwack"].filter(func(id): return not MixRows.again_row(id, true, true).is_empty()), [])
+	for id: String in ["kill_crack", "timber_crack", "hit_tick", "near_air", "land_tap"]:
+		_pause()
+		var starts := _stream(60, 6.0, 0.4, id, func(): _audio.play("enemy_killed", 0.0, 1.0, "SFX", id))
+		# A sound of the hits keeps its level, and the first pitch after the whole one lies near it.
+		var from := 1 if MixRows.AGAIN[id].has("sway_db") else 2
+		_t.check("in a fight %s is never the same twice in a row" % id, starts.size() == 15 and not range(from, starts.size()).any(func(i): return _alike(starts[i], starts[i - 1])), str(starts))
+		_t.check("and %s keeps near its recording" % id, starts.all(func(one): return absf(12.0 * log(one[1]) / log(2.0)) <= 0.61), str(starts))
 	_pause()
 	var ready := _stream(60, 4.0, 0.5, "cadence_sable_full", func(): _audio.play_cadence("cadence_sable_full"))
 	_t.check("what says that the shot is ready is whole every time", ready.size() == 8 and ready.all(func(one): return absf(one[2] - ready[0][2]) < 0.01), str(ready))
