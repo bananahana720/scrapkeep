@@ -384,7 +384,7 @@ func _check_ball_hits_frozen_machine() -> void:
 	_combat.use_consumable()
 	var way: Vector3 = (chaser.global_position - _player.ball_position()).slide(Vector3.UP).normalized()
 	_player.reset_to(_player.ball_position(), way * 25.0)
-	for _i in Engine.physics_ticks_per_second * 2 / 3:
+	for _i in int(Engine.physics_ticks_per_second * 0.67):
 		await physics_frame
 	_t.check("the ball hits a machine that foreman_memo froze", chaser.hp < 10000.0, "hp %.1f" % chaser.hp)
 	_t.check("and rolls on", _player.planar_velocity().dot(way) > 15.0, "%.1f m/s along" % _player.planar_velocity().dot(way))
