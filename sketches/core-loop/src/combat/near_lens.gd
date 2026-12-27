@@ -41,6 +41,14 @@ const LINE_UNMASK := preload("res://assets/shaders/lens_line_unmask.gdshader")
 # where a machine stands is marked, the line goes round that, the mark is taken back. So no other machine hides a red line.
 const LINE_PRIORITY := 118
 const LINE_STEPS := [LINE_MASK, LINE, LINE_UNMASK]
+# A line says where a machine stands only while the picture holds the machine. Of one that is nearer than its own size, or
+# half beside the picture, loops are left that belong to nothing. So its line is gone below the first figure and whole from
+# the second on. The red one too: the mark on the ground, the red wedge and the sound still warn.
+# How far its middle is from the lens, counted in half its own length:
+const LINE_FITS := Vector2(1.15, 1.6)
+# How much of it is in the picture:
+const LINE_IN_VIEW := Vector2(0.5, 0.8)
+const FITS := &"line_fits"
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -64,6 +72,8 @@ class State:
 	var lines: Dictionary[int, RID] = {}
 	# Which paint its line has: 0 while it is quiet, one of its own from the warning until the red is gone.
 	var paint := 0
+	# How much of its line is drawn, by how much of the machine the picture holds.
+	var fits := 1.0
 
 
 # The paint of the quiet line, then one for each red line.
@@ -71,6 +81,8 @@ var line_paints: Array[ShaderMaterial] = []
 var near_at := NEAR
 var beside := BESIDE
 var hold_s := HOLD_S
+var line_fits := LINE_FITS
+var line_in_view := LINE_IN_VIEW
 # By instance id: a machine may be gone in the next picture.
 var _states: Dictionary[int, State] = {}
 var _last := 0
@@ -104,7 +116,7 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 	_queue_up(line, out)
 	var first := _first_to_strike(close, out)
 	for body in close:
-		_carry(body, out.has(body), first.has(body), delta)
+		_carry(body, view, out.has(body), first.has(body), delta)
 	for host: Node3D in stands:
 		_step_stand(host, eye, ahead, ball, far, delta)
 	# One that died or went to the far crowd is let go: its body comes back for another machine.
@@ -174,6 +186,12 @@ func _notification(what: int) -> void:
 func lined(body: Node3D) -> int:
 	var state: State = _states.get(body.get_instance_id())
 	return state.lines.size() if state != null else 0
+
+
+# How much of the line round it is drawn.
+func line_drawn(body: Node3D) -> float:
+	var state: State = _states.get(body.get_instance_id())
+	return (1.0 - state.shown.x) * state.fits if state != null and not state.lines.is_empty() else 0.0
 
 
 func clear() -> void:
@@ -311,7 +329,7 @@ func _first_to_strike(close: Array[Enemy], out: Dictionary) -> Array[Enemy]:
 	return warn.slice(0, EDGES)
 
 
-func _carry(body: Enemy, goes: bool, warns: bool, delta: float) -> void:
+func _carry(body: Enemy, view: Camera3D, goes: bool, warns: bool, delta: float) -> void:
 	var id := body.get_instance_id()
 	var state: State = _states.get(id)
 	if state == null:
@@ -324,7 +342,7 @@ func _carry(body: Enemy, goes: bool, warns: bool, delta: float) -> void:
 	state.edge = move_toward(state.edge, 1.0 if warns else 0.0, delta / (EDGE_IN_S if warns else EDGE_OUT_S))
 	state.shown.y = state.edge
 	_show(body, state)
-	_line(body, state)
+	_line(body, state, view)
 	body.gone_at_lens = state.shown == Vector2.ZERO
 	if state.hold <= 0.0 and state.shown == Vector2(1.0, 0.0):
 		_states.erase(id)
@@ -368,8 +386,21 @@ func _show(host: Node3D, state: State) -> void:
 
 
 # One line round all of it. It is drawn apart from the parts, which are hidden or have a paint of their own.
-func _line(body: Enemy, state: State) -> void:
-	if state.shown.x >= 1.0:
+func _line(body: Enemy, state: State, view: Camera3D) -> void:
+	var parts: Array[GeometryInstance3D] = []
+	var box := AABB()
+	if state.shown.x < 1.0:
+		for part: GeometryInstance3D in body.whole_body():
+			if is_instance_valid(part) and _has_line(part, state.apart):
+				var own: AABB = part.global_transform * part.get_aabb()
+				box = own if parts.is_empty() else box.merge(own)
+				parts.append(part)
+	state.fits = 0.0
+	if not parts.is_empty():
+		state.fits = smoothstep(line_fits.x, line_fits.y, box.get_center().distance_to(view.global_position) / maxf(box.size.length() * 0.5, 0.01))
+	if state.fits > 0.0:
+		state.fits *= smoothstep(line_in_view.x, line_in_view.y, _share_in_view(box, view))
+	if state.fits <= 0.0:
 		_unline(state)
 		return
 	var paint := _paint_for(state)
@@ -378,9 +409,7 @@ func _line(body: Enemy, state: State) -> void:
 		for line: RID in state.lines.values():
 			RenderingServer.instance_geometry_set_material_override(line, line_paints[paint].get_rid())
 	var seen: Dictionary[int, bool] = {}
-	for part: GeometryInstance3D in body.whole_body():
-		if not is_instance_valid(part) or not _has_line(part, state.apart):
-			continue
+	for part in parts:
 		var id := part.get_instance_id()
 		seen[id] = true
 		if not state.lines.has(id):
@@ -388,10 +417,23 @@ func _line(body: Enemy, state: State) -> void:
 		var line: RID = state.lines[id]
 		RenderingServer.instance_set_transform(line, part.get_global_transform_interpolated())
 		RenderingServer.instance_geometry_set_shader_parameter(line, VALUE, state.shown)
+		RenderingServer.instance_geometry_set_shader_parameter(line, FITS, state.fits)
 	for id: int in state.lines.keys():
 		if not seen.has(id):
 			RenderingServer.free_rid(state.lines[id])
 			state.lines.erase(id)
+
+
+# How much of the picture's piece that this box takes lies inside the picture. None, when it reaches behind the lens.
+static func _share_in_view(box: AABB, view: Camera3D) -> float:
+	var piece := Rect2()
+	for i in 8:
+		var corner := box.get_endpoint(i)
+		if view.is_position_behind(corner):
+			return 0.0
+		var at := view.unproject_position(corner)
+		piece = Rect2(at, Vector2.ZERO) if i == 0 else piece.expand(at)
+	return piece.intersection(view.get_viewport().get_visible_rect()).get_area() / maxf(piece.get_area(), 1.0)
 
 
 # One that begins to warn takes a free paint, or shares that of the red line which is paling most.

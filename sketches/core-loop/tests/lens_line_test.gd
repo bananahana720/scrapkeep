@@ -5,6 +5,8 @@ extends SceneTree
 # PLANT --plant-every-part -> [the line goes round the machine, not round its parts] (drawn only: nothing marks where it stands)
 # PLANT --plant-one-mark -> [a quiet machine before it hides nothing of its red line] (drawn only: all lines keep out of every machine)
 # PLANT --plant-line-stays -> [whole again, it has no line]
+# PLANT --plant-loops -> [no line across the picture]: a line is drawn however near the machine is
+# PLANT --plant-beside -> [cut in half by the side of the picture it has no line]: a line is drawn however little of it is in the picture
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -14,6 +16,8 @@ const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const KINDS := ["plated_brute", "chaser", "boom_tender", "ballast_heavy"]
 const AT := Vector3(0.9, 1.6, 4.6)
+# So big that from there it would fill the picture, and then it has no line: it stands this much further back.
+const BACK := {"ballast_heavy": 1.2}
 const FAR := Vector3(0.9, 1.6, -20.0)
 # A pixel with the machine this far to all sides of it is inside.
 const INSIDE_PX := 14
@@ -57,15 +61,19 @@ func _run() -> void:
 	_world.add_child(air)
 	_world.add_child(_ball)
 	_world.add_child(_view)
+	# As in the game: where it is put is where it draws from, in the same frame.
+	_view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_view.fov = 75.0
 	_view.look_at_from_position(Vector3(0.0, 3.2, 9.0), Vector3(0.0, 1.6, 0.0))
 	_view.make_current()
 	for kind: String in KINDS:
 		await _goes_and_comes(kind)
+		await _fills_the_picture(kind)
 	if AppShell.headless():
 		print("headless: nothing is drawn, the line is not looked at")
 	else:
 		await _one_line()
+		await _against_the_lens()
 		await _over_another()
 	_world.queue_free()
 	await process_frame
@@ -90,12 +98,14 @@ func _hold(near: NearLens, body: Node3D) -> void:
 
 func _goes_and_comes(kind: String) -> void:
 	var body = _machine(kind)
+	body.global_position.z -= BACK.get(kind, 0.0)
+	body.force_update_transform()
 	await process_frame
 	var near := NearLens.new()
 	_hold(near, body)
 	var parts: Array = body.whole_body().filter(func(part) -> bool: return part.is_visible_in_tree() and not part.top_level)
 	_t.check("%s: gone before the lens, there is a line round it" % kind, near.gone(body) and near.lined(body) > 0 and near.lined(body) <= parts.size(),
-		"%d of %d parts" % [near.lined(body), parts.size()])
+		"%d of %d parts, %.2f of the line" % [near.lined(body), parts.size(), near.line_drawn(body)])
 	if not T.plant_active("--plant-line-stays"):
 		body.global_position = FAR
 	body.force_update_transform()
@@ -103,6 +113,113 @@ func _goes_and_comes(kind: String) -> void:
 	_t.eq("%s: whole again, it has no line" % kind, near.lined(body), 0)
 	near.clear()
 	body.free()
+
+
+# The lens comes nearer until it is inside. A machine that no longer fits in the picture has no line, also none
+# in red: it would run across all of it in loops. One that is seen as a whole has all of its line.
+func _fills_the_picture(kind: String) -> void:
+	var body = _machine(kind)
+	await process_frame
+	var box := _box(body)
+	var across := 0.0
+	var whole := 1.0
+	var across_deg := rad_to_deg(2.0 * atan(tan(deg_to_rad(_view.fov) * 0.5) * 16.0 / 9.0))
+	var steps := Vector2i.ZERO
+	var last := 0.0
+	var jump := 0.0
+	var near := _near()
+	near.near_at = Vector2(50.0, 51.0)
+	for i in 121:
+		var from := box.get_center() + Vector3(0.12, 0.05, 1.0) * (6.0 - i * 0.05) * box.size.length() / 3.0
+		_view.look_at_from_position(from, from + Vector3(-0.02, -0.04, -1.0))
+		near.step([body], _view, _ball.at, 1.0 / 60.0)
+		if i < 30:
+			last = near.line_drawn(body)
+			continue
+		var wide := _angle(box, from)
+		var drawn := near.line_drawn(body)
+		jump = maxf(jump, absf(drawn - last))
+		last = drawn
+		if wide > across_deg:
+			across = maxf(across, drawn)
+			steps.x += 1
+		elif wide < _view.fov * 0.9:
+			whole = minf(whole, drawn)
+			steps.y += 1
+	_t.check("%s: no line across the picture when the machine is bigger than it" % kind, steps.x > 5 and across < 0.08, "%.2f of it in %d places" % [across, steps.x])
+	_t.check("%s: seen as a whole it has all of its line" % kind, steps.y > 5 and whole > 0.95, "%.2f of it in %d places" % [whole, steps.y])
+	_t.check("%s: the line pales, it does not blink" % kind, jump < 0.2, "%.2f in 5 cm" % jump)
+	if body is Striker:
+		body.strikes = true
+		_hold(near, body)
+		_t.check("%s: about to strike, it has no line across the picture either" % kind, near.kept(body) == Vector2(0.0, 1.0) and near.line_drawn(body) < 0.08, "%.2f of it" % near.line_drawn(body))
+		_view.look_at_from_position(box.get_center() + Vector3(0.12, 0.05, 1.0) * 2.2 * box.size.length() / 2.0, box.get_center())
+		_hold(near, body)
+		_t.near("%s: about to strike and seen as a whole, it has all of its red line" % kind, near.line_drawn(body), 1.0, 0.01)
+	# Far enough away to be seen as a whole, but the player looks past it.
+	var from := box.get_center() + Vector3(0.0, 0.0, 1.0) * 2.2 * box.size.length() / 2.0
+	var beside := 0.0
+	for side: float in [-1.0, 1.0]:
+		_view.look_at_from_position(from, box.get_center())
+		_view.rotate_y(side * deg_to_rad(across_deg * 0.5))
+		_hold(near, body)
+		beside = maxf(beside, near.line_drawn(body))
+	_t.check("%s: cut in half by the side of the picture it has no line" % kind, beside < 0.08, "%.2f of it" % beside)
+	near.clear()
+	body.free()
+	_view.look_at_from_position(Vector3(0.0, 3.2, 9.0), Vector3(0.0, 1.6, 0.0))
+
+
+func _near() -> NearLens:
+	var near := NearLens.new()
+	if T.plant_active("--plant-loops"):
+		near.line_fits = Vector2(-2.0, -1.0)
+	if T.plant_active("--plant-beside") or T.plant_active("--plant-loops"):
+		near.line_in_view = Vector2(-2.0, -1.0)
+	return near
+
+
+static func _box(body: Node3D) -> AABB:
+	var box := AABB()
+	for part: GeometryInstance3D in body.whole_body():
+		if part.is_visible_in_tree() and not part.top_level:
+			var own: AABB = part.global_transform * part.get_aabb()
+			box = own if not box.has_surface() else box.merge(own)
+	return box
+
+
+# The widest angle between two corners of it, in degrees. All round, when the eye is inside.
+static func _angle(box: AABB, eye: Vector3) -> float:
+	if box.has_point(eye):
+		return 360.0
+	var widest := 0.0
+	for i in 8:
+		for k in i:
+			widest = maxf(widest, rad_to_deg((box.get_endpoint(i) - eye).angle_to(box.get_endpoint(k) - eye)))
+	return widest
+
+
+# Drawn, with the lens at the machine's own skin.
+func _against_the_lens() -> void:
+	var body: Striker = _machine("plated_brute")
+	var box := _box(body)
+	for back: float in [0.3, 0.7]:
+		var from := box.get_center() + Vector3(0.0, 0.0, box.size.z * 0.5 + back)
+		_view.look_at_from_position(from, _ball.at)
+		body.visible = false
+		var without := await _shot()
+		body.visible = true
+		var near := _near()
+		_hold(near, body)
+		var shot := await _shot()
+		var line := 0
+		for y in shot.get_height():
+			for x in shot.get_width():
+				line += int(_apart(shot.get_pixel(x, y), without.get_pixel(x, y)) > 0.15)
+		_t.check("%.1f m from its skin: no line across the picture is drawn" % back, line == 0, "%d pixels" % line)
+		near.clear()
+	body.free()
+	_view.look_at_from_position(Vector3(0.0, 3.2, 9.0), Vector3(0.0, 1.6, 0.0))
 
 
 func _one_line() -> void:
