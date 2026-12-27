@@ -538,7 +538,8 @@ test("main on Linux launches the engine capture with scratch XDG data and grades
               throw new Error("no frame reading taken");
             },
           ),
-        (thrown) => thrown instanceof FrametimeError && /no frame reading taken/.test(thrown.message),
+        (thrown) =>
+          thrown instanceof FrametimeError && /no frame reading taken/.test(thrown.message),
       );
       reused = main(
         ["--capture=engine", "--self-play", "--seconds=1", "--home=" + keptHome],

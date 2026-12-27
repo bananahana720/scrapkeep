@@ -2084,51 +2084,49 @@ async function runMain(registerCleanup) {
   });
   receipt.failed_runs = [];
   const redRuns = new Map();
-  const keepRed =
-    (where) =>
-    (result) =>
-      keepRedResult(result, (run, output) => {
-        const key = `${run.test} ${where}`;
-        const attempt = (redRuns.get(key) ?? 0) + 1;
-        redRuns.set(key, attempt);
-        const file = path.join(
-          receiptDirectory,
-          `${receiptName}-logs`,
-          failedRunLogName(run.test, where, attempt),
+  const keepRed = (where) => (result) =>
+    keepRedResult(result, (run, output) => {
+      const key = `${run.test} ${where}`;
+      const attempt = (redRuns.get(key) ?? 0) + 1;
+      redRuns.set(key, attempt);
+      const file = path.join(
+        receiptDirectory,
+        `${receiptName}-logs`,
+        failedRunLogName(run.test, where, attempt),
+      );
+      const kept = {
+        test: run.test,
+        where,
+        attempt,
+        exit: run.exit,
+        signal: run.signal,
+        timed_out: run.timedOut,
+        ms: run.ms,
+        reason: run.reason,
+        log: null,
+      };
+      try {
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(
+          file,
+          failedRunLog({
+            ...run,
+            where,
+            attempt,
+            head: where === "base" ? diffBase : receipt.head,
+            output,
+          }),
         );
-        const kept = {
-          test: run.test,
-          where,
-          attempt,
-          exit: run.exit,
-          signal: run.signal,
-          timed_out: run.timedOut,
-          ms: run.ms,
-          reason: run.reason,
-          log: null,
-        };
-        try {
-          mkdirSync(path.dirname(file), { recursive: true });
-          writeFileSync(
-            file,
-            failedRunLog({
-              ...run,
-              where,
-              attempt,
-              head: where === "base" ? diffBase : receipt.head,
-              output,
-            }),
-          );
-          kept.log = path.relative(root, file);
-          log(`  log of this red run of ${run.test}: ${kept.log}`);
-          if (run.checks?.length > 0) log(`  failing checks: ${run.checks.slice(0, 20).join("; ")}`);
-        } catch (error) {
-          log(
-            `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
-          );
-        }
-        receipt.failed_runs.push(kept);
-      });
+        kept.log = path.relative(root, file);
+        log(`  log of this red run of ${run.test}: ${kept.log}`);
+        if (run.checks?.length > 0) log(`  failing checks: ${run.checks.slice(0, 20).join("; ")}`);
+      } catch (error) {
+        log(
+          `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
+        );
+      }
+      receipt.failed_runs.push(kept);
+    });
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()

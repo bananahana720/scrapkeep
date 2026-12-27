@@ -866,7 +866,8 @@ test("live repo check: working tree and tip commit never move a coverage sync li
     );
     ranAssertion = true;
   }
-  const hasParent = gitRun(["rev-parse", "--verify", "-q", "HEAD^1"], { cwd: REPO_ROOT }).status === 0;
+  const hasParent =
+    gitRun(["rev-parse", "--verify", "-q", "HEAD^1"], { cwd: REPO_ROOT }).status === 0;
   if (hasParent) {
     const tipChanged = gitLines(["diff", "--name-only", "HEAD^1", "HEAD"], { cwd: REPO_ROOT });
     const tipCheck = syncMovesWithoutFixtures({

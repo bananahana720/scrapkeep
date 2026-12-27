@@ -257,7 +257,8 @@ test("checkpoint replays recorded bots.ndjson and a stored calibration baseline"
         ],
         { cwd: root, encoding: "utf8" },
       );
-      summaryPath = result.stdout.match(/(artifacts\/local\/checkpoint\/[^\n]+\/summary.json)/)?.[1] ?? null;
+      summaryPath =
+        result.stdout.match(/(artifacts\/local\/checkpoint\/[^\n]+\/summary.json)/)?.[1] ?? null;
       assert.equal(result.status, 0, result.stderr + result.stdout);
       assert.match(result.stdout, /skipper smash damage per fight\s+100.00 HP mean/);
       assert.match(result.stdout, /explorer best_combo median.*watch \(MISS\)/);

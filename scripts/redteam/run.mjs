@@ -43,6 +43,7 @@ export function parsePlaceholderGateResult(p) {
   } catch (err) {
     throw new Error(
       `placeholder-gate exited ${p?.status ?? "null"} with invalid JSON (${err.message})${detail}`,
+      { cause: err },
     );
   }
   if (!Array.isArray(rows)) {
@@ -60,9 +61,9 @@ export function parsePlaceholderGateResult(p) {
 export function runPlaceholderGate({
   scriptPath = path.join(root, "scripts/placeholder-gate.mjs"),
   execPath = process.execPath,
-  spawn = spawnSync,
+  spawnFn = spawnSync,
 } = {}) {
-  const p = spawn(execPath, [scriptPath, "--json", "--limit", "1000"], {
+  const p = spawnFn(execPath, [scriptPath, "--json", "--limit", "1000"], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -309,7 +310,11 @@ async function main(argv) {
         "--scene=s3",
         "--out=" + out,
       ],
-      { stateDir: path.join(dir, "state"), logFile: path.join(dir, "log.txt"), timeout: 15 * 60_000 },
+      {
+        stateDir: path.join(dir, "state"),
+        logFile: path.join(dir, "log.txt"),
+        timeout: 15 * 60_000,
+      },
     );
     const info = readJson(out);
     const frame = info?.stats?.frame_ms ?? info?.frame_ms;
@@ -338,7 +343,11 @@ async function main(argv) {
       const dir = path.join(jobsDir, "hitch-" + name);
       const job = {
         ...r.job,
-        args: [...r.job.args.filter((a) => !a.startsWith("--ticks=")), "--ticks=" + ticks, ...extra],
+        args: [
+          ...r.job.args.filter((a) => !a.startsWith("--ticks=")),
+          "--ticks=" + ticks,
+          ...extra,
+        ],
       };
       log(`hitch triage ${name}: ${r.job.id} to tick ${ticks}`);
       await runProcess(botArgs(job, path.join(dir, "out")), {
