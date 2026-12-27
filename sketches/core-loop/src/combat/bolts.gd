@@ -482,8 +482,8 @@ static func drawn_width(bolt: Dictionary) -> float:
 static func _dress(bolt: Dictionary) -> Dictionary:
 	var had: Dictionary = bolt.get("dress", {})
 	var bits := int(bolt.get("bits", 0))
-	var scale := float(bolt.get("width_scale", 1.0))
-	if had.is_empty() or had.bits != bits or had.scale != scale or had.color != bolt.get("color"):
+	var wide := float(bolt.get("width_scale", 1.0))
+	if had.is_empty() or had.bits != bits or had.wide != wide or had.color != bolt.get("color"):
 		var held := ShotBits.count(bits)
 		var flair := 0.25
 		if held > 0:
@@ -491,7 +491,7 @@ static func _dress(bolt: Dictionary) -> Dictionary:
 				flair = 0.90
 			elif ShotBits.has(bits, ShotBits.bit("bounce")) or ShotBits.has(bits, ShotBits.bit("split")):
 				flair = 0.60
-		had = {"bits": bits, "scale": scale, "color": bolt.get("color"), "tint": tint(bolt) if bolt.has("color") else Color.WHITE, "width": width(bolt),
+		had = {"bits": bits, "wide": wide, "color": bolt.get("color"), "tint": tint(bolt) if bolt.has("color") else Color.WHITE, "width": width(bolt),
 			"long": float(_look(bolt).get("long", 1.0)), "boost": clampf(float(held) / 2.0, 0.0, 1.0), "flair": flair}
 		bolt["dress"] = had
 	return had
