@@ -4,11 +4,12 @@ extends RefCounted
 # It only watches: neither the water nor the ball ever waits for it.
 
 const Count := preload("res://src/combat/dam_count.gd")
-# No water yet, no water any more, under the 10 m/s the water carries, and beside, under or over the wave.
+# No water yet, no water any more, under the 10 m/s the water carries, not on the wave, and carried up but past the drum.
 const EARLY := "early"
 const LATE := "late"
 const SLOW := "slow"
 const OFF := "off"
+const PAST := "past"
 # This long after the gate closed the player came for the wave that is gone. After that they are early for the next.
 const JUST_SHUT := 1.6
 # So far up the dry ramp nobody is only waiting any more.
@@ -40,26 +41,31 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 		return
 	if _rode:
 		_rode = false
-		tell(OFF)
+		if rel.z > Count.RUN:
+			tell(PAST)
+		elif velocity.z > 0.0:
+			tell(OFF)
 	var beside := 0.0 if count.jammed else absf(rel.x) - Count.SPAN - BESIDE
 	var on_ramp := beside <= 0.0 and rel.z > 0.0 and rel.z < Count.RUN
 	if on_ramp and count.live():
 		if held.z > PRESSES:
-			if Count.skims(Vector2(velocity.x, velocity.z).length()):
-				_wide += dt
-			else:
+			if not Count.skims(Vector2(velocity.x, velocity.z).length()):
 				_slow += dt
+			elif absf(rel.x) > Count.SPAN:
+				_wide += dt
 		return
 	if _slow + _wide >= TRIED:
 		tell(SLOW if _slow >= _wide else OFF)
 	_slow = 0.0
 	_wide = 0.0
-	if on_ramp and rel.z > Count.RUN * DEEP and velocity.z > COMES_UP:
+	if on_ramp and rel.z > Count.RUN * DEEP and velocity.z > maxf(COMES_UP, absf(velocity.x)) and held.z > PRESSES:
 		tell(when(count))
 
 
-# A blow at the drum, or one that just missed it, that no water carried.
+# A blow at the drum, or one that just missed it, that no water carried. The end of a ride is told by watch.
 func went_for_it(count: Count) -> void:
+	if _rode:
+		return
 	tell(OFF if count.live() else when(count))
 
 
@@ -77,6 +83,7 @@ func tell(reason: String) -> void:
 
 # A piece is off: whatever that try looked like, it was none that missed.
 func hit() -> void:
+	why = ""
 	_rode = false
 	_slow = 0.0
 	_wide = 0.0

@@ -1287,6 +1287,15 @@ func drawn_rects() -> Array[Rect2]:
 	return out
 
 
+# What the marks that say "hit here" cover, their arrows too.
+func here_rooms() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for marker in _shown:
+		if marker.has("box") and marker["here"]:
+			out.append(BossSpot.room_of(marker["box"].get_center(), marker["box"].size.x * 0.5))
+	return out
+
+
 # What the drawn mark on the thing at `at` covers, its arrows too. No area: no mark stands on it.
 func mark_room(at: Vector3) -> Rect2:
 	for marker in _shown:

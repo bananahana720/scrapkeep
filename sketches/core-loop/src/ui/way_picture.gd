@@ -130,10 +130,13 @@ func _leave() -> void:
 func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> bool:
 	if box.intersects(ball) or box.intersects(_machine(cam)) or taken.any(func(thing: Rect2) -> bool: return thing.has_area() and box.intersects(thing)):
 		return false
-	for node in get_tree().get_nodes_in_group(Threat.GROUP):
-		if node.has_method("descriptor") and _covers(box, _outline(node.descriptor()), cam):
-			return false
-	return true
+	return not on_warning(box, cam)
+
+
+# Whether a place in the picture lies on ground that is marked red now.
+func on_warning(box: Rect2, cam: Camera3D) -> bool:
+	return get_tree().get_nodes_in_group(Threat.GROUP).any(func(node: Node) -> bool:
+		return node.has_method("descriptor") and _covers(box, _outline(node.descriptor()), cam))
 
 
 func _machine(cam: Camera3D) -> Rect2:

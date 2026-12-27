@@ -2202,7 +2202,8 @@ func _step_way_picture(delta: float) -> void:
 	miss_sign.size = way_picture.size
 	var cam: Camera3D = game.camera.cam
 	var machine := WayPicture.machine_box(warden, cam) if warden != null and cam != null else Rect2()
-	miss_sign.step(delta, warden, machine.intersection(Rect2(Vector2.ZERO, way_picture.size)), ball_rect(), _beside_the_miss)
+	miss_sign.step(delta, warden, machine.intersection(Rect2(Vector2.ZERO, way_picture.size)), ball_rect(), _beside_the_miss,
+		func(box: Rect2) -> bool: return way_picture.on_warning(box, cam))
 
 
 func _beside_the_miss() -> Array[Rect2]:
@@ -2214,6 +2215,7 @@ func _beside_the_miss() -> Array[Rect2]:
 func _beside_the_fight() -> Array[Rect2]:
 	var out: Array[Rect2] = card_rects()
 	out.append_array(edge_markers.drawn_rects())
+	out.append_array(edge_markers.here_rooms())
 	out.append_array(_ball_readouts())
 	if boss_plate != null and boss_plate.is_visible_in_tree():
 		out.append(boss_plate.get_global_rect())

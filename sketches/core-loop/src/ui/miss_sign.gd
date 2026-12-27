@@ -2,15 +2,15 @@ extends Control
 
 # Why the last try at a Warden came to nothing: a small steel sign beside it for a moment, with a picture and two or
 # three words. A Warden that knows its misses names them (last_miss), all others show none. It never lies on the ball,
-# on the machine or on another sign. It stands still while it is read, and steps aside once the ball or the machine
-# comes under it.
+# on the machine, on another sign or on a red warning. It stands still while it is read, steps aside once one of them
+# comes under it, and goes when there is no room left or a blow has counted.
 
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const WAVE := preload("res://assets/ui/signs/ways/wave.svg")
-const WORDS := {"early": "Too early", "late": "Too late", "slow": "Too slow", "off": "Off the wave"}
+const WORDS := {"early": "Too early", "late": "Too late", "slow": "Too slow", "off": "Off the wave", "past": "Past the drum"}
 const SHOWN_S := 2.0
 const FADE_S := 0.15
 const BOX := Vector2(208.0, 66.0)
@@ -21,6 +21,8 @@ const GAP := 14.0
 const EDGE := 24.0
 # How long it keeps a place at least, so that it never flickers between two.
 const STAY_S := 0.4
+# Right at the drum there is no room beside it. The word waits this long for some.
+const WAIT_S := 1.0
 const LINE := 3.4
 
 var why := ""
@@ -28,6 +30,7 @@ var _told := 0
 var _warden: Node3D
 var _age := SHOWN_S
 var _here := 0.0
+var _waits := 0.0
 var _at := Rect2()
 
 
@@ -50,7 +53,8 @@ func drawn_words() -> PackedStringArray:
 
 
 # Once a frame while the game is played. `machine` is where the Warden is drawn, empty when it is not in the picture.
-func step(delta: float, warden: Node3D, machine: Rect2, ball: Rect2, taken: Callable) -> void:
+# `taken` gives the places of the other signs, `warned` says whether a place lies on a red warning.
+func step(delta: float, warden: Node3D, machine: Rect2, ball: Rect2, taken: Callable, warned: Callable) -> void:
 	var driver = warden.get("mount_driver") if warden != null else null
 	var miss: Dictionary = driver.last_miss() if driver != null and driver.has_method("last_miss") else {}
 	if warden != _warden or miss.is_empty():
@@ -61,22 +65,26 @@ func step(delta: float, warden: Node3D, machine: Rect2, ball: Rect2, taken: Call
 	if shown():
 		_age += delta
 		_here += delta
-		if _here >= STAY_S and _covers(machine, ball):
-			var aside := _place(machine, ball, taken.call())
-			if aside.has_area():
-				_at = aside
-				_here = 0.0
+		if miss["why"] == "":
+			_leave()
+		elif _here >= STAY_S:
+			var others: Array[Rect2] = taken.call()
+			if _covered([machine, ball] + others) or warned.call(_at.grow(-GAP)):
+				_put(_place(machine, ball, others, warned))
 		queue_redraw()
-	if int(miss["told"]) == _told:
+	_waits -= delta
+	if int(miss["told"]) != _told:
+		_told = int(miss["told"])
+		_leave()
+		_waits = WAIT_S
+	if _waits <= 0.0 or not WORDS.has(miss["why"]):
 		return
-	_told = int(miss["told"])
-	if not WORDS.has(miss["why"]):
-		return
-	why = miss["why"]
-	_at = _place(machine, ball, taken.call())
-	_here = 0.0
-	_age = 0.0 if _at.has_area() else SHOWN_S
-	queue_redraw()
+	var place := _place(machine, ball, taken.call(), warned)
+	if place.has_area():
+		why = miss["why"]
+		_waits = 0.0
+		_age = 0.0
+		_put(place)
 
 
 func clear() -> void:
@@ -84,18 +92,28 @@ func clear() -> void:
 
 
 func _leave() -> void:
+	_waits = 0.0
 	if shown():
 		_age = SHOWN_S
 		queue_redraw()
 
 
-# Put GAP away from both, it moves only once one has come as far under it: a touch is no reason to jump.
-func _covers(machine: Rect2, ball: Rect2) -> bool:
-	return _at.grow(-GAP).intersects(machine) or _at.grow(-GAP).intersects(ball)
+func _put(place: Rect2) -> void:
+	_here = 0.0
+	if place.has_area():
+		_at = place
+		queue_redraw()
+	else:
+		_leave()
+
+
+# Something has come GAP deep under it: a touch is no reason to jump.
+func _covered(things: Array) -> bool:
+	return things.any(func(thing: Rect2) -> bool: return thing.has_area() and thing.intersects(_at.grow(-GAP)))
 
 
 # Beside the machine, or beside the ball when the machine is out of the picture. No free place, no sign.
-func _place(machine: Rect2, ball: Rect2, taken: Array[Rect2]) -> Rect2:
+func _place(machine: Rect2, ball: Rect2, taken: Array[Rect2], warned: Callable) -> Rect2:
 	var room := Rect2(Vector2.ZERO, size).grow(-EDGE)
 	var blocked: Array[Rect2] = taken.duplicate()
 	blocked.append_array([machine, ball])
@@ -107,7 +125,7 @@ func _place(machine: Rect2, ball: Rect2, taken: Array[Rect2]) -> Rect2:
 		for way: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var centre := (middle + way * out).clamp(room.position + BOX * 0.5, room.end - BOX * 0.5)
 			var box := Rect2((centre - BOX * 0.5).round(), BOX)
-			if not blocked.any(func(thing: Rect2) -> bool: return thing.has_area() and thing.intersects(box)):
+			if not blocked.any(func(thing: Rect2) -> bool: return thing.has_area() and thing.intersects(box)) and not warned.call(box):
 				return box
 	return Rect2()
 
@@ -128,6 +146,8 @@ func _draw() -> void:
 			_faster(icon, ink)
 		"off":
 			_beside(icon, ink)
+		"past":
+			_under(icon, ink)
 	var font := UiFonts.bold()
 	var from := icon.end.x + PAD
 	var line := _at.get_center().y + (font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5
@@ -163,3 +183,15 @@ func _faster(box: Rect2, ink: Color) -> void:
 func _beside(box: Rect2, ink: Color) -> void:
 	draw_texture_rect(WAVE, Rect2(box.position + Vector2(-2.0, 12.0), Vector2.ONE * 38.0), false, Color(1.0, 1.0, 1.0, ink.a))
 	draw_circle(box.position + Vector2(42.0, 12.0), 7.0, ink, true, -1.0, true)
+
+
+# The drum, and the way the ball went on under it.
+func _under(box: Rect2, ink: Color) -> void:
+	var drum := box.get_center() + Vector2(0.0, -9.0)
+	draw_arc(drum, 12.0, 0.0, TAU, 32, ink, LINE, true)
+	draw_circle(drum, 4.0, ink, true, -1.0, true)
+	var y := box.end.y - 9.0
+	var tip := Vector2(box.end.x - 5.0, y)
+	draw_line(Vector2(box.position.x + 14.0, y), tip, ink, LINE, true)
+	draw_polyline(PackedVector2Array([tip + Vector2(-7.0, -7.0), tip, tip + Vector2(-7.0, 7.0)]), ink, LINE, true)
+	draw_circle(Vector2(box.position.x + 9.0, y), 6.0, ink, true, -1.0, true)

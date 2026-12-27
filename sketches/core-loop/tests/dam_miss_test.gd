@@ -116,6 +116,7 @@ func _misses() -> void:
 	_say(label + "the same leap just after it", await _told(1.2), "late")
 
 	await _fight(-3.0)
+	_hold_in()
 	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
 	_say(label + "a roll up the dry ramp", await _told(1.5), "early")
 
@@ -136,6 +137,15 @@ func _misses() -> void:
 	_ball(Vector3(30.0, 0.0, -30.0), Vector3.BACK * 5.0, true)
 	var off := await _told(1.0)
 	_say(label + "a ride that leaves the wave (rode %s)" % rode, off, "off")
+
+
+	await _fight(Count.COUNT)
+	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
+	for i in 8:
+		await physics_frame
+	rode = d.riding
+	_ball(Vector3(0.0, 9.0, -9.0), Vector3.BACK * 20.0)
+	_say(label + "a ride over the crest, past the drum (rode %s)" % rode, await _told(1.0), "past")
 
 
 func _hold_in() -> void:
@@ -160,6 +170,9 @@ func _silence() -> void:
 	for i in 10:
 		game.ctx.spawner.strike(w, "bolt", 30.0)
 	t.eq(label + "shots say nothing", (await _told(1.0)).words, [])
+	await _fight(-3.0)
+	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
+	t.eq(label + "a ball that rolls through on the dry ramp unasked says nothing", (await _told(0.8)).words, [])
 	await _fight(-3.0)
 	_ball(Vector3(-30.0, 0.0, -70.0), Vector3.RIGHT * 24.0, true)
 	t.eq(label + "a ball that rolls about in the yard says nothing", (await _told(2.0)).words, [])

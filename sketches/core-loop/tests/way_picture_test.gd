@@ -210,9 +210,10 @@ func _newcomers() -> void:
 
 class Misses extends RefCounted:
 	var told := 0
+	var why := "early"
 
 	func last_miss() -> Dictionary:
-		return {"why": "early", "told": told}
+		return {"why": why, "told": told}
 
 
 # The sign of a miss is put beside the drum. When the drum comes under it, it goes to a free place and stays there.
@@ -223,23 +224,50 @@ func _miss_steps_aside() -> void:
 	var misses := Misses.new()
 	_warden.mount_driver = misses
 	var none := func() -> Array[Rect2]: return []
+	var warning := [Rect2()]
+	var red := func(box: Rect2) -> bool: return warning[0].intersects(box)
 	var ball := Rect2(600.0, 400.0, 80.0, 80.0)
 	var drum := Rect2(560.0, 60.0, 160.0, 160.0)
-	sign.step(0.1, _warden, drum, ball, none)
+	sign.step(0.1, _warden, drum, ball, none, red)
 	misses.told = 1
-	sign.step(0.1, _warden, drum, ball, none)
+	sign.step(0.1, _warden, drum, ball, none, red)
 	var first: Rect2 = sign.rect()
 	_t.check("a miss puts its sign up", first.has_area())
 	drum = Rect2(first.position, drum.size)
-	sign.step(0.1, _warden, drum, ball, none)
+	sign.step(0.1, _warden, drum, ball, none, red)
 	_t.eq("it keeps its place for a moment", sign.rect(), first)
 	for i in 5:
-		sign.step(0.1, _warden, drum, ball, none)
+		sign.step(0.1, _warden, drum, ball, none, red)
 	var second: Rect2 = sign.rect()
 	_t.check("then it steps aside from the drum", second.has_area() and not second.intersects(drum) and not second.intersects(ball), str(second))
 	for i in 5:
-		sign.step(0.1, _warden, drum, ball, none)
+		sign.step(0.1, _warden, drum, ball, none, red)
 	_t.eq("and stands still there", sign.rect(), second)
+	warning[0] = second
+	for i in 2:
+		sign.step(0.1, _warden, drum, ball, none, red)
+	var third: Rect2 = sign.rect()
+	_t.check("a red warning under it sends it on", third.has_area() and not third.intersects(second), str(third))
+	misses.told = 2
+	warning[0] = Rect2(Vector2.ZERO, sign.size)
+	sign.step(0.1, _warden, drum, ball, none, red)
+	_t.check("with red everywhere there is none", not sign.shown())
+	warning[0] = Rect2()
+	sign.step(0.1, _warden, drum, ball, none, red)
+	_t.check("it waits a moment for a free place", sign.shown())
+	warning[0] = Rect2(Vector2.ZERO, sign.size)
+	misses.told = 3
+	for i in 12:
+		sign.step(0.1, _warden, drum, ball, none, red)
+	warning[0] = Rect2()
+	sign.step(0.1, _warden, drum, ball, none, red)
+	_t.check("but not for ever", not sign.shown())
+	misses.told = 4
+	sign.step(0.1, _warden, drum, ball, none, red)
+	_t.check("it is back with the next miss", sign.shown())
+	misses.why = ""
+	sign.step(0.1, _warden, drum, ball, none, red)
+	_t.check("a blow that counts takes it away", not sign.shown())
 	_warden.mount_driver = null
 	sign.queue_free()
 
