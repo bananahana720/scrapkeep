@@ -3,6 +3,7 @@ extends "res://src/combat/salvage_cast.gd"
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 
 const PORT := Vector3(0.205, -0.05, 1.59)
+const BARE_EAR: Array[Vector2] = [Vector2(0.4, 0.7), Vector2(0.72, 1.2), Vector2(0.98, 1.3), Vector2(0.94, 0.72), Vector2(0.72, 0.42)]
 enum { FEET, REAR, LEFT_PAD, RIGHT_PAD }
 
 var _joints := PackedInt32Array()
@@ -208,6 +209,16 @@ func _snout() -> void:
 	_cast(_ring(0.0, -0.05, 0.46, 0.26), 1.35, 1.56, IRON, 0.17, STEEL)
 	for offset in [-PORT.x, PORT.x]:
 		_cast(_ring(offset, PORT.y, 0.124, 0.17, 6), 1.55, PORT.z, RUBBER)
+
+
+# The ears of the machine inside, a size smaller than those of its armour: they stay when the armour goes, so that it
+# is seen to be the same boar. They cover nothing of the pot. After build(), which binds their joint last.
+func bare_ears(skin: Skin) -> ArrayMesh:
+	_bind(skin.get_bind_count() - 1)
+	for side in [-1.0, 1.0]:
+		_side = side
+		_cast(BARE_EAR, -0.16, 0.42, IRON, 0.15, BRASS)
+	return _mesh(_joints, _weights)
 
 
 func _brow() -> void:
