@@ -527,6 +527,7 @@ func _bind_button(id: String) -> Button:
 	var row := row_of(id)
 	var glyph := pad_glyph_of(row) if id.begins_with("pad_") else glyph_of(row)
 	var button := ChoiceButton.new(id, glyph, "")
+	button.about_key = true
 	button.set_hand(UiTokens.Hand.ROGUE)
 	button.accessibility_name = "%s, %s %s" % [_caption(id), "pad" if id.begins_with("pad_") else "key", Keycap.label(glyph)]
 	button.pressed.connect(press.bind(id))

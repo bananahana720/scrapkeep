@@ -277,9 +277,7 @@ func _feed_link(target: Node3D) -> void:
 
 
 func _fills() -> bool:
-	if ctx.flow == null or not ctx.flow.in_play():
-		return false
-	return ctx.terrain == null or not ctx.terrain.has_method("in_bay") or not ctx.terrain.in_bay(ctx.player.ball_position())
+	return ctx.flow != null and ctx.flow.in_play()
 
 
 func _check_full() -> void:
@@ -321,8 +319,6 @@ func _ult_id() -> String:
 
 func can_start() -> String:
 	if active() or ctx.flow == null or not ctx.flow.in_play() or ctx.flow.state_name() == "launch" or ctx.player.frozen():
-		return "busy"
-	if ctx.terrain != null and ctx.terrain.has_method("in_bay") and ctx.terrain.in_bay(ctx.player.ball_position()):
 		return "busy"
 	if not meter.full():
 		return "uncharged"
@@ -606,8 +602,6 @@ func _ult_bufferable() -> bool:
 		return false
 	if ctx.flow.state_name() == "launch":
 		return meter.full()
-	if ctx.terrain != null and ctx.terrain.has_method("in_bay") and ctx.terrain.in_bay(ctx.player.ball_position()):
-		return false
 	return not meter.full() and UltimateMeter.CAP - meter.value <= 5.0
 
 
