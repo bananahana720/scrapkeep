@@ -70,11 +70,13 @@ class Tool extends RefCounted:
 	# Seconds since anything about it changed, use and refusal too: that wakes the dash, but does not bring it to the ball.
 	var stirred := 99.0
 	var wake := 1.0
+	# The big one is at work and this one waits for it: whatever it holds, a press does nothing.
+	var held := false
 	var _was := []
 
 	# Whether a press would do something now: lit glass, or dark glass with a cold column that climbs.
 	func is_lit() -> bool:
-		return state >= READY
+		return state >= READY and not held
 
 	# New on the pipe or just to be had again: its key is worth a look.
 	func is_news() -> bool:
@@ -83,7 +85,7 @@ class Tool extends RefCounted:
 	# Writes into `out` this tool as it stands where another instrument gives the answer: one of those that step back.
 	# `elsewhere` is on while its key stands on that other one.
 	func stood_back(out: Tool, elsewhere := false) -> void:
-		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"left", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake"]:
+		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"left", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake", &"held"]:
 			out.set(field, get(field))
 		out.called = 0.0
 		out.back = maxf(back, called)
@@ -210,7 +212,7 @@ func set_tools(list: Array, usable: Callable, sections: Callable) -> void:
 		tool.entry = entry
 		var state := String(entry["state"])
 		tool.state = WORKING if state == "active" else READY if usable.call(entry) else FILLING if state == "cooling" else EMPTY
-		tool.fill = 1.0 if tool.state >= READY else clampf(1.0 - float(entry["cooldown_frac"]), 0.0, 1.0) if tool.state == FILLING else 0.0
+		tool.fill = float(entry.get("runs", 1.0)) if tool.state >= READY else clampf(1.0 - float(entry["cooldown_frac"]), 0.0, 1.0) if tool.state == FILLING else 0.0
 		tool.sections = sections.call(entry)
 		tool.picked = entry.get("selected", false)
 		tool.left = float(entry.get("select_left", 0.0)) if tool.picked else 0.0
@@ -284,7 +286,7 @@ func step_tools(delta: float, may_fit: bool) -> void:
 		var want := 0.0
 		if tool.fit >= SEATED:
 			tool.warm = minf(1.0, tool.warm + delta / WARM_UP_S)
-			want = [0.0, 0.32, 1.0, 1.0][tool.state]
+			want = [0.0, 0.32, 1.0, 1.0][tool.state] if not tool.held else 0.0
 		var rate := WARM if want > tool.glow else COOL
 		tool.glow = want + (tool.glow - want) * exp(-rate * delta)
 		if absf(tool.glow - want) > 0.02 or tool.fit < 1.0 and tool.fit > 0.0 or tool.fit >= SEATED and tool.warm < 1.0 \

@@ -113,6 +113,17 @@ static func _one_at_a_time(t, glyphs) -> void:
 	glyphs.new_run()
 	glyphs.step(DT, _view(["harpoon", "boost"], "", true))
 	t.eq("two ready in the air: the hook", glyphs.shown_verbs(), ["harpoon"])
+	# The aim sweeps past one hook place after another: the big tool's key does not come up in between.
+	glyphs.new_run()
+	var seen := {}
+	for i in 240:
+		glyphs.step(DT, _view(["ultimate", "harpoon"] if i % 24 < 12 else ["ultimate"]))
+		for verb in glyphs.shown_verbs():
+			seen[verb] = true
+	t.eq("a hook place that comes and goes: one key, not two in turn", seen.keys(), ["harpoon"])
+	for i in 70:
+		glyphs.step(DT, _view(["ultimate"]))
+	t.eq("once the aim has settled the big tool's key is there", glyphs.shown_verbs(), ["ultimate"])
 
 
 static func _retire_and_return(t, glyphs, profile) -> void:
