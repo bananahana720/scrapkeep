@@ -16,7 +16,7 @@ var _where := ""
 
 
 class Calm extends RefCounted:
-	func calm() -> bool:
+	func can_prepare_stage() -> bool:
 		return true
 
 

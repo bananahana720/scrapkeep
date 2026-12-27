@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BOUNDS := &"local_collision_bounds"
+const TRIANGLES := &"points_are_triangles"
 const STATIC_SEALED := &"static_shapes_sealed"
 
 
@@ -34,6 +35,20 @@ static func vertices(points: PackedVector3Array) -> AABB:
 static func remember(shape: Shape3D, box: AABB) -> void:
 	shape.set_meta(BOUNDS, box)
 	shape.changed.connect(shape.remove_meta.bind(BOUNDS), CONNECT_ONE_SHOT)
+
+
+# A closed body whose points are the triangles of its mesh, three by three. Finding them again from many corners takes seconds.
+static func closed_mesh(faces: PackedVector3Array) -> ConvexPolygonShape3D:
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = faces
+	shape.set_meta(TRIANGLES, true)
+	return shape
+
+
+static func faces_of(shape: Shape3D) -> PackedVector3Array:
+	if shape is ConcavePolygonShape3D:
+		return shape.get_faces()
+	return shape.points if shape.has_meta(TRIANGLES) else PackedVector3Array()
 
 
 static func seal_static(body: PhysicsBody3D) -> void:

@@ -37,6 +37,8 @@ const KICKER_HALF_WIDTH := 3.0
 const WEDGE_FRAME := "wedge_frame"
 const VENT_ANGLES := [60.0, 120.0, 240.0, 300.0]
 const VENT_R := 43.0
+# Two wheels by the wall and two half way in, turn about: no ride at one distance passes all four.
+const VENT_RADII := [43.0, 24.0, 43.0, 24.0]
 const VENT_SPAN := 0.4363323
 const ENTRY_ANGLE := 245.0
 const ENTRY_R := 41.0
@@ -297,7 +299,7 @@ func vent_at(point: Vector3) -> int:
 	if point.y - ground(point) > 2.5:
 		return -1
 	for i in VENT_ANGLES.size():
-		var pad := point_at(deg_to_rad(VENT_ANGLES[i]), VENT_R)
+		var pad := point_at(deg_to_rad(VENT_ANGLES[i]), VENT_RADII[i])
 		if Vector2(point.x - pad.x, point.z - pad.z).length() <= Rules.VENT_REACH:
 			return i
 	return -1
@@ -402,8 +404,8 @@ func build_step() -> bool:
 				var at := deg_to_rad(a)
 				_wedge(_body, _local(at, KICKER_R) - tangent(at) * KICKER_LENGTH * 0.5, tangent(at),
 					KICKER_LENGTH, KICKER_TOP, KICKER_HALF_WIDTH, "Kicker")
-			for a in VENT_ANGLES:
-				_vent(deg_to_rad(a))
+			for i in VENT_ANGLES.size():
+				_vent(deg_to_rad(VENT_ANGLES[i]), VENT_RADII[i])
 		5:
 			if BowlDress.build(self) == null:
 				_dress_fallback()
@@ -565,11 +567,11 @@ func _wedge(body: StaticBody3D, foot: Vector3, forward: Vector3, length: float, 
 		"half": Vector2(half, length * 0.5), "top": top, "broken": false})
 
 
-func _vent(angle: float) -> void:
+func _vent(angle: float, out: float) -> void:
 	var pad := MeshInstance3D.new()
 	pad.mesh = EnemyBossCraft.quench_vent_basin(Rules.VENT_REACH)
 	pad.material_override = EnemyBossCraft.quench_vent_material()
-	pad.position = _local(angle, VENT_R, 0.06)
+	pad.position = _local(angle, out, 0.06)
 	pad.name = "WaterVent%d" % roundi(rad_to_deg(angle))
 	add_child(pad)
 	var grate := MeshInstance3D.new()

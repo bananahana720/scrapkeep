@@ -25,7 +25,7 @@ B. Wedge pieces (origin "centre", never scaled). The -col mesh is the grey-box d
    _wedge(extent, -1): six corners, a triangular prism whose top slopes from y = H at z = -L/2 to y = 0 at z = +L/2, with a
    vertical end face at z = -L/2. The sloped top is the ride surface: it carries flush colour (cells, at most 0.012 m decals).
      gap_work_deck, rim_road.
-     weir_apron                      the same wedge with its sides and high end bevelled 1 in APRON_BEVEL (still six
+     weir_apron                      the same wedge with its sides and high end bevelled 1 in APRON_BEVEL (ten
                                      corners, see apron_planes): a ball rolls onto it from any side instead of meeting a
                                      0.5 m step. Drawn cells and -col are cut from the same planes; --check holds them to it.
 C. Flume ride pieces (origin "entry_lip", +Z the ride): the trough cross-section is grind.py FLUME exactly (floor y 5, crests
@@ -675,19 +675,23 @@ def edges_columns(edges, W):
 
 
 APRON = (44.0, 0.5, 30.0)
-APRON_BEVEL = 6.0
+# A ball of 26 m/s leaves a rim of 1 in 6 at 5 m/s upwards, one of 1 in 16 at under 2. The rim ends under the ground: one
+# that ends level with it still has an edge.
+APRON_BEVEL = 16.0
+APRON_FOOT = 0.04
 
 
 def apron_planes(L, H, W):
     """The apron solid as half-spaces (a, b, c, d): a x + b y + c z <= d, each (a, b, c) pointing out of the solid."""
     k = APRON_BEVEL
-    return [(0.0, -1.0, 0.0, 0.0), (0.0, 1.0, H / L, H / 2), (1.0, k, 0.0, W / 2), (-1.0, k, 0.0, W / 2), (0.0, k, -1.0, L / 2)]
+    return [(0.0, -1.0, 0.0, APRON_FOOT), (0.0, 1.0, H / L, H / 2), (1.0, k, 0.0, W / 2), (-1.0, k, 0.0, W / 2), (0.0, k, -1.0, L / 2),
+            (0.0, k, 1.0, L / 2)]
 
 
 def apron_h(L, H, W, x, z):
-    """The apron's top (drawn and collided) over plan point (x, z): the lowest of the sloped top and the three bevels."""
+    """The apron's top (drawn and collided) over plan point (x, z): the lowest of the sloped top and the four rims."""
     k = APRON_BEVEL
-    return max(0.0, min(wy(L, H, z), (W / 2 - abs(x)) / k, (z + L / 2) / k))
+    return max(-APRON_FOOT, min(wy(L, H, z), (W / 2 - abs(x)) / k, (L / 2 - abs(z)) / k))
 
 
 def cut_vertices(planes):
@@ -747,9 +751,11 @@ def apron_col(s):
 def apron_body(s):
     L, H, W = APRON
     nx, nz = 6, 8
+    out = APRON_FOOT * APRON_BEVEL
     for i in range(nx):
         for j in range(nz):
-            cut_solid(s, apron_cell(L, H, W, -W / 2 + W * i / nx + 0.0, -W / 2 + W * (i + 1) / nx, -L / 2 + L * j / nz, -L / 2 + L * (j + 1) / nz),
+            cut_solid(s, apron_cell(L, H, W, -W / 2 + W * i / nx - out * (i == 0), -W / 2 + W * (i + 1) / nx + out * (i == nx - 1),
+                                    -L / 2 + L * j / nz - out * (j == 0), -L / 2 + L * (j + 1) / nz + out * (j == nz - 1)),
                       tone(CONCRETE, FORM, i * 5 + j * 3, 0.35))
 
 
@@ -3556,6 +3562,11 @@ def check(rid, out_dir):
                     (max(-W / 2, min(W / 2, p[0])), p[1], max(-L / 2, min(L / 2, p[2]))) for p in points if p[1] > RAGGED_FROM]
             lo2, hi2 = bbox(points)
             under_ok = rid == "crew_bunk_ledge"
+            if rid == "weir_apron":
+                # Its rim runs on under the ground; what stands on it keeps the box's limits.
+                points = [(max(-W / 2 - HOP, min(W / 2 + HOP, p[0])), max(p[1], -0.001), max(-L / 2 - HOP, min(L / 2 + HOP, p[2])))
+                          for p in points if p[1] >= -APRON_FOOT - 1e-4]
+                lo2, hi2 = bbox(points)
             limits = [(lo2[0], -W / 2 - HOP, "min x"), (lo2[2], -L / 2 - HOP, "min z"), (lo2[1], -0.001 if not under_ok else -5.0 - 1e-3, "min y")]
             for v, lim, label in limits:
                 if v < lim - 1e-4:
@@ -3707,7 +3718,7 @@ def registry_doc(pit=False, isles=False):
                 "ships": True, "loader": "src/world/park/park_recipes.gd",
                 "provenance": {"recipe": "tools/blender/park/flume_works.py",
                                "note": ("Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + (
-                                            ". Collider the grey-box wedge with its sides and high end bevelled 1 in 6, so a rolling ball climbs the rim; drawn and collided from the same planes." if rid == "weir_apron"
+                                            ". Collider the grey-box wedge with its sides and high end bevelled 1 in 16, so a fast ball rolls over the rim without leaving the ground; drawn and collided from the same planes." if rid == "weir_apron"
                                             else ". Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces." if spec.get("ragged")
                                             else ". Collider identical to the grey box it replaces.") if base and spec["kind"] not in ("flume", "intake")
                                         else "Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + "." if base

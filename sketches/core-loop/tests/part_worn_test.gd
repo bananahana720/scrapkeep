@@ -327,7 +327,6 @@ func _unevenly(drawn: String, speed: float, thrown := false) -> void:
 			var steps := 0
 			var last := Transform3D()
 			var roll: Basis = _game.player.roll_node().global_basis.orthonormalized()
-			var was := Vector2.ZERO
 			while not flight.landed and steps < 360:
 				var shown := flight.shown
 				last = Transform3D(flight.piece().global_basis.orthonormalized(), flight.piece().global_position - flight.global_position)
@@ -486,7 +485,10 @@ func _ringed(flight: PartFlight) -> Vector3:
 			var hit := Geometry3D.segment_intersects_sphere(eye, at, ball, Tuning.RADIUS)
 			var to := at - eye
 			var spot := to.slide(sight) / to.dot(sight) / ball_size
-			rim.append(null if not hit.is_empty() and hit[0].distance_to(at) > 0.01 else Vector2(spot.dot(sight.cross(Vector3.UP).normalized()), spot.dot(sight.cross(Vector3.UP).normalized().cross(sight))))
+			var place: Variant = null
+			if hit.is_empty() or hit[0].distance_to(at) <= 0.01:
+				place = Vector2(spot.dot(sight.cross(Vector3.UP).normalized()), spot.dot(sight.cross(Vector3.UP).normalized().cross(sight)))
+			rim.append(place)
 	for step in 48:
 		var next := (step + 1) % 48 * 2
 		var band := [rim[step * 2], rim[next], rim[next + 1], rim[step * 2 + 1]]

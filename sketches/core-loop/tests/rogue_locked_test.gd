@@ -287,6 +287,7 @@ func _rolled_over(rogue: Node3D, side: float, speed: float) -> Dictionary:
 			if deflected > 0 and rogue.leaving:
 				shoved = maxf(shoved, absf(rogue.global_position.x - OPEN_GROUND.x))
 				met = i if met < 0 else met
+				@warning_ignore("integer_division")
 				if i - met <= Engine.physics_ticks_per_second / 4:
 					quarter = shoved
 				if rogue.gone_at_lens and not rogue.covers_line(game.player.shown_position(), game.camera.cam.global_position):
