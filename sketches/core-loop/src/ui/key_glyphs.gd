@@ -352,11 +352,8 @@ static func view_of(player) -> Dictionary:
 	var special = player.abilities.gauge(AbilityState.SPECIAL)
 	var ready := {}
 	for verb in PROMPT_VERBS:
-		ready[verb] = player.verb_ready(verb) if not verb in RETICLE_VERBS else false
-	ready["interact"] = player.mount_ready()
-	ready["ultimate"] = ultimate_ready(player)
-	var jump_possible: bool = ready["jump"]
-	ready["jump"] = ready["jump"] and kit.mounted
+		ready[verb] = _works(player, verb)
+	var jump_possible: bool = player.verb_ready("jump")
 	return {
 		"ready": ready,
 		"jump_possible": jump_possible,
@@ -369,6 +366,22 @@ static func view_of(player) -> Dictionary:
 		"points": {"harpoon": hook_mark(kit.aim), "winch": _ring_on(kit.anchor_body, kit.anchor) if kit.on_body else player.shown_position(), "boost": player.shown_position(),
 			"interact": player.shown_position(), "jump": player.shown_position()},
 	}
+
+
+# Whether the key of `verb` does something now, as its hint means it: E for a mount, Space off a mount.
+static func _works(player, verb: String) -> bool:
+	match verb:
+		"interact": return player.mount_ready()
+		"ultimate": return ultimate_ready(player)
+		"jump": return player.kit.mounted and player.verb_ready("jump")
+	return player.verb_ready(verb)
+
+
+# A new key may wait a step. One that worked at the last look and works no longer goes at once.
+func _drop_dead_keys() -> void:
+	shown = shown.filter(func(prompt: Dictionary) -> bool:
+		var verb: String = prompt["verb"]
+		return not _worked.get(verb, false) or (verb == "jump" and _vault != Vector3.INF) or _works(game.player, verb))
 
 
 # Where the hook's own mark stands: on a machine its middle, not the spot the aim happens to touch.
@@ -994,6 +1007,7 @@ var _escaped := {}
 var _escape_rest := 0.0
 var _phys_accum := 0.0
 var _looked_last := false
+var _worked := {}
 var _looked_picture := -1
 
 
@@ -1033,14 +1047,14 @@ func _physics_process(delta: float) -> void:
 		var picture := Engine.get_process_frames()
 		if _looked_last or picture == _looked_picture:
 			_looked_last = false
-			# A new key may wait a step. One that no longer works goes at once.
-			shown = shown.filter(func(prompt: Dictionary) -> bool: return not prompt["verb"] in PROMPT_VERBS or game.player.verb_ready(prompt["verb"]))
+			_drop_dead_keys()
 			return
 		_looked_picture = picture
 		_looked_last = true
 		delta = _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
+	_worked = view["ready"]
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
