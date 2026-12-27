@@ -68,6 +68,9 @@ func rect() -> Rect2:
 # Once a frame while the game is played. `warden` is the one being fought, or null; `taken` lists what
 # else stands on the screen, and is asked only while the picture is there or due.
 func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable) -> void:
+	# A Warden freed with his last piece counts as null, and so as the same as none.
+	if warden == null and shown():
+		_leave()
 	if warden != _warden:
 		_warden = warden
 		_pieces = 0
