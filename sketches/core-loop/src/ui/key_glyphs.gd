@@ -1033,6 +1033,8 @@ func _physics_process(delta: float) -> void:
 		var picture := Engine.get_process_frames()
 		if _looked_last or picture == _looked_picture:
 			_looked_last = false
+			# A new key may wait a step. One that no longer works goes at once.
+			shown = shown.filter(func(prompt: Dictionary) -> bool: return not prompt["verb"] in PROMPT_VERBS or game.player.verb_ready(prompt["verb"]))
 			return
 		_looked_picture = picture
 		_looked_last = true
