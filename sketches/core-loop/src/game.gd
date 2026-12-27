@@ -1601,6 +1601,12 @@ func _covers_park() -> bool:
 	return _cover_shut or (launch_take != null and launch_take.covering())
 
 
+# Whether a picture that stands would be felt: in a park and through the whole of a win, unless a cover lies over it.
+# A pause stops this node, so it leaves the answer as it was.
+func _ball_rolls() -> bool:
+	return flow != null and (flow.in_play() or flow.state == flow.VICTORY) and not _covers_park()
+
+
 func _drop_work_ahead() -> void:
 	if is_instance_valid(_park_ahead):
 		_park_ahead.queue_free()
@@ -1981,6 +1987,7 @@ func deeds_share() -> float:
 
 
 func _exit_tree() -> void:
+	DriverCache.hold_writing(false)
 	var frame_log := get_node_or_null("FrameLog")
 	if frame_log != null and not bool(frame_log.get("written")):
 		frame_log.call("write")
@@ -2049,6 +2056,7 @@ func keys_frame(boss: Variant, delta: float) -> Basis:
 
 func _process(delta: float) -> void:
 	step_summary_latch()
+	DriverCache.hold_writing(_ball_rolls())
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
