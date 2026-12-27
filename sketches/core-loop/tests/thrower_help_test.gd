@@ -178,7 +178,7 @@ func _has_its_own_voice(hz: int) -> void:
 	var warned := 0
 	var early := 0
 	for i in int((Contraptions.WAITS_S - Strike.CLOCK_EPS) * hz) - 2:
-		_field.carry.mark_perch(here.mouth + here.aim * 60.0)
+		_field.carry.mark_perch(here.mouth + here.aim * 55.0)
 		await _put(here.mouth)
 		warned += int(_warned())
 		early += int(not _warned() and _field.sounding().has("ball"))
