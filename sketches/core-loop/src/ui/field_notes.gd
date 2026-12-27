@@ -8,6 +8,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
+const PadDiagram := preload("res://src/ui/pad_diagram.gd")
 const ThreatSheet := preload("res://src/ui/threat_sheet.gd")
 const GrowthSheet := preload("res://src/ui/growth_sheet.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
@@ -93,6 +94,7 @@ var game
 var _notes: Control
 var _tabs
 var _diagram
+var _pad_diagram: Control
 var _pictures := {}
 var _codex_page: RichTextLabel
 var _page := 0
@@ -141,6 +143,8 @@ func setup(game_ref) -> void:
 		holder.add_child(sheets[id])
 		box.add_child(holder)
 		_pictures[id] = holder
+	_pad_diagram = PadDiagram.new(_diagram.custom_minimum_size)
+	_pictures["keys"].add_child(_pad_diagram)
 	_notes.visible = false
 	show_page(0)
 
@@ -172,7 +176,14 @@ func show_page(index: int) -> void:
 		_diagram.set_class(game.run.class_def if game != null and game.run != null else null)
 	elif not PICTURE_PAGES.has(page):
 		render_page(page)
+	_show_diagram()
 	_tabs.queue_redraw()
+
+
+# The Keys page shows the thing that is in the player's hands.
+func _show_diagram() -> void:
+	_diagram.visible = not Glyphs.is_pad()
+	_pad_diagram.visible = Glyphs.is_pad()
 
 
 func current_page() -> String:
@@ -454,4 +465,5 @@ func _process(_delta: float) -> void:
 	_notes.visible = game.notes_held()
 	if _notes.visible and _glyph_device != Glyphs.device:
 		_glyph_device = Glyphs.device
+		_show_diagram()
 		_tabs.queue_redraw()
