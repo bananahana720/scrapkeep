@@ -10,7 +10,7 @@ extends "res://tools/pattern_dps.gd"
 const Parts := preload("res://src/build/parts.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
-const WorkOrders := preload("res://src/core/work_orders.gd")
+const OrderBoard := preload("res://src/core/work_orders.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 
@@ -104,7 +104,7 @@ func _physics_process(_delta: float) -> bool:
 
 # A player who has earned every item: the widest pool the parks can offer.
 func _earn_everything() -> void:
-	for board in [ShiftBoard, WorkOrders]:
+	for board in [ShiftBoard, OrderBoard]:
 		var constants: Dictionary = board.get_script_constant_map()
 		for name in constants:
 			_earn_in(constants[name])
