@@ -18,6 +18,8 @@ const JUST_SHUT := 1.6
 const COMES_UP := 4.0
 # So long before standing water, pressing on, is a try.
 const TRIED := 0.6
+# Who comes out behind the drum has gone all the way: then less is enough, for the gate may open when they are half way up.
+const WENT_THROUGH := 0.25
 const PRESSES := 0.3
 const BESIDE := 3.0
 # So far to either side of the middle a ball that comes up is on its way to the drum, whichever gate has the water.
@@ -84,7 +86,7 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 			elif not Count.skims(Vector2(velocity.x, velocity.z).length()):
 				_slow += dt
 		return
-	if _slow + _wide >= TRIED:
+	if _slow + _wide >= (WENT_THROUGH if rel.z >= Count.RUN else TRIED):
 		tell(SLOW if _slow >= _wide else OFF)
 	_slow = 0.0
 	_wide = 0.0

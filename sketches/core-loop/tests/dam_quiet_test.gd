@@ -17,17 +17,25 @@ func _cases() -> void:
 
 # The real Warden falls and is freed: from then on this player knows the last third.
 func _learned() -> void:
+	var picture = game.hud.way_picture
+	picture.knows = func(_name: String) -> bool: return false
 	await _fight(-3.0)
-	for i in 3:
+	for i in 2 * hz:
+		if picture.shown():
+			break
 		await process_frame
+	var stood: bool = picture.shown()
 	var profile = game.hud.profile
 	var before: int = profile.uses("way:dam_last")
+	# As in play: struck in a step of the game, so he is gone before the screen looks again.
+	await physics_frame
 	w.hp = 0.0
 	w.take_damage(0.0)
 	for i in 5:
 		await physics_frame
 		await process_frame
 	t.eq("%d Hz: his fall teaches the last third" % hz, [is_instance_valid(w), profile.uses("way:dam_last")], [false, maxi(before, 1)])
+	t.eq("%d Hz: he falls while the picture stands, and it goes with him" % hz, [stood, picture.shown(), picture.rect()], [true, false, Rect2()])
 
 
 # Over the drum from the yard with the water running, not carried: that ball did not wait on the wrong side.

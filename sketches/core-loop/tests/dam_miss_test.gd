@@ -204,6 +204,18 @@ func _sides() -> void:
 
 # Water at the middle gate: who comes up elsewhere, or over it, was not on it. Who only passes by was not trying.
 func _beside_it() -> void:
+	# The gate opens with the ball half way up beside the water, and the key is held for 0.4 s of the rest.
+	for through: bool in [true, false]:
+		var late := Miss.new()
+		var open := Count.new()
+		open.time = Count.COUNT + 0.1
+		for i in hz:
+			var gone := 24.0 * i / hz
+			var at := 16.0 + (gone if through else minf(gone, 12.0))
+			late.watch(1.0 / hz, Vector3(-14.0, 1.0, at), Vector3.BACK * 24.0, Vector3.BACK if i < 0.4 * hz else Vector3.ZERO, open, 9.0, false)
+		open.time = 0.0
+		late.watch(1.0 / hz, Vector3(-14.0, 1.0, 40.0 if through else 28.0), Vector3.ZERO, Vector3.ZERO, open, 9.0, false)
+		t.eq("%d Hz: half way up as the gate opens, %s" % [hz, "and through under the drum" if through else "and stops before it"], [late.why, late.told], ["off", 1] if through else ["", 0])
 	for row in [
 		["up the ground at the next gate", Vector3(24.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.BACK, "off"],
 		["the same at 6 m/s", Vector3(-24.0, 1.0, 0.0), Vector3.BACK * 6.0, Vector3.BACK, "off"],
