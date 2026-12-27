@@ -18,7 +18,7 @@ blow of 6 health taken (2 s). For each 60 health a machine has lost, the game is
 These beats are chosen, not measured: they make sure that every kind of event happens.
 
 - **one / crowd**: damage a second on the first machine, and on all four.
-- **health**: how much damage it takes to end the pilot: health and armour mass, over the share of a blow that gets through.
+- **health**: how much damage it takes to end the pilot: armour takes half of every blow while scrap is left, the hull the rest. In the rows by park the ball weighs what it weighs in a run there, and that weight is armour, hull and hit strength.
 - **ram**: what one ram is worth, before armour.
 - Each is a multiple of the same pilot with no item.
 

@@ -17,6 +17,7 @@ const Pattern := preload("res://src/combat/pattern.gd")
 const WARM_UP := 6.0
 const SPEED := 22.0
 const START_MASS := 90.0
+const RunState := preload("res://src/core/run_state.gd")
 const DISTANCE := 5.0
 const NEIGHBOURS := 3
 const SPACING := 2.0
@@ -59,6 +60,7 @@ class StillMachine extends "res://src/combat/enemy.gd":
 		return removed
 
 
+var _mass := START_MASS
 var _job := {}
 var _out := ""
 var _catalogue := ""
@@ -248,8 +250,9 @@ func _set_up(scenario: Dictionary) -> void:
 	tuning.set_option("scrap_mode", "off")
 	build.recompute()
 	tuning.set_option("scrap_mode", scrap)
-	run.mass = START_MASS
-	_game.ctx.spawner.heft_override = float(scenario.get("heft", -1.0))
+	# In a run the ball's weight is the scrap it wears, and that is health too.
+	_mass = (float(scenario["heft"]) - 1.0) / RunState.HEFT_PER_MASS if scenario.has("heft") else START_MASS
+	run.grant_start_mass(_mass)
 	for id in scenario["parts"]:
 		run.add_part(id, "balance_sim")
 	build.recompute()
@@ -381,7 +384,7 @@ func _take_hit() -> void:
 	run.hp = level
 	run.damage(BLOW, "chaser", {"from": _targets[0].global_position})
 	run.hp = level
-	run.mass = START_MASS
+	run.mass = _mass
 
 
 func _fight(scenario: Dictionary) -> Dictionary:
@@ -402,7 +405,7 @@ func _fight(scenario: Dictionary) -> Dictionary:
 	run.hp = run.max_hp * HEAL_ROOM
 	for tick in ticks:
 		for name in every:
-			if tick % every[name] == every[name] / 2:
+			if tick % every[name] == every[name] >> 1:
 				_event(name)
 		await _step(true)
 	var after := _damage_done()
@@ -411,7 +414,8 @@ func _fight(scenario: Dictionary) -> Dictionary:
 	for i in after.size():
 		dealt.append((after[i] - before[i]) / seconds)
 	var loss: float = maxf(0.0, _lost / maxf(_asked, 0.001))
-	var pool: float = run.max_hp + START_MASS / run.scrap_per_hp
+	# Armour takes its share of every blow while scrap is left, the hull the rest.
+	var pool: float = minf(run.max_hp + _mass / run.scrap_per_hp, run.max_hp / maxf(1.0 - run.armour_share, 0.01))
 	return {
 		"single": dealt[0], "crowd": dealt.reduce(func(a, b): return a + b, 0.0), "ram": combat.punch_of("ram", SPEED),
 		"heft": combat.heft(), "panels": run.panels.size(), "max_hp": run.max_hp, "loss": loss, "ehp": pool / maxf(loss, 0.01),
