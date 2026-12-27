@@ -106,6 +106,9 @@ func _stand(gap: float, beside := AWAY) -> void:
 	_beside = beside
 	_guard.global_position = _on_shelf(Vector3.FORWARD * gap)
 	_other.global_position = _on_shelf(beside) if is_zero_approx(beside.y) else _ball + beside
+	# The aim is looked for after the step, so they must not fall in between.
+	_guard.velocity = Vector3.ZERO
+	_other.velocity = Vector3.ZERO
 
 
 # What the aim holds after some ticks of looking at a point.
