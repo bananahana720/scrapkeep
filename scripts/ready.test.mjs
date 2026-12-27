@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -402,14 +403,62 @@ testIn("a stop hook whose git fails has checked nothing and says so", (dir) => {
   const input = session(dir);
   const said = (cwd) => answer(JSON.stringify({ ...input, cwd })).reason;
   assert.equal(said(dir), undefined, "no repository, nothing to check");
-  assert.match(said(path.join(dir, "gone")), /BROKEN/);
+  assert.match(said(path.join(dir, "gone")), /BROKEN.*folder is gone/);
+  const root = path.join(dir, "game");
+  mkdirSync(root);
+  repository(root);
+  assert.equal(said(root), undefined);
+  for (const file of [".git/index", ".git/config", ".git/HEAD"]) {
+    const good = readFileSync(path.join(root, file));
+    put(root, file, "[junk");
+    assert.match(said(root), /BROKEN/, file);
+    assert.match(said(path.join(root, SKETCH)), /BROKEN/, `${file}, seen from a subfolder`);
+    put(root, file, good);
+  }
+  assert.equal(said(root), undefined);
+});
+
+testIn("a checkout that cannot be looked at does not hide what the others need", (dir) => {
   const root = path.join(dir, "game");
   mkdirSync(root);
   const git = repository(root);
-  assert.equal(said(root), undefined);
-  put(root, ".git/index", "no index");
-  assert.throws(() => git("status"));
-  assert.match(said(root), /BROKEN[^]*nothing was checked/);
+  put(root, "scripts/ready.mjs", "");
+  put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
+  const left = path.join(dir, "left");
+  git("worktree", "add", "-q", "--detach", left);
+  rmSync(left, { recursive: true });
+  put(left, `${SKETCH}/a.gd`, "");
+  const input = { ...session(dir), cwd: root };
+  const call = { type: "tool_use", name: "Edit", input: { file_path: `${left}/a.gd` } };
+  put(dir, "talk/subagents/a.jsonl", JSON.stringify({ message: { content: [call] } }));
+  for (const stop_hook_active of [false, true]) {
+    const { decision, reason } = answer(JSON.stringify({ ...input, stop_hook_active }));
+    assert.equal(decision, "block");
+    assert.ok(reason.includes(`changed in ${root} `) && /BROKEN.*left/.test(reason), reason);
+  }
+  rmSync(path.join(root, `${SKETCH}/src/new.gd`));
+  assert.match(answer(JSON.stringify(input)).reason, /BROKEN.*left.*these were not checked/s);
+  const again = answer(JSON.stringify({ ...input, stop_hook_active: true }));
+  assert.equal(again.decision, undefined);
+  assert.match(again.systemMessage, /BROKEN/);
+});
+
+testIn("from inside the git folder the written checkouts are found too", (dir) => {
+  repository(dir);
+  const call = { type: "tool_use", name: "Edit", input: { file_path: `${dir}/a.gd` } };
+  const input = { ...session(dir), cwd: path.join(dir, ".git") };
+  put(dir, "talk/subagents/a.jsonl", JSON.stringify({ message: { content: [call] } }));
+  assert.equal(decide(input, look(null)).decision, "block");
+});
+
+testIn("work git cannot tell about is not taken for no work", (root) => {
+  const git = repository(root);
+  const start = Date.now() - 1000;
+  git("update-ref", "-d", "refs/remotes/origin/t3/trunk");
+  assert.equal(changedSince(root, start), true, "a commit without a known parent");
+  assert.equal(changedSince(root, Date.now() + 60_000), false);
+  put(root, ".git/index", "junk");
+  assert.throws(() => changedSince(root, Date.now() + 60_000), /git diff failed/);
 });
 
 test("a broken stop hook says so once to the agent and never holds the session for good", () => {

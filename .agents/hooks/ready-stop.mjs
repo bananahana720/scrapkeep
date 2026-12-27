@@ -10,7 +10,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gitExec, gitRun } from "../../scripts/lib/git.mjs";
+import { gitExec, gitOptional, gitRun } from "../../scripts/lib/git.mjs";
 import { changedSince, keyNow, readReceipt } from "../../scripts/lib/ready-state.mjs";
 
 // quirk: Stop hook: a turn that changed the game ends only with a pass of the ready check for exactly the files it leaves.
@@ -120,6 +120,27 @@ function startedAt(file) {
   return Date.parse(/"timestamp":\s*"([^"]+)"/.exec(head)?.[1] ?? "");
 }
 
+// quirk: outside a repository there is nothing to check. A git that fails inside of one is another matter.
+function checkouts(cwd) {
+  if (!existsSync(cwd)) throw new Error(`the session's folder is gone: ${cwd}`);
+  const here = gitOptional(["rev-parse", "--show-toplevel"], { cwd });
+  let listed = "";
+  try {
+    listed = gitExec(["worktree", "list", "--porcelain"], { cwd: here ?? cwd });
+  } catch (error) {
+    let folder = path.resolve(cwd);
+    while (!existsSync(path.join(folder, ".git")) && folder !== path.dirname(folder))
+      folder = path.dirname(folder);
+    if (
+      here ||
+      existsSync(path.join(folder, ".git")) ||
+      gitRun(["--version"], { cwd }).status !== 0
+    )
+      throw error;
+  }
+  return { here, roots: [...listed.matchAll(/^worktree (.+)$/gm)].map(([, root]) => root) };
+}
+
 function refusal(root, receipt) {
   const run = `cd ${root} && ${CHECK}`;
   const out = `If this turn ends without the work being done (you wait, ask or were stopped), say so instead: cd ${root} && ${CHECK} -- --unfinished "<why>". It is then reported as NOT DONE.`;
@@ -129,6 +150,12 @@ function refusal(root, receipt) {
     return `The ready check itself is BROKEN in ${root}: it has no verdict, and that says nothing about the game. Run it once more: ${run}\n${out}`;
   return `Game files changed in ${root} and these exact files have not passed the ready check. Run: ${run}\n${out}`;
 }
+
+const broken = (why, missed) =>
+  `The stop hook for the ready check is BROKEN (${why}); ${missed}. Run ${CHECK} yourself and say in the report that this hook is broken.`;
+// quirk: said once to the agent, then only to the person: a broken hook may not hold a session for good.
+const told = (input, said) =>
+  input.stop_hook_active ? { systemMessage: said } : { decision: "block", reason: said };
 
 export function decide(input, { look = {} } = {}) {
   const find = {
@@ -143,12 +170,7 @@ export function decide(input, { look = {} } = {}) {
   const logs = [input.transcript_path, ...helpersOf(input.transcript_path)];
   const since = startedAt(input.transcript_path);
   if (!since) throw new Error("the transcript does not say when the session began");
-  // quirk: outside a repository there is nothing to check. A git that does not run at all is another matter.
-  const top = gitRun(["rev-parse", "--show-toplevel"], { cwd: input.cwd });
-  if (top.error) throw top.error;
-  const here = top.status === 0 ? top.stdout.trim() : null;
-  const listed = here ? gitExec(["worktree", "list", "--porcelain"], { cwd: here }) : "";
-  const roots = [...listed.matchAll(/^worktree (.+)$/gm)].map(([, root]) => root);
+  const { here, roots } = checkouts(input.cwd);
   const touched = new Set(
     [here, ...logs.flatMap((log) => writtenRoots(callLines(log), roots))].filter(
       (root) => root && existsSync(root),
@@ -156,20 +178,35 @@ export function decide(input, { look = {} } = {}) {
   );
   const refused = [];
   const open = [];
-  for (const root of touched) {
-    if (!find.changedSince(root, since)) continue;
+  const failed = [];
+  const check = (root) => {
+    if (!find.changedSince(root, since)) return;
     if (!find.hasCheck(root)) {
       open.push(
         `${path.basename(root)}: it is older than the check; merge the trunk, then run ${CHECK}`,
       );
-      continue;
+      return;
     }
     const receipt = find.readReceipt(find.keyNow(root));
-    if (receipt?.verdict === "pass") continue;
+    if (receipt?.verdict === "pass") return;
     if (receipt?.verdict === "unfinished") open.push(`${path.basename(root)}: ${receipt.why}`);
     else refused.push(refusal(root, receipt));
+  };
+  // quirk: a checkout that cannot be looked at does not hide what the others need.
+  for (const root of touched)
+    try {
+      check(root);
+    } catch (error) {
+      console.error(error.stack);
+      failed.push(`${root}: ${error.message}`);
+    }
+  const notChecked = failed.length ? [broken(failed.join("; "), "these were not checked")] : [];
+  if (refused.length)
+    return { decision: "block", reason: [...refused, ...notChecked].join("\n\n") };
+  if (failed.length) {
+    const notDone = open.length ? [`NOT DONE: ${open.join("; ")}`] : [];
+    return told(input, [...notChecked, ...notDone].join("\n\n"));
   }
-  if (refused.length) return { decision: "block", reason: refused.join("\n\n") };
   if (open.length)
     return { systemMessage: `NOT DONE, no pass of the ready check. ${open.join("; ")}` };
   return {};
@@ -182,9 +219,7 @@ export function answer(raw, options) {
     return decide(input, options);
   } catch (error) {
     console.error(error.stack);
-    const said = `The stop hook for the ready check is BROKEN (${error.message}); nothing was checked. Run ${CHECK} yourself and say in the report that this hook is broken.`;
-    // quirk: said once to the agent, then only to the person: a broken hook may not hold a session for good.
-    return input.stop_hook_active ? { systemMessage: said } : { decision: "block", reason: said };
+    return told(input, broken(error.message, "nothing was checked"));
   }
 }
 
