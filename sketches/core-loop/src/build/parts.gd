@@ -1687,7 +1687,7 @@ static func listed_only() -> bool:
 
 # A part that does nothing yet waits for the park in which it can.
 const FROM_PARK := {"par_chip": 3, "load_dividend": 3, "last_word": 3}
-# The Cannon's gun fires one heavy ball and never reads a shot pattern.
+# The Cannon's gun fires one heavy ball and never reads a shot pattern. Later in a run such a part can still close a pair.
 const PILOT_FROM_PARK := {
 	"remembered_cannon": {"spiral_wave": 3, "cross_split": 3, "chain_arc": 3, "fan_spread": 3, "helix_drill": 3, "halo_rig": 3},
 }
