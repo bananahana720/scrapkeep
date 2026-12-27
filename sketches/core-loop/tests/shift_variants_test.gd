@@ -230,11 +230,11 @@ func _check_cache_and_wakes_warden() -> void:
 			var cf_flag: bool = bool(cf)
 			for s in samples:
 				var rr: float = s[0]
-				var tr: float = s[1]
+				var to_ring: float = s[1]
 				var own: float = s[2]
 				var tw: float = s[3]
-				var got: bool = ShiftVariants.wakes_warden(r, rr, tr, cf_flag, own, tw)
-				var want: bool = ShiftVariants.has(r, ShiftVariants.OVERTIME) and not cf_flag and (tr <= ShiftVariants.wake_reach(r, rr) or tw <= ShiftVariants.wake_reach(r, own))
+				var got: bool = ShiftVariants.wakes_warden(r, rr, to_ring, cf_flag, own, tw)
+				var want: bool = ShiftVariants.has(r, ShiftVariants.OVERTIME) and not cf_flag and (to_ring <= ShiftVariants.wake_reach(r, rr) or tw <= ShiftVariants.wake_reach(r, own))
 				if got != want:
 					parity_ok = false
 	_t.check("wakes_warden matches wake_reach parity across active/inactive matrix", parity_ok)

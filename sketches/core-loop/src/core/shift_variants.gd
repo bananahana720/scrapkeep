@@ -131,7 +131,9 @@ static func _forced_raw() -> Variant:
 
 static func forced() -> Variant:
 	var override: Variant = _forced_raw()
-	return (override as Array).duplicate() if override != null else null
+	if override == null:
+		return null
+	return (override as Array).duplicate()
 
 
 static func _cli_forced() -> Variant:
