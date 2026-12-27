@@ -185,7 +185,7 @@ static func tooth(h: PackedFloat32Array, k: int, d: int, net_y: float) -> bool:
 # Whether what stands at k under a cave's roof is no spike: cut off at the roof it stays under the bar, or the rock's wall
 # ends there. `h` is the ground, `roof` the height over a place.
 static func rock_end(h: PackedFloat32Array, k: int, d: int, roof: Callable) -> bool:
-	var under := func(at: int) -> float: return minf(h[at], roof.call(-HALF + STEP * (at % SIDE), -HALF + STEP * (at / SIDE)))
+	var under := func(at: int) -> float: return minf(h[at], roof.call(-HALF + STEP * (at % SIDE), -HALF + STEP * floorf(float(at) / SIDE)))
 	var over := func(at: int) -> bool:
 		var v: float = under.call(at)
 		var a: float = under.call(at - d)
