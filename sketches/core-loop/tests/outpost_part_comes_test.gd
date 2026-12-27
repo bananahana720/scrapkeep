@@ -1,5 +1,5 @@
 # smoke: solo fixed-fps=90 timeout=300s
-# PLANT --plant-no-reach -> [passes 5 m beside it: the part comes to the ball]
+# PLANT --plant-no-reach -> [60 Hz, passes 5 m beside it: the part comes to the ball]
 extends SceneTree
 
 # The part of a beaten outpost comes to a ball that rolls past it, as loose scrap does. In a real park, at 60, 90 and
