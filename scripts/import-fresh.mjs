@@ -11,7 +11,7 @@ const IMPORTED =
   /\.(png|jpe?g|webp|svg|glb|gltf|fbx|blend|obj|wav|ogg|mp3|ttf|otf|exr|hdr|bmp|tga)$/i;
 // quirk: these import what they need before they run, or load scripts with stand-ins for assets.
 const LOOKS_AFTER_ITSELF =
-  /--import\b|import-stamp\.mjs["']?\s+["']?import\b|sketch-(fast|smoke)\.mjs|sketch:(fast|smoke|gate|load)|load-check\.mjs|play\.mjs/;
+  /--import\b|import-stamp\.mjs["']?\s+["']?import\b|sketch-(fast|smoke)\.mjs|sketch:(fast|smoke|gate|load|ready)|\b(load-check|ready|play)\.mjs/;
 
 export function unimported(root, sketch = DEFAULT_SKETCH) {
   const base = path.join(root, sketch);
