@@ -2533,7 +2533,7 @@ func _watch_round_pickups(s: Site, ball: Vector3) -> void:
 		if now and not reward.inside:
 			for part in reward.parts:
 				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
-			_pay_scrap(s, reward.pickup.global_position)
+			pay_scrap(s, reward.pickup.global_position)
 			reward.pickup.queue_free()
 			s.round_rewards.erase(reward)
 			_cue(s, "pay")
@@ -3360,7 +3360,8 @@ func _yard_pay(s: Site, pay: Dictionary, ball: Vector3) -> void:
 		ctx.run.add_core(String(s.rule["pay"]["source"]), at)
 	var scrap := int(pay.get("scrap", 0))
 	if scrap > 0:
-		ctx.run.add_scrap(scrap, at)
+		if s.reward_parts.is_empty():
+			ctx.run.add_scrap(scrap, at)
 		ctx.run.add_cogs(scrap)
 	ctx.events.event_ended.emit(s.id, "won")
 	if s.yard_dress != null:
@@ -3763,7 +3764,7 @@ func _finish(s: Site, at: Vector3) -> void:
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
 	else:
-		_pay_scrap(s, at)
+		pay_scrap(s, at)
 	_remember(s, true, s.pickup.global_position if s.pickup != null else at)
 	_pay_piece()
 	ctx.events.activity_done.emit(s.id, at)
@@ -3818,10 +3819,11 @@ func _route_parts(s: Site, rarities: Array) -> Array:
 	return picks
 
 
-func _pay_scrap(s: Site, at: Vector3) -> void:
+func pay_scrap(s: Site, at: Vector3) -> void:
 	var pay: Dictionary = s.rule.pay
 	var amount := int(pay.get("scrap", 0))
-	if amount > 0:
+	# A job pays in parts and cogs. Only one that has no part left to give pays its scrap.
+	if amount > 0 and s.pickup_part == "" and s.pickup_parts.is_empty():
 		ctx.run.add_scrap(amount, at)
 	var cogs := int(pay.get("cogs", amount))
 	if pay.has("speed_bonus") and s.course != null:
@@ -3905,7 +3907,7 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		for part in parts:
 			ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 		ctx.events.part_on_its_way_s = 0.0
-		_pay_scrap(s, at)
+		pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):
 			_cue(s, "pay")
