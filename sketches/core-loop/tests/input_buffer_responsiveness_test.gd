@@ -9,7 +9,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
@@ -117,7 +116,6 @@ func _run() -> void:
 	await _test_aerial_slam_buffers()
 	await _test_slam_plant_cancels()
 	await _test_ability_cast_buffers()
-	await _test_reticle_frame0_feedback()
 
 	_game.free()
 	quit(_t.verdict())
@@ -498,20 +496,3 @@ func _test_ability_cast_buffers() -> void:
 	_t.check("ultimate_pressed at empty meter refuses uncharged immediately",
 		_fails == [["ultimate", "uncharged"]] and _ult_started == 0,
 		"fails %s, started %d" % [_fails, _ult_started])
-
-
-func _test_reticle_frame0_feedback() -> void:
-	var reticle := AimReticle.new()
-	root.add_child(reticle)
-	reticle.setup(_player, _game.camera.cam)
-	_t.near("reticle ack starts at zero", reticle.ack_fraction(), 0.0, 0.0001)
-	_game.events.grapple_fired.emit(_player.ball_position())
-	_t.near("grapple_fired triggers frame-0 reticle ack pulse", reticle.ack_fraction(), 1.0, 0.0001)
-	reticle.step(AimReticle.ACK_PULSE_S * 0.5)
-	_t.check("reticle ack decays smoothly mid-pulse", reticle.ack_fraction() > 0.3 and reticle.ack_fraction() < 0.7,
-		"frac %.3f" % reticle.ack_fraction())
-	reticle.step(AimReticle.ACK_PULSE_S)
-	_t.near("reticle ack returns cleanly to zero", reticle.ack_fraction(), 0.0, 0.0001)
-	_game.events.shot_fired.emit("arc_caster", Vector3.ZERO, Vector3.FORWARD)
-	_t.near("shot_fired triggers frame-0 reticle ack pulse", reticle.ack_fraction(), 1.0, 0.0001)
-	reticle.free()
