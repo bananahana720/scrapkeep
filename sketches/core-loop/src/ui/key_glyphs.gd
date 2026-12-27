@@ -10,6 +10,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
@@ -21,7 +22,7 @@ const BoostLock := preload("res://src/world/boost_lock.gd")
 const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
-const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
+const BALL_VERBS := ["boost", "interact", "jump", LUNCH, VENT]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
 const LEAVES_FINDS := ["ultimate", SHOOT]
@@ -39,6 +40,11 @@ const LUNCH := "lunch"
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
+# The shell is at full heat and will go off. The brake cools it on the ground and the same key slams it empty in the air, but
+# either takes up to three seconds. So this key stands from the first moment of the fuse, alone, with the flame that marks the
+# loss if nothing is done. Down a steep slope the brake may still be too weak.
+const VENT := "vent"
+const VENT_WORD := "TOO HOT"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
 # key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
 # alone. After two pulls it stays away. While a pull would do nothing the ring is empty and grey and the key is dim, and the
@@ -71,8 +77,8 @@ const PULL_EMPTIES_S := 0.4
 const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
-const WORDED := [LETGO, PULL, "recall", "bail"]
-const PICTURES := {LETGO: "arrow", "ultimate": "star", "recall": "star", "bail": "star", LUNCH: "plus", "boost": "ball"}
+const WORDED := [LETGO, PULL, "recall", "bail", VENT]
+const PICTURES := {LETGO: "arrow", "ultimate": "star", "recall": "star", "bail": "star", LUNCH: "plus", "boost": "ball", VENT: "fire"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
 const HUMP_CONE := 0.5
@@ -481,6 +487,10 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
+	# A Warden that hangs on a held pull goes first: that chance is short.
+	if view.get("too_hot", false) and urgent == "" and pull.is_empty():
+		_points[VENT] = _points["boost"]
+		candidates = [{"verb": VENT, "state": "", "word": VENT_WORD}]
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -677,6 +687,7 @@ static func glyph_of(verb: String) -> String:
 		"recall": return Glyphs.of("ultimate")
 		"bail": return Glyphs.of("jump")
 		LUNCH: return Glyphs.consumable()
+		VENT: return Glyphs.of("haul")
 	return Glyphs.of(verb)
 
 
@@ -1042,6 +1053,7 @@ func _physics_process(delta: float) -> void:
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
 		view["lunch"] = lunch.asks()
+	view["too_hot"] = game.player.redline.fuse_left() > 0.0 and not game.player.kit.hooked and not game.player.kit.mounted
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -1160,7 +1172,9 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	var edge := cap.end.x + 5.0
 	if PICTURES.has(placed.verb) or placed.icon != "":
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-		if PICTURES.has(placed.verb):
+		if placed.verb == VENT:
+			FoeShapes.draw_on(canvas, PICTURES[VENT], box.get_center(), box.size.x)
+		elif PICTURES.has(placed.verb):
 			canvas.draw_texture_rect(Icons.shape(PICTURES[placed.verb]), box, false, cream)
 		else:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
