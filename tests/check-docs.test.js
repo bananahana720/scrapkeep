@@ -293,3 +293,42 @@ test("sitting-kit areas.js try/where prompts reject raw CLI flags, .gd files, an
   assert.ok(skFailures.some((f) => f.message.includes("WorldLook.consumed_material")));
   assert.ok(skFailures.some((f) => f.message.includes("--called-shot=on")));
 });
+
+test("sketches/core-loop assets, src, and tests dirs are pruned while in-process agents stage respects .agents existence", async () => {
+  const withoutAgents = await runCustomRepo({
+    "AGENTS.md": "# Agents\nSee /home/alice/local.md\n",
+    "sketches/core-loop/assets/readme.md": "[broken](./missing.md)\n",
+    "sketches/core-loop/src/readme.md": "[broken](./missing.md)\n",
+    "sketches/core-loop/tests/readme.md": "[broken](./missing.md)\n",
+  });
+  assert.equal(withoutAgents.status, 0, withoutAgents.stdout);
+  assert.equal(withoutAgents.report.checked.agentFindings, 0);
+  assert.ok(!Object.hasOwn(withoutAgents.report.manifest, "sketches/core-loop/assets/readme.md"));
+  assert.ok(!Object.hasOwn(withoutAgents.report.manifest, "sketches/core-loop/src/readme.md"));
+  assert.ok(!Object.hasOwn(withoutAgents.report.manifest, "sketches/core-loop/tests/readme.md"));
+
+  const withAgents = await runCustomRepo({
+    "AGENTS.md": "# Agents\nSee /home/alice/local.md\n",
+    ".agents/hooks.json": JSON.stringify({
+      gate: {
+        PreToolUse: [{ matcher: "run_command", hooks: [{ command: "node ./hooks/missing.mjs" }] }],
+      },
+    }),
+  });
+  assert.equal(withAgents.status, 1, withAgents.stdout);
+  assert.equal(withAgents.report.checked.agentFindings, 2);
+  assert.ok(
+    withAgents.report.findings.some(
+      (f) => f.check === "agents" && f.file === "AGENTS.md" && f.message.includes("[local-path]"),
+    ),
+  );
+  assert.ok(
+    withAgents.report.findings.some(
+      (f) =>
+        f.check === "agents" &&
+        f.file === ".agents/hooks.json" &&
+        f.message.includes("[hooks]") &&
+        f.message.includes("missing.mjs"),
+    ),
+  );
+});

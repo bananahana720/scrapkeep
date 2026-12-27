@@ -1,15 +1,16 @@
-import { spawnSync } from "node:child_process";
-import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { checkAgents } from "./check-agents.mjs";
 import { checkWeekly } from "./gate/weekly.mjs";
 import { checkLedger } from "./known-failing.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 import { sha256Hex } from "./lib/fs-walk.mjs";
 import {
   collectMarkdownAnchors,
+  stripFences,
   validateLocalMarkdownLinks,
-  visibleMarkdownLines,
 } from "./lib/markdown.mjs";
 import { lexJsLike } from "./token-diff.mjs";
 import { checkWaveState } from "./wave-state.mjs";
@@ -41,15 +42,14 @@ async function exists(file) {
   }
 }
 
-async function walk(root, directory, keep, skipDir = () => false) {
-  const files = [];
+function walk(root, directory, keep, skipDir = () => false, files = []) {
   const absolute = path.join(root, directory);
-  if (!(await exists(absolute))) return files;
-  for (const item of await readdir(absolute, { withFileTypes: true })) {
+  if (!existsSync(absolute)) return files;
+  for (const item of readdirSync(absolute, { withFileTypes: true })) {
     const file = path.posix.join(directory, item.name);
     if (item.isDirectory()) {
       if (skipDir(file)) continue;
-      files.push(...(await walk(root, file, keep, skipDir)));
+      walk(root, file, keep, skipDir, files);
     } else if (item.isFile() && keep(file)) {
       files.push(file);
     }
@@ -61,6 +61,9 @@ const PRUNE_EXACT_DIRS = new Set([
   "artifacts/local",
   "tests/fixtures",
   "sketches/core-loop/addons",
+  "sketches/core-loop/assets",
+  "sketches/core-loop/src",
+  "sketches/core-loop/tests",
 ]);
 const PRUNE_DIR_NAMES = new Set([
   ".git",
@@ -81,9 +84,8 @@ function shouldSkipDir(dir) {
   );
 }
 
-async function markdownFiles(root) {
-  const files = await walk(root, "", (file) => file.endsWith(".md"), shouldSkipDir);
-  return files.sort();
+function markdownFiles(root) {
+  return walk(root, "", (file) => file.endsWith(".md"), shouldSkipDir).sort();
 }
 
 class Documents {
@@ -104,12 +106,20 @@ class Documents {
   async load(file) {
     if (!this.cache.has(file)) {
       const content = await readFile(path.join(this.root, file), "utf8");
-      const lines = visibleMarkdownLines(content);
+      const rawLines = content.replace(/\r\n?/g, "\n").split("\n");
+      const unfenced = stripFences(rawLines);
+      let cachedAnchors = null;
       this.cache.set(file, {
         content,
-        lines,
-        lineCount: content.replace(/\r\n?/g, "\n").split("\n").length,
-        anchors: collectMarkdownAnchors(content),
+        rawLines,
+        lines: unfenced.map((line) => line.replace(/`[^`]*`/g, "")),
+        lineCount: rawLines.length,
+        get anchors() {
+          if (cachedAnchors === null) {
+            cachedAnchors = collectMarkdownAnchors(unfenced.map((line) => line.replace(/`/g, "")));
+          }
+          return cachedAnchors;
+        },
         sha256: sha256Hex(content),
       });
     }
@@ -151,9 +161,8 @@ async function checkDocNpmScripts(docs, files) {
   let checked = 0;
   for (const file of files) {
     if (file.includes("/") && !file.startsWith("project-guide/handoff/")) continue;
-    const { content } = await docs.load(file);
-    const lines = content.replace(/\r\n?/g, "\n").split("\n");
-    for (const [index, line] of lines.entries()) {
+    const { rawLines } = await docs.load(file);
+    for (const [index, line] of rawLines.entries()) {
       for (const match of line.matchAll(/\bnpm run ([a-z0-9][a-z0-9:_-]*)/g)) {
         const scriptName = match[1];
         checked++;
@@ -172,38 +181,8 @@ async function checkDocNpmScripts(docs, files) {
 }
 
 async function checkAgentsStage(docs) {
-  const script = path.join(scriptRoot, "scripts/check-agents.mjs");
-  if (!(await exists(script))) return 0;
   if (!(await exists(path.join(docs.root, ".agents")))) return 0;
-  const timeoutMs = 30_000;
-  const result = spawnSync(process.execPath, [script, "--root", docs.root, "--json"], {
-    encoding: "utf8",
-    timeout: timeoutMs,
-  });
-  if (result.status === null) {
-    docs.fail(
-      "agents",
-      "scripts/check-agents.mjs",
-      0,
-      "did not finish: " + (result.error?.message ?? result.signal),
-    );
-    return 0;
-  }
-  let findings;
-  try {
-    findings = JSON.parse(result.stdout);
-  } catch {
-    docs.fail(
-      "agents",
-      "scripts/check-agents.mjs",
-      0,
-      "did not print a JSON findings array (exit " +
-        result.status +
-        "): " +
-        (result.stderr || result.stdout).slice(0, 200),
-    );
-    return 0;
-  }
+  const { findings } = await checkAgents(docs.root);
   for (const finding of findings) {
     const message = "[" + finding.check + "] " + finding.message;
     if (finding.level === "failure") docs.fail("agents", finding.file, finding.line, message);
@@ -320,7 +299,7 @@ async function checkLedgerStage(docs) {
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   const docs = new Documents(options.root);
-  const files = await markdownFiles(options.root);
+  const files = markdownFiles(options.root);
   const links = await checkLinks(docs, files);
   await checkDocNpmScripts(docs, files);
   const agentFindings = await checkAgentsStage(docs);

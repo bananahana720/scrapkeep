@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { checkAgents } from "../scripts/check-agents.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts/check-agents.mjs");
@@ -386,6 +387,36 @@ test("entrypoint budget fails when CLAUDE.md or GEMINI.md exceeds byte or line l
           f.message.includes("4097"),
       ),
     );
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("exported checkAgents(root) runs in-process without mutating process.exitCode and prunes non-script dirs", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  const priorExitCode = process.exitCode;
+  try {
+    const repo = await buildCleanRepo(tmp);
+    await mkdir(path.join(repo, "scripts/fixtures"), { recursive: true });
+    await mkdir(path.join(repo, "tools/.venv/lib"), { recursive: true });
+    await mkdir(path.join(repo, "tools/__pycache__"), { recursive: true });
+    await writeFile(path.join(repo, "scripts/fixtures/old.mjs"), 'const m = "gpt-6-astra";\n');
+    await writeFile(path.join(repo, "tools/.venv/lib/mod.py"), 'x = "astack"\n');
+    await writeFile(path.join(repo, "tools/__pycache__/cached.py"), 'x = "claude-opus-4-6"\n');
+
+    const clean = await checkAgents(repo);
+    assert.equal(clean.passed, true);
+    assert.equal(clean.failures, 0);
+    assert.deepEqual(clean.findings, []);
+    assert.equal(process.exitCode, priorExitCode);
+
+    await writeFile(path.join(repo, "GEMINI.md"), "# Gemini\nSee /home/alice/local.md\n");
+    const dirty = await checkAgents(repo);
+    assert.equal(dirty.passed, false);
+    assert.equal(dirty.failures, 1);
+    assert.equal(dirty.findings[0].check, "local-path");
+    assert.equal(dirty.findings[0].file, "GEMINI.md");
+    assert.equal(process.exitCode, priorExitCode);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }

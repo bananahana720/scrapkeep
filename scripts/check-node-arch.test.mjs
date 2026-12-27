@@ -187,3 +187,33 @@ test("Rule N7 bans pkill -f in scripts/.agents and hardcoded cycles.device CPU i
   const goodBlender = 'bpy.context.scene.cycles.device = "GPU"\n# cycles.device = "CPU"\n';
   assert.deepEqual(scanRuleN7Source(goodBlender, "tools/blender/render.py"), []);
 });
+
+test("checkNodeArch single-lex pass handles comments before regexes consistently across N2, N3, and N5", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-single-lex-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    writeFileSync(
+      path.join(tmp, "scripts", "regex-quirk.mjs"),
+      [
+        "export const re =",
+        "  // quirk: keep regex after comment",
+        "  /GODOT_BIN\\/XDG_DATA_HOME/g;",
+        "export const cond = (x) => {",
+        "  if /* prose comment */ (x) return /foo\\/bar/g.test(x);",
+        "  return process.env.UNREGISTERED_SINGLE_LEX_VAR;",
+        "};",
+        "",
+      ].join("\n"),
+    );
+    const { findings } = checkNodeArch(tmp, { rules: ["N2", "N3", "N5"] });
+    assert.deepEqual(
+      findings.map((f) => [f.rule, f.line, f.token]),
+      [
+        ["N3", 5, "/* prose comment */"],
+        ["N5", 6, "UNREGISTERED_SINGLE_LEX_VAR"],
+      ],
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
