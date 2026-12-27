@@ -417,7 +417,10 @@ func _on_park_built(i: int) -> void:
 	if ground.is_ready():
 		_tell_built(i)
 	else:
-		ground.rock_hung.connect(_tell_built.bind(i), CONNECT_ONE_SHOT)
+		# By then the park can be gone, or another one stand in its place.
+		ground.rock_hung.connect(func() -> void:
+			if _grounds[i] == ground:
+				_tell_built(i), CONNECT_ONE_SHOT)
 
 
 func _tell_built(i: int) -> void:

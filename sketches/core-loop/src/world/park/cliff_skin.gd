@@ -88,11 +88,11 @@ func is_ready() -> bool:
 
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
 func finish() -> void:
+	var late := not is_ready()
 	if not _path.is_empty():
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
-	var late := _pack != null
-	if late:
+	if _pack != null:
 		_hang(-1)
 	set_process(false)
 	if late:

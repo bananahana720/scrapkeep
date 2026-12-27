@@ -921,6 +921,8 @@ func _align_on_cut() -> void:
 
 
 func stop_build() -> void:
+	if _skin != null:
+		_skin.set_process(false)
 	if is_instance_valid(terrain3d) and terrain3d.visibility_changed.is_connected(_show_surface):
 		terrain3d.visibility_changed.disconnect(_show_surface)
 	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):

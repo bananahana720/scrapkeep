@@ -6,9 +6,10 @@ extends SceneTree
 # And where a part never comes, the wait ends all the same and the entry builds what is missing.
 # PLANT --plant-impatient -> [Continue, park 1: every order opens the cover on a whole park]
 # PLANT --plant-half -> [the way between parks: every order ends with a whole park]
+# PLANT --plant-old-rock -> [given back: the park stays gone]
 # PLANT --plant-for-ever -> [Continue: a part that never comes does not hold the cover]
 
-# Words: continue1 to continue6, new, never, between, between2 to between6. `every` forces all orders in all parks (25 minutes). Without it the
+# Words: continue1 to continue6, new, gone, never, between, between2 to between6. `every` forces all orders in all parks (25 minutes). Without it the
 # first park gets all of them and the others eight, in which each part is once first, once last, and before and after
 # every other.
 
@@ -16,6 +17,7 @@ const Game := preload("res://src/game.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const NoProgress := preload("res://src/core/no_progress.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const World := preload("res://src/world/world.gd")
 const T := preload("res://tests/support/t.gd")
@@ -23,7 +25,7 @@ const T := preload("res://tests/support/t.gd")
 const ON_THE_GROUND := ["rows", "scatter", "machines", "scenery"]
 # What these need themselves. Let go before it, they still come after it.
 const WAITS := {"machines": ["rows", "rock"], "scenery": ["rows", "rock", "machines"]}
-const PLANTED := {"--plant-impatient": "continue1", "--plant-half": "between", "--plant-for-ever": "never"}
+const PLANTED := {"--plant-impatient": "continue1", "--plant-half": "between", "--plant-for-ever": "never", "--plant-old-rock": "gone"}
 const FRAMES_MAX := 3000
 const SHORT_S := 0.5
 
@@ -59,7 +61,8 @@ var _stage := 0
 var _all_rides := false
 # Orders that could not be forced.
 var _in_one_go := 0
-var _told := {}
+# Every news of a built park: which, and whether it was whole then.
+var _told := []
 
 
 func _initialize() -> void:
@@ -68,6 +71,9 @@ func _initialize() -> void:
 		_change(World, "		_begin_machines(_lead)\n", "		pass\n")
 	if T.plant_active("--plant-half"):
 		_change(Terrain, "		_grounds[target].finish()\n", "		pass\n")
+	if T.plant_active("--plant-old-rock"):
+		_change(Terrain, "if _grounds[i] == ground:", "if true:")
+		_change(ParkTerrain, "		_skin.set_process(false)\n", "		pass\n")
 	_run.call_deferred()
 
 
@@ -90,7 +96,7 @@ func _run() -> void:
 	await process_frame
 	_world = _game.world
 	_terrain = _game.ctx.terrain
-	_terrain.stage_built.connect(func(stage: int) -> void: _told[stage] = _terrain.is_ready(stage))
+	_terrain.stage_built.connect(func(stage: int) -> void: _told.append([stage, _terrain.is_ready(stage)]))
 	var every := T.plays("every", false)
 	for stage in range(1, 7):
 		# Both words together: all orders of that park alone.
@@ -98,6 +104,8 @@ func _run() -> void:
 			await _continue(stage, _orders(stage == 1 or every))
 	if _plays("new"):
 		await _new_run()
+	if _plays("gone"):
+		await _gone()
 	if _plays("never"):
 		await _never_comes()
 	_all_rides = _plays("between")
@@ -271,7 +279,7 @@ func _continue(stage: int, orders: Array) -> void:
 		if fault == "" and _game.entered != before + 1:
 			fault = "the run was entered %d times" % (_game.entered - before)
 		if fault == "" and not _told_whole(stage):
-			fault = "nobody was told of it, or before its rock hung"
+			fault = "it was told of as %s" % [_told]
 		if fault == "" and not _world.park_stands(stage):
 			fault = "the park does not stand, %s" % [_world.how_far(stage)]
 		if fault != "":
@@ -284,7 +292,7 @@ func _continue(stage: int, orders: Array) -> void:
 
 # The scenery and the events of a park are prepared by those who hear that it is built. They need the rock for it.
 func _told_whole(stage: int) -> bool:
-	return _told.get(stage, false)
+	return _told == [[stage, true]]
 
 
 # A new run needs the ground, the rock and the machines behind its cover. The entry sees to the rest.
@@ -373,6 +381,38 @@ func _come_part_way(order: Array, come: int) -> String:
 			await process_frame
 			frames += 1
 	return ""
+
+
+# A park is given back while its rock is still out, and in the second round another one takes its place at once. The rock
+# of the old one may bring neither of them back or forward.
+func _gone() -> void:
+	_stage = 3
+	for again in [false, true]:
+		await _leave_the_first()
+		_terrain.prepare(_stage)
+		_held = ["rock"]
+		_hold()
+		for frames in FRAMES_MAX:
+			if _stands("ground"):
+				break
+			await process_frame
+		var rock := _node("rock")
+		_t.check("given back%s: the rock was still out" % (", built again" if again else ""), _stands("ground") and not _stands("rock"))
+		_told.clear()
+		_terrain.free_stage(_stage)
+		if again:
+			_terrain.prepare(_stage)
+		_held = []
+		if is_instance_valid(rock):
+			rock.process_mode = Node.PROCESS_MODE_ALWAYS
+		for frames in FRAMES_MAX if again else 240:
+			await process_frame
+			if again and _terrain.is_ready(_stage):
+				break
+		if again:
+			_t.check("given back, built again: only the new park is told of, once and whole", _told == [[_stage, true]], str(_told))
+		else:
+			_t.check("given back: the park stays gone", _told.is_empty() and _terrain.park_ground(_stage) == null, str(_told))
 
 
 # One part never goes on: the wait ends and the entry builds the park.
