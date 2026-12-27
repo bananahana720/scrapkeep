@@ -2641,7 +2641,7 @@ func _process(delta: float) -> void:
 	way_picture.visible = playing
 	miss_sign.visible = playing
 	if playing:
-		_step_way_picture(delta)
+		_step_way_picture(step_dt)
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
