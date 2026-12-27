@@ -13,7 +13,12 @@ const CURTAIN := 34
 const SEAM := 14
 const JET := Color(0.66, 0.6, 0.54)
 const SMOKE := Color(0.5, 0.44, 0.38)
+const LOW_TINT := Color(0.6, 0.54, 0.47)
+const GRIT := Color(0.2, 0.16, 0.13)
 const LATTICE := 64
+## Puffs, and as many bits of grit, to each step of a line, and how long the puffs last.
+const LOW := 4
+const LOW_S := 1.3
 
 var _view: MultiMeshInstance3D
 var _paint: ShaderMaterial
@@ -44,7 +49,24 @@ func build(parent: Node3D, place: Transform3D, size: Vector3, waits: PackedFloat
 		for i in SEAM:
 			_puff(Vector3(_rng.randf_range(-half, half), -2.0, size.x * k / waits.size() + _some(2.0)), Vector3(_some(3.0), 0.0, _some(3.0)),
 				Vector3(2.0, 7.5, 1.6), slide + waits[k] + _rng.randf() * 0.4, 2.6, 0.85, SMOKE)
-	_draw(parent, place, size)
+	var box := place * AABB(Vector3(-size.z * 0.5, -size.y, 0.0), Vector3(size.z, size.y, size.x))
+	_draw(parent, place, box.grow(35.0))
+
+
+## A low puff to both sides of `line` on the ground, gone after LOW_S.
+func build_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
+	_rng.seed = key
+	var box := AABB(line[0], Vector3.ZERO)
+	for i in line.size():
+		box = box.expand(line[i])
+		var way := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).cross(Vector3.UP).normalized()
+		for k in LOW:
+			var side := 1.0 if k % 2 == 0 else -1.0
+			_puff(line[i] + Vector3(_some(0.4), 0.2, _some(0.4)), way * side * _rng.randf_range(1.0, 5.0), Vector3(0.6, _rng.randf_range(1.1, 1.9), 0.3),
+				_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, LOW_TINT)
+			_puff(line[i] + Vector3(_some(0.5), 0.1, _some(0.5)), way * side * _rng.randf_range(2.0, 7.0), Vector3(0.05, _rng.randf_range(0.08, 0.16), _rng.randf_range(1.5, 5.0)),
+				_rng.randf() * 0.05, _rng.randf_range(0.25, 0.45), 1.0, GRIT)
+	_draw(parent, Transform3D.IDENTITY, box.grow(6.0))
 
 
 func pose(t: float) -> void:
@@ -55,6 +77,11 @@ func pose(t: float) -> void:
 ## The last moment at which any puff is still there, in seconds after the first shot.
 func ends_at() -> float:
 	return _puffs.reduce(func(latest: float, puff: Dictionary) -> float: return maxf(latest, puff.start + puff.life), 0.0)
+
+
+## The highest the edge of any puff gets.
+func top_y() -> float:
+	return _puffs.reduce(func(top: float, puff: Dictionary) -> float: return maxf(top, puff.at.y + puff.grow.y + puff.grow.z * puff.life), -INF)
 
 
 func _some(most: float) -> float:
@@ -74,7 +101,7 @@ func _lattice() -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(LATTICE, LATTICE, false, Image.FORMAT_R8, bytes))
 
 
-func _draw(parent: Node3D, place: Transform3D, size: Vector3) -> void:
+func _draw(parent: Node3D, place: Transform3D, seen_in: AABB) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	_paint = ShaderMaterial.new()
@@ -96,7 +123,6 @@ func _draw(parent: Node3D, place: Transform3D, size: Vector3) -> void:
 	_view.name = "BlastDust"
 	_view.multimesh = multi
 	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var box := place * AABB(Vector3(-size.z * 0.5, -size.y, 0.0), Vector3(size.z, size.y, size.x))
-	_view.custom_aabb = box.grow(35.0)
+	_view.custom_aabb = seen_in
 	parent.add_child(_view)
 	pose(-1.0)
