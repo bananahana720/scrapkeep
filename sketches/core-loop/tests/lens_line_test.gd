@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-line-stays -> [whole again, it has no line]
 # PLANT --plant-loops -> [no line across the picture]: a line is drawn however near the machine is
 # PLANT --plant-beside -> [cut in half by the side of the picture it has no line]: a line is drawn however little of it is in the picture
+# PLANT --plant-blink -> [the line does not blink]: it goes and comes back at the same share of the machine in the picture
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -16,8 +17,8 @@ const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const KINDS := ["plated_brute", "chaser", "boom_tender", "ballast_heavy"]
 const AT := Vector3(0.9, 1.6, 4.6)
-# So big that from there it would fill the picture, and then it has no line: it stands this much further back.
-const BACK := {"ballast_heavy": 1.2}
+# So big that from there they would fill the picture, and then they have no line: they stand this much further back.
+const BACK := {"plated_brute": 0.4, "ballast_heavy": 2.4, "boom_tender": 2.4}
 const FAR := Vector3(0.9, 1.6, -20.0)
 # A pixel with the machine this far to all sides of it is inside.
 const INSIDE_PX := 14
@@ -69,6 +70,7 @@ func _run() -> void:
 	for kind: String in KINDS:
 		await _goes_and_comes(kind)
 		await _fills_the_picture(kind)
+	await _red_where_there_is_a_line()
 	if AppShell.headless():
 		print("headless: nothing is drawn, the line is not looked at")
 	else:
@@ -102,9 +104,11 @@ func _goes_and_comes(kind: String) -> void:
 	body.force_update_transform()
 	await process_frame
 	var near := NearLens.new()
+	if BACK.has(kind):
+		near.near_at = Vector2(9.0, 10.0)
 	_hold(near, body)
 	var parts: Array = body.whole_body().filter(func(part) -> bool: return part.is_visible_in_tree() and not part.top_level)
-	_t.check("%s: gone before the lens, there is a line round it" % kind, near.gone(body) and near.lined(body) > 0 and near.lined(body) <= parts.size(),
+	_t.check("%s: gone before the lens, there is a line round it" % kind, near.gone(body) and near.lined(body) > 0 and near.lined(body) <= parts.size() and near.line_drawn(body) > 0.95,
 		"%d of %d parts, %.2f of the line" % [near.lined(body), parts.size(), near.line_drawn(body)])
 	if not T.plant_active("--plant-line-stays"):
 		body.global_position = FAR
@@ -132,14 +136,15 @@ func _fills_the_picture(kind: String) -> void:
 	for i in 121:
 		var from := box.get_center() + Vector3(0.12, 0.05, 1.0) * (6.0 - i * 0.05) * box.size.length() / 3.0
 		_view.look_at_from_position(from, from + Vector3(-0.02, -0.04, -1.0))
-		near.step([body], _view, _ball.at, 1.0 / 60.0)
-		if i < 30:
+		for frame in 8:
+			near.step([body], _view, _ball.at, 1.0 / 60.0)
+			if i >= 30:
+				jump = maxf(jump, absf(near.line_drawn(body) - last))
 			last = near.line_drawn(body)
+		if i < 30:
 			continue
 		var wide := _angle(box, from)
 		var drawn := near.line_drawn(body)
-		jump = maxf(jump, absf(drawn - last))
-		last = drawn
 		if wide > across_deg:
 			across = maxf(across, drawn)
 			steps.x += 1
@@ -148,7 +153,7 @@ func _fills_the_picture(kind: String) -> void:
 			steps.y += 1
 	_t.check("%s: no line across the picture when the machine is bigger than it" % kind, steps.x > 5 and across < 0.08, "%.2f of it in %d places" % [across, steps.x])
 	_t.check("%s: seen as a whole it has all of its line" % kind, steps.y > 5 and whole > 0.95, "%.2f of it in %d places" % [whole, steps.y])
-	_t.check("%s: the line pales, it does not blink" % kind, jump < 0.2, "%.2f in 5 cm" % jump)
+	_t.check("%s: the line pales, it does not blink" % kind, jump < 0.2, "%.2f in one picture" % jump)
 	if body is Striker:
 		body.strikes = true
 		_hold(near, body)
@@ -165,9 +170,50 @@ func _fills_the_picture(kind: String) -> void:
 		_hold(near, body)
 		beside = maxf(beside, near.line_drawn(body))
 	_t.check("%s: cut in half by the side of the picture it has no line" % kind, beside < 0.08, "%.2f of it" % beside)
+	# It sways a little just where two thirds of it are in the picture.
+	_view.look_at_from_position(from, box.get_center())
+	var straight := _view.rotation.y
+	var turn := 0.0
+	while turn < across_deg and NearLens.share_in_view(box, _view) > 0.66:
+		turn += 0.25
+		_view.rotation.y = straight + deg_to_rad(turn)
+	for held: bool in [true, false]:
+		_view.rotation.y = straight + (0.0 if held else deg_to_rad(across_deg))
+		_hold(near, body)
+		var least := 1.0
+		var most := 0.0
+		for i in 60:
+			_view.rotation.y = straight + deg_to_rad(turn + 2.0 * sin(i * 0.4))
+			near.step([body], _view, _ball.at, 1.0 / 60.0)
+			least = minf(least, near.line_drawn(body))
+			most = maxf(most, near.line_drawn(body))
+		_t.check("%s: half out of the picture and swaying, the line does not blink, %s" % [kind, "there before" if held else "not there before"],
+			most - least < 0.01, "%.2f to %.2f of it" % [least, most])
 	near.clear()
 	body.free()
 	_view.look_at_from_position(Vector3(0.0, 3.2, 9.0), Vector3(0.0, 1.6, 0.0))
+
+
+# There are two red lines. Two that stand beside the picture strike first and have none, so the third gets its red.
+func _red_where_there_is_a_line() -> void:
+	var near := _near()
+	near.near_at = Vector2(50.0, 51.0)
+	var all: Array[Striker] = []
+	for at: Vector3 in [Vector3(-40.0, 1.6, 9.0), Vector3(40.0, 1.6, 9.0), Vector3(0.9, 1.6, 0.0)]:
+		var body: Striker = _machine("plated_brute")
+		body.global_position = at
+		body.force_update_transform()
+		all.append(body)
+	await process_frame
+	for body in all:
+		body.strikes = true
+		for i in 20:
+			near.step(all, _view, _ball.at, 1.0 / 60.0)
+	_t.check("two beside the picture strike first: the third, in the picture, has the red line", near.line_drawn(all[2]) > 0.95 and near.kept(all[2]).y > 0.95,
+		"%.2f of a line, %.2f red" % [near.line_drawn(all[2]), near.kept(all[2]).y])
+	near.clear()
+	for body in all:
+		body.free()
 
 
 func _near() -> NearLens:
@@ -176,6 +222,8 @@ func _near() -> NearLens:
 		near.line_fits = Vector2(-2.0, -1.0)
 	if T.plant_active("--plant-beside") or T.plant_active("--plant-loops"):
 		near.line_in_view = Vector2(-2.0, -1.0)
+	if T.plant_active("--plant-blink"):
+		near.line_in_view = Vector2(0.65, 0.65)
 	return near
 
 
