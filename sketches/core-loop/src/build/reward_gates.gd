@@ -166,7 +166,6 @@ var _step_at := Vector3.INF
 var _step_tick := -1
 # Physics ticks in which the game ran: a pause is no time.
 var _run_ticks := 0
-var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
 
@@ -179,6 +178,17 @@ func _init() -> void:
 func setup(terrain) -> void:
 	_terrain = terrain
 	visible = false
+	_make_ready()
+
+
+# The gates come up in the picture of the blow that ends the fight, so everything they share is made long before it.
+func _make_ready() -> void:
+	for make: Callable in [_gate_post_mesh, _gate_crossbar_mesh, _gate_status_strips_mesh, _gate_lock_bar_mesh, _gate_lit_mesh,
+			_relic_heart_mesh, _hotwired_stripe_mesh, _curtain_mesh, _curtain_paint]:
+		make.call()
+	for rarity: String in ["common", "rare", "relic"]:
+		_gate_topper_mesh(rarity)
+	CraftMeshes.weathered_material(Palette.STEEL, 0.56, 0.42, 0.18, "gate_frame", true)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -838,19 +848,16 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 	return {"title": title, "detail": "\n".join(lines), "icon": "obj_gate"}
 
 
-func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.call(st)
-	st.generate_tangents()
-	var mesh: ArrayMesh = st.commit()
-	_mesh_cache[key] = mesh
-	return mesh
+static func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	return CraftMeshes.cached_mesh(key, func() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		builder.call(st)
+		st.generate_tangents()
+		return st.commit())
 
 
-func _gate_post_mesh() -> ArrayMesh:
+static func _gate_post_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_post", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.22, 0.0), Vector3(1.18, 0.44, 1.18), 0.05, 0.5)
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.56, 0.0), Vector3(0.92, 0.26, 0.92), 0.04, 0.5)
@@ -864,7 +871,7 @@ func _gate_post_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_crossbar_mesh() -> ArrayMesh:
+static func _gate_crossbar_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_crossbar", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH + 1.1, 0.62, 0.72), 0.06, 0.45)
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.36, 0.0), Vector3(WIDTH - 0.4, 0.18, 0.44), 0.035, 0.6)
@@ -874,7 +881,7 @@ func _gate_crossbar_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_status_strips_mesh() -> ArrayMesh:
+static func _gate_status_strips_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_status_strips", func(st: SurfaceTool):
 		for sx: float in [-1.0, 1.0]:
 			var x := sx * (WIDTH * 0.5 - 0.32)
@@ -883,7 +890,7 @@ func _gate_status_strips_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_lock_bar_mesh() -> ArrayMesh:
+static func _gate_lock_bar_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_lock_bar", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH - 0.4, 0.38, 0.36), 0.04, 0.6)
 		for x in [-WIDTH * 0.32, 0.0, WIDTH * 0.32]:
@@ -891,7 +898,7 @@ func _gate_lock_bar_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_lit_mesh() -> ArrayMesh:
+static func _gate_lit_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_lit", func(st: SurfaceTool):
 		var side := WIDTH * 0.5 + 0.85
 		CraftMeshes.bevel_box(st, Vector3(0.0, HEIGHT + 0.62, 0.0), Vector3(side * 2.0 + 0.4, 0.4, 0.5), 0.04, 0.8)
@@ -905,8 +912,13 @@ func _gate_lit_mesh() -> ArrayMesh:
 
 static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 	var resolved := ItemGen.resolve_rarity(rarity)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prism := resolved in ["rare", "relic", "evolved"]
+	var built := _cached_mesh("gate_topper_" + resolved, func(st: SurfaceTool): _shape_topper(st, resolved))
+	built.set_meta("topper_shape", "prism" if prism else "slab")
+	return built
+
+
+static func _shape_topper(st: SurfaceTool, resolved: String) -> void:
 	match resolved:
 		"rare", "relic", "evolved":
 			var tall := 2.4 if resolved != "rare" else 1.75
@@ -920,33 +932,21 @@ static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 			for sx in [-0.62, 0.62]:
 				CraftMeshes.bevel_cyl(st, Vector3(sx, 0.0, 0.24), 0.06, 0.05, 0.08, 6, 0.01, 1.0,
 					Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-	st.generate_tangents()
-	var built: ArrayMesh = st.commit()
-	built.set_meta("topper_shape", "prism" if resolved in ["rare", "relic", "evolved"] else "slab")
-	return built
 
 
-func _relic_heart_mesh() -> ArrayMesh:
+static func _relic_heart_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_relic_heart", func(st: SurfaceTool):
 		CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.42, 0.42, 0.84, 8, 0.12, 0.9)
 	)
 
 
 static func _hotwired_stripe_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.45, 0.22, 0.56), 0.035, 0.8)
-	st.generate_tangents()
-	return st.commit()
+	return _cached_mesh("gate_stripe", func(st: SurfaceTool):
+		CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.45, 0.22, 0.56), 0.035, 0.8)
+	)
 
 
-func _threshold(gate: Node3D, tint: Color) -> void:
-	var curtain := MeshInstance3D.new()
-	curtain.name = "Curtain"
-	curtain.mesh = _cached_mesh("threshold", func(st: SurfaceTool):
-		CraftMeshes.bevel_box(st, Vector3.UP * HEIGHT * 0.5, Vector3(WIDTH - 0.7, HEIGHT, 0.04), 0.0))
-	var shimmer := ShaderMaterial.new()
-	shimmer.shader = _curtain_shader
+func _curtain_paint() -> Shader:
 	if _curtain_shader.code.is_empty():
 		_curtain_shader.code = """
 shader_type spatial;
@@ -966,6 +966,21 @@ void fragment() {
 	ALPHA = strength * (0.07 + 0.04 * thread + 0.24 * edge + 0.16 * fresnel);
 }
 """
+	return _curtain_shader
+
+
+static func _curtain_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_curtain", func(st: SurfaceTool):
+		CraftMeshes.bevel_box(st, Vector3.UP * HEIGHT * 0.5, Vector3(WIDTH - 0.7, HEIGHT, 0.04), 0.0)
+	)
+
+
+func _threshold(gate: Node3D, tint: Color) -> void:
+	var curtain := MeshInstance3D.new()
+	curtain.name = "Curtain"
+	curtain.mesh = _curtain_mesh()
+	var shimmer := ShaderMaterial.new()
+	shimmer.shader = _curtain_paint()
 	shimmer.set_shader_parameter("tint", tint)
 	shimmer.set_shader_parameter("strength", FlashGuard.info(1.0))
 	curtain.material_override = shimmer
