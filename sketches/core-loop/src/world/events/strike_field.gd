@@ -269,7 +269,7 @@ func _physics_process(delta: float) -> void:
 		_miss(ctx, ball)
 		return
 	if _machines != null:
-		_machines.pass_on_rescue(ball)
+		_machines.pass_on_rescue(ball, delta)
 	if carry.rescue_due() and _machines != null:
 		var mouth: Vector3 = _machines.rescue_thrower(ball)
 		if mouth.is_finite():

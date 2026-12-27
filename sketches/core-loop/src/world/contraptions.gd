@@ -291,6 +291,9 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+const STRIKE_WANTS := ["strike", "strike_once"]
+# A ball that stays in a dark thrower's mouth this long waits there. One that rolls through at a walk is out before.
+const WAITS_S := 2.5
 # So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
 const HAND_ON_S := 1.0
 # Cables whose starts are this near each other start at the same wheel.
@@ -391,6 +394,8 @@ var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
 var _strike
+var _waits_at := ""
+var _waited := 0.0
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
@@ -805,7 +810,7 @@ func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 	var next := {}
 	var distance := INF
 	for l in launchers:
-		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+		if l.spec.get("wants", "") not in STRIKE_WANTS:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
@@ -821,18 +826,33 @@ static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
 	return (launcher.mouth - ball).dot(launcher.aim) < -float(launcher.spec.radius)
 
 
-# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next.
-func pass_on_rescue(ball: Vector3) -> void:
-	if launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next,
+# and one that waits in the mouth of another gets it there.
+func pass_on_rescue(ball: Vector3, delta: float) -> void:
+	var waits_at := _dark_mouth(ball)
+	_waited = _waited + delta if waits_at == _waits_at else 0.0
+	_waits_at = waits_at
+	var waits := not waits_at.is_empty() and _waited >= WAITS_S
+	if waits or launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
 		_strike.rescue("")
 
 
 func rescue_thrower(ball: Vector3) -> Vector3:
-	var next := _next_thrower(ball, true)
+	var here := _dark_mouth(ball)
+	var next: Dictionary = _next_thrower(ball, true) if here.is_empty() else launchers.filter(func(l): return l.spec.id == here)[0]
 	if next.is_empty():
 		return Vector3.INF
 	_strike.rescue(next.spec.id)
 	return next.mouth
+
+
+# As near as the lit ring would take the ball.
+func _dark_mouth(ball: Vector3) -> String:
+	for l in launchers:
+		if l.spec.get("wants", "") in STRIKE_WANTS and not _strike.powered(l.spec.id) and not _is_shut(l) \
+				and _at_mouth(ball, l.mouth, float(l.spec.radius) + Tuning.RADIUS):
+			return l.spec.id
+	return ""
 
 
 func strike_target(ball: Vector3) -> Vector3:
@@ -852,6 +872,8 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	_waits_at = ""
+	_waited = 0.0
 	_cable_ride = null
 	rest_air()
 	for b in barges:
