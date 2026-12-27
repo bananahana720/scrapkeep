@@ -38,7 +38,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var warden = _game.flow.warden
-	var yard: Vector3 = warden.home + Vector3.FORWARD * 90.0
+	var yard: Vector3 = warden.home + Vector3.FORWARD * 80.0
 	_game.player.reset_to(_game.ctx.terrain.drop_point(yard.x, yard.z, 1.05), Vector3.ZERO)
 	_game.camera.snap(Vector3.BACK)
 	for i in _game.combat.HORDE_NEAR_CAP + 4:
