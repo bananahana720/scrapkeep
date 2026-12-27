@@ -84,6 +84,7 @@ func _at(hz: int) -> void:
 	_t.eq("%d Hz: the piece bought as the fight began is paid once" % hz, _game.run.cogs, COGS - price)
 	_t.eq("%d Hz: and it is on the ball" % hz, _game.run.parts.size(), had + 1)
 	_t.check("%d Hz: in the fight every hook is wound up" % hz, _up(rack) and _up(gift))
+	_t.check("%d Hz: and no goods or boards stand before the fight" % hz, _out_of_sight(rack) and _out_of_sight(gift))
 	_game.player.reset_to(_under(rack))
 	await _steps(2)
 	_t.check("%d Hz: in the fight the use key buys nothing" % hz, not _racks.in_reach() and not _racks.buy() and _game.run.cogs == COGS - price)
@@ -107,7 +108,8 @@ func _at(hz: int) -> void:
 	_t.check("%d Hz: nor in front of a ball that rolls there" % hz, rack.hooks[1].hoist >= 1.0)
 	_game.player.reset_to(under - _way(rack) * 20.0)
 	await _seconds(SETTLE_S)
-	_t.check("%d Hz: with the way free they hang again" % hz, rack.hooks[1].open and rack.hooks[1].hoist <= 0.0)
+	_t.check("%d Hz: with the way free they hang again" % hz, rack.hooks[1].open and rack.hooks[1].hoist <= 0.0
+		and rack.hooks[1].visible and rack.hooks[1].scale.is_equal_approx(Vector3.ONE))
 
 
 func _after_continue() -> void:
@@ -131,6 +133,10 @@ func _after_continue() -> void:
 
 func _up(rack) -> bool:
 	return rack.hooks.all(func(hook) -> bool: return hook.hoist >= 1.0 and not hook.open)
+
+
+func _out_of_sight(rack) -> bool:
+	return rack.hooks.all(func(hook) -> bool: return not hook.is_visible_in_tree())
 
 
 func _way(rack) -> Vector3:
