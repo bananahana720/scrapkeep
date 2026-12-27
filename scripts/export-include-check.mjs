@@ -49,7 +49,14 @@ export function resolveLiterals(literals, projectFiles) {
 }
 
 export function uncoveredFiles({ files, include, exclude = [] }) {
-  return files.filter((file) => !covered(file, exclude) && !covered(file, include));
+  if (files.length === 0) return [];
+  const includePatterns = include.map((pattern) => globToRegExp(pattern));
+  const excludePatterns = exclude.map((pattern) => globToRegExp(pattern));
+  return files.filter(
+    (file) =>
+      !excludePatterns.some((pattern) => pattern.test(file)) &&
+      !includePatterns.some((pattern) => pattern.test(file)),
+  );
 }
 
 // quirk: this is the same for each preset, so a caller with several presets reads it once.
@@ -64,12 +71,7 @@ export function openedFiles(sketch) {
   return { projectFiles, files, unresolved };
 }
 
-export function checkPreset({
-  sketch,
-  presetText,
-  presetName = "Linux x64",
-  opened = openedFiles(sketch),
-}) {
+export function checkPreset({ sketch, presetText, presetName = "Linux x64", opened }) {
   const block = new RegExp(
     `\\[preset\\.\\d+\\]\\s*\\nname="${presetName}"[\\s\\S]*?(?=\\n\\[preset\\.\\d+\\.options\\])`,
   ).exec(presetText);
@@ -77,7 +79,7 @@ export function checkPreset({
   const field = (name) => new RegExp(`^${name}=(.*)$`, "m").exec(block[0])?.[1] ?? '""';
   const include = filterList(field("include_filter"));
   const exclude = filterList(field("exclude_filter"));
-  const { projectFiles, files, unresolved } = opened;
+  const { projectFiles, files, unresolved } = opened ?? openedFiles(sketch);
   const problems = uncoveredFiles({ files, include, exclude }).map(
     (file) => `${file} is opened by the game but no include_filter pattern covers it`,
   );
@@ -99,9 +101,10 @@ if (isMain(import.meta.url)) {
     ? [process.argv[process.argv.indexOf("--preset") + 1]]
     : ["Linux x64", "Linux x64 proof", "macOS"];
   const text = readFileSync(path.join(sketch, "export_presets.cfg"), "utf8");
+  const opened = openedFiles(sketch);
   let bad = 0;
   for (const presetName of presets) {
-    const { problems, files } = checkPreset({ sketch, presetText: text, presetName });
+    const { problems, files } = checkPreset({ sketch, presetText: text, presetName, opened });
     console.log(
       `export include check "${presetName}": ${files.length} raw files read by the game, ${problems.length} problems`,
     );
