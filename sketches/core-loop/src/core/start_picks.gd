@@ -16,11 +16,11 @@ const CORE_EFFECT := "Rarer parts this stage"
 # The first thing a run lets a player choose, so each part changes play at once: more or much harder shots, a slam or a
 # special that does something new. `npm run sketch:balance` says how much.
 const LISTS := {
-	"pylon_engineer": [{"do": "part", "part": "spiral_wave"}, {"do": "part", "part": "double_feed"},
+	"pylon_engineer": [{"do": "part", "part": "spiral_wave"}, {"do": "part", "part": "gatling_heart"},
 		{"do": "part", "part": "cross_split"}, {"do": "part", "part": "faultline_cap"},
 		{"do": "cogs"}, {"do": "core"}],
 	"runner_gunner": [{"do": "part", "part": "spiral_wave"}, {"do": "part", "part": "slag_rounds"},
-		{"do": "part", "part": "double_feed"}, {"do": "part", "part": "faultline_cap"},
+		{"do": "part", "part": "gatling_heart"}, {"do": "part", "part": "faultline_cap"},
 		{"do": "cogs"}, {"do": "core"}],
 	"demolitions_caster": [{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "cross_split"},
 		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "magnet_spool"},

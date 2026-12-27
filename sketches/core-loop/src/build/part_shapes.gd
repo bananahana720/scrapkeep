@@ -14,6 +14,7 @@ const OWN := {
 	"chain_arc": Palette.ARC, "hot_rivets": Kit.OLD_COPPER, "long_barrel": Palette.SLATE, "rivet_plating": Palette.OLD_VERDIGRIS,
 	"loose_trigger": Palette.SAND, "double_feed": Palette.SANDSTONE, "focus_lens": Palette.ICE, "slag_rounds": Kit.OLD_COPPER,
 	"cross_split": Palette.LEDGER_CREAM, "magnet_spool": Palette.COBALT, "spiral_wave": Palette.DAWN_VIOLET,
+	"gatling_heart": Palette.SLATE, "faultline_cap": Palette.SANDSTONE, "spare_cell": Palette.OLD_VERDIGRIS, "second_bell": Palette.BRASS,
 	"cogs": Palette.BRASS, "core": Palette.LEDGER_CREAM,
 }
 const TEETH := 8
@@ -119,6 +120,40 @@ static func build(id: String, own: Material, brass: Material, cream: Material, d
 				var turn := share * TAU * 2.1
 				return Vector3(cos(turn), sin(turn), 0.0) * (0.35 + 1.55 * share), 40, 0.24, own)
 			Kit.ball(piece, 0.5, Vector3.ZERO, brass)
+		"gatling_heart":
+			# A bundle of barrels seen a little from above, held by two bands, on a round drum.
+			for i in 6:
+				var turn := TAU * i / 6.0
+				Kit.tin(piece, 0.3, 0.3, 2.9, Vector3(cos(turn) * 0.85, 0.75, sin(turn) * 0.85), own)
+				Kit.tin(piece, 0.36, 0.36, 0.3, Vector3(cos(turn) * 0.85, 2.2, sin(turn) * 0.85), dark)
+			for high: float in [0.1, 1.5]:
+				Kit.tin(piece, 1.25, 1.25, 0.26, Vector3(0.0, high, 0.0), cream)
+			Kit.rod(piece, Vector3(0.0, -1.4, -0.6), Vector3(0.0, -1.4, 0.6), 1.3, 1.3, brass)
+		"faultline_cap":
+			# A slab of ground split in two, and the wedge that did it.
+			for side: float in [-1.0, 1.0]:
+				Kit.box(piece, Vector3(1.75, 1.5, 1.3), Vector3(side * 1.25, -1.2, 0.0), own, side * -0.22)
+				Kit.box(piece, Vector3(1.75, 0.3, 1.4), Vector3(side * 1.42, -0.4, 0.0), cream, side * -0.22)
+			Kit.tin(piece, 0.62, 0.04, 2.3, Vector3(0.0, -0.35, 0.0), brass, 4)
+			Kit.tin(piece, 1.1, 1.1, 0.7, Vector3(0.0, 1.1, 0.0), dark)
+			Kit.dome(piece, 1.1, 0.8, Vector3(0.0, 1.45, 0.0), brass)
+		"spare_cell":
+			# A battery with its two caps and a band.
+			Kit.tin(piece, 1.15, 1.15, 2.9, Vector3(0.0, -0.3, 0.0), own)
+			Kit.tin(piece, 1.25, 1.25, 0.4, Vector3(0.0, -1.85, 0.0), dark)
+			Kit.tin(piece, 1.25, 1.25, 0.4, Vector3(0.0, 1.2, 0.0), dark)
+			Kit.tin(piece, 0.5, 0.5, 0.6, Vector3(0.0, 1.7, 0.0), brass)
+			Kit.tin(piece, 1.2, 1.2, 0.7, Vector3(0.0, -0.3, 0.0), cream)
+		"second_bell":
+			# Two bells on one bar.
+			Kit.box(piece, Vector3(4.2, 0.35, 0.5), Vector3(0.0, 1.75, 0.0), dark)
+			for side: float in [-1.0, 1.0]:
+				var low := -0.45 * (side + 1.0)
+				Kit.rod(piece, Vector3(side * 1.1, 1.6, 0.0), Vector3(side * 1.1, 1.0 + low, 0.0), 0.14, 0.14, dark)
+				Kit.dome(piece, 0.6, 0.5, Vector3(side * 1.1, 0.7 + low, 0.0), own)
+				Kit.tin(piece, 0.6, 0.98, 1.4, Vector3(side * 1.1, 0.05 + low, 0.0), own)
+				Kit.tin(piece, 1.05, 1.05, 0.22, Vector3(side * 1.1, -0.7 + low, 0.0), cream)
+				Kit.ball(piece, 0.3, Vector3(side * 1.1, -0.95 + low, 0.0), dark)
 		"cogs":
 			Kit.ring(piece, 1.15, 0.45, Vector3.ZERO, own)
 			for i in TEETH:
