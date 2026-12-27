@@ -335,10 +335,11 @@ func _hot_shell(size: Vector2i) -> void:
 	var changes := 0
 	var was := _side()
 	var wide := hull.size.x
-	for i in 180:
+	var ticks := 2 * Engine.physics_ticks_per_second
+	for i in ticks:
 		for j in _machines.size():
-			_machines[j].global_position = cam.project_position(ball + Vector2.from_angle(TAU * (i / 180.0 + j / 4.0)) * Vector2(1.5, 1.0) * wide, 12.0)
-		_keys.step(1.0 / 90.0, hot)
+			_machines[j].global_position = cam.project_position(ball + Vector2.from_angle(TAU * (float(i) / ticks + j / 4.0)) * Vector2(1.5, 1.0) * wide, 12.0)
+		_keys.step(2.0 / ticks, hot)
 		changes += int(_side() != was)
 		was = _side()
 	_t.check("%s with four machines circling for two seconds it changes its place at most four times" % size, changes <= 4, "%d times" % changes)
