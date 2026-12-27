@@ -36,9 +36,10 @@ func _run() -> void:
 	_t.check("the ball rolls in a park", _game.flow.state_name() == "stage", _game.flow.state_name())
 	_t.check("there it does not write", _writes_after() == DriverCache.NEVER_MB)
 	_t.check("nor a picture later", _writes_after() == DriverCache.NEVER_MB)
-	_game._cover_shut = true
+	var idle: int = _game.launch_take.phase
+	_game.launch_take.phase = _game.launch_take.HOLD
 	_t.check("under a cover it writes", _writes_after() == usual)
-	_game._cover_shut = false
+	_game.launch_take.phase = idle
 	_t.check("not once the cover is off", _writes_after() == DriverCache.NEVER_MB)
 	paused = true
 	_t.check("in a pause it writes", _writes_after() == usual)

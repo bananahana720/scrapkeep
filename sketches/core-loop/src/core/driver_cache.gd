@@ -38,3 +38,8 @@ static func hold_writing(on: bool) -> void:
 
 static func holds_writing() -> bool:
 	return _growth_mb >= 0.0
+
+
+static func reset_for_tests() -> void:
+	hold_writing(false)
+	_growth_mb = -1.0
