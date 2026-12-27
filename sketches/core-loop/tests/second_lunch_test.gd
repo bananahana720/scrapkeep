@@ -119,6 +119,10 @@ func _check_rules() -> void:
 	a.lunch.step(0.01, false)
 	_t.check("below a third, it asks", a.lunch.asks())
 	a.lunch.step(SecondLunch.ASKS_S * 0.9, false)
+	a.lunch.step(SecondLunch.ASKS_S * 2.0, false, false)
+	_t.check("with no signs drawn it does not ask", not a.lunch.asks())
+	a.lunch.step(0.01, false)
+	_t.check("and that time is not lost", a.lunch.asks())
 	_t.check("and still does after 9 s", a.lunch.asks())
 	a.lunch.step(SecondLunch.ASKS_S * 0.2, false)
 	_t.check("but not for ever, and the tin stays", not a.lunch.asks() and a.lunch.lunch_ready())
@@ -389,5 +393,17 @@ func _sign_up(ctx, combat) -> void:
 			_key_down(pad, false)
 			await _tick(pocket, hz, 0.1)
 			_t.check("sign gone, %s: the next press uses the item" % who, not run.has_consumable())
+			run.extra.erase(SecondLunch.KEY)
+			run.add_consumable(Consumables.CAP_CHARGE)
+			run.hp = run.max_hp * 0.28
+			run.since_damage = 0.0
+			await _tick(pocket, hz, 0.1)
+			_key_down(pad, true)
+			await _tick(pocket, hz, 0.1)
+			run.hp = run.max_hp
+			await _tick(pocket, hz, 0.1)
+			_key_down(pad, false)
+			await _tick(pocket, hz, 0.1)
+			_t.check("sign up, %s: health fills during the press, both stay" % who, run.has_consumable() and not SecondLunch.eaten(run))
 	pocket.clear()
 	combat.process_mode = Node.PROCESS_MODE_INHERIT

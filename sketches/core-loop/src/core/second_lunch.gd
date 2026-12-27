@@ -5,8 +5,8 @@ extends RefCounted
 # the input tells it each tick whether the key is down.
 #
 # Once a run, when health first falls below HINT_BELOW with the tin still there, it asks to be
-# eaten for ASKS_S. The sign on screen stands for exactly that long, and in that time a short
-# press eats it too (`eat`): players press a key they are shown, they do not hold it.
+# eaten for ASKS_S. The sign on screen stands for that long, and in that time a short press
+# eats it too (`eat`): players press a key they are shown, they do not hold it.
 
 const RunFacts := preload("res://src/core/run_facts.gd")
 
@@ -25,6 +25,7 @@ var _ctx:
 		return _ctx_ref.get_ref() if _ctx_ref != null else null
 var _held_s := 0.0
 var _asks_left := 0.0
+var _sign_can_show := true
 # A key already down when an attempt starts was pressed for something else.
 var _stale := false
 
@@ -46,7 +47,7 @@ func lunch_ready() -> bool:
 
 # Whether the sign for it is up, and so a short press eats it.
 func asks() -> bool:
-	return _asks_left > 0.0 and lunch_ready()
+	return _asks_left > 0.0 and _sign_can_show and lunch_ready()
 
 
 func tin() -> Tin:
@@ -71,8 +72,10 @@ func reset() -> void:
 	_stale = true
 
 
-func step(delta: float, down: bool) -> void:
-	if lunch_ready():
+# `sign_can_show` is false while no key signs are drawn: then it neither asks nor counts.
+func step(delta: float, down: bool, sign_can_show := true) -> void:
+	_sign_can_show = sign_can_show
+	if sign_can_show and lunch_ready():
 		_asks_left = maxf(0.0, _asks_left - delta)
 	_want()
 	if not down:

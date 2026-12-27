@@ -196,12 +196,13 @@ func _step_pocket_key(delta: float) -> void:
 	if _item_press_s == 0.0:
 		_item_for_lunch = lunch.asks()
 	var had := SecondLunch.eaten(ctx.run)
-	lunch.step(delta, down)
+	lunch.step(delta, down, not ctx.player.in_set_piece())
 	if not had and SecondLunch.eaten(ctx.run):
 		_item_ate = true
 	if not _item_tapped(delta, down, edge, ready):
 		return
-	if _item_for_lunch and lunch.lunch_ready():
+	if _item_for_lunch:
+		# Health that filled by itself meanwhile leaves both the lunch and the item.
 		lunch.eat()
 	elif ctx.run.has_consumable():
 		use()
