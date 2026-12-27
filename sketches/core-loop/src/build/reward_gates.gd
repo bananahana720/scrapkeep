@@ -263,7 +263,8 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 				if _armed[i] and not _covered:
 					_choose(i)
 					return
-				if onward and _remembers(i, ball - from):
+				# Whoever rolled through an open gate with the hand off has no claim on it: the next press may mean another.
+				if onward and not _armed[i] and _remembers(i, ball - from):
 					_passed = i
 					_passed_up_s = -1.0
 		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))

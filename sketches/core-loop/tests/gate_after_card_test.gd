@@ -4,7 +4,7 @@ extends SceneTree
 # A card that opens after a won fight stops the game in front of the reward gates, and the ball rolls on when it closes.
 # A gate takes that ball only once its player steers again; until then it rolls through without a part, and no gate lights
 # up for it. One touch of the stick or a dash is enough, before the line or on the way back, and without a card nothing
-# changes. A ball that went through a gate that was still shut keeps its claim over the card and gets it when it steers on.
+# changes. Behind an open gate a press onward or sideways gives nothing: it may mean another gate. A ball that went through a gate that was still shut keeps its claim over the card and gets it when it steers on.
 # The same with the real ability card in a real park: gate_after_card_park_test.gd.
 # Planted: --plant-hand-stays, the stick counts as pressed all the time.
 
@@ -66,6 +66,8 @@ func _run() -> void:
 		await _case("%dHz: one touch after the card, then nothing held: the gate takes the ball" % rate, {"held": ON, "card": true, "touch": ON}, 1)
 		await _case("%dHz: a dash after the card: the gate takes the ball" % rate, {"card": true, "dash": true}, 1)
 		await _case("%dHz: rolled through after the card, then steered back: the gate takes the ball" % rate, {"card": true, "back": true}, 1)
+		await _case("%dHz: rolled through after the card, then pressed sideways: no part" % rate, {"card": true, "behind": Vector3.RIGHT}, 0)
+		await _case("%dHz: rolled through after the card, then pressed on: no part" % rate, {"card": true, "behind": ON}, 0)
 		await _case("%dHz: through a shut gate, card, nothing held: no part" % rate, {"early": true, "card_behind": true}, 0)
 		await _case("%dHz: through a shut gate, card, steered on: the part" % rate, {"early": true, "card_behind": true, "after": ON}, 1)
 	Engine.physics_ticks_per_second = RATES[0]
@@ -110,6 +112,8 @@ func _case(what: String, how: Dictionary, want: int) -> void:
 		if how.has("back") and at.z < -BEHIND_M:
 			speed = -SPEED
 			_stick = -ON
+		if how.has("behind") and at.z < -BEHIND_M * 0.5:
+			_stick = how["behind"]
 		gates.step(at, ON)
 		_lit = _lit or (away and gates.is_open() and gates.lit() >= 0)
 		if how.has("touch"):

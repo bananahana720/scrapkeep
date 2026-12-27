@@ -2,7 +2,8 @@
 extends SceneTree
 
 # The real ability card opens on the way from the won fight to the reward gates of the Pit and stops the game. When it
-# closes, the ball rolls on as fast as before. With nothing held it passes the gates without a part; steered on, it gets one.
+# closes, the ball rolls on as fast as before. With nothing held it passes the gates without a part,
+# and a press to the side behind them gives none either; steered on, it gets one.
 # The rule itself, case by case: gate_after_card_test.gd.
 
 const Game := preload("res://src/game.gd")
@@ -110,4 +111,9 @@ func _roll_pit(game, source, steers: bool, rate: int) -> void:
 	_t.check("the Pit, %dHz, %s: the ball rolls on as fast as before the card" % [rate, how], after > before * 0.95, "%.1f and %.1f m/s" % [before, after])
 	_t.check("the Pit, %dHz, %s: %s" % [rate, how, "the gate takes it" if steers else "the ball passes the gates and takes nothing"],
 		parts.size() == (1 if steers else 0) and (steers or passed), "%s, passed %s" % [parts, passed])
+	if not steers:
+		source.hold = {"move": Vector2(1.0, 0.0)}
+		for i in rate:
+			await physics_frame
+		_t.check("the Pit, %dHz, a press to the side behind the gates gives no part" % rate, parts.is_empty(), str(parts))
 	source.hold = {}
