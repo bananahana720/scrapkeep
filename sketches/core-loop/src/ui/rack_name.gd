@@ -11,8 +11,6 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
 const FREE := "Free"
-# Why the next piece at the same rack costs more.
-const RISES := "Each buy here adds %d%%"
 const GAP := 8.0
 # This much more room than it needs before a name goes back up onto the beam.
 const BACK_PX := 32.0
@@ -63,11 +61,8 @@ func _process(_delta: float) -> void:
 		_effect = words["effect"]
 		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])
-	var says := _effect
-	if what["rise"] > 0:
-		says += "\n" + RISES % what["rise"]
-	# The price stays last, for the key stands before it.
-	says += "\n" + (FREE if what["price"] <= 0 else WorldPrompt.price_line(what["price"], what["purse"]))
+	# On one line with the price: a fourth line would hang so low that the ball hides the sign where the player decides.
+	var says := "%s\n%s" % [_effect, FREE if what["price"] <= 0 else WorldPrompt.price_line(what["price"], what["purse"], what["rise"])]
 	if says != plate.parts()["detail"]:
 		plate.set_parts(plate.parts()["title"], says)
 	plate.set_key("interact" if what["key"] else "")
