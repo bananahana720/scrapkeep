@@ -112,6 +112,7 @@ static func _beads(st: SurfaceTool) -> void:
 		for k in slots:
 			if k % 5 < 4:
 				var at := _on_hoop(Vector3.RIGHT, x, TAU * (k + 0.5 * (i % 2)) / slots)
+				@warning_ignore("integer_division")
 				var tone := COPPER if (k / 5 + i) % 2 == 0 else PLUM
 				_stud(st, at, _across(at), 0.080, 0.125, 0.96, 1.02, 6, tone, false)
 				_stud(st, at, _across(at), 0.125, 0.070, 1.02, 1.095, 6, tone)
