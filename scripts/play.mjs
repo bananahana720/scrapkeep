@@ -196,8 +196,7 @@ export function playScratchEnv(dir, platform = process.platform) {
   return godotStateEnv(dir, { platform });
 }
 
-// The sound system remembers a mute by this id, and by the game's name where there is none. So the game a person starts
-// stays audible while every other start of it is muted.
+// quirk: PulseAudio and PipeWire remember a mute by this id, or by the game's name where there is none.
 export function playerSoundEnv(env) {
   return { ...env, PULSE_PROP: env.PULSE_PROP || "application.id=scrapkeep-play" };
 }

@@ -25,7 +25,7 @@ mkdir -p "$scratch/home" "$scratch/data" "$scratch/config" "$scratch/cache"
 if [ -n "$real_home" ] && [ -z "${NPM_CONFIG_CACHE:-}" ]; then
   export NPM_CONFIG_CACHE="$real_home/.npm"
 fi
-export GODOT_MCP_DISABLE_ELICITATION=true GODOT_PATH="$godot"
+export GODOT_MCP_DISABLE_ELICITATION=true GODOT_MCP_ENGINE="$godot" GODOT_PATH="$repo/tools/godot-mcp/silent-godot.sh"
 export HOME="$scratch/home"
 export XDG_DATA_HOME="$scratch/data" XDG_CONFIG_HOME="$scratch/config" XDG_CACHE_HOME="$scratch/cache"
 exec npx -y godot-mcp-runtime@4.0.1

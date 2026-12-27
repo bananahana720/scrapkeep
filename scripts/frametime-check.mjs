@@ -102,14 +102,12 @@ export function parseArgs(argv) {
   return args;
 }
 
-// Without a sound output the engine works out the music in script, which costs time in every picture. --sound measures as
-// a player hears it, and then it is heard.
+// quirk: without a sound output the music is worked out in script, which costs time in every picture; --sound does not.
 function silence(args) {
   return args.sound ? [] : ["--audio-driver", "Dummy"];
 }
 
 export function gameArgv(args) {
-  // Without the bot a person plays.
   if (!args.selfPlay) return args.gameArgs;
   return [...silence(args), "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
 }
