@@ -35,6 +35,9 @@ const CEILING := 18.0
 const RIDES := [14.0, 26.0]
 const RIDE_FROM := 12.0
 const RIDE_TO := 44.0
+# In the step in which a fast ball meets a face it is set down at the face, short of its way, and goes on at full speed.
+# So its way is read over this long; a ball that is held stands still for longer.
+const RIDE_OVER_S := 0.05
 const EDGE_M := 1.3
 
 
@@ -108,6 +111,8 @@ func _rides_past(row: Dictionary, speed: float, hz: int) -> void:
 	_game.player.source.hold = {}
 	var last: Vector3 = f.at - f.right * (f.half - EDGE_M) + f.up * (Tuning.RADIUS + 0.05)
 	_game.player.reset_to(last, f.forward * speed)
+	var span := ceili(RIDE_OVER_S * hz)
+	var ways := PackedFloat32Array()
 	var slowest := INF
 	var run := f.run
 	var ticks := 0
@@ -116,7 +121,12 @@ func _rides_past(row: Dictionary, speed: float, hz: int) -> void:
 		ticks += 1
 		var at: Vector3 = _game.player.ball_position()
 		if ticks > 2:
-			slowest = minf(slowest, at.distance_to(last) * hz)
+			ways.append(at.distance_to(last))
+		if ways.size() >= span:
+			var gone := 0.0
+			for way in ways.slice(-span):
+				gone += way
+			slowest = minf(slowest, gone * hz / span)
 		last = at
 		for one in path:
 			if absf((at - one.at).dot(one.forward)) < PipeSweep.STEP_M and at.distance_to(one.at) < one.half + 3.0:
