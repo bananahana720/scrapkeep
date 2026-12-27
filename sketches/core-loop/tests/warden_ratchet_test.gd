@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=60s
 
 const Warden := preload("res://src/combat/warden.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
@@ -80,6 +81,3 @@ func _ratchet() -> void:
 	_t.near("a steep ratchet floors at tell + REST_FLOOR", w.cycle_now(), Warden.pulse_telegraph(1) + Warden.REST_FLOOR)
 	ChallengeDials.reset()
 	w.free()
-
-
-# smoke: solo timeout=60s

@@ -3,6 +3,7 @@ extends SceneTree
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 
 # PC-POOL (wave 14, Bible Mobility row, Andrew 2026-10-12): movement that changes how a pilot
 # moves belongs to that pilot. Shared parts may change what a verb does, never how far or fast
@@ -17,7 +18,6 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 # Evidence limit: static rows and the offer pool. That each pilot still wins its bot runs is
 # bot_six_pilots_test's claim, and how the new effects feel is Andrew's to play.
 
-const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const RARITIES := [["common"], ["rare"], ["relic"], ["evolved"], ["common", "rare", "relic"]]
 # The mod knobs that change what a part does without changing how the ball moves.
 # 2026-10-15 PC-POOL (coordinator ruling P4): harpoon_lock_deg widens the harpoon's targeting
@@ -61,10 +61,14 @@ func _movement_mods(part_id: String) -> Array:
 	return found
 
 
+func _pilots() -> Array:
+	return ClassDef.all().map(func(d): return d.id)
+
+
 func _pool_is_clear() -> void:
 	var offered := 0
 	var bad: Array = []
-	for pilot in PILOTS:
+	for pilot in _pilots():
 		for rarities in RARITIES:
 			for id in Parts.offer_pool(pilot, rarities):
 				offered += 1
@@ -82,6 +86,7 @@ func _pool_is_clear() -> void:
 
 
 func _five_rows() -> void:
+	var pilots := _pilots()
 	for id in FIVE:
 		var want: Array = FIVE[id]
 		var row: Dictionary = Parts.row(id)
@@ -89,7 +94,7 @@ func _five_rows() -> void:
 		_t.eq("%s tags" % id, row.get("tags", []), want[0])
 		_t.eq("%s touches" % id, row.get("touches", ""), want[1])
 		_t.eq("%s class_id" % id, row.get("class_id", ""), want[2])
-		for pilot in PILOTS:
+		for pilot in pilots:
 			var offered: bool = id in Parts.offer_pool(pilot, ["common"])
 			_t.eq("%s is offered to %s only if shared or its own" % [id, pilot], offered, want[2] == "" or want[2] == pilot)
 		if want[2] == "":
@@ -111,8 +116,9 @@ func _shared_verbs_act() -> void:
 
 
 func _evolutions() -> void:
+	var pilots := _pilots()
 	for synergy in EVOLUTIONS:
-		for pilot in PILOTS:
+		for pilot in pilots:
 			var pool: Array = Parts.offer_pool(pilot, ["common"])
 			for ingredient in EVOLUTIONS[synergy]:
 				_t.check("%s ingredient %s is in %s's common pool" % [synergy, ingredient, pilot], ingredient in pool, "")
