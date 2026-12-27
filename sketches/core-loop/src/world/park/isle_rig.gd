@@ -91,7 +91,9 @@ const LANDED_FACT := "isle_landed"
 # The tip stands beside the road and stuck in the ground, in a heap of what it broke. The road is low, so that a ball
 # without any push still gets over it.
 const ASIDE_M := 19.0
-const STUCK_M := 4.0
+# So deep that the iron ring and the ends of the stays are under the ground: they stand out over the solid rock, and a
+# ball would roll in under them.
+const STUCK_M := 10.0
 const ROAD_RISE_M := 2.4
 const ROAD_RUN_M := 40.0
 const ROAD_LANE_M := 10.0
@@ -400,8 +402,11 @@ func _hold_up() -> void:
 	landmark.add_child(_stamp)
 	if tip != null:
 		tip.collision_layer = Augments.WORLD_MASK
-		_passer = _pilot.body()
-		_passer.add_collision_exception_with(tip)
+		# Once only: a second fight in the same park still finds it, and what is added twice is not gone when taken away
+		# once. The ball's own list is no help, it can hold machines that are gone.
+		if _passer != _pilot.body():
+			_passer = _pilot.body()
+			_passer.add_collision_exception_with(tip)
 
 
 # Dust and grit run off the keel when the mountain jerks.
@@ -579,6 +584,7 @@ func _harden() -> void:
 		return
 	if is_instance_valid(_passer):
 		_passer.remove_collision_exception_with(tip)
+	_passer = null
 	tip.collision_layer = Augments.WORLD_MASK
 
 

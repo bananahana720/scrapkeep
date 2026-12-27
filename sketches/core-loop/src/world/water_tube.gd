@@ -156,6 +156,8 @@ class Course extends RefCounted:
 	var open_m: float
 	var bank_road := Vector2.ZERO
 	var _tops := PackedFloat32Array()
+	# No point inside lies further than this from the middle.
+	var _widest: float
 
 	func _init(spec: Dictionary) -> void:
 		start = Vector3(spec["from"][0], spec["from"][1], spec["from"][2])
@@ -186,6 +188,7 @@ class Course extends RefCounted:
 			bend_angle *= roundf(PI / bend_angle)
 		bend_at = _straight_at(straight) + bend_axis.cross(first.z) * bend_r
 		total = straight + bend_r * bend_angle + return_m
+		_widest = maxf(maxf(maxf(bore.x, bore.y), maxf(mouth.x, mouth.y)), maxf(maxf(lip.x, lip.y), 15.0))
 
 	func _straight_at(s: float) -> Vector3:
 		return start + first.z * s
@@ -448,6 +451,12 @@ class Course extends RefCounted:
 		return contains(from, 1.0) and locate(to).x >= total
 
 	func contains(point: Vector3, slack := 0.0) -> bool:
+		# Most points asked about are nowhere near: before the mouth, or beside the straight part.
+		var out := point - start
+		var ahead := out.dot(first.z)
+		if ahead <= straight and (return_m <= 0.0 or point.y <= bend_at.y):
+			if ahead < -mouth_m or absf(out.dot(first.x)) > _widest + slack:
+				return false
 		var at := locate(point)
 		if at.x < -mouth_m or at.x > total:
 			return false
@@ -608,7 +617,8 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var join := smoothstep(course.apron_m, course.apron_m - 4.0, depth)
 				point.y = lerpf(point.y, maxf(point.y, ramp), join * smoothstep(16.0, 10.0, lane))
 				var cross_slope := smoothstep(6.0, 10.0, lane)
-				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
+				# Its near side runs out as far as the apron does: a ball that comes a little beside the mouth meets it first.
+				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(maxf(course.apron_m, 5.6), 4.2, depth)
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:

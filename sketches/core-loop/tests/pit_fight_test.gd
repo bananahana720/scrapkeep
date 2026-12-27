@@ -7,7 +7,7 @@ extends SceneTree
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
 # Before all that, balls roll over the lid he waits under, and nobody is hit.
-# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
+# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- fast`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -22,6 +22,11 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
+# What a pilot with a run's cards behind them brings. So fast a ball lands past the skip's lip.
+const FAST := [44.0, 50.0, 58.0]
+const COMES_UP_S := 1.5
+# Over the ramp short of the skip, falling towards it.
+const SHORT := [50.0, 58.0]
 const START := 90.0
 const HOP := 36.0
 const HOP_PER_SPEED := 0.4
@@ -104,6 +109,10 @@ var _touched := 0.0
 var _whole := true
 
 
+# The part of the fight that every throw starts in.
+var _fresh_phase := Hoist.Phase.SKIP
+
+
 func _initialize() -> void:
 	var parts: Array = OS.get_cmdline_user_args()
 	for arg: String in parts:
@@ -130,6 +139,8 @@ func _initialize() -> void:
 		for skip in pit.rig.skips.size():
 			if _plays("skip%d" % skip):
 				await _table(skip)
+		if _plays("fast"):
+			await _fast()
 		if _plays("bar"):
 			await _bar()
 		if _plays("slants"):
@@ -201,6 +212,66 @@ func _table(skip: int) -> void:
 	t.eq("every slam from every speed and lane brings the Warden level", missed, [])
 	t.eq("no run is slowed by the machine", slowed, [])
 	t.eq("the ball that slammed meets the Warden on the same roll", unmet, [])
+
+
+# The faster the ball, the further it flies off the crest. It hits the skip all the same, and as hard as on the plate:
+# once he has lost a piece, a slam's least worth brings him less than half of the way.
+func _fast() -> void:
+	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM]:
+		_fresh_phase = phase
+		await _fast_in(phase)
+	_fresh_phase = Hoist.Phase.SWARM
+	await _short()
+	_fresh_phase = Hoist.Phase.SKIP
+
+
+# A slam that comes down on the ramp has not hit the skip: once he has lost a piece it lifts him, and not all the way.
+func _short() -> void:
+	var lifted := []
+	var idle := []
+	for skip in pit.rig.skips.size():
+		for from_middle: float in SHORT:
+			_fresh()
+			var out: Vector3 = pit.rig.bearings[skip]
+			var at: Vector3 = pit.rig.global_position + out * from_middle
+			at.y = game.ctx.terrain.height(at.x, at.z) + 9.0
+			var slams: int = pit.slams
+			player.source.hold = {"brake_held": true}
+			player.reset_to(at, -out * 24.0)
+			var top := 0.0
+			for i in roundi(COMES_UP_S * Engine.physics_ticks_per_second):
+				await physics_frame
+				if pit.slams > slams:
+					player.source.hold = {}
+					player.reset_to(pit.rig.global_position + out * START + Vector3.UP * 30.0)
+				top = maxf(top, pit.hoist.height)
+			var id := "skip %d from %.0f m: %.1f m up" % [skip, from_middle, top]
+			print("short ", id, ", slams ", pit.slams - slams, ", punch ", pit.last_punch)
+			if warden.staggered():
+				lifted.append(id)
+			if pit.slams == slams:
+				idle.append(id)
+	t.eq("a slam on the ramp does not bring him level once he has lost a piece", lifted, [])
+	t.eq("and it still lifts him", idle, [])
+
+
+func _fast_in(phase: int) -> void:
+	var missed := []
+	for skip in pit.rig.skips.size():
+		for speed: float in FAST:
+			for lane: float in LANES:
+				var run := await _throw(skip, speed, lane, "slam")
+				# He takes a second to come up, and by then so fast a ball can be past the deck, where a throw ends.
+				var level: bool = not run["level_s"] is String
+				for i in roundi(COMES_UP_S * Engine.physics_ticks_per_second):
+					if level:
+						break
+					await physics_frame
+					level = warden.staggered()
+				print("fast phase %d, skip %d, %.0f m/s, lane %+.0f: landed %s, level %s" % [phase, skip, speed, lane, run["landed"], level])
+				if not level:
+					missed.append("skip %d, %.0f m/s, lane %+.0f" % [skip, speed, lane])
+	t.eq("a slam from a fast ball brings the Warden level in phase %d" % phase, missed, [])
 
 
 # In at an angle, the way a person arrives, with nobody steering: the trough has to do it.
@@ -356,7 +427,7 @@ func _lens() -> void:
 
 
 func _fresh() -> void:
-	pit.hoist.phase = Hoist.Phase.SKIP
+	pit.hoist.phase = _fresh_phase
 	pit.hoist.height = 0.0
 	pit.hoist.speed = 0.0
 	pit.hoist.open_left = 0.0

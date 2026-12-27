@@ -106,10 +106,6 @@ static func _near(a: Color, b: Color) -> bool:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.08
 
 
-static func stamp_reach(width := 2.0) -> float:
-	return width + 3.0 + STAMP_GAP + 2.0 * STAMP
-
-
 static func stamp(canvas: CanvasItem, text: String, font: Font, font_size: int, color: Color, edge: Color, serial_value: int,
 		at: Vector2, align := HORIZONTAL_ALIGNMENT_CENTER, which: int = Hand.KEEPER) -> Rect2:
 	var box := tag(edge, serial_value) if which == Hand.KEEPER else hand_tag(which, serial_value)

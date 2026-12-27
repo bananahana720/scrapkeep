@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=560s
 
 # The first machines to hit in the Dam: three at the headworks, in the line a ball rolls from the start with the forward
 # key alone, and three on the canal's west bank, for a ball that leaves the headworks to the right.
@@ -7,7 +8,6 @@ extends SceneTree
 # (b) the first is met 3 to 6 s after the run-up begins, and none of them strikes before.
 # (c) with no hook at all, at 90 Hz, at least one bursts and the ball rolls on.
 # Planted, for each crew: BESIDE_M beside the line the hook has nobody to go through.
-# smoke: solo timeout=560s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

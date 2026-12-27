@@ -102,11 +102,6 @@ func setup(ctx, rig: Rescue) -> void:
 	_pose()
 
 
-# How far Kest is out, 0 to 1.
-func stepped_out() -> float:
-	return _out
-
-
 func _surface(slot: String) -> Material:
 	return CampSurfaces.resolve(WORLD, slot)
 

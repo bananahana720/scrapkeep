@@ -8,6 +8,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Relics := preload("res://src/build/relics.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -32,6 +33,7 @@ const STAGE_ALIASES := {"dam": 1, "flume": 2, "pit": 3, "sinkhole": 4, "islands"
 const YARD_APPROACH_M := 50.0
 const YARD_LOOK_BACK_M := 18.0
 const YARD_STRIKE := 1000000.0
+const STRESS_ITEMS := 25
 
 var game
 var god := false
@@ -44,6 +46,7 @@ var _line: Array[Node3D] = []
 var _spawned := 0
 var _held_actions := {}
 var yard_auto := false
+var _stress_items: Array[String] = []
 
 
 func setup(game_ref) -> void:
@@ -353,6 +356,7 @@ func register_extra(commands) -> void:
 	commands.add("speed", "<m/s>", "launch the ball forward along camera heading at m/s", _cmd_speed)
 	commands.add("give", "<part_id> [count]", "grant a build part and recompute the build", _cmd_give)
 	commands.add("parts", "[list|clear]", "list held parts or clear all held parts", _cmd_parts)
+	commands.add("stress", "[on|off] [count]", "hold 25 different items at once to test the screen; off takes those away again", _cmd_stress)
 	commands.add("panel", "<panel_id> [count]", "grant a hull panel by id", _cmd_panel)
 	commands.add("drop_scale", "<mult>", "scale panel drop rate (0..50)", _cmd_drop_scale)
 	commands.add("relic", "<relic_id>", "grant a pilot relic and sync abilities", _cmd_relic)
@@ -684,6 +688,36 @@ func _cmd_parts(args: Array[String]):
 	var held: Array = game.run.parts.duplicate()
 	return {"ok": true, "text": ("parts (%d): %s" % [held.size(), ", ".join(held)]) if not held.is_empty() else "no parts held",
 		"data": {"count": held.size(), "parts": held}}
+
+
+func _cmd_stress(args: Array[String]):
+	if game.flow.state_name() in ["title", "class_select"]:
+		return "!start a run first"
+	# A new run starts with empty hands, which ends the last run's stress.
+	var was_on := not _stress_items.is_empty() and _stress_items.all(func(id): return id in game.run.parts)
+	var on := DevCommands.flag(args, 0, was_on)
+	if on == was_on:
+		return "!stress is already %s" % ("on" if on else "off")
+	if on:
+		var held: Array = game.run.parts.duplicate()
+		var made := Synergies.all_evolutions_w52()
+		var ids: Array = _parts_rows().keys().filter(func(id): return not id in held and not made.has(id))
+		var count := clampi(DevCommands.whole(args, 1, STRESS_ITEMS), 1, ids.size())
+		# Evenly through the whole catalogue, so every kind and rarity is among them, the same ones each time.
+		for i in count:
+			game.run.add_part(ids[floori(float(i) * ids.size() / count)], "dev")
+		# Two of them can make a third and a maker's bonus copies one, so this keeps what came, not what was given.
+		_stress_items.assign(game.run.parts)
+		for id in held:
+			_stress_items.erase(id)
+	else:
+		for id in _stress_items:
+			game.run.remove_part(id)
+		_stress_items.clear()
+	game.build.recompute()
+	game.build.sync_relics()
+	return {"ok": true, "text": "stress %s (%d items held)" % ["on" if on else "off", game.run.parts.size()],
+		"data": {"on": on, "parts": game.run.parts.duplicate()}}
 
 
 func _cmd_panel(args: Array[String]):

@@ -240,10 +240,6 @@ static func hard_ids() -> Array:
 	return MASTERY_ROWS.keys().filter(func(id): return MASTERY_ROWS[id].get("need") == "run_tier")
 
 
-static func mastery_ids() -> Array:
-	return MASTERY_ROWS.keys()
-
-
 static func all_rows() -> Dictionary:
 	var out := ROWS.duplicate(false)
 	for id in MASTERY_ROWS:

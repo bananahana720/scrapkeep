@@ -140,7 +140,6 @@ var _hidden_stage_nodes: Array = []
 var _disabled_colliders: Array = []
 var _paused_viewports: Array = []
 var _phases: FightPhases
-var _music_phase_emitted := 1
 var _armed_phase := 0
 var _cycle := 0
 var _struck := false
@@ -266,7 +265,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_opening.reset()
 	super(entry_velocity)
 	phase = 1
-	_music_phase_emitted = 1
 	_takeover_husk = null
 	_takeover_cd = 3.0
 	_cycle = 0
@@ -417,7 +415,6 @@ func exit_arena() -> void:
 		remove_child(_dress)
 		_dress.queue_free()
 	_dress = null
-	_music_phase_emitted = 1
 	if is_instance_valid(_takeover_husk):
 		_takeover_husk.clear_takeover()
 	_takeover_husk = null
@@ -994,6 +991,7 @@ func _slap_way(to: Vector3) -> Vector3:
 func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
 	attack_count += 1
 	var h = MindAttacks.build(d)
+	h.struck_by = String(_row()["kind"])
 	h.ground = Callable(self, "ground_height_at")
 	h.tall = true  # The hand and the gloves come down from above, on the bank as on the floor.
 	ctx.root.add_child(h)
@@ -1159,7 +1157,6 @@ func _enter_phase(next: int) -> void:
 		hand.go_limp()
 		bells.lose_time()
 		below.keep_beating(WALK_OUT_COUNTS * beat.seconds)
-	_music_phase_emitted = phase
 	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
 

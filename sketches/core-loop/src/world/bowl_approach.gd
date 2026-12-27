@@ -54,7 +54,6 @@ var ctx
 var racks: Array = []
 var bridge := {}
 var furnace: Node3D
-var crates_burst := 0
 const BRIDGE_ID := "weigh_bridge"
 var clusters_paid := 0
 var weighed := 0.0
@@ -315,7 +314,6 @@ func _throw(from: Vector3, heading: Vector3, pieces: int) -> void:
 func _burst(row: Dictionary, index: int, ball: Vector3, velocity: Vector3) -> void:
 	row["down"][index] = true
 	row["hit"] += 1
-	crates_burst += 1
 	_throw(ball, velocity.normalized(), CRATE_SCRAP)
 	var crate: Node3D = row["crates"][index]
 	var way := velocity.normalized()

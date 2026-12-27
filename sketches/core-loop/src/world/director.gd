@@ -65,6 +65,9 @@ const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
+# With a crowd that no longer grows, a pack this far off and out of the picture makes room for the next one.
+const ROOM_M := 120.0
+const ROOM_S := 0.25
 const NEVER_HOLDS := ["warden"]
 # How far a beacon's yard reaches. If nobody within STRIKE_M of the ball has struck for LULL_S while it charges, one more
 # group may come than the row allows, so that a charge never goes quiet.
@@ -78,11 +81,17 @@ const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
 const EXIT_INTERVAL := 0.22
 const AHEAD_SHARE := 0.6
+# A ball that rolls as fast as this leaves a group at its side or behind it standing: four in five never meet it.
+const ROLLING_MS := 14.0
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
 const MIN_GAP := Footing.MIN_GAP
 const RIM_SEEK := 24.0
+# Nobody is set down where the way to the ball drops by more than this within two steps. The rim of the dam, 24 m over its
+# beacon, is a way in.
+const FALL_MOST_M := 30.0
+const WALL_STEP_M := 4.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
 const MAX_GROUND_SLOPE_M := 2.8
@@ -124,6 +133,7 @@ var heft_class := 1
 var play_rect := Rect2(-150.0, -150.0, 300.0, 300.0)
 var terrain = null
 var paused := false
+var _held_by := {}
 var arrivals: Array[Dictionary] = []
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
@@ -137,11 +147,13 @@ var beacon_crowd := {}
 var charging := false
 var yard_packs: Array[int] = []
 var close_packs: Array[int] = []
+var _breathing := false
 var strike_near := false
 var stage := 0
 var _row := {}
 var pressure_row := {}
 var breath := ""
+var _dev_scales := {}
 var build := {}
 var packs: Array[Dictionary] = []
 var authored: Array = []
@@ -152,6 +164,8 @@ var unknown_kinds := {}
 var _timer := FIRST_SPAWN
 const BREATH_S := 8.0
 const RELEASE_GAP := 0.25
+# A group that found no room or no place to stand tries again so soon. A whole interval later the ball is far along.
+const RETRY_S := 1.0
 var breathers: Array = []
 var banked := 0
 var breath_used := {}
@@ -276,6 +290,16 @@ func total_cap() -> int:
 
 
 func cap() -> int:
+	return mini(crowd_stops(), asked_crowd())
+
+
+# Where the crowd stops growing. A harder grade promises the player more crowd, so it stops later by the same share.
+func crowd_stops() -> int:
+	return roundi(Cards.CROWD_STOPS * RunTier.row(run_tier()).cap_weight)
+
+
+# How many the clock asks for. Past crowd_stops() it asks in vain.
+func asked_crowd() -> int:
 	var coeff_bonus := int(floor(maxf(0.0, difficulty_coefficient() - 1.0) * 6.0))
 	var base := int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
 	if run_tier() != 0:
@@ -297,7 +321,11 @@ func lobber_share() -> float:
 
 
 func pressure(alive_count: int) -> float:
-	var crowd := clampf(float(alive_count) / float(maxi(1, cap())), 0.0, 1.0)
+	# This says when the sound mix and the screen count as "in a fight". The music does not listen to it: it follows the
+	# machines near the ball. A crowd at its limit is nearly always near it, so against the limit alone the park would
+	# count as full nearly all the time.
+	var room := mini(asked_crowd(), roundi(crowd_stops() * Cards.FULL_CROWD))
+	var crowd := clampf(float(alive_count) / float(maxi(1, room)), 0.0, 1.0)
 	return clampf(crowd * 0.7 + (0.3 if spike else 0.0) + minf(0.2, tier() * 0.05), 0.0, 1.0)
 
 
@@ -362,7 +390,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			for shift: float in shifts:
 				var candidate: Vector2 = ball + ideal_rel.rotated(shift)
 				if not play_rect.has_point(candidate) or candidate.distance_to(ball) < MIN_GAP \
-						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate)) \
+						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate, ball)) \
 						or not _spot_supported(candidate, max_slope):
 					continue
 				var h := float(terrain.height(candidate.x, candidate.y))
@@ -372,7 +400,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		else:
 			var candidate := ball + ideal_rel
 			if play_rect.has_point(candidate) and candidate.distance_to(ball) >= MIN_GAP \
-					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)) \
+					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate, ball)) \
 					and _spot_supported(candidate, MAX_GROUND_SLOPE_M):
 				chosen = candidate
 		if chosen == Vector2.INF:
@@ -381,7 +409,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			for bump: float in [1.25, -1.35, 2.5, -2.5]:
 				var stepped := ball + ideal_rel + ray_dir * (PACK_SPREAD * bump)
 				if play_rect.has_point(stepped) and stepped.distance_to(ball) >= MIN_GAP \
-						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped)) \
+						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped, ball)) \
 						and _spot_supported(stepped, max_slope):
 					chosen = stepped
 					break
@@ -392,7 +420,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 					var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
 					var ring := 1 + floori(attempt / 4.0)
 					var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
-					if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
+					if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at, ball)):
 						continue
 					if pass_idx == 0 and not _spot_supported(at, max_slope):
 						continue
@@ -523,6 +551,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if paused:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
+	_breathing = quiet
 	if not quiet and _park_map != null:
 		_tick_home_timers(delta, ball, _heading(velocity, forward))
 	if mode == "credit":
@@ -545,8 +574,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if quiet:
 		banked += ticks
 		return due
+	var coming := arrivals.size()
 	for _i in ticks:
 		_timer_pack(alive_count + due.size(), ball, velocity, forward, home_alive)
+	if ticks > 0 and arrivals.size() == coming:
+		_timer = minf(_timer, RETRY_S)
 	if banked > 0:
 		_release -= delta
 		if _release <= 0.0 and _timer_pack(alive_count + due.size(), ball, velocity, forward, home_alive):
@@ -581,6 +613,16 @@ func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2,
 
 static func holds(kind: String, at: Vector2, ball: Vector2) -> bool:
 	return not NEVER_HOLDS.has(kind) and at.distance_to(ball) <= HOLD_M
+
+
+# Whether the next pack is due and finds no room for all of it, only because the crowd no longer grows. Then a far pack
+# may go for it. A crowd the clock itself holds this small keeps every machine, so nobody comes who would not have come
+# before.
+func needs_room(alive_count: int) -> bool:
+	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
+		return false
+	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
+	return then > cap() and then <= asked_crowd()
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:
@@ -801,7 +843,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				continue
 			if not _forward_homes.is_empty():
 				spot = home_spots.get(i, Vector2.INF)
-			if spot == Vector2.INF or not _park_safe(spot) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
+			if spot == Vector2.INF or not _park_safe(spot, ball) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
@@ -836,7 +878,7 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 		return spot
 	var at := Vector3(spot.x, terrain.height(spot.x, spot.y), spot.y)
 	for rim in IslandEdge.rims(terrain, at, RIM_SEEK, BallastHeavy.RIM_DROP):
-		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.POST_IN
+		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.post_in(terrain, rim)
 		var flat := Vector2(post.x, post.z)
 		if play_rect.has_point(flat) and flat.distance_to(ball) >= MIN_GAP:
 			return flat
@@ -1359,6 +1401,15 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 	return false
 
 
+# No crew comes while anybody holds them back, each under its own name: a Warden's fight, the ride home.
+func hold_crews(by: String, held: bool) -> void:
+	if held:
+		_held_by[by] = true
+	else:
+		_held_by.erase(by)
+	paused = not _held_by.is_empty()
+
+
 # While `out` holds no new machine of this kind arrives.
 func keep_out(kind_name: String, out: bool) -> void:
 	if out:
@@ -1438,7 +1489,7 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 		var along := heading if heading != Vector2.ZERO else (ahead[k] - ball).normalized()
 		var side := Vector2(-along.y, along.x) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var spot: Vector2 = ahead[k] + side * _rng.randf_range(LINE_SIDE.x, LINE_SIDE.y)
-		if play_rect.has_point(spot) and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot):
+		if play_rect.has_point(spot) and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot, ball):
 			return spot
 	return Vector2.INF
 
@@ -1457,7 +1508,7 @@ func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball
 		var probe: Vector2 = at + offset + side * shift
 		probe.x = clampf(probe.x, play_rect.position.x, play_rect.end.x)
 		probe.y = clampf(probe.y, play_rect.position.y, play_rect.end.y)
-		if probe.distance_to(ball) < MIN_GAP or not _pack_gap(probe, assigned) or (_park_map != null and not _park_safe(probe)):
+		if probe.distance_to(ball) < MIN_GAP or not _pack_gap(probe, assigned) or (_park_map != null and not _park_safe(probe, ball)):
 			continue
 		if not _spot_supported(probe, MAX_OVERLOOK_SLOPE_M):
 			continue
@@ -1548,7 +1599,7 @@ func _pack_gap(spot: Vector2, assigned: Array[Vector2]) -> bool:
 
 func _home_point_safe(site: Dictionary, spot: Vector2, ball: Vector2, assigned: Array[Vector2]) -> bool:
 	return play_rect.has_point(spot) and _park_map.footprint_contains(site, spot) and _ahead(spot, ball) \
-		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot) and _pack_gap(spot, assigned)
+		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot, ball) and _pack_gap(spot, assigned)
 
 
 func _home_spot(home: Dictionary, ball: Vector2, preferred := Vector2.ZERO, assigned: Array[Vector2] = []) -> Vector2:
@@ -1594,12 +1645,34 @@ func _yard_spot(ball: Vector2) -> Vector2:
 	_forward_homes = []
 	for _i in TRIES * 4:
 		var spot: Vector2 = _park_map.beacon + Vector2.RIGHT.rotated(_rng.randf_range(-PI, PI)) * _rng.randf_range(far.x, far.y)
-		if spot.distance_to(ball) >= MIN_GAP + PACK_SPREAD and _park_safe(spot):
+		if spot.distance_to(ball) >= MIN_GAP + PACK_SPREAD and _park_safe(spot, ball):
 			return spot
 	return Vector2.INF
 
 
-func _park_safe(spot: Vector2) -> bool:
+# A machine walks towards the ball. From the top of a wall it would step over the edge and drop past the player's head,
+# and a pit on the way swallows it.
+func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
+	if terrain == null:
+		return false
+	var sky := float(_park_map.sky_below())
+	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)
+	var before := INF
+	var last := INF
+	for i in steps + 1:
+		var on_way := spot.lerp(ball, float(i) / steps)
+		var h := float(terrain.height(on_way.x, on_way.y))
+		# Machines stop at the edge of the sky.
+		if h < sky:
+			return false
+		if before < INF and before - h > FALL_MOST_M:
+			return true
+		before = last
+		last = h
+	return false
+
+
+func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
 	for line in _corridors.pilot_lines():
@@ -1607,12 +1680,36 @@ func _park_safe(spot: Vector2) -> bool:
 			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
 			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
 				return false
-	return true
+	return not _over_a_wall(spot, ball)
 
 
 func scale(key: String) -> float:
 	var breath_row: Dictionary = BREATH.get(breath, BREATH_NORMAL)
-	return float(pressure_row.get(key, 1.0)) * float(breath_row.get(key, 1.0))
+	var mult := float(pressure_row.get(key, 1.0)) * float(breath_row.get(key, 1.0))
+	return mult if _dev_scales.is_empty() else mult * dev_scale(key)
+
+
+# The sandbox's own factor on top of the park's. With none set, scale() answers as it always did.
+func set_dev_scale(key: String, value: float) -> void:
+	if value == 1.0:
+		_dev_scales.erase(key)
+	else:
+		_dev_scales[key] = value
+
+
+func dev_scale(key: String) -> float:
+	return float(_dev_scales.get(key, 1.0))
+
+
+# Sets the park's pressure clock. A jump up is told once, as the step it lands on, not once per step passed.
+func set_clock(seconds: float) -> void:
+	stage_time = maxf(0.0, seconds)
+	_rises.clear()
+	var now := effective_tier()
+	if now > _last_tier:
+		_rises.append(now)
+	_last_tier = now
+	_timer = minf(_timer, interval())
 
 
 func _unlock_base() -> int:
@@ -1734,13 +1831,13 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 				if at != Vector2.INF:
 					return at
 			return Vector2.INF
-	var ahead := _rng.randf() < AHEAD_SHARE
+	var ahead := _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
 	if ahead and _park_map != null and _corridors != null:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
 			return by_line
-	# A ball that looks at the free side has nowhere ahead for a group: it comes from another side then.
-	for i in TRIES * (2 if ahead and beacon_crowd.has("free") else 1):
+	# A ball that looks at the free side or at a wall has nowhere ahead for a group: it comes from another side then.
+	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
 			ahead = false
 		var angle: float
@@ -1754,6 +1851,6 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var spot := ball + heading.rotated(angle) * dist
 		spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
 		spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
-		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot)):
+		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot, ball)):
 			return spot
 	return Vector2.INF

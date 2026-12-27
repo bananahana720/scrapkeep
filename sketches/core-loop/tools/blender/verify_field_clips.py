@@ -312,6 +312,8 @@ def verify(kind, data, lead_table, attack_cap, raw_table=None):
     wind_rot, wind_squash = peaks(clips["windup"], rests)
     if idle_rot > IDLE_ROT_CAP or idle_squash > IDLE_SCALE_CAP:
         return "idle peaks %.1f deg, %.3f squash over the caps" % (idle_rot, idle_squash)
+    if idle_rot >= wind_rot:
+        return "idle rotation %.1f deg reaches the wind-up's %.1f deg" % (idle_rot, wind_rot)
     if idle_squash >= wind_squash:
         return "idle squash %.3f reaches the wind-up's %.3f" % (idle_squash, wind_squash)
     return None
@@ -415,6 +417,7 @@ def main():
     lead_table = {k: (v[0], v[1]) for k, v in timings.items()}
     raw_table = {k: (v[2], v[3]) for k, v in timings.items()}
     failed = False
+    passed = 0
     if opts.selftest and not selftest(lead_table, attack_cap, raw_table):
         print("FIELD_CLIPS: FAIL selftest")
         failed = True
@@ -427,8 +430,9 @@ def main():
             failed = True
             print("FIELD_CLIPS: FAIL %s: %s" % (kind, why))
         else:
+            passed += 1
             print("FIELD_CLIPS: PASS %s %d clips%s" % (kind, len(CLIPS), " (rebuild byte-identical)" if opts.rebuild else ""))
-    print("FIELD_CLIPS: SUMMARY %d/%d verified" % (len(kinds) if not failed else 0, len(kinds)))
+    print("FIELD_CLIPS: SUMMARY %d/%d verified" % (passed, len(kinds)))
     sys.exit(1 if failed else 0)
 
 

@@ -1,5 +1,6 @@
 extends Node3D
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -202,7 +203,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	if has_relic or has_park:
 		_pending_stage_id = stage
 		_queue_extras_pending = true
-		_place_stage_extras.call_deferred(stage, has_relic, has_park)
+		InPieces.last(_place_stage_extras.bind(stage, has_relic, has_park))
 
 
 func _place_stage_extras(stage: int, has_relic: bool, has_park: bool) -> void:
@@ -636,6 +637,7 @@ func _physics_process(delta: float) -> void:
 	_step_hold(delta, intent.mount_held)
 	var shown: Vector3 = ctx.player.shown_position() if ctx.player.has_method("shown_position") else ball
 	var di := 0
+	var turn := Engine.get_physics_frames()
 	while di < devices.size():
 		var device = devices[di]
 		if not is_instance_valid(device):
@@ -647,7 +649,9 @@ func _physics_process(delta: float) -> void:
 		if device.roll != null and device.roll.step(_last_ball, ball):
 			fire(device)
 		device.tick(delta)
-		device.refresh_prompt(shown, device == target)
+		# One hint in two has its turn in each step. The one that E would use now never waits.
+		if device == target or (di + turn) & 1 == 0:
+			device.refresh_prompt(shown, device == target)
 	_last_ball = ball
 
 

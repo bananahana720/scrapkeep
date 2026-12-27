@@ -29,6 +29,7 @@ const WearTrail := preload("res://src/combat/wear_trail.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -38,6 +39,7 @@ const Flail := preload("res://src/combat/flail.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
+const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const KestKit := preload("res://src/combat/kest_kit.gd")
 const Sight := preload("res://src/combat/sight.gd")
 const Fleet := preload("res://src/combat/fleet.gd")
@@ -61,11 +63,14 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const PatchKit := preload("res://src/combat/patch_kit.gd")
 const SableKit := preload("res://src/combat/sable_kit.gd")
+const RivetTurns := preload("res://src/combat/rivet_turns.gd")
+const CannonTurns := preload("res://src/combat/cannon_turns.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -262,7 +267,6 @@ signal flung(enemy: Node3D)
 var assist_charge := 0.0
 var assists := 0
 var last_assist := {}
-var escape_acts := 0
 var escape_lane := {}
 var _escape := {}
 var _clamped := {}
@@ -349,6 +353,8 @@ var last_cannon_paint := {}
 var tally := TallyKit.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
+var rivet_turns := RivetTurns.new()
+var cannon_turns := CannonTurns.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -405,11 +411,6 @@ var last_consumable: Dictionary:
 		return consumables.last_consumable
 	set(value):
 		consumables.last_consumable = value
-var _nitro_left: float:
-	get:
-		return consumables.nitro_left
-	set(value):
-		consumables.nitro_left = value
 var _overclock_left: float:
 	get:
 		return consumables.overclock_left
@@ -467,7 +468,6 @@ var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
-var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_mid_list: Array[EnemyBase] = []
 var _plated_enemies: Array = []
 var _enemy_group_dirty := true
@@ -552,12 +552,15 @@ func setup(ctx_ref) -> void:
 	flail.name = "Flail"
 	add_child(flail)
 	flail.setup(ctx, self)
+	# Loaded with the park, not in the step of the first warning.
+	GroundLight.shared_material()
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
 		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -628,6 +631,10 @@ func setup(ctx_ref) -> void:
 	patch.setup(ctx, self)
 	add_child(sable)
 	sable.setup(ctx, self)
+	add_child(rivet_turns)
+	rivet_turns.setup(ctx, self)
+	add_child(cannon_turns)
+	cannon_turns.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -737,7 +744,6 @@ func setup(ctx_ref) -> void:
 		_heated = {}
 		_escape = {}
 		escape_lane = {}
-		escape_acts = 0
 		_free_cannon()
 		_cannon_count = 0
 		_reset_cards()
@@ -764,7 +770,6 @@ func setup(ctx_ref) -> void:
 		weapon_driver.reset()
 		_reset_ledger()
 		_lod_last_count = -1
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		_horde_mid_cache.clear()
 		_enemy_group_dirty = true
@@ -1582,6 +1587,11 @@ func _primer_mesh(at: Vector3, struck_id: int, dealt: float) -> void:
 		_trail_deal(n, dealt * Companion.PRIMER_MESH_SHARE, "primer_mesh", "item_proc")
 
 
+# The weight the ball has at least once the Warden of this park is beaten.
+func weight_after_warden(stage: int) -> float:
+	return MonsterHeft.after_warden(stage)
+
+
 func _fights_posture(enemy: Node3D) -> bool:
 	return enemy.has_method("fight") and enemy.call("fight") == "posture"
 
@@ -1655,7 +1665,6 @@ func _escape_act() -> void:
 			"half_width": Companion.ESCAPE_LANE_HALF_WIDTH, "friction": Companion.ESCAPE_LANE_FRICTION,
 			"hold": maxf(v.dot(dir), Companion.ESCAPE_LANE_FLOOR), "until": _escape["until"]}
 		effects.arc(ball, ball + dir * Companion.ESCAPE_LANE_LENGTH, Palette.VERDIGRIS)
-	escape_acts += 1
 	escape_acted.emit(piece, style)
 
 
@@ -1919,7 +1928,7 @@ func punch_of(kind: String, force: float) -> float:
 		var row: Array = STRIKE_DAMAGE[kind]
 		var scale := 1.0
 		if ctx != null and ctx.player.kit.sprinting:
-			scale = _knob("sprint_punch")
+			scale = _knob("sprint_punch") + Weapons.GEAR_PUNCH * ctx.player.kit.sprint_gear
 		elif ctx != null and ctx.player.kit.hooked and ctx.player.kit.winching:
 			scale = _knob("winch_punch")
 		if kind == "ram" and ctx != null and ctx.tuning != null:
@@ -1981,7 +1990,6 @@ func wipe_shred(enemy: Node3D) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_shred.erase(enemy.get_instance_id())
-	_show_shred(enemy, 0.0)
 
 
 func integrity_of(enemy: Node3D) -> float:
@@ -2012,11 +2020,6 @@ func register_part(part_id: String, transformer_ids: Array) -> void:
 
 func transformer_ids() -> PackedStringArray:
 	return PackedStringArray(Pattern.TRANSFORMERS.keys())
-
-
-func transformer_info(id: String) -> Dictionary:
-	var row: Dictionary = Pattern.TRANSFORMERS.get(id, {})
-	return {"label": row.get("label", id), "text": row.get("text", "")}
 
 
 func active_transformers() -> Array:
@@ -2204,13 +2207,11 @@ func _physics_process(delta: float) -> void:
 		var mid_radius := 44.0 if is_cards else 24.0
 		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_dirty or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
-			_horde_mid_enemy_count = enemies.size()
 			_horde_mid_radius = mid_radius
 			_horde_mid_dirty = false
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		mid_range = local_enemies
 	var ball_near: Array = []
@@ -2227,6 +2228,8 @@ func _physics_process(delta: float) -> void:
 	poles.step(delta)
 	patch.step(delta)
 	sable.step(delta)
+	rivet_turns.step(delta)
+	cannon_turns.step()
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
@@ -2354,7 +2357,6 @@ func _rebuild_enemy_hash() -> void:
 var _lod_last_count := -1
 var _sim_tick := 0
 var _horde_mid_cache: Array = []
-var _horde_mid_enemy_count := -1
 var _horde_mid_radius := 0.0
 var _horde_mid_dirty := false
 var _lod_candidates: Array[EnemyBase] = []
@@ -2444,7 +2446,6 @@ func _add_shred(enemy: Node3D, punch: float) -> void:
 		entry["cap"] = maxf(entry["cap"], enemy.plating_now())
 	entry["amount"] = minf(entry["amount"] + punch * SHRED_PER_PUNCH, entry["cap"])
 	entry["idle"] = 0.0
-	_show_shred(enemy, entry["amount"])
 
 
 func _decay_shred(delta: float) -> void:
@@ -2461,14 +2462,6 @@ func _decay_shred(delta: float) -> void:
 		entry["amount"] *= exp(-(SHRED_REST_DECAY if resting else SHRED_HOLD_DECAY) * delta)
 		if resting and entry["amount"] < SHRED_FLOOR:
 			_shred.erase(id)
-			_show_shred(enemy, 0.0)
-		else:
-			_show_shred(enemy, entry["amount"])
-
-
-func _show_shred(enemy: Node3D, amount: float) -> void:
-	if enemy.has_method("set_shred"):
-		enemy.set_shred(amount)
 
 
 func _bat_by_ball(shells: Array) -> void:
@@ -3546,12 +3539,6 @@ func discover(id: String, at: Vector3) -> void:
 	_discover(id, at)
 
 
-func discover_once(id: String, at: Vector3) -> void:
-	var codex = _codex()
-	if codex != null and not codex.has(id):
-		_discover(id, at)
-
-
 func discover_when_known(id: String, after: String, at: Vector3) -> bool:
 	var codex = _codex()
 	if codex == null or not codex.known(after):
@@ -3813,8 +3800,8 @@ func _step_active_buffer(intent, delta: float) -> void:
 		if ready_this_tick:
 			_active_buffer = 0.0
 			return
-		if wait_s <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_active_buffer = BallTuning.ACTION_BUFFER_S
+		if wait_s <= FeelTuning.live().action_buffer_s + 0.0001:
+			_active_buffer = FeelTuning.live().action_buffer_s
 			intent.active_pressed = false
 		return
 	if had_buffer and ready_this_tick:
@@ -3851,8 +3838,8 @@ func _step_special(intent, delta: float) -> void:
 					_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 				else:
 					var tap_wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-					if tap_wait > 0.0 and tap_wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_special_buffer = BallTuning.ACTION_BUFFER_S
+					if tap_wait > 0.0 and tap_wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_special_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 			elif had_buffer and abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED:
@@ -3868,8 +3855,8 @@ func _step_special(intent, delta: float) -> void:
 		return
 	if not gauge.charging and intent.special_pressed and not abilities.ready(AbilityState.SPECIAL):
 		var wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-		if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_special_buffer = BallTuning.ACTION_BUFFER_S
+		if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+			_special_buffer = FeelTuning.live().action_buffer_s
 		else:
 			_refuse_cast(AbilityState.SPECIAL, "cooling")
 	if not gauge.charging and (intent.special_pressed or had_buffer or auto) and abilities.ready(AbilityState.SPECIAL) \
@@ -4237,8 +4224,8 @@ func cannon_hazard_sets() -> int:
 	return _cannon.size()
 
 
-func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float) -> void:
-	_commit_cannon(family, target, centre, radius, damage, "special")
+func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, overrides := {}) -> void:
+	_commit_cannon(family, target, centre, radius, damage, "special", false, overrides)
 
 
 func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, source: String,
@@ -4324,6 +4311,9 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		var forced = entry["options"].get("forced")
 		if forced != null and is_instance_valid(forced) and not candidates.has(forced):
 			candidates.append(forced)
+	var row := cannon_turns.row_factor(entry["struck"].size() + candidates.filter(func(enemy):
+		return not DamageDoor.dead(enemy) and not entry["struck"].has(enemy.get_instance_id()) and h.contains(enemy.global_position)).size()) \
+		if entry["options"].get("shot", false) else 1.0
 	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
@@ -4343,9 +4333,11 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		else:
 			var chip := Weapons.CANNON_AIR_RAIL_CHIP if bool(options.get("overpenetrate", false)) \
 				else (Weapons.PIERCE_CHIP if bool(options.get("pierce_chip", false)) else CHIP)
-			_hit(enemy, "cannon", float(entry["damage"]) * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
+			_hit(enemy, "cannon", float(entry["damage"]) * row * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
 		if not entry.get("recital_checked", false):
 			entry["recital_checked"] = true
+			if options.get("recoil", false):
+				cannon_turns.recoil_hit()
 			if entry["source"] != "item_proc":
 				_cannon_recital(entry["family"], enemy.global_position)
 			if options.has("discovery"):
@@ -4396,11 +4388,12 @@ func lane_load() -> float:
 
 # What a turn makes of a lane: damage, width and reach as factors. The painted lane uses the same ones.
 func _lane_turn() -> Vector3:
+	var turn := cannon_turns.shot_factor()
 	if _knob("lane_load"):
 		var full := lane_load()
-		return Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
+		return turn * Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
 			lerpf(Weapons.LOAD_REACH.x, Weapons.LOAD_REACH.y, full))
-	return Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
+	return turn * Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
 
 
 func _cannon_lane_plan(reach_base: float, width_mult: float, allow_walk := true) -> Dictionary:
@@ -4513,7 +4506,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 	var aim: Dictionary = plan["aim"]
 	var point: Vector3 = plan["point"]
 	var ball: Vector3 = plan["ball"]
-	var overrides := {"ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate}
+	var overrides := {"warn": Weapons.LANE_SHOT_WARN, "ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate, "shot": source == "weapon"}
 	if shot_kind == WeaponDriver.SHOT_RAIL:
 		overrides["color"] = Palette.SAND
 	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
@@ -4547,6 +4540,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		elif lane_load() >= 1.0 and _knob("lane_load"):
 			ctx.player.keep_chain()
 		_lane_rolled = 0.0
+		cannon_turns.shot(plan, damage)
 	var muzzle: Vector3 = ball + h.heading * MUZZLE
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
@@ -4566,7 +4560,8 @@ func _on_cannon_dashed(dir: Vector3) -> void:
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else _flat_aim()
 	var centre := _ground_under(ctx.player.ball_position())
-	_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE, "special")
+	if not cannon_turns.kicked(flat, centre, MindAttacks.LANE_HALF):
+		_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE * cannon_turns.recoil_factor(), "special", false, cannon_turns.recoil_marks())
 	if cannon_piton_staked():
 		ctx.player.set_velocity_now(Vector3.ZERO, "piton_stake")
 		_cannon_piton["recoil_cancelled"] = true
@@ -4963,8 +4958,8 @@ func _step_line(intent, delta: float) -> void:
 				else:
 					var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 					var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-					if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_line_buffer = BallTuning.ACTION_BUFFER_S
+					if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_line_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_line_cast_ok()
 			elif had_buffer and _line_load.is_empty() and abilities.ready(AbilityState.LINE):
@@ -4989,8 +4984,8 @@ func _step_line(intent, delta: float) -> void:
 		else:
 			var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 			var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-			if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-				_line_buffer = BallTuning.ACTION_BUFFER_S
+			if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+				_line_buffer = FeelTuning.live().action_buffer_s
 			else:
 				_line_cast_ok()
 			return
@@ -5199,25 +5194,8 @@ func _on_card_struck(enemy: Node3D, kind: String, force: float) -> void:
 	tally.on_card_struck(enemy, kind, force)
 
 
-func _book_ink(at: Vector3) -> void:
-	tally.book_ink(at)
-
-
-func _ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, source: String) -> float:
-	return tally.ledger_hit(enemy, damage, from, knock, source)
-
-
-func tally_target(id: String, ball: Vector3, aim: Dictionary) -> Dictionary:
-	return tally.target(id, ball, aim) if tally != null else {}
-
-
 func tally_tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	return tally.tech(id, beat, ball, aim, heft) if tally != null else 0
-
-
-func tally_peak(id: String, at: Vector3) -> void:
-	if tally != null:
-		tally.peak(id, at)
 
 
 func tally_landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
@@ -6193,12 +6171,21 @@ func open_way() -> Vector3:
 	return out
 
 
-# How far the ball could roll along a heading before rock stops it.
+# How many metres along a line have ground under them, INF where no drop comes.
+func _ball_has_ground(line: Array[Vector3]) -> float:
+	return NearMiss.WayOut.ground_ahead(line, ctx.player.active_body(), func(body: Object) -> bool:
+		return body.has_meta("destructible_id"))
+
+
+# How far the ball could roll along a heading before rock stops it. Ground that ends at a drop counts for less, by as much
+# as the drop is nearer than a boost carries.
 func _room_along(yaw: float) -> float:
 	var from: Vector3 = ctx.player.shown_position() + Vector3.UP * 0.4
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * LandingBook.EXIT_REACH, 1)
 	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(query)
-	return LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+	var room: float = LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+	var line: Array[Vector3] = [from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * NearMiss.WayOut.ROLL_ON_M]
+	return minf(room, LandingBook.EXIT_REACH * _ball_has_ground(line) / NearMiss.WayOut.ROLL_ON_M)
 
 
 # A launch off a mount shoves clear everything near it and breaks what they were
@@ -8596,7 +8583,7 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 		var chain := Dunk.dunk_chain_bonus(hits)
 		var extra_refund := float(chain.get("refund_share", 0.0))
 		if extra_refund > 0.0:
-			_refund_boost_cooldown(extra_refund, false)
+			_refund_boost_cooldown(extra_refund)
 		var extra_heat := float(chain.get("heat_gain", 0.0))
 		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
 			redline.add_heat(extra_heat)
@@ -8856,8 +8843,6 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
 	if ctx.player != null:
 		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.AMBER)
-	if ctx.events != null and ctx.events.has_signal("cooldown_refunded"):
-		ctx.events.emit_signal("cooldown_refunded")
 	var audio = _h1_audio()
 	if audio != null:
 		audio.play_at("baited_kill_refund", enemy_pos, -2.0, 1.15, "SFX", "crit_ping")

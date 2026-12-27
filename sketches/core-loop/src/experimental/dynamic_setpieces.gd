@@ -11,7 +11,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 signal env_tag_emitted(payload: Dictionary)
 signal cover_relocated(from_slot: String, to_slot: String, world_pos: Vector3)
-signal slag_berms_changed(active_count: int)
 signal prop_interaction_triggered(prop_id: String, interaction: String, world_origin: Vector3)
 
 
@@ -1188,7 +1187,6 @@ func _spawn_slag_berms(tier: int, facts: Array[Dictionary]) -> void:
 			"tier": tier,
 			"position": _to_world_point(pos),
 		})
-	slag_berms_changed.emit(SLAG_BERM_COUNT)
 
 
 func _clear_slag_berms() -> void:
@@ -1209,7 +1207,6 @@ func _clear_slag_berms() -> void:
 				body.get_parent().remove_child(body)
 			body.queue_free()
 	berms.clear()
-	slag_berms_changed.emit(0)
 
 
 func _shatter_slag_berm(berm: Dictionary, by: String, facts: Array[Dictionary]) -> void:
@@ -1227,11 +1224,6 @@ func _shatter_slag_berm(berm: Dictionary, by: String, facts: Array[Dictionary]) 
 	if mi != null and is_instance_valid(mi):
 		mi.visible = false
 	_furnace["berms_shattered"] = int(_furnace["berms_shattered"]) + 1
-	var intact_left := 0
-	for b in _furnace["berms"]:
-		if bool(b["intact"]):
-			intact_left += 1
-	slag_berms_changed.emit(intact_left)
 	facts.append({
 		"kind": "slag_berm_shattered",
 		"berm_id": berm["id"],

@@ -16,6 +16,7 @@ const Chain := preload("res://src/combat/chain.gd")
 
 # The case is the money counter's, with a window for one large figure: the middle of its picture is cut short.
 const WORD := Kit.PRINT_DARK
+const ENAMEL := Color("e8dcc0")
 const SIZE := Vector2(116.0, 58.0)
 const ENDS := Vector2(124.0, 24.0)
 # Where slot and eye lie in that picture, in its own pixels.
@@ -149,7 +150,7 @@ func _draw_front(on: CanvasItem) -> void:
 func _draw_figures(on: CanvasItem) -> void:
 	var room := _window.size
 	var light := _light()
-	on.draw_rect(Rect2(Vector2.ZERO, room), Kit.ENAMEL_CREAM * light)
+	on.draw_rect(Rect2(Vector2.ZERO, room), ENAMEL * light)
 	var font := UiFonts.bold()
 	var base := room.y * 0.5 + (font.get_ascent(FIGURE) - font.get_descent(FIGURE)) * 0.5
 	var at := maxf(0.0, _turn.at)

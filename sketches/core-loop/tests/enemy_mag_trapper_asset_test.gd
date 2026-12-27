@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 
 # C12's original 1,200 triangle / four-draw limit gains two draws when WG splits
 # the top disc's paint and core surfaces. Triangle and opacity bounds stay fixed.
@@ -11,6 +12,9 @@ const CEILING_T := 5200  # polished 2026-10-18 (tools/blender/POLISH.md); was 12
 const CEILING_D := 6 # Independent top disc adds two surfaces; geometry stays unchanged.
 # The live assembly adds MagTopLink, the mast from the stack to the lifted disc (PC): one more draw than the asset.
 const LIVE_CEILING_D := 7
+# The cart a player meets is one skinned mesh of 7350 triangles; the limits above are for the old dressing.
+const CART_CEILING_T := 7400
+const CART_CEILING_D := 2
 const CORE_EMISSION := 0.6
 const BASE_CONSTS := {
 	"PIT_RADIUS": 4.5, "PIT_REACH": 1.4, "LEAD": 0.7, "HP": 50.0,
@@ -95,12 +99,28 @@ func _run() -> void:
 		return
 
 	game.ctx.calm = true
-	var trapper: Node3D = game.ctx.spawner.spawn_enemy("mag_trapper", Vector3(0, 30, 0))
-	await process_frame
-	_check(trapper != null, "a mag trapper spawns")
-	if trapper == null:
-		quit(1)
-		return
+	# The cart is what a player meets. The old dressing still stands behind the "machines off" switch.
+	for on in [true, false]:
+		MachineBody.enabled = on
+		var trapper: Node3D = game.ctx.spawner.spawn_enemy("mag_trapper", Vector3(0, 30, 0))
+		await process_frame
+		_check(trapper != null, "a mag trapper spawns")
+		if trapper == null:
+			quit(1)
+			return
+		_check((trapper.machine != null) == on, "machines %s: it stands in %s" % ["on" if on else "off", "the cart" if on else "the old dressing"])
+		_check_contract(trapper)
+		if on:
+			_check_cart(trapper)
+		else:
+			_check_dressing(trapper)
+		trapper.free()
+	MachineBody.enabled = true
+	print("enemy_mag_trapper_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
+	quit(0 if failures == 0 else 1)
+
+
+func _check_contract(trapper: Node3D) -> void:
 	trapper.set_physics_process(false)
 	var shapes := trapper.find_children("*", "CollisionShape3D", true, false)
 	_check(shapes.size() == 1, "one collision shape on the trapper (%d)" % shapes.size())
@@ -123,6 +143,30 @@ func _run() -> void:
 			print("  %s is %s, base %s" % [key, trapper.get(key), BASE_LIVE[key]])
 	_check(same, "warn 1.1 / live 3.0 / rest 3.5, range 26, weight, scrap, radius and half-height equal base")
 
+
+func _check_cart(trapper: Node3D) -> void:
+	var live := _measure(trapper)
+	print("cart: %d T, %d D, %d meshes" % [live["tris"], live["draws"], live["meshes"]])
+	_check(live["meshes"] == 1 and live["tris"] > 0, "the cart is one mesh (%d)" % live["meshes"])
+	_check(live["tris"] <= CART_CEILING_T and live["draws"] <= CART_CEILING_D,
+		"cart %d T / %d D within %d / %d" % [live["tris"], live["draws"], CART_CEILING_T, CART_CEILING_D])
+	_check(not live["alpha"], "the cart has no alpha")
+	var bones: Skeleton3D = trapper.machine.skeleton
+	var body := bones.find_bone("MagTrapperBody")
+	var stack := bones.find_bone("MagStack")
+	var top := bones.find_bone("MagTopDisc")
+	_check(body >= 0 and stack >= 0 and top >= 0, "cart, stack and top disc have bones of their own")
+	if body < 0 or stack < 0 or top < 0:
+		return
+	_check(bones.get_bone_parent(top) == stack and bones.get_bone_parent(stack) == body, "the top disc hangs on the stack, the stack on the cart")
+	_check(trapper.machine.shows_load() and is_equal_approx(bones.get_bone_pose_scale(top).x, 1.0), "the cart stands with its top disc")
+	trapper.machine.show_load(0.0)
+	_check(bones.get_bone_pose_scale(top).x < 0.01 and is_equal_approx(bones.get_bone_pose_scale(stack).x, 1.0), "only the thrown top disc hides")
+	trapper.machine.show_load(1.0)
+	_check(trapper.machine.shows_load() and is_equal_approx(bones.get_bone_pose_scale(top).x, 1.0), "the cart shows a disc again when it has one")
+
+
+func _check_dressing(trapper: Node3D) -> void:
 	var live := _measure(trapper)
 	print("live assembly: %d T, %d D, %d meshes" % [live["tris"], live["draws"], live["meshes"]])
 	_check(trapper.find_child("MagTrapperBody", true, false) != null, "the live trapper carries its MagTrapperBody dressing")
@@ -181,5 +225,3 @@ func _run() -> void:
 		trapper.phase = 0
 		trapper._pose()
 		_check(top.visible, "stack is whole again at rest")
-	print("enemy_mag_trapper_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)

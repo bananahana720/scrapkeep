@@ -31,6 +31,7 @@ static func note(motif: String, links: int) -> int:
 	if links < FIRST or cells.is_empty():
 		return -1
 	var i := links - FIRST
+	@warning_ignore("integer_division")
 	var midi := int(cells[i % cells.size()][1]) + _lift(cells) + 12 * (i / cells.size())
 	while midi > CEILING:
 		midi -= 12

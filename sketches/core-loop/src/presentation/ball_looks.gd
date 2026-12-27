@@ -2,6 +2,7 @@ extends RefCounted
 
 const Motion := preload("res://src/presentation/pilot_motion.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 
 const TODAY := "today"
 const LOOKS := {
@@ -21,6 +22,8 @@ const WINDOW_INK := 0.03
 const WINDOW_FRINGE := 0.085
 const ROLL_WINDOW := 0.66
 const ROLL_FRINGE := 0.06
+const FITTINGS_WINDOW := 0.58
+const FITTINGS_SINK := 0.38
 
 const CUTAWAY_SHADER_RES := preload("res://assets/shaders/actor_ball_cutaway.gdshader")
 const CUTAWAY_BANDS_SHADER_RES := preload("res://assets/shaders/actor_ball_cutaway_bands.gdshader")
@@ -213,11 +216,13 @@ static func _cut(core: Node) -> void:
 		var centre := _centre_in(view, core)
 		for i in view.mesh.get_surface_count():
 			var was: Material = view.get_active_material(i)
-			var key := [was, enamel, centre]
+			var key := [was, enamel, centre, view.name == ShellRelief.NODE]
 			if not cuts.has(key):
 				var cut := _windowed(was)
 				cut.set_shader_parameter("inside", cut.get_shader_parameter("vertex_tint"))
 				cut.set_shader_parameter("centre_local", centre)
+				if view.name == ShellRelief.NODE:
+					_clear_lip(cut)
 				if enamel != null:
 					cut.set_shader_parameter("enamel", enamel)
 					cut.set_shader_parameter("enamel_take", 1.0)
@@ -255,6 +260,15 @@ static func _draw_dents(core: Node) -> void:
 				mat.set_shader_parameter("dents", dents)
 				mat.set_shader_parameter("dent_ways", ways)
 				mat.set_shader_parameter("dent_count", rows.size())
+
+
+# An earned shell's fittings have no lining, and are gone before the bright lip of the window.
+static func _clear_lip(cut: ShaderMaterial) -> void:
+	cut.set_shader_parameter("inside", false)
+	cut.set_shader_parameter("window", FITTINGS_WINDOW)
+	cut.set_shader_parameter("sink_from", FITTINGS_SINK)
+	cut.set_shader_parameter("ink_width", 0.0)
+	cut.set_shader_parameter("fringe", 0.0001)
 
 
 static func _roll_panel(cut: ShaderMaterial, enamel: Vector3) -> Color:

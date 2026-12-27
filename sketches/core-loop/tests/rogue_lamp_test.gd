@@ -81,7 +81,7 @@ func _warns(rogue, kind: String, which: int, hz: int) -> void:
 		if not rogue.state in [Rogue.State.WIND, Rogue.State.STRIKE]:
 			break
 		if T.plant_active("--plant-red-core"):
-			(rogue.find_child(String(Rogue.MODELS[kind].prefix) + "Core", true, false) as MeshInstance3D).material_override = Palette.solid(Palette.HAZARD, 1.0)
+			(rogue.find_child(String(Rogue.MODELS[kind].prefix) + "Core", true, false) as MeshInstance3D).material_override = Palette.solid(Palette.HAZARD, 1.0)  # gone-name-ok
 		if ticks * step > LAMP_WITHIN_S and _glass(rogue) < 1.0:
 			dark += 1
 		# In the frames of the strike itself the whole machine flashes, as they all do.

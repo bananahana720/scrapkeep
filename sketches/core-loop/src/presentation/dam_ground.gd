@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -43,6 +44,8 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
+			PaintAhead.on(_glass[-1], _on)
+			PaintAhead.on(_glass[-1], _off)
 	_pool.mesh = GateWater.yard(YARD, func(at: Vector3) -> Vector3: return _drape(w, at, 0.18))
 	_pool.material_override = GateWater.yard_material()
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -54,9 +57,9 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 	return at
 
 
-func pose(w, driver, base: Vector3) -> void:
+func pose(w, driver, base: Vector3, dt: float) -> void:
 	var count = driver.count
-	pour.step(count.time, GateWater.runs(count), count.phase, get_physics_process_delta_time())
+	pour.step(count.time, GateWater.runs(count), count.phase, dt)
 	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()
@@ -102,6 +105,7 @@ func _warn_steam(w, vent) -> void:
 	if _steam == null or _steam.center.x != vent.centre.x or _steam.center.z != vent.centre.z:
 		_drop(_steam)
 		_steam = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, vent.centre, Vent.RADIUS, Vent.HEIGHT)
+		_steam.struck_by = "warden"
 	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
 
 
@@ -117,6 +121,7 @@ func _warn_splash(w, count, base: Vector3) -> void:
 	if _splash == null or _splash.center.x != from.x or _splash.center.z != from.z:
 		_drop(_splash)
 		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, SPLASH_M, SPLASH_WIDTH, Vent.HEIGHT)
+		_splash.struck_by = "warden"
 	_splash.set_progress(count.time / Count.COUNT)
 
 

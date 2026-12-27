@@ -71,7 +71,7 @@ const ROWS := {
 	},
 	"park_crown": {
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
-		"jobs": [CAMP, {}], "before_warden": Vector2(0.0, 342.0),
+		"jobs": [HAULER, CAMP], "before_warden": Vector2(0.0, 342.0),
 		"lock": {"id": "summit_crew", "within_m": 210.0, "sentry": {"kind": "kite_drone", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "kite_drone", "kite_drone"], ["line_cutter", "line_cutter", "gap_net"], ["gap_net", "kite_drone", "kite_drone", "line_cutter"], ["anchor_crew", "line_cutter", "kite_drone"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"], ["ballast_heavy", "kite_drone", "kite_drone", "gap_net"], ["line_cutter", "line_cutter", "kite_drone", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},

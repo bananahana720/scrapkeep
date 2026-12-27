@@ -71,7 +71,7 @@ constexpr float WINCH_HOVER           = 5.5f;
 constexpr float WINCH_CLIMB           = 4.0f;
 constexpr float NEAR_MAX_SLOPE        = 1.7320508f;
 constexpr float PI_F                  = 3.14159265358979323846f;
-constexpr float TAU_F                 = 6.28318530717958647692f;
+constexpr double TAU_D                = 6.28318530717958647692;
 
 // Event codes returned to GDScript as [index_or_bid, code] pairs
 constexpr int32_t EVT_NEAR_NATIVE_DUE    = 1;
@@ -212,9 +212,15 @@ static inline float lerpf_c(float a, float b, float t) {
 	return a + (b - a) * t;
 }
 
-static inline float angle_diff_c(float from, float to) {
-	float d = std::fmod(to - from, TAU_F);
-	return std::fmod(2.0f * d, TAU_F) - d;
+// GDScript does trigonometry in float64 and narrows on store. The float32 libm calls
+// round differently from one glibc version to the next, so they cannot match it.
+static inline double yaw_towards(float x, float z) {
+	return std::atan2(static_cast<double>(x), static_cast<double>(z));
+}
+
+static inline double angle_diff_c(double from, double to) {
+	double d = std::fmod(to - from, TAU_D);
+	return std::fmod(2.0 * d, TAU_D) - d;
 }
 
 static inline float fade_hit_light(float fl, float dur, float mix, float peak) {
@@ -357,9 +363,12 @@ struct HordeStepperNative {
 		double fx = gx - static_cast<double>(gi);
 		double fz = gz - static_cast<double>(gj);
 		double offset = 0.0;
+		bool turned = false;
 		if (hf_has_holes) {
 			const int32_t cell = gj * hf_cells + gi;
 			if (hf_holes[cell] == 1) return hf_under[cell];
+			// Split from north-west to south-east (ground_squares.gd).
+			turned = hf_holes[cell] == 4;
 			if (hf_holes[cell] == 2) {
 				// Lowered roof. At the seam the higher retained floor wins.
 				offset = hf_under[cell];
@@ -368,7 +377,7 @@ struct HordeStepperNative {
 				for (int j = top; j <= gj; ++j) {
 					for (int i = left; i <= gi; ++i) {
 						const int k = j * hf_cells + i;
-						if (hf_holes[k] == 0) offset = 0.0;
+						if (hf_holes[k] == 0 || hf_holes[k] == 4) offset = 0.0;
 						if (hf_holes[k] == 2) offset = std::max(offset, double(hf_under[k]));
 					}
 				}
@@ -379,6 +388,10 @@ struct HordeStepperNative {
 		double b = static_cast<double>(hf_heights[base + 1]);
 		double c = static_cast<double>(hf_heights[base + hf_side]);
 		double d = static_cast<double>(hf_heights[base + hf_side + 1]);
+		// The same lines as ground_squares.gd height().
+		if (turned) {
+			return (fx >= fz ? a + (b - a) * fx + (d - b) * fz : a + (d - c) * fx + (c - a) * fz) + offset;
+		}
 		if (fx + fz <= 1.0) {
 			return a + (b - a) * fx + (c - a) * fz + offset;
 		}
@@ -914,23 +927,23 @@ struct HordeStepperNative {
 							if ((f & FLAG_FLAT_PARENT) != 0 && steer_mesh_id[i] != 0) {
 								GDExtensionObjectPtr mesh = g_api.object_from_id(steer_mesh_id[i]);
 								if (mesh) {
-									float next_yaw = std::atan2(-dx, -dz);
+									double next_yaw = yaw_towards(-dx, -dz);
 									GDVector3 rot{0, 0, 0};
 									if (std::isinf(cur_yaw)) {
 										g_api.ptrcall(g_api.mb_get_rotation, mesh, nullptr, &rot);
 										cur_yaw = rot.y;
 									}
-									if (std::fabs(angle_diff_c(cur_yaw, next_yaw)) > 0.025f) {
-										yaw[i] = next_yaw;
-										rot.y = next_yaw;
+									if (std::fabs(angle_diff_c(cur_yaw, next_yaw)) > 0.025) {
+										yaw[i] = static_cast<float>(next_yaw);
+										rot.y = yaw[i];
 										const void *a_rot[1] = { &rot };
 										g_api.ptrcall(g_api.mb_set_rotation, mesh, a_rot, nullptr);
 										if (bid >= 0 && pslot >= 0 && bid < n_batches) {
 											float *ptr = get_batch_ptr(bid);
 											int64_t o = static_cast<int64_t>(pslot) * b_strides[bid];
 											if (ptr && o + 11 < local_lens[bid]) {
-												float cy = std::cos(next_yaw);
-												float sy = std::sin(next_yaw);
+												float cy = static_cast<float>(std::cos(next_yaw));
+												float sy = static_cast<float>(std::sin(next_yaw));
 												ptr[o]     = cy;  ptr[o + 1] = 0.0f; ptr[o + 2]  = sy;
 												ptr[o + 4] = 0.0f; ptr[o + 5] = 1.0f; ptr[o + 6]  = 0.0f;
 												ptr[o + 8] = -sy; ptr[o + 9] = 0.0f; ptr[o + 10] = cy;
@@ -1062,7 +1075,7 @@ struct HordeStepperNative {
 				write_node_pos(obj, (f & FLAG_FLAT_PARENT) != 0, nx, py, nz);
 
 				if (is_sw && (f & FLAG_PROXIED) == 0 && (dx * dx + dz * dz) > 0.25f) {
-					GDVector3 rot{0.0f, std::atan2(dx, dz), 0.0f};
+					GDVector3 rot{0.0f, static_cast<float>(yaw_towards(dx, dz)), 0.0f};
 					const void *a_rot[1] = { &rot };
 					g_api.ptrcall(g_api.mb_set_rotation, obj, a_rot, nullptr);
 				}
@@ -1145,6 +1158,21 @@ static void call_set_heightfield(void *, GDExtensionClassInstancePtr p_inst,
 	g_api.dtor_pfa(&h);
 	g_api.dtor_pba(&holes);
 	g_api.dtor_pfa(&under);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// height_at(x, z): the ground as the steps see it. A library without it does not know the turned squares yet, and
+// horde_soa.gd does not use it.
+static void call_height_at(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 2) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	double x = 0.0, z = 0.0;
+	g_api.from_var_float(&x, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_float(&z, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	double height = self->has_hf ? self->sample_height(static_cast<float>(x), static_cast<float>(z)) : 0.0;
+	g_api.to_var_float(r_ret, &height);
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
@@ -1536,6 +1564,11 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("height_at", call_height_at, {
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+	}, GDEXTENSION_VARIANT_TYPE_FLOAT);
 
 	reg_method("sync_slot", call_sync_slot, {
 		GDEXTENSION_VARIANT_TYPE_INT,

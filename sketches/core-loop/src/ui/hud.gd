@@ -679,7 +679,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_drop_owed)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _drop_owed())
 	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
-	game.events.part_gained.connect(func(part_id: String, source: String):
+	SignalWire.listen_part_shown(game.events, func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)
@@ -882,13 +882,20 @@ func moving_messages() -> Array[String]:
 
 # The marks there is room for beside them.
 func _make_room(marks: Array[Dictionary], delta: float) -> Array[Dictionary]:
+	var fight: bool = edge_markers.fighting()
+	var named := boss_bar_up() or rogue_bar_up()
 	var kind := func(mark: Dictionary) -> String:
-		return "" if edge_markers.fighting() else MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+		if fight:
+			# Warnings stay, and where to hit or roll. A job's mark is neither, nor the head of a machine whose bar is up.
+			if mark.get("job", false):
+				return MessageRoom.SIDE
+			return MessageRoom.ROGUE if named and mark.get("head", EdgeMarkers.BLOW) != EdgeMarkers.BLOW else ""
+		return MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
 	var asking := marks.map(kind).filter(func(who): return who != "")
 	var fixed := moving_messages().size() + marks.size() - asking.size()
 	if chain_counter.showing():
 		asking.append(MessageRoom.CHAIN)
-	_room.step(delta, fixed, asking)
+	_room.step(delta, fixed, asking, MessageRoom.FIGHT_ORDER if fight else MessageRoom.ORDER)
 	chain_counter.gives_way = not _room.shows(MessageRoom.CHAIN)
 	return marks.filter(func(mark): return _room.shows(kind.call(mark)))
 
@@ -920,12 +927,9 @@ func _moss_speaking() -> bool:
 	return shop != null and shop.bubble.greeting()
 
 
-# A new place is still showing its name, still owes the stamp for the one before it, or the first driving
-# lesson has not had its time yet. The stamp goes first: a talk has no end for a ball that does not move.
+# A new place is still showing its name, or the first driving lesson has not had its time yet.
 func arriving() -> bool:
-	var presentation = game.get("presentation")
-	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads()) \
-		or (presentation != null and presentation.clear_pending())
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
 
 
 func _hold_crew() -> bool:
@@ -1391,6 +1395,15 @@ func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
+func rogue_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+# A rogue met on the way has its bar on the screen, or its head at the edge. It is no goal, so the goal line stays by it.
+func rogue_asks() -> bool:
+	return rogue_bar_up() or (not edge_markers.fighting() and edge_markers.shown().any(func(mark): return mark.has("head")))
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -1770,7 +1783,8 @@ func _on_turned(voice: String) -> void:
 
 
 func _title_for(stage: int) -> void:
-	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"]:
+	# The rooms are drawn on entry, so the card can say more now than it did at launch.
+	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"] and launch_card.line == _stage_line(stage):
 		launch_card.extend()
 	else:
 		_card_for_stage(stage)
@@ -1839,7 +1853,7 @@ func _order_may_show(reading: Dictionary) -> bool:
 	if not _first_words_rule():
 		return true
 	var done: bool = reading.get("done", "") != ""
-	var words := "" if done else String(reading["words"])
+	var words := "" if done else _order_name(reading)
 	var first: bool = first_words.goal_left() and words != ""
 	var free := not first or _goal_may_come()
 	var may: bool = first_words.order(words if free else "", int(reading["step"])) and free
@@ -1850,6 +1864,11 @@ func _order_may_show(reading: Dictionary) -> bool:
 		_goal_up = false
 		_busy.done(GOAL_KEY)
 	return may or done
+
+
+# A job's line counts while the ball is at it. Each new number in it is the same order, and the line stands.
+static func _order_name(reading: Dictionary) -> String:
+	return String(reading["job"]) if reading.get("job", "") != "" and reading["words"] != "" else String(reading["words"])
 
 
 # Whether a line that is no danger call may begin now, as far as a park's first words go.
@@ -1876,8 +1895,7 @@ func _goal_may_come() -> bool:
 
 # The foreman's note for a stage, by itself.
 func show_stage_note(stage: int) -> void:
-	launch_card.show_line(EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
-		ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage)))
+	launch_card.show_line(EventKinds.color("stage_entered"), _stage_line(stage))
 	if not StageModifier.for_stage(game.run, game.ctx.terrain, stage).is_empty():
 		StageModifier.announce(game.player.shown_position())
 
@@ -1892,11 +1910,13 @@ func _card_for_stage(stage: int) -> void:
 	if not _quiet_start(stage).is_empty():
 		return
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
-	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
-		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
-			ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage)))
+	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"), _stage_line(stage))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
+
+
+func _stage_line(stage: int) -> String:
+	return StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile, ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage))
 
 
 func _label(font_size: int) -> Label:
@@ -2257,11 +2277,13 @@ func objective_reading() -> Dictionary:
 	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
+	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
+	var fighting: bool = _engaged and not flow.woke_early()
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
 		"asleep": game.world != null and game.world.warden_asleep(),
-		"engaged": _engaged,
+		"engaged": fighting,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
@@ -2298,12 +2320,15 @@ func objective_reading() -> Dictionary:
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
-	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
+	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
+	var job_key := ""
 	if id in ["park_first", "find_activity"]:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
-		var said: String = site.view.status() if at_it and site.view != null else ""
+		job_key = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
+		# A relay keeps what it has while the ball is away, and its line goes on saying so.
+		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
@@ -2318,8 +2343,8 @@ func objective_reading() -> Dictionary:
 				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
-		"progress": gate.yard_fraction() if id == "break_yard_crew" \
+	return {"id": id, "icon": icon, "words": "" if shown else words, "job": job_key, "color": color,
+		"progress": gate.yard_fraction() if id == "break_yard_crew" and not _engaged \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		# The line for a stuck player is read whole.
@@ -2641,12 +2666,13 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
-		if _goal_up and first_words.keeps(String(reading["words"]), int(reading["step"]), _objective.saying()):
+		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)
+		_objective.stays = rogue_asks()
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER

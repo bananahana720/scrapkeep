@@ -1,3 +1,4 @@
+# PLANT --plant-saved-fall -> [chaser and chaser: nobody drops like a stone when the ball is noticed, 90 Hz]
 extends SceneTree
 
 # A pack at its nest is at work until it notices the ball. Then the news goes
@@ -14,6 +15,9 @@ const FAR := 90.0
 const SAMPLES := 50.0
 # Somebody who only nods is busy too.
 const TOP := Vector3(0.0, 2.0, 0.0)
+# No act and no hop off a barrel is faster.
+const ACT_TOP_MPS := 22.0
+const MEET_MPS := 12.0
 const TICK_RATES := [60, 90, 120]
 const RACE_BALL := Vector2(124.0, 170.0)
 # The barrel act where the canal passes it: how far off the ball starts, and how
@@ -63,11 +67,22 @@ func _run() -> void:
 	await _frames(1.0)
 	ball = game.player.shown_position()
 	# A quick look at one scene alone.
+	if "--only=throws" in OS.get_cmdline_user_args():
+		await _the_ball_is_not_thrown()
+		quit(t.verdict())
+		return
+	if "--only=falls" in OS.get_cmdline_user_args() or T.plant_active("--plant-saved-fall"):
+		await _no_fall_is_saved_up()
+		await _the_ball_is_not_thrown()
+		quit(t.verdict())
+		return
 	if "--only=canal" in OS.get_cmdline_user_args():
 		await _the_canal_crew()
 		quit(t.verdict())
 		return
 	await _at_work()
+	await _no_fall_is_saved_up()
+	await _the_ball_is_not_thrown()
 	await _who_has_no_trade_just_comes()
 	await _they_face_their_work()
 	await _the_tower_comes_down()
@@ -194,12 +209,12 @@ func _start_over() -> void:
 	await _frames(0.1)
 
 
-func _pack(kinds: Array, away := FAR, patience := INF, way := Vector3.RIGHT) -> Array:
+func _pack(kinds: Array, away := FAR, patience := INF, way := Vector3.RIGHT, above := 1.5) -> Array:
 	await _start_over()
 	var out := []
 	for i in kinds.size():
 		var place: Vector3 = ball + way * away + Vector3(way.z, 0.0, way.x) * 4.0 * i
-		out.append(game.combat.spawn_enemy(kinds[i], game.ctx.terrain.drop_point(place.x, place.z, 1.5)))
+		out.append(game.combat.spawn_enemy(kinds[i], game.ctx.terrain.drop_point(place.x, place.z, above)))
 	var scene := CampWork.gather(out, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events, way, patience)
 	await _frames(1.0)
 	return [scene, out]
@@ -227,6 +242,64 @@ func _at_work() -> void:
 		t.check("%s stay above the ground" % label, deep > -0.05, "%.2f m" % deep)
 		t.eq("%s threaten nobody" % label, told, [])
 		t.check("%s are still at it" % label, made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
+
+
+func _above_ground(enemy) -> float:
+	return enemy.global_position.y - enemy.half_height - game.ctx.terrain.height(enemy.global_position.x, enemy.global_position.z)
+
+
+# The scene takes a machine that has not landed yet and holds it up on its barrel or stack. It must not fall there
+# tick after tick and be put back: the ball would touch a body that shoots up a metre, and a machine that is let go would
+# hit the ground at once.
+func _no_fall_is_saved_up() -> void:
+	for hz in TICK_RATES:
+		Engine.physics_ticks_per_second = hz
+		for kinds in [["chaser", "chaser"], ["lobber", "lobber"], ["hooker", "hooker"], ["plated_brute"]]:
+			var pack: Array = (await _pack(kinds, FAR, INF, Vector3.RIGHT, 6.0))[1]
+			var label := "%s: %%s, %d Hz" % [" and ".join(kinds), hz]
+			var up := 0.0
+			var held := 0.0
+			for i in 4 * hz:
+				await physics_frame
+				for enemy in pack:
+					up = maxf(up, _above_ground(enemy))
+					var pushes: Vector3 = PhysicsServer3D.body_get_state(enemy.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+					held = maxf(held, maxf(pushes.length(), enemy.velocity.length()))
+			t.check(label % "at work nobody moves faster than its act", held < ACT_TOP_MPS, "%.1f m/s, up to %.1f m high" % [held, up])
+			pack[0].notice("hit")
+			var dropped := 0.0
+			for i in hz * 2:
+				await physics_frame
+				for enemy in pack:
+					if T.plant_active("--plant-saved-fall") and i == hz / 2:
+						enemy.velocity.y = -156.0
+						enemy.global_position.y += 2.5
+					dropped = maxf(dropped, -enemy.velocity.y)
+			t.check(label % "nobody drops like a stone when the ball is noticed", dropped < ACT_TOP_MPS, "%.1f m/s" % dropped)
+			var hangs: Array = pack.map(func(enemy) -> float: return _above_ground(enemy))
+			t.check(label % "and two seconds later all stand on the ground", hangs.max() < 0.6, "%.1f m" % hangs.max())
+	Engine.physics_ticks_per_second = 90
+
+
+# The ball meets the one on the barrel while it is still up there, from the side and from below.
+func _the_ball_is_not_thrown() -> void:
+	for hz in TICK_RATES:
+		Engine.physics_ticks_per_second = hz
+		for way in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, 1.0, 0.0)]:
+			var pack: Array = (await _pack(["chaser", "chaser"], FAR, INF, Vector3.RIGHT, 6.0))[1]
+			await _frames(4.0)
+			var rider: Node3D = pack[0]
+			var from: Vector3 = rider.global_position - way * (rider.half_height + 1.3)
+			game.player.reset_to(from, way * MEET_MPS)
+			var fastest := 0.0
+			var highest := 0.0
+			for i in hz:
+				await physics_frame
+				fastest = maxf(fastest, game.player.state.velocity.length())
+				highest = maxf(highest, game.player.shown_position().y - from.y)
+			t.check("a ball that meets the one on the barrel is not thrown, way %s, %d Hz" % [way, hz], fastest < MEET_MPS * 1.25 and highest < 4.0,
+				"%.1f m/s, %.1f m up" % [fastest, highest])
+	Engine.physics_ticks_per_second = 90
 
 
 # Its act waits in camp_acts.gd. Until one is in its row, it arrives as before.

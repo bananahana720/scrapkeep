@@ -38,7 +38,7 @@ func _build_tool() -> void:
 	_crew = null
 	_base_color = Palette.BRASS
 	_material.albedo_color = _base_color
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	EnemyModelKit.edge_light(_material)
 	var parts := _parts()
 	var body := MeshInstance3D.new()
@@ -58,16 +58,9 @@ static func _seat() -> Basis:
 	return Basis(Quaternion(Vector3.UP, SEAT_AXIS.normalized()))
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 static func _parts() -> Dictionary:
 	return EnemyModelKit.slot_meshes(ModelVariantPaths.path("res://assets/models/world_one/enemy_bola_thrower.glb"), "bola_thrower", {
-		"accent": _dress_painted(Palette.solid(Palette.HAZARD, 0.6)),
+		"accent": EnemyModelKit.dress_plate(Palette.solid(Palette.HAZARD, 0.6)),
 	})
 
 

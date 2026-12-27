@@ -37,7 +37,7 @@ func _run() -> void:
 	for n in rule_rows:
 		rule_hefts["%d/%d" % [Subjects.SUBJECTS[n]["pilot"], Subjects.SUBJECTS[n]["heft"]]] = true
 	_t.check("every pilot has a chunk-free cge rule row at classes I, III and V", rule_rows.size() == 18 and rule_hefts.size() == 18, "%d rows, %d pilot/class pairs" % [rule_rows.size(), rule_hefts.size()])
-	for n in ["arb_bowl", "arm_crown", "arw_pit", "cv2_camp_bay", "ttl_stage_ball", "ttl_stage_spil9", "gpd_cache", "cache_activity"]:
+	for n in ["arb_bowl", "arm_crown", "arw_pit", "ttl_stage_ball", "ttl_stage_spil9", "gpd_cache", "cache_activity"]:
 		_t.check("re-aimed row %s says why" % n, Subjects.SUBJECTS[n].has("reaim"))
 
 	var black := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
@@ -111,9 +111,9 @@ func _run() -> void:
 	var v := Subjects.resolve("pmb_miniboss_stalk", Subjects.SUBJECTS["pmb_miniboss_stalk"]["cameras"][0], turned)
 	_t.check("a basis row turns the eye with its anchor", (v["eye"] as Vector3).is_equal_approx(Vector3(10 - 17, 3, 0)), str(v["eye"]))
 	_t.check("the target stays on the anchor", (v["target"] as Vector3).is_equal_approx(Vector3(10, 0, 0)))
-	var bay := {"bay": {"point": Vector3(0, 5, 0), "basis": Basis.IDENTITY, "radius": 20.0}}
-	var vb := Subjects.resolve("cv2_camp_bay", Subjects.SUBJECTS["cv2_camp_bay"]["cameras"][0], bay)
-	_t.check("a scale row multiplies by the anchor radius", (vb["eye"] as Vector3).is_equal_approx(Vector3(14, 14, -14)), str(vb["eye"]))
+	var warden := {"warden_bounds": {"point": Vector3(0, 5, 0), "basis": Basis.IDENTITY, "radius": 20.0}}
+	var vb := Subjects.resolve("warden_body_reactor", Subjects.SUBJECTS["warden_body_reactor"]["cameras"][0], warden)
+	_t.check("a scale row multiplies by the anchor radius", (vb["eye"] as Vector3).is_equal_approx(Vector3(0, 17, 40)), str(vb["eye"]))
 
 	# Ball placement: the rule's points depend on eye and target alone, right side first.
 	var c1 := Harness.ball_candidates(Vector3(0, 0, 10), Vector3.ZERO)

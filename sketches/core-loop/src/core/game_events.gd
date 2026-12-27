@@ -18,6 +18,9 @@ signal stage_content_cleared(reason: String)
 signal scrap_collected(amount: int, at: Vector3, total: int)
 signal cogs_collected(amount: int, total: int)
 signal part_gained(part_id: String, source: String)
+# Set while part_gained is told of a part still flying to the ball: what shows or sounds at the ball waits this long
+# (SignalWire.listen_part_shown). The part itself works at once.
+var part_on_its_way_s := 0.0
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 # A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
@@ -37,6 +40,8 @@ signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
 signal milestone_won(event_id: String)
 signal heft_class_changed(heft_class: int, heft: float)
+@warning_ignore("unused_signal")
+signal weight_lifted(heft: float)
 signal heft_class_dropped(heft_class: int, heft: float)
 signal scrap_lost(amount: int, at: Vector3, total: int, cause: String)
 signal core_gained(source: String, at: Vector3, count: int)

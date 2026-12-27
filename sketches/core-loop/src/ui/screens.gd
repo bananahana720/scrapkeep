@@ -11,6 +11,7 @@ const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const LineScroll := preload("res://src/ui/line_scroll.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -27,6 +28,7 @@ const RADIO_PAGE_PATH := "res://src/ui/radio_page.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
+const EndingPrep := preload("res://src/ui/ending_prep.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
@@ -91,6 +93,11 @@ const WON_FOOT := 30.0
 const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
+# The controller buttons game.pad_screen_key() reads on each page. The title's is its first row, set in _action().
+const PAD_ACTIONS := {
+	"dead": {"new": "pad_a", "class": "pad_y", "replay": "pad_x"},
+	"summary": {"supper": "pad_a", "again": "pad_a", "class": "pad_b", "camp": "pad_y"},
+}
 # Keys that move focus. The jukebox and the radio page leave them to their own controls.
 const FOCUS_KEYS := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]
 
@@ -175,6 +182,7 @@ var _ending_title: Label
 var _ending_body: Label
 var _ending_left := 0.0
 var ending_sequence
+var _ending_prep: EndingPrep
 var _guard := 0.0
 var _tween: Tween
 var _stamp_tween: Tween
@@ -310,6 +318,9 @@ func setup(game_ref) -> void:
 	_latch_cue = CreditsHint.new()
 	_latch_cue.visible = false
 	add_child(_latch_cue)
+	_ending_prep = EndingPrep.new()
+	add_child(_ending_prep)
+	_ending_prep.setup(game)
 	game.events.flow_changed.connect(_on_flow_changed)
 	game.events.run_started.connect(func(_class_id):
 		_victory_boss = {}
@@ -516,6 +527,7 @@ func _ensure_camp():
 		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
 		_camp_node.button_for("radio").pressed.connect(_press.bind("key_r"))
 		_content.add_child(_camp_node)
+		_camp_node.customize.game = game
 		_camp_node.customize.back_requested.connect(_sync_walk)
 	return _camp_node
 
@@ -855,7 +867,7 @@ func _on_flow_changed(state: String) -> void:
 func _show_results_pilot() -> void:
 	for def in game.flow.classes:
 		if def.id == game.run.class_id():
-			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won)
+			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won, game.ctx.profile)
 			_veil.add_child(_results_pilot)
 			return
 
@@ -1579,6 +1591,10 @@ func work_orders_open() -> bool:
 	return _page_visible(_work_orders_node)
 
 
+func help_page():
+	return _ensure_help()
+
+
 func work_orders_page():
 	return _work_orders
 
@@ -1628,6 +1644,15 @@ func _ending_sequence_script() -> Script:
 	return script
 
 
+# The one the last fight set out, or a new one. Either way it is the last thing on the page.
+func _open_sequence(script: Script) -> void:
+	ending_sequence = _ending_prep.take_sequence()
+	if ending_sequence == null:
+		ending_sequence = script.new()
+		add_child(ending_sequence)
+	move_child(ending_sequence, -1)
+
+
 # What the supper shows of the run in hand: who ran, and who they got home.
 func supper_company() -> Dictionary:
 	var script := _ending_sequence_script()
@@ -1647,8 +1672,7 @@ func start_ending_sequence(owed := {}) -> void:
 	if game.hud != null:
 		game.hud.hold_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = script.new()
-	add_child(ending_sequence)
+	_open_sequence(script)
 	ending_sequence.finished.connect(_close_ending)
 	ending_sequence.start(game, owed.get("lap", game.flow.lap_stats), false, owed)
 
@@ -1678,8 +1702,7 @@ func start_ending_prelude() -> void:
 	if game.hud != null:
 		game.hud.hold_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = script.new()
-	add_child(ending_sequence)
+	_open_sequence(script)
 	ending_sequence.finished.connect(_close_prelude)
 	ending_sequence.start(game, {}, true)
 
@@ -1813,6 +1836,10 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
 			get_viewport().set_input_as_handled()
 		return
+	if _state == "class_select" and event is InputEventJoypadButton and _backs(event):
+		game.flow.show_title()
+		get_viewport().set_input_as_handled()
+		return
 	if _pad_enters_title(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1908,6 +1935,7 @@ func _action(id: String, key: String, words: String) -> void:
 		_:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
+	button.pad_key = "pad_a" if _state == "title" and primary else String(PAD_ACTIONS.get(_state, {}).get(id, ""))
 	if _state in END_STATES and id in ["new", "again"]:
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
@@ -2093,9 +2121,11 @@ func _run_ledger() -> void:
 	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
 	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var scroll := ScrollContainer.new()
-	scroll.focus_mode = Control.FOCUS_ALL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll := LineScroll.new()
+	var chosen: StyleBoxFlat = plate.duplicate()
+	chosen.border_color = UiTokens.TEXT
+	scroll.focus_entered.connect(func(): _recap.add_theme_stylebox_override("panel", chosen))
+	scroll.focus_exited.connect(func(): _recap.add_theme_stylebox_override("panel", plate))
 	_recap.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
@@ -2169,23 +2199,9 @@ func _run_ledger() -> void:
 	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column))
 
 
-static func whole_lines(column: Control, window: float) -> float:
-	var lines := {}
-	for part: Control in column.get_children():
-		var pieces: Array = part.get_children() if part is HFlowContainer else [part]
-		for piece: Control in pieces:
-			var top: float = piece.position.y + (part.position.y if part is HFlowContainer else 0.0)
-			lines[top] = maxf(lines.get(top, 0.0), top + piece.size.y)
-	var end := 0.0
-	for bottom: float in lines.values():
-		if bottom <= window:
-			end = maxf(end, bottom)
-	return end
-
-
 func _end_on_a_line(scroll, column) -> void:
 	if is_instance_valid(scroll) and is_instance_valid(column):
-		scroll.custom_minimum_size.y = whole_lines(column, LEDGER_WINDOW)
+		scroll.custom_minimum_size.y = LineScroll.whole_lines(column, LEDGER_WINDOW)
 		_fit_comic()
 
 
@@ -2649,7 +2665,7 @@ func wait_for_park(index: int) -> void:
 	_body.hide()
 	_end_dawn_fade()
 	_dawn_backdrop.show()
-	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
+	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}], [{"cap": "pad_b", "say": "B"}, {"say": "back"}])
 
 
 func _deal_card() -> bool:

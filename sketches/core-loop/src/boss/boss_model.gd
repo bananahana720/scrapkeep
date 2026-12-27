@@ -199,7 +199,7 @@ const BLENDS := {
 
 
 # A clip that is cued for a longer window than it was made for plays slower, so its pose holds to the end.
-const PACES := {"charge_warn": 0.875}
+const PACES := {"charge_warn": 1.4 / 2.4}
 
 
 static func pace_for(clip: String) -> float:

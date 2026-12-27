@@ -95,7 +95,6 @@ var run
 var player
 var codex
 var storage_dir := "user://"
-var records_written := 0
 
 var _record := {}
 var _fight_open := false
@@ -498,6 +497,8 @@ func _write(outcome: String) -> void:
 	if run != null and String(run.run_id) != "":
 		line["run_id"] = run.run_id
 	line["outcome"] = outcome
+	if run != null and (run.get_meta("sandbox", false) or run.extra.get("sandbox") == true):
+		line["sandbox"] = true
 	line["flow_share"] = _traversal.flow_share() if _traversal != null else null
 	line["dead_stops"] = _traversal.dead_stops if _traversal != null else 0
 	var stages: Array = []
@@ -536,8 +537,7 @@ func _write(outcome: String) -> void:
 		if codex != null and codex.has_method("settle_run_log"):
 			codex.settle_run_log(outcome, totals)
 	_dirty = false
-	if codex.append_line(storage_dir.path_join(LOG_FILE), JSON.stringify(line)):
-		records_written += 1
+	codex.append_line(storage_dir.path_join(LOG_FILE), JSON.stringify(line))
 
 
 func _bank_gain() -> void:

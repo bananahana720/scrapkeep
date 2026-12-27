@@ -5,12 +5,18 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 
 
 const KEY_H := 26.0
 const PAD := float(UiTokens.GAP_L)
 
+# The keyboard key that presses this button. Pages also press it by this name, whatever the player holds.
 var key := ""
+# The controller button that presses it from anywhere on its page, "" where it has to be chosen first.
+var pad_key := ""
+# A row that is about its key (the controls page) shows that key on every device.
+var about_key := false
 var action := ""
 var waiting := false
 var alert := false
@@ -22,6 +28,7 @@ var _backing: PageShell.PlateBacking
 func _init(action_id := "", key_id := "", words := "") -> void:
 	action = action_id
 	key = key_id
+	pad_key = "pad_b" if key_id == "key_esc" else ""
 	text = words
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -39,6 +46,25 @@ func _init(action_id := "", key_id := "", words := "") -> void:
 # Godot enables _process automatically when defined; keep it off unless waiting.
 func _ready() -> void:
 	set_process(waiting)
+	add_to_group(Glyphs.GROUP)
+	# A is the page's default only while nothing else is chosen.
+	if pad_key == "pad_a":
+		get_viewport().gui_focus_changed.connect(func(_chosen): queue_redraw())
+
+
+func sync_glyphs() -> void:
+	queue_redraw()
+
+
+# The cap to draw: what presses this button now, on the device in hand.
+func shown_key() -> String:
+	if about_key or not Glyphs.is_pad() or not key.begins_with("key_"):
+		return key
+	if has_focus():
+		return "pad_a"
+	if pad_key == "pad_a" and is_inside_tree() and get_viewport().gui_get_focus_owner() != null:
+		return ""
+	return pad_key
 
 
 func set_hand(which: int) -> void:
@@ -181,8 +207,9 @@ func _draw() -> void:
 	if waiting:
 		_draw_dots()
 		return
-	if key != "":
-		Keycap.draw(self, Vector2(key_pad() + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
+	var cap := shown_key()
+	if cap != "":
+		Keycap.draw(self, Vector2(key_pad() + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), cap, tint, KEY_H)
 
 
 func _draw_dots() -> void:

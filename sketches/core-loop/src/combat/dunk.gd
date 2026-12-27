@@ -13,7 +13,6 @@ var charge := {}
 var clock := 0.0
 var stored_count := 0
 var spent_count := 0
-var expired_count := 0
 
 signal stored(record: Dictionary)
 signal spent(record: Dictionary, enemy: Node3D)
@@ -57,7 +56,6 @@ func store(damage: float, flavour: String, pilot: String, color: Color) -> bool:
 		return false
 	if held():
 		expired.emit(charge, "replaced")
-		expired_count += 1
 	charge = {"damage": damage, "flavour": flavour, "pilot": pilot, "color": color, "t": clock,
 		"until": clock + WINDOW}
 	stored_count += 1
@@ -106,7 +104,6 @@ func clear(cause := "reset") -> void:
 	if held():
 		var record := charge
 		charge = {}
-		expired_count += 1
 		expired.emit(record, cause)
 
 

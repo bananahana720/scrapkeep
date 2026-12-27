@@ -1,9 +1,9 @@
 extends "res://tests/support/stay_company_rig.gd"
+# smoke: timeout=600s
 
 # The bet crate stands in the ball's way (src/world/bet_crate.gd, src/world/shoved.gd): the ball never goes through it, it
 # is shoved ahead and aside, its dial rattles, and the ball keeps its speed. No ram places a bet; E still does. The ball
 # can lie on its lid and rolls off again. All of it is gone within 4.5 m of the lens.
-# smoke: timeout=600s
 # PLANT --plant-ghost -> [the ball never goes through it]
 # PLANT --plant-brake -> [the ball keeps its speed]
 # PLANT --plant-bet -> [a ram places no bet]

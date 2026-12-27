@@ -261,6 +261,14 @@ static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := tru
 	return mat
 
 
+# A finer grain of plate than dress_painted, for the small machines. It keeps the material's own texture filter.
+static func dress_plate(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 static func enamel_trim(paint: StandardMaterial3D, tint: Color) -> void:
 	paint.emission_enabled = true
 	paint.emission = tint

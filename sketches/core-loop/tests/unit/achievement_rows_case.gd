@@ -91,6 +91,6 @@ func run(t) -> void:
 	t.check("bad: a short table is refused", short_named, "problems %s" % [short])
 
 	var source := FileAccess.get_file_as_string("res://src/core/achievements.gd")
-	var forbidden := RegEx.create_from_string("\bNode\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)")
+	var forbidden := RegEx.create_from_string("\\bNode\\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)")
 	var hit := forbidden.search(source)
 	t.check("achievements.gd references no node, profile or stat module", hit == null and source != "", "found %s" % [hit.get_string() if hit != null else "empty file"])

@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=90s
 
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
@@ -17,7 +18,6 @@ const T := preload("res://tests/support/t.gd")
 # 4. Heft: a panel weighs PANEL_MASS of scrap in both scrap modes, never 0.2 per part.
 # 5. On the ball: the drawn plates stay inside the hardware envelope at every stack.
 # The table it prints is the sweep's record (stat at 1, 10, 30 and 60 copies).
-# smoke: solo timeout=90s
 
 const MAX_COPIES := 60
 const SLIDER_STATS := ["cruise", "reel_speed", "rope_range"]

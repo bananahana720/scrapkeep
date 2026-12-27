@@ -7,10 +7,12 @@ export function walkEntries(
   { baseDir = directory, skipHidden = false, skipDir = null } = {},
 ) {
   const entries = [];
+  // quirk: one path.join for each folder: for each file it costs more than the reading.
   const walk = (dir, relDir) => {
+    const start = path.join(dir, "x").slice(0, -1);
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (skipHidden && entry.name.startsWith(".")) continue;
-      const full = path.join(dir, entry.name);
+      const full = start + entry.name;
       const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
       const isDir = entry.isDirectory();
       if (isDir && skipDir?.(rel, entry.name)) continue;

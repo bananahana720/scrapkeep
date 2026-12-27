@@ -8,11 +8,13 @@ const Worlds := preload("res://src/core/worlds.gd")
 # Loaded at the last arena's door: they bring the far land, and none of that belongs at the title.
 const ENDING_OWNERS := ["res://src/presentation/crater_scenery.gd", "res://src/presentation/ending_places.gd"]
 const BuildBudget := preload("res://src/core/build_budget.gd")
+const WorkerLine := preload("res://src/core/worker_line.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -22,11 +24,29 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
+const Foreman := preload("res://src/combat/foreman.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const ArrivalGates := preload("res://src/world/arrival_gates.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
+const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
+const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
+const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
+const StopWarning := preload("res://src/presentation/stop_warning.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const VaneRelay := preload("res://src/presentation/active_fx_relay.gd")
+const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
+const SalvageCast := preload("res://src/combat/salvage_cast.gd")
+const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
+const BankFlood := preload("res://src/boss/bank_flood.gd")
+const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
@@ -45,6 +65,8 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
@@ -67,6 +89,7 @@ const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -186,7 +209,7 @@ const BOSS_DRAWS := {
 	"mind": ["vent", "mind_shaders"],
 }
 const WORLD_EFFECTS := {
-	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry]},
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry], "views": [PitHoistLook]},
 	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
@@ -255,7 +278,13 @@ var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
 var _spawn_materials := {}
+var _ahead_stage := 0
+var _line := WorkerLine.new()
+var _ahead_materials := {}
 var _shown_frame := -1
+# Views stand there without being drawn, and are only let go when the driver has made what they asked for.
+var _undrawn := false
+var _waits := false
 var _shown_covered := false
 # Asked for behind the cover of a first start. They stand until the driver is done.
 var _parked: Array[Node3D] = []
@@ -325,6 +354,16 @@ func prepare_first_park() -> void:
 	set_process(true)
 
 
+# A saved run waits behind the title: the machines of its park are made there, and their materials stay until that park
+# is entered. The pilot's own shells wait for the run, which knows the pilot.
+func prepare_park(stage: int) -> void:
+	if _ahead_stage == stage or _pending_stage > 0:
+		return
+	_ahead_stage = stage
+	_preparing = true
+	_queue_stage(stage)
+
+
 func _batch_count() -> int:
 	return _queue.size() + _first_queue.size() + _extra_queue.size() + _shown.size()
 
@@ -335,6 +374,8 @@ func first_batches() -> Vector2i:
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_spawn_materials.clear()
+	if stage != _ahead_stage:
+		_ahead_materials.clear()
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
 	if not AppShell.headless() and not SimClock.ticks:
@@ -449,6 +490,11 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 	if not _scheduled.has("threat_env"):
 		_scheduled["threat_env"] = true
 		_extra_queue.append({"kind": "threat_env"})
+	# An elite wears its crest on its way in, on its head, and off its wreck.
+	for affix: String in EliteAffixes.biome_ids(world):
+		if not _scheduled.has("elite_" + affix):
+			_scheduled["elite_" + affix] = true
+			_extra_queue.append({"kind": "elite", "id": affix, "path": EliteAffixes.crown_path(affix)})
 	if map_id in Natural.FOAM_PARKS and not _scheduled.has("flood"):
 		_scheduled["flood"] = true
 		_extra_queue.append({"kind": "flood"})
@@ -469,6 +515,8 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 		var materials := _world_materials(world)
 		if not materials.is_empty():
 			_extra_queue.append({"kind": "wave_mats", "mats": materials})
+		for source: GDScript in WORLD_EFFECTS.get(world, {}).get("views", []):
+			_extra_queue.append({"kind": "views", "of": source})
 	if not _scheduled.has("wave_shaders"):
 		_scheduled["wave_shaders"] = true
 		_extra_queue.append({"kind": "wave_holds"})
@@ -502,7 +550,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 				_extra_queue.append({"kind": "w50_prop", "path": wpath})
 		for group_id in [
 			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
-			"fx_effects", "fx_horde", "fx_steam", "fx_line",
+			"fx_effects", "fx_shells", "fx_foreman", "fx_loose", "fx_dressing", "fx_horde", "fx_steam", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
@@ -638,6 +686,14 @@ func _step_extra(step: Dictionary) -> Node3D:
 		"threat_env":
 			Threat.Painter.prepare_lane(self)
 			return Threat.Painter.mount_warm_env(self)
+		"elite":
+			var affix := String(step["id"])
+			var holder := _make_extra_holder("elite")
+			_add_warm_views(holder, [ArrivalGates.warm_view(affix), ShellBreak.warm_crest(EliteAffixes.crown_mesh(affix))])
+			var rig := EliteAffixes.attach_affix_rig(holder, affix)
+			_stage_kept.append((rig.get_node("AffixAura") as MeshInstance3D).material_override)
+			_uncull(holder)
+			return holder
 		"flood":
 			var holder := _make_extra_holder("flood")
 			var surface := Natural.WaterSurface.new()
@@ -735,12 +791,22 @@ func _step_extra(step: Dictionary) -> Node3D:
 			crafted.mesh = CraftedGear.part_mesh("stat", "stat")
 			crafted.material_override = piece_mat
 			holder.add_child(crafted)
+			# A part on its own way to the ball, taken from an open cache or a guard at full speed.
+			for part_id in ["stat"] + Hunts.parts():
+				var flight := PartFlight.new()
+				flight.dress(part_id)
+				holder.add_child(flight)
 			ParkProps.warm_finishes(holder, crafted.mesh, step.get("map", ""))
 			InkOutline.apply(crafted, "pilot")
 			for rarity in ["rare", "relic"]:
 				var foot := TierMark.foot(rarity, piece_mat)
 				if foot != null:
 					holder.add_child(foot)
+			_uncull(holder)
+			return holder
+		"views":
+			var holder := _make_extra_holder("views")
+			_add_warm_views(holder, step["of"].warm_views())
 			_uncull(holder)
 			return holder
 		"wave_holds":
@@ -819,9 +885,15 @@ func _step_combat_group(group_id: String) -> Node3D:
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
 			holder.add_child(BrindleFall.open_ledger())
+			_add_warm_views(holder, FurnacePressure.warm_views() + BrindleRider.warm_views() + [BankFlood.warm_view()])
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			HordeCover.ready_coats(holder)
+			# The sign on a cracked plate goes down with its machine, in the paint of a wreck.
+			var crack := Enemy.crack_view()
+			EnemyModelKit.wear(crack)
+			_add_warm_views(holder, [crack])
 			var quad := QuadMesh.new()
 			quad.size = Vector2(0.25, 0.25)
 			for mat in EliteAttachmentMaterials.all_materials():
@@ -884,8 +956,11 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var stuck := Accretion.warm_views()
 			for view in stuck:
 				roll_warm.add_child(view)
+			roll_warm.add_child(Accretion.plain_chunk())
 			BallLooks.ride("cutaway", roll_warm)
 			Accretion.ink(stuck)
+			# Knocked off, it is whole again.
+			roll_warm.add_child(Accretion.plain_chunk())
 		"roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2":
 			var band_idx := int(group_id.trim_prefix("roll_warm_chunks_"))
 			if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
@@ -911,6 +986,15 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_effects":
 			_add_warm_views(holder, Effects.warm_views())
 			_add_warm_views(holder, Bolts.warm_views())
+		"fx_shells":
+			_add_warm_views(holder, Projectile.warm_views())
+		"fx_foreman":
+			_add_warm_views(holder, Foreman.warm_views())
+		"fx_loose":
+			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(),
+				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads()] + BallBreak.warm_views())
+		"fx_dressing":
+			_add_warm_views(holder, SetDressing.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_steam":
@@ -932,6 +1016,9 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, PlayerFx.warm_views_part(3))
 		"fx_vfx":
 			_add_warm_views(holder, Vfx.warm_views())
+			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+			if pres != null and pres.get("vfx") is Vfx:
+				_add_warm_views(holder, pres.vfx.warm_signs())
 		"fx_accretion":
 			_add_warm_views(holder, Accretion.warm_views())
 		"fx_scrap":
@@ -1003,7 +1090,9 @@ func _step_combat_group(group_id: String) -> Node3D:
 			if harpoon_head != null:
 				holder.add_child(harpoon_head)
 		"misc_word_ring":
-			holder.add_child(Vfx.ring_view(0, Color.WHITE))
+			# Each further ring round the ball is a little wider, so each has a mesh of its own to make.
+			for i in Vfx.MAX_RINGS:
+				holder.add_child(Vfx.ring_view(i, Color.WHITE))
 			var sound_word := PlayerFx.word_label(PlayerFx.word_font())
 			sound_word.text = "A"
 			holder.add_child(sound_word)
@@ -1094,7 +1183,7 @@ func _prefetch_paths() -> void:
 		if item is String and _request_threaded(item):
 			return
 	for step in _extra_queue:
-		if step.kind in ["glb", "glb_hold", "active"] and _request_threaded(step.path):
+		if step.kind in ["glb", "glb_hold", "active", "elite"] and _request_threaded(step.path):
 			return
 
 
@@ -1216,12 +1305,14 @@ func _process(_delta: float) -> void:
 		return
 	if live and ((not _preparing and BuildBudget.priority_active()) or not BuildBudget.has_room(2000)):
 		return
+	if live and not _asking() and not _line.answers():
+		return
 
 	# CPU work can share a slice. Limit draws separately because creating
 	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
 	var asking := _asking()
-	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy())))
+	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or _under_a_cover()))
 	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
@@ -1258,8 +1349,18 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
+# The title warms before there is a cover at all.
+func _under_a_cover() -> bool:
+	return ctx.root.launch_take != null and ctx.root.launch_take.holds_ball()
+
+
 func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
 	_hide_ui_labels(holder)
+	# A model drawn at once waits for the driver, and the picture with it. What only stands there is made beside the play.
+	if live and ctx != null and not _asking() and not get_viewport().disable_3d and not _under_a_cover():
+		for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+			view.layers = 0
+		_undrawn = true
 	_shown.append(holder)
 	_shown_frame = frame
 	_shown_covered = live and get_viewport().disable_3d and not _asking()
@@ -1276,6 +1377,13 @@ func _advance_shown(live: bool, frame: int) -> void:
 			return
 		if frame <= _shown_frame:
 			return
+		if _undrawn:
+			_undrawn = false
+			_line.ask_again()
+			_waits = true
+		if _waits and not _line.answers():
+			return
+		_waits = false
 
 	var debris: Array[Node3D] = []
 	for holder in _shown:
@@ -1284,11 +1392,15 @@ func _advance_shown(live: bool, frame: int) -> void:
 			if not holder.has_meta("debris_warm") and not _stood.has(kind):
 				holder.set_meta("debris_warm", true)
 				glow_warm(holder)
+				var far := _far_machine(kind)
+				if far != null:
+					holder.add_child(far)
 				# A later park can introduce an enemy while the ball is
 				# moving. Submit its surfaces without forcing a visible draw.
-				if live and not ctx.root.launch_take.busy():
+				if live and not _under_a_cover():
 					for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
 						view.layers = 0
+					_undrawn = true
 				debris.append(holder)
 				continue
 			_stood[kind] = true
@@ -1296,9 +1408,17 @@ func _advance_shown(live: bool, frame: int) -> void:
 		if _asking():
 			_parked.append(holder)
 		else:
+			if _preparing and _ahead_stage > 0:
+				_keep_materials(holder, _ahead_materials)
 			holder.queue_free()
 	_shown = debris
 	_shown_frame = frame
+
+
+# The same machine as the crowd draws it far away.
+func _far_machine(kind: String) -> MultiMeshInstance3D:
+	var pool := HordePool.for_root(ctx.root) as HordePool if ctx != null and ctx.root != null else null
+	return pool.warm_proxy(kind) if pool != null else null
 
 
 func _asking() -> bool:
@@ -1309,11 +1429,15 @@ func _asking() -> bool:
 # driver on the tuned second version of each. So keep the materials and drop the views undrawn.
 func _drop_parked() -> void:
 	for holder in _parked:
-		for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
-			for mat in _materials_of(view):
-				_spawn_materials[mat] = true
+		_keep_materials(holder, _spawn_materials)
 		holder.queue_free()
 	_parked = []
+
+
+static func _keep_materials(holder: Node3D, kept: Dictionary) -> void:
+	for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+		for mat in _materials_of(view):
+			kept[mat] = true
 
 
 static func _materials_of(view: GeometryInstance3D) -> Array[Material]:
@@ -1476,9 +1600,16 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
+		var stays := OffShift.manner_of(body.kind) != ""
+		if stays:
+			OffShift.warm_body(body)
 		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
-		if OffShift.manner_of(body.kind) != "":
+		if stays:
 			OffShift.learn(body)
+		if body.has_method("warm_later"):
+			for view: Node3D in body.warm_later():
+				body.add_child(view)
+				HordeCover.ready_coats(view)
 	_uncull(holder)
 
 
@@ -1488,7 +1619,12 @@ static func glow_warm(holder: Node3D) -> int:
 		return 0
 	for part: Node3D in body.find_children("*", "Node3D", true, false):
 		part.visible = true
+	# Whole, as it may come between the lens and the ball.
+	HordeCover.ready_coats(body)
 	death_warm(holder)
+	var thrown := Projectile.warm_load(body.get("machine"))
+	if thrown != null:
+		body.add_child(thrown)
 	var owned: Array = body.owned_materials() if body.has_method("owned_materials") else []
 	var hero_node: Node = body.get_node_or_null("HeroWarden")
 	if owned.is_empty() and hero_node == null:
@@ -1562,7 +1698,7 @@ func is_asked() -> bool:
 static func unready_kit_meshes(kits: Array) -> Array:
 	var out := []
 	for kit in kits:
-		if kit is Script and _has_parts_fn(kit):
+		if kit is Script:
 			for mesh in kit_meshes(kit):
 				if mesh is ArrayMesh and not (mesh.has_meta("bake_safe") or mesh.get_meta("bake_tangents_ok", false)):
 					out.append(kind_of(kit))
@@ -1571,14 +1707,9 @@ static func unready_kit_meshes(kits: Array) -> Array:
 
 
 static func kit_meshes(kit: Script) -> Array:
-	return meshes(kit.call("_parts"))
-
-
-static func _has_parts_fn(kit: Script) -> bool:
-	for method in kit.get_script_method_list():
-		if String(method.get("name", "")) == "_parts":
-			return true
-	return false
+	# Asked by name: a list of a script's functions takes the engine about 6 ms.
+	var parts = kit.get("_parts")
+	return meshes(parts.call()) if parts is Callable else []
 
 
 static func warm(item) -> void:
@@ -1587,9 +1718,8 @@ static func warm(item) -> void:
 		return
 	_warm[item] = true
 	if item is Script:
-		if _has_parts_fn(item):
-			for mesh in kit_meshes(item):
-				BakeLook.tangent_safe(mesh)
+		for mesh in kit_meshes(item):
+			BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := _held.get(item) as PackedScene
 		if scene == null:

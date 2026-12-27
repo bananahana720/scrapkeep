@@ -41,6 +41,13 @@ func _initialize() -> void:
 	for line in holds.get_children():
 		actual.append(line.material_override.render_priority)
 	_check("materials use it", actual == [mine, mine], "line and bracket materials draw at %s" % [actual])
+	root.add_child(holds)
+	holds.player = _Ball.new()
+	holds.immune_left = 1.0
+	holds._process(0.0)
+	var bracket := holds.get_child(1) as MeshInstance3D
+	var centre := bracket.mesh.get_aabb().get_center()
+	_check("free of holds: the bracket is on the ball", bracket.visible and centre.distance_to(_Ball.AT) < 1.0, "bracket at %s, ball at %s" % [centre, _Ball.AT])
 	var holder := Node3D.new()
 	root.add_child(holder)
 	BakeWarm.warm_wave_shaders(holder)
@@ -62,3 +69,10 @@ class _Ctx:
 	extends RefCounted
 	var player = null
 	var events = null
+
+
+class _Ball:
+	const AT := Vector3(300, 5, 40)
+
+	func shown_position() -> Vector3:
+		return AT

@@ -19,7 +19,7 @@ func _run() -> void:
 	_t.check("opening Help focuses its page button, so a pad lands on it", help.page_button.has_focus())
 	Push.pad(root, JOY_BUTTON_A)
 	await process_frame
-	_t.check("gamepad A opens Pictures", help._mechanics.visible and not help.diagram.visible)
+	_t.check("gamepad A opens Pictures", help._mechanics.visible and not help.diagram.visible and not help.pad_diagram.visible)
 	_t.check("Help stays open after Pictures", game.screens.help_open())
 	Push.pad(root, JOY_BUTTON_A)
 	await process_frame
@@ -31,7 +31,7 @@ func _run() -> void:
 	_t.check("gamepad A opens Rules", help._rules.visible and not help.pictures_showing())
 	Push.pad(root, JOY_BUTTON_A)
 	await process_frame
-	_t.check("gamepad A returns to Controls", help.diagram.visible and not help.pictures_showing() and not help._rules.visible)
+	_t.check("gamepad A returns to Controls, drawn for the gamepad", help.pad_diagram.visible and not help.diagram.visible and not help.pictures_showing() and not help._rules.visible)
 	help.back.grab_focus()
 	Push.pad(root, JOY_BUTTON_A)
 	await process_frame

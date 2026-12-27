@@ -37,6 +37,8 @@ const CHOICES := ["lunch_eaten", "freed", "bell_rung", "brindle_hooked", "lamp_t
 # Kills that were neither a ram nor a weapon.
 const ODD_KILLS := ["hazard", "spark", "ring_out", "lightning"]
 
+# How long a waiting line may wait for the next look at the scene.
+const LOOK_S := 0.033
 const LONG_FLIGHT_S := 3.0
 const SETUP_FLIGHT_S := 2.0
 const OFF_GROUND_S := 0.15
@@ -97,6 +99,7 @@ var _dry_of := ""
 var _warden_body := 0
 var _warden_hp := 0.0
 var _dry := 0.0
+var _unwatched := 0.0
 var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
@@ -257,7 +260,14 @@ func _physics_process(delta: float) -> void:
 func step(delta: float) -> void:
 	if not _playing() or _game.player == null:
 		return
+	# The shortest touch of the ground ends a flight, so that is asked in every step. All else here only leads to a
+	# line somebody says, and is looked at every LOOK_S.
 	_watch_flight(delta)
+	_unwatched += delta
+	if _unwatched < LOOK_S:
+		return
+	delta = _unwatched
+	_unwatched = 0.0
 	_watch_quiet(delta)
 	_watch_places()
 	_watch_fights()
@@ -275,7 +285,7 @@ func step(delta: float) -> void:
 	var boss = _game.ctx.boss if "boss" in _game.ctx else null
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
-	var row := director.step(delta, _scene() if director.waiting() else {})
+	var row := director.step(delta, _glance() if director.waiting() else {})
 	if row.is_empty():
 		return
 	if director.last_pick.moment == "warden_dry":
@@ -291,23 +301,36 @@ func step(delta: float) -> void:
 	_keep(false)
 
 
+# What decides whether anybody may speak now. The rest of the scene takes far longer to gather, and
+# is asked for in the step in which a line may be said.
+func _glance() -> Dictionary:
+	var out := _air_and_voices()
+	out["whole"] = _scene
+	return out
+
+
+func _air_and_voices() -> Dictionary:
+	var busy = _game.ctx.get("screen_busy")
+	return {
+		"speaking": _drawer.showing(),
+		"fighting": _drawer.in_combat(),
+		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
+	}
+
+
 func _scene() -> Dictionary:
 	var run = _run()
 	var stages = _game.ctx.stages
 	var world: int = stages.world_of(run.stage)
 	var pilot := _pilot()
-	var busy = _game.ctx.get("screen_busy")
 	var place := _place()
-	return {
+	return _air_and_voices().merged({
 		"free": _drawer.open_for_line(false),
 		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
-		"speaking": _drawer.showing(),
-		"fighting": _drawer.in_combat(),
-		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
 		"act": world,
 		"pilot": pilot,
 		"pilot_runs": int(memory.pilot_runs.get(pilot, 1)),
@@ -316,7 +339,7 @@ func _scene() -> Dictionary:
 		"place": place,
 		"facts": _facts(),
 		"here": _noted_here(),
-	}
+	})
 
 
 # The facts that were noted in this park.

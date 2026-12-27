@@ -219,7 +219,7 @@ func _step_splinters() -> void:
 			var fx = _effects()
 			if fx != null:
 				fx.arc(s["where"] + Vector3.UP * 1.5, target.global_position + Vector3.UP * 0.6, Palette.VERDIGRIS)
-			build.item_hit(target, float(s["damage"]) / maxf(0.01, build.sheet.mod("weapon_damage")))
+			build.share_hit(target, float(s["damage"]))
 			note_fire("noticed", target, target.global_position)
 			fired += 1
 			if horde_on and fired >= 1:

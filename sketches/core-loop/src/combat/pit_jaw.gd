@@ -73,7 +73,6 @@ var _leave_t := INF
 var _depth := 0.0
 var _spoil: Spoil
 var _spring_spit := false
-var _spit_hit := false
 var _jaw: Node3D
 var _lips: Array[Node3D] = []
 var _laid: LaidPart
@@ -237,7 +236,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 		warn_seconds = SPIT_WARN
 		live_seconds = SPIT_LIVE
 		clenched = true
-		_spit_hit = false
 		var aim_spit: Vector3 = _ball() + target.planar_velocity() * LEAD
 		var spit_ring := _commit_ring(Threat.Type.PROJECTILE, aim_spit, SPIT_RADIUS, 3.0)
 		spit_ring.set_flight(global_position + Vector3.UP * 0.5, Threat.lob_bump(GRAVITY, SPIT_WARN))
@@ -378,7 +376,6 @@ func _go_live() -> void:
 	var player = _player()
 	var ball := _real_ball()
 	if player != null and FloorRule.on_floor(player.state) and player.speed_tier() < SpeedTier.CRUISE and ring.contains(ball):
-		_spit_hit = true
 		var out: Vector3 = ball - ring.center
 		out.y = 0.0
 		var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD

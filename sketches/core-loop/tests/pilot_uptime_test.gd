@@ -9,13 +9,12 @@ const T := preload("res://tests/support/t.gd")
 # at expiry. The band comes from comps/roboquest/movement-and-feel.md: a Roboquest buff
 # sits at 25% to 75% uptime (stealth about 27%, overdrive 43% to 75%).
 #
-# Reports now. The band is printed for every row and asserted only once PC-PACK flips
-# GATE_BAND; until then the test asserts the structure (rows exist, numbers finite, the
-# start rule measured, every buff row in ability_state.gd tabled) and fails loud on that.
+# The band is printed and asserted for every row, beside the structure (rows exist, numbers
+# finite, the start rule measured, every buff row in ability_state.gd tabled).
 
 const BAND_LOW := 0.25
 const BAND_HIGH := 0.75
-const GATE_BAND := false # PC-PACK flips this to true.
+const GATE_BAND := true
 # Specials that grant the fire boost through _overdrive_blast with boost left true
 # (combat.gd:2180 default, :2194-2195 grants _boost(OVERDRIVE_SECONDS)): _fire_point_blank
 # (combat.gd:1489-1493) is one. They carry no "duration" key, so the scan below names them.

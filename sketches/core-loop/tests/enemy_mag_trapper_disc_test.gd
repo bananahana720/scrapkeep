@@ -6,11 +6,12 @@ extends SceneTree
 # PLANT --plant-no-rim -> [a cream rim shows where to roll in]
 # PLANT --plant-early-arm -> [the arm stays up until the disc is out from under it]
 # PLANT --plant-amber-punt -> [a disc sent back is teal]
+# PLANT --plant-bare-arm -> [the disc hangs on the arm again after]
 
 # The magnet's disc has no solid, so a ball that stands or rolls slowly never has it in its body: it lands
 # beside a standing ball and goes down into the floor under one that rolls over it. The ball feels nothing.
 # While the disc lies there a cream rim shows where a fast ball takes the pile along, and nothing is red
-# until the reversal warns.
+# until the reversal warns. One disc is drawn at a time: on the arm, or thrown; after the blow it hangs there again.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -246,6 +247,35 @@ func _sent_back_teal() -> void:
 	t.check("%d Hz: a disc sent back is teal" % hz, tint.is_equal_approx(Palette.ARC), str(tint))
 
 
+# The blow ends by itself, by a slam that sends the disc back, or by a slam while the disc is still in the air.
+func _back_on_the_arm(ends: String) -> void:
+	await _clear()
+	var unit = _magnet()
+	var body = unit.machine
+	var hung: bool = body.shows_load()
+	var out := 0
+	var twice := 0
+	var ended := false
+	for tick in hz * 12:
+		await physics_frame
+		if _disc(unit) != null:
+			out += 1
+			twice += 1 if body.shows_load() else 0
+			var due: bool = unit.polarity_flips > 0 if ends == "a slam" else (ends == "a stop in the air" and out == 3)
+			if due and ends == "a slam":
+				game.events.slammed.emit(unit.telegraph().center, 1.0, 1.0)
+			elif due:
+				unit.stagger()
+		elif out > 0 and unit.phase != unit.Phase.WARN and unit.phase != unit.Phase.LIVE:
+			ended = true
+			break
+	if T.plant_active("--plant-bare-arm"):
+		body.show_load(0.0)
+	var who := "%d Hz, ended by %s: " % [hz, ends]
+	t.check(who + "the disc is drawn once, on the arm or thrown", hung and out > 0 and twice == 0, "hung %s, %d frames out, %d of them twice" % [hung, out, twice])
+	t.check(who + "the disc hangs on the arm again after", ended and body.shows_load(), "ended %s" % ended)
+
+
 func _run() -> void:
 	await _boot()
 	for rate in RATES:
@@ -255,6 +285,8 @@ func _run() -> void:
 		await _cream_until_it_warns()
 		await _arm_waits()
 		await _sent_back_teal()
+		for ends: String in ["itself", "a slam", "a stop in the air"]:
+			await _back_on_the_arm(ends)
 	await _clear()
 	EnemyClips.headless = false
 	game.free()

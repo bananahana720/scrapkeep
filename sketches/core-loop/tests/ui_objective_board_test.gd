@@ -227,12 +227,11 @@ func _part_name() -> void:
 	_report("O1-5 one name", carded and picked, "a find's card says its name (%s), a picked part says nothing (%s)" % [carded, picked])
 	# In a fight the card waits, and so does its name: nothing is written at the ball.
 	var machine = MachineNear.stand(_game)
-	_game.ctx.screen_busy.step(0.0)
-	_game.events.pressure_changed.emit(1.0)
+	machine.fight(true)
 	_game.events.part_gained.emit("sunforged_core", "pickup")
 	_hud._physics_process(0.1)
 	_report("O1-5 no name in a fight", shown.drawn_words().is_empty(), "the ball reads \"%s\"" % shown.text)
-	_game.events.pressure_changed.emit(0.0)
+	machine.fight(false)
 	machine.free()
 	_show_name("sunforged_core")
 	var first: String = shown.text

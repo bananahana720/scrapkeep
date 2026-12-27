@@ -88,18 +88,8 @@ func assign(id: String, at: Vector3, contact := Vector3.INF) -> void:
 	_show_plate(true)
 
 
-func hatch_id() -> String:
-	return point_id
-
-
 func arrived() -> bool:
 	return global_position.distance_to(slot) <= ARRIVE
-
-
-func start_fit() -> void:
-	if fit_state == State.INBOUND:
-		fit_state = State.FITTING
-		_update_cue(0.0)
 
 
 func knock(direction: Vector3, force: float) -> void:
@@ -124,10 +114,6 @@ func crushable() -> bool:
 
 func takes_no_damage() -> bool:
 	return true
-
-
-func remove_for_test() -> void:
-	super.take_damage(hp)
 
 
 func dislodge(away: Vector3) -> void:
@@ -191,10 +177,6 @@ func seam_energy() -> float:
 	if _seam_material == null:
 		return 0.0
 	return _seam_material.emission_energy_multiplier
-
-
-func spark_visible() -> bool:
-	return _spark != null and _spark.visible
 
 
 func _update_cue(delta: float) -> void:

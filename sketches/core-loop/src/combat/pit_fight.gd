@@ -94,11 +94,12 @@ static func fits(warden) -> bool:
 	return warden.spec.get("skips") is Array and not (warden.spec["skips"] as Array).is_empty()
 
 
-# Asked while the Warden is set up, before flow reads the mark: the guide beacon would stand lit in the hoist's own
-# ground, where it can be taken for the switch.
+# Asked while the Warden is set up, before flow reads the marks: the guide beacon would stand lit in the hoist's own
+# ground, where it can be taken for the switch, and a shift that wakes Wardens early asks from how far this one calls.
 static func mark(warden) -> void:
 	if fits(warden):
 		warden.set_meta("hides_beacon", true)
+		warden.set_meta("calls_from", CALL_REACH)
 
 
 func open(warden) -> void:
@@ -403,7 +404,10 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	if not fresh:
 		hoist.raise(hoist.slam_speed())
 		return
-	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
+	var punch: float = rig.slam_punch(i, at)
+	if punch > 0.0:
+		last_punch = punch
+	hoist.strike(i, punch, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
 
@@ -430,7 +434,7 @@ func _hold_crews(warden, held: bool) -> void:
 		return
 	_crews_held = held
 	_clear_wait = 0.0
-	warden.fleet.ctx.root.world.director.paused = held
+	warden.fleet.ctx.root.world.director.hold_crews("fight", held)
 
 
 # Machines that were here before, or were already on their way, go off in plain view.
