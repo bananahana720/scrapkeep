@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { checkPreset } from "./export-include-check.mjs";
+import { checkPresets } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
 import {
@@ -55,9 +55,14 @@ function codeLines(text) {
 const wallClock =
   /Time\.get_ticks_(?:msec|usec)|Time\.get_unix_time_from_system|Time\.get_datetime_\w+|OS\.delay_(?:msec|usec)|\bcreate_timer\b/;
 
+function hasWallClockHint(text) {
+  return text.includes("Time.") || text.includes("OS.delay_") || text.includes("create_timer");
+}
+
 export function lintL1(file, text) {
+  if (!hasWallClockHint(text)) return [];
   return codeLines(text)
-    .filter((line) => wallClock.test(line.raw))
+    .filter((line) => hasWallClockHint(line.raw) && wallClock.test(line.raw))
     .map((line) =>
       finding(
         "L1",
@@ -72,9 +77,16 @@ const writeOpen = /FileAccess\.open\([^)]*\b(?:WRITE|READ_WRITE|WRITE_READ)\b/;
 const storeCall =
   /\.store_(?:string|line|buffer|var|8|16|32|64|float|double|half|real|csv_line|pascal_string)\(/;
 
+function hasRawWriteHint(text) {
+  return text.includes("FileAccess.open(") || text.includes(".store_");
+}
+
 export function lintL2(file, text) {
+  if (!hasRawWriteHint(text)) return [];
   return codeLines(text)
-    .filter((line) => writeOpen.test(line.raw) || storeCall.test(line.raw))
+    .filter(
+      (line) => hasRawWriteHint(line.raw) && (writeOpen.test(line.raw) || storeCall.test(line.raw)),
+    )
     .map((line) =>
       finding("L2", file, line.number, "raw file write; saves go through SafeStore.write_atomic"),
     );
@@ -84,6 +96,7 @@ const toolsLoad = /res:\/\/tools\//;
 
 const selfPlayLine = /^const SELF_PLAY := "res:\/\/tools\/self_play\.gd"$/;
 export function lintL7(file, text) {
+  if (!text.includes("res://tools/")) return [];
   const guarded =
     /(^|\/)src\/game\.gd$/.test(file) && text.includes("ResourceLoader.exists(script_path)");
   return codeLines(text)
@@ -113,35 +126,57 @@ export function parseTuning(text) {
 }
 
 const flagLiteral = /--([a-z][a-z0-9-]*)=/g;
+const flagLiteralTest = /--[a-z][a-z0-9-]*=/;
 const parsedFlag =
   /(?:begins_with|trim_prefix|startsWith|startswith|replace)\(\s*["']--([a-z][a-z0-9-]*)=/g;
+const parsedFlagTest =
+  /(?:begins_with|trim_prefix|startsWith|startswith|replace)\(\s*["']--[a-z][a-z0-9-]*=/;
 const tuningCall = /\.(?:option|set_option|f|set_value)\(\s*"([^"]+)"/g;
+const tuningCallTest = /\.(?:option|set_option|f|set_value)\(\s*"/;
+const quotedFlagName = /"([a-z][a-z0-9-]*)(?=")/g;
+
+function hasTuningCallHint(text) {
+  return (
+    text.includes(".option(") ||
+    text.includes(".set_option(") ||
+    text.includes(".f(") ||
+    text.includes(".set_value(")
+  );
+}
 
 export function lintL3(files, tuning) {
   const parsed = new Set();
+  const dashFiles = new Set();
   for (const file of files) {
-    if (!file.text.includes("--")) continue;
+    if (!file.text.includes("--") || !flagLiteralTest.test(file.text)) continue;
+    dashFiles.add(file);
+    if (!parsedFlagTest.test(file.text)) continue;
     for (const line of codeLines(file.text)) {
       if (!line.raw.includes("--")) continue;
       for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
     }
   }
-  const ownedCache = new Map();
+  let quotedNames = null;
   const owned = (name) => {
     if (parsed.has(name)) return true;
-    let found = ownedCache.get(name);
-    if (found === undefined) {
-      const needle = `"${name}"`;
-      found = files.some((other) => other.text.includes(needle));
-      ownedCache.set(name, found);
+    if (quotedNames === null) {
+      quotedNames = new Set();
+      for (const other of files) {
+        if (!other.text.includes('"')) continue;
+        quotedFlagName.lastIndex = 0;
+        let match;
+        while ((match = quotedFlagName.exec(other.text)) !== null) {
+          quotedNames.add(match[1]);
+        }
+      }
     }
-    return found;
+    return quotedNames.has(name);
   };
   const findings = [];
   for (const file of files) {
-    const hasDash = file.text.includes("--");
-    const hasParen = file.text.includes("(");
-    if (!hasDash && !hasParen) continue;
+    const hasDash = dashFiles.has(file);
+    const hasTuning = hasTuningCallHint(file.text) && tuningCallTest.test(file.text);
+    if (!hasDash && !hasTuning) continue;
     for (const line of codeLines(file.text)) {
       if (hasDash && line.raw.includes("--")) {
         for (const match of line.raw.matchAll(flagLiteral)) {
@@ -157,7 +192,7 @@ export function lintL3(files, tuning) {
           }
         }
       }
-      if (hasParen && line.raw.includes("(")) {
+      if (hasTuning && hasTuningCallHint(line.raw)) {
         for (const match of line.raw.matchAll(tuningCall)) {
           if (!tuning.keys.has(match[1])) {
             findings.push(
@@ -305,8 +340,12 @@ export const LIGHT_OWNERS = {
 
 const lightNew = /\b(?:Omni|Spot|Directional)Light3D\.new\(/;
 
-export function lintL6(file, rel, text, owners = LIGHT_OWNERS) {
-  const sites = codeLines(text).filter((line) => lightNew.test(line.raw));
+function lightNewSites(text) {
+  if (!text.includes("Light3D.new(")) return [];
+  return codeLines(text).filter((line) => lightNew.test(line.raw));
+}
+
+function lintL6Sites(file, rel, sites, owners = LIGHT_OWNERS) {
   if (sites.length === 0) return [];
   const listed = owners[rel];
   if (listed === undefined) {
@@ -330,6 +369,10 @@ export function lintL6(file, rel, text, owners = LIGHT_OWNERS) {
     );
   }
   return [];
+}
+
+export function lintL6(file, rel, text, owners = LIGHT_OWNERS) {
+  return lintL6Sites(file, rel, lightNewSites(text), owners);
 }
 
 export function lintL6Owners(counts, relative, owners = LIGHT_OWNERS) {
@@ -365,10 +408,11 @@ const tickRead = /\bball_position\b|\b(?:active_)?body\(\)\s*\.\s*global_(?:posi
 
 export function lintL8(file, rel, text, allowed = SIM_READS) {
   if (!/^src\/(?:presentation|ui)\//.test(rel)) return [];
+  const listed = allowed[rel]?.sites ?? 0;
+  if (listed === 0 && !text.includes("ball_position") && !text.includes("body()")) return [];
   const reads = codeLines(text).flatMap((line) =>
     (line.raw.replace(tickGuard, "").match(tickRead) ?? []).map(() => line),
   );
-  const listed = allowed[rel]?.sites ?? 0;
   if (reads.length === listed) return [];
   if (reads.length === 0)
     return [
@@ -432,10 +476,40 @@ function parseCallArgsAt(text, openParenIdx) {
   return args;
 }
 
+function leadingIndent(raw) {
+  let idx = 0;
+  while (idx < raw.length) {
+    const code = raw.charCodeAt(idx);
+    if (code !== 32 && code !== 9) break;
+    idx++;
+  }
+  return idx;
+}
+
+const unsafeParamMatchersCache = new Map();
+
+function unsafeParamMatchers(param) {
+  let cached = unsafeParamMatchersCache.get(param);
+  if (!cached) {
+    cached = {
+      readRe: new RegExp(
+        `(?<![\\w.])${param}\\s*\\.\\s*(?:global_position|global_transform|position)\\b`,
+      ),
+      safeRe: new RegExp(
+        `(?<![\\w.])${param}\\s*\\.\\s*(?:shown_position|ball_position)\\s*\\(|(?<![\\w.])${param}\\s*\\.\\s*has_method\\s*\\(\\s*["'](?:shown_position|ball_position)["']\\s*\\)`,
+      ),
+    };
+    if (unsafeParamMatchersCache.size > 4096) unsafeParamMatchersCache.clear();
+    unsafeParamMatchersCache.set(param, cached);
+  }
+  return cached;
+}
+
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
   const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
   for (let i = 0; i < maskedLines.length; i++) {
+    if (!maskedLines[i].includes("func")) continue;
     const match = maskedLines[i].match(fnHeader);
     if (!match) continue;
     const indent = match[1].length;
@@ -452,23 +526,19 @@ function findUnsafePlaceHelpers(maskedLines) {
     }
     for (let j = i + 1; j < maskedLines.length; j++) {
       const raw = maskedLines[j];
-      if (!raw.trim()) continue;
-      const lineIndent = raw.match(/^[ \t]*/)[0].length;
+      const lineIndent = leadingIndent(raw);
+      if (lineIndent === raw.length || raw.trim().length === 0) continue;
       if (lineIndent <= indent) break;
       bodyLines.push(raw);
     }
     const body = bodyLines.join("\n");
+    if (!body.includes("position") && !body.includes("transform")) continue;
     const unsafeIndices = [];
     for (let idx = 0; idx < params.length; idx++) {
       const param = params[idx];
-      if (!param) continue;
-      const readRe = new RegExp(
-        `(?<![\\w.])${param}\\s*\\.\\s*(?:global_position|global_transform|position)\\b`,
-      );
+      if (!param || !body.includes(param)) continue;
+      const { readRe, safeRe } = unsafeParamMatchers(param);
       if (!readRe.test(body)) continue;
-      const safeRe = new RegExp(
-        `(?<![\\w.])${param}\\s*\\.\\s*(?:shown_position|ball_position)\\s*\\(|(?<![\\w.])${param}\\s*\\.\\s*has_method\\s*\\(\\s*["'](?:shown_position|ball_position)["']\\s*\\)`,
-      );
       if (safeRe.test(body)) continue;
       unsafeIndices.push({ idx, param });
     }
@@ -478,16 +548,30 @@ function findUnsafePlaceHelpers(maskedLines) {
 }
 
 export function lintL9(file, text, rel = "") {
-  const results = codeLines(text)
-    .filter((line) => ownPlace.test(line.raw) && !placeGuard.test(line.raw))
-    .map((line) =>
-      finding(
-        "L9",
-        file,
-        line.number,
-        "the player node never leaves the origin: ask ball_position() for a rule or shown_position() for a picture, not the node's own place",
-      ),
-    );
+  if (
+    !text.includes("player") ||
+    (!text.includes("position") && !text.includes("global_transform"))
+  ) {
+    return [];
+  }
+  const results = ownPlace.test(text)
+    ? codeLines(text)
+        .filter(
+          (line) =>
+            line.raw.includes("player") &&
+            (line.raw.includes("position") || line.raw.includes("global_transform")) &&
+            ownPlace.test(line.raw) &&
+            !placeGuard.test(line.raw),
+        )
+        .map((line) =>
+          finding(
+            "L9",
+            file,
+            line.number,
+            "the player node never leaves the origin: ask ball_position() for a rule or shown_position() for a picture, not the node's own place",
+          ),
+        )
+    : [];
   const checkHelpers =
     /^src\/(?:ui|presentation)\//.test(rel) ||
     (!rel && /(?:^|\/)src\/(?:ui|presentation)\//.test(file));
@@ -498,12 +582,17 @@ export function lintL9(file, text, rel = "") {
   const helpers = findUnsafePlaceHelpers(maskedLines);
   if (helpers.size === 0) return results;
 
+  const playerLines = [];
+  for (let i = 0; i < maskedLines.length; i++) {
+    if (maskedLines[i].includes("player")) playerLines.push({ index: i, line: maskedLines[i] });
+  }
+  if (playerLines.length === 0) return results;
+
   const flaggedLines = new Set(results.map((r) => r.line));
   for (const [fnName, unsafeParams] of helpers) {
     const callRe = new RegExp(`(?:(?<![\\w.])|\\bself\\s*\\.\\s*)${fnName}\\s*\\(`, "g");
     const defRe = new RegExp(`(?:static\\s+)?func\\s+${fnName}\\s*\\(`);
-    for (let i = 0; i < maskedLines.length; i++) {
-      const line = maskedLines[i];
+    for (const { index: i, line } of playerLines) {
       if (!line.includes(fnName) || defRe.test(line)) continue;
       callRe.lastIndex = 0;
       let match;
@@ -542,10 +631,11 @@ const handMove =
   /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
 
 export function lintL10(file, rel, text, allowed = HAND_MOVED) {
+  const listed = allowed[rel]?.sites ?? 0;
+  if (listed === 0 && !text.includes("body()") && !text.includes("_rigid")) return [];
   const writes = codeLines(text).flatMap((line) =>
     (line.raw.match(handMove) ?? []).map(() => line),
   );
-  const listed = allowed[rel]?.sites ?? 0;
   if (writes.length === listed) return [];
   if (writes.length === 0)
     return [
@@ -688,6 +778,7 @@ function l11Matchers(canonicalIds = CANONICAL_IDS) {
   const idLiteral = `(?:&|StringName\\(\\s*)?["'](?:${idAlternation})["']`;
   const prefixAlternation = [...canonicalIds, ...ID_FAMILY_PREFIXES].map(escapeRe).join("|");
   cached = {
+    anyIdQuote: new RegExp(`["'](?:${prefixAlternation})["']`),
     rawIdCompare: new RegExp(
       `(?:==|!=)\\s*${idLiteral}|${idLiteral}\\s*\\)?\\s*(?:==|!=)|\\bin\\s*\\[[^\\]]*${idLiteral}`,
     ),
@@ -744,12 +835,13 @@ export function lintL11(
   canonicalIds = CANONICAL_IDS,
 ) {
   if (owners.has(rel) || rel.startsWith("src/dev/")) return [];
-  const { rawIdCompare, rawIdPrefix, rawIdPattern } = l11Matchers(canonicalIds);
+  const listed = allowed[rel]?.sites ?? 0;
+  const { anyIdQuote, rawIdCompare, rawIdPrefix, rawIdPattern } = l11Matchers(canonicalIds);
+  if (listed === 0 && !anyIdQuote.test(text)) return [];
   const arms = idMatchArms(text, rawIdPattern);
   const sites = codeLines(text).filter(
     (line) => rawIdCompare.test(line.raw) || rawIdPrefix.test(line.raw) || arms.has(line.number),
   );
-  const listed = allowed[rel]?.sites ?? 0;
   if (sites.length === listed) return [];
   if (sites.length === 0) {
     return [
@@ -1022,17 +1114,24 @@ function faultWrite(name) {
   return re;
 }
 
+const DEFAULT_FAULT_NAMES = Object.keys(FAULT_SWITCHES);
+const DEFAULT_FAULT_ANY_RE = new RegExp(DEFAULT_FAULT_NAMES.map(escapeRe).join("|"));
+
 export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
   const out = [];
-  const names = Object.keys(switches);
-  const activeNames = names.filter((name) => text.includes(name));
+  const isDefault = switches === FAULT_SWITCHES;
+  const names = isDefault ? DEFAULT_FAULT_NAMES : Object.keys(switches);
+  const activeNames =
+    isDefault && !DEFAULT_FAULT_ANY_RE.test(text)
+      ? []
+      : names.filter((name) => text.includes(name));
   if (activeNames.length > 0) {
     let resetting = false;
     for (const line of codeLines(text)) {
       if (line.raw.length > 0 && !/^\s/.test(line.raw) && topLevel.test(line.raw))
         resetting = faultReset.test(line.raw);
       for (const name of activeNames) {
-        if (!faultWrite(name).test(line.raw)) continue;
+        if (!line.raw.includes(name) || !faultWrite(name).test(line.raw)) continue;
         if (resetting && switches[name].home === rel) continue;
         out.push(
           finding(
@@ -1289,11 +1388,13 @@ export function parseBatchDriverVars(text) {
 }
 
 function resetMethodText(text) {
+  if (!/reset/i.test(text)) return "";
   let inReset = false;
   const kept = [];
   for (const raw of text.split("\n")) {
+    if (!inReset && !raw.includes("func")) continue;
     const code = stripGdLineComment(raw);
-    const fn = code.match(gdFuncDecl);
+    const fn = code.includes("func") ? code.match(gdFuncDecl) : null;
     if (fn) {
       inReset = resetFuncName.test(fn[1]);
       continue;
@@ -1304,6 +1405,17 @@ function resetMethodText(text) {
   return kept.join("\n");
 }
 
+const L14_BASELINE_BY_REL = new Map();
+for (const key of L14_STATIC_VAR_BASELINE) {
+  const relKey = key.slice(0, key.indexOf(":"));
+  let list = L14_BASELINE_BY_REL.get(relKey);
+  if (!list) {
+    list = [];
+    L14_BASELINE_BY_REL.set(relKey, list);
+  }
+  list.push(key);
+}
+
 export function lintL14(
   file,
   rel,
@@ -1312,27 +1424,43 @@ export function lintL14(
   baseline = L14_STATIC_VAR_BASELINE,
   driverVars = new Set(),
 ) {
-  const prefix = `${rel}:`;
-  const listedForFile = [];
-  for (const key of baseline) {
-    if (key.startsWith(prefix)) listedForFile.push(key);
+  let listedForFile;
+  if (baseline === L14_STATIC_VAR_BASELINE) {
+    listedForFile = L14_BASELINE_BY_REL.get(rel) ?? [];
+  } else {
+    const prefix = `${rel}:`;
+    listedForFile = [];
+    for (const key of baseline) {
+      if (key.startsWith(prefix)) listedForFile.push(key);
+    }
   }
   const hasStaticVar = text.includes("static") && /\bstatic\s+var\b/.test(text);
   if (!hasStaticVar && listedForFile.length === 0) return [];
   const registered = driverRefs.has(rel);
-  const resetBody = registered ? resetMethodText(text) : "";
+  let resetBody = null;
   const unresetInFile = new Set();
   const out = [];
   if (hasStaticVar) {
     for (const line of codeLines(text)) {
+      if (!line.code.startsWith("static")) continue;
       const match = line.code.match(staticVarDecl);
       if (!match) continue;
       const varName = match[1];
       const key = `${rel}:${varName}`;
-      const clearedInReset =
-        registered &&
-        (driverVars.has(key) ||
-          new RegExp(`\\b${varName}\\b\\s*(?:=|\\.clear\\(|\\.erase\\()`).test(resetBody));
+      let clearedInReset = false;
+      if (registered) {
+        if (driverVars.has(key)) {
+          clearedInReset = true;
+        } else {
+          resetBody ??= resetMethodText(text);
+          if (
+            resetBody.includes(varName) &&
+            new RegExp(`\\b${varName}\\b\\s*(?:=|\\.clear\\(|\\.erase\\()`).test(resetBody)
+          ) {
+            clearedInReset = true;
+          }
+        }
+      }
       if (clearedInReset) continue;
       unresetInFile.add(key);
       if (baseline.has(key)) continue;
@@ -1541,6 +1669,7 @@ export const L15_HZ_BASELINE = {
 
 const physicsTestSignal = /\b(?:physics_frame|_physics_process)\b/;
 const hardcodedHz = /\b1\.0\s*\/\s*(?:60|90|120)(?:\.0)?\b|\*\s*(?:60|90|120)\.0\b/g;
+const hasHardcodedHz = /\b1\.0\s*\/\s*(?:60|90|120)(?:\.0)?\b|\*\s*(?:60|90|120)\.0\b/;
 
 function hasHzLiteralHint(text) {
   return text.includes("60") || text.includes("90") || text.includes("120");
@@ -1548,7 +1677,12 @@ function hasHzLiteralHint(text) {
 
 export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   const listed = baseline[rel] ?? 0;
-  if ((!hasHzLiteralHint(text) || !physicsTestSignal.test(text)) && listed === 0) return [];
+  if (
+    listed === 0 &&
+    (!hasHzLiteralHint(text) || !hasHardcodedHz.test(text) || !physicsTestSignal.test(text))
+  ) {
+    return [];
+  }
   const lines = codeLines(text);
   const isPhysics = lines.some((line) => physicsTestSignal.test(line.raw));
   const sites = isPhysics
@@ -1595,6 +1729,12 @@ const L16_MESSAGE =
   "source-text SHA-pinning of res://src/ in tests creates hidden diff coupling; assert behavioral invariants instead";
 
 export function lintL16(file, text) {
+  if (
+    (!text.includes("sha256") && !text.includes("md5")) ||
+    (!text.includes("FileAccess.get_sha256") && !text.includes("FileAccess.get_file_as_string"))
+  ) {
+    return [];
+  }
   const lines = codeLines(text);
   const results = [];
   const seenLines = new Set();
@@ -1628,6 +1768,7 @@ const L17_MESSAGE =
   "edit-watcher or session-residue comment narrates deleted or former code; describe how the code works now and keep change history in commits";
 
 function extractGdComment(line) {
+  if (!line.includes("#")) return null;
   let quote = null;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
@@ -1773,13 +1914,20 @@ export function lintL20(file, rel, text) {
   return results;
 }
 
-export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 proof"]) {
+export function lintL21(
+  sketchDir,
+  relative,
+  presets = ["Linux x64", "Linux x64 proof"],
+  { preloadedSrcFiles = null } = {},
+) {
   const presetPath = path.join(sketchDir, "export_presets.cfg");
   if (!existsSync(presetPath)) return [];
   const presetText = readFileSync(presetPath, "utf8");
   const results = [];
-  for (const presetName of presets) {
-    const { problems } = checkPreset({ sketch: sketchDir, presetText, presetName });
+  for (const { presetName, problems } of checkPresets(sketchDir, presets, {
+    presetText,
+    preloadedSrcFiles,
+  })) {
     for (const problem of problems) {
       results.push(
         finding("L21", `${relative}/export_presets.cfg`, 1, `[${presetName}] ${problem}`),
@@ -1789,34 +1937,46 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   return results;
 }
 
+const maskedGdCache = new Map();
+
 function maskGdStringsAndComments(text) {
+  let cached = maskedGdCache.get(text);
+  if (cached !== undefined) return cached;
   const out = [];
   for (const line of text.split("\n")) {
     const code = stripGdLineComment(line);
+    if (!code.includes('"') && !code.includes("'")) {
+      out.push(code);
+      continue;
+    }
     let buf = "";
+    let segStart = 0;
     let quote = null;
+    let strStart = 0;
     for (let i = 0; i < code.length; i++) {
       const ch = code[i];
       if (quote) {
         if (ch === "\\" && i + 1 < code.length) {
-          buf += "__";
           i++;
         } else if (ch === quote) {
-          buf += ch;
+          buf += "_".repeat(i - strStart) + ch;
           quote = null;
-        } else {
-          buf += "_";
+          segStart = i + 1;
         }
       } else if (ch === '"' || ch === "'") {
+        buf += code.slice(segStart, i + 1);
         quote = ch;
-        buf += ch;
-      } else {
-        buf += ch;
+        strStart = i + 1;
       }
     }
+    if (quote) buf += "_".repeat(code.length - strStart);
+    else if (segStart < code.length) buf += code.slice(segStart);
     out.push(buf);
   }
-  return out.join("\n");
+  cached = out.join("\n");
+  if (maskedGdCache.size > 4096) maskedGdCache.clear();
+  maskedGdCache.set(text, cached);
+  return cached;
 }
 
 export const L22_CAPTION_MIN_PX = 15;
@@ -1863,20 +2023,26 @@ function findDrawStringFontSizeSites(text) {
 export function lintL22(file, rel, text) {
   if (!rel.startsWith("src/ui/") && !rel.startsWith("src/presentation/")) return [];
   const results = [];
-  for (const line of codeLines(text)) {
-    const code = stripGdLineComment(line.raw);
-    const match = code.match(uiFontSizeLiteral);
-    if (!match) continue;
-    const px = Number(match[1] ?? match[2]);
-    if (px > 0 && px < L22_CAPTION_MIN_PX) {
-      results.push(
-        finding(
-          "L22",
-          file,
-          line.number,
-          `hardcoded UI font size ${px}px is below WordBudget.CAPTION_MIN_PX (${L22_CAPTION_MIN_PX}px); use UiTokens or >= ${L22_CAPTION_MIN_PX}px`,
-        ),
-      );
+  if (
+    text.includes("add_theme_font_size_override") ||
+    text.includes("font_size") ||
+    text.includes("FONT")
+  ) {
+    for (const line of codeLines(text)) {
+      const code = stripGdLineComment(line.raw);
+      const match = code.match(uiFontSizeLiteral);
+      if (!match) continue;
+      const px = Number(match[1] ?? match[2]);
+      if (px > 0 && px < L22_CAPTION_MIN_PX) {
+        results.push(
+          finding(
+            "L22",
+            file,
+            line.number,
+            `hardcoded UI font size ${px}px is below WordBudget.CAPTION_MIN_PX (${L22_CAPTION_MIN_PX}px); use UiTokens or >= ${L22_CAPTION_MIN_PX}px`,
+          ),
+        );
+      }
     }
   }
   if (text.includes("draw_string")) {
@@ -1904,16 +2070,17 @@ export function lintL23(file, text) {
     if (typedNodeParam.test(match[2])) typedNodeFuncs.add(match[1]);
   }
   if (typedNodeFuncs.size === 0) return [];
+  const fnMatchers = [...typedNodeFuncs].map((fn) => ({
+    fn,
+    re: new RegExp(`call_deferred\\s*\\(\\s*["']${fn}["']|\\b${fn}\\s*\\.\\s*call_deferred\\s*\\(`),
+  }));
   const results = [];
   for (const line of codeLines(text)) {
+    if (!line.raw.includes("call_deferred")) continue;
     const code = stripGdLineComment(line.raw);
     if (!code.includes("call_deferred")) continue;
-    for (const fn of typedNodeFuncs) {
-      if (
-        new RegExp(
-          `call_deferred\\s*\\(\\s*["']${fn}["']|\\b${fn}\\s*\\.\\s*call_deferred\\s*\\(`,
-        ).test(code)
-      ) {
+    for (const { fn, re } of fnMatchers) {
+      if (code.includes(fn) && re.test(code)) {
         results.push(
           finding(
             "L23",
@@ -1931,6 +2098,14 @@ export function lintL23(file, text) {
 const bannedNetworkClass = /\b(?:HTTPRequest|WebSocketPeer|ENetMultiplayerPeer|MultiplayerAPI)\b/;
 
 export function lintL24(file, text) {
+  if (
+    !text.includes("HTTPRequest") &&
+    !text.includes("WebSocketPeer") &&
+    !text.includes("ENetMultiplayerPeer") &&
+    !text.includes("MultiplayerAPI")
+  ) {
+    return [];
+  }
   const results = [];
   for (const line of codeLines(text)) {
     const code = stripGdLineComment(line.raw);
@@ -1954,8 +2129,15 @@ const testAssertionOrVerdict =
 
 export function lintL26(file, text) {
   if (!file.endsWith("_test.gd")) return [];
-  for (const line of codeLines(text)) {
-    const code = stripGdLineComment(line.raw);
+  let pos = 0;
+  while (pos <= text.length) {
+    let end = text.indexOf("\n", pos);
+    if (end === -1) end = text.length;
+    const raw = text.slice(pos, end);
+    pos = end + 1;
+    const trimmed = raw.trimStart();
+    if (trimmed.length === 0 || trimmed.startsWith("#") || trimmed.startsWith("//")) continue;
+    const code = stripGdLineComment(raw);
     if (testSubclassesTest.test(code) || testAssertionOrVerdict.test(code)) return [];
   }
   return [
@@ -2229,13 +2411,17 @@ export function lintL29(file, rel, text) {
   return results;
 }
 
-function sources(directory, extensions) {
-  return walkEntries(directory)
+function readSourceEntries(entries, extensions) {
+  return entries
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
     .map((entry) => ({
       path: path.relative(root, entry.full).split(path.sep).join("/"),
       text: readFileSync(entry.full, "utf8"),
     }));
+}
+
+function sources(directory, extensions) {
+  return readSourceEntries(walkEntries(directory), extensions);
 }
 
 export function lintSketch(sketch) {
@@ -2245,7 +2431,8 @@ export function lintSketch(sketch) {
     readFileSync(path.join(directory, "src", "movement", "tuning.gd"), "utf8"),
   );
   const findings = [];
-  const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
+  const testEntries = walkEntries(path.join(directory, "tests"));
+  const testFiles = readSourceEntries(testEntries, new Set([".gd"]));
   const seenTestRels = new Set();
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
@@ -2268,7 +2455,12 @@ export function lintSketch(sketch) {
   const lit = new Set();
   const contacted = new Set();
   const seenSrcRels = new Set();
-  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
+  const srcEntries = walkEntries(path.join(directory, "src"));
+  const srcFiles = readSourceEntries(srcEntries, new Set([".gd"]));
+  const srcFilesWithRel = srcFiles.map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
   const canonicalIds = sketch === "core-loop" ? loadCanonicalIds(directory) : CANONICAL_IDS;
   const batchDriverPath = path.join(directory, "tools", "test_batch_driver.gd");
   const driverText =
@@ -2277,17 +2469,18 @@ export function lintSketch(sketch) {
       : "";
   const driverRefs = driverText ? parseBatchDriverRefs(driverText) : new Set();
   const driverVars = driverText ? parseBatchDriverVars(driverText) : new Set();
-  for (const file of srcFiles) {
+  for (const file of srcFilesWithRel) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
     findings.push(...lintL7(file.path, file.text));
     if (sketch !== "core-loop") continue;
-    const rel = file.path.slice(relative.length + 1);
+    const { rel } = file;
     seenSrcRels.add(rel);
-    if (codeLines(file.text).some((line) => lightNew.test(line.raw))) lit.add(rel);
+    const lightSites = lightNewSites(file.text);
+    if (lightSites.length > 0) lit.add(rel);
     if (hasContactHint(file.text) && hasContactQuery.test(maskGdStringsAndComments(file.text)))
       contacted.add(rel);
-    findings.push(...lintL6(file.path, rel, file.text));
+    findings.push(...lintL6Sites(file.path, rel, lightSites));
     findings.push(...lintL8(file.path, rel, file.text));
     findings.push(...lintL9(file.path, file.text, rel));
     findings.push(...lintL10(file.path, rel, file.text));
@@ -2311,18 +2504,20 @@ export function lintSketch(sketch) {
   }
   if (sketch === "core-loop") {
     findings.push(...lintL14Baseline(seenSrcRels, relative));
-    findings.push(...lintL21(directory, relative));
+    findings.push(
+      ...lintL21(directory, relative, undefined, { preloadedSrcFiles: srcFilesWithRel }),
+    );
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") {
     const preloadedFiles = [
-      ...srcFiles.map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+      ...srcFilesWithRel,
       ...toolFiles
         .filter((file) => file.path.endsWith(".gd"))
         .map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
-      ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
+      ...readSourceEntries(srcEntries, new Set([".tscn"])).map((file) => ({
         ...file,
         rel: file.path.slice(relative.length + 1),
       })),
@@ -2342,11 +2537,15 @@ export function lintSketch(sketch) {
     const namesPath = existsSync(NAMES_DATA_FILE)
       ? NAMES_DATA_FILE
       : path.join(directory, "design-v3", "NAMES.md");
+    const bindingsFile = srcFilesWithRel.find((file) => file.rel === "src/core/bindings.gd");
     const words = lintWords({
       sketchDir: directory,
       prefix: relative,
       names: readFileSync(namesPath, "utf8"),
-      bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
+      bindings: bindingsFile
+        ? bindingsFile.text
+        : readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
+      preloadedSrcFiles: srcFilesWithRel,
     });
     findings.push(...words.findings);
     findings.words = { read: words.read, total: words.total };
@@ -2360,12 +2559,11 @@ export function lintSketch(sketch) {
     ),
   ];
   findings.push(...lintL3(flagFiles, tuning));
-  const tests = walkEntries(path.join(directory, "tests"));
-  findings.push(...lintL4(tests, `${relative}/tests`));
+  findings.push(...lintL4(testEntries, `${relative}/tests`));
   const quarantine = path.join(directory, "tests", "QUARANTINE.tsv");
   if (existsSync(quarantine)) {
     const names = new Set(
-      tests
+      testEntries
         .filter((entry) => !entry.dir && /^[^/]+\.gd$/.test(entry.rel))
         .map((entry) => entry.rel.replace(/\.gd$/, "")),
     );
