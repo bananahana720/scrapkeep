@@ -39,7 +39,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
-const EXPECTED_CHECKS := 33
+const EXPECTED_CHECKS := 34
 
 var _t := T.new("w45_neon_hardening_test")
 var _game
@@ -336,6 +336,12 @@ func _check_element_field() -> void:
 		and world_dir_c2.distance_to(diag) < 0.001,
 		"same_mesh=%s same_mat=%s puffs=%d world_dir=%s want=%s" % [is_same(c1.mesh, c2.mesh), is_same(c1.material_override, c2.material_override),
 			(field.get("_puffs") as Array).size(), world_dir_c2, diag])
+	field._process(ElementField.PUFF_SECONDS)
+	var nodes := field.get_child_count()
+	for i in 100:
+		field._draw_cone({"at": Vector3.ZERO, "dir": Vector3.FORWARD, "length": ElementField.SHARD_CONE_LENGTH, "half_angle": deg_to_rad(ElementField.SHARD_CONE_DEG)})
+		field._process(ElementField.PUFF_SECONDS)
+	_t.eq("a hundred spent cones leave no node behind", field.get_child_count(), nodes)
 	# Shards capped at MAX_SHARDS under 20 rapid bursts without freeing earlier bursts.
 	field.shard_burst(Vector3.ZERO)
 	var first_shard: Node3D = (field.get("_shards") as Array)[0]["node"]

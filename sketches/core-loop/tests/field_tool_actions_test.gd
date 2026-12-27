@@ -265,6 +265,15 @@ func _bellows(game) -> void:
 	_t.eq("A slam on dry ground makes one working lift", field.steam_cloud_count(), 1)
 	if field.steam_cloud_count() == 1:
 		_t.check("The cloud reaches the player", int(field.steam_clouds()[0].lifts) > 0)
+		var cloud: Dictionary = field.steam_clouds()[0]
+		for crowd in [false, true]:
+			var before := int(cloud.lifts)
+			for tick in 6:
+				await physics_frame
+				field._horde_cache_frame = Engine.get_physics_frames()
+				field._horde_cache_val = crowd
+				field.step(0.0)
+			_t.eq("The cloud lifts on every tick, crowd %s" % crowd, int(cloud.lifts) - before, 12)
 		var reaction: Dictionary = game.build.apply_element("arc", at, "test")
 		_t.eq("Lightning spends the lift on a storm pulse", reaction.get("behaviour"), "storm_pulse")
 		_t.eq("The spent cloud is gone", field.steam_cloud_count(), 0)
