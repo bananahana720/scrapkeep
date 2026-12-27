@@ -4,8 +4,11 @@
 const float SUNK_AT = 0.56;
 const float SUNK_RADIUS = 0.925;
 
+float fitting_sunk(vec3 vertex, vec3 eye_from_centre, float sink_from) {
+	return smoothstep(sink_from, SUNK_AT, dot(normalize(vertex), normalize(eye_from_centre)));
+}
+
 vec3 sink_fitting(vec3 vertex, vec3 eye_from_centre, float sink_from) {
-	float squarely = dot(normalize(vertex), normalize(eye_from_centre));
-	float stands = length(vertex);
-	return vertex * mix(1.0, min(1.0, SUNK_RADIUS / stands), smoothstep(sink_from, SUNK_AT, squarely));
+	float sunk = fitting_sunk(vertex, eye_from_centre, sink_from);
+	return vertex * mix(1.0, min(1.0, SUNK_RADIUS / length(vertex)), sunk);
 }

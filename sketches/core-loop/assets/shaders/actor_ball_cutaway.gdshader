@@ -81,11 +81,14 @@ void vertex() {
 	if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
 		VERTEX.y = seat_back_top;
 	}
+	local_normal = NORMAL;
 	if (sink_from < 1.0) {
-		VERTEX = sink_fitting(VERTEX, (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz, sink_from);
+		vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+		// A side pulled down lies flat, so it takes the light of the shell under it: with its old normal it shone pale.
+		NORMAL = normalize(mix(NORMAL, normalize(VERTEX), min(1.0, 2.0 * fitting_sunk(VERTEX, eye, sink_from))));
+		VERTEX = sink_fitting(VERTEX, eye, sink_from);
 	}
 	local_pos = VERTEX;
-	local_normal = NORMAL;
 	world_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
