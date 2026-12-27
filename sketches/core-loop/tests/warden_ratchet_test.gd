@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=60s
 
 const Warden := preload("res://src/combat/warden.gd")
 const Reactor := preload("res://src/combat/warden_reactor.gd")
@@ -177,5 +178,3 @@ func _cancelled(d, m, root) -> bool:
 	m._charging = false
 	d.step(m, 1.0 / 90.0)
 	return not is_instance_valid(d._sheet_view)
-
-# smoke: solo timeout=60s

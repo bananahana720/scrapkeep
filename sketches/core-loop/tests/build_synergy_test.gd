@@ -270,7 +270,8 @@ func _check_thermal_shock() -> void:
 	var before: Array = _build.sheet.elements_for("slam")
 	run.add_part("echo_locator", "test")
 	var after: Array = _build.sheet.elements_for("slam")
-	_report("thermal shock", not "thermal_shock" in _build.sheet.synergies or before.is_empty()
+	_report("thermal shock", before.is_empty()
+			and "thermal_shock" in _build.sheet.synergies
 			and "arc" in after and "frost" in after
 			and "thermal_shock" in _build.active_synergies() and is_equal_approx(_build.field.shatter_scale, 2.0)
 			and _build.accretion.halo_visible("thermal_shock"),

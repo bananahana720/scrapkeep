@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 
 const BAND_LOW := 0.25
 const BAND_HIGH := 0.75
-const GATE_BAND := false # PC-PACK flips this to true.
+const GATE_BAND := true
 # Specials that grant the fire boost through _overdrive_blast with boost left true
 # (combat.gd:2180 default, :2194-2195 grants _boost(OVERDRIVE_SECONDS)): _fire_point_blank
 # (combat.gd:1489-1493) is one. They carry no "duration" key, so the scan below names them.

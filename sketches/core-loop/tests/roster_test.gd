@@ -124,7 +124,7 @@ func _check_kits() -> void:
 	for def in ClassDef.all():
 		var slots := [def.weapon_id, def.movement_id, def.special_id, def.smash_id]
 		var nodes := UpgradeTree.nodes(def.id).size()
-		_t.check("R3 %s kit and tree" % def.id, slots.all(func(s): return AbilityState.ABILITIES.has(s)) and nodes == 30,
+		_t.check("R3 %s kit and tree" % def.id, slots.all(func(s): return AbilityState.ABILITIES.has(s)) and nodes == 30 and not Harmony.motif(def.motif).is_empty(),
 			"slots %s, %d tree nodes, motif %s has no Harmony row: %s" % [slots, nodes, def.motif, Harmony.motif(def.motif).is_empty()])
 	var warned: Array = ROSTER.filter(func(id): return UpgradeTree.unknown_warned.has(id))
 	_t.eq("R3 no roster pilot is an unknown tree", warned, [])

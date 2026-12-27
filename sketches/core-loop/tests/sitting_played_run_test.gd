@@ -86,7 +86,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 		else:
 			t.check("%s fired in the played run" % loop, fired.get(loop, false), detail)
 			fired_count += 1 if fired.get(loop, false) else 0
-	t.eq("every one of the six loops was checked", count, 6)
+	t.eq("every one of the five loops was checked", count, LOOPS.size())
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
 	_check_profile(t, full)
 	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "fired": fired}))
@@ -100,7 +100,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 		for loop in LOOPS:
 			if loop != off and cfired.get(loop, false) == fired.get(loop, false):
 				others += 1
-		t.eq("the %s control changes that loop only" % off, others, 5)
+		t.eq("the %s control changes that loop only" % off, others, LOOPS.size() - 1)
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 
 

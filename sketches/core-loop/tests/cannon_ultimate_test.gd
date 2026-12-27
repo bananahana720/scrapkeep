@@ -11,6 +11,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const Ultimate := preload("res://src/combat/ultimate.gd")
 const T := preload("res://tests/support/t.gd")
 const DT := 1.0 / 60.0
 const HOME := Vector3(0.0, 101.5, 0.0)
@@ -238,11 +239,14 @@ func _cases() -> void:
 
 	await _reset()
 	foe = _enemy(target + Vector3.UP)
+	_game.run.mass = 0.0
 	var hp: float = foe.hp
-	_combat._cannon_set_piece_hit(foe, 60.0, HOME, true, false, {})
+	_ult._cannon_landing(target, Ultimate.HEFT_MULT[_ult.heft_index()], 1.0)
 	var class_one: float = hp - foe.hp
 	hp = foe.hp
-	_combat._cannon_set_piece_hit(foe, 60.0 * 1.6, HOME, true, false, {})
+	_game.run.mass = 1800.0
+	_ult._cannon_landing(target, Ultimate.HEFT_MULT[_ult.heft_index()], 1.0)
+	_game.run.mass = 0.0
 	_t.near("class V damage follows the heft table", (hp - foe.hp) / class_one, 1.6, 0.001)
 	foe.kind = "mind_fixture"
 	_t.near("boss takes half set-piece damage", _combat._cannon_set_piece_hit(foe, 60.0, HOME, true, false, {}), 30.0)

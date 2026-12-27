@@ -379,9 +379,10 @@ func _pause_asks() -> void:
 	_t.check("a tap of X inside the guard is not the second press", _quits == 2 and menu.armed() == "quit", "quits %d, armed '%s'" % [_quits, menu.armed()])
 	menu.step_arm(menu.ARM_GUARD)
 	_key(KEY_X)
+	var tapped: bool = _quits == 3 and menu.armed() == ""
 	menu.step_quit(menu.QUIT_HOLD + 0.01)
 	_key(KEY_X, false)
-	_t.check("a tap of X on the asking Quit row quits, once", _quits == 3 and menu.armed() == "", "quits %d, armed '%s'" % [_quits, menu.armed()])
+	_t.check("a tap of X on the asking Quit row quits, once", tapped and _quits == 3 and menu.armed() == "", "tapped %s, quits %d, armed '%s'" % [tapped, _quits, menu.armed()])
 	_key(KEY_N)
 	menu.step_arm(menu.ARM_GUARD)
 	_key(KEY_N)

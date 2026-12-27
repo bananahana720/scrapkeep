@@ -277,9 +277,9 @@ func _check_tick_builds(holder: Node3D) -> void:
 	t.check("ticks: stage 1's scatter is built at setup", scatter != null and scatter.is_ready())
 	ticked.prepare(2)
 	var ground = ticked.park_ground(2)
-	# _roots, not geometry_root(): geometry_root() finishes a build still in progress.
-	var root = ticked.geometry_root(2)
-	t.check("ticks: parked tiles and scenery stay out of collision", _parked(root))
+	# Read Stage2 from parent (not geometry_root()): geometry_root() finishes a build still in progress.
+	var root = parent.get_node_or_null("Stage2")
+	t.check("ticks: parked tiles and scenery stay out of collision", root != null and _parked(root))
 	var rows = root.get_node_or_null("ParkRows") if root != null else null
 	var scatter2 = root.get_node_or_null("GroundScatter") if root != null else null
 	t.check("ticks: prepare(2) builds stage 2's ground on the spot", ground != null and ground.is_ready())

@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=60s
 
 const JoltLayer := preload("res://src/combat/jolt_layer.gd")
 const BoomTender := preload("res://src/combat/boom_tender.gd")
@@ -96,5 +97,3 @@ func _run() -> void:
 	_t.check("the mat leads at most two of its radii", JoltLayer.LAY_AHEAD <= 12.0 + 0.001)
 	_t.check("the boom leads no further than its lane plus the cruise of half a sweep", BoomTender.LEAD_REACH <= BoomTender.LANE_LENGTH + 2.0)
 	quit(_t.verdict())
-
-# smoke: solo timeout=60s

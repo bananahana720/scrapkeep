@@ -231,11 +231,11 @@ func _physics_process(_delta: float) -> bool:
 				_ahead = _hud_ahead()
 				_first_by = _open_within() + _frames(_ahead * Hud.ACH_TOTAL)
 				_both_by = _first_by + _card_life_frames() + _next_within()
+				_marked_early = false
 				_next("open")
 		"open":
 			if _opened < 0 and _card_up():
 				_opened = _wait
-				_marked_early = false
 				_report("held card opens", _ceremony().view.card.get("part", "") == _first or _banner().showing(), "%s opens %d frames after the Warden's break" % [_first, _wait])
 				_report("seen only now", _seen_either(_first) and not _marked_early, "%s seen in a record at the frame its first card shows, not before" % _first)
 			if _opened < 0 and _seen_either(_first):

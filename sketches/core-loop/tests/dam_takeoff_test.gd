@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 const T := preload("res://tests/support/t.gd")
 
 # E1-05a (ruling ek, design-v3/WAYFINDING.md 2.2): the Dam's intake takeoff and the intake zip's catch. The takeoff
@@ -142,7 +143,7 @@ func _roll(at: Vector2, dir: Vector2, k: float, goal: float) -> Dictionary:
 	var hold := 2
 	if _game.world.ride != null or _rode:
 		_game.world.ride = null
-		hold = 100
+		hold = ceili((Contraptions.CABLE_REST + 0.1) * float(Engine.physics_ticks_per_second))
 	for i in hold:
 		_game.player.set_velocity_now(Vector3.ZERO, "probe")
 		_game.player.body().global_position = _game.ctx.terrain.drop_point(at.x, at.y, 1.0)

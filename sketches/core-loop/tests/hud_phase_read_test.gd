@@ -254,8 +254,13 @@ func _marker_checks(at: Vector3) -> void:
 		if m["tag"] != "MAGNET" and EdgeMarkers._free(EdgeMarkers.mark_rect(m["box"], "MAGNET"), EdgeMarkers.mark_view(size), others):
 			bare.append(m)
 	_t.check("P6 every pair of brackets with room wears the tag, and no mark covers another", not covered and bare.is_empty(), "marks %s" % [marks])
-	_t.eq("P6 the tags are counted as words on the screen", Array(markers.drawn_words()).size() if not markers._shown.is_empty() else -1,
-		markers._shown.filter(func(m): return m.get("tag", "") != "").size() if not markers._shown.is_empty() else -1)
+	markers._process(0.0)
+	var words := Array(markers.drawn_words())
+	var shown_tags: int = markers._shown.filter(func(m): return m.get("tag", "") != "").size()
+	var mark_tags: int = marks.filter(func(m): return m.get("tag", "") != "").size()
+	_t.check("P6 the tags are counted as words on the screen", not markers._shown.is_empty() and not words.is_empty()
+		and "MAGNET" in words and words.size() == shown_tags and words.size() == mark_tags,
+		"drawn_words %s vs shown %d / marks %d (shown=%d)" % [words, shown_tags, mark_tags, markers._shown.size()])
 	var crowd: Array[Rect2] = [Rect2(100, 100, 80, 40)]
 	_t.eq("P6 a tag has no room over another mark", [EdgeMarkers._free(Rect2(150, 120, 40, 20), Rect2(0, 0, 400, 400), crowd), EdgeMarkers._free(Rect2(200, 200, 40, 20), Rect2(0, 0, 400, 400), crowd),
 		EdgeMarkers._free(Rect2(380, 200, 40, 20), Rect2(0, 0, 400, 400), crowd)], [false, true, false])

@@ -7,6 +7,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const Parts := preload("res://src/build/parts.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
@@ -320,9 +321,14 @@ func _tree_cases() -> void:
 		all_knobs = all_knobs and nodes[i + 14].get("knob", {}).has(knobs[i])
 	_t.check("all sixteen depth 4 nodes add their specified knob", all_knobs)
 	# These are pilot-tree ops; the unit adds no stacking PartDef or shared movement row.
+	var other_tree_ids := {}
+	for pilot in ClassDef.all():
+		if pilot.id != "demolitions_caster":
+			for other in UpgradeTree.nodes(pilot.id):
+				other_tree_ids[other["id"]] = true
 	var shared_movement := false
 	for n in nodes.slice(6):
-		shared_movement = shared_movement or n.get("class_id", "demolitions_caster") == ""
+		shared_movement = shared_movement or Parts.all_rows().has(n["id"]) or other_tree_ids.has(n["id"])
 	_t.check("every new movement op stays in Kest's tree", not shared_movement)
 
 
@@ -333,13 +339,15 @@ func _grants() -> void:
 	while FileAccess.file_exists("user://pc-kest-grants-%d-%d.json" % [OS.get_process_id(), serial]):
 		serial += 1
 	var stamp := "%d-%d" % [OS.get_process_id(), serial]
-	var profile := Profile.new("user://pc-kest-grants-%s.json" % stamp)
+	var profile_path := "user://pc-kest-grants-%s.json" % stamp
+	var codex_dir := "user://pc-kest-codex-%s" % stamp
+	var profile := Profile.new(profile_path)
 	profile.load_profile()
 	var events := Events.new()
 	var run = load("res://src/core/run_state.gd").new()
 	var codex := Codex.new()
 	root.add_child(codex)
-	codex.setup(events, run, null, "user://pc-kest-codex-%s" % stamp)
+	codex.setup(events, run, null, codex_dir)
 	for entry in CodexEntries.all():
 		codex.declare(entry)
 	var progress := Progress.new()
@@ -362,6 +370,15 @@ func _grants() -> void:
 	progress.free()
 	codex.free()
 	events.free()
+	for path in [profile_path, profile_path + ".tmp", profile_path + ".bak"]:
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			DirAccess.remove_absolute(abs_path)
+	var abs_codex := ProjectSettings.globalize_path(codex_dir)
+	if DirAccess.dir_exists_absolute(abs_codex):
+		for f in DirAccess.get_files_at(abs_codex):
+			DirAccess.remove_absolute(abs_codex.path_join(f))
+		DirAccess.remove_absolute(abs_codex)
 
 
 func _hand_snapshot(pilot: String, condition: String) -> Dictionary:

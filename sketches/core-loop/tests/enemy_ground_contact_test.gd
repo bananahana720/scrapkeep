@@ -100,6 +100,7 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 	enemy.walk_speed = 0.0
 	var sink := 0.0
 	var float_up := 0.0
+	var samples := 0
 	for i in 150:
 		await physics_frame
 		if i < 60 or not enemy.is_on_floor():
@@ -119,7 +120,10 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 				sink = maxf(sink, -gap)
 				lowest = minf(lowest, gap)
 		if lowest < INF:
+			samples += 1
 			float_up = maxf(float_up, lowest)
 	enemy.free()
 	await physics_frame
+	if samples == 0:
+		return Vector2(INF, INF)
 	return Vector2(sink, float_up)

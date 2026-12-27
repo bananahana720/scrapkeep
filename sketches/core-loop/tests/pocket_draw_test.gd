@@ -444,14 +444,14 @@ func _detours(arm: Dictionary) -> void:
 		t.check("D10 independent permissive bound: " + row.map, is_equal_approx(row.detour_bound, bound), str(row.detour_bound) + " vs " + str(bound))
 		# Every park reads its floor against the anchors prepare() actually leaves after keep-outs and TIDY.
 		var anchors: Array = load(MODEL).prepare(graph, Map.new("res://src/world/park/%s.json" % row.map)).anchors
+		if row.map in model_tidy():
+			t.check("level ground leaves anchors: " + row.map, not anchors.is_empty())
 		if not anchors.is_empty():
 			var reach_low := INF
 			var reach_high := 0.0
 			for anchor in anchors:
 				reach_low = minf(reach_low, distance[anchor.node])
 				reach_high = maxf(reach_high, distance[anchor.node])
-			if row.map in model_tidy():
-				t.check("level ground leaves anchors: " + row.map, not anchors.is_empty())
 			bound = minf(bound, reach_high / reach_low)
 			t.check("D10 anchor bound: " + row.map, is_equal_approx(row.anchor_bound, bound), str(row.anchor_bound) + " vs " + str(bound))
 		var floor_value := minf(2.0, 0.9 * bound)
