@@ -79,6 +79,7 @@ func _crease(degrees: float, speed: float, ours: bool) -> float:
 	var tilt := deg_to_rad(degrees)
 	var widest := 0.0
 	var past := 0
+	@warning_ignore("integer_division")
 	while past < Engine.physics_ticks_per_second / 3:
 		await physics_frame
 		var from: Vector3 = _game.player.ball_position() - at

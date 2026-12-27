@@ -659,10 +659,10 @@ class LampPool extends Node3D:
 		pool.light(spec, stage_root, player)
 
 	static func lamp() -> OmniLight3D:
-		var light := OmniLight3D.new()
-		light.shadow_enabled = false
-		light.light_specular = 0.2
-		return light
+		var made := OmniLight3D.new()
+		made.shadow_enabled = false
+		made.light_specular = 0.2
+		return made
 
 	func light(spec: Dictionary, stage_root: Node3D, player) -> void:
 		_spec = spec

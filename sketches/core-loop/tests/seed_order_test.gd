@@ -11,6 +11,8 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 
+const Destructibles := preload("res://src/world/destructibles.gd")
+
 const CREW := 12
 
 var _t := T.new("seed_order_test")
@@ -47,6 +49,8 @@ func _run() -> void:
 	_t.eq("two hits on one tick are listed in the order they were booked", _booked(false), ["a", "b"])
 	_t.eq("and so they are when the younger machine books first", _booked(true), ["b", "a"])
 	_two_on_one_spot()
+	_equal_turns()
+	_equal_shrapnel()
 	quit(_t.verdict())
 
 
@@ -98,18 +102,61 @@ func _booked(younger_first: bool) -> Array:
 	return out
 
 
+# The pair, with the younger object first in the tree when `swapped`.
+func _pair(yard: Yard, swapped: bool) -> Array:
+	var older := _unit(yard, 1)
+	var younger := _unit(yard, 2)
+	if swapped:
+		yard.move_child(younger, 0)
+	return [younger, older] if swapped else [older, younger]
+
+
 func _two_on_one_spot() -> void:
-	WaitingPlaces.forget()
-	LandingBook.watch(Vector3.ZERO, 0.0, true, 1, true)
-	var yard := Yard.new()
-	root.add_child(yard)
-	var pair := [_unit(yard, 1), _unit(yard, 2)]
-	var ways := []
-	for round_no in 2:
-		ways.clear()
-		for unit: Unit in pair:
-			ways.append(WaitingPlaces.spread(unit, Vector3.ZERO, 5.0))
-	_t.check("two on one spot part to either side, the first to the left", ways[0].x < -0.5 and ways[1].x > 0.5, str(ways))
-	WaitingPlaces.forget()
-	AttackBudget.reset_tree(null)
-	yard.free()
+	for swapped: bool in [false, true]:
+		WaitingPlaces.forget()
+		LandingBook.watch(Vector3.ZERO, 0.0, true, 1, true)
+		var yard := Yard.new()
+		root.add_child(yard)
+		var pair := _pair(yard, swapped)
+		var ways := []
+		for round_no in 2:
+			ways.clear()
+			for unit: Unit in pair:
+				ways.append(WaitingPlaces.spread(unit, Vector3.ZERO, 5.0))
+		_t.check("two on one spot part to either side, the first in the tree to the left%s" % (", also when it is the younger object" if swapped else ""),
+			ways[0].x < -0.5 and ways[1].x > 0.5, str(ways))
+		WaitingPlaces.forget()
+		AttackBudget.reset_tree(null)
+		yard.free()
+
+
+# Two that ask to strike on one tick: the first in the tree gets the turn, whoever asks first and whichever is older.
+func _equal_turns() -> void:
+	for swapped: bool in [false, true]:
+		for last_asks_first: bool in [false, true]:
+			AttackBudget.reset_tree(self)
+			var yard := Yard.new()
+			root.add_child(yard)
+			var pair := _pair(yard, swapped)
+			for unit: Unit in pair:
+				unit.set_meta(AttackBudget.ALLY_WAITING, 0)
+				unit.add_to_group(AttackBudget.ALLY_WAITING)
+			var order := [pair[1], pair[0]] if last_asks_first else pair
+			var got := order.map(func(unit: Unit) -> bool: return AttackBudget.ask_ally(unit))
+			_t.eq("two waited equally long, %s object first in the tree, %s asks first: the first in the tree gets the turn" % ["younger" if swapped else "older", "the last" if last_asks_first else "it"],
+				got, [false, true] if last_asks_first else [true, false])
+			AttackBudget.reset_tree(self)
+			yard.free()
+
+
+# Machines all equally far from a break are struck in the order of the tree.
+func _equal_shrapnel() -> void:
+	for swapped: bool in [false, true]:
+		var yard := Yard.new()
+		root.add_child(yard)
+		var found := _pair(yard, swapped).map(func(unit: Unit) -> Array: return [5.0, unit])
+		found.reverse()
+		found.sort_custom(Destructibles.struck_before)
+		_t.eq("two equally far from a break, %s object first in the tree: the first in the tree is struck first" % ("younger" if swapped else "older"),
+			found.map(func(hit: Array) -> int: return hit[1].get_index()), [0, 1])
+		yard.free()

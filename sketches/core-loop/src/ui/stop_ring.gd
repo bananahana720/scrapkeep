@@ -69,11 +69,11 @@ func _process(delta: float) -> void:
 		var out: Vector3 = game.combat.open_way()
 		if out != Vector3.ZERO:
 			way = _screen_dir(game.player.shown_position() + out)
-	for call in _calls:
-		call.left -= delta
-	_calls = _calls.filter(func(call): return call.left > 0.0 and game != null and game.flow.in_play())
-	for call in _calls:
-		wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(call.at)})
+	for one in _calls:
+		one.left -= delta
+	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
+	for one in _calls:
+		wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(one.at)})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
 	if was or not wedges.is_empty() or shown():
 		queue_redraw()

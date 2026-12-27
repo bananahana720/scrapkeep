@@ -94,6 +94,7 @@ func _look_at(who: String, body) -> void:
 	var idle := 0
 	for i in PLACES:
 		# One blow after another without a pause, each while the last still glows.
+		@warning_ignore("integer_division")
 		var plate: MeshInstance3D = plates.keys()[i * plates.size() / PLACES]
 		var spot: Vector3 = plates[plate][0]
 		cream.paint(body, spot, reach, CREAM, 0.5, CREAM, 1.0)
@@ -111,6 +112,7 @@ func _look_at(who: String, body) -> void:
 	# Asking every plate again in every picture costs a quarter of a millisecond, so one blow chooses once.
 	var chosen: MeshInstance3D = cream.laid()[0] if not cream.laid().is_empty() else null
 	if chosen != null:
+		@warning_ignore("integer_division")
 		var last: MeshInstance3D = plates.keys()[(PLACES - 1) * plates.size() / PLACES]
 		var spot: Vector3 = plates[last][0]
 		var stood := chosen.global_transform

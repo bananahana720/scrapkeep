@@ -59,6 +59,7 @@ function tableSet(lines, from, to, holder) {
 }
 
 function directStarts(text, lines) {
+  if (!text.includes(".new(")) return [];
   const names = [...gameNames(text)];
   const made = [
     `${GAME_FILE}\\.new\\(`,
@@ -141,6 +142,7 @@ const RAW_WORDS = "OS\\.get_cmdline_user_args\\(\\)";
 const NO_WORDS = "\\.(?:is_empty\\(\\)|size\\(\\)\\s*(?:==|>|!=)\\s*0)";
 
 export function rawWordFilters(text) {
+  if (!text.includes("OS.get_cmdline_user_args()")) return [];
   const lines = text.split("\n").map((line) => line.replace(/^\s*#.*/, ""));
   const names = [
     ...lines

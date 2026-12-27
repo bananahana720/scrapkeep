@@ -1,5 +1,6 @@
 extends Node3D
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
@@ -88,7 +89,7 @@ var _gen := 0
 
 func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	_drop()
-	_build.call_deferred(_gen)
+	InPieces.last(_build.bind(_gen))
 
 
 func _on_cleared(_reason: String) -> void:

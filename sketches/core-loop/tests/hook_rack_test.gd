@@ -22,13 +22,14 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 # price the use key goes down once under the hook, "early" 6 m before it, where the piece is not hit at all.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
 # rolling past or through costs nothing, a whole ball finds a charge cell where a hurt one finds the repair, a buy hands in ledger leaves,
-# the unlocks and orders that spoke of the old shelves act on the racks, a full place on the hook swaps, a free one beside it takes nothing away, and a gift is free and shuts the other two.
+# the unlocks and orders that spoke of the old shelves act on the racks, a full place on the hook swaps, a free one beside it takes nothing away, a gift is free, waits for the use key like the rest and
+# shuts the other two, and a ball that only rolls through it leaves it hanging.
 
 const SPEED := 24.0
 const START := 24.9
-const HITS := ["through", "buy", "poor", "repair", "swap", "beside", "dear", "gift"]
+const HITS := ["through", "buy", "poor", "repair", "swap", "beside", "dear", "gift through", "gift"]
 const RATES := [60, 90, 120]
-const CASES := ["bare", "through", "early", "buy", "poor", "repair", "swap", "beside", "dear", "gift", "past"]
+const CASES := ["bare", "through", "early", "buy", "poor", "repair", "swap", "beside", "dear", "gift through", "gift", "past"]
 const AT := Vector2(-62.0, -70.0)
 const APPROACH := 14.0
 # A dear piece is for sale only once it has hung a while. The ball stands this far off until then.
@@ -36,7 +37,7 @@ const OUT_OF_REACH := 40.0
 const SETTLE_S := 0.10
 const PAST_SLACK := 0.05
 const TURN_SLACK_DEG := 0.5
-const NO_KEY := ["first", "bare", "through", "gift", "past"]
+const NO_KEY := ["first", "bare", "through", "gift through", "past"]
 # The ball has hit the piece here, and is not past it yet.
 const KEY_AT := -1.5
 const KEY_EARLY := -6.0
@@ -198,7 +199,7 @@ func _start_next() -> void:
 		"dear":
 			_rack = _racks.hang_dear(at, facing, "hot_rivets", 1)
 			_hook = _rack.hooks[0]
-		"gift":
+		"gift", "gift through":
 			run.start_pick = {"options": ["hot_rivets", "cogs", "core"], "taken": "", "rerolls_left": 0}
 			_rack = _racks.hang_gift(at, facing, 1)
 			_hook = _rack.hooks[0]
@@ -556,6 +557,8 @@ func _judge() -> void:
 			ok = ok and run.cogs == _cogs - _price and _other in run.parts and OLD in run.parts and _hook.part == null
 		"gift":
 			ok = ok and run.cogs == _cogs and "hot_rivets" in run.parts and _rack.hooks.all(func(hook) -> bool: return not hook.open)
+		"gift through":
+			ok = ok and run.cogs == _cogs and not got and run.start_pick_pending() and _racks.gift_waits() and _rack.hooks.all(func(hook) -> bool: return hook.open)
 		"past":
 			ok = ok and run.cogs == _cogs and not got and not _heard.any(func(kind: String) -> bool: return kind in [HookRacks.TAKEN, HookRacks.HELD, HookRacks.SALE])
 	_report("%dHz %s" % [hz, kind], ok, "%.2f -> %.2f m/s (bare %.2f), turned %.2f deg | cogs %d -> %d, price %d | parts %d -> %d | %s" % [

@@ -13,7 +13,6 @@ extends "res://tests/isle_again_test.gd"
 # PLANT --plant-lost -> [the posts that are left stay when he is beaten]
 
 const Moorings := preload("res://src/combat/island_moorings.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 
 
 func _go() -> void:
