@@ -53,6 +53,7 @@ const BossSpot := preload("res://src/ui/boss_spot.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const CarriedNote := preload("res://src/ui/carried_note.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
@@ -459,6 +460,7 @@ var _cogs: CogCounter
 var chain_counter: Control
 var nixie_rail: Control
 var consumable_slot: Control
+var carried_note: CarriedNote
 var instrument_display: InstrumentDisplay
 var damage_numbers: Control
 var pickup_lines: Control
@@ -573,6 +575,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	instruments.add_child(nixie_rail)
 	consumable_slot = ConsumableSlot.new()
 	instruments.add_child(consumable_slot)
+	carried_note = CarriedNote.new()
+	instruments.add_child(carried_note)
 	damage_numbers = DamageNumbers.new()
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
@@ -2017,6 +2021,9 @@ func layout(size: Vector2) -> void:
 		if consumable_slot != null:
 			var cons_right: float = (nixie_rail.piece_rect().position.x - BOTTOM_GAP) if nixie_rail.showing() else (size.x - MARGIN)
 			consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
+			# It keeps its place when the card goes away under it.
+			carried_note.place(cons_right - ConsumableSlot.SLOT_SIZE.x - float(UiTokens.GAP_S),
+				bottom.end.y - NixieRail.FLOOR - ConsumableSlot.SLOT_SIZE.y + ConsumableSlot.BOX_H * 0.5)
 	_laid_pieces = _piece_sizes()
 
 
@@ -2663,6 +2670,7 @@ func _process(delta: float) -> void:
 		chain_counter.visible = false
 		nixie_rail.clear()
 		consumable_slot.clear()
+		carried_note.clear()
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.096 if flow_arena else 0.144
@@ -2681,6 +2689,7 @@ func _process(delta: float) -> void:
 			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta,
 				game.player.shown_position().distance_to(home if home is Vector3 else machine.global_position))
 	var run = game.run
+	carried_note.step(delta, run.consumables, game.combat.consumable_uses, game.combat.last_consumable)
 	if hud_slow:
 		# Read at rest. A rolling ball has no use for a row of tubes.
 		var rows := buff_rows() if ability_bar.resting else []

@@ -125,6 +125,7 @@ export const SOURCES = [
     voice: true,
   },
   { path: "src/world/trade_pockets.gd", read: "rows", fields: ["name", "line"] },
+  { path: "src/build/consumables.gd", read: "rows", fields: ["does"] },
   {
     path: "src/presentation/music_credit.gd",
     read: "rows",
