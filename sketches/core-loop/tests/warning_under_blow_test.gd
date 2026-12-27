@@ -9,6 +9,10 @@
 # PLANT --plant=mix_lost -> [the mix is held through every take]
 # PLANT --plant=rev_quiet -> [an engine on a slow ball begins]
 # PLANT --plant=kettle_quiet -> [the shell near full heat begins]
+# PLANT --plant=quiet -> [where it comes down is no more than], [threat_whistle beside the ball is no more than]
+# PLANT --plant=near_quiet -> [in front and near is no more than]
+# PLANT --plant=beside_quiet -> [beside the ball is no more than]
+# PLANT --plant=calm_quiet -> [before the fight's mix is in is no more than]
 extends SceneTree
 
 # Rule: "leave this spot" at the moment of its hit is at least 1 dB quieter than the ball's own hard blow, equally loud
@@ -47,11 +51,15 @@ const CALM_OVER_DB := {"threat_hum": -0.5}
 const CALM_WAIT_S := 3.0
 const QUIET_DB := 15.0
 const QUIET_BELOW_DB := -60.0
+const SETTLED_S := 5
 const PLANT_DB := 14.0
 # An engine is booked this long before its hit. What is heard of a warning from its first moments, and how far under the blow.
 const REV_S := 1.0
 const FIRST_S := 0.3
 const BEGINS_DB := 12.0
+# No warning may be farther under the blow than this. That a take is louder than the silence before it says little, because
+# nothing else plays here (measured 0.7 to 7.0 dB under it).
+const LOST_DB := 12.0
 # The other warnings said beside the ball, as the game says them at their loudest: the call's time to the hit, level, pitch,
 # whether it is cut to end with the attack, and how long it is listened to.
 const BESIDE := {
@@ -124,14 +132,17 @@ func _run() -> void:
 			struck = enemy
 	# A mute of these buses is undone at the next change of the mix.
 	for bus in ["Music", "Ambient"]:
-		# The player has no slider for the weather, and set_volume leaves a bus without one as it is.
+		# Weather, water, wind and surroundings: the player has no slider for this bus, and set_volume leaves a bus without one as it is.
 		_audio.volumes[bus] = 0.0
 		_audio.set_volume(bus, 0.0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("StingerMusic"), true)
 	# What the enemies say on their arrival has to be over.
 	await _take(3.0)
-	for i in TRIES:
-		if _level(await _take(1.0)) < QUIET_BELOW_DB:
+	# One quiet second is not enough: a machine may speak up later, and the mix takes a while to come in.
+	var still := 0
+	for i in 2 * TRIES:
+		still = still + 1 if _level(await _take(1.0)) < QUIET_BELOW_DB and _audio.fight_room() == 1.0 else 0
+		if still == SETTLED_S:
 			break
 	_t.check("the mix is that of a fight", _audio.mix_state() in MixRows.FIGHT_STATES and _audio.fight_room() == 1.0, _audio.mix_state())
 	_strayed = 0
@@ -147,14 +158,20 @@ func _run() -> void:
 			continue
 		levels.append(heard["db"])
 		_t.check("%s stays %.0f dB under the hard blow" % [name, UNDER_DB], heard["db"] <= blow - UNDER_DB, "warning %.2f dB, blow %.2f dB" % [heard["db"], blow])
+		_not_lost("%s where it comes down" % name, heard["db"], blow)
 		_t.check("%s is heard on its side" % name, heard["right_db"] * landing[1] >= SIDE_DB, "right over left %+.1f dB" % heard["right_db"])
 	_t.check("the warning is as loud from far as from near", levels.size() == LANDINGS.size() and levels.max() - levels.min() <= SAME_DB, str(levels))
 	await _nearest_ones(ball, blow)
 	var beside := ball + Vector3(8.0, 0.0, 0.0)
 	for sound in KNOWN_OVER_DB:
-		var level := await _loudest(sound, func() -> void: _audio.play_at("threat_projectile", beside, 0.0, 1.0, "SFX", sound, 2), 1.2, [sound])
+		var say := func() -> void:
+			_audio.play_at("threat_projectile", beside, 0.0, 1.0, "SFX", sound, 2)
+			if _plant == "quiet":
+				_shift_all(-PLANT_DB)
+		var level := await _loudest(sound, say, 1.2, [sound])
 		print("known exception: %s is %+.1f dB against the hard blow, %.1f m from the camera" % [sound, level - blow, _eye().global_position.distance_to(beside)])
 		_t.check("%s, a known exception, is no louder than it was" % sound, level - blow <= KNOWN_OVER_DB[sound], "%+.1f dB" % (level - blow))
+		_not_lost("%s beside the ball" % sound, level, blow)
 	await _before_the_fight(ball, hard)
 	_t.check("the mix is held through every take", _strayed == 0, "%d steps outside it" % _strayed)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
@@ -197,24 +214,26 @@ func _nearest_ones(ball: Vector3, blow: float) -> void:
 		var said := {}
 		var say := func() -> void:
 			said["attack"] = _audio.attack_warning(sound, at if _plant != "no_lift" else at + Vector3(40.0, 0.0, 0.0), 5.0)
-			if _plant == "near_loud":
-				_shift_all(PLANT_DB)
+			if _plant in ["near_loud", "near_quiet"]:
+				_shift_all(PLANT_DB if _plant == "near_loud" else -PLANT_DB)
 		var level := await _loudest(sound, say, 1.0, [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
 		print("%s in front and near: %.1f dB against the hard blow" % [sound, level - blow])
 		# Without the lift the takes would be of a farther, quieter warning.
 		var lifted: float = SfxBank.trim_db(sound) + SAID_DB + _audio.danger_distance_db(_audio.distance_db(at), true) + MixRows.WARNINGS["near_db"][sound]
 		_t.check("%s is lifted in every take" % sound, _heard_db.all(func(took): return took.size() == 1 and absf(took[0] - lifted) < 0.05), "%s, wanted %.2f dB" % [_heard_db, lifted])
 		_t.check("%s in front and near stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
+		_not_lost("%s in front and near" % sound, level, blow)
 	for sound: String in BESIDE:
 		var row: Array = BESIDE[sound]
 		var said := {}
 		var say := func() -> void:
 			said["attack"] = _audio.attack_warning(sound, at, row[0], null, row[2], row[1], row[3])
-			if _plant == "beside_loud":
-				_shift_all(PLANT_DB)
+			if _plant in ["beside_loud", "beside_quiet"]:
+				_shift_all(PLANT_DB if _plant == "beside_loud" else -PLANT_DB)
 		var level := await _loudest(sound, say, row[4], [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
 		print("%s beside the ball: %.1f dB against the hard blow" % [sound, level - blow])
 		_t.check("%s beside the ball stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
+		_not_lost("%s beside the ball" % sound, level, blow)
 	var quiet := func() -> void:
 		_audio.rev_stop(1)
 		_audio.stop("heat_kettle")
@@ -238,17 +257,22 @@ func _before_the_fight(ball: Vector3, hard: Callable) -> void:
 	await _take(CALM_WAIT_S)
 	_strayed = strayed
 	_t.check("the mix is no longer that of a fight", _audio.fight_room() == 0.0, _audio.mix_state())
-	_t.check("no music and no weather plays into the takes", ["Music", "Ambient"].all(func(bus): return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) < SILENCE_DB))
+	_t.check("no music, weather or surroundings play into the takes", ["Music", "Ambient"].all(func(bus): return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) < SILENCE_DB))
 	var blow := await _loudest("the hard blow before the fight's mix", hard, 0.8, ["womp"])
 	for sound: String in MixRows.WARNINGS["near_db"]:
 		var said := {}
 		var say := func() -> void:
 			said["attack"] = _audio.attack_warning(sound, ball + Vector3(6.0, 0.0, 0.0), 5.0)
-			if _plant == "calm_loud":
-				_shift_all(3.0)
+			if _plant in ["calm_loud", "calm_quiet"]:
+				_shift_all(3.0 if _plant == "calm_loud" else -PLANT_DB)
 		var level := await _loudest(sound, say, 1.0, [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
 		print("%s before the fight's mix is in: %+.1f dB against the hard blow there" % [sound, level - blow])
 		_t.check("%s before the fight's mix is in stays under the hard blow there" % sound, level - blow <= CALM_OVER_DB.get(sound, -UNDER_DB), "%+.1f dB, limit %+.1f dB" % [level - blow, CALM_OVER_DB.get(sound, -UNDER_DB)])
+		_not_lost("%s before the fight's mix is in" % sound, level, blow)
+
+
+func _not_lost(name: String, level: float, blow: float) -> void:
+	_t.check("%s is no more than %.0f dB under the hard blow" % [name, LOST_DB], level >= blow - LOST_DB, "%+.1f dB" % (level - blow))
 
 
 func _hold_mix() -> void:
@@ -313,6 +337,8 @@ func _spoil(landing: Vector3) -> void:
 		match _plant:
 			"loud":
 				player.volume_db += PLANT_DB
+			"quiet":
+				player.volume_db -= PLANT_DB
 			"centre":
 				player.panning_strength = 0.0
 			"far":
