@@ -207,7 +207,8 @@ func _run_job() -> void:
 	quit(0)
 
 
-# Parts as the gates of a real run hand them out: the game rolls two, the player takes either.
+# Parts as a real run hands them out. A park has one gate: the game shows two, the player takes either.
+# What else it gives is found, one at a time, drawn like a vault's.
 func _draft(asked: Dictionary) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([LUCK_SEED, int(asked["luck"])])
@@ -217,14 +218,18 @@ func _draft(asked: Dictionary) -> Array:
 	var choices: int = _game.ctx.build.GATE_CHOICES
 	var counts: Array = asked["counts"]
 	for i in counts.size():
-		for _pick in int(counts[i]):
-			var stage := i + 1
-			var rarities: Array = Parts.gate_rarities(0, stage)
-			var picks: Array = Parts.roll_for_stage(rng, rarities, pilot, held, choices, stage, [], offered) if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
-				else Parts.roll_gate(rng, rarities, pilot, held, choices, stage, offered)
-			picks = Parts.floor_gate(rng, picks, pilot, held, offered, choices)
-			for id in picks:
-				offered[id] = int(offered.get(id, 0)) + 1
+		var stage := i + 1
+		for nth in int(counts[i]):
+			var picks: Array
+			if nth > 0:
+				picks = Parts.roll_high_impact(rng, Parts.source_rarities("vault", stage), pilot, held, 1, [], offered, stage)
+			else:
+				var rarities: Array = Parts.gate_rarities(0, stage)
+				picks = Parts.roll_for_stage(rng, rarities, pilot, held, choices, stage, [], offered) if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
+					else Parts.roll_gate(rng, rarities, pilot, held, choices, stage, offered)
+				picks = Parts.floor_gate(rng, picks, pilot, held, offered, choices)
+				for id in picks:
+					offered[id] = int(offered.get(id, 0)) + 1
 			if not picks.is_empty():
 				held.append(picks[rng.randi_range(0, picks.size() - 1)])
 	return held
