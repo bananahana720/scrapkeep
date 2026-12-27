@@ -662,7 +662,6 @@ export function ciImport(root, sketch = DEFAULT_SKETCH, options = {}) {
   return { clean: false, reason: "" };
 }
 
-
 // quirk: the store only saves time. Without it, or when it fails, Godot imports everything itself.
 function shareImports(move, sketchDir) {
   try {
