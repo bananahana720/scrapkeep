@@ -128,6 +128,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Check TLA+ formal sync manifest (budget 5s)
+        run: |
+          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/check-budget.mjs --label formal:sync --budget 5 -- node scripts/formal-sync-check.mjs
+          printf '\n' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Restore node_modules cache
         id: nm-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
