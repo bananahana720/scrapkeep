@@ -7,6 +7,7 @@ import {
   openSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -416,6 +417,43 @@ testIn("a stop hook whose git fails has checked nothing and says so", (dir) => {
     put(root, file, good);
   }
   assert.equal(said(root), undefined);
+  const bare = path.join(dir, "bare.git");
+  execFileSync("git", ["init", "-q", "--bare", bare]);
+  assert.equal(said(bare), undefined);
+  put(bare, "config", "[junk");
+  assert.match(said(bare), /BROKEN/, "a bare repository");
+  symlinkSync(path.join(root, SKETCH), path.join(dir, "link"));
+  put(root, ".git/HEAD", "junk");
+  assert.match(said(path.join(dir, "link")), /BROKEN/, "seen through a link");
+  const { PATH } = process.env;
+  process.env.PATH = dir;
+  try {
+    assert.match(said(dir), /BROKEN/, "no git at all");
+  } finally {
+    process.env.PATH = PATH;
+  }
+});
+
+testIn("without the list of checkouts the one at hand is still held", (root) => {
+  const git = repository(root);
+  put(root, "scripts/ready.mjs", "");
+  git("worktree", "add", "-q", "--detach", path.join(root, "w"));
+  put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
+  put(root, ".git/worktrees/w/commondir", "");
+  assert.throws(() => git("worktree", "list"));
+  const { decision, reason } = answer(
+    JSON.stringify({ ...session(root), cwd: root, stop_hook_active: true }),
+  );
+  assert.equal(decision, "block");
+  assert.match(reason, /Game files changed in.*BROKEN.*other checkouts/s);
+});
+
+testIn("a branch without a commit is no broken git", (root) => {
+  const git = repository(root);
+  const later = Date.now() + 60_000;
+  git("checkout", "-q", "--orphan", "x");
+  assert.equal(changedSince(root, later), false, "nothing changed since");
+  assert.equal(changedSince(root, Date.now() - 60_000), true, "all of it is new");
 });
 
 testIn("a checkout that cannot be looked at does not hide what the others need", (dir) => {
@@ -438,6 +476,9 @@ testIn("a checkout that cannot be looked at does not hide what the others need",
   }
   rmSync(path.join(root, `${SKETCH}/src/new.gd`));
   assert.match(answer(JSON.stringify(input)).reason, /BROKEN.*left.*these were not checked/s);
+  put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
+  rmSync(path.join(root, "scripts/ready.mjs"));
+  assert.match(answer(JSON.stringify(input)).reason, /BROKEN.*NOT DONE.*older than the check/s);
   const again = answer(JSON.stringify({ ...input, stop_hook_active: true }));
   assert.equal(again.decision, undefined);
   assert.match(again.systemMessage, /BROKEN/);

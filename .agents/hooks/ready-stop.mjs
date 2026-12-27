@@ -121,24 +121,32 @@ function startedAt(file) {
 }
 
 // quirk: outside a repository there is nothing to check. A git that fails inside of one is another matter.
-function checkouts(cwd) {
-  if (!existsSync(cwd)) throw new Error(`the session's folder is gone: ${cwd}`);
+function checkouts(folder) {
+  if (!existsSync(folder)) throw new Error(`the session's folder is gone: ${folder}`);
+  const cwd = realpathSync(folder);
   const here = gitOptional(["rev-parse", "--show-toplevel"], { cwd });
-  let listed = "";
   try {
-    listed = gitExec(["worktree", "list", "--porcelain"], { cwd: here ?? cwd });
+    const listed = gitExec(["worktree", "list", "--porcelain"], { cwd: here ?? cwd });
+    const roots = [...listed.matchAll(/^worktree (.+)$/gm)].map(([, root]) => root);
+    return { here, roots, unlisted: [] };
   } catch (error) {
-    let folder = path.resolve(cwd);
-    while (!existsSync(path.join(folder, ".git")) && folder !== path.dirname(folder))
-      folder = path.dirname(folder);
-    if (
-      here ||
-      existsSync(path.join(folder, ".git")) ||
-      gitRun(["--version"], { cwd }).status !== 0
-    )
-      throw error;
+    // quirk: without the list, the checkout the session stands in is still looked at.
+    if (here)
+      return {
+        here,
+        roots: [here],
+        unlisted: [`the other checkouts of ${here}: ${error.message}`],
+      };
+    if (inRepository(cwd) || gitRun(["--version"], { cwd }).status !== 0) throw error;
+    return { here, roots: [], unlisted: [] };
   }
-  return { here, roots: [...listed.matchAll(/^worktree (.+)$/gm)].map(([, root]) => root) };
+}
+
+function inRepository(folder) {
+  const has = (name) => existsSync(path.join(folder, name));
+  if (has(".git") || (has("HEAD") && has("objects"))) return true;
+  const up = path.dirname(folder);
+  return up !== folder && inRepository(up);
 }
 
 function refusal(root, receipt) {
@@ -170,7 +178,7 @@ export function decide(input, { look = {} } = {}) {
   const logs = [input.transcript_path, ...helpersOf(input.transcript_path)];
   const since = startedAt(input.transcript_path);
   if (!since) throw new Error("the transcript does not say when the session began");
-  const { here, roots } = checkouts(input.cwd);
+  const { here, roots, unlisted } = checkouts(input.cwd);
   const touched = new Set(
     [here, ...logs.flatMap((log) => writtenRoots(callLines(log), roots))].filter(
       (root) => root && existsSync(root),
@@ -178,7 +186,7 @@ export function decide(input, { look = {} } = {}) {
   );
   const refused = [];
   const open = [];
-  const failed = [];
+  const failed = [...unlisted];
   const check = (root) => {
     if (!find.changedSince(root, since)) return;
     if (!find.hasCheck(root)) {

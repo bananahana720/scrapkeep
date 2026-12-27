@@ -115,9 +115,20 @@ const changedFiles = (root, args) =>
     .split("\0")
     .filter(isGameFile);
 
+// quirk: a branch that has no commit yet (git checkout --orphan): everything in the index is new.
+const NO_FILES = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const unborn = (root) =>
+  gitOptional(["symbolic-ref", "-q", "HEAD"], { cwd: root }) !== null &&
+  gitOptional(["rev-parse", "--verify", "-q", "HEAD"], { cwd: root }) === null;
+
 function uncommittedSince(root, since) {
   const files = [
-    ...changedFiles(root, ["diff", "--no-renames", "--name-only", "HEAD"]),
+    ...changedFiles(root, [
+      "diff",
+      "--no-renames",
+      "--name-only",
+      unborn(root) ? NO_FILES : "HEAD",
+    ]),
     ...changedFiles(root, ["ls-files", "--others", "--exclude-standard"]),
   ];
   return files.some((file) => {
@@ -130,6 +141,7 @@ function uncommittedSince(root, since) {
 }
 
 function committedSince(root, since) {
+  if (unborn(root)) return false;
   const log = gitExec(["reflog", "show", "--date=unix", "--format=%H%x09%gd%x09%gs", "HEAD"], {
     cwd: root,
   });
