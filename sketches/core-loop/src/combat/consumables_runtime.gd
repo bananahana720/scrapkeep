@@ -509,6 +509,7 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 				"enemy": enemy,
 				"pos": slot_pos,
 				"prev_mode": enemy.process_mode,
+				"prev_disable": enemy.disable_mode if enemy is CollisionObject3D else 0,
 			}
 		else:
 			_memo_frozen[id]["pos"] = slot_pos
@@ -517,6 +518,9 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			(enemy as CharacterBody3D).velocity = Vector3.ZERO
 		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
 			combat.add_shred(enemy, float(enemy.plating_now()) / maxf(float(combat.SHRED_PER_PUNCH), 0.01))
+		# A body whose process stops leaves the physics too, and the ball would roll through it without a hit.
+		if enemy is CollisionObject3D:
+			enemy.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	post_buff("consumable_foreman_memo", String(row["icon"]), Palette.SAND, memo_left)
 	return {"duration_s": dur, "frozen": targets.size(), "cost": paid_cost}
@@ -540,6 +544,8 @@ func _release_memo_formation() -> void:
 		var enemy = entry["enemy"]
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
 			enemy.process_mode = int(entry.get("prev_mode", Node.PROCESS_MODE_INHERIT))
+			if enemy is CollisionObject3D:
+				enemy.disable_mode = int(entry["prev_disable"])
 			if enemy is EnemyBase:
 				enemy.let_go()
 	_memo_frozen.clear()
