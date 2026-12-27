@@ -71,6 +71,8 @@ var last_pick := {}
 var quiet := Callable()
 
 var _rows_by_moment := {}
+# The moments among them that a pilot's first line answers.
+var _first_moments: Array[String] = []
 var _run_seed := 0
 var _run_no := 1
 var _waiting := {}
@@ -101,6 +103,8 @@ func _init(rows: Array = []) -> void:
 		var moment := String(row.get("moment", ""))
 		if not _rows_by_moment.has(moment):
 			_rows_by_moment[moment] = []
+			if MOMENTS.get(moment, {}).get("first_call", false):
+				_first_moments.append(moment)
 		(_rows_by_moment[moment] as Array).append(row)
 		var facts := []
 		for need in row.get("needs", []):
@@ -217,9 +221,9 @@ func cut() -> void:
 	_heard_now = null
 	if _last.was < 0:
 		heard.erase(row.id)
-		_told.clear()
 	else:
 		heard[row.id] = _last.was
+	_told.clear()
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
 	if not MOMENTS[_last.moment].get("after_fight", false):
@@ -296,7 +300,8 @@ func claim_sound(speaking: bool) -> bool:
 
 
 # `scene` says what this instant is like, see moment_watch.gd. Clocks always run; the scene is
-# only read while a moment is waiting.
+# only read while a moment is waiting. A `scene` may be a glance: fighting, speaking and aloft, with
+# `whole` to call for all of it in the step in which it matters.
 func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	_rest = maxf(0.0, _rest - delta)
 	_since_hit += delta
@@ -330,6 +335,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
+		_look_round(scene)
 		var again := _come_again(scene) if alone.is_empty() else {}
 		if not again.is_empty():
 			return again
@@ -337,6 +343,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+func _look_round(scene: Dictionary) -> void:
+	if scene.has("whole"):
+		scene.merge(scene.whole.call(), true)
+		scene.erase("whole")
 
 
 # A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
@@ -652,14 +664,17 @@ func heard_but_last() -> Dictionary:
 
 # Whether this pilot still owes the line that opens a new game.
 func first_call_due(scene: Dictionary) -> bool:
+	_look_round(scene)
 	var facts: Dictionary = scene.get("facts", {})
-	for moment in _rows_by_moment:
-		if not MOMENTS.get(moment, {}).get("first_call", false) or told_of(moment, String(scene.get("pilot", ""))) > 0:
-			continue
+	for moment in _first_calls(String(scene.get("pilot", ""))):
 		for row in _in_turn(moment, MOMENTS[moment], scene):
 			if _needs_hold(row, MOMENTS[moment], facts):
 				return true
 	return false
+
+
+func _first_calls(pilot: String) -> Array:
+	return _first_moments.filter(func(moment): return told_of(moment, pilot) == 0)
 
 
 # A pilot's first line in the game has first call: until it is said, that pilot says nothing else.

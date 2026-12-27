@@ -88,8 +88,15 @@ func load_profile() -> bool:
 		return true
 	if read["state"] == "newer" or read["state"] == "io_error":
 		return refuse_saving("%s; playing without saving" % read["why"])
+	var unsaved := ""
 	if read["state"] != "ok":
-		return _reject(read["why"])
+		var copy: Dictionary = get_script().new(path + SafeStore.COPY_SUFFIX)._read()
+		if copy["state"] != "ok":
+			return _reject(read["why"])
+		var err := SafeStore.put_back(path, copy["bytes"])
+		if err != OK:
+			unsaved = "%s and its copy could not be put back (%s); playing without saving" % [read["why"], error_string(err)]
+		read = copy
 	_doc = read["doc"]
 	_on_disk = true
 	_loaded_generation = int(_doc["generation"])
@@ -97,7 +104,7 @@ func load_profile() -> bool:
 	if read["from_version"] < SCHEMA:
 		_backup_path = "%s.v%d" % [path, read["from_version"]]
 		_backup_bytes = read["bytes"]
-	return true
+	return true if unsaved.is_empty() else refuse_saving(unsaved)
 
 
 func save() -> bool:
@@ -220,7 +227,7 @@ func _save_locked() -> bool:
 	_compact_run_tallies(next["stats"])
 	_trim_closed_tallies(next["stats"])
 	next["generation"] = int(next["generation"]) + 1
-	var err := SafeStore.write_atomic(path, JSON.stringify(next, "  ", true, true))
+	var err := SafeStore.write_kept(path, JSON.stringify(next, "  ", true, true))
 	if err != OK:
 		last_error = "could not write %s: %s" % [path, error_string(err)]
 		return false

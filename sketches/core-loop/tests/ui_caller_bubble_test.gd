@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=120s
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
@@ -32,7 +33,6 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 #       edge is never on it, on a wide and on a narrow screen: it hops over it once.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
-# smoke: timeout=120s
 
 const T := preload("res://tests/support/t.gd")
 

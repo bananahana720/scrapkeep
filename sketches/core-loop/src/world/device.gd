@@ -210,10 +210,6 @@ func dismiss_tool(taken := false) -> void:
 	prompt.detail_range = WorldPrompt.DETAIL_RANGE
 
 
-func displayed_tool() -> String:
-	return _tool_id if _display != null and not spent else ""
-
-
 func reward_words() -> String:
 	var count := int(spec.risk.cores)
 	return "%d %s" % [count, "core" if count == 1 else "cores"] if count > 0 else ""
@@ -231,6 +227,11 @@ func refresh_prompt(ball: Vector3, targeted: bool) -> void:
 	elif _prompt_live:
 		prompt.set_interact("", "", "", -1.0)
 	_prompt_live = needed
+
+
+# Whether the words over it are up, or ready to come up.
+func hint_up() -> bool:
+	return _prompt_live
 
 
 func show_prompt(targeted: bool) -> void:

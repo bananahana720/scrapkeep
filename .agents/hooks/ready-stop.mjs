@@ -20,6 +20,19 @@ const WRITES = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const SHELL_WRITES =
   /\bgit\b[^\n;|&]*\s(?:commit|merge|cherry-pick|am|apply|revert|restore|checkout|reset|pull)\b|\bsed\s[^\n|;&]*-i|\btee\b|>|\bpython3?\b|\bnode\s+-e|\bperl\b|\bcp\b|\bmv\b/;
 
+// quirk: an output thrown away, or sent where the other one goes, writes no file.
+const THROWN = /(?:&|\d)?>{1,2}\s*(?:\/dev\/(?:null|stderr|stdout)(?![\w/.-])|&\d(?!\d))/g;
+// quirk: a command of nothing but these reads. What is not known here, a cd among it, may write.
+const READS =
+  /^\s*(?:(?:ls|du|df|head|tail|cat|wc|grep|stat|pwd|echo|printf|cut|tr|diff|true)(?![\w./-])|git\s+(?:-C\s+\S+\s+)?(?:status|log|show|rev-parse|ls-files|ls-tree|cat-file|merge-base|rev-list)(?![\w-])(?!.*\s--output))/;
+const onlyReads = (command) => {
+  const kept = command.replace(THROWN, " ");
+  return (
+    !/[<>`]|\$\(/.test(kept) &&
+    kept.split(/[;|&\n]+/).every((part) => !part.trim() || READS.test(part))
+  );
+};
+
 // quirk: whoever goes into a checkout may write there with the next command, by a path that does not name it.
 const ENTERS = /(?:\bcd|\s-C)\s+(["']?)([^\s"';|&()]+)\1/g;
 // quirk: our own jobs report when they end, and then the turn goes on. A server left running reports nothing.
@@ -52,6 +65,7 @@ export function writtenRoots(text, roots) {
     if (WRITES.has(name)) written.add(rootOf(String(input.file_path ?? input.notebook_path ?? "")));
     if (name !== "Bash") continue;
     const command = String(input.command ?? "");
+    if (onlyReads(command)) continue;
     for (const [, , place] of command.matchAll(ENTERS)) {
       const named = place.replace(/^~(?=\/|$)/, os.homedir());
       if (cwd || path.isAbsolute(named)) written.add(rootOf(path.resolve(cwd ?? "/", named)));

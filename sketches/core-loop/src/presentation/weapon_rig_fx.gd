@@ -9,7 +9,6 @@ const Parts := preload("res://src/build/parts.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 
 const NODE_NAME := "WeaponRigFx"
-const MOD_IDS := ["pierce", "chain_arc", "frost", "split", "spiral_bounce"]
 
 const RECOIL_KICK := 0.19
 const RECOIL_RETURN_S := 0.2
@@ -60,10 +59,6 @@ func mark_cutaway_dressed() -> void:
 
 static func clear_cache() -> void:
 	_mesh_cache.clear()
-
-
-static func warm_all(parent: Node, dress_cb := Callable()) -> Node3D:
-	return warm_tags(parent, ["kinetic", "arc", "frost", "split", "spiral"], dress_cb)
 
 
 static func warm_tags(parent: Node, tags: Array, dress_cb := Callable()) -> Node3D:

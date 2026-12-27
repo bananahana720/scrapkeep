@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=240s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -25,7 +26,6 @@ const T := preload("res://tests/support/t.gd")
 # never the missing one, and what hangs there stays and is what one gets, a second gift rack or not. The other trick of the pair's maker still
 # wakes on any two of its parts, but not on just the pair.
 # Planted: with the guard already met the same rolls do deal the missing half.
-# smoke: timeout=240s
 
 const PAIR := "wrecking_ball"
 const SEEDS := 20

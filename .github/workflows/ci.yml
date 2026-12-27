@@ -202,7 +202,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 1
+          fetch-depth: 2
           fetch-tags: false
           sparse-checkout: |
             /*
@@ -309,13 +309,39 @@ jobs:
     # Without an import cache the first import takes up to 20 minutes by itself.
     timeout-minutes: 30
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 2
           fetch-tags: false
           persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
 
       - name: Ensure PR base commit for diff
         if: github.event_name == 'pull_request'
@@ -382,13 +408,53 @@ jobs:
       matrix:
         shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 2
           fetch-tags: false
           persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Collect repository files for the cache
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+
+      - name: Save repository file cache
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ steps.git-files.outputs.cache-primary-key }}
 
       - name: Ensure PR base commit for diff
         if: github.event_name == 'pull_request'

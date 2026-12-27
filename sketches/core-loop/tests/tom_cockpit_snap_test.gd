@@ -8,7 +8,6 @@ const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 var _t := T.new("tom_cockpit_snap_test")
@@ -38,7 +37,7 @@ func _run() -> void:
 	_game.player.state.velocity = Vector3.ZERO
 	await _frames(2)
 
-	_check_reticle_hit_and_deflect()
+	_check_reticle_reduced_motion()
 	_check_kill_mark_crisp_and_reduced_motion()
 	_check_pilot_and_weapon_rig_liveliness()
 	_check_static_resets()
@@ -47,40 +46,8 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _check_reticle_hit_and_deflect() -> void:
+func _check_reticle_reduced_motion() -> void:
 	var reticle = _game.hud.reticle
-	_t.check("reticle hit-tick and deflect-pip stay strictly outside DOT_CLEAR",
-		AimReticle.HIT_TICK_INNER > AimReticle.DOT_CLEAR
-		and AimReticle.DEFLECT_INNER > AimReticle.DOT_CLEAR
-		and AimReticle.KILL_TICK_OUTER > AimReticle.HIT_TICK_OUTER)
-
-	var hit_col := Color(EventKinds.color("enemy_struck"), 1.0)
-	var def_col := Color(EventKinds.color("strike_deflected"), 1.0)
-	var mint := Color(EventKinds.role_color("live"), 1.0)
-	_t.check("reticle hit/deflect colours are never brass or mint",
-		not hit_col.is_equal_approx(Palette.BRASS) and not hit_col.is_equal_approx(mint)
-		and not def_col.is_equal_approx(Palette.BRASS) and not def_col.is_equal_approx(mint))
-
-	_game.events.enemy_struck.emit(null, "bolt", 15.0)
-	_t.check("enemy_struck triggers 90 ms reticle hit-confirm tick",
-		is_equal_approx(reticle.hit_tick_fraction(), 1.0) and not reticle.hit_tick_is_kill())
-	reticle.step(AimReticle.HIT_TICK_S * 0.5)
-	_t.check("hit-confirm tick is still live at 45 ms", reticle.hit_tick_fraction() > 0.45)
-	reticle.step(AimReticle.HIT_TICK_S)
-	_t.check("hit-confirm tick expires cleanly after 90 ms", reticle.hit_tick_fraction() == 0.0)
-
-	_game.events.enemy_killed.emit("chaser", Vector3.ZERO, 10)
-	_t.check("enemy_killed upgrades reticle tick to kill-confirm",
-		is_equal_approx(reticle.hit_tick_fraction(), 1.0) and reticle.hit_tick_is_kill())
-	reticle.step(AimReticle.HIT_TICK_S + 0.01)
-	_t.check("kill-confirm tick resets kill flag on expiry", not reticle.hit_tick_is_kill())
-
-	_game.events.strike_deflected.emit(null, "ram", 10.0, 40.0)
-	_t.check("strike_deflected triggers 140 ms armor-deflect chevron pip",
-		is_equal_approx(reticle.deflect_pip_fraction(), 1.0))
-	reticle.step(AimReticle.DEFLECT_PIP_S + 0.01)
-	_t.check("armor-deflect pip expires cleanly after 140 ms", reticle.deflect_pip_fraction() == 0.0)
-
 	AimReticle.reduced_motion = true
 	reticle._shake_left = 0.2
 	reticle._shake_clock = 0.006

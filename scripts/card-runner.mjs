@@ -383,7 +383,11 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
     );
   receipt.head = head;
 
-  sh("npm", ["ci", "--silent"], { cwd: worktree, timeoutMinutes: 10 });
+  const install = sh("npm", ["ci", "--silent"], { cwd: worktree, timeoutMinutes: 10 });
+  if (install.error || install.status !== 0) {
+    note("install", false, install.error ? `${install.error}` : `npm ci exit ${install.status}`);
+    return finish("npm ci failed; branch kept local");
+  }
   const gate = sh("npm", ["run", "sketch:fast", "--", "--base", baseRef, "--budget", "600"], {
     cwd: worktree,
     timeoutMinutes: 150,

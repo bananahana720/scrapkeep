@@ -1084,8 +1084,8 @@ func _under(l: Load, point: Vector3) -> bool:
 	return false
 
 
-# In the order of the tree, which is the same in every run of a seed.
-# Everything that moves in one step asks the same list. Whatever may kill or bring a machine has it made anew.
+# Everything that moves in one step asks the same list, in the order of the tree, which is the same in every run of a
+# seed. Whatever may kill or bring a machine has it made anew.
 func _living() -> Array:
 	if not _share_living or _living_now.is_empty():
 		_living_now = _look_who_lives()

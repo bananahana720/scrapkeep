@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s (13 drives of the Dam's powerhouse from the canal's lip)
+# smoke: solo fixed-fps=90 timeout=600s (13 drives of the Dam's powerhouse from the canal's lip)
 extends SceneTree
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
@@ -8,8 +8,9 @@ const T := preload("res://tests/support/t.gd")
 # The Dam's high road (park_dam.json red_ramp's rail, high_kick, high_road): from every place across the lane and at
 # every speed a ball that is lined up with the kicker gets onto it and keeps its speed round the bend. pipe_works_test
 # reads one drive in the bend; a hit that comes later is seen only here.
-# Machines let the ball pass here: a chaser that happens to stand in the lane and survives the ram takes 24 m/s down
-# to 6, and that says nothing about the road.
+# Machines let the ball pass here: a heavy one that happens to stand in the lane takes nearly half of the ball's speed,
+# and that says nothing about the road. `--hz=120` drives at another tick rate, with the same --fixed-fps. At 60 Hz every
+# ball gets onto the road too, but the bend takes more of its speed there: the game runs at 90.
 
 ## Level speed behind the bend, of the middle one of all starts. One start alone differs by several from run to run.
 const PAST_MPS := 43.0
@@ -28,11 +29,19 @@ const LEVEL_SPEED := 24.0
 const ACROSS_AT := Vector3(124.0, 20.6, 470.0)
 const ACROSS := Vector3(-12.0, 0.0, 3.0)
 const ON_RAMP_Y := 15.0
-## A chaser in the lane, and a ball on its way to it that is too slow to kill it with one ram.
+## A ball that has just boosted and comes across right before the kicker, and where the rail ended when it slipped past.
+const LATE_AT := Vector3(123.4, 21.05, 478.4)
+const LATE := Vector3(-27.0, 0.0, 26.0)
+const SHORT_RAIL_M := 84
+## The ramp's west edge.
+const EDGE_X := 119.5
+## A heavy machine in the lane, and a ball on its way to it. A light one is knocked aside and the ball rolls on.
+const MACHINE := "plated_brute"
 const MACHINE_AT := Vector2(122.0, 250.0)
 const MACHINE_AHEAD_M := 6.0
 const MACHINE_MPS := 22.0
-const MACHINE_STOPS_MPS := 12.0
+const MACHINE_TAKES_MPS := MACHINE_MPS * 0.65
+const PASSES_MPS := MACHINE_MPS * 0.95
 
 var _t := T.new("high_road_bend_test")
 var _game: Node
@@ -45,13 +54,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(1)
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
 	_game = await Drive.boot(self)
 	_rows = _game.ctx.terrain.map().park["pipe_rows"]
-	var stopped: float = await _past_a_machine()
-	_t.check("planted: a machine in the lane stops the ball", stopped < MACHINE_STOPS_MPS, "%.0f m/s" % stopped)
-	physics_frame.connect(_let_ball_pass_machines)
+	var slowed: float = await _past_a_machine()
+	_t.check("planted: a heavy machine in the lane takes the ball's speed", slowed < MACHINE_TAKES_MPS, "%.1f of %.0f m/s" % [slowed, MACHINE_MPS])
+	Drive.let_ball_pass_machines(self)
 	var passed: float = await _past_a_machine()
-	_t.check("and here it lets the ball pass", passed >= MACHINE_STOPS_MPS, "%.0f m/s" % passed)
+	_t.check("and here it lets the ball pass", passed >= PASSES_MPS, "%.1f of %.0f m/s" % [passed, MACHINE_MPS])
 	var held: float = await _across()
 	_t.check("the rail keeps a ball that turned across too late on the ramp", held >= ON_RAMP_Y, "y %.0f" % held)
 	var ramp: Dictionary = _rows.filter(func(row: Dictionary) -> bool: return row["id"] == "red_ramp")[0]
@@ -60,6 +72,12 @@ func _run() -> void:
 	var fell: float = await _across()
 	ramp["rail"] = rail
 	_t.check("planted: without the rail it drops into the yard", fell < ON_RAMP_Y, "y %.0f" % fell)
+	var west: float = await _late()
+	_t.check("the rail keeps a ball that comes across right before the kicker", west > EDGE_X, "x %.1f" % west)
+	ramp["rail"] = [rail[0], rail[1], SHORT_RAIL_M]
+	west = await _late()
+	ramp["rail"] = rail
+	_t.check("planted: past the end of a shorter rail it leaves the ramp", west < EDGE_X, "x %.1f" % west)
 	var past := []
 	for lane in Lines.OFFSETS:
 		for speed in Lines.SPEEDS:
@@ -80,18 +98,35 @@ func _run() -> void:
 
 
 func _drive(lane: float, speed: float) -> Dictionary:
-	var d: Dictionary = await Drive.drive(self, _game, Lines.high(lane, speed))
-	print(Drive.describe("high %+d v%d" % [lane, speed], d))
+	var line: Dictionary = Lines.high(lane, speed)
+	line["until_past"] = true
+	var d: Dictionary = await Drive.drive(self, _game, line)
+	print(Drive.describe("high %+.0f v%.1f" % [lane, speed], d))
 	return d
 
 
-## The lowest that ball gets within a second and a half, with no key held.
-func _across() -> float:
+func _let_go(at: Vector3, velocity: Vector3) -> void:
 	_game.world.rebuild_pipe_works()
 	for i in 3:
 		await physics_frame
 	_game.player.source.hold = {}
-	_game.player.reset_to(ACROSS_AT, ACROSS)
+	_game.player.reset_to(at, velocity)
+
+
+## The furthest west that ball gets within a quarter of a second, before it is up the kicker.
+func _late() -> float:
+	await _let_go(LATE_AT, LATE)
+	var west := INF
+	@warning_ignore("integer_division")
+	for i in Engine.physics_ticks_per_second / 4:
+		await physics_frame
+		west = minf(west, _game.player.ball_position().x)
+	return west
+
+
+## The lowest that ball gets within a second and a half, with no key held.
+func _across() -> float:
+	await _let_go(ACROSS_AT, ACROSS)
 	var lowest := INF
 	for i in int(1.5 * Engine.physics_ticks_per_second):
 		await physics_frame
@@ -99,16 +134,11 @@ func _across() -> float:
 	return lowest
 
 
-func _let_ball_pass_machines() -> void:
-	for machine: CollisionObject3D in get_nodes_in_group("enemy"):
-		machine.collision_layer = 0
-
-
 ## The slowest that ball gets within half a second, with no key held.
 func _past_a_machine() -> float:
 	var ground: Callable = _game.ctx.terrain.height
 	var from := Vector2(MACHINE_AT.x, MACHINE_AT.y - MACHINE_AHEAD_M)
-	var machine: Node3D = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(MACHINE_AT.x, MACHINE_AT.y, 1.0))
+	var machine: Node3D = _game.combat.spawn_enemy(MACHINE, _game.ctx.terrain.drop_point(MACHINE_AT.x, MACHINE_AT.y, 1.0))
 	for i in 3:
 		await physics_frame
 	_game.player.source.hold = {}

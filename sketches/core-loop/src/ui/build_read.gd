@@ -91,7 +91,12 @@ func _init() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", UiTokens.GAP_XS)
-	_scroll.add_child(_list)
+	# The counts stand at the right edge, where the scroll bar comes: this keeps the two apart.
+	var clear := MarginContainer.new()
+	clear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clear.add_theme_constant_override("margin_right", UiTokens.GAP_S)
+	clear.add_child(_list)
+	_scroll.add_child(clear)
 	_list.minimum_size_changed.connect(_fit_rows)
 
 

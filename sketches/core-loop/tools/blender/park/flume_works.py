@@ -1736,28 +1736,44 @@ LINER_NOTES_EXTRA = {"liner_wasteway_chute": "; a painted gauge staff on one wal
 
 _GROUND = {}
 _GROUND_LISTS = {}
+_TURNED = {}
+
+
+def unpacked(path, want):
+    """The `want` bytes of Godot's compressed file (GCPF, zstd blocks)."""
+    import zstandard
+    raw = path.read_bytes()
+    assert raw[:4] == b"GCPF", raw[:4]
+    mode, block, total = struct.unpack_from("<3I", raw, 4)
+    assert mode == 2, mode
+    count = -(-total // block)
+    sizes = struct.unpack_from("<%dI" % count, raw, 16)
+    pos = 16 + 4 * count
+    out = bytearray()
+    dec = zstandard.ZstdDecompressor()
+    for size in sizes:
+        out += dec.decompress(raw[pos:pos + size], max_output_size=block)
+        pos += size
+    assert len(out) == total == want, (len(out), total, want)
+    return bytes(out)
 
 
 def ground_rows(park="park_flume"):
-    """A park bake's ground heights, decoded once from Godot's compressed file (GCPF, zstd blocks)."""
+    """A park bake's ground heights, decoded once."""
     if park not in _GROUND:
         import numpy
-        import zstandard
-        raw = GROUND_BINS[park].read_bytes()
-        assert raw[:4] == b"GCPF", raw[:4]
-        mode, block, total = struct.unpack_from("<3I", raw, 4)
-        assert mode == 2, mode
-        count = -(-total // block)
-        sizes = struct.unpack_from("<%dI" % count, raw, 16)
-        pos = 16 + 4 * count
-        out = bytearray()
-        dec = zstandard.ZstdDecompressor()
-        for size in sizes:
-            out += dec.decompress(raw[pos:pos + size], max_output_size=block)
-            pos += size
-        assert len(out) == total == GROUND_N * GROUND_N * 4, (len(out), total)
-        _GROUND[park] = numpy.frombuffer(bytes(out), dtype="<f4").reshape(GROUND_N, GROUND_N).astype("float64")
+        raw = unpacked(GROUND_BINS[park], GROUND_N * GROUND_N * 4)
+        _GROUND[park] = numpy.frombuffer(raw, dtype="<f4").reshape(GROUND_N, GROUND_N).astype("float64")
     return _GROUND[park]
+
+
+def is_turned(park, ix, iz):
+    """Whether the game splits this square of the ground from its north-west to its south-east corner (ground_squares.gd; turned.bin
+    beside ground.bin). Without that file no square is."""
+    if park not in _TURNED:
+        path = GROUND_BINS[park].with_name("turned.bin")
+        _TURNED[park] = unpacked(path, (GROUND_N - 1) ** 2) if path.exists() else bytes((GROUND_N - 1) ** 2)
+    return _TURNED[park][iz * (GROUND_N - 1) + ix] == 1
 
 
 def ground_at(x, z, park="park_flume"):
@@ -1775,8 +1791,8 @@ def ground_at(x, z, park="park_flume"):
 
 
 def ground_db(x, z, park="park_flume"):
-    """The height of the game's ground mesh at world x, z: park_terrain.gd's grid (STEP 2, HALF 800) cut a, b, c / b, d, c with the
-    diagonal from b to c (terrain.gd), so planar inside each triangle; this is ground_at's `db`."""
+    """The height of the game's ground mesh at world x, z: park_terrain.gd's grid (STEP 2, HALF 800), each square split as
+    ground_squares.gd's height() reads it, so planar inside each triangle: ground_at's `da` in a turned square, else its `db`."""
     g = _GROUND_LISTS.get(park)
     if g is None:
         g = _GROUND_LISTS[park] = ground_rows(park).tolist()
@@ -1785,6 +1801,8 @@ def ground_db(x, z, park="park_flume"):
     ix, iz = int(fx), int(fz)
     u, v = fx - ix, fz - iz
     h00, h10, h01, h11 = g[iz][ix], g[iz][ix + 1], g[iz + 1][ix], g[iz + 1][ix + 1]
+    if is_turned(park, ix, iz):
+        return h00 + u * (h10 - h00) + v * (h11 - h10) if u >= v else h00 + v * (h01 - h00) + u * (h11 - h01)
     if u + v <= 1.0:
         return h00 + u * (h10 - h00) + v * (h01 - h00)
     return h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11)
@@ -1881,11 +1899,32 @@ def _fp_near(park, x0, x1, z0, z1):
 
 
 def grid_lines(x0, x1, z0, z1):
-    """The ground mesh's edges across a box: x = 2k, z = 2k and the anti-diagonals x + z = 2m (terrain.gd's b-c diagonal)."""
+    """The sides of the ground's squares across a box: x = 2k and z = 2k."""
     out = [(1.0, 0.0, 2.0 * k) for k in range(math.ceil(x0 / 2.0 - 1e-9), math.floor(x1 / 2.0 + 1e-9) + 1)]
     out += [(0.0, 1.0, 2.0 * k) for k in range(math.ceil(z0 / 2.0 - 1e-9), math.floor(z1 / 2.0 + 1e-9) + 1)]
-    out += [(1.0, 1.0, 2.0 * m) for m in range(math.ceil((x0 + z0) / 2.0 - 1e-9), math.floor((x1 + z1) / 2.0 + 1e-9) + 1)]
     return out
+
+
+def square_at(x, z):
+    """(ix, iz) of the ground square that holds the world point."""
+    last = GROUND_N - 2
+    return (min(max(int((x + GROUND_HALF) // GROUND_STEP), 0), last), min(max(int((z + GROUND_HALF) // GROUND_STEP), 0), last))
+
+
+def split_line(park, square):
+    """The line along which the game splits a ground square into its two triangles."""
+    ix, iz = square
+    x, z = ix * GROUND_STEP - GROUND_HALF, iz * GROUND_STEP - GROUND_HALF
+    return (1.0, -1.0, x - z) if is_turned(park, ix, iz) else (1.0, 1.0, x + z + GROUND_STEP)
+
+
+def cut_by_ground(park, poly):
+    """The pieces of a convex polygon that each lie in one triangle of the ground mesh."""
+    xs, zs = [p[0] for p in poly], [p[1] for p in poly]
+    pieces = [poly]
+    for line in grid_lines(min(xs), max(xs), min(zs), max(zs)):
+        pieces = [q for f in pieces for q in split_poly(f, line)]
+    return [q for f in pieces for q in split_poly(f, split_line(park, square_at(sum(p[0] for p in f) / len(f), sum(p[1] for p in f) / len(f))))]
 
 
 def seg_kinks(park, P, Q):
@@ -1900,6 +1939,15 @@ def seg_kinks(park, P, Q):
         if abs(den) > 1e-12:
             t = (c - nx * P[0] - nz * P[1]) / den
             if 1e-9 < t < 1 - 1e-9:
+                ts.append(t)
+    # Between two sides the segment lies in one square, and only that square's own split bends the ground under it.
+    stops = [0.0] + sorted(ts) + [1.0]
+    for a, b in zip(stops, stops[1:]):
+        nx, nz, c = split_line(park, square_at(P[0] + (a + b) / 2.0 * dx, P[1] + (a + b) / 2.0 * dz))
+        den = nx * dx + nz * dz
+        if b - a > 1e-9 and abs(den) > 1e-12:
+            t = (c - nx * P[0] - nz * P[1]) / den
+            if a + 1e-9 < t < b - 1e-9:
                 ts.append(t)
     for fp in _fp_near(park, x0, x1, z0, z1):
         for nx, nz, c, other, ext, at, _ in _fp_edges(fp):
@@ -1982,21 +2030,11 @@ def tri_extremes_at(row, t):
     pc = y0 - pa * x0 - pb * z0
     park = row.park
     poly = [(x0, z0), (x1, z1), (x2, z2)]
-    bx0, bx1 = min(x0, x1, x2), max(x0, x1, x2)
-    bz0, bz1 = min(z0, z1, z2), max(z0, z1, z2)
-    lines = grid_lines(bx0, bx1, bz0, bz1)
 
     def clearance(p):
         return pa * p[0] + pb * p[1] + pc + row.g0 - ground_db(p[0], p[1], park)
 
-    def points(pg):
-        if len(pg) < 3:
-            return pg
-        ps = [pg]
-        for line in lines:
-            ps = [q for f in ps for q in split_poly(f, line)]
-        return [p for f in ps for p in f]
-    pts = points(poly)
+    pts = [p for piece in cut_by_ground(park, poly) for p in piece]
     plo, top = min(pts, key=clearance), max(pts, key=clearance)
     lo = clearance(plo)
     return lo, plo, clearance(top), top
@@ -2197,9 +2235,7 @@ def emit_flush(row, V, cells):
         ring = []
         for e in range(len(c.keys)):
             ring.append(c.world[e])
-        frags = [ring]
-        for line in grid_lines(x0, x1, z0, z1):
-            frags = [q for f in frags for q in split_poly(f, line)]
+        frags = cut_by_ground(park, ring)
         for fp in _fp_near(park, x0, x1, z0, z1):
             for e in _fp_edges(fp):
                 if edge_chord_hits(ring, e):

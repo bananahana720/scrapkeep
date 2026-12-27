@@ -748,10 +748,6 @@ func metres_per_px(at: Vector3) -> float:
 	return lens.global_position.distance_to(at) / focal_px(lens)
 
 
-func projected_px(radius: float, depth: float) -> float:
-	return half_width(radius, depth) * 2.0 * focal_px() / depth
-
-
 func _advance_cast(toward: Vector3, delta: float) -> bool:
 	cable_tip = toward
 	if cast_progress >= 1.0:

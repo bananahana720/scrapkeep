@@ -1180,14 +1180,6 @@ static func prepare_park_frame(stage_root: Node3D) -> bool:
 	return true
 
 
-static func finish_park(stage_root: Node3D) -> void:
-	if stage_root == null or not is_instance_valid(stage_root):
-		return
-	var ahead := stage_root.get_node_or_null("SpillwayScenery/ParkBuild")
-	if ahead != null and not ahead.is_queued_for_deletion():
-		ahead.finish()
-
-
 static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	for row in ctx.stages.DEFS:
 		if int(row["stage"]) != stage:

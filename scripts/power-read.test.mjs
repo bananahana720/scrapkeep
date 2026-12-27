@@ -110,6 +110,20 @@ test("an unrendered or failed run is not counted as a pass", () => {
   assert.equal(tally.centre.clear, null);
   assert.deepEqual(s.totals.presence, { met: 0, measured: 0 });
   assert.deepEqual(s.totals.knock, { met: 1, measured: 1 });
+
+  const mixed = summarize([
+    row("tally", 0, { rendered: true }),
+    row("tally", 4, { rendered: false, knock_m: 20 }),
+  ]);
+  const mixedTally = mixed.pilots.find((p) => p.id === "tally");
+  assert.equal(mixedTally.ratios.presence, null);
+  assert.equal(mixedTally.ratios.area, null);
+  assert.deepEqual(mixedTally.parts, { energy: null, heat: null, ink: null });
+  assert.deepEqual(mixedTally.centre, { ratio: null, clear: null });
+  assert.equal(mixedTally.meets.presence, null);
+  assert.equal(mixedTally.meets.area, null);
+  assert.deepEqual(mixed.totals.presence, { met: 0, measured: 0 });
+  assert.deepEqual(mixed.totals.area, { met: 0, measured: 0 });
 });
 
 test("renderPage names every pilot and escapes text", () => {

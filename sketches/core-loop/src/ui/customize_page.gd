@@ -38,10 +38,8 @@ const PREVIEW_SHARE := 0.55
 const MARGIN := 24.0
 const HEADER_H := 72.0
 const CARD := 156.0
-const CARD_H := 134.0
 const CARD_GAP := 8.0
 const ROW_H := 38.0
-const GROUP_H := 20.0
 const PORTRAIT := 48.0
 const HEFT_H := 64.0
 const HOVER_H := 58.0
@@ -80,7 +78,7 @@ var _progress
 var _pilots: Array = []
 var _camp
 var _entry: Button
-var _game
+var game
 var _notice: Label
 var _title: Label
 var _column: VBoxContainer
@@ -486,7 +484,7 @@ func refresh_preview(animate := true) -> void:
 			_intro_left = STEP_SECONDS
 	else:
 		_rec["tints"] = tints
-		_painter.repaint_shell({"core": _rec.core, "pod": _rec.pod, "pilot": pilot}, tints)
+		_painter.repaint_shell({"core": _rec.core, "pod": _rec.pod, "pilot": pilot, "variant": variant}, tints)
 	if _rec.get("pilot") != null:
 		_painter.fit_outfit(_rec.pilot, look("outfit"), tints)
 	_preview_trail(look("trail"))
@@ -562,11 +560,9 @@ static func _roster() -> Array:
 
 
 func _open_from_camp() -> void:
-	var screens = _camp.get_parent().get_parent()
-	_game = screens.game
-	if _game.get("storage_dir") != null:
-		reduced_motion = SettingsStore.new(_game.storage_dir).reduced_motion()
-	open(_game.ctx.profile, _game.progress)
+	if game.get("storage_dir") != null:
+		reduced_motion = SettingsStore.new(game.storage_dir).reduced_motion()
+	open(game.ctx.profile, game.progress)
 
 
 func open(profile, progress = null) -> void:

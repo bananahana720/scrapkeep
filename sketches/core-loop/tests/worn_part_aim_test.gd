@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,7 +15,6 @@ const AimPose := preload("res://tools/support/aim_pose.gd")
 # (c) a crosshair that trembles between body and part keeps its first choice, from either side. Planted: the
 #     same trembling crosses the middle on every tick, so a plain "nearer wins" would change each time;
 # (d) the mark on screen is one ring, the machine's own, and it stands on the part.
-# smoke: timeout=180s
 
 const EYE := Vector3(0.0, 3.5, 12.0)
 const SHELF := Vector3(-45.0, 15.0, 6.0)
@@ -104,6 +104,9 @@ func _on_shelf(off: Vector3, lift := 1.5) -> Vector3:
 func _stand(gap: float, beside := AWAY) -> void:
 	_gap = gap
 	_beside = beside
+	# The look comes with the picture, after the step, and must find them where they were put.
+	_guard.velocity = Vector3.ZERO
+	_other.velocity = Vector3.ZERO
 	_guard.global_position = _on_shelf(Vector3.FORWARD * gap)
 	_other.global_position = _on_shelf(beside) if is_zero_approx(beside.y) else _ball + beside
 

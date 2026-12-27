@@ -81,6 +81,8 @@ const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
 const EXIT_INTERVAL := 0.22
 const AHEAD_SHARE := 0.6
+# A ball that rolls as fast as this leaves a group at its side or behind it standing: four in five never meet it.
+const ROLLING_MS := 14.0
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
@@ -162,6 +164,8 @@ var unknown_kinds := {}
 var _timer := FIRST_SPAWN
 const BREATH_S := 8.0
 const RELEASE_GAP := 0.25
+# A group that found no room or no place to stand tries again so soon. A whole interval later the ball is far along.
+const RETRY_S := 1.0
 var breathers: Array = []
 var banked := 0
 var breath_used := {}
@@ -317,7 +321,11 @@ func lobber_share() -> float:
 
 
 func pressure(alive_count: int) -> float:
-	var crowd := clampf(float(alive_count) / float(maxi(1, cap())), 0.0, 1.0)
+	# This says when the sound mix and the screen count as "in a fight". The music does not listen to it: it follows the
+	# machines near the ball. A crowd at its limit is nearly always near it, so against the limit alone the park would
+	# count as full nearly all the time.
+	var room := mini(asked_crowd(), roundi(crowd_stops() * Cards.FULL_CROWD))
+	var crowd := clampf(float(alive_count) / float(maxi(1, room)), 0.0, 1.0)
 	return clampf(crowd * 0.7 + (0.3 if spike else 0.0) + minf(0.2, tier() * 0.05), 0.0, 1.0)
 
 
@@ -566,8 +574,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if quiet:
 		banked += ticks
 		return due
+	var coming := arrivals.size()
 	for _i in ticks:
 		_timer_pack(alive_count + due.size(), ball, velocity, forward, home_alive)
+	if ticks > 0 and arrivals.size() == coming:
+		_timer = minf(_timer, RETRY_S)
 	if banked > 0:
 		_release -= delta
 		if _release <= 0.0 and _timer_pack(alive_count + due.size(), ball, velocity, forward, home_alive):
@@ -1820,7 +1831,7 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 				if at != Vector2.INF:
 					return at
 			return Vector2.INF
-	var ahead := _rng.randf() < AHEAD_SHARE
+	var ahead := _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
 	if ahead and _park_map != null and _corridors != null:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:

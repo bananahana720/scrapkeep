@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,7 +15,6 @@ const Harpoon := preload("res://src/movement/harpoon.gd")
 #     the body can be hooked at once; a part that fell off between the aim and the press is no hold;
 # (d) Ctrl held or pressed as the part comes loose does not brake, the next press does. Planted: the same
 #     press without a torn part brakes.
-# smoke: timeout=180s
 
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const PART_UP := 1.9

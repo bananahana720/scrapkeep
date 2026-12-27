@@ -4352,6 +4352,7 @@ func wire_optional() -> void:
 		_warden_fighting = false
 		_flow_queue.append(["unseal"]))
 	_listen_optional(events, "heft_class_changed", _on_heft_class)
+	_listen_optional(events, "weight_lifted", _on_weight_lifted)
 	_listen_optional(events, "heft_class_dropped", _on_heft_dropped)
 	_listen_optional(events, "scrap_lost", func(amount: int, _at: Vector3, _total: int, _cause: String): play("scrap_lost", clampf(amount / 20.0, 0.0, 1.0) * 4.0 - 3.0))
 	_listen_optional(events, "strike_deflected", _on_deflected)
@@ -5477,18 +5478,6 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 		play_at(kind, at, db, pitch, bus, sound, priority)
 	else:
 		play(kind, db, pitch, bus, sound, priority)
-
-
-const WRONG_WAY_FROM_MPS := 12.0
-const WRONG_WAY_FULL_MPS := 30.0
-
-
-# The ball rams what will not give: faster is louder and lower, never brighter. False below 12 m/s.
-func wrong_way(at: Vector3, speed_mps: float) -> bool:
-	if speed_mps < WRONG_WAY_FROM_MPS:
-		return false
-	var force := minf(1.0, inverse_lerp(WRONG_WAY_FROM_MPS, WRONG_WAY_FULL_MPS, speed_mps))
-	return play_at("warden_wrong_way", at, lerpf(-8.0, 1.0, force), lerpf(1.08, 0.92, force), "SFX", "warden_wrong_way")
 
 
 func _on_blow_glanced(from: Vector3) -> void:
@@ -7342,6 +7331,16 @@ func _on_offered(_offers: Array) -> void:
 		return
 	_gates_announced = true
 	_flow_queue.append(["gates"])
+
+
+# The step a Warden leaves sounds like a new weight class, once, also when the class is the highest already.
+func _on_weight_lifted(_heft: float) -> void:
+	_heft_class = int(ctx.run.heft_class())
+	engine.set_heft_lift(_heft_class - 1)
+	if clock < _reward_until:
+		_class_waits = true
+	else:
+		on_beat("heft_class_changed")
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
+  acquireMachine,
   artifacts,
   BOT_SEEDS,
   buildPlan,
@@ -170,7 +171,7 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       "--fixed-fps",
       "90",
       "--path",
-      path.resolve("sketches/core-loop"),
+      outDir,
       "--script",
       "res://tools/bot_run.gd",
       "--",
@@ -724,3 +725,56 @@ test("export step links real templates into the isolated data home", async () =>
       rmSync(realData, { recursive: true, force: true });
     }
   }));
+
+test("buildPlan forwards custom directory to bot and fuzz steps", () => {
+  const customDir = "/tmp/custom-sketch-dir";
+  const plan = buildPlan(options, {
+    directory: customDir,
+    scripts: [],
+    baseline: {},
+    outDir: "/tmp/custom-nightly-out",
+    imported: true,
+  });
+  const botStep = plan.find((step) => step.kind === "bot");
+  const fuzzStep = plan.find((step) => step.kind === "fuzz");
+  assert.ok(botStep);
+  assert.ok(fuzzStep);
+  assert.equal(botStep.args[botStep.args.indexOf("--path") + 1], customDir);
+  assert.equal(fuzzStep.args[fuzzStep.args.indexOf("--path") + 1], customDir);
+});
+
+test("acquireMachine delegates to acquireSlot and rejects when wall deadline expires", async () => {
+  let released = false;
+  let passedOpts = null;
+  const release = await acquireMachine(Date.now() + 10_000, {
+    acquireSlot: async (opts) => {
+      passedOpts = opts;
+      return {
+        slot: "/tmp/slot-0",
+        waitMs: 0,
+        release: () => {
+          released = true;
+        },
+      };
+    },
+  });
+  assert.equal(passedOpts.pollMs, 2000);
+  release();
+  assert.equal(released, true);
+
+  let clock = 1000;
+  await assert.rejects(
+    () =>
+      acquireMachine(1500, {
+        now: () => clock,
+        sleep: async (ms) => {
+          clock += ms;
+        },
+        acquireSlot: async ({ sleep }) => {
+          await sleep(2000);
+          return { release: () => {} };
+        },
+      }),
+    /nightly wall budget exhausted/,
+  );
+});

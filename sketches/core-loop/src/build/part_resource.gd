@@ -73,10 +73,6 @@ static func slot_label(slot_value: int) -> StringName:
 	return SLOT_NAMES.get(slot_value, &"unknown")
 
 
-static func is_valid_trigger(trig: StringName) -> bool:
-	return VALID_TRIGGERS.has(trig)
-
-
 func slot_name() -> StringName:
 	return slot_label(slot)
 

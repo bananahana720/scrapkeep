@@ -832,7 +832,7 @@ func _step_loot(delta: float) -> void:
 		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
-	var pending_n: int = bus.pending.size()
+	var pending_n: int = bus.waiting()
 	var used_load: int = _horde_tick_load() if horde_now else 0
 	var busy_tick: bool = horde_now and used_load >= 3 and pending_n < HORDE_BUS_ROOT_BUDGET
 	if horde_now and ((pending_n == 0 and (Engine.get_physics_frames() & 1) == 0) or (busy_tick and _horde_loot_accum < 0.035)):
@@ -1307,7 +1307,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
-		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position())
+		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position(), 1.0)
 	if source not in ["duplicator_spool", "alt_loadout", "evolution"] and not Relics.is_relic(part_id) \
 			and not Parts.maxed(part_id, ctx.run.parts):
 		Consumables.try_clone_pickup(ctx, ctx.spawner, "part", part_id, ctx.player.ball_position())
@@ -1565,7 +1565,7 @@ func queue_stats() -> Dictionary:
 		"landings": _landings.size(),
 		"shots": _shots.size(),
 		"synergy_strikes": _pending_synergy_strikes.size(),
-		"bus_pending": bus.pending.size() if bus != null else 0,
+		"bus_pending": bus.waiting() if bus != null else 0,
 	}
 
 
@@ -2364,12 +2364,6 @@ func grant_evolutions(park_start := false) -> void:
 			continue
 		ctx.events.evolution_fired.emit(part_id)
 		ctx.run.add_part(part_id, "evolution")
-
-
-func synergy_read() -> Array:
-	return sheet.synergies.map(func(key):
-		var row := Synergies.row(String(key))
-		return {"id": key, "name": row.get("name", key), "maker": row.get("maker", "")})
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:

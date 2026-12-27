@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -17,7 +18,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # (d) the ball rolls as if none of it happened. Planted: a small push shows;
 # (e) the big wave comes once in a run: a pair paid away and bought back closes without it; Continue and a park begun
 #     again know whether it is still to come, and Continue knows that the guard is behind.
-# smoke: timeout=180s
 
 const PAIR := "wrecking_ball"
 const ORDINARY := "loose_trigger"

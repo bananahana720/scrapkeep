@@ -68,7 +68,6 @@ var ground: Callable = Callable()
 var world_id := 1
 var clock := 0.0
 
-var _landing_mats: Array[ShaderMaterial] = []
 var _lamp_mats: Array[ShaderMaterial] = []
 var _lamp_mesh: ArrayMesh
 var _bumper_mesh: ArrayMesh
@@ -88,7 +87,6 @@ func setup(ground_ref: Callable, initial_world := 1) -> void:
 	name = "GuideMarks"
 	ground = ground_ref
 	world_id = clampi(initial_world, 1, 3)
-	_landing_mats.clear()
 	_lamp_mats.clear()
 	_raised.clear()
 	clock = 0.0
@@ -181,7 +179,6 @@ func _painted(centre: Vector2, radius: float, lift_m: float, fallback_y: float, 
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(node, VIEW_END_M)
-	_landing_mats.append(mat)
 	return node
 
 
@@ -286,14 +283,6 @@ func update(_ball_pos: Vector3, _camera: Camera3D, delta: float) -> void:
 
 static func mix_f(a: float, b: float, t: float) -> float:
 	return a + (b - a) * t
-
-
-func lamp_count() -> int:
-	return _lamp_mats.size()
-
-
-func landing_count() -> int:
-	return _landing_mats.size()
 
 
 func _sample_y(x: float, z: float, fallback_y: float) -> float:
