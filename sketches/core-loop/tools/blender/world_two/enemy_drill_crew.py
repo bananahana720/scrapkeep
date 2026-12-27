@@ -9,17 +9,18 @@ Run: blender -b --factory-startup -P <this file> -- [--out file.glb] [--render d
 import json
 import math
 import os
-import struct
 import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
 import common
-import cycles_device
 import polish
+import world_preview
 from common import Part
 
 common.reset()
@@ -246,48 +247,22 @@ print("EDC RECIPE: %d T / 3 surfaces; core radius 0.8, height 2.2; screw 0.9 x 2
 opts = common.args()
 output = opts["out"] or os.path.join(common.MODELS, "world_two", "enemy_drill_crew.glb")
 common.export(root, output)
-with open(output, "rb") as handle:
-    exported = handle.read()
-gltf = json.loads(exported[20:20 + struct.unpack_from("<I", exported, 12)[0]])
-vertices = sum(gltf["accessors"][primitive["attributes"]["POSITION"]]["count"]
-               for mesh in gltf["meshes"] for primitive in mesh["primitives"])
-assert vertices <= 9000, vertices
-print("EDC EXPORT: %d T / %d V / 3 D" % (common.tri_total(root), vertices))
+world_preview.budget(output, 3, tris=7500, verts=9000, label="EDC EXPORT")
 
 
 def preview(outdir):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 12
-    scene.cycles.use_denoising = True
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 4
-    scene.render.resolution_x, scene.render.resolution_y = 960, 720
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "Standard"
-    scene.world = bpy.data.worlds.new("PreviewWorld")
-    scene.world.use_nodes = True
-    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.45, 0.49, 0.53, 1)
-    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.65
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.105))
-    bpy.context.object.data.materials.append(common._flat("PreviewFloor", "b9b4a7"))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1.0, location=g(-2.4, -0.1, 0.6))
-    ball = bpy.context.object
-    ball.name = "ReferenceBall_2m"
-    ball.data.materials.append(common._flat("ReferenceBone", "bone"))
-    for polygon in ball.data.polygons:
-        polygon.use_smooth = True
-    lamp = bpy.data.lights.new("PreviewKey", "AREA")
-    lamp.energy, lamp.shape, lamp.size = 1500, "DISK", 7
-    light = bpy.data.objects.new("PreviewKey", lamp)
-    scene.collection.objects.link(light)
-    light.location = (-3, -4, 8)
-    common._look(light, (0, -1, 0.4))
-    cam = bpy.data.objects.new("PreviewCamera", bpy.data.cameras.new("PreviewCamera"))
-    scene.collection.objects.link(cam)
-    cam.data.type = "ORTHO"
-    scene.camera = cam
+    scene, cam, _ = world_preview.studio(
+        -1.105,
+        bg_color=(0.45, 0.49, 0.53, 1),
+        bg_strength=0.65,
+        floor_color="b9b4a7",
+        samples=12,
+        threads=4,
+        res=(960, 720),
+        view_transform="Standard",
+        ref_ball=(g(-2.4, -0.1, 0.6), "ReferenceBall_2m", "bone", True),
+        lights=[("PreviewKey", (-3, -4, 8), (0, -1, 0.4), 1500, 7, "DISK")],
+    )
     os.makedirs(outdir, exist_ok=True)
     corners = [Vector((x, y, z)) for x in (-3.4, 1.1) for y in (-3.6, 1.125) for z in (-1.1, 1.82)]
     for name, direction, withdrawal in (("front", (0, -1, 0), 0), ("side", (1, 0, 0), 0),

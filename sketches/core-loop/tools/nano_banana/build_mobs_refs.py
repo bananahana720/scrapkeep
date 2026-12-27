@@ -31,22 +31,21 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
 import json
-import os
-import shutil
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKETCH_ROOT = HERE.parents[1]
-MODELS_ROOT = SKETCH_ROOT / "assets" / "models"
-GLB_STILLS_SCRIPT = SKETCH_ROOT / "tools" / "blender" / "glb_stills.py"
-COMPOSE_SCRIPT = HERE / "compose_sheets.py"
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import _nb3_runner as nb3  # noqa: E402
+
+SKETCH_ROOT = nb3.SKETCH_ROOT
+MODELS_ROOT = nb3.MODELS_ROOT
+GLB_STILLS_SCRIPT = nb3.GLB_STILLS_SCRIPT
+COMPOSE_SCRIPT = nb3.COMPOSE_SCRIPT
 DEFAULT_MANIFEST = HERE / "manifests" / "mobs_manifest.json"
-DEFAULT_OUT_DIR = Path("/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references")
+DEFAULT_OUT_DIR = nb3.DEFAULT_OUT_DIR
 
 REQUIRED_SLICES = ("enemies_4angle", "ambient_4angle")
 VALID_FAMILIES = {
@@ -70,8 +69,8 @@ REQUIRED_GALLERIES = (
     "review_enemies_w2_dig.png",
     "review_ambient_4angle.png",
 )
-VALID_ASPECT_RATIOS = {"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"}
-VALID_IMAGE_SIZES = {"512", "1K", "2K", "4K"}
+VALID_ASPECT_RATIOS = nb3.VALID_ASPECT_RATIOS
+VALID_IMAGE_SIZES = nb3.VALID_IMAGE_SIZES
 
 REQUIRED_W1_ENEMIES = (
     "enemy_bola_thrower",
@@ -165,13 +164,7 @@ GALLERY_SPECS = (
 )
 
 
-def load_manifest(path: Path) -> dict:
-    if not path.exists():
-        raise ValueError(f"Manifest does not exist: {path}")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("Manifest root must be a JSON object")
-    return data
+load_manifest = nb3.load_manifest
 
 
 def validate_manifest(data: dict, manifest_path: Path) -> list[str]:
@@ -323,24 +316,14 @@ def validate_manifest(data: dict, manifest_path: Path) -> list[str]:
     return errors
 
 
-def build_prompt(item: dict, shared_styles: dict) -> str:
-    base = str(item["prompt"]).strip()
-    style_key = str(item.get("style_key", "")).strip()
-    suffix = str(shared_styles.get(style_key, "")).strip() if style_key else ""
-    return f"{base} {suffix}".strip()
+build_prompt = nb3.build_prompt
+run_compose = nb3.run_compose
 
 
 def resolve_before_path(item: dict, before_dir: Path) -> Path:
-    rel = str(item["before"]).strip()
-    p = Path(rel)
-    return p if p.is_absolute() else (before_dir / rel)
-
-
-def run_compose(args: list[str]) -> None:
-    cmd = [sys.executable, str(COMPOSE_SCRIPT), *args]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"compose_sheets failed ({res.returncode}): {res.stderr.strip()}")
+    path = nb3.resolve_before_path(item, before_dir)
+    assert path is not None
+    return path
 
 
 def render_one_before(
@@ -350,156 +333,17 @@ def render_one_before(
     samples: int,
     force: bool,
 ) -> dict:
-    item_id = str(item["id"])
-    slice_name = str(item["slice"])
-    glb_path = MODELS_ROOT / str(item["glb"])
-    grid_path = resolve_before_path(item, before_dir)
-    raw_dir = grid_path.parent / "_raw"
-    lens = float(item.get("lens", 38.0))
-
-    if grid_path.exists() and grid_path.stat().st_size > 1000 and not force:
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "before": str(grid_path),
-            "status": "cached",
-            "seconds": 0.0,
-        }
-
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    t0 = time.monotonic()
-    lens_hook = (
-        "import bpy, math\n"
-        "from mathutils import Vector\n"
-        "@bpy.app.handlers.persistent\n"
-        "def _reframe(scene, *_):\n"
-        "    if not scene.camera:\n"
-        "        return\n"
-        "    bpy.context.view_layer.update()\n"
-        "    deps = bpy.context.evaluated_depsgraph_get()\n"
-        "    lo = Vector((math.inf,) * 3)\n"
-        "    hi = Vector((-math.inf,) * 3)\n"
-        "    found = False\n"
-        "    for o in scene.objects:\n"
-        "        if o.type != 'MESH' or o.hide_render or o.name == 'Ground' or o.name.endswith('-col'):\n"
-        "            continue\n"
-        "        if o.name.startswith('Icosphere') and o.users_collection and all(c.name.startswith('glTF_not_exported') for c in o.users_collection):\n"
-        "            continue\n"
-        "        if not o.visible_get():\n"
-        "            continue\n"
-        "        eo = o.evaluated_get(deps)\n"
-        "        me = eo.to_mesh()\n"
-        "        if len(me.vertices):\n"
-        "            for v in me.vertices:\n"
-        "                p = eo.matrix_world @ v.co\n"
-        "                lo = Vector(map(min, lo, p))\n"
-        "                hi = Vector(map(max, hi, p))\n"
-        "            found = True\n"
-        "        eo.to_mesh_clear()\n"
-        "    if not found:\n"
-        "        return\n"
-        "    centre = (lo + hi) / 2\n"
-        "    radius = max((hi - lo).length / 2, 0.05)\n"
-        "    ground = scene.objects.get('Ground')\n"
-        "    if ground is not None:\n"
-        "        ground.location.z = lo.z\n"
-        "    cam = scene.camera\n"
-        f"    cam.data.lens = {lens:.1f}\n"
-        "    fwd = (cam.rotation_euler.to_matrix() @ Vector((0, 0, -1))).normalized()\n"
-        "    dist = radius * math.hypot(3.2, 0.9)\n"
-        "    eye = centre - fwd * dist\n"
-        "    cam.location = eye\n"
-        "    cam.rotation_euler = (centre - eye).to_track_quat('-Z', 'Y').to_euler()\n"
-        "    bpy.context.view_layer.update()\n"
-        "bpy.app.handlers.render_pre.append(_reframe)\n"
+    return nb3.render_one_before(
+        item,
+        before_dir,
+        size,
+        samples,
+        force,
+        default_lens=38.0,
+        default_front_yaw_deg=0.0,
+        filter_gltf_icosphere=True,
+        include_lens=True,
     )
-    cmd = [
-        "nice",
-        "-n",
-        "10",
-        "blender",
-        "-b",
-        "--threads",
-        "2",
-        "--python-exit-code",
-        "1",
-        "--python-expr",
-        lens_hook,
-        "-P",
-        str(GLB_STILLS_SCRIPT),
-        "--",
-        "--glb",
-        str(glb_path),
-        "--out",
-        str(raw_dir),
-        "--size",
-        str(size),
-        "--samples",
-        str(samples),
-        "--views",
-        "front,three-quarter,side,rear",
-        "--name",
-        item_id,
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "status": "error",
-            "stderr": (res.stderr or res.stdout).strip()[-500:],
-            "seconds": round(time.monotonic() - t0, 2),
-        }
-
-    views = {v: raw_dir / f"{item_id}-{v}.png" for v in ("front", "three-quarter", "side", "rear")}
-    missing = [str(p) for p in views.values() if not p.exists() or p.stat().st_size <= 500]
-    if missing:
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "status": "error",
-            "stderr": f"missing rendered stills: {', '.join(missing)}",
-            "seconds": round(time.monotonic() - t0, 2),
-        }
-
-    tile_h = int(size * 0.75)
-    try:
-        run_compose(
-            [
-                "grid2x2",
-                "--front",
-                str(views["front"]),
-                "--three-quarter",
-                str(views["three-quarter"]),
-                "--side",
-                str(views["side"]),
-                "--rear",
-                str(views["rear"]),
-                "--tile-w",
-                str(size),
-                "--tile-h",
-                str(tile_h),
-                "--out",
-                str(grid_path),
-            ]
-        )
-    except RuntimeError as exc:
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "status": "error",
-            "stderr": str(exc)[:500],
-            "seconds": round(time.monotonic() - t0, 2),
-        }
-
-    return {
-        "id": item_id,
-        "slice": slice_name,
-        "before": str(grid_path),
-        "lens": lens,
-        "status": "ok",
-        "seconds": round(time.monotonic() - t0, 2),
-    }
 
 
 def run_one_nb3(
@@ -511,93 +355,20 @@ def run_one_nb3(
     force: bool,
     retries: int,
 ) -> dict:
-    item_id = str(item["id"])
-    slice_name = str(item["slice"])
-    dst_dir = out_dir / slice_name
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = dst_dir / f"{item_id}_ref.png"
-
-    before_path = resolve_before_path(item, before_dir)
-    if item.get("require_before", True) and not before_path.exists():
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "status": "error",
-            "stderr": f"missing required BEFORE 2x2 grid: {before_path}",
-            "seconds": 0.0,
-        }
-
-    if dst.exists() and dst.stat().st_size > 1000 and not force:
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "family": str(item.get("family", "")),
-            "path": str(dst),
-            "before": str(before_path),
-            "status": "cached",
-            "seconds": 0.0,
-        }
-
-    prompt = build_prompt(item, shared_styles)
-    cmd = [
-        "gemini-api",
-        "image",
-        prompt,
-        "-m",
+    return nb3.run_nb3_ref_item(
+        item,
+        shared_styles,
         model,
-        "--aspect-ratio",
-        str(item["aspect_ratio"]),
-        "--image-size",
-        str(item["image_size"]),
-        "--out",
-        str(dst),
-        "-o",
-        "json",
-        "-i",
-        str(before_path),
-    ]
-
-    last_err = ""
-    t0 = time.monotonic()
-    for attempt in range(retries + 1):
-        try:
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-        except subprocess.TimeoutExpired:
-            last_err = "gemini-api image timed out after 180s"
-            if attempt < retries:
-                time.sleep(2.5 * (attempt + 1))
-            continue
-        if res.returncode == 0 and dst.exists() and dst.stat().st_size > 1000:
-            dt = round(time.monotonic() - t0, 2)
-            meta = {}
-            try:
-                meta = json.loads(res.stdout)
-            except json.JSONDecodeError:
-                pass
-            return {
-                "id": item_id,
-                "slice": slice_name,
-                "family": str(item.get("family", "")),
-                "path": meta.get("path", str(dst)),
-                "before": str(before_path),
-                "status": "ok",
-                "attempts": attempt + 1,
-                "response_id": meta.get("response_id", ""),
-                "size_bytes": meta.get("size_bytes", dst.stat().st_size),
-                "seconds": dt,
-            }
-        last_err = (res.stderr or res.stdout).strip()[:500]
-        if attempt < retries:
-            time.sleep(2.5 * (attempt + 1))
-
-    return {
-        "id": item_id,
-        "slice": slice_name,
-        "family": str(item.get("family", "")),
-        "status": "error",
-        "stderr": last_err,
-        "seconds": round(time.monotonic() - t0, 2),
-    }
+        before_dir,
+        out_dir,
+        force,
+        retries,
+        default_require_before=True,
+        missing_before_label="BEFORE 2x2 grid",
+        include_family=True,
+        timeout=180,
+        retry_backoff=2.5,
+    )
 
 
 def compose_outputs(
@@ -655,33 +426,18 @@ def compose_outputs(
             src = compare_paths.get(item_id) or ref_png
             if src.exists():
                 cmd_items.extend(["--item", f"{it['title']}={src}"])
-        if not cmd_items:
-            continue
-        dst = review_dir / filename
-        run_compose(
-            [
-                "gallery",
-                "--title",
-                title,
-                "--subtitle",
-                subtitle,
-                "--cols",
-                str(cols),
-                "--tile-w",
-                str(tile_w),
-                "--tile-h",
-                str(tile_h),
-                *cmd_items,
-                "--out",
-                str(dst),
-            ]
+        nb3.compose_gallery(
+            review_dir / filename,
+            filename,
+            title,
+            subtitle,
+            cols,
+            tile_w,
+            tile_h,
+            cmd_items,
+            review_copy_dir,
+            built_galleries,
         )
-        built_galleries[filename] = str(dst)
-        if review_copy_dir is not None:
-            review_copy_dir.mkdir(parents=True, exist_ok=True)
-            copied = review_copy_dir / filename
-            shutil.copy2(dst, copied)
-            built_galleries[f"copied:{filename}"] = str(copied)
     return built_galleries
 
 
@@ -740,18 +496,12 @@ def main() -> int:
         return 2
 
     if args.render_before:
-        before_results: list[dict] = []
-        max_b = max(1, min(3, args.before_jobs))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max_b) as pool:
-            futs = [
-                pool.submit(render_one_before, it, before_dir, args.before_size, args.before_samples, args.force)
-                for it in selected
-            ]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                before_results.append(rec)
-                print(json.dumps(rec), flush=True)
-        before_results.sort(key=lambda r: (r["slice"], r["id"]))
+        before_results = nb3.run_batch(
+            selected,
+            lambda it: render_one_before(it, before_dir, args.before_size, args.before_samples, args.force),
+            jobs=min(3, args.before_jobs),
+            sort_key=lambda r: (r["slice"], r["id"]),
+        )
         failed_b = [r for r in before_results if r["status"] == "error"]
         report_b = {
             "manifest": str(manifest_path),
@@ -770,25 +520,12 @@ def main() -> int:
 
     results: list[dict] = []
     if not args.compose_only:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-            futs = [
-                pool.submit(
-                    run_one_nb3,
-                    it,
-                    shared_styles,
-                    model,
-                    before_dir,
-                    out_dir,
-                    args.force,
-                    args.retries,
-                )
-                for it in selected
-            ]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                results.append(rec)
-                print(json.dumps(rec), flush=True)
-        results.sort(key=lambda r: (r["slice"], r["id"]))
+        results = nb3.run_batch(
+            selected,
+            lambda it: run_one_nb3(it, shared_styles, model, before_dir, out_dir, args.force, args.retries),
+            jobs=args.jobs,
+            sort_key=lambda r: (r["slice"], r["id"]),
+        )
 
     failed = [r for r in results if r["status"] == "error"]
     review_copy = Path(args.review_copy_dir) if args.review_copy_dir else None

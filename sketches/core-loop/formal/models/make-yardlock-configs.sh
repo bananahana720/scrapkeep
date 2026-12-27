@@ -3,6 +3,8 @@
 # usage: make-yardlock-configs.sh
 # Each config line: name, invariants, properties, then Constant=VALUE overrides of the table in ycfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 ycfg() {
   local name=$1 rules=$2 props=$3
   shift 3
@@ -17,29 +19,7 @@ ycfg() {
   # A shot reaches 70 to 95 m bare and 142.5 m with a horizon optic (weapons.gd, parts.gd), so from every zone the
   # wall can hold a ball in; from "out" (beyond the 150 m share) none reaches the Warden at the beacon.
   local c_StrikeFrom='{"circle", "near", "ring"}'
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-yardlock-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK${rules:+ $rules}"
-    if [ -n "$props" ]; then
-      echo "PROPERTIES $props"
-    fi
-  } > "yardlock-$name.cfg"
+  MKCFG_CALLER=make-yardlock-configs mkcfg_write "yardlock-$name.cfg" "$rules" "$props" "$@"
 }
 SAFE="WallOnlyWhileLocked NoLockInWardenFight YardPaysOnce OvertimeOnlyAfterWin StartCardOnce"
 OPENS="LockAlwaysOpens"

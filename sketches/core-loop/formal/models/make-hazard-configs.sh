@@ -3,6 +3,8 @@
 # usage: make-hazard-configs.sh
 # Each config line: name, rules to check, then Constant=VALUE overrides of the table in hcfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 hcfg() {
   local name=$1
   local rules=$2
@@ -13,26 +15,7 @@ hcfg() {
   # 5 s and 20 s); they set the bound's size, not the order of steps.
   local c_Places="{\"p1\", \"p2\", \"p3\"}" c_TellTicks=4 c_MinTell=2 c_RestTicks=3 c_StormTicks=10
   local c_TellGuard=TRUE c_SeekNeedsStall=TRUE c_StrikeWhereTold=TRUE c_HitsEnemies=TRUE c_BallTested=TRUE c_SeekOn=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-hazard-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK $rules"
-  } > "hazard-$name.cfg"
+  MKCFG_CALLER=make-hazard-configs mkcfg_write "hazard-$name.cfg" "$rules" "" "$@"
 }
 ALL="TellBeforeStrike RollingNeverSought StalledSought EnemyStruck BallOnlyWhereTold"
 # The code (W44): every guard in place.

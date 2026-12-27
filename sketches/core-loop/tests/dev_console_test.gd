@@ -476,7 +476,7 @@ func _test_agent(console) -> void:
 	_t.check("DevAgent.run_scenario passes and writes receipt", receipt.ok and int(receipt.steps_total) == 2 and FileAccess.file_exists(String(receipt.receipt_path)) and FileAccess.file_exists(String(receipt.steps_path)), str(receipt))
 	var parsed_receipt = SafeStore.parse(FileAccess.get_file_as_string(String(receipt.receipt_path)), TYPE_DICTIONARY)
 	_t.check("receipt.json contains steps array and elapsed_ms", parsed_receipt is Dictionary and parsed_receipt.has("steps") and parsed_receipt.has("elapsed_ms"), "")
-	_rm_dir_recursive(ProjectSettings.globalize_path(out_dir))
+	T.remove_tree(ProjectSettings.globalize_path(out_dir))
 
 	var fail_receipt: Dictionary = await console.agent.run_scenario(["assert enemies 99"], {"reset_assertions": true})
 	_t.check("DevAgent.run_scenario returns ok=false when assertion fails", not fail_receipt.ok and int(fail_receipt.steps_failed) == 1, str(fail_receipt))
@@ -497,7 +497,7 @@ func _test_agent(console) -> void:
 	console.agent._cleanup_ready()
 	_t.check("mailbox cleanup removes ready.json", not FileAccess.file_exists(g_inbox.path_join("ready.json")), "")
 	console.agent.inbox_dir = ""
-	_rm_dir_recursive(g_inbox)
+	T.remove_tree(g_inbox)
 
 
 func _test_session() -> void:
@@ -612,7 +612,7 @@ func _test_boot_dev_console(use_card: bool) -> void:
 			boot_console.free()
 		boot_game.free()
 	await process_frame
-	_rm_dir_recursive(g_tmp)
+	T.remove_tree(g_tmp)
 
 
 func _run_boot_scenario(boot_game, console_node, state: Dictionary, check_stage_jump: bool) -> void:
@@ -628,14 +628,3 @@ func _run_boot_scenario(boot_game, console_node, state: Dictionary, check_stage_
 	steps.append("assert finite")
 	state["receipt"] = await console_node.agent.run_scenario(steps, {"reset_assertions": true})
 	state["done"] = true
-
-
-static func _rm_dir_recursive(dir_path: String) -> void:
-	var d := DirAccess.open(dir_path)
-	if d == null:
-		return
-	for sub in d.get_directories():
-		_rm_dir_recursive(dir_path.path_join(sub))
-	for f in d.get_files():
-		d.remove(f)
-	DirAccess.remove_absolute(dir_path)

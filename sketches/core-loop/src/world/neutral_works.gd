@@ -639,7 +639,7 @@ func _mesh_cast_chassis() -> ArrayMesh:
 	var cached: ArrayMesh = _mesh_cache.get("cast_chassis", null)
 	if cached != null:
 		return cached
-	var s := _CastSculpt.new()
+	var s := CastSculpt.new()
 	s.chamfered(Vector3(0.0, -0.02, 0.0), Vector3(0.95, 0.44, 1.12), 0.14, Color.WHITE)
 	s.tapered_slab(Vector3(0.0, -0.08, 1.16), Vector2(0.80, 0.16), Vector2(0.64, 0.08), 0.60, Color(0.94, 0.94, 0.94))
 	s.chamfered(Vector3(0.0, 0.48, -0.78), Vector3(0.72, 0.22, 0.34), 0.09, Color(0.96, 0.96, 0.96))
@@ -655,7 +655,7 @@ func _mesh_bumper() -> ArrayMesh:
 	var cached: ArrayMesh = _mesh_cache.get("bumper", null)
 	if cached != null:
 		return cached
-	var s := _CastSculpt.new()
+	var s := CastSculpt.new()
 	s.chamfered(Vector3(0.0, 0.0, 0.0), Vector3(1.06, 0.14, 1.26), 0.06, Color.WHITE)
 	for sz in [-1.0, 1.0]:
 		s.chamfered(Vector3(0.0, 0.02, sz * 1.24), Vector3(0.86, 0.17, 0.14), 0.05, Color(0.93, 0.93, 0.93))
@@ -673,7 +673,7 @@ func _mesh_stencil_plate(stencil: String) -> ArrayMesh:
 	var cached: ArrayMesh = _mesh_cache.get(key, null)
 	if cached != null:
 		return cached
-	var s := _CastSculpt.new()
+	var s := CastSculpt.new()
 	var ink := Color(0.18, 0.20, 0.19, 1.0)
 	s.chamfered(Vector3(0.0, 0.0, 0.0), Vector3(0.56, 0.045, 0.36), 0.02, Color.WHITE)
 	s.chamfered(Vector3(0.0, 0.048, -0.22), Vector3(0.44, 0.012, 0.028), 0.006, ink)
@@ -693,7 +693,7 @@ func _mesh_uranium_core() -> ArrayMesh:
 	var cached: ArrayMesh = _mesh_cache.get("uranium_core", null)
 	if cached != null:
 		return cached
-	var s := _CastSculpt.new()
+	var s := CastSculpt.new()
 	s.oct_prism(Vector3(0.0, -0.20, 0.0), 0.46, 0.42, 0.24, 0.05, Color(0.92, 0.92, 0.92), 1)
 	s.oct_prism(Vector3(0.0, 0.04, 0.0), 0.38, 0.36, 0.30, 0.04, Color.WHITE, 1)
 	s.oct_prism(Vector3(0.0, 0.25, 0.0), 0.40, 0.28, 0.16, 0.04, Color(0.95, 0.95, 0.95), 1)
@@ -706,7 +706,7 @@ func _mesh_uranium_seam() -> ArrayMesh:
 	var cached: ArrayMesh = _mesh_cache.get("uranium_seam", null)
 	if cached != null:
 		return cached
-	var s := _CastSculpt.new()
+	var s := CastSculpt.new()
 	for sx in [-1.0, 1.0]:
 		s.chamfered(Vector3(sx * 0.945, 0.06, -0.05), Vector3(0.032, 0.042, 0.84), 0.012, Color.WHITE)
 	s.chamfered(Vector3(0.0, 0.56, -0.78), Vector3(0.46, 0.035, 0.045), 0.012, Color.WHITE)
@@ -715,7 +715,11 @@ func _mesh_uranium_seam() -> ArrayMesh:
 	return cached
 
 
-class _CastSculpt extends RefCounted:
+static func create_sculpt() -> CastSculpt:
+	return CastSculpt.new()
+
+
+class CastSculpt extends RefCounted:
 	var tool := SurfaceTool.new()
 
 	func _init() -> void:
@@ -745,7 +749,11 @@ class _CastSculpt extends RefCounted:
 		tri(a, b, c, inside, color)
 		tri(a, c, d, inside, color)
 
-	func chamfered(centre: Vector3, half: Vector3, bevel: float, color: Color) -> void:
+	func box(centre: Vector3, half: Vector3, color: Color) -> void:
+		chamfered(centre, half, 0.0, color)
+
+	func chamfered(centre: Vector3, half: Vector3, bevel: float, color: Color, xf: Transform3D = Transform3D.IDENTITY) -> void:
+		var inside := xf * centre
 		var bv := minf(bevel, minf(half.x, minf(half.y, half.z)) * 0.45)
 		var strip := Color(color.r * 0.93, color.g * 0.93, color.b * 0.93, 1.0)
 		var facet := Color(color.r * 0.87, color.g * 0.87, color.b * 0.87, 1.0)
@@ -753,8 +761,8 @@ class _CastSculpt extends RefCounted:
 			for sign_a in [-1.0, 1.0]:
 				var pts: Array[Vector3] = []
 				for corner in [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(-1, 1, -1)]:
-					pts.append(centre + _face_point(half, bv, axis, sign_a, _on_face(corner, axis)))
-				quad(pts[0], pts[1], pts[2], pts[3], centre, color)
+					pts.append(xf * (centre + _face_point(half, bv, axis, sign_a, _on_face(corner, axis))))
+				quad(pts[0], pts[1], pts[2], pts[3], inside, color)
 		if bv <= 0.0:
 			return
 		for c_axis in 3:
@@ -764,16 +772,40 @@ class _CastSculpt extends RefCounted:
 				for sb in [-1.0, 1.0]:
 					var p: Array[Vector3] = []
 					for sc in [-1.0, 1.0]:
-						p.append(centre + _face_point(half, bv, a_axis, sa, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc)))
+						p.append(xf * (centre + _face_point(half, bv, a_axis, sa, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc))))
 					for sc in [1.0, -1.0]:
-						p.append(centre + _face_point(half, bv, b_axis, sb, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc)))
-					quad(p[0], p[1], p[2], p[3], centre, strip)
+						p.append(xf * (centre + _face_point(half, bv, b_axis, sb, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc))))
+					quad(p[0], p[1], p[2], p[3], inside, strip)
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
 				for sz in [-1.0, 1.0]:
 					var corner := Vector3(sx, sy, sz)
-					tri(centre + _face_point(half, bv, 0, sx, corner), centre + _face_point(half, bv, 1, sy, corner),
-						centre + _face_point(half, bv, 2, sz, corner), centre, facet)
+					tri(xf * (centre + _face_point(half, bv, 0, sx, corner)), xf * (centre + _face_point(half, bv, 1, sy, corner)),
+						xf * (centre + _face_point(half, bv, 2, sz, corner)), inside, facet)
+
+	func tilted_box(centre: Vector3, half: Vector3, basis: Basis, color: Color) -> void:
+		chamfered(Vector3.ZERO, half, 0.0, color, Transform3D(basis, centre))
+
+	func frustum(centre: Vector3, bottom: Vector2, top: Vector2, height: float, color: Color) -> void:
+		var y0 := -height * 0.5
+		var y1 := height * 0.5
+		var pts: Array[Vector3] = []
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			pts.append(centre + Vector3(corner.x * bottom.x, y0, corner.y * bottom.y))
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			pts.append(centre + Vector3(corner.x * top.x, y1, corner.y * top.y))
+		hull(pts, color)
+
+	func hull(p: Array, color: Color) -> void:
+		var inside := Vector3.ZERO
+		for v in p:
+			inside += v as Vector3
+		inside /= float(p.size())
+		quad(p[0], p[1], p[2], p[3], inside, color)
+		quad(p[4], p[5], p[6], p[7], inside, color)
+		for i in 4:
+			var j := (i + 1) % 4
+			quad(p[i], p[j], p[j + 4], p[i + 4], inside, color)
 
 	func tapered_slab(centre: Vector3, bottom: Vector2, top: Vector2, height: float, color: Color) -> void:
 		var y0 := -height * 0.5

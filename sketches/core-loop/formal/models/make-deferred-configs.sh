@@ -4,6 +4,8 @@
 # usage: make-deferred-configs.sh
 # Each config line: name, invariants, then Constant=VALUE overrides of the table in dcfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 dcfg() {
   local name=$1 rules=$2
   shift 2
@@ -20,26 +22,7 @@ dcfg() {
   local c_DrainStopsNestProc=TRUE c_DetCordBare=TRUE
   local c_ChildSpendsSplit=TRUE c_ChildSpendsPull=TRUE c_ChildDropsHoar=TRUE c_BounceSpends=TRUE
   local c_ContactDropsMark=TRUE c_DeathDropsMark=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-deferred-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK $rules"
-  } > "deferred-$name.cfg"
+  MKCFG_CALLER=make-deferred-configs mkcfg_write "deferred-$name.cfg" "$rules" "" "$@"
 }
 RULES="ProcDepthOne NoEchoAcrossAttempt ShotBitsCap"
 # The code at the sync commit: no break.

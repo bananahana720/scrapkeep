@@ -22,109 +22,36 @@ Timing:
 
 Procedural in this repository; no external rigs, clips or motion data.
 """
-import json
 import math
 import os
-import re
-import struct
 import sys
-import tempfile
 
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
-import verify_field_clips as vfc
+import _field_motion_common as fmc
+from _field_motion_common import (
+    ATTACK_CAP,
+    CLIPS,
+    DEATH,
+    F,
+    HIT,
+    MOVE,
+    beat_tics,
+    flinch,
+    gait,
+    strike,
+    throb,
+    timings_for,
+    windup_build,
+)
 from kill_first_rig import BAR2, BEAT, FPS, Rig, frame, hold, merge, shake
 
-F = 1 / FPS
-SRC = os.path.join(common.SKETCH, "src", "combat")
 OUT = os.path.join(common.MODELS, "world_one", "clips")
 MODELS = os.path.join(common.MODELS, "world_one")
-CLIPS = ("idle", "move", "windup", "attack", "hit", "death")
-HIT = 0.3
-DEATH = 0.5
-MOVE = BEAT
-ATTACK_CAP = 0.6
-
-
-def gd_number(script, pattern):
-    """The first number `pattern` captures in src/combat/<script>.gd."""
-    text = open(os.path.join(SRC, script + ".gd")).read()
-    found = re.search(pattern, text, re.M)
-    assert found, (script, pattern)
-    return float(found.group(1))
-
-
-def const(script, name):
-    return gd_number(script, r"^const %s := ([0-9.]+)\s*$" % name)
-
-
-def timings_for(kind):
-    table, _ = vfc.record_timings()
-    w, a, _, _ = table[kind]
-    return w, a
-
-
-def snap(seconds):
-    return (frame(seconds) - 1) / FPS
-
-
-def flinch(bone_scale=(1.08, 0.88, 1.08), over=(0.97, 1.05, 0.97), drop=-0.04):
-    return [(0, {}), (2 * F, {"loc": (0, drop, 0), "scale": bone_scale}), (6 * F, {"scale": over}),
-            (0.2, {"scale": (1.01, 0.99, 1.01)}), (HIT, {})]
-
-
-def beat_tics(t_list, pose, rise=2 * F, fall=6 * F, length=BAR2):
-    """A rest track with a snap to `pose` and back at each time in t_list."""
-    rows = [(0, {})]
-    for t in t_list:
-        rows += [(t, {}), (t + rise, pose), (t + rise + fall, {})]
-    return hold(rows, length)
-
-
-def throb(length, amp, beats=8):
-    """Engine rumble: a small squash on every beat, closing the loop."""
-    rows = []
-    for b in range(beats):
-        t = b * length / beats
-        rows += [(t, {}), (t + 2 * F, {"scale": (1 + amp, 1 - amp, 1 + amp)})]
-    return rows + [(length, {})]
-
-
-def gait(length, pitch, bounce, phase=0.0):
-    """One beat of a stomping roll: two dips and two rocks per loop."""
-    q = length / 4
-    s = 1 if phase == 0 else -1
-    a = [(0, {"rot": (pitch * s, 0, 0)}),
-         (q, {"loc": (0, bounce, 0)}),
-         (2 * q, {"rot": (-pitch * s, 0, 0)}),
-         (3 * q, {"loc": (0, bounce, 0)})]
-    return a + [(length, dict(a[0][1]))]
-
-
-def windup_build(length, squash, shudder_axis=2, shudder=2.5, lean=None):
-    """Anticipation: a slow load, a rising shudder over the last half and a held squash on
-    the last three frames, so the release frame is the tightest pose of the clip."""
-    held = {"scale": squash}
-    if lean:
-        held["rot"] = lean
-    start = length * 0.45
-    return merge([(0, {}), (start, {"scale": tuple(1 + (s - 1) * 0.4 for s in squash)})],
-                 shake(start + F, length - 3 * F, shudder, period=2 * F, axis=shudder_axis,
-                       base={"scale": tuple(1 + (s - 1) * 0.7 for s in squash)}, decay=1.08),
-                 [(length - 3 * F, held), (length, held)])
-
-
-def strike(length, stretch, settle=None):
-    """The snap: full stretch by frame two, hold through the strike, ease home by the end."""
-    hold_until = max(4 * F, length * 0.6)
-    rows = [(0, {"scale": stretch}), (2 * F, {"scale": stretch}), (hold_until, {"scale": stretch})]
-    if settle:
-        rows.append(((hold_until + length) / 2, settle))
-    return rows + [(length, {})]
 
 
 def dispatcher(root):
@@ -562,42 +489,7 @@ SHEET_CAM = {
 
 
 def export(rig, path):
-    """Writes the clips-only GLB (bones and animations, no mesh) byte-identically on rerun
-    and returns {clip: seconds} as the file holds them."""
-    assert sorted(rig.clips) == sorted(CLIPS), sorted(rig.clips)
-    rig.stop()
-    scene = bpy.context.scene
-    scene.render.fps = FPS
-    scene.frame_start, scene.frame_end = 1, frame(max(rig.clips.values()))
-    bpy.context.view_layer.update()
-    for o in scene.objects:
-        o.select_set(False)
-    for o in common.tree(rig.root):
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = rig.arm
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="scrapkeep-sfm-") as scratch:
-        packed = os.path.join(scratch, os.path.basename(path))
-        bpy.ops.export_scene.gltf(
-            filepath=packed, export_format="GLB", use_selection=True,
-            export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
-            export_frame_range=False, export_force_sampling=True, export_def_bones=False,
-            export_skins=True, export_yup=True, export_materials="NONE", export_extras=False,
-            export_cameras=False, export_lights=False)
-        data = open(packed, "rb").read()
-    with open(path, "wb") as fh:
-        fh.write(data)
-    size = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20:20 + size])
-    assert not doc.get("meshes"), "a clips file carries no mesh"
-    lengths = {}
-    for anim in doc["animations"]:
-        times = [doc["accessors"][s["input"]]["max"][0] for s in anim["samplers"]]
-        lengths[anim["name"]] = round(max(times), 4)
-    for name, seconds in rig.clips.items():
-        assert abs(lengths[name] - seconds) <= 0.5 / FPS, (name, lengths[name], seconds)
-    print("CLIPS EXPORTED", os.path.basename(path), json.dumps(lengths, sort_keys=True))
-    return lengths
+    return fmc.export_clips(rig, path, prefix="scrapkeep-sfm-")
 
 
 def render_sheet(kind, rig, outdir):
@@ -666,28 +558,15 @@ def render_sheet(kind, rig, outdir):
         tile_paths.append(p)
     rig.stop()
 
-    # Stitch 3x2 sheet using Blender's built-in image API (zero external deps).
-    cols, rows = 3, 2
-    sheet_w, sheet_h = cols * tile, rows * tile
-    sheet_img = bpy.data.images.new(kind + "_sheet", width=sheet_w, height=sheet_h, alpha=False)
-    buf = [0.12] * (sheet_w * sheet_h * 4)
-    for idx, p in enumerate(tile_paths):
-        im = bpy.data.images.load(p)
-        px = list(im.pixels)
-        c = idx % cols
-        r = (rows - 1) - (idx // cols)
-        for y in range(tile):
-            src_off = y * tile * 4
-            dst_off = ((r * tile + y) * sheet_w + c * tile) * 4
-            buf[dst_off:dst_off + tile * 4] = px[src_off:src_off + tile * 4]
-        bpy.data.images.remove(im)
-        os.remove(p)
-    sheet_img.pixels[:] = buf
-    out_sheet = os.path.join(outdir, "%s_sheet.png" % kind)
-    sheet_img.filepath_raw = out_sheet
-    sheet_img.file_format = "PNG"
-    sheet_img.save()
-    bpy.data.images.remove(sheet_img)
+    out_sheet = fmc.stitch_sheet(
+        tile_paths,
+        os.path.join(outdir, "%s_sheet.png" % kind),
+        name=kind + "_sheet",
+        tile_w=tile,
+        tile_h=tile,
+        alpha=False,
+        bg=0.12,
+    )
     print("POSE SHEET", os.path.basename(out_sheet))
 
 
@@ -702,11 +581,7 @@ def build(kind, sheet=None):
 
 
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    kinds = [argv[argv.index("--kind") + 1]] if "--kind" in argv else list(KINDS)
-    sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv else None
-    report = {kind: build(kind, sheet) for kind in kinds}
-    print("SPECIALS FIELD MOTION", json.dumps(report, sort_keys=True))
+    fmc.run_cli(KINDS, build, "SPECIALS FIELD MOTION")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ class_name World23ChunkCraft
 extends Node3D
 
 const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
+const SetpieceCraft := preload("res://src/presentation/craft/experimental_setpiece_craft.gd")
 const Lookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -177,19 +178,7 @@ static func dress_chunk(chunk_root: Node) -> int:
 
 
 static func bind_surface_materials(mi: MeshInstance3D) -> int:
-	if mi == null or mi.mesh == null or not (mi.mesh is ArrayMesh):
-		return 0
-	var am := mi.mesh as ArrayMesh
-	var count := am.get_surface_count()
-	var bound := 0
-	mi.material_override = null
-	for i in count:
-		var slot := am.surface_get_name(i)
-		var mat := get_material(slot)
-		if mat != null:
-			mi.set_surface_override_material(i, mat)
-			bound += 1
-	return bound
+	return SetpieceCraft.bind_surface_materials_with(mi, get_material)
 
 
 static func apply_surface_materials_to_mesh(am: ArrayMesh) -> void:
@@ -668,18 +657,11 @@ void fragment() {
 
 
 static func _dup_preset(preset_id: String, res_name: String) -> ShaderMaterial:
-	var base := Lookdev.preset_material(preset_id)
-	if base == null:
-		return null
-	var copy := base.duplicate(false) as ShaderMaterial
-	copy.resource_name = res_name
-	return copy
+	return SetpieceCraft.dup_preset(preset_id, res_name)
 
 
 static func _new_canvas() -> HeroSculptor.KitbashCanvas:
-	var canvas := HeroSculptor.create_canvas()
-	canvas.ground_foot_grime = false
-	return canvas
+	return HeroSculptor.create_canvas(false)
 
 
 static func _vc(wear: float, grime: float, emissive: float = 0.0) -> Color:
@@ -695,82 +677,7 @@ static func _add_flat_deck_slab(
 	edge_wear: float = 0.10,
 	offset: Vector3 = Vector3.ZERO
 ) -> void:
-	var hx := maxf(size.x * 0.5, 0.05)
-	var hy := maxf(size.y * 0.5, 0.01)
-	var hz := maxf(size.z * 0.5, 0.05)
-	var ix := maxf(hx - minf(hx * 0.18, 2.8), hx * 0.55)
-	var iz := maxf(hz - minf(hz * 0.18, 2.8), hz * 0.55)
-	var xs := [-hx, -ix, ix, hx]
-	var zs := [-hz, -iz, iz, hz]
-	var top_y := offset.y + hy
-	var bot_y := offset.y - hy
-
-	var top_pts: Array = []
-	var top_cols: Array = []
-	for gz in 4:
-		var row_p: Array[Vector3] = []
-		var row_c: Array[Color] = []
-		for gx in 4:
-			row_p.append(Vector3(offset.x + xs[gx], top_y, offset.z + zs[gz]))
-			var is_outer := (gx == 0 or gx == 3 or gz == 0 or gz == 3)
-			row_c.append(_vc(edge_wear if is_outer else 0.04, edge_grime if is_outer else center_grime, 0.0))
-		top_pts.append(row_p)
-		top_cols.append(row_c)
-
-	for gz in 3:
-		for gx in 3:
-			canvas.add_quad(
-				slot,
-				top_pts[gz][gx], top_pts[gz][gx + 1], top_pts[gz + 1][gx + 1], top_pts[gz + 1][gx],
-				Vector3.UP,
-				top_cols[gz][gx], top_cols[gz][gx + 1], top_cols[gz + 1][gx + 1], top_cols[gz + 1][gx],
-				Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP
-			)
-
-	var bot_pts: Array = []
-	var c_bot := _vc(0.08, maxf(edge_grime, 0.56), 0.0)
-	for gz in 4:
-		var brow: Array[Vector3] = []
-		for gx in 4:
-			brow.append(Vector3(offset.x + xs[gx], bot_y, offset.z + zs[gz]))
-		bot_pts.append(brow)
-
-	for gz in 3:
-		for gx in 3:
-			canvas.add_quad(
-				slot,
-				bot_pts[gz][gx + 1], bot_pts[gz][gx], bot_pts[gz + 1][gx], bot_pts[gz + 1][gx + 1],
-				Vector3.DOWN, c_bot, c_bot, c_bot, c_bot,
-				Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN
-			)
-
-	var c_side_top := _vc(maxf(edge_wear, 0.36), edge_grime, 0.0)
-	for gx in 3:
-		canvas.add_quad(
-			slot,
-			top_pts[0][gx + 1], top_pts[0][gx], bot_pts[0][gx], bot_pts[0][gx + 1],
-			Vector3.FORWARD, c_side_top, c_side_top, c_bot, c_bot,
-			Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD
-		)
-		canvas.add_quad(
-			slot,
-			top_pts[3][gx], top_pts[3][gx + 1], bot_pts[3][gx + 1], bot_pts[3][gx],
-			Vector3.BACK, c_side_top, c_side_top, c_bot, c_bot,
-			Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK
-		)
-	for gz in 3:
-		canvas.add_quad(
-			slot,
-			top_pts[gz][0], top_pts[gz + 1][0], bot_pts[gz + 1][0], bot_pts[gz][0],
-			Vector3.LEFT, c_side_top, c_side_top, c_bot, c_bot,
-			Vector3.LEFT, Vector3.LEFT, Vector3.LEFT, Vector3.LEFT
-		)
-		canvas.add_quad(
-			slot,
-			top_pts[gz + 1][3], top_pts[gz][3], bot_pts[gz][3], bot_pts[gz + 1][3],
-			Vector3.RIGHT, c_side_top, c_side_top, c_bot, c_bot,
-			Vector3.RIGHT, Vector3.RIGHT, Vector3.RIGHT, Vector3.RIGHT
-		)
+	SetpieceCraft.add_flat_deck_slab(canvas, slot, size, edge_grime, center_grime, edge_wear, offset, 0.56, 0.36)
 
 
 static func _add_beveled_annulus(
@@ -787,59 +694,11 @@ static func _add_beveled_annulus(
 	emissive: float = 0.0,
 	edge_wear: float = 0.82
 ) -> void:
-	var n := maxi(sides, 6)
-	var hy := height * 0.5
-	var bev_y := minf(height * 0.24, 0.08)
-	var r_in_top := r_in + minf((r_out_top - r_in) * 0.12, 0.10)
-	var flat_inset := minf((r_out_top - r_in_top) * 0.14, 0.12)
-	var r_in_flat := r_in_top + flat_inset
-	var r_out_flat := r_out_top - flat_inset
-	var profile: Array[Vector2] = []
-	var pcols: Array[Color] = []
-	var c_crest := _vc(edge_wear if emissive < 0.5 else 0.3, minf(base_grime, 0.22), emissive)
-	var c_flat := _vc(base_wear, base_grime, emissive)
-	profile.append(Vector2(r_in, -hy))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.72), emissive))
-	profile.append(Vector2(r_in, hy - bev_y))
-	pcols.append(_vc(base_wear, base_grime, emissive))
-	profile.append(Vector2(r_in_top, hy))
-	pcols.append(c_crest)
-	if r_out_flat > r_in_flat + 0.02:
-		profile.append(Vector2(r_in_flat, hy))
-		pcols.append(c_flat)
-		profile.append(Vector2(r_out_flat, hy))
-		pcols.append(c_flat)
-	profile.append(Vector2(r_out_top, hy))
-	pcols.append(c_crest)
-	profile.append(Vector2(r_out_bot, -hy + bev_y))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.52), emissive))
-	profile.append(Vector2(r_out_bot, -hy))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.76), emissive))
-	var pcount := profile.size()
-	var rings: Array = []
-	for pi in pcount:
-		var row: Array[Vector3] = []
-		var rp: Vector2 = profile[pi]
-		for si in n:
-			var ang := TAU * float(si) / float(n)
-			row.append(xform * Vector3(cos(ang) * rp.x, rp.y, sin(ang) * rp.x))
-		rings.append(row)
-
-	for si in n:
-		var nsi := (si + 1) % n
-		var mid_ang := TAU * (float(si) + 0.5) / float(n)
-		var rad := Vector3(cos(mid_ang), 0.0, sin(mid_ang))
-		for pi in pcount:
-			var npi := (pi + 1) % pcount
-			var d2: Vector2 = profile[npi] - profile[pi]
-			var out2 := Vector2(-d2.y, d2.x).normalized()
-			var local_n := Vector3(rad.x * out2.x, out2.y, rad.z * out2.x)
-			var world_n := (xform.basis * local_n).normalized()
-			canvas.add_quad(
-				slot,
-				rings[pi][si], rings[pi][nsi], rings[npi][nsi], rings[npi][si],
-				world_n, pcols[pi], pcols[pi], pcols[npi], pcols[npi]
-			)
+	SetpieceCraft.add_beveled_annulus(
+		canvas, slot, xform, sides, r_in, r_out_top, r_out_bot, height,
+		base_wear, base_grime, emissive, edge_wear,
+		false, 0.12, 0.10, 0.72, 0.52, 0.76
+	)
 
 
 static func _add_closed_torus(
@@ -943,49 +802,10 @@ static func _add_clean_louver(
 	slat_count: int = 4,
 	emissive_slot: String = ""
 ) -> void:
-	var fw := clampf(minf(width, height) * 0.12, 0.04, 0.14)
-	var bev := minf(fw * 0.28, depth * 0.28)
-	HeroSculptor.add_chamfered_plate(
-		canvas, frame_slot,
-		xform * Transform3D(Basis.IDENTITY, Vector3(0.0, (height - fw) * 0.5, 0.0)),
-		Vector3(width, fw, depth), bev, 0.14, 0.22
+	SetpieceCraft.add_clean_louver(
+		canvas, frame_slot, xform, width, height, depth, slat_count, emissive_slot,
+		0.86, 0.30, 0.68, 0.86
 	)
-	HeroSculptor.add_chamfered_plate(
-		canvas, frame_slot,
-		xform * Transform3D(Basis.IDENTITY, Vector3(0.0, -(height - fw) * 0.5, 0.0)),
-		Vector3(width, fw, depth), bev, 0.14, 0.34
-	)
-	var side_h := maxf(height - fw * 2.0 - 0.016, 0.04)
-	HeroSculptor.add_chamfered_plate(
-		canvas, frame_slot,
-		xform * Transform3D(Basis.IDENTITY, Vector3(-(width - fw) * 0.5, 0.0, 0.006)),
-		Vector3(fw, side_h, depth * 0.94), bev * 0.85, 0.14, 0.24
-	)
-	HeroSculptor.add_chamfered_plate(
-		canvas, frame_slot,
-		xform * Transform3D(Basis.IDENTITY, Vector3((width - fw) * 0.5, 0.0, 0.006)),
-		Vector3(fw, side_h, depth * 0.94), bev * 0.85, 0.14, 0.24
-	)
-	var inner_w := maxf(width - fw * 2.15, 0.06)
-	var back_slot := emissive_slot if emissive_slot != "" else frame_slot
-	var emit := 1.0 if emissive_slot != "" else 0.0
-	HeroSculptor.add_chamfered_plate(
-		canvas, back_slot,
-		xform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -depth * 0.26)),
-		Vector3(inner_w, side_h * 0.92, depth * 0.38), minf(bev * 0.5, 0.02),
-		0.10, 0.86 if emit < 0.5 else 0.08, emit, 0.30
-	)
-	var count := maxi(slat_count, 2)
-	var step := side_h / float(count)
-	var slat_t := clampf(step * 0.30, 0.02, 0.07)
-	for i in count:
-		var y := -side_h * 0.5 + (float(i) + 0.5) * step
-		var sxf := xform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(28.0)), Vector3(0.0, y, depth * 0.10))
-		HeroSculptor.add_chamfered_plate(
-			canvas, frame_slot, sxf,
-			Vector3(inner_w * 0.94, slat_t, depth * 0.72), minf(slat_t * 0.26, 0.016),
-			0.16, 0.68, 0.0, 0.86
-		)
 
 
 static func get_quiet_gun_cradle_mesh() -> ArrayMesh:

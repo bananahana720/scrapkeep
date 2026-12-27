@@ -4,6 +4,8 @@
 # usage: make-weaponcadence-configs.sh
 # Each config line: name, invariants, then Constant=VALUE overrides of the table in wcfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 wcfg() {
   local name=$1 rules=$2
   shift 2
@@ -18,26 +20,7 @@ wcfg() {
   local c_GuardWindowOnce=TRUE c_GuardRefundBound=TRUE c_GuardSnapOnce=TRUE
   local c_GuardDetLineConsumes=TRUE c_GuardSnapHoldLock=TRUE c_GuardBeatsNoRepeat=TRUE
   local c_GuardBeatsOrder=TRUE c_GuardLockInterruptClears=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-weaponcadence-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $keys; do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK $rules"
-  } > "weaponcadence-$name.cfg"
+  MKCFG_CALLER=make-weaponcadence-configs MKCFG_SORT=0 mkcfg_write "weaponcadence-$name.cfg" "$rules" "" "$@"
 }
 SAFE="NoShotOutsidePlay RestAfterBoundary BoundedReadyAfterInterrupt OneVolleyPerPress WindowPaysAtMostOnce RefundNeverExceedsSpend"
 # The code at the sync commit: every guard in place (including AllowDirectTitleQuit).

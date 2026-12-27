@@ -9,10 +9,8 @@ Geometry contract preserved (tests/enemy_lamp_swarm_asset_test.gd): exact 50-ver
 (tallest island), bones, sockets, rest positions, bulb/hood/shutter sizes, 1.6 m formation.
 Run: blender -b --python <this file> -- [--out file.glb] [--render directory]
 """
-import json
 import math
 import os
-import struct
 import sys
 
 import bmesh
@@ -22,7 +20,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
-import cycles_device
+import world_preview
 import polish
 from common import Part
 import fleet_crew
@@ -257,48 +255,26 @@ modifier.object = rig
 opts = common.args()
 out = opts["out"] or os.path.join(common.MODELS, "world_two", "enemy_lamp_swarm.glb")
 common.export(root, out)
-data = open(out, "rb").read()
-length = struct.unpack_from("<I", data, 12)[0]
-doc = json.loads(data[20:20 + length])
-prims = [p for mesh in doc["meshes"] for p in mesh["primitives"]]
-triangles = sum(doc["accessors"][p["indices"]]["count"] // 3 for p in prims)
-vertices = sum(doc["accessors"][p["attributes"]["POSITION"]]["count"] for p in prims)
-assert triangles <= 7500 and vertices <= 11000 and len(prims) <= 3, (triangles, vertices, len(prims))
-print("ELS geometry: %d T / %d V / %d D" % (triangles, vertices, len(prims)))
+world_preview.budget(out, 3, tris=7500, verts=11000, exact_draws=False, label="ELS geometry")
 
 
 def preview(directory):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 16
-    scene.cycles.use_denoising = True
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 4
-    scene.render.resolution_x, scene.render.resolution_y = 960, 720
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "AgX"
-    world = bpy.data.worlds.new("PreviewWorld")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.38, 0.4, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.45
-    scene.world = world
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.1))
-    bpy.context.object.data.materials.append(common._flat("Floor", "sandstone"))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=(3.2, 0, -0.1))
-    bpy.context.object.name = "ReferenceBall2m"
-    bpy.context.object.data.materials.append(common._flat("ReferenceNeutral", "bone"))
-    for name, loc, power, size in [("Key", (1, -4, 6), 1000, 5), ("Fill", (-4, 1, 3), 700, 4)]:
-        light = bpy.data.objects.new(name, bpy.data.lights.new(name, "AREA"))
-        scene.collection.objects.link(light)
-        light.location = loc
-        light.data.energy, light.data.shape, light.data.size = power, "DISK", size
-        common._look(light, (0, 0, 0.5))
-    cam = bpy.data.objects.new("PreviewCamera", bpy.data.cameras.new("PreviewCamera"))
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 6.9
+    scene, cam, ref_ball = world_preview.studio(
+        -1.1,
+        bg_color=(0.35, 0.38, 0.4, 1),
+        bg_strength=0.45,
+        floor_color="sandstone",
+        samples=16,
+        threads=4,
+        res=(960, 720),
+        view_transform="AgX",
+        ortho_scale=6.9,
+        ref_ball=((3.2, 0, -0.1), "ReferenceBall2m", "bone", False),
+        lights=[
+            ("Key", (1, -4, 6), (0, 0, 0.5), 1000, 5, "DISK"),
+            ("Fill", (-4, 1, 3), (0, 0, 0.5), 700, 4, "DISK"),
+        ],
+    )
     os.makedirs(directory, exist_ok=True)
     for label, direction, opened in [("front", (0, -10, 0), False), ("side", (10, 0, 0), False),
                                      ("three-quarter", (7, -10, 5), False), ("wind-up", (7, -10, 5), True)]:
@@ -310,7 +286,7 @@ def preview(directory):
                 pb.rotation_euler = (0, side * math.radians(100) if opened else 0, 0)
         forward = Vector(direction).normalized()
         right = forward.cross(Vector((0, 0, 1))).normalized()
-        bpy.data.objects["ReferenceBall2m"].location = right * 3.2 + Vector((0, 0, -0.1))
+        ref_ball.location = right * 3.2 + Vector((0, 0, -0.1))
         target = right * 1.25 + Vector((0, 0, 0.5))
         cam.location = target + Vector(direction)
         common._look(cam, target)

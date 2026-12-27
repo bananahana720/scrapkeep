@@ -21,18 +21,18 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
 import json
-import shutil
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import _nb3_runner as nb3  # noqa: E402
+
 DEFAULT_MANIFEST = HERE / "manifests" / "parks_full_loop_manifest.json"
-DEFAULT_OUT_DIR = Path("/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references")
-COMPOSE_SCRIPT = HERE / "compose_sheets.py"
+DEFAULT_OUT_DIR = nb3.DEFAULT_OUT_DIR
+COMPOSE_SCRIPT = nb3.COMPOSE_SCRIPT
 
 REQUIRED_SLICES = ("parks_contraptions", "actives_pickups", "camp_full", "full_loop_ui")
 REQUIRED_PARKS = (
@@ -89,17 +89,9 @@ REQUIRED_UI = (
     "ui_codex_logbook",
 )
 REQUIRED_HANDS = ("KEEPER", "FLEET", "OLD_WORKS", "ROGUE")
-VALID_ASPECT_RATIOS = {"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"}
-VALID_IMAGE_SIZES = {"512", "1K", "2K", "4K"}
-
-
-def load_manifest(path: Path) -> dict:
-    if not path.exists():
-        raise ValueError(f"Manifest does not exist: {path}")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("Manifest root must be a JSON object")
-    return data
+VALID_ASPECT_RATIOS = nb3.VALID_ASPECT_RATIOS
+VALID_IMAGE_SIZES = nb3.VALID_IMAGE_SIZES
+load_manifest = nb3.load_manifest
 
 
 def validate_manifest(data: dict, manifest_path: Path) -> list[str]:
@@ -206,19 +198,9 @@ def validate_manifest(data: dict, manifest_path: Path) -> list[str]:
     return errors
 
 
-def build_prompt(item: dict, shared_styles: dict) -> str:
-    base = str(item["prompt"]).strip()
-    style_key = str(item.get("style_key", "")).strip()
-    suffix = str(shared_styles.get(style_key, "")).strip() if style_key else ""
-    return f"{base} {suffix}".strip()
-
-
-def resolve_before_path(item: dict, out_dir: Path) -> Path | None:
-    rel = str(item.get("before", "")).strip()
-    if not rel:
-        return None
-    p = Path(rel)
-    return p if p.is_absolute() else (out_dir / rel)
+build_prompt = nb3.build_prompt
+resolve_before_path = nb3.resolve_before_path
+run_compose = nb3.run_compose
 
 
 def run_one(
@@ -229,91 +211,16 @@ def run_one(
     force: bool,
     retries: int,
 ) -> dict:
-    item_id = str(item["id"])
-    slice_name = str(item["slice"])
-    dst_dir = out_dir / slice_name
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = dst_dir / f"{item_id}_ref.png"
-
-    before_path = resolve_before_path(item, out_dir)
-    if item.get("require_before", False) and (before_path is None or not before_path.exists()):
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "status": "error",
-            "stderr": f"missing required BEFORE input: {before_path}",
-            "seconds": 0.0,
-        }
-
-    if dst.exists() and dst.stat().st_size > 1000 and not force:
-        return {
-            "id": item_id,
-            "slice": slice_name,
-            "path": str(dst),
-            "before": str(before_path) if before_path and before_path.exists() else "",
-            "status": "cached",
-            "seconds": 0.0,
-        }
-
-    prompt = build_prompt(item, shared_styles)
-    cmd = [
-        "gemini-api",
-        "image",
-        prompt,
-        "-m",
+    return nb3.run_nb3_ref_item(
+        item,
+        shared_styles,
         model,
-        "--aspect-ratio",
-        str(item["aspect_ratio"]),
-        "--image-size",
-        str(item["image_size"]),
-        "--out",
-        str(dst),
-        "-o",
-        "json",
-    ]
-    if before_path is not None and before_path.exists():
-        cmd.extend(["-i", str(before_path)])
-
-    last_err = ""
-    t0 = time.monotonic()
-    for attempt in range(retries + 1):
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode == 0 and dst.exists() and dst.stat().st_size > 1000:
-            dt = round(time.monotonic() - t0, 2)
-            meta = {}
-            try:
-                meta = json.loads(res.stdout)
-            except json.JSONDecodeError:
-                pass
-            return {
-                "id": item_id,
-                "slice": slice_name,
-                "path": meta.get("path", str(dst)),
-                "before": str(before_path) if before_path and before_path.exists() else "",
-                "status": "ok",
-                "attempts": attempt + 1,
-                "response_id": meta.get("response_id", ""),
-                "size_bytes": meta.get("size_bytes", dst.stat().st_size),
-                "seconds": dt,
-            }
-        last_err = (res.stderr or res.stdout).strip()[:500]
-        if attempt < retries:
-            time.sleep(2.0 * (attempt + 1))
-
-    return {
-        "id": item_id,
-        "slice": slice_name,
-        "status": "error",
-        "stderr": last_err,
-        "seconds": round(time.monotonic() - t0, 2),
-    }
-
-
-def run_compose(args: list[str]) -> None:
-    cmd = [sys.executable, str(COMPOSE_SCRIPT), *args]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"compose_sheets failed ({res.returncode}): {res.stderr.strip()}")
+        out_dir,
+        out_dir,
+        force,
+        retries,
+        retry_backoff=2.0,
+    )
 
 
 def compose_outputs(
@@ -422,33 +329,7 @@ def compose_outputs(
             src = (compare_paths.get(item_id) or ref_png) if prefer_compare else ref_png
             if src.exists():
                 cmd_items.extend(["--item", f"{it['title']}={src}"])
-        if not cmd_items:
-            continue
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        run_compose(
-            [
-                "gallery",
-                "--title",
-                title,
-                "--subtitle",
-                subtitle,
-                "--cols",
-                str(cols),
-                "--tile-w",
-                str(tile_w),
-                "--tile-h",
-                str(tile_h),
-                *cmd_items,
-                "--out",
-                str(dst),
-            ]
-        )
-        built_galleries[filename] = str(dst)
-        if review_copy_dir is not None:
-            review_copy_dir.mkdir(parents=True, exist_ok=True)
-            copied = review_copy_dir / filename
-            shutil.copy2(dst, copied)
-            built_galleries[f"copied:{filename}"] = str(copied)
+        nb3.compose_gallery(dst, filename, title, subtitle, cols, tile_w, tile_h, cmd_items, review_copy_dir, built_galleries)
     return built_galleries
 
 
@@ -493,24 +374,12 @@ def main() -> int:
 
     results: list[dict] = []
     if not args.compose_only:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-            futs = [
-                pool.submit(
-                    run_one,
-                    it,
-                    shared_styles,
-                    model,
-                    out_dir,
-                    args.force,
-                    args.retries,
-                )
-                for it in selected
-            ]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                results.append(rec)
-                print(json.dumps(rec), flush=True)
-        results.sort(key=lambda r: (r["slice"], r["id"]))
+        results = nb3.run_batch(
+            selected,
+            lambda it: run_one(it, shared_styles, model, out_dir, args.force, args.retries),
+            jobs=args.jobs,
+            sort_key=lambda r: (r["slice"], r["id"]),
+        )
 
     failed = [r for r in results if r["status"] == "error"]
     review_copy = Path(args.review_copy_dir) if args.review_copy_dir else None

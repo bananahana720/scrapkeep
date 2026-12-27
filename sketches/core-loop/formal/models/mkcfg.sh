@@ -12,34 +12,16 @@ keys="Stages MaxRuns RunLast Store UntakeOnRetry UntakeOnEnd UntakeOnNewRun Vani
 c_Stages=2 c_MaxRuns=2 c_RunLast=6 c_Store=TRUE
 c_UntakeOnRetry=TRUE c_UntakeOnEnd=TRUE c_UntakeOnNewRun=TRUE
 c_VanishGuard=TRUE c_EndGuard=TRUE c_BusyRefuses=TRUE c_SwipeOwnsKeys=TRUE c_StageOutlastsSwipe=TRUE
-for kv in "$@"; do
-  key=${kv%%=*}
-  case " $keys " in
-    *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-    *)
-      echo "mkcfg: unknown constant $key" >&2
-      exit 2
-      ;;
-  esac
-done
+dir=$(dirname "$0")
+# shellcheck source=_mkcfg.sh
+. "$dir/_mkcfg.sh"
 inv=""
 tmp=""
 for r in $rules; do
   if [ "$r" = LaunchLands ] || [ "$r" = WardenGoneOpens ]; then
-    tmp="$tmp $r"
+    tmp="${tmp:+$tmp }$r"
   else
-    inv="$inv $r"
+    inv="${inv:+$inv }$r"
   fi
 done
-{
-  echo "SPECIFICATION Spec"
-  echo "CONSTANTS"
-  for key in $(printf '%s\n' $keys | sort); do
-    v="c_$key"
-    echo "  $key = ${!v}"
-  done
-  echo "INVARIANTS TypeOK$inv"
-  if [ -n "$tmp" ]; then
-    echo "PROPERTIES$tmp"
-  fi
-} > "$(dirname "$0")/$name.cfg"
+MKCFG_CALLER=mkcfg mkcfg_write "$dir/$name.cfg" "$inv" "$tmp" "$@"

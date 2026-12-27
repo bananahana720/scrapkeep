@@ -320,18 +320,8 @@ func _run() -> void:
 	_ringless(fair["ringless"], f1, f2, f3)
 	_scrap(fair["scrap"], f1, f2, f3)
 	if _t.failures == 0:
-		_remove(base)
+		T.remove_tree(base)
 	quit(_t.verdict())
-
-
-func _remove(path: String) -> void:
-	if not DirAccess.dir_exists_absolute(path):
-		return
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
-	for folder in DirAccess.get_directories_at(path):
-		_remove(path.path_join(folder))
-	DirAccess.remove_absolute(path)
 
 
 func _share(f: Dictionary) -> float:

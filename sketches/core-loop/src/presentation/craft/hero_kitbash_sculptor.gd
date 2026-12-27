@@ -39,6 +39,8 @@ class KitbashCanvas extends RefCounted:
 	var _tools: Dictionary = {}
 	var _order: Array[String] = []
 	var ground_foot_grime := true
+	var uv_scale := 1.0
+	var min_geo_sq := 1e-12
 
 	func _tool_for(slot: String) -> SurfaceTool:
 		if not _tools.has(slot):
@@ -74,7 +76,7 @@ class KitbashCanvas extends RefCounted:
 		n2: Vector3 = Vector3.ZERO
 	) -> void:
 		var geo := (p2 - p0).cross(p1 - p0)
-		if geo.length_squared() < 1e-12:
+		if geo.length_squared() < min_geo_sq:
 			return
 		var target := expected_normal.normalized() if expected_normal.length_squared() > 1e-12 else geo.normalized()
 		var a := p0
@@ -144,10 +146,10 @@ class KitbashCanvas extends RefCounted:
 			v_axis = Vector3.UP
 		else:
 			v_axis = v_axis.normalized()
-		var uv0 := Vector2(p0.dot(u_axis), p0.dot(v_axis))
-		var uv1 := Vector2(p1.dot(u_axis), p1.dot(v_axis))
-		var uv2 := Vector2(p2.dot(u_axis), p2.dot(v_axis))
-		var uv3 := Vector2(p3.dot(u_axis), p3.dot(v_axis))
+		var uv0 := Vector2(p0.dot(u_axis), p0.dot(v_axis)) * uv_scale
+		var uv1 := Vector2(p1.dot(u_axis), p1.dot(v_axis)) * uv_scale
+		var uv2 := Vector2(p2.dot(u_axis), p2.dot(v_axis)) * uv_scale
+		var uv3 := Vector2(p3.dot(u_axis), p3.dot(v_axis)) * uv_scale
 		add_tri(slot, p0, p1, p2, n, uv0, uv1, uv2, c0, c1, c2, n0, n1, n2)
 		add_tri(slot, p0, p2, p3, n, uv0, uv2, uv3, c0, c2, c3, n0, n2, n3)
 
@@ -165,8 +167,12 @@ class KitbashCanvas extends RefCounted:
 		return mesh
 
 
-static func create_canvas() -> KitbashCanvas:
-	return KitbashCanvas.new()
+static func create_canvas(foot_grime: bool = true, uv_scale_val: float = 1.0, min_geo_sq_val: float = 1e-12) -> KitbashCanvas:
+	var c := KitbashCanvas.new()
+	c.ground_foot_grime = foot_grime
+	c.uv_scale = uv_scale_val
+	c.min_geo_sq = min_geo_sq_val
+	return c
 
 
 
@@ -191,19 +197,23 @@ static func add_chamfered_plate(
 	base_wear: float = 0.09,
 	base_grime: float = 0.10,
 	emissive: float = 0.0,
-	edge_wear: float = 0.88
+	edge_wear: float = 0.88,
+	min_half: float = 0.004,
+	min_bevel: float = 0.002,
+	max_bevel_ratio: float = 0.42,
+	bot_grime_floor: float = 0.62
 ) -> void:
-	var hx := maxf(size.x * 0.5, 0.004)
-	var hy := maxf(size.y * 0.5, 0.004)
-	var hz := maxf(size.z * 0.5, 0.004)
-	var b := clampf(bevel, 0.002, minf(minf(hx, hy), hz) * 0.42)
+	var hx := maxf(size.x * 0.5, min_half)
+	var hy := maxf(size.y * 0.5, min_half)
+	var hz := maxf(size.z * 0.5, min_half)
+	var b := clampf(bevel, min_bevel, minf(minf(hx, hy), hz) * max_bevel_ratio)
 	var ix := hx - b
 	var iy := hy - b
 	var iz := hz - b
 	var c_flat := _vc(base_wear, base_grime, emissive)
 	var edge_g := base_grime * 0.88 if base_grime > 0.5 else minf(base_grime * 0.65, 0.12)
 	var c_edge := _vc(edge_wear if emissive < 0.5 else 0.35, edge_g, emissive)
-	var c_bot := _vc(base_wear, maxf(base_grime, 0.62), emissive)
+	var c_bot := _vc(base_wear, maxf(base_grime, bot_grime_floor), emissive)
 
 	var px0 := xform * Vector3(hx, iy, iz)
 	var px1 := xform * Vector3(hx, iy, -iz)

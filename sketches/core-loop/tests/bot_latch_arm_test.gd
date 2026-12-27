@@ -104,7 +104,7 @@ func _initialize() -> void:
 	# follow-up card (a clock or unordered read in the run).
 	print("drop finish: %d of %d seeds broke the hive in a stagger hauled from over the open point" % [drops, SEEDS.size()])
 	if t.failures == 0:
-		_remove_tree(folder)
+		T.remove_tree(folder)
 	quit(t.verdict())
 
 
@@ -153,11 +153,3 @@ func _stage_note(out: String) -> Dictionary:
 		if int(note.get("stage", 0)) == STAGE:
 			return note
 	return {}
-
-
-static func _remove_tree(path: String) -> void:
-	for sub in DirAccess.get_directories_at(path):
-		_remove_tree(path.path_join(sub))
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
-	DirAccess.remove_absolute(path)

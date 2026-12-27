@@ -37,7 +37,7 @@ func _initialize() -> void:
 		"ultimate_started events %d, ultimate_ready events %d, last bot record %s" % [
 			events.count('"event":"ultimate_started"'), events.count('"event":"ultimate_ready"'), _ultimate_note(a)])
 	if t.failures == 0:
-		_remove(base)
+		T.remove_tree(base)
 	else:
 		print("bot_switch_replay_test: evidence " + base)
 	quit(t.verdict())
@@ -51,11 +51,3 @@ func _ultimate_note(folder: String) -> String:
 		return "no bot record"
 	return "ult_fill_s %s, ult_presses %s, ultimates %s, ult_sources %s" % [
 		record.get("ult_fill_s"), record.get("ult_presses"), record.get("ultimates"), record.get("ult_sources")]
-
-
-func _remove(path: String) -> void:
-	for sub in DirAccess.get_directories_at(path):
-		_remove(path.path_join(sub))
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
-	DirAccess.remove_absolute(path)

@@ -4,6 +4,8 @@
 # Each config line: name, invariants, then Constant=VALUE overrides.
 set -euo pipefail
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 rm -f economy-*.cfg
 
 ecfg() {
@@ -13,26 +15,7 @@ ecfg() {
   local c_MaxStage=2 c_MaxCogs=5 c_MaxScrap=2 c_MaxParts=2 c_MaxCores=1 c_MaxRng=1
   local c_CheckAfford=TRUE c_SellLessThanBuy=TRUE c_SettleOnceGuard=TRUE
   local c_ContractRewind=TRUE c_RngRewind=TRUE c_DocPreservesContracts=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-economytransaction-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK $rules"
-  } > "economy-$name.cfg"
+  MKCFG_CALLER=make-economytransaction-configs mkcfg_write "economy-$name.cfg" "$rules" "" "$@"
 }
 
 ALL_RULES="NonNegativeBalances NoInfiniteArbitrage ContractAtMostOnce RewindRestoresContracts RewindRestoresRng EntranceDocRoundTrip"

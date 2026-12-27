@@ -5,6 +5,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HeroKitbashSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
 
 const GEAR_GOGGLES := &"riveted_goggles"
 const GEAR_HARNESS := &"shoulder_harness"
@@ -32,111 +33,8 @@ const YOKE_GRIP_LOCAL_R := Vector3(0.320, 0.215, 0.020)
 const WELD_QUANT := 10000.0
 
 
-
-class ManifoldCanvas extends RefCounted:
-	var _tools: Dictionary = {}
-	var _order: Array[String] = []
-
-	func _tool_for(slot: String) -> SurfaceTool:
-		if not _tools.has(slot):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			_tools[slot] = st
-			_order.append(slot)
-		return _tools[slot]
-
-	func add_tri(
-		slot: String,
-		p0: Vector3,
-		p1: Vector3,
-		p2: Vector3,
-		expected_normal: Vector3,
-		uv0: Vector2,
-		uv1: Vector2,
-		uv2: Vector2,
-		c0: Color,
-		c1: Color,
-		c2: Color
-	) -> void:
-		var geo := (p2 - p0).cross(p1 - p0)
-		if geo.length_squared() < 1e-13:
-			return
-		var target := expected_normal.normalized() if expected_normal.length_squared() > 1e-12 else geo.normalized()
-		var a := p0
-		var b := p1
-		var c := p2
-		var uva := uv0
-		var uvb := uv1
-		var uvc := uv2
-		var ca := c0
-		var cb := c1
-		var cc := c2
-		if geo.dot(target) < 0.0:
-			var tp := b
-			b = c
-			c = tp
-			var tuv := uvb
-			uvb = uvc
-			uvc = tuv
-			var tc := cb
-			cb = cc
-			cc = tc
-		var st := _tool_for(slot)
-		st.set_normal(target)
-		st.set_uv(uva)
-		st.set_color(ca)
-		st.add_vertex(a)
-		st.set_normal(target)
-		st.set_uv(uvb)
-		st.set_color(cb)
-		st.add_vertex(b)
-		st.set_normal(target)
-		st.set_uv(uvc)
-		st.set_color(cc)
-		st.add_vertex(c)
-
-	func add_quad(
-		slot: String,
-		p0: Vector3,
-		p1: Vector3,
-		p2: Vector3,
-		p3: Vector3,
-		outward: Vector3,
-		c0: Color,
-		c1: Color,
-		c2: Color,
-		c3: Color
-	) -> void:
-		var u_axis := p1 - p0
-		if u_axis.length_squared() < 1e-10:
-			u_axis = Vector3.RIGHT
-		else:
-			u_axis = u_axis.normalized()
-		var n := outward.normalized() if outward.length_squared() > 1e-12 else (p3 - p0).cross(p1 - p0).normalized()
-		var v_axis := n.cross(u_axis)
-		if v_axis.length_squared() < 1e-10:
-			v_axis = Vector3.UP
-		else:
-			v_axis = v_axis.normalized()
-		var uv0 := Vector2(p0.dot(u_axis), p0.dot(v_axis)) * 4.0
-		var uv1 := Vector2(p1.dot(u_axis), p1.dot(v_axis)) * 4.0
-		var uv2 := Vector2(p2.dot(u_axis), p2.dot(v_axis)) * 4.0
-		var uv3 := Vector2(p3.dot(u_axis), p3.dot(v_axis)) * 4.0
-		add_tri(slot, p0, p1, p2, n, uv0, uv1, uv2, c0, c1, c2)
-		add_tri(slot, p0, p2, p3, n, uv0, uv2, uv3, c0, c2, c3)
-
-	func commit(meta_dict: Dictionary = {}) -> ArrayMesh:
-		var mesh := ArrayMesh.new()
-		for slot in _order:
-			var st: SurfaceTool = _tools[slot]
-			st.index()
-			st.generate_tangents()
-			var idx := mesh.get_surface_count()
-			st.commit(mesh)
-			mesh.surface_set_name(idx, slot)
-		for k in meta_dict:
-			mesh.set_meta(k, meta_dict[k])
-		return mesh
+static func _new_canvas() -> HeroKitbashSculptor.KitbashCanvas:
+	return HeroKitbashSculptor.create_canvas(false, 4.0, 1e-13)
 
 
 static func _vc(wear: float, grime: float, emit: float = 0.0) -> Color:
@@ -152,7 +50,7 @@ static func _frame_from_dir(dir: Vector3) -> Basis:
 
 
 static func _add_chamfered_box(
-	c: ManifoldCanvas,
+	c: HeroKitbashSculptor.KitbashCanvas,
 	slot: String,
 	xf: Transform3D,
 	size: Vector3,
@@ -162,92 +60,14 @@ static func _add_chamfered_box(
 	emit: float = 0.0,
 	edge_wear: float = 0.88
 ) -> void:
-	var hx := maxf(size.x * 0.5, 0.002)
-	var hy := maxf(size.y * 0.5, 0.002)
-	var hz := maxf(size.z * 0.5, 0.002)
-	var b := clampf(bevel, 0.001, minf(minf(hx, hy), hz) * 0.40)
-	var ix := hx - b
-	var iy := hy - b
-	var iz := hz - b
-
-	var c_flat := _vc(wear, grime, emit)
-	var edge_g := grime * 0.85 if grime > 0.5 else minf(grime * 0.65, 0.12)
-	var c_edge := _vc(edge_wear if emit < 0.5 else 0.30, edge_g, emit)
-	var c_bot := _vc(wear, maxf(grime, 0.72), emit)
-
-	var px0 := xf * Vector3(hx, iy, iz)
-	var px1 := xf * Vector3(hx, iy, -iz)
-	var px2 := xf * Vector3(hx, -iy, -iz)
-	var px3 := xf * Vector3(hx, -iy, iz)
-
-	var nx0 := xf * Vector3(-hx, iy, -iz)
-	var nx1 := xf * Vector3(-hx, iy, iz)
-	var nx2 := xf * Vector3(-hx, -iy, iz)
-	var nx3 := xf * Vector3(-hx, -iy, -iz)
-
-	var py0 := xf * Vector3(-ix, hy, -iz)
-	var py1 := xf * Vector3(ix, hy, -iz)
-	var py2 := xf * Vector3(ix, hy, iz)
-	var py3 := xf * Vector3(-ix, hy, iz)
-
-	var ny0 := xf * Vector3(-ix, -hy, iz)
-	var ny1 := xf * Vector3(ix, -hy, iz)
-	var ny2 := xf * Vector3(ix, -hy, -iz)
-	var ny3 := xf * Vector3(-ix, -hy, -iz)
-
-	var pz0 := xf * Vector3(-ix, iy, hz)
-	var pz1 := xf * Vector3(ix, iy, hz)
-	var pz2 := xf * Vector3(ix, -iy, hz)
-	var pz3 := xf * Vector3(-ix, -iy, hz)
-
-	var nz0 := xf * Vector3(ix, iy, -hz)
-	var nz1 := xf * Vector3(-ix, iy, -hz)
-	var nz2 := xf * Vector3(-ix, -iy, -hz)
-	var nz3 := xf * Vector3(ix, -iy, -hz)
-
-	var rx := (xf.basis * Vector3.RIGHT).normalized()
-	var ry := (xf.basis * Vector3.UP).normalized()
-	var rz := (xf.basis * Vector3.BACK).normalized()
-
-	c.add_quad(slot, px0, px1, px2, px3, rx, c_flat, c_flat, c_flat, c_flat)
-	c.add_quad(slot, nx0, nx1, nx2, nx3, -rx, c_flat, c_flat, c_flat, c_flat)
-	c.add_quad(slot, py0, py1, py2, py3, ry, c_flat, c_flat, c_flat, c_flat)
-	c.add_quad(slot, ny0, ny1, ny2, ny3, -ry, c_bot, c_bot, c_bot, c_bot)
-	c.add_quad(slot, pz0, pz1, pz2, pz3, rz, c_flat, c_flat, c_flat, c_flat)
-	c.add_quad(slot, nz0, nz1, nz2, nz3, -rz, c_flat, c_flat, c_flat, c_flat)
-
-	c.add_quad(slot, py1, py2, px0, px1, (ry + rx).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, py3, py0, nx0, nx1, (ry - rx).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, py2, py3, pz0, pz1, (ry + rz).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, py0, py1, nz0, nz1, (ry - rz).normalized(), c_edge, c_edge, c_edge, c_edge)
-
-	c.add_quad(slot, px2, px3, ny1, ny2, (rx - ry).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, nx2, nx3, ny3, ny0, (-rx - ry).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, pz3, pz2, ny1, ny0, (rz - ry).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, nz3, nz2, ny3, ny2, (-rz - ry).normalized(), c_edge, c_edge, c_edge, c_edge)
-
-	c.add_quad(slot, pz1, px0, px3, pz2, (rx + rz).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, nx1, pz0, pz3, nx2, (-rx + rz).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, px1, nz0, nz3, px2, (rx - rz).normalized(), c_edge, c_edge, c_edge, c_edge)
-	c.add_quad(slot, nz1, nx0, nx3, nz2, (-rx - rz).normalized(), c_edge, c_edge, c_edge, c_edge)
-
-	var c_cnr := _vc(minf(edge_wear + 0.06, 1.0) if emit < 0.5 else 0.30, edge_g, emit)
-	var corners := [
-		[py2, px0, pz1, rx + ry + rz],
-		[py3, pz0, nx1, -rx + ry + rz],
-		[py1, nz0, px1, rx + ry - rz],
-		[py0, nx0, nz1, -rx + ry - rz],
-		[ny1, pz2, px3, rx - ry + rz],
-		[ny0, nx2, pz3, -rx - ry + rz],
-		[ny2, px2, nz3, rx - ry - rz],
-		[ny3, nz2, nx3, -rx - ry - rz],
-	]
-	for item in corners:
-		c.add_tri(slot, item[0], item[1], item[2], (item[3] as Vector3).normalized(), Vector2.ZERO, Vector2(0.1, 0.0), Vector2(0.05, 0.1), c_cnr, c_cnr, c_cnr)
+	HeroKitbashSculptor.add_chamfered_plate(
+		c, slot, xf, size, bevel, wear, grime, emit, edge_wear,
+		0.002, 0.001, 0.40, 0.72
+	)
 
 
 static func _add_chamfered_prism(
-	c: ManifoldCanvas,
+	c: HeroKitbashSculptor.KitbashCanvas,
 	slot: String,
 	xf: Transform3D,
 	sides: int,
@@ -304,7 +124,7 @@ static func _add_chamfered_prism(
 
 
 static func _add_bezel_ring(
-	c: ManifoldCanvas,
+	c: HeroKitbashSculptor.KitbashCanvas,
 	slot: String,
 	xf: Transform3D,
 	sides: int,
@@ -348,7 +168,7 @@ static func _add_bezel_ring(
 
 
 static func _add_closed_tube(
-	c: ManifoldCanvas,
+	c: HeroKitbashSculptor.KitbashCanvas,
 	slot: String,
 	pts: Array[Vector3],
 	radius_x: float,
@@ -414,7 +234,7 @@ static func _add_closed_tube(
 		c.add_tri(slot, pts[segs], rings[segs][j], rings[segs][nj], tangents[segs], Vector2(0.5, 0.5), Vector2(1, 0), Vector2(0, 1), c_end, c_end, c_end)
 
 
-static func _add_rivet(c: ManifoldCanvas, slot: String, pos: Vector3, normal: Vector3, radius: float = 0.009, height: float = 0.007) -> void:
+static func _add_rivet(c: HeroKitbashSculptor.KitbashCanvas, slot: String, pos: Vector3, normal: Vector3, radius: float = 0.009, height: float = 0.007) -> void:
 	var n := normal.normalized()
 	var basis := _frame_from_dir(n)
 	_add_chamfered_prism(c, slot, Transform3D(basis, pos + n * (height * 0.2)), 6, radius * 1.25, radius * 1.18, height * 0.4, height * 0.12, radius * 0.15, 0.14, 0.86, 0.0, 0.55)
@@ -423,7 +243,7 @@ static func _add_rivet(c: ManifoldCanvas, slot: String, pos: Vector3, normal: Ve
 
 
 static func build_riveted_goggles_mesh() -> ArrayMesh:
-	var c := ManifoldCanvas.new()
+	var c := _new_canvas()
 	var lens_rot := Basis(Vector3.RIGHT, PI * 0.5)
 	for sx: float in [-1.0, 1.0]:
 		var eye_pos := Vector3(sx * 0.082, 0.0, -0.036)
@@ -461,7 +281,7 @@ static func build_riveted_goggles_mesh() -> ArrayMesh:
 
 
 static func build_shoulder_harness_mesh() -> ArrayMesh:
-	var c := ManifoldCanvas.new()
+	var c := _new_canvas()
 	for sx: float in [-1.0, 1.0]:
 		var pts: Array[Vector3] = [
 			Vector3(sx * 0.068, -0.045, -0.212),
@@ -488,7 +308,7 @@ static func build_shoulder_harness_mesh() -> ArrayMesh:
 
 
 static func build_utility_belt_mesh() -> ArrayMesh:
-	var c := ManifoldCanvas.new()
+	var c := _new_canvas()
 	_add_bezel_ring(c, "strap_leather", Transform3D(Basis.IDENTITY, Vector3.ZERO), 16, 0.212, 0.238, 0.072, 0.14, 0.28, 0.84)
 	_add_chamfered_box(c, "brass_trim", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.244)), Vector3(0.112, 0.086, 0.028), 0.008, 0.18, 0.22, 0.0, 0.94)
 	_add_chamfered_box(c, "iron_hardware", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.258)), Vector3(0.058, 0.042, 0.016), 0.005, 0.12, 0.80, 0.0, 0.75)
@@ -504,7 +324,7 @@ static func build_utility_belt_mesh() -> ArrayMesh:
 
 
 static func build_cockpit_yoke_mesh() -> ArrayMesh:
-	var c := ManifoldCanvas.new()
+	var c := _new_canvas()
 	_add_chamfered_prism(c, "iron_hardware", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, 0.0)), 10, 0.052, 0.048, 0.090, 0.010, 0.008, 0.12, 0.78, 0.0, 0.88)
 	_add_chamfered_prism(c, "iron_hardware", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.085, 0.008)), 10, 0.034, 0.030, 0.165, 0.008, 0.006, 0.14, 0.28, 0.0, 0.88)
 	_add_chamfered_box(c, "brass_trim", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.172, 0.012)), Vector3(0.145, 0.068, 0.054), 0.010, 0.16, 0.22, 0.0, 0.92)
@@ -531,7 +351,7 @@ static func build_cockpit_yoke_mesh() -> ArrayMesh:
 
 
 static func build_gauge_cluster_mesh() -> ArrayMesh:
-	var c := ManifoldCanvas.new()
+	var c := _new_canvas()
 	var face_rot := Basis(Vector3.RIGHT, deg_to_rad(72.0))
 	_add_chamfered_box(c, "iron_hardware", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-18.0)), Vector3(0.0, 0.0, 0.0)), Vector3(0.360, 0.145, 0.115), 0.014, 0.10, 0.22, 0.0, 0.90)
 	_add_chamfered_box(c, "brass_trim", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0)), Vector3(0.0, 0.072, 0.024)), Vector3(0.375, 0.024, 0.125), 0.006, 0.15, 0.18, 0.0, 0.94)
@@ -566,7 +386,7 @@ static func build_gauge_cluster_mesh() -> ArrayMesh:
 
 
 static func build_cockpit_pedal_mesh() -> ArrayMesh:
-	var c := ManifoldCanvas.new()
+	var c := _new_canvas()
 	_add_chamfered_prism(c, "iron_hardware", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO), 8, 0.022, 0.022, 0.068, 0.005, 0.004, 0.14, 0.84, 0.0, 0.86)
 	_add_chamfered_box(c, "iron_hardware", Transform3D(Basis.IDENTITY, Vector3(0.0, -0.075, 0.015)), Vector3(0.028, 0.150, 0.026), 0.005, 0.12, 0.42, 0.0, 0.88)
 	_add_chamfered_box(c, "iron_hardware", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-22.0)), Vector3(0.0, -0.155, 0.032)), Vector3(0.115, 0.088, 0.022), 0.007, 0.16, 0.36, 0.0, 0.92)

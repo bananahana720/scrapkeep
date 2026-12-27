@@ -76,7 +76,7 @@ func _initialize() -> void:
 	for line in table:
 		print(line)
 	t.check("%s won at least %d of seeds %s" % [pilot, MIN_WINS, seeds], wins >= MIN_WINS, "%d won" % wins)
-	_remove_tree(base)
+	T.remove_tree(base)
 	quit(t.verdict())
 
 
@@ -87,11 +87,3 @@ func _keep_loss(pilot: String, s: int, text: String, rows: PackedStringArray) ->
 	if file != null:
 		file.store_string(text + "\n" + "\n".join(rows) + "\n")
 	print("six-pilot %s seed %d trace kept at %s" % [pilot, s, dir.path_join("seed-%d.log" % s)])
-
-
-func _remove_tree(path: String) -> void:
-	for sub in DirAccess.get_directories_at(path):
-		_remove_tree(path.path_join(sub))
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
-	DirAccess.remove_absolute(path)

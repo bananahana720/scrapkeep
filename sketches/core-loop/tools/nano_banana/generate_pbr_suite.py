@@ -12,15 +12,16 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
 import json
-import os
-import subprocess
 import sys
-import time
 from pathlib import Path
 
-MODEL = "gemini-nano-banana-3"
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import _nb3_runner as nb3  # noqa: E402
+
+MODEL = nb3.NB3_MODEL
 
 STYLE_BASE = (
     "Seamless tileable flat top-down orthographic 2D game PBR albedo texture. "
@@ -152,49 +153,16 @@ TEXTURES: list[dict[str, str]] = [
 
 def generate_one(spec: dict[str, str], raw_dir: Path, force: bool) -> dict:
     tid = spec["id"]
-    out_path = raw_dir / f"{tid}.png"
-    if out_path.exists() and not force:
-        return {"id": tid, "path": str(out_path), "status": "cached", "seconds": 0.0}
-    t0 = time.monotonic()
-    cmd = [
-        "gemini-api",
-        "image",
+    return nb3.run_cli_image(
+        tid,
         spec["prompt"],
-        "-m",
-        MODEL,
-        "--aspect-ratio",
-        "1:1",
-        "--image-size",
-        "1K",
-        "--out",
-        str(out_path),
-        "-o",
-        "json",
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    dt = round(time.monotonic() - t0, 2)
-    if res.returncode != 0:
-        return {
-            "id": tid,
-            "status": "error",
-            "returncode": res.returncode,
-            "stderr": res.stderr.strip()[:500],
-            "seconds": dt,
-        }
-    meta = {}
-    try:
-        meta = json.loads(res.stdout)
-    except json.JSONDecodeError:
-        meta = {"raw_stdout": res.stdout.strip()[:200]}
-    actual_path = meta.get("path", str(out_path))
-    return {
-        "id": tid,
-        "path": actual_path,
-        "status": "ok",
-        "response_id": meta.get("response_id", ""),
-        "size_bytes": meta.get("size_bytes", 0),
-        "seconds": dt,
-    }
+        raw_dir / f"{tid}.png",
+        model=MODEL,
+        aspect_ratio="1:1",
+        image_size="1K",
+        force=force,
+        include_returncode=True,
+    )
 
 
 def main() -> int:
@@ -213,15 +181,12 @@ def main() -> int:
         print("No matching texture IDs.", file=sys.stderr)
         return 2
 
-    results = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        futs = [pool.submit(generate_one, spec, raw_dir, args.force) for spec in specs]
-        for fut in concurrent.futures.as_completed(futs):
-            rec = fut.result()
-            results.append(rec)
-            print(json.dumps(rec), flush=True)
-
-    results.sort(key=lambda r: r["id"])
+    results = nb3.run_batch(
+        specs,
+        lambda spec: generate_one(spec, raw_dir, args.force),
+        jobs=args.jobs,
+        sort_key=lambda r: r["id"],
+    )
     (raw_dir / "manifest.json").write_text(json.dumps({"model": MODEL, "textures": results}, indent=2))
     failed = [r for r in results if r["status"] == "error"]
     if failed:

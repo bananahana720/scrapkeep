@@ -21,34 +21,39 @@ edit there changes the clip on the next build.
 
 Procedural in this repository; no external rigs, clips or motion data.
 """
-import json
 import math
 import os
-import re
-import struct
 import sys
 import tempfile
 
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "world_one"))
+sys.path.insert(0, os.path.join(HERE, "..", "world_two"))
 import common
-import cycles_device
-import verify_field_clips as vfc
+import world_preview
+import _field_motion_common as fmc
+from _field_motion_common import (
+    ATTACK_CAP,
+    CLIPS,
+    DEATH,
+    F,
+    HIT,
+    MOVE,
+    beat_tics,
+    flinch,
+    gait,
+    strike,
+    throb,
+    timings_for,
+)
 from kill_first_rig import BAR2, BEAT, FPS, Rig, frame, hold, merge, shake
 
-F = 1 / FPS
-SRC = os.path.join(common.SKETCH, "src", "combat")
 OUT = os.path.join(common.MODELS, "world_three", "clips")
 BODY_DIR = os.path.join(common.MODELS, "world_three")
-CLIPS = ("idle", "move", "windup", "attack", "hit", "death")
-HIT = 0.3
-DEATH = 0.5
-MOVE = BEAT
-ATTACK_CAP = 0.6
 
 # Runtime bone-to-part mapping for src/presentation/enemy_clips.gd ROWS
 # (also used here to drive body meshes when rendering pose contact sheets).
@@ -86,88 +91,16 @@ ROWS = {
 }
 
 
-def gd_number(script, pattern):
-    """The first number `pattern` captures in src/combat/<script>.gd."""
-    text = open(os.path.join(SRC, script + ".gd")).read()
-    found = re.search(pattern, text, re.M)
-    assert found, (script, pattern)
-    return float(found.group(1))
-
-
-def const(script, name):
-    return gd_number(script, r"^const %s := ([0-9.]+)\s*$" % name)
-
-
-def configured(script, field):
-    return gd_number(script, r"^\t%s = ([0-9.]+)\s*$" % field)
-
-
-def timings_for(kind):
-    table, _ = vfc.record_timings()
-    w, a, _, _ = table[kind]
-    return w, a
-
-
-def snap(seconds):
-    return (frame(seconds) - 1) / FPS
-
-
-def flinch(bone_scale=(1.08, 0.88, 1.08), over=(0.97, 1.05, 0.97), drop=-0.04):
-    return [(0, {}), (2 * F, {"loc": (0, drop, 0), "scale": bone_scale}), (6 * F, {"scale": over}),
-            (0.2, {"scale": (1.01, 0.99, 1.01)}), (HIT, {})]
-
-
-def beat_tics(t_list, pose, rise=2 * F, fall=6 * F, length=BAR2):
-    """A rest track with a snap to `pose` and back at each time in t_list."""
-    rows = [(0, {})]
-    for t in t_list:
-        rows += [(t, {}), (t + rise, pose), (t + rise + fall, {})]
-    return hold(rows, length)
-
-
-def throb(length, amp, beats=8):
-    """Engine rumble: a small squash on every beat, closing the loop."""
-    rows = []
-    for b in range(beats):
-        t = b * length / beats
-        rows += [(t, {}), (t + 2 * F, {"scale": (1 + amp, 1 - amp, 1 + amp)})]
-    return rows + [(length, {})]
-
-
-def gait(length, pitch, bounce, roll=0.0):
-    """One beat of a stomping roll: two dips and two rocks per loop, seamless."""
-    q = length / 4
-    a = [(0, {"rot": (pitch, 0, roll)}),
-         (q, {"loc": (0, bounce, 0)}),
-         (2 * q, {"rot": (-pitch, 0, -roll)}),
-         (3 * q, {"loc": (0, bounce, 0)})]
-    return a + [(length, dict(a[0][1]))]
-
-
 def windup_build(length, squash, shudder_axis=2, shudder=2.2, lean=None):
-    """Anticipation: a slow load, rising shudder over the second half, held squash on last 3 frames."""
-    held = {"scale": squash}
-    if lean:
-        held["rot"] = lean
-    start = length * 0.45
-    base_scale = tuple(1 + (s - 1) * 0.7 for s in squash)
-    shudder_base = {"scale": base_scale}
-    if lean:
-        shudder_base["rot"] = tuple(a * 0.75 for a in lean)
-    return merge([(0, {}), (start, {"scale": tuple(1 + (s - 1) * 0.4 for s in squash),
-                                    "rot": tuple(a * 0.45 for a in lean) if lean else (0, 0, 0)})],
-                 shake(start + F, length - 3 * F, shudder, period=2 * F, axis=shudder_axis,
-                       base=shudder_base, decay=1.1),
-                 [(length - 3 * F, held), (length, held)])
-
-
-def strike(length, stretch, settle=None):
-    """The snap: full stretch by frame two, hold through the strike, ease home by the end."""
-    hold_until = max(4 * F, length * 0.6)
-    rows = [(0, {"scale": stretch}), (2 * F, {"scale": stretch}), (hold_until, {"scale": stretch})]
-    if settle:
-        rows.append(((hold_until + length) / 2, settle))
-    return rows + [(length, {})]
+    return fmc.windup_build(
+        length,
+        squash,
+        shudder_axis=shudder_axis,
+        shudder=shudder,
+        lean=lean,
+        decay=1.1,
+        ramp_lean=True,
+    )
 
 
 def line_cutter(root):
@@ -475,47 +408,11 @@ KINDS = {
 
 
 def export(rig, path):
-    """Writes the clips-only GLB (bones and animations, no mesh) and returns {clip: seconds}."""
-    assert sorted(rig.clips) == sorted(CLIPS), sorted(rig.clips)
-    rig.stop()
-    scene = bpy.context.scene
-    scene.render.fps = FPS
-    scene.frame_start, scene.frame_end = 1, frame(max(rig.clips.values()))
-    bpy.context.view_layer.update()
-    for o in scene.objects:
-        o.select_set(False)
-    for o in common.tree(rig.root):
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = rig.arm
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="scrapkeep-w3fm-") as scratch:
-        packed = os.path.join(scratch, os.path.basename(path))
-        bpy.ops.export_scene.gltf(
-            filepath=packed, export_format="GLB", use_selection=True,
-            export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
-            export_frame_range=False, export_force_sampling=True, export_def_bones=False,
-            export_skins=True, export_yup=True, export_materials="NONE", export_extras=False,
-            export_cameras=False, export_lights=False)
-        data = open(packed, "rb").read()
-    with open(path, "wb") as fh:
-        fh.write(data)
-    size = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20:20 + size])
-    assert not doc.get("meshes"), "a clips file carries no mesh"
-    lengths = {}
-    for anim in doc["animations"]:
-        times = [doc["accessors"][s["input"]]["max"][0] for s in anim["samplers"]]
-        lengths[anim["name"]] = round(max(times), 4)
-    for name, seconds in rig.clips.items():
-        assert abs(lengths[name] - seconds) <= 0.5 / FPS, (name, lengths[name], seconds)
-    print("CLIPS EXPORTED", os.path.basename(path), json.dumps(lengths, sort_keys=True))
-    return lengths
+    return fmc.export_clips(rig, path, prefix="scrapkeep-w3fm-")
 
 
 def _render_sheet(kind, rig, outdir):
     """Renders a 3x2 pose contact sheet (idle, move, windup, attack, hit, death) on the real body GLB."""
-    import numpy as np
-
     spec = ROWS[kind]
     body_glb = os.path.join(BODY_DIR, spec["body_glb"])
     assert os.path.isfile(body_glb), body_glb
@@ -533,7 +430,6 @@ def _render_sheet(kind, rig, outdir):
     rig.stop()
     bpy.context.view_layer.update()
     rest_world = {b: (rig.arm.matrix_world @ rig.arm.pose.bones[b].matrix).copy() for b in rig.names}
-    rest_local = {b: rig.arm.pose.bones[b].matrix_basis.copy() for b in rig.names}
     sampled = []
     for clip_name, t_sec, label in shots:
         rig.evaluate(clip_name, t_sec)
@@ -587,47 +483,30 @@ def _render_sheet(kind, rig, outdir):
     scale = max(4.2, span * 1.45)
     floor_z = min(-1.1, lo.z)
 
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 12
-    scene.cycles.use_denoising = True
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 8
     tile_w, tile_h = 400, 400
-    scene.render.resolution_x = tile_w
-    scene.render.resolution_y = tile_h
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "AgX"
-    scene.world = bpy.data.worlds.new("SheetWorld")
-    scene.world.use_nodes = True
-    bg = scene.world.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = (0.24, 0.30, 0.36, 1.0)
-    bg.inputs["Strength"].default_value = 0.65
-
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, floor_z))
-    bpy.context.object.data.materials.append(common._flat("Floor", "9aa7a0"))
-    for label, at, power, area in [("Key", (4, -6, 8), 1400, 5), ("Fill", (-5, -2, 5), 650, 4),
-                                   ("Rim", (0, 7, 5), 700, 4)]:
-        light = bpy.data.lights.new(label, "AREA")
-        light.energy, light.shape, light.size = power, "DISK", area
-        obj = bpy.data.objects.new(label, light)
-        scene.collection.objects.link(obj)
-        obj.location = at
-        common._look(obj, focus)
-
-    cam = bpy.data.objects.new("SheetCam", bpy.data.cameras.new("SheetCam"))
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    cam.data.type = "ORTHO"
-    cam.data.ortho_scale = scale
+    scene, cam, _ = world_preview.studio(
+        floor_z,
+        bg_color=(0.24, 0.30, 0.36, 1.0),
+        bg_strength=0.65,
+        floor_color="9aa7a0",
+        samples=12,
+        threads=8,
+        res=(tile_w, tile_h),
+        view_transform="AgX",
+        ortho_scale=scale,
+        lights=[
+            ("Key", (4, -6, 8), focus, 1400, 5, "DISK"),
+            ("Fill", (-5, -2, 5), focus, 650, 4, "DISK"),
+            ("Rim", (0, 7, 5), focus, 700, 4, "DISK"),
+        ],
+    )
     a = math.radians(-35.0)
     cam.location = focus + Vector((math.sin(a) * 12, -math.cos(a) * 12, 4.5))
     common._look(cam, focus)
 
     os.makedirs(outdir, exist_ok=True)
-    tiles = []
     with tempfile.TemporaryDirectory(prefix="scrapkeep-w3sheet-") as tmp:
+        tile_paths = []
         for idx, (label, deltas, locals_m) in enumerate(sampled):
             # Move armature with root bone so skinned meshes stay cohesive in Blender preview.
             if body_arm is not None:
@@ -644,25 +523,18 @@ def _render_sheet(kind, rig, outdir):
             tile_path = os.path.join(tmp, "%02d_%s.png" % (idx, label))
             scene.render.filepath = tile_path
             bpy.ops.render.render(write_still=True)
-            img = bpy.data.images.load(tile_path)
-            arr = np.array(img.pixels[:], dtype=np.float32).reshape((tile_h, tile_w, 4))
-            tiles.append(arr)
-            bpy.data.images.remove(img)
+            tile_paths.append(tile_path)
 
-    # Assemble 3 columns x 2 rows (Blender image origin is bottom-left: row 0 = bottom, row 1 = top).
-    cols, rows_n = 3, 2
-    sheet_arr = np.zeros((tile_h * rows_n, tile_w * cols, 4), dtype=np.float32)
-    for idx, arr in enumerate(tiles):
-        r = rows_n - 1 - (idx // cols)
-        c = idx % cols
-        sheet_arr[r * tile_h:(r + 1) * tile_h, c * tile_w:(c + 1) * tile_w, :] = arr
-    out_img = bpy.data.images.new(kind + "_sheet", width=tile_w * cols, height=tile_h * rows_n, alpha=True)
-    out_img.pixels.foreach_set(sheet_arr.ravel())
-    out_path = os.path.join(outdir, "%s_sheet.png" % kind)
-    out_img.filepath_raw = out_path
-    out_img.file_format = "PNG"
-    out_img.save()
-    bpy.data.images.remove(out_img)
+        out_path = fmc.stitch_sheet(
+            tile_paths,
+            os.path.join(outdir, "%s_sheet.png" % kind),
+            name=kind + "_sheet",
+            tile_w=tile_w,
+            tile_h=tile_h,
+            alpha=True,
+            bg=0.0,
+            remove_tiles=False,
+        )
     print("CONTACT SHEET", out_path, "layout=3x2 [idle,move,windup / attack,hit,death]")
 
 
@@ -677,11 +549,7 @@ def build(kind, sheet=None):
 
 
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    kinds = [argv[argv.index("--kind") + 1]] if "--kind" in argv else list(KINDS)
-    sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv else None
-    report = {kind: build(kind, sheet) for kind in kinds}
-    print("HIGHDRAFT FIELD MOTION", json.dumps(report, sort_keys=True))
+    fmc.run_cli(KINDS, build, "HIGHDRAFT FIELD MOTION")
 
 
 if __name__ == "__main__":

@@ -6,20 +6,20 @@ Three opaque draws: pod/operator/hub, rigid-skinned scalloped sail halves, worki
 exact KiteWindup rig & enemy_kite_drone_asset_test.gd bounds.
 Run: blender -b --factory-startup -P <this file> -- [--out path] [--render dir]
 """
-import json
 import math
 import os
-import struct
 import sys
 
 import bmesh
 import bpy
 from mathutils import Quaternion, Vector
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "world_two"))
 import common
-import cycles_device
 import polish
+import world_preview
 from common import Part
 
 common.reset()
@@ -287,51 +287,23 @@ assert sum(len(o.data.materials) for o in (pod, wing, skid)) == 3
 opts = common.args()
 out = opts["out"] or os.path.join(common.MODELS, "world_three", "enemy_kite_drone.glb")
 common.export(root, out)
-data = open(out, "rb").read()
-size = struct.unpack_from("<I", data, 12)[0]
-glb = json.loads(data[20:20 + size])
-prims = [p for m in glb["meshes"] for p in m["primitives"]]
-vertices = sum(glb["accessors"][p["attributes"]["POSITION"]]["count"] for p in prims)
-triangles = sum(glb["accessors"][p["indices"]]["count"] // 3 for p in prims)
-assert vertices <= 9500 and triangles <= 6500 and len(prims) == 3, (vertices, triangles, len(prims))
-print("KITE_BUDGET: %d V, %d T, %d D" % (vertices, triangles, len(prims)))
+world_preview.budget(out, 3, tris=6500, verts=9500, label="KITE_BUDGET")
 
 
 def preview(directory):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 12
-    scene.cycles.use_denoising = True
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 6
-    scene.render.resolution_x = 960
-    scene.render.resolution_y = 720
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "Standard"
-    scene.world = bpy.data.worlds.new("PreviewWorld")
-    scene.world.use_nodes = True
-    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = common.rgba("bone")
-    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.65
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.1))
-    bpy.context.object.data.materials.append(common._flat("Floor", common.mix("bone", "charcoal", 0.12)))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=(3.1, 0, -0.1))
-    ball = bpy.context.object
-    ball.name = "ReferenceBall_2m"
-    ball.data.materials.append(common._flat("Reference", "petrol"))
-    for polygon in ball.data.polygons:
-        polygon.use_smooth = True
-    bpy.ops.object.light_add(type="AREA", location=(-3, -5, 7))
-    light = bpy.context.object
-    light.data.energy = 1700
-    light.data.shape = "DISK"
-    light.data.size = 5
-    common._look(light, (0, 0, 0.5))
-    bpy.ops.object.camera_add()
-    cam = bpy.context.object
-    scene.camera = cam
-    cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 7.4
+    scene, cam, ball = world_preview.studio(
+        -1.1,
+        bg_color=common.rgba("bone"),
+        bg_strength=0.65,
+        floor_color=common.mix("bone", "charcoal", 0.12),
+        samples=12,
+        threads=6,
+        res=(960, 720),
+        view_transform="Standard",
+        ortho_scale=7.4,
+        ref_ball=((3.1, 0, -0.1), "ReferenceBall_2m", "petrol", True),
+        lights=[("Key", (-3, -5, 7), (0, 0, 0.5), 1700, 5, "DISK")],
+    )
     os.makedirs(directory, exist_ok=True)
     for label, position in [("front", (1.2, -15, 0.5)), ("side", (15, -1.2, 0.5)),
                             ("three-quarter", (9, -14, 7)), ("windup", (9, -14, 7))]:

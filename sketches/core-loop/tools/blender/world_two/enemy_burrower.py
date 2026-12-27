@@ -14,10 +14,12 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
 import common
-import cycles_device
 import polish
+import world_preview
 from common import Part
 
 
@@ -282,35 +284,20 @@ print("EXPORTED", path)
 
 
 def preview(outdir):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 12
-    scene.cycles.use_denoising = True
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 4
-    scene.render.resolution_x, scene.render.resolution_y = 960, 640
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "Standard"
-    world = bpy.data.worlds.new("PreviewWorld")
-    scene.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.50, 0.55, 0.60, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.7
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.13))
-    bpy.context.object.data.materials.append(common._flat("floor", "bone"))
+    scene, camera, _ = world_preview.studio(
+        -1.13,
+        bg_color=(0.50, 0.55, 0.60, 1),
+        bg_strength=0.7,
+        floor_color="bone",
+        samples=12,
+        threads=4,
+        res=(960, 640),
+        view_transform="Standard",
+        lights=[("softbox", (0, -4, 7), g(0, 0, 0), 1300, 6, None)],
+    )
     ref = Part("ReferenceBall_2m")
     ref.uv("part_state", 1.0, u=32, v=16, loc=g(2.75, -0.1, 0), color="bone")
     ref.to_object()
-    light = bpy.data.lights.new("softbox", "AREA")
-    light.energy, light.size = 1300, 6
-    lamp = bpy.data.objects.new("softbox", light)
-    scene.collection.objects.link(lamp)
-    lamp.location = (0, -4, 7)
-    common._look(lamp, g(0, 0, 0))
-    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
-    scene.collection.objects.link(camera)
-    scene.camera = camera
     os.makedirs(outdir, exist_ok=True)
     for label, at, target, ortho in [
         ("front", (1.3, -12, 0.1), (1.3, 0, 0.1), 6.5),
@@ -325,7 +312,6 @@ def preview(outdir):
         body_root.location.z = -3 if label == "wind-up" else 0
         marker.hide_render = label != "wind-up"
         lip_key.value = 1 if label == "wind-up" else 0
-        camera.data.type = "ORTHO"
         camera.data.ortho_scale = ortho
         camera.location = at
         common._look(camera, target)

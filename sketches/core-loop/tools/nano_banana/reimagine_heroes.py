@@ -12,14 +12,16 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import concurrent.futures
 import json
-import subprocess
 import sys
-import time
 from pathlib import Path
 
-MODEL = "gemini-nano-banana-3"
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import _nb3_runner as nb3  # noqa: E402
+
+MODEL = nb3.NB3_MODEL
 
 SHARED_DIR = (
     "Reimagine this 3D game asset render in a bold illustrated dieselpunk art style "
@@ -115,47 +117,16 @@ HEROES = [
 
 def run_one(spec: dict[str, str], before_dir: Path, out_dir: Path, force: bool) -> dict:
     hid = spec["id"]
-    src = before_dir / spec["before"]
-    dst = out_dir / f"{hid}_reimagined.png"
-    if dst.exists() and not force:
-        return {"id": hid, "path": str(dst), "status": "cached", "seconds": 0.0}
-    if not src.exists():
-        return {"id": hid, "status": "error", "stderr": f"missing input {src}", "seconds": 0.0}
-    t0 = time.monotonic()
-    cmd = [
-        "gemini-api",
-        "image",
+    return nb3.run_cli_image(
+        hid,
         spec["prompt"],
-        "-m",
-        MODEL,
-        "-i",
-        str(src),
-        "--aspect-ratio",
-        "4:3",
-        "--image-size",
-        "1K",
-        "--out",
-        str(dst),
-        "-o",
-        "json",
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    dt = round(time.monotonic() - t0, 2)
-    if res.returncode != 0:
-        return {"id": hid, "status": "error", "stderr": res.stderr.strip()[:500], "seconds": dt}
-    meta = {}
-    try:
-        meta = json.loads(res.stdout)
-    except json.JSONDecodeError:
-        pass
-    return {
-        "id": hid,
-        "path": meta.get("path", str(dst)),
-        "status": "ok",
-        "response_id": meta.get("response_id", ""),
-        "size_bytes": meta.get("size_bytes", 0),
-        "seconds": dt,
-    }
+        out_dir / f"{hid}_reimagined.png",
+        model=MODEL,
+        aspect_ratio="4:3",
+        image_size="1K",
+        before_path=before_dir / spec["before"],
+        force=force,
+    )
 
 
 def main() -> int:
@@ -173,15 +144,12 @@ def main() -> int:
     wanted = {x.strip() for x in args.only.split(",") if x.strip()}
     specs = [h for h in HEROES if not wanted or h["id"] in wanted]
 
-    results = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        futs = [pool.submit(run_one, h, before_dir, out_dir, args.force) for h in specs]
-        for fut in concurrent.futures.as_completed(futs):
-            rec = fut.result()
-            results.append(rec)
-            print(json.dumps(rec), flush=True)
-
-    results.sort(key=lambda r: r["id"])
+    results = nb3.run_batch(
+        specs,
+        lambda h: run_one(h, before_dir, out_dir, args.force),
+        jobs=args.jobs,
+        sort_key=lambda r: r["id"],
+    )
     (out_dir / "manifest.json").write_text(json.dumps({"model": MODEL, "heroes": results}, indent=2))
     failed = [r for r in results if r["status"] == "error"]
     if failed:

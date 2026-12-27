@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const NeutralWorks := preload("res://src/world/neutral_works.gd")
 
 
 const TIER_MIN := 1
@@ -80,7 +81,7 @@ static func triangle_count(mesh: Mesh) -> int:
 
 static func piece_mesh(tier: int, size: Vector3) -> ArrayMesh:
 	tier = clampi(tier, TIER_MIN, TIER_MAX)
-	var b := _Build.new()
+	var b := NeutralWorks.create_sculpt()
 	var half := size * 0.5
 	var relief := clampf(minf(size.x, size.z) * 0.06, 0.04, 0.16)
 	relief = minf(relief, minf(half.x, half.z) * 0.3)
@@ -123,11 +124,11 @@ static func _slab_y(i: int, height: float, slab_h: float, gap: float) -> float:
 	return -height * 0.5 + slab_h * 0.5 + float(i) * (slab_h + gap)
 
 
-static func _seam(b: _Build, y: float, gap: float, footprint: Vector2, recess: float) -> void:
+static func _seam(b: NeutralWorks.CastSculpt, y: float, gap: float, footprint: Vector2, recess: float) -> void:
 	b.box(Vector3(0.0, y, 0.0), Vector3(footprint.x - recess, gap * 0.5, footprint.y - recess), SEAM)
 
 
-static func _crate(b: _Build, half: Vector3, relief: float, base: Color) -> void:
+static func _crate(b: NeutralWorks.CastSculpt, half: Vector3, relief: float, base: Color) -> void:
 	# Cargo from the locks. A pressed diamond under crossed straps reads from either lane.
 	var strap := Palette.VERDIGRIS
 	var post := Palette.RUST
@@ -160,7 +161,7 @@ static func _crate(b: _Build, half: Vector3, relief: float, base: Color) -> void
 		b.tilted_box(face.z * (depth - relief * 0.13), Vector3(stamp * 0.56, stamp * 0.56, relief * 0.13), diamond, Palette.LEDGER_CREAM)
 
 
-static func _barricade(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, base: Color) -> void:
+static func _barricade(b: NeutralWorks.CastSculpt, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, base: Color) -> void:
 	var batten := _shade(base, 0.78)
 	var gusset := _shade(base, 0.85)
 	var body := Vector2(maxf(half.x - relief * 2.2, 0.1), half.z - relief * 0.6)
@@ -180,7 +181,7 @@ static func _barricade(b: _Build, half: Vector3, relief: float, slab_h: float, g
 				Vector3(relief * 1.1, relief * 0.65, half.z - relief * 0.3), gusset)
 
 
-static func _housing(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, bevel: float, base: Color, inner: Vector3) -> void:
+static func _housing(b: NeutralWorks.CastSculpt, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, bevel: float, base: Color, inner: Vector3) -> void:
 	var flange := _shade(Palette.RUST, 0.82)
 	var rivet := Palette.RUST
 	var rib := _shade(base, 0.86)
@@ -203,7 +204,7 @@ static func _housing(b: _Build, half: Vector3, relief: float, slab_h: float, gap
 			_seam(b, y + slab_h * 0.5 + gap * 0.5, gap, Vector2(inner.x, inner.z), recess)
 
 
-static func _trophy(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, bevel: float, base: Color, inner: Vector3) -> void:
+static func _trophy(b: NeutralWorks.CastSculpt, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, bevel: float, base: Color, inner: Vector3) -> void:
 	var trim := _shade(base, 0.78)
 	var bolt := _shade(base, 0.62)
 	var lug := _shade(base, 0.84)
@@ -225,7 +226,7 @@ static func _trophy(b: _Build, half: Vector3, relief: float, slab_h: float, gap:
 
 
 static func shard_mesh(family: String) -> ArrayMesh:
-	var b := _Build.new()
+	var b := NeutralWorks.create_sculpt()
 	match family:
 		"wood":
 			b.frustum(Vector3.ZERO, Vector2(0.07, 0.05), Vector2(0.015, 0.015), 0.5, Palette.SANDSTONE)
@@ -248,7 +249,7 @@ static func shard_mesh(family: String) -> ArrayMesh:
 
 
 static func puff_mesh() -> ArrayMesh:
-	var b := _Build.new()
+	var b := NeutralWorks.create_sculpt()
 	b.box(Vector3.ZERO, Vector3(0.45, 0.25, 0.45), Palette.SAND)
 	return b.commit()
 
@@ -259,117 +260,3 @@ static func _shade(c: Color, f: float) -> Color:
 
 static func color_distance(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
-
-
-class _Build extends RefCounted:
-	var tool := SurfaceTool.new()
-
-	func _init() -> void:
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	func commit() -> ArrayMesh:
-		tool.index()
-		return tool.commit()
-
-	func tri(a: Vector3, b: Vector3, c: Vector3, inside: Vector3, color: Color) -> void:
-		var n := (b - a).cross(c - a)
-		if n.length_squared() < 0.0000001:
-			return
-		n = n.normalized()
-		if n.dot((a + b + c) / 3.0 - inside) < 0.0:
-			var swap := b
-			b = c
-			c = swap
-			n = -n
-		tool.set_color(color)
-		tool.set_normal(n)
-		# Godot fronts clockwise winding (a, c, b).
-		tool.add_vertex(a)
-		tool.add_vertex(c)
-		tool.add_vertex(b)
-
-	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, inside: Vector3, color: Color) -> void:
-		tri(a, b, c, inside, color)
-		tri(a, c, d, inside, color)
-
-	func box(centre: Vector3, half: Vector3, color: Color) -> void:
-		chamfered(centre, half, 0.0, color)
-
-	func chamfered(centre: Vector3, half: Vector3, bevel: float, color: Color, xf: Transform3D = Transform3D.IDENTITY) -> void:
-		var inside := xf * centre
-		var bv := minf(bevel, minf(half.x, minf(half.y, half.z)) * 0.45)
-		var strip := Color(color.r * 0.93, color.g * 0.93, color.b * 0.93, 1.0)
-		var facet := Color(color.r * 0.87, color.g * 0.87, color.b * 0.87, 1.0)
-		for axis in 3:
-			for sign_a in [-1.0, 1.0]:
-				var pts: Array[Vector3] = []
-				for corner in [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(-1, 1, -1)]:
-					pts.append(xf * (centre + _face_point(half, bv, axis, sign_a, _on_face(corner, axis))))
-				quad(pts[0], pts[1], pts[2], pts[3], inside, color)
-		if bv <= 0.0:
-			return
-		for c_axis in 3:
-			var a_axis := (c_axis + 1) % 3
-			var b_axis := (c_axis + 2) % 3
-			for sa in [-1.0, 1.0]:
-				for sb in [-1.0, 1.0]:
-					var p: Array[Vector3] = []
-					for sc in [-1.0, 1.0]:
-						p.append(xf * (centre + _face_point(half, bv, a_axis, sa, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc))))
-					for sc in [1.0, -1.0]:
-						p.append(xf * (centre + _face_point(half, bv, b_axis, sb, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc))))
-					quad(p[0], p[1], p[2], p[3], inside, strip)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				for sz in [-1.0, 1.0]:
-					var corner := Vector3(sx, sy, sz)
-					tri(xf * (centre + _face_point(half, bv, 0, sx, corner)), xf * (centre + _face_point(half, bv, 1, sy, corner)),
-						xf * (centre + _face_point(half, bv, 2, sz, corner)), inside, facet)
-
-	static func _on_face(corner: Vector3, axis: int) -> Vector3:
-		match axis:
-			0:
-				return Vector3(1.0, corner.x, corner.y)
-			1:
-				return Vector3(corner.x, 1.0, corner.y)
-		return Vector3(corner.x, corner.y, 1.0)
-
-	static func _axis_vec(a_axis: int, sa: float, b_axis: int, sb: float, c_axis: int, sc: float) -> Vector3:
-		var v := Vector3.ZERO
-		v[a_axis] = sa
-		v[b_axis] = sb
-		v[c_axis] = sc
-		return v
-
-	static func _face_point(half: Vector3, bv: float, axis: int, sign_a: float, s: Vector3) -> Vector3:
-		var p := Vector3.ZERO
-		for k in 3:
-			if k == axis:
-				p[k] = sign_a * half[k]
-			else:
-				p[k] = s[k] * (half[k] - bv)
-		return p
-
-	func tilted_box(centre: Vector3, half: Vector3, basis: Basis, color: Color) -> void:
-		chamfered(Vector3.ZERO, half, 0.0, color, Transform3D(basis, centre))
-
-	func frustum(centre: Vector3, bottom: Vector2, top: Vector2, height: float, color: Color) -> void:
-		var y0 := -height * 0.5
-		var y1 := height * 0.5
-		var pts: Array[Vector3] = []
-		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			pts.append(centre + Vector3(corner.x * bottom.x, y0, corner.y * bottom.y))
-		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			pts.append(centre + Vector3(corner.x * top.x, y1, corner.y * top.y))
-		hull(pts, color)
-
-	func hull(p: Array, color: Color) -> void:
-		var inside := Vector3.ZERO
-		for v in p:
-			inside += v as Vector3
-		inside /= float(p.size())
-		quad(p[0], p[1], p[2], p[3], inside, color)
-		quad(p[4], p[5], p[6], p[7], inside, color)
-		for i in 4:
-			var j := (i + 1) % 4
-			quad(p[i], p[j], p[j + 4], p[i + 4], inside, color)

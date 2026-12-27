@@ -3,6 +3,8 @@
 # usage: make-rewards-configs.sh
 # Each config line: name, rules to check, then Constant=VALUE overrides of the table in rcfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 rcfg() {
   local name=$1
   local rules=$2
@@ -12,27 +14,7 @@ rcfg() {
   local c_Procs="{p1}" c_MaxCrashes=2 c_MaxFails=2 c_MaxGen=6 c_OldRun=TRUE
   local c_ReconcileCopies="\"ledger\"" c_LedgerChecked=TRUE c_GrantSavesOnce=TRUE
   local c_LegacyFromProfile=TRUE c_PayAgainstFile=TRUE c_SaveLock=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-rewards-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "CONSTRAINT Bounded"
-    echo "INVARIANTS TypeOK $rules"
-  } > "rewards-$name.cfg"
+  MKCFG_CALLER=make-rewards-configs MKCFG_CONSTRAINT=Bounded mkcfg_write "rewards-$name.cfg" "$rules" "" "$@"
 }
 BOTH="AtMostOnce NeverLost LockInCall"
 TWO=("Procs={p1, p2}" MaxCrashes=1 MaxGen=5)

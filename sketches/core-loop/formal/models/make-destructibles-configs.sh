@@ -4,6 +4,8 @@
 # usage: make-destructibles-configs.sh
 # Each config line: name, invariants, then Constant=VALUE overrides of the table in dcfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 dcfg() {
   local name=$1 rules=$2
   shift 2
@@ -14,26 +16,7 @@ dcfg() {
   local c_ScrapCap=3 c_CogCap=1 c_ConsCap=1 c_MaxRetries=2 c_BonusCap=1
   local c_BlastNeedsIntact=TRUE c_UnfileOnShatter=TRUE c_CapClamp=TRUE c_ColliderOff=TRUE
   local c_CutLine=TRUE c_DropMount=TRUE c_ClearAim=TRUE c_RetryRestoresRun=TRUE c_RetryClearsDrops=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-destructibles-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK $rules"
-  } > "destructibles-$name.cfg"
+  MKCFG_CALLER=make-destructibles-configs mkcfg_write "destructibles-$name.cfg" "$rules" "" "$@"
 }
 SAFE="PaysOnce RetryNoFarm NoLineOnRubble NoColliderAfterShatter TierCapNeverStacks"
 # The code at the sync commit: every guard in place.

@@ -3,6 +3,8 @@
 # usage: make-flood-configs.sh
 # Each config line: name, invariants, temporal properties ("-" for none), then Constant=VALUE overrides of the table in fcfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 fcfg() {
   local name=$1 rules=$2 props=$3
   shift 3
@@ -10,27 +12,7 @@ fcfg() {
   local keys="Events Fill Live Cap MaxLives SnapRise WaitUnderBall HoldTicks HoldCap EndNeedsClear EndWhenSpent CapGuard StepPastExpiry"
   local c_Events="{\"a\", \"b\", \"c\"}" c_Fill=2 c_Live=3 c_Cap=2 c_MaxLives=2
   local c_SnapRise=TRUE c_WaitUnderBall=TRUE c_HoldTicks=1 c_HoldCap=TRUE c_EndNeedsClear=TRUE c_EndWhenSpent=FALSE c_CapGuard=TRUE c_StepPastExpiry=TRUE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-flood-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    if [ -n "$rules" ]; then echo "INVARIANTS TypeOK $rules"; else echo "INVARIANTS TypeOK"; fi
-    [ "$props" = "-" ] || echo "PROPERTIES $props"
-  } > "flood-$name.cfg"
+  MKCFG_CALLER=make-flood-configs mkcfg_write "flood-$name.cfg" "$rules" "$props" "$@"
 }
 SAFE="FullWaterNeverHeld FullWaterFreesItsSlot NeverRisesUnderBall NeverEndsUnderBall WithinCap"
 LIVE="FloodEnds AnnouncedLands HoldEnds"

@@ -4,6 +4,8 @@
 # usage: make-earnedsave-configs.sh
 # Each config line: name, invariants, then Constant=VALUE overrides of the table in ecfg.
 cd "$(dirname "$0")"
+# shellcheck source=_mkcfg.sh
+. ./_mkcfg.sh
 rm -f earnedsave-*.cfg
 ecfg() {
   local name=$1 rules=$2
@@ -12,26 +14,7 @@ ecfg() {
   # The code at the sync commit (P7 closed ES-1; P9 closed ES-2 and ES-3): one refused write, a quit anywhere, no crash.
   local c_MaxFails=1 c_MaxWrites=4 c_SpendWrite=TRUE c_SpendOwed=TRUE c_OwedOnExit=TRUE c_OwedOnResume=TRUE
   local c_ClearKeepsOwed=TRUE c_ClearFlushes=TRUE c_NewRunFlushes=TRUE c_Quits=TRUE c_ExitLands=FALSE c_Crashes=FALSE
-  local kv key v
-  for kv in "$@"; do
-    key=${kv%%=*}
-    case " $keys " in
-      *" $key "*) printf -v "c_$key" '%s' "${kv#*=}" ;;
-      *)
-        echo "make-earnedsave-configs: unknown constant $key" >&2
-        exit 2
-        ;;
-    esac
-  done
-  {
-    echo "SPECIFICATION Spec"
-    echo "CONSTANTS"
-    for key in $(printf '%s\n' $keys | sort); do
-      v="c_$key"
-      echo "  $key = ${!v}"
-    done
-    echo "INVARIANTS TypeOK $rules"
-  } > "earnedsave-$name.cfg"
+  MKCFG_CALLER=make-earnedsave-configs mkcfg_write "earnedsave-$name.cfg" "$rules" "" "$@"
 }
 # The code: no break with one refused write and a quit anywhere, none with no refused write, none with two refused
 # writes in one process (the table ES-3 used to break), none with two refused writes and a quit whose exit flush lands

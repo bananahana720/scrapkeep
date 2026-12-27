@@ -106,15 +106,70 @@ def render(name, root, outdir, floor, ground, focus=(0, 0, 0), scale=5.6, ball_x
     print("PREVIEWS", name, outdir)
 
 
-def budget(path, draws, tris=1100, verts=2100):
+def studio(floor, *, bg_color, bg_strength=0.6, floor_color="bone", floor_size=200,
+           samples=12, threads=4, res=(960, 720), view_transform="AgX", lights=(),
+           ortho_scale=None, ref_ball=None):
+    """Configure a Cycles preview studio scene, floor, optional 2 m reference ball, lights, and ortho camera."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    cycles_device.use(scene)
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    if threads is not None:
+        scene.render.threads_mode = "FIXED"
+        scene.render.threads = threads
+    scene.render.resolution_x, scene.render.resolution_y = res
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = view_transform
+    world = bpy.data.worlds.new("PreviewWorld")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = bg_color
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = bg_strength
+    scene.world = world
+    bpy.ops.mesh.primitive_plane_add(size=floor_size, location=(0, 0, floor))
+    bpy.context.object.name = "PreviewFloor"
+    bpy.context.object.data.materials.append(common._flat("PreviewFloor", floor_color))
+    ref = None
+    if ref_ball is not None:
+        loc, name, color, smooth = ref_ball
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=loc)
+        ref = bpy.context.object
+        ref.name = name
+        ref.data.materials.append(common._flat("ReferenceNeutral", color))
+        if smooth:
+            for poly in ref.data.polygons:
+                poly.use_smooth = True
+    for label, at, target, power, area, shape in lights:
+        light = bpy.data.lights.new(label, "AREA")
+        light.energy = power
+        if shape:
+            light.shape = shape
+        light.size = area
+        obj = bpy.data.objects.new(label, light)
+        scene.collection.objects.link(obj)
+        obj.location = at
+        common._look(obj, target)
+    cam = bpy.data.objects.new("PreviewCamera", bpy.data.cameras.new("PreviewCamera"))
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    cam.data.type = "ORTHO"
+    if ortho_scale is not None:
+        cam.data.ortho_scale = ortho_scale
+    return scene, cam, ref
+
+
+def budget(path, draws, tris=1100, verts=2100, exact_draws=True, label="EXPORTED"):
     """Reads the exported glb back and asserts the enemy budget (assets/asset_budgets.json)."""
     import json
     import struct
-    data = open(path, "rb").read()
+    with open(path, "rb") as handle:
+        data = handle.read()
     size = struct.unpack_from("<I", data, 12)[0]
     glb = json.loads(data[20:20 + size])
     prims = [p for m in glb["meshes"] for p in m["primitives"]]
     v = sum(glb["accessors"][p["attributes"]["POSITION"]]["count"] for p in prims)
     t = sum(glb["accessors"][p["indices"]]["count"] // 3 for p in prims)
-    print("EXPORTED %s: %d V / %d T / %d D" % (os.path.basename(path), v, t, len(prims)))
-    assert v <= verts and t <= tris and len(prims) == draws, (v, t, len(prims))
+    print("%s %s: %d V / %d T / %d D" % (label, os.path.basename(path), v, t, len(prims)))
+    draws_ok = len(prims) == draws if exact_draws else len(prims) <= draws
+    assert v <= verts and t <= tris and draws_ok, (v, t, len(prims))
+    return v, t, len(prims)

@@ -73,6 +73,76 @@ func _clear_enemies() -> void:
 		_game.combat.fleet.packs.clear()
 
 
+func _pause_combat() -> Array:
+	var saved := [_game.combat.horde_lod_enabled, _game.combat.is_physics_processing()]
+	_game.combat.horde_lod_enabled = false
+	_game.combat.set_physics_process(false)
+	return saved
+
+
+func _restore_combat(saved: Array) -> void:
+	_game.combat.horde_lod_enabled = bool(saved[0])
+	_game.combat.set_physics_process(bool(saved[1]))
+
+
+static func _far_velocity_f64(ball: Vector3, p0: Vector3) -> Vector3:
+	var rx := ball.x - p0.x
+	var rz := ball.z - p0.z
+	var sc := HordeSoA.FAR_SPEED / sqrt(rx * rx + rz * rz)
+	return Vector3(rx * sc, 0.0, rz * sc)
+
+
+func _begin_pass(ball: Vector3, align: int = 16, reset_ball: bool = true, seed_val: int = 0) -> void:
+	_clear_enemies()
+	EnemyBase.reset_for_tests()
+	if align > 0:
+		while Engine.get_physics_frames() % align != 0:
+			await physics_frame
+	if reset_ball:
+		_game.player.reset_to(ball)
+	if seed_val != 0:
+		seed(seed_val)
+
+
+func _spawn_specs(ball: Vector3, specs: Array, hash_ref: SpatialHash) -> Array:
+	var terr = _game.ctx.terrain
+	var roster: Array = []
+	for row in specs:
+		var kind: String = row[0]
+		var off: Vector3 = row[1]
+		var e: EnemyBase = _game.combat.spawn_enemy(kind, terr.drop_point(ball.x + off.x, ball.z + off.z, off.y))
+		e.hp = 10000.0
+		e.max_hp = 10000.0
+		e.track_movement(hash_ref)
+		roster.append(e)
+	hash_ref.rebuild(roster)
+	return roster
+
+
+func _make_soa(use_native: bool) -> HordeSoA:
+	var soa := HordeSoA.new()
+	soa.native_disabled = not use_native
+	return soa
+
+
+func _step_soa(
+	soa: HordeSoA,
+	dt: float,
+	roster: Array,
+	hash_ref: SpatialHash,
+	near_cap: int,
+	mid_cap: int,
+	ball_pos: Vector3
+) -> void:
+	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
+	var flow_cb := Callable(_game.flow, "in_play")
+	var cands: Array[EnemyBase] = []
+	var mids: Array = []
+	var plated: Array = []
+	soa.step_combat(_game.combat, dt, roster, preset, near_cap, mid_cap, _game.player, ball_pos,
+		flow_cb, true, true, _game.ctx.terrain, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+
+
 func _check_planted_controls(ball: Vector3) -> void:
 	# Control A: verify float32 Vector3.normalized() * 4.5 diverges by 1 ULP from baseline
 	# float64 (4.5 / sqrt(d2)) on the FAR offsets exercised below.
@@ -86,10 +156,7 @@ func _check_planted_controls(ball: Vector3) -> void:
 	for off: Vector2 in probe_offsets:
 		var p := Vector3(ball.x - off.x, 0.0, ball.z - off.y)
 		var v_f32 := Vector3(ball.x - p.x, 0.0, ball.z - p.z).normalized() * HordeSoA.FAR_SPEED
-		var rx := ball.x - p.x
-		var rz := ball.z - p.z
-		var sc := HordeSoA.FAR_SPEED / sqrt(rx * rx + rz * rz)
-		var v_f64 := Vector3(rx * sc, 0.0, rz * sc)
+		var v_f64 := _far_velocity_f64(ball, p)
 		if v_f32.x != v_f64.x or v_f32.z != v_f64.z:
 			far_split_hits += 1
 	_t.check("planted: FAR float32 normalized() differs from float64 baseline on probe offsets",
@@ -121,48 +188,30 @@ func _check_planted_controls(ball: Vector3) -> void:
 func _check_far_baseline_velocity(ball: Vector3) -> void:
 	# Directly verifies 1-step FAR velocity at exact split offsets matches baseline float64
 	# (FAR_SPEED / sqrt(d2)) bit-for-bit on both native C++ and pure GDScript paths.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
+	var saved := _pause_combat()
 	var terr = _game.ctx.terrain
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
 	var offsets := [
 		Vector2(10.37, 129.71),
 		Vector2(-10.37, 132.71),
 		Vector2(10.37, -135.71),
 		Vector2(-10.37, -138.71),
 	]
+	var specs := []
+	for off: Vector2 in offsets:
+		specs.append(["hooker", Vector3(-off.x, 1.5, -off.y)])
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 	var nat_miss := 0
 	var gd_miss := 0
 	var checked := 0
 
 	for use_native in [true, false]:
-		_clear_enemies()
-		EnemyBase.reset_for_tests()
-		_game.player.reset_to(ball)
+		await _begin_pass(ball, 0)
 		var hash_ref := SpatialHash.new()
-		var roster: Array = []
-		for off: Vector2 in offsets:
-			var at: Vector3 = terr.drop_point(ball.x - off.x, ball.z - off.y, 1.5)
-			var e: EnemyBase = _game.combat.spawn_enemy("hooker", at)
-			e.hp = 10000.0
-			e.max_hp = 10000.0
-			e.track_movement(hash_ref)
-			roster.append(e)
-		hash_ref.rebuild(roster)
-		var soa := HordeSoA.new()
-		soa.native_disabled = not use_native
-		var cands: Array[EnemyBase] = []
-		var mids: Array = []
-		var plated: Array = []
+		var roster := _spawn_specs(ball, specs, hash_ref)
+		var soa := _make_soa(use_native)
 		# Tick 1 registers and promotes into FAR; Tick 2 steps FAR from the exact split coordinates.
 		await physics_frame
-		soa.step_combat(_game.combat, dt, roster, preset, 12, 0, _game.player, ball,
-			flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+		_step_soa(soa, dt, roster, hash_ref, 12, 0, ball)
 		var pre_pos: Array[Vector3] = []
 		for k in roster.size():
 			var e: EnemyBase = roster[k]
@@ -171,16 +220,11 @@ func _check_far_baseline_velocity(ball: Vector3) -> void:
 			e.global_position = p
 			pre_pos.append(p)
 		await physics_frame
-		soa.step_combat(_game.combat, dt, roster, preset, 12, 0, _game.player, ball,
-			flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+		_step_soa(soa, dt, roster, hash_ref, 12, 0, ball)
 		soa.clear()
 		for k in roster.size():
 			var e: EnemyBase = roster[k]
-			var p0: Vector3 = pre_pos[k]
-			var rx := ball.x - p0.x
-			var rz := ball.z - p0.z
-			var sc := HordeSoA.FAR_SPEED / sqrt(rx * rx + rz * rz)
-			var want_v := Vector3(rx * sc, 0.0, rz * sc)
+			var want_v := _far_velocity_f64(ball, pre_pos[k])
 			checked += 1
 			if e.velocity.x != want_v.x or e.velocity.z != want_v.z:
 				if use_native:
@@ -193,8 +237,7 @@ func _check_far_baseline_velocity(ball: Vector3) -> void:
 		"checked=%d nat_miss=%d gd_miss=%d" % [checked, nat_miss, gd_miss])
 
 	_clear_enemies()
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)
 
 
 func _spawn_ulp_roster(ball: Vector3, hash_ref: SpatialHash) -> Array:
@@ -255,13 +298,7 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 	_game.player.reset_to(ball)
 	var hash_ref := SpatialHash.new()
 	var roster := _spawn_ulp_roster(ball, hash_ref)
-	var soa := HordeSoA.new()
-	soa.native_disabled = not use_native
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
-	var cands: Array[EnemyBase] = []
-	var mids: Array = []
-	var plated: Array = []
+	var soa := _make_soa(use_native)
 
 	var ever_active := false
 	var far_baseline_mismatches := 0
@@ -293,8 +330,7 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 						pre_mid_y[k] = e.global_position.y
 
 			# Use near_cap=0 so horde_on is active while keeping our MID ring in MID and probes in FAR.
-			soa.step_combat(_game.combat, dt, roster, preset, 0, 24, _game.player, ball,
-				flow_cb, true, true, _game.ctx.terrain, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+			_step_soa(soa, dt, roster, hash_ref, 0, 24, ball)
 			if soa.is_native_active():
 				ever_active = true
 
@@ -311,11 +347,9 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 				var p0: Vector3 = pre_far[k]
 				var rx := ball.x - p0.x
 				var rz := ball.z - p0.z
-				var d2 := rx * rx + rz * rz
-				if d2 <= 1.0:
+				if rx * rx + rz * rz <= 1.0:
 					continue
-				var sc := HordeSoA.FAR_SPEED / sqrt(d2)
-				var want_v := Vector3(rx * sc, 0.0, rz * sc)
+				var want_v := _far_velocity_f64(ball, p0)
 				var want_xz := Vector2(p0.x + want_v.x * dt, p0.z + want_v.z * dt)
 				far_baseline_checked += 1
 				if e.global_position.x != want_xz.x or e.global_position.z != want_xz.y:
@@ -330,11 +364,9 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 		var p0: Vector3 = last_far_p0[k]
 		var rx := ball.x - p0.x
 		var rz := ball.z - p0.z
-		var d2 := rx * rx + rz * rz
-		if d2 <= 1.0:
+		if rx * rx + rz * rz <= 1.0:
 			continue
-		var sc := HordeSoA.FAR_SPEED / sqrt(d2)
-		var want_v := Vector3(rx * sc, 0.0, rz * sc)
+		var want_v := _far_velocity_f64(ball, p0)
 		far_baseline_checked += 1
 		if e.velocity.x != want_v.x or e.velocity.z != want_v.z:
 			far_baseline_mismatches += 1
@@ -358,10 +390,7 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 
 
 func _check_bit_exact_mid_and_far_parity(ball: Vector3) -> void:
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
+	var saved := _pause_combat()
 
 	var nat := await _run_pass(ball, true)
 	var gd := await _run_pass(ball, false)
@@ -403,22 +432,15 @@ func _check_bit_exact_mid_and_far_parity(ball: Vector3) -> void:
 	if first_diff != "":
 		print("horde_native_ulp_parity_test first diff: ", first_diff)
 
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)
 
 
 func _check_sync_rate_no_dropped_tick(ball: Vector3) -> void:
 	# Guards EVT_SYNC_RATE when a MID/FAR enemy transitions from is_physics_processing()==true
 	# back to BATCHED (e.g. falling lobber with horde_on=false): native must step the enemy on
 	# the transition tick instead of dropping the tick.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
+	var saved := _pause_combat()
 	var terr = _game.ctx.terrain
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -427,26 +449,15 @@ func _check_sync_rate_no_dropped_tick(ball: Vector3) -> void:
 		var out_y := {}
 		var active_nat := false
 		for use_native in [true, false]:
-			_clear_enemies()
-			EnemyBase.reset_for_tests()
-			while Engine.get_physics_frames() % 16 != 0:
-				await physics_frame
+			await _begin_pass(ball, 16, false)
 			var hash_ref := SpatialHash.new()
 			var at: Vector3 = terr.drop_point(ball.x + 68.0, ball.z + 10.0, 4.0)
-			var lob: EnemyBase = _game.combat.spawn_enemy("lobber", at)
-			lob.hp = 10000.0
-			lob.max_hp = 10000.0
-			lob.track_movement(hash_ref)
-			hash_ref.rebuild([lob])
-			var soa := HordeSoA.new()
-			soa.native_disabled = not use_native
-			var cands: Array[EnemyBase] = []
-			var mids: Array = []
-			var plated: Array = []
+			var roster := _spawn_specs(ball, [["lobber", Vector3(68.0, 4.0, 10.0)]], hash_ref)
+			var lob: EnemyBase = roster[0]
+			var soa := _make_soa(use_native)
 			# Tick 1: register into MID while horde_on=false (1 enemy <= near_cap=12).
 			await physics_frame
-			soa.step_combat(_game.combat, dt, [lob], preset, 12, 12, _game.player, ball,
-				flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+			_step_soa(soa, dt, roster, hash_ref, 12, 12, ball)
 			# Place airborne in MID with physics_processing=true so the next tick hits EVT_SYNC_RATE
 			# on a non-due tick (transitioning from NATIVE back to BATCHED).
 			lob.global_position = at
@@ -454,8 +465,7 @@ func _check_sync_rate_no_dropped_tick(ball: Vector3) -> void:
 			lob.set_physics_process(true)
 			var y_before := lob.global_position.y
 			await physics_frame
-			soa.step_combat(_game.combat, dt, [lob], preset, 12, 12, _game.player, ball,
-				flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+			_step_soa(soa, dt, roster, hash_ref, 12, 12, ball)
 			if use_native and soa.is_native_active():
 				active_nat = true
 			var y_after := lob.global_position.y
@@ -474,24 +484,16 @@ func _check_sync_rate_no_dropped_tick(ball: Vector3) -> void:
 
 	_t.check("EVT_SYNC_RATE pauses and steps on the same tick with 0-ULP native/GDScript parity at 60/90/120 Hz",
 		all_match, detail)
-
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)
 
 
 func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 	# Guards native -> GDScript -> native handoff when terrain.overlays toggles non-empty and
 	# clears (e.g. plunge_pool_flood / powerhouse_boiler): native must flush on exit and
 	# resync last_tick/pos on re-entry so FAR enemies never teleport on stale last_tick.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
+	var saved := _pause_combat()
 	var terr = _game.ctx.terrain
 	var saved_overlays: Array = terr.overlays.duplicate()
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -502,26 +504,15 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 		var saw_toggles := false
 		for use_native in [true, false]:
 			terr.overlays.clear()
-			_clear_enemies()
-			EnemyBase.reset_for_tests()
-			while Engine.get_physics_frames() % 240 != 0:
-				await physics_frame
-			_game.player.reset_to(ball)
-			seed(20261216)
+			await _begin_pass(ball, 240, true, 20261216)
 			var hash_ref := SpatialHash.new()
-			var far_e: EnemyBase = _game.combat.spawn_enemy("plated_brute", terr.drop_point(ball.x + 140.0, ball.z - 20.0, 1.5))
-			var mid_e: EnemyBase = _game.combat.spawn_enemy("chaser", terr.drop_point(ball.x + 65.0, ball.z + 15.0, 1.5))
-			var roster: Array = [far_e, mid_e]
-			for e: EnemyBase in roster:
-				e.hp = 10000.0
-				e.max_hp = 10000.0
-				e.track_movement(hash_ref)
-			hash_ref.rebuild(roster)
-			var soa := HordeSoA.new()
-			soa.native_disabled = not use_native
-			var cands: Array[EnemyBase] = []
-			var mids: Array = []
-			var plated: Array = []
+			var roster := _spawn_specs(ball, [
+				["plated_brute", Vector3(140.0, 1.5, -20.0)],
+				["chaser", Vector3(65.0, 1.5, 15.0)],
+			], hash_ref)
+			var far_e: EnemyBase = roster[0]
+			var mid_e: EnemyBase = roster[1]
+			var soa := _make_soa(use_native)
 			var active_before := false
 			var inactive_during := false
 			var active_after := false
@@ -529,8 +520,7 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 			# Phase 1: 8 ticks on native (overlays empty)
 			for _s in 8:
 				await physics_frame
-				soa.step_combat(_game.combat, dt, roster, preset, 0, 1, _game.player, ball,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 1, ball)
 				if use_native and soa.is_native_active():
 					active_before = true
 
@@ -538,8 +528,7 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 			terr.overlays.append("guard_overlay")
 			for _s in 24:
 				await physics_frame
-				soa.step_combat(_game.combat, dt, roster, preset, 0, 1, _game.player, ball,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 1, ball)
 				if use_native and not soa.is_native_active():
 					inactive_during = true
 
@@ -548,8 +537,7 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 			var p_before_resume := far_e.global_position
 			for s3 in 8:
 				await physics_frame
-				soa.step_combat(_game.combat, dt, roster, preset, 0, 1, _game.player, ball,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 1, ball)
 				if use_native:
 					if s3 == 0:
 						var p_after_resume := far_e.global_position
@@ -576,23 +564,22 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 	terr.overlays.assign(saved_overlays)
 	_t.check("native <-> GDScript overlay handoff keeps 0-ULP parity with zero FAR teleport at 60/90/120 Hz",
 		all_match, detail)
-
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)
 
 
 func _check_soaked_expiry_parity(ball: Vector3) -> void:
 	# Guards EVT_SOAKED expiry on MID and FAR mag_trapper, winch_drone, and chaser:
 	# clearing FLAG_SOAKED in native must update flags without overwriting live C++ pos/vel/clocks
 	# with stale GDScript arrays or rewinding last_tick.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
-	var terr = _game.ctx.terrain
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var saved := _pause_combat()
+	var specs := [
+		["mag_trapper", Vector3(64.0, 1.5, 10.0)],
+		["chaser", Vector3(66.0, 1.5, 0.0)],
+		["winch_drone", Vector3(68.0, 7.0, -10.0)],
+		["chaser", Vector3(134.0, 1.5, 0.0)],
+		["mag_trapper", Vector3(136.0, 1.5, 10.0)],
+		["winch_drone", Vector3(138.0, 7.0, -10.0)],
+	]
 	var all_match := true
 	var detail := ""
 
@@ -601,49 +588,21 @@ func _check_soaked_expiry_parity(ball: Vector3) -> void:
 		var snaps := {}
 		var active_nat := false
 		for use_native in [true, false]:
-			_clear_enemies()
-			EnemyBase.reset_for_tests()
-			while Engine.get_physics_frames() % 16 != 0:
-				await physics_frame
-			_game.player.reset_to(ball)
-			seed(20261216)
+			await _begin_pass(ball, 16, true, 20261216)
 			var hash_ref := SpatialHash.new()
-			var specs := [
-				["mag_trapper", Vector3(64.0, 1.5, 10.0)],
-				["chaser", Vector3(66.0, 1.5, 0.0)],
-				["winch_drone", Vector3(68.0, 7.0, -10.0)],
-				["chaser", Vector3(134.0, 1.5, 0.0)],
-				["mag_trapper", Vector3(136.0, 1.5, 10.0)],
-				["winch_drone", Vector3(138.0, 7.0, -10.0)],
-			]
-			var roster: Array = []
-			for row in specs:
-				var kind: String = row[0]
-				var off: Vector3 = row[1]
-				var e: EnemyBase = _game.combat.spawn_enemy(kind, terr.drop_point(ball.x + off.x, ball.z + off.z, off.y))
-				e.hp = 10000.0
-				e.max_hp = 10000.0
-				e.track_movement(hash_ref)
-				roster.append(e)
-			hash_ref.rebuild(roster)
-			var soa := HordeSoA.new()
-			soa.native_disabled = not use_native
-			var cands: Array[EnemyBase] = []
-			var mids: Array = []
-			var plated: Array = []
+			var roster := _spawn_specs(ball, specs, hash_ref)
+			var soa := _make_soa(use_native)
 			var start_pf := Engine.get_physics_frames()
 			# Register and advance 3 ticks into MID (3 closer) and FAR (3 farther).
 			for _s in 3:
 				await physics_frame
-				soa.step_combat(_game.combat, dt, roster, preset, 0, 3, _game.player, ball,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 3, ball)
 			# Soak all 6 so frost expires mid-flight after 3 ticks (leaving 2+ steps between pull and expiry).
 			for e: EnemyBase in roster:
 				e.soak(dt * 2.5)
 			for _s in 6:
 				await physics_frame
-				soa.step_combat(_game.combat, dt, roster, preset, 0, 3, _game.player, ball,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 3, ball)
 				if use_native and soa.is_native_active():
 					active_nat = true
 			soa.clear()
@@ -676,23 +635,22 @@ func _check_soaked_expiry_parity(ball: Vector3) -> void:
 
 	_t.check("EVT_SOAKED expiry keeps 0-ULP parity with zero teleport on MID/FAR mag_trapper, winch_drone, chaser at 60/90/120 Hz",
 		all_match, detail)
-
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)
 
 
 func _check_sync_rate_horde_far_grid_parity(ball: Vector3) -> void:
 	# Guards EVT_SYNC_RATE under horde_on=true for FAR mag_trapper, winch_drone, and chaser with
 	# close FAR neighbors: _step_single_batched_after_sync must build its separation grid from
 	# native pre-step snap positions rather than post-step positions.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
-	var terr = _game.ctx.terrain
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var saved := _pause_combat()
+	var specs := [
+		["chaser", Vector3(135.0, 1.5, 1.8)],
+		["pit_jaw", Vector3(135.0, 1.5, -1.8)],
+		["winch_drone", Vector3(135.0, 7.0, 7.8)],
+		["mag_trapper", Vector3(135.0, 1.5, 0.0)],
+		["winch_drone", Vector3(135.0, 7.0, 6.0)],
+		["chaser", Vector3(136.4, 1.5, 1.2)],
+	]
 	var all_match := true
 	var detail := ""
 
@@ -701,40 +659,13 @@ func _check_sync_rate_horde_far_grid_parity(ball: Vector3) -> void:
 		var snaps := {}
 		var active_nat := false
 		for use_native in [true, false]:
-			_clear_enemies()
-			EnemyBase.reset_for_tests()
-			while Engine.get_physics_frames() % 16 != 0:
-				await physics_frame
-			_game.player.reset_to(ball)
-			seed(20261216)
+			await _begin_pass(ball, 16, true, 20261216)
 			var hash_ref := SpatialHash.new()
-			var specs := [
-				["chaser", Vector3(135.0, 1.5, 1.8)],
-				["pit_jaw", Vector3(135.0, 1.5, -1.8)],
-				["winch_drone", Vector3(135.0, 7.0, 7.8)],
-				["mag_trapper", Vector3(135.0, 1.5, 0.0)],
-				["winch_drone", Vector3(135.0, 7.0, 6.0)],
-				["chaser", Vector3(136.4, 1.5, 1.2)],
-			]
-			var roster: Array = []
-			for row in specs:
-				var kind: String = row[0]
-				var off: Vector3 = row[1]
-				var e: EnemyBase = _game.combat.spawn_enemy(kind, terr.drop_point(ball.x + off.x, ball.z + off.z, off.y))
-				e.hp = 10000.0
-				e.max_hp = 10000.0
-				e.track_movement(hash_ref)
-				roster.append(e)
-			hash_ref.rebuild(roster)
-			var soa := HordeSoA.new()
-			soa.native_disabled = not use_native
-			var cands: Array[EnemyBase] = []
-			var mids: Array = []
-			var plated: Array = []
+			var roster := _spawn_specs(ball, specs, hash_ref)
+			var soa := _make_soa(use_native)
 			# Tick 1: register all 6 into FAR with horde_on=true (near_cap=0, mid_cap=0).
 			await physics_frame
-			soa.step_combat(_game.combat, dt, roster, preset, 0, 0, _game.player, ball,
-				flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+			_step_soa(soa, dt, roster, hash_ref, 0, 0, ball)
 			# Force mag_trapper (3), winch_drone (4), and chaser (5) through EVT_SYNC_RATE while
 			# neighbors (0, 1, 2) step in native on the same tick; reset shoulder tick so separation fires.
 			for idx in [3, 4, 5]:
@@ -743,8 +674,7 @@ func _check_sync_rate_horde_far_grid_parity(ball: Vector3) -> void:
 				e.set_physics_process(true)
 			for _s in 4:
 				await physics_frame
-				soa.step_combat(_game.combat, dt, roster, preset, 0, 0, _game.player, ball,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 0, ball)
 				if use_native and soa.is_native_active():
 					active_nat = true
 			soa.clear()
@@ -773,23 +703,15 @@ func _check_sync_rate_horde_far_grid_parity(ball: Vector3) -> void:
 
 	_t.check("EVT_SYNC_RATE with horde_on uses pre-step snap grid with 0-ULP parity for FAR mag_trapper, winch_drone, chaser at 60/90/120 Hz",
 		all_match, detail)
-
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)
 
 
 func _check_far_yaw_cache_handoff_parity(ball: Vector3) -> void:
 	# Guards FAR FLAG_STEERS_MESH yaw cache across native -> GDScript overlay handoff:
 	# read_slot_flush must sync native yaw[i] back to EnemyBase._far_yaw_cached.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
+	var saved := _pause_combat()
 	var terr = _game.ctx.terrain
 	var saved_overlays: Array = terr.overlays.duplicate()
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -799,45 +721,28 @@ func _check_far_yaw_cache_handoff_parity(ball: Vector3) -> void:
 		var active_nat := false
 		for use_native in [true, false]:
 			terr.overlays.clear()
-			_clear_enemies()
-			EnemyBase.reset_for_tests()
-			while Engine.get_physics_frames() % 16 != 0:
-				await physics_frame
-			_game.player.reset_to(ball)
+			await _begin_pass(ball, 16)
 			var hash_ref := SpatialHash.new()
-			var ch: EnemyBase = _game.combat.spawn_enemy("chaser", terr.drop_point(ball.x + 135.0, ball.z - 25.0, 1.5))
-			ch.hp = 10000.0
-			ch.max_hp = 10000.0
-			ch.track_movement(hash_ref)
-			hash_ref.rebuild([ch])
-			var soa := HordeSoA.new()
-			soa.native_disabled = not use_native
-			var cands: Array[EnemyBase] = []
-			var mids: Array = []
-			var plated: Array = []
+			var roster := _spawn_specs(ball, [["chaser", Vector3(135.0, 1.5, -25.0)]], hash_ref)
+			var ch: EnemyBase = roster[0]
+			var soa := _make_soa(use_native)
 			# Phase 1: native steps FAR chaser while ball shifts laterally so mesh yaw rotates.
 			for s in 8:
 				await physics_frame
-				var b_pos := ball + Vector3(0.0, 0.0, float(s) * 8.0)
-				soa.step_combat(_game.combat, dt, [ch], preset, 0, 0, _game.player, b_pos,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 0, ball + Vector3(0.0, 0.0, float(s) * 8.0))
 				if use_native and soa.is_native_active():
 					active_nat = true
 			# Phase 2: overlay triggers native -> GDScript flush; check cached yaw immediately after handoff.
 			terr.overlays.append("guard_overlay")
 			await physics_frame
-			var b_mid := ball + Vector3(0.0, 0.0, 72.0)
-			soa.step_combat(_game.combat, dt, [ch], preset, 0, 0, _game.player, b_mid,
-				flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+			_step_soa(soa, dt, roster, hash_ref, 0, 0, ball + Vector3(0.0, 0.0, 72.0))
 			var yaw_after_handoff := ch.soa_far_yaw()
 			var mesh_after_handoff := ch.soa_steers_mesh().rotation.y if ch.soa_steers_mesh() != null else NAN
 			# Phase 3: clear overlay and step 4 more ticks on native.
 			terr.overlays.clear()
 			for s in 4:
 				await physics_frame
-				var b_pos := ball + Vector3(0.0, 0.0, 80.0 + float(s) * 8.0)
-				soa.step_combat(_game.combat, dt, [ch], preset, 0, 0, _game.player, b_pos,
-					flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
+				_step_soa(soa, dt, roster, hash_ref, 0, 0, ball + Vector3(0.0, 0.0, 80.0 + float(s) * 8.0))
 			soa.clear()
 			var mesh_end := ch.soa_steers_mesh().rotation.y if ch.soa_steers_mesh() != null else NAN
 			snaps[use_native] = [yaw_after_handoff, mesh_after_handoff, ch.soa_far_yaw(), mesh_end, ch.global_position]
@@ -855,22 +760,36 @@ func _check_far_yaw_cache_handoff_parity(ball: Vector3) -> void:
 	terr.overlays.assign(saved_overlays)
 	_t.check("FAR FLAG_STEERS_MESH yaw cache stays bit-identical across native/GDScript handoff at 60/90/120 Hz",
 		all_match, detail)
+	_restore_combat(saved)
 
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+
+func _wait_near_trigger(ball: Vector3, dt: float, use_native: bool, specs: Array, done_fn: Callable) -> Dictionary:
+	var holds = _game.combat.fleet.holds
+	holds.clear()
+	await _begin_pass(ball, 16, true, 20261216)
+	var hash_ref := SpatialHash.new()
+	var roster := _spawn_specs(ball, specs, hash_ref)
+	var lead: EnemyBase = roster[0]
+	var soa := _make_soa(use_native)
+	var waited := 0
+	var active_nat := false
+	while is_instance_valid(lead) and not bool(done_fn.call(lead)) and waited < 600:
+		_game.player.set_velocity_now(Vector3.ZERO)
+		await physics_frame
+		_step_soa(soa, dt, roster, hash_ref, 1, 0, _game.player.shown_position())
+		if use_native and soa.is_native_active():
+			active_nat = true
+		waited += 1
+	var hit := waited if (is_instance_valid(lead) and bool(done_fn.call(lead))) else -1
+	soa.clear()
+	holds.clear()
+	return {"ticks": hit, "active": active_nat}
 
 
 func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void:
 	# Guards live mag_trapper pit activation and winch_drone ball catch parity between native
 	# and GDScript HordeSoA, plus test_mode panel_rng determinism under varying run_seed.
-	var prev_lod_enabled: bool = _game.combat.horde_lod_enabled
-	var prev_combat_phys: bool = _game.combat.is_physics_processing()
-	_game.combat.horde_lod_enabled = false
-	_game.combat.set_physics_process(false)
-
-	var terr = _game.ctx.terrain
-	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var saved := _pause_combat()
 	var holds = _game.combat.fleet.holds
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 
@@ -879,70 +798,20 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 	var active_nat := false
 	for use_native in [true, false]:
 		# 1. mag_trapper goes live while FAR companions keep native HordeSoA active
-		_clear_enemies()
-		holds.clear()
-		EnemyBase.reset_for_tests()
-		while Engine.get_physics_frames() % 16 != 0:
-			await physics_frame
-		_game.player.reset_to(ball)
-		seed(20261216)
-		var hash_ref := SpatialHash.new()
-		var trapper: EnemyBase = _game.combat.spawn_enemy("mag_trapper", terr.drop_point(ball.x + 9.0, ball.z + 3.0, 1.8))
-		var far_bg: EnemyBase = _game.combat.spawn_enemy("chaser", terr.drop_point(ball.x + 135.0, ball.z, 1.5))
-		var roster: Array = [trapper, far_bg]
-		for e: EnemyBase in roster:
-			e.hp = 10000.0
-			e.max_hp = 10000.0
-			e.track_movement(hash_ref)
-		hash_ref.rebuild(roster)
-		var soa := HordeSoA.new()
-		soa.native_disabled = not use_native
-		var cands: Array[EnemyBase] = []
-		var mids: Array = []
-		var plated: Array = []
-		var waited := 0
-		while is_instance_valid(trapper) and trapper.phase != trapper.Phase.LIVE and waited < 600:
-			_game.player.set_velocity_now(Vector3.ZERO)
-			await physics_frame
-			soa.step_combat(_game.combat, dt, roster, preset, 1, 0, _game.player, _game.player.shown_position(),
-				flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
-			if use_native and soa.is_native_active():
-				active_nat = true
-			waited += 1
-		live_ticks[use_native] = waited if (is_instance_valid(trapper) and trapper.phase == trapper.Phase.LIVE) else -1
-		soa.clear()
+		var res_trap := await _wait_near_trigger(ball, dt, use_native, [
+			["mag_trapper", Vector3(9.0, 1.8, 3.0)],
+			["chaser", Vector3(135.0, 1.5, 0.0)],
+		], func(e: EnemyBase) -> bool: return e.phase == e.Phase.LIVE)
+		live_ticks[use_native] = int(res_trap["ticks"])
+		active_nat = active_nat or bool(res_trap["active"])
 
 		# 2. winch_drone catches the ball while FAR companions keep native HordeSoA active
-		_clear_enemies()
-		holds.clear()
-		EnemyBase.reset_for_tests()
-		while Engine.get_physics_frames() % 16 != 0:
-			await physics_frame
-		_game.player.reset_to(ball)
-		seed(20261216)
-		var hash_w := SpatialHash.new()
-		var drone: EnemyBase = _game.combat.spawn_enemy("winch_drone", terr.drop_point(ball.x + 9.0, ball.z + 3.0, 1.8))
-		var far_w: EnemyBase = _game.combat.spawn_enemy("winch_drone", terr.drop_point(ball.x + 138.0, ball.z, 7.0))
-		var roster_w: Array = [drone, far_w]
-		for e: EnemyBase in roster_w:
-			e.hp = 10000.0
-			e.max_hp = 10000.0
-			e.track_movement(hash_w)
-		hash_w.rebuild(roster_w)
-		var soa_w := HordeSoA.new()
-		soa_w.native_disabled = not use_native
-		waited = 0
-		while is_instance_valid(drone) and not holds.held(drone) and waited < 600:
-			_game.player.set_velocity_now(Vector3.ZERO)
-			await physics_frame
-			soa_w.step_combat(_game.combat, dt, roster_w, preset, 1, 0, _game.player, _game.player.shown_position(),
-				flow_cb, true, true, terr, _game.combat.horde_pool, hash_w, cands, mids, plated)
-			if use_native and soa_w.is_native_active():
-				active_nat = true
-			waited += 1
-		held_ticks[use_native] = waited if (is_instance_valid(drone) and holds.held(drone)) else -1
-		soa_w.clear()
-		holds.clear()
+		var res_drone := await _wait_near_trigger(ball, dt, use_native, [
+			["winch_drone", Vector3(9.0, 1.8, 3.0)],
+			["winch_drone", Vector3(138.0, 7.0, 0.0)],
+		], func(e: EnemyBase) -> bool: return holds.held(e))
+		held_ticks[use_native] = int(res_drone["ticks"])
+		active_nat = active_nat or bool(res_drone["active"])
 
 	_t.check("mag_trapper pit goes live on the exact same tick under native and GDScript HordeSoA",
 		active_nat and int(live_ticks[true]) > 0 and int(live_ticks[true]) == int(live_ticks[false]),
@@ -966,5 +835,4 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 	_t.eq("test_mode panel_rng is invariant to wall-clock run_seed", draws_a, draws_b)
 
 	_clear_enemies()
-	_game.combat.horde_lod_enabled = prev_lod_enabled
-	_game.combat.set_physics_process(prev_combat_phys)
+	_restore_combat(saved)

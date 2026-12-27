@@ -15,10 +15,12 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "world_two"))
 import common
-import cycles_device
 import polish
+import world_preview
 from common import Part
 
 common.reset()
@@ -267,49 +269,29 @@ common.export(root, opts["out"] or os.path.join(common.MODELS, "world_three", "e
 
 
 def previews(outdir):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 16
-    scene.cycles.use_denoising = True
-    scene.render.resolution_x, scene.render.resolution_y = 1000, 800
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "AgX"
-    world = bpy.data.worlds.new("PreviewWorld")
-    scene.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.4, 0.45, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.5
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.1))
-    bpy.context.object.data.materials.append(common._flat("Ground", "666a68"))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=(2.5, -0.1, -0.1))
-    bpy.context.object.name = "ReferenceBall_2m"
-    bpy.context.object.data.materials.append(common._flat("ReferenceBall", "bone"))
-    for poly in bpy.context.object.data.polygons:
-        poly.use_smooth = True
-    light = bpy.data.lights.new("Key", "AREA")
-    light.energy, light.shape, light.size = 1400, "DISK", 6
-    lamp = bpy.data.objects.new("Key", light)
-    scene.collection.objects.link(lamp)
-    lamp.location = (-3, -5, 7)
-    common._look(lamp, (0, 0, 0.6))
-    fill = bpy.data.lights.new("Fill", "AREA")
-    fill.energy, fill.size = 700, 5
-    fill_obj = bpy.data.objects.new("Fill", fill)
-    scene.collection.objects.link(fill_obj)
-    fill_obj.location = (5, -3, 5)
-    common._look(fill_obj, (0, 0.8, 0.9))
-    cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    cam.data.type, cam.data.ortho_scale = "ORTHO", 6.2
+    scene, cam, ref_ball = world_preview.studio(
+        -1.1,
+        bg_color=(0.35, 0.4, 0.45, 1),
+        bg_strength=0.5,
+        floor_color="666a68",
+        samples=16,
+        threads=None,
+        res=(1000, 800),
+        view_transform="AgX",
+        ortho_scale=6.2,
+        ref_ball=((2.5, -0.1, -0.1), "ReferenceBall_2m", "bone", True),
+        lights=[
+            ("Key", (-3, -5, 7), (0, 0, 0.6), 1400, 6, "DISK"),
+            ("Fill", (5, -3, 5), (0, 0.8, 0.9), 700, 5, None),
+        ],
+    )
     os.makedirs(outdir, exist_ok=True)
     for label, direction in [("front", (0, -10, 1.1)), ("side", (-10, 0, 1.1)),
                              ("three-quarter", (8, -10, 6)), ("windup", (8, -10, 6))]:
         if label == "side":
-            bpy.data.objects["ReferenceBall_2m"].location = (2.5, -2.2, -0.1)
+            ref_ball.location = (2.5, -2.2, -0.1)
         else:
-            bpy.data.objects["ReferenceBall_2m"].location = (2.5, -0.1, -0.1)
+            ref_ball.location = (2.5, -0.1, -0.1)
         if label == "windup":
             torso = rig.pose.bones["CrewBrace"]
             torso.rotation_mode = "XYZ"

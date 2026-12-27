@@ -53,14 +53,5 @@ func _initialize() -> void:
 		ticks.append(row.get("ticks") if row is Dictionary else null)
 	t.check("traced and untraced runs end on the same tick", ticks[0] != null and ticks[0] == ticks[1], str(ticks))
 	if t.failures == 0:
-		_remove(base)
+		T.remove_tree(base)
 	quit(t.verdict())
-
-
-# The two traces are evidence only when the check fails.
-func _remove(path: String) -> void:
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
-	for folder in DirAccess.get_directories_at(path):
-		_remove(path.path_join(folder))
-	DirAccess.remove_absolute(path)

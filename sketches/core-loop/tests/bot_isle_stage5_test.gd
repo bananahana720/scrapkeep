@@ -64,13 +64,5 @@ func _initialize() -> void:
 	t.check("the run clears stage %d" % STAGE, row is Dictionary and row.get("outcome") == "stages_done",
 		"outcome %s" % [row.get("outcome") if row is Dictionary else null])
 	if t.failures == 0:
-		_remove(folder)
+		T.remove_tree(folder)
 	quit(t.verdict())
-
-
-func _remove(path: String) -> void:
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
-	for sub in DirAccess.get_directories_at(path):
-		_remove(path.path_join(sub))
-	DirAccess.remove_absolute(path)

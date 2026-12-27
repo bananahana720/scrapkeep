@@ -7,20 +7,20 @@ throw arm, and machined worn-steel cutter disc with 24 crisp hazard/charcoal rim
 Godot metres (X,Y,Z) become Blender (X,-Z,Y). Floor is Y=-1.1.
 Run: blender -b --python <this file> -- [--out file.glb] [--render dir]
 """
-import json
 import math
 import os
-import struct
 import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "world_two"))
 import common
-import cycles_device
 import polish
+import world_preview
 from common import Part
 
 
@@ -222,55 +222,26 @@ assert common.tri_total(root) <= 6000, common.tri_total(root)
 opts = common.args()
 path = opts["out"] or os.path.join(common.MODELS, "world_three", "enemy_line_cutter.glb")
 common.export(root, path)
-data = open(path, "rb").read()
-size = struct.unpack_from("<I", data, 12)[0]
-glb = json.loads(data[20:20 + size])
-primitives = [p for m in glb["meshes"] for p in m["primitives"]]
-vertices = sum(glb["accessors"][p["attributes"]["POSITION"]]["count"] for p in primitives)
-triangles = sum(glb["accessors"][p["indices"]]["count"] // 3 for p in primitives)
-assert vertices <= 9000 and triangles <= 6000 and len(primitives) == 3, (vertices, triangles, len(primitives))
-print(f"ELC EXPORTED: {vertices} V / {triangles} T / {len(primitives)} D; core radius 0.8, floor -1.1")
+world_preview.budget(path, 3, tris=6000, verts=9000, label="ELC EXPORTED")
 
 
 def preview(outdir):
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    cycles_device.use(scene)
-    scene.cycles.samples = 12
-    scene.cycles.use_denoising = True
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 8
-    scene.render.resolution_x = 960
-    scene.render.resolution_y = 960
-    scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "AgX"
-    scene.world = bpy.data.worlds.new("PreviewWorld")
-    scene.world.use_nodes = True
-    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.25, 0.30, 0.36, 1)
-    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.1))
-    bpy.context.object.data.materials.append(common._flat("Floor", "a8aaa3"))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1,
-                                       location=(-2.1, 0, -0.1))
-    ball = bpy.context.object
-    ball.name = "ReferenceBall_2m"
-    ball.data.materials.append(common._flat("ReferenceBone", "bone"))
-    for poly in ball.data.polygons:
-        poly.use_smooth = True
-    for label, at, power, area in [("Key", (3, -5, 7), 1000, 5), ("Fill", (-4, -1, 4), 500, 4)]:
-        light = bpy.data.lights.new(label, "AREA")
-        light.energy = power
-        light.shape = "DISK"
-        light.size = area
-        obj = bpy.data.objects.new(label, light)
-        scene.collection.objects.link(obj)
-        obj.location = at
-        common._look(obj, (0, 0, 0.5))
-    camera = bpy.data.objects.new("PreviewCamera", bpy.data.cameras.new("PreviewCamera"))
-    scene.collection.objects.link(camera)
-    scene.camera = camera
-    camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 5.8
+    scene, camera, ball = world_preview.studio(
+        -1.1,
+        bg_color=(0.25, 0.30, 0.36, 1),
+        bg_strength=0.6,
+        floor_color="a8aaa3",
+        samples=12,
+        threads=8,
+        res=(960, 960),
+        view_transform="AgX",
+        ortho_scale=5.8,
+        ref_ball=((-2.1, 0, -0.1), "ReferenceBall_2m", "bone", True),
+        lights=[
+            ("Key", (3, -5, 7), (0, 0, 0.5), 1000, 5, "DISK"),
+            ("Fill", (-4, -1, 4), (0, 0, 0.5), 500, 4, "DISK"),
+        ],
+    )
     os.makedirs(outdir, exist_ok=True)
     for label, at in [("front", (-1, -10, 1)), ("side", (-10, -0.01, 1)),
                       ("three_quarter", (-7, -10, 6)), ("windup", (-7, -10, 6))]:

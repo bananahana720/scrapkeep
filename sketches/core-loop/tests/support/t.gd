@@ -16,6 +16,16 @@ static func plant_active(flag: String) -> bool:
 	return flag in OS.get_cmdline_user_args()
 
 
+static func remove_tree(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	for sub in DirAccess.get_directories_at(path):
+		remove_tree(path.path_join(sub))
+	DirAccess.remove_absolute(path)
+
+
 func check(label: String, ok: bool, detail: String = "") -> bool:
 	checks += 1
 	if not ok:

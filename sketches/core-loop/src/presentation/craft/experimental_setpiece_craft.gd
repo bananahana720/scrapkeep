@@ -84,7 +84,7 @@ static func dress_chunk(chunk_root: Node) -> int:
 	return dressed_count
 
 
-static func bind_surface_materials(mi: MeshInstance3D) -> int:
+static func bind_surface_materials_with(mi: MeshInstance3D, resolver: Callable) -> int:
 	if mi == null or mi.mesh == null or not (mi.mesh is ArrayMesh):
 		return 0
 	var am := mi.mesh as ArrayMesh
@@ -93,11 +93,15 @@ static func bind_surface_materials(mi: MeshInstance3D) -> int:
 	mi.material_override = null
 	for i in count:
 		var slot := am.surface_get_name(i)
-		var mat := get_material(slot)
+		var mat: Material = resolver.call(slot)
 		if mat != null:
 			mi.set_surface_override_material(i, mat)
 			bound += 1
 	return bound
+
+
+static func bind_surface_materials(mi: MeshInstance3D) -> int:
+	return bind_surface_materials_with(mi, get_material)
 
 
 static func get_material(slot: String) -> Material:
@@ -340,7 +344,7 @@ void fragment() {
 	return mat
 
 
-static func _dup_preset(preset_id: String, res_name: String) -> ShaderMaterial:
+static func dup_preset(preset_id: String, res_name: String) -> ShaderMaterial:
 	var base := Lookdev.preset_material(preset_id)
 	if base == null:
 		return null
@@ -349,10 +353,12 @@ static func _dup_preset(preset_id: String, res_name: String) -> ShaderMaterial:
 	return copy
 
 
+static func _dup_preset(preset_id: String, res_name: String) -> ShaderMaterial:
+	return dup_preset(preset_id, res_name)
+
+
 static func _new_canvas() -> HeroSculptor.KitbashCanvas:
-	var canvas := HeroSculptor.create_canvas()
-	canvas.ground_foot_grime = false
-	return canvas
+	return HeroSculptor.create_canvas(false)
 
 
 static func _vc(wear: float, grime: float, emissive: float = 0.0) -> Color:
@@ -492,14 +498,16 @@ static func get_hazard_disc_pad(radius: float, height: float = 0.08) -> ArrayMes
 	return mesh
 
 
-static func _add_flat_deck_slab(
+static func add_flat_deck_slab(
 	canvas: HeroSculptor.KitbashCanvas,
 	slot: String,
 	size: Vector3,
 	edge_grime: float = 0.42,
 	center_grime: float = 0.05,
 	edge_wear: float = 0.12,
-	offset: Vector3 = Vector3.ZERO
+	offset: Vector3 = Vector3.ZERO,
+	bot_grime_floor: float = 0.58,
+	side_wear_floor: float = 0.42
 ) -> void:
 	var hx := maxf(size.x * 0.5, 0.05)
 	var hy := maxf(size.y * 0.5, 0.01)
@@ -534,7 +542,7 @@ static func _add_flat_deck_slab(
 			)
 
 	var bot_pts: Array = []
-	var c_bot := _vc(0.08, maxf(edge_grime, 0.58), 0.0)
+	var c_bot := _vc(0.08, maxf(edge_grime, bot_grime_floor), 0.0)
 	for gz in 4:
 		var brow: Array[Vector3] = []
 		for gx in 4:
@@ -550,7 +558,7 @@ static func _add_flat_deck_slab(
 				Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN
 			)
 
-	var c_side_top := _vc(maxf(edge_wear, 0.42), edge_grime, 0.0)
+	var c_side_top := _vc(maxf(edge_wear, side_wear_floor), edge_grime, 0.0)
 	for gx in 3:
 		canvas.add_quad(
 			slot,
@@ -579,7 +587,19 @@ static func _add_flat_deck_slab(
 		)
 
 
-static func _add_beveled_annulus(
+static func _add_flat_deck_slab(
+	canvas: HeroSculptor.KitbashCanvas,
+	slot: String,
+	size: Vector3,
+	edge_grime: float = 0.42,
+	center_grime: float = 0.05,
+	edge_wear: float = 0.12,
+	offset: Vector3 = Vector3.ZERO
+) -> void:
+	add_flat_deck_slab(canvas, slot, size, edge_grime, center_grime, edge_wear, offset)
+
+
+static func add_beveled_annulus(
 	canvas: HeroSculptor.KitbashCanvas,
 	slot: String,
 	xform: Transform3D,
@@ -591,12 +611,18 @@ static func _add_beveled_annulus(
 	base_wear: float = 0.14,
 	base_grime: float = 0.34,
 	emissive: float = 0.0,
-	edge_wear: float = 0.86
+	edge_wear: float = 0.86,
+	with_ramp_shoulder: bool = true,
+	in_top_ratio: float = 0.10,
+	in_top_cap: float = 0.12,
+	bot_in_grime: float = 0.78,
+	slope_grime: float = 0.56,
+	bot_out_grime: float = 0.80
 ) -> void:
 	var n := maxi(sides, 6)
 	var hy := height * 0.5
 	var bev_y := minf(height * 0.24, 0.08)
-	var r_in_top := r_in + minf((r_out_top - r_in) * 0.10, 0.12)
+	var r_in_top := r_in + minf((r_out_top - r_in) * in_top_ratio, in_top_cap)
 	var r_ramp_top := r_out_top + minf((r_out_bot - r_out_top) * 0.18, 0.14)
 	var flat_inset := minf((r_out_top - r_in_top) * 0.14, 0.12)
 	var r_in_flat := r_in_top + flat_inset
@@ -606,7 +632,7 @@ static func _add_beveled_annulus(
 	var c_crest := _vc(edge_wear if emissive < 0.5 else 0.3, minf(base_grime, 0.22), emissive)
 	var c_flat := _vc(base_wear, base_grime, emissive)
 	profile.append(Vector2(r_in, -hy))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.78), emissive))
+	pcols.append(_vc(base_wear, maxf(base_grime, bot_in_grime), emissive))
 	profile.append(Vector2(r_in, hy - bev_y))
 	pcols.append(_vc(base_wear, base_grime, emissive))
 	profile.append(Vector2(r_in_top, hy))
@@ -618,12 +644,13 @@ static func _add_beveled_annulus(
 		pcols.append(c_flat)
 	profile.append(Vector2(r_out_top, hy))
 	pcols.append(c_crest)
-	profile.append(Vector2(r_ramp_top, hy - bev_y * 0.85))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.36), emissive))
+	if with_ramp_shoulder:
+		profile.append(Vector2(r_ramp_top, hy - bev_y * 0.85))
+		pcols.append(_vc(base_wear, maxf(base_grime, 0.36), emissive))
 	profile.append(Vector2(r_out_bot, -hy + bev_y))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.56), emissive))
+	pcols.append(_vc(base_wear, maxf(base_grime, slope_grime), emissive))
 	profile.append(Vector2(r_out_bot, -hy))
-	pcols.append(_vc(base_wear, maxf(base_grime, 0.80), emissive))
+	pcols.append(_vc(base_wear, maxf(base_grime, bot_out_grime), emissive))
 	var pcount := profile.size()
 	var rings: Array = []
 	for pi in pcount:
@@ -651,7 +678,24 @@ static func _add_beveled_annulus(
 			)
 
 
-static func _add_clean_louver(
+static func _add_beveled_annulus(
+	canvas: HeroSculptor.KitbashCanvas,
+	slot: String,
+	xform: Transform3D,
+	sides: int,
+	r_in: float,
+	r_out_top: float,
+	r_out_bot: float,
+	height: float,
+	base_wear: float = 0.14,
+	base_grime: float = 0.34,
+	emissive: float = 0.0,
+	edge_wear: float = 0.86
+) -> void:
+	add_beveled_annulus(canvas, slot, xform, sides, r_in, r_out_top, r_out_bot, height, base_wear, base_grime, emissive, edge_wear)
+
+
+static func add_clean_louver(
 	canvas: HeroSculptor.KitbashCanvas,
 	frame_slot: String,
 	xform: Transform3D,
@@ -659,7 +703,11 @@ static func _add_clean_louver(
 	height: float,
 	depth: float,
 	slat_count: int = 4,
-	emissive_slot: String = ""
+	emissive_slot: String = "",
+	back_grime: float = 0.88,
+	back_edge_wear: float = 0.32,
+	slat_grime: float = 0.72,
+	slat_edge_wear: float = 0.90
 ) -> void:
 	var fw := clampf(minf(width, height) * 0.12, 0.04, 0.14)
 	var bev := minf(fw * 0.28, depth * 0.28)
@@ -691,7 +739,7 @@ static func _add_clean_louver(
 		canvas, back_slot,
 		xform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -depth * 0.26)),
 		Vector3(inner_w, side_h * 0.92, depth * 0.38), minf(bev * 0.5, 0.02),
-		0.10, 0.88 if emit < 0.5 else 0.08, emit, 0.32
+		0.10, back_grime if emit < 0.5 else 0.08, emit, back_edge_wear
 	)
 	var count := maxi(slat_count, 2)
 	var step := side_h / float(count)
@@ -702,8 +750,21 @@ static func _add_clean_louver(
 		HeroSculptor.add_chamfered_plate(
 			canvas, frame_slot, sxf,
 			Vector3(inner_w * 0.94, slat_t, depth * 0.72), minf(slat_t * 0.26, 0.016),
-			0.16, 0.72, 0.0, 0.90
+			0.16, slat_grime, 0.0, slat_edge_wear
 		)
+
+
+static func _add_clean_louver(
+	canvas: HeroSculptor.KitbashCanvas,
+	frame_slot: String,
+	xform: Transform3D,
+	width: float,
+	height: float,
+	depth: float,
+	slat_count: int = 4,
+	emissive_slot: String = ""
+) -> void:
+	add_clean_louver(canvas, frame_slot, xform, width, height, depth, slat_count, emissive_slot)
 
 
 static func _add_clean_valve_wheel(
