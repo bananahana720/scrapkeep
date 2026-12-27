@@ -65,9 +65,23 @@ func _process(delta: float) -> void:
 
 func step(delta: float, tubes: Array, ball: Vector3, speed: float) -> void:
 	var tube: WaterTube = null
+	var best_away := INF
 	for one: WaterTube in tubes:
-		if one.is_visible_in_tree() and (tube == null or one.away(ball) < tube.away(ball)):
+		if not one.is_visible_in_tree():
+			continue
+		if tube == null:
 			tube = one
+			continue
+		if best_away == INF:
+			best_away = tube.away(ball)
+		var away := one.away(ball)
+		if away < best_away:
+			tube = one
+			best_away = away
+	if tube == null and closed == 0.0 and _tube == null and _room == null and _room_left <= 0.0 and not _water.playing and not _ends[0].playing and not _ends[1].playing:
+		if _audio.closed_in != 0.0:
+			_audio.closed_in = 0.0
+		return
 	var share := tube.closed(ball) if tube != null else 0.0
 	closed = move_toward(closed, share, delta / CLOSE_S)
 	_audio.closed_in = closed

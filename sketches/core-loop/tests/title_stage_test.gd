@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
+const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("title_stage_test")
@@ -196,7 +197,22 @@ func _ball_comes_home(game: Node, display: Node) -> void:
 	var still: Transform3D = display.camera.transform
 	display.advance(1.0)
 	_t.check("reduced motion holds a still view", display.camera.transform.is_equal_approx(still) and hero.position.is_equal_approx(rest))
+	for _tick in 6:
+		display.advance(0.05)
+	var rm_drivers := 0
+	for pilot_name in ["SableShell", "RivetShell", "KestShell"]:
+		var p_node: Node = display.stage.get_node(pilot_name).find_child("AnimatedPilot", true, false)
+		if p_node != null and PilotReactions.driver_of(p_node) != null:
+			rm_drivers += 1
+	_t.eq("reduced motion does not recreate PilotReactions drivers", rm_drivers, 0)
 	game.set_reduced_motion(false)
+	display.advance(0.05)
+	var live_drivers := 0
+	for pilot_name in ["SableShell", "RivetShell", "KestShell"]:
+		var p_node: Node = display.stage.get_node(pilot_name).find_child("AnimatedPilot", true, false)
+		if p_node != null and PilotReactions.driver_of(p_node) != null:
+			live_drivers += 1
+	_t.eq("resuming motion restores PilotReactions drivers", live_drivers, 3)
 	for hz in [60, 90, 120]:
 		display.intro_hold = true
 		_t.check("the cradle is empty while the card opens at %d Hz" % hz, display.deck_opening())

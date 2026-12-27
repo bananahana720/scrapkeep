@@ -74,6 +74,7 @@ func _initialize() -> void:
 	_t.eq("until it is", late.home.get_child_count(), 1)
 	_steps_checks()
 	_loose_checks()
+	_idle_and_settle_checks()
 	for stub in [early, late]:
 		stub.home.free()
 	quit(_t.verdict())
@@ -104,6 +105,52 @@ func _roll_by(things: TraceThings, x: float) -> int:
 		things.roll(0.02, _ground(x, z, 1.0), Vector3(0, 0, 24), _ground)
 	things.prop_kicked.disconnect(count)
 	return knocks.size()
+
+
+func _idle_and_settle_checks() -> void:
+	# 1. Idle frames skip overwriting static Node3D transforms.
+	var idle_thing: Node3D = _marks([{"id": "idle_left", "kind": "dent", "at": [0, 0], "yaw_deg": 0, "beside": "glove", "beside_at": [4, 10]}])[0]
+	var things := TraceThings.new()
+	things.stand([idle_thing])
+	things.roll(0.02, _ground(60.0, 60.0, 1.0), Vector3(0, 0, 18), _ground)
+	var sentinel := Transform3D(Basis.IDENTITY, Vector3(777.0, 0.0, 0.0))
+	idle_thing.transform = sentinel
+	for _i in 5:
+		things.roll(0.02, _ground(60.0, 60.0, 1.0), Vector3(0, 0, 18), _ground)
+	_t.check("trace things skip idle transform writes", idle_thing.transform.is_equal_approx(sentinel))
+
+	# 2. Final settle tick of a kicked flying prop writes the exact settled ground transform.
+	things.stand([idle_thing])
+	var home := idle_thing.transform
+	var kicked := []
+	var on_kick := func(_at: Vector3, _mode: String, _speed: float, _stuff: String): kicked.append(1)
+	things.prop_kicked.connect(on_kick)
+	things.roll(0.02, _ground(4.4, 10.0, 1.0), Vector3(0, 0, 24), _ground)
+	things.prop_kicked.disconnect(on_kick)
+	_t.eq("glove kicks when struck directly", kicked.size(), 1)
+	for _step in 200:
+		things.roll(0.02, _ground(80.0, 80.0, 1.0), Vector3(0, 0, 1), _ground)
+	var high_m := float(idle_thing.get_meta("high_m"))
+	var lie := minf(clampf(high_m * 0.4, 0.35, 1.0), high_m * 0.3)
+	var want_y := _ground(idle_thing.position.x, idle_thing.position.z, 0.0).y + lie
+	_t.check("kicked trace thing applies exact final settled angle on stop tick",
+		idle_thing.position.distance_to(home.origin) > 3.0 and absf(idle_thing.basis.y.y) < 0.001,
+		"basis.y.y=%.4f" % idle_thing.basis.y.y)
+	_t.near("kicked trace thing settles at exact ground lie height", idle_thing.position.y, want_y, 0.002)
+
+	# 3. A passing wake rocks the prop and restores exact home transform on its final settle tick.
+	things.stand([idle_thing])
+	var wake_kicks := []
+	var on_wake_kick := func(_at: Vector3, _mode: String, _speed: float, _stuff: String): wake_kicks.append(1)
+	things.prop_kicked.connect(on_wake_kick)
+	things.roll(0.02, _ground(6.2, 10.0, 1.0), Vector3(0, 0, 20), _ground)
+	things.prop_kicked.disconnect(on_wake_kick)
+	var tilted := not idle_thing.transform.is_equal_approx(home)
+	for _step in 40:
+		things.roll(0.02, _ground(80.0, 80.0, 1.0), Vector3(0, 0, 1), _ground)
+	_t.check("passing wake tilts trace thing without kicking and settles back to exact home",
+		wake_kicks.is_empty() and tilted and idle_thing.transform.is_equal_approx(home))
+	things.free()
 
 
 func _steps_checks() -> void:

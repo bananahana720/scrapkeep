@@ -585,10 +585,16 @@ func _step_liveliness(delta: float) -> void:
 			glance.observe(active and not antic_out and not rm, eye, delta)
 		var was_antic: bool = bool(rec.get("was_antic", false))
 		rec["was_antic"] = antic_out
+		if rm or not active:
+			if PilotReactions.driver_of(pilot) != null:
+				PilotReactions.reset_driver(pilot)
+			rec["morph_driver"] = null
+			continue
 		var drv = PilotReactions.driver_for(pilot, String(rec.get("class_id", "")))
+		rec["morph_driver"] = drv
 		if drv != null:
-			drv.set_reduced_motion(rm or not active)
-			if antic_out and not was_antic and active and not rm:
+			drv.set_reduced_motion(false)
+			if antic_out and not was_antic:
 				PilotReactions.drive_reaction(pilot, "big_cheer", String(rec.get("class_id", "")))
 			PilotReactions.step_driver(pilot, delta)
 

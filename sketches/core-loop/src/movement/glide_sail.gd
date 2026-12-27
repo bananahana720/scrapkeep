@@ -30,6 +30,8 @@ const MOUNT_R := "SailMountR"
 const ROOT_X := 1.00
 const ROOT_Y := 0.56
 const ROOT_Z := 0.08
+const REST_L := Transform3D(Basis.IDENTITY, Vector3(-ROOT_X, ROOT_Y, ROOT_Z))
+const REST_R := Transform3D(Basis.IDENTITY, Vector3(ROOT_X, ROOT_Y, ROOT_Z))
 
 # Wider swept back, NOT higher: upper edge stays below the play crosshair & hook mark.
 # On Sable's new arms each wing is ~2.4 m wide from the SailMount collar.
@@ -62,6 +64,9 @@ var _wing_r: Node3D
 var _mount_l: Node3D
 var _mount_r: Node3D
 var _using_mounts := false
+var _mounts_probed := false
+var _probed_pod: Node
+var _probed_pod_child: Node
 
 var _was_open := false
 var _open_t := 0.0
@@ -196,22 +201,43 @@ func update_sail(open: bool, speed: float, delta: float) -> void:
 	_cloth_mat_r.set_shader_parameter("slack_k", slack_r)
 
 
+func _invalidate_mounts() -> void:
+	_mounts_probed = false
+
+
 func _sync_mounts(force_lookup: bool) -> void:
 	var ball := get_parent()
 	if ball == null:
 		return
-	if force_lookup or not is_instance_valid(_mount_l) or not is_instance_valid(_mount_r):
+	if force_lookup:
+		_mounts_probed = false
+	var mounts_valid := is_instance_valid(_mount_l) and is_instance_valid(_mount_r)
+	if force_lookup or not _mounts_probed or not mounts_valid:
 		var pod: Node = ball.call("pod_mount") if ball.has_method("pod_mount") else null
-		_mount_l = pod.find_child(MOUNT_L, true, false) as Node3D if pod != null else null
-		_mount_r = pod.find_child(MOUNT_R, true, false) as Node3D if pod != null else null
-	if is_instance_valid(_mount_l) and is_instance_valid(_mount_r):
+		var pod_sig: Node = pod.get_child(0) if pod != null and pod.get_child_count() > 0 else null
+		var same_pod := _mounts_probed and (pod == null if _probed_pod == null else (is_instance_valid(_probed_pod) and pod == _probed_pod))
+		var same_child := pod_sig == null if _probed_pod_child == null else (is_instance_valid(_probed_pod_child) and pod_sig == _probed_pod_child)
+		if not (same_pod and same_child):
+			if _probed_pod != null and is_instance_valid(_probed_pod) and _probed_pod != pod and _probed_pod.child_order_changed.is_connected(_invalidate_mounts):
+				_probed_pod.child_order_changed.disconnect(_invalidate_mounts)
+			if pod != null and not pod.child_order_changed.is_connected(_invalidate_mounts):
+				pod.child_order_changed.connect(_invalidate_mounts)
+			_probed_pod = pod
+			_probed_pod_child = pod_sig
+			_mounts_probed = true
+			_mount_l = pod.find_child(MOUNT_L, true, false) as Node3D if pod != null else null
+			_mount_r = pod.find_child(MOUNT_R, true, false) as Node3D if pod != null else null
+			mounts_valid = is_instance_valid(_mount_l) and is_instance_valid(_mount_r)
+	if mounts_valid:
 		_using_mounts = true
 		_hinge_l.global_transform = _mount_l.global_transform
 		_hinge_r.global_transform = _mount_r.global_transform
 	else:
 		_using_mounts = false
-		_hinge_l.transform = Transform3D(Basis.IDENTITY, Vector3(-ROOT_X, ROOT_Y, ROOT_Z))
-		_hinge_r.transform = Transform3D(Basis.IDENTITY, Vector3(ROOT_X, ROOT_Y, ROOT_Z))
+		if _hinge_l.transform != REST_L:
+			_hinge_l.transform = REST_L
+		if _hinge_r.transform != REST_R:
+			_hinge_r.transform = REST_R
 
 
 static func _ease_out_back(t: float) -> float:

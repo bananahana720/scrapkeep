@@ -33,6 +33,15 @@ class FakeAudio:
 		heard.append(sound)
 
 
+class CountingTube:
+	extends WaterTube
+	var away_calls := 0
+
+	func away(point: Vector3) -> float:
+		away_calls += 1
+		return super.away(point)
+
+
 var t := T.new("tube_sound_test")
 var audio := FakeAudio.new()
 var sound: TubeSound
@@ -102,11 +111,66 @@ func _run() -> void:
 	t.check("the music is open again within half a second", dsp.lpf_hz > 20000.0, str(dsp.lpf_hz))
 	_go(tube.course.total + 200.0, tube.course.total + 200.0, 0.0, 3.0)
 	t.eq("and the effects bus is as it was again", AudioServer.get_bus_effect_count(bus), effects)
+	_multi_and_idle_checks(stage, effects)
 	_go(60.0, 60.0, 0.0)
 	sound.free()
 	t.eq("a stage that ends inside leaves the bus clean", AudioServer.get_bus_effect_count(bus), effects)
 	tube.free()
 	quit(t.verdict())
+
+
+func _multi_and_idle_checks(stage: Node3D, effects: int) -> void:
+	# Hiding the active tube mid-ride still fades closed_in down and preserves reverb tail before idling.
+	_go(60.0, 60.0, 0.0)
+	stage.hide()
+	sound.step(STEP_S, [tube], Vector3(0.0, 0.0, 60.0), 0.0)
+	t.check("hiding a tube mid-ride fades closed_in smoothly rather than freezing",
+		audio.closed_in > 0.5 and audio.closed_in < 1.0, str(audio.closed_in))
+	for _i in 24:
+		sound.step(STEP_S, [tube], Vector3(0.0, 0.0, 60.0), 0.0)
+	t.eq("hidden tube fade-out reaches zero closed_in", audio.closed_in, 0.0)
+	t.check("water stops after hidden fade-out while reverb tail lingers",
+		not sound.get_node("Water").playing and AudioServer.get_bus_effect_count(bus) == effects + 1)
+	for _i in 140:
+		sound.step(STEP_S, [tube], Vector3(0.0, 0.0, 60.0), 0.0)
+	t.eq("reverb tail drops cleanly after hidden fade-out", AudioServer.get_bus_effect_count(bus), effects)
+	audio.closed_in = 0.5
+	sound.step(STEP_S, [tube], Vector3(0.0, 0.0, 60.0), 0.0)
+	t.eq("idle fast path still zeroes stale audio.closed_in", audio.closed_in, 0.0)
+	stage.show()
+
+	# Nearest-tube selection, tie-breaking, and at-most-one away(ball) call per visible tube.
+	var multi_stage := Node3D.new()
+	root.add_child(multi_stage)
+	var ctubes: Array = []
+	for i in 4:
+		var row := ROW.duplicate(true)
+		row["id"] = "ctube_%d" % i
+		row["from"] = [i * 100.0, 0, 0]
+		var ct := CountingTube.new()
+		multi_stage.add_child(ct)
+		ct.plan(row, func(x: float, z: float, _y: float) -> Vector3: return Vector3(x, 0.0, z))
+		ctubes.append(ct)
+
+	sound.step(STEP_S, [ctubes[0]], Vector3(0.0, 0.0, -50.0), 0.0)
+	t.eq("single visible tube skips away(ball)", ctubes[0].away_calls, 0)
+
+	sound.step(STEP_S, ctubes, Vector3(200.0, 0.0, -50.0), 0.0)
+	var total_calls := 0
+	for ct: CountingTube in ctubes:
+		total_calls += ct.away_calls
+	var end0 := sound.get_node("End0") as AudioStreamPlayer3D
+	t.eq("multi-tube step evaluates away(ball) once per tube", total_calls, ctubes.size())
+	t.check("multi-tube step picks strictly nearest tube",
+		end0.global_position.is_equal_approx((ctubes[2] as WaterTube).course.frame(-(ctubes[2] as WaterTube).course.mouth_m).origin))
+
+	for ct: CountingTube in ctubes:
+		ct.away_calls = 0
+	sound.step(STEP_S, [ctubes[0], ctubes[1]], Vector3(50.0, 0.0, -50.0), 0.0)
+	t.eq("equidistant tie evaluates away(ball) once per tube", ctubes[0].away_calls + ctubes[1].away_calls, 2)
+	t.check("equidistant tie keeps the first tube",
+		end0.global_position.is_equal_approx((ctubes[0] as WaterTube).course.frame(-(ctubes[0] as WaterTube).course.mouth_m).origin))
+	multi_stage.free()
 
 
 func _go(from: float, to: float, speed: float, seconds := 0.6) -> void:

@@ -11,12 +11,26 @@ signal prop_kicked(at: Vector3, mode: String, speed: float, stuff: String)
 var _ctx
 var _kicks := PropKicks.new()
 var _things: Array[Node3D] = []
+var _seen_wakes := 0
+var _wake_left := 0.0
+var _ground: Callable
+var _height_cb: Callable
+
+
+func _init() -> void:
+	_height_cb = _ground_y
 
 
 func setup(ctx) -> void:
 	name = "TraceThings"
 	_ctx = ctx
-	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): _kicks.clear())
+	ctx.events.stage_entered.connect(_on_stage_entered)
+
+
+func _on_stage_entered(_stage: int, _retry: bool) -> void:
+	_kicks.clear()
+	_seen_wakes = 0
+	_wake_left = 0.0
 
 
 func _process(delta: float) -> void:
@@ -35,6 +49,8 @@ func _process(delta: float) -> void:
 # Puts every thing back where it stood at first.
 func stand(things: Array) -> void:
 	_things.assign(things)
+	_seen_wakes = 0
+	_wake_left = 0.0
 	# PropKicks moves places in a batch. This one is never drawn: the things take their places from it.
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = MultiMesh.new()
@@ -49,9 +65,25 @@ func stand(things: Array) -> void:
 	batch.free()
 
 
+func _ground_y(x: float, z: float) -> float:
+	return (_ground.call(x, z, 0.0) as Vector3).y
+
+
 func roll(delta: float, ball_at: Vector3, velocity: Vector3, ground: Callable) -> void:
-	var height := func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
-	for kick: Dictionary in _kicks.step(delta, ball_at, velocity, Tuning.RADIUS, height):
+	var was_moving := _kicks.live_count() > 0 or _wake_left > 0.0
+	_ground = ground
+	var kicked := _kicks.step(delta, ball_at, velocity, Tuning.RADIUS, _height_cb)
+	_ground = Callable()
+	for kick: Dictionary in kicked:
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
-	for k in _things.size():
-		_things[k].transform = _kicks.current_of(k)
+	var woke := _kicks.wakes != _seen_wakes
+	if woke:
+		_seen_wakes = _kicks.wakes
+		_wake_left = PropKicks.WAKE_S + 0.05
+	elif _wake_left > 0.0:
+		_wake_left = maxf(_wake_left - maxf(delta, 0.0), 0.0)
+	if was_moving or woke or not kicked.is_empty() or _kicks.live_count() > 0:
+		for k in _things.size():
+			var xf := _kicks.current_of(k)
+			if _things[k].transform != xf:
+				_things[k].transform = xf

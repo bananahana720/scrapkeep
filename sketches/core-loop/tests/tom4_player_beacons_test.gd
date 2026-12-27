@@ -25,6 +25,7 @@ func _process(_delta: float) -> bool:
 		return false
 	_ran = true
 	_check_player_augments()
+	_check_glide_sail_mount_probe()
 	_check_beacon_craft()
 	_check_victory_lap_craft()
 	_check_stations_and_marks_craft()
@@ -108,6 +109,119 @@ func _check_player_augments() -> void:
 		_is_raw_primitive(raw_fin) and not _is_raw_primitive(cloth_r.mesh),
 		"raw=%s crafted=%s" % [raw_fin.get_class(), cloth_r.mesh.get_class()])
 	sail.free()
+
+
+class StubSailBall:
+	extends Node3D
+	var _pod: Node3D
+
+	func _init() -> void:
+		_pod = Node3D.new()
+		_pod.name = "PodMount"
+		add_child(_pod)
+
+	func pod_mount() -> Node3D:
+		return _pod
+
+
+func _make_mounted_shell(left_pos: Vector3, right_pos: Vector3) -> Node3D:
+	var shell := Node3D.new()
+	var ml := Node3D.new()
+	ml.name = GlideSail.MOUNT_L
+	ml.position = left_pos
+	var mr := Node3D.new()
+	mr.name = GlideSail.MOUNT_R
+	mr.position = right_pos
+	shell.add_child(ml)
+	shell.add_child(mr)
+	return shell
+
+
+func _check_glide_sail_mount_probe() -> void:
+	var ball := StubSailBall.new()
+	root.add_child(ball)
+	var pod := ball.pod_mount()
+	var shell_a := Node3D.new()
+	shell_a.name = "MountlessShell"
+	pod.add_child(shell_a)
+	for i in 19:
+		var part := Node3D.new()
+		part.name = "Part_%d" % i
+		pod.add_child(part)
+	var sail := GlideSail.new()
+	ball.add_child(sail)
+	var hinge_l := sail.get_node("SailMountRootL") as Node3D
+	var hinge_r := sail.get_node("SailMountRootR") as Node3D
+
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("mountless pod falls back to default sail hinges",
+		hinge_l.transform.is_equal_approx(GlideSail.REST_L) and hinge_r.transform.is_equal_approx(GlideSail.REST_R))
+
+	# Adding mounts deeper inside an unchanged child mid-glide proves find_child is skipped while cached.
+	var late_l := Node3D.new()
+	late_l.name = GlideSail.MOUNT_L
+	late_l.position = Vector3(-2.5, 1.5, 0.0)
+	var late_r := Node3D.new()
+	late_r.name = GlideSail.MOUNT_R
+	late_r.position = Vector3(2.5, 1.5, 0.0)
+	shell_a.add_child(late_l)
+	shell_a.add_child(late_r)
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("glide sail skips redundant find_child on unchanged mountless pod",
+		hinge_l.transform.is_equal_approx(GlideSail.REST_L) and hinge_r.transform.is_equal_approx(GlideSail.REST_R))
+
+	# Re-opening glide forces a fresh lookup and picks up the new mounts.
+	sail.update_sail(false, 0.0, 0.016)
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("glide reopen re-probes and snaps to mounts",
+		hinge_l.global_position.is_equal_approx(Vector3(-2.5, 1.5, 0.0))
+		and hinge_r.global_position.is_equal_approx(Vector3(2.5, 1.5, 0.0)))
+
+	# Mid-glide swap of a non-zero child (e.g., HeroAssets swapping shell pod after PairSeat) re-probes immediately.
+	for child in pod.get_children():
+		pod.remove_child(child)
+		child.free()
+	var seat := Node3D.new()
+	seat.name = "PairSeatStub"
+	var plain := Node3D.new()
+	plain.name = "PlainPod"
+	pod.add_child(seat)
+	pod.add_child(plain)
+	sail.update_sail(false, 0.0, 0.016)
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("plain shell behind persistent child 0 uses fallback hinges",
+		hinge_l.transform.is_equal_approx(GlideSail.REST_L))
+
+	pod.remove_child(plain)
+	plain.free()
+	var shell_b := _make_mounted_shell(Vector3(-3.0, 2.0, 0.0), Vector3(3.0, 2.0, 0.0))
+	pod.add_child(shell_b)
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("swapping PodMount child mid-glide re-probes immediately",
+		hinge_l.global_position.is_equal_approx(Vector3(-3.0, 2.0, 0.0))
+		and hinge_r.global_position.is_equal_approx(Vector3(3.0, 2.0, 0.0)))
+
+	# Removing mounted shell (even before queue_free completes) immediately returns to fallback hinges.
+	pod.remove_child(shell_b)
+	var shell_c := Node3D.new()
+	pod.add_child(shell_c)
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("swapping back to mountless shell mid-glide clears stale mounts before free",
+		hinge_l.transform.is_equal_approx(GlideSail.REST_L) and hinge_r.transform.is_equal_approx(GlideSail.REST_R))
+	shell_b.free()
+
+	# Swapping child 0 directly also re-probes immediately.
+	pod.remove_child(seat)
+	seat.free()
+	var shell_d := _make_mounted_shell(Vector3(-4.0, 1.0, 0.0), Vector3(4.0, 1.0, 0.0))
+	pod.add_child(shell_d)
+	pod.move_child(shell_d, 0)
+	sail.update_sail(true, 14.0, 0.016)
+	_t.check("swapping PodMount child 0 mid-glide re-probes immediately",
+		hinge_l.global_position.is_equal_approx(Vector3(-4.0, 1.0, 0.0))
+		and hinge_r.global_position.is_equal_approx(Vector3(4.0, 1.0, 0.0)))
+
+	ball.free()
 
 
 # The pole stands on a wall at y 0. The lens may be in front of that wall, or behind it while the wall is cut away.
