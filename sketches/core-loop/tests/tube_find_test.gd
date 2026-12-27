@@ -5,12 +5,15 @@ extends SceneTree
 # - a ball that only rolls through never has what lies in it in its picture, and never takes it,
 #   even while its lens passes through the tray
 # - a ball that holds W and A from the mouth on carves up the wall. Without ever aiming half of
-#   them reach it, all who do have seen it before, and nobody takes it twice
+#   them reach it, all who do have seen it before, and nobody takes it twice. Which ones do turns on
+#   centimetres of ground, so 114 balls are asked: 19 lanes at six speeds. Ten were too few: the
+#   ground before the tube was cut anew and one of the ten missed, while 66 of the 114 got there on both
 # - it slows nobody, and it is back for the next visit
 # - the park pays one rare part for it
 # Plants: without its rims the thing in the tray is in the picture of a ball that only rolls through, and
 # drawn for a lens inside the tray it is in the picture of one too. Without
 # the tube's help in steering, holding W and A takes a fast ball nowhere near it.
+# PLANT --plant-first-place -> [half the balls that only hold two keys reach it]: hung 30 m down the tube, where it first was
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -29,6 +32,12 @@ const CLIMB := Vector2(-30.0, 80.0)
 const SEEN_S := 0.15
 const IN_VIEW_M := 45.0
 const GEM_HALF := 0.35
+const LANES := 19
+const CLIMB_SPEEDS := [20.0, 24.0, 28.0, 32.0, 36.0, 40.0]
+const FIRST_PLACE := 30.0
+# A climb never gets slower than this, and a ball that comes in slow keeps this share of its speed.
+const ROLLS_ON := 20.0
+const KEEPS := 0.8
 
 
 class Rider extends Node:
@@ -119,12 +128,17 @@ func _run() -> void:
 	t.check("and never takes it", rolls.all(func(r): return r.takes == 0), str(rolls.map(_line)))
 	t.check("plant: with no rims it would be in the picture", rolls.any(func(r): return r.bare_s > SEEN_S), str(rolls.map(_line)))
 	t.check("plant: drawn for a lens in the tray it would be in the picture", rolls.any(func(r): return r.drawn_s > 0.0), str(rolls.map(_line)))
-	var climbs := await _ride(tube, [[-9.0, 28.0], [-3.0, 28.0], [0.0, 28.0], [3.0, 28.0], [9.0, 28.0], [-9.0, 36.0], [-3.0, 36.0], [0.0, 36.0], [3.0, 36.0], [9.0, 36.0]], true)
+	var climbs := []
+	var slowed := []
+	for speed: float in CLIMB_SPEEDS:
+		var rides := await _ride(tube, range(LANES).map(func(k): return [k - 9.0, speed]), true)
+		climbs.append_array(rides)
+		slowed.append_array(rides.filter(func(r): return r.slowest <= minf(ROLLS_ON, speed * KEEPS)))
 	var took := climbs.filter(func(r): return r.takes > 0)
-	t.check("half the balls that only hold two keys reach it", took.size() * 2 >= climbs.size(), str(climbs.map(_line)))
+	t.check("half the balls that only hold two keys reach it", took.size() * 2 >= climbs.size(), "%d of %d" % [took.size(), climbs.size()])
 	t.check("they see it first", took.all(func(r): return r.seen_first and r.seen_s >= SEEN_S), str(climbs.map(_line)))
 	t.check("and take it once", climbs.all(func(r): return r.takes <= 1), str(climbs.map(_line)))
-	t.check("and rolls on", climbs.all(func(r): return r.slowest > 20.0), str(climbs.map(_line)))
+	t.check("and rolls on", slowed.is_empty(), str(slowed.map(_line)))
 	var alone := await _ride(tube, [[-3.0, 28.0], [3.0, 28.0], [0.0, 36.0]], true, false)
 	t.check("plant: with no help in steering nobody gets there", alone.all(func(r): return r.takes == 0), str(alone.map(_line)))
 	var find: TubeFind = tube.get_node("Find")
@@ -179,7 +193,7 @@ func _ride(tube: WaterTube, starts: Array, climbs: bool, helped := true) -> Arra
 		r.find = TubeFind.new()
 		world.add_child(r.find)
 		var row: Dictionary = tube.spec["find"]
-		r.find.build(row, tube.course.seat(float(row["at"]), float(row["share"])), null)
+		r.find.build(row, tube.course.seat(FIRST_PLACE if T.plant_active("--plant-first-place") else float(row["at"]), float(row["share"])), null)
 		world.add_child(r)
 		riders.append(r)
 	for k in int(9.0 * Engine.physics_ticks_per_second):
