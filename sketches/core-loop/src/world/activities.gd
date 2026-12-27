@@ -121,6 +121,7 @@ const RULES := {
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
 			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
+		"comes_m": 6.0,
 	},
 	"ambush_altar": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "lobber"], "finishes": "pack_dead",
@@ -163,6 +164,7 @@ const RULES := {
 	},
 }
 
+# A part is taken this close to it. A rule with "comes_m" sends its part to a ball that is as near as that.
 const PICKUP_REACH := 1.7
 const PICKUP_HEIGHT := 3.0
 const RING_RISE_M := 10.0
@@ -3893,13 +3895,15 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	var at: Vector3 = s.pickup.global_position
 	# Over a tall wreck the reach goes down to the ground the ball rolls on.
 	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
-	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
+	var comes := s.rule.has("comes_m")
+	var reach: float = s.rule.get("comes_m", PICKUP_REACH)
+	var now := _planar(ball, at) <= reach and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	var passed := _rolled_past_part(s, s.pickup_ball, ball)
 	s.pickup_ball = ball
-	if passed or (now and not s.inside_pickup):
+	if passed or (now and (comes or not s.inside_pickup)):
 		s.pickup_taken = true
 		var parts: Array = s.pickup_parts if s.rule.has("bundle") or not s.pickup_parts.is_empty() else [s.pickup_part]
-		if _open_through(s) and not parts.is_empty():
+		if (comes or _open_through(s)) and not parts.is_empty():
 			PartFlight.new().fly(s, _paid(s, parts[0]), at, ctx)
 			ctx.events.part_on_its_way_s = PartFlight.FLY_S
 		s.pickup.queue_free()
