@@ -2513,6 +2513,16 @@ var _hud_last_pframe := -1
 var _hud_fast_accum := 0.0
 
 
+# In every picture: the red wedge runs up to the ball as the blow lands, and a held one jumps.
+func _step_danger(playing: bool) -> void:
+	danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
+	if playing:
+		danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
+	else:
+		danger_mark.aim(null, Vector3.ZERO, {})
+	danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
+
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
@@ -2539,6 +2549,7 @@ func _process(delta: float) -> void:
 	_step_ride()
 	if playing:
 		_step_bar(delta)
+	_step_danger(playing)
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
 	var step_dt := delta
@@ -2609,13 +2620,6 @@ func _process(delta: float) -> void:
 	way_picture.visible = playing
 	if playing:
 		_step_way_picture(delta)
-	if hud_mid or not playing:
-		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
-		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
-		else:
-			danger_mark.aim(null, Vector3.ZERO, {})
-		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
