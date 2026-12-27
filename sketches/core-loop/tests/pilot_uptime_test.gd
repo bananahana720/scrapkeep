@@ -9,9 +9,8 @@ const T := preload("res://tests/support/t.gd")
 # at expiry. The band comes from comps/roboquest/movement-and-feel.md: a Roboquest buff
 # sits at 25% to 75% uptime (stealth about 27%, overdrive 43% to 75%).
 #
-# Reports now. The band is printed for every row and asserted only once PC-PACK flips
-# GATE_BAND; until then the test asserts the structure (rows exist, numbers finite, the
-# start rule measured, every buff row in ability_state.gd tabled) and fails loud on that.
+# The band is printed and asserted for every row, beside the structure (rows exist, numbers
+# finite, the start rule measured, every buff row in ability_state.gd tabled).
 
 const BAND_LOW := 0.25
 const BAND_HIGH := 0.75
