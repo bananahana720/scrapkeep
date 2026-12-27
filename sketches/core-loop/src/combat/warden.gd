@@ -29,7 +29,6 @@ const DEFAULT_REACH := 30.0
 const PULSE_CYCLE := 6.0
 const PULSE_TELEGRAPH := 2.0
 const PULSE_LIFT := 10.0
-const PULSE_DAMAGE := 10.0
 const REST_FLOOR := 1.0
 const CORE_RADIUS := 6.0
 const LIFT_REACH_UP := 8.0

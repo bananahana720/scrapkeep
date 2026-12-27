@@ -70,6 +70,8 @@ test("a job that imports for itself, or needs no import, is left alone", () => {
       ["bash", script],
       ["node", "scripts/sketch-smoke.mjs", "--test", "a"],
       ["npm", "run", "sketch:load", "--", "--all"],
+      ["npm", "run", "sketch:ready"],
+      ["node", "scripts/ready.mjs", "--full"],
       ["node", "scripts/import-stamp.mjs", "import"],
     ]) {
       assert.ok(looksAfterItself(command), command.join(" "));

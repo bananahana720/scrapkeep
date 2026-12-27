@@ -9,6 +9,7 @@ extends SceneTree
 # unclipped machine within 9 m, once per cast and never again from the jumped machine. Each rule
 # carries a planted control.
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -291,8 +292,14 @@ func _check_ink_expiry() -> void:
 	var a: Node3D = row[0]
 	_equip(AbilityState.SMASH, "stamp_ink")
 	_stamp()
-	_combat._clock += 2.9
-	_combat.tally.step_ink()
+	var dark := {false: 0, true: 0}
+	for tenth in 29:
+		_combat._clock += 0.1
+		for guarded in [true, false]:
+			FlashGuard.on = guarded
+			_combat.tally.step_ink()
+			dark[guarded] += int(not _combat.tally.ink_marks()[a.get_instance_id()]["mark"].visible)
+	_t.check("a book about to lapse blinks, and stands still for a player who turned flashes down", dark[false] > 0 and dark[true] == 0, str(dark))
 	_t.check("at 2.9 s the book still stands", _combat.tally.ink_marks().has(a.get_instance_id()) and _ticks_on(a) == 1, str(_combat.tally.ink_marks().keys()))
 	_combat._clock += 0.2
 	_combat.tally.step_ink()

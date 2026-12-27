@@ -258,15 +258,18 @@ func show_prompt(targeted: bool) -> void:
 				detail = gear.action
 				_prompt_anchor.global_position = at + Vector3.UP * (_display.scale.y * 1.33 + 0.52)
 	if targeted:
-		var consent := String(Interactables.row(family).get("consent", "press"))
-		var use_detail := detail
-		if consent == "hold":
-			use_detail = "Hold" if use_detail == "" else "Hold · " + use_detail
-		prompt.set_interact(icon, words(), Glyphs.of("interact"), -1.0, use_detail)
+		prompt.set_interact(icon, words(), Glyphs.of("interact"), -1.0, detail)
+		show_hold()
 	elif ctx != null and ctx.player != null and _show_refusal(ctx.player.ball_position()):
 		prompt.set_interact(icon, refusal_label(), "", -1.0, title)
 	else:
 		prompt.set_interact(icon, title, "", gauge() if not ready_now() else -1.0, detail)
+
+
+# A key that has to be held says so, and shows how far it has been held.
+func show_hold() -> void:
+	var asks: bool = String(Interactables.row(family)["consent"]) == "hold"
+	prompt.set_hold(-1.0 if not asks else system.hold_of(self) if system != null else 0.0)
 
 
 func _show_refusal(ball: Vector3) -> bool:

@@ -1334,6 +1334,12 @@ func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
 
 
+# Nobody has a hand in what the ball does now: it flies over to the next park, or the water lifts it there. After a
+# prize is taken the player still rolls and fights in this one.
+func leaving() -> bool:
+	return state == LAUNCH and _launched or ride_carrying()
+
+
 # Where that water leaves the park. INF when no such ride is set up.
 func ride_out() -> Vector3:
 	return _exit_ride.way_out() if riding_exit() else Vector3.INF

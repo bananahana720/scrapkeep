@@ -3,7 +3,6 @@ extends RefCounted
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-const GLB_FLY_NODES := ["Part_1", "Part_2", "Part_3", "Part_4", "Part_5"]
 const LAMP_LIT_COLOR := Color("f5bd5c")
 const LAMP_DARK_COLOR := Color("2e2a24")
 

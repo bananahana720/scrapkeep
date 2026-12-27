@@ -531,22 +531,8 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		bare.add_child(roof.sides))
 	# Into the tree last: a body that stands in it is built anew for every shape it is given.
 	steps.append(func() -> void: owner.add_child(bare))
-	roof["steps"] = RoofSteps.run(owner, steps, bare)
+	RoofSteps.run(owner, steps, bare)
 	return roof
-
-
-## Does one piece of a roof that is not finished yet, and says whether more are left. From the first call on, the
-## caller sets the pace; the roof still finishes by itself the moment its stage is shown.
-static func roof_step(roof: Dictionary) -> bool:
-	var steps: Variant = roof.get("steps")
-	return is_instance_valid(steps) and steps.one()
-
-
-## The whole roof now, for whoever needs it solid and drawn at once.
-static func roof_finish(roof: Dictionary) -> void:
-	var steps: Variant = roof.get("steps")
-	if is_instance_valid(steps):
-		steps.finish()
 
 
 # What is left of a roof for a stage that is not shown yet: a little each frame, and all of it the moment it is shown.
@@ -557,7 +543,7 @@ class RoofSteps extends Node3D:
 
 	var body: Node
 
-	static func run(owner: Node, work: Array[Callable], roof_body: Node) -> RoofSteps:
+	static func run(owner: Node, work: Array[Callable], roof_body: Node) -> void:
 		var node := RoofSteps.new()
 		node.body = roof_body
 		node.name = "RoofSteps"
@@ -567,16 +553,6 @@ class RoofSteps extends Node3D:
 		owner.add_child(node)
 		if seen:
 			node.finish()
-		return node
-
-	func one() -> bool:
-		set_process(false)
-		if next < steps.size():
-			_step()
-		if next < steps.size():
-			return true
-		_done()
-		return false
 
 	func _notification(what: int) -> void:
 		# A stage let go before its roof was done: the body never reached the tree, so nothing else frees it.

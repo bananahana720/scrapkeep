@@ -1243,7 +1243,6 @@ func _step_furnace(delta: float) -> void:
 				_next_attack = clock + _paced(slag_warn + Rules.SLAG_LIVE + gap)
 
 
-
 func _step_crates(delta: float) -> void:
 	for at in works.toss.step(delta):
 		_crate_down(at)
@@ -2922,12 +2921,6 @@ func ground_height_at(point: Vector3) -> float:
 	if ctx.terrain != null and ctx.terrain.has_method("height"):
 		return ctx.terrain.height(point.x, point.z)
 	return point.y
-
-
-func flat_ground_height(centre: Vector3, reach: float) -> float:
-	if is_instance_valid(arena) and arena.radius_of(centre) + reach <= Arena.FLOOR_R:
-		return arena.global_position.y
-	return INF
 
 
 func tint_for(target, suggested: String) -> String:

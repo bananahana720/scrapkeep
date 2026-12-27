@@ -142,7 +142,7 @@ func _fit_marks(tree: UpgradeTree, by_slot: Dictionary, arriving: Texture2D) -> 
 
 
 static func ultimate_of(game) -> Dictionary:
-	var empty := {"id": "", "icon": "", "key": Glyphs.of("ultimate"), "fill": 0.0, "state": "charging"}
+	var empty := {"id": "", "icon": "", "key": Glyphs.of("ultimate"), "fill": 0.0, "state": "charging", "works": false, "left": 0.0}
 	var player = game.get("player") if game != null else null
 	var abilities = player.get("abilities") if player != null else null
 	if abilities == null or not abilities.has_method("ultimate"):
@@ -152,6 +152,9 @@ static func ultimate_of(game) -> Dictionary:
 	out.merge(record, true)
 	out["fill"] = clampf(float(out.get("fill", 0.0)), 0.0, 1.0)
 	out["key"] = Glyphs.of("ultimate")
+	var combat = game.get("combat")
+	var piece = combat.get("ultimate") if combat != null else null
+	out["left"] = 1.0 - piece.progress() if piece != null and out["state"] == "active" else 0.0
 	return out
 
 
@@ -161,6 +164,11 @@ static func ultimate_slot(game) -> Dictionary:
 	var state := {"ready": "ready", "active": "active"}.get(ult["state"], "cooling") as String
 	var out := slot("ultimate", ult["icon"], ult["key"], 1.0 - float(ult["fill"]), 1 if state == "ready" else 0, 1, state)
 	out.merge({"slot": "ultimate", "group": "chip", "refill": "time", "shape": "star"})
+	if state == "active":
+		out["runs"] = float(ult["left"])
+	# Charged, but a press would do nothing now: no key.
+	if state == "ready" and not ult["works"]:
+		out["key"] = ""
 	return out
 
 

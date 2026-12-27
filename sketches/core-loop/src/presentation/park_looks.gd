@@ -17,6 +17,11 @@ var _looked := 0
 var _line := WorkerLine.new()
 
 
+# Changes with everything that gets done.
+func how_far() -> int:
+	return _looked * REST + _step
+
+
 # Ask once a picture. `first_draws` is the node of that name, `rooms` says that a room with a light of its own stands.
 func enough(first_draws: Node, rooms: bool) -> bool:
 	match _step:

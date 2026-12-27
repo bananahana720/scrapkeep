@@ -1933,8 +1933,17 @@ func punch_of(kind: String, force: float) -> float:
 			scale = _knob("winch_punch")
 		if kind == "ram" and ctx != null and ctx.tuning != null:
 			scale *= ctx.tuning.mod("ram_force")
-		return (row[0] + force * row[1]) * heft() * scale
+		return (row[0] + _part_punch() + force * row[1]) * heft() * scale
 	return force
+
+
+# The "+N punch" on the parts the player holds. It goes in before the ball's weight, so it counts as much in the last
+# park as in the first. Punch Rivet panels stay out: `panel_punch` adds them to the blow itself.
+func _part_punch() -> float:
+	var build = ctx.build if ctx != null else null
+	if build == null or not build.has_method("punch_bonus") or not build.has_method("panel_punch"):
+		return 0.0
+	return float(build.punch_bonus()) - float(build.panel_punch())
 
 
 func panel_punch(kind: String, cls: String) -> float:
@@ -2381,6 +2390,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				var eb := e as EnemyBase
 				eb.set_lod_horde_context(0, false)
 				eb.set_lod_tier(EnemyBase.LodTier.NEAR)
+				eb.set_afar(false)
 				eb.set_lod_separation(Vector3.ZERO)
 		return
 	_lod_last_count = enemies.size()
@@ -2933,7 +2943,7 @@ func _on_slam_crack(at: Vector3, strength: float, _flatness: float) -> void:
 	var from := _ground_under(at)
 	var length := float(row.get("length", 8.0))
 	_lay_strip("slam_crack", from, from + heading * length, float(row.get("width", 2.5)),
-		float(row.get("mult", 0.5)) * punch_of("slam", Augments.SLAM_KNOCK * strength), float(row.get("life", 0.5)),
+		float(row.get("mult", 0.5)) * strength * punch_of("slam", Augments.SLAM_KNOCK), float(row.get("life", 0.5)),
 		float(row.get("knock", 8.0)))
 	for along in row.get("props", [2.0, 4.5, 7.0]):
 		ctx.break_props(from + heading * minf(float(along), length), float(row.get("prop_radius", 2.5)), "faultline_cap")

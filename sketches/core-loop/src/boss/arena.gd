@@ -314,14 +314,6 @@ func quench(vent: int, now: float) -> bool:
 	return true
 
 
-func is_quenched(point: Vector3, now: float) -> bool:
-	var a := angle_of(point)
-	for i in VENT_ANGLES.size():
-		if now < _quenched_until[i] and absf(angle_difference(a, deg_to_rad(VENT_ANGLES[i]))) <= VENT_SPAN:
-			return true
-	return false
-
-
 func step(now: float) -> void:
 	for i in VENT_ANGLES.size():
 		if _crusts.has(i) and now >= _quenched_until[i]:
