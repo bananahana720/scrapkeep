@@ -812,6 +812,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 		"wave_holds":
 			var holder := _make_extra_holder("holds")
 			holder.add_child(Holds.warm_view())
+			holder.add_child(Holds.warm_bracket())
 			_uncull(holder)
 			return holder
 		"wave_mats":
@@ -1220,6 +1221,7 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.25, 0.25, 0.25)
 	holder.add_child(Holds.warm_view())
+	holder.add_child(Holds.warm_bracket())
 	var count := 1
 	for entry in _collect_wave_materials():
 		var mat: Material = entry["mat"]
