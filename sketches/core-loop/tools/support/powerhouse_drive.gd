@@ -48,6 +48,14 @@ static func boot(tree: SceneTree) -> Node:
 	return game
 
 
+## From here on the ball passes machines. One that happens to stand in the lane and survives the ram takes the ball from
+## 24 m/s to 6, and each ram comes out a little different from run to run, which says nothing about the powerhouse.
+static func let_ball_pass_machines(tree: SceneTree) -> void:
+	tree.physics_frame.connect(func() -> void:
+		for machine: CollisionObject3D in tree.get_nodes_in_group("enemy"):
+			machine.collision_layer = 0)
+
+
 ## A line is {from: Vector2, speed, via: [[x, z, {key: true}], ...], seconds}. Keys are "boost",
 ## "jump", "slam" (pressed once, coming within reach of the point), "brake" and "coast" (held while
 ## heading there) and "follow", which looks where the ball is going instead of at the point, as a
