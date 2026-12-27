@@ -77,7 +77,7 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 		if held.z > PRESSES:
 			# Up the ground beside the water, or over it.
 			if absf(rel.x) > wide or rel.y > Count.RISE:
-				if velocity.z > COMES_UP:
+				if velocity.z > maxf(COMES_UP, absf(velocity.x)):
 					_wide += dt
 			elif not Count.skims(Vector2(velocity.x, velocity.z).length()):
 				_slow += dt

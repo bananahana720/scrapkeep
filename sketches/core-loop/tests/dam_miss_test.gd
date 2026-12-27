@@ -238,6 +238,7 @@ func _beside_it() -> void:
 		["over the water", Vector3(0.0, 14.0, 0.0), Vector3.BACK * 24.0, Vector3.BACK, "off"],
 		["the same with no key held", Vector3(24.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.ZERO, ""],
 		["across in front of it", Vector3(24.0, 1.0, 0.0), Vector3(-20.0, 0.0, 1.0), Vector3.BACK, ""],
+		["past it at an angle", Vector3(24.0, 1.0, 0.0), Vector3(-14.0, 0.0, 9.0), Vector3.BACK, ""],
 		["far out at the side", Vector3(40.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.BACK, ""],
 	]:
 		var miss := Miss.new()
