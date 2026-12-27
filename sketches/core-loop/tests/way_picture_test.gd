@@ -149,6 +149,12 @@ func _places() -> void:
 	_t.check("clear of the ball", not first.intersects(_ball()), str(first))
 	_t.check("and of the machine", not first.has_point(_cam.unproject_position(_warden.global_position)), str(first))
 
+	var plain := Node3D.new()
+	root.add_child(plain)
+	plain.global_position = _warden.global_position
+	_t.eq("a machine without a point of its own to strike has its place too", WayPicture.machine_box(plain, _cam), WayPicture.machine_box(_warden, _cam))
+	plain.free()
+
 	_begin()
 	_taken.append(first)
 	_until(true, 0.05)
