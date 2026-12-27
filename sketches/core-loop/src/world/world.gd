@@ -2186,6 +2186,8 @@ func _count_attackers() -> int:
 			and not activities.keeps(enemy)).size()
 
 
+# Crews at their posts, guards and rogues do not come to the ball. They take a place in the crowd only once it is with them,
+# or the six places of the first minute are full of machines the player never meets.
 func director_held(dismiss_left := false) -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
@@ -2211,7 +2213,7 @@ func director_held(dismiss_left := false) -> int:
 		var named := String(kind) if kind != null else ""
 		if limited:
 			_tell_yard(enemy, named, spot, ball)
-		if Director.holds(named, spot, ball):
+		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):
 				large += 1

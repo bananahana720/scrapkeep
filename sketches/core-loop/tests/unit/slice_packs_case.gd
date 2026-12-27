@@ -127,7 +127,7 @@ func _waits_for_room() -> void:
 	var tight := 0
 	var t := 0.0
 	while t < 120.0:
-		d.advance(H, d.cap() - 2, Vector2.ZERO, Vector2(0.0, 14.0), Vector2(0.0, 1.0))
+		d.advance(H, _cap_after(d) - 2, Vector2.ZERO, Vector2(0.0, 14.0), Vector2(0.0, 1.0))
 		t += H
 		tight += d.arrivals.size()
 	_t.check("room: nothing arrives while the cap has room for two", tight == 0 and d.packs.is_empty(), "%d arrivals, %d packs in 120 s" % [tight, d.packs.size()])
@@ -140,6 +140,14 @@ func _waits_for_room() -> void:
 	_t.check("room: the waiting pack arrives once there is room for all of it",
 		not waiting.is_empty() and not d.packs.is_empty() and d.packs[0]["id"] == waiting["id"],
 		"waiting %s, arrived %s" % [waiting.get("id", "none"), d.packs[0]["id"] if not d.packs.is_empty() else "none"])
+
+
+# The limit the next step counts with. It grows on the clock, and a group that waits may come on that very step.
+func _cap_after(d: Director) -> int:
+	d.stage_time += H
+	var most := d.cap()
+	d.stage_time -= H
+	return most
 
 
 func _default_unchanged() -> void:
