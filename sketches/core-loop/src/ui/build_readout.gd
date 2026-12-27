@@ -56,7 +56,7 @@ const STAT_WORDS := {
 	"pin_damage": "Knocked machine damage", "pin_speed": "Knocked machine speed", "planar_speed": "Rolling speed",
 	"pocket_aura.per": "Pocket hit damage", "price_scale": "Shop prices", "price_scale.per": "Shop discount",
 	"prism_refract.per_stack": "Refracted rays", "proc_coefficient": "Trigger strength",
-	"punch": "Added ram, slam and gear punch", "ram_damage": "Ram damage", "ram_force": "Ram force", "rebound_count": "Bounces",
+	"punch": "Ram, slam and gear punch", "ram_damage": "Ram damage", "ram_force": "Ram force", "rebound_count": "Bounces",
 	"rebound_speed": "Bounce speed", "rebound_strike.mult": "Bounce hit damage", "reel_speed": "Reel speed",
 	"relic_charges": "Relic extra charges", "relic_cooldown": "Relic cooldown reduction", "release_damage": "Release damage", "resistance": "Damage resistance", "return_arc.share": "Returned damage",
 	"roll_on_water_element": "Water roll element", "rope_range": "Harpoon reach",
