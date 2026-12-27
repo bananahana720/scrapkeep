@@ -10,6 +10,7 @@ import {
   planRows,
   random,
   readPairs,
+  playShard,
   readSolo,
   silentGuns,
 } from "./balance-sim.mjs";
@@ -85,6 +86,29 @@ test("a pilot whose gun never fires is named", () => {
     { ...row("solo|plain|1", 100), pilot: 0, shots: 0 },
   ];
   assert.deepEqual(silentGuns(rows), [5]);
+});
+
+test("a build that never comes back is named, and the rows after it are still played", async () => {
+  const shard = { pilot: 5, rows: ["a", "b", "c", "d"].map((id) => ({ id, parts: [id] })) };
+  const play = async ({ rows }) => {
+    const at = rows.findIndex((r) => r.id === "b");
+    return at < 0
+      ? { got: rows, error: null }
+      : {
+          got: rows.slice(0, at),
+          error: Object.assign(new Error("x"), { runaway: true, reason: "memory" }),
+        };
+  };
+  const done = await playShard(play, shard);
+  assert.deepEqual(
+    done.rows.map((r) => r.id),
+    ["a", "c", "d"],
+  );
+  assert.deepEqual(done.runaways, [{ pilot: 5, id: "b", parts: ["b"], reason: "memory" }]);
+  await assert.rejects(
+    playShard(async () => ({ got: [], error: new Error("script") }), shard),
+    /script/,
+  );
 });
 
 test("a pair's lift is what it does beyond both items on their own", () => {

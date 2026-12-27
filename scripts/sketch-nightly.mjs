@@ -154,19 +154,6 @@ export function buildPlan(
     ],
     { out: fuzz },
   );
-  const balance = path.join(outDir, "balance");
-  add(
-    "item economy",
-    "balance",
-    [
-      BALANCE_SCRIPT,
-      "--size=nightly",
-      `--seed=${day}`,
-      `--jobs=${BALANCE_JOBS}`,
-      `--out=${balance}`,
-    ],
-    { command: process.execPath, out: balance, timeout_ms: BALANCE_TIMEOUT_MS },
-  );
   for (let run = 1; run <= PERF_RUNS; run++) {
     const out = path.join(outDir, `perf-${run}.json`);
     add(
@@ -208,6 +195,19 @@ export function buildPlan(
       });
     }
   }
+  const balance = path.join(outDir, "balance");
+  add(
+    "item economy",
+    "balance",
+    [
+      BALANCE_SCRIPT,
+      "--size=nightly",
+      `--seed=${day}`,
+      `--jobs=${BALANCE_JOBS}`,
+      `--out=${balance}`,
+    ],
+    { command: process.execPath, out: balance, timeout_ms: BALANCE_TIMEOUT_MS },
+  );
   return plan;
 }
 
@@ -278,9 +278,13 @@ export function artifacts(step, output = "") {
   }
   if (step.kind === "balance") {
     const report = JSON.parse(readFileSync(path.join(step.out, "report.json"), "utf8"));
-    if (report.chains.length > 0 || report.loadouts.length < BALANCE_LOADOUTS)
+    if (
+      report.chains.length > 0 ||
+      report.runaways.length > 0 ||
+      report.loadouts.length < BALANCE_LOADOUTS
+    )
       throw new Error(
-        `item economy: ${report.chains.length} endless chains, ${report.loadouts.length} loadouts`,
+        `item economy: ${report.chains.length} endless chains, ${report.runaways.length} runaway builds, ${report.loadouts.length} loadouts`,
       );
     return {
       balance: {

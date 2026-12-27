@@ -242,7 +242,12 @@ func _set_up(scenario: Dictionary) -> void:
 	var fitted: Array = build.field_rig.recipes()
 	if not fitted.is_empty():
 		build.field_rig.select_recipe(fitted[0]["id"])
+	# With armour on, the health that mass gave once is kept for the run. A new fight is a new run.
+	var tuning = _game.ctx.tuning
+	var scrap: String = tuning.option("scrap_mode")
+	tuning.set_option("scrap_mode", "off")
 	build.recompute()
+	tuning.set_option("scrap_mode", scrap)
 	run.mass = START_MASS
 	_game.ctx.spawner.heft_override = float(scenario.get("heft", -1.0))
 	for id in scenario["parts"]:

@@ -17,6 +17,8 @@ const PLANTED = ["sunforged_core", "sunforged_core", "clean_break"];
 const GROUP = 10;
 const SHARD_ROWS = 90;
 const SHARD_LIMIT_MS = 20 * 60_000;
+const MEMORY_LIMIT_BYTES = 4 * 1024 ** 3;
+const MEMORY_LOOK_MS = 1000;
 const NOTICEABLE = 0.03;
 
 export const SIZES = {
@@ -158,6 +160,14 @@ export function planRows(catalogue, size, seed) {
   return rows;
 }
 
+function memoryOf(pid) {
+  try {
+    return Number(/VmRSS:\s+(\d+) kB/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))[1]) * 1024;
+  } catch {
+    return 0;
+  }
+}
+
 function runEngine(godot, dir, name, args, { script = SCRIPT, fps = "12" } = {}) {
   const home = path.join(dir, "state", name);
   mkdirSync(home, { recursive: true });
@@ -172,14 +182,27 @@ function runEngine(godot, dir, name, args, { script = SCRIPT, fps = "12" } = {})
       },
     );
     let log = "";
+    let greedy = false;
+    const watch = setInterval(() => {
+      if (memoryOf(child.pid) < MEMORY_LIMIT_BYTES) return;
+      greedy = true;
+      child.kill("SIGKILL");
+    }, MEMORY_LOOK_MS);
     child.stdout.on("data", (chunk) => (log += chunk));
     child.stderr.on("data", (chunk) => (log += chunk));
     child.on("error", reject);
     child.on("close", (code) => {
+      clearInterval(watch);
       writeFileSync(path.join(dir, `${name}.log`), log);
       const broken = log.match(/^.*SCRIPT ERROR.*$/m)?.[0];
+      const reason = greedy ? "took all the memory" : code === null ? "never came back" : broken;
       if (code !== 0 || broken)
-        reject(new Error(`${name}: exit ${code}${broken ? `, ${broken}` : ""}`));
+        reject(
+          Object.assign(new Error(`${name}: exit ${code}, ${reason ?? "no reason given"}`), {
+            runaway: code === null,
+            reason,
+          }),
+        );
       else {
         rmSync(home, { recursive: true, force: true });
         resolve();
@@ -217,7 +240,7 @@ async function check(godot, dir, jobs) {
   const drives = CHECKED.flatMap((parts, i) =>
     CHECK_SEEDS.map((seed) => ({ parts, seed, name: `drive-${i}-${seed}` })),
   );
-  const [still, ...rolling] = await runPool(
+  const [{ rows: still }, ...rolling] = await runPool(
     [
       () => playRows(godot, dir, rows, 1, "check"),
       ...drives.map(({ parts, seed, name }) => async () => {
@@ -255,6 +278,26 @@ async function check(godot, dir, jobs) {
   return 0;
 }
 
+export async function playShard(play, shard) {
+  const rows = [];
+  const runaways = [];
+  let left = shard.rows;
+  for (let part = 0; left.length > 0; part++) {
+    const { got, error } = await play({ pilot: shard.pilot, rows: left }, part);
+    rows.push(...got.map((row) => ({ ...row, pilot: shard.pilot })));
+    if (!error) {
+      if (got.length !== left.length)
+        throw new Error(`${got.length} of ${left.length} rows came back`);
+      break;
+    }
+    const broke = left[got.length];
+    if (!error.runaway || !broke) throw error;
+    runaways.push({ pilot: shard.pilot, id: broke.id, parts: broke.parts, reason: error.reason });
+    left = left.slice(got.length + 1);
+  }
+  return { rows, runaways };
+}
+
 async function playRows(godot, dir, rows, jobs, label) {
   const shards = [];
   for (const pilot of new Set(rows.map((row) => row.pilot))) {
@@ -264,23 +307,30 @@ async function playRows(godot, dir, rows, jobs, label) {
   }
   const results = await runPool(
     shards.map((shard, i) => async () => {
-      const name = `${label}-${i}`;
-      const job = path.join(dir, `${name}.json`);
-      const out = path.join(dir, `${name}.ndjson`);
-      writeFileSync(job, JSON.stringify(shard));
-      await runEngine(godot, dir, name, [`--job=${job}`, `--out=${out}`]);
-      const got = readFileSync(out, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line));
-      if (got.length !== shard.rows.length)
-        throw new Error(`${name}: ${got.length} of ${shard.rows.length} rows came back`);
-      console.log(`balance-sim: ${name} done (${got.length} rows)`);
-      return got.map((row) => ({ ...row, pilot: shard.pilot }));
+      const done = await playShard(async (job, part) => {
+        const name = part === 0 ? `${label}-${i}` : `${label}-${i}-${part}`;
+        const file = path.join(dir, `${name}.json`);
+        const out = path.join(dir, `${name}.ndjson`);
+        writeFileSync(file, JSON.stringify(job));
+        rmSync(out, { force: true });
+        let error = null;
+        try {
+          await runEngine(godot, dir, name, [`--job=${file}`, `--out=${out}`]);
+        } catch (caught) {
+          error = caught;
+        }
+        const text = existsSync(out) ? readFileSync(out, "utf8").trim() : "";
+        return { got: text ? text.split("\n").map((line) => JSON.parse(line)) : [], error };
+      }, shard);
+      console.log(`balance-sim: ${label}-${i} done (${done.rows.length} rows)`);
+      return done;
     }),
     jobs,
   );
-  return results.flat();
+  return {
+    rows: results.flatMap((done) => done.rows),
+    runaways: results.flatMap((done) => done.runaways),
+  };
 }
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -474,6 +524,9 @@ ${report.rows} fights. Numbers are multiples of the pilot with no item. Ball hel
 ## Chains without an end: ${report.chains.length}
 ${report.chains.map((chain) => `- ${chain.items.join(" + ")}`).join("\n") || "None found."}
 
+## Builds that never came back: ${report.runaways.length}
+${report.runaways.map((r) => `- pilot ${r.pilot}, ${r.id}, ${r.reason}: ${r.parts.join(" + ")}`).join("\n") || "None."}
+
 ## Strongest tenth
 ${head}
 ${top.map(line).join("\n")}
@@ -517,7 +570,7 @@ export async function main(argv) {
   const catalogue = JSON.parse(readFileSync(file, "utf8"));
   const plan = planRows(catalogue, SIZES[options.size], options.seed);
   console.log(`balance-sim: ${plan.length} fights, ${options.jobs} at once`);
-  const rows = await playRows(godot, dir, plan, options.jobs, "rows");
+  const { rows, runaways } = await playRows(godot, dir, plan, options.jobs, "rows");
   const solo = readSolo(rows, catalogue.items).sort((a, b) => b.power - a.power);
   const chains = rows
     .filter((row) => row.endless && row.id !== "planted")
@@ -530,6 +583,7 @@ export async function main(argv) {
     rows: rows.length,
     minutes: round((Date.now() - started) / 60_000, 1),
     chains,
+    runaways,
     solo,
     pairs: readPairs(rows, solo).sort((a, b) => b.lift_crowd - a.lift_crowd),
     loadouts: rows
@@ -568,9 +622,10 @@ export async function main(argv) {
     console.log(
       `balance-sim: the gun of ${mute.join(", ")} never fired, so those numbers are wrong`,
     );
-  const failed = blind || mute.length > 0 || chains.length > 0 || loose.length > 0;
+  const failed =
+    blind || mute.length > 0 || runaways.length > 0 || chains.length > 0 || loose.length > 0;
   console.log(
-    `balance-sim: ${failed ? "FAIL" : "PASS"} ${rows.length} fights in ${report.minutes} min, ${chains.length} endless chains, ${loose.length} broken numbers; ${path.join(dir, "report.md")}`,
+    `balance-sim: ${failed ? "FAIL" : "PASS"} ${rows.length} fights in ${report.minutes} min, ${chains.length} endless chains, ${runaways.length} runaway builds, ${loose.length} broken numbers; ${path.join(dir, "report.md")}`,
   );
   return failed ? 1 : 0;
 }
