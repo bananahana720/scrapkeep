@@ -87,13 +87,6 @@ func _write_col(slot: int, col: Color) -> void:
 	_buf[o + 3] = col.a
 
 
-func _copy_slot_buf(dst: int, src: int) -> void:
-	var doff := dst * _stride
-	var soff := src * _stride
-	for k in _stride:
-		_buf[doff + k] = _buf[soff + k]
-
-
 func _reset_slot_identity(slot: int) -> void:
 	var o := slot * _stride
 	_buf[o] = 1.0
@@ -191,11 +184,6 @@ func buffer_stride() -> int:
 	return _stride
 
 
-func raw_buffer() -> PackedFloat32Array:
-	_ensure_buf()
-	return _buf
-
-
 func take_raw_buffer() -> PackedFloat32Array:
 	_ensure_buf()
 	var out := _buf
@@ -208,12 +196,6 @@ func return_raw_buffer(buf: PackedFloat32Array, is_dirty: bool) -> void:
 	if is_dirty:
 		_dirty = true
 		flush()
-
-
-func commit_raw_buffer(buf: PackedFloat32Array) -> void:
-	_buf = buf
-	_dirty = true
-	flush()
 
 
 func flush() -> void:

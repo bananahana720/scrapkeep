@@ -161,10 +161,6 @@ func lamp_turned(i: int) -> bool:
 	return _rows[i]["answer"] == Hoist.COUNTED and (_up or _rows[i]["age"] <= LAMP_STAYS)
 
 
-func arrow_shown(i: int) -> bool:
-	return _rows[i]["arrow"].visible
-
-
 func step(delta: float) -> void:
 	_ring_age += delta
 	_refused_age += delta

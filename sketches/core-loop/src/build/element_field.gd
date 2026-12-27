@@ -35,8 +35,6 @@ const MAX_ZAPS := 12
 const ZAP_SECONDS := 0.12
 const ZAP_SPACING := 0.105
 const MAX_FUSIONS := 24
-const ZONE_MAX_TARGETS := 6
-const FUSION_MAX_TARGETS := 8
 const FUSION_HORDE_MAX_TARGETS := 3
 const SHARD_CONE_LENGTH := 7.0
 const SHARD_CONE_DEG := 28.0
@@ -587,10 +585,6 @@ func clear_dynamic_materials() -> void:
 func register_status_source(source_id: String, reader: Callable) -> void:
 	if source_id != "" and reader.is_valid():
 		_status_sources[source_id] = reader
-
-
-func unregister_status_source(source_id: String) -> void:
-	_status_sources.erase(source_id)
 
 
 func clear_providers() -> void:

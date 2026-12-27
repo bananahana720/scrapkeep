@@ -660,6 +660,10 @@ func _lay_blots() -> void:
 		if prop.blot == null or not is_instance_valid(prop.view):
 			continue
 		var view: MeshInstance3D = prop.view
+		# Under one that has not moved it lies right already.
+		if prop.get("laid") == view.global_transform:
+			continue
+		prop.laid = view.global_transform
 		var at := view.global_position
 		var ground: float = _terrain.height(at.x, at.z)
 		var low := view.global_transform * view.get_aabb()

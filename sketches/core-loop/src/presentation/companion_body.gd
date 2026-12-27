@@ -168,10 +168,6 @@ static func _build_gem_mesh(r: float) -> ArrayMesh:
 	return st.commit()
 
 
-func expression_bob() -> float:
-	return _bob_offset
-
-
 func expression_lean() -> float:
 	return _chirp_lean
 

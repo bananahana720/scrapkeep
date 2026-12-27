@@ -503,14 +503,6 @@ func badge_shown() -> bool:
 	return line_loaded and slot_rects().has("line")
 
 
-func selected_entry() -> Dictionary:
-	for entry in slots:
-		if entry.get("selected", false):
-			return entry
-	return {}
-
-
-
 func step(delta: float) -> void:
 	_step_refunds(delta)
 	_step_presence(delta)

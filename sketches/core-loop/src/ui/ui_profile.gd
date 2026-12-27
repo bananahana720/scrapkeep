@@ -101,6 +101,6 @@ func flush_pending() -> void:
 		return
 	if not _merge_disk() or not _pending_save:
 		return
-	var err := SafeStore.write_atomic(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
+	var err := SafeStore.write_kept(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
 	_pending_save = err != OK
 	last_error = error_string(err) if _pending_save else ""

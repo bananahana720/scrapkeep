@@ -52,7 +52,6 @@ const ENCOUNTER_CALLOUTS := {
 	&"greed_ambush_swarm": "Scrap ambush",
 }
 
-signal bridge_configured(summary: Dictionary)
 signal bridge_fact_emitted(fact: Dictionary)
 signal audio_cue_triggered(cue: Dictionary)
 signal audio_cue_stopped(event_id: String)
@@ -242,7 +241,6 @@ func configure_stage(
 		"setpiece_info": setpiece_info,
 		"active_loops": active_audio_loops(),
 	}
-	bridge_configured.emit(summary)
 	return summary
 
 

@@ -346,7 +346,7 @@ func _fill_enemies(page: Control, kinds: Array) -> void:
 	count.min_value = 1
 	count.max_value = MAX_COUNT
 	count.value = _count
-	count.prefix = "How many"
+	count.prefix = "How many"  # gone-name-ok
 	count.value_changed.connect(func(v: float): _count = int(v))
 	page.add_child(count)
 	var rows := {}

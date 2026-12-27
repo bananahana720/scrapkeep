@@ -22,7 +22,6 @@ signal back_requested
 
 const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Run rules"}
 const WIDTH := 980.0
-const HEADER_SERIAL := 57
 const OPEN_FADE := 0.12
 const HINT_PARTS_TOGGLE := [
 	{"cap": "key_q", "say": "Q"},

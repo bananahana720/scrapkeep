@@ -99,14 +99,6 @@ var _park_gap_s := Vector2i.ZERO
 var _park_fight := false
 
 
-# The banner's words for a park event: "" for a silent one, the id's own words for anything else.
-func call_of(id: String) -> String:
-	for row in _park.get("event_rows", []):
-		if row["id"] == id:
-			return String(CALLS.get(row.get("telegraph", {}).get("form", ""), ""))
-	return id.replace("_", " ").capitalize()
-
-
 # The colour of an event that does nothing to the ball, or null: only danger is red, on the floor and at the screen edge.
 func harmless_tone(id: String) -> Variant:
 	for row in _park.get("event_rows", []):

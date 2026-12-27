@@ -713,24 +713,6 @@ static func line_snapshot(player) -> Dictionary:
 	}
 
 
-static func grip_kind(snap: Dictionary) -> String:
-	if bool(snap.get("hooked", false)):
-		if not bool(snap.get("on_body", false)):
-			return "world"
-		var g := String(snap.get("grip", ""))
-		return g if g != "" else "reel"
-	var aim: Dictionary = snap.get("aim", {})
-	var g := String(aim.get("grip", ""))
-	if g != "":
-		return g
-	var st := int(aim.get("state", Augments.AIM_NONE))
-	if st == Augments.AIM_REACH or st == Augments.AIM_ASSIST:
-		return "world"
-	if st == Augments.AIM_BODY:
-		return "reel"
-	return ""
-
-
 static func pole_countdown_fraction(snap: Dictionary) -> float:
 	if String(snap.get("grip", "")) != "pole" or not bool(snap.get("hooked", false)):
 		return 0.0

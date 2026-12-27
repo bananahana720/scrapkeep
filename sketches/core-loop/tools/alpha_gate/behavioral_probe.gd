@@ -37,6 +37,8 @@ static func run(tree: SceneTree, plant := "", part := "") -> Dictionary:
 	_pause_visual_dressing(game)
 	game.ctx.calm = true
 	clear_all_enemies(tree)
+	# The Warden is gone with them, which counts as beaten. Its weight comes onto the ball before the first trial, not in one.
+	await Util.step_physics(tree, ceili((game.flow.WEIGHT_AFTER_S + 0.5) * Engine.physics_ticks_per_second))
 
 	if part != "encounters":
 		found["no_input_baseline"] = await _probe_no_input_baseline(tree, game)

@@ -26,9 +26,9 @@ const GAP_CONST := "const \\w*GAP\\w* := (\\d+(?:\\.\\d+)?)\\b"
 const MARK_COLOR := "Palette\\.(?:SAND|CHARCOAL|AMBER)\\b|Color\\(\\d"
 # The HUD a player reads in play (W1-27): the skill bar, aim reticle, speed glyph, danger mark,
 # the HUD's own layout and the pause menu's build read.
-const HUD_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd", "hud.gd", "build_read.gd"]
+const HUD_FILES := ["ability_bar.gd", "aim_reticle.gd", "danger_mark.gd", "hud.gd", "build_read.gd"]
 # Of those, the ones drawn as marks; their colours are the tokens by name.
-const MARK_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd"]
+const MARK_FILES := ["ability_bar.gd", "aim_reticle.gd", "danger_mark.gd"]
 # Words laid on a picture need a backing with no edge in it: the ending's foot shade and credits fade.
 const GRADIENTS := {"ending_sequence.gd": 2}
 

@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Shop := preload("res://src/build/shop.gd")
-const OddsReadout := preload("res://src/ui/odds_readout.gd")
+const OddsReadout := preload("res://src/build/odds_readout.gd")
 
 # The shop's top hook on the park table (world 1 design pass, 9 Nov). The Spare Frame is that
 # table's only relic, so it is the hook until held (ruling of 24 Oct). Once it was held the hook
