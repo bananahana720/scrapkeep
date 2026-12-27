@@ -1905,8 +1905,8 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 
 
 func _roll_bet_prize(rarities: Array) -> String:
-	var found: Array = Parts.roll_for_stage(_offer_rng(WardenBet.SOURCE), rarities, _class_id(), ctx.run.parts, 1, ctx.flow.stage())
-	return String(found[0]) if not found.is_empty() else ""
+	var prizes: Array = Parts.roll_for_stage(_offer_rng(WardenBet.SOURCE), rarities, _class_id(), ctx.run.parts, 1, ctx.flow.stage())
+	return String(prizes[0]) if not prizes.is_empty() else ""
 
 
 func _on_gate_unbarred(_index: int, at: Vector3) -> void:
