@@ -209,6 +209,11 @@ func break_off() -> void:
 	pass
 
 
+# The ball and it have hold of each other, or have just met. A rival knows (rival.gd).
+func at_grips() -> bool:
+	return false
+
+
 # A Warden comes next, and his is the only fight there: it lets the ball be and goes home. False if it already goes.
 func go_home() -> bool:
 	if leaving or is_dead():
