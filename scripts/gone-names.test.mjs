@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -164,6 +172,159 @@ describe("a script that was deleted whole", () => {
       "economy",
     ]);
     assert.deepEqual(raised({ "src/a.tscn": ['path="res://src/build.gd"'] }), ["economy"]);
+  });
+
+  it("takes no name along when two deleted scripts only load each other", () => {
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/a.gd": ["extends Node", "var mutual_dead", 'var b = load("res://src/b.gd")'],
+        "src/b.gd": ["extends Node", 'var a = load("res://src/a.gd")'],
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.mutual_dead)"],
+      });
+      git("rm", "-q", `${SKETCH}/src/a.gd`, `${SKETCH}/src/b.gd`);
+      git("commit", "-q", "-m", "drop mutual dead pair");
+      assert.deepEqual(goneNames(dir, { base: "HEAD~1" }), []);
+    });
+
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/a.gd": ["extends Node", "var mutual_live", 'var b = load("res://src/b.gd")'],
+        "src/b.gd": ["extends Node", 'var a = load("res://src/a.gd")'],
+        "src/root.gd": ["extends Node", 'var b = load("res://src/b.gd")'],
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.mutual_live)"],
+      });
+      git("rm", "-q", `${SKETCH}/src/a.gd`, `${SKETCH}/src/b.gd`);
+      git("commit", "-q", "-m", "drop loaded chain");
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" }).map(({ name }) => name),
+        ["mutual_live"],
+      );
+    });
+  });
+
+  it("catches an uncommitted working-tree deletion of a loaded script", () => {
+    repo(({ dir, commit }) => {
+      commit("base", {
+        "src/build.gd": BUILD,
+        "src/user.gd": ["extends Node", 'var b = load("res://src/build.gd")'],
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.economy)"],
+      });
+      commit("unrelated", { "src/unrelated.gd": ["extends Node"] });
+      rmSync(path.join(dir, SKETCH, "src/build.gd"));
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" }).map(({ name }) => name),
+        ["economy"],
+      );
+    });
+  });
+
+  it("still reports a removed name declared in both a dead deleted script and a surviving script", () => {
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/dead.gd": ["extends Node", "var shared_token"],
+        "src/live.gd": ["extends Node", "var shared_token"],
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.shared_token)"],
+      });
+      git("rm", "-q", `${SKETCH}/src/dead.gd`);
+      commit("remove shared name", { "src/live.gd": ["extends Node"] });
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" }).map(({ name }) => name),
+        ["shared_token"],
+      );
+    });
+  });
+
+  it("runs zero git grep calls when deleted files have no unbroken dangling callers", () => {
+    const traceGit = (dir, base) => {
+      const realGit =
+        (process.env.PATH ?? "")
+          .split(path.delimiter)
+          .map((entry) => path.join(entry, "git"))
+          .find((candidate) => existsSync(candidate)) ?? "/usr/bin/git";
+      const spyDir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-gitspy-"));
+      try {
+        const logFile = path.join(spyDir, "git.log");
+        const shim = path.join(spyDir, "git");
+        const quote = (value) => `'${value.replace(/'/g, "'\\''")}'`;
+        writeFileSync(
+          shim,
+          `#!/bin/sh\nprintf '%s\\n' "$1" >> ${quote(logFile)}\nexec ${quote(realGit)} "$@"\n`,
+        );
+        chmodSync(shim, 0o755);
+        const script = path.resolve(import.meta.dirname, "gone-names.mjs");
+        const ran = spawnSync(process.execPath, [script, "--base", base], {
+          cwd: dir,
+          encoding: "utf8",
+          env: { ...process.env, PATH: `${spyDir}${path.delimiter}${process.env.PATH ?? ""}` },
+        });
+        const calls = existsSync(logFile)
+          ? readFileSync(logFile, "utf8").trim().split("\n").filter(Boolean)
+          : [];
+        return {
+          status: ran.status,
+          stdout: ran.stdout,
+          grepCount: calls.filter((cmd) => cmd === "grep").length,
+        };
+      } finally {
+        rmSync(spyDir, { recursive: true, force: true });
+      }
+    };
+
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/build.gd": BUILD,
+        "src/user.gd": ["extends Node", 'var b = load("res://src/build.gd")'],
+        "src/other.gd": ["extends Node"],
+      });
+      git("rm", "-q", `${SKETCH}/src/build.gd`);
+      git("commit", "-q", "-m", "drop unused build");
+      const ran = traceGit(dir, "HEAD~1");
+      assert.equal(ran.status, 0);
+      assert.equal(ran.grepCount, 0);
+    });
+
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/dead.gd": ["extends Node", "var unused_dead"],
+        "src/live.gd": ["extends Node", "var taken"],
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.taken)"],
+      });
+      git("rm", "-q", `${SKETCH}/src/dead.gd`);
+      commit("remove live name and dead script", { "src/live.gd": ["extends Node"] });
+      const ran = traceGit(dir, "HEAD~1");
+      assert.equal(ran.status, 1);
+      assert.match(ran.stdout, /taken, removed by/);
+      assert.equal(ran.grepCount, 0);
+    });
+
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/build.gd": BUILD,
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.economy)"],
+      });
+      git("branch", "stale");
+      git("rm", "-q", `${SKETCH}/src/build.gd`);
+      git("commit", "-q", "-m", "drop dead build on trunk");
+      git("checkout", "-q", "stale");
+      commit("unrelated branch work", { "src/branch.gd": ["extends Node"] });
+      git("checkout", "-q", "join");
+      git("merge", "-q", "--no-edit", "stale");
+      const ran = traceGit(dir, "HEAD~1");
+      assert.equal(ran.status, 0);
+      assert.equal(ran.grepCount, 0);
+    });
+
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/build.gd": BUILD,
+        "src/other.gd": ["extends Node", "func f(row):", "\tprint(row.economy)"],
+      });
+      git("rm", "-q", `${SKETCH}/src/build.gd`);
+      git("commit", "-q", "-m", "drop dead build with caller");
+      const ran = traceGit(dir, "HEAD~1");
+      assert.equal(ran.status, 0);
+      assert.ok(ran.grepCount > 0);
+    });
   });
 });
 
