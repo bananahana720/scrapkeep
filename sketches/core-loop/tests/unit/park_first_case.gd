@@ -17,6 +17,7 @@ extends RefCounted
 # PLANT --plant-lets-go-at-once -> [90 Hz: a ball that overshoots and turns keeps its goal]
 # PLANT --plant-counts-the-way-back -> [60 Hz: nor does the way back to it count as leaving]
 # PLANT --plant-no-other -> [120 Hz: another thing the player has begun takes the lamp]
+# PLANT --plant-forgets-what-it-left -> [90 Hz: what the lamp leaves for the Warden it has left]
 # PLANT --plant-nearer-is-enough -> [60 Hz: another thing that is only near does not]
 
 const ParkFirst := preload("res://src/core/park_first.gd")
@@ -224,6 +225,12 @@ func _holding(t, tps: int) -> void:
 	prize.begun_at = {"b": 9.0}
 	prize.go(_row(), tps, 18.0, stops_by.call(310.0))
 	t.eq(hz + "nor anything while a prize still lies there", prize.changes, ["a"])
+	var near := ParkFirst.new(_row())
+	near.look({"at": Vector3.ZERO, "velocity": Vector3.ZERO, "left": ROAD_M, "warden_m": ROAD_M, "fight": false}, [_left_prize(0.0).merged({"spent": false}, true)])
+	var held: String = near.leading().get("key", "")
+	if not T.plant_active("--plant-forgets-what-it-left"):
+		near.meet(100.0)
+	t.eq(hz + "what the lamp leaves for the Warden it has left", [held, near.has_left(held)], ["prize", true])
 
 
 # A prize left from before the run was closed: the lamp leads there from wherever the ball starts, also back.

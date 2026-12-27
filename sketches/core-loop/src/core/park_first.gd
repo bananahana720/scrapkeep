@@ -71,7 +71,8 @@ func meet(warden_m: float) -> bool:
 	if warden_m < _row.warden_m:
 		_met = true
 		_over = true
-		_held = {}
+		if not _held.is_empty():
+			_let_go()
 	return _met
 
 

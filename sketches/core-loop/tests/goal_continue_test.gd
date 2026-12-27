@@ -7,7 +7,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The goal lamp and the goal line name the same goal, in every park:
-# - An outpost the lamp has led to and left does not take the line, though its crew is awake.
+# - An outpost the lamp has led to and left does not take the line, though it is begun.
 # - A run closed between winning an outpost and taking its part: after Continue the lamp and the line lead to that part
 #   first, and leave it once it is taken.
 #
@@ -80,6 +80,8 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row), [70.0, 110.0, 160.0], 0.75)
 	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable(), [160.0, 220.0, 300.0], LockRows.PARK_FIRST.pass_s + 0.25, row.pass_m)
 	_t.check(tag + "(premise) the lamp led to the outpost and left it", shown and passed)
+	# Begun as well: one whose crew only woke never takes the line.
+	camp.crew_left = true
 	if T.plant_active("--plant-side-line"):
 		lead.begin(map_id, {})
 	await _c.roll_to(camp.global_position + Vector3(10.0, 1.2, 0.0), Engine.physics_ticks_per_second / 2)
