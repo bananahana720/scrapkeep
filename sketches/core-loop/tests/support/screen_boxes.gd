@@ -57,6 +57,7 @@ static func of(game) -> Array[Dictionary]:
 	put.call("lesson key", Rank.HINT, hud.first_steps, hud.first_steps.word_rects())
 	put.call("key", Rank.HINT, hud.key_glyphs, hud.key_glyphs.word_rects())
 	put.call("way picture", Rank.HINT, hud.way_picture, [hud.way_picture.rect()])
+	put.call("miss", Rank.HINT, hud.miss_sign, [hud.miss_sign.rect()])
 	if hud.toast_on_screen() != "":
 		put.call("message", Rank.HINT, hud.card_nodes()["message"], [box(hud.card_nodes()["message"])])
 	for name in ["unlock note", "note pill"]:

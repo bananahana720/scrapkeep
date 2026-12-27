@@ -1,0 +1,96 @@
+extends RefCounted
+
+# Why a try at the drum of the Dam's Warden came to nothing, in one word per try, for the sign the player sees.
+# It only watches: neither the water nor the ball ever waits for it.
+
+const Count := preload("res://src/combat/dam_count.gd")
+# No water yet, no water any more, under the 10 m/s the water carries, not on the wave, and carried up but past the drum.
+const EARLY := "early"
+const LATE := "late"
+const SLOW := "slow"
+const OFF := "off"
+const PAST := "past"
+# This long after the gate closed the player came for the wave that is gone. After that they are early for the next.
+const JUST_SHUT := 1.6
+const COMES_UP := 4.0
+# So long before standing water, pressing on, is a try.
+const TRIED := 0.6
+const PRESSES := 0.3
+const BESIDE := 3.0
+# One try gets one word, and a blow that counted gets none.
+const REST := 2.5
+
+var why := ""
+# Goes up with every word, so that the same one twice is two.
+var told := 0
+var _rest := 0.0
+var _rode := false
+var _slow := 0.0
+var _wide := 0.0
+
+
+# `rel` is the ball from the foot of the water, `held` the level way the player asks for,
+# `wide` how far to either side the water takes a ball.
+func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Count, wide: float, riding: bool) -> void:
+	_rest = maxf(0.0, _rest - dt)
+	# The next water is there: what was said about the time no longer holds.
+	if count.live() and (why == EARLY or why == LATE):
+		why = ""
+	if riding:
+		# Being carried is a try of its own, whatever was said on the way to it.
+		if not _rode:
+			_rest = 0.0
+			why = ""
+		_rode = true
+		_slow = 0.0
+		_wide = 0.0
+		return
+	if _rode:
+		_rode = false
+		if rel.z > Count.RUN:
+			tell(PAST)
+		elif velocity.z > 0.0:
+			tell(OFF)
+	var on_ramp := absf(rel.x) <= wide + BESIDE and rel.z > 0.0 and rel.z < Count.RUN
+	if on_ramp and count.live():
+		if held.z > PRESSES:
+			if not Count.skims(Vector2(velocity.x, velocity.z).length()):
+				_slow += dt
+			elif absf(rel.x) > wide:
+				_wide += dt
+		return
+	if _slow + _wide >= TRIED:
+		tell(SLOW if _slow >= _wide else OFF)
+	_slow = 0.0
+	_wide = 0.0
+	# Before that the water may still come in time and take it along.
+	if on_ramp and rel.z > Count.TAKES_TO and velocity.z > maxf(COMES_UP, absf(velocity.x)) and held.z > PRESSES:
+		tell(when(count))
+
+
+# A blow at the drum, or one that just missed it, that no water carried. The end of a ride is told by watch.
+func went_for_it(count: Count) -> void:
+	if _rode:
+		return
+	tell(OFF if count.live() else when(count))
+
+
+static func when(count: Count) -> String:
+	return LATE if count.just_shut(JUST_SHUT) else EARLY
+
+
+func tell(reason: String) -> void:
+	if _rest > 0.0:
+		return
+	_rest = REST
+	why = reason
+	told += 1
+
+
+# A piece is off: whatever that try looked like, it was none that missed.
+func hit() -> void:
+	why = ""
+	_rode = false
+	_slow = 0.0
+	_wide = 0.0
+	_rest = REST
