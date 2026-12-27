@@ -5,7 +5,7 @@ extends SceneTree
 # up again with it. Left in the air it is a dark sheet that the lens passes from above to below, and the picture blinks.
 # With a display the brightness of the picture beside the ramp is measured with the patch and without it, from the
 # places where a film showed the sheet.
-# PLANT --plant-hanging -> [the patch goes down with the skip]
+# PLANT --plant-hanging -> [the patch goes down with the skip, burnt 30 m out], [the patch goes down with the skip, burnt 34 m out], [the patch goes down with the skip, burnt 37 m out]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")

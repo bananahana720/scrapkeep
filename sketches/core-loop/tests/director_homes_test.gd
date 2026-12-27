@@ -281,9 +281,9 @@ func _check_corridor(at: Vector2) -> void:
 
 # Frozen independent pre-KE6 ring algorithm. Comparing serialized Vector2 values
 # catches float changes as well as a changed range or RNG draw order.
-func _old_ring(rng: RandomNumberGenerator, rect: Rect2, ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
+func _old_ring(rng: RandomNumberGenerator, rect: Rect2, ball: Vector2, velocity: Vector2, forward: Vector2, rolling := false) -> Vector2:
 	var heading := velocity.normalized() if velocity.length() > 3.0 else forward.normalized()
-	var ahead := rng.randf() < 0.6
+	var ahead := rng.randf() < 0.6 or rolling
 	for i in 8:
 		var angle: float
 		var dist: float
@@ -311,7 +311,7 @@ func _legacy_ring(d, park: bool) -> void:
 		for i in 100:
 			var ball := _ball if park else Vector2(0, 0)
 			var v := Vector2(0, 20) if i % 2 == 0 else Vector2.ZERO
-			var expected := _old_ring(rng, d.play_rect, ball, v, Vector2.DOWN)
+			var expected := _old_ring(rng, d.play_rect, ball, v, Vector2.DOWN, park and v.length() >= d.ROLLING_MS)
 			var actual: Vector2 = d.spawn_spot(ball, v, Vector2.DOWN)
 			# Park fallback rejects ring points in corridors and on walls over the ball; elsewhere it keeps today's ring.
 			if park:

@@ -1,9 +1,9 @@
 extends "res://tests/support/stay_company_rig.gd"
+# smoke: timeout=300s
 
 # A sign on a post and the mast of a relay answer the ball in the tick it runs into them (src/world/crew_sign.gd,
 # src/world/relay_stake.gd, src/core/lean.gd). A slow ball makes a sign lean over and swing back, a fast one lays it down
 # at once, the way the ball goes. The mast always stands again. Each touch is heard once, in iron or in timber.
-# smoke: timeout=300s
 # PLANT --plant-late -> [over by a hand's breadth within 0.1 s]
 # PLANT --plant-mute -> [heard once]
 # PLANT --plant-stiff -> [the mast leans]

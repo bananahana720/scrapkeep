@@ -313,11 +313,11 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
 	ctx.given.keep(ROGUE_LOST, _rogue_lost)
+	ctx.events.hung_machine_ended.connect(_attackers_changed.unbind(3))
 	ctx.given.keep(PICKS, owed_picks)
 	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
 		if depth < 0 and ctx.flow.in_stage():
 			_turn_taken_in = ctx.run.stage)
-	ctx.events.hung_machine_ended.connect(_attackers_changed.unbind(3))
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
 	ctx.events.warden_engaged.connect(_on_park_warden_engaged)
@@ -2186,6 +2186,8 @@ func _count_attackers() -> int:
 			and not activities.keeps(enemy)).size()
 
 
+# Crews at their posts, guards and rogues do not come to the ball. They take a place in the crowd only once it is with them,
+# or the six places of the first minute are full of machines the player never meets.
 func director_held(dismiss_left := false) -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
@@ -2211,7 +2213,7 @@ func director_held(dismiss_left := false) -> int:
 		var named := String(kind) if kind != null else ""
 		if limited:
 			_tell_yard(enemy, named, spot, ball)
-		if Director.holds(named, spot, ball):
+		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):
 				large += 1

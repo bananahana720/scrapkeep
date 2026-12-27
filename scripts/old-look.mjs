@@ -25,10 +25,12 @@ function calls(text, target, method) {
 }
 
 export function outlineUses(text) {
+  if (!text.includes(OUTLINE)) return [];
   return calls(code(text), OUTLINE, "apply|ink|hull|rider_material");
 }
 
 export function wordStamps(text, rel = "") {
+  if (!text.includes(WORD) && !text.includes('"word"')) return [];
   const src = code(text);
   const rows = rel.startsWith("src/ui/")
     ? []

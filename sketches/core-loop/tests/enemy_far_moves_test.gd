@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=60 timeout=120s
 # Enemy.OWN_FAR_MOVES names exactly the scripts that move a far body in their own way. The chaser, the counter
 # and the plated brute have a _move too, but only for a body near the ball.
-# PLANT --plant-forgets-one -> [the burrower]
+# PLANT --plant-forgets-one -> [burrower.gd is listed exactly when it moves its own way]
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const T := preload("res://tests/support/t.gd")

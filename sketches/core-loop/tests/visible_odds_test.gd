@@ -6,7 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
-const OddsReadout := preload("res://src/ui/odds_readout.gd")
+const OddsReadout := preload("res://src/build/odds_readout.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Shop := preload("res://src/build/shop.gd")
 

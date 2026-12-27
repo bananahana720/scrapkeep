@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 
@@ -23,7 +23,7 @@ static func forecast(player, seconds: float) -> Vector3:
 	for i in steps:
 		var speed := vel.length()
 		if speed > fast:
-			vel -= vel / speed * minf(speed, Tuning.QUAD_DRAG * (speed - fast) * (speed - fast) * dt)
+			vel -= vel / speed * minf(speed, FeelTuning.live().quad_drag * (speed - fast) * (speed - fast) * dt)
 		var to := anchor - pos
 		var dist := to.length()
 		if dist > rope and dist > 0.001:

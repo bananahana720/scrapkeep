@@ -152,7 +152,7 @@ func _assembly(rogue, kind: String) -> void:
 	_check(tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3, kind + " fits the shared enemy budget")
 	_check(not primitive and rogue.find_children("*", "Label3D", true, false).is_empty(),
 		kind + " shows no primitive part or stamp")
-	_check(rogue._core != null and rogue._core.name == String(Rogue.MODELS[kind].prefix) + "Core", kind + " core is the GLB hatch core")
+	_check(rogue._core != null and rogue._core.name == String(Rogue.MODELS[kind].prefix) + "Core", kind + " core is the GLB hatch core")  # gone-name-ok
 	var shapes: Array = rogue.find_children("*", "CollisionShape3D", true, false)
 	var capsule := shapes[0].shape as CapsuleShape3D if shapes.size() == 1 else null
 	var row: Dictionary = Rogue.ROWS[kind]

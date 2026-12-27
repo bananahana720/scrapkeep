@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -47,6 +48,8 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
+			PaintAhead.on(_glass[-1], _on)
+			PaintAhead.on(_glass[-1], _off)
 	add_to_group(GROUP)
 	_bed = func(at: Vector3) -> Vector3: return _drape(w, at, 0.18)
 	_pool.mesh = GateWater.yard(YARD, _bed)

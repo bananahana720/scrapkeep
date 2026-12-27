@@ -362,13 +362,13 @@ func _turns() -> bool:
 
 
 # The plate comes round to whoever is rolling up, and stops turning when the place is done.
-func turn_to(ball: Vector3) -> void:
+func turn_to(ball: Vector3, steps := 1) -> void:
 	if not _turns() or fallen or state == DONE or not is_inside_tree():
 		return
 	var way := ball - global_position
 	if Vector2(way.x, way.z).length_squared() < 16.0:
 		return
-	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(way.x, way.z), TURN_SHARE)
+	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(way.x, way.z), 1.0 - pow(1.0 - TURN_SHARE, steps))
 
 
 # The ball at the post, going at `velocity`. True in the tick it runs into it. No body, so nothing slows it.

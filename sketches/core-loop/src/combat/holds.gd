@@ -91,10 +91,6 @@ func immune() -> bool:
 	return immune_left > 0.0
 
 
-func unholdable() -> bool:
-	return immune() or (player != null and player.sprint_shrugs())
-
-
 func held(source: Node) -> bool:
 	return source != null and active.has(source.get_instance_id())
 
@@ -306,7 +302,7 @@ func _process(_delta: float) -> void:
 			_lines.mesh.clear_surfaces()
 			_had_lines = false
 		if immune() or _bracket.visible:
-			_draw_bracket(Vector3.ZERO)
+			_draw_bracket(player.shown_position())
 		return
 	var ball: Vector3 = player.shown_position()
 	var mesh: ImmediateMesh = _lines.mesh

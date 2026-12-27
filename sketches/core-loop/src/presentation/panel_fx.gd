@@ -30,9 +30,6 @@ static func confirm_pitch(step_index: int) -> float:
 	return Harmony.ratio(Harmony.pentatonic_step(clampi(step_index, 0, 7)))
 
 
-func streak_intensity() -> float:
-	return clampf(float(streak) / float(PHRASE_LENGTH), 0.0, 1.0)
-
 var ctx
 var audio
 var phrase: Array = []

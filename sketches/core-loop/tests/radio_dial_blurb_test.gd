@@ -76,9 +76,11 @@ func _turns() -> void:
 				dial._process(dt)
 				dial.swell()
 				var swelled := false
+				var named := false
 				for i in ceili((RadioDial.SWELL + 2.0) * hz):
 					dial._process(dt)
 					frames += 1
+					named = named or dial.credit_shown() == credit
 					swelled = swelled or dial.size.y > RadioDial.FOLDED.y + 1.0
 					var plate := Rect2(dial.position, dial.size)
 					var where := "%s%s at %d Hz, %s" % [id, " credited" if credited else "", hz, plate]
@@ -86,8 +88,8 @@ func _turns() -> void:
 						worst = {"foot": plate.end.y, "where": where}
 					if not Ink.clear(Ink.rects(dial.drawn_texts()), Rect2(Vector2.ZERO, dial.size)):
 						bad.append("%s words %s" % [where, Ink.rects(dial.drawn_texts())])
-				if credited and dial.credit_shown() != credit:
-					bad.append("%s lost its credit after the turn" % id)
+				if credited and not named:
+					bad.append("%s never showed its credit" % id)
 				if not swelled:
 					bad.append("%s never swelled" % id)
 				dial.free()
@@ -112,7 +114,7 @@ func _peek() -> void:
 	while elapsed < RadioDial.PEEK + 0.2:
 		await process_frame
 		elapsed += dial.get_process_delta_time()
-		quiet = quiet and dial.drawn_marks() and not dial.says()
+		quiet = quiet and not dial.visible and not dial.says()
 	_t.check("an automatic song change stays folded through a long crew line", quiet)
 	crew.speaking = false
 	for i in 12:

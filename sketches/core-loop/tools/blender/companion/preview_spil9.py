@@ -148,7 +148,8 @@ def render_asset(path):
     position(0,3.6)
     fractions={"idle":.25,"follow":0,"dock":0,"empty":1,"primer_set":1,
                "primer_consume":.5,"primer_expire":.5,"prow_response":.5,
-               "spring_arm":1,"spring_spend":.5,"escape_spent":1,"escape_rearm":1}
+               "spring_arm":1,"spring_spend":.5,"escape_spent":1,"escape_rearm":1,
+               "assist_rise":1,"assist_drop":.75,"assist_return":.5}
     data=path.read_bytes()
     gltf=json.loads(data[20:20+struct.unpack_from("<I",data,12)[0]])
     expected=[a["name"] for a in gltf.get("animations",[])]

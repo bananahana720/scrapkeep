@@ -39,6 +39,7 @@ const Flail := preload("res://src/combat/flail.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
+const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const KestKit := preload("res://src/combat/kest_kit.gd")
 const Sight := preload("res://src/combat/sight.gd")
 const Fleet := preload("res://src/combat/fleet.gd")
@@ -62,6 +63,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
@@ -265,7 +267,6 @@ signal flung(enemy: Node3D)
 var assist_charge := 0.0
 var assists := 0
 var last_assist := {}
-var escape_acts := 0
 var escape_lane := {}
 var _escape := {}
 var _clamped := {}
@@ -410,11 +411,6 @@ var last_consumable: Dictionary:
 		return consumables.last_consumable
 	set(value):
 		consumables.last_consumable = value
-var _nitro_left: float:
-	get:
-		return consumables.nitro_left
-	set(value):
-		consumables.nitro_left = value
 var _overclock_left: float:
 	get:
 		return consumables.overclock_left
@@ -472,7 +468,6 @@ var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
-var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_mid_list: Array[EnemyBase] = []
 var _plated_enemies: Array = []
 var _enemy_group_dirty := true
@@ -749,7 +744,6 @@ func setup(ctx_ref) -> void:
 		_heated = {}
 		_escape = {}
 		escape_lane = {}
-		escape_acts = 0
 		_free_cannon()
 		_cannon_count = 0
 		_reset_cards()
@@ -776,7 +770,6 @@ func setup(ctx_ref) -> void:
 		weapon_driver.reset()
 		_reset_ledger()
 		_lod_last_count = -1
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		_horde_mid_cache.clear()
 		_enemy_group_dirty = true
@@ -1594,6 +1587,11 @@ func _primer_mesh(at: Vector3, struck_id: int, dealt: float) -> void:
 		_trail_deal(n, dealt * Companion.PRIMER_MESH_SHARE, "primer_mesh", "item_proc")
 
 
+# The weight the ball has at least once the Warden of this park is beaten.
+func weight_after_warden(stage: int) -> float:
+	return MonsterHeft.after_warden(stage)
+
+
 func _fights_posture(enemy: Node3D) -> bool:
 	return enemy.has_method("fight") and enemy.call("fight") == "posture"
 
@@ -1667,7 +1665,6 @@ func _escape_act() -> void:
 			"half_width": Companion.ESCAPE_LANE_HALF_WIDTH, "friction": Companion.ESCAPE_LANE_FRICTION,
 			"hold": maxf(v.dot(dir), Companion.ESCAPE_LANE_FLOOR), "until": _escape["until"]}
 		effects.arc(ball, ball + dir * Companion.ESCAPE_LANE_LENGTH, Palette.VERDIGRIS)
-	escape_acts += 1
 	escape_acted.emit(piece, style)
 
 
@@ -2025,11 +2022,6 @@ func transformer_ids() -> PackedStringArray:
 	return PackedStringArray(Pattern.TRANSFORMERS.keys())
 
 
-func transformer_info(id: String) -> Dictionary:
-	var row: Dictionary = Pattern.TRANSFORMERS.get(id, {})
-	return {"label": row.get("label", id), "text": row.get("text", "")}
-
-
 func active_transformers() -> Array:
 	var ids := []
 	if ctx == null or ctx.run == null:
@@ -2215,13 +2207,11 @@ func _physics_process(delta: float) -> void:
 		var mid_radius := 44.0 if is_cards else 24.0
 		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_dirty or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
-			_horde_mid_enemy_count = enemies.size()
 			_horde_mid_radius = mid_radius
 			_horde_mid_dirty = false
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		mid_range = local_enemies
 	var ball_near: Array = []
@@ -2367,7 +2357,6 @@ func _rebuild_enemy_hash() -> void:
 var _lod_last_count := -1
 var _sim_tick := 0
 var _horde_mid_cache: Array = []
-var _horde_mid_enemy_count := -1
 var _horde_mid_radius := 0.0
 var _horde_mid_dirty := false
 var _lod_candidates: Array[EnemyBase] = []
@@ -3550,12 +3539,6 @@ func discover(id: String, at: Vector3) -> void:
 	_discover(id, at)
 
 
-func discover_once(id: String, at: Vector3) -> void:
-	var codex = _codex()
-	if codex != null and not codex.has(id):
-		_discover(id, at)
-
-
 func discover_when_known(id: String, after: String, at: Vector3) -> bool:
 	var codex = _codex()
 	if codex == null or not codex.known(after):
@@ -3817,8 +3800,8 @@ func _step_active_buffer(intent, delta: float) -> void:
 		if ready_this_tick:
 			_active_buffer = 0.0
 			return
-		if wait_s <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_active_buffer = BallTuning.ACTION_BUFFER_S
+		if wait_s <= FeelTuning.live().action_buffer_s + 0.0001:
+			_active_buffer = FeelTuning.live().action_buffer_s
 			intent.active_pressed = false
 		return
 	if had_buffer and ready_this_tick:
@@ -3855,8 +3838,8 @@ func _step_special(intent, delta: float) -> void:
 					_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 				else:
 					var tap_wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-					if tap_wait > 0.0 and tap_wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_special_buffer = BallTuning.ACTION_BUFFER_S
+					if tap_wait > 0.0 and tap_wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_special_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 			elif had_buffer and abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED:
@@ -3872,8 +3855,8 @@ func _step_special(intent, delta: float) -> void:
 		return
 	if not gauge.charging and intent.special_pressed and not abilities.ready(AbilityState.SPECIAL):
 		var wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-		if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_special_buffer = BallTuning.ACTION_BUFFER_S
+		if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+			_special_buffer = FeelTuning.live().action_buffer_s
 		else:
 			_refuse_cast(AbilityState.SPECIAL, "cooling")
 	if not gauge.charging and (intent.special_pressed or had_buffer or auto) and abilities.ready(AbilityState.SPECIAL) \
@@ -4975,8 +4958,8 @@ func _step_line(intent, delta: float) -> void:
 				else:
 					var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 					var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-					if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_line_buffer = BallTuning.ACTION_BUFFER_S
+					if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_line_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_line_cast_ok()
 			elif had_buffer and _line_load.is_empty() and abilities.ready(AbilityState.LINE):
@@ -5001,8 +4984,8 @@ func _step_line(intent, delta: float) -> void:
 		else:
 			var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 			var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-			if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-				_line_buffer = BallTuning.ACTION_BUFFER_S
+			if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+				_line_buffer = FeelTuning.live().action_buffer_s
 			else:
 				_line_cast_ok()
 			return
@@ -5211,25 +5194,8 @@ func _on_card_struck(enemy: Node3D, kind: String, force: float) -> void:
 	tally.on_card_struck(enemy, kind, force)
 
 
-func _book_ink(at: Vector3) -> void:
-	tally.book_ink(at)
-
-
-func _ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, source: String) -> float:
-	return tally.ledger_hit(enemy, damage, from, knock, source)
-
-
-func tally_target(id: String, ball: Vector3, aim: Dictionary) -> Dictionary:
-	return tally.target(id, ball, aim) if tally != null else {}
-
-
 func tally_tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	return tally.tech(id, beat, ball, aim, heft) if tally != null else 0
-
-
-func tally_peak(id: String, at: Vector3) -> void:
-	if tally != null:
-		tally.peak(id, at)
 
 
 func tally_landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
@@ -8617,7 +8583,7 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 		var chain := Dunk.dunk_chain_bonus(hits)
 		var extra_refund := float(chain.get("refund_share", 0.0))
 		if extra_refund > 0.0:
-			_refund_boost_cooldown(extra_refund, false)
+			_refund_boost_cooldown(extra_refund)
 		var extra_heat := float(chain.get("heat_gain", 0.0))
 		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
 			redline.add_heat(extra_heat)

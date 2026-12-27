@@ -866,10 +866,6 @@ func arena_center() -> Vector3:
 	return _center
 
 
-func dropping_floor() -> int:
-	return phase if floors.opening >= 0 else 0
-
-
 # After the last blow nothing winds up any more, so the deck shows no mark of it either.
 func floor_warning_fraction() -> float:
 	if _finale.running():

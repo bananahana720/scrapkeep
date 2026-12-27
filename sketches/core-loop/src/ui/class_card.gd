@@ -446,6 +446,7 @@ func prepare_preview(script: Script, first_draws: Node = null) -> void:
 		_live = script.new(def, _portrait.size, false, true)
 		_window.add_child(_live)
 		_window.move_child(_live, 0)
+		_live.profile = _profile
 		_live.paint_id = _portrait.paint_id
 		_live.open = openness
 		_lay_out()
@@ -604,6 +605,8 @@ func set_locked(is_locked: bool, hint := "") -> void:
 func bind_profile(profile, sitting := false) -> void:
 	_profile = profile
 	_sitting = sitting
+	if _live != null:
+		_live.profile = profile
 	if _paint_row == null:
 		return
 	_paint_row.visible = not locked and owns_paint()

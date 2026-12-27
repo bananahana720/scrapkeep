@@ -2,6 +2,7 @@ extends Node3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -113,6 +114,8 @@ var mass_of := Callable()
 var pressure_grant := Callable()
 var hulk_launch := Callable()
 var interact_claim := Callable()
+# Looks for what the hook would take now. Without it the last look stands.
+var look_for_aim := Callable()
 var talk_claim := Callable()
 var pole_throw := Callable()
 # The push off a wall that is being shown (show_kick), and whether this run had one before.
@@ -785,9 +788,16 @@ func _gives_way(machine: Node3D) -> bool:
 	return machine.has_method("gives_way") and machine.gives_way()
 
 
+# What the hook would take in this step.
+func aim_now() -> Dictionary:
+	if look_for_aim.is_valid():
+		look_for_aim.call()
+	return kit.aim
+
+
 # The body the hook's mark is on; null on bare ground or nothing.
 func hook_marks() -> Node3D:
-	var body = kit.aim.get("body")
+	var body = aim_now().get("body")
 	return body if is_instance_valid(body) else null
 
 
@@ -1018,7 +1028,7 @@ func _physics_process(delta: float) -> void:
 	state.tick_timers(delta)
 	_tick_speed_bank(delta)
 	if intent.jump_pressed:
-		state.jump_buffer = Tuning.JUMP_BUFFER
+		state.jump_buffer = FeelTuning.live().jump_buffer
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)
 	_rigid.drive_basis = drive_basis
@@ -1302,6 +1312,8 @@ func _read_grammar(delta := 0.0) -> void:
 	if _frozen or not kit.on(Augments.GRAPPLE):
 		kit.forget_press()
 		return
+	if intent.harpoon_pressed or kit.harpoon_buffer > 0.0 or kit.empty_age >= 0.0:
+		aim_now()
 	_step_harpoon_buffer(delta)
 	step_empty_throw(delta)
 	if intent.harpoon_pressed and not kit.hooked:
@@ -1336,14 +1348,14 @@ func _read_shift(delta := 0.0) -> void:
 			elif wait <= 0.0:
 				kit.movement_buffer = 0.0
 				intent.movement_pressed = true
-			elif wait <= Tuning.ACTION_BUFFER_S + 0.0001:
-				kit.movement_buffer = Tuning.ACTION_BUFFER_S
+			elif wait <= FeelTuning.live().action_buffer_s + 0.0001:
+				kit.movement_buffer = FeelTuning.live().action_buffer_s
 			else:
 				_fail("boost", "busy" if kit.mounted else "uncharged")
 	else:
 		intent.boost_pressed = intent.boost_pressed \
-				or (intent.shift_pressed and (state.boost_cooldown <= Tuning.BOOST_BUFFER or kit.plant_time > 0.0))
-		if intent.shift_pressed and state.boost_cooldown > Tuning.BOOST_BUFFER:
+				or (intent.shift_pressed and (state.boost_cooldown <= FeelTuning.live().boost_buffer or kit.plant_time > 0.0))
+		if intent.shift_pressed and state.boost_cooldown > FeelTuning.live().boost_buffer:
 			_fail("boost", "cooldown")
 		elif intent.shift_pressed and kit.mounted:
 			_fail("boost", "busy")
@@ -1455,9 +1467,9 @@ func step_empty_throw(delta: float) -> void:
 		return
 	kit.empty_held = kit.empty_held and intent.harpoon_held and not intent.harpoon_released
 	kit.empty_age += delta
-	if kit.empty_age >= Tuning.HOOK_TAP_S and _harpoon_refusal() == "" and Harpoon.empty_takes(kit, ball_position()):
+	if kit.empty_age >= FeelTuning.live().hook_tap_s and _harpoon_refusal() == "" and Harpoon.empty_takes(kit, ball_position()):
 		_hook_aimed()
-	elif kit.empty_age >= Tuning.EMPTY_THROW_S - 0.0001:
+	elif kit.empty_age >= FeelTuning.live().empty_throw_s - 0.0001:
 		kit.forget_press()
 		_emit_line("dry_fire", null, ball_position(), "home", DRY_FIRE_HOLD)
 		_publish_chain(chain.dry_fire(), null, ball_position())
@@ -1477,8 +1489,8 @@ func _press_harpoon() -> void:
 		_hook_aimed()
 		return
 	var wait := _harpoon_wait()
-	if wait > 0.0 and wait <= Tuning.ACTION_BUFFER_S + 0.0001:
-		kit.harpoon_buffer = Tuning.ACTION_BUFFER_S
+	if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+		kit.harpoon_buffer = FeelTuning.live().action_buffer_s
 		return
 	_refuse_harpoon()
 
@@ -1538,7 +1550,7 @@ func _keep_slam(pressed: bool) -> void:
 		return
 	_slam_waits = false
 	if kit.on(Augments.SLAM) and not state.grounded:
-		kit.slam_buffer = Tuning.SLAM_BUFFER_S
+		kit.slam_buffer = FeelTuning.live().slam_buffer_s
 
 
 func slam_key_busy() -> bool:
@@ -1580,7 +1592,7 @@ func _read_ctrl(delta := 0.0) -> void:
 			_fail("haul", "busy")
 		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
 				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
-			kit.slam_buffer = Tuning.SLAM_BUFFER_S
+			kit.slam_buffer = FeelTuning.live().slam_buffer_s
 		elif not kit.hooked and _ctrl_idle():
 			_fail("haul", "no_line")
 	if kit.mounted:
@@ -1738,7 +1750,7 @@ func _route_interact() -> void:
 		intent.mount_pressed = false
 	elif not _frozen and not face and not tree.knob("mount_pass") and not (talk_claim.is_valid() and talk_claim.call()):
 		if kit.on(Augments.PYLON) and state.velocity.length() >= PLANT_WAITS_MPS:
-			_plant_waits = Tuning.ACTION_BUFFER_S
+			_plant_waits = FeelTuning.live().action_buffer_s
 		else:
 			_fail("interact", "nothing")
 

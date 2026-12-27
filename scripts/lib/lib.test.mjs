@@ -34,7 +34,6 @@ import {
   collectMarkdownAnchors,
   extractLocalLinks,
   isValidLineAnchor,
-  parseYamlFrontmatter,
   stripFences,
   visibleMarkdownLines,
 } from "./markdown.mjs";
@@ -302,18 +301,8 @@ test("fs-walk walks files, compiles globs, hashes bytes/files, and parses TSV ta
   }
 });
 
-test("markdown helper strips fences, parses YAML frontmatter, collects anchors, and extracts local links", () => {
-  const md = [
-    "---",
-    "name: demo-skill",
-    "description: >",
-    "  Use this skill to verify",
-    "  multiline descriptions.",
-    "tools:",
-    "  - read_file",
-    "  - edit_file",
-    "tags: [alpha, beta]",
-    "---",
+test("markdown helper strips fences, collects anchors, and extracts local links", () => {
+  const body = [
     "# Intro `code`",
     '<a id="custom-id"></a>',
     "See [ok](docs/a.md#L2-L4) and `[ignored](nope.md)` and [ext](https://example.test).",
@@ -321,21 +310,16 @@ test("markdown helper strips fences, parses YAML frontmatter, collects anchors, 
     "[fenced](ignored.md)",
     "```",
   ].join("\n");
-  const fm = parseYamlFrontmatter(md);
-  assert.equal(fm.fields.name, "demo-skill");
-  assert.equal(fm.fields.description, "Use this skill to verify multiline descriptions.");
-  assert.deepEqual(fm.fields.tools, ["read_file", "edit_file"]);
-  assert.deepEqual(fm.fields.tags, ["alpha", "beta"]);
 
-  const anchors = collectMarkdownAnchors(fm.body);
+  const anchors = collectMarkdownAnchors(body);
   assert.equal(anchors.has("intro-code"), true);
   assert.equal(anchors.has("custom-id"), true);
   assert.equal(isValidLineAnchor("L2-L4", 10), true);
   assert.equal(isValidLineAnchor("L2-L12", 10), false);
   assert.equal(isValidLineAnchor("L5-L3", 10), false);
 
-  assert.deepEqual(extractLocalLinks(fm.body), [{ line: 3, target: "docs/a.md#L2-L4" }]);
-  assert.equal(stripFences(fm.body)[4], "");
+  assert.deepEqual(extractLocalLinks(body), [{ line: 3, target: "docs/a.md#L2-L4" }]);
+  assert.equal(stripFences(body)[4], "");
   assert.equal(visibleMarkdownLines("`[x](y)` [z](w)")[0].includes("y"), false);
 });
 

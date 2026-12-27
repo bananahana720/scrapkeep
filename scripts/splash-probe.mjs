@@ -86,7 +86,10 @@ async function main() {
   try {
     child = spawn(
       godot,
-      ["--path", path.join(root, "sketches/core-loop"), "--rendering-driver", "opengl3"],
+      [
+        ...["--audio-driver", "Dummy", "--path", path.join(root, "sketches/core-loop")],
+        ...["--rendering-driver", "opengl3"],
+      ],
       { env, stdio: "ignore" },
     );
     child.on("error", (error) => fail(`cannot start Godot \`${godot}\`: ${error.message}`));

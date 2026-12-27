@@ -134,8 +134,8 @@ func _fight_over() -> void:
 	await _wait(game, 1.0)
 	_t.check("the last phase's words are waiting", director.is_waiting("boss_beat"))
 	mod.seat_bolt()
-	await physics_frame
-	await physics_frame
+	# The lines are looked through every 0.033 s (moment_watch.gd LOOK_S).
+	await _wait(game, 0.05)
 	_t.check("nothing of the fight waits once it is over",
 		not director.is_waiting("boss_beat") and not director.is_waiting("boss_cue"))
 	await _wait(game, WAIT_S)

@@ -271,7 +271,7 @@ if region is not None:
 old = target.data
 target.data = me
 me.name = old.name
-for o in new:
+for o in [o for o in list(bpy.context.scene.objects) if o not in ref_objs]:
     bpy.data.objects.remove(o, do_unlink=True)
 for im in list(bpy.data.images):
     bpy.data.images.remove(im)

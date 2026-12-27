@@ -78,7 +78,7 @@ const BOT_MARKER = /^#\s*smoke:\s*bots\b/;
 const FIXED_FPS_MARKER = /^#\s*smoke:.*\bfixed-fps=(\d+)\b/;
 const SCRIPT_ERRORS_MARKER = /^#\s*smoke:.*\bscript-errors=(\d+)\b/;
 const MAX_FIXED_FPS = 1000;
-const MARKER_LINES = 5;
+export const MARKER_LINES = 5;
 
 const TIMEOUT_MARKER = /^#\s*smoke:.*\btimeout=(\d+)s\b/;
 const MAX_TIMEOUT_MS = 360_000;

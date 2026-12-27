@@ -261,10 +261,6 @@ static func bar_color_for(open: bool) -> Color:
 	return EventKinds.state_color("open") if open else EventKinds.role_color("neutral")
 
 
-static func crack_backing() -> Color:
-	return UiDraw.OUTLINE
-
-
 func glyph_id() -> String:
 	if not active():
 		return ""

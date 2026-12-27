@@ -353,6 +353,8 @@ func _fight_mix() -> void:
 	audio.tend_fight_room("miniboss", 10.0)
 	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
 		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
+	var above := linear_to_db((AudioServer.get_bus_effect(rest, 1) as AudioEffectFilter).gain) * 2.0
+	_check("above the tune they are as loud in a fight as on the road", AudioServer.get_bus_volume_db(rest) + above >= 0.0, "%.1f dB and %+.1f dB above the tune" % [AudioServer.get_bus_volume_db(rest), above])
 	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("threat_tick", true)) == "SfxWarn")
 	_check("being hurt has its weight with the hits, though it is protected like a warning", MixRows.lane_of("hurt", true) == "hits")

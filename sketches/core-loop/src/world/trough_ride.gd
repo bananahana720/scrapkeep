@@ -68,7 +68,6 @@ const WATER_FIRST_S := 0.35
 const FLOAT_ACCEL := 40.0
 const FLOAT_DAMP := 5.0
 
-const OUT_BELOW_M := 4.0
 const OUT_S := 0.5
 const GROUND_HALF_M := 16.0
 const GROUND_OUT_M := 75.0

@@ -4,11 +4,12 @@ extends SceneTree
 # - It comes piece by piece and in no one's way: no picture gets more than one piece past its share.
 # - It takes its sun and air only from the park it belongs to, when the ball comes there, and there is one of it.
 # - The picture that covers the way waits until it stands.
-# PLANT --plant-no-land-ahead -> [stands before the ball comes]
+# PLANT --plant-no-land-ahead -> [the next park's far land stands before the ball comes]
 # PLANT --plant-nobody-waits -> [the picture waits for land that is not up]
 
 const Game := preload("res://src/game.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -40,9 +41,11 @@ func _run() -> void:
 		stage.get_node(FarLand.NAME).free()
 	var land := stage.get_node_or_null(FarLand.NAME)
 	var grew := 0
+	# Others have used up nearly all of the share in every picture, so that a fast computer has no time for a second piece.
 	for i in 1200:
 		if land == null or land.is_ready():
 			break
+		BuildBudget.record(FarLand.EARLY_USEC - 1 - BuildBudget.spent_usec())
 		var before: int = land.get_child_count()
 		await process_frame
 		grew = maxi(grew, land.get_child_count() - before)

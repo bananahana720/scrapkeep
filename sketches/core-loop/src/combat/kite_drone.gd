@@ -43,7 +43,6 @@ const SLIPSTREAM_HOP := 4.5
 
 var dives := 0
 var batted := 0
-var air_rams := 0
 var swoops := 0
 var slipstream_rides := 0
 var slipstream_active := false
@@ -498,7 +497,6 @@ func _watch_air_ram() -> void:
 		return
 	if terrain != null and global_position.y - terrain.height(global_position.x, global_position.z) < AIR_CLEAR:
 		return
-	air_rams += 1
 	last_damage_source = "air_ram"
 	if RosterHighdraft.grown(self) and riding == "gap":
 		var heading: Vector3 = player.planar_velocity()
