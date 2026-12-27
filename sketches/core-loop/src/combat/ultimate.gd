@@ -125,6 +125,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	ctx.events.dismounted.connect(_outpost_depart)
 	name = "Ultimate"
 	ctx.player.abilities.meter = meter
+	ctx.player.abilities.ultimate_refusal = can_start
 	ctx.player.set_piece_phase = Callable(self, "phase")
 	ctx.run.defend_hook = Callable(self, "defend")
 	ctx.run.ride_hook = Callable(self, "active")
@@ -245,6 +246,16 @@ func remaining_flight_seconds() -> float:
 	return left
 
 
+# How much of the running set piece is over, 0 to 1. It runs from the take-off to the landing.
+func progress() -> float:
+	if _phase != FLIGHT:
+		return 1.0 if _phase == RECOVER else 0.0
+	var whole := 0.0
+	for leg in _plan["legs"]:
+		whole += float(leg["seconds"])
+	return clampf(1.0 - remaining_flight_seconds() / maxf(whole, 0.05), 0.0, 1.0)
+
+
 func _on_stage_entered(_stage: int, retry: bool) -> void:
 	_outpost_encore = false
 	_abort("stage")
@@ -318,7 +329,7 @@ func _ult_id() -> String:
 
 
 func can_start() -> String:
-	if active() or ctx.flow == null or not ctx.flow.in_play() or ctx.flow.state_name() == "launch" or ctx.player.frozen():
+	if active() or ctx.flow == null or not ctx.flow.in_play() or ctx.flow.leaving() or ctx.player.frozen():
 		return "busy"
 	if not meter.full():
 		return "uncharged"
@@ -600,7 +611,7 @@ func _physics_process(delta: float) -> void:
 func _ult_bufferable() -> bool:
 	if ctx.flow == null or not ctx.flow.in_play() or ctx.player.frozen():
 		return false
-	if ctx.flow.state_name() == "launch":
+	if ctx.flow.leaving():
 		return meter.full()
 	return not meter.full() and UltimateMeter.CAP - meter.value <= 5.0
 

@@ -104,11 +104,6 @@ class Hanger extends Node2D:
 var gauge := GaugeFace.new(RIM)
 # Off where another instrument gives the answer when the world asks for a tool.
 var answers := true
-# On while a set piece has the stage: the pipe stays, what hangs from it is gone.
-var put_away := false:
-	set(value):
-		put_away = value
-		_hang(_pipe.visible)
 var _board := Control.new()
 var _pipe := ToolFace.Layer.new(_draw_pipe)
 var _hangers := {}
@@ -154,7 +149,6 @@ func show_reading(reading: Reading, _delta: float) -> void:
 		if hanger == null:
 			hanger = Hanger.new()
 			_hangers[tool.slot] = hanger
-			hanger.visible = not put_away
 			_board.add_child(hanger)
 		var wide: float = STEP[ToolFace.kind(tool)]
 		hanger.position = Vector2(x + wide * 0.5, size.y - PIPE_UP + MOUTH) + ToolFace.jolt(tool)
@@ -204,7 +198,7 @@ func _with_tools(on: bool) -> void:
 
 func _hang(on: bool) -> void:
 	for hanger: Hanger in _hangers.values():
-		hanger.visible = on and not put_away
+		hanger.visible = on
 
 
 func _draw_pipe_anew() -> void:
