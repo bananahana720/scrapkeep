@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ClassDef := preload("res://src/core/class_def.gd")

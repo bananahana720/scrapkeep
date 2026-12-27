@@ -208,7 +208,6 @@ var camp_hub:
 		return camp_hub
 var _menu_step := 0
 var _menu_wait := -1
-var _menu_requested := -1
 var _bg_queue: Array[String] = []
 var _bg_inflight := ""
 var _bg_loaded := {}
@@ -1031,12 +1030,6 @@ func _take_script(path: String) -> Script:
 		if threaded != null:
 			_bg_loaded[path] = threaded
 			return threaded
-	if _menu_requested >= 0 and _menu_requested < MENU_PATHS.size() and MENU_PATHS[_menu_requested] == path:
-		_menu_requested = -1
-		var threaded: Script = ResourceLoader.load_threaded_get(path) as Script
-		if threaded != null:
-			_bg_loaded[path] = threaded
-			return threaded
 	var script: Script = load(path) as Script
 	if script != null:
 		_bg_loaded[path] = script
@@ -1053,11 +1046,6 @@ func _settle_bg_loads() -> void:
 		if ResourceLoader.load_threaded_get_status(_bg_inflight) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			_bg_loaded[_bg_inflight] = ResourceLoader.load_threaded_get(_bg_inflight)
 		_bg_inflight = ""
-	if _menu_requested >= 0 and _menu_requested < MENU_PATHS.size():
-		var path: String = MENU_PATHS[_menu_requested]
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_bg_loaded[path] = ResourceLoader.load_threaded_get(path)
-		_menu_requested = -1
 	_bg_queue.clear()
 
 
@@ -1981,27 +1969,6 @@ func set_quality(level: int) -> void:
 static func set_motion_statics(on: bool) -> void:
 	UiTokens.reduced_motion = on
 	MotionPrefs.reduced_motion = on
-	if ResourceLoader.has_cached(ABILITY_BAR_PATH):
-		var AbilityBar: Variant = load(ABILITY_BAR_PATH)
-		AbilityBar.reduced_motion = on
-	if ResourceLoader.has_cached(AIM_RETICLE_PATH):
-		var AimReticle: Variant = load(AIM_RETICLE_PATH)
-		AimReticle.reduced_motion = on
-	if ResourceLoader.has_cached(REWARD_VIEW_PATH):
-		var RewardView: Variant = load(REWARD_VIEW_PATH)
-		RewardView.reduced_motion = on
-	if ResourceLoader.has_cached(MOSS_BUBBLE_PATH):
-		var MossBubble: Variant = load(MOSS_BUBBLE_PATH)
-		MossBubble.reduced_motion = on
-	if ResourceLoader.has_cached(CLASS_CARD_PATH):
-		var ClassCard: Variant = load(CLASS_CARD_PATH)
-		ClassCard.reduced_motion = on
-	if ResourceLoader.has_cached(PILOT_ANTICS_PATH):
-		var PilotAntics: Variant = load(PILOT_ANTICS_PATH)
-		PilotAntics.reduced_motion = on
-	if ResourceLoader.has_cached(CLASS_PREVIEW_PATH):
-		var ClassPreview: Variant = load(CLASS_PREVIEW_PATH)
-		ClassPreview.reduced_motion = on
 	for spec in MOTION_STATIC_SPECS:
 		var path := String(spec[0])
 		if not ResourceLoader.has_cached(path):

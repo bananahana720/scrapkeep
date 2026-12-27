@@ -34,9 +34,6 @@ var ctx
 var system
 var cages: Array = []
 var _done := {}
-var _pending_specs: Array = []
-var _pending_stage_id := -1
-var _entry_skip_frame := -1
 var _loading_paths: Array[String] = []
 
 
@@ -355,13 +352,11 @@ func _spawn_cage(spec: Dictionary) -> void:
 
 
 func is_built() -> bool:
-	return _pending_specs.is_empty()
+	return true
 
 
 func finish_build() -> void:
 	_settle_loads()
-	while not _pending_specs.is_empty():
-		_spawn_cage(_pending_specs.pop_front())
 
 
 func _settle_loads() -> void:
@@ -371,41 +366,12 @@ func _settle_loads() -> void:
 	_loading_paths.clear()
 
 
-func _process(_delta: float) -> void:
-	if _pending_specs.is_empty():
-		return
-	if Engine.get_process_frames() <= _entry_skip_frame:
-		return
-	_entry_skip_frame = -1
-	if ctx == null or ctx.run.stage != _pending_stage_id:
-		_pending_specs.clear()
-		return
-	for p: String in _loading_paths.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(p)
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
-		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(p)
-		_loading_paths.erase(p)
-	var next_spec: Dictionary = _pending_specs[0]
-	var q := String(next_spec.get("quest", ""))
-	var cid := String(next_spec.get("pilot", PILOT_QUESTS.get(q, "")))
-	if cid != "":
-		var pres = ctx.root.get_node_or_null("Presentation") if ctx.root != null else null
-		var hero = pres.hero_assets if pres != null and pres.get("hero_assets") != null else null
-		if hero != null and hero.has_method("poll_pilot_scene") and not hero.poll_pilot_scene(cid):
-			return
-	_spawn_cage(_pending_specs.pop_front())
-
-
 func _exit_tree() -> void:
 	_settle_loads()
 	StageReaper.flush(self)
 
 
 func clear() -> void:
-	_pending_specs.clear()
-	_pending_stage_id = -1
 	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
 	var dying: Array = []
 	var old_cages: Array = cages.duplicate()

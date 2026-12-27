@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 

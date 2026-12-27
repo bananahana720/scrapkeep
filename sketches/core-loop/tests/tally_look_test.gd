@@ -36,7 +36,6 @@ const LEDGER_CREAM := "#e6d9b8"
 const BRASS := "#d9b44a"
 const CUES := ["tally_balance_due", "tally_ready", "tally_break", "mind_tally"]
 const Palette := preload("res://src/core/palette.gd")
-const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 # E2-05's shell budget: draws in play (registry exception 11; never past 13), triangles under the
 # Hoberman shell band's top (hero_six_pilot_budget_test SHELL_CAP), and the weapon reach Andrew
 # lifted from PILOT-CADENCE section 5.1's 1.35 m to 1.70 m (23 Nov 2026, cutaway-first heroes).

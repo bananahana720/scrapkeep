@@ -7,7 +7,6 @@ const Opening := preload("res://src/presentation/opening.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const UiDraw := preload("res://src/ui/ui_draw.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Ruling bw: a run's opening is said one voice at a time (src/presentation/opening.gd). A first

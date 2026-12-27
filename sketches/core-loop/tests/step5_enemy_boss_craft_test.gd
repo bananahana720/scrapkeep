@@ -1,7 +1,6 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
-const Palette := preload("res://src/core/palette.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")

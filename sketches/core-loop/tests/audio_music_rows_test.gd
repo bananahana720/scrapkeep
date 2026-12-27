@@ -5,7 +5,6 @@ extends SceneTree
 # the zone themes must fail. This checks selection without requiring packaged Oggs.
 const Game := preload("res://src/game.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
-const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")

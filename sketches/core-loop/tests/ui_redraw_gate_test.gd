@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Palette := preload("res://src/core/palette.gd")
 
 # The HUD redraws only when a shown value changes (perf-lab H4). In a calm, idle scene
 # the gauges, objective, ability bar, key glyphs, edge markers and the part name each draw

@@ -15,7 +15,6 @@ extends SceneTree
 # Evidence limit: headless Godot physics with the 4.7.2 trimesh; no feel, look or render claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 

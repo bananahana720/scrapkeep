@@ -1,11 +1,8 @@
 extends SceneTree
 # F6 2026-10-04: the Warden magnet ring is gone; the pulse and core rings stay.
 
-const Game := preload("res://src/game.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
-const Enemy := preload("res://src/combat/enemy.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")

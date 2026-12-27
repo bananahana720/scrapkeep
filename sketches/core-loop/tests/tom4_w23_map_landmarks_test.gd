@@ -18,14 +18,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _capture_dir() -> String:
-	var args := OS.get_cmdline_user_args()
-	for i in args.size() - 1:
-		if args[i] == "--capture-out":
-			return args[i + 1]
-	return ""
-
-
 func _run() -> void:
 	StageMap.reset_for_tests()
 	LandmarkProxy.reset_for_tests()
@@ -38,10 +30,6 @@ func _run() -> void:
 	_check_landmark_proxies()
 	_check_flash_guard_and_resets()
 	_check_planted_greybox_trap()
-
-	var out_dir := _capture_dir()
-	if out_dir != "":
-		await _render_showcase_stills(out_dir)
 
 	FlashGuard.on = false
 	StageMap.reset_for_tests()
@@ -257,143 +245,3 @@ func _check_planted_greybox_trap() -> void:
 	var caught := _find_raw_primitives(trap, true)
 	_t.eq("planted greybox trap catches raw SphereMesh and BoxMesh", caught.size(), 2)
 	trap.free()
-
-
-func _render_showcase_stills(out_dir: String) -> void:
-	DirAccess.make_dir_recursive_absolute(out_dir)
-	var stage := Node3D.new()
-	root.add_child(stage)
-
-	var env_node := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("36424a")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("d8d2c4")
-	env.ambient_light_energy = 0.85
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env_node.environment = env
-	stage.add_child(env_node)
-
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("fff0d8")
-	sun.light_energy = 1.75
-	sun.rotation_degrees = Vector3(-34.0, 32.0, 0.0)
-	stage.add_child(sun)
-
-	var fill := DirectionalLight3D.new()
-	fill.light_color = Color("a4c8d8")
-	fill.light_energy = 0.75
-	fill.rotation_degrees = Vector3(-16.0, -145.0, 0.0)
-	stage.add_child(fill)
-
-	var cam := Camera3D.new()
-	cam.fov = 46.0
-	cam.far = 2000.0
-	stage.add_child(cam)
-	cam.make_current()
-
-	var gorge_show := Node3D.new()
-	stage.add_child(gorge_show)
-	var floor_mesh := MeshInstance3D.new()
-	floor_mesh.mesh = StageMap.crafted_box_mesh(Vector3(110.0, 0.8, 84.0), 0.1)
-	floor_mesh.material_override = CraftPropMeshes.weathered_material(Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.35), 0.88, 0.08, 0.0, "showcase_floor")
-	floor_mesh.position = Vector3(0.0, -0.4, 0.0)
-	gorge_show.add_child(floor_mesh)
-
-	var pillar_mat := CraftPropMeshes.weathered_material(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.15), 0.68, 0.28, 0.0, "show_pillar")
-	var band_mat := CraftPropMeshes.weathered_material(Palette.RUST, 0.64, 0.38, 0.0, "show_band")
-	var conduit_mat := CraftPropMeshes.weathered_material(Palette.COPPER, 0.56, 0.44, 0.0, "show_conduit")
-	var light_mat := Palette.solid(MapGorge.ANCIENT, 2.4)
-	var gorge := MapGorge.new()
-	MapGorge._crafted_pillar_body(gorge_show, 4.0, 24.0, Vector3(-18.0, 12.0, -6.0), pillar_mat)
-	gorge._seams(gorge_show, Vector3(-18.0, 0.0, -6.0), 4.0, 24.0, light_mat)
-	MapGorge._ring(gorge_show, Vector3(-18.0, 14.0, -6.0), 5.2, band_mat)
-	MapGorge._visual_cylinder(gorge_show, 0.65, 20.0, Vector3(-13.4, 10.0, -6.0), conduit_mat)
-	MapGorge._tower_beacon(gorge_show, Vector3(-18.0, 27.2, -6.0), pillar_mat, conduit_mat, band_mat)
-
-	MapGorge._control_house_trim(gorge_show, Vector3(10.0, 0.0, -10.0))
-	StageMap.box(gorge_show, Vector3(18.0, 10.0, 12.0), Vector3(10.0, 4.5, -10.0),
-		StageMap.dressed_surface(Palette.VERDIGRIS, 0, Vector3(18.0, 10.0, 12.0)))
-
-	gorge._reactor_vent(gorge_show, func(_x: float, _z: float, _o := 0.0) -> Vector3: return Vector3(0.0, 0.0, 5.0), pillar_mat, light_mat)
-	StageMap.grapple_post(gorge_show, Vector3(-7.0, 0.0, 9.0), 11.0)
-	var dish_under := MeshInstance3D.new()
-	dish_under.mesh = MapGorge._dish_under_truss_mesh()
-	dish_under.material_override = pillar_mat
-	dish_under.position = Vector3(18.0, 13.0, 7.0)
-	dish_under.scale = Vector3.ONE * 0.45
-	gorge_show.add_child(dish_under)
-	var spawn_bezel := MeshInstance3D.new()
-	spawn_bezel.mesh = MapReach._spawn_seam_bezel_mesh()
-	spawn_bezel.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL, 0.68, 0.35, 0.0, "show_bezel")
-	spawn_bezel.position = Vector3(-14.0, 0.08, 12.0)
-	gorge_show.add_child(spawn_bezel)
-	var spawn_glow := MeshInstance3D.new()
-	spawn_glow.mesh = MapReach._spawn_seam_glow_mesh()
-	spawn_glow.material_override = CraftPropMeshes.weathered_material(MapReach.ANCIENT, 0.32, 0.08, 1.4, "show_glow", false)
-	spawn_glow.position = Vector3(-14.0, 0.10, 12.0)
-	gorge_show.add_child(spawn_glow)
-
-	cam.look_at_from_position(Vector3(-2.0, 24.0, 46.0), Vector3(-1.0, 12.0, -2.0), Vector3.UP)
-	await _snap_resolutions(out_dir, "gorge_reach_landmarks")
-	gorge_show.free()
-
-	var proxy_show := Node3D.new()
-	stage.add_child(proxy_show)
-	var specs := [
-		{"kind": "headframe", "pos": Vector3(-34.0, 2.0, 0.0), "scale": 0.16, "ground": func(_x: float, _z: float) -> float: return 0.0},
-		{"kind": "sinkhole", "pos": Vector3(-10.0, 14.0, 0.0), "scale": 0.085, "ground": Callable()},
-		{"kind": "sky_island", "pos": Vector3(14.0, 4.0, 0.0), "scale": 0.08, "ground": Callable()},
-		{"kind": "spire", "pos": Vector3(36.0, 0.0, 0.0), "scale": 0.085, "ground": Callable()},
-	]
-	for spec in specs:
-		var holder := Node3D.new()
-		holder.position = spec["pos"]
-		holder.scale = Vector3.ONE * float(spec["scale"])
-		proxy_show.add_child(holder)
-		LandmarkProxy.build(spec["kind"], holder, Transform3D.IDENTITY, spec["ground"], -140.0)
-
-	cam.look_at_from_position(Vector3(1.0, 22.0, 62.0), Vector3(1.0, 14.0, 0.0), Vector3.UP)
-	await _snap_resolutions(out_dir, "w23_landmark_proxies")
-	proxy_show.free()
-
-	var control_show := Node3D.new()
-	stage.add_child(control_show)
-	var raw_mat := StandardMaterial3D.new()
-	raw_mat.albedo_color = Color("8a8a8a")
-	raw_mat.roughness = 0.9
-	for i in 4:
-		var m := MeshInstance3D.new()
-		if i % 2 == 0:
-			var b := BoxMesh.new()
-			b.size = Vector3(8.0, 14.0, 8.0)
-			m.mesh = b
-		else:
-			var s := SphereMesh.new()
-			s.radius = 5.5
-			s.height = 11.0
-			m.mesh = s
-		m.material_override = raw_mat
-		m.position = Vector3(-24.0 + i * 16.0, 8.0, 0.0)
-		control_show.add_child(m)
-	cam.look_at_from_position(Vector3(0.0, 18.0, 44.0), Vector3(0.0, 8.0, 0.0), Vector3.UP)
-	await _snap_resolutions(out_dir, "planted_control")
-	control_show.free()
-	stage.free()
-
-
-func _capture_tag() -> String:
-	var args := OS.get_cmdline_user_args()
-	for i in args.size() - 1:
-		if args[i] == "--capture-tag":
-			return args[i + 1]
-	return "1080p"
-
-
-func _snap_resolutions(out_dir: String, prefix: String) -> void:
-	for _i in 6:
-		await process_frame
-	var img := root.get_viewport().get_texture().get_image()
-	if img != null:
-		img.save_png(out_dir.path_join("%s_%s.png" % [prefix, _capture_tag()]))

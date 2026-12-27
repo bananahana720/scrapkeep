@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
-const Augments := preload("res://src/movement/augments.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
 # Knockback by weapon class (v3 W11), through combat's real hit on real chasers: at the

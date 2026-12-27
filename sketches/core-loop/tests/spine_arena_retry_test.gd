@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")

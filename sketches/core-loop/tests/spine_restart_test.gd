@@ -1,7 +1,6 @@
 # smoke: solo (verdict reads wall time: retry and replay must take under one second)
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 

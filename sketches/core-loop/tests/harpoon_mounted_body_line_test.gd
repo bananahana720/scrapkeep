@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Augments := preload("res://src/movement/augments.gd")
 
 const PILOTS := {"sable": "pylon_engineer", "rivet": "runner_gunner", "kest": "demolitions_caster"}
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)

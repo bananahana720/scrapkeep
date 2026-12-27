@@ -191,15 +191,6 @@ func _check_fallbacks_and_build_read() -> void:
 
 
 func _check_live_stage_and_capture() -> void:
-	var capture := OS.get_environment("TOM4_CAPTURE_DIR")
-	var size_env := OS.get_environment("TOM4_SIZE")
-	if capture != "" and DisplayServer.get_name() != "headless":
-		if size_env == "720p":
-			root.size = Vector2i(1280, 720)
-		else:
-			root.size = Vector2i(1920, 1080)
-		DirAccess.make_dir_recursive_absolute(capture)
-
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "alpha"
@@ -229,51 +220,6 @@ func _check_live_stage_and_capture() -> void:
 	_t.check("Patch intro antics shot renders non-empty caption and sfx", antics_ok)
 	player.skip()
 	await process_frame
-
-	if capture != "" and DisplayServer.get_name() != "headless":
-		var tag := size_env if size_env != "" else "1080p"
-		for _f in 12:
-			await process_frame
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(capture.path_join("title_%s.png" % tag))
-
-		var bay_host := Control.new()
-		bay_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var bg := ColorRect.new()
-		bg.color = Color("161a22")
-		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		bay_host.add_child(bg)
-		var hbox := HBoxContainer.new()
-		hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		hbox.add_theme_constant_override("separation", 24)
-		bay_host.add_child(hbox)
-		var half := Vector2(float(root.size.x) * 0.48, float(root.size.y) * 0.92)
-		var patch_bay := ClassPreview.new(_patch_def("line_splicer"), half)
-		patch_bay.open = 1.0
-		patch_bay._pose(0.36)
-		patch_bay._frame(1.0)
-		var tarn_bay := ClassPreview.new(ClassDef.by_id("tarn"), half)
-		tarn_bay.open = 1.0
-		tarn_bay._pose(0.50)
-		tarn_bay._frame(1.0)
-		hbox.add_child(patch_bay)
-		hbox.add_child(tarn_bay)
-		var layer := CanvasLayer.new()
-		layer.layer = 20
-		layer.add_child(bay_host)
-		root.add_child(layer)
-		for _f in 10:
-			await process_frame
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(capture.path_join("patch_tarn_preview_%s.png" % tag))
-		layer.queue_free()
-		await process_frame
-
-		game.flow.press_start()
-		for _f in 16:
-			await process_frame
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(capture.path_join("pilot_select_%s.png" % tag))
 
 	game.free()
 	await process_frame

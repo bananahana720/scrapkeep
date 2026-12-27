@@ -3,11 +3,9 @@ extends SceneTree
 
 # Legacy plating/third-stage rule: use the multiworld double, not the alpha route.
 
-const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
 const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
-const Objectives := preload("res://src/core/objectives.gd")
 
 # The objective line names the Warden, the player's punch against its plating and the
 # stage's hint, never the word optional. The HUD shows the row objectives.gd picks in at

@@ -11,7 +11,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
-const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")

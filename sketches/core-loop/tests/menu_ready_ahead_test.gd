@@ -3,7 +3,6 @@ extends SceneTree
 const Palette := preload("res://src/core/palette.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The setup work taken off the menu-ready path (MENU-READY, cloud exported build): the workshop sky

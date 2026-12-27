@@ -1,10 +1,7 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for b1679c8.
-# loot SHA256 d85b50b76df695396024904cc3a9245d9fa636352144869cc21c8086c73111e3 -> a443c521830c8c6a85bd87e6c153c1b451adac1644056a8f8b4787d5a7ade3fe; Load Dividend added to the catalogue.
 extends SceneTree
 
 const Parts := preload("res://src/build/parts.gd")
 const Build := preload("res://src/build/build.gd")
-const RunState := preload("res://src/core/run_state.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
@@ -99,31 +96,7 @@ func _loot_parity() -> void:
 	var digest := text.sha256_text()
 	_check("loot", not "riveted_shell" in text, "riveted_shell absent from ids, rows, pools and 50 rolls")
 	print("[loot digest] ids %d rows %d sha256 %s" % [Parts.ids().size(), Parts.rows().size(), digest])
-	# 2026-10-12 SR9 merge: relay_convergence adds one id and one row (98 and 98); it waits on the
-	# relay.convergence seam, so pools and rolls are unchanged. Was a443c521 (GP5, 2026-10-08).
-	# 2026-10-15 PC-POOL re-pin: five wave 11 verb rows changed (three became class parts, Live Line
-	# and Drop Weight changed knob), so the pool list and the seeded rolls moved. Was f45eadc3 (SR9).
-	# 2026-10-15 SQ19b re-pin: Tally's winch_pawl adds one id and one row (99 and 99); a diff of
-	# this digest's input at base and head shows only the size line and the id list move, with
-	# winch_pawl the one new id, and the five sable pools and 50 rolls unchanged. Was 7bb9a5f9 (PC-POOL).
-	# 2026-10-22 W19 re-pin: the earned save's spare_frame adds one id and one row (100 and 100). It is
-	# rare_plus, so it joins the relic and rare-plus pools and no seeded roll moves. Removing
-	# spare_frame from the id list and those two pools and setting both counts to 99 reproduces
-	# 4f7ed07d byte for byte. Was 4f7ed07d (SQ19b).
-	# 2026-10-27 W20 cobalt rung re-pin: impact_driver becomes rare (tier 2 kept) and four catalogue
-	# rares gain a touches verb; ids and row count stay 100 and 100.
-	# 2026-11-21 W45-B1 re-pin: six seamless admitted items.gd rows (overcharge_coil, ten_pin,
-	# echo_charge, domino_wire, last_word, par_chip) plus seam-gated helix_drill move from rare_plus
-	# (relic) to cobalt rare per ruling bn so Spare Frame stays the park table's only relic; ids and
-	# row count stay 100 and 100, and those six move from the relic pool into the rare pool. Was a7edaf46 (W20).
-	# 2026-11-21 W45-B2 U6 re-pin: Slag Pike and Halo Rig join the catalogue and the alpha table, so
-	# ids and rows go from 100 to 102 and the pools and seeded rolls can draw them. Was afa1d8cc (W45-B1).
-	# 2026-11-21 W45-B2 U7 re-pin: the five verb items (backwash, barbed_reel, faultline_cap, second_bell,
-	# long_leash) join the catalogue and the alpha table, so ids and rows go from 102 to 107. Was b15787f4 (U6).
-	# 2026-11-25 W47-W50 re-pin: brass_drum and heavy_breech join Items.TABLE (ids and rows go from 107 to 109),
-	# and W50-ISAAC-PARTS adds 8 expansion parts via all_rows() / AlphaDefs.EXPANSION_PARTS to offer_pool() and
-	# seeded rolls; riveted_shell remains absent from ids, rows, pools and all 50 rolls. Was 43ea16b3 (W45-B2 U7).
 	# 2026-12-10 Phase 2 re-pin: ItemGen.ELEMENTS adds "heat" and ItemGen.roll_id draws from
 	# TEMPLATES.keys(), moving the non-leaning sable generated-roll slice while Parts.ids()/rows() stay at 109
-	# and riveted_shell remains absent from ids, rows, pools, and all 50 rolls. Was 84cf8b2e (W47-W50).
+	# and riveted_shell remains absent from ids, rows, pools, and all 50 rolls.
 	_check("loot parity", digest == "e2f90a54c4628ec9cd2d6502be27a55d671446e06d212f042bd4cf478d97b838", "digest matches the Phase 2 ItemGen re-pin (2026-12-10: ItemGen adds heat element + TEMPLATES trigger pool, 109 ids/rows; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")

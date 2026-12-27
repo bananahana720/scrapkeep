@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")

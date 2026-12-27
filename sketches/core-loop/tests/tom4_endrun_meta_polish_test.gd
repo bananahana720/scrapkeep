@@ -20,7 +20,6 @@ const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("tom4_endrun_meta_polish_test")
 var _mutate := ""
-var _capture_dir := ""
 var _game
 
 
@@ -53,8 +52,6 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mutate="):
 			_mutate = arg.trim_prefix("--mutate=")
-		elif arg.begins_with("--capture-dir="):
-			_capture_dir = arg.trim_prefix("--capture-dir=")
 	_run.call_deferred()
 
 
@@ -90,71 +87,12 @@ func _run() -> void:
 	await _test_logbook_page()
 	await _test_work_orders_page()
 	await _test_companion_panel()
-	if _capture_dir != "":
-		await _capture_stills(_capture_dir)
 
 	UiTokens.reduced_motion = false
 	EndingSequence.reset_for_tests()
 	if is_instance_valid(_game):
 		_game.free()
 	quit(_t.verdict())
-
-
-func _save_shot(dir: String, filename: String) -> void:
-	await _frames(4)
-	var img := root.get_texture().get_image()
-	if img != null:
-		img.save_png(dir.path_join(filename))
-
-
-func _capture_stills(dir: String) -> void:
-	DirAccess.make_dir_recursive_absolute(dir)
-	var tag := "1080p" if root.size.y >= 1000 else "720p"
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	root.add_child(layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0.09, 0.1, 0.11, 1.0)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(bg)
-
-	UiTokens.reduced_motion = true
-	var radio_page := RadioPage.new()
-	radio_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(radio_page)
-	var profile = _game.ctx.profile
-	var radio := Radio.new()
-	var takes := RadioTakes.take_ids()
-	for i in mini(4, takes.size()):
-		profile.hear_tune(takes[i])
-	radio.mixtapes[0]["ids"] = [takes[0], takes[1]]
-	radio.station = Radio.MIXTAPE
-	radio.track = takes[0]
-	radio_page.refresh(profile, radio)
-	radio_page.visible = true
-	await _save_shot(dir, "radio_page_%s.png" % tag)
-	radio_page.queue_free()
-
-	var banner := CodexBanner.new()
-	banner.cards = true
-	layer.add_child(banner)
-	var clock_ms := [5000]
-	banner.now_ms = func(): return clock_ms[0]
-	banner.show_discovery("Spillway Log", "lore", "Waterline marks from the first shift.", "Found", "capture_card_1")
-	await _save_shot(dir, "codex_banner_%s.png" % tag)
-	banner.queue_free()
-
-	var seq := EndingSequence.new()
-	layer.add_child(seq)
-	seq.start(_game, {}, false)
-	seq.set_process(false)
-	seq.elapsed = EndingSequence.WORLD_SECONDS * 3.0 + 2.0
-	seq.advance(0.0)
-	await _save_shot(dir, "ending_reduced_motion_%s.png" % tag)
-	seq.cancel()
-	seq.queue_free()
-	layer.queue_free()
-	UiTokens.reduced_motion = false
 
 
 func _test_codex_banner() -> void:

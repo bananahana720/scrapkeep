@@ -1,7 +1,6 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
-const Graph := preload("res://src/world/park/park_graph.gd")
 const LAYERS := 24
 
 var t := T.new("park_graph_precision_test")

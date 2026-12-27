@@ -5,7 +5,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const BotOptions := preload("res://tools/bot_options.gd")
-const HoldRelay := preload("res://src/world/hold_relay.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const T := preload("res://tests/support/t.gd")
 

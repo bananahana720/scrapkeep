@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
-const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
 # Fix wave C3, through the real game on the dummy driver.

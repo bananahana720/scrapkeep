@@ -7,7 +7,6 @@ const Music := preload("res://src/presentation/music_engine.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Bank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 

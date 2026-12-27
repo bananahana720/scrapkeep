@@ -9,24 +9,13 @@ const TreeCard := preload("res://src/ui/tree_card.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Palette := preload("res://src/core/palette.gd")
-const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 const T := preload("res://tests/support/t.gd")
 
 const MIN_SNAP_S := 0.095
 const MAX_SNAP_S := 0.120
 
 var _t := T.new("tom_ceremony_snap_test")
-
-
-func _cmdline_opts() -> Dictionary:
-	var out := {}
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--") and "=" in arg:
-			var eq := arg.find("=")
-			out[arg.substr(2, eq - 2)] = arg.substr(eq + 1)
-	return out
 
 
 func _in_snap_band(seconds: float) -> bool:
@@ -39,129 +28,7 @@ func _reset_motion() -> void:
 
 
 func _initialize() -> void:
-	OffscreenWindow.apply(root)
-	var opts := _cmdline_opts()
-	if opts.has("capture-dir"):
-		_capture.call_deferred(opts)
-		return
 	_run.call_deferred()
-
-
-func _capture(opts: Dictionary) -> void:
-	var out_dir := String(opts["capture-dir"])
-	var file_name := String(opts.get("file", "still-01.png"))
-	var parts := String(opts.get("size", "1920x1080")).split("x")
-	var sz := Vector2i(int(parts[0]), int(parts[1]))
-	var is_control := String(opts.get("control", "0")) == "1"
-	DirAccess.make_dir_recursive_absolute(out_dir)
-	if DisplayServer.get_name().to_lower() != "embedded":
-		DisplayServer.window_set_size(sz)
-	root.size = sz
-	_reset_motion()
-	var bg := ColorRect.new()
-	bg.color = Color(0.36, 0.29, 0.23, 1.0) if not is_control else Color(0.32, 0.32, 0.31, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(bg)
-	if is_control:
-		_build_control_board(root.get_visible_rect().size)
-	else:
-		_build_upgraded_board(root.get_visible_rect().size)
-	for _i in 6:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	var img := root.get_texture().get_image()
-	var dest := out_dir.path_join(file_name)
-	var err := img.save_png(dest)
-	print("tom_ceremony_snap_capture: %s %s err=%d" % [dest, img.get_size(), err])
-	quit(0 if err == OK else 1)
-
-
-func _build_upgraded_board(screen: Vector2) -> void:
-	var rv := RewardView.new()
-	rv.now = 1105
-	rv.card = {
-		"part": "tempest_core", "name": "Tempest Core", "verb": "Hits chain lightning to nearby machines",
-		"stamp": "NEW RELIC", "rarity": "relic", "icon": "cat_weapon", "element_icon": "el_arc",
-		"tint": Palette.AMBER, "heart": Palette.ARC, "partner_icon": "cat_mobility", "link": "lit",
-		"class_color": Color("8bf0d3"), "start_ms": 1000, "in_s": 0.22, "hold_s": 2.4, "out_s": 0.25,
-		"snap_s": 0.18, "seed": 42, "ceremony": false, "find": {},
-	}
-	root.add_child(rv)
-	var piece := WhyCallout.Piece.new()
-	piece.id = "tesla_pylon"
-	piece.shape = "bolt"
-	piece.color = Palette.ARC
-	piece.part_icons = ["cat_weapon", "cat_mobility"]
-	piece.label = "Tesla Pylon"
-	piece.age = 0.45
-	piece.size = WhyCallout.SIZE
-	piece.position = Vector2(screen.x - WhyCallout.SIZE.x - 36.0, 40.0)
-	root.add_child(piece)
-	var row_a := {"id": "arc_coil", "name": "Arc Coil", "effect": "Shots arc to 2 nearby targets.", "icon": "cat_weapon", "key": "weapon"}
-	var row_b := {"id": "heavy_ram", "name": "Heavy Ram", "effect": "Ram breaks armor +35% faster.", "icon": "cat_armor", "key": "movement"}
-	var card_y := 248.0
-	var gap := 44.0
-	var total_w := TreeCard.WIDTH * 2.0 + gap
-	var start_x := (screen.x - total_w) * 0.5
-	var c1 := TreeCard.new(row_a, "key_1", Palette.AMBER, 2, false, false)
-	c1.position = Vector2(start_x, card_y)
-	root.add_child(c1)
-	c1.grab_focus()
-	c1._process(TreeCard.FOCUS_SNAP_S)
-	var c2 := TreeCard.new(row_b, "key_2", Palette.COBALT, 3, false, false)
-	c2.position = Vector2(start_x + TreeCard.WIDTH + gap, card_y)
-	root.add_child(c2)
-	c2.mark_taken()
-	c2._process(TreeCard.STAMP_SNAP_S)
-	var tiles := [
-		{"id": "hot_rivets", "name": "Hot Rivets", "kind": "shelf", "rarity": "common", "icon": "cat_weapon", "price": 60, "state": "ok", "key": "key_1"},
-		{"id": "coil_pack", "name": "Coil Pack", "kind": "shelf", "rarity": "rare", "icon": "cat_mobility", "price": 110, "state": "ok", "key": "key_2"},
-		{"id": "tempest_core", "name": "Tempest Core", "kind": "shelf", "rarity": "relic", "icon": "cat_weapon", "element_icon": "el_arc", "price": 180, "state": "ok", "key": "key_3"},
-		{"id": "evo_core", "name": "Storm Core", "kind": "shelf", "rarity": "evolved", "icon": "cat_utility", "price": 240, "state": "ok", "key": "key_4"},
-		{"id": "vault_part", "name": "Vault Plate", "kind": "shelf", "rarity": "rare", "icon": "cat_armor", "price": 320, "state": "poor"},
-	]
-	var tile_sz := Vector2(118.0, 130.0)
-	var tgap := 20.0
-	var row_w := tiles.size() * tile_sz.x + (tiles.size() - 1) * tgap
-	var tx := (screen.x - row_w) * 0.5
-	var ty := screen.y - tile_sz.y - 36.0
-	for i in tiles.size():
-		var st := ShopTile.new(tiles[i], tile_sz)
-		st.position = Vector2(tx + i * (tile_sz.x + tgap), ty)
-		root.add_child(st)
-		if i == 2:
-			st.grab_focus()
-			st._process(0.025)
-
-
-func _build_control_board(screen: Vector2) -> void:
-	var panel := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.36, 0.36, 0.35, 0.92)
-	sb.border_color = Color(0.42, 0.42, 0.41, 1.0)
-	sb.set_border_width_all(1)
-	panel.add_theme_stylebox_override("panel", sb)
-	panel.position = Vector2(screen.x * 0.5 - 320.0, screen.y * 0.5 - 190.0)
-	panel.size = Vector2(640.0, 380.0)
-	root.add_child(panel)
-	var lines := [
-		["SYSTEM UPGRADE MODULE CATEGORY", Vector2(20, 16), 13, Color(0.50, 0.50, 0.49)],
-		["ARC COIL UPGRADE ITEM", Vector2(20, 36), 17, Color(0.54, 0.54, 0.53)],
-		["SUBHEADING: POWERFUL EPIC STAT MODIFIER", Vector2(20, 58), 13, Color(0.49, 0.49, 0.48)],
-		["Increases internal weapon_rate_mod coefficient by 0.125 and activates soaked_conductive synergy flag.", Vector2(20, 82), 13, Color(0.52, 0.52, 0.51)],
-		["HINT: Press Enter or Click to Confirm Selection or Press Esc to Return/Back/Close.", Vector2(20, 128), 12, Color(0.48, 0.48, 0.47)],
-		["PRICE: 180 SCRAP  |  RARITY: TIER_3  |  SLOT: 0x02", Vector2(20, 160), 13, Color(0.51, 0.51, 0.50)],
-	]
-	for entry in lines:
-		var lbl := Label.new()
-		lbl.text = entry[0]
-		lbl.position = entry[1]
-		lbl.size = Vector2(600.0, 48.0)
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_override("font", UiFonts.bold())
-		lbl.add_theme_font_size_override("font_size", entry[2])
-		lbl.add_theme_color_override("font_color", entry[3])
-		panel.add_child(lbl)
 
 
 func _run() -> void:

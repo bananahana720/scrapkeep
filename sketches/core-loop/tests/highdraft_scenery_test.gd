@@ -2,7 +2,6 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")

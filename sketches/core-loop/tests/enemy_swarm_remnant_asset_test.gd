@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
-const Remnant := preload("res://src/combat/swarm_remnant.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const GLB := "res://assets/models/world_one/enemy_swarm_remnant.glb"
 

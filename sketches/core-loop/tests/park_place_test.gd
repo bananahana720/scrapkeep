@@ -20,7 +20,6 @@ extends SceneTree
 const Flow := preload("res://src/core/flow.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")

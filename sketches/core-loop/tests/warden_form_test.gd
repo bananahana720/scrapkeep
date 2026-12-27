@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
-const Harmony := preload("res://src/presentation/harmony.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")

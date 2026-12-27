@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
-const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const T := preload("res://tests/support/t.gd")
 # A wait for a worker is capped in frames, not time (sketch-lint L1). Headless frames run unpaced, so the cap is
 # set far above any bake seen; the smoke runner's own timeout stops a hang first.

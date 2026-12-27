@@ -7,7 +7,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const T := preload("res://tests/support/t.gd")
 

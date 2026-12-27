@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 
 # 2026-10-04: retire with F6. The plating regression uses explicit test-only rows.
 class PlatingGame extends "res://src/game.gd":

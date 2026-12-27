@@ -14,7 +14,6 @@ const ShiftBoard := preload("res://src/core/shift_board.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
-const FieldNotes := preload("res://src/ui/field_notes.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const T := preload("res://tests/support/t.gd")
 

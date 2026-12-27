@@ -9,7 +9,6 @@ const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
 const Audio := preload("res://src/presentation/audio.gd")
-const Synth := preload("res://src/presentation/synth.gd")
 
 # PC-TARN, 2026-10-11. Expected: 53 checks including the count assertion.
 # Shares the real-game fixture, never the drag test's cases. Rows are called through the

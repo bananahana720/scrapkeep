@@ -15,7 +15,6 @@ extends SceneTree
 # integrator; no look, feel or sound claim. The look comes from the blind pairs under artifacts/local/alpha/push/w13.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")

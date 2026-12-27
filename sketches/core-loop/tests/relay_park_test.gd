@@ -3,7 +3,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Activities := preload("res://src/world/activities.gd")
 
 # SR10 in the parks: Hold the Relay stands in the Spillway dam (stage 1) and the Highdraft
 # islands (stage 5) as an opt-in activity with a stake post at its mast.

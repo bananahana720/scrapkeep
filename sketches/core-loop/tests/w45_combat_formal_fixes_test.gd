@@ -6,7 +6,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const AbilityState := preload("res://src/core/ability_state.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const Weapons := preload("res://src/combat/weapons.gd")

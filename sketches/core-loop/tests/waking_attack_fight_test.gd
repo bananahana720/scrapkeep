@@ -7,7 +7,6 @@ const Waking := preload("res://src/boss/waking.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Waking's own attacks in world two's arena, on the real rigid ball.

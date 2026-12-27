@@ -5,7 +5,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const Counter := preload("res://src/combat/counter.gd")
-const StageDefs := preload("res://src/core/stage_defs.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const Game := preload("res://src/game.gd")

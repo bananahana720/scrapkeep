@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const Weapons := preload("res://src/combat/weapons.gd")
 const CombatRules := preload("res://src/combat/combat.gd")
 
 # Knockback feel (KNOCKBACK-FEEL, 2026-10-17). Drives the real ball into real chasers,

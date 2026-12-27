@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Achievements := preload("res://src/core/achievements.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")

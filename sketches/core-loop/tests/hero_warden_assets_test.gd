@@ -1,8 +1,6 @@
 extends SceneTree
 
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
-const Game := preload("res://src/game.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Clearance := preload("res://tests/lantern_beacon_clearance_test.gd")

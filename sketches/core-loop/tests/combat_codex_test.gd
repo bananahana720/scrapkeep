@@ -2,7 +2,6 @@ extends SceneTree
 # F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
-const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")

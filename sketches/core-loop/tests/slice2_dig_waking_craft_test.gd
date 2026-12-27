@@ -10,7 +10,6 @@ const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const Palette := preload("res://src/core/palette.gd")
 
 var t := T.new("slice2_dig_waking_craft_test")
 

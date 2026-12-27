@@ -16,9 +16,7 @@ const SiloBattery := preload("res://src/combat/actives/silo_battery.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
-const WeakPoints := preload("res://src/boss/weak_points.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
-const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 
 const FORGED_CLIP_KINDS := [
 	"dispatcher", "foreman", "linker", "miniboss",
@@ -28,18 +26,10 @@ const FORGED_CLIP_KINDS := [
 ]
 
 var _t := T.new("tom_deep_assets_wired_test")
-var _capture_dir := ""
 
 
 func _initialize() -> void:
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--capture-dir="):
-			_capture_dir = arg.trim_prefix("--capture-dir=")
-	if _capture_dir != "":
-		OffscreenWindow.apply(root)
-		_run_capture.call_deferred()
-	else:
-		_run.call_deferred()
+	_run.call_deferred()
 
 
 func _frames(count: int) -> void:
@@ -239,141 +229,3 @@ func _check_static_cache_resets() -> void:
 		and WeakPart._vent_scene == null
 		and AllyHuskLook._shackle_scene == null
 		and Contraptions._landmark_scenes.is_empty())
-
-
-func _make_studio(sz: Vector2i) -> Dictionary:
-	var vp := SubViewport.new()
-	vp.size = sz
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.own_world_3d = true
-	root.add_child(vp)
-	var world_env := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.11, 0.13, 0.16)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.68, 0.72, 0.78)
-	env.ambient_light_energy = 0.85
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	world_env.environment = env
-	vp.add_child(world_env)
-	var key := DirectionalLight3D.new()
-	key.light_energy = 1.75
-	key.light_color = Color(1.0, 0.95, 0.86)
-	key.rotation_degrees = Vector3(-40.0, 32.0, 0.0)
-	vp.add_child(key)
-	var rim := DirectionalLight3D.new()
-	rim.light_energy = 0.8
-	rim.light_color = Color(0.68, 0.86, 1.0)
-	rim.rotation_degrees = Vector3(-22.0, -140.0, 0.0)
-	vp.add_child(rim)
-	var floor_mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(48.0, 48.0)
-	floor_mi.mesh = plane
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.22, 0.24, 0.27)
-	fmat.roughness = 0.88
-	floor_mi.material_override = fmat
-	vp.add_child(floor_mi)
-	var cam := Camera3D.new()
-	cam.fov = 42.0
-	cam.current = true
-	vp.add_child(cam)
-	var holder := Node3D.new()
-	vp.add_child(holder)
-	return {"vp": vp, "cam": cam, "holder": holder}
-
-
-func _snap(vp: SubViewport) -> Image:
-	await process_frame
-	await process_frame
-	await process_frame
-	return vp.get_texture().get_image()
-
-
-func _run_capture() -> void:
-	DirAccess.make_dir_recursive_absolute(_capture_dir)
-	var sizes := [
-		{"tag": "1920x1080", "size": Vector2i(1920, 1080)},
-		{"tag": "1280x720", "size": Vector2i(1280, 720)},
-	]
-	for spec in sizes:
-		var st := _make_studio(spec["size"])
-		var holder: Node3D = st["holder"]
-		var cam: Camera3D = st["cam"]
-
-		var landmarks := [
-			["sluice_gauge_tower", Vector3(-6.2, 0.0, -4.4)],
-			["dig_bore_thumper", Vector3(0.0, 0.0, -4.6)],
-			["highdraft_wind_pylon", Vector3(5.6, 0.0, -4.4)],
-		]
-		for row in landmarks:
-			var n := Contraptions.instantiate_landmark(String(row[0]))
-			if n != null:
-				n.position = row[1]
-				n.rotation_degrees.y = 22.0
-				holder.add_child(n)
-
-		var wp := WeakPart.new()
-		wp.position = Vector3(-3.6, 1.5, -0.8)
-		wp.rotation_degrees.y = 180.0
-		holder.add_child(wp)
-		wp.setup("show_hatch", Vector3.BACK)
-		wp.set_state(WeakPoints.SHUT)
-
-		var shackle_host := Node3D.new()
-		shackle_host.position = Vector3(0.2, 0.0, -0.6)
-		holder.add_child(shackle_host)
-		AllyHuskLook.build_takeover_shackle(shackle_host, 1.0, 1.5, Palette.HAZARD, 2.0)
-
-		Projectile._ensure_visual_assets()
-		var mortar := MeshInstance3D.new()
-		mortar.mesh = Projectile._load_mortar_glb_mesh()
-		mortar.set_surface_override_material(0, Projectile._shell_body_mat)
-		mortar.set_surface_override_material(1, Projectile._shell_band_mat)
-		mortar.position = Vector3(3.0, 1.1, -0.5)
-		mortar.rotation_degrees = Vector3(18.0, -25.0, 10.0)
-		holder.add_child(mortar)
-
-		var satchel := MeshInstance3D.new()
-		satchel.mesh = Sticky.load_satchel_glb_mesh()
-		var sat_mat := StandardMaterial3D.new()
-		sat_mat.vertex_color_use_as_albedo = true
-		sat_mat.metallic = 0.45
-		sat_mat.roughness = 0.40
-		satchel.set_surface_override_material(0, sat_mat)
-		satchel.position = Vector3(5.2, 0.35, -0.5)
-		satchel.scale = Vector3.ONE * 1.6
-		holder.add_child(satchel)
-		var led := MeshInstance3D.new()
-		led.mesh = Sticky.build_led_collar_mesh(false)
-		led.material_override = Palette.solid(Palette.AMBER, 2.4, false)
-		satchel.add_child(led)
-
-		var actives := [
-			[CuttingTorch.instantiate_model(), Vector3(-5.0, 0.5, 2.6)],
-			[GlassLance.instantiate_model(), Vector3(-3.0, 0.5, 2.6)],
-			[LiftPulse.instantiate_model(), Vector3(-1.0, 0.2, 2.6)],
-			[QuakeKnock.instantiate_model(), Vector3(1.0, 0.2, 2.6)],
-			[ScrapRockets.instantiate_model(), Vector3(3.0, 0.4, 2.6)],
-			[SiloBattery.instantiate_model(), Vector3(5.0, 0.2, 2.6)],
-		]
-		for row in actives:
-			var a: Node3D = row[0]
-			if a != null:
-				a.position = row[1]
-				a.rotation_degrees.y = 28.0
-				a.scale = Vector3.ONE * 1.25
-				holder.add_child(a)
-
-		cam.look_at_from_position(Vector3(0.0, 5.2, 11.8), Vector3(0.0, 1.3, -0.6), Vector3.UP)
-		var img := await _snap(st["vp"])
-		var out_path := _capture_dir.path_join("deep_assets_models_%s.png" % spec["tag"])
-		img.save_png(out_path)
-		print("CAPTURED ", out_path)
-		(st["vp"] as SubViewport).queue_free()
-		await process_frame
-
-	_check_static_cache_resets()
-	quit(0)

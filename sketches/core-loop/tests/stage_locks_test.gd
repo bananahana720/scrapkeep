@@ -3,7 +3,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")

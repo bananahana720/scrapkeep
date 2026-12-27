@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Hitscan := preload("res://src/combat/hitscan.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
 # The pylon turret, through real plants on a wall built beside the stage 1 spawn.

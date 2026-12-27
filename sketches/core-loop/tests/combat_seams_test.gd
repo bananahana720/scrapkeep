@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
 

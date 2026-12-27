@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
-const StageDefs := preload("res://src/core/stage_defs.gd")
 const GLB := "res://assets/models/world_one/enemy_vault.glb"
 
 var failures := 0

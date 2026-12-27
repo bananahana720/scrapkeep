@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 
 # F6 2026-10-04: the Warden jaw tint checks became one: a posture Warden ignores amber.
 class PlatingGame extends "res://src/game.gd":

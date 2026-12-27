@@ -4,7 +4,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Site := preload("res://src/world/rescue_site.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 var failures := 0
 var game

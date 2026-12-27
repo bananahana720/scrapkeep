@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 

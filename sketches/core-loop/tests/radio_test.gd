@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
-const TuneRows := preload("res://src/core/tune_rows.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")

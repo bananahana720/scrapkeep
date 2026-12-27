@@ -4,7 +4,6 @@ extends SceneTree
 # Expected check count is pinned below; an empty or truncated run fails.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Augments := preload("res://src/movement/augments.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")

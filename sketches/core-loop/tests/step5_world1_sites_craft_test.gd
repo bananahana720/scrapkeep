@@ -1,7 +1,6 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const PrimCensus := preload("res://tools/prim_census.gd")

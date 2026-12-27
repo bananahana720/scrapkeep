@@ -5,7 +5,6 @@ const Rows := preload("res://src/presentation/music_rows.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 
 const ZONES := ["spillway", "cable_reach", "dig_upper", "dig_deep", "highdraft", "highdraft_crown"]

@@ -2,7 +2,6 @@ extends "res://tests/rivet_kit_test.gd"
 
 const Warden := preload("res://src/combat/warden.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const RideRail := preload("res://src/world/ride_rail.gd")
 
 # BITE-PIN (completionist runner_gunner seed 1, stage 5): Rivet's Juggernaut Drive excepts a
 # staggered Warden so the ball passes through it. When the guard closed, drive_step dropped the

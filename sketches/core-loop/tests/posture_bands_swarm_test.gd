@@ -1,14 +1,6 @@
 # smoke: bots timeout=1800s (48 bot runs on stage 3, small and grown, in child processes, as many at once as memory and cores allow, each cut at RUN_CAP_S)
 # 2026-10-23: 24 seeds per arm took 1322 s alone on a 4-core, 15 GB cloud sandbox (8 at once), under the 1800 s bot ceiling; with the camper's 8 it took 2070 s, so the camper moved to posture_bands_swarm_camper_test.
 # 1800 s is the bot ceiling, so the margin is 1.31x, not the usual 1.5x; a slower box needs fewer seeds a run, not a higher cap.
-# 2026-10-18: with the parallel cap (8 at once on a 4-core, 16 GB cloud sandbox) the sweep took 1096 s alone; 1.5x is 1644 s; the gate box, loaded, ran past 1208 s, so it takes the bot ceiling, 1800 s.
-# 2026-10-12, W13 smoke triage: completed in 510.708 s alone with its fixed bands still red; 1.5x rounded up to 10 s is 770 s, beyond the ordinary 360 s cap.
-# 2026-10-13 WT-BANDS: paired record gain 100 -> 150; measured small 104.78 -> 104.78 s, grown 46.40 -> 38.77 s.
-# Re-pinned small 164.03 -> 104.78 s and grown 118.32 -> 38.77 s from five agreeing sweeps.
-# Small medians [105.90, 104.78, 104.78, 104.78, 104.78]; grown [38.77, 38.77, 38.77, 38.77, 38.77].
-# All five pass the live band, twice-grown and mechanism contracts; only the old pins failed during calibration.
-# Load start/end [23.00/43.76, 43.76/31.66, 31.66/30.69, 30.69/33.08, 33.08/29.26]. Bands and arms unchanged.
-# The KF-BOT measurements below are historical; the current WT-BANDS measurements are above.
 extends "res://tools/bot_run.gd"
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -48,10 +40,6 @@ const ARM_ROWS := {"small": {"policy": "skipper", "mass": 0}, "grown": {"policy"
 	"camper": {"policy": "camper", "mass": 0}}
 const STAGE := 3
 const GROWN_BAND_S := Vector2(25.0, 45.0)
-# 2026-11-17 (ruling eb, Mac gate; tests/support/platform_pin.gd): the measured first-stagger median has a Mac value
-# beside the Linux 50.32 s, with the same plus or minus 10 s. One run of this test on w43/gate-mac-reds 30c61601 (stage
-# alpha-w43 35e0fc83, Mac Studio M5 Max, Godot 4.7.2, 24 seeds a side) read small first-stagger median 36.61 s, as the
-# wave 43 gate's four solo runs did; small 71.24 s and grown 31.98 s pass their Linux pins there, so those stay single.
 # 2026-11-20 (wave 44 close, Mac Studio, stage/alpha-w44 212fb8e0 after w44/brindle-bot-camera): lens crosshair aim
 # moved the Mac small first-stagger median across all 24 seeds from 36.61 s to 48.45 s (4/4 solo runs identical,
 # 201/202 checks green, right beside Linux's 50.32 s). Mac band re-centered on 48.45 s; Linux band unchanged.
@@ -63,42 +51,6 @@ const RUN_CAP_S := 300.0
 const TURN_S := 30.0
 const LOW_DWELL_M := 0.01
 const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
-# 2026-10-11 (w13 KF-BOT, base b2c6fa3 plus the bot's latch arm, tools/bot_driver.gd _anchor_fight): re-measured
-# with the latch arm on, eight seeds, cut at RUN_CAP_S 300 s, three sweeps on a loaded machine (load 46 to 60), all
-# three identical: grown 118.32 s of [139.63, 93.86, 105.69, 131.11, 98.16, 151.46, 117.9, 118.32]; small 164.03 s
-# of [164.03, 121.54, 158.93, 210.52, 169.36, 148.18, 179.94, 138.2]; the camper never breaks it. Low-dwell staggers
-# per grown seed [4, 4, 4, 3, 2, 3, 2, 3]; finishes from a latch per grown seed [2, 4, 4, 3, 4, 4, 4, 4] (camper all
-# 0). The three sweeps agree within 10 percent, so both medians are pinned. Before the latch arm (KF3 fix round):
-# grown 151.71 s, small 223.12 s.
-# 2026-10-11 (KF-BOT fix round, coordinator ruling 3): a fourth sweep, direct, load 20 to 45, gave the same 24
-# fights to the hundredth and prints the hand's counts per seed. Grown: latches [42, 31, 31, 46, 32, 43, 33, 35],
-# ride s [70.2, 45.6, 54.1, 78.8, 51.9, 76.2, 57.5, 55.8], line shots [354, 712, 87, 399, 809, 126, 287, 878],
-# chunks from a haul [2, 4, 4, 3, 4, 4, 4, 4], drop break on seeds 0, 4, 7. The hand latches, rides, fires and
-# finishes as swarm.md section 4 describes, so the miss is the mechanism's tuning, not the hand: owner call.
-# THESE PINS ARE NOT THE BAND. The two band checks stay red: grown 118.32 s against 25 to 45 s, small/grown 1.39
-# against 2. The latch arm keeps posture from draining through the high dwell (shots from the line) and finishes
-# every stagger with a haul (the alpha rows set ram_shatters false, so a ram never takes a chunk), but posture still
-# fills only from rams in the 4 s low dwell and about 1.5 a second from the line, so a chunk costs two to three
-# hoist cycles. Owner tuning call (no stage-3 tune is in KF-BOT's scope): restate the headframe band near the
-# sheet's own prediction (60 to 85 s, swarm.md:177), raise line-shot posture on an anchor, or shorten the high dwell.
-# 2026-10-17 (KNOCKBACK-FEEL, PR #43): small re-pinned 104.78 -> 88.16 s. Cause: hit-stop scaling (juice.gd
-# THROW_STOP_MS), not knockback scatter. With juice.gd at main and the rest of #43 the small median is 109.47 s
-# (in the old pin); with the throw-based stop it is 84.65 to 88.16 s across two sweeps. Grown stays at its pin
-# (38.54 s) and small/grown stays above 2 (2.29). Receipts: /mnt/project-files/gate/knockback-43/.
-# 2026-10-17 (SQ2, PR #15): hive defenders skip the attacker budget (Andrew's cards "Swarm campers"
-# 20:52:11Z and "All at hives" 21:19:16Z). Measured over seeds 0 to 7: small 91.27 s of [74.35, 105.61,
-# 187.68, 78.73, 108.58, 76.19, 64.94, 91.27], grown 38.77 s of [34.72, 36.94, 42.94, 37.47, 46.4, 26.12,
-# 38.77, 55.52], 2.35x; the camper broke it on none of seeds 0 to 15 but seed 8 (222 s). Was 104.78 / 38.77.
-# stage/alpha-w16 carries both #43 and #15: #43's 88.16 s stands until the combined sweep re-pins it.
-# 2026-10-18 (wave 16 close, main f9f58944 plus the parallel cap): the combined sweep re-pins small
-# 88.16 -> 99.54 s and grown 38.77 -> 42.69 s. Measured with every child recorded (8 at once on a
-# 4-core sandbox): small 99.54 s of [88.36, 106.18, 99.9, 99.54, 89.76, 84.33, 71.83, 106.63], grown
-# 42.69 s of [62.85, 38.09, 42.69, 51.71, 61.81, 38.15, 37.85, 38.71], 2.33x; the camper broke it on
-# none. The #104 thread's sweep on f9f58944 (gate/pr104-swarm-ablation.txt) gave the same fights to the
-# hundredth except grown seed 1, which the kernel killed for memory there and which is 38.09 s here.
-# 2026-10-23 (swarm hive option 1, alpha_defs.gd HIVE_HEAVY_RATIO): 24 seeds a side on stage
-# w18 re-pin small 99.54 -> 72.89 s and grown 42.69 -> 33.95 s, 2.15x. Before the tune, the same 24 seeds read
-# small 75.69 s and grown 40.67 s, 1.86x, first stagger 50.32 s; trials in /mnt/project-files/gate/c10-swarm/.
 # 2026-11-25 (W48-COMBAT, 48-seed sweep on w48/combat-dig-waking with 5 Dig 2-attack kits & PF-42 headframe fix):
 # measured small 68.27 s (was 66.82 s on w45, +1.45 s under Dig 2-attack stall pressure), grown 30.33 s (was
 # 30.38 s on w45, inside 25..45 s GROWN_BAND_S with 5.33 s margin), ratio 2.25x (>= 2.0x SMALL_FACTOR), small

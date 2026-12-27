@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
-const Rules := preload("res://src/boss/boss_rules.gd")
 
 # Brindle's arena pickups and the wallet: a phase-break spill and a drone kill pay one cog
 # per scrap unit on top of the mass, while the crane's returned trail (the ball's own stolen

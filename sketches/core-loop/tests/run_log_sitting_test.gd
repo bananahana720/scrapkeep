@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
-const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
 # What the sitting leaves in the run log (LEGIBILITY): on a live slice game a posture

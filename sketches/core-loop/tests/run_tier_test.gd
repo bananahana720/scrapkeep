@@ -25,65 +25,6 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 
-# Re-pinned 2026-10-14 (coordinator): the KD2 flume merge c81cec4a changed stage 2's park data, so every
-# whole run moved. SG10 proved tier 0 equal to the pre-SG10 game on the old pins (b8b6605b passes them);
-# these are tier-0 replays at c81cec4a, without SG11, seeds 0..19, with the same script:
-# /home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64
-# --headless --path sketches/core-loop --script /home/andrew/scratch/w13/sol/sg10-tier-r5/base_replay.gd
-# -- --record-base --section=runtime --seed=N  (log: /home/andrew/scratch/w13/runtier-repin.log)
-# 2026-10-16 wave-15 re-pin (ruling RT1): the schedule hash now leaves out each park row's presentation
-# fields (recipe, fit); KD1-DRESS's three recipe renames had moved all 20. Whole runs unchanged.
-# 2026-10-16 PARK-WIN re-pin: crown_apron at 730.5 -> 731.5 (PW2) and the islands Warden anchor y
-# 80 -> 66 (PW1) are park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged.
-# 2026-10-17 HIGHDRAFT-ROSTER re-pin (#72): the Highdraft packs (ballast_heavy, gap_net) and the
-# Highdraft elite move the director schedule and the default run; recorded with --record-base.
-# 2026-10-17 stage/alpha-w16 combined re-pin: every admitted director-moving PR together (attack budget,
-# Foreman, specials, Dig and Highdraft rosters, #75 isle skirt); recorded with --record-base --section=runtime.
-# 2026-10-18 stage/alpha-w16 re-pin: cand 6f075df2, crown pass, #65, #73, #79, #96, #97, #98 and #99 together; recorded with --record-base --section=runtime.
-# 2026-10-18 Dig plated elites and Highdraft ring-outs (#69) merged onto stage/alpha-w17; recorded with --record-base --section=runtime.
-# 2026-10-18 stage/alpha-w17 re-record at 04eb0d00 (Gate lane): #125, #127, #129, #139, #140, #106, #142, #144, #105 and the #126
-# flume pass (park rows) together; recorded with --record-base --section=runtime, seeds 0..19 in four-wide batches.
-# 2026-10-19 stage/alpha-w17 re-record at 958bbdcd (Gate lane): the candidate stack's park PRs (#170 crown, #180 pit,
-# #183 islands, #185 dam rim_cache) move park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged.
-# 2026-10-21 headframe leg swing rows (World, #241 6326650261 ruling (a)): two park_pit rows and the headframe_legs route
-# move park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; recorded with --record-base --section=runtime --seed=N.
-# 2026-10-21 merge of stage/alpha-w18 0eb9c897 into claude/systems-b-w18 (after the plate_press removal): pins re-read from this test's own MEASURE lines (schedule0, tier0.hash), seeds 0..19.
-# 2026-10-22 merge of stage/alpha-w18 bc6d4e4b into #214 (World lane, after GPU row 24b PASS): #214's islands rows plus the
-# stage's pit swing rows; all 20 schedules moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), --section=runtime --seed=N.
-# 2026-10-22 (W18-PLATEPRESS on stage fe09d434): plate_press is plated_brute + swatter; pins re-read from this test's MEASURE lines.
-# 2026-10-22 merge of stage/alpha-w18 74682daf with the crown sentinel_50 and sentinel_36 moves (World lane): schedules re-read from this
-# test's own MEASURE lines (schedule0), whole-run hashes checked against BASE_RUN.
-# 2026-10-22 lava_channel_post_21i moved 7 m off the park_sinkhole bend bank (World, #241 6345347272 item 1): a park-row datum in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0).
-# 2026-10-22 merge of stage/alpha-w18 42ed00ee (B8: 21i move) into crowngap (#321): both moves change park-row data;
-# schedules re-read from this test's own MEASURE lines (schedule0), whole-run hashes checked against BASE_RUN.
-# 2026-10-22 main_tube_upper_post_11i and lava_channel_post_13i moved off their park_sinkhole washes (World, #241 comment 6352524432): park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), seeds 0..19.
-# 2026-10-22 merge of stage/alpha-w18 a777720a (B11: #321) into postbanks (#350): both change park-row data; schedules re-read from MEASURE (schedule0), seeds 0..19.
-# 2026-10-23 lava_channel_12, 13 and 21 reshaped to ease the sinkhole wash elbows A and B (World, #241 6354292643 item 3): park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), seeds 0..19.
-# 2026-10-23 merge of stage/alpha-w18 e564e2c3 (B17: #359 sinkhole elbows) into the drum kicker move (drum_lip_kicker 3.07 m east, World, #241 6357419327): both change park-row data; schedules re-read from MEASURE (schedule0), seeds 0..19.
-# 2026-10-23 lava_channel_14 and 20 shortened to ease the sinkhole wash elbows 14>15 and 19>20 (World, #241 6356545723): park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), seeds 0..19.
-# 2026-10-23 merge of stage/alpha-w18 63261606 into #375 (Gate thread): schedules re-read from MEASURE (schedule0), seeds 0..19.
-# 2026-10-24 stage/alpha-w18 re-pin at 7eff47b0 (Gate thread, coordinator ruling): the w18 stack since c0763e81 (#385 rogue fleet, #391 boss
-# phases, #389 tunes, #402 roster, #406 first hour, #407 Cannon, #413 secrets, #416 Slag Bowl, #417, #418 and the rest) moves the
-# schedule and the default run on all 20 seeds; no bisect (ruling d). Pins read from this test's own MEASURE lines (schedule0, tier0.hash).
-# 2026-10-26 stage/alpha-w18 re-pin at 8d7ddd31 (fifteenth line: #480, #481, #483; ruling j integration commit): #481's
-# drum_lip_kicker move (x 256.07 -> 258.0, fit dropped) is park-row data in the schedule hash, so all 20 schedules moved;
-# #483 moves none (2afb6fb5, before #483, records the same 20). Whole-run hashes unchanged. Recorded with --record-base --section=runtime --seed=N.
-# 2026-10-26 stage/alpha-w18 re-pin for the eighteenth line (#488, #490; ruling j integration commit): #488's dam park edge
-# (canyon walls, trimmed outskirts post fields, rebake) is park-row data in the schedule hash, so all 20 schedules moved; #490 moves
-# none (a38446ee, before #490, records the same 20). Whole-run hashes unchanged. Recorded with --record-base --section=runtime --seed=N.
-# 2026-10-28 stage/alpha-w21 re-pin at b9880234 + #538 (ruling j integration commit): #529's cobalt pool (four catalogue rares join
-# AlphaDefs.PARTS) and #536's Warden-gate and shop cobalt floors move the schedule and the default run on 20 and 20 of 20 seeds.
-# Recorded with --record-base --section=runtime; the BASE lines equal this test's MEASURE lines (schedule0, tier0.hash) on all 20.
-# 2026-10-31 stage/alpha-w29 re-pin at ff9984e0 (ruling ba; ruling j integration commit): #602's flume pier nudges
-# (bend_zip_pier_7 z -144.5 -> -142.0, bluff_ride_pier_15 (172.1, 349.8) -> (174.4, 351.7)) are park-row data in the schedule hash,
-# so all 20 schedules moved; #597 and #600 before it and #601 and #603 after it move none (one-seed record per stack commit,
-# gate/w29-ff9984e0/bots-6.md). Whole-run hashes unchanged. Pins read from this test's own MEASURE lines (schedule0) at ff9984e0.
-# 2026-10-31 stage/alpha-w30 re-pin at 860ee797 (ruling j integration commit): #605's dam crevice fill is park-row data in the
-# schedule hash, so all 20 schedules moved; #608, #609 and #610 move none (the values equal #605's own record at a9c379cb,
-# #607 comment 6539679622). Whole-run hashes unchanged. Recorded with --record-base --section=runtime --seed=N at 860ee797.
-# 2026-11-14 PR 845 (world 1 difficulty stack re-land, merged with stage/alpha-w40 bd5b30f5 at 7077c2ee): the director
-# schedule moves with the stack (a third clock tier on world 1, mobs.clock_tiers_by_stage): all 20 schedules moved;
-# whole-run hashes unchanged. Recorded with --record-base --section=runtime.
 # 2026-11-15 stage/alpha-w41 re-pin at e2770d85 (wave 41 close): PR 957 (the new apron_yard_bowl row, apron_kicker_ramp size 5 -> 3)
 # and PR 1033 (apron_kicker and apron_kicker_ramp moved from (0,448) to (0,476)) are park-row data in the schedule hash, and the
 # pins were recorded for PR 845 on a tree without either: all 20 schedules moved; whole-run hashes unchanged (20 of 20 equal
@@ -110,16 +51,6 @@ const BASE_SCHEDULE := [
 	"800b6ba06b150662a6cee11fafdf098a4a3f671130f10358259c68e12f5cb37e",
 	"ecf4a229d3a8315271cf640454c0d1016d7259755578db8e42e3ff11a4736178",
 ]
-# 2026-10-15 wave-14 re-pin at 8b507ffb (SQ9 speed bank, PC-POOL part rows, SQ19 offer weights and
-# the SQ9 free-rest fix move the default run; schedules unchanged): recorded with --record-base.
-# 2026-10-18 stage/alpha-w17 re-record at 04eb0d00: whole runs moved on seeds 3, 7, 12, 14, 15, 16, 17, 18, 19 (9 of 20); the others are
-# unchanged; recorded with BASE_SCHEDULE above.
-# 2026-10-19 answer weighting (Systems, #149: OFFER_WEIGHT 1.5 on the pilot's nemesis answers) merged with stage/alpha-w17
-# 1a7a7299: whole runs moved on all 20 seeds, schedules unchanged; recorded with --record-base --section=runtime, one seed at a time.
-# 2026-10-24 stage/alpha-w18 re-pin at 7eff47b0: whole runs moved on all 20 seeds with the schedules above; read from MEASURE (tier0.hash).
-# 2026-10-24 #445 (world 1 items: park table 45 parts + Spare Frame, actives on) merged with stage/alpha-w18 b3680e56 at d41cf373:
-# schedules and whole runs moved on all 20 seeds (ruling j integration re-pin); read from MEASURE (schedule0, tier0.hash).
-# 2026-10-28 stage/alpha-w21 re-pin at b9880234 + #538: the cobalt pool and floors (#529, #536); see the note above BASE_SCHEDULE.
 # 2026-11-08 invariants pass (#619, seed fixes): each stage's stream now starts from (session seed, run
 # seed, stage), scrap, gates and vaults roll on their own streams, and the shop shelf follows the run and
 # stage; whole runs moved on all 20 seeds, schedules unchanged (ruling ai re-pin row). Read from MEASURE
@@ -152,10 +83,6 @@ const BASE_RUN := [
 # from this test's own MEASURE lines (schedule0, tier0.hash), seeds 0..19, on w43/gate-mac-reds at 30c61601 (stage
 # alpha-w43 35e0fc83 plus the gate reds commit; no schedule or run change against the stage). The Linux tables stay as
 # they were; a re-pin records both, one on each platform.
-# 2026-11-17 flume butte gap table (W1-102, branch w44/flume-climb-sites): gap_table and gap_table_kicker are park-row data in
-# the schedule hash, so all 20 Mac schedules moved; whole runs unchanged. Mac values re-read from this test's own MEASURE
-# lines (schedule0), seeds 0..19, on the Mac at the branch head, again after the review fix moved both rows. The Linux BASE_SCHEDULE above was not touched and needs
-# the same re-read on a Linux machine.
 # 2026-11-20 stage/alpha-w44 close at 212fb8e0 (Mac Studio): PR 1147 (W1-135a hook sites) and PR 1148 (W1-141a Spillway regions)
 # updated park-row data in the schedule hash, so all 20 Mac schedules moved; all 20 whole-run hashes (BASE_RUN_MAC) are unchanged.
 # Recorded with --record-base --section=runtime --seed=0..19 on the Mac; Linux BASE_SCHEDULE stays untouched (BACKLOG W1-147).

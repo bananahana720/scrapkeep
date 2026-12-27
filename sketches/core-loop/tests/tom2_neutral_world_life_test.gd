@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Palette := preload("res://src/core/palette.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
@@ -72,20 +71,8 @@ class FakeMachineCtx:
 	var player: Node = null
 
 
-var _capture_dir := ""
-var _capture_prefix := "after"
-
-
 func _initialize() -> void:
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--capture="):
-			_capture_dir = arg.substr(10)
-		elif arg.begins_with("--prefix="):
-			_capture_prefix = arg.substr(9)
-	if _capture_dir != "":
-		_run_capture.call_deferred()
-	else:
-		_run_tests.call_deferred()
+	_run_tests.call_deferred()
 
 
 func _has_primitive_mesh(node: Node) -> bool:
@@ -314,115 +301,3 @@ func _test_camp_crew_and_pet(t: T) -> void:
 
 	game.queue_free()
 	await process_frame
-
-
-func _make_stage(sz: Vector2i) -> Dictionary:
-	root.size = sz
-	root.content_scale_size = sz
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-	var world := Node3D.new()
-	root.add_child(world)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.14, 0.17, 0.21)
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(0.55, 0.58, 0.62)
-	env.environment.ambient_light_energy = 0.7
-	world.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.light_energy = 1.5
-	sun.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	world.add_child(sun)
-	var floor_mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(180.0, 180.0)
-	floor_mi.mesh = plane
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Palette.SANDSTONE
-	fmat.roughness = 0.88
-	floor_mi.material_override = fmat
-	world.add_child(floor_mi)
-	var cam := Camera3D.new()
-	cam.fov = 52.0
-	world.add_child(cam)
-	cam.current = true
-	return {"world": world, "cam": cam}
-
-
-func _snap(out_path: String) -> void:
-	for _i in 6:
-		await process_frame
-	var img := root.get_texture().get_image()
-	img.save_png(out_path)
-	print("CAPTURED ", out_path, " ", img.get_width(), "x", img.get_height())
-
-
-func _run_capture() -> void:
-	DirAccess.make_dir_recursive_absolute(_capture_dir)
-	var sizes := [
-		{"tag": "1080p", "size": Vector2i(1920, 1080)},
-		{"tag": "720p", "size": Vector2i(1280, 720)},
-	]
-	for spec in sizes:
-		var tag: String = spec["tag"]
-		var sz: Vector2i = spec["size"]
-
-		var s1 := _make_stage(sz)
-		var w1: Node3D = s1["world"]
-		var terrain := FlatTerrain.new()
-		var gates := RewardGates.new()
-		w1.add_child(gates)
-		gates.setup(terrain)
-		gates.open(["impact_driver", "arc_capacitor", "overdrive_core"], Vector3(0.0, 0.0, 22.0), Vector3.FORWARD)
-		gates.step(Vector3(-12.0, 1.0, -4.0), Vector3.FORWARD)
-		if gates.has_method("set_gate_state") and gates.offers.size() >= 3:
-			gates.set_gate_state(0, "ready")
-			gates.set_gate_state(1, "locked")
-			gates.set_gate_state(2, "taken")
-		var scrap := ScrapField.new()
-		w1.add_child(scrap)
-		scrap.setup()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 42
-		for idx in 10:
-			var angle := TAU * float(idx) / 10.0
-			scrap._add(Vector3(cos(angle) * 6.5, 1.4, -7.0 + sin(angle) * 3.5))
-		scrap.drop_cogs(Vector3(0.0, 0.0, -5.0), 5)
-		scrap.drop_recovery(terrain, Vector3(-6.0, 0.0, -9.0), Vector3.FORWARD, 6, 3, rng)
-		for _step in 8:
-			gates._process(0.05)
-			scrap.step(Vector3(-4.0, 1.4, -4.5), 14.0, 0.05)
-		(s1["cam"] as Camera3D).look_at_from_position(Vector3(0.0, 12.5, 16.0), Vector3(0.0, 3.8, -15.0))
-		await _snap("%s/%s_reward_gates_scrap_%s.png" % [_capture_dir, _capture_prefix, tag])
-		w1.queue_free()
-		await process_frame
-
-		var s2 := _make_stage(sz)
-		var w2: Node3D = s2["world"]
-		var ah := AllyHusk.new()
-		w2.add_child(ah)
-		ah.ctx = {"root": w2, "player": null, "run": null, "events": null}
-		var unit := AllyHusk.HuskUnit.new()
-		unit.kind = "chaser"
-		unit.body_radius = 1.0
-		unit.half_height = 1.5
-		unit.position = Vector3(0.0, 0.0, 0.0)
-		w2.add_child(unit)
-		unit.look = AllyHuskLook.attach_husk_look(unit, "chaser", 1.0, 1.5, false)
-		ah.husks.append(unit)
-		var src := FakeTakeoverSource.new()
-		src.position = Vector3(6.5, 0.0, -4.0)
-		w2.add_child(src)
-		ah.begin_takeover(unit, src, 2.0)
-		unit.takeover_elapsed = 0.55
-		ah._sync_takeover_tether(unit, unit.takeover_visual, src, 0.45, Vector3(3.2, 0.0, 2.5))
-		var wreck := AllyHuskLook.build_wreck_marker(w2, Vector3(-3.8, 0.0, 0.8), 1.0, false)
-		wreck.visible = true
-		(s2["cam"] as Camera3D).look_at_from_position(Vector3(-1.5, 4.6, 8.2), Vector3(0.2, 1.8, -0.5))
-		await _snap("%s/%s_ally_husk_takeover_%s.png" % [_capture_dir, _capture_prefix, tag])
-		ah.reset()
-		w2.queue_free()
-		await process_frame
-
-	quit(0)

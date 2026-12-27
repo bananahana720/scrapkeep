@@ -7,7 +7,6 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Hud := preload("res://src/ui/hud.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
 
 # Integration I2, the screen layout from the first windowed visual QA pass:
 #   - the four bands (top, toasts, prompts, bottom) never overlap at 1600x900 or
@@ -20,8 +19,6 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 #   - the field notes legend shows each shape's glyph, not its key word;
 #   - the two zones carry the world's map titles.
 
-const Parts := preload("res://src/build/parts.gd")
-const RewardGates := preload("res://src/build/reward_gates.gd")
 const SIZES := [Vector2(1600.0, 900.0), Vector2(1280.0, 720.0)]
 const KEY_WORDS := ["star", "chevron", "cross", "diamond", "wave", "core", "burst", "arrow", "ring", "square", "bar"]
 

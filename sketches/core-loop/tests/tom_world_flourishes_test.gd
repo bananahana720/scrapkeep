@@ -4,7 +4,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
-const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")

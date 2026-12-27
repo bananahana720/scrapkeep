@@ -3,7 +3,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventView := preload("res://src/world/event_view.gd")
 
 # The flume's surge course in the running game (activities.gd surge_run, the park's sluice_surge row).

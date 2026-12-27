@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Harmony := preload("res://src/presentation/harmony.gd")
 
 # Kills pop and pickups feel greedy (v3 W11), through the real game. Kills inside the
 # chain window climb the kill chain: the pop climbs the pentatonic and a pip per kill

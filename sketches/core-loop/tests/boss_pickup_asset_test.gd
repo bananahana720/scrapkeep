@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
-const Boss := preload("res://src/boss/boss.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")

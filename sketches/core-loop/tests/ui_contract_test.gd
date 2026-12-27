@@ -2,7 +2,6 @@ extends SceneTree
 # F6 2026-10-04: no stage row carries a lesson, so the lesson-row check is removed.
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const StageDefs := preload("res://src/core/stage_defs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
