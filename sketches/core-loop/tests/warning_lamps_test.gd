@@ -32,6 +32,17 @@ class Crew extends "res://src/combat/prop_crew.gd":
 		set_process(false)
 
 
+class FlowStub extends RefCounted:
+	var playing := true
+
+	func in_play() -> bool:
+		return playing
+
+
+class CtxStub extends RefCounted:
+	var flow := FlowStub.new()
+
+
 var _t := T.new("warning_lamps_test")
 
 
@@ -42,6 +53,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_one_machine()
 	await _behind_a_crew()
+	await _flow_gate()
 	quit(_t.verdict())
 
 
@@ -104,6 +116,38 @@ func _behind_a_crew() -> void:
 	fall.hazard.free()
 	second.mark.free()
 	for node in [fall, crew, second, lamps, cam]:
+		node.free()
+
+
+func _flow_gate() -> void:
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.make_current()
+	var ctx := CtxStub.new()
+	var lamps := WarningLamps.new()
+	lamps.setup(ctx)
+	root.add_child(lamps)
+	var first := Machine.new()
+	first.mark = _own_mark()
+	first.add_to_group("enemy")
+	root.add_child(first)
+	await _frames()
+	_t.eq("in play lights the machine lamp", [lamps.lit(), lamps.multimesh.visible_instance_count], [1, 1])
+	ctx.flow.playing = false
+	await _frames()
+	_t.eq("leaving play clears lit lamps and visible instances", [lamps.lit(), lamps.multimesh.visible_instance_count], [0, 0])
+	var second := Machine.new()
+	second.mark = _own_mark()
+	second.add_to_group("enemy")
+	root.add_child(second)
+	await _frames()
+	_t.eq("out of play skips enemy scans", [lamps.lit(), lamps.multimesh.visible_instance_count], [0, 0])
+	ctx.flow.playing = true
+	await _frames()
+	_t.eq("returning to play resumes lighting lamps", [lamps.lit(), lamps.multimesh.visible_instance_count], [2, 2])
+	first.mark.free()
+	second.mark.free()
+	for node in [first, second, lamps, cam]:
 		node.free()
 
 

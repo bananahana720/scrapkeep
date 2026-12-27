@@ -242,12 +242,17 @@ func _cave_ins() -> void:
 	caves.setup(world)
 	t.check("a park with a burrower home has cave-ins", caves.active)
 	var burrower := _dummy(_ground(Vector3(30.0, 0.0, 10.0)) + Vector3.UP, "burrower")
+	var chaser := _dummy(_ground(Vector3(40.0, 0.0, 10.0)) + Vector3.UP, "chaser")
+	var bare := Node3D.new()
+	bare.add_to_group("enemy")
+	root.add_child(bare)
 	await _frames(3)
 	t.eq("a hidden burrower brings no cave-in", caves.falls_started, 0)
 	burrower.hidden = false
 	burrower.bursts = 1
 	await _frames(2)
 	t.eq("a burrower breaking the floor starts one cave-in", caves.falls_started, 1)
+	t.eq("the active cave-in reports one live telegraph", caves.telegraphs(burrower.global_position).size(), 1)
 	t.check("the cave-in is over its hole", caves.last_at.distance_to(burrower.global_position) < 0.01)
 	burrower.hidden = true
 	await _frames(2)
@@ -256,6 +261,8 @@ func _cave_ins() -> void:
 	await _frames(2)
 	t.eq("a second surfacing inside the gap starts none", caves.falls_started, 1)
 	await _frames(int((CaveIns.GAP_S + 0.2) * Engine.physics_ticks_per_second))
+	t.eq("surfacing inside the gap triggers no delayed cave-in once the gap ends", caves.falls_started, 1)
+	t.eq("expired falls are pruned from live telegraphs", caves.telegraphs(burrower.global_position).size(), 0)
 	burrower.hidden = true
 	await _frames(2)
 	burrower.hidden = false
@@ -272,6 +279,8 @@ func _cave_ins() -> void:
 	none.setup(dry)
 	t.check("a park with no burrower home has none", not none.active)
 	none.free()
+	bare.free()
+	chaser.free()
 	burrower.free()
 	ball.free()
 

@@ -70,23 +70,35 @@ func _physics_process(delta: float) -> void:
 	if not active or world == null or not is_inside_tree():
 		return
 	_since_last += delta
-	_live = _live.filter(func(fall) -> bool: return is_instance_valid(fall))
-	for burrower in get_tree().get_nodes_in_group("enemy"):
-		if String(burrower.get("kind")) != "burrower":
+	if not _live.is_empty():
+		for i in range(_live.size() - 1, -1, -1):
+			if not is_instance_valid(_live[i]):
+				_live.remove_at(i)
+	for burrower: Node in get_tree().get_nodes_in_group(&"enemy"):
+		if burrower.get(&"kind") != "burrower":
 			continue
-		if burrower.has_method("is_dead") and burrower.is_dead():
+		if burrower.has_method(&"is_dead") and burrower.is_dead():
 			continue
 		if _surfaced(burrower):
 			surface_at(burrower.global_position)
 
 
-func _surfaced(burrower) -> bool:
+func _surfaced(burrower: Object) -> bool:
 	var id: int = burrower.get_instance_id()
-	var now := {"bursts": int(burrower.get("bursts") if burrower.get("bursts") != null else 0),
-		"hidden": bool(burrower.get("hidden") if burrower.get("hidden") != null else true)}
-	var was: Dictionary = _seen.get(id, now)
-	_seen[id] = now
-	return now.bursts > was.bursts or (was.hidden and not now.hidden)
+	var raw_bursts: Variant = burrower.get(&"bursts")
+	var bursts: int = int(raw_bursts) if raw_bursts != null else 0
+	var raw_hidden: Variant = burrower.get(&"hidden")
+	var hidden: bool = bool(raw_hidden) if raw_hidden != null else true
+	var state: int = (bursts << 1) | (1 if hidden else 0)
+	var was: Variant = _seen.get(id)
+	if was == null:
+		_seen[id] = state
+		return false
+	var prev: int = int(was)
+	if prev == state:
+		return false
+	_seen[id] = state
+	return bursts > (prev >> 1) or ((prev & 1) != 0 and not hidden)
 
 
 func surface_at(at: Vector3) -> Node3D:

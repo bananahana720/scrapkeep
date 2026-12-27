@@ -23,8 +23,32 @@ func _initialize() -> void:
 func _run() -> void:
 	for rate: int in [60, 90, 120]:
 		_edge(rate)
+	_empty_and_boundary()
 	await _kilns()
 	quit(t.verdict())
+
+
+func _empty_and_boundary() -> void:
+	var keeper := KeepOut.new()
+	root.add_child(keeper)
+	keeper.set_physics_process(false)
+	keeper.setup([PLACE])
+	t.check("setup preserves disabled physics_process", not keeper.is_physics_processing())
+	keeper.setup([])
+	t.check("empty setup preserves disabled physics_process", not keeper.is_physics_processing())
+	var at_center := _unit(Vector3(10.0, 0.0, 0.0))
+	var at_edge := _unit(Vector3(23.0, 0.0, 0.0))
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	keeper._physics_process(dt)
+	t.check("empty rows leave units inside alone", at_center.global_position == Vector3(10.0, 0.0, 0.0))
+	keeper.setup([PLACE])
+	keeper._physics_process(dt)
+	t.check("a unit right on the radius boundary is left alone", at_edge.global_position == Vector3(23.0, 0.0, 0.0))
+	t.check("a unit at the centre is pushed out along +Z",
+		is_equal_approx(at_center.global_position.x, 10.0) and is_equal_approx(at_center.global_position.z, KeepOut.OUT_MPS * dt),
+		str(at_center.global_position))
+	for node in [at_center, at_edge, keeper]:
+		node.free()
 
 
 func _unit(at: Vector3) -> Node3D:

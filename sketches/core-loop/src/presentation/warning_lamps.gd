@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 
 const MOST := 24
 const REACH_M := 90.0
+const REACH_SQ := REACH_M * REACH_M
 const SOCKET := "WarningLamp"
 const SCAN_TICKS := 2
 # Glass across, by how big the machine stands.
@@ -89,6 +90,13 @@ static func lamp_at(enemy) -> Vector3:
 
 
 func _physics_process(_delta: float) -> void:
+	var flow = ctx.get("flow") if ctx != null else null
+	if flow != null and not flow.in_play():
+		if not _lit.is_empty():
+			_lit.clear()
+		if multimesh != null and multimesh.visible_instance_count != 0:
+			multimesh.visible_instance_count = 0
+		return
 	_tick += 1
 	if _tick % SCAN_TICKS != 0:
 		return
@@ -96,14 +104,25 @@ func _physics_process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if warns(enemy) and enemy.global_position.distance_squared_to(cam.global_position) < REACH_M * REACH_M:
+	var cam_pos := cam.global_position
+	for enemy in get_tree().get_nodes_in_group(&"enemy"):
+		if warns(enemy) and enemy.global_position.distance_squared_to(cam_pos) < REACH_SQ:
 			_lit.append(enemy)
 			if _lit.size() >= MOST:
 				break
 
 
 func _process(_delta: float) -> void:
+	if _lit.is_empty():
+		if multimesh != null and multimesh.visible_instance_count != 0:
+			multimesh.visible_instance_count = 0
+		return
+	var flow = ctx.get("flow") if ctx != null else null
+	if flow != null and not flow.in_play():
+		_lit.clear()
+		if multimesh != null and multimesh.visible_instance_count != 0:
+			multimesh.visible_instance_count = 0
+		return
 	var shown := 0
 	for enemy in _lit:
 		if not warns(enemy):
