@@ -80,11 +80,11 @@ func _park(stage: int) -> void:
 	t.check("%s: both counters have ground at each of %d spots" % [id, pool.size()], hanging.is_empty(), "%d: %s" % [hanging.size(), hanging.slice(0, 4)])
 	t.check("%s: only a cleft puts a counter a step away" % id, stepped <= pool.size() * CLEFT_SHARE, "%d counters" % stepped)
 	t.check("%s: the counters keep clear of each other and of the sign" % id, close.is_empty(), "%d: %s" % [close.size(), close.slice(0, 4)])
-	t.check("plant, %s: four metres left and right is not good enough" % id, rims.size() > pool.size() / 100, "%d spots" % rims.size())
+	t.check("plant, %s: four metres left and right is not good enough" % id, rims.size() > pool.size() * 0.01, "%d spots" % rims.size())
 	var off: Array[String] = []
 	var ids: Array = Library.trade_ids(ParkDefs.world_of(stage))
 	for i in BUILT:
-		var node: int = rims[(i * 2 + 1) * rims.size() / (BUILT * 2)]
+		var node: int = rims[floori((i + 0.5) * rims.size() / BUILT)]
 		off.append_array(await _built(graph, node, String(ids[i % ids.size()]), stage))
 	t.eq("%s: every piece of a built stall stands on the ground" % id, off, [] as Array[String])
 
