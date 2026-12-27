@@ -266,18 +266,20 @@ test("all 6 parks placeholders, all-world findings, overdue ledger, and 16.7 ms 
   assert.equal(row(evaluate(SPEC, partialBosses), "alpha-all-bosses-routed").verdict, "miss");
 
   const botRunWins = finished();
-  botRunWins.runs[0] = {
+  botRunWins.runs = botRunWins.runs.map((_, index) => ({
     bot: {
-      run_id: "alpha-skipper-1",
+      run_id: `alpha-skipper-${index + 1}`,
       policy: "skipper",
-      seed: 1,
+      seed: index + 1,
       outcome: "won",
       stage_reached: 6,
       boss: { entered_run_s: 1031.5, defeated_s: 6.2 },
     },
-    log: { run_id: "alpha-skipper-1", tallies: { kills: 45 } },
-  };
-  assert.equal(row(evaluate(SPEC, botRunWins), "alpha-all-bosses-routed").verdict, "pass");
+    log: { run_id: `alpha-skipper-${index + 1}`, tallies: { kills: 45 } },
+  }));
+  const wonRow = row(evaluate(SPEC, botRunWins), "alpha-all-bosses-routed");
+  assert.equal(wonRow.verdict, "pass");
+  assert.equal(wonRow.measured, "100% of 16");
 });
 
 test("CLI arg parsing validates --head, --today, --frames, and --receipt", () => {

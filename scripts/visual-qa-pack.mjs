@@ -160,30 +160,49 @@ export function decodePng(buffer) {
   }
 
   const rgb = new Uint8Array(width * height * 3);
+  const rgba = new Uint8Array(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const dst = i * 3;
+    const dst4 = i * 4;
     if (colorType === 2) {
       rgb[dst] = pixels[dst];
       rgb[dst + 1] = pixels[dst + 1];
       rgb[dst + 2] = pixels[dst + 2];
+      rgba[dst4] = pixels[dst];
+      rgba[dst4 + 1] = pixels[dst + 1];
+      rgba[dst4 + 2] = pixels[dst + 2];
+      rgba[dst4 + 3] = 255;
     } else if (colorType === 6) {
       const src = i * 4;
       rgb[dst] = pixels[src];
       rgb[dst + 1] = pixels[src + 1];
       rgb[dst + 2] = pixels[src + 2];
+      rgba[dst4] = pixels[src];
+      rgba[dst4 + 1] = pixels[src + 1];
+      rgba[dst4 + 2] = pixels[src + 2];
+      rgba[dst4 + 3] = pixels[src + 3];
     } else if (colorType === 0) {
       const v = pixels[i];
       rgb[dst] = v;
       rgb[dst + 1] = v;
       rgb[dst + 2] = v;
+      rgba[dst4] = v;
+      rgba[dst4 + 1] = v;
+      rgba[dst4 + 2] = v;
+      rgba[dst4 + 3] = 255;
     } else {
-      const v = pixels[i * 2];
+      const src = i * 2;
+      const v = pixels[src];
       rgb[dst] = v;
       rgb[dst + 1] = v;
       rgb[dst + 2] = v;
+      rgba[dst4] = v;
+      rgba[dst4 + 1] = v;
+      rgba[dst4 + 2] = v;
+      rgba[dst4 + 3] = pixels[src + 1];
     }
   }
-  return { width, height, rgb };
+  return { width, height, colorType, channels: bpp, rgb, rgba };
 }
 
 export function encodeRgbPng(width, height, rgb) {

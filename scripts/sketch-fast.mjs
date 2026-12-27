@@ -1538,6 +1538,17 @@ function sourceOf(sketchDir, test) {
 }
 
 async function main() {
+  let cleanup = () => {};
+  try {
+    await runMain((fn) => {
+      cleanup = fn;
+    });
+  } finally {
+    cleanup();
+  }
+}
+
+async function runMain(registerCleanup) {
   const options = parseArgs(process.argv.slice(2));
   const startedAt = new Date().toISOString();
   const started = Date.now();
@@ -1579,10 +1590,19 @@ async function main() {
     return ok;
   };
   let baseTree = null;
+  const cleanupBaseTree = () => {
+    if (!baseTree) return;
+    const dir = baseTree;
+    baseTree = null;
+    gitRun(["worktree", "remove", "--force", dir]);
+    rmSync(dir, { recursive: true, force: true });
+  };
+  registerCleanup(cleanupBaseTree);
   const baseDir = () => {
     if (baseTree) return baseTree;
-    baseTree = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
-    rmSync(baseTree, { recursive: true, force: true });
+    const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
+    rmSync(dir, { recursive: true, force: true });
+    baseTree = dir;
     git(["worktree", "add", "--detach", baseTree, mergeBase]);
     for (const pr of options.pre)
       git(
@@ -1634,7 +1654,7 @@ async function main() {
     const leaks = leakLine([...leaking].sort(), leakyBatches);
     if (leaks) log(leaks);
     receipt.wall_ms = Date.now() - started;
-    if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
+    cleanupBaseTree();
     const file = path.join(receiptDirectory, `${receiptName}.json`);
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
@@ -1834,6 +1854,7 @@ async function main() {
     const matched = resolveNamedTests(index.tests, options.tests);
     if (matched.length === 0) {
       console.error(`sketch:fast: no tests/*.gd matched ${options.tests.join(", ")}`);
+      cleanupBaseTree();
       process.exit(2);
     }
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
@@ -1897,6 +1918,7 @@ async function main() {
       log(
         `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
       );
+    cleanupBaseTree();
     process.exit(0);
   }
 
@@ -2060,10 +2082,8 @@ async function main() {
   });
   receipt.failed_runs = [];
   const redRuns = new Map();
-  const keepRed =
-    (where) =>
-    ({ output, ...run }) => {
-      if (run.ok || run.killed) return run;
+  const keepRed = (where) => (result) =>
+    keepRedResult(result, (run, output) => {
       const key = `${run.test} ${where}`;
       const attempt = (redRuns.get(key) ?? 0) + 1;
       redRuns.set(key, attempt);
@@ -2103,8 +2123,7 @@ async function main() {
         );
       }
       receipt.failed_runs.push(kept);
-      return run;
-    };
+    });
   const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
@@ -2493,6 +2512,13 @@ async function main() {
   if (lanePlan.deferred.length)
     log(`past the budget, for the staging full gate: ${lanePlan.deferred.length} tests`);
   finish();
+}
+
+export function keepRedResult(result, onRed) {
+  if (result.ok || result.killed) return result;
+  const { output, ...run } = result;
+  onRed?.(run, output);
+  return run;
 }
 
 if (isMain(import.meta.url)) {
