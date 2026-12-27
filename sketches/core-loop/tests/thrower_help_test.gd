@@ -62,6 +62,7 @@ func _run() -> void:
 		await _rolls_off(hz)
 		await _storm_ends(hz)
 		await _is_round_the_ball(hz)
+		await _has_its_own_voice(hz)
 	Engine.physics_ticks_per_second = normal
 	_game.free()
 	quit(_t.verdict())
@@ -166,6 +167,25 @@ func _is_round_the_ball(hz: int) -> void:
 	var plate := ring.plate_at()
 	_t.check("%d Hz: its bolt lies below the ball, not on it" % hz, plate.y - StrikeRing.PLATE_PX > ring.ball_px() and is_zero_approx(plate.x), "%s" % plate)
 	ring.free()
+
+
+# The storm hums at a mark of its own when the warning begins: that one goes on, and the warning has a voice for itself.
+func _has_its_own_voice(hz: int) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	if _field.sounding().is_empty():
+		_field.give_voices()
+	var both := 0
+	var warned := 0
+	var early := 0
+	for i in int((Contraptions.WAITS_S - Strike.CLOCK_EPS) * hz) - 2:
+		_field.carry.mark_perch(here.mouth + here.aim * 60.0)
+		await _put(here.mouth)
+		warned += int(_warned())
+		early += int(not _warned() and _field.sounding().has("ball"))
+		both += int(_field.sounding().has("ball") and _field.sounding().has("mark"))
+	_t.check("%d Hz: the warning sounds beside the storm's own mark, and only while it warns" % hz, warned > 0 and both >= warned - 1 and early == 0, "%d ticks of %d, %d early" % [both, warned, early])
+	_field.release()
+	_t.eq("%d Hz: the storm ends, and nothing sounds" % hz, _field.sounding(), [] as Array[String])
 
 
 func _storm_ends(hz: int) -> void:
