@@ -40,6 +40,11 @@ func _run() -> void:
 		_fit(game, ["rime_rounds", "rime_rounds"])
 		_t.near("two parts add up at weight %d" % weight, combat.punch_of("ram", SPEED) - bare, 12.0 * weight, 0.01)
 	_fit(game, ["rime_rounds"])
+	combat.heft_override = 3.0
+	# A special names the blow it wants; the part's punch must not blow that up.
+	var kit = combat.get_node("RivetKit")
+	_t.near("a special's slam of 200 stays 200", combat.punch_of("slam", kit.slam_force(200.0)), 200.0, 0.01)
+	_t.near("a special's ram of 200 stays 200", combat.punch_of("ram", kit.ram_force(200.0)), 200.0, 0.01)
 	combat.heft_override = 1.0
 	_t.near("a machine that is rammed loses the whole blow", _rammed(game), 14.0 + 6.0 + SPEED * 1.3, 0.01)
 	game.free()
