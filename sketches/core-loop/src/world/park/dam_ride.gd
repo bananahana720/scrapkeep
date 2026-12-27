@@ -49,6 +49,8 @@ var gives := -1
 var _rig
 var _spray: ColorRect
 var _covered := 0.0
+var _held := false
+var _ended := false
 var draws := not AppShell.headless()
 # How deep the water stands over its bed: on the crest at the gates, this far behind it, and in the pool at its end. A ball
 # lies half in it and is never hidden.
@@ -160,13 +162,26 @@ func bed(along: float, side: float, dry: float) -> float:
 
 
 func clear() -> void:
+	_ended = true
+	if not _held:
+		_open_spray()
+	if is_instance_valid(_rig):
+		_rig.reset_gates()
+
+
+# The next park is still being entered behind the spray.
+func hold_spray(on: bool) -> void:
+	_held = on
+	if _ended and not on:
+		_open_spray()
+
+
+func _open_spray() -> void:
 	if is_instance_valid(_spray):
 		var fade := _spray.create_tween()
 		fade.tween_interval(STAYS_SHUT_S)
 		fade.tween_property(_spray.material, "shader_parameter/wash", 0.0, OPENS_S)
 		fade.tween_callback(_spray.queue_free)
-	if is_instance_valid(_rig):
-		_rig.reset_gates()
 
 
 # Where the water leaves the park.

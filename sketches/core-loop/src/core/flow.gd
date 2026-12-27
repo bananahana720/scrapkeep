@@ -34,6 +34,8 @@ const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
 
+# The spray of a ride hides all of the picture from here.
+const SPRAY_SHUT := 0.99
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
 const HELD_TOOL := "active"
@@ -1372,6 +1374,13 @@ func _clear_exit_ride() -> void:
 		_exit_ride = null
 
 
+# While held, the spray stays shut although the ride has ended.
+func hold_spray(on: bool) -> void:
+	var ride = _exit_ride if riding_exit() else _ended_ride
+	if ride != null:
+		ride.hold_spray(on)
+
+
 # How far a ride's spray covers the picture, from 0 to 1.
 func spray_drawn() -> float:
 	var ride = _exit_ride if riding_exit() else _ended_ride
@@ -2013,7 +2022,10 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		_end_run_won()
 		return
 	_settle_brindle_cobalt_pick()
-	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	var enter := enter_stage.bind(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	if riding_exit() and _exit_ride.covered() >= SPRAY_SHUT and ctx.root.has_method("cross_under_spray") and ctx.root.cross_under_spray(enter):
+		return
+	enter.call()
 
 
 func _settle_brindle_cobalt_pick() -> void:

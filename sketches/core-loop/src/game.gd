@@ -2537,21 +2537,7 @@ func _step_continue(stage: int) -> bool:
 	const AHEAD_MS := 1500
 	if _going_on:
 		launch_take.show_wait(WORDS, 1.0)
-		if InPieces.is_open():
-			# A piece that needs the driver would stand behind everything the last ones gave it to do.
-			if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done], _driver_busy()):
-				InPieces.step(FRAME_USEC)
-			return false
-		if first_draws != null and not _first_start:
-			if _looks == null:
-				_looks = ParkLooks.new()
-			var enough := _looks.enough(first_draws, presentation.has_lit_room())
-			cover_park(false)
-			sync_holds()
-			if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
-				return false
-		_end_going_on()
-		return true
+		return _step_going_on(FRAME_USEC)
 	_cover_shut = flow.state_name() == "title"
 	if not _cover_shut:
 		return true
@@ -2565,6 +2551,12 @@ func _step_continue(stage: int) -> bool:
 		launch_take.show_wait(WORDS, 1.0)
 		return false
 	screens.stop_walk_for_launch()
+	_go_on_covered(_enter_saved_run)
+	return false
+
+
+# Something lies over the picture. Behind it `enter` stands the ball in its park, a piece a picture.
+func _go_on_covered(enter: Callable) -> void:
 	_going_on = true
 	_looks = null
 	_rest_warm_up(not _first_start)
@@ -2574,9 +2566,46 @@ func _step_continue(stage: int) -> bool:
 	# Half a park under the cover would be drawn for nobody, at the price of a whole one.
 	cover_park(true)
 	InPieces.begin()
-	InPieces.then(func(): _enter_saved_run())
+	InPieces.then(enter)
 	sync_holds()
-	return false
+
+
+# True when the park stands and the driver has nothing left to make for it.
+func _step_going_on(frame_usec: int) -> bool:
+	if InPieces.is_open():
+		# A piece that needs the driver would stand behind everything the last ones gave it to do.
+		if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done], _driver_busy()):
+			InPieces.step(frame_usec)
+		return false
+	if first_draws != null and not _first_start:
+		if _looks == null:
+			_looks = ParkLooks.new()
+		var enough := _looks.enough(first_draws, presentation.has_lit_room())
+		cover_park(false)
+		sync_holds()
+		if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
+			return false
+	_end_going_on()
+	return true
+
+
+# The spray of a crest has closed over the ball. The next park is entered behind it while the water moves on, and only
+# then the spray opens. False where nobody sees a picture: then the entry is a plain call.
+func cross_under_spray(enter: Callable) -> bool:
+	if AppShell.headless() or SimClock.ticks or test_mode or _going_on or InPieces.is_open() or first_draws != null:
+		return false
+	flow.hold_spray(true)
+	_go_on_covered(enter)
+	get_tree().process_frame.connect(_step_crossing)
+	return true
+
+
+func _step_crossing() -> void:
+	const FRAME_USEC := 12000
+	if _going_on and not _step_going_on(FRAME_USEC):
+		return
+	get_tree().process_frame.disconnect(_step_crossing)
+	flow.hold_spray(false)
 
 
 # Nothing gets done on this park any more. The entry builds the rest, and the other parks need not wait for it.
