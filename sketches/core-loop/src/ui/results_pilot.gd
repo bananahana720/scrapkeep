@@ -14,7 +14,7 @@ var _tint := Color.WHITE
 var _clip := ""
 
 
-func _init(def: Resource, won: bool) -> void:
+func _init(def: Resource, won: bool, profile = null) -> void:
 	name = "ResultsPilot"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tint = ClassDef.screen_color(def.color)
@@ -26,6 +26,7 @@ func _init(def: Resource, won: bool) -> void:
 	offset_bottom = -EDGE
 	preview = ClassPreview.new(def, Vector2(WIDTH, HEIGHT), true)
 	add_child(preview)
+	preview.wear(profile)
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_clip = "big_cheer" if won else "slump"
 
