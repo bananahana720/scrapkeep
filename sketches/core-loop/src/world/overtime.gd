@@ -83,6 +83,7 @@ var _water_rim: MeshInstance3D
 var _water_rim_mat: StandardMaterial3D
 var _pot_next: MeshInstance3D
 var _bands: Array[MeshInstance3D] = []
+var _tier_rings: Array[MeshInstance3D] = []
 var _tier_ring_mats: Array[StandardMaterial3D] = []
 var _guide_arc: MeshInstance3D
 var _bell_prompt: Label3D
@@ -161,6 +162,7 @@ func clear() -> void:
 	_bell_swing_t = 0.0
 	_pot_pop = 0.0
 	_bands.clear()
+	_tier_rings.clear()
 	_tier_ring_mats.clear()
 	set_physics_process(false)
 
@@ -197,6 +199,7 @@ func cash() -> bool:
 		_pot.visible = false
 	if _pot_next != null:
 		_pot_next.visible = false
+	_dress_pot()
 	changed.emit(state, rings)
 	return true
 
@@ -548,6 +551,7 @@ func _build_floor_signifiers() -> void:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(centre.x, yard_y, centre.z)
 		_props.add_child(ring)
+		_tier_rings.append(ring)
 		_tier_ring_mats.append(rmat)
 	if _bell != null and _pot_post != null:
 		var a := _bell.global_position
@@ -774,6 +778,7 @@ func _dress_pot() -> void:
 		_bands[i].visible = i < MAX_RINGS - rings
 	for i in _tier_ring_mats.size():
 		var lit := i < rings
+		_tier_rings[i].visible = state == "offered"
 		var mat := _tier_ring_mats[i]
 		mat.albedo_color = Color(Palette.BRASS if lit else Palette.STEEL, 0.72 if lit else 0.16)
 		mat.emission = Palette.AMBER if lit else Palette.STEEL
@@ -781,6 +786,7 @@ func _dress_pot() -> void:
 	if _guide_arc != null:
 		_guide_arc.visible = state == "offered"
 	if _pot_prompt != null:
+		_pot_prompt.visible = state == "offered"
 		var detail := "POT · RING"
 		if rings == 1:
 			detail = "POT · 1 PANEL"
@@ -792,6 +798,7 @@ func _dress_pot() -> void:
 		_pot_prompt.position.y = 4.95 + float(rings) * 0.75
 		_pot_prompt.modulate = Palette.SODIUM if rings >= 3 else (Palette.BRASS if rings > 0 else Palette.LEDGER_CREAM)
 	if _bell_prompt != null:
+		_bell_prompt.visible = state == "offered"
 		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d · %s" % [rings, MAX_RINGS, next_reward()]
 
 
