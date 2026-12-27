@@ -1936,8 +1936,15 @@ func punch_of(kind: String, force: float) -> float:
 			scale = _knob("winch_punch")
 		if kind == "ram" and ctx != null and ctx.tuning != null:
 			scale *= ctx.tuning.mod("ram_force")
-		return (row[0] + force * row[1]) * heft() * scale
+		return (row[0] + _part_punch() + force * row[1]) * heft() * scale
 	return force
+
+
+# The "+N punch" on the parts the player holds. It goes in before the ball's weight, so it counts as much in the last
+# park as in the first.
+func _part_punch() -> float:
+	var build = ctx.build if ctx != null else null
+	return float(build.punch_bonus()) if build != null and build.has_method("punch_bonus") else 0.0
 
 
 func panel_punch(kind: String, cls: String) -> float:
