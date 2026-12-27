@@ -167,9 +167,21 @@ func _changed_slot() -> void:
 		var path := _dir + "changed_%d" % _cases
 		var store := RunStore.new(path)
 		var ok := store.save({"run_id": "mine"}) == ""
+		# Without the copy, as an older game left it.
+		DirAccess.remove_absolute(path + ".bak")
 		_write(path, bytes)
 		_case(not store.clear() and _bytes_equal(path, bytes) and ok, path)
 	_finish("Finishing a run leaves a replaced or unreadable save untouched", 3)
+	for bytes in [future, "{broken", ""]:
+		var path := _dir + "changed_copy_%d" % _cases
+		var store := RunStore.new(path)
+		var ok := store.save({"run_id": "mine"}) == ""
+		_write(path, bytes)
+		if bytes == future:
+			_case(not store.clear() and _bytes_equal(path, bytes) and ok, path)
+		else:
+			_case(store.clear() and _bytes_equal(path + ".bad", bytes) and RunStore.new(path).load().is_empty() and ok, path)
+	_finish("With its copy an unreadable run ends for good and the damaged bytes are kept", 3)
 	var explicit := _dir + "manual"
 	_write(explicit, future)
 	var store := RunStore.new(explicit)
@@ -632,6 +644,12 @@ func _restart_ownership() -> void:
 		var spent := active.save(current) == "" and active.replace({"run_id": "second"}) == ""
 		var backup := _bytes_raw(path + ".prev")
 		_write(path, "{truncated")
+		_case(active.load().get("run_id") == "second" and stale.save({"run_id": "mine"}) == RunStore.REFUSED_ENDED
+			and RunStore.new(path).load().get("run_id") == "second" and backup == _bytes_raw(path + ".prev"),
+			"the copy brings back the new run, never the old one, at generation %s" % generation)
+		# Without the copy, as an older game left it.
+		DirAccess.remove_absolute(path + ".bak")
+		_write(path, "{truncated")
 		active.load()
 		_case(spent and stale.save({"run_id": "mine"}) == RunStore.REFUSED_ENDED
 			and not FileAccess.file_exists(path) and backup == _bytes_raw(path + ".prev"),
@@ -645,7 +663,7 @@ func _restart_ownership() -> void:
 		_write(path + ".prev", _file_text(1, generation, current))
 		_case(not restarted.restore_prev() and RunStore.new(path).load().get("run_id") == "other",
 			"a loaded tombstone rejects its backup at generation %s" % generation)
-	_finish("After restart only a deliberate new run replaces a tombstone, and legacy saves keep their identity", 12)
+	_finish("After restart only a deliberate new run replaces a tombstone, and legacy saves keep their identity", 15)
 
 
 func _generated_sequences() -> void:
