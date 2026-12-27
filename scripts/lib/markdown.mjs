@@ -3,16 +3,18 @@ import path from "node:path";
 
 export function stripFences(content) {
   let fenced = false;
-  return String(content ?? "")
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) {
-        fenced = !fenced;
-        return "";
-      }
-      return fenced ? "" : line;
-    });
+  const lines = Array.isArray(content)
+    ? content
+    : String(content ?? "")
+        .replace(/\r\n?/g, "\n")
+        .split("\n");
+  return lines.map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fenced = !fenced;
+      return "";
+    }
+    return fenced ? "" : line;
+  });
 }
 
 export function visibleMarkdownLines(content, { keepCodeText = false } = {}) {
@@ -30,8 +32,10 @@ export function slugifyHeading(heading) {
     .replace(/\s/g, "-");
 }
 
-export function collectMarkdownAnchors(content) {
-  const lines = visibleMarkdownLines(content, { keepCodeText: true });
+export function collectMarkdownAnchors(contentOrLines) {
+  const lines = Array.isArray(contentOrLines)
+    ? contentOrLines
+    : visibleMarkdownLines(contentOrLines, { keepCodeText: true });
   const anchors = new Set();
   const seen = new Map();
   for (const line of lines) {
@@ -95,10 +99,19 @@ export async function validateLocalMarkdownLinks({ root, files, hasFile = null, 
     (async (relPath) => {
       if (!docCache.has(relPath)) {
         const content = await readFile(path.join(root, relPath), "utf8");
+        const unfenced = stripFences(content);
+        let cachedAnchors = null;
         docCache.set(relPath, {
-          lines: visibleMarkdownLines(content),
-          lineCount: content.replace(/\r\n?/g, "\n").split("\n").length,
-          anchors: collectMarkdownAnchors(content),
+          lines: unfenced.map((line) => line.replace(/`[^`]*`/g, "")),
+          lineCount: unfenced.length,
+          get anchors() {
+            if (cachedAnchors === null) {
+              cachedAnchors = collectMarkdownAnchors(
+                unfenced.map((line) => line.replace(/`/g, "")),
+              );
+            }
+            return cachedAnchors;
+          },
         });
       }
       return docCache.get(relPath);
@@ -161,8 +174,8 @@ export async function validateLocalMarkdownLinks({ root, files, hasFile = null, 
         }
       }
       if (!anchor || !targetFile.endsWith(".md")) continue;
-      const { anchors, lineCount } = await readDoc(targetFile);
-      if (!anchors.has(anchor) && !isValidLineAnchor(anchor, lineCount)) {
+      const doc = await readDoc(targetFile);
+      if (!isValidLineAnchor(anchor, doc.lineCount) && !doc.anchors.has(anchor)) {
         failures.push({
           file,
           line,

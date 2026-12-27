@@ -115,6 +115,35 @@ test("lexJsLike handles templates, regex vs division, and strips // and /* */ ex
   );
 });
 
+test("lexJsLike with emitComments: true matches emitComments: false across comments before regexes and conditions", () => {
+  const cases = [
+    "const r =\n  // quirk: test\n  /foo\\/bar/g;\n",
+    "if /* comment */ (x) /foo/g",
+    "return /* keep */ /baz\\/qux/i;",
+    "if (a) /* comment */ /bar/.test(s);",
+    "const ratio = (a + b) /* comment */ / 2;",
+  ];
+
+  for (const src of cases) {
+    const withoutComments = lexJsLike(src, { emitComments: false });
+    const withComments = lexJsLike(src, { emitComments: true });
+    const filtered = withComments.filter((t) => t.kind !== "COMMENT");
+    assert.deepEqual(filtered, withoutComments, `Mismatch for source: ${JSON.stringify(src)}`);
+    assert.ok(
+      withComments.some((t) => t.kind === "COMMENT"),
+      `Expected COMMENT token in: ${JSON.stringify(src)}`,
+    );
+  }
+
+  const regexTokens = lexJsLike("const r =\n  // quirk: test\n  /foo\\/bar/g;\n", {
+    emitComments: true,
+  });
+  assert.ok(regexTokens.some((t) => t.kind === "REGEX" && t.value === "/foo\\/bar/g"));
+
+  const condRegexTokens = lexJsLike("if /* comment */ (x) /foo/g", { emitComments: true });
+  assert.ok(condRegexTokens.some((t) => t.kind === "REGEX" && t.value === "/foo/g"));
+});
+
 test("token-diff CLI exits 0 on comment-only edits, 1 with file:baseLine:headLine on code edits, and 2 on error", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "token-diff-cli-"));
   try {

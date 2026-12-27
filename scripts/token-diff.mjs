@@ -70,6 +70,23 @@ const JS_MULTI_OPS = [
   "^=",
 ];
 
+function groupMultiOpsByFirstChar(ops) {
+  const byChar = new Map();
+  for (const op of ops) {
+    const first = op[0];
+    let bucket = byChar.get(first);
+    if (!bucket) {
+      bucket = [];
+      byChar.set(first, bucket);
+    }
+    bucket.push(op);
+  }
+  return byChar;
+}
+
+const GD_MULTI_OPS_BY_CHAR = groupMultiOpsByFirstChar(GD_MULTI_OPS);
+const JS_MULTI_OPS_BY_CHAR = groupMultiOpsByFirstChar(JS_MULTI_OPS);
+
 const REGEX_PRECEDING_KEYWORDS = new Set([
   "return",
   "throw",
@@ -238,10 +255,13 @@ export function lexGd(source) {
     }
 
     let op = ch;
-    for (const candidate of GD_MULTI_OPS) {
-      if (text.startsWith(candidate, i)) {
-        op = candidate;
-        break;
+    const candidates = GD_MULTI_OPS_BY_CHAR.get(ch);
+    if (candidates) {
+      for (const candidate of candidates) {
+        if (text.startsWith(candidate, i)) {
+          op = candidate;
+          break;
+        }
       }
     }
     if (op === "(" || op === "[" || op === "{") parenDepth++;
@@ -273,7 +293,7 @@ export function lexJsLike(source, { allowRegex = true, emitComments = false } = 
 
   const prevCodeToken = () => {
     for (let idx = tokens.length - 1; idx >= 0; idx--) {
-      if (tokens[idx].kind !== "PRAGMA") return tokens[idx];
+      if (tokens[idx].kind !== "PRAGMA" && tokens[idx].kind !== "COMMENT") return tokens[idx];
     }
     return null;
   };
@@ -481,10 +501,13 @@ export function lexJsLike(source, { allowRegex = true, emitComments = false } = 
     }
 
     let op = ch;
-    for (const candidate of JS_MULTI_OPS) {
-      if (text.startsWith(candidate, i)) {
-        op = candidate;
-        break;
+    const candidates = JS_MULTI_OPS_BY_CHAR.get(ch);
+    if (candidates) {
+      for (const candidate of candidates) {
+        if (text.startsWith(candidate, i)) {
+          op = candidate;
+          break;
+        }
       }
     }
     if (op === "(") {

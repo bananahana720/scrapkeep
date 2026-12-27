@@ -40,12 +40,19 @@ const ALL_JS_SCAN_DIRS = [
 ];
 
 const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
+const TOOLS_SCAN_EXTENSIONS = new Set([...JS_EXTENSIONS, ".py"]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts", "fixtures", "legacy"]);
 
 const ALLOWED_COMMENT_RE = /^\/\/\s*(?:oxlint-disable(?:-[a-z-]+)?\b|quirk:)/;
 
 function isTestFileName(name) {
   return name.endsWith(".test.js") || name.endsWith(".test.mjs") || name.endsWith(".test.cjs");
+}
+
+function isNonTestScanTarget(relPath) {
+  if (isTestFileName(relPath)) return false;
+  if (!relPath.includes("/")) return true;
+  return NON_TEST_SCAN_DIRS.some((dir) => relPath.startsWith(`${dir}/`));
 }
 
 function unquoteLiteral(raw) {
@@ -82,6 +89,79 @@ function collectJsFiles(root, dirs, { excludeTests = false } = {}) {
   return [...new Set(out)].sort();
 }
 
+function collectScanFiles(root, { includeN7 = true } = {}) {
+  const jsOut = [];
+  const n7ScriptFiles = [];
+  const n7AgentFiles = [];
+  const n7BlenderFiles = [];
+
+  for (const entry of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  )) {
+    if (!entry.isFile()) continue;
+    if (!JS_EXTENSIONS.has(path.extname(entry.name))) continue;
+    jsOut.push(entry.name);
+  }
+
+  const walkOpts = (extensions) => ({
+    baseDir: root,
+    extensions,
+    skipDir: (_rel, name) => SKIP_DIRS.has(name),
+  });
+
+  const scriptsDir = path.join(root, "scripts");
+  if (existsSync(scriptsDir)) {
+    for (const entry of walkFiles(
+      scriptsDir,
+      walkOpts(includeN7 ? N7_SCRIPT_EXTENSIONS : JS_EXTENSIONS),
+    )) {
+      if (JS_EXTENSIONS.has(path.extname(entry.rel))) jsOut.push(entry.rel);
+      if (includeN7) n7ScriptFiles.push(entry.rel);
+    }
+  }
+
+  for (const relDir of ["tests", "project-guide/handoff/sitting-kit"]) {
+    const absDir = path.join(root, relDir);
+    if (!existsSync(absDir)) continue;
+    for (const entry of walkFiles(absDir, walkOpts(JS_EXTENSIONS))) {
+      jsOut.push(entry.rel);
+    }
+  }
+
+  const toolsDir = path.join(root, "tools");
+  if (existsSync(toolsDir)) {
+    for (const entry of walkFiles(
+      toolsDir,
+      walkOpts(includeN7 ? TOOLS_SCAN_EXTENSIONS : JS_EXTENSIONS),
+    )) {
+      const ext = path.extname(entry.rel);
+      if (JS_EXTENSIONS.has(ext)) jsOut.push(entry.rel);
+      if (includeN7 && ext === ".py" && entry.rel.startsWith("tools/blender/")) {
+        n7BlenderFiles.push(entry.rel);
+      }
+    }
+  }
+
+  const agentsWalkDir = includeN7 ? ".agents" : ".agents/hooks";
+  const agentsAbsDir = path.join(root, agentsWalkDir);
+  if (existsSync(agentsAbsDir)) {
+    for (const entry of walkFiles(
+      agentsAbsDir,
+      walkOpts(includeN7 ? N7_SCRIPT_EXTENSIONS : JS_EXTENSIONS),
+    )) {
+      if (entry.rel.startsWith(".agents/hooks/") && JS_EXTENSIONS.has(path.extname(entry.rel))) {
+        jsOut.push(entry.rel);
+      }
+      if (includeN7) n7AgentFiles.push(entry.rel);
+    }
+  }
+
+  const allJsFiles = [...new Set(jsOut)].sort();
+  const nonTestJsFiles = allJsFiles.filter(isNonTestScanTarget);
+  const n7Files = [...n7ScriptFiles, ...n7AgentFiles, ...n7BlenderFiles];
+  return { allJsFiles, nonTestJsFiles, n7Files };
+}
+
 export function collectNonTestJsFiles(root = REPO_ROOT) {
   return collectJsFiles(root, NON_TEST_SCAN_DIRS, { excludeTests: true });
 }
@@ -90,13 +170,13 @@ export function collectAllJsFiles(root = REPO_ROOT) {
   return collectJsFiles(root, ALL_JS_SCAN_DIRS, { excludeTests: false });
 }
 
-export function scanRuleN2Source(source, relPath) {
+export function scanRuleN2Source(source, relPath, tokens = null) {
   const normalized = relPath.split(path.sep).join("/");
   if (GODOT_RUNTIME_OWNERS.has(normalized) || normalized === ARCH_CHECKER_SELF) return [];
-  const tokens = lexJsLike(source);
+  const list = tokens ?? lexJsLike(source);
   const findings = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
+  for (let i = 0; i < list.length; i++) {
+    const tok = list[i];
     if (tok.kind === "IDENT" && GODOT_ENV_KEYS.has(tok.value)) {
       findings.push({
         rule: "N2",
@@ -124,8 +204,8 @@ export function scanRuleN2Source(source, relPath) {
     if (
       tok.kind === "TEMPLATE_HEAD" &&
       /^`XDG_\$\{$/.test(tok.value) &&
-      tokens[i - 1]?.kind === "OP" &&
-      tokens[i - 1]?.value === "["
+      list[i - 1]?.kind === "OP" &&
+      list[i - 1]?.value === "["
     ) {
       findings.push({
         rule: "N2",
@@ -140,9 +220,9 @@ export function scanRuleN2Source(source, relPath) {
   return findings;
 }
 
-export function scanRuleN3Source(source, relPath) {
+export function scanRuleN3Source(source, relPath, tokensWithComments = null) {
   const normalized = relPath.split(path.sep).join("/");
-  const tokens = lexJsLike(source, { emitComments: true });
+  const tokens = tokensWithComments ?? lexJsLike(source, { emitComments: true });
   const findings = [];
   for (const tok of tokens) {
     if (tok.kind !== "COMMENT") continue;
@@ -159,20 +239,20 @@ export function scanRuleN3Source(source, relPath) {
   return findings;
 }
 
-export function extractProcessEnvReads(source) {
-  const tokens = lexJsLike(source);
+export function extractProcessEnvReads(source, tokens = null) {
+  const list = tokens ?? lexJsLike(source);
   const reads = [];
-  for (let i = 0; i + 4 < tokens.length; i++) {
+  for (let i = 0; i + 4 < list.length; i++) {
     if (
-      tokens[i].kind === "IDENT" &&
-      tokens[i].value === "process" &&
-      tokens[i + 1].kind === "OP" &&
-      tokens[i + 1].value === "." &&
-      tokens[i + 2].kind === "IDENT" &&
-      tokens[i + 2].value === "env"
+      list[i].kind === "IDENT" &&
+      list[i].value === "process" &&
+      list[i + 1].kind === "OP" &&
+      list[i + 1].value === "." &&
+      list[i + 2].kind === "IDENT" &&
+      list[i + 2].value === "env"
     ) {
-      const op = tokens[i + 3];
-      const next = tokens[i + 4];
+      const op = list[i + 3];
+      const next = list[i + 4];
       if ((op.value === "." || op.value === "?.") && next.kind === "IDENT") {
         reads.push({ line: next.line, key: next.value });
       } else if (op.value === "[" && next.kind === "STRING") {
@@ -184,21 +264,27 @@ export function extractProcessEnvReads(source) {
   return reads;
 }
 
+export function scanRuleN5Source(source, relPath, tokens = null) {
+  const findings = [];
+  for (const { line, key } of extractProcessEnvReads(source, tokens)) {
+    if (!ALL_ENV_KEYS.has(key)) {
+      findings.push({
+        rule: "N5",
+        file: relPath,
+        line,
+        token: key,
+        detail: `undeclared process.env.${key} read (register in scripts/lib/env-registry.mjs)`,
+      });
+    }
+  }
+  return findings;
+}
+
 export function scanRuleN5(root = REPO_ROOT, files = collectAllJsFiles(root)) {
   const findings = [];
   for (const relPath of files) {
     const source = readFileSync(path.join(root, relPath), "utf8");
-    for (const { line, key } of extractProcessEnvReads(source)) {
-      if (!ALL_ENV_KEYS.has(key)) {
-        findings.push({
-          rule: "N5",
-          file: relPath,
-          line,
-          token: key,
-          detail: `undeclared process.env.${key} read (register in scripts/lib/env-registry.mjs)`,
-        });
-      }
-    }
+    findings.push(...scanRuleN5Source(source, relPath));
   }
   return findings;
 }
@@ -231,14 +317,18 @@ export function scanRuleN6(root = REPO_ROOT, files = collectAllJsFiles(root)) {
   return findings;
 }
 
-export function scanRuleN7Source(source, relPath) {
-  const normalized = relPath.split(path.sep).join("/");
-  const findings = [];
-  if (
+function isN7ScriptTarget(normalized) {
+  return (
     (normalized.startsWith("scripts/") || normalized.startsWith(".agents/")) &&
     !N7_PKILL_EXCLUDED.has(normalized) &&
     !isTestFileName(normalized)
-  ) {
+  );
+}
+
+export function scanRuleN7Source(source, relPath) {
+  const normalized = relPath.split(path.sep).join("/");
+  const findings = [];
+  if (isN7ScriptTarget(normalized) && source.includes("pkill")) {
     const lines = source.split("\n");
     for (let i = 0; i < lines.length; i++) {
       if (N7_PKILL_F_RE.test(lines[i])) {
@@ -252,7 +342,11 @@ export function scanRuleN7Source(source, relPath) {
       }
     }
   }
-  if (normalized.startsWith("tools/blender/") && normalized.endsWith(".py")) {
+  if (
+    normalized.startsWith("tools/blender/") &&
+    normalized.endsWith(".py") &&
+    source.includes("cycles.device")
+  ) {
     const lines = source.split("\n");
     for (let i = 0; i < lines.length; i++) {
       const code = lines[i].replace(/#.*$/, "");
@@ -271,8 +365,17 @@ export function scanRuleN7Source(source, relPath) {
   return findings;
 }
 
-export function scanRuleN7(root = REPO_ROOT) {
+export function scanRuleN7(root = REPO_ROOT, { files = null, sources = null } = {}) {
   const findings = [];
+  if (files) {
+    for (const relPath of files) {
+      const isBlender = relPath.startsWith("tools/blender/") && relPath.endsWith(".py");
+      if (!isN7ScriptTarget(relPath) && !isBlender) continue;
+      const source = sources?.get(relPath) ?? readFileSync(path.join(root, relPath), "utf8");
+      findings.push(...scanRuleN7Source(source, relPath));
+    }
+    return findings;
+  }
   for (const relDir of ["scripts", ".agents"]) {
     const absDir = path.join(root, relDir);
     if (!existsSync(absDir)) continue;
@@ -281,6 +384,7 @@ export function scanRuleN7(root = REPO_ROOT) {
       extensions: N7_SCRIPT_EXTENSIONS,
       skipDir: (_rel, name) => SKIP_DIRS.has(name),
     })) {
+      if (!isN7ScriptTarget(entry.rel)) continue;
       const source = readFileSync(path.join(root, entry.rel), "utf8");
       findings.push(...scanRuleN7Source(source, entry.rel));
     }
@@ -302,8 +406,13 @@ export function scanRuleN7(root = REPO_ROOT) {
 export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
   const ruleSet = new Set(rules);
   const findings = [];
-  const allJsFiles = collectAllJsFiles(root);
-  const nonTestJsFiles = collectNonTestJsFiles(root);
+  const needN2 = ruleSet.has("N2");
+  const needN3 = ruleSet.has("N3");
+  const needN5 = ruleSet.has("N5");
+  const needN6 = ruleSet.has("N6");
+  const needN7 = ruleSet.has("N7");
+
+  const { allJsFiles, nonTestJsFiles, n7Files } = collectScanFiles(root, { includeN7: needN7 });
 
   if (ruleSet.has("N1")) {
     const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
@@ -333,30 +442,60 @@ export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
     }
   }
 
-  if (ruleSet.has("N2")) {
-    for (const relPath of nonTestJsFiles) {
-      const source = readFileSync(path.join(root, relPath), "utf8");
-      findings.push(...scanRuleN2Source(source, relPath));
+  const nonTestSet = needN2 ? new Set(nonTestJsFiles) : null;
+  const n7TargetSet = needN7 ? new Set(n7Files.filter(isN7ScriptTarget)) : null;
+  const n7Sources = needN7 ? new Map() : null;
+  const n2Findings = [];
+  const n3Findings = [];
+  const n5Findings = [];
+  const n6Findings = [];
+
+  for (const relPath of allJsFiles) {
+    const runN2 =
+      needN2 &&
+      nonTestSet.has(relPath) &&
+      !GODOT_RUNTIME_OWNERS.has(relPath) &&
+      relPath !== ARCH_CHECKER_SELF;
+    const runN3 = needN3;
+    const runN5 = needN5;
+    const runN6 = needN6 && isTestFileName(relPath);
+    const cacheForN7 = needN7 && n7TargetSet.has(relPath);
+    if (!runN2 && !runN3 && !runN5 && !runN6 && !cacheForN7) continue;
+
+    const source = readFileSync(path.join(root, relPath), "utf8");
+    if (cacheForN7) n7Sources.set(relPath, source);
+
+    let codeTokens = null;
+    if (runN3) {
+      const tokensWithComments = lexJsLike(source, { emitComments: true });
+      let hasComment = false;
+      for (const tok of tokensWithComments) {
+        if (tok.kind === "COMMENT") {
+          hasComment = true;
+          break;
+        }
+      }
+      if (hasComment) {
+        n3Findings.push(...scanRuleN3Source(source, relPath, tokensWithComments));
+      }
+      if (runN2 || runN5) {
+        codeTokens = hasComment
+          ? tokensWithComments.filter((t) => t.kind !== "COMMENT")
+          : tokensWithComments;
+      }
+    } else if (runN2 || runN5) {
+      codeTokens = lexJsLike(source);
     }
+
+    if (runN2) n2Findings.push(...scanRuleN2Source(source, relPath, codeTokens));
+    if (runN5) n5Findings.push(...scanRuleN5Source(source, relPath, codeTokens));
+    if (runN6) n6Findings.push(...scanRuleN6Source(source, relPath));
   }
 
-  if (ruleSet.has("N3")) {
-    for (const relPath of allJsFiles) {
-      const source = readFileSync(path.join(root, relPath), "utf8");
-      findings.push(...scanRuleN3Source(source, relPath));
-    }
-  }
+  findings.push(...n2Findings, ...n3Findings, ...n5Findings, ...n6Findings);
 
-  if (ruleSet.has("N5")) {
-    findings.push(...scanRuleN5(root, allJsFiles));
-  }
-
-  if (ruleSet.has("N6")) {
-    findings.push(...scanRuleN6(root, allJsFiles));
-  }
-
-  if (ruleSet.has("N7")) {
-    findings.push(...scanRuleN7(root));
+  if (needN7) {
+    findings.push(...scanRuleN7(root, { files: n7Files, sources: n7Sources }));
   }
 
   return { findings, checkedFiles: allJsFiles.length };
