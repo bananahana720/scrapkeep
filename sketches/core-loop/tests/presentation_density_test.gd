@@ -343,7 +343,7 @@ func _check_count_in_view_and_parity() -> void:
 		var n := Node3D.new()
 		root.add_child(n)
 		var col := (i % 25) - 12
-		var row := int(i / 25) - 7
+		var row := floori(float(i) / 25.0) - 7
 		n.global_position = cam_pos + fwd * (18.0 + float(i % 7) * 2.0) + right * (float(col) * 0.45) + up * (float(row) * 0.25)
 		in_view_nodes.append(n)
 	var behind := Node3D.new()
