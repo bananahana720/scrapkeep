@@ -104,6 +104,9 @@ func _on_shelf(off: Vector3, lift := 1.5) -> Vector3:
 func _stand(gap: float, beside := AWAY) -> void:
 	_gap = gap
 	_beside = beside
+	# The look comes with the picture, after the step, and must find them where they were put.
+	_guard.velocity = Vector3.ZERO
+	_other.velocity = Vector3.ZERO
 	_guard.global_position = _on_shelf(Vector3.FORWARD * gap)
 	_other.global_position = _on_shelf(beside) if is_zero_approx(beside.y) else _ball + beside
 
