@@ -25,7 +25,6 @@ const GLB_DIR := "res://assets/models/park/"
 const REGISTRY_PATH := "res://assets/registry.json"
 const ORIGIN_CENTRE := "centre"
 const ORIGIN_ENTRY_LIP := "entry_lip"
-const ORIGINS := [ORIGIN_CENTRE, ORIGIN_ENTRY_LIP]
 const GREYBOX := "greybox:"
 const LANDMARK_DRESSED := "landmark"
 const MOVING_GROUP := "park_row_moving"
@@ -172,7 +171,6 @@ const OVER_GREYBOX := ["isle_adit_portal", "isle_tram_head", "isle_keel_rib", "i
 const ANCHOR_AUTHORED_M := 10.0
 const DROP_IN := "drop_in"
 const LANDMARK := "landmark"
-const ANCIENT_BEAM := "ancient_beam"
 const TIP_SUFFIX := "_tip"
 
 static var _budgets := {}
