@@ -417,5 +417,16 @@ func _check_log_keeps_the_mark() -> void:
 		func(row): return row["k"] == "end")
 	_t.check("a new run leaves the mark on the old run's last row", ends.size() == 1 and ends[0]["sandbox"] == true, str(ends))
 	_t.check("and the new run starts without it", not _game.run.has_meta("sandbox"), "")
-	recorder.free()
 	_console.free()
+
+	# Continued without the console: only the save still knows.
+	_game.events.run_started.emit("x")
+	_game.run.extra["sandbox"] = true
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	recorder.finish_writing()
+	var first = JSON.parse_string(FileAccess.get_file_as_string(recorder.file.path).get_slice("\n", 0))
+	_t.check("a changed run that goes on without the console is still marked in the log", first["k"] == "run" and first["sandbox"] == true, str(first))
+	_game.ctx.run_log.abandon_open_run()
+	var lines := FileAccess.get_file_as_string(_game.storage_dir.path_join("runs.ndjson")).split("\n", false)
+	_t.check("and in the list of runs", not lines.is_empty() and JSON.parse_string(lines[-1]).get("sandbox") == true, str(lines.size()))
+	recorder.free()
