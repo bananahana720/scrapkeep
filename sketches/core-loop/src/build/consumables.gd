@@ -128,7 +128,7 @@ const ROWS := {
 	},
 	FOREMAN_MEMO: {
 		"id": FOREMAN_MEMO,
-		"does": "Small machines freeze, at a cost",
+		"does": "Freezes small machines, at cost",
 		"name": "Foreman's Memo",
 		"maker": "foreman",
 		"icon": "cons_foreman_memo",
@@ -165,7 +165,7 @@ const ROWS := {
 const ROWS_W50 := {
 	SCRAP_DICE: {
 		"id": SCRAP_DICE,
-		"does": "Swaps the prizes, at a cost",
+		"does": "Swaps prizes, at a cost",
 		"name": "Foreman's Audit Die",
 		"maker": "foreman",
 		"icon": "cons_overclock_card",
@@ -179,7 +179,7 @@ const ROWS_W50 := {
 	},
 	DUPLICATOR_SPOOL: {
 		"id": DUPLICATOR_SPOOL,
-		"does": "Part or core twice, 12 seconds",
+		"does": "Next part or core doubled",
 		"name": "Carbon Tape",
 		"maker": "moss",
 		"icon": "cons_moss_patch",
