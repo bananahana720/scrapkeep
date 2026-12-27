@@ -265,7 +265,11 @@ func _from_a_later_park() -> void:
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	_t.check("M4 a park started from elsewhere takes the picture away and moves", _morning.phase == NextMorning.OFF and not paused
 		and root.canvas_cull_mask == NextMorning.ALL_LAYERS)
+	var slip = _morning.slip
+	slip.open(_morning.last_words())
 	_game.flow.new_run()
+	_morning.step_slip(DT)
+	_t.check("M12 a run started some other way has no slip of the one before", not slip.visible and slip.left == 0.0)
 
 
 func _shell() -> Node3D:

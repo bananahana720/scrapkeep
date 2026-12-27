@@ -93,6 +93,8 @@ func setup(game_ref) -> void:
 			part.visibility_layer |= PICTURE_BIT
 	_close()
 	game.events.flow_changed.connect(_on_flow_changed)
+	# A slip belongs to the run it opened in. A run that starts here opens its own once the card lifts.
+	game.events.run_started.connect(func(_class_id: String): slip.close())
 
 
 # True for an end of a run that this module tells. The page stays hidden then.

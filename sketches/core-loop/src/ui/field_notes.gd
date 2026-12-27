@@ -377,7 +377,7 @@ func _last_time() -> String:
 			gone.append("%d %s" % [count, pair[1] if count == 1 else pair[0]])
 	var text := "[color=#%s][b]What broke you last[/b][/color]\n%s" % [Palette.AMBER.to_html(false), said.line]
 	if not gone.is_empty():
-		text += "\nGone: %s. Kept: all your tools." % " and ".join(gone)
+		text += "\nGone: %s. Kept: your own tools." % " and ".join(gone)
 	return text + "\n\n"
 
 
