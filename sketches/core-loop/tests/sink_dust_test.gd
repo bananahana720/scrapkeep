@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 timeout=60s
 # PLANT --plant-tall -> [no puff rises over the ball's top by more than a metre]: the cloud lies 2 m higher
 # PLANT --plant-dry -> [in standing water it is all splash]: nobody knows of the water
+# PLANT --plant-uncovered -> [a cover over the whole screen does not use up the pictures it is drawn in]: no cover
 # PLANT --plant-late -> [phase 2: before the wall drops the water's bed is known]: the wall drops at once
 # PLANT --plant-stuck -> [soon it is gone]: its clock stands still
 extends SceneTree
@@ -103,6 +104,10 @@ func _drops() -> void:
 	var cloud := _cloud(works)
 	if T.plant_active("--plant-stuck"):
 		cloud.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
+	root.disable_3d = not T.plant_active("--plant-uncovered")
+	await _frames(SinkDust.REHEARSED * 2)
+	_t.check("a cover over the whole screen does not use up the pictures it is drawn in", cloud.visible)
+	root.disable_3d = false
 	await _frames(10)
 	_t.check("while the wall stands it is drawn, for the graphics card, with no puff begun", cloud.visible and _clock(cloud) < 0.0)
 	await _frames(SinkDust.REHEARSED)

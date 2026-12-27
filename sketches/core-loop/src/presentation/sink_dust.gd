@@ -10,7 +10,8 @@ const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const STEP_M := 1.1
 const LOOK_M := 0.7
 
-## This many pictures the clouds are drawn with nothing to see while the wall stands.
+## This many pictures the clouds are drawn with nothing to see while the wall stands. A picture under a full-screen
+## cover does not count: the world is not drawn in it.
 const REHEARSED := 30
 
 var _dust := BlastDust.new()
@@ -40,9 +41,10 @@ func wait(works: Node3D, row: Dictionary, ground: Callable) -> void:
 
 ## One place a picture, so that nothing is left to ask when the wall drops.
 func _get_ready() -> void:
-	_pictures += 1
-	if _pictures == REHEARSED:
-		_rehearse(false)
+	if _pictures < REHEARSED and not get_viewport().disable_3d:
+		_pictures += 1
+		if _pictures == REHEARSED:
+			_rehearse(false)
 	if not _finds_water():
 		return
 	if is_ready():
