@@ -17,7 +17,7 @@ extends SceneTree
 #
 # Output, one line per stage and measure: `MAPCHECK <stage> <measure> <value> pass>=<line> PASS|FAIL|OWED`,
 # and `... report INFO` lines for the detail. OWED lists the stage measures under the line today. The
-# test fails if an OWED entry now meets its line (prune it) and if an unlisted one is under its line.
+# test fails if an OWED entry now meets its line (prune it) or falls below its value, and if an unlisted one is under its line.
 #
 # Planted, one per measure, each shown failing: feature rows stripped (the valve and bulkhead rows go,
 # and with them every other counted kind and route-changing event row, or the dam's launchers and lift
@@ -198,6 +198,7 @@ func _report(map_id: String, r: Dictionary) -> void:
 		print("MAPCHECK %s %s %d pass>=%d %s" % [map_id, m, value, line, status])
 		if owed:
 			t.check("%s OWED, still under its line (prune the entry when it meets it)" % key, not meets, "%d vs %d" % [value, line])
+			t.check("%s OWED, no lower than when it was entered" % key, value >= int(OWED[key]["value"]), "%d" % value)
 		else:
 			t.check("%s >= %d" % [key, line], meets, "%d" % value)
 	print("MAPCHECK %s feature_near_list %s report INFO" % [map_id, "; ".join(r["features_near"]).replace(" ", "_")])

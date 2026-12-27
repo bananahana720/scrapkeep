@@ -192,6 +192,9 @@ static func rock_end(h: PackedFloat32Array, k: int, d: int, roof: Callable) -> b
 		var b: float = under.call(at + d)
 		var slope := maxf(a + (a - under.call(at - 2 * d)), b + (b - under.call(at + 2 * d)))
 		return minf(v - maxf(a, b), v - slope) > RIDGE_BAR_M
+	# Where the ground on both sides lies above the roof too, it is open land, and the roof hides nothing.
+	if h[k - d] > under.call(k - d) and h[k + d] > under.call(k + d):
+		return false
 	if not over.call(k):
 		return true
 	var across := SIDE if d == 1 else 1
@@ -313,8 +316,10 @@ func _planted_under_roof(map_id: String) -> void:
 	var exempt := _narrow(PARK_DIR + "/" + map_id + ".json")
 	var roof := vault.ceiling
 	var clean := scan(h, exempt, {}, [], -INF, roof)
-	# On the open floor of the great room, and out from the corner of the lake's rock.
-	for plant: Array in [["a needle on the floor", Vector2(20, -20), 1, 1], ["a thin wall on the floor", Vector2(20, -20), 12, 12],
+	# On the open floor of the great room, on the slope west of the lake where the ground runs on above the roof, and out
+	# from the corner of the lake's rock.
+	for plant: Array in [["a needle on ground above the roof", Vector2(-368, 360), 1, 1],
+			["a needle on the floor", Vector2(20, -20), 1, 1], ["a thin wall on the floor", Vector2(20, -20), 12, 12],
 			["a fin on the rock's corner", Vector2(-88, 280), 4, 2]]:
 		var ground := h.duplicate()
 		var c := int((plant[1].y + HALF) / STEP) * SIDE + int((plant[1].x + HALF) / STEP)
