@@ -2571,7 +2571,7 @@ func _go_on_covered(enter: Callable) -> void:
 
 
 # True when the park stands and the driver has nothing left to make for it.
-func _step_going_on(frame_usec: int) -> bool:
+func _step_going_on(frame_usec: int, quick_ms := 0) -> bool:
 	if InPieces.is_open():
 		# A piece that needs the driver would stand behind everything the last ones gave it to do.
 		if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done], _driver_busy()):
@@ -2580,6 +2580,7 @@ func _step_going_on(frame_usec: int) -> bool:
 	if first_draws != null and not _first_start:
 		if _looks == null:
 			_looks = ParkLooks.new()
+			_looks.quick_ms = quick_ms
 		var enough := _looks.enough(first_draws, presentation.has_lit_room())
 		cover_park(false)
 		sync_holds()
@@ -2602,7 +2603,8 @@ func cross_under_spray(enter: Callable) -> bool:
 
 func _step_crossing() -> void:
 	const FRAME_USEC := 12000
-	if _going_on and not _step_going_on(FRAME_USEC):
+	const QUICK_MS := 400
+	if _going_on and not _step_going_on(FRAME_USEC, QUICK_MS):
 		return
 	get_tree().process_frame.disconnect(_step_crossing)
 	flow.hold_spray(false)
