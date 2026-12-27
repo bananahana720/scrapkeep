@@ -19,7 +19,8 @@ var _body := 0
 var _part := 0
 
 # The coat is laid on at the server, so nothing in the scene shows the engine that it will be needed. For each vertex
-# layout and each line drawn after it, an unseen view wears it once: [the picture it was made in, the view].
+# layout and each line drawn after it, an unseen view wears it once:
+# [the picture it was made in, the view, its paint, what it draws, the part it was made for].
 const ASKED_A_PICTURE := 4
 static var _ready_for := {}
 static var _ahead: Array[Array] = []
@@ -55,7 +56,11 @@ static func _ready_coat(part: GeometryInstance3D) -> void:
 	var missing := _missing(part)
 	if missing.is_empty():
 		return
-	var drawn: Resource = (part as MultiMeshInstance3D).multimesh if part is MultiMeshInstance3D else (part as MeshInstance3D).mesh
+	var drawn: Resource
+	if part is MultiMeshInstance3D:
+		drawn = part.multimesh
+	else:
+		drawn = (part as MeshInstance3D).mesh
 	for row: Array in missing:
 		_ready_for[row[0]] = true
 		var paint := _new_coat()
@@ -63,7 +68,10 @@ static func _ready_coat(part: GeometryInstance3D) -> void:
 		var view := RenderingServer.instance_create2(drawn.get_rid(), part.get_world_3d().scenario)
 		RenderingServer.instance_set_visible(view, false)
 		RenderingServer.instance_geometry_set_material_override(view, paint.get_rid())
-		_ahead.append([Engine.get_process_frames(), view, paint, drawn])
+		_ahead.append([Engine.get_process_frames(), view, paint, drawn, part.get_instance_id()])
+	# Nothing may come after it that lets go: the last machine of a park, or the end of the game.
+	if not part.tree_exiting.is_connected(_let_go_with):
+		part.tree_exiting.connect(_let_go_with.bind(part.get_instance_id()), CONNECT_ONE_SHOT)
 
 
 # What the engine does not have ready yet: [its name, the line drawn after it].
@@ -104,6 +112,12 @@ static func _layout(mesh: Mesh, surface: int) -> Variant:
 static func _let_go(before: float) -> void:
 	while not _ahead.is_empty() and _ahead[0][0] < before:
 		RenderingServer.free_rid(_ahead.pop_front()[1])
+
+
+static func _let_go_with(part_id: int) -> void:
+	for row: Array in _ahead.filter(func(each: Array) -> bool: return each[4] == part_id):
+		RenderingServer.free_rid(row[1])
+		_ahead.erase(row)
 
 
 # A few views each picture, always on from the last one: a machine comes up to the lens long after it is first seen.

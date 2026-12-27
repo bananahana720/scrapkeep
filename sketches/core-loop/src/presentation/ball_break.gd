@@ -65,9 +65,9 @@ static func warm_views() -> Array[Node3D]:
 	plate.mesh = _plate_mesh(_cut_shell()[0], CREAM)
 	plate.material_override = _enamel()
 	LoosePaint.own(plate.material_override, 0.0)
-	var burst := ShellBurst.new()
-	burst.show()
-	return [plate, burst]
+	var spray := ShellBurst.new()
+	spray.show()
+	return [plate, spray]
 
 
 func broken() -> bool:
