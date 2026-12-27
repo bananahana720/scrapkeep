@@ -31,11 +31,9 @@ const BLAST_CAP := 10
 const SPLICE_LIFE := 0.48
 const SPLICE_CAP := 14
 const RING_SEGMENTS := 36
-const SEAM_SEGMENTS := 12
 const OCCLUDE_EPS := 0.45
 const SURFACE_LIFT := 0.14
 const TRACE_FOV_HALF_DEG := 38.0
-const TRACE_WALL_STEP := 2.5
 
 const PILOT_SIGNATURES: Array[String] = [
 	"rivet",

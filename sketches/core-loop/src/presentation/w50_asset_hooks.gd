@@ -36,12 +36,6 @@ const RELIC_VFX_MODELS := {
 	"mortar_shell": "res://assets/models/actives/act_slag_mortar_shell.glb",
 }
 
-const PATCH_ASSETS := {
-	"pilot": "res://assets/models/pilot_patch_anim.glb",
-	"shell": "res://assets/models/world_one/shell_patch.glb",
-	"sticker": "res://assets/models/world_one/patch_husk_sticker.glb",
-}
-
 const VERTEX_COLOR_SLOTS := ["paint", "hydraulic", "pilot", "ancient_enamel"]
 
 static var _packed_cache := {}
@@ -53,7 +47,6 @@ var _vfx_root: Node3D
 var _pools := {}
 var _clock := 0.0
 var _watched_hosts: Array[Node] = []
-var _using_tree_fallback := false
 
 
 static func reset_for_tests() -> void:
@@ -198,14 +191,12 @@ func _connect_tree_fallback() -> void:
 	var tree := get_tree()
 	if tree != null and not tree.node_added.is_connected(_on_node_added):
 		tree.node_added.connect(_on_node_added)
-		_using_tree_fallback = true
 
 
 func _disconnect_tree_fallback() -> void:
 	var tree := get_tree()
 	if tree != null and tree.node_added.is_connected(_on_node_added):
 		tree.node_added.disconnect(_on_node_added)
-	_using_tree_fallback = false
 
 
 func _disconnect_hosts() -> void:

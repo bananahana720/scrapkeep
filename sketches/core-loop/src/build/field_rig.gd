@@ -72,10 +72,6 @@ func equipped_parts() -> Array:
 	return _rig.equipped_ids()
 
 
-func recipe_name() -> String:
-	return RECIPES[_world][_choices.get(_world, 0)] if _jury_active and RECIPES.has(_world) else ""
-
-
 func select_recipe(recipe_id, index := -1) -> bool:
 	if not _jury_active:
 		return false

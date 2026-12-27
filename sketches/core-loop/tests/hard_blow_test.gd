@@ -119,23 +119,24 @@ func _warn() -> void:
 
 func _level() -> void:
 	var held: float = MixRows.MAKE_ROOM["threat_whistle"]["db"]
+	var blow_held: float = MixRows.MAKE_ROOM["threat_whistle"]["blow_db"]
 	var body: Array = MixRows.HARD_BLOW["keeps_level"]
 	var blow := func(): return body.map(func(id): return _audio.start_room_of("enemy_struck", id))
 	_warn()
-	_t.check("the warning holds its room", _audio.start_room_of("enemy_struck", "ball_blow") == held and _audio.start_room_of("enemy_struck", "shatter") == held)
+	_t.check("the warning holds its room", _audio.start_room_of("enemy_struck", "ball_blow") == blow_held and _audio.start_room_of("enemy_struck", "shatter") == blow_held and _audio.start_room_of("scrap_collected", "scrap_tick") == held)
 	_hit(HARD, 0.0, 0.3)
 	_t.check("a hard blow into that room keeps its level, and its deep body too", body.has("ball_blow") and body.has("womp") and blow.call().max() == 0.0 and blow.call().min() == 0.0, str(blow.call()))
-	_t.eq("what else starts then gives way", _audio.start_room_of("enemy_struck", "shatter"), held)
-	_t.eq("and so does the same sound of anything else", _audio.start_room_of("slammed", "womp"), held)
+	_t.eq("what else starts then gives way", _audio.start_room_of("enemy_struck", "shatter"), blow_held)
+	_t.eq("and so does the same sound of anything else", _audio.start_room_of("slammed", "womp"), blow_held)
 	_t.eq("no warning is turned down", _audio.room_offset_of("threat_whistle"), 0.0)
 	_warn()
 	_hit(HARD - 1.0, 0.0, 0.3)
-	_t.eq("a softer hit gives way", _audio.start_room_of("enemy_struck", "ball_blow"), held)
+	_t.eq("a softer hit gives way", _audio.start_room_of("enemy_struck", "ball_blow"), blow_held)
 	_audio.reset_room_for_tests()
 	_hit(HARD)
 	_t.eq("a blow alone holds no room", _audio.room_offset_of("shatter"), 0.0)
 	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
-	_t.eq("a warning that begins after the blow turns down what still sounds of it", _audio.room_offset_of("ball_blow"), held)
+	_t.eq("a warning that begins after the blow turns down what still sounds of it", _audio.room_offset_of("ball_blow"), blow_held)
 	_audio.reset_room_for_tests()
 
 
@@ -188,7 +189,7 @@ func _answer_after_a_hurt(step: float) -> void:
 	broken.call("kill_crack")
 	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
 	_audio.tend_blow()
-	_t.eq("under a warning the answer still gives way", _turned_down(["kill_crack"]), {"kill_crack": float(MixRows.MAKE_ROOM["threat_whistle"]["db"])})
+	_t.eq("under a warning the answer still gives way", _turned_down(["kill_crack"]), {"kill_crack": float(MixRows.MAKE_ROOM["threat_whistle"]["blow_db"])})
 	_audio.reset_room_for_tests()
 
 

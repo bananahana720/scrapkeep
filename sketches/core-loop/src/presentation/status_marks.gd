@@ -109,10 +109,6 @@ func active_statuses(enemy: Node3D) -> Dictionary:
 	return (_persistent.get(enemy.get_instance_id(), {}) as Dictionary).duplicate()
 
 
-func persistent_count() -> int:
-	return _persistent.size()
-
-
 func sync_all() -> void:
 	if not is_inside_tree():
 		return

@@ -4,9 +4,6 @@ extends RefCounted
 const EnvTags := preload("res://src/build/env_tags.gd")
 
 signal prop_ruptured(event: Dictionary)
-signal courier_spilled(event: Dictionary)
-signal aggro_ping_broadcast(event: Dictionary)
-signal enemy_state_changed(enemy_id: String, old_state: StringName, new_state: StringName)
 
 const PROP_COOLANT_TANK: StringName = &"coolant_tank"
 const PROP_SLAG_DRUM: StringName = &"slag_drum"
@@ -113,7 +110,6 @@ var _props: Dictionary = {}
 var _couriers: Dictionary = {}
 var _enemies: Dictionary = {}
 var _consumed_serials: Dictionary = {}
-var _event_log: Array[Dictionary] = []
 var _clock := 0.0
 var _reaction_callable: Callable = Callable()
 
@@ -143,7 +139,6 @@ func clear() -> void:
 	_couriers.clear()
 	_enemies.clear()
 	_consumed_serials.clear()
-	_event_log.clear()
 	_clock = 0.0
 
 
@@ -157,10 +152,6 @@ func courier(courier_id: String) -> NeutralCourier:
 
 func enemy(enemy_id: String) -> EcologyEnemy:
 	return _enemies.get(enemy_id, null)
-
-
-func event_log() -> Array[Dictionary]:
-	return _event_log.duplicate(true)
 
 
 func spawn_prop(prop_id: String, kind: StringName, pos: Vector3) -> InteractiveProp:
@@ -326,7 +317,6 @@ func interact_prop_with_ball(prop_id: String, ball_vel: Vector3, is_slam: bool =
 				"scrap": p.scrap_yield,
 				"cogs": p.cog_yield,
 			}
-			_event_log.append(harvest)
 			return harvest
 		PROP_POWER_CONDUIT:
 			return trigger_conduit(prop_id, "ball_strike")
@@ -389,7 +379,6 @@ func rupture_prop(prop_id: String, source_id: String = "hit") -> Dictionary:
 		"blast_damage": blast_damage,
 		"reactions": reactions,
 	}
-	_event_log.append(receipt)
 	prop_ruptured.emit(receipt)
 	return receipt
 
@@ -412,7 +401,6 @@ func trigger_conduit(prop_id: String, source_id: String = "pulse") -> Dictionary
 		"cooldown_s": p.cooldown_s,
 		"reactions": res["reactions"],
 	}
-	_event_log.append(receipt)
 	prop_ruptured.emit(receipt)
 	return receipt
 
@@ -458,13 +446,11 @@ func strike_courier(courier_id: String, damage: float, attacker_pos: Vector3,
 		"spilled_cores": spilled_cores,
 		"alerted_enemies": alerted_ids,
 	}
-	_event_log.append(receipt)
-	courier_spilled.emit(receipt)
 	return receipt
 
 
 func broadcast_aggro_ping(origin: Vector3, radius_m: float, threat_pos: Vector3,
-		source_id: String = "requisition_ping") -> Array[String]:
+		_source_id: String = "requisition_ping") -> Array[String]:
 	var alerted_ids: Array[String] = []
 	for e in _enemies_in_radius(origin, radius_m):
 		if e.faction == &"fleet":
@@ -474,16 +460,6 @@ func broadcast_aggro_ping(origin: Vector3, radius_m: float, threat_pos: Vector3,
 			if e.state != ST_DISRUPTED and e.state != ST_TETHER_HEAL:
 				_set_enemy_state(e, ST_ALERT_TELEGRAPH)
 			alerted_ids.append(e.id)
-	var ping := {
-		"action": &"requisition_aggro_ping",
-		"origin": origin,
-		"radius_m": radius_m,
-		"source_id": source_id,
-		"telegraph_s": AGGRO_TELEGRAPH_S,
-		"alerted_enemies": alerted_ids,
-	}
-	_event_log.append(ping)
-	aggro_ping_broadcast.emit(ping)
 	return alerted_ids
 
 
@@ -841,7 +817,6 @@ func _sever_healer_tether(healer: EcologyEnemy, cause: StringName) -> Dictionary
 		"cause": cause,
 		"feedback_damage": feedback_dmg,
 	}
-	_event_log.append(sever)
 	return sever
 
 
@@ -874,9 +849,7 @@ func _enemies_in_radius(origin: Vector3, radius_m: float) -> Array[EcologyEnemy]
 func _set_enemy_state(e: EcologyEnemy, next_state: StringName) -> void:
 	if e.state == next_state:
 		return
-	var prev := e.state
 	e.state = next_state
-	enemy_state_changed.emit(e.id, prev, next_state)
 
 
 static func _sorted_keys(dict: Dictionary) -> Array[String]:

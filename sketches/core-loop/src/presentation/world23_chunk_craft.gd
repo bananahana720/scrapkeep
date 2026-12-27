@@ -908,36 +908,6 @@ static func _add_faceted_orb(
 	)
 
 
-static func get_mind_hand_seam_mesh() -> ArrayMesh:
-	var key := "w3:mind_hand_seam"
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_plate(
-		canvas, "orbital_charcoal", Transform3D.IDENTITY,
-		Vector3(0.42, 0.08, 0.42), 0.018, 0.20, 0.46, 0.0, 0.86
-	)
-	var mesh := canvas.commit({"asset_kind": "mind_hand_seam"})
-	apply_surface_materials_to_mesh(mesh)
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-static func get_mind_hand_crack_mesh() -> ArrayMesh:
-	var key := "w3:mind_hand_crack"
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_plate(
-		canvas, "orbital_ancient_glow", Transform3D.IDENTITY,
-		Vector3(0.08, 0.72, 0.06), 0.012, 0.20, 0.14, 1.0, 0.50
-	)
-	var mesh := canvas.commit({"asset_kind": "mind_hand_crack"})
-	apply_surface_materials_to_mesh(mesh)
-	_mesh_cache[key] = mesh
-	return mesh
-
-
 static func _add_clean_louver(
 	canvas: HeroSculptor.KitbashCanvas,
 	frame_slot: String,

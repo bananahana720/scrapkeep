@@ -129,13 +129,6 @@ func reset() -> void:
 		_reset_valve(v)
 
 
-func valve_ids() -> Array[String]:
-	var out: Array[String] = []
-	for v in valves:
-		out.append(String(v["id"]))
-	return out
-
-
 func valve_of(id: String) -> Dictionary:
 	for v in valves:
 		if String(v["id"]) == id:
@@ -150,15 +143,6 @@ func valve_for_body(body: Node) -> Dictionary:
 		if v.get("bite_body") == body:
 			return v
 	return {}
-
-
-func committed_hazards() -> Array:
-	var out: Array = []
-	for v in valves:
-		var h: Hazard = v.get("hazard")
-		if h != null and is_instance_valid(h):
-			out.append(h)
-	return out
 
 
 func _connect_events() -> void:

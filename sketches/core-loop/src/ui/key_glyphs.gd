@@ -605,7 +605,7 @@ func _read_pull(delta: float) -> Dictionary:
 	var room := cam.get_viewport().get_visible_rect().grow(-(PULL_LEAVES if _pull_seen else PULL_ENTERS))
 	_pull_seen = _pull_at.is_finite() and not cam.is_position_behind(_pull_at) and room.has_point(cam.unproject_position(_pull_at))
 	# Before the hook is in, the key stands there only while a press would take that place, or while it is dark and looked at.
-	_pull_near = _pull["there"] and (is_same(game.player.kit.aim.get("body"), warden) or (_pull["dark"] and _looked_at(warden)))
+	_pull_near = _pull["there"] and (is_same(game.player.hook_marks(), warden) or (_pull["dark"] and _looked_at(warden)))
 	var over: float = _pull["turn"].dot(cam.global_basis.x)
 	if _pull["turn"] == Vector3.ZERO:
 		_pull_turn = 0.0

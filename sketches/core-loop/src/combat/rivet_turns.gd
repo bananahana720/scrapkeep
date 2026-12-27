@@ -36,7 +36,6 @@ var _road_from := Vector3.INF
 var _pieces := 0
 var _burnt := {}
 var _flattened := {}
-var _was_riding := false
 var _sides_rest := 0.0
 # The machines hit in this sprint, and whether each has shifted up.
 var _met := {}
@@ -64,7 +63,6 @@ func reset() -> void:
 	_road_from = Vector3.INF
 	_burnt.clear()
 	_flattened.clear()
-	_was_riding = false
 	_met.clear()
 	_end_cart(false)
 

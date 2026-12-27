@@ -377,15 +377,6 @@ func slag_material_at(point: Vector3) -> Dictionary:
 	return {}
 
 
-func resolve_bus_commitment(c: Triggers.Commitment, _draw: float) -> void:
-	if not _in_play():
-		return
-	if c.kind == Triggers.Kind.ON_LAND:
-		_release_storm_capacitor(c.at, c.source)
-	elif c.kind == Triggers.Kind.ON_KILL and _has_part("slag_furnace"):
-		_spawn_slag_zone(c.at)
-
-
 func clear_telemetry() -> void:
 	proc_counts.clear()
 	last_proc.clear()

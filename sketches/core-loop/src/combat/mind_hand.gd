@@ -48,13 +48,10 @@ static func _build_finger_mesh() -> ArrayMesh:
 var habit := ""
 var braced_kinds: Array = []
 var adaptations := 0
-var strikes_landed := 0
 var takeovers_started := 0
 var takeovers_interrupted := 0
 var takeovers_completed := 0
 var boss_phase := 1
-var _deck_center := Vector3.ZERO
-var _deck_radius := INF
 var button_bound := false
 var _takeover_husk: AllyHusk.HuskUnit = null
 var _takeover_cd := 2.0
@@ -63,7 +60,6 @@ var _lens_glass: MeshInstance3D
 var _icon: Sprite3D
 var _joints: Array = []
 var _fingers: Array[Node3D] = []
-var _finger_tension := 0.0
 var _palm_clock := 0.0
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -73,7 +69,6 @@ var _skin_rim_albedo := Color.WHITE
 
 
 func _configure(threat: float) -> void:
-	_deck_radius = INF
 	_set_health(HP * threat)
 	plating = float(spec.get("plating", 20.0))
 	scrap_value = 10
@@ -133,22 +128,6 @@ func weak_points() -> Array:
 	if braced():
 		out.append({"id": "lens", "at": lens_point(), "radius": LENS_RADIUS})
 	return out
-
-
-func patrol_deck(center: Vector3, extent: float) -> void:
-	_deck_center = center
-	_deck_radius = extent
-
-
-# Keep the orbit on the deck. Following the ball over the rim otherwise
-# drops the hand into a repeated fall and floor rescue. Hits still dislodge it.
-func _roam(to_ball: Vector3) -> Vector3:
-	var desired := super(to_ball)
-	if is_inf(_deck_radius):
-		return desired
-	var offset := global_position - _deck_center
-	offset.y = 0.0
-	return ((offset + desired).limit_length(_deck_radius) - offset).limit_length(walk_speed)
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
@@ -236,7 +215,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 func _go_live() -> void:
 	var lane := telegraph()
 	if lane != null and lane.contains(_real_ball()):
-		strikes_landed += 1
 		hit_player.emit(ChallengeDials.damage("mind", STRIKE_DAMAGE, boss_phase), lane.dir * STRIKE_SHOVE)
 	if fleet != null:
 		fleet.events().weak_point_opened.emit("lens", lens_point(), BRACE)
@@ -338,10 +316,6 @@ func _build_palm_fingers() -> void:
 		pivot.add_child(blade)
 		_lens.add_child(pivot)
 		_fingers.append(pivot)
-
-
-func finger_tension() -> float:
-	return _finger_tension
 
 
 func _dress_model() -> void:
@@ -467,7 +441,6 @@ func _pose() -> void:
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	_palm_clock += get_physics_process_delta_time()
 	var warn_u := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
-	_finger_tension = warn_u if phase == Phase.WARN else (-0.45 if braced() else 0.0)
 	for i in _fingers.size():
 		var finger := _fingers[i]
 		if not is_instance_valid(finger):

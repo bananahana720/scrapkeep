@@ -11,8 +11,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
 
-# What the light does with its share; the shader's numbers.
-const EDGE_ONLY := 0
 const AREA := 1
 const SHOT := 2
 const LANE := 3

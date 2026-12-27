@@ -34,7 +34,6 @@ var _entries := {}
 var _flashes: Array[Dictionary] = []
 var _seq := 0
 var _events: Node = null
-var step_gen: int = 0
 
 
 static func reset_for_tests() -> void:
@@ -233,7 +232,6 @@ func short_flashes() -> Array[Dictionary]:
 func clear_id(id: String) -> void:
 	if not _entries.has(id):
 		return
-	step_gen += 1
 	var before := _visible_snapshot()
 	_entries.erase(id)
 	if _visible_snapshot() != before:
@@ -241,7 +239,6 @@ func clear_id(id: String) -> void:
 
 
 func clear() -> void:
-	step_gen += 1
 	if _entries.is_empty() and _flashes.is_empty():
 		return
 	var before := _visible_snapshot()
@@ -255,7 +252,6 @@ func clear() -> void:
 func step(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	step_gen += 1
 	if not _flashes.is_empty():
 		var kept: Array[Dictionary] = []
 		for f in _flashes:
@@ -328,7 +324,6 @@ func _evict_if_full(incoming_id: String, cap: int) -> void:
 		var victim: Dictionary = visible[victim_idx]
 		_entries.erase(victim["id"])
 		visible.remove_at(victim_idx)
-		step_gen += 1
 
 
 func _shortest_remaining_index(list: Array[Dictionary]) -> int:

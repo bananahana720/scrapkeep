@@ -83,12 +83,10 @@ var _water_rim: MeshInstance3D
 var _water_rim_mat: StandardMaterial3D
 var _pot_next: MeshInstance3D
 var _bands: Array[MeshInstance3D] = []
-var _tier_rings: Array[MeshInstance3D] = []
 var _tier_ring_mats: Array[StandardMaterial3D] = []
 var _guide_arc: MeshInstance3D
 var _bell_prompt: Label3D
 var _pot_prompt: Label3D
-var _wheel_prompt: Label3D
 var _bell_swing := 0.0
 var _bell_swing_t := 0.0
 var _pot_pop := 0.0
@@ -159,12 +157,10 @@ func clear() -> void:
 	_guide_arc = null
 	_bell_prompt = null
 	_pot_prompt = null
-	_wheel_prompt = null
 	_bell_swing = 0.0
 	_bell_swing_t = 0.0
 	_pot_pop = 0.0
 	_bands.clear()
-	_tier_rings.clear()
 	_tier_ring_mats.clear()
 	set_physics_process(false)
 
@@ -504,7 +500,7 @@ func _build_props() -> void:
 			CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.28, 0.24, 0.32, 8, 0.04, 0.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)))
 		hub.material_override = brass_mat
 		_wheel_spin_node.add_child(hub)
-	_wheel_prompt = _prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
+	_prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
 
 	_build_floor_signifiers()
 
@@ -552,7 +548,6 @@ func _build_floor_signifiers() -> void:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.position = Vector3(centre.x, yard_y, centre.z)
 		_props.add_child(ring)
-		_tier_rings.append(ring)
 		_tier_ring_mats.append(rmat)
 	if _bell != null and _pot_post != null:
 		var a := _bell.global_position

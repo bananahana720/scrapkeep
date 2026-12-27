@@ -948,7 +948,3 @@ func threats() -> int:
 
 func chunk_count() -> int:
 	return FEET.size()
-
-
-func mooring_route() -> Dictionary:
-	return {"done": hits == FEET.size(), "gone": gone.duplicate(), "hits": hits, "open": open(), "feet": FEET}

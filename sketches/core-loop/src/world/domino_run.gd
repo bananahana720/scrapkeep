@@ -18,7 +18,6 @@ const RAM_MPS := 6.0
 const STILL_MPS := 3.0
 # The wedge goes, the slab creaks, then it starts to move.
 const CREAK_S := 0.3
-const WEDGE_UP_M := 4.0
 
 var fall: DominoFall
 var view: DominoView
