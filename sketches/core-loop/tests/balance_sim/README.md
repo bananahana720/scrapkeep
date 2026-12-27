@@ -45,7 +45,7 @@ check, because nothing falls in it.
 ## A player by park
 
 `player_power.json` gives six parks and three amounts of luck: one, two or four parts a park, drawn from the game's own
-offers with either of the two taken by chance, read at the 10th, 50th and 90th percentile. The weights are what whole
+offers, which remember what they showed, with either of the two taken by chance, read at the 10th, 50th and 90th percentile. The weights are what whole
 test runs weighed on arrival: a run that goes straight ahead, one that does the side jobs, and the middle.
 
 The nightly run uses the day as its seed, so each night draws other pairs and loadouts.

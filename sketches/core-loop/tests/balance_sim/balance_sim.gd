@@ -213,13 +213,18 @@ func _draft(asked: Dictionary) -> Array:
 	rng.seed = hash([LUCK_SEED, int(asked["luck"])])
 	var pilot: String = _game.run.class_id()
 	var held: Array = []
+	var offered := {}  # the gates remember what they showed, and show it less
+	var choices: int = _game.ctx.build.GATE_CHOICES
 	var counts: Array = asked["counts"]
 	for i in counts.size():
 		for _pick in int(counts[i]):
 			var stage := i + 1
 			var rarities: Array = Parts.gate_rarities(0, stage)
-			var picks: Array = Parts.roll_for_stage(rng, rarities, pilot, held, 2, stage) if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
-				else Parts.roll_gate(rng, rarities, pilot, held, 2, stage)
+			var picks: Array = Parts.roll_for_stage(rng, rarities, pilot, held, choices, stage, [], offered) if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
+				else Parts.roll_gate(rng, rarities, pilot, held, choices, stage, offered)
+			picks = Parts.floor_gate(rng, picks, pilot, held, offered, choices)
+			for id in picks:
+				offered[id] = int(offered.get(id, 0)) + 1
 			if not picks.is_empty():
 				held.append(picks[rng.randi_range(0, picks.size() - 1)])
 	return held
