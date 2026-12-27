@@ -31,7 +31,7 @@ const LINE_KEYS := ["harpoon", "winch"]
 const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
-	"flight": {"verb": "bail", "word": "END NOW"},
+	"flight": {"verb": "bail", "word": "HOLD TO END"},
 }
 const LETGO := "letgo"
 # The second lunch: once a run, when health first runs low. One press eats it while this is shown.
@@ -1058,7 +1058,7 @@ func _placements() -> Array:
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "hold": _holds(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
 		var by_ball := (_lessons.has(verb) and not on_thing(verb)) or (verb in BALL_VERBS and not on_thing(verb)) \
@@ -1132,10 +1132,12 @@ func _drawn_face() -> Dictionary:
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb == PULL or (verb == "winch" and _line == "world")
+	return verb in [PULL, "bail"] or (verb == "winch" and _line == "world")
 
 
-func _held_share() -> float:
+func _held_share(verb: String) -> float:
+	if verb == "bail":
+		return game.combat.ultimate.end_share()
 	return minf(_winch_s / WINCH_HELD_S, 1.0)
 
 
@@ -1166,7 +1168,7 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
 	if placed.get("hold", false):
-		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share())
+		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share(placed.verb))
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
 
