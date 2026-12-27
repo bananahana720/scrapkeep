@@ -44,12 +44,6 @@ class Crew extends CharacterBody3D:
 	func gives_warning() -> bool:
 		return false
 
-	func is_afar() -> bool:
-		return false
-
-	func strides_walked() -> float:
-		return 0.0
-
 	func at_work() -> bool:
 		return false
 

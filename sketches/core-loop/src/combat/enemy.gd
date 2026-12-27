@@ -408,7 +408,9 @@ var _is_priority := false
 var _afar := false
 # How many steps the sweep of this one covers.
 var _strides := 1.0
-var _walked := 0.0
+# What is left of its last move: so many steps, each so far.
+var _glides := 0
+var _glide := Vector3.ZERO
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
@@ -2130,7 +2132,6 @@ func _slide_body() -> void:
 func _step_clear_of_iron() -> void:
 	var from := global_position
 	# The engine's sweep always takes one step's time.
-	_walked += _strides
 	velocity *= _strides
 	var before := velocity
 	move_and_slide()
@@ -3226,19 +3227,17 @@ func set_afar(far_off: bool) -> void:
 	if far_off == _afar:
 		return
 	_afar = far_off
+	_glides = 0
 	soa_dirty = true
+	# Its own step in this tick may still be to come. The roster takes over with the next.
 	if far_off:
 		_lod_last_step_tick = -1
-	_sync_step_rate()
+	else:
+		_sync_step_rate()
 
 
 func is_afar() -> bool:
 	return _afar
-
-
-# How many steps' way it has covered since it was made. Whoever draws it learns from this how long a move was.
-func strides_walked() -> float:
-	return _walked
 
 
 func _may_stand_afar() -> bool:
@@ -3469,6 +3468,7 @@ func _animate_clips(wanted: bool) -> void:
 
 
 func _resume_lod_physics() -> void:
+	_glides = 0
 	_flush_soa_clocks()
 	_lod_mode = LodStepMode.NATIVE
 	soa_dirty = true
@@ -3508,17 +3508,37 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 		return
 	_flush_soa_clocks()
 	if _afar:
-		if _lod_mode == LodStepMode.BATCHED and (slot_tick + _unit_serial) % AFAR_EVERY != 0 and not is_telegraphing():
+		if _lod_mode == LodStepMode.BATCHED and _glides > 0 and not is_telegraphing() and _knocked_speed() < 1.0:
+			_glides -= 1
+			_lod_last_step_tick = slot_tick
+			_lod_manual_frame = slot_tick
+			global_position += _glide
 			return
 		_sync_step_rate()
 		if _lod_mode == LodStepMode.BATCHED:
-			_step_scheduled(tick_dt, slot_tick, true)
+			_stride_ahead(tick_dt, slot_tick)
 		return
 	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _far_down_the_crowd() else slot_tick % 5 == _unit_serial % 5
 	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
 	if _lod_mode == LodStepMode.BATCHED:
 		_step_scheduled(tick_dt, slot_tick, due)
+
+
+# Walks the way up to its next turn at once, walls and all, and is then moved along it evenly.
+func _stride_ahead(tick_dt: float, slot_tick: int) -> void:
+	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
+		return
+	var from := global_position
+	var steps := AFAR_EVERY - (slot_tick + _unit_serial) % AFAR_EVERY
+	_lod_last_step_tick = slot_tick - 1
+	_step_scheduled(tick_dt * steps, slot_tick, true)
+	var way := global_position - from
+	if _dead or not _afar or _lod_mode != LodStepMode.BATCHED or steps == 1 or way.length_squared() > GLIDES_AT_MOST * GLIDES_AT_MOST:
+		return
+	_glide = way / steps
+	_glides = steps - 1
+	global_position = from + _glide
 
 
 func step_lod_due(tick_dt: float, slot_tick: int) -> void:
@@ -3533,6 +3553,8 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 
 
 const AFAR_EVERY := 3
+# Metres. A longer way is no walk: it was put somewhere else.
+const GLIDES_AT_MOST := 2.0
 
 
 static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: int,
@@ -3913,7 +3935,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		var prev_mode := _lod_mode
 		_lod_mode = LodStepMode.MANUAL_TICK
 		_lod_motion_dt = step_dt if _afar else tick_dt
-		_strides = maxf(1.0, step_dt / tick_dt) if _afar else 1.0
+		_strides = maxf(1.0, step_dt / get_physics_process_delta_time()) if _afar else 1.0
 		call("_physics_process", step_dt)
 		_lod_motion_dt = 0.0
 		_strides = 1.0
@@ -3989,6 +4011,8 @@ func should_step_lod(delta: float) -> float:
 		return delta
 	if _lod_mode == LodStepMode.BATCHED or _lod_manual_frame == Engine.get_physics_frames():
 		return 0.0
+	if _afar:
+		_lod_manual_frame = Engine.get_physics_frames()
 	# A wake-up consumes the unfinished stride, but moves the hull just once.
 	_lod_motion_dt = delta if _lod_pending_dt > 0.0 else 0.0
 	var elapsed := delta + _lod_pending_dt

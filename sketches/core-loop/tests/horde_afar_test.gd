@@ -99,13 +99,18 @@ func _case(few: bool) -> void:
 	var drawn := walkers.map(func(e): return e.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D)
 	var poses := drawn.map(_pose_of)
 	var jerk := 0.0
+	var spots := starts.duplicate()
+	var leap := 0.0
 	for tick in 90:
 		await physics_frame
 		for i in drawn.size():
+			leap = maxf(leap, spots[i].distance_to(walkers[i].global_position) * Engine.physics_ticks_per_second / walkers[i].walk_speed)
+			spots[i] = walkers[i].global_position
 			var pose := _pose_of(drawn[i])
 			jerk = maxf(jerk, rad_to_deg(pose.angle_to(poses[i])))
 			poses[i] = pose
 	_t.check("%s: its drawing rocks evenly from step to step" % name, jerk > 0.01 and jerk < ROCKS_AT_MOST, "%.2f degrees" % jerk)
+	_t.check("%s: it glides and never leaps" % name, leap > 0.9 and leap < 1.2, "%.2f of a step" % leap)
 	var paces := []
 	for i in walkers.size():
 		paces.append(starts[i].distance_to(walkers[i].global_position) / walkers[i].walk_speed)
