@@ -25,6 +25,8 @@ const LANES := [-5.0, 0.0, 5.0]
 # What a pilot with a run's cards behind them brings. So fast a ball lands past the skip's lip.
 const FAST := [44.0, 50.0, 58.0]
 const COMES_UP_S := 1.5
+# Over the ramp short of the skip, falling towards it.
+const SHORT := [50.0, 58.0]
 const START := 90.0
 const HOP := 36.0
 const HOP_PER_SPEED := 0.4
@@ -218,7 +220,39 @@ func _fast() -> void:
 	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM]:
 		_fresh_phase = phase
 		await _fast_in(phase)
+	_fresh_phase = Hoist.Phase.SWARM
+	await _short()
 	_fresh_phase = Hoist.Phase.SKIP
+
+
+# A slam that comes down on the ramp has not hit the skip: once he has lost a piece it lifts him, and not all the way.
+func _short() -> void:
+	var lifted := []
+	var idle := []
+	for skip in pit.rig.skips.size():
+		for from_middle: float in SHORT:
+			_fresh()
+			var out: Vector3 = pit.rig.bearings[skip]
+			var at: Vector3 = pit.rig.global_position + out * from_middle
+			at.y = game.ctx.terrain.height(at.x, at.z) + 9.0
+			var slams: int = pit.slams
+			player.source.hold = {"brake_held": true}
+			player.reset_to(at, -out * 24.0)
+			var top := 0.0
+			for i in roundi(COMES_UP_S * Engine.physics_ticks_per_second):
+				await physics_frame
+				if pit.slams > slams:
+					player.source.hold = {}
+					player.reset_to(pit.rig.global_position + out * START + Vector3.UP * 30.0)
+				top = maxf(top, pit.hoist.height)
+			var id := "skip %d from %.0f m: %.1f m up" % [skip, from_middle, top]
+			print("short ", id, ", slams ", pit.slams - slams, ", punch ", pit.last_punch)
+			if warden.staggered():
+				lifted.append(id)
+			if pit.slams == slams:
+				idle.append(id)
+	t.eq("a slam on the ramp does not bring him level once he has lost a piece", lifted, [])
+	t.eq("and it still lifts him", idle, [])
 
 
 func _fast_in(phase: int) -> void:

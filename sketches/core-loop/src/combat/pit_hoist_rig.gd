@@ -620,12 +620,12 @@ func slammed_skip(at: Vector3, high := SLAM_HIGH) -> int:
 	return -1
 
 
-# What a slam that came down here drives skip `i` with. On the plate the ball's own touch has done that already, and past
-# the lip it is what the touch would have been worth.
+# What a slam that came down here drives skip `i` with. On the plate the ball's own touch has done that already. Over the
+# skip and past its lip it is what the touch would have been worth. Short of it, on the ramp, it is nothing.
 func slam_punch(i: int, at: Vector3) -> float:
-	if touches(i, at):
-		return 0.0
 	var out := bearings[i]
+	if touches(i, at) or (at - global_position).dot(out) > CREST:
+		return 0.0
 	return Hoist.punch_of(Hoist.FULL_INTO, _last_velocity.dot(-out) * RAIL.x - _last_velocity.y * RAIL.y)
 
 
