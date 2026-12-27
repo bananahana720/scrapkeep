@@ -10,7 +10,7 @@ const CORE := Color("fff3a6")
 const INK := Color("132037")
 const TREMBLE_PX := 2.5
 # The mark on a ball that waits in a thrower: a ring that draws tight round it, and the bolt on a plate below it, where
-# it hides neither the ball nor the way ahead.
+# it hides neither the ball nor the way ahead. Cream, not the blue of a bolt the ball carries: it throws, and never hurts.
 const TIGHT_PX := 12.0
 const WIDE_PX := 46.0
 const PLATE_PX := 36.0
@@ -96,10 +96,10 @@ func _draw_warning() -> void:
 	var plate := plate_at()
 	var r := ball_px() + TIGHT_PX + (0.0 if MotionPrefs.reduced_motion else WIDE_PX * _warning)
 	draw_arc(Vector2.ZERO, r, 0, TAU, 96, INK, 14.0, true)
-	draw_arc(Vector2.ZERO, r, 0, TAU, 96, ARC, 7.0, true)
+	draw_arc(Vector2.ZERO, r, 0, TAU, 96, CORE, 7.0, true)
 	draw_set_transform(plate)
 	draw_circle(Vector2.ZERO, PLATE_PX + 3.0, INK)
-	draw_circle(Vector2.ZERO, PLATE_PX, ARC, false, 4.0, true)
+	draw_circle(Vector2.ZERO, PLATE_PX, CORE, false, 4.0, true)
 	draw_set_transform(plate, 0.0, Vector2.ONE * PLATE_BOLT)
 	draw_colored_polygon(PackedVector2Array(BOLT), CORE)
 	draw_set_transform(Vector2.ZERO)
