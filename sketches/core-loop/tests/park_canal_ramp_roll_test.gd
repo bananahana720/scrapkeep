@@ -1,10 +1,13 @@
 extends SceneTree
-# The jump ramp in the Flume's main canal (main_canal_kicker). It stood on the canal's sloping side with a level front
+# Three jump ramps of the Flume that were moved. main_canal_kicker stood on the canal's sloping side with a level front
 # edge: at one end that edge was 1.03 m over the ground, so a ball at 15 m/s was stopped by a solid lower than itself.
+# tally_field_kicker and bench_coping_kicker lay inside the rock that was put over them.
 # (a) The front edge lies flush: read by rays from above, the ramp stands at most FLUSH_M over the ground, plus its own
 #     rise, over its whole width.
 # (b) A ball that comes from the front, straight or up to 30 degrees aside, at 15 and 30 m/s and 60, 90 and 120 Hz,
 #     keeps KEEP of its speed over the front edge. The climb is not a loss: speed is read with the height put back in.
+# (c) A fast ball that jumps comes down DROP_M or more below: off the high bank by the trestle hollow, and into the
+#     wasteway canal.
 # Evidence limit: a scripted ball with no one steering it; no look or feel claim. A ball whose centre passes beside the
 # ramp and clips its flank is not rolled here.
 
@@ -15,13 +18,15 @@ const T := preload("res://tests/support/t.gd")
 
 const STAGE := 2
 const PARK := "res://src/world/park/park_flume.json"
-const ROW := "main_canal_kicker"
+const ROWS := ["main_canal_kicker", "tally_field_kicker", "bench_coping_kicker"]
 const FLUSH_M := 0.10
 const KEEP := 0.95
 const RATES := [60, 90, 120]
 const SPEEDS := [15.0, 30.0]
 const TURNS_DEG := [-30.0, 0.0, 30.0]
-const ASIDE_M := [-3.0, 0.0, 3.0]
+# Shares of the ramp's width.
+const ASIDE := [-0.375, 0.0, 0.375]
+const DROP_M := {"tally_field_kicker": 15.0, "bench_coping_kicker": 5.0}
 const RUN_M := 8.0
 # Speed before is read this long before now, so a stop spread over a few ticks still counts as one.
 const WINDOW_S := 0.1
@@ -29,6 +34,7 @@ const WINDOW_S := 0.1
 var t := T.new("park_canal_ramp_roll_test")
 var game
 var source := Intent.Scripted.new()
+var ramp := ""
 var mid := Vector3.ZERO
 var along := Vector3.ZERO
 var across := Vector3.ZERO
@@ -57,22 +63,25 @@ func _run() -> void:
 	while waited < 6000 and not (terrain.rows_ready(STAGE) and terrain.is_ready(STAGE) and game.flow.state_name() == "stage"):
 		await process_frame
 		waited += 1
+	for i in 30:
+		await physics_frame
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PARK))
+	var found := 0
 	for row: Dictionary in park["park_rows"]:
-		if row["id"] == ROW:
+		if row["id"] in ROWS:
+			found += 1
+			ramp = row["id"]
 			var yaw := deg_to_rad(float(row["yaw_deg"]))
 			along = Vector3(sin(yaw), 0.0, cos(yaw))
 			across = Vector3(cos(yaw), 0.0, -sin(yaw))
 			mid = Vector3(row["at"][0], 0.0, row["at"][1])
 			size = Vector3(row["size"][0], row["size"][1], row["size"][2])
-	t.check("the Flume has the ramp", size.x > 0.0)
-	if size.x > 0.0:
-		for i in 30:
-			await physics_frame
-		_edge()
-		for hz: int in RATES:
-			Engine.physics_ticks_per_second = hz
-			await _rolls(hz)
+			_edge()
+			for hz: int in RATES:
+				Engine.physics_ticks_per_second = hz
+				await _rolls(hz)
+				await _jump(hz)
+	t.check("the Flume has the ramps", found == ROWS.size(), "%d of %d" % [found, ROWS.size()])
 	quit(t.verdict())
 
 
@@ -89,17 +98,37 @@ func _edge() -> void:
 				continue
 			seen += 1
 			worst = maxf(worst, hit["position"].y - ground - ahead * size.y / size.x)
-	t.check("rays reach the front edge", seen > 60, "%d of 76" % seen)
-	t.check("the front edge lies flush over its whole width", worst <= FLUSH_M, "%.2f m over the ground" % worst)
+	t.check(ramp + ": rays reach the front edge", seen > 60, "%d of 76" % seen)
+	t.check(ramp + ": the front edge lies flush over its whole width", worst <= FLUSH_M, "%.2f m over the ground" % worst)
 
 
 func _rolls(hz: int) -> void:
 	for turn: float in TURNS_DEG:
-		for aside: float in ASIDE_M:
+		for share: float in ASIDE:
 			for speed: float in SPEEDS:
+				var aside := share * size.z
 				var kept := await _roll(along.rotated(Vector3.UP, deg_to_rad(turn)), aside, speed)
-				t.check("%d Hz, %.0f m/s, %.0f degrees, %.0f m aside keeps its speed" % [hz, speed, turn, aside], kept >= KEEP,
+				t.check("%s: %d Hz, %.0f m/s, %.0f degrees, %.1f m aside keeps its speed" % [ramp, hz, speed, turn, aside], kept >= KEEP,
 					"%.1f%% kept" % (kept * 100.0))
+
+
+# Where a fast ball that rolls up the middle comes down.
+func _jump(hz: int) -> void:
+	if not DROP_M.has(ramp):
+		return
+	await _roll(along, 0.0, SPEEDS.max())
+	var far := 0.0
+	var ground := 0.0
+	for tick in 5 * hz:
+		await physics_frame
+		var ball: Vector3 = game.player.shown_position()
+		far = (ball - mid).dot(along)
+		ground = float(game.ctx.terrain.height(ball.x, ball.z))
+		if far > size.x * 0.5 + 2.0 and ball.y - ground < Tuning.RADIUS + 0.15:
+			break
+	var lip := mid + along * size.x * 0.5
+	var start := float(game.ctx.terrain.height(lip.x, lip.z))
+	t.check("%s: %d Hz, the jump leads down" % [ramp, hz], start - ground >= float(DROP_M[ramp]), "%.1f m down, %.0f m far" % [start - ground, far])
 
 
 # The least share of its speed that the ball keeps within WINDOW_S on its way over the front edge.
