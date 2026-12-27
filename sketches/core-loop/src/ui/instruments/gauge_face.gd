@@ -1,7 +1,6 @@
 extends Control
 
-# The one gauge: how the ball is doing, as a heart that runs empty from the top. Everything on its face is one picture
-# drawn in one go; tools/heart_gauge_check.gd draws it and measures that it reads.
+# The one gauge: how the ball is doing. Everything on its face is one picture drawn in one go.
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
@@ -84,7 +83,7 @@ func show_reading(reading: Reading) -> void:
 	swing(reading)
 
 
-# The paint, how it sloshes and the flag, for every frame.
+# The hand, the disc behind it and the flag, for every frame.
 func swing(reading: Reading) -> void:
 	var hand := clampf(reading.hand(), -0.03, 1.03)
 	if absf(hand - _hand) > 0.0004:
