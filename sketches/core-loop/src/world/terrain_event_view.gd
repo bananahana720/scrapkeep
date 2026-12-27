@@ -35,7 +35,15 @@ func rebuild(director) -> void:
 
 func clear() -> void:
 	for e in _entries:
-		(e["root"] as Node3D).queue_free()
+		var entry_root := e.get("root") as Node3D
+		if is_instance_valid(entry_root):
+			entry_root.queue_free()
+		for dot in e.get("dots", []):
+			if is_instance_valid(dot):
+				(dot as Node3D).queue_free()
+		var chunk = e.get("chunk")
+		if is_instance_valid(chunk):
+			(chunk as Node3D).queue_free()
 	_entries.clear()
 
 

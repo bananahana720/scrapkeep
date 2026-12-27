@@ -1904,6 +1904,18 @@ static func build_placed(parent: Node3D, park: Dictionary, ground: Callable, pub
 	return node
 
 
+class PlacerPrepState extends RefCounted:
+	var park: Dictionary = {}
+	var rows: Array = []
+	var landmark: Dictionary = {}
+	var threaded := false
+	var headless := false
+	var requests: Array = []
+	var zones: Array = []
+	var posts := {}
+	var lifts := {}
+
+
 class Placer extends Node3D:
 	signal built
 
@@ -1946,6 +1958,7 @@ class Placer extends Node3D:
 	var _lifts := {}
 	var _trestles: IndustrialKit
 	var _task := -1
+	var _prep: PlacerPrepState
 
 	func is_ready() -> bool:
 		return phase == Phase.READY
@@ -1963,11 +1976,19 @@ class Placer extends Node3D:
 		_threaded = threaded
 		_landmark = Self.landmark_row(park)
 		_park = park
+		_headless = AppShell.headless() if threaded else false
+		var state := PlacerPrepState.new()
+		state.park = _park
+		state.rows = _rows
+		state.landmark = _landmark
+		state.threaded = _threaded
+		state.headless = _headless
+		_prep = state
 		if threaded:
-			_headless = AppShell.headless()
-			_task = WorkerThreadPool.add_task(_prepare_rows, false, "park layout and model paths")
+			_task = WorkerThreadPool.add_task(_prepare_rows_task.bind(state), false, "park layout and model paths")
 		else:
-			_prepare_rows()
+			_prepare_rows_task(state)
+			_adopt_prep()
 		phase = Phase.LOADING
 		start_usec = Time.get_ticks_usec() - t0
 		_meter(start_usec, "START")
@@ -1976,9 +1997,9 @@ class Placer extends Node3D:
 		else:
 			finish()
 
-	func _collect_paths() -> void:
+	static func _collect_paths_into(state: PlacerPrepState) -> void:
 		var wanted := {}
-		for row: Dictionary in _rows + ([_landmark] if not _landmark.is_empty() else []):
+		for row: Dictionary in state.rows + ([state.landmark] if not state.landmark.is_empty() else []):
 			for path: String in Self.row_paths(row):
 				wanted[path] = true
 		if wanted.is_empty():
@@ -1988,23 +2009,33 @@ class Placer extends Node3D:
 				continue
 			# The dummy renderer owns mesh RIDs on the main thread. Split multi-texture
 			# materials there too, so a single load cannot decode a whole atlas in one tick.
-			if _headless:
+			if state.headless:
 				for dep in ResourceLoader.get_dependencies(slot.path):
 					wanted[dep.rsplit("::", true, 1)[-1]] = true
 			wanted[slot.path] = true
-		_requests = wanted.keys()
+		state.requests = wanted.keys()
 
-	func _prepare_rows() -> void:
-		if _threaded:
-			_collect_paths()
-		_zones = Self.clear_zones(_park)
-		_posts = Self.field_posts(_rows, _zones)
-		_lifts = Self.surface_lifts(_rows)
+	static func _prepare_rows_task(state: PlacerPrepState) -> void:
+		if state.threaded:
+			_collect_paths_into(state)
+		state.zones = Self.clear_zones(state.park)
+		state.posts = Self.field_posts(state.rows, state.zones)
+		state.lifts = Self.surface_lifts(state.rows)
+
+	func _adopt_prep() -> void:
+		if _prep == null:
+			return
+		_requests = _prep.requests
+		_zones = _prep.zones
+		_posts = _prep.posts
+		_lifts = _prep.lifts
+		_prep = null
 
 	func _wait_for_rows() -> void:
 		if _task != -1:
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
+		_adopt_prep()
 
 	func finish() -> void:
 		_wait_for_rows()
@@ -2023,6 +2054,13 @@ class Placer extends Node3D:
 		_pending.clear()
 		_requests.clear()
 		_held.clear()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			if _task != -1:
+				WorkerThreadPool.wait_for_task_completion(_task)
+				_task = -1
+			_prep = null
 
 	func _process(_delta: float) -> void:
 		var t0 := Time.get_ticks_usec()

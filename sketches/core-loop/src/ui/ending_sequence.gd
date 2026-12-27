@@ -116,7 +116,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	_credits_pages = _build_credits_pages(_credits_source)
 	_credits.text = _credits_source
 	if not lap.is_empty():
-		world_index = 2
+		world_index = _order[_order.size() - 1]
 		elapsed = WORLD_SECONDS * 3.0
 		_opened_at = elapsed
 	advance(0.0)
@@ -673,10 +673,6 @@ func advance(delta: float) -> void:
 	if elapsed >= TOTAL_SECONDS or (prelude and elapsed >= WORLD_SECONDS * 3.0):
 		skip()
 		return
-	var slot := mini(2, int(elapsed / WORLD_SECONDS))
-	var index: int = _order[slot]
-	if index != world_index:
-		_enter_world(index)
 	if elapsed >= WORLD_SECONDS * 3.0:
 		phase = "credits"
 		_credits_back.visible = true
@@ -703,6 +699,10 @@ func advance(delta: float) -> void:
 		_cut.color.a = 0.0
 		_show_crater(p)
 		return
+	var slot := mini(2, int(elapsed / WORLD_SECONDS))
+	var index: int = _order[slot]
+	if index != world_index:
+		_enter_world(index)
 	var local := fmod(elapsed, WORLD_SECONDS)
 	if world_index == 2 and local >= 8.0 and not cannon_answered:
 		cannon_answered = true
@@ -790,6 +790,8 @@ func _world_order() -> Array[int]:
 
 
 func _enter_world(index: int) -> void:
+	if index < 0 or index >= stages.size():
+		return
 	world_index = index
 	for i in worlds.size():
 		worlds[i].visible = i == index
@@ -823,8 +825,10 @@ func _enter_world(index: int) -> void:
 	if quiet_gun != null:
 		quiet_gun.visible = index == 2
 		quiet_gun.position = _at - side * 3.0 + Vector3.UP * -0.4 + back * 0.5
-	shell.position = _at
-	companion.position = _at + side * 3.0 + Vector3.UP * -0.4 + back * 0.5
+	if shell != null:
+		shell.position = _at
+	if companion != null:
+		companion.position = _at + side * 3.0 + Vector3.UP * -0.4 + back * 0.5
 	_world_label.text = "%s\n%s" % [Worlds.ENDING.title, Worlds.ROWS[index].name]
 	if index == 2:
 		_highdraft_light(stage)

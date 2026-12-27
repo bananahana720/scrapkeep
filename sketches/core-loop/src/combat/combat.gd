@@ -6816,8 +6816,7 @@ func _fire_sonic_snap_sling(ball: Vector3, vel: Vector3) -> void:
 	var dir := flat.normalized() if cur_speed > 0.1 else _flat_aim()
 	var cruise: float = ctx.player.tuning.f("cruise")
 	var blazing_floor: float = cruise * float(SpeedTier.MULTIPLES[SpeedTier.BLAZING])
-	var target_speed := minf(Augments.POLE_EXIT_CAP, maxf(cur_speed + burst, blazing_floor))
-	target_speed = maxf(target_speed, cur_speed + burst)
+	var target_speed := maxf(cur_speed, minf(Augments.POLE_EXIT_CAP, maxf(cur_speed + burst, blazing_floor)))
 	ctx.player.set_velocity_now(Vector3(dir.x * target_speed, maxf(vel.y, 2.0), dir.z * target_speed), "sonic_snap_sling")
 	ctx.player.refresh_air()
 	effects.ring(ball, 4.0, Palette.COPPER)
@@ -7017,7 +7016,10 @@ func trigger_tether_slam() -> Dictionary:
 	if to_mid.length_squared() > 0.01:
 		var spd := maxf(ctx.player.state.velocity.length(), yank_speed)
 		var dv: Vector3 = to_mid.normalized() * spd - ctx.player.state.velocity
-		ctx.player.add_external_accel(dv * 60.0)
+		var step := get_physics_process_delta_time()
+		if step <= 0.0:
+			step = 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
+		ctx.player.add_external_accel(dv / step)
 	var yanked_target := false
 	if target != null and target.is_in_group("enemy") and not _fights_posture(target) and _target_class(target) != "boss":
 		var pull_dir := mid - target.global_position
@@ -7872,7 +7874,7 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 		var chain := Dunk.dunk_chain_bonus(hits)
 		var extra_refund := float(chain.get("refund_share", 0.0))
 		if extra_refund > 0.0:
-			_refund_boost_cooldown(extra_refund, false)
+			_refund_boost_cooldown(extra_refund, true)
 		var extra_heat := float(chain.get("heat_gain", 0.0))
 		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
 			redline.add_heat(extra_heat)

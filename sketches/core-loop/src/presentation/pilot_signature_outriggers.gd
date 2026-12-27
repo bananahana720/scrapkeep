@@ -4,6 +4,7 @@ const Forge := preload("res://src/presentation/pilot_forge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const HEAD_GLBS := {
 	"Ratchet": "res://assets/models/world_one/pilot_ratchet_wheel.glb",
@@ -84,18 +85,20 @@ func _init(pod: Node3D, kit: Dictionary, events: GameEvents = null, player = nul
 		_elbows.append(cap)
 		_anchors.append(anchor)
 	if wire != null and events != null and player != null:
-		events.grapple_fired.connect(_fire.bind(pod, player))
-		events.grapple_released.connect(_release)
+		SignalLifetime.listen(pod, events.grapple_fired, _fire.bind(pod, player))
+		SignalLifetime.listen(pod, events.grapple_released, _release)
 		if player.has_signal("line_spliced"):
-			player.line_spliced.connect(_splice)
+			SignalLifetime.listen(pod, player.line_spliced, _splice)
 		var line = player.get("kit")
 		if line != null and line.hooked:
 			_fire(line.anchor, pod, player)
 	_update_arms(0.0)
 
 
-func _fire(anchor: Vector3, pod: Node3D, player) -> void:
-	_held = 1 if (anchor - player.shown_position()).dot(pod.global_basis.x) >= 0.0 else 0
+func _fire(anchor: Vector3, pod, player) -> void:
+	if not is_instance_valid(pod) or not is_instance_valid(player):
+		return
+	_held = 1 if (anchor - player.shown_position()).dot((pod as Node3D).global_basis.x) >= 0.0 else 0
 
 
 func _release() -> void:

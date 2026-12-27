@@ -3,6 +3,7 @@ extends RefCounted
 const Forge := preload("res://src/presentation/pilot_forge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Contacts := preload("res://src/presentation/tarn_gauntlets_contacts.gd")
 const TarnClaw := preload("res://src/combat/tarn_claw.gd")
 
@@ -79,18 +80,19 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 		rig._sparks.append(Forge.mount(arm, "KnuckleSpark", spark))
 		bank.get_node("ClawUpper" + suffix).hide()
 		bank.get_node("ClawLower" + suffix).hide()
-	events.shot_fired.connect(rig._shot)
-	events.enemy_struck.connect(rig._hit)
-	events.line_state_changed.connect(rig._line)
-	events.slot_cast.connect(rig._cast)
-	events.jumped.connect(rig._strike.bind(Stroke.RISE).unbind(1))
-	events.ultimate_started.connect(rig._start)
-	events.ultimate_peak.connect(rig._peak)
-	events.ultimate_landed.connect(rig._land)
+	if events != null:
+		SignalLifetime.listen(pod, events.shot_fired, rig._shot)
+		SignalLifetime.listen(pod, events.enemy_struck, rig._hit)
+		SignalLifetime.listen(pod, events.line_state_changed, rig._line)
+		SignalLifetime.listen(pod, events.slot_cast, rig._cast)
+		SignalLifetime.listen(pod, events.jumped, rig._strike.bind(Stroke.RISE).unbind(1))
+		SignalLifetime.listen(pod, events.ultimate_started, rig._start)
+		SignalLifetime.listen(pod, events.ultimate_peak, rig._peak)
+		SignalLifetime.listen(pod, events.ultimate_landed, rig._land)
 	var claw := combat.get_node_or_null("TarnClaw") as TarnClaw if combat != null else null
 	if claw != null:
-		claw.snatch_swung.connect(rig._snatch)
-		claw.hurled.connect(rig._strike.bind(Stroke.HURL))
+		SignalLifetime.listen(pod, claw.snatch_swung, rig._snatch)
+		SignalLifetime.listen(pod, claw.hurled, rig._strike.bind(Stroke.HURL))
 	return rig
 
 

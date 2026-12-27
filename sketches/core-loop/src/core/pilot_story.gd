@@ -1123,10 +1123,20 @@ const FOREMAN_AXES := {
 }
 
 
+const CLASS_TO_CAST := {
+	"line_splicer": "patch",
+}
+
+
+static func _cast_id(id: String) -> String:
+	return String(CLASS_TO_CAST.get(id, id))
+
+
 static func chapters_for(cast_id: String) -> Array:
+	var cid := _cast_id(cast_id)
 	var out: Array = []
 	for row in CHAPTERS:
-		if String(row["cast"]) == cast_id:
+		if String(row["cast"]) == cid:
 			out.append(row.duplicate(true))
 	return out
 
@@ -1139,9 +1149,10 @@ static func chapter(chapter_id: String) -> Dictionary:
 
 
 static func punch_mask(cast_id: String, profile, codex = null) -> Array[bool]:
+	var cid := _cast_id(cast_id)
 	var mask: Array[bool] = []
 	for row in CHAPTERS:
-		if String(row["cast"]) == cast_id:
+		if String(row["cast"]) == cid:
 			mask.append(_chapter_punched(row, profile, codex))
 	return mask
 
@@ -1155,22 +1166,24 @@ static func punched_count(cast_id: String, profile, codex = null) -> int:
 
 
 static func card_visible(cast_id: String, profile, sitting := false, codex = null) -> bool:
-	if not cast_id in CAST_ORDER:
+	var cid := _cast_id(cast_id)
+	if not cid in CAST_ORDER:
 		return false
-	var rows := chapters_for(cast_id)
+	var rows := chapters_for(cid)
 	if rows.is_empty():
 		return false
 	if bool(rows[0].get("hidden", false)):
-		return sitting or punched_count(cast_id, profile, codex) > 0
+		return sitting or punched_count(cid, profile, codex) > 0
 	return true
 
 
 static func card_for(cast_id: String, profile, sitting := false, codex = null) -> Dictionary:
-	if not cast_id in CAST_ORDER:
+	var cid := _cast_id(cast_id)
+	if not cid in CAST_ORDER:
 		return {}
-	var rows := chapters_for(cast_id)
-	var mask := punch_mask(cast_id, profile, codex)
-	var visible := card_visible(cast_id, profile, sitting, codex)
+	var rows := chapters_for(cid)
+	var mask := punch_mask(cid, profile, codex)
+	var visible := card_visible(cid, profile, sitting, codex)
 	var count := 0
 	var decorated: Array = []
 	var chase := {}
@@ -1184,12 +1197,12 @@ static func card_for(cast_id: String, profile, sitting := false, codex = null) -
 			chase = item.duplicate(true)
 		decorated.append(item)
 	return {
-		"cast": cast_id,
+		"cast": cid,
 		"visible": visible,
 		"mask": mask,
 		"punched": count,
 		"total": CHAPTERS_PER_CAST,
-		"overtime": overtime_rung(cast_id, profile),
+		"overtime": overtime_rung(cid, profile),
 		"chapters": decorated,
 		"next_chase": chase,
 	}
@@ -1222,19 +1235,21 @@ static func chapters_matching_trigger(trigger_id: String, profile, codex = null)
 
 
 static func record_overtime(pilot_id: String, run_tier: int, profile) -> bool:
-	if profile == null or not pilot_id in CAST_ORDER or run_tier <= 0:
+	var cid := _cast_id(pilot_id)
+	if profile == null or not cid in CAST_ORDER or run_tier <= 0:
 		return false
 	var clamped := clampi(run_tier, 0, 5)
-	if clamped <= overtime_rung(pilot_id, profile):
+	if clamped <= overtime_rung(cid, profile):
 		return false
-	profile.set_stat(STAT_OVERTIME_PREFIX + pilot_id, float(clamped))
+	profile.set_stat(STAT_OVERTIME_PREFIX + cid, float(clamped))
 	return true
 
 
 static func overtime_rung(pilot_id: String, profile) -> int:
-	if profile == null or pilot_id == "":
+	var cid := _cast_id(pilot_id)
+	if profile == null or cid == "":
 		return 0
-	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + pilot_id)), 0, 5)
+	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + cid)), 0, 5)
 
 
 static func _accepts_mentions(accepts: Array, candidates: Array) -> bool:

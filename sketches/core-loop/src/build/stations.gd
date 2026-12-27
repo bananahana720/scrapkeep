@@ -38,12 +38,16 @@ var pick: String:
 var revision: int:
 	get:
 		return hash([run.stage, _key, pick, cell().get("part_id", "") if cell_selected else "", fuel(), run.parts, run.cogs, rerolls, draft_done,
-			_recast, game.build.makers.racked_id(), is_instance_valid(_scrapped_at)])
+			_recast, game.build.makers.racked_id(), _has_scrap_credit()])
 var _site: Node3D
 var _scrapped_at: Node3D
 var _recast := false
 var _cell_bought := false
 var _rng := RandomNumberGenerator.new()
+
+
+func _has_scrap_credit() -> bool:
+	return is_instance_valid(_scrapped_at)
 
 
 func _init(host) -> void:
@@ -160,7 +164,7 @@ func _fuels() -> Array:
 
 
 func fuel() -> String:
-	if preview != "Salvage" or is_instance_valid(_scrapped_at) or not part_available():
+	if preview != "Salvage" or _has_scrap_credit() or not part_available():
 		return ""
 	var ids := _fuels()
 	if _fuel not in ids:
@@ -169,7 +173,7 @@ func fuel() -> String:
 
 
 func select_fuel(part_id_or_step) -> bool:
-	if preview != "Salvage" or is_instance_valid(_scrapped_at):
+	if preview != "Salvage" or _has_scrap_credit():
 		return false
 	var ids := _fuels()
 	var index: int = part_id_or_step if part_id_or_step is int else ids.find(part_id_or_step)
@@ -188,7 +192,7 @@ func select_offer(index: int) -> bool:
 
 func _price(id: String) -> int:
 	if preview == "Salvage":
-		return RECAST if is_instance_valid(_scrapped_at) else RECAST - SCRAP
+		return RECAST if _has_scrap_credit() else RECAST - SCRAP
 	return PREMIUM_MULTIPLIER * Fabricators.price(id, Parts.priced_count(run.parts))
 
 
@@ -218,7 +222,7 @@ func _exchange(quoted_revision: int) -> bool:
 		return take("cell")
 	if not part_available():
 		return false
-	if station == "Draft" or _site == _scrapped_at:
+	if station == "Draft" or _has_scrap_credit():
 		return take("part")
 	var id := fuel()
 	var cost := _price(pick)
@@ -253,7 +257,7 @@ func part_available() -> bool:
 
 func price() -> int:
 	if station == "Salvage":
-		return RECAST if _site == _scrapped_at else -1
+		return RECAST if _has_scrap_credit() else -1
 	return PREMIUM_MULTIPLIER * Fabricators.price(pick, Parts.priced_count(run.parts))
 
 

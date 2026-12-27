@@ -97,10 +97,10 @@ func begin(rack, row: Dictionary) -> void:
 func fire(rack, row: Dictionary, bonus: int) -> int:
 	var heads := pending.filter(func(entry): return entry["rack"] and is_instance_valid(entry["ring"]))
 	if heads.is_empty():
-		if float(row["windup"]) > 0.0:
-			return 0
 		begin(rack, row)
-		heads = pending.filter(func(entry): return entry["rack"])
+		heads = pending.filter(func(entry): return entry["rack"] and is_instance_valid(entry["ring"]))
+		if heads.is_empty():
+			return 0
 	var first: Dictionary = heads[0]
 	pending.erase(first)
 	var ring: Node3D = first["ring"]

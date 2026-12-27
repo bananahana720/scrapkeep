@@ -127,6 +127,16 @@ func begin(rack, row: Dictionary) -> void:
 
 
 func fire(rack, row: Dictionary, bonus: int) -> int:
+	if falling >= 0.0 and not rings.is_empty():
+		var extra := count_for(bonus)
+		for i in extra:
+			rings[i % rings.size()]["shells"] += 1
+		falling = FALL
+		for entry in rings:
+			combat.effects.spark(entry["at"] + Vector3.UP * 6.0, ActiveFx.peak(COLOR))
+			if not is_instance_valid(entry.get("shell_view")):
+				entry["shell_view"] = _spawn_shell_view(entry["at"] + Vector3.UP * 14.0)
+		return extra
 	if rings.is_empty():
 		begin(rack, row)
 	for i in maxi(0, bonus - _bonus_at_begin):
@@ -136,6 +146,8 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 	for entry in rings:
 		shells += int(entry["shells"])
 		combat.effects.spark(entry["at"] + Vector3.UP * 6.0, ActiveFx.peak(COLOR))
+		if is_instance_valid(entry.get("shell_view")):
+			entry["shell_view"].queue_free()
 		entry["shell_view"] = _spawn_shell_view(entry["at"] + Vector3.UP * 14.0)
 	return shells
 

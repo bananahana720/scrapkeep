@@ -149,6 +149,12 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func _reset_tool_for_pool() -> void:
 	_slam_recovery = false
+	bounty_home = Vector3.INF
+	bounty_woken = false
+	bounty_met = false
+	if is_instance_valid(_crate):
+		_crate.queue_free()
+	_crate = null
 	_boots.reset()
 	_contacts.hide()
 	if is_instance_valid(_plate):
@@ -326,6 +332,9 @@ func is_bounty() -> bool:
 
 func carry_bounty(home: Vector3, color: Color) -> void:
 	bounty_home = home
+	if is_instance_valid(_crate):
+		_crate.queue_free()
+		_crate = null
 	var glow := _dress_painted(Palette.solid(color, 1.6))
 	_crate = CrackedCache.model_part("CacheChest", self)
 	if _crate != null:

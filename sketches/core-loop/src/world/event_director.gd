@@ -342,8 +342,13 @@ func end_all() -> Array:
 			facts.append({"kind": "ended", "id": o["id"], "outcome": "passed"})
 	if flood != null and (flood.phase == FloodCycle.RISING or flood.phase == FloodCycle.HIGH):
 		facts.append({"kind": "ended", "id": "flood", "outcome": "passed"})
-	if squall != null and _squall_phase == SQUALL_LIVE:
-		facts.append({"kind": "ended", "id": squall.id, "outcome": "passed"})
+	if squall != null:
+		if _squall_phase == SQUALL_LIVE:
+			facts.append({"kind": "ended", "id": squall.id, "outcome": "passed"})
+		squall.unbind_field()
+		squall.live = false
+		_squall_phase = SQUALL_CALM
+		_squall_timer = 0.0
 	for t in terrain:
 		if t.phase == TerrainEvent.CHANGED:
 			t.phase = TerrainEvent.DONE

@@ -409,13 +409,15 @@ static func _rarity_color(rarity: String) -> Color:
 
 func _refresh_label(fab: Dictionary, cogs: int, held: Array) -> void:
 	var restocking := float(fab["restock"]) > 0.0
-	if int(fab.get("seen_cogs", -1)) == cogs and int(fab.get("seen_held", -1)) == held.size() and bool(fab.get("seen_restock", false)) == restocking and String(fab.get("text", "")) != "":
+	var priced := Parts.priced_count(held)
+	if int(fab.get("seen_cogs", -1)) == cogs and int(fab.get("seen_held", -1)) == held.size() and int(fab.get("seen_priced", -1)) == priced and bool(fab.get("seen_restock", false)) == restocking and String(fab.get("text", "")) != "":
 		return
 	fab["seen_cogs"] = cogs
 	fab["seen_held"] = held.size()
+	fab["seen_priced"] = priced
 	fab["seen_restock"] = restocking
 	var part_id: String = fab["part_id"]
-	var cost := price(part_id, held.size())
+	var cost := hoop_price(part_id, priced)
 	var text := ""
 	var ready: bool = fab["restock"] <= 0.0 and cogs >= cost
 	if fab["restock"] > 0.0:

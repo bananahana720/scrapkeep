@@ -224,11 +224,15 @@ var _horde_fire_frame := -1
 var _horde_fire_count := 0
 
 
+func _horde_active() -> bool:
+	return ctx != null and ctx.root != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
+
+
 func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P5") -> int:
 	if root == null or not root.is_inside_tree():
 		return 0
 	var fired := 0
-	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var horde_on: bool = _horde_active()
 	var phys_frame := Engine.get_physics_frames()
 	if horde_on and phys_frame != _horde_fire_frame:
 		_horde_fire_frame = phys_frame
@@ -355,7 +359,7 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	if not is_instance_valid(_room):
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
 	var room = _room
-	var crowd_hit := bool(ctx.root.get_meta("horde_active", false)) and text in WORDS.values()
+	var crowd_hit := _horde_active() and text in WORDS.values()
 	if room != null:
 		var gate_ok: bool = room.word_gate_open(force) if room.has_method("word_gate_open") else (force or (room.candy_room() and Density.live().band()["max"] <= 0.7))
 		if not gate_ok:
@@ -601,7 +605,7 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy":
 		return
-	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var horde_on: bool = _horde_active()
 	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):
 		return
 	var id := enemy.get_instance_id()
@@ -657,7 +661,7 @@ func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: Str
 		special_moment(special, SpecialCues.break_moment(enemy), enemy, at)
 		return
 	var lifted := at + Vector3.UP * 0.8
-	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var horde_on: bool = _horde_active()
 	var pframe := Engine.get_physics_frames()
 	if not horde_on:
 		fire(MOMENTS[family]["death"], lifted)
@@ -1053,7 +1057,7 @@ func _process(delta: float) -> void:
 	if root == null:
 		return
 	_clock += delta
-	var horde_on: bool = is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var horde_on: bool = _horde_active()
 	var step_delta := delta
 	if horde_on:
 		_mfx_horde_accum += delta

@@ -1505,15 +1505,16 @@ func _draw_cone(cone: Dictionary) -> MeshInstance3D:
 	var length: float = cone["length"]
 	var half: float = cone["half_angle"]
 	_evict_puffs()
-	var node := MeshInstance3D.new()
+	var node := _acquire_puff()
 	node.name = "ShardCone"
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.mesh = _cone_mesh(length, half)
 	if _cone_material == null:
 		_cone_material = _fx_material(CONE_SHADER)
 	node.material_override = _cone_material
-	add_child(node)
-	node.global_position = apex + Vector3.UP * 0.1
+	if is_inside_tree():
+		node.global_position = apex + Vector3.UP * 0.1
+	else:
+		node.position = apex + Vector3.UP * 0.1
 	node.rotation.y = atan2(-dir.x, -dir.z)
 	_puffs.append({"node": node, "left": PUFF_SECONDS})
 	return node
@@ -2098,7 +2099,8 @@ func step(delta: float) -> void:
 			if dx_c * dx_c + dz_c * dz_c <= r_cloud * r_cloud \
 					and ball.y >= at.y - 1.0 and ball.y <= at.y + 8.0:
 				if ctx.player.has_method("add_external_accel"):
-					ctx.player.add_external_accel(Vector3.UP * float(cloud["updraft"]))
+					var lift_scale := 3.0 if horde_on else 1.0
+					ctx.player.add_external_accel(Vector3.UP * float(cloud["updraft"]) * lift_scale)
 				cloud["lifts"] = int(cloud.get("lifts", 0)) + 1
 		if cloud["left"] <= 0.0:
 			if is_instance_valid(cloud["node"]):
@@ -2188,7 +2190,7 @@ func _process(delta: float) -> void:
 			if fx["left"] <= 0.0 or not is_instance_valid(node):
 				if is_instance_valid(node) and node is MeshInstance3D:
 					var mi := node as MeshInstance3D
-					if li == 0 and mi.mesh != _shard_mesh:
+					if (li == 0 and mi.mesh != _shard_mesh) or (li == 1 and pool.size() >= MAX_PUFFS * 2):
 						mi.queue_free()
 					else:
 						mi.visible = false
