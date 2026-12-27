@@ -467,7 +467,7 @@ func strikes_now() -> bool:
 
 
 func _warns_thrower() -> bool:
-	return relay == null and _machines != null and _machines.storm_warns()
+	return is_physics_processing() and relay == null and _machines != null and _machines.storm_warns()
 
 
 func _sound(ball: Vector3) -> void:

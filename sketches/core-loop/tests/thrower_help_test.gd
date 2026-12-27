@@ -59,6 +59,7 @@ func _run() -> void:
 			await _turns(hz, speed, false)
 		await _turns(hz, TURNS_MPS[0], true)
 		await _rolls_off(hz)
+		await _storm_ends(hz)
 	Engine.physics_ticks_per_second = normal
 	_game.free()
 	quit(_t.verdict())
@@ -139,6 +140,15 @@ func _rolls_off(hz: int) -> void:
 		await _put(here.mouth + here.aim * 6.0 * i / hz, here.aim * 6.0)
 	_t.check("%d Hz, rolls off: the warning ends" % hz, not _warned())
 	_left_alone("%d Hz, rolls off" % hz, NEXT)
+
+
+func _storm_ends(hz: int) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	for i in int((Contraptions.WAITS_S - Strike.HUM_S * 0.5) * hz):
+		await _put(here.mouth)
+	var was := _warned()
+	_field.release()
+	_t.check("%d Hz, the storm ends in the warning: its mark goes" % hz, was and not _warned())
 
 
 func _left_alone(label: String, help_at: String) -> void:
