@@ -9,6 +9,8 @@ extends SceneTree
 # The gift rack goes dark the moment its gift is taken.
 # A price light is a cream cog, for amber is the goal's: one that is not covered yet is a smaller grey cog.
 # PLANT --plant-amber-price -> [a price light is cream]
+# A sign that sells says how much every buy at this rack adds to the next price.
+# PLANT --plant-silent-rise -> [the sign names the rise the next buy really brings]
 # PLANT --plant-round-price -> [a price light is a cog]
 
 const Game := preload("res://src/game.gd")
@@ -78,6 +80,7 @@ func _physics_process(_delta: float) -> bool:
 				_judge_heading()
 				_judge_spot()
 				_judge_lights()
+				_judge_rise()
 				_start_roll("shop")
 		"shop":
 			if _roll_done():
@@ -260,6 +263,25 @@ func _judge_lights() -> void:
 	_t.check("a price light is a cog", (full + part).all(func(hole) -> bool: return hole.mesh == SignMeshes.plate("cog", HookRacks.HOLE_R * 2.0)))
 
 
+# The sign names the rise, and the next price is just that much higher.
+func _judge_rise() -> void:
+	_hang("shop")
+	var row: Dictionary = _rack.hooks[1].row
+	var said := []
+	var real := []
+	for buys in 3:
+		_rack.purchases = buys
+		var before: int = _rack.price(row)
+		said.append(0 if T.plant_active("--plant-silent-rise") else _rack.rise(row))
+		_rack.purchases = buys + 1
+		real.append(roundi((float(_rack.price(row)) / before - 1.0) * 100.0))
+	_t.eq("the sign names the rise the next buy really brings", said, real)
+	_rack.purchases = 0
+	_rack.spared = 1
+	_t.eq("a buy that makes nothing dearer says nothing", _rack.rise(row), 0)
+	_t.eq("a gift and a dear piece never do", ["gift", "dear"].map(func(kind: String) -> int: return _rack.rise({"kind": kind, "id": "", "tier": 3})), [0, 0])
+
+
 func _hang(kind: String) -> void:
 	_racks.clear()
 	var run = _game.run
@@ -297,6 +319,8 @@ func _roll_done() -> bool:
 		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
 		var lines: Array = [_want["name"], _want["effect"]]
+		if _phase != "gift":
+			lines.append("Each buy here adds 60%")
 		lines.append("Free" if _phase == "gift" else "%d cogs, you have %d" % [_rack.price(_rack.hooks[1].row), _game.run.cogs])
 		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == lines
 		if not _key_seen and plate.visible and plate.keycap != "":

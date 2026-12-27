@@ -213,6 +213,10 @@ class Rack extends Node3D:
 				return 0
 		return RingRows.part_price(stage, int(row["tier"]), maxi(0, purchases - spared))
 
+	# How much of its price every buy here adds to the next, in hundredths. 0 where a buy changes nothing.
+	func rise(row: Dictionary) -> int:
+		return 0 if row["kind"] in [DEAR, GIFT] or purchases < spared else roundi((RingRows.LINE_REPEAT_GROWTH - 1.0) * 100.0)
+
 
 var ctx
 var _lamp: SpotLight3D
@@ -394,9 +398,9 @@ func dear_on_sale() -> Dictionary:
 	return {}
 
 
-# What the sign says about the trade: the price, what is in the purse, and whether the use key buys it now.
+# What the sign says about the trade: the price, why it goes up, what is in the purse, and whether the use key buys it now.
 func _deal(rack: Rack, hook: Hook) -> Dictionary:
-	return {"price": rack.price(hook.row), "purse": ctx.run.cogs, "key": hook == _in_reach and can_buy()}
+	return {"price": rack.price(hook.row), "rise": rack.rise(hook.row), "purse": ctx.run.cogs, "key": hook == _in_reach and can_buy()}
 
 
 # A piece is near enough for the use key, whether the purse has enough or not.
