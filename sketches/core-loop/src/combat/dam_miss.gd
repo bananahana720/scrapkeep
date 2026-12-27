@@ -19,6 +19,8 @@ const COMES_UP := 4.0
 const TRIED := 0.6
 const PRESSES := 0.3
 const BESIDE := 3.0
+# So far to either side of the middle a ball that comes up is on its way to the drum, whichever gate has the water.
+const GATES := 33.0
 # So long behind the drum with the water running, and not on the way out, nobody has understood where to come from.
 const LINGERS := 1.2
 const GOES_OUT := -4.0
@@ -68,13 +70,17 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 		elif velocity.z > 0.0:
 			tell(OFF)
 	_wait_behind(dt, velocity, count)
-	var on_ramp := absf(rel.x) <= wide + BESIDE and rel.z > 0.0 and rel.z < Count.RUN
-	if on_ramp and count.live():
+	var coming := rel.z > 0.0 and rel.z < Count.RUN
+	var on_ramp := coming and absf(rel.x) <= wide + BESIDE
+	var before_gates := coming and absf(rel.x + count.lane * Count.PITCH) <= GATES
+	if count.live() and (on_ramp or before_gates):
 		if held.z > PRESSES:
-			if not Count.skims(Vector2(velocity.x, velocity.z).length()):
+			# Up the ground beside the water, or over it.
+			if absf(rel.x) > wide or rel.y > Count.RISE:
+				if velocity.z > COMES_UP:
+					_wide += dt
+			elif not Count.skims(Vector2(velocity.x, velocity.z).length()):
 				_slow += dt
-			elif absf(rel.x) > wide:
-				_wide += dt
 		return
 	if _slow + _wide >= TRIED:
 		tell(SLOW if _slow >= _wide else OFF)

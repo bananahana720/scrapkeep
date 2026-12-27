@@ -175,19 +175,34 @@ func _places() -> void:
 	_taken.clear()
 	_step(0.05)
 	_t.check("and comes as soon as there is one", _sign.shown())
-	_taken.append(_sign.rect())
-	_step(0.05)
-	_t.check("what comes under it sends it away", not _sign.shown())
-	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
-	_t.check("in another place", not _sign.rect().intersects(_taken[0]), str(_sign.rect()))
-	_t.near("and stands its whole time", _until(false, 0.05), WayPicture.SHOWN_S, 0.11)
-	_until(true, 0.05)
-	for i in ceili(WayPicture.READ_S / 0.05):
+	var place := _sign.rect()
+	_taken.append(place)
+	var stood := 0.05
+	while _sign.shown() and _sign.rect() == place and stood < 2.0:
 		_step(0.05)
+		stood += 0.05
+	_t.check("what comes under it sends it to another place, without a break", _sign.shown() and not _sign.rect().intersects(place), str(_sign.rect()))
+	_t.near("and not before it stood there for a moment", stood, WayPicture.STAY_S, 0.11)
+	_t.near("its time runs on", _until(false, 0.05) + stood, WayPicture.SHOWN_S, 0.16)
+	var all := Rect2(Vector2.ZERO, _sign.size)
 	_taken.clear()
-	_taken.append(_sign.rect())
+	_until(true, 0.05)
+	for i in 20:
+		_step(0.05)
+	_taken.append(all)
 	_step(0.05)
-	_t.near("read and then pushed away, it takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
+	_t.check("with no free place left it goes", not _sign.shown())
+	_taken.clear()
+	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
+	_t.near("for the rest of its time", _until(false, 0.05), WayPicture.READ_S, 0.11)
+	_until(true, 0.05)
+	for i in ceili(WayPicture.READ_S / 0.05) + 1:
+		_step(0.05)
+	_taken.append(all)
+	_step(0.05)
+	_t.check("read, it goes as well", not _sign.shown())
+	_taken.clear()
+	_t.near("and takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
 
 
 # Who never broke two pieces gets it as the fight begins, wave or not, and has longer to read it.

@@ -45,6 +45,7 @@ func _run() -> void:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
 		_sides()
+		_beside_it()
 		await _misses()
 		await _silence()
 		await _learned()
@@ -153,6 +154,12 @@ func _misses() -> void:
 	_say(label + "a ride over the crest, past the drum (rode %s)" % rode, await _told(1.0), "past")
 
 	await _fight(Count.COUNT)
+	_ball(Vector3(24.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
+	_hold_in()
+	_say(label + "up the ground at the next gate while the water runs at this one", await _told(2.4), "off")
+	game.player.source.hold = {}
+
+	await _fight(Count.COUNT)
 	d.count.duration = 8.0
 	_ball(Vector3(12.0, 0.0, -3.0), Vector3.ZERO, true)
 	_say(label + "waiting between the drum and the gates while the water runs", await _told(6.0), "side")
@@ -221,6 +228,25 @@ func _flies_over() -> void:
 			miss.watch(1.0 / hz, Vector3(0.0, 14.0, z), Vector3.BACK * 25.0 * way, Vector3.ZERO, count, 42.0, false)
 		miss.went_for_it(count)
 		t.eq("%d Hz: over the drum %s" % [hz, "from the yard" if from_yard else "from behind"], miss.why, "off" if from_yard else "side")
+
+
+# Water at the middle gate: who comes up elsewhere, or over it, was not on it. Who only passes by was not trying.
+func _beside_it() -> void:
+	for row in [
+		["up the ground at the next gate", Vector3(24.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.BACK, "off"],
+		["the same at 6 m/s", Vector3(-24.0, 1.0, 0.0), Vector3.BACK * 6.0, Vector3.BACK, "off"],
+		["over the water", Vector3(0.0, 14.0, 0.0), Vector3.BACK * 24.0, Vector3.BACK, "off"],
+		["the same with no key held", Vector3(24.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.ZERO, ""],
+		["across in front of it", Vector3(24.0, 1.0, 0.0), Vector3(-20.0, 0.0, 1.0), Vector3.BACK, ""],
+		["far out at the side", Vector3(40.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.BACK, ""],
+	]:
+		var miss := Miss.new()
+		var count := Count.new()
+		count.time = Count.COUNT + 0.1
+		for i in hz:
+			miss.watch(1.0 / hz, row[1] + Vector3.BACK * (12.0 + 15.0 * i / hz), row[2], row[3], count, 12.0, false)
+		miss.watch(1.0 / hz, row[1] + Vector3.BACK * 40.0, row[2], row[3], count, 12.0, false)
+		t.eq("%d Hz: %s" % [hz, row[0]], [miss.why, miss.told], [row[4], 1 if row[4] else 0])
 
 
 func _silence() -> void:

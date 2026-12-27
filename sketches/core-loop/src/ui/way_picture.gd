@@ -27,7 +27,9 @@ const SHOWN_S := 3.0
 const AGAIN_S := 25.0
 # When it is due it waits this long for the moment it speaks of, such as the wave.
 const MOMENT_S := 6.0
-# Pushed away before it stood this long nobody has read it: then it comes again at once, elsewhere.
+# What comes under it moves it to a free place, where it stays this long at least.
+const STAY_S := 0.4
+# With no free place left it goes. Before it stood this long nobody has read it: then it comes again for the rest.
 const READ_S := 2.0
 const RETRY_S := 0.4
 const KNOWN_AT := 2
@@ -42,6 +44,7 @@ const PAD := 14.0
 const PLACES: Array[Vector2] = [Vector2(0.77, 0.4), Vector2(0.23, 0.4), Vector2(0.84, 0.6), Vector2(0.84, 0.24), Vector2(0.16, 0.24), Vector2(0.8, 0.76)]
 # Room it asks for before it comes, and less before it leaves, so that it never blinks at a border.
 const ROOM := 48.0
+const ROOM_TIGHT := 20.0
 const ROOM_KEPT := 8.0
 const MACHINE_M := 7.0
 const ROUND := 20
@@ -55,6 +58,9 @@ var _head := ""
 var _pieces := 0
 var _wait := FIRST_S
 var _age := SHOWN_S
+var _here := 0.0
+# What is left of a time that was cut short, else nothing.
+var _left := 0.0
 var _at := Rect2()
 
 
@@ -81,6 +87,7 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		_pieces = 0
 		_new = warden != null and knows.is_valid() and not knows.call(_picture())
 		_wait = NEW_FIRST_S if _new else FIRST_S
+		_left = 0.0
 		_leave()
 	if warden == null or cam == null or not PICTURES.has(_picture()):
 		return
@@ -89,6 +96,7 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		var before := _picture()
 		_pieces = broken
 		_wait = AFTER_PIECE_S
+		_left = 0.0
 		_leave()
 		if _pieces == KNOWN_AT:
 			learned.emit(before)
@@ -99,27 +107,52 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		return
 	if shown():
 		_age += delta
+		_here += delta
 		if not shown():
-			_wait = AGAIN_S
-			_new = false
-		elif not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call()):
-			_new = _new and _age < READ_S
-			_wait = AGAIN_S if _age >= READ_S else RETRY_S
-			_leave()
+			_done()
+		elif _here >= STAY_S and not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call()):
+			var other := _place(cam, ball, taken.call())
+			if other.has_area():
+				_put(other)
+			elif _age < (_stands if _new else READ_S):
+				_left = maxf(READ_S, _stands - _age)
+				_wait = RETRY_S
+				_leave()
+			else:
+				_done()
 		queue_redraw()
 		return
 	_wait -= delta
-	if _wait > 0.0 or (not _new and _wait > -MOMENT_S and not _its_moment()):
+	if _wait > 0.0 or (not _new and _left <= 0.0 and _wait > -MOMENT_S and not _its_moment()):
 		return
-	var others: Array[Rect2] = taken.call()
-	for place in PLACES:
-		var box := Rect2(place * size - PICTURE * 0.5, PICTURE).grow(PAD)
-		if _free(box.grow(ROOM), cam, ball, others):
-			_at = box
-			_stands = NEW_SHOWN_S if _new else SHOWN_S
-			_age = 0.0
-			queue_redraw()
-			return
+	var place := _place(cam, ball, taken.call())
+	if place.has_area():
+		_stands = _left if _left > 0.0 else NEW_SHOWN_S if _new else SHOWN_S
+		_left = 0.0
+		_age = 0.0
+		_put(place)
+
+
+func _done() -> void:
+	_wait = AGAIN_S
+	_new = false
+	_leave()
+
+
+func _put(place: Rect2) -> void:
+	_at = place
+	_here = 0.0
+	queue_redraw()
+
+
+# The best place with room round it, else one with a little less.
+func _place(cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> Rect2:
+	for room: float in [ROOM, ROOM_TIGHT]:
+		for place in PLACES:
+			var box := Rect2(place * size - PICTURE * 0.5, PICTURE).grow(PAD)
+			if _free(box.grow(room), cam, ball, taken):
+				return box
+	return Rect2()
 
 
 # The Warden of this fight has fallen. His last piece is never counted here: he is gone before the next picture.
