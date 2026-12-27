@@ -1,8 +1,9 @@
 # smoke: solo fixed-fps=90 timeout=300s (20 slams through the grate in the powerhouse's roof)
 extends SceneTree
 
-# Every slam through the roof grate of the Dam's powerhouse pays, not only the one in the middle of the hole: from five
-# places across it and at four speeds, at 90 steps a second and in grate_slam_rates_test at 60 and 120, the ball comes down inside the slide and is out
+# Every slam through the roof grate of the Dam's powerhouse from x 122 to 126.8 pays, not only the one in the middle of
+# the hole: from five places across it and at four speeds, at 90 steps a second and in grate_slam_rates_test at 60 and
+# 120, the ball comes down inside the slide and is out
 # of the hall faster than it rolled on the roof. A ball that meets the top edge of the slide's wall, or the floor beside
 # it, hops over the wall and is out at 14 m/s.
 # Machines let the ball pass, as in pipe_works_test. `--hz=60` slams at one tick rate only, with the same --fixed-fps.
