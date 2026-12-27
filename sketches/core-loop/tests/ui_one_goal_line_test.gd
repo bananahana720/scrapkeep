@@ -4,11 +4,13 @@ const Game := preload("res://src/game.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const ParkLead := preload("res://src/world/park_lead.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
 # The screen says one goal and nothing else: no second line for a side place and no metres that
 # could count up as the ball rolls past it. A side place shows itself in the world. Only a run that
-# has begun and is at hand takes the line, and its result is said there once.
+# has begun and is at hand takes the line, and its result is said there once. An outpost or a cache only waits: it has
+# the line while the lamp stands on it, never beside it (park_lead_test).
 # The run draws which side places the dam offers. Both kinds of draw are played: one with a second place clear of the
 # Warden, and one in which every place but the first lies in the Warden's ring, where none takes the line.
 
@@ -97,12 +99,12 @@ func _one_goal() -> void:
 	await _frames(int(ceil(Objectives.Done.SECONDS * Engine.physics_ticks_per_second)) + 10)
 	_t.eq("then the goal comes back", _said(), [goal])
 
-	# A run left behind gives the line back to the goal, once, and to no other side place.
-	var clear := _clear_of_the_warden(sites.slice(1))
-	if not _t.check("a side place stands clear of the Warden", not clear.is_empty()):
-		return
-	var run_words := Objectives.activity_words(String(clear[0].id), acts.called(String(clear[0].id)))
-	_t.eq("rolled away from a run, the goal is the only line that follows it", await _rolled_away(clear[0]), [[run_words], [goal]])
+	# An outpost whose crew is awake or a cache that stands ready is no run: the ball rolls past, and the goal stays.
+	var others := _clear_of_the_warden(sites.slice(1))
+	_t.check("a side place that only waits stands clear of the Warden", others.any(func(place): return place.id in ParkLead.WAITS))
+	for place in others:
+		if place.id in ParkLead.WAITS:
+			_t.eq("rolled past %s, which only waits, the goal is the one line" % place.id, await _rolled_away(place), [[goal]])
 
 
 func _every_other_by_the_warden() -> void:

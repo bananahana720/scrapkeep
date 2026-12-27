@@ -50,7 +50,7 @@ func leading() -> Dictionary:
 func may_speak(site: Node3D) -> bool:
 	if _choice == null:
 		return true
-	if _asks() and site.id in WAITS:
+	if _asks() and site.id in WAITS and not site.surge_live:
 		return leading().get("site") == site
 	return not _choice.has_left(_key(site.id, site.get_instance_id()))
 
