@@ -155,6 +155,7 @@ func _pools(held: Dictionary) -> Array:
 						pool.append(seat)
 			i += 1
 		if pool.size() >= LEAST_SEATS:
+			@warning_ignore("integer_division")
 			out.append({"seats": pool.size(), "at": _seats[pool[pool.size() / 2]], "box": box})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["seats"] > b["seats"])
 	return out
