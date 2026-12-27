@@ -170,7 +170,7 @@ const MAKE_ROOM := {
 	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"reactor_tick": {"db": -8.0, "hold_s": 0.35, "only": ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]},
-	"threat_window": {"db": -6.0, "hold_s": 0.38},
+	"threat_window": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
 	"ratchet_cue": {"db": -6.0, "hold_s": 0.38},
 	"tele_crane_sweep": {"db": -7.5, "hold_s": 0.45},
@@ -178,26 +178,27 @@ const MAKE_ROOM := {
 	"tele_charge": {"db": -7.5, "hold_s": 0.45},
 	"tele_charge_wall": {"db": -7.5, "hold_s": 0.45},
 	"tele_eject": {"db": -7.5, "hold_s": 0.45},
-	"threat_tick": {"db": -6.0, "hold_s": 0.35},
-	"threat_whoosh": {"db": -6.0, "hold_s": 0.35},
-	"threat_whistle": {"db": -6.0, "hold_s": 0.35},
-	"leave_spot": {"db": -6.0, "hold_s": 0.35},
-	"threat_hum": {"db": -6.0, "hold_s": 0.35},
-	"warn_burrow": {"db": -6.0, "hold_s": 0.38},
-	"warn_bore": {"db": -6.0, "hold_s": 0.38},
-	"warn_lure": {"db": -6.0, "hold_s": 0.38},
-	"warn_cut": {"db": -6.0, "hold_s": 0.38},
-	"warn_winch": {"db": -6.0, "hold_s": 0.38},
-	"warn_dive": {"db": -6.0, "hold_s": 0.38},
-	"warn_tether": {"db": -6.0, "hold_s": 0.38},
-	"warn_flap": {"db": -6.0, "hold_s": 0.38},
-	"warn_reel": {"db": -6.0, "hold_s": 0.38},
+	"threat_tick": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"threat_whoosh": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"threat_whistle": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"leave_spot": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"threat_hum": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"warn_burrow": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_bore": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_lure": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_cut": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_winch": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_dive": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_tether": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_flap": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_reel": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 }
 
 
 # `only` names who steps back, `spare` who does not. With `blow_keeps` a hard blow of the ball that already sounds
 # (HARD_BLOW, `keeps_level`) keeps its level too, and so does its answer whenever it comes. One that starts during the
-# hold keeps its level, unless the row says `late`.
+# hold keeps its level, unless the row says `late`. With `blow_db` what the ball strikes steps back that far instead of
+# `db`: in a crowd one machine or another always warns, and the player's own hits would be turned down for the whole fight.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
@@ -205,7 +206,8 @@ static func room_db(room_for: String, sound: String, warning: bool, sounding := 
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
 	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
 		return 0.0
-	return float(MAKE_ROOM[room_for]["db"])
+	var row: Dictionary = MAKE_ROOM[room_for]
+	return float(row["blow_db"] if row.has("blow_db") and rank_of(sound, false) == RANK_BLOW else row["db"])
 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
 	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
@@ -219,6 +221,8 @@ const RANK_SMALL := 0
 const CROWD_FREE := [3, 4, 0]
 const CROWD_DB_PER_DOUBLING := 3.0
 const CROWD_DB_PER_ABOVE := 1.5
+# A blow steps back for one warning and no further, however many sound.
+const CROWD_BLOW_ABOVE := 1
 const CROWD_FLOOR_DB := -9.0
 
 # The effects of a fight are one part of the band: one sound for one thing, and small ones thin.
@@ -497,7 +501,7 @@ static func arrival_db(state: String, bus: String, arrival: float) -> float:
 static func crowd_db(rank: int, above: int, beside: int) -> float:
 	if rank >= RANK_WARNING:
 		return 0.0
-	var db := -CROWD_DB_PER_ABOVE * above
+	var db := -CROWD_DB_PER_ABOVE * (mini(above, CROWD_BLOW_ABOVE) if rank == RANK_BLOW else above)
 	if beside > CROWD_FREE[rank]:
 		db -= CROWD_DB_PER_DOUBLING * log(float(beside) / CROWD_FREE[rank]) / log(2.0)
 	return maxf(CROWD_FLOOR_DB, db)
