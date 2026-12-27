@@ -527,7 +527,7 @@ func unbuilt() -> bool:
 	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
 
 
-func left() -> int:
+func unbuilt_count() -> int:
 	return _unbuilt.size()
 
 
