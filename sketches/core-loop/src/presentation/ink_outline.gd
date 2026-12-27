@@ -77,7 +77,9 @@ void fragment() {
 	ALBEDO = ink.rgb;
 }
 """
-const CUT_UNIFORMS := """uniform float window = 0.76;
+const CUT_UNIFORMS := """#include "res://assets/shaders/fitting_sink.gdshaderinc"
+uniform float sink_from = 1.0;
+uniform float window = 0.76;
 uniform bool held = false;
 uniform vec3 centre_at = vec3(0.0);
 uniform vec3 centre_local = vec3(0.0);
@@ -88,6 +90,9 @@ varying vec3 from_centre;
 varying vec3 to_camera;"""
 const CUT_VERTEX_IN := """if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
 		VERTEX.y = seat_back_top;
+	}
+	if (sink_from < 1.0) {
+		VERTEX = sink_fitting(VERTEX, (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz, sink_from);
 	}"""
 const CUT_VERTEX_OUT := """model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
@@ -105,7 +110,7 @@ const CUT_FRAGMENT := """float facing = dot(normalize(from_centre), normalize(to
 	if (facing > window) {
 		discard;
 	}"""
-const CUT_PARAMETERS := ["window", "held", "centre_at", "centre_local", "tube", "seat_back_top"]
+const CUT_PARAMETERS := ["window", "held", "centre_at", "centre_local", "tube", "seat_back_top", "sink_from"]
 
 static var enabled := true
 static var _shaders := {}

@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=120s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -11,7 +12,6 @@ const Shop := preload("res://src/build/shop.gd")
 # hook, a bought part still sold and the reroll still spent; the paid reroll restocks, and a new
 # stage stocks afresh with its cobalt floor and its reroll back. A retry rewinds the run (cogs and
 # parts), so it rewinds the shop to the stage's first stock, unsold with the reroll back.
-# smoke: timeout=120s
 
 var _t := preload("res://tests/support/t.gd").new("shop_restock_test")
 var _game

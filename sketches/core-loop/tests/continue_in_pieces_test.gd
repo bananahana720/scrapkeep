@@ -29,7 +29,7 @@ func _run() -> void:
 	for moment in ["park", "boss", "arena", "spent"]:
 		if T.plays(moment):
 			await _ends_in_between(moment)
-	if T.plays("damaged"):
+	if T.plays("damaged") or T.plant_active("--plant-no-copy"):
 		await _comes_back_from_damage()
 	if T.plays("piece"):
 		await _pays_once()
@@ -257,7 +257,7 @@ func _spend_the_second_life() -> void:
 	_t.check("spent: the run goes on", _c.game.run.alive() and _c.game.run.death_save_spent, _c.game.flow.state_name())
 
 
-# PLANT --only=damaged --plant-no-copy -> [damaged: the title offers Continue]
+# PLANT --plant-no-copy -> [damaged: the title offers Continue]
 # A power cut left half of the saved run. Continue goes on from the copy beside it as if nothing had happened.
 func _comes_back_from_damage() -> void:
 	await _c.anew(2)

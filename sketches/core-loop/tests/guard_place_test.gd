@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=240s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -22,7 +23,6 @@ const T := preload("res://tests/support/t.gd")
 # (e) a ball that stops BEFORE_M short of the post on the way from the rack wakes it; whoever aims at the part has the
 #     real hook on it for HOOK_S, while the guard lives and keeps the part.
 # Planted: a post CLEAR_M nearer than allowed is refused; a guard that no longer stands out is swapped.
-# smoke: solo timeout=240s
 
 const CLEAR_M := 12.0
 const LEVEL_M := 1.0

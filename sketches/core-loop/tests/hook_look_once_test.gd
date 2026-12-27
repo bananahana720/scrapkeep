@@ -3,8 +3,8 @@ extends SceneTree
 
 # Several steps of the game can lie between two pictures. What the hook would take is looked for once for each picture,
 # not in every step. A press still gets the look of its own step.
-# PLANT --plant-every -> [between two pictures nobody looks again]: (1) somebody asks in every step
-# PLANT --plant-old -> [a press gets the look of its own step]: (2) the press takes the last picture's look
+# PLANT --plant-every -> [1 steps: between two pictures nobody looks again], [2 steps: between two pictures nobody looks again], [3 steps: between two pictures nobody looks again], [4 steps: between two pictures nobody looks again]: (1) somebody asks in every step
+# PLANT --plant-old -> [1 steps: a press gets the look of its own step], [2 steps: a press gets the look of its own step], [3 steps: a press gets the look of its own step], [4 steps: a press gets the look of its own step]: (2) the press takes the last picture's look
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

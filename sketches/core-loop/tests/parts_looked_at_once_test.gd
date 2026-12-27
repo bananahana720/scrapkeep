@@ -3,8 +3,8 @@ extends SceneTree
 # Rule: what is hung on a machine for a moment makes it look at that one thing, not at all its parts again. Its lists of
 # parts are at any time those a search of the whole body would give: what lights up at a hit, what opens for the ball,
 # what is drawn.
-# PLANT --plant-search -> [a scrape costs one look]: every new part starts a search of the whole body
-# PLANT --plant-deaf -> [what came is on the lists]: a machine does not hear that a part came
+# PLANT --plant-search -> [bola_thrower: a scrape costs one look], [chaser: a scrape costs one look], [hooker: a scrape costs one look], [mag_trapper: a scrape costs one look], [pit_jaw: a scrape costs one look], [plated_brute: a scrape costs one look], [reactor_relic: a scrape costs one look], [the Warden: a scrape costs one look]: every new part starts a search of the whole body
+# PLANT --plant-deaf -> [bola_thrower: what came is on the lists], [chaser: what came is on the lists], [hooker: what came is on the lists], [mag_trapper: what came is on the lists], [pit_jaw: what came is on the lists], [plated_brute: what came is on the lists], [reactor_relic: what came is on the lists], [the Warden: what came is on the lists]: a machine does not hear that a part came
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")

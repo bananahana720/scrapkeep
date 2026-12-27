@@ -3,7 +3,7 @@ extends SceneTree
 
 # The Islands' Warden wears a solid of twenty shapes on the bones of his picture. With the ball near him it fits his
 # picture in every step. With the ball far off it is at most a twentieth of a second old.
-# PLANT --plant-far -> [near him the solid fits in every step]: he takes the ball for far away
+# PLANT --plant-far -> [60 Hz: near him the solid fits in every step], [90 Hz: near him the solid fits in every step], [120 Hz: near him the solid fits in every step]: he takes the ball for far away
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

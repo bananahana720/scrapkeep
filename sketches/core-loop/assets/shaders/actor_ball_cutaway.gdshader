@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/roll_seam.gdshaderinc"
+#include "res://assets/shaders/fitting_sink.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool vertex_tint = false;
@@ -44,6 +45,8 @@ uniform vec4 stripe : source_color = vec4(0.0);
 // Above zero, everything farther than this from the line between the eye and the centre is cut, in the model's own units:
 // the flat sides of the plating then end in a true circle. Its shadow keeps the full plating.
 uniform float round_at = 0.0;
+// Below 1 on an earned shell's fittings: from where they start to sink (fitting_sink.gdshaderinc).
+uniform float sink_from = 1.0;
 // The level part keeps what sits inside the ball (seat, controls): only what stands farther
 // from the centre than this, in the model's own units, is cut.
 uniform float keep_within = 0.0;
@@ -78,8 +81,14 @@ void vertex() {
 	if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
 		VERTEX.y = seat_back_top;
 	}
-	local_pos = VERTEX;
 	local_normal = NORMAL;
+	if (sink_from < 1.0) {
+		vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+		// A side pulled down lies flat, so it takes the light of the shell under it: with its old normal it shone pale.
+		NORMAL = normalize(mix(NORMAL, normalize(VERTEX), min(1.0, 2.0 * fitting_sunk(VERTEX, eye, sink_from))));
+		VERTEX = sink_fitting(VERTEX, eye, sink_from);
+	}
+	local_pos = VERTEX;
 	world_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
@@ -157,11 +166,13 @@ void fragment() {
 			float panel = smoothstep(-softness, softness, seam);
 			vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
 			vec3 striped = mix(vec3(0.74, 0.70, 0.63), roll_panel.rgb, smoothstep(0.08 - softness, 0.08 + softness, seam));
-			base = mix(mix(base, coat, 0.56), striped, panel * 0.40);
+			vec4 worn_paint = vec4(paint_tint.rgb, step(0.01, paint_take));
+			// A paint the player chose keeps more of its own colour under the pale panels.
+			base = mix(mix(base, coat, mix(0.56, 0.80, worn_paint.a)), striped, panel * mix(0.40, 0.18, worn_paint.a));
 			if (marked > 0.0) {
 				// Dents and rubbed ridges of the plating stay in sight under the paint.
 				float worn = mix(0.72, 1.12, clamp(dot(base, vec3(0.299, 0.587, 0.114)) * 1.4, 0.0, 1.0));
-				base = mix(base, roll_paint(seat_pos, mix(coat, stripe.rgb, stripe.a)) * worn, marked);
+				base = mix(base, roll_paint(seat_pos, mix(coat, stripe.rgb, stripe.a), worn_paint) * worn, marked);
 			}
 			emit += base * mix(0.06, 0.14, panel);
 			rough_out = mix(rough_out, 0.54, panel);

@@ -473,7 +473,8 @@ func check_ink(rec: Dictionary, label: String) -> void:
 			own.append(rec.materials[key])
 	for view: MeshInstance3D in rec.base.find_children("*", "MeshInstance3D", true, false):
 		# The cool rim draws its own additive shell over a part's mesh.
-		if view.mesh == null or view.name == "CoolFill":
+		# An unseen twin wears the paint its part will have once it comes loose.
+		if view.mesh == null or view.name == "CoolFill" or (view.name == "LooseTwin" and not view.visible):
 			continue
 		for i in view.mesh.get_surface_count():
 			var mat := view.get_active_material(i)

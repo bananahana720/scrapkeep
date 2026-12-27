@@ -414,7 +414,7 @@ export function launchAppImage(
     let menuMs = null;
     let exited = null;
     let drainTimer = null;
-    const child = spawn(appimage, [], {
+    const child = spawn(appimage, ["--audio-driver", "Dummy"], {
       env: launchEnv(env, profile.env),
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,

@@ -39,7 +39,7 @@ assets/music_ace/.gdignore
 !assets/ui/signs/foes/*.import
 !assets/ui/signs/foes/small/*.import
 !assets/ui/signs/ways/*.import
-# The title's view of Camp: light close to the original, and distances that must never be compressed.
+# The title's view of Camp stays loaded for the whole run: its light is BPTC, its distances must never be compressed.
 !assets/ui/title/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/

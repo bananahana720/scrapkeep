@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
@@ -123,7 +123,7 @@ export function buildPlan(
           "--fixed-fps",
           "90",
           "--path",
-          sketch,
+          directory,
           "--script",
           "res://tools/bot_run.gd",
           "--",
@@ -145,7 +145,7 @@ export function buildPlan(
       "--fixed-fps",
       "90",
       "--path",
-      sketch,
+      directory,
       "--script",
       "res://tools/item_fuzz.gd",
       "--",
@@ -587,28 +587,22 @@ function gitState() {
   };
 }
 
-async function acquireMachine(deadline) {
-  const lock = path.join(process.env.SCRAPKEEP_LOCK_DIR || "/tmp", "scrapkeep-sketch-smoke.lock");
-  while (Date.now() < deadline) {
-    try {
-      mkdirSync(lock);
-      writeFileSync(path.join(lock, "pid"), String(process.pid));
-      return () => rmSync(lock, { recursive: true, force: true });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      let alive = true;
-      try {
-        process.kill(Number(readFileSync(path.join(lock, "pid"), "utf8")), 0);
-      } catch (killErr) {
-        alive = killErr.code !== "ESRCH";
-      }
-      if (!alive) rmSync(lock, { recursive: true, force: true });
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.max(0, Math.min(2000, deadline - Date.now()))),
-      );
-    }
-  }
-  throw new Error("nightly wall budget exhausted waiting for the smoke machine lock");
+export async function acquireMachine(
+  deadline,
+  { acquireSlot = smoke.acquireSlot, now = Date.now, pollMs = 2000, sleep } = {},
+) {
+  const wait = sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const exhausted = () =>
+    new Error("nightly wall budget exhausted waiting for the smoke machine lock");
+  if (now() >= deadline) throw exhausted();
+  const boundedSleep = async (ms) => {
+    const left = deadline - now();
+    if (left <= 0) throw exhausted();
+    await wait(Math.min(ms, left));
+    if (now() >= deadline) throw exhausted();
+  };
+  const lease = await acquireSlot({ pollMs, sleep: boundedSleep });
+  return lease.release;
 }
 
 export function writeReceipt(receipt) {

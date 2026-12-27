@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -19,7 +20,6 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # 5. In cards mode the first showing ever is the card and the next run's is the small banner,
 #    with its line and the set's own picture; an ordinary repeat discovery still shows nothing.
 # 6. The set's banner goes ahead of first-find cards still waiting.
-# smoke: timeout=180s
 
 # Two Mind-glass pieces wake Live Wire (focus_lens stays out: with live_line it evolves), then a third.
 const WIRE := ["live_line", "galvanic_rounds"]

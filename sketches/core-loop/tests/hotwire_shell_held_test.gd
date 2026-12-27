@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -24,7 +25,6 @@ const Parts := preload("res://src/build/parts.gd")
 # 5. It follows the part: losing the part returns the baseline; the flag off is the bare game.
 # Evidence limit: a fixture on the real Game; the Warden break is the beacon_unsealed fact and
 # the gate pass is run.add_part. It does not judge how the heavier steering feels.
-# smoke: timeout=180s
 
 const CLASS_ID := "pylon_engineer"
 const SHELL := "riveted_shell"

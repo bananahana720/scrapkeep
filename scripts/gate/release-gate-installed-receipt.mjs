@@ -5,6 +5,7 @@ import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { root } from "./clean-head.mjs";
 import {
   COMMIT,
+  commitsMatch,
   gradeBuildTxt,
   mismatchedCommit,
   produce as produceInstalled,
@@ -15,13 +16,19 @@ export function combineReceipts(releaseGate, installedBuild, head) {
   if (typeof head !== "string" || !COMMIT.test(head)) {
     throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${head ?? ""}"`);
   }
-  const rgOk = Boolean(releaseGate?.pass) && releaseGate?.plant_caught === true;
-  const ibOk = Boolean(installedBuild?.pass) && installedBuild?.plant_caught === true;
+  const rgHeadOk = commitsMatch(releaseGate?.head, head);
+  const ibHeadOk = commitsMatch(installedBuild?.head, head);
+  const rgOk = rgHeadOk && Boolean(releaseGate?.pass) && releaseGate?.plant_caught === true;
+  const ibOk = ibHeadOk && Boolean(installedBuild?.pass) && installedBuild?.plant_caught === true;
   const plantCaught = releaseGate?.plant_caught === true && installedBuild?.plant_caught === true;
   const pass = rgOk && ibOk;
   const parts = [
-    releaseGate?.measured ?? "release gate missing",
-    installedBuild?.measured ?? "installed build missing",
+    rgHeadOk
+      ? (releaseGate?.measured ?? "release gate missing")
+      : `release gate head ${String(releaseGate?.head ?? "none").slice(0, 12)} does not match ${head.slice(0, 12)}`,
+    ibHeadOk
+      ? (installedBuild?.measured ?? "installed build missing")
+      : `installed build head ${String(installedBuild?.head ?? "none").slice(0, 12)} does not match ${head.slice(0, 12)}`,
   ];
   return {
     head,
@@ -49,7 +56,16 @@ export function produce({
   if (mismatch.ok) {
     installedBuild.plant_caught = false;
   }
-  return combineReceipts(releaseGate, installedBuild, head);
+  const combined = combineReceipts(releaseGate, installedBuild, head);
+  const planted = combineReceipts(
+    { ...releaseGate, head: mismatchedCommit(head), pass: true, plant_caught: true },
+    { ...installedBuild, head, pass: true, plant_caught: true },
+    head,
+  );
+  if (planted.pass) {
+    return { ...combined, pass: false, plant_caught: false };
+  }
+  return combined;
 }
 
 export function parseArgs(argv) {

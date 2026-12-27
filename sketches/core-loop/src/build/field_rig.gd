@@ -16,6 +16,10 @@ const RECIPES := {
 	3: ["Cold lance", "Storm rail", [&"choir_arc_lance", &"arc_welder_dash", &"overclock_capacitor_shunt"]],
 }
 
+# How hard the fitted parts hit, park by park; the last number holds for every later park. They carry a pilot who
+# holds nothing yet, then step back so that the parts the player picks are what counts.
+const STRENGTH: Array[float] = [1.0, 0.5, 0.25]
+
 const PAIR_SECONDS := 2.0
 const RESET_SECONDS := 1.5
 const RELAY_BOLT := {
@@ -70,6 +74,10 @@ func recipes(world := -1) -> Array:
 
 func equipped_parts() -> Array:
 	return _rig.equipped_ids()
+
+
+func strength() -> float:
+	return STRENGTH[clampi(_ctx.run.stage, 1, STRENGTH.size()) - 1]
 
 
 func select_recipe(recipe_id, index := -1) -> bool:
@@ -135,7 +143,7 @@ func _trigger(trigger: StringName, origin: Vector3, direction: Vector3) -> void:
 	for hit in result.chain_hits:
 		var enemy = nearby[int(hit.target_id)]
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
-			_ctx.build.item_hit(enemy, hit.damage)
+			_ctx.build.item_hit(enemy, hit.damage * strength())
 
 
 func reset() -> void:

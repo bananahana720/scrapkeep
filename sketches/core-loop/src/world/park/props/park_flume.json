@@ -1778,7 +1778,7 @@
    "template": "mini_hearth",
    "at": [
     -79.5,
-    175.0
+    171.2
    ],
    "yaw_deg": -12.7,
    "near": "verge of the line: A cold hearth, one cup and a cot left out."
@@ -2150,5 +2150,5 @@
   ],
   "seed": 1021
  },
- "pin": 614417313
+ "pin": 516812412
 }
