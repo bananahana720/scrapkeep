@@ -408,6 +408,7 @@ var _is_priority := false
 var _afar := false
 # How many steps the sweep of this one covers.
 var _strides := 1.0
+var _walked := 0.0
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
@@ -2129,6 +2130,7 @@ func _slide_body() -> void:
 func _step_clear_of_iron() -> void:
 	var from := global_position
 	# The engine's sweep always takes one step's time.
+	_walked += _strides
 	velocity *= _strides
 	var before := velocity
 	move_and_slide()
@@ -3228,6 +3230,11 @@ func set_afar(far_off: bool) -> void:
 
 func is_afar() -> bool:
 	return _afar
+
+
+# How many steps' way it has covered since it was made. Whoever draws it learns from this how long a move was.
+func strides_walked() -> float:
+	return _walked
 
 
 func _may_stand_afar() -> bool:

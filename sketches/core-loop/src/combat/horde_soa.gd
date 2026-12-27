@@ -1590,8 +1590,8 @@ func _step_afar(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Ca
 		var eb := nodes[i]
 		if is_instance_valid(eb) and eb.is_afar():
 			eb.step_near_due(tick_dt, slot_tick)
-			if eb.soa_dirty:
-				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			# Always: nobody else notes where it is now, and by that it is called back.
+			_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 
 
 func _step_near_roster(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Callable,

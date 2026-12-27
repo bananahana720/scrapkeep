@@ -47,6 +47,7 @@ func _run() -> void:
 		await physics_frame
 	for few in [true, false]:
 		await _case(few)
+		await _comes_back(few)
 	await _too_few()
 	_game.free()
 	await process_frame
@@ -117,6 +118,54 @@ func _case(few: bool) -> void:
 	for tick in 20:
 		await physics_frame
 	_t.check("%s: near the ball it is itself again" % name, not leader.is_afar() and leader.is_physics_processing() and leader.lod_tier == Enemy.LodTier.NEAR)
+
+
+# It walks in by itself. Nothing but its place tells that it is near again, and no change-over shows on its drawing.
+func _comes_back(few: bool) -> void:
+	await _clear()
+	# The crowd bites, and a lost run stops everybody.
+	_game.run.hp = 9999.0
+	var name := "small crowd" if few else "big crowd"
+	var home: Vector3 = _game.player.shown_position()
+	var elite := _game.combat.spawn_enemy("hooker", _on_ground(home + Vector3.FORWARD * 55.0)) as Enemy
+	elite.apply_elite_cue(EliteAffixes.for_world(1, 0))
+	for i in 12 if few else 34:
+		var other = _game.combat.spawn_enemy("chaser", _on_ground(home + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 34.0) * 35.0))
+		other.hp = 1e7
+	for tick in 90:
+		_game.player.reset_to(home, Vector3.ZERO)
+		await physics_frame
+	var off := home + Vector3.BACK * 22.0
+	var skeleton: Skeleton3D = elite.machine.skeleton
+	var pose := _pose_of(skeleton)
+	var jerk := 0.0
+	var was_afar := false
+	var back_at := 0.0
+	for tick in 450:
+		_game.player.reset_to(off, Vector3.ZERO)
+		await physics_frame
+		var now := _pose_of(skeleton)
+		jerk = maxf(jerk, rad_to_deg(now.angle_to(pose)))
+		pose = now
+		if was_afar and not elite.is_afar():
+			back_at = elite.global_position.distance_to(off)
+		was_afar = elite.is_afar()
+	_t.check("%s: one that walks in takes every step again at its distance" % name, absf(back_at - HordeSoA.AFAR_BACK_M) < 0.5, "%.2f m" % back_at)
+	_t.check("%s: neither change-over jerks its drawing" % name, jerk > 0.01 and jerk < ROCKS_AT_MOST, "%.2f degrees" % jerk)
+	_place(elite, home + Vector3.FORWARD * 90.0)
+	for tick in 90:
+		_game.player.reset_to(home, Vector3.ZERO)
+		await physics_frame
+	var from := elite.global_position
+	var afar := elite.is_afar()
+	var drawn := 0.0
+	elite.knock(Vector3.BACK, 12.0 * elite.weight)
+	for tick in 60:
+		_game.player.reset_to(home, Vector3.ZERO)
+		await physics_frame
+		drawn += absf(elite.machine._speed) / 90.0
+	var went := from.distance_to(elite.global_position)
+	_t.check("%s: one that is knocked far off is drawn as fast as it goes" % name, afar and went > 2.0 and absf(drawn - went) < went * 0.15, "%.2f of %.2f m" % [drawn, went])
 
 
 func _too_few() -> void:

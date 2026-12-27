@@ -176,6 +176,8 @@ var _last_at := Vector3.INF
 var _speed := 0.0
 # Steps in a row in which it stood still although it is under way.
 var _waited := 0
+var _was_afar := false
+var _strides_seen := 0.0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 # How much of its waiting it shows, 0 to 1.
@@ -471,6 +473,8 @@ func settle() -> void:
 	_head = Vector2.ZERO
 	_last_at = Vector3.INF
 	_speed = 0.0
+	_waited = 0
+	_was_afar = false
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
 	_waits = 0.0
@@ -919,19 +923,20 @@ func _aim(pull: float) -> void:
 # Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
 func _travel(delta: float) -> void:
 	var at := enemy.global_position
+	var strides: float = enemy.strides_walked() - _strides_seen
+	_strides_seen += strides
 	if _last_at == Vector3.INF or delta <= 0.0:
 		_last_at = at
 		return
-	# Far off it moves in every third step, three times as far. The drawing goes on evenly in between.
-	if at == _last_at and enemy.is_afar() and _waited < enemy.AFAR_EVERY - 1:
-		_waited += 1
-	else:
-		_waited = 0
+	# Far off it moves in every third step, three times as far, and once more as it comes back. The drawing goes on evenly in between.
+	var afar: bool = enemy.is_afar()
+	_waited = _waited + 1 if at == _last_at and (afar or _was_afar) and _waited < enemy.AFAR_EVERY else 0
+	_was_afar = afar
 	var step := global_basis.orthonormalized().inverse() * (at - _last_at)
 	if _waited > 0:
 		step = Vector3(0.0, 0.0, -_speed * delta)
-	elif enemy.is_afar():
-		step /= float(enemy.AFAR_EVERY)
+	elif strides > 1.0:
+		step /= strides
 	_last_at = at
 	if step.length_squared() > 4.0:
 		return
