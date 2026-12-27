@@ -59,7 +59,9 @@ function logFiles(dir) {
 
 // One real run, cut into parks and each park into the way to the Warden, the fight and the way out.
 export function readRun(text) {
+  // A run that was stopped ends in half a line.
   const rows = text
+    .slice(0, text.lastIndexOf("\n") + 1)
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line));
