@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// How a whole run is paced: dead air, crowds, kill times, income against prices, waits between upgrades.
-//   npm run sketch:pace-sim                                   50 runs for each player and luck, then the report
-//   npm run sketch:pace-sim -- --label=credit --director=credit   the same with a change (see tools/pace_sim.gd)
-//   npm run sketch:pace-sim -- --log --seeds=1,2 --out=<dir>  real runs of the computer players, slow
-//   npm run sketch:pace-sim -- --fit=<dir>[,<dir>]            the player model anew from real runs
-//   npm run sketch:pace-sim -- --check=<dir>[,<dir>]          the model against real runs, with its error
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { claimState, settleState } from "./lib/run-state.mjs";
+
+const USAGE = `How a whole run is paced: dead air, crowds, kill times, income against prices, waits between upgrades.
+  npm run sketch:pace-sim                                   50 runs for each player and luck, then the report
+  npm run sketch:pace-sim -- --label=credit --director=credit   the same with a change (see tools/pace_sim.gd)
+  npm run sketch:pace-sim -- --log --seeds=1,2 --out=<dir>  real runs of the computer players, slow
+  npm run sketch:pace-sim -- --fit=<dir>[,<dir>]            the player model anew from real runs
+  npm run sketch:pace-sim -- --check=<dir>[,<dir>]          the model against real runs, with its error`;
 
 const SKETCH = path.join(REPO_ROOT, "sketches/core-loop");
 export const PLAYERS = path.join(SKETCH, "design-v3/pacing/pace-players.json");
@@ -57,9 +59,7 @@ function logFiles(dir) {
   return out;
 }
 
-// One real run, cut into parks and each park into the way to the Warden, the fight and the way out.
 export function readRun(text) {
-  // A run that was stopped ends in half a line.
   const rows = text
     .slice(0, text.lastIndexOf("\n") + 1)
     .split("\n")
@@ -97,7 +97,6 @@ export function readRun(text) {
       phase = "seek";
       s.from ??= r.t;
     }
-    // A stray shot can wake the Warden across the park. Then the fight begins with its beacon.
     const met = r.of === "warden_engaged" ? r.t - s.from > STRAY_S : r.state === "beacon";
     if (r.k === "beat" && met && s.met === null) {
       s.met = r.t;
@@ -122,7 +121,6 @@ export function readRun(text) {
       if (r.of === "pickup" && phase !== "out") s.picked += r.amount;
     }
   }
-  // The director's groups: some fights keep it still.
   for (const s of Object.values(stages).filter((p) => p.beaten)) {
     const groups = { seek: new Set(), fight: new Set() };
     for (const r of rows)
@@ -130,7 +128,6 @@ export function readRun(text) {
         groups[r.spawned_t < s.met ? "seek" : "fight"].add(r.pack);
     s.groups = [groups.seek.size, groups.fight.size];
   }
-  // Machines the director did not send, by the share of the way and the fight at which they came.
   for (const r of rows) {
     if ((r.k !== "kill" && r.k !== "left") || r.pack >= 0 || r.kind === "warden") continue;
     const s = Object.values(stages).findLast((p) => p.from <= r.spawned_t + 1 && p.beaten);
@@ -222,7 +219,6 @@ export function fit(runs) {
         hp_ref: round(ref, 1),
         rate,
         others: parks.map((p) => p.others),
-        // How much of the time the director is at work, and how much of its pace a machine makes good: see tuned().
         sends: { seek: 1, fight: 1 },
         chase: 1,
         real: {
@@ -271,7 +267,6 @@ export function fit(runs) {
   return { schema: 1, policies };
 }
 
-// One step of the two numbers that no log holds, towards what the real runs had.
 export function tuned(players, sets) {
   const out = structuredClone(players);
   const step = (now, real, model, least) =>
@@ -293,7 +288,6 @@ export function tuned(players, sets) {
 const killWorth = (p) =>
   p.kills.filter((k) => k.kind !== "warden" && k.phase !== "out").reduce((a, k) => a + k.worth, 0);
 
-// What a real run and a modelled one are compared by.
 export function realStage(p, stage) {
   const ticks = [...p.ticks.seek, ...p.ticks.fight];
   const close = field(ticks, "close");
@@ -383,7 +377,7 @@ export function compare(real, model) {
 
 function start(args, name, out) {
   const state = path.join(out, `state-${name}`);
-  mkdirSync(state, { recursive: true });
+  claimState(state);
   return new Promise((done, fail) => {
     const child = spawn(requireGodotBinary(), ["--headless", ...args], {
       env: { ...process.env, ...godotStateEnv(state) },
@@ -394,6 +388,7 @@ function start(args, name, out) {
     child.stderr.on("data", (d) => (text += d));
     child.on("close", (code) => {
       writeFileSync(path.join(out, `${name}.log`), text);
+      settleState(state, { ok: code === 0, text });
       const broken = text.split("\n").find((l) => l.startsWith("SCRIPT ERROR"));
       if (code !== 0 || broken)
         fail(new Error(`${name}: exit ${code} ${broken ?? ""}, see ${name}.log`));
@@ -420,7 +415,6 @@ const DEAD_AIR_S = 15;
 const FULL_SHARE = 0.25;
 const WAIT_S = 120;
 
-// The numbers a week is compared by, and the places where a park leaves its bounds.
 export function report(sets, minutes) {
   const lines = [
     "| Player | Luck | Park | Seconds | Way there | Fight | First machine near | Longest still | Still | Near ball, mean | Most | Fall after | Crowd limit reached | Elite groups' machines | Earned | Part costs | Bought | Longest wait for a part |",
@@ -565,6 +559,7 @@ async function main(argv) {
       return [key, value.length ? value.join("=") : "1"];
     }),
   );
+  if (args.help) return console.log(USAGE);
   const out = path.resolve(
     args.out ?? path.join(REPO_ROOT, "artifacts/local/pace", args.label ?? "week"),
   );
