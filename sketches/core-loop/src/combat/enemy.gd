@@ -411,6 +411,8 @@ var _strides := 1.0
 # What is left of its last move: so many steps, each so far.
 var _glides := 0
 var _glide := Vector3.ZERO
+# The tick in which it went far.
+var _afar_from := -1
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
@@ -3216,9 +3218,7 @@ func _refresh_priority() -> void:
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.
 	if _afar:
-		_afar = false
-		soa_dirty = true
-		_sync_step_rate()
+		_leave_afar()
 
 
 # The crowd's roster says how far off it is. One that hangs, works in a scene, guards a part or is a boss takes every step.
@@ -3226,14 +3226,32 @@ func set_afar(far_off: bool) -> void:
 	far_off = far_off and _is_priority and lod_tier == LodTier.NEAR and _may_stand_afar()
 	if far_off == _afar:
 		return
-	_afar = far_off
+	if not far_off:
+		_leave_afar()
+		return
+	_afar = true
 	_glides = 0
 	soa_dirty = true
 	# Its own step in this tick may still be to come. The roster takes over with the next.
-	if far_off:
-		_lod_last_step_tick = -1
-	else:
-		_sync_step_rate()
+	_afar_from = Engine.get_physics_frames()
+	_lod_last_step_tick = -1
+
+
+# It has missed no step: one that has not moved in this tick does so now, before its drawing looks where it is.
+func _leave_afar() -> void:
+	_afar = false
+	_glides = 0
+	soa_dirty = true
+	_wake_in_step()
+
+
+func _wake_in_step() -> void:
+	var slept := not is_physics_processing()
+	_sync_step_rate()
+	if slept and is_physics_processing() and Engine.is_in_physics_frame():
+		var frame := Engine.get_physics_frames()
+		_finish_lod_wake(frame)
+		_lod_manual_frame = frame
 
 
 func is_afar() -> bool:
@@ -3441,7 +3459,7 @@ func _sync_step_rate(resume := false) -> void:
 	var near := lod_tier == LodTier.NEAR
 	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
 	_animate_clips(animate)
-	if _afar and near and not attacking:
+	if _afar and near and not attacking and _afar_from != Engine.get_physics_frames():
 		animate = false
 	if attacking and is_proxy_rendered():
 		set_proxy_rendered(false)
@@ -3514,7 +3532,7 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 			_lod_manual_frame = slot_tick
 			global_position += _glide
 			return
-		_sync_step_rate()
+		_wake_in_step()
 		if _lod_mode == LodStepMode.BATCHED:
 			_stride_ahead(tick_dt, slot_tick)
 		return

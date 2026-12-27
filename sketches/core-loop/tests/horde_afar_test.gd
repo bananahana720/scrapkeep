@@ -49,6 +49,7 @@ func _run() -> void:
 		await _case(few)
 		await _comes_back(few)
 	await _too_few()
+	await _crowd_changes()
 	_game.free()
 	await process_frame
 	quit(_t.verdict())
@@ -200,3 +201,42 @@ func _too_few() -> void:
 	for tick in 10:
 		await physics_frame
 	_t.check("the last ones left take every step", was and not leader.is_afar() and leader.is_physics_processing())
+
+
+# While it is far off the crowd dies away, comes back and dies away again. It walks on evenly and its drawing stays calm.
+func _crowd_changes() -> void:
+	await _clear()
+	_game.run.hp = 9999.0
+	var home: Vector3 = _game.player.shown_position()
+	var elite := _game.combat.spawn_enemy("hooker", _on_ground(home + Vector3.FORWARD * 115.0)) as Enemy
+	elite.apply_elite_cue(EliteAffixes.for_world(1, 0))
+	var others := []
+	for size in [12, 6, 34, 6]:
+		var before: int = others.size()
+		while others.size() > size:
+			var e = others.pop_back()
+			_game.combat.spatial_hash.remove(e)
+			e.free()
+		while others.size() < size:
+			var e = _game.combat.spawn_enemy("chaser", _on_ground(home + Vector3.FORWARD.rotated(Vector3.UP, TAU * others.size() / 34.0) * 35.0))
+			e.hp = 1e7
+			others.append(e)
+		var pose := _pose_of(elite.machine.skeleton)
+		var at := elite.global_position
+		var jerk := 0.0
+		var least := INF
+		var most := 0.0
+		for tick in 60:
+			_game.player.reset_to(home, Vector3.ZERO)
+			await physics_frame
+			var now := _pose_of(elite.machine.skeleton)
+			jerk = maxf(jerk, rad_to_deg(now.angle_to(pose)))
+			pose = now
+			var paces: float = at.distance_to(elite.global_position) * Engine.physics_ticks_per_second / elite.walk_speed
+			at = elite.global_position
+			least = minf(least, paces)
+			most = maxf(most, paces)
+		if before > 0:
+			var name := "the crowd goes from %d to %d" % [before, size]
+			_t.check("%s: a far one walks on evenly" % name, least > 0.9 and most < 1.1 and elite.is_afar() == (size > 6), "%.2f to %.2f of a step" % [least, most])
+			_t.check("%s: its drawing does not twitch" % name, jerk > 0.001 and jerk < ROCKS_AT_MOST, "%.2f degrees" % jerk)
