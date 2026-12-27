@@ -4,7 +4,7 @@ const AimPose := preload("res://tools/support/aim_pose.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
@@ -124,8 +124,8 @@ func _run() -> void:
 
 
 func _test_constants() -> void:
-	_t.near("unified action buffer is 0.12 s", Tuning.ACTION_BUFFER_S, 0.12, 0.0001)
-	_t.near("slam transition buffer is 0.10 s", Tuning.SLAM_BUFFER_S, 0.10, 0.0001)
+	_t.near("unified action buffer is 0.12 s", FeelTuning.live().action_buffer_s, 0.12, 0.0001)
+	_t.near("slam transition buffer is 0.10 s", FeelTuning.live().slam_buffer_s, 0.10, 0.0001)
 
 
 func _test_burst_movement_buffers() -> void:
@@ -252,7 +252,7 @@ func _test_harpoon_buffers() -> void:
 	_player.kit.rewind_left = 0.06
 	_clear_counts()
 	_source.press = {"harpoon_pressed": true}
-	await _ticks(roundi((Tuning.EMPTY_THROW_S + 0.2) * Engine.physics_ticks_per_second))
+	await _ticks(roundi((FeelTuning.live().empty_throw_s + 0.2) * Engine.physics_ticks_per_second))
 	_t.check("expired harpoon buffer with no target preserves dry-fire feedback",
 		not _player.kit.hooked and _lines.has("dry_fire") and _fails.has(["harpoon", "no_aim"]),
 		"hooked %s, lines %s, fails %s" % [_player.kit.hooked, _lines, _fails])
