@@ -187,6 +187,24 @@ func _run() -> void:
 		"haul ram on a bystander %.2f (plain %.2f, charge held %s); on the bitten body %.2f (plain+stored %.2f)" \
 		% [bystander, plain_ram, held_after, bitten, plain_ram + stored_expect])
 
+	# Every machine beside the dunked one takes a share off the boost's wait, as the dunk itself does.
+	_fresh()
+	var peers := [_enemy(), _enemy(), _enemy(), _enemy()]
+	_combat._sync_enemy_hash()
+	var was: Vector3 = _player.state.velocity
+	_player.state.velocity = Vector3.FORWARD * 60.0
+	_player.state.boost_cooldown = 10.0
+	var own := float(Dunk.cash_in_pressure(int(_player.speed_tier()))["boost_refund_share"])
+	_combat._on_dunk_cashed_in(peers[0], peers[0].global_position, 40.0)
+	var wait: float = _player.state.boost_cooldown
+	var wait_expect: float = 10.0 * (1.0 - own) * (1.0 - float(Dunk.dunk_chain_bonus(3)["refund_share"]))
+	_check("11 three beside it shorten the boost's wait by their share", absf(wait - wait_expect) < 0.01,
+		"wait %.2f s of 10, expected %.2f" % [wait, wait_expect])
+	_player.state.velocity = was
+	_player.state.boost_cooldown = 0.0
+	for peer in peers:
+		peer.queue_free()
+
 	# One plating rule: the stored slam meets the body's plating like the reel it rides on.
 	_fresh()
 	var chip_plain := _hit("stomp", true, 200.0)
