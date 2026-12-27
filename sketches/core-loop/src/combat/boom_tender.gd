@@ -435,7 +435,8 @@ func _live_buoy(delta: float) -> bool:
 					FxLibrary.burst(world_root, "brass_spark", _buoy_pos, 14, Palette.BRASS)
 					FxLibrary.burst(world_root, "steam_puff", _buoy_pos, 6)
 				return true
-			if not _buoy_hit_player:
+			# Batting it back reaches wider than the mark; the blow does not.
+			if not _buoy_hit_player and lane != null and lane.contains(ball):
 				_buoy_hit_player = true
 				hit_player.emit(BUOY_DAMAGE, _heading * BUOY_SHOVE + Vector3.UP * 2.5)
 	return _t < BUOY_FLIGHT
