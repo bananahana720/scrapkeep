@@ -23,6 +23,8 @@ const BESIDE := 3.0
 const LINGERS := 1.2
 const GOES_OUT := -4.0
 const YARD := 45.0
+# A ball that only just crossed over the drum still counts for the side it came from.
+const CROSSED := 0.5
 # One try gets one word, and a blow that counted gets none.
 const REST := 2.5
 
@@ -35,13 +37,18 @@ var _slow := 0.0
 var _wide := 0.0
 var _behind := 0.0
 var _is_behind := false
+var _crossed := 0.0
 
 
 # `rel` is the ball from the foot of the water, `held` the level way the player asks for,
 # `wide` how far to either side the water takes a ball.
 func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Count, wide: float, riding: bool) -> void:
 	_rest = maxf(0.0, _rest - dt)
-	_is_behind = rel.z > Count.RUN and absf(rel.x) <= YARD
+	var behind := rel.z > Count.RUN and absf(rel.x) <= YARD
+	_crossed = _crossed + dt if behind != _is_behind else 0.0
+	if _crossed >= CROSSED:
+		_is_behind = behind
+		_crossed = 0.0
 	if riding:
 		# Being carried is a try of its own, whatever was said on the way to it.
 		if not _rode:

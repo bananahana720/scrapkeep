@@ -639,6 +639,9 @@ func setup(game_ref, menu_profile = null) -> void:
 	way_picture.learned.connect(func(picture: String):
 		if profile != null and profile.uses("way:" + picture) == 0:
 			profile.add_use("way:" + picture))
+	game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int):
+		if kind == "warden":
+			way_picture.fell())
 	miss_sign = MissSign.new()
 	add_child(miss_sign)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])

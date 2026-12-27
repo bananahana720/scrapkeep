@@ -208,16 +208,12 @@ func _newcomers() -> void:
 	_t.eq("two pieces and it is learned, once", known, ["dam"])
 	_t.near("the last third is new again: its own picture comes at once", _until(true, 0.05), WayPicture.NEW_LAST_S, 0.11)
 	_t.near("and stands for five seconds too", _until(false, 0.05), WayPicture.NEW_SHOWN_S, 0.11)
-	_warden.broken = 3
-	_step(0.05)
-	_t.eq("the last piece, and that is learned", known, ["dam", "dam_last"])
-	known.erase("dam_last")
-	_begin()
-	_warden.broken = 2
-	_step(0.05)
-	_warden.broken = 3
-	_sign.step(0.05, null, _cam, Rect2(), func() -> Array[Rect2]: return [])
-	_t.eq("also when the fight is over before it was counted", known.count("dam_last"), 1)
+	_t.eq("two pieces alone do not teach the last third", known, ["dam"])
+	# As in the game: he is freed with his last piece, and the fall itself is told.
+	_warden.free()
+	_sign.fell()
+	_t.eq("his fall does", known, ["dam", "dam_last"])
+	_warden = null
 	_begin()
 	_t.near("in the next fight it waits its fifteen seconds", _until(true, 0.05), WayPicture.FIRST_S, 0.11)
 	_sign.knows = Callable()

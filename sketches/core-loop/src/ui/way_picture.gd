@@ -51,6 +51,7 @@ var knows := Callable()
 var _new := false
 var _stands := SHOWN_S
 var _warden: Node3D
+var _head := ""
 var _pieces := 0
 var _wait := FIRST_S
 var _age := SHOWN_S
@@ -75,10 +76,8 @@ func rect() -> Rect2:
 # else stands on the screen, and is asked only while the picture is there or due.
 func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable) -> void:
 	if warden != _warden:
-		# The last piece ends the fight, and with it the Warden may be gone from here before it was counted.
-		if is_instance_valid(_warden) and _pieces == KNOWN_AT and LAST.has(_head()) and _warden.chunks_lost() >= ALL:
-			learned.emit(_picture())
 		_warden = warden
+		_head = String(warden.get_meta(META, "")) if warden != null else ""
 		_pieces = 0
 		_new = warden != null and knows.is_valid() and not knows.call(_picture())
 		_wait = NEW_FIRST_S if _new else FIRST_S
@@ -91,12 +90,12 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		_pieces = broken
 		_wait = AFTER_PIECE_S
 		_leave()
-		if _pieces == KNOWN_AT or _pieces == ALL and LAST.has(_head()):
+		if _pieces == KNOWN_AT:
 			learned.emit(before)
 		if _picture() != before:
 			_new = knows.is_valid() and not knows.call(_picture())
 			_wait = NEW_LAST_S if _new else AFTER_PIECE_S
-	if _pieces >= (ALL if LAST.has(_head()) else KNOWN_AT):
+	if _pieces >= (ALL if LAST.has(_head) else KNOWN_AT):
 		return
 	if shown():
 		_age += delta
@@ -123,12 +122,14 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 			return
 
 
-func _head() -> String:
-	return String(_warden.get_meta(META, ""))
+# The Warden of this fight has fallen. His last piece is never counted here: he is gone before the next picture.
+func fell() -> void:
+	if LAST.has(_head):
+		learned.emit(LAST[_head])
 
 
 func _picture() -> String:
-	return LAST[_head()] if _pieces == KNOWN_AT and LAST.has(_head()) else _head()
+	return LAST[_head] if _pieces == KNOWN_AT and LAST.has(_head) else _head
 
 
 # Whether the Warden can be struck now, by its own word. One that never says so has no moment to wait for.

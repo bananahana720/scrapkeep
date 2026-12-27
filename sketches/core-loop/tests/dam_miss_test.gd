@@ -47,6 +47,7 @@ func _run() -> void:
 		_sides()
 		await _misses()
 		await _silence()
+		await _learned()
 	game.free()
 	quit(t.verdict())
 
@@ -190,6 +191,35 @@ func _sides() -> void:
 		t.eq("%d Hz: 14 m from the middle with water to %d m" % [hz, int(wide)], miss.why, "off" if wide < 14.0 else "")
 
 
+# The real Warden falls and is freed: from then on this player knows the last third.
+func _learned() -> void:
+	await _fight(-3.0)
+	for i in 3:
+		await process_frame
+	var profile = game.hud.profile
+	var before: int = profile.uses("way:dam_last")
+	w.hp = 0.0
+	w.take_damage(0.0)
+	for i in 5:
+		await physics_frame
+		await process_frame
+	t.eq("%d Hz: his fall teaches the last third" % hz, [is_instance_valid(w), profile.uses("way:dam_last")], [false, maxi(before, 1)])
+
+
+# Over the drum from the yard with the water running, not carried: that ball did not wait on the wrong side.
+func _flies_over() -> void:
+	for from_yard: bool in [true, false]:
+		var miss := Miss.new()
+		var count := Count.new()
+		count.time = Count.COUNT + 0.5
+		var way := 1.0 if from_yard else -1.0
+		for i in hz:
+			var z := Count.RUN + (float(i) / hz - 0.9) * 25.0 * way
+			miss.watch(1.0 / hz, Vector3(0.0, 14.0, z), Vector3.BACK * 25.0 * way, Vector3.ZERO, count, 42.0, false)
+		miss.went_for_it(count)
+		t.eq("%d Hz: over the drum %s" % [hz, "from the yard" if from_yard else "from behind"], miss.why, "off" if from_yard else "side")
+
+
 func _silence() -> void:
 	var label := "%d Hz: " % hz
 	await _fight(Count.COUNT)
@@ -216,8 +246,11 @@ func _silence() -> void:
 	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
 	t.eq(label + "a ball that rolls through on the dry ramp unasked says nothing", (await _told(0.8)).words, [])
 	await _last_third()
-	_ball(Vector3(12.0, 0.0, -36.0), Vector3.FORWARD * 16.0, true)
-	t.eq(label + "who rolls out from behind the drum is left alone", (await _told(2.0)).words, [])
+	_ball(Vector3(12.0, 0.0, -14.0), Vector3.FORWARD * 9.0, true)
+	game.player.source.hold = {"move": Vector2.UP}
+	t.eq(label + "who rolls out from far behind the drum is left alone", (await _told(1.9)).words, [])
+	t.check(label + "and was still behind it all that time", game.player.shown_position().z > d.crest(w).z)
+	_flies_over()
 	await _last_third()
 	_ball(Vector3(12.0, 0.0, -110.0), Vector3.ZERO, true)
 	t.eq(label + "who waits out in the yard is left alone", (await _told(3.0)).words, [])
