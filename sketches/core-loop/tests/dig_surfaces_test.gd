@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=60 timeout=60s
 # A camp of the Dig stands in a park of world 1 too. Its finishes come without the script of the whole scenery,
 # which would be read in the middle of the ride there.
-# PLANT --plant-reads-scenery -> [without the scenery]
+# PLANT --plant-reads-scenery -> [the Dig's finishes come without the scenery]
 
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")

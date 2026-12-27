@@ -514,7 +514,7 @@ static func _dish_under_truss_mesh() -> ArrayMesh:
 	return _cached_mesh("gorge_dish_under_truss", func(st: SurfaceTool) -> void:
 		CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 3.0, DISH_RADIUS, 7.0, 12, 0.28, 0.14)
 		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, -3.7, 0.0), 3.6, 3.2, 1.4, 12, 0.18, 0.2)
-		bevel_ring(st, Vector3(0.0, 3.2, 0.0), DISH_RADIUS - 1.1, DISH_RADIUS + 0.55, 1.1, 12, 0.16, 0.18)
+		CraftPropMeshes.bevel_ring(st, Vector3(0.0, 3.2, 0.0), DISH_RADIUS - 1.1, DISH_RADIUS + 0.55, 1.1, 12, 0.16, 0.18)
 		for k in 6:
 			var a := TAU * float(k) / 6.0
 			var rib_pos := Vector3(cos(a) * (DISH_RADIUS * 0.48), -0.35, sin(a) * (DISH_RADIUS * 0.48))
@@ -615,7 +615,7 @@ static func _reactor_vent_housing_mesh() -> ArrayMesh:
 
 static func _reactor_vent_seam_mesh() -> ArrayMesh:
 	return _cached_mesh("gorge_reactor_vent_seam", func(st: SurfaceTool) -> void:
-		bevel_ring(st, Vector3.ZERO, 2.52, 2.96, 0.34, 12, 0.06, 0.35)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, 2.52, 2.96, 0.34, 12, 0.06, 0.35)
 	)
 
 

@@ -12,6 +12,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Capture := preload("res://tools/press_latency_capture.gd")
 
 # W45 P2 combat weight. Four feel facts, each with a planted control that must not land:
@@ -364,18 +365,18 @@ func _boost_run(cooldown_left: float, seconds: float, press := true) -> Array:
 
 func _boost_buffer() -> void:
 	var tuning := Tuning.new()
-	t.eq("D: the boost buffer matches the jump buffer", Tuning.BOOST_BUFFER, Tuning.JUMP_BUFFER)
+	t.eq("D: the boost buffer matches the jump buffer", FeelTuning.live().boost_buffer, FeelTuning.live().jump_buffer)
 	var now := _boost_run(0.0, 0.1)
-	t.check("D: a boost pressed off cooldown fires at once with the boost impulse", now[0] == 0.0 and is_equal_approx((now[1] as Vector3).length(), Tuning.BOOST_IMPULSE) and is_equal_approx(now[2], tuning.boost_cooldown()), str(now))
+	t.check("D: a boost pressed off cooldown fires at once with the boost impulse", now[0] == 0.0 and is_equal_approx((now[1] as Vector3).length(), FeelTuning.live().boost_impulse) and is_equal_approx(now[2], tuning.boost_cooldown()), str(now))
 	var early := _boost_run(0.08, 0.5)
 	t.check("D: a press 0.08 s early fires on the first tick the cooldown ends", early[0] >= 0.08 - 0.0001 and early[0] < 0.08 + step, "fired at %.4f s" % early[0])
-	t.check("D: the buffered boost has the same impulse and cooldown", is_equal_approx((early[1] as Vector3).length(), Tuning.BOOST_IMPULSE) and is_equal_approx(early[2], tuning.boost_cooldown()), str(early))
+	t.check("D: the buffered boost has the same impulse and cooldown", is_equal_approx((early[1] as Vector3).length(), FeelTuning.live().boost_impulse) and is_equal_approx(early[2], tuning.boost_cooldown()), str(early))
 	var late := _boost_run(0.25, 0.6)
 	t.eq("D control: a press 0.25 s early is spent and never fires", late[0], -1.0)
 	var none := _boost_run(0.08, 0.5, false)
 	t.eq("D control: no press, no boost when the cooldown ends", none[0], -1.0)
 	var state := BallState.new()
-	state.boost_buffer = Tuning.BOOST_BUFFER
+	state.boost_buffer = FeelTuning.live().boost_buffer
 	state.reset()
 	t.eq("D: a reset forgets a held press", state.boost_buffer, 0.0)
 

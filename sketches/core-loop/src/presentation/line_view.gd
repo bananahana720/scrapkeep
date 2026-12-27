@@ -8,6 +8,7 @@ const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BITE_SPARK_TIME := 0.24
 # A ray of the bite's star is this long before it is scaled, and at most this share of its distance to the lens: a bite
@@ -568,7 +569,7 @@ func empty_way() -> float:
 		return -1.0
 	age += Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 	var out := _sent_s if _sent_s > 0.0 else clampf(player.kit.empty_reach / CAST_SPEED, 0.06, CAST_MAX_TIME)
-	var back := Tuning.EMPTY_THROW_S - out
+	var back: float = FeelTuning.live().empty_throw_s - out
 	if _sent_s <= 0.0:
 		back = clampf(player.kit.empty_reach / EMPTY_HOME_SPEED, EMPTY_HOME_MIN_S, back)
 	if age < out:
@@ -646,7 +647,7 @@ func slack_way() -> float:
 func throw_to(at: Vector3, seconds: float) -> void:
 	if player.kit.empty_age >= 0.0:
 		_sent_at = at
-		_sent_s = clampf(seconds, 0.06, Tuning.EMPTY_THROW_S * 0.8)
+		_sent_s = clampf(seconds, 0.06, FeelTuning.live().empty_throw_s * 0.8)
 		_sent_new = true
 		return
 	var from: Vector3 = player.shown_position()
