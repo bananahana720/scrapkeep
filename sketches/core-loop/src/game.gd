@@ -2,6 +2,7 @@ extends Node3D
 
 const InPieces := preload("res://src/core/in_pieces.gd")
 const WorkerLine := preload("res://src/core/worker_line.gd")
+const NoProgress := preload("res://src/core/no_progress.gd")
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
@@ -259,6 +260,8 @@ var first_draws
 # While a saved run is taken up behind the cover.
 var _going_on := false
 var _worker_line := WorkerLine.new()
+# No cover waits for ever. When nothing has moved for its time, the way into the park goes on and builds the rest itself.
+var no_progress := NoProgress.new()
 var _looks: ParkLooks
 var _park_asked := false
 var _arrivals: RefCounted
@@ -2438,6 +2441,7 @@ func _take_off(index: int) -> void:
 	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
+	no_progress.start()
 	launch_take.play(func():
 		if morning_playing():
 			camp_morning.leave()
@@ -2508,6 +2512,7 @@ func continue_run(wind := Callable()) -> void:
 	if stage > 0 and not is_instance_valid(_park_ahead):
 		work_ahead(stage)
 	_ahead_since_ms = Time.get_ticks_msec()
+	no_progress.start()
 	launch_take.play(func(): pass, wind if wind.is_valid() else _leave_menu.bind(String(waiting["class_id"])), _dam_drawn, _step_continue.bind(stage))
 
 
@@ -2526,7 +2531,7 @@ func _step_continue(stage: int) -> bool:
 		launch_take.show_wait(WORDS, 1.0)
 		if InPieces.is_open():
 			# A piece that needs the driver would stand behind everything the last ones gave it to do.
-			if AppShell.headless() or _worker_line.answers():
+			if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done]):
 				InPieces.step(FRAME_USEC)
 			return false
 		if first_draws != null and not _first_start:
@@ -2535,7 +2540,7 @@ func _step_continue(stage: int) -> bool:
 			var enough := _looks.enough(first_draws, presentation.has_lit_room())
 			cover_park(false)
 			sync_holds()
-			if not enough:
+			if not enough and not no_progress.is_over([_looks.how_far()]):
 				return false
 		_end_going_on()
 		return true
@@ -2543,7 +2548,7 @@ func _step_continue(stage: int) -> bool:
 	if not _cover_shut:
 		return true
 	# Nobody builds a map that is no park, nor a third park beside two others. The entry builds those itself.
-	if stage > 0 and not world.park_stands(stage) and world.lead_behind_title(stage):
+	if stage > 0 and not world.park_stands(stage) and not no_progress.is_over(world.how_far(stage)) and world.lead_behind_title(stage):
 		launch_take.show_wait(WORDS, float(world.parts_standing(stage)) / (world.PARK_PARTS + 1.0))
 		_ahead_since_ms = Time.get_ticks_msec()
 		return false
@@ -2603,6 +2608,7 @@ func _launch_known(wind: Callable) -> void:
 	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
+	no_progress.start()
 	launch_take.play(func():
 		if flow.state_name() != "title":
 			return
@@ -2645,9 +2651,10 @@ func _first_ground_ready() -> bool:
 		launch_take.show_wait("Getting the yard ready.", 0.0)
 	if ground == null or not ground.can_process():
 		return true
-	if world.preparing_machines(1):
-		return false
-	return ctx.terrain.is_ready(1)
+	if ctx.terrain.is_ready(1) and not world.preparing_machines(1):
+		return true
+	# Behind the title nobody asks for the end of the wait, only behind the cover.
+	return launch_take.busy() and no_progress.is_over(world.how_far(1))
 
 
 func first_start() -> bool:

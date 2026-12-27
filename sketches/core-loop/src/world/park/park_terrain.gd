@@ -411,8 +411,13 @@ static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
 	return {"regions": built, "bite_masked": state.bite_masked}
 
 
+# The ground itself can be stood on and asked for its height. The rock on it may still be coming.
+func stands() -> bool:
+	return phase == Phase.READY
+
+
 func is_ready() -> bool:
-	return phase == Phase.READY and (_skin == null or _skin.is_ready())
+	return stands() and (_skin == null or _skin.is_ready())
 
 
 static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
