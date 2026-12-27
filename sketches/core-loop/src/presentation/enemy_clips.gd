@@ -35,7 +35,7 @@ const ROWS := {
 		"claws": ["ChaserBody/ChaserClaws"]}},
 	"lobber": {"stride": 1.6, "parts": {"body": ["LobberBody"], "barrel": ["LobberBody/Carriage/LobberBarrel"], "bulb": ["LobberBulb"]}},
 	"mag_trapper": {"stride": 1.8, "parts": {"cart": ["MagTrapperBody/Cart"], "stack": ["MagTrapperBody/MagStack"]}},
-	"plated_brute": {"stride": 1.5, "attack_plant": "body", "parts": {"body": ["BruteBody", "BrutePlates"]},
+	"plated_brute": {"stride": 1.5, "attack_plant": "body", "parts": {"body": ["BruteBody", "BrutePlates", "BruteEars"]},
 		"bones": {"feet": ["Skeleton3D", "BruteFeet", "prs"], "pad_l": ["Skeleton3D", "SlamPadLeft", "s"],
 			"pad_r": ["Skeleton3D", "SlamPadRight", "s"]}},
 	"winch_drone": {"stride": 2.4, "parts": {"body": ["WinchBody"], "drum": ["WinchBody/WinchDrum"], "rotor": ["WinchBody/WinchRotor"]}},

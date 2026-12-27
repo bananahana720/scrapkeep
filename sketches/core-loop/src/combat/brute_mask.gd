@@ -212,7 +212,7 @@ func _snout() -> void:
 
 
 # The ears of the machine inside, a size smaller than those of its armour: they stay when the armour goes, so that it
-# is seen to be the same boar. They cover nothing of the pot. After build(), which binds their joint last.
+# is seen to be the same boar. They leave the pot's front free. After build(), which binds their joint last.
 func bare_ears(skin: Skin) -> ArrayMesh:
 	_bind(skin.get_bind_count() - 1)
 	for side in [-1.0, 1.0]:

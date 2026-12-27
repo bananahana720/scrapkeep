@@ -1,7 +1,9 @@
 extends SceneTree
+# PLANT --plant-loose-ears -> [the ears go with the pot]: they stand outside the joint the clips move
 # PLANT --plant-no-ears -> [the machine without armour keeps two blue ears]: the ears never come out
 
 const Game := preload("res://src/game.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -144,6 +146,7 @@ func _run() -> void:
 	_check_shape(brute)
 	_check_paint(brute)
 	_check_strip(brute)
+	await _check_moves()
 	print("enemy_plated_brute_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
 
@@ -250,6 +253,31 @@ func _check_strip(brute: Node3D) -> void:
 	_check(is_equal_approx(brute.take_damage(10.0), 0.0), "the popped plate still takes the first hit whole")
 	brute.reset_for_pool()
 	_check(plates.visible and not ears.visible, "used again, it wears its armour and the small ears are gone")
+
+
+# Headless the clips lie still unless asked for. In play they carry the pot, and with it all that stands on it.
+func _check_moves() -> void:
+	EnemyClips.headless = true
+	var at: Vector3 = game.ctx.terrain.drop_point(-100.0, -90.0, 1.6)
+	var brute: Node3D = game.ctx.spawner.spawn_enemy("plated_brute", at)
+	for i in 10:
+		await physics_frame
+	brute.strip_plate()
+	var pot := brute.find_child("BruteBody", true, false) as MeshInstance3D
+	var ears := brute.find_child("BruteEars", true, false) as MeshInstance3D
+	if "--plant-loose-ears" in OS.get_cmdline_user_args():
+		ears.reparent(pot.get_parent().get_parent())
+	var rest := brute.global_transform.affine_inverse() * pot.global_transform
+	var stirred := 0.0
+	var apart := 0.0
+	for i in 240:
+		await physics_frame
+		for point: Vector3 in [Vector3(0.98, 1.3, 0.1), Vector3(-0.98, 1.3, 0.1)]:
+			stirred = maxf(stirred, (brute.global_transform.affine_inverse() * pot.global_transform * point).distance_to(rest * point))
+			apart = maxf(apart, (pot.global_transform * point).distance_to(ears.global_transform * point))
+	EnemyClips.headless = false
+	_check(stirred > 0.01, "the clips move the pot (%.2f m)" % stirred)
+	_check(apart < 0.001, "the ears go with the pot (%.3f m apart)" % apart)
 
 
 # What stays blue on the bare machine says that it is the same boar. It stands above the pot like ears, covers next to
