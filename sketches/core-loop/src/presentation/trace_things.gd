@@ -39,6 +39,8 @@ func stand(things: Array) -> void:
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = MultiMesh.new()
 	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	# Without a mesh, even an empty one, the renderer reports an error in every picture in which a thing moves.
+	batch.multimesh.mesh = ArrayMesh.new()
 	batch.multimesh.instance_count = things.size()
 	var places := []
 	for thing: Node3D in _things:
@@ -47,6 +49,11 @@ func stand(things: Array) -> void:
 	batch.set_meta("dress_members", places)
 	_kicks.index(places, func(_place: Dictionary) -> bool: return true, [batch])
 	batch.free()
+
+
+# The unseen batch that holds the places.
+func places() -> MultiMesh:
+	return _kicks.copies_of(0)[0][0]
 
 
 func roll(delta: float, ball_at: Vector3, velocity: Vector3, ground: Callable) -> void:
