@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -111,9 +112,11 @@ func _run() -> void:
 	await _check_belt_and_hud()
 	await _check_cap_charge()
 	await _check_nitro_siphon()
+	await _check_siphon_ends_attacks()
 	await _check_anchor_flare()
 	await _check_overclock_card()
 	await _check_foreman_memo()
+	await _check_memo_ends_attacks()
 	await _check_moss_patch()
 	await _check_drop_sources_and_shop()
 	await _check_catalyst_cartridge_hook()
@@ -318,6 +321,100 @@ func _check_overclock_card() -> void:
 	_t.check("overclock_card gives 8 s zero Movement/Special CD + auto Skilled weapon cadence",
 		_combat.overclock_card_left() > 7.0 and cd_zero and _combat.overclock_skilled_shots > skilled_before,
 		"left=%.2f cd_zero=%s shots=%d->%d" % [_combat.overclock_card_left(), cd_zero, skilled_before, _combat.overclock_skilled_shots])
+
+
+# The siphon tears a crew's work down, so the attack that was coming with it ends too.
+func _check_siphon_ends_attacks() -> void:
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
+	for kind in ["boom_tender", "jolt_layer", "netcaster"]:
+		_combat.consumables.clear()
+		_game.ctx.run.clear_consumables()
+		_player.reset_to(ball_at)
+		await _sim(2)
+		var crew = _combat.spawn_enemy(kind, _player.ball_position() + Vector3(7.0, 0.0, 0.0))
+		for _i in 240:
+			_player.reset_to(ball_at)
+			crew.prime_attack()
+			await physics_frame
+			if not is_instance_valid(crew) or crew.phase == crew.Phase.WARN:
+				break
+		_t.check("%s winds up before the siphon" % kind, is_instance_valid(crew) and crew.phase == crew.Phase.WARN and crew.is_telegraphing(),
+			"phase=%s" % crew.phase)
+		_game.ctx.run.add_consumable(Consumables.NITRO_SIPHON)
+		_combat.use_consumable()
+		_t.check("nitro_siphon ends the attack of a %s" % kind,
+			crew.phase == crew.Phase.ROAM and not crew.is_telegraphing(), "phase=%s" % crew.phase)
+		crew.queue_free()
+		await _sim(2)
+	_combat.consumables.clear()
+
+
+# A machine frozen in mid-attack would leave its red mark lying and strike when it wakes.
+func _check_memo_ends_attacks() -> void:
+	_combat.consumables.clear()
+	_game.ctx.run.clear_consumables()
+	var chaser = _combat.spawn_enemy("chaser", _player.ball_position() + Vector3(6.0, 0.0, 4.0))
+	await _sim(2)
+	chaser.begin_lunge(_player.ball_position() - chaser.global_position)
+	_t.check("chaser winds up before the memo", chaser.state == chaser.State.WINDUP and chaser.is_telegraphing())
+	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
+	_combat.use_consumable()
+	_t.check("foreman_memo ends the lunge of the chaser it freezes",
+		chaser.state == chaser.State.RECOVER and not chaser.is_telegraphing()
+		and chaser.process_mode == Node.PROCESS_MODE_DISABLED)
+	_combat.consumables.clear()
+	chaser.queue_free()
+	await _sim(2)
+	await _check_memo_ends_elite_attack()
+	await _check_memo_keeps_burrower_up()
+
+
+# An elite's own attack is a second one beside the machine's.
+func _check_memo_ends_elite_attack() -> void:
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_player.reset_to(ball_at)
+	await _sim(2)
+	var elite = _combat.spawn_enemy("chaser", _player.ball_position() + Vector3(6.0, 0.0, 0.0))
+	elite.apply_elite_cue(EliteAffixes.IDS[0])
+	for _i in 240:
+		_player.reset_to(ball_at)
+		await physics_frame
+		if elite.elite_warning():
+			break
+	_t.check("an elite's own attack is on its way before the memo", elite.elite_warning())
+	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
+	_combat.use_consumable()
+	_t.check("foreman_memo ends an elite's own attack", not elite.elite_warning())
+	_combat.consumables.clear()
+	elite.queue_free()
+	await _sim(2)
+
+
+func _check_memo_keeps_burrower_up() -> void:
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_player.reset_to(ball_at)
+	await _sim(2)
+	var digger = _combat.spawn_enemy("burrower", _player.ball_position() + Vector3(7.0, 0.0, 0.0))
+	for _i in 8 * Engine.physics_ticks_per_second:
+		_player.reset_to(ball_at)
+		# It goes only for a ball on the floor.
+		_player.state.grounded = true
+		_player.state.contact_normal = Vector3.UP
+		if digger.phase == digger.Phase.ROAM:
+			digger.prime_attack()
+		await physics_frame
+		if not digger.hidden and digger.collision_layer != 0:
+			break
+	_t.check("the burrower is up before the memo", not digger.hidden and digger.phase == digger.Phase.LIVE)
+	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
+	_combat.use_consumable()
+	await _sim(20)
+	_t.check("a burrower frozen while it is up stays in sight",
+		not digger.hidden and digger.collision_layer != 0 and not digger.is_telegraphing())
+	_combat.consumables.clear()
+	_t.check("and goes under again when the memo ends", digger.hidden and digger.collision_layer == 0)
+	digger.queue_free()
+	await _sim(2)
 
 
 func _check_foreman_memo() -> void:
