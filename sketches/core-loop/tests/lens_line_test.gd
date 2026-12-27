@@ -2,12 +2,12 @@ extends SceneTree
 # smoke: solo timeout=180s fixed-fps=60
 # A machine that is gone right before the lens leaves one line round all of it, red while it is about to strike, and none
 # round its parts. Drawn, it is measured: nothing of the line lies inside the machine. It needs no park.
-# PLANT --plant-every-part -> [the line goes round the machine, not round its parts] (drawn only: nothing marks where it stands)
-# PLANT --plant-one-mark -> [a quiet machine before it hides nothing of its red line] (drawn only: all lines keep out of every machine)
-# PLANT --plant-line-stays -> [whole again, it has no line]
-# PLANT --plant-loops -> [no line across the picture]: a line is drawn however near the machine is
-# PLANT --plant-beside -> [cut in half by the side of the picture it has no line]: a line is drawn however little of it is in the picture
-# PLANT --plant-blink -> [the line does not blink]: it goes and comes back at the same share of the machine in the picture
+# Two faults to plant by hand in a drawn run, a headless one can't show them: --plant-every-part turns "the line goes round
+# the machine, not round its parts" red, --plant-one-mark "a quiet machine before it hides nothing of its red line".
+# PLANT --plant-line-stays -> [plated_brute: whole again, it has no line]
+# PLANT --plant-loops -> [plated_brute: no line across the picture when the machine is bigger than it]: a line is drawn however near the machine is
+# PLANT --plant-beside -> [plated_brute: cut in half by the side of the picture it has no line]: a line is drawn however little of it is in the picture
+# PLANT --plant-blink -> [plated_brute: half out of the picture and swaying, the line does not blink, there before]: it goes and comes back at the same share of the machine in the picture
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
