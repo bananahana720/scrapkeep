@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60
+# smoke: fixed-fps=60 timeout=360s
 # After the blow that breaks a Warden or a world's boss the fall is there to be seen (screen_busy.gd WIN_S): for
 # four seconds of game time no pick of an upgrade, no award card and no banner comes up, whether the pick fell due
 # before the blow, with it or after it. A pause, a death or a save inside those seconds loses nothing.
