@@ -380,6 +380,21 @@ test("the stop hook finds the other checkouts this session wrote into", () => {
   assert.deepEqual(there("cd ../two && sed -i s/a/b/ game.gd"), ["/w/two"]);
   assert.deepEqual(there("git -C ../two commit -am x"), ["/w/two"]);
   assert.deepEqual(there("cd ~/two && git commit -am x"), [path.join(os.homedir(), "two")]);
+  for (const reads of [
+    "du -sh /w/two 2>/dev/null",
+    "head -3 /w/two/game.gd 2>&1 | grep x &> /dev/null",
+    "git -C /w/two status --short 2>/dev/null; git -C ../two log -1",
+  ])
+    assert.deepEqual(there(reads), [], reads);
+  for (const writes of [
+    "echo x > /w/two/game.gd 2>/dev/null",
+    "echo x >/dev/null; echo y >> /w/two/game.gd",
+    "echo x >&2 > /w/two/game.gd",
+    "echo x > /dev/null.d/../../w/two/a; cp a /w/two/game.gd 2>/dev/null",
+    "git -C /w/two status && git -C /w/two commit -am x",
+    "git -C /w/two show-ref; git -C /w/two apply a.diff",
+  ])
+    assert.deepEqual(there(writes), ["/w/two"], writes);
 });
 
 test("a push without a pass: named on our machines, refused from the cloud and to the trunk", () => {

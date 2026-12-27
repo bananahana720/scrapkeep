@@ -20,6 +20,12 @@ const WRITES = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const SHELL_WRITES =
   /\bgit\b[^\n;|&]*\s(?:commit|merge|cherry-pick|am|apply|revert|restore|checkout|reset|pull)\b|\bsed\s[^\n|;&]*-i|\btee\b|>|\bpython3?\b|\bnode\s+-e|\bperl\b|\bcp\b|\bmv\b/;
 
+// quirk: an output thrown away, or sent where the other one goes, writes no file.
+const THROWN = /(?:&|\d)?>{1,2}\s*(?:\/dev\/(?:null|stderr|stdout)(?![\w/.-])|&\d(?!\d))/g;
+// quirk: a git command that only reads goes into the checkout for itself alone.
+const LOOKS =
+  /\bgit\s+-C\s+(["']?)[^\s"';|&()]+\1\s+(?:status|log|show|rev-parse|ls-files|ls-tree|cat-file|merge-base|rev-list)(?![\w-])/g;
+
 // quirk: whoever goes into a checkout may write there with the next command, by a path that does not name it.
 const ENTERS = /(?:\bcd|\s-C)\s+(["']?)([^\s"';|&()]+)\1/g;
 // quirk: our own jobs report when they end, and then the turn goes on. A server left running reports nothing.
@@ -51,8 +57,8 @@ export function writtenRoots(text, roots) {
   for (const { name, input, cwd } of toolCalls(text)) {
     if (WRITES.has(name)) written.add(rootOf(String(input.file_path ?? input.notebook_path ?? "")));
     if (name !== "Bash") continue;
-    const command = String(input.command ?? "");
-    for (const [, , place] of command.matchAll(ENTERS)) {
+    const command = String(input.command ?? "").replace(THROWN, " ");
+    for (const [, , place] of command.replace(LOOKS, " ").matchAll(ENTERS)) {
       const named = place.replace(/^~(?=\/|$)/, os.homedir());
       if (cwd || path.isAbsolute(named)) written.add(rootOf(path.resolve(cwd ?? "/", named)));
     }
