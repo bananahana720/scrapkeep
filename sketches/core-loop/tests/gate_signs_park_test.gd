@@ -77,7 +77,7 @@ func _way_in(game, gates, line: Vector3, facing: Vector3, what: String) -> void:
 		game.camera.snap(facing)
 		for i in 3:
 			await process_frame
-		var signs: Array = gates.signs()
+		var signs: Array = gates.signs_now()
 		if m <= READ_M and not signs.all(func(s: Dictionary) -> bool: return s["shown"] and s["detail"]):
 			unread.append(m)
 		var ball := ScreenRegions.ball_box(root.get_camera_3d(), game.player.shown_position())

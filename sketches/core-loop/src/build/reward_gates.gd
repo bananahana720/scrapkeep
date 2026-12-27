@@ -1337,7 +1337,7 @@ static func taken_look(part_id: String) -> Dictionary:
 
 
 # What each gate's sign shows now: its name, its part's effect, and whether it hangs lower than its neighbours.
-func signs() -> Array:
+func signs_now() -> Array:
 	return range(_gates.size()).map(func(i: int) -> Dictionary: return {"shown": _shown.get(i, false), "detail": _detail.get(i, false), "lowered": _lowered.has(i)})
 
 

@@ -244,7 +244,7 @@ func _signs(columns: Array, dw: float, sale := false) -> Array:
 func _two_heights_part() -> void:
 	var space := Rect2(24.0, 126.0, 1552.0, 650.0)
 	var near := [544.0, 800.0, 1056.0]
-	var down := func(signs: Array, was: Array, ball := Rect2()) -> Array: return RewardGates.lowered(signs, space, ball, was)
+	var down := func(shown: Array, was: Array, ball := Rect2()) -> Array: return RewardGates.lowered(shown, space, ball, was)
 	_t.eq("H. effects that fit side by side: one row", down.call(_signs(near, 200.0), []), [])
 	_t.eq("H. effects that do not fit side by side: the middle one hangs lower", down.call(_signs(near, 340.0), []), [1])
 	_t.eq("H. too wide at two heights as well: one row", down.call(_signs(near, 1600.0), []), [])
@@ -346,7 +346,7 @@ func _gates_part() -> void:
 		var gate: Node3D = row[i]
 		var prompt := _name_of(gate)
 		var col := _cam.unproject_position(gate.global_position + Vector3.UP * RewardGates.HEIGHT)
-		var top := band_end + (tall if gates.signs()[i]["lowered"] else 0.0)
+		var top := band_end + (tall if gates.signs_now()[i]["lowered"] else 0.0)
 		top_ok = top_ok and prompt.visible and prompt.position.y >= band_end - 0.01 and absf(prompt.position.y - top) < 0.6 and absf(Rect2(prompt.position, prompt.size).get_center().x - col.x) < 0.6 and col.y < band_end
 		notes.append("col %.0f,%.0f name top %.0f" % [col.x, col.y, prompt.position.y])
 	_t.check("A. a crossbar point in the top HUD band: the name's top is at the band's lower edge, a lowered one's a sign further down, and its centre x is its gate's column", top_ok, "%s, band ends %.0f" % [notes, band_end])
@@ -355,7 +355,7 @@ func _gates_part() -> void:
 	var back_ok := true
 	for i in row.size():
 		var col := _cam.unproject_position((row[i] as Node3D).global_position + Vector3.UP * RewardGates.HEIGHT)
-		back_ok = back_ok and absf(_name_of(row[i]).position.y - (col.y + RewardGates.NAME_DROP + (tall if gates.signs()[i]["lowered"] else 0.0))) < 0.6 and col.y > band_end
+		back_ok = back_ok and absf(_name_of(row[i]).position.y - (col.y + RewardGates.NAME_DROP + (tall if gates.signs_now()[i]["lowered"] else 0.0))) < 0.6 and col.y > band_end
 	_t.check("A. and returns to the crossbar point once that is below the band", back_ok)
 
 	# E. keep_clear_rects.
