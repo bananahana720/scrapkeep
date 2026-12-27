@@ -45,6 +45,7 @@ func _run() -> void:
 	MotionPrefs.reduced_motion = false
 	FlashGuard.on = false
 	_check_loadout()
+	_check_shared_shaders()
 	_check_casts()
 	for hz in [60, 90, 120]:
 		_check_relay(hz)
@@ -55,6 +56,58 @@ func _run() -> void:
 	MotionPrefs.reduced_motion = motion_before
 	FlashGuard.on = flash_before
 	quit(checks.verdict())
+
+
+func _check_shared_shaders() -> void:
+	var events := GameEvents.new()
+	var warm_vane := Vanes.warm_view()
+	var warm_vane_mat := warm_vane.material_override as ShaderMaterial
+	var rig_a := Vanes.new()
+	var rig_b := Vanes.new()
+	root.add_child(rig_a)
+	root.add_child(rig_b)
+	rig_a.setup({"events": events})
+	rig_b.setup({"events": events})
+	rig_a.set_process(false)
+	rig_b.set_process(false)
+	var live_vane_a_mat := (rig_a.get_node("Vane0") as MeshInstance3D).material_override as ShaderMaterial
+	var live_vane_b_mat := (rig_b.get_node("Vane0") as MeshInstance3D).material_override as ShaderMaterial
+	var live_vane_a_shader: Shader = Shader.new() if plant else (live_vane_a_mat.shader if live_vane_a_mat != null else null)
+	checks.check(
+		"active fx warm_view and live vanes share one shader resource and RID",
+		warm_vane_mat != null and warm_vane_mat.shader != null
+			and live_vane_a_mat != null and live_vane_b_mat != null
+			and live_vane_a_shader == warm_vane_mat.shader
+			and live_vane_a_shader.get_rid() == warm_vane_mat.shader.get_rid()
+			and live_vane_b_mat.shader == warm_vane_mat.shader
+			and live_vane_b_mat.shader.get_rid() == warm_vane_mat.shader.get_rid()
+			and warm_vane_mat != live_vane_a_mat and live_vane_a_mat != live_vane_b_mat
+	)
+	rig_a.free()
+	rig_b.free()
+	warm_vane.free()
+	events.free()
+
+	var warm_relay := Relay.warm_view()
+	var warm_relay_mat := warm_relay.material_override as ShaderMaterial
+	var relay_a := Relay.new()
+	var relay_b := Relay.new()
+	var live_relay_a_mat := relay_a.material_override as ShaderMaterial
+	var live_relay_b_mat := relay_b.material_override as ShaderMaterial
+	var live_relay_a_shader: Shader = Shader.new() if plant else (live_relay_a_mat.shader if live_relay_a_mat != null else null)
+	checks.check(
+		"active fx relay warm_view and live relays share one shader resource and RID",
+		warm_relay_mat != null and warm_relay_mat.shader != null
+			and live_relay_a_mat != null and live_relay_b_mat != null
+			and live_relay_a_shader == warm_relay_mat.shader
+			and live_relay_a_shader.get_rid() == warm_relay_mat.shader.get_rid()
+			and live_relay_b_mat.shader == warm_relay_mat.shader
+			and live_relay_b_mat.shader.get_rid() == warm_relay_mat.shader.get_rid()
+			and warm_relay_mat != live_relay_a_mat and live_relay_a_mat != live_relay_b_mat
+	)
+	relay_a.free()
+	relay_b.free()
+	warm_relay.free()
 
 
 func _check_loadout() -> void:
