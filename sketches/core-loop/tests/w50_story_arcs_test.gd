@@ -222,6 +222,10 @@ func _test_punch_mask_and_zero_spoiler() -> void:
 	_t.eq("P4 record_overtime rung 3", PilotStory.record_overtime("pylon_engineer", 3, profile), true)
 	_t.eq("P4 record_overtime lower rung ignored", PilotStory.record_overtime("pylon_engineer", 2, profile), false)
 	_t.eq("P4 overtime stays 3", PilotStory.overtime_rung("pylon_engineer", profile), 3)
+	for pilot in PilotStory.PILOT_CAST:
+		PilotStory.record_overtime(pilot, 4, profile)
+	for cast in PilotStory.CAST_ORDER.filter(func(id): return id != "moss"):
+		_t.eq("P4 a hard win reaches the card of " + cast, PilotStory.overtime_rung(cast, profile), 4)
 
 	# Patch card unlocks when Ch. 1 punches.
 	codex.mark("patch.rogue.w1")
