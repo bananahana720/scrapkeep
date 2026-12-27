@@ -393,6 +393,14 @@ test("the stop hook finds the other checkouts this session wrote into", () => {
     "echo x > /dev/null.d/../../w/two/a; cp a /w/two/game.gd 2>/dev/null",
     "git -C /w/two status && git -C /w/two commit -am x",
     "git -C /w/two show-ref; git -C /w/two apply a.diff",
+    "rm /w/two/game.gd 2>/dev/null",
+    "rsync -a /w/one/a/ /w/two/a/ 2>&1 | tail -3",
+    "npm --prefix /w/two run park:bake 2>&1 | tail",
+    "git -C /w/two status --short; rm /w/two/game.gd",
+    "git -C /w/two show HEAD:a | patch -d /w/two -p1",
+    "git -C /w/two log -1 --output=/w/two/a.gd",
+    "ls $(rm /w/two/game.gd) 2>/dev/null",
+    "cd /w/two && git status",
   ])
     assert.deepEqual(there(writes), ["/w/two"], writes);
 });
