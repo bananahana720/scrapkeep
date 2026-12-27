@@ -3210,10 +3210,14 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_afar = false
 	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
+	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.
+	if _afar:
+		_afar = false
+		soa_dirty = true
+		_sync_step_rate()
 
 
 # The crowd's roster says how far off it is. One that hangs, works in a scene, guards a part or is a boss takes every step.

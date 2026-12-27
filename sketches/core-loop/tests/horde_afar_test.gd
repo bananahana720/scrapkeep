@@ -114,6 +114,17 @@ func _case(few: bool) -> void:
 	for tick in 20:
 		await physics_frame
 	_t.check("%s: between the two distances it stays as it was" % name, leader.is_afar())
+	# Between the two distances nobody sends it off again, so it has to go on by itself. Soon it stops to strike.
+	_place(walkers[0], here + Vector3.FORWARD * (HordeSoA.AFAR_M - 2.0))
+	for tick in 60:
+		await physics_frame
+	var stood: Vector3 = walkers[0].global_position
+	var slept: bool = walkers[0].is_afar()
+	walkers[0].apply_elite_cue(EliteAffixes.for_world(1, 1))
+	for tick in 60:
+		await physics_frame
+	var walked := stood.distance_to(walkers[0].global_position)
+	_t.check("%s: one that gets another badge far off walks on" % name, slept and walked > 0.3, "%.2f m" % walked)
 	_place(leader, here + Vector3.FORWARD * (HordeSoA.AFAR_BACK_M - 15.0))
 	for tick in 20:
 		await physics_frame
