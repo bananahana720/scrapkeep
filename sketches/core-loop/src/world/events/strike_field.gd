@@ -18,6 +18,8 @@ const ARC_S := 0.36
 const HUM_UNIT_M := 30.0
 const HUM_FAR_M := 170.0
 const HUM_PITCH := 0.5
+# The sound swells over its two seconds. A warning of one second starts where it can be heard already.
+const SWELLED_S := 0.6
 const LOST_DB := 10.0
 
 const HINGE := 0.95
@@ -467,7 +469,12 @@ func strikes_now() -> bool:
 
 
 func _warns_thrower() -> bool:
-	return is_physics_processing() and relay == null and _machines != null and _machines.storm_warns()
+	return thrower_warning() >= 0.0
+
+
+# How much of the warning is still to run for a ball that waits in a thrower, from 1 to 0. Below 0 there is none.
+func thrower_warning() -> float:
+	return _machines.storm_warning() if is_physics_processing() and relay == null and _machines != null else -1.0
 
 
 func _sound(ball: Vector3) -> void:
@@ -488,7 +495,8 @@ func _sound(ball: Vector3) -> void:
 		return
 	var burn := 1.0 - carry.seconds_left() / Strike.FUSE_S
 	_voice.global_position = ball if holding else strikes + Vector3.UP * 3.0
-	_voice.pitch_scale = lerpf(0.75, 1.85, burn) if holding else (0.7 if strikes_now() else 0.48)
+	var nears := thrower_warning()
+	_voice.pitch_scale = lerpf(0.75, 1.85, burn) if holding else (lerpf(1.3, 0.6, nears) if nears >= 0.0 else (0.7 if strikes_now() else 0.48))
 	_voice.volume_db = lerpf(-12, -5, burn) if holding else -3.0
 	if not _voice.playing:
-		_voice.play()
+		_voice.play(SWELLED_S if nears >= 0.0 else 0.0)

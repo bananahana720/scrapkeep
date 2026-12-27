@@ -842,9 +842,11 @@ func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
 		_strike.rescue("")
 
 
-# True while the storm is about to light the thrower the ball rests in.
-func storm_warns() -> bool:
-	return _rested > WAITS_S - Strike.HUM_S + Strike.CLOCK_EPS
+# While the storm is about to light the thrower the ball rests in: the share of the warning still to run, from 1 to 0.
+# Below 0 it warns of nothing.
+func storm_warning() -> float:
+	var warned := _rested - (WAITS_S - Strike.HUM_S)
+	return clampf(1.0 - warned / Strike.HUM_S, 0.0, 1.0) if warned > Strike.CLOCK_EPS else -1.0
 
 
 func _has_rested() -> bool:

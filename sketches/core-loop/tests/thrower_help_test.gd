@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 6
@@ -60,6 +61,7 @@ func _run() -> void:
 		await _turns(hz, TURNS_MPS[0], true)
 		await _rolls_off(hz)
 		await _storm_ends(hz)
+		await _is_round_the_ball(hz)
 	Engine.physics_ticks_per_second = normal
 	_game.free()
 	quit(_t.verdict())
@@ -97,13 +99,19 @@ func _waits(hz: int, place: String) -> void:
 	var at: Vector3 = here.mouth + here.aim.cross(Vector3.UP) * PLACES[place]
 	var ticks := 0
 	var warned := 0
+	var tightens := true
+	var left := 1.0
 	while _thrown.is_empty() and ticks < (Contraptions.WAITS_S + SPARE_S) * hz:
 		await _put(at)
 		ticks += 1
 		warned += int(_warned())
+		if _warned():
+			tightens = tightens and _field.thrower_warning() < left
+			left = _field.thrower_warning()
 	_t.eq("%s: a ball that waits is thrown from where it waits" % label, _thrown, [HERE] as Array[String])
 	_t.check("%s: and not before it has waited" % label, ticks >= Contraptions.WAITS_S * hz, "%.2f s" % (float(ticks) / hz))
 	_t.check("%s: the mark of the storm warns it for a second" % label, absf(float(warned) / hz - Strike.HUM_S) < 0.05, "%.2f s" % (float(warned) / hz))
+	_t.check("%s: and draws tight until then" % label, tightens and left < 0.05, "%.2f left" % left)
 
 
 func _rolls_through(hz: int) -> void:
@@ -138,8 +146,26 @@ func _rolls_off(hz: int) -> void:
 	_t.check("%d Hz, rolls off: it was warned" % hz, _warned())
 	for i in hz:
 		await _put(here.mouth + here.aim * 6.0 * i / hz, here.aim * 6.0)
-	_t.check("%d Hz, rolls off: the warning ends" % hz, not _warned())
+	_t.check("%d Hz, rolls off: the warning ends" % hz, not _warned() and _field.thrower_warning() < 0.0)
 	_left_alone("%d Hz, rolls off" % hz, NEXT)
+
+
+# The ring that warns lies round the ball itself, the plate with the bolt below it: both in the picture, wherever the
+# ball is in it, and neither on the ball.
+func _is_round_the_ball(hz: int) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	var ring := StrikeRing.new()
+	root.add_child(ring)
+	for i in int((Contraptions.WAITS_S - Strike.HUM_S * 0.5) * hz):
+		await _put(here.mouth)
+	var ball: Vector3 = _game.player.shown_position()
+	var cam: Camera3D = _game.camera.cam
+	ring.track(cam, ball, _field)
+	var on_screen := cam.unproject_position(ball)
+	_t.check("%d Hz: the warning lies round the ball" % hz, ring.visible and ring.position.distance_to(on_screen) < 1.0, "%s, ball at %s" % [ring.position, on_screen])
+	var plate := ring.plate_at()
+	_t.check("%d Hz: its bolt lies below the ball, not on it" % hz, plate.y - StrikeRing.PLATE_PX > ring.ball_px() and is_zero_approx(plate.x), "%s" % plate)
+	ring.free()
 
 
 func _storm_ends(hz: int) -> void:
