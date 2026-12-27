@@ -14,7 +14,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const CampHub := preload("res://src/world/camp_hub.gd")
 
 const SEED := 280928
-const DEFAULT_REF_DIR := "/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references"
 const SETTLE_FRAMES := 45
 const DRAW_FRAMES := 16
 const READY_MAX_FRAMES := 480
@@ -23,7 +22,7 @@ const MIN_COLOURS := 12
 var _out := ""
 var _slice := "all_worlds"
 var _dry_baseline := false
-var _ref_dir := DEFAULT_REF_DIR
+var _ref_dir := ""
 var _before_dir := ""
 var _glb := ""
 var _model_name := ""
@@ -73,6 +72,9 @@ func _initialize() -> void:
 		elif arg.begins_with("--class="):
 			_class_index = int(arg.trim_prefix("--class="))
 
+	if _ref_dir.is_empty():
+		var env_ref := OS.get_environment("SCRAPKEEP_NB3_REF_DIR")
+		_ref_dir = env_ref if not env_ref.is_empty() else _sketch_root().get_base_dir().get_base_dir().path_join("artifacts/local/nb3_references")
 	if _out.is_empty():
 		_out = _ref_dir.path_join("before/worlds" if _dry_baseline else "verify/" + _slice)
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -172,7 +174,9 @@ func _run_glb_turnaround() -> int:
 	var before_path := _before_dir.path_join("models_4angle/%s_before_2x2.png" % name) if not _before_dir.is_empty() else _ref_dir.path_join("before/models_4angle/%s_before_2x2.png" % name)
 	if FileAccess.file_exists(ref_path) or FileAccess.file_exists(before_path):
 		var cmp_path := _out.path_join("sheet_%s.png" % name)
-		_compose_compare(before_path if FileAccess.file_exists(before_path) else "", ref_path if FileAccess.file_exists(ref_path) else "", grid_path, name + " 4-angle turnaround", cmp_path, 768, 576)
+		var ccode := _compose_compare(before_path if FileAccess.file_exists(before_path) else "", ref_path if FileAccess.file_exists(ref_path) else "", grid_path, name + " 4-angle turnaround", cmp_path, 768, 576)
+		if ccode != 0:
+			return ccode
 	return 0
 
 
@@ -210,7 +214,7 @@ func _delegate_anim_capture() -> int:
 	return code
 
 
-func _compose_compare(before: String, ref: String, after: String, title: String, out_path: String, tile_w := 960, tile_h := 540) -> void:
+func _compose_compare(before: String, ref: String, after: String, title: String, out_path: String, tile_w := 960, tile_h := 540) -> int:
 	var args := PackedStringArray([
 		_compose_script(), "compare",
 		"--title", title,
@@ -232,7 +236,10 @@ func _compose_compare(before: String, ref: String, after: String, title: String,
 	if code == 0:
 		print("nb3_verify_sheet: sheet -> ", out_path)
 	else:
-		printerr("nb3_verify_sheet: sheet compose failed (%d): %s" % [code, "\n".join(lines)])
+		var msg := "sheet compose failed for %s (%d): %s" % [title, code, "\n".join(lines)]
+		printerr("nb3_verify_sheet: ", msg)
+		_errors.append(msg)
+	return code
 
 
 func _run_live() -> void:
