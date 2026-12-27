@@ -142,7 +142,6 @@ var _cell_head := PackedInt32Array()
 var _cell_next := PackedInt32Array()
 var _cell_cx := PackedInt32Array()
 var _cell_cz := PackedInt32Array()
-var _grid_built_tick := -1
 
 # Archetype MultiMesh batch table (indices stored in batch_id)
 var _batches: Array[InstanceBuffer] = []
@@ -236,7 +235,6 @@ func clear() -> void:
 	_last_rank_tick = -100
 	_last_rank_ball = Vector3.INF
 	_last_uncloaked = true
-	_grid_built_tick = -1
 	_native_synced = false
 	_native_active = false
 	_hf_ground = null
@@ -772,7 +770,6 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 									pos_y[pi] = pos3[o3 + 1]
 									pos_z[pi] = pos3[o3 + 2]
 						_build_spatial_grid(count)
-						_grid_built_tick = tick
 						grid_ready = true
 					var sx := steer_x[idx]
 					var sz := steer_z[idx]
@@ -1271,7 +1268,6 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 
 	if need_grid:
 		_build_spatial_grid(n)
-		_grid_built_tick = slot_tick
 
 	_fast_idx.clear()
 	_fast_dt.clear()
@@ -2098,7 +2094,6 @@ func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick
 							pos_y[pi] = snap3[o3 + 1]
 							pos_z[pi] = snap3[o3 + 2]
 					_build_spatial_grid(count)
-					_grid_built_tick = slot_tick
 					if (f & FLAG_CHASER) != 0:
 						if (f & FLAG_FLANKER) == 0:
 							var stx := steer_x[i]

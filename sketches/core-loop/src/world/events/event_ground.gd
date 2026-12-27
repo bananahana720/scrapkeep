@@ -535,20 +535,6 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 	return roof
 
 
-## Does one piece of a roof that is not finished yet, and says whether more are left. From the first call on, the
-## caller sets the pace; the roof still finishes by itself the moment its stage is shown.
-static func roof_step(roof: Dictionary) -> bool:
-	var steps: Variant = roof.get("steps")
-	return is_instance_valid(steps) and steps.one()
-
-
-## The whole roof now, for whoever needs it solid and drawn at once.
-static func roof_finish(roof: Dictionary) -> void:
-	var steps: Variant = roof.get("steps")
-	if is_instance_valid(steps):
-		steps.finish()
-
-
 # What is left of a roof for a stage that is not shown yet: a little each frame, and all of it the moment it is shown.
 class RoofSteps extends Node3D:
 	const FRAME_USEC := 1500

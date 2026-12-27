@@ -73,14 +73,6 @@ static func store_baked(id: String, bundle: Dictionary) -> void:
 		_cache[id] = bundle
 
 
-static func bed_stream(id: String) -> AudioStreamWAV:
-	if id == "" or not BED_DB.has(id):
-		return null
-	if not _cache.has(id):
-		_cache[id] = bake_bundle(id)
-	return cached_bed(id)
-
-
 static func event_streams(id: String) -> Array:
 	if id == "" or not EVENT_SPECS.has(id):
 		return []

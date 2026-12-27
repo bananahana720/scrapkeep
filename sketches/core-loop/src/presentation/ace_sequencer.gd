@@ -111,7 +111,6 @@ var manifest_source := ""
 # The rise and fall of this band's Warden fight, and the clips its guests play, by "pack/clip".
 var form := {}
 var guest_clips := {}
-var guests_opened := 0
 # The band comes back into a fight that already runs: no second entrance.
 var resumed := false
 var clips := {}
@@ -143,7 +142,6 @@ var sweep := 0.0
 const SWEEP_HZ := 420.0
 var rendered := 0
 var opened := 0
-var open_usec := 0
 
 var section := ""
 var origin := 0
@@ -1456,7 +1454,6 @@ func _open_guests(name: String, clip: Dictionary, entry: int, at: int, begin: in
 		var late := int(float(guest.get("late_ms", 0.0)) * RATE / 1000.0)
 		var v := _open(other, guest["stem"], from - (at - begin) - late, guest, ramp, name)
 		opened -= 1
-		guests_opened += 1
 		_swell(v, guest, int(clip["bar"]), at - begin)
 		fresh.append(v)
 	return fresh
@@ -1477,7 +1474,6 @@ func _open_fill(at: int) -> void:
 	var end := int(clip["entry"]) + int(float(guest["end_bar"]) * int(clip["bar"]))
 	var v := _open(clip, guest["stem"], end - (at - clock), guest, GAP_RAMP, "drop")
 	opened -= 1
-	guests_opened += 1
 	v.loop = false
 	v.exit = end
 	v.ringing = true
@@ -1525,7 +1521,6 @@ func _clear_harmony(at: int) -> void:
 
 
 func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: int, name: String) -> Voice:
-	var began := Time.get_ticks_usec()
 	var v := Voice.new()
 	v.stem = stem
 	v.section_name = name
@@ -1563,7 +1558,6 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 		_ramp_to(v, g, ramp)
 	v.effective_gain = v.gain * level * duck_level * pause_level * _roll_of(v)
 	opened += 1
-	open_usec += Time.get_ticks_usec() - began
 	return v
 
 
