@@ -6,7 +6,7 @@ const BlastDust := preload("res://src/world/blast_dust.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 
 const STEP_M := 1.1
-const LOOK_M := 0.2
+const LOOK_M := 0.7
 
 var _dust := BlastDust.new()
 var _clock := 0.0
@@ -52,7 +52,7 @@ static func _comes_out(line: PackedVector3Array, ground: Callable) -> Vector3:
 			var at := line[i - 1].lerp(line[i], float(k) / steps)
 			var over := at.y - float(ground.call(at.x, at.z))
 			if before >= 0.0 and over < 0.0:
-				last = _on_ground(at, ground)
+				last = _on_ground(at.lerp(line[i - 1].lerp(line[i], float(k - 1) / steps), over / (over - before)), ground)
 			before = over
 	return last
 
