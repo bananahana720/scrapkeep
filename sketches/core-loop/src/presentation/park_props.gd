@@ -119,6 +119,9 @@ var _low := false
 var _next := {}
 var _next_meshes: Array = []
 var _next_reads: Array = []
+var _next_probe_path := ""
+var _next_probe_exists := false
+var _next_probe_count := 0
 
 
 class Context:
@@ -1742,6 +1745,8 @@ func finish() -> void:
 
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
+	_next_probe_path = ""
+	_next_probe_exists = false
 	_build_stage()
 	if Terrain.worker_builds():
 		_entry_skip_frame = Engine.get_process_frames()
@@ -1752,6 +1757,8 @@ func _clear_stage(_reason: String) -> void:
 	visible = false
 	# A park still waiting on its ground must not build over whatever replaced it.
 	_pending = false
+	_next_probe_path = ""
+	_next_probe_exists = false
 
 
 func _exit_tree() -> void:
@@ -1786,6 +1793,8 @@ func _free_views() -> void:
 	instances = []
 	_built_for = []
 	map_id = ""
+	_next_probe_path = ""
+	_next_probe_exists = false
 
 
 func _build_stage() -> void:
@@ -1805,7 +1814,7 @@ func _build_stage() -> void:
 	map_id = id
 	_built_for = key
 	_low = low
-	if not _next.is_empty() and _next.key == key:
+	if not _next.is_empty() and _next.key == key and String(_next.get("path", "")) == file_path(id):
 		_task = _next.task
 		_out = _next.out
 		_next = {}
@@ -1892,14 +1901,37 @@ func _next_key() -> Array:
 	if next > terrain.maps.size() or not terrain.is_ready(next):
 		return []
 	var map = terrain.map_for(next)
-	if not ParkSites.is_park(map) or not FileAccess.file_exists(file_path(String(map.park.get("map", "")))):
+	if not ParkSites.is_park(map):
+		return []
+	var path := file_path(String(map.park.get("map", "")))
+	if path != _next_probe_path:
+		_next_probe_path = path
+		_next_probe_exists = FileAccess.file_exists(path)
+		_next_probe_count += 1
+	if not _next_probe_exists:
 		return []
 	return _key(next)
 
 
 func _prepare_next() -> void:
+	if not _next.is_empty() and _next.listed and _next_meshes.is_empty() and _next_reads.is_empty():
+		var fast_terrain = ctx.terrain
+		if "maps" in fast_terrain:
+			var fast_next: int = fast_terrain.stage + 1
+			var prev_key: Array = _next.key
+			if fast_next == int(prev_key[0]) and fast_next <= fast_terrain.maps.size() and fast_terrain.is_ready(fast_next) \
+				and (Preset.current == LOW_PRESET) == bool(prev_key[2]):
+				var fast_map = fast_terrain.map_for(fast_next)
+				if ParkSites.is_park(fast_map):
+					var fast_id := String(fast_map.park.get("map", ""))
+					var fast_path := file_path(fast_id)
+					if fast_id == String(prev_key[1]) and fast_path == String(_next.get("path", "")) \
+						and fast_path == _next_probe_path and _next_probe_exists \
+						and fast_terrain.geometry_root(fast_next).get_instance_id() == int(prev_key[3]):
+						return
 	var key := _next_key()
-	if _next.is_empty() or _next.key != key:
+	var same_next: bool = not _next.is_empty() and _next.key == key and String(_next.get("path", "")) == _next_probe_path
+	if not same_next:
 		_next_meshes = []
 		_next_reads = []
 	if not _next_meshes.is_empty():
@@ -1913,7 +1945,7 @@ func _prepare_next() -> void:
 		last_steps.append("pre-read %.1f" % ((Time.get_ticks_usec() - started) / 1000.0))
 		return
 	if not _next.is_empty():
-		if _next.key != key:
+		if not same_next:
 			if WorkerThreadPool.is_task_completed(_next.task):
 				WorkerThreadPool.wait_for_task_completion(_next.task)
 				_next = {}
@@ -1932,12 +1964,20 @@ func _prepare_next() -> void:
 	var map = ctx.terrain.map_for(stage)
 	var ground: Callable = ctx.terrain.ground_callable(stage)
 	var out := {}
-	_next = {"key": key, "out": out, "listed": false,
+	_next = {"key": key, "path": _next_probe_path, "out": out, "listed": false,
 		"task": WorkerThreadPool.add_task(_prepare_task.bind(id, map, ground, stage, low, out), false, "park props next plan")}
 
 
 func next_read(stage: int) -> bool:
 	return not _next.is_empty() and int(_next.key[0]) == stage and _next.listed and _next_meshes.is_empty() and _next_reads.is_empty()
+
+
+func next_probe_count() -> int:
+	return _next_probe_count
+
+
+func next_probe_path() -> String:
+	return _next_probe_path
 
 
 static func far_paths(list: Array, kit: Dictionary) -> Array:

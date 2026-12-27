@@ -162,6 +162,7 @@ func _physics_process(_delta: float) -> bool:
 	if ticks == 3:
 		run_policy()
 		_check_a9_morph_driver()
+		_check_morph_cache_and_names()
 		_check_live_hero_assets_morphs()
 		print("pilot_reactions_test: %s%s" % ["PASS" if failures == 0 else "FAIL", " (policy fixture only)" if policy_only else ""])
 		game.queue_free()
@@ -395,6 +396,145 @@ func _check_a9_morph_driver() -> void:
 	cannon_pilot.free()
 	partial_pilot.free()
 	plain_pilot.free()
+
+
+func _check_morph_cache_and_names() -> void:
+	var step_dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var names_match: bool = Reactions.STANDARD_MORPH_NAMES.size() == Reactions.STANDARD_MORPHS.size()
+	if names_match:
+		for i in Reactions.STANDARD_MORPHS.size():
+			if Reactions.STANDARD_MORPH_NAMES[i] != String(Reactions.STANDARD_MORPHS[i]):
+				names_match = false
+				break
+	check("STANDARD_MORPH_NAMES matches STANDARD_MORPHS 1:1 in exact order", names_match)
+
+	# 0-morph rig builds cache once on bind() and never rebuilds on repeated frames.
+	var zero_pilot := Node3D.new()
+	for i in 10:
+		var box := MeshInstance3D.new()
+		box.name = "PlainPart%d" % i
+		box.mesh = BoxMesh.new()
+		zero_pilot.add_child(box)
+	root.add_child(zero_pilot)
+	var drv = Reactions.new()
+	drv.bind(zero_pilot, "sable")
+	check("0-morph rig builds morph cache once on bind", drv.morph_cache_built() and drv.morph_cache_rebuilds() == 1)
+	drv.trigger("boss_defeated")
+	for _f in int(round(1.0 / step_dt)):
+		drv.step(step_dt)
+	check("0-morph rig does not rebuild morph cache across repeated frames", drv.morph_cache_built() and drv.morph_cache_rebuilds() == 1)
+
+	# Attaching a morph-bearing child mesh after bind() invalidates the cache via child count and drives it.
+	var late_mi := MeshInstance3D.new()
+	late_mi.name = "LateFace"
+	late_mi.mesh = _build_a9_test_mesh(["blink", "cheer_grin", "aperture_iris"])
+	zero_pilot.add_child(late_mi)
+	drv.trigger("boss_defeated")
+	for _f in int(round(0.2 / step_dt)):
+		drv.step(step_dt)
+	check("attaching a morph child after bind rebuilds morph cache once", drv.morph_cache_rebuilds() == 2)
+	check("late-attached morph mesh receives driven blend shape weights",
+		late_mi.get_blend_shape_value(late_mi.find_blend_shape_by_name(&"cheer_grin")) > 0.5)
+	for _f in 10:
+		drv.step(step_dt)
+	check("morph cache stays stable after late child rebuild", drv.morph_cache_rebuilds() == 2)
+
+	# Re-binding to a different pilot resets and rebuilds the cache for the new pilot.
+	var other_pilot := Node3D.new()
+	var other_mi := MeshInstance3D.new()
+	other_mi.name = "OtherFace"
+	other_mi.mesh = _build_a9_test_mesh(["blink", "wince_squint"])
+	other_pilot.add_child(other_mi)
+	root.add_child(other_pilot)
+	drv.bind(other_pilot, "sable")
+	check("re-binding to a different pilot resets and rebuilds morph cache", drv.morph_cache_built() and drv.morph_cache_rebuilds() == 3)
+	drv.trigger("player_hit")
+	for _f in int(round(0.2 / step_dt)):
+		drv.step(step_dt)
+	check("re-bound pilot receives driven morph weights without extra rebuilds",
+		other_mi.get_blend_shape_value(other_mi.find_blend_shape_by_name(&"wince_squint")) > 0.5 and drv.morph_cache_rebuilds() == 3)
+	drv.bind(null)
+	check("unbinding clears morph_cache_built state", not drv.morph_cache_built())
+
+	# Bit-exact morph weights vs reference STANDARD_MORPHS loop + non-aliasing return dictionary.
+	var ref_pilot := Node3D.new()
+	var ref_mi := MeshInstance3D.new()
+	ref_mi.mesh = _build_a9_test_mesh(["blink", "wince_squint", "cheer_grin", "brace_grimace", "shout_open", "species_quirk", "aperture_iris"])
+	ref_pilot.add_child(ref_mi)
+	root.add_child(ref_pilot)
+	var exact_drv = Reactions.new()
+	exact_drv.bind(ref_pilot, "remembered_cannon")
+	var expected := {}
+	for k in Reactions.STANDARD_MORPHS:
+		expected[String(k)] = 0.0
+	var phase := float("remembered_cannon".hash() % 1000) / 1000.0
+	var blink_timer := lerpf(Reactions.BLINK_TOTAL_S, Reactions.BLINK_INTERVAL_S * 0.5, phase)
+	var quirk_phase := TAU * phase
+	var substep_accum := 0.0
+	var active_left_s := 0.0
+	var active_targets := {}
+	const ATTACK := 1.0 - exp(-28.0 * Reactions.MORPH_SUBSTEP)
+	const RELEASE := 1.0 - exp(-14.0 * Reactions.MORPH_SUBSTEP)
+
+	exact_drv.trigger("boss_defeated", 0.5)
+	active_left_s = 0.5
+	active_targets = Reactions.expression_for("boss_defeated").shapes.duplicate()
+	var bit_exact := true
+	var switch_frame := int(round(0.3 / step_dt))
+	var total_frames := int(round(0.5 / step_dt))
+	for frame in total_frames:
+		if frame == switch_frame:
+			exact_drv.trigger("player_hit", 0.4, 90)
+			active_left_s = 0.4
+			active_targets = Reactions.expression_for("player_hit").shapes.duplicate()
+		var got: Dictionary = exact_drv.step(step_dt)
+		if frame == 10:
+			got["blink"] = 999.0
+			check("step() returns a non-aliasing weights duplicate", float(exact_drv.current_weights()["blink"]) <= 1.0)
+		substep_accum += step_dt
+		while substep_accum >= Reactions.MORPH_SUBSTEP - 1e-6:
+			substep_accum = maxf(substep_accum - Reactions.MORPH_SUBSTEP, 0.0)
+			if active_left_s > 0.0:
+				active_left_s = maxf(active_left_s - Reactions.MORPH_SUBSTEP, 0.0)
+				if active_left_s <= 0.0:
+					active_targets.clear()
+			blink_timer = fmod(blink_timer + Reactions.MORPH_SUBSTEP, Reactions.BLINK_INTERVAL_S)
+			quirk_phase = fmod(quirk_phase + Reactions.MORPH_SUBSTEP * TAU * 0.35, TAU)
+			var blink_target := 0.0
+			if blink_timer < Reactions.BLINK_CLOSE_S:
+				blink_target = blink_timer / Reactions.BLINK_CLOSE_S
+			elif blink_timer < Reactions.BLINK_CLOSE_S + Reactions.BLINK_HOLD_S:
+				blink_target = 1.0
+			elif blink_timer < Reactions.BLINK_TOTAL_S:
+				blink_target = 1.0 - (blink_timer - Reactions.BLINK_CLOSE_S - Reactions.BLINK_HOLD_S) / Reactions.BLINK_OPEN_S
+			var quirk_idle := maxf(0.0, sin(quirk_phase)) * 0.14
+			var aperture_idle := 0.08 if blink_timer < Reactions.BLINK_TOTAL_S else 0.0
+			for k in Reactions.STANDARD_MORPHS:
+				var ks := String(k)
+				var v := float(active_targets.get(ks, 0.0)) if active_left_s > 0.0 else 0.0
+				if k == Reactions.MORPH_BLINK:
+					v = maxf(v, blink_target)
+				elif k == Reactions.MORPH_QUIRK:
+					v = maxf(v, quirk_idle)
+				elif k == Reactions.MORPH_APERTURE:
+					v = maxf(v, aperture_idle)
+				var tgt := clampf(v, 0.0, 1.0)
+				var cur := float(expected.get(ks, 0.0))
+				var blend_k := ATTACK if tgt > cur else RELEASE
+				var nxt := lerpf(cur, tgt, blend_k)
+				if absf(nxt - tgt) < 0.0005:
+					nxt = tgt
+				expected[ks] = clampf(nxt, 0.0, 1.0)
+		var actual := exact_drv.current_weights()
+		for k in Reactions.STANDARD_MORPHS:
+			var ks := String(k)
+			if float(actual[ks]) != float(expected[ks]):
+				bit_exact = false
+	check("PilotReactions produces bit-exact morph weights vs STANDARD_MORPHS reference", bit_exact)
+
+	zero_pilot.free()
+	other_pilot.free()
+	ref_pilot.free()
 
 
 func _check_blinks(pilot: Node) -> void:

@@ -120,6 +120,19 @@ const STANDARD_MORPHS := [
 	MORPH_QUIRK,
 	MORPH_APERTURE,
 ]
+const STANDARD_MORPH_NAMES: PackedStringArray = [
+	"blink",
+	"wince_squint",
+	"cheer_grin",
+	"brace_grimace",
+	"shout_open",
+	"species_quirk",
+	"aperture_iris",
+]
+const _STANDARD_MORPH_COUNT := 7
+const _MORPH_IDX_BLINK := 0
+const _MORPH_IDX_QUIRK := 5
+const _MORPH_IDX_APERTURE := 6
 
 const MORPH_SUBSTEP := 1.0 / 360.0
 const BLINK_INTERVAL_S := 3.40
@@ -196,6 +209,9 @@ var _substep_accum := 0.0
 var _reduced_motion := false
 var _cached_morph_targets: Array = []
 var _has_iris_cached := false
+var _morph_cache_built := false
+var _cached_child_count := -1
+var _morph_cache_rebuilds := 0
 var _last_applied_weights := {}
 
 
@@ -289,10 +305,13 @@ static func reset_driver(pilot: Node) -> void:
 func bind(pilot: Node, class_id := "") -> void:
 	if class_id != "":
 		_pilot_class = class_id
-	var current: Node = _pilot_ref.get_ref() if _pilot_ref != null else null
-	if current != pilot:
-		_pilot_ref = weakref(pilot) if pilot != null and is_instance_valid(pilot) else null
-		_rebuild_morph_cache(pilot)
+	var valid_pilot: Node = pilot if pilot != null and is_instance_valid(pilot) else null
+	var current: Node = _pilot_node()
+	if current != valid_pilot or (valid_pilot == null and (_pilot_ref != null or _morph_cache_built)):
+		_pilot_ref = weakref(valid_pilot) if valid_pilot != null else null
+		_morph_cache_built = false
+		_cached_child_count = -1
+		_rebuild_morph_cache(valid_pilot)
 		reset()
 
 
@@ -301,13 +320,19 @@ func _rebuild_morph_cache(pilot: Node) -> void:
 	_has_iris_cached = false
 	_last_applied_weights.clear()
 	if pilot == null or not is_instance_valid(pilot):
+		_morph_cache_built = false
+		_cached_child_count = -1
 		return
+	_morph_cache_built = true
+	_cached_child_count = pilot.get_child_count()
+	_morph_cache_rebuilds += 1
 	for mi in collect_morph_meshes(pilot):
 		var indices := {}
-		for k in STANDARD_MORPHS:
+		for i in STANDARD_MORPHS.size():
+			var k: StringName = STANDARD_MORPHS[i]
 			var idx := mi.find_blend_shape_by_name(k)
 			if idx >= 0:
-				indices[String(k)] = idx
+				indices[STANDARD_MORPH_NAMES[i]] = idx
 				if k == MORPH_APERTURE:
 					_has_iris_cached = true
 		if not indices.is_empty():
@@ -346,10 +371,16 @@ func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override:
 
 
 func step(delta: float) -> Dictionary:
+	var pilot := _pilot_node()
+	if pilot != null:
+		if not _morph_cache_built or pilot.get_child_count() != _cached_child_count:
+			_rebuild_morph_cache(pilot)
+	elif _morph_cache_built:
+		_rebuild_morph_cache(null)
 	var dt := clampf(delta, 0.0, 0.1)
 	if dt > 0.0:
 		_substep_accum += dt
-		var has_iris := _has_iris_cached if not _cached_morph_targets.is_empty() else has_morph_key(_pilot_node(), MORPH_APERTURE)
+		var has_iris := _has_iris_cached
 		while _substep_accum >= MORPH_SUBSTEP - 1e-6:
 			_substep_accum = maxf(_substep_accum - MORPH_SUBSTEP, 0.0)
 			_step_fixed(has_iris)
@@ -364,15 +395,12 @@ func step(delta: float) -> Dictionary:
 			for entry in _cached_morph_targets:
 				var mi: MeshInstance3D = entry["mi"]
 				if not is_instance_valid(mi):
+					_morph_cache_built = false
 					continue
 				var indices: Dictionary = entry["indices"]
 				for ks in indices:
 					mi.set_blend_shape_value(int(indices[ks]), clampf(float(_weights.get(ks, 0.0)), 0.0, 1.0))
 			_last_applied_weights = _weights.duplicate()
-	else:
-		var pilot := _pilot_node()
-		if pilot != null:
-			apply_morph_weights(pilot, _weights)
 	return _weights.duplicate()
 
 
@@ -384,10 +412,18 @@ func active_event() -> String:
 	return _active_event if _active_left_s > 0.0 else ""
 
 
+func morph_cache_built() -> bool:
+	return _morph_cache_built
+
+
+func morph_cache_rebuilds() -> int:
+	return _morph_cache_rebuilds
+
+
 func reset() -> void:
 	_weights.clear()
-	for k in STANDARD_MORPHS:
-		_weights[String(k)] = 0.0
+	for ks in STANDARD_MORPH_NAMES:
+		_weights[ks] = 0.0
 	_active_event = ""
 	_active_priority = -1
 	_active_left_s = 0.0
@@ -399,7 +435,14 @@ func reset() -> void:
 	_last_applied_weights.clear()
 	var pilot := _pilot_node()
 	if pilot != null:
-		clear_morphs(pilot)
+		if _morph_cache_built and pilot.get_child_count() == _cached_child_count:
+			for entry in _cached_morph_targets:
+				var mi: MeshInstance3D = entry["mi"]
+				if is_instance_valid(mi) and mi.mesh != null:
+					for i in mi.mesh.get_blend_shape_count():
+						mi.set_blend_shape_value(i, 0.0)
+		else:
+			clear_morphs(pilot)
 
 
 func _pilot_node() -> Node:
@@ -433,14 +476,16 @@ func _step_fixed(has_iris: bool) -> void:
 
 	const ATTACK := 1.0 - exp(-28.0 * MORPH_SUBSTEP)
 	const RELEASE := 1.0 - exp(-14.0 * MORPH_SUBSTEP)
-	for k in STANDARD_MORPHS:
-		var ks := String(k)
-		var v := float(_active_targets.get(ks, 0.0)) if _active_left_s > 0.0 else 0.0
-		if k == MORPH_BLINK:
+	var has_active := _active_left_s > 0.0
+	var names := STANDARD_MORPH_NAMES
+	for i in _STANDARD_MORPH_COUNT:
+		var ks := names[i]
+		var v := float(_active_targets.get(ks, 0.0)) if has_active else 0.0
+		if i == _MORPH_IDX_BLINK:
 			v = maxf(v, blink_target)
-		elif k == MORPH_QUIRK:
+		elif i == _MORPH_IDX_QUIRK:
 			v = maxf(v, quirk_idle)
-		elif k == MORPH_APERTURE:
+		elif i == _MORPH_IDX_APERTURE:
 			v = maxf(v, aperture_idle)
 		var tgt := clampf(v, 0.0, 1.0)
 		var cur := float(_weights.get(ks, 0.0))

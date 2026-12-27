@@ -21,6 +21,7 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 
 const FIXTURE_FILE := "res://tests/fixtures/park_props/park_dam.json"
 const FIXTURE_MAP := "park_dam"
@@ -71,6 +72,7 @@ func _run() -> void:
 	_check_synthetic(file, kit, world)
 	_check_prepare(file, kit, world, list)
 	await _check_game()
+	await _check_next_probe_cache()
 	quit(_t.verdict())
 
 
@@ -1463,5 +1465,109 @@ func _check_game() -> void:
 	await physics_frame
 	await physics_frame
 	_t.check("No static keeps a map, mesh, shape or material once the Game is freed: ParkProps' mesh cache is empty", ParkProps._meshes.is_empty() and ParkProps._cache_owner == "", str(ParkProps._meshes.size()))
+	ParkProps.file_overrides.clear()
+	ParkProps.release_shared()
+
+
+class _ProbeTerrain:
+	extends RefCounted
+	var maps: Array = []
+	var stage := 1
+	var ready := {1: true, 2: false}
+	var roots := {}
+	var ground_cb: Callable
+
+	func is_ready(index: int) -> bool:
+		return bool(ready.get(index, false))
+
+	func map_for(index: int) -> RefCounted:
+		return maps[index - 1]
+
+	func geometry_root(index: int) -> Node3D:
+		return roots[index]
+
+	func ground_callable(_index: int) -> Callable:
+		return ground_cb
+
+
+class _ProbeCtx:
+	extends RefCounted
+	var terrain
+	var events
+	var player = null
+	var dev := false
+
+
+func _check_next_probe_cache() -> void:
+	ParkProps.file_overrides.clear()
+	ParkProps.release_shared()
+	var terrain := _ProbeTerrain.new()
+	terrain.maps = [ParkMap.new("res://src/world/park/park_dam.json"), ParkMap.new("res://src/world/park/park_flume.json")]
+	terrain.roots[1] = Node3D.new()
+	terrain.roots[2] = Node3D.new()
+	root.add_child(terrain.roots[1])
+	root.add_child(terrain.roots[2])
+	terrain.ground_cb = func(x: float, z: float, _h: float = 0.0) -> Vector3: return Vector3(x, 0.0, z)
+	var ctx := _ProbeCtx.new()
+	ctx.terrain = terrain
+	ctx.events = GameEvents.new()
+
+	var missing_a := "res://tests/fixtures/park_props/no_such_next_a.json"
+	var missing_b := "res://tests/fixtures/park_props/no_such_next_b.json"
+	ParkProps.file_overrides["park_dam"] = missing_a
+	ParkProps.file_overrides["park_flume"] = missing_a
+
+	var props := ParkProps.new()
+	props.set_process(false)
+	root.add_child(props)
+	props.setup(ctx)
+	props.finish()
+
+	terrain.ready[2] = true
+	for _i in 30:
+		props.prepare_frame()
+	_t.eq("next-stage file probe runs once across repeated frames for unchanged path", props.next_probe_count(), 1)
+	_t.eq("next-stage probe caches the resolved path", props.next_probe_path(), missing_a)
+
+	# Mutating file_overrides[map_id] to a valid path immediately re-probes and prepares the next stage.
+	ParkProps.file_overrides["park_flume"] = FIXTURE_FILE
+	props.prepare_frame()
+	_t.eq("mutating file_overrides to a new path re-probes immediately", props.next_probe_count(), 2)
+	_t.eq("probe cache updates to the overridden path", props.next_probe_path(), FIXTURE_FILE)
+	var waited := 0
+	while not props.next_read(2) and waited < 400:
+		await process_frame
+		props.prepare_frame()
+		waited += 1
+	_t.check("overridden next-stage file finishes pre-reading", props.next_read(2), "%d frames" % waited)
+	for _i in 30:
+		props.prepare_frame()
+	_t.eq("idle prepared next-stage stays at zero extra file probes across frames", props.next_probe_count(), 2)
+
+	# Mutating file_overrides[map_id] away to a missing path re-probes and drops the stale prepared next stage.
+	ParkProps.file_overrides["park_flume"] = missing_b
+	props.prepare_frame()
+	_t.eq("mutating file_overrides away from a prepared file re-probes immediately", props.next_probe_count(), 3)
+	_t.eq("probe cache tracks the new missing path", props.next_probe_path(), missing_b)
+	_t.check("stale prepared next stage is cleared when override disappears", not props.next_read(2))
+
+	# stage_content_cleared and stage_entered clear the cached probe so the next frame re-checks disk.
+	ctx.events.stage_content_cleared.emit("test")
+	_t.eq("stage_content_cleared clears the cached next-stage probe path", props.next_probe_path(), "")
+	props.prepare_frame()
+	_t.eq("first frame after stage_content_cleared re-probes disk once", props.next_probe_count(), 4)
+	for _i in 10:
+		props.prepare_frame()
+	_t.eq("subsequent frames after stage_content_cleared reuse the new probe", props.next_probe_count(), 4)
+
+	ctx.events.stage_entered.emit(1, false)
+	_t.eq("stage_entered clears the cached next-stage probe path", props.next_probe_path(), "")
+	await process_frame
+	props.prepare_frame()
+	_t.eq("first frame after stage_entered re-probes disk once", props.next_probe_count(), 5)
+
+	props.free()
+	terrain.roots[1].free()
+	terrain.roots[2].free()
 	ParkProps.file_overrides.clear()
 	ParkProps.release_shared()
