@@ -12,7 +12,7 @@ extends SceneTree
 #   drones  a rack of swarm drones marks and dives only once its lead was let in, seen or heard, and then it does.
 #           With a lead that is never let in another drone asks for the pack.
 # PLANT --plant-wide -> [90 Hz, beside: one unseen beside the ball calls out]: the picture is not asked
-# PLANT --plant-drones -> [90 Hz: drones behind wait until they are let in]: the swarm's own way in does not ask, as before
+# PLANT --plant-drones -> [90 Hz: drones behind wait until they are let in]: the swarm's own way in does not ask
 # PLANT --plant-first -> [90 Hz: drones with an unmet lead do attack then]: only the first drone is ever asked
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
@@ -38,10 +38,10 @@ const OTHERS_APART_M := 4.0
 # The longest step the game takes with one of a crowd (_step_scheduled in enemy.gd).
 const CROWD_STEP_S := 0.3
 const PLANTS := {
-	"--plant-silent": ["res://src/combat/enemy.gd", " or _heard(dt)"],
-	"--plant-wide": ["res://src/combat/enemy.gd", " and picture.is_position_in_frustum(point)"],
-	"--plant-first": ["res://src/combat/swarm.gd", "				_hand_over()\n"],
-	"--plant-drones": ["res://src/combat/attack_budget.gd", " or (clocked_out(unit) and not unit.is_in_group(ATTACKING))"],
+	"--plant-silent": ["res://src/combat/enemy.gd", " or _heard(dt)", ""],
+	"--plant-wide": ["res://src/combat/enemy.gd", " and picture.is_position_in_frustum(point)", ""],
+	"--plant-first": ["res://src/combat/swarm.gd", "				_hand_over()\n", ""],
+	"--plant-drones": ["res://src/combat/attack_budget.gd", "(clocked_out(unit) or _held(unit)) and not", "_held(unit) and not"],
 }
 # Beside the ball, a little behind it: inside the sight line's view, outside the picture's.
 const BESIDE := deg_to_rad(105.0)
@@ -59,7 +59,7 @@ func _initialize() -> void:
 		if T.plant_active(plant):
 			var script: GDScript = load(PLANTS[plant][0])
 			assert(script.source_code.contains(PLANTS[plant][1]), "the planted line is gone")
-			script.source_code = script.source_code.replace(PLANTS[plant][1], "")
+			script.source_code = script.source_code.replace(PLANTS[plant][1], PLANTS[plant][2])
 			script.reload()
 	_run.call_deferred()
 
@@ -94,6 +94,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _unseen(hz, "%d Hz, in a crowd" % hz, true)
 	for hz: int in RATES:
+		game.free()
+		await _start()
 		Engine.physics_ticks_per_second = hz
 		await _beside(hz)
 	game.free()
