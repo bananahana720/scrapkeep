@@ -40,7 +40,7 @@ const FIGHT_MIXES := {
 			"synergy_discovered", "special_drop"],
 		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": HARD_BLOW_FORCE},
 		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
-		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
+		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 9.0},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0},
 		"warn": {"hz": 300.0, "db": -6.0},
