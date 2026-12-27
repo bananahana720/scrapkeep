@@ -77,8 +77,10 @@ func _run() -> void:
 	await _frames(1)
 	page.crate_row(a).grab_focus()
 	await _frames(1)
+	page.last_audio_cue = ""
 	_game.screen_key(KEY_SPACE)
 	await _frames(1)
+	_t.check("adding a track does not click as if the player had moved", page.last_audio_cue != "menu_move", page.last_audio_cue)
 	_t.eq("Space adds to the tape", radio.current_mixtape()["ids"], [b, a])
 	page.tape_row(b).grab_focus()
 	await _frames(1)

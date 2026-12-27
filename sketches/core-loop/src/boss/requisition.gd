@@ -1152,7 +1152,8 @@ func _build_phase_assemblies() -> void:
 			var angle := TAU * float(k) / 4.0
 			var pivot := Node3D.new()
 			pivot.name = "CapShutterPivot%d_%d" % [i, k]
-			pivot.rotation.y = angle
+			# A turn of -angle points the leaf's +X at (cos, 0, sin), away from the core.
+			pivot.rotation.y = -angle
 			pivot.position = Vector3(cos(angle) * 0.78, 0.04, sin(angle) * 0.78)
 			holder.add_child(pivot)
 			var leaf := MeshInstance3D.new()

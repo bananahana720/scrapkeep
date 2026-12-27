@@ -35,6 +35,7 @@ func _physics_process(_delta: float) -> bool:
 	_p3()
 	_p4()
 	_p5()
+	_mastery_reward_paid_late()
 	_game.queue_free()
 	quit(_t.verdict())
 	return true
@@ -212,4 +213,16 @@ func _p5() -> void:
 	_game.events.rescue_completed.emit("rivet")
 	_t.eq("P5 rivet earns rescue and Fern once", _earned, ["rivet_rescued", "ach_d7_fern"])
 	_t.check("P5 Rivet unlocked", profile.has_pilot("runner_gunner"), "runner_gunner")
+	progress.free()
+
+
+# A save that holds a mastery card but not its look gets the look at the next start.
+func _mastery_reward_paid_late() -> void:
+	var id: String = Achievements.MASTERY_ROWS.keys().filter(func(key): return Achievements.MASTERY_ROWS[key]["reward"].has("cosmetic"))[0]
+	var look: String = Achievements.MASTERY_ROWS[id]["reward"]["cosmetic"]
+	var profile := _profile(_path())
+	profile.earn(id, NOW)
+	_t.check("a mastery look is owed", profile.earned(id) and not profile.has_cosmetic(look), look)
+	var progress := _progress(profile)
+	_t.check("and paid at the next start", profile.has_cosmetic(look), look)
 	progress.free()

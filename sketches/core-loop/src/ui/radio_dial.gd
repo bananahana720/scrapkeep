@@ -304,7 +304,7 @@ func _process(delta: float) -> void:
 			want = clampf(float(engine.layer_gain(METER[i])), 0.0, 1.0)
 			var beat: int = maxi(1, engine.beat_len())
 			want *= 0.75 + 0.25 * (1.0 - float(engine.clock % beat) / beat)
-		_bars[i] = move_toward(_bars[i], want, delta * 6.0)
+		_bars[i] = move_toward(_bars[i], want, step * 6.0)
 	var want := target_size()
 	size = size.lerp(want, clampf(step * 4.0, 0.0, 1.0))
 	if size.distance_to(want) < 0.5:

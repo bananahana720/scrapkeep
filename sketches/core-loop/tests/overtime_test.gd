@@ -174,6 +174,8 @@ func _on() -> void:
 	var parts: int = game.ctx.run.parts.size()
 	var cores: int = game.ctx.run.bonus_cores
 	_t.check("the pot pays", ot.cash() and ot.state == "spent")
+	var words := game.find_children("*", "Label3D", true, false).filter(func(label): return label.is_visible_in_tree() and (label.text.begins_with("POT ·") or label.text.begins_with("BELL ")))
+	_t.eq("a paid pot takes its words along", words.map(func(label): return label.text), [])
 	_t.eq("three rings pay two rare parts", game.ctx.run.parts.size() - parts, 2)
 	_t.eq("and a core", game.ctx.run.bonus_cores - cores, 1)
 	_t.check("no ring after the pot", not ot.ring())
