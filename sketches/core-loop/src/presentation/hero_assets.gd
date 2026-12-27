@@ -120,6 +120,8 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const ShellRelief := preload("res://src/presentation/shell_relief.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const PILOTS := {
 	"runner_gunner": "res://assets/models/pilot_rivet_anim.glb",
 	"pylon_engineer": "res://assets/models/pilot_sable_anim.glb",
@@ -1889,6 +1891,7 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 	paint(core, tints)
 	paint(pod, tints)
 	ball.add_child(core)
+	_show_earned(rec)
 	(pod_parent if pod_parent != null else ball).add_child(pod)
 	set_heft_class(rec, heft_class, false)
 	for pair in ring_holders:
@@ -1904,6 +1907,15 @@ static func _dress_ball(look: String, rec: Dictionary) -> void:
 	BallLooks.dress(look, rec)
 	if CraftBall.worn(look, String(rec.get("pilot", ""))):
 		CraftBall.take_over(rec)
+
+
+# The shared plating hides what an earned shell looked like, and the coat that rolls over it hides the paint.
+# So the shell's own fittings go on top, and the coat is told what to wear.
+func _show_earned(rec: Dictionary) -> void:
+	if not BallLooks.PLATED.has(ball_look()):
+		return
+	ShellRelief.fit(rec.core, rec.variant, material("paint"))
+	RollGlass.wear(rec.core.get_parent(), rec.tints.get("paint", Color.TRANSPARENT), ShellRelief.has(rec.variant))
 
 
 func _dress_hull(rec: Dictionary) -> void:
@@ -1932,6 +1944,7 @@ func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
 	rec["tints"] = tints
 	paint(rec.core, tints)
 	paint(rec.pod, tints)
+	_show_earned(rec)
 	_dress_ball(ball_look(), rec)
 	InkOutline.apply(rec.core, "pilot")
 	InkOutline.apply(rec.pod, "pilot")

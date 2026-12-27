@@ -5,6 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GLASS := preload("res://assets/shaders/roll_glass.gdshader")
 
+const WORN_META := "roll_glass_worn"
 const STAMPS := ["ring", "chevron", "burst", "cross", "square", "lane", "wave"]
 
 var coat := ShaderMaterial.new()
@@ -16,6 +17,7 @@ var _coat := Color.TRANSPARENT
 var _airflow := Vector4.ZERO
 var _axis := Vector3.UP
 var _trim := Vector4.ZERO
+var _worn := []
 
 
 func _init() -> void:
@@ -36,6 +38,12 @@ static func warm_view() -> MeshInstance3D:
 	return view
 
 
+# What the ball under this mount wears: its earned paint, or clear for none, and whether a shell stands proud of it.
+# The coat may come before or after the ball is dressed, so the mount keeps it.
+static func wear(mount: Node, paint: Color, proud: bool) -> void:
+	mount.set_meta(WORN_META, [paint, proud])
+
+
 # The parent is the actual rolling mount. The coating reads motion and kit without steering it.
 func show_speed(speed: float, reduced: bool, roll: RollResponse = null, pilot: Resource = null) -> void:
 	var motion := smoothstep(shows_between.x, shows_between.y, speed)
@@ -47,7 +55,15 @@ func show_speed(speed: float, reduced: bool, roll: RollResponse = null, pilot: R
 		_strength = strength
 		visible = strength > 0.0
 		set_instance_shader_parameter("strength", strength)
-	if not visible or roll == null:
+	if not visible:
+		return
+	var mount := get_parent()
+	var worn: Array = mount.get_meta(WORN_META, []) if mount != null else []
+	if _worn != worn:
+		_worn = worn
+		coat.set_shader_parameter("worn_paint", worn[0])
+		coat.set_shader_parameter("under_fittings", worn[1])
+	if roll == null:
 		return
 	if _pilot != pilot:
 		_pilot = pilot

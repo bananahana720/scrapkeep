@@ -484,7 +484,7 @@ func refresh_preview(animate := true) -> void:
 			_intro_left = STEP_SECONDS
 	else:
 		_rec["tints"] = tints
-		_painter.repaint_shell({"core": _rec.core, "pod": _rec.pod, "pilot": pilot}, tints)
+		_painter.repaint_shell({"core": _rec.core, "pod": _rec.pod, "pilot": pilot, "variant": variant}, tints)
 	if _rec.get("pilot") != null:
 		_painter.fit_outfit(_rec.pilot, look("outfit"), tints)
 	_preview_trail(look("trail"))

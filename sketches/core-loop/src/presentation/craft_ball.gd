@@ -11,6 +11,7 @@ const Mood := preload("res://src/presentation/craft_mood.gd")
 const Wind := preload("res://src/presentation/craft_wind.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
@@ -171,6 +172,8 @@ static func wall_of(stem: String) -> Dictionary:
 func paint_shell() -> void:
 	var core := _rolling
 	for view: MeshInstance3D in core.find_children("*", "MeshInstance3D", true, false) + ([core] if core is MeshInstance3D else []):
+		if view.name == ShellRelief.NODE:
+			continue  # stands outside the round outline and wears its own colours
 		for i in view.get_surface_override_material_count():
 			var mat := view.get_active_material(i) as ShaderMaterial
 			if mat != null and mat.shader == BallLooks.CUTAWAY_SHADER_RES:
