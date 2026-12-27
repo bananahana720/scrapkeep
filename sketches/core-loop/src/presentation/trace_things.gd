@@ -52,7 +52,7 @@ func stand(things: Array) -> void:
 
 
 # The unseen batch that holds the places.
-func places() -> MultiMesh:
+func unseen_batch() -> MultiMesh:
 	return _kicks.copies_of(0)[0][0]
 
 

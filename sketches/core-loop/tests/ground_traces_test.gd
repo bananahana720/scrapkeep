@@ -86,7 +86,7 @@ func _loose_checks() -> void:
 		var things := TraceThings.new()
 		things.stand([thing])
 		# The renderer reports an error in every picture in which a batch without a mesh is written to.
-		_t.check("%s: its unseen batch has a mesh" % kind, things.places().mesh != null)
+		_t.check("%s: its unseen batch has a mesh" % kind, things.unseen_batch().mesh != null)
 		_t.eq("%s: a ball that rolls past leaves it standing" % kind, _roll_by(things, 9.0), 0)
 		_t.check("%s: on its place" % kind, thing.transform.is_equal_approx(home))
 		_t.eq("%s: a ball that touches it knocks it away once" % kind, _roll_by(things, 4.5), 1)
