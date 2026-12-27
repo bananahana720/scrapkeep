@@ -10,7 +10,7 @@ const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const STEP_M := 1.1
 const LOOK_M := 0.7
 
-## This many pictures the clouds are drawn wherever the lens looks, with nothing to see. A picture under a full-screen
+## This many pictures the clouds are drawn with nothing to see while the wall stands. A picture under a full-screen
 ## cover does not count: the world is not drawn in it.
 const REHEARSED := 30
 
@@ -22,7 +22,6 @@ var _pictures := 0
 var _asked := 0
 var _drops := false
 var _clock := 0.0
-var _ends_at := 0.0
 
 
 ## Waits for `works` to take `row` away.
@@ -30,8 +29,7 @@ func wait(works: Node3D, row: Dictionary, ground: Callable) -> void:
 	_line = foot(row, ground)
 	_dust.build_along(self, _line, hash(row["id"]))
 	_splash.build_splash_along(self, _line, hash(row["id"]))
-	_ends_at = _dust.ends_at()
-	_stand_by(true)
+	_rehearse(true)
 	works.sank.connect(func(id: String, seen: bool) -> void:
 		if id != row["id"]:
 			return
@@ -46,7 +44,7 @@ func _get_ready() -> void:
 	if _pictures < REHEARSED and not get_viewport().disable_3d:
 		_pictures += 1
 		if _pictures == REHEARSED:
-			_stand_by(false)
+			_rehearse(false)
 	if not _finds_water():
 		return
 	if is_ready():
@@ -75,8 +73,7 @@ func _ask() -> void:
 
 func _drop() -> void:
 	_drops = true
-	if _pictures < REHEARSED:
-		_stand_by(false)
+	_rehearse(false)
 	var full := _finds_water() and _water.is_full()
 	while full and not is_ready():
 		_ask()
@@ -85,9 +82,9 @@ func _drop() -> void:
 	set_process(true)
 
 
-func _stand_by(everywhere: bool) -> void:
-	_dust.stand_by(everywhere)
-	_splash.stand_by(everywhere)
+func _rehearse(on: bool) -> void:
+	_dust.rehearse(on)
+	_splash.rehearse(on)
 
 
 ## How many puffs of dust and how many of the splash are left to draw.
@@ -138,5 +135,5 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_dust.pose(_clock)
 	_splash.pose(_clock)
-	if _clock >= _ends_at:
+	if _clock >= _dust.ends_at():
 		queue_free()

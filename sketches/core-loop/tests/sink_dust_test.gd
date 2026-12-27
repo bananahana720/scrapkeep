@@ -2,7 +2,7 @@
 # PLANT --plant-tall -> [no puff rises over the ball's top by more than a metre]: the cloud lies 2 m higher
 # PLANT --plant-dry -> [in standing water it is all splash]: nobody knows of the water
 # PLANT --plant-uncovered -> [a cover over the whole screen does not use up the pictures it is drawn in]: no cover
-# PLANT --plant-switched -> [as the wall drops nothing is switched on for it]: it was hidden before
+# PLANT --plant-looks -> [its paint does not look at the scene behind it, which costs the whole picture]: the blast's paint
 # PLANT --plant-late -> [phase 2: before the wall drops the water's bed is known]: the wall drops at once
 # PLANT --plant-stuck -> [soon it is gone]: its clock stands still
 extends SceneTree
@@ -26,8 +26,6 @@ const LOW_M := 3.1
 const GONE_S := 1.5
 ## No fight is shorter than this.
 const FIGHT_FRAMES := 90
-## Wider than any wall.
-const EVERYWHERE_M := 1000.0
 ## The wall is about 50 m long, and no gap in its dust is wider than this.
 const LONG_M := 40.0
 const GAP_M := 1.5
@@ -107,20 +105,20 @@ func _drops() -> void:
 	var cloud := _cloud(works)
 	if T.plant_active("--plant-stuck"):
 		cloud.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
+	if T.plant_active("--plant-looks"):
+		_paint(cloud).shader = BlastDust.SHADER
+	_t.check("its paint does not look at the scene behind it, which costs the whole picture", not _looks_behind(_paint(cloud).shader))
+	_t.check("the blast's paint does, so this check would see it", _looks_behind(BlastDust.SHADER))
 	root.disable_3d = not T.plant_active("--plant-uncovered")
 	await _frames(SinkDust.REHEARSED * 2)
-	_t.check("a cover over the whole screen does not use up the pictures it is drawn in", _everywhere(cloud))
+	_t.check("a cover over the whole screen does not use up the pictures it is drawn in", cloud.visible)
 	root.disable_3d = false
 	await _frames(10)
-	_t.check("while the wall stands it is drawn, for the graphics card, with no puff begun", cloud.visible and _everywhere(cloud) and _clock(cloud) < 0.0)
+	_t.check("while the wall stands it is drawn, for the graphics card, with no puff begun", cloud.visible and _clock(cloud) < 0.0)
 	await _frames(SinkDust.REHEARSED)
-	_t.check("and soon only where it lies", not _everywhere(cloud) and _clock(cloud) < 0.0)
-	if T.plant_active("--plant-switched"):
-		cloud.visible = false
-	var stood := [cloud.visible, cloud.custom_aabb]
+	_t.check("and soon no longer", not cloud.visible)
 	works.sink([WALL], true)
 	await _frames(3)
-	_t.eq("as the wall drops nothing is switched on for it", stood, [true, cloud.custom_aabb])
 	_t.check("as it drops the dust is there", (cloud.visible and _clock(cloud) > 0.0) or T.plant_active("--plant-stuck"))
 	await _frames(int(GONE_S * 60.0))
 	_t.check("soon it is gone", _cloud(works) == null)
@@ -161,12 +159,17 @@ func _splashes() -> void:
 		await _frames(1)
 
 
-func _everywhere(cloud: MultiMeshInstance3D) -> bool:
-	return cloud.custom_aabb.size.x > EVERYWHERE_M
+func _paint(cloud: MultiMeshInstance3D) -> ShaderMaterial:
+	return cloud.multimesh.mesh.surface_get_material(0)
+
+
+func _looks_behind(paint: Shader) -> bool:
+	return paint.get_shader_uniform_list().any(func(row: Dictionary) -> bool: return row.name == "depth_texture") \
+		or paint.code.contains("FEELS_THE_SCENE")
 
 
 func _clock(cloud: MultiMeshInstance3D) -> float:
-	return (cloud.multimesh.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("clock")
+	return _paint(cloud).get_shader_parameter("clock")
 
 
 func _was_gone() -> void:

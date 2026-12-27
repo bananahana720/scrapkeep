@@ -4,6 +4,7 @@ extends RefCounted
 ## shot and drawn in one piece. In play only a clock is moved on.
 
 const SHADER := preload("res://assets/shaders/blast_dust.gdshader")
+const LOW_SHADER := preload("res://assets/shaders/low_dust.gdshader")
 
 ## The cloud is gone this long after the first shot.
 const GONE_S := 5.8
@@ -21,7 +22,7 @@ const WATER_M := 0.2
 const LATTICE := 64
 const EVERYWHERE_M := 5000.0
 ## Puffs, and as many bits of grit, to each step of a line, and how long the puffs last.
-const LOW := 4
+const LOW := 2
 const LOW_S := 1.3
 
 var _view: MultiMeshInstance3D
@@ -29,6 +30,7 @@ var _paint: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 var _puffs: Array[Dictionary] = []
 var _seen_in: AABB
+var _paint_with := SHADER
 var _splashes := false
 var _flooded := false
 
@@ -63,10 +65,10 @@ func build(parent: Node3D, place: Transform3D, size: Vector3, waits: PackedFloat
 ## A low puff to both sides of `line` on the ground, gone after LOW_S.
 func build_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
 	_along(parent, line, key, func(at: Vector3, out: Vector3) -> void:
-		_puff(at + Vector3(_some(0.4), 0.2, _some(0.4)), out * _rng.randf_range(1.0, 5.0), Vector3(0.6, _rng.randf_range(1.1, 1.9), 0.3),
-			_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, LOW_TINT)
+		_puff(at + Vector3(_some(0.4), 0.2, _some(0.4)), out * _rng.randf_range(1.0, 5.0), Vector3(0.7, _rng.randf_range(1.4, 2.2), 0.3),
+			_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, LOW_TINT, at.y)
 		_puff(at + Vector3(_some(0.5), 0.1, _some(0.5)), out * _rng.randf_range(2.0, 7.0), Vector3(0.05, _rng.randf_range(0.08, 0.16), _rng.randf_range(1.5, 5.0)),
-			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.45), 1.0, GRIT))
+			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.45), 1.0, GRIT, at.y))
 
 
 ## The same where water stands on the ground: a white splash with drops, that thins out towards the water.
@@ -74,7 +76,7 @@ func build_splash_along(parent: Node3D, line: PackedVector3Array, key: int) -> v
 	_splashes = true
 	_along(parent, line, key, func(at: Vector3, out: Vector3) -> void:
 		var top := at.y + WATER_M
-		_puff(at + Vector3(_some(0.4), 0.5, _some(0.4)), out * _rng.randf_range(0.5, 3.0), Vector3(0.5, _rng.randf_range(0.8, 1.3), 0.5),
+		_puff(at + Vector3(_some(0.4), 0.5, _some(0.4)), out * _rng.randf_range(0.5, 3.0), Vector3(0.6, _rng.randf_range(1.0, 1.6), 0.5),
 			_rng.randf() * 0.08, _rng.randf_range(0.5, 0.85), 0.75, SPRAY, top)
 		_puff(at + Vector3(_some(0.5), 0.4, _some(0.5)), out * _rng.randf_range(1.0, 5.0), Vector3(0.05, _rng.randf_range(0.08, 0.15), _rng.randf_range(2.0, 4.5)),
 			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.4), 1.0, SPRAY, top))
@@ -82,6 +84,7 @@ func build_splash_along(parent: Node3D, line: PackedVector3Array, key: int) -> v
 
 func _along(parent: Node3D, line: PackedVector3Array, key: int, throw: Callable) -> void:
 	_rng.seed = key
+	_paint_with = LOW_SHADER
 	var box := AABB(line[0], Vector3.ZERO)
 	for i in line.size():
 		box = box.expand(line[i])
@@ -94,7 +97,7 @@ func _along(parent: Node3D, line: PackedVector3Array, key: int, throw: Callable)
 ## For a cloud along a line: at this point of it the bed can flood.
 func mark_bed(point: int) -> void:
 	for i in range(point * 2 * LOW, (point + 1) * 2 * LOW):
-		_puffs[i].water.z = 1.0
+		_puffs[i].base.z = 1.0
 		_view.multimesh.set_instance_transform(i, _stance(_puffs[i], Transform3D.IDENTITY))
 
 
@@ -106,15 +109,14 @@ func flood(under_water: bool) -> void:
 
 ## How many puffs there are to see.
 func count() -> int:
-	return _puffs.filter(func(puff: Dictionary) -> bool: return (_flooded and puff.water.z > 0.0) == _splashes).size()
+	return _puffs.filter(func(puff: Dictionary) -> bool: return (_flooded and puff.base.z > 0.0) == _splashes).size()
 
 
-## Draws it before the first puff, with nothing to see, so that starting it changes only the clock. `everywhere`: also when
-## the lens looks elsewhere, so that the graphics card has all it needs.
-func stand_by(everywhere: bool) -> void:
+## Draws it with nothing to see, wherever the lens looks, so that the graphics card has all it needs before the first puff.
+func rehearse(on: bool) -> void:
 	pose(-1.0)
-	_view.visible = true
-	_view.custom_aabb = _seen_in.grow(EVERYWHERE_M) if everywhere else _seen_in
+	_view.visible = on
+	_view.custom_aabb = _seen_in.grow(EVERYWHERE_M) if on else _seen_in
 
 
 func pose(t: float) -> void:
@@ -136,13 +138,13 @@ func _some(most: float) -> float:
 	return _rng.randf_range(-most, most)
 
 
-func _puff(at: Vector3, fly: Vector3, grow: Vector3, start: float, life: float, thick: float, tint: Color, water_y := NAN) -> void:
+func _puff(at: Vector3, fly: Vector3, grow: Vector3, start: float, life: float, thick: float, tint: Color, stands_on_y := NAN) -> void:
 	_puffs.append({"at": at, "fly": fly, "grow": grow, "start": start, "life": life, "thick": thick,
-		"tint": tint.srgb_to_linear() * _rng.randf_range(0.8, 1.2), "seed": _rng.randf(), "water": Vector3.ZERO if is_nan(water_y) else Vector3(water_y, 1.0, 0.0)})
+		"tint": tint.srgb_to_linear() * _rng.randf_range(0.8, 1.2), "seed": _rng.randf(), "base": Vector3.ZERO if is_nan(stands_on_y) else Vector3(stands_on_y, 1.0, 0.0)})
 
 
 static func _stance(puff: Dictionary, place: Transform3D) -> Transform3D:
-	return Transform3D(Basis(place.basis * puff.fly, puff.grow, puff.water), place * puff.at)
+	return Transform3D(Basis(place.basis * puff.fly, puff.grow, puff.base), place * puff.at)
 
 
 func _lattice() -> ImageTexture:
@@ -157,7 +159,7 @@ func _draw(parent: Node3D, place: Transform3D, seen_in: AABB) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	_paint = ShaderMaterial.new()
-	_paint.shader = SHADER
+	_paint.shader = _paint_with
 	_paint.set_shader_parameter("lattice", _lattice())
 	_paint.set_shader_parameter("splashes", float(_splashes))
 	quad.material = _paint
