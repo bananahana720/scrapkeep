@@ -6,9 +6,10 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const TUNE := "tune"
 const CAMERA := "camera"
+const FEEL := "feel"
 const DIRECTOR := "director"
-# The camera's own sheet of values, where the game has one. It gives a live copy; the file it ships stays as it is.
-const CAMERA_SHEET := "res://src/movement/camera_tuning.gd"
+# The movement's own sheets of values, where the game has them. Each gives a live copy; the file it ships stays as it is.
+const SHEETS := {FEEL: "res://src/movement/feel_tuning.gd", CAMERA: "res://src/movement/camera_tuning.gd"}
 const NEAR_CAP := "near_cap"
 const MOVEMENT := {
 	"drive_accel": "Push", "cruise": "Rolling speed", "air_control": "Steering in the air", "gravity": "Gravity",
@@ -20,6 +21,14 @@ const MOVEMENT := {
 const CAMERA_LABELS := {
 	"rest_arm": "Distance at rest", "roll_arm": "Distance while rolling", "fov_rest": "View width at rest", "fov_fast": "View width at speed",
 	"look_ahead_m": "Look ahead", "roll_lead_m": "Look ahead while rolling", "roll_follow": "How closely it follows"}
+const FEEL_LABELS := {
+	"coyote_time": "Late jump still counts, s", "jump_buffer": "Early jump waits, s", "boost_buffer": "Early boost waits, s",
+	"action_buffer_s": "Other early keys wait, s", "slam_buffer_s": "Early slam waits, s", "empty_throw_s": "Missed hook is back after, s",
+	"hook_tap_s": "Short hook press, s", "boost_impulse": "Boost speed", "boost_cooldown": "Time between boosts, s",
+	"boost_by_key": "Boost goes where the keys point", "brake_resistance": "Brake", "brake_turn_boost": "Sharper turn while braking",
+	"steer_full_at": "Diagonal turn is back at, times cruise", "steer_gain": "Diagonal turn", "steer_follow": "Turn follows a sprint",
+	"stick_accel": "Hold on the ground", "stick_speed": "Holds fully up to speed", "quad_drag": "Air drag"}
+const SHEET_LABELS := {FEEL: FEEL_LABELS, CAMERA: CAMERA_LABELS}
 const DIRECTOR_SPECS := [
 	{"key": "interval_scale", "label": "Time between groups, times", "min": 0.2, "max": 3.0, "step": 0.05, "value": 1.0},
 	{"key": "pack_scale", "label": "Enemies at once, times", "min": 0.2, "max": 3.0, "step": 0.05, "value": 1.0},
@@ -30,27 +39,29 @@ const DIRECTOR_SPECS := [
 var rows := {}
 var _game
 var _director := {}
-var _sheet: Resource
+var _sheets := {}
 
 
 func setup(game) -> void:
 	_game = game
 	for spec in Tuning.SPECS:
 		_add(spec, TUNE, MOVEMENT.get(spec["key"], spec["label"]), game.tuning.base(spec["key"]))
-	if ResourceLoader.exists(CAMERA_SHEET):
-		add_camera(load(CAMERA_SHEET).live())
+	for head in SHEETS:
+		if ResourceLoader.exists(SHEETS[head]):
+			add_sheet(head, load(SHEETS[head]).live())
 	for spec in DIRECTOR_SPECS:
 		_add(spec, DIRECTOR, spec["label"], spec["value"])
 	rows[NEAR_CAP]["was"] = float(game.world.director.NEAR_FIGHTER_CAP)
 
 
 # Each value brings its own range: "min, max, step".
-func add_camera(sheet: Resource) -> void:
-	_sheet = sheet
+func add_sheet(head: String, sheet: Resource) -> void:
+	_sheets[head] = sheet
+	var labels: Dictionary = SHEET_LABELS[head]
 	for row in sheet.get_property_list():
-		if CAMERA_LABELS.has(row["name"]):
+		if labels.has(row["name"]):
 			var span: PackedFloat64Array = row["hint_string"].split_floats(",")
-			_add({"key": row["name"], "min": span[0], "max": span[1], "step": span[2]}, CAMERA, CAMERA_LABELS[row["name"]], sheet.get(row["name"]))
+			_add({"key": row["name"], "min": span[0], "max": span[1], "step": span[2]}, head, labels[row["name"]], sheet.get(row["name"]))
 
 
 func _add(spec: Dictionary, head: String, label: String, was: float) -> void:
@@ -65,8 +76,8 @@ func read(key: String) -> float:
 	match rows[key].head:
 		TUNE:
 			return _game.tuning.base(key)
-		CAMERA:
-			return _sheet.get(key)
+		CAMERA, FEEL:
+			return _sheets[rows[key].head].get(key)
 	return _director.get(key, rows[key].was)
 
 
@@ -76,8 +87,8 @@ func write(key: String, value: float) -> void:
 	match row.head:
 		TUNE:
 			_game.tuning.set_value(key, value)
-		CAMERA:
-			_sheet.set(key, value)
+		CAMERA, FEEL:
+			_sheets[row.head].set(key, value)
 		DIRECTOR:
 			_director[key] = value
 			_push(key)

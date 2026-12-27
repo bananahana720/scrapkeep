@@ -48,6 +48,7 @@ func _run() -> void:
 	await process_frame
 	await _check_actions()
 	await _check_nudge()
+	_check_own_sheets()
 	_check_room()
 	_check_everything()
 	_check_new_run_marks()
@@ -195,7 +196,7 @@ class Sheet:
 func _check_camera_values() -> void:
 	var sheet := Sheet.new()
 	var values := Values.new()
-	values.add_camera(sheet)
+	values.add_sheet(Values.CAMERA, sheet)
 	_t.eq("the camera's sheet brings its range", [values.keys_of(Values.CAMERA), values.rows["rest_arm"].min, values.rows["rest_arm"].max,
 		values.rows["rest_arm"].step], [["rest_arm"], 4.5, 12.0, 0.1])
 	values.write("rest_arm", 99.0)
@@ -203,6 +204,23 @@ func _check_camera_values() -> void:
 	_t.eq("it copies as a command", values.command("rest_arm"), "camera rest_arm 12")
 	values.reset("rest_arm")
 	_t.eq("reset gives the shipped one back", sheet.rest_arm, 7.5)
+
+
+# The real sheets, through the typed commands: the live copy changes, the shipped file does not.
+func _check_own_sheets() -> void:
+	for row in [[Values.FEEL, Values.FEEL_LABELS, "jump_buffer", 0.3], [Values.CAMERA, Values.CAMERA_LABELS, "rest_arm", 9.0]]:
+		var head: String = row[0]
+		var key: String = row[2]
+		var path: String = Values.SHEETS[head]
+		if not ResourceLoader.exists(path):
+			continue
+		var sheet = load(path)
+		var shipped: float = load(sheet.SHIPPED).get(key)
+		_t.eq("%s: every named value is there" % head, _page.values.keys_of(head).size(), row[1].size())
+		_ask("%s %s %s" % [head, key, row[3]])
+		_t.eq("%s: the game's live copy changes, the shipped one stays" % head, [sheet.live().get(key), load(sheet.SHIPPED).get(key)], [row[3], shipped])
+		_ask("%s %s reset" % [head, key])
+		_t.eq("%s: and goes back" % head, sheet.live().get(key), shipped)
 
 
 func _check_save_folders() -> void:

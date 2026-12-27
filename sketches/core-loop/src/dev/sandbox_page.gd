@@ -31,7 +31,7 @@ const LESS := KEY_BRACKETLEFT
 const MORE := KEY_BRACKETRIGHT
 const HAND := UiTokens.Hand.OLD_WORKS
 # What may be typed or scripted before everything is shown, beside the lists' own ids.
-const PLAIN := ["god", "heal", "clear", "time", "freeze", "calm", "minute", "director", "camera", "values", "pin", "tune", "unpause", "cls"]
+const PLAIN := ["god", "heal", "clear", "time", "freeze", "calm", "minute", "director", "camera", "feel", "values", "pin", "tune", "unpause", "cls"]
 
 var known := Known.new()
 var values := Values.new()
@@ -132,6 +132,8 @@ func _register(commands) -> void:
 	commands.add("director", "[key <value|reset>]", "read or change one spawn director value", _cmd_value.bind(Values.DIRECTOR))
 	if not values.keys_of(Values.CAMERA).is_empty():
 		commands.add("camera", "[key <value|reset>]", "read or change one camera value", _cmd_value.bind(Values.CAMERA))
+	if not values.keys_of(Values.FEEL).is_empty():
+		commands.add("feel", "[key <value|reset>]", "read or change how the ball answers a key", _cmd_value.bind(Values.FEEL))
 	commands.add("pin", "[key|off]", "the value that [ and ] change while you roll", _cmd_pin)
 	commands.add("values", "[copy|reset]", "copy every changed value, or put them all back", _cmd_values)
 
@@ -288,6 +290,9 @@ func fill(page: Control) -> void:
 	_fill_rows(page, Values.DIRECTOR)
 	_section(page, "Movement")
 	_fill_rows(page, Values.TUNE)
+	if not values.keys_of(Values.FEEL).is_empty():
+		_section(page, "How the ball answers")
+		_fill_rows(page, Values.FEEL)
 	if not values.keys_of(Values.CAMERA).is_empty():
 		_section(page, "Camera")
 		_fill_rows(page, Values.CAMERA)
