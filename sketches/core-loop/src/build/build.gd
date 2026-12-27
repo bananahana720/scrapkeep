@@ -5,6 +5,7 @@ const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
+const WardenBet := preload("res://src/build/warden_bet.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
@@ -111,6 +112,7 @@ const RACKS := "racks"
 var _vaults_paid := 0
 var _overtimes_paid := 0
 var called_shot: Node3D
+var warden_bet: WardenBet
 var panel_overflow := 0
 var panel_effective := {}
 var _stage_dry := 0
@@ -240,6 +242,8 @@ func setup(ctx_ref) -> void:
 	called_shot = CalledShot.new()
 	ctx.root.add_child(called_shot)
 	called_shot.setup(ctx)
+	warden_bet = WardenBet.new()
+	warden_bet.setup(ctx.run, ctx.events, _roll_bet_prize)
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
@@ -1898,6 +1902,11 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed, ctx.flow.run_key(), ctx.flow.stage(), source])
 	return rng
+
+
+func _roll_bet_prize(rarities: Array) -> String:
+	var found: Array = Parts.roll_for_stage(_offer_rng(WardenBet.SOURCE), rarities, _class_id(), ctx.run.parts, 1, ctx.flow.stage())
+	return String(found[0]) if not found.is_empty() else ""
 
 
 func _on_gate_unbarred(_index: int, at: Vector3) -> void:
