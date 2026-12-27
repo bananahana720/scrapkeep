@@ -33,6 +33,9 @@ var _wide := 0.0
 # `wide` how far to either side the water takes a ball.
 func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Count, wide: float, riding: bool) -> void:
 	_rest = maxf(0.0, _rest - dt)
+	# The next water is there: what was said about the time no longer holds.
+	if count.live() and (why == EARLY or why == LATE):
+		why = ""
 	if riding:
 		# Being carried is a try of its own, whatever was said on the way to it.
 		if not _rode:

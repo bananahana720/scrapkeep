@@ -330,7 +330,6 @@ func step(w, delta: float) -> void:
 	# behind it is the ride, not a lingering floor attack.
 	if count.phase > 1 and not pouring and Count.in_splash(rel):
 		_hurt(w, "water")
-		misses.tell(Miss.EARLY)
 	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		# A rider's bow wave reaches the rack before the lens can.
