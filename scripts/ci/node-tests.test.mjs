@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  DURATION_HINTS_MS,
   EXCLUDED_TESTS,
   FFMPEG_TESTS,
   OWN_JOB_TESTS,
@@ -110,6 +111,15 @@ test("selectShardFiles balances known-heavy tests via LPT and preserves disjoint
     h1.includes("scripts/alpha-rc.test.mjs"),
     "top two heavy files should split across shards",
   );
+
+  const staleHintPaths = Object.keys(DURATION_HINTS_MS).filter(
+    (key) => key.includes("/") && !existsSync(path.join(root, key)),
+  );
+  assert.deepEqual(
+    staleHintPaths,
+    [],
+    `stale DURATION_HINTS_MS entries: ${staleHintPaths.join(", ")}`,
+  );
 });
 
 test("buildNodeTestArgs rejects malformed shards and unseeded shuffled shards", () => {
@@ -162,13 +172,22 @@ test("N1 zero orphaned tests: package.json test script covers every non-legacy r
     mkdirSync(path.join(tmp, "scripts/sub"), { recursive: true });
     mkdirSync(path.join(tmp, "tests/legacy"), { recursive: true });
     mkdirSync(path.join(tmp, "tests/fixtures"), { recursive: true });
+    mkdirSync(path.join(tmp, "sketches/core-loop/assets"), { recursive: true });
+    mkdirSync(path.join(tmp, "sketches/core-loop/src"), { recursive: true });
+    mkdirSync(path.join(tmp, "sketches/core-loop/tests"), { recursive: true });
+    mkdirSync(path.join(tmp, "sketches/core-loop/tools"), { recursive: true });
     writeFileSync(path.join(tmp, "scripts/a.test.mjs"), "");
     writeFileSync(path.join(tmp, "scripts/sub/orphan.test.mjs"), "");
     writeFileSync(path.join(tmp, "tests/legacy/ignored.test.js"), "");
     writeFileSync(path.join(tmp, "tests/fixtures/ignored.test.js"), "");
+    writeFileSync(path.join(tmp, "sketches/core-loop/assets/ignored.test.mjs"), "");
+    writeFileSync(path.join(tmp, "sketches/core-loop/src/ignored.test.mjs"), "");
+    writeFileSync(path.join(tmp, "sketches/core-loop/tests/ignored.test.mjs"), "");
+    writeFileSync(path.join(tmp, "sketches/core-loop/tools/kept.test.mjs"), "");
     assert.deepEqual(discoverRepoTestFiles(tmp), [
       "scripts/a.test.mjs",
       "scripts/sub/orphan.test.mjs",
+      "sketches/core-loop/tools/kept.test.mjs",
     ]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
