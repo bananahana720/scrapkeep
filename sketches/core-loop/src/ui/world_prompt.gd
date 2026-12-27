@@ -9,6 +9,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 
 
 const DETAIL_RANGE := 12.0
@@ -45,6 +46,14 @@ var _parts := {"title": "", "detail": "", "icon": DEFAULT_ICON}
 var _parsed_from := ""
 var keycap := ""
 var gauge := -1.0
+# How far the key has been held, 0 to 1. Below 0 a press is enough. The word stands before the key, and the track under both
+# fills; after a tap it runs empty again, so that a tap is seen to be too short.
+const HOLD_WORD := "HOLD"
+const HOLD_TRACK_H := 4.0
+const HOLD_ROOM := 9.0
+const HOLD_EMPTIES := 2.0
+var hold := -1.0
+var _hold_drawn := 0.0
 var _glyph := false
 var _last_sig := ""
 var _equipment: Texture2D
@@ -218,7 +227,9 @@ func shown_lines() -> PackedStringArray:
 func drawn_words() -> PackedStringArray:
 	if not visible or is_empty():
 		return PackedStringArray()
-	var out := Keycap.words(keycap) if keycap != "" else PackedStringArray()
+	var out := PackedStringArray([_hold_word()]) if _hold_word() != "" else PackedStringArray()
+	if keycap != "":
+		out.append_array(Keycap.words(keycap))
 	out.append_array(shown_lines())
 	return out
 
@@ -247,7 +258,35 @@ static func row_width(line: String, size: int) -> float:
 
 
 func cap_width() -> float:
-	return Keycap.size_of(keycap, ICON).x + ICON_GAP if keycap != "" else 0.0
+	return Keycap.size_of(keycap, ICON).x + ICON_GAP + _hold_word_width() if keycap != "" else 0.0
+
+
+func set_hold(share: float) -> void:
+	if (share < 0.0) != (hold < 0.0):
+		_hold_drawn = 0.0
+		queue_redraw()
+	hold = share
+
+
+func held() -> bool:
+	return keycap != "" and hold >= 0.0
+
+
+# A title that starts with the word needs no second one.
+func _hold_word() -> String:
+	return HOLD_WORD if held() and not String(parts()["title"]).to_upper().begins_with(HOLD_WORD) else ""
+
+
+func _hold_word_width() -> float:
+	return row_width(_hold_word(), TITLE_SIZE) + ICON_GAP if _hold_word() != "" else 0.0
+
+
+func _step_hold(delta: float) -> void:
+	var share := maxf(hold, 0.0)
+	var next := share if share >= _hold_drawn else maxf(share, _hold_drawn - HOLD_EMPTIES * delta)
+	if next != _hold_drawn:
+		_hold_drawn = next
+		queue_redraw()
 
 
 func _title_row_width(size: int) -> float:
@@ -297,7 +336,7 @@ func drawn_rows() -> Array:
 
 func _extent_of(title_size_px: int, lines: PackedStringArray, width: float) -> Vector2:
 	var font := UiFonts.bold()
-	var height := maxf(ICON, font.get_height(title_size_px))
+	var height := maxf(ICON, font.get_height(title_size_px)) + (HOLD_ROOM if held() else 0.0)
 	for i in range(1, lines.size()):
 		height += LINE_GAP + font.get_height(detail_size())
 	return Vector2(width, height)
@@ -327,6 +366,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		_poll_accum = 0.0
 		return
+	_step_hold(delta)
 	if _last_sig != "":
 		_poll_accum += delta
 		if _poll_accum < 0.096:
@@ -423,6 +463,11 @@ func _draw() -> void:
 	var x := (extent.x - float(rows[0]["width"])) * 0.5
 	if keycap != "":
 		var cap := Keycap.size_of(keycap, ICON)
+		if held():
+			InstrumentKit.track(self, Rect2(x, row_h + (HOLD_ROOM - HOLD_TRACK_H) * 0.5, _hold_word_width() + cap.x, HOLD_TRACK_H), _hold_drawn)
+		if _hold_word() != "":
+			UiDraw.text(self, x, row_h * 0.5, _hold_word(), TITLE_SIZE, ink)
+			x += _hold_word_width()
 		Keycap.draw(self, Vector2(x + cap.x * 0.5, row_h * 0.5), keycap, ink, ICON)
 		x += cap.x + ICON_GAP
 	if _trading():
@@ -443,7 +488,7 @@ func _draw() -> void:
 	var at := Vector2(x + ICON + ICON_GAP, baseline)
 	draw_string_outline(font, at, lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, title_size(), 6, outline)
 	draw_string(font, at, lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, title_size(), ink)
-	var y := row_h
+	var y := row_h + (HOLD_ROOM if held() else 0.0)
 	for i in range(1, lines.size()):
 		y += LINE_GAP + font.get_ascent(detail_size())
 		var w: float = rows[i]["width"]

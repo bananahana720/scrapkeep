@@ -464,6 +464,10 @@ func hold_fraction() -> float:
 	return clampf(float(_hold.get("seconds", 0.0)) / Interactables.HOLD_SECONDS, 0.0, 1.0) if not _hold.is_empty() else 0.0
 
 
+func hold_of(device) -> float:
+	return hold_fraction() if not _hold.is_empty() and _hold["device"] == device else 0.0
+
+
 func _find_refused(ball: Vector3):
 	var forward := _forward()
 	var best = null
