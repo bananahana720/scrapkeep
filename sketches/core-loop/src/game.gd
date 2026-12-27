@@ -1,5 +1,6 @@
 extends Node3D
 
+const BeforeDraw := preload("res://src/core/before_draw.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const WorkerLine := preload("res://src/core/worker_line.gd")
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
@@ -1364,7 +1365,7 @@ func _profile_first_frames() -> void:
 	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
 	_arrivals.watch(get_tree())
 	while not _gameplay_ready and is_inside_tree():
-		await RenderingServer.frame_pre_draw
+		await BeforeDraw.moment()
 		var start := Time.get_ticks_usec()
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()

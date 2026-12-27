@@ -452,7 +452,8 @@ func _grab_into(row: Dictionary, rare := false, force := false) -> void:
 			row.erase("grabbing")
 			return
 		var vp_tex := get_viewport().get_texture()
-		var rd := RenderingServer.get_rendering_device()
+		# Only the thread that draws may ask the card itself. From any other the picture is fetched the slow way.
+		var rd := RenderingServer.get_rendering_device() if RenderingServer.is_on_render_thread() else null
 		var rd_tex := RenderingServer.texture_get_rd_texture(vp_tex.get_rid()) if (rd != null and vp_tex != null) else RID()
 		if rd != null and rd_tex.is_valid():
 			var fmt := rd.texture_get_format(rd_tex)

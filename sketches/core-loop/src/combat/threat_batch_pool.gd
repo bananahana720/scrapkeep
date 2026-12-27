@@ -4,6 +4,7 @@ extends Node3D
 # Collapses per-hazard / per-telegraph MeshInstance3D layers into ~8 pooled MultiMeshInstance3D draws
 # and coalesces multi-tick motion updates to one upload per rendered frame via frame_pre_draw.
 
+const BeforeDraw := preload("res://src/core/before_draw.gd")
 const CueWarm := preload("res://src/combat/boss_cue_warm.gd")
 const SEGMENTS := 48
 const BATCH_SHADER_INC := "res://assets/shaders/telegraph_batch.gdshaderinc"
@@ -446,13 +447,13 @@ class TriBucket:
 
 func _enter_tree() -> void:
 	if not _connected:
-		RenderingServer.frame_pre_draw.connect(_flush)
+		BeforeDraw.moment().connect(_flush)
 		_connected = true
 
 
 func _exit_tree() -> void:
-	if _connected and RenderingServer.frame_pre_draw.is_connected(_flush):
-		RenderingServer.frame_pre_draw.disconnect(_flush)
+	if _connected and BeforeDraw.moment().is_connected(_flush):
+		BeforeDraw.moment().disconnect(_flush)
 	_connected = false
 	_buckets.clear()
 	_dirty_painters.clear()

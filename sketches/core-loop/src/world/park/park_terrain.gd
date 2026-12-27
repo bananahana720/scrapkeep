@@ -8,6 +8,7 @@ static var draw_regions := true
 # one and hops. Within one body the engine takes such inner edges out. false gives every tile its own body.
 static var one_body := true
 
+const BeforeDraw := preload("res://src/core/before_draw.gd")
 const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -748,8 +749,8 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	terrain3d = render if draw_regions else null
 	if terrain3d != null:
 		dress_floor(render, id)
-		if not RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
-			RenderingServer.frame_pre_draw.connect(_align_on_cut)
+		if not BeforeDraw.moment().is_connected(_align_on_cut):
+			BeforeDraw.moment().connect(_align_on_cut)
 	baked = has_bake(id)
 	name = "Ground"
 	if terrain3d != null and CliffSkin.has_bake(id):
@@ -915,8 +916,8 @@ func _align_on_cut() -> void:
 func stop_build() -> void:
 	if is_instance_valid(terrain3d) and terrain3d.visibility_changed.is_connected(_show_surface):
 		terrain3d.visibility_changed.disconnect(_show_surface)
-	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
-		RenderingServer.frame_pre_draw.disconnect(_align_on_cut)
+	if BeforeDraw.moment().is_connected(_align_on_cut):
+		BeforeDraw.moment().disconnect(_align_on_cut)
 	_cancel.stop()
 	set_process(false)
 	if _task != -1:

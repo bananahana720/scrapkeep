@@ -5,6 +5,7 @@ extends Node3D
 # Every ring is cut into slices and only those in view are drawn. One bundle a park (tools/far_bundle.py)
 # loads and unpacks on a worker thread with the park. No collision, no shadows.
 
+const BeforeDraw := preload("res://src/core/before_draw.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
@@ -511,8 +512,8 @@ func _light_up() -> void:
 
 # Also when the land moves to another parent.
 func _enter_tree() -> void:
-	if is_ready() and not _early and not RenderingServer.frame_pre_draw.is_connected(_show_slices):
-		RenderingServer.frame_pre_draw.connect(_show_slices)
+	if is_ready() and not _early and not BeforeDraw.moment().is_connected(_show_slices):
+		BeforeDraw.moment().connect(_show_slices)
 
 
 # A ring's slices share one paint.
@@ -793,8 +794,8 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
-	if RenderingServer.frame_pre_draw.is_connected(_show_slices):
-		RenderingServer.frame_pre_draw.disconnect(_show_slices)
+	if BeforeDraw.moment().is_connected(_show_slices):
+		BeforeDraw.moment().disconnect(_show_slices)
 	if _unpacking >= 0:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1

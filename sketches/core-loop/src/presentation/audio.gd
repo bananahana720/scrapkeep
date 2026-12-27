@@ -1,5 +1,6 @@
 extends Node
 
+const BeforeDraw := preload("res://src/core/before_draw.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -1557,8 +1558,8 @@ func _start_keepalive() -> void:
 	if not live_output or SimClock.ticks or _keepalive_thread != null or not is_inside_tree():
 		return
 	if not AppShell.headless():
-		if not RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
-			RenderingServer.frame_pre_draw.connect(begin_render_draw_window)
+		if not BeforeDraw.moment().is_connected(begin_render_draw_window):
+			BeforeDraw.moment().connect(begin_render_draw_window)
 		if not RenderingServer.frame_post_draw.is_connected(end_render_draw_window):
 			RenderingServer.frame_post_draw.connect(end_render_draw_window)
 	_keepalive_stop = false
@@ -1575,8 +1576,8 @@ func _stop_keepalive() -> void:
 	_draw_window_open = false
 	_pump_mutex.unlock()
 	if not AppShell.headless():
-		if RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
-			RenderingServer.frame_pre_draw.disconnect(begin_render_draw_window)
+		if BeforeDraw.moment().is_connected(begin_render_draw_window):
+			BeforeDraw.moment().disconnect(begin_render_draw_window)
 		if RenderingServer.frame_post_draw.is_connected(end_render_draw_window):
 			RenderingServer.frame_post_draw.disconnect(end_render_draw_window)
 	if _keepalive_thread != null:

@@ -1,5 +1,6 @@
 extends Node
 
+const BeforeDraw := preload("res://src/core/before_draw.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const DriverCache := preload("res://src/core/driver_cache.gd")
 const Patience := preload("res://src/core/patience.gd")
@@ -196,7 +197,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_driver_size = DriverCache.size(driver_file)
 	if not wordless and not force_live and ready_check.is_valid():
 		_draw_total = _compiled()
-		RenderingServer.frame_pre_draw.connect(_before_draw)
+		BeforeDraw.moment().connect(_before_draw)
 		RenderingServer.frame_post_draw.connect(_after_draw)
 	var stamped := _dress_word(taken_part)
 	# The comic word stands on the bare panel only. The name of a part just taken stands on a picture too.
@@ -308,8 +309,8 @@ func _stop_monitoring() -> void:
 	if _preparation != null:
 		_preparation.queue_free()
 		_preparation = null
-	if RenderingServer.frame_pre_draw.is_connected(_before_draw):
-		RenderingServer.frame_pre_draw.disconnect(_before_draw)
+	if BeforeDraw.moment().is_connected(_before_draw):
+		BeforeDraw.moment().disconnect(_before_draw)
 		RenderingServer.frame_post_draw.disconnect(_after_draw)
 	_rest = null
 	if settling:
