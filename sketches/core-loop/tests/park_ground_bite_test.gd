@@ -15,6 +15,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -63,6 +64,17 @@ class Wall:
 
 class World:
 	extends Node3D
+
+
+class FakeParkMap:
+	extends RefCounted
+	var park := {}
+
+	func _init(park_data: Dictionary) -> void:
+		park = park_data
+
+	func sky_below() -> float:
+		return -INF
 
 
 func _initialize() -> void:
@@ -117,6 +129,7 @@ func _run() -> void:
 	render.queue_free()
 	await process_frame
 	await _check_planted_and_others(holder)
+	await _check_berm_mask_reuse(holder)
 	quit(t.verdict())
 
 
@@ -570,3 +583,59 @@ func _check_planted_and_others(holder: Node3D) -> void:
 		ground.queue_free()
 		render.queue_free()
 		await process_frame
+
+
+# _berm_mask_state reuses state.map.park when state.map is valid and matches state.map_id (without mutating it),
+# and falls back to reading park_<id>.json when state.map is null, lacks park/park_rows, or belongs to another park.
+func _check_berm_mask_reuse(holder: Node3D) -> void:
+	var live_pit_rows := {"park_pit": BERM_ROWS, "_force_live": []}
+	var pit_map := ParkMap.new("res://src/world/park/park_pit.json")
+	var dam_map := ParkMap.new("res://src/world/park/park_dam.json")
+	var pit_before := JSON.stringify(pit_map.park)
+
+	var from_null := await _run_berm_case(holder, "BermNull", "park_pit", null, live_pit_rows)
+	var from_map := await _run_berm_case(holder, "BermMap", "park_pit", pit_map, live_pit_rows)
+	t.check("reusing matching state.map.park masks the exact same park_pit vertices as null fallback",
+		from_map > 0 and from_map == from_null, "map=%d null=%d" % [from_map, from_null])
+	t.check("reusing state.map.park does not mutate it", JSON.stringify(pit_map.park) == pit_before)
+
+	# Planted synthetic berm row absent from disk park_pit.json proves state.map.park is actually read when map_id matches.
+	var planted_row := {
+		"id": "planted_in_memory_berm",
+		"stamp": "ridge",
+		"at": [0.0, 0.0],
+		"size": [20.0, 4.0, 10.0],
+		"yaw_deg": 0.0,
+	}
+	var planted_berm := {"park_pit": ["planted_in_memory_berm"]}
+	var planted_match := await _run_berm_case(holder, "BermPlantedMatch", "park_pit",
+		FakeParkMap.new({"map": "park_pit", "park_rows": [planted_row]}), planted_berm)
+	t.check("matching state.map.park is used directly (planted in-memory berm masked)", planted_match > 0, str(planted_match))
+
+	var planted_mismatch := await _run_berm_case(holder, "BermPlantedMismatch", "park_pit",
+		FakeParkMap.new({"map": "park_dam", "park_rows": [planted_row]}), planted_berm)
+	t.eq("mismatched state.map.park is rejected and falls back to disk (planted berm absent on disk)", planted_mismatch, 0)
+
+	var from_wrong_map := await _run_berm_case(holder, "BermWrongMap", "park_pit", dam_map, live_pit_rows)
+	t.eq("mismatched real ParkMap falls back to disk park_pit.json", from_wrong_map, from_null)
+
+	var from_no_park := await _run_berm_case(holder, "BermNoPark", "park_pit", Ramp.new(), live_pit_rows)
+	t.eq("state.map without a park dictionary falls back to disk park_pit.json", from_no_park, from_null)
+
+	var from_partial := await _run_berm_case(holder, "BermPartial", "park_pit",
+		FakeParkMap.new({"map": "park_pit"}), live_pit_rows)
+	t.eq("state.map with partial park dictionary (no park_rows) falls back to disk park_pit.json", from_partial, from_null)
+
+
+func _run_berm_case(holder: Node3D, label: String, id: String, map: RefCounted, rows: Dictionary) -> int:
+	var r: Node3D = ParkTerrain.make_render(holder, label)
+	var g := ParkTerrain.new()
+	holder.add_child(g)
+	g.berm_rows = rows
+	g.start(id, map, false, r)
+	await process_frame
+	var masked: int = g.bite_masked
+	g.queue_free()
+	r.queue_free()
+	await process_frame
+	return masked

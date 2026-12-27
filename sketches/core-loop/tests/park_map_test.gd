@@ -5,8 +5,14 @@ extends SceneTree
 # park fixture, in the shapes those readers take, and a park that fails the schema fills
 # nothing (design-v3/PARK.md 2.9, K-UNITS KB2).
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Activities := preload("res://src/world/activities.gd")
+
+const ALL_PARKS := [
+	"park_dam", "park_flume", "park_pit", "park_sinkhole",
+	"park_islands", "park_crown", "park_kilns", "park_track", "park_test",
+]
 
 const EPS := 0.001
 
@@ -32,6 +38,7 @@ func _run() -> void:
 	_contraptions(map)
 	_activities(map)
 	_scatter(map)
+	_ride_lines_and_trail()
 	_bad_park()
 	print("park_map_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
@@ -137,3 +144,64 @@ func _bad_park() -> void:
 	var named: bool = map.errors.any(func(e): return e["id"] == "test_clear" and e["rule"] == "handling")
 	_report("bad park names its row and fills nothing", not map.ok and named and map.spawn == Vector2.ZERO
 		and map.contraptions.is_empty() and map.landmark == Vector3.INF, str(map.errors))
+
+
+func _ride_lines_and_trail() -> void:
+	var object_vars := []
+	var prop_diffs := []
+	var missing_hits := []
+	var false_hits := []
+	var sample_id := ""
+	var sample_park := {}
+	var sample_spawn := Vector2.ZERO
+	for id: String in ALL_PARKS:
+		var park_path := "res://src/world/park/%s.json" % id
+		var m1 := ParkMap.new(park_path)
+		var m2 := ParkMap.new(park_path)
+		if not m1.ok or not m2.ok:
+			prop_diffs.append("%s failed to load" % id)
+			continue
+		for prop in m1.get_property_list():
+			if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				var val1: Variant = m1.get(prop.name)
+				if typeof(val1) == TYPE_OBJECT:
+					object_vars.append("%s.%s" % [id, prop.name])
+				if str(val1) != str(m2.get(prop.name)):
+					prop_diffs.append("%s.%s (before)" % [id, prop.name])
+		var lines_path := ParkMap.LINES_PATH % id
+		if FileAccess.file_exists(lines_path):
+			if sample_id.is_empty():
+				sample_id = id
+				sample_park = m1.park
+				sample_spawn = m1.spawn
+			var data: Dictionary = ParkSchema.read_file(lines_path)["data"]
+			var routes: Array = []
+			if data.get("floor") is Dictionary:
+				routes.append((data["floor"] as Dictionary).get("waypoints", []))
+			for pilot in data.get("pilots", {}):
+				routes.append(data["pilots"][pilot].get("waypoints", []))
+			for route: Array in routes:
+				for point in route:
+					var at: Vector2 = ParkMap.place_of(m1.park, point) if point is String else Vector2(float(point[0]), float(point[1]))
+					if at != Vector2.INF and not m1.line_within(at, 0.5):
+						missing_hits.append("%s:%s" % [id, str(at)])
+			if m1.line_within(Vector2(9999.0, 9999.0), 8.0):
+				false_hits.append(id)
+			m2.line_within(Vector2(9999.0, 9999.0), 8.0)
+		else:
+			if m1.line_within(m1.spawn, 8.0):
+				false_hits.append("%s(no_lines)" % id)
+			m2.line_within(m2.spawn, 8.0)
+		for prop in m1.get_property_list():
+			if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				if str(m1.get(prop.name)) != str(m2.get(prop.name)):
+					prop_diffs.append("%s.%s (after)" % [id, prop.name])
+	_report("ParkMap script variables hold only value types across all parks", object_vars.is_empty(), str(object_vars))
+	_report("ParkMap script variables match before and after line_within across all parks", prop_diffs.is_empty(), str(prop_diffs))
+	_report("line_within hits every authored waypoint across all parks", missing_hits.is_empty(), str(missing_hits))
+	_report("line_within misses far outside and on parks without lines.json", false_hits.is_empty(), str(false_hits))
+	var blank := ParkMap.new("")
+	blank.title = sample_id
+	blank.park = sample_park
+	_report("blank ParkMap falls back to reading lines.json on line_within",
+		not sample_id.is_empty() and blank.line_within(sample_spawn, 1.0) and not blank.line_within(Vector2(9999.0, 9999.0), 8.0))

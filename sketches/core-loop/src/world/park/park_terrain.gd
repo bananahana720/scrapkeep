@@ -1243,12 +1243,24 @@ static func _normal_y_state(heights_buf: PackedFloat32Array, i: int, j: int) -> 
 	return 2.0 * STEP / sqrt(dx * dx + 4.0 * STEP * STEP + dz * dz)
 
 
+static func _berm_park_data(state: BuildState) -> Variant:
+	if not state.map_id.is_empty() and is_instance_valid(state.map):
+		var map_park: Variant = state.map.get("park")
+		if map_park is Dictionary and String((map_park as Dictionary).get("map", "")) == state.map_id \
+				and (map_park as Dictionary).get("park_rows") is Array:
+			return map_park
+	var path := "res://src/world/park/%s.json" % state.map_id
+	if not FileAccess.file_exists(path):
+		return null
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
 static func _berm_mask_state(state: BuildState) -> PackedByteArray:
 	state.bite_masked = 0
 	var ids: Array = state.berm_rows.get(state.map_id, [])
 	if ids.is_empty():
 		return PackedByteArray()
-	var data = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % state.map_id))
+	var data: Variant = _berm_park_data(state)
 	var mask := PackedByteArray()
 	if not data is Dictionary:
 		return mask

@@ -38,6 +38,7 @@ var survival_sites: Array = []
 var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
+var _ride_lines_ready = null
 var _landing_places = null
 
 
@@ -243,7 +244,11 @@ func _fill() -> void:
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 
-	scrap_trail = _scrap_trail()
+	var lines_path := LINES_PATH % title
+	var lines_data := _read_lines_data(lines_path)
+	var places := {}
+	scrap_trail = _scrap_trail(lines_data, lines_path, places)
+	_ride_lines_ready = _ride_lines_from(lines_data, places)
 
 	scatter = scatter.duplicate(true)
 	var keep_out := []
@@ -265,17 +270,34 @@ static func _variant(row: Dictionary) -> Dictionary:
 	return out
 
 
-func _scrap_trail() -> Dictionary:
-	var lines_path := LINES_PATH % title
+static func _read_lines_data(lines_path: String) -> Dictionary:
 	if not FileAccess.file_exists(lines_path):
 		return {}
-	var line: Dictionary = ParkSchema.read_file(lines_path)["data"].get("floor", {})
-	var row = line.get("scrap")
+	return ParkSchema.read_file(lines_path)["data"]
+
+
+func _resolve_waypoint(point: Variant, places: Dictionary) -> Vector2:
+	if point is String:
+		var key: String = point
+		if places.has(key):
+			return places[key]
+		var at := place_of(park, key)
+		places[key] = at
+		return at
+	return _v2(point)
+
+
+func _scrap_trail(lines_data: Dictionary, lines_path: String, places: Dictionary = {}) -> Dictionary:
+	var floor_raw: Variant = lines_data.get("floor", {})
+	if not floor_raw is Dictionary:
+		return {}
+	var line: Dictionary = floor_raw
+	var row: Variant = line.get("scrap")
 	if not row is Dictionary:
 		return {}
 	var points := PackedVector2Array()
 	for point in line.get("waypoints", []):
-		var at := place_of(park, point) if point is String else _v2(point)
+		var at := _resolve_waypoint(point, places)
 		if at == Vector2.INF:
 			push_warning("park_map: %s floor waypoint %s resolves to no place, so no scrap trail" % [lines_path, point])
 			return {}
@@ -313,7 +335,11 @@ func line_within(at: Vector2, reach_m: float) -> bool:
 	if not ThreadGuard.main_only("park_map line_within"):
 		return false
 	if _ride_lines == null:
-		_ride_lines = _read_ride_lines()
+		if _ride_lines_ready != null:
+			_ride_lines = _ride_lines_ready
+			_ride_lines_ready = null
+		else:
+			_ride_lines = _read_ride_lines()
 	for points: PackedVector2Array in _ride_lines:
 		for i in range(1, points.size()):
 			if Geometry2D.get_closest_point_to_segment(at, points[i - 1], points[i]).distance_to(at) <= reach_m:
@@ -322,20 +348,28 @@ func line_within(at: Vector2, reach_m: float) -> bool:
 
 
 func _read_ride_lines() -> Array:
+	return _ride_lines_from(_read_lines_data(LINES_PATH % title))
+
+
+func _ride_lines_from(data: Dictionary, places: Dictionary = {}) -> Array:
 	var out: Array = []
-	var lines_path := LINES_PATH % title
-	if not FileAccess.file_exists(lines_path):
+	if data.is_empty():
 		return out
-	var data: Dictionary = ParkSchema.read_file(lines_path)["data"]
 	var routes: Array = []
-	if data.get("floor") is Dictionary:
-		routes.append(data["floor"].get("waypoints", []))
-	for pilot in data.get("pilots", {}):
-		routes.append(data["pilots"][pilot].get("waypoints", []))
+	var floor_raw: Variant = data.get("floor")
+	if floor_raw is Dictionary:
+		routes.append((floor_raw as Dictionary).get("waypoints", []))
+	var pilots_raw: Variant = data.get("pilots", {})
+	if pilots_raw is Dictionary:
+		var pilots: Dictionary = pilots_raw
+		for pilot in pilots:
+			var entry: Variant = pilots[pilot]
+			if entry is Dictionary:
+				routes.append((entry as Dictionary).get("waypoints", []))
 	for route: Array in routes:
 		var points := PackedVector2Array()
 		for point in route:
-			var at := place_of(park, point) if point is String else _v2(point)
+			var at := _resolve_waypoint(point, places)
 			if at != Vector2.INF:
 				points.append(at)
 		out.append(points)
