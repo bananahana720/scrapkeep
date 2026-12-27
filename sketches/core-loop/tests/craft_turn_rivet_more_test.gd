@@ -116,7 +116,7 @@ func _machine(at: Vector3, kind := "chaser") -> Node3D:
 	return enemy
 
 
-func _until_hit(enemy: Node3D, hz: int) -> void:
+func _until_hit(hz: int) -> void:
 	for i in roundi(1.2 * hz):
 		await physics_frame
 		if _player.kit.sprint_gear > 0:
@@ -265,10 +265,10 @@ func _gears(hz: int) -> void:
 		_t.eq("%s: six machines on the way, four gears at %d Hz" % [first, hz], gear, Augments.GEARS)
 		await _stop()
 	await _take("turn_r_gears")
-	var tough := _machine(START + Vector3(0.0, -0.5, -14.0))
+	_machine(START + Vector3(0.0, -0.5, -14.0))
 	await _roll(START, Vector3.FORWARD, 24.0)
 	await _sprint()
-	await _until_hit(tough, hz)
+	await _until_hit(hz)
 	_t.eq("a machine that holds shifts up once at %d Hz" % hz, _player.kit.sprint_gear, 1)
 	await _stop()
 	await _take("turn_r_gears")

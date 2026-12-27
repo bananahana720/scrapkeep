@@ -5,6 +5,8 @@ extends Node3D
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -64,6 +66,8 @@ const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open"
 const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
 const RED := ["gather", "windup", "strike"]
+# The dark half of a flicker: nearly out, and not yet a lamp that stays out.
+const FLICKER_DIM := -0.9
 const LAMP_RATE := Vector2(14.0, 5.0)
 # A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
 # and it gets there in the tick in which the shot leaves.
@@ -99,6 +103,18 @@ const UPRIGHT := 0.99999
 const BOWLED_OVER := 0.94
 # So far down it looks for the ground while it is tipped over.
 const GROUND_SEEK_M := 12.0
+# It feels the ground at four spots this far out, from this far over its middle. One ray would take the side of a stone
+# for a cliff. No spot counts as lower than the steepest slope a machine stands on would have it.
+const GROUND_SPREAD_M := 1.2
+const GROUND_FROM_M := 1.0
+# When the ground under it changes, by a stone or an edge, what it rolls on follows this fast: metres per second, and
+# slope per second. The drawing then rides up a stone and never jumps on it.
+const GROUND_RISE := 12.0
+const GROUND_TURN := 4.0
+# A machine that slams into a wall is whipped out of its tumble in a few steps. Then the drawing rises and comes down this
+# fast at most, in metres per second.
+const LIFT_UP := 50.0
+const LIFT_DOWN := 25.0
 # Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
 const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack"}
 # These are hoisted instead, and only while they hang: in a blow and after it they are down and solid.
@@ -168,12 +184,20 @@ var _throws_at := 1.0
 var _arm_falls_at := 1.0
 var _load := 1.0
 var _lamp := 0.0
+var _panics := false
+var _flicker := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
 # Parts it has laid down somewhere for a while: not on it, but not lost either.
 var _lent := {}
 var _feet := 0.0
+# The ground it rolls on while it is tipped over: its rise along the world's X, its height under the middle, its rise
+# along Z.
+var _rolls_on := Vector3.ZERO
+var _rolling := false
+var _was_at := Vector3.ZERO
+var _lift := 0.0
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
 var _up := Vector3.UP
@@ -292,6 +316,7 @@ static func _outline(scene: Node, bones: Skeleton3D) -> Array:
 		var arrays := body.mesh.surface_get_arrays(surface)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
 		var each := joints.size() / verts.size()
 		for i in verts.size():
 			var bind := joints[i * each]
@@ -454,6 +479,8 @@ func settle() -> void:
 	_gone.clear()
 	_lent.clear()
 	_up = Vector3.UP
+	_rolling = false
+	_lift = 0.0
 	transform = _upright()
 	skeleton.position = _seat
 	show_wear(0.0)
@@ -534,6 +561,17 @@ func dark() -> bool:
 func go_dark() -> void:
 	set_physics_process(false)
 	_burn(-1.0)
+
+
+# It has lost: for this step the lamp flickers, and never in the colour of danger.
+func panic(delta: float, motion: float) -> void:
+	_panics = true
+	_flicker = fmod(_flicker + delta * FlashGuard.rate(CrewLamp.PANIC_HZ), 1.0) if motion > 0.0 else 0.0
+
+
+# How its lamp burns: 1 is red, 0 as always, -1 out.
+func lamp() -> float:
+	return _lamp
 
 
 func _burn(red: float) -> void:
@@ -639,10 +677,14 @@ func _physics_process(delta: float) -> void:
 	_turn_head(delta)
 	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
-	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
+	if _panics:
+		_panics = false
+		_burn(0.0 if _flicker < 0.5 else FLICKER_DIM)
+	else:
+		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
-	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift()
+	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
 
 
@@ -977,32 +1019,80 @@ func _write() -> void:
 
 # A hard knock tips the machine about its middle, and its foot would swing through the ground. So it rocks on the edge
 # it tips over: this much higher, in its own metres.
-func _rock_lift() -> float:
+func _rock_lift(delta: float) -> float:
 	var pivot := get_parent() as Node3D
-	if enemy.hangs or _answer == "hang" or pivot.basis.y.y > UPRIGHT:
+	var upright: bool = pivot.basis.y.y > UPRIGHT
+	if enemy.hangs or _answer == "hang" or (upright and not _rolling):
+		_rolling = false
+		_lift = 0.0
 		return 0.0
-	var from: Vector3 = enemy.global_position
-	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_SEEK_M, 1)
-	var hit := enemy.get_world_3d().direct_space_state.intersect_ray(ray)
-	if hit.is_empty():
-		return 0.0
-	var into := enemy.global_basis.orthonormalized().inverse()
-	var slope := into * (hit.normal as Vector3)
-	var up := into * _up
-	var ground := (_feet - _gap()) * up.y
-	var seat := transform * Transform3D(Basis.IDENTITY, _seat)
-	var deep := _deepest(pivot.transform * seat, slope, (into * ((hit.position as Vector3) - from)).dot(slope))
+	var stands_on := Vector3(-_up.x / _up.y, _feet - _gap(), -_up.z / _up.y)
+	var here: Vector3 = enemy.global_position
+	if not _rolling:
+		_rolls_on = stands_on
+		_was_at = here
+		_rolling = true
+	# The ground stays where it is while the machine flies or falls: only a change of the ground itself is slowed.
+	var went := here - _was_at
+	_was_at = here
+	_rolls_on.y += (_rolls_on.x * went.x + _rolls_on.z * went.z - went.y) / enemy.scale.y
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
-	return maxf(0.0, deep - (_deepest(seat, up, ground) * digs if digs > 0.0 else 0.0))
+	var stands: bool = enemy.is_on_floor()
+	var goal := stands_on
+	if not (upright and stands):
+		goal = _ground_below(stands_on if stands else Vector3(_rolls_on.x, -GROUND_SEEK_M / enemy.scale.y, _rolls_on.z))
+		if stands:
+			goal = goal.lerp(stands_on, digs)
+	var turn := Vector2(_rolls_on.x, _rolls_on.z).move_toward(Vector2(goal.x, goal.z), GROUND_TURN * delta)
+	# A machine never falls past the ground it remembers: that goes down as fast as the machine, down to the real one.
+	var falls := maxf(0.0, -went.y) / enemy.scale.y if goal.y < _rolls_on.y else 0.0
+	_rolls_on = Vector3(turn.x, move_toward(_rolls_on.y, goal.y, GROUND_RISE * delta + falls), turn.y)
+	var stood := transform * Transform3D(Basis.IDENTITY, _seat)
+	var lift := maxf(0.0, _deep_under(pivot.transform * stood, _rolls_on) - (_deep_under(stood, stands_on) * digs if digs > 0.0 else 0.0))
+	_lift = move_toward(_lift, lift, (LIFT_UP if lift > _lift else LIFT_DOWN) * delta)
+	_rolling = not upright or _lift > 0.0 or not _rolls_on.is_equal_approx(stands_on)
+	return _lift
+
+
+# How far the drawing is moved off its seat, along the world's axes.
+func lifted() -> Vector3:
+	return global_basis.orthonormalized() * (skeleton.position - _seat)
+
+
+# The ground under it as _rolls_on has it, from four spots round its middle; `otherwise` where there is none.
+func _ground_below(otherwise: Vector3) -> Vector3:
+	var middle: Vector3 = enemy.global_position
+	var space := enemy.get_world_3d().direct_space_state
+	var highs := PackedFloat32Array()
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var from := middle + way * GROUND_SPREAD_M + Vector3.UP * GROUND_FROM_M
+		var struck := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_SEEK_M, 1))
+		highs.append(-INF if struck.is_empty() else (struck.position as Vector3).y - middle.y)
+	var top := maxf(maxf(highs[0], highs[1]), maxf(highs[2], highs[3]))
+	if top == -INF:
+		return otherwise
+	var across := GROUND_SPREAD_M * 2.0
+	for i in highs.size():
+		highs[i] = maxf(highs[i], top - across * tan(TILT_MAX))
+	var rise := Vector2(highs[0] - highs[1], highs[2] - highs[3]) / across
+	# Without the highest and the lowest: one spot on a stone does not lift the whole ground.
+	highs.sort()
+	return Vector3(rise.x, (highs[1] + highs[2]) * 0.5 / enemy.scale.y, rise.y)
+
+
+# How far the drawn machine, seated like this, goes under a ground written as _rolls_on.
+func _deep_under(stood: Transform3D, ground: Vector3) -> float:
+	var up := Vector3(-ground.x, 1.0, -ground.z).normalized()
+	return _deepest(stood, enemy.global_basis.orthonormalized().inverse() * up, ground.y * up.y)
 
 
 # How far the drawn machine, seated like this, goes under a plane.
-func _deepest(seat: Transform3D, up: Vector3, ground: float) -> float:
+func _deepest(stands: Transform3D, up: Vector3, ground: float) -> float:
 	var deep := 0.0
 	for part: Array in _row.outline:
-		var at := seat * skeleton.get_bone_global_pose(part[0])
+		var at := stands * skeleton.get_bone_global_pose(part[0])
 		if ground - (at * (part[2] as Vector3)).dot(up) + part[3] <= deep:
 			continue
 		# The plane in the space of the bone: one product for each point.

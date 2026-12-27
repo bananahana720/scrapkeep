@@ -69,6 +69,8 @@ const KNOCK_DECAY := 16.0
 const FAR_DOWN := 8
 # A hit shows on a machine that thinks this seldom in every third step.
 const HIT_SHOWN_STEPS := 3
+# A machine that is bowled over comes back up with this many radians per second in the mean.
+const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
 # This near the middle of another a machine hides it: a player sees one and is struck by two.
@@ -146,9 +148,16 @@ const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
+# The scripts with a move of their own that a body far from the ball needs too. Asking the engine for a script's functions
+# costs up to 50 ms a script, in the middle of play. enemy_far_moves_test keeps this list right.
+const OWN_FAR_MOVES := [
+	"res://src/combat/ballast_heavy.gd", "res://src/combat/burrower.gd", "res://src/combat/cable_crew.gd",
+	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/rogue.gd", "res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd",
+	"res://src/combat/winch_drone.gd",
+]
 static var _attack_serial := 0
 static var _variables_by_script := {}
-static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _ink_70m: ShaderMaterial = null
@@ -333,6 +342,7 @@ var _react_time := 0.0
 var _react_duration := 0.0
 var _react_start := Quaternion.IDENTITY
 var _react_pose := Quaternion.IDENTITY
+var _react_rise := 0.0
 var _react_direction := Vector3.FORWARD
 var _react_speed := 0.0
 var _react_twist := 0.0
@@ -563,7 +573,9 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_reeling = reaction == "reel"
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
-	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
+	# A small blow that finds it bowled over does not snap it upright: it rolls back.
+	_react_rise = maxf(float(_react_row["rise"]), _react_start.angle_to(Quaternion.IDENTITY) / ROLL_BACK_RATE)
+	_react_duration = _react_rise + float(_react_row["hold"]) + float(_react_row["recover"])
 	if float(_react_row["tumble"]) > 0.0:
 		_react_duration = minf(float(_react_row["limit"]), maxf(_react_duration, _react_speed / KNOCK_DECAY + float(_react_row["recover"])))
 	_visual_parent()
@@ -634,7 +646,7 @@ func _update_reaction(delta: float) -> void:
 		_line_lean_from = 0.0
 	if not _react_row.is_empty():
 		_react_time += delta * (EventKinds.REEL_CATCH if _reeling and _braced() else 1.0)
-		var rise := float(_react_row["rise"])
+		var rise := _react_rise
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
 		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle * _react_lean
@@ -797,7 +809,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_phys_proc = has_method("_physics_process")
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
-		_standard_far_move = _is_standard_far_script(get_script())
+		_standard_far_move = is_standard_far_script(get_script())
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -2865,6 +2877,14 @@ static func rim_frame_mask() -> ImageTexture:
 	return _frame_mask
 
 
+static func crack_view() -> MeshInstance3D:
+	var bolt := MeshInstance3D.new()
+	bolt.mesh = _crack_fracture_mesh()
+	bolt.material_override = Palette.unshaded(EventKinds.state_color("will_break"))
+	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bolt
+
+
 func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return _add_crack(parent, at, size)
 
@@ -3819,8 +3839,10 @@ func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead or hangs:
 		return 0.0
 	if at_work():
-		if not is_on_floor() or is_rallying():
+		if is_rallying():
 			_move_body(delta, Vector3.ZERO)
+		# The scene holds it, on a barrel or in the air. Whatever it fell with ends here, and it is let go at rest.
+		velocity = Vector3.ZERO
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
@@ -3899,33 +3921,14 @@ static func _is_custom_mid_script(script: Script) -> bool:
 	return false
 
 
-# The walks of these are the common one away from the ball: what they add happens only near it. A script with such a
-# function that is not named here takes every kind built on it out of the crowd's shared step.
-const COMMON_FAR_WALKS := ["res://src/combat/chaser.gd", "res://src/combat/counter.gd", "res://src/combat/plated_brute.gd"]
-
-
-static func _is_standard_far_script(script: Script) -> bool:
-	if script == null:
-		return true
-	if _standard_far_by_script.has(script):
-		return bool(_standard_far_by_script[script])
-	var standard := true
+## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
+static func is_standard_far_script(script: Script) -> bool:
 	var cur := script
-	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
-		var base := cur.get_base_script()
-		if cur.resource_path not in COMMON_FAR_WALKS:
-			var cur_methods := cur.get_script_method_list()
-			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
-			for i in range(maxi(0, own_count)):
-				var mname := String(cur_methods[i]["name"])
-				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
-					standard = false
-					break
-			if not standard:
-				break
-		cur = base
-	_standard_far_by_script[script] = standard
-	return standard
+	while cur != null:
+		if cur.resource_path in OWN_FAR_MOVES:
+			return false
+		cur = cur.get_base_script()
+	return true
 
 
 func is_proxy_rendered() -> bool:
@@ -4776,7 +4779,6 @@ static func reset_for_tests() -> void:
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
 	_variables_by_script.clear()
-	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false
 	_soa_scratch = null

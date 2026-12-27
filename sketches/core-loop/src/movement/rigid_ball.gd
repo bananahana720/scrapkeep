@@ -2,6 +2,7 @@ extends RigidBody3D
 
 const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -272,7 +273,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
-			body_state.apply_central_force(-state.velocity.normalized() * Tuning.BRAKE_RESISTANCE * mass)
+			body_state.apply_central_force(-state.velocity.normalized() * FeelTuning.live().brake_resistance * mass)
 			body_state.angular_velocity *= 0.92
 		elif state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * tuning.f("rolling_resistance") * mass)
@@ -320,7 +321,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		boosted.emit(boost.normalized())
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
-	var jump := Rules.jump(state, tuning)
+	var jump := Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
 		_launched = true

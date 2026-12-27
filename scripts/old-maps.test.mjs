@@ -128,3 +128,8 @@ test("a test that asks for its own words, or for a flag, is green", () => {
   );
   assert.deepEqual(rawWordFilters("# if OS.get_cmdline_user_args().is_empty():"), []);
 });
+
+test("a game is known by its name however far the name stands from it", () => {
+  const far = `const Game :=${" ".repeat(300)}preload("res://src/game.gd")\nvar g = Game.new()\n`;
+  assert.deepEqual(reds({ rel: "tests/a_test.gd", text: far }), ["tests/a_test.gd:2"]);
+});

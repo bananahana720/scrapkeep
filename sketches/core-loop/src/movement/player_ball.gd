@@ -2,6 +2,7 @@ extends Node3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -76,6 +77,8 @@ const LET_GO_HOLD := 0.15
 const TORN_S := 0.35
 const BROKE_HOLD := 0.3
 const LANDS_HOLD := 0.1
+# A ball slower than this gets no nearer to a wall worth waiting for, so its use key is refused at once.
+const PLANT_WAITS_MPS := 4.0
 const REFUSE_REST := 0.5
 const SHATTER_MARGIN := 0.25
 
@@ -166,6 +169,8 @@ var _slam_waits := false
 var _winch_was_held := false
 var _ctrl_claimed := false
 var _torn_left := 0.0
+# How long a press of the use key still waits for a wall to plant on.
+var _plant_waits := 0.0
 var _line_state := ""
 var _line_target = null
 var _line_anchor := Vector3.ZERO
@@ -435,6 +440,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_winch_was_held = false
 	_ctrl_claimed = false
 	_torn_left = 0.0
+	_plant_waits = 0.0
 	_line_state = ""
 	_line_target = null
 	_line_hold = 0.0
@@ -776,8 +782,8 @@ func _runs_through(body: Node3D) -> bool:
 
 # A machine that has nothing to do with the ball any more gets out of its way: the ball rolls on as it came, and that
 # earns nothing.
-func _gives_way(body: Node3D) -> bool:
-	return body.has_method("gives_way") and body.gives_way()
+func _gives_way(machine: Node3D) -> bool:
+	return machine.has_method("gives_way") and machine.gives_way()
 
 
 # The body the hook's mark is on; null on bare ground or nothing.
@@ -1002,6 +1008,7 @@ func _physics_process(delta: float) -> void:
 	_route_slots(delta)
 	abilities.movement_key = _burst_key()
 	_read_mass()
+	_step_early_plant(delta)
 	_route_interact()
 	_read_grammar(delta)
 	abilities.tick(delta)
@@ -1012,7 +1019,7 @@ func _physics_process(delta: float) -> void:
 	state.tick_timers(delta)
 	_tick_speed_bank(delta)
 	if intent.jump_pressed:
-		state.jump_buffer = Tuning.JUMP_BUFFER
+		state.jump_buffer = FeelTuning.live().jump_buffer
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)
 	_rigid.drive_basis = drive_basis
@@ -1330,14 +1337,14 @@ func _read_shift(delta := 0.0) -> void:
 			elif wait <= 0.0:
 				kit.movement_buffer = 0.0
 				intent.movement_pressed = true
-			elif wait <= Tuning.ACTION_BUFFER_S + 0.0001:
-				kit.movement_buffer = Tuning.ACTION_BUFFER_S
+			elif wait <= FeelTuning.live().action_buffer_s + 0.0001:
+				kit.movement_buffer = FeelTuning.live().action_buffer_s
 			else:
 				_fail("boost", "busy" if kit.mounted else "uncharged")
 	else:
 		intent.boost_pressed = intent.boost_pressed \
-				or (intent.shift_pressed and (state.boost_cooldown <= Tuning.BOOST_BUFFER or kit.plant_time > 0.0))
-		if intent.shift_pressed and state.boost_cooldown > Tuning.BOOST_BUFFER:
+				or (intent.shift_pressed and (state.boost_cooldown <= FeelTuning.live().boost_buffer or kit.plant_time > 0.0))
+		if intent.shift_pressed and state.boost_cooldown > FeelTuning.live().boost_buffer:
 			_fail("boost", "cooldown")
 		elif intent.shift_pressed and kit.mounted:
 			_fail("boost", "busy")
@@ -1449,9 +1456,9 @@ func step_empty_throw(delta: float) -> void:
 		return
 	kit.empty_held = kit.empty_held and intent.harpoon_held and not intent.harpoon_released
 	kit.empty_age += delta
-	if kit.empty_age >= Tuning.HOOK_TAP_S and _harpoon_refusal() == "" and Harpoon.empty_takes(kit, ball_position()):
+	if kit.empty_age >= FeelTuning.live().hook_tap_s and _harpoon_refusal() == "" and Harpoon.empty_takes(kit, ball_position()):
 		_hook_aimed()
-	elif kit.empty_age >= Tuning.EMPTY_THROW_S - 0.0001:
+	elif kit.empty_age >= FeelTuning.live().empty_throw_s - 0.0001:
 		kit.forget_press()
 		_emit_line("dry_fire", null, ball_position(), "home", DRY_FIRE_HOLD)
 		_publish_chain(chain.dry_fire(), null, ball_position())
@@ -1471,8 +1478,8 @@ func _press_harpoon() -> void:
 		_hook_aimed()
 		return
 	var wait := _harpoon_wait()
-	if wait > 0.0 and wait <= Tuning.ACTION_BUFFER_S + 0.0001:
-		kit.harpoon_buffer = Tuning.ACTION_BUFFER_S
+	if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+		kit.harpoon_buffer = FeelTuning.live().action_buffer_s
 		return
 	_refuse_harpoon()
 
@@ -1532,7 +1539,7 @@ func _keep_slam(pressed: bool) -> void:
 		return
 	_slam_waits = false
 	if kit.on(Augments.SLAM) and not state.grounded:
-		kit.slam_buffer = Tuning.SLAM_BUFFER_S
+		kit.slam_buffer = FeelTuning.live().slam_buffer_s
 
 
 func slam_key_busy() -> bool:
@@ -1574,7 +1581,7 @@ func _read_ctrl(delta := 0.0) -> void:
 			_fail("haul", "busy")
 		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
 				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
-			kit.slam_buffer = Tuning.SLAM_BUFFER_S
+			kit.slam_buffer = FeelTuning.live().slam_buffer_s
 		elif not kit.hooked and _ctrl_idle():
 			_fail("haul", "no_line")
 	if kit.mounted:
@@ -1731,7 +1738,27 @@ func _route_interact() -> void:
 	elif not face and (_throw_pole() or _rolls_on()):
 		intent.mount_pressed = false
 	elif not _frozen and not face and not tree.knob("mount_pass") and not (talk_claim.is_valid() and talk_claim.call()):
-		_fail("interact", "nothing")
+		if kit.on(Augments.PYLON) and state.velocity.length() >= PLANT_WAITS_MPS:
+			_plant_waits = FeelTuning.live().action_buffer_s
+		else:
+			_fail("interact", "nothing")
+
+
+# At speed a wall is in reach for a few hundredths of a second. A press a little too early counts again once the wall is
+# in reach, like one made there: whatever goes before a plant still does. It is refused only when no wall came. Any other
+# move the player starts takes its place.
+func _step_early_plant(delta: float) -> void:
+	if _plant_waits <= 0.0:
+		return
+	if _frozen or kit.mounted or kit.hooked or in_set_piece() or intent.mount_pressed or intent.cancel_pressed or intent.starts_a_move():
+		_plant_waits = 0.0
+	elif face_in_reach():
+		_plant_waits = 0.0
+		intent.mount_pressed = true
+	else:
+		_plant_waits = maxf(0.0, _plant_waits - delta)
+		if _plant_waits <= 0.0:
+			_fail("interact", "nothing")
 
 
 func mobility_started() -> bool:
@@ -1896,8 +1923,8 @@ func should_bowl_swarm(body: Node3D, speed: float) -> bool:
 
 
 # Whether a hit at this speed is a ram. A machine that gives way does so for a slow ball too.
-func _hits_hard(body: Node3D, speed: float) -> bool:
-	return _at_ram_speed(speed) or (speed >= GIVEN_WAY_MPS and _gives_way(body))
+func _hits_hard(machine: Node3D, speed: float) -> bool:
+	return _at_ram_speed(speed) or (speed >= GIVEN_WAY_MPS and _gives_way(machine))
 
 
 func _can_bowl(body: Node3D) -> bool:
@@ -2456,22 +2483,22 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 
 # The ball passes through a body that somebody holds out of its way. The body takes the ram as if they had met; the ball
 # keeps its way and speed. False where there is no blow: too slow, or it has just taken one.
-func ram_passing(body: Node3D) -> bool:
-	var id := body.get_instance_id()
+func ram_passing(machine: Node3D) -> bool:
+	var id := machine.get_instance_id()
 	var speed := planar_velocity().length()
 	if _frozen or _crushing.has(id) or not _at_ram_speed(speed):
 		return false
 	_crushing[id] = true
 	_crush_left[id] = CRUSH_PASS
-	var to := body.global_position - ball_position()
+	var to := machine.global_position - ball_position()
 	var away := Vector3(to.x, 0.0, to.z)
 	away = away.normalized() if away.length() > 0.01 else planar_velocity().normalized()
-	var shove: float = Augments.RAM_KNOCK if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), 1.0)
-	body.knock(away + Vector3.UP * 0.35, shove)
-	body.flash()
-	shockwave.emit(body.global_position, 1.0)
-	_strike_body(body, RAM, speed, speed)
-	_bowl_if_killed(body, away, shove)
+	var push: float = Augments.RAM_KNOCK if machine.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), 1.0)
+	machine.knock(away + Vector3.UP * 0.35, push)
+	machine.flash()
+	shockwave.emit(machine.global_position, 1.0)
+	_strike_body(machine, RAM, speed, speed)
+	_bowl_if_killed(machine, away, push)
 	redline.spend(RAM, ball_position(), speed)
 	return true
 
@@ -2596,7 +2623,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			var left := _left_after(before, normal, RAM_ROLLS_ON)
 			set_velocity_now(left)
 			_note_roll_on(left)
-		elif _is_side(normal, before) and not done_with_ball:
+		elif _is_side(normal, before) and not done_with_ball and not _answers_for_itself(enemy):
 			_bounces_back(before, normal)
 	if landing:
 		_finish_landing(enemy, closing)
@@ -2726,10 +2753,17 @@ func _left_after(before: Vector3, normal: Vector3, keeps: float) -> Vector3:
 func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
 	if not is_instance_valid(enemy) or not enemy.has_method("is_dead") or not enemy.is_dead() or Augments.holding(kit):
 		return false
+	if _answers_for_itself(enemy):
+		return false
 	_let_pass(enemy)
 	set_velocity_now(before)
 	_note_roll_on(before)
 	return true
+
+
+# A boss answers for his own parts: a wreck of his can stay solid, or he sends the ball on by himself.
+func _answers_for_itself(enemy: Node3D) -> bool:
+	return is_instance_valid(enemy) and enemy.has_method("answers_for_itself") and enemy.answers_for_itself()
 
 
 func _note_roll_on(speed: Vector3) -> void:

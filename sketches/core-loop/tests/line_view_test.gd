@@ -11,6 +11,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # The harpoon line's sights (HLv): the cable's width on screen, lock against latch, the dry
@@ -143,7 +144,7 @@ func _toward_lens(view, player, camera) -> void:
 	player.kit.empty_reach = 2.5
 	player.kit.empty_age = 0.0
 	var stands := 0.0
-	while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+	while player.kit.empty_age < FeelTuning.live().empty_throw_s:
 		view.step(FRAME)
 		stands += FRAME if view.cable.visible else 0.0
 		player.kit.empty_age += FRAME
@@ -198,7 +199,7 @@ func _empty_throw(view, player) -> void:
 		var off := 0.0
 		var follows := true
 		var narrowest := INF
-		while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+		while player.kit.empty_age < FeelTuning.live().empty_throw_s:
 			view.step(FRAME)
 			hero.steer_hook(pod, player.kit, view, FRAME)
 			player.kit.empty_age += FRAME
@@ -611,12 +612,12 @@ func _transients(view, player) -> void:
 		if sent:
 			view.throw_to(there, 0.36)
 		var end := Vector3.ZERO
-		while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+		while player.kit.empty_age < FeelTuning.live().empty_throw_s:
 			view.step(FRAME)
 			player.kit.empty_age += FRAME
 			var out: Vector3 = view.cable_tip - player.shown_position()
 			end = out if out.length() > end.length() else end
-		player.kit.empty_age = Tuning.EMPTY_THROW_S - 0.0001
+		player.kit.empty_age = FeelTuning.live().empty_throw_s - 0.0001
 		view.step(FRAME)
 		var home: float = view.cable_tip.distance_to(player.shown_position())
 		player.kit.empty_age = -1.0

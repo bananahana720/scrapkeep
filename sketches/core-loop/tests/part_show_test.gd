@@ -119,7 +119,11 @@ func _ear() -> Ear:
 		return ear
 	if not _events.has_meta("part_shows"):
 		_events.set_meta("part_shows", [])
-	_events.get_meta("part_shows").append(Unchecked.new(_events, ear.hear) if _plant == "--plant-no-check" else Keeps.new(_events, ear.hear))
+	var shows: Array = _events.get_meta("part_shows")
+	if _plant == "--plant-no-check":
+		shows.append(Unchecked.new(_events, ear.hear))
+	else:
+		shows.append(Keeps.new(_events, ear.hear))
 	return ear
 
 

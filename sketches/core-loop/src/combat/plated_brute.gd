@@ -177,19 +177,10 @@ const GLYPH_AT := Vector3(0.0, -0.05, 1.64)
 const GLYPH_SIZE := 1.5
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	if mat == null:
-		return null
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 func _build_tool() -> void:
 	_crew.free()
 	var parts := _parts()
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	_boots = BruteStride.new(_windup_rig)
@@ -227,14 +218,14 @@ func _build_tool() -> void:
 	crack.name = "PlateCrack"
 	for child in crack.get_children():
 		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
-			_dress_painted(child.material_override as StandardMaterial3D)
+			EnemyModelKit.dress_plate(child.material_override as StandardMaterial3D)
 
 
 static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
-	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL))
+	var charcoal := EnemyModelKit.dress_plate(Palette.solid(Palette.CHARCOAL))
 	var painted := Palette.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1

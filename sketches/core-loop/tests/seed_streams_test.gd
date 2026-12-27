@@ -11,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 
 var t := T.new("seed_streams_test")
 var game
@@ -119,7 +120,7 @@ func _boost_floor() -> void:
 		tuning.boost_cooldown_scale = scale
 		t.check("boost cooldown at scale %s holds the floor" % scale, tuning.boost_cooldown() >= Tuning.BOOST_COOLDOWN_FLOOR)
 	tuning.boost_cooldown_scale = 1.0
-	t.near("an unstacked boost keeps its cooldown", tuning.boost_cooldown(), Tuning.BOOST_COOLDOWN, 0.0001)
+	t.near("an unstacked boost keeps its cooldown", tuning.boost_cooldown(), FeelTuning.live().boost_cooldown, 0.0001)
 	tuning.boost_cooldown_scale = kept
 
 

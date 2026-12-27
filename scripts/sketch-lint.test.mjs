@@ -236,6 +236,14 @@ test("L9 flags the player node's own place and passes the ball's, a guarded fall
   for (const text of passes) assert.deepEqual(lintL9("x/cache.gd", text), [], text);
 });
 
+test("L9 sees a helper that reads the place of a parameter that is itself called position", () => {
+  const text = "func f(position):\n\tfoo(x.\n\tposition.position)\n\nfunc g():\n\tf(player)\n";
+  assert.deepEqual(
+    lintL9("x/ui/a.gd", text, "src/ui/a.gd").map(({ line }) => line),
+    [6],
+  );
+});
+
 test("L10 flags a write to the ball's body, passes reads and other bodies, and holds the listed count", () => {
   const moved = [
     "ctx.player.body().global_position = at\n",
@@ -1258,6 +1266,18 @@ test("L12 flags cross-file private reach-ins and reflection while exempting self
       ["L12", 12],
     ],
   );
+});
+
+test("the whole-file look of a rule lets no fault through that its line by line look finds", () => {
+  const lines = (found) => found.map((item) => item.line);
+  const odd = "a = 1\nb.\"c\" _hidden = 2\nd .\t_deep()\ne.call( '_far')\n";
+  assert.deepEqual(lines(lintL12File("p/src/a.gd", odd)), [2, 3, 4]);
+  const flags = [
+    { path: "t.gd", text: '# "ghost"\nx = "--told=1"\ny = "--untold=1"\nz = "told"\n' },
+  ];
+  assert.deepEqual(lines(lintL3(flags, tuning)), [3]);
+  const made = "var a = Foo.new # (1)\nvar b = Foo.new(\n2)\n";
+  assert.deepEqual(lines(lintL40("p/src/a.gd", made)), [1]);
 });
 
 test("syncBaseline strictly ratchets downward and refuses any raised count, new SCC, or expanded SCC", () => {

@@ -117,6 +117,12 @@ func is_dead() -> bool:
 	return boss == null or not boss.target_live(self)
 
 
+# What a ram on this part leaves the ball is the boss's own rule (player_ball.gd): the hull stands on as a wreck, and the
+# scooter lets the ball roll on.
+func answers_for_itself() -> bool:
+	return true
+
+
 func crushable() -> bool:
 	return false
 

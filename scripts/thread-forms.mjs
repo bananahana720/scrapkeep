@@ -47,14 +47,15 @@ const FIXED = /^[A-Z\d_\s().+*/%-]+$/;
 const NULL_TEST = /(?:[!=]=\s*null\b|\bnull\s*[!=]=)/g;
 
 function mask(text) {
-  return text
-    .split("\n")
-    .map((line) =>
-      stripGdLineComment(line).replace(
-        /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,
-        (s) => s[0] + "_".repeat(Math.max(0, s.length - 2)) + s[0],
-      ),
-    );
+  return text.split("\n").map((line) => hideStrings(stripGdLineComment(line)));
+}
+
+function hideStrings(line) {
+  if (!line.includes('"') && !line.includes("'")) return line;
+  return line.replace(
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,
+    (s) => s[0] + "_".repeat(Math.max(0, s.length - 2)) + s[0],
+  );
 }
 
 const indentOf = (line) => /^\t*/.exec(line)[0].length;
@@ -87,10 +88,15 @@ function blockEnd(lines, first) {
 }
 
 function declared(text, types) {
-  for (const m of text.matchAll(
-    /\b(?:var|const)\s+(\w+)\s*(?::\s*([\w.]+(?:\[\w+\])?))?\s*(:?=)?\s*(.*)/g,
-  ))
-    types.set(m[1], m[2] ?? (m[3] === ":=" || m[0].startsWith("const") ? guess(m[4], types) : ""));
+  if (text.includes("var") || text.includes("const"))
+    for (const m of text.matchAll(
+      /\b(?:var|const)\s+(\w+)\s*(?::\s*([\w.]+(?:\[\w+\])?))?\s*(:?=)?\s*(.*)/g,
+    ))
+      types.set(
+        m[1],
+        m[2] ?? (m[3] === ":=" || m[0].startsWith("const") ? guess(m[4], types) : ""),
+      );
+  if (!text.includes("for")) return;
   for (const m of text.matchAll(/\bfor\s+(\w+)\s*(?::\s*([\w.]+))?\s+in\s+(.+)/g))
     types.set(m[1], m[2] ?? (countsUp(m[3], types) ? "int" : ""));
 }
@@ -235,13 +241,21 @@ export function unsafeForms(line, types) {
   return found;
 }
 
+function afterArguments(lines, first, last) {
+  const after = (to) => {
+    const signature = lines.slice(first, to + 1).join(" ");
+    return signature.slice(closing(signature, signature.indexOf("(")) + 1);
+  };
+  const near = after(Math.min(last, first + 8));
+  return near.includes(":") ? near : after(last);
+}
+
 function readFile(rel, text) {
   const lines = mask(text);
-  const raw = text.split("\n");
   const file = {
     rel,
+    text,
     lines,
-    raw,
     functions: [],
     consts: new Map(),
     types: new Map(),
@@ -266,10 +280,7 @@ function readFile(rel, text) {
     }
     const end = blockEnd(lines, i);
     const owner = classes.findLast((c) => i <= c.end)?.name ?? "";
-    const signature = lines.slice(i, end + 1).join(" ");
-    const returns = /^\s*->\s*([\w.]+)/.exec(
-      signature.slice(closing(signature, signature.indexOf("(")) + 1),
-    )?.[1];
+    const returns = /^\s*->\s*([\w.]+)/.exec(afterArguments(lines, i, end))?.[1];
     file.functions.push({
       file,
       owner,
@@ -394,7 +405,7 @@ export function threadForms(files) {
   };
 
   function rootsOf(file, line, at) {
-    const whole = file.functions.find((fn) => fn.first <= line && line <= fn.last);
+    const whole = functionAt(file, line);
     const argument = file.lines[line].slice(at);
     if (/^func\b/.test(argument)) return [lambda(file, whole, line, at)];
     const name = /^(\w+)(?:\.(\w+))?/.exec(argument);
@@ -434,23 +445,33 @@ export function threadForms(files) {
     return [];
   }
 
+  const functionAt = (file, line) =>
+    file.functions.find((fn) => fn.first <= line && line <= fn.last);
+  const sites = files
+    .filter((file) => file.text.includes("_task(") || file.text.includes(".start("))
+    .flatMap((file) =>
+      file.lines.flatMap((text, line) =>
+        [...text.matchAll(START)]
+          .filter((m) => !m[1] || file.types.get(m[1]) === "Thread")
+          .map((m) => ({ file, line, at: m.index + m[0].length })),
+      ),
+    );
   const handed = new Map();
-  let callers;
+  const callers = callersOf(
+    new Set(sites.map(({ file, line }) => functionAt(file, line)?.name).filter(Boolean)),
+  );
 
-  function callersOf(name) {
-    if (!callers) {
-      callers = new Map();
-      for (const file of files)
-        for (const [, called] of file.lines.join("\n").matchAll(/\b(\w+)\(/g)) {
-          if (!callers.has(called)) callers.set(called, new Set());
-          callers.get(called).add(file);
-        }
-    }
-    return callers.get(name) ?? [];
+  function callersOf(names) {
+    const found = new Map([...names].map((name) => [name, new Set()]));
+    if (!names.size) return found;
+    const call = new RegExp(`\\b(${[...names].join("|")})\\(`, "g");
+    for (const file of files)
+      for (const [, name] of file.text.matchAll(call)) found.get(name).add(file);
+    return found;
   }
 
   function handedTo(file, line) {
-    const whole = file.functions.find((fn) => fn.first <= line && line <= fn.last);
+    const whole = functionAt(file, line);
     if (!whole) return [];
     if (!handed.has(whole)) handed.set(whole, functionsHandedTo(file, whole));
     return handed.get(whole);
@@ -460,7 +481,7 @@ export function threadForms(files) {
     const rare = !TOO_COMMON.has(whole.name) && byName.get(whole.name).length <= 2;
     const call = new RegExp(`(?:\\b(\\w+)\\.)?\\b${whole.name}\\(`, "g");
     const given = [];
-    for (const other of callersOf(whole.name)) {
+    for (const other of callers.get(whole.name)) {
       for (const text of other.lines) {
         if (!text.includes(`${whole.name}(`)) continue;
         for (const m of text.matchAll(call)) {
@@ -480,30 +501,22 @@ export function threadForms(files) {
 
   const starts = [];
   const reached = new Map();
-  for (const file of files)
-    file.lines.forEach((line, i) => {
-      for (const m of line.matchAll(START)) {
-        if (m[1] && file.types.get(m[1]) !== "Thread") continue;
-        const start = {
-          rel: file.rel,
-          line: i + 1,
-          roots: rootsOf(file, i, m.index + m[0].length),
-        };
-        if (start.roots.some((fn) => WHILE_MAIN_WAITS.has(`${file.rel}:${fn.name}`))) continue;
-        starts.push(start);
-        const queue = [...start.roots, ...handedTo(file, i)];
-        const seen = new Set(queue);
-        while (queue.length) {
-          const fn = queue.pop();
-          if (!reached.has(fn)) reached.set(fn, start);
-          for (const next of calls(fn))
-            if (!seen.has(next)) {
-              seen.add(next);
-              queue.push(next);
-            }
+  for (const { file, line, at } of sites) {
+    const start = { rel: file.rel, line: line + 1, roots: rootsOf(file, line, at) };
+    if (start.roots.some((fn) => WHILE_MAIN_WAITS.has(`${file.rel}:${fn.name}`))) continue;
+    starts.push(start);
+    const queue = [...start.roots, ...handedTo(file, line)];
+    const seen = new Set(queue);
+    while (queue.length) {
+      const fn = queue.pop();
+      if (!reached.has(fn)) reached.set(fn, start);
+      for (const next of calls(fn))
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
         }
-      }
-    });
+    }
+  }
 
   const places = new Map();
   for (const [fn, start] of reached) {

@@ -4,6 +4,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 
 
 const CAP_H := 24.0
@@ -11,10 +12,23 @@ const FONT := UiTokens.BODY
 const GAP := float(UiTokens.GAP_S)
 
 var parts: Array = []
+var _desk_parts: Array = []
+var _pad_parts: Array = []
 
 
-func setup(rows: Array) -> void:
-	parts = rows
+func _ready() -> void:
+	add_to_group(Glyphs.GROUP)
+
+
+# pad_rows is the same line for a controller; without it the line reads the same on both.
+func setup(rows: Array, pad_rows: Array = []) -> void:
+	_desk_parts = rows
+	_pad_parts = pad_rows
+	sync_glyphs()
+
+
+func sync_glyphs() -> void:
+	parts = _pad_parts if Glyphs.is_pad() and not _pad_parts.is_empty() else _desk_parts
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(_width(), CAP_H + 8.0)
 	queue_redraw()

@@ -118,6 +118,7 @@ var consumable_cap := CONSUMABLE_CAP
 
 var _pieces := {}
 var _order: Array[String] = []
+var cells_searched := 0  # the most that one search looked at
 var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
@@ -1318,6 +1319,11 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 		_cue.call(at)
 
 
+# [how far off, the machine]: the nearer is struck first. Of two equally far, the first in the tree.
+static func struck_before(a: Array, b: Array) -> bool:
+	return a[0] < b[0] or (a[0] == b[0] and (b[1] as Node).is_greater_than(a[1]))
+
+
 func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, high_energy: bool = false, source: String = "") -> void:
 	var reach := HEAVY_SHRAPNEL_M if high_energy else SHRAPNEL_M
 	var found: Array = []
@@ -1330,12 +1336,12 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 			continue
 		if not radial and away.length() > 0.01 and dir.dot(away.normalized()) < SHRAPNEL_COS:
 			continue
-		found.append([out.length(), enemy.get_instance_id(), enemy, away])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		found.append([out.length(), enemy, away])
+	found.sort_custom(struck_before)
 	var energy_mult := HEAVY_SHRAPNEL_MULT if high_energy else 1.0
 	var force := BASE_FORCE * float(TIER_SCALE[p.tier - 1]) * clampf(speed / maxf(_live_cruise(), 0.01), 0.6, 1.4) * energy_mult
 	for i in mini(found.size(), SHRAPNEL_MAX):
-		var enemy: Object = found[i][2]
+		var enemy: Object = found[i][1]
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var was_baited: bool = enemy.has_method("is_player_baited") and bool(enemy.is_player_baited())
@@ -1343,7 +1349,7 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 		var enemy_pos: Vector3 = enemy.global_position
 		var enemy_kind: String = String(enemy.get("kind")) if enemy.get("kind") != null else ""
 		var enemy_scrap: int = int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0
-		var away: Vector3 = found[i][3]
+		var away: Vector3 = found[i][2]
 		var flat_push := away.normalized() if away.length() > 0.01 else dir
 		if high_energy and not radial and dir.length_squared() > 0.0001:
 			flat_push = flat_push.lerp(dir.normalized(), 0.35).normalized()
@@ -1480,11 +1486,23 @@ func _cells_of(box: AABB) -> Array[Vector3i]:
 	return out
 
 
+# A reach can grow without end, and the cells of its box with the cube of it. The yard's own cells cannot.
+func _filled_cells(box: AABB) -> Array:
+	var wide := box.size / CELL_M
+	if wide.x * wide.y * wide.z < float(_grid.size()):
+		return _cells_of(box)
+	var lo := Vector3i((box.position / CELL_M).floor())
+	var hi := Vector3i((box.end / CELL_M).floor())
+	return _grid.keys().filter(func(cell: Vector3i) -> bool: return cell.clamp(lo, hi) == cell)
+
+
 func _near(a: Vector3, b: Vector3, reach: float) -> Array[Piece]:
 	var box := AABB(a, Vector3.ZERO).expand(b).grow(reach)
 	var seen := {}
 	var out: Array[Piece] = []
-	for cell in _cells_of(box):
+	var cells := _filled_cells(box)
+	cells_searched = maxi(cells_searched, cells.size())
+	for cell in cells:
 		for p in _grid.get(cell, []):
 			if not seen.has(p.id):
 				seen[p.id] = true

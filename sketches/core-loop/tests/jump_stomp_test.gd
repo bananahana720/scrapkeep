@@ -34,7 +34,7 @@ func _comes_down(kind: String, hz: int) -> void:
 	var stomps := 0
 	var rams := 0
 	for k in PLACES:
-		var enemy := _unhurt(kind, slope)
+		_unhurt(kind, slope)
 		await physics_frame
 		await physics_frame
 		_game.player.reset_to(_on(slope, 0.0, 10.0 - flight - 1.0 + k * 0.5, Tuning.RADIUS + 0.02), Vector3(0.0, 0.0, ROLL_MPS))
