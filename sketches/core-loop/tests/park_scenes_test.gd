@@ -110,7 +110,7 @@ func _lamp(parent: Node3D, holders: Array[Node3D]) -> void:
 func _light_outlasts_the_park(rows: Array) -> void:
 	var stays := Node3D.new()
 	root.add_child(stays)
-	var first: OmniLight3D
+	var first: OmniLight3D = null
 	for turn in 3:
 		var park := Node3D.new()
 		park.position = Vector3(10.0 * turn, 0.0, 0.0)
