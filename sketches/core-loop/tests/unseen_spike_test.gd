@@ -3,12 +3,13 @@ extends SceneTree
 # A machine that calls out unseen gets one red spike beside the ball. It points at the machine, goes with it, and is gone
 # with it, also in a big fight, where a dead machine is not freed but kept for the next one. At its end it carries the badge
 # of that machine, the one the player knows from its hits. While a hit closes in on a slow ball from
-# that side, its own or another's, only the wedge of the hit speaks for the side. It keeps clear of the arrowheads of the way out.
+# that side, its own or another's, only the wedge of the hit speaks for the side. It never stands on the way out.
 # `--plant-stays` leaves the spike where the machine stood when it called, `--plant-kept` hides the death of a kept machine from it,
-# `--plant-over` draws it over the hit of another machine from its side.
+# `--plant-over` draws it over the hit of another machine from its side
+# and on the way out.
 # PLANT --plant-stays -> [it goes behind the ball with the machine]
 # PLANT --plant-kept -> [it is gone when its machine dies and is kept]
-# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back]
+# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out]
 
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -46,8 +47,10 @@ class BossPart extends Node3D:
 
 
 class Fight:
+	var out := Vector3.ZERO
+
 	func open_way() -> Vector3:
-		return Vector3.ZERO
+		return out
 
 
 class Stand:
@@ -143,6 +146,13 @@ func _beside_a_hit() -> void:
 	caller.global_position = Vector3(30.0, 1.0, 0.0)
 	await _drawn()
 	t.eq("from another side both show", [ring.wedges.size(), spikes.call()], [2, 1])
+	game.combat.out = Vector3(1.0, 0.0, 0.1)
+	await _drawn()
+	t.eq("no spike on the way out", [ring.way.x > 0.9, spikes.call()], [true, 0])
+	game.combat.out = Vector3(-1.0, 0.0, 0.0)
+	await _drawn()
+	t.eq("the way out is elsewhere, the spike is back", spikes.call(), 1)
+	game.combat.out = Vector3.ZERO
 	t.eq("of two that stand together the nearer one gives the badge", ring.wedges[-1].foe, "lobber")
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	for machine: Machine in [striker, caller, farther]:

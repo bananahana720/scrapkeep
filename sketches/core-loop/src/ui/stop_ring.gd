@@ -4,7 +4,7 @@ extends Control
 # and touches the ball as its hit lands. Two cream arrowheads show the side nobody covers.
 # A machine the player has not seen that calls out (enemy.gd) has a long spike instead, that points away from the ball at
 # the machine and goes with it, and carries that machine's badge at its end, the one it has when it hits. While a hit already
-# closes in from that side, its own or another's, the wedge of that hit alone speaks for the side.
+# closes in from that side, its own or another's, the wedge of that hit alone speaks for the side. No spike stands on the way out.
 # Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -42,7 +42,7 @@ const SPIKE_OUT_S := 0.2
 # The machine that called stood no further than this from where the call came from.
 const CALLER_M := 1.0
 
-# A hit within the first angle of a spike speaks for its side, until it is further off than the second.
+# A spike gives way to a hit or to the way out within the first angle, until that is further off than the second.
 var same_side := Vector2(cos(deg_to_rad(25.0)), cos(deg_to_rad(35.0)))
 
 var game
@@ -118,11 +118,13 @@ func _process(delta: float) -> void:
 		elif one.id != 0:
 			one.left = 0.0
 	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
-	var hits := wedges.duplicate()
+	var taken: Array = wedges.map(func(hit: Dictionary) -> Vector2: return hit.dir)
+	if way != Vector2.ZERO:
+		taken.append(way)
 	for one in _calls:
 		var dir := _screen_dir(one.at)
 		var limit := same_side.y if one.covered else same_side.x
-		one.covered = hits.any(func(hit: Dictionary) -> bool: return dir.dot(hit.dir) > limit)
+		one.covered = taken.any(func(side: Vector2) -> bool: return dir.dot(side) > limit)
 		if not closing.has(one.id) and not one.covered:
 			wedges.append({"id": 0, "near": 0.0, "dir": dir, "left": one.left, "foe": one.foe})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
