@@ -450,7 +450,7 @@ func parts_standing(stage: int) -> int:
 func how_far(stage: int) -> Array:
 	var ground: Node = terrain.park_ground(stage) if stage > 0 else null
 	var machines = _building.get(stage)
-	return [parts_standing(stage), ground.phase if ground != null else -1, machines.left() if is_instance_valid(machines) else -1]
+	return [parts_standing(stage), ground.phase if ground != null else -1, machines.unbuilt_count() if is_instance_valid(machines) else -1]
 
 
 func _on_stage_freed(stage: int) -> void:
