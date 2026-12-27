@@ -16,6 +16,8 @@ const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "
 var tree: SceneTree
 var path := ""
 var table: String = Game.LAUNCH_TABLE
+# A test may play a game of its own kind.
+var game_script: GDScript = Game
 var game
 # A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
 var _profile := PackedByteArray()
@@ -31,7 +33,7 @@ func _init(scene_tree: SceneTree, folder: String) -> void:
 
 
 func boot():
-	game = Game.new()
+	game = game_script.new()
 	game.test_mode = true
 	game.run_store_path = path
 	game.table = table

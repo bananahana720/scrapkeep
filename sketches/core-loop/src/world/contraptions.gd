@@ -525,6 +525,10 @@ func unbuilt() -> bool:
 	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
 
 
+func left() -> int:
+	return _unbuilt.size()
+
+
 func is_built() -> bool:
 	return _unbuilt.is_empty() and _glaze_job.is_empty()
 
