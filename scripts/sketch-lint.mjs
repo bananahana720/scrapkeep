@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { sideOf } from "./asset-preset.mjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset, openedFiles } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -2714,10 +2715,45 @@ export function lintL53(file, text, names) {
 
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
+// quirk: these hold measurements or stencil edges, which a compressed format would bend: shadows would get holes, puddles corners.
+const MEASUREMENTS = /\/(reach|spillway_skylight|camp\/marks|worn_digits)\.\w+\.import$/;
+const loadedTexture = /\/assets\/(textures|models|cosmetics|park|ui\/title)\//;
+const LARGE_PX = 1024;
+const LARGE_BUMP_PX = 2048;
+// quirk: RGTC coarsens the fine veins of these leaves, seen in tenths of a degree.
+const BUMP_KEEPS_BPTC = /\/w1_leaf_n\./;
 
-export function lintL31(file, text) {
-  if (!worldTexture.test(file) || !/^importer="texture"$/m.test(text)) return [];
+export function lintL31(file, text, readSide = () => 0) {
+  if (!/^importer="texture"$/m.test(text)) return [];
   const results = [];
+  const uncompressed =
+    loadedTexture.test(file) && !MEASUREMENTS.test(file) && !/^compress\/mode=2$/m.test(text);
+  const slowBump =
+    /^compress\/normal_map=1$/m.test(text) &&
+    /^compress\/high_quality=true$/m.test(text) &&
+    !BUMP_KEEPS_BPTC.test(file);
+  const side = uncompressed || slowBump ? readSide() : 0;
+  if (uncompressed && side >= LARGE_PX)
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        `picture of ${side} pixels sits uncompressed in video memory, four times what it needs. Run npm run asset:preset -- <picture>`,
+        { unconditional: true },
+      ),
+    );
+  if (slowBump && side >= LARGE_BUMP_PX)
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        "bump map in the format that takes seconds to import and looks no better. Run npm run asset:preset -- <picture>",
+        { unconditional: true },
+      ),
+    );
+  if (!worldTexture.test(file)) return results;
   if (!/^mipmaps\/generate=true$/m.test(text))
     results.push(
       finding(
@@ -3172,7 +3208,8 @@ const IN_TESTS_THREAD = /^(?:tests|tools)\/.*[^/]\.gd$/;
 function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
   const imports = sources(path.join(directory, "assets"), new Set([".import"]));
-  for (const file of imports) findings.push(...lintL31(file.path, file.text));
+  for (const file of imports)
+    findings.push(...lintL31(file.path, file.text, () => sideOf(path.join(root, file.path))));
   let tracked = null;
   const inSketch = (rel) => {
     if (existsSync(path.join(directory, rel))) return true;

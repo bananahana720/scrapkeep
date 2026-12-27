@@ -2400,6 +2400,32 @@ test("L31 lets data masks stay uncompressed, and ignores flat interface art and 
   assert.equal(lintL31("sketches/s/assets/models/a.glb.import", 'importer="scene"\n').length, 0);
 });
 
+test("L31 flags a large picture that is uncompressed, and a large bump map in the slow format", () => {
+  const face = "sketches/s/assets/models/camp/gauge_face.png.import";
+  assert.match(lintL31(face, textureImport(0, true), () => 1024)[0].message, /1024 pixels/);
+  assert.equal(lintL31(face, textureImport(0, true), () => 512).length, 0);
+  assert.equal(lintL31(face, textureImport(2, true), () => 2048).length, 0);
+  const title = (name) =>
+    lintL31(`sketches/s/assets/ui/title/${name}.import`, textureImport(1, false), () => 3440);
+  assert.equal(title("base.webp").length, 1);
+  assert.equal(title("reach.png").length, 0);
+  for (const name of ["spillway_skylight", "camp/marks"])
+    assert.equal(
+      lintL31(`sketches/s/assets/park/${name}.png.import`, textureImport(0, true), () => 2048)
+        .length,
+      0,
+    );
+  assert.equal(
+    lintL31("sketches/s/assets/park/other/marks.png.import", textureImport(0, true), () => 2048)
+      .length,
+    1,
+  );
+  const slow = textureImport(2, true) + "compress/high_quality=true\ncompress/normal_map=1\n";
+  const bump = (name) => lintL31(`sketches/s/assets/plants/${name}.import`, slow, () => 2048);
+  assert.match(bump("bark_n.png")[0].message, /bump map/);
+  assert.equal(bump("w1_leaf_n.png").length, 0);
+});
+
 test("L39 rejects a planted background load outside the module and boot", () => {
   const source = [
     "func _ready():",
