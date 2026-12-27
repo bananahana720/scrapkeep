@@ -9,13 +9,14 @@ extends SceneTree
 # and on the way out.
 # PLANT --plant-stays -> [it goes behind the ball with the machine]
 # PLANT --plant-kept -> [it is gone when its machine dies and is kept]
-# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out], [the strike it rolls through comes from the caller's side: no spike], [the way out of that strike leads to the caller: no spike]
+# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out], [the strike it rolls through comes from the caller's side: no spike], [the way out of that strike leads to the caller: no spike], [from every side: no spike with the strike or the way out]
 
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const T := preload("res://tests/support/t.gd")
 const BALL := Vector3(0.0, 1.0, 0.0)
+const PITCH := -0.30
 
 
 class Events:
@@ -153,8 +154,9 @@ func _beside_a_hit() -> void:
 	await _drawn()
 	t.eq("the way out is elsewhere, the spike is back", spikes.call(), 1)
 	game.combat.out = Vector3.ZERO
-	await _beside_the_rolling_mark(caller, spikes)
+	await _drawn()
 	t.eq("of two that stand together the nearer one gives the badge", ring.wedges[-1].foe, "lobber")
+	await _beside_the_rolling_mark(caller, spikes)
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	for machine: Machine in [striker, caller, farther]:
 		machine.free()
@@ -165,6 +167,8 @@ func _beside_a_hit() -> void:
 func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	var mark := DangerMark.new()
+	var over := []
+	var alone := 0
 	root.add_child(mark)
 	ring.beside = mark
 	mark.show_run(0.3)
@@ -178,6 +182,24 @@ func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 		mark.visible = false
 		await _drawn()
 		t.eq("%s, and with that mark gone it shows" % row[0], spikes.call(), 1)
+	# The game's own pitch, where the two marks draw one bearing up to 28 degrees apart.
+	var flat := Vector3(0.0, 0.0, 10.0).rotated(Vector3.RIGHT, PITCH)
+	game.camera.cam.look_at_from_position(BALL + flat, BALL)
+	for bearing in range(0, 360, 10):
+		var there := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(bearing)) * 20.0
+		caller.global_position = BALL + there
+		mark.visible = false
+		game.events.world_fact.emit(StopRing.CALL_FACT, caller.global_position)
+		await _drawn()
+		alone += int(spikes.call() > 0)
+		mark.visible = true
+		for row: Array in [["strike", BALL + there * 0.4, -there.normalized()], ["way out", BALL - there * 0.4, there.normalized()]]:
+			mark.aim(game.camera.cam, BALL, {"source": row[1], "dir": row[2]})
+			await _drawn()
+			if spikes.call() > 0:
+				over.append("%s at %d degrees" % [row[0], bearing])
+	t.eq("from every side: no spike with the strike or the way out", over, [])
+	t.eq("from every side: without them there is one", alone, 36)
 	ring.beside = null
 	mark.free()
 

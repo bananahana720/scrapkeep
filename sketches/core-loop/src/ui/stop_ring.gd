@@ -121,15 +121,17 @@ func _process(delta: float) -> void:
 		elif one.id != 0:
 			one.left = 0.0
 	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
-	var taken: Array = wedges.map(func(hit: Dictionary) -> Vector2: return _drawn_dir(hit.dir))
+	var taken: Array = wedges.map(func(hit: Dictionary) -> Dictionary: return {"drawn": _drawn_dir(hit.dir), "ground": hit.dir})
 	if way != Vector2.ZERO:
-		taken.append(_drawn_dir(way))
+		taken.append({"drawn": _drawn_dir(way), "ground": way})
 	if beside != null:
-		taken.append_array(beside.sides())
+		for side in beside.sides():
+			taken.append({"drawn": side.drawn, "ground": _screen_dir(side.at)})
 	for one in _calls:
 		var dir := _screen_dir(one.at)
 		var limit := same_side.y if one.covered else same_side.x
-		one.covered = taken.any(func(side: Vector2) -> bool: return _drawn_dir(dir).dot(side) > limit)
+		# The other mark flattens the ground more than this ring does: near on the screen counts, and near on the ground.
+		one.covered = taken.any(func(side: Dictionary) -> bool: return _drawn_dir(dir).dot(side.drawn) > limit or dir.dot(side.ground) > limit)
 		if not closing.has(one.id) and not one.covered:
 			wedges.append({"id": 0, "near": 0.0, "dir": dir, "left": one.left, "foe": one.foe})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
