@@ -50,7 +50,9 @@ const BANDS := {
 }
 
 # Stage measures under their line today. {"<stage> <measure>": {"value": measured, "why": "..."}}
-const OWED := {}
+const OWED := {
+	"park_flume ride_climb_rows": {"value": 3, "why": "the drum's kicker, a 30 m climb, went when the Warden's drum was opened (6326e9a79); nothing has taken its place. The updraft at the wasteway counts 5.6 m here and carries only a gliding ball"},
+}
 
 var t := T.new("park_feature_census_test")
 
