@@ -5,10 +5,17 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The carried item says what its key does when it is picked up, and again when it is used. What a run starts with, and
 # what an earlier attempt used, is no news.
+
+
+class Crowd extends SpatialHash:
+	func size() -> int:
+		return 99
+
 
 var t := T.new("carried_note_test")
 var game
@@ -56,6 +63,7 @@ func _run() -> void:
 	t.eq("used: what happened", [_said(), game.hud.consumable_slot.showing()], ["Repairs your ball", false])
 	await _wait(note.USED_S + 0.3)
 	t.eq("then it is quiet again", _said(), "")
+	await _in_a_crowd(note)
 	game.run.add_consumable(Consumables.SCRAP_DICE)
 	await _wait(0.2)
 	t.eq("the die on pickup", _said(), "Swaps prizes, at a cost")
@@ -70,3 +78,25 @@ func _run() -> void:
 	t.eq("what one comes back with is no news", _said(), "")
 	game.free()
 	quit(t.verdict())
+
+
+# In a crowd the screen leaves out many pictures. The line still stands its own time, however fast they come.
+func _in_a_crowd(note: Control) -> void:
+	var real = game.combat.spatial_hash
+	for fps: int in [60, 144]:
+		game.run.add_consumable(Consumables.MOSS_PATCH)
+		await _wait(0.2)
+		game.combat.spatial_hash = Crowd.new()
+		note.clear()
+		game.hud._process(0.1)
+		game.run.clear_consumables()
+		game.hud._process(0.1)
+		game.run.add_consumable(Consumables.MOSS_PATCH)
+		var stood := 0.0
+		while stood < note.PICKED_S * 3.0 and (stood < 0.5 or note.showing()):
+			game.hud._process(1.0 / fps)
+			stood += 1.0 / fps
+		game.combat.spatial_hash = real
+		t.check("in a crowd at %d pictures a second it stands its time" % fps, absf(stood - note.PICKED_S) < 0.3, "%.2f s" % stood)
+		game.run.clear_consumables()
+		await _wait(0.2)

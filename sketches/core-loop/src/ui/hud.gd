@@ -2663,7 +2663,7 @@ func _process(delta: float) -> void:
 			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta,
 				game.player.shown_position().distance_to(home if home is Vector3 else machine.global_position))
 	var run = game.run
-	carried_note.step(delta, run.consumables, game.combat.consumable_uses, game.combat.last_consumable)
+	carried_note.step(step_dt, run.consumables, game.combat.consumable_uses, game.combat.last_consumable)
 	if hud_slow:
 		# Read at rest. A rolling ball has no use for a row of tubes.
 		var rows := buff_rows() if ability_bar.resting else []
