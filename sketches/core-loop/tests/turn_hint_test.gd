@@ -283,7 +283,13 @@ func _others_first() -> void:
 	_player.set_velocity_now(Vector3.ZERO)
 	_lessons.step(_lessons.DRIVE_WAIT)
 	await _pass_time(0.1)
-	_t.check("the steering keys come first while they are still to learn", _keys().is_empty() and "roll" in _lessons.shown_ids(), str(_lessons.shown_ids()))
+	# _hush() takes the screen each step, and the lessons look again every third: one of three steps shows them.
+	var steering := false
+	for i in 3:
+		_hush()
+		await physics_frame
+		steering = steering or "roll" in _lessons.shown_ids()
+	_t.check("the steering keys come first while they are still to learn", _keys().is_empty() and steering, str(_lessons.shown_ids()))
 	_profile.glyph_uses["roll"] = 99
 	_t.check("and give it back", await _until_keys(true))
 	var flow = _game.flow
