@@ -73,7 +73,7 @@ const LitterKits := preload("res://src/presentation/litter_kits.gd")
 # own batch, where one clutter kind was one batch for the whole park. The parks' ground moved with them.
 const PINS := {
 	1: ["park_dam", 923],
-	2: ["park_flume", 1245],
+	2: ["park_flume", 1233],
 	3: ["park_pit", 1010],
 	4: ["park_sinkhole", 888],
 	5: ["park_islands", 767],

@@ -1778,7 +1778,7 @@
    "template": "mini_hearth",
    "at": [
     -79.5,
-    175.0
+    171.2
    ],
    "yaw_deg": -12.7,
    "near": "verge of the line: A cold hearth, one cup and a cot left out."
@@ -1837,10 +1837,10 @@
    "id": "flume_m006",
    "template": "mini_scrub",
    "at": [
-    -301.6,
-    -227
+    -312.6,
+    -228.0
    ],
-   "yaw_deg": 65,
+   "yaw_deg": -25.4,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
   },
   {
@@ -2150,5 +2150,5 @@
   ],
   "seed": 1021
  },
- "pin": 614417313
+ "pin": 2593309794
 }

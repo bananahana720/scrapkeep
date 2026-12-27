@@ -1,30 +1,30 @@
 {
-  "bake_sha256": "c5aa773da1b7188ddd2781d4d50962270fae8be63cc258b3b7eb9c26f5dc2ffa",
+  "bake_sha256": "d8ff817a3059e598bf0478dc0a066e755f8005887c7926069bbc4ef31b05c4c9",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 988418,
-  "edges": 299062,
+  "bytes": 988839,
+  "edges": 299185,
   "files": {
     "deposits.bin": "47403c6c472e0602edbc0f633a60b773754a35582dba6629b36f975b90ed48c1"
   },
   "first_failed": "",
   "flags": {
-    "deck": 302,
-    "door_ok": 39883,
+    "deck": 314,
+    "door_ok": 39895,
     "line": 429,
-    "open": 40641,
-    "sight_ok": 8248,
+    "open": 40653,
+    "sight_ok": 8252,
     "under": 0
   },
   "full_visit_m": 2042,
   "full_visit_ratio": "1.416",
-  "graph_sha256": "f72ed70bf3fb090f610d940eb7e96dcf81661364fd83e8be4b84ec3087442a34",
+  "graph_sha256": "e8d5b2287c03873a81151854efe8000679c7fd9ab23c8e6d68851a507fdc49d0",
   "line_errors": [],
   "line_path_nodes": 137,
   "longest_est_m": 3835,
   "map": "park_flume",
-  "nodes": 40703,
-  "park_sha256": "e0f63cf1b6439f67bbb4367a14e6107cd9218a4dedfcd6b3182805fffb35f93d",
+  "nodes": 40715,
+  "park_sha256": "691b02bb65c876023051267c78b3e3911e6b29f7ee8bcd44aea78af56b4bcab9",
   "pockets": [
     {
       "clear_ring": [],
@@ -255,9 +255,25 @@
         "viable": false
       },
       {
+        "cost": 962.4,
+        "d_landmark": 450.9,
+        "name": "siphon_turn_bank",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
         "cost": 891.5,
         "d_landmark": 539.3,
         "name": "bend_turn_pier",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 428.9,
+        "d_landmark": 1021.5,
+        "name": "main_canal_kicker",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -313,9 +329,9 @@
     ],
     "count": 126,
     "crossings": {
-      "drop": 76,
+      "drop": 78,
       "ride": 8,
-      "walk": 240
+      "walk": 238
     },
     "hidden": [
       {
