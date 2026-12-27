@@ -109,11 +109,12 @@ func count() -> int:
 	return _puffs.filter(func(puff: Dictionary) -> bool: return (_flooded and puff.water.z > 0.0) == _splashes).size()
 
 
-## Draws it with nothing to see, wherever the lens looks, so that the graphics card has all it needs before the first puff.
-func rehearse(on: bool) -> void:
+## Draws it before the first puff, with nothing to see, so that starting it changes only the clock. `everywhere`: also when
+## the lens looks elsewhere, so that the graphics card has all it needs.
+func stand_by(everywhere: bool) -> void:
 	pose(-1.0)
-	_view.visible = on
-	_view.custom_aabb = _seen_in.grow(EVERYWHERE_M) if on else _seen_in
+	_view.visible = true
+	_view.custom_aabb = _seen_in.grow(EVERYWHERE_M) if everywhere else _seen_in
 
 
 func pose(t: float) -> void:
