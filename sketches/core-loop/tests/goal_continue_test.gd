@@ -78,7 +78,7 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	camp.started = true
 	game.world.activities.set_physics_process(false)
 	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row), [70.0, 110.0, 160.0], 0.75)
-	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable(), [160.0, 220.0, 300.0], LockRows.PARK_FIRST.pass_s + 0.25)
+	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable(), [160.0, 220.0, 300.0], LockRows.PARK_FIRST.pass_s + 0.25, row.pass_m)
 	_t.check(tag + "(premise) the lamp led to the outpost and left it", shown and passed)
 	if T.plant_active("--plant-side-line"):
 		lead.begin(map_id, {})
@@ -87,15 +87,20 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	game.world.activities.set_physics_process(true)
 
 
-# Stands the ball here and there around the outpost, so long at each place, until it is so. A pass lasts `pass_s` and one
-# look more.
-func _somewhere_near(camp, so: Callable, before: Callable, rings: Array, seconds: float) -> bool:
+# Stands the ball here and there around the outpost, so long at each place, until it is so. Places that do not lie
+# `past` metres of road beyond it are left out. A pass lasts `pass_s` and one look more.
+func _somewhere_near(camp, so: Callable, before: Callable, rings: Array, seconds: float, past := -INF) -> bool:
 	var to_warden: Vector3 = (_c.game.flow.warden.global_position - camp.global_position).slide(Vector3.UP).normalized()
+	var acts = _c.game.world.activities
+	var graph = acts.shared_graph(acts.graph_path(_c.game.ctx.terrain.map().park.map))
+	var camp_left: float = graph.d_landmark(Vector2(camp.global_position.x, camp.global_position.z))
 	for metres: float in rings:
 		for k in 12:
 			if before.is_valid():
 				before.call()
 			var at: Vector3 = camp.global_position + to_warden.rotated(Vector3.UP, TAU * k / 12.0) * metres
+			if graph.d_landmark(Vector2(at.x, at.z)) >= camp_left - past:
+				continue
 			var spot: Vector3 = _c.game.ctx.terrain.drop_point(at.x, at.z, 1.2)
 			for i in ceili(seconds * Engine.physics_ticks_per_second):
 				await _c.roll_to(spot, 1)
