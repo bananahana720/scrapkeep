@@ -77,8 +77,8 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	row.merge({"most": 1}, true)
 	camp.started = true
 	game.world.activities.set_physics_process(false)
-	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row))
-	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable())
+	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row), [70.0, 110.0, 160.0], 0.75)
+	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable(), [160.0, 220.0, 300.0], LockRows.PARK_FIRST.pass_s + 0.25)
 	_t.check(tag + "(premise) the lamp led to the outpost and left it", shown and passed)
 	if T.plant_active("--plant-side-line"):
 		lead.begin(map_id, {})
@@ -87,16 +87,17 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	game.world.activities.set_physics_process(true)
 
 
-# Stands the ball here and there around the outpost until it is so.
-func _somewhere_near(camp, so: Callable, before: Callable) -> bool:
-	for metres: float in [70.0, 110.0, 160.0]:
+# Stands the ball here and there around the outpost, so long at each place, until it is so. A pass lasts `pass_s` and one
+# look more.
+func _somewhere_near(camp, so: Callable, before: Callable, rings: Array, seconds: float) -> bool:
+	var to_warden: Vector3 = (_c.game.flow.warden.global_position - camp.global_position).slide(Vector3.UP).normalized()
+	for metres: float in rings:
 		for k in 12:
 			if before.is_valid():
 				before.call()
-			var at: Vector3 = camp.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 12.0) * metres
+			var at: Vector3 = camp.global_position + to_warden.rotated(Vector3.UP, TAU * k / 12.0) * metres
 			var spot: Vector3 = _c.game.ctx.terrain.drop_point(at.x, at.z, 1.2)
-			# As long as a pass lasts, and one look more.
-			for i in ceili(0.75 * Engine.physics_ticks_per_second):
+			for i in ceili(seconds * Engine.physics_ticks_per_second):
 				await _c.roll_to(spot, 1)
 			if so.call():
 				return true
