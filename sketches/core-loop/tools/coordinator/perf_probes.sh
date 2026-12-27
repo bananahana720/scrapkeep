@@ -22,12 +22,13 @@ windowed() {
 		godot --path "$project" --resolution 1920x1080 --log-file "$log" "$@" >/dev/null 2>&1
 }
 
-(cd "$repo" && queue frametime --display -- npm run sketch:frametime -- --scene=s5_horde100 --sound) >"$out/frametime.log" 2>&1
+# These two play their sound, because working it out is part of the time, into an output nobody hears.
+pactl list short sinks | grep -q claude_silent || pactl load-module module-null-sink sink_name=claude_silent >/dev/null
+(cd "$repo" && queue frametime --display -- env PULSE_SINK=claude_silent npm run sketch:frametime -- --scene=s5_horde100 --sound) >"$out/frametime.log" 2>&1
 echo "frametime rc=$?" >>"$out/frametime.log"
 last=$(/bin/ls -d "$repo"/artifacts/local/frametime/*/ 2>/dev/null | tail -1)
 [ -n "$last" ] && cp -r "$last" "$out/frametime"
 
-pactl list short sinks | grep -q claude_silent || pactl load-module module-null-sink sink_name=claude_silent >/dev/null
 queue horde-audio -- env XDG_DATA_HOME="$out/audio-state" PULSE_SINK=claude_silent godot --display-driver headless \
 	--path "$project" --script res://tools/horde_audio_probe.gd >"$out/horde_audio_probe.log" 2>&1
 echo "horde_audio_probe rc=$?" >>"$out/horde_audio_probe.log"

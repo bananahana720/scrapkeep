@@ -261,6 +261,7 @@ static func _rim_paint() -> StandardMaterial3D:
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	paint.billboard_keep_scale = true
 	paint.no_depth_test = true
 	paint.albedo_texture = Icons.shape("ring")
 	return paint

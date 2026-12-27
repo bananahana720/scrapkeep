@@ -107,7 +107,7 @@ const FORCES := {
 	"boss/waking.gd:lead_back": 1,
 	# Held to `EventDirector.never_brake` or `DamageRule.shove`, or added along the ball's own way or straight up.
 	"boss/colossal_boss.gd:_ride_vent": 1,
-	"build/element_field.gd:step": 1,
+	"build/element_field.gd:_lift_ball": 1,
 	"build/item_effects.gd:_apply": 1,
 	"build/item_effects.gd:_surge": 1,
 	"combat/boom_tender.gd:_climb": 1,

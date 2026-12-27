@@ -8583,7 +8583,7 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 		var chain := Dunk.dunk_chain_bonus(hits)
 		var extra_refund := float(chain.get("refund_share", 0.0))
 		if extra_refund > 0.0:
-			_refund_boost_cooldown(extra_refund, false)
+			_refund_boost_cooldown(extra_refund)
 		var extra_heat := float(chain.get("heat_gain", 0.0))
 		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
 			redline.add_heat(extra_heat)

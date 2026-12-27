@@ -6,9 +6,9 @@ extends SceneTree
 # 2. A sign that is turned every second step comes round as fast as one that is turned in every step.
 # 3. The hint at a machine is there one step late at most.
 # 4. The key of something that keeps working stays up without a gap, the ultimate's too.
-# PLANT --plant-still -> [the paint has the ball's last place]: (1) nobody tells the paint
+# PLANT --plant-still -> [picture 0: the paint has the ball's last place], [picture 1: the paint has the ball's last place], [picture 2: the paint has the ball's last place], [picture 3: the paint has the ball's last place], [picture 4: the paint has the ball's last place], [picture 5: the paint has the ball's last place]: (1) nobody tells the paint
 # PLANT --plant-slow -> [a sign comes round as fast]: (2) two steps count as one
-# PLANT --plant-tired -> [the hint is up after two steps]: (3) the hints rest for three steps
+# PLANT --plant-tired -> [60 Hz: the hint is up after two steps], [90 Hz: the hint is up after two steps], [120 Hz: the hint is up after two steps]: (3) the hints rest for three steps
 # PLANT --plant-blink -> [90 Hz: the ultimate's key stays without a gap]: (4) the key goes on every second step
 
 const Game := preload("res://src/game.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=240s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -17,7 +18,6 @@ const T := preload("res://tests/support/t.gd")
 #   - whoever sits in the ball's way is never touched, sits in their place again afterwards, and never hops onto the
 #     road from the start to the gate;
 #   - with reduced motion everything moves less; and a part swings the same at 60, 90 and 120 Hz.
-# smoke: timeout=240s
 
 const RAM := 14.0
 const NUDGE := 2.2

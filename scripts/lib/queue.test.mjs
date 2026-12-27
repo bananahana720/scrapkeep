@@ -22,14 +22,14 @@ import { outerLimit, queueTicket } from "./queue.mjs";
 const QUEUE = pathToFileURL(path.join(import.meta.dirname, "queue.mjs")).href;
 const JOB = { cores: 3, kind: "import", label: "import" };
 
-async function fakeHome(run, { kinds = true } = {}) {
+async function fakeHome(run, { kinds = true, memory = false } = {}) {
   const home = mkdtempSync(path.join(os.tmpdir(), "queue-"));
   const cpuq = path.join(home, ".local", "bin", "cpuq");
   mkdirSync(path.dirname(cpuq), { recursive: true });
   writeFileSync(
     cpuq,
     `#!/usr/bin/env bash
-# ${kinds ? "--kind) " : ""}
+# ${kinds ? "--kind) " : ""}${memory ? "--gb) " : ""}
 echo "$*" > "$HOME/ticket"
 while [ "$1" != "--" ]; do shift; done; shift
 trap ': ' EXIT
@@ -55,6 +55,21 @@ function script(home, body) {
   writeFileSync(file, `import { enterQueue } from ${JSON.stringify(QUEUE)};\n${body}\n`);
   return file;
 }
+
+test("a job names its memory only to a queue that takes it", async () => {
+  const asked = (home, job) => queueTicket(job, { env: {}, home, command: ["node"] }).args;
+  const heavy = { ...JOB, gb: 8 };
+  await fakeHome(
+    (home) => {
+      const args = asked(home, heavy);
+      assert.equal(args[args.indexOf("--gb") + 1], "8");
+      assert.ok(args.indexOf("--gb") < args.indexOf("--"));
+      assert.ok(!asked(home, JOB).includes("--gb"));
+    },
+    { memory: true },
+  );
+  await fakeHome((home) => assert.ok(!asked(home, heavy).includes("--gb")));
+});
 
 test("a run takes a ticket only where there is a queue and no place is held yet", async () => {
   await fakeHome((home, cpuq) => {

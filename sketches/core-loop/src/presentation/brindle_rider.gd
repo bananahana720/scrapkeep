@@ -64,11 +64,22 @@ func _ready() -> void:
 	var sled = get_parent()
 	if sled.get("role") == "scooter" and sled.boss.phase == 4:
 		_driver = sled.boss.ctx.player
-		_mount_boosters(sled)
+		mount_boosters(sled)
 		Cover.register_hull(sled)
 
 
-static func _mount_boosters(sled: Node3D) -> void:
+# The burners, which the scooter gets only as the last phase begins.
+static func warm_views() -> Array[Node]:
+	var stand := Node3D.new()
+	mount_boosters(stand)
+	var views := stand.get_children()
+	for view in views:
+		stand.remove_child(view)
+	stand.free()
+	return views
+
+
+static func mount_boosters(sled: Node3D) -> void:
 	var socket := _surface()
 	var exhaust := _surface()
 	var length := 0.75 if MotionPrefs.reduced_motion else 1.65

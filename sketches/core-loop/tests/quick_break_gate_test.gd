@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=120s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,7 +14,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 # after a fight under it. With the hot-wired arch beside them, four arches stand on the dam's
 # three-slot row, centred and at the slots' spacing, never off the row. The quick break says so once,
 # at its own arch (events.quick_break, the presentation's cue), and a slow break says nothing.
-# smoke: timeout=120s
 
 var _game
 var _build

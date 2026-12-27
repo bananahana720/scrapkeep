@@ -2401,3 +2401,14 @@ console.log(stemOf(script) + ": PASS (1 checks)");
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("every '# smoke:' line stands where the runner reads it", () => {
+  const dir = path.resolve(import.meta.dirname, "../sketches/core-loop/tests");
+  const late = readdirSync(dir)
+    .filter((name) => name.endsWith(".gd"))
+    .filter((name) => {
+      const lines = readFileSync(path.join(dir, name), "utf8").split("\n");
+      return lines.slice(smoke.MARKER_LINES).some((line) => /^#\s*smoke:/.test(line));
+    });
+  assert.deepEqual(late, [], `move the line into the first ${smoke.MARKER_LINES}`);
+});

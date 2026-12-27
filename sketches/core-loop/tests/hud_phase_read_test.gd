@@ -344,8 +344,13 @@ func _marker_checks(at: Vector3) -> void:
 		_t.check("P6 it sits between the top and bottom bands", EdgeMarkers.view_rect(size).encloses(EdgeMarkers.mark_rect(box, "")),
 			"mark %s room %s" % [EdgeMarkers.mark_rect(box, ""), EdgeMarkers.view_rect(size)])
 	_t.eq("P6 a second thing to hit waits its turn", marks.size(), 1)
-	_t.eq("P6 the tags are counted as words on the screen", Array(markers.drawn_words()).size() if not markers._shown.is_empty() else -1,
-		markers._shown.filter(func(m): return m.get("tag", "") != "").size() if not markers._shown.is_empty() else -1)
+	markers._process(0.0)
+	var shown: Array = markers._shown
+	_t.check("P6 the marks on the screen are the marks asked for", not shown.is_empty())
+	_t.eq("P6 a mark without a tag adds no word", Array(markers.drawn_words()), [])
+	shown.append({"tag": "HIT"})
+	_t.eq("P6 a tag is counted as a word on the screen", Array(markers.drawn_words()), ["HIT"])
+	shown.pop_back()
 	var crowd: Array[Rect2] = [Rect2(100, 100, 80, 40)]
 	_t.eq("P6 a tag has no room over another mark", [EdgeMarkers._free(Rect2(150, 120, 40, 20), Rect2(0, 0, 400, 400), crowd), EdgeMarkers._free(Rect2(200, 200, 40, 20), Rect2(0, 0, 400, 400), crowd),
 		EdgeMarkers._free(Rect2(380, 200, 40, 20), Rect2(0, 0, 400, 400), crowd)], [false, true, false])

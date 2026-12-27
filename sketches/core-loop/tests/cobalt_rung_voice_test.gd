@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=120s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -15,7 +16,6 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 # A find that waits for its crate plays the coil with the burst. A common find stays on its
 # tick alone, and the stamp fits the card's corner. The cue log records a requested cue even
 # when the headless bus skips it, so these checks read what the ceremony asks for.
-# smoke: timeout=120s
 
 var _t := preload("res://tests/support/t.gd").new("cobalt_rung_voice_test")
 var _game

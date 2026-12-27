@@ -72,7 +72,8 @@ const PART_S = 120;
 const GRACE_MS = 1500;
 const GB = 2 ** 30;
 const PART_GB = 2.5;
-const QUEUE_CORES = { quick: 2, full: 5 };
+// quirk: the queue stops a job at 3 GB over what it asked for; a short run reached 7.0 GB and a full one 15.0 GB.
+const QUEUE_PLACE = { quick: { cores: 2, gb: 8 }, full: { cores: 5, gb: 15 } };
 const TARGET_S = { quick: 20, full: 75 };
 
 // quirk: GDScript is read in millions of small pieces, and with this allocator that takes a quarter less time. The check
@@ -554,7 +555,7 @@ async function main(argv) {
     return MEASURING;
   }
   await enterQueue({
-    cores: QUEUE_CORES[full ? "full" : "quick"],
+    ...QUEUE_PLACE[full ? "full" : "quick"],
     kind: "headless",
     label: "ready",
   });

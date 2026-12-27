@@ -1,5 +1,5 @@
-# PLANT --plant=old_crowd -> [as loud among many warnings]
-# PLANT --plant=old_room -> [as loud among many warnings]
+# PLANT --plant=old_crowd -> [the ball's hit is nearly as loud among many warnings as alone]
+# PLANT --plant=old_room -> [the ball's hit is nearly as loud among many warnings as alone]
 extends SceneTree
 
 # Rule: however many machines warn at once, the ball's own hit is nearly as loud as when none does. It still steps back a

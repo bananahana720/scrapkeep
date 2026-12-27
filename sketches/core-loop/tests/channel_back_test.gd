@@ -5,8 +5,8 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # the wall is drawn, a ball beside it rolls out of the hall by itself, and one that comes down the slide keeps its speed.
 
 # With --plant-hollow the channels stand without their upright faces, with --plant-no-floor the sloping floors are gone.
-# PLANT --plant-hollow -> [hall_race: the back of its wall is closed]
-# PLANT --plant-no-floor -> [60 Hz, on the floor beside the slide at 0 m/s: it comes out of the hall]
+# PLANT --hz=60 --plant-hollow -> [hall_race: the back of its wall is closed]
+# PLANT --hz=60 --plant-no-floor -> [60 Hz, on the floor beside the slide at 0 m/s: it comes out of the hall]
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const PARK := "res://src/world/park/park_dam.json"

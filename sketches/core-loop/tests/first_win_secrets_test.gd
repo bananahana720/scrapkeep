@@ -51,6 +51,7 @@ class FakeRun:
 
 var _t := T.new("first_win_secrets_test")
 var _serial := 0
+var _paths: Array[String] = []
 
 
 func _initialize() -> void:
@@ -66,12 +67,24 @@ func _run() -> void:
 	await _game_builds_rooms("fresh")
 	await _game_builds_rooms("won")
 	await _game_builds_rooms("sitting")
+	_cleanup()
 	quit(_t.verdict())
 
 
 func _path() -> String:
 	_serial += 1
-	return "user://first-win-secrets-%d-%d.json" % [OS.get_process_id(), _serial]
+	var path := "user://first-win-secrets-%d-%d.json" % [OS.get_process_id(), _serial]
+	_paths.append(path)
+	return path
+
+
+func _cleanup() -> void:
+	for path in _paths:
+		for candidate in [path, path + ".tmp", path + ".bak"]:
+			var abs_path := ProjectSettings.globalize_path(candidate)
+			if FileAccess.file_exists(abs_path):
+				DirAccess.remove_absolute(abs_path)
+	_paths.clear()
 
 
 func _progress(profile, bus: Bus) -> Progress:

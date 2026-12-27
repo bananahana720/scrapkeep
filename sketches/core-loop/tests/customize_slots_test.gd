@@ -15,6 +15,7 @@ const RIVET := "runner_gunner"
 
 var _t := T.new("customize_slots_test")
 var _serial := 0
+var _paths: Array[String] = []
 
 
 func _initialize() -> void:
@@ -23,14 +24,26 @@ func _initialize() -> void:
 	_worn()
 	_validate_rules()
 	_equip_refusals()
+	_cleanup()
 	quit(_t.verdict())
 
 
 func _fresh() -> Profile:
 	_serial += 1
-	var store := Profile.new("user://cslot-%d-%d.json" % [OS.get_process_id(), _serial])
+	var path := "user://cslot-%d-%d.json" % [OS.get_process_id(), _serial]
+	_paths.append(path)
+	var store := Profile.new(path)
 	store.load_profile()
 	return store
+
+
+func _cleanup() -> void:
+	for path in _paths:
+		for candidate in [path, path + ".tmp", path + ".bak"]:
+			var abs_path := ProjectSettings.globalize_path(candidate)
+			if FileAccess.file_exists(abs_path):
+				DirAccess.remove_absolute(abs_path)
+	_paths.clear()
 
 
 func _pilots() -> Array:

@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmf5fhk2ojgrl"
-path.bptc="res://.godot/imported/rivet_gear_n.webp-f8e808c8b1590859b9c298a52ac5033b.bptc.ctex"
+path.s3tc="res://.godot/imported/rivet_gear_n.webp-f8e808c8b1590859b9c298a52ac5033b.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/characters/rivet_gear_n.webp"
-dest_files=["res://.godot/imported/rivet_gear_n.webp-f8e808c8b1590859b9c298a52ac5033b.bptc.ctex"]
+dest_files=["res://.godot/imported/rivet_gear_n.webp-f8e808c8b1590859b9c298a52ac5033b.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

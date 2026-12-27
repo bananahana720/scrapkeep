@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=150s
 
 # Ruling aw (Brindle stall tail, park seed 16 and cannon seed 1): in the bowl an armour hit's
 # spill was destroyed, cranes only steal in phase 1, and a stripped ball at heft 1.0 could
@@ -7,7 +8,6 @@ extends SceneTree
 # back through recover_mass like a stage cluster (mass only: no wallet scrap, no cogs, no
 # fresh scrap), and an unreached pile counts as expired, so hit loss still balances into
 # destroyed + recovered + expired. With no fight on, the spill is destroyed as before.
-# smoke: timeout=150s
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
