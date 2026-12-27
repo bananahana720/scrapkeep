@@ -123,9 +123,22 @@ function textureSide(file, bytes) {
   return 0;
 }
 
+const HEADER_BYTES = 256;
+
+function readHeader(file, buf) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const bytesRead = fs.readSync(fd, buf, 0, HEADER_BYTES, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function measureRegistry(root) {
   const sketch = path.join(root, SKETCH);
   const registry = JSON.parse(fs.readFileSync(path.join(sketch, "assets/registry.json"), "utf8"));
+  const headerBuf = Buffer.allocUnsafe(HEADER_BYTES);
   return registry.assets.map((row) => {
     const rel = String(row.path).replace(/^res:\/\//, "");
     const file = path.join(sketch, rel);
@@ -144,9 +157,13 @@ export function measureRegistry(root) {
       exception: row.exception ?? null,
     };
     try {
-      const bytes = fs.readFileSync(file);
       if (path.extname(file).toLowerCase() === ".glb") {
-        const inv = inspectGlb(bytes, { textureLenient: true, allowClipOnly: true }).inventory;
+        const bytes = fs.readFileSync(file);
+        const inv = inspectGlb(bytes, {
+          textureLenient: true,
+          allowClipOnly: true,
+          inventoryOnly: true,
+        }).inventory;
         Object.assign(out, {
           tris: inv.triangles,
           verts: inv.welded_vertices,
@@ -156,7 +173,7 @@ export function measureRegistry(root) {
           longest_clip_s: inv.longest_clip_s,
           texture_side: inv.texture_max_side,
         });
-      } else out.texture_side = textureSide(file, bytes);
+      } else out.texture_side = textureSide(file, readHeader(file, headerBuf));
     } catch (e) {
       out.error = `${e.message}`;
       for (const k of [

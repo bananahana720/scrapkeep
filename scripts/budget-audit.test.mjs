@@ -326,15 +326,43 @@ test("the CLI exits 0, prints median, p90 and reference rows, and edits no budge
 test("the CLI exits 1 on a planted empty category", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "budget-audit-"));
   try {
-    const b = JSON.parse(fs.readFileSync(budgetFile, "utf8"));
-    b.classes.ghost = { tris: 1, verts: 1, draws: 1, set_by: "planted" };
+    const assetsDir = path.join(dir, "sketches/core-loop/assets");
+    fs.mkdirSync(path.join(assetsDir, "models"), { recursive: true });
+    fs.mkdirSync(path.join(assetsDir, "textures"), { recursive: true });
+    fs.writeFileSync(path.join(assetsDir, "models/tiny.glb"), skinned(0, []));
+    const png = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
+    png.writeUInt32BE(16, 16);
+    png.writeUInt32BE(16, 20);
+    fs.writeFileSync(path.join(assetsDir, "textures/tiny.png"), png);
+    fs.writeFileSync(
+      path.join(assetsDir, "registry.json"),
+      JSON.stringify({
+        assets: [
+          { id: "tiny.glb", path: "res://assets/models/tiny.glb", class: "prop" },
+          { id: "tiny.png", path: "res://assets/textures/tiny.png", class: "texture" },
+        ],
+      }),
+    );
     const f = path.join(dir, "budgets.json");
-    fs.writeFileSync(f, JSON.stringify(b));
-    const child = spawnSync(process.execPath, [tool, "--budgets", f], {
+    fs.writeFileSync(
+      f,
+      JSON.stringify({
+        classes: {
+          pilot: { tris: 100, verts: 100, draws: 5, set_by: "none; no member yet" },
+          enemy: { tris: 100, verts: 100, draws: 5, set_by: "none; no member yet" },
+          prop: { tris: 100, verts: 100, draws: 5, set_by: "fixture" },
+          ghost: { tris: 1, verts: 1, draws: 1, set_by: "planted" },
+        },
+        texture: { max_side: 2048 },
+      }),
+    );
+    const child = spawnSync(process.execPath, [tool, "--root", dir, "--budgets", f], {
       cwd: repo,
       encoding: "utf8",
     });
     assert.equal(child.status, 1, child.stdout);
+    assert.match(child.stdout + child.stderr, /BUDGET AUDIT FAIL: 1 problem/);
     assert.match(child.stdout + child.stderr, /ghost.*no assets/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
