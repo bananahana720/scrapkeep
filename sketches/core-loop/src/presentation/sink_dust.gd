@@ -5,6 +5,9 @@ extends Node3D
 const BlastDust := preload("res://src/world/blast_dust.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 
+const STEP_M := 1.1
+const LOOK_M := 0.2
+
 var _dust := BlastDust.new()
 var _clock := 0.0
 
@@ -22,19 +25,40 @@ func wait(works: Node3D, row: Dictionary, ground: Callable) -> void:
 			queue_free())
 
 
-## Where the ridden face of `row` comes out of the ground, from one end to the other.
+## Where the ridden face of `row` comes out of the ground, from one end to the other, a point every STEP_M or closer.
 static func foot(row: Dictionary, ground: Callable) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for frame in PipeSweep.frames(row):
-		var line := PipeSweep.section(frame)
-		var before := INF
-		for i in line.size():
-			var over: float = line[i].y - float(ground.call(line[i].x, line[i].z))
-			if before != INF and (before < 0.0) != (over < 0.0):
-				out.append(line[i - 1].lerp(line[i], before / (before - over)))
-				break
-			before = over
+		var at := _comes_out(PipeSweep.section(frame), ground)
+		if at == Vector3.INF:
+			continue
+		if not out.is_empty():
+			var last := out[-1]
+			var steps := ceili(last.distance_to(at) / STEP_M)
+			for k in range(1, steps):
+				out.append(_on_ground(last.lerp(at, float(k) / steps), ground))
+		out.append(at)
 	return out
+
+
+## From the wall's top down to where it goes into the ground for good, past any heap it only cuts through. The ground may
+## rise between two corners of the section, so it is asked for along the way too.
+static func _comes_out(line: PackedVector3Array, ground: Callable) -> Vector3:
+	var last := Vector3.INF
+	var before := line[0].y - float(ground.call(line[0].x, line[0].z))
+	for i in range(1, line.size()):
+		var steps := maxi(1, ceili(line[i - 1].distance_to(line[i]) / LOOK_M))
+		for k in range(1, steps + 1):
+			var at := line[i - 1].lerp(line[i], float(k) / steps)
+			var over := at.y - float(ground.call(at.x, at.z))
+			if before >= 0.0 and over < 0.0:
+				last = _on_ground(at, ground)
+			before = over
+	return last
+
+
+static func _on_ground(at: Vector3, ground: Callable) -> Vector3:
+	return Vector3(at.x, float(ground.call(at.x, at.z)), at.z)
 
 
 func _process(delta: float) -> void:
