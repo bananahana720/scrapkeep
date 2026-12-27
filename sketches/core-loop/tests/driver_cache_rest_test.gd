@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Rule: the engine may not write its file of built pipelines while the ball rolls (it stops the picture for 40 ms and
-# more), and may write it again under a cover, in a pause, on the title, on the last card, and once the game is gone.
+# more), nor through a win, and may write it again under a cover, on the title, on the last card, and once the game is gone.
+# A pause changes nothing, because the game itself stands then.
 
 const DriverCache := preload("res://src/core/driver_cache.gd")
 const Game := preload("res://src/game.gd")
@@ -42,14 +43,15 @@ func _run() -> void:
 	_game.launch_take.phase = idle
 	_t.check("not once the cover is off", _writes_after() == DriverCache.NEVER_MB)
 	paused = true
-	_t.check("in a pause it writes", _writes_after() == usual)
+	for i in 5:
+		await process_frame
+	_t.check("a pause changes nothing", DriverCache.holds_writing())
 	paused = false
-	_writes_after()
 	var stood: int = _game.flow.state
-	for state in [_game.flow.BEACON, _game.flow.GATES, _game.flow.LAUNCH, _game.flow.BOSS]:
+	for state in [_game.flow.BEACON, _game.flow.GATES, _game.flow.LAUNCH, _game.flow.BOSS, _game.flow.VICTORY, _game.flow.LAP]:
 		_game.flow.state = state
 		_t.check("%s: it does not write" % _game.flow.state_name(), _writes_after() == DriverCache.NEVER_MB)
-	for state in [_game.flow.SUMMARY, _game.flow.DEAD, _game.flow.VICTORY]:
+	for state in [_game.flow.SUMMARY, _game.flow.DEAD]:
 		_game.flow.state = state
 		_t.check("%s: it writes" % _game.flow.state_name(), _writes_after() == usual)
 	_game.flow.state = stood

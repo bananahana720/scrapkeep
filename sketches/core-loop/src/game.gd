@@ -42,7 +42,6 @@ const AUGMENTS_PATH := "res://src/movement/augments.gd"
 const HUD_PATH := "res://src/ui/hud.gd"
 const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
 const DriverCache := preload("res://src/core/driver_cache.gd")
-const ROLLING := ["stage", "beacon", "gates", "launch", "boss"]
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -1599,9 +1598,10 @@ func _covers_park() -> bool:
 	return _cover_shut or (launch_take != null and launch_take.covering())
 
 
-# Whether a picture that stands would be felt: in a park, with no cover over it and time running.
+# Whether a picture that stands would be felt: in a park and through the whole of a win, unless a cover lies over it.
+# A pause stops this node, so it leaves the answer as it was.
 func _ball_rolls() -> bool:
-	return flow != null and flow.state_name() in ROLLING and not _covers_park() and not get_tree().paused
+	return flow != null and (flow.in_play() or flow.state == flow.VICTORY) and not _covers_park()
 
 
 func _drop_work_ahead() -> void:
