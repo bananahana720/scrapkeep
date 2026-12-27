@@ -71,6 +71,7 @@ const DESTRUCTIBLE_CHANCE := {3: 0.35, 4: 0.55, 5: 0.80}
 const ROWS := {
 	CAP_CHARGE: {
 		"id": CAP_CHARGE,
+		"does": "Blast around you",
 		"name": "Blasting Cap",
 		"maker": "foundry",
 		"icon": "cons_cap_charge",
@@ -86,6 +87,7 @@ const ROWS := {
 	},
 	NITRO_SIPHON: {
 		"id": NITRO_SIPHON,
+		"does": "Full speed, 6 seconds",
 		"name": "Nitro Siphon",
 		"maker": "foundry",
 		"icon": "cons_nitro_siphon",
@@ -99,6 +101,7 @@ const ROWS := {
 	},
 	ANCHOR_FLARE: {
 		"id": ANCHOR_FLARE,
+		"does": "Hook balloon overhead",
 		"name": "Anchor Flare",
 		"maker": "anchor",
 		"icon": "cons_anchor_flare",
@@ -112,6 +115,7 @@ const ROWS := {
 	},
 	OVERCLOCK_CARD: {
 		"id": OVERCLOCK_CARD,
+		"does": "No waiting for tools",
 		"name": "Overclock Punchcard",
 		"maker": "foundry",
 		"icon": "cons_overclock_card",
@@ -124,6 +128,7 @@ const ROWS := {
 	},
 	FOREMAN_MEMO: {
 		"id": FOREMAN_MEMO,
+		"does": "Small machines freeze",
 		"name": "Foreman's Memo",
 		"maker": "foreman",
 		"icon": "cons_foreman_memo",
@@ -141,6 +146,7 @@ const ROWS := {
 	},
 	MOSS_PATCH: {
 		"id": MOSS_PATCH,
+		"does": "Repairs your ball",
 		"name": "Moss's Emergency Patch",
 		"maker": "moss",
 		"icon": "cons_moss_patch",
@@ -159,6 +165,7 @@ const ROWS := {
 const ROWS_W50 := {
 	SCRAP_DICE: {
 		"id": SCRAP_DICE,
+		"does": "Swaps the prizes",
 		"name": "Foreman's Audit Die",
 		"maker": "foreman",
 		"icon": "cons_overclock_card",
@@ -172,6 +179,7 @@ const ROWS_W50 := {
 	},
 	DUPLICATOR_SPOOL: {
 		"id": DUPLICATOR_SPOOL,
+		"does": "Next find comes twice",
 		"name": "Carbon Tape",
 		"maker": "moss",
 		"icon": "cons_moss_patch",
@@ -184,6 +192,7 @@ const ROWS_W50 := {
 	},
 	OVERLOAD_FUSE: {
 		"id": OVERLOAD_FUSE,
+		"does": "Next big shot fires twice",
 		"name": "Breaker Fuse",
 		"maker": "foundry",
 		"icon": "cons_cap_charge",
@@ -229,6 +238,13 @@ static func row_of(consumable_id: String) -> Dictionary:
 	if ROWS.has(consumable_id):
 		return ROWS[consumable_id]
 	return ROWS_W50.get(consumable_id, {})
+
+
+# What it does, in a few words for the moment it is picked up or used. `used` is what the use came to.
+static func said_of(consumable_id: String, used := {}) -> String:
+	if consumable_id == SCRAP_DICE and not used.is_empty() and int(used["rerolled_shop"]) + int(used["rerolled_gates"]) == 0:
+		return "No prizes to swap here"
+	return row_of(consumable_id)["does"]
 
 
 static func price_of(consumable_id: String) -> int:
