@@ -1539,7 +1539,7 @@ function sourceOf(sketchDir, test) {
 }
 
 async function main() {
-  // process.exit() skips `finally`, so the base checkout goes on exit, whichever way the run ends.
+  // quirk: process.exit() skips `finally`, so the base checkout goes on exit, whichever way the run ends.
   await runMain((cleanup) => process.on("exit", cleanup));
 }
 

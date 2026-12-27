@@ -2156,7 +2156,11 @@ test("sketch-fast removes its base checkout however it exits", () => {
         { cwd: repo, encoding: "utf8", env: { ...process.env, TMPDIR: temp, GIT_TRACE: trace } },
       );
       assert.equal(res.status, status, res.stderr + res.stdout);
-      assert.match(readFileSync(trace, "utf8"), /worktree add --detach/, "a base checkout was made");
+      assert.match(
+        readFileSync(trace, "utf8"),
+        /worktree add --detach/,
+        "a base checkout was made",
+      );
       assert.equal(run("worktree", "list").trim().split("\n").length, 1, args.join(" "));
       assert.deepEqual(readdirSync(temp), [], args.join(" "));
     }
