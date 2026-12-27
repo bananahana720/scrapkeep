@@ -564,7 +564,10 @@ func _physics_process(delta: float) -> void:
 		var area := pad["area"] as Area3D
 		if not is_instance_valid(area) or not area.is_inside_tree():
 			continue
-		for body in area.get_overlapping_bodies():
+		var bodies := area.get_overlapping_bodies()
+		if bodies.size() > 1:
+			bodies.sort_custom(func(a: Node, b: Node) -> bool: return b.is_greater_than(a))
+		for body in bodies:
 			if body is RigidBody3D and not (body as RigidBody3D).freeze:
 				_launch_from_pad(pad, body as RigidBody3D)
 

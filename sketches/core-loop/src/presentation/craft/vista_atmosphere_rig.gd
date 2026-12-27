@@ -775,5 +775,5 @@ static func _append_cable_segment(st: SurfaceTool, a: Vector3, b: Vector3, radiu
 		var a1: Vector3 = a + ring[ni]
 		var b0: Vector3 = b + ring[i]
 		var b1: Vector3 = b + ring[ni]
-		st.add_vertex(a0); st.add_vertex(b0); st.add_vertex(b1)
-		st.add_vertex(a0); st.add_vertex(b1); st.add_vertex(a1)
+		st.add_vertex(a0); st.add_vertex(b1); st.add_vertex(b0)
+		st.add_vertex(a0); st.add_vertex(a1); st.add_vertex(b1)

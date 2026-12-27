@@ -55,7 +55,7 @@ static func apply_paint(root: Node3D) -> int:
 
 
 static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24, emission_energy := 0.0, tag := "", use_plate := true, tile_m := 3.2) -> StandardMaterial3D:
-	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m]
+	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f:%d" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m, int(FlashGuard.on)]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var mat := StandardMaterial3D.new()
@@ -810,9 +810,10 @@ void fragment() {
 
 
 static func salvage_wear_material(base_color: Color, edge_color: Color, emit_color: Color, roughness := 0.66, metallic := 0.38, emit_energy := 0.0, tag := "", tile_m := 2.4) -> ShaderMaterial:
-	var key := "wear:%s:%s:%s:%.2f:%.2f:%.2f:%s:%.2f" % [
+	var safe_emit := FlashGuard.emit(emit_energy) if emit_energy > 0.0 else emit_energy
+	var key := "wear:%s:%s:%s:%.2f:%.2f:%.2f:%s:%.2f:%d" % [
 		base_color.to_html(false), edge_color.to_html(false), emit_color.to_html(false),
-		roughness, metallic, emit_energy, tag, tile_m
+		roughness, metallic, emit_energy, tag, tile_m, int(FlashGuard.on)
 	]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
@@ -827,7 +828,7 @@ static func salvage_wear_material(base_color: Color, edge_color: Color, emit_col
 	mat.set_shader_parameter("emit_color", emit_color)
 	mat.set_shader_parameter("base_roughness", roughness)
 	mat.set_shader_parameter("base_metallic", metallic)
-	mat.set_shader_parameter("emit_energy", emit_energy)
+	mat.set_shader_parameter("emit_energy", safe_emit)
 	mat.set_shader_parameter("tile_scale", 1.0 / maxf(0.25, tile_m))
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
 	if plate != null:

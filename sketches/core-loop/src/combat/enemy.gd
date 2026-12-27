@@ -294,6 +294,7 @@ var _shoulder_tick := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
+var _lod_ink_pass: Material = null
 var _lod_last_step_tick := -1
 var _lod_manual_frame := -1
 var _lod_pending_dt := 0.0
@@ -1178,6 +1179,9 @@ const LIFE_TAGS: Array[StringName] = [
 func reset_for_pool() -> void:
 	_dead = true
 	_lod_shadow_state = -1
+	if _material != null and _lod_ink_pass != null and _material.next_pass == null:
+		_material.next_pass = _lod_ink_pass
+	_lod_ink_pass = null
 	_status_dense = false
 	_far_yaw_cached = INF
 	visible = false
@@ -2134,16 +2138,24 @@ func apply_outline_lod(near_outline: bool) -> void:
 	if _EnemyModelKit.single_pass_outline_enabled:
 		return
 	_cache_lod_nodes()
-	if _material != null and _material.next_pass != null and _material.next_pass.has_meta("ink_role"):
-		if not near_outline:
+	if _material == null:
+		return
+	var has_ink: bool = _material.next_pass != null and _material.next_pass.has_meta("ink_role")
+	if not has_ink and _lod_ink_pass == null:
+		return
+	if not near_outline:
+		if has_ink:
+			_lod_ink_pass = _material.next_pass
 			_material.next_pass = null
-		elif _ink_70m == null:
-			_ink_70m = InkOutline.ink("enemy").duplicate() as ShaderMaterial
-			_ink_70m.set_shader_parameter("fade_from", 48.0)
-			_ink_70m.set_shader_parameter("fade_to", OUTLINE_CULL_DIST_M)
-			_ink_70m.set_meta("ink_role", "enemy")
-		if near_outline and _material.next_pass != _ink_70m:
-			_material.next_pass = _ink_70m
+		return
+	if _ink_70m == null:
+		_ink_70m = InkOutline.ink("enemy").duplicate() as ShaderMaterial
+		_ink_70m.set_shader_parameter("fade_from", 48.0)
+		_ink_70m.set_shader_parameter("fade_to", OUTLINE_CULL_DIST_M)
+		_ink_70m.set_meta("ink_role", "enemy")
+	_lod_ink_pass = _ink_70m
+	if _material.next_pass != _ink_70m:
+		_material.next_pass = _ink_70m
 
 
 func set_lod_tier(next_tier: int) -> void:

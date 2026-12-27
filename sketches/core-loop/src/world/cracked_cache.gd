@@ -195,10 +195,20 @@ func _build_pedestals(kit: Array) -> void:
 
 
 func stand_down() -> void:
+	_disconnect_events()
+
+
+func _disconnect_events() -> void:
+	if ctx == null or ctx.events == null:
+		return
 	if _balloon != null and ctx.events.harpoon_bit.is_connected(_on_hook):
 		ctx.events.harpoon_bit.disconnect(_on_hook)
 	if ctx.events.slammed.is_connected(_on_slammed):
 		ctx.events.slammed.disconnect(_on_slammed)
+	if ctx.events.world_fact.is_connected(_on_world_fact):
+		ctx.events.world_fact.disconnect(_on_world_fact)
+	if ctx.events.has_signal("interact_fired") and ctx.events.interact_fired.is_connected(_on_interact_fired):
+		ctx.events.interact_fired.disconnect(_on_interact_fired)
 
 
 func reach_point() -> Vector3:
@@ -545,8 +555,7 @@ func _drop_consumable() -> void:
 
 
 func _exit_tree() -> void:
-	if ctx != null and ctx.events != null and ctx.events.has_signal("interact_fired") and ctx.events.interact_fired.is_connected(_on_interact_fired):
-		ctx.events.interact_fired.disconnect(_on_interact_fired)
+	_disconnect_events()
 
 
 static func raise_flag(parent: Node3D, at: Vector3, still := false) -> Node3D:

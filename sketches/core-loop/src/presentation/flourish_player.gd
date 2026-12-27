@@ -569,7 +569,7 @@ func _card(card: Array, slot: String, accent := "") -> Control:
 func _caption(text: String, slot: String) -> Control:
 	var panel := _panel(CAPTION_FILL, 3)
 	panel.name = "FlourishCaption"
-	panel.add_child(_wrapped(text, int(22 * _scale())))
+	panel.add_child(_wrapped(text, maxi(WordBudget.CAPTION_MIN_PX, int(22 * _scale()))))
 	_overlay.add_child(panel)
 	_seat(panel, _column_at(slot))
 	_pop(panel, 1.06)
@@ -586,7 +586,7 @@ func _panels(texts: Array) -> Control:
 	for i in texts.size():
 		var panel := _panel(PAPER if i < texts.size() - 1 else CAPTION_FILL, 4)
 		panel.name = "Panel%d" % i
-		panel.add_child(_wrapped(String(texts[i]), int(22 * s)))
+		panel.add_child(_wrapped(String(texts[i]), maxi(WordBudget.CAPTION_MIN_PX, int(22 * s))))
 		panel.rotation_degrees = [-1.5, 1.0, -0.5][i % 3]
 		strip.add_child(panel)
 		if i > 0 and not reduced_motion:

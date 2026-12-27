@@ -798,17 +798,26 @@ func strike_rod(i: int) -> void:
 		var wander := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * 9.0 * sin(PI * t)
 		points.append(tip + Vector3.UP * BOLT_HEIGHT * (1.0 - t) + wander)
 	var vertices := PackedVector3Array()
+	var uvs := PackedVector2Array()
 	for k in BOLT_SEGMENTS:
 		var a := points[k]
 		var b := points[k + 1]
-		var width := BOLT_WIDTH * (1.0 - 0.6 * float(k) / BOLT_SEGMENTS)
+		var t0 := float(k) / float(BOLT_SEGMENTS)
+		var t1 := float(k + 1) / float(BOLT_SEGMENTS)
+		var width := BOLT_WIDTH * (1.0 - 0.6 * t0)
 		for side in [Vector3.RIGHT, Vector3.BACK]:
 			var off: Vector3 = side * width * 0.5
 			for p in [a - off, b - off, b + off, a - off, b + off, a + off]:
 				vertices.append(p)
+			for uv in [
+				Vector2(0.0, t0), Vector2(0.0, t1), Vector2(1.0, t1),
+				Vector2(0.0, t0), Vector2(1.0, t1), Vector2(1.0, t0),
+			]:
+				uvs.append(uv)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var view := MeshInstance3D.new()

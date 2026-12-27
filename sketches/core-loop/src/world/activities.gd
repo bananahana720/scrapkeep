@@ -75,7 +75,7 @@ const RULES := {
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["rare"], "tier": 3, "parts": 2, "source": "pocket_elite", "where": "stand"},
 	},
 	"objective_limit": {
-		"starts": "ring", "ring": 8.0, "finishes": "timed_pickup", "limit_ticks": 600, "bundle": ["timed_pickup", "chest"],
+		"starts": "ring", "ring": 8.0, "finishes": "timed_pickup", "limit_ticks": 600, "limit_s": 10.0, "bundle": ["timed_pickup", "chest"],
 		"cue": {"view": "cracked_cache", "word": "Pickup course", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["rare"], "tier": 4, "parts": 3, "source": "pocket_objective", "where": "stand"},
 	},
@@ -272,6 +272,7 @@ class Site extends Node3D:
 	var marks_taken := 0
 	var next_target := 0
 	var ticks := 0
+	var elapsed_s := 0.0
 	var failed := false
 	var heal_paid := false
 	var tier_label: Label3D
@@ -1742,7 +1743,9 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 				_finish(s, s.global_position)
 		"timed_pickup":
 			s.ticks += 1
-			if s.ticks > int(s.rule.limit_ticks):
+			s.elapsed_s += delta
+			var limit_s := float(s.rule.get("limit_s", float(s.rule.get("limit_ticks", 600)) / 60.0))
+			if s.elapsed_s > limit_s:
 				s.failed = true
 				s.view.finish()
 				if s.tier_label != null:
@@ -1996,8 +1999,10 @@ static func mark_candidates(graph) -> Array:
 	var from_anchor: PackedByteArray = graph.reach(anchor)
 	var to_anchor: PackedFloat32Array = graph.search(anchor, true)
 	nodes = nodes.filter(func(n): return from_anchor[n] != 0 and is_finite(to_anchor[n]))
-	for i in mini(MARK_POOL_SIZE, nodes.size()):
-		pool.append(nodes[roundi(float(i) * (nodes.size() - 1) / (MARK_POOL_SIZE - 1))])
+	var count := mini(MARK_POOL_SIZE, nodes.size())
+	var denom := maxi(1, count - 1)
+	for i in count:
+		pool.append(nodes[roundi(float(i) * (nodes.size() - 1) / float(denom))])
 	return pool
 
 

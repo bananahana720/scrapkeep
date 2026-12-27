@@ -334,8 +334,8 @@ static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 func _show_intro_card() -> void:
 	var card := LoreRows.WAKING_INTRO_CARD
 	var pilot_id := ""
-	if module != null and module.ctx != null and module.ctx.get("pilot_id") != null:
-		pilot_id = String(module.ctx.pilot_id)
+	if module != null and module.ctx != null and module.ctx.run != null and module.ctx.run.has_method("class_id"):
+		pilot_id = String(module.ctx.run.class_id())
 	var threat := LoreRows.waking_intro_line(pilot_id)
 	_intro_layer = CanvasLayer.new()
 	_intro_layer.name = "WakingIntroCard"

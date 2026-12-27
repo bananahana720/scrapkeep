@@ -191,13 +191,23 @@ func cash() -> bool:
 		return false
 	state = "spent"
 	cashed = true
+	var pay_at := _pot.global_position if _pot != null else Vector3.ZERO
 	if ctx.get("build") != null and ctx.build.has_method("overtime_paid"):
-		ctx.build.overtime_paid(_pot.global_position, rings)
-	ctx.events.world_fact.emit("overtime_paid", _pot.global_position)
+		ctx.build.overtime_paid(pay_at, rings)
+	ctx.events.world_fact.emit("overtime_paid", pay_at)
 	if _pot != null:
 		_pot.visible = false
 	if _pot_next != null:
 		_pot_next.visible = false
+	if _pot_glow != null:
+		_pot_glow.visible = false
+	if _guide_arc != null:
+		_guide_arc.visible = false
+	if _pot_prompt != null:
+		_pot_prompt.visible = false
+	if _bell_prompt != null:
+		_bell_prompt.visible = false
+	_dress_pot()
 	changed.emit(state, rings)
 	return true
 
@@ -774,6 +784,7 @@ func _dress_pot() -> void:
 	if _guide_arc != null:
 		_guide_arc.visible = state == "offered"
 	if _pot_prompt != null:
+		_pot_prompt.visible = state == "offered"
 		var detail := "POT · RING"
 		if rings == 1:
 			detail = "POT · 1 PANEL"
@@ -785,6 +796,7 @@ func _dress_pot() -> void:
 		_pot_prompt.position.y = 4.95 + float(rings) * 0.75
 		_pot_prompt.modulate = Palette.SODIUM if rings >= 3 else (Palette.BRASS if rings > 0 else Palette.LEDGER_CREAM)
 	if _bell_prompt != null:
+		_bell_prompt.visible = state == "offered"
 		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d · %s" % [rings, MAX_RINGS, next_reward()]
 
 

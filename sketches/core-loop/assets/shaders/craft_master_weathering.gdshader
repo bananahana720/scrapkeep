@@ -128,32 +128,12 @@ void fragment() {
 	float rough = clamp(base_roughness + (0.5 - micro_height) * roughness_variation * 2.4 + graphic_ink * 0.14 + (macro_b - 0.5) * 0.12, 0.08, 0.98);
 	float metal = base_metallic;
 
-	float oil_mask = 0.0;
-	if (oil_sheen_strength > 0.001) {
-		// Sharp localized oil pools and gravity drip streaks contrasting against dry matte soot/iron.
-		float oil_blotch = craft_fbm3(p * (macro_scale * 4.4) + vec3(21.4, 2.7, 6.3));
-		float oil_drip = craft_fbm3(vec3(p.x * 4.2, p.y * 0.85, p.z * 4.2) * (macro_scale * 3.8) + vec3(4.2, 1.1, 8.8));
-		float oil_field = oil_blotch * 0.56 + oil_drip * 0.44;
-		oil_mask = smoothstep(0.49, 0.60, oil_field) * oil_sheen_strength;
-		col = mix(col, col * 0.44, oil_mask * 0.80);
-		rough = mix(rough, oil_sheen_roughness, oil_mask);
-		metal = mix(metal, max(metal, 0.34), oil_mask * 0.45);
-	}
-
 	// 4. Shared vertex-color masks (with clean disable switch for uncolored geometry).
 	float v_edge = use_vertex_masks ? clamp(craft_vcolor.r, 0.0, 1.0) : 0.0;
 	float v_grime = use_vertex_masks ? clamp(craft_vcolor.g, 0.0, 1.0) : 0.0;
 	float v_emissive = use_vertex_masks ? clamp(craft_vcolor.b, 0.0, 1.0) : 0.0;
 
-	// 5. Height-blended & slope-blended upward dust / patina accumulation.
-	float slope_up = smoothstep(dust_slope_min, 0.94, craft_world_normal.y);
-	float dust_breakup = smoothstep(0.28, 0.76, macro_a * 0.65 + (1.0 - micro_height) * 0.35);
-	float dust_mask = clamp(slope_up * dust_breakup * dust_strength * (1.0 - v_edge * 0.6), 0.0, 1.0);
-	col = mix(col, dust_albedo * (0.88 + micro_height * 0.24), dust_mask);
-	rough = mix(rough, dust_roughness, dust_mask);
-	metal = mix(metal, 0.02, dust_mask);
-
-	// 6. Cavity grime, tight foot contact skirt, and pitted rust (COLOR.g + height contact).
+	// Precompute contact/cavity and bevel masks so oil sheen suppression applies BEFORE oil PBR blending.
 	float foot_broad = foot_grime_height > 0.01
 		? (1.0 - smoothstep(0.0, foot_grime_height, max(craft_local_pos.y, 0.0))) * foot_grime_strength * (0.55 + 0.45 * macro_b)
 		: 0.0;
@@ -162,15 +142,7 @@ void fragment() {
 		: 0.0;
 	float cavity_raw = clamp(max(v_grime, max(foot_broad, foot_skirt)), 0.0, 1.0);
 	float cavity_pitted = clamp(cavity_raw * (0.78 + 0.38 * (1.0 - micro_height)) * grime_strength, 0.0, 1.0);
-	float rust_patch = smoothstep(0.30, 0.70, macro_a * 0.55 + fine_scuff * 0.45) * rust_mix;
-	vec3 crevice_col = mix(grime_albedo * 0.52, rust_albedo * 0.54, rust_patch) * (0.68 + micro_height * 0.34);
-	col = mix(col, crevice_col, cavity_pitted);
-	col *= mix(1.0, 0.52, foot_skirt * 0.65);
-	rough = mix(rough, max(grime_roughness, 0.90), cavity_pitted);
-	metal = mix(metal, grime_metallic, cavity_pitted);
-	oil_mask *= (1.0 - foot_skirt * 0.75);
 
-	// 7. Curvature + COLOR.r edge-wear -> crisp brushed & micro-chipped bare steel strictly along bevel crests.
 	float auto_curv = craft_curvature(craft_world_normal, craft_world_pos) * auto_curvature_weight;
 	float raw_edge = clamp(max(v_edge, auto_curv), 0.0, 1.0);
 	// Cohesive physical paint-flake scale + directional brushed grain (no high-frequency static speckle).
@@ -187,12 +159,43 @@ void fragment() {
 	float edge_mask = smoothstep(0.56, 0.72, chipped_edge);
 	// Suppress bare-steel gleam inside deep dirt-trapping cavities & plinth foot skirts.
 	edge_mask *= (1.0 - clamp(cavity_pitted * 0.88 + foot_skirt * 0.65, 0.0, 0.96));
+
+	float oil_mask = 0.0;
+	if (oil_sheen_strength > 0.001) {
+		// Sharp localized oil pools and gravity drip streaks contrasting against dry matte soot/iron.
+		float oil_blotch = craft_fbm3(p * (macro_scale * 4.4) + vec3(21.4, 2.7, 6.3));
+		float oil_drip = craft_fbm3(vec3(p.x * 4.2, p.y * 0.85, p.z * 4.2) * (macro_scale * 3.8) + vec3(4.2, 1.1, 8.8));
+		float oil_field = oil_blotch * 0.56 + oil_drip * 0.44;
+		oil_mask = smoothstep(0.49, 0.60, oil_field) * oil_sheen_strength;
+		// Confine oil sheen strictly to pooled flat/mid zones, never mirror-flaring bevels or foot skirts.
+		oil_mask *= (1.0 - foot_skirt * 0.75);
+		oil_mask *= (1.0 - clamp(raw_edge * 0.95 + edge_mask, 0.0, 1.0));
+		col = mix(col, col * 0.44, oil_mask * 0.80);
+		rough = mix(rough, oil_sheen_roughness, oil_mask);
+		metal = mix(metal, max(metal, 0.34), oil_mask * 0.45);
+	}
+
+	// 5. Height-blended & slope-blended upward dust / patina accumulation.
+	float slope_up = smoothstep(dust_slope_min, 0.94, craft_world_normal.y);
+	float dust_breakup = smoothstep(0.28, 0.76, macro_a * 0.65 + (1.0 - micro_height) * 0.35);
+	float dust_mask = clamp(slope_up * dust_breakup * dust_strength * (1.0 - v_edge * 0.6), 0.0, 1.0);
+	col = mix(col, dust_albedo * (0.88 + micro_height * 0.24), dust_mask);
+	rough = mix(rough, dust_roughness, dust_mask);
+	metal = mix(metal, 0.02, dust_mask);
+
+	// 6. Cavity grime, tight foot contact skirt, and pitted rust (COLOR.g + height contact).
+	float rust_patch = smoothstep(0.30, 0.70, macro_a * 0.55 + fine_scuff * 0.45) * rust_mix;
+	vec3 crevice_col = mix(grime_albedo * 0.52, rust_albedo * 0.54, rust_patch) * (0.68 + micro_height * 0.34);
+	col = mix(col, crevice_col, cavity_pitted);
+	col *= mix(1.0, 0.52, foot_skirt * 0.65);
+	rough = mix(rough, max(grime_roughness, 0.90), cavity_pitted);
+	metal = mix(metal, grime_metallic, cavity_pitted);
+
+	// 7. Curvature + COLOR.r edge-wear -> crisp brushed & micro-chipped bare steel strictly along bevel crests.
 	vec3 steel_col = edge_wear_albedo * (0.80 + brush_grain * 0.22);
 	col = mix(col, steel_col, edge_mask);
 	rough = mix(rough, clamp(edge_wear_roughness + 0.03 + (1.0 - brush_grain) * 0.12, 0.26, 0.90), edge_mask);
 	metal = mix(metal, edge_wear_metallic, edge_mask);
-	// Confine oil sheen strictly to pooled flat/mid zones, never mirror-flaring bevels.
-	oil_mask *= (1.0 - clamp(raw_edge * 0.95 + edge_mask, 0.0, 1.0));
 
 	// 8. Selective HDR emissive channel (COLOR.b > 0.15 only; FlashGuard bounded).
 	// Modulate emission with subtle internal heat-core & louver variation so vents read hot & recessed.

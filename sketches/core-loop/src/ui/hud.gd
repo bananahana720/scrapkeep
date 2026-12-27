@@ -2370,8 +2370,13 @@ func quiet(on: bool) -> void:
 				_quiet_hid.append(piece)
 		return
 	for piece in _quiet_hid:
-		if is_instance_valid(piece):
-			piece.visible = true
+		if not is_instance_valid(piece):
+			continue
+		if piece == _ach_panel and (_ach_entry.is_empty() or float(_ach_entry.get("left", 0.0)) <= 0.0):
+			continue
+		if piece == _lore_panel and _lore_left <= 0.0:
+			continue
+		piece.visible = true
 	_quiet_hid.clear()
 
 

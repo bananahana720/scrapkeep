@@ -1063,7 +1063,8 @@ func _build_phase_assemblies() -> void:
 			var angle := TAU * float(k) / 4.0
 			var pivot := Node3D.new()
 			pivot.name = "CapShutterPivot%d_%d" % [i, k]
-			pivot.rotation.y = angle
+			# Negate angle to match Godot's right-handed +Y rotation with (cos(angle), 0, sin(angle)) so shutters open outward.
+			pivot.rotation.y = -angle
 			pivot.position = Vector3(cos(angle) * 0.78, 0.04, sin(angle) * 0.78)
 			holder.add_child(pivot)
 			var leaf := MeshInstance3D.new()

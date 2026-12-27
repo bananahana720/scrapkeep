@@ -258,7 +258,13 @@ class YardPips extends Control:
 
 	func _draw() -> void:
 		for i in cap:
-			draw_circle(Vector2(SIDE * 0.5 + i * (SIDE + GAP), size.y * 0.5), SIDE * 0.5, Palette.AMBER if i < live else Palette.SLATE)
+			var c := Vector2(SIDE * 0.5 + i * (SIDE + GAP), size.y * 0.5)
+			var r := SIDE * 0.5
+			if i < live:
+				draw_circle(c, r, Palette.AMBER)
+			else:
+				draw_circle(c, r, Color(0.02, 0.02, 0.03, 0.9))
+				draw_arc(c, r - 1.0, 0.0, TAU, 20, Palette.SLATE, 1.5, true)
 
 
 class Row extends Button:

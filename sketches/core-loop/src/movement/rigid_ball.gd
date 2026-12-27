@@ -219,7 +219,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * Tuning.BRAKE_RESISTANCE * mass)
-			body_state.angular_velocity *= 0.92
+			body_state.angular_velocity *= pow(0.92, delta * 60.0)
 		elif state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * tuning.f("rolling_resistance") * mass)
 

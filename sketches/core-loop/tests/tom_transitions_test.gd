@@ -120,7 +120,8 @@ func _check_timed_objective_expiry(hud) -> void:
 	var site = acts._build("objective_limit", at, {"id": "objective_limit", "at": at})
 	acts.sites.append(site)
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	for i in int(site.rule.limit_ticks) + 2:
+	var limit_s := float(site.rule.get("limit_s", float(site.rule.limit_ticks) / 60.0))
+	for i in ceili(limit_s / dt) + 2:
 		acts.step_pocket(site, dt, site.global_position)
 	await _frames(1)
 	_t.check("W1-112: timed pickup expiry emits lost outcome",

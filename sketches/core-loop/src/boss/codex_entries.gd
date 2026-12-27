@@ -96,7 +96,7 @@ const MIND := [
 	{
 		"id": MIND_SPLIT_LANE, "name": "Third Opinion",
 		"hint": "Two answers can still leave a third way out.",
-		"clue": "the Mind's split_lane + an escape outside both lanes",
+		"clue": "the Mind's split lane + an escape outside both lanes",
 		"text": "Find a route clear of both committed lanes when the Mind splits its attack.",
 	},
 	{

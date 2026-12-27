@@ -1618,7 +1618,7 @@ static func _eroded_rock() -> ArrayMesh:
 			for v in [rings[row][col], rings[row][j], rings[row + 1][col], rings[row][j], rings[row + 1][j], rings[row + 1][col]]:
 				st.add_vertex(v)
 	for col in 8:
-		for v in [Vector3(0, 1, 0), rings[4][(col + 1) % 8], rings[4][col], Vector3(0, -1, 0), rings[0][col], rings[0][(col + 1) % 8]]:
+		for v in [Vector3(0, 1, 0), rings[4][col], rings[4][(col + 1) % 8], Vector3(0, -1, 0), rings[0][(col + 1) % 8], rings[0][col]]:
 			st.add_vertex(v)
 	st.generate_normals()
 	st.index()
@@ -1769,7 +1769,7 @@ static func _wall(tris: PackedVector3Array, ring_a: PackedVector3Array, ring_b: 
 
 
 static func _oriented_tri(tris: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, hint: Vector3) -> void:
-	if (b - a).cross(c - a).dot(hint) < 0.0:
+	if (b - a).cross(c - a).dot(hint) > 0.0:
 		tris.append_array([a, c, b])
 	else:
 		tris.append_array([a, b, c])

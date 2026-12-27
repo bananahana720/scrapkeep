@@ -2,6 +2,7 @@ extends RefCounted
 
 const AbilityState := preload("res://src/core/ability_state.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -506,7 +507,7 @@ func step_ink() -> void:
 		if enemy == null or not is_instance_valid(enemy) or DamageDoor.dead(enemy) or left <= 0.0:
 			_drop_ink(id)
 		elif is_instance_valid(row["mark"]):
-			row["mark"].visible = left > 0.75 or int(left * 8.0) % 2 == 0
+			row["mark"].visible = left > 0.75 or FlashGuard.blink(int(left * 8.0) % 2 == 0)
 
 
 func _drop_ink(id: int) -> void:

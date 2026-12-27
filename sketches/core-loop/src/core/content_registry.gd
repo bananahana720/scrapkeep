@@ -108,7 +108,7 @@ const GOLDEN_HASHES := {
 	"combat.codex_entries.ENTRIES": "2d8af222c22f740e02811fe4f3d0cf56abb2faaaf633a4eb557a4035be8c9474",
 	"boss.codex_entries.ENTRIES": "af05664d7996e33b627540ccdcfb68e2639bced90ef24adb219023a105843b88",
 	"boss.codex_entries.WAKING": "cf77e5e481614790c0c581cf2ffc7cc7ad206802fb7f7adf41ca682c345e808f",
-	"boss.codex_entries.MIND": "6acfd19449f8802b806ba76093fe15bd0c938c0a2f110230d9d38a5cbd004d87",
+	"boss.codex_entries.MIND": "d09c083b1bfcd96f12886b2d33cbce262b4c1983f36c8632718daf104eadd28a",
 	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",

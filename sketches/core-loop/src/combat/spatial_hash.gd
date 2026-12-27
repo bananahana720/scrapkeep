@@ -18,8 +18,13 @@ func _init(p_cell_size := DEFAULT_CELL_SIZE) -> void:
 
 func clear() -> void:
 	for node in _all:
-		if is_instance_valid(node) and node is EnemyBase and (node as EnemyBase).is_tracking_movement(self):
-			(node as EnemyBase).clear_spatial_cell()
+		if is_instance_valid(node):
+			if node is Node3D:
+				var on_exit := remove.bind(node)
+				if (node as Node3D).tree_exiting.is_connected(on_exit):
+					(node as Node3D).tree_exiting.disconnect(on_exit)
+			if node is EnemyBase and (node as EnemyBase).is_tracking_movement(self):
+				(node as EnemyBase).clear_spatial_cell()
 	_cells.clear()
 	_all.clear()
 	_all_idx.clear()
@@ -48,8 +53,9 @@ func insert(enemy) -> void:
 	_enter_cell(node, id, cell_of(node.global_position))
 	_all_idx[id] = _all.size()
 	_all.append(node)
-	if not node.tree_exiting.is_connected(remove):
-		node.tree_exiting.connect(remove.bind(node), CONNECT_ONE_SHOT)
+	var on_exit := remove.bind(node)
+	if not node.tree_exiting.is_connected(on_exit):
+		node.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
 
 
 func relocate(node: Node3D) -> void:
@@ -84,6 +90,10 @@ func _leave_cell(node: Node3D, cell: Vector2i) -> void:
 func remove(enemy) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
+	if enemy is Node3D:
+		var on_exit := remove.bind(enemy)
+		if (enemy as Node3D).tree_exiting.is_connected(on_exit):
+			(enemy as Node3D).tree_exiting.disconnect(on_exit)
 	var id: int = enemy.get_instance_id()
 	if not _node_cell.has(id):
 		return
