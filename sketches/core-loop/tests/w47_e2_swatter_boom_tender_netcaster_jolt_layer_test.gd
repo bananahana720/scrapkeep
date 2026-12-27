@@ -140,6 +140,14 @@ func _test_swatter_sky_spank() -> void:
 	_clear_field()
 
 
+# Two burst floats arm the Buoy Flail Throw.
+func _two_floats_burst(unit) -> void:
+	unit.popped[0] = true
+	unit.popped[1] = true
+	unit.pops = 2
+	unit._rest = 0.05
+
+
 func _test_boom_tender_buoy_throw() -> void:
 	_clear_field()
 	await _frames(2)
@@ -149,11 +157,7 @@ func _test_boom_tender_buoy_throw() -> void:
 	var unit = _game.combat.spawn_enemy("boom_tender", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
 	var died_scrap := [-1]
 	unit.died.connect(func(_where: Vector3, scrap: int): died_scrap[0] = scrap)
-	# Mark 2 floats burst to arm Buoy Flail Throw.
-	unit.popped[0] = true
-	unit.popped[1] = true
-	unit.pops = 2
-	unit._rest = 0.05
+	_two_floats_burst(unit)
 	var warned := await _step_until(func(): return unit.phase == unit.Phase.WARN, 120)
 	var tele = unit.telegraph()
 	_t.check("boom_tender triggers Buoy Flail Throw WARN when >= 2 floats burst",
@@ -193,15 +197,12 @@ func _test_boom_tender_buoy_mark() -> void:
 				await _frames(2)
 				_game.player.reset_to(_ball_at)
 				var unit = _game.combat.spawn_enemy("boom_tender", _game.ctx.terrain.drop_point(_ball_at.x + 8.0, _ball_at.z, 1.5))
-				unit.popped[0] = true
-				unit.popped[1] = true
-				unit.pops = 2
-				unit._rest = 0.05
+				_two_floats_burst(unit)
 				var hits := [0]
 				unit.hit_player.connect(func(_damage, _shove): hits[0] += 1)
 				await _step_until(func(): return unit.phase == unit.Phase.LIVE, 4 * hz)
 				var lane = unit.telegraph()
-				var thrown: bool = lane != null and unit._buoy_throw
+				var thrown: bool = lane != null and unit.buoy_throws >= 1
 				if thrown:
 					var out: Vector3 = lane.dir.cross(Vector3.UP) * side * (lane.width * 0.5 + beside)
 					var to: Vector3 = lane.center + lane.dir * 8.0 + out
