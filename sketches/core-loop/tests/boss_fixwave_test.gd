@@ -163,11 +163,10 @@ func _charge_checks() -> void:
 	var before: float = _boss.posture()
 	_double.strike(hull, "arc", 5.0)
 	var open_hit: float = _boss.posture() - before
-	var open_gain: float = BossPosture.OTHER_BASE * pow(float(Rules.POSTURE.get("mult_max", BossPosture.MULT_MAX)), float(Rules.POSTURE["curve"]))
 	var live: float = _boss.live_plating() if _has("live_plating") else -1.0
-	_report("stunned hull uncrushable", stunned and not crushable and not would and is_equal_approx(open_hit, open_gain) and live < 1.0,
-		"stunned %s: crushable() %s, would_crush on a 500 ram %s, a 5 shot pressed the bar %.3f at the top ratio (want %.3f), live plating %.2f"
-			% [stunned, crushable, would, open_hit, open_gain, live])
+	_report("stunned hull uncrushable", stunned and not crushable and not would and is_zero_approx(open_hit) and live < 1.0,
+		"stunned %s: crushable() %s, would_crush on a 500 ram %s, a 5 shot pressed the bar %.3f (want 0: only his crash opens him in this phase), live plating %.2f"
+			% [stunned, crushable, would, open_hit, live])
 
 
 func _ground_checks() -> void:

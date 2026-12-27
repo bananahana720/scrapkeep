@@ -23,7 +23,8 @@ const NEW_DRESSING_MS := 15.0
 # The Dig's plan takes about 3.5 s on a cloud worker; headless frames run unthrottled.
 const DRESSING_FRAMES_MAX := 6000
 const WAIT_FRAMES_MAX := 3600
-const VICTORY_FRAMES_MAX := 1200
+# The win waits for its last words, so this counts time in the game and not pictures, which fly by without a screen.
+const VICTORY_SECONDS_MAX := 20.0
 
 var _game
 var _t := T.new("set_dressing_entry_test")
@@ -77,10 +78,9 @@ func _run() -> void:
 	await _frames(30)
 	_t.eq("stage 2's exit enters the boss", _game.flow.state_name(), "boss")
 	_game.flow._on_boss_defeated()
-	waited = 0
-	while _game.flow.stage() != 3 and waited < VICTORY_FRAMES_MAX:
+	var over := Engine.get_physics_frames() + int(VICTORY_SECONDS_MAX * Engine.physics_ticks_per_second)
+	while _game.flow.stage() != 3 and Engine.get_physics_frames() < over:
 		await process_frame
-		waited += 1
 	_t.eq("the victory hands over to stage 3", _game.flow.stage(), 3)
 	var dig_ms: float = dressing.last_entry_usec / 1000.0
 	_t.check("the Dig: the dressing's entry within %.0f ms" % NEW_DRESSING_MS, dig_ms <= NEW_DRESSING_MS, "%.1f ms" % dig_ms)

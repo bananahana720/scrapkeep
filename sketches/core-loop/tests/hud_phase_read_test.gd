@@ -2,6 +2,7 @@ extends SceneTree
 # PLANT --plant-wrong-line -> [P5 phase two: roll over the valves]
 # PLANT --plant-line-in-the-way -> [P5 and it covers neither the ball nor the way ahead of it]
 # PLANT --plant-hasty-line -> [P5 one who keeps hitting never reads one]
+# PLANT --plant-lure-only -> [P6 while he is open the one marker is on him and says to ram him]
 # PLANT --plant-cockpit-mark -> [P6 phase one: the one marker is on the hanging load]
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")
@@ -32,12 +33,12 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #       jump_to_phase with a crack, and at 1280x720 and 1920x1080 it sits top-centre inside
 #       the top band, clear of the objective plate under it;
 #   P5  each phase has its own row, and its line names the one move that hurts him there: swing a load
-#       into the furnace, roll over a valve, lure him into the wall, ram the scooter. The line is not
+#       into the furnace, roll over a valve, lure him into the wall and ram him, ram the scooter. The line is not
 #       written while the player gets on; one who has gained nothing for STUCK_S reads the line of the
 #       phase that runs, never while a mark warns and once in a phase; the wait begins anew with each phase. An open cockpit (a stagger, or a
-#       stun after a crash) takes no hit of its own, so it changes neither the row, its glyph nor a step;
+#       stun after a crash) changes neither the row, its glyph nor a step;
 #   P6  the markers point at the thing the line names and at nothing else: the hanging load and no load
-#       that does not hang, a valve that still stands, the scooter, and nothing while he is to be lured;
+#       that does not hang, a valve that still stands, the scooter, and nothing while he is to be lured, himself while he stands open;
 #       the one in view wears the one disc that says "hit this"; out of view only his own head is at the edge;
 #   P7  a thing behind a wall or Brindle's wreck keeps a faint disc; a comic panel over a thing takes no mark;
 #   R1  the pause build read with all twelve panels held (a long list) sits on screen, left of
@@ -190,6 +191,8 @@ func _arena_checks() -> void:
 	boss.jump_to_phase(2)
 	_t.check("P5 each phase begins its wait anew", not boss.works.stuck())
 	await _stuck_line(boss, "Roll over the valves")
+	# The wait poured iron over the wheels, and none is marked under red (brindle_way_in_test). A fresh phase is dry.
+	boss.jump_to_phase(2)
 	valve = boss.works.nearest(_game.player.shown_position(), 2)
 	boss._posture.staggered = true
 	_t.eq("P5 a stagger in phase two keeps the row and its glyph", [boss.staggered(), _plate_row()], [true, _row("slam_caps", "Roll over the valves")])
@@ -384,8 +387,8 @@ func _marker_checks(at: Vector3) -> void:
 	var aside := -(eye.direction_to(at) + eye.direction_to(Vector3(hull.x, eye.y, hull.z)))
 	cam.look_at_from_position(eye, eye + aside)
 	var away: Array = markers.markers(size)
-	_t.check("P6 out of view, his own head alone stands at the edge of the play view", away.size() == 1
-			and away[0].get("head", "") == "brindle" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
+	_t.check("P6 out of view, the sign of a valve alone stands at the edge of the play view", away.size() == 1
+			and away[0].get("head", "") == "cog" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
 	cam.global_transform = was
 
 
@@ -471,7 +474,11 @@ func _late_phase_rows() -> void:
 	boss._posture.staggered = false
 	boss._stun(2.0)
 	_t.eq("P5 a stun keeps the row and its glyph", [boss.charge_coming(), _plate_row()], [false, lure])
-	_t.eq("P6 and never sends the player at the open cockpit", _marks(), [[], "", ""])
+	var open: Vector3 = boss.ship.hull.global_position
+	_t.check("P6 while he is open the one marker is on him and says to ram him", _marks()[0].size() == 1 and _marks()[1] == "RAM"
+		and Vector2(_marks()[0][0].x - open.x, _marks()[0][0].z - open.z).length() < 3.0 and not T.plant_active("--plant-lure-only"), str(_marks()))
+	boss.on_struck(boss.ship.hull, "ram", "", {"punch": 400.0})
+	_t.eq("P6 and the ram that counts takes it away", _marks(), [[], "", ""])
 	_t.eq("P5 with no second step", _game.hud.objective_reading()["step"], 0)
 	boss._begin_eject()
 	_t.eq("P5 the eject: the scooter", _plate_row(), _row("ram_scooter", "Ram the Admiral's scooter"))
