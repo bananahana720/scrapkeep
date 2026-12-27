@@ -125,7 +125,8 @@ function stillOpen(root, sketch, other, taken) {
 
 // quirk: a script that nobody loads has no instance, so whoever asks for one of its names means a different thing.
 // quirk: naming it anywhere counts as loading it: in a test, a scene, a list, a comment or a tool under scripts/.
-// quirk: so does a path built from pieces that its own path fits. A folder that is read whole is not seen here.
+// quirk: so does a path built from pieces that its own path fits. Not seen here, so silent: a folder read whole, and
+// quirk: other built paths, such as DIR + kind + ".gd", path_join(kind + ".gd"), str(...), "%02d" or a call with a quote in it.
 const TOOLS = ["mjs", "js", "py", "sh"].map((kind) => `scripts/*.${kind}`);
 const HOLE = /%(?:\d*s|d)|\{\w*\}/;
 
