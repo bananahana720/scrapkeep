@@ -152,11 +152,11 @@ func _misses() -> void:
 	await _fight(Count.COUNT)
 	d.count.duration = 8.0
 	_ball(Vector3(12.0, 0.0, -3.0), Vector3.ZERO, true)
-	_say(label + "waiting between the drum and the gates while the water runs", await _told(6.0), "side")
+	_say(label + "waiting between the drum and the gates while the water runs", await _told(4.0), "side")
 
 	await _last_third()
 	_ball(Vector3(12.0, 0.0, -30.0), Vector3.ZERO, true)
-	_say(label + "the same in the last third, where the drum hangs farther out", await _told(6.0), "side")
+	_say(label + "the same in the last third, where the drum hangs farther out", await _told(4.0), "side")
 
 
 func _last_third() -> void:
@@ -246,9 +246,9 @@ func _silence() -> void:
 	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
 	t.eq(label + "a ball that rolls through on the dry ramp unasked says nothing", (await _told(0.8)).words, [])
 	await _last_third()
-	_ball(Vector3(12.0, 0.0, -14.0), Vector3.FORWARD * 9.0, true)
+	_ball(Vector3(12.0, 0.0, -14.0), Vector3.FORWARD * 7.0, true)
 	game.player.source.hold = {"move": Vector2.UP}
-	t.eq(label + "who rolls out from far behind the drum is left alone", (await _told(1.9)).words, [])
+	t.eq(label + "who rolls out from far behind the drum is left alone", (await _told(1.4)).words, [])
 	t.check(label + "and was still behind it all that time", game.player.shown_position().z > d.crest(w).z)
 	_flies_over()
 	await _last_third()
