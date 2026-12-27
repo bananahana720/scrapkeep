@@ -416,7 +416,7 @@ func _keep_the_lead() -> void:
 	if stood > 0:
 		_lead = 0
 	elif _lead > 0 and terrain.is_ready(_lead):
-		# The machines are begun when the ground stands. Where that was missed, nobody else would begin them.
+		# The machines are begun when the park is told of. Where that was missed, nobody else would begin them.
 		_begin_machines(_lead)
 	for n in range(1, terrain.maps.size() + 1):
 		var ground: Node = terrain.park_ground(n)
@@ -446,7 +446,7 @@ func parts_standing(stage: int) -> int:
 	return 1 + done.count(true)
 
 
-# Changes with everything that gets done on a park that is built ahead.
+# Changes as a park that is built ahead gets on: with every part, every step of the ground and every machine.
 func how_far(stage: int) -> Array:
 	var ground: Node = terrain.park_ground(stage) if stage > 0 else null
 	var machines = _building.get(stage)

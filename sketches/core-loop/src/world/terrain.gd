@@ -413,6 +413,14 @@ func _on_park_built(i: int) -> void:
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
 	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1), maps[i].sky_below())
 	_perch_read_ahead(i)
+	# Whoever hears of a new park may count on all of it, the rock too.
+	if ground.is_ready():
+		_tell_built(i)
+	else:
+		ground.rock_hung.connect(_tell_built.bind(i), CONNECT_ONE_SHOT)
+
+
+func _tell_built(i: int) -> void:
 	_show_render()
 	stage_built.emit(i + 1)
 
@@ -458,10 +466,11 @@ func use(index: int) -> void:
 	for i in _roots.size():
 		if _roots[i] != null and _is_park[i] and i != target and i != target + 1:
 			free_stage(i + 1)
-	stage = _ensure(target + 1) + 1
+	_ensure(target + 1)
 	if _is_park[target]:
 		# Shown from now on, so its rock has to hang too.
 		_grounds[target].finish()
+	stage = target + 1
 	_arena = false
 	_stage_rev += 1
 	_safe = null

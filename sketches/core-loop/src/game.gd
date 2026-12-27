@@ -2531,7 +2531,7 @@ func _step_continue(stage: int) -> bool:
 		launch_take.show_wait(WORDS, 1.0)
 		if InPieces.is_open():
 			# A piece that needs the driver would stand behind everything the last ones gave it to do.
-			if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done]):
+			if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done], _driver_busy()):
 				InPieces.step(FRAME_USEC)
 			return false
 		if first_draws != null and not _first_start:
@@ -2540,7 +2540,7 @@ func _step_continue(stage: int) -> bool:
 			var enough := _looks.enough(first_draws, presentation.has_lit_room())
 			cover_park(false)
 			sync_holds()
-			if not enough and not no_progress.is_over([_looks.how_far()]):
+			if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
 				return false
 		_end_going_on()
 		return true
@@ -2548,7 +2548,7 @@ func _step_continue(stage: int) -> bool:
 	if not _cover_shut:
 		return true
 	# Nobody builds a map that is no park, nor a third park beside two others. The entry builds those itself.
-	if stage > 0 and not world.park_stands(stage) and not no_progress.is_over(world.how_far(stage)) and world.lead_behind_title(stage):
+	if stage > 0 and not world.park_stands(stage) and not _gives_up(stage) and world.lead_behind_title(stage):
 		launch_take.show_wait(WORDS, float(world.parts_standing(stage)) / (world.PARK_PARTS + 1.0))
 		_ahead_since_ms = Time.get_ticks_msec()
 		return false
@@ -2569,6 +2569,14 @@ func _step_continue(stage: int) -> bool:
 	InPieces.then(func(): _enter_saved_run())
 	sync_holds()
 	return false
+
+
+# Nothing gets done on this park any more. The entry builds the rest, and the other parks need not wait for it.
+func _gives_up(stage: int) -> bool:
+	if not no_progress.is_over(world.how_far(stage), _driver_busy()):
+		return false
+	world.lead_behind_title(0)
+	return true
 
 
 # The machines that come later are made in play, a few at a time. Under the cover they would only make it longer.
@@ -2654,7 +2662,7 @@ func _first_ground_ready() -> bool:
 	if ctx.terrain.is_ready(1) and not world.preparing_machines(1):
 		return true
 	# Behind the title nobody asks for the end of the wait, only behind the cover.
-	return launch_take.busy() and no_progress.is_over(world.how_far(1))
+	return launch_take.busy() and _gives_up(1)
 
 
 func first_start() -> bool:

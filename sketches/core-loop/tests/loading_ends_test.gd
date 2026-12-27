@@ -22,7 +22,7 @@ const T := preload("res://tests/support/t.gd")
 # The last four are hung on the ground, so they come after it. The rock is loaded beside it.
 const ON_THE_GROUND := ["rows", "scatter", "machines", "scenery"]
 # What these need themselves. Let go before it, they still come after it.
-const WAITS := {"machines": ["rows"], "scenery": ["rows", "machines"]}
+const WAITS := {"machines": ["rows", "rock"], "scenery": ["rows", "rock", "machines"]}
 const PLANTED := {"--plant-impatient": "continue1", "--plant-half": "between", "--plant-for-ever": "never"}
 const FRAMES_MAX := 3000
 const SHORT_S := 0.5
@@ -59,6 +59,7 @@ var _stage := 0
 var _all_rides := false
 # Orders that could not be forced.
 var _in_one_go := 0
+var _told := {}
 
 
 func _initialize() -> void:
@@ -89,6 +90,7 @@ func _run() -> void:
 	await process_frame
 	_world = _game.world
 	_terrain = _game.ctx.terrain
+	_terrain.stage_built.connect(func(stage: int) -> void: _told[stage] = _terrain.is_ready(stage))
 	var every := T.plays("every", false)
 	for stage in range(1, 7):
 		# Both words together: all orders of that park alone.
@@ -210,6 +212,7 @@ func _clear() -> void:
 		if _terrain.park_ground(i + 1) != null:
 			_terrain.free_stage(i + 1)
 	_let_go()
+	_told.clear()
 	_world.lead_behind_title(0)
 	_game.on_the_title_again()
 	await process_frame
@@ -267,6 +270,8 @@ func _continue(stage: int, orders: Array) -> void:
 		var fault: String = await _come_in(order, _game.continue_opens.bind(stage))
 		if fault == "" and _game.entered != before + 1:
 			fault = "the run was entered %d times" % (_game.entered - before)
+		if fault == "" and not _told_whole(stage):
+			fault = "nobody was told of it, or before its rock hung"
 		if fault == "" and not _world.park_stands(stage):
 			fault = "the park does not stand, %s" % [_world.how_far(stage)]
 		if fault != "":
@@ -275,6 +280,11 @@ func _continue(stage: int, orders: Array) -> void:
 				break
 	_t.check("Continue, park %d: every order opens the cover on a whole park" % stage, bad.is_empty(), "%d orders %s" % [orders.size(), bad])
 	_t.check("Continue, park %d: the orders were really forced" % stage, _in_one_go * 8 <= orders.size(), "%d not" % _in_one_go)
+
+
+# The scenery and the events of a park are prepared by those who hear that it is built. They need the rock for it.
+func _told_whole(stage: int) -> bool:
+	return _told.get(stage, false)
 
 
 # A new run needs the ground, the rock and the machines behind its cover. The entry sees to the rest.

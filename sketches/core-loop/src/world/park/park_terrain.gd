@@ -2,6 +2,8 @@ extends Node3D
 
 
 signal built
+# The rock hangs. It can be earlier than `built` or later.
+signal rock_hung
 
 static var draw_regions := true
 # The whole ground is one body. Where two bodies meet on level ground, a fast ball also hits the hidden edge of the next
@@ -881,6 +883,7 @@ func build_while_held() -> void:
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
 	_skin = CliffSkin.new()
 	add_child(_skin)
+	_skin.hung.connect(rock_hung.emit)
 	_skin.start(map_id, threaded)
 	return _skin
 
