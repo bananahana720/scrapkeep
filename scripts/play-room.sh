@@ -11,4 +11,6 @@ songs="${SONGS:-$root/../scrapkeep/sketches/core-loop/assets/music_ace}"
 if [ -d "$songs" ]; then
   cp -rsn "$(cd "$songs" && pwd)/." "$root/sketches/core-loop/assets/music_ace/" 2>/dev/null || true
 fi
+# A name of its own for the sound system: a mute kept for other runs of the game does not silence this room.
+export PULSE_PROP="${PULSE_PROP:-application.id=scrapkeep-play}"
 exec "${GODOT:-godot}" --path "$root/sketches/core-loop" "${@:2}" -- --yard=sandbox --proto="${1:-1}"
