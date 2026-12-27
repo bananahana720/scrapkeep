@@ -201,8 +201,10 @@ func _bytes() -> void:
 		_t.check("%s: and goes on being saved" % kind.name, stuck.is_empty(), _some(stuck, tried))
 		_no_errors("%s: no script fails over it" % kind.name, seen)
 		_put_back(dir, image)
+		@warning_ignore("integer_division")
 		_put(dir + kind.file, whole.slice(0, whole.size() / 2))
 		kind.read.call(dir)
+		@warning_ignore("integer_division")
 		_t.check("%s: the damaged file is kept beside it" % kind.name,
 			_bytes_of(dir, kind.file + ".bad") == whole.slice(0, whole.size() / 2))
 
@@ -245,6 +247,7 @@ func _stuck() -> void:
 		var want = _plain(kind.read.call(dir))
 		var path: String = dir + kind.file
 		var half := FileAccess.get_file_as_bytes(path)
+		@warning_ignore("integer_division")
 		half = half.slice(0, half.size() / 2)
 		_put(path, half)
 		# A folder of that name stands in for a disk that takes no more: the save cannot be written.

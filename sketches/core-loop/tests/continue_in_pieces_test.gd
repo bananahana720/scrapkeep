@@ -270,6 +270,7 @@ func _comes_back_from_damage() -> void:
 	var before: Dictionary = _c.held()
 	_c.close()
 	var whole := FileAccess.get_file_as_bytes(_c.path)
+	@warning_ignore("integer_division")
 	_c.put_file(_c.path, whole.slice(0, whole.size() / 2))
 	if T.plant_active("--plant-no-copy"):
 		DirAccess.remove_absolute(_c.path + ".bak")
