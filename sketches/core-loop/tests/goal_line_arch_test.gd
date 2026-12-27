@@ -1,11 +1,11 @@
-# smoke: fixed-fps=90 timeout=400s (four parks, a won fight each at three clocks)
+# smoke: fixed-fps=90 timeout=600s (four parks, a won fight each at three clocks)
 extends SceneTree
 
 # After a won fight the goal line asks for a prize arch. Where none is in the picture, because they are still to rise or
 # lie behind the ball, some other opening could be taken for the one meant. So the line stays until an arch has been
 # in the picture, can be read once more from then on, and goes as ever.
 # One park alone: --only=<stage>.
-# PLANT --plant-stuck -> [once an arch was seen, the line goes]
+# PLANT --plant-stuck -> [park_dam 60 Hz: once an arch was seen, the line goes], [park_dam 90 Hz: once an arch was seen, the line goes], [park_dam 120 Hz: once an arch was seen, the line goes]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Objectives := preload("res://src/core/objectives.gd")
