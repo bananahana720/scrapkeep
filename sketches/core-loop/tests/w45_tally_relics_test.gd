@@ -292,18 +292,14 @@ func _check_ink_expiry() -> void:
 	var a: Node3D = row[0]
 	_equip(AbilityState.SMASH, "stamp_ink")
 	_stamp()
-	_combat._clock += 2.3
-	var lit := {false: 0, true: 0}
-	for guarded in [false, true]:
-		FlashGuard.on = guarded
-		for eighth in 5:
-			_combat._clock += 0.12 if guarded == false else -0.12
+	var dark := {false: 0, true: 0}
+	for tenth in 29:
+		_combat._clock += 0.1
+		for guarded in [true, false]:
+			FlashGuard.on = guarded
 			_combat.tally.step_ink()
-			lit[guarded] += int(_combat.tally.ink_marks()[a.get_instance_id()]["mark"].visible)
-	FlashGuard.on = false
-	_t.check("a book about to lapse blinks, and stands still for a player who turned flashes down", lit[false] < 5 and lit[true] == 5, str(lit))
-	_combat._clock += 0.6
-	_combat.tally.step_ink()
+			dark[guarded] += int(not _combat.tally.ink_marks()[a.get_instance_id()]["mark"].visible)
+	_t.check("a book about to lapse blinks, and stands still for a player who turned flashes down", dark[false] > 0 and dark[true] == 0, str(dark))
 	_t.check("at 2.9 s the book still stands", _combat.tally.ink_marks().has(a.get_instance_id()) and _ticks_on(a) == 1, str(_combat.tally.ink_marks().keys()))
 	_combat._clock += 0.2
 	_combat.tally.step_ink()
