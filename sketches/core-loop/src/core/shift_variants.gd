@@ -105,6 +105,8 @@ const CARD_ROWS := {
 }
 
 static var _forced: Variant = null
+static var _cli_checked: bool = false
+static var _cli_cache: Variant = null
 
 
 static func force(ids: Array) -> void:
@@ -117,26 +119,37 @@ static func clear_force() -> void:
 
 static func reset_for_tests() -> void:
 	clear_force()
+	_cli_checked = false
+	_cli_cache = null
+
+
+static func _forced_raw() -> Variant:
+	if _forced != null:
+		return _forced
+	return _cli_cache if _cli_checked else _cli_forced()
 
 
 static func forced() -> Variant:
-	if _forced != null:
-		return (_forced as Array).duplicate()
-	var from_cli = _cli_forced()
-	return from_cli if from_cli != null else null
+	var override: Variant = _forced_raw()
+	return (override as Array).duplicate() if override != null else null
 
 
 static func _cli_forced() -> Variant:
-	var vals := AppShell.flag_values("--shift-variant=", true)
-	if vals.is_empty():
-		return null
-	var raw := vals[0].strip_edges()
-	if raw == "" or raw == "none":
-		return []
-	var parts := []
-	for part in raw.split(",", false):
-		parts.append(part.strip_edges())
-	return _sanitize(parts)
+	if not _cli_checked:
+		var vals := AppShell.flag_values("--shift-variant=", true)
+		if vals.is_empty():
+			_cli_cache = null
+		else:
+			var raw := vals[0].strip_edges()
+			if raw == "" or raw == "none":
+				_cli_cache = []
+			else:
+				var parts := []
+				for part in raw.split(",", false):
+					parts.append(part.strip_edges())
+				_cli_cache = _sanitize(parts)
+		_cli_checked = true
+	return _cli_cache
 
 
 static func _sanitize(ids: Array) -> Array:
@@ -171,7 +184,7 @@ static func debut_needed(id: String, profile) -> bool:
 
 
 static func consume_debuts(profile, bot_driven := false) -> Array:
-	if bot_driven or profile == null or forced() != null:
+	if bot_driven or profile == null or _forced_raw() != null:
 		return []
 	var out: Array = []
 	for id in open_for(profile):
@@ -182,7 +195,7 @@ static func consume_debuts(profile, bot_driven := false) -> Array:
 
 
 static func resolve_run(profile, run_seed: int, debuts := [], bot_driven := false) -> Array:
-	var override = forced()
+	var override: Variant = _forced_raw()
 	if override != null:
 		return (override as Array).duplicate()
 	if bot_driven or profile == null:
@@ -208,7 +221,7 @@ static func attach_run(run, profile, debuts := [], bot_driven := false) -> Array
 	if run != null:
 		run.extra.erase(OVERTIME_PAID_KEY)
 		run.extra.erase(SIGNED_KEY)
-		if not bot_driven and forced() == null:
+		if not bot_driven and _forced_raw() == null:
 			var contract := ShiftBoard.take_contract(profile)
 			if not contract.is_empty():
 				var variant: String = contract["variant"]
@@ -223,17 +236,23 @@ static func attach_run(run, profile, debuts := [], bot_driven := false) -> Array
 
 
 static func active(run) -> Array:
-	var override = forced()
+	var override: Variant = _forced_raw()
 	if override != null:
 		return (override as Array).duplicate()
 	if run == null or not ("extra" in run) or not run.extra.has(RUN_KEY):
 		return []
-	var raw = run.extra[RUN_KEY]
+	var raw: Variant = run.extra[RUN_KEY]
 	return _sanitize(raw) if raw is Array else []
 
 
 static func has(run, id: String) -> bool:
-	return id in active(run)
+	var override: Variant = _forced_raw()
+	if override != null:
+		return id in (override as Array)
+	if run == null or not ("extra" in run) or not run.extra.has(RUN_KEY):
+		return false
+	var raw: Variant = run.extra[RUN_KEY]
+	return raw is Array and id in raw and id in BUILT
 
 
 static func look_id(run, stage: int) -> String:
@@ -284,7 +303,9 @@ static func wake_reach(run, usual: float) -> float:
 # Overtime wakes a Warden from twice as far as it wakes without: around its ring, and around itself for one that
 # also wakes from `own_reach` by itself. A yard's crew that goes first keeps it asleep.
 static func wakes_warden(run, ring_radius: float, to_ring: float, crew_first := false, own_reach := -1.0, to_warden := INF) -> bool:
-	return has(run, OVERTIME) and not crew_first and (to_ring <= wake_reach(run, ring_radius) or to_warden <= wake_reach(run, own_reach))
+	if crew_first or not has(run, OVERTIME):
+		return false
+	return to_ring <= ring_radius * OVERTIME_WAKE_SCALE or to_warden <= own_reach * OVERTIME_WAKE_SCALE
 
 
 static func on_stage_retry(run) -> void:

@@ -57,6 +57,7 @@ func _initialize() -> void:
 	ShiftVariants.clear_force()
 	_check_fresh_and_hashes()
 	_check_unlocks_and_draws()
+	_check_cache_and_wakes_warden()
 	_check_board_ui()
 	_game = Game.new()
 	_game.test_mode = true
@@ -170,6 +171,80 @@ func _check_unlocks_and_draws() -> void:
 	_t.eq("force ignores unbuilt ids", ShiftVariants.active(null), [ShiftVariants.CREW_SHORT])
 	ShiftVariants.clear_force()
 	_t.eq("clear_force restores normal resolution", ShiftVariants.forced(), null)
+
+
+func _check_cache_and_wakes_warden() -> void:
+	# Mutation isolation: mutating arrays returned by forced() or active() must never pollute cached state.
+	ShiftVariants.force([ShiftVariants.OVERTIME])
+	var forced_copy: Array = ShiftVariants.forced()
+	forced_copy.append(ShiftVariants.DAM_NIGHT_SHIFT)
+	_t.eq("mutating forced() return does not pollute forced()", ShiftVariants.forced(), [ShiftVariants.OVERTIME])
+	_t.eq("mutating forced() return does not pollute active()", ShiftVariants.active(null), [ShiftVariants.OVERTIME])
+	_t.check("mutating forced() return does not pollute has()", not ShiftVariants.has(null, ShiftVariants.DAM_NIGHT_SHIFT))
+	forced_copy.clear()
+	_t.eq("clearing forced() return keeps forced() intact", ShiftVariants.forced(), [ShiftVariants.OVERTIME])
+	var active_copy: Array = ShiftVariants.active(null)
+	active_copy.append(ShiftVariants.CREW_SHORT)
+	_t.eq("mutating active() return does not pollute active()", ShiftVariants.active(null), [ShiftVariants.OVERTIME])
+	_t.eq("mutating active() return does not pollute forced()", ShiftVariants.forced(), [ShiftVariants.OVERTIME])
+
+	# force() / clear_force() override run.extra immediately and has() sanitizes unbuilt or malformed entries.
+	var run_night := RunState.new()
+	run_night.extra[ShiftVariants.RUN_KEY] = [ShiftVariants.DAM_NIGHT_SHIFT, "flume_backwash"]
+	ShiftVariants.clear_force()
+	_t.check("clear_force exposes run.extra variants immediately", ShiftVariants.has(run_night, ShiftVariants.DAM_NIGHT_SHIFT))
+	_t.check("has ignores unbuilt ids in run.extra", not ShiftVariants.has(run_night, "flume_backwash"))
+	_t.check("has returns false for inactive variant", not ShiftVariants.has(run_night, ShiftVariants.OVERTIME))
+	ShiftVariants.force([ShiftVariants.OVERTIME])
+	_t.check("force overrides run.extra immediately", ShiftVariants.has(run_night, ShiftVariants.OVERTIME) and not ShiftVariants.has(run_night, ShiftVariants.DAM_NIGHT_SHIFT))
+	ShiftVariants.force([])
+	_t.check("force([]) clears all active variants immediately", not ShiftVariants.has(run_night, ShiftVariants.OVERTIME) and not ShiftVariants.has(run_night, ShiftVariants.DAM_NIGHT_SHIFT))
+	ShiftVariants.clear_force()
+	_t.check("clear_force restores run.extra immediately", ShiftVariants.has(run_night, ShiftVariants.DAM_NIGHT_SHIFT) and not ShiftVariants.has(run_night, ShiftVariants.OVERTIME))
+	var malformed := RunState.new()
+	malformed.extra[ShiftVariants.RUN_KEY] = ShiftVariants.OVERTIME
+	_t.check("has rejects non-Array run.extra value", not ShiftVariants.has(malformed, ShiftVariants.OVERTIME))
+
+	# wakes_warden() parity with OVERTIME active and inactive across ring, own_reach, and crew_first boundaries.
+	var run_plain := RunState.new()
+	var run_ot := RunState.new()
+	run_ot.extra[ShiftVariants.RUN_KEY] = [ShiftVariants.OVERTIME]
+	_t.check("wakes_warden is false when overtime is inactive", not ShiftVariants.wakes_warden(run_plain, 40.0, 10.0, false, 82.0, 10.0))
+	_t.check("wakes_warden is false when only another variant is active", not ShiftVariants.wakes_warden(run_night, 40.0, 10.0, false, 82.0, 10.0))
+	_t.check("wakes_warden respects crew_first under overtime", not ShiftVariants.wakes_warden(run_ot, 40.0, 10.0, true, 82.0, 10.0))
+	_t.check("wakes_warden wakes at exact doubled ring boundary", ShiftVariants.wakes_warden(run_ot, 40.0, 80.0))
+	_t.check("wakes_warden stays asleep beyond doubled ring boundary", not ShiftVariants.wakes_warden(run_ot, 40.0, 80.1))
+	_t.check("wakes_warden wakes at exact doubled own_reach boundary", ShiftVariants.wakes_warden(run_ot, 40.0, 200.0, false, 82.0, 164.0))
+	_t.check("wakes_warden stays asleep beyond doubled own_reach boundary", not ShiftVariants.wakes_warden(run_ot, 40.0, 200.0, false, 82.0, 164.1))
+	var parity_ok := true
+	var samples := [
+		[40.0, 79.9, -1.0, INF],
+		[40.0, 80.0, -1.0, INF],
+		[40.0, 80.1, -1.0, INF],
+		[40.0, 200.0, 82.0, 164.0],
+		[40.0, 200.0, 82.0, 164.1],
+		[0.0, 0.0, -1.0, -1.5],
+	]
+	for r in [run_plain, run_night, run_ot]:
+		for cf in [false, true]:
+			var cf_flag: bool = bool(cf)
+			for s in samples:
+				var rr: float = s[0]
+				var tr: float = s[1]
+				var own: float = s[2]
+				var tw: float = s[3]
+				var got: bool = ShiftVariants.wakes_warden(r, rr, tr, cf_flag, own, tw)
+				var want: bool = ShiftVariants.has(r, ShiftVariants.OVERTIME) and not cf_flag and (tr <= ShiftVariants.wake_reach(r, rr) or tw <= ShiftVariants.wake_reach(r, own))
+				if got != want:
+					parity_ok = false
+	_t.check("wakes_warden matches wake_reach parity across active/inactive matrix", parity_ok)
+
+	# reset_for_tests() clears both manual force and cached CLI state cleanly.
+	ShiftVariants.force([ShiftVariants.OVERTIME])
+	ShiftVariants.reset_for_tests()
+	_t.eq("reset_for_tests clears forced override and resets CLI cache", ShiftVariants.forced(), null)
+	_t.eq("reset_for_tests restores empty active(null)", ShiftVariants.active(null), [])
+	_t.check("reset_for_tests preserves normal run.extra lookups afterward", ShiftVariants.has(run_ot, ShiftVariants.OVERTIME) and not ShiftVariants.has(run_plain, ShiftVariants.OVERTIME))
 
 
 func _check_board_ui() -> void:
