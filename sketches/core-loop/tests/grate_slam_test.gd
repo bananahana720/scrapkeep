@@ -1,19 +1,18 @@
-# smoke: solo fixed-fps=90 timeout=300s (60 slams through the grate in the powerhouse's roof)
+# smoke: solo fixed-fps=90 timeout=300s (20 slams through the grate in the powerhouse's roof)
 extends SceneTree
 
 # Every slam through the roof grate of the Dam's powerhouse pays, not only the one in the middle of the hole: from five
-# places across it and at four speeds, at 60, 90 and 120 steps a second, the ball comes down inside the slide and is out
+# places across it and at four speeds, at 90 steps a second and in grate_slam_rates_test at 60 and 120, the ball comes down inside the slide and is out
 # of the hall faster than it rolled on the roof. A ball that meets the top edge of the slide's wall, or the floor beside
 # it, hops over the wall and is out at 14 m/s.
 # Machines let the ball pass, as in pipe_works_test. `--hz=60` slams at one tick rate only, with the same --fixed-fps.
 # With --plant-slide-aside the slide lies 3 m further west under the hole.
-# PLANT --plant-slide-aside -> [60 Hz: every slam through the grate leaves the hall faster than it came], [90 Hz: every slam through the grate leaves the hall faster than it came], [120 Hz: every slam through the grate leaves the hall faster than it came]
+# PLANT --plant-slide-aside -> [90 Hz: every slam through the grate leaves the hall faster than it came]
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
 const Lines := preload("res://tools/support/powerhouse_lines.gd")
 const T := preload("res://tests/support/t.gd")
 
-const RATES: Array[int] = [60, 90, 120]
 const SPEEDS: Array[float] = [25.0, 29.0, 33.0, 37.0]
 ## Where a ball is in its jump when the slam is pressed. The kicker stands in the way of the western two until its end.
 const FROM: Array[Vector3] = [Vector3(122.0, 22.6, 507.0), Vector3(123.5, 22.6, 507.0), Vector3(125.3, 24.2, 503.0),
@@ -21,10 +20,11 @@ const FROM: Array[Vector3] = [Vector3(122.0, 22.6, 507.0), Vector3(123.5, 22.6, 
 const SLAM_Z := 514.0
 ## The points of the skill line behind the grate.
 const REST := 7
-const SECONDS := 3.0
+## A slam that pays is out of the hall well within this.
+const SECONDS := 2.2
 const ASIDE_M := 3.0
 
-var _t := T.new("grate_slam_test")
+var _t := T.new((get_script() as Script).resource_path.get_file().get_basename())
 var _game: Node
 
 
@@ -32,9 +32,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _rates() -> Array[int]:
+	return [90]
+
+
 func _run() -> void:
 	seed(1)
-	var rates := RATES
+	var rates := _rates()
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--hz="):
 			rates = [int(word.trim_prefix("--hz="))]
