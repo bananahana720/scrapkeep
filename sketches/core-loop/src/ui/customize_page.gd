@@ -78,7 +78,7 @@ var _progress
 var _pilots: Array = []
 var _camp
 var _entry: Button
-var _game
+var game
 var _notice: Label
 var _title: Label
 var _column: VBoxContainer
@@ -560,11 +560,9 @@ static func _roster() -> Array:
 
 
 func _open_from_camp() -> void:
-	var screens = _camp.get_parent().get_parent()
-	_game = screens.game
-	if _game.get("storage_dir") != null:
-		reduced_motion = SettingsStore.new(_game.storage_dir).reduced_motion()
-	open(_game.ctx.profile, _game.progress)
+	if game.get("storage_dir") != null:
+		reduced_motion = SettingsStore.new(game.storage_dir).reduced_motion()
+	open(game.ctx.profile, game.progress)
 
 
 func open(profile, progress = null) -> void:
