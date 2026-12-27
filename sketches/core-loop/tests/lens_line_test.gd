@@ -2,12 +2,12 @@ extends SceneTree
 # smoke: solo timeout=180s fixed-fps=60
 # A machine that is gone right before the lens leaves one line round all of it, red while it is about to strike, and none
 # round its parts. Drawn, it is measured: nothing of the line lies inside the machine. It needs no park.
-# Two faults to plant by hand in a drawn run, a headless one can't show them: --plant-every-part turns "the line goes round
-# the machine, not round its parts" red, --plant-one-mark "a quiet machine before it hides nothing of its red line".
-# PLANT --plant-line-stays -> [plated_brute: whole again, it has no line]
-# PLANT --plant-loops -> [plated_brute: no line across the picture when the machine is bigger than it]: a line is drawn however near the machine is
-# PLANT --plant-beside -> [plated_brute: cut in half by the side of the picture it has no line]: a line is drawn however little of it is in the picture
-# PLANT --plant-blink -> [plated_brute: half out of the picture and swaying, the line does not blink, there before]: it goes and comes back at the same share of the machine in the picture
+# Two more faults show only in a drawn run, so nothing runs them by itself: --plant-every-part turns "the line goes round the
+# machine, not round its parts" red, --plant-one-mark "a quiet machine before it hides nothing of its red line".
+# PLANT --plant-line-stays -> [plated_brute: whole again, it has no line], [chaser: whole again, it has no line], [boom_tender: whole again, it has no line], [ballast_heavy: whole again, it has no line]
+# PLANT --plant-loops -> [plated_brute: no line across the picture when the machine is bigger than it], [chaser: no line across the picture when the machine is bigger than it], [boom_tender: no line across the picture when the machine is bigger than it], [ballast_heavy: no line across the picture when the machine is bigger than it]: a line is drawn however near the machine is
+# PLANT --plant-beside -> [plated_brute: cut in half by the side of the picture it has no line], [chaser: cut in half by the side of the picture it has no line], [boom_tender: cut in half by the side of the picture it has no line], [ballast_heavy: cut in half by the side of the picture it has no line]: a line is drawn however little of it is in the picture
+# PLANT --plant-blink -> [plated_brute: half out of the picture and swaying, the line does not blink, there before], [plated_brute: half out of the picture and swaying, the line does not blink, not there before]: it goes and comes back at the same share of the machine in the picture
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
