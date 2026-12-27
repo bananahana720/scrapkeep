@@ -3,6 +3,8 @@ extends RefCounted
 const Bindings := preload("res://src/core/bindings.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
@@ -55,6 +57,7 @@ func run(t) -> void:
 	var glyphs := KeyGlyphs.new()
 	glyphs.setup(game, profile)
 
+	_q_is_no_zero(t)
 	_only_when_ready(t, glyphs)
 	_one_at_a_time(t, glyphs)
 	_retire_and_return(t, glyphs, profile)
@@ -85,6 +88,17 @@ static func _fresh(glyphs, profile) -> void:
 	profile.glyph_uses = {}
 	DirAccess.remove_absolute(profile.path)
 	glyphs.new_run()
+
+
+# At the size of a sign the family's own Q was read as a zero: its tail has to stand clear of the ring.
+static func _q_is_no_zero(t) -> void:
+	for height: float in [Keycap.MIN_H, 24.0, 28.0, 32.0]:
+		var letter := Keycap.font_size(height)
+		var tail := Keycap.q_tail(Vector2.ZERO, letter)
+		var ring := Vector2(UiFonts.width("0", letter) * 0.5, letter * 0.36)
+		t.check("the Q's tail starts inside its ring, %d px" % height, absf(tail[0].x) < ring.x and tail[0].y < ring.y)
+		t.check("the Q's tail ends 2 px outside it and still on the cap, %d px" % height,
+			tail[1].x > ring.x + 2.0 and tail[1].x < height * 0.5 - 2.0 and tail[1].y < height * 0.5 - 2.0, "%s ring %s" % [tail, ring])
 
 
 static func _only_when_ready(t, glyphs) -> void:
