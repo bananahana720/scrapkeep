@@ -59,10 +59,21 @@ const KEEP_GROUP := "word_keep_clear"
 const ROOM_GROUP := "word_room"
 
 static var rect_tests := 0
+static var _shaders := {}
 
 
 static func reset_for_tests() -> void:
 	rect_tests = 0
+	_shaders.clear()
+
+
+static func _shader(code: String) -> Shader:
+	var shader := _shaders.get(code) as Shader
+	if shader == null:
+		shader = Shader.new()
+		shader.code = code
+		_shaders[code] = shader
+	return shader
 
 
 const WORD_LIFE := 0.6
@@ -1030,9 +1041,7 @@ static func _build_aura_spark_mesh() -> ArrayMesh:
 func _build_aura() -> void:
 	var mesh := _build_aura_spark_mesh()
 	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = _AURA_SHADER
-	mat.shader = sh
+	mat.shader = _shader(_AURA_SHADER)
 	mat.render_priority = RENDER_PRIORITY
 	mesh.surface_set_material(0, mat)
 	var mm := MultiMesh.new()
@@ -1104,10 +1113,8 @@ void fragment() {
 
 
 static func _rim_material() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = _RIM_SHADER
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = _shader(_RIM_SHADER)
 	mat.render_priority = RENDER_PRIORITY
 	return mat
 
@@ -1835,10 +1842,8 @@ func _build_rivet_fire() -> void:
 	var card := QuadMesh.new()
 	card.size = Vector2.ONE
 	card.custom_aabb = AABB(Vector3.ONE * -0.75, Vector3.ONE * 1.5)
-	var shader := Shader.new()
-	shader.code = _FLASH_SHADER
 	var flash_mat := ShaderMaterial.new()
-	flash_mat.shader = shader
+	flash_mat.shader = _shader(_FLASH_SHADER)
 	flash_mat.set_shader_parameter("core", FLASH_CORE)
 	flash_mat.set_shader_parameter("rim", Palette.COPPER)
 	flash_mat.render_priority = RENDER_PRIORITY

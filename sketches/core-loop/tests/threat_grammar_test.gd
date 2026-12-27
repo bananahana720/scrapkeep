@@ -658,6 +658,29 @@ func _check_warm_up() -> void:
 	var stable: bool = cache.size() == warmed_size and Threat.Painter.materials_built == built
 	_report("warm-up covers every mark key", holder != null and listed and warmed_size == keys.size() and stable,
 		"warm_up built %d materials, exactly warm_keys() (%d listed, all present: %s); five telegraphs through 25%%, 50%%, 95%% and live built %d more" % [warmed_size, keys.size(), listed, Threat.Painter.materials_built - built])
+	var unique_rids := {}
+	var unique_codes := {}
+	for key in keys:
+		var smat := Threat.Painter.mark_material(key[0], key[1], key[2], key[3])
+		if smat != null and smat.shader != null and smat.shader.get_rid().is_valid():
+			unique_rids[smat.shader.get_rid().get_id()] = smat.shader
+			unique_codes[smat.shader.code] = true
+	var fill_ungov := Threat.Painter.mark_material("fill", Threat.striped(), Threat.PRIORITY, false)
+	var fill_gov := Threat.Painter.mark_material("fill", Threat.striped(), Threat.PRIORITY, true)
+	var line_under := Threat.Painter.mark_material("", false, Threat.LINE_UNDER_PRIORITY, false)
+	var line_top := Threat.Painter.mark_material("", false, Threat.LINE_PRIORITY, false)
+	var dedup_ok: bool = (
+		fill_ungov != fill_gov
+		and fill_ungov.shader == fill_gov.shader
+		and fill_ungov.shader.get_rid() == fill_gov.shader.get_rid()
+		and line_under != line_top
+		and line_under.shader == line_top.shader
+		and line_under.shader.get_rid() == line_top.shader.get_rid()
+		and unique_rids.size() < warmed_size
+		and unique_rids.size() == unique_codes.size()
+	)
+	_report("identical-code mark keys share one Shader RID while keeping distinct materials", dedup_ok,
+		"%d materials backed by %d unique shaders (%d unique GLSL codes)" % [warmed_size, unique_rids.size(), unique_codes.size()])
 	for node in nodes:
 		node.free()
 	if holder != null:
