@@ -267,6 +267,12 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 
 
 # A downward warning above the centre, where the red stripes blend into the ore.
+static func warm_views() -> Array[Node3D]:
+	var cue := view(ore_warning(), null)
+	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [cue]
+
+
 static func ore_warning() -> ArrayMesh:
 	var paint := Palette.unshaded(Color.WHITE)
 	# It stands in the air, so near the lens it would hide the ball: gone at 5 m, whole from 10 m on.

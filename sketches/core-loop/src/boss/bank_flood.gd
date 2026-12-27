@@ -36,6 +36,16 @@ func _ready() -> void:
 		_cast()
 
 
+static func warm_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = cast(PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]))
+	var paint := ShaderMaterial.new()
+	paint.shader = Pour
+	view.material_override = paint
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 # The iron is cast to the ground it will cover, so it waits until the edge has stopped.
 func _cast() -> void:
 	var fill := Threat.marks(descriptor(), false).filter(func(m): return m.layer == "fill")
@@ -44,12 +54,16 @@ func _cast() -> void:
 	for i in vertices.size():
 		var p := vertices[i]
 		vertices[i] = Vector3(p.x, ground_at(p) + DRAW_LIFT, p.z) - centre
+	_iron.mesh = cast(vertices)
+
+
+static func cast(vertices: PackedVector3Array) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var surface := ArrayMesh.new()
 	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_iron.mesh = surface
+	return surface
 
 
 # Clear the renderer's light overlaps before it releases the bowl meshes.
