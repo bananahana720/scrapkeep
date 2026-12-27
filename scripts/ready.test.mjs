@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   closeSync,
   mkdirSync,
   mkdtempSync,
@@ -19,14 +20,17 @@ import { answer, callLines, decide, writtenRoots } from "../.agents/hooks/ready-
 import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
+  BROKEN,
   addedRows,
   allocator,
   allowedWarnings,
   brokenReferences,
   changedSettings,
   compareWarnings,
+  importDigest,
   judge,
   lostListeners,
+  main as runReady,
   movedRows,
   planParts,
   record,
@@ -40,7 +44,9 @@ import {
   isGameFile,
   keyAt,
   keyNow,
+  keyOf,
   readReceipt,
+  rowsNow,
   writeReceipt,
 } from "./lib/ready-state.mjs";
 
@@ -178,11 +184,18 @@ testIn("a scene that names a missing file or another file's UID is red", (dir) =
     `[ext_resource type="Script" uid="uid://${uid}" path="res://${file}" id="1"]\n`;
   put(dir, "good.tscn", line("right", "a.gd"));
   put(dir, "wrong.tscn", line("wrong", "a.gd"));
+  put(dir, "wrong_again.tscn", line("wrong2", "a.gd"));
   put(dir, "gone.tscn", line("right", "b.gd"));
-  const faults = brokenReferences(dir, ["good.tscn", "wrong.tscn", "gone.tscn"]);
-  assert.equal(faults.length, 2);
-  assert.match(faults[0], /uid:\/\/wrong/);
-  assert.match(faults[1], /b\.gd, which is not there/);
+  const faults = brokenReferences(dir, [
+    "good.tscn",
+    "wrong.tscn",
+    "wrong_again.tscn",
+    "gone.tscn",
+  ]);
+  assert.equal(faults.length, 3);
+  assert.match(faults[0], /uid:\/\/wrong.*uid:\/\/right/);
+  assert.match(faults[1], /uid:\/\/wrong2.*uid:\/\/right/);
+  assert.match(faults[2], /b\.gd, which is not there/);
 });
 
 test("a signal that loses its last listener is red, one that never had any or still has one is not", () => {
@@ -579,4 +592,93 @@ test("a push without a pass: named on our machines, refused from the cloud and t
   assert.equal(push("t3/trunk", pass, false).ok, false);
   assert.equal(push("t3/trunk", open, false).ok, false);
   assert.equal(push("t3/trunk", { ...pass, full: true }, false).ok, true);
+});
+
+testIn(
+  "workSince in --full mode keeps lost-listener detection while skipping asked and non-src reads",
+  (root) => {
+    const git = repository(root);
+    const sketchDir = path.join(root, SKETCH);
+    const base = git("rev-parse", "origin/t3/trunk");
+    put(root, `${SKETCH}/src/ball.gd`, "extends Node\nsignal hit\nfunc roll(speed):\n\tpass\n");
+    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+
+    const normal = workSince(root, sketchDir, base);
+    assert.deepEqual(normal.asked, ["tests/ball_test.gd"]);
+    assert.equal(normal.lost.length, 1);
+
+    symlinkSync(
+      path.join(root, "does-not-exist.gd"),
+      path.join(sketchDir, "tests", "unreadable_test.gd"),
+    );
+    const fullResult = workSince(root, sketchDir, base, { full: true });
+    assert.deepEqual(fullResult.asked, []);
+    assert.deepEqual(fullResult.lost, normal.lost);
+
+    git("checkout", "--", `${SKETCH}/src`);
+    put(root, `${SKETCH}/tests/ball_test.gd`, "# edited test only\n");
+    assert.deepEqual(workSince(root, sketchDir, base, { full: true }), { asked: [], lost: [] });
+  },
+);
+
+test("keyOf(rowsNow) matches keyNow, and ready detects mid-run file mutations after Godot finishes", async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "ready-toctou-"));
+  const receipts = mkdtempSync(path.join(os.tmpdir(), "ready-receipts-"));
+  try {
+    const git = repository(root);
+    put(root, `${SKETCH}/.gitignore`, ".godot/\n");
+    put(root, `${SKETCH}/project.godot`, 'config/name="test"\n');
+    put(root, "scripts/ready-warnings.json", "{}\n");
+    git("add", "-A");
+    git("commit", "-qm", "ready config");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+
+    const rows = rowsNow(root);
+    assert.equal(keyOf(rows), keyNow(root));
+
+    const mutateFlag = path.join(root, "mutate-now");
+    const ballPath = path.join(root, `${SKETCH}/src/ball.gd`);
+    const godot = path.join(root, "fake-godot");
+    writeFileSync(
+      godot,
+      `#!/usr/bin/env node
+const fs = require("node:fs");
+if (fs.existsSync(${JSON.stringify(mutateFlag)})) {
+  fs.appendFileSync(${JSON.stringify(ballPath)}, "\\n# mutated mid-run\\n");
+}
+process.stdout.write("READY begins\\nREADY done: scripts\\nREADY end, 0 failed\\n");
+`,
+    );
+    chmodSync(godot, 0o755);
+
+    const quiet = path.join(root, "no-quiet");
+    const kept = path.join(root, SKETCH, ".godot", "scrapkeep-ready-import.txt");
+    put(root, path.relative(root, kept), importDigest(root, rows));
+
+    const beforeKey = keyNow(root);
+    writeFileSync(mutateFlag, "1");
+    const mutatedCode = await runReady(["--again"], {
+      root,
+      godot,
+      receiptDir: receipts,
+      quiet,
+    });
+    assert.equal(mutatedCode, BROKEN);
+    assert.equal(readReceipt(beforeKey, receipts), null);
+
+    rmSync(mutateFlag, { force: true });
+    put(root, path.relative(root, kept), importDigest(root));
+    const stableKey = keyNow(root);
+    const passCode = await runReady(["--again"], {
+      root,
+      godot,
+      receiptDir: receipts,
+      quiet,
+    });
+    assert.equal(passCode, 0);
+    assert.equal(readReceipt(stableKey, receipts)?.verdict, "pass");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(receipts, { recursive: true, force: true });
+  }
 });
