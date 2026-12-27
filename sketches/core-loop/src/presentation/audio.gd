@@ -5480,18 +5480,6 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 		play(kind, db, pitch, bus, sound, priority)
 
 
-const WRONG_WAY_FROM_MPS := 12.0
-const WRONG_WAY_FULL_MPS := 30.0
-
-
-# The ball rams what will not give: faster is louder and lower, never brighter. False below 12 m/s.
-func wrong_way(at: Vector3, speed_mps: float) -> bool:
-	if speed_mps < WRONG_WAY_FROM_MPS:
-		return false
-	var force := minf(1.0, inverse_lerp(WRONG_WAY_FROM_MPS, WRONG_WAY_FULL_MPS, speed_mps))
-	return play_at("warden_wrong_way", at, lerpf(-8.0, 1.0, force), lerpf(1.08, 0.92, force), "SFX", "warden_wrong_way")
-
-
 func _on_blow_glanced(from: Vector3) -> void:
 	_blow_from = from
 	_side_play("blow_glanced")
