@@ -11,7 +11,6 @@ const Perch := preload("res://src/combat/skip_perch.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
-const DECK_LIFT := 0.05
 const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0

@@ -531,7 +531,7 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		bare.add_child(roof.sides))
 	# Into the tree last: a body that stands in it is built anew for every shape it is given.
 	steps.append(func() -> void: owner.add_child(bare))
-	roof["steps"] = RoofSteps.run(owner, steps, bare)
+	RoofSteps.run(owner, steps, bare)
 	return roof
 
 
@@ -543,7 +543,7 @@ class RoofSteps extends Node3D:
 
 	var body: Node
 
-	static func run(owner: Node, work: Array[Callable], roof_body: Node) -> RoofSteps:
+	static func run(owner: Node, work: Array[Callable], roof_body: Node) -> void:
 		var node := RoofSteps.new()
 		node.body = roof_body
 		node.name = "RoofSteps"
@@ -553,16 +553,6 @@ class RoofSteps extends Node3D:
 		owner.add_child(node)
 		if seen:
 			node.finish()
-		return node
-
-	func one() -> bool:
-		set_process(false)
-		if next < steps.size():
-			_step()
-		if next < steps.size():
-			return true
-		_done()
-		return false
 
 	func _notification(what: int) -> void:
 		# A stage let go before its roof was done: the body never reached the tree, so nothing else frees it.

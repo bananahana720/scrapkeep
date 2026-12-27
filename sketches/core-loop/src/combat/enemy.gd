@@ -105,7 +105,6 @@ const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_r
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
 const _NON_ORDINARY := {"warden": true, "vault": true, "miniboss": true, "rogue_crane": true, "rogue_skip": true, "rogue_tender": true}
 const PLATE_CLOSED := Color("3b403d")
-const TINT_ENERGY := 0.9
 const PLATE_GLOW_LIVE := 1.8
 const PLATE_GLOW_SLATE := 0.5
 const PULSE_DEPTH := 0.14
@@ -471,8 +470,6 @@ var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
 var _dressed := false
-var _ring_out_tid := -1
-var _ring_out_cached := false
 
 
 # "" when it is not attacking.
@@ -1282,11 +1279,6 @@ func note_hand() -> void:
 func had_hand(window := PLAYER_BAIT_WINDOW) -> bool:
 	_flush_soa_clocks()
 	return _bait_clock - _hand_at <= window
-
-
-func clear_player_bait() -> void:
-	_player_bait_at = -INF
-	_player_bait_cause = ""
 
 
 func advance_bait_clock(delta: float) -> void:
@@ -3689,16 +3681,8 @@ func soa_last_step_tick() -> int:
 	return _lod_last_step_tick
 
 
-func soa_manual_frame() -> int:
-	return _lod_manual_frame
-
-
 func soa_pending_dt() -> float:
 	return _lod_pending_dt
-
-
-func soa_steer() -> Vector3:
-	return _lod_steer
 
 
 func soa_set_steer(v: Vector3) -> void:
@@ -3707,10 +3691,6 @@ func soa_set_steer(v: Vector3) -> void:
 
 func soa_separation() -> Vector3:
 	return _lod_separation
-
-
-func soa_shoulder_tick() -> int:
-	return _shoulder_tick
 
 
 func soa_shoulder_push() -> Vector3:
@@ -3724,10 +3704,6 @@ func soa_set_shoulder(push: Vector3, tick: int) -> void:
 
 func soa_set_separation_clean(push: Vector3) -> void:
 	_lod_separation = push
-
-
-func soa_horde_rank() -> int:
-	return _lod_horde_rank
 
 
 func soa_far_yaw() -> float:
@@ -3744,10 +3720,6 @@ func soa_steers_mesh() -> Node3D:
 
 func soa_proxy_buffer() -> InstanceBuffer:
 	return _proxy
-
-
-func soa_flash_state() -> Vector4:
-	return Vector4(_flash, _hit_profile.x, _hit_profile.y, _hit_profile.z)
 
 
 func soa_set_flash_raw(val: float) -> void:
@@ -3800,25 +3772,6 @@ func soa_step_mid_stride(move_dt: float) -> Vector3:
 func soa_fallback_near_slide(move_dt: float, desired: Vector3) -> void:
 	_lod_motion_dt = 0.0
 	_move(move_dt, desired)
-
-
-func soa_apply_pos(nx: float, ny: float, nz: float, vx: float, vy: float, vz: float, hash_ref: RefCounted) -> void:
-	velocity.x = vx
-	velocity.y = vy
-	velocity.z = vz
-	var had_notif := is_local_transform_notification_enabled()
-	if had_notif:
-		set_notify_local_transform(false)
-	if _flat_parent:
-		position = Vector3(nx, ny, nz)
-	else:
-		global_position = Vector3(nx, ny, nz)
-	if had_notif:
-		set_notify_local_transform(true)
-	var idx := _movement_index if _movement_index != null else hash_ref
-	if idx != null and _spatial_cx != SPATIAL_UNSET:
-		if floori(nx * _spatial_inv_cell) != _spatial_cx or floori(nz * _spatial_inv_cell) != _spatial_cz:
-			idx.relocate(self)
 
 
 func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:

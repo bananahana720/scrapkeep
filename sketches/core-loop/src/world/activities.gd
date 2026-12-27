@@ -273,7 +273,6 @@ var last_entry_steps := PackedStringArray()
 var _ahead := {}
 var _site_parent: Node = null
 const AHEAD_PLAN_TICKS := 2
-const NEAR_SITE_M := 90.0
 const SITE_BUILD_SLICE_USEC := 2000
 var last_ahead_plan_usec := 0
 var last_ahead_steps := PackedStringArray()

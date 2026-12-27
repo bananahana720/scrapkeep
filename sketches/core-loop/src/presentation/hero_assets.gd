@@ -1792,30 +1792,6 @@ static func warm_shell_step(pilot: String = "runner_gunner", step_index := 0, pa
 	return out
 
 
-static func warm_shell_views(pilot: String = "runner_gunner") -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	var ha := new()
-	var dummy := Node3D.new()
-	var rec := ha.fit_shell_into(dummy, pilot, "", 5, {})
-	if not rec.is_empty():
-		var roll := Node3D.new()
-		roll.name = "HeroShellWarmRoll"
-		var core: Node3D = rec.get("core") as Node3D
-		var pod: Node3D = rec.get("pod") as Node3D
-		for part in [core, pod]:
-			if part != null:
-				if part.get_parent() != null:
-					part.get_parent().remove_child(part)
-				for sub in part.find_children("*", "Node3D", true, false):
-					(sub as Node3D).visible = true
-				roll.add_child(part)
-		BallLooks.ride(ha.ball_look(), roll)
-		out.append(roll)
-	dummy.free()
-	ha.free()
-	return out
-
-
 func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, pod_parent: Node3D = null) -> Dictionary:
 	var finish: Array[Callable] = []
 	var rec := start_shell(ball, pilot, variant, heft_class, tints, finish, pod_parent)
@@ -2935,11 +2911,6 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	_cutaway_rev += 1
 
 
-func warm_chunk_batch_view() -> MultiMeshInstance3D:
-	var views := warm_chunk_batch_views()
-	return views[0] if not views.is_empty() else null
-
-
 func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
 	if band_index < 0 or band_index >= CHUNK_BANDS.size():
@@ -2961,13 +2932,6 @@ func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
 		mm_node.multimesh = mm
 		mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.append(mm_node)
-	return out
-
-
-func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
-	var out: Array[MultiMeshInstance3D] = []
-	for band_index in CHUNK_BANDS.size():
-		out.append_array(warm_chunk_batch_views_for(band_index))
 	return out
 
 

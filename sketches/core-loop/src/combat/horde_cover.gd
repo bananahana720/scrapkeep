@@ -32,11 +32,6 @@ static func reset_for_tests() -> void:
 	_ahead.clear()
 
 
-# How many kinds of view can be opened without a stop.
-static func ready_count() -> int:
-	return _ready_for.size()
-
-
 # Would this view be opened without a stop?
 static func is_ready(part: GeometryInstance3D) -> bool:
 	return _missing(part).is_empty()
