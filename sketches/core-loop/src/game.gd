@@ -2571,6 +2571,8 @@ func _end_going_on() -> void:
 		_show_first_draws()
 	cover_park(false)
 	sync_holds()
+	# The run came into play while time stood still, and that left the mouse free.
+	recapture_mouse()
 
 
 # From the title into the first park, with the pilot and the kit of last time.

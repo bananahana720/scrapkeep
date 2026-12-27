@@ -3,6 +3,7 @@ extends SceneTree
 
 # Continue behind the moving cover does its work a piece a picture. In every park it must end in the very state that
 # the same Continue in one go ends in, and it must really be divided. A game that ends between two pieces loses nothing.
+# When the cover has gone the mouse turns the view, as on a new run.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
@@ -10,6 +11,18 @@ const ParkGiven := preload("res://src/core/park_given.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 const PIECES_MIN := 40
+
+
+# A test has no window, so this keeps the answer game.gd gives capture_mouse, as loading_screen_input_test does.
+class PointerGame extends "res://src/game.gd":
+	var captured := false
+
+	func capture_mouse(capture: bool) -> void:
+		captured = capture
+
+	func mouse_captured() -> bool:
+		return captured
+
 
 var _t := T.new("continue_in_pieces_test")
 var _c
@@ -31,6 +44,8 @@ func _run() -> void:
 			await _ends_in_between(moment)
 	if T.plays("piece"):
 		await _pays_once()
+	if T.plays("mouse"):
+		await _mouse_turns_the_view()
 	_c.close()
 	quit(_t.verdict())
 
@@ -88,6 +103,27 @@ func _continue_covered() -> Dictionary:
 	_c.boot()
 	await _c.frames(2)
 	return await _press_continue()
+
+
+# On a computer whose driver knows every picture the cover never stops to wait for it, and nothing else gives the mouse back.
+func _mouse_turns_the_view() -> void:
+	_c.game_script = PointerGame
+	await _c.anew()
+	_t.check("mouse: a new run has it", _c.game.flow.in_play() and _c.game.captured)
+	_c.game.flow.keep_now()
+	_c.close()
+	_c.boot()
+	await _c.frames(2)
+	_t.check("mouse: the title leaves it free", not _c.game.captured)
+	var take = _c.game.launch_take
+	var waits := []
+	take.settling_changed.connect(func(): waits.append(take.settling))
+	var seen: Dictionary = await _press_continue()
+	while take.busy():
+		await process_frame
+	_t.check("mouse: (premise) Continue goes on, and the cover did not wait for the driver", seen.rolls and not waits.has(true), "%s %s" % [seen, waits])
+	_t.check("mouse: after Continue it turns the view", _c.game.captured and not paused)
+	_c.game_script = Continued.Game
 
 
 # Out to the title and on again without closing the game.
