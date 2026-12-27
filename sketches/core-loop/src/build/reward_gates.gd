@@ -63,7 +63,9 @@ const SAME_WAY := 0.5
 const THROWN_S := 2.0
 # A hard turn into the arch presses a little back as well. It counts as braking only this close to straight against the
 # ball's own way, and as steering out only where it leads away from the middle by more than OUT_M.
+# It takes BRAKE_S of it: whoever pressed on up to the arch and turns back the moment the ball is through wanted the part.
 const STRAIGHT_BACK := 0.87
+const BRAKE_S := 0.15
 const OUT_M := 1.0
 const ROLLS_MS := 0.5
 # A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
@@ -184,6 +186,8 @@ var _covered := false
 var _heads_for := -1
 var _heads_s := 0.0
 var _meant_ago := INF
+# How long the stick has pressed straight against the ball's way without a break.
+var _braked_s := 0.0
 # The gate that kept its part last (-1: none), how the stick lay then, and whether it was let go or turned since.
 var _kept := -1
 var _kept_stick := Vector3.ZERO
@@ -409,6 +413,7 @@ func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
 	var stick := _stick()
 	var way := (velocity * Vector3(1.0, 0.0, 1.0)).normalized()
 	_new_press = _new_press or _pressed_anew()
+	_braked_s = _braked_s + dt if stick.dot(way) < -STRAIGHT_BACK else 0.0
 	if _thrown_s > 0.0:
 		_meant_ago = INF
 	else:
@@ -446,7 +451,7 @@ func _turns_down(i: int, way: Vector3, cut: Vector3) -> bool:
 	var onward := stick.dot(through)
 	if _thrown_s > 0.0 or _kept == i and not _new_press:
 		return true
-	var brakes := stick.dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) < -STRAIGHT_BACK
+	var brakes := stick.dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) < -STRAIGHT_BACK and _braked_s >= BRAKE_S
 	return brakes or onward <= PRESSES and _leads_out(i, cut) > PRESSES
 
 
@@ -536,6 +541,7 @@ func _forget() -> void:
 	_heads_for = -1
 	_heads_s = 0.0
 	_meant_ago = INF
+	_braked_s = 0.0
 	_kept = -1
 	_new_press = false
 

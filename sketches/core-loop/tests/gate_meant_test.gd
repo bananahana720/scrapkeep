@@ -88,6 +88,7 @@ func _turned_down(rate: int) -> void:
 	await _takes("%d Hz: let go and pressed back anew, the way back gets the part" % rate, 14.0, [[0.6, on, ON], [0.8, on, BACK], [0.3, NONE, NONE], [1.5, back, BACK]], 1)
 	await _takes("%d Hz: braked through, back round and pressed on, the gate gives its part" % rate, 14.0,
 		[[0.6, on, ON], [0.8, on, BACK], [1.5, back, BACK], [1.5, on, ON]], 1)
+	await _takes("%d Hz: a stick turned back only as the ball goes through still gets the part" % rate, 6.1, [[0.3, ON * 20.0, ON], [0.3, ON * 20.0, BACK]], 1)
 	# Round the end of the row instead of back through the arch.
 	var round_it := [[0.6, on, ON], [0.8, on, BACK], [1.5, Vector3(22.0, 0.0, 0.0), OUT], [2.0, BACK * 15.0, BACK], [1.5, Vector3(-22.0, 0.0, 0.0), -OUT]]
 	await _takes("%d Hz: braked through, round the row and aimed with the hand off, the gate gives its part" % rate, 14.0, round_it + [[2.5, on, NONE]], 1)
