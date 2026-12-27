@@ -77,12 +77,17 @@ func _initialize() -> void:
 	root.add_child(holder)
 	BakeWarm.warm_wave_shaders(holder)
 	var ready := false
+	var band_ready := false
 	for view in holder.get_children():
 		if view is MeshInstance3D and view.mesh is ImmediateMesh and view.mesh.get_surface_count() > 0:
 			var mat := view.material_override as StandardMaterial3D
 			if mat and mat.no_depth_test and mat.render_priority == mine and mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
-				ready = true
+				if mat.vertex_color_use_as_albedo:
+					band_ready = true
+				else:
+					ready = true
 	_check("binding lines warm with the encounter", ready, "visible line mesh with the live material settings")
+	_check("the bracket warms with the encounter", band_ready, "band mesh with the live material settings")
 	holder.free()
 	holds.free()
 	ctx.events.free()

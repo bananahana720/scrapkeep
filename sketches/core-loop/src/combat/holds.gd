@@ -69,9 +69,8 @@ func setup(ctx_ref) -> void:
 	events.stage_content_cleared.connect(func(_reason: String): clear())
 	_lines = _stroke(Palette.HAZARD)
 	add_child(_lines)
-	_bracket = _stroke(EventKinds.role_color("neutral"))
+	_bracket = _band()
 	_bracket_material = _bracket.material_override
-	_bracket_material.vertex_color_use_as_albedo = true
 	_bracket.visible = false
 	add_child(_bracket)
 
@@ -83,6 +82,22 @@ static func _stroke(color: Color) -> MeshInstance3D:
 	mat.render_priority = DRAW_PRIORITY
 	view.mesh = ImmediateMesh.new()
 	view.material_override = mat
+	return view
+
+
+static func _band() -> MeshInstance3D:
+	var view := _stroke(EventKinds.role_color("neutral"))
+	(view.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true
+	return view
+
+
+# The bracket's own kind of triangles, so its first showing compiles nothing.
+static func warm_bracket() -> MeshInstance3D:
+	var view := _band()
+	var mesh := view.mesh as ImmediateMesh
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_arcs(mesh, Vector3.ZERO, BRACKET_HALF, BRACKET_WIDTH, Color.WHITE)
+	mesh.surface_end()
 	return view
 
 
