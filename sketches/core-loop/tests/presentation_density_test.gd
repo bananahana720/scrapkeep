@@ -51,6 +51,7 @@ func _process(_delta: float) -> bool:
 	_check_pop_record()
 	_check_shed()
 	_check_b6_threat_ducking()
+	_check_count_in_view_and_parity()
 	Density.live().reset()
 	print("presentation_density_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
@@ -300,3 +301,153 @@ class _DummyWindupEnemy:
 	extends Node3D
 	signal attack_phase(facts: Dictionary)
 	var knocks := 0
+
+
+class _CountingSH:
+	extends RefCounted
+	var nodes: Array = []
+	var all_calls := 0
+
+	func size() -> int:
+		return nodes.size()
+
+	func all() -> Array:
+		all_calls += 1
+		return nodes
+
+
+class _CountingSpawner:
+	extends RefCounted
+	var spatial_hash
+
+	func _init(sh) -> void:
+		spatial_hash = sh
+
+
+class _CountingCtx:
+	extends RefCounted
+	var spawner
+
+	func _init(sp) -> void:
+		spawner = sp
+
+
+func _check_count_in_view_and_parity() -> void:
+	var cam: Camera3D = _game.camera.cam
+	var cam_pos := cam.global_position
+	var fwd := -cam.global_basis.z
+	var right := cam.global_basis.x
+	var up := cam.global_basis.y
+	var in_view_nodes: Array[Node3D] = []
+	for i in 350:
+		var n := Node3D.new()
+		root.add_child(n)
+		var col := (i % 25) - 12
+		var row := int(i / 25) - 7
+		n.global_position = cam_pos + fwd * (18.0 + float(i % 7) * 2.0) + right * (float(col) * 0.45) + up * (float(row) * 0.25)
+		in_view_nodes.append(n)
+	var behind := Node3D.new()
+	var far := Node3D.new()
+	var offside := Node3D.new()
+	var non_3d := Node.new()
+	for extra in [behind, far, offside, non_3d]:
+		root.add_child(extra)
+	behind.global_position = cam_pos - fwd * 12.0
+	far.global_position = cam_pos + fwd * 250.0
+	offside.global_position = cam_pos + fwd * 15.0 + right * 200.0
+	var mixed: Array = [behind, far, offside, non_3d]
+	mixed.append_array(in_view_nodes)
+	var full_in := Density.count_in_view(cam, mixed)
+	var cap_41 := Density.count_in_view(cam, mixed, 41)
+	var cap_34 := Density.count_in_view(cam, mixed, 34)
+	_check("count_in_view culling and limit cap",
+		full_in == 350 and cap_41 == 41 and cap_34 == 34
+		and Density.count_in_view(null, mixed, 10) == 0 and Density.count_in_view(cam, [], 10) == 0,
+		"full=%d cap41=%d cap34=%d" % [full_in, cap_41, cap_34])
+
+	# Bit-exact parity across saturation boundaries and 200 deterministic random (threats, fx, enemies) in 0..350.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261227
+	var cases: Array = [
+		[0, 0, 0], [0, 0, 39], [0, 0, 40], [0, 0, 41], [0, 0, 350],
+		[0, 20, 32], [0, 20, 33], [0, 20, 34], [0, 20, 350],
+		[0, 114, 0], [0, 114, 1], [0, 115, 0], [0, 115, 350],
+		[17, 0, 0], [17, 0, 1], [17, 0, 2], [18, 0, 0], [18, 0, 350],
+		[6, 20, 18], [6, 20, 19], [6, 20, 20], [12, 40, 12],
+	]
+	for _i in 200:
+		cases.append([rng.randi_range(0, 350), rng.randi_range(0, 130), rng.randi_range(0, 350)])
+	var mismatches := 0
+	for c in cases:
+		var t_n: int = c[0]
+		var f_n: int = c[1]
+		var e_n: int = c[2]
+		var want := Density.raw(t_n, f_n, e_n)
+		var base := Density.FX_WEIGHT * f_n / Density.FX_SCALE
+		var got := 1.0
+		if base < 1.0:
+			var t_lim := ceili((1.0 - base) * Density.THREAT_SCALE / Density.THREAT_WEIGHT) + 1
+			var t_view := Density.count_in_view(cam, in_view_nodes.slice(0, t_n), t_lim) if t_n > 0 else 0
+			var after_t := base + Density.THREAT_WEIGHT * t_view / Density.THREAT_SCALE
+			if after_t < 1.0:
+				var e_lim := ceili((1.0 - after_t) * Density.ENEMY_SCALE / Density.ENEMY_WEIGHT) + 1
+				var e_view := Density.count_in_view(cam, in_view_nodes.slice(0, e_n), e_lim) if e_n > 0 else 0
+				got = Density.raw(t_view, f_n, e_view)
+		if got != want:
+			mismatches += 1
+	_check("count_in_view limit matches Density.raw bit-exactly across 222 cases (0..350)",
+		mismatches == 0, "mismatches=%d" % mismatches)
+
+	# Real Vfx.sample_density() end-to-end: skips enemy scan on threat saturation, handles null ctx/camera.
+	var saved_enemies: Array = get_nodes_in_group("enemy")
+	for e in saved_enemies:
+		e.remove_from_group("enemy")
+	var saved_threats: Array = get_nodes_in_group(Threat.GROUP)
+	for th in saved_threats:
+		th.remove_from_group(Threat.GROUP)
+	_vfx.clear()
+	for n in in_view_nodes:
+		n.add_to_group("enemy")
+	var orig_ctx = _vfx.ctx
+	var orig_cam = _vfx.camera
+	var csh := _CountingSH.new()
+	csh.nodes = in_view_nodes.duplicate()
+	_vfx.ctx = _CountingCtx.new(_CountingSpawner.new(csh))
+	var d_350: float = _vfx.sample_density()
+	var sh_on_enemies := csh.all_calls
+	var threat_nodes: Array[Node3D] = []
+	for i in 18:
+		var th := Node3D.new()
+		th.add_to_group(Threat.GROUP)
+		root.add_child(th)
+		th.global_position = cam_pos + fwd * 20.0 + right * (float(i - 9) * 0.4)
+		threat_nodes.append(th)
+	csh.all_calls = 0
+	var d_18th: float = _vfx.sample_density()
+	var sh_on_18th := csh.all_calls
+	for th in threat_nodes:
+		th.free()
+	_vfx.ctx = null
+	var d_null_ctx: float = _vfx.sample_density()
+	_vfx.camera = null
+	var glyph_at := cam_pos + fwd * 10.0
+	for _i in 20:
+		_vfx.glyph("near_miss", glyph_at, 0.6, 1.4, 0.35, Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
+	var d_null_cam: float = _vfx.sample_density()
+	_vfx.ctx = orig_ctx
+	_vfx.camera = orig_cam
+	_vfx.clear()
+	for n in in_view_nodes:
+		n.free()
+	for extra in [behind, far, offside, non_3d]:
+		extra.free()
+	for e in saved_enemies:
+		if is_instance_valid(e):
+			e.add_to_group("enemy")
+	for th in saved_threats:
+		if is_instance_valid(th):
+			th.add_to_group(Threat.GROUP)
+	_check("Vfx.sample_density uses spatial_hash, skips enemies when threats saturate, and handles null ctx/camera",
+		d_350 == 1.0 and sh_on_enemies == 1 and d_18th == 1.0 and sh_on_18th == 0
+		and d_null_ctx == 1.0 and d_null_cam == Density.raw(0, 20, 0),
+		"d350=%.3f sh=%d d18th=%.3f sh18=%d null_ctx=%.3f null_cam=%.3f" % [d_350, sh_on_enemies, d_18th, sh_on_18th, d_null_ctx, d_null_cam])

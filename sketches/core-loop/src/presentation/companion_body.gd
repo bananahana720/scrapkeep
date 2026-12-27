@@ -81,6 +81,14 @@ var _cheer_impulse := 0.0
 var _startle_impulse := 0.0
 var _bob_offset := 0.0
 var _idle_poll_accum := 0.0
+var _has_primer := false
+var _has_prow := false
+var _has_spring := false
+var _raw_cached := false
+var _raw_has_comp := false
+var _raw_n := -1
+var _raw_0 := ""
+var _raw_1 := ""
 
 
 static func reset_for_tests() -> void:
@@ -251,8 +259,9 @@ func is_real() -> bool:
 	return _model != null
 
 
-func _has_companion() -> bool:
-	var run = ctx.get("run") if ctx != null else null
+func _has_companion(run = null) -> bool:
+	if run == null and ctx != null:
+		run = ctx.get("run")
 	return run != null and String(run.companion.get("chassis", "")) == Companion.CHASSIS
 
 
@@ -275,17 +284,51 @@ func _process(delta: float) -> void:
 		return
 	if not _wired:
 		_wire()
-	var has_comp := _has_companion()
+	var run = ctx.get("run")
+	var has_comp := _has_companion(run)
 	if _key == "" and not has_comp and delta > 0.0:
 		_idle_poll_accum -= delta
 		if _idle_poll_accum > 0.0:
 			return
 		_idle_poll_accum = 0.15
-	var seats := _seats()
-	var key := key_of(seats, has_comp)
-	if key != _key:
-		_rebuild(seats, key)
-	if key == "":
+	var sockets_v = run.companion.get("sockets") if run != null else null
+	var raw_match := _raw_cached and has_comp == _raw_has_comp
+	if raw_match:
+		if typeof(sockets_v) == TYPE_ARRAY:
+			var arr: Array = sockets_v
+			var n := arr.size()
+			if n > mini(Companion.SOCKETS, 2) or n != _raw_n:
+				raw_match = false
+			elif n >= 1 and (typeof(arr[0]) != TYPE_STRING or arr[0] != _raw_0):
+				raw_match = false
+			elif n >= 2 and (typeof(arr[1]) != TYPE_STRING or arr[1] != _raw_1):
+				raw_match = false
+		else:
+			raw_match = _raw_n == -1
+	if not raw_match:
+		var seats := _seats()
+		var key := key_of(seats, has_comp)
+		if key != _key:
+			_rebuild(seats, key)
+		_raw_has_comp = has_comp
+		if typeof(sockets_v) == TYPE_ARRAY:
+			var arr: Array = sockets_v
+			var n := arr.size()
+			if n <= mini(Companion.SOCKETS, 2) \
+					and (n < 1 or typeof(arr[0]) == TYPE_STRING) \
+					and (n < 2 or typeof(arr[1]) == TYPE_STRING):
+				_raw_n = n
+				_raw_0 = arr[0] if n >= 1 else ""
+				_raw_1 = arr[1] if n >= 2 else ""
+				_raw_cached = true
+			else:
+				_raw_cached = false
+		else:
+			_raw_n = -1
+			_raw_0 = ""
+			_raw_1 = ""
+			_raw_cached = true
+	if _key == "":
 		return
 	_grow()
 	var lead := Companion.leash_step(_leash, delta, _leader_alive(), ctx.player.shown_position(), global_position)
@@ -346,6 +389,10 @@ func cue(event: String) -> void:
 
 func _rebuild(seats: Array, key: String) -> void:
 	_key = key
+	_has_primer = key.contains("primer_")
+	_has_prow = key.contains("ram_prow")
+	_has_spring = key.contains("ram_spring")
+	_raw_cached = false
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -807,46 +854,65 @@ func _beat(clip: String) -> void:
 
 
 func _beats() -> void:
-	if combat == null or _anim == null:
+	var c = combat
+	if c == null or _anim == null:
 		return
-	var key := _key
-	var enemies := get_tree().get_nodes_in_group("enemy")
-	if key.contains("primer_"):
+	if _has_primer or _has_prow:
 		var any := false
-		var live := _primed_next
-		live.clear()
-		for enemy in enemies:
-			if combat.primed(enemy):
-				any = true
-				live[enemy.get_instance_id()] = true
-		if any and not _primed:
-			cue("primer_set")
-		elif _primed and not any:
-			var expired := true
-			for id in _primed_ids:
-				if not combat.primer_expired(id):
-					expired = false
-					break
-			cue("primer_expire" if expired else "primer_consume")
-		_primed = any
-		_primed_next = _primed_ids
-		_primed_ids = live
-	if key.contains("ram_prow"):
 		var fresh := false
-		var live := _staggered_next
-		live.clear()
-		for enemy in enemies:
-			if combat.prow_staggered(enemy):
-				var id: int = enemy.get_instance_id()
-				live[id] = true
-				if not _staggered.has(id):
-					fresh = true
-		_staggered_next = _staggered
-		_staggered = live
-		if fresh:
-			cue("prow_response")
-	if key.contains("ram_spring"):
-		var armed: bool = combat.spring_armed()
+		var p_live := _primed_next
+		var s_live := _staggered_next
+		if _has_primer:
+			p_live.clear()
+		if _has_prow:
+			s_live.clear()
+		var tree := get_tree()
+		var enemy_count := tree.get_node_count_in_group("enemy") if tree != null else 0
+		if enemy_count > 0:
+			var sh = c.get("spatial_hash")
+			var enemies: Array = sh.all() if (sh != null and sh.size() == enemy_count) else tree.get_nodes_in_group("enemy")
+			if _has_primer and _has_prow:
+				for enemy in enemies:
+					if c.primed(enemy):
+						any = true
+						p_live[enemy.get_instance_id()] = true
+					if c.prow_staggered(enemy):
+						var id: int = enemy.get_instance_id()
+						s_live[id] = true
+						if not _staggered.has(id):
+							fresh = true
+			elif _has_primer:
+				for enemy in enemies:
+					if c.primed(enemy):
+						any = true
+						p_live[enemy.get_instance_id()] = true
+			else:
+				for enemy in enemies:
+					if c.prow_staggered(enemy):
+						var id: int = enemy.get_instance_id()
+						s_live[id] = true
+						if not _staggered.has(id):
+							fresh = true
+		if _has_primer:
+			if any and not _primed:
+				cue("primer_set")
+			elif _primed and not any:
+				var expired := true
+				for id in _primed_ids:
+					if not c.primer_expired(id):
+						expired = false
+						break
+				cue("primer_expire" if expired else "primer_consume")
+			_primed = any
+			_primed_next = _primed_ids
+			_primed_ids = p_live
+		if _has_prow:
+			_staggered_next = _staggered
+			_staggered = s_live
+			if fresh:
+				cue("prow_response")
+	if _has_spring:
+		var armed: bool = c.spring_armed()
 		if armed and not _armed:
 			cue("spring_arm")
 		elif _armed and not armed:

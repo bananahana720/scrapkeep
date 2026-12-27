@@ -99,11 +99,28 @@ static func in_view(camera: Camera3D, at: Vector3, reach := 200.0) -> bool:
 	return viewport != null and viewport.get_visible_rect().has_point(camera.unproject_position(at))
 
 
-static func count_in_view(camera: Camera3D, nodes: Array) -> int:
+static func count_in_view(camera: Camera3D, nodes: Array, limit := -1) -> int:
+	if camera == null or nodes.is_empty():
+		return 0
+	var viewport := camera.get_viewport()
+	if viewport == null:
+		return 0
+	var rect := viewport.get_visible_rect()
+	var cam_pos := camera.global_position
+	const REACH_SQ := 200.0 * 200.0
 	var count := 0
 	for node in nodes:
-		if node is Node3D and in_view(camera, (node as Node3D).global_position):
+		if not (node is Node3D):
+			continue
+		var at := (node as Node3D).global_position
+		if cam_pos.distance_squared_to(at) > REACH_SQ:
+			continue
+		if camera.is_position_behind(at):
+			continue
+		if rect.has_point(camera.unproject_position(at)):
 			count += 1
+			if limit > 0 and count >= limit:
+				break
 	return count
 
 

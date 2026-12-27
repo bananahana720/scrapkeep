@@ -32,6 +32,42 @@ class FakeCombat extends RefCounted:
 	func spring_armed() -> bool:
 		return armed
 
+
+class CountedSpatialHash extends RefCounted:
+	var nodes: Array = []
+	var all_calls := 0
+
+	func size() -> int:
+		return nodes.size()
+
+	func all() -> Array:
+		all_calls += 1
+		return nodes
+
+
+class CountedCombat extends RefCounted:
+	var primed_ids := {}
+	var expired_ids := {}
+	var staggered_ids := {}
+	var armed := false
+	var spatial_hash: CountedSpatialHash
+	var primed_calls := 0
+	var prow_calls := 0
+
+	func primed(enemy) -> bool:
+		primed_calls += 1
+		return primed_ids.has(enemy.get_instance_id())
+
+	func primer_expired(enemy_id: int) -> bool:
+		return expired_ids.has(enemy_id)
+
+	func prow_staggered(enemy) -> bool:
+		prow_calls += 1
+		return staggered_ids.has(enemy.get_instance_id())
+
+	func spring_armed() -> bool:
+		return armed
+
 var _t := T.new("companion_body_test")
 var _game
 
@@ -168,6 +204,109 @@ func _run() -> void:
 	_t.eq("capture hook seats a pair", body.seat_for_capture("primer_coil", "escape_rail"), "")
 	await _frames(4)
 	_t.check("capture hook shows the real body", body.is_real() and _shows_glb(body, Body.model_path(["primer_coil", "escape_rail"])), "primer_coil__escape_rail")
+
+	# R7-2 regression: seat cache detects reassignment & in-place mutations; _beats skips
+	# enemy scans without primer/prow, fuses primer+prow into one spatial_hash pass, falls
+	# back when group count differs, and still settles primer/stagger when enemy_count == 0.
+	var live_doc := {"chassis": Companion.CHASSIS, "sockets": ["primer_coil"]}
+	_game.run.companion = live_doc
+	await _frames(2)
+	var one_real: bool = body.is_real() and not _shows_glb(body, Body.model_path(["primer_coil", "ram_prow"]))
+	live_doc["sockets"].append("ram_prow")
+	await _frames(2)
+	var append_ok: bool = _shows_glb(body, Body.model_path(["primer_coil", "ram_prow"]))
+	live_doc["sockets"][1] = "ram_spring"
+	await _frames(2)
+	var swap_ok: bool = _shows_glb(body, Body.model_path(["primer_coil", "ram_spring"]))
+	live_doc["sockets"].append("escape_vent")
+	await _frames(2)
+	var overflow_ok: bool = body.is_real() and not _shows_glb(body, Body.model_path(["primer_coil", "ram_spring"]))
+	_t.check("seat fast path catches in-place append, swap and overflow",
+		one_real and append_ok and swap_ok and overflow_ok,
+		"one=%s append=%s swap=%s overflow=%s" % [one_real, append_ok, swap_ok, overflow_ok])
+
+	for existing in get_nodes_in_group("enemy"):
+		if existing != enemy:
+			existing.remove_from_group("enemy")
+	var foe_b := Foe.new()
+	foe_b.add_to_group("enemy")
+	root.add_child(foe_b)
+	var counted := CountedCombat.new()
+	counted.spatial_hash = CountedSpatialHash.new()
+	counted.spatial_hash.nodes = [enemy, foe_b]
+	body.combat = counted
+
+	# Without primer/prow (ram_spring + escape_vent), _beats must not scan enemies at all.
+	_game.run.companion = _doc(["ram_spring", "escape_vent"])
+	await _frames(2)
+	counted.primed_calls = 0
+	counted.prow_calls = 0
+	counted.spatial_hash.all_calls = 0
+	await _frames(3)
+	_t.check("no primer/prow skips enemy scan completely",
+		counted.primed_calls == 0 and counted.prow_calls == 0 and counted.spatial_hash.all_calls == 0,
+		"primed=%d prow=%d sh=%d" % [counted.primed_calls, counted.prow_calls, counted.spatial_hash.all_calls])
+
+	# With both primer_coil and ram_prow, one fused pass reads spatial_hash.all() once per frame.
+	_game.run.companion = _doc(["primer_coil", "ram_prow"])
+	await _frames(2)
+	anim = body.find_children("*", "AnimationPlayer", true, false)
+	counted.primed_calls = 0
+	counted.prow_calls = 0
+	counted.spatial_hash.all_calls = 0
+	counted.primed_ids[enemy.get_instance_id()] = true
+	await process_frame
+	var set_anim := String(anim[0].current_animation)
+	var sh_after_one := counted.spatial_hash.all_calls
+	var primed_after_one := counted.primed_calls
+	var prow_after_one := counted.prow_calls
+	counted.staggered_ids[foe_b.get_instance_id()] = true
+	await process_frame
+	var prow_anim := String(anim[0].current_animation)
+	_t.check("paired primer+prow runs one fused spatial_hash pass per beat",
+		set_anim == "primer_set" and prow_anim == "prow_response"
+		and sh_after_one == 1 and primed_after_one == 2 and prow_after_one == 2
+		and counted.spatial_hash.all_calls == 2 and counted.primed_calls == 4 and counted.prow_calls == 4,
+		"set=%s prow=%s sh=%d/%d primed=%d/%d prow_c=%d/%d" % [set_anim, prow_anim, sh_after_one, counted.spatial_hash.all_calls, primed_after_one, counted.primed_calls, prow_after_one, counted.prow_calls])
+
+	# Group/hash count mismatch falls back to get_nodes_in_group("enemy").
+	var foe_c := Foe.new()
+	foe_c.add_to_group("enemy")
+	root.add_child(foe_c)
+	anim[0].stop()
+	var sh_before := counted.spatial_hash.all_calls
+	counted.staggered_ids[foe_c.get_instance_id()] = true
+	await process_frame
+	_t.check("group count mismatch falls back from spatial_hash to SceneTree group",
+		counted.spatial_hash.all_calls == sh_before and String(anim[0].current_animation) == "prow_response",
+		"sh=%d->%d anim=%s" % [sh_before, counted.spatial_hash.all_calls, String(anim[0].current_animation)])
+
+	# enemy_count == 0 still fires primer_expire / primer_consume and clears _staggered.
+	counted.expired_ids[enemy.get_instance_id()] = true
+	enemy.remove_from_group("enemy")
+	foe_b.remove_from_group("enemy")
+	foe_c.remove_from_group("enemy")
+	anim[0].stop()
+	await process_frame
+	var expire_at_zero := String(anim[0].current_animation)
+	enemy.add_to_group("enemy")
+	counted.expired_ids.clear()
+	await process_frame
+	enemy.remove_from_group("enemy")
+	anim[0].stop()
+	await process_frame
+	var consume_at_zero := String(anim[0].current_animation)
+	foe_b.add_to_group("enemy")
+	anim[0].stop()
+	await process_frame
+	var restagger_after_zero := String(anim[0].current_animation)
+	_t.check("enemy_count == 0 still runs primer expire/consume and clears staggered set",
+		expire_at_zero == "primer_expire" and consume_at_zero == "primer_consume" and restagger_after_zero == "prow_response",
+		"expire=%s consume=%s restagger=%s" % [expire_at_zero, consume_at_zero, restagger_after_zero])
+
+	foe_b.free()
+	foe_c.free()
+	body.combat = fake
 
 	# Missing model: the plain hull still shows.
 	body.model_dir = "res://assets/models/companion/__missing__/"

@@ -126,7 +126,7 @@ func _free_slot() -> void:
 
 
 static func threat_live(tree: SceneTree) -> bool:
-	if tree == null:
+	if tree == null or tree.get_node_count_in_group(Threat.GROUP) == 0:
 		return false
 	for node in tree.get_nodes_in_group(Threat.GROUP):
 		if is_instance_valid(node) and not node.is_queued_for_deletion():

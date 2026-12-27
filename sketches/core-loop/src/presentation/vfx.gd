@@ -2071,15 +2071,40 @@ func _govern(delta: float) -> void:
 	_publish_fill_scale(Density.fill_scale(Density.live().update(delta, target)))
 
 
+func sample_density() -> float:
+	return _count_density()
+
+
 func _count_density() -> float:
-	var cam: Camera3D = camera.cam if camera != null and camera.get("cam") is Camera3D else null
 	var alive := 0
 	for g in _glyphs:
 		if g["t"] < 1.0:
 			alive += 1
+	var base := Density.FX_WEIGHT * alive / Density.FX_SCALE
+	if base >= 1.0:
+		return 1.0
+	var cam: Camera3D = camera.cam if camera != null and camera.get("cam") is Camera3D else null
+	if cam == null:
+		return Density.raw(0, alive, 0)
 	var tree := get_tree()
-	return Density.raw(Density.count_in_view(cam, tree.get_nodes_in_group(Threat.GROUP)), alive,
-		Density.count_in_view(cam, tree.get_nodes_in_group("enemy")))
+	if tree == null:
+		return Density.raw(0, alive, 0)
+	var threats_view := 0
+	if tree.get_node_count_in_group(Threat.GROUP) > 0:
+		var threat_limit := ceili((1.0 - base) * Density.THREAT_SCALE / Density.THREAT_WEIGHT) + 1
+		threats_view = Density.count_in_view(cam, tree.get_nodes_in_group(Threat.GROUP), threat_limit)
+	var after_threats := base + Density.THREAT_WEIGHT * threats_view / Density.THREAT_SCALE
+	if after_threats >= 1.0:
+		return 1.0
+	var enemies_view := 0
+	var enemy_count := tree.get_node_count_in_group("enemy")
+	if enemy_count > 0:
+		var enemy_limit := ceili((1.0 - after_threats) * Density.ENEMY_SCALE / Density.ENEMY_WEIGHT) + 1
+		var spawner = ctx.get("spawner") if ctx != null else null
+		var sh = spawner.get("spatial_hash") if spawner != null else null
+		var enemies: Array = sh.all() if (sh != null and sh.size() == enemy_count) else tree.get_nodes_in_group("enemy")
+		enemies_view = Density.count_in_view(cam, enemies, enemy_limit)
+	return Density.raw(threats_view, alive, enemies_view)
 
 
 func _publish_fill_scale(value: float) -> void:

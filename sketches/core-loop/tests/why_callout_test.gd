@@ -401,6 +401,18 @@ func _run() -> void:
 	_fresh()
 	_card_calm()
 
+	var empty_live: bool = WhyCallout.threat_live(self)
+	var null_live: bool = WhyCallout.threat_live(null)
+	var queued_threat := _threat()
+	var live_before_queue: bool = WhyCallout.threat_live(self)
+	queued_threat.queue_free()
+	var count_while_queued: int = get_node_count_in_group(Threat.GROUP)
+	var live_while_queued: bool = WhyCallout.threat_live(self)
+	await process_frame
+	_check("WhyCallout.threat_live fast-path and queued-for-deletion guard",
+		not null_live and not empty_live and live_before_queue and count_while_queued == 1 and not live_while_queued,
+		"null=%s empty=%s live=%s queued_count=%d queued_live=%s" % [null_live, empty_live, live_before_queue, count_while_queued, live_while_queued])
+
 	var source := FileAccess.get_file_as_string("res://src/ui/why_callout.gd")
 	var literal := RegEx.create_from_string("Color\\(\\s*[-0-9.]+\\s*,\\s*[-0-9.]+\\s*,\\s*[-0-9.]+")
 	_check("WY2-7", literal.search(source) == null and not source.contains("Palette."),
