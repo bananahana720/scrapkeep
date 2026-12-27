@@ -1,5 +1,5 @@
-# PLANT --plant=dull -> [starts where the band leaves room]
-# PLANT --plant=short -> [lasts]
+# PLANT --plant=dull -> [warn_cut starts where the band leaves room], [warn_winch starts where the band leaves room]
+# PLANT --plant=short -> [warn_cut lasts], [warn_winch lasts]
 extends SceneTree
 
 # Rule: a warning is heard over a band by the part of it that lies at 1 to 6 kHz, so each of these begins with one. In its
