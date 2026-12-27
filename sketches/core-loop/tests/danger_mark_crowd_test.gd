@@ -36,8 +36,7 @@ func _run() -> void:
 	var ball: Vector3 = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 	for i in MACHINES:
 		var off := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / MACHINES) * 30.0
-		var machine = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + off.x, ball.z + off.z, 1.2))
-		machine._rest = 1000.0
+		game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + off.x, ball.z + off.z, 1.2))
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
