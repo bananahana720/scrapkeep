@@ -41,8 +41,9 @@ const LUNCH_SHOWN := 10.0
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
-# The shell is about to go off. The brake cools it on the ground and the same key slams it empty in the air, so while its last
-# seconds run this key stands alone, with the flame that marks the loss if nothing is done.
+# The shell is at full heat and will go off. The brake cools it on the ground and the same key slams it empty in the air, but
+# either takes up to three seconds. So this key stands from the first moment of the fuse, alone, with the flame that marks the
+# loss if nothing is done. Down a steep slope the brake may still be too weak.
 const VENT := "vent"
 const VENT_WORD := "TOO HOT"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
@@ -478,7 +479,8 @@ func step(delta: float, view: Dictionary) -> void:
 	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
-	if _lunch_left > 0.0 and view.get("lunch", false):
+	# The lunch key waits while the shell is hot, and has its whole time after that.
+	if _lunch_left > 0.0 and view.get("lunch", false) and not view.get("too_hot", false):
 		_lunch_left -= delta
 		_points[LUNCH] = _points["boost"]
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
@@ -492,7 +494,8 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
-	if view.get("too_hot", false) and urgent == "":
+	# A Warden that hangs on a held pull goes first: that chance is short.
+	if view.get("too_hot", false) and urgent == "" and pull.is_empty():
 		_points[VENT] = _points["boost"]
 		candidates = [{"verb": VENT, "state": "", "word": VENT_WORD}]
 	if candidates.size() > 1:
@@ -1053,7 +1056,7 @@ func _physics_process(delta: float) -> void:
 	if lunch != null:
 		view["lunch"] = lunch.lunch_ready()
 		_held = lunch.progress()
-	view["too_hot"] = game.player.redline.kettle_live() and not game.player.kit.hooked and not game.player.kit.mounted
+	view["too_hot"] = game.player.redline.fuse_left() > 0.0 and not game.player.kit.hooked and not game.player.kit.mounted
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 

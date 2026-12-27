@@ -247,6 +247,10 @@ static func _too_hot(t, glyphs, profile) -> void:
 	hot["too_hot"] = true
 	glyphs.step(DT, hot)
 	t.eq("a shell about to go off asks for the brake alone", [glyphs.shown_prompts(), KeyGlyphs.glyph_of(KeyGlyphs.VENT)], [[KeyGlyphs.VENT], KeyGlyphs.glyph_of("haul")])
+	hot["pull"] = {"on": true, "at": Vector3.ZERO, "word": KeyGlyphs.PULL_WORD}
+	glyphs.step(DT, hot)
+	t.eq("a held pull goes first", glyphs.shown_prompts(), [KeyGlyphs.PULL])
+	hot["pull"] = {}
 	hot["too_hot"] = false
 	glyphs.step(DT, hot)
 	t.check("cooled, it goes", not KeyGlyphs.VENT in glyphs.shown_prompts() and not glyphs.shown_prompts().is_empty(), str(glyphs.shown_prompts()))

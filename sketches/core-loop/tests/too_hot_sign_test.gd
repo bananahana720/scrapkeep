@@ -8,10 +8,14 @@ const Redline := preload("res://src/combat/redline.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The last two seconds before a shell at full heat goes off. The sign beside the ball names the key that empties it, and the
-# key does so in time: as the brake on the ground, as the slam in the air. Left alone, the shell costs health.
+# A shell at full heat goes off after its fuse. The sign beside the ball stands from the first moment and names the key that
+# empties it. Pressed some time later the key is still in time: as the brake on flat ground, as the slam from three heights,
+# at four places. Left alone, the shell costs health.
 
 const SPEED := 33.0
+# How long a player takes to read the sign and press.
+const READ_S := 0.8
+const PLACES := [Vector2(0.0, 540.0), Vector2(0.0, 500.0), Vector2(30.0, 540.0), Vector2(-30.0, 540.0)]
 
 var t := T.new("too_hot_sign_test")
 var game
@@ -36,8 +40,10 @@ func _run() -> void:
 	game.ctx.events.player_hit.connect(func(_amount: float, source: String) -> void: _own += int(source == Redline.COOK_OFF_SOURCE))
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
-		for way: String in ["alone", "ground", "air"]:
-			await _burn(hz, way)
+		await _burn(hz, PLACES[0], 0.0, false)
+		for place: Vector2 in PLACES:
+			for up: float in [0.0, 6.0, 12.0, 25.0]:
+				await _burn(hz, place, up, true)
 	game.free()
 	quit(t.verdict())
 
@@ -46,50 +52,33 @@ func _shown() -> bool:
 	return KeyGlyphs.VENT in game.hud.key_glyphs.shown_prompts()
 
 
-# The ball is kept at speed until the sign stands; `way` says what the player does then.
-func _burn(hz: int, way: String) -> void:
+# The ball is hot at speed, on the ground or this high up.
+func _burn(hz: int, place: Vector2, up: float, acts: bool) -> void:
 	var player = game.player
 	var red = player.redline
-	var say := "%d Hz, %s: " % [hz, way]
+	var say := "%d Hz, %s, %.0f m up, %s: " % [hz, place, up, "key" if acts else "no key"]
 	_source.hold = {}
 	red.set_mode(Redline.ON)
 	_own = 0
-	var at: Vector3 = game.ctx.terrain.drop_point(0.0, 540.0, player.tuning.RADIUS + 0.05)
-	player.reset_to(at + Vector3.UP * (12.0 if way == "air" else 0.0))
-	for i in 3:
-		await physics_frame
+	var at: Vector3 = game.ctx.terrain.drop_point(place.x, place.y, player.tuning.RADIUS + 0.05) + Vector3.UP * up
+	player.reset_to(at, Vector3.FORWARD * SPEED)
+	await physics_frame
+	var cold := _shown()
 	red.add_heat(Redline.MAX)
-	var early := false
-	var up := false
-	for i in hz * 3:
-		if red.fuse_left() > Redline.KETTLE_S:
-			early = early or _shown()
-		up = _shown()
-		if up:
-			break
-		_keep(player, at, way)
-		await physics_frame
-	t.check(say + "the sign comes with the last seconds, not before", up and not early and red.kettle_live(), "%.2f s left" % red.fuse_left())
-	t.check(say + "it names the key", "TOO HOT" in game.hud.key_glyphs.drawn_words(), str(game.hud.key_glyphs.drawn_words()))
-	if way != "alone":
-		_source.hold = {"brake_held": true}
-	for i in floori(hz * 2.2):
-		if way == "alone":
-			_keep(player, at, way)
+	await _frames(hz * 0.15)
+	t.check(say + "the sign stands from the start and names the key", not cold and _shown()
+		and "TOO HOT" in game.hud.key_glyphs.drawn_words(), str(game.hud.key_glyphs.drawn_words()))
+	for i in floori(hz * (Redline.COOK_OFF_S + 0.3)):
+		if acts and i == floori(hz * READ_S):
+			_source.hold = {"brake_held": true}
+		if not acts and player.ball_position().distance_to(at) > 12.0:
+			player.reset_to(at, Vector3.FORWARD * SPEED)
+		elif not acts:
+			player.set_velocity_now(Vector3.FORWARD * SPEED)
 		await physics_frame
 	_source.hold = {}
-	t.eq(say + "the shell went off", _own, 1 if way == "alone" else 0)
-	await _frames(hz / 4.0)
-	t.eq(say + "and the sign is gone", _shown(), false)
-
-
-func _keep(player, at: Vector3, way: String) -> void:
-	if way == "air":
-		player.reset_to(at + Vector3.UP * 12.0, Vector3.FORWARD * SPEED)
-	elif player.ball_position().distance_to(at) > 12.0:
-		player.reset_to(at, Vector3.FORWARD * SPEED)
-	else:
-		player.set_velocity_now(Vector3.FORWARD * SPEED)
+	t.eq(say + "the shell went off", _own, 0 if acts else 1)
+	t.eq(say + "the sign is gone", _shown(), false)
 
 
 func _frames(count: float) -> void:
