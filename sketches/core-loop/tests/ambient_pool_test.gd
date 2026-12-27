@@ -63,6 +63,7 @@ func _run() -> void:
 	_hush()
 	_reduced()
 	_determinism()
+	_threat_grid_and_boundary()
 
 
 # Cap: all six parks, every kind, a player sweeping the play rect; and a crowd of 60 on the player.
@@ -310,3 +311,43 @@ func _determinism() -> void:
 					log += "%d %s %s %.3f|" % [m.id, m.state, m.pos, m.fade]
 		logs.append(log)
 	_t.check("same seed, same life (%d chars)" % logs[0].length(), logs[0] == logs[1] and logs[0].length() > 0)
+
+
+func _threat_grid_and_boundary() -> void:
+	# Exact COMBAT_M (30.0) boundary must trigger reaction in both flat scan (<=16 threats) and spatial grid (>16 threats).
+	for count: int in [1, 25]:
+		var pool := _pool([_home("weir_keeper", Vector2.ZERO, 1)])
+		_run_for(pool, 3.0, _input(FAR))
+		var m: AmbientPool.Member = pool.members[0]
+		var threats: Array = []
+		for i in count - 1:
+			threats.append(Vector3(120.0 + float(i) * 5.0, 0.0, 120.0))
+		threats.append(Vector3(m.pos.x + AmbientKinds.COMBAT_M, 0.0, m.pos.z))
+		pool.step(DT, _input(FAR, threats))
+		_t.check("exact COMBAT_M reacts with %d threats (%s)" % [count, m.state], m.state == "react")
+
+		var calm_pool := _pool([_home("weir_keeper", Vector2.ZERO, 1)])
+		_run_for(calm_pool, 3.0, _input(FAR))
+		var cm: AmbientPool.Member = calm_pool.members[0]
+		var far_threats: Array = []
+		for i in count - 1:
+			far_threats.append(Vector3(120.0 + float(i) * 5.0, 0.0, 120.0))
+		far_threats.append(Vector3(cm.pos.x + AmbientKinds.COMBAT_M + 0.05, 0.0, cm.pos.z))
+		calm_pool.step(DT, _input(FAR, far_threats))
+		_t.check("just past COMBAT_M stays calm with %d threats (%s)" % [count, cm.state], cm.state != "react" and cm.state != "hidden")
+
+	# Spatial grid (>16 threats) keeps hidden critter hidden while a threat sits at exact COMBAT_M, and lets it return once moved past.
+	var hidden_pool := _pool([_home("dusk_quail", Vector2.ZERO, 1)])
+	_run_for(hidden_pool, 3.0, _input(FAR))
+	_run_for(hidden_pool, 4.0, _input(FAR, [Vector3(10.0, 0.0, 0.0)]))
+	var hm: AmbientPool.Member = hidden_pool.members[0]
+	_t.eq("grid calm check starts hidden", hm.state, "hidden")
+	var boundary_threats: Array = []
+	for i in 24:
+		boundary_threats.append(Vector3(-120.0 - float(i) * 4.0, 0.0, -120.0))
+	boundary_threats.append(Vector3(hm.pos.x - AmbientKinds.COMBAT_M, 0.0, hm.pos.z))
+	_run_for(hidden_pool, 12.0, _input(FAR, boundary_threats))
+	_t.check("grid keeps hidden critter calm_t=0 at exact COMBAT_M", hm.state == "hidden" and hm.calm_t == 0.0)
+	boundary_threats[boundary_threats.size() - 1] = Vector3(hm.pos.x - AmbientKinds.COMBAT_M - 1.0, 0.0, hm.pos.z)
+	_run_for(hidden_pool, 12.0, _input(FAR, boundary_threats))
+	_t.check("grid returns hidden critter once threat clears COMBAT_M", hm.state != "hidden")

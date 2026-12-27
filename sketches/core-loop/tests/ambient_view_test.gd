@@ -170,6 +170,16 @@ func _run() -> void:
 	for i in 60:
 		life._process(0.05)
 	_t.check("stage re-entry brings them back", not life.pool.drawn().is_empty() and life.visible)
+	# An enemy in group "enemy" still flushes nearby critters even when ctx has no spawner/spatial_hash.
+	var probe_enemy := Node3D.new()
+	probe_enemy.add_to_group("enemy")
+	root.add_child(probe_enemy)
+	probe_enemy.global_position = Vector3(home.x + 5.0, 1.0, home.y)
+	for i in 10:
+		life._process(0.05)
+	var reacted := life.pool.members.any(func(m): return m.live and (m.state == "react" or m.state == "hidden"))
+	_t.check("FakeCtx without spawner still flushes critters for enemy group node", reacted)
+	probe_enemy.free()
 	ctx.flow.boss_active = true
 	for i in 20:
 		life._process(0.05)

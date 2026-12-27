@@ -102,6 +102,9 @@ const LIE := 1.15
 const ROCK := 0.3
 const ENEMY_M := 25.0
 const LINE_M := 1.8
+const LINE_M_SQ := LINE_M * LINE_M
+const SOON_SHARES := [0.0, 0.25, 0.5, 0.75, 1.0]
+const DODGE_LOOKAHEAD := [0.1, 0.4, 0.7]
 
 enum { REST, JOIN, BESIDE, SCATTERED, OVERRUN, KNOCKED, RING, PERCHED, SAD, AWAY, BYE }
 
@@ -272,11 +275,20 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies :
 
 
 static func _within(places: Array[Rect2], at: Vector3) -> bool:
-	return places.any(func(place: Rect2) -> bool: return place.has_point(Vector2(at.x, at.z)))
+	var pt := Vector2(at.x, at.z)
+	for place: Rect2 in places:
+		if place.has_point(pt):
+			return true
+	return false
 
 
 static func _soon_in(places: Array[Rect2], ball: Vector3, velocity: Vector3, soon: float) -> bool:
-	return not places.is_empty() and [0.0, 0.25, 0.5, 0.75, 1.0].any(func(share: float) -> bool: return _within(places, ball + velocity * soon * share))
+	if places.is_empty():
+		return false
+	for share: float in SOON_SHARES:
+		if _within(places, ball + velocity * (soon * share)):
+			return true
+	return false
 
 
 # Which way it goes, whether it brakes, and whether it jumps.
@@ -696,18 +708,34 @@ func _too_high_to_cross(tin: Tin) -> bool:
 
 # Out of the marks on the ground they are about to reach, and out of the line between the ball and whoever is after it.
 func _dodge(tin: Tin, level: Vector3) -> Vector3:
+	var has_marks := _marked.is_valid()
+	if _enemies.is_empty() and not has_marks:
+		return Vector3.ZERO
 	var place := place_of(tin)
 	var out := _across() * tin.side
 	for way: Vector3 in [Vector3.ZERO, out * 3.0, _way * -3.0, out * 6.0, out * 6.0 - _way * 4.0, out * 10.0]:
-		if _out_of_line(place + way) and not [0.1, 0.4, 0.7].any(func(soon: float) -> bool: return _marked.is_valid() and _marked.call(place + way + level * soon)):
-			return way
+		var target := place + way
+		if not _out_of_line(target):
+			continue
+		if has_marks:
+			var hit := false
+			for soon: float in DODGE_LOOKAHEAD:
+				if _marked.call(target + level * soon):
+					hit = true
+					break
+			if hit:
+				continue
+		return way
 	return out * 12.0 - _way * 4.0
 
 
 func _out_of_line(at: Vector3) -> bool:
+	if _enemies.is_empty():
+		return true
+	var at2 := Vector2(at.x, at.z)
+	var foot2 := Vector2(_foot.x, _foot.z)
 	for enemy in _enemies:
-		var near := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(_foot.x, _foot.z), Vector2(enemy.x, enemy.z))
-		if near.distance_to(Vector2(at.x, at.z)) < LINE_M:
+		if Geometry2D.get_closest_point_to_segment(at2, foot2, Vector2(enemy.x, enemy.z)).distance_squared_to(at2) < LINE_M_SQ:
 			return false
 	return true
 

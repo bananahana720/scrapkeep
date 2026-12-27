@@ -515,12 +515,18 @@ func _run() -> void:
 	t.check("CoreFlashGuard.reset_for_tests clears on", not CoreFlashGuard.on and not FlashGuard.on)
 
 	AmbientKinds.for_park("park_dam")
+	var cached_judges := AmbientKinds.judges("park_dam")
+	var missing_judges := AmbientKinds.judges("__no_such_park__")
 	WorldFxSpecs.for_park("park_dam")
 	t.check("AmbientKinds and WorldFxSpecs populate caches before reset",
-		not AmbientKinds._by_park.is_empty() and not WorldFxSpecs._park_fx.is_empty())
+		not AmbientKinds._by_park.is_empty() and not WorldFxSpecs._park_fx.is_empty()
+		and cached_judges.has("from_m") and missing_judges.is_empty())
 	driver._reset()
 	t.check("AmbientKinds and WorldFxSpecs reset_for_tests clear caches",
 		AmbientKinds._by_park.is_empty() and WorldFxSpecs._park_fx.is_empty())
+	t.check("AmbientKinds reloads cleanly after reset",
+		AmbientKinds.judges("park_dam").has("from_m") and AmbientKinds.judges("__no_such_park__").is_empty())
+	AmbientKinds.reset_for_tests()
 
 	quit(t.verdict())
 

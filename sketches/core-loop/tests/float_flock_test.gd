@@ -50,6 +50,7 @@ func _initialize() -> void:
 			_the_goodbye_is_seen(hz, row[0], row[1])
 	_goes_on_after_a_goodbye()
 	_swims_when_the_water_comes()
+	_degenerate_enemy_segment()
 	quit(_t.verdict())
 
 
@@ -701,3 +702,20 @@ func _swims_when_the_water_comes() -> void:
 	for tin in flock.beside():
 		up = up and absf(tin.pos.y - 1.28) < 0.15
 	_t.check("they ride on top of the water, not on the ground", up and flock.beside().size() == 5)
+
+
+func _degenerate_enemy_segment() -> void:
+	var flock := _flock()
+	_roll_until_beside(flock, 18.0)
+	var foot := _ball - Vector3.UP * FloatFlock.BALL_M
+	# Enemy coincident with ball foot (seg_sq == 0.0): must remain finite and keep tins running cleanly.
+	var enemies := PackedVector3Array([foot])
+	var all_finite := true
+	for i in 60:
+		_ball += Vector3(0.0, 0.0, 18.0) / 60.0
+		enemies[0] = _ball - Vector3.UP * FloatFlock.BALL_M
+		flock.step(1.0 / 60.0, _ball, Vector3(0.0, 0.0, 18.0), true, enemies, Callable(), Vector3.BACK)
+		for tin in flock.tins:
+			if not tin.pos.is_finite() or not tin.dodge.is_finite():
+				all_finite = false
+	_t.check("coincident enemy segment stays finite and stable", all_finite and flock.beside().size() == 5)

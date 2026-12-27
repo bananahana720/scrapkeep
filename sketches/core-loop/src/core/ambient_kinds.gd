@@ -198,10 +198,12 @@ const KINDS := {
 }
 
 static var _by_park := {}
+static var _docs := {}
 
 
 static func reset_for_tests() -> void:
 	_by_park.clear()
+	_docs.clear()
 
 
 # Where groups of tank floats wait in a park: {"id", "at": [x, z], "count": [least, most]}.
@@ -260,11 +262,16 @@ static func cage_guest(map_id: String) -> Dictionary:
 
 
 static func _read(map_id: String) -> Dictionary:
+	if _docs.has(map_id):
+		return _docs[map_id]
 	var path := "res://assets/park/%s/ambient.json" % map_id
-	if not FileAccess.file_exists(path):
-		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return parsed if parsed is Dictionary else {}
+	var doc := {}
+	if FileAccess.file_exists(path):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed is Dictionary:
+			doc = parsed
+	_docs[map_id] = doc
+	return doc
 
 
 static func row(id: String) -> Dictionary:

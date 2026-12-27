@@ -51,7 +51,10 @@ const JUDGE_MPS := Vector2(12.0, 28.0)
 const CREW_KIND := "prospector"
 # With a machine this near they stay in their pipe, and with the rival this near they only have eyes for it.
 const CREW_FIGHT_M := 45.0
+const CREW_FIGHT_M_SQ := CREW_FIGHT_M * CREW_FIGHT_M
 const CREW_GUEST_M := 60.0
+const LOOK_BALL_M_SQ := 45.0 * 45.0
+const LOOK_CREW_M_SQ := 50.0 * 50.0
 # Their gift is what one light machine leaves behind. It lands this long ahead of the ball, towards the pipe.
 const CREW_GIFT := 3.0
 const CREW_GIFT_S := 0.9
@@ -79,6 +82,7 @@ var _barrow: BarrowShow
 var _crew: PipeCrewShow
 var _judges: Judges
 var _judged := false
+var _judges_from := Vector2.ZERO
 # How much of their gift the workers of a park have given in this run.
 var _crew_gave := {}
 
@@ -202,6 +206,7 @@ func _people(stage: int) -> void:
 		_judges.queue_free()
 		_judges = null
 	_judged = false
+	_judges_from = Vector2.ZERO
 	flock.setup(AmbientKinds.floats_in(map_id), ctx.run.run_seed + stage,
 		_ground(stage), water,
 		AmbientKinds.floats_behind(map_id), AmbientKinds.floats_end(map_id), AmbientKinds.floats_ahead(map_id))
@@ -228,7 +233,7 @@ func _process(delta: float) -> void:
 		_look_wait = LOOK_EVERY_S
 		_look_out()
 	var state = ctx.player.state
-	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked, -ctx.camera.yaw_basis().z, _rival())
+	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, Callable() if _marks.is_empty() else _marked, -ctx.camera.yaw_basis().z, _rival())
 	for thing in flock.happened:
 		_tell(thing[0], thing[1], thing[2])
 	flock.happened.clear()
@@ -283,7 +288,9 @@ func _step_crew(delta: float) -> void:
 		_look_out()
 	var fight := false
 	for enemy in _enemies:
-		fight = fight or enemy.distance_to(at) < CREW_FIGHT_M
+		if enemy.distance_squared_to(at) < CREW_FIGHT_M_SQ:
+			fight = true
+			break
 	var rival := _rival()
 	var velocity: Vector3 = ctx.player.state.velocity
 	_crew.step(minf(delta, 0.1), ball, velocity, not fight, rival if rival.is_finite() and rival.distance_to(at) < CREW_GUEST_M else Vector3.INF)
@@ -302,14 +309,13 @@ func _step_judges(delta: float) -> void:
 		return
 	var out: Vector3 = ctx.flow.ride_out()
 	var ball: Vector3 = ctx.player.shown_position()
-	var row := AmbientKinds.judges(String(ctx.stages.of(ctx.terrain.stage).map))
 	if _judges == null:
 		_judged = true
+		var row := AmbientKinds.judges(String(ctx.stages.of(ctx.terrain.stage).map))
 		if not row.is_empty():
 			_seat_judges(row, out, ball)
 	elif out.is_finite():
-		var from := Vector2(row["from_m"][0], row["from_m"][1])
-		_judges.step(minf(delta, 0.1), Judges.way_up(Vector2(out.y - ball.y, out.z - ball.z), from))
+		_judges.step(minf(delta, 0.1), Judges.way_up(Vector2(out.y - ball.y, out.z - ball.z), _judges_from))
 		for thing in _judges.happened:
 			_tell("judges_" + thing[0], thing[1], 1.0)
 		_judges.happened.clear()
@@ -331,6 +337,7 @@ func _seat_judges(row: Dictionary, out: Vector3, ball: Vector3) -> void:
 	var side := 1.0 if ball.x >= out.x else -1.0
 	var deck: float = row["deck_m"]
 	var size: float = row["size"]
+	_judges_from = Vector2(row["from_m"][0], row["from_m"][1])
 	_judges.raft(deck)
 	_judges.scale = Vector3.ONE * size
 	_judges.position = out + Vector3(side * float(row["at"][0]), deck * size - float(row["water_m"]), float(row["at"][1]))
@@ -344,14 +351,34 @@ func _rival() -> Vector3:
 
 func _look_out() -> void:
 	_enemies.clear()
-	for node in get_tree().get_nodes_in_group("enemy"):
-		if node is Node3D and node.is_visible_in_tree() and not (node.has_method("is_dead") and node.is_dead()):
-			_enemies.append(node.global_position)
-	_marks = get_tree().get_nodes_in_group("telegraph").filter(func(mark: Node) -> bool: return mark.has_method("contains"))
+	var tree := get_tree()
+	var enemy_count := tree.get_node_count_in_group("enemy")
+	if enemy_count > 0:
+		var want_ball := not _views.is_empty()
+		var ball: Vector3 = ctx.player.shown_position() if want_ball else Vector3.ZERO
+		var want_crew := _crew != null and _crew.visible
+		var crew_pos: Vector3 = _crew.crew.pos if want_crew else Vector3.ZERO
+		if want_ball or want_crew:
+			var spawner = ctx.get("spawner") if ctx != null else null
+			var sh = spawner.get("spatial_hash") if spawner != null else null
+			var source: Array = sh.all() if (sh != null and sh.size() == enemy_count) else tree.get_nodes_in_group("enemy")
+			for node in source:
+				if is_instance_valid(node) and node is Node3D and node.is_visible_in_tree() and not (node.has_method("is_dead") and node.is_dead()):
+					var p: Vector3 = (node as Node3D).global_position
+					if (want_ball and p.distance_squared_to(ball) <= LOOK_BALL_M_SQ) or (want_crew and p.distance_squared_to(crew_pos) <= LOOK_CREW_M_SQ):
+						_enemies.append(p)
+	_marks.clear()
+	if tree.get_node_count_in_group("telegraph") > 0:
+		for mark in tree.get_nodes_in_group("telegraph"):
+			if mark.has_method("contains"):
+				_marks.append(mark)
 
 
 func _marked(at: Vector3) -> bool:
-	return _marks.any(func(mark) -> bool: return is_instance_valid(mark) and mark.contains(at))
+	for mark in _marks:
+		if is_instance_valid(mark) and mark.contains(at):
+			return true
+	return false
 
 
 func _tell(what: String, at: Vector3, force: float) -> void:

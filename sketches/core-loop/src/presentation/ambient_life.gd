@@ -30,6 +30,9 @@ const COVER_REACH_M := 40.0
 const COVER_DY_M := 0.5
 const PLAN_AFTER_STEPS := 2
 const PLAN_BUDGET_USEC := 1500
+const CARDINALS := [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]
+const THREAT_GROUPS := ["telegraph", "threat"]
+const LANE_FRACS := [0.45, 0.9]
 
 var ctx
 var map_id := ""
@@ -48,6 +51,7 @@ var _built_for := -1
 var _entries := 0
 var _since := 0.0
 var _ground: Callable
+var _ground_y: Callable
 var _prev := {}
 var _loop_now := {}
 var _fade_now := {}
@@ -239,6 +243,7 @@ func _begin_plan(stage: int) -> AmbientHomes.Planner:
 		return null
 	_ground = ctx.terrain.ground_callable(stage)
 	var ground := _ground
+	_ground_y = func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
 	var space := get_world_3d().direct_space_state if is_inside_tree() else null
 	return AmbientHomes.Planner.new(park, kinds, map_id.hash(), func(at: Vector2, perch: String) -> bool: return unfit(ground, space, at, perch))
 
@@ -340,15 +345,23 @@ func _gather() -> Dictionary:
 	var telegraphs: Array = []
 	var seen_nodes := {}
 	var tree_ref := get_tree()
-	for e in tree_ref.get_nodes_in_group("enemy"):
-		if is_instance_valid(e) and e is Node3D and not (e.has_method("is_dead") and e.is_dead()):
-			var epos: Vector3 = e.global_position
-			threats.append(epos)
-			if String(e.get("kind")) == "warden" or e.is_in_group("warden"):
-				for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-					threats.append(epos + dir * WARDEN_FLUSH_RING_M)
-	for group_name in ["telegraph", "threat"]:
-		for g in get_tree().get_nodes_in_group(group_name):
+	var enemy_count := tree_ref.get_node_count_in_group("enemy")
+	if enemy_count > 0:
+		var spawner = ctx.get("spawner") if ctx != null else null
+		var sh = spawner.get("spatial_hash") if spawner != null else null
+		var enemies: Array = sh.all() if (sh != null and sh.size() == enemy_count) else tree_ref.get_nodes_in_group("enemy")
+		for e in enemies:
+			if is_instance_valid(e) and e is Node3D and not (e.has_method("is_dead") and e.is_dead()):
+				var epos: Vector3 = e.global_position
+				threats.append(epos)
+				var kind = e.get("kind")
+				if (kind != null and String(kind) == "warden") or e.is_in_group("warden"):
+					for dir: Vector3 in CARDINALS:
+						threats.append(epos + dir * WARDEN_FLUSH_RING_M)
+	for group_name: String in THREAT_GROUPS:
+		if tree_ref.get_node_count_in_group(group_name) == 0:
+			continue
+		for g in tree_ref.get_nodes_in_group(group_name):
 			if not is_instance_valid(g) or not (g is Node3D):
 				continue
 			if group_name == "telegraph" and not g.is_visible_in_tree():
@@ -371,7 +384,7 @@ func _gather() -> Dictionary:
 				var hpos: Vector3 = (hauler as Node3D).global_position
 				telegraphs.append(hpos)
 				threats.append(hpos)
-				for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+				for dir: Vector3 in CARDINALS:
 					threats.append(hpos + dir * WORKS_SURGE_RING_M)
 	for pulse in _hazard_pulses:
 		var pat: Vector3 = pulse["at"]
@@ -388,12 +401,11 @@ func _gather() -> Dictionary:
 			var lead := clampf(_last_player_speed * 0.45, SPEED_STARTLE_LEAD_M, SPEED_STARTLE_MAX_LEAD_M)
 			threats.append(player_pos + heading * (lead * 0.5))
 			threats.append(player_pos + heading * lead)
-	var ground := _ground
 	return {
 		"player": player_pos, "threats": threats, "telegraphs": telegraphs,
 		"boss": _latched or ctx.flow.boss_active or not _active,
 		"reduced": EnemyMotion.motion_scale == 0.0 or MotionPrefs.reduced_motion,
-		"ground": func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y,
+		"ground": _ground_y,
 	}
 
 
@@ -409,7 +421,7 @@ static func _append_hazard_footprint(node: Node3D, at: Vector3, telegraphs: Arra
 			var span := float(d.get("length", 0.0))
 			if flat.length_squared() > 0.01 and span > 1.0:
 				flat = flat.normalized()
-				for frac: float in [0.45, 0.9]:
+				for frac: float in LANE_FRACS:
 					var pt: Vector3 = centre + flat * (span * frac)
 					telegraphs.append(pt)
 					threats.append(pt)
@@ -417,7 +429,7 @@ static func _append_hazard_footprint(node: Node3D, at: Vector3, telegraphs: Arra
 			var r_out := float(d.get("r_out", 0.0))
 			if r_out > 4.0:
 				var rim := r_out * 0.75
-				for dir: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+				for dir: Vector3 in CARDINALS:
 					var pt: Vector3 = centre + dir * rim
 					telegraphs.append(pt)
 					threats.append(pt)

@@ -29,6 +29,10 @@ const FLIGHT_LIFT := 1.8
 const PERCH_LIFT := 0.3
 const HANG_LIFT := 2.5
 const SINK_M := 0.4
+const COMBAT_M_SQ := AmbientKinds.COMBAT_M * AmbientKinds.COMBAT_M
+const HUSH_M_SQ := AmbientKinds.HUSH_M * AmbientKinds.HUSH_M
+const THREAT_CELL_M := AmbientKinds.COMBAT_M
+const THREAT_GRID_MIN := 16
 
 
 class Member:
@@ -80,6 +84,9 @@ var _rng := RandomNumberGenerator.new()
 var _admit_t := 0.0
 var _last_react_sound := {}
 var _wanted := {}
+var _threat_grid := {}
+var _threat_grid_built := false
+var _use_threat_grid := false
 
 
 func setup(homes: Array, seed_number: int) -> void:
@@ -89,6 +96,9 @@ func setup(homes: Array, seed_number: int) -> void:
 	_admit_t = 0.0
 	boss_lock = false
 	_last_react_sound = {}
+	_threat_grid.clear()
+	_threat_grid_built = false
+	_use_threat_grid = false
 	for h in homes.size():
 		var home: Dictionary = homes[h]
 		var row: Dictionary = AmbientKinds.row(String(home["kind"]))
@@ -111,6 +121,9 @@ func setup(homes: Array, seed_number: int) -> void:
 func reset() -> void:
 	boss_lock = false
 	_admit_t = 0.0
+	_threat_grid.clear()
+	_threat_grid_built = false
+	_use_threat_grid = false
 	for m in members:
 		_park(m)
 
@@ -141,18 +154,26 @@ func step(dt: float, input: Dictionary) -> void:
 	if bool(input.get("boss", false)):
 		boss_lock = true
 	var player: Vector3 = input["player"]
+	var player_flat := _flat(player)
 	hushed = false
 	for t: Vector3 in input.get("telegraphs", []):
-		if _flat(t).distance_to(_flat(player)) <= AmbientKinds.HUSH_M:
+		if player_flat.distance_squared_to(Vector2(t.x, t.z)) <= HUSH_M_SQ:
 			hushed = true
 			break
 	_admit_t -= dt
 	if _admit_t <= 0.0:
 		_admit_t = ADMIT_EVERY_S
 		_admit(player)
+	var threats: Array = input.get("threats", [])
+	_threat_grid_built = false
+	_use_threat_grid = not boss_lock and threats.size() > THREAT_GRID_MIN
 	for m in members:
 		if m.live:
-			_tick(m, dt, input)
+			_tick(m, dt, input, threats)
+	if _threat_grid_built:
+		_threat_grid.clear()
+		_threat_grid_built = false
+	_use_threat_grid = false
 
 
 static func _flat(v: Vector3) -> Vector2:
@@ -205,7 +226,7 @@ func _park(m: Member) -> void:
 	m.pos = Vector3(m.spot.x, m.pos.y, m.spot.y)
 
 
-func _tick(m: Member, dt: float, input: Dictionary) -> void:
+func _tick(m: Member, dt: float, input: Dictionary, threats: Array) -> void:
 	m.wants_call = false
 	m.wants_react_sound = false
 	var ground: Callable = input["ground"]
@@ -224,22 +245,22 @@ func _tick(m: Member, dt: float, input: Dictionary) -> void:
 		return
 	var speed_row := float(m.row["speed"])
 	var d_ball := flat.distance_to(player)
-	var nearest := _nearest_threat(flat, input.get("threats", []))
-	var combat: bool = nearest.x <= AmbientKinds.COMBAT_M
-	if combat and m.state != "react" and m.state != "hidden":
-		_react(m, flat, player, Vector2(nearest.y, nearest.z))
-	elif not combat and d_ball < float(m.row["flee_m"]) and float(m.row["flee_speed"]) > 0.0 \
-			and (m.state == "idle" or m.state == "perch" or m.state == "wander" or m.state == "sleep"):
-		m.state = "flee"
-		m.jitter_t = 0.0
 	if m.state == "hidden" or (m.state == "react" and m.react_kind == "scatter"):
-		if combat or d_ball <= float(m.row["flee_m"]) * FLEE_CLEAR:
+		if d_ball <= float(m.row["flee_m"]) * FLEE_CLEAR or _has_threat_within(flat, threats):
 			m.calm_t = 0.0
 		else:
 			m.calm_t += dt
 			if m.calm_t >= m.return_after:
 				_come_back(m)
 				flat = Vector2(m.pos.x, m.pos.z)
+	elif m.state != "react":
+		var nearest := _nearest_threat(flat, threats)
+		if nearest.x <= AmbientKinds.COMBAT_M:
+			_react(m, flat, player, Vector2(nearest.y, nearest.z))
+		elif d_ball < float(m.row["flee_m"]) and float(m.row["flee_speed"]) > 0.0 \
+				and (m.state == "idle" or m.state == "perch" or m.state == "wander" or m.state == "sleep"):
+			m.state = "flee"
+			m.jitter_t = 0.0
 	var fade_goal := 1.0
 	m.loop_speed = 1.0
 	match m.state:
@@ -346,13 +367,73 @@ func _rest_lift(m: Member) -> float:
 	return 0.0
 
 
-func _nearest_threat(flat: Vector2, threats: Array) -> Vector3:
-	var best := Vector3(INF, 0.0, 0.0)
+func _ensure_threat_grid(threats: Array) -> void:
+	if _threat_grid_built:
+		return
+	_threat_grid_built = true
+	_threat_grid.clear()
 	for t: Vector3 in threats:
-		var d := flat.distance_to(Vector2(t.x, t.z))
-		if d < best.x:
-			best = Vector3(d, t.x, t.z)
-	return best
+		var p := Vector2(t.x, t.z)
+		var key := Vector2i(floori(p.x / THREAT_CELL_M), floori(p.y / THREAT_CELL_M))
+		var bucket = _threat_grid.get(key)
+		if bucket != null:
+			(bucket as Array).append(p)
+		else:
+			_threat_grid[key] = [p]
+
+
+func _has_threat_within(flat: Vector2, threats: Array) -> bool:
+	if threats.is_empty():
+		return false
+	if _use_threat_grid:
+		_ensure_threat_grid(threats)
+		var cx := floori(flat.x / THREAT_CELL_M)
+		var cz := floori(flat.y / THREAT_CELL_M)
+		for cx_i in range(cx - 1, cx + 2):
+			for cz_i in range(cz - 1, cz + 2):
+				var bucket = _threat_grid.get(Vector2i(cx_i, cz_i))
+				if bucket == null:
+					continue
+				for p: Vector2 in bucket:
+					if flat.distance_squared_to(p) <= COMBAT_M_SQ:
+						return true
+		return false
+	for t: Vector3 in threats:
+		if flat.distance_squared_to(Vector2(t.x, t.z)) <= COMBAT_M_SQ:
+			return true
+	return false
+
+
+func _nearest_threat(flat: Vector2, threats: Array) -> Vector3:
+	if threats.is_empty():
+		return Vector3(INF, 0.0, 0.0)
+	var found := false
+	var best_d2 := COMBAT_M_SQ
+	var best_at := Vector2.ZERO
+	if _use_threat_grid:
+		_ensure_threat_grid(threats)
+		var cx := floori(flat.x / THREAT_CELL_M)
+		var cz := floori(flat.y / THREAT_CELL_M)
+		for cx_i in range(cx - 1, cx + 2):
+			for cz_i in range(cz - 1, cz + 2):
+				var bucket = _threat_grid.get(Vector2i(cx_i, cz_i))
+				if bucket == null:
+					continue
+				for p: Vector2 in bucket:
+					var d2 := flat.distance_squared_to(p)
+					if d2 < best_d2 or (not found and d2 <= best_d2):
+						found = true
+						best_d2 = d2
+						best_at = p
+	else:
+		for t: Vector3 in threats:
+			var p := Vector2(t.x, t.z)
+			var d2 := flat.distance_squared_to(p)
+			if d2 < best_d2 or (not found and d2 <= best_d2):
+				found = true
+				best_d2 = d2
+				best_at = p
+	return Vector3(sqrt(best_d2), best_at.x, best_at.y) if found else Vector3(INF, 0.0, 0.0)
 
 
 func _idle(m: Member) -> void:
