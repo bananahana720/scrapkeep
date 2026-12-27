@@ -10,10 +10,10 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const WAVE := preload("res://assets/ui/signs/ways/wave.svg")
-const WORDS := {"early": "Too early", "late": "Too late", "slow": "Too slow", "off": "Off the wave", "past": "Past the drum", "side": "Wrong side"}
+const WORDS := {"early": "Too early", "late": "Too late", "slow": "Too slow", "off": "Missed the wave", "stay": "Stay on the wave", "past": "Past the drum", "side": "Wrong side"}
 const SHOWN_S := 2.0
 const FADE_S := 0.15
-const BOX := Vector2(208.0, 66.0)
+const BOX := Vector2(232.0, 66.0)
 const ICON := 50.0
 const PAD := 9.0
 const FONT := UiTokens.LABEL
@@ -146,6 +146,8 @@ func _draw() -> void:
 			_faster(icon, ink)
 		"off":
 			_beside(icon, ink)
+		"stay":
+			_on_top(icon, ink)
 		"past":
 			_under(icon, ink)
 		"side":
@@ -180,6 +182,12 @@ func _faster(box: Rect2, ink: Color) -> void:
 	for i in 2:
 		var tip := box.get_center() + Vector2(10.0 + i * 11.0, 0.0)
 		draw_polyline(PackedVector2Array([tip + Vector2(-8.0, -11.0), tip, tip + Vector2(-8.0, 11.0)]), ink, LINE, true)
+
+
+# The ball right on the crest.
+func _on_top(box: Rect2, ink: Color) -> void:
+	draw_texture_rect(WAVE, Rect2(box.position + Vector2(6.0, 14.0), Vector2.ONE * 38.0), false, Color(1.0, 1.0, 1.0, ink.a))
+	draw_circle(box.position + Vector2(21.0, 9.0), 8.0, ink, true, -1.0, true)
 
 
 func _beside(box: Rect2, ink: Color) -> void:

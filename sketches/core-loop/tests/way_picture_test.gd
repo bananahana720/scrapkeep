@@ -3,6 +3,7 @@ extends SceneTree
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 const MissSign := preload("res://src/ui/miss_sign.gd")
 
@@ -302,6 +303,9 @@ func _miss_steps_aside() -> void:
 	_t.check("a blow that counts takes it away", not plate.shown())
 	_warden.mount_driver = null
 	plate.queue_free()
+	for key: String in MissSign.WORDS:
+		var wide := UiFonts.bold().get_string_size(MissSign.WORDS[key], HORIZONTAL_ALIGNMENT_LEFT, -1, MissSign.FONT).x
+		_t.check("there is room for \"%s\"" % MissSign.WORDS[key], wide <= MissSign.BOX.x - MissSign.ICON - 3.0 * MissSign.PAD, str(wide))
 
 
 func _ground(at: Vector2) -> Vector3:

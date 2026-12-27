@@ -143,7 +143,7 @@ func _misses() -> void:
 	var rode: bool = d.riding
 	_ball(Vector3(30.0, 0.0, -30.0), Vector3.BACK * 5.0, true)
 	var off := await _told(1.0)
-	_say(label + "a ride that leaves the wave (rode %s)" % rode, off, "off")
+	_say(label + "a ride that leaves the wave (rode %s)" % rode, off, "stay")
 
 
 	await _fight(Count.COUNT)

@@ -4,12 +4,13 @@ extends RefCounted
 # It only watches: neither the water nor the ball ever waits for it.
 
 const Count := preload("res://src/combat/dam_count.gd")
-# No water yet, no water any more, under the 10 m/s the water carries, not on the wave, carried up but past
-# the drum, and waiting between the drum and the gates while the water runs.
+# No water yet, no water any more, under the 10 m/s the water carries, not on the wave, off it again before the drum,
+# carried up but past the drum, and waiting between the drum and the gates while the water runs.
 const EARLY := "early"
 const LATE := "late"
 const SLOW := "slow"
 const OFF := "off"
+const STAY := "stay"
 const PAST := "past"
 const SIDE := "side"
 # This long after the gate closed the player came for the wave that is gone. After that they are early for the next.
@@ -68,7 +69,7 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 		if rel.z > Count.RUN:
 			tell(PAST)
 		elif velocity.z > 0.0:
-			tell(OFF)
+			tell(STAY)
 	_wait_behind(dt, velocity, count)
 	var coming := rel.z > 0.0 and rel.z < Count.RUN
 	var on_ramp := coming and absf(rel.x) <= wide + BESIDE
