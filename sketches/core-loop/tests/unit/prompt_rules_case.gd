@@ -63,6 +63,9 @@ func run(t) -> void:
 	_let_go(t, glyphs, profile, game)
 	_second_lunch(t, glyphs, profile)
 
+	for verb in KeyGlyphs.PICTURES:
+		t.check("the picture beside the %s key is a drawn shape, not the dot of an unknown name" % verb, Icons.SHAPES.has(KeyGlyphs.PICTURES[verb]))
+
 	glyphs.free()
 	game.events.free()
 	for file in DirAccess.get_files_at(dir):
