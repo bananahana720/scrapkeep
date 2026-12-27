@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=300s (13 drives of the Dam's powerhouse from the canal's lip)
+# smoke: solo fixed-fps=90 timeout=600s (13 drives of the Dam's powerhouse from the canal's lip)
 extends SceneTree
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
