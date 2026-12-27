@@ -605,7 +605,7 @@ func _read_pull(delta: float) -> Dictionary:
 	var room := cam.get_viewport().get_visible_rect().grow(-(PULL_LEAVES if _pull_seen else PULL_ENTERS))
 	_pull_seen = _pull_at.is_finite() and not cam.is_position_behind(_pull_at) and room.has_point(cam.unproject_position(_pull_at))
 	# Before the hook is in, the key stands there only while a press would take that place, or while it is dark and looked at.
-	_pull_near = _pull["there"] and (is_same(game.player.kit.aim.get("body"), warden) or (_pull["dark"] and _looked_at(warden)))
+	_pull_near = _pull["there"] and (is_same(game.player.hook_marks(), warden) or (_pull["dark"] and _looked_at(warden)))
 	var over: float = _pull["turn"].dot(cam.global_basis.x)
 	if _pull["turn"] == Vector3.ZERO:
 		_pull_turn = 0.0
@@ -993,8 +993,6 @@ var _escape := ""
 var _escaped := {}
 var _escape_rest := 0.0
 var _phys_accum := 0.0
-var _looked_last := false
-var _looked_picture := -1
 
 
 func _physics_process(delta: float) -> void:
@@ -1028,17 +1026,7 @@ func _physics_process(delta: float) -> void:
 		delta = _phys_accum
 		_phys_accum = 0.0
 	else:
-		# With a key on the screen every second step, and once for each picture when several steps lie between two.
-		_phys_accum += delta
-		var picture := Engine.get_process_frames()
-		if _looked_last or picture == _looked_picture:
-			_looked_last = false
-			# A new key may wait a step. One that no longer works goes at once.
-			shown = shown.filter(func(prompt: Dictionary) -> bool: return not prompt["verb"] in PROMPT_VERBS or game.player.verb_ready(prompt["verb"]))
-			return
-		_looked_picture = picture
-		_looked_last = true
-		delta = _phys_accum
+		delta += _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)

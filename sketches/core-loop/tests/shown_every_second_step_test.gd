@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-still -> [picture 0: the paint has the ball's last place], [picture 1: the paint has the ball's last place], [picture 2: the paint has the ball's last place], [picture 3: the paint has the ball's last place], [picture 4: the paint has the ball's last place], [picture 5: the paint has the ball's last place]: (1) nobody tells the paint
 # PLANT --plant-slow -> [a sign comes round as fast]: (2) two steps count as one
 # PLANT --plant-tired -> [60 Hz: the hint is up after two steps], [90 Hz: the hint is up after two steps], [120 Hz: the hint is up after two steps]: (3) the hints rest for three steps
+# PLANT --plant-blink -> [90 Hz: the ultimate's key stays without a gap]: (4) the key goes on every second step
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -110,8 +111,27 @@ func _hints() -> void:
 			seen += 1
 			late += int(not soon)
 		_t.check("%d Hz: the hint is up after two steps" % hz, seen >= 3 and late == 0, "%d of %d late" % [late, seen])
+	await _stays()
 	Engine.physics_ticks_per_second = before
 	_game.free()
+
+
+func _stays() -> void:
+	var glyphs = _game.hud.key_glyphs
+	_game.combat.ultimate.meter.refund(100.0)
+	for hz: int in [90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for i in hz * 3:
+			if "ultimate" in glyphs.shown_verbs():
+				break
+			await physics_frame
+		var there := ""
+		for i in 40:
+			await physics_frame
+			if T.plant_active("--plant-blink") and i % 2 == 1:
+				glyphs.hold("ultimate")
+			there += str(int("ultimate" in glyphs.shown_verbs()))
+		_t.check("%d Hz: the ultimate's key stays without a gap" % hz, there == "1".repeat(40), there)
 
 
 # The third step is there because a wait ends before its own step runs.
