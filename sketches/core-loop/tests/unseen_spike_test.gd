@@ -9,10 +9,11 @@ extends SceneTree
 # and on the way out.
 # PLANT --plant-stays -> [it goes behind the ball with the machine]
 # PLANT --plant-kept -> [it is gone when its machine dies and is kept]
-# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out], [the strike it rolls through comes from the caller's side: no spike], [the way out of that strike leads to the caller: no spike], [from every side: no spike with the strike or the way out]
+# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back], [no spike on the way out], [the strike it rolls through comes from the caller's side: no spike], [the way out of that strike leads to the caller: no spike], [from every side: no spike with the strike or the way out], [a blow from the caller's side: only its badge]
 
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const HurtMark := preload("res://src/ui/hurt_mark.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const T := preload("res://tests/support/t.gd")
 const BALL := Vector3(0.0, 1.0, 0.0)
@@ -21,6 +22,7 @@ const PITCH := -0.30
 
 class Events:
 	signal world_fact(kind: String, at: Vector3)
+	signal player_blow(blow: Dictionary)
 
 
 class Flow:
@@ -47,6 +49,18 @@ class BossPart extends Node3D:
 	var kind := "brindle_hull"
 
 
+class Run:
+	var stage := 1
+
+	func took_last_health() -> bool:
+		return false
+
+
+class Build:
+	func shell_reach() -> float:
+		return 1.0
+
+
 class Fight:
 	var out := Vector3.ZERO
 
@@ -56,6 +70,8 @@ class Fight:
 
 class Stand:
 	var combat := Fight.new()
+	var run := Run.new()
+	var build := Build.new()
 	var events := Events.new()
 	var flow := Flow.new()
 	var camera := View.new()
@@ -157,6 +173,7 @@ func _beside_a_hit() -> void:
 	await _drawn()
 	t.eq("of two that stand together the nearer one gives the badge", ring.wedges[-1].foe, "lobber")
 	await _beside_the_rolling_mark(caller, spikes)
+	await _beside_the_last_hit(caller, spikes)
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	for machine: Machine in [striker, caller, farther]:
 		machine.free()
@@ -170,7 +187,7 @@ func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 	var over := []
 	var alone := 0
 	root.add_child(mark)
-	ring.beside = mark
+	ring.beside = [mark]
 	mark.show_run(0.3)
 	for row: Array in [["the strike it rolls through comes from the caller's side: no spike", caller.global_position, Vector3.FORWARD, 0],
 			["the way out of that strike leads to the caller: no spike", Vector3(0.0, 1.0, -8.0), Vector3.RIGHT, 0],
@@ -194,14 +211,37 @@ func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 		alone += int(spikes.call() > 0)
 		mark.visible = true
 		for row: Array in [["strike", BALL + there * 0.4, -there.normalized()], ["way out", BALL - there * 0.4, there.normalized()]]:
-			mark.aim(game.camera.cam, BALL, {"source": row[1], "dir": row[2]})
-			await _drawn()
-			if spikes.call() > 0:
+			# A little beside it counts too.
+			var shows := false
+			for off: float in [-20.0, 0.0, 20.0]:
+				var turn := deg_to_rad(off)
+				mark.aim(game.camera.cam, BALL, {"source": BALL + (row[1] - BALL).rotated(Vector3.UP, turn), "dir": row[2].rotated(Vector3.UP, turn)})
+				await process_frame
+				await process_frame
+				shows = shows or spikes.call() > 0
+			if shows:
 				over.append("%s at %d degrees" % [row[0], bearing])
 	t.eq("from every side: no spike with the strike or the way out", over, [])
 	t.eq("from every side: without them there is one", alone, 36)
-	ring.beside = null
+	ring.beside = []
 	mark.free()
+
+
+# What just hit from the caller's side has its badge there, and the spike comes back when that is gone.
+func _beside_the_last_hit(caller: Machine, spikes: Callable) -> void:
+	var hurt := HurtMark.new()
+	root.add_child(hurt)
+	hurt.setup(game)
+	ring.beside = [hurt]
+	caller.global_position = Vector3(0.0, 1.0, 20.0)
+	for row: Array in [["a blow from the caller's side: only its badge", Vector3(1.0, 1.0, 9.0), 0], ["a blow from another side: both show", Vector3(9.0, 1.0, 0.0), 1]]:
+		hurt.clear()
+		game.events.player_blow.emit({"source": "chaser", "hull": 10.0, "side": row[1]})
+		game.events.world_fact.emit(StopRing.CALL_FACT, caller.global_position)
+		await _drawn()
+		t.eq(row[0], [hurt.shown(), mini(spikes.call(), 1)], [true, row[2]])
+	ring.beside = []
+	hurt.free()
 
 
 func _machine(at: Vector3) -> Machine:

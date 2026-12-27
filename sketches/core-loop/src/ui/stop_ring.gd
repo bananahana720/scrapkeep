@@ -5,7 +5,7 @@ extends Control
 # A machine the player has not seen that calls out (enemy.gd) has a long spike instead, that points away from the ball at
 # the machine and goes with it, and carries that machine's badge at its end, the one it has when it hits. While a hit already
 # closes in from that side, its own or another's, the wedge of that hit alone speaks for the side. No spike stands on the way out.
-# Both hold for the marks of a strike the ball rolls through as well (danger_mark.gd).
+# Both hold for the marks of a strike the ball rolls through as well (danger_mark.gd). What just hit from there (hurt_mark.gd) comes first too.
 # Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -52,8 +52,8 @@ var game
 var wedges: Array = []
 # The screen direction of the arrowheads, ZERO while there are none.
 var way := Vector2.ZERO
-# The other mark round the ball.
-var beside: DangerMark
+# The other marks round the ball, each with sides().
+var beside: Array = []
 # A machine that called out: itself, where it was last, and how long its spike still shows.
 var _calls: Array[Dictionary] = []
 var _linger := 0.0
@@ -121,12 +121,7 @@ func _process(delta: float) -> void:
 		elif one.id != 0:
 			one.left = 0.0
 	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
-	var taken: Array = wedges.map(func(hit: Dictionary) -> Dictionary: return {"drawn": _drawn_dir(hit.dir), "ground": hit.dir})
-	if way != Vector2.ZERO:
-		taken.append({"drawn": _drawn_dir(way), "ground": way})
-	if beside != null:
-		for side in beside.sides():
-			taken.append({"drawn": side.drawn, "ground": _screen_dir(side.at)})
+	var taken := _taken_sides() if not _calls.is_empty() else []
 	for one in _calls:
 		var dir := _screen_dir(one.at)
 		var limit := same_side.y if one.covered else same_side.x
@@ -137,6 +132,17 @@ func _process(delta: float) -> void:
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
 	if was or not wedges.is_empty() or shown():
 		queue_redraw()
+
+
+# Every side round the ball where another mark stands.
+func _taken_sides() -> Array:
+	var taken: Array = wedges.map(func(hit: Dictionary) -> Dictionary: return {"drawn": _drawn_dir(hit.dir), "ground": hit.dir})
+	if way != Vector2.ZERO:
+		taken.append({"drawn": _drawn_dir(way), "ground": way})
+	for mark in beside:
+		for side in mark.sides():
+			taken.append({"drawn": side.drawn, "ground": _screen_dir(side.at) if side.has("at") else side.drawn})
+	return taken
 
 
 func _screen_dir(point: Vector3) -> Vector2:

@@ -187,6 +187,17 @@ func _turn_to(centre: Vector2, arm: Vector2, room: Rect2, side: float) -> float:
 	return 0.0
 
 
+# Where its picture stands round the ball: the direction on the screen, and where in the world the blow came from if it has a side.
+func sides() -> Array[Dictionary]:
+	var at := shape() if is_visible_in_tree() else {}
+	if at.is_empty():
+		return []
+	var side := {"drawn": at.seat}
+	if from.is_finite():
+		side["at"] = from
+	return [side]
+
+
 func rect() -> Rect2:
 	var at := shape()
 	if at.is_empty():
