@@ -48,12 +48,13 @@ function run() {
   rows.push({ k: "cogs", t: 40.1, stage: 1, amount: 24, of: "pickup" });
   rows.push({ k: "end", t: 60, stage: 1, outcome: "stages_done" });
   const [first, ...rest] = rows;
-  return [first, ...rest.sort((a, b) => a.t - b.t)].map((r) => JSON.stringify(r)).join("\n");
+  return [first, ...rest.sort((a, b) => a.t - b.t)].map((r) => `${JSON.stringify(r)}\n`).join("");
 }
 
 test("a run is cut at the Warden, and a kill counts in its own phase", () => {
   const park = readRun(run()).stages[1];
   assert.equal(park.met, 30.5);
+  assert.equal(readRun(`${run()}{"k":"ti`).stages[1].met, 30.5);
   assert.deepEqual(
     park.kills.map((k) => k.phase),
     ["seek", "fight"],

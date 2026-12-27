@@ -13,7 +13,6 @@ const LOOK_TICKS := 9
 var _pace: FileAccess
 var _tick := 0
 var _machines := {}
-var _asked := {}
 var _tally := {"kills": 0, "hits": 0, "damage": 0.0, "arrived": 0}
 var _seen_cogs := 0
 var _why := {}
@@ -44,6 +43,8 @@ func _physics_process(delta: float) -> bool:
 func _before_game_free() -> void:
 	super()
 	if _pace != null:
+		for id in _machines:
+			_note("stands", _machines[id])
 		_put({"k": "end", "outcome": _driver.outcome})
 		_pace.close()
 		_pace = null
@@ -98,11 +99,16 @@ func _meet(enemy: Node3D, kind: String) -> void:
 		"hp": float(enemy.get("max_hp")) if enemy.get("max_hp") != null else 0.0,
 		"plating": float(enemy.get("plating")) if enemy.get("plating") != null else 0.0,
 		"pack": -1, "elite": false, "pay": int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0, "heft": snappedf(_game.run.heft(), 0.01)}
+	_machines[enemy.get_instance_id()].at = _place(enemy)
 	if enemy.has_signal("died"):
 		var id := enemy.get_instance_id()
 		enemy.died.connect(func(_at: Vector3, _scrap: int) -> void:
 			if _machines.has(id):
 				_machines[id].dying = true)
+
+
+static func _place(node: Node3D) -> Array:
+	return [roundi(node.global_position.x), roundi(node.global_position.y), roundi(node.global_position.z)]
 
 
 func _earned() -> void:
@@ -135,9 +141,13 @@ func _look() -> void:
 			row.pay = int(row.node.get("scrap_value")) if row.node.get("scrap_value") != null else 0
 			row.hp = maxf(row.hp, float(row.node.get("max_hp")) if row.node.get("max_hp") != null else 0.0)
 			continue
-		_put({"k": "kill" if row.dying else "left", "state": _game.flow.state_name(), "kind": row.kind, "spawned_t": row.met, "near_t": row.near, "first_hit_t": row.hit,
-			"hp": row.hp, "plating": row.plating, "pack": row.pack, "worth": roundi(row.pay * float(_game.flow.stage_def().get("kill_scrap", 1.0))), "elite": row.elite, "heft": row.heft})
+		_note("kill" if row.dying else "left", row)
 		_machines.erase(id)
+
+
+func _note(kind: String, row: Dictionary) -> void:
+	_put({"k": kind, "state": _game.flow.state_name(), "kind": row.kind, "spawned_t": row.met, "near_t": row.near, "first_hit_t": row.hit,
+		"hp": row.hp, "plating": row.plating, "pack": row.pack, "spawned_at": row.at, "worth": roundi(row.pay * float(_game.flow.stage_def().get("kill_scrap", 1.0))), "elite": row.elite, "heft": row.heft})
 
 
 func _second() -> void:
