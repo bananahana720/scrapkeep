@@ -51,6 +51,17 @@ const THROWN_MS2 := 60.0
 # still behind the gate and the stick presses on (PRESSES) or it rolls on (ROLLS_MS). Steering or rolling back ends it.
 const ONWARD := 0.5
 const PRESSES := 0.3
+# An open gate gives its part only to a ball whose player means it: one that presses the way it goes, or did so within
+# MEANT_S, or one with the hand off that has headed for this gate for AIMED_S. One that brakes in the arch, that steers out
+# of it sideways, or that something threw there a moment ago rolls through at its own speed, and the part stays.
+# After that the same press doesn't count on the way back either: only a new one does (SAME_WAY).
+const MEANT_S := 1.0
+const AIMED_S := 0.25
+const SAME_WAY := 0.5
+# A hard turn into the arch presses a little back as well. It counts as braking only this close to straight against the
+# ball's own way, and as steering out only where it leads away from the middle by more than OUT_M.
+const STRAIGHT_BACK := 0.87
+const OUT_M := 1.0
 const ROLLS_MS := 0.5
 # A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
 # a ball already in its mouth (in_mouth) at that moment passes freely, until it rolls out or stands slow there.
@@ -164,6 +175,14 @@ var _passed_up_s := -1.0
 var _last_at := Vector3.INF
 var _drifts := false
 var _covered := false
+# The gate the ball heads for, whether it is near or not, and for how long now. When the stick last pressed the way the ball goes.
+var _heads_for := -1
+var _heads_s := 0.0
+var _meant_ago := INF
+# The gate that kept its part last (-1: none), how the stick lay then, and whether it was let go or turned since.
+var _kept := -1
+var _kept_stick := Vector3.ZERO
+var _new_press := false
 var _rolled_ms := 0.0
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
@@ -248,6 +267,7 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
 	if dt > 0.0 and _last_at.is_finite() and not leaps:
 		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
+		_read_hand(ball, (ball - from) / dt, dt)
 	for i in offers.size():
 		var mouth := in_mouth(ball - offers[i]["at"], offers[i]["facing"])
 		if dt > 0.0:
@@ -266,8 +286,10 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 			# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
 			if gate_at(from.lerp(ball, was / (was - along))) == i:
 				if _armed[i] and not _covered:
-					_choose(i)
-					return
+					if _means(i, ball - from, from.lerp(ball, was / (was - along))):
+						_choose(i)
+						return
+					_keep(i, onward)
 				# Whoever rolled through an open gate with the hand off has no claim on it: the next press may mean another.
 				if onward and not _armed[i] and _remembers(i, ball - from):
 					_passed = i
@@ -332,6 +354,63 @@ func _read_drift(rolls: float, dt: float) -> void:
 	_rolled_ms = rolls
 
 
+func _stick() -> Vector3:
+	return (steers.call() as Vector3) * Vector3(1.0, 0.0, 1.0) if steers.is_valid() else Vector3.ZERO
+
+
+func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
+	var stick := _stick()
+	var way := (velocity * Vector3(1.0, 0.0, 1.0)).normalized()
+	_meant_ago = 0.0 if stick.dot(way) > PRESSES else _meant_ago + dt
+	if stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < SAME_WAY:
+		_new_press = true
+	var facing: Vector3 = offers[0]["facing"]
+	var along: float = (ball - offers[0]["at"]).dot(facing)
+	var closes := -signf(along) * velocity.dot(facing)
+	var heads := gate_at(ball + velocity * absf(along) / closes) if closes > 0.0 else _heads_for
+	_heads_s = _heads_s + dt if heads == _heads_for else 0.0
+	_heads_for = heads
+
+
+# Whether the player of a ball that goes `way` through gate `i` at `cut` means that gate.
+func _means(i: int, way: Vector3, cut: Vector3) -> bool:
+	if not steers.is_valid():
+		return true
+	if _turns_down(i, way, cut):
+		return false
+	var presses := _stick().dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) > PRESSES
+	if _kept == i:
+		return presses
+	return presses or _meant_ago <= MEANT_S or _leads_out(i, cut) < -PRESSES or (_heads_for == i and _heads_s >= AIMED_S)
+
+
+# Braking, steering out of the arch sideways, or still the press with which the gate was turned down.
+func _turns_down(i: int, way: Vector3, cut: Vector3) -> bool:
+	if not steers.is_valid():
+		return false
+	var stick := _stick()
+	var through: Vector3 = offers[i]["facing"] * signf(way.dot(offers[i]["facing"]))
+	var onward := stick.dot(through)
+	if _kept == i and not _new_press:
+		return true
+	var brakes := stick.dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) < -STRAIGHT_BACK
+	return brakes or onward <= PRESSES and _leads_out(i, cut) > PRESSES
+
+
+# How hard the stick presses away from the middle of gate `i` for a ball at `cut`, below 0 towards it. Near the middle it is neither.
+func _leads_out(i: int, cut: Vector3) -> float:
+	var across: Vector3 = offers[i]["facing"].cross(Vector3.UP).normalized()
+	var off: float = (cut - offers[i]["at"]).dot(across)
+	return _stick().dot(across) * signf(off) if absf(off) > OUT_M else 0.0
+
+
+# The part stays. Once the ball is back in front of the gate it starts afresh.
+func _keep(i: int, onward: bool) -> void:
+	_kept = i if onward else -1
+	_kept_stick = _stick()
+	_new_press = false
+
+
 # Whether shut gate `i` remembers a ball that goes to it `way`.
 func _remembers(i: int, way: Vector3) -> bool:
 	var level := way * Vector3(1.0, 0.0, 1.0)
@@ -350,7 +429,7 @@ func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
 		return -1
 	var cut := ball + velocity * absf(along) / closes
 	var i := gate_at(cut)
-	if i < 0:
+	if i < 0 or _turns_down(i, velocity, cut):
 		return -1
 	if along > 0.0:
 		return i if _armed[i] and _takes_back(i) else -1
@@ -401,6 +480,11 @@ func _forget() -> void:
 	_drifts = false
 	_covered = false
 	_rolled_ms = 0.0
+	_heads_for = -1
+	_heads_s = 0.0
+	_meant_ago = INF
+	_kept = -1
+	_new_press = false
 
 
 func _give_late(ball: Vector3, dt: float) -> void:
