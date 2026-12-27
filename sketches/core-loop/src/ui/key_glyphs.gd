@@ -35,9 +35,8 @@ const ULTIMATE_EXITS := {
 	"flight": {"verb": "bail", "word": "END NOW"},
 }
 const LETGO := "letgo"
-# The second lunch: once a run, when health first runs low. The track under its key says hold.
+# The second lunch: once a run, when health first runs low. One press eats it while this is shown.
 const LUNCH := "lunch"
-const LUNCH_SHOWN := 10.0
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
@@ -140,8 +139,6 @@ var _covered := {}
 var _lessons := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
-var _lunch_left := 0.0
-var _held := 0.0
 var _prey: Node3D
 var _hump := Vector3.INF
 var _face := Vector3.INF
@@ -179,9 +176,6 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.dismounted.connect(func(velocity: Vector3):
 		if velocity.length() > 0.1:
 			record_use("jump"))
-	if game.events.has_signal("lunch_wanted"):
-		game.events.connect("lunch_wanted", func(): _lunch_left = LUNCH_SHOWN)
-		game.events.connect("lunch_eaten", func(): _lunch_left = 0.0)
 	if game.events.has_signal("ultimate_started"):
 		game.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 			record_use("ultimate"))
@@ -210,7 +204,6 @@ func new_run() -> void:
 	_release_cued = false
 	_letgo_latch = 0
 	_boost_rest = 0.0
-	_lunch_left = 0.0
 	_prey = null
 	_forget_pull(null)
 	shown = []
@@ -479,13 +472,12 @@ func step(delta: float, view: Dictionary) -> void:
 	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
-	# The lunch key waits while the shell is hot, and has its whole time after that.
-	if _lunch_left > 0.0 and view.get("lunch", false) and not view.get("too_hot", false):
-		_lunch_left -= delta
+	var lunch_asks: bool = view.get("lunch", false)
+	if lunch_asks:
 		_points[LUNCH] = _points["boost"]
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
 	var pull: Dictionary = view.get("pull", {})
-	if not pull.is_empty() and urgent == "" and (pull["on"] or _lunch_left <= 0.0):
+	if not pull.is_empty() and urgent == "" and (pull["on"] or not lunch_asks):
 		_points[PULL] = pull["at"]
 		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
@@ -494,8 +486,8 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
-	# A Warden that hangs on a held pull goes first: that chance is short.
-	if view.get("too_hot", false) and urgent == "" and pull.is_empty():
+	# Only a pull that is under way goes first: a Warden that merely offers one costs nothing, the shell does.
+	if view.get("too_hot", false) and urgent == "" and not pull.get("on", false):
 		_points[VENT] = _points["boost"]
 		candidates = [{"verb": VENT, "state": "", "word": VENT_WORD}]
 	if candidates.size() > 1:
@@ -1030,7 +1022,7 @@ func _physics_process(delta: float) -> void:
 			return
 		delta = _phys_accum
 		_phys_accum = 0.0
-	elif shown.is_empty() and _pull.is_empty() and _held <= 0.0:
+	elif shown.is_empty() and _pull.is_empty():
 		# With no key on the screen it is enough to look every QUIET_LOOK_S.
 		_phys_accum += delta
 		if _phys_accum < QUIET_LOOK_S:
@@ -1054,9 +1046,8 @@ func _physics_process(delta: float) -> void:
 		view["face"] = game.player.mount_spot()
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
-		view["lunch"] = lunch.lunch_ready()
-		_held = lunch.progress()
-	view["too_hot"] = game.player.redline.fuse_left() > 0.0 and not game.player.kit.hooked and not game.player.kit.mounted
+		view["lunch"] = lunch.asks()
+	view["too_hot"] = game.player.wants_vent()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -1147,11 +1138,11 @@ func _drawn_face() -> Dictionary:
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb in [LUNCH, PULL] or (verb == "winch" and _line == "world")
+	return verb == PULL or (verb == "winch" and _line == "world")
 
 
-func _held_share(verb: String) -> float:
-	return _held if verb == LUNCH else minf(_winch_s / WINCH_HELD_S, 1.0)
+func _held_share() -> float:
+	return minf(_winch_s / WINCH_HELD_S, 1.0)
 
 
 func _draw_key(canvas: Node2D, at: Vector2, glyph: String) -> Rect2:
@@ -1183,7 +1174,7 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
 	if placed.get("hold", false):
-		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share(placed.verb))
+		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share())
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
 

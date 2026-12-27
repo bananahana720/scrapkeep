@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Bindings := preload("res://src/core/bindings.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
@@ -48,9 +49,6 @@ func run(t) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var game := StubGame.new()
 	game.events = GameEvents.new()
-	for signal_name in ["lunch_wanted", "lunch_eaten"]:
-		if not game.events.has_signal(signal_name):
-			game.events.add_user_signal(signal_name)
 	var profile := UiProfile.new(dir)
 	var glyphs := KeyGlyphs.new()
 	glyphs.setup(game, profile)
@@ -64,8 +62,11 @@ func run(t) -> void:
 	_returns_count_ready_ticks(t, glyphs, profile)
 	_icons_and_ball_verbs(t, glyphs)
 	_let_go(t, glyphs, profile, game)
-	_second_lunch(t, glyphs, profile, game)
+	_second_lunch(t, glyphs, profile)
 	_too_hot(t, glyphs, profile)
+
+	for verb in KeyGlyphs.PICTURES:
+		t.check("the picture beside the %s key is a drawn shape, not the dot of an unknown name" % verb, (FoeShapes.PICTURES if verb == KeyGlyphs.VENT else Icons.SHAPES).has(KeyGlyphs.PICTURES[verb]))
 
 	glyphs.free()
 	game.events.free()
@@ -250,6 +251,9 @@ static func _too_hot(t, glyphs, profile) -> void:
 	hot["pull"] = {"on": true, "at": Vector3.ZERO, "word": KeyGlyphs.PULL_WORD}
 	glyphs.step(DT, hot)
 	t.eq("a held pull goes first", glyphs.shown_prompts(), [KeyGlyphs.PULL])
+	hot["pull"]["on"] = false
+	glyphs.step(DT, hot)
+	t.eq("a pull that is only offered does not hide it", glyphs.shown_prompts(), [KeyGlyphs.VENT])
 	hot["pull"] = {}
 	hot["too_hot"] = false
 	glyphs.step(DT, hot)
@@ -257,27 +261,18 @@ static func _too_hot(t, glyphs, profile) -> void:
 
 
 # Low health is the one moment its key goes before every other, and it goes when the tin is empty.
-static func _second_lunch(t, glyphs, profile, game) -> void:
+static func _second_lunch(t, glyphs, profile) -> void:
 	_fresh(glyphs, profile)
 	var hungry := _view(["harpoon"])
-	hungry["lunch"] = true
+	hungry["lunch"] = false
 	glyphs.step(DT, hungry)
-	t.eq("a full tin alone asks for nothing", glyphs.shown_prompts(), ["harpoon"])
-	game.events.emit_signal("lunch_wanted")
+	t.eq("a tin that does not ask shows no key", glyphs.shown_prompts(), ["harpoon"])
+	hungry["lunch"] = true
 	glyphs.step(DT, hungry)
 	t.eq("low health brings the lunch key before the hook, without a word", [glyphs.shown_prompts(), Array(glyphs.drawn_words()).has("LUNCH")], [[KeyGlyphs.LUNCH], false])
 	hungry["lunch"] = false
 	glyphs.step(DT, hungry)
-	t.eq("not while holding the key would do nothing", glyphs.shown_prompts(), ["harpoon"])
-	hungry["lunch"] = true
-	game.events.emit_signal("lunch_eaten")
-	glyphs.step(DT, hungry)
-	t.eq("eaten, it goes", glyphs.shown_prompts(), ["harpoon"])
-	game.events.emit_signal("lunch_wanted")
-	glyphs.step(DT, hungry)
-	glyphs.step(KeyGlyphs.LUNCH_SHOWN, hungry)
-	glyphs.step(DT, hungry)
-	t.eq("left alone, it goes by itself", glyphs.shown_prompts(), ["harpoon"])
+	t.eq("the tin asks no longer, it goes", glyphs.shown_prompts(), ["harpoon"])
 
 
 static func _haul_waits(t, glyphs) -> void:
