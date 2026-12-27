@@ -77,7 +77,7 @@ export const SOURCES = [
     path: "src/core/objectives.gd",
     read: "rows",
     fields: ["words"],
-    consts: ["ACTIVITY_WORDS", "DONE_WORDS", "LOST_WORDS"],
+    consts: ["ACTIVITY_WORDS", "OTHER_WORDS", "DONE_WORDS", "LOST_WORDS"],
   },
   {
     path: "src/core/death_tips.gd",

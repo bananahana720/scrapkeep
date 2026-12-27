@@ -517,6 +517,11 @@ func register(device: Node3D) -> void:
 		devices.append(device)
 
 
+# Whether the player has opened a box of this kind here. The lamp leads to none of these, but they look like those it does.
+func any_open(kind: String) -> bool:
+	return devices.any(func(d) -> bool: return is_instance_valid(d) and d.has_method("box_stands_open") and String(d.spec.get("device", "")) == kind and d.box_stands_open())
+
+
 func unregister(device: Node3D) -> void:
 	devices.erase(device)
 

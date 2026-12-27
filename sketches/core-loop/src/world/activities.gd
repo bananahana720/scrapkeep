@@ -1376,6 +1376,11 @@ func _hurt(enemy: Variant) -> bool:
 	return is_instance_valid(enemy) and (enemy.is_dead() or enemy.hp < enemy.max_hp)
 
 
+# Whether a place of this kind has been done in this park. What hides behind a front of its own is no such place to the eye.
+func any_done(id: String) -> bool:
+	return sites.any(func(s) -> bool: return is_instance_valid(s) and s.id == id and s.done and not (s.has_meta("find") or s.has_meta("room") or s.has_meta("door")))
+
+
 # Sites that are won and whose prize still lies there.
 func unclaimed() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and s.done and not s.pickup_taken and is_instance_valid(s.pickup) and not s.has_meta("find"))

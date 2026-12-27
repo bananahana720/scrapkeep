@@ -1015,6 +1015,11 @@ func home_ride() -> HomeRide:
 	return null
 
 
+# Whether the player sees a place of this kind already open in this park, whoever built it.
+func stands_open(kind: String) -> bool:
+	return activities.any_done(kind) or interact.any_open(kind)
+
+
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
 func reach_event_step(id: String, step: int) -> bool:
 	return events.trigger_event(id) if step == 1 else events.hold_back(id)
