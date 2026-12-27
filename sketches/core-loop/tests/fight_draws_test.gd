@@ -35,6 +35,7 @@ const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
 const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
+const RivalScrap := preload("res://src/combat/rival_scrap.gd")
 
 const STAGE := 2
 const WAIT_FRAMES := 3600
@@ -96,6 +97,7 @@ func _run() -> void:
 	_shell()
 	_load()
 	_wreck()
+	await _torn()
 	_signs()
 	_scrap()
 	await _dressing()
@@ -218,6 +220,19 @@ func _wreck() -> void:
 	var sign_on_it := brute.find_child("FractureChevron", true, false) as MeshInstance3D
 	EnemyModelKit.wear(sign_on_it)
 	_covered("the sign on a wrecked plate", sign_on_it)
+
+
+# A rogue crane loses a piece at a good ram.
+func _torn() -> void:
+	var at: Vector3 = game.player.ball_position()
+	var crane = game.combat.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(at.x - 40.0, at.z, 2.0))
+	await physics_frame
+	crane.tear_off(Vector3(4.0, 6.0, 0.0))
+	var pieces := root.find_children("*", "MeshInstance3D", true, false).filter(func(view: Node) -> bool: return view is RivalScrap)
+	if t.check("a rammed crane loses a piece", not pieces.is_empty()):
+		for piece in pieces:
+			_covered("a piece torn off a crane", piece)
+	crane.free()
 
 
 func _signs() -> void:

@@ -10,6 +10,7 @@ signal beaten_off(at: Vector3, scrap: int)
 
 const Ground := preload("res://src/combat/rival_ground.gd")
 const Scrap := preload("res://src/combat/rival_scrap.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 
 const LEAVE_AT := 0.5
 const SLIDE_TOP_MPS := 25.0
@@ -213,6 +214,15 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 
 func _rammed_well() -> void:
 	pass
+
+
+# A piece in the paint it flies in. On the machine it wears another one.
+static func torn_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = _box_mesh(Vector3.ONE)
+	view.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.6)
+	LoosePaint.wear_view(view, 1.0)
+	return view
 
 
 # A piece that comes off: the one nearest to where the ball hit.
