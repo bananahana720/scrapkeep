@@ -21,7 +21,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-no-first-stop -> [park_sinkhole: nothing stands between the start and the first lamp]
 # PLANT --plant-no-road-stop -> [park_pit 11: every place the lamp shows is near]
 # PLANT --plant-no-road-stop -> [park_pit 11: no rock stands before the first place the lamp shows]
-# PLANT --plant-looks-back -> [park_crown 11: every place the lamp shows lies before the ball]
+# PLANT --plant-looks-back -> [park_sinkhole 11: every place the lamp shows lies before the ball]
 # PLANT --plant-holds-on -> [park_dam 11: what the ball has passed is let go of]
 
 const STEP_M := 1.0
