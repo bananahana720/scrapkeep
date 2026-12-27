@@ -5,6 +5,16 @@ const PICTURES := preload("res://assets/ui/kit_pictures.svg")
 # The craft turns of the pilots one can play have a sheet of their own. Its frames count on from the shared one.
 const TURN_PICTURES := preload("res://assets/ui/kit_turns.svg")
 const TURN_MARKS := preload("res://assets/ui/kit_turn_marks.svg")
+# Parts a run can start with that have no frame on the shared sheet: tile, palette and lights. Their emblem is the one
+# they wear everywhere else.
+const START_PICTURES := preload("res://assets/ui/kit_starts.svg")
+const START_GRID := Vector2i(2, 2)
+const STARTS := {
+	"gatling_heart": [0, 7, [Vector2(120, 170), Vector2(212, 128), Vector2(326, 78)]],
+	"faultline_cap": [1, 5, [Vector2(62, 116), Vector2(306, 150), Vector2(392, 176)]],
+	"spare_cell": [2, 0, [Vector2(180, 64), Vector2(262, 214), Vector2(120, 36)]],
+	"second_bell": [3, 6, [Vector2(112, 84), Vector2(274, 76), Vector2(376, 36)]],
+}
 const TURN_GRID := Vector2i(4, 6)
 const SHARED := COLUMNS * ROWS
 enum {
@@ -123,4 +133,11 @@ static func face(frame: int) -> Dictionary:
 	var picture := choice_tile(PICTURES, frame) if turn < 0 else choice_tile(TURN_PICTURES, turn, TURN_GRID)
 	var emblem := mark(frame) if turn < 0 else choice_tile(TURN_MARKS, turn, TURN_GRID)
 	return {"picture": picture, "mark": emblem, "lights": LIGHTS[frame],
+		"ink": palette[0], "shadow": palette[1]}
+
+
+static func start_face(id: String) -> Dictionary:
+	var row: Array = STARTS[id]
+	var palette: Array = PALETTES[row[1]]
+	return {"picture": choice_tile(START_PICTURES, row[0], START_GRID), "mark": for_id(id), "lights": row[2],
 		"ink": palette[0], "shadow": palette[1]}

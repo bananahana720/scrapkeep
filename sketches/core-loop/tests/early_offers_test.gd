@@ -2,7 +2,7 @@
 extends SceneTree
 
 # A part that can't do anything yet is not offered in the first two parks, and comes back in the third.
-# PLANT --plant-too-soon -> [nothing that waits is offered in parks 1 and 2]
+# PLANT --plant-too-soon -> [pylon_engineer: nothing that waits is offered in parks 1 and 2], [runner_gunner: nothing that waits is offered in parks 1 and 2], [remembered_cannon: nothing that waits is offered in parks 1 and 2]
 
 const T := preload("res://tests/support/t.gd")
 const Parts := preload("res://src/build/parts.gd")
