@@ -3,6 +3,7 @@ extends "res://tools/gpu_baseline.gd"
 # Keeps the time of every script in every step and picture, so that a slow one can be named.
 #   -- FOLDER/target.json      as tools/gpu_baseline.gd, and there:
 #   "split": true              needed for the times by script (adds a little to each)
+#   "band": true               a drawn run plays its music like a game with a sound device, also under --audio-driver Dummy
 
 class Tail:
 	extends Node
@@ -107,6 +108,7 @@ var steps_us := 0
 var now_book := {}
 var step_books: Array = []
 var pic_books: Array = []
+var music := {}
 var seen_struck := 0
 var seen_fallen := 0
 var seen_added := 0
@@ -148,7 +150,16 @@ func _setup() -> void:
 	await super()
 
 
+# Which music the run really played, read a second into the fight and every second after.
+func _note_music() -> void:
+	var sound = game.audio()
+	music = {"driver": AudioServer.get_driver_name(), "live": sound.live_output, "band_on_disk": sound.ace_verified(),
+		"band_on_its_players": sound.ace != null and sound.ace.native_mode, "synth_silent": sound.engine.band_muted}
+
+
 func close_step() -> void:
+	if step_books.size() % 90 == 89:
+		_note_music()
 	step_books.append({"us": steps_end - step_begun, "tick": Engine.get_physics_frames(), "by": now_book, "struck": struck - seen_struck,
 		"fallen": fallen - seen_fallen, "added": added - seen_added, "enemies": get_node_count_in_group("enemy"), "pic": frames.size()})
 	seen_struck = struck
@@ -182,6 +193,8 @@ func _physics_process(delta: float) -> bool:
 
 
 func _process(_delta: float) -> bool:
+	if spec.get("band", false) and game != null and game.audio() != null and not game.audio().live_output:
+		game.audio().live_output = true
 	var now := Time.get_ticks_usec()
 	if in_step:
 		engine_us += now - steps_end
@@ -235,5 +248,5 @@ func _finalize() -> void:
 	for i in books.size():
 		parts[["step", "picture"][i]] = books[i]
 	var file := FileAccess.open(output.get_base_dir().path_join("rows.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"rows": frames, "split": parts, "steps": step_books, "pics": pic_books, "workload": {"shots": shots, "peak_bolts": peak_bolts, "fallen": fallen, "struck": struck}}))
+	file.store_string(JSON.stringify({"music": music, "rows": frames, "split": parts, "steps": step_books, "pics": pic_books, "workload": {"shots": shots, "peak_bolts": peak_bolts, "fallen": fallen, "struck": struck}}))
 	file.close()
