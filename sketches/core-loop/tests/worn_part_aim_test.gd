@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,7 +15,6 @@ const AimPose := preload("res://tools/support/aim_pose.gd")
 # (c) a crosshair that trembles between body and part keeps its first choice, from either side. Planted: the
 #     same trembling crosses the middle on every tick, so a plain "nearer wins" would change each time;
 # (d) the mark on screen is one ring, the machine's own, and it stands on the part.
-# smoke: timeout=180s
 
 const EYE := Vector3(0.0, 3.5, 12.0)
 const SHELF := Vector3(-45.0, 15.0, 6.0)

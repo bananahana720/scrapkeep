@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=240s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,7 +15,6 @@ const OddsReadout := preload("res://src/ui/odds_readout.gd")
 # bn), never a part on the shelf, with the odds of the table it was drawn from; the heft lock,
 # the once-per-stage stock (ruling as) and a retry's rewind are as before. A table that lists no
 # relic (alpha, slice, the default) has nothing to run out of: its hook draws as it always did.
-# smoke: timeout=240s
 
 const PILOTS := 6
 const STAGES := [2, 3, 4]

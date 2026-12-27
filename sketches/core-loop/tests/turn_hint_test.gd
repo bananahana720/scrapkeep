@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=420s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,7 +14,6 @@ const Interact := preload("res://src/world/interact.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const T := preload("res://tests/support/t.gd")
 
-# smoke: timeout=420s
 # The key of a craft turn, beside the ball (turn_moves.gd, first_steps.gd, key_glyphs.gd):
 #   - it is the player's own, a pad's when a pad was used last; of two the first, and the second once that is pressed;
 #   - it stands there only while the move would do something, six seconds at most, and never again once it was done;

@@ -238,11 +238,18 @@ func _cases() -> void:
 
 	await _reset()
 	foe = _enemy(target + Vector3.UP)
+	_game.run.mass = 0.0
 	var hp: float = foe.hp
-	_combat._cannon_set_piece_hit(foe, 60.0, HOME, true, false, {})
+	_ult.start(p.duplicate(true))
+	_ult._land(target)
 	var class_one: float = hp - foe.hp
+	await _reset()
+	foe = _enemy(target + Vector3.UP)
+	_game.run.mass = 1800.0
 	hp = foe.hp
-	_combat._cannon_set_piece_hit(foe, 60.0 * 1.6, HOME, true, false, {})
+	_ult.start(p.duplicate(true))
+	_ult._land(target)
+	_game.run.mass = 0.0
 	_t.near("class V damage follows the heft table", (hp - foe.hp) / class_one, 1.6, 0.001)
 	foe.kind = "mind_fixture"
 	_t.near("boss takes half set-piece damage", _combat._cannon_set_piece_hit(foe, 60.0, HOME, true, false, {}), 30.0)

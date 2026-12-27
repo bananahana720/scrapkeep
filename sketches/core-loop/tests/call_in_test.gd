@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -32,7 +33,6 @@ const ADAPTED := "call.highdraft.adapted"
 # PLANT --plant-no-card -> [nobody speaks under the Warden's name card]
 # PLANT --plant-no-hit-hold -> [a call right after a hit waits]
 # PLANT --plant-hit-again -> [and speaks once the second is over]
-# smoke: timeout=180s
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const T := preload("res://tests/support/t.gd")

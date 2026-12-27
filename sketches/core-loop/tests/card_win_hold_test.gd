@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 # After the blow that breaks a Warden or a world's boss the fall is there to be seen (screen_busy.gd WIN_S): for
 # four seconds of game time no pick of an upgrade, no award card and no banner comes up, whether the pick fell due
 # before the blow, with it or after it. A pause, a death or a save inside those seconds loses nothing.
@@ -5,7 +6,6 @@
 # pick is checked twice: nothing may open one for the four seconds, and it comes in the next park, once the player
 # has steered there for a while (core/choice_wait.gd).
 # A live game whose Warden is engaged and broken, with no body that reports falling.
-# smoke: fixed-fps=60
 extends SceneTree
 
 const ContinuedRun := preload("res://tests/support/continued_run.gd")

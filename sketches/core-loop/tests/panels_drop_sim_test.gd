@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=60s
 
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
@@ -21,7 +22,6 @@ const T := preload("res://tests/support/t.gd")
 # fold each bots.ndjson record's panel_kills (as recorded: a yard lock crew's kill carries true
 # as its seventh field, a cleared yard is a yard_clear row) and game_seconds into FIXTURE,
 # then move Panels.DROP_BY_WORLD[1] until RUN_BAND and EXPLORER_BAND hold. All three live here.
-# smoke: solo timeout=60s
 
 const FIXTURE := "res://tests/fixtures/panels_w1_kills.json"
 const SEEDS := 2000
