@@ -131,7 +131,7 @@ func _hands(rate: int) -> void:
 		through += 1
 		if _got != 1:
 			refused.append("no. %d at %+.1f m" % [n, crossed])
-	_t.check("%d Hz: hands that steer to the gate get its part" % rate, through >= HANDS / 4 and refused.is_empty(),
+	_t.check("%d Hz: hands that steer to the gate get its part" % rate, through * 4 >= HANDS and refused.is_empty(),
 		"%d of %d refused: %s" % [refused.size(), through, "; ".join(refused.slice(0, 6))])
 
 
