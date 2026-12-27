@@ -41,10 +41,10 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	game.run.set_max_hp(99999.0)
 	game.run.heal(99999.0)
-	_sides()
 	for rate in [60, 90, 120]:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
+		_sides()
 		await _misses()
 		await _silence()
 	game.free()
@@ -164,11 +164,11 @@ func _sides() -> void:
 		var miss := Miss.new()
 		var count := Count.new()
 		count.time = Count.COUNT + 0.5
-		for i in 90:
-			miss.watch(1.0 / 90.0, Vector3(14.0, 0.0, 15.0), Vector3(20.0, 0.0, 5.0), Vector3.BACK, count, wide, false)
+		for i in hz:
+			miss.watch(1.0 / hz, Vector3(14.0, 0.0, 15.0), Vector3(20.0, 0.0, 5.0), Vector3.BACK, count, wide, false)
 		count.time = 0.0
-		miss.watch(1.0 / 90.0, Vector3(14.0, 0.0, 15.0), Vector3.ZERO, Vector3.ZERO, count, wide, false)
-		t.eq("14 m from the middle with water to %d m" % int(wide), miss.why, "off" if wide < 14.0 else "")
+		miss.watch(1.0 / hz, Vector3(14.0, 0.0, 15.0), Vector3.ZERO, Vector3.ZERO, count, wide, false)
+		t.eq("%d Hz: 14 m from the middle with water to %d m" % [hz, int(wide)], miss.why, "off" if wide < 14.0 else "")
 
 
 func _silence() -> void:
