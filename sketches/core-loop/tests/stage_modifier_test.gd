@@ -36,6 +36,7 @@ const H := 0.05
 const TICKS := 600
 
 var t := T.new("stage_modifier_test")
+var _parks := {}
 
 
 ## The parks, as the job's pick asks for them.
@@ -54,9 +55,20 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _park(stage: int) -> Dictionary:
+	if not _parks.has(stage):
+		var map = Map.new("res://src/world/park/%s.json" % Park.of(stage).map)
+		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
+		var prepared: Dictionary = PocketDraw.prepare_world(graph, map) if graph != null else {}
+		var trade_pool := Trade.candidates(graph, map) if graph != null else PackedInt32Array()
+		_parks[stage] = {"map": map, "graph": graph, "prepared": prepared, "trade_pool": trade_pool}
+	return _parks[stage]
+
+
 func _run() -> void:
 	if "--runtime-only" in OS.get_cmdline_user_args():
 		await _runtime()
+		_parks.clear()
 		quit(t.verdict())
 		return
 	_rows()
@@ -66,6 +78,7 @@ func _run() -> void:
 	_promises()
 	_handling()
 	await _runtime()
+	_parks.clear()
 	quit(t.verdict())
 
 
@@ -75,7 +88,7 @@ func _run() -> void:
 func _promises() -> void:
 	var terrain := Terrain.new()
 	for stage in range(1, Park.COUNT + 1):
-		terrain.maps.append(Map.new("res://src/world/park/%s.json" % Park.of(stage).map))
+		terrain.maps.append(_park(stage).map)
 	var Run = load("res://src/core/run_state.gd")
 	var broken := []
 	var changed := []
@@ -84,12 +97,13 @@ func _promises() -> void:
 	var dropped := 0
 	var by_trade := 0
 	for stage in range(1, Park.COUNT + 1):
-		var map = terrain.map_for(stage)
+		var table := _park(stage)
+		var map = table.map
 		if not Modifier.has_far_rooms(map):
 			continue
-		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
-		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
-		var trade_pool := Trade.candidates(graph, map)
+		var graph = table.graph
+		var prepared: Dictionary = table.prepared
+		var trade_pool: PackedInt32Array = table.trade_pool
 		for s in PROMISE_SEEDS:
 			var run = Run.new()
 			run.stage = stage
@@ -210,12 +224,13 @@ func _draw(prepared: Dictionary, map, stage: int, s: int, trade: Dictionary, mod
 
 
 func _draws(stage: int) -> void:
-	var map = Map.new("res://src/world/park/%s.json" % Park.of(stage).map)
-	var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
+	var table := _park(stage)
+	var map = table.map
+	var graph = table.graph
 	if not t.check(map.park.map + " graph loads", graph != null):
 		return
-	var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
-	var trade_pool := Trade.candidates(graph, map)
+	var prepared: Dictionary = table.prepared
+	var trade_pool: PackedInt32Array = table.trade_pool
 	var authored: int = Modifier.authored(map)
 	var Run = load("res://src/core/run_state.gd")
 	var identical := true
@@ -321,9 +336,9 @@ func _snapshot(tuning) -> Dictionary:
 # The ball stepped 600 ticks beside each row's application (a beacon view scaled and the dam's draw
 # re-run with the row) matches the run with no row, and the movement tuning is unchanged.
 func _handling() -> void:
-	var map = Map.new("res://src/world/park/%s.json" % Park.of(2).map)
-	var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
-	var prepared: Dictionary = PocketDraw.prepare(graph, map) if graph != null else {}
+	var table := _park(2)
+	var map = table.map
+	var prepared: Dictionary = table.prepared
 	var off := _step({}, map, prepared)
 	for row in Modifier.ROWS:
 		var on := _step(row, map, prepared)
@@ -391,10 +406,16 @@ func _runtime() -> void:
 	var drawn_ok := true
 	var world_ok := true
 	var world_cards := 0
+	var memories := {}
+	var caches := {}
 	for s in RUN_SEEDS:
-		game.run.run_seed = s
-		game.run.pocket_draw_cache = {}
-		for stage in range(1, Park.COUNT + 1):
+		memories[s] = game.run.trade_memory if s == RUN_SEEDS[0] else Trade.memory()
+		caches[s] = {}
+	for stage in range(1, Park.COUNT + 1):
+		for s in RUN_SEEDS:
+			game.run.run_seed = s
+			game.run.trade_memory = memories[s]
+			game.run.pocket_draw_cache = caches[s]
 			var expected := _expected(game, s, stage)
 			hud.launch_card.visible = false
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
@@ -423,6 +444,9 @@ func _runtime() -> void:
 				hud.launch_card.visible = false
 				hud._on_launched(Vector3.ZERO)
 				quiet_ok = quiet_ok and not hud.launch_card.visible
+			memories[s] = game.run.trade_memory
+			caches[s] = game.run.pocket_draw_cache
+	game.run.trade_memory = memories[RUN_SEEDS[0]]
 	t.eq("every stage's note says the applied modifier", shown_ok, entries)
 	t.check("the runtime saw modifiers applied", applied > 0, "%d of %d entries" % [applied, entries])
 	t.check("no card comes up by itself on the way into a park or at its start (first_words_test has when)", quiet_ok)
@@ -482,9 +506,10 @@ func _trade_alone(game) -> void:
 		var map = game.ctx.terrain.map_for(stage)
 		if not Modifier.has_far_rooms(map) or found > 0:
 			continue
-		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
-		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
-		var pool := Trade.candidates(graph, map)
+		var table := _park(stage)
+		var graph = table.graph
+		var prepared: Dictionary = table.prepared
+		var pool: PackedInt32Array = table.trade_pool
 		for s in range(100, 100 + ALONE_SEEDS):
 			var row := _expected(game, s, stage)
 			if found > 0 or not row.has("sight_scale"):
