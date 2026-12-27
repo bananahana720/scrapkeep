@@ -152,7 +152,7 @@ func _comes_back(few: bool) -> void:
 		was_afar = elite.is_afar()
 	_t.check("%s: one that walks in takes every step again at its distance" % name, absf(back_at - HordeSoA.AFAR_BACK_M) < 0.5, "%.2f m" % back_at)
 	_t.check("%s: neither change-over jerks its drawing" % name, jerk > 0.01 and jerk < ROCKS_AT_MOST, "%.2f degrees" % jerk)
-	_place(elite, home + Vector3.FORWARD * 90.0)
+	_place(elite, home + Vector3.FORWARD * (HordeSoA.AFAR_M + 20.0))
 	for tick in 90:
 		_game.player.reset_to(home, Vector3.ZERO)
 		await physics_frame
