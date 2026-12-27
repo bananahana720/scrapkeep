@@ -13,7 +13,6 @@ const LOOK_TICKS := 9
 var _pace: FileAccess
 var _tick := 0
 var _machines := {}
-var _asked := {}
 var _tally := {"kills": 0, "hits": 0, "damage": 0.0, "arrived": 0}
 var _seen_cogs := 0
 var _why := {}
