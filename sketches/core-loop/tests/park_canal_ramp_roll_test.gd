@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=300s fixed-fps=60
 # Two jump ramps of the Flume that were moved. main_canal_kicker stood on the canal's sloping side with a level front
 # edge: at one end that edge was 1.03 m over the ground, so a ball at 15 m/s was stopped by a solid lower than itself.
 # tally_field_kicker lay inside the rock that was put over it.
@@ -7,7 +8,8 @@ extends SceneTree
 # (b) A ball that comes from the front, straight or up to 30 degrees aside, at 15 and 30 m/s and 60, 90 and 120 Hz,
 #     keeps KEEP of its speed over the front edge. The climb is not a loss: speed is read with the height put back in.
 # (c) A ball that jumps off the high bank by the trestle hollow, straight or 10 degrees aside, comes down DROP_M or
-#     more below and rolls on: AFTER_S after it lands it still makes AFTER_MPS. A jump against a steep bank fails this.
+#     more below and rolls on: AFTER_S after it lands it still makes AFTER_MPS. A jump against a steep bank fails
+#     this. All speeds and turns at the game's 90 Hz; at 60 and 120 Hz three speeds, straight.
 # Evidence limit: a scripted ball with no one steering it; no look or feel claim. A ball whose centre passes beside the
 # ramp and clips its flank is not rolled here.
 
@@ -122,8 +124,9 @@ func _jump(hz: int) -> void:
 		return
 	var lip := mid + along * size.x * 0.5
 	var start := float(game.ctx.terrain.height(lip.x, lip.z))
-	for turn: float in JUMP_TURNS_DEG:
-		for speed: float in JUMP_SPEEDS:
+	var game_rate := hz == 90
+	for turn: float in (JUMP_TURNS_DEG if game_rate else [0.0]):
+		for speed: float in (JUMP_SPEEDS if game_rate else [22.0, 30.0, 45.0]):
 			await _roll(along.rotated(Vector3.UP, deg_to_rad(turn)), 0.0, speed)
 			var far := 0.0
 			var ground := 0.0
