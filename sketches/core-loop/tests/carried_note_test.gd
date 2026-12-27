@@ -58,12 +58,12 @@ func _run() -> void:
 	t.eq("then it is quiet again", _said(), "")
 	game.run.add_consumable(Consumables.SCRAP_DICE)
 	await _wait(0.2)
-	t.eq("the die on pickup", _said(), "Swaps the prizes")
+	t.eq("the die on pickup", _said(), "Swaps the prizes, at a cost")
 	game.combat.consumables.use()
 	await _wait(0.2)
 	var came: Dictionary = game.combat.last_consumable
 	var none: bool = came["rerolled_shop"] + came["rerolled_gates"] == 0
-	t.eq("the die says whether it did anything", _said(), "No prizes to swap here" if none else "Swaps the prizes")
+	t.eq("the die says whether it did anything", _said(), "No prizes to swap here" if none else "Swaps the prizes, at a cost")
 	game.run.add_consumable(Consumables.CAP_CHARGE)
 	note.clear()
 	await _wait(0.2)
