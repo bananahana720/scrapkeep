@@ -59,6 +59,7 @@ func _fight(step: int, hits: int) -> Purse:
 		events.player_hit.emit(10.0, "the Warden")
 	events.beacon_unsealed.emit(2)
 	events.beacon_unsealed.emit(2)
+	events.free()
 	return purse
 
 
@@ -75,6 +76,7 @@ func _edges() -> void:
 	events.stage_entered.emit(3, false)
 	_t.check("the next park takes a new bet", bet.place(0))
 	_t.eq("the new bet starts with all its hits", bet.hits_left(), 4)
+	events.free()
 
 
 func _bet(purse: Purse, events) -> WardenBet:
