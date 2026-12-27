@@ -1510,17 +1510,14 @@ static func _range_tree(root: Node, end_m: float, skip: Node = null) -> void:
 
 
 func _build_trade(s: Site) -> void:
+	var seats := counter_seats(s)
 	for i in TradePockets.devices(s.trade).size():
 		var spec: Dictionary = TradePockets.devices(s.trade)[i].duplicate()
 		spec["id"] = "trade_%d_%s_%d" % [ctx.run.stage, s.trade.interior_id, i]
 		var device := StakeDevices.new()
 		s.add_child(device)
-		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
 		# Each counter stands on its own ground, not at the height of the stall's middle.
-		var stand := s.transform * device.position
-		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
-		if absf(drop) <= COUNTER_SEAT_M:
-			device.position.y += drop
+		device.position = Vector3(seats[i].x, _drop(s, seats[i]), seats[i].y)
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
@@ -1536,6 +1533,49 @@ func _build_trade(s: Site) -> void:
 	s.add_child(label)
 	s.trade_sign = label
 	_update_prices(s)
+
+
+# How far the ground lies over or under the stall's middle at `at`, in the stall's own metres.
+func _drop(s: Site, at: Vector2) -> float:
+	var stand := s.transform * Vector3(at.x, 0.0, at.y)
+	return ctx.terrain.height(stand.x, stand.z) - stand.y
+
+
+# The most that the ground under a counter at `at` rises or falls away from the stall's middle.
+func _step(s: Site, at: Vector2) -> float:
+	var most := 0.0
+	for side: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		most = maxf(most, absf(_drop(s, at + side * COUNTER_FOOT_M)))
+	return most
+
+
+# The two counters face each other across the stall. At a cliff or a deck's rim the pair turns until both have ground,
+# and in a corner or a cleft they take the two places nearest to the stall's own height.
+func counter_seats(s: Site) -> Array[Vector2]:
+	for turn: int in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var out := Vector2.RIGHT.rotated(turn * PI / 8.0) * COUNTER_OUT_M
+		if _step(s, -out) <= SEAT_M and _step(s, out) <= SEAT_M:
+			return [-out, out]
+	var ground: Array[Vector3] = []
+	for reach: float in COUNTER_REACH_M:
+		for turn in 16:
+			var at := Vector2.LEFT.rotated(turn * PI / 8.0) * reach
+			ground.append(Vector3(at.x, at.y, _step(s, at)))
+	ground.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
+	var first := Vector2(ground[0].x, ground[0].y)
+	for row in ground:
+		var at := Vector2(row.x, row.y)
+		if at.distance_to(first) >= COUNTER_APART_M:
+			return [first, at]
+	return [first, -first]
+
+
+# A block or a gatepost of a stall settles on the ground under it. One that has none is left out.
+func _seat_piece(s: Site, piece: Node3D, at: Vector2) -> void:
+	var drop := _drop(s, at)
+	piece.visible = absf(drop) <= SEAT_M
+	if piece.visible:
+		piece.position.y += drop
 
 
 func _update_prices(s: Site) -> void:
@@ -1618,6 +1658,15 @@ func _build_interior(s: Site) -> void:
 				post.material_override = _solid(EventKinds.activity_color(s.view.id))
 			else:
 				_mesh_box(root, Vector3(0.3, 2.0, 0.3), post_at, _solid(EventKinds.activity_color(s.view.id)))
+	if s.rule.finishes == "trade":
+		var feet: Array[Vector2] = []
+		for block in s.interior.terrain:
+			feet.append(Vector2(block.at[0], block.at[1]))
+		for entrance in s.interior.entrances:
+			for side in [-1.0, 1.0]:
+				feet.append(Vector2(entrance.at[0] + side * entrance.width * 0.5, entrance.at[1]))
+		for i in feet.size():
+			_seat_piece(s, root.get_child(i), feet[i])
 	if finish == "sluice":
 		load("res://src/presentation/spillway_scenery.gd").dress_props(root)
 
@@ -1633,6 +1682,8 @@ func _wall_material() -> PhysicsMaterial:
 func _activate_interior_collision(s: Site) -> void:
 	var root := s.get_node("Interior_" + String(s.interior.id))
 	for i in s.interior.terrain.size():
+		if not root.get_child(i).visible:
+			continue
 		var block: Dictionary = s.interior.terrain[i]
 		var body := StaticBody3D.new()
 		body.physics_material_override = _wall_material()
@@ -3922,8 +3973,13 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
-# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
-const COUNTER_SEAT_M := 4.0
+# How far a piece of a trade stall may settle from the stall's height; further is a deck, not a slope.
+const SEAT_M := 4.0
+const COUNTER_OUT_M := 4.0
+# Closer than 3.2 m the stall's own sign turns into a counter.
+const COUNTER_REACH_M := [4.0, 3.3, 5.5, 7.0]
+const COUNTER_APART_M := 3.0
+const COUNTER_FOOT_M := 1.2
 
 
 func _build_housing_props() -> void:
