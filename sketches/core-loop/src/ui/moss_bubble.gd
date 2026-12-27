@@ -835,13 +835,6 @@ func _beat_release_ready() -> bool:
 	return cur_beat > _beat_wait_from or _breathe_quiet >= CALL_BREATHE_S + period
 
 
-func _pilot_free(class_id: String) -> bool:
-	for def in _game.flow.classes:
-		if def.id == class_id:
-			return _game.pilot_unlocked(def)
-	return false
-
-
 func _reading() -> bool:
 	var presentation = _game.get("presentation")
 	return presentation != null and presentation.reading()

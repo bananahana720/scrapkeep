@@ -15,9 +15,13 @@ const SPLASH_FROM := 9.5
 const SPLASH_M := 9.0
 const SPLASH_WIDTH := 16.5
 
+const GROUP := &"yard_water"
+
 # How the water of the last opening runs.
 var pour := GateWater.Pour.new()
 
+var _full := false
+var _bed := Callable()
 var _pool := MeshInstance3D.new()
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
@@ -46,7 +50,9 @@ func build(w, lamp: Material, iron: Material) -> void:
 			_glass.append(light.find_child("Chevron", true, false))
 			PaintAhead.on(_glass[-1], _on)
 			PaintAhead.on(_glass[-1], _off)
-	_pool.mesh = GateWater.yard(YARD, func(at: Vector3) -> Vector3: return _drape(w, at, 0.18))
+	add_to_group(GROUP)
+	_bed = func(at: Vector3) -> Vector3: return _drape(w, at, 0.18)
+	_pool.mesh = GateWater.yard(YARD, _bed)
 	_pool.material_override = GateWater.yard_material()
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
@@ -61,6 +67,7 @@ func pose(w, driver, base: Vector3, dt: float) -> void:
 	var count = driver.count
 	pour.step(count.time, GateWater.runs(count), count.phase, dt)
 	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
+	_full = GateWater.stands(count, driver.in_backwash())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()
 	var lens := camera.global_position if camera != null else Vector3.INF
@@ -86,6 +93,17 @@ func pose(w, driver, base: Vector3, dt: float) -> void:
 	_last = line
 	_warn_steam(w, driver.vent)
 	_warn_splash(w, count, base)
+
+
+# Whether the whole yard is under water. A lane that only runs with it for a moment does not count.
+func is_full() -> bool:
+	return _full and _pool.visible
+
+
+# Whether a place of the world is under water when the yard is.
+func floods_at(at: Vector3) -> bool:
+	var here := to_local(at)
+	return YARD.has_point(Vector2(here.x, here.z)) and GateWater.deep_m(YARD, _bed, here.x, here.z) > 0.0
 
 
 # The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.

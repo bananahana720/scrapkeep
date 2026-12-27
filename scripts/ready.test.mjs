@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { answer, decide, writtenRoots } from "../.agents/hooks/ready-stop.mjs";
+import { answer, callLines, decide, writtenRoots } from "../.agents/hooks/ready-stop.mjs";
 import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
@@ -349,7 +360,146 @@ testIn("what a subagent wrote counts for its session", (dir) => {
   const call = {
     message: { content: [{ type: "tool_use", name: "Bash", input: { command: "cd /w/one" } }] },
   };
-  assert.deepEqual(writtenRoots(JSON.stringify(call), ["/w/one"]), ["/w/one"]);
+  assert.deepEqual(writtenRoots([JSON.stringify(call)], ["/w/one"]), ["/w/one"]);
+});
+
+// quirk: the logs are holes with a line end here and there, so they take no room on the disk.
+testIn("logs longer than one text can be are read to their last line", (dir) => {
+  const root = path.join(dir, "game");
+  mkdirSync(root);
+  const git = repository(root);
+  git("worktree", "add", "-q", "--detach", path.join(dir, "other"));
+  const other = git("worktree", "list", "--porcelain").match(/^worktree (.+other)$/m)[1];
+  const call = { type: "tool_use", name: "Edit", input: { file_path: `${other}/é.gd` } };
+  const last = JSON.stringify({ message: { content: [call] } });
+  const logOf = (name, megabytes, end) => {
+    put(dir, `talk/subagents/${name}.jsonl`, "\n");
+    const at = openSync(path.join(dir, `talk/subagents/${name}.jsonl`), "r+");
+    const size = megabytes * 1024 * 1024;
+    for (let from = 0; from < size; from += 50_000_000) writeSync(at, "\n", from);
+    writeSync(at, `\n${end}`, size);
+    closeSync(at);
+  };
+  const input = { ...session(dir), cwd: root };
+  const options = look(null);
+  options.look.changedSince = (at) => at === other;
+  const said = () => decide(input, options);
+  for (const logs of [[300, 300], [600]]) {
+    logs.forEach((size, i) => logOf(`agent-${i}`, size, ""));
+    assert.deepEqual(said(), {}, "nothing was written");
+    logOf(`agent-${logs.length - 1}`, logs.at(-1), last);
+    assert.equal(said().decision, "block");
+    assert.ok(said().reason.includes(`changed in ${other} `));
+    rmSync(path.join(dir, "talk"), { recursive: true });
+  }
+});
+
+testIn("a line that runs over the pieces a log is read in stays whole", (dir) => {
+  const long = JSON.stringify({ kind: "tool_use", text: "é".repeat(5_000_000) });
+  put(dir, "a.jsonl", `x${long}\n${"y".repeat(100)}\n\n${long}\n${long}`);
+  assert.deepEqual([...callLines(path.join(dir, "a.jsonl"))], [`x${long}`, long, long]);
+});
+
+testIn("a stop hook whose git fails has checked nothing and says so", (dir) => {
+  const input = session(dir);
+  const said = (cwd) => answer(JSON.stringify({ ...input, cwd })).reason;
+  assert.equal(said(dir), undefined, "no repository, nothing to check");
+  assert.match(said(path.join(dir, "gone")), /BROKEN.*folder is gone/);
+  const root = path.join(dir, "game");
+  mkdirSync(root);
+  repository(root);
+  assert.equal(said(root), undefined);
+  for (const file of [".git/index", ".git/config", ".git/HEAD"]) {
+    const good = readFileSync(path.join(root, file));
+    put(root, file, "[junk");
+    assert.match(said(root), /BROKEN/, file);
+    assert.match(said(path.join(root, SKETCH)), /BROKEN/, `${file}, seen from a subfolder`);
+    put(root, file, good);
+  }
+  assert.equal(said(root), undefined);
+  const bare = path.join(dir, "bare.git");
+  execFileSync("git", ["init", "-q", "--bare", bare]);
+  assert.equal(said(bare), undefined);
+  put(bare, "config", "[junk");
+  assert.match(said(bare), /BROKEN/, "a bare repository");
+  symlinkSync(path.join(root, SKETCH), path.join(dir, "link"));
+  put(root, ".git/HEAD", "junk");
+  assert.match(said(path.join(dir, "link")), /BROKEN/, "seen through a link");
+  const { PATH } = process.env;
+  process.env.PATH = dir;
+  try {
+    assert.match(said(dir), /BROKEN/, "no git at all");
+  } finally {
+    process.env.PATH = PATH;
+  }
+});
+
+testIn("without the list of checkouts the one at hand is still held", (root) => {
+  const git = repository(root);
+  put(root, "scripts/ready.mjs", "");
+  git("worktree", "add", "-q", "--detach", path.join(root, "w"));
+  put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
+  put(root, ".git/worktrees/w/commondir", "");
+  assert.throws(() => git("worktree", "list"));
+  const { decision, reason } = answer(
+    JSON.stringify({ ...session(root), cwd: root, stop_hook_active: true }),
+  );
+  assert.equal(decision, "block");
+  assert.match(reason, /Game files changed in.*BROKEN.*other checkouts/s);
+});
+
+testIn("a branch without a commit is no broken git", (root) => {
+  const git = repository(root);
+  const later = Date.now() + 60_000;
+  git("checkout", "-q", "--orphan", "x");
+  assert.equal(changedSince(root, later), false, "nothing changed since");
+  assert.equal(changedSince(root, Date.now() - 60_000), true, "all of it is new");
+});
+
+testIn("a checkout that cannot be looked at does not hide what the others need", (dir) => {
+  const root = path.join(dir, "game");
+  mkdirSync(root);
+  const git = repository(root);
+  put(root, "scripts/ready.mjs", "");
+  put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
+  const left = path.join(dir, "left");
+  git("worktree", "add", "-q", "--detach", left);
+  rmSync(left, { recursive: true });
+  put(left, `${SKETCH}/a.gd`, "");
+  const input = { ...session(dir), cwd: root };
+  const call = { type: "tool_use", name: "Edit", input: { file_path: `${left}/a.gd` } };
+  put(dir, "talk/subagents/a.jsonl", JSON.stringify({ message: { content: [call] } }));
+  for (const stop_hook_active of [false, true]) {
+    const { decision, reason } = answer(JSON.stringify({ ...input, stop_hook_active }));
+    assert.equal(decision, "block");
+    assert.ok(reason.includes(`changed in ${root} `) && /BROKEN.*left/.test(reason), reason);
+  }
+  rmSync(path.join(root, `${SKETCH}/src/new.gd`));
+  assert.match(answer(JSON.stringify(input)).reason, /BROKEN.*left.*these were not checked/s);
+  put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
+  rmSync(path.join(root, "scripts/ready.mjs"));
+  assert.match(answer(JSON.stringify(input)).reason, /BROKEN.*NOT DONE.*older than the check/s);
+  const again = answer(JSON.stringify({ ...input, stop_hook_active: true }));
+  assert.equal(again.decision, undefined);
+  assert.match(again.systemMessage, /BROKEN/);
+});
+
+testIn("from inside the git folder the written checkouts are found too", (dir) => {
+  repository(dir);
+  const call = { type: "tool_use", name: "Edit", input: { file_path: `${dir}/a.gd` } };
+  const input = { ...session(dir), cwd: path.join(dir, ".git") };
+  put(dir, "talk/subagents/a.jsonl", JSON.stringify({ message: { content: [call] } }));
+  assert.equal(decide(input, look(null)).decision, "block");
+});
+
+testIn("work git cannot tell about is not taken for no work", (root) => {
+  const git = repository(root);
+  const start = Date.now() - 1000;
+  git("update-ref", "-d", "refs/remotes/origin/t3/trunk");
+  assert.equal(changedSince(root, start), true, "a commit without a known parent");
+  assert.equal(changedSince(root, Date.now() + 60_000), false);
+  put(root, ".git/index", "junk");
+  assert.throws(() => changedSince(root, Date.now() + 60_000), /git diff failed/);
 });
 
 test("a broken stop hook says so once to the agent and never holds the session for good", () => {
@@ -362,19 +512,21 @@ test("a broken stop hook says so once to the agent and never holds the session f
 test("the stop hook finds the other checkouts this session wrote into", () => {
   const call = (name, input) =>
     JSON.stringify({ message: { content: [{ type: "tool_use", name, input }] } });
-  const text = [
+  const lines = [
     call("Edit", { file_path: "/w/one/src/a.gd" }),
     call("Read", { file_path: "/w/two/src/a.gd" }),
     call("Bash", { command: "cd /w/three && git commit -m x" }),
     call("Bash", { command: "ls /w/two" }),
-  ].join("\n");
-  assert.deepEqual(writtenRoots(text, ["/w/one", "/w/two", "/w/three"]), ["/w/one", "/w/three"]);
+  ];
+  assert.deepEqual(writtenRoots(lines, ["/w/one", "/w/two", "/w/three"]), ["/w/one", "/w/three"]);
   const there = (command) =>
     writtenRoots(
-      JSON.stringify({
-        cwd: "/w/one",
-        message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] },
-      }),
+      [
+        JSON.stringify({
+          cwd: "/w/one",
+          message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] },
+        }),
+      ],
       ["/w/one", "/w/two", path.join(os.homedir(), "two")],
     );
   assert.deepEqual(there("cd ../two && sed -i s/a/b/ game.gd"), ["/w/two"]);

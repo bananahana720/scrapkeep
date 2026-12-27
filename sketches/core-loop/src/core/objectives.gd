@@ -12,7 +12,7 @@ const ROWS := {
 	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then ram it"},
 	"break_warden": {"glyph": "obj_warden", "words": "Break the Warden"},
 	"charge_beacon": {"glyph": "obj_beacon", "words": "Charge the beacon"},
-	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a gate"},
+	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a prize arch"},
 	"hold_line": {"glyph": "obj_gate", "words": "Hold your line"},
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},

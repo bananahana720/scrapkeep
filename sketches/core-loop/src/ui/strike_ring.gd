@@ -9,6 +9,12 @@ const ARC := Color("80faff")
 const CORE := Color("fff3a6")
 const INK := Color("132037")
 const TREMBLE_PX := 2.5
+# The mark on a ball that waits in a thrower: a ring that draws tight round it, and the bolt on a plate below it, where
+# it hides neither the ball nor the way ahead. Cream, not the blue of a bolt the ball carries: it throws, and never hurts.
+const TIGHT_PX := 12.0
+const WIDE_PX := 46.0
+const PLATE_PX := 36.0
+const PLATE_BOLT := 1.55
 const BOLT := [Vector2(3, -20), Vector2(13, -20), Vector2(3, -4), Vector2(12, -4),
 	Vector2(-8, 21), Vector2(-3, 3), Vector2(-12, 3), Vector2(3, -20)]
 
@@ -21,6 +27,7 @@ var _lines := PackedVector2Array()
 var _target := Vector2.INF
 var _live := false
 var _waits := false
+var _warning := -1.0
 
 
 func track(cam: Camera3D, ball: Vector3, field) -> void:
@@ -28,6 +35,7 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 	_bite = field.bite_from / carry.FUSE_S
 	_fade = field.bite_left / field.ARC_S
 	_hot = 1.0 - smoothstep(0.0, 2.0, carry.seconds_left())
+	_warning = field.thrower_warning()
 	_follow(cam, ball, carry.seconds_left() / carry.FUSE_S)
 	if not visible:
 		position = Vector2.ZERO
@@ -36,12 +44,13 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 	_target = Vector2.INF
 	if cam == null:
 		return
-	if carry.needle().is_finite():
-		var mark: Vector3 = field.relay.guide(ball) if field.relay != null else carry.needle()
+	var strikes: Vector3 = field.strikes_at(ball)
+	if strikes.is_finite() and _warning < 0.0:
+		var mark: Vector3 = field.relay.guide(ball) if field.relay != null else strikes
 		var at := mark + Vector3.UP * 4.0
 		if not cam.is_position_behind(at):
 			_target = cam.unproject_position(at) - position
-			_live = carry.live()
+			_live = field.strikes_now()
 			_waits = carry.waiting()
 	for i in range(0, field.arcs.size(), 2):
 		var a: Vector3 = field.arcs[i]
@@ -74,6 +83,28 @@ func _draw_storm() -> void:
 		draw_set_transform(Vector2.ZERO)
 
 
+# Half the width the ball has in the picture, and where from its middle the plate with the bolt lies.
+func ball_px() -> float:
+	return maxf(27.0, _radius)
+
+
+func plate_at() -> Vector2:
+	return Vector2(0.0, ball_px() + PLATE_PX + TIGHT_PX * 2.0)
+
+
+func _draw_warning() -> void:
+	var plate := plate_at()
+	var r := ball_px() + TIGHT_PX + (0.0 if MotionPrefs.reduced_motion else WIDE_PX * _warning)
+	draw_arc(Vector2.ZERO, r, 0, TAU, 96, INK, 14.0, true)
+	draw_arc(Vector2.ZERO, r, 0, TAU, 96, CORE, 7.0, true)
+	draw_set_transform(plate)
+	draw_circle(Vector2.ZERO, PLATE_PX + 3.0, INK)
+	draw_circle(Vector2.ZERO, PLATE_PX, CORE, false, 4.0, true)
+	draw_set_transform(plate, 0.0, Vector2.ONE * PLATE_BOLT)
+	draw_colored_polygon(PackedVector2Array(BOLT), CORE)
+	draw_set_transform(Vector2.ZERO)
+
+
 # A needle held back by a beat that comes later strains at its mark.
 func _tremble() -> Vector2:
 	if not _waits or MotionPrefs.reduced_motion:
@@ -88,7 +119,7 @@ func _init() -> void:
 
 
 func _follow(cam: Camera3D, ball: Vector3, remaining: float) -> void:
-	visible = remaining > 0.0 and cam != null and not cam.is_position_behind(ball)
+	visible = (remaining > 0.0 or _warning >= 0.0) and cam != null and not cam.is_position_behind(ball)
 	if not visible:
 		return
 	position = cam.unproject_position(ball)
@@ -99,10 +130,12 @@ func _follow(cam: Camera3D, ball: Vector3, remaining: float) -> void:
 
 func _draw() -> void:
 	_draw_storm()
+	if _warning >= 0.0:
+		_draw_warning()
 	if _left <= 0.0:
 		return
 	# The two ends run down towards the bolt as the whole ring tightens.
-	var r := maxf(27.0, _radius) + 9.0 + 36.0 * _left
+	var r := ball_px() + 9.0 + 36.0 * _left
 	var sweep := PI * _left
 	draw_circle(Vector2.ZERO, _radius, Color(ARC, FlashGuard.alpha(0.13)))
 	draw_arc(Vector2.ZERO, r, 0, TAU, 96, INK, 6.0, true)

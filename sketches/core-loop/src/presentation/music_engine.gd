@@ -70,7 +70,6 @@ const OPEN_GAINS := [1.0, 1.0, 0.5, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
 const PHASE3_STEP := 4410
 const PUMP_ATTACK := 220
 const PUMP_HOLD_FRAC := 0.07
-const PUMPED := [KEYS, SUB, REESE, LEAD, ARP, WARM, WOB, PAD, CHOIR, ECHO, COUNTER]
 const PUMPED_MASK := (1 << KEYS) | (1 << SUB) | (1 << REESE) | (1 << LEAD) | (1 << ARP) | (1 << WARM) | (1 << WOB) | (1 << PAD) | (1 << CHOIR) | (1 << ECHO) | (1 << COUNTER)
 const PRESSURE_FLOOR := {"level": 0.0, "miniboss": 0.8, "warden:build": 0.55, "warden:open": 0.55, "warden:lift": 0.7, "warden:break": 0.85, "warden:drop": 1.0,
 	"brindle:1": 0.8, "brindle:2": 0.9, "brindle:3": 1.0, "brindle:chase": 1.0, "brindle:victory": 1.0}

@@ -963,7 +963,7 @@ func _air_parry(kill_now: bool) -> void:
 			fwd = _flat(player.ball_position() - global_position)
 		if fwd.length() < 0.1:
 			fwd = Vector3.FORWARD
-		var step := maxf(get_physics_process_delta_time(), 1.0 / 90.0)
+		var step := maxf(get_physics_process_delta_time(), 1.0 / Engine.physics_ticks_per_second)
 		if player.has_method("add_external_accel"):
 			player.add_external_accel((fwd.normalized() * AIR_PARRY_KICK + Vector3.UP * 3.0) / step)
 		if player.has_method("refresh_air"):

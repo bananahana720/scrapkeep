@@ -55,13 +55,10 @@ var lock = null
 var _hold := {}
 var _last_ball := Vector3.INF
 var _owned: Array = []
-var _pending_extras: Array = []
 var _queue_extras_pending := false
 var _pending_stage_id := -1
-var _entry_skip_frame := -1
 var _loading_glbs: Array[String] = []
 var _salvage_prep := {}
-const EXTRA_SLICE_USEC := 1500
 
 
 func setup(ctx_ref) -> void:
@@ -160,26 +157,6 @@ func _poll_glbs(blocking: bool) -> void:
 			_loading_glbs.erase(p)
 
 
-func _extra_glbs(item: Dictionary) -> Array[String]:
-	var spec: Dictionary = item["spec"]
-	var paths: Array[String] = []
-	match String(spec.get("device", "")):
-		"cracked_cache":
-			paths.append("res://assets/models/world_one/cracked_cache.glb")
-			paths.append("res://assets/models/world_one/keeper_flag.glb")
-		"ambush_altar":
-			paths.append("res://assets/models/world_one/ambush_altar.glb")
-		"bet_crate":
-			paths.append("res://assets/models/world_one/bet_crate.glb")
-		"trade_chest", "blood_shrine", "healing_ward":
-			paths.append("res://assets/models/props/foreman_kindness_pillar.glb")
-	if spec.has("risk") and ctx != null and ctx.stages != null:
-		var tool := FieldTools.for_world(ctx.stages.world_of(_pending_stage_id))
-		if tool != "" and not FieldTools.fitted(ctx.run, tool):
-			paths.append("res://assets/models/field_tools/%s.glb" % tool)
-	return paths
-
-
 func _on_stage_cleared(_stage: int) -> void:
 	if ctx == null or ctx.run == null:
 		return
@@ -220,91 +197,8 @@ func _place_stage_extras(stage: int, has_relic: bool, has_park: bool) -> void:
 		_place_park_extras(stage)
 
 
-func _queue_extras(stage: int, map_id: String, m) -> void:
-	_queue_extras_pending = false
-	if not is_inside_tree() or ctx == null or ctx.terrain.stage != stage or ctx.run.stage != stage:
-		return
-	_pending_extras.clear()
-	_pending_stage_id = stage
-	_entry_skip_frame = Engine.get_process_frames() + 1
-	var spawn_at: Vector2 = m.spawn if m != null and "spawn" in m else Vector2.ZERO
-	var queued: Array = []
-	var spot := Vector2.INF
-	if m != null and "relic_spot" in m:
-		spot = m.relic_spot
-	else:
-		spot = Interactables.relic_spot_for(map_id)
-	if spot != Vector2.INF:
-		var rface: Vector2 = (spawn_at - spot).normalized()
-		if rface.length_squared() < 0.01:
-			rface = Vector2(0.0, -1.0)
-		queued.append({"d2": spot.distance_squared_to(spawn_at), "spec": {"id": "relic_cache", "device": "cracked_cache", "at": spot, "face": rface}, "relic_only": true})
-	for spec in Interactables.PARK_PLACEMENTS.get(map_id, []):
-		var pat: Vector2 = spec["at"]
-		queued.append({"d2": pat.distance_squared_to(spawn_at), "spec": spec, "relic_only": false})
-	if m != null and "park" in m and not m.park.is_empty():
-		for payload in RiskSites.risk_payloads(map_id, m.park):
-			var pid := "risk_" + String(payload["id"])
-			var pat: Vector2 = payload["at"]
-			var face := (spawn_at - pat).normalized()
-			if face.length_squared() < 0.01:
-				face = Vector2(0.0, -1.0)
-			var offer := {"id": pid, "at": pat, "face": face, "risk": payload, "device": "cracked_cache"}
-			if payload.kind == "cursed_altar":
-				offer.merge({"device": "blood_shrine", "tier": payload.tier, "pay": "health", "owner": "gamble"}, true)
-			queued.append({"d2": pat.distance_squared_to(spawn_at), "spec": offer, "relic_only": payload.kind == "relic_vault"})
-		for vc in PocketDraw.stage_vertical_caches(ctx.run, stage):
-			var vid := "vertical_line_perch_%d" % vc.node
-			var vat: Vector2 = vc["at"]
-			queued.append({"d2": vat.distance_squared_to(spawn_at), "spec": vc.merged({"id": vid, "device": "cracked_cache"}), "relic_only": false})
-		for w in Secrets.ward_sites(m.park):
-			if int(w.get("world", 1)) <= 1:
-				continue
-			var wid := "ward_" + String(w["id"])
-			var wat: Vector2 = w["at"]
-			queued.append({"d2": wat.distance_squared_to(spawn_at), "spec": {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)}, "relic_only": false})
-		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
-		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
-			if fspec.has("front"):
-				continue  # Activities builds the breakable front and its log.
-			var fid := "find_" + String(fspec["find"])
-			var fat: Vector2 = fspec["at"]
-			var fdata := Secrets.find_entry(String(fspec["find"]))
-			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
-				ctx.codex.declare(fdata["codex"])
-			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}
-			Secrets.copy_front(fspec_entry, fspec)
-			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": fspec_entry, "relic_only": false, "world_find": fspec})
-		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
-		if contract_at != Vector2.INF:
-			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
-				var cid := "contract_" + String(cspec["id"])
-				var cdict: Dictionary = cspec.merged({"id": cid, "face": Vector2(0.0, -1.0)}, true)
-				var cat: Vector2 = cdict["at"]
-				queued.append({"d2": cat.distance_squared_to(spawn_at), "spec": cdict, "relic_only": false, "trade_contract": String(cspec["contract"])})
-	queued.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d2"]) < float(b["d2"]))
-	_pending_extras = queued
-	for item in _pending_extras:
-		if String(item["spec"].get("device", "")) == "salvage_lock":
-			_start_salvage_prep()
-		for gp in _extra_glbs(item):
-			_request_glb(gp)
-
-
-func _spawn_queued_extra(item: Dictionary) -> void:
-	var spec: Dictionary = item["spec"]
-	var sid := String(spec["id"])
-	if _owned.any(func(d): return is_instance_valid(d) and d.id == sid):
-		return
-	var dev := _spawn_device_on_ground(_pending_stage_id, spec, bool(item["relic_only"]))
-	if item.has("world_find"):
-		dev.set_meta("world_find", item["world_find"])
-	if item.has("trade_contract"):
-		dev.set_meta("trade_contract", item["trade_contract"])
-
-
 func is_built() -> bool:
-	return not _queue_extras_pending and _pending_extras.is_empty()
+	return not _queue_extras_pending
 
 
 func finish_build() -> void:
@@ -316,38 +210,15 @@ func finish_build() -> void:
 		var has_relic: bool = (m != null and "relic_spot" in m) or Interactables.relic_spot_for(map_id) != Vector2.INF
 		var has_park: bool = Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m)
 		_place_stage_extras(_pending_stage_id, has_relic, has_park)
-	if _pending_extras.is_empty() or ctx == null or ctx.terrain.stage != _pending_stage_id or ctx.run.stage != _pending_stage_id:
-		_pending_extras.clear()
-		return
-	while not _pending_extras.is_empty():
-		_spawn_queued_extra(_pending_extras.pop_front())
 
 
 func _process(_delta: float) -> void:
 	if not _salvage_prep.is_empty() and WorkerThreadPool.is_task_completed(_salvage_prep["task"]):
-		if _pending_extras.is_empty() and (BuildBudget.priority_active() or not BuildBudget.has_room()):
+		if BuildBudget.priority_active() or not BuildBudget.has_room():
 			return
 		var p0 := Time.get_ticks_usec()
 		_poll_salvage_prep(false)
 		BuildBudget.record(Time.get_ticks_usec() - p0)
-		return
-	if _pending_extras.is_empty():
-		return
-	if Engine.get_process_frames() <= _entry_skip_frame:
-		return
-	_entry_skip_frame = -1
-	if not is_inside_tree() or ctx == null or ctx.terrain.stage != _pending_stage_id or ctx.run.stage != _pending_stage_id:
-		_pending_extras.clear()
-		return
-	_poll_glbs(false)
-	var next_item: Dictionary = _pending_extras[0]
-	if String(next_item["spec"].get("device", "")) == "salvage_lock":
-		if not _poll_salvage_prep(false):
-			return
-	for gp in _extra_glbs(next_item):
-		if _loading_glbs.has(gp):
-			return
-	_spawn_queued_extra(_pending_extras.pop_front())
 
 
 func _exit_tree() -> void:
@@ -486,7 +357,6 @@ func _on_interact_fired_hook(_fam: String, id: String, at: Vector3) -> void:
 # only while it is visible in the tree, so one under a parked stage root sleeps.
 func clear() -> void:
 	_queue_extras_pending = false
-	_pending_extras.clear()
 	_pending_stage_id = -1
 	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
 	var dying: Array = []
@@ -592,6 +462,10 @@ func _call_available() -> bool:
 # The class ring round the reticle while a hold arms, 0 to 1.
 func hold_fraction() -> float:
 	return clampf(float(_hold.get("seconds", 0.0)) / Interactables.HOLD_SECONDS, 0.0, 1.0) if not _hold.is_empty() else 0.0
+
+
+func hold_of(device) -> float:
+	return hold_fraction() if not _hold.is_empty() and _hold["device"] == device else 0.0
 
 
 func _find_refused(ball: Vector3):

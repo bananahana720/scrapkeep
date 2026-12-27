@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -2118,22 +2129,42 @@ test("keepRedResult preserves .output on passing solo/unbatched runs so XPASS an
   assert.equal("output" in stripped, false);
 });
 
-test("sketch-fast cleans up detached base worktree on unmatched --test", () => {
-  const script = fileURLToPath(new URL("./sketch-fast.mjs", import.meta.url));
-  const repoRoot = path.resolve(path.dirname(script), "..");
-  const listBaseWorktrees = () =>
-    execFileSync("git", ["worktree", "list", "--porcelain"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    })
-      .split("\n")
-      .filter((l) => l.startsWith("worktree ") && l.includes("sketch-fast-base-"));
-  const before = listBaseWorktrees();
-  const res = spawnSync(
-    process.execPath,
-    [script, "--dry-run", "--base", "HEAD", "--test", "nonexistent_test_pattern_xyz"],
-    { cwd: repoRoot, encoding: "utf8" },
-  );
-  assert.equal(res.status, 2, res.stderr + res.stdout);
-  assert.deepEqual(listBaseWorktrees(), before);
+test("sketch-fast removes its base checkout however it exits", () => {
+  const scripts = path.dirname(fileURLToPath(import.meta.url));
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sketch-fast-exit-")));
+  const repo = path.join(dir, "repo");
+  const temp = path.join(dir, "temp");
+  const run = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  try {
+    mkdirSync(path.join(repo, "sketches/core-loop/tests"), { recursive: true });
+    mkdirSync(temp);
+    cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
+    writeFileSync(path.join(repo, "sketches/core-loop/tests/one_test.gd"), "extends SceneTree\n");
+    run("init", "-q", "-b", "trunk");
+    run("add", ".");
+    run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", "all");
+    run("update-ref", "refs/pull/7/head", "HEAD");
+    run("remote", "add", "origin", repo);
+    for (const [args, status] of [
+      [["--dry-run", "--test", "nonexistent_test_pattern_xyz"], 2],
+      [["--list"], 0],
+    ]) {
+      const trace = path.join(dir, `trace-${status}`);
+      const res = spawnSync(
+        process.execPath,
+        [path.join(repo, "scripts/sketch-fast.mjs"), "--base", "HEAD", "--pre", "7", ...args],
+        { cwd: repo, encoding: "utf8", env: { ...process.env, TMPDIR: temp, GIT_TRACE: trace } },
+      );
+      assert.equal(res.status, status, res.stderr + res.stdout);
+      assert.match(
+        readFileSync(trace, "utf8"),
+        /worktree add --detach/,
+        "a base checkout was made",
+      );
+      assert.equal(run("worktree", "list").trim().split("\n").length, 1, args.join(" "));
+      assert.deepEqual(readdirSync(temp), [], args.join(" "));
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

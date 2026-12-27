@@ -248,15 +248,6 @@ static func resolve_id(id_or_kind: String) -> String:
 	return ""
 
 
-static func startup_seconds(id_or_kind: String) -> float:
-	var id := resolve_id(id_or_kind)
-	if ROWS.has(id):
-		return float(ROWS[id].get("pre_shoot", 0.0))
-	if SPECIAL_WINDOWS.has(id):
-		return float(SPECIAL_WINDOWS[id].get("startup", 0.0))
-	return 0.0
-
-
 static func active_seconds(id_or_kind: String) -> float:
 	var id := resolve_id(id_or_kind)
 	if ACTIVE_SECONDS.has(id):

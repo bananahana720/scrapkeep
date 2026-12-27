@@ -303,7 +303,7 @@ func _grant_catapult(method: String) -> void:
 			dir = _flat(player.ball_position() - global_position)
 		if dir.length() < 0.1:
 			dir = Vector3.FORWARD
-		var step := maxf(get_physics_process_delta_time(), 1.0 / 90.0)
+		var step := maxf(get_physics_process_delta_time(), 1.0 / Engine.physics_ticks_per_second)
 		if player.has_method("add_external_accel"):
 			player.add_external_accel((dir.normalized() * delta_speed + Vector3.UP * CATAPULT_LIFT) / step)
 		if player.has_method("refresh_air"):

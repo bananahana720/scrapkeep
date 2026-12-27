@@ -86,7 +86,7 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "c2a08a89b9d3a90f11f08aa49c9f351f92255c1633946ebeb4bfc85b8093bafe",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "de8a61f362b2771af2bd9dd911e485b0c993cefc1850934563b92124d8e1dee0",
+	"event_kinds.ROWS": "ad76e86c7ea4353e27a9310481b6702a189defe246a5f1c2b0d8801e5baa492e",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
@@ -99,7 +99,7 @@ const GOLDEN_HASHES := {
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "46f96f6409677f25a0a56673e2d126509f4b2fdfc439274694b09c8311f4cc93",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "3edd7d3c6dbf1aea3d89ad6b894d9d93842d062ae01e69077fd6ac2a98a3b373",
+	"objectives.ROWS": "552caf4653329e5ec4413be53f3512f6ee5d99df488c4ab4f1ac0fa837daf1a2",
 	"lore_rows.ROWS": "c80fa2b1c472b3ce540707cb0bfffe1e396537cd67f7a6ee171aec7d4248a939",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "91c314617d3ecf92f562f2cc8dd07d16c6153260e0ccbfbe133a7b0c50411025",

@@ -27,6 +27,8 @@ const T := preload("res://tests/support/t.gd")
 #   M10 after a death in a later park the first one is built behind the picture, while that park still stands
 #      in it. A press before it is there leaves the card moving and does not start the run.
 #   M11 the facts of the new run hold the morning, the last killer and its park.
+#   M12 the card's words stay readable for ten seconds of the run that rolls, with what went and what stayed, and
+#      one press of the notes key brings them back for as long as it is held.
 #   M8 the thing that did it is the nearest of its kind, and what is off screen has no loop.
 
 const DIR := "user://next_morning_test/"
@@ -150,12 +152,15 @@ func _run() -> void:
 	while _morning.busy():
 		_morning.step(DT)
 
+	_game.run.add_cogs(555)
+	_game.run.parts.append_array(["scrap_armor", "heavy_breech"])
 	await _die("lobber")
 	var eager := _to_rolling(true)
 	print("TIMING last hit to rolling, pressed at once %.2f s" % eager)
 	_t.check("M3 pressed at once within 3 s", eager <= 3.0 and _game.flow.in_stage(), "%.2f s" % eager)
 	while _morning.busy():
 		_morning.step(DT)
+	_after_the_card(profile)
 
 	await _die("hooker")
 	_morning.step(NextMorning.HOLD_S)
@@ -194,6 +199,42 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+func _after_the_card(profile) -> void:
+	var slip = _morning.slip
+	var words := MossMornings.line(LastDay.last_hit(profile))
+	var parts: int = slip.said.get("parts", -1)
+	_t.check("M12 the slip says why, what went and what stayed", slip.said.get("line") == words and slip.said.get("cogs") == 555 and parts >= 2 and slip.said.get("tools", []).size() >= 4, str(slip.said))
+	var stood := 0.0
+	while stood < 30.0:
+		_morning.step_slip(DT)
+		if not slip.visible:
+			break
+		stood += DT
+	_t.check("M12 it stands long enough to be read while the ball rolls", not _game.player.frozen() and stood >= 9.0 and stood <= 11.0, "%.2f s" % stood)
+	slip.open(_morning.last_words())
+	_morning.step_slip(DT)
+	root.push_input(_key(KEY_TAB))
+	_t.check("M12 the notes key brings it back, and the world waits", _game.notes_held() and paused and _game.notes.current_page() == "notes"
+		and words in _read_notes() and "555 cogs" in _read_notes(), _read_notes().left(200))
+	_morning.step_slip(DT)
+	_t.check("M12 the slip is not there twice", not slip.visible)
+	var up := _key(KEY_TAB)
+	up.pressed = false
+	root.push_input(up)
+	_t.check("M12 letting go goes on", not _game.notes_held() and not paused)
+	_game.notes.show_page(0)
+	root.push_input(_key(KEY_TAB))
+	_t.eq("M12 read once, the notes open where they were left", _game.notes.current_page(), "keys")
+	root.push_input(up)
+
+
+func _read_notes() -> String:
+	for list: RichTextLabel in _game.notes.find_children("*", "RichTextLabel", true, false):
+		if list.visible:
+			return list.text
+	return ""
+
+
 func _from_a_later_park() -> void:
 	var terrain = _game.ctx.terrain
 	SimClock.ticks = false
@@ -224,7 +265,11 @@ func _from_a_later_park() -> void:
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	_t.check("M4 a park started from elsewhere takes the picture away and moves", _morning.phase == NextMorning.OFF and not paused
 		and root.canvas_cull_mask == NextMorning.ALL_LAYERS)
+	var slip = _morning.slip
+	slip.open(_morning.last_words())
 	_game.flow.new_run()
+	_morning.step_slip(DT)
+	_t.check("M12 a run started some other way has no slip of the one before", not slip.visible and slip.left == 0.0)
 
 
 func _shell() -> Node3D:

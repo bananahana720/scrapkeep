@@ -20,6 +20,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
+const Strike := preload("res://src/world/events/carried_strike.gd")
 const CableHoop := preload("res://src/world/cable_hoop.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
@@ -87,7 +88,6 @@ class SluicePayDevice extends "res://src/world/device.gd":
 			and owner_contraptions.pay_sluice(valve_id)
 
 
-const GAUGE_REACH := 60.0
 const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
@@ -291,6 +291,10 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+const STRIKE_WANTS := ["strike", "strike_once"]
+# A ball that rests in a dark thrower's mouth this long waits there for the storm. A faster one rolls, and is left alone.
+const WAITS_S := 2.5
+const RESTS_MPS := 1.0
 # So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
 const HAND_ON_S := 1.0
 # Cables whose starts are this near each other start at the same wheel.
@@ -385,12 +389,13 @@ const WALL_BITE_UP_M := 3.2
 const KIT_MODEL_PATH := "res://assets/models/%s.glb"
 const MAST_MIN_H := 1.2
 const MAST_MAX_H := 55.0
-const GRAPPLE_POP_SPEED := 6.0
 
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
 var _strike
+var _rests_at := ""
+var _rested := 0.0
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
@@ -527,26 +532,12 @@ func unbuilt() -> bool:
 	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
 
 
-func building_sheen() -> bool:
-	return not _glaze_job.is_empty()
+func unbuilt_count() -> int:
+	return _unbuilt.size()
 
 
 func is_built() -> bool:
 	return _unbuilt.is_empty() and _glaze_job.is_empty()
-
-
-func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
-	var r2 := radius_m * radius_m
-	var remain: Array = []
-	for spec in _unbuilt:
-		if _spec_pos_xz(spec).distance_squared_to(spawn_xz) <= r2:
-			_build_spec(spec, false)
-		else:
-			remain.append(spec)
-	_unbuilt = remain
-	_setup_caches()
-	reset()
-	_activated = true
 
 
 func next_ready() -> bool:
@@ -805,7 +796,7 @@ func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 	var next := {}
 	var distance := INF
 	for l in launchers:
-		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+		if l.spec.get("wants", "") not in STRIKE_WANTS:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
@@ -821,18 +812,51 @@ static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
 	return (launcher.mouth - ball).dot(launcher.aim) < -float(launcher.spec.radius)
 
 
-# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next.
-func pass_on_rescue(ball: Vector3) -> void:
-	if launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next,
+# and one that rests in the mouth of another gets it there.
+func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
+	var mouth := _dark_mouth(ball)
+	if mouth.is_empty() or mouth != _rests_at or velocity.length() >= RESTS_MPS:
+		_rested = 0.0
+	else:
+		# The last second is the warning, and it runs only when the storm is ready to strike.
+		_rested = minf(_rested + delta, WAITS_S if _strike.storm_ready() else WAITS_S - Strike.HUM_S)
+	_rests_at = mouth
+	if _has_rested() or launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
 		_strike.rescue("")
 
 
+# While the storm is about to light the thrower the ball rests in: the share of the warning still to run, from 1 to 0.
+# Below 0 it warns of nothing.
+func storm_warning() -> float:
+	var warned := _rested - (WAITS_S - Strike.HUM_S)
+	return clampf(1.0 - warned / Strike.HUM_S, 0.0, 1.0) if warned > Strike.CLOCK_EPS else -1.0
+
+
+func _has_rested() -> bool:
+	return _rested + Strike.CLOCK_EPS >= WAITS_S
+
+
+# No thrower is lit under a ball that rolls: the storm holds back until the ball is out of the mouth or has rested there.
 func rescue_thrower(ball: Vector3) -> Vector3:
-	var next := _next_thrower(ball, true)
+	var here := _dark_mouth(ball)
+	if not here.is_empty() and not _has_rested():
+		return Vector3.INF
+	var next: Dictionary = _next_thrower(ball, true) if here.is_empty() else launchers.filter(func(l): return l.spec.id == here)[0]
 	if next.is_empty():
 		return Vector3.INF
 	_strike.rescue(next.spec.id)
+	_rested = 0.0
 	return next.mouth
+
+
+# As near as the lit ring would take the ball.
+func _dark_mouth(ball: Vector3) -> String:
+	for l in launchers:
+		if l.spec.get("wants", "") in STRIKE_WANTS and not _strike.powered(l.spec.id) and not _is_shut(l) \
+				and _at_mouth(ball, l.mouth, float(l.spec.radius) + Tuning.RADIUS):
+			return l.spec.id
+	return ""
 
 
 func strike_target(ball: Vector3) -> Vector3:
@@ -852,6 +876,8 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	_rests_at = ""
+	_rested = 0.0
 	_cable_ride = null
 	rest_air()
 	for b in barges:
@@ -1882,7 +1908,7 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	var held := out <= radius + LIFT_BESIDE_M
 	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
 		cycle.step(delta)
-	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	var on: bool = not l["still"] and not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
 	# A ball that rolls across fast gets no answer: nothing moves or sounds that could read as a hit.
 	var taken := on and Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
 	if taken and not l["laden"]:
@@ -1901,7 +1927,7 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	var hold: float = clampf(l["rested"] / float(weigh["rest_s"]), 0.0, 1.0) if resting else cycle.gauge()
 	_needle(l["needle"], hold)
 	_close_rim(l, hold)
-	_breathe(l, delta, resting and not taken and out <= LIFT_BREATH_NEAR_M)
+	_breathe(l, delta, resting and not taken and not l["still"] and out <= LIFT_BREATH_NEAR_M)
 
 
 func _close_rim(l: Dictionary, share: float) -> void:
@@ -2045,7 +2071,7 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
 	var item := {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
-		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false}
+		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false, "still": false}
 	if not item["weigh"].is_empty():
 		item.merge({"foot": foot, "breath": 0.0})
 		item.merge(_build_rim(spec, foot))
@@ -2116,9 +2142,28 @@ func _rest_lift(l: Dictionary) -> void:
 	l["laden"] = false
 	l["plate"].position = Vector3.ZERO
 	if not l["weigh"].is_empty():
+		_still_lift(l, false)
 		_close_rim(l, 0.0)
 		_breathe(l, 0.0, false)
 	_place_lift(l)
+
+
+# Weighed lifts within `reach` of a fight throw nobody while it is on. Their plates are dark and their rims gone, or they
+# would be the brightest target on the ground. One that is aimed for somebody keeps working.
+func still_lifts(near: Vector3, reach: float, still: bool) -> void:
+	for l in lifts:
+		if l["weigh"].is_empty() or Vector2(l["home"].x - near.x, l["home"].z - near.z).length() > reach:
+			continue
+		_still_lift(l, still and l["aim"].is_empty())
+
+
+func _still_lift(l: Dictionary, still: bool) -> void:
+	if l["still"] == still:
+		return
+	l["still"] = still
+	l["rim"].visible = not still
+	for view: MeshInstance3D in l["plate"].find_children("*", "MeshInstance3D", true, false):
+		view.material_overlay = _needle_mat if still else null
 
 
 func _place_lift(l: Dictionary) -> void:
@@ -2136,6 +2181,8 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	for l in lifts:
 		if String(l["spec"]["id"]) == id:
 			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
+			if not l["aim"].is_empty():
+				_still_lift(l, false)
 			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK
 	return Vector3.INF
 

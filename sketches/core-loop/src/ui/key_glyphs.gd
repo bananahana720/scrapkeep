@@ -114,11 +114,14 @@ const WORD_SIZE := UiTokens.BODY
 const LESSON_SHOWN := 6.0
 const LESSON_REST := 25.0
 const ATTACK_PAUSE := 0.6
+# How long no other key has asked for the place before the big tool's comes up.
+const ULT_WAIT := 1.0
 
 var game
 var profile
 var shown: Array = []
 var _forced := {}
+var _ult_wait := 0.0
 var _unused := {}
 var _revived := {}
 var _first := {}
@@ -182,6 +185,7 @@ func setup(game_ref, profile_ref) -> void:
 
 
 func new_run() -> void:
+	_ult_wait = 0.0
 	_left_of_anchor.clear()
 	_place.clear()
 	_covered.clear()
@@ -340,10 +344,7 @@ static func reading_word(verb: String, state: String) -> String:
 
 static func ultimate_ready(player) -> bool:
 	var abilities = player.get("abilities")
-	if abilities == null or not abilities.has_method("ultimate"):
-		return false
-	var frozen: bool = player.is_frozen() if player.has_method("is_frozen") else false
-	return String(abilities.ultimate().get("state", "")) == AbilityState.READY and not frozen
+	return abilities != null and abilities.has_method("ultimate") and bool(abilities.ultimate()["works"])
 
 
 static func view_of(player) -> Dictionary:
@@ -497,6 +498,11 @@ func step(delta: float, view: Dictionary) -> void:
 			if ra != rb:
 				return ra < rb
 			return _order(a["verb"]) < _order(b["verb"]))
+	# The aim sweeps over things the hook can take. The big tool's key waits until it has settled, or the two take turns.
+	var others := candidates.any(func(prompt): return prompt["verb"] != "ultimate")
+	_ult_wait = ULT_WAIT if others else maxf(0.0, _ult_wait - delta)
+	if _ult_wait > 0.0:
+		candidates = candidates.filter(func(prompt): return prompt["verb"] != "ultimate")
 	shown = candidates.slice(0, MAX_PROMPTS)
 	for prompt in shown:
 		var verb: String = prompt["verb"]
