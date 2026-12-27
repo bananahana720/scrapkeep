@@ -142,7 +142,7 @@ func _open_run() -> void:
 	file = RunFile.new(dir, _free_stamp(utc, id), id)
 	_rows = [{"k": "run", "v": VERSION, "run_id": id, "utc": utc + "Z", "build": AppShell.flag_value(BUILD_FLAG, "dev"),
 		"pilot": String(run.class_id()), "table": _table(), "seed": run.run_seed, "mode": _mode(), "dev": bool(game.dev),
-		"sandbox": bool(run.get_meta("sandbox", false)), "headless": AppShell.headless(), "hz": Engine.physics_ticks_per_second,
+		"sandbox": _marked(), "headless": AppShell.headless(), "hz": Engine.physics_ticks_per_second,
 		"resumed": run.run_time > 0.0}]
 	_t = run.run_time
 
@@ -267,10 +267,15 @@ func _close_run(outcome: String) -> void:
 		return
 	_end_attempt("left")
 	_t = maxf(_t, run.run_time)
-	_push("end", {"outcome": outcome, "s": snappedf(_t, 0.01), "sandbox": bool(run.get_meta("sandbox", false)), "dropped": 0})
+	_push("end", {"outcome": outcome, "s": snappedf(_t, 0.01), "sandbox": _marked(), "dropped": 0})
 	flush()
 	_state = IDLE
 	_arena = false
+
+
+# A run that was changed under --dev and goes on without it has the mark only in its save.
+func _marked() -> bool:
+	return run.get_meta("sandbox", false) or run.extra.get("sandbox") == true
 
 
 func _ledger() -> Dictionary:
@@ -349,11 +354,11 @@ func _close_gate(outcome: String) -> void:
 func _take_sandbox_rows() -> void:
 	if not run.has_meta("sandbox_log"):
 		return
-	var rows: Array = run.get_meta("sandbox_log")
-	if rows.size() < _sandbox_seen:
+	var entries: Array = run.get_meta("sandbox_log")
+	if entries.size() < _sandbox_seen:
 		_sandbox_seen = 0
-	while _sandbox_seen < rows.size():
-		var entry: Dictionary = rows[_sandbox_seen]
+	while _sandbox_seen < entries.size():
+		var entry: Dictionary = entries[_sandbox_seen]
 		_sandbox_seen += 1
 		_push("sandbox", {"t": snappedf(float(entry.get("t", _t)), 0.01), "what": String(entry.get("what", "")), "args": str(entry.get("args", ""))})
 

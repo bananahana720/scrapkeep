@@ -6,9 +6,9 @@ extends SceneTree
 # - World 1's win says SHIFT COMPLETE in the hall it was won in, before the picture comes.
 # - The next park comes under the full cover. Whoever goes to the title before that stays there.
 # - The way to the last boss is covered too. A bot has no picture and goes on in the tick it always did.
-# PLANT --plant-open-ride -> [under the full cover]
-# PLANT --plant-late-picture -> [no later for the picture]
-# PLANT --plant-talks-over -> [waits for the last word]
+# PLANT --plant-open-ride -> [after the boss of park 2: the next park comes under the full cover], [the last boss comes under the full cover]
+# PLANT --plant-late-picture -> [the next park comes no later for the picture]
+# PLANT --plant-talks-over -> [after the boss of park 2: the picture waits for the last word]
 
 const Game := preload("res://src/game.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")

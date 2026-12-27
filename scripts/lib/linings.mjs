@@ -42,8 +42,13 @@ export function heightAt(ground, turned, x, z) {
   const fz = Math.min(Math.max((z + HALF) / STEP, 0), SIDE - 1 - 1e-6);
   const i = Math.floor(fx);
   const j = Math.floor(fz);
-  const [u, v] = [fx - i, fz - j];
-  const [a, b, c, d] = [0, 1, SIDE, SIDE + 1].map((k) => ground[j * SIDE + i + k]);
+  const u = fx - i;
+  const v = fz - j;
+  const at = j * SIDE + i;
+  const a = ground[at];
+  const b = ground[at + 1];
+  const c = ground[at + SIDE];
+  const d = ground[at + SIDE + 1];
   if (turned[j * (SIDE - 1) + i] === 1)
     return u >= v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
   return u + v <= 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
@@ -59,9 +64,13 @@ export function readTriangles(file) {
     const view = doc.bufferViews[accessor.bufferView];
     const start = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
     const stride = view.byteStride ?? width * bytes;
-    return Array.from({ length: accessor.count }, (_, n) =>
-      Array.from({ length: width }, (_byte, k) => read(start + n * stride + k * bytes)),
-    );
+    const rows = [];
+    for (let n = 0; n < accessor.count; n++) {
+      const row = [];
+      for (let k = 0; k < width; k++) row.push(read(start + n * stride + k * bytes));
+      rows.push(row);
+    }
+    return rows;
   };
   return doc.nodes
     .filter((node) => node.mesh !== undefined && !node.name.includes("-col"))
@@ -78,9 +87,10 @@ export function readTriangles(file) {
               (at) => (wide ? body.readUInt32LE(at) : body.readUInt16LE(at)),
               wide ? 4 : 2,
             ).flat();
-      return Array.from({ length: Math.floor(order.length / 3) }, (_, t) =>
-        [0, 1, 2].map((k) => points[order[3 * t + k]]),
-      );
+      const triangles = [];
+      for (let t = 0; t + 2 < order.length; t += 3)
+        triangles.push([points[order[t]], points[order[t + 1]], points[order[t + 2]]]);
+      return triangles;
     });
 }
 
@@ -97,20 +107,24 @@ export function measureLining(row, triangles, ground, turned) {
     at: null,
   };
   const look = (x, y, z) => {
-    const world = [row.at[0] + x * c + z * s, row.at[1] - x * s + z * c];
-    const gap = base + y - heightAt(ground, turned, ...world);
+    const east = row.at[0] + x * c + z * s;
+    const south = row.at[1] - x * s + z * c;
+    const gap = base + y - heightAt(ground, turned, east, south);
     if (out.at === null || Math.abs(gap) > Math.max(out.high, -out.low))
-      out.at = world.map(Math.round);
+      out.at = [Math.round(east), Math.round(south)];
     out.high = Math.max(out.high, gap);
     out.low = Math.min(out.low, gap);
     out.off += gap > LINING_MAX_M || gap < LINING_MIN_M ? 1 : 0;
     out.points += 1;
   };
-  const middle = (...points) =>
-    [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
-  for (const [p, q, r] of triangles)
-    for (const point of [p, q, r, middle(p, q), middle(q, r), middle(r, p), middle(p, q, r)])
-      look(...point);
+  const between = (p, q) => look((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2);
+  for (const [p, q, r] of triangles) {
+    for (const [x, y, z] of [p, q, r]) look(x, y, z);
+    between(p, q);
+    between(q, r);
+    between(r, p);
+    look((p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3, (p[2] + q[2] + r[2]) / 3);
+  }
   return out;
 }
 

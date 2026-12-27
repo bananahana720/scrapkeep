@@ -136,7 +136,7 @@ func _build_tool() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	for part in parts:
 		var name := String(part.name)
 		if name == "BoomFloat":
@@ -171,13 +171,6 @@ func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 	_lamp(-1)
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 static func _crafted_fallback_float() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -185,7 +178,7 @@ static func _crafted_fallback_float() -> ArrayMesh:
 	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.35, 0.35, 0.18, 10, 0.03, 0.8)
 	st.generate_tangents()
 	var built: ArrayMesh = st.commit()
-	built.surface_set_material(0, _dress_painted(Palette.solid(Palette.RUST)))
+	built.surface_set_material(0, EnemyModelKit.dress_plate(Palette.solid(Palette.RUST)))
 	return built
 
 

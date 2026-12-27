@@ -178,58 +178,6 @@ static func crafted_box_mesh(size: Vector3, bevel := 0.08) -> ArrayMesh:
 	)
 
 
-static func bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 16, bevel := 0.02, uv_scale := 0.5) -> void:
-	var hh := height * 0.5
-	var b := minf(bevel, minf(hh * 0.42, (r_out - r_in) * 0.25))
-	var prof := [
-		Vector2(r_in + b, hh),
-		Vector2(r_out - b, hh),
-		Vector2(r_out, hh - b),
-		Vector2(r_out, -hh + b),
-		Vector2(r_out - b, -hh),
-		Vector2(r_in + b, -hh),
-		Vector2(r_in, -hh + b),
-		Vector2(r_in, hh - b),
-	]
-	if b <= 0.0001:
-		prof = [Vector2(r_in, hh), Vector2(r_out, hh), Vector2(r_out, -hh), Vector2(r_in, -hh)]
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var radial := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-		for k in prof.size():
-			var p0: Vector2 = prof[k]
-			var p1: Vector2 = prof[(k + 1) % prof.size()]
-			var dr := p1.x - p0.x
-			var dy := p1.y - p0.y
-			var fn := (radial * (-dy) + Vector3.UP * dr).normalized()
-			var q0 := center + Vector3(c0 * p0.x, p0.y, s0 * p0.x)
-			var q1 := center + Vector3(c1 * p0.x, p0.y, s1 * p0.x)
-			var q2 := center + Vector3(c1 * p1.x, p1.y, s1 * p1.x)
-			var q3 := center + Vector3(c0 * p1.x, p1.y, s0 * p1.x)
-			_ring_tri(st, q0, q1, q2, fn, uv_scale)
-			_ring_tri(st, q0, q2, q3, fn, uv_scale)
-
-
-static func _ring_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, uv_scale: float) -> void:
-	var p1 := b
-	var p2 := c
-	if (p1 - a).cross(p2 - a).dot(n) > 0.0:
-		var tmp := p1
-		p1 = p2
-		p2 = tmp
-	for v in [a, p1, p2]:
-		st.set_normal(n)
-		var an := Vector3(absf(n.x), absf(n.y), absf(n.z))
-		var uv := Vector2(v.x, v.z) if (an.y >= an.x and an.y >= an.z) else (Vector2(v.z, v.y) if an.x >= an.z else Vector2(v.x, v.y))
-		st.set_uv(uv * uv_scale)
-		st.add_vertex(v)
-
-
 static func bolt_ring(st: SurfaceTool, center: Vector3, ring_r: float, count: int, bolt_r: float, bolt_h: float) -> void:
 	for i in count:
 		var a := TAU * float(i) / float(count)
@@ -247,7 +195,7 @@ static func crafted_grapple_mast_mesh(radius: float, height_m: float) -> ArrayMe
 		var ring_count := maxi(1, int(height_m / 6.5))
 		for k in ring_count:
 			var y := lerpf(-hh + 2.8, hh - 2.4, float(k + 1) / float(ring_count + 1))
-			bevel_ring(st, Vector3(0.0, y, 0.0), radius * 0.86, radius * 1.14, 0.42, 8, 0.05, 0.45)
+			CraftPropMeshes.bevel_ring(st, Vector3(0.0, y, 0.0), radius * 0.86, radius * 1.14, 0.42, 8, 0.05, 0.45)
 		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, hh - 0.45, 0.0), radius * 0.96, radius * 1.32, 0.9, 8, 0.07, 0.4)
 	)
 
@@ -277,7 +225,7 @@ static func crafted_conduit_mesh(radius: float, height_m: float) -> ArrayMesh:
 		var clamps := maxi(2, int(height_m / 11.0))
 		for i in clamps:
 			var y := lerpf(-hh + 2.5, hh - 2.5, float(i) / float(maxi(1, clamps - 1)))
-			bevel_ring(st, Vector3(0.0, y, 0.0), radius * 0.92, radius * 1.38, 0.65, 8, 0.08, 0.45)
+			CraftPropMeshes.bevel_ring(st, Vector3(0.0, y, 0.0), radius * 0.92, radius * 1.38, 0.65, 8, 0.08, 0.45)
 	)
 
 
@@ -285,7 +233,7 @@ static func crafted_band_mesh(radius: float, band_width := 0.72, band_height := 
 	var key := "band:%.2f:%.2f:%.2f" % [radius, band_width, band_height]
 	return _cached_mesh(key, func(st: SurfaceTool) -> void:
 		var r_in := maxf(0.4, radius - band_width)
-		bevel_ring(st, Vector3.ZERO, r_in, radius, band_height, 12, 0.12, 0.28)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, r_in, radius, band_height, 12, 0.12, 0.28)
 		bolt_ring(st, Vector3(0.0, band_height * 0.52, 0.0), (r_in + radius) * 0.5, 8, minf(0.24, band_width * 0.32), 0.24)
 		for k in 4:
 			var a := k * PI * 0.5 + PI * 0.25
@@ -299,9 +247,9 @@ static func crafted_beacon_cage_mesh(radius: float) -> ArrayMesh:
 	var key := "beacon_cage:%.2f" % radius
 	return _cached_mesh(key, func(st: SurfaceTool) -> void:
 		var r := radius
-		bevel_ring(st, Vector3(0.0, -r * 0.78, 0.0), r * 0.62, r * 1.06, r * 0.32, 8, r * 0.05, 0.35)
-		bevel_ring(st, Vector3.ZERO, r * 0.88, r * 1.08, r * 0.20, 8, r * 0.04, 0.35)
-		bevel_ring(st, Vector3(0.0, r * 0.76, 0.0), r * 0.56, r * 0.98, r * 0.28, 8, r * 0.05, 0.35)
+		CraftPropMeshes.bevel_ring(st, Vector3(0.0, -r * 0.78, 0.0), r * 0.62, r * 1.06, r * 0.32, 8, r * 0.05, 0.35)
+		CraftPropMeshes.bevel_ring(st, Vector3.ZERO, r * 0.88, r * 1.08, r * 0.20, 8, r * 0.04, 0.35)
+		CraftPropMeshes.bevel_ring(st, Vector3(0.0, r * 0.76, 0.0), r * 0.56, r * 0.98, r * 0.28, 8, r * 0.05, 0.35)
 		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, r * 1.12, 0.0), r * 0.74, r * 0.14, r * 0.56, 8, r * 0.04, 0.35)
 		for k in 4:
 			var a := k * PI * 0.5 + PI * 0.25
