@@ -13,6 +13,7 @@ written <picture>.import. Then import again, and commit the .import file with th
   colour, roughness, masks   BPTC, with smaller steps for the distance
   bump maps                  RGTC: as good in the same memory, and packed in no time. The name says it is one:
                              _n, _normal
+                             Not when its shader reads all three numbers itself (water_tube, hole_rock, dev_paint)
   measurements in a picture  leave them alone: heights, distances and edges that a shader reads as numbers bend
 
 Before you export a model from Blender:

@@ -2667,8 +2667,8 @@ export function lintL53(file, text, names) {
 
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
-// quirk: these hold measurements or stencil edges, which a compressed format would bend: shadows would get holes.
-const MEASUREMENTS = /\/(reach|spillway_skylight|worn_digits)\.\w+\.import$/;
+// quirk: these hold measurements or stencil edges, which a compressed format would bend: shadows would get holes, puddles corners.
+const MEASUREMENTS = /\/(reach|spillway_skylight|camp\/marks|worn_digits)\.\w+\.import$/;
 const loadedTexture = /\/assets\/(textures|models|cosmetics|park|ui\/title)\//;
 const LARGE_PX = 1024;
 const LARGE_BUMP_PX = 2048;
