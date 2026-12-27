@@ -2,11 +2,17 @@ extends SceneTree
 
 # A machine that calls out unseen gets one red spike beside the ball. It points at the machine, goes with it, and is gone
 # with it, also in a big fight, where a dead machine is not freed but kept for the next one. At its end it carries the badge
-# of that machine, the one the player knows from its hits. While that machine's own hit closes in on a standing ball, only the wedge of the hit speaks for it.
-# `--plant-stays` leaves the spike where the machine stood when it called, `--plant-kept` hides the death of a kept machine from it.
+# of that machine, the one the player knows from its hits. While a hit closes in on a slow ball from
+# that side, its own or another's, only the wedge of the hit speaks for the side. It keeps clear of the arrowheads of the way out.
+# `--plant-stays` leaves the spike where the machine stood when it called, `--plant-kept` hides the death of a kept machine from it,
+# `--plant-over` draws it over the hit of another machine from its side.
+# PLANT --plant-stays -> [it goes behind the ball with the machine]
+# PLANT --plant-kept -> [it is gone when its machine dies and is kept]
+# PLANT --plant-over -> [another machine's hit from its side: only the hit shows], [a little further off it does not flicker back]
 
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DangerMark := preload("res://src/ui/danger_mark.gd")
 const T := preload("res://tests/support/t.gd")
 const BALL := Vector3(0.0, 1.0, 0.0)
 
@@ -92,6 +98,7 @@ func _run() -> void:
 	t.eq("the ball rolls off, the spike is back", ring.wedges.map(func(wedge: Dictionary) -> bool: return wedge.has("left")), [true])
 	t.eq("it carries the badge of that machine", ring.wedges[0].foe, "lobber")
 	t.check("at its outer end, not on it", StopRing.badge_ahead() > points[0].x + StopRing.BADGE * 0.5, str(StopRing.badge_ahead()))
+	t.check("it begins beyond the arrowheads of the way out", StopRing.SPIKE_GAP >= DangerMark.ARROW * 4.0, str(StopRing.SPIKE_GAP))
 	machine.free()
 	await _drawn()
 	t.eq("it is gone with the machine", ring.wedges.size(), 0)
@@ -104,6 +111,7 @@ func _run() -> void:
 	await _drawn()
 	t.eq("it is gone when its machine dies and is kept", ring.wedges.size(), 0)
 	kept.free()
+	await _beside_a_hit()
 	var part := BossPart.new()
 	part.add_to_group("enemy")
 	root.add_child(part)
@@ -112,6 +120,34 @@ func _run() -> void:
 	await _drawn()
 	t.eq("a call beside a boss part shows too", ring.wedges.size(), 1)
 	quit(t.verdict())
+
+
+# Another machine strikes a slow ball from the caller's side, then the caller has gone round to the other side.
+func _beside_a_hit() -> void:
+	var spikes := func() -> int: return ring.wedges.filter(func(wedge: Dictionary) -> bool: return wedge.has("left")).size()
+	var striker := _machine(Vector3(0.0, 1.0, -15.0))
+	var caller := _machine(Vector3(5.0, 1.0, -30.0))
+	var farther := _machine(Vector3(5.0, 1.0, -30.6))
+	farther.kind = "chaser"
+	if T.plant_active("--plant-over"):
+		ring.same_side = Vector2(2.0, 2.0)
+	LandingBook.watch(BALL, 0.0, true, 1)
+	LandingBook.claim(striker, 0.5)
+	game.events.world_fact.emit(StopRing.CALL_FACT, caller.global_position)
+	await physics_frame
+	await _drawn()
+	t.eq("another machine's hit from its side: only the hit shows", [ring.wedges.size(), spikes.call()], [1, 0])
+	caller.global_position = Vector3(18.0, 1.0, -30.0)
+	await _drawn()
+	t.eq("a little further off it does not flicker back", spikes.call(), 0)
+	caller.global_position = Vector3(30.0, 1.0, 0.0)
+	await _drawn()
+	t.eq("from another side both show", [ring.wedges.size(), spikes.call()], [2, 1])
+	t.eq("of two that stand together the nearer one gives the badge", ring.wedges[-1].foe, "lobber")
+	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
+	for machine: Machine in [striker, caller, farther]:
+		machine.free()
+	await _drawn()
 
 
 func _machine(at: Vector3) -> Machine:

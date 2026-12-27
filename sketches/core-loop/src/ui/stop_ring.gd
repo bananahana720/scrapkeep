@@ -3,7 +3,8 @@ extends Control
 # Red light round a slow ball, drawn over it: a solid wedge closes in from each attacker's side
 # and touches the ball as its hit lands. Two cream arrowheads show the side nobody covers.
 # A machine the player has not seen that calls out (enemy.gd) has a long spike instead, that points away from the ball at
-# the machine and goes with it, and carries that machine's badge at its end, the one it has when it hits. While its hit already closes in, that wedge alone speaks for it.
+# the machine and goes with it, and carries that machine's badge at its end, the one it has when it hits. While a hit already
+# closes in from that side, its own or another's, the wedge of that hit alone speaks for the side.
 # Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -26,8 +27,8 @@ const LINGER_S := 0.6
 const CHEVRON_RUN := 1.1
 const CALL_FACT := "machine_calls"
 const CALL_S := 1.5
-# The spike: how far off the ring it begins, its length and half its width, with an ink rim so that it stands off rust.
-const SPIKE_GAP := 26.0
+# The spike: how far off the ring it begins, beyond the two arrowheads of the way out, its length and half its width, with an ink rim so that it stands off rust.
+const SPIKE_GAP := 64.0
 const SPIKE_LENGTH := 80.0
 const SPIKE_HALF := 15.0
 const SPIKE_NOTCH := 18.0
@@ -40,6 +41,9 @@ const SPIKE_IN_S := 0.12
 const SPIKE_OUT_S := 0.2
 # The machine that called stood no further than this from where the call came from.
 const CALLER_M := 1.0
+
+# A hit within the first angle of a spike speaks for its side, until it is further off than the second.
+var same_side := Vector2(cos(deg_to_rad(25.0)), cos(deg_to_rad(35.0)))
 
 var game
 # Wedges as last drawn, for checks: attacker id, how far in (0 to 1), and the
@@ -65,7 +69,7 @@ func setup(game_ref) -> void:
 func _on_fact(kind: String, at: Vector3) -> void:
 	if kind == CALL_FACT:
 		var who := _caller(at)
-		var heard := {"at": at, "left": CALL_S, "who": who, "id": who.get_instance_id() if who != null else 0,
+		var heard := {"at": at, "left": CALL_S, "covered": false, "who": who, "id": who.get_instance_id() if who != null else 0,
 			"foe": FoeShapes.id_of(String(who.get("kind"))) if who != null else FoeShapes.NEUTRAL}
 		_calls.append(heard)
 		if who != null and who.has_signal("died"):
@@ -75,10 +79,14 @@ func _on_fact(kind: String, at: Vector3) -> void:
 
 # The machine that stands where the call came from.
 func _caller(at: Vector3) -> Node3D:
+	var nearest: Node3D = null
+	var apart := CALLER_M
 	for machine: Node3D in get_tree().get_nodes_in_group("enemy"):
-		if machine.global_position.distance_to(at) < CALLER_M:
-			return machine
-	return null
+		var off := machine.global_position.distance_to(at)
+		if off < apart:
+			nearest = machine
+			apart = off
+	return nearest
 
 
 func shown() -> bool:
@@ -110,9 +118,13 @@ func _process(delta: float) -> void:
 		elif one.id != 0:
 			one.left = 0.0
 	_calls = _calls.filter(func(one): return one.left > 0.0 and game != null and game.flow.in_play())
+	var hits := wedges.duplicate()
 	for one in _calls:
-		if not closing.has(one.id):
-			wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(one.at), "left": one.left, "foe": one.foe})
+		var dir := _screen_dir(one.at)
+		var limit := same_side.y if one.covered else same_side.x
+		one.covered = hits.any(func(hit: Dictionary) -> bool: return dir.dot(hit.dir) > limit)
+		if not closing.has(one.id) and not one.covered:
+			wedges.append({"id": 0, "near": 0.0, "dir": dir, "left": one.left, "foe": one.foe})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
 	if was or not wedges.is_empty() or shown():
 		queue_redraw()
