@@ -69,7 +69,6 @@ var strikes := 0
 var popped := [false, false, false, false, false]
 var buoy_throws := 0
 var buoy_returns := 0
-var buoy_knockouts := 0
 
 var _heading := Vector3.FORWARD
 var _origin := Vector3.ZERO
@@ -403,7 +402,6 @@ func _live_buoy(delta: float) -> bool:
 		_buoy_pos = _buoy_return_from.lerp(global_position + Vector3.UP * 0.8, ru)
 		_place_buoy_visual(_buoy_pos, _buoy_return_t * 16.0)
 		if ru >= 1.0:
-			buoy_knockouts += 1
 			scrap_value = BASE_SCRAP * 2
 			if world_root != null and is_inside_tree():
 				FxLibrary.burst(world_root, "plate_chunks", global_position + Vector3.UP * 0.8, 14)

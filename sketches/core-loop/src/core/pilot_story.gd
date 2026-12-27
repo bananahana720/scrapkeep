@@ -36,15 +36,6 @@ const SHORT_TOKENS := {
 	"tally": "tally",
 	"remembered_cannon": "cannon",
 }
-const TOKEN_TO_CLASS := {
-	"patch": "line_splicer",
-	"sable": "pylon_engineer",
-	"rivet": "runner_gunner",
-	"kest": "demolitions_caster",
-	"tarn": "tarn",
-	"tally": "tally",
-	"cannon": "remembered_cannon",
-}
 
 const CHAPTERS_PER_CAST := 5
 const TITLE_WORDS := 3
@@ -1623,12 +1614,6 @@ static func _all_present(pilots: Array, flying_class: String, standing_ids: Arra
 		if String(p) != flying_class and not String(p) in standing_ids:
 			return false
 	return true
-
-
-static func patch_node(node_id: String) -> Dictionary:
-	if not PATCH_TRAIL.has(node_id):
-		return {}
-	return (PATCH_TRAIL[node_id] as Dictionary).duplicate(true)
 
 
 # The rogue whose clue opens a room fell here, in this run: from now on the room lies further along the

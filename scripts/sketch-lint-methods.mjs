@@ -17,7 +17,7 @@ export const ASKED_ON_PURPOSE = {
 };
 
 // quirk: dead branches that wait for their owner as file, name, how often the file asks. A row only ever goes down.
-export const WAITING = [["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"]];
+export const WAITING = [];
 
 export const SIGNALS_ASKED_ON_PURPOSE = {
   hotwire_offered: "a test asserts that it is gone",

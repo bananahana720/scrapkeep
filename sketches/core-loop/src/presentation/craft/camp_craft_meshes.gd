@@ -384,26 +384,6 @@ static func _sandstone_shader_mat(key: String, base_col: Color, secondary_col: C
 	return mat
 
 
-static func sandstone_material() -> ShaderMaterial:
-	return _sandstone_shader_mat(
-		"camp_sandstone_plaza",
-		Palette.SANDSTONE,
-		Palette.SANDSTONE.darkened(0.05),
-		5.2,
-		0.4,
-	)
-
-
-static func berm_material() -> ShaderMaterial:
-	return _sandstone_shader_mat(
-		"camp_sandstone_berm",
-		Palette.SANDSTONE.darkened(0.18),
-		Palette.SANDSTONE.darkened(0.28),
-		3.6,
-		1.4,
-	)
-
-
 static func iron_material() -> ShaderMaterial:
 	return CraftLookdev.preset_material("oil_slicked_iron")
 

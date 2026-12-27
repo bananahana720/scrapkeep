@@ -88,7 +88,6 @@ var _tier_ring_mats: Array[StandardMaterial3D] = []
 var _guide_arc: MeshInstance3D
 var _bell_prompt: Label3D
 var _pot_prompt: Label3D
-var _wheel_prompt: Label3D
 var _bell_swing := 0.0
 var _bell_swing_t := 0.0
 var _pot_pop := 0.0
@@ -159,7 +158,6 @@ func clear() -> void:
 	_guide_arc = null
 	_bell_prompt = null
 	_pot_prompt = null
-	_wheel_prompt = null
 	_bell_swing = 0.0
 	_bell_swing_t = 0.0
 	_pot_pop = 0.0
@@ -505,7 +503,7 @@ func _build_props() -> void:
 			CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.28, 0.24, 0.32, 8, 0.04, 0.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)))
 		hub.material_override = brass_mat
 		_wheel_spin_node.add_child(hub)
-	_wheel_prompt = _prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
+	_prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
 
 	_build_floor_signifiers()
 

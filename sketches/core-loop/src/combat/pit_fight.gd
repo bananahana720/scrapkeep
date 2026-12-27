@@ -404,7 +404,10 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	if not fresh:
 		hoist.raise(hoist.slam_speed())
 		return
-	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
+	var punch: float = rig.slam_punch(i, at)
+	if punch > 0.0:
+		last_punch = punch
+	hoist.strike(i, punch, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
 

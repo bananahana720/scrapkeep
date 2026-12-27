@@ -119,6 +119,6 @@ func _activity() -> void:
 	var run = _game.run
 	var cogs: int = run.cogs
 	var scrap: int = run.scrap
-	acts._pay_scrap(site, site.global_position)
+	acts.pay_scrap(site, site.global_position)
 	_check("activity pays cogs", site != null and run.cogs > cogs and run.cogs - cogs == run.scrap - scrap and run.scrap > scrap,
 		"cogs %d -> %d, scrap %d -> %d" % [cogs, run.cogs, scrap, run.scrap])

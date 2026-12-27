@@ -35,45 +35,6 @@ const MAX_CASCADE_DEPTH := 2
 const MAX_REACTIONS_PER_PASS := 12
 const MAX_ACTIVE_ZONES := 64
 
-const VISUAL_GRAMMAR := {
-	TAG_ELECTRIFIED: {
-		"color": Palette.ARC,
-		"shape": "ring_bolt",
-		"sound": "arc_crackle",
-		"word": "Live current",
-	},
-	TAG_BURNING: {
-		"color": Palette.COPPER,
-		"shape": "starburst_ember",
-		"sound": "forge_hiss",
-		"word": "Hot slag flame",
-	},
-	TAG_SLAG_COATED: {
-		"color": Palette.AMBER,
-		"shape": "hex_puddle",
-		"sound": "slag_bubble",
-		"word": "Conductive slag",
-	},
-	TAG_MAGNETIC: {
-		"color": Palette.COBALT,
-		"shape": "bracket_flux",
-		"sound": "coil_hum",
-		"word": "Magnetic pull",
-	},
-	TAG_COOLANT_BRITTLE: {
-		"color": Palette.ICE,
-		"shape": "shard_crust",
-		"sound": "cryo_tick",
-		"word": "Brittle quench",
-	},
-	TAG_SOAKED_CONDUCTIVE: {
-		"color": Color("548b84"),
-		"shape": "ripple_pool",
-		"sound": "sluice_wash",
-		"word": "Wet conductor",
-	},
-}
-
 const REACTIONS := {
 	"electrified+slag_coated": {
 		"id": &"conductive_arc_chain",
@@ -283,10 +244,6 @@ static func validate_payload(payload: Dictionary) -> Array[String]:
 	return problems
 
 
-static func grammar_for(tag: StringName) -> Dictionary:
-	return VISUAL_GRAMMAR.get(tag, {})
-
-
 static func _emitter_base(source_id: String) -> String:
 	var cut := source_id.find("#")
 	var base := source_id.substr(0, cut) if cut >= 0 else source_id
@@ -370,13 +327,6 @@ func actor_tags(actor_id: String) -> Array[StringName]:
 		if tags_map.has(tag_name) and float(tags_map[tag_name]["expires"]) > _clock:
 			out.append(tag_name)
 	return out
-
-
-func actor_has_tag(actor_id: String, tag: StringName) -> bool:
-	if not _actors.has(actor_id):
-		return false
-	var tags_map: Dictionary = _actors[actor_id]["tags"]
-	return tags_map.has(tag) and float(tags_map[tag]["expires"]) > _clock
 
 
 func actor_tag_serial(actor_id: String, tag: StringName) -> int:

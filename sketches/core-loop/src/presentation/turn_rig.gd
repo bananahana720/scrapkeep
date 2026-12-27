@@ -235,10 +235,6 @@ func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
 		_jet_left = JET_S
 
 
-func jet_shown() -> bool:
-	return is_instance_valid(_jet) and _jet.visible
-
-
 func _step_jet(delta: float) -> void:
 	if not is_instance_valid(_jet):
 		return

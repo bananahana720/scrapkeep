@@ -124,10 +124,10 @@ const TRIM_DB := {
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
 	"threat_tick": -9.2, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -8.2, "threat_tear": -8.5, "stop_rev": -3.1,
-	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
-	"warn_cut": -7.0, "warn_winch": -10.9, "warn_dive": -7.0,
+	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_lure": -7.0,
+	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
-	"flank_call": -6.0, "boil_rumble": -5.0,
+	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
 	"sable_ready": -5.0, "rivet_ready": -5.0, "kest_ready": -4.0, "tarn_ready": -5.0, "tally_ready": -5.0, "cannon_ready": -5.0, "patch_ready": -5.0,
@@ -2453,18 +2453,20 @@ static func _stop_rev() -> PackedFloat32Array:
 
 
 static func _warn_burrow() -> PackedFloat32Array:
-	return _mix([[_tone(0.38, _hz(39), _hz(51), "saw_dark", 3.0), 0, 0.8],
-		[_noise(0.09, 350.0, 180.0, 35.0), 0, 0.7],
-		[_noise(0.1, 500.0, 250.0, 28.0), Synth.seconds(0.14), 1.0]])
+	return _mix([[_bite(3200.0, 1300.0, 0.08), 0, 1.0],
+		[_bite(3200.0, 1300.0, 0.08), Synth.seconds(0.19), 1.0],
+		[_bite(3200.0, 1300.0, 0.08), Synth.seconds(0.38), 1.0],
+		[_tone(0.44, _hz(39), _hz(51), "saw_dark", 3.0), 0, 0.2]], true)
 
 
 static func _warn_bore() -> PackedFloat32Array:
 	var parts := []
 	for at in [0.0, 0.12, 0.2]:
-		parts.append([_noise(0.035, 1800.0, 800.0, 80.0), Synth.seconds(at), 0.7])
-		parts.append([_tone(0.06, _hz(44), _hz(44), "square_dark", 35.0), Synth.seconds(at), 0.5])
-	parts.append([_fm(0.18, _hz(56), 1.41, 3.0, 16.0), Synth.seconds(0.28), 1.0])
-	return _mix(parts)
+		parts.append([_bite(2200.0, 1500.0, 0.05), Synth.seconds(at), 1.0])
+		parts.append([_tone(0.06, _hz(44), _hz(44), "square_dark", 35.0), Synth.seconds(at), 0.25])
+	parts.append([_fm(0.26, _hz(56), 1.41, 3.0, 7.0), Synth.seconds(0.28), 0.35])
+	parts.append([_noise(0.26, 1800.0, 3200.0, 5.0, 0.01), Synth.seconds(0.28), 0.9])
+	return _mix(parts, true)
 
 
 static func _breach_crack() -> PackedFloat32Array:
@@ -2475,27 +2477,31 @@ static func _breach_crack() -> PackedFloat32Array:
 
 
 static func _warn_lure() -> PackedFloat32Array:
-	return _mix([[_noise(0.52, 250.0, 1400.0, 3.0, 0.18), 0, 0.9],
-		[_tone(0.52, _hz(44), _hz(44), "sine", 2.0), 0, 0.65],
-		[_tone(0.4, _hz(51), _hz(51), "sine", 3.0), Synth.seconds(0.08), 0.45]])
+	return _mix([[_noise(0.52, 1600.0, 3400.0, 2.0, 0.12), 0, 1.0], [_bite(2600.0, 2400.0), 0, 1.4],
+		[_tone(0.52, _hz(68), _hz(68), "sine", 2.0), 0, 0.3],
+		[_tone(0.4, _hz(75), _hz(75), "sine", 3.0), Synth.seconds(0.08), 0.25],
+		[_tone(0.52, _hz(44), _hz(44), "sine", 2.0), 0, 0.25]])
 
 
 static func _warn_cut() -> PackedFloat32Array:
-	return _mix([[_noise(0.025, 4200.0, 1800.0, 120.0), 0, 0.8],
-		[_fm(0.29, _hz(58), 2.71, 5.0, 12.0, -12.0), 0, 1.0]])
+	return _mix([[_bite(4200.0, 2600.0, 0.05), 0, 1.0],
+		[_bite(4200.0, 2600.0, 0.05), Synth.seconds(0.08), 1.0],
+		[_fm(0.34, _hz(87), 2.71, 1.2, 5.0, -2.0), Synth.seconds(0.17), 0.7],
+		[_fm(0.29, _hz(58), 2.71, 5.0, 8.0, -12.0), Synth.seconds(0.17), 0.25]], true)
 
 
 static func _warn_winch() -> PackedFloat32Array:
-	var parts := [[_tone(0.43, _hz(46), _hz(46), "square_dark", 2.0), 0, 0.25]]
-	for at in [0.0, 0.13, 0.26]:
+	var parts := [[_tone(0.55, _hz(46), _hz(46), "square_dark", 2.0), 0, 0.25]]
+	for at in [0.0, 0.15, 0.3, 0.45]:
 		parts.append([_fm(0.1, _hz(46), 3.5, 4.0, 28.0), Synth.seconds(at), 0.35])
 		parts.append([_bite(2400.0, 1800.0), Synth.seconds(at), 1.0])
 	return _mix(parts, true)
 
 
 static func _warn_dive() -> PackedFloat32Array:
-	return _mix([[_noise(0.56, 1800.0, 350.0, 4.0, 0.06), 0, 0.45],
-		[_tone(0.56, _hz(58), _hz(51), "sine", 1.8), 0, 1.0]])
+	return _mix([[_noise(0.56, 4200.0, 1500.0, 3.0, 0.02), 0, 0.9], [_bite(3000.0, 2400.0), 0, 0.7],
+		[_tone(0.56, _hz(94), _hz(87), "sine", 1.8), 0, 0.25],
+		[_tone(0.56, _hz(58), _hz(51), "sine", 1.8), 0, 0.2]])
 
 
 static func _warn_tether() -> PackedFloat32Array:
@@ -2527,10 +2533,10 @@ static func _flank_call() -> PackedFloat32Array:
 
 
 static func _boil_rumble() -> PackedFloat32Array:
-	return _mix([[_fm(0.9, _hz(31), 1.5, 2.5, 2.0, 3.0), 0, 0.9],
-		[_noise(0.8, 300.0, 900.0, 2.5, 0.08), Synth.seconds(0.1), 0.5],
-		[_noise(0.06, 1400.0, 700.0, 40.0), Synth.seconds(0.5), 0.35],
-		[_noise(0.06, 1700.0, 800.0, 40.0), Synth.seconds(0.72), 0.3]])
+	return _mix([[_fm(0.9, _hz(31), 1.5, 2.5, 2.0, 3.0), 0, 0.45],
+		[_noise(0.8, 300.0, 900.0, 2.5, 0.08), Synth.seconds(0.1), 0.3],
+		[_bite(1600.0, 2200.0, 0.08), 0, 0.9], [_bite(1800.0, 2600.0, 0.08), Synth.seconds(0.3), 0.95],
+		[_bite(2000.0, 2900.0, 0.08), Synth.seconds(0.5), 1.0], [_bite(2200.0, 3200.0, 0.08), Synth.seconds(0.65), 1.05]], true)
 
 
 static func _motif_score(id: String, at: int, instrument: String, gain: float, octave := 0) -> Array:

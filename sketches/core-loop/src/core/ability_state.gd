@@ -230,7 +230,6 @@ var attack_speed := 1.0
 var running := ""
 var running_left := 0.0
 var state_changes := 0
-var sprint_cancels := 0
 var _requests := []
 var _sprint_cancel := false
 var casting := UNSTARTED
@@ -544,7 +543,6 @@ func _resolve(delta: float) -> void:
 		state_changes += 1
 		if (_slots[name] as Slot).cancels_sprint:
 			_sprint_cancel = true
-			sprint_cancels += 1
 		_post_running_buff()
 		return
 	if running != "":

@@ -417,14 +417,6 @@ static func micro_mutation(part_id: String) -> Dictionary:
 	return row.duplicate(true) if not row.is_empty() else {}
 
 
-static func micro_mutation_ids() -> Array:
-	return MICRO_MUTATIONS.keys()
-
-
-static func all_micro_mutation_ids() -> Array:
-	return MICRO_MUTATIONS.keys() + FLAT_MICRO_MUTATIONS.keys()
-
-
 static func has_micro_mutation(held: Array, part_id: String) -> bool:
 	return (MICRO_MUTATIONS.has(part_id) or FLAT_MICRO_MUTATIONS.has(part_id)) and part_id in held
 
@@ -1045,7 +1037,6 @@ const HOTWIRED := {
 		"downside": {"icon": "cat_utility", "words": "−{magnet}% magnet reach"},
 		"part": {"verb": "Costs magnet reach", "family": "stat", "magnet": 1.0 - BURDEN_MAGNET_LOSS}},
 }
-const RECYCLE_COMMON := 10
 
 const EVOLVED := {
 	"breaker_drive": {"name": "Breaker Drive", "verb": "Hit 35% harder, +8 punch", "text": "+8 punch, +35% weapon damage. From Wrecking Ball.",
@@ -1188,10 +1179,6 @@ static func without_withheld(ids: Array, class_id: String, held: Array, luck: in
 	return out
 
 
-static func _pick_rarity(rng: RandomNumberGenerator, allowed: Array) -> String:
-	return _pick_rarity_scaled(rng, allowed, 1.0)
-
-
 static func _pick_rarity_scaled(rng: RandomNumberGenerator, allowed: Array, rare_mult := 1.0) -> String:
 	var tier_mult: float = float(RunTier.row(active_tier()).rare_weight) if active_tier() != 0 else 1.0
 	var combined_rare := tier_mult * rare_mult
@@ -1236,10 +1223,6 @@ static func graduated_catalogue() -> Array[Resource]:
 	return JuryRigSynergies.all_catalogue()
 
 
-static func graduated_part(part_id: StringName) -> Resource:
-	return JuryRigSynergies.load_part(part_id)
-
-
 static func rows() -> Dictionary:
 	if _rows.is_empty():
 		for key in CATALOGUE:
@@ -1258,10 +1241,6 @@ static func all_rows() -> Dictionary:
 		for key in EXPANSION_PARTS:
 			_all_rows[key] = _settled(ItemGen.finish(key, EXPANSION_PARTS[key]))
 	return _all_rows
-
-
-static func expansion_ids() -> Array:
-	return EXPANSION_PARTS.keys()
 
 
 static func all_evolved() -> Dictionary:
@@ -1496,10 +1475,6 @@ static func _grapple_mut_spec(part_id: String) -> Dictionary:
 		"cap": 1, "stack": "capped"}
 
 
-static func hotwire_recycle(part_id: String) -> int:
-	return int(hotwired(part_id).get("recycle_commons", 0)) * RECYCLE_COMMON
-
-
 static func seam_met(need: String) -> bool:
 	return need == "" or seams.get(need, false)
 
@@ -1554,10 +1529,6 @@ static func shop_line(part_id: String, level := 1) -> String:
 	if d.punch > 0.0 and not "punch" in d.text.to_lower():
 		line += ". +%d punch" % int(d.punch)
 	return line
-
-
-static func offer_shop_line(part_id: String, held: Array) -> String:
-	return shop_line(part_id, next_level(part_id, held))
 
 
 static func milestone_ids() -> Array:

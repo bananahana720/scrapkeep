@@ -156,11 +156,12 @@ func _way_out_open() -> void:
 	_t.eq("it still is", _c.game.flow.state_name(), "gates")
 
 
-# The run on the disk is damaged. A quit would lose it, the row does not.
+# The run on the disk is damaged, and the copy beside it as well. A quit would lose it, the row does not.
 func _save_unreadable() -> void:
 	var good: PackedByteArray = FileAccess.get_file_as_bytes(_c.path)
 	var menu = _open()
 	_c.put_file(_c.path, "{".to_utf8_buffer())
+	_c.put_file(_c.path + ".bak", "{".to_utf8_buffer())
 	var cogs: int = _c.game.run.cogs
 	_by_key(menu)
 	_t.check("without a readable save the run stays, and the menu says why", menu.is_open() and menu.note_text() != "" and _c.game.flow.in_play() and _c.game.run.cogs == cogs, menu.note_text())

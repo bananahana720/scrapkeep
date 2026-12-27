@@ -51,7 +51,6 @@ var _tunnel_from := Vector3.ZERO
 var _tick_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
-var _skim_base_y := 0.0
 var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
@@ -419,7 +418,6 @@ func _go_live() -> void:
 		_set_hidden(false)
 		airborne_skim = true
 		wall_skims += 1
-		_skim_base_y = Telegraph.ground_under(terrain, global_position) + half_height
 		_skim_origin = global_position
 		_skim_hit = false
 		return
@@ -481,6 +479,26 @@ func _on_end() -> void:
 		if terrain != null:
 			global_position.y = Telegraph.ground_under(terrain, global_position) + half_height
 		_set_hidden(true)
+
+
+# Held while it is up, it stays up: its attack ends without the dive that follows one.
+func hold_still() -> void:
+	var up := not hidden
+	super()
+	if up and not is_dead():
+		_dived = false
+		_spoil.hide()
+		_set_hidden(false)
+		_pose()
+
+
+func let_go() -> void:
+	if hidden or phase != Phase.ROAM or is_dead() or not is_inside_tree():
+		return
+	_dived = true
+	_t = 0.0
+	_spoil.dive(_floor_point(global_position))
+	_set_hidden(true)
 
 
 func _pin_airborne(at: Vector3) -> void:

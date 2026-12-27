@@ -143,12 +143,6 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 		"heard_from_body": spec.get("heard_from_body", false), "ends_with_windup": spec.get("ends_with_windup", false)}
 
 
-static func timing_window(kind: String, enemy: Object, attack: String) -> Dictionary:
-	var cue := row(kind, enemy, attack)
-	var startup := float(cue.get("lead_seconds", -1.0)) if not cue.is_empty() else -1.0
-	return TelegraphRecord.window_of(attack if attack != "" else kind, startup)
-
-
 static func remaining_seconds(cue: Dictionary, progress: float) -> float:
 	return TelegraphRecord.remaining_seconds(float(cue.get("lead_seconds", 0.0)), progress)
 

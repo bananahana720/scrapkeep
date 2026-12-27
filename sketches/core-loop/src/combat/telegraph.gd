@@ -274,10 +274,6 @@ func timing_progress() -> float:
 	return clampf(progress, 0.0, 1.0)
 
 
-func timing_phase() -> String:
-	return TelegraphRecord.PHASE_ACTIVE if progress >= 1.0 else TelegraphRecord.PHASE_STARTUP
-
-
 func remaining_warn() -> float:
 	return TelegraphRecord.remaining_seconds(warn_seconds, progress)
 

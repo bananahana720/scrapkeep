@@ -58,7 +58,6 @@ var toss_mps := 0.0
 
 var _halves := PackedFloat32Array()
 var _ground := Callable()
-var _wall_m := 0.0
 var _drained := 0.0
 
 
@@ -73,7 +72,6 @@ func _init(line: Array, wall_m: float, basin: Rect2, level: float, deep: float, 
 	pond_level = level
 	pond_deep = deep
 	_ground = ground
-	_wall_m = wall_m
 	front = wall_m
 	_survey()
 
@@ -194,10 +192,11 @@ func surface(point: Vector3) -> float:
 	var top := -INF
 	if phase != GONE and pond.has_point(Vector2(point.x, point.z)):
 		top = pond_level - pond_drop()
-	var at := locate(point)
-	var deep := depth_at(at)
-	if deep > 0.0:
-		top = maxf(top, level_at(at.x, _base(at.x), ground) + deep)
+	if phase == RUNNING:
+		var at := locate(point)
+		var deep := depth_at(at)
+		if deep > 0.0:
+			top = maxf(top, level_at(at.x, _base(at.x), ground) + deep)
 	return top if top > ground else -INF
 
 

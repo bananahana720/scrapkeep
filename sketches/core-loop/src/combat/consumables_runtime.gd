@@ -6,6 +6,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Counter := preload("res://src/combat/counter.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -401,13 +402,11 @@ func _step_nitro_siphon(enemies: Array) -> int:
 			if enemy.global_position.distance_to(ball) <= rip_r + 12.0:
 				if enemy.has_method("pop_all_floats"):
 					ripped += enemy.pop_all_floats(false)
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
+				enemy.drop_everything()
 		elif kind == "jolt_layer":
 			if enemy.get("field") != null and enemy.global_position.distance_to(ball) <= rip_r + 10.0:
+				enemy.drop_everything()
 				enemy.field = null
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
 				ripped += 1
 		elif kind == "gap_net":
 			var nets = enemy.get("nets")
@@ -419,8 +418,8 @@ func _step_nitro_siphon(enemies: Array) -> int:
 							enemy.tear_net(net)
 							ripped += 1
 		elif kind == "netcaster":
-			if enemy.global_position.distance_to(ball) <= rip_r + 8.0 and enemy.has_method("cancel_attack"):
-				enemy.cancel_attack()
+			if enemy.phase != Counter.Phase.ROAM and enemy.global_position.distance_to(ball) <= rip_r + 8.0:
+				enemy.drop_everything()
 				ripped += 1
 	return ripped
 
@@ -502,14 +501,15 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			slot_pos.y = float(combat.ground.height(slot_pos.x, slot_pos.z)) + hh
 		else:
 			slot_pos.y = enemy.global_position.y
-		if enemy.has_method("cancel_attack"):
-			enemy.cancel_attack()
+		if enemy is EnemyBase:
+			enemy.hold_still()
 		var id := enemy.get_instance_id()
 		if not _memo_frozen.has(id):
 			_memo_frozen[id] = {
 				"enemy": enemy,
 				"pos": slot_pos,
 				"prev_mode": enemy.process_mode,
+				"prev_disable": enemy.disable_mode if enemy is CollisionObject3D else 0,
 			}
 		else:
 			_memo_frozen[id]["pos"] = slot_pos
@@ -518,6 +518,9 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			(enemy as CharacterBody3D).velocity = Vector3.ZERO
 		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
 			combat.add_shred(enemy, float(enemy.plating_now()) / maxf(float(combat.SHRED_PER_PUNCH), 0.01))
+		# A body whose process stops leaves the physics too, and the ball would roll through it without a hit.
+		if enemy is CollisionObject3D:
+			enemy.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	post_buff("consumable_foreman_memo", String(row["icon"]), Palette.SAND, memo_left)
 	return {"duration_s": dur, "frozen": targets.size(), "cost": paid_cost}
@@ -541,6 +544,10 @@ func _release_memo_formation() -> void:
 		var enemy = entry["enemy"]
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
 			enemy.process_mode = int(entry.get("prev_mode", Node.PROCESS_MODE_INHERIT))
+			if enemy is CollisionObject3D:
+				enemy.disable_mode = int(entry["prev_disable"])
+			if enemy is EnemyBase:
+				enemy.let_go()
 	_memo_frozen.clear()
 
 

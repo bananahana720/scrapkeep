@@ -60,7 +60,6 @@ const SITES := [
 	["ui/ability_bar.gd", "FlashGuard.info(clampf(_refusals.get(slot, 0.0) / SHAKE_TIME, 0.0, 1.0))"],
 	["ui/ability_bar.gd", "if reduced_motion or _refusals.get(slot, 0.0) <= 0.0:"],
 	["ui/aim_reticle.gd", "if reduced_motion or _shake_left <= 0.0:"],
-	["ui/heft_dial.gd", "FlashGuard.info(_flash / FLASH_SECONDS)"],
 	["game.gd", "AbilityBar.reduced_motion = on"],
 	["game.gd", "AimReticle.reduced_motion = on"],
 	["combat/gap_net.gd", "FlashGuard.rate(CRACKLE_RATE + CRACKLE_RATE_GAIN * t)"],

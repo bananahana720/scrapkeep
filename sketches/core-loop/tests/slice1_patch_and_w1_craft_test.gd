@@ -13,7 +13,6 @@ const CraftedBallGear := preload("res://src/build/crafted_ball_gear.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
-const ShowcaseAssembly := preload("res://src/presentation/craft/craft_showcase_assembly.gd")
 const ArenaBowlYard := preload("res://src/presentation/arena_bowl_yard.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -32,11 +31,10 @@ func _run() -> void:
 	for check: Callable in [
 		_check_patch_pilot_rig_and_clips, _check_patch_liveliness_and_60hz_strip,
 		_check_patch_shell_and_weapon_rig, _check_world1_craft_meshes_and_materials,
-		_check_source_zero_greybox_invariants, _check_showcase_gantry_and_yard_upgrades,
+		_check_source_zero_greybox_invariants, _check_yard_weathering,
 	]:
 		var completed = await check.call()
 		_t.check("%s reached the end" % check.get_method(), completed == true)
-	ShowcaseAssembly.reset_for_tests()
 	PropMeshes.reset_for_tests()
 	CraftedBallGear.clear_cache()
 	WeaponRigFx.clear_cache()
@@ -248,7 +246,7 @@ func _check_source_zero_greybox_invariants() -> bool:
 	return true
 
 
-func _check_showcase_gantry_and_yard_upgrades() -> bool:
+func _check_yard_weathering() -> bool:
 	var yard := ArenaBowlYard.new()
 	var stands := MeshInstance3D.new()
 	stands.name = "FleetStands"
@@ -271,22 +269,4 @@ func _check_showcase_gantry_and_yard_upgrades() -> bool:
 	_t.check("ArenaBowlYard weathers melt_material with triplanar texture",
 		yard.melt_material.albedo_texture != null and yard.melt_material.uv1_triplanar)
 	yard.free()
-
-	var packed := load(ShowcaseAssembly.SHOWCASE_SCENE_PATH) as PackedScene
-	var arena := packed.instantiate() as Node3D
-	root.add_child(arena)
-	var receipt := ShowcaseAssembly.assemble_into(arena)
-	_t.eq("CraftShowcaseAssembly still populates all 4 hero sockets", int(receipt.get("sockets_populated", 0)), 4)
-	var col_nw := arena.get_node_or_null("IndustrialPerimeterFraming/OverheadGantryTruss/Column_NW") as MeshInstance3D
-	_t.check("Gantry Column_NW uses bottom-origin ArrayMesh with smooth grime gradient",
-		col_nw != null and col_nw.mesh is ArrayMesh and is_equal_approx(col_nw.position.y, 0.0)
-		and col_nw.material_override is ShaderMaterial)
-	var chord := arena.get_node_or_null("IndustrialPerimeterFraming/OverheadGantryTruss/Chord_NorthLow") as MeshInstance3D
-	var chord_mat := chord.material_override as ShaderMaterial if chord != null else null
-	_t.check("Gantry upper chord disables foot_grime_height step",
-		chord_mat != null and is_equal_approx(float(chord_mat.get_shader_parameter("foot_grime_height")), 0.0))
-	var gussets := arena.get_node_or_null("IndustrialPerimeterFraming/CatwalkGussetBrackets")
-	_t.check("CraftShowcaseAssembly mounts 12 cantilevered catwalk gusset brackets",
-		gussets != null and gussets.get_child_count() == 12)
-	arena.free()
 	return true

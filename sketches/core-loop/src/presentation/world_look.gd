@@ -340,7 +340,6 @@ const W2_DISTRICT_GRADES := {
 		"exposure_add": -0.05, "saturation_add": -0.02},
 }
 static var w2_proto_variant := ""
-const W2_PROTO_WINNER := "hdri_graded"
 
 
 static func consumed_material(albedo: Color) -> StandardMaterial3D:
