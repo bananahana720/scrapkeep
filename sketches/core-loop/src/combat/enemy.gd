@@ -404,8 +404,10 @@ var stands_out := false
 var _falls := false
 var _fell_mps := 0.0
 var _is_priority := false
-# Drawn in full, but so far from the ball that it steps like the crowd out there.
+# Far from the ball one that is drawn in full takes every third step, and that one three times as long.
 var _afar := false
+# How many steps the sweep of this one covers.
+var _strides := 1.0
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
@@ -2126,8 +2128,11 @@ func _slide_body() -> void:
 
 func _step_clear_of_iron() -> void:
 	var from := global_position
+	# The engine's sweep always takes one step's time.
+	velocity *= _strides
 	var before := velocity
 	move_and_slide()
+	velocity /= _strides
 	# A step that a landing's push alone may take holds no shove, however fast the machine was: nearly every step ends here.
 	var least := IronExit.SHOVE_MPS * get_physics_process_delta_time()
 	if _fresh_near or iron_exit.inside or from.distance_squared_to(global_position) > least * least:
@@ -3209,16 +3214,16 @@ func _refresh_priority() -> void:
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
 
-func _steps_first() -> bool:
-	return _is_priority and not _afar
-
-
-# The crowd's roster says how far off it is. One that hangs, works in a scene or is a boss never steps like the crowd.
+# The crowd's roster says how far off it is. One that hangs, works in a scene, guards a part or is a boss takes every step.
 func set_afar(far_off: bool) -> void:
-	far_off = far_off and _is_priority and _may_stand_afar()
-	if far_off != _afar:
-		_afar = far_off
-		soa_dirty = true
+	far_off = far_off and _is_priority and lod_tier == LodTier.NEAR and _may_stand_afar()
+	if far_off == _afar:
+		return
+	_afar = far_off
+	soa_dirty = true
+	if far_off:
+		_lod_last_step_tick = -1
+	_sync_step_rate()
 
 
 func is_afar() -> bool:
@@ -3226,7 +3231,7 @@ func is_afar() -> bool:
 
 
 func _may_stand_afar() -> bool:
-	return not hangs and _work == null and kind not in ["warden", "miniboss"]
+	return not hangs and not stands_out and _work == null and kind not in ["warden", "miniboss"]
 
 
 func is_horde_throttled_clip() -> bool:
@@ -3383,8 +3388,8 @@ func set_lod_tier(next_tier: int) -> void:
 	for col in _lod_colliders:
 		if is_instance_valid(col):
 			col.disabled = far
-	apply_shadow_lod((near or _afar) and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
-	apply_outline_lod((near or _afar) and (not _lod_horde_active or _lod_horde_rank < 3))
+	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
+	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
 	_sync_step_rate()
 
 
@@ -3424,8 +3429,10 @@ func _sync_step_rate(resume := false) -> void:
 		return
 	var attacking := is_telegraphing()
 	var near := lod_tier == LodTier.NEAR
-	var animate := attacking or _steps_first() or (near and (not _lod_horde_active or _lod_horde_rank < 3))
-	_animate_clips(animate or _is_priority)
+	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
+	_animate_clips(animate)
+	if _afar and near and not attacking:
+		animate = false
 	if attacking and is_proxy_rendered():
 		set_proxy_rendered(false)
 	if _hitstop_frozen:
@@ -3478,7 +3485,7 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 	_status_dense = horde_active
 	if lod_tier == LodTier.FAR:
 		return
-	if lod_tier == LodTier.NEAR or _afar:
+	if lod_tier == LodTier.NEAR:
 		if _casts_shadow():
 			apply_shadow_lod(not horde_active or rank < 2)
 		apply_outline_lod(not horde_active or rank < 3)
@@ -3489,6 +3496,13 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
 	_flush_soa_clocks()
+	if _afar:
+		if _lod_mode == LodStepMode.BATCHED and (slot_tick + _unit_serial) % AFAR_EVERY != 0 and not is_telegraphing():
+			return
+		_sync_step_rate()
+		if _lod_mode == LodStepMode.BATCHED:
+			_step_scheduled(tick_dt, slot_tick, true)
+		return
 	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _far_down_the_crowd() else slot_tick % 5 == _unit_serial % 5
 	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
@@ -3497,7 +3511,7 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 
 
 func step_lod_due(tick_dt: float, slot_tick: int) -> void:
-	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _steps_first():
+	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
 		return
 	_flush_soa_clocks()
 	if is_telegraphing() or is_physics_processing():
@@ -3505,6 +3519,9 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _lod_mode == LodStepMode.BATCHED:
 		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
 		_step_scheduled(tick_dt, slot_tick, due)
+
+
+const AFAR_EVERY := 3
 
 
 static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: int,
@@ -3559,7 +3576,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	var f := 0
 	if not _dead:
 		f |= SOA_FLAG_ALIVE
-	if _steps_first():
+	if _is_priority:
 		f |= SOA_FLAG_PRIORITY
 	if _standard_far_move:
 		f |= SOA_FLAG_STD_FAR
@@ -3587,7 +3604,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_BATCHED
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
-	if not _dead and not _hitstop_frozen and not _steps_first() and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
+	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
 			and _clips_tried and _knock == Vector3.ZERO and not is_pressed() and _reel_left <= 0.0 and _slow_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_floor_is_height() or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
@@ -3614,7 +3631,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_HAS_MOVE_IDX
 	if _has_custom_mid_stride:
 		f |= SOA_FLAG_CUSTOM_MID
-	if not _dead and not _hitstop_frozen and not _steps_first() and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
+	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
 			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and kind == "winch_drone" \
 			and get_script() != null and (get_script() as Script).resource_path == "res://src/combat/winch_drone.gd":
 		f |= SOA_FLAG_HOVER_FAR
@@ -3884,9 +3901,11 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	if _has_phys_proc:
 		var prev_mode := _lod_mode
 		_lod_mode = LodStepMode.MANUAL_TICK
-		_lod_motion_dt = tick_dt
+		_lod_motion_dt = step_dt if _afar else tick_dt
+		_strides = maxf(1.0, step_dt / tick_dt) if _afar else 1.0
 		call("_physics_process", step_dt)
 		_lod_motion_dt = 0.0
+		_strides = 1.0
 		if _lod_mode == LodStepMode.MANUAL_TICK:
 			_lod_mode = prev_mode
 		if is_telegraphing():
