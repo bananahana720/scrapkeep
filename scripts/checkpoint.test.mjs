@@ -244,27 +244,33 @@ test("checkpoint replays recorded bots.ndjson and a stored calibration baseline"
       [{ ...records[0], best_combo: 99 }, ...records].map((r) => JSON.stringify(r)).join("\n"),
     );
     writeFileSync(path.join(dir, "baseline.json"), JSON.stringify(baseline));
-    const result = spawnSync(
-      process.execPath,
-      [
-        "scripts/checkpoint.mjs",
-        "--recorded",
-        path.join(dir, "bots.ndjson"),
-        "--baseline",
-        path.join(dir, "baseline.json"),
-      ],
-      { cwd: root, encoding: "utf8" },
-    );
-    assert.equal(result.status, 0, result.stderr + result.stdout);
-    assert.match(result.stdout, /skipper smash damage per fight\s+100.00 HP mean/);
-    assert.match(result.stdout, /explorer best_combo median.*watch \(MISS\)/);
-    const summaryPath = result.stdout.match(
-      /(artifacts\/local\/checkpoint\/[^\n]+\/summary.json)/,
-    )[1];
-    const summary = JSON.parse(readFileSync(path.join(root, summaryPath), "utf8"));
-    assert.deepEqual([summary.mode, summary.ok, summary.baseline], ["recorded", true, baseline]);
-    assert.equal(summary.bots.completionist[0].bestCombo, 2);
-    assert.equal(byBand(summary.rows, "explorer best_combo median").pass, false);
+    let summaryPath = null;
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [
+          "scripts/checkpoint.mjs",
+          "--recorded",
+          path.join(dir, "bots.ndjson"),
+          "--baseline",
+          path.join(dir, "baseline.json"),
+        ],
+        { cwd: root, encoding: "utf8" },
+      );
+      summaryPath = result.stdout.match(/(artifacts\/local\/checkpoint\/[^\n]+\/summary.json)/)?.[1] ?? null;
+      assert.equal(result.status, 0, result.stderr + result.stdout);
+      assert.match(result.stdout, /skipper smash damage per fight\s+100.00 HP mean/);
+      assert.match(result.stdout, /explorer best_combo median.*watch \(MISS\)/);
+      assert.ok(summaryPath, "expected summary.json path in stdout");
+      const summary = JSON.parse(readFileSync(path.join(root, summaryPath), "utf8"));
+      assert.deepEqual([summary.mode, summary.ok, summary.baseline], ["recorded", true, baseline]);
+      assert.equal(summary.bots.completionist[0].bestCombo, 2);
+      assert.equal(byBand(summary.rows, "explorer best_combo median").pass, false);
+    } finally {
+      if (summaryPath) {
+        rmSync(path.dirname(path.join(root, summaryPath)), { recursive: true, force: true });
+      }
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

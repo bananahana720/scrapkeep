@@ -110,6 +110,8 @@ export const FFMPEG_TESTS = Object.freeze([
   "scripts/audio-gate.test.mjs",
   "scripts/brief-check.test.mjs",
   "scripts/gate/sound-receipts.test.mjs",
+  "scripts/gauntlet/eyes.test.mjs",
+  "scripts/gauntlet/page.test.mjs",
   "scripts/music-checks.test.mjs",
 ]);
 const FFMPEG_TEST_SET = new Set(FFMPEG_TESTS);

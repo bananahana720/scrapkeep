@@ -2215,6 +2215,20 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     lintL29("sketches/core-loop/src/core/flash_guard.gd", "src/core/flash_guard.gd", planted),
     [],
   );
+  const compound = [
+    "extends Node3D",
+    "func _bad_compound(mat: StandardMaterial3D) -> void:",
+    "\tvar e := 5.0",
+    "\te += FlashGuard.spike(0.5, 1.0)",
+    "\tmat.emission_energy_multiplier = e",
+    "\tvar g := FlashGuard.emit(1.0)",
+    "\tg *= FlashGuard.emit(1.5)",
+    "\tmat.emission_energy_multiplier = g",
+  ].join("\n");
+  assert.deepEqual(
+    lintL29(file, rel, compound).map((h) => `${h.rule} ${h.line}`),
+    ["L29 5", "L29 8"],
+  );
   assert.deepEqual(
     coreLoopFindings().filter((item) => item.rule === "L29"),
     [],

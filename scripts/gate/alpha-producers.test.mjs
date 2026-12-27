@@ -271,10 +271,57 @@ test("words-on-screen-receipt buildAlphaReceipt, summarizeAllModels, and release
   assert.equal(rg.pass, true);
   assert.equal(rg.plant_caught, true);
 
+  const staleHead = "b".repeat(40);
+  const staleRelease = combineReleaseGateInstalled(
+    makeSubReceipt({ head: staleHead }),
+    makeSubReceipt(),
+    HEAD,
+  );
+  assert.equal(staleRelease.pass, false);
+  assert.match(staleRelease.measured, /release gate head .* does not match/);
+
+  const staleInstalled = combineReleaseGateInstalled(
+    makeSubReceipt(),
+    makeSubReceipt({ head: staleHead }),
+    HEAD,
+  );
+  assert.equal(staleInstalled.pass, false);
+  assert.match(staleInstalled.measured, /installed build head .* does not match/);
+
   const dir = mkdtempSync(path.join(tmpdir(), "alpha-rgi-"));
   try {
     const releaseFile = path.join(dir, "release.json");
     writeFileSync(releaseFile, JSON.stringify(makeSubReceipt()));
+    const staleReleaseFile = path.join(dir, "stale-release.json");
+    writeFileSync(staleReleaseFile, JSON.stringify(makeSubReceipt({ head: staleHead })));
+    const installedFile = path.join(dir, "installed.json");
+    writeFileSync(installedFile, JSON.stringify(makeSubReceipt()));
+    const staleInstalledFile = path.join(dir, "stale-installed.json");
+    writeFileSync(staleInstalledFile, JSON.stringify(makeSubReceipt({ head: staleHead })));
+    assert.equal(
+      produceReleaseGateInstalled({
+        releaseReceiptPath: releaseFile,
+        installedReceiptPath: installedFile,
+        head: HEAD,
+      }).pass,
+      true,
+    );
+    assert.equal(
+      produceReleaseGateInstalled({
+        releaseReceiptPath: staleReleaseFile,
+        installedReceiptPath: installedFile,
+        head: HEAD,
+      }).pass,
+      false,
+    );
+    assert.equal(
+      produceReleaseGateInstalled({
+        releaseReceiptPath: releaseFile,
+        installedReceiptPath: staleInstalledFile,
+        head: HEAD,
+      }).pass,
+      false,
+    );
     const explicitApp = path.join(dir, "explicit-target.AppImage");
     const forwarded = produceReleaseGateInstalled({
       releaseReceiptPath: releaseFile,

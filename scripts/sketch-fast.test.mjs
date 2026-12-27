@@ -36,6 +36,7 @@ import {
   trustedBaseEntry,
   LEDGER_FLAKE_RUNS,
   classifyFailure,
+  keepRedResult,
   ledgerFlakes,
   settleLedgerFlake,
   indexFromFiles,
@@ -2437,4 +2438,51 @@ test("shouldCheckRemovedChecks gates only CI non-primary shards and batchedCheck
       }),
   );
   assert.equal(emptyCalls, 0, "no git cat-file spawn when no existing test file changed");
+});
+
+test("keepRedResult preserves .output on passing solo/unbatched runs so XPASS and changed_notes work", () => {
+  const seen = [];
+  const passRun = {
+    test: "tests/solo_xpass_test.gd",
+    ok: true,
+    killed: false,
+    exit: 0,
+    output: "XPASS [fixed_bug] unexpectedly green\nSKIP [slow_case] deferred\n",
+  };
+  const kept = keepRedResult(passRun, (run, output) => seen.push({ run, output }));
+  assert.equal(seen.length, 0);
+  assert.equal(kept.output, passRun.output);
+  assert.ok(kept.output.includes("XPASS ["));
+
+  const redRun = {
+    test: "tests/red_test.gd",
+    ok: false,
+    killed: false,
+    exit: 1,
+    output: "FAIL [broken]\n",
+  };
+  const stripped = keepRedResult(redRun, (run, output) => seen.push({ run, output }));
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].output, "FAIL [broken]\n");
+  assert.equal("output" in stripped, false);
+});
+
+test("sketch-fast cleans up detached base worktree on unmatched --test", () => {
+  const script = fileURLToPath(new URL("./sketch-fast.mjs", import.meta.url));
+  const repoRoot = path.resolve(path.dirname(script), "..");
+  const listBaseWorktrees = () =>
+    execFileSync("git", ["worktree", "list", "--porcelain"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter((l) => l.startsWith("worktree ") && l.includes("sketch-fast-base-"));
+  const before = listBaseWorktrees();
+  const res = spawnSync(
+    process.execPath,
+    [script, "--base", "HEAD", "--test", "nonexistent_test_pattern_xyz"],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  assert.equal(res.status, 2, res.stderr + res.stdout);
+  assert.deepEqual(listBaseWorktrees(), before);
 });

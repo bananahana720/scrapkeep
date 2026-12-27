@@ -6,7 +6,7 @@ import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs"
 import { gitExec } from "./lib/git.mjs";
 import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
 
-const contractPath = "/home/andrew/Projects/scrapkeep/artifacts/local/audit/phase4-contract.json";
+const contractPath = join(REPO_ROOT, "artifacts/local/audit/phase4-contract.json");
 const baseline = "scripts/sketch-lint.baseline.json";
 const registry = "sketches/core-loop/src/core/content_registry.gd";
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));

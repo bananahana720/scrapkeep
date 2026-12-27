@@ -1566,6 +1566,17 @@ export function sourceOf(sketchDir, test, cache = defaultSourceCache) {
 }
 
 async function main() {
+  let cleanup = () => {};
+  try {
+    await runMain((fn) => {
+      cleanup = fn;
+    });
+  } finally {
+    cleanup();
+  }
+}
+
+async function runMain(registerCleanup) {
   const options = parseArgs(process.argv.slice(2));
   const startedAt = new Date().toISOString();
   const started = Date.now();
@@ -1606,10 +1617,19 @@ async function main() {
     return ok;
   };
   let baseTree = null;
+  const cleanupBaseTree = () => {
+    if (!baseTree) return;
+    const dir = baseTree;
+    baseTree = null;
+    gitRun(["worktree", "remove", "--force", dir]);
+    rmSync(dir, { recursive: true, force: true });
+  };
+  registerCleanup(cleanupBaseTree);
   const baseDir = () => {
     if (baseTree) return baseTree;
-    baseTree = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
-    rmSync(baseTree, { recursive: true, force: true });
+    const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
+    rmSync(dir, { recursive: true, force: true });
+    baseTree = dir;
     git(["worktree", "add", "--detach", baseTree, mergeBase]);
     for (const pr of options.pre)
       git(
@@ -1640,7 +1660,7 @@ async function main() {
   if (namedMode) receipt.named_tests = options.tests;
   const finish = (code) => {
     receipt.wall_ms = Date.now() - started;
-    if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
+    cleanupBaseTree();
     const file = path.join(receiptDirectory, `${receiptName}.json`);
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
@@ -1837,6 +1857,7 @@ async function main() {
     const matched = resolveNamedTests(index.tests, options.tests);
     if (matched.length === 0) {
       console.error(`sketch:fast: no tests/*.gd matched ${options.tests.join(", ")}`);
+      cleanupBaseTree();
       process.exit(2);
     }
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
@@ -1901,6 +1922,7 @@ async function main() {
       log(
         `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
       );
+    cleanupBaseTree();
     process.exit(0);
   }
 
@@ -2064,50 +2086,49 @@ async function main() {
   const redRuns = new Map();
   const keepRed =
     (where) =>
-    ({ output, ...run }) => {
-      if (run.ok || run.killed) return run;
-      const key = `${run.test} ${where}`;
-      const attempt = (redRuns.get(key) ?? 0) + 1;
-      redRuns.set(key, attempt);
-      const file = path.join(
-        receiptDirectory,
-        `${receiptName}-logs`,
-        failedRunLogName(run.test, where, attempt),
-      );
-      const kept = {
-        test: run.test,
-        where,
-        attempt,
-        exit: run.exit,
-        signal: run.signal,
-        timed_out: run.timedOut,
-        ms: run.ms,
-        reason: run.reason,
-        log: null,
-      };
-      try {
-        mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(
-          file,
-          failedRunLog({
-            ...run,
-            where,
-            attempt,
-            head: where === "base" ? diffBase : receipt.head,
-            output,
-          }),
+    (result) =>
+      keepRedResult(result, (run, output) => {
+        const key = `${run.test} ${where}`;
+        const attempt = (redRuns.get(key) ?? 0) + 1;
+        redRuns.set(key, attempt);
+        const file = path.join(
+          receiptDirectory,
+          `${receiptName}-logs`,
+          failedRunLogName(run.test, where, attempt),
         );
-        kept.log = path.relative(root, file);
-        log(`  log of this red run of ${run.test}: ${kept.log}`);
-        if (run.checks?.length > 0) log(`  failing checks: ${run.checks.slice(0, 20).join("; ")}`);
-      } catch (error) {
-        log(
-          `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
-        );
-      }
-      receipt.failed_runs.push(kept);
-      return run;
-    };
+        const kept = {
+          test: run.test,
+          where,
+          attempt,
+          exit: run.exit,
+          signal: run.signal,
+          timed_out: run.timedOut,
+          ms: run.ms,
+          reason: run.reason,
+          log: null,
+        };
+        try {
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(
+            file,
+            failedRunLog({
+              ...run,
+              where,
+              attempt,
+              head: where === "base" ? diffBase : receipt.head,
+              output,
+            }),
+          );
+          kept.log = path.relative(root, file);
+          log(`  log of this red run of ${run.test}: ${kept.log}`);
+          if (run.checks?.length > 0) log(`  failing checks: ${run.checks.slice(0, 20).join("; ")}`);
+        } catch (error) {
+          log(
+            `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
+          );
+        }
+        receipt.failed_runs.push(kept);
+      });
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -2478,6 +2499,13 @@ async function main() {
   if (lanePlan.deferred.length)
     log(`past the budget, for the staging full gate: ${lanePlan.deferred.length} tests`);
   finish();
+}
+
+export function keepRedResult(result, onRed) {
+  if (result.ok || result.killed) return result;
+  const { output, ...run } = result;
+  onRed?.(run, output);
+  return run;
 }
 
 if (isMain(import.meta.url)) {

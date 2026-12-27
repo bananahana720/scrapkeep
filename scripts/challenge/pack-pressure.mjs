@@ -11,37 +11,37 @@ const root = REPO_ROOT;
 const outRoot = path.join(root, "artifacts/local/pack-pressure");
 const TIMEOUT_MS = 45 * 60_000;
 
-const opts = {
-  variants: ["base"],
-  seeds: [1, 2, 3, 4, 5],
-  botSeeds: [1, 2, 3, 4],
-  exploreBy: 900,
-  jobs: 4,
-  label: null,
-  shard: null,
-  resume: false,
-  dryRun: false,
-  report: null,
-  out: null,
-};
-for (const arg of process.argv.slice(2)) {
-  const [k, ...rest] = arg.replace(/^--/, "").split("=");
-  const v = rest.join("=");
-  if (k === "variants") opts.variants = v.split(",");
-  else if (k === "seeds") opts.seeds = v.split(",").map(Number);
-  else if (k === "bot-seeds") opts.botSeeds = v.split(",").map(Number);
-  else if (k === "jobs") opts.jobs = Number(v);
-  else if (k === "explore-by") opts.exploreBy = Number(v);
-  else if (k === "label") opts.label = v;
-  else if (k === "shard") opts.shard = v;
-  else if (k === "report") opts.report = v.split(",");
-  else if (k === "out") opts.out = v;
-  else if (k === "resume") opts.resume = true;
-  else if (k === "dry-run") opts.dryRun = true;
-  else {
-    console.error("pack-pressure: unknown option " + arg);
-    process.exit(1);
+export function parseArgs(argv) {
+  const opts = {
+    variants: ["base"],
+    seeds: [1, 2, 3, 4, 5],
+    botSeeds: [1, 2, 3, 4],
+    exploreBy: 900,
+    jobs: 4,
+    label: null,
+    shard: null,
+    resume: false,
+    dryRun: false,
+    report: null,
+    out: null,
+  };
+  for (const arg of argv) {
+    const [k, ...rest] = arg.replace(/^--/, "").split("=");
+    const v = rest.join("=");
+    if (k === "variants") opts.variants = v.split(",");
+    else if (k === "seeds") opts.seeds = v.split(",").map(Number);
+    else if (k === "bot-seeds") opts.botSeeds = v.split(",").map(Number);
+    else if (k === "jobs") opts.jobs = Number(v);
+    else if (k === "explore-by") opts.exploreBy = Number(v);
+    else if (k === "label") opts.label = v;
+    else if (k === "shard") opts.shard = v;
+    else if (k === "report") opts.report = v.split(",");
+    else if (k === "out") opts.out = v;
+    else if (k === "resume") opts.resume = true;
+    else if (k === "dry-run") opts.dryRun = true;
+    else throw new Error("pack-pressure: unknown option " + arg);
   }
+  return opts;
 }
 
 const read = (f) => (existsSync(f) ? readFileSync(f, "utf8") : "");
@@ -81,7 +81,7 @@ export function planJobs(variants, seeds, botSeeds) {
   return jobs;
 }
 
-function argsFor(job, out) {
+function argsFor(job, out, opts) {
   if (job.kind === "orbit") return [...gateBotArgs(job.gate, out), ...flag(job.variant)];
   const extra = job.kind === "completionist" ? ["--explore-by=" + opts.exploreBy] : [];
   return [
@@ -105,11 +105,21 @@ function argsFor(job, out) {
   ];
 }
 
-const main = isMain(import.meta.url);
-if (main && opts.report) report(opts.report);
-else if (main) await run();
+async function main(argv) {
+  let opts;
+  try {
+    opts = parseArgs(argv);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  if (opts.report) report(opts.report, opts);
+  else await run(opts);
+}
 
-async function run() {
+if (isMain(import.meta.url)) await main(process.argv.slice(2));
+
+async function run(opts) {
   const jobs = shardJobs(planJobs(opts.variants, opts.seeds, opts.botSeeds), opts.shard);
   console.log(`${jobs.length} jobs over ${opts.variants.join(", ")}, ${opts.jobs} parallel`);
   if (opts.dryRun) return;
@@ -151,7 +161,7 @@ async function run() {
         const jd = path.join(dir, "jobs", job.id);
         const out = path.join(jd, "out");
         mkdirSync(out, { recursive: true });
-        const args = argsFor(job, out);
+        const args = argsFor(job, out, opts);
         writeFileSync(path.join(jd, "cmd.txt"), `${godot} ${args.join(" ")}\n`);
         const p = await runProcess(godot, root, args, {
           env: stateEnv(path.join(jd, "state")),
@@ -233,7 +243,7 @@ export function summarize(rows) {
   };
 }
 
-function report(dirs) {
+export function renderReport(dirs) {
   const rows = dedupeBy(
     dirs.flatMap((d) => parseNdjson(read(path.join(path.resolve(d), "runs.ndjson")))),
     "id",
@@ -242,7 +252,7 @@ function report(dirs) {
   const f = (x, d = 1) => (x == null ? "-" : x.toFixed(d));
   const L = [
     "| Variant | Orbit deaths s1 / s2 | Death after first hit (s) | Hull lost in the 120 s window, median s1 / s2 | Windows with no loss | Skipper min | Skipper deaths | Skipper hull lost | Skipper kills s1 / s2 | Completionist min | Completionist deaths | Completionist hull lost |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   const all = {};
   for (const v of variants) {
@@ -253,7 +263,11 @@ function report(dirs) {
       `| ${v} | ${o[1].died}/${o[1].valid} · ${o[2].died}/${o[2].valid} | ${f(o[1].medianDeathAfterHitS, 0)} · ${f(o[2].medianDeathAfterHitS, 0)} | ${f(o[1].hull120, 0)} · ${f(o[2].hull120, 0)} | ${o[1].zeroLoss + o[2].zeroLoss}/${o[1].runs + o[2].runs} | ${f(s.bots.skipper.minutes, 2)} | ${s.bots.skipper.deaths}/${s.bots.skipper.runs} | ${f(s.bots.skipper.hull, 0)} | ${f(s.bots.skipper.kills[0], 0)} · ${f(s.bots.skipper.kills[1], 0)} | ${f(s.bots.completionist.minutes, 2)} | ${s.bots.completionist.deaths}/${s.bots.completionist.runs} | ${f(s.bots.completionist.hull, 0)} |`,
     );
   }
-  const md = L.join("\n") + "\n";
+  return { md: L.join("\n") + "\n", all };
+}
+
+function report(dirs, opts) {
+  const { md, all } = renderReport(dirs);
   console.log(md);
   if (opts.out) {
     writeFileSync(opts.out, md);

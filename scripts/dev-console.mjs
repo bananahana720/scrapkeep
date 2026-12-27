@@ -19,12 +19,11 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { inflateSync } from "node:zlib";
 
 import { formatLedgerAudit, runLedgerAudit } from "./ledger-audit.mjs";
 import { configuredGodotBin, isolatedXdgStateEnv } from "./lib/godot-runtime.mjs";
 import { ensureStems } from "./stems-sync.mjs";
-import { buildVisualQaPack } from "./visual-qa-pack.mjs";
+import { buildVisualQaPack, decodePng } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -148,8 +147,6 @@ export const RECIPES = {
 
 const TEARDOWN_NOISE =
   /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
-
-const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 export function makeRunId(prefix = "run") {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -842,153 +839,9 @@ export function evaluateCombatVisualVerdict({
   };
 }
 
-function paethPredictor(a, b, c) {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  if (pb <= pc) return b;
-  return c;
-}
-
 export function decodePngBuffer(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 33) {
-    throw new Error("Invalid PNG: buffer too short");
-  }
-  if (!buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
-    throw new Error("Invalid PNG: bad signature");
-  }
-
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  let compression = 0;
-  let filterMethod = 0;
-  let interlace = 0;
-  let sawIhdr = false;
-  let sawIend = false;
-  const idatChunks = [];
-
-  while (offset + 12 <= buffer.length) {
-    const length = buffer.readUInt32BE(offset);
-    const type = buffer.toString("ascii", offset + 4, offset + 8);
-    const dataStart = offset + 8;
-    const dataEnd = dataStart + length;
-    if (dataEnd + 4 > buffer.length) {
-      throw new Error(`Invalid PNG: truncated chunk "${type}"`);
-    }
-    const chunkData = buffer.subarray(dataStart, dataEnd);
-    offset = dataEnd + 4;
-
-    if (type === "IHDR") {
-      if (length !== 13) throw new Error("Invalid PNG: IHDR length must be 13");
-      width = chunkData.readUInt32BE(0);
-      height = chunkData.readUInt32BE(4);
-      bitDepth = chunkData[8];
-      colorType = chunkData[9];
-      compression = chunkData[10];
-      filterMethod = chunkData[11];
-      interlace = chunkData[12];
-      sawIhdr = true;
-    } else if (type === "IDAT") {
-      idatChunks.push(chunkData);
-    } else if (type === "IEND") {
-      sawIend = true;
-      break;
-    }
-  }
-
-  if (!sawIhdr || !sawIend) {
-    throw new Error("Invalid PNG: missing IHDR or IEND chunk");
-  }
-  if (width === 0 || height === 0) {
-    throw new Error("Invalid PNG: zero dimension");
-  }
-  if (bitDepth !== 8) {
-    throw new Error(`Unsupported PNG bit depth ${bitDepth}: only 8-bit PNGs are supported`);
-  }
-  if (compression !== 0 || filterMethod !== 0 || interlace !== 0) {
-    throw new Error(
-      `Unsupported PNG encoding (compression=${compression}, filter=${filterMethod}, interlace=${interlace})`,
-    );
-  }
-
-  let bpp;
-  if (colorType === 2) bpp = 3;
-  else if (colorType === 6) bpp = 4;
-  else if (colorType === 0) bpp = 1;
-  else if (colorType === 4) bpp = 2;
-  else {
-    throw new Error(
-      `Unsupported PNG color type ${colorType}: only 8-bit RGB (2), RGBA (6), Gray (0), and GrayA (4) are supported`,
-    );
-  }
-
-  const raw = inflateSync(Buffer.concat(idatChunks));
-  const stride = width * bpp;
-  const expectedLength = height * (stride + 1);
-  if (raw.length < expectedLength) {
-    throw new Error(`Invalid PNG: decompressed data too short (${raw.length} < ${expectedLength})`);
-  }
-
-  const pixels = new Uint8Array(height * stride);
-  for (let y = 0; y < height; y++) {
-    const rowIn = y * (stride + 1);
-    const filterType = raw[rowIn];
-    const rowOut = y * stride;
-    const prevOut = (y - 1) * stride;
-
-    for (let x = 0; x < stride; x++) {
-      const value = raw[rowIn + 1 + x];
-      const left = x >= bpp ? pixels[rowOut + x - bpp] : 0;
-      const up = y > 0 ? pixels[prevOut + x] : 0;
-      const upLeft = y > 0 && x >= bpp ? pixels[prevOut + x - bpp] : 0;
-      let recon;
-      if (filterType === 0) recon = value;
-      else if (filterType === 1) recon = (value + left) & 0xff;
-      else if (filterType === 2) recon = (value + up) & 0xff;
-      else if (filterType === 3) recon = (value + ((left + up) >> 1)) & 0xff;
-      else if (filterType === 4) recon = (value + paethPredictor(left, up, upLeft)) & 0xff;
-      else throw new Error(`Invalid PNG: unknown filter type ${filterType} at row ${y}`);
-      pixels[rowOut + x] = recon;
-    }
-  }
-
-  const rgba = new Uint8Array(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    const dst = i * 4;
-    if (colorType === 6) {
-      const src = i * 4;
-      rgba[dst] = pixels[src];
-      rgba[dst + 1] = pixels[src + 1];
-      rgba[dst + 2] = pixels[src + 2];
-      rgba[dst + 3] = pixels[src + 3];
-    } else if (colorType === 2) {
-      const src = i * 3;
-      rgba[dst] = pixels[src];
-      rgba[dst + 1] = pixels[src + 1];
-      rgba[dst + 2] = pixels[src + 2];
-      rgba[dst + 3] = 255;
-    } else if (colorType === 0) {
-      const v = pixels[i];
-      rgba[dst] = v;
-      rgba[dst + 1] = v;
-      rgba[dst + 2] = v;
-      rgba[dst + 3] = 255;
-    } else {
-      const src = i * 2;
-      const v = pixels[src];
-      rgba[dst] = v;
-      rgba[dst + 1] = v;
-      rgba[dst + 2] = v;
-      rgba[dst + 3] = pixels[src + 1];
-    }
-  }
-
-  return { width, height, colorType, channels: bpp, rgba };
+  const { width, height, colorType, channels, rgba } = decodePng(buffer);
+  return { width, height, colorType, channels, rgba };
 }
 
 export function diffPngBuffers(bufA, bufB) {
@@ -1092,21 +945,83 @@ function sleep(ms) {
 
 export async function waitForReady(
   inboxDir,
-  { timeoutMs = 30_000, pid = null, isAlive = isPidAlive, pollMs = 25 } = {},
+  { timeoutMs = 30_000, pid = null, isAlive = isPidAlive, pollMs = 25, getError = null } = {},
 ) {
   const readyFile = path.join(inboxDir, "ready.json");
   const deadline = Date.now() + timeoutMs;
   while (Date.now() <= deadline) {
+    const err = getError?.();
+    if (err) throw err;
     const ready = readJsonSafe(readyFile);
     if (ready && ready.ready === true && isAlive(Number(ready.pid))) {
       return ready;
     }
     if (pid !== null && !isAlive(pid)) {
+      const spawnErr = getError?.();
+      if (spawnErr) throw spawnErr;
       throw new Error(`Godot session process (pid ${pid}) exited before writing ready.json`);
     }
     await sleep(pollMs);
   }
+  const err = getError?.();
+  if (err) throw err;
   throw new Error(`Timed out after ${timeoutMs}ms waiting for ${readyFile}`);
+}
+
+export async function terminateDetachedChild(pid, { isAlive = isPidAlive } = {}) {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  const send = (signal) => {
+    try {
+      process.kill(-pid, signal);
+      return;
+    } catch {}
+    try {
+      process.kill(pid, signal);
+    } catch {}
+  };
+  if (isAlive(pid)) {
+    send("SIGTERM");
+    const deadline = Date.now() + 1500;
+    while (Date.now() < deadline && isAlive(pid)) {
+      await sleep(50);
+    }
+    if (isAlive(pid)) {
+      send("SIGKILL");
+      await sleep(100);
+    }
+  }
+}
+
+export async function awaitServedChild(
+  child,
+  inboxDir,
+  {
+    timeoutMs = 30_000,
+    pollMs = 25,
+    isAlive = isPidAlive,
+    terminate = terminateDetachedChild,
+    getSpawnError = null,
+  } = {},
+) {
+  let spawnError = null;
+  const onError = (err) => {
+    spawnError = err;
+  };
+  if (child?.once) child.once("error", onError);
+  try {
+    return await waitForReady(inboxDir, {
+      timeoutMs,
+      pid: child?.pid ?? null,
+      isAlive,
+      pollMs,
+      getError: () => getSpawnError?.() ?? spawnError,
+    });
+  } catch (error) {
+    await terminate(child?.pid);
+    throw error;
+  } finally {
+    child?.off?.("error", onError);
+  }
 }
 
 let requestSeq = 0;
@@ -1707,6 +1622,10 @@ async function cmdServe({ flags, silent = false }) {
   const logFd = openSync(paths.logFile, "w");
   const started = Date.now();
   let child;
+  let spawnError = null;
+  const onSpawnError = (err) => {
+    spawnError = err;
+  };
   try {
     if (mode === "drawn") ensureStems(sandbox?.worktreeDir ?? REPO_ROOT);
     child = spawn(spec.command, spec.args, {
@@ -1715,6 +1634,7 @@ async function cmdServe({ flags, silent = false }) {
       detached: true,
       stdio: ["ignore", logFd, logFd],
     });
+    child.once("error", onSpawnError);
     child.unref();
   } catch (error) {
     if (sandbox) sandbox.release();
@@ -1725,7 +1645,10 @@ async function cmdServe({ flags, silent = false }) {
 
   let ready;
   try {
-    ready = await waitForReady(paths.inbox, { timeoutMs, pid: child.pid });
+    ready = await awaitServedChild(child, paths.inbox, {
+      timeoutMs,
+      getSpawnError: () => spawnError,
+    });
   } catch (error) {
     if (sandbox) sandbox.release();
     const logTail = existsSync(paths.logFile)
@@ -1734,6 +1657,8 @@ async function cmdServe({ flags, silent = false }) {
     throw new Error(`${error.message}${logTail ? `\n--- godot.log ---\n${logTail}` : ""}`, {
       cause: error,
     });
+  } finally {
+    child.off("error", onSpawnError);
   }
 
   const resolvedPid = Number(ready.pid ?? child.pid);

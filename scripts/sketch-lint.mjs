@@ -2340,7 +2340,7 @@ export function lintL29(file, rel, text) {
         const isPlain = assignVar[2] === "=";
         const ok = isPlain
           ? localGuarded.get(assignVar[1]) && isGuardedEmissionValue(assignVar[3], localGuarded)
-          : flashGuardCallRe.test(assignVar[3]);
+          : false;
         localGuarded.set(assignVar[1], ok);
       }
     }

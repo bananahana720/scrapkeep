@@ -697,10 +697,14 @@ test("tests on the weekly list hold a promotion until a sweep within a week is o
 
 function listsOf(files) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "gate-weekly-"));
-  mkdirSync(path.join(dir, "tests"));
-  for (const [name, text] of Object.entries(files))
-    writeFileSync(path.join(dir, name === "WEEKLY.tsv" ? "." : "tests", name), text);
-  return gateLists(dir, path.join(dir, "WEEKLY.tsv"));
+  try {
+    mkdirSync(path.join(dir, "tests"));
+    for (const [name, text] of Object.entries(files))
+      writeFileSync(path.join(dir, name === "WEEKLY.tsv" ? "." : "tests", name), text);
+    return gateLists(dir, path.join(dir, "WEEKLY.tsv"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 const weeklyHead = WEEKLY_HEADER.join("\t") + "\n";
 const plainTest = "extends SceneTree\n";
