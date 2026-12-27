@@ -7,6 +7,9 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TURNED_SQUARE := 4
 
 const FLAG_ALIVE := EnemyBase.SOA_FLAG_ALIVE
+# Out past the first distance a machine that is drawn in full steps like the crowd, inside the second it is itself again.
+const AFAR_M := 70.0
+const AFAR_BACK_M := 60.0
 const FLAG_PRIORITY := EnemyBase.SOA_FLAG_PRIORITY
 const FLAG_STD_FAR := EnemyBase.SOA_FLAG_STD_FAR
 const FLAG_CHASER := EnemyBase.SOA_FLAG_CHASER
@@ -985,6 +988,11 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		var dz := pos_z[idx] - bz
 		var d2 := dx * dx + dy * dy + dz * dz
 		dist_sq[idx] = d2
+		var limit := AFAR_BACK_M if eb.is_afar() else AFAR_M
+		eb.set_afar(d2 > limit * limit)
+		if eb.soa_dirty:
+			_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
+			f = flags[idx]
 		var sticky_bias := 0.85 if tier[idx] == EnemyBase.LodTier.NEAR else 1.0
 		var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFF)
 		var tree_ord := mini(eb.get_index() if eb.is_inside_tree() else serial[idx], 0xFFFF)
@@ -1001,7 +1009,9 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		var is_prio := (flags[idx] & FLAG_PRIORITY) != 0
 		var next_tier := EnemyBase.LodTier.MID
 		var rank_now := 999
-		if is_prio:
+		if eb.is_afar():
+			next_tier = EnemyBase.LodTier.MID
+		elif is_prio:
 			next_tier = EnemyBase.LodTier.NEAR
 			rank_now = near_used
 			near_used += 1
