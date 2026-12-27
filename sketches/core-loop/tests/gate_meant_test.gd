@@ -70,7 +70,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Each leg: seconds, velocity, stick.
+# Each leg: seconds, velocity, stick, and whether it begins with a dash.
 func _turned_down(rate: int) -> void:
 	var on := ON * 14.0
 	var back := BACK * 8.0
@@ -82,6 +82,11 @@ func _turned_down(rate: int) -> void:
 	await _takes("%d Hz: let go and pressed back anew, the way back gets the part" % rate, 14.0, [[0.6, on, ON], [0.8, on, BACK], [0.3, NONE, NONE], [1.5, back, BACK]], 1)
 	await _takes("%d Hz: braked through, back round and pressed on, the gate gives its part" % rate, 14.0,
 		[[0.6, on, ON], [0.8, on, BACK], [1.5, back, BACK], [1.5, on, ON]], 1)
+	# Round the end of the row instead of back through the arch.
+	var round_it := [[0.6, on, ON], [0.8, on, BACK], [1.5, Vector3(22.0, 0.0, 0.0), OUT], [2.0, BACK * 15.0, BACK], [1.5, Vector3(-22.0, 0.0, 0.0), -OUT]]
+	await _takes("%d Hz: braked through, round the row and aimed with the hand off, the gate gives its part" % rate, 14.0, round_it + [[2.5, on, NONE]], 1)
+	await _takes("%d Hz: a jump on the way does not end the aiming" % rate, 6.0, [[0.3, Vector3(0.0, 14.0, -4.0), NONE], [0.3, Vector3(0.0, -12.0, -20.0), NONE]], 1)
+	await _takes("%d Hz: a dash just before the arch counts as a press" % rate, 3.0, [[0.5, Vector3(-3.0, 0.0, 0.0), NONE], [0.4, ON * 30.0, NONE, true]], 1)
 	await _takes("%d Hz: steered out of the arch sideways takes nothing" % rate, 14.0, [[0.7, on, NONE], [0.8, Vector3(5.0, 0.0, -14.0), OUT]], 0)
 	# Along the row, then thrown through: it headed for no gate until then.
 	await _takes("%d Hz: thrown through a moment ago, hand off, takes nothing" % rate, 3.0, [[0.5, Vector3(-3.0, 0.0, 0.0), NONE], [0.4, ON * 30.0, NONE]], 0)
@@ -176,6 +181,8 @@ func _roll(from: Vector3, legs: Array) -> void:
 	var at := from
 	for leg: Array in legs:
 		_stick = leg[2]
+		if leg.size() > 3:
+			gates.ball_dashed()
 		if T.plant_active("--plant-slow-hand") and leg == legs[-1]:
 			_stick = -_stick
 		for i in roundi(float(leg[0]) * hz):

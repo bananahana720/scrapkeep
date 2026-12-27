@@ -247,6 +247,14 @@ func is_open() -> bool:
 func ball_put_down() -> void:
 	_last_side.clear()
 	_last_at = Vector3.INF
+	_kept = -1
+	_heads_s = 0.0
+
+
+# The player sent the ball off with a dash. That is a press like one of the stick, also with the hand off it.
+func ball_dashed(_direction := Vector3.ZERO) -> void:
+	_meant_ago = 0.0
+	_new_press = true
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
@@ -295,6 +303,8 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 					_passed = i
 					_passed_up_s = -1.0
 		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))
+		if _in_front[i] and _kept == i:
+			_kept = -1
 	_give_late(ball, dt)
 	if dt > 0.0 and not offers.is_empty():
 		var ahead := _gate_ahead(ball, (ball - from) / dt)
@@ -367,7 +377,11 @@ func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
 	var facing: Vector3 = offers[0]["facing"]
 	var along: float = (ball - offers[0]["at"]).dot(facing)
 	var closes := -signf(along) * velocity.dot(facing)
-	var heads := gate_at(ball + velocity * absf(along) / closes) if closes > 0.0 else _heads_for
+	# How high it will cross is left out: a jump does not change where the ball is headed.
+	var cut := ball + velocity * absf(along) / closes if closes > 0.0 else ball
+	var near := _nearest(cut, false)
+	cut.y = (offers[near]["at"] as Vector3).y
+	var heads := gate_at(cut) if closes > 0.0 else _heads_for
 	_heads_s = _heads_s + dt if heads == _heads_for else 0.0
 	_heads_for = heads
 
@@ -404,7 +418,7 @@ func _leads_out(i: int, cut: Vector3) -> float:
 	return _stick().dot(across) * signf(off) if absf(off) > OUT_M else 0.0
 
 
-# The part stays. Once the ball is back in front of the gate it starts afresh.
+# The part stays. Once the ball is back in front of the gate, by whatever way, it starts afresh.
 func _keep(i: int, onward: bool) -> void:
 	_kept = i if onward else -1
 	_kept_stick = _stick()
