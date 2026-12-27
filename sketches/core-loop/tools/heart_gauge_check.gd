@@ -1,8 +1,8 @@
 extends SceneTree
 
 # Draws the health gauge and measures the picture: whoever sees it without having learnt it must see how much is left.
-# A full gauge has nothing dark on its face, the light part shrinks in step with the health and from the top, and red
-# is there only when little is left. Needs a screen; GPU-less machines take xvfb-run and --rendering-driver opengl3.
+# A full gauge has nothing dark on its face, the first scratch shows, the light part shrinks with the health and from
+# the top, and red is there only when little is left, down to the last bit of life. Needs a screen; GPU-less machines take xvfb-run and --rendering-driver opengl3.
 #   godot --path . -s tools/heart_gauge_check.gd
 
 const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
@@ -10,7 +10,7 @@ const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const RIM := 160.0
 # In rims: inside the bezel's shadow, clear of the glint on the glass.
 const FACE := 0.70
-const STEPS: Array[float] = [1.0, 0.8, 0.6, 0.4, 0.2]
+const STEPS: Array[float] = [1.0, 0.99, 0.95, 0.8, 0.6, 0.4, 0.2, 0.03, 0.01]
 
 var _failed := 0
 var _canvas := SubViewport.new()
@@ -36,16 +36,20 @@ func _run() -> void:
 	_canvas.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(_canvas)
 	var light_before := INF
+	var dark_when_full := 0.0
 	for health in STEPS:
 		var seen := await _measure(health)
 		print("health %.2f: light %.3f, dark %.3f, red %.3f, light in the upper half %.2f" % [health, seen.light, seen.dark, seen.red, seen.upper])
 		if health == 1.0:
 			# Only the line round the window is dark.
+			dark_when_full = seen.dark
 			check(seen.dark < 0.08, "a full gauge has something dark on its face, which reads as lost health")
 		else:
-			check(seen.light < light_before - 0.02, "less health does not show as a smaller light part at %.2f" % health)
+			check(seen.dark > dark_when_full + 0.01, "nothing is missing at %.2f" % health)
+		if health < 1.0 and health >= Reading.LOW:
+			check(seen.light < light_before - 0.005, "less health does not show as a smaller light part at %.2f" % health)
 		if health == 0.8:
-			check(seen.light > seen.dark * 2.5, "at four fifths the light part does not outweigh the dark one")
+			check(seen.light > seen.dark * 2.0, "at four fifths the light part does not outweigh the dark one")
 		if health == 0.4:
 			# The pale line round the empty part is light too.
 			check(seen.upper < 0.35, "the gauge does not run empty from the top")

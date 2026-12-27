@@ -24,6 +24,11 @@ const float HEART = 0.64;
 const float HEART_DOWN = 0.05;
 // The heart in its own measure: the middle of its right lobe and how round that is, then its lowest and highest point.
 const float ROUND = 0.12;
+// The first scratch empties the top of the window down to here, and the last bit of life fills its tip up to there.
+// Between the two the paint falls evenly.
+const vec2 PLAIN = vec2(0.07, 0.93);
+// How much health counts as the last bit, and how much is missing at the first scratch.
+const float CRUMB = 0.005;
 const vec3 LOBE = vec3(0.49, 0.38, 0.55);
 const vec2 HEART_ENDS = vec2(-1.02, 0.93);
 
@@ -104,18 +109,28 @@ vec4 gauge(vec2 p) {
 	// The window's edge is turned over: light above it, dark all round, so the whole heart shows however empty it is.
 	metal *= 1.0 + 0.9 * smoothstep(0.075, 0.045, from_edge) * smoothstep(0.03, 0.045, from_edge) * clamp(0.4 + p.y, 0.0, 1.0);
 	b.rgb = mix(b.rgb, mix(vec3(0.012), metal, smoothstep(0.035 - soft, 0.035 + soft, from_edge)), plate_on);
-	// How high in the window, from 0 at the tip to 1 at the top.
-	float share = (q.y - HEART_ENDS.x) / (HEART_ENDS.y - HEART_ENDS.x);
-	// The paint sloshes with whatever shakes the ball. In the middle it always stands at the truth.
-	float level = shutter + clamp(needle - shutter, -0.12, 0.12) * q.x * 0.9;
+	// How high in the window, from 0 at the tip to 1 at the top, and how much health stands that high.
+	float high = (q.y - HEART_ENDS.x) / (HEART_ENDS.y - HEART_ENDS.x);
+	float steep = (1.0 - 2.0 * CRUMB) / (PLAIN.y - PLAIN.x);
+	float share = CRUMB + (high - PLAIN.x) * steep;
+	if (high < PLAIN.x) {
+		steep = CRUMB / PLAIN.x;
+		share = high * steep;
+	} else if (high > PLAIN.y) {
+		steep = CRUMB / (1.0 - PLAIN.y);
+		share = 1.0 - (1.0 - high) * steep;
+	}
+	// The paint sloshes with whatever shakes the ball. In the middle it always stands at the truth, and close to either end
+	// it lies still, so that it never fakes a loss or hides one.
+	float level = shutter + clamp(needle - shutter, -0.12, 0.12) * q.x * 0.9 * smoothstep(0.0, 0.12, min(shutter, 1.0 - shutter));
 	float in_slot = smoothstep(soft, -soft, from_edge);
 	if (in_slot > 0.0) {
-		float cut = soft / (HEART * (HEART_ENDS.y - HEART_ENDS.x));
+		float cut = steep * soft / (HEART * (HEART_ENDS.y - HEART_ENDS.x));
 		// Little left: red with pale bars across it, as on a barrier, and a pale edge. It is told by its bars where red is
 		// not to be told, so the bars stay wide enough for a small picture.
 		float bar = smoothstep(0.5 + soft * 5.0, 0.5 - soft * 5.0, abs(fract((p.x + p.y) * 4.2) - 0.5) * 2.0);
-		float ends = step(level - 0.025, share);
-		vec3 alarm = mix(vec3(0.80, 0.045, 0.015), vec3(1.0, 0.90, 0.72), max(bar, ends));
+		float ends = step(level - 0.025, share) * step(0.1, level);
+		vec3 alarm = mix(vec3(0.80, 0.045, 0.015), vec3(1.0, 0.90, 0.72), max(bar * step(0.05, level), ends));
 		vec3 cream = mix(vec3(0.86, 0.77, 0.57), alarm, low);
 		vec3 paint = mix(vec3(0.012), cream, smoothstep(level + cut, level - cut, share));
 		float torn = step(lost.x, share) * step(share, lost.y) * step(0.0001, lost.y - lost.x);
