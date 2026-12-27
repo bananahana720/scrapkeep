@@ -1567,6 +1567,10 @@ func _check_next_probe_cache() -> void:
 	_t.eq("first frame after stage_entered re-probes disk once", props.next_probe_count(), 5)
 
 	props.free()
+	ctx.events.free()
+	ctx.events = null
+	ctx.terrain = null
+	terrain.ground_cb = Callable()
 	terrain.roots[1].free()
 	terrain.roots[2].free()
 	ParkProps.file_overrides.clear()
