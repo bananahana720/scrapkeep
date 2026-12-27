@@ -2,7 +2,7 @@ extends SceneTree
 
 # Machines that come where the ball is going. A park's own director places groups for a ball that crosses open ground:
 # rolling fast it gets them ahead, slow it still gets some from every side. A group that found no room tries again soon.
-# `--plant-old-share` rolls slower than ROLLING_MS, so the ring of a slow ball shows; `--plant-late` waits out the interval.
+# `--plant-old-share` rolls slower than ROLLING_MS, so the ring of a slow ball shows; `--plant-late` waits as long as after a landing.
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -61,7 +61,7 @@ func _wait(hz: int, late: bool) -> float:
 	for i in 6 * hz:
 		d.advance(1.0 / hz, FULL, ball, velocity)
 	if late:
-		d._timer = Director.FIRST_SPAWN
+		d = _director("park_dam", 11)
 	for i in 20 * hz:
 		if not d.arrivals.is_empty():
 			return float(i) / hz
