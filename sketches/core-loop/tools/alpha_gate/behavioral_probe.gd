@@ -23,42 +23,32 @@ const EPS_VEL := 1.0
 const EPS_CD := 0.05
 
 
-static func run(tree: SceneTree, plant := "") -> Dictionary:
+# Two parts, each in a game of its own, so that neither comes near the time limit. The gate puts them together again.
+# `part` is "abilities" or "encounters"; with none it runs both.
+static func run(tree: SceneTree, plant := "", part := "") -> Dictionary:
 	var game := await Util.boot_default_game(tree)
 	game.bot_driven = false
 	await Util.enter_play(tree, game, 0)
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await Util.wait_stage_ready(tree, game, 1, 120, false)
-	var defaults := await default_systems(tree, game, plant)
+	var found := {"plant": plant}
+	if part != "encounters":
+		found["default_systems"] = await default_systems(tree, game, plant)
 	_pause_visual_dressing(game)
 	game.ctx.calm = true
 	clear_all_enemies(tree)
 
-	var no_input_baseline := await _probe_no_input_baseline(tree, game)
-	var pilot_abilities := await _probe_pilot_abilities(tree, game, plant)
-	var actives := await _probe_actives(tree, game)
-	var mutations_res := await BehavioralMutations.run(tree, game, plant)
-	var encounters_res := await BehavioralEncounters.run(tree, game, plant)
+	if part != "encounters":
+		found["no_input_baseline"] = await _probe_no_input_baseline(tree, game)
+		found["pilot_abilities"] = await _probe_pilot_abilities(tree, game, plant)
+		found["actives"] = await _probe_actives(tree, game)
+		found.merge(await BehavioralMutations.run(tree, game, plant))
+	if part != "abilities":
+		found.merge(await BehavioralEncounters.run(tree, game, plant))
 
 	game.free()
 	await tree.process_frame
-
-	return {
-		"default_systems": defaults,
-		"no_input_baseline": no_input_baseline,
-		"pilot_abilities": pilot_abilities,
-		"actives": actives,
-		"micro_mutations": mutations_res["micro_mutations"],
-		"grapple_mutations": mutations_res["grapple_mutations"],
-		"pair_bonds": mutations_res["pair_bonds"],
-		"contracts": encounters_res["contracts"],
-		"meta_options": encounters_res["meta_options"],
-		"elite_affixes": encounters_res["elite_affixes"],
-		"elite_affixes_director_default_tier": encounters_res["elite_affixes_director_default_tier"],
-		"wardens": encounters_res["wardens"],
-		"bosses": encounters_res["bosses"],
-		"plant": plant,
-	}
+	return found
 
 
 static func reset_trial_arena(

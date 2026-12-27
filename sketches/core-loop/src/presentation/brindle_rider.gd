@@ -133,6 +133,18 @@ func signal_order(remaining: float, side: float) -> void:
 		_arms[i].rotation = Vector3(1.25 + wave * 0.87, 0.0, hand * (0.18 + wave * 1.03))
 
 
+# One arm straight out before him, thrust three times. The other stays on his ledger.
+func point_ahead(elapsed: float, side: float) -> void:
+	var out := smoothstep(0.0, 0.18, elapsed)
+	var thrust := 0.0 if MotionPrefs.reduced_motion else 0.22 * absf(sin(elapsed * 6.0))
+	_head.rotation = Vector3(-0.1, 0.0, 0.0)
+	_jaw.rotation.x = -0.3 * out
+	for i in 2:
+		var hand := -1.0 if i == 0 else 1.0
+		var share := out if hand == side else 0.0
+		_arms[i].rotation = Vector3(1.25 + share * (0.45 - thrust), 0.0, hand * 0.18 * (1.0 - share))
+
+
 func absorb_landing(fraction: float) -> void:
 	if MotionPrefs.reduced_motion:
 		return

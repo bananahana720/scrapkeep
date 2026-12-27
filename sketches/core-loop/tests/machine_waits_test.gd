@@ -25,6 +25,7 @@ const ARM_M := {"lobber": 3.5, "dispatcher": 2.7, "foreman": 2.6}
 
 
 class Crew extends CharacterBody3D:
+	@warning_ignore("unused_signal")
 	signal attack_phase(facts: Dictionary)
 	var target = null
 	var hangs := false

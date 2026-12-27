@@ -39,14 +39,6 @@ var _plate: StyleBox
 var _ring: StyleBox
 
 
-static func snap_curve(x: float, reduced := false) -> float:
-	if reduced:
-		return 1.0
-	var u := clampf(x, 0.0, 1.0)
-	var inv := 1.0 - u
-	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
-
-
 func stamp_confirm() -> void:
 	_stamp_t = 0.0 if UiTokens.reduced_motion else 1.0
 	queue_redraw()
@@ -176,7 +168,7 @@ func _draw() -> void:
 		_ring.border_width = (3.5 if has_focus() else 2.5) + (1.0 * _stamp_t)
 		draw_style_box(_ring, rect.grow(2.0))
 	var dim := 0.45 if s in ["poor", "capped", "welded"] else (0.58 if (s == "locked" and not focused) else (0.72 if s == "locked" else 1.0))
-	var lift_px := 0.0 if rm else 3.0 * snap_curve(_lift, false)
+	var lift_px := 0.0 if rm else 3.0 * UiTokens.spring_snap(_lift, false)
 	var has_key := rec.has("key") and String(rec["key"]) != ""
 	var offer: bool = rec.get("kind") in ["shelf", "tri"] and size.y >= 172.0
 	var top_offer: bool = rec.get("kind") == "top"

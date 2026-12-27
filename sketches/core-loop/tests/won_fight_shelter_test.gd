@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Arena := preload("res://tests/doubles/module_harness.gd")
 const Brindle := preload("res://tools/support/boss_harness.gd")
+const Boss := preload("res://src/boss/boss.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -17,7 +18,8 @@ const BOSSES := {1: "brindle", 2: "waking", 3: "mind"}
 const FATAL := 5000.0
 const REWARD_TICKS := 45
 const FIGHT_CAP := 90 * 60
-const VICTORY_CAP := 90 * 30
+# The two gates after Brindle hold the win for a ball that takes neither. After that the ride has its usual time.
+const VICTORY_CAP := 90 * (int(Boss.CHOICE_LIMIT_S) + 30)
 
 var _t := T.new("won_fight_shelter_test")
 var _game

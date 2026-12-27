@@ -17,13 +17,14 @@ export const ASKED_ON_PURPOSE = {
 };
 
 // quirk: dead branches that wait for their owner as file, name, how often the file asks. A row only ever goes down.
-export const WAITING = [
-  ["src/combat/combat.gd", "set_shred", 1, "Player lead"],
-  ["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"],
-  ["src/combat/ultimate.gd", "in_bay", 3, "Player lead"],
-  ["src/combat/special_cues.gd", "rammed_at_ground", 1, "Player lead"],
-];
+export const WAITING = [["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"]];
 
+export const SIGNALS_ASKED_ON_PURPOSE = {
+  hotwire_offered: "a test asserts that it is gone",
+};
+
+const SIGNAL = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*signal\s+(\w+)|\badd_user_signal\(\s*&?"(\w+)"/gm;
+const ASKED_SIGNAL = /\bhas_(?:user_)?signal\(/g;
 const DEFINITION = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/gm;
 const ASKED = /\bhas_method\(/g;
 const LITERAL = /^\s*&?"(\w+)"/;
@@ -35,11 +36,10 @@ export function definedMethods(files) {
 }
 
 // quirk: `mask` blanks strings and drops comments of one line, so a call that is only written about is not one.
-export function askedMethods(text, mask) {
-  if (!text.includes("has_method")) return [];
+export function askedMethods(text, mask, asked = ASKED) {
   return text.split("\n").flatMap((raw, index) => {
-    if (!raw.includes("has_method")) return [];
-    return [...mask(raw).matchAll(ASKED)].flatMap((match) => {
+    if (!raw.includes("has_")) return [];
+    return [...mask(raw).matchAll(asked)].flatMap((match) => {
       const literal = LITERAL.exec(raw.slice(match.index + match[0].length));
       return literal ? [{ name: literal[1], line: index + 1 }] : [];
     });
@@ -95,4 +95,33 @@ export function methodFindings(
     });
   }
   return findings;
+}
+
+export function definedSignals(files) {
+  return new Set(
+    files.flatMap((file) => [...file.text.matchAll(SIGNAL)].map((match) => match[1] ?? match[2])),
+  );
+}
+
+export function signalFindings(files, defined, mask, onPurpose = SIGNALS_ASKED_ON_PURPOSE) {
+  const asked = files.flatMap((file) =>
+    askedMethods(file.text, mask, ASKED_SIGNAL).map((site) => ({ ...site, file: file.path })),
+  );
+  const names = new Set(asked.map((site) => site.name));
+  return [
+    ...asked
+      .filter(({ name }) => !defined.has(name) && !Object.hasOwn(onPurpose, name))
+      .map(({ file, name, line }) => ({
+        file,
+        line,
+        message: `no signal "${name}" anywhere in the sketch, so has_signal is false for ever and this branch never runs. Use a signal the object has, or take the branch out`,
+      })),
+    ...Object.keys(onPurpose)
+      .filter((name) => defined.has(name) || !names.has(name))
+      .map((name) => ({
+        file: METHODS_FILE,
+        line: 1,
+        message: `SIGNALS_ASKED_ON_PURPOSE lists "${name}", which ${defined.has(name) ? "is declared now" : "nothing asks for any more"}: take the row out`,
+      })),
+  ];
 }

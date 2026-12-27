@@ -36,7 +36,7 @@ func _run() -> void:
 	if only == "" or only == "spatial":
 		payload["sections"]["spatial"] = await SpatialProbe.run(self, plant)
 	if only == "" or only == "behavioral":
-		payload["sections"]["behavioral"] = await BehavioralProbe.run(self, plant)
+		payload["sections"]["behavioral"] = await BehavioralProbe.run(self, plant, String(opts["part"]))
 	if only == "" or only == "moss":
 		payload["sections"]["moss"] = await MossProbe.run(self, plant)
 
@@ -76,10 +76,12 @@ func _physics_process(delta: float) -> bool:
 
 
 func _parse_args() -> Dictionary:
-	var opts := {"only": "", "plant": "", "out": "", "limit": INF}
+	var opts := {"only": "", "part": "", "plant": "", "out": "", "limit": INF}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			opts["only"] = arg.trim_prefix("--only=")
+		elif arg.begins_with("--part="):
+			opts["part"] = arg.trim_prefix("--part=")
 		elif arg.begins_with("--plant="):
 			opts["plant"] = arg.trim_prefix("--plant=")
 		elif arg.begins_with("--out="):

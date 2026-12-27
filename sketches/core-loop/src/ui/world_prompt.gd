@@ -12,6 +12,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 
 
 const DETAIL_RANGE := 12.0
+const HELD_DETAIL_M := 26.0
 const TITLE_WORDS := 3
 const TITLE_SIZE := UiTokens.BODY
 const DETAIL_SIZE := UiTokens.CAPTION
@@ -103,6 +104,11 @@ func set_stakes(pay: Dictionary) -> void:
 	}[pay.reward_kind]
 	var detail := "+%d for a fast finish" % pay.speed_bonus if pay.has("speed_bonus") else ""
 	detail_range = reach
+	if pay.has("held_by"):
+		# A prize alone reads as a shop. First who holds it, and only close by what to do for what.
+		detail_range = HELD_DETAIL_M
+		set_parts(pay.held_by, "%s, +%d cogs" % [pay.held_do, pay.cogs], "trg_on_smash")
+		return
 	set_parts("%s · +%d cogs" % [prize, pay.cogs], detail, "res_scrap")
 
 

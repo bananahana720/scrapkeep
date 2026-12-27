@@ -58,7 +58,9 @@ func _check(name: String, scope: Node, showing: bool) -> void:
 
 
 func _device(pad: bool) -> void:
-	var event: InputEvent = InputEventJoypadButton.new() if pad else InputEventKey.new()
+	var event: InputEvent = InputEventKey.new()
+	if pad:
+		event = InputEventJoypadButton.new()
 	_kit.game.note_device(event)
 	if pad and T.plant_active("--plant-desk-caps"):
 		Glyphs.device = "kbm"
@@ -68,7 +70,6 @@ func _run() -> void:
 	await _kit.start(self)
 	Keycap.witness = func(_canvas, key: String): _caps.append(key)
 	var game = _kit.game
-	var screens = _kit.screens
 	_device(true)
 	await _kit.visit(_check)
 	await _more_pages()
@@ -142,12 +143,12 @@ func _true_caps() -> void:
 	if root.gui_get_focus_owner() != null:
 		root.gui_get_focus_owner().release_focus()
 	var play: ChoiceButton = screens.button_for("start")
-	var quit: ChoiceButton = screens.button_for("quit")
+	var leave: ChoiceButton = screens.button_for("quit")
 	_t.eq("A is Play's while nothing is chosen", play.shown_key(), "pad_a")
-	_t.eq("Quit has no button of its own", quit.shown_key(), "")
-	quit.grab_focus()
-	_t.eq("A is the chosen button's", [quit.shown_key(), play.shown_key()], ["pad_a", ""])
-	quit.release_focus()
+	_t.eq("Quit has no button of its own", leave.shown_key(), "")
+	leave.grab_focus()
+	_t.eq("A is the chosen button's", [leave.shown_key(), play.shown_key()], ["pad_a", ""])
+	leave.release_focus()
 
 	game.flow.open_class_select()
 	var wait := 1.0
