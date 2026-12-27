@@ -96,7 +96,8 @@ func _told(seconds: float) -> Dictionary:
 			out.clear = out.clear and Rect2(Vector2.ZERO, hud.miss_sign.size).encloses(box)
 			# Where it is put; while it stands the ball may roll on.
 			if not up:
-				out.clear = out.clear and not box.intersects(hud.ball_rect())
+				var drum: Vector2 = game.camera.cam.unproject_position(d.drawn_at(w))
+				out.clear = out.clear and not box.intersects(hud.ball_rect()) and not box.grow(20.0).has_point(drum)
 		up = hud.miss_sign.shown()
 	return out
 

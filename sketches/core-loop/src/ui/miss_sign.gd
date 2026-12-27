@@ -2,7 +2,8 @@ extends Control
 
 # Why the last try at a Warden came to nothing: a small steel sign beside it for a moment, with a picture and two or
 # three words. A Warden that knows its misses names them (last_miss), all others show none. It never lies on the ball,
-# on the machine or on another sign, and it stands still while it is read.
+# on the machine or on another sign. It stands still while it is read, and steps aside once the ball or the machine
+# comes under it.
 
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -18,12 +19,15 @@ const PAD := 9.0
 const FONT := UiTokens.LABEL
 const GAP := 14.0
 const EDGE := 24.0
+# How long it keeps a place at least, so that it never flickers between two.
+const STAY_S := 0.4
 const LINE := 3.4
 
 var why := ""
 var _told := 0
 var _warden: Node3D
 var _age := SHOWN_S
+var _here := 0.0
 var _at := Rect2()
 
 
@@ -56,6 +60,12 @@ func step(delta: float, warden: Node3D, machine: Rect2, ball: Rect2, taken: Call
 		return
 	if shown():
 		_age += delta
+		_here += delta
+		if _here >= STAY_S and _covers(machine, ball):
+			var aside := _place(machine, ball, taken.call())
+			if aside.has_area():
+				_at = aside
+				_here = 0.0
 		queue_redraw()
 	if int(miss["told"]) == _told:
 		return
@@ -64,6 +74,7 @@ func step(delta: float, warden: Node3D, machine: Rect2, ball: Rect2, taken: Call
 		return
 	why = miss["why"]
 	_at = _place(machine, ball, taken.call())
+	_here = 0.0
 	_age = 0.0 if _at.has_area() else SHOWN_S
 	queue_redraw()
 
@@ -76,6 +87,11 @@ func _leave() -> void:
 	if shown():
 		_age = SHOWN_S
 		queue_redraw()
+
+
+# Put GAP away from both, it moves only once one has come as far under it: a touch is no reason to jump.
+func _covers(machine: Rect2, ball: Rect2) -> bool:
+	return _at.grow(-GAP).intersects(machine) or _at.grow(-GAP).intersects(ball)
 
 
 # Beside the machine, or beside the ball when the machine is out of the picture. No free place, no sign.

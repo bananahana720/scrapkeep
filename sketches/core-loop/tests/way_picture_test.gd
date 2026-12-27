@@ -4,6 +4,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
+const MissSign := preload("res://src/ui/miss_sign.gd")
 
 # The picture of how a Warden is broken comes only to a player who does not find out alone, never
 # lies over the ball, the machine or a red warning, and stops for good once two pieces are off.
@@ -66,6 +67,7 @@ func _run() -> void:
 	_places()
 	_nothing_to_say()
 	_newcomers()
+	_miss_steps_aside()
 	quit(_t.verdict())
 
 
@@ -204,6 +206,42 @@ func _newcomers() -> void:
 	_begin()
 	_t.near("in the next fight it waits its fifteen seconds", _until(true, 0.05), WayPicture.FIRST_S, 0.11)
 	_sign.knows = Callable()
+
+
+class Misses extends RefCounted:
+	var told := 0
+
+	func last_miss() -> Dictionary:
+		return {"why": "early", "told": told}
+
+
+# The sign of a miss is put beside the drum. When the drum comes under it, it goes to a free place and stays there.
+func _miss_steps_aside() -> void:
+	var sign := MissSign.new()
+	root.add_child(sign)
+	sign.size = Vector2(1280.0, 720.0)
+	var misses := Misses.new()
+	_warden.mount_driver = misses
+	var none := func() -> Array[Rect2]: return []
+	var ball := Rect2(600.0, 400.0, 80.0, 80.0)
+	var drum := Rect2(560.0, 60.0, 160.0, 160.0)
+	sign.step(0.1, _warden, drum, ball, none)
+	misses.told = 1
+	sign.step(0.1, _warden, drum, ball, none)
+	var first: Rect2 = sign.rect()
+	_t.check("a miss puts its sign up", first.has_area())
+	drum = Rect2(first.position, drum.size)
+	sign.step(0.1, _warden, drum, ball, none)
+	_t.eq("it keeps its place for a moment", sign.rect(), first)
+	for i in 5:
+		sign.step(0.1, _warden, drum, ball, none)
+	var second: Rect2 = sign.rect()
+	_t.check("then it steps aside from the drum", second.has_area() and not second.intersects(drum) and not second.intersects(ball), str(second))
+	for i in 5:
+		sign.step(0.1, _warden, drum, ball, none)
+	_t.eq("and stands still there", sign.rect(), second)
+	_warden.mount_driver = null
+	sign.queue_free()
 
 
 func _ground(at: Vector2) -> Vector3:

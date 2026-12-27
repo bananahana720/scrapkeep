@@ -458,6 +458,11 @@ func _pass_by(w, ball: Vector3, v: Vector3) -> void:
 		_view.brush(ball)
 
 
+# Where the drum is seen. The picture lowers it into view, so this can be metres away from where it is hit.
+func drawn_at(w) -> Vector3:
+	return _drum(w)
+
+
 func _drum(w) -> Vector3:
 	return _view.wreck_at() if _view != null else w.family_point_at()
 
