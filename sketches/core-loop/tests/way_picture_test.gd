@@ -7,7 +7,7 @@ const WayPicture := preload("res://src/ui/way_picture.gd")
 const MissSign := preload("res://src/ui/miss_sign.gd")
 
 # The picture of how a Warden is broken comes only to a player who does not find out alone, never
-# lies over the ball, the machine or a red warning, and stops for good once two pieces are off.
+# lies over the ball, the machine or a red warning, and stops for good once the last piece is off.
 # `-- --plant-deaf` hides the broken pieces from it and must turn this red.
 
 const RATES := [60, 90, 120]
@@ -123,7 +123,10 @@ func _clock(delta: float) -> void:
 	_until(false, delta)
 	_warden.broken = 2
 	_step(delta)
-	_t.eq("after the second piece it never comes again", _until(true, delta, 300.0), -1.0)
+	_t.near("the last piece has a picture of its own, after forty seconds again", _until(true, delta) + delta, 40.0, close)
+	_warden.broken = 3
+	_step(delta)
+	_t.eq("after the last piece none comes again", _until(true, delta, 300.0), -1.0)
 
 
 func _waves() -> void:
@@ -203,6 +206,18 @@ func _newcomers() -> void:
 	_warden.broken = 2
 	_step(0.05)
 	_t.eq("two pieces and it is learned, once", known, ["dam"])
+	_t.near("the last third is new again: its own picture comes at once", _until(true, 0.05), WayPicture.NEW_LAST_S, 0.11)
+	_t.near("and stands for five seconds too", _until(false, 0.05), WayPicture.NEW_SHOWN_S, 0.11)
+	_warden.broken = 3
+	_step(0.05)
+	_t.eq("the last piece, and that is learned", known, ["dam", "dam_last"])
+	known.erase("dam_last")
+	_begin()
+	_warden.broken = 2
+	_step(0.05)
+	_warden.broken = 3
+	_sign.step(0.05, null, _cam, Rect2(), func() -> Array[Rect2]: return [])
+	_t.eq("also when the fight is over before it was counted", known.count("dam_last"), 1)
 	_begin()
 	_t.near("in the next fight it waits its fifteen seconds", _until(true, 0.05), WayPicture.FIRST_S, 0.11)
 	_sign.knows = Callable()

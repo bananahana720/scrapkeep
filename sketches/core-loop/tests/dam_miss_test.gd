@@ -148,6 +148,25 @@ func _misses() -> void:
 	_ball(Vector3(0.0, 9.0, -9.0), Vector3.BACK * 20.0)
 	_say(label + "a ride over the crest, past the drum (rode %s)" % rode, await _told(1.0), "past")
 
+	await _fight(Count.COUNT)
+	d.count.duration = 8.0
+	_ball(Vector3(12.0, 0.0, -3.0), Vector3.ZERO, true)
+	_say(label + "waiting between the drum and the gates while the water runs", await _told(6.0), "side")
+
+	await _last_third()
+	_ball(Vector3(12.0, 0.0, -30.0), Vector3.ZERO, true)
+	_say(label + "the same in the last third, where the drum hangs farther out", await _told(6.0), "side")
+
+
+func _last_third() -> void:
+	await _fight(Count.COUNT)
+	for i in 2:
+		d.count.lose_chunk()
+	d.count.advance(0.0, 0.0)
+	for i in ceili(0.5 * hz):
+		d.count.time = Count.COUNT
+		await physics_frame
+
 
 func _hold_in() -> void:
 	game.player.source.hold = {"move": Vector2.DOWN}
@@ -196,6 +215,12 @@ func _silence() -> void:
 	await _fight(-3.0)
 	_ball(Vector3(0.0, 0.0, -44.0), Vector3.BACK * 24.0, true)
 	t.eq(label + "a ball that rolls through on the dry ramp unasked says nothing", (await _told(0.8)).words, [])
+	await _last_third()
+	_ball(Vector3(12.0, 0.0, -36.0), Vector3.FORWARD * 16.0, true)
+	t.eq(label + "who rolls out from behind the drum is left alone", (await _told(2.0)).words, [])
+	await _last_third()
+	_ball(Vector3(12.0, 0.0, -110.0), Vector3.ZERO, true)
+	t.eq(label + "who waits out in the yard is left alone", (await _told(3.0)).words, [])
 	await _fight(-3.0)
 	_ball(Vector3(-30.0, 0.0, -70.0), Vector3.RIGHT * 24.0, true)
 	t.eq(label + "a ball that rolls about in the yard says nothing", (await _told(2.0)).words, [])

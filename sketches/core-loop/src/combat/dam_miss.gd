@@ -4,12 +4,14 @@ extends RefCounted
 # It only watches: neither the water nor the ball ever waits for it.
 
 const Count := preload("res://src/combat/dam_count.gd")
-# No water yet, no water any more, under the 10 m/s the water carries, not on the wave, and carried up but past the drum.
+# No water yet, no water any more, under the 10 m/s the water carries, not on the wave, carried up but past
+# the drum, and waiting between the drum and the gates while the water runs.
 const EARLY := "early"
 const LATE := "late"
 const SLOW := "slow"
 const OFF := "off"
 const PAST := "past"
+const SIDE := "side"
 # This long after the gate closed the player came for the wave that is gone. After that they are early for the next.
 const JUST_SHUT := 1.6
 const COMES_UP := 4.0
@@ -17,6 +19,10 @@ const COMES_UP := 4.0
 const TRIED := 0.6
 const PRESSES := 0.3
 const BESIDE := 3.0
+# So long behind the drum with the water running, and not on the way out, nobody has understood where to come from.
+const LINGERS := 1.2
+const GOES_OUT := -4.0
+const YARD := 45.0
 # One try gets one word, and a blow that counted gets none.
 const REST := 2.5
 
@@ -27,12 +33,15 @@ var _rest := 0.0
 var _rode := false
 var _slow := 0.0
 var _wide := 0.0
+var _behind := 0.0
+var _is_behind := false
 
 
 # `rel` is the ball from the foot of the water, `held` the level way the player asks for,
 # `wide` how far to either side the water takes a ball.
 func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Count, wide: float, riding: bool) -> void:
 	_rest = maxf(0.0, _rest - dt)
+	_is_behind = rel.z > Count.RUN and absf(rel.x) <= YARD
 	if riding:
 		# Being carried is a try of its own, whatever was said on the way to it.
 		if not _rode:
@@ -48,6 +57,7 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 			tell(PAST)
 		elif velocity.z > 0.0:
 			tell(OFF)
+	_wait_behind(dt, velocity, count)
 	var on_ramp := absf(rel.x) <= wide + BESIDE and rel.z > 0.0 and rel.z < Count.RUN
 	if on_ramp and count.live():
 		if held.z > PRESSES:
@@ -65,11 +75,27 @@ func watch(dt: float, rel: Vector3, velocity: Vector3, held: Vector3, count: Cou
 		tell(when(count))
 
 
+# Once for every opening.
+func _wait_behind(dt: float, velocity: Vector3, count: Count) -> void:
+	if not count.live():
+		_behind = 0.0
+	elif _behind < LINGERS:
+		_behind = _behind + dt if _is_behind and velocity.z > GOES_OUT else 0.0
+		if _behind >= LINGERS:
+			if _rest > 0.0:
+				_behind -= dt
+			else:
+				tell(SIDE)
+
+
 # A blow at the drum, or one that just missed it, that no water carried. The end of a ride is told by watch.
 func went_for_it(count: Count) -> void:
 	if _rode:
 		return
-	tell(OFF if count.live() else when(count))
+	if count.live():
+		tell(SIDE if _is_behind else OFF)
+	else:
+		tell(when(count))
 
 
 static func when(count: Count) -> String:

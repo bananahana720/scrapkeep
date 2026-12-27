@@ -2,7 +2,8 @@ extends Control
 
 # How a Warden is broken, as one picture without a word. To a player who has never broken two pieces of it, it comes
 # as the fight begins and stands longer. To one who has, only after a while without a broken piece. It stands beside
-# the fight for a moment, and comes again now and then. Two broken pieces say the player knows. The picture belongs to the head a Warden names for itself.
+# the fight for a moment, and comes again now and then. Two broken pieces say the player knows. The picture belongs to the
+# head a Warden names for itself. A Warden whose last piece goes another way has a second one for it, known once he fell.
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
@@ -13,7 +14,9 @@ signal learned(picture: String)
 const META := "head"
 const PICTURES := {
 	"dam": preload("res://assets/ui/signs/ways/dam_wave.svg"),
+	"dam_last": preload("res://assets/ui/signs/ways/dam_last.svg"),
 }
+const LAST := {"dam": "dam_last"}
 # Whoever does not know it yet gets it once the machine has its picture to itself, and long enough to read it.
 const NEW_FIRST_S := 0.6
 const NEW_SHOWN_S := 5.0
@@ -28,6 +31,9 @@ const MOMENT_S := 6.0
 const READ_S := 2.0
 const RETRY_S := 0.4
 const KNOWN_AT := 2
+const ALL := 3
+# The broken piece has its moment first.
+const NEW_LAST_S := 1.5
 const FADE_S := 0.2
 const RISE := 14.0
 const PICTURE := Vector2(360.0, 120.0)
@@ -69,6 +75,9 @@ func rect() -> Rect2:
 # else stands on the screen, and is asked only while the picture is there or due.
 func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable) -> void:
 	if warden != _warden:
+		# The last piece ends the fight, and with it the Warden may be gone from here before it was counted.
+		if is_instance_valid(_warden) and _pieces == KNOWN_AT and LAST.has(_head()) and _warden.chunks_lost() >= ALL:
+			learned.emit(_picture())
 		_warden = warden
 		_pieces = 0
 		_new = warden != null and knows.is_valid() and not knows.call(_picture())
@@ -78,12 +87,16 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		return
 	var broken: int = warden.chunks_lost()
 	if broken != _pieces:
+		var before := _picture()
 		_pieces = broken
 		_wait = AFTER_PIECE_S
 		_leave()
-		if _pieces == KNOWN_AT:
-			learned.emit(_picture())
-	if _pieces >= KNOWN_AT:
+		if _pieces == KNOWN_AT or _pieces == ALL and LAST.has(_head()):
+			learned.emit(before)
+		if _picture() != before:
+			_new = knows.is_valid() and not knows.call(_picture())
+			_wait = NEW_LAST_S if _new else AFTER_PIECE_S
+	if _pieces >= (ALL if LAST.has(_head()) else KNOWN_AT):
 		return
 	if shown():
 		_age += delta
@@ -110,8 +123,12 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 			return
 
 
-func _picture() -> String:
+func _head() -> String:
 	return String(_warden.get_meta(META, ""))
+
+
+func _picture() -> String:
+	return LAST[_head()] if _pieces == KNOWN_AT and LAST.has(_head()) else _head()
 
 
 # Whether the Warden can be struck now, by its own word. One that never says so has no moment to wait for.
