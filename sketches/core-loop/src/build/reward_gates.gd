@@ -190,6 +190,8 @@ var _kept_stick := Vector3.ZERO
 var _new_press := false
 # How long the last launch still counts.
 var _thrown_s := 0.0
+var _launch_tick := 0
+var _launch_at := Vector3.INF
 var _rolled_ms := 0.0
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
@@ -268,6 +270,7 @@ func ball_dashed(_direction := Vector3.ZERO) -> void:
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
 func step(ball: Vector3, heading := Vector3.ZERO) -> void:
+	_read_launch(ball)
 	if offers.is_empty():
 		if _waiting:
 			_look_again(ball, heading)
@@ -377,16 +380,35 @@ func _stick() -> Vector3:
 	return (steers.call() as Vector3) * Vector3(1.0, 0.0, 1.0) if steers.is_valid() else Vector3.ZERO
 
 
+func _pressed_anew() -> bool:
+	var stick := _stick()
+	return stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < SAME_WAY
+
+
+# Keeps track of the player's launch, also while no gate stands: the gates may rise just as it ends. Letting go of the
+# stick and braking say nothing about where the ball should go; any other press begun since the launch does.
+func _read_launch(ball: Vector3) -> void:
+	var dt := float(_run_ticks - _launch_tick) / Engine.physics_ticks_per_second
+	var way := ((ball - _launch_at) * Vector3(1.0, 0.0, 1.0)).normalized() if _launch_at.is_finite() else Vector3.ZERO
+	if dt > 0.0:
+		_launch_tick = _run_ticks
+		_launch_at = ball
+	if launched.is_valid() and launched.call():
+		_thrown_s = THROWN_S
+		_kept_stick = _stick()
+		_new_press = false
+		_passed = -1
+	elif _thrown_s > 0.0:
+		_new_press = _new_press or _pressed_anew()
+		var stick := _stick()
+		var steered := _new_press and stick.length() > PRESSES and stick.normalized().dot(way) > -STRAIGHT_BACK
+		_thrown_s = 0.0 if steered else maxf(0.0, _thrown_s - dt)
+
+
 func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
 	var stick := _stick()
 	var way := (velocity * Vector3(1.0, 0.0, 1.0)).normalized()
-	if launched.is_valid() and launched.call():
-		_thrown_s = THROWN_S
-		_kept_stick = stick
-		_new_press = false
-	elif stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < SAME_WAY:
-		_new_press = true
-	_thrown_s = 0.0 if _new_press and stick.length() > PRESSES else maxf(0.0, _thrown_s - dt)
+	_new_press = _new_press or _pressed_anew()
 	if _thrown_s > 0.0:
 		_meant_ago = INF
 	else:
@@ -445,7 +467,7 @@ func _keep(i: int, onward: bool) -> void:
 # Whether shut gate `i` remembers a ball that goes to it `way`.
 func _remembers(i: int, way: Vector3) -> bool:
 	var level := way * Vector3(1.0, 0.0, 1.0)
-	return _fixed and visible and _in_front[i] and level.dot(offers[i]["facing"]) >= level.length() * ONWARD
+	return _fixed and visible and _thrown_s <= 0.0 and _in_front[i] and level.dot(offers[i]["facing"]) >= level.length() * ONWARD
 
 
 func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
@@ -516,7 +538,6 @@ func _forget() -> void:
 	_meant_ago = INF
 	_kept = -1
 	_new_press = false
-	_thrown_s = 0.0
 
 
 func _give_late(ball: Vector3, dt: float) -> void:

@@ -25,6 +25,7 @@ const NONE := Vector3.ZERO
 const HANDS := 300
 const DASH := "dash"
 const LAUNCH := "launch"
+enum { OPEN, SHUT, GONE }
 # About what the stick gives a rolling ball, in m/s2.
 const PUSH := 22.0
 
@@ -99,6 +100,13 @@ func _turned_down(rate: int) -> void:
 	await _takes("%d Hz: nor with the stick held through the launch" % rate, 9.0, [held], 0)
 	await _takes("%d Hz: nor when the ball rolls on after it with the hand off" % rate, 29.0, [fly, [0.9, ON * 25.0, NONE]], 0)
 	await _takes("%d Hz: nor when it rolls on with the same press still held" % rate, 29.0, [held, [0.9, ON * 25.0, ON]], 0)
+	await _takes("%d Hz: nor when the player only taps the brake after it" % rate, 29.0, [fly, [0.1, ON * 12.0, BACK], [1.0, ON * 12.0, NONE]], 0)
+	var on_slowly := [1.5, ON * 5.0, NONE]
+	await _takes("%d Hz: a gate still shut remembers a ball that rolls through" % rate, 9.0, [[1.0, ON * 20.0, NONE], on_slowly], 1, SHUT)
+	await _takes("%d Hz: but not one that a launch throws through" % rate, 9.0, [fly, on_slowly], 0, SHUT)
+	await _takes("%d Hz: nor with the stick held through it" % rate, 9.0, [held, [1.5, ON * 5.0, ON]], 0, SHUT)
+	await _takes("%d Hz: gates that rise as the launch ends know of it" % rate, 44.0, [fly, [2.0, ON * 14.0, NONE]], 0, GONE)
+	await _takes("%d Hz: and still give to a press begun since" % rate, 44.0, [fly, [2.0, ON * 14.0, ON]], 1, GONE)
 	await _takes("%d Hz: a press begun after the launch gets the part" % rate, 29.0, [fly, [0.9, ON * 25.0, ON]], 1)
 	await _takes("%d Hz: so does a dash after it" % rate, 29.0, [fly, [0.9, ON * 25.0, NONE, DASH]], 1)
 	await _takes("%d Hz: and the same press, once the launch is long over" % rate, 50.0, [held, [3.0, ON * 12.0, ON]], 1)
@@ -186,16 +194,18 @@ func _steered(from: Vector3, start: Vector3, look: float, late: float, lets_go: 
 	return crossed
 
 
-func _takes(what: String, before: float, legs: Array, want: int) -> void:
-	await _roll(Vector3(0.0, 1.0, before), legs)
+func _takes(what: String, before: float, legs: Array, want: int, gates_are := OPEN) -> void:
+	await _roll(Vector3(0.0, 1.0, before), legs, gates_are)
 	_t.check(what, _got == want, "%d of %d parts" % [_got, want])
 
 
-func _roll(from: Vector3, legs: Array) -> void:
+func _roll(from: Vector3, legs: Array, gates_are := OPEN) -> void:
 	var hz := float(Engine.physics_ticks_per_second)
-	var gates := await _row(from)
+	var gates := await _row(from, gates_are)
 	var at := from
 	for leg: Array in legs:
+		if gates_are == GONE and leg == legs[1]:
+			_rise(gates, at)
 		_stick = leg[2]
 		_launched = leg.size() > 3 and leg[3] == LAUNCH
 		if leg.size() > 3 and leg[3] == DASH:
@@ -203,7 +213,7 @@ func _roll(from: Vector3, legs: Array) -> void:
 		if T.plant_active("--plant-slow-hand") and leg == legs[-1]:
 			_stick = -_stick
 		for i in roundi(float(leg[0]) * hz):
-			if not gates.is_open():
+			if not gates.is_open() and not (gates_are == GONE and leg == legs[0]):
 				break
 			await physics_frame
 			at += (leg[1] as Vector3) / hz
@@ -212,8 +222,12 @@ func _roll(from: Vector3, legs: Array) -> void:
 	_done_with(gates)
 
 
-# Three gates that stand open, with the ball put down at `from`.
-func _row(from: Vector3) -> RewardGates:
+func _rise(gates: RewardGates, ball: Vector3) -> void:
+	gates.open(["impact_driver", "rivet_plating", "pylon_capacitor"], ball, ON)
+
+
+# Three gates with the ball put down at `from`: they stand open, are still shut, or rise only after the first leg.
+func _row(from: Vector3, gates_are := OPEN) -> RewardGates:
 	var hz := float(Engine.physics_ticks_per_second)
 	var gates := RewardGates.new()
 	_holder.add_child(gates)
@@ -227,7 +241,11 @@ func _row(from: Vector3) -> RewardGates:
 	_stick = NONE
 	_launched = false
 	gates.chosen.connect(func(_id: String) -> void: _got += 1)
-	gates.open(["impact_driver", "rivet_plating", "pylon_capacitor"], from, ON)
+	if gates_are != GONE:
+		_rise(gates, from)
+	if gates_are != OPEN:
+		gates.step(from, ON)
+		return gates
 	# Far off until they are up: that wait is no aiming.
 	var far := Vector3(60.0, 1.0, 60.0)
 	gates.step(far, ON)
