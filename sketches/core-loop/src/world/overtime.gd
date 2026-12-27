@@ -780,6 +780,7 @@ func _dress_pot() -> void:
 		_bands[i].visible = i < MAX_RINGS - rings
 	for i in _tier_ring_mats.size():
 		var lit := i < rings
+		_tier_rings[i].visible = state == "offered"
 		var mat := _tier_ring_mats[i]
 		mat.albedo_color = Color(Palette.BRASS if lit else Palette.STEEL, 0.72 if lit else 0.16)
 		mat.emission = Palette.AMBER if lit else Palette.STEEL
