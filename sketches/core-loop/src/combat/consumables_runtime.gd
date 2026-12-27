@@ -33,6 +33,8 @@ var _item_on_pad := false
 var _item_waits := false
 # The lunch was eaten during this press, so letting go does nothing more.
 var _item_ate := false
+# The press began while the lunch asked to be eaten, so letting go eats it and keeps the item.
+var _item_for_lunch := false
 # A key already down when an attempt starts was pressed for something else.
 var _item_stale := false
 
@@ -183,18 +185,25 @@ func step(delta: float, enemies: Array) -> void:
 			combat.clear_buff("consumable_anchor_flare")
 
 
-# A press uses the carried item and a hold eats the lunch. Only while the lunch could be
+# A press uses the carried item and a hold eats the lunch. While the lunch's sign is up, a
+# press eats the lunch: the sign shows this key, so that is what the key does. Only while the lunch could be
 # eaten does the item wait to see which it is, and one press does one of the two. Each
 # reads the key for itself, so either can move to another key.
 func _step_pocket_key(delta: float) -> void:
 	var edge := Bindings.consumable_just_pressed()
 	var down := Bindings.consumable_down()
 	var ready: bool = lunch.lunch_ready()
+	if _item_press_s == 0.0:
+		_item_for_lunch = lunch.asks()
 	var had := SecondLunch.eaten(ctx.run)
 	lunch.step(delta, down)
 	if not had and SecondLunch.eaten(ctx.run):
 		_item_ate = true
-	if _item_tapped(delta, down, edge, ready) and ctx.run.has_consumable():
+	if not _item_tapped(delta, down, edge, ready):
+		return
+	if _item_for_lunch and lunch.lunch_ready():
+		lunch.eat()
+	elif ctx.run.has_consumable():
 		use()
 		# The press has done its one thing: held on, it eats nothing.
 		if down:
@@ -303,7 +312,7 @@ func post_buff(buff_id: String, icon: String, tone: Color, duration_s: float) ->
 
 
 func clear() -> void:
-	lunch.reset()
+	lunch.begin()
 	_item_press_s = 0.0
 	_item_ate = false
 	_item_stale = true

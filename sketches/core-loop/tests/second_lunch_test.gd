@@ -7,6 +7,7 @@ extends SceneTree
 #   --plant-lunch-waits    the item waits for the release with no tin to eat
 #   --plant-lunch-unspent  a press that used the item can still eat
 #   --plant-lunch-clock    the item gives up by its own press time, not by what was eaten
+#   --plant-lunch-deaf     a press while the sign is up does not eat
 #   --plant-lunch-both     the press that ate also uses the item
 
 const Game := preload("res://src/game.gd")
@@ -30,6 +31,11 @@ var _source := Intent.Scripted.new()
 class AlwaysReady extends SecondLunch:
 	func lunch_ready() -> bool:
 		return true
+
+
+class Deaf extends SecondLunch:
+	func asks() -> bool:
+		return false
 
 
 class Unspent extends SecondLunch:
@@ -65,8 +71,7 @@ func _fresh(pilot := "pylon_engineer") -> Dictionary:
 	ctx.run.begin(ClassDef.by_id(pilot))
 	var lunch := SecondLunch.new()
 	lunch.setup(ctx)
-	var heard := {"wanted": 0, "eaten": 0}
-	ctx.events.lunch_wanted.connect(func(): heard.wanted += 1)
+	var heard := {"eaten": 0}
 	ctx.events.lunch_eaten.connect(func(): heard.eaten += 1)
 	return {"ctx": ctx, "run": ctx.run, "lunch": lunch, "heard": heard}
 
@@ -109,20 +114,25 @@ func _check_rules() -> void:
 	_t.check("let go early: nothing happens", a.run.hp == a.run.max_hp * 0.5 and not SecondLunch.eaten(a.run))
 	_hold(a.lunch, 0.5)
 	_t.check("and the next hold starts over", not SecondLunch.eaten(a.run))
-	_t.eq("half health asks for no hint", a.heard.wanted, 0)
+	_t.check("half health asks for nothing", not a.lunch.asks())
 	a.run.hp = a.run.max_hp * 0.3
 	a.lunch.step(0.01, false)
+	_t.check("below a third, it asks", a.lunch.asks())
+	a.lunch.step(SecondLunch.ASKS_S * 0.9, false)
+	_t.check("and still does after 9 s", a.lunch.asks())
+	a.lunch.step(SecondLunch.ASKS_S * 0.2, false)
+	_t.check("but not for ever, and the tin stays", not a.lunch.asks() and a.lunch.lunch_ready())
 	a.run.hp = a.run.max_hp * 0.8
 	a.lunch.step(0.01, false)
 	a.run.hp = a.run.max_hp * 0.2
 	a.lunch.step(0.01, false)
-	_t.eq("below a third twice gives one signal", a.heard.wanted, 1)
+	_t.check("low again, it does not ask twice", not a.lunch.asks())
 
 	var wanted_doc: Dictionary = JSON.parse_string(JSON.stringify(a.run.to_entrance_doc()))
 	var b := _fresh()
 	_t.check("a save after the hint loads", b.run.from_entrance_doc(wanted_doc))
 	b.lunch.step(0.01, false)
-	_t.check("and does not send it again, the tin still there", b.heard.wanted == 0 and b.lunch.lunch_ready())
+	_t.check("and does not send it again, the tin still there", not b.lunch.asks() and b.lunch.lunch_ready())
 
 	_hold(a.lunch, 0.3)
 	for _i in 30:
@@ -131,6 +141,7 @@ func _check_rules() -> void:
 	for _i in 30:
 		a.lunch.step(tick, true)
 	_t.check("a hit while holding does not interrupt", SecondLunch.eaten(a.run) and a.run.hp == a.run.max_hp)
+	_t.check("eaten, it asks no more", not a.lunch.asks())
 	_t.eq("one eaten signal", a.heard.eaten, 1)
 	a.run.damage(5.0, "test")
 	_t.check("no shield begins", a.run.hp < a.run.max_hp and not a.run.shielded())
@@ -277,6 +288,7 @@ func _run() -> void:
 		"%s -> %s" % [velocity, player.state.velocity])
 
 	await _one_press(ctx, combat)
+	await _sign_up(ctx, combat)
 
 	_game.free()
 	quit(_t.verdict())
@@ -345,4 +357,37 @@ func _one_press(ctx, combat) -> void:
 				var eats: bool = row[0] == "hit while held" and pad
 				_t.check("%s, %s, %d Hz: the press does one thing" % [row[0], "pad" if pad else "keys", hz],
 					used == (not eats) and ate == eats, "used %s, ate %s" % [used, ate])
+	combat.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# While the sign is up a short press eats the lunch and keeps the item. The next press uses it.
+func _sign_up(ctx, combat) -> void:
+	var run = ctx.run
+	combat.process_mode = Node.PROCESS_MODE_DISABLED
+	var pocket = Runtime.new()
+	if T.plant_active("--plant-lunch-deaf"):
+		pocket.lunch = Deaf.new()
+	pocket.setup(ctx, combat)
+	for hz in [60, 90, 120]:
+		for pad in [false, true]:
+			var who := "%s, %d Hz" % ["pad" if pad else "keys", hz]
+			await _tick(pocket, hz, 0.1)
+			run.extra.erase(SecondLunch.KEY)
+			run.clear_consumables()
+			run.add_consumable(Consumables.CAP_CHARGE)
+			run.hp = run.max_hp * 0.28
+			run.since_damage = 0.0
+			await _tick(pocket, hz, 0.1)
+			_key_down(pad, true)
+			await _tick(pocket, hz, 0.1)
+			_key_down(pad, false)
+			await _tick(pocket, hz, 0.1)
+			_t.check("sign up, %s: a short press eats the lunch and keeps the item" % who,
+				SecondLunch.eaten(run) and run.hp == run.max_hp and run.has_consumable(), "hp %s, item %s" % [run.hp, run.has_consumable()])
+			_key_down(pad, true)
+			await _tick(pocket, hz, 0.1)
+			_key_down(pad, false)
+			await _tick(pocket, hz, 0.1)
+			_t.check("sign gone, %s: the next press uses the item" % who, not run.has_consumable())
+	pocket.clear()
 	combat.process_mode = Node.PROCESS_MODE_INHERIT
