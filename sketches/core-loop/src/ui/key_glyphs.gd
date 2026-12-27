@@ -846,7 +846,10 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 		_escape = _escape_place(places, names, taken, never, area.end.y)
 		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
 		return true
-	var spot := KeyRoom.pick(places, names.find(_place.get(verb, "")), taken)
+	var kept := names.find(_place.get(verb, ""))
+	var spot := KeyRoom.pick(places, kept, taken)
+	if spot < 0 and verb == VENT:
+		spot = _over_a_machine(places, kept, taken, cam, ball)
 	if spot < 0:
 		_place.erase(verb)
 		_covered[verb] = true
@@ -854,6 +857,19 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	_place[verb] = names[spot]
 	item.rect = places[spot]
 	return true
+
+
+# The shell goes off in a crowd as well, so its key would rather lie across a machine than be missing. It stays where it is,
+# or takes the place that covers least. Marks, words and the machine about to strike it still leaves alone.
+func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
+	var never := _never(cam, ball)
+	never.append_array(game.hud.first_steps.last_rects())
+	never.append_array(_find_words())
+	never.append_array(_tools())
+	if kept >= 0 and not KeyRoom.blocked(places[kept], never):
+		return kept
+	var spot := KeyRoom.least(places, taken, never)
+	return -1 if KeyRoom.blocked(places[spot], never) else spot
 
 
 func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect2:
