@@ -1,12 +1,16 @@
 extends RefCounted
 
 signal said(line: String, tone: String)
+# A command that did what it was asked.
+signal ran(name: String, args: Array[String])
 
 const HISTORY_CAP := 64
 
 var _rows := {}
 var _order: Array[String] = []
 var history: Array[String] = []
+# Takes a name and its words, answers why they may not run now, or "".
+var gate := Callable()
 
 
 func add(name: String, usage: String, help: String, run: Callable) -> void:
@@ -84,28 +88,40 @@ func run_one_detailed(text: String) -> Dictionary:
 	if words.is_empty():
 		return {"cmd": "", "ok": true, "text": "", "data": null, "tone": "ok"}
 	var name := words[0].to_lower()
+	var args := words_after(trimmed)
+	var refusal := String(gate.call(name, args)) if gate.is_valid() else ""
+	if refusal != "":
+		said.emit(refusal, "warn")
+		return {"cmd": trimmed, "ok": false, "text": "!" + refusal, "data": null, "tone": "warn"}
 	if not _rows.has(name):
 		var near := complete(name)
 		var reply := "!no command '%s'%s" % [name, (", try: " + ", ".join(near.slice(0, 4))) if not near.is_empty() else ""]
 		said.emit(reply, "warn")
 		return {"cmd": trimmed, "ok": false, "text": reply, "data": null, "tone": "warn"}
-	var args: Array[String] = []
-	for i in range(1, words.size()):
-		args.append(words[i])
 	var result = _rows[name].run.call(args)
 	if result is Dictionary:
 		var reply := String(result.get("text", ""))
 		var ok := bool(result["ok"]) if result.has("ok") else not reply.begins_with("!")
 		var tone := String(result.get("tone", "ok" if ok else "warn"))
+		if ok:
+			ran.emit(name, args)
 		if not reply.is_empty():
 			said.emit(reply, tone)
 		return {"cmd": trimmed, "ok": ok, "text": reply, "data": result.get("data", null), "tone": tone}
 	var reply := str(result) if result != null else ""
 	var ok := not reply.begins_with("!")
 	var tone := "ok" if ok else "warn"
+	if ok:
+		ran.emit(name, args)
 	if not reply.is_empty():
 		said.emit(reply, tone)
 	return {"cmd": trimmed, "ok": ok, "text": reply, "data": null, "tone": tone}
+
+
+static func words_after(line: String) -> Array[String]:
+	var args: Array[String] = []
+	args.assign(Array(line.split(" ", false)).slice(1))
+	return args
 
 
 static func number(args: Array[String], index: int, fallback: float) -> float:
