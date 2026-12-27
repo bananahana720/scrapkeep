@@ -607,7 +607,7 @@ func _wide_blast() -> void:
 		near.append(_row("w%d" % i, 1, Vector3(9.0 * i, 1.5, -7.0 * (i % 6)), Vector3(2, 3, 2)))
 	var far: Array = near.duplicate()
 	for i in 900:
-		far.append(_row("f%d" % i, 1, Vector3(5000.0 + 13.0 * (i % 30), 1.5, 13.0 * (i / 30)), Vector3(2, 3, 2)))
+		far.append(_row("f%d" % i, 1, Vector3(5000.0 + 13.0 * (i % 30), 1.5, 13.0 * floorf(i / 30.0)), Vector3(2, 3, 2)))
 	var same := 0
 	var tried := 0
 	for reach in range(1, 58, 4):
