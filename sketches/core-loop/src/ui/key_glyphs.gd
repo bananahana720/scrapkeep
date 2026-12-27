@@ -44,7 +44,7 @@ const LETGO_WORD := "LET GO"
 # either takes up to three seconds. So this key stands from the first moment of the fuse, alone, with the flame that marks the
 # loss if nothing is done. Down a steep slope the brake may still be too weak.
 const VENT := "vent"
-const VENT_WORD := "TOO HOT"
+const VENT_WORD := "BALL TOO HOT"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
 # key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
 # alone. After two pulls it stays away. While a pull would do nothing the ring is empty and grey and the key is dim, and the
