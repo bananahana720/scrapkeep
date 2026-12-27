@@ -102,10 +102,16 @@ export function parseArgs(argv) {
   return args;
 }
 
+// Without a sound output the engine works out the music in script, which costs time in every picture. --sound measures as
+// a player hears it, and then it is heard.
+function silence(args) {
+  return args.sound ? [] : ["--audio-driver", "Dummy"];
+}
+
 export function gameArgv(args) {
+  // Without the bot a person plays.
   if (!args.selfPlay) return args.gameArgs;
-  const engine = args.sound ? [] : ["--audio-driver", "Dummy"];
-  return [...engine, "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
+  return [...silence(args), "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
 }
 
 export function selfPlayXdg(outDir, platform = "linux") {
@@ -468,6 +474,7 @@ function runBenchScene(args, env, outDir, platform, quiet) {
   mkdirSync(home, { recursive: true });
   const benchJson = path.join(outDir, `${args.scene}.json`);
   const engineArgs = [
+    ...silence(args),
     ...(args.headless
       ? ["--headless"]
       : ["--windowed", ...(args.keepVsync ? [] : ["--disable-vsync"])]),

@@ -196,6 +196,12 @@ export function playScratchEnv(dir, platform = process.platform) {
   return godotStateEnv(dir, { platform });
 }
 
+// The sound system remembers a mute by this id, and by the game's name where there is none. So the game a person starts
+// stays audible while every other start of it is muted.
+export function playerSoundEnv(env) {
+  return { ...env, PULSE_PROP: env.PULSE_PROP || "application.id=scrapkeep-play" };
+}
+
 function makePlayScratchDir(prefix = "run-") {
   const base = path.join(root, "artifacts", "local", "play-home");
   mkdirSync(base, { recursive: true });
@@ -779,7 +785,7 @@ async function main(argv) {
         ["--path", entry.directory, ...extra, ...telemetryFlags(entry, extra)],
         {
           stdio: "inherit",
-          env: { ...process.env, ...playScratchEnv(scratchDir) },
+          env: { ...playerSoundEnv(process.env), ...playScratchEnv(scratchDir) },
         },
       );
       exitCode = result.status === null ? 1 : result.status;

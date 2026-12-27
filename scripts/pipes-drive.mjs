@@ -12,6 +12,8 @@ const env = godotStateEnv(state, { baseEnv: process.env });
 const run = spawnSync(
   resolveGodotBinary(),
   [
+    "--audio-driver",
+    "Dummy",
     "--path",
     path.join(root, "sketches/core-loop"),
     "-s",
