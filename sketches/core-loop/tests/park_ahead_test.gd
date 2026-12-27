@@ -6,9 +6,9 @@ extends SceneTree
 # - It reads his meshes only under a picture, dresses only who wears a body, and goes on after a lost fight.
 # - The stones and the loose rope of the islands are made once, and the same whoever makes them.
 # - A slow picture does not make the way back to the ball longer, and the picture never opens before the park was drawn.
-# PLANT --plant-no-work -> [is ready before the ball comes]
-# PLANT --plant-read-in-fight -> [not read back while the player sees]
-# PLANT --plant-long-hold -> [do not make it open slower]
+# PLANT --plant-no-work -> [park_pit: his body is ready before the ball comes], [park_sinkhole: his body is ready before the ball comes]
+# PLANT --plant-read-in-fight -> [park_pit: his meshes are not read back while the player sees the park]
+# PLANT --plant-long-hold -> [slow pictures do not make it open slower]
 
 const ParkAssets := preload("res://src/presentation/park_assets.gd")
 const Game := preload("res://src/game.gd")
