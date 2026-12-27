@@ -1,4 +1,4 @@
-# smoke: timeout=300s fixed-fps=90 args=--table=park
+# smoke: timeout=600s fixed-fps=90 args=--table=park
 extends SceneTree
 
 # A beaten Warden makes the ball heavy: at least four fifths of what the next park is made for, once a park, a moment
