@@ -1978,7 +1978,6 @@
   "tests/view_frame_test.gd: Integer division. Decimal part will be discarded.": 3,
   "tests/view_frame_test.gd: The variable \"dir\" is declared below in the parent block.": 1,
   "tests/view_frame_test.gd: Values of the ternary operator are not mutually compatible.": 1,
-  "tests/w12_ground_route_proof_test.gd: Integer division. Decimal part will be discarded.": 2,
   "tests/w3_explore_overtime_camp_test.gd: The constant \"PilotLiveliness\" has the same name as a global class defined in \"pilot_liveliness.gd\".": 1,
   "tests/w45_exploration_test.gd: The variable \"row\" is declared below in the parent block.": 1,
   "tests/w45_perf_gpu_unit1_test.gd: Integer division. Decimal part will be discarded.": 2,

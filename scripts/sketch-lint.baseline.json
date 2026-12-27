@@ -20,12 +20,9 @@
     "sketches/core-loop/src/game.gd"
   ],
   "L3": [
-    "sketches/core-loop/tests/tuning_flags_test.gd",
-    "sketches/core-loop/tools/coordinator/lab_capture.sh"
+    "sketches/core-loop/tests/tuning_flags_test.gd"
   ],
-  "L4": [
-    "sketches/core-loop/tests/hotwire_cue_parallel.sh"
-  ],
+  "L4": [],
   "L11a": [],
   "W1": {},
   "W2": {},
@@ -2090,7 +2087,6 @@
     "sketches/core-loop/tests/visible_odds_test.gd": 1,
     "sketches/core-loop/tests/vx_wire_test.gd": 1,
     "sketches/core-loop/tests/w1_stall_replay_test.gd": 2,
-    "sketches/core-loop/tests/w12_ground_route_proof_test.gd": 1,
     "sketches/core-loop/tests/w2_w3_kishotenketsu_test.gd": 1,
     "sketches/core-loop/tests/w45_cannon_relics_test.gd": 1,
     "sketches/core-loop/tests/w45_combat_feel_test.gd": 1,
