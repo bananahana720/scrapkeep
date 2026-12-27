@@ -66,7 +66,7 @@ func _ticks(seconds: float) -> int:
 
 
 func _aim():
-	return game.player.kit.aim.get("body")
+	return game.player.aim_now().get("body")
 
 
 func _begin() -> void:
