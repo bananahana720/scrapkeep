@@ -104,7 +104,6 @@ var heights_picture: Texture2D
 var heights := PackedFloat32Array()
 var berm_rows: Dictionary = PylonBite.BERM_ROWS
 var bite_masked := 0
-var _bite_mask := PackedByteArray()
 var holes := PackedByteArray()
 var under := PackedFloat32Array()
 var terrain3d: Node3D
