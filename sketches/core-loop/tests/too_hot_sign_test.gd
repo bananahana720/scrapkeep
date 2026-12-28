@@ -67,7 +67,7 @@ func _burn(hz: int, place: Vector2, up: float, acts: bool) -> void:
 	red.add_heat(Redline.MAX)
 	await _frames(hz * 0.15)
 	t.check(say + "the sign stands from the start and names the key", not cold and _shown()
-		and "BALL TOO HOT" in game.hud.key_glyphs.drawn_words(), str(game.hud.key_glyphs.drawn_words()))
+		and "COOL THE BALL" in game.hud.key_glyphs.drawn_words(), str(game.hud.key_glyphs.drawn_words()))
 	for i in floori(hz * (Redline.COOK_OFF_S + 0.3)):
 		if acts and i == floori(hz * READ_S):
 			_source.hold = {"brake_held": true}
