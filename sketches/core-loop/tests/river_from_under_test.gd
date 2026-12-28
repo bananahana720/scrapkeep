@@ -5,7 +5,7 @@ extends SceneTree
 # - from under it, the ball looks as it does with no river there
 # - from over it, the river is drawn
 # Drawn, this is measured on the picture; headless, only the shader's text is read.
-# PLANT --plant-other-side -> [from under it the river leaves the ball alone]
+# PLANT --plant-other-side -> [the water has one rule for a lens under it]: drawn, the picture turns red too
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -31,13 +31,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var text := FileAccess.get_file_as_string(WATER)
+	if T.plant_active("--plant-other-side"):
+		text = text.replace(SEES_OUT, "-2.0")
 	_t.eq("the water has one rule for a lens under it", text.count(SEES_OUT), 1)
 	if AppShell.headless():
 		print("headless: the picture is not measured")
 		quit(_t.verdict())
 		return
-	if T.plant_active("--plant-other-side"):
-		text = text.replace(SEES_OUT, "-2.0")
 	_build(text)
 	var under := await _differs(DEEP_M - 0.45)
 	var over := await _differs(DEEP_M + 1.2)
