@@ -410,9 +410,9 @@ func reward_words() -> String:
 func words() -> String:
 	if spec.get("contract") == Trade.SALVAGE_AUCTION:
 		var grade: String = ["Common", "Rare", "Rare/relic"][Trade.BIDS.find(offer.cost)]
-		return "%s %d cogs · %s" % ["Hold" if ctx.run.cogs >= offer.cost else "Need", offer.cost, grade]
+		return "%s%d cogs · %s" % ["" if ctx.run.cogs >= offer.cost else "Need ", offer.cost, grade]
 	if spec.get("contract") == Trade.OVERTIME_CONTRACT:
-		return "Hold to bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
+		return "Bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
 	if spec.has("risk"):
 		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
@@ -483,6 +483,13 @@ func tick(_delta: float) -> void:
 	# The enamel signal is readable long before the HUD price comes into range.
 	if _signal != null and not spent:
 		_signal.available(ready_now())
+
+
+# At the auction a tap still cycles the bids, so the key stays, but holding it buys nothing without the cogs.
+func show_hold() -> void:
+	super.show_hold()
+	if spec.get("contract") == Trade.SALVAGE_AUCTION and ctx.run.cogs < offer.cost:
+		prompt.set_hold(-1.0)
 
 
 func show_prompt(targeted: bool) -> void:
