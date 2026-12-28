@@ -1,0 +1,95 @@
+extends SceneTree
+## The way out of the second park on its river, looking up from low, as two players did. Every picture is taken three
+## times of one frozen moment: with the cure, with the old rule, and with no river. For looking; never to be joined.
+##   -- --out=<absolute folder> [--pitch=0.25] [--speed=20] [--lane=0]
+## `ball` is the share of the ball's place in the picture that the river changes; the lens height over the bed is printed too (the water is 0.75 m deep).
+
+const Continued := preload("res://tests/support/continued_run.gd")
+const NEW := "falls_m > 0.0 ? -0.04 : 0.0"
+const OLD := "-2.0"
+const PLACES: Array[float] = [337.0, 350.0, 363.0, 376.0, 389.0, 402.0, 415.0]
+const DIFFERS := 0.06
+
+var _c := Continued.new(self, "exit_look")
+var _out := ""
+var _args := {"pitch": 0.25, "speed": 20.0, "lane": 0.0}
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		var pair := arg.trim_prefix("--").split("=")
+		if pair[0] == "out":
+			_out = pair[1]
+		elif _args.has(pair[0]):
+			_args[pair[0]] = float(pair[1])
+	DirAccess.make_dir_recursive_absolute(_out)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var small := OS.get_cmdline_user_args().has("--cloud")
+	if small:
+		RenderingServer.render_loop_enabled = false
+	await _c.start(2, 1, 1)
+	var game = _c.game
+	game.ctx.calm = true
+	var player = game.player
+	player.reset_to(game.ctx.terrain.drop_point(300.0, 480.0 + _args.lane, 1.05), Vector3.RIGHT * _args.speed)
+	game.camera.snap(Vector3.RIGHT, _args.pitch)
+	game.flow.unseal()
+	game.build.gates.close()
+	game.events.reward_chosen.emit("")
+	var rig = game.ctx.terrain.park_rows(2).landmark.get_node("DamRig")
+	var water: ShaderMaterial = rig._surface
+	var cured: Shader = water.shader
+	var before := Shader.new()
+	var text := FileAccess.get_file_as_string("res://src/world/park/river_water.gdshaderinc")
+	if text.count(NEW) != 1:
+		push_error("the cure is not in this checkout")
+	before.code = "shader_type spatial;\nrender_mode cull_disabled, depth_draw_always;\n" + text.replace(NEW, OLD)
+	var next := 0
+	for i in 90 * 20:
+		await physics_frame
+		game.camera.pitch = _args.pitch
+		var ball: Vector3 = player.shown_position()
+		if ball.x < PLACES[next]:
+			continue
+		paused = true
+		var cam: Camera3D = game.camera.cam
+		var ground: float = game.ctx.terrain.height(cam.global_position.x, cam.global_position.z)
+		var label := "x%03d" % int(PLACES[next])
+		var shots := {}
+		for kind: String in ["cured", "before", "dry"]:
+			water.shader = before if kind == "before" else cured
+			rig._water.visible = kind != "dry"
+			RenderingServer.render_loop_enabled = true
+			for k in 4:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			shots[kind] = root.get_texture().get_image()
+			shots[kind].save_jpg(_out.path_join("%s_%s.jpg" % [label, kind]), 0.85)
+		RenderingServer.render_loop_enabled = not small
+		water.shader = cured
+		rig._water.visible = true
+		var at := cam.unproject_position(ball)
+		var r := cam.unproject_position(ball + cam.global_basis.y).distance_to(at) * 0.7
+		var box := Rect2i(int(at.x - r), int(at.y - r), int(r * 2.0), int(r * 2.0)).intersection(Rect2i(Vector2i.ZERO, shots.dry.get_size()))
+		print("LOOK %s ball %s lens %s, %.2f m over the bed; ball: cured %.2f before %.2f" % [label, ball.snapped(Vector3.ONE * 0.1), cam.global_position.snapped(Vector3.ONE * 0.1),
+			cam.global_position.y - ground, _share(shots.dry, shots.cured, box), _share(shots.dry, shots.before, box)])
+		paused = false
+		next += 1
+		if next == PLACES.size():
+			break
+	print("LOOK end, %d of %d places" % [next, PLACES.size()])
+	_c.close()
+	quit()
+
+
+func _share(a: Image, b: Image, box: Rect2i) -> float:
+	var changed := 0
+	for x in range(box.position.x, box.end.x):
+		for y in range(box.position.y, box.end.y):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			changed += int(maxf(absf(p.r - q.r), maxf(absf(p.g - q.g), absf(p.b - q.b))) > DIFFERS)
+	return float(changed) / maxi(1, box.get_area())
