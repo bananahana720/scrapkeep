@@ -61,6 +61,8 @@ const SAME_WAY := 0.5
 # A launch has the ball (`launched`): neither the way it flies nor a press held through it means a gate, and for THROWN_S
 # after it neither does the way it rolls on. A press begun since, or a dash, ends that at once.
 const THROWN_S := 2.0
+# A second key turns the stick by 45 degrees, and that is how a keyboard steers to a gate: it is a new press. A wobble isn't.
+const SAME_AFTER_LAUNCH := 0.8
 # A hard turn into the arch presses a little back as well. It counts as braking only this close to straight against the
 # ball's own way, and as steering out only where it leads away from the middle by more than OUT_M.
 # It takes BRAKE_S of it: whoever pressed on up to the arch and turns back the moment the ball is through wanted the part.
@@ -384,9 +386,9 @@ func _stick() -> Vector3:
 	return (steers.call() as Vector3) * Vector3(1.0, 0.0, 1.0) if steers.is_valid() else Vector3.ZERO
 
 
-func _pressed_anew() -> bool:
+func _pressed_anew(same := SAME_WAY) -> bool:
 	var stick := _stick()
-	return stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < SAME_WAY
+	return stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < same
 
 
 # Keeps track of the player's launch, also while no gate stands: the gates may rise just as it ends. Letting go of the
@@ -403,7 +405,7 @@ func _read_launch(ball: Vector3) -> void:
 		_new_press = false
 		_passed = -1
 	elif _thrown_s > 0.0:
-		_new_press = _new_press or _pressed_anew()
+		_new_press = _new_press or _pressed_anew(SAME_AFTER_LAUNCH)
 		var stick := _stick()
 		var steered := _new_press and stick.length() > PRESSES and stick.normalized().dot(way) > -STRAIGHT_BACK
 		_thrown_s = 0.0 if steered else maxf(0.0, _thrown_s - dt)

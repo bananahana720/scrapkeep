@@ -109,6 +109,8 @@ func _turned_down(rate: int) -> void:
 	await _takes("%d Hz: gates that rise as the launch ends know of it" % rate, 44.0, [fly, [2.0, ON * 14.0, NONE]], 0, GONE)
 	await _takes("%d Hz: and still give to a press begun since" % rate, 44.0, [fly, [2.0, ON * 14.0, ON]], 1, GONE)
 	await _takes("%d Hz: a press begun after the launch gets the part" % rate, 29.0, [fly, [0.9, ON * 25.0, ON]], 1)
+	await _takes("%d Hz: so does a second key pressed to the one held through it" % rate, 29.0, [held, [0.1, ON * 25.0, ON], [0.8, ON * 25.0, ON.rotated(Vector3.UP, PI / 4.0)]], 1)
+	await _takes("%d Hz: a held stick that only wobbles is no new press" % rate, 29.0, [held, [0.9, ON * 25.0, ON.rotated(Vector3.UP, deg_to_rad(25.0))]], 0)
 	await _takes("%d Hz: so does a dash after it" % rate, 29.0, [fly, [0.9, ON * 25.0, NONE, DASH]], 1)
 	await _takes("%d Hz: and the same press, once the launch is long over" % rate, 50.0, [held, [3.0, ON * 12.0, ON]], 1)
 	await _takes("%d Hz: and a ball aimed with the hand off, once the launch is long over" % rate, 50.0, [fly, [3.0, ON * 12.0, NONE]], 1)
