@@ -1,0 +1,112 @@
+extends SceneTree
+
+# A danger's mark on the ground reads without its colour (ground_paint.gdshaderinc): red is as bright as sand, so the dark
+# of its rim and between its bars has to carry it, near the ball and at 30 m, on sand, on dark and on pale ground. Harmless
+# marks and the ball's own keep their look.
+# Drawn, it counts the pixels of each mark that differ from the bare ground in brightness. Headless nothing is drawn, and
+# only the paint's numbers are read. With the plant all eight drawn checks on sand are red as well.
+# PLANT --plant-red-only -> [far off the dark rim is three pixels wide or more], [the dark between a danger's bars is strong], [and it is there from the first moment, weaker]
+
+const GroundLight := preload("res://src/combat/ground_light.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const T := preload("res://tests/support/t.gd")
+const PAINT := "res://assets/shaders/ground_paint.gdshaderinc"
+const RED_ONLY := {"danger_rim_px": 1.6, "danger_rim_m": 0.1, "danger_gap_alpha": 0.0, "danger_wait_alpha": 0.0}
+# As bright as the danger's red, then darker and paler.
+const GROUNDS := {"sand": Color(0.70, 0.49, 0.31), "dark ground": Color(0.16, 0.15, 0.14), "pale ground": Color(0.80, 0.78, 0.72)}
+const VIEW := Vector2i(960, 540)
+const EYE := Vector3(0.0, 4.2, 9.0)
+const APART := 0.1
+const FAR_M := 30.0
+const RADIUS := 5.0
+
+var _t := T.new("ground_mark_grey_test")
+var _light: MeshInstance3D
+var _cam: Camera3D
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var source := FileAccess.get_file_as_string(PAINT)
+	var number := func(name: String) -> float:
+		if T.plant_active("--plant-red-only"):
+			return RED_ONLY[name]
+		var found := RegEx.create_from_string("uniform float " + name + " = ([0-9.]+);").search(source)
+		return found.get_string(1).to_float() if found != null else -1.0
+	_t.check("far off the dark rim is three pixels wide or more", number.call("danger_rim_px") >= 3.0, str(number.call("danger_rim_px")))
+	_t.check("the dark between a danger's bars is strong", number.call("danger_gap_alpha") >= 0.7, str(number.call("danger_gap_alpha")))
+	var wait: float = number.call("danger_wait_alpha")
+	_t.check("and it is there from the first moment, weaker", wait >= 0.3 and wait < 0.5, str(wait))
+	if DisplayServer.get_name() == "headless":
+		print("headless: nothing is drawn, the pixels are not counted")
+	else:
+		await _drawn()
+	quit(_t.verdict())
+
+
+func _drawn() -> void:
+	root.size = VIEW
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var slab := MeshInstance3D.new()
+	slab.mesh = PlaneMesh.new()
+	slab.mesh.size = Vector2(200.0, 200.0)
+	slab.material_override = paint
+	root.add_child(slab)
+	_cam = Camera3D.new()
+	root.add_child(_cam)
+	_cam.look_at_from_position(EYE, Vector3(0.0, 0.0, -8.0))
+	_light = GroundLight.new()
+	root.add_child(_light)
+	if T.plant_active("--plant-red-only"):
+		for name: String in RED_ONLY:
+			GroundLight.shared_material().set_shader_parameter(name, RED_ONLY[name])
+	for ground: String in GROUNDS:
+		paint.albedo_color = GROUNDS[ground]
+		_light.visible = false
+		var bare := await _shot()
+		_light.visible = true
+		for away: float in [0.0, FAR_M - EYE.z]:
+			var at := Vector3(0.0, 0.0, -away)
+			for row: Array in [["a shell's landing", Threat.Type.PROJECTILE, {"progress": 0.6}], ["a blow", Threat.Type.INSTANT, {"progress": 0.6}],
+					["a blow that begins", Threat.Type.INSTANT, {"progress": 0.02}], ["a wave", Threat.Type.WAVE, {"front": 3.0, "live": true}]]:
+				var zone := {"type": row[1], "form": "radial", "tone": Palette.HAZARD, "centre": at, "reach": 3.5, "r_in": 0.0, "r_out": RADIUS, "a0": 0.0, "a1": TAU}
+				zone.merge(row[2])
+				_light.show_zone(zone, func(_p: Vector3) -> float: return 0.0)
+				var share := _apart(await _shot(), bare, at)
+				_t.check("%s, %s, %d m off: it reads without colour" % [ground, row[0], EYE.z + away], share > (0.12 if away == 0.0 else 0.25), "%.2f of its pixels" % share)
+
+
+func _shot() -> Image:
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+
+# The share of the mark's pixels whose brightness is not that of the bare ground.
+func _apart(shot: Image, bare: Image, at: Vector3) -> float:
+	var all := 0
+	var off := 0
+	# The picture is smaller than the view the camera counts in.
+	var scale_px := root.get_visible_rect().size / Vector2(shot.get_size())
+	for y in range(0, shot.get_height()):
+		for x in range(0, shot.get_width()):
+			var ray := _cam.project_ray_normal(Vector2(x + 0.5, y + 0.5) * scale_px)
+			if ray.y >= -0.001:
+				continue
+			var spot := EYE + ray * (EYE.y / -ray.y)
+			if Vector2(spot.x - at.x, spot.z - at.z).length() > RADIUS:
+				continue
+			all += 1
+			off += int(absf(_grey(shot.get_pixel(x, y)) - _grey(bare.get_pixel(x, y))) > APART)
+	return float(off) / maxi(all, 1)
+
+
+# How bright an eye finds it, 0 to 1.
+func _grey(colour: Color) -> float:
+	return pow(colour.srgb_to_linear().get_luminance(), 1.0 / 2.2)

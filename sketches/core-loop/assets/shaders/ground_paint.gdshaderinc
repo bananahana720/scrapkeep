@@ -13,6 +13,7 @@
 //   px        metres one screen pixel covers here
 //   front     metres to a moving front, negative on it (RING_FRONT, SWEEP, HATCH)
 //   ahead     1 where a sweep has still to pass
+//   spot_px   how far `spot` moves over one pixel, to the right (xy) and down (zw)
 //   danger    a blow that hurts: its dark rim lies inside the outline, so nothing is drawn past it
 // Returns the colour's share of the tone and of the dark rim: x light, y rim.
 
@@ -34,9 +35,15 @@ uniform float edge_alpha = 0.95;
 uniform float bar_alpha = 0.67;
 uniform float gap_alpha = 0.056;
 // The danger rim: metres wide near the eye, and never under this many pixels far off.
-uniform float danger_rim_m = 0.1;
-uniform float danger_rim_px = 1.6;
+uniform float danger_rim_m = 0.14;
+uniform float danger_rim_px = 3.2;
 uniform float danger_rim_alpha = 1.0;
+// A danger's bars grow broader far off, so that they never fall under this many pixels.
+uniform float danger_bar_px = 5.0;
+// Between the red bars of a danger lies the rim's dark, faint where it has still to fill: red is as bright as sand, so
+// without colour the bars would be gone there.
+uniform float danger_gap_alpha = 0.78;
+uniform float danger_wait_alpha = 0.42;
 
 float paint_bars(int kind, vec2 spot, float along, float across, float share, float px) {
 	float diag = (spot.x * 0.90 - spot.y * 0.44) / bar_pitch;
@@ -53,15 +60,27 @@ float paint_bars(int kind, vec2 spot, float along, float across, float share, fl
 	return mix(smoothstep(0.42 - fw, 0.42 + fw, saw), 0.58, smoothstep(0.28, 0.5, fw));
 }
 
+// The same bars for a danger. `spot_px` is how far the spot moves over one pixel to the right (xy) and down (zw).
+float danger_bars(int kind, vec2 spot, vec4 spot_px, float along, float across, float share, float px) {
+	vec2 slant = vec2(0.90, -0.44);
+	float step_m = kind == SHOVE ? px : max(abs(dot(spot_px.xy, slant)), abs(dot(spot_px.zw, slant)));
+	float level = clamp(log2(max(step_m * danger_bar_px * 2.0 / bar_pitch, 0.001)), 0.0, 3.0);
+	float broad = exp2(floor(level));
+	float fine = paint_bars(kind, spot / broad, along / broad, across / broad, share, step_m / broad);
+	float next = paint_bars(kind, spot / (broad * 2.0), along / (broad * 2.0), across / (broad * 2.0), share, step_m / (broad * 2.0));
+	return mix(fine, next, smoothstep(0.7, 1.0, fract(level)));
+}
+
 vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
-		float share, float d, float px, float front, float ahead, float edge_m, float flicker, float inset) {
+		float share, float d, float px, float front, float ahead, float edge_m, float flicker, float inset, bool danger,
+		vec4 spot_px) {
 	float edge_w = max(edge_m, 1.6 * px) + inset;
 	float inside = 1.0 - smoothstep(-px, px, d);
 	float edge = inside * smoothstep(-edge_w - px, -edge_w + px, d);
 	// A thin dark line outside the edge keeps it readable on orange dirt and on pale gravel.
 	float rim_w = max(0.07, px);
 	float rim = smoothstep(-px, px, d) * (1.0 - smoothstep(rim_w - px, rim_w + px, d)) * 0.55;
-	float bar = paint_bars(kind, spot, along, across, share, px);
+	float bar = danger ? danger_bars(kind, spot, spot_px, along, across, share, px) : paint_bars(kind, spot, along, across, share, px);
 	float wash = inside * wash_alpha;
 
 	if (kind == LAMPLIT) {
@@ -80,13 +99,19 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 	}
 	if (kind == RING_FRONT) {
 		float ring = inside * (1.0 - smoothstep(-px, px, front));
+		if (danger) {
+			rim = max(rim, ring * (1.0 - bar) * danger_gap_alpha);
+			ring *= bar;
+		}
 		return vec2(max(max(edge * 0.6, wash * 0.5), ring * mix(0.55, edge_alpha, bar)), rim);
 	}
 	if (kind == SWEEP) {
 		float spoke = inside * (1.0 - smoothstep(-px, px, front));
 		float veil = inside * ahead * mix(gap_alpha, 0.2, bar);
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
-		return vec2(max(line, veil), 0.0);
+		// A danger's arm has the dark rim down both its sides.
+		float beside = danger ? inside * smoothstep(-px, px, front) * (1.0 - smoothstep(inset - px, inset + px, front)) : 0.0;
+		return vec2(max(line, veil) * (1.0 - beside), beside);
 	}
 	if (kind == HATCH) {
 		// Lit and dark bars twice as broad as elsewhere: the dangerous side shows without colour.
@@ -114,17 +139,26 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 		wash = max(wash, inside * (1.0 - smoothstep(0.12, 0.12 + 2.0 * px, abs(u - share) * span)) * edge_alpha);
 	}
 	wash = max(wash, inside * filled * mix(gap_lit, lit_alpha, bar));
+	if (danger) {
+		float gap = (1.0 - bar) * (1.0 - step(0.5, wash));
+		wash *= 1.0 - gap;
+		rim = max(rim, inside * gap * mix(danger_wait_alpha, danger_gap_alpha, filled) * (1.0 - edge));
+	}
 	return vec2(max(edge * edge_alpha, wash), rim);
 }
 
 vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
-		float share, float d, float px, float front, float ahead, float edge_m, float flicker, bool danger) {
+		float share, float d, float px, float front, float ahead, float edge_m, float flicker, bool danger, vec4 spot_px) {
 	float rim_w = max(danger_rim_m, danger_rim_px * px);
 	vec2 paint = paint_kind(kind, p, spot, along, across, u, span, share, d, px, front, ahead, edge_m, flicker,
-			danger ? rim_w : 0.0);
+			danger ? rim_w : 0.0, danger, spot_px);
 	if (danger) {
 		float inside = 1.0 - smoothstep(-px, px, d);
 		float rim = inside * smoothstep(-rim_w - px, -rim_w + px, d);
+		if (kind == SWEEP) {
+			// Where the arm has passed nothing is left to fear.
+			rim *= max(ahead, 1.0 - smoothstep(-px, px, front));
+		}
 		paint = vec2(paint.x * (1.0 - rim), max(paint.y * inside, rim * danger_rim_alpha));
 	}
 	return paint;

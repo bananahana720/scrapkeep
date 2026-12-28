@@ -89,6 +89,7 @@ void fragment() {
 	// Derivatives are taken before any discard: a neighbour pixel must still have run them.
 	vec3 face = cross(dFdx(at), dFdy(at));
 	float px = clamp(fwidth(d), 0.002, 0.6);
+	vec4 spot_px = vec4(dFdx(at.xz), dFdy(at.xz));
 	float rise_px = clamp(fwidth(at.y), 0.002, 0.6);
 
 	float height = at.y - origin.y - dot(slope, p);
@@ -167,7 +168,7 @@ void fragment() {
 		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger);
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px);
 	float a = max(light.x, light.y);
 	float line_w = max(band.w, 1.6 * px);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
