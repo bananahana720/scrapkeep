@@ -72,6 +72,17 @@ func _doubt_lasts(limit_ms: int) -> int:
 	return -1
 
 
+# Covers a first start whose park stands and is drawn.
+func _first_cover(count: int) -> void:
+	_take.first_start = true
+	_take.play(func(): pass, Callable(), func(): return true)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	for i in LaunchTake.QUIET_DRAWS + 1:
+		_take.observe_draw(count, 1000)
+
+
 func _write_cache(bytes: int) -> void:
 	var file := FileAccess.open(_take.driver_file, FileAccess.WRITE)
 	file.store_buffer(PackedByteArray(range(bytes)))
@@ -174,6 +185,34 @@ func _run() -> void:
 	_take.advance(STEP)
 	_take.advance(1.0)
 	_t.check("and goes on once it stands", not _take.busy() and not paused)
+
+	# The park stands, but the driver still builds its shaders on the worker threads.
+	var most := LaunchTake.SHADERS_MAX_S
+	rests[0] = false
+	_first_cover(6)
+	_take.advance(LaunchTake.HOLD_MAX_S * 2.0)
+	_t.check("a first start waits for the shaders of a park that stands", _take.covering() and _take.settling and paused)
+	rests[0] = true
+	_take.advance(STEP)
+	_t.check("and opens in the picture after the last of them", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+	rests[0] = false
+	for frame_s: float in [0.02, 1.0, 7.0]:
+		_first_cover(6)
+		var waited := 0.0
+		while _take.covering() and waited < most * 2.0:
+			_take.advance(frame_s)
+			waited += frame_s
+		_t.check("shaders that never end hold the cover for a minute, with %.2f s a picture" % frame_s,
+			not _take.covering() and not paused and waited >= most and waited <= most + 2.0 * frame_s + 0.01, "%.2f s" % waited)
+		_take.advance(1.0)
+	_first_cover(6)
+	_take.advance(most * 0.5)
+	_take.advance(STEP)
+	_t.check("the next first start has its whole minute again", _take.covering())
+	_take.advance(most)
+	_take.advance(STEP)
+	_take.advance(1.0)
 
 	# The same with the real threads: once the driver has every shader, once it still builds some.
 	_take.workers_rest = Callable()
