@@ -712,7 +712,12 @@ func has_tubes() -> bool:
 
 
 func in_tube(point: Vector3) -> bool:
-	return has_tubes() and _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(point) or tube[0].under_lip(point))
+	if not has_tubes():
+		return false
+	for tube: Array in _sample_tubes:
+		if tube[0].holds(point):
+			return true
+	return false
 
 
 func heights(points: PackedVector2Array) -> PackedFloat64Array:

@@ -285,7 +285,7 @@ func step(warden, delta: float) -> void:
 	_clear_bank()
 	_clear_mouths(delta)
 	_list_body(warden, delta)
-	rig.clear_view(warden, ball)
+	rig.keep_clear(warden, ball)
 	_age += delta
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
