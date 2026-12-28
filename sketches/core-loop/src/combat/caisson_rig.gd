@@ -105,6 +105,8 @@ var falls := []
 # The parts clear_view() last looked at, and since when nobody has asked for it.
 var _looked: Array = []
 var _unasked := 0.0
+# The body and the ball of the last keep_clear(), until the next picture.
+var _asked: Array = []
 var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
 var _iron: StandardMaterial3D
@@ -583,6 +585,11 @@ func call_off() -> void:
 # folds away, clear of the gates. It runs on its own, the fight being over.
 func _process(delta: float) -> void:
 	_unasked += delta
+	if not _asked.is_empty():
+		var body: Variant = _asked[0]
+		if is_instance_valid(body):
+			clear_view(body, _asked[1])
+		_asked = []
 	if _unasked > UNASKED_S:
 		leave_view()
 	if dark < 0.0:
@@ -606,6 +613,11 @@ func _process(delta: float) -> void:
 			dust[0].visible = false
 	for i in lamps.size() - 1:
 		lamps[i].visible = dark < TUBE_OUT_S * strings.size() + LAMP_OUT_S * (i + 1)
+
+
+# clear_view() before the next picture, however many steps of the fight pass until then.
+func keep_clear(body: Node3D, ball: Vector3) -> void:
+	_asked = [body, ball]
 
 
 # Nothing of the Warden stands in the player's view of the ball: a part within LINE_M of the line
@@ -658,6 +670,7 @@ func beckon(on: bool) -> void:
 # He is beaten, left or set aside: what clear_view() took off its layers gets them back, and nothing else. Whoever gave a
 # part other layers since wants it so.
 func leave_view() -> void:
+	_asked = []
 	for part: Variant in _looked:
 		if is_instance_valid(part) and part.has_meta("clear_layers"):
 			if part.layers == 0:
