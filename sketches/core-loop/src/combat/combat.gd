@@ -91,6 +91,8 @@ const Footing := preload("res://src/combat/footing.gd")
 const FOOTHOLD_M := 4.0
 const FOOTHOLD_UP := 0.5
 const HORDE_NEAR_CAP := 24
+# In a crowd larger than that only this many walk against the walls; the middle rank takes in the others.
+const CROWD_NEAR_CAP := 12
 const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
 const LOD_PRESETS := {
@@ -2401,7 +2403,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var flow_live: bool = flow_ref == null or blows_live()
 	var uncloaked: bool = cloak_left <= 0.0
 	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS[DEFAULT_LOD_PRESET])
-	_horde_soa.step_combat(self, delta, enemies, preset, HORDE_NEAR_CAP, HORDE_MID_CAP,
+	var near_cap := CROWD_NEAR_CAP if enemies.size() > HORDE_NEAR_CAP else HORDE_NEAR_CAP
+	_horde_soa.step_combat(self, delta, enemies, preset, near_cap, HORDE_NEAR_CAP + HORDE_MID_CAP - near_cap,
 		player_ref, ball, flow_cb, flow_live, uncloaked, ground, horde_pool, spatial_hash,
 		_lod_candidates, _lod_mid_list, _plated_enemies)
 
