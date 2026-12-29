@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   closeSync,
   mkdirSync,
   mkdtempSync,
@@ -19,14 +20,17 @@ import { answer, callLines, decide, writtenRoots } from "../.agents/hooks/ready-
 import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
+  BROKEN,
   addedRows,
   allocator,
   allowedWarnings,
   brokenReferences,
   changedSettings,
   compareWarnings,
+  importDigest,
   judge,
   lostListeners,
+  main as runReady,
   movedRows,
   planParts,
   record,
@@ -40,7 +44,9 @@ import {
   isGameFile,
   keyAt,
   keyNow,
+  keyOf,
   readReceipt,
+  rowsNow,
   writeReceipt,
 } from "./lib/ready-state.mjs";
 
@@ -178,11 +184,18 @@ testIn("a scene that names a missing file or another file's UID is red", (dir) =
     `[ext_resource type="Script" uid="uid://${uid}" path="res://${file}" id="1"]\n`;
   put(dir, "good.tscn", line("right", "a.gd"));
   put(dir, "wrong.tscn", line("wrong", "a.gd"));
+  put(dir, "wrong_again.tscn", line("wrong2", "a.gd"));
   put(dir, "gone.tscn", line("right", "b.gd"));
-  const faults = brokenReferences(dir, ["good.tscn", "wrong.tscn", "gone.tscn"]);
-  assert.equal(faults.length, 2);
-  assert.match(faults[0], /uid:\/\/wrong/);
-  assert.match(faults[1], /b\.gd, which is not there/);
+  const faults = brokenReferences(dir, [
+    "good.tscn",
+    "wrong.tscn",
+    "wrong_again.tscn",
+    "gone.tscn",
+  ]);
+  assert.equal(faults.length, 3);
+  assert.match(faults[0], /uid:\/\/wrong.*uid:\/\/right/);
+  assert.match(faults[1], /uid:\/\/wrong2.*uid:\/\/right/);
+  assert.match(faults[2], /b\.gd, which is not there/);
 });
 
 test("a signal that loses its last listener is red, one that never had any or still has one is not", () => {
@@ -249,12 +262,52 @@ testIn(
     const git = repository(root);
     const since = () =>
       workSince(root, path.join(root, SKETCH), git("rev-parse", "origin/t3/trunk"));
-    assert.deepEqual(since(), { asked: [], lost: [] });
+    assert.deepEqual(since(), { asked: [], lost: [], alone: [] });
     put(root, `${SKETCH}/src/ball.gd`, "extends Node\nsignal hit\nfunc roll(speed):\n\tpass\n");
     put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
-    const { asked, lost } = since();
+    const { asked, lost, alone } = since();
     assert.deepEqual(asked, ["tests/ball_test.gd"]);
     assert.equal(lost.length, 1);
+    assert.deepEqual(alone, []);
+  },
+);
+
+testIn(
+  "a changed base class adds an extending subclass to alone and planParts schedules it isolated",
+  (root) => {
+    const git = repository(root);
+    put(root, `${SKETCH}/src/base.gd`, "class_name BaseThing\nextends Node\n");
+    put(root, `${SKETCH}/tests/sub_test.gd`, "extends BaseThing\n");
+    put(root, `${SKETCH}/src/leaf.gd`, "extends Node\n");
+    git("add", "-A");
+    git("commit", "-qm", "add base and sub");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+    const base = git("rev-parse", "origin/t3/trunk");
+
+    put(root, `${SKETCH}/src/leaf.gd`, "extends Node\nvar n := 1\n");
+    assert.deepEqual(workSince(root, path.join(root, SKETCH), base).alone, []);
+
+    put(root, `${SKETCH}/src/base.gd`, "class_name BaseThing\nextends Node\nvar v := 1\n");
+    assert.deepEqual(workSince(root, path.join(root, SKETCH), base).alone, ["tests/sub_test.gd"]);
+
+    const work = path.join(root, "work");
+    mkdirSync(work, { recursive: true });
+    const parts = planParts(work, {
+      scripts: ["src/base.gd", "tests/sub_test.gd"],
+      scenes: [],
+      asked: [],
+      alone: ["tests/sub_test.gd"],
+      full: true,
+    });
+    const alonePart = parts.at(-1);
+    assert.equal(alonePart.name, "alone-1");
+    assert.equal(alonePart.reads, true);
+    const listArg = alonePart.args.find((arg) => arg.startsWith("--scripts="));
+    assert.ok(listArg);
+    assert.equal(
+      readFileSync(listArg.slice("--scripts=".length), "utf8"),
+      "res://tests/sub_test.gd",
+    );
   },
 );
 
@@ -579,4 +632,164 @@ test("a push without a pass: named on our machines, refused from the cloud and t
   assert.equal(push("t3/trunk", pass, false).ok, false);
   assert.equal(push("t3/trunk", open, false).ok, false);
   assert.equal(push("t3/trunk", { ...pass, full: true }, false).ok, true);
+});
+
+testIn(
+  "workSince in --full mode skips asked and tests textsAt while preserving lost and full alone coverage",
+  (root) => {
+    const git = repository(root);
+    const sketchDir = path.join(root, SKETCH);
+    put(
+      root,
+      `${SKETCH}/src/ball.gd`,
+      "extends Node\nsignal hit\nsignal lonely\nfunc roll():\n\tpass\n",
+    );
+    put(root, `${SKETCH}/src/base.gd`, "class_name FullBase\nextends Node\n");
+    put(
+      root,
+      `${SKETCH}/tests/sub_test.gd`,
+      "extends FullBase\nfunc watch(b):\n\tb.lonely.connect(watch)\n",
+    );
+    put(root, `${SKETCH}/src/src_base.gd`, "class_name SrcBase\nextends Node\n");
+    put(root, `${SKETCH}/src/src_child.gd`, "extends SrcBase\n");
+    git("add", "-A");
+    git("commit", "-qm", "add base classes and subclasses");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+    const fullBase = git("rev-parse", "origin/t3/trunk");
+
+    put(
+      root,
+      `${SKETCH}/src/ball.gd`,
+      "extends Node\nsignal hit\nsignal lonely\nfunc roll(speed):\n\tpass\n",
+    );
+    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+    put(root, `${SKETCH}/src/base.gd`, "class_name FullBase\nextends Node\nvar x := 1\n");
+
+    const normal = workSince(root, sketchDir, fullBase);
+    assert.deepEqual(normal.asked, ["tests/ball_test.gd"]);
+    assert.equal(normal.lost.length, 1);
+    assert.match(normal.lost[0], /the signal hit /);
+    assert.deepEqual(normal.alone, ["tests/sub_test.gd"]);
+
+    const fullWithTestSub = workSince(root, sketchDir, fullBase, { full: true });
+    assert.deepEqual(fullWithTestSub.asked, []);
+    assert.deepEqual(fullWithTestSub.lost, normal.lost);
+    assert.deepEqual(fullWithTestSub.alone, ["tests/sub_test.gd"]);
+
+    git("checkout", "--", `${SKETCH}/src`);
+    put(root, `${SKETCH}/tests/sub_test.gd`, "extends FullBase\n");
+    assert.deepEqual(workSince(root, sketchDir, fullBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: ["tests/sub_test.gd"],
+    });
+
+    git("checkout", "--", `${SKETCH}/tests`);
+    put(root, `${SKETCH}/tests/ball_test.gd`, "# edited test only\n");
+    assert.deepEqual(workSince(root, sketchDir, fullBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: [],
+    });
+
+    git("checkout", "--", `${SKETCH}/tests`);
+    put(root, `${SKETCH}/src/src_base.gd`, "class_name SrcBase\nextends Node\nvar y := 1\n");
+    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+    const fullWithSrcChild = workSince(root, sketchDir, fullBase, { full: true });
+    assert.deepEqual(fullWithSrcChild.asked, []);
+    assert.equal(fullWithSrcChild.lost.length, 1);
+    assert.match(fullWithSrcChild.lost[0], /the signal hit /);
+    assert.deepEqual(fullWithSrcChild.alone, ["src/src_child.gd"]);
+  },
+);
+
+testIn(
+  "workSince in --full mode short-circuits without reading scripts when no .gd file changed",
+  (root) => {
+    const git = repository(root);
+    const sketchDir = path.join(root, SKETCH);
+    const brokenLink = path.join(sketchDir, "tests", "unreadable_test.gd");
+    symlinkSync(path.join(root, "does-not-exist.gd"), brokenLink);
+    git("add", "-A");
+    git("commit", "-qm", "commit unreadable test symlink");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+    const cleanBase = git("rev-parse", "origin/t3/trunk");
+
+    assert.throws(() => readFileSync(brokenLink, "utf8"));
+    assert.deepEqual(workSince(root, sketchDir, cleanBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: [],
+    });
+
+    put(root, "README.md", "updated\n");
+    put(root, `${SKETCH}/notes.txt`, "not a gd script\n");
+    assert.deepEqual(workSince(root, sketchDir, cleanBase, { full: true }), {
+      asked: [],
+      lost: [],
+      alone: [],
+    });
+  },
+);
+
+test("keyOf(rowsNow) matches keyNow, and ready detects mid-run file mutations after Godot finishes", async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "ready-toctou-"));
+  const receipts = mkdtempSync(path.join(os.tmpdir(), "ready-receipts-"));
+  try {
+    const git = repository(root);
+    put(root, `${SKETCH}/.gitignore`, ".godot/\n");
+    put(root, `${SKETCH}/project.godot`, 'config/name="test"\n');
+    put(root, "scripts/ready-warnings.json", "{}\n");
+    git("add", "-A");
+    git("commit", "-qm", "ready config");
+    git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
+
+    const rows = rowsNow(root);
+    assert.equal(keyOf(rows), keyNow(root));
+
+    const mutateFlag = path.join(root, "mutate-now");
+    const ballPath = path.join(root, `${SKETCH}/src/ball.gd`);
+    const godot = path.join(root, "fake-godot");
+    writeFileSync(
+      godot,
+      `#!/usr/bin/env node
+const fs = require("node:fs");
+if (fs.existsSync(${JSON.stringify(mutateFlag)})) {
+  fs.appendFileSync(${JSON.stringify(ballPath)}, "\\n# mutated mid-run\\n");
+}
+process.stdout.write("READY begins\\nREADY done: scripts\\nREADY end, 0 failed\\n");
+`,
+    );
+    chmodSync(godot, 0o755);
+
+    const quiet = path.join(root, "no-quiet");
+    const kept = path.join(root, SKETCH, ".godot", "scrapkeep-ready-import.txt");
+    put(root, path.relative(root, kept), importDigest(root, rows));
+
+    const beforeKey = keyNow(root);
+    writeFileSync(mutateFlag, "1");
+    const mutatedCode = await runReady(["--again"], {
+      root,
+      godot,
+      receiptDir: receipts,
+      quiet,
+    });
+    assert.equal(mutatedCode, BROKEN);
+    assert.equal(readReceipt(beforeKey, receipts), null);
+
+    rmSync(mutateFlag, { force: true });
+    put(root, path.relative(root, kept), importDigest(root));
+    const stableKey = keyNow(root);
+    const passCode = await runReady(["--again"], {
+      root,
+      godot,
+      receiptDir: receipts,
+      quiet,
+    });
+    assert.equal(passCode, 0);
+    assert.equal(readReceipt(stableKey, receipts)?.verdict, "pass");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(receipts, { recursive: true, force: true });
+  }
 });

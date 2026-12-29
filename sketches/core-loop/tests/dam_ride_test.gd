@@ -1,4 +1,4 @@
-# smoke: solo timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,7 +9,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t := T.new("dam_ride_test")
+var t
 var game
 var samples: Array = []
 var writes := 0
@@ -25,6 +25,9 @@ var lens_gap := INF
 
 
 func _initialize() -> void:
+	t = T.new("dam_ride_test")
+	if t.refused:
+		return
 	SimClock.ticks = true
 	_run.call_deferred()
 

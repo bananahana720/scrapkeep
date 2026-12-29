@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -20,7 +21,7 @@ const STUCK_WINDOW := 60.0
 
 var _game
 var _driver
-var _t := T.new("bot_explorer_camp_path_test")
+var _t
 var _ticks := 0
 var _camp_ticks := 0
 var _slow := 0.0
@@ -30,6 +31,10 @@ var _done := false
 
 
 func _initialize() -> void:
+	_t = T.new("bot_explorer_camp_path_test")
+	if _t.refused:
+		_done = true
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "slice"
@@ -37,7 +42,7 @@ func _initialize() -> void:
 
 
 func _physics_process(delta: float) -> bool:
-	if _done or _game.flow == null:
+	if _done or _game == null or _game.flow == null:
 		return false
 	if _driver == null:
 		_driver = BotDriver.new(_game, "completionist", SEED)

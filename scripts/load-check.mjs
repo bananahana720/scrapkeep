@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -370,10 +370,32 @@ async function loadScripts({
 }
 
 export function textsAt(root, base, files, sketch = DEFAULT_SKETCH) {
-  return files.flatMap((rel) => {
-    const text = gitOptional(["show", `${base}:${sketch}/${rel}`], { cwd: root, trim: false });
-    return text === null ? [] : [[rel, text]];
+  if (!files.length) return [];
+  const specs = files.map((rel) => `${base}:${sketch}/${rel}`);
+  const ran = spawnSync("git", ["cat-file", "--batch"], {
+    cwd: root,
+    input: `${specs.join("\n")}\n`,
+    encoding: null,
+    maxBuffer: 256 * 1024 * 1024,
   });
+  if (ran.error || ran.status !== 0 || !Buffer.isBuffer(ran.stdout)) return [];
+  const buf = ran.stdout;
+  const out = [];
+  let off = 0;
+  for (let i = 0; i < files.length && off < buf.length; i += 1) {
+    const nl = buf.indexOf(10, off);
+    if (nl < 0) break;
+    const header = buf.subarray(off, nl).toString("utf8");
+    off = nl + 1;
+    if (header.endsWith(" missing") || header.endsWith(" ambiguous")) continue;
+    const parts = header.split(" ");
+    const type = parts[1];
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size) || size < 0 || off + size > buf.length) break;
+    if (type === "blob") out.push([files[i], buf.subarray(off, off + size).toString("utf8")]);
+    off += size + 1;
+  }
+  return out;
 }
 
 const key = ({ file, line, message }) => `${file}:${line}:${message}`;
@@ -412,14 +434,16 @@ export async function loadCheck(
   // quirk: the loader stays as it is now; its old self would read other arguments.
   const old = changed.filter((rel) => rel !== LOADER);
   const earlier = base && !all ? textsAt(root, base, old, sketch) : [];
+  const risky = all ? [] : atRisk(users, texts, earlier);
+  const riskySet = new Set(risky);
   const list = all
     ? [...first, ...every.filter((rel) => !first.includes(rel) && rel !== LOADER)]
-    : [...first, ...atRiskFirst(users, texts, earlier)];
+    : [...first, ...riskySet, ...users.filter((rel) => !riskySet.has(rel))];
   // quirk: what the time limit may not cut: the changed scripts, always. After a merge also every script
   // quirk: that uses one; a push of a few scripts, those that name something the change declares.
   let must = first.length;
   if (!all && !push) must = list.length;
-  else if (!all && first.length <= LARGE_PUSH) must += atRisk(users, texts, earlier).length;
+  else if (!all && first.length <= LARGE_PUSH) must += risky.length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
   planned(list.length);
   const scratch = path.join(root, "artifacts", "local", "load-check");

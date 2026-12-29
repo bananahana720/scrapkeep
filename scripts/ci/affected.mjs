@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
+import { matchContractPacks } from "./contract-packs.mjs";
 
 const GODOT_PATTERN = /^sketches\/core-loop\//;
 const GODOT_MEDIUM_THRESHOLD = 4;
@@ -17,6 +18,8 @@ const DOCS_PATTERN =
   /(\.md$|^project-guide\/handoff\/(?:KNOWN-FAILING\.tsv|WEEKLY\.tsv|UI-FINDINGS\.tsv|PLAY-FINDINGS\.tsv)|^\.agents\/(?:agents|rules|hooks\.json|hooks\/)|^\.claude\/agents\/|^scripts\/(?:check-docs|check-project|check-node-arch|check-agents|brief-check|known-failing|ui-audit|ledger-audit|ingest-sitting|gate\/weekly))/;
 const READY_PATTERN = /^scripts\/(?:ready(?:-warnings)?\.|lib\/ready-state\.|load-check\.)/;
 const WORKFLOW_PATTERN = /^(\.github\/(?:workflows|actions)\/|scripts\/ci\/)/;
+const MODELS_PATTERN =
+  /^(?:sketches\/core-loop\/assets\/models\/|sketches\/core-loop\/assets\/registry\.json$|sketches\/core-loop\/src\/(?:presentation\/(?:spillway_scenery|dig_scenery)|world\/enemy_camp_bodies)\.gd$|scripts\/model-check(?:\.baseline\.json|\.mjs)$)/;
 
 export function classifyAffected(changedFiles, { full = false } = {}) {
   const files = [...new Set(changedFiles.filter(Boolean))];
@@ -28,6 +31,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
       node: true,
       godot: true,
       ready: true,
+      models: true,
       godot_shards: 1,
       godot_matrix: "[1]",
       changedCount: files.length,
@@ -35,7 +39,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
   }
   const workflowTouched = files.some((f) => WORKFLOW_PATTERN.test(f));
   const godotFiles = files.filter((f) => GODOT_PATTERN.test(f));
-  const godot = godotFiles.length > 0;
+  const godot = godotFiles.length > 0 || matchContractPacks(files).length > 0;
   const godotWide =
     godot &&
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||
@@ -53,6 +57,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
     godot,
     // quirk: the ready check also runs when only the check itself changed.
     ready: godot || files.some((f) => READY_PATTERN.test(f)),
+    models: workflowTouched || files.some((f) => MODELS_PATTERN.test(f)),
     godot_shards,
     godot_matrix,
     changedCount: files.length,

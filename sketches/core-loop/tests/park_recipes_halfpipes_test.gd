@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC1): the half-pipe family builds the park's channels (design-v3/PARK.md section 4, row 1).
 # Recipes: half_pipe_concrete, slot_canyon_flow (straight, bend15, bend30) and wash_dropin_lip, each a base GLB with a
@@ -43,11 +44,14 @@ const BEND_TOL_DEG := 0.5
 const LANDFORM := {"tris": 8000, "draws": 2}
 const DETAIL := {"tris": 1500, "draws": 1}
 
-var _t := T.new("park_recipes_halfpipes_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_halfpipes_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 

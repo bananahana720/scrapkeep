@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -48,7 +48,7 @@ import {
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
-import { readLedger } from "./known-failing.mjs";
+import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
   checkLedger as checkUiLedger,
@@ -57,18 +57,21 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { ENGINE_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, discoverCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
 
 export {
   BATCH_MAX_MS,
   BATCH_MAX_TESTS,
   BATCH_TEST_MAX_MS,
+  CONTRACT_PACKS,
   batchable,
+  matchContractPacks,
   splitBatch,
   takeBatch,
   takeBatchPacked,
@@ -86,7 +89,7 @@ const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
 
-  --base <ref>       what you changed is what differs from this commit (default origin/main)
+  --base <ref>       what you changed is what differs from this commit (default origin/t3/trunk)
   --test <name>      run this test and no other; may be given more than once, * is a wildcard
   --list             print the tests a hand-in needs and start nothing
   --dry-run          print the plan and start nothing
@@ -275,7 +278,7 @@ export function resolveNamedTests(allTests, patterns) {
 
 export function parseArgs(argv) {
   const options = {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -371,6 +374,36 @@ export function buildIndex(sketchDir) {
   return indexFromFiles(files);
 }
 
+const RES_REF_RE = /res:\/\/([\w./-]+)/g;
+const INDEXABLE_REL_RE = /^[\w./-]+$/;
+const reverseReferrers = new WeakMap();
+
+function getReverseReferrers(index) {
+  let reverse = reverseReferrers.get(index);
+  if (reverse) return reverse;
+  reverse = new Map();
+  for (const [file, text] of index.files) {
+    if (!text.includes("res://")) continue;
+    const seen = new Set();
+    RES_REF_RE.lastIndex = 0;
+    for (;;) {
+      const match = RES_REF_RE.exec(text);
+      if (match === null) break;
+      const target = match[1];
+      if (target === file || seen.has(target)) continue;
+      seen.add(target);
+      let list = reverse.get(target);
+      if (!list) {
+        list = [];
+        reverse.set(target, list);
+      }
+      list.push(file);
+    }
+  }
+  reverseReferrers.set(index, reverse);
+  return reverse;
+}
+
 export function indexFromFiles(files) {
   const tests = [...files.keys()].filter(isTopLevelTest).sort();
   return { files, tests, cache: new Map() };
@@ -378,12 +411,23 @@ export function indexFromFiles(files) {
 
 export function referrers(index, rel) {
   if (index.cache.has(rel)) return index.cache.get(rel);
-  const needle = "res://" + rel;
-  const found = [];
-  for (const [file, text] of index.files) {
-    if (file === rel) continue;
-    const at = text.indexOf(needle);
-    if (at >= 0 && !/[\w.]/.test(text[at + needle.length] ?? "")) found.push(file);
+  let found;
+  if (INDEXABLE_REL_RE.test(rel)) {
+    found = getReverseReferrers(index).get(rel) ?? [];
+  } else {
+    const needle = "res://" + rel;
+    found = [];
+    for (const [file, text] of index.files) {
+      if (file === rel) continue;
+      let at = text.indexOf(needle);
+      while (at >= 0) {
+        if (!/[\w.]/.test(text[at + needle.length] ?? "")) {
+          found.push(file);
+          break;
+        }
+        at = text.indexOf(needle, at + 1);
+      }
+    }
   }
   index.cache.set(rel, found);
   return found;
@@ -431,17 +475,52 @@ function handInTests(index, changed, hub, hubs) {
   return rows;
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } = {}) {
+export function selectTests(
+  index,
+  changed,
+  { hub = HUB_TESTS, handIn = false, contractPacks = CONTRACT_PACKS } = {},
+) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
   const shards = new Map();
-  const add = (test, tier, why) => {
+  const add = (test, tier, why, { required = false, packId = null } = {}) => {
     const prior = picked.get(test);
-    if (!prior || prior.tier > tier) picked.set(test, { tier, why });
+    if (!prior) {
+      const entry = { tier, why };
+      if (required) entry.required = true;
+      if (packId) entry.contractPacks = [packId];
+      picked.set(test, entry);
+      return;
+    }
+    const nextTier = Math.min(prior.tier, tier);
+    const nextRequired = Boolean(prior.required || required);
+    const preferNewWhy =
+      (required && !prior.required) || (required === Boolean(prior.required) && tier < prior.tier);
+    const entry = {
+      tier: nextTier,
+      why: preferNewWhy ? why : prior.why,
+    };
+    if (nextRequired) entry.required = true;
+    const mergedPacks = packId
+      ? [...new Set([...(prior.contractPacks ?? []), packId])].sort()
+      : prior.contractPacks;
+    if (mergedPacks && mergedPacks.length > 0) entry.contractPacks = mergedPacks;
+    picked.set(test, entry);
   };
   if (changed.length > 0)
     for (const test of expand(index, ALWAYS)) add(test, 0, "always (content pins)");
+  const triggeredPacks = matchContractPacks(changed, contractPacks);
+  const packMatched = new Set(triggeredPacks.flatMap((entry) => entry.matchedPaths));
+  for (const entry of triggeredPacks) {
+    const packTier = entry.required === true ? 0 : 1;
+    for (const test of expand(index, entry.tests)) {
+      add(test, packTier, `contract ${entry.id} (${entry.name}): ${entry.matchedPaths[0]}`, {
+        required: entry.required === true,
+        packId: entry.id,
+      });
+    }
+  }
   for (const rel of changed) {
     for (const rule of PATH_RULES)
       if (rule.match.test(rel))
@@ -481,13 +560,16 @@ export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } 
     if (
       reached === 0 &&
       stemTests(index, rel).length === 0 &&
-      !PATH_RULES.some((rule) => rule.match.test(rel))
+      !PATH_RULES.some((rule) => rule.match.test(rel)) &&
+      !packMatched.has(normalizeContractPath(rel))
     )
       unmapped.push(rel);
   }
   if (handIn) for (const [test, why] of handInTests(index, changed, hub, hubs)) add(test, 2, why);
-  for (const test of shards.keys()) picked.delete(test);
-  return { picked, hubs, unmapped, shards };
+  for (const test of shards.keys()) {
+    if (picked.get(test)?.required !== true) picked.delete(test);
+  }
+  return { picked, hubs, unmapped, shards, contractPacks: triggeredPacks };
 }
 
 export function canaries(index, timings, count = CANARY_COUNT) {
@@ -512,37 +594,42 @@ export function plan({
   bots: knownBots = () => false,
   allowBots = false,
 }) {
-  const bots = (test) =>
+  const bots = (row) =>
+    row.required !== true &&
     !allowBots &&
-    (knownBots(test) ||
-      (timings[test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(test))));
+    (knownBots(row.test) ||
+      (timings[row.test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(row.test))));
+  const priorityRank = (row) => (row.required === true ? 0 : row.tier === 0 ? 1 : 2);
   const rows = [...picked].map(([test, row]) => ({ test, ...row, ms: estimate(timings, test) }));
-  const botRows = rows.filter((row) => bots(row.test));
+  const botRows = rows.filter((row) => bots(row));
   const runnable = rows
-    .filter((row) => !bots(row.test))
-    .sort((a, b) => a.tier - b.tier || a.ms - b.ms || a.test.localeCompare(b.test));
+    .filter((row) => !bots(row))
+    .sort(
+      (a, b) =>
+        priorityRank(a) - priorityRank(b) ||
+        a.tier - b.tier ||
+        a.ms - b.ms ||
+        a.test.localeCompare(b.test),
+    );
   const kept = [];
   const deferred = [];
   let spent = 0;
+  let budgetSpent = 0;
   for (const row of runnable) {
     const cost = solo(row.test) ? row.ms : row.ms / width;
-    if (row.tier === 0 || spent + cost <= budgetMs) {
+    const isRequired = row.required === true;
+    const isPinned = isRequired || row.tier === 0;
+    const chargesBudget = !isRequired || timings[row.test] !== undefined;
+    if (isPinned || budgetSpent + cost <= budgetMs) {
       kept.push(row);
       spent += cost;
+      if (chargesBudget) budgetSpent += cost;
     } else deferred.push(row);
   }
   const parallelOrder = (a, b) =>
-    a.tier === 0 && b.tier !== 0
-      ? -1
-      : b.tier === 0 && a.tier !== 0
-        ? 1
-        : b.ms - a.ms || a.test.localeCompare(b.test);
+    priorityRank(a) - priorityRank(b) || b.ms - a.ms || a.test.localeCompare(b.test);
   const soloOrder = (a, b) =>
-    a.tier === 0 && b.tier !== 0
-      ? -1
-      : b.tier === 0 && a.tier !== 0
-        ? 1
-        : a.ms - b.ms || a.test.localeCompare(b.test);
+    priorityRank(a) - priorityRank(b) || a.ms - b.ms || a.test.localeCompare(b.test);
   return {
     parallel: kept.filter((row) => !solo(row.test)).sort(parallelOrder),
     solo: kept.filter((row) => solo(row.test)).sort(soloOrder),
@@ -705,13 +792,44 @@ export function removedChecks(baseSource, headSource) {
   return [...checkLabels(baseSource)].filter((label) => !head.has(label)).sort();
 }
 
+const CHECKS_REMOVED_TEST_RE = /^sketches\/core-loop\/tests\/(?:[^/]+\/)?[^/]+\.gd$/;
+export const CAT_FILE_MAX_BUFFER = 256 * 1024 * 1024;
+const CAT_FILE_HEADER_RE = /^[0-9a-f]{40,} \S+ (\d+)$/;
+
+export function catFileBatch(cwd, specs, { execFile = execFileSync } = {}) {
+  const out = new Map();
+  const unique = [...new Set(specs)];
+  if (unique.length === 0) return out;
+  const buf = execFile("git", ["cat-file", "--batch"], {
+    cwd,
+    input: `${unique.join("\n")}\n`,
+    encoding: null,
+    maxBuffer: CAT_FILE_MAX_BUFFER,
+  });
+  let off = 0;
+  for (const spec of unique) {
+    const nl = buf.indexOf(0x0a, off);
+    if (nl === -1) break;
+    const header = buf.subarray(off, nl).toString("utf8");
+    off = nl + 1;
+    const match = CAT_FILE_HEADER_RE.exec(header);
+    if (!match) {
+      out.set(spec, null);
+      continue;
+    }
+    const size = Number(match[1]);
+    out.set(spec, buf.subarray(off, off + size).toString("utf8"));
+    off += size + 1;
+  }
+  return out;
+}
+
 export function checksRemoved(nameStatusLines, show, baseRef, headRef) {
-  const isTest = (file) => /^sketches\/core-loop\/tests\/(?:[^/]+\/)?[^/]+\.gd$/.test(file);
   return nameStatusLines
     .filter(Boolean)
     .map((line) => {
       const [status, from, to = from] = line.split("\t");
-      if (status.startsWith("A") || !isTest(from)) return null;
+      if (status.startsWith("A") || !CHECKS_REMOVED_TEST_RE.test(from)) return null;
       const before = show(baseRef, from);
       const after = status.startsWith("D") ? "" : (show(headRef, to) ?? "");
       return before === null
@@ -719,6 +837,30 @@ export function checksRemoved(nameStatusLines, show, baseRef, headRef) {
         : { test: path.posix.basename(to), labels: removedChecks(before, after) };
     })
     .filter((row) => row && row.labels.length > 0);
+}
+
+export function checksRemovedFromGit(
+  nameStatusLines,
+  baseRef,
+  headRef,
+  cwd = root,
+  { batch = catFileBatch } = {},
+) {
+  const specs = [];
+  for (const line of nameStatusLines) {
+    if (!line) continue;
+    const [status, from, to = from] = line.split("\t");
+    if (status.startsWith("A") || !CHECKS_REMOVED_TEST_RE.test(from)) continue;
+    specs.push(`${baseRef}:${from}`);
+    if (!status.startsWith("D")) specs.push(`${headRef}:${to}`);
+  }
+  const blobs = batch(cwd, specs);
+  return checksRemoved(
+    nameStatusLines,
+    (ref, file) => blobs.get(`${ref}:${file}`) ?? null,
+    baseRef,
+    headRef,
+  );
 }
 
 export const ROOT_FILES_ALLOWED = new Set([".mcp.json", "GEMINI.md"]);
@@ -769,6 +911,14 @@ export function carriedPrs(merges, { prHeads = new Map(), branchHeads = new Map(
     const prs = named && prHeads.has(named) ? [named] : prsAt(head);
     return { merge, carried, prs, branch, stale: head !== carried && !isAncestor(head), head };
   });
+}
+
+export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
+  const check = () =>
+    run("git", ["-C", cwd, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0;
+  if (check()) return true;
+  run("git", ["-C", cwd, "fetch", "-q", "origin", sha]);
+  return check();
 }
 
 export function nodeTestsFor(changedNode, allNodeTests, readText) {
@@ -1236,10 +1386,17 @@ export function runGodot(
         killed: child.killedByLane === true,
         timedOut,
         leaked: leakedAtExit(output),
+        notes: parseSkipsAndXfails(output),
         output,
       });
     });
   });
+}
+
+export function extractRunNotes(result, changedTests) {
+  const runNotes = result.notes ?? (result.output ? parseSkipsAndXfails(result.output) : null);
+  if (!runNotes) return null;
+  return changedTests.has(result.test) || runNotes.xpasses.length > 0 ? runNotes : null;
 }
 
 function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = null) {
@@ -1288,6 +1445,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           leaked: leakedAtExit(row.output),
           killed: false,
           timedOut: false,
+          notes: parseSkipsAndXfails(row.output),
           output: row.output,
           batched: true,
         };
@@ -1620,14 +1778,25 @@ async function runMain(registerCleanup) {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  const packOnlyPaths = changedPaths.filter(
+    (file) => !file.startsWith(`${SKETCH}/`) && matchContractPacks([file]).length > 0,
+  );
+  const selectionPaths = [...changed.godot, ...packOnlyPaths];
   if (options.list) {
     const index = buildIndex(sketchDir);
     const timings = readTimings();
-    const { picked, shards, hubs } = selectTests(index, changed.godot, { handIn: true });
+    const { picked, shards, hubs, contractPacks } = selectTests(index, selectionPaths, {
+      handIn: true,
+    });
     const rows = [...picked].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0]));
-    for (const [test, { why }] of rows) log(`${test}  (${why})`);
+    for (const [test, { why, required }] of rows)
+      log(`${test}${required ? " [required]" : ""}  (${why})`);
     for (const [test, why] of shards) log(`${test}  (bot run, ${why})`);
     const seconds = rows.reduce((sum, [test]) => sum + estimate(timings, test) / 1000, 0);
+    if (contractPacks.length > 0)
+      log(
+        `contract packs triggered (un-skippable): ${contractPacks.map((entry) => `${entry.id} (${entry.name})`).join(", ")}`,
+      );
     if (hubs.length > 0)
       log(
         `not listed, more than ${HUB_TESTS} tests name them and the full run has those: ${hubs.join(", ")}`,
@@ -1724,22 +1893,22 @@ async function runMain(registerCleanup) {
         finish();
       }
     }
-    const show = (ref, file) => {
-      const r = gitRun(["show", `${ref}:${file}`]);
-      return r.status === 0 ? r.stdout : null;
-    };
-    receipt.checks_removed = checksRemoved(
-      git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n"),
-      show,
-      diffBase,
-      "HEAD",
-    );
-    for (const row of receipt.checks_removed)
-      log(
-        `  checks removed from ${row.test}: ${row.labels.map((label) => `"${label}"`).join(", ")}`,
+    if (!options.shard || options.shard.index === 1) {
+      receipt.checks_removed = checksRemovedFromGit(
+        git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n"),
+        diffBase,
+        "HEAD",
+        root,
       );
-    if (receipt.checks_removed.length > 0)
-      log("  name each removed check in the pull request and say what now covers it");
+      for (const row of receipt.checks_removed)
+        log(
+          `  checks removed from ${row.test}: ${row.labels.map((label) => `"${label}"`).join(", ")}`,
+        );
+      if (receipt.checks_removed.length > 0)
+        log("  name each removed check in the pull request and say what now covers it");
+    } else {
+      receipt.checks_removed = [];
+    }
     const deepSweepPromise = options.ciGodotOnly
       ? null
       : spawnText(
@@ -1802,12 +1971,7 @@ async function runMain(registerCleanup) {
         const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
         if (branch) heads.branchHeads.set(branch[2], branch[1]);
       }
-      const isAncestor = (sha) => {
-        spawnSync("git", ["-C", root, "fetch", "-q", "origin", sha]);
-        return (
-          spawnSync("git", ["-C", root, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0
-        );
-      };
+      const isAncestor = (sha) => isAncestorWithFetch(sha, { cwd: root });
       const carried = carriedPrs(merges, heads, isAncestor);
       receipt.carried = carried;
       const label = (row) =>
@@ -1852,7 +2016,7 @@ async function runMain(registerCleanup) {
       process.exit(2);
     }
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
-    selection = { picked, hubs: [], unmapped: [], shards: new Map() };
+    selection = { picked, hubs: [], unmapped: [], shards: new Map(), contractPacks: [] };
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -1863,8 +2027,8 @@ async function runMain(registerCleanup) {
       allowBots: true,
     });
   } else {
-    selection = selectTests(index, changed.godot);
-    if (changed.godot.length > 0)
+    selection = selectTests(index, selectionPaths);
+    if (selectionPaths.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
     lanePlan = plan({
@@ -1887,6 +2051,13 @@ async function runMain(registerCleanup) {
   receipt.selection = {
     hubs: selection.hubs,
     unmapped: selection.unmapped,
+    contract_packs: (selection.contractPacks ?? []).map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      required: entry.required,
+      matched_paths: entry.matchedPaths,
+      tests: entry.tests,
+    })),
     tests: Object.fromEntries([...selection.picked].map(([test, row]) => [test, row])),
     deferred_to_full_gate: lanePlan.deferred.map((row) => row.test),
     bot_shards: [...new Set([...lanePlan.bots, ...selection.shards.keys()])].sort(),
@@ -1896,6 +2067,10 @@ async function runMain(registerCleanup) {
   log(
     `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round(lanePlan.estimateMs / 1000)}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
   );
+  if ((selection.contractPacks ?? []).length > 0)
+    log(
+      `contract packs triggered (un-skippable): ${selection.contractPacks.map((entry) => `${entry.id} (${entry.name})`).join(", ")}`,
+    );
   if (selection.hubs.length > 0)
     log(
       `hub files changed (each named by more than ${HUB_TESTS} tests): ${selection.hubs.join(", ")}`,
@@ -1906,7 +2081,9 @@ async function runMain(registerCleanup) {
     );
   if (options.dryRun) {
     for (const row of [...lanePlan.parallel, ...lanePlan.solo])
-      log(`  ${(row.ms / 1000).toFixed(1)}s t${row.tier} ${row.test} (${row.why})`);
+      log(
+        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
+      );
     for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
     for (const test of receipt.selection.bot_shards)
       log(
@@ -1929,12 +2106,7 @@ async function runMain(registerCleanup) {
         .filter((file) => file && !file.startsWith(SKETCH) && !file.includes("node_modules"));
       let coveredByCi = [];
       if (options.ciGodotOnly) {
-        try {
-          const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-          coveredByCi = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
-        } catch {
-          coveredByCi = [];
-        }
+        coveredByCi = discoverCiTestFiles(root);
       }
       nodeTests = selectStage1NodeTests({
         changedNode: changed.node,
@@ -2055,7 +2227,8 @@ async function runMain(registerCleanup) {
   const results = [];
   const flaky = [];
   const ledgerFlaky = [];
-  const flakeRows = ledgerFlakes((await readLedger(root))?.rows ?? []);
+  const ledgerRows = (await readLedger(root))?.rows ?? [];
+  const flakeRows = ledgerFlakes(ledgerRows);
   const baseRed = [];
   const noVerdict = [];
   let prRed = null;
@@ -2245,8 +2418,9 @@ async function runMain(registerCleanup) {
     if (result.leaked) leaking.add(result.test);
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
     const cut = result.killed === true && !result.ok;
-    if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
-      notesByTest.set(result.test, parseSkipsAndXfails(result.output));
+    const runNotes = extractRunNotes(result, changedTests);
+    if (runNotes) {
+      notesByTest.set(result.test, runNotes);
     }
     results.push({
       test: result.test,
@@ -2417,6 +2591,22 @@ async function runMain(registerCleanup) {
     stage("xfails", false, {
       note: `newly passing xfail reported: ${detail}`,
       xpasses: receipt.newly_passing_xfails,
+    });
+  }
+  const ledgerXpasses = findLedgerXpasses(
+    results.filter((row) => row.ok && !row.stopped).map((row) => row.test),
+    ledgerRows,
+  );
+  receipt.ledger_xpasses = ledgerXpasses.map((row) => ({
+    test: row.test,
+    owner: row.owner,
+    review: row.review,
+  }));
+  if (ledgerXpasses.length > 0) {
+    for (const line of xpassLines(ledgerXpasses)) log(`  ${line}`);
+    stage("known-failing xpass", false, {
+      note: `${ledgerXpasses.length} red ledger row(s) passed unexpectedly: ${ledgerXpasses.map((row) => row.test).join(", ")}`,
+      xpasses: receipt.ledger_xpasses,
     });
   }
   if (prRed) {
