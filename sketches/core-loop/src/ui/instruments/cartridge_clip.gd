@@ -24,6 +24,7 @@ const CAP_H := 18.0
 const SLOT_SIZE := Vector2(100.0, 110.0)
 # The tag of what is at work: its picture on the left, the fuse from there to the right.
 const TAG := Vector2(132.0, 38.0)
+const ENAMEL_BLACK := Color("22262a")
 const TAG_GAP := 4.0
 const TAG_PICTURE := 32.0
 const CORD_FROM := 46.0
@@ -206,7 +207,7 @@ func _draw() -> void:
 		var field := FIELD * _unit(i)
 		var middle := _tin_middle(i)
 		# The pictures are drawn for a dark ground.
-		draw_rect(Rect2(middle - field * 0.5, field), Kit.ENAMEL_BLACK)
+		draw_rect(Rect2(middle - field * 0.5, field), ENAMEL_BLACK)
 		_picture(_pictures[i], middle, PICTURE * _unit(i))
 	var rows := int(_duplicator_left > 0.0) + int(_overload_armed)
 	if _duplicator_left > 0.0:
@@ -227,7 +228,7 @@ func _draw_fuse(box: Rect2, id: String, left: float, lit := true) -> void:
 	Kit.tag(self, box)
 	var y := box.get_center().y
 	var middle := Vector2(box.position.x + CORD_FROM * 0.5 + 2.0, y)
-	draw_rect(Rect2(middle - Vector2.ONE * TAG_PICTURE * 0.5, Vector2.ONE * TAG_PICTURE), Kit.ENAMEL_BLACK)
+	draw_rect(Rect2(middle - Vector2.ONE * TAG_PICTURE * 0.5, Vector2.ONE * TAG_PICTURE), ENAMEL_BLACK)
 	_picture(EquipmentMarks.for_id("consumable:" + id), middle, TAG_PICTURE)
 	var from := Vector2(box.position.x + CORD_FROM, y)
 	var full := Vector2(box.position.x + CORD_TO, y)
