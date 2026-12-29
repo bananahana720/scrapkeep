@@ -11,6 +11,9 @@ const REDUCED_MOTION := "reduced_motion"
 const REDUCE_FLASHES := "reduce_flashes"
 const FRAME_SMOOTHING := "frame_smoothing"
 const WIDE_PICTURE := "wide_picture"
+const AA_MODE := "aa_mode"
+const AA_MODES := ["crisp", "fxaa", "taa", "taau"]
+const AA_DEFAULT := "crisp"
 const PUNCH := "punch"
 const PUNCH_DEFAULT := 0.5
 const PUNCH_LEVELS := [0.0, 0.5, 1.0]
@@ -22,6 +25,7 @@ const DEFAULTS := {
 const HELPERS := {
 	FRAME_SMOOTHING: "Smoother motion, about 11 ms added input lag",
 	WIDE_PICTURE: "Fills ultrawide screens; off keeps black bars",
+	AA_MODE: "Crisp edges, smoother motion, or faster scaled picture",
 }
 const STICK_SENSITIVITY := "stick_sensitivity"
 const INVERT_Y := "invert_y"
@@ -142,6 +146,33 @@ func wide_picture() -> bool:
 
 func quality() -> int:
 	return 1 if float(comfort.get(QUALITY, 0.0)) >= 0.5 else 0
+
+
+static func aa_mode_to_level(mode: String) -> float:
+	var idx := AA_MODES.find(mode)
+	if idx < 0:
+		idx = 0
+	return float(idx) / float(maxi(1, AA_MODES.size() - 1))
+
+
+static func aa_mode_of(level: float) -> String:
+	if not is_finite(level):
+		return AA_DEFAULT
+	var last := AA_MODES.size() - 1
+	var idx := clampi(roundi(clampf(level, 0.0, 1.0) * float(last)), 0, last)
+	return String(AA_MODES[idx])
+
+
+func aa_mode() -> String:
+	if not comfort.has(AA_MODE):
+		return AA_DEFAULT
+	return aa_mode_of(float(comfort[AA_MODE]))
+
+
+func set_aa_mode(mode: String) -> void:
+	if not AA_MODES.has(mode):
+		return
+	set_comfort(AA_MODE, aa_mode_to_level(mode))
 
 
 func punch_level() -> float:

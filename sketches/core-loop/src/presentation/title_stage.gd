@@ -309,6 +309,7 @@ func set_camp_walk(on: bool) -> void:
 
 func _sync_dressing() -> void:
 	_resize()
+	GraphicsPreset.apply_viewport_aa(viewport)
 	var low := GraphicsPreset.current == "low"
 	if intro_playing():
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active and _layer.visible else SubViewport.UPDATE_DISABLED

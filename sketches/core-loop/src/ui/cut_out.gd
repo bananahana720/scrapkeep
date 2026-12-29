@@ -35,7 +35,15 @@ func draw_through(cam: Camera3D, frame: Vector2i) -> void:
 	if _was.is_empty() or not is_inside_tree():
 		return
 	size = frame
-	msaa_3d = cam.get_viewport().msaa_3d
+	var src := cam.get_viewport()
+	if src != null:
+		msaa_3d = src.msaa_3d
+		var src_temporal := src.use_taa or src.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2
+		screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (src.msaa_3d == Viewport.MSAA_DISABLED and src_temporal) else src.screen_space_aa
+		use_debanding = src.use_debanding
+	use_taa = false
+	scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	scaling_3d_scale = 1.0
 	_lens.global_transform = cam.global_transform
 	_lens.keep_aspect = cam.keep_aspect
 	_lens.fov = cam.fov

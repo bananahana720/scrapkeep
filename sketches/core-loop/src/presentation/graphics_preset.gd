@@ -22,7 +22,52 @@ const PRESETS := {
 		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false},
 	"target": HIGH,
 }
+const DEFAULT_AA_MODE := "crisp"
+const AA_MODE_ORDER := ["crisp", "fxaa", "taa", "taau"]
+const AA_MODES := {
+	"crisp": {
+		"msaa": -1,
+		"msaa_low": -1,
+		"screen_space_aa": Viewport.SCREEN_SPACE_AA_DISABLED,
+		"use_taa": false,
+		"scaling_3d_mode": Viewport.SCALING_3D_MODE_BILINEAR,
+		"scaling_3d_scale": 1.0,
+		"fsr_sharpness": 0.2,
+		"debanding": "preset",
+	},
+	"fxaa": {
+		"msaa": Viewport.MSAA_DISABLED,
+		"msaa_low": Viewport.MSAA_DISABLED,
+		"screen_space_aa": Viewport.SCREEN_SPACE_AA_FXAA,
+		"use_taa": false,
+		"scaling_3d_mode": Viewport.SCALING_3D_MODE_BILINEAR,
+		"scaling_3d_scale": 1.0,
+		"fsr_sharpness": 0.2,
+		"debanding": "preset",
+	},
+	"taa": {
+		"msaa": Viewport.MSAA_2X,
+		"msaa_low": Viewport.MSAA_DISABLED,
+		"screen_space_aa": Viewport.SCREEN_SPACE_AA_DISABLED,
+		"use_taa": true,
+		"scaling_3d_mode": Viewport.SCALING_3D_MODE_BILINEAR,
+		"scaling_3d_scale": 1.0,
+		"fsr_sharpness": 0.2,
+		"debanding": "on",
+	},
+	"taau": {
+		"msaa": Viewport.MSAA_DISABLED,
+		"msaa_low": Viewport.MSAA_DISABLED,
+		"screen_space_aa": Viewport.SCREEN_SPACE_AA_DISABLED,
+		"use_taa": false,
+		"scaling_3d_mode": Viewport.SCALING_3D_MODE_FSR2,
+		"scaling_3d_scale": 0.77,
+		"fsr_sharpness": 0.2,
+		"debanding": "on",
+	},
+}
 static var current := "high"
+static var _aa_mode := DEFAULT_AA_MODE
 const SCENERY_ROOM := 256
 static var _worlds: Array = []
 static var _scenery: Array = []
@@ -43,6 +88,50 @@ static func reset_for_tests() -> void:
 	if _target_server_active:
 		_restore_target_server()
 	current = "high"
+	_aa_mode = DEFAULT_AA_MODE
+
+
+static func aa_mode() -> String:
+	return _aa_mode
+
+
+static func aa_modes() -> Array:
+	return AA_MODE_ORDER.duplicate()
+
+
+static func set_aa_mode(mode: String) -> bool:
+	if not AA_MODES.has(mode):
+		return false
+	_aa_mode = mode
+	_worlds = _worlds.filter(func(w): return w.sun.get_ref() != null)
+	for world in _worlds:
+		apply_viewport_aa(world.viewport.get_ref() as Viewport)
+	_sync_dressing_hosts()
+	return true
+
+
+static func apply_viewport_aa(viewport: Viewport) -> void:
+	if viewport == null:
+		return
+	var spec: Dictionary = PRESETS[current]
+	var row: Dictionary = AA_MODES[_aa_mode]
+	var raw_msaa: int = int(row["msaa_low"] if current == "low" else row["msaa"])
+	var resolved_msaa: int = int(spec["msaa"]) if raw_msaa < 0 else raw_msaa
+	viewport.msaa_3d = resolved_msaa as Viewport.MSAA
+	viewport.screen_space_aa = int(row["screen_space_aa"]) as Viewport.ScreenSpaceAA
+	viewport.use_taa = bool(row["use_taa"])
+	viewport.scaling_3d_mode = int(row["scaling_3d_mode"]) as Viewport.Scaling3DMode
+	viewport.scaling_3d_scale = float(row["scaling_3d_scale"])
+	viewport.fsr_sharpness = float(row["fsr_sharpness"])
+	var deband_rule: String = String(row["debanding"])
+	viewport.use_debanding = bool(spec["ssao"]) if deband_rule == "preset" else deband_rule == "on"
+
+
+static func _sync_dressing_hosts() -> void:
+	_dressing_hosts = _dressing_hosts.filter(func(ref): return ref.get_ref() != null)
+	for ref in _dressing_hosts:
+		ref.get_ref()._sync_dressing()
+
 
 static func apply(preset: String) -> bool:
 	if not PRESETS.has(preset):
@@ -57,9 +146,7 @@ static func apply(preset: String) -> bool:
 	_materials = _materials.filter(func(w): return w.view.get_ref() != null)
 	for binding in _materials:
 		_apply_material(binding)
-	_dressing_hosts = _dressing_hosts.filter(func(ref): return ref.get_ref() != null)
-	for ref in _dressing_hosts:
-		ref.get_ref()._sync_dressing()
+	_sync_dressing_hosts()
 	return true
 
 static func register_dressing_host(host: Node) -> void:
@@ -327,7 +414,7 @@ static func _apply_world(world: Dictionary) -> void:
 	sun.shadow_normal_bias = 0.65
 	sun.directional_shadow_blend_splits = true
 	if viewport != null:
-		viewport.msaa_3d = spec.msaa
+		apply_viewport_aa(viewport)
 		viewport.mesh_lod_threshold = spec.lod_threshold
 	if spec.has("shadow_atlas"):
 		_apply_target(world, spec, env, sun)

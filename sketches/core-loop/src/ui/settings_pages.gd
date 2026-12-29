@@ -33,6 +33,9 @@ const FEEL := [
 ]
 const PUNCH_ROW := SettingsStore.PUNCH
 const PUNCH_LABELS := {"comic": "Classic", "snap": "Crisp", "overdrive": "Heavy"}
+const AA_ROW := SettingsStore.AA_MODE
+const AA_ROW_LABEL := "Edge smoothing"
+const AA_LABELS := {"crisp": "Crisp", "fxaa": "Fast", "taa": "Smooth", "taau": "Scaled"}
 const CARDS_ROW := "ceremony"
 const TOGGLE_WORDS := {"fullscreen": "Fullscreen", "quality": "Quality", "reduced_motion": "Less motion",
 	"reduce_flashes": "Fewer flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture"}
@@ -146,7 +149,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 
 
 func _build_display() -> void:
-	for id in ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture"]:
+	for id in ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", AA_ROW]:
 		_add_plain(id, "display")
 		if SettingsStore.HELPERS.has(id):
 			rows[id].focus_entered.connect(_show_helper.bind(String(SettingsStore.HELPERS[id])))
@@ -500,6 +503,7 @@ func refresh() -> void:
 	_show_toggle("reduce_flashes", store.reduce_flashes())
 	_show_toggle("frame_smoothing", store.frame_smoothing())
 	_show_toggle("wide_picture", store.wide_picture())
+	_show_aa(store.aa_mode())
 	for verb in VERBS:
 		_rebuild(verb)
 		_rebuild("pad_" + verb)
@@ -578,6 +582,22 @@ func _show_quality(low: bool) -> void:
 	rows["quality"].show_row(TOGGLE_WORDS["quality"], "low" if low else "high")
 
 
+func _show_aa(aa_name: String) -> void:
+	rows[AA_ROW].show_row(AA_ROW_LABEL, String(AA_LABELS.get(aa_name, AA_LABELS[SettingsStore.AA_DEFAULT])))
+
+
+func _step_aa(direction: int, loop: bool) -> void:
+	var modes := SettingsStore.AA_MODES
+	var at := modes.find(_store().aa_mode())
+	if at < 0:
+		at = 0
+	at = posmod(at + direction, modes.size()) if loop else clampi(at + direction, 0, modes.size() - 1)
+	var next_mode := String(modes[at])
+	_store().set_aa_mode(next_mode)
+	_game.set_aa_mode(next_mode)
+	_show_aa(next_mode)
+
+
 func read(id: String) -> Dictionary:
 	var node = rows.get(id)
 	if node is SettingRow:
@@ -644,6 +664,8 @@ func press(id: String) -> void:
 			_store().set_comfort(SettingsStore.WIDE_PICTURE, 1.0 if wide else 0.0)
 			_game.set_wide_picture(wide)
 			_show_toggle("wide_picture", wide)
+		AA_ROW:
+			_step_aa(1, true)
 		"reset":
 			_game.reset_bindings()
 			refresh()
@@ -915,6 +937,8 @@ func _nudge(direction: int) -> void:
 	var id := focused_id()
 	if id == PUNCH_ROW:
 		_step_punch(direction, false)
+	elif id == AA_ROW:
+		_step_aa(direction, false)
 	elif not _look_spec(id).is_empty():
 		_step_look(id, direction, false)
 	elif rows.get(id) is VolumeRow:

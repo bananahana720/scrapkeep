@@ -340,6 +340,8 @@ var _building_module := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
+var _aa_mode_cached := SettingsStore.AA_DEFAULT
+var _aa_mode_pending := false
 var _harpoon_script: Script
 var _grip_script: Script
 var _augments_script: Script
@@ -1014,6 +1016,8 @@ func _setup_gameplay_presentation() -> void:
 		screens.on_title_stage_ready()
 	if _quality_level_pending:
 		set_quality(_quality_level_cached)
+	if _aa_mode_pending:
+		set_aa_mode(_aa_mode_cached)
 	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
 	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
 	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
@@ -2849,6 +2853,7 @@ func apply_saved_display(args: Array = []) -> void:
 	var saved = settings_store(true)
 	if not launch.any(func(arg): return String(arg).begins_with("--preset=") and String(arg).trim_prefix("--preset=") in QUALITY_PRESETS):
 		set_quality(saved.quality())
+	set_aa_mode(saved.aa_mode())
 	if launches_fullscreen(saved.fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	set_reduced_motion(saved.reduced_motion())
@@ -2867,6 +2872,19 @@ func set_quality(level: int) -> void:
 	var preset := "low" if level == 1 else "high"
 	if String(gp.get("current")) != preset:
 		gp.call("apply", preset)
+
+
+func set_aa_mode(mode: String) -> void:
+	if not SettingsStore.AA_MODES.has(mode):
+		return
+	_aa_mode_cached = mode
+	if not ResourceLoader.has_cached(GRAPHICS_PRESET_PATH):
+		_aa_mode_pending = true
+		return
+	_aa_mode_pending = false
+	var gp := load(GRAPHICS_PRESET_PATH) as Script
+	if String(gp.call("aa_mode")) != mode:
+		gp.call("set_aa_mode", mode)
 
 
 static func set_motion_statics(on: bool) -> void:
