@@ -1854,8 +1854,9 @@ func layout(size: Vector2) -> void:
 			var cons_right: float = (nixie_rail.piece_rect().position.x - BOTTOM_GAP) if nixie_rail.showing() else (size.x - MARGIN)
 			consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
 			# It keeps its place when the card goes away under it.
-			carried_note.place(cons_right - ConsumableSlot.SLOT_SIZE.x - float(UiTokens.GAP_S),
-				bottom.end.y - NixieRail.FLOOR - ConsumableSlot.SLOT_SIZE.y + ConsumableSlot.BOX_H * 0.5)
+			var slot_w := maxf(CartridgeClip.SLOT_SIZE.x, consumable_slot.size.x if consumable_slot.showing() else 0.0)
+			carried_note.place(cons_right - slot_w - float(UiTokens.GAP_S),
+				bottom.end.y - NixieRail.FLOOR - CartridgeClip.SLOT_SIZE.y + CartridgeClip.CLIP.y * 0.5)
 	_laid_pieces = _piece_sizes()
 
 
