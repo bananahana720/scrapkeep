@@ -4,7 +4,7 @@ extends SceneTree
 # Crown, and at the Admiral the first load that hangs, then the furnace once a load was hooked, in the order of the words. The card shows the same
 # picture as the board, nothing in the world hides the board, and it goes away again. The cards of the other Wardens put
 # up none. A ball that flies straight into the fight still gets its card for the whole time.
-# PLANT --plant-blank -> [(d) the card and the board show the same picture]
+# PLANT --plant-blank -> [(d) the card and the board show the same picture at the Crown]
 # PLANT --plant-cut -> [(e) the card stays its time when the fight starts at once]
 
 const Game := preload("res://src/game.gd")
