@@ -51,6 +51,7 @@ func setup(ctx_ref, player_ref) -> void:
 		_beat_due = false
 		_taken_left = 0.0
 		_end_slow()
+		_clear_world()
 		if player != null:
 			player.stop_all())
 	events.boss_arena_entered.connect(_on_arena_entered)
@@ -224,6 +225,7 @@ func _on_beacon_unsealed(stage: int) -> void:
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_after_fight.clear()
+	_clear_world()
 	if retry:
 		if player != null and player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE:
 			player.stop_all()
@@ -365,10 +367,16 @@ func _on_flow_changed(state: String) -> void:
 				ctx.screen_busy.done(active_id)
 		_playing.clear()
 		_end_slow()
-		for node in _world:
-			if is_instance_valid(node):
-				node.queue_free()
-		_world.clear()
+		_clear_world()
+
+
+func _clear_world() -> void:
+	for node in _world:
+		if is_instance_valid(node):
+			if node is Node3D:
+				node.visible = false
+			node.queue_free()
+	_world.clear()
 
 
 func _reduced_motion() -> bool:
@@ -423,6 +431,7 @@ func _mark_named(anchors: Dictionary, beat: Dictionary) -> void:
 		return
 	var sign := TagSign.new(CardPictures.of(picture))
 	add_child(sign)
+	_world = _world.filter(is_instance_valid)
 	_world.append(sign)
 	sign.stand_over((named[0].card_mark as Callable).bind(picture), float(beat.get("for", 0.0)), patience)
 

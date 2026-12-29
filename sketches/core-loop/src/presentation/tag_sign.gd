@@ -14,6 +14,7 @@ const STROKES := [[-0.24, 0.48, -0.24, 0.88], [-0.08, 0.48, -0.08, 0.88], [0.08,
 
 # Asked every frame where the point stands, for a sign over something that moves.
 var _over := Callable()
+var _following := false
 var _left := 0.0
 var _patience := 0.0
 
@@ -76,19 +77,24 @@ func stand(tip: Vector3) -> void:
 # Stands over what `at` answers for so many seconds, then goes. While the answer is INF it waits, `patience` seconds long.
 func stand_over(at: Callable, seconds: float, patience := 0.0) -> void:
 	_over = at
+	_following = true
 	_left = seconds
 	_patience = patience
 	_follow(0.0)
 
 
 func _process(delta: float) -> void:
-	if _over.is_valid():
+	if _following:
 		_follow(delta)
 	elif visible:
 		_face()
 
 
 func _follow(delta: float) -> void:
+	if not _over.is_valid():
+		visible = false
+		queue_free()
+		return
 	var tip: Vector3 = _over.call()
 	visible = tip.is_finite()
 	if visible:

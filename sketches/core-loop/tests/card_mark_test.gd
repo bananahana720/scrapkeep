@@ -83,6 +83,31 @@ func _run() -> void:
 		await process_frame
 		spent += root.get_process_delta_time()
 	_t.check("(c) at the Admiral the board hangs over a load, then over the furnace, then is gone", seen == ["load", "furnace"] and _signs(cues).is_empty(), str(seen))
+	_game.flow.new_run()
+	_game.flow.enter_stage(6, Vector3.ZERO, true)
+	for i in 20:
+		await physics_frame
+	_game.events.warden_sighted.emit(6)
+	await process_frame
+	var up_before: bool = _signs(cues).size() == 1
+	_game.flow.enter_stage(2, Vector3.ZERO, true)
+	await process_frame
+	await process_frame
+	_t.check("(f) leaving stage 6 clears the board instead of leaking it into stage 2",
+		up_before and _signs(cues).is_empty() and cues.get_children().filter(func(n: Node) -> bool: return n is TagSign).is_empty(),
+		"up_before=%s signs=%s" % [up_before, cues.get_children().filter(func(n: Node) -> bool: return n is TagSign).size()])
+	var orphan_target := TargetStub.new()
+	root.add_child(orphan_target)
+	var orphan := TagSign.new(Pictures.of("lightning"))
+	cues.add_child(orphan)
+	orphan.stand_over(orphan_target.card_mark, 5.0)
+	await process_frame
+	var orphan_up := orphan.visible
+	orphan_target.free()
+	await process_frame
+	await process_frame
+	_t.check("(g) a board frees itself when its target is freed", orphan_up and not is_instance_valid(orphan),
+		"orphan_up=%s valid=%s" % [orphan_up, is_instance_valid(orphan)])
 	_game.free()
 	await physics_frame
 	quit(_t.verdict())
@@ -119,4 +144,9 @@ func _gone(cues, where: String) -> void:
 		await process_frame
 		waited += root.get_process_delta_time()
 	_t.check("the board %s is gone after at most %.0f s" % [where, LONGEST_S], waited <= LONGEST_S, "%.1f s" % waited)
+
+
+class TargetStub extends Node3D:
+	func card_mark() -> Vector3:
+		return global_position
 
