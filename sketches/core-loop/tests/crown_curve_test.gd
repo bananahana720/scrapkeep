@@ -54,7 +54,7 @@ func _initialize() -> void:
 func _compare() -> void:
 	var base := OS.get_user_data_dir().path_join("crown-curve-%d" % OS.get_process_id())
 	var jobs := RATES.map(func(hz: int) -> Dictionary:
-		return {"script": "res://tests/crown_curve_test.gd", "home": base.path_join(str(hz)), "args": ["--hz=%d" % hz]})
+		return {"script": "res://tests/crown_curve_test.gd", "fps": 15, "home": base.path_join(str(hz)), "args": ["--hz=%d" % hz]})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 280.0):
 		for line in String(result["log"]).split("\n"):
