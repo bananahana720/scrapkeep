@@ -169,7 +169,7 @@ func _foreman() -> void:
 		await physics_frame
 	t.check("the foreman holds a crew", boss.mend_bead_count() > 0)
 	for part: Node in boss.get_children():
-		if part.name in ["ForemanTethers", "ForemanMendBead0"]:
+		if part.name in ["ForemanTethers", "ForemanDiamonds"]:
 			_covered("%s" % part.name, part)
 
 

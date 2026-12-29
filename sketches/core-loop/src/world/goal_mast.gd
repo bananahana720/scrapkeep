@@ -125,7 +125,7 @@ func lamp_at() -> Vector3:
 # How much of a sign at this place may show, from 0 to 1, so that it never stands before the lamp for this eye: nothing of
 # it within CLEAR_M.x of the line of sight, all of it from CLEAR_M.y on.
 func leaves_clear(sign_at: Vector3, eye: Vector3) -> float:
-	if not visible or _lantern == null:
+	if not visible or _lantern == null or _flare == null:
 		return 1.0
 	var near := Geometry3D.get_closest_point_to_segment(sign_at, eye, _flare.global_position)
 	return smoothstep(CLEAR_M.x, CLEAR_M.y, near.distance_to(sign_at))

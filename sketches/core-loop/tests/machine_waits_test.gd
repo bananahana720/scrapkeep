@@ -14,9 +14,10 @@ extends SceneTree
 #   signs     with five in the crew three diamonds run and the large one turns: with the goal, five moving signs
 #   goal      the large one makes room where it would stand before the goal's lamp, and nowhere else
 #   still     with reduced motion nothing of this moves
-# Planted fault, which must turn it red: --plant-nod swings each part the way it goes as it winds up,
-# --plant-awake tells the machines nothing of the wait, --plant-runners counts one diamond for each of the crew,
-# --plant-beside puts the goal's lamp behind the diamond and looks from elsewhere.
+# PLANT --plant-nod -> [lobber, 60 Hz: never nearer to its wind-up]: swings each part the way it goes as it winds up
+# PLANT --plant-awake -> [lobber, 60 Hz: its head hangs and nods until the start]: tells the machines nothing of the wait
+# PLANT --plant-runners -> [one large diamond stands over the foreman, 60 Hz]: counts one diamond for each of the crew
+# PLANT --plant-beside -> [the large diamond makes room for the goal's lamp behind it, 60 Hz]: puts the goal's lamp behind the diamond and looks from elsewhere
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Game := preload("res://src/game.gd")

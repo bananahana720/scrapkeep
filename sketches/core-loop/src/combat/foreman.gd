@@ -302,13 +302,21 @@ static func _tether_paint() -> StandardMaterial3D:
 	return paint
 
 
-static func _bead_paint() -> StandardMaterial3D:
-	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return paint
+static func _diamonds_view() -> MultiMeshInstance3D:
+	var view := MultiMeshInstance3D.new()
+	view.name = "ForemanDiamonds"
+	view.multimesh = MultiMesh.new()
+	view.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	view.multimesh.use_colors = true
+	view.multimesh.mesh = _build_mend_bead_mesh()
+	view.material_override = Palette.unshaded(Color.WHITE)
+	view.material_override.vertex_color_use_as_albedo = true
+	view.top_level = true
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
-# The lines to its crew and the beads on them. A foreman without a crew has neither yet.
+# The lines to its crew and the diamonds on them. A foreman without a crew has neither yet.
 static func warm_views() -> Array[Node3D]:
 	var line := ImmediateMesh.new()
 	line.surface_begin(Mesh.PRIMITIVE_LINES)
@@ -316,14 +324,13 @@ static func warm_views() -> Array[Node3D]:
 		line.surface_set_uv(Vector2(at.y, 0.5))
 		line.surface_add_vertex(at)
 	line.surface_end()
-	var out: Array[Node3D] = []
-	for row: Array in [[line, _tether_paint()], [_build_mend_bead_mesh(), _bead_paint()]]:
-		var view := MeshInstance3D.new()
-		view.mesh = row[0]
-		view.material_override = row[1]
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		out.append(view)
-	return out
+	var tethers := MeshInstance3D.new()
+	tethers.mesh = line
+	tethers.material_override = _tether_paint()
+	tethers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var diamonds := _diamonds_view()
+	diamonds.multimesh.instance_count = 1
+	return [tethers, diamonds]
 
 
 func _build_tethers() -> void:
@@ -358,16 +365,7 @@ func _build_tethers() -> void:
 	_horn_pulse.rotation.x = PI * 0.5
 	_horn_pulse.visible = false
 	add_child(_horn_pulse)
-	_beads = MultiMeshInstance3D.new()
-	_beads.name = "ForemanDiamonds"
-	_beads.multimesh = MultiMesh.new()
-	_beads.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_beads.multimesh.use_colors = true
-	_beads.multimesh.mesh = _build_mend_bead_mesh()
-	_beads.material_override = Palette.unshaded(Color.WHITE)
-	_beads.material_override.vertex_color_use_as_albedo = true
-	_beads.top_level = true
-	_beads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beads = _diamonds_view()
 	add_child(_beads)
 	_beads.global_transform = Transform3D.IDENTITY
 
@@ -379,6 +377,10 @@ func gives_warning() -> bool:
 
 func horn_pulse_active() -> bool:
 	return _horn_pulse != null and _horn_pulse.visible
+
+
+func mend_bead_count() -> int:
+	return _beads.multimesh.visible_instance_count if _beads != null and _beads.visible else 0
 
 
 func _physics_process(delta: float) -> void:
