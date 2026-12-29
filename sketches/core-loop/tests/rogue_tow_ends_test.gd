@@ -209,6 +209,9 @@ func _tows_in(stage: int, hz: int) -> void:
 			break
 		if solid < 0.0 and not game.player.exceptions.holding(rogue):
 			solid = i / float(hz)
+		# A crane that never started leaving cannot walk out of sight; no need to spin the full 60 s wait.
+		if not rogue.leaving and i >= roundi(SOLID_S * hz):
+			break
 	t.check(says + "it is solid again, or gone", gone or solid >= 0.0 and solid <= SOLID_S, "after %.1f s" % solid)
 	t.check(says + "it goes home", gone)
 	t.check(says + "and the ball is not hit", hits.is_empty(), str(hits))
