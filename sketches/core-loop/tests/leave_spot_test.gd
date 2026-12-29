@@ -1,9 +1,9 @@
 # smoke: fixed-fps=120
-# PLANT --plant=start -> [its end is the hit]
-# PLANT --plant=cancel -> [broken off]
-# PLANT --plant=grow -> [heard at the throw]
-# PLANT --plant=short -> [heard to its end]
-# PLANT --plant=rank -> [first to land is in front]
+# PLANT --plant=start -> [60 Hz, 0.75 s: its end is the hit], [120 Hz, 1.90 s: its end is the hit]
+# PLANT --plant=cancel -> [60 Hz: broken off it is gone], [120 Hz: broken off it falls away within 30 ms]
+# PLANT --plant=grow -> [60 Hz, 0.75 s: it is heard at the throw, steps back and grows until the hit], [120 Hz, 1.90 s: it is heard at the throw, steps back and grows until the hit]
+# PLANT --plant=short -> [60 Hz, 0.75 s: it is heard to its end], [120 Hz, 1.90 s: it is heard to its end]
+# PLANT --plant=rank -> [of five the first to land is in front, two stand back, two are silent]
 extends SceneTree
 
 # Rule: what will land on a place counts down to it. Its warning starts as far into the recording as the hit is near, so

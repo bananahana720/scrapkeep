@@ -1,6 +1,6 @@
 # smoke: timeout=240s
-# PLANT --plant=loud_borrowed -> [stays 1 dB under the hard blow]
-# PLANT --plant=lost_borrowed -> [is no more than 6 dB under it]
+# PLANT --plant=loud_borrowed -> [the creak of the pump's line stays 1 dB under the hard blow], [the pump's rising flood stays 1 dB under the hard blow]
+# PLANT --plant=lost_borrowed -> [the creak of the pump's line is no more than 6 dB under it], [the pump's rising flood is no more than 6 dB under it]
 extends "res://tests/warning_under_blow_test.gd"
 
 # Rule: a sound that is harmless elsewhere and warns here (audio.gd `warn_at`) keeps the rule of every warning: at its
