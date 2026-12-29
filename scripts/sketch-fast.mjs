@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -371,6 +371,36 @@ export function buildIndex(sketchDir) {
   return indexFromFiles(files);
 }
 
+const RES_REF_RE = /res:\/\/([\w./-]+)/g;
+const INDEXABLE_REL_RE = /^[\w./-]+$/;
+const reverseReferrers = new WeakMap();
+
+function getReverseReferrers(index) {
+  let reverse = reverseReferrers.get(index);
+  if (reverse) return reverse;
+  reverse = new Map();
+  for (const [file, text] of index.files) {
+    if (!text.includes("res://")) continue;
+    const seen = new Set();
+    RES_REF_RE.lastIndex = 0;
+    for (;;) {
+      const match = RES_REF_RE.exec(text);
+      if (match === null) break;
+      const target = match[1];
+      if (target === file || seen.has(target)) continue;
+      seen.add(target);
+      let list = reverse.get(target);
+      if (!list) {
+        list = [];
+        reverse.set(target, list);
+      }
+      list.push(file);
+    }
+  }
+  reverseReferrers.set(index, reverse);
+  return reverse;
+}
+
 export function indexFromFiles(files) {
   const tests = [...files.keys()].filter(isTopLevelTest).sort();
   return { files, tests, cache: new Map() };
@@ -378,12 +408,23 @@ export function indexFromFiles(files) {
 
 export function referrers(index, rel) {
   if (index.cache.has(rel)) return index.cache.get(rel);
-  const needle = "res://" + rel;
-  const found = [];
-  for (const [file, text] of index.files) {
-    if (file === rel) continue;
-    const at = text.indexOf(needle);
-    if (at >= 0 && !/[\w.]/.test(text[at + needle.length] ?? "")) found.push(file);
+  let found;
+  if (INDEXABLE_REL_RE.test(rel)) {
+    found = getReverseReferrers(index).get(rel) ?? [];
+  } else {
+    const needle = "res://" + rel;
+    found = [];
+    for (const [file, text] of index.files) {
+      if (file === rel) continue;
+      let at = text.indexOf(needle);
+      while (at >= 0) {
+        if (!/[\w.]/.test(text[at + needle.length] ?? "")) {
+          found.push(file);
+          break;
+        }
+        at = text.indexOf(needle, at + 1);
+      }
+    }
   }
   index.cache.set(rel, found);
   return found;
@@ -705,13 +746,44 @@ export function removedChecks(baseSource, headSource) {
   return [...checkLabels(baseSource)].filter((label) => !head.has(label)).sort();
 }
 
+const CHECKS_REMOVED_TEST_RE = /^sketches\/core-loop\/tests\/(?:[^/]+\/)?[^/]+\.gd$/;
+export const CAT_FILE_MAX_BUFFER = 256 * 1024 * 1024;
+const CAT_FILE_HEADER_RE = /^[0-9a-f]{40,} \S+ (\d+)$/;
+
+export function catFileBatch(cwd, specs, { execFile = execFileSync } = {}) {
+  const out = new Map();
+  const unique = [...new Set(specs)];
+  if (unique.length === 0) return out;
+  const buf = execFile("git", ["cat-file", "--batch"], {
+    cwd,
+    input: `${unique.join("\n")}\n`,
+    encoding: null,
+    maxBuffer: CAT_FILE_MAX_BUFFER,
+  });
+  let off = 0;
+  for (const spec of unique) {
+    const nl = buf.indexOf(0x0a, off);
+    if (nl === -1) break;
+    const header = buf.subarray(off, nl).toString("utf8");
+    off = nl + 1;
+    const match = CAT_FILE_HEADER_RE.exec(header);
+    if (!match) {
+      out.set(spec, null);
+      continue;
+    }
+    const size = Number(match[1]);
+    out.set(spec, buf.subarray(off, off + size).toString("utf8"));
+    off += size + 1;
+  }
+  return out;
+}
+
 export function checksRemoved(nameStatusLines, show, baseRef, headRef) {
-  const isTest = (file) => /^sketches\/core-loop\/tests\/(?:[^/]+\/)?[^/]+\.gd$/.test(file);
   return nameStatusLines
     .filter(Boolean)
     .map((line) => {
       const [status, from, to = from] = line.split("\t");
-      if (status.startsWith("A") || !isTest(from)) return null;
+      if (status.startsWith("A") || !CHECKS_REMOVED_TEST_RE.test(from)) return null;
       const before = show(baseRef, from);
       const after = status.startsWith("D") ? "" : (show(headRef, to) ?? "");
       return before === null
@@ -719,6 +791,30 @@ export function checksRemoved(nameStatusLines, show, baseRef, headRef) {
         : { test: path.posix.basename(to), labels: removedChecks(before, after) };
     })
     .filter((row) => row && row.labels.length > 0);
+}
+
+export function checksRemovedFromGit(
+  nameStatusLines,
+  baseRef,
+  headRef,
+  cwd = root,
+  { batch = catFileBatch } = {},
+) {
+  const specs = [];
+  for (const line of nameStatusLines) {
+    if (!line) continue;
+    const [status, from, to = from] = line.split("\t");
+    if (status.startsWith("A") || !CHECKS_REMOVED_TEST_RE.test(from)) continue;
+    specs.push(`${baseRef}:${from}`);
+    if (!status.startsWith("D")) specs.push(`${headRef}:${to}`);
+  }
+  const blobs = batch(cwd, specs);
+  return checksRemoved(
+    nameStatusLines,
+    (ref, file) => blobs.get(`${ref}:${file}`) ?? null,
+    baseRef,
+    headRef,
+  );
 }
 
 export const ROOT_FILES_ALLOWED = new Set([".mcp.json", "GEMINI.md"]);
@@ -769,6 +865,14 @@ export function carriedPrs(merges, { prHeads = new Map(), branchHeads = new Map(
     const prs = named && prHeads.has(named) ? [named] : prsAt(head);
     return { merge, carried, prs, branch, stale: head !== carried && !isAncestor(head), head };
   });
+}
+
+export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
+  const check = () =>
+    run("git", ["-C", cwd, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0;
+  if (check()) return true;
+  run("git", ["-C", cwd, "fetch", "-q", "origin", sha]);
+  return check();
 }
 
 export function nodeTestsFor(changedNode, allNodeTests, readText) {
@@ -1724,22 +1828,22 @@ async function runMain(registerCleanup) {
         finish();
       }
     }
-    const show = (ref, file) => {
-      const r = gitRun(["show", `${ref}:${file}`]);
-      return r.status === 0 ? r.stdout : null;
-    };
-    receipt.checks_removed = checksRemoved(
-      git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n"),
-      show,
-      diffBase,
-      "HEAD",
-    );
-    for (const row of receipt.checks_removed)
-      log(
-        `  checks removed from ${row.test}: ${row.labels.map((label) => `"${label}"`).join(", ")}`,
+    if (!options.shard || options.shard.index === 1) {
+      receipt.checks_removed = checksRemovedFromGit(
+        git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n"),
+        diffBase,
+        "HEAD",
+        root,
       );
-    if (receipt.checks_removed.length > 0)
-      log("  name each removed check in the pull request and say what now covers it");
+      for (const row of receipt.checks_removed)
+        log(
+          `  checks removed from ${row.test}: ${row.labels.map((label) => `"${label}"`).join(", ")}`,
+        );
+      if (receipt.checks_removed.length > 0)
+        log("  name each removed check in the pull request and say what now covers it");
+    } else {
+      receipt.checks_removed = [];
+    }
     const deepSweepPromise = options.ciGodotOnly
       ? null
       : spawnText(
@@ -1802,12 +1906,7 @@ async function runMain(registerCleanup) {
         const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
         if (branch) heads.branchHeads.set(branch[2], branch[1]);
       }
-      const isAncestor = (sha) => {
-        spawnSync("git", ["-C", root, "fetch", "-q", "origin", sha]);
-        return (
-          spawnSync("git", ["-C", root, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0
-        );
-      };
+      const isAncestor = (sha) => isAncestorWithFetch(sha, { cwd: root });
       const carried = carriedPrs(merges, heads, isAncestor);
       receipt.carried = carried;
       const label = (row) =>
