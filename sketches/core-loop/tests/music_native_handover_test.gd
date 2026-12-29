@@ -13,6 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   so nothing is lost and nothing jumps in.
 # - An ultimate's flight, recalled, hands the music from the synth back to the band. The synth fades
 #   out under the band's first frames and is silent in the ring once its ramp has run.
+# - A record let go in a stalled frame hands its song over to the band without a silence.
 # - A frame that stalls as the band comes back gets a cushion; the band's players start inside it, at
 #   their voices' places, before the frame draws.
 #
@@ -24,6 +25,9 @@ const STALL_USEC := 300000
 # Frames of music left to the bar line when the frame stalls: at least one tick at 60 Hz.
 const STALL_LEAD := 1000
 const MAX_SEEK_OFF_MS := 50.0
+# What counts as heard, as a gain, and the longest gap between two songs that is not one.
+const HEARD := 0.01
+const MAX_SILENCE_MS := 50
 
 var t := T.new("music_native_handover_test")
 
@@ -39,6 +43,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		await _death_hands_to_the_synth(hz)
 		await _flight_hands_back_to_the_band(hz)
+		await _song_let_go_in_a_stall(hz)
 		await _stall_as_the_band_comes_back(hz)
 	quit(t.verdict())
 
@@ -81,6 +86,37 @@ func _death_hands_to_the_synth(hz: int) -> void:
 	t.check("%s: the synth is silent before its fade-in and plays once the band ramps out" % label,
 		audio.out_music.size() == frames and before < SILENT and (from + frames <= ramp_out or after > SILENT),
 		"loudest %.4f before the fade, %.4f after it; the slice runs %d to %d, the ramp out begins at %d" % [before, after, from, from + frames, ramp_out])
+	game.queue_free()
+	await process_frame
+
+
+func _song_let_go_in_a_stall(hz: int) -> void:
+	var label := "%d Hz, a record let go in a stalled frame" % hz
+	var game := _boot()
+	var audio = game.presentation.audio
+	var tick := 1000000 / hz
+	_pump(audio, tick, 3.3)
+	var stage: String = audio.music_state()["pack"]
+	audio.radio_play("miniboss", "miniboss", false)
+	_pump(audio, tick, 2.0)
+	t.check("%s: the record plays its recorded song" % label, audio.ace_playing() and audio.music_state()["pack"] == "miniboss", str(audio.music_state()["pack"]))
+	audio.radio_release()
+	audio.advance_device(STALL_USEC, false)
+	audio.begin_render_draw_window()
+	audio.end_render_draw_window()
+	var silent := 0
+	var longest := 0
+	var back_after := -1
+	for i in hz * 6:
+		audio.advance_device(tick)
+		var heard: bool = (audio.ace.voices + audio.ace.fading).any(func(v): return v.effective_gain > HEARD)
+		silent = 0 if heard else silent + 1
+		longest = maxi(longest, silent)
+		if back_after < 0 and audio.music_state()["pack"] == stage and audio.ace.voices.any(func(v): return v.effective_gain > HEARD):
+			back_after = i
+	print("%s: silent for %d ms at most, the band is heard after %d ms" % [label, longest * 1000 / hz, back_after * 1000 / hz])
+	t.check("%s: the stage's band comes back" % label, back_after >= 0, "%s" % audio.music_state()["pack"])
+	t.check("%s: and no silence comes between" % label, longest * 1000 / hz <= MAX_SILENCE_MS, "%d ms" % (longest * 1000 / hz))
 	game.queue_free()
 	await process_frame
 

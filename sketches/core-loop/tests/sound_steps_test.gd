@@ -72,7 +72,7 @@ func _run() -> void:
 func _boot() -> Node:
 	var game := Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	root.add_child(game)
 	var audio = game.presentation.audio
 	audio.live_output = true
