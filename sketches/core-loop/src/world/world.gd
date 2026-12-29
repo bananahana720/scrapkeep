@@ -1011,6 +1011,7 @@ func _host_park_works(map) -> void:
 			InPieces.then(func(): host_work(kind, row))
 	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
 	if not ride_row.is_empty():
+		_ensure_destructibles(map)
 		InPieces.then(func(): host_work(HomeRide, ride_row))
 
 
@@ -1028,6 +1029,12 @@ func home_ride() -> HomeRide:
 		if work is HomeRide and is_instance_valid(work) and not work.is_queued_for_deletion():
 			return work
 	return null
+
+
+# From the throw of the ride home until its find is paid. Meanwhile nothing but its lamps calls.
+func rides_home() -> bool:
+	var ride := home_ride()
+	return ride != null and ride.under_way()
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
@@ -1772,10 +1779,14 @@ func _step_draft(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		ctx.player.add_external_accel(push)
 	if draft.threw:
 		ctx.events.world_fact.emit("thermal_ride", ball)
+	for at in draft.puffs:
+		steam_cloud(at, ShaftDraft.PUFF_SIZE)
+
+
+func steam_cloud(at: Vector3, size: float) -> void:
 	var machines = contraptions.get(ctx.flow.stage())
 	if machines != null:
-		for at in draft.puffs:
-			machines.steam_cloud(at, ShaftDraft.PUFF_SIZE)
+		machines.steam_cloud(at, size)
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
@@ -2484,9 +2495,9 @@ func still_lifts(near: Vector3, reach: float, still: bool) -> void:
 
 
 # Contraptions.aim_lift for the stage being played.
-func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
+func aim_lift(id: String, to: Vector3, heading: Vector3, keeps := false) -> Vector3:
 	var stage: int = ctx.flow.stage()
-	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
+	return contraptions[stage].aim_lift(id, to, heading, keeps) if contraptions.has(stage) else Vector3.INF
 
 
 # Whether a cable of the park pulls the ball, not a launcher's arc or the water.

@@ -58,7 +58,8 @@ func _ball() -> Vector3:
 
 ## A lens behind the ball, `past` metres outside the wall on its right, or inside when less than nothing.
 func _lens(shell: OpenShell, past: float) -> Vector3:
-	var low := -4.0
+	# From the middle outward: further left it would come out over the other wall.
+	var low := 0.0
 	var high := 20.0
 	for i in 40:
 		var mid := (low + high) * 0.5

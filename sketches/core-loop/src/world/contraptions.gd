@@ -1895,7 +1895,7 @@ func _slammed_lift(l: Dictionary) -> bool:
 
 func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
 	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
-		{"release_heading": l["aim"]["heading"]})
+		{"release_heading": l["aim"]["heading"], "keeps": l["aim"].get("keeps", false)})
 	return [{"kind": "ride", "ride": ride}, {"kind": "fact", "fact": "lift_fired", "at": l["home"]}]
 
 
@@ -2177,10 +2177,10 @@ func _place_lift(l: Dictionary) -> void:
 
 # Where a waiting lift throws whoever rolls onto it, and which way they land rolling. An empty heading disarms it.
 # Says where its plate is, or INF when this map has no such lift.
-func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
+func aim_lift(id: String, to: Vector3, heading: Vector3, keeps := false) -> Vector3:
 	for l in lifts:
 		if String(l["spec"]["id"]) == id:
-			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
+			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading, "keeps": keeps}
 			if not l["aim"].is_empty():
 				_still_lift(l, false)
 			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK

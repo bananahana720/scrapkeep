@@ -347,7 +347,7 @@ static func facing_of(shape: String) -> int:
 
 
 static func style_of(id: String) -> int:
-	if id in ["spill_surge_plume", "spill_bridge_dust"]:
+	if id in ["spill_surge_plume", "spill_bridge_dust", "spill_crest_haze"]:
 		return 4
 	if id in ["spill_mist", "dig_haze"]:
 		return 8

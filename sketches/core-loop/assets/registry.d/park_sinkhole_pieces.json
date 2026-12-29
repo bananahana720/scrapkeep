@@ -361,6 +361,42 @@
    }
   },
   {
+   "id": "haulage_run",
+   "path": "res://assets/models/park/haulage_run.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_slabs.py",
+    "notes": "One long rail bed for the Flume's wasteway (2026-12-25, a low swell W 48 L 4, 0.1 m high): ties and two copper rails along the way it is ridden. It falls at 0.05 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+   }
+  },
+  {
+   "id": "haulage_run_detail1",
+   "path": "res://assets/models/park/haulage_run_detail1.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_slabs.py",
+    "notes": "One long rail bed for the Flume's wasteway (2026-12-25, a low swell W 48 L 4, 0.1 m high): ties and two copper rails along the way it is ridden. It falls at 0.05 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+   }
+  },
+  {
+   "id": "haulage_run_detail2",
+   "path": "res://assets/models/park/haulage_run_detail2.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
+   "provenance": {
+    "recipe": "tools/blender/park/sinkhole_slabs.py",
+    "notes": "One long rail bed for the Flume's wasteway (2026-12-25, a low swell W 48 L 4, 0.1 m high): ties and two copper rails along the way it is ridden. It falls at 0.05 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+   }
+  },
+  {
    "id": "lava_wash_v1",
    "path": "res://assets/models/park/lava_wash_v1.glb",
    "class": "landform",

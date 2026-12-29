@@ -105,8 +105,12 @@ class Flow:
 	## While a boost lasts, the water goes on pushing up to this speed.
 	var boost_speed := 0.0
 	var boost_push := 0.0
+	## On a surface without grip a brake holds next to nothing, so there the water lets go of a ball that brakes.
+	var yields := false
 	## Where the water lies at each frame of the path, as PipeSweep.lanes says. Empty: from wall to wall.
 	var wet: Array[Vector4] = []
+	## The first metres of a path that begins under its neighbour's end push nothing.
+	var from_m := 0.0
 
 
 var _flows: Array[Flow] = []
@@ -271,6 +275,8 @@ func _physics_process(delta: float) -> void:
 		k.ridden = on
 
 
+## `grip` is the friction of a row's surface. A channel that turns a fast ball wants none: the ball's spin is still that
+## of its old heading, and the grip that brings it round takes the difference out of its speed.
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	var way := Way.new(path)
@@ -281,6 +287,9 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		tris = _cut(tris, hole)
 	var tint := String(row.get("tint", "plain"))
 	var body := _solid(String(row["id"]), _closed(tris, row, paths), tint)
+	if row.has("grip"):
+		body.physics_material_override = PhysicsMaterial.new()
+		body.physics_material_override.friction = float(row["grip"])
 	_build_rail(body, PipeSweep.rail(row, path))
 	if row.has("skirt_to"):
 		# With the grip of a floor, a ball pressed into the corner of two sides stays there whatever the keys say.
@@ -299,9 +308,11 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	if float(row.get("flow_mps", 0.0)) > 0.0:
 		var flow := Flow.new()
 		flow.way = way
+		flow.from_m = float(row.get("flow_from_m", 0.0))
 		flow.speed = float(row["flow_mps"])
 		flow.push = float(row.get("push", PUSH_MPS2))
 		flow.carry = float(row.get("carry", 0.0))
+		flow.yields = float(row.get("grip", 1.0)) <= 0.0
 		flow.boost_speed = float(row.get("boost_mps", 0.0))
 		flow.boost_push = float(row.get("boost_push", 0.0))
 		if row.get("wet_only", false):
@@ -336,13 +347,14 @@ func _build_rail(channel: StaticBody3D, feet: PackedVector3Array) -> void:
 
 
 ## A channel's surface as it meets its neighbours: less what lies inside a channel it merges with, plus
-## its run-out.
+## its run-out and the bank behind its wall.
 func _closed(tris: Array, row: Dictionary, paths: Dictionary) -> Array:
 	var out := tris.duplicate()
 	for other: String in row.get("merges", []):
 		out = out.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
 	if row.has("hem_to"):
 		out.append_array(PipeSweep.hem(paths[row["id"]], float(row["hem_to"])))
+	out.append_array(PipeSweep.back(row, paths[row["id"]]))
 	return out
 
 
@@ -538,7 +550,7 @@ func _material(tint: String) -> StandardMaterial3D:
 ## force and only ever adds: a ball already faster than the water keeps all of its speed. A row with
 ## `carry` also swings the ball round the channel's bends, but never against the driver's hand. A row
 ## with `wet_only` pushes where its water is drawn and leaves the ball alone on the dry plate beside
-## it. One channel at a time, so two that lap do not add up.
+## it. In one without `grip` it does not push a ball that brakes. One channel at a time, so two that lap do not add up.
 func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float) -> void:
 	_swing = move_toward(_swing, 1.0, delta / TAKES_BACK_S)
 	for flow in _flows:
@@ -546,6 +558,8 @@ func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float)
 		if i < 0:
 			continue
 		var near: PipeSweep.Frame = flow.way.path[i]
+		if near.run < flow.from_m:
+			continue
 		var share := 1.0
 		if not flow.wet.is_empty():
 			var off := absf(PipeSweep.along_plate(near, (ball - near.at).dot(near.right)) - flow.wet[i].z)
@@ -555,7 +569,9 @@ func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float)
 			_swing = 0.0
 		var accel := turn * _swing
 		var along := velocity.dot(near.forward)
-		if along < flow.speed:
+		if flow.yields and _player.intent.brake_held:
+			pass
+		elif along < flow.speed:
 			accel += near.forward * flow.push
 		elif boosting and along < flow.boost_speed:
 			accel += near.forward * flow.boost_push

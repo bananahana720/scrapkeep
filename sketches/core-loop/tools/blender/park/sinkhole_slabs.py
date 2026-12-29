@@ -17,6 +17,7 @@ speed. Their -col is the drawn surface, and the seat fit reads the length from t
   miners_cap      W 18 L 4 wedge  upper_tube_cap, great_room_cap: the miners' steel cap plate over a breach, slammed open
   great_room_deck W 44 L 8 box    great_room_floor: the bank's floor, basalt flags with a polish ring
   haulage_bed     W 16 L 4 swell  haulage_rails, bore_rails: the miners' rail bed, sleepers and two copper-capped rails
+  haulage_run     W 48 L 4 swell  wasteway_rails: one long bed without a joint, flush at 0.1 m, its two copper rails along the way it is ridden
 
 Run (memory-capped with prlimit, 12 GiB of address space):
   prlimit <address-space cap> -- blender --background --threads 2 --python-exit-code 1 --python \
@@ -55,6 +56,9 @@ COL.update({
     "steel_hi": common.mix(SLATE, "bone", .42),
     "iron_rust": common.mix("oxide", "charcoal", .45),
     "stencil": common.mix("bone", "sandstone", .18),
+    "ballast": common.mix("charcoal", "sandstone", .52),
+    "ballast_dark": common.mix("charcoal", "sandstone", .34),
+    "ballast_light": common.mix("charcoal", "bone", .58),
 })
 
 
@@ -89,6 +93,7 @@ RECIPES = {
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
     "great_room_deck": {"shape": "box", "length": 8.0, "height": 0.5, "width": 44.0, "look": "deck"},
     "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "rails"},
+    "haulage_run": {"shape": "swell", "length": 4.0, "height": 0.1, "slope": 0.05, "flat": 0.5, "width": 48.0, "look": "ballast"},
 }
 
 
@@ -158,6 +163,50 @@ def on_swell(spec, x, z):
     return Vector((x, swell_y(spec, out(z)), z)), -math.degrees(math.atan(lean))
 
 
+def along_swell(spec, s):
+    """Where a thing lies s metres along the swell's long middle line, and how far it leans that way in degrees."""
+    at, lean = on_swell({**spec, "flat": spec["width"] / 2 - CREST_M / 2 - spec["height"] / spec["slope"]}, 0, s)
+    return Vector((at.z, at.y, 0)), lean
+
+
+TIE_M = 1.4
+GAUGE_M = 1.5
+
+
+def ties(spec):
+    n = int((spec["width"] - 2) / TIE_M)
+    return [(k - (n - 1) / 2) * TIE_M for k in range(n)]
+
+
+def track(soup, spec):
+    """Ties across and two copper rails along the whole swell, down into the ground at both ends."""
+    for k, s in enumerate(ties(spec)):
+        at, lean = along_swell(spec, s)
+        soup.box(at - Vector((0, .04, 0)), (3.0, .12, .34), tint(COL["timber"], .08, k), yaw=90, tilt=lean)
+        for side in (-1, 1):
+            soup.box(at + Vector((0, .01, side * GAUGE_M / 2)), (.34, .05, .36), COL["steel_dark"], yaw=90, tilt=lean)
+    level = spec["width"] / 2 - CREST_M - spec["height"] / spec["slope"]
+    # The rails of the long bed go down into the stones before the bed ends.
+    cuts, sunk = [-level - 1.2, -level, level, level + 1.2], [.34, 0, 0, .34]
+    for (a, down_a), (b, down_b) in zip(zip(cuts, sunk), list(zip(cuts, sunk))[1:]):
+        (p, _), (q, _) = along_swell(spec, a), along_swell(spec, b)
+        p, q = p - Vector((0, down_a, 0)), q - Vector((0, down_b, 0))
+        lean = -math.degrees(math.atan2(q.y - p.y, b - a))
+        for side in (-1, 1):
+            soup.box((p + q) / 2 + Vector((0, .02, side * GAUGE_M / 2)), (.14, .11, b - a + .02), COL["copper"], yaw=90, tilt=lean)
+
+
+def ballast(soup, spec):
+    """Broken stones between the ties and down both sides, no higher than the rails."""
+    long = spec["width"] / 2 - 1.2
+    for k in range(85):
+        x, z = (hash01(k, 1, 61) * 2 - 1) * long, (hash01(k, 2, 61) * 2 - 1) * 2.1
+        at, lean = on_swell(spec, x, z)
+        size = .1 + hash01(k, 3, 61) * .13
+        col = COL[("ballast", "ballast_dark", "ballast_light")[int(hash01(k, 4, 61) * 3)]]
+        soup.box(at, (size * 1.3, .1, size), tint(col, .12, k), yaw=hash01(k, 5, 61) * 90, tilt=lean + 40 * hash01(k, 6, 61) - 20)
+
+
 def wedge_points(spec):
     """park_recipes.gd _wedge for a drop: base at y 0, the top edge at the near end (z -L/2)."""
     hw, hl, h = spec["width"] / 2, spec["length"] / 2, spec["height"]
@@ -213,6 +262,10 @@ def palette(look, spec):
     if look == "deck":
         centre = spec["width"] / 2
         return lambda i, r: tint(COL["polish"] if abs(i - centre) < 4 else COL["basalt"], .07, i * 5 + r)
+    if look == "ballast":
+        # Grey-brown stones on top, sand blown over them towards the edge.
+        blown = lambda r: min(max((r - 3) / 4, 0), 1)
+        return lambda i, r: tint(common.mix("charcoal", "sandstone", .5 + .08 * hash01(i, r, 71) + .42 * blown(r)), .05 * (1 - blown(r)), i * 5 + r)
     return lambda i, r: tint(COL["dust"], .06, i + r)
 
 
@@ -220,7 +273,9 @@ def base_mesh(spec):
     soup = Soup()
     solid(soup, spec, palette(spec["look"], spec))
     hw, hl = spec["width"] / 2, spec["length"] / 2
-    if spec["look"] == "rails":
+    if spec["look"] == "ballast":
+        track(soup, spec)
+    elif spec["look"] == "rails":
         # The ties and rails lie on the swell and run down with it into the ground.
         reach = CREST_M / 2 + spec["height"] / spec["slope"] + spec["flat"]
         for k in range(int(spec["length"] / 0.8)):
@@ -254,10 +309,24 @@ def col_mesh(spec):
     return soup
 
 
+def stones_beside(spec):
+    """The stones on the bed, and single ones that rolled off the bed, sunk in the sand along its foot."""
+    soup = Soup()
+    ballast(soup, spec)
+    for k in range(38):
+        side = -1 if k % 2 else 1
+        at, lean = on_swell(spec, (hash01(k, 1, 81) * 2 - 1) * (spec["width"] / 2 - 1), side * (1.8 + hash01(k, 2, 81) * 1.2))
+        size = .1 + hash01(k, 3, 81) * .12
+        soup.box(at, (size * 1.2, .08, size), tint(COL["ballast"], .15, k), yaw=hash01(k, 4, 81) * 90, tilt=lean + 40 * hash01(k, 5, 81) - 20)
+    return soup
+
+
 def shell1(spec):
     """Chiseled volcanic basalt blocks and bolted industrial retaining ribs beside the piece, never on its top."""
     soup = Soup()
     hw, hl = spec["width"] / 2, spec["length"] / 2
+    if spec["shape"] == "swell" and spec["look"] == "ballast":
+        return stones_beside(spec)
     if spec["shape"] == "swell":
         # Broken slabs lying in the slope, no higher than a ball rolls over without a jolt.
         for k in range(10):
@@ -299,6 +368,11 @@ def shell2(spec):
             soup.box(Vector((x, spec["height"] + .03, -hl + .24)), (.14, .06, .14), c)
             if spec["look"] == "cap" and k % 2 == 0:
                 soup.box(Vector((x, spec["height"] + .015, -hl + .55)), (.36, .03, .42), COL["steel_hi"])
+    elif spec["look"] == "ballast":
+        for s in ties(spec):
+            at, lean = along_swell(spec, s)
+            for side in (-1, 1):
+                soup.box(at + Vector((0, .05, side * (GAUGE_M / 2 + .15))), (.07, .06, .07), COL["iron_rust"], yaw=90, tilt=lean)
     elif spec["look"] == "rails":
         for k in range(int(spec["length"] / 0.8)):
             z = -hl + 0.4 + k * 0.8

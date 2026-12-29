@@ -9,7 +9,7 @@ const T := preload("res://tests/support/t.gd")
 # along it is taken, from both ends, and carried on without a jolt. Cables hang and have a test of their own.
 # --park=N looks at one park only.
 
-const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: [], 3: ["conveyor_gallery"],
+const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: ["wasteway_rails"], 3: ["conveyor_gallery"],
 	4: ["bore_rails", "haulage_rails"], 5: [], 6: []}
 const SPEED := 14.0
 const STEP_M := 2.0

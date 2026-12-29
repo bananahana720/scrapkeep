@@ -96,7 +96,7 @@ const RECIPES := [
 	"anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn",
 	"ore_bin", "ore_bin_row", "timber_portal",
 	"lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
-	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed",
+	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed", "haulage_run",
 ]
 const GREYBOX := "greybox:"
 const SCATTER := "scatter"
@@ -215,9 +215,10 @@ const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_br
 const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
 # Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
 # how many of its holds must go, a deck's tilt and hinge height, how far logs roll, and for a roof
-# the shared set of timbers it hangs on, where they stand and how high.
+# the shared set of timbers it hangs on, where they stand and how high. scrap_reward is what a cart drops
+# when the ball sends it off.
 const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2", "switch": "v2",
-	"group": "s", "posts": "a", "top_m": "n"}
+	"group": "s", "posts": "a", "top_m": "n", "scrap_reward": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -285,7 +286,7 @@ const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": 
 # A still trough (flume_chute.gd) and a run of slabs that goes over (domino_run.gd).
 const CHUTE_FIELDS := {
 	"id": "s", "points": "a", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "bend_radius_m": "n", "ease_m": "n",
-	"boards": "v2", "rails": "a", "logs": "a",
+	"boards": "v2", "open_at": "v2", "rails": "a", "logs": "a",
 }
 # Stay or go (stay_place.gd): the thing a ball hits, what each step moves and which find a job then leaves in the pot,
 # who comes ("from" is the place they come from) and which event rows a step calls (every_s 0 calls once).
@@ -1498,6 +1499,8 @@ static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
 				_add(out, id, "type", "%s %s is not %s" % [key, str(row[key]), FALL_OPTIONS[key]])
 		if row.get("kind") == "rail_cart" and not row.has("roll_m"):
 			_add(out, id, "type", "a rail_cart needs roll_m")
+		if row.has("scrap_reward") and (not row.get("kind") in ["ore_cart", "rail_cart"] or not _is_num(row["scrap_reward"]) or float(row["scrap_reward"]) < 1.0):
+			_add(out, id, "value", "only a cart has a scrap_reward, and it is 1 or more")
 		if row.has("switch") and not row.has("via"):
 			_add(out, id, "missing", "a switch needs the via where the track forks")
 		if row.has("falls_on") and not homes.has(row["falls_on"]):

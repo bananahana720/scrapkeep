@@ -90,6 +90,9 @@ func _planted_rows() -> void:
 	_report("non-solid edge_kit under solid_edge_kits fails as deck [edge_kit]",
 		unsolid_errs.any(func(e): return e["id"] == "deck" and e["rule"] == "edge_kit" and e["detail"].contains("without a solid")),
 		ParkSchema.describe(unsolid_errs))
+	for pay: float in [0.0, 5.0]:
+		_plant("scrap of %d on a %s" % [pay, "cart" if pay == 0.0 else "deck"], "load", "value", func(p): p["fall_rows"] = [{"id": "load",
+			"kind": "ore_cart" if pay == 0.0 else "drop_deck", "at": [0, 0], "yaw_deg": 0, "scrap_reward": pay}])
 	_plant("canvas on something that is no glaze", "deck_cannon", "ends_at_walls", func(p): _row(p, "contraption_rows", "deck_cannon")["ends_at_walls"] = true)
 	_plant("hanging cloths on something that is no canopy", "deck", "hem", func(p): _row(p, "park_rows", "deck")["hem"] = true)
 	_plant("masts on something that is no cable", "deck_cannon", "mast", func(p): _row(p, "contraption_rows", "deck_cannon")["mast"] = "iron")

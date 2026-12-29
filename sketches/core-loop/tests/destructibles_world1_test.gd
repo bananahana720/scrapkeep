@@ -132,6 +132,7 @@ func _run() -> void:
 		_route_walk(map_id, w, rows)
 		await _t8_t10(map_id, w, rows)
 		_loot(map_id, w, rows)
+	_marked(world("park_dam"))
 	_planted(world("park_dam"))
 	_test_g(stage_rows)
 	quit(t.verdict())
@@ -769,6 +770,38 @@ func _test_g(stage_rows: Dictionary) -> void:
 
 
 # ---- planted controls ---------------------------------------------------------------------------------------
+
+# The boxes with a target on them: it faces a ball that comes down the canal, and the box lies on the floor as steep as it is.
+func _marked(w: Dictionary) -> void:
+	var rows := as_built(w, w["park"]["destructible_rows"]).filter(func(row: Dictionary) -> bool: return row.has("ram_mark"))
+	t.eq("the canal has four boxes with a target", rows.size(), 4)
+	for row: Dictionary in rows:
+		t.eq("%s: its target and its foot" % row["id"], mark_errors(row, w), [] as Array[String])
+	if rows.is_empty():
+		return
+	var turned: Array = rows[0]["ram_mark"].duplicate()
+	turned[0] = -turned[0]
+	t.check("planted: a target on the far side fails", _has(mark_errors(rows[0].merged({"ram_mark": turned}, true), w), "faces"))
+	t.check("planted: a level box on the slope fails", _has(mark_errors(rows[0].merged({"pitch_deg": 0.0}, true), w), "foot"))
+
+
+static func mark_errors(row: Dictionary, w: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var at := _v3(row["at"])
+	var half := _v3(row["size"]) * 0.5
+	var turn := Basis(Vector3.UP, deg_to_rad(float(row["yaw_deg"]))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
+	var top: Array = _row(w["park"]["park_rows"], "intake_deck")["at"]
+	var back := (Vector2(top[0], top[1]) - Vector2(at.x, at.z)).normalized()
+	var face := turn.x * float(row["ram_mark"][0])
+	if Vector2(face.x, face.z).dot(back) < 0.9:
+		out.append("faces: %.2f of the way up the canal" % Vector2(face.x, face.z).dot(back))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var foot := at + turn * Vector3(corner.x * half.x, -half.y, corner.y * half.z)
+		var over := foot.y - ground_y(w, Vector2(foot.x, foot.z))
+		if over > 0.12 or over < -0.5:
+			out.append("foot: %.2f m over the floor" % over)
+	return out
+
 
 func _planted(w: Dictionary) -> void:
 	var rows := as_built(w, w["park"].get("destructible_rows", []))

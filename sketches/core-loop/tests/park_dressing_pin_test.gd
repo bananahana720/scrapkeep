@@ -72,9 +72,9 @@ const LitterKits := preload("res://src/presentation/litter_kits.gd")
 # 2026-12-26 all six re-recorded: since 22 December the rubble and tufts are real pieces in cells of 100 m, each with its
 # own batch, where one clutter kind was one batch for the whole park. The parks' ground moved with them.
 const PINS := {
-	1: ["park_dam", 923],
-	2: ["park_flume", 1245],
-	3: ["park_pit", 1010],
+	1: ["park_dam", 957],
+	2: ["park_flume", 1248],
+	3: ["park_pit", 995],
 	4: ["park_sinkhole", 888],
 	5: ["park_islands", 767],
 	6: ["park_crown", 576],

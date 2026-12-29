@@ -12,16 +12,16 @@ const T := preload("res://tests/support/t.gd")
 # and that says nothing about the road. `--hz=120` drives at another tick rate, with the same --fixed-fps. At 60 Hz every
 # ball gets onto the road too, but the bend takes more of its speed there: the game runs at 90.
 
-## Level speed behind the bend, of the middle one of all starts. One start alone differs by several from run to run.
-const PAST_MPS := 43.0
-## The slowest start keeps this share of the middle one's speed. Measured: 0.90 and more, and at most 0.76 with a wall
-## that stands upright in the bend and takes the speed of a ball that comes down on it.
-const SLOWEST_SHARE := 0.85
+## Level speed behind the bend. The slowest start measured has 51, a level bend leaves 42.
+const PAST_MPS := 48.0
+## The slowest start keeps this share of the middle one's speed: a wall that stands upright in the bend takes the speed of
+## a ball that comes down on it.
+const SLOWEST_SHARE := 0.9
 ## A ball that left by the road is this high over the west wall. The roof way leaves 7 m lower.
 const ROAD_Y := 34.0
 const LEVEL := {
 	"high_kick": {"legs": [[17, 0, 38, 3, 0.3]]},
-	"high_road": {"at": [121, 30.5, 508], "pitch_deg": 0, "carry": 0, "legs": [[30, 0, 8, 6, 1.5, 0], [46, -85, 4, 6, 2, 0], [10, 0, 2, 6, 1, 0]]},
+	"high_road": {"at": [121, 30.5, 508], "pitch_deg": 0, "carry": 0, "grip": 0.9, "flow_mps": 30, "legs": [[30, 0, 8, 6, 1.5, 0], [46, -85, 4, 6, 2, 0], [10, 0, 2, 6, 1, 0]]},
 }
 const LEVEL_LANE := -3.0
 const LEVEL_SPEED := 24.0
@@ -88,12 +88,12 @@ func _run() -> void:
 	past.sort()
 	@warning_ignore("integer_division")
 	var middle: float = past[past.size() / 2]
-	_t.check("behind the bend the middle ball keeps its speed", middle >= PAST_MPS, "%.0f m/s" % middle)
+	_t.check("behind the bend every ball keeps its speed", past[0] >= PAST_MPS, "%.0f m/s, the middle one %.0f" % [past[0], middle])
 	_t.check("and the bend takes no ball's speed", past[0] >= middle * SLOWEST_SHARE, "%.0f m/s, the middle one %.0f" % [past[0], middle])
 	for row: Dictionary in _rows:
 		row.merge(LEVEL.get(row["id"], {}), true)
 	var slow: Dictionary = await _drive(LEVEL_LANE, LEVEL_SPEED)
-	_t.check("planted: a level bend whose belt does not carry round takes it", slow.past_mps < middle * SLOWEST_SHARE, "%.0f m/s" % slow.past_mps)
+	_t.check("planted: a level bend whose water neither carries round nor makes up for it takes it", slow.past_mps < middle * SLOWEST_SHARE, "%.0f m/s" % slow.past_mps)
 	quit(_t.verdict())
 
 

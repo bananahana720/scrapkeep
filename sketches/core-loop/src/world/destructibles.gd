@@ -2,6 +2,7 @@ extends Node3D
 
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const RamMark := preload("res://src/world/ram_mark.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
@@ -123,6 +124,8 @@ var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
 var _paid_before := {}
+# By piece, every piece it pays together with: once one of them has paid, the others never do.
+var _pay_with := {}
 var _scrap_paid := 0
 var _cogs_paid := 0
 var _consumables_paid := 0
@@ -475,6 +478,7 @@ func teardown() -> void:
 	_material = null
 	_flying_material = null
 	_paid_before = {}
+	_pay_with = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
 	_consumables_paid = 0
@@ -731,6 +735,17 @@ func paid_before(left: Variant) -> void:
 	_scrap_paid = int(left.get("scrap", 0))
 	_cogs_paid = int(left.get("cogs", 0))
 	_consumables_paid = int(left.get("consumables", 0))
+
+
+# These pieces are one thing and pay once between them, over Continue too.
+func share_pay(ids: Array) -> void:
+	for id in ids:
+		_pay_with[id] = ids.duplicate()
+
+
+func _has_paid(id: String) -> bool:
+	return _paid_before.has(id) or _pay_with.get(id, []).any(func(other: String) -> bool:
+		return other != id and (_paid_before.has(other) or other in _breaks))
 
 
 func break_order() -> Array[String]:
@@ -1420,7 +1435,7 @@ func _damage_feedback(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 
 
 func _pay(p: Piece) -> void:
-	if _is_scrapless() or _paid_before.has(p.id):
+	if _is_scrapless() or _has_paid(p.id):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_seed, _run_id, _stage, "destructible:" + p.id)
@@ -1594,6 +1609,8 @@ func _register(row: Dictionary) -> Piece:
 		var foot := _model_foot(row["model"])
 		p.visual = _model_view(row["model"], foot)
 		add_child(p.visual)
+		if row.has("ram_mark"):
+			RamMark.hang(p.visual, p.half, float(row["ram_mark"][0]), float(row["ram_mark"][1]))
 		if row.has("wreck"):
 			p.remains = _model_view(row["wreck"], foot)
 		elif row.has("stays"):
