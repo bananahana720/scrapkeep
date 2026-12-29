@@ -1,4 +1,4 @@
-# smoke: timeout=600s fixed-fps=90
+# smoke: timeout=600s fixed-fps=15
 extends SceneTree
 # The rules hits on the ball share. Every script that lands a marked blow is
 # found by reading the source, and each one that pushes is fired at a ball
@@ -60,7 +60,7 @@ class BoltMark extends RefCounted:
 		return Vector2(point.x - center.x, point.z - center.z).length() < WardenMind.MARK_M
 
 
-var _t := T.new("big_hit_test")
+var _t
 var _game
 var _spot := Vector3.ZERO
 var _landed := 0
@@ -69,6 +69,9 @@ var _mine: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("big_hit_test")
+	if _t.refused:
+		return
 	_run()
 
 
@@ -272,6 +275,8 @@ func _roster() -> Array:
 
 func _check_big_hit_reads_apart() -> void:
 	var juice = _game.presentation.juice
+	while juice.vfx.scrape.shown():
+		await physics_frame
 	var mini = _spawn("miniboss")
 	var seen := {}
 	for case in ["pack", "big", "big, reduced motion"]:
