@@ -185,10 +185,10 @@ func _check_end_throw_and_fight_on(says: String) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
 	game.player.exceptions.release(crane)
 	crane.knock(Vector3.RIGHT, 20.0)
-	await _wait(0.65)
-	crane.take_place({"at": [crane.global_position.x, crane.global_position.z]})
-	game.player.reset_to(game.ctx.terrain.drop_point(crane.global_position.x, crane.global_position.z, Tuning.RADIUS + 0.05))
-	await _wait(1.1)
+	for i in roundi(1.7 * Engine.physics_ticks_per_second):
+		crane.take_place({"at": [crane.global_position.x, crane.global_position.z]})
+		game.player.reset_to(game.ctx.terrain.drop_point(crane.global_position.x, crane.global_position.z, Tuning.RADIUS + 0.05))
+		await physics_frame
 	var held_late: bool = game.player.exceptions.holding(crane)
 	var gate_off_late: bool = crane.is_shape_owner_disabled(gate_id)
 	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x + BESIDE_M, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
