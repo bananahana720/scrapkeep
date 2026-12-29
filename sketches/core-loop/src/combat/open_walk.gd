@@ -45,7 +45,7 @@ func forget() -> void:
 
 
 # Whether the ball can touch a body of this reach within the step.
-static func ball_may_come(from: Vector3, reach: float, pace: float, player, delta: float) -> bool:
+static func ball_may_come(from: Vector3, reach: float, pace: float, player: Variant, delta: float) -> bool:
 	var room: float = reach + Tuning.RADIUS + BALL_M + (pace + player.state.velocity.length()) * delta
 	return from.distance_squared_to(player.ball_position()) < room * room
 

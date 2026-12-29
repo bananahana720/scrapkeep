@@ -2324,7 +2324,7 @@ func _walk_in_the_open(delta: float, stride: Vector3) -> bool:
 	var way := stride + _lod_separation
 	if way.x == 0.0 and way.z == 0.0:
 		return false
-	var player = _ball_owner()
+	var player: Variant = _ball_owner()
 	var reach := maxf(maxf(body_reach, radius), half_height)
 	if player == null or OpenWalk.ball_may_come(global_position, reach, way.length(), player, delta):
 		return false
