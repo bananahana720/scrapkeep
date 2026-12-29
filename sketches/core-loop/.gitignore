@@ -18,6 +18,7 @@ assets/music_ace/.gdignore
 !assets/textures/camp/*.png.import
 !assets/textures/camp/story/*.png.import
 !assets/models/camp/*_face.png.import
+!assets/models/camp/*_glass.png.import
 !assets/models/camp/story/*.png.import
 !assets/models/park/props/crown/*.png.import
 !assets/models/camp/people/stove_things_*.jpg.import

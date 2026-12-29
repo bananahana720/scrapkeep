@@ -4159,6 +4159,72 @@
    "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
   },
   {
+   "id": "bucket",
+   "path": "res://assets/models/camp/bucket.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Galvanized steel bucket with wire bail."
+   }
+  },
+  {
+   "id": "bucket_lod1",
+   "path": "res://assets/models/camp/bucket_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for bucket."
+   }
+  },
+  {
+   "id": "bucket_lod2",
+   "path": "res://assets/models/camp/bucket_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for bucket."
+   }
+  },
+  {
+   "id": "bulb",
+   "path": "res://assets/models/camp/bulb.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "Hanging string bulb with socket, tin hat, glass lens."
+   }
+  },
+  {
+   "id": "bulb_lod1",
+   "path": "res://assets/models/camp/bulb_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD1 for bulb."
+   }
+  },
+  {
+   "id": "bulb_lod2",
+   "path": "res://assets/models/camp/bulb_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD2 for bulb."
+   }
+  },
+  {
    "id": "camp_barrel",
    "path": "res://assets/models/camp/camp_barrel.glb",
    "class": "prop",
@@ -4599,6 +4665,237 @@
    "provenance": {
     "recipe": "tools/blender/camp/stations.py",
     "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 2978f512e44fd9510ae9f1d088d7e9fea097c386c043cc6f71992f08b044770e"
+   }
+  },
+  {
+   "id": "crate_a",
+   "path": "res://assets/models/camp/crate_a.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Closed timber shipping crate."
+   }
+  },
+  {
+   "id": "crate_a_broken",
+   "path": "res://assets/models/camp/crate_a_broken.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Broken timber shipping crate."
+   }
+  },
+  {
+   "id": "crate_a_broken_lod1",
+   "path": "res://assets/models/camp/crate_a_broken_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_a_broken."
+   }
+  },
+  {
+   "id": "crate_a_broken_lod2",
+   "path": "res://assets/models/camp/crate_a_broken_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_a_broken."
+   }
+  },
+  {
+   "id": "crate_a_lod1",
+   "path": "res://assets/models/camp/crate_a_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_a."
+   }
+  },
+  {
+   "id": "crate_a_lod2",
+   "path": "res://assets/models/camp/crate_a_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_a."
+   }
+  },
+  {
+   "id": "crate_b",
+   "path": "res://assets/models/camp/crate_b.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Open-lid timber crate."
+   }
+  },
+  {
+   "id": "crate_b_broken",
+   "path": "res://assets/models/camp/crate_b_broken.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Broken open-lid crate."
+   }
+  },
+  {
+   "id": "crate_b_broken_lod1",
+   "path": "res://assets/models/camp/crate_b_broken_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_b_broken."
+   }
+  },
+  {
+   "id": "crate_b_broken_lod2",
+   "path": "res://assets/models/camp/crate_b_broken_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_b_broken."
+   }
+  },
+  {
+   "id": "crate_b_lod1",
+   "path": "res://assets/models/camp/crate_b_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_b."
+   }
+  },
+  {
+   "id": "crate_b_lod2",
+   "path": "res://assets/models/camp/crate_b_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_b."
+   }
+  },
+  {
+   "id": "drum_a",
+   "path": "res://assets/models/camp/drum_a.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Sealed oil drum with ribs and bungs."
+   }
+  },
+  {
+   "id": "drum_a_lod1",
+   "path": "res://assets/models/camp/drum_a_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for drum_a."
+   }
+  },
+  {
+   "id": "drum_a_lod2",
+   "path": "res://assets/models/camp/drum_a_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for drum_a."
+   }
+  },
+  {
+   "id": "drum_b",
+   "path": "res://assets/models/camp/drum_b.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Cut-open oil drum water butt."
+   }
+  },
+  {
+   "id": "drum_b_lod1",
+   "path": "res://assets/models/camp/drum_b_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for drum_b."
+   }
+  },
+  {
+   "id": "drum_b_lod2",
+   "path": "res://assets/models/camp/drum_b_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for drum_b."
+   }
+  },
+  {
+   "id": "engine_wreck",
+   "path": "res://assets/models/camp/engine_wreck.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/engine_wreck.py",
+    "note": "Fallen railway locomotive (10x4.2x4.6 m), smooth 3.9 m wide <=21 deg ramp up boiler from +Z, driving wheel, piston chest, node block (cribbing), colonly."
+   }
+  },
+  {
+   "id": "engine_wreck_lod1",
+   "path": "res://assets/models/camp/engine_wreck_lod1.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/engine_wreck.py",
+    "note": "LOD1 for engine_wreck."
+   }
+  },
+  {
+   "id": "engine_wreck_lod2",
+   "path": "res://assets/models/camp/engine_wreck_lod2.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/engine_wreck.py",
+    "note": "LOD2 for engine_wreck."
    }
   },
   {
@@ -5263,6 +5560,17 @@
    }
   },
   {
+   "id": "gate_gauge_glass_beside",
+   "path": "res://assets/models/camp/gate_gauge_gate_gauge_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The dusty glass inside gate_gauge.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "gate_gauge_lod1",
    "path": "res://assets/models/camp/gate_gauge_lod1.glb",
    "class": "prop",
@@ -5285,6 +5593,17 @@
    }
   },
   {
+   "id": "gate_gauge_lod1_glass_beside",
+   "path": "res://assets/models/camp/gate_gauge_lod1_gate_gauge_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The dusty glass inside gate_gauge_lod1.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "gate_gauge_lod2",
    "path": "res://assets/models/camp/gate_gauge_lod2.glb",
    "class": "prop",
@@ -5304,6 +5623,17 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "The dial inside gate_gauge_lod2.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "gate_gauge_lod2_glass_beside",
+   "path": "res://assets/models/camp/gate_gauge_lod2_gate_gauge_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "The dusty glass inside gate_gauge_lod2.glb as Godot writes it out beside the model."
    }
   },
   {
@@ -5370,6 +5700,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD2 (~6% tris) for gate_pylon."
+   }
+  },
+  {
+   "id": "generator",
+   "path": "res://assets/models/camp/generator.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/generator.py",
+    "note": "Single-cylinder engine on skids (2.4x1.7x1.4 m), nodes flywheel/rocker, empties smoke/sound, colonly."
+   }
+  },
+  {
+   "id": "generator_lod1",
+   "path": "res://assets/models/camp/generator_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/generator.py",
+    "note": "LOD1 for generator."
+   }
+  },
+  {
+   "id": "generator_lod2",
+   "path": "res://assets/models/camp/generator_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/generator.py",
+    "note": "LOD2 for generator."
    }
   },
   {
@@ -5551,6 +5914,72 @@
     "draws": 8
    },
    "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jerrycan",
+   "path": "res://assets/models/camp/jerrycan.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Stamped steel fuel can."
+   }
+  },
+  {
+   "id": "jerrycan_lod1",
+   "path": "res://assets/models/camp/jerrycan_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for jerrycan."
+   }
+  },
+  {
+   "id": "jerrycan_lod2",
+   "path": "res://assets/models/camp/jerrycan_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for jerrycan."
+   }
+  },
+  {
+   "id": "lamp_pole",
+   "path": "res://assets/models/camp/lamp_pole.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "Steel drill rod set in concrete-filled oil drum, empties cable_a/cable_b."
+   }
+  },
+  {
+   "id": "lamp_pole_lod1",
+   "path": "res://assets/models/camp/lamp_pole_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD1 for lamp_pole."
+   }
+  },
+  {
+   "id": "lamp_pole_lod2",
+   "path": "res://assets/models/camp/lamp_pole_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD2 for lamp_pole."
+   }
   },
   {
    "id": "lamp_shade",
@@ -6190,6 +6619,72 @@
    "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
   },
   {
+   "id": "pipe_length",
+   "path": "res://assets/models/camp/pipe_length.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "Flanged salvage pipe on timber chocks."
+   }
+  },
+  {
+   "id": "pipe_length_lod1",
+   "path": "res://assets/models/camp/pipe_length_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for pipe_length."
+   }
+  },
+  {
+   "id": "pipe_length_lod2",
+   "path": "res://assets/models/camp/pipe_length_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for pipe_length."
+   }
+  },
+  {
+   "id": "plate_stack",
+   "path": "res://assets/models/camp/plate_stack.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "Stacked steel sheets on timber skids."
+   }
+  },
+  {
+   "id": "plate_stack_lod1",
+   "path": "res://assets/models/camp/plate_stack_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for plate_stack."
+   }
+  },
+  {
+   "id": "plate_stack_lod2",
+   "path": "res://assets/models/camp/plate_stack_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for plate_stack."
+   }
+  },
+  {
    "id": "pole_foot",
    "path": "res://assets/models/camp/pole_foot.glb",
    "class": "prop",
@@ -6233,6 +6728,237 @@
     "draws": 6
    },
    "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "rail_length",
+   "path": "res://assets/models/camp/rail_length.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "6 m salvage railway rail length."
+   }
+  },
+  {
+   "id": "rail_length_lod1",
+   "path": "res://assets/models/camp/rail_length_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for rail_length."
+   }
+  },
+  {
+   "id": "rail_length_lod2",
+   "path": "res://assets/models/camp/rail_length_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for rail_length."
+   }
+  },
+  {
+   "id": "scrap_heap_a",
+   "path": "res://assets/models/camp/scrap_heap_a.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "Salvage scrap mound A (6x2.2x4 m) with flanged pipe, bent plate, spoked wheel."
+   }
+  },
+  {
+   "id": "scrap_heap_a_lod1",
+   "path": "res://assets/models/camp/scrap_heap_a_lod1.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD1 for scrap_heap_a."
+   }
+  },
+  {
+   "id": "scrap_heap_a_lod2",
+   "path": "res://assets/models/camp/scrap_heap_a_lod2.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD2 for scrap_heap_a."
+   }
+  },
+  {
+   "id": "scrap_heap_b",
+   "path": "res://assets/models/camp/scrap_heap_b.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "Salvage scrap mound B (4x1.4x3 m) with pipe, drum, bent plate."
+   }
+  },
+  {
+   "id": "scrap_heap_b_lod1",
+   "path": "res://assets/models/camp/scrap_heap_b_lod1.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD1 for scrap_heap_b."
+   }
+  },
+  {
+   "id": "scrap_heap_b_lod2",
+   "path": "res://assets/models/camp/scrap_heap_b_lod2.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD2 for scrap_heap_b."
+   }
+  },
+  {
+   "id": "scrap_heap_c",
+   "path": "res://assets/models/camp/scrap_heap_c.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "Salvage scrap mound C (9x3.2x5 m) with penstock pipe, turbine blade, wheel."
+   }
+  },
+  {
+   "id": "scrap_heap_c_lod1",
+   "path": "res://assets/models/camp/scrap_heap_c_lod1.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD1 for scrap_heap_c."
+   }
+  },
+  {
+   "id": "scrap_heap_c_lod2",
+   "path": "res://assets/models/camp/scrap_heap_c_lod2.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD2 for scrap_heap_c."
+   }
+  },
+  {
+   "id": "seat_drum",
+   "path": "res://assets/models/camp/seat_drum.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Flanged cable reel seat (0.90x1.14x0.90 m) on end."
+   }
+  },
+  {
+   "id": "seat_drum_lod1",
+   "path": "res://assets/models/camp/seat_drum_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for seat_drum."
+   }
+  },
+  {
+   "id": "seat_drum_lod2",
+   "path": "res://assets/models/camp/seat_drum_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for seat_drum."
+   }
+  },
+  {
+   "id": "seat_rail",
+   "path": "res://assets/models/camp/seat_rail.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Railway rail head-up bench (4.60x1.14x0.60 m) on cut sleepers."
+   }
+  },
+  {
+   "id": "seat_rail_lod1",
+   "path": "res://assets/models/camp/seat_rail_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for seat_rail."
+   }
+  },
+  {
+   "id": "seat_rail_lod2",
+   "path": "res://assets/models/camp/seat_rail_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for seat_rail."
+   }
+  },
+  {
+   "id": "sleeper_stack",
+   "path": "res://assets/models/camp/sleeper_stack.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "Stacked railway sleepers."
+   }
+  },
+  {
+   "id": "sleeper_stack_lod1",
+   "path": "res://assets/models/camp/sleeper_stack_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for sleeper_stack."
+   }
+  },
+  {
+   "id": "sleeper_stack_lod2",
+   "path": "res://assets/models/camp/sleeper_stack_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for sleeper_stack."
+   }
   },
   {
    "id": "steam_whistle",
@@ -6790,6 +7516,39 @@
    "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
   },
   {
+   "id": "table_top",
+   "path": "res://assets/models/camp/table_top.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Old sluice gate table top (12.4x0.26x1.65 m) with downward steel ribs, 3 planks 0.52 m wide with 0.03 m gaps, spoked guide wheel on +X end."
+   }
+  },
+  {
+   "id": "table_top_lod1",
+   "path": "res://assets/models/camp/table_top_lod1.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for table_top."
+   }
+  },
+  {
+   "id": "table_top_lod2",
+   "path": "res://assets/models/camp/table_top_lod2.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for table_top."
+   }
+  },
+  {
    "id": "table_trestle",
    "path": "res://assets/models/camp/table_trestle.glb",
    "class": "park_large",
@@ -6835,6 +7594,105 @@
    "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
   },
   {
+   "id": "table_ware",
+   "path": "res://assets/models/camp/table_ware.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Combined table ware nodes: kettle (spout +X, empty steam), pan, cup_a, cup_b (upside down), bowl, lantern, bread_board, tin."
+   }
+  },
+  {
+   "id": "table_ware_lantern_glass_beside",
+   "path": "res://assets/models/camp/table_ware_lantern_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "The lantern glass inside table_ware.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "table_ware_lod1",
+   "path": "res://assets/models/camp/table_ware_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD1 for table_ware."
+   }
+  },
+  {
+   "id": "table_ware_lod1_lantern_glass_beside",
+   "path": "res://assets/models/camp/table_ware_lod1_lantern_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "The lantern glass inside table_ware_lod1.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "table_ware_lod2",
+   "path": "res://assets/models/camp/table_ware_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "LOD2 for table_ware."
+   }
+  },
+  {
+   "id": "table_ware_lod2_lantern_glass_beside",
+   "path": "res://assets/models/camp/table_ware_lod2_lantern_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "The lantern glass inside table_ware_lod2.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "tool_wall",
+   "path": "res://assets/models/camp/tool_wall.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/tool_wall.py",
+    "note": "Welded wire frame (3.6x2.6x0.3 m) with spanners, hammer, handsaw, pry bar, chain hoist, welding mask."
+   }
+  },
+  {
+   "id": "tool_wall_lod1",
+   "path": "res://assets/models/camp/tool_wall_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/tool_wall.py",
+    "note": "LOD1 for tool_wall."
+   }
+  },
+  {
+   "id": "tool_wall_lod2",
+   "path": "res://assets/models/camp/tool_wall_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/tool_wall.py",
+    "note": "LOD2 for tool_wall."
+   }
+  },
+  {
    "id": "tractor_seat",
    "path": "res://assets/models/camp/tractor_seat.glb",
    "class": "prop",
@@ -6843,6 +7701,72 @@
    "provenance": {
     "recipe": "tools/blender/camp/tractor_seat.py",
     "note": "Built from plain geometry by the script: an iron tractor seat with slots side by side, a high back and hollows for the legs."
+   }
+  },
+  {
+   "id": "wagon",
+   "path": "res://assets/models/camp/wagon.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/wagon.py",
+    "note": "Dam railway machine wagon (9.5x4.8x3.6 m), missing +X axle propped on sleepers, plank walls, corrugated tin roof, chimney, hinged door node, window_glass node, empties window_light/door_light/chimney/bench, colonly."
+   }
+  },
+  {
+   "id": "wagon_lod1",
+   "path": "res://assets/models/camp/wagon_lod1.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/wagon.py",
+    "note": "LOD1 (~37% tris) for wagon."
+   }
+  },
+  {
+   "id": "wagon_lod2",
+   "path": "res://assets/models/camp/wagon_lod2.glb",
+   "class": "park_large",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/wagon.py",
+    "note": "LOD2 (~22% tris) for wagon."
+   }
+  },
+  {
+   "id": "work_lamp",
+   "path": "res://assets/models/camp/work_lamp.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "Flood lamp with wire cage, dented reflector, empty light, glass lens."
+   }
+  },
+  {
+   "id": "work_lamp_lod1",
+   "path": "res://assets/models/camp/work_lamp_lod1.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD1 for work_lamp."
+   }
+  },
+  {
+   "id": "work_lamp_lod2",
+   "path": "res://assets/models/camp/work_lamp_lod2.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD2 for work_lamp."
    }
   },
   {
@@ -63410,6 +64334,28 @@
    }
   },
   {
+   "id": "gate_gauge_glass",
+   "path": "res://assets/textures/camp/gate_gauge_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/gate_pylon.py",
+    "note": "Procedural 1K dusty gauge glass alpha texture with canyon dust settled along lower rim."
+   }
+  },
+  {
+   "id": "lantern_glass",
+   "path": "res://assets/textures/camp/lantern_glass.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/table_kit.py",
+    "note": "Procedural warm amber hurricane-lantern glass with soot darkened at top neck."
+   }
+  },
+  {
    "id": "dandelion_head",
    "path": "res://assets/textures/camp/story/dandelion_head.png",
    "class": "texture",
@@ -63809,17 +64755,6 @@
    }
   },
   {
-   "id": "lantern_glass",
-   "path": "res://assets/textures/camp/lantern_glass.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "table_ware.glb lantern glass chimney",
-   "provenance": {
-    "recipe": "tools/blender/camp/table_kit.py",
-    "note": "Procedural warm amber hurricane-lantern glass with soot darkened at top neck."
-   }
-  },
-  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -64084,8 +65019,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64095,8 +65030,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64106,8 +65041,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64150,8 +65085,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64161,8 +65096,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64172,8 +65107,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64381,8 +65316,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64392,8 +65327,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64403,8 +65338,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64447,8 +65382,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64458,8 +65393,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64469,8 +65404,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64502,8 +65437,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64513,8 +65448,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64545,7 +65480,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless procedural bake, wrap diff <= 0.0002)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64555,7 +65491,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64565,7 +65502,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64608,8 +65546,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64619,8 +65557,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64630,8 +65568,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless roughness map for mooring rope."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64641,8 +65579,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64652,8 +65590,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable normal map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64663,8 +65601,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable roughness map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64674,7 +65612,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless riveted teal enamel bake, wrap diff <= 0.0002)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64684,7 +65623,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64694,7 +65634,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -64814,7 +65755,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless wired glass bake, wrap diff <= 0.0004)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64824,7 +65766,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -64834,7 +65777,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -65075,9 +66019,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none",
-    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -65087,8 +66030,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -65098,8 +66041,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -65109,9 +66052,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -65121,8 +66063,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -65132,8 +66074,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -66481,8 +67423,8 @@
    "ships": true,
    "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
    "provenance": {
-    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -67977,6 +68919,12 @@
   "brindle_gear_c",
   "brindle_gear_m",
   "brindle_gear_n",
+  "bucket",
+  "bucket_lod1",
+  "bucket_lod2",
+  "bulb",
+  "bulb_lod1",
+  "bulb_lod2",
   "burrower_clips",
   "camp_anchor_crew",
   "camp_anchor_crew_remains",
@@ -68138,6 +69086,18 @@
   "cracked_plate_broken",
   "craft_metal_d.webp",
   "craft_metal_n.webp",
+  "crate_a",
+  "crate_a_broken",
+  "crate_a_broken_lod1",
+  "crate_a_broken_lod2",
+  "crate_a_lod1",
+  "crate_a_lod2",
+  "crate_b",
+  "crate_b_broken",
+  "crate_b_broken_lod1",
+  "crate_b_broken_lod2",
+  "crate_b_lod1",
+  "crate_b_lod2",
   "crate_icon_sheet",
   "crater_ending",
   "crater_ending_detail1",
@@ -69315,6 +70275,12 @@
   "drift_wash_v2",
   "drift_wash_v3",
   "drill_crew_clips",
+  "drum_a",
+  "drum_a_lod1",
+  "drum_a_lod2",
+  "drum_b",
+  "drum_b_lod1",
+  "drum_b_lod2",
   "drum_flap_leaf",
   "drum_flap_leaf_lod1",
   "drum_flap_leaf_lod2",
@@ -69390,6 +70356,9 @@
   "enemy_swatter",
   "enemy_swatter_tripo",
   "enemy_vault",
+  "engine_wreck",
+  "engine_wreck_lod1",
+  "engine_wreck_lod2",
   "escape_rail",
   "escape_rail__primer_coil",
   "escape_rail__primer_mesh",
@@ -69740,10 +70709,14 @@
   "gate_gauge",
   "gate_gauge_face",
   "gate_gauge_face_beside",
+  "gate_gauge_glass",
+  "gate_gauge_glass_beside",
   "gate_gauge_lod1",
   "gate_gauge_lod1_face_beside",
+  "gate_gauge_lod1_glass_beside",
   "gate_gauge_lod2",
   "gate_gauge_lod2_face_beside",
+  "gate_gauge_lod2_glass_beside",
   "gate_pylon",
   "gate_pylon_bent",
   "gate_pylon_bent_lod1",
@@ -69759,6 +70732,9 @@
   "gauge_dial_face",
   "gauge_dial_needle",
   "gauge_dial_stand",
+  "generator",
+  "generator_lod1",
+  "generator_lod2",
   "geyser_launcher_detail1",
   "geyser_launcher_detail2",
   "geyser_launcher_drum",
@@ -70008,6 +70984,9 @@
   "jar_d",
   "jar_d_lod1",
   "jar_d_lod2",
+  "jerrycan",
+  "jerrycan_lod1",
+  "jerrycan_lod2",
   "jolt_layer_clips",
   "keeper_flag",
   "kicker_wedge",
@@ -70017,6 +70996,9 @@
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
+  "lamp_pole",
+  "lamp_pole_lod1",
+  "lamp_pole_lod2",
   "lamp_shade",
   "lamp_shade_lod1",
   "lamp_shade_lod2",
@@ -70572,6 +71554,9 @@
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
   "pine_wood",
+  "pipe_length",
+  "pipe_length_lod1",
+  "pipe_length_lod2",
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
@@ -70681,6 +71666,9 @@
   "plate_kicker_8x3x20",
   "plate_kicker_8x3x20_detail1",
   "plate_kicker_8x3x20_detail2",
+  "plate_stack",
+  "plate_stack_lod1",
+  "plate_stack_lod2",
   "plated_brute_clips",
   "pocket_kit",
   "poi_camp_tally_post",
@@ -70743,6 +71731,9 @@
   "punch_card",
   "quarry_bellows",
   "radio_cache",
+  "rail_length",
+  "rail_length_lod1",
+  "rail_length_lod2",
   "rail_run",
   "ram_prow",
   "ram_prow__escape_rail",
@@ -70814,8 +71805,23 @@
   "scorched_concrete_detail.png",
   "scrap_coin",
   "scrap_crate",
+  "scrap_heap_a",
+  "scrap_heap_a_lod1",
+  "scrap_heap_a_lod2",
+  "scrap_heap_b",
+  "scrap_heap_b_lod1",
+  "scrap_heap_b_lod2",
+  "scrap_heap_c",
+  "scrap_heap_c_lod1",
+  "scrap_heap_c_lod2",
   "scrap_pickups",
   "scrapkeep_splash.png",
+  "seat_drum",
+  "seat_drum_lod1",
+  "seat_drum_lod2",
+  "seat_rail",
+  "seat_rail_lod1",
+  "seat_rail_lod2",
   "secret_storm_shelter",
   "secret_storm_shelter_door",
   "secret_under_edge_ledge",
@@ -70978,6 +71984,9 @@
   "skylight_lip_detail1",
   "skylight_lip_detail2",
   "slag_bowl_kit",
+  "sleeper_stack",
+  "sleeper_stack_lod1",
+  "sleeper_stack_lod2",
   "slot_bulkhead",
   "slot_bulkhead_broken",
   "slot_canyon_flow",
@@ -71071,9 +72080,18 @@
   "table_bench",
   "table_bench_lod1",
   "table_bench_lod2",
+  "table_top",
+  "table_top_lod1",
+  "table_top_lod2",
   "table_trestle",
   "table_trestle_lod1",
   "table_trestle_lod2",
+  "table_ware",
+  "table_ware_lantern_glass_beside",
+  "table_ware_lod1",
+  "table_ware_lod1_lantern_glass_beside",
+  "table_ware_lod2",
+  "table_ware_lod2_lantern_glass_beside",
   "tailings_lip",
   "tailings_lip_detail1",
   "tailings_lip_detail2",
@@ -71101,6 +72119,9 @@
   "title_view_lamp.webp",
   "title_view_near.png",
   "title_view_reach.png",
+  "tool_wall",
+  "tool_wall_lod1",
+  "tool_wall_lod2",
   "trace_board",
   "trace_button",
   "trace_crumbs",
@@ -71494,6 +72515,9 @@
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
+  "wagon",
+  "wagon_lod1",
+  "wagon_lod2",
   "waking_broom",
   "waking_chute",
   "waking_climb_bolt",
@@ -71542,6 +72566,9 @@
   "windward_mesa_detail1",
   "windward_mesa_detail2",
   "wire_rooms",
+  "work_lamp",
+  "work_lamp_lod1",
+  "work_lamp_lod2",
   "works_ah.webp",
   "works_conveyor",
   "works_derrick",
