@@ -14,14 +14,20 @@ const WIDE_PICTURE := "wide_picture"
 const PUNCH := "punch"
 const PUNCH_DEFAULT := 0.5
 const PUNCH_LEVELS := [0.0, 0.5, 1.0]
+const CAMERA_LOOK := "camera_look"
+const CAMERA_LOOK_MODES := ["standard", "clean", "dreamscape", "field_tape", "film_16mm"]
+const CAMERA_LOOK_LEVELS := [0.0, 0.25, 0.5, 0.75, 1.0]
+const CAMERA_LOOK_DEFAULT := 0.0
 const DEFAULTS := {
 	"comfort": {
 		PUNCH: PUNCH_DEFAULT,
+		CAMERA_LOOK: CAMERA_LOOK_DEFAULT,
 	},
 }
 const HELPERS := {
 	FRAME_SMOOTHING: "Smoother motion, about 11 ms added input lag",
 	WIDE_PICTURE: "Fills ultrawide screens; off keeps black bars",
+	CAMERA_LOOK: "Subtle lens finish or stylized camera filters",
 }
 const STICK_SENSITIVITY := "stick_sensitivity"
 const INVERT_Y := "invert_y"
@@ -158,6 +164,32 @@ static func punch_mode_of(level: float) -> String:
 
 func punch_mode() -> String:
 	return punch_mode_of(punch_level())
+
+
+func camera_look_level() -> float:
+	return clampf(float(comfort.get(CAMERA_LOOK, DEFAULTS["comfort"][CAMERA_LOOK])), 0.0, 1.0)
+
+
+static func camera_look_mode_of(level: float) -> String:
+	var clamped := clampf(level, 0.0, 1.0)
+	var best := 0
+	for i in CAMERA_LOOK_LEVELS.size():
+		if absf(float(CAMERA_LOOK_LEVELS[i]) - clamped) < absf(float(CAMERA_LOOK_LEVELS[best]) - clamped):
+			best = i
+	return String(CAMERA_LOOK_MODES[best])
+
+
+static func camera_look_level_of(mode_id: String) -> float:
+	var idx := CAMERA_LOOK_MODES.find(mode_id)
+	return float(CAMERA_LOOK_LEVELS[idx]) if idx >= 0 else CAMERA_LOOK_DEFAULT
+
+
+func camera_look() -> String:
+	return camera_look_mode_of(camera_look_level())
+
+
+func set_camera_look(mode_id: String) -> void:
+	set_comfort(CAMERA_LOOK, camera_look_level_of(mode_id))
 
 
 func binding(action: String) -> String:

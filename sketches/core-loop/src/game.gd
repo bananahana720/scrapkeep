@@ -340,6 +340,7 @@ var _building_module := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
+var _camera_look_cached := SettingsStore.CAMERA_LOOK_MODES[0]
 var _harpoon_script: Script
 var _grip_script: Script
 var _augments_script: Script
@@ -1014,6 +1015,7 @@ func _setup_gameplay_presentation() -> void:
 		screens.on_title_stage_ready()
 	if _quality_level_pending:
 		set_quality(_quality_level_cached)
+	set_camera_look(_camera_look_cached)
 	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
 	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
 	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
@@ -1088,6 +1090,7 @@ func _finish_gameplay_ready() -> void:
 	_gameplay_setup_step = -1
 	set_reduced_motion(_reduced_motion_cached)
 	set_reduce_flashes(FlashGuard.on)
+	set_camera_look(_camera_look_cached)
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
@@ -2855,6 +2858,7 @@ func apply_saved_display(args: Array = []) -> void:
 	set_reduce_flashes(saved.reduce_flashes())
 	set_frame_smoothing(saved.frame_smoothing())
 	set_wide_picture(saved.wide_picture())
+	set_camera_look(saved.camera_look())
 
 
 func set_quality(level: int) -> void:
@@ -2867,6 +2871,15 @@ func set_quality(level: int) -> void:
 	var preset := "low" if level == 1 else "high"
 	if String(gp.get("current")) != preset:
 		gp.call("apply", preset)
+	if presentation != null and presentation.get("lens_post") != null and presentation.lens_post.has_method("set_preset"):
+		presentation.lens_post.set_preset(preset)
+
+
+func set_camera_look(mode_id: String) -> void:
+	var resolved := SettingsStore.camera_look_mode_of(SettingsStore.camera_look_level_of(mode_id))
+	_camera_look_cached = resolved
+	if presentation != null and presentation.get("lens_post") != null and presentation.lens_post.has_method("set_mode"):
+		presentation.lens_post.set_mode(resolved)
 
 
 static func set_motion_statics(on: bool) -> void:

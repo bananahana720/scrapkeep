@@ -69,6 +69,9 @@ const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
+const LensPostFX := preload("res://src/presentation/lens_post_fx.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -98,6 +101,7 @@ var panel_fx
 var flourish
 var spillway_story
 var flourish_cues
+var lens_post: LensPostFX
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
@@ -115,6 +119,7 @@ var ui_hidden := false
 var auto_banner := true
 var _dismiss_wired := {}
 var _impulse_wired := {}
+var _lens_wired := {}
 var _windup_states := {}
 var _phase_windups := {}
 # Every wind-up that is shown: its sign, what attack_warning() returned for its sound, and whether that ends with the blow.
@@ -140,6 +145,8 @@ func light_hole(ride: Node, on: bool) -> void:
 	if on:
 		GraphicsPreset.enter_world(ride, environment, WorldLook.HOLE, "hole")
 		load(CRATER_SCENERY).take_surface(ride)
+		if is_instance_valid(lens_post):
+			lens_post.apply_world_look(WorldLook.HOLE)
 	else:
 		GraphicsPreset.clear_lighting(environment, "hole")
 
@@ -148,6 +155,10 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx = ctx_ref
 	name = "Presentation"
 	process_priority = 90
+	lens_post = LensPostFX.new()
+	add_child(lens_post)
+	lens_post.set_preset(GraphicsPreset.current)
+	lens_post.apply_world_look(WorldLook.ROWS[1])
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
@@ -185,8 +196,12 @@ func setup(ctx_ref, staged := false) -> void:
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
 			CampSurfaces.prewarm(w)
+			_sync_lens_stage_look(stage, w)
 			# Whatever park this is, it stands now, with the plates or without them.
 			drop_raised.call_deferred())
+	if ctx.events != null and ctx.events.has_signal("boss_arena_entered") and not ctx.events.is_connected("boss_arena_entered", _on_lens_arena_entered):
+		ctx.events.connect("boss_arena_entered", _on_lens_arena_entered)
+	if ctx.events != null and ctx.events.has_signal("stage_entered"):
 		var heat_view := HeatView.new()
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
@@ -395,6 +410,11 @@ func _process(_delta: float) -> void:
 	if bank != _cliff_bank:
 		_cliff_bank = bank
 		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
+	if is_instance_valid(lens_post):
+		var speed_frac := 0.0
+		if ctx != null and ctx.flow != null and (ctx.flow.in_play() or ctx.flow.roams()) and ctx.player != null and ctx.player.state != null and ctx.tuning != null:
+			speed_frac = SpeedTier.fraction(ctx.player.state.velocity.length(), ctx.tuning.f("cruise"))
+		lens_post.set_speed_fraction(speed_frac)
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -624,6 +644,22 @@ func wire_optional() -> void:
 			var argc := SignalWire.arg_count(events, signal_name)
 			var impulse: Callable = hero_assets.pilot_impulse.bind(signal_name)
 			events.connect(signal_name, impulse.unbind(argc) if argc > 0 else impulse)
+	_wire_lens_events(events)
+
+
+func _wire_lens_events(events) -> void:
+	var hooks := {
+		"player_blow": _on_lens_player_blow,
+		"slammed": _on_lens_slammed,
+		"enemy_struck": _on_lens_enemy_struck,
+		"boss_weak_point_hit": _on_lens_weak_point,
+		"boss_defeated": _on_lens_boss_defeated,
+		"sticky_detonated": _on_lens_detonated,
+	}
+	for signal_name in hooks:
+		if events.has_signal(signal_name) and not _lens_wired.has(signal_name):
+			_lens_wired[signal_name] = true
+			events.connect(signal_name, hooks[signal_name])
 
 
 func _on_enemy_windups(enemy: Node3D, _kind: String) -> void:
@@ -640,6 +676,12 @@ func _on_flow_changed(state: String) -> void:
 		banner.drop_deeds()
 	if not state in BANNER_SCREENS:
 		banner.show_next()
+	if is_instance_valid(lens_post):
+		if state == "title":
+			lens_post.apply_world_look(WorldLook.CAMP_TITLE)
+			lens_post.set_speed_fraction(0.0)
+		elif ctx.flow != null and ctx.flow.calm():
+			lens_post.set_speed_fraction(0.0)
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:
@@ -816,3 +858,64 @@ func _sync_dressing() -> void:
 		set_dressing = SetDressing.new()
 		add_child(set_dressing)
 		set_dressing.setup(ctx)
+	if is_instance_valid(lens_post):
+		lens_post.set_preset(GraphicsPreset.current)
+
+
+func _sync_lens_stage_look(stage: int, world_id: int) -> void:
+	if not is_instance_valid(lens_post):
+		return
+	var map_name := String(ctx.stages.of(stage).get("map", "")) if ctx != null and ctx.stages != null else ""
+	var loaded = ctx.terrain.map_for(stage) if ctx != null and ctx.terrain != null and ctx.terrain.has_method("map_for") else null
+	var park: Dictionary = loaded.park if loaded != null and "park" in loaded else {}
+	var look_id: String = ctx.flow.stage_look_id() if ctx != null and ctx.get("flow") != null and ctx.flow.has_method("stage_look_id") else ""
+	var look := WorldLook.stage_look(stage, world_id, map_name, park, look_id)
+	lens_post.apply_world_look(look)
+
+
+func _on_lens_arena_entered() -> void:
+	if not is_instance_valid(lens_post):
+		return
+	var boss_id := "brindle"
+	if ctx != null and ctx.run != null and ctx.stages != null and ctx.stages.has_method("world_of"):
+		var world_id := int(ctx.stages.world_of(int(ctx.run.stage)))
+		var wrow: Dictionary = Worlds.row(world_id)
+		if wrow.has("boss"):
+			boss_id = String(wrow["boss"])
+	var look := WorldLook.arena_look(boss_id)
+	if not look.is_empty():
+		lens_post.apply_world_look(look)
+
+
+func _on_lens_player_blow(blow: Dictionary) -> void:
+	if not is_instance_valid(lens_post):
+		return
+	if bool(blow.get("marked", false)):
+		lens_post.pulse_impact(0.45)
+	elif float(blow.get("amount", 0.0)) >= 15.0:
+		lens_post.pulse_impact(0.25)
+
+
+func _on_lens_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
+	if is_instance_valid(lens_post) and strength >= 0.45:
+		lens_post.pulse_impact(clampf(strength * 0.40, 0.15, 0.50))
+
+
+func _on_lens_enemy_struck(_enemy: Node3D, kind: String, force: float) -> void:
+	if is_instance_valid(lens_post) and kind in ["ram", "stomp", "slam"] and force >= 18.0:
+		lens_post.pulse_impact(clampf((force - 14.0) / 36.0, 0.15, 0.45))
+
+
+func _on_lens_weak_point(_point_id: String) -> void:
+	if is_instance_valid(lens_post):
+		lens_post.pulse_impact(0.50)
+
+
+func _on_lens_boss_defeated() -> void:
+	if is_instance_valid(lens_post):
+		lens_post.pulse_impact(0.60)
+
+
+func _on_lens_detonated(_at: Vector3, crit: bool) -> void:
+	if is_instance_valid(lens_post) and crit:
+		lens_post.pulse_impact(0.35)
