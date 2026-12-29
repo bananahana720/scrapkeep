@@ -24,7 +24,7 @@ func _initialize() -> void:
 		jobs.append({"script": "res://tools/bot_run.gd", "home": folder, "args": [
 			"--out=" + folder, "--policy=brawler", "--seeds=3", "--table=slice",
 			"--trace-ticks=1", "--ticks=%d" % TICKS, "--allocation-noise=%d" % i]})
-	var results := ChildRuns.run_shared(jobs, BUDGET_S)
+	var results := ChildRuns.run(jobs, BUDGET_S, 2)
 	for i in 2:
 		var folder := base.path_join(str(i))
 		var result: Dictionary = results[i]
@@ -34,7 +34,7 @@ func _initialize() -> void:
 				errors.append(line)
 		t.check("child %d" % i, result["code"] == 0 and not result["timed_out"] and errors.is_empty(),
 			"exit %s, timeout %s, %.1f s of a %.1f s wall, errors %s" % [result["code"], result["timed_out"],
-				result["seconds"], result["wall"], errors])
+				result["seconds"], BUDGET_S, errors])
 		var path := folder.path_join("trace-3.ndjson")
 		var trace := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 		traces.append(trace)

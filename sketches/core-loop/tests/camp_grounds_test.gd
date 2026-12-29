@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # Rule: Camp is one place you can roll all over. Where a ball can roll the solid ground lies within 0.3 m of the drawn ground,
@@ -13,7 +14,7 @@ const APART_M := 0.3
 const ROLLED_M := 100.0
 const STEEPEST_DEG := 45.0
 
-var _t := T.new("camp_grounds_test")
+var _t: T
 
 
 class Store:
@@ -27,6 +28,9 @@ class Store:
 
 
 func _initialize() -> void:
+	_t = T.new("camp_grounds_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

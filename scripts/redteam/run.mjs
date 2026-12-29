@@ -6,6 +6,12 @@ import { REPO_ROOT } from "../lib/cli.mjs";
 import { gitExec } from "../lib/git.mjs";
 import { configuredGodotBin, godotStateEnv, withGodotBin } from "../lib/godot-runtime.mjs";
 import {
+  checkImportStamp,
+  godotIdentity,
+  hasValidUidCache,
+  writeImportStamp,
+} from "../import-stamp.mjs";
+import {
   HITCH_MS,
   PILOTS,
   botArgs,
@@ -333,15 +339,24 @@ async function hitchTriage(results) {
 log(
   `red team wave ${opts.wave} on ${commit.slice(0, 10)}: ${jobs.length} bot runs, ${opts.slots} slots, out ${path.relative(root, outDir)}`,
 );
-const imp = await runProcess(
-  ["--headless", "--path", "sketches/core-loop", "--editor", "--import"],
-  {
+const SKETCH = "sketches/core-loop";
+const IMPORT_ERROR_LINE = /^(?:SCRIPT ERROR|ERROR)\b/m;
+const godotId = godotIdentity(godot);
+const stampOk =
+  process.env.SMOKE_FORCE_IMPORT !== "1" && checkImportStamp(root, SKETCH, { godot: godotId }).ok;
+if (stampOk) {
+  log("editor import: cached (import stamp matches HEAD)");
+} else {
+  const imp = await runProcess(["--headless", "--path", SKETCH, "--editor", "--import"], {
     stateDir: path.join(outDir, "state-import"),
     logFile: path.join(outDir, "import.txt"),
     timeout: 15 * 60_000,
-  },
-);
-if (imp.exit !== 0) die("editor import failed; see " + path.join(outDir, "import.txt"));
+  });
+  if (imp.exit !== 0) die("editor import failed; see " + path.join(outDir, "import.txt"));
+  if (hasValidUidCache(root, SKETCH) && !IMPORT_ERROR_LINE.test(imp.text)) {
+    writeImportStamp(root, SKETCH, { godot: godotId });
+  }
+}
 if (opts.export) {
   log("start cloud export (export, headless boots)");
   const ex = spawnSync(process.execPath, [path.join(root, "scripts/cloud/export-headless.mjs")], {

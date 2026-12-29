@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # PLANT --plant-late-bank -> [60 Hz bank 1 the approach opens progressively before contact]
@@ -26,7 +27,7 @@ const BALL_BOTTOM_MARGIN := 0.06
 const LIFT_ON := 0.3
 const BALL_FRAMED_PITCHES := [-0.6, -0.3, 0.0, 0.3, 0.5]
 
-var _t = T.new("camera_tight_test")
+var _t: T
 
 
 class Tuning:
@@ -46,6 +47,9 @@ class Target:
 
 
 func _initialize() -> void:
+	_t = T.new("camera_tight_test")
+	if _t.refused:
+		return
 	_run()
 
 

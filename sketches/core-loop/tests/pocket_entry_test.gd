@@ -45,44 +45,43 @@ func _run() -> void:
 	var total_telegraphs := 0
 	var total_evasions := 0
 	var rates := []
-	for offset in range(0, entries.size(), 4):
-		var batch: Array = entries.slice(offset, offset + 4)
-		var jobs := []
-		for entry in batch:
-			_safe_path(entry)
-			var flags := ["--entry-child", entry.id]
-			if "--pilot" in args:
-				flags.append("--pilot")
-			jobs.append({"script": "res://tests/pocket_entry_test.gd", "args": flags})
-		var results: Array = ChildRuns.run(jobs, 600.0)
-		for i in results.size():
-			var result: Dictionary = results[i]
-			var summary: Dictionary = ChildRuns.summary(result)
-			var rate := {}
-			for line in String(result.log).split("\n"):
-				if line.begins_with("pocket_entry_rate: "):
-					rate = JSON.parse_string(line.trim_prefix("pocket_entry_rate: "))
-				elif line.contains("SCRIPT ERROR") or line.begins_with("ERROR"):
-					print(line)
-			t.check(batch[i].id + " runtime child", result.code == 0 and not result.timed_out and summary.errors.is_empty() and not rate.is_empty(), "exit=%s timeout=%s errors=%s" % [result.code, result.timed_out, summary.errors])
-			if rate.is_empty():
-				print(String(result.log).right(3000))
-				continue
-			print("pocket_entry_rate: " + JSON.stringify(rate))
-			rates.append(rate)
-			var want := 1 if "--pilot" in args else TRIALS
-			t.eq(batch[i].id + " idle and dodger entry count", [int(rate.idle_entries), int(rate.dodger_entries)], [want, want])
-			t.check(batch[i].id + " idle safe in first two seconds", float(rate.idle_safe) / rate.idle_entries >= 0.95)
-			if batch[i].kind == "arena":
-				t.eq(batch[i].id + " every idle starts inside two seconds", int(rate.idle_engaged), want)
-				t.eq(batch[i].id + " every dodger starts the encounter", int(rate.engaged), want)
-			if int(batch[i].difficulty) == 1:
-				t.check(batch[i].id + " difficulty-one dodger clears at least 80 percent", float(rate.dodger_clears) / rate.dodger_entries >= 0.8)
-			elif int(batch[i].difficulty) == 10:
-				t.check(batch[i].id + " difficulty-ten dodger clears under 80 percent", float(rate.dodger_clears) / rate.dodger_entries < 0.8)
-			total_telegraphs += int(rate.telegraphs)
-			total_evasions += int(rate.evasions)
-			covered += 1
+	var jobs := []
+	for entry in entries:
+		_safe_path(entry)
+		var flags := ["--entry-child", entry.id]
+		if "--pilot" in args:
+			flags.append("--pilot")
+		jobs.append({"script": "res://tests/pocket_entry_test.gd", "args": flags})
+	var results: Array = ChildRuns.run(jobs, 600.0, 4)
+	for i in results.size():
+		var entry: Dictionary = entries[i]
+		var result: Dictionary = results[i]
+		var summary: Dictionary = ChildRuns.summary(result)
+		var rate := {}
+		for line in String(result.log).split("\n"):
+			if line.begins_with("pocket_entry_rate: "):
+				rate = JSON.parse_string(line.trim_prefix("pocket_entry_rate: "))
+			elif line.contains("SCRIPT ERROR") or line.begins_with("ERROR"):
+				print(line)
+		t.check(entry.id + " runtime child", result.code == 0 and not result.timed_out and summary.errors.is_empty() and not rate.is_empty(), "exit=%s timeout=%s errors=%s" % [result.code, result.timed_out, summary.errors])
+		if rate.is_empty():
+			print(String(result.log).right(3000))
+			continue
+		print("pocket_entry_rate: " + JSON.stringify(rate))
+		rates.append(rate)
+		var want := 1 if "--pilot" in args else TRIALS
+		t.eq(entry.id + " idle and dodger entry count", [int(rate.idle_entries), int(rate.dodger_entries)], [want, want])
+		t.check(entry.id + " idle safe in first two seconds", float(rate.idle_safe) / rate.idle_entries >= 0.95)
+		if entry.kind == "arena":
+			t.eq(entry.id + " every idle starts inside two seconds", int(rate.idle_engaged), want)
+			t.eq(entry.id + " every dodger starts the encounter", int(rate.engaged), want)
+		if int(entry.difficulty) == 1:
+			t.check(entry.id + " difficulty-one dodger clears at least 80 percent", float(rate.dodger_clears) / rate.dodger_entries >= 0.8)
+		elif int(entry.difficulty) == 10:
+			t.check(entry.id + " difficulty-ten dodger clears under 80 percent", float(rate.dodger_clears) / rate.dodger_entries < 0.8)
+		total_telegraphs += int(rate.telegraphs)
+		total_evasions += int(rate.evasions)
+		covered += 1
 	t.eq("every selected live interior measured", covered, entries.size())
 	if "--only" not in args:
 		# Seventeen since the incline vault joined the library (W1-76, a4e664b31).
