@@ -28,7 +28,7 @@ const EXPECTED := [
 	# Machines, and what falls in the world
 	"lift_cage_arrive", "zipline_whine", "zipline_snap", "cave_in_rumble", "cave_in_debris", "prop_crew_presence",
 	"prop_crew_strain", "prop_crew_collapse", "ring_out_fall", "pigs_loose", "isle_down", "offshift_sit", "pool_low_swell",
-	"arena_lock_slam", "warden_gate_release", "lob_draw", "leave_spot", "thermal_updraft_swell", "net_throw_snap",
+	"arena_lock_slam", "warden_gate_release", "gate_bar_clear", "winch_down", "lob_draw", "leave_spot", "thermal_updraft_swell", "net_throw_snap",
 	# Blows, given and taken
 	"hook_slack", "hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "armor_holds", "armor_gives",
 	"bomb_blast_1", "bomb_blast_2", "bomb_blast_3",
