@@ -6,8 +6,8 @@ extends SceneTree
 # that is thrown the same way without water, so slopes and rolling loss do not count.
 # --rate=60|90|120 and --park=dam|flume ride a part of it. --trace prints every throw. The game's own ball waits as long as
 # a player's: at 90 Hz, or at the one rate asked for.
-# PLANT --plant-old-pull -> [is never pushed against its way]
-# PLANT --plant-no-throw -> [is left alone while it rolls away]
+# PLANT --rate=90 --park=dam --plant-old-pull -> [dam 90 Hz before the arches, thrown away on its way at 14 m/s is never pushed against its way]
+# PLANT --rate=90 --park=dam --plant-no-throw -> [dam 90 Hz before the arches, thrown away on its way at 14 m/s is left alone while it rolls away]
 
 const Game := preload("res://src/game.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")

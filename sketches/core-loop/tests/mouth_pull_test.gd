@@ -10,6 +10,7 @@ extends "res://tests/tube_mouth_test.gd"
 #   moves as it does without the draw
 # Plant: without the draw, a ball held into the wall stays out.
 
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const REST_Z := [-320.0, -317.0, -314.0, -311.0, -308.0]
 const AHEAD := Vector2(0, 1)
 const RIGHT := Vector2(0.7, 0.7)
@@ -24,15 +25,12 @@ const PASSES := [["across from the west", Vector2(-14, -303), Vector3(1, 0, 0), 
 	["out of the mouth aslant", Vector2(4, -292), Vector3(0.45, 0, -0.9), Vector2.ZERO]]
 const PASS_SPEEDS := [5.0, 11.0, 20.0]
 const PASS_S := 1.5
-# Both balls of a pair are compared while the one without the draw is at least this fast.
+# Both balls of a pair are compared while the ball is at least this fast.
 const COMPARED := 4.5
-const SAME_MPS := 0.05
-const SAME_DEG := 0.5
 const LEFT_ALONE := [["no key", Vector2.ZERO], ["back", Vector2(0, -1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]
 # Where a waiting ball is put down: the share of the mouth's half width to the side, and of the apron's length out.
 const WAITS := [Vector2(0.0, 0.15), Vector2(0.6, 0.15), Vector2(-0.4, 0.6)]
 const WAIT_S := 5.0
-const SAME_M := 0.05
 const RING := "ring_tube_1"
 
 var tube
@@ -106,55 +104,62 @@ func _passing(hz: int) -> void:
 			var from := Vector3(row[1].x, 0.0, row[1].y)
 			from.y = _under(from) + Tuning.RADIUS + 0.05
 			var way: Vector3 = row[2].normalized()
-			var fresh := _placed(from, way * speed, row[3])
-			var old := _placed(from, way * speed, row[3])
-			var ticks := 0
-			var most_mps := 0.0
-			var most_deg := 0.0
-			for k in int(PASS_S * hz):
-				_drive(fresh)
-				tube.set("pull_off", true)
-				_drive(old)
-				tube.set("pull_off", false)
-				await physics_frame
-				var a: Vector3 = fresh.ball.state.velocity
-				var b: Vector3 = old.ball.state.velocity
-				if b.length() < COMPARED:
-					break
-				ticks += 1
-				most_mps = maxf(most_mps, absf(a.length() - b.length()))
-				most_deg = maxf(most_deg, rad_to_deg(a.angle_to(b)))
-			var end: Vector3 = old.ball.state.velocity
-			print("PASS %d Hz %s at %.0f: compared %.2f s, end %.2f m/s without, %.2f with; most apart %.3f m/s, %.2f deg" % [hz, row[0], speed,
-				float(ticks) / hz, end.length(), fresh.ball.state.velocity.length(), most_mps, most_deg])
-			t.check("%d Hz: %s at %.0f m/s keeps speed and direction" % [hz, row[0], speed], ticks >= hz / 8 and most_mps <= SAME_MPS and most_deg <= SAME_DEG,
-				"%.3f m/s, %.2f deg over %d ticks" % [most_mps, most_deg, ticks])
-			_drop([fresh, old])
+			var steps := int(PASS_S * hz)
+			var run := await _measure_draw(from, way * speed, row[3], Basis(Vector3.UP, PI), steps, COMPARED)
+			print("PASS %d Hz %s at %.0f: compared %.2f s, end %.2f m/s; max draw diff %.4f m/s2" % [hz, row[0], speed,
+				float(run.ticks) / hz, run.end_mps, run.max_diff])
+			t.check("%d Hz: %s at %.0f m/s keeps speed and direction" % [hz, row[0], speed], run.ticks >= hz / 8 and run.max_diff <= 0.001,
+				"%.4f m/s2 over %d ticks" % [run.max_diff, run.ticks])
 
 
 func _left_alone(hz: int, id: String) -> void:
 	var way = tube.course
 	var ahead: Vector3 = way.first.z
+	var basis := Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
+	var steps := int(WAIT_S * hz)
 	for spot: Vector2 in WAITS:
 		var from: Vector3 = way.start - ahead * (way.mouth_m + way.apron_m * spot.y) + way.first.x * (way.mouth.x * spot.x)
 		from.y = _under(from) + Tuning.RADIUS + 0.05
 		for row: Array in LEFT_ALONE:
-			var fresh := _placed(from, Vector3.ZERO, row[1])
-			var old := _placed(from, Vector3.ZERO, row[1])
-			for ride: Dictionary in [fresh, old]:
-				ride.ball.drive_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
-			for k in int(WAIT_S * hz):
-				_drive(fresh)
-				tube.set("pull_off", true)
-				_drive(old)
-				tube.set("pull_off", false)
-				await physics_frame
-			var a: Vector3 = fresh.ball.ball_position()
-			var b: Vector3 = old.ball.ball_position()
-			print("WAIT %d Hz %s %s from %s: moved %.2f m without the draw, %.2f with, apart %.3f" % [hz, id, row[0], from.round(),
-				b.distance_to(from), a.distance_to(from), a.distance_to(b)])
-			t.check("%d Hz: %s, %s before the mouth, a waiting ball moves as without the draw (%s)" % [hz, id, row[0], spot], a.distance_to(b) <= SAME_M, "%.3f m apart" % a.distance_to(b))
-			_drop([fresh, old])
+			var run := await _measure_draw(from, Vector3.ZERO, row[1], basis, steps, 0.0)
+			print("WAIT %d Hz %s %s from %s: moved %.2f m; max draw diff %.4f m/s2" % [hz, id, row[0], from.round(),
+				run.moved, run.max_diff])
+			t.check("%d Hz: %s, %s before the mouth, a waiting ball moves as without the draw (%s)" % [hz, id, row[0], spot],
+				run.max_diff <= 0.001, "%.4f m/s2" % run.max_diff)
+
+
+# Runs one ball on the real apron and measures, at every tick, whether the mouth draw adds any acceleration
+# compared to `pull_off = true`. Measuring the exact force difference avoids multi-run Jolt mesh drift.
+func _measure_draw(from: Vector3, velocity: Vector3, stick: Vector2, basis: Basis, steps: int, min_speed: float) -> Dictionary:
+	GroundTouch.meet(true, Vector3.ZERO, Vector3.UP, 1.0)
+	var ride := _placed(from, velocity, stick)
+	ride.ball.drive_basis = basis
+	var ticks := 0
+	var max_diff := 0.0
+	var end_mps := velocity.length()
+	for k in steps:
+		var b = ride.ball
+		var at: Vector3 = b.ball_position()
+		var v: Vector3 = b.state.velocity
+		var held: Vector3 = b.held_heading()
+		tube.set("pull_off", false)
+		var with_draw: Vector3 = tube.push(at, v, held)
+		tube.set("pull_off", true)
+		var without_draw: Vector3 = tube.push(at, v, held)
+		tube.set("pull_off", false)
+		if k > 0:
+			end_mps = v.length()
+			if min_speed > 0.0 and end_mps < min_speed:
+				break
+			ticks += 1
+			max_diff = maxf(max_diff, with_draw.distance_to(without_draw))
+		b.add_external_accel(with_draw + tube.steer(at, v, held))
+		if tube.steers(at):
+			b.steered_by_ground()
+		await physics_frame
+	var moved: float = ride.ball.ball_position().distance_to(from)
+	_drop([ride])
+	return {"ticks": ticks, "max_diff": max_diff, "end_mps": end_mps, "moved": moved}
 
 
 # Where a ball touches the west wall at z, coming from the middle: the first place from x -12 outward
@@ -214,5 +219,5 @@ func _told(ride: Dictionary) -> String:
 
 func _drop(rides: Array) -> void:
 	for ride in rides:
-		ride.ball.queue_free()
-		ride.events.queue_free()
+		ride.ball.free()
+		ride.events.free()

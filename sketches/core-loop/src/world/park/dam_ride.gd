@@ -235,7 +235,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
 			if profile == "channel":
-				player.add_external_accel(fetch(to, v, _thrown))
+				player.add_external_accel(_ground_fetch(to, player, _thrown))
 				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
@@ -413,8 +413,25 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	return false
 
 
-func _push_toward(player, to: Vector3, v: Vector3) -> void:
-	player.add_external_accel(fetch(to, v, _thrown))
+func _push_toward(player, to: Vector3, _v: Vector3) -> void:
+	player.add_external_accel(_ground_fetch(to, player, _thrown))
+
+
+# Applies `fetch` tangent to the surface so water never lifts a ball off a bank while keeping its horizontal push intact.
+static func _ground_fetch(to: Vector3, player, thrown: bool) -> Vector3:
+	var st = player.state
+	var grounded: bool = st.get("grounded", true) if st is Dictionary else st.grounded
+	if not grounded:
+		return Vector3.ZERO
+	var v: Vector3 = st.velocity
+	var push := fetch(to, v, thrown)
+	if push == Vector3.ZERO:
+		return Vector3.ZERO
+	var n: Vector3 = st.get("contact_normal", Vector3.UP) if st is Dictionary else st.contact_normal
+	if n.y < 0.25:
+		return Vector3.ZERO
+	var py := -(push.x * n.x + push.z * n.z) / n.y
+	return Vector3(push.x, py, push.z).limit_length(FETCH_ACCEL)
 
 
 # Whether the ball was thrown in the step that turned `was` into `v`, and did not just hit something.
