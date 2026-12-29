@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=360
+# smoke: solo timeout=300s fixed-fps=15
 extends SceneTree
 
 # Two machines never stand in one place, where a player sees one and is struck by two: not beyond the door
@@ -21,7 +21,7 @@ const DOOR_AT_M := 70.0
 const STRIKE_AT_M := 5.0
 const STRIKE_S := 6
 
-var _t := T.new("one_place_each_test")
+var _t: T
 var _yard := HandsOff.new()
 
 
@@ -43,6 +43,9 @@ class Ground:
 
 
 func _initialize() -> void:
+	_t = T.new("one_place_each_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

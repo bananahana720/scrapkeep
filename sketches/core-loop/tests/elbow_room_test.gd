@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # A ball held still for twenty seconds beside an awake Warden, nine small machines
@@ -26,7 +26,7 @@ const OLD_RING_M := 7.5
 const STRAY_M := 18.0
 const WALKING := 0.5
 
-var _t := T.new("elbow_room_test")
+var _t: T
 var _yard := HandsOff.new()
 
 
@@ -43,6 +43,9 @@ class Ball:
 
 
 func _initialize() -> void:
+	_t = T.new("elbow_room_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

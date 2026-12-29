@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # In the real game: eight chasers, run by their own code, round a ball beside an awake Warden, with
@@ -21,7 +21,7 @@ const APART_M := {0.0: 3.0, 6.0: 2.0, 12.0: 2.0}
 # Clock, ball speed, flooded.
 const RUNS := [[60, 0.0, false], [60, 6.0, false], [60, 12.0, false], [90, 6.0, false], [120, 0.0, true]]
 
-var _t := T.new("fight_places_test")
+var _t: T
 var _yard := HandsOff.new()
 
 
@@ -34,6 +34,9 @@ class Flood:
 
 
 func _initialize() -> void:
+	_t = T.new("fight_places_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

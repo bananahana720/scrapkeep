@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # A stopped ball, through a real Game on the Dam (stage 1), pinned on a wall mount
@@ -38,7 +38,7 @@ const UNDER_BALL_M := 2.0
 const SPACING_SLACK_S := 0.07
 const CHASER_SHOVE := 6.32
 
-var _test := T.new("stop_threat_test")
+var _test: T
 var _game
 var _source := Intent.Scripted.new()
 var _hits: Array = []
@@ -48,6 +48,9 @@ var _death_tick := -1
 
 
 func _initialize() -> void:
+	_test = T.new("stop_threat_test")
+	if _test.refused:
+		return
 	_run.call_deferred()
 
 
