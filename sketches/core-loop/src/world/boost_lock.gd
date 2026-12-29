@@ -144,6 +144,18 @@ func swinging() -> bool:
 	return not _swing.still()
 
 
+# Whether the lock has live swing, rattle, glow, or boost-window state that must keep stepping.
+func busy() -> bool:
+	if not _swing.still() or _rest > 0.0 or _lit > 0.0:
+		return true
+	return not open and (_left > -GRACE_S or _asked > 0.0)
+
+
+# Advances boost age after the owning site rested for `seconds`, so stale boosts expire on wake.
+func fast_forward(seconds: float) -> void:
+	_boosted_ago += seconds
+
+
 # A ball came without a boost: the cage swings the way the ball rolls. False while it still rests from the last time.
 func refuse(push: Vector3) -> bool:
 	if open or _rest > 0.0:

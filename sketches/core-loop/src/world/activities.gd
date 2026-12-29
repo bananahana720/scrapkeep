@@ -424,6 +424,7 @@ class Site extends Node3D:
 	var given_id := ""
 	# How far off the ball must stay for it to rest. Zero while it is awake.
 	var rest_m := 0.0
+	var rest_s := 0.0
 
 	func _exit_tree() -> void:
 		for enemy in pack + minibosses:
@@ -868,6 +869,7 @@ func _lay_pickup(s: Site, at: Vector3) -> void:
 	s.add_child(s.pickup)
 	s.pickup.global_position = at
 	s.rest_m = 0.0
+	s.rest_s = 0.0
 
 
 func is_built() -> bool:
@@ -2130,10 +2132,14 @@ func _physics_process(delta: float) -> void:
 		if s.rest_m > 0.0:
 			if _planar(ball, s.global_position) > s.rest_m and _is_idle(s):
 				s.pickup_ball = ball
+				s.rest_s += delta
 				if (turn + s.get_index()) % REST_TURN_STEPS == 0:
 					s.view.turn_sign(ball, REST_TURN_STEPS)
 				continue
 			s.rest_m = 0.0
+			if s.lock != null and s.rest_s > 0.0:
+				s.lock.fast_forward(s.rest_s)
+			s.rest_s = 0.0
 		elif may_rest and _is_idle(s):
 			_go_to_rest(s, ball)
 		if not s.interior.is_empty() and not s.interior_collision_ready:
@@ -2191,7 +2197,8 @@ func _is_idle(s: Site) -> bool:
 	return (s.done or not s.started) and s.warning_left < 0.0 and s.relay_cooldown <= 0.0 and s.relay_stay <= 0.0 \
 			and s.brute == null and s.pack.is_empty() and s.gate_layers.is_empty() and s.pending_drop == Vector3.INF \
 			and s.course == null and s.round_rewards.is_empty() and (s.done or s.camp_piece_id == "") and not s.rule.has("siren_s") \
-			and not s.view.speaking and (s.done or not s.rule.has("bundle"))
+			and not s.view.speaking and (s.done or not s.rule.has("bundle")) \
+			and (s.lock == null or not s.lock.busy())
 
 
 # This step still runs whole, so what it leaves behind is what a far ball leaves behind.
@@ -2205,6 +2212,7 @@ func _go_to_rest(s: Site, ball: Vector3) -> void:
 		watched = maxf(watched, _planar(s.pickup.global_position, s.global_position) + PICKUP_REACH)
 	if off > watched + REST_M + REST_SLACK_M:
 		s.rest_m = watched + REST_M
+		s.rest_s = 0.0
 
 
 func _planar(a: Vector3, b: Vector3) -> float:
@@ -3541,6 +3549,7 @@ func _boost_locks() -> void:
 	for s in sites:
 		if is_instance_valid(s) and s.lock != null:
 			s.lock.boost()
+			s.rest_s = 0.0
 
 
 # A boost that counts opens the wall at any speed, also from a stand against it, but not on the way back from it.

@@ -44,8 +44,13 @@ func _run() -> void:
 	_game.run.set_max_hp(9999999.0)
 	_acts = _game.world.activities
 	var at_stage := 1
+	var checked_locks := false
 	for row: Array in RUNS:
 		if row[0] != at_stage:
+			if at_stage == 3 and not checked_locks:
+				checked_locks = true
+				Engine.physics_ticks_per_second = 90
+				await _lock_checks()
 			at_stage = row[0]
 			_game.flow.enter_stage(at_stage, Vector3.ZERO, false)
 		_game.world.director.paused = true
@@ -124,3 +129,68 @@ func _put(at: Vector3, velocity: Vector3) -> void:
 		if _seen.get(i, "") != now:
 			_seen[i] = now
 			_log.append("%d: %s %d: %s" % [_step, site.id, i, now])
+
+
+func _place(at: Vector3, velocity: Vector3) -> void:
+	at.y = _game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS
+	_game.player.reset_to(at, velocity)
+	await physics_frame
+
+
+func _lock_checks() -> void:
+	_game.ctx.given.begin()
+	_acts.may_rest = true
+	_acts.rebuild_stage_sites()
+	_acts.finish_build()
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	var lock_site = null
+	for site in _acts.sites:
+		if site.lock != null:
+			lock_site = site
+			break
+	_t.check("lock: stage 3 has boost-lock cache", lock_site != null, "")
+	if lock_site == null:
+		return
+	var hz := 90
+	var front: Vector3 = lock_site.global_basis.z
+	var far: Vector3 = lock_site.global_position + front * 200.0
+	await _place(far, Vector3.ZERO)
+	await _place(far, Vector3.ZERO)
+	_t.check("lock: rests when ball is far", lock_site.rest_m > 0.0, "rest_m=%.1f" % lock_site.rest_m)
+	# Across-the-map boost while resting must expire over 2 s and not arm BoostLock on fast re-entry.
+	_game.ctx.events.boosted.emit(Vector3.FORWARD)
+	await _place(far, Vector3.ZERO)
+	_t.check("lock: stays at rest on far boost", lock_site.rest_m > 0.0, "rest_m=%.1f" % lock_site.rest_m)
+	for i in hz * 2:
+		await _place(far, Vector3.ZERO)
+	var d: float = lock_site.rest_m + 6.0
+	while d >= 25.0:
+		await _place(lock_site.global_position + front * d, -front * 50.0)
+		d -= 50.0 / hz
+	_t.check("lock: ancient far boost does not arm on fast re-entry", not lock_site.lock.armed() and not lock_site.lock.counts(),
+		"armed=%s counts=%s" % [lock_site.lock.armed(), lock_site.lock.counts()])
+	# Conversely, a boost just outside rest_m before fast entry still arms on reaching asks() within 1.6 s.
+	await _place(far, Vector3.ZERO)
+	await _place(far, Vector3.ZERO)
+	_game.ctx.events.boosted.emit(-front)
+	d = lock_site.rest_m + 2.0
+	while d >= 25.0:
+		await _place(lock_site.global_position + front * d, -front * 50.0)
+		d -= 50.0 / hz
+	_t.check("lock: fresh boost outside rest_m still arms on fast entry", lock_site.lock.armed(), "armed=%s" % lock_site.lock.armed())
+	# Active swing/glow must finish instead of freezing when the ball leaves > rest_m.
+	lock_site.lock.refuse(-front * 20.0)
+	_t.check("lock: busy while armed and swinging", lock_site.lock.busy() and lock_site.lock.swinging(),
+		"busy=%s swinging=%s" % [lock_site.lock.busy(), lock_site.lock.swinging()])
+	for i in 10:
+		await _place(far, Vector3.ZERO)
+	_t.check("lock: does not rest while swing/glow active", lock_site.rest_m == 0.0 and lock_site.lock.busy(),
+		"rest_m=%.1f busy=%s" % [lock_site.rest_m, lock_site.lock.busy()])
+	for i in hz * 4:
+		await _place(far, Vector3.ZERO)
+		if not lock_site.lock.busy() and lock_site.rest_m > 0.0:
+			break
+	_t.check("lock: settles and rests once swing and glow finish",
+		not lock_site.lock.busy() and not lock_site.lock.swinging() and not lock_site.lock.armed() and lock_site.rest_m > 0.0,
+		"busy=%s swinging=%s armed=%s rest_m=%.1f" % [lock_site.lock.busy(), lock_site.lock.swinging(), lock_site.lock.armed(), lock_site.rest_m])
