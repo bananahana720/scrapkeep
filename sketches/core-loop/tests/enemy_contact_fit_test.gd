@@ -82,6 +82,8 @@ func _run() -> void:
 		elif kind == "kite_drone":
 			height = enemy.HOVER + Tuning.RADIUS
 		enemy.global_position = Vector3.UP * (FLOOR_Y + height)
+		if enemy.has_method("setup_for_tests"):
+			enemy.setup_for_tests()
 		enemy.collision_layer = SOLID
 		if kind == "splitter_pod" and T.plant_active("--plant-wide-pod"):
 			enemy.visual_root().scale.x = 3.0
@@ -147,6 +149,8 @@ func _ranked_contacts(kind: String) -> void:
 		var enemy = game.ctx.spawner.muster(rank, Vector3.UP * FLOOR_Y)
 		enemy.set_physics_process(false)
 		enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
+		if enemy.has_method("setup_for_tests"):
+			enemy.setup_for_tests()
 		enemy.collision_layer = SOLID
 		await _measure(kind + (" leader" if lead else " crew"), enemy)
 		enemy.free()
@@ -160,6 +164,8 @@ func _through_a_blow(kind: String) -> void:
 		var enemy = game.ctx.spawner.muster(rank, Vector3.UP * FLOOR_Y)
 		enemy.set_physics_process(false)
 		enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
+		if enemy.has_method("setup_for_tests"):
+			enemy.setup_for_tests()
 		enemy.collision_layer = SOLID
 		EnemyClips.seat(enemy)
 		enemy.machine.set_physics_process(false)

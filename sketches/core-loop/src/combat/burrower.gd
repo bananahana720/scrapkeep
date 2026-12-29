@@ -99,6 +99,17 @@ func set_lod_tier(next_tier: int) -> void:
 		set_collision_layer_value(3, false)
 
 
+# Exposes the surfaced rig for asset, shot, and contact-fit tests without stepping its attack clock.
+func setup_for_tests() -> void:
+	_set_hidden(false)
+	if _spoil != null:
+		_spoil.hide()
+
+
+func is_submerged() -> bool:
+	return hidden
+
+
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4

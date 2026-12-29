@@ -61,9 +61,15 @@ func _run() -> void:
 		elif PackMuster.governs(kind) and Roster.is_world_kind(kind):
 			for lead in [false, true]:
 				var rank := PackMuster.ranks([kind])[0] if lead else PackMuster.recruit(kind)
-				await _edges(kind + (" leader" if lead else " crew"), _game.ctx.spawner.muster(rank, Vector3.UP * HIGH))
+				var enemy = _game.ctx.spawner.muster(rank, Vector3.UP * HIGH)
+				if enemy.has_method("setup_for_tests"):
+					enemy.setup_for_tests()
+				await _edges(kind + (" leader" if lead else " crew"), enemy)
 		else:
-			await _edges(kind, _game.ctx.spawner.spawn_enemy(kind, Vector3.UP * HIGH))
+			var enemy = _game.ctx.spawner.spawn_enemy(kind, Vector3.UP * HIGH)
+			if enemy.has_method("setup_for_tests"):
+				enemy.setup_for_tests()
+			await _edges(kind, enemy)
 	await _grown_in_the_list()
 	await _weak_point_first()
 	for kind: String in TURNED:

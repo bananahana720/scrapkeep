@@ -710,6 +710,8 @@ static func _ricochet_curve(reflected: Vector3, origin: Vector3, candidates: Arr
 	for enemy in candidates:
 		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
+		if enemy.has_method("is_submerged") and enemy.is_submerged():
+			continue
 		var centre: Vector3 = enemy.global_position
 		var to: Vector3 = centre - origin
 		var d2 := to.length_squared()
@@ -761,6 +763,8 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 	var half_span := from.distance_to(to) * 0.5
 	for enemy in candidates:
 		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
+			continue
+		if enemy.has_method("is_submerged") and enemy.is_submerged():
 			continue
 		var body: Node3D = enemy
 		var machine := body as EnemyBase

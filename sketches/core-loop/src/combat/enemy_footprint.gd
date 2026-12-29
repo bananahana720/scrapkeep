@@ -68,8 +68,12 @@ const PARTS := {
 		[Vector3(-0.84, 1.05, -0.92), Vector2(0.4, 0.9), "spent"],
 		[Vector3(-0.6, 0.8, 0.6), Vector2(0.4, 0.6), "spent"],
 	],
-	# Its gearbox on the cross-beam and the round its fly bar goes, where the capsule has already narrowed.
+	# Its collar, its open frame posts, its gearbox on the cross-beam, and the round its fly bar goes, where the capsule
+	# has already narrowed.
 	"burrower": [
+		[Vector3(0, 0.22, 0), Vector2(1.18, 0.44)],
+		[Vector3(-0.90, 1.42, 0), Vector3(0.46, 2.04, 0.72)],
+		[Vector3(0.90, 1.42, 0), Vector3(0.46, 2.04, 0.72)],
 		[Vector3(0, 2.7, 0), Vector3(2.1, 0.9, 1.0)],
 		[Vector3(0, 3.35, 0), Vector2(1.1, 0.5)],
 	],
