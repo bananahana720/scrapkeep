@@ -232,8 +232,8 @@ func _run() -> void:
 	var acc := Accretion.new()
 	acc.setup()
 	holder.add_child(acc)
-	acc.show_build(4.0, ["load_dividend"], [])
-	var piece := acc.get_node("Part_load_dividend")
+	acc.show_build(4.0, ["basalt_ram"], [])
+	var piece := acc.get_node("Part_basalt_ram")
 	var hardware := piece.get_node("CraftedHardware") as MeshInstance3D
 	var paint := hardware.get_active_material(0) as BaseMaterial3D
 	t.check("rare procedural hardware keeps its mass tint and diamond foot", paint.vertex_color_use_as_albedo
