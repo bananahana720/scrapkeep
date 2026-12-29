@@ -630,13 +630,13 @@ func _strike(w, v: Vector3) -> void:
 
 
 # The rounds of the first two ropes are the same.
-func repeats(_w) -> bool:
+func repeats(_w: Node3D) -> bool:
 	return hits == 0
 
 
 # The blow of a heavy ball pulls at the mountain so hard that the next rope snaps as well. After a lighter one that rope
 # still has to be paid for with a ram, but nobody has to ride and cut it.
-func _snap_another(w, way: Vector3) -> bool:
+func _snap_another(w: Node3D, way: Vector3) -> bool:
 	var i := _next_rope(_next_string if _next_string >= 0 else 0)
 	if i < 0:
 		return false

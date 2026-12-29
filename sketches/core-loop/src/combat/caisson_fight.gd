@@ -495,7 +495,7 @@ func _sound(warden, at: Vector3, speed: float) -> void:
 
 
 # The ride is spared: one more ram while he lies there. Who misses it is called to the tubes as ever.
-func _lie(warden, ball: Vector3, delta: float) -> void:
+func _lie(warden: Node3D, ball: Vector3, delta: float) -> void:
 	var before := _down
 	_down = maxf(0.0, _down - delta)
 	if before > DOWN_S and _down <= DOWN_S:
@@ -676,7 +676,7 @@ func _clear_bank() -> void:
 
 
 # Under the water he is fought twice in the same way, between the first round and the last.
-func repeats(warden) -> bool:
+func repeats(warden: Node3D) -> bool:
 	return warden.pieces_lost() == 1
 
 

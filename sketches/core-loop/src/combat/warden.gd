@@ -1455,12 +1455,12 @@ func middling() -> bool:
 
 
 func _before_repeat() -> bool:
-	var fight = mount_driver.caisson if mount_driver != null and "caisson" in mount_driver else mount_driver
+	var fight: Variant = mount_driver.caisson if mount_driver != null and "caisson" in mount_driver else mount_driver
 	return fight != null and fight.has_method("repeats") and fight.repeats(self)
 
 
 func _own_stage() -> int:
-	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
+	var run: Variant = fleet.ctx.run if fleet != null and fleet.ctx != null else null
 	return int(run.stage) if run != null and "stage" in run else int(spec.get("stage", 0))
 
 

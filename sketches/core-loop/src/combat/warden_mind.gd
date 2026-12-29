@@ -150,7 +150,7 @@ func pull_down_to(warden, at: Vector3) -> void:
 
 
 # The second delivery goes from post to post like the first, only the other way round.
-func repeats(warden) -> bool:
+func repeats(warden: Node3D) -> bool:
 	return _relay and warden.pieces_lost() == 0
 
 

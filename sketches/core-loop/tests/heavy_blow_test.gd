@@ -79,7 +79,7 @@ func _run() -> void:
 # The pieces he has at the start of each round, and how often a piece burst.
 func _fight(stage: int, heft: float) -> Dictionary:
 	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	for i in 2000:
+	for i in 480:
 		await physics_frame
 		if i > 40 and game.ctx.terrain.is_ready(stage) and is_instance_valid(game.flow.warden):
 			break
@@ -109,7 +109,7 @@ func _lying(hz: int) -> void:
 	var half := MonsterHeft.middling_for_stage(4)
 	for row: Array in [["light", half - 0.1, false], ["half heavy", half + 0.1, true]]:
 		game.flow.enter_stage(4, Vector3.ZERO, false)
-		for i in 2000:
+		for i in 480:
 			await physics_frame
 			var there = game.flow.warden
 			if i > 40 and game.ctx.terrain.is_ready(4) and is_instance_valid(there) and there.mount_driver.caisson != null:

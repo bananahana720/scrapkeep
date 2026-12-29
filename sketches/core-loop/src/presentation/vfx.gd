@@ -412,16 +412,16 @@ func _step_weight(delta: float) -> void:
 		return
 	_weight_waits -= delta
 	if player.state.grounded:
-		var terrain = ctx.get("terrain")
+		var terrain: Variant = ctx.get("terrain")
 		# On a deck or a machine there is no ground to break. The thud and the dust still say it.
-		var park = terrain.map().get("park") if terrain.has_method("map") else null
+		var park: Variant = terrain.map().get("park") if terrain.has_method("map") else null
 		if park != null and at.y - terrain.height(at.x, at.z) < Tuning.RADIUS + ON_GROUND_M:
 			_gives.setup(func(x: float, z: float) -> float: return terrain.height(x, z),
 					ParkTerrain.loose_ground_material(String(park.map)))
 			_gives.give(at, player.planar_velocity(), _weight_due)
 		var foot: Vector3 = at - player.state.contact_normal * Tuning.RADIUS
 		FxLibrary.burst(root, "slam_dust", foot, roundi(WEIGHT_MOTES * _weight_due))
-		var audio = Anchor.WorldSound.audio
+		var audio: Variant = Anchor.WorldSound.audio
 		if is_instance_valid(audio):
 			audio.play_at("landed", foot, WEIGHT_DB, WEIGHT_PITCH, "SFX", "drop_thud")
 	elif _weight_waits > 0.0:
