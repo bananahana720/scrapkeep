@@ -1,3 +1,4 @@
+# old map: only the rig's other start has one; pit_warden_stills names the park itself
 extends "res://tools/pit_warden_stills.gd"
 
 # What a player who comes to the Pit's Warden for the first time has in the picture: the ball in its usual place, the

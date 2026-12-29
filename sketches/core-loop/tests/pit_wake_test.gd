@@ -70,7 +70,7 @@ func _initialize() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	await _again()
-	var parts := OS.get_cmdline_user_args()
+	var parts := T.own_words()
 	if t.check("the Pit stands its hoist", pit != null) and parts != PackedStringArray(["continue"]):
 		var rate := Engine.physics_ticks_per_second
 		for hz: int in RATES:

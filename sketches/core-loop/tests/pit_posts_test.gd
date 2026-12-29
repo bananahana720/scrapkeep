@@ -64,7 +64,7 @@ func _initialize() -> void:
 	if rig != null:
 		warden.mount_driver.pit.begin_with_cage(warden, false)
 	if t.check("the Pit stands its hoist", rig != null):
-		var parts := OS.get_cmdline_user_args()
+		var parts := T.own_words()
 		var rate := Engine.physics_ticks_per_second
 		for hz: int in RATES:
 			if parts.is_empty() or str(hz) in parts:

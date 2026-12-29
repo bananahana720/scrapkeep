@@ -23,7 +23,9 @@ const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
+# He says what to do from this near on, asleep or not, and while he sleeps no longer once the ball is past the second distance.
 const CALL_REACH := 130.0
+const CALL_LEAVE := 170.0
 # A lift this near the hoist lies among the skips and would be slammed for one.
 const LIFTS_STILL := 60.0
 # While the Warden is awake and the ball is this near, the park's crews keep away from the hoist. Past the second
@@ -182,6 +184,7 @@ var _has_slammed := false
 var _crewless := false
 var last_punch := 0.0
 var _awake := false
+var _called := false
 var _since_blow := INF
 var _since_slam := INF
 var _since_prop := INF
@@ -1158,6 +1161,10 @@ func _lead_to_mark(at: Vector3, warden) -> void:
 	if _wants_ram(warden):
 		return
 	_say(warden, {"skip": mark_on.held, "answer": Hoist.NOTHING, "reach": 0.0})
+
+
+func _arrived(warden) -> bool:
+	return warden.fleet == null or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.ball_is_low()
 
 
 func _held(warden) -> bool:

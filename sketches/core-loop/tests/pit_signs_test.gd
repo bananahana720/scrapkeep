@@ -36,7 +36,7 @@ func _initialize() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	await _same_words()
-	var parts := OS.get_cmdline_user_args()
+	var parts := T.own_words()
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in RATES:
 		if parts.is_empty() or str(hz) in parts:
