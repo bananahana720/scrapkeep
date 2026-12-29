@@ -1,4 +1,4 @@
-# smoke: solo timeout=480s fixed-fps=120
+# smoke: solo timeout=480s fixed-fps=15
 extends SceneTree
 
 # While the Lamp Warden is open nothing red lies on the last metres to him and nothing there hurts. 24 balls leave a lit
@@ -36,7 +36,7 @@ const PEACE_S := 9.0
 # [pieces left, tube]
 const WAYS := [[4, 0], [4, 1], [3, 0], [3, 1], [3, 2], [2, 0], [2, 1], [2, 2], [1, 2], [1, 2], [4, 0], [4, 1]]
 
-var t := T.new("caisson_clear_way_test")
+var t
 var _game
 var _warden
 var _fight
@@ -46,6 +46,9 @@ var _locked := 0
 
 
 func _initialize() -> void:
+	t = T.new("caisson_clear_way_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
