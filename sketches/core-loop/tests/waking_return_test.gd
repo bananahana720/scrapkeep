@@ -23,6 +23,10 @@ var turned: Array[String] = []
 var slowest := 0.0
 
 
+func _suite_name() -> String:
+	return "waking_return_test"
+
+
 func _judge() -> void:
 	for hz: int in [90, 60, 120]:
 		Engine.physics_ticks_per_second = hz

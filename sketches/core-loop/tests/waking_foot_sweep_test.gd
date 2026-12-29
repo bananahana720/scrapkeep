@@ -10,6 +10,10 @@ const FARTHEST := 33.0
 const WHOLE_WAY := 14.0
 
 
+func _suite_name() -> String:
+	return "waking_foot_sweep_test"
+
+
 func _judge() -> void:
 	var places := 0
 	var part := -1

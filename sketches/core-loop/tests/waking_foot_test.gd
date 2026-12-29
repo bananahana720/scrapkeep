@@ -32,8 +32,12 @@ var hands := Intent.Scripted.new()
 var held: Array[String] = []
 
 
+func _suite_name() -> String:
+	return "waking_foot_test"
+
+
 func _initialize() -> void:
-	t = T.new(get_script().resource_path.get_file().get_basename())
+	t = T.new(_suite_name())
 	if t.refused:
 		return
 	_run.call_deferred()

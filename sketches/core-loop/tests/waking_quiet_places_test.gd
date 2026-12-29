@@ -19,6 +19,10 @@ var asked := 0
 var crossed := 0
 
 
+func _suite_name() -> String:
+	return "waking_quiet_places_test"
+
+
 func _judge() -> void:
 	game.events.boss_attack_telegraphed.connect(func(_id: String, _seconds: float) -> void: _came())
 	var quiet: Array[String] = []

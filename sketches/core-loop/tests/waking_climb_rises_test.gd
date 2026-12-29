@@ -18,6 +18,10 @@ var wedged: Array[String] = []
 var slow: Array[String] = []
 
 
+func _suite_name() -> String:
+	return "waking_climb_rises_test"
+
+
 func _judge() -> void:
 	var slowest := 0.0
 	var met := 0

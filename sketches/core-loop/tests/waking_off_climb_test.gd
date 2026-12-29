@@ -26,6 +26,10 @@ var struck := 0
 var on_foot: Array[String] = []
 
 
+func _suite_name() -> String:
+	return "waking_off_climb_test"
+
+
 func _judge() -> void:
 	game.events.boss_attack_telegraphed.connect(func(_id: String, _seconds: float) -> void:
 		told.append(boss.clock)

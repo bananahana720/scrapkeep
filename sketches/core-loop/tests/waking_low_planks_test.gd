@@ -13,6 +13,10 @@ const LONGEST := 20.0
 const ENOUGH := 5
 
 
+func _suite_name() -> String:
+	return "waking_low_planks_test"
+
+
 func _judge() -> void:
 	if T.plant_active("--plant-shut"):
 		_shut()
