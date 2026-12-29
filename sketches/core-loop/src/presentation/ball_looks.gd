@@ -513,7 +513,7 @@ static func cut_clean(roll: Node) -> void:
 
 
 static func restore_ink(roll: Node) -> void:
-	var state = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
+	var state: Variant = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
 	if state is RiderWindow:
 		state.restore_ink()
 		state.dirty = true

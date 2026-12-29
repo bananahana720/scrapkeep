@@ -1416,7 +1416,7 @@ func _process(delta: float) -> void:
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 	if _track != null:
 		_track.step(delta, _motion)
-	var tuning = ctx.get("tuning") if ctx != null else null
+	var tuning: Variant = ctx.get("tuning") if ctx != null else null
 	var look: String = tuning.option(Tuning.BALL_LOOK_KEY) if tuning != null else BallLooks.TODAY
 	if BallLooks.PLATED.has(look):
 		if _glass == null:
