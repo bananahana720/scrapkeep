@@ -6,6 +6,9 @@ const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const TitleSign := preload("res://src/ui/title_sign.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -24,8 +27,10 @@ func _initialize() -> void:
 
 
 func _primary(button: Button) -> bool:
+	if Makers.title != "":
+		return button.has_meta("primary") and button.has_meta(&"sign_row") and bool(button.get_meta(&"sign_row").primary)
 	var box := button.get_theme_stylebox("normal") as StyleBoxFlat
-	return button.has_meta("primary") or box.bg_color == Palette.AMBER
+	return button.has_meta("primary") or (box != null and box.bg_color == Palette.AMBER)
 
 
 func _frames(count: int) -> void:
@@ -47,8 +52,12 @@ func _run() -> void:
 	screens._on_flow_changed("title")
 	await _frames(2)
 	var start: Button = screens.button_for("start")
-	_t.check("UI1-1 Start is the primary button", start != null and start.has_meta("primary") and _primary(start)
-		and (start.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Palette.AMBER)
+	var start_box := start.get_theme_stylebox("normal") as StyleBoxFlat if start != null else null
+	var primary_look: bool = start != null and (
+		(start_box != null and start_box.bg_color == Palette.AMBER) if Makers.title == ""
+		else (start.has_meta(&"sign_row") and bool(start.get_meta(&"sign_row").primary)
+			and UiTokens.contrast(Makers.PRINT, TitleSign.Row.plate_tone(1.08)) >= 4.5))
+	_t.check("UI1-1 Start is the primary button", start != null and start.has_meta("primary") and _primary(start) and primary_look)
 	var others: Array = screens._actions.get_children().filter(func(b): return b != start)
 	_t.check("UI1-1 no other title button is primary", not others.is_empty() and others.all(func(b): return not _primary(b)))
 	_t.check("UI1-1 Start is taller than the rest", others.all(func(b): return start.custom_minimum_size.y > b.custom_minimum_size.y))
