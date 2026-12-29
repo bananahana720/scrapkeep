@@ -910,7 +910,7 @@ func _step_strikes(delta: float) -> void:
 
 
 func _step_cage_out(delta: float) -> void:
-	if is_instance_valid(_roof):
+	if is_instance_valid(_roof) and _roof.get_parent() == cage:
 		_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
 	if _yard != null:
 		_last = _last + delta if _hoist.is_open() and _hoist.open_left <= LAST_SECONDS else 0.0
