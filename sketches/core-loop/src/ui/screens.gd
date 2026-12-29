@@ -1925,10 +1925,10 @@ func _show(title: String, color: Color, body: String) -> void:
 			_body.add_theme_font_size_override("font_size", Makers.CAPTION)
 			_body.add_theme_color_override("font_color", Makers.PRINT)
 			_body.add_theme_constant_override("outline_size", 0)
-	elif _sign != null:
-		_body.remove_theme_color_override("font_color")
-		_body.remove_theme_constant_override("outline_size")
 	else:
+		if _sign != null:
+			_body.remove_theme_color_override("font_color")
+			_body.remove_theme_constant_override("outline_size")
 		_balance(_body, BODY_WIDTH)
 	if named != (_body.get_index() > _refusal.get_index()):
 		_content.move_child(_body, _refusal.get_index() if named else _mark.get_index() + 1)
