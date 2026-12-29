@@ -263,7 +263,7 @@ class Row extends Control:
 	# at the last one while nothing is.
 	func _move_arrow(lit: bool, delta: float) -> bool:
 		var post := host.get_parent()
-		var at = post.get_meta(&"arrow_row") if post.has_meta(&"arrow_row") else null
+		var at: Variant = post.get_meta(&"arrow_row") if post.has_meta(&"arrow_row") else null
 		if lit or (primary and not is_instance_valid(at)):
 			if at != self and is_instance_valid(at):
 				at.let_go()
@@ -355,7 +355,7 @@ class Row extends Control:
 			Makers.draw(self, "lamp", Rect2(seat - Vector2.ONE * 9.0, Vector2.ONE * 18.0), Color(Color(0.60, 0.46, 0.40).lerp(Color(1.12, 1.08, 1.0), burn), _arrow))
 
 	func _key(at: Vector2, height: float, light: float) -> void:
-		var raw_key = host.shown_key() if host.has_method("shown_key") else host.get("key")
+		var raw_key: Variant = host.shown_key() if host.has_method("shown_key") else host.get("key")
 		var face: String = "" if raw_key == null else String(raw_key)
 		if face == "":
 			return
