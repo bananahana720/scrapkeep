@@ -817,10 +817,11 @@ func _fit(rec: Dictionary) -> void:
 	var id := class_id(player)
 	var paint_id := _equipped_paint(id)
 	var variant := _equipped_variant(id)
-	if rec["class"] == id and rec.get("paint_id", "") == paint_id and rec.get("variant", "") == variant:
+	var look := ball_look()
+	if rec["class"] == id and rec.get("paint_id", "") == paint_id and rec.get("variant", "") == variant and rec.get("look", "") == look:
 		return
 	var tint = paint_tint(id, paint_id) if paint_id != "" else null
-	if rec["class"] == id and rec.get("tint") == tint and rec.get("variant", "") == variant:
+	if rec["class"] == id and rec.get("tint") == tint and rec.get("variant", "") == variant and rec.get("look", "") == look:
 		rec["paint_id"] = paint_id
 		return
 	var old_pilot = rec.get("pilot")
@@ -840,9 +841,15 @@ func _fit(rec: Dictionary) -> void:
 	rec["paint_id"] = paint_id
 	rec["tint"] = tint
 	rec["variant"] = variant
-	var rolling := player.roll_node().get_parent() as MeshInstance3D
+	rec["look"] = look
+	var roll := player.roll_node()
+	var rolling := roll.get_parent() as MeshInstance3D
 	rolling.layers = rec.layers
 	rolling.cast_shadow = rec.shadow
+	if not CraftBall.worn(look, id):
+		for child in roll.get_children():
+			if child.get_script() == Accretion:
+				child.leave_ring()
 	var tints := _worn_tints(player, tint)
 	var shell := fit_shell_into(rolling, id, variant, _run_heft_class(), tints, player.pod_mount() if player.has_method("pod_mount") else player.juice_node())
 	if shell.is_empty():

@@ -253,6 +253,16 @@ func stand_on_ring(radius: float, height: float) -> void:
 	_sync_chunk_materials(_is_horde_active())
 
 
+func leave_ring() -> void:
+	if _ring == Vector2.ZERO:
+		return
+	_ring = Vector2.ZERO
+	_fit_scale(_shell_class)
+	for i in _chunks.size():
+		_chunks[i].position = chunk_point(i)
+	_sync_chunk_materials(_is_horde_active())
+
+
 # This node rolls with the shell. The parts turn back by the same amount.
 func hold_level(level: Basis) -> void:
 	_level = global_basis.orthonormalized().inverse() * level.orthonormalized()
