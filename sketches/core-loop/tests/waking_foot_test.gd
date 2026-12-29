@@ -23,7 +23,7 @@ const KEEPS_WAY := 3.0
 const FREE_IN := 5.0
 const AWAY := 4.0
 
-var t := T.new(get_script().resource_path.get_file().get_basename())
+var t: T
 var game
 var boss
 var ball
@@ -33,6 +33,9 @@ var held: Array[String] = []
 
 
 func _initialize() -> void:
+	t = T.new(get_script().resource_path.get_file().get_basename())
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

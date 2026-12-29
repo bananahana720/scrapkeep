@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,7 +8,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 # The shortest warning a player can still answer: see it, then brake, turn or jump.
 const FAIR := 1.0
-var t := T.new("dam_fair_hits_test")
+var t: T
 var game
 var w
 var d
@@ -17,6 +17,9 @@ var hits := 0
 
 
 func _initialize() -> void:
+	t = T.new("dam_fair_hits_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

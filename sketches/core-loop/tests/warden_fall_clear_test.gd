@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=330s
+# smoke: solo fixed-fps=15 timeout=330s
 # PLANT --plant-near-landing -> [nothing of him comes near the ball's line]
 extends SceneTree
 
@@ -35,7 +35,7 @@ const LEG_X := 12.0
 const LEG_FROM_Z := 448.0
 const LEG_PAST_Z := 480.0
 
-var _t := T.new("warden_fall_clear_test")
+var _t: T
 var _game
 var _ball_m := 1.0
 var _probe := SphereShape3D.new()
@@ -47,6 +47,9 @@ var _hits := 0
 
 
 func _initialize() -> void:
+	_t = T.new("warden_fall_clear_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

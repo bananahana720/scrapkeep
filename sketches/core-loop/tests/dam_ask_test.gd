@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=300s
+# smoke: solo fixed-fps=15 timeout=300s
 extends SceneTree
 
 # Whoever goes for the drum of the Dam's Warden where no water stands gets the water: the gate nearest to them opens next.
@@ -9,7 +9,7 @@ const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
-var t := T.new("dam_ask_test")
+var t: T
 var game
 var w
 var d
@@ -17,6 +17,9 @@ var hz := 90
 
 
 func _initialize() -> void:
+	t = T.new("dam_ask_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

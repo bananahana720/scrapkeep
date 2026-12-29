@@ -1,4 +1,4 @@
-# smoke: solo timeout=1500s fixed-fps=60
+# smoke: solo timeout=1500s fixed-fps=15
 extends SceneTree
 
 # For eight seconds after a Warden falls no machine starts a blow and none lands, whatever its kind. Every kind of the
@@ -29,7 +29,7 @@ const SHOWS_S := 25.0
 const AT_M := 9.0
 const KNOCK_MPS := 3.0
 
-var t := T.new("warden_peace_kinds_test")
+var t: T
 var _game
 var _ball := Vector3.ZERO
 var _phases: Array[String] = []
@@ -37,8 +37,10 @@ var _rolls := false
 
 
 func _initialize() -> void:
-	if not t.refused:
-		_run.call_deferred()
+	t = T.new("warden_peace_kinds_test")
+	if t.refused:
+		return
+	_run.call_deferred()
 
 
 func _run() -> void:

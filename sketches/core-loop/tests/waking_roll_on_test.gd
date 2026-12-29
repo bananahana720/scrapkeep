@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=300s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=300s fixed-fps=15 (every wait is counted in physics frames)
 
 # PLANT --plant-old-rim -> [the way of the ball is foretold at 90 Hz]
 
@@ -18,11 +18,14 @@ const SECONDS := 7.0
 # How far off the place may be, in metres, in the middle of all moments of one ball.
 const OFF := 6.0
 
-var t := T.new("waking_roll_on_test")
+var t: T
 var game
 
 
 func _initialize() -> void:
+	t = T.new("waking_roll_on_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

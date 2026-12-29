@@ -1,4 +1,4 @@
-# smoke: timeout=600s fixed-fps=60 (the real Pit and a run that is closed and continued, headless)
+# smoke: timeout=600s fixed-fps=15 (the real Pit and a run that is closed and continued, headless)
 extends SceneTree
 
 # The Pit's shaft is a hole 20 m deep with straight walls on the main line. A ball that drops in has to come out
@@ -18,12 +18,15 @@ const OUT_S := 6.0
 const STAY_S := 14.0
 const GRAVITY := 26.0
 
-var _t := T.new("pit_shaft_test")
+var _t: T
 var _c
 var _player
 
 
 func _initialize() -> void:
+	_t = T.new("pit_shaft_test")
+	if _t.refused:
+		return
 	_c = Continued.new(self, "pit_shaft_test")
 	_run.call_deferred()
 

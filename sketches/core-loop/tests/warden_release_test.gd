@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+# smoke: fixed-fps=15 (every wait is counted in physics frames; none reads the wall clock)
 extends SceneTree
 
 # Two of three jobs wake the Warden and its yard brings it down (src/world/warden_release.gd), played on the test park
@@ -23,12 +23,15 @@ const WardenRelease := preload("res://src/world/warden_release.gd")
 const STAGE := 2
 const EARLY_MPS := 48.0
 
-var t := T.new("warden_release_test")
+var t: T
 var g
 var hurt := 0
 
 
 func _initialize() -> void:
+	t = T.new("warden_release_test")
+	if t.refused:
+		return
 	SimClock.ticks = true
 	_run.call_deferred()
 
