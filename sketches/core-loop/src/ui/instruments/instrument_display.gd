@@ -42,7 +42,7 @@ const KNOCK := 7.0
 signal bolted(slot: String)
 
 var reading := Reading.new()
-var _game: Node
+var _game: Object
 var _gauge: BallGauge
 var _bar: AbilityBar
 var _look := BothLook.new()
@@ -72,7 +72,7 @@ var _drew: Array[int] = []
 var _drawing_since := 0
 
 
-func setup(game_ref: Node, gauge: BallGauge, bar: AbilityBar) -> void:
+func setup(game_ref: Object, gauge: BallGauge, bar: AbilityBar) -> void:
 	_game = game_ref
 	_gauge = gauge
 	_bar = bar

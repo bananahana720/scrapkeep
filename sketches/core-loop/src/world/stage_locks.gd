@@ -48,7 +48,7 @@ class CrewClock:
 		return elapsed + CLOCK_EPS >= seconds
 
 
-var ctx: Node
+var ctx: Object
 var row := {}
 var lock_state := ""
 var lock_centre := Vector3.ZERO
@@ -79,7 +79,7 @@ var _cleared := false
 var _sign: Node3D
 
 
-func setup(ctx_ref: Node) -> void:
+func setup(ctx_ref: Object) -> void:
 	ctx = ctx_ref
 	name = "StageLocks"
 	ctx.flow.gate = self

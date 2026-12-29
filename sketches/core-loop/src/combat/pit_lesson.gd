@@ -30,7 +30,7 @@ static func clear_of(at: Vector3, ball: Vector3, speed: float) -> bool:
 
 
 # True in the one step in which the load lands.
-func step(delta: float, rig: Node3D, hoist: Hoist, marked: int, ball: Vector3, speed: float) -> bool:
+func step(delta: float, rig: Object, hoist: Hoist, marked: int, ball: Vector3, speed: float) -> bool:
 	match stage:
 		Stage.WAITS:
 			if marked >= 0 and hoist.at_rest() and clear_of(rig.skip_mark(marked), ball, speed):
@@ -61,7 +61,7 @@ func end() -> void:
 	stage = Stage.OVER
 
 
-func _place(rig: Node3D) -> void:
+func _place(rig: Object) -> void:
 	var share := minf(1.0, _age / FALL_SECONDS)
 	_load.global_position = rig.skip_mark(skip) + Vector3.UP * (1.0 + DROP * (1.0 - share * share))
 

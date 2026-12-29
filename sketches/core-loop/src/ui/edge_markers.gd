@@ -315,7 +315,7 @@ func incoming_targets() -> Array[Dictionary]:
 
 func targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var flow: Node = game.flow
+	var flow: Object = game.flow
 	match flow.state_name():
 		"stage", "beacon":
 			if yard_locked:
@@ -1601,7 +1601,7 @@ func _step_hung(mast: Node3D, delta: float) -> void:
 
 
 func _job_place() -> Vector3:
-	var flow: Node = game.flow
+	var flow: Object = game.flow
 	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
 		return Vector3.INF
 	var next := _goal_stop()
