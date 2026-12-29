@@ -83,6 +83,7 @@ static func _grow(mesh: ArrayMesh, names: Array, layers := LAYERS) -> Dictionary
 			arrays = stacked[0]
 			shapes = stacked[1]
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
+		out.surface_set_material(i, mesh.surface_get_material(i))
 	return {"mesh": out, "names": names, "metres": metres}
 
 
