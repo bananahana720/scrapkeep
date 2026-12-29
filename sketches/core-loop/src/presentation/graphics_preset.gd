@@ -3,6 +3,7 @@ extends RefCounted
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const ExposureRig := preload("res://src/presentation/exposure_rig.gd")
 const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mode": 1,
 	"scenery_distance": 780.0, "lod_threshold": 1.0, "msaa": 2, "ssao_quality": 2, "air": true,
 	"sdfgi": false, "ssil": false, "volumetric_fog": false,
@@ -43,11 +44,13 @@ static func reset_for_tests() -> void:
 	if _target_server_active:
 		_restore_target_server()
 	current = "high"
+	ExposureRig.reset_for_tests()
 
 static func apply(preset: String) -> bool:
 	if not PRESETS.has(preset):
 		return false
 	current = preset
+	ExposureRig.sync_preset(current)
 	_worlds = _worlds.filter(func(w): return w.sun.get_ref() != null)
 	for world in _worlds:
 		_apply_world(world)
@@ -120,6 +123,8 @@ static func clear_lighting(environment: Environment, slot: String) -> void:
 	if not world.is_empty():
 		world.overrides = world.overrides.filter(func(row): return row.slot != slot)
 		_update_lighting(world)
+	elif environment != null:
+		_sync_exposure(environment, {})
 
 
 static func enter_world(owner: Node, environment: Environment, look: Dictionary, slot := "world") -> void:
@@ -198,6 +203,9 @@ static func _write_net_lighting(world: Dictionary) -> void:
 		for key in values:
 			if object.get(key) != values[key]:
 				object.set(key, values[key])
+	var env := world.environment.get_ref() as Environment
+	if env != null:
+		_sync_exposure(env, world)
 
 
 static func _capture_lighting_changes(world: Dictionary) -> void:
@@ -229,12 +237,45 @@ static func _update_lighting(world: Dictionary) -> void:
 		_lighting.erase(world)
 
 
+static func _world_env_for(environment: Environment, sun: DirectionalLight3D) -> WorldEnvironment:
+	if environment == null or sun == null:
+		return null
+	var host := sun.get_parent()
+	if host == null:
+		return null
+	if host is WorldEnvironment and (host as WorldEnvironment).environment == environment:
+		return host as WorldEnvironment
+	for child in host.get_children():
+		if child is WorldEnvironment and (child as WorldEnvironment).environment == environment:
+			return child as WorldEnvironment
+	return null
+
+
+static func _active_look(lighting: Dictionary) -> Dictionary:
+	var overrides: Array = lighting.get("overrides", [])
+	for i in range(overrides.size() - 1, -1, -1):
+		var row: Dictionary = overrides[i]
+		var look: Dictionary = row.get("look", {})
+		if not look.is_empty():
+			return look
+	return WorldLook.ROWS[1]
+
+
+static func _sync_exposure(environment: Environment, lighting: Dictionary) -> void:
+	if environment == null:
+		return
+	ExposureRig.apply_look(environment, _active_look(lighting))
+
+
 static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Viewport) -> void:
 	if sun == null or sun.get_parent() == null:
 		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--preset=") and PRESETS.has(arg.trim_prefix("--preset=")):
 			current = arg.trim_prefix("--preset=")
+	var world_env := _world_env_for(environment, sun)
+	if world_env != null:
+		ExposureRig.bind(world_env)
 	var world := {"environment": environment, "sun": weakref(sun), "viewport": weakref(viewport)}
 	_worlds.append(world)
 	_apply_world(world)
@@ -338,6 +379,8 @@ static func _apply_world(world: Dictionary) -> void:
 				for key in row.values:
 					row.values[key] = object.get(key)
 		_apply_lighting(lighting)
+	ExposureRig.sync_preset(current)
+	_sync_exposure(env, lighting)
 
 
 static func _apply_fill(sun: DirectionalLight3D, look: Dictionary) -> void:
