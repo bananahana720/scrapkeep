@@ -361,6 +361,18 @@
    }
   },
   {
+   "id": "crib_pier_24x28x20_far",
+   "path": "res://assets/models/park/crib_pier_24x28x20_far.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_giants.py",
+    "note": "Far silhouette of crib_pier_24x28x20 timber crib pier for distant canyon reads."
+   }
+  },
+  {
    "id": "crib_pier_24x28x20_b",
    "path": "res://assets/models/park/crib_pier_24x28x20_b.glb",
    "class": "landform",
@@ -394,6 +406,18 @@
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
     "note": "Detail shell 2 of crib_pier_24x28x20_b, drawn by range (the detail class), additive to the base."
+   }
+  },
+  {
+   "id": "crib_pier_24x28x20_b_far",
+   "path": "res://assets/models/park/crib_pier_24x28x20_b_far.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_giants.py",
+    "note": "Far silhouette of crib_pier_24x28x20_b weathered timber crib pier for distant canyon reads."
    }
   },
   {
@@ -433,6 +457,18 @@
    }
   },
   {
+   "id": "crib_wall_60x24x6_far",
+   "path": "res://assets/models/park/crib_wall_60x24x6_far.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_giants.py",
+    "note": "Far silhouette of crib_wall_60x24x6 timber crib wall for distant canyon reads."
+   }
+  },
+  {
    "id": "crib_wall_60x24x6_b",
    "path": "res://assets/models/park/crib_wall_60x24x6_b.glb",
    "class": "landform",
@@ -466,6 +502,18 @@
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
     "note": "Detail shell 2 of crib_wall_60x24x6_b, drawn by range (the detail class), additive to the base."
+   }
+  },
+  {
+   "id": "crib_wall_60x24x6_b_far",
+   "path": "res://assets/models/park/crib_wall_60x24x6_b_far.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_giants.py",
+    "note": "Far silhouette of crib_wall_60x24x6_b weathered timber crib wall for distant canyon reads."
    }
   },
   {
