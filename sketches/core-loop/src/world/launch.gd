@@ -123,7 +123,7 @@ static func path_point(origin: Vector3, from: Vector3, velocity: Vector3, g: flo
 	return at
 
 
-func rail(delta: float):
+func rail(delta: float) -> Variant:
 	if not _flying:
 		return null
 	_time += delta

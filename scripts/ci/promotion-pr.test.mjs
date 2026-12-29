@@ -92,6 +92,7 @@ test("workflow concurrency isolates pushes by run_id and godot-affected wires CI
   );
   assert.match(job, /--width "\$\(nproc\)"/);
   assert.match(job, /--ci-godot-only/);
+  assert.doesNotMatch(job, /--no-base-check/);
   assert.match(job, /--shard "\$\{MATRIX_SHARD\}\/\$\{GODOT_SHARDS\}"/);
   assert.match(job, /uses: actions\/cache\/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
   assert.match(job, /uses: actions\/cache\/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);

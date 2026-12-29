@@ -88,7 +88,10 @@ func _run() -> void:
 		audio._ace_from = audio.ace_manifest
 		stub.clock = engine.clock
 		audio._prime_band_parameters()
-		stub.start_boss(engine.clock) if track != "level" else stub.start_level(engine.clock)
+		if track != "level":
+			stub.start_boss(engine.clock)
+		else:
+			stub.start_level(engine.clock)
 		_pump(audio, bar * 2)
 		var label := "%s%s" % [track, ":" + section if section != "" else ""]
 		var engine_floor: float = engine._floor()

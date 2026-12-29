@@ -706,7 +706,7 @@ static func _ricochet_curve(reflected: Vector3, origin: Vector3, candidates: Arr
 	var best_dir := Vector3.ZERO
 	var limit_d2 := reach * reach
 	var best_d2 := limit_d2
-	var best: Node3D
+	var best: Node3D = null
 	for enemy in candidates:
 		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue

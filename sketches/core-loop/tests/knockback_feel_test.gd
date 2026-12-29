@@ -236,7 +236,8 @@ func _set_heft(heft: float) -> void:
 func _clear() -> void:
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.queue_free()
-	_game.combat.enemies.clear() if _game.combat.get("enemies") is Array else null
+	if _game.combat.get("enemies") is Array:
+		_game.combat.enemies.clear()
 	_stops.clear()
 	_game.presentation.juice.reset_stops()
 

@@ -909,7 +909,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 		_end_attack(State.RECOVER)
 
 
-func _real_player():
+func _real_player() -> Variant:
 	if target == null:
 		return null
 	return target.get("player") if "player" in target else target

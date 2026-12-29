@@ -807,7 +807,7 @@ func _wanted_maker() -> String:
 	return pinned if pinned != "" else ctx.build.maker_target()
 
 
-func _progress():
+func _progress() -> Variant:
 	return ctx.root.get("progress")
 
 

@@ -450,7 +450,7 @@ static func commit_smash(kit, tuning, velocity: Vector3) -> void:
 	kit.slamming = false
 
 
-static func landing_body(kit):
+static func landing_body(kit) -> Variant:
 	if kit == null or not kit.hooked or kit.line_state != LINE_SMASH or not is_instance_valid(kit.anchor_body):
 		return null
 	return kit.anchor_body

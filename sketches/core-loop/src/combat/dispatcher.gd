@@ -163,7 +163,7 @@ static func paint_returned_pod(pod: MeshInstance3D) -> void:
 	EnemyBossCraft.apply_pair(pod, hull_mat, band_mat)
 
 
-static func _get_special_cues():
+static func _get_special_cues() -> Variant:
 	if not _special_cues_checked:
 		_special_cues_checked = true
 		if ResourceLoader.exists(SPECIAL_CUES):

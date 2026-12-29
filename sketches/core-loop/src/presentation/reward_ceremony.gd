@@ -398,7 +398,7 @@ func _next_card() -> void:
 	_arm(find)
 
 
-func _busy():
+func _busy() -> Variant:
 	return ctx.get("screen_busy") if ctx != null else null
 
 
