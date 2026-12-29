@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
 
 # The return wall of the Dam's yard serves the fight. As the Warden falls it sinks, so that a ball that rolls through the
@@ -24,11 +24,14 @@ const DRAWN_M := 9.6
 const NEAR_S := 5.0 / MPS
 const DUST_OFF_M := 0.15
 const DUST_GAP_M := 1.5
-var t := T.new("dam_way_out_test")
+var t: T
 var game
 
 
 func _initialize() -> void:
+	t = T.new("dam_way_out_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

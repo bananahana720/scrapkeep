@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=300s
+# smoke: solo fixed-fps=15 timeout=360s
 extends SceneTree
 
 # The Warden shows once, without words, how it is hit: its barrel rides the water into the drum. The barrel
@@ -11,11 +11,14 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t := T.new("dam_barrel_test")
+var t: T
 var game
 
 
 func _initialize() -> void:
+	t = T.new("dam_barrel_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

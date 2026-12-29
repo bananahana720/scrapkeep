@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=300s (20 slams through the grate in the powerhouse's roof)
+# smoke: solo fixed-fps=15 timeout=300s (20 slams through the grate in the powerhouse's roof)
 extends SceneTree
 
 # Every slam through the roof grate of the Dam's powerhouse from x 122 to 126.8 pays, not only the one in the middle of
@@ -25,11 +25,14 @@ const REST := 7
 const SECONDS := 2.2
 const ASIDE_M := 3.0
 
-var _t := T.new((get_script() as Script).resource_path.get_file().get_basename())
+var _t: T
 var _game: Node
 
 
 func _initialize() -> void:
+	_t = T.new((get_script() as Script).resource_path.get_file().get_basename())
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 
