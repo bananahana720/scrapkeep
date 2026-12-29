@@ -409,10 +409,10 @@ func _gate_count() -> void:
 		count.phase = round_no
 		for beat: Array in [["first", 0.1, "quick_sync_horn"], ["second", 1.1, "sluice_gush_roar"], ["third", 2.1, "sluice_gush_roar"]]:
 			count.time = -1.0
-			view.pose(w, driver)
+			view.pose(w, driver, 0.0)
 			count.time = beat[1]
 			var name := "round %d, the %s call of the gate's count" % [round_no, beat[0]]
-			var play := func(): view.pose(w, driver)
+			var play := func(): view.pose(w, driver, 0.0)
 			if round_no == 1:
 				_is_small(name, beat[2], play)
 			else:
