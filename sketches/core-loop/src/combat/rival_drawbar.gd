@@ -38,6 +38,7 @@ func _init() -> void:
 	top_level = true
 	for i in 2:
 		var arm := MeshInstance3D.new()
+		arm.name = "Arm%d" % i
 		arm.mesh = BoxMesh.new()
 		arm.mesh.size = BAR
 		arm.material_override = Palette.solid(Palette.BRASS)
@@ -127,11 +128,6 @@ static func knot_at(foot: Vector3, ball: Vector3) -> Vector3:
 	return ring + (ball - ring).limit_length((RING.x + RING.y) * 0.5)
 
 
-# Where the bar leaves the load.
-func root_at() -> Vector3:
-	return (_arms[0].global_transform * Vector3(0.0, 0.0, 0.5) + _arms[1].global_transform * Vector3(0.0, 0.0, 0.5)) * 0.5
-
-
 func ring() -> Vector3:
 	return _ring.global_position
 
@@ -187,11 +183,12 @@ func let_go(delta: float) -> void:
 
 func _carve() -> void:
 	_cut.clear_surfaces()
-	if _trail.size() < 2:
+	var segments: int = _trail.size() - 1
+	if segments <= 0:
 		return
 	_cut.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_cut.surface_set_normal(Vector3.UP)
-	for i in _trail.size() - 1:
+	for i in segments:
 		for side in 2:
 			var a: Vector3 = _trail[i][side] + Vector3.UP * LIES_M
 			var b: Vector3 = _trail[i + 1][side] + Vector3.UP * LIES_M

@@ -45,7 +45,7 @@ func _initialize() -> void:
 func _enter() -> void:
 	game.ctx.calm = true
 	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	for i in 3000:
+	for i in 500:
 		await physics_frame
 		if i > 5 and game.ctx.terrain.rows_ready(stage) and game.ctx.terrain.is_ready(stage) and game.flow.in_play():
 			break

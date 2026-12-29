@@ -3426,7 +3426,6 @@
     "sketches/core-loop/src/combat/elite_affixes.gd": 1,
     "sketches/core-loop/src/combat/enemy.gd": 1,
     "sketches/core-loop/src/combat/nemesis.gd": 1,
-    "sketches/core-loop/src/combat/rival_rope.gd": 1,
     "sketches/core-loop/src/combat/sticky.gd": 1,
     "sketches/core-loop/src/core/flow.gd": 1,
     "sketches/core-loop/src/dev/dev_overlay.gd": 1,

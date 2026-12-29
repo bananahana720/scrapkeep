@@ -43,7 +43,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.run.set_max_hp(1.0e6)
 	game.flow.enter_stage(1, Vector3.ZERO, false)
-	for i in 3000:
+	for i in 500:
 		await physics_frame
 		if i > 5 and game.ctx.terrain.rows_ready(1) and game.ctx.terrain.is_ready(1) and game.flow.in_play():
 			break

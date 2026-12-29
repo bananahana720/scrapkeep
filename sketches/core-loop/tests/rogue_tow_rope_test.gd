@@ -49,7 +49,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.run.set_max_hp(1.0e6)
 	game.flow.enter_stage(1, Vector3.ZERO, false)
-	for i in 3000:
+	for i in 500:
 		await physics_frame
 		if i > 5 and game.ctx.terrain.rows_ready(1) and game.ctx.terrain.is_ready(1) and game.flow.in_play():
 			break
@@ -127,7 +127,9 @@ func _reads(rogue: Node3D, out: Dictionary) -> void:
 	var rope := rogue.find_child("RivalRope", true, false) as Node3D
 	var from: Vector3 = rope.global_position - rogue.global_position
 	var bar := rogue.find_child("Drawbar", true, false)
-	out.reach = maxf(out.reach, (bar.root_at() - rogue.global_position).length() - Vector2(rogue.radius, rogue.half_height).length())
+	var arm_root: Vector3 = ((bar.get_node("Arm0") as Node3D).global_transform * Vector3(0.0, 0.0, 0.5)
+		+ (bar.get_node("Arm1") as Node3D).global_transform * Vector3(0.0, 0.0, 0.5)) * 0.5
+	out.reach = maxf(out.reach, (arm_root - rogue.global_position).length() - Vector2(rogue.radius, rogue.half_height).length())
 	out.knot = maxf(out.knot, absf(rope.global_position.distance_to(bar.ring()) - bar.RING.x) - (bar.RING.y - bar.RING.x))
 	out.ahead = minf(out.ahead, from.dot(rogue.global_position.direction_to(game.player.ball_position())))
 	var way: Vector3 = game.player.planar_velocity().normalized()

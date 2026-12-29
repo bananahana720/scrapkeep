@@ -77,7 +77,7 @@ func _run() -> void:
 func _enter(stage: int) -> void:
 	game.ctx.calm = true
 	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	for i in 3000:
+	for i in 500:
 		await physics_frame
 		if i > 5 and game.ctx.terrain.rows_ready(stage) and game.ctx.terrain.is_ready(stage) and game.flow.in_play():
 			break
@@ -212,7 +212,7 @@ func _tows_in(stage: int, hz: int) -> void:
 		# A crane that never started leaving cannot walk out of sight; no need to spin the full 60 s wait.
 		if not rogue.leaving and i >= roundi(SOLID_S * hz):
 			break
-	t.check(says + "it is solid again, or gone", gone or solid >= 0.0 and solid <= SOLID_S, "after %.1f s" % solid)
+	t.check(says + "it is solid again, or gone", gone or (solid >= 0.0 and solid <= SOLID_S), "after %.1f s" % solid)
 	t.check(says + "it goes home", gone)
 	t.check(says + "and the ball is not hit", hits.is_empty(), str(hits))
 	game.world.rogue = null
