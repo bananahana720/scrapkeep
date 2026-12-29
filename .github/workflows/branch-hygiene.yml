@@ -1,0 +1,67 @@
+name: Repo Hygiene
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply deletions (leave false for a dry-run audit)
+        required: false
+        default: false
+        type: boolean
+      merged_grace_hours:
+        description: Grace window in hours before pruning merged branches
+        required: false
+        default: '24'
+        type: string
+      scratch_stale_days:
+        description: Age in days before pruning unmerged scratch/* branches
+        required: false
+        default: '7'
+        type: string
+
+concurrency:
+  group: repo-hygiene
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: read
+  actions: write
+
+jobs:
+  hygiene:
+    name: Prune merged branches and superseded caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sparse checkout hygiene script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts/ci/prune-branches.mjs
+            scripts/lib
+            package.json
+          sparse-checkout-cone-mode: false
+          fetch-tags: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Run branch and cache hygiene
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=(
+            --repo "${{ github.repository }}"
+            --merged-grace-hours "${{ inputs.merged_grace_hours || '24' }}"
+            --scratch-stale-days "${{ inputs.scratch_stale_days || '7' }}"
+          )
+          if [[ "${{ github.event_name }}" == "schedule" || "${{ inputs.apply }}" == "true" ]]; then
+            args+=(--apply)
+          fi
+          node scripts/ci/prune-branches.mjs "${args[@]}"
