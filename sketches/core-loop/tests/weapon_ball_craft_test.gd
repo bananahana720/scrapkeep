@@ -10,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -373,6 +374,8 @@ func _check_six_pilot_rig_clearance() -> void:
 		var holder := Node3D.new()
 		root.add_child(holder)
 		var hero: Node = HeroAssets.previewing() if mode_name == "cutaway" else HeroAssets.new()
+		if mode_name == "cutaway":
+			hero.ctx["tuning"].set_option(Tuning.BALL_LOOK_KEY, "cutaway")
 		holder.add_child(hero)
 		for cid: String in HeroAssets.SHELLS.keys():
 			var ball := Node3D.new()
