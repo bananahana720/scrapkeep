@@ -79,8 +79,9 @@ const PARTS := {
 	# The base and both skids. Its bottom is the base's, above the skids, so slopes do not catch it.
 	"prop_crew": [[Vector3(0, 0.695, 0), Vector3(2.22, 1.01, 1.66)]],
 	"pit_jaw": [
-		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
-		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],
+		[Vector3(0, 0.22, 0), Vector3(3.60, 0.44, 0.88)],
+		[Vector3(0, 0.18, 0), Vector3(3.08, 0.36, 4.62)],
+		[Vector3(0, 0.27, 0), Vector3(2.52, 0.54, 4.44)],
 	],
 	"anchor_crew": [
 		[Vector3(0, 0.85, 0), Vector2(1.07, 1.05)],
