@@ -620,10 +620,11 @@ func _strike(w, v: Vector3) -> void:
 	_swing_from = _hang
 	_fling = heading * 62.0 + Vector3.UP * 34.0
 	_reload = QUIET_S
+	var snapped := false
 	if ropes > 1 or spares:
-		_snap_another(w, heading)
+		snapped = _snap_another(w, heading)
 		hits += ropes - 1
-	if spares:
+	if spares and snapped:
 		w.tell_weight()
 	_pay(w, ropes)
 
@@ -635,8 +636,10 @@ func repeats(_w) -> bool:
 
 # The blow of a heavy ball pulls at the mountain so hard that the next rope snaps as well. After a lighter one that rope
 # still has to be paid for with a ram, but nobody has to ride and cut it.
-func _snap_another(w, way: Vector3) -> void:
+func _snap_another(w, way: Vector3) -> bool:
 	var i := _next_rope(_next_string if _next_string >= 0 else 0)
+	if i < 0:
+		return false
 	var at := rope_middle(i, w.global_position.y)
 	gone[i] = true
 	_next_string = _next_rope(i)
@@ -647,6 +650,7 @@ func _snap_another(w, way: Vector3) -> void:
 		_rig.shed_dust()
 	_view.burst("cut", at, way, way, w.terrain)
 	w.fleet.events().world_fact.emit(ROPE_SNAPS, at)
+	return true
 
 
 # How far he flies so that he comes down behind the rim.

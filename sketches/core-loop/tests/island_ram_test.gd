@@ -1,4 +1,4 @@
-# smoke: timeout=1200s
+# smoke: solo fixed-fps=15 timeout=360s
 extends SceneTree
 
 # The Islands' Warden is hit when the ball touches the hand that is drawn, and not before. Down in the bowl he holds his
@@ -101,7 +101,7 @@ class Posts extends Node3D:
 				whole.erase(post)
 				post.free()
 
-var t := T.new("island_ram_test")
+var t
 var _world: Node3D
 var _player: Player
 var _hand: Warden
@@ -115,6 +115,9 @@ var _run_up := []
 
 
 func _initialize() -> void:
+	t = T.new("island_ram_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
@@ -245,6 +248,8 @@ func _rolls_past(seconds: float) -> Dictionary:
 	var least := INF
 	for i in int(seconds * _hz):
 		await physics_frame
+		if not is_instance_valid(_hand):
+			return {"hit": _driver.hits > before, "air": INF, "least": least}
 		least = minf(least, _hand.nearest_point(_player.shown_position()).distance_to(_player.shown_position()) - Tuning.RADIUS)
 		if _driver.hits > before:
 			return {"hit": true, "air": _air(), "least": least}
@@ -460,13 +465,34 @@ func _heavy_blow() -> void:
 			var end := await _rolls_past(LEAD_S * 2.2)
 			if not t.check("%d Hz: ram %d of a ball %s counts" % [_hz, blow + 1, row[0]], end.hit):
 				break
-			bars.append(_hand.chunks_left())
+			bars.append(_hand.chunks_left() if is_instance_valid(_hand) else 0)
 			ropes.append(_driver.gone.count(true))
 			if blow + 1 < row[2].size():
 				for i in int(2.2 * _hz):
 					await physics_frame
 		t.eq("%d Hz: the pieces left after each ram of a ball %s" % [_hz, row[0]], bars, row[2])
 		t.eq("%d Hz: the ropes gone after each ram of a ball %s" % [_hz, row[0]], ropes, row[3])
+		_world.free()
+	# When all three ropes are already cut before the first ram, neither heavy nor middling snaps a phantom rope.
+	for row: Array in [["half heavy", half + 0.1, 1, 2, 0], ["heavy", bar + 0.1, 2, 1, 0]]:
+		_build(true)
+		_hand.spec["heft"] = func() -> float: return row[1]
+		var snaps := []
+		var told := []
+		_hand.fleet.heard.world_fact.connect(func(kind: String, _at: Vector3) -> void:
+			if kind == Islands.ROPE_SNAPS:
+				snaps.append(kind))
+		_hand.fleet.heard.weight_told.connect(func(strength: float) -> void: told.append(strength))
+		_driver.gone[0] = true
+		_driver.gone[1] = true
+		await _start(2, 24.0, 0.0)
+		var end := await _rolls_past(LEAD_S * 2.2)
+		t.check("%d Hz: %s with all ropes already cut counts" % [_hz, row[0]], end.hit)
+		t.eq("%d Hz: %s with all ropes already cut leaves hits=%d chunks=%d" % [_hz, row[0], row[2], row[3]],
+				[_driver.hits, _hand.chunks_left() if is_instance_valid(_hand) else 0, _driver.gone.duplicate()],
+				[row[2], row[3], [true, true, true]])
+		t.eq("%d Hz: %s with all ropes already cut emits no phantom snap or weight" % [_hz, row[0]],
+				[snaps.size(), told.size()], [row[4], row[4]])
 		_world.free()
 
 
