@@ -2071,6 +2071,8 @@ func _process(delta: float) -> void:
 		_step_menu_music(delta)
 	if _camp_wanted:
 		_step_camp()
+	if morning_playing() and world != null:
+		world.raise_a_pipe_row()
 	if _gameplay_ready and _pending_pilot >= 0:
 		_step_morning()
 	if _gameplay_ready:
@@ -2473,7 +2475,9 @@ func _go_when_ready(go: Callable) -> void:
 func _raise_first_park() -> void:
 	var first = ctx.terrain.map_for(1)
 	if presentation != null and "park" in first:
-		presentation.raise_pipe_works(first.park.get("pipe_rows", []), ctx.terrain.still_height(1))
+		var rows: Array = first.park.get("pipe_rows", [])
+		presentation.raise_pipe_works(rows, ctx.terrain.still_height(1))
+		world.raise_pipes_ahead(rows, ctx.terrain.still_height(1))
 
 
 func _take_off(index: int) -> void:
