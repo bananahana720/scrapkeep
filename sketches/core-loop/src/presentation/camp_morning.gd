@@ -13,6 +13,7 @@ const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
+const PlanarMirror := preload("res://src/presentation/planar_mirror.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
@@ -231,7 +232,13 @@ func leave() -> void:
 	var stage = _stage()
 	if stage != null:
 		stage.set_camp_walk(false)
+	PlanarMirror.set_focus_override(Callable())
 	_game.screens.show_again()
+
+
+func _exit_tree() -> void:
+	if _up:
+		PlanarMirror.set_focus_override(Callable())
 
 
 func _input(event: InputEvent) -> void:
@@ -313,6 +320,14 @@ func _set_up() -> void:
 	_game.ctx.deep_beat.in_scene = true
 	_game.ctx.deep_beat.struck.connect(_on_struck)
 	_lens.current = true
+	if _hub != null and _hub.land != null:
+		for spec: Dictionary in _hub.land.puddle_mirror_specs():
+			PlanarMirror.register_surface(_hub.land, spec)
+	PlanarMirror.set_focus_override(_morning_focus)
+
+
+func _morning_focus() -> Vector3:
+	return _lens.global_position if is_instance_valid(_lens) else Vector3.ZERO
 
 
 func _warm_up() -> void:

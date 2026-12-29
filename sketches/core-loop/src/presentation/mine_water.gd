@@ -6,6 +6,7 @@ extends Node3D
 
 const Rubble := preload("res://src/world/park/rubble.gd")
 const PoolRings := preload("res://src/core/pool_rings.gd")
+const PlanarMirror := preload("res://src/presentation/planar_mirror.gd")
 const PAINT := preload("res://assets/park/rubble.gdshader")
 
 const CLOCK := &"mine_water_clock"
@@ -30,10 +31,27 @@ var _clock := 0.0
 
 func setup(rows: Array, ground: Callable) -> void:
 	name = "MineWater"
+	var idx := 0
 	for row: Dictionary in rows:
 		if row.kind == "brine":
-			_pools.append({"at": Vector2(row.at[0], row.at[1]), "half": Vector2(row.size[0], row.size[1]) * 0.5,
-				"turn": -deg_to_rad(float(row.get("yaw_deg", 0.0)))})
+			var at := Vector2(row.at[0], row.at[1])
+			var half := Vector2(row.size[0], row.size[1]) * 0.5
+			var turn := -deg_to_rad(float(row.get("yaw_deg", 0.0)))
+			_pools.append({"at": at, "half": half, "turn": turn})
+			var c := absf(cos(turn))
+			var s := absf(sin(turn))
+			var extent := Vector2(c * half.x + s * half.y, s * half.x + c * half.y)
+			var box := Rect2(at - extent, extent * 2.0)
+			var plane_y := float(ground.call(at.x, at.y)) if ground.is_valid() else 0.0
+			var pool_id := "mine_pool_" + String(row.get("id", str(idx)))
+			PlanarMirror.register_surface(self, {
+				"id": pool_id,
+				"plane_y": plane_y,
+				"box": box,
+				"materials": [] as Array[ShaderMaterial],
+				"mirror_layer_bit": PlanarMirror.DEFAULT_MIRROR_LAYER,
+			})
+			idx += 1
 	_lay_stones(ground)
 
 

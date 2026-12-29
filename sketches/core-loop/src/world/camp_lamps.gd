@@ -52,7 +52,7 @@ func hang(places: Dictionary) -> void:
 		light.light_color = row.color
 		light.light_energy = row.energy
 		light.shadow_enabled = row.get("shadow", false)
-		light.shadow_caster_mask &= ~Ground.LAND_LAYER
+		light.shadow_caster_mask &= ~(Ground.LAND_LAYER | Ground.CLIFF_LAYER)
 		light.position = row.at
 		light.set_meta("place", row.place)
 		light.set_meta("energy", row.energy)

@@ -25,6 +25,7 @@ const NO_EDGE := Vector2(400.0, 400.0)
 
 static var _steel: ShaderMaterial
 static var _concrete: ShaderMaterial
+static var _concrete_floor: ShaderMaterial
 static var _glass: ShaderMaterial
 
 var at := PackedVector3Array()
@@ -54,6 +55,7 @@ func _init(dice: RandomNumberGenerator) -> void:
 static func reset() -> void:
 	_steel = null
 	_concrete = null
+	_concrete_floor = null
 	_glass = null
 
 
@@ -78,6 +80,17 @@ static func concrete() -> ShaderMaterial:
 		_concrete.set_shader_parameter("surface_nr", SCAN_RELIEF)
 		_concrete.set_shader_parameter("wear_tex", WEAR)
 	return _concrete
+
+
+static func concrete_floor() -> ShaderMaterial:
+	if not is_instance_valid(_concrete_floor):
+		_concrete_floor = ShaderMaterial.new()
+		_concrete_floor.shader = CONCRETE
+		_concrete_floor.resource_name = "works_concrete_floor"
+		_concrete_floor.set_shader_parameter("surface_ah", SCANS)
+		_concrete_floor.set_shader_parameter("surface_nr", SCAN_RELIEF)
+		_concrete_floor.set_shader_parameter("wear_tex", WEAR)
+	return _concrete_floor
 
 
 static func glass() -> ShaderMaterial:
@@ -329,10 +342,12 @@ func mesh() -> ArrayMesh:
 
 
 ## Adds what was piled up to `parent` as one draw, seen from as far as `reach` (0 is any distance).
-func show(parent: Node3D, reach := 0.0, material := steel()) -> void:
+func show(parent: Node3D, reach := 0.0, material := steel(), label := "") -> void:
 	if index.is_empty():
 		return
 	var view := MeshInstance3D.new()
+	if not label.is_empty():
+		view.name = label
 	view.mesh = mesh()
 	view.material_override = material
 	view.visibility_range_end = reach

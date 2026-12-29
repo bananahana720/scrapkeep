@@ -20,6 +20,7 @@ const TurbineRunner := preload("res://src/presentation/turbine_runner.gd")
 const StandingWall := preload("res://src/presentation/standing_wall.gd")
 const SinkDust := preload("res://src/presentation/sink_dust.gd")
 const OpenShell := preload("res://src/presentation/open_shell.gd")
+const PlanarMirror := preload("res://src/presentation/planar_mirror.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
 const COURSE := 3
@@ -142,6 +143,7 @@ static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 	var script := load("res://src/presentation/pipe_look.gd") as GDScript
 	Iron.steel()
 	Iron.concrete()
+	Iron.concrete_floor()
 	Iron.glass()
 	var out := Raised.new()
 	out.rows = rows
@@ -261,7 +263,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	whole.add_child(shafts)
 	fires.resize(4)
 	ways.resize(4)
-	for near: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+	for near: ShaderMaterial in [Iron.steel(), Iron.concrete(), Iron.concrete_floor()]:
 		near.set_shader_parameter("hall_fires", fires)
 		near.set_shader_parameter("hall_fire_ways", ways)
 	for row: Dictionary in rows:
@@ -278,6 +280,20 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 			shell.watch(works, row, whole.get_node(String(row["id"])))
 	if hall.size != Vector3.ZERO:
 		whole.add_child(_indoors(hall))
+		if of.has("hall"):
+			var hall_node: Node3D = of["hall"]
+			var floor_view := hall_node.get_node_or_null("HallFloor") as MeshInstance3D
+			var center := hall.get_center()
+			var plane_y := float(ground.call(center.x, center.z)) + FLOOR_LIFT_M
+			var exclude_nodes: Array = [floor_view] if floor_view != null else []
+			PlanarMirror.register_surface(hall_node, {
+				"id": "turbine_hall_floor",
+				"plane_y": plane_y,
+				"box": Rect2(hall.position.x, hall.position.z, hall.size.x, hall.size.z),
+				"materials": [Iron.concrete_floor()] as Array[ShaderMaterial],
+				"mirror_layer_bit": PlanarMirror.DEFAULT_MIRROR_LAYER,
+				"exclude_nodes": exclude_nodes,
+			})
 	var sound := WorksSound.new()
 	whole.add_child(sound)
 	sound.follow(works, rows)
@@ -370,7 +386,7 @@ static func _mirror(hall: AABB, rows: Array) -> void:
 	bulks.resize(4)
 	var low := hall.position - Vector3.UP * WALL_IN_M
 	var tall := hall.size.y + WALL_IN_M * 2.0
-	for wet: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+	for wet: ShaderMaterial in [Iron.steel(), Iron.concrete(), Iron.concrete_floor()]:
 		wet.set_shader_parameter("hall_low", low)
 		wet.set_shader_parameter("hall_bulks", bulks)
 		wet.set_shader_parameter("hall_blank", blank)
@@ -417,7 +433,7 @@ func hall_floor(rows: Array, ground: Callable) -> void:
 			for k in 4:
 				points.append(floor_stone.point(ends[k], up, Vector3.RIGHT, Vector3.BACK, Vector2(of.x if k in [1, 2] else 0.0, of.y if k > 1 else 0.0), of, look))
 			floor_stone.quad(points[0], points[1], points[2], points[3])
-	floor_stone.show(self, 0.0, Iron.concrete())
+	floor_stone.show(self, 0.0, Iron.concrete_floor(), "HallFloor")
 	_litter(at, across, down, rows.filter(func(row: Dictionary) -> bool: return String(row["kind"]) == "channel").map(PipeSweep.frames))
 
 

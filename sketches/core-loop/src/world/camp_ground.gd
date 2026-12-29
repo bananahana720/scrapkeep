@@ -21,14 +21,25 @@ const RIM_M := 800.0
 const RIM_TILES := 4
 
 # The land has a layer of its own, which the lamps leave out of their shadows: it is the most there is to draw
-# in Camp, and nothing lies on the far side of it.
+# in Camp, and nothing lies on the far side of it. Cliffs sit on their own layer so planar reflections on puddles
+# can hide the canyon floor while still reflecting the walls.
 const LAND_LAYER := 1 << 11
+const CLIFF_LAYER := 1 << 15
+# Rain puddle clusters along Camp's central yard (matching tools/camp_land.py POOLS with full == 1).
+const PUDDLE_CLUSTERS := [
+	{"id": "camp_puddle_south", "local_box": Rect2(-13.0, 8.0, 20.0, 12.0), "sample": Vector2(1.6, 15.0)},
+	{"id": "camp_puddle_mid", "local_box": Rect2(-6.0, -25.0, 10.0, 32.0), "sample": Vector2(-1.4, -10.0)},
+	{"id": "camp_puddle_gate", "local_box": Rect2(-6.0, -56.0, 22.0, 14.0), "sample": Vector2(1.2, -47.0)},
+]
+
+signal ground_ready
 
 var surface
 var _heights := PackedFloat32Array()
 var _rim := PackedFloat32Array()
 var _home := Vector3.ZERO
 var _last_sun := {}
+var _ground_material: ShaderMaterial
 
 
 # `paints` is the WorldSurface that puts World 1's rock and soil on the card. The land is made in the pieces
@@ -51,16 +62,42 @@ static func files() -> Array[String]:
 	return out
 
 
+func ground_material() -> ShaderMaterial:
+	return _ground_material
+
+
+func puddle_mirror_specs() -> Array[Dictionary]:
+	if _ground_material == null or _heights.is_empty():
+		return []
+	var origin := global_position if is_inside_tree() else _home
+	var mats: Array[ShaderMaterial] = [_ground_material]
+	var out: Array[Dictionary] = []
+	for cluster: Dictionary in PUDDLE_CLUSTERS:
+		var local_box: Rect2 = cluster["local_box"]
+		var sample: Vector2 = cluster["sample"]
+		var world_box := Rect2(Vector2(origin.x, origin.z) + local_box.position, local_box.size)
+		out.append({
+			"id": String(cluster["id"]),
+			"plane_y": origin.y + height(sample.x, sample.y),
+			"box": world_box,
+			"materials": mats,
+			"mirror_layer_bit": LAND_LAYER,
+		})
+	return out
+
+
 func _lay_ground() -> void:
 	var ground := _paint("camp_ground.gdshader")
 	ground.set_shader_parameter("marks", load(DIR + "marks.png"))
 	ground.set_shader_parameter("cliff_mask", CliffSkin.mask(ID))
+	_ground_material = ground
 	var land: Node3D = (load(MODEL) as PackedScene).instantiate()
 	land.name = "Ground"
 	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
 		view.material_override = ground
 		view.layers = LAND_LAYER
 	add_child(land)
+	ground_ready.emit()
 
 
 func _hang_cliffs() -> void:
@@ -70,7 +107,7 @@ func _hang_cliffs() -> void:
 	cliffs.start(ID, false)
 	for tile: MeshInstance3D in cliffs.get_children():
 		tile.material_override = rock
-		tile.layers = LAND_LAYER
+		tile.layers = CLIFF_LAYER
 
 
 func _strew_stones() -> void:

@@ -262,6 +262,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 
 // Water that stands in the pit. src/presentation/mine_water.gd keeps the clock and the rings, and mirrors
 // mine_pool_level() for the ball's splash.
+#include "res://assets/shaders/planar_mirror.gdshaderinc"
 global uniform float mine_water_clock;
 // Four rings on the water, a column each: x, z, seconds old, how strong (0 where there is none).
 global uniform mat4 mine_water_rings;
@@ -379,8 +380,17 @@ Surface mine_pool(Surface base, vec3 p, vec3 n, vec3 eye, out vec4 shine) {
 	vec3 ray = reflect(-eye, top);
 	vec4 wall = mine_pool_wall(p, ray);
 	float glance = 0.03 + 0.97 * pow(1.0 - clamp(dot(eye, top), 0.0, 1.0), 4.0);
-	shine = vec4(wall.rgb * 1.15 * wall.a * glance * water, water);
-	// Where the wall stands in the mirror, the sky does not.
-	base.occlusion = mix(base.occlusion, 1.0 - wall.a, water);
+	vec3 pm_fallback = wall.rgb * 1.15 * wall.a;
+	vec3 pm_col = pm_fallback;
+	float pm_cover = wall.a;
+	if (planar_mirror_active > 0.001) {
+		vec4 pm_live = planar_mirror_sample(p, ray, 18.0);
+		float pm_blend = planar_mirror_active * pm_live.a;
+		pm_col = mix(pm_fallback, pm_live.rgb, pm_blend);
+		pm_cover = mix(wall.a, max(wall.a, pm_live.a), pm_blend);
+	}
+	shine = vec4(pm_col * glance * water, water);
+	// Where the wall or live mirror stands in the water, the sky does not.
+	base.occlusion = mix(base.occlusion, 1.0 - pm_cover, water);
 	return base;
 }

@@ -83,6 +83,8 @@ var bays := 1
 
 # Presentation hands over what rides the front of the flood: foam, flecks and the sound of it.
 static var _foam_maker := Callable()
+# Presentation hooks pond planar reflections without world importing presentation.
+static var _pond_mirror_hook := Callable()
 
 var _ctx
 var _id := ""
@@ -124,6 +126,7 @@ class Flying:
 
 static func reset_for_tests() -> void:
 	_foam_maker = Callable()
+	_pond_mirror_hook = Callable()
 
 
 static func rows_in(park: Dictionary) -> Array:
@@ -132,6 +135,10 @@ static func rows_in(park: Dictionary) -> Array:
 
 static func set_foam_maker(maker: Callable) -> void:
 	_foam_maker = maker
+
+
+static func set_pond_mirror_hook(hook: Callable) -> void:
+	_pond_mirror_hook = hook
 
 
 func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
@@ -363,6 +370,23 @@ func _many(scene: PackedScene, part: String, count: int) -> MultiMeshInstance3D:
 	return view
 
 
+func pond_mirror_spec() -> Dictionary:
+	if _pond_view == null:
+		return {}
+	var mats: Array[ShaderMaterial] = []
+	if _pond_view.material_override is ShaderMaterial:
+		mats.append(_pond_view.material_override as ShaderMaterial)
+	return {
+		"id": "stoplog_pond_" + _id,
+		"plane_y": _pond_view.global_position.y if _pond_view.is_inside_tree() else flood.pond_level,
+		"box": flood.pond,
+		"materials": mats,
+		"mirror_layer_bit": 0,
+		"exclude_nodes": [_pond_view],
+		"surface_node": _pond_view,
+	}
+
+
 func _build_water() -> void:
 	_pond_view = MeshInstance3D.new()
 	_pond_view.name = "Pond"
@@ -376,6 +400,8 @@ func _build_water() -> void:
 	add_child(_pond_view)
 	var middle := flood.pond.get_center()
 	_pond_view.position = Vector3(middle.x, flood.pond_level, middle.y)
+	if _pond_mirror_hook.is_valid():
+		_pond_mirror_hook.call(self, pond_mirror_spec())
 	_water = ShaderMaterial.new()
 	_water.shader = WATER
 	_water.set_shader_parameter("run_m", flood.run.total)

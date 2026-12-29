@@ -183,6 +183,22 @@ water_datum={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+planar_mirror_tex={
+"type": "sampler2D",
+"value": ""
+}
+planar_mirror_active={
+"type": "float",
+"value": 0.0
+}
+planar_mirror_vp={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+planar_mirror_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [threading]
 

@@ -69,6 +69,8 @@ const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
+const PlanarMirror := preload("res://src/presentation/planar_mirror.gd")
+const CampGround := preload("res://src/world/camp_ground.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -109,6 +111,7 @@ var work_machines: Node3D
 var site_markers: Node3D
 var conduit_cable: Node3D
 var w50_assets: Node3D
+var planar_mirror: PlanarMirror
 var title_stage: Node
 var _building_title := false
 var ui_hidden := false
@@ -172,6 +175,7 @@ func setup(ctx_ref, staged := false) -> void:
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	PieceSurfaces.set_material_for(_piece_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
+	Stoplogs.set_pond_mirror_hook(PlanarMirror.register_surface)
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
 	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
@@ -319,8 +323,14 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_read_windups(enemy)
 	add_child(WindowLamps.new())
+	planar_mirror = PlanarMirror.new()
+	add_child(planar_mirror)
+	planar_mirror.setup(ctx)
 	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
+	for node in get_tree().root.find_children("CampLand", "Node3D", true, false):
+		if node.get_script() == CampGround:
+			_watch_camp_ground(node)
 
 
 # A room with a light of its own stands in the park.
@@ -438,6 +448,7 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	Stoplogs.set_pond_mirror_hook(Callable())
 	drop_raised()
 
 
@@ -446,6 +457,26 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	elif node.get_script() == CampGround:
+		_watch_camp_ground(node)
+
+
+func _watch_camp_ground(land: Node3D) -> void:
+	if not is_instance_valid(land):
+		return
+	if land.ground_material() != null:
+		_register_camp_puddles(land)
+	else:
+		var on_ready := _register_camp_puddles.bind(land)
+		if not land.ground_ready.is_connected(on_ready):
+			land.ground_ready.connect(on_ready, CONNECT_ONE_SHOT)
+
+
+func _register_camp_puddles(land: Node3D) -> void:
+	if not is_instance_valid(land):
+		return
+	for spec: Dictionary in land.puddle_mirror_specs():
+		PlanarMirror.register_surface(land, spec)
 
 
 # The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.

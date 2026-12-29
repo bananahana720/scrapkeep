@@ -42,6 +42,7 @@ varying vec3 world;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/works_hall.gdshaderinc"
+#include "res://assets/shaders/planar_mirror.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -206,7 +207,18 @@ void fragment() {
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * mix(ground_light, sky_light, skyward) * shade_fill * panel.b;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	EMISSION += col * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz,
-		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, ROUGHNESS);
+	vec3 world_norm = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 from_eye = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
+	EMISSION += col * hall_firelight(spot, world_norm);
+	vec3 fallback_mirror = hall_mirror(spot, world_norm, from_eye, ROUGHNESS);
+	if (still > 0.0 && planar_mirror_active > 0.001) {
+		vec3 refl_ray = reflect(from_eye, world_norm);
+		vec4 live = planar_mirror_sample(spot, refl_ray, 18.0);
+		float facing = clamp(dot(-from_eye, world_norm), 0.0, 1.0);
+		float fresnel = (0.04 + 0.96 * pow(1.0 - facing, 5.0)) * pow(1.0 - ROUGHNESS, 2.0);
+		vec3 live_mirror = live.rgb * fresnel * still;
+		EMISSION += mix(fallback_mirror, live_mirror, planar_mirror_active * live.a);
+	} else {
+		EMISSION += fallback_mirror;
+	}
 }

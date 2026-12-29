@@ -114,6 +114,11 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, mix(vec3(0.105, 0.064, 0.044), soil.albedo * vec3(0.62, 0.56, 0.52), 0.25), water);
 		ROUGHNESS = water > 0.6 ? 0.05 : ROUGHNESS;
 		AO = mix(AO, 1.0, water);
-		EMISSION = mix(EMISSION, evening(place, back) * mirror, water);
+		vec3 refl = evening(place, back);
+		if (planar_mirror_active > 0.001) {
+			vec4 live = planar_mirror_sample(place + home, back, 16.0);
+			refl = mix(refl, live.rgb, planar_mirror_active * live.a);
+		}
+		EMISSION = mix(EMISSION, refl * mirror, water);
 	}
 }
