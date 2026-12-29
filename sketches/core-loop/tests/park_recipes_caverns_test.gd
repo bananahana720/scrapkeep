@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC5): the flooded-cavern family of design-v3/PARK.md section 4: cenote_pool, flooded_shaft, cavern_shell.
 # Written red first (before tools/blender/park/caverns.py and the GLBs exist), then built to pass.
@@ -43,11 +44,14 @@ const SPACING := 400.0
 const APPROACH_M := 14.0
 const SENSOR_LEAD_M := 6.0
 
-var _t := T.new("park_recipes_caverns_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_caverns_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 
