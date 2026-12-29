@@ -151,9 +151,9 @@ const RAY_SHARE := 0.55
 const TIP_UP := 1.5
 # A ball behind the skip, or beside the ramp and not yet so far out, has the plate on the far side of the heap: it is led
 # to a place this far out and this far beside the foot first.
-const ROUND_UNTIL := 66.0
+const ROUND_UNTIL := 58.0
 const COMES_IN := 2.0
-const ROUND_AT := Vector2(FOOT + 6.0, MOUTH + 6.0)
+const ROUND_AT := Vector2(FOOT, MOUTH + 2.0)
 # Where the cable from the plate ends beyond the edge of the slope, and in how many steps it follows it.
 const CABLE_OUT := 0.9
 const CABLE_STEPS := 6

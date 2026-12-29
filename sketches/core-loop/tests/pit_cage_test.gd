@@ -966,6 +966,14 @@ func _first_rocks(hz: int) -> void:
 		# Round and round the pit's floor, off the ramps.
 		var way: Vector3 = (player.shown_position() - pit.rig.global_position).slide(Vector3.UP)
 		var onward := way.normalized().cross(Vector3.UP) + way.normalized() * clampf((62.0 - way.length()) / 10.0, -1.0, 1.0)
+		for fall: Dictionary in pit.ore.falls:
+			if not fall["down"]:
+				var to_mark: Vector3 = (fall["at"] - player.shown_position()).slide(Vector3.UP)
+				if to_mark.length() < pit.OreFall.RADIUS + 14.0 and to_mark.dot(onward.normalized()) > -pit.OreFall.RADIUS:
+					var sidestep := to_mark.cross(Vector3.UP).normalized() if to_mark.length() > 0.1 else way.normalized()
+					if sidestep.dot(way) * (way.length() - 62.0) > 0.0:
+						sidestep = -sidestep
+					onward = onward.normalized() + sidestep * 2.5
 		if i % maxi(1, hz / 10) == 0:
 			game.camera.snap(onward.normalized())
 		await physics_frame

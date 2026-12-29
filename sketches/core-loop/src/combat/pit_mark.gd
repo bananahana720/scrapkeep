@@ -39,7 +39,7 @@ var _age := INF
 
 
 # `outs` are the ways the ramps run out from the shaft. `open` says which ramps are worth striking now.
-func step(delta: float, ball: Vector3, velocity: Vector3, marks: Array[Vector3], outs: Array[Vector3], open: Array[bool]) -> void:
+func step(delta: float, ball: Vector3, velocity: Vector3, marks: Array[Vector3], outs: Array[Vector3], open: Array[bool], way_round := Vector3.INF) -> void:
 	if held < 0:
 		_take(_headed(ball, velocity, marks, outs, open))
 		if held < 0:
@@ -51,7 +51,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, marks: Array[Vector3],
 		_followed = false
 	var away := _flat(marks[held] - ball).length()
 	var headed := _headed(ball, velocity, marks, outs, open)
-	_followed = _followed or away <= NEAR or _heads(ball, velocity, marks[held], outs[held])
+	var leads := way_round.is_finite() and _flat(velocity).length() >= GOES and _flat(velocity).normalized().dot(_flat(way_round - ball).normalized()) >= STRAIGHT
+	_followed = _followed or away <= NEAR or leads or _heads(ball, velocity, marks[held], outs[held])
 	_gone = _gone + delta if away > LET_GO else 0.0
 	if _gone >= GONE_SECONDS:
 		_followed = false

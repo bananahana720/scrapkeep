@@ -840,7 +840,8 @@ func _hold_mark(warden, delta: float) -> void:
 	if _ramp >= 0 and mark_on.held != _ramp:
 		mark_on.start_at(_ramp)
 	if not lesson.busy():
-		mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
+		mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open,
+			rig.round_mark(mark_on.held, _round) if out != null and _round != 0.0 and mark_on.held >= 0 else Vector3.INF)
 	if _wants_ram(warden):
 		mark_on.point_at("cage", rig.cage_mark(warden.target.ball_position()), delta)
 	else:
@@ -1160,7 +1161,10 @@ func _lead_to_mark(at: Vector3, warden) -> void:
 	rig.flare()
 	if _wants_ram(warden):
 		return
-	_say(warden, {"skip": mark_on.held, "answer": Hoist.NOTHING, "reach": 0.0})
+	# A miss elsewhere points to the active ramp without silencing a real pass there.
+	rig.answer(mark_on.held, Hoist.NOTHING, 0.0)
+	if warden.fleet != null and (_since_said > ONE_PASS or _said["skip"] != mark_on.held):
+		warden.fleet.events().world_fact.emit(ANSWERS[Hoist.NOTHING], rig.skip_mark(mark_on.held))
 
 
 func _arrived(warden) -> bool:

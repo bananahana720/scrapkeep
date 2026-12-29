@@ -359,6 +359,7 @@ func _step_cage(delta: float) -> void:
 		if not is_open():
 			# One that was not struck in time takes one more share, not all of them.
 			_kept = shares() - 1 if from_above else 0
+			_hang = HANG if from_above else 0.0
 			_events.append({"kind": SANK})
 		return
 	if showing():
