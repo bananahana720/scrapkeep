@@ -104,6 +104,8 @@ const PINS := {
 	"res://src/world/pockets/pocket_draw.gd": 6,
 	"res://src/world/pockets/pocket_library.gd": 2,
 	"res://src/world/pylon_bite.gd": 1,
+	# Each row names the park its rail sign stands in, as its data.
+	"res://src/world/rail_signs.gd": 4,
 	"res://src/world/scatter.gd": 1,
 	"res://src/world/stone_line.gd": 1,
 	"res://src/world/terrain.gd": 2,
