@@ -295,7 +295,7 @@ func _hooked() -> void:
 			for i in mini(to_pin, mini(plain.speeds.size(), hooked.speeds.size())):
 				worst = minf(worst, hooked.speeds[i] / maxf(plain.speeds[i], 0.1))
 			t.check("(c) and takes no more than 5 percent: %s" % label, worst >= 0.95, "%.1f%% of an unhooked ball's" % (worst * 100.0))
-			t.check("(c) the swing never stalls it: %s" % label, hooked.slowest >= hooked.at_hook * 0.9 and hooked.fastest <= 31.0,
+			t.check("(c) the swing never stalls it: %s" % label, hooked.slowest >= hooked.at_hook * 0.9 and hooked.fastest <= Augments.SWING_TOW_MPS + 2.0,
 				"%.1f at the hook, %.1f to %.1f after" % [hooked.at_hook, hooked.slowest, hooked.fastest])
 	_ran.append("_hooked")
 
