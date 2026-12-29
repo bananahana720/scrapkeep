@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 # PLANT --plant-braked -> [gate momentum stage 1]
 extends SceneTree
 
@@ -23,7 +24,7 @@ const TICK_LIMIT := 90 * 150
 
 var _game
 var _source := Intent.Scripted.new()
-var _t := T.new("spine_run_test")
+var _t: T
 var _ticks := 0
 var _started := false
 var _done := false
@@ -45,6 +46,9 @@ var _arena := {}
 
 
 func _initialize() -> void:
+	_t = T.new("spine_run_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.table = "park"
 	_game.test_mode = true
@@ -52,6 +56,8 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
+	if _t.refused:
+		return true
 	if _done:
 		return true
 	if not _started:

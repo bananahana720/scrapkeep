@@ -19,11 +19,19 @@ import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtim
 import { enterQueue } from "./lib/queue.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { gitOptional } from "./lib/git.mjs";
-import { keyNow, readReceipt, rowsNow, trunkBase, writeReceipt } from "./lib/ready-state.mjs";
+import {
+  keyNow,
+  keyOf,
+  readReceipt,
+  rowsNow,
+  trunkBase,
+  writeReceipt,
+} from "./lib/ready-state.mjs";
 import {
   atRisk,
   changedSince as changedSinceBase,
   listScripts,
+  loadedAlone,
   scriptsToLoad,
   slowdown,
   textsAt,
@@ -261,6 +269,11 @@ const uidOf = (file) => {
 // quirk: the engine takes the path when a UID is wrong and may know a stale one from its cache, so both are read here.
 export function brokenReferences(sketchDir, files) {
   const faults = [];
+  const uids = new Map();
+  const cachedUid = (file) => {
+    if (!uids.has(file)) uids.set(file, uidOf(file));
+    return uids.get(file);
+  };
   for (const rel of files) {
     const text = readFileSync(path.join(sketchDir, rel), "utf8");
     for (const [line] of text.matchAll(/^\[ext_resource .*\]$/gm)) {
@@ -268,12 +281,13 @@ export function brokenReferences(sketchDir, files) {
       const uid = /\buid="([^"]+)"/.exec(line)?.[1];
       if (!target) continue;
       const file = path.join(sketchDir, target);
-      if (!existsSync(file))
+      if (!uids.has(file) && !existsSync(file))
         faults.push(`${SKETCH}/${rel}  names res://${target}, which is not there`);
-      else if (uid && uidOf(file) && uid !== uidOf(file))
-        faults.push(
-          `${SKETCH}/${rel}  names ${uid} for res://${target}, whose UID is ${uidOf(file)}`,
-        );
+      else if (uid) {
+        const actual = cachedUid(file);
+        if (actual && uid !== actual)
+          faults.push(`${SKETCH}/${rel}  names ${uid} for res://${target}, whose UID is ${actual}`);
+      }
     }
   }
   return faults;
@@ -283,7 +297,7 @@ const isSource = (rel) => rel.startsWith("src/");
 
 // quirk: Longest first, so that a computer with few cores ends them close together. `asked` are the scripts outside src/
 // quirk: that a quick run reads; a full run reads all of them.
-export function planParts(work, { scripts, scenes, asked, full }) {
+export function planParts(work, { scripts, scenes, asked, alone = [], full }) {
   const list = (name, files) => {
     const file = path.join(work, `${name}.txt`);
     writeFileSync(file, files.map((rel) => `res://${rel}`).join("\n"));
@@ -308,10 +322,14 @@ export function planParts(work, { scripts, scenes, asked, full }) {
     return part(name, [`--scripts=${list(name, own)}`, ...files], true);
   });
   const places = part("places", [source, "--screens", `--stages=${OTHER_PARKS.join(",")}`]);
+  const isolated = alone.map((rel, at) =>
+    part(`alone-${at + 1}`, [`--scripts=${list(`alone-${at + 1}`, [rel])}`], true),
+  );
   return [
     part("game", [source, ...(full ? [`--fight=${FIGHT_S}`] : [])]),
     ...(full ? [places] : []),
     ...reading,
+    ...isolated,
   ];
 }
 
@@ -322,10 +340,13 @@ const LISTENS = [
 ];
 const withoutComments = (text) =>
   text.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|#.*$/gm, (_all, quoted) => quoted ?? "");
-const listened = (code) =>
-  new Set(
-    LISTENS.flatMap((how) => [...withoutComments(code).matchAll(how)].map(([, name]) => name)),
-  );
+const listened = (code) => {
+  if (!code.includes("connect") && !code.includes("await")) return new Set();
+  const clean = code.includes("#") ? withoutComments(code) : code;
+  const found = new Set();
+  for (const how of LISTENS) for (const [, name] of clean.matchAll(how)) found.add(name);
+  return found;
+};
 
 // quirk: a signal that lost its last listener is no error to the engine, the thing it announces just stops happening.
 // quirk: Told by name only: two signals of one name count as one.
@@ -346,10 +367,23 @@ export function lostListeners(texts, earlier) {
 
 // quirk: What this work did since the trunk, which was itself played whole when it was pushed: the scripts outside src/ that
 // quirk: differ and those that use a name whose declaration differs, and the signals that lost their listener.
-export function workSince(root, sketchDir, base) {
+export function workSince(root, sketchDir, base, { full = false } = {}) {
   const changed = changedSinceBase(root, base, SKETCH)
     .filter((file) => file.endsWith(".gd"))
     .map((file) => file.slice(SKETCH.length + 1));
+  if (!changed.length) return { asked: [], lost: [], alone: [] };
+  if (full) {
+    const changedSource = changed.filter(isSource);
+    const earlier = changedSource.length ? textsAt(root, base, changedSource, SKETCH) : [];
+    const texts = new Map(
+      listScripts(sketchDir).map((rel) => [rel, readFileSync(path.join(sketchDir, rel), "utf8")]),
+    );
+    return {
+      asked: [],
+      lost: earlier.length ? lostListeners(texts, earlier) : [],
+      alone: loadedAlone(texts, changed),
+    };
+  }
   const { first, users, texts } = scriptsToLoad(sketchDir, changed);
   const earlier = textsAt(root, base, changed, SKETCH);
   return {
@@ -358,6 +392,7 @@ export function workSince(root, sketchDir, base) {
       texts,
       earlier.filter(([rel]) => isSource(rel)),
     ),
+    alone: loadedAlone(texts, changed),
   };
 }
 
@@ -447,8 +482,8 @@ async function runParts(parts, width, options) {
 
 // quirk: a stamp speaks for a commit. With uncommitted edits the import is good as long as nothing it reads has changed:
 // quirk: of a script only its class lines, of every other file all of it.
-function importDigest(root) {
-  const lines = rowsNow(root)
+export function importDigest(root, rows = rowsNow(root)) {
+  const lines = rows
     .filter(({ file }) => file.startsWith(SKETCH))
     .map(({ oid, file }) => {
       if (!file.endsWith(".gd")) return `${oid} ${file}`;
@@ -461,7 +496,10 @@ function importDigest(root) {
 function bringImportUpToDate(root) {
   const kept = path.join(root, SKETCH, ".godot", "scrapkeep-ready-import.txt");
   if (checkImportStamp(root, SKETCH, { restoreSidecars: true }).ok) return null;
-  if (existsSync(kept) && readFileSync(kept, "utf8") === importDigest(root)) return null;
+  if (existsSync(kept)) {
+    const rows = rowsNow(root);
+    if (readFileSync(kept, "utf8") === importDigest(root, rows)) return { rows };
+  }
   const from = performance.now();
   if (!existsSync(path.join(root, SKETCH, ".godot", "imported")))
     console.log(
@@ -473,8 +511,9 @@ function bringImportUpToDate(root) {
     env: { ...process.env, CPUQ_HELD: process.env.CPUQ_HELD || "ready" },
   });
   if (ran.status !== 0) return { error: `${ran.stdout}${ran.stderr}`.trim().slice(-2000) };
-  writeFileSync(kept, importDigest(root));
-  return { seconds: (performance.now() - from) / 1000 };
+  const rows = rowsNow(root);
+  writeFileSync(kept, importDigest(root, rows));
+  return { seconds: (performance.now() - from) / 1000, rows };
 }
 
 export function verdictOf(results, extra) {
@@ -520,18 +559,24 @@ export function record(key, receipt, folder) {
   writeReceipt(key, { ...receipt, ...(fullRed ? { fullRed } : {}) }, folder);
 }
 
-async function main(argv) {
+export async function main(
+  argv,
+  { root = REPO_ROOT, godot, receiptDir, quiet = quietFile() } = {},
+) {
   const { values } = parseCliArgs(argv, {
     flags: ["help", "full", "again", "shrink"],
     values: ["only", "unfinished", "base"],
   });
   if (values.help) return console.log(HELP) ?? 0;
-  const root = REPO_ROOT;
   const before = keyNow(root);
-  const kept = readReceipt(before);
+  const kept = readReceipt(before, receiptDir);
   if (values.unfinished) {
     if (kept?.verdict === "pass") return console.log("ready: these files have passed.") ?? 0;
-    record(before, { verdict: "unfinished", why: values.unfinished, was: kept?.verdict });
+    record(
+      before,
+      { verdict: "unfinished", why: values.unfinished, was: kept?.verdict },
+      receiptDir,
+    );
     console.log(`ready: NOT DONE, without a pass (${values.unfinished}). Say so in the report.`);
     return 0;
   }
@@ -547,7 +592,7 @@ async function main(argv) {
     console.log(`ready: PASS, these files were played at ${kept.at}`);
     return 0;
   }
-  const until = quietUntil(quietFile());
+  const until = quietUntil(quiet);
   if (until) {
     console.error(
       `ready: NOT RUN, this computer is measuring until ${until.toTimeString().slice(0, 5)}.`,
@@ -565,16 +610,18 @@ async function main(argv) {
     console.error(
       `${imported.error}\nready: THE CHECK IS BROKEN, the import did not end well. This says nothing about the game's scripts.`,
     );
-    record(before, { verdict: "broken" });
+    record(before, { verdict: "broken" }, receiptDir);
     return BROKEN;
   }
-  if (imported) console.log(`ready: imported first (${imported.seconds.toFixed(1)} s)`);
+  if (imported?.seconds !== undefined)
+    console.log(`ready: imported first (${imported.seconds.toFixed(1)} s)`);
 
   // quirk: an import writes missing .uid files, so what is played is named after it.
-  const key = keyNow(root);
+  const rows = imported?.rows ?? rowsNow(root);
+  const key = keyOf(rows);
   const started = performance.now();
   const sketchDir = path.join(root, SKETCH);
-  const files = rowsNow(root).map(({ file }) => file);
+  const files = rows.map(({ file }) => file);
   const inSketch = (ending) =>
     files
       .filter((file) => file.startsWith(`${SKETCH}/`) && ending.test(file))
@@ -591,11 +638,11 @@ async function main(argv) {
     throw new Error(
       "there is no trunk to compare with; git fetch origin t3/trunk, or name one with --base",
     );
-  const { asked, lost } = workSince(root, sketchDir, base);
+  const { asked, lost, alone } = workSince(root, sketchDir, base, { full });
   let results;
   let width;
   try {
-    const parts = planParts(work, { scripts, scenes, asked, full }).filter(
+    const parts = planParts(work, { scripts, scenes, asked, alone, full }).filter(
       ({ name }) => !values.only || name.startsWith(values.only),
     );
     if (!parts.length) throw new Error(`no part begins with ${values.only}`);
@@ -607,7 +654,7 @@ async function main(argv) {
     results = await runParts(parts, width, {
       work,
       sketchDir,
-      engine: testGodot(resolveGodotBinary()),
+      engine: testGodot(godot ?? resolveGodotBinary()),
       limitS: PART_S * slower * (width < parts.length ? 2 : 1),
     });
     for (const { name, log } of results) writeFileSync(path.join(folder, `${name}.log`), log);
@@ -646,7 +693,7 @@ async function main(argv) {
   const course = / course (\w+)$/m.exec(
     results.find(({ name }) => name === "game")?.log ?? "",
   )?.[1];
-  const earlier = readReceipt(key)?.course;
+  const earlier = readReceipt(key, receiptDir)?.course;
   if (course && earlier && course !== earlier)
     extra.push(
       `the fight took another course (${course}) than before with these files (${earlier})`,
@@ -683,13 +730,13 @@ async function main(argv) {
     console.error("ready: NO VERDICT, files changed while the check ran. Run it again.");
     return BROKEN;
   }
-  if (!partial && !full && outcome.verdict === "pass" && readReceipt(key)?.fullRed) {
+  if (!partial && !full && outcome.verdict === "pass" && readReceipt(key, receiptDir)?.fullRed) {
     console.error(
       "ready: RED still. A full run of these files was red: npm run sketch:ready -- --full",
     );
     return 1;
   }
-  if (!partial) record(key, { verdict: outcome.verdict, full, seconds, course });
+  if (!partial) record(key, { verdict: outcome.verdict, full, seconds, course }, receiptDir);
   show(outcome, { seconds, width, partial, folder, full });
   const target = TARGET_S[full ? "full" : "quick"];
   if (outcome.verdict === "pass" && seconds > target)

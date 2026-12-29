@@ -208,3 +208,58 @@ test("Rule N8 names a script that gives the game a private folder and never remo
     [],
   );
 });
+
+test("single-lex checkNodeArch matches standalone N2/N3/N5/N8 with comments before regexes and inline comments", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-parity-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    mkdirSync(path.join(tmp, "tests"), { recursive: true });
+    writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ scripts: { test: "" } }));
+
+    const scriptSrc = [
+      "const r =",
+      "  // quirk: regex right after comment",
+      "  /foo\\/bar'GODOT_BIN/g;",
+      "const y = return /* prose */ /abc\\/def/g;",
+      "const bad = process /* prose2 */ .env.UNREGISTERED_PARITY_VAR;",
+      "env[/* quirk: xdg */ `XDG_${kind}_HOME`] = out;",
+      "const state = godotStateEnv /* prose3 */ (dir);",
+    ].join("\n");
+    writeFileSync(path.join(tmp, "scripts", "quirky.mjs"), scriptSrc + "\n");
+
+    const helperSrc = [
+      "export const bin = process.env.GODOT_BIN;",
+      "export const state = godotStateEnv(dir);",
+      "export const extra = process.env.UNREGISTERED_HELPER_VAR;",
+      "// prose in tests helper",
+    ].join("\n");
+    writeFileSync(path.join(tmp, "tests", "helper.mjs"), helperSrc + "\n");
+
+    const { findings } = checkNodeArch(tmp, { rules: ["N2", "N3", "N5", "N8"] });
+    const standalone = [
+      ...scanRuleN2Source(scriptSrc + "\n", "scripts/quirky.mjs"),
+      ...scanRuleN3Source(scriptSrc + "\n", "scripts/quirky.mjs"),
+      ...scanRuleN3Source(helperSrc + "\n", "tests/helper.mjs"),
+      ...scanRuleN5(tmp, ["scripts/quirky.mjs", "tests/helper.mjs"]),
+      ...scanRuleN8Source(scriptSrc + "\n", "scripts/quirky.mjs"),
+    ];
+
+    assert.deepEqual(findings, standalone);
+    assert.deepEqual(
+      findings.map((f) => [f.rule, f.file, f.line, f.token]),
+      [
+        ["N2", "scripts/quirky.mjs", 6, "XDG_${...}_HOME"],
+        ["N3", "scripts/quirky.mjs", 4, "/* prose */"],
+        ["N3", "scripts/quirky.mjs", 5, "/* prose2 */"],
+        ["N3", "scripts/quirky.mjs", 6, "/* quirk: xdg */"],
+        ["N3", "scripts/quirky.mjs", 7, "/* prose3 */"],
+        ["N3", "tests/helper.mjs", 4, "// prose in tests helper"],
+        ["N5", "scripts/quirky.mjs", 5, "UNREGISTERED_PARITY_VAR"],
+        ["N5", "tests/helper.mjs", 3, "UNREGISTERED_HELPER_VAR"],
+        ["N8", "scripts/quirky.mjs", 7, "godotStateEnv"],
+      ],
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

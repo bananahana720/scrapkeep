@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -18,7 +19,7 @@ const BALL_OUT := Vector3(10.0, 1.2, 0.0)
 # The meltdown numbers this unit must not change (warden.gd, the W01 slag lane).
 const SLAG := {"SLAG_LENGTH": 14.0, "SLAG_WIDTH": 4.0, "SLAG_SECONDS": 6.0, "SLAG_WARN": 1.0, "MELTDOWN_WINDOW": 1.5}
 
-var _t := T.new("warden_reactor_test")
+var _t
 var _game
 var _player
 var _combat
@@ -26,6 +27,9 @@ var _source := Intent.Scripted.new()
 
 
 func _initialize() -> void:
+	_t = T.new("warden_reactor_test")
+	if _t.refused:
+		return
 	_run()
 
 

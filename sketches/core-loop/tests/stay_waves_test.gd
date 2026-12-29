@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+# smoke: fixed-fps=15 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_company_rig.gd"
 
 # A stay goes on costing: the next wave of its machines comes after the row's time (src/world/stay_place.gd).
@@ -7,6 +7,9 @@ const EVERY_S := 8.0
 
 
 func _initialize() -> void:
+	t = T.new("stay_waves_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
+const WardenAudioRig := preload("res://tests/support/warden_audio_rig.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -97,21 +97,10 @@ func _band_on_the_fight(label: String, audio) -> void:
 		"%s, %.1f ms off" % ["the engine's bars began on the band's" if engine_later else "the band came back on the engine's bar", off_ms] if playing else "no band plays to measure")
 
 
-func _boot() -> Game:
-	var game := Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.player.set_frozen(true)
-	game.run.mass = 100.0
+func _boot() -> WardenAudioRig:
 	_band_back = -1
-	var audio = game.presentation.audio
-	audio.bake_now()
-	audio.set_process(false)
-	audio.advance_music(0)
+	var game := WardenAudioRig.new()
+	game.setup(root)
 	return game
 
 

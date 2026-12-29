@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
+import { godotIdentity, stampPath, writeImportStamp } from "../scripts/import-stamp.mjs";
 
 import {
   aggregateOutcomes,
@@ -479,4 +481,273 @@ test("parseShotInvocation and buildShotDevConsoleArgs rewire play shot to dev-co
   assert.equal(argv[1], "run");
   assert.ok(argv.includes("--drawn"));
   assert.ok(argv.includes("--out"));
+});
+
+async function fakeWorktreeSketch() {
+  const treePath = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-play-wt-"));
+  const dir = path.join(treePath, "sketches", "demo");
+  await mkdir(path.join(dir, "tests"), { recursive: true });
+  await writeFile(path.join(dir, "tests", "a_test.gd"), "extends SceneTree\n");
+  return {
+    treePath,
+    entry: { id: "demo", directory: dir, treePath },
+    done: () => rm(treePath, { recursive: true, force: true }),
+  };
+}
+
+test("testEntry skips --import on stamp hit, emits cached import result, and uses entry.treePath", async () => {
+  const sketch = await fakeWorktreeSketch();
+  try {
+    const checked = [];
+    const written = [];
+    const ran = [];
+    const reported = [];
+    const result = await testEntry(sketch.entry, 2, {
+      run: async (label, args) => {
+        ran.push({ label, args });
+        return { label, ok: true, status: 0, crashed: false, output: "" };
+      },
+      report: (r) => {
+        reported.push(r);
+        return r.ok;
+      },
+      checkStamp: (entryRoot, sketchRel) => {
+        checked.push({ entryRoot, sketchRel });
+        return { ok: true, reason: "" };
+      },
+      writeStamp: (entryRoot, sketchRel) => {
+        written.push({ entryRoot, sketchRel });
+      },
+      env: {},
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(checked, [{ entryRoot: sketch.treePath, sketchRel: "sketches/demo" }]);
+    assert.deepEqual(written, []);
+    assert.deepEqual(
+      ran.map((r) => r.label),
+      ["demo boot", "demo a_test.gd"],
+    );
+    assert.deepEqual(result.results[0], {
+      label: "demo import",
+      ok: true,
+      reason: "cached",
+      status: 0,
+      crashed: false,
+      output: "",
+    });
+    assert.deepEqual(reported[0], result.results[0]);
+    assert.equal(result.results.length, 3);
+    const agg = aggregateOutcomes([result.results]);
+    assert.deepEqual(agg.get("demo import"), ["pass"]);
+  } finally {
+    await sketch.done();
+  }
+});
+
+test("testEntry runs --import on stamp miss and writes stamp only on success", async () => {
+  const sketch = await fakeWorktreeSketch();
+  try {
+    const written = [];
+    const ran = [];
+    const okRun = await testEntry(sketch.entry, 2, {
+      run: async (label, args) => {
+        ran.push({ label, args });
+        return { label, ok: true, status: 0, crashed: false, output: "" };
+      },
+      report: (r) => r.ok,
+      checkStamp: () => ({ ok: false, reason: "stale" }),
+      writeStamp: (entryRoot, sketchRel) => written.push({ entryRoot, sketchRel }),
+      env: {},
+    });
+    assert.equal(okRun.ok, true);
+    assert.equal(ran[0].label, "demo import");
+    assert.ok(ran[0].args.includes("--import"));
+    assert.deepEqual(written, [{ entryRoot: sketch.treePath, sketchRel: "sketches/demo" }]);
+
+    const writtenOnFail = [];
+    const ranOnFail = [];
+    const failRun = await testEntry(sketch.entry, 2, {
+      run: async (label) => {
+        ranOnFail.push(label);
+        return { label, ok: false, status: 1, crashed: false, output: "ERROR: bad" };
+      },
+      report: (r) => r.ok,
+      checkStamp: () => ({ ok: false, reason: "stale" }),
+      writeStamp: (entryRoot, sketchRel) => writtenOnFail.push({ entryRoot, sketchRel }),
+      env: {},
+    });
+    assert.equal(failRun.ok, false);
+    assert.deepEqual(ranOnFail, ["demo import"]);
+    assert.deepEqual(writtenOnFail, []);
+  } finally {
+    await sketch.done();
+  }
+});
+
+test("testEntry bypasses stamp hit when SMOKE_FORCE_IMPORT=1", async () => {
+  const sketch = await fakeWorktreeSketch();
+  try {
+    let checkCalls = 0;
+    const written = [];
+    const ran = [];
+    const result = await testEntry(sketch.entry, 2, {
+      run: async (label) => {
+        ran.push(label);
+        return { label, ok: true, status: 0, crashed: false, output: "" };
+      },
+      report: (r) => r.ok,
+      checkStamp: () => {
+        checkCalls += 1;
+        return { ok: true, reason: "" };
+      },
+      writeStamp: (entryRoot, sketchRel) => written.push({ entryRoot, sketchRel }),
+      env: { SMOKE_FORCE_IMPORT: "1" },
+    });
+    assert.equal(result.ok, true);
+    assert.equal(checkCalls, 0);
+    assert.deepEqual(ran, ["demo import", "demo boot", "demo a_test.gd"]);
+    assert.deepEqual(written, [{ entryRoot: sketch.treePath, sketchRel: "sketches/demo" }]);
+  } finally {
+    await sketch.done();
+  }
+});
+
+test("testEntry fails closed and runs --import for non-worktree or escaping relative paths", async () => {
+  const sketch = await fakeWorktreeSketch();
+  const outside = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-play-outside-"));
+  try {
+    for (const entry of [
+      { id: "no-tree", directory: sketch.entry.directory },
+      { id: "escape", directory: sketch.entry.directory, treePath: outside },
+      { id: "same-root", directory: sketch.entry.directory, treePath: sketch.entry.directory },
+    ]) {
+      let checkCalls = 0;
+      let writeCalls = 0;
+      const ran = [];
+      const result = await testEntry(entry, 2, {
+        run: async (label) => {
+          ran.push(label);
+          return { label, ok: true, status: 0, crashed: false, output: "" };
+        },
+        report: (r) => r.ok,
+        checkStamp: () => {
+          checkCalls += 1;
+          return { ok: true, reason: "" };
+        },
+        writeStamp: () => {
+          writeCalls += 1;
+        },
+        env: {},
+      });
+      assert.equal(result.ok, true, entry.id);
+      assert.equal(checkCalls, 0, entry.id);
+      assert.equal(writeCalls, 0, entry.id);
+      assert.equal(ran[0], `${entry.id} import`, entry.id);
+    }
+  } finally {
+    await sketch.done();
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("testEntry with custom run and no stamp callbacks never touches real import stamps", async () => {
+  const sketch = await fakeWorktreeSketch();
+  try {
+    const ran = [];
+    const result = await testEntry(sketch.entry, 2, {
+      run: async (label) => {
+        ran.push(label);
+        return { label, ok: true, status: 0, crashed: false, output: "" };
+      },
+      report: (r) => r.ok,
+      env: {},
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(ran, ["demo import", "demo boot", "demo a_test.gd"]);
+  } finally {
+    await sketch.done();
+  }
+});
+
+test("play.mjs test uses each worktree's own root for import stamps across repeats", async () => {
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-play-wt-e2e-"));
+  const cleanEnv = { ...process.env };
+  for (const key of Object.keys(cleanEnv)) {
+    if (key.startsWith("GIT_")) delete cleanEnv[key];
+  }
+  delete cleanEnv.SMOKE_FORCE_IMPORT;
+  const git = (cwd, ...args) => {
+    const res = spawnSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", cwd, ...args],
+      { encoding: "utf8", env: cleanEnv },
+    );
+    assert.equal(res.status, 0, res.stderr);
+  };
+  try {
+    const main = path.join(scratch, "main");
+    const wt2 = path.join(scratch, "wt2");
+    await mkdir(path.join(main, "sketches/core-loop/tests"), { recursive: true });
+    await writeFile(path.join(main, "sketches/core-loop/project.godot"), "config_version=5\n");
+    await writeFile(
+      path.join(main, "sketches/core-loop/tests/ok_test.gd"),
+      'extends SceneTree\nfunc _init():\n\tprint("ok_test: PASS (1 checks)")\n\tquit(0)\n',
+    );
+    await writeFile(path.join(main, ".gitignore"), ".godot/\nartifacts/\n");
+    await cp(path.join(root, "scripts"), path.join(main, "scripts"), { recursive: true });
+
+    git(main, "init", "-q", "-b", "trunk");
+    git(main, "add", "-A");
+    git(main, "commit", "-q", "-m", "fixture");
+    git(main, "worktree", "add", "-q", "-b", "wt2", wt2);
+
+    const logFile = path.join(scratch, "imports.log");
+    const fakeGodot = path.join(scratch, "fake-godot");
+    await writeFile(
+      fakeGodot,
+      `#!/bin/sh
+is_import=0
+project=""
+prev=""
+for arg in "$@"; do
+  if [ "$arg" = "--import" ]; then is_import=1; fi
+  if [ "$prev" = "--path" ]; then project="$arg"; fi
+  prev="$arg"
+done
+if [ "$is_import" = "1" ]; then
+  echo "IMPORT:$project" >> "${logFile}"
+  mkdir -p "$project/.godot"
+  printf 'uid' > "$project/.godot/uid_cache.bin"
+  exit 0
+fi
+case "$*" in
+  *ok_test.gd*)
+    echo "ok_test: PASS (1 checks)"
+    exit 0
+    ;;
+esac
+exit 0
+`,
+    );
+    await chmod(fakeGodot, 0o755);
+
+    await mkdir(path.join(main, "sketches/core-loop/.godot"), { recursive: true });
+    await writeFile(path.join(main, "sketches/core-loop/.godot/uid_cache.bin"), "uid");
+    writeImportStamp(main, "sketches/core-loop", { godot: godotIdentity(fakeGodot) });
+    assert.equal(existsSync(stampPath(wt2, "sketches/core-loop")), false);
+
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(main, "scripts/play.mjs"), "test", "wt2", "--repeat=2", "--jobs=1"],
+      { cwd: main, encoding: "utf8", env: { ...cleanEnv, GODOT_BIN: fakeGodot } },
+    );
+    assert.equal(ran.status, 0, ran.stdout + "\n" + ran.stderr);
+    const importLines = readFileSync(logFile, "utf8")
+      .split("\n")
+      .filter((l) => l.startsWith("IMPORT:"));
+    assert.deepEqual(importLines, [`IMPORT:${path.join(wt2, "sketches/core-loop")}`]);
+    assert.equal(existsSync(stampPath(wt2, "sketches/core-loop")), true);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 });

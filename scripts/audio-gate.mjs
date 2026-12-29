@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
-import { sha256File, walkFiles } from "./lib/fs-walk.mjs";
+import { sha256File, sha256Hex, walkFiles } from "./lib/fs-walk.mjs";
 
 const root = REPO_ROOT;
 
@@ -110,12 +110,12 @@ export function readManifests(project) {
     }));
 }
 
-export function cueFindings(project, delivered = []) {
+export function cueFindings(project, delivered = [], manifests = null) {
   const bankPath = path.join(project, SFX_BANK);
   if (!existsSync(bankPath)) return [];
   const wired = wiredSet({
     bank: readFileSync(bankPath, "utf8"),
-    manifests: readManifests(project),
+    manifests: manifests ?? readManifests(project),
     files: walk(path.join(project, "assets"), AUDIO_EXT),
   });
   return missingCues(cueList(), wired, delivered);
@@ -313,6 +313,20 @@ export function readStemHashes(file) {
   return hashes;
 }
 
+function stemHashMismatch(rel, hashes, computeHash) {
+  if (!hashes.has(rel))
+    return {
+      file: rel,
+      why: `not listed in ${STEM_HASHES}; run scripts/music/mx stem-hashes after packing`,
+    };
+  if (computeHash() !== hashes.get(rel))
+    return {
+      file: rel,
+      why: `sha256 differs from ${STEM_HASHES} (a stale or re-encoded Ogg)`,
+    };
+  return null;
+}
+
 export function stemHashMismatches(hashFile, stemsDir, named) {
   const hashes = readStemHashes(hashFile);
   if (hashes === null) return null;
@@ -320,16 +334,8 @@ export function stemHashMismatches(hashFile, stemsDir, named) {
   for (const rel of [...new Set(named)].sort()) {
     const file = path.join(stemsDir, rel);
     if (!existsSync(file)) continue;
-    if (!hashes.has(rel))
-      rejected.push({
-        file: rel,
-        why: `not listed in ${STEM_HASHES}; run scripts/music/mx stem-hashes after packing`,
-      });
-    else if (sha256(file) !== hashes.get(rel))
-      rejected.push({
-        file: rel,
-        why: `sha256 differs from ${STEM_HASHES} (a stale or re-encoded Ogg)`,
-      });
+    const mismatch = stemHashMismatch(rel, hashes, () => sha256(file));
+    if (mismatch) rejected.push(mismatch);
   }
   return rejected;
 }
@@ -592,7 +598,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-export function missingInputs(args, manifests) {
+export function missingInputs(args, manifests = readManifests(args.project)) {
   const found = [];
   if (!existsSync(path.join(args.project, SFX_BANK)))
     found.push({
@@ -611,7 +617,7 @@ export function missingInputs(args, manifests) {
   return found;
 }
 
-export function hashFindings(project, manifests) {
+export function hashFindings(project, manifests = readManifests(project)) {
   const dir = path.join(project, MUSIC_DIR);
   const named = namedStems(manifests);
   if (!named.some((rel) => existsSync(path.join(dir, rel)))) return [];
@@ -656,32 +662,73 @@ export function oggLongestPage(data) {
   return rate > 0 && pages > 0 ? longest / rate : null;
 }
 
-export function pageFindings(project, manifests) {
+function pageFinding(rel, data) {
+  const seconds = oggLongestPage(data);
+  if (seconds === null || seconds <= MAX_OGG_PAGE_S) return null;
+  return {
+    kind: "pages",
+    where: rel,
+    what: `longest Ogg page holds ${round4(seconds)} s of audio (over ${MAX_OGG_PAGE_S}); run tools/ace/repage.py apply, then scripts/music/mx stem-hashes`,
+  };
+}
+
+export function pageFindings(project, manifests = readManifests(project)) {
   const dir = path.join(project, MUSIC_DIR);
   const found = [];
   for (const rel of [...new Set(namedStems(manifests))].sort()) {
     const file = path.join(dir, rel);
     if (!rel.endsWith(".ogg") || !existsSync(file)) continue;
-    const seconds = oggLongestPage(readFileSync(file));
-    if (seconds !== null && seconds > MAX_OGG_PAGE_S)
-      found.push({
-        kind: "pages",
-        where: rel,
-        what: `longest Ogg page holds ${round4(seconds)} s of audio (over ${MAX_OGG_PAGE_S}); run tools/ace/repage.py apply, then scripts/music/mx stem-hashes`,
-      });
+    const finding = pageFinding(rel, readFileSync(file));
+    if (finding) found.push(finding);
   }
   return found;
 }
 
+function stemFindings(project, manifests) {
+  const dir = path.join(project, MUSIC_DIR);
+  const present = [...new Set(namedStems(manifests))]
+    .sort()
+    .filter((rel) => existsSync(path.join(dir, rel)));
+  if (present.length === 0) return [];
+  const hashFile = path.join(dir, STEM_HASHES);
+  const hashes = readStemHashes(hashFile);
+  const hashFound =
+    hashes === null
+      ? [
+          {
+            kind: "unchecked",
+            where: hashFile,
+            what: "no stem hash list; packed Oggs not compared to what was cut",
+          },
+        ]
+      : [];
+  const pageFound = [];
+  for (const rel of present) {
+    const file = path.join(dir, rel);
+    const isOgg = rel.endsWith(".ogg");
+    const needHash = hashes !== null && hashes.has(rel);
+    const data = isOgg || needHash ? readFileSync(file) : null;
+    if (hashes !== null) {
+      const mismatch = stemHashMismatch(rel, hashes, () => sha256Hex(data));
+      if (mismatch) hashFound.push({ kind: "stale", where: mismatch.file, what: mismatch.why });
+    }
+    if (isOgg) {
+      const finding = pageFinding(rel, data);
+      if (finding) pageFound.push(finding);
+    }
+  }
+  return [...hashFound, ...pageFound];
+}
+
 export function run(args) {
   const delivered = args.music.flatMap((d) => walk(d, AUDIO_EXT));
+  const manifests = readManifests(args.project);
   const findings = [
-    ...missingInputs(args, readManifests(args.project)),
-    ...cueFindings(args.project, delivered),
+    ...missingInputs(args, manifests),
+    ...cueFindings(args.project, delivered, manifests),
   ];
   const rows = [];
-  if (!args.cuesOnly) findings.push(...hashFindings(args.project, readManifests(args.project)));
-  if (!args.cuesOnly) findings.push(...pageFindings(args.project, readManifests(args.project)));
+  if (!args.cuesOnly) findings.push(...stemFindings(args.project, manifests));
   if (!args.cuesOnly) {
     if (!hasFfmpeg())
       findings.push({
@@ -690,10 +737,7 @@ export function run(args) {
         what: "ffmpeg not found; loudness, peaks and seams not measured",
       });
     else {
-      for (const part of [
-        measureGame(readManifests(args.project)),
-        measureFiles(delivered, args.loops),
-      ]) {
+      for (const part of [measureGame(manifests), measureFiles(delivered, args.loops)]) {
         rows.push(...part.rows);
         findings.push(...part.found);
       }
@@ -705,10 +749,12 @@ export function run(args) {
 export async function runAsync(args) {
   const delivered = args.music.flatMap((d) => walk(d, AUDIO_EXT));
   const manifests = readManifests(args.project);
-  const findings = [...missingInputs(args, manifests), ...cueFindings(args.project, delivered)];
+  const findings = [
+    ...missingInputs(args, manifests),
+    ...cueFindings(args.project, delivered, manifests),
+  ];
   const rows = [];
-  if (!args.cuesOnly) findings.push(...hashFindings(args.project, manifests));
-  if (!args.cuesOnly) findings.push(...pageFindings(args.project, manifests));
+  if (!args.cuesOnly) findings.push(...stemFindings(args.project, manifests));
   if (!args.cuesOnly) {
     if (!hasFfmpeg())
       findings.push({
