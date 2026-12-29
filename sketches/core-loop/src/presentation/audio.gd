@@ -1704,6 +1704,7 @@ func _pump_stall_cushion() -> void:
 			_deepen_on_skip()
 		_ace_pumped_usec = now
 	var target := maxi(music_lead_frames(), STALL_LEAD_FRAMES)
+	var had_players := not _ace_players.is_empty()
 	for _slice in 8:
 		var wanted := mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
 		var frames := wanted if _on_keepalive_thread else _park_render_limit(wanted)
@@ -1718,6 +1719,8 @@ func _pump_stall_cushion() -> void:
 	# leaves them to the next pump.
 	if not _on_keepalive_thread and (_ace_native_active() or not _ace_players.is_empty()):
 		_sync_ace_native()
+		if (settle or had_players) and not _ace_players.is_empty():
+			_seek_ace_native()
 	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
@@ -2100,6 +2103,8 @@ func _pump(virtual_frames := -1) -> void:
 			_ace_gap_usec = gap
 			_deepen_on_skip()
 		_ace_pumped_usec = now
+	var had_players := not _ace_players.is_empty()
+	var stalled := _last_pump_usec > 0 and _gap_is_stall(_device_usec() - _last_pump_usec)
 	var target := music_lead_frames()
 	var max_slices := 1
 	if live_output and _stage_warm_pumps > 0:
@@ -2128,6 +2133,8 @@ func _pump(virtual_frames := -1) -> void:
 	_last_pumped_frames = pumped_total
 	if _ace_native_active() or not _ace_players.is_empty():
 		_sync_ace_native()
+		if (settle or (had_players and stalled)) and not _ace_players.is_empty():
+			_seek_ace_native()
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
 	_last_pump_usec = _device_usec()
 	if settle:
