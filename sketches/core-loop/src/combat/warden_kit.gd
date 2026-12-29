@@ -266,7 +266,7 @@ func update(delta: float) -> void:
 	var wave := 0.0 if calm else sin(_clock * TAU * 1.5)
 	var amp := 0.08 if FlashGuard.on else 0.22
 	var base_dim := SEAM_DIM + 0.45 * float(_phase - 1)
-	var target_energy := FlashGuard.spike(SEAM_DIM, SEAM_OPEN) if open else base_dim * (1.0 + amp * 0.5 * wave)
+	var target_energy := FlashGuard.spike(SEAM_DIM, SEAM_OPEN) if open else FlashGuard.emit(base_dim * (1.0 + amp * 0.5 * wave))
 	_seam_material.emission_energy_multiplier = target_energy
 	var charge := clampf(float(warden.charge_fraction()), 0.0, 1.0) if warden.has_method("charge_fraction") else 0.0
 	_shutter_deg = OPEN_SHUTTER_DEG if open else lerpf(float(PHASE_SHUTTER_DEG[_phase - 1]), OPEN_SHUTTER_DEG, charge)

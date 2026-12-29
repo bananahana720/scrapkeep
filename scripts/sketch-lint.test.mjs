@@ -34,6 +34,8 @@ import {
   lintL14Baseline,
   lintL15,
   lintL15Baseline,
+  lintL15Src,
+  lintL15SrcBaseline,
   lintL16,
   lintL17,
   lintL18,
@@ -58,6 +60,7 @@ import {
   lintL52,
   lintL53,
   lintL55,
+  lintOrphanUids,
   lintSketch,
   lintSketchInParallel,
   loadCanonicalIds,
@@ -68,6 +71,8 @@ import {
   stripGdLineComment,
   syncBaseline,
 } from "./sketch-lint.mjs";
+import { lintNames } from "./source-names.mjs";
+import { OLD_MAP_RULE } from "./old-maps.mjs";
 import {
   extractGdEdges,
   isAllowedLayerEdge,
@@ -756,6 +761,15 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L53: {},
     L54: {},
     L61: {},
+    L64s: {},
+    L65b: {},
+    L65w: {},
+    L66: {},
+    L67: {},
+    L69: {},
+    L71: {},
+    L72: {},
+    L73: {},
   });
 });
 
@@ -1017,7 +1031,7 @@ test("words: the coverage floor fails an empty source list and a source that mat
     empty.findings.map((item) => item.rule),
     ["COVERAGE"],
   );
-  assert.match(empty.findings[0].message, /under the floor of 2650/);
+  assert.match(empty.findings[0].message, /under the floor of 5800/);
   const missing = lintWords({
     sketchDir,
     prefix: "p",
@@ -1030,6 +1044,32 @@ test("words: the coverage floor fails an empty source list and a source that mat
     missing.findings.map((item) => `${item.rule} ${item.path}`),
     ["COVERAGE p/src/ui/no_such_page.gd"],
   );
+  assert.deepEqual(
+    lintString("src/core/line_rows.gd", 1, "Ask D. Ask that dog about my peg.", {
+      ...wordCtx,
+      voice: true,
+    }),
+    [],
+  );
+  assert.ok(
+    lintString("src/core/line_rows.gd", 1, "Ask D. Press Z to winch.", {
+      ...wordCtx,
+      voice: true,
+    }).some((item) => item.rule === "W4"),
+  );
+  assert.ok(
+    lintString("src/core/line_rows.gd", 1, "You should Press E.", {
+      ...wordCtx,
+      voice: true,
+    }).some((item) => item.rule === "W4"),
+  );
+  const badAug = lintString(
+    "src/movement/augments.gd",
+    21,
+    "RMB fires and holds the line · release lets go · Z winches",
+    wordCtx,
+  );
+  assert.deepEqual(badAug.map((item) => item.rule).sort(), ["W4", "W4", "W6"]);
 });
 
 test("words: a bad line planted in a real UI file is found by the same reader and rules", () => {
@@ -2326,11 +2366,33 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     '\ttween.tween_property(mat, "emission_energy_multiplier", 2.6, 0.2)',
     '\tmat.set("emission_energy_multiplier", 3.5)',
     "\tmat.emission_energy_multiplier += 0.2",
+    "\tvar acc := FlashGuard.spike(0.5, 2.0)",
+    "\tacc += FlashGuard.spike(0.5, 2.0)",
+    "\tmat.emission_energy_multiplier = acc",
+    '\tmat["emission_energy_multiplier"] = 3.0',
+    '\ttween.tween_property(mat, "emission_energy_multiplier", 0.5, 0.2).as_relative()',
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.0) * 3.0",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.0) + 1.5",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(1.2, 3.0) if pulse > 0.5 else 1.2",
   ].join("\n");
   const hits = lintL29(file, rel, planted);
   assert.deepEqual(
     hits.map((h) => `${h.rule} ${h.line}`),
-    ["L29 3", "L29 4", "L29 6", "L29 10", "L29 11", "L29 12", "L29 13"],
+    [
+      "L29 3",
+      "L29 4",
+      "L29 6",
+      "L29 10",
+      "L29 11",
+      "L29 12",
+      "L29 13",
+      "L29 16",
+      "L29 17",
+      "L29 18",
+      "L29 19",
+      "L29 20",
+      "L29 21",
+    ],
   );
   assert.ok(hits.every((h) => h.unconditional === true));
 
@@ -2343,8 +2405,20 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.4 * pulse)",
     "\tmat.emission_energy_multiplier = FlashGuard.emit(2.2)",
     "\tmat.emission_energy_multiplier = FlashGuard.info(1.8)",
+    "\tmat.emission_energy_multiplier = FlashGuard.info(2.0) if FlashGuard.on else 2.0",
+    "\tmat.emission_energy_multiplier = 0.5 if FlashGuard.on() else 4.0",
+    "\tmat.emission_energy_multiplier = 0.5 if FlashGuard.on() == true else 4.0",
+    "\tmat.emission_energy_multiplier = 4.0 if FlashGuard.on() == false else 0.5",
+    "\tmat.emission_energy_multiplier = clampf(x, 0.0, 1.0)",
+    "\tmat.emission_energy_multiplier = clampf(FlashGuard.spike(1.0, 2.0), 0.0, 4.0)",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(1.0, 2.0) * clampf(x, 0.0, 1.0)",
+    "\tmat.emission_energy_multiplier = 0.5 if pulse > 0.5 else 0.4",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.0) if pulse > 0.5 else 0.4",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.0) * pulse",
+    "\tmat.emission_energy_multiplier = lerpf(rest_e, FlashGuard.spike(rest_e, peak_e), pulse)",
     "\tvar safe := FlashGuard.spike(0.2, 3.0 * pulse)",
     "\tmat.emission_energy_multiplier = safe",
+    "\tmat.emission_energy_multiplier = safe if pulse > 0.5 else 0.4",
     "\tvar rest_ok := 0.5",
     "\tif pulse > 0.2:",
     "\t\trest_ok = FlashGuard.spike(0.5, 2.5)",
@@ -2358,6 +2432,77 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     "\t# mat.emission_energy_multiplier = 9.0",
   ].join("\n");
   assert.deepEqual(lintL29(file, rel, clean), []);
+
+  const round2Bypasses = [
+    [
+      "inverted FlashGuard.on polarity",
+      "\tmat.emission_energy_multiplier = 4.0 if FlashGuard.on else 0.5",
+    ],
+    [
+      "negated FlashGuard.on polarity",
+      "\tmat.emission_energy_multiplier = 0.5 if not FlashGuard.on else 4.0",
+    ],
+    [
+      "compound cond and FlashGuard.on() ternary",
+      "\tmat.emission_energy_multiplier = 0.5 if cond and FlashGuard.on() else 4.0",
+    ],
+    [
+      "explicit FlashGuard.on() == false inverted polarity",
+      "\tmat.emission_energy_multiplier = 0.5 if FlashGuard.on() == false else 4.0",
+    ],
+    ["clampf high floor with low val", "\tmat.emission_energy_multiplier = clampf(0.5, 5.0, 10.0)"],
+    [
+      "clampf high floor with FlashGuard.spike val",
+      "\tmat.emission_energy_multiplier = clampf(FlashGuard.spike(1.0, 2.0), 6.0, 10.0)",
+    ],
+    [
+      "clampf attenuation factor with high floor",
+      "\tmat.emission_energy_multiplier = FlashGuard.spike(1.0, 2.0) * clampf(x, 5.0, 1.0)",
+    ],
+    [
+      "maxf outer wrapper",
+      "\tmat.emission_energy_multiplier = maxf(FlashGuard.spike(1.0, 2.0), 8.0)",
+    ],
+    [
+      "float outer wrapper",
+      "\tmat.emission_energy_multiplier = float(FlashGuard.spike(1.0, 2.0) + 5.0)",
+    ],
+    [
+      "division amplification",
+      "\tmat.emission_energy_multiplier = FlashGuard.spike(1.0, 2.0) / 0.1",
+    ],
+    [
+      "double-negation amplification",
+      "\tmat.emission_energy_multiplier = FlashGuard.spike(1.0, 2.0) - (-5.0)",
+    ],
+    [
+      "arbitrary multiplier var",
+      "\tmat.emission_energy_multiplier = FlashGuard.spike(1.0, 2.0) * boost",
+    ],
+    [
+      "ternary unguarded true branch",
+      "\tmat.emission_energy_multiplier = 5.0 if cond else FlashGuard.spike(1.0, 2.0)",
+    ],
+    [
+      "leading colon tween_property",
+      '\ttween.tween_property(mat, ":emission_energy_multiplier", 5.0, 0.2)',
+    ],
+    ["leading colon set_indexed", '\tmat.set_indexed(":emission_energy_multiplier", 5.0)'],
+    [
+      "split-line .as_relative()",
+      '\tvar pt := create_tween().tween_property(mat, "emission_energy_multiplier", 0.9, 0.2)\n\tpt.as_relative()',
+    ],
+    [
+      "continuation-line .as_relative()",
+      '\tcreate_tween().tween_property(mat, "emission_energy_multiplier", 0.9, 0.2) \\\n\t\t.as_relative()',
+    ],
+  ];
+  for (const [label, body] of round2Bypasses) {
+    const src = `extends Node3D\nfunc _bad(mat, tween, boost, cond, x) -> void:\n${body}\n`;
+    const found = lintL29(file, rel, src);
+    assert.ok(found.length >= 1, `${label}: expected L29 finding, got []`);
+  }
+
   assert.deepEqual(
     lintL29("sketches/core-loop/src/core/flash_guard.gd", "src/core/flash_guard.gd", planted),
     [],
@@ -2380,6 +2525,89 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     coreLoopFindings().filter((item) => item.rule === "L29"),
     [],
   );
+});
+
+test("F11 rule IDs are unique across L40/L40b and L61/L61b", () => {
+  const l40 = lintL40("sketches/core-loop/src/x.gd", "var x: Variant = null\nvar y = x.foo()\n");
+  assert.ok(l40.every((f) => f.rule === "L40"));
+  const l40b = lintNames(["src/x.gd"], () => "var a := 1\nvar a := 2\n");
+  assert.deepEqual(
+    l40b.map((f) => f.rule),
+    ["L40b"],
+  );
+  assert.equal(OLD_MAP_RULE, "L61");
+  const lintSrc = readFileSync(new URL("./sketch-lint.mjs", import.meta.url), "utf8");
+  assert.match(lintSrc, /glibcFindings\(directory\)[\s\S]{0,120}finding\("L61b"/);
+});
+
+test("L4+ lintOrphanUids catches orphan .uid files unconditionally and passes paired files", () => {
+  const entries = [
+    { dir: false, rel: "alive.gd" },
+    { dir: false, rel: "alive.gd.uid" },
+    { dir: false, rel: "dead_test.gd.uid" },
+  ];
+  const hits = lintOrphanUids(entries, "sketches/core-loop/tests");
+  assert.deepEqual(
+    hits.map((f) => [f.rule, f.path, f.unconditional]),
+    [["L4", "sketches/core-loop/tests/dead_test.gd.uid", true]],
+  );
+  assert.deepEqual(lintOrphanUids(entries.slice(0, 2), "sketches/core-loop/tests"), []);
+});
+
+test("L15+ flags hardcoded 60/90/120 Hz tick literals in src/ and ignores non-tick math", () => {
+  const bad = [
+    "func step(delta: float) -> void:",
+    "\tvar dt := 1.0 / 90.0",
+    "\tvar ticks := ceili(delta * 60.0)",
+    "\tvar dt_int := 1 / 90.0",
+    "\tvar int_mul := delta * 60",
+    "\tvar scaled := 60.0 * delta",
+    "\tvar bad_pow_const := pow(0.92, 1.0 / 90.0)",
+    "\tvar bad_pow_base := pow(delta * 90.0, 2.0)",
+    "\tvar bad_method_pow := obj.pow(0.92, delta * 90.0)",
+    "\tvar bad_spaced_method_pow := obj . pow(0.92, delta * 90.0)",
+    "\tvar bad_prefix_pow := my_pow(0.92, delta * 90.0)",
+    "\tvar bad_cross_paren := foo(obj.pow(0.92), delta * 90.0)",
+    "\tvar bad_cross_paren_bare := foo(pow(0.92), delta * 90.0)",
+    "\tvar bad_three_args := pow(0.92, 1.0, delta * 90.0)",
+  ].join("\n");
+  assert.deepEqual(
+    lintL15Src("sketches/core-loop/src/combat/new.gd", "src/combat/new.gd", bad, {}).map((f) => [
+      f.rule,
+      f.line,
+    ]),
+    [
+      ["L15", 2],
+      ["L15", 3],
+      ["L15", 4],
+      ["L15", 5],
+      ["L15", 6],
+      ["L15", 7],
+      ["L15", 8],
+      ["L15", 9],
+      ["L15", 10],
+      ["L15", 11],
+      ["L15", 12],
+      ["L15", 13],
+      ["L15", 14],
+    ],
+  );
+  const clean = [
+    "func step(bpm: float, t: float, delta: float) -> void:",
+    "\tvar dt := 1.0 / float(Engine.physics_ticks_per_second)",
+    "\tvar secs := 4.0 * 60.0 / bpm",
+    "\tvar down := Vector3.DOWN * 60.0",
+    "\tvar tone := sin(TAU * 60.0 * t)",
+    "\tvar climb := move_toward(0.0, 1.0, 60.0 * delta)",
+    "\tvar brake := pow(0.92, delta * 90.0)",
+    "\tvar decay := pow(0.92, 60.0 * delta)",
+    "\tvar clamped := pow(clampf(t, 0.0, 1.0), delta * 90.0)",
+  ].join("\n");
+  assert.deepEqual(
+    lintL15Src("sketches/core-loop/src/combat/new.gd", "src/combat/new.gd", clean, {}),
+    [],
+  );
+  assert.equal(lintL15SrcBaseline(new Set(), "sketches/core-loop", { "src/gone.gd": 1 }).length, 1);
 });
 
 test("movie feedback clocks ignore thinking time and leave CPU costs alone", () => {

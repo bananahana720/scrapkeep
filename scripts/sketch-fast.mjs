@@ -122,7 +122,7 @@ export const ALWAYS = [
 export const PATH_RULES = [
   {
     name: "park data",
-    match: /(^|\/)parks?\/|(^|\/)park_[^/]*$/,
+    match: /^(?!tests\/|tools\/blender\/)(?:.*\/)?(?:parks?\/|park_[^/]*$)/,
     tests: [
       "tests/park_park_*",
       "tests/park_bake_fresh_test.gd",
@@ -169,7 +169,7 @@ export const PATH_RULES = [
   },
   {
     name: "map standard",
-    match: /(^|\/)parks?\/|(^|\/)park_[^/]*$/,
+    match: /^(?!tests\/|tools\/blender\/)(?:.*\/)?(?:parks?\/|park_[^/]*$)/,
     tests: [
       "tests/park_landmark_sight_test.gd",
       "tests/site_markers_test.gd",
@@ -1044,7 +1044,8 @@ export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
   const check = () =>
     run("git", ["-C", cwd, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0;
   if (check()) return true;
-  run("git", ["-C", cwd, "fetch", "-q", "origin", sha]);
+  const fetched = run("git", ["-C", cwd, "fetch", "-q", "origin", sha]);
+  if (fetched?.error) return false;
   return check();
 }
 
@@ -2346,11 +2347,13 @@ async function runMain(registerCleanup) {
         ["-C", root, "ls-remote", "origin", "refs/pull/*/head", "refs/heads/*"],
         { encoding: "utf8", timeout: 60_000 },
       );
-      for (const line of (remote.stdout || "").split("\n")) {
-        const pull = /^([0-9a-f]{40})\trefs\/pull\/(\d+)\/head$/.exec(line);
-        if (pull) heads.prHeads.set(pull[2], pull[1]);
-        const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
-        if (branch) heads.branchHeads.set(branch[2], branch[1]);
+      if (!remote.error && remote.status === 0) {
+        for (const line of (remote.stdout || "").split("\n")) {
+          const pull = /^([0-9a-f]{40})\trefs\/pull\/(\d+)\/head$/.exec(line);
+          if (pull) heads.prHeads.set(pull[2], pull[1]);
+          const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
+          if (branch) heads.branchHeads.set(branch[2], branch[1]);
+        }
       }
       const isAncestor = (sha) => isAncestorWithFetch(sha, { cwd: root });
       const carried = carriedPrs(merges, heads, isAncestor);

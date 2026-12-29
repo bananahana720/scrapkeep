@@ -2097,6 +2097,38 @@ test("a change to a park's layout, bake tool or baked files runs both cage tests
     for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
 });
 
+test("park data and map standard PATH_RULES ignore tests/ and offline blender recipes while matching park data and Godot bake tools", () => {
+  const index = files({
+    "src/world/park/park_dam.json": "",
+    "assets/park/park_dam/bake.json": "",
+    "tools/park_bake.gd": "",
+    "tools/blender/park/skyislands.py": "",
+    "tests/park_flume_piers_test.gd": "",
+    "tests/park_landmark_sight_test.gd": "",
+    "tests/park_park_dam_test.gd": "",
+    "tests/park_rescue_test.gd": "",
+    "tests/counterweight_rescue_test.gd": "",
+  });
+  for (const realData of [
+    "src/world/park/park_dam.json",
+    "assets/park/park_dam/bake.json",
+    "tools/park_bake.gd",
+  ]) {
+    const picked = selectTests(index, [realData]).picked;
+    assert.equal(picked.has("tests/park_park_dam_test.gd"), true, realData);
+    assert.equal(picked.has("tests/park_landmark_sight_test.gd"), true, realData);
+  }
+  const testOnly = selectTests(index, ["tests/park_flume_piers_test.gd"]).picked;
+  assert.equal(testOnly.has("tests/park_park_dam_test.gd"), false);
+  assert.equal(testOnly.has("tests/park_landmark_sight_test.gd"), false);
+
+  const blenderOnly = selectTests(index, ["tools/blender/park/skyislands.py"]).picked;
+  assert.equal(blenderOnly.has("tests/park_rescue_test.gd"), true);
+  assert.equal(blenderOnly.has("tests/counterweight_rescue_test.gd"), true);
+  assert.equal(blenderOnly.has("tests/park_park_dam_test.gd"), false);
+  assert.equal(blenderOnly.has("tests/park_landmark_sight_test.gd"), false);
+});
+
 test("PATH_RULES run the pack mark and pack track tests when any pack's manifest changes", () => {
   const tests = ["tests/ace_pack_mark_test.gd", "tests/ace_tracks_test.gd"];
   const index = files({

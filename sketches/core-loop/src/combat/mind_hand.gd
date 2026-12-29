@@ -437,7 +437,7 @@ func _pose() -> void:
 		_lens.global_basis = Basis.looking_at(to.normalized(), Vector3.UP if absf(to.normalized().y) < 0.95 else Vector3.FORWARD)
 	var open := 1.5 if braced() else (1.0 + 0.3 * clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 1.0)
 	_lens_glass.scale = Vector3.ONE * open
-	(_lens_glass.material_override as StandardMaterial3D).emission_energy_multiplier = FlashGuard.spike(1.2, 3.0) if braced() else 1.2
+	(_lens_glass.material_override as StandardMaterial3D).emission_energy_multiplier = FlashGuard.spike(1.2, 3.0) if braced() else FlashGuard.emit(1.2)
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	_palm_clock += get_physics_process_delta_time()
 	var warn_u := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
