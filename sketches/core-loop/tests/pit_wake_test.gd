@@ -3,9 +3,10 @@ extends SceneTree
 
 # The Pit's Warden sleeps until the ball goes to him on purpose: up a ramp, onto a skip, or into him or his cage.
 # Rolling over the floor, past his tower or under it, lying near it, or landing there from a cable or the geyser opens nothing: no
-# fight, no falling ore, no crews held off, no job. Shots do him no harm while he sleeps, he shows it and the arrow
-# over the nearer skip comes out. A run that is continued in the middle of his fight finds him awake.
-# `60` or `120` after `--` runs that rate alone, `continue` the continued run alone; `rolls` counts how often a
+# fight, no falling ore, no crews held off. A ball that is near is told what to do all the same: the job is said and the
+# mark stands on a ramp. Shots do him no harm while he sleeps, he shows it and the arrow over the ramp with the mark
+# comes out. A run that is continued in the middle of his fight finds him awake.
+# `60`, `90` or `120` after `--` runs that rate alone, `continue` the continued run alone; `rolls` counts how often a
 # roll over the floor climbs a ramp.
 
 const T := preload("res://tests/support/t.gd")
@@ -15,7 +16,7 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 
-const RATES := [60, 120]
+const RATES := [60, 90, 120]
 const REST := 1.05
 const SPEED := 24.0
 # Rolls by over the floor, each: how near to the middle, on which side, in degrees from the way north, which way round,
@@ -35,6 +36,9 @@ const AWAY := 90.0
 # A ball that lies there, so many metres from the middle, on the side without a ramp.
 const STANDS := [8.0, 20.0]
 const STAND_SECONDS := 6.0
+# In front of him, in sight of both ramps, for longer than the machine waits before it calls.
+const WATCHES := 40.0
+const WATCH_SECONDS := 21.0
 const RAMS := [[180.0, 24.0], [270.0, 12.0]]
 # Where the ways through the air set a ball down, from the layout: place, and the way it still flies.
 const LANDINGS := {"the geyser": [Vector2(0.0, 240.0), Vector2(70.0, 112.0)], "the floor cable": [Vector2(50.0, 150.0), Vector2(-112.0, 175.0)],
@@ -77,6 +81,7 @@ func _initialize() -> void:
 			if parts.is_empty() or str(hz) in parts:
 				Engine.physics_ticks_per_second = hz
 				await _sleeps(hz)
+				await _told(hz)
 				await _shot_at(hz)
 				await _wakes(hz)
 		Engine.physics_ticks_per_second = rate
@@ -103,7 +108,7 @@ func _again() -> void:
 
 
 func _asleep() -> bool:
-	return not pit.awake() and not game.flow.engaged() and pit.job(warden) == "" and pit.ore.falls.is_empty() and pit.ore.landed == 0 \
+	return not pit.awake() and not game.flow.engaged() and pit.ore.falls.is_empty() and pit.ore.landed == 0 \
 		and not game.world.director.paused and game.flow.beacon.phase == game.flow.beacon.IDLE
 
 
@@ -163,6 +168,21 @@ func _sleeps(hz: int) -> void:
 			await _again()
 
 
+# A ball that only stands there is told what to do, and that is all.
+func _told(hz: int) -> void:
+	await _roll(_middle() + _side(225.0) * WATCHES, Vector2.ZERO, 0.5)
+	var whole: float = game.run.hp
+	var woke := 0
+	var untold := 0
+	for i in roundi(WATCH_SECONDS * hz):
+		await physics_frame
+		woke += int(not _asleep())
+		var marks: Array = pit.targets(warden)
+		untold += int(pit.job(warden) != "slam_skip" or marks.size() != 1 or marks[0]["what"] != "skip")
+	t.eq("a ball that stands %.0f m from him is told to slam a skip, by one mark on a ramp, at %d Hz" % [WATCHES, hz], untold, 0)
+	t.eq("and nothing starts for it: no fight, no ore, no crews held off, no harm, at %d Hz" % hz, [woke, game.run.hp], [0, whole])
+
+
 func _state() -> String:
 	return "awake %s, engaged %s, job '%s', ore %d, ball %s" % [pit.awake(), game.flow.engaged(), pit.job(warden), pit.ore.falls.size() + pit.ore.landed,
 		player.shown_position() - pit.rig.global_position]
@@ -187,8 +207,8 @@ func _shot_at(hz: int) -> void:
 	t.check("a thrown disc leaves him asleep, at %d Hz" % hz, _asleep(), _state())
 	t.eq("and at full strength, at %d Hz" % hz, [warden.hp, warden.chunks_left()], whole)
 	t.check("and he shows that they do nothing, at %d Hz" % hz, answers - before >= 2, "%d answers" % (answers - before))
-	var nearer: int = pit.best_skip(player.ball_position())
-	t.check("and the arrow comes out over the nearer skip alone, at %d Hz" % hz, pointed[nearer] > hz and pointed[1 - nearer] == 0, "ticks %s" % str(pointed))
+	var marked: int = pit.mark_on.held
+	t.check("and the arrow comes out over the skip with the mark alone, at %d Hz" % hz, pointed[marked] > hz and pointed[1 - marked] == 0, "ticks %s" % str(pointed))
 
 
 func _wakes(hz: int) -> void:

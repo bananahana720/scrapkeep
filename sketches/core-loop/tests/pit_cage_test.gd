@@ -50,6 +50,8 @@ class Other extends Node3D:
 	func is_weak() -> bool: return true
 	func in_the_fight() -> bool: return true
 	func break_off() -> void: pass
+	func go_home() -> bool: return false
+	func fight_on() -> bool: return false
 
 
 var heard: Array[String] = []
