@@ -702,9 +702,9 @@ func meant(warden) -> bool:
 		or range(rig.skips.size()).any(func(i: int) -> bool: return rig.touches(i, ball))
 
 
-# What a player should do next, as an objective id. Blank while he sleeps.
+# What a player should do next, as an objective id. Blank while he sleeps and the ball is far off.
 func job(warden) -> String:
-	if not _awake:
+	if not _awake and not _called:
 		return ""
 	if hoist.phase >= Hoist.Phase.PROP:
 		return "knock_prop"
