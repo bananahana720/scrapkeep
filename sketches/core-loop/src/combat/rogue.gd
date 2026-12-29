@@ -566,7 +566,11 @@ func is_flung() -> bool:
 
 func _throw_aside(direction: Vector3) -> void:
 	var rolls: Vector3 = target.planar_velocity()
-	_thrown_way = Vector3(rolls.x, 0.0, rolls.z).normalized() if rolls.length() > STANDS else -_flat_to_ball().normalized()
+	var flat_to_ball := _flat_to_ball()
+	var flat_dir := Vector3(direction.x, 0.0, direction.z)
+	_thrown_way = Vector3(rolls.x, 0.0, rolls.z).normalized() if rolls.length() > STANDS else (
+		-flat_to_ball.normalized() if flat_to_ball.length_squared() > 1e-6 else (
+			-flat_dir.normalized() if flat_dir.length_squared() > 1e-6 else Vector3.BACK))
 	_thrown_side = Vector3(-_thrown_way.z, 0.0, _thrown_way.x)
 	# To the side it stands on with all of its solids, so an arm does not sweep the ball's line. The blow says which only
 	# when the ball meets the middle: off the middle it can point across.
@@ -720,6 +724,8 @@ func _rock(delta: float) -> void:
 	var share := smoothstep(0.0, LEANS_IN_S, _thrown_s) if back < 0.0 else exp(-4.0 * back) * (cos(9.0 * back) if not MotionPrefs.reduced_motion else 1.0)
 	var angle := LEANS * share * (1.0 - smoothstep(ROCKS_S * 0.7, ROCKS_S, _thrown_s))
 	var axis := global_basis.inverse() * _thrown_side.cross(Vector3.UP)
+	if axis.length_squared() <= 1e-6:
+		return
 	var lean := Basis(axis.normalized(), angle)
 	var foot := Vector3.DOWN * half_height
 	_body.basis = lean * _body.basis

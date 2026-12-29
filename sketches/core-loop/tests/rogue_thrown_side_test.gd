@@ -176,6 +176,13 @@ func _middle_beside(rogue: Node3D, side: Vector3) -> float:
 	return (low + high) * 0.5
 
 
+func _gate_disabled(rogue: Node3D) -> bool:
+	for id: int in rogue.get_shape_owners():
+		if rogue.is_shape_owner_disabled(id):
+			return true
+	return false
+
+
 func _check_end_throw_and_fight_on(says: String, rogue: Node3D) -> void:
 	# 1) end_throw() must still call _solid_again() after _lets_by ticks <= 0 while _ball_passes() stays true.
 	rogue.set_physics_process(true)
@@ -189,10 +196,10 @@ func _check_end_throw_and_fight_on(says: String, rogue: Node3D) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(rogue.global_position.x, rogue.global_position.z, Tuning.RADIUS + 0.05))
 	await _wait(1.1)
 	var held_late: bool = game.player.exceptions.holding(rogue)
-	var gate_off_late: bool = rogue.get_shape_owners().any(func(id: int) -> bool: return rogue.is_shape_owner_disabled(id))
+	var gate_off_late := _gate_disabled(rogue)
 	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x + BESIDE_M, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
 	rogue.end_throw()
-	var gate_still_off: bool = rogue.get_shape_owners().any(func(id: int) -> bool: return rogue.is_shape_owner_disabled(id))
+	var gate_still_off := _gate_disabled(rogue)
 	t.check(says + "end_throw releases hold and gate after _lets_by <= 0",
 		held_late and gate_off_late and not rogue.is_flung() and not game.player.exceptions.holding(rogue) and not gate_still_off,
 		"held_late=%s gate_off_late=%s flung=%s held_after=%s gate_after=%s" % [held_late, gate_off_late, rogue.is_flung(), game.player.exceptions.holding(rogue), gate_still_off])
@@ -205,7 +212,7 @@ func _check_end_throw_and_fight_on(says: String, rogue: Node3D) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x + BESIDE_M, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
 	game.flow.unseal()
 	var fought: bool = rogue.fight_on()
-	var gate_after_fight: bool = rogue.get_shape_owners().any(func(id: int) -> bool: return rogue.is_shape_owner_disabled(id))
+	var gate_after_fight := _gate_disabled(rogue)
 	t.check(says + "fight_on ends active throw cleanly",
 		flung_mid and fought and not rogue.leaving and not rogue.is_flung() and not game.player.exceptions.holding(rogue) and not gate_after_fight,
 		"flung_mid=%s fought=%s leaving=%s flung=%s held=%s gate=%s" % [flung_mid, fought, rogue.leaving, rogue.is_flung(), game.player.exceptions.holding(rogue), gate_after_fight])
