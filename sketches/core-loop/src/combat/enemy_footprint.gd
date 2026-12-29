@@ -68,6 +68,11 @@ const PARTS := {
 		[Vector3(-0.84, 1.05, -0.92), Vector2(0.4, 0.9), "spent"],
 		[Vector3(-0.6, 0.8, 0.6), Vector2(0.4, 0.6), "spent"],
 	],
+	# Its gearbox on the cross-beam and the round its fly bar goes, where the capsule has already narrowed.
+	"burrower": [
+		[Vector3(0, 2.7, 0), Vector3(2.1, 0.9, 1.0)],
+		[Vector3(0, 3.35, 0), Vector2(1.1, 0.5)],
+	],
 	# The barrel and the wheels. Round, because they go round with the picture: swing_to().
 	"chaser": [
 		[Vector3(0, 0.95, 0.75), Vector2(0.62, 0.8)],

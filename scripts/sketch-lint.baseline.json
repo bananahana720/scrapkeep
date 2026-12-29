@@ -544,7 +544,7 @@
     "sketches/core-loop/tests/enemy_axis_errors_test.gd": 4,
     "sketches/core-loop/tests/enemy_body_cues_test.gd": 46,
     "sketches/core-loop/tests/enemy_bola_thrower_asset_test.gd": 19,
-    "sketches/core-loop/tests/enemy_burrower_asset_test.gd": 40,
+    "sketches/core-loop/tests/enemy_burrower_asset_test.gd": 34,
     "sketches/core-loop/tests/enemy_burrower_test.gd": 9,
     "sketches/core-loop/tests/enemy_catch_trap_asset_test.gd": 16,
     "sketches/core-loop/tests/enemy_chaser_asset_test.gd": 2,

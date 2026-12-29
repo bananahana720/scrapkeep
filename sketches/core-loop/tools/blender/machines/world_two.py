@@ -214,85 +214,96 @@ def _carbide_lamp_head(part, pos, aim=(0, 1, -0.2), scale=1.0, shutters=False):
 
 
 def burrower():
-    """Vertical Archimedes corkscrew erupting from a heavy bolted iron borehole collar.
+    """A drill rig that comes up out of its own hole: an open square frame, a screw in it that narrows downwards, a cream
+    gearbox to hit and a fly bar with two cream weights turning on top. Flat on top, open in the middle and narrow at the
+    foot, because no plant is. It was a screw with its point up once, and that is the outline of a fir.
     The earth hump is drawn separately while travelling underground so it never flies as a loose part."""
     m = Machine("burrower")
     mk = m.part("BurrowMarker", (0, 0, 0.16))
     segs = 12 if kit.COARSE else 20
-    # Solid cast-iron borehole collar seated flush at z=0.0 (no baked earth disc on Part_Collar).
-    mk.disc((0, 0, 0.19), (0, 0, 1), 1.40, 0.38, segs, "cast", bore=1.06)
-    # Visible cast hinge brackets welded onto the iron collar + hinged steel clamp jaws pivoted EXACTLY at the hinge pin!
+    # The iron collar of the hole, flush with the ground, and its two hinged clamp jaws.
+    mk.disc((0, 0, 0.19), (0, 0, 1), 1.18, 0.38, segs, "cast", bore=0.97)
+    mk.disc((0, 0, 0.38), (0, 0, 1), 1.14, 0.08, segs, "painted", "slate", bore=0.97)
     for side, s in (("L", -1), ("R", 1)):
-        hx = s * 1.24
-        for hy in (-0.40, 0.40):
-            mk.box((0.28, 0.28, 0.24), (hx, hy, 0.38), mat="cast", ch=0.02)
-            mk.rod((hx, hy - 0.18, 0.42), (hx, hy + 0.18, 0.42), 0.055, 8, "steel")
+        hx = s * 1.06
         jt = m.part(f"BurrowTeeth{side}", (hx, 0.0, 0.42), "BurrowMarker")
-        for hy in (-0.40, 0.40):
+        for hy in (-0.30, 0.30):
+            mk.box((0.22, 0.26, 0.24), (hx, hy, 0.38), mat="cast", ch=0.02)
             jt.disc((hx, hy, 0.42), (0, 1, 0), 0.11, 0.18, 10, "cast")
-            jt.beam((hx, hy, 0.42), (s * 1.56, hy, 0.94), 0.22, 0.14, "steel", ch=0.0)
-            jt.box((0.26, 0.18, 0.14), (s * 1.56, hy, 0.94), (0, s * 28, 0), "cast", ch=0.02)
-    mk.disc((0, 0, 0.38), (0, 0, 1), 1.32, 0.08, segs, "painted", "slate", bore=1.06)
-    mk.box((0.36, 0.16, 0.28), (0, -1.35, 0.20), mat="cast", ch=0.01)
-    mk.number((0, -1.435, 0.20), (0, -1, 0), 0.24)
+            jt.beam((hx, hy, 0.42), (s * 1.07, hy, 0.92), 0.14, 0.14, "steel", ch=0.0)
+    mk.box((0.36, 0.16, 0.28), (0, -1.13, 0.20), mat="cast", ch=0.01)
+    mk.number((0, -1.215, 0.20), (0, -1, 0), 0.24)
     mk.grease((0, 0, 0.44), 0.9)
-
-    # Telescoping steel inner shaft anchored inside the collar (rest low = 0.02 so collider seats flush on z=0).
+    # The casing of the hole. The screw runs down into it.
     shf = m.part("BurrowShaft", (0, 0, 0.45), "BurrowMarker")
-    shf.rod((0, 0, 0.02), (0, 0, 0.98), 0.30, 12 if kit.COARSE else 16, "steel")
+    shf.lathe([(0.0, 0.26), (0.0, 0.36), (0.62, 0.36), (0.62, 0.26), (0.0, 0.26)], (0, 0, 0.02), None, 12 if kit.COARSE else 16, "steel")
 
     hull = m.part("BurrowHull", (0, 0, 0.45), "BurrowMarker")
-    # Upper shaft sleeve seated at z=0.02 at rest; pairs with BurrowShaft so strike stays plugged inside collar!
-    hull.rod((0, 0, 0.02), (0, 0, 0.65), 0.36, 12 if kit.COARSE else 16, "steel")
-    hull.lathe([(0.0, 1.04), (0.58, 0.92), (0.72, 0.74)], (0, 0, 0.36), None, 12 if kit.COARSE else 18, "cast")
-    hull.disc((0, 0, 0.72), (0, 0, 1), 0.98, 0.18, 12 if kit.COARSE else 16, "painted", "slate", bore=0.66)
     for s in (-1, 1):
-        hull.box((0.62, 0.16, 0.76), (s * 1.08, 0.12, 0.88), (0, s * 22, s * -15), "painted", "slate", ch=0.02)
-    # Conical twin-flight vertical Archimedes screw pointing upward (+Z, slight forward lean)
-    with hull.on(mat4((0, 0, 0.74), (82, 0, 0))):
-        _auger(hull, (0, 0, 0), r_base=0.92, r_tip=0.12, length=2.55, turns=2.8, flights=2)
-    # Stiff side bail mast bracketed solidly into BurrowHull + carbide lamp peeking clear of screw
-    hull.beam((0.56, 0.42, 0.54), (1.10, 0.56, 0.54), 0.12, 0.12, "cast", ch=0.0)
-    hull.rod((1.10, 0.56, 0.46), (1.14, 0.84, 2.02), 0.075, 8, "cast")
-    hull.beam((1.14, 0.84, 2.02), (0.86, 1.06, 2.12), 0.09, 0.09, "cast", ch=0.0)
-    m.lamp("BurrowHull", (0.86, 1.18, 2.16), (0.15, 1, -0.18), 1.08, (0.86, 1.02, 2.10))
-    m.socket("Exhaust", (-0.75, -0.55, 0.92), "BurrowHull", (-0.3, -0.3, 1))
+        hull.box((0.22, 0.36, 2.46), (s * 0.81, 0, 1.28), mat="steel", ch=0.02)
+        hull.box((0.05, 0.50, 2.30), (s * 0.94, 0, 1.36), mat="painted", paint="slate", ch=0.01)
+        hull.beam((s * 0.80, 0, 1.92), (s * 0.44, 0, 2.36), 0.16, 0.12, "cast", ch=0.0, up=(0, 1, 0))
+    hull.box((2.10, 0.56, 0.30), (0, 0, 2.66), mat="painted", paint="slate", ch=0.03)
+    # Where to hit it.
+    hull.box((1.02, 1.00, 0.70), (0, 0.06, 2.56), mat="painted", paint="cream", ch=0.05)
+    hull.rivets([(x, 0.565, z) for x in (-0.40, 0.0, 0.40) for z in (2.29, 2.83)], (0, 1, 0), 0.03, "steel")
+    hull.disc((0, 0.58, 2.56), (0, 1, 0), 0.21, 0.08, 14, "cast")
+    hull.rod((0, -0.42, 2.56), (0, -0.84, 2.56), 0.27, 12, "cast")
+    hull.rod((-0.62, -0.32, 2.72), (-0.62, -0.32, 3.02), 0.07, 8, "rust")
+
+    # What turns: the screw, its gear and the bar with the weights, all on one spindle.
+    fly = m.part("BurrowSpindle", (0, 0, 2.56), "BurrowHull")
+    fly.rod((0, 0, 1.95), (0, 0, 3.26), 0.10, 10, "steel")
+    with fly.on(mat4((0, 0, 2.06), (-90, 0, 0))):
+        _auger(fly, (0, 0, 0), r_base=0.62, r_tip=0.12, length=1.72, turns=2.2, flights=2)
+    fly.disc((0, 0, 2.12), (0, 0, 1), 0.44, 0.12, segs, "cast")
+    for i in range(0 if kit.COARSE else 10):
+        a = math.tau * i / 10
+        fly.box((0.14, 0.12, 0.12), (math.cos(a) * 0.48, math.sin(a) * 0.48, 2.12), (0, 0, math.degrees(a)), "cast", ch=0.0)
+    fly.box((2.24, 0.17, 0.13), (0, 0, 3.16), mat="steel", ch=0.02)
+    fly.disc((0, 0, 3.16), (0, 0, 1), 0.20, 0.22, 12, "cast")
+    for s in (-1, 1):
+        fly.disc((s * 1.0, 0, 3.16), (0, 0, 1), 0.27, 0.46, 12 if kit.COARSE else 16, "painted", "cream")
+        fly.disc((s * 1.0, 0, 3.16), (0, 0, 1), 0.285, 0.10, 12 if kit.COARSE else 16, "cast")
+    m.turn("BurrowSpindle", 6.0)
+    m.lamp("BurrowHull", (0.56, 0.38, 1.66), (0.0, 1, -0.10), 1.08, (0.78, 0.16, 1.46))
+    m.socket("Exhaust", (-0.62, -0.32, 3.04), "BurrowHull", (0, -0.2, 1))
     m.socket("marker_center", (0, 0, 0.0), "BurrowMarker")
 
-    # Biggest piece first for shell_break parts handling (4 named pieces).
+    # Biggest piece first for shell_break parts handling.
     m.breaks = [
         ["Part_Collar", "BurrowMarker", 1.8],
-        ["Part_Screw", "BurrowHull", 1.4],
+        ["Part_Frame", "BurrowHull", 1.6],
+        ["Part_Screw", "BurrowSpindle", 1.2],
         ["Part_TeethL", "BurrowTeethL", 0.5],
         ["Part_TeethR", "BurrowTeethR", 0.5],
     ]
     m.rolling, m.tools = [], ["Part_Screw"]
     m.pose("rest")
-    m.pose("notice", BurrowHull=((0, 0, 0.20), (0, 0, 32)))
+    m.pose("notice", BurrowHull=((0, 0, 0.16), (0, 0, 12)))
     m.pose("windup",
            BurrowShaft=((0, 0, -0.35), (0, 0, 0)),
-           BurrowHull=((0, 0, -0.78), (0, 0, -90)),
+           BurrowHull=((0, 0, -0.78), (0, 0, 0)),
            BurrowTeethL=((0, 0, 0), (0, 26, 0)),
            BurrowTeethR=((0, 0, 0), (0, -26, 0)))
-    # Strike: erupts way UP on its telescoping steel shaft (zero air gap above collar!)
     m.pose("strike",
-           BurrowShaft=((0, 0, 0.28), (0, 0, 0)),
-           BurrowHull=((0, 0.18, 0.85), (-14, 0, 210)))
-    # Spent (helpless opening): slumped far sideways (-38 deg) stuck crooked in the rim
-    m.pose("spent", BurrowHull=((0.42, 0.16, 0.18), (-10, 38, 260)))
-    m.pose("work", BurrowHull=((0, 0, 0.10), (0, 0, 120)))
+           BurrowShaft=((0, 0, 0.20), (0, 0, 0)),
+           BurrowHull=((0, 0.04, 0.42), (-4, 0, 0)))
+    # Spent, the helpless opening: it hangs crooked in its collar.
+    m.pose("spent", BurrowHull=((0.10, 0.04, 0.10), (-5, 15, 0)))
+    m.pose("work", BurrowHull=((0, 0, 0.10), (0, 0, 0)), BurrowSpindle=((0, 0, 0), (0, 0, 120)))
     m.pose("off", BurrowHull=((0, 0, -0.95), (0, 0, 0)))
     m.pose("crouch", BurrowHull=((0, 0, -0.70), (0, 0, 0)))
-    m.pose("stumble", BurrowHull=((0.28, 0, 0.35), (14, 24, 40)))
-    m.pose("wave", BurrowHull=((0, 0, 0.45), (-8, 0, 90)))
+    m.pose("stumble", BurrowHull=((0.08, 0, 0.14), (9, 13, 14)))
+    m.pose("wave", BurrowHull=((0, 0, 0.30), (-6, 0, 24)))
     m.pose("brace", BurrowHull=((0, 0, -0.42), (0, 0, 0)))
-    m.pose("hang", BurrowHull=((0, 0, 0.20), (-14, 0, 0)))
-    m.pose("gather", BurrowHull=((0, 0, -0.58), (0, 0, -40)))
-    m.pose("release", BurrowHull=((0, 0.18, 0.92), (-14, 0, 160)))
-    m.pose("lean", BurrowHull=((0.14, 0, 0.10), (0, 18, 0)))
-    m.pose("hop", BurrowHull=((0, 0, 0.95), (0, 0, 60)))
-    m.pose("open", BurrowHull=((0, 0, 0.50), (12, 0, 0)))
-    m.pose("dragged", BurrowHull=((0, -0.15, 0.22), (-36, 0, 0)))
+    m.pose("hang", BurrowHull=((0, 0, 0.20), (-12, 0, 0)))
+    m.pose("gather", BurrowHull=((0, 0, -0.58), (0, 0, 0)))
+    m.pose("release", BurrowHull=((0, 0.04, 0.46), (-5, 0, 0)))
+    m.pose("lean", BurrowHull=((0.05, 0, 0.10), (0, 13, 0)))
+    m.pose("hop", BurrowHull=((0, 0, 0.60), (0, 0, 10)))
+    m.pose("open", BurrowHull=((0, 0, 0.40), (10, 0, 0)))
+    m.pose("dragged", BurrowHull=((0, -0.10, 0.22), (-24, 0, 0)))
     return m
 
 
