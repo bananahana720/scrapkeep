@@ -6763,10 +6763,10 @@ func tend_climb() -> void:
 	var source := AceSequencer.WardenMusic.climb_source(ace.form) if ace_playing() else ""
 	if source == "":
 		return
-	var warden = ctx.flow.get("warden") if ctx != null and ctx.flow != null else null
-	var driver = warden.get("mount_driver") if is_instance_valid(warden) else null
+	var warden: Node3D = ctx.flow.get("warden") as Node3D if ctx != null and ctx.flow != null else null
+	var driver: Object = warden.get("mount_driver") as Object if is_instance_valid(warden) else null
 	var share := float(driver.call(source)) if driver != null and driver.has_method(source) else 0.0
-	var open: bool = driver != null and warden.staggered()
+	var open: bool = driver != null and bool(warden.call("staggered"))
 	ace.follow_climb(share)
 	var step := ceili(share * 10.0)
 	if step != _climb_step or open != _climb_open:
