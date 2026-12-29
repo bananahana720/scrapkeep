@@ -68,6 +68,24 @@ func begin(hz: int, warden_awake: bool, kinds: Array = PACK) -> void:
 	game.ctx.calm = false
 
 
+# The ball and the ring of its pack somewhere else, for a fight that needs a certain spot. A held ball stays there.
+func move_to(at: Vector3, ring := ARRIVE_M) -> void:
+	_start = _on_ground(at, Tuning.RADIUS)
+	game.player.reset_to(_start)
+	for i in pack.size():
+		var yaw := TAU * float(i) / pack.size()
+		put_at(pack[i], at + Vector3(sin(yaw), 0.0, cos(yaw)) * ring)
+
+
+func put_at(enemy: Node3D, at: Vector3) -> void:
+	enemy.global_position = _on_ground(at, 1.6)
+
+
+# Where a held ball stands from now on. The pack stays where it is.
+func hold_at(at: Vector3) -> void:
+	_start = _on_ground(at, Tuning.RADIUS)
+
+
 func tick() -> void:
 	game.run.hp = game.run.max_hp
 	if held:

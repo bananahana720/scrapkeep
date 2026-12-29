@@ -16,7 +16,7 @@
  ],
  "rib_detour_m": 330.0,
  "outer_places": 5,
- "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "goal_stops": [{"at": [120, 400], "until": [90, 370, 150, 520]}, {"at": [0, 560], "until": [-90, 480, 30, 615]}], "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true, "crowd": {"large": ["plated_brute", "reactor_relic"], "large_max": 1, "attackers": 1, "lane": true, "lane_on": [0, 34, 9]}}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
+ "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "goal_stops": [{"at": [120, 400], "until": [90, 370, 150, 520]}, {"at": [0, 560], "until": [-90, 480, 30, 615]}], "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true, "shuts_racks_m": 210, "crowd": {"large": ["plated_brute", "reactor_relic"], "large_max": 1, "attackers": 1, "still_extra": 0, "lane": true, "lane_on": [0, 34, 9], "lunge_s": 6.0, "no_post": {"kinds": ["lobber"], "area": [-31, 496, 31, 578]}}}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
  "waymarks": ["drop_in", "domes_camp", "landmark"],
  "routes": [
   {"id": "headrace_run", "from": "drop_in", "to": "headrace_drop_2", "via": ["intake_deck", "intake_chute", "headrace_drop_1", "headrace"]},
@@ -557,7 +557,7 @@
   {"id": "stack_middle", "kind": "pipe", "from": [131.0, 52.0, 554.4], "to": [131.0, 19.9, 554.4], "radius": 2.0, "chimney": true, "smoke_m": 44.0},
   {"id": "stack_short", "kind": "pipe", "from": [137.4, 37.0, 547.0], "to": [137.4, 19.9, 547.0], "radius": 2.0, "chimney": true, "torn": true},
   {"id": "outlet_pond", "kind": "pipe", "from": [-48, 11.0, 565.6], "to": [-48, 11.4, 574.8], "radius": 4.35, "outlet": true},
-  {"id": "old_runner", "kind": "runner", "at": [90.0, 0, 493.0], "yaw_deg": 150, "tilt_deg": 36, "radius": 6.6, "solid": [13.0, 12.5, 13.0]},
+  {"id": "old_runner", "kind": "runner", "at": [92.5, 0, 489.75], "yaw_deg": 270, "tilt_deg": 36, "radius": 6.6, "solid": [11.9, 12.5, 13.0]},
   {"id": "gauge_coats", "kind": "prop", "model": "ph_control_coats", "at": [126.0, 0, 556.6], "yaw_deg": 180},
   {"id": "gantry", "kind": "crane", "x": 99, "rails_x": [90, 170], "rail_y": 62, "hook_y": 36, "park_z": 535, "travel_z": [500, 600], "haul_mps": 14, "share": 0.3, "drag": 1.0, "brake": 8, "return_s": 3, "return_speed": 14}
  ],

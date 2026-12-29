@@ -53,6 +53,8 @@ func _fight() -> void:
 	await physics_frame
 	w = game.flow.warden
 	d = w.mount_driver
+	# The water has carried the ball before: one gate opens at a time (dam_first_water_test.gd has the first one).
+	d.count = Count.new()
 	_ball(Vector3(0.0, 0.0, -90.0), Vector3.ZERO, true)
 	game.ctx.spawner.strike(w, "bolt", 1.0)
 	for i in hz:
@@ -188,7 +190,8 @@ func _nothing() -> void:
 	t.check(label + "nor one that flies away from it", not await _opens())
 
 
-# The drum is hit from the air while the water of another gate stands: the gates keep their word.
+# The drum is hit from above while the water of another gate stands: the gates keep their word. Its open face takes such
+# a ball (dam_open_face_test.gd).
 func _while_it_stands() -> void:
 	await _fight()
 	d.count.time = Count.COUNT

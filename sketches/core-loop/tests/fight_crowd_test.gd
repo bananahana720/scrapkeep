@@ -1,6 +1,7 @@
 extends SceneTree
 
 # A fight can hold its crowd down: one big machine near the ball, and few that strike at once.
+# PLANT --plant-one-row -> [a phase of the fight can have a number of its own, the rest stays]
 const Director := preload("res://src/world/director.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
@@ -41,6 +42,15 @@ func _run() -> void:
 	t.check("nor while one is near", held.request_arrivals("ballast_heavy", 1, Vector2.ZERO, Vector2.DOWN) == 0)
 	held.large_near = 0
 	t.check("when it is gone the next may come", held.request_arrivals("ballast_heavy", 1, Vector2.ZERO, Vector2.DOWN) == 1)
+
+	var phased := Director.new()
+	var spec := {"crowd": rule if T.plant_active("--plant-one-row") else rule.merged({"by_phase": [{"attackers": 5}, {}]})}
+	var told := []
+	for phase in [1, 2, 3, 1]:
+		phased.near_warden(spec, 0.0, phase)
+		told.append([int(phased.crowd.attackers), int(phased.crowd.large_max)])
+	var own := [int(rule.attackers), int(rule.large_max)]
+	t.check("a phase of the fight can have a number of its own, the rest stays", told == [[5, own[1]], own, own, [5, own[1]]], str(told))
 
 	var place := Node.new()
 	root.add_child(place)

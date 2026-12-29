@@ -1,10 +1,11 @@
 extends MultiMeshInstance3D
 
-# Steel slats over both dials of the drum. They lie shut like a roller blind while a blow would only bounce off
-# and fold away while one counts, so the drum and the water say the same thing. The water carries a ball only from
+# Steel slats over both dials of the drum. They lie shut like a roller blind while no blow counts. While one does they
+# follow the ball's speed and fold away for one that is fast enough. The water carries a ball only from
 # the yard, so the dial towards the gates stays shut for good.
 
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const SLATS := 10
 # The slats end within the drum's rim.
@@ -15,10 +16,14 @@ const HIGH := TOP * 2.0 / SLATS
 const OUT := 2.74
 const PROUD := 0.34
 const SECONDS := 0.22
+# A shot shakes them this far for so long.
+const SHAKES := 0.22
+const SHAKES_S := 0.28
 const STEEL := Color("c2c8ca")
 const EDGE := Color("30383c")
 
 var _shut := 1.0
+var _shaking := 0.0
 
 
 func _init() -> void:
@@ -41,9 +46,15 @@ func shut() -> float:
 	return _shut
 
 
-func pose(open: bool, dt: float) -> void:
+func rattle() -> void:
+	_shaking = SHAKES_S
+
+
+func pose(lid: float, dt: float) -> void:
+	_shaking = maxf(0.0, _shaking - dt)
+	position.x = 0.0 if MotionPrefs.reduced_motion else SHAKES * _shaking / SHAKES_S * sin(_shaking * 90.0)
 	var was := _shut
-	_shut = move_toward(_shut, 0.0 if open else 1.0, dt / SECONDS)
+	_shut = move_toward(_shut, lid, dt / SECONDS)
 	if _shut != was:
 		_lay()
 

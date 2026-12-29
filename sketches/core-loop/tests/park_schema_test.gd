@@ -165,6 +165,7 @@ func _planted_rows() -> void:
 	_plant("unknown activity pack kind", "wash_camp", "reference", func(p): p["activity_rows"][0]["pack"] = ["chaser", "lobbr"])
 	_plant("empty enemy camp pack", "wash_camp", "reference", func(p): p["activity_rows"][0]["pack"] = [])
 	# The mounting is not one of the stage's Warden kind's two.
+	_plant("racks shut over no distance", "test_dam", "shuts_racks_m", func(p): p["landmark"]["warden"]["shuts_racks_m"] = 0)
 	_plant("mounting of another kind", "test_dam", "mounting", func(p): p["landmark"]["warden"]["mounting"] = "headframe")
 	# A home's pack is not one of its world's packs.
 	_plant("pack from another world", "wash_chasers", "pack",

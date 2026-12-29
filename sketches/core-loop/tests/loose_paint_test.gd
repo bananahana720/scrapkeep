@@ -22,7 +22,6 @@ const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const BallBreak := preload("res://src/presentation/ball_break.gd")
 const BarrowShow := preload("res://src/presentation/barrow_show.gd")
-const DamBarrel := preload("res://src/presentation/dam_barrel.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const RivalScrap := preload("res://src/combat/rival_scrap.gd")
@@ -242,7 +241,6 @@ func _ways() -> Dictionary:
 	out["cave-in"] = _cave_in
 	out["the ball's own shell"] = _ball_shell
 	out["rogue's piece"] = _rogue
-	out["dam Warden: barrel"] = _barrel
 	out["hoist Warden: props and ore"] = _hoist
 	out["island Warden: stone"] = _stone.bind(false)
 	out["island Warden: its pieces"] = _stone.bind(true)
@@ -670,13 +668,6 @@ func _rogue() -> Array:
 	var out := RivalScrap.throw_off(_yard, _ground, from.mesh, from.material_override, Transform3D.IDENTITY, Vector3.UP * 5.0)
 	from.free()
 	return [out]
-
-
-func _barrel() -> Array:
-	var barrel := DamBarrel.new()
-	_yard.add_child(barrel)
-	barrel.wear(Palette.solid(Palette.RUST))
-	return _worn()
 
 
 func _hoist() -> Array:
