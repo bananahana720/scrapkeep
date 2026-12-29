@@ -580,19 +580,19 @@ static func piece(part_id: String) -> Node3D:
 	var mat := _cached_piece_material("std:" + rarity, color, 1.4 if rarity != "common" else 0.4, 0.60, 0.36)
 	var root := Node3D.new()
 	root.name = "Part_" + part_id
-	if MadeParts.has(part_id):
-		for view in MadeParts.on_ball(part_id):
-			root.add_child(view)
-		var made_foot := TierMark.foot(rarity, mat)
-		if made_foot != null:
-			root.add_child(made_foot)
-		return root
 	var own := _own_shape(part_id, mat)
 	if own != null:
 		root.add_child(own)
 		var own_foot := TierMark.foot(rarity, mat)
 		if own_foot != null:
 			root.add_child(own_foot)
+		return root
+	if MadeParts.has(part_id):
+		for view in MadeParts.on_ball(part_id):
+			root.add_child(view)
+		var made_foot := TierMark.foot(rarity, mat)
+		if made_foot != null:
+			root.add_child(made_foot)
 		return root
 	var crafted := MeshInstance3D.new()
 	crafted.name = CRAFTED_NODE

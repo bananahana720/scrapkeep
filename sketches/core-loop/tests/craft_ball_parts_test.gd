@@ -4,6 +4,7 @@ extends SceneTree
 # while the shell under them rolls. The scrap lies on the paint and rolls with it.
 
 const Accretion := preload("res://src/build/accretion.gd")
+const MadeParts := preload("res://src/build/made_parts.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -87,9 +88,14 @@ func _look(held: Node3D, when: String) -> void:
 	var astray := 0.0
 	var places: Array[Vector3] = []
 	for piece: Node3D in held.pieces():
+		var shown := 0
 		for view: VisualInstance3D in piece.find_children("*", "VisualInstance3D", true, false):
-			hidden += int(view.layers == 0 or not view.is_visible_in_tree())
+			var later := String(view.name) == MadeParts.SPARK or String(view.name) in MadeParts.GROWTH
+			hidden += int(view.layers == 0 or (not later and not view.is_visible_in_tree()))
+			shown += int(view.layers != 0 and view.is_visible_in_tree())
 			cut += int(_has_window(view as MeshInstance3D))
+		if shown == 0:
+			hidden += 1
 		var at := piece.global_position
 		astray = maxf(astray, maxf(absf(at.y - CraftBall.RING_Y), absf(Vector2(at.x, at.z).length() - CraftBall.RING_R)))
 		places.append(at)
