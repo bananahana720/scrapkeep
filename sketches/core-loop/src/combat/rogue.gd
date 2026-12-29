@@ -703,9 +703,9 @@ func _let_leaf_down() -> void:
 
 func end_throw() -> void:
 	super.end_throw()
-	if is_flung():
-		_let_leaf_down()
-	elif _lets_by > 0.0:
+	var was := is_flung()
+	_thrown_s = INF
+	if was or _lets_by > 0.0:
 		_solid_again()
 
 
