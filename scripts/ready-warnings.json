@@ -21430,7 +21430,7 @@
   "src/world/events/event_ground.gd: Variable \"overlays\" has no static type.": 1,
   "src/world/events/event_ground.gd: Variable \"park\" has no static type.": 1,
   "src/world/events/event_ground.gd: Variable \"source\" has no static type.": 1,
-  "src/world/events/event_ground.gd: Variable \"terrain\" has no static type.": 3,
+  "src/world/events/event_ground.gd: Variable \"terrain\" has no static type.": 2,
   "src/world/events/families.gd: \"for\" iterator variable \"family\" has no static type.": 1,
   "src/world/events/families.gd: \"for\" iterator variable \"handler\" has no static type.": 2,
   "src/world/events/families.gd: Casting \"Variant\" to \"Node\" is unsafe.": 1,

@@ -27,7 +27,7 @@ const ROWS := {
 			{"id": "turn_s_fence", "name": "Live Fence", "effect": "A live wire joins your last two places.",
 				"key": "special", "icon": "ab_sable_special", "tags": ["traps", "sustain"],
 				"rig": "fence_post", "knob": {"live_fence": true}, "dead": []},
-			{"id": "turn_s_drum", "name": "Storm Drum", "effect": "Speed charges you. The first hit unleashes it.",
+			{"id": "turn_s_drum", "name": "Storm Drum", "effect": "Speed charges you. The first hit releases it.",
 				"key": "special", "icon": "ab_sable_special", "tags": ["burst", "mobility"],
 				"rig": "storm_drum", "knob": {"storm_drum": true}, "dead": ["s_echo_gauge", "s_live_wire"]},
 		]},
@@ -84,7 +84,7 @@ const ROWS := {
 	],
 	"demolitions_caster": [
 		{"after_world": 1, "pair": [
-			{"id": "turn_k_ride", "name": "Ride the Blast", "effect": "Tap: your own blast throws you onward.",
+			{"id": "turn_k_ride", "name": "Ride the Blast", "effect": "Your own blast throws you onward.",
 				"key": "weapon", "icon": "ab_kest_glide", "tags": ["air", "mobility"],
 				"press": ["fire"], "rig": "nozzle", "knob": {"blast_ride": true, "rocket_auto": true}, "dead": ["k_blast_jumper"]},
 			{"id": "turn_k_wait", "name": "Wait for It", "effect": "Charges wait. Your line sets off all.",

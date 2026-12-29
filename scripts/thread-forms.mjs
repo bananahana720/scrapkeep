@@ -6,7 +6,7 @@ import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 
 const HELP = `Lists the GDScript operators that crash when two threads run them for the first time at once.
 
-  node scripts/thread-forms.mjs          one line per place; sketch-lint reports the same as L58
+  node scripts/thread-forms.mjs          one line per place; sketch-lint reports the same as L58 and L68
 
 Godot 4.7.2 remembers, per operator in the source, which function to call. It writes the remembered
 types first and the function last, without a lock, so a second thread can read "remembered" and call
@@ -331,6 +331,166 @@ export function unsafeForms(line, types) {
     }
   }
   return found;
+}
+
+const MAIN_THREAD_SERVERS =
+  /\b(RenderingServer|DisplayServer|PhysicsServer3D|NavigationServer3D)\b/;
+const MAIN_THREAD_SERVER_DEFERRED =
+  /\b(?:RenderingServer|DisplayServer|PhysicsServer3D|NavigationServer3D)(?:\.\w+)?\.call_deferred(?:_thread_group)?\s*\(/g;
+const SAFE_DISPLAY_QUERY = /\bDisplayServer\.get_name\s*\(\s*\)/g;
+const MAIN_THREAD_INPUT = /\bInput\./;
+const MAIN_THREAD_GPU_TYPES = /\b(ImmediateMesh|MeshInstance3D|MultiMeshInstance3D)\b/;
+const MAIN_THREAD_NEW_NODES =
+  /\b(MultiMesh|StandardMaterial3D|ShaderMaterial|Node|Node3D|Node2D|Control|CanvasLayer|SubViewport|Camera3D|Light3D|OmniLight3D|SpotLight3D|DirectionalLight3D|StaticBody3D|RigidBody3D|CharacterBody3D|Area3D|CollisionShape3D|AudioStreamPlayer|AudioStreamPlayer3D|GPUParticles3D|CPUParticles3D|Decal|Label|Label3D)\.new\s*\(/;
+const MAIN_THREAD_TREE_CALLS =
+  /(?<![A-Za-z0-9_])(add_child|add_sibling|remove_child|move_child|reparent|queue_free|add_to_group|remove_from_group|get_tree|get_viewport|get_node|get_node_or_null|find_child|set_surface_override_material)\s*\(/;
+const SURFACE_TOOL_COMMIT = /\.commit\s*\(/;
+const ARRAY_MESH_NEW = /\bArrayMesh\.new\s*\(/;
+const ADD_SURFACE_ARRAYS = /\.add_surface_from_arrays\s*\(/;
+const MAIN_THREAD_FILE_HINT =
+  /Server|Input\.|Mesh|SurfaceTool|add_surface_from_arrays|(?:MultiMesh|StandardMaterial3D|ShaderMaterial|Node|Node3D|Node2D|Control|CanvasLayer|SubViewport|Camera3D|Light3D|OmniLight3D|SpotLight3D|DirectionalLight3D|StaticBody3D|RigidBody3D|CharacterBody3D|Area3D|CollisionShape3D|AudioStreamPlayer|AudioStreamPlayer3D|GPUParticles3D|CPUParticles3D|Decal|Label|Label3D)\.new\s*\(|add_child|add_sibling|remove_child|move_child|reparent|queue_free|add_to_group|remove_from_group|get_tree|get_viewport|get_node|find_child|set_surface_override_material/;
+
+export function mainThreadApis(line, { headlessGuarded = false, hasSurfaceTool = false } = {}) {
+  const found = [];
+  if (line.includes("Server")) {
+    const srvLine = line.replace(MAIN_THREAD_SERVER_DEFERRED, "(").replace(SAFE_DISPLAY_QUERY, "");
+    const srv = MAIN_THREAD_SERVERS.exec(srvLine);
+    if (srv) found.push(`calls ${srv[1]}`);
+  }
+  if (line.includes("Input.") && MAIN_THREAD_INPUT.test(line)) found.push("reads Input");
+  if (line.includes("Mesh")) {
+    const gpu = MAIN_THREAD_GPU_TYPES.exec(line);
+    if (gpu) found.push(`uses ${gpu[1]}`);
+  }
+  if (line.includes(".new")) {
+    const nodeNew = MAIN_THREAD_NEW_NODES.exec(line);
+    if (nodeNew) found.push(`constructs ${nodeNew[1]}.new()`);
+  }
+  if (hasSurfaceTool && line.includes(".commit") && SURFACE_TOOL_COMMIT.test(line)) {
+    found.push("calls SurfaceTool.commit()");
+  }
+  if (line.includes("(")) {
+    const tree = MAIN_THREAD_TREE_CALLS.exec(line);
+    if (tree) found.push(`touches scene tree via ${tree[1]}()`);
+    if (!headlessGuarded) {
+      if (line.includes("ArrayMesh.new") && ARRAY_MESH_NEW.test(line)) {
+        found.push("constructs ArrayMesh.new()");
+      }
+      if (line.includes("add_surface_from_arrays") && ADD_SURFACE_ARRAYS.test(line)) {
+        found.push("calls add_surface_from_arrays()");
+      }
+    }
+  }
+  return found;
+}
+
+const HEADLESS_COND_RE = /^(if|elif)\s+(.+):$/;
+const HEADLESS_INLINE_RET_RE = /^if\s+(.+?)\s*:\s*return\b/;
+const HEADLESS_RETURN_RE =
+  /^return\s+DisplayServer\.get_name\(\s*\)\s*==\s*(?:"headless"|'headless')$/;
+const DISPLAY_IS_HEADLESS_RE = /^DisplayServer\.get_name\(\s*\)\s*==\s*(?:"headless"|'headless')$/;
+const DISPLAY_NOT_HEADLESS_RE = /^DisplayServer\.get_name\(\s*\)\s*!=\s*(?:"headless"|'headless')$/;
+const CALL_NO_ARGS_RE = /^(?:(\w+)\.)?(\w+)\(\s*\)$/;
+
+function normCond(s) {
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function splitTopLevelAnd(cond) {
+  if (/\bor\b/.test(cond)) return null;
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i <= cond.length; i++) {
+    const ch = cond[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (i === cond.length || (depth === 0 && cond.startsWith(" and ", i))) {
+      parts.push(normCond(cond.slice(from, i)));
+      from = i + 5;
+      i += 4;
+    }
+  }
+  return parts;
+}
+
+function rawCodeLine(file, index) {
+  return stripGdLineComment((file.rawLines ?? file.lines)[index]);
+}
+
+function siblingHeadlessGuards(file, fromLine, ind, cond, isHeadless) {
+  const c = cond ? normCond(cond) : "";
+  for (let k = fromLine - 1; k >= 0; k--) {
+    const raw = rawCodeLine(file, k);
+    const t = raw.trim();
+    if (!t) continue;
+    const kInd = indentOf(raw);
+    if (kInd > ind) continue;
+    if (kInd < ind) break;
+    const h = HEADLESS_COND_RE.exec(t);
+    if (!h) break;
+    const prev = normCond(h[2]);
+    if (isHeadless(prev, file)) return true;
+    if (c) {
+      const parts = splitTopLevelAnd(prev);
+      if (
+        parts?.length === 2 &&
+        ((parts[0] === c && isHeadless(parts[1], file)) ||
+          (parts[1] === c && isHeadless(parts[0], file)))
+      )
+        return true;
+    }
+    if (h[1] === "if") break;
+  }
+  return false;
+}
+
+function isHeadlessGuarded(file, whole, startLine, isHeadless, isNotHeadless) {
+  if (!whole) return false;
+  let curIndent = indentOf(rawCodeLine(file, startLine));
+  for (let i = startLine - 1; i >= whole.first; i--) {
+    const raw = rawCodeLine(file, i);
+    const t = raw.trim();
+    if (!t) continue;
+    const ind = indentOf(raw);
+    if (ind > curIndent) continue;
+    if (ind === curIndent) {
+      const inlineRet = HEADLESS_INLINE_RET_RE.exec(t);
+      if (inlineRet && isHeadless(inlineRet[1], file)) return true;
+      const head = HEADLESS_COND_RE.exec(t);
+      if (head?.[1] === "if" && isHeadless(head[2], file)) {
+        let bodyIndent = -1;
+        for (let j = i + 1; j < startLine; j++) {
+          const body = rawCodeLine(file, j);
+          if (!body.trim()) continue;
+          const bInd = indentOf(body);
+          if (bInd <= ind) break;
+          if (bodyIndent < 0) bodyIndent = bInd;
+          if (bInd === bodyIndent && /^return\b/.test(body.trim())) return true;
+        }
+      }
+      continue;
+    }
+    curIndent = ind;
+    if (t === "else:") {
+      if (siblingHeadlessGuards(file, i, ind, "", isHeadless)) return true;
+      continue;
+    }
+    const h = HEADLESS_COND_RE.exec(t);
+    if (!h) continue;
+    const parts = splitTopLevelAnd(h[2]);
+    if (parts?.some((p) => isNotHeadless(p, file))) return true;
+    if (h[1] === "elif" && siblingHeadlessGuards(file, i, ind, h[2], isHeadless)) return true;
+  }
+  return false;
+}
+
+function isDeferredCallable(line, after) {
+  let pos = after;
+  while (line.startsWith(".bind(", pos)) pos = closing(line, pos + 5) + 1;
+  return (
+    line.startsWith(".call_deferred(", pos) || line.startsWith(".call_deferred_thread_group(", pos)
+  );
 }
 
 function fastClosing(sig, open) {
@@ -703,9 +863,50 @@ export function threadForms(files) {
     return (file.owners = owners ?? EMPTY_SET);
   };
 
-  function calls(fn) {
-    if (fn.calls) return fn.calls;
-    const out = new Set();
+  const headlessWrappers = new Map();
+  for (const file of files) {
+    if (!file.text.includes("DisplayServer.get_name")) continue;
+    parseFile(file);
+    for (const fn of file.functions) {
+      const body = [];
+      for (let i = fn.first + 1; i <= fn.last; i++) {
+        const t = rawCodeLine(file, i).trim();
+        if (t) body.push(t);
+      }
+      if (body.length === 1 && HEADLESS_RETURN_RE.test(body[0])) {
+        let names = headlessWrappers.get(file);
+        if (!names) headlessWrappers.set(file, (names = new Set()));
+        names.add(fn.name);
+      }
+    }
+  }
+  const isHeadlessExpr = (expr, file) => {
+    const s = normCond(expr);
+    if (DISPLAY_IS_HEADLESS_RE.test(s)) return true;
+    const m = CALL_NO_ARGS_RE.exec(s);
+    if (!m) return false;
+    const target = m[1] ? scriptOf(m[1], file) : file;
+    return Boolean(target && headlessWrappers.get(target)?.has(m[2]));
+  };
+  const isNotHeadlessExpr = (expr, file) => {
+    const s = normCond(expr);
+    if (DISPLAY_NOT_HEADLESS_RE.test(s)) return true;
+    return s.startsWith("not ") && isHeadlessExpr(s.slice(4), file);
+  };
+
+  const typeOfVar = (file, name, whole) =>
+    (whole ? typesIn(whole, project).get(name) : parseFile(file).types.get(name)) ?? "";
+  const ownerOf = (file, name, whole) => {
+    const owners = fileOwners(file);
+    if (owners.has(name)) return name;
+    const type = typeOfVar(file, name, whole);
+    return type && owners.has(type) ? type : "";
+  };
+
+  function analyzeCalls(fn) {
+    if (fn.calls) return;
+    const l58Out = new Set();
+    const mtOut = new Set();
     const file = parseFile(fn.file);
     const types = typesIn(fn, project);
     const fileByName = byNameOf(file);
@@ -719,65 +920,95 @@ export function threadForms(files) {
         if (gate?.[2] === "lock" && file.shared.has(gate[1])) alone = gate[1];
         else if (gate?.[1] === alone) alone = "";
       }
-      if (alone || (fn.only && !fn.only.test(line))) continue;
+      if (fn.only && !fn.only.test(line)) continue;
       if (!line.trim()) continue;
       const hasBind = line.includes(".bind(");
       const hasNewCall = line.includes(".new().");
+      const hasDeferred = line.includes(".call_deferred");
       CALL_TOKEN_RE.lastIndex = 0;
       for (let m = CALL_TOKEN_RE.exec(line); m; m = CALL_TOKEN_RE.exec(line)) {
         const owner = m[1];
         const chained = m[2];
         const name = m[3];
         const after = m.index + m[0].length;
+        const deferred = hasDeferred && isDeferredCallable(line, after);
         const called = line.charCodeAt(after) === 40;
         const bound = hasBind && line.startsWith(".bind(", after);
         const madeScript =
           chained && hasNewCall
             ? scriptOf(/\b(\w+)\.new\(\)\.$/.exec(line.slice(0, after - name.length))?.[1], file)
             : undefined;
-        let targets = EMPTY;
-        if (madeScript) targets = inFile(madeScript, name);
-        else if (!owner && !chained && line.charCodeAt(m.index - 1) === 46) {
+        let l58Targets = EMPTY;
+        let mtTargets = EMPTY;
+        if (madeScript) {
+          l58Targets = mtTargets = inFile(madeScript, name);
+        } else if (!owner && !chained && line.charCodeAt(m.index - 1) === 46) {
           if (called && !TOO_COMMON.has(name)) {
             const named = byName.get(name) ?? EMPTY;
             const here = named.filter((f) => f.file === file);
-            targets = here.length ? here : named.length <= 2 ? named : EMPTY;
+            l58Targets = here.length ? here : named.length <= 2 ? named : EMPTY;
           }
         } else if (!owner && !chained) {
           const all = fileByName.get(name);
           if (all && !types.has(name) && !/\bfunc\s+$/.test(line.slice(0, m.index))) {
-            if (all.length === 1) targets = all;
+            if (all.length === 1) l58Targets = mtTargets = all;
             else {
               const own = all.filter((f) => f.owner === fn.owner);
-              targets = own.length ? own : all;
+              l58Targets = mtTargets = own.length ? own : all;
             }
           }
-        } else if (owner === "self") targets = inFile(file, name, fn.owner);
-        else if (owner) {
+        } else if (owner === "self") {
+          l58Targets = mtTargets = inFile(file, name, fn.owner);
+        } else if (owner) {
           const script = scriptOf(owner, file);
-          if (script) targets = inFile(script, name === "new" ? "_init" : name);
-          else if (fileOwners(file).has(owner))
-            targets = file.functions.filter(
+          if (script) {
+            l58Targets = mtTargets = inFile(script, name === "new" ? "_init" : name);
+          } else if (fileOwners(file).has(owner)) {
+            l58Targets = mtTargets = file.functions.filter(
               (f) => f.owner === owner && f.name === (name === "new" ? "_init" : name),
             );
-          else if (bound) targets = inFile(file, name);
-          else if (called) {
+          } else if (bound) {
+            l58Targets = inFile(file, name);
             const ownerType = types.get(owner);
             const typed = ownerType && scriptOf(ownerType, file);
-            if (typed) targets = inFile(typed, name);
-            else if (!TOO_COMMON.has(name) && (byName.get(name)?.length ?? 9) <= 2)
-              targets = byName.get(name);
+            mtTargets = typed
+              ? inFile(typed, name)
+              : ownerType && fileOwners(file).has(ownerType)
+                ? inFile(file, name, ownerType)
+                : l58Targets;
+          } else if (called) {
+            const ownerType = types.get(owner);
+            const typed = ownerType && scriptOf(ownerType, file);
+            if (typed) {
+              l58Targets = mtTargets = inFile(typed, name);
+            } else {
+              if (ownerType && fileOwners(file).has(ownerType))
+                mtTargets = inFile(file, name, ownerType);
+              if (!TOO_COMMON.has(name) && (byName.get(name)?.length ?? 9) <= 2)
+                l58Targets = byName.get(name);
+            }
           }
         } else if (bound) {
-          targets = inFile(file, name);
+          l58Targets = mtTargets = inFile(file, name);
         } else if (called) {
           if (!TOO_COMMON.has(name) && (byName.get(name)?.length ?? 9) <= 2)
-            targets = byName.get(name);
+            l58Targets = byName.get(name);
         }
-        for (const target of targets) if (target !== fn) out.add(target);
+        if (!alone) {
+          for (const target of l58Targets) if (target !== fn) l58Out.add(target);
+        }
+        if (!deferred) {
+          for (const target of mtTargets) if (target !== fn) mtOut.add(target);
+        }
       }
     }
-    return (fn.calls = [...out]);
+    fn.calls = [...l58Out];
+    fn.mtCalls = [...mtOut];
+  }
+
+  function calls(fn, mt = false) {
+    analyzeCalls(fn);
+    return mt ? fn.mtCalls : fn.calls;
   }
 
   const lambda = (file, whole, line, from) => {
@@ -798,15 +1029,34 @@ export function threadForms(files) {
     const whole = functionAt(file, line);
     const argument = lineAt(file, line).slice(at);
     if (/^func\b/.test(argument)) return [lambda(file, whole, line, at)];
+    if (argument.startsWith("Callable(")) {
+      const rawArg = rawCodeLine(file, line).slice(at);
+      const callable = /^Callable\(\s*(self|\w+)\s*,\s*(?:"(\w+)"|'(\w+)')\s*\)/.exec(rawArg);
+      if (callable) {
+        const [, recv, dName, sName] = callable;
+        const targetName = dName || sName;
+        if (recv === "self") return inFile(file, targetName, whole?.owner);
+        const recvType = typeOfVar(file, recv, whole);
+        const targetScript = scriptOf(recv, file) ?? scriptOf(recvType, file);
+        if (targetScript) return inFile(targetScript, targetName);
+        const recvOwner = ownerOf(file, recv, whole);
+        return recvOwner ? inFile(file, targetName, recvOwner) : [];
+      }
+    }
     const name = /^(\w+)(?:\.(\w+))?/.exec(argument);
     if (!name) return [];
     const [, first, second] = name;
-    const script = second && second !== "bind" ? scriptOf(first, file) : null;
+    const firstType = second && second !== "bind" ? typeOfVar(file, first, whole) : "";
+    const script =
+      second && second !== "bind" ? (scriptOf(first, file) ?? scriptOf(firstType, file)) : null;
+    const memberOwner = !script && second && second !== "bind" ? ownerOf(file, first, whole) : "";
     const direct = script
       ? inFile(script, second)
-      : second && second !== "bind"
-        ? (byName.get(second) ?? EMPTY).filter((fn) => fn.file === file)
-        : inFile(file, first, whole?.owner);
+      : memberOwner
+        ? inFile(file, second, memberOwner)
+        : second && second !== "bind"
+          ? (byName.get(second) ?? EMPTY).filter((fn) => fn.file === file)
+          : inFile(file, first, whole?.owner);
     if (direct.length) {
       const handsOver = direct.some((fn) => {
         const target = parseFile(fn.file);
@@ -956,20 +1206,50 @@ export function threadForms(files) {
 
   const starts = [];
   const reached = new Map();
+  const mtReached = new Map();
   for (const { file, line, at } of sites) {
-    const start = { rel: file.rel, line: line + 1, roots: rootsOf(file, line, at) };
+    const start = {
+      rel: file.rel,
+      line: line + 1,
+      roots: rootsOf(file, line, at),
+      headlessGuarded: isHeadlessGuarded(
+        file,
+        functionAt(file, line),
+        line,
+        isHeadlessExpr,
+        isNotHeadlessExpr,
+      ),
+    };
     if (start.roots.some((fn) => WHILE_MAIN_WAITS.has(`${file.rel}:${fn.name}`))) continue;
     starts.push(start);
-    const queue = [...start.roots, ...handedTo(file, line)];
+    const initial = [...start.roots, ...handedTo(file, line)];
+    const queue = [...initial];
     const seen = new Set(queue);
     while (queue.length) {
       const fn = queue.pop();
       if (!reached.has(fn)) reached.set(fn, start);
-      for (const next of calls(fn))
+      for (const next of calls(fn, false))
         if (!seen.has(next)) {
           seen.add(next);
           queue.push(next);
         }
+    }
+    const mtQueue = [];
+    const enqueueMt = (fn, nextStart, nextGuarded) => {
+      const prev = mtReached.get(fn);
+      if (!prev) {
+        mtReached.set(fn, { start: nextStart, headlessGuarded: nextGuarded });
+        mtQueue.push(fn);
+      } else if (prev.headlessGuarded && !nextGuarded) {
+        mtReached.set(fn, { start: nextStart, headlessGuarded: false });
+        mtQueue.push(fn);
+      }
+    };
+    for (const rootFn of initial) enqueueMt(rootFn, start, start.headlessGuarded);
+    while (mtQueue.length) {
+      const fn = mtQueue.pop();
+      const info = mtReached.get(fn);
+      for (const next of calls(fn, true)) enqueueMt(next, info.start, info.headlessGuarded);
     }
   }
 
@@ -986,9 +1266,33 @@ export function threadForms(files) {
         places.set(key, { rel: file.rel, line: i + 1, forms, start });
     }
   }
+
+  const mainThreadPlaces = new Map();
+  for (const [fn, info] of mtReached) {
+    if (fn.only) continue;
+    const file = parseFile(fn.file);
+    if (!(file.hasMainThread ??= MAIN_THREAD_FILE_HINT.test(file.text))) continue;
+    const hasSurfaceTool = file.text.includes("SurfaceTool");
+    for (let i = fn.first; i <= fn.last; i++) {
+      const line = i === fn.first ? lineAt(file, i).slice(fn.from ?? 0) : lineAt(file, i);
+      const apis = mainThreadApis(line, {
+        headlessGuarded: info.headlessGuarded,
+        hasSurfaceTool,
+      });
+      if (apis.length) {
+        const key = `${file.rel}:${i + 1}`;
+        if (!mainThreadPlaces.has(key))
+          mainThreadPlaces.set(key, { rel: file.rel, line: i + 1, apis, start: info.start });
+      }
+    }
+  }
+
   return {
     starts,
     places: [...places.values()].sort((a, b) => a.rel.localeCompare(b.rel) || a.line - b.line),
+    mainThreadPlaces: [...mainThreadPlaces.values()].sort(
+      (a, b) => a.rel.localeCompare(b.rel) || a.line - b.line,
+    ),
   };
 }
 
@@ -1009,7 +1313,7 @@ export function lintThreadForms(rels, read) {
   const files = rels
     .filter((rel) => rel.startsWith("src/") && rel.endsWith(".gd"))
     .map((rel) => scanFile(rel, read(rel)));
-  const { starts, places } = threadForms(files);
+  const { starts, places, mainThreadPlaces } = threadForms(files);
   return [
     ...starts
       .filter((start) => !start.roots.length)
@@ -1026,6 +1330,15 @@ export function lintThreadForms(rels, read) {
         rel,
         line,
         message: `${form} on a thread (started at ${start.rel}:${start.line}); two threads in the first run of it crash the game: ${CURE[form]}`,
+      })),
+    ),
+    ...mainThreadPlaces.flatMap(({ rel, line, apis, start }) =>
+      [...new Set(apis)].map((api) => ({
+        rule: "L68",
+        rel,
+        line,
+        message: `main-thread-only API (${api}) reached from worker thread (started at ${start.rel}:${start.line}); build CPU arrays on the worker and upload on the main thread`,
+        unconditional: true,
       })),
     ),
   ];

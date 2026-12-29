@@ -294,6 +294,11 @@ func begin(chosen_class: Resource) -> void:
 	anomalies.clear()
 	_snapshot = {}
 	_wear_accum = 0.0
+	_tier_closed = false
+	_caught = false
+	last_kill_triggerless = false
+	last_kill_source = ""
+	kill_tags = {}
 	reset_metrics()
 
 
