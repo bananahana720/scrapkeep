@@ -1,4 +1,4 @@
-# smoke: fixed-fps=90
+# smoke: solo fixed-fps=90 timeout=360s
 extends SceneTree
 
 # Down the crowd a near machine walks between two thoughts without sweeping its body through the park (open_walk.gd). That may
