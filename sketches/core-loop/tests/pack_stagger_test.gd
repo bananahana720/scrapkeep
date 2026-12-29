@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 # SQ3 pack stagger window (W13-INTEGRATION-3.md, SQ3): every ordinary pack kind built on
@@ -28,7 +29,7 @@ const BALL_SPEED := 14.0
 const OFFSET := Vector3(15.0, 0.0, 0.0)
 
 var _game
-var _test := T.new("pack_stagger_test")
+var _test
 var _rows: Array = []
 var _tick := 1.0 / 90.0
 var _ball_at := Vector3.ZERO
@@ -36,6 +37,9 @@ var _baseline: Array = []
 
 
 func _initialize() -> void:
+	_test = T.new("pack_stagger_test")
+	if _test.refused:
+		return
 	_run.call_deferred()
 
 

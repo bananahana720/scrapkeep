@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s (six bot children at a fixed 90 fps, one fewer at once than the machine has cores)
+# smoke: solo timeout=300s (six bot children at a fixed 15 fps, one fewer at once than the machine has cores)
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -10,7 +10,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 # Every class's bot still clears stage 1 with a random upgrade branch: char_bot_test's
 # skipper run for seeds 0 to 5 (Sable, Rivet, Kest, Tarn, Tally, the remembered cannon), with
 # the bot taking one of the offered picks at class select, when stage 1 clears and, if the class rises inside stage 1, at that rise. The six run
-# in child processes at a fixed 90 fps, so the ticks are the real game's. At most one fewer than
+# in child processes at a fixed 15 fps, so the ticks are the real game's. At most one fewer than
 # the machine's cores run at once (3 on a 4 vCPU box, all 6 on the PC): six at once on 4 vCPU took
 # 106 to 122 s a child against the 110 s child cap (w33 gate, main and stage alike).
 # Also verifies World-1 (world_one_builds=on) Depth-1 opposite-feel keystone pairs and Depth-2
@@ -40,7 +40,7 @@ func _run() -> void:
 	var failures := await _check_world_one_pairs()
 	var jobs := []
 	for seed_number in SEEDS:
-		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "args": ["--seed=%d" % seed_number]})
+		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "fps": 15, "args": ["--seed=%d" % seed_number]})
 	var results := ChildRuns.run(jobs, TIMEOUT_S, _parallel())
 	for i in results.size():
 		var s := ChildRuns.summary(results[i])

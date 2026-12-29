@@ -4,10 +4,18 @@ import path from "node:path";
 import test from "node:test";
 import { REPO_ROOT } from "./lib/cli.mjs";
 import { sketchSources } from "./source-names.mjs";
-import { lintThreadForms } from "./thread-forms.mjs";
+import { lintThreadForms, readFile, scanFile } from "./thread-forms.mjs";
 
 const sketch = path.join(REPO_ROOT, "sketches", "core-loop");
-const real = (rel) => readFileSync(path.join(sketch, rel), "utf8");
+const realCache = new Map();
+const real = (rel) => {
+  if (!realCache.has(rel)) realCache.set(rel, readFileSync(path.join(sketch, rel), "utf8"));
+  return realCache.get(rel);
+};
+let realSources = null;
+const sources = () => (realSources ??= sketchSources(sketch));
+let cleanRealFindings = null;
+const cleanReal = () => (cleanRealFindings ??= lintThreadForms(sources(), real));
 
 function found(scripts) {
   const texts = Object.fromEntries(
@@ -243,6 +251,169 @@ test("the check follows a call on a new object and a Thread of its own", () => {
   assert.deepEqual(made("\tother.start(_work)"), []);
 });
 
+test("lightweight pass 1 matches full parse on multiline func signatures and nested class owners", () => {
+  const withClasses = [
+    "class_name DemoSheet",
+    "const SIDE := 8",
+    'func single(s: String = ") -> Fake:") -> int: # ) -> Wrong:',
+    "\treturn 1",
+    "static func multiline(",
+    "\ta: Array = [1, 2], # comment with ) and -> Fake",
+    '\tb: Dictionary = { "k": ") -> Nope:" },',
+    ") -> Custom.Result:",
+    "\tpass",
+    "func arrow_next_line(x: int)",
+    "\t-> float:",
+    "\treturn float(x)",
+    "func untyped(a: int):",
+    "\tpass",
+    "class Inner:",
+    "\tstatic func step(",
+    "\t\tdt: float,",
+    "\t) -> void:",
+    "\t\tpass",
+    "# column-zero comment inside Inner must not terminate class ownership",
+    "\tclass Deep:",
+    "\t\tfunc leaf() -> bool:",
+    "\t\t\treturn true",
+    "\tfunc after_deep() -> String:",
+    '\t\treturn ""',
+    "func top_after_class() -> Vector2:",
+    "\treturn Vector2.ZERO",
+  ].join("\n");
+  const withoutClasses = [
+    "func plain(",
+    "\tx: int = 1,",
+    ") -> int:",
+    "\treturn x",
+    'func tricky(s: String = ") -> Fake:"):',
+    "\tpass",
+    "static func helper() -> float:",
+    "\treturn 1.0",
+  ].join("\n");
+  const summary = (file) => ({
+    className: file.className,
+    functions: file.functions.map(({ owner, name, returns }) => ({ owner, name, returns })),
+  });
+  assert.deepEqual(
+    summary(scanFile("src/demo.gd", withClasses)),
+    summary(readFile("src/demo.gd", withClasses)),
+  );
+  assert.deepEqual(
+    summary(scanFile("src/plain.gd", withoutClasses)),
+    summary(readFile("src/plain.gd", withoutClasses)),
+  );
+  assert.deepEqual(summary(scanFile("src/demo.gd", withClasses)), {
+    className: "DemoSheet",
+    functions: [
+      { owner: "", name: "single", returns: "int" },
+      { owner: "", name: "multiline", returns: "Custom.Result" },
+      { owner: "", name: "arrow_next_line", returns: "float" },
+      { owner: "", name: "untyped", returns: undefined },
+      { owner: "Inner", name: "step", returns: "void" },
+      { owner: "Deep", name: "leaf", returns: "bool" },
+      { owner: "Inner", name: "after_deep", returns: "String" },
+      { owner: "", name: "top_after_class", returns: "Vector2" },
+    ],
+  });
+});
+
+test("untyped chained calls follow global byName counts up to 2 and stop at 3 under lazy parsing", () => {
+  const chainedBase = {
+    "src/a.gd": [
+      "func go(x) -> void:",
+      "\tWorkerThreadPool.add_task(_work.bind(x))",
+      "func _work(x) -> void:",
+      "\tx.inner.rare_op()",
+    ],
+    "src/b.gd": ["var obj: Object", "func rare_op() -> void:", "\tif obj != null:", "\t\tpass"],
+    "src/c.gd": ["func rare_op() -> void:", "\tpass"],
+  };
+  assert.deepEqual(found(chainedBase), ["src/b.gd:3 compares with null"]);
+  assert.deepEqual(
+    found({ ...chainedBase, "src/d.gd": ["func rare_op() -> void:", "\tpass"] }),
+    [],
+  );
+});
+
+test("uniform returns() uses multiline signatures across unreached scripts and rejects mixed types", () => {
+  const returnsBase = {
+    "src/a.gd": [
+      "func go() -> void:",
+      "\tWorkerThreadPool.add_task(_work)",
+      "func _work() -> void:",
+      "\tvar q := ext_count(1) / 2",
+    ],
+    "src/b.gd": ["func ext_count(", "\tx: int,", ") -> int:", "\treturn x"],
+  };
+  assert.deepEqual(found(returnsBase), ["src/a.gd:4 divides whole numbers"]);
+  assert.deepEqual(
+    found({ ...returnsBase, "src/c.gd": ["func ext_count() -> float:", "\treturn 1.0"] }),
+    [],
+  );
+});
+
+test("cross-file constant lookup lazily parses unreached scripts via typesOf()", () => {
+  assert.deepEqual(
+    found({
+      "src/a.gd": [
+        'const Defs := preload("res://src/defs.gd")',
+        "func go() -> void:",
+        "\tWorkerThreadPool.add_group_task(_work, 2)",
+        "func _work(i: int) -> void:",
+        "\tvar q := i / Defs.SIDE",
+      ],
+      "src/defs.gd": ["const SIDE := 8"],
+    }),
+    ["src/a.gd:5 divides whole numbers"],
+  );
+});
+
+test("non-rare functionsHandedTo() matches callers via preload() or class_name and ignores others", () => {
+  const commonSetup = {
+    "src/a.gd": [
+      "func setup(job) -> void:",
+      "\tWorkerThreadPool.add_task(func(): _run(job))",
+      "func _run(job) -> void:",
+      "\t(job as Callable).call()",
+    ],
+    "src/a2.gd": [
+      "class_name RunnerA2",
+      "func setup(job) -> void:",
+      "\tWorkerThreadPool.add_task(func(): _run(job))",
+      "func _run(job) -> void:",
+      "\t(job as Callable).call()",
+    ],
+    "src/noise.gd": ["func setup(job) -> void:", "\tpass"],
+    "src/b.gd": ["static func bad(x: Object) -> bool:", "\treturn x != null"],
+    "src/b2.gd": ["static func bad2(x: Object) -> bool:", "\treturn x != null"],
+    "src/b3.gd": ["static func bad3(x: Object) -> bool:", "\treturn x != null"],
+    "src/c1.gd": [
+      'const A := preload("res://src/a.gd")',
+      'const B := preload("res://src/b.gd")',
+      "var runner: A",
+      "func go() -> void:",
+      "\trunner.setup(B.bad.bind(self))",
+    ],
+    "src/c2.gd": [
+      'const B2 := preload("res://src/b2.gd")',
+      "var runner: RunnerA2",
+      "func go() -> void:",
+      "\trunner.setup(B2.bad2.bind(self))",
+    ],
+    "src/c3.gd": [
+      'const B3 := preload("res://src/b3.gd")',
+      "var unrelated: Object",
+      "func go() -> void:",
+      "\tunrelated.setup(B3.bad3.bind(self))",
+    ],
+  };
+  assert.deepEqual(found(commonSetup), [
+    "src/b.gd:2 compares with null",
+    "src/b2.gd:2 compares with null",
+  ]);
+});
+
 for (const [rel, safe, unsafe] of [
   ["src/world/scatter.gd", "if not is_instance_valid(field):", "if field == null:"],
   ["src/combat/sector_carver.gd", "if typeof(faces) != TYPE_NIL:", "if faces != null:"],
@@ -257,10 +428,10 @@ for (const [rel, safe, unsafe] of [
     const text = real(rel);
     assert.equal(text.split(safe).length, 2);
     const line = text.slice(0, text.indexOf(safe)).split("\n").length;
-    const at = (source) =>
-      lintThreadForms(sketchSources(sketch), (name) => (name === rel ? source : real(name))).filter(
-        (item) => item.rel === rel && item.line === line,
-      );
-    assert.deepEqual(at(text), []);
-    assert.equal(at(text.replace(safe, unsafe)).length, 1);
+    const matchAt = (items) => items.filter((item) => item.rel === rel && item.line === line);
+    assert.deepEqual(matchAt(cleanReal()), []);
+    const planted = lintThreadForms(sources(), (name) =>
+      name === rel ? text.replace(safe, unsafe) : real(name),
+    );
+    assert.equal(matchAt(planted).length, 1);
   });

@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { isMain } from "./lib/cli.mjs";
-import { gitExec, gitOptional } from "./lib/git.mjs";
+import { gitCatFileBatch, gitExec } from "./lib/git.mjs";
 
 const SRC = "sketches/core-loop/src/";
 const TOOLS = "sketches/core-loop/tools/";
@@ -157,12 +157,64 @@ function defaultBase(head) {
   return parents[1];
 }
 
-export function sweep({ base, read, diff, listSrc, linesAt }) {
+export function blobLineCount(text) {
+  return text === null ? 0 : text.replace(/\r?\n$/, "").split("\n").length;
+}
+
+export function quotedKeysIn(text, keys, minLen = 0, maxLen = Infinity) {
+  const found = new Set();
+  if (keys.size === 0) return found;
+  let quote = text.indexOf('"');
+  while (quote !== -1) {
+    const next = text.indexOf('"', quote + 1);
+    if (next === -1) break;
+    const len = next - quote - 1;
+    if (len >= minLen && len <= maxLen) {
+      const candidate = text.slice(quote + 1, next);
+      if (keys.has(candidate)) {
+        found.add(candidate);
+        if (found.size === keys.size) break;
+      }
+    }
+    quote = next;
+  }
+  return found;
+}
+
+function keyLengthBounds(keys) {
+  let minLen = Infinity;
+  let maxLen = 0;
+  for (const key of keys) {
+    if (key.length < minLen) minLen = key.length;
+    if (key.length > maxLen) maxLen = key.length;
+  }
+  return { minLen, maxLen };
+}
+
+export function sweep({ base, head, read, diff, listSrc, linesAt, preload }) {
   const added = addedLines(diff);
   const findings = [];
   const add = (rule, file, item) => findings.push({ rule, path: file, ...item });
   const leaks = new Map();
-  const allSrc = listSrc();
+  const changedSrc = [];
+  for (const [file, lines] of added) {
+    if (file.endsWith(".gd") && lines.length > 0 && file.startsWith(SRC)) {
+      changedSrc.push(file);
+    }
+  }
+  if (changedSrc.length > 0) {
+    preload?.(head, [...new Set([...changedSrc, ...KEY_OWNERS])]);
+  }
+  const changedTexts = new Map();
+  const giantFiles = [];
+  for (const file of changedSrc) {
+    const text = read(file);
+    changedTexts.set(file, text);
+    if (text.split("\n").length >= GIANT_LINES) giantFiles.push(file);
+  }
+  if (giantFiles.length > 0) {
+    preload?.(base, giantFiles);
+  }
   for (const [file, lines] of added) {
     if (!file.endsWith(".gd") || lines.length === 0) continue;
     if (file.startsWith(TOOLS)) {
@@ -170,7 +222,7 @@ export function sweep({ base, read, diff, listSrc, linesAt }) {
       continue;
     }
     if (!file.startsWith(SRC)) continue;
-    const text = read(file);
+    const text = changedTexts.get(file);
     const changed = new Set(lines.map(([n]) => n));
     const funcs = parseFuncs(text).filter((f) => changed.has(f.line));
     passThroughs(funcs).forEach((item) => add("D1", file, item));
@@ -181,25 +233,62 @@ export function sweep({ base, read, diff, listSrc, linesAt }) {
       leaks.get(key).add(file);
     }
     const now = text.split("\n").length;
-    const before = linesAt(base, file);
-    if (now >= GIANT_LINES && now - before >= GIANT_GROWTH)
-      add("D5", file, {
-        line: 1,
-        message: `${before} -> ${now} lines; look for a module to split out`,
-      });
+    if (now >= GIANT_LINES) {
+      const before = linesAt(base, file);
+      if (now - before >= GIANT_GROWTH)
+        add("D5", file, {
+          line: 1,
+          message: `${before} -> ${now} lines; look for a module to split out`,
+        });
+    }
   }
-  const owned = KEY_OWNERS.map((f) => read(f));
-  for (const [key, origins] of leaks) {
-    if (owned.some((text) => text.includes(`"${key}"`))) continue;
-    const users = allSrc.filter((f) => read(f).includes(`"${key}"`));
-    if (users.length >= LEAK_FILES)
-      add("D4", [...origins][0], {
-        line: 0,
-        message: `"${key}" is spelled in ${users.length} src files: ${users
-          .map((u) => u.slice(SRC.length))
-          .slice(0, 6)
-          .join(", ")}${users.length > 6 ? ", ..." : ""}`,
-      });
+  if (leaks.size > 0) {
+    const allLeakKeys = new Set(leaks.keys());
+    const leakBounds = keyLengthBounds(allLeakKeys);
+    const ownedKeys = new Set();
+    for (const ownerFile of KEY_OWNERS) {
+      const ownerText = changedTexts.get(ownerFile) ?? read(ownerFile);
+      for (const key of quotedKeysIn(
+        ownerText,
+        allLeakKeys,
+        leakBounds.minLen,
+        leakBounds.maxLen,
+      )) {
+        ownedKeys.add(key);
+      }
+    }
+    const unownedKeys = new Set();
+    for (const key of leaks.keys()) {
+      if (!ownedKeys.has(key)) unownedKeys.add(key);
+    }
+    if (unownedKeys.size > 0) {
+      const allSrc = listSrc();
+      preload?.(head, allSrc);
+      const unownedBounds = keyLengthBounds(unownedKeys);
+      const usersByKey = new Map([...unownedKeys].map((key) => [key, []]));
+      for (const file of allSrc) {
+        const text = changedTexts.get(file) ?? read(file);
+        for (const key of quotedKeysIn(
+          text,
+          unownedKeys,
+          unownedBounds.minLen,
+          unownedBounds.maxLen,
+        )) {
+          usersByKey.get(key).push(file);
+        }
+      }
+      for (const [key, origins] of leaks) {
+        const users = usersByKey.get(key);
+        if (!users || users.length < LEAK_FILES) continue;
+        add("D4", [...origins][0], {
+          line: 0,
+          message: `"${key}" is spelled in ${users.length} src files: ${users
+            .map((u) => u.slice(SRC.length))
+            .slice(0, 6)
+            .join(", ")}${users.length > 6 ? ", ..." : ""}`,
+        });
+      }
+    }
   }
   return findings;
 }
@@ -232,35 +321,64 @@ function main(argv) {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const head = git("rev-parse", opt("--head") ?? "HEAD").trim();
-  const base = git("rev-parse", opt("--base") ?? defaultBase(head)).trim();
-  const cache = new Map();
-  const read = (file) => {
-    if (!cache.has(file)) {
-      try {
-        cache.set(file, git("show", `${head}:${file}`));
-      } catch {
-        cache.set(file, "");
-      }
+  const headArg = opt("--head") ?? "HEAD";
+  const baseArg = opt("--base");
+  let head;
+  let base;
+  if (baseArg) {
+    [head, base] = git("rev-parse", headArg, baseArg).trim().split("\n");
+  } else {
+    head = git("rev-parse", headArg).trim();
+    base = git("rev-parse", defaultBase(head)).trim();
+  }
+  const headOids = new Map();
+  const blobCache = new Map();
+  const preload = (ref, files) => {
+    const fileToSpec = [];
+    const specs = [];
+    for (const file of files) {
+      const cacheKey = `${ref}:${file}`;
+      if (blobCache.has(cacheKey)) continue;
+      const spec = ref === head && headOids.has(file) ? headOids.get(file) : cacheKey;
+      fileToSpec.push([cacheKey, spec]);
+      specs.push(spec);
     }
-    return cache.get(file);
+    if (specs.length === 0) return;
+    const batch = gitCatFileBatch(specs);
+    for (const [cacheKey, spec] of fileToSpec) {
+      blobCache.set(cacheKey, batch.get(spec) ?? null);
+    }
   };
-  const linesAt = (ref, file) => {
-    const shown = gitOptional(["show", `${ref}:${file}`], {
-      trim: false,
-      maxBuffer: 256 * 1024 * 1024,
-    });
-    return shown === null ? 0 : shown.split("\n").length;
+  const fetchBlob = (ref, file) => {
+    const cacheKey = `${ref}:${file}`;
+    if (!blobCache.has(cacheKey)) {
+      const spec = ref === head && headOids.has(file) ? headOids.get(file) : cacheKey;
+      const batch = gitCatFileBatch([spec]);
+      blobCache.set(cacheKey, batch.get(spec) ?? null);
+    }
+    return blobCache.get(cacheKey);
   };
-  const listSrc = () =>
-    git("ls-tree", "-r", "--name-only", head, SRC)
-      .split("\n")
-      .filter((f) => f.endsWith(".gd"));
+  const read = (file) => fetchBlob(head, file) ?? "";
+  const linesAt = (ref, file) => blobLineCount(fetchBlob(ref, file));
+  const listSrc = () => {
+    const out = [];
+    for (const line of git("ls-tree", "-r", head, SRC).split("\n")) {
+      if (!line) continue;
+      const tab = line.indexOf("\t");
+      if (tab === -1) continue;
+      const file = line.slice(tab + 1);
+      if (!file.endsWith(".gd")) continue;
+      const parts = line.slice(0, tab).split(" ");
+      if (parts[1] === "blob" && parts[2]) headOids.set(file, parts[2]);
+      out.push(file);
+    }
+    return out;
+  };
   const diff = git("diff", "--unified=0", "--no-color", base, head, "--", SRC, TOOLS);
   const text = report({
     base,
     head,
-    findings: sweep({ base, head, read, diff, listSrc, linesAt }),
+    findings: sweep({ base, head, read, diff, listSrc, linesAt, preload }),
   });
   const out = opt("--out");
   if (out) writeFileSync(out, text);

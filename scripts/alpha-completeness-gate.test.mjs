@@ -351,10 +351,10 @@ setInterval(() => {
   if (plant !== "stands_still") console.log("game clock " + second + " s");
   second += 1;
   if (plant === "too_long" && second === 2) process.exit(3);
-  if (second < 8) return;
+  if (second < 9) return;
   writeFileSync(out, JSON.stringify({ sections: { moss: { ok: true } } }));
   process.exit(0);
-}, 500);
+}, 150);
 `,
   );
   chmodSync(engine, 0o755);
@@ -365,7 +365,7 @@ setInterval(() => {
       section: "moss",
       plant,
       limitS: 60,
-      stallS: 2,
+      stallS: 1,
     });
   try {
     const [slow, still, long] = await Promise.allSettled([
@@ -374,7 +374,7 @@ setInterval(() => {
       play("too_long"),
     ]);
     assert.deepEqual(slow.value?.data, { ok: true }, String(slow.reason));
-    assert.match(String(still.reason), /stood still for 2 s/);
+    assert.match(String(still.reason), /stood still for 1 s/);
     assert.match(String(long.reason), /over its limit of 60 game seconds/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

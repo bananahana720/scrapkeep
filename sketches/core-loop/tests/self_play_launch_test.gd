@@ -15,41 +15,65 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
 func _initialize() -> void:
 	var t := T.new("self_play_launch_test")
-	var bad_policy := _launch(["--self-play-policy=nope"])
+	var base := OS.get_user_data_dir().path_join("sp-%d" % OS.get_process_id())
+	var film_dir := base.path_join("sp-film")
+	# Longest run first (--self-play-hold=1 plays through stage 1 into stage 2) so the 13 shorter
+	# children drain alongside it inside the same four-wide pool.
+	var jobs := [
+		{"name": "hold", "args": ["--self-play", "--self-play-hold=1"]},
+		{"name": "limited", "args": ["--self-play", "--self-play-plant-limit=4"]},
+		{"name": "after", "args": ["--self-play", "--self-play-plant-after-exit", "--self-play-stall=2"]},
+		{"name": "planted", "args": ["--self-play", "--self-play-plant-stall", "--self-play-stall=2"]},
+		{"name": "ended", "args": ["--self-play", "--self-play-plant-end"]},
+		{"name": "no_save", "args": ["--self-play", "--self-play-continue=1"]},
+		{"name": "bad_policy", "args": ["--self-play", "--self-play-policy=nope"]},
+		{"name": "bad_until", "args": ["--self-play", "--self-play-until=soon"]},
+		{"name": "missing", "args": ["--self-play", "--self-play-script=res://tools/not_there.gd"]},
+		{"name": "bad_save", "args": ["--self-play", "--self-play-save=../elsewhere"]},
+		{"name": "keys_from", "args": ["--self-play", "--self-play-keys=1", "--self-play-from=2"]},
+		{"name": "eyes_alone", "args": ["--self-play", "--self-play-eyes=1"]},
+		{"name": "blind_film", "args": ["--self-play", "--self-play-film=" + film_dir]},
+		{"name": "bad_hide", "args": ["--self-play", "--self-play-plant-hide=sky"]},
+	]
+	var results := ChildRuns.run_launched(jobs, base, 720.0, 4, 840.0)
+	var by_name := {}
+	for i in jobs.size():
+		by_name[jobs[i]["name"]] = results[i]
+	var bad_policy: Dictionary = by_name["bad_policy"]
 	t.eq("an unknown policy quits 2", bad_policy["code"], 2)
-	var bad_until := _launch(["--self-play-until=soon"])
+	var bad_until: Dictionary = by_name["bad_until"]
 	t.eq("an unreadable --self-play-until quits 2", bad_until["code"], 2)
-	var missing := _launch(["--self-play-script=res://tools/not_there.gd"])
+	var missing: Dictionary = by_name["missing"]
 	t.eq("a pack without the self-play script quits 2", missing["code"], 2)
-	var bad_save := _launch(["--self-play-save=../elsewhere"])
+	var bad_save: Dictionary = by_name["bad_save"]
 	t.eq("a save folder name that is not one plain name quits 2", bad_save["code"], 2)
-	var keys_from := _launch(["--self-play-keys=1", "--self-play-from=2"])
+	var keys_from: Dictionary = by_name["keys_from"]
 	t.eq("keys with a later starting stage quit 2", keys_from["code"], 2)
-	var eyes_alone := _launch(["--self-play-eyes=1"])
+	var eyes_alone: Dictionary = by_name["eyes_alone"]
 	t.eq("eyes without keys quit 2", eyes_alone["code"], 2)
-	var blind_film := _launch(["--self-play-film=" + ProjectSettings.globalize_path("user://").path_join("sp-film-%d" % OS.get_process_id())])
+	var blind_film: Dictionary = by_name["blind_film"]
 	t.eq("a film with no picture to take (--headless) quits 2", blind_film["code"], 2)
 	t.check("and says why", blind_film["text"].contains("eye-film: no picture under --headless"))
-	var bad_hide := _launch(["--self-play-plant-hide=sky"])
+	var bad_hide: Dictionary = by_name["bad_hide"]
 	t.eq("a plant that hides something unknown quits 2", bad_hide["code"], 2)
-	var no_save := _launch(["--self-play-continue=1"])
+	var no_save: Dictionary = by_name["no_save"]
 	t.eq("told to continue with nothing saved, the bot quits 1", no_save["code"], 1)
 	t.check("and starts no run", no_save["text"].contains("self-play: no Continue offered at ") and _line(no_save["text"], "self-play: stage ") == "", _line(no_save["text"], "self-play: no Continue offered at "))
-	var ended := _launch(["--self-play-plant-end"])
+	var ended: Dictionary = by_name["ended"]
 	t.eq("a run that ends before the goal quits 1", ended["code"], 1)
 	t.check("the ended line names the outcome", ended["text"].contains("self-play: run ended 'planted_end'"))
-	var planted := _launch(["--self-play-plant-stall", "--self-play-stall=2"])
+	var planted: Dictionary = by_name["planted"]
 	t.eq("a planted stall quits 3", planted["code"], 3)
 	var stall_line := _line(planted["text"], "self-play: stalled at stage ")
 	t.check("the stall line names stage 1, the exit and a position", stall_line.contains("stage 1 exit at ") and stall_line.contains(" pos "))
-	var after := _launch(["--self-play-plant-after-exit", "--self-play-stall=2"])
+	var after: Dictionary = by_name["after"]
 	t.eq("an exit taken that opens no next stage quits 3", after["code"], 3)
 	t.check("that stall line names stage 1, after the exit, and a position", _line(after["text"], "self-play: stalled at stage ").contains("stage 1 after-exit at ") and _line(after["text"], "self-play: stalled at stage ").contains(" pos "),
 		_line(after["text"], "self-play: stalled at stage "))
-	var limited := _launch(["--self-play-plant-limit=4"])
+	var limited: Dictionary = by_name["limited"]
 	t.eq("the driver's own stage limit quits 3", limited["code"], 3)
 	t.check("the driver-limit stall line has a position", _line(limited["text"], "self-play: stalled at stage 1 ").contains(" pos "))
-	var run := _launch(["--self-play-hold=1"])
+	var run: Dictionary = by_name["hold"]
 	t.eq("a skipper reaches stage 2 and quits 0", run["code"], 0)
 	var text: String = run["text"]
 	t.check("stage 1 is announced", text.contains("self-play: stage 1 entered at "))
@@ -66,6 +90,7 @@ func _initialize() -> void:
 	for dir in DirAccess.get_directories_at(userdata):
 		own = own or (dir.begins_with("self-play-") and DirAccess.get_files_at(userdata.path_join(dir)).has("run.json"))
 	t.check("the run saved into its own self-play folder", own)
+	ChildRuns.remove_tree(base)
 	quit(t.verdict())
 
 
@@ -81,20 +106,3 @@ func _find_userdata(data: String) -> String:
 	for dir in DirAccess.get_directories_at(apps):
 		return apps.path_join(dir)
 	return ""
-
-
-var _serial := 0
-
-
-# Each child gets its own XDG data, config and cache, as sketch-export.mjs does for its proofs.
-func _launch(extra: Array) -> Dictionary:
-	_serial += 1
-	var base := ProjectSettings.globalize_path("user://").path_join("sp-%d-%d" % [OS.get_process_id(), _serial])
-	for dir in ["data", "config", "cache"]:
-		DirAccess.make_dir_recursive_absolute(base.path_join(dir))
-	var args: Array = ChildRuns.home_env(base) + [OS.get_executable_path(),
-		"--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--", "--self-play"]
-	args.append_array(extra)
-	var output := []
-	var code := OS.execute("env", args, output, true)
-	return {"code": code, "text": "\n".join(output), "data": base.path_join("data")}

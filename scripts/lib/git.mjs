@@ -40,6 +40,64 @@ export function gitLines(args, options = {}) {
     .filter(Boolean);
 }
 
+export const BATCH_GIT_MAX_BUFFER = 256 * 1024 * 1024;
+
+export function parseGitCatFileBatch(buf, specs) {
+  const out = new Map();
+  let at = 0;
+  for (const spec of specs) {
+    const end = buf.indexOf(10, at);
+    if (end === -1) {
+      throw new Error(`git cat-file --batch truncated header for ${spec}`);
+    }
+    const header = buf.subarray(at, end).toString("utf8");
+    at = end + 1;
+    if (header.endsWith(" missing") || header.endsWith(" ambiguous")) {
+      out.set(spec, null);
+      continue;
+    }
+    const parts = header.split(" ");
+    const sizeBytes = Number(parts[2]);
+    if (parts.length < 3 || !Number.isInteger(sizeBytes) || sizeBytes < 0) {
+      throw new Error(`git cat-file --batch unexpected header for ${spec}: ${header}`);
+    }
+    const bodyStart = at;
+    const bodyEnd = bodyStart + sizeBytes;
+    if (bodyEnd > buf.length) {
+      throw new Error(`git cat-file --batch truncated body for ${spec}`);
+    }
+    out.set(spec, buf.subarray(bodyStart, bodyEnd).toString("utf8"));
+    at = bodyEnd + 1;
+  }
+  return out;
+}
+
+export function gitCatFileBatch(
+  specs,
+  { cwd = REPO_ROOT, spawn = spawnSync, maxBuffer = BATCH_GIT_MAX_BUFFER, timeout } = {},
+) {
+  const unique = [...new Set(specs)];
+  if (unique.length === 0) return new Map();
+  const ran = spawn("git", ["cat-file", "--batch"], {
+    cwd,
+    maxBuffer,
+    input: `${unique.join("\n")}\n`,
+    ...(timeout ? { timeout } : {}),
+  });
+  if (ran.error || ran.status !== 0) {
+    const stderr = Buffer.isBuffer(ran.stderr)
+      ? ran.stderr.toString("utf8")
+      : String(ran.stderr ?? "");
+    const stdout = Buffer.isBuffer(ran.stdout)
+      ? ran.stdout.toString("utf8")
+      : String(ran.stdout ?? "");
+    const detail = ran.error?.message || (stderr || stdout).trim();
+    throw new Error(`git cat-file failed: ${detail}`.trim());
+  }
+  const buf = Buffer.isBuffer(ran.stdout) ? ran.stdout : Buffer.from(ran.stdout ?? "", "utf8");
+  return parseGitCatFileBatch(buf, unique);
+}
+
 export function gitMetadata(cwd = REPO_ROOT) {
   return {
     git_sha: gitExec(["rev-parse", "HEAD"], { cwd }),

@@ -399,6 +399,37 @@ test("the receipt leads with the verdict and lists steps, failures and error cou
   );
 });
 
+test("a passing red ledger row makes shardVerdict RED and appears in renderReceipt", () => {
+  const redRow = ledger.find((entry) => entry.kind === "red");
+  assert.deepEqual(shardVerdict([], []), { ok: true, line: "PASS, no new red" });
+  const xpassVerdict = shardVerdict([], [redRow]);
+  assert.equal(xpassVerdict.ok, false);
+  assert.match(xpassVerdict.line, /^RED: 1 XPASS red row \(red_test\)$/);
+
+  const receipt = renderReceipt({
+    title: "Gate shard: tests 1-1 on abcd1234",
+    head: "abcd1234",
+    box: "4 vCPU Xeon, 15 GB",
+    godot: "Godot_v4.7.2",
+    scale: 1,
+    window: "non-bot list 1 to 1 of 1087",
+    steps: {},
+    results: [{ test: "red_test", ok: true, seconds: 5 }],
+    failures: [],
+    xpasses: [redRow],
+    counts: errorCounts(""),
+    slow: [],
+    verdict: xpassVerdict,
+    startedAt: "2026-11-09T20:00:00Z",
+    finishedAt: "2026-11-09T20:01:00Z",
+  });
+  assert.match(receipt, /## Unexpected passes \(XPASS\)/);
+  assert.match(
+    receipt,
+    /XPASS red_test \(red; owner coordinator; review 2026-11-23\): passed unexpectedly/,
+  );
+});
+
 test("changed paths sort into game files, test files and the rest", () => {
   assert.deepEqual(
     sortChanges([
