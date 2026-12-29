@@ -9,15 +9,15 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # Room around the body that must be empty, and for how long one look holds. Together: a machine at 8 m/s and something that
 # moves towards it at 7 m/s do not meet in between.
 const ROOM_M := 1.5
-const LOOK_S := 0.1
+const LOOK_S := 0.08
 # The height of the feet above the map's ground that the last sweep left is kept, so nothing jumps. Higher up than this the
 # machine stands on something the map does not know, or on the edge of a broad foot that tips as it walks and turns.
 const FEET_M := 0.06
 # Ground that rises or falls more than this in one step is left to the sweep.
 const STEP_M := 0.05
-const BALL_M := 1.0
-# A ball of ground can touch four tiles of the ground at most. One more answer shows whatever else is there.
-const ANSWERS := 5
+const BALL_M := 1.5
+# Heightmap tiles plus nearby walls/props; high enough that overlapping tile corners cannot crowd out a wall shape.
+const ANSWERS := 16
 
 var lift := 0.0
 # The last step was walked without a sweep, so what the engine says about walls is older than that.
@@ -39,6 +39,8 @@ func is_open(body: CharacterBody3D, reach: float, delta: float) -> bool:
 
 func forget() -> void:
 	_looked = -1
+	_clear = false
+	lift = 0.0
 	unswept = false
 
 

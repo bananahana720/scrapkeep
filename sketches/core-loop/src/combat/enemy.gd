@@ -2180,6 +2180,7 @@ func place_in_scene(at: Transform3D) -> void:
 	_land_owed_ram()
 	velocity = Vector3.ZERO
 	global_transform = at
+	open_walk.forget()
 	if _ball_is_slow() or _over_ball():
 		_let_ball_pass()
 
@@ -2332,9 +2333,13 @@ func _walk_in_the_open(delta: float, stride: Vector3) -> bool:
 		open_walk.lift = at.y - half_height - _ground_below(at)
 	if absf(open_walk.lift) > OpenWalk.FEET_M or not open_walk.is_open(self, reach, delta):
 		return false
+	var horiz_step := Vector2(way.x, way.z).length() * delta
+	if horiz_step <= 0.0:
+		return false
 	var to := at + Vector3(way.x, 0.0, way.z) * delta
 	to.y = _ground_below(to) + half_height + open_walk.lift
-	if absf(to.y - at.y) > OpenWalk.STEP_M:
+	var max_rise := minf(OpenWalk.STEP_M, horiz_step * tan(minf(floor_max_angle, deg_to_rad(89.0))))
+	if absf(to.y - at.y) > max_rise:
 		return false
 	_forget_skirt(delta)
 	open_walk.unswept = true
@@ -2414,6 +2419,7 @@ func _back_on_deck() -> bool:
 		global_position = _last_deck + Vector3.UP * 0.5
 		velocity = Vector3.ZERO
 		_knock = Vector3.ZERO
+		open_walk.forget()
 		reset_physics_interpolation()
 		return true
 	if terrain.height(at.x, at.z) >= _sky_line and at.y >= _sky_line:
@@ -2540,6 +2546,7 @@ func _rescue() -> void:
 	if global_position.y < ground - FLOOR_RESCUE:
 		global_position = terrain.drop_point(global_position.x, global_position.z, half_height + 0.5)
 		velocity = Vector3.ZERO
+		open_walk.forget()
 
 
 static func _is_archetype_shader_material(mat: Material) -> bool:
