@@ -12,6 +12,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const PLATE := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const JAW := "res://assets/models/world_two/enemy_pit_jaw.glb"
 const BALL := Vector3(0.0, 1.05, -3.4)
@@ -152,7 +153,11 @@ func _in_the_fight() -> void:
 		for i in 60:
 			await physics_frame
 		var at := start + Vector3(9.0, 0.0, 0.0)
+		var was_built := MachineBody.enabled
+		if row[0] == "pit_jaw":
+			MachineBody.enabled = false
 		var machine: Node3D = game.combat.spawn_enemy(row[0], game.ctx.terrain.drop_point(at.x, at.z, 1.8))
+		MachineBody.enabled = was_built
 		var part := machine.find_child(row[1], true, false) as MeshInstance3D
 		var paint := part.get_active_material(0) as ShaderMaterial
 		_t.check("%s wears the shader that can go thin from the start" % row[1], paint != null and paint.shader == LaidPart.SHADER)

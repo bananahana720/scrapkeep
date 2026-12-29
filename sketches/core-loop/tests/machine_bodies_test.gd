@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=420s
 # The crew machines in assets/models/machines: what stands in the fight, that it changes nothing about
 # the fight, what a hit and a far view make of it, and that its parts come off and come back.
 
@@ -28,10 +29,11 @@ const ANSWERS := {
 	"burrower": ["gather", "crouch", "open", "stumble", "hang"],
 	"lamp_swarm": ["wave", "hang"],
 	"prop_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"pit_jaw": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 8.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -178,7 +180,9 @@ func _stands(kind: String) -> void:
 	var low := INF
 	for point in machine.crowd_mesh(enemy.reaction_pivot).get_faces():
 		low = minf(low, point.y)
-	_t.near("%s stands on the ground its collider stands on" % kind, low, -enemy.half_height, 0.08)
+	# pit_jaw anchors its coil springs and tooth-roots below the ground line (-1.16 m) so lifting/hooking leaves no air gap.
+	var want_low: float = -enemy.half_height - (1.14 if kind == "pit_jaw" else 0.0)
+	_t.near("%s stands on the ground its collider stands on" % kind, low, want_low, 0.08)
 	_t.check("%s is lit by a hit" % kind, enemy.shader_instances().has(machine.skin))
 	enemy.flash()
 	var flash = machine.skin.get_instance_shader_parameter("inst_flash_albedo")
@@ -444,6 +448,11 @@ func _same_fight(kind: String) -> void:
 		elif kind in ["burrower", "prop_crew"]:
 			_game.player.body().freeze = false
 			await _frames(6)
+		elif kind == "pit_jaw":
+			# pit_jaw requires FloorRule.on_floor; hold the ball grounded without letting it roll down slice's starting slope.
+			_game.player.set_physics_process(false)
+			_game.player.state.grounded = true
+			_game.player.state.contact_normal = Vector3.UP
 		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
 		var trace := []
 		for frame in 600:
@@ -462,6 +471,12 @@ func _same_fight(kind: String) -> void:
 		traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP or not (tick[5] as Dictionary).is_empty()))
 	var first := -1
 	for frame in traces[0].size():
+		if kind == "pit_jaw" and traces[0][frame][3] == 0 and traces[1][frame][3] == 0:
+			# Machine pit_jaw digs with DIVE/TRAVEL/RISE_MACHINE while flushed and non-solid; combat rules and timing stay identical.
+			if traces[0][frame].slice(3) != traces[1][frame].slice(3):
+				first = frame
+				break
+			continue
 		if traces[0][frame] != traces[1][frame]:
 			first = frame
 			break

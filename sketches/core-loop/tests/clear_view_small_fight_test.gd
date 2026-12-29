@@ -125,10 +125,11 @@ func _run() -> void:
 # measured in laid_part_test.
 func _apart(kind: String) -> void:
 	var body := _spawn(kind, Vector3(26, 2, 0))
-	var part := body.find_child("RampPlate" if kind == "ramp_flipper" else "PitJawA", true, false) as MeshInstance3D
+	var part := (body.machine.skin if body.machine != null and kind == "pit_jaw"
+		else body.find_child("RampPlate" if kind == "ramp_flipper" else "PitJawA", true, false)) as MeshInstance3D
 	if not _t.check("%s has its part" % kind, part != null):
 		return
-	var laid: Node3D = part if kind == "ramp_flipper" else part.get_parent()
+	var laid: Node3D = part if kind == "ramp_flipper" else body.find_child("PitJawPivot", true, false)
 	laid.top_level = true
 	_t.check("%s reports what it has laid down" % kind, body.part_apart() == laid)
 	if T.plant_active("--plant=apart"):

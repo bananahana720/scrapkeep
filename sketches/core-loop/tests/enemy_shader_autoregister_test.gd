@@ -61,7 +61,10 @@ func _run() -> void:
 	chaser.free()
 
 	# 2. PitJaw auto-discovers Anvil (MeshInstance3D with material_override = jaw_iron) and preserves rest glow.
+	# The legacy jaw rig stands behind the "machines off" switch.
+	MachineBody.enabled = false
 	var jaw := game.combat.spawn_enemy("pit_jaw", at + Vector3(4.0, 0.0, 0.0)) as Enemy
+	MachineBody.enabled = true
 	jaw.set_hitstop_frozen(true)
 	jaw.set_lod_tier(Enemy.LodTier.NEAR)
 	var anvil := jaw.find_child("Anvil", true, false) as MeshInstance3D

@@ -10,6 +10,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SETTLED_TICKS := 180
@@ -433,7 +434,10 @@ func _check_articulated_parts() -> void:
 	_t.check("prop_crew heaves overhead canopy in WARN", roof_heave > 0.15, "heave %.3f m" % roof_heave)
 	prop.free()
 
+	var was_built := MachineBody.enabled
+	MachineBody.enabled = false
 	var jaw = _spawn("pit_jaw", -24.0)
+	MachineBody.enabled = was_built
 	jaw.set_physics_process(false)
 	jaw._jaw.top_level = true
 	jaw._jaw_set = jaw.global_position
@@ -471,7 +475,10 @@ func _check_planted_traps() -> void:
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 0.0
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var was_built := MachineBody.enabled
+	MachineBody.enabled = false
 	var still = _spawn("pit_jaw", -70.0)
+	MachineBody.enabled = was_built
 	await _frames(2)
 	var driver = still._clips
 	var joint := _driver_joint(driver)

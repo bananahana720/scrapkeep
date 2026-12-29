@@ -75,12 +75,12 @@ func _run() -> void:
 		_landing(hz)
 		for fitting in [Highdraft.FITTINGS.kite_drone, Dig.FITTINGS.lamp_swarm, Specials.FITTINGS.winch_drone]:
 			_flight(hz, fitting)
-	# The turning bit and the crew that rises out of the floor belong to the bodies behind the "machines off" switch.
+	# The turning bit, the jaw, and the crew that rises out of the floor belong to the bodies behind the "machines off" switch.
 	MachineBody.enabled = false
 	await _bore()
+	await _bite()
 	await _burst()
 	MachineBody.enabled = true
-	await _bite()
 	await _burst()
 	await _split()
 	_crown()
