@@ -1,7 +1,7 @@
 # smoke: solo timeout=600s
 extends SceneTree
 
-# The ball tows the crane into the ground of a sleeping Warden, in every park the player gets, at 60, 90 and 120 Hz.
+# The ball tows the crane into the ground of a sleeping Warden, in every park with ground across the edge, at 60, 90 and 120 Hz.
 # At the edge the crane lets go: its rope is off the ball and its bar is gone at once, the ball rolls on as fast as with nobody there and
 # is not hit, and the crane is solid again and goes home.
 # PLANT --plant-tows-on -> [park_dam 60 Hz: at the edge it lets go]
@@ -65,6 +65,9 @@ func _run() -> void:
 		for hz in RATES:
 			Engine.physics_ticks_per_second = hz
 			await _enter(stage)
+			# Aerial parks sit over catch_net with open sky around the Warden's deck, so no ground path crosses the edge.
+			if game.ctx.terrain.map().air().has("net_y"):
+				break
 			await _tows_in(stage, hz)
 	Engine.physics_ticks_per_second = usual
 	game.free()
