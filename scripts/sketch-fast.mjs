@@ -63,12 +63,15 @@ import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
 
 export {
   BATCH_MAX_MS,
   BATCH_MAX_TESTS,
   BATCH_TEST_MAX_MS,
+  CONTRACT_PACKS,
   batchable,
+  matchContractPacks,
   splitBatch,
   takeBatch,
   takeBatchPacked,
@@ -472,17 +475,52 @@ function handInTests(index, changed, hub, hubs) {
   return rows;
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } = {}) {
+export function selectTests(
+  index,
+  changed,
+  { hub = HUB_TESTS, handIn = false, contractPacks = CONTRACT_PACKS } = {},
+) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
   const shards = new Map();
-  const add = (test, tier, why) => {
+  const add = (test, tier, why, { required = false, packId = null } = {}) => {
     const prior = picked.get(test);
-    if (!prior || prior.tier > tier) picked.set(test, { tier, why });
+    if (!prior) {
+      const entry = { tier, why };
+      if (required) entry.required = true;
+      if (packId) entry.contractPacks = [packId];
+      picked.set(test, entry);
+      return;
+    }
+    const nextTier = Math.min(prior.tier, tier);
+    const nextRequired = Boolean(prior.required || required);
+    const preferNewWhy =
+      (required && !prior.required) || (required === Boolean(prior.required) && tier < prior.tier);
+    const entry = {
+      tier: nextTier,
+      why: preferNewWhy ? why : prior.why,
+    };
+    if (nextRequired) entry.required = true;
+    const mergedPacks = packId
+      ? [...new Set([...(prior.contractPacks ?? []), packId])].sort()
+      : prior.contractPacks;
+    if (mergedPacks && mergedPacks.length > 0) entry.contractPacks = mergedPacks;
+    picked.set(test, entry);
   };
   if (changed.length > 0)
     for (const test of expand(index, ALWAYS)) add(test, 0, "always (content pins)");
+  const triggeredPacks = matchContractPacks(changed, contractPacks);
+  const packMatched = new Set(triggeredPacks.flatMap((entry) => entry.matchedPaths));
+  for (const entry of triggeredPacks) {
+    const packTier = entry.required === true ? 0 : 1;
+    for (const test of expand(index, entry.tests)) {
+      add(test, packTier, `contract ${entry.id} (${entry.name}): ${entry.matchedPaths[0]}`, {
+        required: entry.required === true,
+        packId: entry.id,
+      });
+    }
+  }
   for (const rel of changed) {
     for (const rule of PATH_RULES)
       if (rule.match.test(rel))
@@ -522,13 +560,16 @@ export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } 
     if (
       reached === 0 &&
       stemTests(index, rel).length === 0 &&
-      !PATH_RULES.some((rule) => rule.match.test(rel))
+      !PATH_RULES.some((rule) => rule.match.test(rel)) &&
+      !packMatched.has(normalizeContractPath(rel))
     )
       unmapped.push(rel);
   }
   if (handIn) for (const [test, why] of handInTests(index, changed, hub, hubs)) add(test, 2, why);
-  for (const test of shards.keys()) picked.delete(test);
-  return { picked, hubs, unmapped, shards };
+  for (const test of shards.keys()) {
+    if (picked.get(test)?.required !== true) picked.delete(test);
+  }
+  return { picked, hubs, unmapped, shards, contractPacks: triggeredPacks };
 }
 
 export function canaries(index, timings, count = CANARY_COUNT) {
@@ -553,37 +594,42 @@ export function plan({
   bots: knownBots = () => false,
   allowBots = false,
 }) {
-  const bots = (test) =>
+  const bots = (row) =>
+    row.required !== true &&
     !allowBots &&
-    (knownBots(test) ||
-      (timings[test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(test))));
+    (knownBots(row.test) ||
+      (timings[row.test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(row.test))));
+  const priorityRank = (row) => (row.required === true ? 0 : row.tier === 0 ? 1 : 2);
   const rows = [...picked].map(([test, row]) => ({ test, ...row, ms: estimate(timings, test) }));
-  const botRows = rows.filter((row) => bots(row.test));
+  const botRows = rows.filter((row) => bots(row));
   const runnable = rows
-    .filter((row) => !bots(row.test))
-    .sort((a, b) => a.tier - b.tier || a.ms - b.ms || a.test.localeCompare(b.test));
+    .filter((row) => !bots(row))
+    .sort(
+      (a, b) =>
+        priorityRank(a) - priorityRank(b) ||
+        a.tier - b.tier ||
+        a.ms - b.ms ||
+        a.test.localeCompare(b.test),
+    );
   const kept = [];
   const deferred = [];
   let spent = 0;
+  let budgetSpent = 0;
   for (const row of runnable) {
     const cost = solo(row.test) ? row.ms : row.ms / width;
-    if (row.tier === 0 || spent + cost <= budgetMs) {
+    const isRequired = row.required === true;
+    const isPinned = isRequired || row.tier === 0;
+    const chargesBudget = !isRequired || timings[row.test] !== undefined;
+    if (isPinned || budgetSpent + cost <= budgetMs) {
       kept.push(row);
       spent += cost;
+      if (chargesBudget) budgetSpent += cost;
     } else deferred.push(row);
   }
   const parallelOrder = (a, b) =>
-    a.tier === 0 && b.tier !== 0
-      ? -1
-      : b.tier === 0 && a.tier !== 0
-        ? 1
-        : b.ms - a.ms || a.test.localeCompare(b.test);
+    priorityRank(a) - priorityRank(b) || b.ms - a.ms || a.test.localeCompare(b.test);
   const soloOrder = (a, b) =>
-    a.tier === 0 && b.tier !== 0
-      ? -1
-      : b.tier === 0 && a.tier !== 0
-        ? 1
-        : a.ms - b.ms || a.test.localeCompare(b.test);
+    priorityRank(a) - priorityRank(b) || a.ms - b.ms || a.test.localeCompare(b.test);
   return {
     parallel: kept.filter((row) => !solo(row.test)).sort(parallelOrder),
     solo: kept.filter((row) => solo(row.test)).sort(soloOrder),
@@ -1732,14 +1778,25 @@ async function runMain(registerCleanup) {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  const packOnlyPaths = changedPaths.filter(
+    (file) => !file.startsWith(`${SKETCH}/`) && matchContractPacks([file]).length > 0,
+  );
+  const selectionPaths = [...changed.godot, ...packOnlyPaths];
   if (options.list) {
     const index = buildIndex(sketchDir);
     const timings = readTimings();
-    const { picked, shards, hubs } = selectTests(index, changed.godot, { handIn: true });
+    const { picked, shards, hubs, contractPacks } = selectTests(index, selectionPaths, {
+      handIn: true,
+    });
     const rows = [...picked].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0]));
-    for (const [test, { why }] of rows) log(`${test}  (${why})`);
+    for (const [test, { why, required }] of rows)
+      log(`${test}${required ? " [required]" : ""}  (${why})`);
     for (const [test, why] of shards) log(`${test}  (bot run, ${why})`);
     const seconds = rows.reduce((sum, [test]) => sum + estimate(timings, test) / 1000, 0);
+    if (contractPacks.length > 0)
+      log(
+        `contract packs triggered (un-skippable): ${contractPacks.map((entry) => `${entry.id} (${entry.name})`).join(", ")}`,
+      );
     if (hubs.length > 0)
       log(
         `not listed, more than ${HUB_TESTS} tests name them and the full run has those: ${hubs.join(", ")}`,
@@ -1959,7 +2016,7 @@ async function runMain(registerCleanup) {
       process.exit(2);
     }
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
-    selection = { picked, hubs: [], unmapped: [], shards: new Map() };
+    selection = { picked, hubs: [], unmapped: [], shards: new Map(), contractPacks: [] };
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -1970,8 +2027,8 @@ async function runMain(registerCleanup) {
       allowBots: true,
     });
   } else {
-    selection = selectTests(index, changed.godot);
-    if (changed.godot.length > 0)
+    selection = selectTests(index, selectionPaths);
+    if (selectionPaths.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
     lanePlan = plan({
@@ -1994,6 +2051,13 @@ async function runMain(registerCleanup) {
   receipt.selection = {
     hubs: selection.hubs,
     unmapped: selection.unmapped,
+    contract_packs: (selection.contractPacks ?? []).map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      required: entry.required,
+      matched_paths: entry.matchedPaths,
+      tests: entry.tests,
+    })),
     tests: Object.fromEntries([...selection.picked].map(([test, row]) => [test, row])),
     deferred_to_full_gate: lanePlan.deferred.map((row) => row.test),
     bot_shards: [...new Set([...lanePlan.bots, ...selection.shards.keys()])].sort(),
@@ -2003,6 +2067,10 @@ async function runMain(registerCleanup) {
   log(
     `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round(lanePlan.estimateMs / 1000)}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
   );
+  if ((selection.contractPacks ?? []).length > 0)
+    log(
+      `contract packs triggered (un-skippable): ${selection.contractPacks.map((entry) => `${entry.id} (${entry.name})`).join(", ")}`,
+    );
   if (selection.hubs.length > 0)
     log(
       `hub files changed (each named by more than ${HUB_TESTS} tests): ${selection.hubs.join(", ")}`,
@@ -2013,7 +2081,9 @@ async function runMain(registerCleanup) {
     );
   if (options.dryRun) {
     for (const row of [...lanePlan.parallel, ...lanePlan.solo])
-      log(`  ${(row.ms / 1000).toFixed(1)}s t${row.tier} ${row.test} (${row.why})`);
+      log(
+        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
+      );
     for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
     for (const test of receipt.selection.bot_shards)
       log(
