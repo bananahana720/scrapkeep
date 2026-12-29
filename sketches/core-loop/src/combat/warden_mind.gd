@@ -149,15 +149,18 @@ func pull_down_to(warden, at: Vector3) -> void:
 
 
 # Over the foot of the post he sits on. When he leaps off, his lightning lands there.
-func card_mark(warden) -> Vector3:
+func card_mark(warden: Node3D) -> Vector3:
 	if not _relay_named(warden) or perch >= perch_offsets.size():
 		return Vector3.INF
 	var offset: Vector3 = perch_offsets[perch]
-	return warden.home + Vector3(offset.x, _ground_offset(warden, offset) + CARD_MARK_UP_M, offset.z)
+	var home_val: Variant = warden.get("home")
+	var home: Vector3 = home_val if home_val is Vector3 else Vector3.ZERO
+	return home + Vector3(offset.x, _ground_offset(warden, offset) + CARD_MARK_UP_M, offset.z)
 
 
-static func _relay_named(warden) -> bool:
-	return bool(warden.spec.get("strike_relay", false))
+static func _relay_named(warden: Node3D) -> bool:
+	var spec_val: Variant = warden.get("spec")
+	return spec_val is Dictionary and bool(spec_val.get("strike_relay", false))
 
 
 func last_stand() -> bool:
