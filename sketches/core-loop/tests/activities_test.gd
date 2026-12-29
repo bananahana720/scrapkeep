@@ -1,4 +1,4 @@
-# smoke: fixed-fps=90 (every wait is counted in physics frames; none reads the wall clock)
+# smoke: fixed-fps=15 (every wait is counted in physics frames; none reads the wall clock)
 # PLANT --plant-no-glow-fade -> [fired cache glow is off 1.5 s after the break]
 extends SceneTree
 
@@ -48,7 +48,7 @@ const PICKUP_SPEED := 14.0
 const RAM_FRAMES := 150
 
 var _game
-var _t := T.new("activities_test")
+var _t
 var _source := Intent.Scripted.new()
 var _done: Array = []
 var _event_facts := 0
@@ -56,6 +56,9 @@ var _refused := 0
 
 
 func _initialize() -> void:
+	_t = T.new("activities_test")
+	if _t.refused:
+		return
 	_run()
 
 
