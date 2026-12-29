@@ -8,12 +8,14 @@ extends SceneTree
 #   - Camp never burns more than its six lamps for it;
 #   - any key or button ends it, a held one and one pressed for the menu do not;
 #   - while the title's picture stands it gets ready behind it, and the dark between the two is short;
+#   - while the park is not there the ball waits by the fire, also after a key, and the run begins once it is;
 #   - on a computer's first start, when the park is covered while shaders compile, the scene is seen all the same;
 #   - afterwards everything it moved is back, and the player's lens sees again.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Wishes := preload("res://src/core/camp_wishes.gd")
+const FirstDraws := preload("res://src/presentation/first_draws.gd")
 
 const LAUNCH_S := 1.5
 # How long the picture may be more dark than not between the title and the first shot.
@@ -32,6 +34,25 @@ class Title extends Node:
 
 	func set_camp_walk(on: bool) -> void:
 		active = not on
+
+
+# A game whose first park is there when the test says so.
+class LoadingGame extends "res://src/game.gd":
+	var comes := false
+	var taken := 0
+
+	func first_park() -> Dictionary:
+		return {"state": &"coming", "share": 0.5} if comes else super()
+
+	func _take_live() -> bool:
+		return true
+
+	func _take_off(_index: int) -> void:
+		taken += 1
+
+	func age_morning_wait(ms: int) -> void:
+		_pending_since_ms -= ms
+		_step_morning()
 
 
 func _initialize() -> void:
@@ -216,6 +237,50 @@ func _run() -> void:
 		title.free()
 		await process_frame
 
+	var step_s := 1.0 / Engine.physics_ticks_per_second
+	for pressed: bool in [false, true]:
+		var way := "after a key" if pressed else "at the end"
+		var ready := [false]
+		_calls = 0
+		_day.play(3, _game.flow.classes[0], func(): _calls += 1, false, func() -> bool: return not ready[0])
+		_day.set_process(false)
+		while not _day.stands():
+			_day.step(step_s)
+		if pressed:
+			_day.skip()
+		for i in int(40.0 / step_s):
+			_day.step(step_s)
+		var ball: Node3D = _hub.root.get_node("MorningBall")
+		var stood := ball.global_position
+		_t.check("while the park is not there the ball waits in Camp (%s)" % way, _calls == 0 and _day.shot() == "ball" and _day.playing())
+		_t.check("with the line that says why (%s)" % way, _day.get_node("CampMorningDark/WaitLine").visible)
+		for i in 30:
+			_day.step(step_s)
+		_t.check("and does not move (%s)" % way, stood.is_equal_approx(ball.global_position))
+		ready[0] = true
+		var s := 0.0
+		while _calls == 0 and s < 5.0:
+			_day.step(step_s)
+			s += step_s
+		_t.check("then the run begins (%s)" % way, _calls == 1 and s < (0.1 if pressed else 1.4), "%.2f s" % s)
+		_t.check("%s (%s)" % ["at once" if pressed else "with the ball rolling off", way], pressed or ball.global_position.distance_to(stood) > 1.0)
+		_day.leave()
+		await process_frame
+
+	var there := [false]
+	_calls = 0
+	_day.play(3, _game.flow.classes[0], func(): _calls += 1, false, func() -> bool: return not there[0])
+	_day.set_process(false)
+	while not _day.stands():
+		_day.step(step_s)
+	there[0] = true
+	_day.step(step_s)
+	_t.check("a park that is there before the scene is over is not kept waiting", _calls == 1)
+	_day.leave()
+	await process_frame
+
+	await _first_start_waits_for_park()
+
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
 	var stands = _hub.root.get_node("Wishes")
 	stands.settle()
@@ -243,3 +308,53 @@ func _run() -> void:
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())
+
+
+# On a first start, Game waits for the park rather than Camp's patience timeout, and when Camp is ready it holds the ball by the fire until the park arrives.
+func _first_start_waits_for_park() -> void:
+	var loading := LoadingGame.new()
+	loading.test_mode = true
+	root.add_child(loading)
+	while loading.flow == null or not loading.gameplay_ready():
+		await process_frame
+	await process_frame
+	loading.first_draws = FirstDraws.new()
+	loading.add_child(loading.first_draws)
+	loading.comes = true
+	loading.flow.press_start()
+	await process_frame
+	loading.pick_pilot(0)
+	loading.age_morning_wait(20000)
+	_t.check("first start: while the park loads and Camp is not built yet, Play waits on the roster", loading.play_pending()
+		and not loading.morning_playing() and loading.taken == 0)
+	loading.comes = false
+	loading.age_morning_wait(0)
+	_t.check("first start: once the park is there and Camp waited too long, the run begins without Camp", not loading.play_pending()
+		and not loading.morning_playing() and loading.taken == 1)
+
+	loading.taken = 0
+	loading.camp_hub.ensure_built()
+	await process_frame
+	loading.comes = true
+	loading.pick_pilot(0)
+	_t.check("first start: Camp is shown when built before the park is there", loading.morning_playing() and loading.taken == 0)
+	var frames := 0
+	while not loading.camp_morning.stands() and frames < 240:
+		await process_frame
+		frames += 1
+	loading.camp_morning.skip()
+	for i in 10:
+		await process_frame
+	_t.check("first start: a key ends the telling, and the ball waits by the fire", loading.camp_morning.shot() == "ball"
+		and loading.morning_playing() and loading.taken == 0)
+	loading.comes = false
+	frames = 0
+	while loading.taken == 0 and frames < 120:
+		await process_frame
+		frames += 1
+	_t.check("first start: the park is there and the run begins", loading.taken == 1)
+	loading.camp_morning.leave()
+	loading.first_draws.finish()
+	loading.first_draws = null
+	loading.queue_free()
+	await process_frame

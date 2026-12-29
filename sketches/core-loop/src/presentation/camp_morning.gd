@@ -3,6 +3,7 @@ extends Node
 # The start of a day in Camp, before the first light: the cup on the bench, the clock on its post, two tins that
 # go into the ball, and the ball that rolls. It plays before a run and then calls whoever begins it. play() with
 # `short` shows the clock and the tins alone, in two seconds. Any key or button ends it at once.
+# While `waits` says that the run cannot begin yet, the ball stands by the fire and Camp lives on around it.
 # The picture stays Camp's until leave(), so that the caller can cover it first.
 
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -14,6 +15,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
+const LaunchTake := preload("res://src/presentation/launch_take.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
@@ -136,6 +138,12 @@ var _punched := false
 var _clock_s := 0.0
 var _first_ms := 0
 var _hand_rest := 0.0
+var _waits := Callable()
+# How long the ball has stood waiting, whether somebody ended the scene meanwhile, and the line that says why.
+var _held_s := 0.0
+var _enough := false
+var _line: LaunchTake.Preparation
+var _last_ms := 0
 var _cup_rest := Transform3D.IDENTITY
 var _tin_rest: Array[Transform3D] = []
 var _hid: Array[Node3D] = []
@@ -196,7 +204,7 @@ func stands() -> bool:
 
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
 # when the ball rolls or somebody presses a key. False while Camp cannot show it.
-func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
+func play(day: int, pilot: Resource, then: Callable, short := false, waits := Callable()) -> bool:
 	if playing() or not _hub.built or _hub.walking:
 		return false
 	_day = maxi(1, day)
@@ -209,6 +217,10 @@ func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
 	_warm = 0
 	_ended = false
 	_asked = false
+	_waits = waits
+	_held_s = 0.0
+	_enough = false
+	_line = null
 	_covered = false
 	_to_do.clear()
 	_dark_from = 0.0
@@ -250,6 +262,7 @@ func leave() -> void:
 	set_process_input(false)
 	_layer.queue_free()
 	_layer = null
+	_line = null
 	_game.recapture_mouse()
 	if not _up:
 		return
@@ -312,16 +325,50 @@ func step(delta: float) -> void:
 			_step_dark()
 		return
 	_t += delta
+	var holds := _hold(delta)
 	_black.modulate.a = move_toward(_black.modulate.a, 0.0, delta / (LIGHT_S if _shot == "cup" else 0.12))
 	var motion: bool = not MotionPrefs.reduced_motion
 	_hub.lamps.flicker(_clock_s, motion)
-	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S else INF, motion)
+	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S + _held_s else INF, motion)
 	match _shot:
 		"cup": _step_cup(motion)
 		"clock": _step_clock()
 		"ball": _step_ball(delta, motion)
-	if SimClock.display_msec() - _first_ms > (SHORT_LIMIT_MS if _short else LIMIT_MS):
+	var now := SimClock.display_msec()
+	# The time it waits is not the scene's.
+	if holds:
+		_first_ms += now - _last_ms
+	_last_ms = now
+	# Shown only for as long as the park was not there, it does not keep the run a moment longer. Out of its rest the ball rolls off.
+	var over := _waits.is_valid() and not holds and (_held_s == 0.0 or _enough) and not _must_wait()
+	if over or now - _first_ms > (SHORT_LIMIT_MS if _short else LIMIT_MS):
 		_end()
+
+
+# Whether the ball has to stay where it is. The lens goes on to the wide picture of Camp all the same.
+func _hold(delta: float) -> bool:
+	var rolls_at := (SHORT_ROLLS_AT if _short else ROLLS_AT) + _held_s
+	if _shot != "ball" or _t < rolls_at or _t - delta > rolls_at + delta or not _must_wait():
+		if _line != null:
+			_line.hide()
+		return false
+	_held_s += _t - rolls_at
+	if _line == null:
+		_line = LaunchTake.Preparation.new()
+		_line.name = "WaitLine"
+		_line.counted = false
+		_line.total = 100
+		_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(_line)
+		_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_line.done = int(100.0 * _game.first_park().share)
+	_line.angle += delta * TAU * float(not MotionPrefs.reduced_motion)
+	_line.queue_redraw()
+	return true
+
+
+func _must_wait() -> bool:
+	return _waits.is_valid() and bool(_waits.call())
 
 
 func _step_behind() -> void:
@@ -433,6 +480,7 @@ func _warm_up() -> bool:
 
 func _begin() -> void:
 	_first_ms = SimClock.display_msec()
+	_last_ms = _first_ms
 	_cut("clock" if _short else "cup")
 
 
@@ -628,7 +676,7 @@ func _step_ball(delta: float, motion: bool) -> void:
 				_landed += 1
 				WorldFxAnchor.sound_once("camp_tin", _hub.root, _ball.global_position)
 			dip += exp(-(_t - lands) * DIP_REST) * sin((_t - lands) * DIP_RATE)
-	var rolls := maxf(0.0, _t - (SHORT_ROLLS_AT if _short else ROLLS_AT))
+	var rolls := maxf(0.0, _t - _held_s - (SHORT_ROLLS_AT if _short else ROLLS_AT))
 	var gone := 0.5 * PULL * rolls * rolls
 	var rest := _ball_rest()
 	var at := rest.origin + -rest.basis.z * gone
@@ -638,7 +686,7 @@ func _step_ball(delta: float, motion: bool) -> void:
 	if not _shell.is_empty():
 		_shell.core.basis = Basis(Vector3.RIGHT, -gone / BALL_R) * Basis.from_scale(_shell.core.basis.get_scale())
 	_rise(rest, at - rest.origin, motion)
-	if _t >= (SHORT_BALL_S if _short else BALL_S):
+	if _t >= (SHORT_BALL_S if _short else BALL_S) + _held_s:
 		_end()
 
 
@@ -659,11 +707,25 @@ func _rise(rest: Transform3D, gone: Vector3, motion: bool) -> void:
 func _end() -> void:
 	if _ended:
 		return
+	if _must_wait():
+		_wait_by_the_fire()
+		return
 	_ended = true
 	var then := _then
 	_then = Callable()
 	if then.is_valid():
 		then.call()
+
+
+# A key ends the telling, not the work behind it: straight to the ball beside the stove, with everything in it.
+func _wait_by_the_fire() -> void:
+	if _enough:
+		return
+	_enough = true
+	if _shot != "ball":
+		_cut("ball")
+	_landed = _tins.size()
+	_t = maxf(_t, (SHORT_ROLLS_AT if _short else ROLLS_AT) + _held_s)
 
 
 func _stage():
