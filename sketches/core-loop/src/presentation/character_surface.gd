@@ -29,10 +29,13 @@ static func dress(model: Node3D, art: Dictionary, look := {}) -> Dictionary:
 			grown = _grow(view.mesh, names)
 			_grown[view.mesh] = grown
 		view.mesh = grown.mesh
+		var mats := []
 		for i in grown.names.size():
 			var mat := _material(grown.names[i], art, look, grown.metres)
 			view.set_surface_override_material(i, mat)
+			mats.append(mat)
 			out[grown.names[i]] = mat
+		view.set_meta("_dressed_mats", mats)
 	return out
 
 
@@ -83,7 +86,6 @@ static func _grow(mesh: ArrayMesh, names: Array, layers := LAYERS) -> Dictionary
 			arrays = stacked[0]
 			shapes = stacked[1]
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
-		out.surface_set_material(i, mesh.surface_get_material(i))
 	return {"mesh": out, "names": names, "metres": metres}
 
 
