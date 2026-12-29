@@ -119,6 +119,7 @@ var _leap_s := 0.0
 var _down_s := INF
 var _down_way := Vector3.FORWARD
 var _flew := Vector3.ZERO
+var _let_out := false
 var _struck := {}
 var _load: Node3D
 var _load_layer := 0
@@ -209,6 +210,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_down_s += delta
+	_release_ball_under()
 	_watch(delta)
 	_watch_turns(delta)
 	match act:
@@ -674,8 +676,22 @@ func _pass_through(on: bool) -> void:
 	if target.get("exceptions") == null:
 		return
 	if on:
+		_let_out = false
 		target.exceptions.hold(self)
+	elif not _airborne and not target.exceptions.clear_of(self):
+		# A ball it came down on still has to pass out under its jib and leaf, not only its tower.
+		_let_out = true
 	else:
+		_let_out = false
+		target.exceptions.release(self)
+
+
+func _release_ball_under() -> void:
+	if not _let_out or _airborne or target.get("exceptions") == null:
+		return
+	var flat := _flat_to_ball()
+	if target.exceptions.clear_of(self) and (flat.length() > hull_reach() + Tuning.RADIUS + 0.5 or flat.dot(target.planar_velocity()) <= 0.0):
+		_let_out = false
 		target.exceptions.release(self)
 
 
