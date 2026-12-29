@@ -531,6 +531,11 @@ func stays_in_sight() -> bool:
 	return gives_way()
 
 
+# Its wide multi-box feet stay solid to Jolt up to SolidWatch.LIMIT_MPS instead of being lent as a small body.
+func is_big_body() -> bool:
+	return true
+
+
 # Nor does the hook hold it: nothing marks it for the hook, and a hook thrown at it all the same is answered like a hit.
 func _refuse_hook(on: bool) -> void:
 	var bus := _reaction_bus if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("hook_thrown_empty") else null
