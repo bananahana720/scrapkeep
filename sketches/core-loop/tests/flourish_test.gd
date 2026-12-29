@@ -550,8 +550,9 @@ func _hooks(player) -> void:
 	_t.eq("74 the Pump Warden's sighting plays flume_warden_reveal", player.id, "flume_warden_reveal")
 	player.advance(1.0)
 	events.warden_engaged.emit(last)
-	_t.check("74b the Warden's engagement ends the reveal: no card inside a fight", not player.playing and player.played.back().id == "flume_warden_reveal"
-		and player.played.back().cut == "stopped", str(player.played.back()))
+	_t.check("74b the Warden's engagement lets the reveal finish its short time",
+		player.playing and player.id == "flume_warden_reveal", str(player.id))
+	player.advance(Rows.length("flume_warden_reveal", false) + 0.01)
 	events.warden_sighted.emit(last)
 	_t.check("75 once per run", not player.playing, player.id)
 	_game.flow.warden.free()

@@ -8,7 +8,9 @@ const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 
 const HOLD_CAP := 2.0
 const SHOWN_SECONDS := 0.5
-const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal"]
+# A Warden's reveal card names what to do first, so it stays its short time when the fight starts at once
+# (only a hit drops it).
+const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open"]
 const RISE_OUT := 16.0
 const RISE_UP := 12.0
 # A part taken through Brindle's gates has its chime and the ring on the ball to itself before the win's next beat.
@@ -281,9 +283,6 @@ func _fight_live() -> bool:
 
 
 func _on_warden_engaged(_stage: int) -> void:
-	# The card of this Warden says what to do first, so it stays its short time when the ball flies straight in.
-	if player != null and player.playing and String(FlourishRows.row(player.id).get("on", "")) == "warden_reveal":
-		return
 	if player != null and (
 		(player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE)
 		or player.queued().any(func(q): return String(FlourishRows.row(q).get("on", "")) in STOP_ON_ENGAGE)

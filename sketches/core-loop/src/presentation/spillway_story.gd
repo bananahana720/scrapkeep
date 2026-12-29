@@ -15,6 +15,7 @@ const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_
 	"highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
 	"hand_warden_reveal": "sting_warden_reveal"}
 const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear"]
+const STOP_ON_ENGAGE := ["cold_open", "rivet_freed", "spillway_clear"]
 
 var ctx
 var player
@@ -107,7 +108,7 @@ func _fight_live() -> bool:
 
 
 func _on_warden_engaged(_stage: int) -> void:
-	if player.id in ROWS or player.queued().any(func(queued): return queued in ROWS):
+	if player.id in STOP_ON_ENGAGE or player.queued().any(func(queued): return queued in STOP_ON_ENGAGE):
 		player.stop_all()
 
 

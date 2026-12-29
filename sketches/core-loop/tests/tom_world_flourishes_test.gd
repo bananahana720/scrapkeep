@@ -246,9 +246,9 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.eq("44 World 2 Warden sighting plays swarm_warden_reveal", player.id, "swarm_warden_reveal")
 	player.advance(1.0)
 	events.warden_engaged.emit(3)
-	_t.check("45 World 2 Warden engagement stops reveal cleanly",
-		not player.playing and player.played.back().id == "swarm_warden_reveal" and player.played.back().cut == "stopped",
-		str(player.played.back()))
+	_t.check("45 World 2 Warden engagement keeps the reveal up for its short time",
+		player.playing and player.id == "swarm_warden_reveal", str(player.id))
+	player.advance(Rows.length("swarm_warden_reveal", false) + 0.01)
 	events.warden_sighted.emit(3)
 	_t.check("46 swarm_warden_reveal plays once per run", not player.playing, player.id)
 	w2_stub.variant = "brood"
@@ -291,9 +291,9 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.eq("54 World 3 Warden sighting plays hand_warden_reveal", player.id, "hand_warden_reveal")
 	player.advance(1.0)
 	events.warden_engaged.emit(5)
-	_t.check("55 World 3 Warden engagement stops reveal cleanly",
-		not player.playing and player.played.back().id == "hand_warden_reveal" and player.played.back().cut == "stopped",
-		str(player.played.back()))
+	_t.check("55 World 3 Warden engagement keeps the reveal up for its short time",
+		player.playing and player.id == "hand_warden_reveal", str(player.id))
+	player.advance(Rows.length("hand_warden_reveal", false) + 0.01)
 	events.warden_sighted.emit(5)
 	_t.check("56 hand_warden_reveal plays once per run", not player.playing, player.id)
 	w3_stub.variant = "choir"
