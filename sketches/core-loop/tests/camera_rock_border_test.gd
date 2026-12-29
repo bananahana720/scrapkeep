@@ -2,8 +2,8 @@ extends SceneTree
 
 # A ball that trembles at the foot of a sheer wall takes the lens into the rock and out of it many times a second. The
 # rock goes once and stays gone until the lens is well before the face, so nothing blinks.
-# PLANT --plant-one-border -> [the Sinkhole's back wall: a ball that trembles makes the rock go or come back once at most]
-# PLANT --plant-stays-gone -> [the Sinkhole's back wall: the rock is back a metre before the face]
+# PLANT --plant-one-border -> [60 Hz: the Sinkhole's back wall: a ball that trembles makes the rock go or come back once at most]
+# PLANT --plant-stays-gone -> [60 Hz: the Sinkhole's back wall: the rock is back a metre before the face]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
 const Chase := preload("res://src/movement/chase_camera.gd")
