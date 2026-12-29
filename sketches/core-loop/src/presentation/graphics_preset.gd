@@ -3,6 +3,7 @@ extends RefCounted
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const POM_QUALITY_GLOBAL := &"pom_quality"
 const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mode": 1,
 	"scenery_distance": 780.0, "lod_threshold": 1.0, "msaa": 2, "ssao_quality": 2, "air": true,
 	"sdfgi": false, "ssil": false, "volumetric_fog": false,
@@ -11,6 +12,7 @@ const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mod
 	"material_detail": true, "material_relief": true,
 	"set_dressing": true, "air_motes": true, "air_streaks": true,
 	"material_ground": true, "material_rock": true, "material_dam": true,
+	"pom_quality": 1.0,
 	"environment": {"ssao_radius": 0.55, "ssao_intensity": 1.25, "ssao_detail": 0.40},
 	"sun_properties": {"light_angular_distance": 0.0, "shadow_normal_bias": 0.65,
 		"directional_shadow_split_1": 0.18},
@@ -19,7 +21,8 @@ const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mod
 const PRESETS := {
 	"high": HIGH,
 	"low": {"ssao": false, "glow": false, "shadow_distance": 95.0, "shadow_mode": 1,
-		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false},
+		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false,
+		"pom_quality": 0.0},
 	"target": HIGH,
 }
 static var current := "high"
@@ -31,6 +34,20 @@ static var _target_server_active := false
 static var _materials: Array = []
 static var _dressing_hosts: Array[WeakRef] = []
 static var _lighting: Array[Dictionary] = []
+static var _last_pom_quality := 1.0
+
+
+static func pom_quality() -> float:
+	return float(PRESETS[current].get("pom_quality", 0.0))
+
+
+static func last_published_pom_quality() -> float:
+	return _last_pom_quality
+
+
+static func _sync_pom_quality() -> void:
+	_last_pom_quality = pom_quality()
+	RenderingServer.global_shader_parameter_set(POM_QUALITY_GLOBAL, _last_pom_quality)
 
 
 static func reset_for_tests() -> void:
@@ -43,11 +60,14 @@ static func reset_for_tests() -> void:
 	if _target_server_active:
 		_restore_target_server()
 	current = "high"
+	_last_pom_quality = 1.0
+	_sync_pom_quality()
 
 static func apply(preset: String) -> bool:
 	if not PRESETS.has(preset):
 		return false
 	current = preset
+	_sync_pom_quality()
 	_worlds = _worlds.filter(func(w): return w.sun.get_ref() != null)
 	for world in _worlds:
 		_apply_world(world)
@@ -237,6 +257,7 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 			current = arg.trim_prefix("--preset=")
 	var world := {"environment": environment, "sun": weakref(sun), "viewport": weakref(viewport)}
 	_worlds.append(world)
+	_sync_pom_quality()
 	_apply_world(world)
 
 # The sun over the world this viewport shows.

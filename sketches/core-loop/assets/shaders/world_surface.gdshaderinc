@@ -5,6 +5,7 @@
 #include "res://assets/shaders/water_marks.gdshaderinc"
 #include "res://assets/shaders/painted.gdshaderinc"
 #include "res://assets/shaders/world_patch.gdshaderinc"
+#include "res://assets/shaders/craft_pom.gdshaderinc"
 
 global uniform sampler2DArray world_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -42,9 +43,22 @@ WorldScan world_plane(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v) {
 	return WorldScan(ah, (u * tilt.x - v * tilt.y) / max(0.5, nr.b * 2.0 - 1.0), nr.a);
 }
 
+// Near-camera POM variant of world_plane for well-defined tangent planes.
+// Performs zero extra texture taps when pom_quality <= 0.01 or cam_dist >= 36 m.
+WorldScan world_plane_pom(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v,
+		vec3 surf_n, vec3 view_dir, float cam_dist, float depth_uv, out float ws_occ) {
+	vec3 ws_view_ts = vec3(dot(view_dir, u), dot(view_dir, v), dot(view_dir, surf_n));
+	vec2 ws_pom_uv = craft_pom_array(world_ah, layer, uv, dx, dy, ws_view_ts, depth_uv, cam_dist);
+	vec4 ah = textureGrad(world_ah, vec3(ws_pom_uv, layer), dx, dy);
+	vec4 nr = textureGrad(world_nr, vec3(ws_pom_uv, layer), dx, dy);
+	ws_occ = craft_pom_occlusion(world_ah, layer, ws_pom_uv, dx, dy, ah.a, ws_view_ts, depth_uv, cam_dist, 0.34);
+	vec2 tilt = nr.rg * 2.0 - 1.0;
+	return WorldScan(ah, (u * tilt.x - v * tilt.y) / max(0.5, nr.b * 2.0 - 1.0), nr.a);
+}
+
 WorldScan world_blend(WorldScan a, WorldScan b, float amount) {
 	float t = smoothstep(0.27, 0.73, amount + (b.ah.a - a.ah.a) * 0.26);
-	return WorldScan(mix(a.ah, b.ah, t), mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
+	return WorldScan(mix(a.ah, b.ah, t), craft_whiteout_slope_mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
 }
 
 // Lifts the soil scan to dry desert dust, on the flats and on every ledge.
@@ -55,6 +69,12 @@ const vec3 WORLD_Z = vec3(0.0, 0.0, 1.0);
 
 WorldScan world_flat(float layer, vec2 p, vec2 dx, vec2 dy, float metres) {
 	return world_plane(layer, p / metres, dx / metres, dy / metres, WORLD_X, WORLD_Z);
+}
+
+WorldScan world_flat_pom(float layer, vec2 p, vec2 dx, vec2 dy, float metres,
+		vec3 surf_n, vec3 view_dir, float cam_dist, float depth_m, out float ws_occ) {
+	return world_plane_pom(layer, p / metres, dx / metres, dy / metres, WORLD_X, WORLD_Z,
+			surf_n, view_dir, cam_dist, depth_m / max(metres, 0.1), ws_occ);
 }
 
 // Use the triangle under this pixel for projection. Interpolated normals
@@ -74,7 +94,27 @@ WorldScan world_cut(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, floa
 			turn * dx * 0.78, turn * dy * 0.78,
 			turn[0].x * u + turn[1].x * v, turn[0].y * u + turn[1].y * v);
 	float t = smoothstep(0.42, 0.58, cut + (b.ah.a - a.ah.a) * 0.27);
-	return WorldScan(mix(a.ah, b.ah, t), mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
+	return WorldScan(mix(a.ah, b.ah, t), craft_whiteout_slope_mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
+}
+
+WorldScan world_cut_pom(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, float cut,
+		vec3 surf_n, vec3 view_dir, float cam_dist, float depth_uv, out float ws_occ) {
+	float ws_occ_a = 1.0;
+	WorldScan a = world_plane_pom(layer, uv, dx, dy, u, v, surf_n, view_dir, cam_dist, depth_uv, ws_occ_a);
+	if (cut <= 0.15) {
+		ws_occ = ws_occ_a;
+		return a;
+	}
+	mat2 turn = mat2(vec2(-0.989, 0.148), vec2(-0.148, -0.989));
+	vec3 ws_ub = turn[0].x * u + turn[1].x * v;
+	vec3 ws_vb = turn[0].y * u + turn[1].y * v;
+	float ws_occ_b = 1.0;
+	WorldScan b = world_plane_pom(layer, turn * uv * 0.78 + vec2(0.37, 0.64),
+			turn * dx * 0.78, turn * dy * 0.78,
+			ws_ub, ws_vb, surf_n, view_dir, cam_dist, depth_uv * 0.78, ws_occ_b);
+	float t = smoothstep(0.42, 0.58, cut + (b.ah.a - a.ah.a) * 0.27);
+	ws_occ = mix(ws_occ_a, ws_occ_b, t);
+	return WorldScan(mix(a.ah, b.ah, t), craft_whiteout_slope_mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
 }
 
 WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metres, float cut) {
@@ -103,16 +143,66 @@ WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metre
 	return s;
 }
 
+WorldScan world_stone_pom(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metres, float cut,
+		vec3 surf_n, vec3 view_dir, float cam_dist, float depth_m, out float ws_occ) {
+	if (pom_quality <= 0.01 || cam_dist >= 36.0) {
+		ws_occ = 1.0;
+		return world_stone(layer, p, dx, dy, w, metres, cut);
+	}
+	vec3 q = p / metres;
+	vec3 du = dx / metres;
+	vec3 dv = dy / metres;
+	float ws_duv = depth_m / max(metres, 0.1);
+	WorldScan s = WorldScan(vec4(0.0), vec3(0.0), 0.0);
+	float ws_occ_sum = 0.0;
+	if (w.x > 0.0) {
+		float ws_ax = 1.0;
+		WorldScan a = w.x > 0.35
+			? world_cut_pom(layer, q.zy, du.zy, dv.zy, WORLD_Z, -WORLD_Y, cut, surf_n, view_dir, cam_dist, ws_duv, ws_ax)
+			: world_cut(layer, q.zy, du.zy, dv.zy, WORLD_Z, -WORLD_Y, cut);
+		s.ah += w.x * a.ah;
+		s.slope += w.x * a.slope;
+		s.roughness += w.x * a.roughness;
+		ws_occ_sum += w.x * ws_ax;
+	}
+	if (w.y > 0.0) {
+		float ws_ay = 1.0;
+		WorldScan b = w.y > 0.35
+			? world_cut_pom(layer, q.xz, du.xz, dv.xz, WORLD_X, WORLD_Z, cut, surf_n, view_dir, cam_dist, ws_duv, ws_ay)
+			: world_cut(layer, q.xz, du.xz, dv.xz, WORLD_X, WORLD_Z, cut);
+		s.ah += w.y * b.ah;
+		s.slope += w.y * b.slope;
+		s.roughness += w.y * b.roughness;
+		ws_occ_sum += w.y * ws_ay;
+	}
+	if (w.z > 0.0) {
+		float ws_az = 1.0;
+		WorldScan c = w.z > 0.35
+			? world_cut_pom(layer, q.xy, du.xy, dv.xy, WORLD_X, -WORLD_Y, cut, surf_n, view_dir, cam_dist, ws_duv, ws_az)
+			: world_cut(layer, q.xy, du.xy, dv.xy, WORLD_X, -WORLD_Y, cut);
+		s.ah += w.z * c.ah;
+		s.slope += w.z * c.slope;
+		s.roughness += w.z * c.roughness;
+		ws_occ_sum += w.z * ws_az;
+	}
+	ws_occ = clamp(ws_occ_sum, 0.45, 1.0);
+	return s;
+}
+
 Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
 	vec2 traces = water_marks(p);
 	float wet = max(moisture, traces.x);
 	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * traces.y);
-	vec3 slope = s.slope - n * dot(n, s.slope);
 	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
-	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
+	float ws_slope_scale = mix(0.22, 0.84, fine) * mix(1.0, 0.80, wet);
+	vec3 normal = craft_rnm_world_apply(n, s.slope, ws_slope_scale);
 	float gloss = mix(max(s.roughness, 0.82), s.roughness, fine);
-	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
-	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(gloss, 0.32, wet), cavity);
+	// Wet sheen & roughness energy conservation with Kaplanyan/Hill specular anti-aliasing.
+	float ws_wet_rough = mix(gloss, mix(0.22, 0.34, clamp(s.roughness, 0.0, 1.0)), wet);
+	float ws_final_rough = craft_specular_aa_roughness(normal, ws_wet_rough, 0.32, 0.16);
+	float cavity = 1.0 - 0.30 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
+	vec3 ws_wet_albedo = s.ah.rgb * mix(1.0, 0.48, wet);
+	return Surface(ws_wet_albedo, normal, ws_final_rough, cavity);
 }
 
 // Each texel is centred on a two-metre ground sample. Distances saturate
@@ -201,7 +291,7 @@ WorldScan world_soil(vec2 p, vec2 dx, vec2 dy, float sand) {
 #include "res://assets/shaders/basalt_surface.gdshaderinc"
 
 // Loose blocks carry their bedding frame through a fixed waterline.
-Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
+Surface world_rock_impl(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 cam_pos, bool use_pom) {
 	if (world_column_m > 0.0) {
 		return basalt_rock(p, n, cover, wet, shore);
 	}
@@ -228,6 +318,10 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 dx = dFdx(q);
 	vec3 dy = dFdy(q);
 	float pixel = max(length(dx), length(dy));
+	vec3 ws_to_cam = cam_pos - p;
+	float ws_cam_dist = use_pom ? length(ws_to_cam) : 1000.0;
+	vec3 ws_view_dir = use_pom ? (ws_to_cam / max(ws_cam_dist, 0.001)) : vec3(0.0, 1.0, 0.0);
+	bool ws_near_pom = use_pom && pom_quality > 0.01 && ws_cam_dist < 36.0;
 	// Keep the continuous gradients of the uncut rock across UV jumps.
 	WorldScan fault = world_stone(world_beds.z, q + vec3(17.0, 5.2, -3.0), dx, dy, w, 23.0, 1.0 - breakage);
 	float h = bed + (fault.ah.a - 0.5) * 0.32 + 0.09 * (cut - 0.5);
@@ -253,11 +347,19 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float mirror = offset.z > 0.5 ? -1.0 : 1.0;
 	vec3 flip = vec3(mirror, 1.0, mirror);
 	vec3 block = q * flip + offset * 17.0;
-	WorldScan shale = world_stone(world_beds.y, block, dx * flip, dy * flip, w, 1.83, cut);
-	WorldScan blocks = world_stone(world_beds.z, block, dx * flip, dy * flip, w, 5.75, breakage);
+	float ws_shale_occ = 1.0;
+	float ws_block_occ = 1.0;
+	WorldScan shale = ws_near_pom
+		? world_stone_pom(world_beds.y, block, dx * flip, dy * flip, w, 1.83, cut, facet * flip, ws_view_dir * flip, ws_cam_dist, 0.032, ws_shale_occ)
+		: world_stone(world_beds.y, block, dx * flip, dy * flip, w, 1.83, cut);
+	WorldScan blocks = ws_near_pom
+		? world_stone_pom(world_beds.z, block, dx * flip, dy * flip, w, 5.75, breakage, facet * flip, ws_view_dir * flip, ws_cam_dist, 0.055, ws_block_occ)
+		: world_stone(world_beds.z, block, dx * flip, dy * flip, w, 5.75, breakage);
 	shale.ah.rgb /= vec3(0.208, 0.090, 0.036);
 	blocks.ah.rgb /= vec3(0.314, 0.200, 0.106);
-	WorldScan s = world_blend(shale, blocks, 0.11 + 0.56 * hard + 0.23 * cut);
+	float ws_mix_w = 0.11 + 0.56 * hard + 0.23 * cut;
+	WorldScan s = world_blend(shale, blocks, ws_mix_w);
+	float ws_pom_occ = mix(ws_shale_occ, ws_block_occ, smoothstep(0.27, 0.73, ws_mix_w + (blocks.ah.a - shale.ah.a) * 0.26));
 	s.slope *= flip;
 	float cleft = smoothstep(0.1, 0.6, fault.ah.a);
 	s.ah.rgb *= strata.rgb * (0.69 + 0.42 * cleft) * (0.88 + 0.21 * fold) * (1.0 - 0.49 * crack);
@@ -277,20 +379,34 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	}
 	float sand = cover * smoothstep(0.55, 0.72, facet.y);
 	if (sand > 0.0) {
-		WorldScan dust = world_flat(world_floor_layers.x, p.xz, ground_dx, ground_dy, 1.5);
+		float ws_dust_occ = 1.0;
+		WorldScan dust = ws_near_pom
+			? world_flat_pom(world_floor_layers.x, p.xz, ground_dx, ground_dy, 1.5, n, ws_view_dir, ws_cam_dist, 0.024, ws_dust_occ)
+			: world_flat(world_floor_layers.x, p.xz, ground_dx, ground_dy, 1.5);
 		dust.ah.rgb *= WORLD_DUST;
 		s = world_blend(s, dust, sand);
+		ws_pom_occ = mix(ws_pom_occ, ws_dust_occ, sand);
 	}
-	return world_finish(s, shore, n, pixel, wet);
+	Surface ws_out = world_finish(s, shore, n, pixel, wet);
+	ws_out.occlusion *= ws_pom_occ;
+	return ws_out;
+}
+
+Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
+	return world_rock_impl(p, n, cover, wet, shore, vec3(0.0), false);
+}
+
+Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 cam_pos) {
+	return world_rock_impl(p, n, cover, wet, shore, cam_pos, true);
 }
 
 // World metres in, world normal out. Cover settles only on upward faces.
 Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
-	return world_rock(p, n, cover, wet, p);
+	return world_rock_impl(p, n, cover, wet, p, vec3(0.0), false);
 }
 
 // Soil under packed road, loose gravel, exposed slab and dried mud (RGBA).
-Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
+Surface world_ground_impl(vec3 p, vec3 n, vec4 masks, float wet, vec3 cam_pos, bool use_pom) {
 	vec4 field = world_deposit_at(p);
 	if (world_column_m > 0.0) {
 		return basalt_ground(p, n, masks, field, wet);
@@ -305,17 +421,31 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	}
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
+	vec3 ws_to_cam = cam_pos - p;
+	float ws_cam_dist = use_pom ? length(ws_to_cam) : 1000.0;
+	vec3 ws_view_dir = use_pom ? (ws_to_cam / max(ws_cam_dist, 0.001)) : vec3(0.0, 1.0, 0.0);
+	bool ws_near_pom = use_pom && pom_quality > 0.01 && ws_cam_dist < 36.0;
+	float ws_pom_occ = 1.0;
 	vec3 wind = world_wind(p.xz, field.b) * (1.0 - max(masks.r, masks.a));
 	masks.g = max(masks.g, 0.42 * wind.y * smoothstep(8.0, 11.0, field.g));
 	masks.b = max(masks.b, 0.78 * wind.z);
 	WorldScan s = world_soil(p.xz, dx, dy, wind.x);
 	if (masks.b > 0.0) {
-		WorldScan slab = world_flat(3.0, p.xz, dx, dy, 4.3);
+		float ws_slab_occ = 1.0;
+		WorldScan slab = ws_near_pom
+			? world_flat_pom(3.0, p.xz, dx, dy, 4.3, n, ws_view_dir, ws_cam_dist, 0.045, ws_slab_occ)
+			: world_flat(3.0, p.xz, dx, dy, 4.3);
 		slab.ah.rgb *= vec3(0.8, 0.95, 1.22);
 		s = world_blend(s, slab, masks.b);
+		ws_pom_occ = mix(ws_pom_occ, ws_slab_occ, masks.b);
 	}
 	if (masks.a > 0.0) {
-		s = world_blend(s, world_flat(world_floor_layers.w, p.xz, dx, dy, 2.0), masks.a);
+		float ws_mud_occ = 1.0;
+		WorldScan mud_scan = ws_near_pom
+			? world_flat_pom(world_floor_layers.w, p.xz, dx, dy, 2.0, n, ws_view_dir, ws_cam_dist, 0.028, ws_mud_occ)
+			: world_flat(world_floor_layers.w, p.xz, dx, dy, 2.0);
+		s = world_blend(s, mud_scan, masks.a);
+		ws_pom_occ = mix(ws_pom_occ, ws_mud_occ, masks.a);
 	}
 	if (masks.g > 0.0) {
 		WorldScan shingle = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
@@ -334,7 +464,17 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 		s = world_blend(s, packed, masks.r + (packed.ah.a - s.ah.a) * 0.46);
 	}
 	s.ah.rgb *= 0.84 + 0.36 * wash;
-	return world_finish(s, p, n, max(length(dx), length(dy)), wet);
+	Surface ws_out = world_finish(s, p, n, max(length(dx), length(dy)), wet);
+	ws_out.occlusion *= ws_pom_occ;
+	return ws_out;
+}
+
+Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
+	return world_ground_impl(p, n, masks, wet, vec3(0.0), false);
+}
+
+Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet, vec3 cam_pos) {
+	return world_ground_impl(p, n, masks, wet, cam_pos, true);
 }
 
 #include "res://assets/shaders/mine_ground.gdshaderinc"

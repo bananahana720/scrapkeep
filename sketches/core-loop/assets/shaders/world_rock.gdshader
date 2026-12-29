@@ -47,6 +47,8 @@ void fragment() {
 	}
 	Surface rock;
 	vec3 varnish = vec3(0.35, 0.31, 0.34);
+	vec3 world_to_cam = CAMERA_POSITION_WORLD - point;
+	vec3 cam_bed = loose ? (bed_point + transpose(bed_basis) * world_to_cam) : CAMERA_POSITION_WORLD;
 	if (world_granite > 0.5) {
 		if (foot_m > 0.0) {
 			mask.b = 0.6 * (1.0 - smoothstep(0.1, 1.0, up_m / foot_m + 0.5 * (world_patch(vec2(point.x + point.z, point.y * 0.4) * 0.8) - 0.5)));
@@ -57,12 +59,18 @@ void fragment() {
 		rock.albedo = mix(rock.albedo, mix(vec3(0.27, 0.268, 0.262), vec3(0.42, 0.40, 0.37), mask.r), loose ? 0.45 : 0.0);
 		varnish = vec3(0.40, 0.40, 0.41);
 	} else {
-		rock = world_rock(bed_point, normalize(face), mask.r, mask.g, point);
+		rock = world_rock(bed_point, normalize(face), mask.r, mask.g, point, cam_bed);
 	}
+	vec3 world_out_n = normalize(bed_basis * rock.normal);
+	float wet_level = max(mask.g, water_marks(point).x);
+	float rock_rough = mix(rock.roughness, min(rock.roughness, 0.59), mask.b);
 	ALBEDO = rock.albedo * mix(vec3(1.0), varnish, mask.b);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * bed_basis * rock.normal);
-	ROUGHNESS = mix(rock.roughness, min(rock.roughness, 0.59), mask.b);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * world_out_n);
+	ROUGHNESS = craft_specular_aa_roughness(world_out_n, rock_rough, 0.35, 0.18);
 	SPECULAR = 0.28;
+	vec2 wet_cc = craft_wet_clearcoat(wet_level, 0.45);
+	CLEARCOAT = wet_cc.x;
+	CLEARCOAT_ROUGHNESS = wet_cc.y;
 	AO = rock.occlusion;
 	AO_LIGHT_AFFECT = 0.38;
 }

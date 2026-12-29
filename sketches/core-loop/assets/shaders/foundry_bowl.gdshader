@@ -17,6 +17,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // 11 park_sand          (foundry sand & dust)
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/craft_pom.gdshaderinc"
 
 uniform sampler2DArray foundry_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray foundry_nr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -85,13 +86,22 @@ struct SamplePBR {
 SamplePBR tex_grad(float layer, vec2 uv, vec2 dx, vec2 dy) {
 	vec4 ah = textureGrad(foundry_ah, vec3(uv, layer), dx, dy);
 	vec4 nr = textureGrad(foundry_nr, vec3(uv, layer), dx, dy);
-	vec3 n = nr.rgb * 2.0 - 1.0;
+	vec3 n = normalize(vec3(nr.rg * 2.0 - 1.0, max(nr.b * 2.0 - 1.0, 0.1)));
+	return SamplePBR(ah.rgb, ah.a, n, nr.a);
+}
+
+SamplePBR tex_grad_pom(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 view_ts, vec2 depth_uv, float cam_dist, out float pom_occ) {
+	vec2 shifted = craft_pom_array(foundry_ah, layer, uv, dx, dy, view_ts, depth_uv, cam_dist);
+	vec4 ah = textureGrad(foundry_ah, vec3(shifted, layer), dx, dy);
+	vec4 nr = textureGrad(foundry_nr, vec3(shifted, layer), dx, dy);
+	pom_occ = craft_pom_occlusion(foundry_ah, layer, shifted, dx, dy, ah.a, view_ts, max(depth_uv.x, depth_uv.y), cam_dist, 0.36);
+	vec3 n = normalize(vec3(nr.rg * 2.0 - 1.0, max(nr.b * 2.0 - 1.0, 0.1)));
 	return SamplePBR(ah.rgb, ah.a, n, nr.a);
 }
 
 SamplePBR mix_pbr(SamplePBR a, SamplePBR b, float t) {
 	float c = clamp(t, 0.0, 1.0);
-	return SamplePBR(mix(a.col, b.col, c), mix(a.h, b.h, c), mix(a.n_ts, b.n_ts, c), mix(a.rough, b.rough, c));
+	return SamplePBR(mix(a.col, b.col, c), mix(a.h, b.h, c), craft_rnm_mix(a.n_ts, b.n_ts, c), mix(a.rough, b.rough, c));
 }
 
 SamplePBR mix_height(SamplePBR a, SamplePBR b, float w) {
@@ -103,7 +113,7 @@ vec3 apply_ts_normal(vec3 n_world, vec3 u_dir, vec3 v_dir, vec3 n_ts, float stre
 	vec3 tang = normalize(u_dir - n_world * dot(u_dir, n_world));
 	vec3 bita = normalize(v_dir - n_world * dot(v_dir, n_world));
 	// OpenGL normal maps: +X along +U, +Y along -V (since texture V runs downward).
-	return normalize(n_world + (tang * n_ts.x - bita * n_ts.y) * strength);
+	return normalize(n_world * mix(1.0, max(n_ts.z, 0.25), clamp(strength, 0.0, 1.0)) + (tang * n_ts.x - bita * n_ts.y) * strength);
 }
 
 void vertex() {
@@ -123,11 +133,16 @@ void fragment() {
 	vec2 tang_2d = vec2(-radial_2d.y, radial_2d.x);
 	vec3 n_world = normalize(mat3(MODEL_MATRIX) * normalize(v_local_n));
 	if (!FRONT_FACING) { n_world = -n_world; }
+	vec3 p_world = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	vec3 to_cam = CAMERA_POSITION_WORLD - p_world;
+	float cam_dist = length(to_cam);
+	vec3 view_world = to_cam / max(cam_dist, 0.001);
 
 	vec3 out_col = vec3(0.2);
 	float out_rough = 0.85;
 	float out_metal = 0.0;
 	float out_ao = 1.0;
+	float wet_film = 0.0;
 	vec3 out_n = n_world;
 
 	if (surface_mode == 0) {
@@ -154,7 +169,11 @@ void fragment() {
 		vec2 b_uv0 = vec2(arc_u + p_seed * 1.8, -s - p_seed2 * 2.1) / vec2(4.2, 6.2);
 		vec2 b_dx0 = vec2(du.x, -ds.x) / vec2(4.2, 6.2);
 		vec2 b_dy0 = vec2(du.y, -ds.y) / vec2(4.2, 6.2);
-		SamplePBR eng_brick = tex_grad(0.0, b_uv0, b_dx0, b_dy0);
+		vec3 u_bank_w = normalize(mat3(MODEL_MATRIX) * u_vec);
+		vec3 v_bank_w = normalize(mat3(MODEL_MATRIX) * (-v_vec));
+		vec3 bank_view_ts = vec3(dot(view_world, u_bank_w), dot(view_world, v_bank_w), dot(view_world, n_world));
+		float brick_occ = 1.0;
+		SamplePBR eng_brick = tex_grad_pom(0.0, b_uv0, b_dx0, b_dy0, bank_view_ts, vec2(0.055) / vec2(4.2, 6.2), cam_dist, brick_occ);
 		// Shift brick to calmer, lighter ash-grey refractory tone (zero heavy red-brown!).
 		float e_lum = dot(eng_brick.col, vec3(0.299, 0.587, 0.114));
 		eng_brick.col = mix(vec3(e_lum), eng_brick.col, 0.16) * vec3(1.55, 1.50, 1.44);
@@ -167,11 +186,14 @@ void fragment() {
 			vec2 b_uv1 = vec2(arc_u + p_seed2 * 2.4, -s + p_seed * 1.6) / vec2(4.6, 5.8);
 			vec2 b_dx1 = vec2(du.x, -ds.x) / vec2(4.6, 5.8);
 			vec2 b_dy1 = vec2(du.y, -ds.y) / vec2(4.6, 5.8);
-			SamplePBR red_brick = tex_grad(1.0, b_uv1, b_dx1, b_dy1);
+			float red_occ = 1.0;
+			SamplePBR red_brick = tex_grad_pom(1.0, b_uv1, b_dx1, b_dy1, bank_view_ts, vec2(0.055) / vec2(4.6, 5.8), cam_dist, red_occ);
 			float red_lum = dot(red_brick.col, vec3(0.299, 0.587, 0.114));
 			red_brick.col = mix(vec3(red_lum), red_brick.col, 0.14) * vec3(1.12, 1.08, 1.04);
 			brick = mix_height(eng_brick, red_brick, red_share);
+			brick_occ = mix(brick_occ, red_occ, red_share);
 		}
+		out_ao *= brick_occ;
 
 		// Patches of newer repair firebrick (also calm ash-dusted buff-grey).
 		float patch_cell = floor(s / 3.6);
@@ -294,7 +316,11 @@ void fragment() {
 		float p_rnd = h21(cell_id + vec2(3.7, 11.9));
 		float p_rnd2 = h21(cell_id + vec2(17.3, 5.1));
 		vec2 plate_uv = (p_xz + vec2(p_rnd, p_rnd2) * 2.5) / 3.6;
-		SamplePBR iron = tex_grad(3.0, plate_uv, dx_xz / 3.6, dy_xz / 3.6);
+		vec3 u_floor_w = normalize(mat3(MODEL_MATRIX) * vec3(1.0, 0.0, 0.0));
+		vec3 v_floor_w = normalize(mat3(MODEL_MATRIX) * vec3(0.0, 0.0, 1.0));
+		vec3 floor_view_ts = vec3(dot(view_world, u_floor_w), dot(view_world, v_floor_w), dot(view_world, n_world));
+		float plate_occ = 1.0;
+		SamplePBR iron = tex_grad_pom(3.0, plate_uv, dx_xz / 3.6, dy_xz / 3.6, floor_view_ts, vec2(0.032 / 3.6), cam_dist, plate_occ);
 		// Desaturate strictly to neutral cool-grey cast iron (ZERO olive, ZERO orange/red!).
 		float iron_lum = dot(iron.col, vec3(0.299, 0.587, 0.114));
 		iron.col = mix(vec3(iron_lum), iron.col, 0.05) * vec3(1.82, 1.87, 1.92) * (0.80 + 0.32 * p_rnd);
@@ -314,6 +340,7 @@ void fragment() {
 		out_col = iron.col;
 		out_rough = iron.rough;
 		out_metal = iron_metal;
+		out_ao *= mix(plate_occ, 1.0, sand_mask * 0.70);
 		vec3 n_ts = iron.n_ts;
 
 		// Blend foundry sand cleanly into joints & foot edges.
@@ -324,7 +351,7 @@ void fragment() {
 			out_col = mix(out_col, sand.col, sand_mask * 0.85);
 			out_rough = mix(out_rough, 0.95, sand_mask);
 			out_metal = mix(out_metal, 0.0, sand_mask);
-			n_ts = mix(n_ts, sand.n_ts, sand_mask * 0.65);
+			n_ts = craft_rnm_mix(n_ts, sand.n_ts, sand_mask * 0.65);
 		}
 		out_ao *= mix(1.0, 0.50, plate_joint * 0.82);
 		out_col *= 1.0 - 0.22 * plate_bevel;
@@ -358,7 +385,7 @@ void fragment() {
 			out_rough = mix(out_rough, clamp(slag.rough * 0.36, 0.14, 0.28), runner_mask * 0.92);
 			out_metal = mix(out_metal, 0.20, runner_mask);
 			out_ao *= mix(1.0, 0.62, runner_mask * 0.55);
-			n_ts = mix(n_ts, slag.n_ts, runner_mask * 0.8);
+			n_ts = craft_rnm_mix(n_ts, slag.n_ts, runner_mask * 0.8);
 		}
 		out_col = mix(out_col, vec3(0.08, 0.075, 0.072), runner_lip * 0.72);
 
@@ -372,6 +399,7 @@ void fragment() {
 			out_col *= mix(1.0, 0.44, wet_streak * 0.85);
 			out_rough = mix(out_rough, 0.14, wet_streak * 0.90);
 			out_metal = mix(out_metal, 0.22, wet_streak * 0.5);
+			wet_film = wet_streak;
 		}
 
 		// Grounding AO right around the bank foot crease and crane mast bases (45,135,225,315 @ r=27).
@@ -411,7 +439,11 @@ void fragment() {
 		vec2 p_uv = (p_seed >= 0.42) ? vec2(arc_len + 1.1, -h_y) / 2.4 : vec2(arc_len, -h_y) / 2.4;
 		vec2 p_dx = vec2(du.x, -dy.x) / 2.4;
 		vec2 p_dy = vec2(du.y, -dy.y) / 2.4;
-		SamplePBR plate = tex_grad(plate_layer, p_uv, p_dx, p_dy);
+		vec3 u_rim_w = normalize(mat3(MODEL_MATRIX) * u_vec);
+		vec3 v_rim_w = normalize(mat3(MODEL_MATRIX) * (-v_vec));
+		vec3 rim_view_ts = vec3(dot(view_world, u_rim_w), dot(view_world, v_rim_w), dot(view_world, n_world));
+		float rim_occ = 1.0;
+		SamplePBR plate = tex_grad_pom(plate_layer, p_uv, p_dx, p_dy, rim_view_ts, vec2(0.024 / 2.4), cam_dist, rim_occ);
 		// Rust toward red-brown soot iron (orange belongs strictly to Brindle's attacks!), pale enough
 		// that plates and columns still read from the ball's height in the rim's own shade.
 		float p_lum = dot(plate.col, vec3(0.299, 0.587, 0.114));
@@ -432,7 +464,7 @@ void fragment() {
 		out_col = mix(out_col, vec3(0.09, 0.075, 0.072), rivets * 0.68);
 		out_rough = clamp(plate.rough, 0.44, 0.90);
 		out_metal = mix(0.38, 0.68, smoothstep(0.75, 0.35, plate.rough));
-		out_ao *= mix(1.0, 0.45, max(seam_x, seam_y) * 0.8);
+		out_ao *= mix(1.0, 0.45, max(seam_x, seam_y) * 0.8) * rim_occ;
 		out_n = apply_ts_normal(n_world, u_vec, v_vec, plate.n_ts, 0.42);
 
 	} else if (surface_mode == 3) {
@@ -489,11 +521,14 @@ void fragment() {
 		out_rough = mix(0.95, 0.84, yard_share * 0.5);
 		out_metal = 0.0;
 		out_ao = 1.0;
-		out_n = apply_ts_normal(n_world, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), mix(grit.n_ts, cinder.n_ts, yard_share * 0.6), 0.55);
+		out_n = apply_ts_normal(n_world, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), craft_rnm_mix(grit.n_ts, cinder.n_ts, yard_share * 0.6), 0.55);
 	}
 
 	ALBEDO = out_col;
-	ROUGHNESS = clamp(out_rough, 0.14, 0.98);
+	ROUGHNESS = clamp(craft_specular_aa_roughness(out_n, out_rough, 0.35, 0.18), 0.14, 0.98);
+	vec2 wet_cc = craft_wet_clearcoat(wet_film, 0.25);
+	CLEARCOAT = wet_cc.x;
+	CLEARCOAT_ROUGHNESS = wet_cc.y;
 	METALLIC = clamp(out_metal, 0.0, 0.95);
 	AO = clamp(out_ao, 0.25, 1.0);
 	AO_LIGHT_AFFECT = 0.55;

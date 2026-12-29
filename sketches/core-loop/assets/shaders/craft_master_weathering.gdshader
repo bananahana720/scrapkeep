@@ -9,6 +9,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 //   COLOR.a = material blend weight (1.0 default)
 
 #include "res://assets/shaders/craft_triplanar_detail.gdshaderinc"
+#include "res://assets/shaders/craft_pom.gdshaderinc"
 
 group_uniforms projection;
 uniform bool use_world_space = true;
@@ -84,6 +85,7 @@ varying vec3 craft_world_normal;
 varying vec3 craft_local_pos;
 varying vec3 craft_local_normal;
 varying vec4 craft_vcolor;
+varying flat mat3 craft_norm_basis;
 
 void vertex() {
 	craft_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -91,9 +93,43 @@ void vertex() {
 	craft_local_pos = VERTEX;
 	craft_local_normal = normalize(NORMAL);
 	craft_vcolor = COLOR;
+	craft_norm_basis = MODEL_NORMAL_MATRIX;
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+// Dominant-cell rotation helper matching craft_stochastic_sample (L42/L43-clean).
+mat2 craft_relief_rot(vec2 h_val, int rot_mode) {
+	if (rot_mode == 0) {
+		float ang = h_val.x * 6.2831853;
+		float ca = cos(ang);
+		float sa = sin(ang);
+		return mat2(vec2(ca, -sa), vec2(sa, ca));
+	}
+	if (rot_mode == 1) {
+		float q = floor(h_val.x * 4.0) * 1.5707963;
+		float ca = cos(q);
+		float sa = sin(q);
+		return mat2(vec2(ca, -sa), vec2(sa, ca));
+	}
+	float sx = h_val.x > 0.5 ? -1.0 : 1.0;
+	return mat2(vec2(sx, 0.0), vec2(0.0, 1.0));
+}
+
+// Analytical finite-difference relief height (zero dFdx/dFdy on textures/noise so motion never shimmers).
+float craft_master_relief_at(vec3 pos, vec3 w, mat2 dom_rot, vec2 dom_h, vec2 rdx, vec2 rdy, float edge_m, float cav_m) {
+	float pd = craft_procedural_detail(pos, w, detail_tile_metres);
+	float mh = pd;
+	if (has_detail_tex) {
+		vec3 q = pos / max(detail_tile_metres, 0.05);
+		vec2 uv_dom = (w.y >= w.x && w.y >= w.z) ? q.xz : ((w.x >= w.z) ? q.zy : q.xy);
+		float tl = craft_luminance(textureGrad(detail_tex, dom_rot * uv_dom + dom_h * 5.73, rdx, rdy).rgb);
+		mh = mix(pd, clamp(tl, 0.0, 1.0), detail_tex_strength * 0.85);
+	}
+	float chip = craft_noise3(pos * 11.5 + vec3(7.1, 2.3, 11.9));
+	float pit = (chip - 0.5) * (1.0 - edge_m) * 0.008;
+	return (mh - 0.5) * 0.048 + pit - cav_m * 0.022 + edge_m * 0.008;
+}
 
 void fragment() {
 	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
@@ -216,14 +252,41 @@ void fragment() {
 	rough = mix(rough, 0.28, emissive_mask * 0.75);
 	metal = mix(metal, 0.12, emissive_mask * 0.75);
 
-	// 9. Micro-normal relief (shading only; attenuated cleanly by pixel footprint).
+	// 9. Analytical finite-difference micro-normal relief (zero dFdx/dFdy on textures/noise -> zero rolling shimmer).
 	float fp_fade = craft_footprint_fade(craft_world_pos, 0.025, 0.22);
-	float pit_detail = (micro_chip - 0.5) * (1.0 - edge_mask) * 0.006;
-	float relief_h = (micro_height - 0.5) * 0.042 - graphic_ink * 0.018 + pit_detail - cavity_pitted * 0.024 + edge_mask * 0.008;
-	NORMAL = craft_bump_normal(VERTEX, NORMAL, relief_h, normal_relief * fp_fade);
+	vec3 relief_n = n;
+	float relief_w = normal_relief * fp_fade;
+	if (relief_w > 0.001) {
+		float px_m = max(length(dFdx(p)), length(dFdy(p)));
+		float eps_m = clamp(px_m * 0.75, 0.015, 0.12);
+		vec3 up_ref = abs(n.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+		vec3 tan_u = normalize(cross(up_ref, n));
+		vec3 tan_v = cross(n, tan_u);
+		vec3 q_dom = p / max(detail_tile_metres, 0.05);
+		vec2 uv_dom = (weights.y >= weights.x && weights.y >= weights.z) ? q_dom.xz : ((weights.x >= weights.z) ? q_dom.zy : q_dom.xy);
+		vec2 uv_dx = dFdx(uv_dom);
+		vec2 uv_dy = dFdy(uv_dom);
+		vec2 dom_cell = floor(uv_dom * 0.5 + 0.5);
+		vec2 dom_h = craft_hash22(dom_cell);
+		int dom_mode = (weights.y >= weights.x && weights.y >= weights.z && stochastic_rotation_mode == 2) ? 1 : stochastic_rotation_mode;
+		mat2 dom_rot = craft_relief_rot(dom_h, dom_mode);
+		vec2 rdx = dom_rot * uv_dx;
+		vec2 rdy = dom_rot * uv_dy;
+		float h_c = craft_master_relief_at(p, weights, dom_rot, dom_h, rdx, rdy, edge_mask, cavity_pitted);
+		float h_u = craft_master_relief_at(p + tan_u * eps_m, weights, dom_rot, dom_h, rdx, rdy, edge_mask, cavity_pitted);
+		float h_v = craft_master_relief_at(p + tan_v * eps_m, weights, dom_rot, dom_h, rdx, rdy, edge_mask, cavity_pitted);
+		vec2 grad_uv = vec2(h_u - h_c, h_v - h_c) / eps_m;
+		vec3 relief_slope = -(tan_u * grad_uv.x + tan_v * grad_uv.y);
+		relief_n = craft_rnm_world_apply(n, relief_slope, relief_w * 2.0);
+	}
+	vec3 out_world_n = use_world_space ? relief_n : normalize(craft_norm_basis * relief_n);
+	NORMAL = normalize((VIEW_MATRIX * vec4(out_world_n, 0.0)).xyz);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough, 0.24, 0.98);
+	ROUGHNESS = clamp(craft_specular_aa_roughness(out_world_n, rough, 0.35, 0.18), 0.24, 0.98);
+	vec2 oil_cc = craft_wet_clearcoat(oil_mask, 0.18);
+	CLEARCOAT = oil_cc.x;
+	CLEARCOAT_ROUGHNESS = oil_cc.y;
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = base_specular;
 	AO = clamp(1.0 - cavity_pitted * cavity_ao_strength - foot_skirt * 0.28 - graphic_ink * 0.22, 0.14, 1.0);

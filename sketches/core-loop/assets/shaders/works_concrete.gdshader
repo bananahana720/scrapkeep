@@ -42,6 +42,7 @@ varying vec3 world;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/works_hall.gdshaderinc"
+#include "res://assets/shaders/craft_pom.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -81,18 +82,37 @@ void fragment() {
 	// Boards lie the same way in both.
 	bool level = steep > 0.7 || scan == 2.0;
 	vec2 b_at = ((level ? p * vec2(-1.0, 1.0) : p.yx * vec2(1.0, -1.0)) + seed * vec2(53.0, 19.0)) / (metres * 1.31);
-	vec4 a = texture(surface_ah, vec3(a_at, scan));
-	vec4 b = texture(surface_ah, vec3(b_at, scan));
+	vec2 a_dx = dFdx(a_at);
+	vec2 a_dy = dFdy(a_at);
+	vec2 b_dx = dFdx(b_at);
+	vec2 b_dy = dFdy(b_at);
+	float cam_dist = length(VERTEX);
+	vec3 view_ts_a = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), dot(VIEW, NORMAL));
+	vec3 view_ts_b = level
+		? vec3(-view_ts_a.x, view_ts_a.y, view_ts_a.z)
+		: vec3(view_ts_a.y, -view_ts_a.x, view_ts_a.z);
+	float pom_depth_m = (scan == 2.0) ? 0.045 : 0.028;
+	vec2 a_uv = craft_pom_array(surface_ah, scan, a_at, a_dx, a_dy, view_ts_a, pom_depth_m / metres, cam_dist);
+	vec2 b_uv = craft_pom_array(surface_ah, scan, b_at, b_dx, b_dy, view_ts_b, pom_depth_m / (metres * 1.31), cam_dist);
+	vec4 a = textureGrad(surface_ah, vec3(a_uv, scan), a_dx, a_dy);
+	vec4 b = textureGrad(surface_ah, vec3(b_uv, scan), b_dx, b_dy);
 	float pick = smoothstep(0.42, 0.58, broad.g + (a.a - b.a) * 0.35);
 	vec4 ah = mix(a, b, pick);
-	vec4 nr = mix(texture(surface_nr, vec3(a_at, scan)), texture(surface_nr, vec3(b_at, scan)), pick);
-	vec2 lean = nr.xy * 2.0 - 1.0;
+	vec4 nr_a = textureGrad(surface_nr, vec3(a_uv, scan), a_dx, a_dy);
+	vec4 nr_b = textureGrad(surface_nr, vec3(b_uv, scan), b_dx, b_dy);
+	vec3 na = normalize(vec3(nr_a.xy * 2.0 - 1.0, max(nr_a.z * 2.0 - 1.0, 0.1)));
+	vec2 nb_xy = nr_b.xy * 2.0 - 1.0;
+	nb_xy = level ? vec2(-nb_xy.x, nb_xy.y) : vec2(-nb_xy.y, nb_xy.x);
+	vec3 nb = normalize(vec3(nb_xy, max(nr_b.z * 2.0 - 1.0, 0.1)));
+	vec3 n_ts = craft_rnm_mix(na, nb, pick);
+	vec2 lean = n_ts.xy;
+	float pom_occ = pick > 0.5
+		? craft_pom_occlusion(surface_ah, scan, b_uv, b_dx, b_dy, ah.a, view_ts_b, pom_depth_m / (metres * 1.31), cam_dist, 0.30)
+		: craft_pom_occlusion(surface_ah, scan, a_uv, a_dx, a_dy, ah.a, view_ts_a, pom_depth_m / metres, cam_dist, 0.30);
 	float still = 0.0;
-	if (pick > 0.5) {
-		lean = level ? vec2(-lean.x, lean.y) : vec2(-lean.y, lean.x);
-	}
+	float wet_film = 0.0;
 	vec3 col = ah.rgb * scan_gain[int(scan)];
-	float rough = mix(0.72, 1.0, nr.a);
+	float rough = mix(0.72, 1.0, mix(nr_a.a, nr_b.a, pick));
 	// The dam's own concrete (world_concrete.gdshaderinc): its cream, and as much of the scan's contrast.
 	float grey = dot(col, vec3(0.3, 0.55, 0.15));
 	col = cream * max(0.45, 1.0 + 0.62 * (grey / SCAN_LUM - 1.0)) * (deck ? 0.58 : 1.0);
@@ -159,6 +179,7 @@ void fragment() {
 		rough = mix(rough, 0.012, puddle);
 		lean *= 1.0 - puddle;
 		still = puddle;
+		wet_film = max(puddle, max(shore * 0.58, oil * 0.30));
 		// A roof under the open sky: the red dust of the canyon in drifts, and dark rings where rain stood.
 		float roof = (1.0 - indoors) * smoothstep(0.8, 0.95, dot(NORMAL, -fall)) * step(8.0, world.y);
 		float drift = smoothstep(0.34, 0.74, wide.r * 0.7 + small.g * 0.3);
@@ -197,16 +218,20 @@ void fragment() {
 	col = mix(col, col * 1.3 + 0.03, chip * 0.5);
 	col *= 1.0 - joint * 0.8;
 
-	NORMAL = normalize(NORMAL + TANGENT * lean.x * 0.9 + BINORMAL * lean.y * 0.9);
+	NORMAL = normalize(NORMAL * max(n_ts.z, 0.25) + TANGENT * lean.x * 0.9 + BINORMAL * lean.y * 0.9);
+	vec3 world_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = rough;
+	ROUGHNESS = mix(craft_specular_aa_roughness(world_n, rough, 0.32, 0.16), rough, still * 0.85);
 	SPECULAR = mix(0.35, 0.75, still);
-	AO = panel.b * mix(0.75, 1.0, ah.a);
+	vec2 wet_cc = craft_wet_clearcoat(wet_film, mix(0.45, 0.0, still));
+	CLEARCOAT = wet_cc.x;
+	CLEARCOAT_ROUGHNESS = wet_cc.y;
+	AO = panel.b * mix(0.75, 1.0, ah.a) * mix(pom_occ, 1.0, still);
 	AO_LIGHT_AFFECT = mix(0.95, 0.2, smoothstep(0.35, 0.7, panel.b));
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * mix(ground_light, sky_light, skyward) * shade_fill * panel.b;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	EMISSION += col * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz,
+	EMISSION += col * hall_firelight(spot, world_n);
+	EMISSION += hall_mirror(spot, world_n,
 		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, ROUGHNESS);
 }
