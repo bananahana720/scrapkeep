@@ -82,6 +82,12 @@ const BALL_LOOK_KEY := "ball_look"
 # The share of the stick from which it counts as holding W, and as holding A or D beside it.
 const STEER_KEY := 0.25
 const BOOST_COOLDOWN_FLOOR := 0.15
+# How long after a climb its end can still turn out to be a lip: over a round crest the ball rolls on before it is free.
+const SLAM_CREST_S := 0.2
+# Only a climb this long has such an end, so a bump in level ground does not count. A break in it up to
+# SLAM_CLIMB_BREAK_S is an edge between two faces of the same climb.
+const SLAM_CLIMB_S := 0.2
+const SLAM_CLIMB_BREAK_S := 0.05
 const MAX_SLOPE_DOT := 0.45
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
