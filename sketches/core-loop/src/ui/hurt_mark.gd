@@ -111,9 +111,9 @@ func take(blow: Dictionary) -> void:
 		return
 	var by = blow.get("by")
 	var next := FoeShapes.id_of(String(blow["source"]), by if is_instance_valid(by) else null)
-	var again := shown() and next == id
+	var again := standing() and next == id
 	# A lot wins over a little whatever each took, and within one step the dearer one wins.
-	var wins := not shown() or (_little and not little) or (_little == little and cost >= weight)
+	var wins := not standing() or (_little and not little) or (_little == little and cost >= weight)
 	if not wins and not again:
 		return
 	if wins or not again:

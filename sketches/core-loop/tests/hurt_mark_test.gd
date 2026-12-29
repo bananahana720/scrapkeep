@@ -189,6 +189,18 @@ func _one_at_a_time(world: World, mark) -> void:
 	_hit(world, "chaser", BEHIND, 1.0)
 	_t.check("the next light blow after it gets its own", mark.id == "chaser" and mark.shown(), mark.id)
 	mark.clear()
+	# While hidden for room in a crowded fight, the heavier standing blow still beats a lighter one.
+	_hit(world, "lobber", RIGHT, 12.0, true)
+	mark.gives_way = true
+	_t.check("while giving way, the mark is hidden though still standing", not mark.shown() and mark.standing())
+	_hit(world, "chaser", BEHIND, 1.0)
+	mark.gives_way = false
+	_t.check("a lighter blow while hidden does not overwrite a heavier standing blow", mark.id == "lobber" and mark.shown() and mark.shape().way.x > 0.95, mark.id)
+	mark.gives_way = true
+	_hit(world, "miniboss", BEHIND, 20.0)
+	mark.gives_way = false
+	_t.check("a heavier blow while hidden does replace it", mark.id == "miniboss" and mark.shown() and mark.shape().way.y > 0.95, mark.id)
+	mark.clear()
 
 
 # A little blow's mark is shorter, thinner and sooner gone than a lot; one that took no health has none.

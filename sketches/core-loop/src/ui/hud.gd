@@ -1827,6 +1827,7 @@ func _on_launched(_velocity: Vector3) -> void:
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	if profile != null and profile.has_method("flush_pending"):
 		profile.flush_pending()
+	pickup_lines.forget()
 	part_name.clear()
 	_threat = 0
 	_sync_called_shot_cue(false)

@@ -105,7 +105,7 @@ func _put(line: Array) -> void:
 
 # As many at a time as have a row of their own.
 func _say_later() -> void:
-	if _later.is_empty() or not lines.is_empty() or busy.named_fight() or not busy.claim_note(SLOT):
+	if _later.is_empty() or not lines.is_empty() or busy == null or busy.named_fight() or not busy.claim_note(SLOT):
 		return
 	while not _later.is_empty() and not lines.any(func(line): return int(line[2]) == int(_later[0][2])):
 		_put(_later.pop_front())
