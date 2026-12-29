@@ -30,6 +30,7 @@ func _initialize() -> void:
 func _begin() -> void:
 	game = load("res://src/game.gd").new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null or not game.gameplay_ready():
 		await process_frame
