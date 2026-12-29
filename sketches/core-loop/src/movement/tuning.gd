@@ -82,6 +82,8 @@ const BALL_LOOK_KEY := "ball_look"
 # The share of the stick from which it counts as holding W, and as holding A or D beside it.
 const STEER_KEY := 0.25
 const BOOST_COOLDOWN_FLOOR := 0.15
+# What each boost in a row gives of it. A hook that catches, a kick off a wall or a landing makes the next one whole again.
+const BOOST_ROW := [1.0, 0.6, 0.3]
 const MAX_SLOPE_DOT := 0.45
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
