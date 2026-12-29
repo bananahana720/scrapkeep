@@ -16,7 +16,7 @@ const SPEED := 20.0
 const FLAT := 14.0
 const RAMP := 16.0
 const PITCH := 20.0
-const TRACK := Vector3(0.0, 90.0, 0.0)
+const TRACK := Vector3(0.0, 210.0, 0.0)
 # Over the track, so that both lie in the park: the game fetches a ball back that has left it.
 const FLOOR := Vector3(0.0, 130.0, 0.0)
 # A climb so gentle, and so rounded at its end, that the ball rolls on over it onto a flat top.
