@@ -110,12 +110,12 @@ func _stones_are_clear(stage: int, map_id: String, rails: Array, graph, before: 
 			var row: Dictionary = rows[id]
 			if row["map"] == map_id and row.has("housing"):
 				for spot: Dictionary in row.get("spots", [row]):
-					spots.append([id, row["housing"], spot["at"], spot.get("face", [0, 1])])
+					spots.append([id, row["housing"], spot["at"], spot.get("face", [0, 1]), float(spot.get("aside", row.get("aside", 0.0)))])
 	if T.plant_active("--plant-stone") and not rails.is_empty():
-		spots.append(["planted", "w2_column_nook", [rails[0]["from"].x, rails[0]["from"].z], [0, 1]])
+		spots.append(["planted", "w2_column_nook", [rails[0]["from"].x, rails[0]["from"].z], [0, 1], 0.0])
 	for spot: Array in spots:
 		var basis := Basis(Vector3.UP, atan2(float(spot[3][0]), float(spot[3][1])))
-		var at := Vector3(float(spot[2][0]), 0.0, float(spot[2][1])) + basis.z * OUT_M
+		var at := Vector3(float(spot[2][0]), 0.0, float(spot[2][1])) + basis.z * OUT_M + basis.x * float(spot[4])
 		var met := rails.filter(func(rail: Dictionary) -> bool:
 			return _way_to(rail, graph, before).any(func(p: Vector2) -> bool:
 				return not SecretFronts.solid_clear_of_point(at, basis, spot[1], p, CLEAR_M)))
