@@ -44,8 +44,8 @@ const FOOT_SUNK_M := 0.15
 const BANK_STEP_M := 2.0
 # The bank curves up as the side of a 7 m pipe does, the shape its ribs are cut to.
 const BANK_RADIUS_M := 7.0
-const BANK_ARC := deg_to_rad(80.0)
-const BANK_ARC_STEPS := 6
+const BANK_ARC := deg_to_rad(50.0)
+const BANK_ARC_STEPS := 16
 
 
 # The taut rope as the grapple sees it. While hooked it goes where the ball goes, so it never holds the ball back.

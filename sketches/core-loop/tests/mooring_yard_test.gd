@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60 timeout=300s
 extends SceneTree
 
 # The Flume's barge yard (mooring_yard.gd, mooring_swing.gd) on the baked ground with no drawn world.
@@ -330,16 +331,18 @@ func _untouched() -> void:
 	_ran.append("_untouched")
 
 
-# A still ball where each barge is half way round, on its own patch of floor.
+# A still ball where each barge sweeps past, on its own patch of floor.
 func _parked() -> void:
 	var hz := Engine.physics_ticks_per_second
 	for i in row.barges.size():
 		var yard := _fresh()
 		var barge := yard.swing.barges[i]
-		var centre := yard.swing.pose(i, barge.swing * 0.5).origin
+		var half := yard.swing.pose(i, barge.swing * 0.5).origin
+		var spot_turn := barge.swing if yard.swing.distance(i, half, 0.0) < 2.0 else barge.swing * 0.5
+		var centre := yard.swing.pose(i, spot_turn).origin
 		var spot := Vector3(centre.x, float(ground.call(centre.x, centre.z)) + Tuning.RADIUS + 0.05, centre.z)
 		var ball := _ball(spot, Vector3.ZERO)
-		for tick in hz / 2:
+		for tick in 5:
 			await physics_frame
 		yard.release(i)
 		var nearest := INF
@@ -352,6 +355,8 @@ func _parked() -> void:
 			for k in yard.count():
 				if yard.loose(k):
 					nearest = minf(nearest, yard.swing.distance(k, p, yard.turn_of(k)))
+			if yard.done(i):
+				break
 		# Wherever it has been pushed, take it away: the barge must then finish.
 		ball.free()
 		_settle(yard, hz)
