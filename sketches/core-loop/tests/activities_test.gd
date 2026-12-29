@@ -582,8 +582,8 @@ func _all_done_quiet() -> void:
 	var finished: Array = ["ambush_altar", "cracked_cache", "hauler_bounty"].filter(func(id): return _done.has(id))
 	_t.eq("all three are finished", finished.size(), 3)
 	_game.ctx.calm = false
-	var starts := 0
-	var counter := func(_id: String): starts += 1
+	var starts := [0]
+	var counter := func(_id: String): starts[0] += 1
 	_game.events.event_started.connect(counter)
 	var normal := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = SIM_RATE
@@ -594,7 +594,7 @@ func _all_done_quiet() -> void:
 			_game.player.set_velocity_now(Vector3.ZERO)
 		await physics_frame
 	Engine.physics_ticks_per_second = normal
-	_t.eq("event_started fires 0 times in 60 simulated seconds", starts, 0)
+	_t.eq("event_started fires 0 times in 60 simulated seconds", starts[0], 0)
 	_t.eq("no event row is published in those 60 seconds", _event_facts, 0)
 
 

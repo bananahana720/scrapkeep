@@ -38,7 +38,7 @@ func rattle(cue: String, delta: float, db := 0.0) -> void:
 		audio.play_at(cue, _unit.global_position, db + 3.0, 0.8 * PITCH[beat], "SFX", "grown_rattle", 1)
 
 
-func _audio():
+func _audio() -> Variant:
 	var ctx = _unit.fleet.ctx if _unit.fleet != null else null
 	var shown = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return shown.get("audio") if shown != null else null

@@ -58,7 +58,7 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, dress: Callable) -> void:
 		_stand_won()
 
 
-func _given():
+func _given() -> Variant:
 	return _ctx.get("given") if _ctx != null else null
 
 

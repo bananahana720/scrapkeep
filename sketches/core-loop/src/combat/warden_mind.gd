@@ -252,7 +252,7 @@ func _ground_offset(warden, offset: Vector3) -> float:
 	return float(warden.terrain.height(at.x, at.z)) + float(warden.HALF_HEIGHT) - float(warden.home.y)
 
 
-static func _point(entry):
+static func _point(entry) -> Variant:
 	if entry is Vector3:
 		return entry
 	if entry is Array and entry.size() == 3:

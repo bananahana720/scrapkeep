@@ -30,6 +30,8 @@ import {
   signalFindings,
 } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
+import { L20_STRICT_TYPED_FILES, lintL20 } from "./sketch-lint-types.mjs";
+export { L20_STRICT_TYPED_FILES, lintL20 };
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
@@ -1976,56 +1978,6 @@ export function lintL19(file, text) {
           "WorkerThreadPool task on a Node subclass binds a non-static method or lambda capturing self, which can deadlock free(); pass a static func instead",
         ),
       );
-    }
-  }
-  return results;
-}
-
-export const L20_STRICT_TYPED_FILES = new Set([
-  "src/presentation/synth.gd",
-  "src/presentation/harmony.gd",
-  "src/presentation/sfx_bank.gd",
-  "src/presentation/music_engine.gd",
-]);
-const untypedVarDecl = /^(?:static\s+)?var\s+([A-Za-z_]\w*)\s*=/;
-const funcSignature = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(->\s*\S+)?\s*:/;
-
-export function lintL20(file, rel, text) {
-  if (!L20_STRICT_TYPED_FILES.has(rel)) return [];
-  const results = [];
-  for (const line of codeLines(text)) {
-    const code = stripGdLineComment(line.raw).trim();
-    const varMatch = code.match(untypedVarDecl);
-    if (varMatch) {
-      results.push(
-        finding(
-          "L20",
-          file,
-          line.number,
-          `untyped var ${varMatch[1]} in worker-shared audio/math file; add an explicit type or := inference`,
-        ),
-      );
-      continue;
-    }
-    const fnMatch = code.match(funcSignature);
-    if (fnMatch) {
-      const params = fnMatch[2].trim();
-      const untypedParam =
-        params.length > 0 &&
-        params.split(",").some((part) => {
-          const p = part.trim();
-          return p.length > 0 && !p.includes(":");
-        });
-      if (!fnMatch[3] || untypedParam) {
-        results.push(
-          finding(
-            "L20",
-            file,
-            line.number,
-            `untyped parameter or return type on func ${fnMatch[1]} in worker-shared audio/math file`,
-          ),
-        );
-      }
     }
   }
   return results;

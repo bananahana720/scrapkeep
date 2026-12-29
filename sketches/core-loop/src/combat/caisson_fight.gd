@@ -127,7 +127,7 @@ static func rows(warden) -> Array:
 
 
 # The Warden's own ground only knows heights. The layout is read from the park's terrain.
-static func layout(warden):
+static func layout(warden) -> Variant:
 	return warden.fleet.ctx.terrain
 
 

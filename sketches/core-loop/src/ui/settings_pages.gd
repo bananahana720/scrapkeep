@@ -258,7 +258,7 @@ static func _set_bus(game, bus: String, level: float) -> void:
 		audio.set_volume(bus, level)
 
 
-static func _juice(game):
+static func _juice(game) -> Variant:
 	var presentation = game.presentation
 	return presentation.get("juice") if presentation != null else null
 
@@ -351,7 +351,7 @@ func _tab_button(page: String) -> Button:
 	return button
 
 
-func _store():
+func _store() -> Variant:
 	return _game.settings_store()
 
 

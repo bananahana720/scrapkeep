@@ -1328,7 +1328,7 @@ func has_snapshot() -> bool:
 	return not _snapshot.is_empty()
 
 
-func snapshot_value(key: String):
+func snapshot_value(key: String) -> Variant:
 	return _snapshot.get(key)
 
 

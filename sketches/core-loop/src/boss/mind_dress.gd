@@ -130,7 +130,7 @@ static func settle() -> void:
 	BackgroundLoads.drop_claims(_claims)
 
 
-static func attach(owner_module):
+static func attach(owner_module) -> Variant:
 	preload("res://src/presentation/quiet_gun.gd").attach(owner_module)
 	var _read := [_take(base_path), _take(kit_path)]
 	var base_scene := BossModel.load_scene(base_path)

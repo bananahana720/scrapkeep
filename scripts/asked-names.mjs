@@ -99,8 +99,119 @@ const takeable = (text) =>
 
 const className = (text) => /^(?:@\w+\s+)*class_name\s+(\w+)/m.exec(text)?.[1] ?? null;
 
+const RAW_OID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
+const PROMISOR_REMOTE = /^remote\.(.+)\.promisor\s+true$/i;
+
+function promisorRemotes(root) {
+  const ran = spawnSync(
+    "git",
+    ["config", "--type=bool", "--get-regexp", "^remote\\..*\\.promisor$"],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
+  if (ran.error || ran.status !== 0 || !ran.stdout) return [];
+  const remotes = [];
+  for (const line of ran.stdout.split("\n")) {
+    const match = PROMISOR_REMOTE.exec(line.trim());
+    if (match) remotes.push(match[1]);
+  }
+  return remotes;
+}
+
+// quirk: on blobless partial clones, git cat-file --batch triggers one synchronous promisor fetch per missing blob;
+// quirk: resolving missing blob OIDs locally and fetching them in one batch keeps large PR diffs in a single RPC.
+function prefetchMissingBlobs(root, specs) {
+  const remotes = promisorRemotes(root);
+  if (!remotes.length) return;
+  const unique = [...new Set(specs)];
+  const noLazyEnv = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+  const check = spawnSync("git", ["cat-file", "--batch-check=%(objecttype)"], {
+    cwd: root,
+    env: noLazyEnv,
+    input: `${unique.join("\n")}\n`,
+    encoding: "utf8",
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  if (check.error || check.status !== 0) return;
+  const lines = check.stdout.split("\n");
+  const missingOids = new Set();
+  const byRev = new Map();
+  for (let i = 0; i < unique.length; i += 1) {
+    if (!lines[i]?.endsWith(" missing")) continue;
+    const spec = unique[i];
+    if (RAW_OID.test(spec)) {
+      missingOids.add(spec);
+      continue;
+    }
+    const colon = spec.indexOf(":");
+    if (colon > 0) {
+      const rev = spec.slice(0, colon);
+      const file = spec.slice(colon + 1);
+      if (!file) continue;
+      let list = byRev.get(rev);
+      if (!list) {
+        list = [];
+        byRev.set(rev, list);
+      }
+      list.push(file);
+    }
+  }
+  for (const [rev, files] of byRev) {
+    for (let i = 0; i < files.length; i += 500) {
+      const chunk = files.slice(i, i + 500);
+      const ls = spawnSync(
+        "git",
+        [
+          "--literal-pathspecs",
+          "ls-tree",
+          "-r",
+          "-z",
+          "--format=%(objecttype) %(objectname)",
+          rev,
+          "--",
+          ...chunk,
+        ],
+        { cwd: root, env: noLazyEnv, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      );
+      if (ls.error || ls.status !== 0) continue;
+      for (const entry of ls.stdout.split("\0")) {
+        if (!entry.startsWith("blob ")) continue;
+        const oid = entry.slice(5);
+        if (RAW_OID.test(oid)) missingOids.add(oid);
+      }
+    }
+  }
+  if (!missingOids.size) return;
+  const input = `${[...missingOids].join("\n")}\n`;
+  for (const remote of remotes) {
+    const ran = spawnSync(
+      "git",
+      [
+        "-c",
+        "fetch.negotiationAlgorithm=noop",
+        "-c",
+        "gc.auto=0",
+        "-c",
+        "maintenance.auto=0",
+        "fetch",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--recurse-submodules=no",
+        "--quiet",
+        remote,
+        "--stdin",
+      ],
+      { cwd: root, input, encoding: "utf8" },
+    );
+    if (!ran.error && ran.status === 0) break;
+  }
+}
+
 export function blobs(root, specs) {
   if (!specs.length) return new Map();
+  prefetchMissingBlobs(root, specs);
   const ran = spawnSync("git", ["cat-file", "--batch"], {
     cwd: root,
     input: `${specs.join("\n")}\n`,

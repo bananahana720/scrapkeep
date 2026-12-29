@@ -613,7 +613,7 @@ jobs:
               shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
             fi
             node scripts/ci/check-budget.mjs --label godot-affected --budget 900 -- \
-              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --no-base-check --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
+              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
           else
             echo "Cache seeded for Godot ${GODOT_VERSION} (${CACHE_KEY}) on ${REF_NAME}"
           fi

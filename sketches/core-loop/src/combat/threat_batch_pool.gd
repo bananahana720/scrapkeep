@@ -470,7 +470,7 @@ func unmark_dirty(painter) -> void:
 	_dirty_painters.erase(painter.get_instance_id())
 
 
-func _bucket(key: String, shape: String, kind: String, stripes: bool, priority: int, soft: bool, sort_off: float, cfg: Dictionary):
+func _bucket(key: String, shape: String, kind: String, stripes: bool, priority: int, soft: bool, sort_off: float, cfg: Dictionary) -> Variant:
 	if _buckets.has(key):
 		return _buckets[key]
 	var mat := batch_material(shape, kind, stripes, priority, soft, cfg)

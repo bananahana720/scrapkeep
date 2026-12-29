@@ -143,7 +143,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_try_husk_takeover()
 
 
-func _ally_husks():
+func _ally_husks() -> Variant:
 	if world_root == null:
 		return null
 	var combat = world_root.get_node_or_null("Combat")

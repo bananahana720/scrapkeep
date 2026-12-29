@@ -217,7 +217,7 @@ func _standing() -> bool:
 	return _ctx.flow.in_stage() and _ctx.flow.sealed and is_instance_valid(_ctx.flow.warden)
 
 
-func _world():
+func _world() -> Variant:
 	return _ctx.root.world
 
 

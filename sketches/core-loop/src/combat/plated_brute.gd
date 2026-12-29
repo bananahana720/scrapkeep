@@ -300,7 +300,7 @@ func _can_hurl(to_ball: Vector3) -> bool:
 		and Vector2(to_ball.x, to_ball.z).length() <= HURL_RANGE
 
 
-func _hook_player():
+func _hook_player() -> Variant:
 	var p = _player()
 	if p != null:
 		return p
@@ -869,7 +869,7 @@ func _rest_mask() -> void:
 
 
 func _build_vents() -> void:
-	var plume: ParticleProcessMaterial
+	var plume: ParticleProcessMaterial = null
 	for label in ["VentLeft", "VentRight"]:
 		var steam := FxLibrary.build("steam_puff")
 		if plume == null:

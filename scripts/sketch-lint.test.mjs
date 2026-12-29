@@ -1681,7 +1681,7 @@ test("L19: flags non-static Node methods or lambdas bound to WorkerThreadPool an
   assert.deepEqual(lintL19("sketches/core-loop/src/world/planted_l19_ok.gd", cleanStatic), []);
 });
 
-test("L20: enforces strict static typing on worker-shared audio/math files", () => {
+test("L20: enforces strict static typing across src with unconditional audio files and return/const checks", () => {
   const bad = [
     "extends RefCounted",
     "var loose = 1",
@@ -1696,7 +1696,7 @@ test("L20: enforces strict static typing on worker-shared audio/math files", () 
     bad,
   );
   assert.equal(hits.length, 3);
-  assert.ok(hits.every((h) => h.rule === "L20"));
+  assert.ok(hits.every((h) => h.rule === "L20" && h.unconditional === true));
 
   const clean = [
     "extends RefCounted",
@@ -1709,7 +1709,14 @@ test("L20: enforces strict static typing on worker-shared audio/math files", () 
     lintL20("sketches/core-loop/src/presentation/harmony.gd", "src/presentation/harmony.gd", clean),
     [],
   );
-  assert.deepEqual(lintL20("sketches/core-loop/src/world/other.gd", "src/world/other.gd", bad), []);
+  const otherHits = lintL20("sketches/core-loop/src/world/other.gd", "src/world/other.gd", bad);
+  assert.equal(otherHits.length, 3);
+  assert.equal(otherHits.filter((h) => h.unconditional).length, 1);
+  assert.match(
+    otherHits.find((h) => h.unconditional).message,
+    /untyped return type on func no_ret/,
+  );
+  assert.equal(otherHits.filter((h) => !h.unconditional).length, 2);
 });
 
 test("L21: verifies export_presets.cfg include_filter coverage for raw res:// assets", () => {

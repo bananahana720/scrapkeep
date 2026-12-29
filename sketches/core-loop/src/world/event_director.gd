@@ -147,7 +147,7 @@ func _build_terrain(mix: Dictionary, map, cruise: float, height: Callable) -> vo
 		terrain.append(TerrainEvent.new(id, site, at, cruise, height))
 
 
-func terrain_event(id: String):
+func terrain_event(id: String) -> Variant:
 	for t in terrain:
 		if t.id == id:
 			return t
@@ -176,7 +176,7 @@ func _build_offers(mix: Dictionary, threat: float, map, cruise: float, height: C
 		at += rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 
 
-static func _model(id: String, site: Dictionary, threat: float, cruise: float, height: Callable):
+static func _model(id: String, site: Dictionary, threat: float, cruise: float, height: Callable) -> Variant:
 	match id:
 		"surge_run":
 			var run = SurgeRun.new(site, cruise)
