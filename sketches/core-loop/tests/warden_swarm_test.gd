@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -5,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Caisson := preload("res://src/combat/caisson_fight.gd")
+const T := preload("res://tests/support/t.gd")
 
 # KF3 (wardens/swarm.md sections 3 and 4): the swarm's two mountings through its driver,
 # src/combat/warden_swarm.gd, in a stepped headless fight on the alpha table, counted in
@@ -47,6 +49,8 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("warden_swarm_test").refused:
+		return
 	_run()
 
 

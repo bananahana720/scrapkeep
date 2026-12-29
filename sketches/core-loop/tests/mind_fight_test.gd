@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -21,12 +22,15 @@ const STATE_FRAMES := 90 * 18
 const TICKS := 90.0
 const CLOSED := 90 * 6
 
-var _t := T.new("mind_fight_test")
+var _t
 var _game
 var _telegraphs: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("mind_fight_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
