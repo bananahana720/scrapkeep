@@ -3392,7 +3392,10 @@ func _bind_body_open_light(body: Node3D, row: Dictionary, rec: Dictionary) -> vo
 					var open_mat := (rec.materials[slot] as StandardMaterial3D).duplicate() as StandardMaterial3D
 					Palette.override_surface(mi, i, open_mat)
 					rec.open_mat = open_mat
+					rec.open_slot = "ancient_light_open"
+					rec.materials["ancient_light_open"] = open_mat
 					rec.open_rest = {"albedo": open_mat.albedo_color, "emission": open_mat.emission}
+					rec.light_rest["ancient_light_open"] = rec.open_rest
 					break
 	elif row.has("open_slot"):
 		var slot_mat := rec.materials.get(String(row.open_slot)) as StandardMaterial3D
@@ -3779,6 +3782,8 @@ func _update_open_beacon(rec: Dictionary, is_open: bool, wave: float) -> void:
 	if not is_open:
 		if is_instance_valid(beacon):
 			beacon.visible = false
+			if beacon.material_override is StandardMaterial3D:
+				(beacon.material_override as StandardMaterial3D).emission_enabled = false
 		if is_instance_valid(ring):
 			ring.visible = false
 		return
@@ -3860,6 +3865,7 @@ func _update_open_beacon(rec: Dictionary, is_open: bool, wave: float) -> void:
 			ring.global_basis = Basis(right_axis, out_dir, ring_up)
 	else:
 		var mat := beacon.material_override as StandardMaterial3D
+		mat.emission_enabled = true
 		mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave) + 0.15)
 		beacon.global_position = at
 
