@@ -1,3 +1,4 @@
+# smoke: solo timeout=360s
 extends SceneTree
 
 # The groups of things to smash on the Islands. On the middle deck eight warp frames take nothing off a fast ball, and
@@ -56,7 +57,7 @@ func _compare() -> void:
 	var jobs := []
 	for hz: int in RATES:
 		for part: String in PARTS:
-			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "args": ["--hz=%d" % hz, "--part=" + part]})
+			jobs.append({"script": "res://tests/smash_groups_test.gd", "fps": 15, "home": base.path_join("%s-%d" % [part, hz]), "args": ["--hz=%d" % hz, "--part=" + part]})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 240.0):
 		var label: String = " ".join(jobs[i]["args"])
