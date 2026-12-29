@@ -26,7 +26,8 @@ func _goes_home(hz: int, kind: String) -> void:
 	var says := "%d Hz: " % hz
 	game.world.rogue_plan.kind = kind
 	var plan: Dictionary = game.world.rogue_plan
-	game.player.reset_to(game.ctx.terrain.drop_point(plan.at.x + BESIDE_M, plan.at.y, Tuning.RADIUS + 0.05))
+	# Wake from the clear landing zone past z=34 (before z=34 holds the gift prop at z=25.5).
+	game.player.reset_to(game.ctx.terrain.drop_point(plan.at.x, plan.at.y + 50.0, Tuning.RADIUS + 0.05))
 	game.ctx.calm = false
 	for i in 30:
 		await physics_frame
