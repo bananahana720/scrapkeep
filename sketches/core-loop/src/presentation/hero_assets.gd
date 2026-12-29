@@ -842,7 +842,7 @@ func _fit(rec: Dictionary) -> void:
 	rec["tint"] = tint
 	rec["variant"] = variant
 	rec["look"] = look
-	var roll := player.roll_node()
+	var roll: Node = player.roll_node()
 	var rolling := roll.get_parent() as MeshInstance3D
 	rolling.layers = rec.layers
 	rolling.cast_shadow = rec.shadow
