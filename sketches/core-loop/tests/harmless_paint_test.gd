@@ -3,7 +3,6 @@ extends SceneTree
 # Red means danger only. What hurts nobody wears worn paint: rust, ochre, blue-grey, or cream where it is to be hit.
 # This reads the paint tables of such things. `--plant` puts the old reds back into the readings and must go red.
 
-const Meanings := preload("res://src/core/colour_meanings.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
@@ -20,9 +19,9 @@ var _seen := 0
 
 func _initialize() -> void:
 	for red: Color in [Palette.HAZARD, Color("e85615"), Color("c4452f")]:
-		_t.check("%s is taken for danger" % red.to_html(false), Meanings.reads_as_danger(red), "")
+		_t.check("%s is taken for danger" % red.to_html(false), _reads_as_danger(red), "")
 	for worn: Color in [Palette.RUST, Palette.SLATE, Palette.AMBER, Palette.COPPER]:
-		_t.check("%s is not taken for danger" % worn.to_html(false), not Meanings.reads_as_danger(worn), "")
+		_t.check("%s is not taken for danger" % worn.to_html(false), not _reads_as_danger(worn), "")
 	for path: String in HARMLESS:
 		var named: Dictionary = (load(path) as GDScript).get_script_constant_map()
 		for key: String in named:
@@ -45,7 +44,16 @@ func _initialize() -> void:
 
 func _paint(what: String, colour: Color) -> void:
 	_seen += 1
-	_t.check("%s keeps clear of danger red" % what, not Meanings.reads_as_danger(colour), colour.to_html(false))
+	_t.check("%s keeps clear of danger red" % what, not _reads_as_danger(colour), colour.to_html(false))
+
+
+# Whether a painted surface is taken for danger red at speed. Warm sun pulls a strong orange towards red, so a
+# bright one counts from further off. Rust, dark or worn, stays outside.
+static func _reads_as_danger(paint: Color) -> bool:
+	var hue := fposmod(paint.h * 360.0 + 180.0, 360.0) - 180.0
+	if hue < -15.0:
+		return false
+	return (hue <= 13.0 and paint.s >= 0.6 and paint.v >= 0.38) or (hue <= 22.0 and paint.s >= 0.72 and paint.v >= 0.55)
 
 
 # What a set shows from afar: the mean of its scan under its tint.
