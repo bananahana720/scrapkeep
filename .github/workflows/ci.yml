@@ -46,6 +46,7 @@ jobs:
       node: ${{ steps.select.outputs.node }}
       godot: ${{ steps.select.outputs.godot }}
       ready: ${{ steps.select.outputs.ready }}
+      models: ${{ steps.select.outputs.models }}
       godot_shards: ${{ steps.select.outputs.godot_shards }}
       godot_matrix: ${{ steps.select.outputs.godot_matrix }}
     steps:
@@ -99,9 +100,12 @@ jobs:
             /sketches/core-loop/assets/models/park/props/
             !/sketches/core-loop/assets/models/park/props/*/*
             /sketches/core-loop/assets/models/park/props/*/manifest.json
+            /sketches/core-loop/assets/models/**/*.import
+            !/sketches/core-loop/assets/models/**/*.glb.import
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/assets/far/**/*.glb
@@ -135,7 +139,7 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
 
-      - name: Run JS lint, format, sketch-lint, project, agents and briefs checks
+      - name: Run JS lint, format, sketch-lint, static guards, project, agents, briefs, known-failing and ui-audit
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -153,8 +157,14 @@ jobs:
           node scripts/ci/check-budget.mjs --label lint:js --budget 5 -- npm run lint:js
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
             node scripts/ci/check-budget.mjs --label format:changed --budget 5 -- node scripts/ci/format-changed.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr
           fi
           node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check
+          node scripts/ci/check-budget.mjs --label check:doubles --budget 5 -- node scripts/double-keys.mjs
+          node scripts/ci/check-budget.mjs --label asked-constants --budget 5 -- node scripts/asked-names.mjs --constants
+          node scripts/ci/check-budget.mjs --label sketch:ui-audit --budget 5 -- node scripts/ui-audit.mjs
+          node scripts/ci/check-budget.mjs --label known-failing --budget 5 -- node scripts/known-failing.mjs --promotion
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
@@ -203,6 +213,43 @@ jobs:
         run: |
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label check:docs --budget 5 -- node scripts/check-docs.mjs
+
+  model-check:
+    name: Model geometry checks (L33-L37)
+    needs: changes
+    if: needs.changes.outputs.models == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Checkout models and checker (shallow, blobless, sparse)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          fetch-depth: 1
+          fetch-tags: false
+          sparse-checkout: |
+            /scripts/model-check.mjs
+            /scripts/model-check.baseline.json
+            /scripts/lib/cli.mjs
+            /scripts/lib/fs-walk.mjs
+            /scripts/ci/check-budget.mjs
+            /sketches/core-loop/assets/registry.json
+            /sketches/core-loop/assets/models/
+            /sketches/core-loop/src/presentation/spillway_scenery.gd
+            /sketches/core-loop/src/presentation/dig_scenery.gd
+            /sketches/core-loop/src/world/enemy_camp_bodies.gd
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Run model-check (budget 120s)
+        run: |
+          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/check-budget.mjs --label model-check --budget 120 -- node scripts/model-check.mjs --no-cache
 
   node-tests:
     name: Node unit tests (${{ matrix.shard }}/4)
@@ -326,7 +373,7 @@ jobs:
     needs: changes
     # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
     # in the cloud may have no hooks, so this is where nobody gets past it.
-    if: needs.changes.outputs.ready == 'true' && github.event_name == 'pull_request'
+    if: needs.changes.outputs.ready == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk'))
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Without an import cache the first import takes up to 20 minutes by itself.
     timeout-minutes: 30
@@ -365,20 +412,36 @@ jobs:
           FILES_DIR: ${{ runner.temp }}/git-files
         run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
 
-      - name: Ensure PR base commit for diff
-        if: github.event_name == 'pull_request'
+      - name: Ensure base commit for diff
+        id: base
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+          BASE_SHA=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            BASE_SHA="$PR_BASE_SHA"
+          elif [[ "$EVENT_NAME" == "push" && -n "$BEFORE_SHA" && "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            BASE_SHA="$BEFORE_SHA"
+          fi
+          if [[ -n "$BASE_SHA" ]] && ! git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
             HEAD_SHA="$(git rev-parse HEAD)"
-            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
-            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$BASE_SHA" || true
+            if ! git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
+              if [[ "$EVENT_NAME" == "pull_request" ]]; then
+                git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$BASE_SHA"
+              else
+                git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$BASE_SHA" || true
+              fi
             fi
           fi
+          if [[ "$EVENT_NAME" == "push" ]] && { [[ -z "$BASE_SHA" ]] || ! git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; }; then
+            BASE_SHA="$(git rev-parse --verify HEAD^1 2>/dev/null || git rev-parse HEAD)"
+          fi
+          printf 'sha=%s\n' "$BASE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -403,14 +466,14 @@ jobs:
           godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
-          clean-on-push-miss: ${{ github.event_name == 'push' }}
+          clean-on-push-miss: false
 
       - name: Play it
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/ready.mjs --full --base "$PR_BASE_SHA"
+          READY_BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: node scripts/ready.mjs --full --base "$READY_BASE_SHA"
 
   godot-affected:
     name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
@@ -650,7 +713,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, godot-ready, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -661,6 +724,7 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           NODE_RESULT: ${{ needs.node-tests.result }}
+          MODEL_CHECK_RESULT: ${{ needs.model-check.result }}
           GODOT_READY_RESULT: ${{ needs.godot-ready.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
@@ -674,6 +738,7 @@ jobs:
             "lint:$LINT_RESULT" \
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
+            "model-check:$MODEL_CHECK_RESULT" \
             "godot-ready:$GODOT_READY_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
             "godot-full:$GODOT_FULL_RESULT"; do

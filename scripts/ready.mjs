@@ -31,6 +31,7 @@ import {
   atRisk,
   changedSince as changedSinceBase,
   listScripts,
+  loadedAlone,
   scriptsToLoad,
   slowdown,
   textsAt,
@@ -296,7 +297,7 @@ const isSource = (rel) => rel.startsWith("src/");
 
 // quirk: Longest first, so that a computer with few cores ends them close together. `asked` are the scripts outside src/
 // quirk: that a quick run reads; a full run reads all of them.
-export function planParts(work, { scripts, scenes, asked, full }) {
+export function planParts(work, { scripts, scenes, asked, alone = [], full }) {
   const list = (name, files) => {
     const file = path.join(work, `${name}.txt`);
     writeFileSync(file, files.map((rel) => `res://${rel}`).join("\n"));
@@ -321,10 +322,14 @@ export function planParts(work, { scripts, scenes, asked, full }) {
     return part(name, [`--scripts=${list(name, own)}`, ...files], true);
   });
   const places = part("places", [source, "--screens", `--stages=${OTHER_PARKS.join(",")}`]);
+  const isolated = alone.map((rel, at) =>
+    part(`alone-${at + 1}`, [`--scripts=${list(`alone-${at + 1}`, [rel])}`], true),
+  );
   return [
     part("game", [source, ...(full ? [`--fight=${FIGHT_S}`] : [])]),
     ...(full ? [places] : []),
     ...reading,
+    ...isolated,
   ];
 }
 
@@ -366,22 +371,18 @@ export function workSince(root, sketchDir, base, { full = false } = {}) {
   const changed = changedSinceBase(root, base, SKETCH)
     .filter((file) => file.endsWith(".gd"))
     .map((file) => file.slice(SKETCH.length + 1));
-  if (!changed.length) return { asked: [], lost: [] };
+  if (!changed.length) return { asked: [], lost: [], alone: [] };
   if (full) {
     const changedSource = changed.filter(isSource);
-    if (!changedSource.length) return { asked: [], lost: [] };
-    const earlier = textsAt(root, base, changedSource, SKETCH);
-    if (!earlier.length) return { asked: [], lost: [] };
-    const srcDir = path.join(sketchDir, "src");
-    const texts = existsSync(srcDir)
-      ? new Map(
-          listScripts(sketchDir, "src").map((rel) => [
-            rel,
-            readFileSync(path.join(sketchDir, rel), "utf8"),
-          ]),
-        )
-      : new Map();
-    return { asked: [], lost: lostListeners(texts, earlier) };
+    const earlier = changedSource.length ? textsAt(root, base, changedSource, SKETCH) : [];
+    const texts = new Map(
+      listScripts(sketchDir).map((rel) => [rel, readFileSync(path.join(sketchDir, rel), "utf8")]),
+    );
+    return {
+      asked: [],
+      lost: earlier.length ? lostListeners(texts, earlier) : [],
+      alone: loadedAlone(texts, changed),
+    };
   }
   const { first, users, texts } = scriptsToLoad(sketchDir, changed);
   const earlier = textsAt(root, base, changed, SKETCH);
@@ -391,6 +392,7 @@ export function workSince(root, sketchDir, base, { full = false } = {}) {
       texts,
       earlier.filter(([rel]) => isSource(rel)),
     ),
+    alone: loadedAlone(texts, changed),
   };
 }
 
@@ -636,11 +638,11 @@ export async function main(
     throw new Error(
       "there is no trunk to compare with; git fetch origin t3/trunk, or name one with --base",
     );
-  const { asked, lost } = workSince(root, sketchDir, base, { full });
+  const { asked, lost, alone } = workSince(root, sketchDir, base, { full });
   let results;
   let width;
   try {
-    const parts = planParts(work, { scripts, scenes, asked, full }).filter(
+    const parts = planParts(work, { scripts, scenes, asked, alone, full }).filter(
       ({ name }) => !values.only || name.startsWith(values.only),
     );
     if (!parts.length) throw new Error(`no part begins with ${values.only}`);

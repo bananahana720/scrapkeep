@@ -14,9 +14,11 @@ import path from "node:path";
 import {
   LEDGER_FILE,
   TIME_OUT,
+  findLedgerXpasses,
   judgeFailures,
   parseLedger,
   uncoveredChecks,
+  xpassLines,
 } from "../known-failing.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "../lib/cli.mjs";
 import { gitExec } from "../lib/git.mjs";
@@ -339,7 +341,7 @@ export function soloSettles(failedRun, rowKind, threads) {
   );
 }
 
-export function shardVerdict(failures) {
+export function shardVerdict(failures, xpasses = []) {
   const count = (call) => failures.filter((failure) => failure.call === call).length;
   const named = (call) =>
     failures
@@ -353,6 +355,10 @@ export function shardVerdict(failures) {
     );
   if (count("mismatch") > 0)
     blocking.push(`${count("mismatch")} listed as a flake but red alone (${named("mismatch")})`);
+  if (xpasses.length > 0)
+    blocking.push(
+      `${xpasses.length} XPASS red row${xpasses.length === 1 ? "" : "s"} (${xpasses.map((r) => r.test).join(", ")})`,
+    );
   const suspect =
     count("suspect-load") > 0
       ? `${count("suspect-load")} time-out(s) under load (${named("suspect-load")})`
@@ -396,6 +402,7 @@ export function renderReceipt({
   steps,
   results,
   failures,
+  xpasses = [],
   counts,
   shared_reds = [],
   slow,
@@ -441,6 +448,10 @@ export function renderReceipt({
         ...failure.lines,
         "```",
       );
+  }
+  if (xpasses.length > 0) {
+    lines.push("", "## Unexpected passes (XPASS)", "");
+    for (const line of xpassLines(xpasses)) lines.push(`- ${line}`);
   }
   lines.push("", "## Red in a shared start, green alone", "");
   if (shared_reds.length === 0) lines.push("None.");
@@ -1087,10 +1098,14 @@ async function run(options) {
     : "";
   const limitMsOf = (test) =>
     testTimeoutMs(readFileSync(path.join(sketchDir, "tests", test + ".gd"), "utf8"), scale);
+  const xpasses = findLedgerXpasses(
+    results.filter((r) => r.ok).map((r) => r.test),
+    ledger.rows,
+  );
   const verdict =
     missing.length === names.length
       ? { ok: false, line: "RED: no test produced a verdict line; read the first log" }
-      : shardVerdict(failures);
+      : shardVerdict(failures, xpasses);
   const summary = {
     title: `Gate shard: ${options.weekly ? "weekly " : ""}${options.bots ? "bots" : "tests"} ${options.window} on ${head.slice(0, 8)}`,
     head,
@@ -1102,6 +1117,7 @@ async function run(options) {
     steps: state.steps,
     results,
     failures,
+    xpasses,
     shared_reds: sharedReds,
     counts: errorCounts(allLogs),
     slow: nearLimit(results, limitMsOf),
@@ -1111,6 +1127,7 @@ async function run(options) {
   };
   writeJsonAtomic(path.join(options.out, "shard.json"), summary);
   writeFileSync(path.join(options.out, "receipt.md"), renderReceipt(summary));
+  for (const line of xpassLines(xpasses)) console.log(line);
   for (const { test, lines } of sharedReds)
     console.log(`red in a shared start, green alone: ${test}: ${lines.join(" | ")}`);
   console.log(
