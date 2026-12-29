@@ -725,17 +725,19 @@ func _weighs(row: Dictionary, hz: int) -> void:
 		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
 		hand.set_physics_process(false)
 		hand.set_process(false)
-		hand.fleet = Fleet.new()
+		var fleet := Fleet.new()
+		hand.fleet = fleet
 		var told := []
-		hand.fleet.events().weight_told.connect(func(strength: float): told.append(strength))
+		fleet.events().weight_told.connect(func(strength: float): told.append(strength))
 		var mind = hand.mount_driver
 		var hops := []
-		mind.took_off.connect(func(from: int, to: int): hops.append(posmod(to - from, mind.perch_offsets.size() - 1)))
 		var relay := Relay.new()
 		arena.add_child(relay)
 		var carry := Strike.new()
 		mind.mount_offset(hand, 30.0)
 		relay.start(hand, carry, Bowl.new(), null)
+		var posts: int = mind.perch_offsets.size() - 1
+		mind.took_off.connect(func(from: int, to: int): hops.append(posmod(to - from, posts)))
 		mind.mount_offset(hand, 32.5)
 		relay.step(dt, relay.source)
 		mind.mount_offset(hand, 37.0)
@@ -753,6 +755,8 @@ func _weighs(row: Dictionary, hz: int) -> void:
 		t.check("%s: then the hand goes round the other way %d" % [want[0], hz], hops.slice(0, 2) == [1, mind.perch_offsets.size() - 2], str(hops))
 		t.check("%s: the next bolt jumps to it: %s %d" % [want[0], want[3], hz], jumped == ("perched" if want[3] else ""), jumped)
 		t.check("%s: tells its weight %d times by then %d" % [want[0], want[4], hz], told.size() == want[4], str(told))
+		hand.fleet = null
+		fleet.events().free()
 		arena.free()
 
 
