@@ -63,6 +63,7 @@ const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
+const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
@@ -896,22 +897,6 @@ func moving_messages() -> Array[String]:
 	return out
 
 
-# The same for a fight, where a player follows what is drawn in the park as well: every red mark in the picture, the
-# marks at the edge and on things, and the hook's ring.
-func fight_messages() -> Array[String]:
-	var out := moving_messages()
-	for i in _red_marks_seen():
-		out.append("red mark")
-	for mark in edge_markers.shown():
-		out.append("blow" if mark.get("head", "") == EdgeMarkers.BLOW else "mark")
-	if chain_counter.visible:
-		out.append("chain")
-	var rig = _hook_rig()
-	if rig != null and rig.ring_up():
-		out.append("hook")
-	return out
-
-
 func _red_marks_seen() -> int:
 	var cam: Camera3D = game.camera.cam
 	var screen := Rect2(Vector2.ZERO, _screen_size())
@@ -925,9 +910,9 @@ func _red_marks_seen() -> int:
 	return seen
 
 
-func _hook_rig():
-	var stage = game.get("presentation")
-	return stage.grapple_rig if stage != null else null
+func _hook_rig() -> GrappleRig:
+	var stage: Node = game.get("presentation")
+	return stage.get("grapple_rig") as GrappleRig if stage != null else null
 
 
 # A Warden, a boss, a mini-boss or a rogue has the screen to itself.

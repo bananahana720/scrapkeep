@@ -352,7 +352,7 @@ func _told_on_the_ball() -> bool:
 # A fight whose job is to slam a skip, before one has been slammed in it. How that goes is shown again then, however
 # often it was done before.
 func _first_skip() -> bool:
-	var pit = _pit()
+	var pit: Variant = _pit()
 	return pit != null and pit.get("slams") == 0 and not _skips().is_empty()
 
 
@@ -390,7 +390,7 @@ func _teach_slam(delta: float, player) -> void:
 
 
 # On the ground before the first skip of the fight: it takes a jump, and then the slam. Not while the hook has that key.
-func _teach_height(player) -> void:
+func _teach_height(player: Variant) -> void:
 	if not _first_skip() or not player.state.grounded or not player.kit.on(Augments.SLAM) or player.in_set_piece() \
 			or player.slam_key_busy() or game.hud.danger_mark.visible:
 		return

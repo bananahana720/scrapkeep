@@ -292,10 +292,6 @@ func ring_wanted() -> bool:
 	return _sockets != null and _sockets.ring_wanted()
 
 
-func ring_up() -> bool:
-	return _sockets != null and _sockets.ring_up()
-
-
 func reset() -> void:
 	drive_angle = 0.0
 	drive_omega = 0.0

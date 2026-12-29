@@ -2,7 +2,7 @@
 extends SceneTree
 
 # How much moves or points on the screen in a real fight. In every park the bot fights the Warden, and every tick the
-# signs of the display and those drawn in the park are counted together (hud.fight_messages):
+# signs of the display and those drawn in the park are counted together (_fight_messages):
 # (a) above five, everything that can wait waits: the place to hit, what is out of the picture, keys, the hook's ring,
 #     who dealt the last blow and the chain. Only red marks and the way out of them are never held back, however many;
 # (b) no trick, pickup line, rack name or side job's mark is up in the fight;
@@ -11,9 +11,11 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const MessageRoom := preload("res://src/ui/message_room.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := 6
@@ -106,7 +108,7 @@ func _fight(stage: int, bot) -> void:
 			over = 0.0
 			continue
 		fought += tick
-		var up: Array[String] = hud.fight_messages()
+		var up: Array[String] = _fight_messages(hud)
 		most = maxi(most, up.size())
 		var could: Array[String] = up.filter(func(message): return not message in ALWAYS)
 		if up.size() > MessageRoom.LIMIT:
@@ -125,6 +127,30 @@ func _fight(stage: int, bot) -> void:
 	_t.check(tag + "above five, all that can wait has gone", longest <= LEAVES_S, "%.2f s with %s" % [longest, what])
 	_t.eq(tag + "no trick, pickup line or rack name in the fight", wrong.keys(), [])
 	_t.eq(tag + "and no mark of a side job", jobs, 0)
+
+
+func _fight_messages(hud) -> Array[String]:
+	var out: Array[String] = hud.moving_messages()
+	var cam: Camera3D = _game.camera.cam
+	var screen := root.get_visible_rect()
+	var red := 0
+	for mark in get_nodes_in_group(Threat.GROUP):
+		if mark is Node3D and mark.is_visible_in_tree() and not cam.is_position_behind(mark.global_position) \
+				and screen.has_point(cam.unproject_position(mark.global_position)):
+			red += 1
+			out.append("red mark")
+			if red == MessageRoom.LIMIT:
+				break
+	for mark in hud.edge_markers.shown():
+		out.append("blow" if mark.get("head", "") == EdgeMarkers.BLOW else "mark")
+	if hud.chain_counter.visible:
+		out.append("chain")
+	var rig: Node3D = _game.presentation.grapple_rig
+	if rig != null:
+		var rings := [rig.find_child("FieldSocket", true, false), rig.find_child("MachineRing", true, false)]
+		if not rings.any(func(ring): return ring != null and ring.holding()) and rings.any(func(ring): return ring != null and ring.visible):
+			out.append("hook")
+	return out
 
 
 func _after(stage: int) -> void:

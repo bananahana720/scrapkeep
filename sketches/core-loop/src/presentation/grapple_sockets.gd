@@ -327,10 +327,6 @@ func ring_wanted() -> bool:
 	return _ring_wanted
 
 
-func ring_up() -> bool:
-	return not holding() and [_field, _machine].any(func(ring): return ring != null and ring.visible)
-
-
 func _may_ring(far: bool) -> bool:
 	_ring_wanted = _ring_wanted or not far or _ring_beyond
 	return _ring_room and (not far or _ring_beyond)
