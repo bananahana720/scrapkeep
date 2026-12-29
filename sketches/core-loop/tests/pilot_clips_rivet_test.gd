@@ -77,6 +77,9 @@ func _reset(hero, rec: Dictionary) -> void:
 func _idle_end(rec: Dictionary, label: String) -> void:
 	Trigger.finish(rec)
 	_t.check(label + " returns to idle", _playing(rec, "idle_loop") and rec.reaction == "")
+	# Let the 0.1 s BASE_BLEND started inside animation_finished clear its first tick and finish before checking rest.
+	rec.animator.advance(0.02)
+	rec.animator.advance(0.11)
 	_t.check(label + " hands off at bone rest", Trigger.bones_at_rest(rec.pilot))
 
 
