@@ -49090,7 +49090,7 @@
    },
    "exception": {
     "tris": 42986,
-    "verts": 36044,
+    "verts": 36060,
     "draws": 5
    },
    "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
@@ -49121,11 +49121,11 @@
    "loader": "src/presentation/craft_ball.gd PILOT",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
-    "note": "37968 triangles, 31168 vertices and 6 draws against the pilot class at 12000, 8100 and 5"
+    "note": "37722 triangles, 30988 vertices and 6 draws against the pilot class at 12000, 8100 and 5"
    },
    "exception": {
-    "tris": 37968,
-    "verts": 31168,
+    "tris": 37722,
+    "verts": 30988,
     "draws": 6
    },
    "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"

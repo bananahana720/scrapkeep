@@ -35,10 +35,10 @@
 		}
 	},
 	"pylon_engineer": {
-		"image": "bba1126ff7e17bd00ee832cd8d0bbb2b767c5882d78ed404688052866a83926b",
+		"image": "289239119b43a5c4dd9e3cb9de3d805a1e9703b744991bcc9be6a6f2b0f26a52",
 		"models": {
 			"res://assets/models/ball_sable.glb": "d16b78ca50677fa160a413a3d6a63e788132e8ead182d9e0f4b54ff8aac5dba6",
-			"res://assets/models/pilot_sable_craft.glb": "2d7007a4bdf97546213943c8f8e8ed1ca88018cf6696fd3e73f33b83881d2474",
+			"res://assets/models/pilot_sable_craft.glb": "f35d1eb4efef13ac76cc3d56d33005af5929d3c9261367af32655322e78cbd11",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -71,10 +71,10 @@
 		}
 	},
 	"runner_gunner": {
-		"image": "937b29aac220a2f2a34cf3ea25d463860712c64d44a44b7ec78c5092dcb6964a",
+		"image": "16ec1ab1036fab9c7d23871d328494e86c13c59f260503ceb28885fade68f080",
 		"models": {
 			"res://assets/models/ball_rivet.glb": "d0c07938525498f5264b7749d09c4996c50c56e62bb96db0f61dfd2dccf8fa67",
-			"res://assets/models/pilot_rivet_craft.glb": "0358c7ef4fad764474db6d3d332e90b07d7a16df4fd496bf4dcdc9fae34ca955",
+			"res://assets/models/pilot_rivet_craft.glb": "535b32a18137b7558cc13b7ece66e25dc2e6ebd570e34265562378f372da57b0",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
