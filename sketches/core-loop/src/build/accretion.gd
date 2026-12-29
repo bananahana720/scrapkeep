@@ -260,6 +260,18 @@ func leave_ring() -> void:
 	_fit_scale(_shell_class)
 	for i in _chunks.size():
 		_chunks[i].position = chunk_point(i)
+	if not _shown_parts.is_empty():
+		var parts := _shown_parts.duplicate()
+		_shown_parts.clear()
+		_rebuild_pieces(parts)
+		for p in _pieces:
+			if is_instance_valid(p):
+				p.scale = Vector3.ONE
+		_show_worn()
+	_sync_chunk_materials(_is_horde_active())
+
+
+func refresh_materials() -> void:
 	_sync_chunk_materials(_is_horde_active())
 
 
@@ -453,7 +465,10 @@ func _rebuild_pieces(parts: Array) -> void:
 			_pieces[start_idx - 1].scale = Vector3.ONE
 	else:
 		for piece in _pieces:
-			piece.queue_free()
+			if is_instance_valid(piece):
+				if piece.get_parent() != null:
+					piece.get_parent().remove_child(piece)
+				piece.queue_free()
 		_pieces.clear()
 	_shown_parts = parts.duplicate()
 	if start_idx >= shown:

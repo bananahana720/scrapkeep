@@ -474,11 +474,12 @@ class RiderWindow extends RefCounted:
 			return
 		centre = at
 		for mat in materials:
-			mat.set_shader_parameter("centre_at", centre)
+			if is_instance_valid(mat):
+				mat.set_shader_parameter("centre_at", centre)
 
 	func track(mat: ShaderMaterial) -> void:
 		mat.set_shader_parameter("centre_at", centre)
-		if clean:
+		if clean and mat.get_shader_parameter("ink_width") != null:
 			_unink(mat)
 		materials.append(mat)
 
@@ -487,7 +488,17 @@ class RiderWindow extends RefCounted:
 			return
 		clean = true
 		for mat in materials:
-			_unink(mat)
+			if is_instance_valid(mat) and mat.get_shader_parameter("ink_width") != null:
+				_unink(mat)
+
+	func restore_ink() -> void:
+		if not clean:
+			return
+		clean = false
+		for mat in materials:
+			if is_instance_valid(mat) and mat.get_shader_parameter("ink_width") != null:
+				mat.set_shader_parameter("ink_width", WINDOW_INK)
+				mat.set_shader_parameter("fringe", WINDOW_FRINGE)
 
 	func _unink(mat: ShaderMaterial) -> void:
 		mat.set_shader_parameter("ink_width", 0.0)
@@ -499,6 +510,54 @@ static func cut_clean(roll: Node) -> void:
 	var state = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
 	if state is RiderWindow:
 		state.cut_clean()
+
+
+static func restore_ink(roll: Node) -> void:
+	var state = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
+	if state is RiderWindow:
+		state.restore_ink()
+		state.dirty = true
+
+
+static func clear_riders(roll: Node3D) -> void:
+	if roll == null:
+		return
+	for conn in roll.child_entered_tree.get_connections():
+		if (conn["callable"] as Callable).get_method() == &"_watch":
+			roll.child_entered_tree.disconnect(conn["callable"])
+	for child in roll.get_children():
+		for conn in child.child_entered_tree.get_connections():
+			if (conn["callable"] as Callable).get_method() == &"_mark":
+				child.child_entered_tree.disconnect(conn["callable"])
+	roll.remove_meta(RIDER_META)
+	for node in roll.find_children("*", "GeometryInstance3D", true, false):
+		var gi := node as GeometryInstance3D
+		if gi == null:
+			continue
+		gi.remove_meta(RIDER_META)
+		gi.remove_meta("_cutaway_ink_done")
+		if gi.material_override != null:
+			gi.material_override = unwindowed(gi.material_override)
+		var multi := gi as MultiMeshInstance3D
+		if multi != null and multi.multimesh != null and multi.multimesh.mesh != null:
+			var mesh := multi.multimesh.mesh
+			var changed := false
+			for i in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(i)
+				var orig := unwindowed(mat)
+				if orig != mat:
+					mesh.surface_set_material(i, orig)
+					changed = true
+			if changed:
+				multi.multimesh.mesh = mesh
+		var view := gi as MeshInstance3D
+		if view != null and view.mesh != null:
+			for i in view.mesh.get_surface_count():
+				var ov := view.get_surface_override_material(i)
+				if ov != null:
+					var orig := unwindowed(ov)
+					if orig != ov:
+						view.set_surface_override_material(i, null if orig == view.mesh.surface_get_material(i) else orig)
 
 
 static func rider_window(view: GeometryInstance3D) -> ShaderMaterial:

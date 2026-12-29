@@ -837,6 +837,7 @@ func _fit(rec: Dictionary) -> void:
 		rec[key] = null
 	rec["animator"] = null
 	rec["shell"] = {}
+	var look_changed: bool = rec.get("look", "") != look
 	rec["class"] = id
 	rec["paint_id"] = paint_id
 	rec["tint"] = tint
@@ -846,10 +847,30 @@ func _fit(rec: Dictionary) -> void:
 	var rolling := roll.get_parent() as MeshInstance3D
 	rolling.layers = rec.layers
 	rolling.cast_shadow = rec.shadow
+	if look_changed:
+		rec.erase("cutaway_acc")
+		rec.erase("cutaway_children")
+		rec.erase("lattice_core")
+		rec.erase("lattice_roll")
+		rec.erase("lattice_children")
 	if not CraftBall.worn(look, id):
+		for child in rolling.get_children():
+			if child is RollGlass:
+				child.reset_coat(not BallLooks.PLATED.has(look))
+		if BallLooks.PLATED.has(look):
+			BallLooks.restore_ink(roll)
+		else:
+			BallLooks.clear_riders(roll)
 		for child in roll.get_children():
 			if child.get_script() == Accretion:
 				child.leave_ring()
+				_refresh_chunk_batches(child, true)
+				child.refresh_materials()
+	elif look_changed:
+		for child in roll.get_children():
+			if child.get_script() == Accretion:
+				_refresh_chunk_batches(child, false)
+				child.refresh_materials()
 	var tints := _worn_tints(player, tint)
 	var shell := fit_shell_into(rolling, id, variant, _run_heft_class(), tints, player.pod_mount() if player.has_method("pod_mount") else player.juice_node())
 	if shell.is_empty():
@@ -954,11 +975,11 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(player):
 			dead_players.append(key)
 			continue
-		if BallLooks.PLATED.has(look):
-			BallLooks.ride(look, player.roll_node(), player.shown_position())
 		if run_steer:
 			_fit(rec)
 			_steer_pod(rec, player, anim_dt)
+		if BallLooks.PLATED.has(look):
+			BallLooks.ride(look, player.roll_node(), player.shown_position())
 		if run_steps:
 			_step_mecha(rec, player, step_dt)
 			_step_weapon_rig(rec, step_dt)
@@ -2923,6 +2944,20 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	batch.attach(chunk)
 	chunk.tree_exiting.connect(batch.release.bind(chunk), CONNECT_ONE_SHOT)
 	_cutaway_rev += 1
+
+
+func _refresh_chunk_batches(acc_node: Node, inked: bool) -> void:
+	for child in acc_node.get_children():
+		if child is ChunkBatch and String(child.name).begins_with("HeroChunks_"):
+			var batch := child as ChunkBatch
+			var key := String(batch.name).trim_prefix("HeroChunks_")
+			var source := mesh_named(CHUNKS_PATH, key)
+			if source == null:
+				continue
+			var tmpl := _chunk_batch_template(key, source, inked)
+			batch.loose_mesh = tmpl
+			batch.multimesh.mesh = tmpl
+			batch.remove_meta(BallLooks.RIDER_META)
 
 
 func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
