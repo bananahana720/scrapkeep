@@ -31,6 +31,7 @@ var _paint := Palette.solid(Palette.CHARCOAL)
 var _dust: CPUParticles3D
 var _trail: Array = []
 var _left := 0.0
+var _way := Vector3.BACK
 
 
 func _init() -> void:
@@ -138,22 +139,36 @@ func drag(foot: Vector3, ball: Vector3, speed: Vector3, ground: Callable) -> voi
 	_left = FADES_S
 	_paint.albedo_color.a = 0.6
 	var ring_mid := ring_at(foot, ball)
-	var way := foot.direction_to(ring_mid)
-	var across := way.cross(Vector3.UP).normalized()
+	var diff := ring_mid - foot
+	var way := diff.normalized() if diff.length_squared() > 1e-4 else _way
+	var flat_way := Vector3(way.x, 0.0, way.z)
+	if flat_way.length_squared() > 1e-4:
+		_way = flat_way.normalized()
+	var across_raw := way.cross(Vector3.UP)
+	if across_raw.length_squared() <= 1e-4:
+		across_raw = _way.cross(Vector3.UP)
+	if across_raw.length_squared() <= 1e-4:
+		across_raw = Vector3.RIGHT
+	var across := across_raw.normalized()
 	for i in 2:
 		_arms[i].visible = true
 		var from := foot + across * SPREAD_M * (1.0 if i == 0 else -1.0)
 		var to := ring_mid - way * RING.x
-		_arms[i].global_transform = Transform3D(Basis.looking_at(to - from).scaled_local(Vector3(1.0, 1.0, from.distance_to(to))), (from + to) * 0.5)
+		var arm_dir := to - from
+		var arm_len := arm_dir.length()
+		var fwd := arm_dir / arm_len if arm_len > 1e-4 else way
+		var arm_up := Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.99 else across
+		_arms[i].global_transform = Transform3D(Basis.looking_at(fwd, arm_up).scaled_local(Vector3(1.0, 1.0, maxf(arm_len, 1e-3))), (from + to) * 0.5)
 	_ring.visible = true
-	_ring.global_transform = Transform3D(Basis(way, across, way.cross(across)), ring_mid)
+	var ring_basis := Basis(way, across, way.cross(across)).orthonormalized()
+	_ring.global_transform = Transform3D(ring_basis, ring_mid)
 	_knot.visible = true
-	_knot.global_transform = Transform3D(Basis(way, across, way.cross(across)) * Basis(Vector3.RIGHT, PI * 0.5), knot_at(foot, ball))
+	_knot.global_transform = Transform3D(ring_basis * Basis(Vector3.RIGHT, PI * 0.5), knot_at(foot, ball))
 	var under: Vector3 = ground.call(foot)
 	# The dust stays behind the load, so it never comes before the ball.
 	var thrown := speed * DUST_KEEPS + Vector3.UP * DUST_RISES_MPS
 	_dust.emitting = speed.length() > DUST_FROM_MPS
-	_dust.direction = thrown.normalized()
+	_dust.direction = thrown.normalized() if thrown.length_squared() > 1e-6 else Vector3.UP
 	_dust.initial_velocity_min = thrown.length() * 0.92
 	_dust.initial_velocity_max = thrown.length() * 1.06
 	_dust.global_position = under + Vector3.UP * 0.4

@@ -160,7 +160,7 @@ var _thrown_s := INF
 var _thrown_way := Vector3.ZERO
 var _thrown_side := Vector3.ZERO
 var _thrown_left := 0.0
-var _lets_by := 0.0
+var _lets_by := -INF
 
 var _clock := 0.0
 var _next := 0
@@ -238,6 +238,7 @@ func go_home() -> bool:
 func fight_on() -> bool:
 	if not sent_home or is_dead():
 		return false
+	end_throw()
 	leaving = false
 	sent_home = false
 	_refuse_hook(false)
@@ -652,7 +653,8 @@ func _let_ball_by(delta: float) -> void:
 func _solid_again() -> void:
 	_lets_by = -INF
 	_let_leaf_down()
-	target.exceptions.release(self)
+	if is_instance_valid(target) and target.get("exceptions") != null:
+		target.exceptions.release(self)
 
 
 func _move(delta: float, desired: Vector3) -> void:
@@ -705,7 +707,7 @@ func end_throw() -> void:
 	super.end_throw()
 	var was := is_flung()
 	_thrown_s = INF
-	if was or _lets_by > 0.0:
+	if was or _lets_by != -INF:
 		_solid_again()
 
 

@@ -82,6 +82,11 @@ func _goes_home(hz: int, kind: String) -> void:
 		t.eq(says + "that acts freely is hit once", free.hits, 1)
 		rogue.queue_free()
 		game.world.rogue = null
+		await _enter()
+		rogue = await _sent_home(kind)
+		await _check_end_throw_and_fight_on(says, rogue)
+		rogue.queue_free()
+		game.world.rogue = null
 	if kind != "rogue_skip":
 		return
 	stage = range(1, ParkDefs.PARKS.size() + 1).filter(func(n): return ParkDefs.of(n).map == SINKHOLE)[0]
@@ -169,3 +174,38 @@ func _middle_beside(rogue: Node3D, side: Vector3) -> float:
 			low = minf(low, beside)
 			high = maxf(high, beside)
 	return (low + high) * 0.5
+
+
+func _check_end_throw_and_fight_on(says: String, rogue: Node3D) -> void:
+	# 1) end_throw() must still call _solid_again() after _lets_by ticks <= 0 while _ball_passes() stays true.
+	rogue.set_physics_process(true)
+	rogue.velocity = Vector3.ZERO
+	rogue.end_throw()
+	rogue.global_position = game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, rogue.half_height + 0.1)
+	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
+	game.player.exceptions.release(rogue)
+	rogue.knock(Vector3.RIGHT, 20.0)
+	await _wait(0.65)
+	game.player.reset_to(game.ctx.terrain.drop_point(rogue.global_position.x, rogue.global_position.z, Tuning.RADIUS + 0.05))
+	await _wait(1.1)
+	var held_late: bool = game.player.exceptions.holding(rogue)
+	var gate_off_late := rogue.get_shape_owners().any(func(id): return rogue.is_shape_owner_disabled(id))
+	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x + BESIDE_M, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
+	rogue.end_throw()
+	var gate_still_off := rogue.get_shape_owners().any(func(id): return rogue.is_shape_owner_disabled(id))
+	t.check(says + "end_throw releases hold and gate after _lets_by <= 0",
+		held_late and gate_off_late and not rogue.is_flung() and not game.player.exceptions.holding(rogue) and not gate_still_off,
+		"held_late=%s gate_off_late=%s flung=%s held_after=%s gate_after=%s" % [held_late, gate_off_late, rogue.is_flung(), game.player.exceptions.holding(rogue), gate_still_off])
+
+	# 2) fight_on() must end an active throw rather than leaking flung/hold/disabled gate into combat.
+	game.player.reset_to(game.ctx.terrain.drop_point(rogue.global_position.x, rogue.global_position.z, Tuning.RADIUS + 0.05))
+	rogue.knock(Vector3.RIGHT, 20.0)
+	await _wait(0.15)
+	var flung_mid: bool = rogue.is_flung()
+	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x + BESIDE_M, OPEN_GROUND.y, Tuning.RADIUS + 0.05))
+	game.flow.unseal()
+	var fought: bool = rogue.fight_on()
+	var gate_after_fight := rogue.get_shape_owners().any(func(id): return rogue.is_shape_owner_disabled(id))
+	t.check(says + "fight_on ends active throw cleanly",
+		flung_mid and fought and not rogue.leaving and not rogue.is_flung() and not game.player.exceptions.holding(rogue) and not gate_after_fight,
+		"flung_mid=%s fought=%s leaving=%s flung=%s held=%s gate=%s" % [flung_mid, fought, rogue.leaving, rogue.is_flung(), game.player.exceptions.holding(rogue), gate_after_fight])

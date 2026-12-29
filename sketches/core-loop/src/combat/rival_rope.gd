@@ -60,7 +60,8 @@ func flies_back(delta: float, from: Vector3, to: Vector3) -> bool:
 	var t := 1.0 - _torn / TORN_S
 	global_transform = Transform3D(Basis.IDENTITY, from)
 	var whole := to - from
-	var aside := whole.cross(Vector3.UP).normalized()
+	var aside_raw := whole.cross(Vector3.UP)
+	var aside := aside_raw.normalized() if aside_raw.length_squared() > 1e-4 else Vector3.RIGHT
 	_mesh.clear_surfaces()
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in 2:
@@ -78,6 +79,8 @@ func flies_back(delta: float, from: Vector3, to: Vector3) -> bool:
 
 func _round_off(line: Array[Vector3]) -> void:
 	var whole := line[-1] - line[0]
+	if whole.length_squared() <= 1e-6:
+		return
 	var side := whole.cross(Vector3.UP)
 	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
 	var up := side.cross(whole.normalized())

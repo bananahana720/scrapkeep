@@ -83,6 +83,8 @@ func _pulls(hz: int) -> void:
 	t.check(says + "the rope tears after a second", held >= TEARS_S.x and held <= TEARS_S.y and tied.torn == 1, "%.2f s, torn %d times" % [held, tied.torn])
 	var slows := await _roll(hz, true, SLOWS_S)
 	t.check(says + "it hangs once the ball is slower", slows.sag > 0.3, "%.2f m" % slows.sag)
+	if hz == RATES[0]:
+		await _check_degenerate_drawbar()
 
 
 # The same roll with the crane on the rope and with nobody there. The ball may slow down on the way.
@@ -139,3 +141,31 @@ func _reads(rogue: Node3D, out: Dictionary) -> void:
 	if rogue.global_position.distance_to(game.player.ball_position()) > float(rogue.FISH.rope) + PULLS_M:
 		out.straight += 1
 		out.sags_pulled += int(rogue.tow_slack() > 0.0)
+
+
+func _check_degenerate_drawbar() -> void:
+	var rogue := game.ctx.spawner.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, 4.8))
+	rogue.live = func(): return true
+	rogue.meet(1)
+	rogue.started = true
+	rogue.lay_hook(game.player.ball_position())
+	rogue.begin_act(rogue.Act.TOW)
+	await physics_frame
+	var bar := rogue.find_child("Drawbar", true, false)
+	var rope := rogue.find_child("RivalRope", true, false)
+	var foot: Vector3 = rogue.global_position
+	var ground := func(p: Vector3) -> Vector3: return game.ctx.terrain.drop_point(p.x, p.z, 0.0)
+	bar.drag(foot, foot, Vector3.ZERO, ground)
+	var arm0_zero := (bar.get_node("Arm0") as Node3D).global_transform.basis
+	var arm1_zero := (bar.get_node("Arm1") as Node3D).global_transform.basis
+	bar.drag(foot, foot + Vector3.UP * 2.0, Vector3.UP * 5.0, ground)
+	var arm0_vert := (bar.get_node("Arm0") as Node3D).global_transform.basis
+	var arm1_vert := (bar.get_node("Arm1") as Node3D).global_transform.basis
+	rope.span(foot, foot + Vector3.UP * 2.0, 0.0)
+	rope.tear()
+	rope.flies_back(0.016, foot, foot)
+	rope.flies_back(0.016, foot, foot + Vector3.UP * 2.0)
+	var valid_bases := [arm0_zero, arm1_zero, arm0_vert, arm1_vert].all(func(b: Basis) -> bool:
+		return b.is_finite() and absf(b.determinant()) > 1e-4)
+	t.check("drawbar and rope keep valid transforms on zero/vertical foot-to-ball vectors", valid_bases and bar.ring().is_finite())
+	rogue.free()
