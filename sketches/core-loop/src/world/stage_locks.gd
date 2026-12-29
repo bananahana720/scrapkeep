@@ -48,7 +48,7 @@ class CrewClock:
 		return elapsed + CLOCK_EPS >= seconds
 
 
-var ctx
+var ctx: Node
 var row := {}
 var lock_state := ""
 var lock_centre := Vector3.ZERO
@@ -79,7 +79,7 @@ var _cleared := false
 var _sign: Node3D
 
 
-func setup(ctx_ref) -> void:
+func setup(ctx_ref: Node) -> void:
 	ctx = ctx_ref
 	name = "StageLocks"
 	ctx.flow.gate = self
@@ -687,7 +687,7 @@ func offers_bell() -> bool:
 	return not "park" in map or StayPlace.rows_in(map.park).is_empty()
 
 
-static func _alive(enemy) -> bool:
+static func _alive(enemy: Node3D) -> bool:
 	return enemy != null and is_instance_valid(enemy) and enemy.is_inside_tree() and not enemy.is_dead()
 
 

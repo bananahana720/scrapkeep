@@ -960,7 +960,7 @@ func _first_rocks(hz: int) -> void:
 		if warden.chunks_left() < 4:
 			break
 	var hp: float = game.run.hp
-	var first := -1.0
+	var marks_at: Array[float] = []
 	var shown := {}
 	var on_ramp := 0
 	player.source.hold = {"move": Vector2(0.0, 1.0)}
@@ -980,13 +980,15 @@ func _first_rocks(hz: int) -> void:
 			game.camera.snap(onward.normalized())
 		await physics_frame
 		for fall: Dictionary in pit.ore.falls:
-			first = float(i) / hz if first < 0.0 else first
+			if marks_at.is_empty():
+				marks_at.append(float(i) / hz)
 			if not shown.has(fall["at"]):
 				shown[fall["at"]] = fall["warn"]
 				on_ramp += int(pit.rig.beside_ramps(fall["at"], pit.OreFall.RADIUS) != fall["at"])
 	player.source.hold = {}
+	var first: float = marks_at[0] if not marks_at.is_empty() else -1.0
 	print("ROCKS first mark %.1f s after the ram, %d marks in 24 s, at %d Hz" % [first, shown.size(), hz])
-	t.check("the first rock is marked 6 to 14 s after the ram on the cage, at %d Hz" % hz, first >= 6.0 and first <= 14.0, "%.1f s" % first)
+	t.check("the first rock is marked 6 to 14 s after the ram on the cage, at %d Hz" % hz, not marks_at.is_empty() and first >= 6.0 and first <= 14.0, "%.1f s" % first)
 	t.check("every one is marked a second or more before it lands, at %d Hz" % hz, not shown.is_empty() and shown.values().min() >= pit.OreFall.WARN, str(shown.values().min()))
 	t.eq("none is over a ramp and none hits a ball that rolls on, at %d Hz" % hz, [pit.hoist.shares_done(), on_ramp, game.run.hp >= hp], [0, 0, true])
 

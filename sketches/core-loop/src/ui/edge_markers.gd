@@ -315,7 +315,7 @@ func incoming_targets() -> Array[Dictionary]:
 
 func targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var flow = game.flow
+	var flow: Node = game.flow
 	match flow.state_name():
 		"stage", "beacon":
 			if yard_locked:
@@ -1567,7 +1567,7 @@ static func _on_edge(view: Rect2, centre: Vector2, dir: Vector2) -> Vector2:
 
 # The mast stands where the job waits, until the fight there has begun.
 func _step_mast(delta: float) -> void:
-	var mast = game.world.get("goal_mast") if game.world != null else null
+	var mast: Node3D = game.world.get("goal_mast") if game.world != null else null
 	if mast == null:
 		return
 	var gate := _lamp_gate()
@@ -1601,7 +1601,7 @@ func _step_hung(mast: Node3D, delta: float) -> void:
 
 
 func _job_place() -> Vector3:
-	var flow = game.flow
+	var flow: Node = game.flow
 	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
 		return Vector3.INF
 	var next := _goal_stop()

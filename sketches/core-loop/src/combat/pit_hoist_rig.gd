@@ -292,7 +292,7 @@ var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _gantries: Array[Node3D] = []
 var _posts: Array[Dictionary] = []
-var _ball_of
+var _ball_of: Object
 var _answer := Answer.new()
 var _last_ball := Vector3.INF
 var _passed := -1
@@ -309,7 +309,7 @@ var _harness: Harness
 var _hole_lid: MeshInstance3D
 var _strike_cage := false
 var _ajar := 0.0
-var _camera
+var _camera: Object
 var _outer := Callable()
 var _eye_share := 1.0
 var _eye_off := Vector3.INF  # From the ball, as the lens looks: a turn of the view does not change it.
@@ -338,16 +338,16 @@ var _shards := 0
 class Ground:
 	extends RefCounted
 
-	var terrain
-	var rig
+	var terrain: Object
+	var rig: WeakRef
 
-	func _init(terrain_ref, rig_ref) -> void:
+	func _init(terrain_ref: Object, rig_ref: Object) -> void:
 		terrain = terrain_ref
 		rig = weakref(rig_ref)
 
 	func height(x: float, z: float) -> float:
 		var land: float = terrain.height(x, z)
-		var iron = rig.get_ref()
+		var iron: Object = rig.get_ref()
 		return maxf(land, iron.surface(x, z)) if iron != null else land
 
 
@@ -392,7 +392,7 @@ func normal_at(r: float, bearing: Vector3) -> Vector3:
 
 # `at` is the middle of the deck, on its surface. `terrain` answers for heights. A caller whose `terrain` is the
 # stand-in combat hands its bodies gives `park` too: the stand-in has no layout to read.
-func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null) -> void:
+func build(at: Vector3, bearings_deg: Array, terrain: Object, hoist: Hoist, park: Object = null) -> void:
 	name = "PitHoist"
 	global_position = at
 	_hoist = hoist
@@ -414,8 +414,8 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
 # Iron built on a guessed dish misses the ground by metres, so a layout with no such row is said aloud.
-func _read_dish(park, at: Vector3) -> void:
-	var map = park.map() if park.has_method("map") else null
+func _read_dish(park: Object, at: Vector3) -> void:
+	var map: Object = park.map() if park.has_method("map") else null
 	var rows: Array = map.park["park_rows"] if map != null and map.has_method("warden_spec") and map.ok else []
 	var narrowest := INF
 	for row: Dictionary in rows:
@@ -430,7 +430,7 @@ func _read_dish(park, at: Vector3) -> void:
 
 # A ramp is a shell, and a lens inside it touches nothing that would push it out. The camera's own
 # last word on where the eye stands is kept out of the iron here. Aim and view direction are not touched.
-func watch(camera) -> void:
+func watch(camera: Object) -> void:
 	if camera == null:
 		return
 	_camera = camera
@@ -1036,7 +1036,7 @@ func bail_top(out: Vector3, hand: float) -> Vector3:
 
 
 # Whose way the posts keep out of, also after the fight.
-func follow(target) -> void:
+func follow(target: Object) -> void:
 	_ball_of = target
 
 
@@ -1874,10 +1874,10 @@ func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
 
 
 # Called when the Warden goes and the shaft is open: the iron covers it no longer and stays until the stage goes.
-func outlive(warden) -> void:
+func outlive(warden: Node3D) -> void:
 	_beaten = true
 	if warden.fleet != null:
-		var events = warden.fleet.events()
+		var events: Object = warden.fleet.events()
 		SignalLifetime.listen(self, events.stage_content_cleared, func(_reason = ""): queue_free())
 		SignalLifetime.listen(self, events.stage_entered, func(_stage = 0, _retry = false): queue_free())
 

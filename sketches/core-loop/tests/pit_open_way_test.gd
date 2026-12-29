@@ -168,14 +168,15 @@ func _hole(hz: int, runs: int) -> void:
 	t.eq("no red on its way or round the hole, at %d Hz" % hz, red, {})
 	_hang_again()
 	_put(Vector3.FORWARD.rotated(Vector3.UP, TAU * 0.6), HOLE_FROM, 0.0, 0.0)
-	var aimed := -1.0
+	var hits_at: Array[float] = []
 	for i in roundi(STANDS_SECONDS * hz):
 		player.source.hold = {}
 		await physics_frame
 		silence.step(1.0 / hz, pit.ore.landed)
-		if aimed < 0.0 and pit.ore.falls.any(func(fall: Dictionary) -> bool: return is_instance_valid(fall["ring"]) and fall["ring"].contains(player.shown_position())):
-			aimed = float(i) / hz
-	t.check("a ball that stands about is aimed at again, and not before its time, at %d Hz" % hz, aimed >= 2.9 and aimed <= 7.0, "%.1f s" % aimed)
+		if hits_at.is_empty() and pit.ore.falls.any(func(fall: Dictionary) -> bool: return is_instance_valid(fall["ring"]) and fall["ring"].contains(player.shown_position())):
+			hits_at.append(float(i) / hz)
+	var aimed: float = hits_at[0] if not hits_at.is_empty() else -1.0
+	t.check("a ball that stands about is aimed at again, and not before its time, at %d Hz" % hz, not hits_at.is_empty() and aimed >= 2.9 and aimed <= 7.0, "%.1f s" % aimed)
 	t.check("and the rocks never pause for long, at %d Hz" % hz, silence.longest <= QUIET_MOST, "%.1f s" % silence.longest)
 
 

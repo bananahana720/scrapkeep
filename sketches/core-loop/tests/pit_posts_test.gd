@@ -54,7 +54,7 @@ func _initialize() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.flow.enter_stage(3, Vector3.ZERO, false)
-	for i in 2000:
+	for i in 500:
 		await physics_frame
 		if i > 40 and game.ctx.terrain.is_ready(3):
 			break

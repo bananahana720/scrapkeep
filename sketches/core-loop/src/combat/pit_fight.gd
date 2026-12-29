@@ -244,7 +244,7 @@ static func mark(warden) -> void:
 		warden.set_meta("head", "hoist")
 
 
-func open(warden) -> void:
+func open(warden: Object) -> void:
 	var bearings: Array = warden.spec["skips"]
 	hoist = Hoist.new(bearings.size())
 	perches.resize(bearings.size())
@@ -275,7 +275,7 @@ static func cage_leads(stage_row: Dictionary) -> bool:
 
 
 # Which step comes first. Sign, job, card and hint all follow.
-func begin_with_cage(warden, on: bool) -> void:
+func begin_with_cage(warden: Object, on: bool) -> void:
 	cage_first = on
 	if on and not warden.posture_model() is Posture:
 		warden.replace_posture(Posture.new())
@@ -286,22 +286,22 @@ func begin_with_cage(warden, on: bool) -> void:
 
 
 # His name is on the screen: the tower answers to it, and from here on no other machine's bar stands there.
-func _on_named(_stage: int, warden) -> void:
+func _on_named(_stage: int, warden: Object) -> void:
 	rig.stir_tower()
 	warden.bar_claim = "warden"
 	_quiet_lifts(warden, true)
 
 
 # The rays round a lift beside him read as a place to slam. They are dull for as long as he is there. The lift works on.
-func _quiet_lifts(warden, on: bool) -> void:
-	var flow = warden.fleet.ctx.flow if warden.fleet != null else null
-	var world = warden.fleet.ctx.root.get("world") if flow != null and warden.fleet.ctx.root != null else null
-	var machines = world.contraptions.get(flow.stage()) if world != null else null
+func _quiet_lifts(warden: Object, on: bool) -> void:
+	var flow: Object = warden.fleet.ctx.flow if warden.fleet != null else null
+	var world: Object = warden.fleet.ctx.root.get("world") if flow != null and warden.fleet.ctx.root != null else null
+	var machines: Object = world.contraptions.get(flow.stage()) if world != null else null
 	if is_instance_valid(machines):
 		machines.quiet_lifts(rig.global_position, rig.dish_radius, on)
 
 
-func offset(warden, delta: float) -> Vector3:
+func offset(warden: Object, delta: float) -> Vector3:
 	_turn_solid(warden, delta)
 	hoist.blocked = _ball_under(warden)
 	hoist.step(delta)
@@ -318,7 +318,7 @@ func offset(warden, delta: float) -> Vector3:
 	return Vector3.UP * hoist.ride() + flung
 
 
-func _turn_solid(warden, delta: float) -> void:
+func _turn_solid(warden: Object, delta: float) -> void:
 	if _placed >= SOLID_FROM or delta <= 0.0:
 		return
 	_placed += 1
@@ -326,7 +326,7 @@ func _turn_solid(warden, delta: float) -> void:
 
 
 # It is the machine that gives way, never the ball. One beside him is not under him: that is a ram.
-func _ball_under(warden) -> bool:
+func _ball_under(warden: Object) -> bool:
 	var ball: Vector3 = warden.target.ball_position() - warden.global_position
 	return Vector2(ball.x, ball.z).length() < warden.RADIUS + Tuning.RADIUS and ball.y < -warden.HALF_HEIGHT \
 		and ball.y > -warden.HALF_HEIGHT - Tuning.RADIUS - OVER_BALL
@@ -334,7 +334,7 @@ func _ball_under(warden) -> bool:
 
 # Where the last blow throws him, and on what way: out between the tower's legs and down in the line the ball rolls in.
 # Nothing of the ball or the view is changed: it is he who comes to lie before them.
-func _aim_throw(warden, from: Vector3) -> void:
+func _aim_throw(warden: Object, from: Vector3) -> void:
 	var ball: Vector3 = warden.target.ball_position()
 	var run: Vector3 = warden.target.planar_velocity()
 	var lens: Camera3D = rig.get_viewport().get_camera_3d()
@@ -439,7 +439,7 @@ func _on_the_way(from: Vector3, bend: Vector3, to: Vector3, share: float) -> Vec
 
 
 # He leaves his shaft and nothing can run into him any more. How far he is from it now.
-func _throw(warden) -> Vector3:
+func _throw(warden: Object) -> Vector3:
 	var from: Vector3 = warden.home + Vector3.UP * (hoist.ride() - warden.HALF_HEIGHT)
 	if not _lands.is_finite():
 		_aim_throw(warden, from)
@@ -456,7 +456,7 @@ func _throw(warden) -> Vector3:
 
 
 # The ball's own touch breaks him where he was thrown. He is not solid: it rolls on as it came.
-func _read_touch(warden, delta: float) -> void:
+func _read_touch(warden: Object, delta: float) -> void:
 	# No blow counts in the step that opens his guard.
 	if not _lands.is_finite() or hoist.phase != Hoist.Phase.FALLING or not warden.staggered():
 		return
@@ -467,7 +467,7 @@ func _read_touch(warden, delta: float) -> void:
 
 
 # Says when the cage starts on its way up or down and when it is at rest again. Its swing after a ram is no such way.
-func _tell_moves(warden) -> void:
+func _tell_moves(warden: Object) -> void:
 	var rose := hoist.ride() - _rode
 	_rode = hoist.ride()
 	var now := 0
@@ -479,7 +479,7 @@ func _tell_moves(warden) -> void:
 	_set_moving(warden, now)
 
 
-func _set_moving(warden, now: int) -> void:
+func _set_moving(warden: Object, now: int) -> void:
 	if now == _moving:
 		return
 	if _moving != 0:
@@ -489,12 +489,12 @@ func _set_moving(warden, now: int) -> void:
 		_tell(warden, HAULED_FACT if now > 0 else DOWN_FACT, rig.cage.global_position)
 
 
-func _tell(warden, fact: String, at: Vector3) -> void:
+func _tell(warden: Object, fact: String, at: Vector3) -> void:
 	if warden.fleet != null:
 		warden.fleet.events().world_fact.emit(fact, at)
 
 
-func step(warden, delta: float) -> void:
+func step(warden: Object, delta: float) -> void:
 	_since_blow += delta
 	_since_slam += delta
 	_since_said += delta
@@ -513,7 +513,7 @@ func step(warden, delta: float) -> void:
 	if rig.in_last_seconds() and not _creaked:
 		_tell(warden, OreFall.CREAK, warden.strike_point_at())
 	_creaked = rig.in_last_seconds()
-	var target = warden.target
+	var target: Object = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
 	if out != null and out.stage != CageOut.Stage.HOME:
 		away = minf(away, rig.to_cage_out(target.ball_position()).slide(Vector3.UP).length())
@@ -544,12 +544,12 @@ func step(warden, delta: float) -> void:
 
 
 # Whether a blow on a ramp is what the fight wants now.
-func _wants_slam(warden) -> bool:
+func _wants_slam(warden: Object) -> bool:
 	return hoist.phase <= Hoist.Phase.SWARM and not _opens(warden)
 
 
 # Whether the first step is to ram the cage, and still to be done.
-func _wants_ram(warden) -> bool:
+func _wants_ram(warden: Object) -> bool:
 	return _cage_step() and not _opens(warden)
 
 
@@ -565,15 +565,15 @@ func _hauling() -> bool:
 
 # The first step: a ram on the cage outside, with any key and from any side, or a slam on it from above. One ram or two
 # soft ones spring its lid, and the first piece goes. The ball is never touched.
-func _ram_cage(warden) -> void:
+func _ram_cage(warden: Object) -> void:
 	if out == null or out.stage == CageOut.Stage.HOME:
 		return
-	var kit = warden.target.get("kit")
+	var kit: Object = warden.target.get("kit")
 	_meet_cage(warden, warden.target.ball_position(), kit != null and kit.slamming)
 
 
 # Once in a pass, whatever the ball does while it is there.
-func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
+func _meet_cage(warden: Object, ball: Vector3, slam: bool) -> void:
 	var velocity: Vector3 = warden.target.body().linear_velocity
 	var ram := out.meet(rig.in_cage_out(ball), rig.clear_of_cage_out(ball), velocity, slam, rig.hand_of_cage_out(ball, velocity))
 	if ram == CageOut.NONE:
@@ -594,7 +594,7 @@ func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 
 
 # The ramp to strike stands out, and his lamp follows the ball.
-func _call(warden, delta: float) -> void:
+func _call(warden: Object, delta: float) -> void:
 	rig.watch_ball((_called or _awake) and hoist.phase <= Hoist.Phase.PROP and not warden.staggered())
 	var on: bool = _wants_slam(warden) and mark_on.held >= 0
 	_unhelped = _unhelped + delta if on and (_called or _awake) else 0.0
@@ -609,7 +609,7 @@ func _louder() -> bool:
 
 # While the lid is shut: a hard ram on the ramp to strike counts half. One on the tower, on another ramp or through the
 # bars of the cage is answered where it was, and the eye goes from there to that ramp.
-func _read_wrong(warden, delta: float) -> void:
+func _read_wrong(warden: Object, delta: float) -> void:
 	_since_wrong += delta
 	var ball: Vector3 = warden.target.ball_position()
 	var velocity: Vector3 = warden.target.body().linear_velocity
@@ -630,7 +630,7 @@ func _read_wrong(warden, delta: float) -> void:
 
 
 # The right thing done the wrong way.
-func _half(warden, i: int, ball: Vector3) -> void:
+func _half(warden: Object, i: int, ball: Vector3) -> void:
 	_say(warden, {"skip": i, "answer": Hoist.WEAK, "reach": 0.25, "at": ball})
 	_rams += 1
 	if _rams >= RAMS_WAKE:
@@ -638,7 +638,7 @@ func _half(warden, i: int, ball: Vector3) -> void:
 
 
 # Once in a fight, from the first call on, asleep or not, unless the player has slammed before.
-func _teach(warden, delta: float) -> void:
+func _teach(warden: Object, delta: float) -> void:
 	if not _called or _wants_ram(warden) or _hauling():
 		return
 	if _has_slammed or not hoist.learning():
@@ -653,7 +653,7 @@ func _teach(warden, delta: float) -> void:
 				warden.fleet.events().world_fact.emit(fact, rig.skip_mark(lesson.skip))
 
 
-func on_chunk_lost(warden, left: int) -> void:
+func on_chunk_lost(warden: Object, left: int) -> void:
 	_since_taken = 0.0
 	rig.stir_tower()
 	rig.wince()
@@ -676,7 +676,7 @@ func awake() -> bool:
 
 
 # He stays awake from here on. While the park still holds him back nothing wakes him.
-func wake(warden) -> void:
+func wake(warden: Object) -> void:
 	if _awake or _held(warden):
 		return
 	_awake = true
@@ -687,13 +687,13 @@ func wake(warden) -> void:
 	_open_fight(warden)
 
 
-func _woken_before(warden) -> bool:
+func _woken_before(warden: Object) -> bool:
 	return warden.fleet != null and warden.fleet.ctx.get("given") != null and warden.fleet.ctx.given.taken(WOKEN)
 
 
 # Whether the ball goes to him on purpose: up a ramp, onto a skip or with a will in between the bars of his cage. A ball
 # that rolls by over the floor, past the tower or under it, wants nothing of him, however near it comes.
-func meant(warden) -> bool:
+func meant(warden: Object) -> bool:
 	var ball: Vector3 = warden.target.ball_position()
 	var velocity: Vector3 = warden.target.body().linear_velocity
 	if _wants_ram(warden) and CageOut.heads_for(rig.to_cage_out(ball), velocity):
@@ -703,7 +703,7 @@ func meant(warden) -> bool:
 
 
 # What a player should do next, as an objective id. Blank while he sleeps and the ball is far off.
-func job(warden) -> String:
+func job(warden: Object) -> String:
 	if not _awake and not _called:
 		return ""
 	if hoist.phase >= Hoist.Phase.PROP:
@@ -716,15 +716,15 @@ func job(warden) -> String:
 
 
 # Where to go while the lid is shut: the ramp to slam. Null while the machine itself is the thing to strike.
-func where_now(warden):
+func where_now(warden: Object) -> Variant:
 	if hoist.phase >= Hoist.Phase.FALLING:
 		return Vector3.INF
 	return mark_on.at if (_awake or _called) and (_wants_slam(warden) or _shows_count() or hoist.hanging()) and mark_on.at.is_finite() else null
 
 
 # What to do there, for the sign on it. It stands larger for a player who has not found it.
-func where_sign(warden) -> Dictionary:
-	var place = where_now(warden)
+func where_sign(warden: Object) -> Dictionary:
+	var place: Variant = where_now(warden)
 	if place == null or not place.is_finite():
 		return {}
 	var head := "ram" if _wants_ram(warden) or hoist.hanging() else "slam"
@@ -763,11 +763,11 @@ func _count_jump() -> float:
 
 
 # Whether the sign stands beside a ramp now, to be followed, and not at a thing to strike.
-func _leads_round(warden) -> bool:
+func _leads_round(warden: Object) -> bool:
 	return _round != 0.0 and _wants_slam(warden) and not _wants_ram(warden)
 
 
-func targets(warden) -> Array:
+func targets(warden: Object) -> Array:
 	if hoist.phase == Hoist.Phase.PROP:
 		return [{"what": "prop", "at": rig.prop_mark()}] if hoist.hanging() and _prop_round == 0.0 else []
 	if hoist.phase > Hoist.Phase.PROP:
@@ -786,13 +786,13 @@ func takes_slam(at: Vector3, from_above := false) -> bool:
 
 
 # From the blow that counts until the machine has sunk again, the thing to strike is the Warden itself.
-func _opens(warden) -> bool:
+func _opens(warden: Object) -> bool:
 	return warden.staggered() or hoist.is_open() or hoist.coming()
 
 
 # Where the ball should go now with nothing red on the way: to the open Warden, and to the place with the sign, be it a
 # ramp, the way round one or the props, as long as the ball does go there. INF for nowhere.
-func _goal(warden, delta: float) -> Vector3:
+func _goal(warden: Object, delta: float) -> Vector3:
 	if not hoist.hanging() and (_opens(warden) or hoist.phase >= Hoist.Phase.PROP):
 		_dawdled = 0.0
 		return warden.strike_point_at() if hoist.phase < Hoist.Phase.PROP else rig.hole()
@@ -818,7 +818,7 @@ func _worth(i: int) -> bool:
 
 
 # One mark at a time: on the ramp to strike, then, as the cage comes up, over to the Warden under it, and back.
-func _hold_mark(warden, delta: float) -> void:
+func _hold_mark(warden: Object, delta: float) -> void:
 	if hoist.phase > Hoist.Phase.SWARM:
 		mark_on.drop()
 		if hoist.hanging():
@@ -855,7 +855,7 @@ func _hold_mark(warden, delta: float) -> void:
 
 
 # On the timbers that stand, or beside the foot of the tower that is in the way of them.
-func _mark_props(warden, delta: float) -> void:
+func _mark_props(warden: Object, delta: float) -> void:
 	var ball: Vector3 = warden.target.ball_position()
 	var way: Dictionary = rig.way_to_props(ball, _prop_round) if out != null and rig.look_for_ways() else {}
 	_barred = 0.0 if way.is_empty() else _barred + delta
@@ -903,7 +903,7 @@ func help(names: Array) -> void:
 		rig.own_cage()
 
 
-func _seat(warden, i: int) -> void:
+func _seat(warden: Object, i: int) -> void:
 	if _crewless or warden.fleet == null or (perches[i] != null and not perches[i].alive().is_empty()):
 		return
 	perches[i] = warden.fleet.spawn_formation(Perch.new(warden.fleet, rig.skip_mark(i), rig.bearings[i], rig.ground), rig.skip_mark(i))
@@ -911,8 +911,8 @@ func _seat(warden, i: int) -> void:
 		drone.terrain = rig.ground
 
 
-func _read_ball(warden, delta: float) -> void:
-	var target = warden.target
+func _read_ball(warden: Object, delta: float) -> void:
+	var target: Object = warden.target
 	var ball: Vector3 = target.ball_position()
 	var velocity: Vector3 = target.body().linear_velocity
 	var blow: Dictionary = rig.read_blow(ball, velocity, delta)
@@ -960,7 +960,7 @@ func _hit_prop(speed: float, heft: float) -> void:
 
 
 # Every slam at the hole takes one timber, however often the ball has bounced there without leaving it.
-func _slam_prop(at: Vector3, warden) -> void:
+func _slam_prop(at: Vector3, warden: Object) -> void:
 	if not hoist.hanging() or not rig.slammed_prop(at):
 		_miss(at, warden)
 		return
@@ -970,7 +970,7 @@ func _slam_prop(at: Vector3, warden) -> void:
 
 
 # A ball that went through the gantry, beside a post or over the bar and never met the skip.
-func _read_pass(warden, delta: float) -> void:
+func _read_pass(warden: Object, delta: float) -> void:
 	if not _owed.is_empty():
 		_owed["left"] -= delta
 		if _owed["left"] <= 0.0:
@@ -984,7 +984,7 @@ func _read_pass(warden, delta: float) -> void:
 
 
 # One answer to a pass, seen at the skip and at the platform and heard at the skip.
-func _say(warden, event: Dictionary) -> void:
+func _say(warden: Object, event: Dictionary) -> void:
 	_owed = {}
 	var i: int = event["skip"]
 	if _since_said <= ONE_PASS and _said["skip"] == i and (event["answer"] != Hoist.COUNTED or _said["answer"] == Hoist.COUNTED):
@@ -1010,7 +1010,7 @@ func _raised() -> bool:
 
 
 # Told before the blow is judged, so what it took shows a moment later.
-func _on_struck(enemy: Node3D, kind: String, _force: float, warden) -> void:
+func _on_struck(enemy: Node3D, kind: String, _force: float, warden: Object) -> void:
 	if enemy != warden or not is_instance_valid(warden):
 		return
 	if not _awake:
@@ -1029,7 +1029,7 @@ func _on_struck(enemy: Node3D, kind: String, _force: float, warden) -> void:
 
 
 # A ram or a shot at the raised machine that took nothing says so, also a ball that only went through its bars.
-func _judge_try(warden, delta: float) -> void:
+func _judge_try(warden: Object, delta: float) -> void:
 	_since_refused += delta
 	if not _raised():
 		_tried = {}
@@ -1053,7 +1053,7 @@ func _judge_try(warden, delta: float) -> void:
 
 
 # A shot or a push does nothing to him while he sleeps. His cage shakes it off, and the arrow over the nearer skip says where to go.
-func _sleep_on(warden) -> void:
+func _sleep_on(warden: Object) -> void:
 	if _held(warden) or _since_refused < ASLEEP_EVERY:
 		return
 	_since_refused = 0.0
@@ -1067,7 +1067,7 @@ func _sleep_on(warden) -> void:
 		warden.fleet.events().world_fact.emit(ANSWERS[Hoist.NOTHING], warden.global_position)
 
 
-func _refuse(warden, how: String) -> void:
+func _refuse(warden: Object, how: String) -> void:
 	# The pass that brought the ball here has just been told off already.
 	if _since_said <= ONE_PASS and _said["answer"] == Hoist.NOTHING:
 		return
@@ -1090,7 +1090,7 @@ func _send_crew_home() -> void:
 
 
 # With the last blow his small machines go dark and drop, so that none of them bursts in front of the eye at the end.
-func _crews_drop(warden) -> void:
+func _crews_drop(warden: Object) -> void:
 	for crew in perches + [warden.guard]:
 		if crew != null:
 			for small in crew.alive():
@@ -1099,7 +1099,7 @@ func _crews_drop(warden) -> void:
 
 # A slam counts anywhere on a skip or the upper half of its ramp, at whatever speed it came in.
 # One that does not count says so where it landed.
-func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> void:
+func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden: Object) -> void:
 	if not is_instance_valid(warden) or hoist.phase > Hoist.Phase.PROP or hoist.is_open():
 		return
 	if hoist.phase == Hoist.Phase.PROP:
@@ -1144,7 +1144,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	ore.shake()
 
 
-func _miss(at: Vector3, warden) -> void:
+func _miss(at: Vector3, warden: Object) -> void:
 	if Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH \
 			or (_wants_ram(warden) and rig.to_cage_out(at).slide(Vector3.UP).length() <= CAGE_MISS):
 		rig.puff(at)
@@ -1154,7 +1154,7 @@ func _miss(at: Vector3, warden) -> void:
 
 # A blow that went wide: the mark starts where it landed and goes to the ramp it belongs on, and that ramp's gantry
 # shakes and clanks.
-func _lead_to_mark(at: Vector3, warden) -> void:
+func _lead_to_mark(at: Vector3, warden: Object) -> void:
 	if mark_on.held < 0 or _opens(warden):
 		return
 	mark_on.lead_from(at)
@@ -1167,26 +1167,26 @@ func _lead_to_mark(at: Vector3, warden) -> void:
 		warden.fleet.events().world_fact.emit(ANSWERS[Hoist.NOTHING], rig.skip_mark(mark_on.held))
 
 
-func _arrived(warden) -> bool:
+func _arrived(warden: Object) -> bool:
 	return warden.fleet == null or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.ball_is_low()
 
 
-func _held(warden) -> bool:
+func _held(warden: Object) -> bool:
 	return warden.fleet != null and warden.fleet.ctx.flow != null and warden.fleet.ctx.flow.warden_held()
 
 
-func _engaged(warden) -> bool:
+func _engaged(warden: Object) -> bool:
 	return warden.fleet != null and warden.fleet.ctx.flow != null and warden.fleet.ctx.flow.engaged()
 
 
 # A crew that was waiting for the Warden to wake stands down.
-func _open_fight(warden) -> void:
+func _open_fight(warden: Object) -> void:
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
 		warden.fleet.ctx.flow.open_warden_fight()
 
 
 # The fight's own drones on the skips are crowd enough: nobody else joins in.
-func _hold_crews(warden, held: bool) -> void:
+func _hold_crews(warden: Object, held: bool) -> void:
 	if held == _crews_held or warden.fleet == null or not is_instance_valid(warden.fleet.ctx.get("root")):
 		return
 	_crews_held = held
@@ -1196,12 +1196,12 @@ func _hold_crews(warden, held: bool) -> void:
 		_still_lifts(warden, false)
 
 
-func _still_lifts(warden, still: bool) -> void:
+func _still_lifts(warden: Object, still: bool) -> void:
 	warden.fleet.ctx.root.world.still_lifts(rig.global_position, LIFTS_STILL, still)
 
 
 # Machines that were here before, or were already on their way, go off in plain view.
-func _clear_crews(warden, delta: float) -> void:
+func _clear_crews(warden: Object, delta: float) -> void:
 	_clear_wait -= delta
 	if not _crews_held or _clear_wait > 0.0 or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.gate == null:
 		return
@@ -1212,7 +1212,7 @@ func _clear_crews(warden, delta: float) -> void:
 
 
 # The Warden stays open while the ball climbs out of its own slam.
-func _hold_window(warden, delta: float) -> void:
+func _hold_window(warden: Object, delta: float) -> void:
 	if not hoist.is_open():
 		_waited = 0.0
 		return
@@ -1229,7 +1229,7 @@ func _hold_window(warden, delta: float) -> void:
 		warden.open_guard(hoist.open_left)
 
 
-func _comes_at_him(warden) -> bool:
+func _comes_at_him(warden: Object) -> bool:
 	var run: Vector3 = warden.target.planar_velocity()
 	var way: Vector3 = (warden.strike_point_at() - warden.target.ball_position()).slide(Vector3.UP)
 	if run.length() < RAM_SPEED:
@@ -1239,19 +1239,19 @@ func _comes_at_him(warden) -> bool:
 
 
 # The skip's drop is mostly under the ball. The dust is what a player sees of it.
-func _raise_dust(warden, thrown: float) -> void:
+func _raise_dust(warden: Object, thrown: float) -> void:
 	if thrown >= DUST_THROW:
 		var ball: Vector3 = warden.target.ball_position()
 		_dust(warden, Vector3(ball.x, rig.ground.height(ball.x, ball.z), ball.z))
 
 
-func _dust(warden, at: Vector3) -> void:
+func _dust(warden: Object, at: Vector3) -> void:
 	if warden.fleet != null and warden.fleet.combat.effects != null:
 		warden.fleet.combat.effects.blast(at, DUST_REACH)
 
 
 # The guard bar is the cage's height, so a player sees every blow count.
-func _show_height(warden) -> void:
+func _show_height(warden: Object) -> void:
 	one_sign = (_wants_slam(warden) or _shows_count() or hoist.phase >= Hoist.Phase.PROP) and not _line_on(warden)
 	if one_sign:
 		warden.set_meta(ONE_SIGN, true)
@@ -1276,12 +1276,12 @@ func _show_height(warden) -> void:
 		warden.set_harpoon_anchor(in_reach)
 
 
-func _line_on(warden) -> bool:
-	var kit = warden.target.get("kit")
+func _line_on(warden: Object) -> bool:
+	var kit: Object = warden.target.get("kit")
 	return kit != null and kit.hooked and kit.on_body and kit.anchor_body == warden
 
 
-func _on_event(warden, event: Dictionary) -> void:
+func _on_event(warden: Object, event: Dictionary) -> void:
 	match event["kind"]:
 		Hoist.ARRIVED:
 			arrivals += 1
@@ -1326,7 +1326,7 @@ func _on_event(warden, event: Dictionary) -> void:
 		warden.fleet.events().world_fact.emit(facts[event["kind"]], _event_at(warden, event))
 
 
-func _event_at(warden, event: Dictionary) -> Vector3:
+func _event_at(warden: Object, event: Dictionary) -> Vector3:
 	if event["kind"] in [Hoist.CHIPPED, Hoist.PROP_OUT]:
 		return rig.hole()
 	if event["kind"] == Hoist.NUDGED:
@@ -1338,18 +1338,18 @@ func _event_at(warden, event: Dictionary) -> Vector3:
 
 
 # With him goes his cage, whatever it was that beat him: its parts fly off to both sides of the ball's way.
-func _break_cage(warden) -> void:
+func _break_cage(warden: Object) -> void:
 	if hoist.from_above and _lands.is_finite():
 		rig.break_cage(warden.target.body().linear_velocity if is_instance_valid(warden.target) else Vector3.ZERO)
 
 
-func _finish(warden) -> void:
+func _finish(warden: Object) -> void:
 	if is_instance_valid(warden) and not warden.is_dead() and warden.fleet != null:
 		warden.fleet.combat.strike(warden, "ram", KILL_FORCE)
 
 
 # The iron outlives the Warden when the fight was won, and goes with the stage.
-func _on_warden_gone(warden) -> void:
+func _on_warden_gone(warden: Object) -> void:
 	ore.clear()
 	_set_moving(warden, 0)
 	_quiet_lifts(warden, false)
@@ -1360,5 +1360,5 @@ func _on_warden_gone(warden) -> void:
 	rig.outlive(warden)
 
 
-func _world(warden) -> Node:
+func _world(warden: Object) -> Node:
 	return warden.world_root if warden.world_root is Node else warden.get_parent()
