@@ -1,19 +1,24 @@
-# smoke: solo fixed-fps=60 timeout=900s (three clocks; the ball's path is given first, then four parks are really rolled)
+# smoke: solo fixed-fps=60 timeout=900s (three clocks; the ball's path is given first, then four parks are really rolled in parallel children)
 extends SceneTree
 
 # An arch in one of a park's slots takes nothing before it has been seen (RewardGates.READY_S). A ball that comes in from
 # outside and goes through, or through the gap beside it, while it is still shut is remembered: once the bar is up it gets that arch's card, from behind
 # and without losing speed, if the stick presses on or it rolls on. No card comes of steering back, grazing the
 # mouth or an arch that rose around the ball, and one set of arches gives one card, in the river parks too.
-# Alone it rolls each arch of four parks at one speed and clock each. All of them: --all. The given paths alone: --paths
+# Alone it rolls each arch of four parks at one speed and clock each (one child per park). One park: --park=<name>.
+# All speeds: --all. The given paths alone: --paths.
 # Planted: --plant-stick-turned, the gates read the stick the wrong way round.
 
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
+const SELF_SCRIPT := "res://tests/arch_remembers_test.gd"
+## Generous per-child limit: ChildRuns.cpu_seconds() sums Jolt worker and face_search threads.
+const CHILD_TIMEOUT_S := 480.0
 const RATES: Array[int] = [60, 90, 120]
 const SPEEDS: Array[float] = [8.0, 12.0, 18.0, 28.0]
 const IDS := ["impact_driver", "rivet_plating", "pylon_capacitor"]
@@ -27,7 +32,7 @@ const PARKS := {"dam": 1, "flume": 2, "pit": 3, "sinkhole": 4}
 const CARD_S := 3.5
 const OUT_S := 45.0
 
-var t := T.new("arch_remembers_test")
+var t: T
 var holder: Node3D
 var game
 var hz := 60
@@ -53,12 +58,33 @@ class Ground:
 
 
 func _initialize() -> void:
+	t = T.new("arch_remembers_test")
+	if t.refused:
+		return
 	SimClock.ticks = true
-	if not t.refused:
-		_run.call_deferred()
+	_run.call_deferred()
 
 
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var only_park := _park_arg(args)
+	if only_park != "":
+		await _parks([only_park])
+	else:
+		await _run_paths()
+		if not "--paths" in args:
+			_run_park_children(args)
+	quit(t.verdict())
+
+
+func _park_arg(args: PackedStringArray) -> String:
+	for arg in args:
+		if arg.begins_with("--park="):
+			return arg.trim_prefix("--park=")
+	return ""
+
+
+func _run_paths() -> void:
 	holder = Node3D.new()
 	root.add_child(holder)
 	var camera := Camera3D.new()
@@ -69,9 +95,56 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _paths()
 	holder.free()
-	if not "--paths" in OS.get_cmdline_user_args():
-		await _parks()
-	quit(t.verdict())
+
+
+func _run_park_children(args: PackedStringArray) -> void:
+	var park_names := PARKS.keys()
+	var jobs := []
+	for park: String in park_names:
+		var child_args := ["--park=" + park]
+		for flag: String in ["--all", "--plant-stick-turned"]:
+			if flag in args:
+				child_args.append(flag)
+		jobs.append({"script": SELF_SCRIPT, "fps": 60, "args": child_args})
+	var parallel := mini(park_names.size(), maxi(1, OS.get_processor_count()))
+	var timeout_s := CHILD_TIMEOUT_S * 4.0 if "--all" in args else CHILD_TIMEOUT_S
+	var results := ChildRuns.run(jobs, timeout_s, parallel)
+	var rolled := 0
+	for i in park_names.size():
+		var park: String = park_names[i]
+		var result: Dictionary = results[i]
+		var summary := ChildRuns.summary(result)
+		var park_rolled := -1
+		for line in String(result["log"]).split("\n"):
+			if line.begins_with("ARCH_ROLLED "):
+				park_rolled = int(line.trim_prefix("ARCH_ROLLED "))
+			elif line.begins_with("ARCH ") or line.begins_with("["):
+				print(line)
+		var leaked := _has_leak(String(result["log"]))
+		var has_fail: bool = summary["checks"].any(func(line: String) -> bool: return line.ends_with("-> FAIL"))
+		var ok: bool = result["code"] == 0 and not result["timed_out"] \
+			and summary["errors"].is_empty() \
+			and String(summary["verdict"]).ends_with(": PASS") \
+			and not has_fail and not leaked
+		var detail := "exit=%d timeout=%s errors=%d leak=%s rolled=%d %.1fs verdict=%s" % [
+			result["code"], result["timed_out"], summary["errors"].size(), leaked,
+			park_rolled, result["seconds"], summary["verdict"]]
+		if not ok:
+			for err: String in summary["errors"].slice(0, 5):
+				print("  child %s: %s" % [park, err])
+		t.check("%s park child ran clean" % park, ok, detail)
+		if park_rolled >= 0:
+			rolled += park_rolled
+		print("ARCH CHILD %s: rc=%d %.1fs rolled=%d" % [park, result["code"], result["seconds"], park_rolled])
+	t.check("every park was rolled", rolled >= park_names.size() * RATES.size() * 3, str(rolled))
+
+
+func _has_leak(text: String) -> bool:
+	for line in text.split("\n"):
+		if (line.begins_with("WARNING:") and line.contains("ObjectDB instance") and line.contains("leaked at exit")) \
+			or (line.begins_with("ERROR:") and line.contains("still in use at exit") and line.contains("resource")):
+			return true
+	return false
 
 
 # A leg is [seconds, velocity, the way the stick presses], and how fast both turn, in radians a second, if they do.
@@ -153,7 +226,10 @@ func _path(how: String, from: Vector3, legs: Array, wanted: int, every := 1, in_
 	gates.free()
 
 
-func _parks() -> void:
+func _parks(park_names: Array) -> void:
+	for park: String in park_names:
+		if not t.check("known park", PARKS.has(park), park):
+			return
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -170,7 +246,7 @@ func _parks() -> void:
 		game.build.gates.steers = func() -> Vector3: return -game.player.held_heading()
 	var all := "--all" in OS.get_cmdline_user_args()
 	var n := 0
-	for park: String in PARKS:
+	for park: String in park_names:
 		for r in RATES.size():
 			hz = RATES[r]
 			Engine.physics_ticks_per_second = hz
@@ -179,7 +255,8 @@ func _parks() -> void:
 					if all or s == (arch + r) % SPEEDS.size():
 						await _roll(park, arch, SPEEDS[s])
 						n += 1
-	t.check("every park was rolled", n >= PARKS.size() * RATES.size() * 3, str(n))
+	print("ARCH_ROLLED %d" % n)
+	t.check("every park was rolled", n >= park_names.size() * RATES.size() * 3, str(n))
 	game.free()
 
 
