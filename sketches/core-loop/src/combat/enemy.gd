@@ -1634,9 +1634,10 @@ func shed_shell() -> void:
 
 
 func _exit_tree() -> void:
-	set_proxy_rendered(false)
 	# The paint of a hit must not outlive the plates it lies on.
 	_struck_cream.lift()
+	_flash = 0.0
+	set_proxy_rendered(false)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
 		_reaction_bus.line_state_changed.disconnect(_on_reaction_line)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.enemy_struck.is_connected(_on_reaction_hit):
@@ -4044,7 +4045,7 @@ func set_proxy_rendered(proxied: bool) -> void:
 		_proxy.detach(self)
 		_proxy = null
 		proxy_slot = -1
-		if _flash > 0.0:
+		if _flash > 0.0 and is_inside_tree():
 			_paint_flash()
 	if machine != null and not _dead:
 		_animate_clips(is_telegraphing())

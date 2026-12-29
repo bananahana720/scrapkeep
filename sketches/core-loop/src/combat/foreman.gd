@@ -313,6 +313,7 @@ static func _diamonds_view() -> MultiMeshInstance3D:
 	view.material_override.vertex_color_use_as_albedo = true
 	view.top_level = true
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visible = false
 	return view
 
 
@@ -329,6 +330,7 @@ static func warm_views() -> Array[Node3D]:
 	tethers.material_override = _tether_paint()
 	tethers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var diamonds := _diamonds_view()
+	diamonds.visible = true
 	diamonds.multimesh.instance_count = 1
 	return [tethers, diamonds]
 
@@ -367,7 +369,7 @@ func _build_tethers() -> void:
 	add_child(_horn_pulse)
 	_beads = _diamonds_view()
 	add_child(_beads)
-	_beads.global_transform = Transform3D.IDENTITY
+	_beads.global_position = global_position
 
 
 # Its horn calls the crew to its places without a mark on the ground.
@@ -810,6 +812,7 @@ func _draw_tethers() -> void:
 	if beads.instance_count < runners + LEAD_PARTS.size():
 		beads.instance_count = runners + LEAD_PARTS.size()
 	beads.visible_instance_count = runners + LEAD_PARTS.size()
+	_beads.global_transform = Transform3D.IDENTITY
 	_beads.visible = true
 	# The big one over its horn: here is who leads. The small ones run down from there to its crew.
 	for i in LEAD_PARTS.size():
@@ -824,12 +827,11 @@ func _draw_tethers() -> void:
 		_tether_mesh.surface_add_vertex(from_pt)
 		_tether_mesh.surface_set_uv(Vector2(1.0, 0.5))
 		_tether_mesh.surface_add_vertex(to_pt)
-		if i >= runners:
-			continue
-		var u := 0.5 if calm else fposmod(_mend_clock * speed + float(i) * 0.27, 1.0)
-		var big := CREW_DIAMOND.y if (_overtime_active or _horn_pulse_age >= 0.0) else CREW_DIAMOND.x
-		beads.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * big), from_pt.lerp(to_pt, u)))
-		beads.set_instance_color(i, color)
+		if i < runners:
+			var u := 0.5 if calm else fposmod(_mend_clock * speed + float(i) * 0.27, 1.0)
+			var big := CREW_DIAMOND.y if (_overtime_active or _horn_pulse_age >= 0.0) else CREW_DIAMOND.x
+			beads.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * big), from_pt.lerp(to_pt, u)))
+			beads.set_instance_color(i, color)
 	_tether_mesh.surface_end()
 
 

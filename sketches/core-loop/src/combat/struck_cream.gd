@@ -124,6 +124,8 @@ func _uncover(part) -> void:
 
 # A second blow while the first still glows moves the place, and what the first alone reached is bare again.
 func _lay(body: Node3D, spot: Vector3, reach: float) -> void:
+	if not is_instance_valid(body) or not body.is_inside_tree():
+		return
 	var at := body.global_transform.affine_inverse() * spot
 	if _place_reach == reach and at.distance_to(_place) < SAME_PLACE_M:
 		return
@@ -147,7 +149,7 @@ func _find_parts(body: Node3D) -> void:
 
 # By the box round it, which is never smaller than the part. Bones can carry a skinned part out of its box.
 static func _reaches(part: MeshInstance3D, spot: Vector3, reach: float) -> bool:
-	if part.mesh == null:
+	if not part.is_inside_tree() or part.mesh == null:
 		return false
 	if part.skin != null:
 		return true
