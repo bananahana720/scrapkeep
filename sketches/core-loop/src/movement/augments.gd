@@ -1094,12 +1094,12 @@ static func _line_cut(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vecto
 
 # An anchor line that says it only swings: no winch pulls along it, going taut turns the ball without slowing it,
 # and what it tows is never faster than SWING_TOW_MPS unless it already was.
-static func swing_line(body) -> bool:
+static func swing_line(body: Variant) -> bool:
 	return anchor_line(body) and body.has_method("swings_only") and body.swings_only()
 
 
 # The line measured again from where the ball is now, for an anchor that has just moved its hold.
-static func take_up(kit, from: Vector3) -> void:
+static func take_up(kit: Variant, from: Vector3) -> void:
 	if not kit.hooked or not anchor_line(kit.anchor_body):
 		return
 	kit.anchor = kit.anchor_body.anchor_point(kit.anchor, from)

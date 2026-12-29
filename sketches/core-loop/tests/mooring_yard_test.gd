@@ -434,7 +434,7 @@ func _swung() -> void:
 		gap = maxf(gap, ball.kit.anchor.distance_to(yard.swing.rope(i, yard.turn_of(i), false)[1]))
 	t.check("(m) on the barge's loose end, which carries it off", strayed > 10.0 and gap < 1.0, "%.1f m, %.2f m from the eye" % [strayed, gap])
 	t.check("(m) a held button winds nothing in", shortest > taken - 0.1, "%.1f of %.1f m" % [shortest, taken])
-	t.check("(m) and it comes off before the swing is over", off > seconds * 0.5 and off < seconds, "%.2f of %.2f s" % [off, seconds])
+	t.check("(m) and it comes off before the swing is over", off >= 0.0 and off > seconds * 0.5 and off < seconds, "%.2f of %.2f s" % [off, seconds])
 	ball.free()
 	yard.free()
 	_ran.append("_swung")

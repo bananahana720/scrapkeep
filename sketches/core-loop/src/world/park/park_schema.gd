@@ -1074,12 +1074,12 @@ static func _mooring_row(out: Array, id: String, row: Dictionary, homes: Diction
 			if not piece is Dictionary or String(piece.get("id", "")) == "" or not _is_vec(piece.get("at"), 3):
 				_add(out, id, "reference", "%s's rewards are breakables with an id and a place inside it" % name)
 		if barge.has("gangway"):
-			var planks = barge["gangway"]
+			var planks: Variant = barge["gangway"]
 			if not planks is Dictionary or not _is_num(planks.get("side_deg")) or not _is_num(planks.get("length_m")) \
 					or float(planks["length_m"]) * sin(deg_to_rad(RAMP_MAX_DEG)) < GANGWAY_RISE_M - float(barge.get("sinks_m", 0.0)):
 				_add(out, id, "range", "%s's gangway is long enough for a ball to climb: %d degrees at most" % [name, RAMP_MAX_DEG])
 	if row.has("bank"):
-		var bank = row["bank"]
+		var bank: Variant = row["bank"]
 		if not bank is Dictionary or not bank.get("points") is Array or bank["points"].size() < 2 \
 				or not (bank["points"] as Array).all(func(p): return _is_vec(p, 2)) or not _is_vec(bank.get("face"), 2):
 			_add(out, id, "points", "a bank is two or more [x, z] points and the side its face is on")

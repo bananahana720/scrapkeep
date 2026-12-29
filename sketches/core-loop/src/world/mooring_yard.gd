@@ -54,7 +54,7 @@ class Handle extends StaticBody3D:
 	var to := Vector3.ZERO
 	var ball := Vector3.INF
 	var ball_velocity := Vector3.ZERO
-	var rope_length := 0.0
+	var held_rope_m := 0.0
 	# Once the pin has given: where the barge's end of the rope is now, and how it is moving.
 	var eye := Vector3.INF
 	var eye_velocity := Vector3.ZERO
@@ -69,18 +69,18 @@ class Handle extends StaticBody3D:
 	func anchor_velocity() -> Vector3:
 		return eye_velocity if eye != Vector3.INF else ball_velocity
 
-	func anchor_point(point: Vector3, _from = null) -> Vector3:
+	func anchor_point(point: Vector3, _from: Variant = null) -> Vector3:
 		if eye != Vector3.INF:
 			return eye
 		var on := Geometry3D.get_closest_point_to_segment(point, from, to)
-		if ball == Vector3.INF or rope_length <= PAY_SLACK_M:
+		if ball == Vector3.INF or held_rope_m <= PAY_SLACK_M:
 			return on
-		return ball + (on - ball).limit_length(rope_length - PAY_SLACK_M)
+		return ball + (on - ball).limit_length(held_rope_m - PAY_SLACK_M)
 
 
 var swing: Swing
 
-var _ctx
+var _ctx: Variant = null
 var _row := {}
 var _view: Node3D
 var _clock := PackedFloat32Array()
@@ -103,7 +103,7 @@ var _bank_inward := PackedVector3Array()
 
 
 # `ctx_ref` may be null: the rules and the bodies need only the ground. `view` draws, if anything is to be seen.
-func setup(ctx_ref, row: Dictionary, ground: Callable, view: Node3D = null) -> void:
+func setup(ctx_ref: Variant, row: Dictionary, ground: Callable, view: Node3D = null) -> void:
 	name = "MooringYard"
 	top_level = true
 	transform = Transform3D.IDENTITY
@@ -200,14 +200,14 @@ func release(i: int) -> bool:
 func _physics_process(delta: float) -> void:
 	if _ctx == null or _ctx.player == null:
 		return
-	var player = _ctx.player
+	var player: Variant = _ctx.player
 	var accel := step(delta, player.shown_position(), player.state.velocity, player.kit)
 	if accel != Vector3.ZERO:
 		player.add_external_accel(accel)
 
 
 # One tick. Returns the push that gets a still ball out of a barge's way, or zero.
-func step(delta: float, ball: Vector3, velocity: Vector3, kit = null) -> Vector3:
+func step(delta: float, ball: Vector3, velocity: Vector3, kit: Variant = null) -> Vector3:
 	var from := _last_ball if _last_ball != Vector3.INF and _last_ball.distance_to(ball) < 10.0 else ball
 	_last_ball = ball
 	var push := Vector3.ZERO
@@ -238,7 +238,7 @@ func _tell(i: int, delta: float, ball: Vector3) -> void:
 	_pawl[i] -= delta
 	if _pawl[i] > 0.0:
 		return
-	var pieces = _ctx.get("destructibles")
+	var pieces: Variant = _ctx.get("destructibles")
 	for mark: Dictionary in barge.row.get("breaks", []):
 		var id := String(mark["piece"])
 		if not is_instance_valid(pieces) or pieces.state_of(id) != "intact":
@@ -265,12 +265,12 @@ func _lean(i: int, delta: float, ball: Vector3, hooked: bool) -> void:
 		_sound("guard_creak", swing.barges[i].goes + Vector3.UP * Swing.ROPE_UP_M)
 
 
-func _on_line(i: int, kit) -> bool:
+func _on_line(i: int, kit: Variant) -> bool:
 	return kit != null and bool(kit.hooked) and kit.anchor_body == _handles[i]
 
 
 # The loose end of a hooked rope goes where the barge takes it. Before the swing ends, the line comes off by itself.
-func _tow(i: int, delta: float, kit) -> void:
+func _tow(i: int, delta: float, kit: Variant) -> void:
 	var handle := _handles[i]
 	var eye: Vector3 = swing.rope(i, turn_of(i), false)[1]
 	handle.eye_velocity = (eye - handle.eye) / delta if handle.eye != Vector3.INF and delta > 0.0 else Vector3.ZERO
@@ -282,20 +282,20 @@ func _tow(i: int, delta: float, kit) -> void:
 		kit.drop_line("let_go")
 
 
-func _watch(i: int, delta: float, from: Vector3, ball: Vector3, velocity: Vector3, kit) -> void:
+func _watch(i: int, delta: float, from: Vector3, ball: Vector3, velocity: Vector3, kit: Variant) -> void:
 	var handle := _handles[i]
 	var hooked := _on_line(i, kit)
 	if hooked:
 		handle.ball = ball
 		handle.ball_velocity = velocity
-		handle.rope_length = float(kit.rope)
+		handle.held_rope_m = float(kit.rope)
 		# A ball that is rolling or winding in draws the pin; one that only hangs there does not. Once drawn it
 		# comes out whether the line is kept on or not, so a tap on the button is enough.
 		if velocity.length() >= ROLL_MPS or bool(kit.winching):
 			_drawn_pin[i] = 1
 	else:
 		handle.ball = Vector3.INF
-		handle.rope_length = 0.0
+		handle.held_rope_m = 0.0
 	_lean(i, delta, ball, hooked)
 	if _drawn_pin[i] == 1:
 		_held[i] += delta
@@ -392,7 +392,7 @@ func _come_to_rest(i: int, ball: Vector3) -> void:
 
 
 func _smash(id: String, i: int) -> void:
-	var pieces = _ctx.get("destructibles") if _ctx != null else null
+	var pieces: Variant = _ctx.get("destructibles") if _ctx != null else null
 	if is_instance_valid(pieces) and pieces.has_piece(id):
 		var pose := transform_of(i)
 		pieces.hit_piece(id, "slam", 100000.0, pose.origin, pose.basis.x, 30.0, false, "mooring")
@@ -405,7 +405,7 @@ func _open(i: int) -> void:
 	for k in range(1, shapes.size()):
 		(shapes[k] as CollisionShape3D).disabled = false
 	_sound("rockfall_boom", transform_of(i).origin)
-	var pieces = _ctx.get("destructibles") if _ctx != null else null
+	var pieces: Variant = _ctx.get("destructibles") if _ctx != null else null
 	if not is_instance_valid(pieces):
 		return
 	var pose := transform_of(i)
@@ -578,7 +578,7 @@ func _build_handle(i: int) -> Handle:
 
 
 func _sound(kind: String, at: Vector3) -> void:
-	var presentation = _ctx.root.get("presentation") if _ctx != null else null
+	var presentation: Variant = _ctx.root.get("presentation") if _ctx != null else null
 	if presentation != null and presentation.audio != null:
 		presentation.audio.play_at(kind, at)
 
