@@ -575,7 +575,7 @@
     "sketches/core-loop/tests/enemy_mag_trapper_asset_test.gd": 8,
     "sketches/core-loop/tests/enemy_mag_trapper_windup_test.gd": 22,
     "sketches/core-loop/tests/enemy_mind_test.gd": 2,
-    "sketches/core-loop/tests/enemy_miniboss_asset_test.gd": 45,
+    "sketches/core-loop/tests/enemy_miniboss_asset_test.gd": 43,
     "sketches/core-loop/tests/enemy_motion_test.gd": 3,
     "sketches/core-loop/tests/enemy_netcaster_asset_test.gd": 14,
     "sketches/core-loop/tests/enemy_pit_jaw_test.gd": 6,

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_miniboss.glb"
@@ -220,9 +221,13 @@ func _check_poses(boss, shape: CollisionShape3D) -> void:
 	var rturn := rig.get_bone_pose_rotation(right) * rig.get_bone_rest(right).basis.get_rotation_quaternion().inverse()
 	_check(lturn.get_axis().dot(rturn.get_axis()) < -0.9 and lturn.get_angle() > 0.9 and rturn.get_angle() > 0.9,
 		"weak window swings both shutters outward")
-	_check(boss._core.scale.x > 1.2 and boss._core_material.albedo_color == Palette.live()
-		and boss._core_material.emission_enabled and rig.get_bone_pose_scale(halo) == Vector3.ONE,
-		"vented opening enlarges mint core and shows halo")
+	var core_mat := (boss.find_child("MinibossCore", true, false) as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
+	var plate_mat := (boss.find_child("MinibossArmour", true, false) as MeshInstance3D).material_override as StandardMaterial3D
+	_check(boss._core.scale.x > 1.2 and core_mat.albedo_color == CoreDischarge.OPEN_COLOR
+		and core_mat.emission == CoreDischarge.OPEN_COLOR and core_mat.emission_enabled
+		and plate_mat.albedo_color == Palette.SLATE.darkened(0.68)
+		and rig.get_bone_pose_scale(halo) == Vector3.ONE,
+		"vented opening enlarges cream core, quiets frame, and shows halo")
 	_check(boss.state == Miniboss.State.WEAK and boss._clock == 0.8 and boss.attacks == 0 and boss.weak_windows == 0
 		and boss.transform == actor_transform and shape.transform == shape_transform,
 		"poses leave state clock counters actor and collider untouched")

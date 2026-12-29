@@ -3142,16 +3142,11 @@ func _dress_warden(warden) -> void:
 	var rec := {"warden": warden, "base": base, "kit": kit, "weak": weak,
 		"hidden": [], "materials": {}, "seams": [], "cracks": [], "lens": null, "shutters": [], "queen_hatch": null,
 		"jaws": [], "light_rest": {}, "segments": [], "chunk_marks": [], "flights": [],
-		"heart_mat": null, "clamp_light_rest": {}, "open_beacon": null, "open_beacon_radius": 0.92,
+		"clamp_light_rest": {}, "open_beacon": null, "open_beacon_radius": 0.92,
 		"chunks_seen": 4, "core": base.get_node("CoreAssembly"), "mantle": null, "mantle_tool": null}
 	if warden.family == "swarm":
 		_split_queen_hatch(weak, rec)
 	_paint_warden(base, rec)
-	var heart := base.find_child("HeartSurface", true, false) as MeshInstance3D
-	if heart != null and heart.mesh != null and rec.materials.has("ancient_light"):
-		var hm := (rec.materials["ancient_light"] as StandardMaterial3D).duplicate() as StandardMaterial3D
-		Palette.override_surface(heart, 0, hm)
-		rec.heart_mat = hm
 	if look_node.posture_fight():
 		_rig_warden_jaws(base, rec)
 	_rig_warden_chunks(base, rec)
@@ -3378,8 +3373,6 @@ func _warden_owned(rec: Dictionary) -> Array:
 		out.append(rec.drain_mat)
 	if rec.get("spill_mat") != null and not out.has(rec.spill_mat):
 		out.append(rec.spill_mat)
-	if rec.get("heart_mat") != null and not out.has(rec.heart_mat):
-		out.append(rec.heart_mat)
 	if rec.get("mantle_tool") != null:
 		out.append(rec.mantle_tool)
 	return out
@@ -4639,7 +4632,7 @@ func _update_warden(rec: Dictionary, delta := 0.0) -> void:
 		for shutter in rec.shutters:
 			shutter.node.position = shutter.rest * (1.5 if warden.family_open() else 1.0)
 	var seam_e: float = kit_node.seam_material().emission_energy_multiplier
-	if (rec.get("heart_mat") == null or not warden.staggered()) and absf(seam_e - float(rec.get("last_seam", -1.0))) > 0.002:
+	if absf(seam_e - float(rec.get("last_seam", -1.0))) > 0.002:
 		rec["last_seam"] = seam_e
 		var light: StandardMaterial3D = rec.materials.ancient_light
 		light.emission_energy_multiplier = FlashGuard.emit(seam_e)
@@ -4699,23 +4692,16 @@ func _update_warden_open(rec: Dictionary) -> void:
 				if String(key).begins_with("ancient_light"):
 					var m := rec.materials[key] as StandardMaterial3D
 					rec.clamp_light_rest[key] = {"albedo": m.albedo_color, "emission": m.emission, "energy": m.emission_energy_multiplier}
-			if rec.heart_mat != null:
-				var hm := rec.heart_mat as StandardMaterial3D
-				rec.clamp_light_rest["__heart__"] = {"albedo": hm.albedo_color, "emission": hm.emission, "energy": hm.emission_energy_multiplier}
 		for key in rec.clamp_light_rest:
-			if key == "__heart__":
-				continue
 			var lm := rec.materials[key] as StandardMaterial3D
 			var rest: Dictionary = rec.clamp_light_rest[key]
-			lm.albedo_color = (rest.albedo as Color).darkened(0.75) if open else rest.albedo
-			lm.emission = rest.emission
-			lm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_DRAIN) if open else FlashGuard.emit(float(rest.energy))
-		if rec.heart_mat != null:
-			var hm := rec.heart_mat as StandardMaterial3D
-			var hrest: Dictionary = rec.clamp_light_rest["__heart__"]
-			hm.albedo_color = CoreDischarge.OPEN_COLOR if open else hrest.albedo
-			hm.emission = CoreDischarge.OPEN_COLOR if open else hrest.emission
-			hm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT) if open else FlashGuard.emit(float(hrest.energy))
+			if key == "ancient_light":
+				lm.albedo_color = CoreDischarge.OPEN_COLOR if open else rest.albedo
+				lm.emission = CoreDischarge.OPEN_COLOR if open else rest.emission
+			else:
+				lm.albedo_color = (rest.albedo as Color).darkened(0.75) if open else rest.albedo
+				lm.emission = rest.emission
+				lm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_DRAIN) if open else FlashGuard.emit(float(rest.energy))
 	_update_open_beacon(rec, open, 1.0)
 
 

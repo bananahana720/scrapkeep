@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -161,7 +162,7 @@ func _no_amber(state: String) -> void:
 
 func _live_off(state: String) -> void:
 	var live := EventKinds.state_color("open")
-	_t.eq("the live colour is not on it: " + state, _count_emission(live), 0)
+	_t.eq("the live colour is not on it: " + state, _count_emission(live) + _count_emission(CoreDischarge.OPEN_COLOR), 0)
 
 
 func _start() -> bool:
@@ -252,7 +253,7 @@ func _open_and_close() -> void:
 	_t.check("the model's jaws stand 25 degrees or more further apart", _model_apart() - rest_model >= OPEN_APART_DEG, "%.1f over rest" % (_model_apart() - rest_model))
 	_t.check("the look's core is the live colour", _look.core_material().emission == live and _look.core_material().albedo_color == live)
 	var light: StandardMaterial3D = _hook.warden_of(_warden).materials.ancient_light
-	_t.check("the model's core is the live colour", light.emission == live)
+	_t.check("the model's core is the open cream colour", light.emission == CoreDischarge.OPEN_COLOR)
 	var steady: float = _look.core_material().emission_energy_multiplier
 	_step(0.1)
 	_t.check("the open core is steady", is_equal_approx(_look.core_material().emission_energy_multiplier, steady))
@@ -265,7 +266,7 @@ func _open_and_close() -> void:
 	_t.check("the model's jaws closed", absf(_model_apart() - rest_model) < 0.5, "%.1f over rest" % (_model_apart() - rest_model))
 	_t.check("the look's core is back", _look.core_material().emission == rest_core and _look.core_material().emission != live)
 	var rest_light: Color = _hook.warden_of(_warden).light_rest["ancient_light"]
-	_t.check("the model's core is back to its rest emission", light.emission == rest_light and light.emission != live)
+	_t.check("the model's core is back to its rest emission", light.emission == rest_light and light.emission != CoreDischarge.OPEN_COLOR)
 	_t.eq("the cracks are sealed after the stagger", _look_levels(), 0)
 	_no_amber("closed")
 	_live_off("closed")

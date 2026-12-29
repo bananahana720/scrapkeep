@@ -17,6 +17,8 @@ const Game := preload("res://src/game.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Discharge := preload("res://src/combat/core_discharge.gd")
+const OpenBeaconShader := preload("res://src/presentation/open_beacon.gdshader")
+const OpenSpillShader := preload("res://src/presentation/open_spill.gdshader")
 const Warden := preload("res://src/combat/warden.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -129,6 +131,17 @@ func _open_spot_drains_seams() -> void:
 			and open_e > 1.0 and max_other <= 0.15 and max_other < open_e * 0.5
 		if not opened_ok:
 			detail += "%s(open=%.2f,other=%.2f) " % [spec.family, open_e, max_other]
+		if spec.family == "reactor":
+			var spill_ok := false
+			var cage := w.find_child("CageL", true, false) as MeshInstance3D
+			if cage != null and cage.mesh != null:
+				for s in cage.mesh.get_surface_count():
+					var ov := cage.get_surface_override_material(s) as ShaderMaterial
+					if ov != null and ov.shader == OpenSpillShader:
+						spill_ok = true
+			ok = ok and spill_ok
+			if not spill_ok:
+				detail += "reactor(no-open-spill) "
 		w.posture_model().step(w.stagger_left() + 0.1)
 		for i in 5:
 			await process_frame
@@ -319,7 +332,8 @@ func _mind(mod) -> void:
 	var ring := mod.warden.find_child("OpenBeaconRing", true, false) as MeshInstance3D
 	var no_colliders := (beacon == null or beacon.find_children("*", "CollisionObject3D", true, false).is_empty()) \
 		and (ring == null or ring.find_children("*", "CollisionObject3D", true, false).is_empty())
-	var open_vis := beacon != null and beacon.visible and ring != null and ring.visible
+	var open_vis := beacon != null and beacon.visible and ring != null and ring.visible \
+		and beacon.material_override is ShaderMaterial and (beacon.material_override as ShaderMaterial).shader == OpenBeaconShader
 	var b_ref: WeakRef = weakref(beacon) if beacon != null else null
 	var r_ref: WeakRef = weakref(ring) if ring != null else null
 	mod.warden.posture_model().step(mod.warden.stagger_left() + 0.1)

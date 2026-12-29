@@ -86,8 +86,6 @@ const KNOWN := [
 		"why": "Brindle's cockpit glass is mint, on an enemy part"},
 	{"path": "res://src/combat/rogue.gd", "colour": "ARC", "kind": "ruled",
 		"why": "Palette.live() on the open weak point: live means your verb works on this now"},
-	{"path": "res://src/combat/miniboss.gd", "colour": "ARC", "kind": "ruled",
-		"why": "Palette.live() on the open core, as rogue.gd"},
 	{"path": "res://src/combat/mag_trapper.gd", "colour": "ARC", "kind": "ruled",
 		"why": "the disc the ball hit back is the player's own now"},
 	{"path": "res://src/combat/enemy.gd", "colour": "ARC", "kind": "ruled",

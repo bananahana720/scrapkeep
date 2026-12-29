@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -116,7 +117,7 @@ func _segments(rec: Dictionary, left: int, state: String) -> void:
 func _core(rec: Dictionary, open: bool, state: String) -> void:
 	var surface := rec.core.get_node("HeartSurface") as MeshInstance3D
 	var mat := surface.get_surface_override_material(0) as StandardMaterial3D
-	_t.check("core colour follows stagger: " + state, mat.emission == EventKinds.state_color("open") if open else mat.emission != EventKinds.state_color("open"))
+	_t.check("core colour follows stagger: " + state, mat.emission == CoreDischarge.OPEN_COLOR if open else mat.emission != CoreDischarge.OPEN_COLOR)
 	_t.eq("caged core revealed only while open: " + state, rec.core.visible, open)
 	_t.check("core shares the existing tint material", mat == rec.materials.ancient_light and mat.emission_enabled)
 	var no_amber := true
@@ -125,7 +126,7 @@ func _core(rec: Dictionary, open: bool, state: String) -> void:
 		for surface_index in segment.get_surface_override_material_count():
 			var armour: StandardMaterial3D = segment.get_surface_override_material(surface_index)
 			no_amber = no_amber and armour.emission != Palette.AMBER
-			live_only_open = live_only_open and (open or armour.emission != EventKinds.state_color("open"))
+			live_only_open = live_only_open and (open or (armour.emission != CoreDischarge.OPEN_COLOR and armour.emission != EventKinds.state_color("open")))
 	_t.check("armour never emits amber", no_amber)
 	_t.check("closed armour has no live colour", live_only_open)
 
