@@ -99,6 +99,21 @@ func height(x: float, z: float) -> float:
 	return _height_in(_heights, SIDE, x + SOLID_M, z + SOLID_M)
 
 
+## Thread-safe height lookup over immutable snapshots of Camp's ground grids, for BakedGIField.
+func height_snapshot() -> Callable:
+	if _heights.is_empty():
+		return Callable()
+	var solid_copy := _heights.duplicate()
+	var rim_copy := _rim.duplicate()
+	return _sample_snapshot.bind(solid_copy, rim_copy)
+
+
+static func _sample_snapshot(x: float, z: float, solid: PackedFloat32Array, rim: PackedFloat32Array) -> float:
+	if maxf(absf(x), absf(z)) > SOLID_M and not rim.is_empty():
+		return _height_in(rim, RIM_SIDE, (x + RIM_M) / RIM_STEP, (z + RIM_M) / RIM_STEP)
+	return _height_in(solid, SIDE, x + SOLID_M, z + SOLID_M)
+
+
 static func _height_in(heights: PackedFloat32Array, side: int, u: float, v: float) -> float:
 	u = clampf(u, 0.0, side - 1.001)
 	v = clampf(v, 0.0, side - 1.001)

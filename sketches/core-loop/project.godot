@@ -183,6 +183,14 @@ water_datum={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+gi_field={
+"type": "sampler2D",
+"value": ""
+}
+gi_bounds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [threading]
 

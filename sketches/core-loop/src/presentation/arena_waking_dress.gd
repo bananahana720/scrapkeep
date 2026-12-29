@@ -369,6 +369,7 @@ func _build() -> void:
 	var look: Dictionary = WorldLook.ARENAS.waking
 	GraphicsPreset.set_lighting(self, module.ctx.terrain.environment,
 		WorldLook.environment(look, GraphicsPreset.PRESETS[GraphicsPreset.current].air), lights, "arena", look)
+	WorldLook.enter_place(self, "waking", look)
 
 
 func _sorter_light(id: String, tint: Color, reach: float, energy: float) -> OmniLight3D:

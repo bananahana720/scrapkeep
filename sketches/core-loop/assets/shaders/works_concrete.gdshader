@@ -42,6 +42,7 @@ varying vec3 world;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/works_hall.gdshaderinc"
+#include "res://assets/shaders/baked_gi.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -206,6 +207,9 @@ void fragment() {
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * mix(ground_light, sky_light, skyward) * shade_fill * panel.b;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 gi_val = baked_gi_sample(spot);
+	AO *= mix(1.0, gi_val.a, 0.52);
+	EMISSION += col * gi_val.rgb * (0.24 * panel.b);
 	EMISSION += col * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz,
 		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, ROUGHNESS);

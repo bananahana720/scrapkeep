@@ -10,6 +10,8 @@ uniform float alpha_scale = 0.08;
 uniform float radius_m = 12.0;
 // How much wider the shaft is at the ground than at the hole.
 uniform float spread = 0.25;
+uniform float scatter_g = 0.62;
+uniform float motion_scale = 1.0;
 varying vec3 eye;
 varying vec3 back;
 // Between which shares of the shaft's length below the hole the light comes up.
@@ -23,6 +25,15 @@ const vec2 NEAR_M = vec2(6.0, 34.0);
 // From inside, a shaft is a sheet over the whole picture. It thins from this many of its radii off the middle to that.
 const vec2 BESIDE = vec2(2.6, 1.0);
 const float INSIDE = 0.22;
+
+float hg_phase(float cos_theta, float g) {
+	float g2 = g * g;
+	float denom = max(1.0 + g2 - 2.0 * g * cos_theta, 0.06);
+	float raw = (1.0 - g2) / (denom * sqrt(denom));
+	float side = (1.0 - g2) / pow(1.0 + g2, 1.5);
+	float norm = raw / max(side, 0.001);
+	return clamp(norm / (1.0 + 0.35 * max(norm - 1.0, 0.0)), 0.35, 1.95);
+}
 
 // Slow banks of dust, 0 to 1. Waves instead of env_noise2: its cells can disagree by a rounding error about the corner they
 // share, and in light as wide as the sky that shows as a straight edge.
@@ -68,9 +79,14 @@ void fragment() {
 	if (stretch <= 0.0) {
 		discard;
 	}
+	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	vec3 world_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 view_dir = normalize(world_pos - CAMERA_POSITION_WORLD);
+	vec3 beam_dir = -normalize(MODEL_MATRIX[1].xyz);
+	float phase = hg_phase(dot(beam_dir, -view_dir), scatter_g);
 	float dust = 0.0;
 	for (int i = 0; i < STEPS; i++) {
-		float metres = start + stretch * (float(i) + .5) / float(STEPS);
+		float metres = start + stretch * (float(i) + ign) / float(STEPS);
 		vec3 p = eye + ray * metres;
 		float off = length(p.xz) / (radius_m * (1.0 - spread * p.y));
 		float core = max(0.0, 1.0 - off * off);
@@ -79,7 +95,7 @@ void fragment() {
 	// 1 for a level look through the middle; a look along the shaft levels off instead of burning out.
 	float depth = dust / float(STEPS) * stretch / (radius_m * 1.0667);
 	vec3 middle = eye + ray * (start + stretch * .5);
-	float haze = .84 + .32 * banks(vec2(middle.x + middle.z, middle.y * 46.0) * .11 + TIME * vec2(.021, .013));
+	float haze = .84 + .32 * banks(vec2(middle.x + middle.z, middle.y * 46.0) * .11 + TIME * motion_scale * vec2(.021, .013));
 	ALBEDO = beam_color.rgb;
-	ALPHA = alpha_scale * 1.9 * (1.0 - exp(-depth * 1.4)) * haze * apart;
+	ALPHA = alpha_scale * 1.9 * (1.0 - exp(-depth * 1.4)) * haze * apart * phase;
 }

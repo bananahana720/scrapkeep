@@ -124,6 +124,8 @@ func _light() -> void:
 	var suns: Array = ctx.root.find_children("*", "DirectionalLight3D", true, false).filter(func(light: Node) -> bool: return light.name != "SkyFill")
 	GraphicsPreset.set_lighting(self, air, WorldLook.environment(look, GraphicsPreset.PRESETS[GraphicsPreset.current].air),
 		WorldLook.lights(look, suns[0] if not suns.is_empty() else null), "arena", look)
+	if is_instance_valid(fight):
+		WorldLook.enter_place(fight, "great", look)
 
 
 func exit_arena() -> void:

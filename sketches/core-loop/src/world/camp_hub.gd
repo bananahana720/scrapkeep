@@ -384,6 +384,8 @@ func light_yard(look := WorldLook.CAMP) -> void:
 	_look_owner.name = "CampLook"
 	add_child(_look_owner)
 	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, look, "camp")
+	WorldLook.enter_place(_look_owner, "camp", look, Callable(land, "height"),
+		land.height_snapshot(), WorldLook.camp_gi_bounds(), HUB_ORIGIN)
 	land.shine(look.last_sun)
 	game.ctx.terrain.veil(true)
 	land.surface.activate()

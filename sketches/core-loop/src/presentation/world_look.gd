@@ -6,6 +6,9 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const VolumetricVolumes := preload("res://src/presentation/volumetric_volumes.gd")
+const BakedGIField := preload("res://src/presentation/baked_gi_field.gd")
+const GIProbes := preload("res://src/presentation/gi_probes.gd")
 
 const ROWS := {
 	1: {"name": "spillway", "sky": "hdri", "background": Color("243b43"),
@@ -37,7 +40,10 @@ const ROWS := {
 		"ambient": Color("5b6c96"), "energy": 0.42, "ground_fill": 0.24, "exposure": 1.10, "saturation": 1.26,
 		"fog": {"color": Color("2c3a54"), "density": 0.0004, "aerial_perspective": 0.45},
 		"sun_color": Color("9db2dc"), "sun_energy": 1.45, "sun_rotation": Vector3(-52.0, 140.0, 0.0),
-		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"), "air": {}},
+		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"),
+		"air": {"volumetric_fog_density": 0.0016, "volumetric_fog_albedo": Color("8ea2c4"),
+			"volumetric_fog_emission": Color("060a12"), "volumetric_fog_anisotropy": 0.56,
+			"volumetric_fog_length": 220.0, "volumetric_fog_ambient_inject": 0.18, "volumetric_fog_sky_affect": 0.0}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -50,7 +56,10 @@ const PARK_ROWS := {
 		"lamps": {"count": 6, "energy": 5.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
 			"specular": 0.03, "colour": Color("ffe3bf")}},
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("b4bbc4"), "ground_color": Color("e4e8ec"),
-		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
+		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"),
+		"air": {"volumetric_fog_density": 0.0018, "volumetric_fog_albedo": Color("f6e4ca"),
+			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
+			"volumetric_fog_length": 280.0, "volumetric_fog_ambient_inject": 0.22, "volumetric_fog_sky_affect": 0.0}},
 }
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
@@ -80,7 +89,10 @@ const ARENAS := {
 		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.10, "saturation": 1.20,
 		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
 		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
-		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
+		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"),
+		"air": {"volumetric_fog_density": 0.0020, "volumetric_fog_albedo": Color("c8b4a4"),
+			"volumetric_fog_emission": Color("0b0c14"), "volumetric_fog_anisotropy": 0.62,
+			"volumetric_fog_length": 180.0, "volumetric_fog_ambient_inject": 0.18, "volumetric_fog_sky_affect": 0.0}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
@@ -96,7 +108,10 @@ const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
 	"ambient": Color("7688c2"), "energy": 0.58, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
 	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
 	"sun_color": Color("ffb07c"), "sun_energy": 1.4, "sun_rotation": Vector3(-17.0, 112.0, 0.0),
-	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"),
+	"air": {"volumetric_fog_density": 0.0020, "volumetric_fog_albedo": Color("e2c4a8"),
+		"volumetric_fog_emission": Color("100c0a"), "volumetric_fog_anisotropy": 0.64,
+		"volumetric_fog_length": 200.0, "volumetric_fog_ambient_inject": 0.16, "volumetric_fog_sky_affect": 0.0},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
 		"glow": Color("b55231"), "energy": 0.48},
 	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 0.8, "shade_y": 27.0}}
@@ -106,7 +121,10 @@ const CAMP_TITLE := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"
 	"ambient": Color("7688c2"), "energy": 0.60, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
 	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
 	"sun_color": Color("aeb9dc"), "sun_energy": 0.30, "sun_rotation": Vector3(-52.0, 118.0, 0.0),
-	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"),
+	"air": {"volumetric_fog_density": 0.0018, "volumetric_fog_albedo": Color("c8c6d8"),
+		"volumetric_fog_emission": Color("090a10"), "volumetric_fog_anisotropy": 0.58,
+		"volumetric_fog_length": 210.0, "volumetric_fog_ambient_inject": 0.14, "volumetric_fog_sky_affect": 0.0},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
 		"glow": Color("b55231"), "energy": 0.48},
 	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 2.2, "shade_y": 27.0}}
@@ -115,7 +133,10 @@ const CAMP_DAWN := {"name": "camp", "sky": "hdri", "background": Color("0f1a38")
 	"ambient": Color("5b6fb4"), "energy": 0.40, "ground_fill": 0.10, "horizon_fill": 0.10, "exposure": 1.12, "saturation": 1.12, "contact_radius": 1.1,
 	"fog": {"color": Color("3a4c80"), "density": 0.0013, "light_energy": 0.32, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
 	"sun_color": Color("8fa4dc"), "sun_energy": 0.16, "sun_rotation": Vector3(-46.0, 150.0, 0.0),
-	"sun_visible": true, "fill": 0.10, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
+	"sun_visible": true, "fill": 0.10, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"),
+	"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("b8c4dc"),
+		"volumetric_fog_emission": Color("080b14"), "volumetric_fog_anisotropy": 0.60,
+		"volumetric_fog_length": 190.0, "volumetric_fog_ambient_inject": 0.16, "volumetric_fog_sky_affect": 0.0},
 	"time": "dawn", "grade": {"top": Color("0a1538"), "horizon": Color("e8946a"), "recolor": 0.80, "highlight": 1.4,
 		"glow": Color("c8622c"), "energy": 0.30},
 	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 0.0, "shade_y": 27.0}}
@@ -124,7 +145,10 @@ const HOLE := {"name": "hole", "sky": "hdri", "background": Color("1c2a48"),
 	"ambient": Color("93a4d6"), "energy": 0.6, "exposure": 1.02, "saturation": 1.12,
 	"fog": {"color": Color("c99a80"), "density": 0.0007, "light_energy": 0.62, "sun_scatter": 0.08}, "fog_sky_affect": 0.2,
 	"sun_color": Color("ffb272"), "sun_energy": 1.55, "sun_rotation": Vector3(-36.0, -128.0, 0.0),
-	"sun_visible": true, "fill": 0.24, "fill_pitch": -45.0, "fill_color": Color("8aa6d8"), "air": {},
+	"sun_visible": true, "fill": 0.24, "fill_pitch": -45.0, "fill_color": Color("8aa6d8"),
+	"air": {"volumetric_fog_density": 0.0016, "volumetric_fog_albedo": Color("e4c6a6"),
+		"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.66,
+		"volumetric_fog_length": 260.0, "volumetric_fog_ambient_inject": 0.18, "volumetric_fog_sky_affect": 0.0},
 	"time": "golden", "grade": {"top": Color("2c4a86"), "horizon": Color("f2a86e"), "recolor": 0.74, "highlight": 1.3,
 		"glow": Color("a8552f"), "energy": 0.6}}
 const TITLE := {"energy": 1.15, "saturation": 1.38, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
@@ -358,6 +382,38 @@ static func reset_for_tests() -> void:
 	_park_fog.clear()
 	w2_proto_variant = ""
 	BakeLook.reset_world_rim()
+	VolumetricVolumes.reset_for_tests()
+	GIProbes.reset_for_tests()
+	BakedGIField.reset_for_tests()
+
+
+static func camp_gi_bounds() -> Rect2:
+	return BakedGIField.CAMP_BOUNDS
+
+
+static func settle_gi_on_exit() -> void:
+	BakedGIField.settle_all()
+	BakedGIField.bind_neutral()
+
+
+static func bounce_color_for(look: Dictionary) -> Color:
+	var ground: Color = look.get("ground_color", SAND_BOUNCE)
+	var sun: Color = look.get("sun_color", Color.WHITE)
+	var ambient: Color = look.get("ambient", Color.WHITE)
+	return ground.lerp(sun, 0.24).lerp(ambient, 0.14)
+
+
+static func enter_place(owner: Node3D, place_id: String, look: Dictionary, height_fn := Callable(),
+		gi_height_fn := Callable(), gi_bounds := Rect2(), origin := Vector3.ZERO) -> void:
+	if not is_instance_valid(owner):
+		return
+	var target: Node3D = owner.get_node_or_null(NODE) as Node3D
+	if target == null:
+		target = owner
+	VolumetricVolumes.enter(target, place_id, look, height_fn, origin)
+	GIProbes.enter(target, place_id, height_fn, origin)
+	if gi_height_fn.is_valid() and gi_bounds.size.x > 0.0 and gi_bounds.size.y > 0.0:
+		BakedGIField.enter(target, gi_height_fn, gi_bounds, sun_way(look), bounce_color_for(look))
 
 
 static func row(world: int) -> Dictionary:
@@ -604,6 +660,27 @@ static func _on_arena_entered(ctx) -> void:
 	var look := arena_look("brindle")
 	BakeLook.apply_world_rim(String(look.get("name", "brindle")))
 	load("res://src/presentation/graphics_preset.gd").enter_world(arena, ctx.terrain.environment, look, "arena")
+	enter_place(arena, "brindle", look)
+
+
+static func _thread_safe_height(terrain, stage: int) -> Callable:
+	if terrain.has_method("still_height"):
+		var still: Callable = terrain.still_height(stage)
+		if still.is_valid():
+			return still
+	if terrain.has_method("park_ground"):
+		var pg = terrain.park_ground(stage)
+		if is_instance_valid(pg) and "heights" in pg and not (pg.heights as PackedFloat32Array).is_empty():
+			var h_copy: PackedFloat32Array = pg.heights.duplicate()
+			var holes_copy: PackedByteArray = pg.holes.duplicate() if "holes" in pg else PackedByteArray()
+			var under_copy: PackedFloat32Array = pg.under.duplicate() if "under" in pg else PackedFloat32Array()
+			return _sample_park_grid.bind(terrain.get_script(), h_copy, holes_copy, under_copy)
+	return Callable()
+
+
+static func _sample_park_grid(x: float, z: float, terrain_script: GDScript,
+		heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
+	return float(terrain_script.grid_height(heights, x, z, holes, under))
 
 
 static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
@@ -616,10 +693,16 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	var loaded = terrain.map_for(stage)
 	var look_id: String = ctx.flow.stage_look_id() if ctx.get("flow") != null else ""
 	var park: Dictionary = loaded.park if loaded != null and "park" in loaded else {}
-	var look := stage_look(stage, world, String(ctx.stages.of(stage).get("map", "")), park, look_id)
+	var map_id := String(ctx.stages.of(stage).get("map", ""))
+	var look := stage_look(stage, world, map_id, park, look_id)
 	BakeLook.apply_world_rim(String(look.get("name", "")))
 	GraphicsPreset.enter_world(root, terrain.environment, look)
 	NightShift.enter(root, terrain, look, ctx.player)
+	var place_id := map_id if not map_id.is_empty() else String(look.get("name", ""))
+	var height_fn := Callable(terrain, "height") if terrain.has_method("height") else Callable()
+	var gi_height := _thread_safe_height(terrain, stage)
+	var gi_bounds := BakedGIField.DEFAULT_BOUNDS if gi_height.is_valid() else Rect2()
+	enter_place(root, place_id, look, height_fn, gi_height, gi_bounds)
 	_record_fog(ctx)
 	DistrictGrade.attach(root, park, look, ctx)
 	# Light RIDs belong to the session, including across retries and stage reaping.

@@ -177,14 +177,30 @@ func stop() -> void:
 		_roof = PackedFloat32Array()
 
 
+## Builds a volumetric shaft material tuned for current MotionPrefs comfort settings.
+static func shaft_material(radius_m: float, alpha: float) -> ShaderMaterial:
+	return _shaft_skin(radius_m, alpha)
+
+
 static func _shaft_skin(radius_m: float, alpha: float) -> ShaderMaterial:
+	var motion_prefs := preload("res://src/core/motion_prefs.gd")
 	var skin := ShaderMaterial.new()
 	skin.shader = ShaftSkin
 	skin.set_shader_parameter("beam_color", Color(1.0, 0.93, 0.80))
 	skin.set_shader_parameter("alpha_scale", alpha)
 	skin.set_shader_parameter("radius_m", radius_m)
 	skin.set_shader_parameter("spread", SHAFT_SPREAD)
+	skin.set_shader_parameter("motion_scale", 0.0 if motion_prefs.reduced_motion else 1.0)
 	return skin
+
+
+## Updates reduced-motion drift scale on every live shaft.
+func sync_comfort() -> void:
+	var motion_prefs := preload("res://src/core/motion_prefs.gd")
+	var scale := 0.0 if motion_prefs.reduced_motion else 1.0
+	for view in _shafts:
+		if is_instance_valid(view) and view.material_override is ShaderMaterial:
+			(view.material_override as ShaderMaterial).set_shader_parameter("motion_scale", scale)
 
 
 ## Leans every shaft along the light, `way` pointing down from the sun.

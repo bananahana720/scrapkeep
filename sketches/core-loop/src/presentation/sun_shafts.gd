@@ -5,12 +5,14 @@ extends Node3D
 const SHAFT := preload("res://assets/shaders/sun_shaft.gdshader")
 const DUST := preload("res://assets/textures/pbr/works_steel_wear.webp")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const LEAST_FACING := 0.12
 ## The lamps serve the one wall the day comes from.
 const LAMP_FACING := 0.4
 const REACH_M := 70.0
 ## A hole in the roof stands in still dust, so its beam shows more than a window's.
 const ROOF_HAZE := 0.07
+const REDUCED_MOTION_SCALE := 0.15
 
 class Opening:
 	var corner: Vector3
@@ -43,9 +45,11 @@ func open(corner: Vector3, wide: Vector3, tall: Vector3, out: Vector3) -> void:
 
 
 func _ready() -> void:
+	add_to_group(MotionPrefs.FOLLOWERS)
 	_material = ShaderMaterial.new()
 	_material.shader = SHAFT
 	_material.set_shader_parameter("dust_tex", DUST)
+	comfort_changed()
 	var unit := BoxMesh.new()
 	unit.size = Vector3.ONE
 	var corners := SurfaceTool.new()
@@ -66,6 +70,11 @@ func _ready() -> void:
 	_lamps = get_tree().get_first_node_in_group(WindowLamps.GROUP) as WindowLamps
 	if _lamps != null and not windows.is_empty():
 		_lamps.aim(self, windows, day)
+
+
+func comfort_changed() -> void:
+	if _material != null:
+		_material.set_shader_parameter("motion_scale", REDUCED_MOTION_SCALE if MotionPrefs.reduced_motion else 1.0)
 
 
 func _exit_tree() -> void:

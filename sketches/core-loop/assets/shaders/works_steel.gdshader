@@ -51,6 +51,7 @@ varying vec4 way;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/works_hall.gdshaderinc"
 #include "res://assets/shaders/loose_fade.gdshaderinc"
+#include "res://assets/shaders/baked_gi.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -321,9 +322,11 @@ void fragment() {
 	vec3 above = mix(sky_light, hall_light, indoors);
 	EMISSION = col * (1.0 - metal * 0.6) * mix(ground_light, above, skyward) * shade_fill * open;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 gi_val = baked_gi_sample(spot);
+	EMISSION += col * (1.0 - metal * 0.6) * gi_val.rgb * (0.22 * open);
 	EMISSION += col * (1.0 - metal * 0.6) * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(calm, 0.0)).xyz,
 		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, max(ROUGHNESS, 0.16 * film)) * mix(1.0 + damp * 2.0, 0.35 + 1.1 * travel, film);
-	AO = open * (1.0 - grime * 0.3);
+	AO = open * (1.0 - grime * 0.3) * mix(1.0, gi_val.a, 0.52);
 	AO_LIGHT_AFFECT = mix(0.95, 0.25, smoothstep(0.35, 0.6, open));
 }

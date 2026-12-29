@@ -5,6 +5,7 @@
 #include "res://assets/shaders/water_marks.gdshaderinc"
 #include "res://assets/shaders/painted.gdshaderinc"
 #include "res://assets/shaders/world_patch.gdshaderinc"
+#include "res://assets/shaders/baked_gi.gdshaderinc"
 
 global uniform sampler2DArray world_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -112,7 +113,11 @@ Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
 	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
 	float gloss = mix(max(s.roughness, 0.82), s.roughness, fine);
 	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
-	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(gloss, 0.32, wet), cavity);
+	vec4 gi_val = baked_gi_sample(p);
+	float gi_sky_ao = mix(1.0, gi_val.a, 0.62);
+	float gi_bounce_w = mix(0.32, 0.14, clamp(normal.y, 0.0, 1.0));
+	vec3 gi_lit = s.ah.rgb * (1.0 - 0.52 * wet) * (vec3(1.0) + gi_val.rgb * gi_bounce_w);
+	return Surface(gi_lit, normal, mix(gloss, 0.32, wet), cavity * gi_sky_ao);
 }
 
 // Each texel is centred on a two-metre ground sample. Distances saturate

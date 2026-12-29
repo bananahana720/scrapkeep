@@ -69,6 +69,7 @@ const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -318,9 +319,17 @@ func setup(ctx_ref, staged := false) -> void:
 		get_tree().node_added.connect(_on_node_added)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_read_windups(enemy)
+	add_to_group(MotionPrefs.FOLLOWERS)
 	add_child(WindowLamps.new())
 	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
+
+
+func comfort_changed() -> void:
+	var scale := 0.0 if MotionPrefs.reduced_motion else 1.0
+	for shaft in get_tree().get_nodes_in_group(&"daylight_shafts"):
+		if shaft is MeshInstance3D and shaft.material_override is ShaderMaterial:
+			(shaft.material_override as ShaderMaterial).set_shader_parameter("motion_scale", scale)
 
 
 # A room with a light of its own stands in the park.
@@ -438,6 +447,7 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	WorldLook.settle_gi_on_exit()
 	drop_raised()
 
 

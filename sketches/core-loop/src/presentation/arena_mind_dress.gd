@@ -758,6 +758,7 @@ func _apply_environment(terrain, root: Node) -> void:
 	_values = values
 	_lamps = WorldLook.lights(look, sun)
 	_saved = GraphicsPreset.set_lighting(self, env, values, _lamps, "arena", look)
+	WorldLook.enter_place(self, "mind", look)
 
 
 # The fight is over: its light goes down to `left` of itself. By `back` the sky is as bright as it was, and the room gets a

@@ -23,6 +23,8 @@ const PRESETS := {
 	"target": HIGH,
 }
 static var current := "high"
+const PRESET_GROUP := &"graphics_preset_followers"
+const PRESET_META := &"scrapkeep_air_preset"
 const SCENERY_ROOM := 256
 static var _worlds: Array = []
 static var _scenery: Array = []
@@ -43,6 +45,15 @@ static func reset_for_tests() -> void:
 	if _target_server_active:
 		_restore_target_server()
 	current = "high"
+	_sync_preset_followers()
+
+
+static func _sync_preset_followers() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		var air_on := bool(PRESETS[current].air)
+		tree.root.set_meta(PRESET_META, air_on)
+		tree.call_group(PRESET_GROUP, &"sync_preset", air_on)
 
 static func apply(preset: String) -> bool:
 	if not PRESETS.has(preset):
@@ -60,6 +71,7 @@ static func apply(preset: String) -> bool:
 	_dressing_hosts = _dressing_hosts.filter(func(ref): return ref.get_ref() != null)
 	for ref in _dressing_hosts:
 		ref.get_ref()._sync_dressing()
+	_sync_preset_followers()
 	return true
 
 static func register_dressing_host(host: Node) -> void:
@@ -238,6 +250,7 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 	var world := {"environment": environment, "sun": weakref(sun), "viewport": weakref(viewport)}
 	_worlds.append(world)
 	_apply_world(world)
+	_sync_preset_followers()
 
 # The sun over the world this viewport shows.
 static func sun_of(viewport: Viewport) -> DirectionalLight3D:

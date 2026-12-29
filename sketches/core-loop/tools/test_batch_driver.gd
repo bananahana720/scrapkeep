@@ -213,6 +213,9 @@ const Flood := preload("res://src/world/flood.gd")
 const FrontRubble := preload("res://src/world/front_rubble.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const BakedGIField := preload("res://src/presentation/baked_gi_field.gd")
+const GIProbes := preload("res://src/presentation/gi_probes.gd")
+const VolumetricVolumes := preload("res://src/presentation/volumetric_volumes.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 const RESET_KEYS := [
 	KEY_ESCAPE, KEY_TAB, KEY_BACKTAB, KEY_BACKSPACE, KEY_ENTER, KEY_KP_ENTER,
@@ -561,6 +564,9 @@ func _reset() -> void:
 	LitterKits.reset_cache()
 	ParkScenes.reset_cache()
 	EliteAttachmentMaterials.reset_for_tests()
+	BakedGIField.reset_for_tests()
+	GIProbes.reset_for_tests()
+	VolumetricVolumes.reset_for_tests()
 	_reset_input()
 
 
