@@ -1008,6 +1008,9 @@ func _setup_gameplay_presentation() -> void:
 	add_child(module)
 	await module.setup(ctx, not test_mode and not AppShell.headless())
 	presentation = module
+	# The title's stage came while Camp is being shown.
+	if morning_playing() and camp_morning.covers() and presentation.title_stage != null:
+		presentation.title_stage.set_camp_walk(true)
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
 	if screens != null:
@@ -1434,7 +1437,7 @@ func _menu_step_once() -> void:
 			camp_morning = _take_script(CAMP_MORNING_PATH).new()
 			add_child(camp_morning)
 			camp_morning.setup(hub, self)
-			camp_morning.darkened.connect(_raise_first_park)
+			camp_morning.readied.connect(_raise_first_park)
 			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)

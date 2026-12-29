@@ -7,6 +7,7 @@ extends SceneTree
 #   - the cup shakes on both blows of the deep beat, the card gets one hole more, two tins lie in the ball;
 #   - Camp never burns more than its six lamps for it;
 #   - any key or button ends it, a held one and one pressed for the menu do not;
+#   - while the title's picture stands it gets ready behind it, and the dark between the two is short;
 #   - on a computer's first start, when the park is covered while shaders compile, the scene is seen all the same;
 #   - afterwards everything it moved is back, and the player's lens sees again.
 
@@ -15,12 +16,22 @@ const Game := preload("res://src/game.gd")
 const Wishes := preload("res://src/core/camp_wishes.gd")
 
 const LAUNCH_S := 1.5
+# How long the picture may be more dark than not between the title and the first shot.
+const DARK_LIMIT_S := 0.4
 
 var _t := T.new("camp_morning_test")
 var _game
 var _hub
 var _day
 var _calls := 0
+
+
+# The title's own picture, over the world.
+class Title extends Node:
+	var active := true
+
+	func set_camp_walk(on: bool) -> void:
+		active = not on
 
 
 func _initialize() -> void:
@@ -172,6 +183,38 @@ func _run() -> void:
 	_t.check("a button does too", _calls == 1)
 	_day.leave()
 	await process_frame
+
+	var had = _game.presentation.title_stage
+	for hz: float in [20.0, 60.0, 144.0]:
+		var title := Title.new()
+		_game.presentation.title_stage = title
+		_begin(3)
+		var black: ColorRect = _day.get_node("CampMorningDark").get_child(0)
+		var lit := 0
+		var gone_in_light := false
+		var dark_s := 0.0
+		while not _day.stands() and lit < 2000:
+			var stood := title.active
+			_day.step(1.0 / hz)
+			lit += int(title.active and black.modulate.a == 0.0)
+			gone_in_light = gone_in_light or stood and not title.active and black.modulate.a < 0.8
+			dark_s += 1.0 / hz if black.modulate.a > 0.5 else 0.0
+		_t.check("Camp gets ready behind the title's living picture (%.0f Hz)" % hz, lit > 6 and lit < 40, "%d frames" % lit)
+		_t.check("which goes under the dark (%.0f Hz)" % hz, not title.active and not gone_in_light and _day.covers())
+		_t.check("and it is dark for a moment only (%.0f Hz)" % hz, dark_s <= DARK_LIMIT_S, "%.2f s" % dark_s)
+		_day.leave()
+		_t.check("then the title may come back (%.0f Hz)" % hz, title.active)
+		_game.presentation.title_stage = had
+		await process_frame
+		_game.presentation.title_stage = title
+		_begin(3)
+		for i in 3:
+			_day.step(1.0 / hz)
+		_t.check("whoever ends it while it still gets ready never lost the title (%.0f Hz)" % hz, _day.up() and not _day.covers() and title.active)
+		_day.leave()
+		_game.presentation.title_stage = had
+		title.free()
+		await process_frame
 
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
 	var stands = _hub.root.get_node("Wishes")
