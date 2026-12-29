@@ -402,7 +402,6 @@ signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
 var rail_signs: RailSigns
-var _beckon: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []

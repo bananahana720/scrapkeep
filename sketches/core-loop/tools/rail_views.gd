@@ -1,3 +1,4 @@
+# old map: look_walk.gd leaves game.table unset; Game defaults to "park" for --stage=1..6
 extends "res://tools/look_walk.gd"
 
 # Draws each rail and cable of a park as the player's lens has it two seconds before the hop at 30 m/s (rail_views.json:
