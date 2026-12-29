@@ -462,8 +462,9 @@ func _heavy_blow() -> void:
 				break
 			bars.append(_hand.chunks_left())
 			ropes.append(_driver.gone.count(true))
-			for i in int(2.2 * _hz):
-				await physics_frame
+			if blow + 1 < row[2].size():
+				for i in int(2.2 * _hz):
+					await physics_frame
 		t.eq("%d Hz: the pieces left after each ram of a ball %s" % [_hz, row[0]], bars, row[2])
 		t.eq("%d Hz: the ropes gone after each ram of a ball %s" % [_hz, row[0]], ropes, row[3])
 		_world.free()

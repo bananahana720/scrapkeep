@@ -12,9 +12,9 @@ extends SceneTree
 #     in the bowl, away from the ball: one ram breaks him there, without a ride. A lighter ball has to ride.
 # The other half-heavy rounds are in island_ram_test and perch_relay_test.
 # The Warden who hangs from ropes is hit by a real ram in island_ram_test.
-# PLANT --plant-heavy -> [a ball just too light breaks one piece in every round]
-# PLANT --plant-light -> [he lies open for one ram]
-# PLANT --plant-never -> [the heavy ball breaks two pieces in the repeated round only]
+# PLANT --plant-heavy -> [park 4, 60 Hz: a ball just too light breaks one piece in every round], [park 4, 90 Hz: a ball just too light breaks one piece in every round], [park 4, 120 Hz: a ball just too light breaks one piece in every round], [park 6, 60 Hz: a ball just too light breaks one piece in every round], [park 6, 90 Hz: a ball just too light breaks one piece in every round], [park 6, 120 Hz: a ball just too light breaks one piece in every round]
+# PLANT --plant-light -> [60 Hz, a half heavy ball: he lies open for one ram], [90 Hz, a half heavy ball: he lies open for one ram], [120 Hz, a half heavy ball: he lies open for one ram]
+# PLANT --plant-never -> [park 4, 60 Hz: the heavy ball breaks two pieces in the repeated round only], [park 4, 90 Hz: the heavy ball breaks two pieces in the repeated round only], [park 4, 120 Hz: the heavy ball breaks two pieces in the repeated round only], [park 6, 60 Hz: the heavy ball breaks two pieces in the repeated round only], [park 6, 90 Hz: the heavy ball breaks two pieces in the repeated round only], [park 6, 120 Hz: the heavy ball breaks two pieces in the repeated round only]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
