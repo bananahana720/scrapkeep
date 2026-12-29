@@ -12,6 +12,8 @@ var coyote := 0.0
 var jump_buffer := 0.0
 var boost_cooldown := 0.0
 var boost_buffer := 0.0
+# Boosts since the last hook, wall kick or landing.
+var boosts_in_row := 0
 var impact := 0.0
 var tier := 0
 var cruise_boost := 1.0
@@ -30,6 +32,11 @@ func swing_from_catch() -> void:
 # The hook says on every tick whether the rope swings the ball. The change takes SWING_FADE_S either way.
 func swing_on_rope(swings: bool, delta: float) -> void:
 	swing = move_toward(swing, 1.0 if swings else 0.0, delta / SWING_FADE_S)
+
+
+# A hook that catches, a kick off a wall or a landing.
+func refill_boost() -> void:
+	boosts_in_row = 0
 
 
 func on_floor() -> bool:
@@ -65,6 +72,7 @@ func reset() -> void:
 	jump_buffer = 0.0
 	boost_cooldown = 0.0
 	boost_buffer = 0.0
+	boosts_in_row = 0
 	impact = 0.0
 	tier = 0
 	cruise_boost = 1.0

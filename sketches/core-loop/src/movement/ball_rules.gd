@@ -299,7 +299,9 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
 	state.boost_cooldown = tuning.boost_cooldown()
-	return boost_way(state.velocity, wish, fallback) * FeelTuning.live().boost_impulse
+	var share: float = Tuning.BOOST_ROW[mini(state.boosts_in_row, Tuning.BOOST_ROW.size() - 1)]
+	state.boosts_in_row += 1
+	return boost_way(state.velocity, wish, fallback) * FeelTuning.live().boost_impulse * share
 
 
 # Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.

@@ -909,6 +909,7 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
 	var previous: Vector3 = kit.anchor
 	Augments.attach(kit, ball_position(), point, normal, body)
+	state.refill_boost()
 	if Augments.swings(kit, ball_position(), false):
 		state.swing_from_catch()
 	var hook: Vector3 = kit.anchor
@@ -934,6 +935,7 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 # so there is no line to ride and the ball rolls on as it was.
 func _tear_off(part: Node3D, point: Vector3) -> void:
 	kit.drop_line()
+	state.refill_boost()
 	events.grapple_fired.emit(point)
 	events.harpoon_bit.emit(part, point)
 	_publish_chain(chain.link(true, state.grounded), part, point)
@@ -1984,6 +1986,9 @@ func _try_crush(body: Node3D) -> void:
 	_crush_left[id] = CRUSH_PASS
 	if kit.sprinting and not _gives_way(body):
 		kit.sprint_left += tree.knob("crush_refund")
+		var kick := minf(tree.knob("crush_kick"), Augments.CRUSH_KICK_TOP - speed)
+		if kick > 0.0:
+			add_velocity(planar_velocity().normalized() * kick)
 	exceptions.hold(body)
 	var closing := kit.line_closing
 	var landing := _begin_landing(body)
