@@ -7,16 +7,16 @@ extends SceneTree
 # The last blow empties the bar at once and carries him off along the ball's line.
 # A heavy ball's first ram cuts the next rope as well, and its second ram is the last. One just too light needs all three.
 # He folds a finger for every part he has lost. A ball that flies where a finger stood before does not touch him.
-# PLANT --plant-wide-palm -> [with folded fingers only a touch of the drawn hand is a ram]
+# PLANT --plant-wide-palm -> [60 Hz: with folded fingers only a touch of the drawn hand is a ram], [90 Hz: with folded fingers only a touch of the drawn hand is a ram], [120 Hz: with folded fingers only a touch of the drawn hand is a ram]
 # In parts: `--hz=60`, `90` or `120` runs one frame rate, `--part=aimed`, `folded`, `moves` or `post` one group of checks. Without
 # them everything runs, in the same order.
-# PLANT --plant-air -> [the blow falls when the ball touches the drawn hand] [a ball that passes clear of the hand is no ram]
-# PLANT --plant-near-miss -> [a ball that passes clear of the hand is no ram] : and no other check
-# PLANT --plant-fetch -> [a ball that passes clear of the hand is no ram]
-# PLANT --plant-any-way -> [a ball that drives away from him is no ram]
-# PLANT --plant-high -> [a ball aimed at him meets him]
-# PLANT --plant-post -> [a ball reaches the hand that came down on a post]
-# PLANT --plant-push -> [the ball's path is the same without him]
+# PLANT --plant-air -> [60 Hz, 14 m/s: the blow falls when the ball touches the drawn hand], [60 Hz, 14 m/s: a ball that passes clear of the hand is no ram], [90 Hz, 20 m/s: the blow falls when the ball touches the drawn hand], [90 Hz, 20 m/s: a ball that passes clear of the hand is no ram], [120 Hz, 28 m/s: the blow falls when the ball touches the drawn hand], [120 Hz, 28 m/s: a ball that passes clear of the hand is no ram]
+# PLANT --plant-near-miss -> [60 Hz, 14 m/s: a ball that passes clear of the hand is no ram], [90 Hz, 20 m/s: a ball that passes clear of the hand is no ram], [120 Hz, 28 m/s: a ball that passes clear of the hand is no ram] : and no other check
+# PLANT --plant-fetch -> [60 Hz, 14 m/s: a ball that passes clear of the hand is no ram], [90 Hz, 20 m/s: a ball that passes clear of the hand is no ram], [120 Hz, 28 m/s: a ball that passes clear of the hand is no ram]
+# PLANT --plant-any-way -> [60 Hz: a ball that drives away from him is no ram], [90 Hz: a ball that drives away from him is no ram], [120 Hz: a ball that drives away from him is no ram]
+# PLANT --plant-high -> [60 Hz, 14 m/s: a ball aimed at him meets him], [90 Hz, 20 m/s: a ball aimed at him meets him], [120 Hz, 28 m/s: a ball aimed at him meets him]
+# PLANT --plant-post -> [60 Hz: a ball reaches the hand that came down on a post], [90 Hz: a ball reaches the hand that came down on a post], [120 Hz: a ball reaches the hand that came down on a post]
+# PLANT --plant-push -> [60 Hz: the ball's path is the same without him], [90 Hz: the ball's path is the same without him], [120 Hz: the ball's path is the same without him]
 const T := preload("res://tests/support/t.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const Warden := preload("res://src/combat/warden.gd")
