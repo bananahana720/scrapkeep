@@ -348,6 +348,7 @@ var _hum_lane: AudioStreamPlaybackPolyphonic
 var _gates := {}
 var _fired_this_run := {}
 var _notes: Array = []
+var _second_shatter_at: Array[float] = []
 var _opening: Array = []
 var _shut_until := -1.0
 var scrap_streak := Streak.for_kind("scrap_collected")
@@ -1409,6 +1410,7 @@ var _deferred_landmark_approach := -1.0
 func _process(delta: float) -> void:
 	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
+	_play_due_second_shatters()
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
 		_deferred_landmark_approach = -1.0
@@ -4224,6 +4226,7 @@ func _connect_all(events) -> void:
 		_parameter_armour_arena_entered = false
 		_fired_this_run.clear()
 		_notes.clear()
+		_second_shatter_at.clear()
 		_posture_seen.clear()
 		_guard_steps.clear()
 		_guard_warned.clear()
@@ -4760,6 +4763,18 @@ func _play_due_notes() -> void:
 		elif sound_ready:
 			play(note[1], -PRIORITY_DB[Rows.priority(note[1])], 1.0, "SFX", SfxBank.cause_note_id(note[2]))
 	_notes = waiting
+
+
+func _play_due_second_shatters() -> void:
+	if _second_shatter_at.is_empty():
+		return
+	var waiting: Array[float] = []
+	for due in _second_shatter_at:
+		if due > clock:
+			waiting.append(due)
+		else:
+			play("posture_changed", 6.0, HEAVY_PITCH, "SFX", SHATTER_LOW)
+	_second_shatter_at = waiting
 
 
 static func hum_ratio(gap: float) -> float:
@@ -7018,8 +7033,7 @@ func _on_posture_changed(enemy: Node3D, posture: float, staggered: bool) -> void
 		play("posture_changed", 6.0, 1.0, "SFX", SHATTER_LOW)
 		if int(seen[1]) - chunks > 1 and chunks > 0:
 			# One blow broke two pieces: the second one is heard with its burst, deeper.
-			get_tree().create_timer(BossPosture.SECOND_PIECE_S, false, true).timeout.connect(
-					play.bind("posture_changed", 6.0, HEAVY_PITCH, "SFX", SHATTER_LOW))
+			_second_shatter_at.append(clock + BossPosture.SECOND_PIECE_S)
 	if _is_form_fight(enemy) and chunks > 0:
 		var fell := _guard_step_fell(enemy, bool(seen[0]) and not staggered)
 		_follow_warden_form(posture, staggered, (fell or (shattered and chunks > 0)) and not staggered)

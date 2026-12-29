@@ -108,6 +108,13 @@ func set_armour(share: float) -> void:
 	_had_armour = _had_armour or share > 0.0
 
 
+# The share for a park whose Warden has a weight that breaks two pieces: every plate is on only from that weight on, so
+# a bare place says how much is missing.
+static func toward(weight: float, bar: float) -> float:
+	var plates := floorf(clampf(weight / bar, 0.0, 1.0) * PLATES + 0.001)
+	return maxf(plates / PLATES, 0.01)
+
+
 func clear() -> void:
 	fraction = -1.0
 	armour = -1.0

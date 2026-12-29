@@ -136,6 +136,7 @@ var _slag_floor := HotFloor.new()
 var _lens_clock := 0.0
 var _mount_clock := 0.0
 var _frozen_tick := -1
+var _second_piece_in := 0.0
 var _flaring := -1
 var _shrug_left := -1.0
 var _flare_picked := false
@@ -411,6 +412,11 @@ func advance_frozen_time(delta: float) -> void:
 func _step_encounter(delta: float) -> void:
 	if not _in_play() or target == null:
 		return
+	if _second_piece_in > 0.0:
+		_second_piece_in -= delta
+		if _second_piece_in <= 0.0:
+			_second_piece_in = 0.0
+			_break_second_piece()
 	_since_pulse += delta
 	_step_mounting(delta)
 	_hook("step", [self, delta])
@@ -1511,9 +1517,9 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 		_armed = float(result["dealt"])
 		if fleet != null:
 			fleet.discover("warden_shatter", global_position)
-		if chunks_before - _posture.chunks > 1 and is_inside_tree():
+		if chunks_before - _posture.chunks > 1:
 			# The second piece goes a moment after the first, from the same blow.
-			get_tree().create_timer(BossPosture.SECOND_PIECE_S, false, true).timeout.connect(_break_second_piece)
+			_second_piece_in = BossPosture.SECOND_PIECE_S
 	if _posture.staggered and not was_staggered:
 		_begin_stagger()
 	_publish_posture(before)
