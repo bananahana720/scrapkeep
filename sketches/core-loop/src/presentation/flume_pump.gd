@@ -773,7 +773,7 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> voi
 
 # The same for what tells of harm still to come.
 func _warn(sound_id: String, at: Vector3, pitch: float, volume_db: float) -> void:
-	var sound = Anchor.WorldSound.audio
+	var sound: Node = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.warn_at(sound_id, at, volume_db, pitch)
 

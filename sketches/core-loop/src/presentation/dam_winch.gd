@@ -467,7 +467,7 @@ const CALL_DB := {"quick_sync_horn": 4.0, "sluice_gush_roar": 9.0}
 
 
 func _warn(sound_id: String, at: Vector3, pitch: float, db: float) -> void:
-	var sound = Anchor.WorldSound.audio
+	var sound: Node = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.warn_at(sound_id, at, db, pitch)
 

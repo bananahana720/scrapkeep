@@ -48,8 +48,8 @@ func _run() -> void:
 		enemy.set_physics_process(false)
 		if i == 0:
 			struck = enemy
-	for bus in ["Music", "Ambient"]:
-		_audio.set_volume(bus, 0.0)
+	_audio.set_volume("Music", 0.0)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Ambient"), true)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("StingerMusic"), true)
 	await _take(3.0)
 	for i in TRIES:

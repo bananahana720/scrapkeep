@@ -515,15 +515,6 @@ func _voice_level(id: int, db: float) -> void:
 	_voice_goals[id] = db
 
 
-# The level at which each flat voice is heard now, by its id.
-func voice_levels() -> Dictionary:
-	var levels := {}
-	for id: int in _voice_db:
-		if _voice_live(id):
-			levels[id] = float(_voice_db[id][4])
-	return levels
-
-
 func step_voice_levels(delta: float) -> void:
 	for id: int in _voice_goals.keys():
 		var row: Array = _voice_db.get(id, [])
@@ -2142,6 +2133,17 @@ func _pump(virtual_frames := -1) -> void:
 
 
 func pump_telemetry() -> Dictionary:
+	var voice_levels := {}
+	for id: int in _voice_db:
+		if _voice_live(id):
+			voice_levels[id] = float(_voice_db[id][4])
+	var band_levels := {}
+	for vid: int in _ace_players:
+		var p: AudioStreamPlayer = _ace_players[vid]
+		band_levels[vid] = {"at_s": p.get_playback_position(), "db": p.volume_db, "voice_db": -INF}
+	for v: AceSequencer.Voice in (ace.voices if ace != null else []):
+		if band_levels.has(v.get_instance_id()) and v.effective_gain > 0.00001:
+			band_levels[v.get_instance_id()]["voice_db"] = linear_to_db(v.effective_gain)
 	return {
 		"warm_pumps": _stage_warm_pumps,
 		"last_pumped_frames": _last_pumped_frames,
@@ -2150,6 +2152,8 @@ func pump_telemetry() -> Dictionary:
 		"stinger_queued": _ring_capacity - _stinger_pb.get_frames_available() if _stinger_pb != null else -1,
 		"band_players": _ace_players.size(),
 		"band_players_off_ms": _band_players_off_ms(),
+		"voice_levels": voice_levels,
+		"band_levels": band_levels,
 	}
 
 
@@ -2163,18 +2167,6 @@ func _band_players_off_ms() -> float:
 		if p != null and p.playing:
 			worst = maxf(worst, absf(p.get_playback_position() - _ace_stream_seconds(v)) * 1000.0)
 	return worst
-
-
-# Each player of the band by its voice's id: where in its recording it stands, its level, and the level of its voice,
-# -INF while that has not begun.
-func band_levels() -> Dictionary:
-	var levels := {}
-	for vid: int in _ace_players:
-		levels[vid] = {"at_s": _ace_players[vid].get_playback_position(), "db": _ace_players[vid].volume_db, "voice_db": -INF}
-	for v: AceSequencer.Voice in ace.voices if ace != null else []:
-		if levels.has(v.get_instance_id()) and v.effective_gain > 0.00001:
-			levels[v.get_instance_id()]["voice_db"] = linear_to_db(v.effective_gain)
-	return levels
 
 
 func _transport_usec() -> int:

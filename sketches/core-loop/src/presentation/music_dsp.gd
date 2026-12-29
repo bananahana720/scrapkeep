@@ -35,7 +35,7 @@ const HIGHEST_OF_RATE := 0.465
 
 const GLIDE_DOWN_S := 0.08
 const GLIDE_UP_S := 0.45
-const OPEN_STEP_S := 1.0 / 60.0
+const OPEN_STEP_S := 0.016667
 
 const REVERB_ROOM_SIZE := 0.35
 const REVERB_DAMPING := 0.6

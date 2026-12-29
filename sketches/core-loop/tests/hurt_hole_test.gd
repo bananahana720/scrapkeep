@@ -458,7 +458,7 @@ func _follow(seconds: float) -> Dictionary:
 
 func _another_song() -> void:
 	_audio.bake_now()
-	for i in 600:
+	for i in 300:
 		if _audio.ace_playing():
 			break
 		await process_frame

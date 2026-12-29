@@ -216,7 +216,7 @@ func _fader(bus: String) -> float:
 func _flat_voices(audio, hz: int) -> void:
 	audio.clear_sound_gap()
 	audio.play("class_up", 0.0, 1.0, "SFX", ROOM_FOR[1])
-	var before: Dictionary = audio.voice_levels()
+	var before: Dictionary = audio.pump_telemetry()["voice_levels"]
 	audio.play("player_hit", 0.0, 1.0, "SFX", ROOM_FOR[0])
 	var row: Dictionary = MixRows.MAKE_ROOM[ROOM_FOR[0]]
 	if not t.check("%d Hz: a flat voice plays" % hz, before.size() == 1, str(before)):
@@ -226,7 +226,7 @@ func _flat_voices(audio, hz: int) -> void:
 	var last: float = before[id]
 	for i in ceili(hz * 0.25):
 		audio.step_voice_levels(1.0 / hz)
-		var now: float = audio.voice_levels().get(id, last)
+		var now: float = audio.pump_telemetry()["voice_levels"].get(id, last)
 		largest = maxf(largest, absf(now - last))
 		last = now
 	t.check("%d Hz: it makes room in steps of at most %.1f dB, and all of it" % [hz, STEP_DB],
@@ -260,7 +260,7 @@ func _band(audio, hz: int) -> void:
 		for bus: String in before:
 			darkest = minf(darkest, _low_pass(bus).cutoff_hz)
 			_note_opening(opened, bus, before[bus], hz)
-		var levels: Dictionary = audio.band_levels()
+		var levels: Dictionary = audio.pump_telemetry()["band_levels"]
 		for vid: int in levels:
 			var player: Dictionary = levels[vid]
 			if not due.has(vid):
