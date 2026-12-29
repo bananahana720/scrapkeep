@@ -26,6 +26,7 @@ assets/music_ace/.gdignore
 !assets/cosmetics/decals/*.png.import
 !assets/models/warden_mantle_*.png.import
 !assets/models/world_one/dw_*.png.import
+!assets/models/world_three/iw_*_rope_fray_tex.png.import
 # Event-set WAVs load as PCM (compress/mode=0): the bank decodes their 16-bit data, which QOA hides.
 !assets/audio/event_set/*.wav.import
 # Pilot animation GLBs keep their _loop clip names: name suffixes off, loop clips set (PE round 2, 2026-10-11).

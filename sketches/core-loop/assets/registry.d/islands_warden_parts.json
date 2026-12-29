@@ -107,8 +107,14 @@
    "loader": "src/boss/islands_warden.gd (Islands Warden severed strand end)",
    "provenance": {
     "recipe": "tools/blender/world_three/iw_strand.py",
-    "note": "24 m parted mooring strand bursting open like a flower: intact lower end matching iw_strand, splayed ropes & fibre tufts, second snapped open steel band. Origin bottom center."
-   }
+    "note": "24 m parted mooring strand opening like a broom: lower end matches iw_strand, 12-14 double-sided alpha fibre cards + 16-34 real thin 3-sided yarns per strand end (golden inside, weathered grey outside). Origin bottom center."
+   },
+   "exception": {
+    "tris": 26000,
+    "verts": 78000,
+    "draws": 3
+   },
+   "exception_why": "37 broom-frayed strand ends with alpha fibre cards and real 3-sided thin yarns."
   },
   {
    "id": "iw_winch",
@@ -121,8 +127,8 @@
     "note": "Ø22.3 x 5 m flanged winch drum (center Y=0, deck Y=-2.0 m), timber & iron bed, brake band, pawl, bull-gear, stacked rope wraps, separate Tooth (Y=-1.25) and Tooth2 (Y=+1.75) weak-point bands."
    },
    "exception": {
-    "tris": 10500,
-    "verts": 31500,
+    "tris": 19000,
+    "verts": 57000,
     "draws": 6
    },
    "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes for independent tipping/breaking."
@@ -138,8 +144,8 @@
     "note": "One weak-point band (Tooth) snapped & sprung open, Drum tipped 20 deg."
    },
    "exception": {
-    "tris": 10500,
-    "verts": 31500,
+    "tris": 19000,
+    "verts": 57000,
     "draws": 6
    },
    "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
@@ -155,8 +161,8 @@
     "note": "Both weak-point bands snapped open, Drum tipped 20 deg."
    },
    "exception": {
-    "tris": 10500,
-    "verts": 31500,
+    "tris": 19000,
+    "verts": 57000,
     "draws": 6
    },
    "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
@@ -194,8 +200,8 @@
     "note": "Ø7 x 5 m netted stone/scrap ballast sack with separate mid-height Band node. Centre pivot."
    },
    "exception": {
-    "tris": 1500,
-    "verts": 4500,
+    "tris": 6000,
+    "verts": 18000,
     "draws": 4
    },
    "exception_why": "Separate Ballast (3) and Band (1) nodes for independent burst animation."
@@ -211,8 +217,8 @@
     "note": "Burst net sack with spilled boulders and snapped waist Band node. Centre pivot."
    },
    "exception": {
-    "tris": 1500,
-    "verts": 4500,
+    "tris": 6000,
+    "verts": 18000,
     "draws": 4
    },
    "exception_why": "Separate Ballast (3) and Band (1) nodes."
@@ -248,6 +254,28 @@
    "provenance": {
     "recipe": "tools/blender/world_three/iw_rig_extras.py",
     "note": "Forged Ø18 m outer eye ring (1.5 m thick, normal +Z), bright worn inner groove."
+   }
+  },
+  {
+   "id": "iw_strand_torn_rope_fray_tex",
+   "path": "res://assets/models/world_three/iw_strand_torn_rope_fray_tex.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/models/world_three/iw_strand_torn.glb (extracted glTF alpha fibre card texture)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_strand.py",
+    "note": "256x256 RGBA alpha-masked broom-fibre card texture packed in iw_strand_torn.glb and extracted by Godot import."
+   }
+  },
+  {
+   "id": "iw_whip_rope_fray_tex",
+   "path": "res://assets/models/world_three/iw_whip_rope_fray_tex.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/models/world_three/iw_whip.glb (extracted glTF alpha fibre card texture)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/iw_rig_extras.py",
+    "note": "256x256 RGBA alpha-masked broom-fibre card texture packed in iw_whip.glb and extracted by Godot import."
    }
   }
  ]
