@@ -14,6 +14,7 @@ const SkyNet := preload("res://src/presentation/sky_net.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const IsleCrown := preload("res://src/presentation/isle_crown.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Cloth := preload("res://src/presentation/highdraft_cloth.gd")
@@ -1298,9 +1299,13 @@ static func _valley(parent: Node3D, state: Updater, map, ground: Callable) -> Ar
 	if dress.get("isle_crown", false):
 		steps.append(_isle_crown.bind(parent.get_parent(), state, map, ground))
 	steps.append(func() -> void:
-		_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground))
+		var dikes := _seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
+		if dikes != null:
+			WorldSurface.dress(dikes))
 	steps.append(func() -> void:
-		_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground))
+		var hoodoos := _seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
+		if hoodoos != null:
+			WorldSurface.dress(hoodoos))
 	steps.append(_launch_beacons.bind(root, map, ground))
 	steps.append(_canopy_rigging.bind(root, map, ground))
 	steps.append_array(_built_examples(root, map, ground))
