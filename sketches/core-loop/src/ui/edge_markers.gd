@@ -179,6 +179,8 @@ var _in_spray := false
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
+# Whether the slam's own key stands at the thing to slam: it says the same as the plate, so the plate is away.
+var slam_key_stands := Callable()
 var _off_words := false
 var _deed_away := false
 var sign_rects: Array[Rect2] = []
@@ -788,7 +790,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var all := targets()
 	if fighting():
 		all = _one_aim(all, cam, screen, ball_at)
+	var key_stands: bool = slam_key_stands.is_valid() and slam_key_stands.call()
 	for target in all:
+		if key_stands and target.get("head", "") == "slam":
+			continue
 		var at: Vector3 = target["at"]
 		if not (target["kind"] in GOALS or target.has("job_step")):
 			continue
