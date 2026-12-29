@@ -138,40 +138,34 @@ func _open_spot_drains_seams() -> void:
 		ok = ok and opened_ok and restored_ok
 		w.queue_free()
 		await process_frame
-	# Single shared lamp (>2 m from blow): Sinkhole teal brood seam must drain dark while open and restore on close.
-	var brood := Warden.new()
-	_game.ctx.root.add_child(brood)
-	brood.global_position = _game.ctx.terrain.spawn_point(1) + Vector3.RIGHT * 72.0
-	brood.setup(_game.player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0,
-		{"family": "swarm", "variant": "brood", "stage": 4, "mounting": "sinkhole", "harpoon_anchor": true})
+	# Single shared lamp (>2 m from blow): un-varianted Sinkhole shared seam drains dark while open and restores on close.
+	# (Lamp Warden `variant = "brood"` uses the zinc open-coat contract verified in warden_iron_test.gd.)
+	var sinkhole := Warden.new()
+	_game.ctx.root.add_child(sinkhole)
+	sinkhole.global_position = _game.ctx.terrain.spawn_point(1) + Vector3.RIGHT * 72.0
+	sinkhole.setup(_game.player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0,
+		{"family": "swarm", "stage": 4, "mounting": "sinkhole", "harpoon_anchor": true})
 	for i in 5:
 		await process_frame
-	var brec: Dictionary = assets.warden_of(brood)
-	var bmat := brec.materials.get("ancient_light") as StandardMaterial3D
-	var brest: Color = bmat.emission if bmat != null else Color.BLACK
-	brood.apply_posture_hit({"gain": 100.0})
+	var srec: Dictionary = assets.warden_of(sinkhole)
+	var smat := srec.materials.get("ancient_light") as StandardMaterial3D
+	var srest: Color = smat.emission if smat != null else Color.BLACK
+	sinkhole.apply_posture_hit({"gain": 100.0})
 	for i in 5:
 		await process_frame
-	if T.plant_active("--plant-lit-lime") and bmat != null:
-		bmat.emission_energy_multiplier = 5.0
-	var b_drained: bool = bmat != null and bmat.emission_energy_multiplier <= 0.15
-	if not b_drained:
-		detail += "brood(e=%.2f) " % (bmat.emission_energy_multiplier if bmat != null else -1.0)
-	var brood_crown := brood.find_child("VariantCrown", true, false)
-	if brood_crown != null:
-		for mi: MeshInstance3D in brood_crown.find_children("*", "MeshInstance3D", true, false):
-			var ov := mi.material_override as StandardMaterial3D
-			if ov != null and ov.emission_energy_multiplier > 0.15:
-				b_drained = false
-				detail += "brood_pod(e=%.2f) " % ov.emission_energy_multiplier
-	brood.posture_model().step(brood.stagger_left() + 0.1)
+	if T.plant_active("--plant-lit-lime") and smat != null:
+		smat.emission_energy_multiplier = 5.0
+	var s_drained: bool = smat != null and smat.emission_energy_multiplier <= 0.15
+	if not s_drained:
+		detail += "sinkhole(e=%.2f) " % (smat.emission_energy_multiplier if smat != null else -1.0)
+	sinkhole.posture_model().step(sinkhole.stagger_left() + 0.1)
 	for i in 5:
 		await process_frame
-	var b_restored: bool = bmat != null and bmat.emission.is_equal_approx(brest)
-	if not b_restored:
-		detail += "brood(not-restored) "
-	ok = ok and b_drained and b_restored
-	brood.queue_free()
+	var s_restored: bool = smat != null and smat.emission.is_equal_approx(srest)
+	if not s_restored:
+		detail += "sinkhole(not-restored) "
+	ok = ok and s_drained and s_restored
+	sinkhole.queue_free()
 	await process_frame
 	_t.check("while open the opened part glows cream and secondary seams dim", ok, detail)
 
