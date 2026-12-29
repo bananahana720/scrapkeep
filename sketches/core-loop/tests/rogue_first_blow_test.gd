@@ -86,7 +86,11 @@ func _throw(hz: int, speed: float, first: bool) -> Dictionary:
 		await physics_frame
 		if is_instance_valid(game.world.rogue):
 			break
+	game.ctx.calm = true
 	var rogue: Node3D = game.world.rogue
+	for other in get_tree().get_nodes_in_group("enemy"):
+		if other != rogue and is_instance_valid(other):
+			other.free()
 	if not is_instance_valid(rogue):
 		return out
 	var began := -1
