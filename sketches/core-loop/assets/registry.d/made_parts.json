@@ -9,7 +9,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A rivet at welding heat, standing on its shank in an iron die that is open in front, and the air hammer right above it. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_hot_rivets_rack",
@@ -31,7 +35,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A gun lock, open, lying in a cradle: cocked hammer, leaf spring, trigger and guard. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Separate child meshes (Body, Move, Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth, movement, and sparks animate independently."
   },
   {
    "id": "part_loose_trigger_rack",
@@ -53,7 +61,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A quick-firing gun's long tube on its trunnion, pointing up and away. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_long_barrel_rack",
@@ -75,7 +87,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Cast weights in steps with a lifting eye, as on a weighbridge. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_load_dividend_rack",
@@ -97,7 +113,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A fat shell in its hoist: hoops and posts round it, the lifting wheel on top. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_slag_rounds_rack",
@@ -108,7 +128,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A fat shell in its hoist: hoops and posts round it, the lifting wheel on top. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2750,
+    "verts": 5700
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_double_feed",
@@ -119,7 +144,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Open gravity magazines on one brass receiver, as on a Gardner gun: more shells for one barrel. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_double_feed_rack",
@@ -130,7 +159,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Open gravity magazines on one brass receiver, as on a Gardner gun: more shells for one barrel. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 3050,
+    "verts": 6400
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_focus_lens",
@@ -141,7 +175,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A lighthouse glass in a brass hoop. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_focus_lens_rack",
@@ -152,7 +190,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A lighthouse glass in a brass hoop. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2350
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_horizon_optic",
@@ -163,7 +205,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A ship's rangefinder: one long tube, an eye at each end. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_horizon_optic_rack",
@@ -185,7 +231,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A forge's trip hammer: a cam wheel lifts the great head and lets it fall on a white-hot block. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Separate child meshes (Body, Move, Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth, movement, and sparks animate independently."
   },
   {
    "id": "part_sunforged_core_rack",
@@ -207,7 +257,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Six barrels in a bundle, pointing up, with the crank at the side. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_gatling_heart_rack",
@@ -218,7 +272,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Six barrels in a bundle, pointing up, with the crank at the side. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_rime_rounds",
@@ -229,7 +287,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "An ice plant's compressor and its cold coil: bare copper pipe with a crust of rime along its undersides. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_rime_rounds_rack",
@@ -240,7 +302,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "An ice plant's compressor and its cold coil: bare copper pipe with a crust of rime along its undersides. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 7900
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_galvanic_rounds",
@@ -251,7 +318,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A shell clamped between the two horns of a lightning arrester, wired to both. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_galvanic_rounds_rack",
@@ -273,7 +344,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A four-way pipe piece, a nozzle on every arm. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_cross_split_rack",
@@ -284,7 +359,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A four-way pipe piece, a nozzle on every arm. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_spiral_wave",
@@ -295,7 +374,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "An auger in an open trough that screws every shell on its way out. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_spiral_wave_rack",
@@ -317,7 +400,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A surge generator: three capacitors on a leaning ladder, and the bent copper rods the charge jumps from, ball to ball. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_chain_arc_rack",
@@ -328,7 +415,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A surge generator: three capacitors on a leaning ladder, and the bent copper rods the charge jumps from, ball to ball. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 3900,
+    "verts": 7900
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_grip_tread",
@@ -339,7 +431,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A length of crawler track round two wheels. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_grip_tread_rack",
@@ -350,7 +446,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A length of crawler track round two wheels. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2350
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_vent_baffle",
@@ -361,7 +461,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A ship's ventilator: a bent cowl with a wide mouth and a fan in it. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_vent_baffle_rack",
@@ -383,7 +487,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A buffer spring under a stack of round plates. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_spring_shims_rack",
@@ -394,7 +502,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A buffer spring under a stack of round plates. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_runner_overclock",
@@ -405,7 +517,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A steam engine's governor: two balls that swing out as it runs faster. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_runner_overclock_rack",
@@ -416,7 +532,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A steam engine's governor: two balls that swing out as it runs faster. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_pylon_capacitor",
@@ -427,7 +547,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "The pilot's own wall pylon, small: anchor plate, finned mast and four dark insulators, on a launching spring. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_pylon_capacitor_rack",
@@ -438,7 +562,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "The pilot's own wall pylon, small: anchor plate, finned mast and four dark insulators, on a launching spring. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_live_line",
@@ -449,7 +577,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A short harpoon gun over the drum that holds its line. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_live_line_rack",
@@ -460,7 +592,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A short harpoon gun over the drum that holds its line. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2550,
+    "verts": 5200
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_winch_pawl",
@@ -471,7 +608,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A hand winch seen from the rope's side: drum, falling rope and hook, and the toothed wheel its pawl holds. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Separate child meshes (Body, Move, Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth, movement, and sparks animate independently."
   },
   {
    "id": "part_winch_pawl_rack",
@@ -482,7 +623,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A hand winch seen from the rope's side: drum, falling rope and hook, and the toothed wheel its pawl holds. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2800,
+    "verts": 5800
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_magnet_spool",
@@ -493,7 +639,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "An electromagnet: a blue iron yoke, open end up, a copper winding and its cable on each leg. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_magnet_spool_rack",
@@ -504,7 +654,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "An electromagnet: a blue iron yoke, open end up, a copper winding and its cable on each leg. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2350
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_drop_weight",
@@ -515,7 +669,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A drop hammer: a cast block held high between two rails by a rope over a pulley. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_drop_weight_rack",
@@ -537,7 +695,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A Ruhmkorff spark coil: copper turns between two flanges, and two brass balls a spark apart. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_arc_coil_rack",
@@ -548,7 +710,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A Ruhmkorff spark coil: copper turns between two flanges, and two brass balls a spark apart. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8600
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_rivet_plating",
@@ -559,7 +726,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Armour from boiler plate: three bent courses that overlap, riveted, with the dents of what it stopped. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_rivet_plating_rack",
@@ -570,7 +741,12 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "Armour from boiler plate: three bent courses that overlap, riveted, with the dents of what it stopped. This one is drawn on the road rack, turned finer."
-   }
+   },
+   "exception": {
+    "tris": 2200,
+    "verts": 4900
+   },
+   "exception_why": "Close-up road-rack display mesh (1 draw, within made_parts_test.gd RACK_TRIANGLES=4000), turned finer than the ball-mounted prop."
   },
   {
    "id": "part_ram_plow",
@@ -581,7 +757,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A track plough: two blades that meet in a prow and rise to the sides. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_ram_plow_rack",
@@ -603,7 +783,11 @@
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
     "note": "A wet cell in a black case with two tall poles. This one is drawn on the ball."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Separate child meshes (Body, Move/Spark, Grow1, Grow2) share one material and atlas (made_parts.gd) so growth and moving parts animate independently."
   },
   {
    "id": "part_spare_cell_rack",
