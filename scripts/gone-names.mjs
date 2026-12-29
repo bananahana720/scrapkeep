@@ -274,16 +274,30 @@ export function goneNames(root, { base, sketch = DEFAULT_SKETCH, pr = false } = 
   if ([...before.names].every((name) => kept.has(name))) return [];
   const all = listed(["ls-files", "--cached", "--others", "--exclude-standard", "--", scripts]);
   const texts = new Map(all.map((file) => [file, read(file)]));
-  const now = new Set([...texts.values()].flatMap(memberNames));
-  const gone = [...before.names].filter((name) => !now.has(name));
+  const testsPrefix = `${sketch}/tests/`;
+  const srcNow = new Set();
+  const allNow = new Set();
+  for (const [file, body] of texts) {
+    const declared = memberNames(body);
+    const inTests = file.startsWith(testsPrefix);
+    for (const name of declared) {
+      allNow.add(name);
+      if (!inTests) srcNow.add(name);
+    }
+  }
+  const gone = [...before.names].filter((name) => !srcNow.has(name));
   if (!gone.length) return [];
   const rows = rowsNaming(texts, new Set(gone));
   if (!rows.size) return [];
   const candidates = [];
   for (const [name, naming] of rows) {
+    const scoped = allNow.has(name)
+      ? naming.filter((row) => !row.file.startsWith(testsPrefix))
+      : naming;
+    if (!scoped.length) continue;
     const key = asKey(name);
-    const keyed = new Set(naming.filter(({ text }) => key.test(text)).map(({ file }) => file));
-    const used = naming.filter((row) => uses(row.text, name, keyed.has(row.file), keyed.size > 0));
+    const keyed = new Set(scoped.filter(({ text }) => key.test(text)).map(({ file }) => file));
+    const used = scoped.filter((row) => uses(row.text, name, keyed.has(row.file), keyed.size > 0));
     if (used.length) candidates.push([name, used]);
   }
   if (!candidates.length) return [];

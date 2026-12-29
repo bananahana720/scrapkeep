@@ -71,3 +71,43 @@ test("L66 resolves cross-file consts, tools writers, resource metadata, engine k
   });
   assert.deepEqual(findings, []);
 });
+
+test("L66 handles multiline get_meta/has_meta/set_meta calls with comments and space before paren", () => {
+  const findings = lintMetaSymmetry({
+    srcFiles: [
+      {
+        path: "sketches/core-loop/src/combat/writer.gd",
+        rel: "src/combat/writer.gd",
+        text: ["func w(n):", "\tn.set_meta(", '\t\t"written_multiline",', "\t\ttrue", "\t)"].join(
+          "\n",
+        ),
+      },
+      {
+        path: "sketches/core-loop/src/combat/reader.gd",
+        rel: "src/combat/reader.gd",
+        text: [
+          "func r(n):",
+          "\tvar ok = n.get_meta(",
+          '\t\t"written_multiline"',
+          "\t)",
+          "\tvar bad1 = n.get_meta(",
+          '\t\t"ghost_multiline"',
+          "\t)",
+          "\tvar bad2 = n.has_meta(",
+          "\t\t# comment",
+          '\t\t"ghost_commented"',
+          "\t)",
+          '\tvar bad3 = n.get_meta ("ghost_spaced")',
+        ].join("\n"),
+      },
+    ],
+  });
+  assert.deepEqual(
+    findings.map((f) => [f.rule, f.line]),
+    [
+      ["L66", 5],
+      ["L66", 8],
+      ["L66", 12],
+    ],
+  );
+});

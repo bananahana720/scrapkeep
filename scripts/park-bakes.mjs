@@ -137,14 +137,17 @@ function toolSha({ all, byStamp }, stamps) {
 const MACHINE_M = 16;
 
 // quirk: tools/park_feet_bake.gd works out the same sum over the places of a park's machines.
-function standsSha(sketchDir, id) {
+function standsSha(sketchDir, id, workMachineMaps = null) {
   const file = path.join(sketchDir, "src", "world", "park", "props", `${id}.json`);
   const props = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   const { templates: _templates, litter: _litter, ...stands } = props;
-  const works = path.join(sketchDir, "src", "presentation", "work_machine_rows.json");
-  const machines = existsSync(works)
-    ? (JSON.parse(readFileSync(works, "utf8")).maps[id] ?? [])
-    : [];
+  let machines;
+  if (workMachineMaps !== null) {
+    machines = workMachineMaps[id] ?? [];
+  } else {
+    const works = path.join(sketchDir, "src", "presentation", "work_machine_rows.json");
+    machines = existsSync(works) ? (JSON.parse(readFileSync(works, "utf8")).maps[id] ?? []) : [];
+  }
   stands.work_machines = machines.map(({ at }) => ({ at, size: [MACHINE_M, 0, MACHINE_M] }));
   const cm = [];
   const collect = (what) => {
@@ -176,6 +179,14 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
     if (!hashed.has(file)) hashed.set(file, fileSha(file));
     return hashed.get(file);
   };
+  let workMachineMaps = undefined;
+  const getWorkMachineMaps = () => {
+    if (workMachineMaps === undefined) {
+      const works = path.join(sketchDir, "src", "presentation", "work_machine_rows.json");
+      workMachineMaps = existsSync(works) ? JSON.parse(readFileSync(works, "utf8")).maps : {};
+    }
+    return workMachineMaps;
+  };
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
@@ -206,7 +217,10 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
         }
         if (info.tool_sha256 !== now && !keepsOld)
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
-        if (tool === "park_feet_bake" && info.stands_sha256 !== standsSha(sketchDir, id))
+        if (
+          tool === "park_feet_bake" &&
+          info.stands_sha256 !== standsSha(sketchDir, id, getWorkMachineMaps())
+        )
           reasons.push(`a machine of props/${id}.json or work_machine_rows.json moved`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
           if (shaOnce(path.join(dir, name)) !== want)

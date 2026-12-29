@@ -182,7 +182,22 @@ const spec = hardenGamescopeLaunch(
   },
   env,
 );
-const child = spawn(spec.command, spec.args, { env: spec.env, detached: true });
+let child = null;
+const onSignal = (sig) => {
+  if (child?.pid) {
+    try {
+      process.kill(-child.pid, sig);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+  process.off("SIGINT", onSignal);
+  process.off("SIGTERM", onSignal);
+  process.kill(process.pid, sig);
+};
+process.on("SIGINT", onSignal);
+process.on("SIGTERM", onSignal);
+child = spawn(spec.command, spec.args, { env: spec.env, detached: true });
 let output = "",
   video,
   started,
@@ -373,6 +388,8 @@ for (const stream of [child.stdout, child.stderr])
     if (data.includes("LIVE_DONE") && goal !== "flume") finishCapture();
   });
 const code = await new Promise((resolve) => child.on("close", resolve));
+process.off("SIGINT", onSignal);
+process.off("SIGTERM", onSignal);
 clearTimeout(timeout);
 clearInterval(looking);
 if (sampler && sampler.exitCode === null) await new Promise((done) => sampler.on("close", done));

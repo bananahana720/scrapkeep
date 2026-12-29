@@ -157,6 +157,20 @@ test("L71b unconditionally catches PROCESS_MODE_DISABLED on combat/physics bodie
   ].join("\n");
   assert.deepEqual(lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanFree), []);
 
+  const badUnrelatedFree = [
+    "func freeze_enemy(enemy, spark):",
+    "\tenemy.process_mode = Node.PROCESS_MODE_DISABLED",
+    "\tspark.queue_free()",
+  ].join("\n");
+  assert.deepEqual(
+    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", badUnrelatedFree).map((f) => [
+      f.rule,
+      f.line,
+      f.unconditional,
+    ]),
+    [["L71", 2, true]],
+  );
+
   const cleanHolder = ["func warm():", "\tholder.process_mode = Node.PROCESS_MODE_DISABLED"].join(
     "\n",
   );
@@ -226,6 +240,35 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     "\tloose.free()",
   ].join("\n");
   assert.deepEqual(lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanFree), []);
+
+  const badFarRemove = [
+    "func drop_far(parent, n):",
+    "\tparent.remove_child(n)",
+    "\tvar a := 1",
+    "\tvar b := 2",
+    "\tvar c := 3",
+    "\tvar d := 4",
+    "\tvar e := 5",
+    "\tn.queue_free()",
+  ].join("\n");
+  assert.deepEqual(
+    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", badFarRemove).map((f) => [
+      f.rule,
+      f.line,
+    ]),
+    [["L71", 8]],
+  );
+
+  const cleanReparent = [
+    "func move_then_free(old_parent, new_parent, n):",
+    "\told_parent.remove_child(n)",
+    "\tnew_parent.add_child(n)",
+    "\tn.queue_free()",
+  ].join("\n");
+  assert.deepEqual(
+    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanReparent),
+    [],
+  );
 
   const cleanBareAddChild = [
     "func reparent(pool):",

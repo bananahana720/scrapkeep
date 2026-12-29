@@ -782,7 +782,9 @@ export function classifyFailure({
 }) {
   if (rerunOk) return { kind: "flaky", newChecks: [] };
   if (baseOk === false) {
-    if (baseCached && headChecks.length === 0) return { kind: "pr-red", newChecks: [] };
+    if (headChecks.length === 0 && (baseCached || baseChecks.length > 0)) {
+      return { kind: "pr-red", newChecks: [] };
+    }
     const base = new Set(baseChecks);
     const newChecks = headChecks.filter((check) => !base.has(check));
     return newChecks.length > 0

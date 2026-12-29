@@ -21,7 +21,7 @@ func _initialize() -> void:
 	for p in PILOTS:
 		var marker := "# --- end %s ---" % p
 		var at := src.find(marker)
-		t.check("2 %s has a marked block inside SET_PIECE_LINES" % p, at > table_at, "")
+		t.check("2 %s has a marked block inside SET_PIECE_LINES" % p, table_at >= 0 and at > table_at, "")
 		t.check("3 %s has no marked block in ROWS" % p, src.substr(rows_at, table_at - rows_at).find(marker) == -1, "")
 	var table := {"stand_in": "Lands a second shockwave.", "ult_pins": "Pins last longer."}
 	var by_swap := {"id": "x_a", "effect": "own", "swap": {"ultimate": "stand_in"}}

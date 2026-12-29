@@ -568,3 +568,26 @@ test("blobs() performs zero fetch or ls-tree calls on non-promisor offline repos
     }
   });
 });
+
+test("neverLoaded handles deleted scripts whose basenames contain regex metacharacters or spaces", () => {
+  for (const basename of ["foo(1).gd", "foo+bar.gd", "special name+x[1].gd"]) {
+    repo(
+      {
+        [`src/${basename}`]: "func special_call() -> void:\n\tpass\n",
+        "src/unused+x[1].gd": "func quiet_call() -> void:\n\tpass\n",
+        "src/caller.gd": `const S := preload("res://src/${basename}")\nfunc run(x):\n\tx.special_call()\n\tx.quiet_call()\n`,
+      },
+      ({ root, git, asked }) => {
+        rmSync(path.join(root, SKETCH, "src", basename));
+        rmSync(path.join(root, SKETCH, "src", "unused+x[1].gd"));
+        git("add", "-A");
+        const hits = asked();
+        assert.deepEqual(
+          hits.map(({ name, file }) => `${name} ${path.basename(file)}`),
+          ["special_call caller.gd"],
+          basename,
+        );
+      },
+    );
+  }
+});

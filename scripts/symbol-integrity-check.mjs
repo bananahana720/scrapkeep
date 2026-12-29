@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { gitLines } from "./lib/git.mjs";
 
 export const GODOT_BUILTIN_UI_ACTIONS = new Set([
@@ -79,21 +80,19 @@ const GLOBAL_SHADER_CALL_RE = new RegExp(
   `\\bglobal_shader_parameter_(?:set|get|add|remove)\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`,
   "g",
 );
-const ACTION_CALL_RE = new RegExp(
-  `\\b(?:is_action(?:_just)?_(?:pressed|released)|is_action|get_action_(?:raw_)?strength)\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`,
-  "g",
-);
 const INPUT_MULTI_ACTION_START_RE = /\bInput\.get_(?:axis|vector)\s*\(/g;
 const STR_NAME_LITERAL_RE = /(?:&|StringName\s*\(\s*&?)?["']([^"']+)["']/g;
-const LITERAL_LOAD_RE = /\b(?:pre)?load\s*\(\s*["'](res:\/\/[^"']+)["']\s*[,)]/g;
-const BUS_INDEX_RE = new RegExp(
-  `\\bAudioServer\\.get_bus_index\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`,
-  "g",
+const LITERAL_LOAD_ARGS_RE = new RegExp(
+  `^\\s*\\(${WS_OR_COMMENT}["'](res:\\/\\/[^"']+)["']${WS_OR_COMMENT}[,)]`,
 );
-const AUDIO_SET_VOLUME_LIT_RE = new RegExp(
-  `\\b_?audio\\.set_volume\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`,
-  "g",
-);
+const ACTION_CALL_HEAD_RE =
+  /\b(?:is_action(?:_just)?_(?:pressed|released)|is_action|get_action_(?:raw_)?strength)$/;
+const ACTION_CALL_ARGS_RE = new RegExp(`^\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`);
+const SET_VOLUME_ARGS_RE = new RegExp(`^\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`);
+const BUS_INDEX_ARGS_RE = new RegExp(`^\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`);
+const AUDIO_RECEIVER_RE = /audio|sound|sfx|mixer/i;
+const SETTINGS_RECEIVER_RE = /^(?:settings|store|prefs|cfg|config)$/i;
+const SETTINGS_STORE_BUS_RE = /^(?:master|overall|music|sfx|ui|voice|ambient)$/;
 const LEGACY_CONNECT_RE = new RegExp(`\\.connect\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`, "g");
 const LEGACY_EMIT_SIGNAL_RE = new RegExp(
   `\\bemit_signal\\s*\\(${WS_OR_COMMENT}${STR_NAME_ARG}`,
@@ -104,16 +103,17 @@ const PILOT_API_RE = new RegExp(
   "g",
 );
 const RELICS_FITS_RE = new RegExp(
-  `\\bRelics\\.fits\\s*\\([^,\\n]+,${WS_OR_COMMENT}${STR_NAME_ARG}`,
+  `\\bRelics\\.fits\\s*\\((?:[^,()]|\\([^()]*\\))+,${WS_OR_COMMENT}${STR_NAME_ARG}`,
   "g",
 );
 const PILOT_CMP_RE =
   /\b(?:class_id|pilot_id)\s*(?:==|!=)\s*(?:&|StringName\s*\(\s*&?)?["']([^"']+)["']/g;
+const PILOT_IN_RE = /\b(?:class_id|pilot_id)\s+(?:not\s+)?in\s*\[([^\]]*)\]/g;
 const PILOT_YODA_ANCHOR_RE = /(?:==|!=)\s*(?:class_id|pilot_id)\b/g;
 const PILOT_YODA_LHS_RE =
   /(?:^|[\s(,:=!<>+-])(?:&?["']([^"']+)["']|StringName\s*\(\s*&?["']([^"']+)["']\s*\))\s*$/;
-const CLASS_ID_FIELD_RE = /"class_id"\s*:\s*"([^"]+)"/g;
-const PILOTS_FIELD_RE = /"pilots"\s*:\s*\[([^\]]*)\]/g;
+const CLASS_ID_FIELD_RE = /["']class_id["']\s*:\s*["']([^"']+)["']/g;
+const PILOTS_FIELD_RE = /["']pilots["']\s*:\s*\[([^\]]*)\]/g;
 
 let lastTripleText = null;
 let lastTripleSpans = null;
@@ -407,18 +407,47 @@ export function discoverPilotIds(classDefText) {
   return ids;
 }
 
+function parseTrackedFilesOutput(lines) {
+  const gone = new Set(lines.filter((line) => line.startsWith("R ")).map((line) => line.slice(2)));
+  return new Set(
+    lines
+      .filter((line) => !line.startsWith("R "))
+      .map((line) => line.slice(2))
+      .filter((file) => !gone.has(file)),
+  );
+}
+
 export function trackedSketchFiles(root, relative) {
   const marked = gitLines(
     ["-c", "core.quotePath=false", "ls-files", "-t", "--cached", "--deleted", "--", relative],
     { cwd: root },
   );
-  const gone = new Set(marked.filter((line) => line.startsWith("R ")).map((line) => line.slice(2)));
-  return new Set(
-    marked
-      .filter((line) => !line.startsWith("R "))
-      .map((line) => line.slice(2))
-      .filter((file) => !gone.has(file)),
-  );
+  return parseTrackedFilesOutput(marked);
+}
+
+export function trackedSketchFilesAsync(root, relative) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "git",
+      ["-c", "core.quotePath=false", "ls-files", "-t", "--cached", "--deleted", "--", relative],
+      { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    const chunks = [];
+    const errChunks = [];
+    child.stdout.on("data", (c) => chunks.push(c));
+    child.stderr.on("data", (c) => errChunks.push(c));
+    child.once("error", reject);
+    child.once("close", (code) => {
+      if (code !== 0) {
+        reject(
+          new Error(`git ls-files failed (${code}): ${Buffer.concat(errChunks).toString("utf8")}`),
+        );
+        return;
+      }
+      const raw = Buffer.concat(chunks).toString("utf8").trim();
+      resolve(parseTrackedFilesOutput(raw ? raw.split("\n") : []));
+    });
+  });
 }
 
 export function collectShaderParamCalls(file, text) {
@@ -489,71 +518,119 @@ export function lintGlobalShaderParams(file, text, globals) {
   return out;
 }
 
+function isWordCode(code) {
+  return (
+    (code >= 97 && code <= 122) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 48 && code <= 57) ||
+    code === 95
+  );
+}
+
 export function lintInputActions(file, text, actions) {
   const hasActionCall = text.includes("is_action") || text.includes("get_action_");
   const hasMulti = text.includes("Input.get_");
   if (!hasActionCall && !hasMulti) return [];
   const out = [];
-  let m;
   if (hasActionCall) {
-    ACTION_CALL_RE.lastIndex = 0;
-    while ((m = ACTION_CALL_RE.exec(text)) !== null) {
-      const action = m[1];
-      if (actions.has(action)) continue;
-      if (isMatchInCommentOrString(text, m.index)) continue;
-      out.push({
-        rule: "L64",
-        path: file,
-        line: lineNumberAt(text, m.index),
-        message: `input action "${action}" is not registered in bindings.gd, project.godot [input], or Godot ui_* builtins`,
-        unconditional: true,
-      });
+    let pos = text.indexOf("_action");
+    while (pos >= 0) {
+      let end = pos + 7;
+      while (end < text.length && isWordCode(text.charCodeAt(end))) end++;
+      let start = pos;
+      while (start > 0 && isWordCode(text.charCodeAt(start - 1))) start--;
+      const name = text.slice(start, end);
+      if (ACTION_CALL_HEAD_RE.test(name)) {
+        const am = ACTION_CALL_ARGS_RE.exec(text.slice(end, Math.min(text.length, end + 256)));
+        if (am) {
+          const action = am[1];
+          if (!actions.has(action) && !isMatchInCommentOrString(text, start)) {
+            out.push({
+              rule: "L64",
+              path: file,
+              line: lineNumberAt(text, start),
+              message: `input action "${action}" is not registered in bindings.gd, project.godot [input], or Godot ui_* builtins`,
+              unconditional: true,
+            });
+          }
+        }
+      }
+      pos = text.indexOf("_action", end);
     }
   }
   if (hasMulti) {
-    INPUT_MULTI_ACTION_START_RE.lastIndex = 0;
-    while ((m = INPUT_MULTI_ACTION_START_RE.exec(text)) !== null) {
-      if (isMatchInCommentOrString(text, m.index)) continue;
-      const openIdx = m.index + m[0].length - 1;
-      const inner = stripGdLineCommentsPreserveStrings(extractParenInner(text, openIdx));
-      let line = 0;
-      STR_NAME_LITERAL_RE.lastIndex = 0;
-      let argMatch;
-      while ((argMatch = STR_NAME_LITERAL_RE.exec(inner)) !== null) {
-        const action = argMatch[1];
-        if (!actions.has(action)) {
-          line ||= lineNumberAt(text, m.index);
-          out.push({
-            rule: "L64",
-            path: file,
-            line,
-            message: `input action "${action}" in Input.get_axis/get_vector is not registered`,
-            unconditional: true,
-          });
+    let pos = text.indexOf("Input.get_");
+    while (pos >= 0) {
+      if (pos === 0 || !isWordCode(text.charCodeAt(pos - 1))) {
+        INPUT_MULTI_ACTION_START_RE.lastIndex = pos;
+        const m = INPUT_MULTI_ACTION_START_RE.exec(text);
+        if (m && m.index === pos && !isMatchInCommentOrString(text, pos)) {
+          const openIdx = pos + m[0].length - 1;
+          const inner = stripGdLineCommentsPreserveStrings(extractParenInner(text, openIdx));
+          let line = 0;
+          STR_NAME_LITERAL_RE.lastIndex = 0;
+          let argMatch;
+          while ((argMatch = STR_NAME_LITERAL_RE.exec(inner)) !== null) {
+            const action = argMatch[1];
+            if (!actions.has(action)) {
+              line ||= lineNumberAt(text, pos);
+              out.push({
+                rule: "L64",
+                path: file,
+                line,
+                message: `input action "${action}" in Input.get_axis/get_vector is not registered`,
+                unconditional: true,
+              });
+            }
+          }
         }
       }
+      pos = text.indexOf("Input.get_", pos + 10);
     }
   }
   return out;
 }
 
 export function lintLiteralLoads(file, text, existsTarget) {
-  if (!text.includes("load(") || !text.includes("res://")) return [];
+  if (!text.includes("load") || !text.includes("res://")) return [];
   const out = [];
-  LITERAL_LOAD_RE.lastIndex = 0;
-  let m;
-  while ((m = LITERAL_LOAD_RE.exec(text)) !== null) {
-    const resPath = m[1];
-    const targetRel = resPath.slice("res://".length);
-    if (existsTarget(targetRel)) continue;
-    if (isMatchInCommentOrString(text, m.index)) continue;
-    out.push({
-      rule: "L64",
-      path: file,
-      line: lineNumberAt(text, m.index),
-      message: `literal preload/load targets missing resource "${resPath}"`,
-      unconditional: true,
-    });
+  let pos = text.indexOf("load");
+  while (pos >= 0) {
+    const after = pos + 4;
+    let callStart = -1;
+    if (
+      pos >= 3 &&
+      text.charCodeAt(pos - 3) === 112 &&
+      text.charCodeAt(pos - 2) === 114 &&
+      text.charCodeAt(pos - 1) === 101
+    ) {
+      if (pos === 3 || !isWordCode(text.charCodeAt(pos - 4))) callStart = pos - 3;
+    } else if (pos === 0 || !isWordCode(text.charCodeAt(pos - 1))) {
+      callStart = pos;
+    }
+    if (callStart >= 0 && after < text.length) {
+      let open = after;
+      while (open < text.length && (text.charCodeAt(open) === 32 || text.charCodeAt(open) === 9)) {
+        open++;
+      }
+      if (open < text.length && text.charCodeAt(open) === 40) {
+        const am = LITERAL_LOAD_ARGS_RE.exec(text.slice(open, Math.min(text.length, open + 512)));
+        if (am) {
+          const resPath = am[1];
+          const targetRel = resPath.slice("res://".length);
+          if (!existsTarget(targetRel) && !isMatchInCommentOrString(text, callStart)) {
+            out.push({
+              rule: "L64",
+              path: file,
+              line: lineNumberAt(text, callStart),
+              message: `literal preload/load targets missing resource "${resPath}"`,
+              unconditional: true,
+            });
+          }
+        }
+      }
+    }
+    pos = text.indexOf("load", after);
   }
   return out;
 }
@@ -584,35 +661,64 @@ export function lintAudioBuses(
   }
   const out = [];
   if (text.includes("get_bus_index")) {
-    BUS_INDEX_RE.lastIndex = 0;
-    let m;
-    while ((m = BUS_INDEX_RE.exec(text)) !== null) {
-      const bus = m[1];
-      if (audioServerBuses.has(bus)) continue;
-      if (isMatchInCommentOrString(text, m.index)) continue;
-      out.push({
-        rule: "L64",
-        path: file,
-        line: lineNumberAt(text, m.index),
-        message: `AudioServer.get_bus_index("${bus}") does not match any registered audio bus`,
-        unconditional: true,
-      });
+    let pos = text.indexOf("AudioServer.get_bus_index");
+    while (pos >= 0) {
+      if (pos === 0 || !isWordCode(text.charCodeAt(pos - 1))) {
+        const after = pos + 25;
+        const am = BUS_INDEX_ARGS_RE.exec(text.slice(after, Math.min(text.length, after + 256)));
+        if (am) {
+          const bus = am[1];
+          if (!audioServerBuses.has(bus) && !isMatchInCommentOrString(text, pos)) {
+            out.push({
+              rule: "L64",
+              path: file,
+              line: lineNumberAt(text, pos),
+              message: `AudioServer.get_bus_index("${bus}") does not match any registered audio bus`,
+              unconditional: true,
+            });
+          }
+        }
+      }
+      pos = text.indexOf("AudioServer.get_bus_index", pos + 25);
     }
   }
   if (text.includes("set_volume")) {
-    AUDIO_SET_VOLUME_LIT_RE.lastIndex = 0;
-    let m;
-    while ((m = AUDIO_SET_VOLUME_LIT_RE.exec(text)) !== null) {
-      const bus = m[1];
-      if (audioVolumeBuses.has(bus)) continue;
-      if (isMatchInCommentOrString(text, m.index)) continue;
-      out.push({
-        rule: "L64",
-        path: file,
-        line: lineNumberAt(text, m.index),
-        message: `audio.set_volume("${bus}", ...) is silently dropped; valid volume buses are ${[...audioVolumeBuses].sort().join(", ")}`,
-        unconditional: true,
-      });
+    const hasSettingsStore = text.includes("settings_store.gd") || text.includes("SettingsStore");
+    let pos = text.indexOf(".set_volume");
+    while (pos >= 0) {
+      const after = pos + 11;
+      let rStart = pos;
+      while (rStart > 0 && isWordCode(text.charCodeAt(rStart - 1))) rStart--;
+      if (rStart < pos) {
+        const firstCh = text.charCodeAt(rStart);
+        const validStart =
+          (firstCh >= 65 && firstCh <= 90) || (firstCh >= 97 && firstCh <= 122) || firstCh === 95;
+        if (validStart) {
+          const am = SET_VOLUME_ARGS_RE.exec(text.slice(after, Math.min(text.length, after + 256)));
+          if (am) {
+            const receiver = text.slice(rStart, pos);
+            const bus = am[1];
+            if (
+              !audioVolumeBuses.has(bus) &&
+              !(
+                (hasSettingsStore || SETTINGS_RECEIVER_RE.test(receiver)) &&
+                !AUDIO_RECEIVER_RE.test(receiver) &&
+                SETTINGS_STORE_BUS_RE.test(bus)
+              ) &&
+              !isMatchInCommentOrString(text, rStart)
+            ) {
+              out.push({
+                rule: "L64",
+                path: file,
+                line: lineNumberAt(text, rStart),
+                message: `${receiver}.set_volume("${bus}", ...) is silently dropped; valid volume buses are ${[...audioVolumeBuses].sort().join(", ")}`,
+                unconditional: true,
+              });
+            }
+          }
+        }
+      }
+      pos = text.indexOf(".set_volume", after);
     }
     if (text.includes("for ") && text.includes("audio.set_volume")) {
       const lines = text.split("\n");
@@ -629,15 +735,15 @@ export function lintAudioBuses(
         const candidates = [...loop[3].matchAll(/["']([^"']+)["']/g)].map((hit) => hit[1]);
         if (candidates.length === 0) continue;
         const callRe = new RegExp(
-          `\\b((?:\\w+\\.)*_?audio)\\.set_volume\\s*\\(\\s*${iterVar}\\b`,
+          `\\b((?:\\w+\\.)*\\w*audio\\w*)\\.set_volume\\s*\\(\\s*${iterVar}\\b`,
           "g",
         );
         const seedRe = new RegExp(
-          `(?:^|;)\\s*((?:\\w+\\.)*_?audio)\\.volumes\\s*\\[\\s*${iterVar}\\s*\\]\\s*=(?!=)`,
+          `(?:^|;)\\s*((?:\\w+\\.)*\\w*audio\\w*)\\.volumes\\s*\\[\\s*${iterVar}\\s*\\]\\s*=(?!=)`,
           "g",
         );
         const clearRe =
-          /\b((?:\w+\.)*_?audio)\.volumes(?:\.(?:erase|clear|assign)\s*\(|\s*=(?!=))/g;
+          /\b((?:\w+\.)*\w*audio\w*)\.volumes(?:\.(?:erase|clear|assign)\s*\(|\s*=(?!=))/g;
         const inlineBody = loop[4].trim();
         if (inlineBody) {
           let hasInlineCall = false;
@@ -748,8 +854,8 @@ export function lintPilotIds(file, rel, text, pilotIds) {
     text.includes("PilotStory.");
   const hasRelicsFits = text.includes("Relics.fits");
   const hasIdCmp = text.includes("class_id") || text.includes("pilot_id");
-  const hasClassField = text.includes('"class_id"');
-  const hasPilotsField = text.includes('"pilots"');
+  const hasClassField = text.includes('"class_id"') || text.includes("'class_id'");
+  const hasPilotsField = text.includes('"pilots"') || text.includes("'pilots'");
   const isPilotStory = rel === "src/core/pilot_story.gd";
   if (
     !hasApi &&
@@ -796,39 +902,80 @@ export function lintPilotIds(file, rel, text, pilotIds) {
     }
   }
 
-  if (hasIdCmp && (text.includes("==") || text.includes("!="))) {
-    PILOT_CMP_RE.lastIndex = 0;
-    while ((m = PILOT_CMP_RE.exec(text)) !== null) {
-      const id = m[1];
-      if (!id || pilotIds.has(id)) continue;
-      if (isMatchInCommentOrString(text, m.index)) continue;
-      out.push({
-        rule: "L64",
-        path: file,
-        line: lineNumberAt(text, m.index),
-        message: `comparison against non-canonical pilot ID "${id}"`,
-        unconditional: true,
-      });
-    }
-    PILOT_YODA_ANCHOR_RE.lastIndex = 0;
-    while ((m = PILOT_YODA_ANCHOR_RE.exec(text)) !== null) {
-      const lineStart = text.lastIndexOf("\n", m.index - 1) + 1;
-      const lhs = PILOT_YODA_LHS_RE.exec(text.slice(lineStart, m.index));
-      if (!lhs) continue;
-      const id = lhs[1] ?? lhs[2];
-      if (!id || pilotIds.has(id)) continue;
-      if (isMatchInCommentOrString(text, m.index)) continue;
-      out.push({
-        rule: "L64",
-        path: file,
-        line: lineNumberAt(text, m.index),
-        message: `comparison against non-canonical pilot ID "${id}"`,
-        unconditional: true,
-      });
-    }
+  if (
+    hasIdCmp &&
+    (text.includes("==") || text.includes("!=") || (text.includes(" in ") && text.includes("[")))
+  ) {
+    const seenLineStarts = new Set();
+    const scanPilotIdLine = (needle) => {
+      let pos = text.indexOf(needle);
+      while (pos >= 0) {
+        const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+        const lineEnd = text.indexOf("\n", pos);
+        if (!seenLineStarts.has(lineStart)) {
+          seenLineStarts.add(lineStart);
+          const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+          if (!rawLine.trimStart().startsWith("#")) {
+            const hasEq = rawLine.includes("==") || rawLine.includes("!=");
+            if (hasEq) {
+              PILOT_CMP_RE.lastIndex = 0;
+              while ((m = PILOT_CMP_RE.exec(rawLine)) !== null) {
+                const id = m[1];
+                if (!id || pilotIds.has(id)) continue;
+                if (isMatchInCommentOrString(text, lineStart + m.index)) continue;
+                out.push({
+                  rule: "L64",
+                  path: file,
+                  line: lineNumberAt(text, lineStart + m.index),
+                  message: `comparison against non-canonical pilot ID "${id}"`,
+                  unconditional: true,
+                });
+              }
+              PILOT_YODA_ANCHOR_RE.lastIndex = 0;
+              while ((m = PILOT_YODA_ANCHOR_RE.exec(rawLine)) !== null) {
+                const lhs = PILOT_YODA_LHS_RE.exec(rawLine.slice(0, m.index));
+                if (!lhs) continue;
+                const id = lhs[1] ?? lhs[2];
+                if (!id || pilotIds.has(id)) continue;
+                if (isMatchInCommentOrString(text, lineStart + m.index)) continue;
+                out.push({
+                  rule: "L64",
+                  path: file,
+                  line: lineNumberAt(text, lineStart + m.index),
+                  message: `comparison against non-canonical pilot ID "${id}"`,
+                  unconditional: true,
+                });
+              }
+            }
+            if (rawLine.includes(" in ") && rawLine.includes("[")) {
+              PILOT_IN_RE.lastIndex = 0;
+              while ((m = PILOT_IN_RE.exec(rawLine)) !== null) {
+                if (isMatchInCommentOrString(text, lineStart + m.index)) continue;
+                let line = 0;
+                for (const item of m[1].matchAll(STR_NAME_LITERAL_RE)) {
+                  const id = item[1];
+                  if (!id || pilotIds.has(id)) continue;
+                  line ||= lineNumberAt(text, lineStart + m.index);
+                  out.push({
+                    rule: "L64",
+                    path: file,
+                    line,
+                    message: `comparison against non-canonical pilot ID "${id}"`,
+                    unconditional: true,
+                  });
+                }
+              }
+            }
+          }
+        }
+        pos = lineEnd < 0 ? -1 : text.indexOf(needle, lineEnd + 1);
+      }
+    };
+    if (text.includes("class_id")) scanPilotIdLine("class_id");
+    if (text.includes("pilot_id")) scanPilotIdLine("pilot_id");
   }
 
-  if (text.includes('"class_id"')) {
+  if (hasClassField) {
     CLASS_ID_FIELD_RE.lastIndex = 0;
     while ((m = CLASS_ID_FIELD_RE.exec(text)) !== null) {
       const id = m[1];
@@ -844,12 +991,12 @@ export function lintPilotIds(file, rel, text, pilotIds) {
     }
   }
 
-  if (text.includes('"pilots"')) {
+  if (hasPilotsField) {
     PILOTS_FIELD_RE.lastIndex = 0;
     while ((m = PILOTS_FIELD_RE.exec(text)) !== null) {
       if (isMatchInCommentOrString(text, m.index)) continue;
       let line = 0;
-      for (const item of m[1].matchAll(/"([^"]+)"/g)) {
+      for (const item of m[1].matchAll(/["']([^"']+)["']/g)) {
         if (!pilotIds.has(item[1])) {
           line ||= lineNumberAt(text, m.index);
           out.push({

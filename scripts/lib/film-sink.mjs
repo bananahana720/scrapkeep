@@ -5,7 +5,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 // quirk: a separate process owns the module, so it still sees EOF when the recorder is killed. Stop the audio client before removing the sink.
 export async function privateSink(env) {
   const name = "sk_cap_" + process.pid;
-  const guard = spawn(process.execPath, [import.meta.filename, name], {
+  let guard = null;
+  const onSignal = () => {
+    guard?.stdin.end();
+  };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  guard = spawn(process.execPath, [import.meta.filename, name], {
     env,
     detached: true,
     stdio: ["pipe", "pipe", "inherit"],
@@ -15,13 +21,19 @@ export async function privateSink(env) {
     once(guard.stdout, "data").then(() => true),
     closed.then(() => false),
   ]);
-  if (!loaded) throw new Error("Could not create private PulseAudio sink");
+  if (!loaded) {
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+    throw new Error("Could not create private PulseAudio sink");
+  }
   return {
     name,
     own(pid) {
       guard.stdin.write(String(pid) + "\n");
     },
     async close() {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       guard.stdin.end();
       const [code] = await closed;
       if (code !== 0) throw new Error("Private sink cleanup failed");

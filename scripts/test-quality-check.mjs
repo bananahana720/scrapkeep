@@ -1,8 +1,6 @@
 const ASSERT_CALL_RE = /\b((?:_t|t)\.check|check|assert|_report)\s*\(/;
 const EMPTY_GUARD_RE =
   /^(\t*)if\s+(?:not\s+([\w.]+)\.is_empty\s*\(\s*\)|([\w.]+)\.size\s*\(\s*\)\s*(?:>\s*0|>=\s*1|!=\s*0))\s*:(.*)$/;
-const EMPTY_GUARD_GLOBAL_RE =
-  /^(\t*)if\s+(?:not\s+([\w.]+)\.is_empty\s*\(\s*\)|([\w.]+)\.size\s*\(\s*\)\s*(?:>\s*0|>=\s*1|!=\s*0))\s*:(.*)$/gm;
 const ANY_ASSERT_RE = /\b(?:_t|t)\.(?:check|eq|near)\s*\(|\b(?:assert|_report)\s*\(/;
 const FALSE_ASSERT_RE = /(?:check|_report)\s*\([^,\n]+,\s*false\b/;
 const SENTINEL_NEG1_RE = /^\t*var\s+([A-Za-z_]\w*)\s*(?::[^=\n]*)?=\s*-1(?:\.0)?(?:\s|$)/;
@@ -26,6 +24,7 @@ const IN_KW_RE = /\bin\b/;
 const LOWER_BOUND_GUARD_RE = />=\s*0(?:\.0)?\b|>\s*-1\b|!=\s*-1\b|==\s*0\b/;
 const ZERO_OR_NEG_ONE_RE = /^-?0(?:\.0+)?$|^-1(?:\.0+)?$/;
 const SPLIT_BOOL_RE = /\s+(?:and|or)\b/;
+const LT_OR_GT_RE = /<|(?<!-)>/;
 
 function stripComment(line) {
   const hashIdx = line.indexOf("#");
@@ -241,14 +240,23 @@ export function lintL73(file, text) {
   const hasAssertHint =
     text.includes("check(") || text.includes("assert(") || text.includes("_report(");
   const needAndOr = hasAssertHint && text.includes("and") && text.includes("or");
-  const needFindLt = hasAssertHint && text.includes("<") && text.includes("find(");
+  const hasLt = text.includes("<");
+  const needFindLt = hasAssertHint && hasLt && text.includes("find(");
   const needSentinelVar =
     hasAssertHint &&
-    text.includes("<") &&
     text.includes("var ") &&
-    (text.includes("-1") || text.includes("find("));
-  const needGuard = text.includes(".is_empty(") || text.includes(".size(");
-  const needSpin = text.includes("for ") && LARGE_INT_RE.test(text) && FRAME_STEP_RE.test(text);
+    (text.includes("-1") || text.includes("find(")) &&
+    (hasLt || LT_OR_GT_RE.test(text));
+  const hasIsEmpty = text.includes(".is_empty(");
+  const hasSize = text.includes(".size(");
+  const needGuard = (hasIsEmpty || hasSize) && text.includes("if ");
+  const needSpin =
+    text.includes("for ") &&
+    (text.includes("physics_frame") ||
+      text.includes("process_frame") ||
+      text.includes("_physics_process(")) &&
+    LARGE_INT_RE.test(text) &&
+    FRAME_STEP_RE.test(text);
 
   if (!needAndOr && !needFindLt && !needSentinelVar && !needGuard && !needSpin) return [];
 
@@ -256,7 +264,14 @@ export function lintL73(file, text) {
   const getLines = () => (rawLines ??= text.split("\n"));
   const findings = [];
 
-  if (needAndOr && AND_KW_RE.test(text)) {
+  if (
+    needAndOr &&
+    (text.includes(" or") ||
+      text.includes("\tor") ||
+      text.includes(")or") ||
+      text.includes("\nor")) &&
+    AND_KW_RE.test(text)
+  ) {
     const locate = makeLineLocator(text);
     const checkedAssertLines = new Set();
     OR_KW_GLOBAL_RE.lastIndex = 0;
@@ -269,16 +284,39 @@ export function lintL73(file, text) {
       if (curTrim.startsWith("#")) continue;
       const curCode = curRaw.includes("#") ? stripComment(curRaw) : curRaw;
       if (curRaw.includes("#") && curCode.length <= m.index - lineStart) continue;
+      const curHasAssert =
+        curCode.includes("check(") || curCode.includes("assert(") || curCode.includes("_report(");
       if (
+        !curHasAssert &&
         ((curTrim.startsWith("if ") && curCode.trimEnd().endsWith(":")) ||
           curTrim.startsWith("elif ") ||
           curTrim.startsWith("while ") ||
           curTrim.startsWith("return ") ||
-          curTrim.startsWith("var ")) &&
-        !curCode.includes("check(") &&
-        !curCode.includes("assert(") &&
-        !curCode.includes("_report(")
+          curTrim.startsWith("var "))
       ) {
+        continue;
+      }
+      if (curHasAssert && !curCode.trimEnd().endsWith("\\") && parenDelta(curCode) === 0) {
+        const orLine = locate(m.index);
+        if (!checkedAssertLines.has(orLine)) {
+          checkedAssertLines.add(orLine);
+          if (curCode.includes("and")) {
+            const callM = ASSERT_CALL_RE.exec(curCode);
+            if (callM) {
+              const args = parseTopArgs(curCode, callM.index + callM[0].length - 1);
+              const cond = args[callM[1] === "assert" ? 0 : 1] ?? "";
+              if (cond && hasUnparenthesizedMixedAndOr(cond)) {
+                findings.push({
+                  rule: "L73",
+                  path: file,
+                  line: orLine + 1,
+                  message:
+                    "unparenthesized mixed 'and'/'or' in test assertion can pass vacuously; add explicit parentheses",
+                });
+              }
+            }
+          }
+        }
         continue;
       }
       let winStart = lineStart;
@@ -332,42 +370,54 @@ export function lintL73(file, text) {
   if (needFindLt) {
     const locate = makeLineLocator(text);
     const checkedFindLines = new Set();
-    DIRECT_FIND_LT_RE.lastIndex = 0;
-    let m;
-    while ((m = DIRECT_FIND_LT_RE.exec(text)) !== null) {
-      const hitLine = locate(m.index);
-      const lines = getLines();
-      const searchFrom = Math.max(0, hitLine - 6);
-      for (let start = hitLine; start >= searchFrom; start--) {
-        if (checkedFindLines.has(start)) continue;
-        const parsed = parseAssertConditionAt(lines, start);
-        if (!parsed || parsed.endIdx < hitLine) continue;
-        checkedFindLines.add(start);
-        const cond = parsed.cond;
-        if (!cond.includes("find(") || !cond.includes("<")) break;
-        const prevCtx = lines
-          .slice(Math.max(0, start - 6), start)
-          .map(stripIfHash)
-          .join("\n");
-        const fullCtx = prevCtx + "\n" + cond;
-        const localRe = new RegExp(DIRECT_FIND_LT_RE.source, "g");
-        let fm;
-        while ((fm = localRe.exec(cond)) !== null) {
-          if (isZeroOrNegOneRhs(fm[3])) continue;
-          const guarded =
-            fullCtx.includes(".has(") || IN_KW_RE.test(cond) || LOWER_BOUND_GUARD_RE.test(fullCtx);
-          if (!guarded) {
-            findings.push({
-              rule: "L73",
-              path: file,
-              line: start + 1,
-              message:
-                "find()/rfind() compared with '<' without checking >= 0 passes vacuously when -1 (not found)",
-            });
+    let fPos = text.indexOf("find(");
+    let lastFindLineStart = -1;
+    while (fPos >= 0) {
+      const lineStart = text.lastIndexOf("\n", fPos - 1) + 1;
+      const lineEnd = text.indexOf("\n", fPos);
+      if (lineStart !== lastFindLineStart) {
+        lastFindLineStart = lineStart;
+        const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+        if (rawLine.includes("<") && DIRECT_FIND_LT_RE.test(rawLine)) {
+          DIRECT_FIND_LT_RE.lastIndex = 0;
+          const hitLine = locate(lineStart);
+          const lines = getLines();
+          const searchFrom = Math.max(0, hitLine - 6);
+          for (let start = hitLine; start >= searchFrom; start--) {
+            if (checkedFindLines.has(start)) continue;
+            const parsed = parseAssertConditionAt(lines, start);
+            if (!parsed || parsed.endIdx < hitLine) continue;
+            checkedFindLines.add(start);
+            const cond = parsed.cond;
+            if (!cond.includes("find(") || !cond.includes("<")) break;
+            const prevCtx = lines
+              .slice(Math.max(0, start - 6), start)
+              .map(stripIfHash)
+              .join("\n");
+            const fullCtx = prevCtx + "\n" + cond;
+            const localRe = new RegExp(DIRECT_FIND_LT_RE.source, "g");
+            let fm;
+            while ((fm = localRe.exec(cond)) !== null) {
+              if (isZeroOrNegOneRhs(fm[3])) continue;
+              const guarded =
+                fullCtx.includes(".has(") ||
+                IN_KW_RE.test(cond) ||
+                LOWER_BOUND_GUARD_RE.test(fullCtx);
+              if (!guarded) {
+                findings.push({
+                  rule: "L73",
+                  path: file,
+                  line: start + 1,
+                  message:
+                    "find()/rfind() compared with '<' without checking >= 0 passes vacuously when -1 (not found)",
+                });
+              }
+            }
+            break;
           }
         }
-        break;
       }
+      fPos = lineEnd < 0 ? -1 : text.indexOf("find(", lineEnd + 1);
     }
   }
 
@@ -375,44 +425,28 @@ export function lintL73(file, text) {
     const decls = [];
     const seenDeclLine = new Set();
     const locate = makeLineLocator(text);
-    if (text.includes("-1")) {
-      let pos = text.indexOf("-1");
+    const collectDeclsByNeedle = (needle, re) => {
+      let pos = text.indexOf(needle);
       while (pos >= 0) {
         const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+        const lineEnd = text.indexOf("\n", pos);
         if (!seenDeclLine.has(lineStart)) {
-          const lineEnd = text.indexOf("\n", pos);
-          const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
-          if (rawLine.includes("var ")) {
+          const varPos = text.indexOf("var ", lineStart);
+          if (varPos >= 0 && varPos < pos) {
+            const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
             const code = stripIfHash(rawLine);
-            const sm = SENTINEL_NEG1_RE.exec(code);
+            const sm = re.exec(code);
             if (sm) {
               seenDeclLine.add(lineStart);
               decls.push({ line: locate(lineStart), name: sm[1] });
             }
           }
         }
-        pos = text.indexOf("-1", pos + 2);
+        pos = lineEnd < 0 ? -1 : text.indexOf(needle, lineEnd + 1);
       }
-    }
-    if (text.includes("find(")) {
-      let pos = text.indexOf("find(");
-      while (pos >= 0) {
-        const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
-        if (!seenDeclLine.has(lineStart)) {
-          const lineEnd = text.indexOf("\n", pos);
-          const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
-          if (rawLine.includes("var ")) {
-            const code = stripIfHash(rawLine);
-            const sm = SENTINEL_FIND_RE.exec(code);
-            if (sm) {
-              seenDeclLine.add(lineStart);
-              decls.push({ line: locate(lineStart), name: sm[1] });
-            }
-          }
-        }
-        pos = text.indexOf("find(", pos + 5);
-      }
-    }
+    };
+    if (text.includes("-1")) collectDeclsByNeedle("-1", SENTINEL_NEG1_RE);
+    if (text.includes("find(")) collectDeclsByNeedle("find(", SENTINEL_FIND_RE);
     if (decls.length > 0) {
       decls.sort((a, b) => a.line - b.line);
       const lines = getLines();
@@ -450,8 +484,11 @@ export function lintL73(file, text) {
               active.set(name, {
                 name,
                 cmpRe: new RegExp(`(?<![.\\w])${esc}\\s*<=?\\s*([^,\\)\\n]+)`),
+                flippedCmpRe: new RegExp(
+                  `(?:^|[^.\\w])(\\([^()\\n]+\\)|-?\\d+(?:\\.\\d+)?|[A-Za-z_][\\w.]*(?:\\([^()\\n]*\\))?)\\s*>=?\\s*${esc}(?![.\\w])`,
+                ),
                 lowerBoundRe: new RegExp(
-                  `(?<![.\\w])${esc}\\s*(?:>=\\s*0|>\\s*-?\\d|!=\\s*-1)|\\b0(?:\\.0)?\\s*<=?\\s*${esc}\\b`,
+                  `(?<![.\\w])${esc}\\s*(?:>=\\s*0|>\\s*-?\\d|!=\\s*-1)|(?<![.\\w])(?:0(?:\\.0)?\\s*<=?|-1\\s*(?:<|!=))\\s*${esc}\\b`,
                 ),
               });
             }
@@ -462,17 +499,26 @@ export function lintL73(file, text) {
           if (!raw.includes("check(") && !raw.includes("assert(") && !raw.includes("_report(")) {
             continue;
           }
-          if (!raw.includes("<")) {
-            const ln = stripIfHash(raw);
-            if (!ln.trimEnd().endsWith("\\") && parenDelta(ln) <= 0) continue;
+          const ln = stripIfHash(raw);
+          const isMultiline = ln.trimEnd().endsWith("\\") || parenDelta(ln) > 0;
+          if (!isMultiline) {
+            if (!ln.includes("<") && !ln.includes(">")) continue;
+            let mentionsActive = false;
+            for (const name of active.keys()) {
+              if (ln.includes(name)) {
+                mentionsActive = true;
+                break;
+              }
+            }
+            if (!mentionsActive) continue;
           }
           const parsed = parseAssertConditionAt(lines, i);
-          if (!parsed || !parsed.cond.includes("<")) continue;
+          if (!parsed || (!parsed.cond.includes("<") && !parsed.cond.includes(">"))) continue;
           const cond = parsed.cond;
           let prevVarCtx = null;
           for (const entry of active.values()) {
             if (!cond.includes(entry.name)) continue;
-            const cm = entry.cmpRe.exec(cond);
+            const cm = entry.cmpRe.exec(cond) ?? entry.flippedCmpRe.exec(cond);
             if (!cm || isZeroOrNegOneRhs(cm[1])) continue;
             prevVarCtx ??=
               lines
@@ -495,76 +541,97 @@ export function lintL73(file, text) {
     }
   }
 
-  if (needGuard && text.includes("if ")) {
-    const locate = makeLineLocator(text);
-    EMPTY_GUARD_GLOBAL_RE.lastIndex = 0;
-    let gm;
-    while ((gm = EMPTY_GUARD_GLOBAL_RE.exec(text)) !== null) {
-      const i = locate(gm.index);
-      const lines = getLines();
-      const ln = stripIfHash(lines[i]);
-      const guardM = EMPTY_GUARD_RE.exec(ln);
-      if (!guardM) continue;
-      const baseInd = guardM[1].length;
-      const target = guardM[2] ?? guardM[3];
-      const inlineBody = guardM[4].trim();
-      let body = "";
-      let nextSibling = "";
-      if (inlineBody) {
-        body = inlineBody;
-        for (let j = i + 1; j < lines.length; j++) {
-          const jCode = stripIfHash(lines[j]);
-          if (!jCode.trim()) continue;
-          const ind = INDENT_RE.exec(jCode)[0].length;
-          if (ind === baseInd) nextSibling = jCode.trim();
-          break;
+  if (needGuard) {
+    const candidateStarts = new Set();
+    const scanNeedle = (needle) => {
+      let pos = text.indexOf(needle);
+      while (pos >= 0) {
+        const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+        if (!candidateStarts.has(lineStart)) {
+          const lineEnd = text.indexOf("\n", pos);
+          const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+          if (rawLine.includes("if ")) {
+            const ln = stripIfHash(rawLine);
+            if (EMPTY_GUARD_RE.test(ln)) candidateStarts.add(lineStart);
+          }
         }
-      } else {
-        const bodyLines = [];
-        for (let j = i + 1; j < lines.length; j++) {
-          const jCode = stripIfHash(lines[j]);
-          if (!jCode.trim()) continue;
-          const ind = INDENT_RE.exec(jCode)[0].length;
-          if (ind <= baseInd) {
+        pos = text.indexOf(needle, pos + needle.length);
+      }
+    };
+    if (hasIsEmpty) scanNeedle(".is_empty(");
+    if (hasSize) scanNeedle(".size(");
+    if (candidateStarts.size > 0) {
+      const sortedStarts = [...candidateStarts].sort((a, b) => a - b);
+      const locate = makeLineLocator(text);
+      const lines = getLines();
+      for (const lineStart of sortedStarts) {
+        const i = locate(lineStart);
+        const ln = stripIfHash(lines[i]);
+        const guardM = EMPTY_GUARD_RE.exec(ln);
+        if (!guardM) continue;
+        const baseInd = guardM[1].length;
+        const target = guardM[2] ?? guardM[3];
+        const inlineBody = guardM[4].trim();
+        let body = "";
+        let nextSibling = "";
+        if (inlineBody) {
+          body = inlineBody;
+          for (let j = i + 1; j < lines.length; j++) {
+            const jCode = stripIfHash(lines[j]);
+            if (!jCode.trim()) continue;
+            const ind = INDENT_RE.exec(jCode)[0].length;
             if (ind === baseInd) nextSibling = jCode.trim();
             break;
           }
-          bodyLines.push(jCode);
-        }
-        body = bodyLines.join("\n");
-      }
-      if (
-        ANY_ASSERT_RE.test(body) &&
-        !FALSE_ASSERT_RE.test(body) &&
-        !RETURN_KW_RE.test(body) &&
-        !ELSE_ELIF_RE.test(nextSibling)
-      ) {
-        const lookFrom = Math.max(0, i - 15);
-        const prevSlice = lines.slice(lookFrom, i).map(stripIfHash);
-        const prev15 = prevSlice.join("\n");
-        const targetEsc = escapeRe(target);
-        const envInitRe = new RegExp(`\\bvar\\s+${targetEsc}\\b[^\\n]*OS\\.get_environment\\s*\\(`);
-        const targetRe = new RegExp(`\\b${targetEsc}\\b`);
-        let priorAssertMentionsTarget = false;
-        for (let p = lookFrom; p < i; p++) {
-          const pCode = prevSlice[p - lookFrom];
-          if (!pCode || !ANY_ASSERT_RE.test(pCode)) continue;
-          const pStmt =
-            pCode.trimEnd().endsWith("\\") || parenDelta(pCode) > 0
-              ? joinStatement(lines, p, pCode).text
-              : pCode;
-          if (targetRe.test(pStmt)) {
-            priorAssertMentionsTarget = true;
-            break;
+        } else {
+          const bodyLines = [];
+          for (let j = i + 1; j < lines.length; j++) {
+            const jCode = stripIfHash(lines[j]);
+            if (!jCode.trim()) continue;
+            const ind = INDENT_RE.exec(jCode)[0].length;
+            if (ind <= baseInd) {
+              if (ind === baseInd) nextSibling = jCode.trim();
+              break;
+            }
+            bodyLines.push(jCode);
           }
+          body = bodyLines.join("\n");
         }
-        if (!envInitRe.test(prev15) && !priorAssertMentionsTarget) {
-          findings.push({
-            rule: "L73",
-            path: file,
-            line: i + 1,
-            message: `assertions wrapped in "if not ${target}.is_empty()" / "size() > 0" without a prior non-empty assertion or else branch pass vacuously when empty`,
-          });
+        if (
+          ANY_ASSERT_RE.test(body) &&
+          !FALSE_ASSERT_RE.test(body) &&
+          !RETURN_KW_RE.test(body) &&
+          !ELSE_ELIF_RE.test(nextSibling)
+        ) {
+          const lookFrom = Math.max(0, i - 15);
+          const prevSlice = lines.slice(lookFrom, i).map(stripIfHash);
+          const prev15 = prevSlice.join("\n");
+          const targetEsc = escapeRe(target);
+          const envInitRe = new RegExp(
+            `\\bvar\\s+${targetEsc}\\b[^\\n]*OS\\.get_environment\\s*\\(`,
+          );
+          const targetRe = new RegExp(`\\b${targetEsc}\\b`);
+          let priorAssertMentionsTarget = false;
+          for (let p = lookFrom; p < i; p++) {
+            const pCode = prevSlice[p - lookFrom];
+            if (!pCode || !ANY_ASSERT_RE.test(pCode)) continue;
+            const pStmt =
+              pCode.trimEnd().endsWith("\\") || parenDelta(pCode) > 0
+                ? joinStatement(lines, p, pCode).text
+                : pCode;
+            if (targetRe.test(pStmt)) {
+              priorAssertMentionsTarget = true;
+              break;
+            }
+          }
+          if (!envInitRe.test(prev15) && !priorAssertMentionsTarget) {
+            findings.push({
+              rule: "L73",
+              path: file,
+              line: i + 1,
+              message: `assertions wrapped in "if not ${target}.is_empty()" / "size() > 0" without a prior non-empty assertion or else branch pass vacuously when empty`,
+            });
+          }
         }
       }
     }

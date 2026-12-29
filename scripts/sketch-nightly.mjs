@@ -330,7 +330,22 @@ export function runProcess(step, timeoutMs, platform = process.platform) {
       linkTemplates: step.kind === "export",
       forceLinuxSymlink: step.kind === "export",
     });
-    const child = spawn(launch.command, launch.args, {
+    let child = null;
+    const onSignal = (sig) => {
+      if (child?.pid) {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch (error) {
+          if (error.code !== "ESRCH") throw error;
+        }
+      }
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      process.kill(process.pid, sig);
+    };
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+    child = spawn(launch.command, launch.args, {
       cwd: root,
       env,
       detached: true,
@@ -349,6 +364,8 @@ export function runProcess(step, timeoutMs, platform = process.platform) {
       }
     }, timeoutMs);
     child.on("error", (error) => {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       clearTimeout(timer);
       resolve({
         code: -1,
@@ -357,6 +374,8 @@ export function runProcess(step, timeoutMs, platform = process.platform) {
       });
     });
     child.on("close", (code) => {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       clearTimeout(timer);
       resolve({ code, output, timed_out: timedOut });
     });

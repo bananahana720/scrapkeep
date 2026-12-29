@@ -147,6 +147,18 @@ test("L65(c3) catches forbidden-domain palette uses and stale KNOWN rows", () =>
   assert.equal(stray.length, 1);
   assert.equal(stray[0].rule, "L65");
 
+  const playerTypedBad = {
+    ...playerClean,
+    text: 'const P: GDScript = preload("res://src/core/palette.gd")\nvar c := P.HAZARD\n',
+  };
+  assert.equal(lintColourMeanings([palette, meanings, playerTypedBad, knownLive]).length, 1);
+
+  const playerSingleQuoteBad = {
+    ...playerClean,
+    text: "const P: Resource = preload('res://src/core/palette.gd')\nvar c := P.HAZARD\n",
+  };
+  assert.equal(lintColourMeanings([palette, meanings, playerSingleQuoteBad, knownLive]).length, 1);
+
   const knownStale = { ...knownLive, text: "var c := Color.WHITE\n" };
   const stale = lintColourMeanings([palette, meanings, playerClean, knownStale]);
   assert.equal(stale.length, 1);
@@ -191,6 +203,11 @@ test("L65w catches hardcoded world/map/boss references outside HOMES and skips g
     'if boss == "brindle":',
     'var p := "park_dam"',
     "var c := '#112233'; if world == 2:",
+    "if track == 'brindle':",
+    "if map_id == 'park_dam':",
+    "if 2 == world_id:",
+    "if 1 < world_id:",
+    "if kind == 'dig':",
   ].join("\n");
   assert.deepEqual(
     lintNewWorldCost("sketches/core-loop/src/combat/x.gd", "src/combat/x.gd", bad).map((f) => [
@@ -202,13 +219,22 @@ test("L65w catches hardcoded world/map/boss references outside HOMES and skips g
       ["L65w", 2],
       ["L65w", 3],
       ["L65w", 4],
+      ["L65w", 5],
+      ["L65w", 6],
+      ["L65w", 7],
+      ["L65w", 8],
+      ["L65w", 9],
     ],
   );
   assert.deepEqual(
     lintNewWorldCost("sketches/core-loop/src/core/park_defs.gd", "src/core/park_defs.gd", bad),
     [],
   );
-  const clean = 'if world > 0 and world >= 1:\n\t# "park_dam"\n\tpass\n';
+  const clean = [
+    "if world > 0 and world >= 1 and 0 < world_id and 1 <= world_id and 0.2 < world_id:",
+    "\t# \"park_dam\" 'brindle' 2 == world_id",
+    "\tpass",
+  ].join("\n");
   assert.deepEqual(
     lintNewWorldCost("sketches/core-loop/src/combat/x.gd", "src/combat/x.gd", clean),
     [],

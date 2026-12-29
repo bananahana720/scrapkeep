@@ -78,18 +78,24 @@ const WORLD_COST_HOMES = new Set([
   "src/core/stage_defs.gd",
 ]);
 const WORLD_COST_PATTERNS = [
-  ["world_cmp", /\b_?world(_id|_index|_n)?\s*((==|!=|<=|>)\s*[1-9]|(>=|<)\s*[2-9])\b/g],
-  ["world_list", /in\s*\[\s*1\s*,\s*2\s*,\s*3\s*\]/g],
-  ["world_match", /\bmatch\s+\w*world\w*\s*:/g],
-  ["world_map", /\b[1-9]\s*:\s*"(spillway|reach|dig|highdraft)"/g],
-  ["boss_cmp", /(==|!=)\s*"(mind|brindle|waking)"|"(mind|brindle|waking)"\s*(==|!=)/g],
+  [
+    "world_cmp",
+    /(?<![.\w])(?:_?world(?:_id|_index|_n)?[ \t]*(?:(?:==|!=|<=|>)[ \t]*[1-9]|(?:>=|<)[ \t]*[2-9])(?![.\w])|(?:[1-9][ \t]*(?:==|!=|<|>=)|[2-9][ \t]*(?:<=|>))[ \t]*_?world(?:_id|_index|_n)?\b)/g,
+  ],
+  ["world_list", /in[ \t]*\[[ \t]*1[ \t]*,[ \t]*2[ \t]*,[ \t]*3[ \t]*\]/g],
+  ["world_match", /\bmatch[ \t]+\w*world\w*[ \t]*:/g],
+  ["world_map", /\b[1-9][ \t]*:[ \t]*["'](spillway|reach|dig|highdraft)["']/g],
+  [
+    "boss_cmp",
+    /(==|!=)[ \t]*["'](mind|brindle|waking)["']|["'](mind|brindle|waking)["'][ \t]*(==|!=)/g,
+  ],
   [
     "map_id",
-    /"(park_dam|park_flume|park_pit|park_sinkhole|park_islands|park_crown|spillway|gorge)"/g,
+    /["'](park_dam|park_flume|park_pit|park_sinkhole|park_islands|park_crown|spillway|gorge)["']/g,
   ],
   [
     "legacy_map_cmp",
-    /(==|!=)\s*"(reach|dig|dig_deep|highdraft|highdraft_crown)"|"(reach|dig|dig_deep|highdraft|highdraft_crown)"\s*(==|!=|in\b)|\[\s*"(reach|dig|dig_deep|highdraft|highdraft_crown)"\s*,/g,
+    /(==|!=)[ \t]*["'](reach|dig|dig_deep|highdraft|highdraft_crown)["']|["'](reach|dig|dig_deep|highdraft|highdraft_crown)["'][ \t]*(==|!=|in\b)|\[[ \t]*["'](reach|dig|dig_deep|highdraft|highdraft_crown)["'][ \t]*,/g,
   ],
 ];
 
@@ -733,7 +739,8 @@ export function lintColourMeanings(srcFiles, { relative = "sketches/core-loop" }
     domains.set(domain, members);
   }
 
-  const aliasRe = /const\s+(\w+)\s*:?=\s*preload\("res:\/\/src\/core\/palette\.gd"\)/g;
+  const aliasRe =
+    /const\s+(\w+)\s*(?::\s*[\w.]+\s*)?:?=\s*preload\s*\(\s*["']res:\/\/src\/core\/palette\.gd["']\s*\)/g;
   const aliasCache = new Map();
   const aliasesOf = (resPath) => {
     if (aliasCache.has(resPath)) return aliasCache.get(resPath);
@@ -942,20 +949,61 @@ export function scanGroundGrid(
   const outside = [];
   const insideCave = [];
   const hasNet = Number.isFinite(netY);
-  for (let j = 2; j < side - 2; j++) {
+  let resolvedExempt = typeof exempt === "function" ? undefined : exempt;
+  const limit = side - 2;
+  for (let j = 2; j < limit; j++) {
     const row = j * side;
     const z = -half + step * j;
-    for (let i = 2; i < side - 2; i++) {
+    let ax = h[row + 1];
+    let v = h[row + 2];
+    for (let i = 2; i < limit; i++) {
       const k = row + i;
-      const v = h[k];
+      const bx = h[k + 1];
+      const rx = v - (ax > bx ? ax : bx);
+      if (rx <= RIDGE_BAR_M) {
+        const az = h[k - side];
+        const bz = h[k + side];
+        const rz = v - (az > bz ? az : bz);
+        if (rz <= RIDGE_BAR_M) {
+          ax = v;
+          v = bx;
+          continue;
+        }
+        const szA = az + (az - h[k - 2 * side]);
+        const szB = bz + (bz - h[k + 2 * side]);
+        const sz = v - (szA > szB ? szA : szB);
+        const ez = rz < sz ? rz : sz;
+        if (ez <= RIDGE_BAR_M) {
+          ax = v;
+          v = bx;
+          continue;
+        }
+        if (hasNet && isDeckTooth(h, k, side, netY, side)) {
+          ax = v;
+          v = bx;
+          continue;
+        }
+        if (resolvedExempt === undefined) resolvedExempt = exempt();
+        if (resolvedExempt && resolvedExempt[k] === 1) {
+          ax = v;
+          v = bx;
+          continue;
+        }
+        const x = -half + step * i;
+        const hit = { x, z, excess: ez, axis: "z" };
+        if (caveBox && x >= caveBox.x0 && x <= caveBox.x1 && z >= caveBox.z0 && z <= caveBox.z1) {
+          insideCave.push(hit);
+        } else {
+          outside.push(hit);
+        }
+        ax = v;
+        v = bx;
+        continue;
+      }
+
       const az = h[k - side];
       const bz = h[k + side];
       const rz = v - (az > bz ? az : bz);
-      const ax = h[k - 1];
-      const bx = h[k + 1];
-      const rx = v - (ax > bx ? ax : bx);
-      if (rz <= RIDGE_BAR_M && rx <= RIDGE_BAR_M) continue;
-
       let ez = -Infinity;
       if (rz > RIDGE_BAR_M) {
         const szA = az + (az - h[k - 2 * side]);
@@ -963,23 +1011,31 @@ export function scanGroundGrid(
         const sz = v - (szA > szB ? szA : szB);
         ez = rz < sz ? rz : sz;
       }
-      let ex = -Infinity;
-      if (rx > RIDGE_BAR_M) {
-        const sxA = ax + (ax - h[k - 2]);
-        const sxB = bx + (bx - h[k + 2]);
-        const sx = v - (sxA > sxB ? sxA : sxB);
-        ex = rx < sx ? rx : sx;
-      }
+      const sxA = ax + (ax - h[k - 2]);
+      const sxB = bx + (bx - h[k + 2]);
+      const sx = v - (sxA > sxB ? sxA : sxB);
+      const ex = rx < sx ? rx : sx;
       const e = ez > ex ? ez : ex;
-      if (e <= RIDGE_BAR_M) continue;
+      if (e <= RIDGE_BAR_M) {
+        ax = v;
+        v = bx;
+        continue;
+      }
       if (
         hasNet &&
         (ez <= RIDGE_BAR_M || isDeckTooth(h, k, side, netY, side)) &&
         (ex <= RIDGE_BAR_M || isDeckTooth(h, k, 1, netY, side))
       ) {
+        ax = v;
+        v = bx;
         continue;
       }
-      if (exempt && exempt[k] === 1) continue;
+      if (resolvedExempt === undefined) resolvedExempt = exempt();
+      if (resolvedExempt && resolvedExempt[k] === 1) {
+        ax = v;
+        v = bx;
+        continue;
+      }
 
       const x = -half + step * i;
       const hit = { x, z, excess: e, axis: ez >= ex ? "z" : "x" };
@@ -988,6 +1044,8 @@ export function scanGroundGrid(
       } else {
         outside.push(hit);
       }
+      ax = v;
+      v = bx;
     }
   }
   return { outside, insideCave };
@@ -1073,9 +1131,10 @@ export function lintParkBakeSpikes(directory, relative, { groundCache } = {}) {
       groundCache?.set(groundPath, h);
     }
     const layoutPath = path.join(directory, "src", "world", "park", `${mapId}.json`);
-    const parkJson = existsSync(layoutPath) ? JSON.parse(readFileSync(layoutPath, "utf8")) : null;
-    const exempt = parkJson ? buildNarrowMask(parkJson) : null;
-    const netY = parkJson?.air?.net_y !== undefined ? Number(parkJson.air.net_y) : -Infinity;
+    const layoutText = existsSync(layoutPath) ? readFileSync(layoutPath, "utf8") : null;
+    const exempt = layoutText ? () => buildNarrowMask(JSON.parse(layoutText)) : null;
+    const netMatch = layoutText ? /"net_y"\s*:\s*(-?\d+(?:\.\d+)?)/.exec(layoutText) : null;
+    const netY = netMatch ? Number(netMatch[1]) : -Infinity;
     const caveBox = caveBoxes.get(mapId) ?? null;
     const { outside, insideCave } = scanGroundGrid(h, { exempt, netY, caveBox });
     const filePath = `${relative}/assets/park/${mapId}/ground.bin`;
@@ -1100,82 +1159,122 @@ export function lintParkBakeSpikes(directory, relative, { groundCache } = {}) {
   return findings;
 }
 
-const WORLD_COST_DISPATCH = [
-  [
-    "world_cmp",
-    WORLD_COST_PATTERNS[0][1],
-    ["world"],
-    (t) => t.includes("==") || t.includes("!=") || t.includes("<") || t.includes(">"),
-  ],
-  [
-    "world_list",
-    WORLD_COST_PATTERNS[1][1],
-    ["in [", "in["],
-    (t) => t.includes("1") && t.includes("2") && t.includes("3"),
-  ],
-  ["world_match", WORLD_COST_PATTERNS[2][1], ["match "], (t) => t.includes("world")],
-  [
-    "world_map",
-    WORLD_COST_PATTERNS[3][1],
-    ['"spillway"', '"reach"', '"dig"', '"highdraft"'],
-    () => true,
-  ],
-  [
-    "boss_cmp",
-    WORLD_COST_PATTERNS[4][1],
-    ['"mind"', '"brindle"', '"waking"'],
-    (t) => t.includes("==") || t.includes("!="),
-  ],
-  ["map_id", WORLD_COST_PATTERNS[5][1], ['"park_', '"spillway"', '"gorge"'], () => true],
-  [
-    "legacy_map_cmp",
-    WORLD_COST_PATTERNS[6][1],
-    ['"reach"', '"dig"', '"dig_deep"', '"highdraft"', '"highdraft_crown"'],
-    (t) => t.includes("==") || t.includes("!=") || t.includes("in") || t.includes("["),
-  ],
-];
+const WORLD_QUOTED_PREFILTER_RE =
+  /["'](?:park_|spillway|gorge|reach|dig|highdraft|mind|brindle|waking)/;
+
+function scanWorldCostLinesByNeedle(file, text, needle, kind, pattern, findings) {
+  let pos = text.indexOf(needle);
+  let lastLineStart = -1;
+  while (pos >= 0) {
+    const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+    const lineEnd = text.indexOf("\n", pos);
+    if (lineStart !== lastLineStart) {
+      lastLineStart = lineStart;
+      const raw = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+      if (!raw.trimStart().startsWith("#")) {
+        const code = raw.includes("#") ? codeOfLine(raw) : raw;
+        pattern.lastIndex = 0;
+        let m;
+        let lineNum = 0;
+        while ((m = pattern.exec(code)) !== null) {
+          lineNum ||= lineNumberAt(text, lineStart);
+          findings.push({
+            rule: "L65w",
+            path: file,
+            line: lineNum,
+            message: `hardcoded world/map/boss reference (${kind}: ${m[0]}); encode in worlds/park_defs/stage_defs row instead`,
+          });
+        }
+      }
+    }
+    pos = lineEnd < 0 ? -1 : text.indexOf(needle, lineEnd + 1);
+  }
+}
+
+function scanWorldCostPattern(file, text, kind, pattern, findings) {
+  pattern.lastIndex = 0;
+  let m;
+  let lastLineStart = -1;
+  let lastCodeLen = 0;
+  let lastLineNum = 0;
+  while ((m = pattern.exec(text)) !== null) {
+    const lineStart = text.lastIndexOf("\n", m.index - 1) + 1;
+    if (lineStart !== lastLineStart) {
+      lastLineStart = lineStart;
+      const lineEnd = text.indexOf("\n", m.index);
+      const raw = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+      if (raw.trimStart().startsWith("#")) {
+        lastCodeLen = -1;
+        lastLineNum = 0;
+      } else {
+        lastCodeLen = raw.includes("#") ? codeOfLine(raw).length : raw.length;
+        lastLineNum = 0;
+      }
+    }
+    if (lastCodeLen < 0 || m.index - lineStart >= lastCodeLen) continue;
+    lastLineNum ||= lineNumberAt(text, lineStart);
+    findings.push({
+      rule: "L65w",
+      path: file,
+      line: lastLineNum,
+      message: `hardcoded world/map/boss reference (${kind}: ${m[0]}); encode in worlds/park_defs/stage_defs row instead`,
+    });
+  }
+}
 
 export function lintNewWorldCost(file, rel, text) {
   if (!rel.startsWith("src/") || WORLD_COST_HOMES.has(rel)) return [];
   const findings = [];
-  for (let p = 0; p < WORLD_COST_DISPATCH.length; p++) {
-    const [kind, pattern, tokens, extraGate] = WORLD_COST_DISPATCH[p];
-    let hasAny = false;
-    for (let k = 0; k < tokens.length; k++) {
-      if (text.includes(tokens[k])) {
-        hasAny = true;
-        break;
-      }
+  if (text.includes("world")) {
+    if (text.includes("==") || text.includes("!=") || text.includes("<") || text.includes(">")) {
+      scanWorldCostLinesByNeedle(
+        file,
+        text,
+        "world",
+        "world_cmp",
+        WORLD_COST_PATTERNS[0][1],
+        findings,
+      );
     }
-    if (!hasAny || !extraGate(text)) continue;
-    const seenLineStarts = new Set();
-    for (let k = 0; k < tokens.length; k++) {
-      const tok = tokens[k];
-      let pos = text.indexOf(tok);
-      while (pos >= 0) {
-        const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
-        if (!seenLineStarts.has(lineStart)) {
-          seenLineStarts.add(lineStart);
-          const lineEnd = text.indexOf("\n", pos);
-          const raw = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
-          if (!raw.trimStart().startsWith("#")) {
-            const code = raw.includes("#") ? codeOfLine(raw) : raw;
-            pattern.lastIndex = 0;
-            let m;
-            let lineNum = 0;
-            while ((m = pattern.exec(code)) !== null) {
-              lineNum ||= lineNumberAt(text, lineStart);
-              findings.push({
-                rule: "L65w",
-                path: file,
-                line: lineNum,
-                message: `hardcoded world/map/boss reference (${kind}: ${m[0]}); encode in worlds/park_defs/stage_defs row instead`,
-              });
-            }
-          }
-        }
-        pos = text.indexOf(tok, pos + tok.length);
-      }
+    if (text.includes("match ")) {
+      scanWorldCostLinesByNeedle(
+        file,
+        text,
+        "match ",
+        "world_match",
+        WORLD_COST_PATTERNS[2][1],
+        findings,
+      );
+    }
+  }
+  if (text.includes("in [") || text.includes("in[")) {
+    if (text.includes("1") && text.includes("2") && text.includes("3")) {
+      scanWorldCostPattern(file, text, "world_list", WORLD_COST_PATTERNS[1][1], findings);
+    }
+  }
+  if (WORLD_QUOTED_PREFILTER_RE.test(text)) {
+    if (
+      text.includes("spillway") ||
+      text.includes("reach") ||
+      text.includes("dig") ||
+      text.includes("highdraft")
+    ) {
+      scanWorldCostPattern(file, text, "world_map", WORLD_COST_PATTERNS[3][1], findings);
+    }
+    if (
+      (text.includes("==") || text.includes("!=")) &&
+      (text.includes("mind") || text.includes("brindle") || text.includes("waking"))
+    ) {
+      scanWorldCostPattern(file, text, "boss_cmp", WORLD_COST_PATTERNS[4][1], findings);
+    }
+    if (text.includes("park_") || text.includes("spillway") || text.includes("gorge")) {
+      scanWorldCostPattern(file, text, "map_id", WORLD_COST_PATTERNS[5][1], findings);
+    }
+    if (
+      (text.includes("==") || text.includes("!=") || text.includes("in") || text.includes("[")) &&
+      (text.includes("reach") || text.includes("dig") || text.includes("highdraft"))
+    ) {
+      scanWorldCostPattern(file, text, "legacy_map_cmp", WORLD_COST_PATTERNS[6][1], findings);
     }
   }
   if (findings.length > 1) findings.sort((a, b) => a.line - b.line);

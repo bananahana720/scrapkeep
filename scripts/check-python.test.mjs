@@ -206,6 +206,25 @@ test("P1-P5 produce zero false positives on valid Python idioms", () => {
       "fixed pilots/body pattern",
       "def split(ob, names):\n    source = ob.copy()\n    for value, _ in enumerate(['', *names]):\n        if value:\n            _ = source.copy()\n    return source\n",
     ],
+    [
+      "del in returning branch (valid CFG)",
+      "def f(flag):\n    x = 1\n    if flag:\n        del x\n        return 0\n    return x\n",
+    ],
+    [
+      "del closure var in returning branch (valid CFG)",
+      "def outer(flag):\n    x = 1\n    def inner():\n        return x\n    if flag:\n        del x\n        return 0\n    return x\n",
+    ],
+    ["shadowed print with right shift", "def f(print):\n    return print >> 1\n"],
+    ["empty tuple if test", "if ():\n    pass\n"],
+    [
+      "PEP 563 Literal and Annotated strings",
+      'from __future__ import annotations\nfrom typing import Annotated, Literal\nx: Literal["not_a_symbol", "a + b"] = "not_a_symbol"\ny: Annotated[int, "doc string"] = 1\n',
+    ],
+    [
+      "PEP 563 self-referencing class annotation",
+      "from __future__ import annotations\nclass Node:\n    parent: Node | None = None\n    def clone(self) -> Node:\n        return self\n",
+    ],
+    ["valid __all__ exports", 'present = 1\n__all__ = ["present"]\n'],
   ];
   const results = checkPythonBatch(
     cleanCases.map(([, source]) => ({ relPath: "clean.py", source })),
@@ -219,22 +238,88 @@ test("P1-P5 produce zero false positives on valid Python idioms", () => {
   });
 });
 
-test("checkPython scans directory fixtures cleanly and flags faults", () => {
+test("stdlib python-check catches F633, F634, F722, F822, string forward-ref F821, and PEP 563 F821 across funcs/classes/module", () => {
+  const cases = [
+    ["F633 print >>", "P4", 'import sys\nprint >> sys.stderr, "err"\n'],
+    ["F634 if non-empty tuple", "P4", "if (1, 2):\n    pass\n"],
+    ["F722 bad forward annotation syntax", "P1", 'def f(x: "int +") -> None:\n    pass\n'],
+    [
+      "F822 undefined name in __all__",
+      "P2",
+      'present = 1\n__all__ = ["present", "missing_export"]\n',
+    ],
+    [
+      "F822 undefined name appended to __all__",
+      "P2",
+      'present = 1\n__all__ = ["present"]\n__all__ += ["missing_export"]\n',
+    ],
+    ["F821 string forward annotation", "P2", 'def f(a: "MissingStrType"):\n    return a\n'],
+    [
+      "F821 string forward annotation inside generic",
+      "P2",
+      'def f(a: list["MissingSubType"]):\n    return a\n',
+    ],
+    [
+      "F821 PEP 563 func param and return",
+      "P2",
+      "from __future__ import annotations\ndef f(x: MissingParam) -> MissingReturn:\n    return x\n",
+    ],
+    [
+      "F821 PEP 563 class body annotation",
+      "P2",
+      "from __future__ import annotations\nclass C:\n    field: MissingClassField\n",
+    ],
+    [
+      "F821 PEP 563 module annotation",
+      "P2",
+      "from __future__ import annotations\nx: MissingModType = 1\n",
+    ],
+  ];
+  const results = checkPythonBatch(
+    cases.map(([, , source]) => ({ relPath: "planted.py", source })),
+  );
+  cases.forEach(([label, expectedRule], idx) => {
+    const hits = results[idx];
+    assert.ok(
+      hits.some((f) => f.rule === expectedRule),
+      `${label}: expected ${expectedRule}, got ${JSON.stringify(hits)}`,
+    );
+  });
+  const pep563FnHits = results[7];
+  assert.equal(
+    pep563FnHits.length,
+    2,
+    `expected both param and return findings, got ${JSON.stringify(pep563FnHits)}`,
+  );
+});
+
+test("checkPython scans directory fixtures cleanly and flags faults across auto and stdlib backends", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "check-python-"));
   try {
     mkdirSync(path.join(tmp, "pkg"), { recursive: true });
     writeFileSync(path.join(tmp, "pkg", "ok.py"), "def add(a, b):\n    return a + b\n");
-    const clean = checkPython(tmp);
-    assert.equal(clean.checkedFiles, 1);
-    assert.deepEqual(clean.findings, []);
+    for (const backend of ["auto", "stdlib"]) {
+      const clean = checkPython(tmp, { backend });
+      assert.equal(clean.checkedFiles, 1, backend);
+      assert.deepEqual(clean.findings, [], backend);
+    }
 
-    writeFileSync(path.join(tmp, "pkg", "bad.py"), "def bad():\n    return nope\n");
-    const dirty = checkPython(tmp);
-    assert.equal(dirty.checkedFiles, 2);
-    assert.deepEqual(
-      dirty.findings.map((f) => [f.rule, f.file, f.line]),
-      [["P2", "pkg/bad.py", 2]],
+    writeFileSync(
+      path.join(tmp, "pkg", "bad.py"),
+      "from __future__ import annotations\ndef bad(x: MissingType) -> None:\n    return nope\n",
     );
+    for (const backend of ["auto", "stdlib"]) {
+      const dirty = checkPython(tmp, { backend });
+      assert.equal(dirty.checkedFiles, 2, backend);
+      assert.deepEqual(
+        dirty.findings.map((f) => [f.rule, f.file, f.line]),
+        [
+          ["P2", "pkg/bad.py", 2],
+          ["P2", "pkg/bad.py", 3],
+        ],
+        backend,
+      );
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

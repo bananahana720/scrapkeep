@@ -6,8 +6,7 @@ const DISABLE_ASSIGN_RE =
   /(?:([A-Za-z_][\w.]*)\.)?process_mode\s*(?<![!=])=\s*[^=\n]*\bPROCESS_MODE_DISABLED\b/;
 const DISABLE_ASSIGN_GLOBAL_RE =
   /(?:([A-Za-z_][\w.]*)\.)?process_mode\s*(?<![!=])=\s*[^=\n]*\bPROCESS_MODE_DISABLED\b/g;
-const DISABLE_GUARD_RE =
-  /\bDISABLE_MODE_KEEP_ACTIVE\b|\bqueue_free\s*\(|\bcollision_layer\s*=\s*0\b/;
+const DISABLE_NON_QF_GUARD_RE = /\bDISABLE_MODE_KEEP_ACTIVE\b|\bcollision_layer\s*=\s*0\b/;
 const SURFACE_BEGIN_RE = /^(\t*)([A-Za-z_][\w.]*)\.surface_begin\s*\(/;
 const SURFACE_BEGIN_GLOBAL_RE = /^(\t*)([A-Za-z_][\w.]*)\.surface_begin\s*\(/gm;
 const LAZY_OPEN_RE = /\bif\s+not\s+(?:_?\w*open\b|drew\b)/;
@@ -234,9 +233,19 @@ function lintProcessModeDisabled(file, rel, text, view) {
     const isBodyReceiver = BODY_RECEIVER_RE.test(receiver);
     if (!inSimDir && !isBodyReceiver) continue;
     if (inSimDir && !isBodyReceiver && WARM_CONTAINER_RE.test(lastPart)) continue;
+    const qfGuardRe =
+      receiver === "self"
+        ? /(?:(?<![.\w])|\bself\.)queue_free\s*\(/
+        : receiver.startsWith("self.")
+          ? new RegExp(`\\b(?:self\\.)?${escapeRe(receiver.slice(5))}\\.queue_free\\s*\\(`)
+          : new RegExp(`\\b${escapeRe(receiver)}\\.queue_free\\s*\\(`);
     let guarded = false;
     for (let j = Math.max(0, i - 5); j <= Math.min(rawLines.length - 1, i + 3); j++) {
-      if (DISABLE_GUARD_RE.test(view.codeAt(j))) {
+      const gLn = view.codeAt(j);
+      if (
+        DISABLE_NON_QF_GUARD_RE.test(gLn) ||
+        (gLn.includes("queue_free") && qfGuardRe.test(gLn))
+      ) {
         guarded = true;
         break;
       }
@@ -342,7 +351,10 @@ function lintUnparentedQueueFree(file, text, view) {
       if (!remM) continue;
       const baseInd = remM[1].length;
       const target = remM[2];
-      const qfRe = new RegExp(`\\b${escapeRe(target)}\\.queue_free\\s*\\(`);
+      const esc = escapeRe(target);
+      const qfRe = new RegExp(`\\b${esc}\\.queue_free\\s*\\(`);
+      const addRe = new RegExp(`(?<![A-Za-z0-9_])add_child\\s*\\(\\s*${esc}\\b`);
+      const reassignRe = new RegExp(`^\\t*${esc}\\s*=(?!=)`);
       const afterRem = ln.slice(remM.index + remM[0].length);
       if (afterRem.includes(";") && afterRem.includes("queue_free") && qfRe.test(afterRem)) {
         findings.push({
@@ -353,13 +365,17 @@ function lintUnparentedQueueFree(file, text, view) {
         });
         continue;
       }
-      const remLim = Math.min(rawLines.length - 1, i + 4);
-      for (let j = i + 1; j <= remLim; j++) {
+      for (let j = i + 1; j < rawLines.length; j++) {
+        const jRaw = rawLines[j];
+        if (jRaw.startsWith("func ") || jRaw.startsWith("static func ")) break;
         const jLn = view.codeAt(j);
         if (!jLn.trim()) continue;
+        if (FUNC_HEAD_RE.test(jLn)) break;
         const ind = INDENT_RE.exec(jLn)[0].length;
         if (ind < baseInd) break;
         if (ind === baseInd && ELSE_ELIF_RE.test(jLn)) break;
+        if (jLn.includes("add_child") && addRe.test(jLn)) break;
+        if (reassignRe.test(jLn)) break;
         if (jLn.includes("queue_free") && qfRe.test(jLn)) {
           findings.push({
             rule: "L71",
@@ -369,6 +385,7 @@ function lintUnparentedQueueFree(file, text, view) {
           });
           break;
         }
+        if (ind === baseInd && /^\t*return\b/.test(jLn)) break;
       }
     }
   }

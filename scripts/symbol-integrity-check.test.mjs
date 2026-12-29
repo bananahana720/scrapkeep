@@ -114,6 +114,10 @@ test("L64(d) validates literal preload/load paths and ignores dynamic paths, com
     'const A := preload("res://src/does_not_exist.gd")',
     'var b = load("res://assets/gone.png")',
     'var c = ResourceLoader.load("res://src/missing.tscn", "PackedScene")',
+    "const D := preload(",
+    "\t# comment inside preload",
+    '\t"res://src/missing_multiline.gd"',
+    ")",
   ].join("\n");
   assert.deepEqual(
     lintLiteralLoads("src/a.gd", bad, (rel) => present.has(rel)).map((f) => [
@@ -125,10 +129,15 @@ test("L64(d) validates literal preload/load paths and ignores dynamic paths, com
       ["L64", 1, true],
       ["L64", 2, true],
       ["L64", 3, true],
+      ["L64", 4, true],
     ],
   );
   const clean = [
     'const OK := preload("res://src/core/ok.gd")',
+    "const OK_ML := preload(",
+    "\t# valid multiline preload",
+    '\t"res://src/core/ok.gd"',
+    ")",
     'var dyn = load("res://assets/" + name)',
     '# preload("res://src/commented.gd")',
     "const txt := 'preload(\"res://src/in_string.gd\")'",
@@ -155,6 +164,8 @@ test("L64(e) validates audio buses (catching LIVE-14) and canonical pilot IDs (c
     'for bus: String in ["Music", "Ambient"]:',
     "\t_audio.set_volume(bus, 0.0)",
     'for bus in ["Music", "Ambient"]: _audio.set_volume(bus, 0.0)',
+    'my_audio.set_volume("Ambient", 0.5)',
+    'rig.set_volume("NoBus", 0.5)',
   ].join("\n");
   assert.deepEqual(
     lintAudioBuses("tests/a.gd", "tests/a.gd", badAudio, buses).map((f) => [f.rule, f.line]),
@@ -164,10 +175,13 @@ test("L64(e) validates audio buses (catching LIVE-14) and canonical pilot IDs (c
       ["L64", 4],
       ["L64", 6],
       ["L64", 7],
+      ["L64", 8],
+      ["L64", 9],
     ],
   );
   const cleanAudio = [
     '_audio.set_volume("Music", 0.5)',
+    'my_audio.set_volume("SFX", 0.5)',
     'settings.set_volume("music", 0.5)',
     'AudioServer.get_bus_index("Ambient")',
     'AudioServer.get_bus_index("StingerMusic")',
@@ -186,6 +200,13 @@ test("L64(e) validates audio buses (catching LIVE-14) and canonical pilot IDs (c
     'if &"patch" == class_id:',
     'if StringName("sable") == pilot_id:',
     'if StringName(&"patch") == class_id:',
+    'if class_id in ["pylon_engineer", "phantom"]:',
+    'if pilot_id not in ["phantom"]:',
+    "var sq := {'class_id': 'phantom', 'pilots': ['sable']}",
+    "var ml := Relics.fits(",
+    "\titem,",
+    '\t"phantom"',
+    ")",
   ].join("\n");
   assert.deepEqual(
     lintPilotIds("src/a.gd", "src/a.gd", badPilot, pilotIds).map((f) => [f.rule, f.line]),
@@ -199,10 +220,22 @@ test("L64(e) validates audio buses (catching LIVE-14) and canonical pilot IDs (c
       ["L64", 6],
       ["L64", 7],
       ["L64", 8],
+      ["L64", 9],
+      ["L64", 10],
+      ["L64", 11],
+      ["L64", 11],
+      ["L64", 12],
     ],
   );
   const cleanPilot = [
     'var c = ClassDef.by_id("line_splicer")',
+    'if class_id in ["pylon_engineer", "line_splicer"]:',
+    "\tpass",
+    "var ml_ok := Relics.fits(",
+    "\titem,",
+    '\t"line_splicer"',
+    ")",
+    "var sq_ok := {'class_id': 'line_splicer', 'pilots': ['pylon_engineer']}",
     'var row := {"pilot": "sable", "class_id": "str"}',
     'if row.get("default") == class_id:',
     "\treturn true",

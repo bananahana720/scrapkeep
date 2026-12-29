@@ -121,6 +121,7 @@ const CONTRACTS = {
       "sketches/core-loop/assets/models/bosses/boss_mind_base_MindCastWear.png.import",
       "sketches/core-loop/assets/textures/pbr/nb3_ancient_enamel_ceramic_normal.png.import",
       "sketches/core-loop/assets/textures/surfaces/foundry_ah.webp.import",
+      "sketches/core-loop/assets/textures/sand_ground/sand_ground.recipe.py",
       "sketches/core-loop/addons/terrain_3d/src/asset_dock.gd",
       "sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so",
     ],
@@ -263,6 +264,7 @@ test("planted faults removing critical sparse-checkout rules are caught", () => 
       /props\/dam\/manifest\.json/,
     ],
     ["lint", "/sketches/core-loop/addons/terrain_3d/src/", /asset_dock\.gd/],
+    ["lint", "/**/*.py", /sand_ground\.recipe\.py/],
     ["lint", "!/sketches/core-loop/assets/textures/", /nb3_ancient_enamel_ceramic_normal\.png/],
     [
       "node-tests",

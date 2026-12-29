@@ -45,40 +45,61 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
   const report = (rel, line, message) =>
     out.push({ rule: "L63", rel, line, message, unconditional: true });
 
-  for (const { rel, text } of resources)
-    text.split("\n").forEach((line, at) => {
+  for (const { rel, text } of resources) {
+    if (!text.includes("[ext_resource")) continue;
+    let pos = text.indexOf("[ext_resource");
+    let cursor = 0;
+    let lineNo = 1;
+    while (pos >= 0) {
+      const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+      const lineEnd = text.indexOf("\n", pos);
+      const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
       const name = NAMED.exec(line)?.[1];
-      if (name && layered.has(name) && !always.has(name))
+      if (name && layered.has(name) && !always.has(name)) {
+        while (cursor < lineStart) {
+          const nl = text.indexOf("\n", cursor);
+          if (nl < 0 || nl >= lineStart) {
+            cursor = lineStart;
+            break;
+          }
+          lineNo += 1;
+          cursor = nl + 1;
+        }
         report(
           rel,
-          at + 1,
+          lineNo,
           `names ${name}, which has layers. Read by a pool thread it can crash the driver: set it from a script with BackgroundLoads.scan(), or add it to WHOLE_RUN in ${KEEPER} and to the loading list in game.gd`,
         );
-    });
+      }
+      pos = lineEnd < 0 ? -1 : text.indexOf("[ext_resource", lineEnd + 1);
+    }
+  }
 
   const constants = new Map();
   const byName = new Map();
   const files = scripts.map(({ rel, text }) => {
     const own = new Map();
-    const named = CLASS.exec(text)?.[1];
-    if (named) byName.set(named, rel);
-    for (const [, constant, name] of text.matchAll(CONST)) {
-      const paths = which(name);
-      if (!paths.length) continue;
-      own.set(constant, paths);
-      constants.set(constant, paths);
+    if (text.includes("class_name ")) {
+      const named = CLASS.exec(text)?.[1];
+      if (named) byName.set(named, rel);
+    }
+    if (text.includes("const ") && (text.includes("res://") || text.includes("uid://"))) {
+      for (const [, constant, name] of text.matchAll(CONST)) {
+        const paths = which(name);
+        if (!paths.length) continue;
+        own.set(constant, paths);
+        constants.set(constant, paths);
+      }
     }
     return { rel, text, own };
   });
   const ownOf = new Map(files.map(({ rel, own }) => [rel, own]));
   for (const { rel, text, own } of files) {
     if (rel === LOADER) continue;
-    const others = new Map([...text.matchAll(SCRIPT)].map((found) => [found[1], found[2]]));
-    const holder = (before) => {
-      const other = before.split(".").at(-2);
-      if (!other || other === "self") return own;
-      return ownOf.get(others.get(other) ?? byName.get(other)) ?? constants;
-    };
+    const mayRead =
+      text.includes("load(") || text.includes("load_threaded") || text.includes("get_cached_ref(");
+    const mayMake = text.includes("Texture2DArray") || text.includes("Cubemap");
+    if (!mayRead && !mayMake) continue;
     const place = (at) => {
       const from = text.lastIndexOf("\n", at) + 1;
       const line = text.slice(from, text.indexOf("\n", at) >>> 0);
@@ -87,20 +108,29 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
         commented: stripGdLineComment(line).length <= at - from,
       };
     };
-    for (const { 1: call, 2: name, 3: before, 4: constant, index } of text.matchAll(READ)) {
-      const paths = name ? which(name) : (holder(before).get(constant) ?? []);
-      if (!paths.length || (call === "preload" && paths.every((each) => always.has(each))))
-        continue;
-      const { line, commented } = place(index);
-      if (!commented)
-        report(
-          rel,
-          line,
-          `reads ${paths[0]}, which has layers, past the one loader: use BackgroundLoads.scan(). This rule cannot follow a path that comes from a variable, an array, a dictionary or joined pieces: look for those yourself`,
-        );
+    if (mayRead) {
+      const others = text.includes("preload(")
+        ? new Map([...text.matchAll(SCRIPT)].map((found) => [found[1], found[2]]))
+        : new Map();
+      const holder = (before) => {
+        const other = before.split(".").at(-2);
+        if (!other || other === "self") return own;
+        return ownOf.get(others.get(other) ?? byName.get(other)) ?? constants;
+      };
+      for (const { 1: call, 2: name, 3: before, 4: constant, index } of text.matchAll(READ)) {
+        const paths = name ? which(name) : (holder(before).get(constant) ?? []);
+        if (!paths.length || (call === "preload" && paths.every((each) => always.has(each))))
+          continue;
+        const { line, commented } = place(index);
+        if (!commented)
+          report(
+            rel,
+            line,
+            `reads ${paths[0]}, which has layers, past the one loader: use BackgroundLoads.scan(). This rule cannot follow a path that comes from a variable, an array, a dictionary or joined pieces: look for those yourself`,
+          );
+      }
     }
-    // quirk: the pattern tries every word of a script, so it only runs where one of its names stands.
-    if (!/Texture2DArray|Cubemap/.test(text)) continue;
+    if (!mayMake) continue;
     for (const { 1: kept, 2: made, index } of text.matchAll(MADE)) {
       const length = text.slice(index).search(/^(?:static )?func |^class /m);
       const rest = text.slice(index, length < 0 ? undefined : index + length);

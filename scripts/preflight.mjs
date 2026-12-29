@@ -54,7 +54,22 @@ const fail = (name, text, repair) => ({ level: "FAIL", name, text, repair });
 function run(command, args, { cwd, timeout }) {
   return new Promise((resolve) => {
     let stdout = "";
-    const child = spawn(command, args, {
+    let child = null;
+    const onSignal = (sig) => {
+      if (child?.pid) {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch (error) {
+          if (error.code !== "ESRCH") throw error;
+        }
+      }
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      process.kill(process.pid, sig);
+    };
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+    child = spawn(command, args, {
       cwd,
       detached: true,
       stdio: ["ignore", "pipe", "ignore"],
@@ -64,6 +79,8 @@ function run(command, args, { cwd, timeout }) {
     const finish = (status) => {
       if (done) return;
       done = true;
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       clearTimeout(timer);
       resolve({ status, stdout });
     };

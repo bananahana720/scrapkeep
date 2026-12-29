@@ -385,11 +385,19 @@ test("Rule N9a closes shadowing, destructuring alias/default, bracket, paren, an
     'function k() { const r = spawnSync("git", ["status"]); for (const { line = "" } of [r]) { if (r.status !== 0) throw new Error("fail"); } }',
     'function m() { const r = spawnSync("git", ["status"]); for (const [key = ""] of Object.entries(r)) { if (r.status !== 0) throw new Error("fail"); } }',
     'function n() { const r = spawnSync("git", ["status"]); for (const { a: { b = "" } = {} } of [r]) { if (r.status !== 0) throw new Error("fail"); } }',
+    'function p(state) { state.r = spawnSync("git", ["status"]); if (state.r.status !== 0) throw 1; }',
   ].join("\n");
   assert.deepEqual(scanRuleN9Source(cleanAfterFor, "scripts/clean.mjs"), []);
+
+  const badMember =
+    'function f(state) { state.r = spawnSync("ls", []); console.log(state.r.stdout); }';
+  assert.deepEqual(
+    scanRuleN9Source(badMember, "scripts/planted.mjs").map((f) => [f.rule, f.line]),
+    [["N9", 1]],
+  );
 });
 
-test("Rule N9b catches detached spawn before SIGTERM/SIGINT handler (pre-8f1f9fd6c regression)", () => {
+test("Rule N9b catches detached spawn before or without SIGTERM/SIGINT handler (pre-8f1f9fd6c regression)", () => {
   const preFix = [
     "function runDrawn() {",
     '  const child = spawn("godot", [], { detached: true });',
@@ -402,12 +410,30 @@ test("Rule N9b catches detached spawn before SIGTERM/SIGINT handler (pre-8f1f9fd
     [["N9", 2]],
   );
 
+  const missingHandler = [
+    "function runOrphan() {",
+    '  const child = spawn("sleep", ["1"], { detached: true });',
+    "  return child.pid;",
+    "}",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN9Source(missingHandler, "scripts/orphan.mjs").map((f) => [f.rule, f.line]),
+    [["N9", 2]],
+  );
+
   const postFix = [
     "function runDrawn() {",
     '  process.on("SIGINT", onSignal);',
     '  process.on("SIGTERM", onSignal);',
     '  const child = spawn("godot", [], { detached: true });',
     "  return child;",
+    "}",
+    "function runDaemon() {",
+    '  const child = spawn("sleep", ["1"], { detached: true });',
+    "  child.unref();",
+    "}",
+    "function factory() {",
+    '  return spawn("godot", [], { detached: true });',
     "}",
   ].join("\n");
   assert.deepEqual(scanRuleN9Source(postFix, "scripts/gate/display-run.mjs"), []);
@@ -462,6 +488,16 @@ test("Rule N10 catches empty catches and unguarded top-level await with strict d
     [
       "compound parenthesized negated ok && !(isMain(import.meta.url)) is not a main guard",
       "if (ok && !(isMain(import.meta.url))) { await leaked(); }\n",
+      "top-level-await",
+    ],
+    [
+      "obj.meta is not import.meta main guard",
+      "if (obj.meta) await leaked();\n",
+      "top-level-await",
+    ],
+    [
+      "bare main identifier is not a main guard",
+      "const main = true;\nif (main) await leaked();\n",
       "top-level-await",
     ],
     [

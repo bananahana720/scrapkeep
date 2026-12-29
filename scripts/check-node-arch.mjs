@@ -1004,6 +1004,81 @@ function variableIsCheckedInBlock(tokens, startIdx, varName) {
   return false;
 }
 
+function memberChainIsCheckedInBlock(tokens, startIdx, chain) {
+  let braceDepth = 0;
+  const lastOffset = 2 * (chain.length - 1);
+  for (let i = startIdx; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.kind === "OP" && (tok.value === "{" || tok.value === "${")) {
+      braceDepth++;
+      continue;
+    }
+    if (tok.kind === "OP" && tok.value === "}") {
+      if (braceDepth === 0) break;
+      braceDepth--;
+      continue;
+    }
+    if (tok.kind !== "IDENT" || tok.value !== chain[0]) continue;
+    const prev = tokens[i - 1];
+    if (prev?.kind === "OP" && (prev.value === "." || prev.value === "?.")) continue;
+    let matched = true;
+    for (let c = 1; c < chain.length; c++) {
+      const dot = tokens[i + 2 * c - 1];
+      const prop = tokens[i + 2 * c];
+      if (
+        dot?.kind !== "OP" ||
+        (dot.value !== "." && dot.value !== "?.") ||
+        prop?.kind !== "IDENT" ||
+        prop.value !== chain[c]
+      ) {
+        matched = false;
+        break;
+      }
+    }
+    if (!matched) continue;
+    const end = i + lastOffset;
+    const next = tokens[end + 1];
+    if (next?.kind === "OP" && next.value === "=") {
+      if (braceDepth === 0) return false;
+      continue;
+    }
+    if (next?.kind === "OP" && (next.value === "." || next.value === "?.")) {
+      const prop = tokens[end + 2];
+      if (prop?.kind === "IDENT" && N9_STATUS_PROPS.has(prop.value)) return true;
+      continue;
+    }
+    if (next?.kind === "OP" && next.value === "[") {
+      const keyTok = tokens[end + 2];
+      const inner = keyTok?.kind === "STRING" ? unquoteLiteral(keyTok.value) : null;
+      if (inner && N9_STATUS_PROPS.has(inner)) return true;
+      continue;
+    }
+    if (prev?.kind === "IDENT" && prev.value === "return") return true;
+    if (prev?.kind === "OP" && prev.value === "=") {
+      const lhsPrev = tokens[i - 2];
+      if (lhsPrev?.kind === "OP" && lhsPrev.value === "}") {
+        const openBrace = findMatchingOpen(tokens, i - 2, "{", "}");
+        if (openBrace >= 0) {
+          if (destructuringHasStatusKey(tokens, openBrace, i - 2)) return true;
+          continue;
+        }
+      }
+      return true;
+    }
+    if (prev?.kind === "OP" && (prev.value === "(" || prev.value === ",")) {
+      const isCallArg = next?.kind === "OP" && (next.value === ")" || next.value === ",");
+      if (isCallArg) {
+        if (prev.value === "(") {
+          const callee = tokens[i - 2];
+          if (callee?.kind === "IDENT" && CONTROL_PARENS.has(callee.value)) continue;
+        }
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function hasDetachedTrueArg(tokens, openIdx, closeIdx) {
   for (let i = openIdx + 1; i + 2 < closeIdx; i++) {
     if (
@@ -1292,6 +1367,27 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
       if (lhs?.kind === "IDENT") {
         const beforeLhs = codeTokens[assignIdx - 2];
         if (beforeLhs?.kind === "OP" && (beforeLhs.value === "." || beforeLhs.value === "?.")) {
+          const chain = [lhs.value];
+          let k = assignIdx - 2;
+          while (
+            k >= 1 &&
+            codeTokens[k]?.kind === "OP" &&
+            (codeTokens[k].value === "." || codeTokens[k].value === "?.") &&
+            codeTokens[k - 1]?.kind === "IDENT"
+          ) {
+            chain.unshift(codeTokens[k - 1].value);
+            k -= 2;
+          }
+          if (!memberChainIsCheckedInBlock(codeTokens, exprEnd + 1, chain)) {
+            const label = chain.join(".");
+            findings.push({
+              rule: "N9",
+              file: normalized,
+              line: tok.line,
+              token: label,
+              detail: `spawnSync() result "${label}" never checks status, error, or signal`,
+            });
+          }
           continue;
         }
         if (!variableIsCheckedInBlock(codeTokens, exprEnd + 1, lhs.value)) {
@@ -1320,28 +1416,19 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
   }
 
   if (source.includes("detached")) {
-    const scopeStack = [{ firstDetachedSpawn: null, firstSigHandler: null }];
+    const makeScope = () => ({
+      firstDetachedSpawn: null,
+      firstSigHandler: null,
+      hasUnref: false,
+      hasAbortListener: false,
+    });
+    const scopeStack = [makeScope()];
+    const closedScopes = [];
     const braceStack = [];
     let pendingFn = false;
     let pendingFnParen = 0;
     let seenFnParen = false;
-
-    const finishScope = (scope) => {
-      if (
-        scope.firstDetachedSpawn &&
-        scope.firstSigHandler &&
-        scope.firstDetachedSpawn.index < scope.firstSigHandler.index
-      ) {
-        findings.push({
-          rule: "N9",
-          file: normalized,
-          line: scope.firstDetachedSpawn.line,
-          token: "spawn(detached)",
-          detail:
-            "detached spawn() called before process SIGTERM/SIGINT handler is installed (install signal handlers before spawn)",
-        });
-      }
-    };
+    let fileHasSigHandler = false;
 
     for (let i = 0; i < codeTokens.length; i++) {
       const tok = codeTokens[i];
@@ -1379,14 +1466,14 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
           }
         }
         braceStack.push(isFn);
-        if (isFn) scopeStack.push({ firstDetachedSpawn: null, firstSigHandler: null });
+        if (isFn) scopeStack.push(makeScope());
         continue;
       }
 
       if (tok.kind === "OP" && tok.value === "}") {
         const wasFn = braceStack.pop();
         if (wasFn && scopeStack.length > 1) {
-          finishScope(scopeStack.pop());
+          closedScopes.push(scopeStack.pop());
         }
         continue;
       }
@@ -1399,15 +1486,60 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
         codeTokens[i + 1]?.value === "(" &&
         codeTokens[i - 1]?.value !== "function"
       ) {
+        const isDirectReturn =
+          codeTokens[i - 1]?.kind === "IDENT" && codeTokens[i - 1]?.value === "return";
         const closeIdx = findMatchingClose(codeTokens, i + 1, "(", ")");
-        if (closeIdx > i && hasDetachedTrueArg(codeTokens, i + 1, closeIdx)) {
+        if (!isDirectReturn && closeIdx > i && hasDetachedTrueArg(codeTokens, i + 1, closeIdx)) {
           cur.firstDetachedSpawn ??= { index: i, line: tok.line };
         }
       } else if (isSignalHandlerAt(codeTokens, i)) {
         cur.firstSigHandler ??= { index: i, line: tok.line };
+        fileHasSigHandler = true;
+      } else if (
+        tok.kind === "IDENT" &&
+        tok.value === "unref" &&
+        codeTokens[i - 1]?.kind === "OP" &&
+        (codeTokens[i - 1]?.value === "." || codeTokens[i - 1]?.value === "?.") &&
+        codeTokens[i + 1]?.kind === "OP" &&
+        codeTokens[i + 1]?.value === "("
+      ) {
+        cur.hasUnref = true;
+      } else if (
+        tok.kind === "IDENT" &&
+        tok.value === "addEventListener" &&
+        codeTokens[i + 1]?.kind === "OP" &&
+        codeTokens[i + 1]?.value === "(" &&
+        codeTokens[i + 2]?.kind === "STRING" &&
+        unquoteLiteral(codeTokens[i + 2].value) === "abort"
+      ) {
+        cur.hasAbortListener = true;
       }
     }
-    while (scopeStack.length > 0) finishScope(scopeStack.pop());
+    while (scopeStack.length > 0) closedScopes.push(scopeStack.pop());
+    for (const scope of closedScopes) {
+      if (!scope.firstDetachedSpawn) continue;
+      if (scope.firstSigHandler) {
+        if (scope.firstDetachedSpawn.index < scope.firstSigHandler.index) {
+          findings.push({
+            rule: "N9",
+            file: normalized,
+            line: scope.firstDetachedSpawn.line,
+            token: "spawn(detached)",
+            detail:
+              "detached spawn() called before process SIGTERM/SIGINT handler is installed (install signal handlers before spawn)",
+          });
+        }
+      } else if (!scope.hasUnref && !(scope.hasAbortListener && fileHasSigHandler)) {
+        findings.push({
+          rule: "N9",
+          file: normalized,
+          line: scope.firstDetachedSpawn.line,
+          token: "spawn(detached)",
+          detail:
+            "detached spawn() has no process SIGTERM/SIGINT cleanup handler in scope (install signal handlers before spawn)",
+        });
+      }
+    }
   }
 
   return findings;
@@ -1509,19 +1641,13 @@ function conditionIsMainGuard(tokens, openParen, closeParen) {
     if (
       tok.kind === "OP" &&
       tok.value === "." &&
+      tokens[i - 1]?.kind === "IDENT" &&
+      tokens[i - 1]?.value === "import" &&
+      tokens[i - 2]?.value !== "." &&
       tokens[i + 1]?.kind === "IDENT" &&
       tokens[i + 1]?.value === "meta"
     ) {
       if (tokens[i - 2]?.kind === "OP" && tokens[i - 2].value === "!") continue;
-      return true;
-    }
-    if (
-      tok.kind === "IDENT" &&
-      tok.value === "main" &&
-      tokens[i + 1]?.value !== "(" &&
-      tokens[i - 1]?.value !== "."
-    ) {
-      if (tokens[i - 1]?.kind === "OP" && tokens[i - 1].value === "!") continue;
       return true;
     }
   }

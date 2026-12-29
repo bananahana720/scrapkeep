@@ -415,7 +415,22 @@ export function launchAppImage(
     let menuMs = null;
     let exited = null;
     let drainTimer = null;
-    const child = spawn(appimage, ["--audio-driver", "Dummy"], {
+    let child = null;
+    const onSignal = (sig) => {
+      if (child?.pid) {
+        try {
+          process.kill(-child.pid, sig);
+        } catch (error) {
+          if (error.code !== "ESRCH") throw error;
+        }
+      }
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      process.kill(process.pid, sig);
+    };
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+    child = spawn(appimage, ["--audio-driver", "Dummy"], {
       env: launchEnv(env, profile.env),
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -423,6 +438,8 @@ export function launchAppImage(
     const finish = async (result) => {
       if (settled) return;
       settled = true;
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       clearTimeout(titleTimer);
       clearTimeout(menuTimer);
       clearTimeout(drainTimer);
@@ -498,7 +515,22 @@ export function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
     let output = "";
     let timedOut = false;
     let stopping = null;
-    const child = spawn(step.command, step.args, {
+    let child = null;
+    const onSignal = (sig) => {
+      if (child?.pid) {
+        try {
+          process.kill(-child.pid, sig);
+        } catch (error) {
+          if (error.code !== "ESRCH") throw error;
+        }
+      }
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      process.kill(process.pid, sig);
+    };
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+    child = spawn(step.command, step.args, {
       cwd: root,
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -512,6 +544,8 @@ export function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
     let done = false;
     let exitTimer = null;
     child.on("error", (error) => {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       clearTimeout(timer);
       clearTimeout(exitTimer);
       resolve({ exit: null, output, error: error.message });
@@ -519,6 +553,8 @@ export function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
     const settle = async (code) => {
       if (done) return;
       done = true;
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       clearTimeout(timer);
       clearTimeout(exitTimer);
       if (stopping) await stopping;

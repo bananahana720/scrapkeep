@@ -223,8 +223,8 @@ func _warns(kind: String, ball: Vector3) -> void:
 			break
 	_t.check(kind + " warned and went live", warned and lived)
 	_t.check(kind + " lamp's warmth is the wind-up's run, and full, swollen and in the danger colour while live", followed)
-	_t.check(kind + " lamp only brightens through the wind-up", rising and last > rest)
 	_t.check(kind + " lamp rests in its own colour, not the danger colour", rest_danger == 0.0 and rest > 0.0, "rest %.2f" % rest)
+	_t.check(kind + " lamp only brightens through the wind-up", rising and last > rest)
 	for i in 30:
 		await physics_frame
 	_t.check(kind + " lamp fades back after the attack", lamp.warmth < 0.2, str(lamp.warmth))

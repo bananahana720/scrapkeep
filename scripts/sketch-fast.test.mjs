@@ -894,6 +894,16 @@ test("planted head red: a cached base red never hides a head-only red", () => {
       rerunOk: false,
       baseOk: false,
       headChecks: [],
+      baseChecks: ["old"],
+      baseCached: false,
+    }).kind,
+    "pr-red",
+  );
+  assert.equal(
+    classifyFailure({
+      rerunOk: false,
+      baseOk: false,
+      headChecks: [],
       baseChecks: [],
       baseCached: false,
     }).kind,

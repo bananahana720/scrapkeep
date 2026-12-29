@@ -25,23 +25,33 @@ const TYPE = "(?:float|u?int|bool|[biu]?vec[234]|mat[234]|sampler\\w+)";
 const blank = (text, pattern) => text.replace(pattern, (hit) => hit.replace(/[^\n]/g, " "));
 
 const TOP_LEVEL =
-  /^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(?:func|var|const|signal|enum|class)\s+(\w+)/;
-
-const TOP_LEVELS =
-  /^(?:@\w+(?:\([^)\n]*\))?[^\S\n]+)*(?:static[^\S\n]+)?(?:func|var|const|signal|enum|class)[^\S\n]+(\w+)/gm;
+  /^(?:@\w+(?:\([^)\n]*\))?[^\S\n]+)*(?:static[^\S\n]+)?(?:func|var|const|signal|enum|class)[^\S\n]+(\w+)/;
 
 export function twiceDeclared(text) {
-  const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
-  // quirk: nearly every script names each thing once, and then no line has to be looked at alone.
-  const names = (code.match(TOP_LEVELS) ?? []).map((hit) => /\w+$/.exec(hit)[0]);
-  if (new Set(names).size === names.length) return [];
+  const code =
+    text.includes('"""') || text.includes("'''")
+      ? blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g)
+      : text;
   const seen = new Map();
   const out = [];
-  for (const [i, line] of code.split("\n").entries()) {
-    const name = TOP_LEVEL.exec(line)?.[1];
-    if (!name) continue;
-    if (seen.has(name)) out.push({ line: i + 1, name, first: seen.get(name) });
-    else seen.set(name, i + 1);
+  const len = code.length;
+  let pos = 0;
+  let lineNo = 1;
+  while (pos < len) {
+    const c0 = code.charCodeAt(pos);
+    const nl = code.indexOf("\n", pos);
+    const lineEnd = nl < 0 ? len : nl;
+    if (c0 === 64 || c0 === 102 || c0 === 118 || c0 === 99 || c0 === 115 || c0 === 101) {
+      const m = TOP_LEVEL.exec(code.slice(pos, lineEnd));
+      if (m) {
+        const name = m[1];
+        if (seen.has(name)) out.push({ line: lineNo, name, first: seen.get(name) });
+        else seen.set(name, lineNo);
+      }
+    }
+    if (nl < 0) break;
+    pos = nl + 1;
+    lineNo += 1;
   }
   return out;
 }

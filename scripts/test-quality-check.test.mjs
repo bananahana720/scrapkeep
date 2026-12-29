@@ -81,9 +81,28 @@ test("L73c flags unguarded -1 sentinel comparisons from find() and -1 vars while
     [["L73", 1]],
   );
 
-  const badVar = ["func f():", "\tvar hit_t := -1.0", '\t_t.check("fast", hit_t < 2.0)'].join("\n");
+  const badVar = [
+    "func f(limit):",
+    "\tvar hit_t := -1.0",
+    '\t_t.check("fast", hit_t < 2.0)',
+    "\tvar idx := -1",
+    '\t_t.check("flipped", 5 > idx)',
+    '\t_t.check("flipped_eq", limit >= idx)',
+  ].join("\n");
   assert.deepEqual(
     lintL73("tests/a_test.gd", badVar).map((f) => [f.rule, f.line]),
+    [
+      ["L73", 3],
+      ["L73", 5],
+      ["L73", 6],
+    ],
+  );
+
+  const flippedOnly = ["func f() -> void:", "\tvar idx := -1", '\t_t.check("gt", 5 > idx)'].join(
+    "\n",
+  );
+  assert.deepEqual(
+    lintL73("tests/a_test.gd", flippedOnly).map((f) => [f.rule, f.line]),
     [["L73", 3]],
   );
 
@@ -93,6 +112,10 @@ test("L73c flags unguarded -1 sentinel comparisons from find() and -1 vars while
     '\t_t.check("order", arr.find("a") >= 0 and arr.find("a") < arr.find("b"))',
     "\tvar hit_t := -1.0",
     '\t_t.check("range", hit_t >= 0.0 and hit_t < 2.0)',
+    "\tvar idx := -1",
+    '\t_t.check("bounded_flipped", idx >= 0 and 5 > idx)',
+    '\t_t.check("sentinel_zero", 0 > idx)',
+    '\t_t.check("sentinel_neg1", -1 >= idx)',
   ].join("\n");
   assert.deepEqual(lintL73("tests/a_test.gd", clean), []);
 });

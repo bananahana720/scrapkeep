@@ -100,7 +100,8 @@ export function extractResourceMetaKeys(resourceTexts) {
   return [...keys];
 }
 
-const META_ARG_RE = /^\s*(StringName\s*\(\s*&?["'][^"']+["']\s*\)|[^,)\n]+)/;
+const META_ARG_RE =
+  /^(?:\s*(?:#[^\n]*\n))*\s*(StringName\s*\(\s*&?["'][^"']+["']\s*\)|&?["'][^"'\n]+["']|[^,)\n#]+)/;
 
 export function collectMetaSymmetryState({ srcFiles = [], toolFiles = [] }) {
   const allGd = [...srcFiles, ...toolFiles];
@@ -111,11 +112,15 @@ export function collectMetaSymmetryState({ srcFiles = [], toolFiles = [] }) {
 
   for (const file of allGd) {
     const text = file.text;
-    let pos = text.indexOf("_meta(");
+    let pos = text.indexOf("_meta");
     if (pos < 0) continue;
     const isSrc = file.rel.startsWith("src/");
     while (pos >= 0) {
-      if (pos >= 3) {
+      let open = pos + 5;
+      while (open < text.length && (text.charCodeAt(open) === 32 || text.charCodeAt(open) === 9)) {
+        open++;
+      }
+      if (pos >= 3 && open < text.length && text.charCodeAt(open) === 40) {
         const c0 = text.charCodeAt(pos - 3);
         const c1 = text.charCodeAt(pos - 2);
         const c2 = text.charCodeAt(pos - 1);
@@ -132,8 +137,7 @@ export function collectMetaSymmetryState({ srcFiles = [], toolFiles = [] }) {
             (prevCh >= 48 && prevCh <= 57) ||
             prevCh === 95;
           if (!isWordPrev && !isMatchInCommentOrString(text, callStart)) {
-            const nl = text.indexOf("\n", pos + 6);
-            const argSlice = text.slice(pos + 6, nl < 0 ? text.length : nl);
+            const argSlice = text.slice(open + 1, Math.min(text.length, open + 257));
             const am = META_ARG_RE.exec(argSlice);
             if (am) {
               const expr = am[1].trim();
@@ -150,7 +154,7 @@ export function collectMetaSymmetryState({ srcFiles = [], toolFiles = [] }) {
           }
         }
       }
-      pos = text.indexOf("_meta(", pos + 6);
+      pos = text.indexOf("_meta", pos + 5);
     }
   }
 

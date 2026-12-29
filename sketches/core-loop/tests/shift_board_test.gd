@@ -178,7 +178,7 @@ func _first_runs() -> void:
 		_t.check("the trophy wall at %d runs names the next rung" % n, lines.size() == 3 and lines[1].contains(String(read["next_name"])), str(lines))
 		var marks: int = ShiftBoard.stamped_ids(reload).size() + ShiftBoard.punches(reload)
 		if n > 0:
-			_t.check("run %d moved at least one mark" % n, marks > marks_before, "%d -> %d" % [marks_before, marks])
+			_t.check("run %d moved at least one mark" % n, marks_before >= 0 and marks > marks_before, "%d -> %d" % [marks_before, marks])
 		marks_before = marks
 	var done := _fresh(path)
 	_t.check("Rivet and Tarn are signed on", done.has_pilot(RIVET) and done.has_pilot("tarn"), str(done._doc["pilots"]))

@@ -201,26 +201,26 @@ function readTokens(text) {
   const opens = /["'#\n]/g;
   const stops = /["'\\\n]/g;
   const tokens = [];
-  let masked = "";
+  const maskedParts = [];
   let i = 0;
   let line = 1;
   for (;;) {
     opens.lastIndex = i;
     const at = opens.exec(text)?.index ?? text.length;
-    masked += text.slice(i, at);
+    if (at > i) maskedParts.push(text.slice(i, at));
     i = at;
     if (i >= text.length) break;
     const c = text[i];
     if (c === "\n") {
       line++;
-      masked += c;
+      maskedParts.push(c);
       i++;
       continue;
     }
     if (c === "#") {
       const end = text.indexOf("\n", i);
       const to = end < 0 ? text.length : end;
-      masked += " ".repeat(to - i);
+      maskedParts.push(" ".repeat(to - i));
       i = to;
       continue;
     }
@@ -228,13 +228,15 @@ function readTokens(text) {
     const start = i;
     const startLine = line;
     let value = "";
-    masked += quote;
+    maskedParts.push(quote);
     i += quote.length;
     while (i < text.length) {
       stops.lastIndex = i;
       const stop = stops.exec(text)?.index ?? text.length;
-      value += text.slice(i, stop);
-      masked += "_".repeat(stop - i);
+      if (stop > i) {
+        value += text.slice(i, stop);
+        maskedParts.push("_".repeat(stop - i));
+      }
       i = stop;
       if (i >= text.length || text.startsWith(quote, i)) break;
       if (text[i] === "\\" && i + 1 < text.length) {
@@ -243,19 +245,19 @@ function readTokens(text) {
         const length = letter ? 6 : 2;
         if (letter) value += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16));
         else value += e === "n" ? "\n" : e === "t" ? "\t" : e;
-        masked += text.slice(i, i + length);
+        maskedParts.push(text.slice(i, i + length));
         i += length;
         continue;
       }
       if (text[i] === "\n") {
         line++;
         if (quote.length === 1) break;
-        masked += "\n";
-      } else masked += "_";
+        maskedParts.push("\n");
+      } else maskedParts.push("_");
       value += text[i];
       i++;
     }
-    masked += text.slice(i, i + quote.length);
+    maskedParts.push(text.slice(i, i + quote.length));
     i += quote.length;
     const prefix = text[start - 1];
     tokens.push({
@@ -266,7 +268,7 @@ function readTokens(text) {
       kind: prefix === "&" ? "name" : prefix === "^" ? "path" : "string",
     });
   }
-  return { tokens, masked };
+  return { tokens, masked: maskedParts.join("") };
 }
 
 const isKey = (masked, token) => /^\s*:(?!=)/.test(masked.slice(token.end, token.end + 40));
@@ -294,28 +296,31 @@ export function readRows(text, { fields = [], consts = [] } = {}) {
       taken.add(next.start);
     }
   });
-  const lines = masked.split("\n");
-  for (const name of consts) {
-    const startLine = lines.findIndex((row) => new RegExp(`^const ${name}\\b`).test(row));
-    if (startLine < 0) continue;
-    let endLine = lines.length;
-    for (let i = startLine + 1; i < lines.length; i++) {
-      if (/^(?:const|var|func|static|class|enum|signal|@)\b/.test(lines[i])) {
-        endLine = i;
-        break;
+  if (consts.length > 0) {
+    const lines = masked.split("\n");
+    for (const name of consts) {
+      const constRe = new RegExp(`^const ${name}\\b`);
+      const startLine = lines.findIndex((row) => constRe.test(row));
+      if (startLine < 0) continue;
+      let endLine = lines.length;
+      for (let i = startLine + 1; i < lines.length; i++) {
+        if (/^(?:const|var|func|static|class|enum|signal|@)\b/.test(lines[i])) {
+          endLine = i;
+          break;
+        }
       }
-    }
-    for (const token of tokens) {
-      if (
-        token.line <= startLine ||
-        token.line > endLine ||
-        token.kind !== "string" ||
-        taken.has(token.start)
-      )
-        continue;
-      if (isKey(masked, token) || !isPlayerText(token.value)) continue;
-      out.push({ line: token.line, value: token.value });
-      taken.add(token.start);
+      for (const token of tokens) {
+        if (
+          token.line <= startLine ||
+          token.line > endLine ||
+          token.kind !== "string" ||
+          taken.has(token.start)
+        )
+          continue;
+        if (isKey(masked, token) || !isPlayerText(token.value)) continue;
+        out.push({ line: token.line, value: token.value });
+        taken.add(token.start);
+      }
     }
   }
   return out.sort((a, b) => a.line - b.line);
@@ -519,6 +524,7 @@ const backButton = /\bChoiceButton\.new\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*"([^
 const backIds = new Set(["back", "close", "return"]);
 
 export function lintS8(file, text) {
+  if (!text.includes("ChoiceButton.new(")) return [];
   const { masked } = tokenize(text);
   const raw = text.split("\n");
   const out = [];
@@ -646,6 +652,15 @@ export function lintWords({
   const findings = [];
   const read = [];
   let total = 0;
+  const fileCache = new Map();
+  const readCached = (rel) => {
+    let text = fileCache.get(rel);
+    if (text === undefined) {
+      text = readFileSync(path.join(sketchDir, rel), "utf8");
+      fileCache.set(rel, text);
+    }
+    return text;
+  };
   for (const source of sources) {
     const matcher = globToRegExp(source.path, { globstar: true });
     const matched = all
@@ -664,7 +679,7 @@ export function lintWords({
     }
     let count = 0;
     for (const rel of matched) {
-      const fileText = readFileSync(path.join(sketchDir, rel), "utf8");
+      const fileText = readCached(rel);
       const result = lintFile(`${prefix}/${rel}`, fileText, source, { bans, keys });
       count += result.read;
       findings.push(...result.findings);

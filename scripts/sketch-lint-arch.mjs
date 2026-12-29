@@ -181,8 +181,8 @@ function normalizeResTarget(raw) {
 const CLASS_NAME_DECL_RE = /^[ \t]*class_name[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b/gm;
 const SHADOW_DECL_RE =
   /^[ \t]*(?:@[^\n]+[ \t]+)*(?:static[ \t]+)?(?:const|class|enum|class_name|var|func)[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b/gm;
-const OWN_PRIVATE_DECL_RE =
-  /^[ \t]*(?:@[^\n]+[ \t]+)*(?:static[ \t]+)?(?:func|var|const|signal|enum|class)[ \t]+(_[A-Za-z0-9_]+)\b/gm;
+const OWN_PRIVATE_DECL_LINE_RE =
+  /^[ \t]*(?:@[^\n]+[ \t]+)*(?:static[ \t]+)?(?:func|var|const|signal|enum|class)[ \t]+(_[A-Za-z0-9_]+)\b/;
 
 export function collectClassNames(files) {
   const map = new Map();
@@ -209,21 +209,6 @@ const TSCN_EXT_RE = /\[ext_resource\b[^\]]*\bpath="(res:\/\/[^"]+)"/g;
 const INDIRECT_SCRIPT_RE = /["'](res:\/\/(?:src|tools|tests)\/[^"']+\.(?:gd|tscn))["']/g;
 const RESOURCE_PATH_CHECK_RE = /\bresource_path\s*(?:==|!=)/;
 
-// quirk: at has the places in rising order.
-function lineNumbers(text, at) {
-  const out = [];
-  let number = 1;
-  let end = text.indexOf("\n");
-  for (const place of at) {
-    while (end >= 0 && end < place) {
-      number += 1;
-      end = text.indexOf("\n", end + 1);
-    }
-    if (out.at(-1) !== number) out.push(number);
-  }
-  return out;
-}
-
 const FILE_LOAD_CALL_RE = /(?:\bResourceLoader\s*\.\s*|\b)load(?:_threaded_request)?\s*\(/;
 
 export function extractGdEdges(files) {
@@ -232,18 +217,13 @@ export function extractGdEdges(files) {
   const word = initials ? new RegExp(`(?<![.\\w])[${initials}]\\w*`, "g") : null;
   const classRefs = (code) =>
     word ? (code.match(word) ?? []).filter((name) => classNames.has(name)) : [];
-  const placesOf = (text, names) =>
-    names.size === 0
-      ? []
-      : Array.from(
-          text.matchAll(new RegExp(`(?<![.\\w])(?:${[...names].join("|")})\\b`, "g")),
-          (match) => match.index,
-        );
   const edges = [];
 
   for (const file of files) {
     if (file.rel.endsWith(".tscn")) {
+      if (!file.text.includes("res://")) continue;
       file.text.split("\n").forEach((rawLine, index) => {
+        if (!rawLine.includes("res://")) return;
         for (const match of rawLine.matchAll(TSCN_EXT_RE)) {
           const to = normalizeResTarget(match[1]);
           if (to && to !== file.rel) {
@@ -261,27 +241,57 @@ export function extractGdEdges(files) {
     }
 
     if (!file.rel.endsWith(".gd")) continue;
-    const mayHaveRes = file.text.includes("res://");
-    // quirk: blanking a string never makes a new word, so a line without a class outside needs no second look.
-    const named = new Set(classRefs(file.text));
-    const mayHaveClassRef = named.size > 0;
+    const text = file.text;
+    const mayHaveRes = text.includes("res://");
+    const places = [];
+    let mayHaveClassRef = false;
+    if (word) {
+      word.lastIndex = 0;
+      let wm;
+      while ((wm = word.exec(text)) !== null) {
+        if (classNames.has(wm[0])) {
+          mayHaveClassRef = true;
+          places.push(wm.index);
+        }
+      }
+    }
     if (!mayHaveRes && !mayHaveClassRef) continue;
-    const shadowed = mayHaveClassRef ? collectShadowedNames(file.text) : null;
+    if (mayHaveRes) {
+      let rp = text.indexOf("res://");
+      while (rp >= 0) {
+        places.push(rp);
+        rp = text.indexOf("res://", rp + 6);
+      }
+      if (mayHaveClassRef) places.sort((a, b) => a - b);
+    }
+    const shadowed = mayHaveClassRef ? collectShadowedNames(text) : null;
     const hasLoadCall =
       mayHaveRes &&
       (INDIRECT_PATH_FILES.has(file.rel) ||
         INDIRECT_PATH_PREFIXES.some((prefix) => file.rel.startsWith(prefix)) ||
-        FILE_LOAD_CALL_RE.test(file.text));
+        FILE_LOAD_CALL_RE.test(text));
 
-    const places = [
-      ...placesOf(file.text, named),
-      ...(mayHaveRes ? [...file.text.matchAll(/res:\/\//g)].map((match) => match.index) : []),
-    ].sort((a, b) => a - b);
-    const lines = file.text.split("\n");
-    for (const lineNumber of lineNumbers(file.text, places)) {
-      const rawLine = lines[lineNumber - 1];
+    let cursor = 0;
+    let lineNo = 1;
+    let lastLineStart = -1;
+    for (let pi = 0; pi < places.length; pi++) {
+      const idx = places[pi];
+      const lineStart = text.lastIndexOf("\n", idx - 1) + 1;
+      if (lineStart === lastLineStart) continue;
+      lastLineStart = lineStart;
+      while (cursor < lineStart) {
+        const nl = text.indexOf("\n", cursor);
+        if (nl < 0 || nl >= lineStart) {
+          cursor = lineStart;
+          break;
+        }
+        lineNo += 1;
+        cursor = nl + 1;
+      }
+      const lineEnd = text.indexOf("\n", idx);
+      const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
       const lineHasRes = mayHaveRes && rawLine.includes("res://");
-      const code = stripGdLineComment(rawLine);
+      const code = rawLine.includes("#") ? stripGdLineComment(rawLine) : rawLine;
       if (!code.trim()) continue;
       const seenOnLine = new Set();
       const push = (to, kind, compileTime) => {
@@ -289,7 +299,7 @@ export function extractGdEdges(files) {
         const key = `${to}|${compileTime ? 1 : 0}`;
         if (seenOnLine.has(key)) return;
         seenOnLine.add(key);
-        edges.push({ from: file.rel, to, line: lineNumber, kind, compileTime });
+        edges.push({ from: file.rel, to, line: lineNo, kind, compileTime });
       };
 
       if (lineHasRes && code.includes("res://")) {
@@ -445,7 +455,26 @@ export function lintL11b(edges, prefix = "sketches/core-loop") {
 
 function collectOwnPrivateMembers(text) {
   const own = new Set();
-  for (const match of text.matchAll(OWN_PRIVATE_DECL_RE)) own.add(match[1]);
+  const len = text.length;
+  let pos = 0;
+  while (pos < len) {
+    const nl = text.indexOf("\n", pos);
+    const lineEnd = nl < 0 ? len : nl;
+    let s = pos;
+    while (s < lineEnd && (text.charCodeAt(s) === 32 || text.charCodeAt(s) === 9)) s++;
+    if (s < lineEnd) {
+      const c0 = text.charCodeAt(s);
+      if (c0 === 64 || c0 === 102 || c0 === 118 || c0 === 99 || c0 === 115 || c0 === 101) {
+        const line = text.slice(s, lineEnd);
+        if (line.includes(" _") || line.includes("\t_")) {
+          const match = OWN_PRIVATE_DECL_LINE_RE.exec(line);
+          if (match) own.add(match[1]);
+        }
+      }
+    }
+    if (nl < 0) break;
+    pos = nl + 1;
+  }
   return own;
 }
 
@@ -458,64 +487,95 @@ const REFLECT_PRIVATE_RE =
 const MAY_REACH_IN = /\.[^\S\n]*(?:_[A-Za-z]|["'])|["']_/g;
 
 function lintPrivateReachIn(filePath, text, rule) {
-  const places = Array.from(text.matchAll(MAY_REACH_IN), (match) => match.index);
-  if (places.length === 0) return [];
+  if (!text.includes(".") || !text.includes("_")) return [];
+  MAY_REACH_IN.lastIndex = 0;
+  let m = MAY_REACH_IN.exec(text);
+  if (!m) return [];
   let ownPrivates;
   const isOwn = (member) => {
     ownPrivates ??= collectOwnPrivateMembers(text);
     return ownPrivates.has(member);
   };
   const findings = [];
-  const lines = text.split("\n");
   const scopePrefix = rule === "L25" ? "test " : "";
   const fixAdvice =
     rule === "L25"
       ? "assert via public API instead"
       : "add a narrow public method on the owning module";
 
-  for (const lineNumber of lineNumbers(text, places)) {
-    const code = stripGdLineComment(lines[lineNumber - 1]);
-    if (!code.includes(".") || !code.includes("_")) continue;
-
-    const stripped = blankGdStrings(code);
-    if (PRIVATE_MEMBER_RE.test(stripped)) {
-      for (const match of stripped.matchAll(DOT_PRIVATE_RE)) {
-        const receiver = match[1];
-        const member = match[2];
-        if (receiver === "self" || receiver === "super") continue;
-        if (GODOT_VIRTUALS.has(member) || isOwn(member)) continue;
-        const label =
-          receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
-        findings.push(
-          finding(
-            rule,
-            filePath,
-            lineNumber,
-            `${scopePrefix}cross-file private reach-in (${label}.${member}); ${fixAdvice}`,
-          ),
-        );
+  let cursor = 0;
+  let lineNo = 1;
+  let lastLineStart = -1;
+  while (m !== null) {
+    const idx = m.index;
+    const lineStart = text.lastIndexOf("\n", idx - 1) + 1;
+    if (lineStart !== lastLineStart) {
+      lastLineStart = lineStart;
+      while (cursor < lineStart) {
+        const nextNl = text.indexOf("\n", cursor);
+        if (nextNl < 0 || nextNl >= lineStart) {
+          cursor = lineStart;
+          break;
+        }
+        lineNo += 1;
+        cursor = nextNl + 1;
       }
-    }
+      const lineEnd = text.indexOf("\n", idx);
+      const rawLine = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+      const code = rawLine.includes("#") ? stripGdLineComment(rawLine) : rawLine;
+      if (code.includes(".") && code.includes("_")) {
+        const stripped = code.includes('"') || code.includes("'") ? blankGdStrings(code) : code;
+        if (PRIVATE_MEMBER_RE.test(stripped)) {
+          DOT_PRIVATE_RE.lastIndex = 0;
+          let match;
+          while ((match = DOT_PRIVATE_RE.exec(stripped)) !== null) {
+            const receiver = match[1];
+            const member = match[2];
+            if (receiver === "self" || receiver === "super") continue;
+            if (GODOT_VIRTUALS.has(member) || isOwn(member)) continue;
+            const label =
+              receiver === ")" || receiver === "]" || receiver === "}"
+                ? `...${receiver}`
+                : receiver;
+            findings.push(
+              finding(
+                rule,
+                filePath,
+                lineNo,
+                `${scopePrefix}cross-file private reach-in (${label}.${member}); ${fixAdvice}`,
+              ),
+            );
+          }
+        }
 
-    if (code.includes('"_') || code.includes("'_")) {
-      for (const match of code.matchAll(REFLECT_PRIVATE_RE)) {
-        const receiver = match[1];
-        const method = match[2];
-        const member = match[3];
-        if (receiver === "self" || receiver === "super") continue;
-        if (GODOT_VIRTUALS.has(member) || isOwn(member)) continue;
-        const label =
-          receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
-        findings.push(
-          finding(
-            rule,
-            filePath,
-            lineNumber,
-            `${scopePrefix}cross-file reflected private reach-in (${label}.${method}("${member}")); ${fixAdvice}`,
-          ),
-        );
+        if (code.includes('"_') || code.includes("'_")) {
+          REFLECT_PRIVATE_RE.lastIndex = 0;
+          let match;
+          while ((match = REFLECT_PRIVATE_RE.exec(code)) !== null) {
+            const receiver = match[1];
+            const method = match[2];
+            const member = match[3];
+            if (receiver === "self" || receiver === "super") continue;
+            if (GODOT_VIRTUALS.has(member) || isOwn(member)) continue;
+            const label =
+              receiver === ")" || receiver === "]" || receiver === "}"
+                ? `...${receiver}`
+                : receiver;
+            findings.push(
+              finding(
+                rule,
+                filePath,
+                lineNo,
+                `${scopePrefix}cross-file reflected private reach-in (${label}.${method}("${member}")); ${fixAdvice}`,
+              ),
+            );
+          }
+        }
       }
+      if (lineEnd >= 0) MAY_REACH_IN.lastIndex = lineEnd + 1;
+      else break;
     }
+    m = MAY_REACH_IN.exec(text);
   }
   return findings;
 }

@@ -321,3 +321,112 @@ export function signalFindings(files, defined, mask, onPurpose = SIGNALS_ASKED_O
   }
   return findings;
 }
+
+export function collectMethodSignalState(files, mask, { includeAsked = true } = {}) {
+  const methods = new Set();
+  const signals = new Set();
+  const askedM = [];
+  const askedS = [];
+  for (const file of files) {
+    collectMethods(file.text, methods);
+    collectSignals(file.text, signals);
+    if (includeAsked) {
+      for (const hit of askedMethods(file.text, mask)) {
+        askedM.push({ file: file.path, rel: file.rel, name: hit.name, line: hit.line });
+      }
+      for (const hit of askedMethods(file.text, mask, ASKED_SIGNAL)) {
+        askedS.push({ file: file.path, rel: file.rel, name: hit.name, line: hit.line });
+      }
+    }
+  }
+  return {
+    methods: [...methods],
+    signals: [...signals],
+    askedMethods: askedM,
+    askedSignals: askedS,
+  };
+}
+
+export function resolveMethodSignalFindings(
+  states,
+  {
+    engine = ENGINE_METHODS,
+    onPurpose = ASKED_ON_PURPOSE,
+    waiting = WAITING,
+    signalsOnPurpose = SIGNALS_ASKED_ON_PURPOSE,
+  } = {},
+) {
+  const definedM = new Set();
+  const definedS = new Set();
+  for (const state of states) {
+    for (const m of state.methods) definedM.add(m);
+    for (const s of state.signals) definedS.add(s);
+  }
+  const askedNames = new Set();
+  const unknown = new Map();
+  for (const state of states) {
+    for (const { file, rel, name, line } of state.askedMethods) {
+      askedNames.add(name);
+      if (definedM.has(name) || engine.has(name) || Object.hasOwn(onPurpose, name)) continue;
+      const key = `${rel} ${name}`;
+      if (!unknown.has(key)) unknown.set(key, []);
+      unknown.get(key).push({ file, name, line });
+    }
+  }
+  const findings = [];
+  const listed = new Set();
+  for (const [rel, name, sites, owner] of waiting) {
+    const key = `${rel} ${name}`;
+    listed.add(key);
+    const now = unknown.get(key)?.length ?? 0;
+    if (now < sites) {
+      findings.push({
+        file: METHODS_FILE,
+        line: 1,
+        message: `WAITING lists has_method("${name}") ${sites} times in ${rel} (${owner}) and ${now} are left: ${now === 0 ? "take the row out" : `lower it to ${now}`}`,
+      });
+    }
+  }
+  for (const [key, sites] of unknown) {
+    const allowed = waiting.find((row) => `${row[0]} ${row[1]}` === key)?.[2] ?? 0;
+    if (sites.length <= allowed) continue;
+    for (const { file, name, line } of sites) {
+      findings.push({
+        file,
+        line,
+        message: `no func "${name}" anywhere in the sketch, so has_method is false for ever and this branch never runs. Call what the object has, or take the branch out (an engine method goes into ENGINE_METHODS in ${METHODS_FILE})${listed.has(key) ? ` (${sites.length} here, ${allowed} listed)` : ""}`,
+      });
+    }
+  }
+  for (const name of Object.keys(onPurpose)) {
+    if (askedNames.has(name) && !definedM.has(name)) continue;
+    findings.push({
+      file: METHODS_FILE,
+      line: 1,
+      message: `ASKED_ON_PURPOSE lists "${name}", which ${definedM.has(name) ? "is defined now" : "nothing asks for any more"}: take the row out`,
+    });
+  }
+
+  const signalNames = new Set();
+  for (const state of states) {
+    for (const { file, name, line } of state.askedSignals) {
+      signalNames.add(name);
+      if (!definedS.has(name) && !Object.hasOwn(signalsOnPurpose, name)) {
+        findings.push({
+          file,
+          line,
+          message: `no signal "${name}" anywhere in the sketch, so has_signal is false for ever and this branch never runs. Use a signal the object has, or take the branch out`,
+        });
+      }
+    }
+  }
+  for (const name of Object.keys(signalsOnPurpose)) {
+    if (!definedS.has(name) && signalNames.has(name)) continue;
+    findings.push({
+      file: METHODS_FILE,
+      line: 1,
+      message: `SIGNALS_ASKED_ON_PURPOSE lists "${name}", which ${definedS.has(name) ? "is declared now" : "nothing asks for any more"}: take the row out`,
+    });
+  }
+  return findings;
+}

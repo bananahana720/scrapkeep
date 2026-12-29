@@ -475,4 +475,68 @@ describe("pull request synthetic merge mode (--pr)", () => {
       assert.equal(hits[0].name, "sell");
     });
   });
+
+  it("does not let test stubs in tests/*.gd mask removed src/ var or signal for src/ callers", () => {
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/build.gd": BUILD,
+        "src/user.gd": [
+          "extends Node",
+          "func f(game):",
+          "\tprint(game.economy)",
+          '\tgame.connect("sold", f)',
+        ],
+        "tests/stub_test.gd": [
+          "extends Node",
+          "class Fake:",
+          "\tvar economy := 0",
+          "\tsignal sold",
+          "func run(fake):",
+          "\tprint(fake.economy)",
+        ],
+      });
+      const baseSha = git("rev-parse", "HEAD").trim();
+      git("checkout", "-qb", "pr-head");
+      commit("pr removes economy and sold", { "src/build.gd": ["extends Node"] });
+      git("checkout", "-q", "join");
+      git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+      const hits = goneNames(dir, { base: baseSha, pr: true });
+      assert.deepEqual(
+        hits.map(({ file, name }) => `${file.slice(SKETCH.length + 1)}:${name}`),
+        ["src/user.gd:economy", "src/user.gd:sold"],
+      );
+    });
+  });
+
+  it("catches deleted loaded scripts whose basenames contain non-word or regex metacharacters", () => {
+    for (const basename of ["foo(1).gd", "foo+bar.gd", "special name+x[1].gd"]) {
+      repo(({ dir, git, commit }) => {
+        commit("base", {
+          [`src/${basename}`]: ["extends Node", "func special_call() -> void:", "\tpass"],
+          "src/unloaded(1).gd": ["extends Node", "func quiet_call() -> void:", "\tpass"],
+          "src/caller.gd": [
+            "extends Node",
+            `const S := preload("res://src/${basename}")`,
+            "func run(x):",
+            "\tx.special_call()",
+            "\tx.quiet_call()",
+          ],
+        });
+        const baseSha = git("rev-parse", "HEAD").trim();
+        git("checkout", "-qb", "pr-head");
+        git("rm", "-q", `${SKETCH}/src/${basename}`, `${SKETCH}/src/unloaded(1).gd`);
+        git("commit", "-q", "-m", `delete ${basename}`);
+        git("checkout", "-q", "join");
+        git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+        const hits = goneNames(dir, { base: baseSha, pr: true });
+        assert.deepEqual(
+          hits.map(({ name }) => name),
+          ["special_call"],
+          basename,
+        );
+      });
+    }
+  });
 });

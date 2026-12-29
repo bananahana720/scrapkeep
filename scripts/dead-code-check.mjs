@@ -60,7 +60,6 @@ const RES_GD_RE = /res:\/\/([^\s"'`<>)}\]]+\.gd)\b/g;
 const DYN_GD_TEMPLATE_RE = /["']res:\/\/([^"'\n]*%[sd][^"'\n]*\.gd)["']/g;
 const FUNC_DECL_GLOBAL_RE = /^\t*(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/gm;
 const CLASS_NAME_RE = /^class_name\s+([A-Za-z_]\w*)/m;
-const TEST_CAP_RE = /\b[A-Z]+[a-z][A-Za-z0-9_]*\b/g;
 
 function templateToPattern(tpl) {
   const escaped = tpl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -79,8 +78,13 @@ function hashWord4(c0, c1, cMid, cLast, len) {
   return (((((c0 * 131 + c1) * 31 + cMid) * 17 + cLast) * 7 + len) & FILTER_MASK) >>> 0;
 }
 
-function buildCountingFilter(words) {
-  const table = new Uint8Array(FILTER_MASK + 1);
+function hashWord4b(c0, c1, cMid, cLast, len) {
+  return (((((cLast * 137 + cMid) * 53 + c0) * 29 + c1) * 13 + len) & FILTER_MASK) >>> 0;
+}
+
+function buildBitFilter(words) {
+  const bits = new Uint32Array((FILTER_MASK + 1) >>> 5);
+  const bits2 = new Uint32Array((FILTER_MASK + 1) >>> 5);
   let minLen = Infinity;
   let maxLen = 0;
   for (const name of words) {
@@ -93,9 +97,11 @@ function buildCountingFilter(words) {
     const cMid = name.charCodeAt(len >> 1);
     const cLast = name.charCodeAt(len - 1);
     const h = hashWord4(c0, c1, cMid, cLast, len);
-    if (table[h] < 255) table[h]++;
+    const h2 = hashWord4b(c0, c1, cMid, cLast, len);
+    bits[h >>> 5] |= 1 << (h & 31);
+    bits2[h2 >>> 5] |= 1 << (h2 & 31);
   }
-  return { table, minLen, maxLen };
+  return { bits, bits2, minLen, maxLen };
 }
 
 export function collectProdDeadState({ srcFiles = [], toolFiles = [], sceneFiles = [] }) {
@@ -165,17 +171,28 @@ export function collectProdDeadState({ srcFiles = [], toolFiles = [], sceneFiles
   }
 
   if (remainingDefs.size > 0 || remainingClasses.size > 0) {
-    const defFilter = buildCountingFilter(remainingDefs);
-    const clsFilter = buildCountingFilter(remainingClasses.keys());
-    const defTable = defFilter.table;
-    const minDefLen = defFilter.minLen;
-    const maxDefLen = defFilter.maxLen;
-    const clsTable = clsFilter.table;
+    let defFilter = buildBitFilter(remainingDefs);
+    const clsFilter = buildBitFilter(remainingClasses.keys());
+    let defBits = defFilter.bits;
+    let defBits2 = defFilter.bits2;
+    let minDefLen = defFilter.minLen;
+    let maxDefLen = defFilter.maxLen;
+    const clsBits = clsFilter.bits;
+    const clsBits2 = clsFilter.bits2;
     const minClsLen = clsFilter.minLen;
     const maxClsLen = clsFilter.maxLen;
+    let nextRebuild = remainingDefs.size >>> 1;
 
     for (const { file, isSrcGd } of allProd) {
       if (remainingDefs.size === 0 && remainingClasses.size === 0) break;
+      if (remainingDefs.size > 0 && remainingDefs.size <= nextRebuild) {
+        defFilter = buildBitFilter(remainingDefs);
+        defBits = defFilter.bits;
+        defBits2 = defFilter.bits2;
+        minDefLen = defFilter.minLen;
+        maxDefLen = defFilter.maxLen;
+        nextRebuild = remainingDefs.size >>> 1;
+      }
       const text = file.text;
       const n = text.length;
       let i = 0;
@@ -226,12 +243,17 @@ export function collectProdDeadState({ srcFiles = [], toolFiles = [], sceneFiles
           const cMid = text.charCodeAt(start + (len >> 1));
           const cLast = text.charCodeAt(i - 1);
           const h = hashWord4(ch, c1, cMid, cLast, len);
+          const wordIdx = h >>> 5;
+          const bit = 1 << (h & 31);
           let sliced = null;
-          if (len >= minDefLen && len <= maxDefLen && defTable[h]) {
-            sliced = text.slice(start, i);
-            if (remainingDefs.has(sliced)) {
-              remainingDefs.delete(sliced);
-              if (defTable[h] < 255) defTable[h]--;
+          let h2 = -1;
+          if (len >= minDefLen && len <= maxDefLen && defBits[wordIdx] & bit) {
+            h2 = hashWord4b(ch, c1, cMid, cLast, len);
+            if (defBits2[h2 >>> 5] & (1 << (h2 & 31))) {
+              sliced = text.slice(start, i);
+              if (remainingDefs.has(sliced)) {
+                remainingDefs.delete(sliced);
+              }
             }
           }
           if (
@@ -239,14 +261,16 @@ export function collectProdDeadState({ srcFiles = [], toolFiles = [], sceneFiles
             remainingClasses.size > 0 &&
             len >= minClsLen &&
             len <= maxClsLen &&
-            clsTable[h]
+            clsBits[wordIdx] & bit
           ) {
-            sliced ??= text.slice(start, i);
-            const ownerRel = remainingClasses.get(sliced);
-            if (ownerRel && ownerRel !== file.rel) {
-              referencedSrcScripts.add(ownerRel);
-              remainingClasses.delete(sliced);
-              if (clsTable[h] < 255) clsTable[h]--;
+            if (h2 < 0) h2 = hashWord4b(ch, c1, cMid, cLast, len);
+            if (clsBits2[h2 >>> 5] & (1 << (h2 & 31))) {
+              sliced ??= text.slice(start, i);
+              const ownerRel = remainingClasses.get(sliced);
+              if (ownerRel && ownerRel !== file.rel) {
+                referencedSrcScripts.add(ownerRel);
+                remainingClasses.delete(sliced);
+              }
             }
           }
           continue;
@@ -312,8 +336,8 @@ export function collectTestRefs({ testFiles = [], prodState = null }) {
         remainingClasses.set(s.className, new RegExp(`\\b${s.className}\\b`));
       }
     }
-    const defFilter = buildCountingFilter(remainingDefs);
-    const { table, minLen, maxLen } = defFilter;
+    const defFilter = buildBitFilter(remainingDefs);
+    const { bits, minLen, maxLen } = defFilter;
 
     for (const file of testFiles) {
       if (remainingDefs.size === 0 && remainingRes.size === 0 && remainingClasses.size === 0) {
@@ -357,7 +381,7 @@ export function collectTestRefs({ testFiles = [], prodState = null }) {
               const cMid = text.charCodeAt(start + (len >> 1));
               const cLast = text.charCodeAt(end - 1);
               const h = hashWord4(c0, c1, cMid, cLast, len);
-              if (table[h]) {
+              if (bits[h >>> 5] & (1 << (h & 31))) {
                 const lineStart = text.lastIndexOf("\n", start - 1) + 1;
                 const hashAt = text.indexOf("#", lineStart);
                 if (hashAt < 0 || hashAt > start) {
@@ -365,7 +389,6 @@ export function collectTestRefs({ testFiles = [], prodState = null }) {
                   if (remainingDefs.has(word)) {
                     testCalled.add(word);
                     remainingDefs.delete(word);
-                    if (table[h] < 255) table[h]--;
                   }
                 }
               }
@@ -383,8 +406,11 @@ export function collectTestRefs({ testFiles = [], prodState = null }) {
     };
   }
 
+  const calledCache = new Array(4096);
+  const capCache = new Array(4096);
   for (const file of testFiles) {
     const text = file.text;
+    const len = text.length;
     if (text.includes("res://")) {
       RES_GD_RE.lastIndex = 0;
       let m;
@@ -400,19 +426,78 @@ export function collectTestRefs({ testFiles = [], prodState = null }) {
         if (c < 128 && IS_ID_CONT[c]) start--;
         else break;
       }
-      if (start < end && IS_ID_START[text.charCodeAt(start)]) {
-        const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-        const hashAt = text.indexOf("#", lineStart);
-        if (hashAt < 0 || hashAt > start) {
-          testCalled.add(text.slice(start, end));
+      const wLen = end - start;
+      if (wLen > 0) {
+        const c0 = text.charCodeAt(start);
+        if (c0 < 128 && IS_ID_START[c0]) {
+          const c1 = wLen > 1 ? text.charCodeAt(start + 1) : 0;
+          const cLast = text.charCodeAt(end - 1);
+          const slot = (((c0 * 131 + c1) * 31 + cLast) * 7 + wLen) & 4095;
+          const cached = calledCache[slot];
+          if (cached === undefined || cached.length !== wLen || !text.startsWith(cached, start)) {
+            const word = text.slice(start, end);
+            if (testCalled.has(word)) {
+              calledCache[slot] = word;
+            } else {
+              const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+              const hashAt = text.indexOf("#", lineStart);
+              if (hashAt < 0 || hashAt > start) {
+                testCalled.add(word);
+                calledCache[slot] = word;
+              }
+            }
+          }
         }
       }
       pos = text.indexOf("(", pos + 1);
     }
-    TEST_CAP_RE.lastIndex = 0;
-    let cm;
-    while ((cm = TEST_CAP_RE.exec(text)) !== null) {
-      testCapIdents.add(cm[0]);
+    let i = 0;
+    while (i < len) {
+      const c = text.charCodeAt(i);
+      if (c >= 65 && c <= 90) {
+        if (i === 0 || text.charCodeAt(i - 1) >= 128 || !IS_ID_CONT[text.charCodeAt(i - 1)]) {
+          const start = i;
+          i++;
+          while (i < len) {
+            const ch = text.charCodeAt(i);
+            if (ch >= 65 && ch <= 90) i++;
+            else break;
+          }
+          if (i < len) {
+            const lc = text.charCodeAt(i);
+            if (lc >= 97 && lc <= 122) {
+              i++;
+              while (i < len) {
+                const ch = text.charCodeAt(i);
+                if (ch < 128 && IS_ID_CONT[ch]) i++;
+                else break;
+              }
+              const wLen = i - start;
+              const c1 = text.charCodeAt(start + 1);
+              const cLast = text.charCodeAt(i - 1);
+              const slot = (((c * 131 + c1) * 31 + cLast) * 7 + wLen) & 4095;
+              const cached = capCache[slot];
+              if (
+                cached === undefined ||
+                cached.length !== wLen ||
+                !text.startsWith(cached, start)
+              ) {
+                const word = text.slice(start, i);
+                testCapIdents.add(word);
+                capCache[slot] = word;
+              }
+              continue;
+            }
+          }
+          while (i < len) {
+            const ch = text.charCodeAt(i);
+            if (ch < 128 && IS_ID_CONT[ch]) i++;
+            else break;
+          }
+          continue;
+        }
+      }
+      i++;
     }
   }
 

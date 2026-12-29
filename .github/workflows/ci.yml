@@ -30,6 +30,9 @@ env:
   GODOT_VERSION: '4.7.2-stable'
   GODOT_ZIP_SHA512: '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65'
   GODOT_BIN_SHA256: '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e'
+  RUFF_VERSION: '0.17.5'
+  RUFF_TARBALL_SHA256: '7d261fc981a784668e19e9fa6ad437bfd95b67f2dc263fc1eab87d54d72fcc90'
+  RUFF_BIN_SHA256: 'fd6368438e0e10bb2c30a9a2782ddb7866de4828490e51d6f18808a2569dd6c2'
 
 jobs:
   changes:
@@ -120,6 +123,7 @@ jobs:
             /sketches/core-loop/addons/terrain_3d/
             !/sketches/core-loop/addons/terrain_3d/*
             /sketches/core-loop/addons/terrain_3d/src/
+            /**/*.py
           sparse-checkout-cone-mode: false
           persist-credentials: true
 
@@ -145,7 +149,35 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
 
-      - name: Run JS lint, format, sketch-lint, static guards, project, agents, briefs, known-failing and ui-audit
+      - name: Restore Ruff binary cache
+        id: ruff-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_BIN_SHA256 }}
+
+      - name: Install pinned Ruff on cache miss
+        if: steps.ruff-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          RUFF_DIR: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUFF_DIR"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUFF_DIR/ruff.tar.gz" \
+            "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-x86_64-unknown-linux-gnu.tar.gz"
+          printf '%s  %s\n' "$RUFF_TARBALL_SHA256" "$RUFF_DIR/ruff.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUFF_DIR/ruff.tar.gz" -C "$RUFF_DIR" --strip-components=1 ruff-x86_64-unknown-linux-gnu/ruff
+          rm -f "$RUFF_DIR/ruff.tar.gz"
+          chmod 0755 "$RUFF_DIR/ruff"
+          printf '%s  %s\n' "$RUFF_BIN_SHA256" "$RUFF_DIR/ruff" | sha256sum --check --quiet
+
+      - name: Add pinned Ruff to PATH
+        shell: bash
+        run: printf '%s\n' "${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}" >> "$GITHUB_PATH"
+
+      - name: Run JS lint, format, sketch-lint, static guards, ruff, project, agents, briefs, known-failing and ui-audit
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -171,6 +203,7 @@ jobs:
           node scripts/ci/check-budget.mjs --label asked-constants --budget 5 -- node scripts/asked-names.mjs --constants
           node scripts/ci/check-budget.mjs --label sketch:ui-audit --budget 5 -- node scripts/ui-audit.mjs
           node scripts/ci/check-budget.mjs --label known-failing --budget 5 -- node scripts/known-failing.mjs --promotion
+          node scripts/ci/check-budget.mjs --label check:ruff --budget 5 -- ruff check --select E9,F63,F7,F82 .
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs

@@ -13,20 +13,39 @@ function unpacked(file) {
   if (raw.toString("latin1", 0, 4) !== "GCPF")
     throw new Error(`${file} is not a compressed Godot file`);
   const block = raw.readUInt32LE(8);
-  const count = Math.floor(raw.readUInt32LE(12) / block) + 1;
-  const parts = [];
+  const total = raw.readUInt32LE(12);
+  const count = Math.floor(total / block) + 1;
+  const opts = { chunkSize: Math.max(16384, block) };
+  const out = Buffer.allocUnsafe(total);
+  let parts = null;
   let at = 16 + 4 * count;
+  let offset = 0;
   for (let i = 0; i < count; i++) {
     const size = raw.readUInt32LE(16 + 4 * i);
-    if (size > 0) parts.push(zstdDecompressSync(raw.subarray(at, at + size)));
+    if (size > 0) {
+      const piece = zstdDecompressSync(raw.subarray(at, at + size), opts);
+      if (parts !== null) {
+        parts.push(piece);
+      } else if (offset + piece.length <= total) {
+        piece.copy(out, offset);
+        offset += piece.length;
+      } else {
+        parts = [out.subarray(0, offset), piece];
+      }
+    }
     at += size;
   }
-  return Buffer.concat(parts);
+  if (parts !== null) return Buffer.concat(parts);
+  return offset === total ? out : out.subarray(0, offset);
 }
 
 export function readGround(file) {
   const bytes = unpacked(file);
-  return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + 4 * SIDE * SIDE));
+  const expected = 4 * SIDE * SIDE;
+  if (bytes.byteOffset % 4 === 0 && bytes.byteLength >= expected) {
+    return new Float32Array(bytes.buffer, bytes.byteOffset, SIDE * SIDE);
+  }
+  return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + expected));
 }
 
 // quirk: 1 is a square that the game splits from its north-west to its south-east corner (ground_squares.gd).

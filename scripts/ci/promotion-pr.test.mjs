@@ -172,6 +172,10 @@ function lintGuardProblems(text) {
       "known-failing",
       "node scripts/ci/check-budget.mjs --label known-failing --budget 5 -- node scripts/known-failing.mjs --promotion",
     ],
+    [
+      "check:ruff",
+      "node scripts/ci/check-budget.mjs --label check:ruff --budget 5 -- ruff check --select E9,F63,F7,F82 .",
+    ],
   ];
   for (const [label, cmd] of allEventChecks) {
     if (!lintJob.includes(cmd)) problems.push(`lint missing ${label}`);
@@ -300,6 +304,11 @@ test("Tier 1 CI guards in lint, model-check and godot-ready hold and catch plant
     lintGuardProblems(
       workflow.replace("node scripts/known-failing.mjs --promotion", "true"),
     ).includes("lint missing known-failing"),
+  );
+  assert.ok(
+    lintGuardProblems(workflow.replace("ruff check --select E9,F63,F7,F82 .", "true")).includes(
+      "lint missing check:ruff",
+    ),
   );
   assert.ok(
     lintGuardProblems(
