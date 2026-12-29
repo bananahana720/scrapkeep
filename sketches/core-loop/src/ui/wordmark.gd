@@ -440,3 +440,19 @@ static func _picture() -> TextureRect:
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
+
+
+static func sign_active() -> bool:
+	var makers := load("res://src/ui/makers.gd") as Script
+	return makers != null and String(makers.get("title")) != ""
+
+
+static func fit_sign(card: Control, column: VBoxContainer, slot: Control, play: Button, bar: ProgressBar) -> Control:
+	var sign_script := load("res://src/ui/title_sign.gd") as Script
+	sign_script.call("fit", column, slot)
+	sign_script.call("dress", play, true)
+	bar.custom_minimum_size = Vector2(float(sign_script.get("WIDTH")), 6.0)
+	var sign: Control = sign_script.new()
+	card.add_child(sign)
+	sign.call("carry", column, null)
+	return sign

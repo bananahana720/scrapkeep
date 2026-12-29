@@ -6,6 +6,7 @@ extends Control
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GLOW := preload("res://assets/ui/kit_glow.svg")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Makers := preload("res://src/ui/makers.gd")
 const Flaps := preload("res://src/ui/flaps.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -222,6 +223,16 @@ class Row extends Control:
 			host.add_theme_color_override(word, Color.TRANSPARENT)
 		host.pressed.connect(func(): _down = 1.0)
 
+
+	func _ready() -> void:
+		add_to_group(Glyphs.GROUP)
+		if host.get("pad_key") == "pad_a":
+			get_viewport().gui_focus_changed.connect(func(_chosen): queue_redraw())
+
+
+	func sync_glyphs() -> void:
+		queue_redraw()
+
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			# Whoever opens the board again sees the words fall in once more.
@@ -344,7 +355,8 @@ class Row extends Control:
 			Makers.draw(self, "lamp", Rect2(seat - Vector2.ONE * 9.0, Vector2.ONE * 18.0), Color(Color(0.60, 0.46, 0.40).lerp(Color(1.12, 1.08, 1.0), burn), _arrow))
 
 	func _key(at: Vector2, height: float, light: float) -> void:
-		var face: String = host.get("key")
+		var raw_key = host.shown_key() if host.has_method("shown_key") else host.get("key")
+		var face: String = "" if raw_key == null else String(raw_key)
 		if face == "":
 			return
 		var tint := Color(Makers.FLAP_INK.r * light, Makers.FLAP_INK.g * light, Makers.FLAP_INK.b * light)

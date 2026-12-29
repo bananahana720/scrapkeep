@@ -37,6 +37,7 @@ var _card: Control
 var _reveal: TitleReveal
 var _play: Button
 var _play_plate: Wordmark.PlayPlate
+var _sign: Control
 var _status: Label
 var _bar: ProgressBar
 var _stamp: Label
@@ -160,7 +161,7 @@ func _add_game(scene: PackedScene) -> void:
 		_status.hide()
 		var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 		var staged: bool = game.has_method("gameplay_ready") and not game.gameplay_ready()
-		_reveal.ready_to_play(reduced or game.flow.continue_ready or game.flow.saved_run_cause != "" or staged)
+		_reveal.ready_to_play(Wordmark.sign_active() or reduced or game.flow.continue_ready or game.flow.saved_run_cause != "" or staged)
 		game.process_mode = mode
 	_game = game
 	tree.current_scene = _game
@@ -221,7 +222,8 @@ func _step_fade(delta: float) -> void:
 	if _card == null:
 		return
 	var reduced: bool = _game.reduced_motion_on() if _game.has_method("reduced_motion_on") else (_game.camera != null and _game.camera.reduced_motion)
-	_play_plate.breathe(delta, reduced)
+	if _play_plate != null:
+		_play_plate.breathe(delta, reduced)
 	if _fade_started:
 		return
 	# A hitch must not shorten the wait: no frame counts for more than 1/30 s.
@@ -254,6 +256,9 @@ func _open_deck(progress: float) -> void:
 		progress = 1.0
 	stage.unseal_deck(progress)
 	_reveal.unseal(progress)
+	if _sign != null:
+		_sign.visible = progress < 1.0
+		_sign.modulate.a = 1.0 - smoothstep(0.0, 1.0, progress)
 	_game.screens.unseal_title(progress)
 
 
@@ -365,16 +370,23 @@ func _build_card() -> void:
 	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(slot)
-	_reveal.dress(Wordmark.dress(slot), box)
-	Wordmark.fit_menu(box, slot)
-	_card.resized.connect(Wordmark.fit_menu.bind(box, slot))
+	var logo := Wordmark.dress(slot)
+	_reveal.dress(logo, box)
+	var use_sign := Wordmark.sign_active()
+	if use_sign:
+		logo.hide()
+		_reveal.ready_to_play(true)
+	else:
+		Wordmark.fit_menu(box, slot)
+		_card.resized.connect(Wordmark.fit_menu.bind(box, slot))
 	_play = Button.new()
 	_play.name = "Play"
 	_play.text = "Play"
 	_play.modulate.a = 0.0
 	_play.add_theme_font_size_override("font_size", 32)
-	_play_plate = Wordmark.play_button(_play, AMBER, CHARCOAL)
-	_play.add_theme_color_override("font_disabled_color", AMBER)
+	if not use_sign:
+		_play_plate = Wordmark.play_button(_play, AMBER, CHARCOAL)
+		_play.add_theme_color_override("font_disabled_color", AMBER)
 	box.add_child(_play)
 	_status = Label.new()
 	_status.name = "Loading"
@@ -400,6 +412,8 @@ func _build_card() -> void:
 	fill.bg_color = AMBER
 	_bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(_bar)
+	if use_sign:
+		_sign = Wordmark.fit_sign(_card, box, slot, _play, _bar)
 	_stamp = Label.new()
 	_stamp.name = "BuildStamp"
 	_stamp.text = BuildStamp.label()

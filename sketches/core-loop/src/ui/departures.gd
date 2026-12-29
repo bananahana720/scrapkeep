@@ -7,6 +7,7 @@ extends Control
 const Makers := preload("res://src/ui/makers.gd")
 const Flaps := preload("res://src/ui/flaps.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const WHERE_CELLS := 21
 const STATE_CELLS := 8
@@ -87,7 +88,7 @@ func _draw() -> void:
 	if _pays != "":
 		Makers.draw(self, "note", slip, Color(light, light, light))
 		draw_string(font, slip.position + Vector2(14.0, 19.0), "PAYS", HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.CAPTION, Makers.PRINT_SOFT)
-		draw_string(font, slip.position + Vector2(14.0, 40.0), _pays, HORIZONTAL_ALIGNMENT_LEFT, SLIP_W - 28.0, 21, Makers.PRINT)
+		draw_string(font, slip.position + Vector2(14.0, 40.0), _pays, HORIZONTAL_ALIGNMENT_LEFT, SLIP_W - 28.0, UiTokens.LABEL, Makers.PRINT)
 	var y := EDGE + FLAP_H + 24.0
 	for line in _detail.split("\n"):
 		draw_string(font, Vector2(left + 2.0, y), line, HORIZONTAL_ALIGNMENT_LEFT, (slip.position.x if _pays != "" else size.x) - left - EDGE, Makers.CAPTION, Color(Makers.FLAP_INK, 1.0 if open else 0.72))

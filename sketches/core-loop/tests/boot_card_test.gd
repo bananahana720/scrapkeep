@@ -16,6 +16,8 @@ const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const TitleReveal := preload("res://src/boot/title_reveal.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const TitleSign := preload("res://src/ui/title_sign.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const Boot := preload("res://src/boot/boot.gd")
 const BOOT_SCENE := "res://src/boot/boot.tscn"
@@ -150,9 +152,13 @@ func _run() -> void:
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
 	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled and play.modulate.a == 1.0)
-	_t.eq("Play keeps its width when it is pressed early", play.size.x, TitleReveal.Wordmark.BUTTON.x)
+	_t.eq("Play keeps its width when it is pressed early", play.size.x, TitleSign.WIDTH if Makers.title != "" else TitleReveal.Wordmark.BUTTON.x)
 	var logo := boot.find_child("Wordmark", true, false) as TextureRect
-	_t.check("the tilted name starts wider than Play", logo != null and logo.size.x * logo.scale.x > play.size.x and logo.rotation < 0.0)
+	if Makers.title != "":
+		var boot_sign := boot.find_child("TitleSign", true, false) as TitleSign
+		_t.check("the boot sign carries the name plate", boot_sign != null and boot_sign.name_box().has_area() and not logo.is_visible_in_tree())
+	else:
+		_t.check("the tilted name starts wider than Play", logo != null and logo.size.x * logo.scale.x > play.size.x and logo.rotation < 0.0)
 	var steps: Array[String] = []
 	var early_updates: Array[String] = []
 	var amounts: Array[float] = []
@@ -248,16 +254,20 @@ func _run() -> void:
 		and not menu.button_for("camp").visible and not story.visible)
 	var stamp := hold_boot.find_child("Wordmark", true, false) as TextureRect
 	var enamel := menu.find_child("Wordmark", true, false) as TextureRect
+	var menu_sign := menu.find_child("TitleSign", true, false) as TitleSign
 	var single := true
 	var invited := false
 	frames = 0
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
-		if stamp.material.get_shader_parameter("crown") > 0.0:
+		if Makers.title != "":
+			single = single and not stamp.is_visible_in_tree() and not enamel.is_visible_in_tree() and menu_sign != null and menu_sign.name_box().has_area()
+			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.arriving())
+		elif stamp.material.get_shader_parameter("crown") > 0.0:
 			single = single and stamp.is_visible_in_tree() != enamel.is_visible_in_tree()
 			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.arriving())
 		await process_frame
 		frames += 1
-	_t.check("one wordmark owns every frame of the fade", single and enamel.is_visible_in_tree())
+	_t.check("one wordmark owns every frame of the fade", single and (menu_sign.name_box().has_area() if Makers.title != "" else enamel.is_visible_in_tree()))
 	_t.check("keyed Play arrives before the ball is home", invited)
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
