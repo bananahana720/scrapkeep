@@ -38,6 +38,8 @@ func span(from: Vector3, to: Vector3, sag := 0.0) -> void:
 	for i in parts + 1:
 		var t := float(i) / parts
 		line.append((to - from) * t + Vector3.DOWN * sag * 4.0 * t * (1.0 - t))
+	if (line[-1] - line[0]).length_squared() <= 1e-6:
+		return
 	_mesh.clear_surfaces()
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_round_off(line)
@@ -62,8 +64,7 @@ func flies_back(delta: float, from: Vector3, to: Vector3) -> bool:
 	var whole := to - from
 	var aside_raw := whole.cross(Vector3.UP)
 	var aside := aside_raw.normalized() if aside_raw.length_squared() > 1e-4 else Vector3.RIGHT
-	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lines: Array = []
 	for k in 2:
 		var root := whole * k
 		var back := whole * (0.5 if k == 0 else -0.5) * (1.0 - t)
@@ -72,6 +73,13 @@ func flies_back(delta: float, from: Vector3, to: Vector3) -> bool:
 			var along := float(i) / PARTS
 			var whip := sin(along * PI * 1.5) * along * WHIPS_M * sin(t * PI)
 			line.append(root + back * along + (aside * (1.0 if k == 0 else -1.0) + Vector3.UP) * whip)
+		if (line[-1] - line[0]).length_squared() > 1e-6:
+			lines.append(line)
+	_mesh.clear_surfaces()
+	if lines.is_empty():
+		return true
+	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for line: Array[Vector3] in lines:
 		_round_off(line)
 	_mesh.surface_end()
 	return true
