@@ -355,3 +355,124 @@ describe("where it runs", () => {
     assert.deepEqual(ran.ranLabels, ["gone-names"]);
   });
 });
+
+describe("pull request synthetic merge mode (--pr)", () => {
+  const script = path.resolve(import.meta.dirname, "gone-names.mjs");
+
+  it("catches a direct PR removal on refs/pull/N/merge even when trunk moved ahead", () => {
+    for (const trunkMoved of [false, true]) {
+      repo(({ dir, git, commit }) => {
+        commit("base", {
+          "src/build.gd": BUILD,
+          "src/user.gd": ["extends Node", "func f(game):", "\tgame.sell()"],
+        });
+        git("branch", "pr-head");
+        if (trunkMoved) {
+          commit("trunk moved", { "src/other.gd": ["extends Node", "var x := 1"] });
+        }
+        const baseSha = git("rev-parse", "HEAD").trim();
+        git("checkout", "-q", "pr-head");
+        commit("pr removes sell", { "src/build.gd": ["extends Node"] });
+        git("checkout", "-q", "join");
+        git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+        assert.deepEqual(goneNames(dir, { base: baseSha }), []);
+        const hits = goneNames(dir, { base: baseSha, pr: true });
+        assert.equal(hits.length, 1);
+        assert.equal(hits[0].file, `${SKETCH}/src/user.gd`);
+        assert.equal(hits[0].line, 3);
+        assert.equal(hits[0].name, "sell");
+
+        const cli = spawnSync(process.execPath, [script, "--base", baseSha, "--pr"], {
+          cwd: dir,
+          encoding: "utf8",
+        });
+        assert.equal(cli.status, 1, cli.stdout + cli.stderr);
+        assert.match(cli.stdout, /user\.gd:3 {2}sell, removed by/);
+      });
+    }
+  });
+
+  it("catches cross-branch merge breaks where trunk removed a name and PR added a caller", () => {
+    repo(({ dir, git, commit }) => {
+      commit("base", { "src/build.gd": BUILD });
+      git("branch", "pr-head");
+      commit("trunk removes sell", { "src/build.gd": ["extends Node"] });
+      const baseSha = git("rev-parse", "HEAD").trim();
+      git("checkout", "-q", "pr-head");
+      commit("pr adds caller", {
+        "src/new_user.gd": ["extends Node", "func f(game):", "\tgame.sell()"],
+      });
+      git("checkout", "-q", "join");
+      git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+      const cli = spawnSync(process.execPath, [script, "--base", baseSha, "--pr"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(cli.status, 1, cli.stdout + cli.stderr);
+      assert.match(cli.stdout, /new_user\.gd:3 {2}sell, removed by/);
+    });
+  });
+
+  it("excuses pre-existing broken lines on trunk and passes when PR updates all callers", () => {
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/build.gd": ["extends Node"],
+        "src/old.gd": ["extends Node", "func f(game):", "\tgame.sell()"],
+      });
+      const baseSha = git("rev-parse", "HEAD").trim();
+      git("checkout", "-qb", "pr-head");
+      commit("unrelated", { "src/unrelated.gd": ["extends Node"] });
+      git("checkout", "-q", "join");
+      git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+      assert.deepEqual(goneNames(dir, { base: baseSha, pr: true }), []);
+    });
+
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/build.gd": BUILD,
+        "src/user.gd": ["extends Node", "func f(game):", "\tgame.sell()"],
+      });
+      const baseSha = git("rev-parse", "HEAD").trim();
+      git("checkout", "-qb", "pr-head");
+      commit("clean removal", {
+        "src/build.gd": ["extends Node"],
+        "src/user.gd": ["extends Node", "func f(_game):", "\tpass"],
+      });
+      git("checkout", "-q", "join");
+      git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+      const cli = spawnSync(process.execPath, [script, "--base", baseSha, "--pr"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(cli.status, 0, cli.stdout + cli.stderr);
+    });
+  });
+
+  it("checks deleted files lazily under --pr, catching loaded scripts and excusing never-loaded ones", () => {
+    repo(({ dir, git, commit }) => {
+      commit("base", {
+        "src/live.gd": BUILD,
+        "src/dead.gd": ["extends Node", "func ghost():", "\tpass"],
+        "src/loader.gd": ["extends Node", 'const LIVE := preload("res://src/live.gd")'],
+        "src/user.gd": ["extends Node", "func f(game):", "\tgame.sell()", "\tgame.ghost()"],
+      });
+      const baseSha = git("rev-parse", "HEAD").trim();
+      git("checkout", "-qb", "pr-head");
+      git("rm", "-q", `${SKETCH}/src/live.gd`, `${SKETCH}/src/dead.gd`);
+      git("commit", "-q", "-m", "pr deletes loaded and dead scripts");
+      git("checkout", "-q", "join");
+      git("merge", "-q", "--no-ff", "--no-edit", "pr-head");
+
+      assert.deepEqual(goneNames(dir, { base: baseSha }), []);
+      const hits = goneNames(dir, { base: baseSha, pr: true });
+      assert.equal(hits.length, 1);
+      assert.equal(hits[0].file, `${SKETCH}/src/user.gd`);
+      assert.equal(hits[0].line, 3);
+      assert.equal(hits[0].name, "sell");
+    });
+  });
+});
