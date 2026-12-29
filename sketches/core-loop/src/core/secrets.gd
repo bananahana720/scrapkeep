@@ -126,7 +126,7 @@ const WORLD_FINDS := ParkDefs.WORLD_FINDS
 const MOVED_FINDS := {
 	"sinkhole_caisson_radio": {
 		"was": [{"site": "bore_apron", "at": [135, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
-		"spots": [{"site": "bore_apron", "at": [151, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-22, -88], "face": [0, 1]}],
+		"spots": [{"site": "bore_apron", "at": [151, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-40, -65], "face": [1, 0]}],
 	},
 }
 const DOOR := {
