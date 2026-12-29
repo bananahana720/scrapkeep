@@ -666,6 +666,26 @@ func _announced() -> void:
 	for i in 30:
 		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
 	t.check("(i) and all is still when the water has gone", flood.still() and flood.pour() == 0.0)
+	# Boards still drift behind the front after it passes the end of the trough; draining or clearing the ride clears them too.
+	var end_m := trough.line.total
+	var past_ride := TroughRide.new(trough)
+	past_ride.begin()
+	past_ride.front = end_m + 10.0
+	past_ride.trough_front = past_ride.front
+	var near_end := _at(past_ride, end_m - 12.0)
+	var end_vel := past_ride.line().tangent(end_m - 12.0) * 26.0
+	flood.show_ride(past_ride, near_end, end_vel, 0.1)
+	var past_boards := flood.boards().size()
+	t.check("(i) boards still drift past the end while the ride runs, and keep the flood from being still", past_boards > 0 and not flood.still(), "%d boards" % past_boards)
+	past_ride.phase = TroughRide.DRAINED
+	for i in 30:
+		flood.show_ride(past_ride, near_end, Vector3.ZERO, 0.1)
+	t.check("(i) draining after the front passes the end clears all drifting boards", flood.boards().is_empty() and flood.still(), "%d boards" % flood.boards().size())
+	past_ride.phase = TroughRide.RUNNING
+	flood.show_ride(past_ride, near_end, end_vel, 0.1)
+	var relit := flood.boards().size()
+	flood.show_ride(null, Vector3.ZERO, Vector3.ZERO, 0.1)
+	t.check("(i) clearing to a dry trough after the front passes the end clears all drifting boards", relit > 0 and flood.boards().is_empty() and flood.still(), "had %d, left %d" % [relit, flood.boards().size()])
 	t.eq("(i) a lift that throws nobody blows no plume", flood.plume(), 0.0)
 	flood.show_lift(Vector3.ZERO, false)
 	var idle := flood.plume()

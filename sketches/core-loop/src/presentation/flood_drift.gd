@@ -50,6 +50,7 @@ var _lows := PackedVector3Array()
 var _low_ways := PackedVector3Array()
 var _low_placed := PackedVector3Array()
 var _clear := PackedFloat32Array()
+var _still := false
 
 
 func setup(of: Trough, boards: TextureLayered) -> void:
@@ -88,15 +89,24 @@ func setup(of: Trough, boards: TextureLayered) -> void:
 	still()
 
 
+func is_still() -> bool:
+	return _still
+
+
 func still() -> void:
+	if _still:
+		return
 	_was_front = INF
+	_clear.fill(0.0)
 	for i in COUNT:
 		_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	multimesh.buffer = _buffer
+	_still = true
 
 
 # ball_m: how far along the ride's line the ball is.
 func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> void:
+	_still = false
 	_clock += delta
 	var over := ride.line()
 	var on_ground := ride.on_ground_line
@@ -142,6 +152,7 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 		var back := _behind(luck.x, left)
 		var d := ride.front - back
 		if d < 1.0 or d > over.total - 1.0 or not on_ground and _trough.break_span >= 0 and ride.fallen[_trough.break_span] == 1 and d > _trough.spans[_trough.break_span].x:
+			_clear[i] = 0.0
 			_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		var along := over.tangent(d)

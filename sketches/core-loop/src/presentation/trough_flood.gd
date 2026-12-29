@@ -155,7 +155,7 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 			_sheets[i].material_override.set_shader_parameter("ball_back_m", ride.front - at_m)
 	if live:
 		_drift.show_ride(ride, ball, at_m, delta)
-	elif not still():
+	elif not _drift.is_still():
 		_drift.still()
 	_show_head(ride if live and ride.front < ride.line().total else null, at_m)
 	_show_fall(ride, live, delta)
@@ -272,9 +272,9 @@ func plume() -> float:
 	return 0.0 if _way_back.paused else _way_back.level
 
 
-# Nothing sprays, pours or roars.
+# Nothing drifts, sprays, pours or roars.
 func still() -> bool:
-	return ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a): return a.paused)
+	return _drift.is_still() and ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a): return a.paused)
 
 
 # 0 to 1: how much of its roar and spray the head of the water has now.
