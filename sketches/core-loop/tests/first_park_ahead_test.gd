@@ -11,7 +11,7 @@ extends SceneTree
 #   - the old turbine gives under a blow either way.
 #
 # PLANT --plant-awake -> [asleep and unseen until the park opens]
-# PLANT --plant-unhung -> [the old turbine gives under a blow]
+# PLANT --plant-unhung -> [dressed at once: the old turbine gives under a blow], [with plates made ahead: the old turbine gives under a blow]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
