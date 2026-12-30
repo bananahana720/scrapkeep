@@ -7,11 +7,14 @@ extends Node3D
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Ball := preload("res://src/movement/player_ball.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # After the ball and the lens have taken their places for this picture.
 const AFTER_LENS := 120
-const LASTS_S := 0.8
+# Gone before it comes down to the marks on the floor.
+const LASTS_S := 0.6
 # So soon it is beside the ball.
 const COMES_S := 0.12
 # From the ball, as the lens looked at the break: aside, up and ahead. High enough to stand against the walls and not on the
@@ -22,9 +25,12 @@ const OFF_BALL_M := 3.4
 # From there it goes on ahead and falls.
 const AHEAD_MPS := 9.0
 const FALLS := 4.0
-const SHRINKS_S := 0.25
-# It leaves with the light he stands in while he is open, and cools down to his bare plates.
+const SHRINKS_S := 0.2
+# It leaves as pale cream as he stands there when he is struck, holds that for a moment and cools down to his bare plates.
+const HOLDS_S := 0.1
 const COOLS_S := 0.5
+const STRUCK := Color(2.4, 1.85, 1.2)
+const GLOWS := 1.0
 # It shows its outside to the lens, stands on end so that it stays off the ball, and rolls on from there.
 const STANDS := 1.2
 const ROLLS := 2.6
@@ -191,6 +197,7 @@ static func _patch(tool: SurfaceTool, corners: PackedVector3Array, colour: Color
 static func coat_of(paint: BaseMaterial3D, size: float) -> BaseMaterial3D:
 	var coat := paint.duplicate() as BaseMaterial3D
 	var more := LoosePaint.clearance(size)
+	coat.emission = Palette.LEDGER_CREAM
 	coat.next_pass = LoosePaint.of(paint.next_pass, more)
 	LoosePaint.own(coat, more)
 	return coat
@@ -242,6 +249,8 @@ func _place() -> void:
 	global_position = at
 	var roll := STANDS + (0.0 if MotionPrefs.reduced_motion else ROLLS * _age)
 	_view.basis = Basis(Vector3.BACK, roll) * Basis(Vector3.UP, _faces)
-	_coat.albedo_color = WardenIron.ZINC_OPEN.lerp(Color.WHITE, smoothstep(0.0, COOLS_S, _age))
+	var hot := 1.0 - smoothstep(HOLDS_S, COOLS_S, _age)
+	_coat.albedo_color = Color.WHITE.lerp(STRUCK, FlashGuard.whiten(hot))
+	_coat.emission_energy_multiplier = FlashGuard.info(hot * GLOWS)
 	basis = Basis.looking_at(_ahead)
 	scale = Vector3.ONE * maxf(0.01, minf(1.0, (LASTS_S - _age) / SHRINKS_S))
