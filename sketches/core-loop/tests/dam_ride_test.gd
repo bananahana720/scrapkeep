@@ -47,6 +47,7 @@ func _run() -> void:
 		crest_at = game.player.shown_position()
 		aim = Vector2(game.camera.yaw, game.camera.pitch))
 	var args := OS.get_cmdline_user_args()
+	t.check("the racks tell the flow whether a piece is in reach", game.flow.piece_in_reach == game.build.racks.in_reach)
 	var rates := [60, 90, 120]
 	for arg in args:
 		if arg.begins_with("--rate="):
