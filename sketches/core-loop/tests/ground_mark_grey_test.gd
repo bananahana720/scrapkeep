@@ -83,7 +83,7 @@ func _drawn() -> void:
 	await _small(paint)
 
 
-# Of a small or narrow mark far off the dark may not take the red. With --plant-wide-rim all three fail.
+# Of a small or narrow mark far off the dark may not take the red. With --plant-wide-rim all four fail.
 func _small(paint: StandardMaterial3D) -> void:
 	paint.albedo_color = GROUNDS["sand"]
 	if T.plant_active("--plant-wide-rim"):
@@ -91,8 +91,9 @@ func _small(paint: StandardMaterial3D) -> void:
 	var at := Vector3(0.0, 0.0, EYE.z - FAR_M)
 	var disc := {"form": "radial", "centre": at, "r_in": 0.0, "r_out": 2.2, "a0": 0.0, "a1": TAU}
 	var lane := {"form": "lane", "centre": at, "dir": Vector3.RIGHT, "back": 4.0, "length": 4.0, "half_width": 1.5}
+	var wedge := {"form": "radial", "centre": at + Vector3(-3.5, 0.0, 0.0), "r_in": 0.0, "r_out": 7.0, "a0": -0.41, "a1": 0.41}
 	for row: Array in [["a small disc", disc, {"type": Threat.Type.INSTANT, "progress": 1.0}, 0.35], ["a narrow lane", lane, {"type": Threat.Type.LANE, "progress": 1.0}, 0.35],
-			["a lamp strip that burns", lane, {"type": Threat.Type.LANE, "lamplit": true, "live": true, "front": 1.0}, 0.2]]:
+			["a narrow wedge", wedge, {"type": Threat.Type.INSTANT, "progress": 1.0}, 0.35], ["a lamp strip that burns", lane, {"type": Threat.Type.LANE, "lamplit": true, "live": true, "front": 1.0}, 0.2]]:
 		var form: Dictionary = row[1]
 		var zone: Dictionary = form.merged(row[2]).merged({"tone": Palette.HAZARD, "reach": 3.5})
 		_light.forget()
@@ -103,11 +104,21 @@ func _small(paint: StandardMaterial3D) -> void:
 		for y in shot.get_height():
 			for x in shot.get_width():
 				var spot := _ground_at(x, y, shot) - at
-				if (spot.length() < 2.2) if zone.form == "radial" else (absf(spot.x) < 4.0 and absf(spot.z) < 1.5):
+				if _in_zone(form, spot):
 					all += 1
 					var colour := shot.get_pixel(x, y)
 					red += int(colour.r - colour.g > 0.4)
 		var _red_held := _t.check("%s, %d m off: it stays red" % [row[0], FAR_M], float(red) / maxi(all, 1) > row[3], "%d of %d pixels" % [red, all])
+
+
+# Whether a spot, counted from the middle of the picture's mark, lies in the zone.
+func _in_zone(form: Dictionary, spot: Vector3) -> bool:
+	if form.has("half_width"):
+		return absf(spot.x) < 4.0 and absf(spot.z) < 1.5
+	if form["r_out"] < 3.0:
+		return spot.length() < 2.2
+	var from := Vector2(spot.x + 3.5, spot.z)
+	return from.length() < 7.0 and absf(from.angle()) < 0.41
 
 
 # The point of the ground a pixel shows, far away where it shows none.

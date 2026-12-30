@@ -171,8 +171,16 @@ void fragment() {
 	float half_m = 0.5 * (extent.y - extent.x);
 	if (origin.w > 0.5) {
 		half_m = min(extent.z, 0.5 * (extent.x + extent.y));
-	} else if (extent.x <= 0.0) {
-		half_m = extent.y;
+	} else {
+		float half_angle = sweeps ? 0.5 * abs(extent.w) : extent.w;
+		if (extent.x <= 0.0) {
+			half_m = extent.y;
+		}
+		if (half_angle < PI - 0.001) {
+			// The largest circle that fits into the slice, and towards its point no more than the slice is wide there.
+			float s = sin(min(half_angle, 0.5 * PI));
+			half_m = min(half_m, min(extent.y * s / (1.0 + s), r * s));
+		}
 	}
 	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px, half_m);
 	float a = max(light.x, light.y);
