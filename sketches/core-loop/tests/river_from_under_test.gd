@@ -33,7 +33,7 @@ func _run() -> void:
 	var text := FileAccess.get_file_as_string(WATER)
 	if T.plant_active("--plant-other-side"):
 		text = text.replace(SEES_OUT, "-2.0")
-	_t.eq("the water has one rule for a lens under it", text.count(SEES_OUT), 1)
+	var _ok1: bool = _t.eq("the water has one rule for a lens under it", text.count(SEES_OUT), 1)
 	if AppShell.headless():
 		print("headless: the picture is not measured")
 		quit(_t.verdict())
@@ -41,8 +41,8 @@ func _run() -> void:
 	_build(text)
 	var under := await _differs(DEEP_M - 0.45)
 	var over := await _differs(DEEP_M + 1.2)
-	_t.check("from under it the river leaves the ball alone", under < MAY_DIFFER, "%.2f of the ball looks different" % under)
-	_t.check("from over it the river is seen", over > MAY_DIFFER, "%.2f looks different" % over)
+	var _ok2: bool = _t.check("from under it the river leaves the ball alone", under < MAY_DIFFER, "%.2f of the ball looks different" % under)
+	var _ok3: bool = _t.check("from over it the river is seen", over > MAY_DIFFER, "%.2f looks different" % over)
 	quit(_t.verdict())
 
 
@@ -57,7 +57,7 @@ func _build(water: String) -> void:
 	_view.add_child(sun)
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(400.0, 400.0)
-	_solid(ground, Color("9c6b45"), Vector3.ZERO)
+	var _ground := _solid(ground, Color("9c6b45"), Vector3.ZERO)
 	_solid(SphereMesh.new(), Color("3a7f8c"), Vector3.UP).scale = Vector3.ONE * 2.0
 	_river = MeshInstance3D.new()
 	_river.mesh = _sheet()
@@ -103,7 +103,7 @@ func _sheet() -> ArrayMesh:
 			if i > 0 and j > 0:
 				var b := i * (ACROSS + 1) + j
 				var a := b - ACROSS - 1
-				for index in [a - 1, a, b, b, b - 1, a - 1]:
+				for index: int in [a - 1, a, b, b, b - 1, a - 1]:
 					st.add_index(index)
 	return st.commit()
 
