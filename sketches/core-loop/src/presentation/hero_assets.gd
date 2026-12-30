@@ -24,6 +24,7 @@ const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WardenWreck := preload("res://src/presentation/warden_wreck.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const WonPieces := preload("res://src/presentation/won_piece.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": WardenIron.ZINC_LAMP}
@@ -61,7 +62,9 @@ const HIVE_BURST_UNTIL_S := 0.7
 const HIVE_TEARS_EVERY := 4
 const HIVE_TEARS_MOST := 9
 # So many cells of a lost ring fly on together, as one bent piece.
-const LOOSE_CELLS := 3
+const LOOSE_CELLS := 5
+# About the longest side of such a piece.
+const LOOSE_M := 6.0
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
@@ -3328,7 +3331,7 @@ func _dress_warden_body(warden) -> void:
 		PaintKeep.hold(_lens_faded(wreck))
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
-			rec.pieces = _loose_arcs(rec.skeleton)
+			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
 			WardenIron.edge_light(_edge_light(), body)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
@@ -3708,30 +3711,36 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 
 
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
-func _loose_arcs(skel: Skeleton3D) -> Array[ArrayMesh]:
-	var out: Array[ArrayMesh] = []
+func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var view: MeshInstance3D = null
 	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
 		if part.skin != null:
 			view = part
+	var coat := WonPieces.coat_of(enamel, LOOSE_M)
+	PaintKeep.hold(coat)
 	for ring: String in WARDEN_BODIES.swarm.shed_rings:
-		var cells: Array = Array(skel.get_bone_children(skel.find_bone(ring))).slice(0, LOOSE_CELLS)
-		var bones: Array = cells.map(func(bone: int) -> String: return skel.get_bone_name(bone))
-		for cell: int in cells:
+		var bones: Array[String] = []
+		var spots := PackedVector3Array()
+		var faces := Vector3.ZERO
+		for cell: int in Array(skel.get_bone_children(skel.find_bone(ring))).slice(0, LOOSE_CELLS):
+			bones.append(skel.get_bone_name(cell))
+			var _more := spots.append(skel.get_bone_global_rest(cell).origin)
+			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		out.append(WonPieces.cut(view, skel, bones))
+		out.append({"mesh": WonPieces.cut(view, skel, bones, spots, enamel, coat), "coat": coat, "faces": faces})
 	return out
 
 
-func _fly_piece(warden: Node3D, mesh: Mesh) -> void:
+func _fly_piece(warden: Warden, lost: Dictionary) -> void:
 	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var ball: Node3D = warden.target
-	if lens == null or ball == null or not ball.has_method("body"):
+	if lens == null or not warden.target is WonPieces.Ball:
 		return
+	var ball: WonPieces.Ball = warden.target
 	var piece := WonPieces.new()
 	add_child(piece)
-	piece.fly(mesh, ball, warden.nearest_point(ball.shown_position()), lens, warden.terrain)
+	piece.fly(lost.mesh, lost.coat, lost.faces, ball, warden.nearest_point(ball.shown_position()), lens, Callable(warden.terrain, "height"))
 
 
 func _filter_shed(player: AnimationPlayer, ring: String) -> void:

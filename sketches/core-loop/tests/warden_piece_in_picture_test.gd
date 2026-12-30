@@ -36,6 +36,7 @@ const PIECES := 3
 
 var t := T.new("warden_piece_in_picture_test")
 var world := Node3D.new()
+var tuning := Tuning.new()
 var player: Ball
 var camera: ChaseCamera
 var watch := Watch.new()
@@ -52,7 +53,7 @@ class Floor:
 # Looks at every picture once all in it have taken their places.
 class Watch extends Node:
 	var lens: Camera3D
-	var ball: Node3D
+	var ball: Ball
 	var drawn: Array[MeshInstance3D] = []
 	var on := false
 	var now_s := 0.0
@@ -76,15 +77,18 @@ class Watch extends Node:
 			drawn.append(node)
 
 	func left() -> int:
-		return drawn.filter(func(view): return is_instance_valid(view)).size()
+		var count := 0
+		for i in drawn.size():
+			count += int(is_instance_valid(drawn[i]))
+		return count
 
 	func _process(delta: float) -> void:
 		if not on:
 			return
 		var said := "nothing new is drawn"
-		for view in drawn:
-			if is_instance_valid(view):
-				said = judge(view, ball.shown_position())
+		for i in drawn.size():
+			if is_instance_valid(drawn[i]):
+				said = judge(drawn[i], ball.shown_position())
 				if said == "":
 					break
 		if said != "":
@@ -109,7 +113,7 @@ class Watch extends Node:
 			var corner := view.global_transform * point
 			if lens.is_position_behind(corner):
 				return "at the lens"
-			seen.append(lens.unproject_position(corner))
+			var _more := seen.append(lens.unproject_position(corner))
 		var shape := Geometry2D.convex_hull(seen)
 		var size := Rect2(shape[0], Vector2.ZERO)
 		for point in shape:
@@ -138,29 +142,30 @@ func _run() -> void:
 	world.add_child(events)
 	player = Ball.new()
 	world.add_child(player)
-	player.setup(Tuning.new(), events, FROM)
+	player.setup(tuning, events, FROM)
 	player.source = Intent.Scripted.new()
 	camera = ChaseCamera.new()
 	world.add_child(camera)
-	camera.setup(player, player.tuning)
+	camera.setup(player, tuning)
 	watch.lens = camera.cam
 	watch.ball = player
 	world.add_child(watch)
-	node_added.connect(watch.added)
+	var _heard := node_added.connect(watch.added)
 	# The dress is put on whoever comes after it.
-	var bare := [_warden(), _warden()]
+	var bare: Array[Warden] = [_warden(), _warden()]
 	var hook := HeroAssets.new()
 	world.add_child(hook)
-	var dressed := [_warden(), _warden()]
+	var dressed: Array[Warden] = [_warden(), _warden()]
 	await process_frame
 	await process_frame
-	t.check("one kind of Warden wears his dress and one does not", dressed.all(func(w): return w.has_node("HeroWarden"))
-		and not bare.any(func(w): return w.has_node("HeroWarden")))
+	var _ok := t.check("one kind of Warden wears his dress and one does not", dressed.all(func(w: Warden) -> bool: return w.has_node("HeroWarden"))
+		and not bare.any(func(w: Warden) -> bool: return w.has_node("HeroWarden")))
 	var rate := Engine.physics_ticks_per_second
 	var flight := 0
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		for view: String in VIEWS:
+			@warning_ignore("integer_division")
 			var who := flight / PIECES
 			var plain := await _throw(bare[who], VIEWS[view])
 			var run := await _throw(dressed[who], VIEWS[view])
@@ -175,16 +180,16 @@ func _run() -> void:
 
 
 func _check(id: String, run: Dictionary, plain: Dictionary) -> void:
-	t.check(id + ": the brush takes one piece", run.took == 1 and plain.took == 1, "%d and %d" % [run.took, plain.took])
-	t.check(id + ": a sign of it is in the picture beside the ball", run.seen >= SEEN_S,
+	var _ok := t.check(id + ": the brush takes one piece", run.took == 1 and plain.took == 1, "%d and %d" % [run.took, plain.took])
+	_ok = t.check(id + ": a sign of it is in the picture beside the ball", run.seen >= SEEN_S,
 		"%.2f s on end, want %.1f; else %s" % [run.seen, SEEN_S, run.why])
-	t.check(id + ": plant: with no dress there is none", plain.seen == 0.0, "%.2f s" % plain.seen)
+	_ok = t.check(id + ": plant: with no dress there is none", plain.seen == 0.0, "%.2f s" % plain.seen)
 	if run.seen > 0.0:
-		t.check(id + ": plant: over the ball it does not count", run.over == "over the ball", run.over)
-	t.check(id + ": it is gone afterwards", run.left_over == 0, str(run.left_over))
-	t.check(id + ": the ball flies as with nothing drawn", _apart(run.speeds, plain.speeds) < 0.001,
+		_ok = t.check(id + ": plant: over the ball it does not count", run.over == "over the ball", run.over)
+	_ok = t.check(id + ": it is gone afterwards", run.left_over == 0, str(run.left_over))
+	_ok = t.check(id + ": the ball flies as with nothing drawn", _apart(run.speeds, plain.speeds) < 0.001,
 		"%.4f m/s apart" % _apart(run.speeds, plain.speeds))
-	t.check(id + ": the camera aims as with nothing drawn", _apart(run.aims, plain.aims) < 0.0001,
+	_ok = t.check(id + ": the camera aims as with nothing drawn", _apart(run.aims, plain.aims) < 0.0001,
 		"%.6f apart" % _apart(run.aims, plain.aims))
 
 
@@ -207,7 +212,9 @@ func _throw(warden: Warden, view: Vector3) -> Dictionary:
 	camera.snap(view)
 	warden.open_guard(Fight.WINDOW)
 	var before := warden.chunks_left()
-	var run := {"took": 0, "speeds": PackedVector3Array(), "aims": PackedVector3Array(), "over": ""}
+	var run := {"took": 0, "over": ""}
+	var speeds := PackedVector3Array()
+	var aims := PackedVector3Array()
 	var last := Vector3.INF
 	var struck := false
 	for tick in roundi((MEETS_S + GONE_S) * hz):
@@ -221,13 +228,18 @@ func _throw(warden: Warden, view: Vector3) -> Dictionary:
 				warden.apply_posture_hit(warden.judge_hit("ram", player.body().linear_velocity.length(), false, 9))
 				run.took = before - warden.chunks_left()
 		last = ball
-		run.speeds.append(player.body().linear_velocity)
-		run.aims.append(camera.aim_forward())
+		var _more := speeds.append(player.body().linear_velocity)
+		_more = aims.append(camera.aim_forward())
 		if run.over == "" and watch.on and watch.now_s > 0.0:
-			var sign_of: Array = watch.drawn.filter(func(one): return is_instance_valid(one) and watch.judge(one, ball) == "")
-			if not sign_of.is_empty():
-				run.over = watch.judge(sign_of[0], sign_of[0].global_transform * sign_of[0].mesh.get_aabb().get_center())
+			for i in watch.drawn.size():
+				if run.over != "" or not is_instance_valid(watch.drawn[i]):
+					continue
+				var one := watch.drawn[i]
+				if watch.judge(one, ball) == "":
+					run.over = watch.judge(one, one.global_transform * one.mesh.get_aabb().get_center())
 	watch.on = false
+	run.speeds = speeds
+	run.aims = aims
 	run.left = before - run.took
 	run.seen = watch.best_s
 	run.why = watch.why.duplicate()
@@ -238,7 +250,7 @@ func _throw(warden: Warden, view: Vector3) -> Dictionary:
 
 # He hangs where the flight comes down, so far aside that AIR_M of air stays between them.
 func _beside(warden: Warden) -> Vector3:
-	var pull: float = player.tuning.f("gravity")
+	var pull: float = tuning.f("gravity")
 	var meet := FROM + THROWN * MEETS_S + Vector3.DOWN * pull * 0.5 * MEETS_S * MEETS_S
 	player.reset_to(FROM, Vector3.ZERO)
 	var spot := meet + Vector3.RIGHT * 8.0
@@ -254,7 +266,7 @@ func _beside(warden: Warden) -> Vector3:
 func _warden() -> Warden:
 	var warden := Warden.new()
 	world.add_child(warden)
-	warden.setup(player, Floor.new(), world, func(): return false, 1.0,
+	warden.setup(player, Floor.new(), world, func() -> bool: return false, 1.0,
 		{"family": "swarm", "variant": "brood", "stage": 4, "harpoon_anchor": true, "mount_driver": null})
 	warden.global_position = AWAY
 	return warden
