@@ -22,6 +22,7 @@ const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -100,6 +101,7 @@ const RUMBLE := {
 	"bumped": {"weak": 0.2, "strong": 0.6, "ms": 90},
 	"player_hit": {"weak": 0.45, "strong": 0.7, "ms": 170},
 	"multi_kill": {"weak": 0.4, "strong": 0.3, "ms": 90},
+	"crowd_broken": {"weak": 0.45, "strong": 0.95, "ms": 240},
 	"boss_weak_point_hit": {"weak": 0.5, "strong": 0.65, "ms": 120},
 	"posture_changed": {"weak": 0.35, "strong": 0.8, "ms": 180},
 	"posture_break": {"weak": 0.45, "strong": 1.0, "ms": 260},
@@ -164,6 +166,11 @@ var _heft_class := 1
 var _stops: Array = []
 var _hits: Array = []
 var _kills: Array = []
+# Whether the ball itself struck last. A kill comes right after the strike that made it.
+var _ball_struck := true
+var _ball_wrecks := 0
+var _crowd := 0
+var _crowd_since := -100000
 var _blasts: Array = []
 var _weighed: Array = []
 var _posture_seen := {}
@@ -573,6 +580,7 @@ func _is_horde_active() -> bool:
 func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if not is_instance_valid(enemy):
 		return
+	_ball_struck = Thunder.is_ball(kind)
 	if not is_instance_valid(_spawner_cached):
 		var sp = ctx.get("spawner") if ctx != null else null
 		if sp is Node and sp.has_method("pending_strike_result"):
@@ -709,6 +717,8 @@ func flush() -> void:
 				if hit["kind"] == "sticky":
 					hit["crit"] = true
 		for blast in _blasts:
+			if Thunder.on:
+				break
 			_camera("punch_fov", "sticky_detonated", Vector3.ZERO,
 				minf(float(b_row["punch_fov"]) + float(b_row["punch_per_enemy"]) * caught, float(b_row["punch_cap"])), 0.3)
 		_blasts.clear()
@@ -725,6 +735,7 @@ func flush() -> void:
 	_weak_stop_ms = 0.0
 	_pending_localized.clear()
 	_flush_kills()
+	_ball_wrecks = 0
 
 
 func _flush_weighed() -> Dictionary:
@@ -775,6 +786,7 @@ func _flush_hits() -> Dictionary:
 	var stop := 0.0
 	var shake := 0.0
 	var lead := {}
+	var by_ball := false
 	var accent := {}
 	var crit := false
 	var shear := false
@@ -788,10 +800,12 @@ func _flush_hits() -> Dictionary:
 		if hit["stop"]:
 			var base_stop := stop_ms_for(hit["damage"], hit["crit"]) if weight.is_empty() else float(weight["stop_ms"])
 			stop = maxf(stop, maxf(base_stop, throw_stop_ms(throw, hit["crit"]) if throw >= 0.0 else 0.0))
-			if hit["crit"]:
+			if hit["crit"] and Thunder.moves(hit["kind"]):
 				shake = maxf(shake, float(row["crit"]["shake"]))
 		var base_shake := float(hit["shake"]) if weight.is_empty() else float(weight["shake"])
-		shake = maxf(shake, maxf(base_shake, lerpf(THROW_SHAKE[0], THROW_SHAKE[1], throw_share(throw)) if throw >= 0.0 else 0.0))
+		if Thunder.moves(hit["kind"]):
+			by_ball = true
+			shake = maxf(shake, maxf(base_shake, lerpf(THROW_SHAKE[0], THROW_SHAKE[1], throw_share(throw)) if throw >= 0.0 else 0.0))
 		crit = crit or hit["crit"]
 		shear = shear or bool(hit.get("shear", false))
 		var enemy_ref = hit.get("enemy")
@@ -803,7 +817,11 @@ func _flush_hits() -> Dictionary:
 			contact = hit["contact"]
 		if not weight.is_empty():
 			var equal: bool = not lead.is_empty() and weight.fx_scale == lead.look.weight.fx_scale
-			if lead.is_empty() or weight.fx_scale > lead.look.weight.fx_scale or (equal and
+			# With the ball in the same instant, its hit leads and not a gun's heavier wreck.
+			if not lead.is_empty() and Thunder.moves(lead.kind) != Thunder.moves(hit.kind):
+				if Thunder.moves(hit.kind):
+					lead = hit
+			elif lead.is_empty() or weight.fx_scale > lead.look.weight.fx_scale or (equal and
 					(throw > lead.throw or (throw == lead.throw and hit.damage > lead.damage))):
 				lead = hit
 		var element := String(hit.look.element)
@@ -828,37 +846,41 @@ func _flush_hits() -> Dictionary:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
 		if heavy:
 			stop = _escalate_heavy_stop(stop) if stop >= 32.0 else minf(stop * float(punch_preset()["heavy_stop_mult"]), HEAVY_STOP_CAP_MS)
-		_pending_localized = {"targets": targets, "dir": impact_dir, "at": contact, "shear": shear}
+		_pending_localized = {"targets": targets, "dir": impact_dir if by_ball else Vector3.ZERO, "at": contact, "shear": shear}
 	if not accent.is_empty() and audio != null:
 		audio.play("enemy_struck", -8.0 if accent.look.weight.is_empty() else -4.0, 1.0, "SFX", accent.look.finish.sound)
 	if crit and audio != null:
 		audio.play("enemy_struck", 0.0, 1.0, "SFX", String(row["crit"]["sound"]))
-	if crit and not heavy and stop > 0.0:
+	if by_ball and crit and not heavy and stop > 0.0:
 		impact_zoom("crit")
-	if not heavy and stop > 0.0 and impact_dir != Vector3.ZERO:
+	if by_ball and not heavy and stop > 0.0 and impact_dir != Vector3.ZERO:
 		_camera("kick", "enemy_struck", impact_dir, 0.14 * float(punch_preset()["bump_kick"]))
 		_camera("punch_fov", "enemy_struck", Vector3.ZERO, -1.8 * float(punch_preset()["impact_zoom_mult"]), 0.14)
 	if heavy:
 		var weight: Dictionary = lead.look.weight
 		var share := throw_share(lead["throw"])
-		_thump(contact, float(weight["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
+		var wrecked := _ball_wrecks > 0
+		if by_ball:
+			_thump(contact, float(weight["kick"]) * Thunder.share(wrecked, "kick"), int(row["heavy"]["dust"]), "enemy_struck", Thunder.share(wrecked, "zoom"))
+			shake *= Thunder.share(wrecked, "shake")
 		if vfx != null and vfx.has_method("impact_spray"):
 			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
 			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
-		if audio != null and weight["body"] != "":
+		if audio != null and weight["body"] != "" and by_ball:
 			audio.play("enemy_struck", weight["body_db"], weight["body_ratio"], "SFX", weight["body"])
-		rumble("ram", lerpf(0.45, 1.0, share))
+		if by_ball:
+			rumble("ram", lerpf(0.45, 1.0, share) * Thunder.share(wrecked, "pad"))
 	_hits.clear()
 	return {"stop": stop, "shake": shake}
 
 
-func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
+func _thump(at: Vector3, kick: float, dust: int, fact: String, zoom := 1.0) -> void:
 	var preset := punch_preset()
 	var couple := _speed_boost_mult()
 	var travel: Vector3 = player.planar_velocity()
 	var along: Vector3 = travel.normalized() if travel.length() > 0.5 else (at - player.shown_position()).normalized()
 	_camera("kick", fact, along, kick * float(preset["bump_kick"]) * couple)
-	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy")
+	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy", zoom)
 	squash(0.28 * float(preset["move_squash"]), along)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.5, EventKinds.color("landed"), dust)
@@ -873,9 +895,10 @@ func _on_rebounded(enemy: Node3D, _speed: float) -> void:
 
 
 func _on_weak_point(_point_id: String) -> void:
-	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
-	impact_zoom("boss_weak_point_hit")
-	rumble("boss_weak_point_hit")
+	if _ball_struck or not Thunder.on:
+		_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
+		impact_zoom("boss_weak_point_hit")
+		rumble("boss_weak_point_hit")
 	_weak_stop_ms = _escalate_heavy_stop(stop_ms_for(30.0, true))
 	_queue_flush()
 
@@ -941,6 +964,8 @@ func _on_killed(kind: String, at: Vector3, _value: int) -> void:
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)
+	if _ball_struck:
+		_ball_wrecks += 1
 	_queue_flush()
 
 
@@ -956,15 +981,36 @@ func _flush_kills() -> void:
 	_multi_size = before + _kills.size()
 	_multi_last = now
 	_kills.clear()
-	for mark in [2, 4, 8]:
+	if Thunder.on:
+		_break_crowd(now)
+	for mark in [4, 8] if Thunder.on else [2, 4, 8]:
 		if before < mark and _multi_size >= mark:
 			_log_push(multi_log, [mark, now])
-			rumble("multi_kill", minf(0.5 + mark / 8.0, 1.0))
-			_camera("punch_fov", "multi_kill", Vector3.ZERO, -2.0 - mark * 0.5, 0.3)
+			if not Thunder.on:
+				rumble("multi_kill", minf(0.5 + mark / 8.0, 1.0))
+				_camera("punch_fov", "multi_kill", Vector3.ZERO, -2.0 - mark * 0.5, 0.3)
 			if audio != null:
 				audio.play("enemy_killed", 2.0, 1.0, "SFX", "kill_pop")
 			if vfx != null:
 				vfx.glyph("enemy_killed", player.shown_position(), 1.0, 3.0 + mark, 0.35, Vector3.UP, "ring")
+
+
+# The third step: the ball itself wrecked a crowd. Once a crowd, however many more fall.
+func _break_crowd(now: int) -> void:
+	if _ball_wrecks == 0:
+		return
+	if now < _crowd_since or now - _crowd_since > int(Thunder.CROWD["ms"]):
+		_crowd_since = now
+		_crowd = 0
+	var before := _crowd
+	_crowd += _ball_wrecks
+	if before >= int(Thunder.CROWD["kills"]) or _crowd < int(Thunder.CROWD["kills"]):
+		return
+	rumble("crowd_broken")
+	_camera("punch_fov", "crowd_broken", Vector3.ZERO, float(Thunder.CROWD["zoom"]), float(Thunder.CROWD["zoom_s"]))
+	if audio != null:
+		@warning_ignore("unsafe_method_access")
+		audio.crowd_broken()
 
 
 func _on_scrap(_amount: int, _at: Vector3, _total: int) -> void:
@@ -1076,10 +1122,12 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 		var couple := _speed_boost_mult()
 		var kick_amt := maxf(float(feel.get("kick", 0.0)), SHOT_MICRO_KICK) * float(preset["shot_kick"]) * couple
 		var recoil_amt := maxf(float(feel.get("recoil", 0.0)), SHOT_MICRO_RECOIL) * float(preset["shot_recoil"])
-		_camera("kick", "shot_fired", -aim, kick_amt)
+		if not Thunder.on:
+			_camera("kick", "shot_fired", -aim, kick_amt)
 		if not _reduced_motion and recoil_amt > absf(_squash):
 			squash(recoil_amt, aim)
-		rumble("shot_fired", float(preset["shot_rumble"]))
+		if not Thunder.on:
+			rumble("shot_fired", float(preset["shot_rumble"]))
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))
@@ -1107,7 +1155,7 @@ func _on_detonated(at: Vector3, crit: bool) -> void:
 	var color := EventKinds.color("sticky_detonated")
 	_blasts.append([at, crit])
 	_queue_flush()
-	if camera != null:
+	if camera != null and not Thunder.on:
 		request_shake(float(row["shake"]), 0.25, "sticky_detonated")
 	if vfx != null:
 		vfx.glyph("sticky_detonated", at + Vector3.UP * 0.8, 1.0, 4.0, 0.18, Vector3.ZERO, "flash")

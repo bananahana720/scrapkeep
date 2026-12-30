@@ -166,6 +166,8 @@ const MAKE_ROOM := {
 	"hurt": {"db": -10.0, "hold_s": 0.35, "blow_keeps": true, "spare": ["blow_taken_1", "blow_taken_2"]},
 	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
 		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
+	"crowd_broken": {"db": -14.0, "hold_s": 0.7, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick", "cable_click", "clank",
+		"synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},

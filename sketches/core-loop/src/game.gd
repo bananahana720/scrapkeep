@@ -25,6 +25,7 @@ const RUN_TELEMETRY_PATH := "res://src/dev/run_telemetry.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
 const SHIFT_BOARD_PATH := "res://src/core/shift_board.gd"
@@ -1152,6 +1153,7 @@ func _prepare_run() -> void:
 	if not test_mode:
 		AppShell.apply()
 	_read_dev_flags()
+	Thunder.on = _launch_flag(Thunder.FLAG)
 	# Replays need the tick clock before the title park chooses how to build.
 	if dev and _launch_flag("--dev-replay"):
 		SimClock.ticks = true
@@ -3129,6 +3131,11 @@ func _dev_key(key: int) -> bool:
 	if not dev:
 		return false
 	match key:
+		KEY_F2:
+			Thunder.on = not Thunder.on
+			@warning_ignore("unsafe_method_access")
+			hud.toast("the ball owns the thunder: %s" % ("on" if Thunder.on else "off"))
+			return true
 		KEY_F3:
 			toggle_interpolation()
 			return true
