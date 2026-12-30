@@ -117,15 +117,15 @@ func _first_run() -> void:
 	player.stop_all()
 	_to_arena()
 	_t.check("10 the arena opens on the arrival, in full", player.playing and player.id == "brindle_arrival" and not player.short, "%s short %s" % [player.id, player.short])
-	var attacks := 0
-	_game.events.boss_attack_telegraphed.connect(func(_id: String, _s: float): attacks += 1)
+	var attacks := [0]
+	_game.events.boss_attack_telegraphed.connect(func(_id: String, _s: float): attacks[0] += 1)
 	var length: float = player.length()
 	var t := 0.0
 	while t < length:
 		boss.advance(DT)
 		player.advance(DT)
 		t += DT
-	_t.check("11 no attack is committed while it plays", attacks == 0, "%d telegraphs in %.2f s" % [attacks, length])
+	_t.check("11 no attack is committed while it plays", attacks[0] == 0, "%d telegraphs in %.2f s" % [attacks[0], length])
 	_t.check("12 it ends on its own", not player.playing and player.played.back().id == "brindle_arrival" and not player.played.back().skipped, str(player.played.back()))
 
 	_game.run.damage(99999.0, "test")

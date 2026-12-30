@@ -33,7 +33,7 @@ func _init(seed_value: int = 20261126, custom_catalog: Resource = null) -> void:
 	random_cooldown_s = float(_cat("initial_random_cooldown_s", 14.0))
 
 
-func _cat(prop: String, fallback):
+func _cat(prop: String, fallback) -> Variant:
 	if catalog != null and prop in catalog:
 		return catalog.get(prop)
 	return fallback

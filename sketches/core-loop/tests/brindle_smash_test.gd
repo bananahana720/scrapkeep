@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 # A smash into the scooter bursts a barrel, and the ball goes on along the bank with the speed it had.
 # It stays inside the bowl and low enough that the barrel bursts in the picture.
@@ -18,12 +19,15 @@ const SPEEDS := [20.0, 32.0, 42.0]
 const AFTER_S := 2.0
 const LOW := 4.5
 
-var _t := T.new("brindle_smash_test")
+var _t
 var _game
 var _boss
 
 
 func _initialize() -> void:
+	_t = T.new("brindle_smash_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

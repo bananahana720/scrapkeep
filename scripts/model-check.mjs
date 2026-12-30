@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs";
 import { sha256File, walkFiles } from "./lib/fs-walk.mjs";
 
@@ -337,11 +339,53 @@ export function isDetailOverlayFile(relPath) {
   return DETAIL_OVERLAY_RE.test(relPath);
 }
 
-function weldKey(x, y, z) {
-  const ix = Math.round(x * WELD_SCALE) || 0;
-  const iy = Math.round(y * WELD_SCALE) || 0;
-  const iz = Math.round(z * WELD_SCALE) || 0;
-  return `${ix},${iy},${iz}`;
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+function nextPow2(n) {
+  let p = 16;
+  while (p < n) p *= 2;
+  return p;
+}
+
+function tryFloat32Vec3View(doc, bin, accessorIndex) {
+  if (!IS_LITTLE_ENDIAN) return null;
+  const acc = doc.accessors?.[accessorIndex];
+  if (!acc || acc.componentType !== 5126 || acc.type !== "VEC3") return null;
+  if (acc.bufferView === undefined || acc.sparse || acc.normalized) return null;
+  const view = (doc.bufferViews ?? [])[acc.bufferView];
+  if (!view) return null;
+  const stride = view.byteStride ?? 12;
+  if (stride !== 12) return null;
+  const base = (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+  if (base < 0 || base + acc.count * 12 > bin.byteLength) return null;
+  if (((bin.byteOffset + base) & 3) !== 0) return null;
+  return new Float32Array(bin.buffer, bin.byteOffset + base, acc.count * 3);
+}
+
+function tryScalarIndexView(doc, bin, accessorIndex) {
+  if (!IS_LITTLE_ENDIAN) return null;
+  const acc = doc.accessors?.[accessorIndex];
+  if (!acc || acc.type !== "SCALAR") return null;
+  if (acc.bufferView === undefined || acc.sparse || acc.normalized) return null;
+  const cSize = COMPONENT_SIZE[acc.componentType];
+  if (!cSize) return null;
+  const view = (doc.bufferViews ?? [])[acc.bufferView];
+  if (!view) return null;
+  const stride = view.byteStride ?? cSize;
+  if (stride !== cSize) return null;
+  const base = (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+  if (base < 0 || base + acc.count * cSize > bin.byteLength) return null;
+  if (((bin.byteOffset + base) & (cSize - 1)) !== 0) return null;
+  if (acc.componentType === 5123) {
+    return new Uint16Array(bin.buffer, bin.byteOffset + base, acc.count);
+  }
+  if (acc.componentType === 5125) {
+    return new Uint32Array(bin.buffer, bin.byteOffset + base, acc.count);
+  }
+  if (acc.componentType === 5121) {
+    return new Uint8Array(bin.buffer, bin.byteOffset + base, acc.count);
+  }
+  return null;
 }
 
 class UnionFind {
@@ -366,121 +410,326 @@ class UnionFind {
   }
 }
 
+function readAccessorVec3Fallback(doc, bin, accessorIndex) {
+  const pos = makeAccessorReader(doc, bin, accessorIndex);
+  const out = new Float64Array(pos.count * 3);
+  for (let i = 0, j = 0; i < pos.count; i++, j += 3) {
+    out[j] = pos.read(i, 0);
+    out[j + 1] = pos.read(i, 1);
+    out[j + 2] = pos.read(i, 2);
+  }
+  return out;
+}
+
+function weldOverflow(overflowMap, ix, iy, iz, tx, ty, tz, wx, wy, wz, vertCount) {
+  const k = `${ix},${iy},${iz}`;
+  let id = overflowMap.get(k);
+  if (id === undefined) {
+    id = vertCount;
+    overflowMap.set(k, id);
+    wx[id] = tx;
+    wy[id] = ty;
+    wz[id] = tz;
+  }
+  return id;
+}
+
+function growEdgeTable(oldCap, oldLo, oldHi, oldCount, oldPos, oldFirst) {
+  const cap = oldCap * 2;
+  const mask = cap - 1;
+  const limit = Math.floor(cap * 0.65);
+  const lo = new Int32Array(cap);
+  const hi = new Int32Array(cap);
+  const count = new Int32Array(cap);
+  const pos = new Int32Array(cap);
+  const first = new Int32Array(cap);
+  for (let s = 0; s < oldCap; s++) {
+    const cnt = oldCount[s];
+    if (cnt === 0) continue;
+    const eLo = oldLo[s];
+    const eHi = oldHi[s];
+    let h = Math.imul(eLo, 73856093) ^ Math.imul(eHi, 19349663);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    let slot = (h ^ (h >>> 16)) & mask;
+    while (count[slot] !== 0) slot = (slot + 1) & mask;
+    lo[slot] = eLo;
+    hi[slot] = eHi;
+    count[slot] = cnt;
+    pos[slot] = oldPos[s];
+    first[slot] = oldFirst[s];
+  }
+  return { cap, mask, limit, lo, hi, count, pos, first };
+}
+
 function extractNodeIslands(doc, bin, entry) {
   const mesh = doc.meshes?.[entry.meshIndex];
   if (!mesh?.primitives?.length) return [];
   const m = entry.matrix;
-  const weldMap = new Map();
-  const wx = [];
-  const wy = [];
-  const wz = [];
-  const weld = (x, y, z) => {
-    const tx = m[0] * x + m[4] * y + m[8] * z + m[12];
-    const ty = m[1] * x + m[5] * y + m[9] * z + m[13];
-    const tz = m[2] * x + m[6] * y + m[10] * z + m[14];
-    const k = weldKey(tx, ty, tz);
-    let id = weldMap.get(k);
-    if (id === undefined) {
-      id = wx.length;
-      weldMap.set(k, id);
-      wx.push(tx);
-      wy.push(ty);
-      wz.push(tz);
+  const m0 = m[0];
+  const m1 = m[1];
+  const m2 = m[2];
+  const m4 = m[4];
+  const m5 = m[5];
+  const m6 = m[6];
+  const m8 = m[8];
+  const m9 = m[9];
+  const m10 = m[10];
+  const m12 = m[12];
+  const m13 = m[13];
+  const m14 = m[14];
+  let maxVerts = 0;
+  let maxTris = 0;
+  for (const prim of mesh.primitives) {
+    const mode = prim.mode ?? 4;
+    if (mode !== 4 || prim.attributes?.POSITION === undefined) continue;
+    const posAcc = doc.accessors?.[prim.attributes.POSITION];
+    const posCount = posAcc?.count ?? 0;
+    maxVerts += posCount;
+    if (prim.indices !== undefined) {
+      const idxAcc = doc.accessors?.[prim.indices];
+      maxTris += Math.floor((idxAcc?.count ?? 0) / 3);
+    } else {
+      maxTris += Math.floor(posCount / 3);
     }
-    return id;
-  };
-  const tris = [];
-  const triMats = [];
+  }
+  const wx = new Float64Array(maxVerts);
+  const wy = new Float64Array(maxVerts);
+  const wz = new Float64Array(maxVerts);
+  const qxyz = new Int32Array(maxVerts * 3);
+  const weldCap = nextPow2(Math.max(16, maxVerts * 2));
+  const weldMask = weldCap - 1;
+  const weldBuckets = new Int32Array(weldCap);
+  let overflowWeldMap = null;
+  let vertCount = 0;
+  const tris = new Int32Array(maxTris * 3);
+  const triMatIdx = new Int32Array(maxTris);
+  const primMatNames = [];
+  let triCount = 0;
   for (const prim of mesh.primitives) {
     const mode = prim.mode ?? 4;
     if (mode !== 4 || prim.attributes?.POSITION === undefined) continue;
     const matName =
       prim.material !== undefined ? String(doc.materials?.[prim.material]?.name ?? "") : "";
-    const pos = makeAccessorReader(doc, bin, prim.attributes.POSITION);
-    const localIds = new Int32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) {
-      localIds[i] = weld(pos.read(i, 0), pos.read(i, 1), pos.read(i, 2));
+    const pMat = primMatNames.length;
+    primMatNames.push(matName);
+    const posData =
+      tryFloat32Vec3View(doc, bin, prim.attributes.POSITION) ??
+      readAccessorVec3Fallback(doc, bin, prim.attributes.POSITION);
+    const posCount = posData.length / 3;
+    const localIds = new Int32Array(posCount);
+    for (let i = 0, j = 0; i < posCount; i++, j += 3) {
+      const x = posData[j];
+      const y = posData[j + 1];
+      const z = posData[j + 2];
+      const tx = m0 * x + m4 * y + m8 * z + m12;
+      const ty = m1 * x + m5 * y + m9 * z + m13;
+      const tz = m2 * x + m6 * y + m10 * z + m14;
+      const ix = Math.round(tx * WELD_SCALE) || 0;
+      const iy = Math.round(ty * WELD_SCALE) || 0;
+      const iz = Math.round(tz * WELD_SCALE) || 0;
+      if (Math.abs(ix) <= 0x7fffffff && Math.abs(iy) <= 0x7fffffff && Math.abs(iz) <= 0x7fffffff) {
+        let h = Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(iz, 83492791);
+        h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+        let slot = (h ^ (h >>> 16)) & weldMask;
+        while (true) {
+          const b = weldBuckets[slot];
+          if (b === 0) {
+            const id = vertCount++;
+            weldBuckets[slot] = id + 1;
+            const qo = id * 3;
+            qxyz[qo] = ix;
+            qxyz[qo + 1] = iy;
+            qxyz[qo + 2] = iz;
+            wx[id] = tx;
+            wy[id] = ty;
+            wz[id] = tz;
+            localIds[i] = id;
+            break;
+          }
+          const vid = b - 1;
+          const qo = vid * 3;
+          if (qxyz[qo] === ix && qxyz[qo + 1] === iy && qxyz[qo + 2] === iz) {
+            localIds[i] = vid;
+            break;
+          }
+          slot = (slot + 1) & weldMask;
+        }
+      } else {
+        if (!overflowWeldMap) overflowWeldMap = new Map();
+        const id = weldOverflow(overflowWeldMap, ix, iy, iz, tx, ty, tz, wx, wy, wz, vertCount);
+        if (id === vertCount) vertCount++;
+        localIds[i] = id;
+      }
     }
     if (prim.indices !== undefined) {
-      const idx = makeAccessorReader(doc, bin, prim.indices);
-      for (let i = 0; i + 2 < idx.count; i += 3) {
-        const a = localIds[idx.read(i, 0)];
-        const b = localIds[idx.read(i + 1, 0)];
-        const c = localIds[idx.read(i + 2, 0)];
-        if (a !== b && b !== c && c !== a) {
-          tris.push(a, b, c);
-          triMats.push(matName);
+      const idxView = tryScalarIndexView(doc, bin, prim.indices);
+      if (idxView) {
+        const idxCount = idxView.length;
+        for (let i = 0; i + 2 < idxCount; i += 3) {
+          const a = localIds[idxView[i]];
+          const b = localIds[idxView[i + 1]];
+          const c = localIds[idxView[i + 2]];
+          if (a !== b && b !== c && c !== a) {
+            const tOff = triCount * 3;
+            tris[tOff] = a;
+            tris[tOff + 1] = b;
+            tris[tOff + 2] = c;
+            triMatIdx[triCount++] = pMat;
+          }
+        }
+      } else {
+        const idx = makeAccessorReader(doc, bin, prim.indices);
+        for (let i = 0; i + 2 < idx.count; i += 3) {
+          const a = localIds[idx.read(i, 0)];
+          const b = localIds[idx.read(i + 1, 0)];
+          const c = localIds[idx.read(i + 2, 0)];
+          if (a !== b && b !== c && c !== a) {
+            const tOff = triCount * 3;
+            tris[tOff] = a;
+            tris[tOff + 1] = b;
+            tris[tOff + 2] = c;
+            triMatIdx[triCount++] = pMat;
+          }
         }
       }
     } else {
-      for (let i = 0; i + 2 < pos.count; i += 3) {
+      for (let i = 0; i + 2 < posCount; i += 3) {
         const a = localIds[i];
         const b = localIds[i + 1];
         const c = localIds[i + 2];
         if (a !== b && b !== c && c !== a) {
-          tris.push(a, b, c);
-          triMats.push(matName);
+          const tOff = triCount * 3;
+          tris[tOff] = a;
+          tris[tOff + 1] = b;
+          tris[tOff + 2] = c;
+          triMatIdx[triCount++] = pMat;
         }
       }
     }
   }
-  const triCount = tris.length / 3;
   if (triCount === 0) return [];
-  const vertCount = wx.length;
-  const edgeMap = new Map();
-  const uf = new UnionFind(triCount);
-  const vMul = vertCount + 1;
-  const addEdge = (u, v, fi) => {
-    const lo = u < v ? u : v;
-    const hi = u < v ? v : u;
-    const dir = u < v ? 1 : -1;
-    const key = lo * vMul + hi;
-    let rec = edgeMap.get(key);
-    if (!rec) {
-      rec = { count: 1, pos: dir > 0 ? 1 : 0, neg: dir < 0 ? 1 : 0, first: fi };
-      edgeMap.set(key, rec);
-    } else {
-      rec.count += 1;
-      if (dir > 0) rec.pos += 1;
-      else rec.neg += 1;
-      uf.union(rec.first, fi);
-    }
-  };
+  let edgeCap = nextPow2(Math.max(16, Math.ceil(triCount * 2.5)));
+  let edgeMask = edgeCap - 1;
+  let edgeLimit = Math.floor(edgeCap * 0.65);
+  let edgeUsed = 0;
+  let edgeLo = new Int32Array(edgeCap);
+  let edgeHi = new Int32Array(edgeCap);
+  let edgeCount = new Int32Array(edgeCap);
+  let edgePos = new Int32Array(edgeCap);
+  let edgeFirst = new Int32Array(edgeCap);
+  const parent = new Int32Array(triCount);
+  for (let i = 0; i < triCount; i++) parent[i] = i;
   for (let f = 0; f < triCount; f++) {
     const b = f * 3;
     const i0 = tris[b];
     const i1 = tris[b + 1];
     const i2 = tris[b + 2];
-    addEdge(i0, i1, f);
-    addEdge(i1, i2, f);
-    addEdge(i2, i0, f);
-  }
-  const islandEdges = new Map();
-  for (const rec of edgeMap.values()) {
-    const r = uf.find(rec.first);
-    let st = islandEdges.get(r);
-    if (!st) {
-      st = { nonManifold: 0, disagreeEdges: 0 };
-      islandEdges.set(r, st);
+    for (let e = 0; e < 3; e++) {
+      const u = e === 0 ? i0 : e === 1 ? i1 : i2;
+      const v = e === 0 ? i1 : e === 1 ? i2 : i0;
+      const lo = u < v ? u : v;
+      const hi = u < v ? v : u;
+      const isPos = u < v ? 1 : 0;
+      let h = Math.imul(lo, 73856093) ^ Math.imul(hi, 19349663);
+      h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+      let slot = (h ^ (h >>> 16)) & edgeMask;
+      while (true) {
+        const cnt = edgeCount[slot];
+        if (cnt === 0) {
+          edgeLo[slot] = lo;
+          edgeHi[slot] = hi;
+          edgeCount[slot] = 1;
+          edgePos[slot] = isPos;
+          edgeFirst[slot] = f;
+          edgeUsed += 1;
+          if (edgeUsed > edgeLimit) {
+            const grown = growEdgeTable(edgeCap, edgeLo, edgeHi, edgeCount, edgePos, edgeFirst);
+            edgeCap = grown.cap;
+            edgeMask = grown.mask;
+            edgeLimit = grown.limit;
+            edgeLo = grown.lo;
+            edgeHi = grown.hi;
+            edgeCount = grown.count;
+            edgePos = grown.pos;
+            edgeFirst = grown.first;
+          }
+          break;
+        }
+        if (edgeLo[slot] === lo && edgeHi[slot] === hi) {
+          edgeCount[slot] = cnt + 1;
+          if (isPos) edgePos[slot] += 1;
+          let ra = edgeFirst[slot];
+          while (parent[ra] !== ra) {
+            parent[ra] = parent[parent[ra]];
+            ra = parent[ra];
+          }
+          let rb = f;
+          while (parent[rb] !== rb) {
+            parent[rb] = parent[parent[rb]];
+            rb = parent[rb];
+          }
+          if (ra !== rb) parent[rb] = ra;
+          break;
+        }
+        slot = (slot + 1) & edgeMask;
+      }
     }
-    if (rec.count !== 2) st.nonManifold += 1;
-    if (rec.count === 2 && (rec.pos === 2 || rec.neg === 2)) st.disagreeEdges += 1;
   }
-  const groups = new Map();
+  const rootToIsland = new Int32Array(triCount);
+  rootToIsland.fill(-1);
+  const faceIsland = new Int32Array(triCount);
+  const islandCounts = [];
+  let islandCount = 0;
   for (let f = 0; f < triCount; f++) {
-    const r = uf.find(f);
-    let arr = groups.get(r);
-    if (!arr) {
-      arr = [];
-      groups.set(r, arr);
+    let r = f;
+    while (parent[r] !== r) r = parent[r];
+    let x = f;
+    while (parent[x] !== r) {
+      const next = parent[x];
+      parent[x] = r;
+      x = next;
     }
-    arr.push(f);
+    let id = rootToIsland[r];
+    if (id === -1) {
+      id = islandCount++;
+      rootToIsland[r] = id;
+      islandCounts.push(0);
+    }
+    faceIsland[f] = id;
+    islandCounts[id] += 1;
+  }
+  const nonManifold = new Int32Array(islandCount);
+  const disagreeEdges = new Int32Array(islandCount);
+  for (let s = 0; s < edgeCap; s++) {
+    const cnt = edgeCount[s];
+    if (cnt === 0) continue;
+    const id = islandCount === 1 ? 0 : rootToIsland[parent[edgeFirst[s]]];
+    if (cnt !== 2) {
+      nonManifold[id] += 1;
+    } else {
+      const posCnt = edgePos[s];
+      if (posCnt === 2 || posCnt === 0) disagreeEdges[id] += 1;
+    }
+  }
+  let islandOffsets = null;
+  let sortedFaces = null;
+  if (islandCount > 1) {
+    islandOffsets = new Int32Array(islandCount + 1);
+    for (let i = 0; i < islandCount; i++) {
+      islandOffsets[i + 1] = islandOffsets[i] + islandCounts[i];
+    }
+    const islandCursor = new Int32Array(islandOffsets.subarray(0, islandCount));
+    sortedFaces = new Int32Array(triCount);
+    for (let f = 0; f < triCount; f++) {
+      const id = faceIsland[f];
+      sortedFaces[islandCursor[id]++] = f;
+    }
   }
   const islands = [];
-  for (const [r, faceList] of groups.entries()) {
-    const n = faceList.length;
+  for (let id = 0; id < islandCount; id++) {
+    const start = islandOffsets ? islandOffsets[id] : 0;
+    const n = islandCounts[id];
     const coords = new Float64Array(n * 9);
-    const triBounds = new Float64Array(n * 6);
     let minX = Infinity;
     let minY = Infinity;
     let minZ = Infinity;
@@ -488,7 +737,7 @@ function extractNodeIslands(doc, bin, entry) {
     let maxY = -Infinity;
     let maxZ = -Infinity;
     for (let k = 0; k < n; k++) {
-      const f = faceList[k] * 3;
+      const f = (sortedFaces ? sortedFaces[start + k] : k) * 3;
       const a = tris[f];
       const b = tris[f + 1];
       const c = tris[f + 2];
@@ -511,19 +760,12 @@ function extractNodeIslands(doc, bin, entry) {
       coords[o + 6] = cx;
       coords[o + 7] = cy;
       coords[o + 8] = cz;
-      const bo = k * 6;
       const tx0 = ax < bx ? (ax < cx ? ax : cx) : bx < cx ? bx : cx;
       const ty0 = ay < by ? (ay < cy ? ay : cy) : by < cy ? by : cy;
       const tz0 = az < bz ? (az < cz ? az : cz) : bz < cz ? bz : cz;
       const tx1 = ax > bx ? (ax > cx ? ax : cx) : bx > cx ? bx : cx;
       const ty1 = ay > by ? (ay > cy ? ay : cy) : by > cy ? by : cy;
       const tz1 = az > bz ? (az > cz ? az : cz) : bz > cz ? bz : cz;
-      triBounds[bo] = tx0;
-      triBounds[bo + 1] = ty0;
-      triBounds[bo + 2] = tz0;
-      triBounds[bo + 3] = tx1;
-      triBounds[bo + 4] = ty1;
-      triBounds[bo + 5] = tz1;
       if (tx0 < minX) minX = tx0;
       if (ty0 < minY) minY = ty0;
       if (tz0 < minZ) minZ = tz0;
@@ -534,37 +776,40 @@ function extractNodeIslands(doc, bin, entry) {
     const ox = (minX + maxX) * 0.5;
     const oy = (minY + maxY) * 0.5;
     const oz = (minZ + maxZ) * 0.5;
-    let vol6 = 0;
-    for (let k = 0; k < n; k++) {
-      const o = k * 9;
-      const ax = coords[o] - ox;
-      const ay = coords[o + 1] - oy;
-      const az = coords[o + 2] - oz;
-      const bx = coords[o + 3] - ox;
-      const by = coords[o + 4] - oy;
-      const bz = coords[o + 5] - oz;
-      const cx = coords[o + 6] - ox;
-      const cy = coords[o + 7] - oy;
-      const cz = coords[o + 8] - oz;
-      vol6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+    const closed = nonManifold[id] === 0 && n >= 4;
+    let signedVolume = 0;
+    if (closed) {
+      let vol6 = 0;
+      for (let k = 0; k < n; k++) {
+        const o = k * 9;
+        const ax = coords[o] - ox;
+        const ay = coords[o + 1] - oy;
+        const az = coords[o + 2] - oz;
+        const bx = coords[o + 3] - ox;
+        const by = coords[o + 4] - oy;
+        const bz = coords[o + 5] - oz;
+        const cx = coords[o + 6] - ox;
+        const cy = coords[o + 7] - oy;
+        const cz = coords[o + 8] - oz;
+        vol6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+      }
+      signedVolume = (vol6 / 6) * (entry.mirrored ? -1 : 1);
     }
-    const st = islandEdges.get(r);
-    const closed = st.nonManifold === 0 && n >= 4;
-    const signedVolume = (vol6 / 6) * (entry.mirrored ? -1 : 1);
-    const matName = triMats[faceList[0]] ?? "";
+    const firstFace = sortedFaces ? sortedFaces[start] : 0;
+    const matName = primMatNames[triMatIdx[firstFace]] ?? "";
     islands.push({
       node: entry.name,
       matName,
       mirrored: Boolean(entry.mirrored),
       triCount: n,
       coords,
-      triBounds,
+      triBounds: null,
       bbox: [minX, minY, minZ, maxX, maxY, maxZ],
       center: [ox, oy, oz],
       size: [maxX - minX, maxY - minY, maxZ - minZ],
       closed,
       signedVolume,
-      disagreeEdges: st.disagreeEdges,
+      disagreeEdges: disagreeEdges[id],
       bvh: null,
     });
   }
@@ -863,10 +1108,38 @@ function trisWithinGap(cA, oA, cB, oB, gapSq) {
   return false;
 }
 
+function ensureTriBounds(island) {
+  if (island.triBounds) return island.triBounds;
+  const n = island.triCount;
+  const coords = island.coords;
+  const tb = new Float64Array(n * 6);
+  for (let k = 0; k < n; k++) {
+    const o = k * 9;
+    const ax = coords[o];
+    const ay = coords[o + 1];
+    const az = coords[o + 2];
+    const bx = coords[o + 3];
+    const by = coords[o + 4];
+    const bz = coords[o + 5];
+    const cx = coords[o + 6];
+    const cy = coords[o + 7];
+    const cz = coords[o + 8];
+    const bo = k * 6;
+    tb[bo] = ax < bx ? (ax < cx ? ax : cx) : bx < cx ? bx : cx;
+    tb[bo + 1] = ay < by ? (ay < cy ? ay : cy) : by < cy ? by : cy;
+    tb[bo + 2] = az < bz ? (az < cz ? az : cz) : bz < cz ? bz : cz;
+    tb[bo + 3] = ax > bx ? (ax > cx ? ax : cx) : bx > cx ? bx : cx;
+    tb[bo + 4] = ay > by ? (ay > cy ? ay : cy) : by > cy ? by : cy;
+    tb[bo + 5] = az > bz ? (az > cz ? az : cz) : bz > cz ? bz : cz;
+  }
+  island.triBounds = tb;
+  return tb;
+}
+
 function buildBvh(island) {
   if (island.bvh) return island.bvh;
   const n = island.triCount;
-  const tb = island.triBounds;
+  const tb = ensureTriBounds(island);
   const order = new Int32Array(n);
   for (let i = 0; i < n; i++) order[i] = i;
   const buildNode = (start, end) => {
@@ -934,8 +1207,8 @@ function triBoxGapSq(tb, bo, box) {
 
 function islandsTouch(a, b) {
   if (boxGapSq(a.bbox, b.bbox) >= TOUCH_GAP_SQ) return false;
-  const tbA = a.triBounds;
-  const tbB = b.triBounds;
+  const tbA = ensureTriBounds(a);
+  const tbB = ensureTriBounds(b);
   if (a.triCount * b.triCount <= 64) {
     for (let i = 0; i < a.triCount; i++) {
       const boA = i * 6;
@@ -961,8 +1234,8 @@ function islandsTouch(a, b) {
   const large = small === a ? b : a;
   const bvh = buildBvh(large);
   const stack = [bvh.root];
-  const tbS = small.triBounds;
-  const tbL = large.triBounds;
+  const tbS = ensureTriBounds(small);
+  const tbL = ensureTriBounds(large);
   for (let i = 0; i < small.triCount; i++) {
     const boS = i * 6;
     if (triBoxGapSq(tbS, boS, large.bbox) >= TOUCH_GAP_SQ) continue;
@@ -1379,7 +1652,7 @@ function loadCache(cachePath, scriptHash) {
   }
 }
 
-export function checkModels({
+function prepareModelCheck({
   sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
   modelsDir = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "models"),
   baseDir = REPO_ROOT,
@@ -1402,15 +1675,10 @@ export function checkModels({
   const canCache = Boolean(useCache && cachePath);
   const loaded = canCache ? loadCache(cachePath, effectiveHash) : { files: {}, rebuilt: false };
   const cachedFiles = loaded.files;
-  const nextFiles = {};
-  let dirty = loaded.rebuilt;
-  let cacheHits = 0;
-  let cacheMisses = 0;
-  const findings = [];
-  const errors = [];
-  let skippedHangingFiles = 0;
-  let totalIslands = 0;
-  for (const entry of files) {
+  const slots = new Array(files.length);
+  const misses = [];
+  for (let i = 0; i < files.length; i++) {
+    const entry = files[i];
     const rel = path.relative(baseDir, entry.full).split(path.sep).join("/");
     let st = null;
     if (canCache) {
@@ -1425,30 +1693,120 @@ export function checkModels({
           typeof hit.skippedHanging === "boolean" &&
           Number.isFinite(hit.islands)
         ) {
-          cacheHits += 1;
-          findings.push(...hit.findings);
-          if (hit.skippedHanging) skippedHangingFiles += 1;
-          totalIslands += hit.islands;
-          nextFiles[rel] = hit;
+          slots[i] = { rel, hit };
           continue;
         }
       } catch {
         st = null;
       }
     }
+    const missIndex = misses.length;
+    misses.push({ full: entry.full, rel });
+    slots[i] = { rel, full: entry.full, st, missIndex };
+  }
+  return {
+    files,
+    canCache,
+    cachePath,
+    effectiveHash,
+    loaded,
+    cachedFiles,
+    grainMap,
+    insideMap,
+    slots,
+    misses,
+  };
+}
+
+function runMissesSync(misses, grainMap, insideMap) {
+  const out = new Array(misses.length);
+  for (let i = 0; i < misses.length; i++) {
+    const { full, rel } = misses[i];
     try {
-      const res = analyzeGlb(readFileSync(entry.full), rel, {
+      const res = analyzeGlb(readFileSync(full), rel, {
         grainMap,
         insidePoints: insideMap[rel] ?? null,
       });
+      out[i] = { ok: true, res };
+    } catch (err) {
+      out[i] = { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  return out;
+}
+
+async function runMissesParallel(misses, grainMap, insideMap) {
+  const workerCount = Math.min(4, Math.max(1, availableParallelism()));
+  if (misses.length < 16 || workerCount <= 1) {
+    return runMissesSync(misses, grainMap, insideMap);
+  }
+  const buckets = Array.from({ length: workerCount }, () => []);
+  for (let i = 0; i < misses.length; i++) {
+    buckets[i % workerCount].push({ idx: i, full: misses[i].full, rel: misses[i].rel });
+  }
+  const out = new Array(misses.length);
+  await Promise.all(
+    buckets.map(
+      (entries) =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker(new URL(import.meta.url), {
+            workerData: { modelCheckWorker: true, grainMap, insideMap, entries },
+          });
+          let settled = false;
+          worker.on("message", (items) => {
+            for (const item of items) out[item.idx] = item;
+            settled = true;
+            resolve();
+          });
+          worker.on("error", (err) => {
+            if (!settled) {
+              settled = true;
+              reject(err);
+            }
+          });
+          worker.on("exit", (code) => {
+            if (!settled) {
+              settled = true;
+              reject(new Error(`model-check worker exited with code ${code}`));
+            }
+          });
+        }),
+    ),
+  );
+  return out;
+}
+
+function finalizeModelCheck(plan, missResults) {
+  const { files, canCache, cachePath, effectiveHash, loaded, cachedFiles, slots } = plan;
+  const nextFiles = {};
+  let dirty = loaded.rebuilt;
+  let cacheHits = 0;
+  let cacheMisses = 0;
+  const findings = [];
+  const errors = [];
+  let skippedHangingFiles = 0;
+  let totalIslands = 0;
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    if (slot.hit) {
+      cacheHits += 1;
+      findings.push(...slot.hit.findings);
+      if (slot.hit.skippedHanging) skippedHangingFiles += 1;
+      totalIslands += slot.hit.islands;
+      nextFiles[slot.rel] = slot.hit;
+      continue;
+    }
+    const item = missResults[slot.missIndex];
+    if (item.ok) {
+      const res = item.res;
       findings.push(...res.findings);
       if (res.skippedHanging) skippedHangingFiles += 1;
       totalIslands += res.stats.islands;
       if (canCache) {
         cacheMisses += 1;
         dirty = true;
-        if (!st) st = statSync(entry.full);
-        nextFiles[rel] = {
+        const st = slot.st ?? statSync(slot.full);
+        nextFiles[slot.rel] = {
           size: st.size,
           mtimeMs: st.mtimeMs,
           findings: res.findings,
@@ -1456,8 +1814,8 @@ export function checkModels({
           islands: res.stats.islands,
         };
       }
-    } catch (err) {
-      errors.push({ file: rel, error: err instanceof Error ? err.message : String(err) });
+    } else {
+      errors.push({ file: slot.rel, error: item.error });
       if (canCache) dirty = true;
     }
   }
@@ -1488,30 +1846,25 @@ export function checkModels({
   };
 }
 
-export function runModelCheck({
-  sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
-  modelsDir = path.join(sketchDir, "assets", "models"),
-  baselinePath = BASELINE_FILE,
-  baseDir = REPO_ROOT,
-  cachePath,
-  useCache = true,
-  scriptHash,
-} = {}) {
+export function checkModels(options = {}) {
+  const plan = prepareModelCheck(options);
+  const missResults = runMissesSync(plan.misses, plan.grainMap, plan.insideMap);
+  return finalizeModelCheck(plan, missResults);
+}
+
+async function checkModelsCli(options = {}) {
+  const plan = prepareModelCheck(options);
+  const missResults = await runMissesParallel(plan.misses, plan.grainMap, plan.insideMap);
+  return finalizeModelCheck(plan, missResults);
+}
+
+function resolveModelCachePath(modelsDir, cachePath) {
+  if (cachePath !== undefined) return cachePath;
   const defaultModelsDir = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "models");
-  const resolvedCachePath =
-    cachePath !== undefined
-      ? cachePath
-      : path.resolve(modelsDir) === path.resolve(defaultModelsDir)
-        ? DEFAULT_CACHE_FILE
-        : "";
-  const result = checkModels({
-    sketchDir,
-    modelsDir,
-    baseDir,
-    cachePath: resolvedCachePath,
-    useCache,
-    scriptHash,
-  });
+  return path.resolve(modelsDir) === path.resolve(defaultModelsDir) ? DEFAULT_CACHE_FILE : "";
+}
+
+function finishRunModelCheck(result, baselinePath) {
   const baselineFiles =
     baselinePath && existsSync(baselinePath)
       ? (JSON.parse(readFileSync(baselinePath, "utf8")).files ?? {})
@@ -1524,13 +1877,53 @@ export function runModelCheck({
   };
 }
 
+export function runModelCheck({
+  sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
+  modelsDir = path.join(sketchDir, "assets", "models"),
+  baselinePath = BASELINE_FILE,
+  baseDir = REPO_ROOT,
+  cachePath,
+  useCache = true,
+  scriptHash,
+} = {}) {
+  const resolvedCachePath = resolveModelCachePath(modelsDir, cachePath);
+  const result = checkModels({
+    sketchDir,
+    modelsDir,
+    baseDir,
+    cachePath: resolvedCachePath,
+    useCache,
+    scriptHash,
+  });
+  return finishRunModelCheck(result, baselinePath);
+}
+
 export function formatModelFinding(item) {
   const c = item.center.map((v) => v.toFixed(3)).join(",");
   const s = item.size.map((v) => v.toFixed(3)).join(",");
   return `${item.rule} ${item.file} [${item.node}] center=(${c}) size=(${s}) ${item.detail}`;
 }
 
-function main() {
+function runModelCheckWorker() {
+  const { grainMap, insideMap, entries } = workerData;
+  const results = new Array(entries.length);
+  for (let i = 0; i < entries.length; i++) {
+    const { idx, full, rel } = entries[i];
+    try {
+      const res = analyzeGlb(readFileSync(full), rel, {
+        grainMap,
+        insidePoints: insideMap[rel] ?? null,
+      });
+      results[i] = { idx, ok: true, res };
+    } catch (err) {
+      results[i] = { idx, ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker_threads MessagePort, not window.postMessage
+  parentPort.postMessage(results);
+}
+
+async function main() {
   const started = Date.now();
   const args = parseCliArgs(process.argv.slice(2), {
     flags: ["write-baseline", "json", "no-baseline", "no-cache"],
@@ -1548,7 +1941,7 @@ function main() {
     args.values["models-dir"] && !args.values["sketch-dir"] ? path.dirname(modelsDir) : REPO_ROOT;
 
   if (args.values["write-baseline"]) {
-    const res = checkModels({ modelsDir, baseDir, useCache: false });
+    const res = await checkModelsCli({ modelsDir, baseDir, useCache: false });
     if (res.errors.length > 0) {
       for (const e of res.errors) console.error(`ERROR ${e.file}: ${e.error}`);
       process.exit(1);
@@ -1561,14 +1954,15 @@ function main() {
     return;
   }
 
-  const res = runModelCheck({
+  const resolvedCachePath = resolveModelCachePath(modelsDir, cachePath);
+  const rawResult = await checkModelsCli({
     sketchDir,
     modelsDir,
-    baselinePath: args.values["no-baseline"] ? "" : baselinePath,
     baseDir,
-    cachePath,
+    cachePath: resolvedCachePath,
     useCache: !args.values["no-cache"],
   });
+  const res = finishRunModelCheck(rawResult, args.values["no-baseline"] ? "" : baselinePath);
   const elapsed = Date.now() - started;
 
   if (args.values.json) {
@@ -1605,4 +1999,8 @@ function main() {
   process.exit(ok ? 0 : 1);
 }
 
-if (isMain(import.meta.url)) main();
+if (!isMainThread && workerData?.modelCheckWorker) {
+  runModelCheckWorker();
+} else if (isMainThread && isMain(import.meta.url)) {
+  await main();
+}

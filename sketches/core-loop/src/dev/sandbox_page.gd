@@ -138,7 +138,7 @@ func _register(commands) -> void:
 	commands.add("values", "[copy|reset]", "copy every changed value, or put them all back", _cmd_values)
 
 
-func _director():
+func _director() -> Variant:
 	return _game.world.director if _game.flow.in_stage() else null
 
 
@@ -150,7 +150,7 @@ func pressure_text() -> String:
 		director.stage_time / 60.0, director.tier(), director.interval(), director.cap()]
 
 
-func _cmd_minute(args: Array[String]):
+func _cmd_minute(args: Array[String]) -> Variant:
 	var director = _director()
 	if director == null:
 		return "!" + NO_RUN
@@ -162,7 +162,7 @@ func _cmd_minute(args: Array[String]):
 		"data": {"clock": director.stage_time, "tier": director.tier(), "interval": director.interval(), "cap": director.cap()}}
 
 
-func _cmd_value(args: Array[String], head: String):
+func _cmd_value(args: Array[String], head: String) -> String:
 	var keys := values.keys_of(head)
 	if args.is_empty():
 		return "%s: %s" % [head, ", ".join(keys.map(func(key: String) -> String: return "%s %s" % [key, Values.text_of(values.read(key))]))]
@@ -181,7 +181,7 @@ func _value_text(key: String) -> String:
 	return "%s = %s (was %s)" % [key, Values.text_of(values.read(key)), Values.text_of(values.rows[key].was)]
 
 
-func _cmd_pin(args: Array[String]):
+func _cmd_pin(args: Array[String]) -> String:
 	if not args.is_empty():
 		if args[0] != "off" and not (values.rows.has(args[0]) and _listed(args[0])):
 			return "!no value of that name to pin"
@@ -195,7 +195,7 @@ func _listed(key: String) -> bool:
 	return values.rows[key].head != Values.TUNE or Values.MOVEMENT.has(key)
 
 
-func _cmd_values(args: Array[String]):
+func _cmd_values(args: Array[String]) -> String:
 	if not args.is_empty() and args[0] == "reset":
 		for key in values.all_changed():
 			values.reset(key)

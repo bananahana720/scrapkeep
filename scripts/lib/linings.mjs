@@ -94,10 +94,66 @@ export function readTriangles(file) {
     });
 }
 
+export function readTrianglesFlat(file) {
+  const raw = readFileSync(file);
+  const size = raw.readUInt32LE(12);
+  const doc = JSON.parse(raw.toString("utf8", 20, 20 + size));
+  const body = raw.subarray(28 + size);
+  const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  const parts = [];
+  let totalTriangles = 0;
+  for (const node of doc.nodes) {
+    if (node.mesh === undefined || node.name.includes("-col")) continue;
+    for (const part of doc.meshes[node.mesh].primitives) {
+      const posAcc = doc.accessors[part.attributes.POSITION];
+      const posView = doc.bufferViews[posAcc.bufferView];
+      const posStart = (posView.byteOffset ?? 0) + (posAcc.byteOffset ?? 0);
+      const posStride = posView.byteStride ?? 12;
+      let idxCount = posAcc.count;
+      let idxStart = 0;
+      let idxStride = 0;
+      let wide = false;
+      const indexed = part.indices !== undefined;
+      if (indexed) {
+        const idxAcc = doc.accessors[part.indices];
+        const idxView = doc.bufferViews[idxAcc.bufferView];
+        wide = idxAcc.componentType === 5125;
+        idxCount = idxAcc.count;
+        idxStart = (idxView.byteOffset ?? 0) + (idxAcc.byteOffset ?? 0);
+        idxStride = idxView.byteStride ?? (wide ? 4 : 2);
+      }
+      totalTriangles += Math.floor(idxCount / 3);
+      parts.push({ posStart, posStride, indexed, idxCount, idxStart, idxStride, wide });
+    }
+  }
+  const out = new Float32Array(totalTriangles * 9);
+  let write = 0;
+  for (const { posStart, posStride, indexed, idxCount, idxStart, idxStride, wide } of parts) {
+    for (let t = 0; t + 2 < idxCount; t += 3) {
+      for (let k = 0; k < 3; k += 1) {
+        const v = indexed
+          ? wide
+            ? view.getUint32(idxStart + (t + k) * idxStride, true)
+            : view.getUint16(idxStart + (t + k) * idxStride, true)
+          : t + k;
+        const at = posStart + v * posStride;
+        out[write] = view.getFloat32(at, true);
+        out[write + 1] = view.getFloat32(at + 4, true);
+        out[write + 2] = view.getFloat32(at + 8, true);
+        write += 3;
+      }
+    }
+  }
+  return out;
+}
+
 export function measureLining(row, triangles, ground, turned) {
   const turn = ((row.yaw_deg ?? 0) * Math.PI) / 180;
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const base = row.y ?? heightAt(ground, turned, ...row.at);
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  const rowX = row.at[0];
+  const rowZ = row.at[1];
+  const base = row.y ?? heightAt(ground, turned, rowX, rowZ);
   const out = {
     id: row.id,
     points: 0,
@@ -107,8 +163,8 @@ export function measureLining(row, triangles, ground, turned) {
     at: null,
   };
   const look = (x, y, z) => {
-    const east = row.at[0] + x * c + z * s;
-    const south = row.at[1] - x * s + z * c;
+    const east = rowX + x * c + z * s;
+    const south = rowZ - x * s + z * c;
     const gap = base + y - heightAt(ground, turned, east, south);
     if (out.at === null || Math.abs(gap) > Math.max(out.high, -out.low))
       out.at = [Math.round(east), Math.round(south)];
@@ -117,18 +173,43 @@ export function measureLining(row, triangles, ground, turned) {
     out.off += gap > LINING_MAX_M || gap < LINING_MIN_M ? 1 : 0;
     out.points += 1;
   };
-  const between = (p, q) => look((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2);
-  for (const [p, q, r] of triangles) {
-    for (const [x, y, z] of [p, q, r]) look(x, y, z);
-    between(p, q);
-    between(q, r);
-    between(r, p);
-    look((p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3, (p[2] + q[2] + r[2]) / 3);
+  const visitTriangle = (px, py, pz, qx, qy, qz, rx, ry, rz) => {
+    look(px, py, pz);
+    look(qx, qy, qz);
+    look(rx, ry, rz);
+    look((px + qx) / 2, (py + qy) / 2, (pz + qz) / 2);
+    look((qx + rx) / 2, (qy + ry) / 2, (qz + rz) / 2);
+    look((rx + px) / 2, (ry + py) / 2, (rz + pz) / 2);
+    look((px + qx + rx) / 3, (py + qy + ry) / 3, (pz + qz + rz) / 3);
+  };
+  if (triangles instanceof Float32Array) {
+    for (let i = 0; i < triangles.length; i += 9) {
+      visitTriangle(
+        triangles[i],
+        triangles[i + 1],
+        triangles[i + 2],
+        triangles[i + 3],
+        triangles[i + 4],
+        triangles[i + 5],
+        triangles[i + 6],
+        triangles[i + 7],
+        triangles[i + 8],
+      );
+    }
+  } else {
+    for (const [p, q, r] of triangles) {
+      visitTriangle(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2]);
+    }
   }
   return out;
 }
 
-export function measureLinings(sketchDir, ids, triangles = readTriangles) {
+export function measureLinings(
+  sketchDir,
+  ids,
+  triangles = readTrianglesFlat,
+  { groundCache } = {},
+) {
   const layouts = path.join(sketchDir, "src", "world", "park");
   if (!existsSync(layouts)) return [];
   const parks =
@@ -139,7 +220,11 @@ export function measureLinings(sketchDir, ids, triangles = readTriangles) {
     ).filter((row) => row.recipe?.startsWith("liner_"));
     const baked = path.join(sketchDir, "assets", "park", park, "ground.bin");
     if (rows.length === 0 || !existsSync(baked)) return [];
-    const ground = readGround(baked);
+    let ground = groundCache?.get(baked);
+    if (!ground) {
+      ground = readGround(baked);
+      groundCache?.set(baked, ground);
+    }
     const turned = readTurned(path.join(path.dirname(baked), "turned.bin"));
     return rows.map((row) => {
       const model = path.join(sketchDir, "assets", "models", "park", `${row.recipe}.glb`);
@@ -152,36 +237,63 @@ export function measureLinings(sketchDir, ids, triangles = readTriangles) {
   });
 }
 
-export function bareCover(sketchDir, park, triangles = readTriangles) {
+export function bareCover(sketchDir, park, triangles = readTrianglesFlat) {
   const file = path.join(sketchDir, "assets", "park", park, "lining_cover.bin");
   if (!existsSync(file)) return [];
   const raw = readFileSync(file);
-  const bare = new Set(Array.from({ length: raw.length / 4 }, (_, n) => raw.readInt32LE(4 * n)));
+  const bare = new Set();
+  for (let n = 0; n < raw.length; n += 4) bare.add(raw.readInt32LE(n));
   const layout = path.join(sketchDir, "src", "world", "park", `${park}.json`);
   for (const row of JSON.parse(readFileSync(layout, "utf8")).park_rows) {
+    if (bare.size === 0) break;
     if (!row.recipe?.startsWith("liner_")) continue;
     const turn = ((row.yaw_deg ?? 0) * Math.PI) / 180;
-    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    const rowX = row.at[0];
+    const rowZ = row.at[1];
     const model = path.join(sketchDir, "assets", "models", "park", `${row.recipe}.glb`);
-    for (const corners of triangles(model)) {
-      const [p, q, r] = corners.map(([x, , z]) => [
-        row.at[0] + x * c + z * s,
-        row.at[1] - x * s + z * c,
-      ]);
-      const area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
-      if (Math.abs(area) < 1e-9) continue;
-      const range = (k) => [
-        Math.ceil((Math.min(p[k], q[k], r[k]) + HALF) / STEP - 1e-3),
-        Math.floor((Math.max(p[k], q[k], r[k]) + HALF) / STEP + 1e-3),
-      ];
-      const [[i0, i1], [j0, j1]] = [range(0), range(1)];
-      for (let j = j0; j <= j1; j++)
-        for (let i = i0; i <= i1; i++) {
-          const [x, z] = [i * STEP - HALF, j * STEP - HALF];
-          const u = ((x - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (z - p[1])) / area;
-          const v = ((q[0] - p[0]) * (z - p[1]) - (x - p[0]) * (q[1] - p[1])) / area;
-          if (Math.min(u, v, 1 - u - v) > -1e-3) bare.delete(j * SIDE + i);
+    const coverTriangle = (ax, az, bx, bz, dx, dz) => {
+      const px = rowX + ax * c + az * s;
+      const pz = rowZ - ax * s + az * c;
+      const qx = rowX + bx * c + bz * s;
+      const qz = rowZ - bx * s + bz * c;
+      const rx = rowX + dx * c + dz * s;
+      const rz = rowZ - dx * s + dz * c;
+      const area = (qx - px) * (rz - pz) - (rx - px) * (qz - pz);
+      if (Math.abs(area) < 1e-9) return;
+      const i0 = Math.ceil((Math.min(px, qx, rx) + HALF) / STEP - 1e-3);
+      const i1 = Math.floor((Math.max(px, qx, rx) + HALF) / STEP + 1e-3);
+      const j0 = Math.ceil((Math.min(pz, qz, rz) + HALF) / STEP - 1e-3);
+      const j1 = Math.floor((Math.max(pz, qz, rz) + HALF) / STEP + 1e-3);
+      for (let j = j0; j <= j1; j += 1) {
+        const z = j * STEP - HALF;
+        const rowBase = j * SIDE;
+        for (let i = i0; i <= i1; i += 1) {
+          const x = i * STEP - HALF;
+          const u = ((x - px) * (rz - pz) - (rx - px) * (z - pz)) / area;
+          const v = ((qx - px) * (z - pz) - (x - px) * (qz - pz)) / area;
+          if (Math.min(u, v, 1 - u - v) > -1e-3) bare.delete(rowBase + i);
         }
+      }
+    };
+    const meshTriangles = triangles(model);
+    if (meshTriangles instanceof Float32Array) {
+      for (let t = 0; t < meshTriangles.length && bare.size > 0; t += 9) {
+        coverTriangle(
+          meshTriangles[t],
+          meshTriangles[t + 2],
+          meshTriangles[t + 3],
+          meshTriangles[t + 5],
+          meshTriangles[t + 6],
+          meshTriangles[t + 8],
+        );
+      }
+    } else {
+      for (const [a, b, d] of meshTriangles) {
+        if (bare.size === 0) break;
+        coverTriangle(a[0], a[2], b[0], b[2], d[0], d[2]);
+      }
     }
   }
   return [...bare].map((at) => [(at % SIDE) * STEP - HALF, Math.floor(at / SIDE) * STEP - HALF]);

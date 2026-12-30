@@ -734,7 +734,7 @@ func _debris_tilt(at: Vector3, foot_y: float) -> Quaternion:
 	return Quaternion(Vector3.UP, lean) if lean.y > 0.8 else Quaternion.IDENTITY
 
 
-func _find_ctx():
+func _find_ctx() -> Variant:
 	var n: Node = self
 	while n != null:
 		if "ctx" in n and n.ctx != null:
@@ -743,7 +743,7 @@ func _find_ctx():
 	return null
 
 
-func _find_destructibles():
+func _find_destructibles() -> Variant:
 	if _destructibles != null and is_instance_valid(_destructibles):
 		return _destructibles
 	var c = _find_ctx()
@@ -753,7 +753,7 @@ func _find_destructibles():
 	return null
 
 
-func _find_terrain():
+func _find_terrain() -> Variant:
 	if _terrain != null:
 		return _terrain
 	var c = _find_ctx()
@@ -763,7 +763,7 @@ func _find_terrain():
 	return null
 
 
-func _find_player():
+func _find_player() -> Variant:
 	var c = _find_ctx()
 	if c != null and c.get("player") != null:
 		return c.get("player")

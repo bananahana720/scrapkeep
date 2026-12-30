@@ -218,7 +218,7 @@ export function resolveGodotBinary({
   const fallbacks = [
     "/usr/bin/godot",
     "/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64",
-    "/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+    path.join(homeDir, ".local", "share", "godot", "4.7.2", "Godot_v4.7.2-stable_linux.x86_64"),
   ];
   for (const candidate of fallbacks) {
     if (existsFn(candidate)) return candidate;

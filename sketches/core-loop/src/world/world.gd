@@ -627,7 +627,7 @@ func _roll_great_ball(stage: int, m) -> void:
 	ctx.events.prizes_hung.emit(prize)
 
 
-func strike_field():
+func strike_field() -> Variant:
 	var natural = event_families.get("natural")
 	return natural.field if natural != null else null
 
@@ -642,7 +642,7 @@ func strike_target() -> Vector3:
 	return machines.strike_target(ctx.player.shown_position())
 
 
-func _element_field():
+func _element_field() -> Variant:
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
@@ -982,7 +982,7 @@ func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
 		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
 
 
-func _ensure_destructibles(map):
+func _ensure_destructibles(map) -> Variant:
 	var existing: Variant = ctx.get("destructibles")
 	if is_instance_valid(existing):
 		return existing

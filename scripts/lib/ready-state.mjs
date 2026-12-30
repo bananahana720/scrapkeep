@@ -32,7 +32,7 @@ const AUTHORED = /^(?:commit|merge|cherry-pick|rebase|am|revert|pull|reset)\b/;
 
 export const isGameFile = (file) => file.startsWith(`${SKETCH}/`) && !NOT_THE_GAME.test(file);
 
-function keyOf(rows) {
+export function keyOf(rows) {
   const hash = createHash("sha256");
   for (const { mode, oid, file } of rows.toSorted((a, b) => (a.file < b.file ? -1 : 1)))
     if (isGameFile(file) || CHECKER.includes(file)) hash.update(`${mode} ${oid} ${file}\0`);

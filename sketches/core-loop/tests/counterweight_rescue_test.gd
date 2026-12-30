@@ -1,4 +1,4 @@
-# smoke: timeout=600s (the real Pit, the real ball, headless)
+# smoke: fixed-fps=15 timeout=600s (the real Pit, the real ball, headless)
 extends SceneTree
 
 # Kest's way out of the Pit, worked by the counterweight: the real ball on the real skip over the last edge.
@@ -49,7 +49,7 @@ class NeverDone:
 		spent = true
 
 
-var t := T.new("counterweight_rescue_test")
+var t
 var game
 var player
 var spec: Dictionary
@@ -57,6 +57,9 @@ var rescued: Array = []
 
 
 func _initialize() -> void:
+	t = T.new("counterweight_rescue_test")
+	if t.refused:
+		return
 	_run()
 
 

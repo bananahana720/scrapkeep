@@ -869,7 +869,7 @@ func _primitive_pose(delta: float) -> void:
 		plate.rotation.y = lerpf(plate.rotation.y, side * 0.9 * open, 1.0 - exp(-14.0 * delta))
 	var pulse := 1.0 + 0.12 * sin(SimClock.display_msec() * 0.018) if weak else 1.0
 	_core.scale = Vector3.ONE * (1.5 * pulse if weak else 0.8)
-	_core_material.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0) if weak else 1.2
+	_core_material.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0) if weak else FlashGuard.emit(1.2)
 	_halo.visible = weak
 	if weak:
 		_halo.rotate_y(delta * 5.0)

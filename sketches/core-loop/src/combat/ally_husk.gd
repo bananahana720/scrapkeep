@@ -716,7 +716,6 @@ func active_takeovers() -> Array:
 
 
 func begin_takeover(h: HuskUnit, source: Node, duration := TAKEOVER_WARN_SECONDS) -> bool:
-	assert(TAKEOVER_COLOR == Palette.HAZARD)
 	if h == null or not is_instance_valid(h) or h.takeover_active or not husks.has(h):
 		return false
 	if source == null or not is_instance_valid(source):

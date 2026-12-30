@@ -81,7 +81,7 @@ func used_before() -> bool:
 	return id != "" and _given() != null and _given().taken(_given_id())
 
 
-func _given():
+func _given() -> Variant:
 	return ctx.get("given") if ctx != null else null
 
 

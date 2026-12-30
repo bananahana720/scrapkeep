@@ -1395,7 +1395,7 @@ func _snap_flash_guard() -> Dictionary:
 	}
 
 
-func _cmd_inspect(args: Array[String]):
+func _cmd_inspect(args: Array[String]) -> Dictionary:
 	var topic := DevCommands.word(args, 0, "all").to_lower()
 	topic = String(TOPIC_ALIASES.get(topic, topic))
 	if topic != "all" and not topic in TOPICS:
@@ -1417,7 +1417,7 @@ func _cmd_inspect(args: Array[String]):
 	return {"ok": step_ok, "text": summary, "data": data}
 
 
-func _cmd_events(args: Array[String]):
+func _cmd_events(args: Array[String]) -> Variant:
 	var sub := DevCommands.word(args, 0, "tail").to_lower()
 	if sub == "on":
 		var info := set_recording(true)
@@ -1436,7 +1436,7 @@ func _cmd_events(args: Array[String]):
 	return "!events [on|off|tail [n]|clear]"
 
 
-func _cmd_assert(args: Array[String]):
+func _cmd_assert(args: Array[String]) -> Dictionary:
 	return assert_check(args)
 
 

@@ -45,13 +45,14 @@ const ROLLS := [["rolls past the gates, looks ahead", Vector2(-6, 606), Vector3.
 	["rolls under the drum to the dam", Vector2(0, 566), Vector3.BACK, 1.8, Vector3.BACK, 0.3, MOVES],
 	["rolls under the drum from the dam", Vector2(0, 604), Vector3.FORWARD, 1.8, Vector3.FORWARD, 0.3, MOVES]]
 
-var t := T.new("dam_camera_test")
+var t
 var game
 var w
 var d
 var home := Vector3.ZERO
 var eye: Eye
 var hz := 90
+var _held_nodes: Array[Node3D] = []
 
 
 # The last node to run in a picture, so it reads the lens as it is drawn.
@@ -111,11 +112,15 @@ class Eye extends Node:
 
 
 func _initialize() -> void:
+	t = T.new("dam_camera_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
 func _run() -> void:
 	t.eq("the hole round the ball is worked out as the shader draws it", ClearSight.formula("chase_coverage").md5_text(), ClearSight.HOLE_FORMULA)
+	await _boot()
 	for rate in [60, 90, 120]:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
@@ -124,13 +129,14 @@ func _run() -> void:
 		await _rolls()
 		await _leaves()
 		await _wins()
-		eye.free()
-		game.free()
-		await physics_frame
+	_drop_held()
+	eye.queue_free()
+	game.queue_free()
+	await process_frame
 	quit(t.verdict())
 
 
-func _start() -> void:
+func _boot() -> void:
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -146,9 +152,14 @@ func _start() -> void:
 	eye.game = game
 	eye.low = T.plant_active("--plant-low-lens")
 	root.add_child(eye)
-	if T.plant_active("--plant-plain-wall"):
-		for view: MeshInstance3D in get_first_node_in_group("pipe_works").get_node("PipeLook/return_wall").find_children("*", "MeshInstance3D", true, false):
-			view.material_override = StandardMaterial3D.new()
+	await physics_frame
+	await physics_frame
+
+
+func _start() -> void:
+	eye.seen = {}
+	_drop_held()
+	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _fight()
 
 
@@ -158,6 +169,9 @@ func _fight() -> void:
 	w = game.flow.warden
 	d = w.mount_driver
 	home = w.home
+	if T.plant_active("--plant-plain-wall"):
+		for view: MeshInstance3D in game.world.pipe_works.get_node("PipeLook/return_wall").find_children("*", "MeshInstance3D", true, false):
+			view.material_override = StandardMaterial3D.new()
 	_ball(Vector2(0, 500), Vector3.ZERO)
 	game.ctx.spawner.strike(w, "ram", 1.0)
 	await physics_frame
@@ -229,12 +243,21 @@ func _leaves() -> void:
 	await _fight()
 
 
+func _drop_held() -> void:
+	game.camera.set_contact_subject(null)
+	for node in _held_nodes:
+		if is_instance_valid(node):
+			node.queue_free()
+	_held_nodes.clear()
+
+
 # Whatever of the Warden asked the camera for something and forgot to end it.
 func _hold() -> void:
 	if T.plant_active("--plant-held"):
 		var left := Node3D.new()
 		root.add_child(left)
 		left.global_position = home
+		_held_nodes.append(left)
 		game.camera.set_contact_subject(left)
 
 

@@ -635,7 +635,7 @@ func shows_open() -> bool:
 	return guard_open() and _late <= 0.0
 
 
-func _sound():
+func _sound() -> Variant:
 	return ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
 
 
@@ -1259,7 +1259,7 @@ func job() -> String:
 	return "mind_weight" if phase == 3 and weight_ready() != null else "mind_dodge"
 
 
-func weight_ready():
+func weight_ready() -> Variant:
 	var ball: Vector3 = ctx.player.ball_position()
 	var lens := get_viewport().get_camera_3d()
 	return room.weight_to_hook(ball, lens.global_position if lens != null else ball, warden.global_position)

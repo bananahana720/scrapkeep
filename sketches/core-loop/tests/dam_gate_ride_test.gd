@@ -9,7 +9,7 @@ const T := preload("res://tests/support/t.gd")
 # How much of its speed a ball may lose on the way up to the drum. The game runs at 90 Hz; the coarser 60 Hz costs a
 # very fast ball a little more.
 const LOSS := {60: 0.07, 90: 0.05, 120: 0.05}
-var t := T.new("dam_gate_ride_test")
+var t
 var game
 var w
 var d
@@ -18,11 +18,15 @@ var rides := 0
 
 
 func _initialize() -> void:
+	t = T.new("dam_gate_ride_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
 # Only a ball the water carries breaks a piece off the Dam's Warden, and the water carries it onto the drum at full speed.
 func _run() -> void:
+	await _boot()
 	for rate in [60, 90, 120]:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
@@ -30,12 +34,12 @@ func _run() -> void:
 		await _without_the_water()
 		for speed in [47.0, 30.0, 16.0]:
 			await _ride(speed)
-		game.free()
-		await physics_frame
+	game.queue_free()
+	await process_frame
 	quit(t.verdict())
 
 
-func _start() -> void:
+func _boot() -> void:
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -49,9 +53,16 @@ func _start() -> void:
 	game.run.heal(99999.0)
 	await physics_frame
 	await physics_frame
+	game.events.world_fact.connect(func(id: String, _at: Vector3): rides += int(id == "ride_sheet"))
+
+
+func _start() -> void:
+	rides = 0
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
 	w = game.flow.warden
 	d = w.mount_driver
-	game.events.world_fact.connect(func(id: String, _at: Vector3): rides += int(id == "ride_sheet"))
 	_wait_here()
 	game.ctx.spawner.strike(w, "ram", 1.0)
 	await physics_frame

@@ -105,7 +105,7 @@ func _run_checks() -> void:
 func _check_declared(door) -> void:
 	_t.eq("declared order", door.ORDER, ["armour", "caps", "crit", "announce", "plates", "health", "execute", "events"])
 	_t.eq("declared events", door.EVENTS, ["hit", "deflect", "kill"])
-	_t.check("hooks run only after health", door.ORDER.find("health") < door.ORDER.size() - 1,
+	_t.check("hooks run only after health", door.ORDER.find("health") >= 0 and door.ORDER.find("health") < door.ORDER.size() - 1,
 		"health at %d of %d stages; hooks follow the last" % [door.ORDER.find("health"), door.ORDER.size()])
 
 

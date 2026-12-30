@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -46,6 +47,7 @@ import {
   decode,
   defaultJobs,
   hasFfmpeg,
+  hashFindings,
   judge,
   measureFilesAsync,
   measureGameAsync,
@@ -590,4 +592,250 @@ if (isMainThread) {
       }
     },
   );
+
+  async function countReadFileSync(fn) {
+    const reads = [];
+    const orig = fs.readFileSync;
+    fs.readFileSync = (...args) => {
+      reads.push(String(args[0]));
+      return orig(...args);
+    };
+    syncBuiltinESMExports();
+    try {
+      const value = await fn();
+      return { value, reads };
+    } finally {
+      fs.readFileSync = orig;
+      syncBuiltinESMExports();
+    }
+  }
+
+  test("run and runAsync keep [...hashFound, ...pageFound] order when files fail both checks", async () => {
+    const shortA = oggOf([882, 1764, 2646]);
+    const shortB = oggOf([882, 1764, 3000]);
+    const longA = oggOf([44100, 88200]);
+    const longB = oggOf([44100, 90000]);
+    const longC = oggOf([44100, 92000]);
+    const dir = project({
+      "src/presentation/sfx_bank.gd": '"boss_phase"',
+      "assets/music_ace/pack/a_ok.ogg": shortA,
+      "assets/music_ace/pack/b_stale.ogg": shortA,
+      "assets/music_ace/pack/c_long.ogg": longA,
+      "assets/music_ace/pack/d_both.ogg": longA,
+      "assets/music_ace/pack/e_unlisted_long.ogg": longC,
+      "assets/music_ace/pack/f_stale.wav": Buffer.from("wav-before"),
+      "assets/music_ace/pack/g_unlisted.wav": Buffer.from("wav-unlisted"),
+      "assets/music_ace/pack/manifest.json": JSON.stringify({
+        theme: "pack",
+        rate: 44100,
+        clips: {
+          calm: {
+            files: {
+              a: "a_ok.ogg",
+              b: "b_stale.ogg",
+              c: "c_long.ogg",
+              d: "d_both.ogg",
+              e: "e_unlisted_long.ogg",
+              f: "f_stale.wav",
+              g: "g_unlisted.wav",
+              h: "h_missing.ogg",
+            },
+          },
+        },
+      }),
+    });
+    try {
+      const musicDir = path.join(dir, "assets/music_ace");
+      writeStemHashes(path.join(musicDir, "STEMS.sha256"), musicDir, [
+        "pack/a_ok.ogg",
+        "pack/b_stale.ogg",
+        "pack/c_long.ogg",
+        "pack/d_both.ogg",
+        "pack/f_stale.wav",
+      ]);
+      writeFileSync(path.join(musicDir, "pack/b_stale.ogg"), shortB);
+      writeFileSync(path.join(musicDir, "pack/d_both.ogg"), longB);
+      writeFileSync(path.join(musicDir, "pack/f_stale.wav"), Buffer.from("wav-after"));
+
+      const manifests = readManifests(dir);
+      const expected = [...hashFindings(dir, manifests), ...pageFindings(dir, manifests)];
+      const args = parseArgs(["--project", dir]);
+      const syncRes = run(args);
+      const asyncRes = await runAsync(args);
+      const stemOnly = (res) =>
+        res.findings.filter((f) => f.kind === "stale" || f.kind === "pages");
+
+      assert.deepEqual(stemOnly(syncRes), expected);
+      assert.deepEqual(stemOnly(asyncRes), expected);
+      assert.deepEqual(
+        stemOnly(syncRes).map((f) => [f.kind, f.where]),
+        [
+          ["stale", "pack/b_stale.ogg"],
+          ["stale", "pack/d_both.ogg"],
+          ["stale", "pack/e_unlisted_long.ogg"],
+          ["stale", "pack/f_stale.wav"],
+          ["stale", "pack/g_unlisted.wav"],
+          ["pages", "pack/c_long.ogg"],
+          ["pages", "pack/d_both.ogg"],
+          ["pages", "pack/e_unlisted_long.ogg"],
+        ],
+      );
+      assert.deepEqual(asyncRes, syncRes);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("missing STEMS.sha256 still reports bad Ogg pages, and zero stems on disk stays clean", async () => {
+    const noHash = project({
+      "src/presentation/sfx_bank.gd": '"boss_phase"',
+      "assets/music_ace/pack/bad.ogg": oggOf([44100, 88200]),
+      "assets/music_ace/pack/good.ogg": oggOf([882, 1764]),
+      "assets/music_ace/pack/manifest.json": JSON.stringify({
+        theme: "pack",
+        rate: 44100,
+        clips: { calm: { files: { bad: "bad.ogg", good: "good.ogg", absent: "absent.ogg" } } },
+      }),
+    });
+    const noStems = project({
+      "src/presentation/sfx_bank.gd": '"boss_phase"',
+      "assets/music_ace/pack/manifest.json": JSON.stringify({
+        theme: "pack",
+        rate: 44100,
+        clips: { calm: { files: { drums: "calm.drums.ogg" } } },
+      }),
+    });
+    try {
+      const noHashManifests = readManifests(noHash);
+      const noHashExpected = [
+        ...hashFindings(noHash, noHashManifests),
+        ...pageFindings(noHash, noHashManifests),
+      ];
+      const noHashArgs = parseArgs(["--project", noHash]);
+      const noHashSync = run(noHashArgs);
+      const noHashAsync = await runAsync(noHashArgs);
+      const stemParts = (res) =>
+        res.findings.filter((f) => f.where.endsWith("STEMS.sha256") || f.kind === "pages");
+
+      assert.deepEqual(stemParts(noHashSync), noHashExpected);
+      assert.deepEqual(stemParts(noHashAsync), noHashExpected);
+      assert.deepEqual(
+        stemParts(noHashSync).map((f) => f.kind),
+        ["unchecked", "pages"],
+      );
+
+      const noStemsManifests = readManifests(noStems);
+      assert.deepEqual(hashFindings(noStems, noStemsManifests), []);
+      assert.deepEqual(pageFindings(noStems, noStemsManifests), []);
+      const noStemsArgs = parseArgs(["--project", noStems]);
+      const noStemsSync = run(noStemsArgs);
+      const noStemsAsync = await runAsync(noStemsArgs);
+      assert.deepEqual(
+        noStemsSync.findings.filter(
+          (f) => f.kind === "stale" || f.kind === "pages" || f.where.endsWith("STEMS.sha256"),
+        ),
+        [],
+      );
+      assert.deepEqual(noStemsAsync, noStemsSync);
+    } finally {
+      rmSync(noHash, { recursive: true, force: true });
+      rmSync(noStems, { recursive: true, force: true });
+    }
+  });
+
+  test("cueFindings reuses preloaded manifests identically to reading them from disk", async () => {
+    const dir = project({
+      "src/presentation/sfx_bank.gd": '"boss_arena_in" "boss_phase" "foreman_tell"',
+      "assets/music_ace/brindle/manifest.json": JSON.stringify({
+        theme: "brindle",
+        clips: { calm: {} },
+      }),
+      "assets/music_ace/euro_waking_final/manifest.json": JSON.stringify({
+        theme: "euro_waking_final",
+        clips: { drive: {} },
+      }),
+    });
+    try {
+      const manifests = readManifests(dir);
+      const delivered = ["/renders/mind-final-s2701.mp3"];
+      assert.deepEqual(cueFindings(dir, [], manifests), cueFindings(dir));
+      assert.deepEqual(cueFindings(dir, delivered, manifests), cueFindings(dir, delivered));
+
+      const withPreloaded = await countReadFileSync(() => cueFindings(dir, delivered, manifests));
+      const withoutPreloaded = await countReadFileSync(() => cueFindings(dir, delivered));
+      assert.equal(withPreloaded.reads.filter((p) => p.endsWith("manifest.json")).length, 0);
+      assert.equal(withoutPreloaded.reads.filter((p) => p.endsWith("manifest.json")).length, 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("run and runAsync read each manifest once and each Ogg stem once", async () => {
+    const short = oggOf([882, 1764, 2646]);
+    const dir = project({
+      "src/presentation/sfx_bank.gd": '"boss_phase"',
+      "assets/music_ace/t1/calm.drums.ogg": short,
+      "assets/music_ace/t1/calm.bass.ogg": short,
+      "assets/music_ace/t1/manifest.json": JSON.stringify({
+        theme: "t1",
+        rate: 44100,
+        clips: {
+          calm: { files: { drums: "calm.drums.ogg", bass: "calm.bass.ogg", absent: "absent.ogg" } },
+        },
+      }),
+      "assets/music_ace/t2/calm.drums.ogg": short,
+      "assets/music_ace/t2/calm.bass.ogg": short,
+      "assets/music_ace/t2/manifest.json": JSON.stringify({
+        theme: "t2",
+        rate: 44100,
+        clips: {
+          calm: { files: { drums: "calm.drums.ogg", bass: "calm.bass.ogg", absent: "absent.ogg" } },
+        },
+      }),
+      "assets/music_ace/t3/calm.drums.ogg": short,
+      "assets/music_ace/t3/calm.unlisted.ogg": short,
+      "assets/music_ace/t3/calm.unlisted.wav": Buffer.from("RIFF"),
+      "assets/music_ace/t3/manifest.json": JSON.stringify({
+        theme: "t3",
+        rate: 44100,
+        clips: {
+          calm: {
+            files: {
+              drums: "calm.drums.ogg",
+              unlistedOgg: "calm.unlisted.ogg",
+              unlistedWav: "calm.unlisted.wav",
+              absent: "absent.ogg",
+            },
+          },
+        },
+      }),
+    });
+    try {
+      const musicDir = path.join(dir, "assets/music_ace");
+      writeStemHashes(path.join(musicDir, "STEMS.sha256"), musicDir, [
+        "t1/calm.drums.ogg",
+        "t1/calm.bass.ogg",
+        "t2/calm.drums.ogg",
+        "t2/calm.bass.ogg",
+        "t3/calm.drums.ogg",
+      ]);
+      const args = parseArgs(["--project", dir]);
+      const cuesArgs = parseArgs(["--project", dir, "--cues-only"]);
+
+      const syncRes = await countReadFileSync(() => run(args));
+      const asyncRes = await countReadFileSync(() => runAsync(args));
+      const cuesRes = await countReadFileSync(() => run(cuesArgs));
+
+      for (const res of [syncRes, asyncRes]) {
+        assert.equal(res.reads.filter((p) => p.endsWith("manifest.json")).length, 3);
+        assert.equal(res.reads.filter((p) => p.endsWith(".ogg")).length, 6);
+        assert.equal(res.reads.filter((p) => p.endsWith(".wav")).length, 0);
+      }
+      assert.equal(cuesRes.reads.filter((p) => p.endsWith("manifest.json")).length, 3);
+      assert.equal(cuesRes.reads.filter((p) => p.endsWith(".ogg")).length, 0);
+      assert.deepEqual(asyncRes.value, syncRes.value);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 }

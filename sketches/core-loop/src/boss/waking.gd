@@ -703,7 +703,7 @@ func _trace(event: String) -> void:
 			ctx.run.hp, _last_speed if event == "break" else ctx.player.planar_velocity().length(), str(ctx.player.shown_position() - _center), ctx.run.mass])
 
 
-func _audio():
+func _audio() -> Variant:
 	var view = ctx.root.get("presentation") if ctx != null else null
 	return view.audio if view != null else null
 

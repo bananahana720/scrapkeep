@@ -30,7 +30,7 @@ static func apply_paint(root: Node3D) -> int:
 		if mesh == null:
 			continue
 		if not _painted.has(mesh):
-			var painted: Mesh
+			var painted: Mesh = null
 			var surfaces := 0
 			for i in mesh.get_surface_count():
 				var base := mesh.surface_get_material(i) as StandardMaterial3D

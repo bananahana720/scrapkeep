@@ -160,7 +160,7 @@ func _damage(w: World, point: Vector3) -> int:
 	point.y = w.terrain.height(point.x, point.z)
 	var before: float = w.ctx.run.mass
 	w.events.advance(0.01, point, Vector3.ZERO, _context())
-	return before - w.ctx.run.mass
+	return int(before - w.ctx.run.mass)
 
 func _fill_ground_checks(w: World, hazard, row: Dictionary) -> void:
 	var zone: Dictionary = hazard.descriptor()
