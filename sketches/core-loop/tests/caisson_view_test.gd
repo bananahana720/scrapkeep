@@ -4,7 +4,7 @@ extends SceneTree
 # The Sinkhole's fight takes the Warden's parts off their layers while they stand in the view of the ball. However the fight
 # ends, they get them back: when he is set aside, when his place is left and at the last blow. What somebody else has
 # changed since stays as it is.
-# PLANT --plant=forgets -> [set aside: his parts are on their layers again], [the last blow: ...] (nobody notices the end).
+# PLANT --plant=forgets -> [set aside: before, he is hidden in the fight], [the last blow: it falls while he is hidden]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")

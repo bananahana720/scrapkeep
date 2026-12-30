@@ -1,6 +1,6 @@
 extends "res://tests/support/choice_play.gd"
 # smoke: timeout=600s fixed-fps=60
-# PLANT --plant-blind -> [no card opens in a hard turn at 60 Hz, no card opens in a hard turn at 90 Hz, no card opens in a hard turn at 120 Hz, behind the boss no card opens in a hard turn at 60 Hz, behind the boss no card opens in a hard turn at 90 Hz, behind the boss no card opens in a hard turn at 120 Hz, who turns on and on rides on without a card at 60 Hz, who turns on and on rides on without a card at 90 Hz, who turns on and on rides on without a card at 120 Hz]
+# PLANT --plant-blind -> [no card opens in a hard turn at 60 Hz], [no card opens in a hard turn at 90 Hz], [no card opens in a hard turn at 120 Hz], [behind the boss no card opens in a hard turn at 60 Hz], [behind the boss no card opens in a hard turn at 90 Hz], [behind the boss no card opens in a hard turn at 120 Hz], [who turns on and on rides on without a card at 60 Hz], [who turns on and on rides on without a card at 90 Hz], [who turns on and on rides on without a card at 120 Hz]
 
 # A choice never opens while the ball is steered hard, in a park and behind a fallen boss. It comes as soon as the ball
 # goes straight again. Who turns on and on behind the boss is not kept there: the ride begins and the turn stays owed.

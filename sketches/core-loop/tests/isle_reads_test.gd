@@ -13,7 +13,7 @@ extends SceneTree
 # PLANT --plant-early -> [the high sign stands bare until the wheels are started]
 # PLANT --plant-gone -> [the posts stay in the park when the fight is over]
 # PLANT --plant-stuck -> [the high sign runs as long as its wheel leads to a rope]
-# PLANT --plant-shut -> [every part of the big wheels opens before the camera]
+# PLANT --plant-shut -> [every part of the big wheels thins before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
 # PLANT --plant-dumb -> [only the rope that is to be cut is taut]
 # PLANT --plant-yarns-stay -> [what a rope sheds is gone when the rope is thin]

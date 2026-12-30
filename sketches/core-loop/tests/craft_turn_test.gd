@@ -29,7 +29,7 @@ const T := preload("res://tests/support/t.gd")
 # - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
 # - every turn taken lets the chain count further, in blow and in scrap, up to 24 with all four.
-# PLANT --plant-lid -> [a chain of forty hits harder with every turn]: the chain stays at six
+# PLANT --plant-lid -> [a chain of forty hits harder in every world]: the chain stays at six
 # PLANT --plant-stop -> [lap 0: the wall takes no speed at 60 Hz]: the ball is pinned on the wall
 # PLANT --plant-hang -> [ahead: the pole takes no speed at 60 Hz]: the ball hangs on the pole as without the turn
 # PLANT --plant-taken-pole -> [never the one on the line]: the oldest pole goes, whoever hangs on it

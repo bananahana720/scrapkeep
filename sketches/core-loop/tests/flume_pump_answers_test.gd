@@ -1,12 +1,12 @@
 # smoke: solo timeout=300s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
 # `-- --only-lens` runs the part about the lens alone, `-- --only-glass` the one about parts that turn to glass.
-# PLANT --plant=marks -> [... right before the lens ...: not hidden as well]
+# PLANT --plant=marks -> [not hidden as well]
 # PLANT --plant=lost-part -> [no part is gone]
 # PLANT --plant=lost-horn -> [no part is gone]
-# PLANT --plant=thick-lines -> [... a horn hides the ball for a blink at most]
-# PLANT --plant=solid-horn -> [... a horn hides the ball for a blink at most]
+# PLANT --plant=thick-lines -> [a horn hides the ball for a blink at most]
+# PLANT --plant=solid-horn -> [a horn hides the ball for a blink at most]
 # PLANT --plant=nervous-glass -> [glass does not flicker]
-# PLANT --plant=paint -> [dark wheel right before the lens ...: does not stay solid]
+# PLANT --plant=paint -> [does not stay solid]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
