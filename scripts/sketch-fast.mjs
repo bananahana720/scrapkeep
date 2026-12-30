@@ -65,10 +65,18 @@ import { packDurationShards } from "./ci/shard-plan.mjs";
 import { ENGINE_TESTS, discoverCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
-import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
+import { gitExec, gitOptional, gitRun, rangeMessages } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
+import {
+  changedParts,
+  deadGuards,
+  functionsOf,
+  rankTests,
+  readTests,
+  unfoundTests,
+} from "./ci/change-fit.mjs";
 
 export {
   BATCH_MAX_MS,
@@ -90,6 +98,12 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
+// quirk: the tests that fit the change best run whatever else is asked for: the first few always, more while their time lasts.
+export const FIT_ALWAYS = 5;
+export const FIT_BUDGET_MS = 60_000;
+export const FIT_MAX_MS = 150_000;
+export const FIT_UNTIMED_MS = 20_000;
+export const GITHUB_SLOWNESS = 1.68;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -107,7 +121,11 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
   --pre <number>     also the tests of this pull request
-  --fold-timings <receipt.json ...>   take test times from receipts`;
+  --fold-timings <receipt.json ...>   take test times from receipts
+
+The tests that share the most rare words with the changed functions run first. A test they would not lead to names
+what it guards near its top:  # guards: src/combat/warden.gd on_struck
+A pull request that repairs the game brings a test or a rule, or a commit line that says why not:  No-check: <why>`;
 
 export const ALWAYS = [
   "tests/save_fuzz_test.gd",
@@ -586,8 +604,42 @@ export function canaries(index, timings, count = CANARY_COUNT) {
     .map(([test]) => test);
 }
 
+// quirk: chosen by git history of 46 repairs with a test: the shortest first ran the right test for 18, the best fit for 33.
+export function addFitting(
+  picked,
+  ranked,
+  { timings, width, solo = () => false, bots = () => false },
+) {
+  let spent = 0;
+  let count = 0;
+  for (const { test } of ranked) {
+    if (bots(test)) continue;
+    const ms = timings[test] ?? FIT_UNTIMED_MS;
+    if (ms > FIT_MAX_MS) continue;
+    const cost = solo(test) ? ms : ms / width;
+    if (count >= FIT_ALWAYS && spent + cost > FIT_BUDGET_MS) continue;
+    count += 1;
+    spent += cost;
+    const prior = picked.get(test);
+    picked.set(test, {
+      tier: 2,
+      ...prior,
+      fits: count,
+      why: prior?.required ? prior.why : `fits the change best, place ${count}`,
+    });
+  }
+  return count;
+}
+
 export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
+}
+
+const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
+
+export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
+  const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
+  return timedMs === undefined ? asked > limitMs : timedMs * GITHUB_SLOWNESS > limitMs;
 }
 
 export function plan({
@@ -598,33 +650,39 @@ export function plan({
   solo = () => false,
   bots: knownBots = () => false,
   allowBots = false,
+  tooLong = () => false,
 }) {
   const bots = (row) =>
     row.required !== true &&
     !allowBots &&
     (knownBots(row.test) ||
       (timings[row.test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(row.test))));
-  const priorityRank = (row) => (row.required === true ? 0 : row.tier === 0 ? 1 : 2);
+  const priorityRank = (row) => (row.required === true ? 0 : row.fits ? 1 : row.tier === 0 ? 2 : 3);
   const rows = [...picked].map(([test, row]) => ({ test, ...row, ms: estimate(timings, test) }));
   const botRows = rows.filter((row) => bots(row));
+  // quirk: a test no pull request has the time for would end without a verdict each time; the full run has it.
+  const longRows = rows.filter(
+    (row) => !bots(row) && !row.required && row.why !== "changed" && tooLong(row.test),
+  );
   const runnable = rows
-    .filter((row) => !bots(row))
+    .filter((row) => !bots(row) && !longRows.includes(row))
     .sort(
       (a, b) =>
         priorityRank(a) - priorityRank(b) ||
+        (a.fits ?? 0) - (b.fits ?? 0) ||
         a.tier - b.tier ||
         a.ms - b.ms ||
         a.test.localeCompare(b.test),
     );
   const kept = [];
-  const deferred = [];
+  const deferred = [...longRows];
   let spent = 0;
   let budgetSpent = 0;
   for (const row of runnable) {
     const cost = solo(row.test) ? row.ms : row.ms / width;
     const isRequired = row.required === true;
-    const isPinned = isRequired || row.tier === 0;
-    const chargesBudget = !isRequired || timings[row.test] !== undefined;
+    const isPinned = isRequired || Boolean(row.fits) || row.tier === 0;
+    const chargesBudget = !(isRequired || row.fits) || timings[row.test] !== undefined;
     if (isPinned || budgetSpent + cost <= budgetMs) {
       kept.push(row);
       spent += cost;
@@ -1100,6 +1158,87 @@ export function placeholderIncrease(baseRows, headRows) {
 
 function git(args, cwd = root) {
   return gitExec(args, { cwd });
+}
+
+const FIT_FILE_RE = /\.(?:gd|gdshader|gdshaderinc|tscn|tres|json|godot)$/;
+const FIT_FILES = 400;
+
+export function guardsOnly(diff) {
+  const same = diff
+    .split(/^diff --git a\//m)
+    .slice(1)
+    .filter((part) => {
+      const at = part.indexOf("\n@@");
+      const lines = part.slice(at).match(/^[+-].*$/gm) ?? [];
+      return at > 0 && lines.every((line) => /^[+-]# guards: /.test(line));
+    });
+  return new Set(same.map((part) => part.slice(SKETCH.length + 1, part.indexOf(" b/"))));
+}
+
+// quirk: a tool, a test or a list of assets says little about what broke, so only the game's own files speak.
+export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
+  const files = changed.filter(
+    (rel) =>
+      FIT_FILE_RE.test(rel) && !/^(?:tests|tools)\//.test(rel) && !/^assets\/registry/.test(rel),
+  );
+  const kept = files.slice(0, FIT_FILES);
+  if (kept.length === 0) return [];
+  // quirk: a pull request's checkout has no old files; one diff over all of them fetches them in one go.
+  const paths = kept.map((rel) => `${SKETCH}/${rel}`);
+  const whole =
+    gitOptional(["diff", "-U0", "--no-ext-diff", "--no-renames", base, head, "--", ...paths], {
+      cwd,
+    }) ?? "";
+  const diffs = new Map(
+    whole
+      .split(/^diff --git a\//m)
+      .slice(1)
+      .map((part) => [part.slice(SKETCH.length + 1, part.indexOf(" b/")), part]),
+  );
+  const at = (ref, rel) =>
+    gitOptional(["show", `${ref}:${SKETCH}/${rel}`], { cwd, trim: false }) ?? "";
+  return kept.map((rel) => ({
+    rel,
+    diff: diffs.get(rel) ?? "",
+    old: at(base, rel),
+    now: at(head, rel),
+  }));
+}
+
+const REPAIR_RE = /^(?:fix|hotfix|repair)\b/i;
+
+export function uncheckedRepairs(messages, paths) {
+  const isGame = paths.some((file) => file.startsWith(`${SKETCH}/src/`) && file.endsWith(".gd"));
+  const hasCheck = paths.some(
+    (file) => file.startsWith(`${SKETCH}/tests/`) || file.startsWith("scripts/"),
+  );
+  if (!isGame || hasCheck || messages.some((text) => /^No-check: \S+ \S+/m.test(text))) return [];
+  return messages.map((text) => text.split("\n")[0]).filter((subject) => REPAIR_RE.test(subject));
+}
+
+export function guardFindings(index, known, changes, { touched, isNew }) {
+  const own = touched.filter((rel) => /^tests\/[^/]+_test\.gd$/.test(rel) && index.files.has(rel));
+  const scripts = changes.filter(({ rel }) => rel.endsWith(".gd") && index.files.has(rel));
+  const part = changedParts(scripts).find(
+    ({ rel, name }) =>
+      name && functionsOf(index.files.get(rel) ?? "").some((one) => one.name === name),
+  );
+  const example = part ? `, such as "# guards: ${part.rel} ${part.name}"` : "";
+  const texts = index.tests.map((test) => [test, index.files.get(test)]);
+  return [
+    ...deadGuards(texts, (rel) => index.files.get(rel)).map(
+      ({ test, rel, name }) =>
+        `${test}: its "# guards:" line names ${rel} ${name}, which is gone; name what does that work now`,
+    ),
+    ...unfoundTests(known, scripts, {
+      added: own.filter((rel) => isNew.has(rel)),
+      edited: own.filter((rel) => !isNew.has(rel)),
+      places: FIT_ALWAYS,
+    }).map(
+      (test) =>
+        `${test}: a later change to the code it guards would not run it; add a line naming the function${example}`,
+    ),
+  ];
 }
 
 function readTimings() {
@@ -2160,6 +2299,13 @@ async function runMain(registerCleanup) {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const reworded = guardsOnly(
+    touchedTests.length > 0
+      ? git(["diff", "-U0", "--no-ext-diff", diffBase, "HEAD", "--", `${SKETCH}/tests/*.gd`])
+      : "",
+  );
+  changed.godot = changed.godot.filter((rel) => !reworded.has(rel));
   const packOnlyPaths = changedPaths.filter(
     (file) => !file.startsWith(`${SKETCH}/`) && matchContractPacks([file]).length > 0,
   );
@@ -2415,6 +2561,37 @@ async function runMain(registerCleanup) {
     if (selectionPaths.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
+    const known = readTests(index.tests.map((test) => [test, index.files.get(test)]));
+    const changes = readChanges(diffBase, changed.godot);
+    if (!options.shard || options.shard.index === 1) {
+      const isNew = new Set(
+        git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
+          .split("\n")
+          .map((file) => file.slice(SKETCH.length + 1)),
+      );
+      const lost = guardFindings(index, known, changes, {
+        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        isNew,
+      });
+      for (const line of lost) log(`  ${line}`);
+      stage("tests found by the code they guard", lost.length === 0, {
+        note: lost.length ? `${lost.length} not found` : undefined,
+        findings: lost,
+      });
+      const bare = uncheckedRepairs(rangeMessages(diffBase), changedPaths);
+      stage("repairs bring a check", bare.length === 0, {
+        note: bare.length
+          ? `add a test or a rule that fails without "${bare[0]}", or the line "No-check: <why>" in a commit message`
+          : undefined,
+        findings: bare,
+      });
+    }
+    addFitting(selection.picked, rankTests(known, changedParts(changes)), {
+      timings,
+      width,
+      solo: (test) => isSolo(sourceOf(sketchDir, test)),
+      bots: (test) => isBot(sourceOf(sketchDir, test)),
+    });
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -2422,6 +2599,7 @@ async function runMain(registerCleanup) {
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
+      tooLong: (test) => outlastsPull(sourceOf(sketchDir, test), timings[test]),
     });
   }
   const changedTests = new Set(

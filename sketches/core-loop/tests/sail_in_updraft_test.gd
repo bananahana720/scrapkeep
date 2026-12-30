@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/movement/augment_kit.gd lifted_by_air can_glide
+# guards: src/movement/augments.gd _glide
 # smoke: fixed-fps=90
 
 # Rising air (a park's "thermal" row) and the sail of a pilot who glides, at 60, 90 and 120 ticks a second:

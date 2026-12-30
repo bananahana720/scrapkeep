@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _pump _land_drop
 
 const Game := preload("res://src/game.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")

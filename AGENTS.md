@@ -27,7 +27,7 @@ Every model call re-reads the whole conversation: put independent reads, searche
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs.
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A repair brings a check that fails without it (or a commit line `No-check: <why>`); a test the changed code does not lead to says what it guards: `# guards: src/a.gd func_name`.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
 - On the PC no one hands out the graphics card: start the job and `~/.local/bin/cpuq` gives it its turn. Pictures and films run side by side. A frame time counts only alone: `npm run sketch:frametime`, or `~/.local/bin/cpuq --cores 4 --kind timing --limit <minutes> --name <name> -- <command>`.
 - `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.

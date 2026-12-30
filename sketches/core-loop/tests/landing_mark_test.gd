@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/telegraph.gd land
+# guards: src/boss/hazard.gd land
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")

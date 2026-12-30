@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/catch_net.gd _look _rank
+# guards: src/world/park/landing_places.gd _init
 
 # smoke: timeout=600s
 # A fall never starts the park's last fight: the net gives a ball back to the park it still has to see.

@@ -1,5 +1,6 @@
 # smoke: solo fixed-fps=90 timeout=240s
 extends SceneTree
+# guards: src/presentation/pipe_look.gd dress _sinks
 
 # The return wall of the Dam's yard serves the fight. As the Warden falls it sinks, so that a ball that rolls through the
 # arch behind it keeps its speed, and a ball that lay on it or beside it is left to its own weight.

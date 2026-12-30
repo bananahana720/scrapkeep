@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/combat.gd _hooked_foe _fire_cannon_lane _pick_pack_relay_target
 # A load on his crane holds the line and is no enemy. With the hook in it the pack relay strikes the enemy
 # nearby and not the load, and a line skill goes off at the hook as it does on a wall.
 # PLANT --plant-load-as-foe -> [line_splicer the relay strikes the enemy, not the load on the hook]

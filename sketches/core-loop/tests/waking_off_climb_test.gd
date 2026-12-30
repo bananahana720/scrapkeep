@@ -1,4 +1,5 @@
 extends "res://tests/waking_foot_test.gd"
+# guards: src/boss/waking_floors.gd _idles _slab_on_climb tick
 
 # smoke: timeout=900s fixed-fps=60 (every wait is counted in physics frames)
 

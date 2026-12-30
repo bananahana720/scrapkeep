@@ -1,5 +1,6 @@
 # smoke: timeout=300s
 extends SceneTree
+# guards: src/ui/hud.gd _name_next_tool _step_cards setup
 
 # A field tool fitted to the ball is named there. The screen holds one card at a time (screen_busy.gd), so
 # the name asks for the card and waits its turn: it may come late and is never lost. A name another card

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/pit_fight.gd mark fits
+# guards: src/combat/warden.gd setup
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")
