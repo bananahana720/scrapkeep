@@ -140,13 +140,18 @@ func _look(eye: Vector3, ball: Vector3) -> void:
 # and a tube of water, which opens towards the lens by itself.
 static func _parts_at(built: Node3D, cable: Dictionary) -> Array:
 	return built.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
-		if not view.is_visible_in_tree() or view.mesh == null or view.has_node(^"NearLens") or view.get_parent() is WaterTube:
+		if not view.is_visible_in_tree() or view.mesh == null or view.has_node(^"NearLens") or _in_tube(view):
 			return false
 		if built.cables.any(func(other: Dictionary) -> bool: return is_instance_valid(other.ring) and (other.ring == view or other.ring.is_ancestor_of(view))):
 			return false
 		var at := view.global_transform.affine_inverse() * (cable.to as Vector3)
 		var box := view.get_aabb()
 		return (view.global_transform * at.clamp(box.position, box.end)).distance_to(cable.to) < AT_END_M)
+
+
+# The tube's outside hangs under its bore, one step deeper. Its shader opens round the ball too (tube_outside.gdshader).
+static func _in_tube(view: MeshInstance3D) -> bool:
+	return view.get_parent() is WaterTube or view.get_parent().get_parent() is WaterTube
 
 
 # How much of the part is seen, as a share of what may be: over 1 is too much, less than 0 where it is not in the way.
