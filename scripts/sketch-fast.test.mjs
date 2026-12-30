@@ -38,6 +38,7 @@ import {
   addFitting,
   guardFindings,
   readChanges,
+  guardsOnly,
   uncheckedRepairs,
   bridgeFindings,
   canaries,
@@ -3433,4 +3434,15 @@ test("a repair of the game brings a check or says why not", () => {
   assert.deepEqual(ask(["fix: a"], ["README.md"]), []);
   assert.deepEqual(ask(["fix: a\n\nNo-check: only the look changed"]), []);
   assert.equal(ask(["fix: a\n\nNo-check: "]).length, 1);
+});
+
+test("a test that only gained a guards line is not a changed test", () => {
+  const part = (name, lines) =>
+    `diff --git a/sketches/core-loop/tests/${name} b/sketches/core-loop/tests/${name}\n--- a/x\n+++ b/x\n${lines}\n`;
+  const diff = [
+    part("said_test.gd", "@@ -1,0 +2 @@\n+# guards: src/a.gd one"),
+    part("both_test.gd", "@@ -1,0 +2 @@\n+# guards: src/a.gd one\n@@ -9 +10 @@\n-\tx()\n+\ty()"),
+    part("mode_test.gd", "old mode 100644\nnew mode 100755"),
+  ].join("");
+  assert.deepEqual([...guardsOnly(diff)], ["tests/said_test.gd"]);
 });

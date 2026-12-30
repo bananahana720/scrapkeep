@@ -1150,6 +1150,18 @@ function git(args, cwd = root) {
 const FIT_FILE_RE = /\.(?:gd|gdshader|gdshaderinc|tscn|tres|json|godot)$/;
 const FIT_FILES = 400;
 
+export function guardsOnly(diff) {
+  const same = diff
+    .split(/^diff --git a\//m)
+    .slice(1)
+    .filter((part) => {
+      const at = part.indexOf("\n@@");
+      const lines = part.slice(at).match(/^[+-].*$/gm) ?? [];
+      return at > 0 && lines.every((line) => /^[+-]# guards: /.test(line));
+    });
+  return new Set(same.map((part) => part.slice(SKETCH.length + 1, part.indexOf(" b/"))));
+}
+
 // quirk: a tool, a test or a list of assets says little about what broke, so only the game's own files speak.
 export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
   const files = changed.filter(
@@ -2274,6 +2286,13 @@ async function runMain(registerCleanup) {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const reworded = guardsOnly(
+    touchedTests.length > 0
+      ? git(["diff", "-U0", "--no-ext-diff", diffBase, "HEAD", "--", `${SKETCH}/tests/*.gd`])
+      : "",
+  );
+  changed.godot = changed.godot.filter((rel) => !reworded.has(rel));
   const packOnlyPaths = changedPaths.filter(
     (file) => !file.startsWith(`${SKETCH}/`) && matchContractPacks([file]).length > 0,
   );
@@ -2538,7 +2557,7 @@ async function runMain(registerCleanup) {
           .map((file) => file.slice(SKETCH.length + 1)),
       );
       const lost = guardFindings(index, known, changes, {
-        touched: changed.godot.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
         isNew,
       });
       for (const line of lost) log(`  ${line}`);
