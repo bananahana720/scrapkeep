@@ -1,12 +1,10 @@
-extends VBoxContainer
+extends "res://src/ui/menu_page.gd"
 
 const Palette := preload("res://src/core/palette.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
-const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
@@ -17,16 +15,12 @@ const DETENTS := ["Idle", "Cruise", "Full tilt"]
 const SLEEVE_SIZE := Vector2(232.0, 44.0)
 const DECK := 300.0
 const CRATE_H := 360.0
-const OPEN_FADE := 0.12
 
 signal sleeve_chosen(id: String)
 
-var back: Button
 var play_button: Button
 var deck: Turntable
 var credit_line: MusicCreditLine
-var audio = null
-var last_audio_cue := ""
 
 var _count: Label
 var _note: Label
@@ -35,9 +29,6 @@ var _detents: Array[Button] = []
 var _sleeves := {}
 var _found := {}
 var _playing := ""
-var _menu_sounds := MenuSounds.new()
-var _open_tween: Tween
-var _suppress_focus_audio := false
 
 
 func _init() -> void:
@@ -109,52 +100,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	PageShell.hush_radio_toasts(self)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
-		_play_open_transition()
-
-
-func _play_open_transition() -> void:
-	if _open_tween != null:
-		_open_tween.kill()
-		_open_tween = null
-	if UiTokens.reduced_motion:
-		modulate.a = 1.0
-		return
-	modulate.a = 0.78
-	_open_tween = create_tween()
-	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
-
-
-func _resolve_audio() -> Variant:
-	if audio != null and audio.has_method("play"):
-		return audio
-	var node := get_parent()
-	while node != null:
-		var g = node.get("game")
-		if g != null and g.has_method("audio"):
-			var a = g.audio()
-			if a != null and a.has_method("play"):
-				audio = a
-				return audio
-		var direct = node.get("audio")
-		if direct != null and direct.has_method("play"):
-			audio = direct
-			return audio
-		node = node.get_parent()
-	return null
-
-
-func _play_ui(cue: String) -> void:
-	last_audio_cue = cue
-	var target = _resolve_audio()
-	if target == null:
-		return
-	var pitch := _menu_sounds.tactile_pitch(cue)
-	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 static func reading(profile, playing := "", detent := 2, sitting := false) -> Dictionary:

@@ -1,13 +1,11 @@
-extends VBoxContainer
+extends "res://src/ui/menu_page.gd"
 
 const Palette := preload("res://src/core/palette.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
-const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
@@ -15,19 +13,15 @@ const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 
 const CRATE := Vector2(470.0, 304.0)
 const ROW := Vector2(440.0, 36.0)
-const OPEN_FADE := 0.12
 
 signal track_chosen(id: String, on_tape: bool)
 signal tape_chosen(index: int)
 
-var back: Button
 var tune_button: Button
 var shuffle_button: Button
 var new_button: Button
 var on_air: OnAirMeter
 var credit_line: MusicCreditLine
-var audio = null
-var last_audio_cue := ""
 
 var _count: Label
 var _note: Label
@@ -40,9 +34,6 @@ var _tape_rows := {}
 var _tape_buttons: Array[Button] = []
 var _on_air := ""
 var _station: Label
-var _menu_sounds := MenuSounds.new()
-var _open_tween: Tween
-var _suppress_focus_audio := false
 
 
 func _init() -> void:
@@ -107,52 +98,6 @@ func _init() -> void:
 	for b in [new_button, shuffle_button, tune_button, back]:
 		b.focus_mode = Control.FOCUS_NONE if b != back else Control.FOCUS_ALL
 		buttons.add_child(b)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
-		_play_open_transition()
-
-
-func _play_open_transition() -> void:
-	if _open_tween != null:
-		_open_tween.kill()
-		_open_tween = null
-	if UiTokens.reduced_motion:
-		modulate.a = 1.0
-		return
-	modulate.a = 0.78
-	_open_tween = create_tween()
-	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
-
-
-func _resolve_audio() -> Variant:
-	if audio != null and audio.has_method("play"):
-		return audio
-	var node := get_parent()
-	while node != null:
-		var g = node.get("game")
-		if g != null and g.has_method("audio"):
-			var a = g.audio()
-			if a != null and a.has_method("play"):
-				audio = a
-				return audio
-		var direct = node.get("audio")
-		if direct != null and direct.has_method("play"):
-			audio = direct
-			return audio
-		node = node.get_parent()
-	return null
-
-
-func _play_ui(cue: String) -> void:
-	last_audio_cue = cue
-	var target = _resolve_audio()
-	if target == null:
-		return
-	var pitch := _menu_sounds.tactile_pitch(cue)
-	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 func _column(parent: Control) -> Dictionary:
