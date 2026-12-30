@@ -29,6 +29,14 @@ test("code needs a check of its own, a named one or a reason", () => {
   assert.equal(plan([change("scripts/a.mjs", "a", "b")]).state, "missing");
 });
 
+test("the game is proven by a test of the game, the tools by a test of the tools", () => {
+  const node = "scripts/a.test.mjs";
+  const both = [change(own, "", ""), change(node, "", "")];
+  assert.deepEqual(plan([wheel, ...both]).tries, [own]);
+  assert.deepEqual(plan([change("scripts/a.mjs", "a", "b"), ...both]).tries, [node]);
+  assert.deepEqual(plan([wheel, change(node, "", "")]).tries, [node]);
+});
+
 test("new tests are tried first, then the quick ones; a deleted one is none", () => {
   const files = ["slow", "quick", "new", "gone"].map((name) =>
     change(
@@ -60,7 +68,7 @@ test("the lines are read from any message", () => {
 
 test("a run without the change is judged by what stopped it", () => {
   assert.equal(judgeRun({ ok: true }), "green");
-  assert.equal(judgeRun({ ok: false, timedOut: true }), "green");
+  assert.equal(judgeRun({ ok: false, timedOut: true }), "slow");
   assert.equal(judgeRun({ ok: false, scriptErrors: 2 }), "name");
   assert.equal(judgeRun({ ok: false }), "red");
 });

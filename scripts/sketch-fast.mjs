@@ -106,6 +106,7 @@ export const FIT_UNTIMED_MS = 20_000;
 export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
+export const NEW_TEST_MAX_MS = 60_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -127,7 +128,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
 
 The tests that share the most rare words with the changed functions run first. A test they would not lead to names
 what it guards near its top:  # guards: src/combat/warden.gd on_struck
-A pull request that repairs the game brings a test or a rule, or a commit line that says why not:  No-check: <why>`;
+A new test has ${NEW_TEST_MAX_MS / 1000} s; a slower one says why near its top:  # slow: <why>`;
 
 export const ALWAYS = [
   "tests/save_fuzz_test.gd",
@@ -1228,15 +1229,11 @@ export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
   }));
 }
 
-const REPAIR_RE = /^(?:fix|hotfix|repair)\b/i;
-
-export function uncheckedRepairs(messages, paths) {
-  const isGame = paths.some((file) => file.startsWith(`${SKETCH}/src/`) && file.endsWith(".gd"));
-  const hasCheck = paths.some(
-    (file) => file.startsWith(`${SKETCH}/tests/`) || file.startsWith("scripts/"),
-  );
-  if (!isGame || hasCheck || messages.some((text) => /^No-check: \S+ \S+/m.test(text))) return [];
-  return messages.map((text) => text.split("\n")[0]).filter((subject) => REPAIR_RE.test(subject));
+export function slowNewTests(results, isNew, sourceOfTest) {
+  return results
+    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > NEW_TEST_MAX_MS)
+    .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
+    .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
 }
 
 export function guardFindings(index, known, changes, { touched, isNew }) {
@@ -2323,6 +2320,13 @@ async function runMain(registerCleanup) {
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
   const touchedTests = changed.godot.filter(isTopLevelTest);
+  const newTests = new Set(
+    touchedTests.length > 0
+      ? git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
+          .split("\n")
+          .map((file) => file.slice(SKETCH.length + 1))
+      : [],
+  );
   const reworded = guardsOnly(
     touchedTests.length > 0
       ? git(["diff", "-U0", "--no-ext-diff", diffBase, "HEAD", "--", `${SKETCH}/tests/*.gd`])
@@ -2587,14 +2591,9 @@ async function runMain(registerCleanup) {
     const known = readTests(index.tests.map((test) => [test, index.files.get(test)]));
     const changes = readChanges(diffBase, changed.godot);
     if (!options.shard || options.shard.index === 1) {
-      const isNew = new Set(
-        git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
-          .split("\n")
-          .map((file) => file.slice(SKETCH.length + 1)),
-      );
       const lost = guardFindings(index, known, changes, {
         touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
-        isNew,
+        isNew: newTests,
       });
       for (const test of touchedTests)
         for (const flag of undeclaredPlants(
@@ -2608,18 +2607,6 @@ async function runMain(registerCleanup) {
       stage("tests say what they guard and what turns them red", lost.length === 0, {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
-      });
-      const bare = uncheckedRepairs(
-        git(["log", "--no-merges", "--format=%B%x00", `${diffBase}..HEAD`])
-          .split("\0")
-          .map((text) => text.trim()),
-        changedPaths,
-      );
-      stage("repairs bring a check", bare.length === 0, {
-        note: bare.length
-          ? `add a test or a rule that fails without "${bare[0]}", or the line "No-check: <why>" in a commit message`
-          : undefined,
-        findings: bare,
       });
     }
     addFitting(selection.picked, rankTests(known, changedParts(changes)), {
@@ -3207,6 +3194,14 @@ async function runMain(registerCleanup) {
     stage("known-failing xpass", false, {
       note: `${ledgerXpasses.length} red ledger row(s) passed unexpectedly: ${ledgerXpasses.map((row) => row.test).join(", ")}`,
       xpasses: receipt.ledger_xpasses,
+    });
+  }
+  if (!namedMode && results.some(({ test }) => newTests.has(test))) {
+    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test));
+    stage("new tests are quick", slow.length === 0, {
+      note: slow.length
+        ? `${slow.join(", ")}; ${NEW_TEST_MAX_MS / 1000} s is the limit, or say why near its top: # slow: <why>`
+        : undefined,
     });
   }
   if (prRed) {

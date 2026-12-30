@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
-import { gitExec, gitOptional } from "./lib/git.mjs";
+import { gitExec } from "./lib/git.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
 const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
@@ -105,14 +105,17 @@ export function planProof(
       say: `${code[0].file} changes and no check comes with it; add a test, or write "Check: <the test that covers it>" or "No-check: <why>" in a commit message`,
     };
   const order = { A: 0 };
-  const tries = tests
+  const isWanted = code.some(({ file }) => isGameCode(file)) ? isGameTest : isNodeTest;
+  const fitting = tests.filter(({ file }) => isWanted(file));
+  const tries = (fitting.length > 0 ? fitting : tests)
     .toSorted((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || ms(a.file) - ms(b.file))
     .map(({ file }) => file);
   return { state: "own", code, tries };
 }
 
 export function judgeRun(run) {
-  if (run.timedOut || run.ok) return "green";
+  if (run.timedOut) return "slow";
+  if (run.ok) return "green";
   if (run.scriptErrors) return "name";
   return "red";
 }
@@ -159,8 +162,7 @@ function changedFiles(root, base) {
     .split("\n")
     .filter(Boolean)
     .map((line) => line.split("\t"));
-  const read = (ref, file) =>
-    gitOptional(["show", `${ref}:${file}`], { cwd: root, trim: false }) ?? "";
+  const read = (ref, file) => gitExec(["show", `${ref}:${file}`], { cwd: root, trim: false });
   return rows.map(([status, file]) => ({
     status,
     file,
@@ -184,10 +186,10 @@ export async function prove(tries, { need, runOne, takeOutChange, log, limitMs =
     spent += without.ms;
     const verdict = judgeRun(without);
     const red = without.checks?.length ? `: ${without.checks.slice(0, 2).join("; ")}` : "";
-    if (verdict === "green") {
-      log(
-        `  ${name} does not notice when the change is taken out (${Math.round(without.ms / 1000)} s)`,
-      );
+    if (verdict === "green" || verdict === "slow") {
+      const what =
+        verdict === "slow" ? "ran out of time" : "does not notice when the change is taken out";
+      log(`  ${name} ${what} (${Math.round(without.ms / 1000)} s)`);
       seen.push({ name, proven: false });
       continue;
     }
@@ -242,8 +244,11 @@ async function main(argv) {
     return 0;
   }
   const isGame = (name) => isGameTest(name);
-  const hasGameTest = plan.tries.some(isGame);
-  const hasNodeTest = plan.tries.some((name) => !isGame(name));
+  const isGameTouched = files.some(({ file }) => file.startsWith(`${SKETCH}/`));
+  if (values.node && plan.tries.some(isGame) && !isGameTouched) {
+    console.log("prove-check fail: a change to the tools needs a check that runs without the game");
+    return 1;
+  }
   const tries = plan.tries.filter((name) =>
     values.node ? !isGame(name) : values.godot ? isGame(name) : true,
   );
@@ -299,12 +304,6 @@ async function main(argv) {
   if (isProven) {
     console.log(`prove-check pass in ${seconds} s`);
     return 0;
-  }
-  if (plan.state === "own" && hasGameTest && hasNodeTest && (values.node || values.godot)) {
-    console.log(
-      "prove-check: nothing proven here, and the other half has checks of its own; it decides",
-    );
-    return values.godot ? 1 : 0;
   }
   console.log(
     `prove-check fail in ${seconds} s: with the change taken out, nothing turns red. Make the test notice it, or write "No-check: <why>" in a commit message`,

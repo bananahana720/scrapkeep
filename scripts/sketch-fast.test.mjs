@@ -42,7 +42,7 @@ import {
   undeclaredPlants,
   outlastsPull,
   guardsOnly,
-  uncheckedRepairs,
+  slowNewTests,
   bridgeFindings,
   canaries,
   classify,
@@ -3425,20 +3425,6 @@ test("a change to the game is read on both sides; a change to a test is not one"
   assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
 });
 
-test("a repair of the game brings a check or says why not", () => {
-  const src = "sketches/core-loop/src/rig.gd";
-  const ask = (messages, paths = [src]) => uncheckedRepairs(messages, paths);
-  assert.deepEqual(ask(["fix(rig): the wheel turns\n\nbody", "docs: words"]), [
-    "fix(rig): the wheel turns",
-  ]);
-  assert.deepEqual(ask(["feat(rig): a new wheel", "Fixture for the wheel"]), []);
-  assert.deepEqual(ask(["fix: a"], [src, "sketches/core-loop/tests/rig_test.gd"]), []);
-  assert.deepEqual(ask(["fix: a"], [src, "scripts/sketch-lint.mjs"]), []);
-  assert.deepEqual(ask(["fix: a"], ["README.md"]), []);
-  assert.deepEqual(ask(["fix: a\n\nNo-check: only the look changed"]), []);
-  assert.equal(ask(["fix: a\n\nNo-check: "]).length, 1);
-});
-
 test("a test that only gained a guards line is not a changed test", () => {
   const part = (name, lines) =>
     `diff --git a/sketches/core-loop/tests/${name} b/sketches/core-loop/tests/${name}\n--- a/x\n+++ b/x\n${lines}\n`;
@@ -3498,4 +3484,18 @@ test("a test no pull request has time for goes to the full run, unless it is the
     out.deferred.map((row) => row.test),
     ["tests/fits_test.gd"],
   );
+});
+
+test("a new test has a minute, a slower one says why, an old one is left alone", () => {
+  const rows = [
+    { test: "new", ok: true, ms: 70_000 },
+    { test: "said", ok: true, ms: 70_000 },
+    { test: "quick", ok: true, ms: 5_000 },
+    { test: "old", ok: true, ms: 70_000 },
+  ];
+  const source = (name) =>
+    name === "said" ? "# slow: rides a whole park\n" : "extends SceneTree\n";
+  assert.deepEqual(slowNewTests(rows, new Set(["new", "said", "quick"]), source), [
+    "new took 70 s",
+  ]);
 });

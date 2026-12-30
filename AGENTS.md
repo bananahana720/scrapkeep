@@ -11,6 +11,10 @@ Every model call re-reads the whole conversation: put independent reads, searche
 - **Deep modules & data-driven scope:** Put new state and behaviour behind narrow public methods on the owning module (zero cross-module `_` reach-ins or upward layer imports). Encode stage, world, and pilot rules as data-row fields (`park_defs.gd`, `alpha_defs.gd`, `shift_board.gd`), never `if map_id ==` switches in shared systems.
 - **Determinism & verification:** Read ball position via `PlayerBall.shown_position()` (place via `reset_to()`); keep save schemas backwards-compatible with legacy JSON; reset static/global state in `_reset()` for `--shuffle` runs; test clocks at `60 / 90 / 120 Hz`; sort same-tick Jolt contacts deterministically; prove new guards with planted faults.
 
+## Every change proves its check
+
+Mistakes are prevented by the process, not by memory. Give each change a second small agent that writes the quickest check that would have caught the mistake, and shows that it fails without the change. A type or a lint rule beats a test. Is it covered already, add none: write `Check: <that test>` in a commit message. Can nothing turn red, write `No-check: <why>`. A new test has 60 s. `npm run prove:check` takes the change out, runs the check and puts the change back; the pull request does the same.
+
 ## Verification map
 
 - `npm run preflight` (10 s) — run first: branch base, imports, memory, queues, saves, baked maps, private words.
@@ -20,7 +24,7 @@ Every model call re-reads the whole conversation: put independent reads, searche
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A repair brings a check that fails without it (or a commit line `No-check: <why>`); a test the changed code does not lead to says what it guards: `# guards: src/a.gd func_name`.
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test the changed code does not lead to says what it guards: `# guards: src/a.gd func_name`.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
 - `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
 - `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
