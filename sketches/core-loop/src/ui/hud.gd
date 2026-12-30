@@ -1967,13 +1967,12 @@ func layout(size: Vector2) -> void:
 	var bottom := ScreenRegions.rect("bottom", size)
 
 	if _heading != null:
-		_heading.reset_size()
-		_heading.position = Vector2((size.x - _heading.size.x) * 0.5, top.position.y + 12.0)
+		_seat_heading(size)
 	if _plate != null:
 		var plate_size := _plate_size()
 		_plate.size = plate_size
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
-		if _heading != null:
+		if _heading != null and _plate.visible:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
 			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
@@ -2025,6 +2024,12 @@ func layout(size: Vector2) -> void:
 			carried_note.place(cons_right - ConsumableSlot.SLOT_SIZE.x - float(UiTokens.GAP_S),
 				bottom.end.y - NixieRail.FLOOR - ConsumableSlot.SLOT_SIZE.y + ConsumableSlot.BOX_H * 0.5)
 	_laid_pieces = _piece_sizes()
+
+
+# In the middle of the top.
+func _seat_heading(size: Vector2) -> void:
+	_heading.reset_size()
+	_heading.position = Vector2((size.x - _heading.size.x) * 0.5, ScreenRegions.rect("top", size).position.y + 12.0)
 
 
 func _piece_sizes_match() -> bool:
@@ -2389,6 +2394,8 @@ func _say_choice() -> void:
 	_objective.set_objective(goal["icon"], goal["words"], goal["color"], goal["progress"], goal["distance"], "", goal["step"])
 	@warning_ignore("unsafe_method_access", "unsafe_property_access")
 	_objective.stays = edge_markers.arch_unseen()
+	# The boss's plate is down, so its place beside the plate is not the line's any more.
+	_seat_heading(_screen_size())
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -2649,6 +2656,7 @@ func _process(delta: float) -> void:
 				piece.visible = shown
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
+			layout(size)
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis

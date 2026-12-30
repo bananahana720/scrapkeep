@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 timeout=300s
 # PLANT --plant-no-line -> [hall 1: the goal line asks for one of the arches]
 # PLANT --plant-no-lamp -> [hall 1: a lamp points to the place to go, hall 2: a lamp points to the place to go]
+# PLANT --plant-aside -> [hall 1: the goal line stands in the middle, after a second win too]
 # PLANT --plant-early -> [hall 2: the first moments after the win stay quiet]
 # PLANT --plant-sent-back -> [hall 2: a ball that has left is not sent back]
 extends SceneTree
@@ -23,11 +24,16 @@ const QUIET_S := 1.5
 const GUIDED_S := 3.5
 const WATCH_S := 5.0
 const LEFT_S := 1.0
+# After a second win a card takes the line's place for a while. The watch ends after the line is back.
+const AGAIN_S := 5.5
+const MIDDLE_PX := 2.0
 
 var _t := T.new("won_hall_goal_test")
 var _game
 var _boss
 var _goal_line
+# How far the goal line stood from the middle at most, in pixels.
+var _aside := 0.0
 
 
 func _initialize() -> void:
@@ -47,8 +53,9 @@ func _run() -> void:
 	BossHarness.start_run(_game)
 	await physics_frame
 	_goal_line = _game.hud.find_children("*", "Control", true, false).filter(func(node: Node) -> bool: return node.has_method("saying") and node.has_method("drawn_words"))[0]
-	for world: int in [1, 2]:
-		await _hall(world)
+	await _hall(1)
+	await _middle_again()
+	await _hall(2)
 	await _leave()
 	quit(_t.verdict())
 
@@ -85,9 +92,7 @@ func _hall(world: int) -> void:
 	var unsaid := 0
 	for i in int(WATCH_S * HZ):
 		var goals := _goals()
-		if not goals.is_empty():
-			_game.player.reset_to(middle, Vector3.ZERO)
-			_game.camera.snap(((middle - goals[0]) * Vector3(1.0, 0.0, 1.0)).normalized())
+		_look_away(middle, goals)
 		await physics_frame
 		if T.plant_active("--plant-no-line"):
 			_goal_line.hide()
@@ -100,11 +105,45 @@ func _hall(world: int) -> void:
 			watched += 1
 			unlit += int(not _lamp())
 			unsaid += int(_line() != Objectives.words("roll_gate"))
+			if world == 1:
+				_look_aside()
 	_t.check(tag + "the first moments after the win stay quiet", early == 0, "%.1f s with a sign" % (float(early) / HZ))
 	_t.check(tag + "there is a place to go to", watched >= HZ, "%.1f s" % (float(watched) / HZ))
 	_t.check(tag + "a lamp points to the place to go", unlit == 0, "%.1f s without" % (float(unlit) / HZ))
 	if world == 1:
 		_t.check(tag + "the goal line asks for one of the arches", unsaid == 0, "%.1f s without" % (float(unsaid) / HZ))
+
+
+func _look_away(middle: Vector3, goals: Array) -> void:
+	if not goals.is_empty():
+		_game.player.reset_to(middle, Vector3.ZERO)
+		_game.camera.snap(((middle - goals[0]) * Vector3(1.0, 0.0, 1.0)).normalized())
+
+
+# The second win in one game finds the line where the second fight had put it.
+func _middle_again() -> void:
+	var first := _aside
+	_aside = 0.0
+	var up := 0
+	if await _win(1):
+		var middle: Vector3 = _game.player.shown_position()
+		for i in int(AGAIN_S * HZ):
+			_look_away(middle, _goals())
+			await physics_frame
+			up += int(_look_aside())
+	_t.check("hall 1: the goal line stands in the middle, after a second win too", up > 0 and maxf(first, _aside) <= MIDDLE_PX,
+		"%.1f px aside, then %.1f px, up for %.1f s" % [first, _aside, float(up) / HZ])
+
+
+# Whether the line is up. If it is, its plate as drawn is measured against the width the HUD is laid out in.
+func _look_aside() -> bool:
+	if _line() == "":
+		return false
+	if T.plant_active("--plant-aside"):
+		_goal_line.get_parent().position.x -= MIDDLE_PX + 1.0
+	var drawn: Rect2 = _goal_line.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _goal_line.extent())
+	_aside = maxf(_aside, absf(drawn.get_center().x - _goal_line.get_viewport_rect().size.x * 0.5))
+	return true
 
 
 # Something may still be asked of a player who has rolled out, and the hall stands that long.
