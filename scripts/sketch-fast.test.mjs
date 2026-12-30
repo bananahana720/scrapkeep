@@ -39,6 +39,7 @@ import {
   guardFindings,
   readChanges,
   coveringPlants,
+  plantNote,
   undeclaredPlants,
   outlastsPull,
   guardsOnly,
@@ -3497,5 +3498,13 @@ test("a test no pull request has time for goes to the full run, unless it is the
   assert.deepEqual(
     out.deferred.map((row) => row.test),
     ["tests/fits_test.gd"],
+  );
+});
+
+test("the plant line tells the dead ones of the trunk from the caught ones", () => {
+  assert.equal(plantNote([{ caught: true }]), "1 plant caught");
+  assert.equal(
+    plantNote([{ caught: true }, { was_dead: true }]),
+    "1 plant caught, 1 dead before this change",
   );
 });

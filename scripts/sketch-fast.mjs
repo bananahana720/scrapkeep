@@ -805,6 +805,11 @@ export function shardPlantJobs(jobs, shard = null, timings = {}) {
   return packed[index - 1].tests.map((key) => byKey.get(key));
 }
 
+export function plantNote(rows) {
+  const dead = rows.filter((row) => row.was_dead).length;
+  return `${rows.length - dead} plant${rows.length - dead === 1 ? "" : "s"} caught${dead ? `, ${dead} dead before this change` : ""}`;
+}
+
 export function coveringPlants(picked, plantsOf, timings) {
   let left = COVER_PLANT_MS;
   const first = [...picked]
@@ -3258,11 +3263,29 @@ async function runMain(registerCleanup) {
         ),
       );
       receipt.plants = plantResults;
-      const uncaught = plantResults.filter((row) => !row.caught);
+      // quirk: the plants of a test this change did not touch may have died before; only a plant that dies here is red.
+      for (const row of plantResults.filter((one) => !one.caught && !changedTests.has(one.test))) {
+        const baseSketch = await ensureBaseReady();
+        if (!baseSketch) break;
+        const job = plantWork.jobs.find((one) => one.test === row.test && one.flag === row.flag);
+        const run = await runGodot(
+          baseSketch,
+          job.test,
+          limitFor(job.test),
+          undefined,
+          null,
+          job.args,
+        );
+        row.was_dead = !judgePlantRun(run, job.checks).caught;
+        log(
+          `  plant ${row.test} ${row.flag} on the merge base: ${row.was_dead ? "not caught there either, so not this change" : "caught"}`,
+        );
+      }
+      const uncaught = plantResults.filter((row) => !row.caught && !row.was_dead);
       stage("plants caught", uncaught.length === 0, {
         note: uncaught.length
           ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
-          : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
+          : plantNote(plantResults),
         plants: plantResults,
         ...(uncaught.length && uncaught.every((row) => row.stopped) ? { no_verdict: true } : {}),
       });
