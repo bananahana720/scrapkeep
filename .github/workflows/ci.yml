@@ -18,8 +18,10 @@ on:
         default: true
         type: boolean
 
+# One full run at a time on 12 of the 20 machines, so pull requests find a free one. A second full run waits; a third
+# takes the place of the one that waits.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'workflow_dispatch' && inputs.full_suite && 'full-suite' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -619,15 +621,15 @@ jobs:
           fi
 
   godot-full:
-    name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)
+    name: Godot full suite (${{ matrix.shard }}/12, duration-balanced)
     needs: changes
     if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full_suite == true)
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
@@ -694,13 +696,13 @@ jobs:
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
 
-      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/16
+      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/12
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: |
           set -euo pipefail
-          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/12")"
           engine=0
           if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
