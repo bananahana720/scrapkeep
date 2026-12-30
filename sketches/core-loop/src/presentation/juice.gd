@@ -976,6 +976,7 @@ func _on_killed(kind: String, at: Vector3, _value: int) -> void:
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)
+	@warning_ignore("unsafe_method_access")
 	if tags is Dictionary and _by_ball(int(tags.get("id", 0))):
 		_ball_wrecks += 1
 	_queue_flush()
@@ -984,6 +985,7 @@ func _on_killed(kind: String, at: Vector3, _value: int) -> void:
 # A machine the ball knocks off a ledge dies later and is still the ball's. One a gun hit since is not.
 func _by_ball(id: int) -> bool:
 	var last: Array = _strikers.get(id, [false, 0])
+	@warning_ignore("return_value_discarded")
 	_strikers.erase(id)
 	return last[0] and SimClock.msec() - int(last[1]) <= Thunder.FALL_MS
 

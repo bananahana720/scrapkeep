@@ -6911,6 +6911,7 @@ func _hush_answer() -> void:
 
 # When a long chain is over, the band plays what is left of the tune, on the beat. A warning just before leaves it out.
 func tend_ball_chain() -> void:
+	@warning_ignore("unsafe_method_access")
 	if answer_due() > 0 and not (Thunder.on and engine.mode == MusicEngine.PLAY and ctx.flow != null and ctx.flow.in_play()):
 		_hush_answer()
 	if ball_chain == 0 or clock - _ball_chain_at <= Thunder.CHAIN_S:
