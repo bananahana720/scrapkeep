@@ -56,6 +56,8 @@ export function describeWrite({ cmdName, args }, git) {
     const drops =
       !GIT_KEEPS_WORK.has(git.subcommand) ||
       longFlag(git.args, GIT_DROPS_WORK) ||
+      (git.subcommand === "apply" &&
+        (longFlag(git.args, ["--reverse"]) || shortFlag(git.args, "R"))) ||
       shortFlag(git.args, git.subcommand === "pull" ? "fr" : "f");
     return { drops };
   }
@@ -71,6 +73,9 @@ export function describeWrite({ cmdName, args }, git) {
   };
 }
 
+// The folders that hold the safety checks of a checkout.
+const GUARDS = new Set([".agents", ".claude"]);
+
 const isFolder = (target) => existsSync(target) && statSync(target).isDirectory();
 
 // quirk: true only inside a linked worktree of the same repository; the main folder, .git, links leading out and writes that can drop unsaved work stay false.
@@ -82,7 +87,10 @@ export function isSiblingCheckout(target, targetRoot, ownRoot, how = {}) {
     const ownGit = path.join(ownRoot, ".git");
     const ownStore = statSync(ownGit).isDirectory() ? realpathSync(ownGit) : linkedStore(ownRoot);
     if (store !== ownStore) return false;
-    if (path.relative(targetRoot, target).split("/").includes(".git")) return false;
+    const inside = path.relative(targetRoot, target).split("/");
+    if (inside.includes(".git") || GUARDS.has(inside[0])) return false;
+    // A link before ".." leads somewhere else than the shortened path says.
+    if (/[^./][^/]*\/+\.\.(?:\/|$)/.test(how.written ?? "")) return false;
     if (how.removes && (/[*?[{$]/.test(target) || isFolder(target))) return false;
     if (how.copies && path.relative(targetRoot, target) === "") return false;
     if (how.spreads && isFolder(target)) return false;
