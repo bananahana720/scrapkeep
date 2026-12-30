@@ -2307,6 +2307,8 @@ func objective_reading() -> Dictionary:
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
 	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
 	var fighting: bool = _engaged and not flow.woke_early()
+	@warning_ignore("unsafe_method_access")
+	var arches: bool = flow.has_method("choice_points") and not flow.choice_points().is_empty()
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
@@ -2318,7 +2320,7 @@ func objective_reading() -> Dictionary:
 		"struggling": _struggle.struggling and not (warden != null and warden.get("guard_words")),
 		"distance": distance,
 		"card": launch_card.showing(),
-		"choice": flow.has_method("choice_points") and not flow.choice_points().is_empty(),
+		"choice": arches,
 		"site_at_hand": site != null,
 		"lead": not lead.is_empty(),
 		"yard_locked": gate != null and gate.lock_active(),
@@ -2383,7 +2385,9 @@ func objective_reading() -> Dictionary:
 # The line for the arches a won fight offers, as after a Warden. It is empty until they stand.
 func _say_choice() -> void:
 	var goal := objective_reading()
+	@warning_ignore("unsafe_method_access")
 	_objective.set_objective(goal["icon"], goal["words"], goal["color"], goal["progress"], goal["distance"], "", goal["step"])
+	@warning_ignore("unsafe_method_access", "unsafe_property_access")
 	_objective.stays = edge_markers.arch_unseen()
 
 
@@ -2623,6 +2627,7 @@ func _process(delta: float) -> void:
 		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
 	# The gates a won fight offers still wait: the marks that find them stand, the rest of play stays down.
 	var choosing: bool = not playing and flow != null and flow.has_method("choice_open") and flow.choice_open()
+	@warning_ignore("unsafe_method_access")
 	var way_on: bool = not playing and flow != null and edge_markers.won_goal()
 	var playing_int := (1 if playing else 0) + (2 if choosing else 0) + (4 if way_on else 0)
 	var confirming := kit_confirming()

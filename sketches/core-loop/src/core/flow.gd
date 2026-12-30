@@ -296,6 +296,7 @@ func won_way_out() -> Vector3:
 	if not roams():
 		return Vector3.INF
 	var boss := _boss_module()
+	@warning_ignore("unsafe_method_access")
 	return boss.way_on() if boss != null and boss.has_method("way_on") else Vector3.INF
 
 

@@ -367,6 +367,7 @@ func targets() -> Array[Dictionary]:
 			if flow.has_method("choice_points"):
 				for at in flow.choice_points():
 					out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+				@warning_ignore("unsafe_method_access")
 				var way_on: Vector3 = flow.won_way_out()
 				if way_on.is_finite():
 					out.append({"at": way_on, "kind": "reward_offered", "icon": _glyph("obj_gate")})
@@ -1101,11 +1102,13 @@ func arch_unseen() -> bool:
 # The arches that a boss's fall opens in its own hall.
 func _arches_after_boss() -> Array[Vector3]:
 	var none: Array[Vector3] = []
+	@warning_ignore("unsafe_method_access")
 	return game.flow.choice_points() if game.flow.has_method("choice_points") else none
 
 
 # A won fight that still has somewhere to go: arches to choose from, or a way out.
 func won_goal() -> bool:
+	@warning_ignore("unsafe_method_access")
 	return game.flow.has_method("choice_open") and (game.flow.choice_open() or game.flow.won_way_out().is_finite())
 
 

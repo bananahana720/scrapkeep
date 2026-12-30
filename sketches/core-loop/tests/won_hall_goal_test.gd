@@ -4,6 +4,7 @@
 # PLANT --plant-early -> [hall 2: the first moments after the win stay quiet]
 # PLANT --plant-sent-back -> [hall 2: a ball that has left is not sent back]
 extends SceneTree
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 
 # A won boss hall never leaves the player without a goal: while the place to go to is out of the picture a lamp points
 # there, and where it is a choice of arches the goal line asks for one. The first moments after the win stay quiet.
