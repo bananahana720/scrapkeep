@@ -2603,6 +2603,11 @@ func cross_under_spray(enter: Callable) -> bool:
 	return true
 
 
+# A park is being entered or drawn for the first time behind the cover of a Continue or the spray of a crest.
+func enters_covered() -> bool:
+	return _going_on
+
+
 func _step_crossing() -> void:
 	const FRAME_USEC := 12000
 	const QUICK_MS := 400

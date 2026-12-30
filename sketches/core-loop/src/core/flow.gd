@@ -165,6 +165,8 @@ var _keep_wait := KEEP_EVERY_S
 # A Continue is on its way and the run does not have everything back yet. What it would write now is less than what the
 # disk holds, so nothing of it is written until `_come_back`: a game that ends in between has lost nothing.
 var _coming_back := false
+# The run has left a park, and the entrance of the next is not on the disk yet. Until it is, the disk keeps the park it left.
+var _entering := false
 var _entrance_due := false
 var _park_due := false
 var last_keep_usec := 0
@@ -995,7 +997,7 @@ func _read_progress() -> Dictionary:
 
 # Between an entrance and the way out, while the run is alive and whole.
 func _park_open() -> bool:
-	return _progress != null and not _coming_back and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
+	return _progress != null and not _coming_back and not _entering and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
 
 
 func _progress_doc() -> Dictionary:
@@ -1419,6 +1421,7 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var over_crest := riding_exit() and state == LAUNCH
 	var height := entry_lift(index)
+	_entering = true
 	ctx.run.enter_stage(index)
 	var world: int = ctx.stages.world_of(index)
 	ctx.run.world = world
@@ -1460,6 +1463,7 @@ func _stand_in_stage(index: int, velocity: Vector3, heading: Vector3, height: fl
 
 
 func _keep_entrance(at: Vector3, velocity: Vector3, doc: Dictionary) -> void:
+	_entering = false
 	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
 	if store == null:
 		return
