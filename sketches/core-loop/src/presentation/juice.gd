@@ -166,8 +166,10 @@ var _heft_class := 1
 var _stops: Array = []
 var _hits: Array = []
 var _kills: Array = []
-# Whether the ball itself struck last. A kill comes right after the strike that made it.
-var _ball_struck := true
+# Whether the ball itself struck last.
+var _ball_struck := false
+# By machine: [whether its last strike was the ball's, when].
+var _strikers := {}
 var _ball_wrecks := 0
 var _crowd := 0
 var _crowd_since := -100000
@@ -309,14 +311,15 @@ func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:
 	rumble("bumped", maxf(share, 0.40))
 
 
-func _on_walled(_enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> void:
+func _on_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> void:
 	var row := EventKinds.juice("enemy_walled")
 	var share := collision_share(row, speed)
 	if audio != null:
 		audio.play("enemy_walled", _span(row["db"], share), _span(row["pitch"], share))
 	if vfx != null:
 		vfx.play_fx("enemy_walled", at, Color.TRANSPARENT, "", normal)
-	if player != null and at.distance_to(player.shown_position()) <= float(row["near_m"]):
+	var by_gun: bool = Thunder.on and enemy != null and _strikers.has(enemy.get_instance_id()) and not _strikers[enemy.get_instance_id()][0]
+	if not by_gun and player != null and at.distance_to(player.shown_position()) <= float(row["near_m"]):
 		request_shake(float(row["shake"]) * share, 0.15, "enemy_walled")
 
 
@@ -369,6 +372,10 @@ func _reset() -> void:
 	_last_coil_ms = -10000
 	_hits.clear()
 	_kills.clear()
+	_strikers.clear()
+	_ball_struck = false
+	_ball_wrecks = 0
+	_crowd = 0
 	_blasts.clear()
 	_weighed.clear()
 	_posture_seen.clear()
@@ -581,6 +588,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_ball_struck = Thunder.is_ball(kind)
+	if Thunder.on:
+		_strikers[enemy.get_instance_id()] = [_ball_struck, SimClock.msec()]
 	if not is_instance_valid(_spawner_cached):
 		var sp = ctx.get("spawner") if ctx != null else null
 		if sp is Node and sp.has_method("pending_strike_result"):
@@ -705,6 +714,9 @@ func flush() -> void:
 	for h in _hits:
 		if h["kind"] == "sticky":
 			caught += 1
+	# What a charge breaks is the charge's work and not the ball's.
+	if Thunder.on and not _blasts.is_empty():
+		_weighed = _weighed.filter(func(record: Dictionary) -> bool: return record["fact"] != "piece_shattered")
 	var b_row := EventKinds.juice("sticky_detonated")
 	if not _blasts.is_empty():
 		var any_crit := false
@@ -964,9 +976,16 @@ func _on_killed(kind: String, at: Vector3, _value: int) -> void:
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)
-	if _ball_struck:
+	if tags is Dictionary and _by_ball(int(tags.get("id", 0))):
 		_ball_wrecks += 1
 	_queue_flush()
+
+
+# A machine the ball knocks off a ledge dies later and is still the ball's. One a gun hit since is not.
+func _by_ball(id: int) -> bool:
+	var last: Array = _strikers.get(id, [false, 0])
+	_strikers.erase(id)
+	return last[0] and SimClock.msec() - int(last[1]) <= Thunder.FALL_MS
 
 
 func _flush_kills() -> void:
@@ -1166,7 +1185,8 @@ func _on_detonated(at: Vector3, crit: bool) -> void:
 	var away: Vector3 = player.shown_position() - at
 	if away.length() < float(row["near_m"]):
 		var dir := away.normalized() if away.length() > 0.1 else Vector3.UP
-		_camera("kick", "sticky_detonated", dir, float(row["near_kick"]))
+		if not Thunder.on:
+			_camera("kick", "sticky_detonated", dir, float(row["near_kick"]))
 		squash(0.3, dir)
 
 

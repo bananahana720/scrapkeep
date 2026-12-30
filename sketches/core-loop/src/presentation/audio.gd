@@ -1488,7 +1488,7 @@ func _process(delta: float) -> void:
 	_flush_flow()
 	if mid_poll:
 		_tend_kill_streak()
-		_tend_ball_chain()
+		tend_ball_chain()
 	if slow_poll:
 		_warm_grid_key()
 	if not _notes.is_empty():
@@ -3819,6 +3819,7 @@ func _admit(kind: String, sound: String, pitch: float, part := {}, shot := false
 	_last_start[sound] = roundi(clock * 1000.0)
 	if _is_telegraph(kind, sound):
 		_warned_at = clock
+		_hush_answer()
 	return true
 
 
@@ -5389,6 +5390,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	cog_streak.reset()
 	kill_streak.reset()
 	ball_chain = 0
+	_hush_answer()
 	reclaim_streak.reset()
 	_streak_landed_ms = kill_streak.last_ms
 	engine.set_fleet_ticks(0)
@@ -6888,13 +6890,29 @@ func _chain_ball_hit() -> void:
 	_ball_chain_at = clock
 	var midi := ChainTune.note(_pilot_tune(), ball_chain)
 	if midi >= 0:
-		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < MixRows.WARNING_FREE_S else 0.0
+		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < Thunder.ANSWER_CLEAR_S else 0.0
 		@warning_ignore("return_value_discarded")
 		play("enemy_struck", Thunder.TUNE_DB + under, Harmony.ratio(live_key()), "SFX", SfxBank.grid_note_id(ChainTune.SOLO, midi))
 
 
+# The notes of the band's answer that may still be due.
+var _answer_ids: Array[String] = []
+
+
+func answer_due() -> int:
+	return _answer_ids.size()
+
+
+func _hush_answer() -> void:
+	for id in _answer_ids:
+		engine.cancel_stinger(id)
+	_answer_ids.clear()
+
+
 # When a long chain is over, the band plays what is left of the tune, on the beat. A warning just before leaves it out.
-func _tend_ball_chain() -> void:
+func tend_ball_chain() -> void:
+	if answer_due() > 0 and not (Thunder.on and engine.mode == MusicEngine.PLAY and ctx.flow != null and ctx.flow.in_play()):
+		_hush_answer()
 	if ball_chain == 0 or clock - _ball_chain_at <= Thunder.CHAIN_S:
 		return
 	var links := ball_chain
@@ -6904,7 +6922,9 @@ func _tend_ball_chain() -> void:
 	if clock - _warned_at < Thunder.ANSWER_CLEAR_S:
 		return
 	var start := next_grid(2)
+	_answer_ids.clear()
 	for cell: Array in ChainTune.answer(_pilot_tune(), links):
+		_answer_ids.append(SfxBank.grid_note_id(ChainTune.SOLO, int(cell[1])))
 		_note_at("enemy_struck", ChainTune.SOLO, int(cell[1]), start + int(cell[0]) * grid_unit(4), Thunder.ANSWER_DB)
 
 

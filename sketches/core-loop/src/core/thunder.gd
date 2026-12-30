@@ -17,6 +17,8 @@ const STEPS := {
 const CROWD := {"kills": 4, "ms": 600, "zoom": -4.5, "zoom_s": 0.35, "bass": "chunk_low", "bass_db": 0.0}
 # After it the small sounds step back: the row of that name in mix_rows.gd.
 const HUSH := "crowd_broken"
+# A machine that dies this long after the ball struck it, by falling or against a wall, still counts as the ball's.
+const FALL_MS := 3000
 const GUN_DB := -6.0
 # A chain of ball hits lives this long after its last one. Machines hit within `gap_s` are one hit.
 const CHAIN_S := 2.5
@@ -26,7 +28,7 @@ const ANSWER_FROM := 4
 const TUNE_DB := 6.0
 const TUNE_WARNED_DB := -8.0
 const ANSWER_DB := 4.0
-# The answer is left out this long after a warning.
+# This long after a warning a note is softer and the answer is left out.
 const ANSWER_CLEAR_S := 1.5
 
 static var on := false

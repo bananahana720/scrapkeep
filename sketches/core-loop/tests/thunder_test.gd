@@ -6,6 +6,7 @@ const Thunder := preload("res://src/core/thunder.gd")
 const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
@@ -16,6 +17,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 #   d  four wrecks of the ball close together break a crowd, once; three do not, and four of a gun do not
 #   e  each hit of a chain plays the next note of the tune, a pack hit at once is one hit, and a pause starts it again
 #   f  a blow the player takes and a near miss feel the same either way
+#   h  a warning or the switch takes back the band's answer
 #   g  the quiet after a crowd never reaches a warning, and the crowd's hush ends
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
@@ -51,13 +53,17 @@ func _run() -> void:
 	_audio.sound_ready = true
 	# Every clock of the game counts ticks, also the one of the sounds' room.
 	SimClock.movie_input = true
+	# The ball stays where it is: it must hit nothing that this test did not ask for.
+	_game.player.process_mode = Node.PROCESS_MODE_DISABLED
 	_game.events.enemy_struck.connect(func(enemy, kind, _force): _struck.append([enemy.get("kind"), kind, enemy.global_position, _game.player.ball_position()]))
 	await _guns()
 	await _steps()
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		await _crowds(hz)
+		await _later(hz)
 		_chain(hz)
+		_answer(hz)
 	Engine.physics_ticks_per_second = 90
 	await _danger()
 	await _quiet()
@@ -141,6 +147,18 @@ func _guns() -> void:
 		t.eq("b nor do five kills of %s" % kind, await _felt(kind, 5, 1.0), [[], []])
 
 
+	await _quiet()
+	_game.ctx.events.sticky_detonated.emit(_game.player.shown_position() + Vector3.RIGHT * 3.0, false)
+	_juice.on_piece_shattered(5, _game.player.shown_position())
+	await process_frame
+	await process_frame
+	t.eq("b nor does a charge beside the ball, or what it breaks", _moved(), [[], []])
+	_juice.on_piece_shattered(5, _game.player.shown_position())
+	await process_frame
+	await process_frame
+	t.check("b what no charge broke still moves them", not _moved()[1].is_empty())
+
+
 func _steps() -> void:
 	for kind in Thunder.BALL:
 		Thunder.on = false
@@ -152,6 +170,45 @@ func _steps() -> void:
 		var hard := _strength(wreck, "ram")
 		t.check("c a %s knocks, then wrecks" % kind, soft > 0.05 and hard > soft * 1.3 and hard <= before * 1.05, "%.2f %.2f, off %.2f" % [soft, hard, before])
 		t.check("c a %s that only knocks still moves the camera" % kind, ["kick", "enemy_struck"] in knock[0], "%s" % [knock[0]])
+
+
+# Machines the ball struck and that die without another strike are the ball's. Others are not, whatever the ball did last.
+func _later(hz: int) -> void:
+	for ours in [true, false]:
+		await _quiet()
+		var pack := range(5).map(func(i): return _machine(900.0, i))
+		for enemy in pack.slice(0, 4 if ours else 1):
+			_game.ctx.spawner.strike(enemy, "ram", 1.0)
+		await _quiet(0.3)
+		if ours:
+			_game.ctx.spawner.strike(pack[4], "turret", 1.0)
+		for enemy in pack.slice(0, 4) if ours else pack.slice(1):
+			enemy.take_damage(99999.0)
+		await process_frame
+		await process_frame
+		t.eq("d %d: four that die later count %s" % [hz, "if the ball struck them" if ours else "not if it did not"], _times(_moved(), "crowd_broken"), 1 if ours else 0)
+		for enemy in pack:
+			if is_instance_valid(enemy):
+				enemy.queue_free()
+
+
+# The band's answer comes after a long chain, and a warning, the switch or a new try takes it back.
+func _answer(hz: int) -> void:
+	_audio.engine.mode = MusicEngine.PLAY
+	for how in ["nothing", "a warning", "the switch"]:
+		_audio.clock += 10.0
+		_links(hz, [0.0, 0.5, 0.5, 0.5])
+		_audio.clock += Thunder.CHAIN_S + 0.1
+		_audio.tend_ball_chain()
+		t.check("e %d: the band has an answer" % hz, _audio.answer_due() > 0)
+		if how == "a warning":
+			_audio.clear_sound_gap()
+			_audio.play("enemy_struck", 0.0, 1.0, "SFX", "threat_whistle", 3)
+		elif how == "the switch":
+			Thunder.on = false
+			_audio.tend_ball_chain()
+			Thunder.on = true
+		t.eq("h %d: %s calls it off" % [hz, how], _audio.answer_due() == 0, how != "nothing")
 
 
 func _crowds(hz: int) -> void:
@@ -211,14 +268,16 @@ func _danger() -> void:
 		var hurt := _moved()
 		await _quiet()
 		_game.ctx.events.near_miss.emit("ram", _game.player.shown_position())
-		seen.append([hurt] + _moved())
+		var near := _moved()
+		# The ball's heat answers a near miss too, and how much depends on the ones before.
+		seen.append([hurt, near[0], near[1].filter(func(row): return row[0] == "near_miss")])
 	t.check("f a blow and a near miss are felt", not seen[0][0][1].is_empty() and not seen[0][2].is_empty(), "%s" % [seen[0]])
 	t.eq("f and the same either way", seen[1], seen[0])
 
 
 func _hush() -> void:
 	var row: Dictionary = MixRows.MAKE_ROOM[Thunder.HUSH]
-	var warnings: Array = row["only"].filter(func(id): return id in MixRows.MAKE_ROOM or MixRows.BALL_STRIKES.has(id))
+	var warnings: Array = row["only"].filter(func(id): return id in MixRows.MAKE_ROOM or id in ["clank", "ball_blow"] or id in SfxBank.DANGER_SOUNDS)
 	t.eq("g no warning steps back for a crowd", warnings, [])
 	t.check("g it is over in a second", float(row["hold_s"]) < 1.0)
 	_audio.cue_log.clear()
