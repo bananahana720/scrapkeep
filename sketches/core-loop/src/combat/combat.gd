@@ -7868,7 +7868,7 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		_note_grapple_mut("tether_slam", {"stage": "contact_crush", "at": hit["at"], "mult": mult, "dealt": dealt})
 	if wrecking_flail_taut_active() and kind in CONTACT_KINDS and is_instance_valid(enemy):
 		_add_shred(enemy, float(_grapple_mut_row("wrecking_flail").get("armor_shred_bonus", 25.0)))
-		if not enemy.call("is_dead"):
+		if enemy.has_method("shed_plate") and not enemy.call("is_dead"):
 			var _shed := _sheds_plate(enemy)
 
 

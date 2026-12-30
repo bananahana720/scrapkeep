@@ -96,12 +96,13 @@ func _guard_first(map_id: String) -> void:
 	_t.eq(map_id + ": from the guard the lamp goes straight to the outpost", _game.world.park_lead.leading().get("kind", ""), "enemy_camp")
 
 
-# Wins an outpost: the ball wakes its crew, the crew falls and its machine breaks.
+# Wins an outpost: the ball wakes its crew, the crew falls and its machine breaks. By then the ball is high up, because
+# the prize flies to a ball beside it.
 func _win(site) -> void:
 	var acts: Variant = _game.world.activities
 	var woken := false
 	for i in 40:
-		await _hold(site.global_position + Vector3.UP * 1.2, 0.2)
+		await _hold(site.global_position + Vector3.UP * (30.0 if woken else 1.2), 0.2)
 		@warning_ignore("unsafe_method_access")
 		if not woken and not site.pack.is_empty():
 			woken = true

@@ -1,6 +1,6 @@
 # smoke: solo timeout=600s fixed-fps=360
-# PLANT --plant-own-reckoning -> [every arrow points one way]
-# PLANT --plant-middle-only -> [on the wall the arrow is there]
+# PLANT --plant-own-reckoning -> [floor, 0 m/s, 60 Hz: every arrow points one way]
+# PLANT --plant-middle-only -> [wall, 0 m/s, 60 Hz: on the wall the arrow is there]
 # PLANT --plant-key-always -> [the boost key shows only where a press leads out]
 extends SceneTree
 
