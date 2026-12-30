@@ -899,9 +899,11 @@ func _ultimate_prompts() -> void:
 	var bail: Array = glyphs.shown_glyphs()
 	var bail_words: PackedStringArray = glyphs.drawn_words()
 	_source.press = {"jump_pressed": true}
-	await _sim(0.09)
-	_check("Jump leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
-			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "END NOW" in bail_words,
+	_source.hold["jump_held"] = true
+	await _sim(piece.END_HOLD_S + 0.06)
+	_source.hold.erase("jump_held")
+	_check("Jump, held, leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
+			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "HOLD TO END" in bail_words,
 			"flying %s, bail %s, now %s" % [flying, bail_words, piece.phase()])
 	target.queue_free()
 

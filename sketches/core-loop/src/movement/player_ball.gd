@@ -1032,7 +1032,8 @@ func _physics_process(delta: float) -> void:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
 	_tick_speed_bank(delta)
-	if intent.jump_pressed:
+	# The flight of an ultimate goes its own way: a jump there would move nothing and only use up the spare one.
+	if intent.jump_pressed and not (in_set_piece() and String(set_piece_phase.call()) == "flight"):
 		state.jump_buffer = FeelTuning.live().jump_buffer
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)

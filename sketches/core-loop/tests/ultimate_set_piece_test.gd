@@ -270,10 +270,26 @@ func _run() -> void:
 	_ult.press(_aim_at(target))
 	await _sim(0.6)
 	var in_flight: bool = _ult.phase() == "flight"
+	var jumps := []
+	var note := func(air: bool): jumps.append(air)
+	_game.events.jumped.connect(note)
+	var spare: int = _player.state.air_actions
 	_source.press = {"jump_pressed": true}
-	await _sim(0.05)
+	_source.hold = {"jump_held": true}
+	await _sim(0.2)
+	_source.hold = {}
+	await _sim(0.2)
+	_t.check("24a a tap of Space, meant as a jump, does not end the flight", in_flight and _ult.phase() == "flight" and _cancelled.is_empty()
+		and _ult.end_share() == 0.0, "%s, cancelled %s" % [_ult.phase(), _cancelled])
+	_t.check("24b nor does it use up the spare jump", spare > 0 and _player.state.air_actions == spare and jumps.is_empty(),
+		"spare %d, then %d, jumps %s" % [spare, _player.state.air_actions, jumps])
+	_game.events.jumped.disconnect(note)
+	_source.press = {"jump_pressed": true}
+	_source.hold = {"jump_held": true}
+	await _sim(_ult.END_HOLD_S + 0.05)
+	_source.hold = {}
 	# Spent: after the bail the ball still rolls fast, so speed may pay a few hundredths back.
-	_t.check("24 Space in flight bails: spent, no landing", in_flight and _cancelled == [["cable_run", "bail", false]] and _ult.phase() == "idle"
+	_t.check("24 Space held in flight ends it: spent, no landing", in_flight and _cancelled == [["cable_run", "bail", false]] and _ult.phase() == "idle"
 		and _ult.meter.value < 1.0 and _landed.is_empty(), "flight %s, cancelled %s, meter %.3f, landed %s" % [in_flight, _cancelled, _ult.meter.value, _landed])
 
 	# --- Defence -----------------------------------------------------------------------------
