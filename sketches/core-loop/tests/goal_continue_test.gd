@@ -114,8 +114,9 @@ func _somewhere_near(camp, so: Callable, before: Callable, rings: Array, seconds
 # Its crew falls and its machine breaks.
 func _win(camp) -> void:
 	var pieces = _c.game.world.activities.camp_machines()
-	# In its ring, and out of the way of the door its crew comes through.
-	var behind: Vector3 = camp.global_position - camp.crew_forward * float(camp.rule.ring) * 0.7
+	# In its ring, out of the way of the door its crew comes through, and too far off for its part to come by itself.
+	var back: Vector3 = -camp.crew_forward if camp.crew_forward != Vector3.ZERO else Vector3.BACK
+	var behind: Vector3 = camp.global_position + back * (float(camp.rule.ring) + float(camp.rule.comes_m)) * 0.5
 	var beside: Vector3 = _c.game.ctx.terrain.drop_point(behind.x, behind.z, 1.2)
 	for i in 60:
 		await _c.roll_to(beside, 12)
