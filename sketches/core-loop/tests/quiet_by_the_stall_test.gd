@@ -1,0 +1,135 @@
+# smoke: solo fixed-fps=60 timeout=180s
+extends SceneTree
+
+# After a win a strike ends the quiet at once. By an open stall it comes back once nobody was struck for five seconds,
+# no sooner, and the machines leave the stall's room. A touch at walking pace ends no quiet, a ram at speed or by a tool does. The
+# stall is a stand-in, so nothing has to be hung or bought; that the racks answer in the real game is checked first.
+# `--hz=60` plays at one tick rate only.
+# PLANT --plant-unwired -> [the racks tell the fight where a stall is open]
+# PLANT --plant-no-stall -> [60 Hz: the quiet comes back by the stall], [60 Hz: a touch at walking pace ends no quiet], [60 Hz: the machine leaves the stall's room]
+# PLANT --plant-bump-ends -> [60 Hz: a touch at walking pace ends no quiet], [60 Hz: the machine leaves the stall's room]
+# PLANT --plant-lasting-quiet -> [60 Hz: a ram at speed ends the quiet at once], [60 Hz: it does not come back sooner]
+# PLANT --plant-crowded -> [60 Hz: the machine leaves the stall's room]
+# PLANT --plant-kit-bumps -> [60 Hz: a tool that rams from a ball at rest ends the quiet]
+const Game := preload("res://src/game.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const T := preload("res://tests/support/t.gd")
+
+const RATES: Array[int] = [60, 90, 120]
+const RAM_MPS := 20.0
+const SOONER_S := 4.5
+const BACK_S := 1.0
+const WALKS_S := 2.0
+const FROM_M := 9.0
+# A little less than the room the machines leave.
+const ROOM_M := 14.0
+
+var t := T.new("quiet_by_the_stall_test")
+var game: Game
+var flow: Flow
+var combat: Combat
+var ball: PlayerBall
+var ground: Terrain
+var foe: EnemyBase
+var spot := Vector3.ZERO
+
+
+func _initialize() -> void:
+	if t.refused:
+		return
+	SimClock.ticks = true
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	ball = game.player
+	ball.source = Intent.Scripted.new()
+	flow = game.flow
+	combat = game.combat
+	ground = game.ctx.terrain
+	if T.plant_active("--plant-unwired"):
+		combat.stall_near = Callable()
+	var racks: HookRacks = game.build.racks
+	_check("the racks tell the fight where a stall is open", combat.stall_near == racks.open_near)
+	combat.stall_near = func(_at: Vector3, _reach: float) -> Vector3: return Vector3.INF if T.plant_active("--plant-no-stall") else spot
+	flow.press_start()
+	flow.choose_class(1)
+	await _wait(0.5)
+	flow.unseal()
+	await _wait(2.0)
+	spot = ball.ball_position()
+	for hz: int in RATES:
+		if not _asked(hz):
+			continue
+		Engine.physics_ticks_per_second = hz
+		await _shops("%d Hz: " % hz)
+	game.free()
+	quit(t.verdict())
+
+
+func _asked(hz: int) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hz="):
+			return int(arg.trim_prefix("--hz=")) == hz
+	return true
+
+
+func _check(what: String, good: bool, note := "") -> void:
+	var _passed := t.check(what, good, note)
+
+
+func _shops(label: String) -> void:
+	for other: Node in get_nodes_in_group("enemy"):
+		other.queue_free()
+	await _wait(0.1)
+	foe = combat.spawn_enemy("chaser", ground.drop_point(spot.x + FROM_M, spot.z, 1.5))
+	foe.max_hp = 1.0e6
+	foe.hp = 1.0e6
+	if T.plant_active("--plant-crowded"):
+		foe.set_physics_process(false)
+	await _wait(0.1)
+	await _touches(RAM_MPS)
+	if T.plant_active("--plant-lasting-quiet"):
+		AttackBudget.make_peace(60.0)
+	_check(label + "a ram at speed ends the quiet at once", not AttackBudget.at_peace())
+	await _wait(SOONER_S)
+	_check(label + "it does not come back sooner", not AttackBudget.at_peace())
+	await _wait(BACK_S)
+	_check(label + "the quiet comes back by the stall", AttackBudget.at_peace())
+	await _touches(RAM_MPS if T.plant_active("--plant-bump-ends") else 0.0)
+	_check(label + "a touch at walking pace ends no quiet", AttackBudget.at_peace())
+	await _wait(WALKS_S)
+	var far := Vector2(foe.global_position.x - spot.x, foe.global_position.z - spot.z).length()
+	_check(label + "the machine leaves the stall's room", far > ROOM_M, "%.1f m" % far)
+	ball.reset_to(spot, Vector3.ZERO)
+	combat.strike(foe, "ram", RAM_MPS, "", "" if T.plant_active("--plant-kit-bumps") else "special")
+	await physics_frame
+	_check(label + "a tool that rams from a ball at rest ends the quiet", not AttackBudget.at_peace())
+
+
+# The blow a ball of this speed gives, by the way every blow goes.
+func _touches(speed: float) -> void:
+	ball.reset_to(spot, Vector3.RIGHT * speed)
+	combat.strike(foe, "ram", maxf(speed, 1.0))
+	await physics_frame
+
+
+# The ball is put back twice a second, so it strikes nobody by itself.
+func _wait(seconds: float) -> void:
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		if spot != Vector3.ZERO and i % maxi(1, Engine.physics_ticks_per_second >> 1) == 0:
+			ball.reset_to(spot, Vector3.ZERO)
+		await physics_frame
