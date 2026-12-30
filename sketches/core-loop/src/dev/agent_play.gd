@@ -61,6 +61,9 @@ func _process(_delta: float) -> void:
 		return
 	if not _sharp and GraphicsPreset.current != "low":
 		var _set := GraphicsPreset.apply("low")
+	if not _sharp:
+		# Smooth edges take four fifths of a park picture without a graphics card.
+		get_window().msaa_3d = Viewport.MSAA_DISABLED
 	# The last picture of an act is always a new one. Nobody looks before a yard has begun.
 	RenderingServer.render_loop_enabled = not _waiting() and (_sharp or _left <= 1 or Engine.get_process_frames() % SOFT_EVERY == 0)
 
