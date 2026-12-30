@@ -17,6 +17,8 @@ const ROOM_CLEAR_M := 7.0
 const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
 const ROOM_SEAM := 4.0
+const ROOM_PACE := 20.0
+const ROOM_HASTE := [1.0, 2.0, 4.0]
 # The arms feel the rock again only from their next physics step, so the eye waits for them.
 const ROOM_SETTLE_S := 0.05
 # On the ceiling, with the view turned far to a side or steeply down, no place in the room has the
@@ -288,6 +290,7 @@ var _drop_age := INF  # Seconds since that changed.
 var _stone := 0.0  # How far the sky and the far land behind that bank are stone.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
+var _room_lags := false
 var _query := PhysicsShapeQueryParameters3D.new()
 var _lens_query := PhysicsShapeQueryParameters3D.new()
 # The side of a hull the lens last stood on: 1 right, -1 left, 0 none yet.
@@ -479,6 +482,7 @@ func forget_lens() -> void:
 	_opened = 0.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
+	_room_lags = false
 
 
 func glance_at(subject: Node3D, seconds := GLANCE_SECONDS) -> void:
@@ -1041,7 +1045,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_ease_room(ball, floor_at)
 	if way != LensWay.ROOM:
 		# The step out of a room is the room's own to walk off.
-		if _lens_way != LensWay.ROOM and _room_seam == Vector3.ZERO:
+		if _lens_way != LensWay.ROOM and _room_seam == Vector3.ZERO and not _room_lags:
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
 		if not _in_rock:
@@ -1200,6 +1204,28 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 			if floor_at.is_valid():
 				at.y = maxf(at.y, minf(cam.global_position.y, float(floor_at.call(at.x, at.z)) + CAM_FLOOR_CLEARANCE))
 			cam.global_position = at
+	_walk_through_mouth(ball)
+
+
+# The wall of a room can hold the lens metres from where it was as the ball goes in or out. The lens goes there at
+# ROOM_PACE, and faster only as far as the wall would hide the ball meanwhile.
+func _walk_through_mouth(ball: Vector3) -> void:
+	if not _room_eye.is_finite() or (_room_seam == Vector3.ZERO and not _room_lags):
+		_room_lags = false
+		return
+	var view := cam.global_basis
+	var goal := view.inverse() * (cam.global_position - ball)
+	_room_lags = false
+	# Hidden there as well: haste would gain nothing.
+	var blind := not _sees(cam.global_position, ball)
+	for haste: float in ROOM_HASTE:
+		var next := _room_eye.move_toward(goal, ROOM_PACE * haste * _picture_step())
+		if next == goal:
+			return
+		if blind or _sees(ball + view * next, ball):
+			_room_lags = true
+			cam.global_position = ball + view * next
+			return
 
 
 # Outside a room the lens goes to its new place at FOLLOW_PACE at most, so nothing the ground or a wall does
