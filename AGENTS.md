@@ -29,5 +29,6 @@ Every model call re-reads the whole conversation: put independent reads, searche
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
 - `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
+- On the PC no one hands out the graphics card: start the job and `~/.local/bin/cpuq` gives it its turn. Pictures and films run side by side. A frame time counts only alone: `npm run sketch:frametime`, or `~/.local/bin/cpuq --cores 4 --kind timing --limit <minutes> --name <name> -- <command>`.
 - `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
 - `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
