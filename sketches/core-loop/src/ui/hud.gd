@@ -36,6 +36,7 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const Flow := preload("res://src/core/flow.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
@@ -1677,9 +1678,12 @@ func _name_next() -> void:
 
 # Said the way a piece hit off a rack is, with what it does.
 func _name_blind_buy() -> void:
-	if _bought_unsaid.is_empty() or not game.flow.in_play() or _busy.fighting() or _busy.held_back():
+	var busy: ScreenBusy = _busy
+	var flow: Flow = game.flow
+	if _bought_unsaid.is_empty() or not flow.in_play() or busy.fighting() or busy.held_back():
 		return
-	part_name.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}))
+	var at_ball: PartName = part_name
+	at_ball.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}))
 	_seat_part_name()
 
 
