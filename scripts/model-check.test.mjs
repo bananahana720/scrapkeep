@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import {
   analyzeGlb,
   applyModelBaseline,
@@ -758,6 +761,332 @@ test("loadInsidePoints fails loudly on missing, invalid JSON, or malformed insid
     const loaded = loadInsidePoints(tmp);
     assert.equal(Object.values(loaded).length, 1);
     assert.deepEqual(Object.values(loaded)[0], [[0, 1, 2]]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+function makeCustomGlb({ nodes, meshes, useUint32Indices = false, posStride = 0 }) {
+  const bufParts = [];
+  const bufferViews = [];
+  const accessors = [];
+  let offset = 0;
+
+  const pushPositions = (arr) => {
+    const count = arr.length / 3;
+    const stride = posStride > 12 ? posStride : 12;
+    const data = Buffer.alloc(count * stride);
+    for (let i = 0; i < count; i++) {
+      const base = i * stride;
+      data.writeFloatLE(arr[i * 3], base);
+      data.writeFloatLE(arr[i * 3 + 1], base + 4);
+      data.writeFloatLE(arr[i * 3 + 2], base + 8);
+    }
+    const viewIndex = bufferViews.length;
+    const view = { buffer: 0, byteOffset: offset, byteLength: data.length };
+    if (posStride > 12) view.byteStride = posStride;
+    bufferViews.push(view);
+    bufParts.push(data);
+    offset += data.length;
+    const accIndex = accessors.length;
+    accessors.push({
+      bufferView: viewIndex,
+      componentType: 5126,
+      count,
+      type: "VEC3",
+    });
+    return accIndex;
+  };
+
+  const pushIndices = (arr) => {
+    const cSize = useUint32Indices ? 4 : 2;
+    const data = Buffer.alloc(arr.length * cSize);
+    for (let i = 0; i < arr.length; i++) {
+      if (useUint32Indices) data.writeUInt32LE(arr[i], i * 4);
+      else data.writeUInt16LE(arr[i], i * 2);
+    }
+    const pad = (4 - (data.length % 4)) % 4;
+    const padded = pad ? Buffer.concat([data, Buffer.alloc(pad)]) : data;
+    const viewIndex = bufferViews.length;
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: data.length });
+    bufParts.push(padded);
+    offset += padded.length;
+    const accIndex = accessors.length;
+    accessors.push({
+      bufferView: viewIndex,
+      componentType: useUint32Indices ? 5125 : 5123,
+      count: arr.length,
+      type: "SCALAR",
+    });
+    return accIndex;
+  };
+
+  const gltfMeshes = meshes.map((m) => ({
+    name: m.name,
+    primitives: [
+      {
+        attributes: { POSITION: pushPositions(m.positions) },
+        indices: pushIndices(m.indices),
+      },
+    ],
+  }));
+
+  const doc = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes: gltfMeshes,
+    bufferViews,
+    accessors,
+    buffers: [{ byteLength: offset }],
+  };
+
+  const jsonRaw = Buffer.from(JSON.stringify(doc), "utf8");
+  const jsonPad = (4 - (jsonRaw.length % 4)) % 4;
+  const jsonChunk = jsonPad ? Buffer.concat([jsonRaw, Buffer.alloc(jsonPad, 0x20)]) : jsonRaw;
+  const binChunk = Buffer.concat(bufParts);
+  const total = 12 + 8 + jsonChunk.length + 8 + binChunk.length;
+  const out = Buffer.alloc(total);
+  out.writeUInt32LE(0x46546c67, 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(total, 8);
+  out.writeUInt32LE(jsonChunk.length, 12);
+  out.writeUInt32LE(0x4e4f534a, 16);
+  jsonChunk.copy(out, 20);
+  const binAt = 20 + jsonChunk.length;
+  out.writeUInt32LE(binChunk.length, binAt);
+  out.writeUInt32LE(0x004e4942, binAt + 4);
+  binChunk.copy(out, binAt + 8);
+  return out;
+}
+
+test("unaligned GLB buffer offsets (subarray(1)) and strided/uint32 accessors match aligned results", () => {
+  const revGlb = makeGlb({
+    nodes: [{ name: "Rev", mesh: 0 }],
+    meshes: [{ name: "Rev", ...makeBox(0, 0, 0, 1, 1, 1, { reverse: true }) }],
+  });
+  const padded = Buffer.alloc(revGlb.length + 1);
+  revGlb.copy(padded, 1);
+  const unaligned = padded.subarray(1);
+  assert.equal(unaligned.byteOffset % 4, 1);
+  assert.deepEqual(analyzeGlb(unaligned, "unaligned.glb"), analyzeGlb(revGlb, "unaligned.glb"));
+
+  const u32Glb = makeCustomGlb({
+    nodes: [{ name: "U32", mesh: 0 }],
+    meshes: [{ name: "U32", ...makeBox(0, 0, 0, 1, 1, 1, { flipFace: 0 }) }],
+    useUint32Indices: true,
+  });
+  const u32Padded = Buffer.alloc(u32Glb.length + 1);
+  u32Glb.copy(u32Padded, 1);
+  const u32Unaligned = u32Padded.subarray(1);
+  assert.deepEqual(analyzeGlb(u32Unaligned, "u32.glb"), analyzeGlb(u32Glb, "u32.glb"));
+  assert.deepEqual(
+    analyzeGlb(u32Glb, "u32.glb").findings.map((f) => f.rule),
+    ["L34"],
+  );
+
+  const stridedGlb = makeCustomGlb({
+    nodes: [{ name: "Strided", mesh: 0 }],
+    meshes: [{ name: "Strided", ...makeBox(0, 0, 0, 1, 1, 1, { reverse: true }) }],
+    posStride: 16,
+  });
+  assert.deepEqual(
+    analyzeGlb(stridedGlb, "strided.glb").findings.map((f) => f.rule),
+    ["L33"],
+  );
+});
+
+test("non-manifold edge shared by 258 faces does not wrap count or direction counters", () => {
+  const pages = 129;
+  const positions = [0, 0, 0, 0, 1, 0];
+  const indices = [];
+  for (let k = 0; k < pages; k++) {
+    const a0 = (k * 2 * Math.PI) / pages;
+    const a1 = ((k + 0.4) * 2 * Math.PI) / pages;
+    const b1 = positions.length / 3;
+    positions.push(Math.cos(a0), 0, Math.sin(a0));
+    const t1 = positions.length / 3;
+    positions.push(Math.cos(a0), 1, Math.sin(a0));
+    const b2 = positions.length / 3;
+    positions.push(Math.cos(a1), 0, Math.sin(a1));
+    const t2 = positions.length / 3;
+    positions.push(Math.cos(a1), 1, Math.sin(a1));
+    const tris = [
+      [0, b1, b2],
+      [1, t2, t1],
+      [0, 1, t1],
+      [0, t1, b1],
+      [b1, t1, t2],
+      [b1, t2, b2],
+      [b2, t2, 1],
+      [b2, 1, 0],
+    ];
+    for (const [a, b, c] of tris) indices.push(a, c, b);
+  }
+  const bookGlb = makeGlb({
+    nodes: [{ name: "Book258", mesh: 0 }],
+    meshes: [{ name: "Book258", positions, indices }],
+  });
+  const bookRes = analyzeGlb(bookGlb, "book258.glb");
+  assert.equal(bookRes.stats.islands, 1);
+  assert.equal(bookRes.stats.closed, 0);
+  assert.deepEqual(bookRes.findings, []);
+
+  const fanPos = [0, 0, 0, 0, 1, 0];
+  const fanIdx = [];
+  for (let k = 0; k < 258; k++) {
+    const a = (k * 2 * Math.PI) / 258;
+    const v = fanPos.length / 3;
+    fanPos.push(Math.cos(a), 0.5, Math.sin(a));
+    fanIdx.push(0, 1, v);
+  }
+  const fanGlb = makeGlb({
+    nodes: [{ name: "Fan258", mesh: 0 }],
+    meshes: [{ name: "Fan258", positions: fanPos, indices: fanIdx }],
+  });
+  const fanRes = analyzeGlb(fanGlb, "fan258.glb");
+  assert.equal(fanRes.stats.islands, 1);
+  assert.equal(fanRes.stats.closed, 0);
+  assert.deepEqual(fanRes.findings, []);
+});
+
+test("disconnected triangle soup triggers edge table growth without losing islands", () => {
+  const soupCount = 200;
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i < soupCount; i++) {
+    const x = i * 2;
+    const base = positions.length / 3;
+    positions.push(x, 0, 0, x + 0.5, 0, 0, x, 0.5, 0);
+    indices.push(base, base + 1, base + 2);
+  }
+  const revBox = makeBox(-5, 0, 0, -4, 1, 1, { reverse: true });
+  const glb = makeGlb({
+    nodes: [{ name: "Soup", mesh: 0 }],
+    meshes: [{ name: "Soup", ...mergeMeshes([{ positions, indices }, revBox]) }],
+  });
+  const res = analyzeGlb(glb, "soup_chunks.glb");
+  assert.equal(res.stats.islands, soupCount + 1);
+  assert.equal(res.stats.closed, 1);
+  assert.deepEqual(
+    res.findings.map((f) => f.rule),
+    ["L33"],
+  );
+});
+
+test("huge coordinates, non-finite coordinates, and Math.round tie-breaking weld accurately", () => {
+  const farA = makeBox(300000, 0, 0, 300002, 2, 2, { reverse: true });
+  const farB = makeBox(729496, 0, 0, 729498, 2, 2);
+  const hugeGlb = makeGlb({
+    nodes: [{ name: "Huge", mesh: 0 }],
+    meshes: [{ name: "Huge", ...mergeMeshes([farA, farB]) }],
+  });
+  const hugeRes = analyzeGlb(hugeGlb, "huge_chunks.glb");
+  assert.equal(hugeRes.stats.islands, 2);
+  assert.equal(hugeRes.stats.closed, 2);
+  assert.deepEqual(
+    hugeRes.findings.map((f) => f.rule),
+    ["L33"],
+  );
+
+  const nonFiniteTri = {
+    positions: [Infinity, 0, 0, -Infinity, 1, 0, Number.NaN, 0, 1],
+    indices: [0, 1, 2],
+  };
+  const validRev = makeBox(10, 0, 0, 11, 1, 1, { reverse: true });
+  const nfGlb = makeGlb({
+    nodes: [{ name: "NonFinite", mesh: 0 }],
+    meshes: [{ name: "NonFinite", ...mergeMeshes([nonFiniteTri, validRev]) }],
+  });
+  const nfRes = analyzeGlb(nfGlb, "nf_chunks.glb");
+  assert.equal(nfRes.stats.islands, 2);
+  assert.equal(nfRes.stats.closed, 1);
+  assert.deepEqual(
+    nfRes.findings.map((f) => f.rule),
+    ["L33"],
+  );
+
+  const tiePos = [0, 0, 0, 1, 0, 0, 0, 1, 0, -0.00001, 0, 0, 0, 0, 1];
+  const tieIdx = [0, 1, 2, 3, 2, 4];
+  const tieGlb = makeGlb({
+    nodes: [{ name: "Tie", mesh: 0, translation: [0.49999999999999994 / 10000, 0, 0] }],
+    meshes: [{ name: "Tie", positions: tiePos, indices: tieIdx }],
+  });
+  const tieRes = analyzeGlb(tieGlb, "tie_chunks.glb");
+  assert.equal(tieRes.stats.islands, 1);
+});
+
+test("CLI parallel worker pool matches synchronous runModelCheck and cache format, and foreign worker import is safe", async () => {
+  const modelCheckPath = fileURLToPath(new URL("./model-check.mjs", import.meta.url));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "model-check-cli-"));
+  try {
+    const modelsDir = path.join(tmp, "assets", "models");
+    mkdirSync(modelsDir, { recursive: true });
+    writeFileSync(path.join(tmp, "assets", "registry.json"), JSON.stringify({ assets: [] }));
+    const goodGlb = makeGlb({
+      nodes: [{ name: "Good", mesh: 0 }],
+      meshes: [{ name: "Good", ...makeBox(0, 0, 0, 1, 1, 1) }],
+    });
+    const revGlb = makeGlb({
+      nodes: [{ name: "Rev", mesh: 0 }],
+      meshes: [{ name: "Rev", ...makeBox(0, 0, 0, 1, 1, 1, { reverse: true }) }],
+    });
+    const flipGlb = makeGlb({
+      nodes: [{ name: "Flip", mesh: 0 }],
+      meshes: [{ name: "Flip", ...makeBox(0, 0, 0, 1, 1, 1, { flipFace: 0 }) }],
+    });
+    for (let i = 0; i < 20; i++) {
+      const name = `m_${String(i).padStart(2, "0")}.glb`;
+      const payload = i % 5 === 0 ? revGlb : i % 7 === 0 ? flipGlb : goodGlb;
+      writeFileSync(path.join(modelsDir, name), payload);
+    }
+    const syncCache = path.join(tmp, "sync-cache.json");
+    const cliCache = path.join(tmp, "cli-cache.json");
+    const syncRes = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      cachePath: syncCache,
+    });
+    const proc = spawnSync(
+      process.execPath,
+      [
+        modelCheckPath,
+        "--sketch-dir",
+        tmp,
+        "--models-dir",
+        modelsDir,
+        "--no-baseline",
+        "--cache",
+        cliCache,
+        "--json",
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(proc.stderr, "");
+    const cliRes = JSON.parse(proc.stdout);
+    assert.deepEqual(cliRes.rawFindings, syncRes.rawFindings);
+    assert.deepEqual(cliRes.stats, syncRes.stats);
+    assert.deepEqual(cliRes.errors, syncRes.errors);
+    assert.deepEqual(cliRes.counts, syncRes.counts);
+    const syncCacheObj = JSON.parse(readFileSync(syncCache, "utf8"));
+    const cliCacheObj = JSON.parse(readFileSync(cliCache, "utf8"));
+    assert.deepEqual(cliCacheObj, syncCacheObj);
+    assert.deepEqual(Object.keys(cliCacheObj.files), Object.keys(syncCacheObj.files));
+
+    const workerResult = await new Promise((resolve, reject) => {
+      const w = new Worker(
+        `import { parentPort, workerData } from "node:worker_threads";
+         import { analyzeGlb } from ${JSON.stringify(new URL("./model-check.mjs", import.meta.url).href)};
+         const res = analyzeGlb(Buffer.from(workerData.bytes), "worker_box.glb");
+         parentPort.postMessage(res.findings.map((f) => f.rule));`,
+        { eval: true, workerData: { lintPart: "records", bytes: revGlb } },
+      );
+      w.on("message", resolve);
+      w.on("error", reject);
+    });
+    assert.deepEqual(workerResult, ["L33"]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

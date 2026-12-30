@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
+const WardenAudioRig := preload("res://tests/support/warden_audio_rig.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -52,20 +52,9 @@ func _pinned_through_the_engage(hz: int) -> void:
 	await process_frame
 
 
-func _boot() -> Game:
-	var game := Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.player.set_frozen(true)
-	game.run.mass = 100.0
-	var audio = game.presentation.audio
-	audio.bake_now()
-	audio.set_process(false)
-	audio.advance_music(0)
+func _boot() -> WardenAudioRig:
+	var game := WardenAudioRig.new()
+	game.setup(root)
 	return game
 
 

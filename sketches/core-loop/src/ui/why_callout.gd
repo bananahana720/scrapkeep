@@ -104,7 +104,7 @@ func clear() -> void:
 	_free_slot()
 
 
-func _busy():
+func _busy() -> Variant:
 	var ctx = game.get("ctx") if game != null else null
 	return ctx.get("screen_busy") if ctx != null else null
 

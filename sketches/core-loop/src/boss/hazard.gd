@@ -457,11 +457,11 @@ func seconds_until_hit(_heard_s: float) -> float:
 	return seconds_until_live()
 
 
-func painter():
+func painter() -> Threat.Painter:
 	return _painter
 
 
-func light():
+func light() -> GroundLight:
 	return _light
 
 

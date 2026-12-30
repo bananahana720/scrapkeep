@@ -24,7 +24,7 @@ if platform == "linux":
     libname = f"bin/libhorde_stepper.linux.{target}.{arch}.so"
     # Built with Zig 0.15.2 (pip install ziglang==0.15.2 scons); the same source gives the same file.
     # A plain g++ build asks for the glibc of the machine it ran on. Zig links against the
-    # named version, and sketch:lint (L61) refuses a library that asks for a newer one.
+    # named version, and sketch:lint (L61b) refuses a library that asks for a newer one.
     # Joined sincos calls are not promised to round like the separate sin and cos of GDScript.
     glibc = ["-target", "x86_64-linux-gnu.2.31"]
     # Zig links only objects that end in .o.

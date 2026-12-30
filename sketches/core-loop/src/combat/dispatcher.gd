@@ -163,7 +163,7 @@ static func paint_returned_pod(pod: MeshInstance3D) -> void:
 	EnemyBossCraft.apply_pair(pod, hull_mat, band_mat)
 
 
-static func _get_special_cues():
+static func _get_special_cues() -> Variant:
 	if not _special_cues_checked:
 		_special_cues_checked = true
 		if ResourceLoader.exists(SPECIAL_CUES):
@@ -616,7 +616,7 @@ func _pose() -> void:
 		else:
 			_signal_material.emission_enabled = warn or escalation > 0
 			_signal_material.emission = Palette.AMBER
-			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.6 * escalation, 2.5 * clampf(_t / SUCK, 0.0, 1.0)) if warn else 0.6 * escalation
+			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.6 * escalation, 2.5 * clampf(_t / SUCK, 0.0, 1.0)) if warn else FlashGuard.emit(0.6 * escalation)
 	if warn and _flush_active and _t < suck_s:
 		_siren_fx_t += get_physics_process_delta_time()
 		if _siren_fx_t >= 0.35 and world_root != null and is_inside_tree():

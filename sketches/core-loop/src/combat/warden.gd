@@ -290,14 +290,14 @@ func family_point_at() -> Vector3:
 
 
 # The one place the ball should go to now, or INF for none. Null: the machine is the mark.
-func where_now():
+func where_now() -> Variant:
 	if goal.is_valid():
 		return goal.call(target.shown_position()) if not _dead else null
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
 
 
 # Whether the water at that place runs now. Null: the way there is not water.
-func where_open():
+func where_open() -> Variant:
 	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
 
 
@@ -308,7 +308,7 @@ func strike_point_at() -> Vector3:
 
 # Whether the way to that place should be kept clear: from the first sign that it will open until it has shut.
 # Null: this Warden gives no such sign.
-func where_clears():
+func where_clears() -> Variant:
 	return mount_driver.where_clears(self) if mount_driver != null and mount_driver.has_method("where_clears") else null
 
 
@@ -686,7 +686,7 @@ static func _driver_script(path: String) -> Resource:
 	return _drivers[path] if _drivers.has(path) else load(path)
 
 
-func _kind_driver():
+func _kind_driver() -> Variant:
 	if _is_mounted_flume():
 		return preload("res://src/combat/warden_flume.gd").new()
 	if _is_mounted_dam():
@@ -725,7 +725,7 @@ func set_harpoon_anchor(on: bool) -> void:
 		remove_from_group(Augments.ANCHOR_GROUP)
 
 
-static func _driver_or_null(driver):
+static func _driver_or_null(driver) -> Variant:
 	if is_instance_valid(driver) and driver.has_method("mount_offset"):
 		return driver
 	return null
@@ -767,7 +767,7 @@ static func hardpoints_for(spec_in: Dictionary) -> Array:
 	return offsets
 
 
-static func _offset_of(entry):
+static func _offset_of(entry) -> Variant:
 	if entry is Vector3:
 		return entry
 	if entry is Array and entry.size() == 3:

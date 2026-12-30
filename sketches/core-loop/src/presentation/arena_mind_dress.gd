@@ -120,7 +120,7 @@ static func _take(path: String) -> Resource:
 	return held if held != null else load(path)
 
 
-static func attach(module):
+static func attach(module) -> Variant:
 	var dress = new()
 	var meshes := dress._load_kit()
 	if meshes.size() != PARTS.size():

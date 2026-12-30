@@ -554,6 +554,6 @@ func _end() -> void:
 		then.call()
 
 
-func _stage():
+func _stage() -> Variant:
 	var presentation = _game.get("presentation")
 	return presentation.get("title_stage") if presentation != null else null

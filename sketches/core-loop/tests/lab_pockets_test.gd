@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-23 (Greybox lane): the five lab pockets Challenge's pocket-against-mobility sweeps load (board #241, Challenge
 # option (a)). Lab-only geometry under tools/lab_pockets/, built by tools/lab_pockets/build.py from mojulo recipes.
@@ -23,11 +24,14 @@ const SLOW_S := 0.5
 const SECTION_TOL := 0.3
 const GRADE_TOL := 0.003
 
-var _t := T.new("lab_pockets_test")
+var _t: T
 var _proofs: Dictionary = {}
 
 
 func _initialize() -> void:
+	_t = T.new("lab_pockets_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 

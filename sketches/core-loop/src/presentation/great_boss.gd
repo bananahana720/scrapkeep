@@ -222,5 +222,5 @@ func _band_leaves() -> void:
 		_sound().band_walks_out(LEAVES)
 
 
-func _sound():
+func _sound() -> Variant:
 	return ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null

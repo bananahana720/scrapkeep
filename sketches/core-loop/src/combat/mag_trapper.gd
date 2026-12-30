@@ -359,7 +359,7 @@ func _start_pile(centre: Vector3) -> void:
 	_pile.start(self, centre, terrain, _loose_scrap(), _creature_motion())
 
 
-func _loose_scrap():
+func _loose_scrap() -> Variant:
 	var ctx = fleet.ctx if fleet != null else null
 	return ctx.build.scrap if ctx != null and ctx.get("build") != null else null
 

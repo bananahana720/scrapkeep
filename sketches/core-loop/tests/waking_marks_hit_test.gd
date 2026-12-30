@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=480s
+# smoke: timeout=480s fixed-fps=15
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -21,7 +21,7 @@ const T := preload("res://tests/support/t.gd")
 
 const ATTACKS := [["bite", 1], ["row of teeth", 2], ["slab", 2], ["slab on the ramp", 4]]
 
-var t := T.new("waking_marks_hit_test")
+var t
 var game
 var boss
 var ball
@@ -30,7 +30,14 @@ var ticks := 0
 var hits: Array = []
 
 
+func _suite_name() -> String:
+	return "waking_marks_hit_test"
+
+
 func _initialize() -> void:
+	t = T.new(_suite_name())
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

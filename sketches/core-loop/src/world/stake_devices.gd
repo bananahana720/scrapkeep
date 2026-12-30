@@ -530,7 +530,7 @@ func _swell() -> void:
 	_pulse.finished.connect(func(): view.material_override = glow_material())
 
 
-func _audio():
+func _audio() -> Variant:
 	var root = ctx.get("root") if ctx != null else null
 	return root.audio() if root != null and root.has_method("audio") else null
 

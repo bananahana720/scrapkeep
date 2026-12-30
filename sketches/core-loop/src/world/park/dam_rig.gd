@@ -332,7 +332,7 @@ func _has_reactor() -> bool:
 		and not (warden.has_method("is_dead") and warden.is_dead())
 
 
-func _driver():
+func _driver() -> Variant:
 	if not _has_reactor():
 		return null
 	var driver = warden.get("mount_driver")

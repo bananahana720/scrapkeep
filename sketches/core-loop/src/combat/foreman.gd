@@ -726,12 +726,12 @@ func _in_pack() -> bool:
 	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0
 
 
-func _combat():
+func _combat() -> Variant:
 	var fleet = spec.get("fleet")
 	return fleet.combat if fleet != null and is_instance_valid(fleet) else null
 
 
-func _events():
+func _events() -> Variant:
 	var fleet = spec.get("fleet")
 	var fleet_ctx = fleet.get("ctx") if fleet != null and is_instance_valid(fleet) else null
 	var ev = fleet_ctx.get("events") if fleet_ctx != null else null
