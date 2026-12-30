@@ -1,19 +1,14 @@
-# Scrapkeep
+# Scrapkeep: you are on the old branch
 
-3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Run verification commands to completion in the foreground; get explicit user approval before paid services or deployments. On the Linux PC, Godot tests (`sketch:fast` included) share a queue: run them through `~/.local/bin/cpuq --cores 2 --name <name> -- <command>` instead of starting them directly. Lint runs directly.
+This branch, `main`, is an old state of the game. The work is on **`t3/trunk`**, which is thousands of commits ahead. Unless the owner asked for a change to `main` itself, do not build, test, branch or open pull requests from here.
 
-## Domain judgment
+1. Get the trunk, one of two ways:
+   - New clone, quickest: `git clone --filter=blob:none --single-branch --branch t3/trunk <origin URL> <folder>`, then `npm ci` in it.
+   - Worktree of a full checkout: `git fetch origin t3/trunk:refs/remotes/origin/t3/trunk`, `git worktree add -b <name> <folder> origin/t3/trunk`, then `npm run worktree:deps` in it.
+2. Read `AGENTS.md` **there**. It replaces this file and names the checks to run. If the two branches are ever merged, the trunk's version wins.
 
-- **Movement & combat feel:** Momentum is sacred. Press slowed or stopped balls harder; never stop or hijack a rolling/turning ball, and never clamp player camera aim.
-- **Player-facing UI & legibility:** Marks, shape, colour, motion, and spatial sound outrank words. Always pair colour with a colour-independent shape carrier; apply spatial hysteresis (separate show/hide thresholds) to screen-edge and proximity indicators so boundaries never flicker; keep captions `>= WordBudget.CAPTION_MIN_PX` (15 px) in plain player language (zero internal IDs or CLI flags).
-- **Deep modules & data-driven scope:** Put new state and behaviour behind narrow public methods on the owning module (zero cross-module `_` reach-ins or upward layer imports). Encode stage, world, and pilot rules as data-row fields (`park_defs.gd`, `alpha_defs.gd`, `shift_board.gd`), never `if map_id ==` switches in shared systems.
-- **Determinism & verification:** Read ball position via `PlayerBall.shown_position()` (place via `reset_to()`); keep save schemas backwards-compatible with legacy JSON; reset static/global state in `_reset()` for `--shuffle` runs; test clocks at `60 / 90 / 120 Hz`; sort same-tick Jolt contacts deterministically; prove new guards with planted faults.
+Three rules that hold everywhere:
 
-## Verification map
-
-- `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
-- `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
-- `npm run sketch:fast -- --base main --shuffle` — diff-scoped Godot tests, lint, and docs.
-- `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
-- `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
-- `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
+- Never push to `main`, force a push, or switch a shared checkout to another branch.
+- Never open, list or change the player's real `app_userdata/core-loop` folder. Every engine start gets its own absolute save folder under `artifacts/local/`.
+- The repository is public. No story, plans or machine details in files, commits or pull requests.
