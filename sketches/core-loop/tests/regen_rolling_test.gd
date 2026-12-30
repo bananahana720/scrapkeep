@@ -93,6 +93,7 @@ func _rules() -> void:
 	ChallengeDials.set_overrides({})
 	told = _t.eq("11h the hurt dial ships at 1", ChallengeDials.value("pilot.hurt_mult"), 1.0) and told
 	run.armor_mode = false
+	run.events.free()
 	run.events = null
 	run.hp = run.max_hp
 	_t.eq("12 the wait and the rate are what they were", [RunState.REGEN_DELAY, RunState.REGEN_RATE], [5.0, 6.0])
