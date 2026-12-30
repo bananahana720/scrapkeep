@@ -109,5 +109,8 @@ static func dead(enemy) -> bool:
 
 
 # Whether a blow can land on this body. A stake, a hanging load or a mast holds a line and nothing more.
-static func takes_blows(body) -> bool:
-	return not dead(body) and body.has_method("knock")
+static func takes_blows(body: Variant) -> bool:
+	if dead(body):
+		return false
+	var node: Node = body
+	return node.has_method("knock")

@@ -7,6 +7,12 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
+const Stakes := preload("res://src/combat/stakes.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const Build := preload("res://src/build/build.gd")
 const T := preload("res://tests/support/t.gd")
 const PILOTS := ["line_splicer", "runner_gunner", "tarn", "tally"]
 const RELAY_PARTS := ["cap_relay", "overcharge_coil"]
@@ -73,7 +79,8 @@ func _relay(pilot: String) -> void:
 	var foe: Node3D = _game.combat.spawn_enemy("chaser", ball + Vector3(4.0, 0.5, 0.0))
 	if T.plant_active("--plant-load-as-foe"):
 		var machine := _foe(_load.global_position)
-		_game.player.grapple_to(machine.global_position, Vector3.UP, machine)
+		var player: PlayerBall = _game.player
+		player.grapple_to(machine.global_position, Vector3.UP, machine)
 	_struck.clear()
 	var hits: int = _game.combat.trigger_pack_relay(ball, "test", [foe])
 	_t.check("%s the relay strikes the enemy, not the load on the hook" % pilot, hits == 1 and _struck == [foe], "%d hits, struck %s" % [hits, _struck])
@@ -94,25 +101,36 @@ func _skill(pilot: String) -> void:
 
 # The hook bites with nobody near, then with an enemy near, and then an enemy alone.
 func _spark(pilot: String) -> void:
-	_game.run.parts.append("live_line")
-	_game.build.recompute()
+	var combat: Combat = _game.combat
+	var run: RunState = _game.run
+	var build: Build = _game.build
+	run.parts.append("live_line")
+	build.recompute()
 	var home: Vector3 = _game.boss.arena.global_position + Vector3(0.0, 40.0, 60.0)
 	_load.global_position = home
-	_t.eq("%s no spark for a load with nobody near" % pilot, await _bite(_load), 0)
-	var stake: Node3D = _game.combat.ultimate.stakes.plant(home)
-	_t.eq("%s no spark for a stake with nobody near" % pilot, await _bite(stake), 0)
-	_foe(home + Vector3(200.0, 0.0, 0.0))
-	_t.eq("%s the relay does not strike a stake on the hook" % pilot, _game.combat.trigger_pack_relay(home, "test", []), 0)
+	_none("%s no spark for a load with nobody near" % pilot, await _bite(_load))
+	var stakes: Stakes = combat.ultimate.stakes
+	var stake: Node3D = stakes.plant(home)
+	_none("%s no spark for a stake with nobody near" % pilot, await _bite(stake))
+	var far := _foe(home + Vector3(200.0, 0.0, 0.0))
+	_none("%s the relay does not strike a stake on the hook" % pilot, combat.trigger_pack_relay(home, "test", [far]))
 	var near := _foe(home + Vector3(4.0, 0.0, 0.0))
-	_t.eq("%s the spark strikes the enemy near the stake" % pilot, [await _bite(stake), _struck], [1, [near]])
+	var sparks := await _bite(stake)
+	var _near_ok := _t.check("%s the spark strikes the enemy near the stake" % pilot, sparks == 1 and _struck == [near], "%d sparks, struck %s" % [sparks, _struck])
 	var alone := _foe(home + Vector3(-60.0, 0.0, 0.0))
-	_t.eq("%s the spark strikes an enemy bitten alone" % pilot, [await _bite(alone), _struck], [1, [alone]])
+	sparks = await _bite(alone)
+	var _alone_ok := _t.check("%s the spark strikes an enemy bitten alone" % pilot, sparks == 1 and _struck == [alone], "%d sparks, struck %s" % [sparks, _struck])
+
+
+func _none(label: String, count: int) -> void:
+	var _ok := _t.check(label, count == 0, "%d" % count)
 
 
 func _foe(at: Vector3) -> Node3D:
-	var foe: Node3D = _game.combat.spawn_enemy("chaser", at)
+	var combat: Combat = _game.combat
+	var foe: Node3D = combat.spawn_enemy("chaser", at)
 	foe.set_physics_process(false)
-	foe.hp = 1.0e6
+	foe.set("hp", 1.0e6)
 	return foe
 
 
@@ -120,8 +138,11 @@ func _foe(at: Vector3) -> Node3D:
 func _bite(body: Node3D) -> int:
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
-	var before: int = _game.combat.orbitals.proc_count("live_line")
-	_game.player.reset_to(body.global_position + Vector3(0.0, 0.0, 8.0), Vector3.ZERO)
+	var combat: Combat = _game.combat
+	var orbitals: OrbitalSatellites = combat.orbitals
+	var player: PlayerBall = _game.player
+	var before := orbitals.proc_count("live_line")
+	player.reset_to(body.global_position + Vector3(0.0, 0.0, 8.0), Vector3.ZERO)
 	_struck.clear()
-	_game.player.grapple_to(body.global_position, Vector3.UP, body)
-	return _game.combat.orbitals.proc_count("live_line") - before
+	player.grapple_to(body.global_position, Vector3.UP, body)
+	return orbitals.proc_count("live_line") - before
