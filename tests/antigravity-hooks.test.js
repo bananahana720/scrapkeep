@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -186,8 +186,8 @@ test("prompts (ask) on pushes to main, global-flag reset/branch, package mutatio
     "npm install foo",
     "npm i bar",
     "npm uninstall baz",
-    "gh api repos/owner/repo",
-    "gh repo view owner/repo",
+    "gh api -X POST repos/owner/repo/issues",
+    "gh repo edit owner/repo",
     "git -C repo reset --hard HEAD~1",
     "git push origin --delete feat",
     "git push origin -ud feat",
@@ -337,6 +337,33 @@ test("defaultInspectProjectGodot fast-paths clean project.godot without spawning
   }
 });
 
+test("denies looking into the folders above the saves on Linux and macOS, and leaves engine builds and templates open", () => {
+  const decide = (cmd) =>
+    evaluateHook({ toolCall: { name: "run_command", args: { CommandLine: cmd } }, cwd: root })
+      .decision;
+  for (const cmd of [
+    "ls -la ~/.local/share/godot/app_userdata",
+    "ls ~/.local/share/godot/app_userdata/",
+    "ls ~/.local/share/godot",
+    "find /home/someone/.local/share/godot/ -newer x",
+    "ls ~/.local/share/godot/*",
+    "ls ~/.local/share/godot/app_*/core-loop",
+    "for r in ~/.local/share/godot/app_userdata ~/.local/share; do find $r -maxdepth 3; done",
+    "ssh mac 'ls -la ~/Library/Application\\ Support/Godot/app_userdata 2>&1 | head'",
+    'ls "$HOME/Library/Application Support/Godot"',
+  ]) {
+    assert.equal(decide(cmd), "deny", `Expected deny for: ${cmd}`);
+  }
+  for (const cmd of [
+    "ls ~/.local/share/godot/export_templates",
+    "~/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64 --version",
+    "ls artifacts/local/home/.local/share/godot/app_userdata",
+    'ls "artifacts/local/state/Library/Application Support/Godot"',
+  ]) {
+    assert.notEqual(decide(cmd), "deny", `Expected no deny for: ${cmd}`);
+  }
+});
+
 test("denies macOS live Godot save paths while allowing scratch macOS save paths under artifacts/local/", () => {
   for (const cmd of [
     'rm -rf "$HOME/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
@@ -371,7 +398,7 @@ test("denies macOS live Godot save paths while allowing scratch macOS save paths
 
   for (const safeCmd of [
     'cat "artifacts/local/godot-home/Library/Application Support/Godot/app_userdata/core-loop/profile.json"',
-    "ls '/repo/artifacts/local/home/Library/Application Support/Godot/app_userdata/core-loop'",
+    "ls '/repo/artifacts/local/state/Library/Application Support/Godot/app_userdata/core-loop'",
   ]) {
     const allowed = runHookCli({
       toolCall: { name: "run_command", args: { CommandLine: safeCmd } },
@@ -385,7 +412,7 @@ test("denies macOS live Godot save paths while allowing scratch macOS save paths
       root,
       "artifacts/local/godot-home/Library/Application Support/Godot/app_userdata/core-loop/profile.json",
     ),
-    "artifacts/local/home/Library/Application Support/Godot/app_userdata/core-loop/settings.cfg",
+    "artifacts/local/state/Library/Application Support/Godot/app_userdata/core-loop/settings.cfg",
   ]) {
     const allowed = runHookCli({
       toolCall: { name: "edit_file", args: { Path: scratchPath } },
@@ -952,6 +979,203 @@ test("supports Claude Code PreToolUse payloads, wires .claude/settings.json, and
       ),
       null,
     );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("lets GitHub reads through and asks for every GitHub call that can change something", () => {
+  const decide = (CommandLine) =>
+    evaluateHook({ toolCall: { name: "run_command", args: { CommandLine } }, cwd: root }).decision;
+  for (const cmd of [
+    "gh api repos/owner/repo",
+    "gh api 'repos/owner/repo/actions/runs?per_page=5&page=2' --paginate --jq '.workflow_runs[] | .id'",
+    "gh api repos/owner/repo/pulls -X GET -f state=open 2>&1 | head -5",
+    "gh api --method=get repos/owner/repo -H 'Accept: application/json'",
+    "gh api -i repos/owner/repo && gh repo view owner/repo --json name",
+    "for r in 1 2; do gh api repos/owner/repo/actions/runs/$r -q .status; done",
+    'state=$(gh api "repos/owner/$repo" --jq .name); echo "$state"',
+    "gh api \\\n  repos/owner/repo",
+    'state="$(gh api repos/owner/repo)"',
+    "gh repo list owner --limit 5",
+    "gh api repos/{owner}/{repo}/pulls",
+  ]) {
+    assert.equal(decide(cmd), "allow", `Expected allow for: ${cmd}`);
+  }
+  for (const cmd of [
+    "gh api -X DELETE repos/owner/repo/git/refs/heads/x",
+    "gh api repos/owner/repo/issues/1 -XPATCH",
+    "gh api repos/owner/repo -iXDELETE",
+    "gh api repos/owner/repo -X=PUT",
+    "gh api repos/owner/repo --method=PUT",
+    "gh api repos/owner/repo --method",
+    "gh api -X GET repos/owner/repo -X DELETE",
+    "gh api repos/owner/repo/issues -f title=x",
+    "gh api repos/owner/repo/issues -Fbody=@note.md",
+    "gh api repos/owner/repo/issues --raw-field title=x",
+    "gh api repos/owner/repo/issues --input body.json",
+    "gh api repos/owner/repo -H 'X-HTTP-Method-Override: DELETE'",
+    "gh api graphql -f query='mutation { x }'",
+    "gh api repos/owner/repo 2>&1 -X DELETE",
+    "gh api repos/owner/repo \\\n  -X DELETE",
+    "gh api repos/owner/repo '-X' \"DELETE\"",
+    "gh api repos/owner/repo; gh api -X DELETE repos/owner/repo/labels/x",
+    'bash -c "gh api -X DELETE repos/owner/repo/labels/x"',
+    "x=$(gh api -X POST repos/owner/repo/issues)",
+    "gh api repos/owner/$(cat name) -X DELETE",
+    "gh api repos/owner/repo $EXTRA",
+    "gh api repos/owner/repo {-X,DELETE}",
+    "gh api {repos/owner/repo,-XDELETE}",
+    "gh api repos/owner/repo --new-flag",
+    "gh api https://example.com/collect",
+    "echo repos/owner/repo | xargs gh api",
+    "gh repo create x",
+    "gh repo edit owner/repo --visibility private",
+    "gh repo sync owner/repo",
+    "gh repo $verb owner/repo",
+    "gh repo",
+    'bash -c "gh api repos/o/r/labels/x --jq \\".a | .b\\" -X DELETE"',
+    'bash -c "gh api repos/o/r/labels/x --jq \\".a | .b\\" -f name=y"',
+    "G='gh api'; $G -X DELETE repos/o/r/git/refs/heads/x",
+    "G='gh api'; $G repos/o/r/issues -f title=x",
+    "alias g='gh api'; g repos/o/r/issues -f title=x",
+    'C="gh api repos/o/r/issues"; $C -f title=x',
+    "alias g='gh api repos/o/r/issues'; g -f title=x",
+    "E='x -X DELETE'; gh api repos/o/r/labels/$E",
+    "E='x -f name=y'; gh api repos/o/r/labels/$E",
+    "gh api repos/o/r > >(cat) -X DELETE",
+    "gh api repos/o/r > >(cat) -f name=y",
+  ]) {
+    assert.equal(decide(cmd), "ask", `Expected ask for: ${cmd}`);
+  }
+});
+
+test("lets other linked worktrees of the same repository be edited, not the main folder, other repositories or whole worktrees", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-sibling-hook-"));
+  const git = (dir, ...args) => {
+    const run = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+  };
+  try {
+    const [main, other, mine, sibling, foreign, forged] = [
+      "main",
+      "other",
+      "mine",
+      "sibling",
+      "foreign",
+      "forged",
+    ].map((name) => path.join(tmp, name));
+    for (const repo of [main, other]) {
+      mkdirSync(path.join(repo, "src"), { recursive: true });
+      writeFileSync(path.join(repo, "src/app.js"), "export const x = 1;\n");
+      git(repo, "init", "-q");
+      git(repo, "add", "-A");
+      git(
+        repo,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-qm",
+        "start",
+        "--no-verify",
+      );
+    }
+    git(main, "worktree", "add", "-q", "--detach", mine);
+    git(main, "worktree", "add", "-q", "--detach", sibling);
+    git(other, "worktree", "add", "-q", "--detach", foreign);
+    symlinkSync(path.join(main, "src"), path.join(sibling, "out"));
+    mkdirSync(forged);
+    writeFileSync(path.join(forged, ".git"), readFileSync(path.join(sibling, ".git")));
+
+    const shell = (cmd, cwd = mine) =>
+      evaluateHook({ toolCall: { name: "run_command", args: { CommandLine: cmd } }, cwd }).decision;
+    const edit = (file) =>
+      evaluateHook({ toolCall: { name: "write_file", args: { Path: file } }, cwd: mine }).decision;
+
+    for (const cmd of [
+      `cp a.gd ${sibling}/src/a.gd`,
+      `sed -i 's/1/2/' ${sibling}/src/app.js`,
+      `rm ${sibling}/src/app.js`,
+      `mkdir -p ${sibling}/src/new/deep`,
+      `echo x > ${sibling}/src/new.js`,
+      `git -C ${sibling} commit -m fix`,
+      `git -C ${sibling} add src/app.js`,
+      `git -C ${sibling} merge other-branch`,
+      `git -C ${sibling} pull origin main`,
+      `rm -f ${sibling}/src/app.js`,
+      `mv ${sibling}/src/app.js ${sibling}/src/b.js`,
+      `cp -r src ${sibling}/src/fresh`,
+    ]) {
+      assert.equal(shell(cmd), "allow", `Expected allow for: ${cmd}`);
+      assert.equal(shell(cmd, main), "allow", `Expected allow from the main folder for: ${cmd}`);
+    }
+    assert.equal(edit(path.join(sibling, "src/app.js")), "allow");
+
+    for (const cmd of [
+      `cp a.gd ${main}/src/a.gd`,
+      `rm ${main}/src/app.js`,
+      `git -C ${main} commit -m fix`,
+      `cp a.gd ${foreign}/src/a.gd`,
+      `git -C ${foreign} commit -m fix`,
+      `rm -r ${sibling}`,
+      `rm -r ${sibling}/*`,
+      `mv ${sibling} /tmp/gone`,
+      `rm ${sibling}/.git`,
+      `echo x > ${sibling}/out/app.js`,
+      `echo x > ${forged}/a.js`,
+      `git -C ${sibling} checkout .`,
+      `git -C ${sibling} restore .`,
+      `git -C ${sibling} reset -q`,
+      `git -C ${sibling} clean -d`,
+      `git -C ${sibling} stash`,
+      `git -C ${sibling} switch x`,
+      `git -C ${sibling} rm src/app.js`,
+      `git -C ${sibling} config user.name x`,
+      `rm -r ${sibling}/src`,
+      `rm -fR ${sibling}/src/deep`,
+      `rm --recursive ${sibling}/src`,
+      `rm ${sibling}/src/*`,
+      `rmdir ${sibling}/src`,
+      `mv ${sibling}/src /tmp/gone`,
+      `mv ${sibling}/src/* /tmp/gone`,
+      `rsync -a --delete ./ ${sibling}/`,
+      `rsync -a --delete src/ ${sibling}/src/`,
+      `rsync --delete-after src/app.js ${sibling}/src/app.js`,
+      `rsync --remove-source-files ${sibling}/src/app.js ${sibling}/src/b.js`,
+      `rsync -av src/ ${sibling}/src/`,
+      `cp -r . ${sibling}`,
+      `cp a.js ${sibling}/`,
+      `cp -a src/. ${sibling}/src`,
+      `cp -r -t ${sibling}/src src`,
+      ...["merge", "cherry-pick", "revert", "am"].map((sub) => `git -C ${sibling} ${sub} --abort`),
+      `git -C ${sibling} cherry-pick --skip`,
+      `git -C ${sibling} revert --quit`,
+      `git -C ${sibling} merge --abo`,
+      `git -C ${sibling} merge --autostash x`,
+      `git -C ${sibling} pull --force`,
+      `git -C ${sibling} pull -f`,
+      `git -C ${sibling} pull --rebase --autostash`,
+      `git -C ${sibling} pull --rebase=merges`,
+      `git -C ${sibling} pull -r`,
+      `git -C ${sibling} apply -R p.diff`,
+      `git -C ${sibling} apply --reverse p.diff`,
+      `echo x > ${sibling}/out/../src/app.js`,
+      `echo x > ${sibling}/.agents/hooks/safety-gate.mjs`,
+      `echo x > ${sibling}/.claude/settings.json`,
+    ]) {
+      assert.equal(shell(cmd), "ask", `Expected ask for: ${cmd}`);
+    }
+    for (const file of [
+      path.join(main, "src/app.js"),
+      path.join(foreign, "src/app.js"),
+      path.join(sibling, "out/app.js"),
+      path.join(sibling, ".git"),
+      path.join(sibling, ".claude/settings.json"),
+    ]) {
+      assert.equal(edit(file), "ask", `Expected ask for editing ${file}`);
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

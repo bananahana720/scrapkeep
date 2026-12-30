@@ -3,9 +3,13 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { mayChangeGitHub } from "./github-reads.mjs";
+import { describeWrite, isSiblingCheckout } from "./sibling-checkout.mjs";
+import { queueRefusal, shellWords } from "./queue-rule.mjs";
 
+// quirk: The pattern also covers the folders above the saves; engine builds and export templates in there stay open for tools.
 const LIVE_SAVE_SEGMENT =
-  /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)\/app_userdata\/core-loop(?:\b|\/|$)/i;
+  /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)(?:\/app|\/?(?:$|[\s"'`;|&()<>*?{[]))/i;
 const SCRATCH_ARTIFACTS_PREFIX = /(?:^|\/)artifacts\/local(?:\/|$)/;
 const ANTIGRAVITY_BRAIN_RE = /(?:^|\/)(?:\.gemini\/antigravity|antigravity-acp)\/brain(?:\/|$)/;
 const SHARED_CONFIG_PATH_RE = /^\/(?:home|Users)\/[^/]+\/(\.config|\.claude)(?:\/|$)/;
@@ -51,7 +55,6 @@ const GH_REPO_DELETE = /\bgh\s+repo\s+delete\b/;
 const PKILL_F = /\bpkill\b[^\n;|&]*\s-[a-zA-Z0-9]*f\b/;
 const NPM_PKG_MUTATE =
   /\bnpm\s+(?:install|i|uninstall|remove|rm|add|update|up|pkg\s+(?:set|delete))(?:\s|$)/;
-const GH_REPO_OR_API = /\bgh\s+(?:repo|api)\b/;
 
 const FILE_WRITE_TOOLS = new Set([
   "edit_file",
@@ -389,7 +392,7 @@ function isInsideTmp(absPath) {
   );
 }
 
-function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
+function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot, how = {}) {
   const text = String(rawPath ?? "").trim();
   if (!text) return null;
   if (text === "/dev/null" || text.startsWith("/dev/") || /^&\d+$/.test(text)) return null;
@@ -434,6 +437,7 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
 
   const targetRepo = findRepoRootForPath(absPath);
   if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
+    if (isSiblingCheckout(absPath, targetRepo, repoRoot, { ...how, written: text })) return null;
     return "Modifying another git repository outside this repo root requires explicit user approval.";
   }
 
@@ -444,8 +448,8 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
   return null;
 }
 
-function extractSegmentCommand(segment) {
-  const tokens = tokenize(segment);
+function extractSegmentCommand(segment, words = tokenize) {
+  const tokens = words(segment);
   const envVars = new Set();
   let i = 0;
   while (i < tokens.length) {
@@ -916,7 +920,15 @@ export function formatHookOutput(payload, result) {
   };
 }
 
-export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProjectGodot } = {}) {
+export function queueHere(env = process.env, home = os.homedir()) {
+  if (!existsSync(path.join(home, ".local", "bin", "cpuq"))) return null;
+  return { held: Boolean(env.CPUQ_HELD) };
+}
+
+export function evaluateHook(
+  payload,
+  { inspectProjectGodot = defaultInspectProjectGodot, queue = null } = {},
+) {
   const toolName = payload?.toolCall?.name ?? payload?.tool_name ?? "";
   const args = payload?.toolCall?.args ?? payload?.tool_input ?? {};
   const cwd = payload?.cwd ?? "";
@@ -934,7 +946,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     ].filter((value) => typeof value === "string" && value.length > 0);
     if (candidatePaths.some((value) => touchesLiveSaveFilePath(value))) {
       return deny(
-        "Denied: never access live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
+        "Denied: never access live Godot saves in app_userdata or list the folders above them. Use artifacts/local/ instead.",
       );
     }
     return allow();
@@ -954,7 +966,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     const normPath = targetPath.replace(/\\/g, "/");
     if (touchesLiveSaveFilePath(targetPath)) {
       return deny(
-        "Denied: never modify live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
+        "Denied: never modify live Godot saves in app_userdata or list the folders above them. Use artifacts/local/ instead.",
       );
     }
     if (normPath === "package-lock.json" || normPath.endsWith("/package-lock.json")) {
@@ -1012,7 +1024,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     }
     if (touchesLiveSavePath(cmd)) {
       return deny(
-        "Denied: never access or modify live Godot saves under ~/.local/share/godot/app_userdata/core-loop. Set XDG_DATA_HOME/HOME under artifacts/local/.",
+        "Denied: never access or modify live Godot saves under ~/.local/share/godot/app_userdata or list the folders above them. Set XDG_DATA_HOME/HOME under artifacts/local/.",
       );
     }
 
@@ -1023,6 +1035,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     let exportedSaveIsolation = false;
     const assignedEnvVars = new Set();
     let askReason = null;
+    let bareGodot = false;
 
     for (const seg of segments) {
       const parsed = extractSegmentCommand(seg);
@@ -1051,13 +1064,17 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
         );
       }
 
-      if (isGodotCommand(parsed.cmdToken, parsed.cmdName)) {
-        const isInfoOnly = parsed.args.some(
+      const readings = [parsed, extractSegmentCommand(seg, shellWords)];
+      const godot = readings.find((r) => isGodotCommand(r.cmdToken, r.cmdName));
+      if (godot) {
+        const isInfoOnly = godot.args.some(
           (a) => a === "--version" || a === "--help" || a === "-h",
         );
         const hasSaveIsolation =
-          exportedSaveIsolation || [...parsed.envVars].some((k) => SAVE_ISOLATION_VAR_RE.test(k));
+          exportedSaveIsolation ||
+          readings.some((r) => [...r.envVars].some((k) => SAVE_ISOLATION_VAR_RE.test(k)));
         if (!isInfoOnly && !hasSaveIsolation) {
+          bareGodot = true;
           askReason ??=
             "Bare godot invocation without HOME or XDG_DATA_HOME save isolation can touch live Godot saves; use npm run / node scripts/ or isolate HOME/XDG_DATA_HOME under artifacts/local/.";
         }
@@ -1065,7 +1082,12 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
 
       const git = parseGitInvocation(parsed);
       for (const target of extractShellMutationTargets(seg, parsed, git)) {
-        const externalReason = classifyExternalWriteTarget(target, baseCwd, repoRoot);
+        const externalReason = classifyExternalWriteTarget(
+          target,
+          baseCwd,
+          repoRoot,
+          describeWrite(parsed, git),
+        );
         if (externalReason) {
           askReason ??= externalReason;
         }
@@ -1152,13 +1174,28 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       }
     }
 
+    const refusal =
+      queue &&
+      queueRefusal(cmd, {
+        ...queue,
+        root: repoRoot,
+        isolation: SAVE_ISOLATION_VAR_RE,
+        isGodot: (token) => isGodotCommand(token, path.posix.basename(token)),
+      });
+    if (refusal) return deny(refusal);
+    if (queue && bareGodot) {
+      return deny(
+        `Refused: a godot call without its own save folder writes to the live saves. Put XDG_DATA_HOME="$PWD/artifacts/local/h/data" in front of it (text for a file is better written with the Write tool).`,
+      );
+    }
+
     if (askReason) return ask(askReason);
     if (NPM_PKG_MUTATE.test(cmd)) {
       return ask(
         "Dependency mutations (npm install/uninstall/update/pkg) require explicit user approval. Use npm ci for lockfile installs.",
       );
     }
-    if (GH_REPO_OR_API.test(cmd)) {
+    if (mayChangeGitHub(cmd)) {
       return ask("Confirm before running GitHub repo/API mutations (gh repo / gh api).");
     }
     return allow();
@@ -1179,7 +1216,7 @@ function main() {
     );
     return;
   }
-  const result = evaluateHook(payload);
+  const result = evaluateHook(payload, { queue: queueHere() });
   const formatted = formatHookOutput(payload, result);
   if (formatted !== null) {
     process.stdout.write(JSON.stringify(formatted) + "\n");
