@@ -2,6 +2,11 @@
 const GH_CALL = /\bgh\s+(repo|api)\b/g;
 const TOKEN = /(?:"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]|[^\s"'\\])+/g;
 
+// quirk: A write method anywhere counts, also behind quotes, variables and aliases that the reader below cannot follow.
+const WRITE_VERB = /\b(?:delete|patch|post|put)\b/i;
+const CALL_IN_VARIABLE = /\w=["']\s*gh\s/;
+const OPTION_IN_VARIABLE = /\w=\$?(?:"[^"]*\s-|'[^']*\s-|["']?-)/;
+
 const API_SWITCHES = new Set([
   "--include",
   "--paginate",
@@ -19,6 +24,8 @@ function callWords(text) {
   let end = 0;
   for (; end < text.length; end += 1) {
     const ch = text[end];
+    if (!quote && (ch === "<" || ch === ">") && text[end + 1] === "(") return null;
+    if (ch === "\\" && /["']/.test(text[end + 1] ?? "")) return null;
     if (quote !== "'" && (ch === "`" || (ch === "$" && text[end + 1] === "("))) return null;
     if (ch === "\\" && quote !== "'") {
       end += 1;
@@ -78,9 +85,12 @@ export function mayChangeGitHub(cmd) {
   const calls = [...text.matchAll(GH_CALL)];
   if (!calls.length) return false;
   if (/\b(?:xargs|parallel|eval)\b/.test(text)) return true;
+  if ([WRITE_VERB, CALL_IN_VARIABLE, OPTION_IN_VARIABLE].some((sign) => sign.test(text)))
+    return true;
   return calls.some((call) => {
-    const words = callWords(text.slice(call.index + call[0].length));
-    if (!words) return true;
+    const rest = text.slice(call.index + call[0].length);
+    const words = /^["']/.test(rest) ? null : callWords(rest);
+    if (!words?.length) return true;
     return !(call[1] === "api" ? apiOnlyReads(words) : repoOnlyReads(words));
   });
 }
