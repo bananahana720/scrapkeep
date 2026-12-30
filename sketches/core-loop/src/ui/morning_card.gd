@@ -51,9 +51,13 @@ const FACE_STEP := 116.0
 const SCRAP := Vector2(66.0, 420.0)
 const SCRAP_PAD := 18.0
 const SCRAP_WIDE := 330.0
-const LEDGER_ROW := 42.0
+const LEDGER_ROW := 36.0
 const LEDGER_SIZE := 24
 const LEDGER_ICON := 26.0
+const LEDGER_INDENT := 58.0
+const KEPT := "your own tools"
+# What can go with a run, and the word for one of it.
+const ONE := {"cogs": "cog", "parts": "part", "panels": "panel"}
 
 var holes := 1
 var line := ""
@@ -212,12 +216,22 @@ static func draw_paper(on: CanvasItem, box: Rect2) -> void:
 	on.draw_rect(box, PAPER_EDGE, false, 2.0)
 
 
-# `said` has `cogs` and `parts`, counts that went with the run, and `tools`, the pictures of what stayed.
-# Each row is its word, then its pieces. A piece is a picture, or ["cogs" or "parts", count].
+static func counted(what: String, count: int) -> String:
+	return "%d %s" % [count, ONE[what] if count == 1 else what]
+
+
+# `said` has `cogs`, `parts` and `panels`, the counts that went with the run. Without them nothing is known.
+# Each row is its heading, what its picture shows, and the words beside that.
 static func ledger_rows(said: Dictionary) -> Array:
-	var gone := ["cogs", "parts"].filter(func(what: String) -> bool: return int(said.get(what, 0)) > 0) \
-		.map(func(what: String) -> Array: return [what, int(said[what])])
-	return [["Gone", gone], ["Kept", said.get("tools", [])]].filter(func(row: Array) -> bool: return not row[1].is_empty())
+	var out := []
+	if not said.has("cogs"):
+		return out
+	for what: String in ONE:
+		var count := int(said.get(what, 0))
+		if count > 0:
+			out.append(["Gone" if out.is_empty() else "", what, counted(what, count)])
+	out.append(["Kept", "", KEPT])
+	return out
 
 
 static func ledger_height(said: Dictionary) -> float:
@@ -228,33 +242,34 @@ static func draw_ledger(on: CanvasItem, at: Vector2, said: Dictionary) -> void:
 	var hand := UiFonts.handwriting()
 	for row: Array in ledger_rows(said):
 		var middle := at.y + LEDGER_ROW * 0.5
-		on.draw_string(hand, Vector2(at.x, middle + LEDGER_SIZE * 0.35), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
-		var x := at.x + 58.0
-		for piece in row[1]:
-			var box := Rect2(x, middle - LEDGER_ICON * 0.5, LEDGER_ICON, LEDGER_ICON)
-			x += LEDGER_ICON + 7.0
-			if piece is Texture2D:
-				on.draw_texture_rect(piece, box, false, PENCIL)
-				continue
-			_draw_metal(on, box.get_center(), piece[0] == "cogs")
-			var count := "-%d" % piece[1]
-			on.draw_string(hand, Vector2(x, middle + LEDGER_SIZE * 0.35), count, HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
-			x += hand.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE).x + 18.0
+		var foot := middle + LEDGER_SIZE * 0.35
+		on.draw_string(hand, Vector2(at.x, foot), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
+		var x := at.x + LEDGER_INDENT
+		if row[1] != "":
+			_draw_metal(on, Vector2(x + LEDGER_ICON * 0.5, middle), row[1])
+			x += LEDGER_ICON + 9.0
+		on.draw_string(hand, Vector2(x, foot), row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
 		at.y += LEDGER_ROW
 
 
-# A cog has teeth, a part is the nut that held it.
-static func _draw_metal(on: CanvasItem, at: Vector2, teeth: bool) -> void:
+# A cog has teeth, a part is the nut that held it, a panel is a plate with its two rivets.
+static func _draw_metal(on: CanvasItem, at: Vector2, what: String) -> void:
 	var reach := LEDGER_ICON * 0.5
-	var rim := PackedVector2Array()
-	for i in 6:
-		rim.append(at + Vector2.from_angle(TAU * i / 6.0) * reach)
+	if what == "panels":
+		on.draw_rect(Rect2(at - Vector2(reach, reach * 0.7), Vector2(reach, reach * 0.7) * 2.0), PENCIL)
+		for way: float in [-1.0, 1.0]:
+			on.draw_circle(at + Vector2(way * reach * 0.6, 0.0), reach * 0.2, PAPER, true, -1.0, true)
+		return
+	var teeth := what == "cogs"
 	if teeth:
 		for i in 8:
 			var way := Vector2.from_angle(TAU * i / 8.0)
 			on.draw_line(at + way * reach * 0.6, at + way * reach, PENCIL, 5.0, true)
 		on.draw_circle(at, reach * 0.74, PENCIL, true, -1.0, true)
 	else:
+		var rim := PackedVector2Array()
+		for i in 6:
+			rim.append(at + Vector2.from_angle(TAU * i / 6.0) * reach)
 		on.draw_colored_polygon(rim, PENCIL)
 	on.draw_circle(at, reach * (0.32 if teeth else 0.48), PAPER, true, -1.0, true)
 
