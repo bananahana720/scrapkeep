@@ -120,6 +120,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const CORE_NODE := "HeroCore"
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const PILOTS := {
@@ -1261,6 +1262,11 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 	return carriage
 
 
+# The part of the ball that rolls, or null before it is dressed.
+static func rolling_shell(player: Node) -> Node3D:
+	return player.roll_node().get_parent().find_child(CORE_NODE, true, false) as Node3D if player != null else null
+
+
 # The carriage and the arm on it point where the rope goes, whether the hook holds something, flies or comes home.
 func steer_hook(pod: Node3D, kit, view, delta: float, carriage: Node3D = null) -> void:
 	var hooked: bool = kit.get("hooked") == true
@@ -1816,7 +1822,7 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 		return {}
 	var core: Node3D = parts.core
 	var pod: Node3D = parts.pod
-	core.name = "HeroCore"
+	core.name = CORE_NODE
 	pod.name = "HeroPod"
 	BallLooks.replate(ball_look(), core)
 	BallLooks.furnish(ball_look(), pod)

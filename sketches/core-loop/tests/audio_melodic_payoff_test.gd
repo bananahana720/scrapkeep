@@ -2,6 +2,7 @@ extends SceneTree
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
+const Handmade := preload("res://src/core/handmade.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Music := preload("res://src/presentation/music_engine.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
@@ -77,12 +78,14 @@ func _ladders() -> void:
 
 
 func _chain_bite(game: Node, audio) -> void:
+	Handmade.tune = false
 	audio.cue_log.clear()
 	for links in range(2, 9):
 		game.player.chain.links = links
 		audio._last_start.clear()
 		audio._on_chain_state("chain_link", "")
 	game.player.chain.links = 0
+	Handmade.reset_for_tests()
 	var rungs: Array = audio.cue_log.filter(func(e: Array): return e[1] == "line_bite").map(func(e: Array): return _semitones(float(e[4])))
 	var on_ladder: bool = rungs.all(func(st: int): return posmod(Bank.BITE_MIDI + st - Harmony.HOME, 12) in Harmony.PENTATONIC)
 	t.check("chain bite climbs the ladder", rungs == [3, 5, 8, 10, 12, 12, 12] and on_ladder,
