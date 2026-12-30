@@ -6,7 +6,9 @@ What Scrapkeep is, who it is for, and how to choose when two good things collide
 
 You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D role-playing roguelite: roll, bank, launch, grapple and smash through open parks, build a pilot's kit, and beat the machines that run the place.
 
-The target is a finished alpha of about 90 minutes (never under 75, measured), good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
+The target is a finished alpha of about 90 minutes over several runs together, with 45 to 55 minutes for one won run. It must be good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
+
+Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvage and tinkering energy, high-risk greed, and crunchy retro-tech and analog feedback.
 
 ## What every part must do
 
@@ -52,7 +54,14 @@ A big effect gives way when it hides a danger or costs too much frame time.
 
 ## Settled, do not reopen
 
-Rigid-body rolling, open parks, weathered materials with grounded light, four-phase bosses, the chosen music, ball and dash shown together on the display, and no hit marks at the crosshair.
+- The ball is a rigid body with real weight. Beating a Warden makes it heavy.
+- Roll on: a light machine flies aside.
+- Wall jumps and throws go where the player looks.
+- The ball hops only after a real fall.
+- Parks are open. Bosses have four phases.
+- The curated systems stay on, and the item catalogue stays pruned.
+- Weathered materials under grounded light, and the chosen music.
+- The display shows ball and dash together, with no hit marks at the crosshair.
 
 ## Ready to play means
 
