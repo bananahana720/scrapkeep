@@ -81,6 +81,7 @@ func _drawn() -> void:
 				var share := _apart(await _shot(), bare, at)
 				var _read_held := _t.check("%s, %s, %d m off: it reads without colour" % [ground, row[0], EYE.z + away], share > (0.12 if away == 0.0 else 0.25), "%.2f of its pixels" % share)
 	await _small(paint)
+	await _arm(paint)
 
 
 # Of a small or narrow mark far off the dark may not take the red. With --plant-wide-rim all four fail.
@@ -109,6 +110,36 @@ func _small(paint: StandardMaterial3D) -> void:
 					var colour := shot.get_pixel(x, y)
 					red += int(colour.r - colour.g > 0.4)
 		var _red_held := _t.check("%s, %d m off: it stays red" % [row[0], FAR_M], float(red) / maxi(all, 1) > row[3], "%d of %d pixels" % [red, all])
+
+
+# A sweeping arm stays a red bar, and a metre beside its middle lies no dark.
+func _arm(paint: StandardMaterial3D) -> void:
+	paint.albedo_color = GROUNDS["sand"]
+	var at := Vector3(0.0, 0.0, EYE.z - 40.0)
+	var front := 0.7
+	_light.forget()
+	_light.show_zone({"form": "radial", "type": Threat.Type.WAVE, "tone": Palette.HAZARD, "reach": 3.5, "centre": at, "r_in": 6.0, "r_out": 23.0,
+			"a0": PI / 2.0 + front, "a1": PI / 2.0 - front, "front": front, "live": true}, func(_p: Vector3) -> float: return 0.0)
+	var shot := await _shot()
+	_light.visible = false
+	var bare := await _shot()
+	_light.visible = true
+	var red := 0
+	var arm := 0
+	var left := 0
+	for y in shot.get_height():
+		for x in shot.get_width():
+			var spot := _ground_at(x, y, shot) - at
+			if spot.z < 8.0 or spot.z > 21.0:
+				continue
+			var colour := shot.get_pixel(x, y)
+			if absf(spot.x) < 0.5:
+				arm += 1
+				red += int(colour.r - colour.g > 0.4)
+			elif absf(spot.x) > 1.0 and absf(spot.x) < 3.0:
+				left += int(absf(_grey(colour) - _grey(bare.get_pixel(x, y))) > APART)
+	var _arm_held := _t.check("a sweeping arm stays red", arm > 0 and red > 0.5 * arm, "%d of %d pixels" % [red, arm])
+	var _left_held := _t.check("the dark keeps close to the arm on both sides", left == 0, "%d pixels" % left)
 
 
 # Whether a spot, counted from the middle of the picture's mark, lies in the zone.

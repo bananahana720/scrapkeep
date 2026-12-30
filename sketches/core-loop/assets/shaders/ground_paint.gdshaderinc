@@ -112,8 +112,19 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 		float spoke = inside * (1.0 - smoothstep(-px, px, front));
 		float veil = inside * ahead * mix(gap_alpha, 0.2, bar);
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
-		// A danger's arm has the dark rim down both its sides.
-		float beside = danger ? inside * smoothstep(-px, px, front) * (1.0 - smoothstep(inset - px, inset + px, front)) : 0.0;
+		float beside = 0.0;
+		if (danger) {
+			// The arm's own dark: a line before it, and a thin one inside its rear edge, so none lies where it has passed.
+			// `flicker` is its half width. Its pixels are counted across the arm, not across the outline.
+			vec2 side = vec2(-p.y, p.x) / max(length(p), 0.01);
+			float arm_px = clamp(abs(dot(spot_px.xy, side)) + abs(dot(spot_px.zw, side)), 0.002, 0.6);
+			float lead_w = max(danger_rim_m, clamp(0.5 * flicker, 1.6 * arm_px, danger_rim_px * arm_px));
+			float rear_w = min(1.6 * arm_px, 0.5 * flicker);
+			float lead = smoothstep(-arm_px, arm_px, front) * (1.0 - smoothstep(lead_w - arm_px, lead_w + arm_px, front));
+			float rear = smoothstep(-rear_w - arm_px, -rear_w + arm_px, front) * (1.0 - smoothstep(-arm_px, arm_px, front));
+			beside = inside * mix(rear, lead, ahead);
+			line = max(edge * ahead, inside * (1.0 - smoothstep(-arm_px, arm_px, front))) * edge_alpha;
+		}
 		return vec2(max(line, veil) * (1.0 - beside), beside);
 	}
 	if (kind == HATCH) {
@@ -162,7 +173,7 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 	if (danger) {
 		float inside = 1.0 - smoothstep(-px, px, d);
 		float rim = inside * smoothstep(-rim_w - px, -rim_w + px, d);
-		if (kind == SWEEP) {
+		if (kind == SWEEP || kind == HATCH) {
 			// Where the arm has passed nothing is left to fear.
 			rim *= max(ahead, 1.0 - smoothstep(-px, px, front));
 		}
