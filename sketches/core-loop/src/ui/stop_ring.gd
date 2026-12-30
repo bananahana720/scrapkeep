@@ -180,12 +180,12 @@ func _drawn_dir(dir: Vector2) -> Vector2:
 	return Vector2(dir.x, dir.y * SQUASH).normalized()
 
 
-func _on_ring(centre: Vector2, dir: Vector2, radius: float) -> Vector2:
+func on_ring(centre: Vector2, dir: Vector2, radius: float) -> Vector2:
 	return centre + Vector2(dir.x, dir.y * SQUASH) * radius
 
 
-# {centre, ball_px, scale_px, radius} on the screen, empty while there is nothing to draw or no ball to draw it round.
-func _ring() -> Dictionary:
+## {centre, ball_px, scale_px, radius} on the screen, empty while there is nothing to draw or no ball to draw it round.
+func screen_place() -> Dictionary:
 	if game == null or not shown() and wedges.is_empty():
 		return {}
 	var cam: Camera3D = game.camera.cam
@@ -201,7 +201,7 @@ func _ring() -> Dictionary:
 ## What the spikes cover on the screen at their whole length, the blade and the badge apart: no other sign belongs there.
 func rooms() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	var ring := _ring() if is_visible_in_tree() else {}
+	var ring := screen_place() if is_visible_in_tree() else {}
 	if ring.is_empty():
 		return out
 	var scale_px: float = ring.scale_px
@@ -210,7 +210,7 @@ func rooms() -> Array[Rect2]:
 	for wedge: Dictionary in wedges:
 		if not wedge.has("left"):
 			continue
-		var foot := _on_ring(centre, wedge.dir, reach)
+		var foot := on_ring(centre, wedge.dir, reach)
 		var dir := centre.direction_to(foot)
 		var blade := Rect2(foot, Vector2.ZERO).expand(foot + dir * SPIKE_LENGTH * scale_px)
 		out.append(blade.grow((SPIKE_HALF * maxf(absf(dir.x), absf(dir.y)) + SPIKE_RIM) * scale_px))
@@ -219,7 +219,7 @@ func rooms() -> Array[Rect2]:
 
 
 func _draw_spikes() -> void:
-	var ring := _ring()
+	var ring := screen_place()
 	if ring.is_empty():
 		return
 	for wedge: Dictionary in wedges:
@@ -228,7 +228,7 @@ func _draw_spikes() -> void:
 
 
 func _draw() -> void:
-	var ring := _ring()
+	var ring := screen_place()
 	if ring.is_empty():
 		return
 	var centre: Vector2 = ring.centre
@@ -244,8 +244,8 @@ func _draw() -> void:
 		var tip_at := lerpf(radius + WEDGE_REACH * scale_px, ball_px * 0.92, near)
 		var half := (WEDGE_HALF + WEDGE_GROW * near) * scale_px
 		var dir: Vector2 = wedge.dir
-		var tip := _on_ring(centre, dir, tip_at)
-		var base := _on_ring(centre, dir, tip_at + WEDGE_LENGTH * scale_px)
+		var tip := on_ring(centre, dir, tip_at)
+		var base := on_ring(centre, dir, tip_at + WEDGE_LENGTH * scale_px)
 		var side := (base - tip).orthogonal().normalized() * half
 		var glow := (tip - base) * 0.5 * near
 		draw_colored_polygon(PackedVector2Array([tip, base + side * 1.5 - glow, base - side * 1.5 - glow]), Color(Palette.HAZARD, 0.25))
@@ -264,7 +264,7 @@ static func badge_ahead() -> float:
 
 
 func _draw_spike(canvas: CanvasItem, centre: Vector2, radius: float, scale_px: float, heard: Dictionary) -> void:
-	var foot := _on_ring(centre, heard.dir, radius + SPIKE_GAP * scale_px)
+	var foot := on_ring(centre, heard.dir, radius + SPIKE_GAP * scale_px)
 	var dir := (foot - centre).normalized()
 	var out := smoothstep(0.0, SPIKE_IN_S, CALL_S - float(heard.left))
 	var shows := clampf(float(heard.left) / SPIKE_OUT_S, 0.0, 1.0)
@@ -282,6 +282,6 @@ func _draw_way_out(centre: Vector2, radius: float, scale_px: float) -> void:
 		return
 	for i in 2:
 		var at := radius + (float(i) + _run) * DangerMark.ARROW * 1.5 * scale_px
-		var base := _on_ring(centre, way, at)
-		var dir := (_on_ring(centre, way, at + 1.0) - base).normalized()
+		var base := on_ring(centre, way, at)
+		var dir := (on_ring(centre, way, at + 1.0) - base).normalized()
 		DangerMark.draw_arrowhead(self, DangerMark.arrowhead(base, dir, DangerMark.ARROW * scale_px), scale_px)

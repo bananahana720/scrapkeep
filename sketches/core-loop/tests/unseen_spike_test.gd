@@ -163,9 +163,9 @@ func _rooms_cover_it() -> void:
 	@warning_ignore("unsafe_method_access")
 	var rooms: Array[Rect2] = ring.rooms()
 	@warning_ignore("unsafe_method_access")
-	var at: Dictionary = ring._ring()
+	var at: Dictionary = ring.screen_place()
 	@warning_ignore("unsafe_method_access", "unsafe_property_access")
-	var foot: Vector2 = ring._on_ring(at.centre, ring.wedges[0].dir, at.radius + StopRing.SPIKE_GAP * at.scale_px)
+	var foot: Vector2 = ring.on_ring(at.centre, ring.wedges[0].dir, at.radius + StopRing.SPIKE_GAP * at.scale_px)
 	var dir: Vector2 = foot.direction_to(at.centre) * -1.0
 	var missed := []
 	for point in StopRing.spike(foot, dir, StopRing.SPIKE_LENGTH * at.scale_px, StopRing.SPIKE_HALF * at.scale_px, StopRing.SPIKE_NOTCH * at.scale_px):
