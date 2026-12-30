@@ -1694,11 +1694,11 @@ const PILOT_FROM_PARK := {
 
 
 static func too_early(part_id: String, class_id: String) -> bool:
-	var run = _run_ref.get_ref() if _run_ref != null else null
+	var run: Object = _run_ref.get_ref() if _run_ref != null else null
 	if run == null:
 		return false
 	var own: Dictionary = PILOT_FROM_PARK.get(class_id, {})
-	return int(run.stage) < maxi(int(FROM_PARK.get(part_id, 1)), int(own.get(part_id, 1)))
+	return int(run.get("stage")) < maxi(int(FROM_PARK.get(part_id, 1)), int(own.get(part_id, 1)))
 
 
 static func offer_pool(class_id: String, rarities: Array) -> Array:
@@ -2252,10 +2252,10 @@ static func roll_gate(rng: RandomNumberGenerator, rarities: Array, class_id: Str
 	if stage != PATTERN_GUARANTEE_STAGE or count < 1 or holds_pattern(held) \
 			or picks.any(func(key): return key in PATTERN_PARTS):
 		return picks
-	var ready: Array = PATTERN_PARTS.filter(func(key): return not too_early(key, class_id))
+	var ready: Array = PATTERN_PARTS.filter(func(key: String) -> bool: return not too_early(key, class_id))
 	if ready.is_empty():
 		return picks
-	var eligible: Array = ready.filter(func(key): return def(key).rarity in rarities)
+	var eligible: Array = ready.filter(func(key: String) -> bool: return def(key).rarity in rarities)
 	if eligible.is_empty():
 		eligible = ready
 	if KITS.has(class_id):
