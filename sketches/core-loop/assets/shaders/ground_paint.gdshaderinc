@@ -14,6 +14,7 @@
 //   front     metres to a moving front, negative on it (RING_FRONT, SWEEP, HATCH)
 //   ahead     1 where a sweep has still to pass
 //   spot_px   how far `spot` moves over one pixel, to the right (xy) and down (zw)
+//   half_m    metres from the outline to the zone's middle, at its narrowest
 //   danger    a blow that hurts: its dark rim lies inside the outline, so nothing is drawn past it
 // Returns the colour's share of the tone and of the dark rim: x light, y rim.
 
@@ -37,6 +38,8 @@ uniform float gap_alpha = 0.056;
 // The danger rim: metres wide near the eye, and never under this many pixels far off.
 uniform float danger_rim_m = 0.14;
 uniform float danger_rim_px = 3.2;
+// But of a small mark far off it takes no more than this share of the way to the middle: the red has to stay.
+uniform float danger_rim_share = 0.28;
 uniform float danger_rim_alpha = 1.0;
 // A danger's bars grow broader far off, so that they never fall under this many pixels.
 uniform float danger_bar_px = 5.0;
@@ -147,9 +150,13 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 	return vec2(max(edge * edge_alpha, wash), rim);
 }
 
+float danger_rim(float px, float half_m) {
+	return max(danger_rim_m, clamp(danger_rim_share * half_m, 1.6 * px, danger_rim_px * px));
+}
+
 vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
-		float share, float d, float px, float front, float ahead, float edge_m, float flicker, bool danger, vec4 spot_px) {
-	float rim_w = max(danger_rim_m, danger_rim_px * px);
+		float share, float d, float px, float front, float ahead, float edge_m, float flicker, bool danger, vec4 spot_px, float half_m) {
+	float rim_w = danger_rim(px, half_m);
 	vec2 paint = paint_kind(kind, p, spot, along, across, u, span, share, d, px, front, ahead, edge_m, flicker,
 			danger ? rim_w : 0.0, danger, spot_px);
 	if (danger) {

@@ -79,6 +79,41 @@ func _drawn() -> void:
 				_light.show_zone(zone, func(_p: Vector3) -> float: return 0.0)
 				var share := _apart(await _shot(), bare, at)
 				_t.check("%s, %s, %d m off: it reads without colour" % [ground, row[0], EYE.z + away], share > (0.12 if away == 0.0 else 0.25), "%.2f of its pixels" % share)
+	await _small(paint)
+
+
+# Of a small or narrow mark far off the dark may not take the red. With --plant-wide-rim all three fail.
+func _small(paint: StandardMaterial3D) -> void:
+	paint.albedo_color = GROUNDS["sand"]
+	if T.plant_active("--plant-wide-rim"):
+		GroundLight.shared_material().set_shader_parameter("danger_rim_share", 9.0)
+	var at := Vector3(0.0, 0.0, EYE.z - FAR_M)
+	var disc := {"form": "radial", "centre": at, "r_in": 0.0, "r_out": 2.2, "a0": 0.0, "a1": TAU}
+	var lane := {"form": "lane", "centre": at, "dir": Vector3.RIGHT, "back": 4.0, "length": 4.0, "half_width": 1.5}
+	for row: Array in [["a small disc", disc, {"type": Threat.Type.INSTANT, "progress": 1.0}, 0.35], ["a narrow lane", lane, {"type": Threat.Type.LANE, "progress": 1.0}, 0.35],
+			["a lamp strip that burns", lane, {"type": Threat.Type.LANE, "lamplit": true, "live": true, "front": 1.0}, 0.2]]:
+		var zone: Dictionary = row[1].merged(row[2]).merged({"tone": Palette.HAZARD, "reach": 3.5})
+		_light.forget()
+		_light.show_zone(zone, func(_p: Vector3) -> float: return 0.0)
+		var shot := await _shot()
+		var red := 0
+		var all := 0
+		for y in shot.get_height():
+			for x in shot.get_width():
+				var spot := _ground_at(x, y, shot) - at
+				if (spot.length() < 2.2) if zone.form == "radial" else (absf(spot.x) < 4.0 and absf(spot.z) < 1.5):
+					all += 1
+					var colour := shot.get_pixel(x, y)
+					red += int(colour.r - colour.g > 0.4)
+		_t.check("%s, %d m off: it stays red" % [row[0], FAR_M], float(red) / maxi(all, 1) > row[3], "%d of %d pixels" % [red, all])
+
+
+# The point of the ground a pixel shows, far away where it shows none.
+func _ground_at(x: int, y: int, shot: Image) -> Vector3:
+	# The picture is smaller than the view the camera counts in.
+	var scale_px := root.get_visible_rect().size / Vector2(shot.get_size())
+	var ray := _cam.project_ray_normal(Vector2(x + 0.5, y + 0.5) * scale_px)
+	return EYE + ray * (EYE.y / -ray.y) if ray.y < -0.001 else Vector3.INF
 
 
 func _shot() -> Image:
@@ -92,14 +127,9 @@ func _shot() -> Image:
 func _apart(shot: Image, bare: Image, at: Vector3) -> float:
 	var all := 0
 	var off := 0
-	# The picture is smaller than the view the camera counts in.
-	var scale_px := root.get_visible_rect().size / Vector2(shot.get_size())
 	for y in range(0, shot.get_height()):
 		for x in range(0, shot.get_width()):
-			var ray := _cam.project_ray_normal(Vector2(x + 0.5, y + 0.5) * scale_px)
-			if ray.y >= -0.001:
-				continue
-			var spot := EYE + ray * (EYE.y / -ray.y)
+			var spot := _ground_at(x, y, shot)
 			if Vector2(spot.x - at.x, spot.z - at.z).length() > RADIUS:
 				continue
 			all += 1

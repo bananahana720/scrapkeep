@@ -168,9 +168,16 @@ void fragment() {
 		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px);
+	float half_m = 0.5 * (extent.y - extent.x);
+	if (origin.w > 0.5) {
+		half_m = min(extent.z, 0.5 * (extent.x + extent.y));
+	} else if (extent.x <= 0.0) {
+		half_m = extent.y;
+	}
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px, half_m);
 	float a = max(light.x, light.y);
-	float line_w = max(band.w, 1.6 * px);
+	// A danger's edge lies inside its dark rim.
+	float line_w = max(band.w, 1.6 * px) + (danger ? danger_rim(px, half_m) : 0.0);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
 	// Where the camera stands changes nothing: a warning never fades.
 	// Above a hand's breadth up a wall: no filling, only the outline and a line where the reach
