@@ -445,11 +445,7 @@ func _lens() -> void:
 
 
 func _fresh() -> void:
-	pit.hoist.phase = _fresh_phase
-	pit.hoist.height = 0.0
-	pit.hoist.speed = 0.0
-	pit.hoist.open_left = 0.0
-	pit.hoist.idle = 0.0
+	pit.hoist.reset_for_tests(0.0, _fresh_phase)
 	pit.hoist.drops.fill(0.0)
 	for i in pit.perches.size():
 		if pit.perches[i] != null:
@@ -776,10 +772,7 @@ func _lifted_ball(off: float, turn: int) -> Dictionary:
 # The machine moves on its own clock. Here the cage stands still while the ball comes by.
 func _hold_cage(up: float) -> void:
 	pit.ore.clear()
-	pit.hoist.phase = Hoist.Phase.SKIP
-	pit.hoist.height = Hoist.LEVEL * up
-	pit.hoist.speed = 0.0
-	pit.hoist.open_left = 0.0
+	pit.hoist.reset_for_tests(Hoist.LEVEL * up, Hoist.Phase.SKIP)
 
 
 # Seconds until the ball is well away from where it was, INF for a ball that never is.

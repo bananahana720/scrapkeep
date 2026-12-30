@@ -309,6 +309,19 @@ func lose_chunk(left: int) -> void:
 			_winds_back = true
 
 
+func reset_for_tests(up := 0.0, new_phase: int = Phase.SKIP) -> void:
+	phase = new_phase
+	height = up
+	speed = 0.0
+	open_left = 0.0
+	idle = 0.0
+	_hang = 0.0
+	_showing = 0.0
+	_carry = 0.0
+	_winds_back = false
+	_at = _aim()
+
+
 # True when this blow took the prop out.
 func hit_prop(ball_speed: float, heft: float) -> bool:
 	if not hanging():
