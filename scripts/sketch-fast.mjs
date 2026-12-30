@@ -103,6 +103,7 @@ export const FIT_ALWAYS = 5;
 export const FIT_BUDGET_MS = 60_000;
 export const FIT_MAX_MS = 150_000;
 export const FIT_UNTIMED_MS = 20_000;
+export const GITHUB_SLOWNESS = 1.68;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -634,6 +635,13 @@ export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
 }
 
+const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
+
+export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
+  const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
+  return timedMs === undefined ? asked > limitMs : timedMs * GITHUB_SLOWNESS > limitMs;
+}
+
 export function plan({
   picked,
   timings,
@@ -642,6 +650,7 @@ export function plan({
   solo = () => false,
   bots: knownBots = () => false,
   allowBots = false,
+  tooLong = () => false,
 }) {
   const bots = (row) =>
     row.required !== true &&
@@ -651,8 +660,12 @@ export function plan({
   const priorityRank = (row) => (row.required === true ? 0 : row.fits ? 1 : row.tier === 0 ? 2 : 3);
   const rows = [...picked].map(([test, row]) => ({ test, ...row, ms: estimate(timings, test) }));
   const botRows = rows.filter((row) => bots(row));
+  // quirk: a test no pull request has the time for would end without a verdict each time; the full run has it.
+  const longRows = rows.filter(
+    (row) => !bots(row) && !row.required && row.why !== "changed" && tooLong(row.test),
+  );
   const runnable = rows
-    .filter((row) => !bots(row))
+    .filter((row) => !bots(row) && !longRows.includes(row))
     .sort(
       (a, b) =>
         priorityRank(a) - priorityRank(b) ||
@@ -662,7 +675,7 @@ export function plan({
         a.test.localeCompare(b.test),
     );
   const kept = [];
-  const deferred = [];
+  const deferred = [...longRows];
   let spent = 0;
   let budgetSpent = 0;
   for (const row of runnable) {
@@ -2591,6 +2604,7 @@ async function runMain(registerCleanup) {
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
+      tooLong: (test) => outlastsPull(sourceOf(sketchDir, test), timings[test]),
     });
   }
   const changedTests = new Set(

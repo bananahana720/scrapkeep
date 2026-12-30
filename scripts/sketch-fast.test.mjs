@@ -38,6 +38,7 @@ import {
   addFitting,
   guardFindings,
   readChanges,
+  outlastsPull,
   guardsOnly,
   uncheckedRepairs,
   bridgeFindings,
@@ -3445,4 +3446,25 @@ test("a test that only gained a guards line is not a changed test", () => {
     part("mode_test.gd", "old mode 100644\nnew mode 100755"),
   ].join("");
   assert.deepEqual([...guardsOnly(diff)], ["tests/said_test.gd"]);
+});
+
+test("a test no pull request has time for goes to the full run, unless it is the one that changed", () => {
+  const long = "# smoke: timeout=600s\nextends SceneTree\n";
+  assert.equal(outlastsPull(long, undefined), true);
+  assert.equal(outlastsPull(long, 40_000), false);
+  assert.equal(outlastsPull(long, 300_000), true);
+  assert.equal(outlastsPull("extends SceneTree\n", undefined), false);
+  const picked = new Map([
+    ["tests/fits_test.gd", { tier: 2, fits: 1, why: "fits" }],
+    ["tests/changed_test.gd", { tier: 0, why: "changed" }],
+  ]);
+  const out = plan({ picked, timings: {}, budgetMs: 1e9, width: 1, tooLong: () => true });
+  assert.deepEqual(
+    out.parallel.map((row) => row.test),
+    ["tests/changed_test.gd"],
+  );
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/fits_test.gd"],
+  );
 });
