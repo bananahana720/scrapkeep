@@ -62,7 +62,7 @@ func _run() -> void:
 	for i in 90 * 20:
 		await physics_frame
 		if i % 90 == 0:
-			print("LOOK %d s, ball %s, %s" % [i / 90, player.shown_position().snapped(Vector3.ONE * 0.1), game.flow.state_name()])
+			print("LOOK %d s, ball %s, %s" % [roundi(i / 90.0), player.shown_position().snapped(Vector3.ONE * 0.1), game.flow.state_name()])
 		game.camera.pitch = _args.pitch
 		var ball: Vector3 = player.shown_position()
 		if ball.x < PLACES[next]:
