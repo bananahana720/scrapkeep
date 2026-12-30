@@ -172,6 +172,7 @@ func _run() -> void:
 		_escape(size)
 		_new_move(size)
 		_steer_keys(size)
+		_hot_shell(size)
 	_view_port.size = Vector2i(1600, 900)
 	_finds()
 	_gauges()
@@ -307,6 +308,45 @@ func _new_move(size: Vector2i) -> void:
 	_t.check("%s with machines all round it is not there" % size, _keys.word_rects().is_empty() and _keys.shown_glyphs().is_empty() and _keys.drawn_words().is_empty())
 	_place([])
 	_t.check("%s and comes back when they are gone" % size, _keys.word_rects().size() == 1 and _keys.shown_glyphs().size() == 1)
+
+
+# The shell is about to go off: its key is there in a crowd too, off the ball, the red mark and the striker, and does not jump about.
+func _hot_shell(size: Vector2i) -> void:
+	_keys.new_run()
+	_place([])
+	var hot := _view()
+	hot["too_hot"] = true
+	_keys.step(0.016, hot)
+	var cam := _game.camera.cam
+	var ball := cam.unproject_position(_game.player.ball)
+	var hull := Rect2(ball, Vector2.ZERO).grow(cam.unproject_position(_game.player.ball + Vector3.RIGHT).distance_to(ball))
+	_t.check("%s the hot shell's key stands beside the ball" % size, KeyGlyphs.VENT_WORD in _keys.drawn_words() and _keys.word_rects().size() == 1, str(_keys.drawn_words()))
+	_place([Vector2(1.3, -0.2)])
+	_t.check("%s it goes to the free side of a machine" % size, _clear(_keys.word_rects()), "%s, machine %s" % [_keys.word_rects(), _covers()])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
+	var among := _keys.word_rects()
+	_t.check("%s with machines all round it is still there, off the ball" % size, among.size() == 1 and not among[0].intersects(hull)
+		and _view_port.get_visible_rect().encloses(among[0]), "%s, machines %s" % [among, _covers()])
+	for i in 2:
+		LandingBook.claim(_machines[i], 0.5)
+		var key := _keys.word_rects()
+		_t.check("%s and off striker %d" % [size, i], key.size() == 1 and not key[0].intersects(_covers()[i]), "%s, striker %s" % [key, _covers()[i]])
+		LandingBook.cancel(_machines[i])
+	var changes := 0
+	var was := _side()
+	var wide := hull.size.x
+	var ticks := 2 * Engine.physics_ticks_per_second
+	for i in ticks:
+		for j in _machines.size():
+			_machines[j].global_position = cam.project_position(ball + Vector2.from_angle(TAU * (float(i) / ticks + j / 4.0)) * Vector2(1.5, 1.0) * wide, 12.0)
+		_keys.step(2.0 / ticks, hot)
+		changes += int(_side() != was)
+		was = _side()
+	_t.check("%s with four machines circling for two seconds it changes its place at most four times" % size, changes <= 4, "%d times" % changes)
+	_game.build.gates.words.append(Rect2(Vector2.ZERO, size))
+	_t.eq("%s it never lies on a find's words" % size, _keys.word_rects().size(), 0)
+	_game.build.gates.words.clear()
+	_place([])
 
 
 func _steer_keys(size: Vector2i) -> void:

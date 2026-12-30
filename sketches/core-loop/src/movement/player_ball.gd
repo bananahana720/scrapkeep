@@ -579,6 +579,11 @@ func pay_chain(at: Vector3) -> float:
 	return float(paid["mult"])
 
 
+# The shell is about to go off and the brake key would empty it now: on a line or a mount that key does something else.
+func wants_vent() -> bool:
+	return redline.fuse_left() > 0.0 and not kit.hooked and not kit.mounted
+
+
 func in_set_piece() -> bool:
 	if not set_piece_phase.is_valid():
 		return false
