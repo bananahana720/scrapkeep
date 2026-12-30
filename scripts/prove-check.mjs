@@ -158,6 +158,14 @@ export function planProof(
   return { state: "own", code, bare, why, tries: [...new Set([...named, ...tries])] };
 }
 
+const few = (files) => {
+  const more = files.length > 4 ? ` and ${files.length - 4} more` : "";
+  return `${files
+    .slice(0, 4)
+    .map((file) => path.posix.basename(file))
+    .join(", ")}${more}`;
+};
+
 export function unnamedBy(source, code) {
   return code
     .map(({ file }) => file)
@@ -358,8 +366,7 @@ async function main(argv) {
     const { name } = seen.find((row) => row.proven);
     const source = name === "sketch:lint" ? "" : readFileSync(path.join(root, name), "utf8");
     const rest = unnamedBy(source, plan.bare);
-    if (rest.length > 0)
-      console.log(`  ${name} does not name ${rest.join(", ")}: not proven one by one`);
+    if (rest.length > 0) console.log(`  ${name} does not name ${few(rest)}: not proven one by one`);
     console.log(`prove-check pass in ${seconds} s`);
     return 0;
   }
