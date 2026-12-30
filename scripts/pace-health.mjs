@@ -101,13 +101,17 @@ function main(argv) {
   const levers = given ? JSON.parse(readFileSync(given.slice(9), "utf8")) : LEVERS;
   const all = files(dir).map((file) => readRows(readFileSync(file, "utf8")));
   const whole = all.filter((rows) => rows.at(-1)?.outcome === "won");
-  console.log(`${whole.length} whole runs, ${all.length - whole.length} left out (cut off or stuck)`);
+  console.log(
+    `${whole.length} whole runs, ${all.length - whole.length} left out (cut off or stuck)`,
+  );
   const pct = (x) => `${Math.round(x * 100)} %`;
   const list = (o) =>
     Object.entries(o)
       .map(([k, n]) => `${k}: ${n}`)
       .join(", ");
-  console.log("\n| Lever | Won | Range, 95 % | Deaths by park | Last blow |\n|---|---|---|---|---|");
+  console.log(
+    "\n| Lever | Won | Range, 95 % | Deaths by park | Last blow |\n|---|---|---|---|---|",
+  );
   for (const [name, factors] of Object.entries(levers)) {
     const r = judge(whole, factors);
     console.log(
