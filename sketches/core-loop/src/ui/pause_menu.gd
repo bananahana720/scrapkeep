@@ -165,7 +165,7 @@ func row(id: String) -> Control:
 	return _rows.get(id)
 
 
-func settings_page():
+func settings_page() -> Variant:
 	return _page
 
 
@@ -565,7 +565,7 @@ func _accept() -> void:
 		press(id)
 
 
-func _audio():
+func _audio() -> Variant:
 	return game.audio() if game != null else null
 
 

@@ -366,7 +366,7 @@ func _enumerate_ui_screens() -> Array:
 	return out
 
 
-func _cmd_catalog(args: Array[String]):
+func _cmd_catalog(args: Array[String]) -> Variant:
 	var cat := build_catalog()
 	if args.is_empty():
 		return {"ok": true, "text": "catalog: %s" % JSON.stringify(cat["counts"]), "data": cat}
@@ -376,7 +376,7 @@ func _cmd_catalog(args: Array[String]):
 	return {"ok": true, "text": "%s: %d" % [want, cat[want].size() if cat[want] is Array else 1], "data": cat[want]}
 
 
-func _cmd_studio(args: Array[String]):
+func _cmd_studio(args: Array[String]) -> Variant:
 	if args.is_empty():
 		return "!studio <on [player|enemy|boss|active <id>]|yaw <deg>|pitch <deg>|dist <m>|off|state>"
 	var sub := args[0].to_lower()
@@ -720,7 +720,7 @@ func _build_active_studio_prop(id: String) -> Node3D:
 	return root
 
 
-func _cmd_vantage(args: Array[String]):
+func _cmd_vantage(args: Array[String]) -> Variant:
 	if args.is_empty():
 		return "!vantage <target [yaw] [pitch] [dist] [fov]|at <cx> <cy> <cz> <yaw> <pitch> <dist> [fov]|off>"
 	var sub := args[0].to_lower()
@@ -913,7 +913,7 @@ func _restore_camera() -> void:
 	_prev_cam = null
 
 
-func _cmd_active(args: Array[String]):
+func _cmd_active(args: Array[String]) -> Variant:
 	if game.combat == null or game.combat.actives == null:
 		return "!no active rack mounted"
 	var rack = game.combat.actives
@@ -951,7 +951,7 @@ func _cmd_active(args: Array[String]):
 	return {"ok": true, "text": "active %s (%d charges)" % [rack.active_id, rack.charges], "data": {"id": rack.active_id, "charges": rack.charges}}
 
 
-func _cmd_crater(args: Array[String]):
+func _cmd_crater(args: Array[String]) -> Dictionary:
 	var mode := args[0].to_lower() if args.size() >= 1 else "on"
 	if mode == "off":
 		crater_off()
@@ -1003,7 +1003,7 @@ func crater_off() -> bool:
 	return had
 
 
-func _cmd_ui(args: Array[String]):
+func _cmd_ui(args: Array[String]) -> Variant:
 	if args.is_empty() or args[0].to_lower() == "list":
 		var screens := _enumerate_ui_screens()
 		return {"ok": true, "text": "ui screens: %s" % ", ".join(screens.map(func(r): return String(r["id"]))), "data": screens}

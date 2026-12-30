@@ -73,5 +73,5 @@ static func has_field(map, id: String) -> bool:
 	return map is Object and id in map
 
 
-static func field(map, id: String):
+static func field(map, id: String) -> Variant:
 	return map.get(id)

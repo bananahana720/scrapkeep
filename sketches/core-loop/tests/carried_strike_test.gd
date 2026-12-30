@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # PLANT --plant-heavier-bolt -> [same rolling path at 60]
@@ -12,7 +13,7 @@ const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t := T.new("carried_strike_test")
+var t: T
 
 
 class Park:
@@ -70,6 +71,9 @@ class Crew extends Node3D:
 
 
 func _initialize() -> void:
+	t = T.new("carried_strike_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

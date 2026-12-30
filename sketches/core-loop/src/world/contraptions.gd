@@ -951,7 +951,7 @@ func reset() -> void:
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
 
-static func _base_map(m):
+static func _base_map(m) -> Variant:
 	while m != null and "source" in m and m.source != null:
 		m = m.source
 	return m

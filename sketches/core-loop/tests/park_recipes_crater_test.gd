@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC7): the crater family's two recipes, crater_event and crater_ending, as the section 4 / KC0 contract
 # reads them (design-v3/PARK.md section 4; park_recipes.gd loads <id>.glb, <id>_detail1.glb and <id>_detail2.glb).
@@ -37,11 +38,14 @@ const SLOW_MAX_S := 0.5
 const SPACING := 3000.0
 const GROUND_TOL := 0.35
 
-var _t := T.new("park_recipes_crater_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_crater_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 

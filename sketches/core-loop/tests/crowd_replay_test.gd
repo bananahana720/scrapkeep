@@ -44,22 +44,25 @@ func _initialize() -> void:
 	quit(1)
 	var t := T.new("crowd_replay_test")
 	var base := OS.get_user_data_dir().path_join("crowd-%d" % OS.get_process_id())
+	var jobs := []
+	for arm in 2:
+		var home := base.path_join(str(arm))
+		var args := ["--dev", "--dev-replay", "--no-intro", "--route-seed=7", "--dev-out=" + home, "--dev-run=" + FIGHT]
+		if arm == 1:
+			args.append("--stall")
+		jobs.append({"script": get_script().resource_path, "fps": 30, "home": home, "args": args})
+	var results := ChildRuns.run(jobs, 180.0, 2)
 	var runs := []
 	for arm in 2:
 		var home := base.path_join(str(arm))
-		ChildRuns.ensure_home_dirs(home)
-		var args := ChildRuns.home_env(home) + [OS.get_executable_path(), "--headless", "--fixed-fps", "30",
-			"--path", ProjectSettings.globalize_path("res://"), "--script", get_script().resource_path, "--",
-			"--dev", "--dev-replay", "--no-intro", "--route-seed=7", "--dev-out=" + home, "--dev-run=" + FIGHT]
-		if arm == 1:
-			args.append("--stall")
-		var output := []
-		var code := OS.execute("env", args, output, true)
+		var result: Dictionary = results[arm]
+		var code: int = result["code"]
+		var text := String(result["log"])
 		var file := home.path_join("ticks.json")
 		var trace = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
-		var complete: bool = code == 0 and not str(output).contains("SCRIPT ERROR:") and trace is Dictionary \
+		var complete: bool = code == 0 and not result["timed_out"] and not text.contains("SCRIPT ERROR:") and trace is Dictionary \
 			and trace.hit and trace.peak >= 50 and trace.ticks.size() >= 900
-		if not t.check("take %d ran a crowded fight with hit-stop" % arm, complete, "" if complete else "exit %d, %s" % [code, str(output).right(400)]):
+		if not t.check("take %d ran a crowded fight with hit-stop" % arm, complete, "" if complete else "exit %d, %s" % [code, text.right(400)]):
 			break
 		t.check("take %d passed focus from the card to the title" % arm, trace.title_focus)
 		t.check("take %d started the radio by the hand-off" % arm, trace.radio_ready)

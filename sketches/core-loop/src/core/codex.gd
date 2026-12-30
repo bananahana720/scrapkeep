@@ -199,7 +199,7 @@ func open_entry(id: String, profile = null) -> bool:
 	return true
 
 
-func _profile():
+func _profile() -> Variant:
 	if flow != null and flow.get("ctx") != null:
 		return flow.ctx.profile
 	return null
@@ -326,7 +326,7 @@ func _on_lore_posture(_enemy, _posture: float, staggered: bool) -> void:
 	_guard_open = staggered
 
 
-func _stage_table():
+func _stage_table() -> Variant:
 	if flow != null and flow.get("ctx") != null:
 		return flow.ctx.stages
 	return null
@@ -344,7 +344,7 @@ func _enter_zone(stage: int) -> void:
 
 
 func _lore_moment() -> void:
-	var plates := _stage_table() == ParkDefs
+	var plates: bool = _stage_table() == ParkDefs
 	var earlier := ""
 	for row in LoreRows.ROWS:
 		if row.kind != "field_note" or _discovered.has(row.id) or (plates and row.has("fragment")):

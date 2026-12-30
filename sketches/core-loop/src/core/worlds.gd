@@ -182,7 +182,7 @@ static func park_proto_variants(world: int) -> bool:
 	return bool(row(world).get("park_proto_variants", false))
 
 
-static func park_dusk_sun_color(world: int):
+static func park_dusk_sun_color(world: int) -> Variant:
 	var r := row(world)
 	return r.get("park_dusk_sun_color") if r.has("park_dusk_sun_color") else null
 

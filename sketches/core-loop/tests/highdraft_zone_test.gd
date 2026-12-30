@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -40,7 +41,7 @@ class ProbeTerrain extends "res://src/world/terrain.gd":
 		_heights.append(PackedFloat32Array())
 
 
-var _t := T.new("highdraft_zone_test")
+var _t: T
 var _scene: Node3D
 var _terrain
 var _drops: Array[Vector3] = []
@@ -62,6 +63,9 @@ var _off_lane := 0.0
 
 
 func _initialize() -> void:
+	_t = T.new("highdraft_zone_test")
+	if _t.refused:
+		return
 	_hz = float(Engine.physics_ticks_per_second)
 	_scene = Node3D.new()
 	root.add_child(_scene)
@@ -237,6 +241,8 @@ func _make_ball(at: Vector3) -> RigidBody3D:
 
 
 func _physics_process(_delta: float) -> bool:
+	if _t == null or _t.refused:
+		return true
 	_ticks += 1
 	# Contraptions read global positions, which exist once the scene is in the tree.
 	if _ticks == 1:

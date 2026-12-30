@@ -16,6 +16,12 @@ import path from "node:path";
 import { hardenGamescopeLaunch } from "./dev-console.mjs";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
+import {
+  checkImportStamp,
+  godotIdentity,
+  hasValidUidCache,
+  writeImportStamp,
+} from "./import-stamp.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import {
   configuredXdgDataHome,
@@ -606,6 +612,40 @@ export async function withIsolatedXdg(
   }
 }
 
+export function ensureEditorImport({
+  repoRoot = root,
+  sketch = "sketches/core-loop",
+  godotBin = binary,
+  env = process.env,
+  xdgEnv,
+  runner = run,
+  checkStamp = checkImportStamp,
+  writeStamp = writeImportStamp,
+  hasUidCache = hasValidUidCache,
+  identity = godotIdentity,
+  log = console.log,
+} = {}) {
+  const godotId = identity(godotBin);
+  const stampOk =
+    env.SMOKE_FORCE_IMPORT !== "1" && checkStamp(repoRoot, sketch, { godot: godotId }).ok;
+  if (stampOk) {
+    log("editor import: cached (import stamp matches HEAD)");
+    return { cached: true, ok: true, status: 0, output: "" };
+  }
+  const projectDir = path.join(repoRoot, sketch);
+  const imported = runner(godotBin, ["--headless", "--path", projectDir, "--editor", "--import"], {
+    env: xdgEnv,
+  });
+  const output = (imported.stdout ?? "") + (imported.stderr ?? "");
+  if (imported.status !== 0 || errorLine.test(output)) {
+    return { cached: false, ok: false, status: imported.status, output };
+  }
+  if (hasUidCache(repoRoot, sketch)) {
+    writeStamp(repoRoot, sketch, { godot: godotId });
+  }
+  return { cached: false, ok: true, status: imported.status, output };
+}
+
 function fail(message) {
   console.error("sketch:export FAIL: " + message);
   process.exit(1);
@@ -705,11 +745,8 @@ async function main() {
   const exe = path.join(outDir, "core-loop.x86_64");
   const { smoke, bootText, stemCount } = await withIsolatedXdg(
     async (xdgEnv) => {
-      const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
-        env: xdgEnv,
-      });
-      if (imported.status !== 0 || errorLine.test(imported.stdout + imported.stderr))
-        fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+      const imported = ensureEditorImport({ xdgEnv });
+      if (!imported.ok) fail("editor import failed\n" + imported.output.slice(-2000));
 
       const gate = run(
         binary,

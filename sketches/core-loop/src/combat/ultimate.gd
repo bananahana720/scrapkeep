@@ -173,7 +173,7 @@ func active_id() -> String:
 	return _id
 
 
-func knob(name: String, fallback = 0):
+func knob(name: String, fallback = 0) -> Variant:
 	return _knob(name, fallback)
 
 
@@ -198,7 +198,7 @@ func sync_record_meta() -> void:
 	ctx.run.set_meta("ultimate_record", _record)
 
 
-func flight_ride():
+func flight_ride() -> RideRail:
 	return _ride
 
 
@@ -365,7 +365,7 @@ func _row() -> Dictionary:
 	return AbilityState.ABILITIES.get(_ult_id(), {})
 
 
-func _knob(knob: String, fallback):
+func _knob(knob: String, fallback) -> Variant:
 	if UpgradeTree.KNOBS.has(knob):
 		return ctx.player.tree.knob(knob)
 	return fallback
@@ -447,7 +447,7 @@ func _beat_now() -> float:
 	return maxf(0.0, float(beat_seconds.call())) if beat_seconds.is_valid() else 0.0
 
 
-func _aim_point(aim: Dictionary, reach: float):
+func _aim_point(aim: Dictionary, reach: float) -> Variant:
 	if not aim.has("origin") or not aim.has("forward"):
 		return null
 	var space := _space()
@@ -458,7 +458,7 @@ func _aim_point(aim: Dictionary, reach: float):
 	return hit["position"] if not hit.is_empty() else from + (aim["forward"] as Vector3).normalized() * reach
 
 
-func _ground_hit(aim: Dictionary, reach: float):
+func _ground_hit(aim: Dictionary, reach: float) -> Variant:
 	var space := _space()
 	if space == null or not aim.has("origin"):
 		return null
@@ -519,7 +519,7 @@ func start(p: Dictionary) -> void:
 	_draw_path(p)
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
@@ -690,7 +690,7 @@ func _begin_flight() -> void:
 	ctx.player.set_velocity_now(_ride.velocity_at(0.0), "ultimate")
 
 
-func _carrier(from: Vector3, leg: Dictionary):
+func _carrier(from: Vector3, leg: Dictionary) -> RideRail:
 	var to: Vector3 = leg["to"]
 	var seconds: float = maxf(0.2, float(leg["seconds"]))
 	var ride = RideRail.new()
@@ -819,7 +819,7 @@ func report_landing(record: Dictionary, id: String, at: Vector3, result: Array) 
 	ctx.events.ultimate_landed.emit(id, at, int(result[0]), float(result[1]))
 
 
-func _encore_target(at: Vector3):
+func _encore_target(at: Vector3) -> Variant:
 	var best = null
 	var gap := ENCORE_REACH
 	for enemy in get_tree().get_nodes_in_group("enemy"):

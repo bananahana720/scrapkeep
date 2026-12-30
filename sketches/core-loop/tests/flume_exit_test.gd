@@ -1,4 +1,4 @@
-# smoke: solo timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,7 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t := T.new("flume_exit_test")
+var t
 var game
 var writes := 0
 var exit_v := Vector3.ZERO
@@ -14,6 +14,9 @@ var exit_at := Vector3.ZERO
 
 
 func _initialize() -> void:
+	t = T.new("flume_exit_test")
+	if t.refused:
+		return
 	SimClock.ticks = true
 	_run.call_deferred()
 

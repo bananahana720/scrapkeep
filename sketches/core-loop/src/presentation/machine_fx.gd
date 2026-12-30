@@ -433,7 +433,7 @@ func _ball_rect(cam: Camera3D) -> Rect2:
 	return Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim) * CROWD_BALL_MARGIN)
 
 
-func _free_spot(room, width_px: float, at: Vector3, size: float, crowd_hit := false):
+func _free_spot(room, width_px: float, at: Vector3, size: float, crowd_hit := false) -> Variant:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null or cam.is_position_behind(at):
 		return at
@@ -860,7 +860,7 @@ func _sample_arrivals() -> void:
 			_arrivals.erase(key)
 
 
-func _director():
+func _director() -> Variant:
 	if director_ref != null:
 		return director_ref
 	var presentation := get_parent()

@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=900s
+# smoke: solo fixed-fps=15 timeout=900s
 
 # World 1's lifts and a ball at cruise, at fixed places in each lift's cycle (wave 36 snag sweep, flume-merged.json: one
 # row on Contraptions/hollow_lift at (-209.0, 19.85, -55.7), 13.8 m/s down to 3.7, left undecided because the sweep met
@@ -88,6 +88,8 @@ var exclude: Array[RID] = []
 
 func _initialize() -> void:
 	t = T.new(_test_name())
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

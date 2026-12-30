@@ -308,7 +308,7 @@ func reset_attempt() -> void:
 		_slag_mesh.clear_surfaces()
 
 
-func _field():
+func _field() -> Variant:
 	var build = ctx.get("build") if ctx != null else null
 	return build.get("field") if build != null else null
 
@@ -408,7 +408,7 @@ func _in_play() -> bool:
 	return ctx.flow == null or ctx.flow.in_play()
 
 
-func _effects():
+func _effects() -> Variant:
 	var build = ctx.build if ctx != null else null
 	return build.get("effects") if build != null else null
 
@@ -613,7 +613,7 @@ func _live_enemies(override: Array = []) -> Array:
 	return out
 
 
-func _horde_spatial_hash():
+func _horde_spatial_hash() -> Variant:
 	if combat != null and combat.get("spatial_hash") != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP:
 		return combat.spatial_hash
 	return null

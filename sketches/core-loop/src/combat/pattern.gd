@@ -205,7 +205,7 @@ func transformed(ids: Array) -> Resource:
 	return out
 
 
-static func _coerce(key: String, value):
+static func _coerce(key: String, value) -> Variant:
 	if key == "window_s" and value is Array and value.size() >= 2:
 		return Vector2(float(value[0]), float(value[1]))
 	if (key == "beat_floors_s" or key == "beat_mults") and value is Array:

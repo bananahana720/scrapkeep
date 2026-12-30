@@ -122,6 +122,7 @@ func _run() -> void:
 	await _until_planned(tube)
 	tube.build()
 	_cover(tube.course)
+	_holds()
 	_lens(tube)
 	t.check("a boosted ball passes fewer than three rings of lamps a second", FASTEST / WaterTube.LAMP_GAP_M < 3.0)
 	t.check("the lamps come on ahead of the ball", WaterTube.LAMP_AHEAD_M > WaterTube.LAMP_GAP_M)
@@ -244,6 +245,27 @@ func _retry_lens(rig: Contraptions, tube: WaterTube) -> void:
 	lens.free()
 	ball.free()
 	events.free()
+
+
+# holds() is contains() or under_lip() in one look, over every tube of this park and well past both its ends.
+func _holds() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var off := []
+	var kinds := [0, 0, 0]
+	for row: Dictionary in terrain.map().contraptions.filter(func(c): return c["kind"] == WaterTube.KIND):
+		var course := WaterTube.Course.new(row)
+		for i in 4000:
+			var s := rng.randf_range(-course.mouth_m - 10.0, course.total + 10.0)
+			var at: Vector3 = course.frame(s) * Vector3(rng.randf_range(-20.0, 20.0), rng.randf_range(-20.0, 20.0), 0.0)
+			var inside := course.contains(at)
+			var lip := course.under_lip(at)
+			kinds[0 if inside else (1 if lip else 2)] += 1
+			if course.holds(at) != (inside or lip):
+				off.append([row.get("id", row.get("name", "")), at])
+	print("holds(): ", kinds)
+	t.check("holds() agrees with contains() or under_lip()", off.is_empty(), str(off.slice(0, 5)))
+	t.check("the points lay inside, under the lip and outside", kinds.min() > 50, str(kinds))
 
 
 func _cover(way: WaterTube.Course) -> void:

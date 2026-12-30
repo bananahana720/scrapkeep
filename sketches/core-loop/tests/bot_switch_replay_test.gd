@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s (two fixed-tick bot children, sequential for isolated caches)
+# smoke: solo timeout=300s (two fixed-tick bot children side by side with isolated caches)
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -14,13 +14,18 @@ const TICKS := 4000
 func _initialize() -> void:
 	var t := T.new("bot_switch_replay_test")
 	var base := OS.get_user_data_dir().path_join("bot-switch-replay-%d" % OS.get_process_id())
+	var jobs := []
 	for i in 2:
 		var folder := base.path_join(str(i))
 		var args := ["--out=" + folder, "--policy=skipper", "--seeds=%d" % SEED, "--table=default",
 			"--pilot=demolitions_caster", "--ticks=%d" % TICKS, "--bot-audit=1"]
 		for key in Options.FAST_FLAGS:
 			args.append("--%s=%d" % [key, i])
-		var child: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": args}], 130.0)[0]
+		jobs.append({"script": "res://tools/bot_run.gd", "home": folder, "args": args})
+	var results := ChildRuns.run(jobs, 260.0, 2)
+	for i in 2:
+		var folder := base.path_join(str(i))
+		var child: Dictionary = results[i]
 		t.check("child %d completed without script errors" % i,
 			child.code == 0 and not child.timed_out and ChildRuns.summary(child).errors.is_empty(),
 			"exit %s, timeout %s" % [child.code, child.timed_out])

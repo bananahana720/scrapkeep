@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { applyPromiseBaseline, checkPromises, runPromiseCheck } from "./promise-check.mjs";
+import {
+  applyPromiseBaseline,
+  checkPromises,
+  indexGdSource,
+  runPromiseCheck,
+} from "./promise-check.mjs";
 
 function makeTempSketch(files) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "promise-check-"));
@@ -236,6 +241,181 @@ test("a park key that starts with a line break is looked for on past the line it
   });
   try {
     assert.ok(Array.isArray(checkPromises(dir).findings));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("deadFuncs worklist preserves mutually recursive cycles while killing acyclic chains and self-only recursion", () => {
+  const dir = makeTempSketch({
+    "src/world/park/park_demo.json": basePark({
+      weather_rows: [
+        { id: "clear_day", kind: "clear", sky: "clear", cycle_key: 1, chain_key: 2, self_key: 3 },
+      ],
+    }),
+    "src/world/events/weather.gd": [
+      "extends RefCounted",
+      "func _ready():",
+      '\tvar _w := "weather_rows"',
+      "\tprint(_w)",
+      "func cycle_a(row):",
+      "\tcycle_b(row)",
+      '\treturn row["cycle_key"]',
+      "func cycle_b(row):",
+      "\tcycle_a(row)",
+      "func dead_into_cycle(row):",
+      "\tcycle_a(row)",
+      "func dead_root(row):",
+      "\tdead_mid(row)",
+      "func dead_mid(row):",
+      "\treturn dead_leaf(row)",
+      "func dead_leaf(row):",
+      '\treturn row["chain_key"]',
+      "func only_self(row):",
+      "\tonly_self(row)",
+      '\treturn row["self_key"]',
+      "",
+    ].join("\n"),
+  });
+  try {
+    const idx = indexGdSource(dir);
+    assert.equal(idx.deadFuncs.has("cycle_a"), false, "cycle_a must remain alive");
+    assert.equal(idx.deadFuncs.has("cycle_b"), false, "cycle_b must remain alive");
+    assert.equal(idx.deadFuncs.has("dead_into_cycle"), true, "caller outside cycle dies");
+    assert.equal(idx.deadFuncs.has("dead_root"), true, "dead_root must die");
+    assert.equal(idx.deadFuncs.has("dead_mid"), true, "dead_mid must die");
+    assert.equal(idx.deadFuncs.has("dead_leaf"), true, "dead_leaf must die");
+    assert.equal(idx.deadFuncs.has("only_self"), true, "self-only recursion must die");
+
+    const res = checkPromises(dir);
+    assert.equal(
+      res.findings.some((f) => f.id === "park:weather_rows[].cycle_key"),
+      false,
+      "key read inside mutually recursive cycle must stay alive",
+    );
+    assert.equal(
+      res.findings.find((f) => f.id === "park:weather_rows[].chain_key")?.kind,
+      "dead-func",
+    );
+    assert.equal(
+      res.findings.find((f) => f.id === "park:weather_rows[].self_key")?.kind,
+      "dead-func",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("indexGdSource keeps full readIndex when wantedKeys is omitted and filters accurately when supplied", () => {
+  const dir = makeTempSketch({
+    "src/world/events/weather.gd": [
+      "extends RefCounted",
+      "func _ready():",
+      "\tvar x = self.row.sky",
+      "\tvar y = weather.current",
+      "\tvar z = other.unwanted_prop",
+      "\tprint(x, y, z)",
+      "",
+    ].join("\n"),
+  });
+  try {
+    const full = indexGdSource(dir);
+    assert.equal(full.readIndex.has("sky"), true);
+    assert.equal(full.readIndex.has("row.sky"), true);
+    assert.equal(full.readIndex.has("weather.current"), true);
+    assert.equal(full.readIndex.has("current"), true);
+    assert.equal(full.readIndex.has("unwanted_prop"), true);
+
+    const filtered = indexGdSource(dir, new Map(), new Set(["sky", "weather.current"]));
+    assert.equal(filtered.readIndex.has("sky"), true);
+    assert.equal(filtered.readIndex.has("weather.current"), true);
+    assert.equal(filtered.readIndex.has("current"), false);
+    assert.equal(filtered.readIndex.has("row.sky"), false);
+    assert.equal(filtered.readIndex.has("unwanted_prop"), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("wantedKeys filtering matches full indexGdSource with zero diffs on hardcoded keys and core tables", () => {
+  const dir = makeTempSketch({
+    "src/world/park/park_demo.json": basePark({
+      weather_rows: [
+        { id: "clear_day", kind: "clear", sky: "clear", sound: "wind", music_layer: "low" },
+      ],
+      destructible_rows: [{ id: "gate_1", shortcut: true }],
+    }),
+    "src/core/worlds.gd": [
+      "extends RefCounted",
+      'const ENDING = {"free_roll": {"alive_field": 1, "dead_field": 2}}',
+      "",
+    ].join("\n"),
+    "src/core/stage_beats.gd": [
+      "extends RefCounted",
+      'const WORLD_TWO_BEATS = [{"beat_tag": "intro"}]',
+      "",
+    ].join("\n"),
+    "src/world/events/weather.gd": [
+      "extends RefCounted",
+      "var current := {}",
+      "func _ready():",
+      '\tvar _w := "weather_rows"',
+      "\tvar row := {}",
+      "\tprint(self.row.sky, row.sound, row.music_layer)",
+      "",
+    ].join("\n"),
+    "src/world/audio_bridge.gd": [
+      "extends Node",
+      "func _ready():",
+      "\tprint(weather.current)",
+      "",
+    ].join("\n"),
+    "src/world/destructibles.gd": [
+      "extends Node",
+      "func _ready():",
+      '\tvar _d := "destructible_rows"',
+      "\tvar row := {}",
+      "\tprint(row.shortcut)",
+      "",
+    ].join("\n"),
+    "src/world/ending_view.gd": [
+      "extends Node",
+      "func _ready():",
+      '\tvar _e := "ENDING"',
+      "\tprint(free_roll.alive_field)",
+      "",
+    ].join("\n"),
+  });
+  try {
+    const withWanted = checkPromises(dir);
+    const withFull = checkPromises(dir, undefined, { useWantedKeys: false });
+    assert.deepEqual(withWanted, withFull);
+    assert.equal(
+      withWanted.findings.some((f) => f.id === "park:weather_rows[].sound"),
+      false,
+    );
+    assert.equal(
+      withWanted.findings.some((f) => f.id === "park:destructible_rows[].shortcut"),
+      false,
+    );
+    assert.equal(
+      withWanted.findings.some(
+        (f) => f.id === "core:src/core/worlds.gd:ENDING.free_roll.alive_field",
+      ),
+      false,
+    );
+    assert.equal(
+      withWanted.findings.some(
+        (f) => f.id === "core:src/core/worlds.gd:ENDING.free_roll.dead_field",
+      ),
+      true,
+    );
+    assert.equal(
+      withWanted.findings.some(
+        (f) => f.id === "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.beat_tag",
+      ),
+      true,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

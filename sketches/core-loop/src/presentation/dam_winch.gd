@@ -577,15 +577,16 @@ func release(root: Node3D, player, events) -> void:
 	Fx.burst(self, "brass_spark", _core.global_position, 24, Color("ffc078"), Vector3.UP, true)
 	_heads.reparent(_core, true)
 	var from := _core.position
-	var ball := to_local(player.shown_position())
-	var side := signf(from.x - ball.x) if absf(ball.x) < FALL_SIDE else -signf(ball.x)
+	var ball := [to_local(player.shown_position())]
+	var side := signf(from.x - ball[0].x) if absf(ball[0].x) < FALL_SIDE else -signf(ball[0].x)
 	if side == 0.0:
 		side = 1.0
 	var fall := create_tween()
 	fall.tween_method(func(u: float):
 		if is_instance_valid(player):
-			ball = to_local(player.shown_position())
-		var rest := Vector3(ball.x + side * FALL_SIDE, 0.0, minf(ball.z + FALL_AHEAD, FALL_LAST))
+			ball[0] = to_local(player.shown_position())
+		var target: Vector3 = ball[0]
+		var rest := Vector3(target.x + side * FALL_SIDE, 0.0, minf(target.z + FALL_AHEAD, FALL_LAST))
 		rest.y = _floor_under(to_global(rest)) + 3.2
 		_core.position = Vector3(lerpf(from.x, rest.x, sqrt(u)), lerpf(from.y, rest.y, u * u) + 5.0 * u * (1.0 - u), lerpf(from.z, rest.z, u))
 		_core.rotation = Vector3(-0.9 * u, _core.rotation.y, -side * 1.9 * u), 0.0, 1.0, FALL_SECONDS)

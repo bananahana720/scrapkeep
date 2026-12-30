@@ -301,7 +301,7 @@ static func _apply_world(world: Dictionary) -> void:
 	env.ssao_sharpness = 0.85
 	env.ssao_light_affect = 0.05
 	env.ssao_ao_channel_affect = 0.0
-	RenderingServer.environment_set_ssao_quality(spec.ssao_quality, true, 0.5, 2.0, 50.0, 300.0)
+	RenderingServer.environment_set_ssao_quality(spec.ssao_quality, true, 0.5, 2, 50.0, 300.0)
 	env.adjustment_saturation = look.saturation
 	env.sdfgi_enabled = false
 	env.ssil_enabled = false
