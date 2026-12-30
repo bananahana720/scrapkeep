@@ -16,12 +16,12 @@ const T := preload("res://tests/support/t.gd")
 #
 # Then a ball rolls down each park's own road to the Warden and touches nothing. Wherever the lamp moves to while it shows
 # the park, the new place is near, on the way to the Warden, before the ball and no long way round. No rock stands before
-# the first one. What the ball has passed is let go of soon. `--seed=N` rides another draw.
+# the first one. What the ball has passed for good is let go of. `--seed=N` rides another draw.
 #
 # PLANT --plant-no-first-stop -> [park_sinkhole: nothing stands between the start and the first lamp]
 # PLANT --plant-no-road-stop -> [park_pit 11: every place the lamp shows is near]
 # PLANT --plant-no-road-stop -> [park_pit 11: no rock stands before the first place the lamp shows]
-# PLANT --plant-looks-back -> [park_crown 11: every place the lamp shows lies before the ball]
+# PLANT --plant-looks-back -> [park_sinkhole 11: every place the lamp shows lies before the ball]
 # PLANT --plant-holds-on -> [park_dam 11: what the ball has passed is let go of]
 
 const STEP_M := 1.0
@@ -37,8 +37,8 @@ const SEEDS := [11, 5]
 const NEAR_M := 400.0
 const RIDE_MPS := 28.0
 const LOOK_M := 15.0
-# A pass takes 40 m of road and half a second. On a bend a place ahead can lie aside for a moment as well.
-const BEHIND_S := 3.5
+# A pass takes 120 m of road and four seconds, 8.3 s at this speed. On a bend a place ahead can lie aside for a moment as well.
+const BEHIND_S := 11.0
 # How much longer than the straight line the road to a place may be.
 const ROUND_SHARE := 1.6
 const ROUND_M := 20.0

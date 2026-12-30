@@ -1362,6 +1362,19 @@ func on_offer() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and not s.done and not s.has_meta("find") and s.visible)
 
 
+# Whether the player has started on this place. An outpost's crew and a hauler wake for any ball that rolls by, so there
+# it takes one of them hurt, or the machine broken. Everything else starts only by the player's own doing.
+func is_begun(s: Site) -> bool:
+	if s.done or s.failed or not s.started:
+		return false
+	return s.id not in ["enemy_camp", "hauler_bounty"] or s.camp_broken or s.crew_left or _hurt(s.brute) \
+		or _alive(s.pack) < s.pack.size() or s.pack.any(_hurt)
+
+
+func _hurt(enemy: Variant) -> bool:
+	return is_instance_valid(enemy) and (enemy.is_dead() or enemy.hp < enemy.max_hp)
+
+
 # Sites that are won and whose prize still lies there.
 func unclaimed() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and s.done and not s.pickup_taken and is_instance_valid(s.pickup) and not s.has_meta("find"))

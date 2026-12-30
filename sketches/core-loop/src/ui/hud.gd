@@ -1771,6 +1771,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_goal_wanted = false
 	# The same goal as in the stay before is said again.
 	if first_words.ruled():
+		_objective.forget()
 		_objective.set_objective("", "", Palette.SAND)
 	if _busy != null:
 		_busy.done(GOAL_KEY)
@@ -2305,6 +2306,9 @@ func objective_reading() -> Dictionary:
 	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
+	# Nor does a place whose crew only woke as the ball rolled by: the lamp does not go there either.
+	if site != null and site != lead.get("site") and not activities.is_begun(site):
+		site = null
 	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
 	var fighting: bool = _engaged and not flow.woke_early()
 	var reading := {
@@ -2700,6 +2704,7 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
+		_objective.remembers = _first_words_rule()
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading):

@@ -19,6 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-no-lead -> [park_pit: the lamp shows the park first]
 # PLANT --plant-short-reach -> [park_islands: from the guard the lamp goes straight to the outpost]
 # PLANT --plant-two-leaders -> [an untouched job of two parts leaves the lamp alone]
+# PLANT --plant-hurt-at-once -> [an outpost whose crew only woke is not begun]
 # PLANT --plant-back-wall -> [park_islands: no cache shows the road its back]
 
 const ARRIVES_S := 2.0
@@ -97,8 +98,17 @@ func _guard_first(map_id: String) -> void:
 
 # Wins an outpost: the ball wakes its crew, the crew falls and its machine breaks.
 func _win(site) -> void:
+	var acts = _game.world.activities
+	var woken := false
 	for i in 40:
 		await _hold(site.global_position + Vector3.UP * 1.2, 0.2)
+		if not woken and not site.pack.is_empty():
+			woken = true
+			if T.plant_active("--plant-hurt-at-once"):
+				site.pack[0].take_damage(1.0)
+			_t.check("an outpost whose crew only woke is not begun", site.started and not acts.is_begun(site))
+			site.pack[0].take_damage(1.0)
+			_t.check("one with a machine hurt is", acts.is_begun(site))
 		for foe in site.pack:
 			if is_instance_valid(foe) and not foe.is_dead():
 				foe.take_damage(100000.0)
@@ -108,6 +118,7 @@ func _win(site) -> void:
 			pieces.hit_piece(site.camp_piece_id, "ram", 200.0, site.global_position, Vector3.FORWARD, 18.0, false, "ram")
 		if site.done:
 			break
+	_t.check("(premise) its crew woke", woken)
 	_t.check("the outpost can be won", site.done)
 	await _hold(site.global_position + Vector3.UP * 30.0, 0.3)
 
