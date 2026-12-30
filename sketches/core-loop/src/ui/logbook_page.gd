@@ -76,6 +76,7 @@ var _sitting := false
 var _pages: Array = []
 var _focus_ring: Array[Control] = []
 var _detail_tween: Tween
+var _suppress_focus_audio := false
 
 
 func _init() -> void:

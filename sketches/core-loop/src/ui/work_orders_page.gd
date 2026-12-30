@@ -61,6 +61,7 @@ var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _hints: CreditsHint
 var _focus_ring: Array[Control] = []
+var _suppress_focus_audio := false
 
 
 func _init() -> void:

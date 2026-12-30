@@ -34,6 +34,7 @@ var _tape_rows := {}
 var _tape_buttons: Array[Button] = []
 var _on_air := ""
 var _station: Label
+var _suppress_focus_audio := false
 
 
 func _init() -> void:

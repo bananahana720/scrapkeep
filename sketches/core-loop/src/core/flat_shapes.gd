@@ -69,6 +69,6 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 
 
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	for v in [a, b, c]:
+	for v: Vector3 in [a, b, c]:
 		st.set_uv(Vector2(v.x, v.y))
 		st.add_vertex(v)

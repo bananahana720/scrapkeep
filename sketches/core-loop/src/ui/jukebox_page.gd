@@ -29,6 +29,7 @@ var _detents: Array[Button] = []
 var _sleeves := {}
 var _found := {}
 var _playing := ""
+var _suppress_focus_audio := false
 
 
 func _init() -> void:

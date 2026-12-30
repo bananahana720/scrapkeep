@@ -13,7 +13,6 @@ var last_audio_cue := ""
 
 var _menu_sounds := MenuSounds.new()
 var _open_tween: Tween
-var _suppress_focus_audio := false
 
 
 func _notification(what: int) -> void:
@@ -29,24 +28,27 @@ func _play_open_transition() -> void:
 		modulate.a = 1.0
 		return
 	modulate.a = 0.78
-	_open_tween = create_tween()
-	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
+	_open_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var _fade := _open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
 
 
-func _resolve_audio() -> Variant:
-	if audio != null and audio.has_method("play"):
+static func _plays(who: Variant) -> bool:
+	return who != null and (who as Object).has_method("play")
+
+
+func _resolve_audio() -> Object:
+	if _plays(audio):
 		return audio
 	var node := get_parent()
 	while node != null:
-		var g: Variant = node.get("game")
-		if g != null and g.has_method("audio"):
-			var a: Variant = g.audio()
-			if a != null and a.has_method("play"):
-				audio = a
+		var game: Variant = node.get("game")
+		if game != null and (game as Object).has_method("audio"):
+			var made: Variant = (game as Object).call("audio")
+			if _plays(made):
+				audio = made
 				return audio
 		var direct: Variant = node.get("audio")
-		if direct != null and direct.has_method("play"):
+		if _plays(direct):
 			audio = direct
 			return audio
 		node = node.get_parent()
@@ -55,8 +57,8 @@ func _resolve_audio() -> Variant:
 
 func _play_ui(cue: String, sound := "") -> void:
 	last_audio_cue = cue
-	var target: Variant = _resolve_audio()
+	var target := _resolve_audio()
 	if target == null:
 		return
 	var pitch := _menu_sounds.tactile_pitch(cue)
-	target.play(cue, 0.0, pitch, "UI", sound if sound != "" else cue, 0 if cue == "menu_move" else 1)
+	target.call("play", cue, 0.0, pitch, "UI", sound if sound != "" else cue, 0 if cue == "menu_move" else 1)
