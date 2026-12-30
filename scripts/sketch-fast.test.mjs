@@ -39,6 +39,7 @@ import {
   guardFindings,
   readChanges,
   coveringPlants,
+  plantNote,
   undeclaredPlants,
   outlastsPull,
   guardsOnly,
@@ -3498,4 +3499,12 @@ test("a new test has a minute, a slower one says why, an old one is left alone",
   assert.deepEqual(slowNewTests(rows, new Set(["new", "said", "quick"]), source), [
     "new took 70 s",
   ]);
+});
+
+test("the plant line tells the dead ones of the trunk from the caught ones", () => {
+  assert.equal(plantNote([{ caught: true }]), "1 plant caught");
+  assert.equal(
+    plantNote([{ caught: true }, { was_dead: true }]),
+    "1 plant caught, 1 dead before this change",
+  );
 });

@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { REPO_ROOT } from "./cli.mjs";
 
 export const DEFAULT_GIT_MAX_BUFFER = 64 * 1024 * 1024;
@@ -103,4 +105,27 @@ export function gitMetadata(cwd = REPO_ROOT) {
     git_sha: gitExec(["rev-parse", "HEAD"], { cwd }),
     git_dirty: Boolean(gitExec(["status", "--porcelain"], { cwd })),
   };
+}
+
+// quirk: GitHub checks a pull request out with its last commit only, and git log then hides the others without a word.
+export function rangeMessages(base, { cwd = REPO_ROOT, steps = [50, 500], fetch = gitRun } = {}) {
+  const isCut = () => {
+    if (gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) !== "true") return false;
+    const ends = gitExec(["rev-parse", "--git-path", "shallow"], { cwd });
+    const cut = new Set(readFileSync(path.resolve(cwd, ends), "utf8").split("\n").filter(Boolean));
+    return gitExec(["rev-list", `${base}..HEAD`], { cwd })
+      .split("\n")
+      .some((sha) => cut.has(sha));
+  };
+  const head = gitExec(["rev-parse", "HEAD"], { cwd });
+  for (const depth of [...steps.map((step) => `--deepen=${step}`), "--unshallow"]) {
+    if (!isCut()) break;
+    fetch(["fetch", "--no-tags", "--filter=blob:none", depth, "origin", head], { cwd });
+  }
+  if (isCut())
+    throw new Error(`the commits since ${base} are not all here, so their messages are unread`);
+  return gitExec(["log", "--no-merges", "--format=%B%x00", `${base}..HEAD`], { cwd })
+    .split("\0")
+    .map((text) => text.trim())
+    .filter(Boolean);
 }

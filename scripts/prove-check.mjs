@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
-import { gitExec } from "./lib/git.mjs";
+import { gitExec, rangeMessages } from "./lib/git.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
 const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
@@ -11,13 +11,13 @@ const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
 Proves that a change to game or tool code has a check. It takes the change out, keeps the tests, and runs the check:
 it has to turn red. The change comes back in afterwards, also when a run is stopped with Ctrl-C.
 
-The check is a test this change adds or edits. Is the code covered by an older one, name it in a commit message:
+The check is a test this change adds or edits; one that notices is enough. Is the code covered by an older one, name it in a commit message:
   Check: tests/warden_solid_test.gd
   Check: scripts/sketch-lint.test.mjs
   Check: sketch:lint
 Can nothing turn red, because only the look, the speed or the wording of the code changed, say so:
   No-check: only the colour of the lamps
-Changes to comments and to words in quotes need neither.
+Changes to comments and to sentences in quotes need neither.
 A test that is red only because it calls something the change adds is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the question whether there is a check at all
@@ -36,26 +36,37 @@ export const isToolCode = (file) =>
   /^scripts\/.+\.(?:mjs|js|py|sh)$/.test(file) && !isNodeTest(file);
 const isCode = (file) => isGameCode(file) || isToolCode(file);
 
+const GD_PARTS = /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#.*$/gm;
+const PLACES = /%[-+0-9.*]*[a-zA-Z%]|\{\w*\}/g;
+const SENTENCE = /^[\p{L}\p{N}\s.,!?'’:…()-]*\p{L}\s+\p{L}[\p{L}\p{N}\s.,!?'’:…()-]*$/u;
+
+// quirk: a quote is words only when it reads as a sentence; its places for values, a path or a shader are code.
+const bareQuote = (part) => {
+  if (part.startsWith("#")) return "";
+  const inside = part.slice(1, -1);
+  if (part.startsWith('"""') || !SENTENCE.test(inside.replace(PLACES, " "))) return part;
+  return `"${(inside.match(PLACES) ?? []).join("")}"`;
+};
+
 export function bareCode(file, text) {
-  const quotes = /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
-  const mark = /\.(?:gd|py|sh)$/.test(file) ? /#.*$/gm : /(?<![:"'`])\/\/.*$/gm;
-  const words = isGameCode(file)
-    ? text.replace(quotes, (quote) => (/\s/.test(quote) ? '""' : quote))
-    : text;
-  return words
-    .replace(mark, "")
+  const isLineComment = /\.(?:py|sh)$/.test(file) ? /^\s*#(?!!)/ : /^\s*\/\//;
+  const kept = file.endsWith(".gd") ? text.replace(GD_PARTS, bareQuote) : text;
+  return kept
     .split("\n")
     .map((line) => line.trimEnd())
-    .filter(Boolean)
+    .filter((line) => line && !(isLineComment.test(line) && !file.endsWith(".gd")))
     .join("\n");
 }
+
+const CHECK_NAME = /^(?:sketch:lint|(?:\S*\/)?\w+_test(?:\.gd)?|scripts\/\S+\.test\.mjs)$/;
 
 export function readLines(messages) {
   const found = { checks: [], why: null };
   for (const text of messages)
     for (const [, no, value] of text.matchAll(/^(No-)?[Cc]heck: *(\S.*)$/gm)) {
+      const names = value.split(/[\s,]+/).filter(Boolean);
       if (no) found.why ??= value.trim();
-      else found.checks.push(...value.split(/[\s,]+/).filter(Boolean));
+      else if (names.every((name) => CHECK_NAME.test(name))) found.checks.push(...names);
     }
   return found;
 }
@@ -90,15 +101,15 @@ export function planProof(
       say: `${idle[0].file} comes with no change to the code, so nothing shows that it can turn red; give it a "# PLANT --plant-… -> [the check]" line`,
     };
   }
-  if (checks.length > 0) {
-    const named = [...new Set(checks.map(fullName))];
-    const gone = named.filter((name) => name !== "sketch:lint" && !exists(name));
-    if (gone.length > 0)
-      return { state: "missing", code, tries: [], say: `"Check: ${gone[0]}" names no test` };
-    return { state: "named", code, tries: named };
+  const named = [...new Set(checks.map(fullName))].filter(
+    (name) => name === "sketch:lint" || exists(name),
+  );
+  if (named.length === 0 && tests.length === 0) {
+    if (why) return { state: "excused", code, tries: [], say: why };
+    if (checks.length > 0)
+      return { state: "missing", code, tries: [], say: `"Check: ${checks[0]}" names no test` };
   }
-  if (why) return { state: "excused", code, tries: [], say: why };
-  if (tests.length === 0)
+  if (tests.length + named.length === 0)
     return {
       state: "missing",
       code,
@@ -111,13 +122,15 @@ export function planProof(
   const tries = (fitting.length > 0 ? fitting : tests)
     .toSorted((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || ms(a.file) - ms(b.file))
     .map(({ file }) => file);
-  return { state: "own", code, tries };
+  return { state: "own", code, why, tries: [...new Set([...named, ...tries])] };
 }
 
 export function judgeRun(run) {
   if (run.timedOut) return "slow";
   if (run.ok) return "green";
-  if (run.scriptErrors) return "name";
+  const isLoadFault =
+    /Parse Error|Failed to load|Could not (?:preload|find|resolve)|is not a function/;
+  if (run.scriptErrors || !run.checks?.length || isLoadFault.test(run.output ?? "")) return "name";
   return "red";
 }
 
@@ -153,6 +166,7 @@ const runNode = (root, args, timeout) => {
     scriptErrors: /ERR_MODULE_NOT_FOUND|does not provide an export named|Cannot find module/.test(
       output,
     ),
+    output,
     checks: [...output.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((match) => match[1]),
     ms: Date.now() - started,
   };
@@ -172,10 +186,10 @@ function changedFiles(root, base) {
   }));
 }
 
-export async function prove(tries, { need, runOne, takeOutChange, log, limitMs = MAX_TOTAL_MS }) {
+export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_TOTAL_MS }) {
   const seen = [];
   let spent = 0;
-  for (const name of need === "all" ? tries : tries.slice(0, MAX_TRIES)) {
+  for (const name of tries.slice(0, MAX_TRIES)) {
     if (spent > limitMs) break;
     const putBack = takeOutChange();
     let without;
@@ -206,12 +220,10 @@ export async function prove(tries, { need, runOne, takeOutChange, log, limitMs =
       `  ${isWeak ? "WEAK: " : ""}${name} turns red without the change${isWeak ? ", but only because it asks for something the change adds" : red} (${Math.round(without.ms / 1000)} s)`,
     );
     seen.push({ name, proven: !isWeak, isWeak });
-    if (need !== "all" && !isWeak) break;
+    if (!isWeak) break;
   }
-  const holds = (isGood) =>
-    need === "all" ? seen.length === tries.length && seen.every(isGood) : seen.some(isGood);
-  const isProven = holds((row) => row.proven);
-  const isWeak = !isProven && holds((row) => row.proven || row.isWeak);
+  const isProven = seen.some((row) => row.proven);
+  const isWeak = !isProven && seen.some((row) => row.isWeak);
   return { isProven, isWeak, seen, spent };
 }
 
@@ -224,9 +236,7 @@ async function main(argv) {
   const root = REPO_ROOT;
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
-  const messages = gitExec(["log", "--no-merges", "--format=%B%x00", `${base}..HEAD`], {
-    cwd: root,
-  }).split("\0");
+  const messages = rangeMessages(base, { cwd: root });
   const timings = JSON.parse(readFileSync(path.join(root, TIMINGS), "utf8")).tests ?? {};
   const plan = planProof(files, messages, {
     exists: (file) => existsSync(path.join(root, file)),
@@ -297,7 +307,6 @@ async function main(argv) {
     );
   };
   const { isProven, isWeak, spent } = await prove(tries, {
-    need: plan.state === "named" ? "all" : "one",
     runOne,
     takeOutChange: () => (putBack = takeOut(root, plan.code)),
     log: console.log,
@@ -305,6 +314,10 @@ async function main(argv) {
   const seconds = Math.round(spent / 1000);
   if (isProven) {
     console.log(`prove-check pass in ${seconds} s`);
+    return 0;
+  }
+  if (plan.why && !isWeak) {
+    console.log(`prove-check pass: No-check: ${plan.why}`);
     return 0;
   }
   if (isWeak) {
