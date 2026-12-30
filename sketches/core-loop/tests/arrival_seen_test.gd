@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/enemy.gd _arrival_visible lod_slot_id _init_arrival_gate
 # smoke: fixed-fps=60
 
 # A machine may strike only once the player has had it in view for a moment itself (combat/enemy.gd, "arrival_state").

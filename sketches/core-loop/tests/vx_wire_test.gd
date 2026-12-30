@@ -1,5 +1,7 @@
 # smoke: solo (boots the alpha table; stage 1, the Dig, a Highdraft stage)
 extends SceneTree
+# guards: src/presentation/player_fx.gd _process hide_words
+# guards: src/presentation/machine_fx.gd hide_words
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _on_scrap _on_cogs
+# guards: src/presentation/sfx_bank.gd resolve
 
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")

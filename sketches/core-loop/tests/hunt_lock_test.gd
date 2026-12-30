@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/presentation/reward_ceremony.gd _on_part_gained
+# guards: src/presentation/presentation.gd _on_part
+# guards: src/ui/hud.gd setup
 # smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")

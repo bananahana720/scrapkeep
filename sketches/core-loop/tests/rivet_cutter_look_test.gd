@@ -1,4 +1,5 @@
 extends "res://tests/rivet_set_piece_test.gd"
+# guards: src/combat/rivet_kit.gd setup
 
 # What Rivet's cutters draw, over a whole strike and from several lenses: never more than COVER_LIMIT of the picture,
 # nothing between the lens and the ball, no light where nothing was cut, and no pile of past blades. The hit volume

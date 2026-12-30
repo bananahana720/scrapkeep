@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/warden_kit.gd fit_variant
 
 # The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
 # The Lamp Warden wears the same plates in cold pale zinc. A light behind him that nothing else takes draws his edge, his

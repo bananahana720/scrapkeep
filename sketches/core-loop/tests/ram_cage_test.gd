@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/broken.gd fling _wall_time _pose
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

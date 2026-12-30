@@ -1,5 +1,7 @@
 # smoke: solo timeout=300s fixed-fps=120
 extends SceneTree
+# guards: src/presentation/machine_body.gd daze _physics_process
+# guards: src/combat/combat.gd warden_fell
 
 # When a Warden falls his fight is over. The guard he brought goes dark, drops and is gone within a second, without
 # pay. The crews of the park live on, but what they had begun is called off, and for eight seconds they have their lamps

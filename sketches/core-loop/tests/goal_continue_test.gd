@@ -1,5 +1,7 @@
 # smoke: fixed-fps=60 timeout=600s
 extends SceneTree
+# guards: src/core/park_first.gd has_left
+# guards: src/world/park_lead.gd _offer _key
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")

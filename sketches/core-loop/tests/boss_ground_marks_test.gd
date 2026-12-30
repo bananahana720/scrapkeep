@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/ground_mark.gd _mesh fit _triangle
 
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")

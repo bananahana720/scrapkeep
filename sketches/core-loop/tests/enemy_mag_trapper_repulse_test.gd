@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/mag_trapper.gd _pose _on_end
 # smoke: fixed-fps=90 timeout=300s
 
 # The magnet's disc draws scrap and small machines into a pile and leaves the ball alone. The reversal comes

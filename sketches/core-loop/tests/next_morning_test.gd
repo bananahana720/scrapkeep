@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/player_fx.gd overdrive_out setup
+# guards: src/ui/last_hit.gd _measure
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

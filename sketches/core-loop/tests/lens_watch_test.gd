@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/lamp_fade.gd _show_thin
 # smoke: fixed-fps=60 timeout=600s
 # What the lens is far from does no work: of the cables of the Islands and of every other park only those near the lens, or
 # between it and the ball, look for themselves. And what they put on near the lens is compiled before: drawn, the renderer
