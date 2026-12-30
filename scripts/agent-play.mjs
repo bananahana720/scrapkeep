@@ -90,7 +90,7 @@ async function main() {
   const record = (kind, doc) =>
     appendFileSync(path.join(out, kind + ".jsonl"), JSON.stringify(doc) + "\n");
   const timeoutMs = 300000;
-  // The first start on a computer without a graphics card builds every shader by processor.
+  // quirk: the first start on a computer without a graphics card builds every shader by processor.
   const startMs = 1500000;
   if (cmd === "start") {
     parseSize(values.size);

@@ -67,7 +67,7 @@ export function shareShaders(out, env, store = shaderStore) {
   Object.assign(env, {
     __GL_SHADER_DISK_CACHE_PATH: driver,
     __GL_SHADER_DISK_CACHE_SIZE: String(DRIVER_STORE_GB * 1024 ** 3),
-    // The same for Mesa, which draws on a computer without a graphics card and needs minutes for the first start.
+    // quirk: Mesa, which draws on a computer without a graphics card, keeps its shaders in the state folder unless told, and builds them for minutes.
     MESA_SHADER_CACHE_DIR: driver,
     MESA_SHADER_CACHE_MAX_SIZE: `${DRIVER_STORE_GB}G`,
   });
@@ -122,12 +122,14 @@ export function launch(
   }
 }
 
-// A game from launch() leads its own process group and would play on after the script that waits for it was stopped.
+// quirk: a game from launch() leads its own process group and would play on after the script that waits for it was stopped.
 export async function played(child) {
   const end = () => {
     try {
       process.kill(-child.pid, "SIGTERM");
-    } catch {}
+    } catch (err) {
+      if (err.code !== "ESRCH") throw err;
+    }
   };
   const stop = () => {
     end();
