@@ -106,3 +106,8 @@ static func dead(enemy) -> bool:
 	if eb != null:
 		return eb.is_dead()
 	return enemy.has_method("is_dead") and enemy.is_dead()
+
+
+# Whether a blow can land on this body. A stake, a hanging load or a mast holds a line and nothing more.
+static func takes_blows(body) -> bool:
+	return not dead(body) and body.has_method("knock")

@@ -1,12 +1,12 @@
 extends SceneTree
 # A load on his crane holds the line and is no enemy. With the hook in it the pack relay strikes the enemy
 # nearby and not the load, and a line skill goes off at the hook as it does on a wall.
+# The same goes for a planted stake, and for the spark a biting hook throws (live_line): it strikes a machine or nothing.
 # PLANT --plant-load-as-foe -> [line_splicer the relay strikes the enemy, not the load on the hook]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
-const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 const PILOTS := ["line_splicer", "runner_gunner", "tarn", "tally"]
 const RELAY_PARTS := ["cap_relay", "overcharge_coil"]
@@ -39,6 +39,7 @@ func _run() -> void:
 		await _hook(pilot)
 		_relay(pilot)
 		await _skill(pilot)
+		await _spark(pilot)
 		_game.free()
 		await process_frame
 	quit(_t.verdict())
@@ -60,8 +61,6 @@ func _hook(pilot: String) -> void:
 			break
 		await physics_frame
 	boss.set_physics_process(false)
-	if T.plant_active("--plant-load-as-foe"):
-		_load.remove_from_group(Augments.WORLD_ANCHOR_GROUP)
 	var at: Vector3 = _load.global_position + (_load.global_position - boss.arena.global_position).slide(Vector3.UP).normalized() * 6.0
 	at.y = boss.arena.ground(at) + 1.05
 	_game.player.reset_to(at, Vector3.ZERO)
@@ -72,6 +71,9 @@ func _hook(pilot: String) -> void:
 func _relay(pilot: String) -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var foe: Node3D = _game.combat.spawn_enemy("chaser", ball + Vector3(4.0, 0.5, 0.0))
+	if T.plant_active("--plant-load-as-foe"):
+		var machine := _foe(_load.global_position)
+		_game.player.grapple_to(machine.global_position, Vector3.UP, machine)
 	_struck.clear()
 	var hits: int = _game.combat.trigger_pack_relay(ball, "test", [foe])
 	_t.check("%s the relay strikes the enemy, not the load on the hook" % pilot, hits == 1 and _struck == [foe], "%d hits, struck %s" % [hits, _struck])
@@ -88,3 +90,38 @@ func _skill(pilot: String) -> void:
 		if not _fired.is_empty():
 			break
 	_t.eq("%s a line skill goes off at the hook, not at the load" % pilot, _fired.map(func(f): return f[0]), ["world"])
+
+
+# The hook bites with nobody near, then with an enemy near, and then an enemy alone.
+func _spark(pilot: String) -> void:
+	_game.run.parts.append("live_line")
+	_game.build.recompute()
+	var home: Vector3 = _game.boss.arena.global_position + Vector3(0.0, 40.0, 60.0)
+	_load.global_position = home
+	_t.eq("%s no spark for a load with nobody near" % pilot, await _bite(_load), 0)
+	var stake: Node3D = _game.combat.ultimate.stakes.plant(home)
+	_t.eq("%s no spark for a stake with nobody near" % pilot, await _bite(stake), 0)
+	_foe(home + Vector3(200.0, 0.0, 0.0))
+	_t.eq("%s the relay does not strike a stake on the hook" % pilot, _game.combat.trigger_pack_relay(home, "test", []), 0)
+	var near := _foe(home + Vector3(4.0, 0.0, 0.0))
+	_t.eq("%s the spark strikes the enemy near the stake" % pilot, [await _bite(stake), _struck], [1, [near]])
+	var alone := _foe(home + Vector3(-60.0, 0.0, 0.0))
+	_t.eq("%s the spark strikes an enemy bitten alone" % pilot, [await _bite(alone), _struck], [1, [alone]])
+
+
+func _foe(at: Vector3) -> Node3D:
+	var foe: Node3D = _game.combat.spawn_enemy("chaser", at)
+	foe.set_physics_process(false)
+	foe.hp = 1.0e6
+	return foe
+
+
+# How many sparks one bite throws, once the last one has cooled down.
+func _bite(body: Node3D) -> int:
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	var before: int = _game.combat.orbitals.proc_count("live_line")
+	_game.player.reset_to(body.global_position + Vector3(0.0, 0.0, 8.0), Vector3.ZERO)
+	_struck.clear()
+	_game.player.grapple_to(body.global_position, Vector3.UP, body)
+	return _game.combat.orbitals.proc_count("live_line") - before
