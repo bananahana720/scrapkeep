@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
-import { gitExec, rangeMessages } from "./lib/git.mjs";
+import { gitExec, rangeCommits } from "./lib/git.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
 const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
@@ -17,14 +17,15 @@ The check is a test this change adds or edits; one that notices is enough. Is th
   Check: sketch:lint
 Can nothing turn red, because only the look, the speed or the wording of the code changed, say so:
   No-check: only the colour of the lamps
-Changes to comments and to sentences in quotes need neither.
+It speaks for the files of its own commit, and for a file it names: "No-check: lamp.gd only the colour".
+Park maps and scenes count as code. Changes to comments and to sentences in quotes need neither.
 A test that is red only because it calls something the change adds is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the question whether there is a check at all
   --godot   only the checks that run the game`;
 
 const SKETCH = "sketches/core-loop";
-export const MAX_TRIES = 6;
+export const MAX_TRIES = 20;
 export const MAX_TOTAL_MS = 300_000;
 const TIMINGS = "scripts/sketch-fast.timings.json";
 
@@ -34,41 +35,73 @@ export const isGameCode = (file) =>
   /^sketches\/core-loop\/(?!tests\/|addons\/).+\.(?:gd|gdshader|gdshaderinc)$/.test(file);
 export const isToolCode = (file) =>
   /^scripts\/.+\.(?:mjs|js|py|sh)$/.test(file) && !isNodeTest(file);
-const isCode = (file) => isGameCode(file) || isToolCode(file);
+export const isGameData = (file) =>
+  /^sketches\/core-loop\/(?:src\/.+\.(?:json|tscn|tres|heights)|assets\/park\/.+\.(?:json|tres|res|bin))$/.test(
+    file,
+  );
+const isGame = (file) => isGameCode(file) || isGameData(file);
+const isText = (file) => isGameCode(file) || isToolCode(file);
 
-const GD_PARTS = /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#.*$/gm;
+const QUOTES = String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'`;
+// quirk: a pattern like /"/ or /a\/\/b/ would otherwise open a quote or a comment that is not there.
+const PATTERN = String.raw`(?<=(?:^|[=(,:;!&|?{}[>]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/`;
+const HASH = new RegExp(String.raw`"""[\s\S]*?"""|'\'\'[\s\S]*?'\'\'|${QUOTES}|#.*$`, "gm");
+const SLASH = new RegExp(
+  String.raw`${PATTERN}|\`(?:\\.|\$\{(?:[^{}\`]|\`[^\`]*\`|\{[^{}]*\})*\}|[^\`\\])*\`|${QUOTES}|\/\*[\s\S]*?\*\/|\/\/.*$`,
+  "gm",
+);
 const PLACES = /%[-+0-9.*]*[a-zA-Z%]|\{\w*\}/g;
 const SENTENCE = /^[\p{L}\p{N}\s.,!?'’:…()-]*\p{L}\s+\p{L}[\p{L}\p{N}\s.,!?'’:…()-]*$/u;
+const KEY_BEFORE =
+  /(?:[=!]=|\b(?:get_node|get_node_or_null|has_node|find_child|has|get|case)\s*\(?|[\w\])]\[)\s*$/;
+const KEY_AFTER = /^\s*(?:[=!]=|:(?!=)|in\b)/;
 
-// quirk: a quote is words only when it reads as a sentence; its places for values, a path or a shader are code.
-const bareQuote = (part) => {
-  if (part.startsWith("#")) return "";
+// quirk: a quote is words only when it reads as a sentence; its places for values, a path, a key or a shader are code.
+const bareQuote = (part, at, whole) => {
+  if (/^(?:#|\/\/|\/\*)/.test(part)) return part.includes("\n") ? "\n" : "";
   const inside = part.slice(1, -1);
-  if (part.startsWith('"""') || !SENTENCE.test(inside.replace(PLACES, " "))) return part;
-  return `"${(inside.match(PLACES) ?? []).join("")}"`;
+  if (!/^(?:"(?!"")|'(?!''))/.test(part) || !SENTENCE.test(inside.replace(PLACES, " ")))
+    return part;
+  const isKey =
+    KEY_BEFORE.test(whole.slice(Math.max(0, at - 30), at)) ||
+    KEY_AFTER.test(whole.slice(at + part.length, at + part.length + 8));
+  return isKey ? part : `"${(inside.match(PLACES) ?? []).join("")}"`;
 };
 
 export function bareCode(file, text) {
-  const isLineComment = /\.(?:py|sh)$/.test(file) ? /^\s*#(?!!)/ : /^\s*\/\//;
-  const kept = file.endsWith(".gd") ? text.replace(GD_PARTS, bareQuote) : text;
+  let kept = text;
+  if (file.endsWith(".sh")) kept = text.replace(/^\s*#(?!!).*$/gm, "");
+  else kept = text.replace(/\.(?:gd|py)$/.test(file) ? HASH : SLASH, bareQuote);
   return kept
     .split("\n")
     .map((line) => line.trimEnd())
-    .filter((line) => line && !(isLineComment.test(line) && !file.endsWith(".gd")))
+    .filter(Boolean)
     .join("\n");
 }
 
 const CHECK_NAME = /^(?:sketch:lint|(?:\S*\/)?\w+_test(?:\.gd)?|scripts\/\S+\.test\.mjs)$/;
 
-export function readLines(messages) {
-  const found = { checks: [], why: null };
-  for (const text of messages)
+export function readLines(commits) {
+  const found = { checks: [], excuses: [] };
+  for (const { text, files } of commits) {
+    const whys = [];
     for (const [, no, value] of text.matchAll(/^(No-)?[Cc]heck: *(\S.*)$/gm)) {
       const names = value.split(/[\s,]+/).filter(Boolean);
-      if (no) found.why ??= value.trim();
+      if (no) whys.push(value.trim());
       else if (names.every((name) => CHECK_NAME.test(name))) found.checks.push(...names);
     }
+    found.excuses.push({ why: whys.join("; "), files });
+  }
   return found;
+}
+
+// quirk: a later commit that says "No-check" about a readme must not speak for the code of an earlier one.
+export function excuseFor(file, excuses) {
+  const names = (why) => why.split(/[\s,;:"'`()]+/).includes(path.posix.basename(file));
+  const named = excuses.find(({ why }) => why && names(why));
+  if (named) return named.why;
+  const touching = excuses.filter(({ files }) => files.includes(file));
+  return touching.length > 0 && touching.every(({ why }) => why) ? touching[0].why : null;
 }
 
 export function fullName(name) {
@@ -79,50 +112,56 @@ export function fullName(name) {
 
 export function planProof(
   files,
-  messages,
+  commits,
   { exists = () => true, plants = () => 0, ms = () => 0 } = {},
 ) {
   const code = files.filter(
-    ({ file, old, now }) => isCode(file) && bareCode(file, old) !== bareCode(file, now),
+    ({ file, old, now }) =>
+      isGameData(file) || (isText(file) && bareCode(file, old) !== bareCode(file, now)),
   );
-  const tests = files.filter(
-    ({ file, status }) => (isGameTest(file) || isNodeTest(file)) && status !== "D",
-  );
-  const { checks, why } = readLines(messages);
+  const isTest = (file) => isGameTest(file) || isNodeTest(file);
+  const tests = files.filter(({ file, status }) => isTest(file) && status !== "D");
+  const { checks, excuses } = readLines(commits);
   if (code.length === 0) {
-    const idle = tests.filter(
-      ({ file, status }) => status === "A" && isGameTest(file) && plants(file) === 0,
+    const idle = tests.find(
+      ({ file, status }) =>
+        status === "A" && isGameTest(file) && plants(file) === 0 && !excuseFor(file, excuses),
     );
-    if (idle.length === 0 || why) return { state: "nothing", code: [], tries: [] };
+    const edited = files.filter(({ file, status }) => isTest(file) && status !== "A");
+    if (!idle) return { state: "nothing", tries: [], edited: edited.map(({ file }) => file) };
     return {
       state: "missing",
-      code: [],
       tries: [],
-      say: `${idle[0].file} comes with no change to the code, so nothing shows that it can turn red; give it a "# PLANT --plant-… -> [the check]" line`,
+      say: `${idle.file} comes with no change to the code, so nothing shows that it can turn red; give it a "# PLANT --plant-… -> [the check]" line`,
     };
   }
+  const bare = code.filter(({ file }) => !excuseFor(file, excuses));
+  const why = bare.length === 0 ? excuseFor(code[0].file, excuses) : null;
   const named = [...new Set(checks.map(fullName))].filter(
     (name) => name === "sketch:lint" || exists(name),
   );
-  if (named.length === 0 && tests.length === 0) {
-    if (why) return { state: "excused", code, tries: [], say: why };
-    if (checks.length > 0)
-      return { state: "missing", code, tries: [], say: `"Check: ${checks[0]}" names no test` };
+  if (tests.length + named.length === 0) {
+    if (why) return { state: "excused", tries: [], say: why };
+    const say =
+      checks.length > 0
+        ? `"Check: ${checks[0]}" names no test`
+        : `${bare[0].file} changes and no check comes with it; add a test, or write "Check: <the test that covers it>" or "No-check: ${path.posix.basename(bare[0].file)} <why>" in a commit message`;
+    return { state: "missing", tries: [], say };
   }
-  if (tests.length + named.length === 0)
-    return {
-      state: "missing",
-      code,
-      tries: [],
-      say: `${code[0].file} changes and no check comes with it; add a test, or write "Check: <the test that covers it>" or "No-check: <why>" in a commit message`,
-    };
-  const order = { A: 0 };
-  const isWanted = code.some(({ file }) => isGameCode(file)) ? isGameTest : isNodeTest;
+  const isWanted = code.some(({ file }) => isGame(file)) ? isGameTest : isNodeTest;
   const fitting = tests.filter(({ file }) => isWanted(file));
   const tries = (fitting.length > 0 ? fitting : tests)
-    .toSorted((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || ms(a.file) - ms(b.file))
+    .toSorted(
+      (a, b) => Number(b.status === "A") - Number(a.status === "A") || ms(a.file) - ms(b.file),
+    )
     .map(({ file }) => file);
-  return { state: "own", code, why, tries: [...new Set([...named, ...tries])] };
+  return { state: "own", code, bare, why, tries: [...new Set([...named, ...tries])] };
+}
+
+export function unnamedBy(source, code) {
+  return code
+    .map(({ file }) => file)
+    .filter((file) => !source.includes(path.posix.parse(file).name));
 }
 
 export function judgeRun(run) {
@@ -134,25 +173,23 @@ export function judgeRun(run) {
   return "red";
 }
 
-function takeOut(root, code) {
-  for (const { file, status, old } of code) {
-    const full = path.join(root, file);
-    if (status === "A") rmSync(full, { force: true });
-    else {
-      mkdirSync(path.dirname(full), { recursive: true });
-      writeFileSync(full, old);
-    }
-  }
+// quirk: git writes the files, so baked maps stay whole and a script keeps the right to run.
+export function takeOut(root, base, code) {
+  const move = (ref, gone) => {
+    for (const { file, status } of code)
+      if (status === gone) rmSync(path.join(root, file), { force: true });
+    const rest = code.filter(({ status }) => status !== gone).map(({ file }) => file);
+    if (rest.length > 0)
+      execFileSync("git", ["restore", `--source=${ref}`, "--worktree", "--", ...rest], {
+        cwd: root,
+      });
+  };
   let isBack = false;
+  move(base, "A");
   return () => {
     if (isBack) return;
     isBack = true;
-    for (const { file, status, now } of code)
-      if (status === "D") rmSync(path.join(root, file), { force: true });
-      else {
-        mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        writeFileSync(path.join(root, file), now);
-      }
+    move("HEAD", "D");
   };
 }
 
@@ -181,8 +218,8 @@ function changedFiles(root, base) {
   return rows.map(([status, file]) => ({
     status,
     file,
-    old: isCode(file) && status !== "A" ? read(base, file) : "",
-    now: isCode(file) && status !== "D" ? read("HEAD", file) : "",
+    old: isText(file) && status !== "A" ? read(base, file) : "",
+    now: isText(file) && status !== "D" ? read("HEAD", file) : "",
   }));
 }
 
@@ -236,15 +273,18 @@ async function main(argv) {
   const root = REPO_ROOT;
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
-  const messages = rangeMessages(base, { cwd: root });
+  const commits = rangeCommits(base, { cwd: root });
   const timings = JSON.parse(readFileSync(path.join(root, TIMINGS), "utf8")).tests ?? {};
-  const plan = planProof(files, messages, {
+  const plan = planProof(files, commits, {
     exists: (file) => existsSync(path.join(root, file)),
     plants: (file) => parsePlantDirectives(readFileSync(path.join(root, file), "utf8")).length,
     ms: (file) => timings[file.slice(SKETCH.length + 1)] ?? 20_000,
   });
   if (plan.state === "nothing") {
-    console.log("prove-check pass: no game or tool code changes");
+    const { edited } = plan;
+    const note =
+      edited.length > 0 ? `; tests changed on their own, unproven: ${edited.join(", ")}` : "";
+    console.log(`prove-check pass: no game or tool code changes${note}`);
     return 0;
   }
   if (plan.state === "missing") {
@@ -255,16 +295,18 @@ async function main(argv) {
     console.log(`prove-check pass: No-check: ${plan.say}`);
     return 0;
   }
-  const isGame = (name) => isGameTest(name);
   const isGameTouched = files.some(({ file }) => file.startsWith(`${SKETCH}/`));
-  if (values.node && plan.tries.some(isGame) && !isGameTouched) {
+  if (values.node && plan.tries.some(isGameTest) && !isGameTouched) {
     console.log("prove-check fail: a change to the tools needs a check that runs without the game");
     return 1;
   }
   const tries = plan.tries.filter((name) =>
-    values.node ? !isGame(name) : values.godot ? isGame(name) : true,
+    values.node ? !isGameTest(name) : values.godot ? isGameTest(name) : true,
   );
   if (tries.length === 0) {
+    const tools = plan.bare.filter(({ file }) => isToolCode(file)).map(({ file }) => file);
+    if (values.node && tools.length > 0)
+      console.log(`  no check without the game comes with ${tools.join(", ")}`);
     console.log(
       `prove-check pass here: ${plan.tries.length} check(s) are proven by the other half`,
     );
@@ -289,8 +331,8 @@ async function main(argv) {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-  const { runGodot } = tries.some(isGame) ? await import("./sketch-fast.mjs") : {};
-  const { testTimeoutMs } = tries.some(isGame) ? await import("./sketch-smoke.mjs") : {};
+  const { runGodot } = tries.some(isGameTest) ? await import("./sketch-fast.mjs") : {};
+  const { testTimeoutMs } = tries.some(isGameTest) ? await import("./sketch-smoke.mjs") : {};
   const runOne = (name) => {
     if (name === "sketch:lint")
       return runNode(
@@ -298,7 +340,7 @@ async function main(argv) {
         ["scripts/sketch-lint.mjs", "--sketch", "core-loop", "--skip-model-check"],
         60_000,
       );
-    if (!isGame(name)) return runNode(root, ["--test", "--test-reporter=tap", name], 60_000);
+    if (!isGameTest(name)) return runNode(root, ["--test", "--test-reporter=tap", name], 60_000);
     const source = readFileSync(path.join(root, name), "utf8");
     return runGodot(
       path.join(root, SKETCH),
@@ -306,13 +348,18 @@ async function main(argv) {
       testTimeoutMs(source, 1),
     );
   };
-  const { isProven, isWeak, spent } = await prove(tries, {
+  const { isProven, isWeak, seen, spent } = await prove(tries, {
     runOne,
-    takeOutChange: () => (putBack = takeOut(root, plan.code)),
+    takeOutChange: () => (putBack = takeOut(root, base, plan.code)),
     log: console.log,
   });
   const seconds = Math.round(spent / 1000);
   if (isProven) {
+    const { name } = seen.find((row) => row.proven);
+    const source = name === "sketch:lint" ? "" : readFileSync(path.join(root, name), "utf8");
+    const rest = unnamedBy(source, plan.bare);
+    if (rest.length > 0)
+      console.log(`  ${name} does not name ${rest.join(", ")}: not proven one by one`);
     console.log(`prove-check pass in ${seconds} s`);
     return 0;
   }
@@ -327,6 +374,11 @@ async function main(argv) {
     if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Weak check::${say}`);
     return 0;
   }
+  const left = tries.length - seen.length;
+  if (left > 0)
+    console.log(
+      `  ${left} more not tried; put the one that notices in a "Check:" line, it goes first`,
+    );
   console.log(
     `prove-check fail in ${seconds} s: with the change taken out, nothing turns red. Make the test notice it, or write "No-check: <why>" in a commit message`,
   );

@@ -108,7 +108,7 @@ export function gitMetadata(cwd = REPO_ROOT) {
 }
 
 // quirk: GitHub checks a pull request out with its last commit only, and git log then hides the others without a word.
-export function rangeMessages(base, { cwd = REPO_ROOT, steps = [50, 500], fetch = gitRun } = {}) {
+export function rangeCommits(base, { cwd = REPO_ROOT, steps = [50, 500], fetch = gitRun } = {}) {
   const isCut = () => {
     if (gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) !== "true") return false;
     const ends = gitExec(["rev-parse", "--git-path", "shallow"], { cwd });
@@ -124,8 +124,10 @@ export function rangeMessages(base, { cwd = REPO_ROOT, steps = [50, 500], fetch 
   }
   if (isCut())
     throw new Error(`the commits since ${base} are not all here, so their messages are unread`);
-  return gitExec(["log", "--no-merges", "--format=%B%x00", `${base}..HEAD`], { cwd })
-    .split("\0")
-    .map((text) => text.trim())
-    .filter(Boolean);
+  const shape = ["--no-merges", "--no-renames", "--name-only", "--format=%x01%B%x00"];
+  return gitExec(["-c", "core.quotePath=false", "log", ...shape, `${base}..HEAD`], { cwd })
+    .split("\x01")
+    .slice(1)
+    .map((part) => part.split("\0"))
+    .map(([text, files]) => ({ text: text.trim(), files: files.split("\n").filter(Boolean) }));
 }

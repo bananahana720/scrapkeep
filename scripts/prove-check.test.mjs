@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { bareCode, judgeRun, planProof, prove, readLines } from "./prove-check.mjs";
+import { bareCode, judgeRun, planProof, prove, readLines, takeOut } from "./prove-check.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
 const own = "sketches/core-loop/tests/rig_test.gd";
 const change = (file, old, now, status = "M") => ({ file, status, old, now });
 const wheel = change(src, "speed = 1.0\n", "speed = 2.0\n");
-const plan = (files, messages = [], options = {}) => planProof(files, messages, options);
+const plan = (files, messages = [], options = {}) =>
+  planProof(
+    files,
+    messages.map((text) => ({ text, files: files.map(({ file }) => file) })),
+    options,
+  );
 
 test("only words and comments: nothing to prove; an identifier in quotes is code", () => {
   const say = (old, now) => plan([change(src, old, now)]).state;
@@ -63,9 +72,16 @@ test("a test that comes alone has to have a plant", () => {
 });
 
 test("the lines are read from any message", () => {
-  assert.deepEqual(readLines(["a\nCheck: x_test, y_test\n", "b\nNo-check: slow road\n"]), {
+  const commits = [
+    { text: "a\nCheck: x_test, y_test\n", files: ["a"] },
+    { text: "b\nNo-check: slow road\n", files: ["b"] },
+  ];
+  assert.deepEqual(readLines(commits), {
     checks: ["x_test", "y_test"],
-    why: "slow road",
+    excuses: [
+      { why: "", files: ["a"] },
+      { why: "slow road", files: ["b"] },
+    ],
   });
 });
 
@@ -137,4 +153,80 @@ test("code inside quotes is code", () => {
   assert.ok(!isSame('code = "uniform float a = 1.0;"', 'code = "uniform float a = 2.0;"'));
   assert.ok(isSame("a = 1 # one", "a = 1 # two"));
   assert.notEqual(bareCode("scripts/a.mjs", 'a = "// b"'), bareCode("scripts/a.mjs", 'a = "// c"'));
+});
+
+test("a reason speaks for the files of its own commit and for those it names", () => {
+  const fix = { text: "fix: cover", files: [src] };
+  const readme = { text: "docs\n\nNo-check: only a line in the readme", files: ["README.md"] };
+  const state = (...commits) => planProof([wheel], commits).state;
+  assert.equal(state(fix, readme), "missing");
+  assert.equal(state(fix, { text: "No-check: rig.gd only the look", files: [] }), "excused");
+  assert.equal(state(fix, { text: "b\n\nNo-check: a word", files: [src] }), "missing");
+  assert.equal(state({ text: "a\n\nNo-check: only the look", files: [src] }, readme), "excused");
+});
+
+test("a park map is code, and its repair is proven by its test", () => {
+  const map = change("sketches/core-loop/src/world/park/park_flume.json", "", "");
+  const bake = change("sketches/core-loop/assets/park/park_flume/cliffs.res", "", "");
+  assert.equal(plan([map]).state, "missing");
+  assert.equal(plan([bake]).state, "missing");
+  assert.deepEqual(plan([map, bake, change(own, "", "", "A")]).tries, [own]);
+});
+
+test("comments are free in every language, a // in a quote or a pattern is not one", () => {
+  const isSame = (file, old, now) => bareCode(file, old) === bareCode(file, now);
+  const js = "scripts/a.mjs";
+  assert.ok(isSame(js, "a = 1; // one", "a = 1; /* two */"));
+  assert.ok(isSame(js, "/* a\n b */\na = 1;", "a = 1;"));
+  assert.ok(isSame(js, 'say("The gate opens")', "say('The gate is open')"));
+  assert.ok(isSame("a/b.gdshader", "a = 1.0; // one", "a = 1.0; /* two */"));
+  assert.ok(isSame("scripts/a.py", "a = 1  # one", "a = 1"));
+  assert.ok(!isSame("scripts/a.py", 'a = "#1"', 'a = "#2"'));
+  assert.ok(!isSame(js, "a = /x\\/\\//.test(b) && one;", "a = /x\\/\\//.test(b) && two;"));
+  assert.ok(
+    !isSame(js, "a = /\"/.test(b); c = '//'; d = 1;", "a = /\"/.test(b); c = '//'; d = 2;"),
+  );
+  assert.ok(!isSame(js, "a = `http://${b}`;", "a = `http://${c}`;"));
+  assert.ok(!isSame(js, "a = `x-${m(`res://${b}`)}`;", "a = `x-${m(`res://${c}`)}`;"));
+});
+
+test("a quote used as a key is code", () => {
+  const isSame = (old, now) => bareCode(src, old) === bareCode(src, now);
+  assert.ok(!isSame('get_node("Left Arm")', 'get_node("Right Arm")'));
+  assert.ok(!isSame('if a == "the dam":', 'if a == "the pit":'));
+  assert.ok(!isSame('parts["Left Arm"]', 'parts["Right Arm"]'));
+  assert.ok(!isSame('{"Left Arm": 1}', '{"Right Arm": 1}'));
+});
+
+test("the change goes out and comes back byte for byte, with the right to run", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "prove-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+    const put = (name, bytes, mode = 0o644) => writeFileSync(path.join(dir, name), bytes, { mode });
+    const has = (name) => existsSync(path.join(dir, name));
+    git("init", "-q");
+    put("map.res", Buffer.from([0, 255, 13, 10]));
+    put("old.sh", "a\n");
+    git("add", ".");
+    git("commit", "-qm", "a");
+    put("map.res", Buffer.from([0, 254, 13]));
+    put("new.sh", "b\n", 0o755);
+    rmSync(path.join(dir, "old.sh"));
+    git("add", ".");
+    git("commit", "-qm", "b");
+    const code = [
+      { file: "map.res", status: "M" },
+      { file: "new.sh", status: "A" },
+      { file: "old.sh", status: "D" },
+    ];
+    const putBack = takeOut(dir, "HEAD~1", code);
+    assert.deepEqual([...readFileSync(path.join(dir, "map.res"))], [0, 255, 13, 10]);
+    assert.deepEqual([has("new.sh"), has("old.sh")], [false, true]);
+    putBack();
+    assert.equal(String(git("status", "--porcelain")), "");
+    assert.ok(statSync(path.join(dir, "new.sh")).mode & 0o100);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { rangeMessages } from "./git.mjs";
+import { rangeCommits } from "./git.mjs";
 
 function withLastCommitOnly(use) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "range-"));
@@ -46,15 +46,16 @@ test("the messages of every commit are read from a checkout that holds only the 
       { encoding: "utf8" },
     );
     assert.equal(before.trim(), "three");
-    const read = rangeMessages(base, { cwd: cut, steps: [1] });
+    const read = rangeCommits(base, { cwd: cut, steps: [1] });
     assert.deepEqual(
-      read.map((text) => text.split("\n")[0]),
+      read.map(({ text }) => text.split("\n")[0]),
       ["three", "two", "one"],
     );
-    assert.match(read[2], /No-check: said first/);
+    assert.match(read[2].text, /No-check: said first/);
+    assert.equal(typeof read[2].files, "object");
   }));
 
 test("commits that cannot be fetched stop the check instead of passing unread", () =>
   withLastCommitOnly(({ cut, base }) => {
-    assert.throws(() => rangeMessages(base, { cwd: cut, fetch: () => {} }), /unread/);
+    assert.throws(() => rangeCommits(base, { cwd: cut, fetch: () => {} }), /unread/);
   }));
