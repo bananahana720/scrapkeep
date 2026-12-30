@@ -33,7 +33,10 @@ func _play_open_transition() -> void:
 
 
 static func _plays(who: Variant) -> bool:
-	return who != null and (who as Object).has_method("play")
+	if not is_instance_valid(who):
+		return false
+	var player: Object = who
+	return player.has_method("play")
 
 
 func _resolve_audio() -> Object:
@@ -41,9 +44,9 @@ func _resolve_audio() -> Object:
 		return audio
 	var node := get_parent()
 	while node != null:
-		var game: Variant = node.get("game")
-		if game != null and (game as Object).has_method("audio"):
-			var made: Variant = (game as Object).call("audio")
+		var game: Object = node.get("game")
+		if game != null and game.has_method("audio"):
+			var made: Variant = game.call("audio")
 			if _plays(made):
 				audio = made
 				return audio
