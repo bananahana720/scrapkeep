@@ -73,7 +73,7 @@ export function describeWrite({ cmdName, args }, git) {
   };
 }
 
-// The folders that hold the safety checks of a checkout.
+// quirk: The folders that hold the safety checks of a checkout.
 const GUARDS = new Set([".agents", ".claude"]);
 
 const isFolder = (target) => existsSync(target) && statSync(target).isDirectory();
@@ -89,7 +89,7 @@ export function isSiblingCheckout(target, targetRoot, ownRoot, how = {}) {
     if (store !== ownStore) return false;
     const inside = path.relative(targetRoot, target).split("/");
     if (inside.includes(".git") || GUARDS.has(inside[0])) return false;
-    // A link before ".." leads somewhere else than the shortened path says.
+    // quirk: A link before ".." leads somewhere else than the shortened path says.
     if (/[^./][^/]*\/+\.\.(?:\/|$)/.test(how.written ?? "")) return false;
     if (how.removes && (/[*?[{$]/.test(target) || isFolder(target))) return false;
     if (how.copies && path.relative(targetRoot, target) === "") return false;

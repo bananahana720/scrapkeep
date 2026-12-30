@@ -2,7 +2,7 @@
 const GH_CALL = /\bgh\s+(repo|api)\b/g;
 const TOKEN = /(?:"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]|[^\s"'\\])+/g;
 
-// A write method anywhere counts, also behind quotes, variables and aliases that the reader below cannot follow.
+// quirk: A write method anywhere counts, also behind quotes, variables and aliases that the reader below cannot follow.
 const WRITE_VERB = /\b(?:delete|patch|post|put)\b/i;
 const OPTION_IN_VARIABLE = /\w=\$?(?:"[^"]*\s-|'[^']*\s-|["']?-)/;
 
