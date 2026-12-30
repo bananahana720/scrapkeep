@@ -3462,11 +3462,11 @@ test("a change to the code runs the plants of the tests that fit it best, the ch
   const timings = { a: 30_000, b: 10_000, c: 1_000, d: 100, e: 100, g: 200 };
   const plants = { a: 2, b: 2, c: 0, d: 1, e: 1, f: 1, g: 1 };
   assert.deepEqual(
-    coveringPlants(picked, (test) => plants[test], timings),
+    coveringPlants(picked, (name) => plants[name], timings),
     ["g", "b", "a"],
   );
   assert.deepEqual(
-    coveringPlants(picked, (test) => plants[test] * 2, timings),
+    coveringPlants(picked, (name) => plants[name] * 2, timings),
     ["g", "b"],
   );
 });

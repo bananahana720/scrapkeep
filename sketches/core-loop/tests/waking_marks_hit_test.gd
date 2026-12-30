@@ -277,7 +277,7 @@ func _far_apart() -> void:
 				if T.plant_active("--plant-close-blows"):
 					g.landed = -INF
 					g.next_attack = g.age
-					for kind in g.warns:
+					for kind: String in g.warns:
 						g.warns[kind] = 0.3
 				if g.tick(tick, Vector3.RIGHT * 14.0) in ["bite", "fall"]:
 					least = minf(least, g.age - last)
