@@ -19,10 +19,11 @@ Each robot is bot_run.gd in the parks the player gets. They play as skipper (hea
 Prints the places, worst first, and leaves places.json and one folder per robot in artifacts/local/robots/<time>:
   stuck    within 3 m for 8 s        hung    at rest in the air
   wedged   at rest against a wall    fell    through the ground
+  penned   rolling, but 25 s inside a circle of 25 m, with no fight or locked gate to hold it
 A robot may also wait on purpose or play badly, so a place is a lead: go there and look before you change anything.
 Ends with 0 when every robot played, also when it lists places; 3 when a robot crashed or logged an error.`;
 
-const FAULTS = ["fell", "wedged", "hung", "stuck"];
+const FAULTS = ["fell", "wedged", "hung", "stuck", "penned"];
 const SAME_PLACE_M = 10;
 const TICKS_PER_SECOND = 90;
 
@@ -90,8 +91,15 @@ async function play(out, robot, seconds) {
       "--gate=1",
     ],
   });
-  const code = await played(child);
   const log = path.join(dir, "play.log");
+  // quirk: a game whose scripts do not load, or that hangs, never ends by itself.
+  const until = Date.now() + (600 + seconds * 20) * 1000;
+  const guard = setInterval(() => {
+    if (Date.now() > until || /(Parse|Compile) Error/.test(readFileSync(log, "utf8")))
+      process.kill(-child.pid, "SIGTERM");
+  }, 5000);
+  const code = await played(child);
+  clearInterval(guard);
   const text = readFileSync(log, "utf8");
   const logged = existsSync(path.join(dir, `qa-${robot.seed}.ndjson`));
   const ok = code === 0 && logged && !hasTrouble(text);

@@ -11,7 +11,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SOFT_SCALE := 0.5
 const SOFT_EVERY := 6
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
-const UNTRUE := "PARK PICTURE NOT TRUE: ground and buildings are missing without a graphics card"
+const UNTRUE := "PARK PICTURE NOT TRUE: ground and buildings are missing with OpenGL"
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -60,13 +60,13 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	_warn_on_picture()
 	if not _by_processor:
 		return
 	if not _sharp and GraphicsPreset.current != "low":
 		var _set := GraphicsPreset.apply("low")
 	# Smooth edges take four fifths of a park picture without a graphics card.
 	get_window().msaa_3d = Viewport.MSAA_DISABLED
-	_warn_on_picture()
 	RenderingServer.render_loop_enabled = _worth_drawing()
 
 
@@ -84,7 +84,7 @@ func _worth_drawing() -> bool:
 # OpenGL loses everything solid in a real park about a second after the ball rolls. Whoever gets only the picture has to know.
 func _park_untrue() -> bool:
 	var flow: Object = get_parent().get("flow")
-	return _by_processor and AppShell.flag_value("--yard=", "", true) == "" and flow != null and flow.call("in_play")
+	return RenderingServer.get_rendering_device() == null and AppShell.flag_value("--yard=", "", true) == "" and flow != null and flow.call("in_play")
 
 
 func _warn_on_picture() -> void:

@@ -83,7 +83,7 @@ async function main(argv) {
   child = launch(out, { size, engine, game });
   if (child.spawnargs.includes("opengl3"))
     console.warn(
-      "PARK PICTURE NOT TRUE: ground and buildings are missing without a graphics card. Use a computer with one.",
+      "PARK PICTURE NOT TRUE: ground and buildings are missing with OpenGL. Use a computer with a graphics card.",
     );
   const [code] = await once(child, "exit");
   const log = readFileSync(path.join(out, "play.log"), "utf8");

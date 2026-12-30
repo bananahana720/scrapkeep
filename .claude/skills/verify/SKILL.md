@@ -21,7 +21,7 @@ Write down in one sentence what a player should now see, hear or be able to do, 
 
 ## 3. Play it
 
-The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one they are slower (table below), so give the Bash call time and run one drawn game at a time.
+The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one they are slower (table below), so give the Bash call time. A drawn park takes about 5 GB of memory there: run one drawn game at a time and nothing big beside it, or the machine kills it.
 
 ```
 node scripts/agent-play.mjs start --session look1 --size 960x540
@@ -40,10 +40,11 @@ node scripts/agent-play.mjs stop --session look1
 
 ## 4. Look properly
 
-- **Before and after.** Play the same commands with the same `--seed` on the trunk (a second worktree) and on your change, and put the pictures side by side.
+- **Before and after.** Play the same commands with the same `--seed` on the trunk (a second worktree, set up as in step 1) and on your change, and put the pictures side by side.
 - **Frames next to each other.** A strip skips most frames. For anything that moves, flashes or appears, take the film apart around that moment and look at frames in a row:
-  Without a graphics card start with `--sharp` for this, or most frames are repeats.
   `ffmpeg -ss 6.2 -i artifacts/local/first-player/look1/play.avi -frames:v 12 -vf "scale=640:-1,tile=4x3" frames.jpg`
+  Without a graphics card only every sixth picture is new, so take those: `-vf "select=not(mod(n\,6)),scale=640:-1,tile=4x3" -fps_mode vfr`. That shows 0.2 s steps. `--sharp` draws every picture but took about 18 s for each, so use it for half a second at most, with `--size 640x360`.
+- **Numbers.** `trace.csv` in the session folder has the ball's place and speed for every physics step. It shows a stop or a jolt better than any picture.
 - **Zoom in.** Cut out the part you changed at full size (`-vf crop=w:h:x:y`). Faults hide at 360 pixels.
 - **Another case.** Play one the author did not think of: very fast, standing still, looking up or down, the thing at the edge of the picture, twice in a row, during a fight, at 60 and 120 physics steps where movement changed.
 - **Colour is not enough.** Look at a mark once in grey (`-vf format=gray`).
