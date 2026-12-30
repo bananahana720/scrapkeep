@@ -482,6 +482,8 @@ func _verify_b2_b3_facts() -> void:
 	var rogue_events := []
 	rogue.attack_phase.connect(func(f: Dictionary): rogue_events.append(f))
 	rogue.set_physics_process(false)
+	# It throws only where the player sees the mark come up, and no picture is drawn between these steps.
+	_ctx.camera.look_at_from_position(_ball + Vector3(0.0, 4.0, -9.0), _ball + Vector3(0.0, 0.0, 4.0))
 	for _i in 600:
 		_game.player.reset_to(_ball)
 		rogue._physics_process(dt)
