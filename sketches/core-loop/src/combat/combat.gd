@@ -6331,13 +6331,14 @@ func _stand_back_from(stall: Vector3) -> void:
 			enemy.keep_off(stall, STALL_ROOM_M)
 
 
-# A ball that rolls no faster than a walk and touches a machine has bumped into it, or it into the ball. That is no attack.
+# By the quiet stall, a ball that rolls no faster than a walk and touches a machine has bumped into it, or it into the
+# ball. That is no attack.
 # A tool of the kit may strike as a ram too, from a ball at rest: that is one.
 func _is_bump(kind: String) -> bool:
 	var player: PlayerBall = ctx.player
 	var tuning: Tuning = ctx.tuning
 	var came := player.pre_contact_velocity()
-	return kind == "ram" and _pending.get("source", "") == "ram_or_contact" and SpeedTier.of(Vector2(came.x, came.z).length(), tuning.tier_cruise()) == SpeedTier.WALK
+	return _stall.is_finite() and kind == "ram" and _pending.get("source", "") == "ram_or_contact" and SpeedTier.of(Vector2(came.x, came.z).length(), tuning.tier_cruise()) == SpeedTier.WALK
 
 
 func _break_gates_quiet() -> void:
