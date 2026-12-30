@@ -712,7 +712,12 @@ func has_tubes() -> bool:
 
 
 func in_tube(point: Vector3) -> bool:
-	return has_tubes() and _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(point) or tube[0].under_lip(point))
+	if not has_tubes():
+		return false
+	for tube: Array in _sample_tubes:
+		if tube[0].holds(point):
+			return true
+	return false
 
 
 func heights(points: PackedVector2Array) -> PackedFloat64Array:
@@ -1134,7 +1139,7 @@ func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 
 
-func _safe_ground():
+func _safe_ground() -> Variant:
 	if _safe == null and _is_park[stage - 1]:
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])

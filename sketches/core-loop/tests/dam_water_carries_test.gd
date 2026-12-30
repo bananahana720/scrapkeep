@@ -17,7 +17,7 @@ const GRAZES := [
 	{"name": "nearly straight, turns to the side", "at": Vector2(6, 1), "off": 20.0, "speed": 12.0, "hold": Vector2(1, 0)},
 	{"name": "straight, turns back", "at": Vector2(0, 1), "off": 0.0, "speed": 11.0, "hold": Vector2(0, -1)},
 ]
-var t := T.new("dam_water_carries_test")
+var t
 var game
 var w
 var d
@@ -26,12 +26,16 @@ var rides := 0
 
 
 func _initialize() -> void:
+	t = T.new("dam_water_carries_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
 # Holding forward is enough: the water takes a ball that set off from rest right before it or on it. It takes nobody
 # who is on the way out.
 func _run() -> void:
+	await _boot()
 	for rate in [60, 90, 120]:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
@@ -41,12 +45,12 @@ func _run() -> void:
 		for graze in GRAZES:
 			for side in [-1.0, 1.0]:
 				await _graze(graze, side)
-		game.free()
-		await physics_frame
+	game.queue_free()
+	await process_frame
 	quit(t.verdict())
 
 
-func _start() -> void:
+func _boot() -> void:
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -60,9 +64,17 @@ func _start() -> void:
 	game.run.heal(99999.0)
 	await physics_frame
 	await physics_frame
+	game.events.world_fact.connect(func(id: String, _at: Vector3): rides += int(id == "ride_sheet"))
+
+
+func _start() -> void:
+	game.player.source.hold = {}
+	rides = 0
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
 	w = game.flow.warden
 	d = w.mount_driver
-	game.events.world_fact.connect(func(id: String, _at: Vector3): rides += int(id == "ride_sheet"))
 	_wait_here()
 	game.ctx.spawner.strike(w, "ram", 1.0)
 	await physics_frame

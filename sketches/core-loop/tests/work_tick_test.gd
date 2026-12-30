@@ -104,7 +104,8 @@ func _work_never_runs_back() -> void:
 		fastest = maxf(fastest, (now - was) * 90.0 * WorkTick.PERIOD_S)
 		if is_equal_approx(now, was):
 			stood += 1.0 / 90.0
-			t.check("it stands on a whole turn", is_equal_approx(now, roundf(now)) and tick.holding()) if stood < 0.02 else null
+			if stood < 0.02:
+				t.check("it stands on a whole turn", is_equal_approx(now, roundf(now)) and tick.holding())
 		was = now
 	t.check("work never runs back", not back)
 	t.near("it stands for the hold", stood, WorkTick.HOLD_S, 0.025)

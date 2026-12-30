@@ -495,10 +495,10 @@ func _tick_cost() -> void:
 	# Twenty intact pieces on the Mac Studio, a ball weaving through them at a speed under every bar, so
 	# each tick scans and the cue-bump path runs: the worst a tick costs with nothing breaking.
 	var mod := _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
-	var x := -6.0
+	var x := [-6.0]
 	var ball_tick := func(i: int) -> void:
-		x += 6.0 * DT
-		mod.on_ball(Vector3(x, 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
+		x[0] += 6.0 * DT
+		mod.on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
 	var warm := _mean_ms(30, ball_tick)
 	var mean := _mean_ms(200, ball_tick)
 	print("F: fixture tick, 20 intact pieces, 200 ticks: mean %.4f ms (warm-up %.4f ms), cap %.1f ms" % [mean, warm, TICK_CAP_MS])

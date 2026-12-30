@@ -26,6 +26,7 @@ import {
   isCleanImportPass,
   restoreSidecarImports,
   sidecarsPath,
+  sketchState,
   stampPath,
   unreferencedImports,
   writeImportStamp,
@@ -699,6 +700,142 @@ test("a shallow blobless clone fetches the stamped commit alone and keeps the hi
     execFileSync("git", ["-C", clone, "remote", "set-url", "origin", path.join(dir, "nowhere")]);
     writeFileSync(stampPath(clone, "sk"), JSON.stringify({ ...stamped, head: "1".repeat(40) }));
     assert.equal(fetchStampCommit(clone, "sk"), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sketchState supports includeDigest: false, matches single rev-parse output, and fails closed on missing sketch", () => {
+  const { dir } = repo();
+  try {
+    const expectedTree = execFileSync("git", ["-C", dir, "rev-parse", "HEAD:sk"], {
+      encoding: "utf8",
+    }).trim();
+    const expectedHead = execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+    const expectedDigest = computeImportDigest(dir, "sk");
+
+    let digestCalls = 0;
+    const spyDigest = (root, sketch) => {
+      digestCalls++;
+      return computeImportDigest(root, sketch);
+    };
+
+    const withoutDigest = sketchState(dir, "sk", {
+      includeDigest: false,
+      computeDigest: spyDigest,
+    });
+    assert.equal(digestCalls, 0);
+    assert.deepEqual(withoutDigest, {
+      tree: expectedTree,
+      head: expectedHead,
+      importDigest: null,
+      dirty: false,
+    });
+
+    const withDigest = sketchState(dir, "sk", { computeDigest: spyDigest });
+    assert.equal(digestCalls, 1);
+    assert.deepEqual(withDigest, {
+      tree: expectedTree,
+      head: expectedHead,
+      importDigest: expectedDigest,
+      dirty: false,
+    });
+
+    writeFileSync(path.join(dir, "sk", "a.gd"), "edited\n");
+    assert.equal(sketchState(dir, "sk", { includeDigest: false }).dirty, true);
+    assert.equal(sketchState(dir, "sk").dirty, true);
+
+    assert.deepEqual(sketchState(dir, "missing", { includeDigest: false }), {
+      tree: null,
+      head: null,
+      importDigest: null,
+      dirty: false,
+    });
+    assert.deepEqual(sketchState(dir, "missing"), {
+      tree: null,
+      head: null,
+      importDigest: null,
+      dirty: false,
+    });
+    mkdirSync(path.join(dir, "missing", ".godot"), { recursive: true });
+    writeFileSync(stampPath(dir, "missing"), JSON.stringify({ tree: "abc", dirty: false }));
+    const missingRes = checkImportStamp(dir, "missing", { godot: null });
+    assert.equal(missingRes.ok, false);
+    assert.match(missingRes.reason, /git cannot name the tree/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("checkImportStamp skips computeImportDigest on exact-tree, dirty, legacy, and invalid-uid-cache paths", () => {
+  const { dir, commit } = repo();
+  try {
+    commit("sk/a.gd", "extends RefCounted\nclass_name Alpha\nfunc f() -> int:\n\treturn 1\n");
+    const uidCache = path.join(dir, "sk", ".godot", "uid_cache.bin");
+    mkdirSync(path.join(dir, "sk", ".godot"), { recursive: true });
+    writeFileSync(uidCache, "uid-cache");
+    writeImportStamp(dir, "sk", { godot: null });
+    const goodStamp = readFileSync(stampPath(dir, "sk"), "utf8");
+
+    let digestCalls = 0;
+    const spyDigest = (root, sketch) => {
+      digestCalls++;
+      return computeImportDigest(root, sketch);
+    };
+    const check = (extra = {}) =>
+      checkImportStamp(dir, "sk", { godot: null, computeDigest: spyDigest, ...extra });
+
+    assert.equal(check().ok, true);
+    assert.equal(digestCalls, 0);
+
+    rmSync(uidCache);
+    assert.equal(check().ok, true);
+    assert.equal(digestCalls, 0);
+
+    writeFileSync(path.join(dir, "sk", "a.gd"), "uncommitted\n");
+    const dirtyNow = check();
+    assert.equal(dirtyNow.ok, false);
+    assert.match(dirtyNow.reason, /uncommitted edits/);
+    assert.equal(digestCalls, 0);
+    writeFileSync(
+      path.join(dir, "sk", "a.gd"),
+      "extends RefCounted\nclass_name Alpha\nfunc f() -> int:\n\treturn 1\n",
+    );
+
+    editJson(stampPath(dir, "sk"), (stamp) => ({ ...stamp, dirty: true }));
+    const dirtyStamp = check();
+    assert.equal(dirtyStamp.ok, false);
+    assert.match(dirtyStamp.reason, /imported with uncommitted/);
+    assert.equal(digestCalls, 0);
+    writeFileSync(stampPath(dir, "sk"), goodStamp);
+
+    commit("sk/a.gd", "extends RefCounted\nclass_name Alpha\nfunc f() -> int:\n\treturn 99\n");
+
+    editJson(stampPath(dir, "sk"), ({ importDigest: _drop, ...stamp }) => stamp);
+    assert.equal(check().ok, false);
+    assert.equal(digestCalls, 0);
+
+    editJson(stampPath(dir, "sk"), (stamp) => ({ ...stamp, importDigest: "" }));
+    assert.equal(check().ok, false);
+    assert.equal(digestCalls, 0);
+
+    writeFileSync(stampPath(dir, "sk"), goodStamp);
+    assert.equal(check().ok, false);
+    assert.equal(digestCalls, 0);
+
+    writeFileSync(uidCache, "");
+    assert.equal(check().ok, false);
+    assert.equal(digestCalls, 0);
+
+    writeFileSync(uidCache, "uid-cache");
+    assert.equal(check().ok, true);
+    assert.equal(digestCalls, 1);
+
+    commit("sk/a.gd", "extends RefCounted\nclass_name Beta\nfunc f() -> int:\n\treturn 99\n");
+    assert.equal(check().ok, false);
+    assert.equal(digestCalls, 2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

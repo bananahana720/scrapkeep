@@ -175,7 +175,7 @@ static func owns(row: Dictionary) -> bool:
 	return row.get("family") == "lacing_peg" or Cargo.owns(row)
 
 
-static func install(rows: Array, pieces, world, draw: bool):
+static func install(rows: Array, pieces, world, draw: bool) -> Variant:
 	var works
 	for row in rows:
 		if row.has("sheet"):

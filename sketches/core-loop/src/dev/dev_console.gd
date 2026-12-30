@@ -610,7 +610,7 @@ func take_owed_kit(index := 0) -> int:
 	return taken
 
 
-func _kit_tree():
+func _kit_tree() -> Variant:
 	if not is_instance_valid(game) or game.flow == null or not game.flow.in_play():
 		return null
 	var ws = game.workshop()
@@ -625,7 +625,7 @@ func unpause() -> bool:
 	return true
 
 
-func _cmd_access(args: Array[String]):
+func _cmd_access(args: Array[String]) -> Variant:
 	if not is_instance_valid(game):
 		return "!no game mounted"
 	if args.is_empty():
@@ -655,7 +655,7 @@ func _cmd_access(args: Array[String]):
 	return "!unknown access setting '%s' (reduce_flashes|reduced_motion)" % args[0]
 
 
-func _cmd_camp(args: Array[String]):
+func _cmd_camp(args: Array[String]) -> Variant:
 	if not is_instance_valid(game) or game.flow == null or game.screens == null:
 		return "!camp requires game flow and screens"
 	unpause()

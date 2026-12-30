@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -22,11 +23,14 @@ const PAD_R := ColossalBoss.PAD_RADIUS
 const SLACK := 0.01
 const PHASE_FRAMES := 90 * 14
 
-var _t := T.new("mind_arena_bound_test")
+var _t
 var _game
 
 
 func _initialize() -> void:
+	_t = T.new("mind_arena_bound_test")
+	if _t.refused:
+		return
 	_static()
 	_game = Game.new()
 	_game.test_mode = true

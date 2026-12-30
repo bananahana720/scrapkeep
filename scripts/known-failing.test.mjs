@@ -11,6 +11,7 @@ import {
   LEDGER_HEADER,
   TESTS_DIRECTORY,
   checkLedger,
+  findLedgerXpasses,
   judgeFailures,
   judgeLines,
   parseLedger,
@@ -18,6 +19,7 @@ import {
   renderLedger,
   testName,
   uncoveredChecks,
+  xpassLines,
 } from "./known-failing.mjs";
 
 const script = fileURLToPath(new URL("./known-failing.mjs", import.meta.url));
@@ -329,4 +331,38 @@ test("the checked-in ledger has the check column, and every named check is text 
       tree.checks,
       [0, 1, 2, 3, 4, 5].map((index) => `class ${index} builds`),
     );
+});
+
+test("findLedgerXpasses flags passing red rows, ignores flake rows, and normalizes paths", () => {
+  const { rows } = parseLedger(
+    checked(
+      row("a_test", "red") + "\tpin within 2 s",
+      row("b_test", "flake") + "\t-",
+      row("c_test", "red") + "\tother check",
+    ),
+  );
+  const xpasses = findLedgerXpasses(
+    ["res://tests/a_test.gd", "tests/b_test.gd", "other_test"],
+    rows,
+  );
+  assert.deepEqual(
+    xpasses.map((entry) => entry.test),
+    ["a_test"],
+  );
+  assert.deepEqual(findLedgerXpasses(["tests/b_test.gd"], rows), []);
+  const lines = xpassLines(xpasses);
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0],
+    /^XPASS a_test \(red; owner testing lane; review 2026-11-23\): passed unexpectedly/,
+  );
+
+  const checkedIn = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8")).rows;
+  assert.deepEqual(
+    findLedgerXpasses(
+      checkedIn.map((entry) => entry.test),
+      checkedIn,
+    ),
+    [],
+  );
 });

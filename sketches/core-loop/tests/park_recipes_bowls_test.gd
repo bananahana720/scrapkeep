@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC3): the bowls and terraces family builds bench_coping, tailings_lip and pit_haul_ramp (design-v3/PARK.md
 # section 4, row "Bowls and terraces").
@@ -37,11 +38,14 @@ const RECIPES := {
 	"pit_haul_ramp": {"element": "flow_line", "fact": "ride_chute", "size": [56.0, 5.0, 30.0], "drop": 4.0, "lip": false},
 }
 
-var _t := T.new("park_recipes_bowls_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_bowls_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 

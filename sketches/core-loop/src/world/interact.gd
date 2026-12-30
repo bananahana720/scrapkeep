@@ -416,7 +416,7 @@ func _forward() -> Vector3:
 # The device E would reach now. While a hold runs it is the held device, as long as its
 # lock holds. Otherwise the nearest ready device it can lock, and failing that the last
 # lock while it holds, so a device the ball has just passed keeps E.
-func find_target():
+func find_target() -> Variant:
 	if ctx == null or not ctx.flow.in_stage():
 		return null
 	var ball: Vector3 = ctx.player.ball_position()
@@ -468,7 +468,7 @@ func hold_of(device) -> float:
 	return hold_fraction() if not _hold.is_empty() and _hold["device"] == device else 0.0
 
 
-func _find_refused(ball: Vector3):
+func _find_refused(ball: Vector3) -> Variant:
 	var forward := _forward()
 	var best = null
 	var best_score := -INF

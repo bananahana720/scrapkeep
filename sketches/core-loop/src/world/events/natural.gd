@@ -182,13 +182,13 @@ static func plan(world, park: Dictionary) -> Dictionary:
 		if kind == "collapse":
 			geometry.crack_foot_x = _bench_face_foot(terrain, geometry)
 		if kind in ["collapse", "impact"] and not EventGround.kind_of_span(row):
-			entry.surface = EventGround.overlay_surface(world, kind, geometry, true)
+			entry.surface = EventGround.overlay_surface_arrays(world, kind, geometry)
 			if kind == "collapse":
-				entry.target = _collapse_surface(world, row, geometry, entry.surface, true)
+				entry.target = _collapse_surface_arrays(world, row, geometry, entry.surface)
 		elif EventGround.kind_of_span(row):
 			var span_site := EventGround.span_site(park, site)
-			entry.span = EventGround.span_surface(span_site, 0.0, true)
-			entry.target = EventGround.span_surface(span_site, maxf(0.0, float(row.effect.depth_m)), true)
+			entry.span = EventGround.span_surface_arrays(span_site, 0.0)
+			entry.target = EventGround.span_surface_arrays(span_site, maxf(0.0, float(row.effect.depth_m)))
 		out[row.id] = entry
 	return out
 
@@ -200,18 +200,18 @@ static func plan_marks(world, park: Dictionary, planned: Dictionary) -> Dictiona
 			continue
 		var kind := String(row.kind)
 		var geometry: Dictionary = planned[row.id].geometry
-		out[row.id] = {"telegraph": _mark_surfaces(world, row, geometry, false, null, true)}
+		out[row.id] = {"telegraph": _mark_surfaces_arrays(world, row, geometry, false, null)}
 		if kind == "collapse" and planned[row.id].has("target"):
 			var landed := geometry.duplicate()
 			landed.marker_surface = planned[row.id].target
-			out[row.id].land = _mark_surfaces(world, row, landed, true, null, true)
+			out[row.id].land = _mark_surfaces_arrays(world, row, landed, true, null)
 		elif kind == "impact" and planned[row.id].has("landed") and world is EventGround.Snapshot:
 			var profile: Dictionary = planned[row.id].landed
 			var landed := geometry.duplicate()
 			landed.marker_surface = profile.surface
-			out[row.id].land = _mark_surfaces(world.with_profile(profile), row, landed, true, null, true)
+			out[row.id].land = _mark_surfaces_arrays(world.with_profile(profile), row, landed, true, null)
 		elif kind != "impact" and kind != "collapse":
-			out[row.id].land = _mark_surfaces(world, row, geometry, true, null, true)
+			out[row.id].land = _mark_surfaces_arrays(world, row, geometry, true, null)
 	return out
 
 
@@ -691,19 +691,24 @@ func _collapse_target(row: Dictionary, geometry: Dictionary, baseline: WaterSurf
 	return _collapse_surface(world, row, geometry, baseline)
 
 
-static func _collapse_surface(world, row: Dictionary, geometry: Dictionary, baseline: WaterSurface, deferred := false) -> WaterSurface:
+static func _collapse_surface_arrays(world_ref: Variant, row: Dictionary, geometry: Dictionary, baseline: WaterSurface) -> WaterSurface:
 	var half: Vector2 = geometry.half
 	var centre := Vector2(geometry.at.x, geometry.at.z)
 	var yaw: float = geometry.yaw
 	var depth_m := maxf(0.0, float(row.effect.depth_m))
 	if geometry.get("span", false):
-		return EventGround.span_surface(geometry.site, depth_m)
+		return EventGround.span_surface_arrays(geometry.site, depth_m)
 	var offset := func(local: Vector2, base: float) -> float:
 		var top := Vector2(half.x, local.y).rotated(-yaw) + centre
 		var upper: float = baseline.height(top)
 		var ramp := upper - depth_m * (half.x - local.x) / (2.0 * half.x)
 		return maxf(0.0, ramp - base)
-	return EventGround.project_surface(world, geometry, [EventGround._rectangle(-half, half)], offset, false, baseline, null, null, deferred)
+	return EventGround.project_surface_arrays(world_ref, geometry, [EventGround._rectangle(-half, half)], offset, false, baseline)
+
+
+static func _collapse_surface(world, row: Dictionary, geometry: Dictionary, baseline: WaterSurface, deferred := false) -> WaterSurface:
+	var surface := _collapse_surface_arrays(world, row, geometry, baseline)
+	return surface if deferred else surface.finish()
 
 
 func _advance_collapse(row: Dictionary, progress: float) -> void:
@@ -927,7 +932,7 @@ static func _merge_cells(rect: Rect2i, surface) -> Rect2i:
 	return rect
 
 
-static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed: bool, overlay_map: OverlayMap, deferred := false) -> Dictionary:
+static func _mark_surfaces_arrays(world_ref: Variant, row: Dictionary, geometry: Dictionary, landed: bool, overlay_map: OverlayMap) -> Dictionary:
 	var spec: Dictionary = Kinds.world_row(EventDirector.PARK_LAND_FACTS[row.telegraph.form] if landed else row.telegraph.form)
 	var pattern := str(spec.get("pattern", ""))
 	var form := str(spec.get("shape", ""))
@@ -936,7 +941,7 @@ static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed:
 	var shapes := []
 	var offset := Callable()
 	var project := func(shape_list: Array, shape_offset: Callable) -> WaterSurface:
-		return EventGround.project_surface(world, geometry, shape_list, shape_offset, false, null, overlay_map, null, deferred)
+		return EventGround.project_surface_arrays(world_ref, geometry, shape_list, shape_offset, false, null, overlay_map)
 	if pattern == "dust_crack":
 		shapes = [EventGround._rectangle(Vector2(half.x - float(spec.crack_width_m), -half.y), half)]
 		var initial := 1.0 if landed else 0.001
@@ -966,6 +971,14 @@ static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed:
 	out.Style = project.call(shapes, offset)
 	if String(row.kind) != "lightning" and spec.get("outline", true):
 		out.Footprint = project.call(EventGround.edge_shapes(half), Callable())
+	return out
+
+
+static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed: bool, overlay_map: OverlayMap, deferred := false) -> Dictionary:
+	var out := _mark_surfaces_arrays(world, row, geometry, landed, overlay_map)
+	if not deferred:
+		for surface: WaterSurface in out.values():
+			var _done := surface.finish()
 	return out
 
 

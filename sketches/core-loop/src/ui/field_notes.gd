@@ -161,7 +161,7 @@ func pages() -> Array[String]:
 	return list
 
 
-func _codex():
+func _codex() -> Variant:
 	return game.codex if game != null else null
 
 
@@ -190,7 +190,7 @@ func current_page() -> String:
 	return pages()[_page]
 
 
-func diagram():
+func diagram() -> Variant:
 	return _diagram
 
 
@@ -361,7 +361,7 @@ func _reader() -> RichTextLabel:
 	return list
 
 
-func _morning():
+func _morning() -> Variant:
 	return game.get("next_morning") if game != null else null
 
 

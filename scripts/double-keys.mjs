@@ -6,14 +6,47 @@ import { walkFiles } from "./lib/fs-walk.mjs";
 
 const TOKEN =
   /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#[^\n]*|[{}[\](),:]|\n|[^\s"'#{}[\](),:]+/g;
+const OUTER = /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#[^\n]*|\{/g;
 const MARK = /^(?:<{7} |={7}$|>{7} )/;
+const MARK_ANY = /^(?:<{7} |={7}$|>{7} )/m;
+
+function countLines(text, from, to) {
+  let count = 0;
+  let at = text.indexOf("\n", from);
+  while (at !== -1 && at < to) {
+    count += 1;
+    at = text.indexOf("\n", at + 1);
+  }
+  return count;
+}
 
 export function doubleKeys(source) {
+  if (!source.includes("{") || !source.includes(":")) return [];
   const found = [];
   const stack = [];
   let line = 1;
+  let pos = 0;
   const addToEveryOpenKey = (token) => stack.forEach((open) => open.key?.push(token));
-  for (const [token] of source.matchAll(TOKEN)) {
+  while (pos < source.length) {
+    if (stack.length === 0) {
+      OUTER.lastIndex = pos;
+      const match = OUTER.exec(source);
+      if (!match) break;
+      line += countLines(source, pos, match.index);
+      const token = match[0];
+      pos = OUTER.lastIndex;
+      if (token === "{") {
+        stack.push({ dictionary: true, lines: new Map(), key: [] });
+      } else if (token.includes("\n")) {
+        line += countLines(token, 0, token.length);
+      }
+      continue;
+    }
+    TOKEN.lastIndex = pos;
+    const match = TOKEN.exec(source);
+    if (!match) break;
+    const token = match[0];
+    pos = TOKEN.lastIndex;
     const top = stack.at(-1);
     if (token === "\n") line += 1;
     else if (token[0] === "#") continue;
@@ -34,13 +67,14 @@ export function doubleKeys(source) {
         const dictionary = token === "{";
         stack.push({ dictionary, lines: new Map(), key: dictionary ? [] : null });
       }
-      line += token.split("\n").length - 1;
+      if (token.includes("\n")) line += countLines(token, 0, token.length);
     }
   }
   return found;
 }
 
 export function conflictMarks(source) {
+  if (!MARK_ANY.test(source)) return [];
   return source.split("\n").flatMap((text, index) => (MARK.test(text) ? [index + 1] : []));
 }
 

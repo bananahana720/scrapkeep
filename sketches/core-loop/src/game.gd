@@ -1832,7 +1832,7 @@ static func yard_row() -> String:
 	return AppShell.flag_value("--yard=", "", true) if OS.has_feature("editor") else ""
 
 
-func _chosen_table():
+func _chosen_table() -> Variant:
 	if not yard_row().is_empty():
 		return load(YARD_TABLE_PATH)
 	var id := table
@@ -1850,7 +1850,7 @@ func _chosen_table():
 	return TABLES[id]
 
 
-func audio():
+func audio() -> Variant:
 	return presentation.get("audio") if presentation != null else null
 
 
@@ -2836,7 +2836,7 @@ func reset_bindings() -> void:
 		camera.apply_look_settings(store)
 
 
-func settings_store(reload := false):
+func settings_store(reload := false) -> Variant:
 	if _settings_store == null:
 		_settings_store = SettingsStore.new(storage_dir)
 	elif reload:

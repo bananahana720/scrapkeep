@@ -326,7 +326,7 @@ func _has_hand() -> bool:
 		and not (warden.has_method("is_dead") and warden.is_dead())
 
 
-func _driver():
+func _driver() -> Variant:
 	if not _has_hand():
 		return null
 	var driver = warden.get("mount_driver")

@@ -1,5 +1,5 @@
 extends "res://tests/park_hollow_lift_roll_test.gd"
-# smoke: timeout=900s
+# smoke: solo fixed-fps=15 timeout=900s
 
 # The dam's service_lift stays down until a ball rests on it (contraptions.gd WEIGHED_LIFT). A ball that rolls across goes
 # on as over ground; a ball that rests goes up, gets off, and the plate comes down only when nobody is at it, level again.
