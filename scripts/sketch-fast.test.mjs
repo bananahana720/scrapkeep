@@ -38,6 +38,9 @@ import {
   addFitting,
   guardFindings,
   readChanges,
+  coveringPlants,
+  plantNote,
+  undeclaredPlants,
   outlastsPull,
   guardsOnly,
   uncheckedRepairs,
@@ -3448,6 +3451,35 @@ test("a test that only gained a guards line is not a changed test", () => {
   assert.deepEqual([...guardsOnly(diff)], ["tests/said_test.gd"]);
 });
 
+test("a change to the code runs the plants of the tests that fit it best, the cheap ones", () => {
+  const picked = new Map([
+    ["a", { fits: 1 }],
+    ["b", { fits: 2 }],
+    ["c", { fits: 3 }],
+    ["d", { fits: 9 }],
+    ["e", { tier: 1 }],
+    ["f", { fits: 4 }],
+    ["g", { fits: 5 }],
+  ]);
+  const timings = { a: 30_000, b: 10_000, c: 1_000, d: 100, e: 100, g: 200 };
+  const plants = { a: 2, b: 2, c: 0, d: 1, e: 1, f: 1, g: 1 };
+  assert.deepEqual(
+    coveringPlants(picked, (name) => plants[name], timings),
+    ["g", "b", "a"],
+  );
+  assert.deepEqual(
+    coveringPlants(picked, (name) => plants[name] * 2, timings),
+    ["g", "b"],
+  );
+});
+
+test("a new plant flag needs its PLANT line; an old one is left alone", () => {
+  const ask = 'if T.plant_active("--plant-late"):';
+  assert.deepEqual(undeclaredPlants(ask), ["--plant-late"]);
+  assert.deepEqual(undeclaredPlants(ask, ask), []);
+  assert.deepEqual(undeclaredPlants(`# PLANT --plant-late -> [the end]\n${ask}`), []);
+});
+
 test("a test no pull request has time for goes to the full run, unless it is the one that changed", () => {
   const long = "# smoke: timeout=600s\nextends SceneTree\n";
   assert.equal(outlastsPull(long, undefined), true);
@@ -3466,5 +3498,13 @@ test("a test no pull request has time for goes to the full run, unless it is the
   assert.deepEqual(
     out.deferred.map((row) => row.test),
     ["tests/fits_test.gd"],
+  );
+});
+
+test("the plant line tells the dead ones of the trunk from the caught ones", () => {
+  assert.equal(plantNote([{ caught: true }]), "1 plant caught");
+  assert.equal(
+    plantNote([{ caught: true }, { was_dead: true }]),
+    "1 plant caught, 1 dead before this change",
   );
 });

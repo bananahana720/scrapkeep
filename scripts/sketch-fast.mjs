@@ -103,6 +103,8 @@ export const FIT_ALWAYS = 5;
 export const FIT_BUDGET_MS = 60_000;
 export const FIT_MAX_MS = 150_000;
 export const FIT_UNTIMED_MS = 20_000;
+export const COVER_PLANT_MS = 90_000;
+
 export const GITHUB_SLOWNESS = 1.68;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
@@ -801,6 +803,32 @@ export function shardPlantJobs(jobs, shard = null, timings = {}) {
     total,
   );
   return packed[index - 1].tests.map((key) => byKey.get(key));
+}
+
+export function plantNote(rows) {
+  const dead = rows.filter((row) => row.was_dead).length;
+  return `${rows.length - dead} plant${rows.length - dead === 1 ? "" : "s"} caught${dead ? `, ${dead} dead before this change` : ""}`;
+}
+
+export function coveringPlants(picked, plantsOf, timings) {
+  let left = COVER_PLANT_MS;
+  const first = [...picked]
+    .filter(([test, row]) => row.fits <= FIT_ALWAYS && timings[test] !== undefined)
+    .sort((a, b) => timings[a[0]] - timings[b[0]]);
+  return first.flatMap(([test]) => {
+    const cost = plantsOf(test) * timings[test];
+    if (cost === 0 || cost > left) return [];
+    left -= cost;
+    return [test];
+  });
+}
+
+export function undeclaredPlants(source, base = "") {
+  const asked = (text) =>
+    new Set([...text.matchAll(/plant_active\("(--plant[\w-]*)"\)/g)].map((match) => match[1]));
+  const declared = new Set(parsePlantDirectives(source).flatMap((row) => row.args ?? []));
+  const before = asked(base);
+  return [...asked(source)].filter((flag) => !declared.has(flag) && !before.has(flag));
 }
 
 export function collectPlantWork(tests, readSource, { shard = null, timings = {} } = {}) {
@@ -2573,9 +2601,17 @@ async function runMain(registerCleanup) {
         touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
         isNew,
       });
+      for (const test of touchedTests)
+        for (const flag of undeclaredPlants(
+          index.files.get(test) ?? "",
+          gitOptional(["show", `${diffBase}:${SKETCH}/${test}`], { trim: false }) ?? "",
+        ))
+          lost.push(
+            `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
+          );
       for (const line of lost) log(`  ${line}`);
-      stage("tests found by the code they guard", lost.length === 0, {
-        note: lost.length ? `${lost.length} not found` : undefined,
+      stage("tests say what they guard and what turns them red", lost.length === 0, {
+        note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
       });
       const bare = uncheckedRepairs(rangeMessages(diffBase), changedPaths);
@@ -2759,8 +2795,9 @@ async function runMain(registerCleanup) {
     })
   )
     finish();
+  const readPlants = (test) => parsePlantDirectives(sourceOf(sketchDir, test)).length;
   const plantWork = collectPlantWork(
-    changedTests,
+    new Set([...changedTests, ...coveringPlants(selection.picked, readPlants, timings)]),
     (test) => {
       const full = path.join(sketchDir, test);
       return existsSync(full) ? sourceOf(sketchDir, test) : null;
@@ -3226,11 +3263,29 @@ async function runMain(registerCleanup) {
         ),
       );
       receipt.plants = plantResults;
-      const uncaught = plantResults.filter((row) => !row.caught);
+      // quirk: the plants of a test this change did not touch may have died before; only a plant that dies here is red.
+      for (const row of plantResults.filter((one) => !one.caught && !changedTests.has(one.test))) {
+        const baseSketch = await ensureBaseReady();
+        if (!baseSketch) break;
+        const job = plantWork.jobs.find((one) => one.test === row.test && one.flag === row.flag);
+        const run = await runGodot(
+          baseSketch,
+          job.test,
+          limitFor(job.test),
+          undefined,
+          null,
+          job.args,
+        );
+        row.was_dead = !judgePlantRun(run, job.checks).caught;
+        log(
+          `  plant ${row.test} ${row.flag} on the merge base: ${row.was_dead ? "not caught there either, so not this change" : "caught"}`,
+        );
+      }
+      const uncaught = plantResults.filter((row) => !row.caught && !row.was_dead);
       stage("plants caught", uncaught.length === 0, {
         note: uncaught.length
           ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
-          : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
+          : plantNote(plantResults),
         plants: plantResults,
         ...(uncaught.length && uncaught.every((row) => row.stopped) ? { no_verdict: true } : {}),
       });
