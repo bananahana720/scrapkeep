@@ -140,6 +140,32 @@ func _check_live_pilot() -> void:
 	_t.near("Less motion holds the pilot still on a hit", float(live.get("_recoil_vel")), 0.0, 0.0001)
 	_game.set_reduced_motion(false)
 	live.reset_state()
+	await _check_cutaway_cockpit()
+
+
+func _check_cutaway_cockpit() -> void:
+	var was_look: String = _game.ctx.tuning.option("ball_look")
+	_game.ctx.tuning.set_option("ball_look", "cutaway")
+	await _frames(2)
+	var rec: Dictionary = _game.presentation.hero_assets.shell_of(_game.player)
+	var pilot = rec.get("pilot")
+	var gear: Array = (pilot as Node).find_children("CraftGear_*", "BoneAttachment3D", true, false) if pilot != null else []
+	_t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n): return n.name)))
+	var live = rec.get("liveliness")
+	var pod := rec.get("pod") as Node3D
+	var cockpit := pod.get_node_or_null("CraftCockpitRig") as Node3D if pod != null else null
+	var yoke := cockpit.get_node_or_null("YokeRig") as Node3D if cockpit != null else null
+	_t.check("live PilotLiveliness binds CraftCockpitRig yoke", live != null and yoke != null and live.cockpit_control("yoke") == yoke)
+	if live != null and yoke != null:
+		live.reset_state()
+		var yoke_rest: Transform3D = yoke.transform
+		var tick_dt := 1.0 / float(Engine.physics_ticks_per_second)
+		for _i in 6:
+			live.step_motion(tick_dt, Vector3(4.0, 0.0, -18.0), 3.4, Vector3(0.55, 0.08, -0.82).normalized(), 0.0, 0.0)
+		live.reset_state()
+		_t.check("live live.reset_state() returns YokeRig to rest", yoke.transform.is_equal_approx(yoke_rest))
+	_game.ctx.tuning.set_option("ball_look", was_look)
+	await _frames(2)
 
 
 func _spin_per_second(rig: Node3D, reduced: bool) -> float:

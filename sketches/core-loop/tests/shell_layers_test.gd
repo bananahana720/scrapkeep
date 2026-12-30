@@ -11,7 +11,6 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
-const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://shell_layers_test/"
@@ -193,15 +192,6 @@ func _hero() -> Node:
 	return hero
 
 
-func _in_craft_ball(node: Node) -> bool:
-	var cur := node
-	while cur != null:
-		if cur.name == CraftBall.NODE_NAME:
-			return true
-		cur = cur.get_parent()
-	return false
-
-
 func _no_lights_or_overrides(label: String, roots: Array) -> void:
 	var lights := 0
 	var overrides := 0
@@ -213,7 +203,7 @@ func _no_lights_or_overrides(label: String, roots: Array) -> void:
 			checked += 1
 			if node is Light3D:
 				lights += 1
-			if node is GeometryInstance3D and node.material_override != null and not _in_craft_ball(node):
+			if node is GeometryInstance3D and node.material_override != null:
 				overrides += 1
 	_t.check("%s: no Light3D" % label, lights == 0 and checked > 0, "%d lights over %d nodes" % [lights, checked])
 	_t.eq("%s: no material_override" % label, overrides, 0)

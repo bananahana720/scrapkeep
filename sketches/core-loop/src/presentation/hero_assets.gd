@@ -601,7 +601,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
-		if node != root and BallLooks.is_occupant_root(node):
+		if node != root and (BallLooks.is_occupant_root(node) or node.name == CraftBall.NODE_NAME):
 			continue
 		stack.append_array(node.get_children())
 		if node is MeshInstance3D:

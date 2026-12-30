@@ -227,10 +227,11 @@ func build(stem: String, core: Node3D) -> void:
 	grips.name = "Grips"
 	grips.transform = GRIPS
 	add_child(grips)
-	for view in model.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
-		view.material_override = mat
+		for i in view.get_surface_override_material_count():
+			view.set_surface_override_material(i, mat)
 		mat.set_shader_parameter("by_side", view.name == &"Frame")
 		if view.name != &"Seat":
 			_outside.append(mat)
