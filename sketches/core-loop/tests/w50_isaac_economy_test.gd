@@ -410,17 +410,26 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 		bool(first_clone["cloned"]) and not bool(second_clone["cloned"]) and not Consumables.duplicator_armed(run)
 		and run.bonus_cores == 1)
 
+	@warning_ignore("unsafe_method_access")
 	run.clear_consumables()
+	@warning_ignore("unsafe_method_access")
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
+	@warning_ignore("unsafe_method_access")
 	_combat.use_consumable()
+	@warning_ignore("unsafe_method_access")
 	_combat.drop_consumable(Consumables.ANCHOR_FLARE, _player.ball_position())
 	for i in Engine.physics_ticks_per_second:
+		@warning_ignore("unsafe_method_access")
 		_combat.consumables.step(1.0 / Engine.physics_ticks_per_second, [])
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	_t.check("another small item, rolled over, leaves the doubling for a part or core",
 		run.has_consumable() and Consumables.duplicator_armed(run), "picked up %s, armed %s" % [run.has_consumable(), Consumables.duplicator_armed(run)])
+	@warning_ignore("unsafe_method_access")
 	run.add_core("test", _player.ball_position())
+	@warning_ignore("return_value_discarded")
 	_t.check("and the core after it comes twice", run.bonus_cores == 3 and not Consumables.duplicator_armed(run), "%d" % run.bonus_cores)
 	run.bonus_cores = 1
+	@warning_ignore("unsafe_method_access")
 	run.clear_consumables()
 
 	# Planted negative control: expired duplicator window (> 12 s) clones nothing.

@@ -197,6 +197,7 @@ func _step_pocket_key(delta: float) -> void:
 		_item_for_lunch = lunch.asks()
 	var had := SecondLunch.eaten(ctx.run)
 	# The hot shell's sign takes the lunch's place on the screen: its time waits, and a press does not eat unseen.
+	@warning_ignore("unsafe_method_access")
 	lunch.step(delta, down, not ctx.player.in_set_piece() and not ctx.player.wants_vent())
 	if not had and SecondLunch.eaten(ctx.run):
 		_item_ate = true

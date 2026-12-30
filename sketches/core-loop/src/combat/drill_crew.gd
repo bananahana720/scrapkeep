@@ -336,7 +336,7 @@ func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
 	if _gait != null:
 		_gait.flinch(_react_direction, 0.85)
 	if result.get("full", false) and plates > 0:
-		shed_plate()
+		var _shed := shed_plate()
 		_absorb = true
 	if kind_hit == "slam" and phase == Phase.WARN:
 		stopped += 1

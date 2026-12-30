@@ -47,7 +47,9 @@ func _shapes() -> void:
 	game.table = "park"
 	root.add_child(game)
 	await process_frame
+	@warning_ignore("unsafe_method_access")
 	game.flow.press_start()
+	@warning_ignore("unsafe_method_access")
 	game.flow.choose_class(0)
 	for i in 30:
 		await physics_frame
@@ -55,18 +57,23 @@ func _shapes() -> void:
 	if T.plant_active("--plant-late-mesh"):
 		wanted.append("never_made")
 	var late := wanted.filter(func(shape: String) -> bool: return not CraftMeshes.has_cached_mesh("gate_" + shape))
+	@warning_ignore("return_value_discarded")
 	t.check("every shape a gate wears stood ready", late.is_empty(), "missing %s" % [late])
+	@warning_ignore("return_value_discarded")
 	t.check("the authored gate was read before a gate stands", ResourceLoader.has_cached(AUTHORED))
 	# The names above are the shapes: a gate that stands up wears no mesh the list does not know.
 	var known := SHAPES.map(func(shape: String) -> Mesh: return CraftMeshes.cached_mesh("gate_" + shape, func() -> ArrayMesh: return null))
+	@warning_ignore("unsafe_method_access")
 	game.build.gates.open(OFFERED, game.player.ball_position(), Vector3.FORWARD)
 	var strange := []
 	var worn := 0
+	@warning_ignore("unsafe_method_access")
 	for view: MeshInstance3D in game.build.gates.find_children("*", "MeshInstance3D", true, false):
 		worn += 1
 		# The painted ground follows the slope under its own gate.
 		if view.name != &"Chevrons" and view.mesh not in known:
 			strange.append(view.name)
+	@warning_ignore("return_value_discarded")
 	t.check("a gate wears only those shapes", worn > 0 and strange.is_empty(), "%d worn, strange %s" % [worn, strange])
 	game.free()
 	await process_frame
@@ -93,6 +100,7 @@ func _remembered() -> void:
 		for id: String in ids:
 			if _read(id) != fresh["%d %s" % [tier, id]]:
 				wrong.append(id)
+	@warning_ignore("return_value_discarded")
 	t.check("a remembered part is the part of the row", wrong.is_empty(), "%d parts, wrong %s" % [ids.size(), wrong])
 	Parts.reset_for_tests()
 

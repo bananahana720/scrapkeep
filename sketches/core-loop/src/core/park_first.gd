@@ -117,7 +117,7 @@ func _follow(ball: Dictionary, offers: Array) -> void:
 	var other := _begun_elsewhere(offers)
 	_other_s = _other_s + LOOK_S if not other.is_empty() else 0.0
 	if _other_s + 0.000001 >= _row.begun_s:
-		_gone.erase(other.key)
+		var _was_gone := _gone.erase(other.key)
 		_hold(other)
 
 

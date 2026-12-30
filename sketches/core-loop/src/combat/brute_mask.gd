@@ -215,7 +215,7 @@ func _snout() -> void:
 # is seen to be the same boar. They leave the pot's front free. After build(), which binds their joint last.
 func bare_ears(skin: Skin) -> ArrayMesh:
 	_bind(skin.get_bind_count() - 1)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		_side = side
 		_cast(BARE_EAR, -0.16, 0.42, IRON, 0.15, BRASS)
 	return _mesh(_joints, _weights)

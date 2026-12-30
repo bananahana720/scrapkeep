@@ -69,6 +69,7 @@ func run(t) -> void:
 	_too_hot(t, glyphs, profile)
 
 	for verb in KeyGlyphs.PICTURES:
+		@warning_ignore("unsafe_method_access")
 		t.check("the picture beside the %s key is a drawn shape, not the dot of an unknown name" % verb, (FoeShapes.PICTURES if verb == KeyGlyphs.VENT else Icons.SHAPES).has(KeyGlyphs.PICTURES[verb]))
 
 	glyphs.free()
@@ -267,21 +268,29 @@ static func _words(t, glyphs, profile, game) -> void:
 
 
 # The last seconds before the shell goes off: its key alone, and only then.
-static func _too_hot(t, glyphs, profile) -> void:
+static func _too_hot(t: Variant, glyphs: Variant, profile: Variant) -> void:
 	_fresh(glyphs, profile)
 	var hot := _view(["harpoon", "jump"])
 	hot["too_hot"] = true
+	@warning_ignore("unsafe_method_access")
 	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
 	t.eq("a shell about to go off asks for the brake alone", [glyphs.shown_prompts(), KeyGlyphs.glyph_of(KeyGlyphs.VENT)], [[KeyGlyphs.VENT], KeyGlyphs.glyph_of("haul")])
 	hot["pull"] = {"on": true, "at": Vector3.ZERO, "word": KeyGlyphs.PULL_WORD}
+	@warning_ignore("unsafe_method_access")
 	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
 	t.eq("a held pull goes first", glyphs.shown_prompts(), [KeyGlyphs.PULL])
 	hot["pull"]["on"] = false
+	@warning_ignore("unsafe_method_access")
 	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
 	t.eq("a pull that is only offered does not hide it", glyphs.shown_prompts(), [KeyGlyphs.VENT])
 	hot["pull"] = {}
 	hot["too_hot"] = false
+	@warning_ignore("unsafe_method_access")
 	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
 	t.check("cooled, it goes", not KeyGlyphs.VENT in glyphs.shown_prompts() and not glyphs.shown_prompts().is_empty(), str(glyphs.shown_prompts()))
 
 

@@ -42,9 +42,9 @@ class Slots:
 
 
 class Ground:
-	var slots = Slots.new()
+	var slots: Variant = Slots.new()
 
-	func map():
+	func map() -> Variant:
 		return slots
 
 	func height(_x: float, _z: float) -> float:
@@ -83,6 +83,7 @@ func _turned_down(rate: int) -> void:
 	await _takes("%d Hz: pressing on gets the part" % rate, 14.0, [[2.0, on, ON]], 1)
 	await _takes("%d Hz: the hand off, aimed from afar, gets the part" % rate, 14.0, [[2.0, on, NONE]], 1)
 	await _takes("%d Hz: braking through the arch takes nothing" % rate, 14.0, [[0.6, on, ON], [0.8, on, BACK]], 0)
+	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: no gate stays lit for a ball that brakes" % rate, not _lit)
 	await _takes("%d Hz: the same brake held until the ball rolls back takes nothing" % rate, 14.0, [[0.6, on, ON], [0.8, on, BACK], [1.5, back, BACK]], 0)
 	await _takes("%d Hz: let go and pressed back anew, the way back gets the part" % rate, 14.0, [[0.6, on, ON], [0.8, on, BACK], [0.3, NONE, NONE], [1.5, back, BACK]], 1)
@@ -136,7 +137,9 @@ func _wanted(rate: int) -> void:
 					var legs := [[from.length() / speed * 0.7, way * speed, stick], [from.length() / speed, way * speed, NONE if hand == "let_go" else stick]]
 					await _roll(from, legs)
 					if _got != 1:
+						@warning_ignore("return_value_discarded")
 						refused.append("%.0f m/s %+.0f deg %+.1f m %s" % [speed, degrees, aside, hand])
+	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: everyone who wants the part gets it" % rate, refused.is_empty(), "%d of %d refused: %s" % [refused.size(), asked, "; ".join(refused.slice(0, 6))])
 
 
@@ -162,7 +165,9 @@ func _hands(rate: int) -> void:
 			continue
 		through += 1
 		if _got != 1:
+			@warning_ignore("return_value_discarded")
 			refused.append("no. %d at %+.1f m" % [n, crossed])
+	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: hands that steer to the gate get its part" % rate, through * 4 >= HANDS and refused.is_empty(),
 		"%d of %d refused: %s" % [refused.size(), through, "; ".join(refused.slice(0, 6))])
 
@@ -199,6 +204,7 @@ func _steered(from: Vector3, start: Vector3, look: float, late: float, lets_go: 
 
 func _takes(what: String, before: float, legs: Array, want: int, gates_are := OPEN) -> void:
 	await _roll(Vector3(0.0, 1.0, before), legs, gates_are)
+	@warning_ignore("return_value_discarded")
 	_t.check(what, _got == want, "%d of %d parts" % [_got, want])
 
 
@@ -219,6 +225,7 @@ func _roll(from: Vector3, legs: Array, gates_are := OPEN) -> void:
 			if not gates.is_open() and not (gates_are == GONE and leg == legs[0]):
 				break
 			await physics_frame
+			@warning_ignore("unsafe_cast")
 			at += (leg[1] as Vector3) / hz
 			gates.step(at, ON)
 	_lit = gates.is_open() and gates.lit() >= 0
@@ -226,6 +233,7 @@ func _roll(from: Vector3, legs: Array, gates_are := OPEN) -> void:
 
 
 func _rise(gates: RewardGates, ball: Vector3) -> void:
+	@warning_ignore("return_value_discarded")
 	gates.open(["impact_driver", "rivet_plating", "pylon_capacitor"], ball, ON)
 
 
@@ -243,6 +251,7 @@ func _row(from: Vector3, gates_are := OPEN) -> RewardGates:
 	_lit = false
 	_stick = NONE
 	_launched = false
+	@warning_ignore("return_value_discarded")
 	gates.chosen.connect(func(_id: String) -> void: _got += 1)
 	if gates_are != GONE:
 		_rise(gates, from)

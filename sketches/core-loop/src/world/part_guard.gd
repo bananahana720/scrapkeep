@@ -123,7 +123,7 @@ func offer_at() -> Vector3:
 
 # Whether the player has hurt it.
 func is_begun() -> bool:
-	return state == WORN and is_instance_valid(guard) and guard.hp < guard.max_hp
+	return state == WORN and is_instance_valid(guard) and float(guard.get("hp")) < float(guard.get("max_hp"))
 
 
 func _stand() -> void:

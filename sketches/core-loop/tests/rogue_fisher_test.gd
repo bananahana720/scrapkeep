@@ -761,6 +761,7 @@ func _finds_nowhere(hz: int) -> void:
 	rogue.started = true
 	_ball_at(rogue, 20.0)
 	# The picture shows the ball, as it does in play.
+	@warning_ignore("unsafe_method_access")
 	game.camera.snap(Vector3(0.0, 0.0, 1.0))
 	View.plant = "nowhere"
 	rogue.begin_act(rogue.Act.LEAP)

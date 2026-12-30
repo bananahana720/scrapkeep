@@ -193,12 +193,15 @@ func _on_purpose(name: String, stage: int, home: Vector3, key: bool) -> void:
 			paid = i
 			break
 		if first >= 0 and i == first + 1:
+			@warning_ignore("unsafe_method_access")
 			told = "the key is on %s, taken by something else %s, open %s, state %s, %d cogs, ball %s, piece %s" % [_build.racks.on_the_key().get("id"),
 				_build.racks.key_busy, rack.hooks[0].open, _game.flow.state_name(), _game.run.cogs, ball, rack.hooks[0].at()]
 	if not key:
+		@warning_ignore("return_value_discarded")
 		_t.check("%s: a ball that rolls through the piece without the key pays nothing" % name, first >= 0 and paid < 0 and _game.run.cogs >= purse,
 			"came within reach at tick %d, bought at tick %d" % [first, paid])
 		return
+	@warning_ignore("return_value_discarded")
 	_t.check("%s: a ball that comes for the piece once it is for sale buys it with the key at the first hit" % name, paid >= 0 and paid <= first + 1,
 		"came within reach at tick %d, bought at tick %d; a tick after the press: %s" % [first, paid, told])
 
@@ -352,7 +355,8 @@ func _give_back(held: Array) -> void:
 
 
 # The use key, as long as the ball is where the key could buy the piece. Farther off it would do something else.
-func _press_near(rack) -> void:
+func _press_near(rack: Variant) -> void:
+	@warning_ignore("unsafe_method_access")
 	if _flat(rack.hooks[0].at(), _game.player.shown_position()) <= HookRacks.BUY_KEEP_M:
 		_source.press["mount_pressed"] = true
 

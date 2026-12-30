@@ -228,8 +228,8 @@ func _make_ready() -> void:
 			_relic_heart_mesh, _hotwired_stripe_mesh, _curtain_mesh, _curtain_paint]:
 		make.call()
 	for rarity: String in ["common", "rare", "relic"]:
-		_gate_topper_mesh(rarity)
-	CraftMeshes.weathered_material(Palette.STEEL, 0.56, 0.42, 0.18, "gate_frame", true)
+		var _made := _gate_topper_mesh(rarity)
+	var _frame := CraftMeshes.weathered_material(Palette.STEEL, 0.56, 0.42, 0.18, "gate_frame", true)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -393,7 +393,8 @@ func _read_drift(rolls: float, dt: float) -> void:
 
 
 func _stick() -> Vector3:
-	return (steers.call() as Vector3) * Vector3(1.0, 0.0, 1.0) if steers.is_valid() else Vector3.ZERO
+	var held: Vector3 = steers.call() if steers.is_valid() else Vector3.ZERO
+	return held * Vector3(1.0, 0.0, 1.0)
 
 
 func _pressed_anew(same := SAME_WAY) -> bool:
@@ -431,12 +432,14 @@ func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
 	else:
 		_meant_ago = 0.0 if stick.dot(way) > PRESSES else _meant_ago + dt
 	var facing: Vector3 = offers[0]["facing"]
-	var along: float = (ball - offers[0]["at"]).dot(facing)
+	var first_at: Vector3 = offers[0]["at"]
+	var along := (ball - first_at).dot(facing)
 	var closes := -signf(along) * velocity.dot(facing)
 	# How high it will cross is left out: a jump does not change where the ball is headed.
 	var cut := ball + velocity * absf(along) / closes if closes > 0.0 else ball
 	var near := _nearest(cut, false)
-	cut.y = (offers[near]["at"] as Vector3).y
+	var stands: Vector3 = offers[near]["at"]
+	cut.y = stands.y
 	var heads := gate_at(cut) if closes > 0.0 else _heads_for
 	_heads_s = _heads_s + dt if heads == _heads_for and _thrown_s <= 0.0 else 0.0
 	_heads_for = heads
@@ -469,8 +472,10 @@ func _turns_down(i: int, way: Vector3, cut: Vector3) -> bool:
 
 # How hard the stick presses away from the middle of gate `i` for a ball at `cut`, below 0 towards it. Near the middle it is neither.
 func _leads_out(i: int, cut: Vector3) -> float:
-	var across: Vector3 = offers[i]["facing"].cross(Vector3.UP).normalized()
-	var off: float = (cut - offers[i]["at"]).dot(across)
+	var facing: Vector3 = offers[i]["facing"]
+	var at: Vector3 = offers[i]["at"]
+	var across := facing.cross(Vector3.UP).normalized()
+	var off := (cut - at).dot(across)
 	return _stick().dot(across) * signf(off) if absf(off) > OUT_M else 0.0
 
 
@@ -1075,7 +1080,7 @@ static func _gate_lit_mesh() -> ArrayMesh:
 static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 	var resolved := ItemGen.resolve_rarity(rarity)
 	var prism := resolved in ["rare", "relic", "evolved"]
-	var built := _cached_mesh("gate_topper_" + resolved, func(st: SurfaceTool): _shape_topper(st, resolved))
+	var built := _cached_mesh("gate_topper_" + resolved, func(st: SurfaceTool) -> void: _shape_topper(st, resolved))
 	built.set_meta("topper_shape", "prism" if prism else "slab")
 	return built
 
@@ -1103,7 +1108,7 @@ static func _relic_heart_mesh() -> ArrayMesh:
 
 
 static func _hotwired_stripe_mesh() -> ArrayMesh:
-	return _cached_mesh("gate_stripe", func(st: SurfaceTool):
+	return _cached_mesh("gate_stripe", func(st: SurfaceTool) -> void:
 		CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.45, 0.22, 0.56), 0.035, 0.8)
 	)
 
@@ -1132,7 +1137,7 @@ void fragment() {
 
 
 static func _curtain_mesh() -> ArrayMesh:
-	return _cached_mesh("gate_curtain", func(st: SurfaceTool):
+	return _cached_mesh("gate_curtain", func(st: SurfaceTool) -> void:
 		CraftMeshes.bevel_box(st, Vector3.UP * HEIGHT * 0.5, Vector3(WIDTH - 0.7, HEIGHT, 0.04), 0.0)
 	)
 

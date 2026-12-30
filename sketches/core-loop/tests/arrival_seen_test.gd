@@ -94,10 +94,12 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _unseen(hz, "%d Hz, in a crowd" % hz, true)
 	for hz: int in RATES:
+		@warning_ignore("unsafe_method_access")
 		game.free()
 		await _start()
 		Engine.physics_ticks_per_second = hz
 		await _beside(hz)
+	@warning_ignore("unsafe_method_access")
 	game.free()
 	await _start()
 	for hz: int in RATES:
@@ -180,9 +182,10 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 func _beside(hz: int) -> void:
 	Enemy.reset_for_tests()
 	var calls: Array[Vector3] = []
-	var hear := func(kind: String, at: Vector3):
+	var hear := func(kind: String, at: Vector3) -> void:
 		if kind == CALL:
 			calls.append(at)
+	@warning_ignore("unsafe_method_access")
 	game.events.world_fact.connect(hear)
 	var one := _machine(-1.0)
 	var called_s := INF
@@ -192,7 +195,9 @@ func _beside(hz: int) -> void:
 		await physics_frame
 		if called_s == INF and not calls.is_empty():
 			called_s = float(i + 1) / hz
+	@warning_ignore("return_value_discarded")
 	t.near("%d Hz, beside: one unseen beside the ball calls out" % hz, called_s, Enemy.CALL_AFTER_S, 0.1)
+	@warning_ignore("unsafe_method_access")
 	game.events.world_fact.disconnect(hear)
 	one.free()
 
@@ -200,25 +205,35 @@ func _beside(hz: int) -> void:
 # The ball stands, so nothing scatters the rack.
 func _rack(label: String, hz: int, side: float, unmet := false) -> void:
 	Enemy.reset_for_tests()
+	@warning_ignore("unsafe_method_access")
 	var stand: Vector3 = game.player.shown_position()
-	var rack = game.combat.spawn_enemy("swarm_remnant", _spot(side * RACK_M / AWAY_M)).swarm
-	var first = rack.lead()
+	@warning_ignore("unsafe_method_access")
+	var rack: Variant = game.combat.spawn_enemy("swarm_remnant", _spot(side * RACK_M / AWAY_M)).swarm
+	@warning_ignore("unsafe_method_access")
+	var first: Variant = rack.lead()
 	var let_in_s := INF
 	var marked_s := INF
 	var clock := 0.0
 	while clock < RACK_S and rack.dives == 0:
 		await physics_frame
+		@warning_ignore("unsafe_method_access")
 		game.player.reset_to(stand)
 		clock += 1.0 / hz
 		if unmet:
+			@warning_ignore("unsafe_method_access")
 			first.set_meta("arrival_state", "entering")
+		@warning_ignore("unsafe_method_access")
 		if let_in_s == INF and rack.lead().get_meta("arrival_state") == "live":
 			let_in_s = clock
 		if marked_s == INF and rack.locks > 0:
 			marked_s = clock
+	@warning_ignore("return_value_discarded")
 	t.check("%s wait until they are let in" % label, marked_s >= let_in_s, "marked at %.1f s, let in at %.1f s" % [marked_s, let_in_s])
+	@warning_ignore("return_value_discarded")
 	t.check("%s do attack then" % label, rack.dives > 0, "%d marks, %d dives in %.1f s" % [rack.locks, rack.dives, clock])
-	for drone in rack.alive():
+	@warning_ignore("unsafe_method_access")
+	for drone: Variant in rack.alive():
+		@warning_ignore("unsafe_method_access")
 		drone.free()
 
 

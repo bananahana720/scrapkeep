@@ -98,6 +98,7 @@ func _files() -> void:
 			continue
 		var map_id: String = ParkDefs.of(stage)["map"]
 		var ahead: Array = [] if T.plant_active("--plant-unread-scenery") else ParkAssets.paths(map_id)
+		@warning_ignore("return_value_discarded")
 		_t.check("%s: the next world's scenery is read while it is played" % map_id, next in ahead, next)
 
 

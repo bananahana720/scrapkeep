@@ -91,8 +91,10 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	# Its crew wakes for any ball that rolls by. Begun is an outpost with its crew hurt or its machine broken.
+	@warning_ignore("return_value_discarded")
 	_t.eq("a3_(premise)_the_first_site_is_an_outpost", site.id, "enemy_camp")
 	site.crew_left = "--plant-hurt-at-once" in OS.get_cmdline_user_args()
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	_t.eq("a3_an_outpost_that_only_woke_leaves_the_row_to_the_warden", hud.objective_reading()["id"], "find_warden")
 	site.crew_left = true
 	var at_site: Dictionary = hud.objective_reading()

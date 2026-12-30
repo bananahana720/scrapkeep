@@ -653,7 +653,8 @@ func _check_wrecking_flail_gameplay() -> void:
 	var prev_dest = _game.ctx.destructibles
 	_game.ctx.destructibles = dest
 	var brute = _combat.spawn_enemy("plated_brute", ball_at + Vector3(1.2, 0.0, 1.8))
-	var driller = _combat.spawn_enemy("drill_crew", ball_at + Vector3(1.2, 0.0, -2.2))
+	@warning_ignore("unsafe_method_access")
+	var driller: Variant = _combat.spawn_enemy("drill_crew", ball_at + Vector3(1.2, 0.0, -2.2))
 	await _sim(2)
 	var plates_before: int = brute.plates
 	var wore := [_wears_armour(brute), _wears_armour(driller)]
@@ -668,9 +669,12 @@ func _check_wrecking_flail_gameplay() -> void:
 	var t_plus2_intact: bool = dest.state_of("wf_t3") == "intact"
 	var loot_once := dest.loot()
 	var plate_stripped: bool = is_instance_valid(brute) and brute.plates < plates_before
+	@warning_ignore("return_value_discarded")
 	_t.eq("7. before the swing both machines wear their armour", wore, [true, true])
+	@warning_ignore("return_value_discarded")
 	_t.check("7. the brute's armour flies off when the flail takes it", brute.plates == 0 and not _wears_armour(brute) and _flung() > flung_before,
 		"plates %d, still drawn %s, pieces in the air %d" % [brute.plates, _wears_armour(brute), _flung() - flung_before])
+	@warning_ignore("return_value_discarded")
 	_t.check("7. the drill crew's shield comes off when the flail takes it", driller.plates == 0 and not _wears_armour(driller),
 		"plates %d, still drawn %s" % [driller.plates, _wears_armour(driller)])
 	await _sim(3)
@@ -685,16 +689,20 @@ func _check_wrecking_flail_gameplay() -> void:
 	if is_instance_valid(brute):
 		brute.queue_free()
 	if is_instance_valid(driller):
+		@warning_ignore("unsafe_method_access")
 		driller.queue_free()
 	await _sim(2)
 
 
 # What the player sees of it.
 func _wears_armour(enemy: Node3D) -> bool:
+	@warning_ignore("unsafe_property_access")
 	if enemy.kind == "plated_brute":
 		return (enemy.find_child("BrutePlates", true, false) as MeshInstance3D).is_visible_in_tree()
+	@warning_ignore("unsafe_property_access")
 	if enemy.machine != null:
-		return enemy.machine.parts().any(func(part): return part.name == "Part_Shield")
+		@warning_ignore("unsafe_method_access", "unsafe_property_access")
+		return enemy.machine.parts().any(func(part: Variant) -> Variant: return part.name == "Part_Shield")
 	return (enemy.find_child("DrillPlate", true, false) as MeshInstance3D).is_visible_in_tree()
 
 

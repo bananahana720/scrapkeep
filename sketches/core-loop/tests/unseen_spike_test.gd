@@ -92,19 +92,25 @@ func _run() -> void:
 	root.add_child(game.camera.cam)
 	game.camera.cam.look_at_from_position(Vector3(0.0, 5.0, 10.0), BALL)
 	ring = StopRing.new()
+	@warning_ignore("unsafe_method_access")
 	ring.setup(game)
 	root.add_child(ring)
 	var machine := _machine(Vector3(-20.0, 1.0, 0.0))
+	@warning_ignore("return_value_discarded")
 	_machine(Vector3(20.0, 1.0, 0.0))
 	game.events.world_fact.emit(StopRing.CALL_FACT, machine.global_position)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("one spike", ring.wedges.size(), 1)
+	@warning_ignore("return_value_discarded", "unsafe_property_access")
 	t.check("to the left, where it stands", ring.wedges[0].dir.x < -0.99, str(ring.wedges[0].dir))
 	if not T.plant_active("--plant-stays"):
 		machine.global_position = Vector3(0.0, 1.0, 20.0)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_property_access")
 	t.check("it goes behind the ball with the machine", ring.wedges[0].dir.y > 0.99, str(ring.wedges[0].dir))
 	var points := StopRing.spike(Vector2.ZERO, Vector2.RIGHT, StopRing.SPIKE_LENGTH, StopRing.SPIKE_HALF, StopRing.SPIKE_NOTCH)
+	@warning_ignore("return_value_discarded")
 	t.check("the tip lies away from the ball, and it is far longer than wide",
 		points[0].x == StopRing.SPIKE_LENGTH and points[0].x > 2.5 * points[1].distance_to(points[3]), str(points))
 
@@ -112,23 +118,31 @@ func _run() -> void:
 	LandingBook.claim(machine, 0.5)
 	await physics_frame
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("its own hit closes in: one mark for one machine", ring.wedges.map(func(wedge: Dictionary) -> bool: return wedge.has("left")), [false])
 	LandingBook.watch(BALL, LandingBook.GO_SPEED, false, 1)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("the ball rolls off, the spike is back", ring.wedges.map(func(wedge: Dictionary) -> bool: return wedge.has("left")), [true])
+	@warning_ignore("return_value_discarded", "unsafe_property_access")
 	t.eq("it carries the badge of that machine", ring.wedges[0].foe, "lobber")
+	@warning_ignore("return_value_discarded")
 	t.check("at its outer end, not on it", StopRing.badge_ahead() > points[0].x + StopRing.BADGE * 0.5, str(StopRing.badge_ahead()))
+	@warning_ignore("return_value_discarded")
 	t.check("it begins beyond the arrowheads of the way out", StopRing.SPIKE_GAP >= DangerMark.ARROW * 4.0, str(StopRing.SPIKE_GAP))
 	machine.free()
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("it is gone with the machine", ring.wedges.size(), 0)
 	var kept := _machine(Vector3(0.0, 1.0, 30.0))
 	game.events.world_fact.emit(StopRing.CALL_FACT, kept.global_position)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("another one calls", ring.wedges.size(), 1)
 	kept.set_block_signals(T.plant_active("--plant-kept"))
 	kept.died.emit(kept.global_position, 0)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("it is gone when its machine dies and is kept", ring.wedges.size(), 0)
 	kept.free()
 	await _beside_a_hit()
@@ -138,39 +152,48 @@ func _run() -> void:
 	part.global_position = Vector3(0.0, 1.0, 40.0)
 	game.events.world_fact.emit(StopRing.CALL_FACT, part.global_position)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("a call beside a boss part shows too", ring.wedges.size(), 1)
 	quit(t.verdict())
 
 
 # Another machine strikes a slow ball from the caller's side, then the caller has gone round to the other side.
 func _beside_a_hit() -> void:
+	@warning_ignore("unsafe_method_access", "unsafe_property_access")
 	var spikes := func() -> int: return ring.wedges.filter(func(wedge: Dictionary) -> bool: return wedge.has("left")).size()
 	var striker := _machine(Vector3(0.0, 1.0, -15.0))
 	var caller := _machine(Vector3(5.0, 1.0, -30.0))
 	var farther := _machine(Vector3(5.0, 1.0, -30.6))
 	farther.kind = "chaser"
 	if T.plant_active("--plant-over"):
+		@warning_ignore("unsafe_property_access")
 		ring.same_side = Vector2(2.0, 2.0)
 	LandingBook.watch(BALL, 0.0, true, 1)
 	LandingBook.claim(striker, 0.5)
 	game.events.world_fact.emit(StopRing.CALL_FACT, caller.global_position)
 	await physics_frame
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("another machine's hit from its side: only the hit shows", [ring.wedges.size(), spikes.call()], [1, 0])
 	caller.global_position = Vector3(15.5, 1.0, -30.0)
 	await _drawn()
+	@warning_ignore("return_value_discarded")
 	t.eq("a little further off it does not flicker back", spikes.call(), 0)
 	caller.global_position = Vector3(30.0, 1.0, 0.0)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("from another side both show", [ring.wedges.size(), spikes.call()], [2, 1])
 	game.combat.out = Vector3(1.0, 0.0, 0.1)
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_property_access")
 	t.eq("no spike on the way out", [ring.way.x > 0.9, spikes.call()], [true, 0])
 	game.combat.out = Vector3(-1.0, 0.0, 0.0)
 	await _drawn()
+	@warning_ignore("return_value_discarded")
 	t.eq("the way out is elsewhere, the spike is back", spikes.call(), 1)
 	game.combat.out = Vector3.ZERO
 	await _drawn()
+	@warning_ignore("return_value_discarded", "unsafe_property_access")
 	t.eq("of two that stand together the nearer one gives the badge", ring.wedges[-1].foe, "lobber")
 	await _beside_the_rolling_mark(caller, spikes)
 	await _beside_the_last_hit(caller, spikes)
@@ -187,6 +210,7 @@ func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 	var over := []
 	var alone := 0
 	root.add_child(mark)
+	@warning_ignore("unsafe_property_access")
 	ring.beside = [mark]
 	mark.show_run(0.3)
 	for row: Array in [["the strike it rolls through comes from the caller's side: no spike", caller.global_position, Vector3.FORWARD, 0],
@@ -195,9 +219,11 @@ func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 		mark.visible = true
 		mark.aim(game.camera.cam, BALL, {"source": row[1], "dir": row[2]})
 		await _drawn()
+		@warning_ignore("return_value_discarded")
 		t.eq(row[0], [mark.sides().size(), spikes.call()], [2, row[3]])
 		mark.visible = false
 		await _drawn()
+		@warning_ignore("return_value_discarded")
 		t.eq("%s, and with that mark gone it shows" % row[0], spikes.call(), 1)
 	# The game's own pitch, where the two marks draw one bearing up to 28 degrees apart.
 	var flat := Vector3(0.0, 0.0, 10.0).rotated(Vector3.RIGHT, PITCH)
@@ -215,14 +241,18 @@ func _beside_the_rolling_mark(caller: Machine, spikes: Callable) -> void:
 			var shows := false
 			for off: float in [-20.0, 0.0, 20.0]:
 				var turn := deg_to_rad(off)
+				@warning_ignore("unsafe_method_access")
 				mark.aim(game.camera.cam, BALL, {"source": BALL + (row[1] - BALL).rotated(Vector3.UP, turn), "dir": row[2].rotated(Vector3.UP, turn)})
 				await process_frame
 				await process_frame
 				shows = shows or spikes.call() > 0
 			if shows:
 				over.append("%s at %d degrees" % [row[0], bearing])
+	@warning_ignore("return_value_discarded")
 	t.eq("from every side: no spike with the strike or the way out", over, [])
+	@warning_ignore("return_value_discarded")
 	t.eq("from every side: without them there is one", alone, 36)
+	@warning_ignore("unsafe_property_access")
 	ring.beside = []
 	mark.free()
 
@@ -232,6 +262,7 @@ func _beside_the_last_hit(caller: Machine, spikes: Callable) -> void:
 	var hurt := HurtMark.new()
 	root.add_child(hurt)
 	hurt.setup(game)
+	@warning_ignore("unsafe_property_access")
 	ring.beside = [hurt]
 	caller.global_position = Vector3(0.0, 1.0, 20.0)
 	for row: Array in [["a blow from the caller's side: only its badge", Vector3(1.0, 1.0, 9.0), 0], ["a blow from another side: both show", Vector3(9.0, 1.0, 0.0), 1]]:
@@ -239,7 +270,9 @@ func _beside_the_last_hit(caller: Machine, spikes: Callable) -> void:
 		game.events.player_blow.emit({"source": "chaser", "hull": 10.0, "side": row[1]})
 		game.events.world_fact.emit(StopRing.CALL_FACT, caller.global_position)
 		await _drawn()
+		@warning_ignore("return_value_discarded")
 		t.eq(row[0], [hurt.shown(), mini(spikes.call(), 1)], [true, row[2]])
+	@warning_ignore("unsafe_property_access")
 	ring.beside = []
 	hurt.free()
 

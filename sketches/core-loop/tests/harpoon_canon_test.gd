@@ -901,6 +901,7 @@ func _ultimate_prompts() -> void:
 	_source.press = {"jump_pressed": true}
 	_source.hold["jump_held"] = true
 	await _sim(piece.END_HOLD_S + 0.06)
+	@warning_ignore("return_value_discarded")
 	_source.hold.erase("jump_held")
 	_check("Jump, held, leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
 			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "HOLD TO END" in bail_words,

@@ -1374,12 +1374,18 @@ func is_begun(s: Site) -> bool:
 
 
 func _hurt(enemy: Variant) -> bool:
+	@warning_ignore("unsafe_method_access")
 	return is_instance_valid(enemy) and (enemy.is_dead() or enemy.hp < enemy.max_hp)
 
 
 # Whether a place of this kind has been done in this park. What hides behind a front of its own is no such place to the eye.
 func any_done(id: String) -> bool:
-	return sites.any(func(s) -> bool: return is_instance_valid(s) and s.id == id and s.done and not (s.has_meta("find") or s.has_meta("room") or s.has_meta("door")))
+	for one: Variant in sites:
+		if is_instance_valid(one):
+			var place: Site = one
+			if place.id == id and place.done and not (place.has_meta("find") or place.has_meta("room") or place.has_meta("door")):
+				return true
+	return false
 
 
 # Sites that are won and whose prize still lies there.

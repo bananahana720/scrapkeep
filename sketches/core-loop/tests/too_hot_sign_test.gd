@@ -18,7 +18,7 @@ const READ_S := 0.8
 const PLACES := [Vector2(0.0, 540.0), Vector2(0.0, 500.0), Vector2(30.0, 540.0), Vector2(-30.0, 540.0)]
 
 var t := T.new("too_hot_sign_test")
-var game
+var game: Variant
 var _source := Intent.Scripted.new()
 var _own := 0
 
@@ -35,8 +35,11 @@ func _run() -> void:
 	root.add_child(game)
 	game.ctx.calm = true
 	game.player.source = _source
+	@warning_ignore("unsafe_method_access")
 	game.flow.press_start()
+	@warning_ignore("unsafe_method_access")
 	game.flow.choose_class(1)
+	@warning_ignore("unsafe_method_access")
 	game.ctx.events.player_hit.connect(func(_amount: float, source: String) -> void: _own += int(source == Redline.COOK_OFF_SOURCE))
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -44,36 +47,46 @@ func _run() -> void:
 		for place: Vector2 in PLACES:
 			for up: float in [0.0, 6.0, 12.0, 25.0]:
 				await _burn(hz, place, up, true)
+	@warning_ignore("unsafe_method_access")
 	game.free()
 	quit(t.verdict())
 
 
 func _shown() -> bool:
+	@warning_ignore("unsafe_method_access")
 	return KeyGlyphs.VENT in game.hud.key_glyphs.shown_prompts()
 
 
 # The ball is hot at speed, on the ground or this high up.
 func _burn(hz: int, place: Vector2, up: float, acts: bool) -> void:
-	var player = game.player
-	var red = player.redline
+	var player: Variant = game.player
+	var red: Variant = player.redline
 	var say := "%d Hz, %s, %.0f m up, %s: " % [hz, place, up, "key" if acts else "no key"]
 	_source.hold = {}
+	@warning_ignore("unsafe_method_access")
 	red.set_mode(Redline.ON)
 	_own = 0
+	@warning_ignore("unsafe_method_access")
 	var at: Vector3 = game.ctx.terrain.drop_point(place.x, place.y, player.tuning.RADIUS + 0.05) + Vector3.UP * up
+	@warning_ignore("unsafe_method_access")
 	player.reset_to(at, Vector3.FORWARD * SPEED)
 	await physics_frame
 	var cold := _shown()
+	@warning_ignore("unsafe_method_access")
 	red.add_heat(Redline.MAX)
 	await _frames(hz * 0.15)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check(say + "the sign stands from the start and names the key", not cold and _shown()
 		and "COOL THE BALL" in game.hud.key_glyphs.drawn_words(), str(game.hud.key_glyphs.drawn_words()))
 	for i in floori(hz * (Redline.COOK_OFF_S + 0.3)):
 		if acts and i == floori(hz * READ_S):
 			_source.hold = {"brake_held": true}
+		@warning_ignore("unsafe_method_access")
 		if not acts and player.ball_position().distance_to(at) > 12.0:
+			@warning_ignore("unsafe_method_access")
 			player.reset_to(at, Vector3.FORWARD * SPEED)
 		elif not acts:
+			@warning_ignore("unsafe_method_access")
 			player.set_velocity_now(Vector3.FORWARD * SPEED)
 		await physics_frame
 		# Cold, by the key or by going off: nothing more can come of this one.
@@ -81,7 +94,9 @@ func _burn(hz: int, place: Vector2, up: float, acts: bool) -> void:
 			break
 	await _frames(hz * 0.2)
 	_source.hold = {}
+	@warning_ignore("return_value_discarded")
 	t.eq(say + "the shell went off", _own, 0 if acts else 1)
+	@warning_ignore("return_value_discarded")
 	t.eq(say + "the sign is gone", _shown(), false)
 
 

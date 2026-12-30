@@ -21,7 +21,7 @@ const ROUND_NEAR_M := 120.0
 
 var ctx
 var _choice: ParkFirst
-var _graph
+var _graph: Activities.ParkGraph
 # The second part of a job of two, once the first is done. It leads until it is done, and the choice waits.
 var _part := {}
 var _half := ""
@@ -180,6 +180,7 @@ func offers() -> Array:
 		if site.wall != null and not (site.rule.get("through", false) and not site.rule.has("boost_only") and world.activities.ram_bar() <= ROLL_MPS and _faces_road(site)):
 			continue
 		var place := _offer(site.id, site.get_instance_id(), site.global_position, site)
+		@warning_ignore("unsafe_method_access")
 		place.begun = world.activities.is_begun(site)
 		out.append(place)
 	for site in world.activities.unclaimed():
@@ -193,6 +194,7 @@ func offers() -> Array:
 		var at: Vector3 = guard.offer_at()
 		if at.is_finite():
 			var post := _offer("guard", guard.name, at)
+			@warning_ignore("unsafe_method_access")
 			post.begun = guard.is_begun()
 			out.append(post)
 	for offer in out:

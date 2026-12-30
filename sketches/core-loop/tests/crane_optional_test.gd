@@ -36,6 +36,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _c.start(2, 1, 1)
+	@warning_ignore("unsafe_method_access")
 	_c.game.run.set_max_hp(1.0e6)
 	var rates := RATES
 	for arg in OS.get_cmdline_user_args():
@@ -47,13 +48,14 @@ func _run() -> void:
 	_plan = _c.game.world.rogue_plan
 	_ground = float(_plan.place.lets_go_m)
 	if T.plant_active("--plant-follows"):
+		@warning_ignore("unsafe_method_access")
 		_plan.place.erase("lets_go_m")
 	_c.game.world.rogue_plan = {}
 	_c.game.ctx.calm = true
 	for hz: int in rates:
 		Engine.physics_ticks_per_second = hz
 		for speed: float in SPEEDS:
-			for how in ["side", "brake"]:
+			for how: Variant in ["side", "brake"]:
 				await _gets_out(hz, speed, how)
 	_c.game.world.rogue_plan = _plan
 	for hz: int in rates:
@@ -66,12 +68,15 @@ func _run() -> void:
 
 
 func _steer(way: Vector3) -> void:
+	@warning_ignore("unsafe_method_access")
 	var local: Vector3 = _c.game.player.drive_basis.inverse() * way
 	_c.game.player.source.hold = {"move": Vector2(local.x, -local.z).limit_length(1.0)}
 
 
 func _put(at: Vector2, v: Vector3) -> void:
+	@warning_ignore("unsafe_method_access")
 	_c.game.player.reset_to(_c.game.ctx.terrain.drop_point(at.x, at.y, 1.05), v)
+	@warning_ignore("unsafe_method_access")
 	_c.game.camera.snap(v if v.length() > 0.1 else Vector3.FORWARD)
 
 
@@ -81,14 +86,18 @@ func _gets_out(hz: int, speed: float, how: String) -> void:
 	_put(LEVEL, way * speed)
 	_steer(way)
 	await _c.ticks(roundi(hz * 0.1))
+	@warning_ignore("unsafe_method_access")
 	var from: Vector3 = _c.game.player.ball_position()
+	@warning_ignore("unsafe_method_access")
 	var v: Vector3 = _c.game.player.planar_velocity()
 	var turn := Vector3.BACK if how == "side" else -way
 	for i in roundi(_least * hz):
 		_steer(way if i < TURNS_AFTER_S * hz else turn)
 		await physics_frame
+	@warning_ignore("unsafe_method_access")
 	var off: Vector3 = _c.game.player.ball_position() - from - v * _least
 	var ring := float(Fisher.FISH.throw_radius)
+	@warning_ignore("return_value_discarded")
 	t.check("%d Hz: from %.0f m/s %s is out in time" % [hz, speed, how], Vector2(off.x, off.z).length() > ring, "%.1f m of %.1f" % [Vector2(off.x, off.z).length(), ring])
 
 
@@ -107,36 +116,45 @@ func _throws_fairly(hz: int) -> void:
 	var rogue := await _meets()
 	if not t.check("%d Hz: (premise) the crane is met" % hz, is_instance_valid(rogue)):
 		return
+	@warning_ignore("unsafe_property_access")
 	var home := Vector3(rogue.place.at[0], 0.0, rogue.place.at[1])
 	var warned := 0
 	var shown := false
 	for i in roundi(THROW_WITHIN_S * hz):
+		@warning_ignore("unsafe_method_access")
 		var ball: Vector3 = _c.game.player.ball_position()
 		var back := home - ball
 		back.y = 0.0
 		# To and fro on its ground, another way every five seconds.
 		_steer(back.normalized() if back.length() > 35.0 else Vector3.BACK.rotated(Vector3.UP, 1.3 * floorf(i / (5.0 * hz))))
 		await physics_frame
+		@warning_ignore("unsafe_method_access", "unsafe_property_access")
 		var mark: Node3D = rogue.telegraph() if rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] else null
 		if mark == null:
 			# Left behind it drops what it had lifted, and nothing lands.
 			warned = 0
 			continue
 		if warned == 0:
+			@warning_ignore("unsafe_method_access", "unsafe_property_access")
 			shown = _c.game.camera.cam.is_position_in_frustum(mark.center + Vector3.UP)
 		warned += 1
+		@warning_ignore("unsafe_property_access")
 		if rogue.act == rogue.Act.THROW:
 			# What is in the air has warned for its winding up already.
+			@warning_ignore("unsafe_method_access", "unsafe_property_access")
 			warned += roundi(float(rogue.FISH.throw_beats) * rogue.beat() * hz)
 			break
+	@warning_ignore("return_value_discarded")
 	t.check("%d Hz: a throw warns %.1f s at the least" % [hz, Aim.LEAST_HURTS_S], warned >= (Aim.LEAST_HURTS_S - 0.05) * hz, "%.2f s" % (warned / float(hz)))
+	@warning_ignore("return_value_discarded")
 	t.check("%d Hz: and its mark is in the picture" % hz, shown)
 
 
 # Out of sight it is gone the moment it is sent home, and waits at its place to be met again.
-func _went_home(rogue) -> bool:
+func _went_home(rogue: Variant) -> bool:
 	if is_instance_valid(rogue):
 		return rogue.leaving and rogue.sent_home
+	@warning_ignore("unsafe_method_access")
 	return _c.game.world.rogue_plan.has("kept")
 
 
@@ -144,40 +162,58 @@ func _lets_go(hz: int) -> void:
 	var rogue := await _meets()
 	if not t.check("%d Hz: (premise) it is still there" % hz, is_instance_valid(rogue)):
 		return
+	@warning_ignore("unsafe_property_access")
 	rogue.hp = rogue.max_hp * 0.8
+	@warning_ignore("unsafe_property_access")
 	var had: float = rogue.hp / rogue.max_hp
+	@warning_ignore("unsafe_property_access")
 	var away := Vector2(rogue.place.at[0], rogue.place.at[1]) + Vector2(_ground + 25.0, 0.0)
 	# Rammed on the way out: the two are still at it.
+	@warning_ignore("unsafe_property_access")
 	_put(Vector2(rogue.place.at[0], rogue.place.at[1]), Vector3.RIGHT * ROLL_MPS)
 	await _c.ticks(2)
+	@warning_ignore("unsafe_method_access")
 	rogue.on_struck("ram", "", {})
 	var stays_s := 0.0
+	@warning_ignore("unsafe_property_access")
 	while is_instance_valid(rogue) and not rogue.leaving and stays_s < Rival.AT_IT_S + 1.0:
 		if absf(stays_s - Rival.AT_IT_S + 1.0) < 0.5 / hz:
+			@warning_ignore("unsafe_method_access", "unsafe_property_access")
 			rogue.begin_act(rogue.Act.LIFT)
 		_put(away, Vector3.RIGHT * ROLL_MPS)
 		await physics_frame
 		stays_s += 1.0 / hz
+	@warning_ignore("return_value_discarded")
 	t.check("%d Hz: just rammed, it stays with the ball" % hz, stays_s > Rival.AT_IT_S - 0.2, "%.1f s" % stays_s)
 	_steer(Vector3.RIGHT)
+	@warning_ignore("unsafe_method_access")
 	var before: float = _c.game.player.planar_velocity().length()
+	@warning_ignore("return_value_discarded")
 	t.check("%d Hz: past its ground it lets the ball go" % hz, _went_home(rogue))
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("%d Hz: and what it had begun is over" % hz, not is_instance_valid(rogue) or rogue.telegraph() == null)
 	await _c.ticks(3)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("%d Hz: the ball keeps its speed" % hz, _c.game.player.planar_velocity().length() > before - 0.5)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("%d Hz: its bar goes" % hz, _c.game.hud.boss_plate == null or not _c.game.hud.boss_plate.rogue())
 	for i in roundi(GONE_WITHIN_S * hz):
 		_put(away, Vector3.ZERO)
 		await physics_frame
+		@warning_ignore("unsafe_method_access")
 		if not is_instance_valid(rogue) or rogue.is_home():
 			break
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("%d Hz: it goes home, or out of sight" % hz, not is_instance_valid(rogue) or rogue.is_home())
 	var again := await _meets()
 	# In the middle of a leap home it comes down first.
 	for i in 5 * hz:
+		@warning_ignore("unsafe_property_access")
 		if not is_instance_valid(again) or not again.leaving:
 			break
 		_put(_plan.at + Vector2(0.0, -40.0), Vector3.ZERO)
 		await physics_frame
+	@warning_ignore("unsafe_property_access")
 	if t.check("%d Hz: back at its place it is met again" % hz, is_instance_valid(again) and not again.leaving):
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
 		t.check("%d Hz: with what it had lost" % hz, absf(again.hp / again.max_hp - had) < 0.02, "%.2f of %.2f" % [again.hp / again.max_hp, had])

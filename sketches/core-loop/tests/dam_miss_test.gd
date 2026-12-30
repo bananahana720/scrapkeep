@@ -216,7 +216,7 @@ func _beside_it() -> void:
 		open.time = 0.0
 		late.watch(1.0 / hz, Vector3(-14.0, 1.0, 40.0 if through else 28.0), Vector3.ZERO, Vector3.ZERO, open, 9.0, false)
 		t.eq("%d Hz: half way up as the gate opens, %s" % [hz, "and through under the drum" if through else "and stops before it"], [late.why, late.told], ["off", 1] if through else ["", 0])
-	for row in [
+	for row: Variant in [
 		["up the ground at the next gate", Vector3(24.0, 1.0, 0.0), Vector3.BACK * 20.0, Vector3.BACK, "off"],
 		["the same at 6 m/s", Vector3(-24.0, 1.0, 0.0), Vector3.BACK * 6.0, Vector3.BACK, "off"],
 		["over the water", Vector3(0.0, 14.0, 0.0), Vector3.BACK * 24.0, Vector3.BACK, "off"],

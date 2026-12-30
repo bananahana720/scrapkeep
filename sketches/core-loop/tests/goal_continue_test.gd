@@ -92,15 +92,19 @@ func _line_follows_lamp(tag: String, camp) -> void:
 # Stands the ball here and there around the outpost, so long at each place, until it is so. Places that do not lie
 # `past` metres of road beyond it are left out. A pass lasts `pass_s` and one look more.
 func _somewhere_near(camp, so: Callable, before: Callable, rings: Array, seconds: float, past := -INF) -> bool:
+	@warning_ignore("unsafe_method_access")
 	var to_warden: Vector3 = (_c.game.flow.warden.global_position - camp.global_position).slide(Vector3.UP).normalized()
-	var acts = _c.game.world.activities
-	var graph = acts.shared_graph(acts.graph_path(_c.game.ctx.terrain.map().park.map))
+	var acts: Variant = _c.game.world.activities
+	@warning_ignore("unsafe_method_access")
+	var graph: Variant = acts.shared_graph(acts.graph_path(_c.game.ctx.terrain.map().park.map))
+	@warning_ignore("unsafe_method_access")
 	var camp_left: float = graph.d_landmark(Vector2(camp.global_position.x, camp.global_position.z))
 	for metres: float in rings:
 		for k in 12:
 			if before.is_valid():
 				before.call()
 			var at: Vector3 = camp.global_position + to_warden.rotated(Vector3.UP, TAU * k / 12.0) * metres
+			@warning_ignore("unsafe_method_access")
 			if graph.d_landmark(Vector2(at.x, at.z)) >= camp_left - past:
 				continue
 			var spot: Vector3 = _c.game.ctx.terrain.drop_point(at.x, at.z, 1.2)

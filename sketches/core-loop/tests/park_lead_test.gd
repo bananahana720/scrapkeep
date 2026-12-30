@@ -98,16 +98,21 @@ func _guard_first(map_id: String) -> void:
 
 # Wins an outpost: the ball wakes its crew, the crew falls and its machine breaks.
 func _win(site) -> void:
-	var acts = _game.world.activities
+	var acts: Variant = _game.world.activities
 	var woken := false
 	for i in 40:
 		await _hold(site.global_position + Vector3.UP * 1.2, 0.2)
+		@warning_ignore("unsafe_method_access")
 		if not woken and not site.pack.is_empty():
 			woken = true
 			if T.plant_active("--plant-hurt-at-once"):
+				@warning_ignore("unsafe_method_access")
 				site.pack[0].take_damage(1.0)
+			@warning_ignore("return_value_discarded", "unsafe_method_access")
 			_t.check("an outpost whose crew only woke is not begun", site.started and not acts.is_begun(site))
+			@warning_ignore("unsafe_method_access")
 			site.pack[0].take_damage(1.0)
+			@warning_ignore("return_value_discarded", "unsafe_method_access")
 			_t.check("one with a machine hurt is", acts.is_begun(site))
 		for foe in site.pack:
 			if is_instance_valid(foe) and not foe.is_dead():
@@ -118,6 +123,7 @@ func _win(site) -> void:
 			pieces.hit_piece(site.camp_piece_id, "ram", 200.0, site.global_position, Vector3.FORWARD, 18.0, false, "ram")
 		if site.done:
 			break
+	@warning_ignore("return_value_discarded")
 	_t.check("(premise) its crew woke", woken)
 	_t.check("the outpost can be won", site.done)
 	await _hold(site.global_position + Vector3.UP * 30.0, 0.3)

@@ -224,14 +224,18 @@ func _wreck() -> void:
 
 # A rogue crane loses a piece at a good ram.
 func _torn() -> void:
+	@warning_ignore("unsafe_method_access")
 	var at: Vector3 = game.player.ball_position()
-	var crane = game.combat.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(at.x - 40.0, at.z, 2.0))
+	@warning_ignore("unsafe_method_access")
+	var crane: Variant = game.combat.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(at.x - 40.0, at.z, 2.0))
 	await physics_frame
+	@warning_ignore("unsafe_method_access")
 	crane.tear_off(Vector3(4.0, 6.0, 0.0))
 	var pieces := root.find_children("*", "MeshInstance3D", true, false).filter(func(view: Node) -> bool: return view is RivalScrap)
 	if t.check("a rammed crane loses a piece", not pieces.is_empty()):
-		for piece in pieces:
+		for piece: Variant in pieces:
 			_covered("a piece torn off a crane", piece)
+	@warning_ignore("unsafe_method_access")
 	crane.free()
 
 

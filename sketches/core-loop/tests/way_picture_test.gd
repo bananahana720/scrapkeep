@@ -124,9 +124,11 @@ func _clock(delta: float) -> void:
 	_until(false, delta)
 	_warden.broken = 2
 	_step(delta)
+	@warning_ignore("return_value_discarded")
 	_t.near("the last piece has a picture of its own, after forty seconds again", _until(true, delta) + delta, 40.0, close)
 	_warden.broken = 3
 	_step(delta)
+	@warning_ignore("return_value_discarded")
 	_t.eq("after the last piece none comes again", _until(true, delta, 300.0), -1.0)
 
 
@@ -188,27 +190,35 @@ func _places() -> void:
 	while _sign.shown() and _sign.rect() == place and stood < 2.0:
 		_step(0.05)
 		stood += 0.05
+	@warning_ignore("return_value_discarded")
 	_t.check("what comes under it sends it to another place, without a break", _sign.shown() and not _sign.rect().intersects(place), str(_sign.rect()))
+	@warning_ignore("return_value_discarded")
 	_t.near("and not before it stood there for a moment", stood, WayPicture.STAY_S, 0.11)
+	@warning_ignore("return_value_discarded")
 	_t.near("its time runs on", _until(false, 0.05) + stood, WayPicture.SHOWN_S, 0.16)
 	var all := Rect2(Vector2.ZERO, _sign.size)
 	_taken.clear()
+	@warning_ignore("return_value_discarded")
 	_until(true, 0.05)
 	for i in 20:
 		_step(0.05)
 	_taken.append(all)
 	_step(0.05)
+	@warning_ignore("return_value_discarded")
 	_t.check("with no free place left it goes", not _sign.shown())
 	_taken.clear()
 	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
+	@warning_ignore("return_value_discarded")
 	_t.near("for the rest of its time", _until(false, 0.05), WayPicture.READ_S, 0.11)
 	_until(true, 0.05)
 	for i in ceili(WayPicture.READ_S / 0.05) + 1:
 		_step(0.05)
 	_taken.append(all)
 	_step(0.05)
+	@warning_ignore("return_value_discarded")
 	_t.check("read, it goes as well", not _sign.shown())
 	_taken.clear()
+	@warning_ignore("return_value_discarded")
 	_t.near("and takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
 
 
@@ -228,12 +238,16 @@ func _newcomers() -> void:
 	_warden.broken = 2
 	_step(0.05)
 	_t.eq("two pieces and it is learned, once", known, ["dam"])
+	@warning_ignore("return_value_discarded")
 	_t.near("the last third is new again: its own picture comes at once", _until(true, 0.05), WayPicture.NEW_LAST_S, 0.11)
+	@warning_ignore("return_value_discarded")
 	_t.near("and stands for five seconds too", _until(false, 0.05), WayPicture.NEW_SHOWN_S, 0.11)
+	@warning_ignore("return_value_discarded")
 	_t.eq("two pieces alone do not teach the last third", known, ["dam"])
 	# As in the game: he is freed with his last piece, and the fall itself is told.
 	_warden.free()
 	_sign.fell()
+	@warning_ignore("return_value_discarded")
 	_t.eq("his fall does", known, ["dam", "dam_last"])
 	_warden = null
 	_begin()
@@ -305,6 +319,7 @@ func _miss_steps_aside() -> void:
 	plate.queue_free()
 	for key: String in MissSign.WORDS:
 		var wide := UiFonts.bold().get_string_size(MissSign.WORDS[key], HORIZONTAL_ALIGNMENT_LEFT, -1, MissSign.FONT).x
+		@warning_ignore("return_value_discarded")
 		_t.check("there is room for \"%s\"" % MissSign.WORDS[key], wide <= MissSign.BOX.x - MissSign.ICON - 3.0 * MissSign.PAD, str(wide))
 
 

@@ -46,6 +46,7 @@ const DEVICES := {
 
 
 var ctx
+const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const CHALLENGE := "challenge"
 var devices: Array = []
@@ -389,7 +390,12 @@ func register(device: Node3D) -> void:
 
 # Whether the player has opened a box of this kind here. The lamp leads to none of these, but they look like those it does.
 func any_open(kind: String) -> bool:
-	return devices.any(func(d) -> bool: return is_instance_valid(d) and d.has_method("box_stands_open") and String(d.spec.get("device", "")) == kind and d.box_stands_open())
+	for one: Variant in devices:
+		if is_instance_valid(one) and one is CrackedCache:
+			var box: CrackedCache = one
+			if String(box.spec.get("device", "")) == kind and box.box_stands_open():
+				return true
+	return false
 
 
 func unregister(device: Node3D) -> void:

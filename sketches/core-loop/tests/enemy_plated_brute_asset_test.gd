@@ -251,6 +251,7 @@ func _check_strip(brute: Node3D) -> void:
 	brute.on_struck("x", "y", {"full": true})
 	_check(brute.plates == 0 and brute.plates_popped == 1, "with no plate left a full result strips nothing more")
 	_check(is_equal_approx(brute.take_damage(10.0), 0.0), "the popped plate still takes the first hit whole")
+	@warning_ignore("unsafe_method_access")
 	brute.reset_for_pool()
 	_check(plates.visible and not ears.visible, "used again, it wears its armour and the small ears are gone")
 
@@ -258,10 +259,13 @@ func _check_strip(brute: Node3D) -> void:
 # Headless the clips lie still unless asked for. In play they carry the pot, and with it all that stands on it.
 func _check_moves() -> void:
 	EnemyClips.headless = true
+	@warning_ignore("unsafe_method_access")
 	var at: Vector3 = game.ctx.terrain.drop_point(-100.0, -90.0, 1.6)
+	@warning_ignore("unsafe_method_access")
 	var brute: Node3D = game.ctx.spawner.spawn_enemy("plated_brute", at)
 	for i in 10:
 		await physics_frame
+	@warning_ignore("unsafe_method_access")
 	brute.strip_plate()
 	var pot := brute.find_child("BruteBody", true, false) as MeshInstance3D
 	var ears := brute.find_child("BruteEars", true, false) as MeshInstance3D

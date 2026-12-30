@@ -395,7 +395,7 @@ const MAST_MAX_H := 55.0
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
-var _strike
+var _strike: Strike
 var _rests_at := ""
 var _rested := 0.0
 var _back_at := ""

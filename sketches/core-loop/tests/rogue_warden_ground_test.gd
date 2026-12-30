@@ -244,6 +244,7 @@ func _far_from_the_warden(hz: int) -> void:
 		return
 	_fights(rogue)
 	# Where a place says how far it follows, still on its ground: past that it goes home, Warden or not.
+	@warning_ignore("unsafe_method_access")
 	var ground := float(plan.place.get("lets_go_m", INF)) - BESIDE_M
 	var spot: Vector2 = middle + middle.direction_to(plan.at) * maxf(FAR_M, middle.distance_to(plan.at) - ground)
 	_put(spot)

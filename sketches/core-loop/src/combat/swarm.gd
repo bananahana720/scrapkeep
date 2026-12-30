@@ -50,7 +50,7 @@ var _frame := -1
 var _rest := 0.0
 var _lane: Node3D
 # The drone that asks for the pack. Without one it is the first living.
-var _spokesman = null
+var _spokesman: Variant = null
 
 
 func _init(fleet_ref, guard_home = null) -> void:
@@ -89,10 +89,10 @@ func lead() -> Variant:
 
 # A lead that the player has not met yet, down a cliff for one, hands over to a drone that was let in.
 func _hand_over() -> void:
-	var first = lead()
+	var first: Variant = lead()
 	if first == null or not AttackBudget.clocked_out(first):
 		return
-	for drone in alive():
+	for drone: Variant in alive():
 		if drone.lod_tier == drone.LodTier.NEAR and not AttackBudget.clocked_out(drone):
 			AttackBudget.withdraw(first)
 			_spokesman = drone

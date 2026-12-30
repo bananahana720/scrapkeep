@@ -863,6 +863,7 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 # or takes the place that covers least. Marks, words and the machine about to strike it still leaves alone.
 func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
 	var never := _never(cam, ball)
+	@warning_ignore("unsafe_method_access")
 	never.append_array(game.hud.first_steps.last_rects())
 	never.append_array(_find_words())
 	never.append_array(_tools())
@@ -1069,6 +1070,7 @@ func _physics_process(delta: float) -> void:
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
 		view["lunch"] = lunch.asks()
+	@warning_ignore("unsafe_method_access")
 	view["too_hot"] = game.player.wants_vent()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
@@ -1165,6 +1167,7 @@ func _holds(verb: String) -> bool:
 
 func _held_share(verb: String) -> float:
 	if verb == "bail":
+		@warning_ignore("unsafe_method_access")
 		return game.combat.ultimate.end_share()
 	return minf(_winch_s / WINCH_HELD_S, 1.0)
 

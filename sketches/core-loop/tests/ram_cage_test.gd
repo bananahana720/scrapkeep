@@ -111,6 +111,7 @@ func _roll(cage, speed: float, run: float) -> Dictionary:
 			contact = tick
 		if contact >= 0 and tick == contact + roundi(Engine.physics_ticks_per_second * 0.5):
 			words = _card_words()
+			@warning_ignore("unsafe_method_access")
 			lines = _game.presentation.flourish.live_nodes().map(func(node): return node.get_global_rect())
 	return {"speeds": speeds, "contact": contact, "least_away": least_away, "back": back, "swayed": swayed,
 		"rattled": rattled, "gate": gate, "shut": shut, "words": words, "lines": lines}
@@ -163,6 +164,7 @@ func _run() -> void:
 		await _frames(rate)
 		if rate == RATES[0]:
 			_t.check("one line says the cage was opened from outside", hit.words == "Opened from outside.", hit.words)
+			@warning_ignore("unsafe_method_access")
 			_t.check("the line stands left of the ball, not over it", hit.lines.size() == 1
 				and hit.lines[0].end.x < root.get_visible_rect().size.x * 0.4, str(hit.lines))
 		_t.check("a hit at %d Hz brings every piece down" % rate, _highest(cage) < DOWN_M, "highest %.2f m" % _highest(cage))

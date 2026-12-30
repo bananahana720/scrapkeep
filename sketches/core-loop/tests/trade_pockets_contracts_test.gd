@@ -34,22 +34,32 @@ func _run() -> void:
 
 
 # From afar the offer alone, with no word for a key that is not there yet. In reach the key and HOLD stand before it.
-func _sign(device) -> void:
+func _sign(device: Variant) -> void:
 	if device == null:
 		return
+	@warning_ignore("unsafe_method_access")
 	device.show_prompt(false)
+	@warning_ignore("unsafe_method_access")
 	var words: String = device.prompt.parts().title
+	@warning_ignore("unsafe_method_access")
 	var auction: bool = device.get_meta("trade_contract") == Trade.SALVAGE_AUCTION
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("from afar no key and no hold", not device.prompt.held() and not words.begins_with("Hold"), words)
+	@warning_ignore("return_value_discarded")
 	t.check("five words at most", WordBudget.words_in(words) <= Interactables.PROMPT_WORDS, words)
+	@warning_ignore("unsafe_method_access")
 	device.show_prompt(true)
 	var had: int = game.run.cogs
 	game.run.cogs = 0
+	@warning_ignore("unsafe_method_access")
 	device.show_prompt(true)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.eq("without the cogs the sign says Need and doesn't ask to hold", [device.prompt.held(), device.prompt.parts().title.begins_with("Need")],
 		[not auction, auction])
 	game.run.cogs = 500
+	@warning_ignore("unsafe_method_access")
 	device.show_prompt(true)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("in reach the key asks to be held", device.prompt.held(), device.prompt.keycap)
 	game.run.cogs = had
 

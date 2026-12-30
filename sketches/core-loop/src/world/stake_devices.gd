@@ -489,7 +489,7 @@ func tick(_delta: float) -> void:
 func show_hold() -> void:
 	super.show_hold()
 	if spec.get("contract") == Trade.SALVAGE_AUCTION and ctx.run.cogs < offer.cost:
-		prompt.set_hold(-1.0)
+		prompt.call("set_hold", -1.0)
 
 
 func show_prompt(targeted: bool) -> void:

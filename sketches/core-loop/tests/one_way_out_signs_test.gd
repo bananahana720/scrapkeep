@@ -80,6 +80,7 @@ func _run() -> void:
 		_game.combat.near_miss.ground = Callable()
 	var floor_at := _place(func(up: Vector3) -> bool: return up.y > 0.995)
 	var wall_at := _place(func(up: Vector3) -> bool: return up.y > WALL_UP.x and up.y < WALL_UP.y)
+	@warning_ignore("return_value_discarded")
 	_t.eq("the ring round the ball knows the other marks beside it", _game.hud.stop_ring.beside, [_game.hud.danger_mark, _game.hud.hurt_mark])
 	_t.check("stage 1 has an open floor and a wall to ride", floor_at.is_finite() and wall_at.is_finite(), "%s, %s" % [floor_at, wall_at])
 	if floor_at.is_finite() and wall_at.is_finite():

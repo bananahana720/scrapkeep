@@ -131,6 +131,7 @@ func _rolls_through(hz: int) -> void:
 
 func _swings_across(hz: int) -> void:
 	var here: Dictionary = await _help_is_ahead()
+	@warning_ignore("unsafe_method_access")
 	var side: Vector3 = here.aim.cross(Vector3.UP)
 	var ticks := 0
 	var lit_at := -1.0
@@ -138,15 +139,19 @@ func _swings_across(hz: int) -> void:
 		var turn := TAU * ticks / (SWING_S * hz)
 		await _put(here.mouth + side * SWING_M * cos(turn), side * -SWING_M * TAU / SWING_S * sin(turn))
 		ticks += 1
+		@warning_ignore("unsafe_method_access")
 		if lit_at < 0.0 and _field.carry.rescued() == HERE:
 			lit_at = SWING_M * absf(cos(turn))
+	@warning_ignore("return_value_discarded")
 	_t.eq("%d Hz, rolls to and fro: the thrower it crosses throws it" % hz, _thrown, [HERE] as Array[String])
+	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz, rolls to and fro: lit while the ball is outside" % hz, lit_at > here.spec.radius, "%.1f m" % lit_at)
 
 
 # Outside the mouth, but not for long enough.
 func _looks_in(hz: int) -> void:
 	var here: Dictionary = await _help_is_ahead()
+	@warning_ignore("unsafe_method_access")
 	var side: Vector3 = here.aim.cross(Vector3.UP)
 	for i in int((Contraptions.FELL_BACK_S - SPARE_S) * hz):
 		await _put(here.mouth + side * SWING_M)

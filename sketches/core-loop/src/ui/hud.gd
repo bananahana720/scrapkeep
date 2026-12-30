@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -174,7 +175,7 @@ const NAMES_WAITING_MAX := 3
 var rack_name: RackName
 var danger_mark
 var hurt_mark
-var way_picture
+var way_picture: WayPicture
 var miss_sign
 var _strike_ring: StrikeRing
 var launch_card
@@ -185,7 +186,7 @@ var prompt_rects := {}
 
 var _slots := AbilitySlots.new()
 var _heading: CenterContainer
-var _objective: Control
+var _objective: ObjectiveView
 var first_words := FirstWords.new()
 # The picture of a starting part chosen before the park has written its name. It waits for that card.
 var _start_mark: Texture2D
@@ -641,10 +642,11 @@ func setup(game_ref, menu_profile = null) -> void:
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	way_picture.knows = func(picture: String) -> bool: return profile != null and profile.uses("way:" + picture) > 0
+	@warning_ignore("return_value_discarded")
 	way_picture.learned.connect(func(picture: String):
 		if profile != null and profile.uses("way:" + picture) == 0:
 			profile.add_use("way:" + picture))
-	game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int):
+	SignalLifetime.listen(self, game.events.enemy_killed, func(kind: String, _at: Vector3, _scrap: int) -> void:
 		if kind == "warden":
 			way_picture.fell())
 	miss_sign = MissSign.new()
@@ -2311,6 +2313,7 @@ func objective_reading() -> Dictionary:
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
 	# Nor does a place whose crew only woke as the ball rolled by: the lamp does not go there either.
+	@warning_ignore("unsafe_method_access")
 	if site != null and site != lead.get("site") and not activities.is_begun(site):
 		site = null
 	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
@@ -2360,6 +2363,7 @@ func objective_reading() -> Dictionary:
 	var job_key := ""
 	if id in ["park_first", "find_activity"]:
 		var kind := String(lead.kind if id == "park_first" else site.id)
+		@warning_ignore("unsafe_method_access")
 		var another: bool = Objectives.OTHER_WORDS.has(kind) and game.world.stands_open(kind)
 		words = Objectives.lead_words(kind, another) if id == "park_first" else Objectives.activity_words(kind, activities.called(kind), another)
 		# What is written nowhere in the world: a stake, a count, a surge's state.

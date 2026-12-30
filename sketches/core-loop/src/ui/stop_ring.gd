@@ -77,7 +77,7 @@ func _on_fact(kind: String, at: Vector3) -> void:
 		_calls.append(heard)
 		if who != null and who.has_signal("died"):
 			# In a big fight a dead machine is not freed but kept for the next one, so its node says nothing.
-			who.connect("died", func(_at: Vector3, _value: int) -> void: heard.left = 0.0, CONNECT_ONE_SHOT)
+			var _told := Signal(who, "died").connect(func(_at: Vector3, _value: int) -> void: heard.left = 0.0, CONNECT_ONE_SHOT)
 
 
 # The machine that stands where the call came from.
@@ -139,8 +139,9 @@ func _taken_sides() -> Array:
 	var taken: Array = wedges.map(func(hit: Dictionary) -> Dictionary: return {"drawn": _drawn_dir(hit.dir), "ground": hit.dir})
 	if way != Vector2.ZERO:
 		taken.append({"drawn": _drawn_dir(way), "ground": way})
-	for mark in beside:
-		for side in mark.sides():
+	for mark: Variant in beside:
+		@warning_ignore("unsafe_method_access")
+		for side: Dictionary in mark.sides():
 			taken.append({"drawn": side.drawn, "ground": _screen_dir(side.at) if side.has("at") else side.drawn})
 	return taken
 
@@ -184,7 +185,7 @@ func _draw() -> void:
 	var radius := maxf(ball_px + RING_PAD * scale_px, RING_MIN * scale_px)
 	if shown():
 		_draw_way_out(centre, radius, scale_px)
-	for wedge in wedges:
+	for wedge: Dictionary in wedges:
 		if wedge.has("left"):
 			_draw_spike(centre, radius, scale_px, wedge)
 			continue
@@ -217,8 +218,7 @@ func _draw_spike(centre: Vector2, radius: float, scale_px: float, heard: Diction
 	var out := smoothstep(0.0, SPIKE_IN_S, CALL_S - float(heard.left))
 	var shows := clampf(float(heard.left) / SPIKE_OUT_S, 0.0, 1.0)
 	var points := spike(foot, dir, lerpf(SPIKE_NOTCH * 2.0, SPIKE_LENGTH, out) * scale_px, SPIKE_HALF * scale_px, SPIKE_NOTCH * scale_px)
-	var rim := points.duplicate()
-	rim.append(points[0])
+	var rim := points + PackedVector2Array([points[0]])
 	draw_polyline(rim, Color(UiTokens.INK, 0.85 * shows), SPIKE_RIM * 2.0 * scale_px, true)
 	draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2]]), Color(Palette.HAZARD, shows))
 	draw_colored_polygon(PackedVector2Array([points[0], points[2], points[3]]), Color(Palette.HAZARD, shows))
