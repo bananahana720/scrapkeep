@@ -11,6 +11,7 @@ extends "res://tools/bot_run.gd"
 # Takes every option of bot_run.gd. Writes pace-<seed>.ndjson next to bots.ndjson.
 
 const RingRows := preload("res://src/core/ring_rows.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const STEP_TICKS := 90
 const LOOK_TICKS := 9
 const HELD_SHARE := 0.6
@@ -89,9 +90,10 @@ func _listen(events) -> void:
 		_tally.hits += 1
 		_tally.damage += amount
 		_put({"k": "hurt", "amount": snappedf(amount, 0.1), "source": source}))
-	events.player_blow.connect(func(blow: Dictionary) -> void:
+	var bus: Object = events
+	var _heard := bus.connect("player_blow", func(blow: Dictionary) -> void:
 		_blows.append({"k": "blow", "amount": snappedf(blow.amount, 0.1), "hull": snappedf(blow.hull, 0.01), "armoured": snappedf(blow.armoured, 0.01),
-			"source": blow.source, "attack": blow.attack, "big": _game.flow.big_fight_on()}))
+			"source": blow.source, "attack": blow.attack, "big": _big_fight()}))
 	events.part_gained.connect(func(part_id: String, source: String) -> void:
 		_put({"k": "part", "part": part_id, "source": source}))
 	events.reward_offered.connect(func(offers: Array) -> void: _put({"k": "choice", "of": "gate", "offers": offers.size()}))
@@ -111,15 +113,21 @@ func _listen(events) -> void:
 
 
 func _tell_blows() -> void:
-	var told: Array[String] = _driver.take_told()
+	var bot: Object = _driver
+	var told: Array[String] = bot.call("take_told")
 	for i in _blows.size():
 		_blows[i]["told"] = told[i] if i < told.size() else "unknown"
 		_put(_blows[i])
 	_blows.clear()
 
 
+func _big_fight() -> bool:
+	var flow: Object = _game.flow
+	return flow.call("big_fight_on")
+
+
 func _keep_health() -> void:
-	var run = _game.run
+	var run: RunState = _game.run
 	if not _holds or not run.alive():
 		return
 	if _held >= 0.0:
@@ -131,7 +139,7 @@ func _keep_health() -> void:
 		elif gain < -LUMP_HP:
 			_put({"k": "paid", "amount": snappedf(-gain, 0.1)})
 		else:
-			_mended["fight" if _game.flow.big_fight_on() else "calm"] += maxf(gain, 0.0)
+			_mended["fight" if _big_fight() else "calm"] += maxf(gain, 0.0)
 	run.hp = run.max_hp * HELD_SHARE
 	_held = run.hp
 
