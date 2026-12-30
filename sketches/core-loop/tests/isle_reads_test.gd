@@ -116,7 +116,7 @@ func _drum(hz: int) -> void:
 			met = 0
 		if T.plant_active("--plant-touchy"):
 			met += 1
-		t.check("a ball that %s has %s hit it (%d Hz)" % [row[0], "" if row[3] else "not", hz], (met > 0) == row[3], "%d times" % met)
+		t.check("a ball that %s has %shit it (%d Hz)" % [row[0], "" if row[3] else "not ", hz], (met > 0) == row[3], "%d times" % met)
 	ball.free()
 	events.free()
 	winch.free()
