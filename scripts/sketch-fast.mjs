@@ -65,7 +65,7 @@ import { packDurationShards } from "./ci/shard-plan.mjs";
 import { ENGINE_TESTS, discoverCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
-import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
+import { gitExec, gitOptional, gitRun, rangeMessages } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
@@ -2578,12 +2578,7 @@ async function runMain(registerCleanup) {
         note: lost.length ? `${lost.length} not found` : undefined,
         findings: lost,
       });
-      const bare = uncheckedRepairs(
-        git(["log", "--no-merges", "--format=%B%x00", `${diffBase}..HEAD`])
-          .split("\0")
-          .map((text) => text.trim()),
-        changedPaths,
-      );
+      const bare = uncheckedRepairs(rangeMessages(diffBase), changedPaths);
       stage("repairs bring a check", bare.length === 0, {
         note: bare.length
           ? `add a test or a rule that fails without "${bare[0]}", or the line "No-check: <why>" in a commit message`
