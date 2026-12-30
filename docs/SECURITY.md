@@ -29,6 +29,7 @@ So the game itself is a small target. The real exposure is around it: a **public
 **The public repository**
 - The hooks run only where they are installed, and without the private word list they check little more than home paths. Read your own diff, commit message and pull request text before you push.
 - If something private was pushed, tell the owner at once. Do not rewrite history on your own; the old commit stays reachable anyway. A leaked key is revoked first and cleaned up second.
+- The game's own text is public, so a determined reader can find the story. That is accepted. Never point to it: keep it out of titles, file names, commit messages, pull requests and pictures.
 - Some older files break these rules. Correct what you touch.
 
 **Text from strangers**
@@ -73,6 +74,5 @@ Normal work also needs no security question: reading any file in the repository,
 
 ## Open questions
 
-1. **Story in the code.** The repository is public and the game's own text is in it, so a determined reader can find the story. Proposal: accept that, and never point to it in titles, commit messages, pull requests or pictures.
-2. **Outside contributions.** The repository has no project licence and no contribution rules. Proposal: accept no outside pull requests during the alpha.
-3. **Developer flags in a build for strangers.** Proposal: they may stay, as long as they are off by default and cannot touch the real save by accident.
+1. **Outside contributions.** The repository has no project licence and no contribution rules. Proposal: accept no outside pull requests during the alpha.
+2. **Developer flags in a build for strangers.** Proposal: they may stay, as long as they are off by default and cannot touch the real save by accident.
