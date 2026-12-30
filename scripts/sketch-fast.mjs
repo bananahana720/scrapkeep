@@ -103,6 +103,7 @@ export const FIT_ALWAYS = 5;
 export const FIT_BUDGET_MS = 60_000;
 export const FIT_MAX_MS = 150_000;
 export const FIT_UNTIMED_MS = 20_000;
+export const COVER_PLANT_MS = 90_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -788,6 +789,27 @@ export function shardPlantJobs(jobs, shard = null, timings = {}) {
     total,
   );
   return packed[index - 1].tests.map((key) => byKey.get(key));
+}
+
+export function coveringPlants(picked, plantsOf, timings) {
+  let left = COVER_PLANT_MS;
+  const first = [...picked]
+    .filter(([test, row]) => row.fits <= FIT_ALWAYS && timings[test] !== undefined)
+    .sort((a, b) => timings[a[0]] - timings[b[0]]);
+  return first.flatMap(([test]) => {
+    const cost = plantsOf(test) * timings[test];
+    if (cost === 0 || cost > left) return [];
+    left -= cost;
+    return [test];
+  });
+}
+
+export function undeclaredPlants(source, base = "") {
+  const asked = (text) =>
+    new Set([...text.matchAll(/plant_active\("(--plant[\w-]*)"\)/g)].map((match) => match[1]));
+  const declared = new Set(parsePlantDirectives(source).flatMap((row) => row.args ?? []));
+  const before = asked(base);
+  return [...asked(source)].filter((flag) => !declared.has(flag) && !before.has(flag));
 }
 
 export function collectPlantWork(tests, readSource, { shard = null, timings = {} } = {}) {
@@ -2560,9 +2582,17 @@ async function runMain(registerCleanup) {
         touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
         isNew,
       });
+      for (const test of touchedTests)
+        for (const flag of undeclaredPlants(
+          index.files.get(test) ?? "",
+          gitOptional(["show", `${diffBase}:${SKETCH}/${test}`], { trim: false }) ?? "",
+        ))
+          lost.push(
+            `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
+          );
       for (const line of lost) log(`  ${line}`);
-      stage("tests found by the code they guard", lost.length === 0, {
-        note: lost.length ? `${lost.length} not found` : undefined,
+      stage("tests say what they guard and what turns them red", lost.length === 0, {
+        note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
       });
       const bare = uncheckedRepairs(
@@ -2750,8 +2780,9 @@ async function runMain(registerCleanup) {
     })
   )
     finish();
+  const readPlants = (test) => parsePlantDirectives(sourceOf(sketchDir, test)).length;
   const plantWork = collectPlantWork(
-    changedTests,
+    new Set([...changedTests, ...coveringPlants(selection.picked, readPlants, timings)]),
     (test) => {
       const full = path.join(sketchDir, test);
       return existsSync(full) ? sourceOf(sketchDir, test) : null;

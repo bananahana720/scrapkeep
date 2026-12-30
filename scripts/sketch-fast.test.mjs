@@ -38,6 +38,8 @@ import {
   addFitting,
   guardFindings,
   readChanges,
+  coveringPlants,
+  undeclaredPlants,
   guardsOnly,
   uncheckedRepairs,
   bridgeFindings,
@@ -3445,4 +3447,33 @@ test("a test that only gained a guards line is not a changed test", () => {
     part("mode_test.gd", "old mode 100644\nnew mode 100755"),
   ].join("");
   assert.deepEqual([...guardsOnly(diff)], ["tests/said_test.gd"]);
+});
+
+test("a change to the code runs the plants of the tests that fit it best, the cheap ones", () => {
+  const picked = new Map([
+    ["a", { fits: 1 }],
+    ["b", { fits: 2 }],
+    ["c", { fits: 3 }],
+    ["d", { fits: 9 }],
+    ["e", { tier: 1 }],
+    ["f", { fits: 4 }],
+    ["g", { fits: 5 }],
+  ]);
+  const timings = { a: 30_000, b: 10_000, c: 1_000, d: 100, e: 100, g: 200 };
+  const plants = { a: 2, b: 2, c: 0, d: 1, e: 1, f: 1, g: 1 };
+  assert.deepEqual(
+    coveringPlants(picked, (test) => plants[test], timings),
+    ["g", "b", "a"],
+  );
+  assert.deepEqual(
+    coveringPlants(picked, (test) => plants[test] * 2, timings),
+    ["g", "b"],
+  );
+});
+
+test("a new plant flag needs its PLANT line; an old one is left alone", () => {
+  const ask = 'if T.plant_active("--plant-late"):';
+  assert.deepEqual(undeclaredPlants(ask), ["--plant-late"]);
+  assert.deepEqual(undeclaredPlants(ask, ask), []);
+  assert.deepEqual(undeclaredPlants(`# PLANT --plant-late -> [the end]\n${ask}`), []);
 });
