@@ -80,7 +80,11 @@ async function main(argv) {
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
-  child = launch(out, { size, engine, game, park: true });
+  child = launch(out, { size, engine, game });
+  if (child.spawnargs.includes("opengl3"))
+    console.warn(
+      "PARK PICTURE NOT TRUE: ground and buildings are missing without a graphics card. Use a computer with one.",
+    );
   const [code] = await once(child, "exit");
   const log = readFileSync(path.join(out, "play.log"), "utf8");
   const done = log.split("\n").filter((line) => /look_walk|SCRIPT ERROR/.test(line));

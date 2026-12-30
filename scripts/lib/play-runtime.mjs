@@ -75,7 +75,7 @@ export function shareShaders(out, env, store = shaderStore) {
 
 export function launch(
   out,
-  { size, game, engine = [], headless = false, sink, fps = 60, shaders, park = false },
+  { size, game, engine = [], headless = false, sink, fps = 60, shaders },
 ) {
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
@@ -89,8 +89,8 @@ export function launch(
     engineArgs: engine,
     userArgs: game,
   });
-  // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park. OpenGL needs far less, but shaders that read the depth, such as the danger marks on the ground, stay invisible.
-  if (park && spec.wrapper === "xvfb-run")
+  // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park, and ten times as long for a picture. OpenGL needs 5 GB.
+  if (spec.wrapper === "xvfb-run")
     spec.args.splice(spec.args.indexOf("--audio-driver"), 0, "--rendering-driver", "opengl3");
   if (sink) {
     if (spec.wrapper !== "gamescope") throw new Error("Live recording requires Linux gamescope");

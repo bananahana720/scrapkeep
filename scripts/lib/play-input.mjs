@@ -46,3 +46,12 @@ export function parseInputs(text, rate = fps) {
   }
   return steps;
 }
+
+// "x,z,heading,speed" as the game wants it: the height in between is left to the ground there.
+export function placed(text) {
+  const parts = text.split(",");
+  const [x, z, heading = 0, speed = 0] = parts.map(Number);
+  if (parts.length < 2 || parts.length > 4 || ![x, z, heading, speed].every(Number.isFinite))
+    throw new Error("Use --at=x,z,heading,speed");
+  return [x, z, heading, null, speed];
+}

@@ -60,7 +60,11 @@ float wrap_angle(float a) {
 
 void fragment() {
 	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
-	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	float deep = depth;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	deep = depth * 2.0 - 1.0;
+#endif
+	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, deep, 1.0);
 	vec3 at = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 	vec2 p = at.xz - origin.xz;
 	int kind = int(fill.y + 0.5);

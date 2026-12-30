@@ -21,7 +21,7 @@ Write down in one sentence what a player should now see, hear or be able to do, 
 
 ## 3. Play it
 
-The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card.
+The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one they are slower (table below), so give the Bash call time and run one drawn game at a time.
 
 ```
 node scripts/agent-play.mjs start --session look1 --size 960x540
@@ -32,20 +32,23 @@ node scripts/agent-play.mjs stop --session look1
 
 - Every `act` prints a strip of up to nine pictures, the last picture and a sound file. **Open the pictures with the Read tool each time.** Do not act again on a picture you have not looked at.
 - `--debug` prints where the ball is and what is near it.
-- While the button says "Starting", use `wait 4` until it changes.
+- Use `wait 4` again until `--debug` says `stage 1 stage`. As long as it says `title`, the ball is not yours yet, even if you already see the park.
 - Go straight to the place: `--stage 1` to `--stage 6` starts a run in that park. `--yard one_chaser` starts a flat ground with one machine on it (rows in `sketches/core-loop/src/dev/yard_table.gd`). `--help` has the rest, also for reaching a boss.
+- Ground marks, attacks and the ball's feel are quickest to see on `--yard`; ground, props and light need the real park, and a graphics card to see it.
+- `act --at=x,z,heading,speed "wait 1"` sets the ball down at one place first. It shows the place; it does not prove that a player gets there.
 - Always `stop`. Every session gets its own save folder, so a player's real saves are never touched. Use a new session name each time.
 
 ## 4. Look properly
 
 - **Before and after.** Play the same commands with the same `--seed` on the trunk (a second worktree) and on your change, and put the pictures side by side.
 - **Frames next to each other.** A strip skips most frames. For anything that moves, flashes or appears, take the film apart around that moment and look at frames in a row:
+  Without a graphics card start with `--sharp` for this, or most frames are repeats.
   `ffmpeg -ss 6.2 -i artifacts/local/first-player/look1/play.avi -frames:v 12 -vf "scale=640:-1,tile=4x3" frames.jpg`
 - **Zoom in.** Cut out the part you changed at full size (`-vf crop=w:h:x:y`). Faults hide at 360 pixels.
 - **Another case.** Play one the author did not think of: very fast, standing still, looking up or down, the thing at the edge of the picture, twice in a row, during a fight, at 60 and 120 physics steps where movement changed.
 - **Colour is not enough.** Look at a mark once in grey (`-vf format=gray`).
 
-For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker`; for places along a park's road `node scripts/look-walk.mjs`.
+For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker` (both on a PC; in the cloud play `--yard one_hooker`); for stills along a park's road `node scripts/look-walk.mjs` (on a PC).
 
 ## 5. Something is wrong
 
@@ -59,9 +62,16 @@ Say what you played, which pictures you opened and what they show, and what you 
 
 | | In the cloud, no graphics card | On a PC with a graphics card |
 |---|---|---|
-| What is drawn | yes; small differences in shine, and slow | yes |
-| How fast it runs, stutter | **no**, never give frame times | yes, with nothing else on the card: `npm run sketch:frametime` |
+| Shapes, attacks, screens, wording | yes, on `--yard` | yes |
+| How a park looks | **no**: about a second after the ball rolls, everything solid disappears from the picture, and the picture says so. A missing thing there is no finding. Robots, numbers and `--debug` do work | yes |
+| Danger marks on the ground | yes, on `--yard` | yes |
+| Glow, fine shading, soft edges, dust, water, colour of light | **no**: drawn by the OpenGL renderer at half sharpness, some effects are missing | yes |
+| Movement of particles | **no**: they only move when a picture is drawn | yes |
+| How long it takes | flat ground: 1 minute to start; park: 2 to 3 minutes until the ball rolls; then about 20 seconds for each second of play | seconds |
+| How fast the game runs, stutter | **no**, never give frame times | yes, with nothing else on the card: `npm run sketch:frametime` |
 | Sound | the sound file can be measured, nobody has heard it | the same; never play it through the speakers |
 | How it feels in the hand | no | no: a person has to say |
+
+If the change is about something the cloud cannot show, say so in the report and leave that check open for the PC. Do not call it done.
 
 On a PC the game must not open a window or make a sound, and drawn runs wait in the machine's queue by themselves. Pictures and films stay in `artifacts/local/`, never in a commit: the repository is public.

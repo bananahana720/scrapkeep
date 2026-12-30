@@ -14,7 +14,7 @@ node scripts/robots.mjs --parks 1 --seconds 60                  the park you cha
 node scripts/robots.mjs --parks 1,2,3,4,5,6 --seeds 1,2         a full round, for the background
 ```
 
-They play without a screen, in the parks a player gets. The list shows the worst place first: what happened, where, how often, and which robots. Exit 0 means the robots played, not that the park is clean; read the list. Exit 3 means a robot crashed: read its `play.log` first, that is a finding too.
+They play without a picture, in the parks a player gets. Four robots of 60 seconds took five minutes in the cloud, so run a round in the background. The list shows the worst place first: what happened, where, how often, and which robots. Exit 0 means the robots played, not that the park is clean; read the list. Exit 3 means a robot crashed: read its `play.log` first, that is a finding too.
 
 No finding is weak proof. Robots prefer the road, so run more `--seeds` and `--kinds random` before you call a park clean.
 
@@ -28,7 +28,7 @@ These try edges no robot happened to touch. Run them from `sketches/core-loop` w
 
 ## 3. Look before you fix
 
-A robot may also wait on purpose or play badly, so each place is only a lead. The list prints a `look-walk` command for each one. Run it, open the pictures, and then play there yourself with `agent-play.mjs start --stage N`. Decide: a real trap, a robot's mistake, or a place meant to hold the ball.
+A robot may also wait on purpose or play badly, so each place is only a lead. The list prints how to go there: start `agent-play.mjs` in that park, then `act --at=x,z,heading`. Look around, then play there: roll in slowly and fast, jump, and try to get out. Without a graphics card a park's picture loses the solid world; go by `--debug` there (place and speed after each act) and leave the look for a PC. Decide: a real trap, a robot's mistake, or a place meant to hold the ball.
 
 It is a real trap when a player who rolls and jumps does not get out within a few seconds, or a rolling ball loses speed on something they cannot see.
 

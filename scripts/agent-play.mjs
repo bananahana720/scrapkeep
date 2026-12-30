@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isPidAlive, parseSize, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
 import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
-import { fps, parseInputs } from "./lib/play-input.mjs";
+import { fps, parseInputs, placed } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
 import { settleState } from "./lib/run-state.mjs";
@@ -45,9 +45,11 @@ to push it uphill, or --ground <name> for the one in artifacts/local/grounds. Th
 Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
 --beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
 Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
-Without a graphics card (xvfb-run on Linux) the first start builds shaders for some minutes. The game then uses the low
+Use --at=x,z,heading,speed on act to set the ball down at a place first, facing that way (degrees; 0 is +z, 90 is -x)
+and rolling at that speed. It is for looking at one place and is no proof that a player gets there.
+Without a graphics card (xvfb-run on Linux) a start takes one or two minutes. The game then uses the low
 graphics setting, a coarser world and five new pictures per second of play; the last picture of an act is always new.
-Start --sharp draws every picture in full there, at about five seconds each: for a short look at one place.
+Start --sharp draws every picture in full there, which takes many times as long: for a short look at one place.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -75,6 +77,7 @@ async function main() {
       beyond: { type: "boolean" },
       seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
+      at: { type: "string" },
       sharp: { type: "boolean", default: false },
       "keep-state": { type: "boolean" },
       help: { type: "boolean" },
@@ -103,7 +106,6 @@ async function main() {
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
     const child = launch(out, {
       size: values.size,
-      park: !values.yard,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
       game: [
         "--agent-play=" + out,
@@ -165,7 +167,7 @@ async function main() {
   const duration = steps.reduce((total, step) => total + step.frames, 0);
   const response = await sendMailboxRequest(
     out,
-    { steps, debug: values.debug },
+    { steps, debug: values.debug, ...(values.at ? { warp: placed(values.at) } : {}) },
     { timeoutMs: timeoutMs + ((duration * 1000) / rate) * 5 },
   );
   // quirk: The game has advanced even if the AVI writer is still buffering a picture.
@@ -181,6 +183,8 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
+  if (response.untrue)
+    console.log(response.untrue + ". Use --yard, or a computer with a graphics card.");
   if (values.debug)
     console.log(
       "ball",

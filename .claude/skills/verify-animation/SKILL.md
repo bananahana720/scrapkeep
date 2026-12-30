@@ -33,6 +33,6 @@ Look for: limbs, straps and tools passing through the body; feet that slide or s
 
 ## Then in the game
 
-The tool shows a clip alone, in plain grey light, without blends, without anything the code moves on top, and without the ball. So also see it in play: `node scripts/agent-play.mjs start --yard one_chaser`, or `node scripts/attack-film.mjs <kind>` for a machine's attack, and look at frames in a row while one clip changes into the next.
+The tool shows a clip alone, in plain grey light, without blends, without anything the code moves on top, and without the ball. So also see it in play: `node scripts/agent-play.mjs start --yard one_chaser`, or on a PC `node scripts/attack-film.mjs <kind>` for a machine's attack, and look at frames in a row while one clip changes into the next.
 
 Report the word for each looping clip, which pictures you opened, and what passed through what.

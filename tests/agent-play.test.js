@@ -18,7 +18,7 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, local } from "../scripts/lib/play-runtime.mjs";
 import { privateSink } from "../scripts/lib/film-sink.mjs";
-import { parseInputs } from "../scripts/lib/play-input.mjs";
+import { parseInputs, placed } from "../scripts/lib/play-input.mjs";
 import { frames } from "../scripts/lib/play-movie.mjs";
 
 test("chords preserve shared keys and spread a look over the requested frames", () => {
@@ -245,4 +245,11 @@ test("an acknowledged act survives a partial picture and the next act catches up
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a place for the ball names x, z, heading and speed", () => {
+  assert.deepEqual(placed("-12.5,30"), [-12.5, 30, 0, null, 0]);
+  assert.deepEqual(placed("1,2,90,20"), [1, 2, 90, null, 20]);
+  for (const wrong of ["", "1", "1,a", "1,2,3,4,5"])
+    assert.throws(() => placed(wrong), /Use --at/);
 });

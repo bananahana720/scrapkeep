@@ -35,6 +35,9 @@ void vertex() {
 void fragment() {
 	// Shade the visible ground in the contact box, including ridges between triangles.
 	float z = texture(scene_depth, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	z = z * 2.0 - 1.0;
+#endif
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	vec3 ground = hit.xyz / max(0.00001, hit.w);
 	if (water) {

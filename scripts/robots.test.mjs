@@ -30,6 +30,6 @@ test("near reports of one kind in one park are one place, worst first", () => {
       [2, "stuck", 1, "b"],
     ],
   );
-  assert.match(listed(found), /--stage=2 --at="0,0"/);
+  assert.match(listed(found), /--stage 2, .* --at=0,0,0 /);
   assert.match(listed([]), /No robot was caught/);
 });

@@ -10,7 +10,7 @@ import { hasTrouble, settleState } from "./lib/run-state.mjs";
 
 const HELP = `Robot players roll through the parks without a screen and list the places where a ball gets caught.
 
-  node scripts/robots.mjs --parks 1 --seconds 120          one park, three robots, about two minutes
+  node scripts/robots.mjs --parks 1 --seconds 120          one park, three robots, some minutes
   node scripts/robots.mjs --parks 1,2,3,4,5,6 --seeds 1,2  all parks, 36 robots
 
 Each robot is bot_run.gd in the parks the player gets. They play as skipper (heads for the goal), completionist
@@ -58,7 +58,7 @@ export function listed(found) {
     .map(
       ({ park, kind, at, times, robots, during }) =>
         `park ${park}  ${kind.padEnd(6)} at ${at.join(", ")}  ${times}x by ${robots.join(", ")}  (${during.join("; ")})\n` +
-        `        look: node scripts/look-walk.mjs <new folder> --stage=${park} --at="${at[0]},${at[2]}" --turns=0,120,240 --size=1280x720`,
+        `        look: agent-play.mjs start --stage ${park}, and once it rolls: act --at=${at[0]},${at[2]},0 "wait 1"`,
     )
     .join("\n");
 }
