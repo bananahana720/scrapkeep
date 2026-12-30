@@ -1758,7 +1758,8 @@ func _physics_process(delta: float) -> void:
 	if not riding:
 		_watch_rogue(ball)
 	if rogue != null:
-		var turns: bool = rogue.go_home() if _warden_is_next(_rogue_met.get("place", {}), ball) \
+		var place: Dictionary = _rogue_met.get("place", {})
+		var turns: bool = rogue.go_home() if _warden_is_next(place, ball) or RogueDirector.lets_go(place, ball) and not rogue.at_grips() \
 			else RogueDirector.wakes(_rogue_met, ball) and rogue.fight_on()
 		if turns:
 			rogue_changed.emit()
