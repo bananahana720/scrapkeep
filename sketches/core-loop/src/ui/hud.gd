@@ -2318,6 +2318,7 @@ func objective_reading() -> Dictionary:
 		"struggling": _struggle.struggling and not (warden != null and warden.get("guard_words")),
 		"distance": distance,
 		"card": launch_card.showing(),
+		"choice": flow.has_method("choice_points") and not flow.choice_points().is_empty(),
 		"site_at_hand": site != null,
 		"lead": not lead.is_empty(),
 		"yard_locked": gate != null and gate.lock_active(),
@@ -2377,6 +2378,13 @@ func objective_reading() -> Dictionary:
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		# The line for a stuck player is read whole.
 		"step": -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
+
+
+# The line for the arches a won fight offers, as after a Warden. It is empty until they stand.
+func _say_choice() -> void:
+	var goal := objective_reading()
+	_objective.set_objective(goal["icon"], goal["words"], goal["color"], goal["progress"], goal["distance"], "", goal["step"])
+	_objective.stays = edge_markers.arch_unseen()
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -2615,7 +2623,8 @@ func _process(delta: float) -> void:
 		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
 	# The gates a won fight offers still wait: the marks that find them stand, the rest of play stays down.
 	var choosing: bool = not playing and flow != null and flow.has_method("choice_open") and flow.choice_open()
-	var playing_int := (1 if playing else 0) + (2 if choosing else 0)
+	var way_on: bool = not playing and flow != null and edge_markers.won_goal()
+	var playing_int := (1 if playing else 0) + (2 if choosing else 0) + (4 if way_on else 0)
 	var confirming := kit_confirming()
 	var lead: bool = first_steps.drive_leads()
 	# At a fresh drop the stage name holds the kit toast offscreen. Show
@@ -2630,7 +2639,7 @@ func _process(delta: float) -> void:
 	if playing_int != _hud_last_playing:
 		_hud_last_playing = playing_int
 		for piece in _play_pieces:
-			var shown: bool = playing or choosing and piece == edge_markers
+			var shown: bool = playing or way_on and piece == edge_markers or choosing and piece == _heading
 			if piece.visible != shown:
 				piece.visible = shown
 		if _plate != null and _plate.visible != playing:
@@ -2671,6 +2680,8 @@ func _process(delta: float) -> void:
 		nixie_rail.clear()
 		consumable_slot.clear()
 		carried_note.clear()
+		if choosing:
+			_say_choice()
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.096 if flow_arena else 0.144

@@ -291,6 +291,14 @@ func choice_points() -> Array[Vector3]:
 	return out
 
 
+# Where the ball may leave a won hall while the scene of the win still plays, INF when there is no such place.
+func won_way_out() -> Vector3:
+	if not roams():
+		return Vector3.INF
+	var boss := _boss_module()
+	return boss.way_on() if boss != null and boss.has_method("way_on") else Vector3.INF
+
+
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
 # and they may leave before the scene is over.
 func roams() -> bool:
