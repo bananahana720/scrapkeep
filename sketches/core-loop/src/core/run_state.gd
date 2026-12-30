@@ -840,6 +840,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
+	if amount < SCRIPTED_KILL:
+		amount *= ChallengeDials.f("pilot.hurt_mult")
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:

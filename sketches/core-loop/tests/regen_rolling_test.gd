@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -72,6 +73,17 @@ func _rules() -> void:
 		told = _t.near("11c calm %s heals %s in a big fight" % [row[0], row[2]], _healed(run, 2.0, true, true), full * row[2], 0.2)
 	ChallengeDials.set_overrides({})
 	told = _t.eq("11d the calm dial ships at 1", ChallengeDials.value("pilot.regen_calm_mult"), 1.0) and told
+	# The hurt dial sizes every blow, armour's part too, and leaves a scripted kill alone.
+	run.events = GameEvents.new()
+	for size: float in [1.0, 2.0]:
+		ChallengeDials.set_overrides({"pilot.hurt_mult": size}, true)
+		run.hp = run.max_hp
+		run.mass = 0.0
+		run.damage(10.0, "test")
+		told = _t.near("11e a blow of 10 takes %s with the hurt dial at %s" % [10.0 * size, size], run.max_hp - run.hp, 10.0 * size, 0.01) and told
+	ChallengeDials.set_overrides({})
+	run.events = null
+	run.hp = run.max_hp
 	_t.eq("12 the wait and the rate are what they were", [RunState.REGEN_DELAY, RunState.REGEN_RATE], [5.0, 6.0])
 
 
