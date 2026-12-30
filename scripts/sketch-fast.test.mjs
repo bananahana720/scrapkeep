@@ -40,6 +40,7 @@ import {
   readChanges,
   coveringPlants,
   undeclaredPlants,
+  outlastsPull,
   guardsOnly,
   uncheckedRepairs,
   bridgeFindings,
@@ -3476,4 +3477,25 @@ test("a new plant flag needs its PLANT line; an old one is left alone", () => {
   assert.deepEqual(undeclaredPlants(ask), ["--plant-late"]);
   assert.deepEqual(undeclaredPlants(ask, ask), []);
   assert.deepEqual(undeclaredPlants(`# PLANT --plant-late -> [the end]\n${ask}`), []);
+});
+
+test("a test no pull request has time for goes to the full run, unless it is the one that changed", () => {
+  const long = "# smoke: timeout=600s\nextends SceneTree\n";
+  assert.equal(outlastsPull(long, undefined), true);
+  assert.equal(outlastsPull(long, 40_000), false);
+  assert.equal(outlastsPull(long, 300_000), true);
+  assert.equal(outlastsPull("extends SceneTree\n", undefined), false);
+  const picked = new Map([
+    ["tests/fits_test.gd", { tier: 2, fits: 1, why: "fits" }],
+    ["tests/changed_test.gd", { tier: 0, why: "changed" }],
+  ]);
+  const out = plan({ picked, timings: {}, budgetMs: 1e9, width: 1, tooLong: () => true });
+  assert.deepEqual(
+    out.parallel.map((row) => row.test),
+    ["tests/changed_test.gd"],
+  );
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/fits_test.gd"],
+  );
 });
