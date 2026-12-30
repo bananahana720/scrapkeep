@@ -6318,7 +6318,7 @@ func _watch_gates(delta: float) -> void:
 	_stand_back_from(stall if _gates_quiet else Vector3.INF)
 
 
-# The machine gives way, not the ball: they walk out of the stall's room, and stand at its edge with their heads to it.
+# The machine gives way, not the ball: they back out of the stall's room, and stand at its edge with their heads to it.
 func _stand_back_from(stall: Vector3) -> void:
 	if not stall.is_finite() and not _stall.is_finite():
 		return
@@ -6328,7 +6328,7 @@ func _stand_back_from(stall: Vector3) -> void:
 	for foe: Node in get_tree().get_nodes_in_group("enemy"):
 		var enemy := foe as EnemyBase
 		if enemy != null and enemy.kind != "warden":
-			enemy.keep_off(stall, STALL_ROOM_M)
+			enemy.stand_back(stall, STALL_ROOM_M)
 
 
 # By the quiet stall, a ball that rolls no faster than a walk and touches a machine has bumped into it, or it into the

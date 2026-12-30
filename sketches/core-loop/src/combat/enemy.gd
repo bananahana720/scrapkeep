@@ -245,6 +245,16 @@ var _rally_left := 0.0
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
 var _shun_reach := 0.0
+# In the quiet after a win it backs out of the stall's room without haste: how fast, how much faster in a second, how
+# far before the edge it slows, and from how near the ball it makes a bow round it.
+const BACKS_OFF := 5.0
+const BACKS_OFF_MPS2 := 10.0
+const SLOWS_M := 3.0
+const ROUND_BALL_M := 12.0
+var _stall := Vector3.INF
+var _stall_room := 0.0
+var _backs := Vector3.ZERO
+var _backing := false
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
 var _rides_past := false
@@ -2012,6 +2022,42 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# Leave `room` metres round a stall free, Vector3.INF for none. It faces the ball and drives backwards away from it.
+func stand_back(stall: Vector3, room: float) -> void:
+	_stall = stall
+	_stall_room = room
+	_backing = _backing and stall.is_finite()
+
+
+func _backs_off(desired: Vector3, delta: float) -> Vector3:
+	var out := (global_position - _stall) * Vector3(1, 0, 1)
+	var far := out.length()
+	var away := out / far if far > 0.1 else Vector3.BACK
+	var want := desired - away * minf(0.0, desired.dot(away))
+	if far < _stall_room:
+		want = _way_back(away) * BACKS_OFF * clampf((_stall_room + 0.5 - far) / SLOWS_M, 0.0, 1.0)
+	if not _backing:
+		_backing = true
+		# A lunge that the quiet broke off is not carried on.
+		_backs = Vector3(velocity.x, 0.0, velocity.z).limit_length(BACKS_OFF)
+	_backs = _backs.move_toward(want, BACKS_OFF_MPS2 * delta)
+	return _backs
+
+
+# Away from the stall, and the nearer the ball is, the more away from it. Never nearer to the ball: it goes round.
+func _way_back(away: Vector3) -> Vector3:
+	var off := (global_position - _ball()) * Vector3(1, 0, 1)
+	var gap := off.length()
+	if gap < 0.1 or gap >= ROUND_BALL_M:
+		return away
+	off /= gap
+	var way := away + off * (1.0 - gap / ROUND_BALL_M) * 2.0
+	way -= off * minf(0.0, way.dot(off))
+	if way.length() < 0.2:
+		way = off.cross(Vector3.UP) * (1.0 if _unit_serial % 2 == 0 else -1.0)
+	return way.normalized()
+
+
 # Asked before an attack begins. True while it stands in another machine and has not waited its most.
 func waits_to_part() -> bool:
 	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
@@ -2048,6 +2094,8 @@ func _move(delta: float, desired: Vector3) -> void:
 		desired = _step_off()
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
+	if _stall.is_finite():
+		desired = _backs_off(desired, delta)
 	if lod_tier != LodTier.FAR:
 		_lod_steer = desired
 		if _lod_horde_active and lod_tier == LodTier.MID and desired == Vector3.ZERO:

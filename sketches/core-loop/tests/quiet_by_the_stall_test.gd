@@ -10,6 +10,7 @@ extends SceneTree
 # PLANT --plant-bump-ends -> [60 Hz: a touch at walking pace ends no quiet], [60 Hz: the machine leaves the stall's room]
 # PLANT --plant-lasting-quiet -> [60 Hz: a ram at speed ends the quiet at once], [60 Hz: it does not come back sooner]
 # PLANT --plant-crowded -> [60 Hz: the machine leaves the stall's room]
+# PLANT --plant-hasty -> [60 Hz: it goes round the ball], [60 Hz: it starts without a jerk]
 # PLANT --plant-kit-bumps -> [60 Hz: a tool that rams from a ball at rest ends the quiet]
 const Game := preload("res://src/game.gd")
 const Flow := preload("res://src/core/flow.gd")
@@ -27,10 +28,14 @@ const RATES: Array[int] = [60, 90, 120]
 const RAM_MPS := 20.0
 const SOONER_S := 4.5
 const BACK_S := 1.0
-const WALKS_S := 2.0
+const WALKS_S := 4.0
 const FROM_M := 9.0
 # A little less than the room the machines leave.
 const ROOM_M := 14.0
+const PASSES_M := 3.5
+const JERK_MPS2 := 40.0
+const LUNGE_MPS := 30.0
+const WALKS_MPS := 6.0
 
 var t := T.new("quiet_by_the_stall_test")
 var game: Game
@@ -112,12 +117,53 @@ func _shops(label: String) -> void:
 	await _touches(RAM_MPS if T.plant_active("--plant-bump-ends") else 0.0)
 	_check(label + "a touch at walking pace ends no quiet", AttackBudget.at_peace())
 	await _wait(WALKS_S)
+	await _backs_off(label)
 	var far := Vector2(foe.global_position.x - spot.x, foe.global_position.z - spot.z).length()
 	_check(label + "the machine leaves the stall's room", far > ROOM_M, "%.1f m" % far)
+	await _breaks_off(label)
 	ball.reset_to(spot, Vector3.ZERO)
 	combat.strike(foe, "ram", RAM_MPS, "", "" if T.plant_active("--plant-kit-bumps") else "special")
 	await physics_frame
 	_check(label + "a tool that rams from a ball at rest ends the quiet", not AttackBudget.at_peace())
+
+
+# With the ball right on its way out it backs off without a jerk, and goes round the ball.
+func _backs_off(label: String) -> void:
+	var stall := spot
+	foe.global_position = ground.drop_point(stall.x + 2.0, stall.z, 1.5)
+	foe.velocity = Vector3.ZERO
+	ball.reset_to(ground.drop_point(stall.x + 7.0, stall.z, ball.tuning.RADIUS + 0.05))
+	# The rest of its last drive is let go of first.
+	await _ticks(Engine.physics_ticks_per_second >> 1)
+	var least := INF
+	var jerk := 0.0
+	var went := foe.velocity
+	for i in roundi(WALKS_S * Engine.physics_ticks_per_second):
+		if T.plant_active("--plant-hasty"):
+			spot = Vector3.INF
+			foe.keep_off(stall, ROOM_M)
+		await physics_frame
+		jerk = maxf(jerk, ((foe.velocity - went) * Vector3(1.0, 0.0, 1.0)).length() * Engine.physics_ticks_per_second)
+		went = foe.velocity
+		least = minf(least, Vector2(foe.global_position.x - ball.ball_position().x, foe.global_position.z - ball.ball_position().z).length())
+	spot = stall
+	_check(label + "it goes round the ball", least > PASSES_M, "%.1f m" % least)
+	_check(label + "it starts without a jerk", jerk < JERK_MPS2, "%.0f m/s2" % jerk)
+
+
+# The quiet finds it in the middle of a lunge at the ball.
+func _breaks_off(label: String) -> void:
+	foe.global_position = ground.drop_point(spot.x + 2.0, spot.z, 1.5)
+	foe.stand_back(Vector3.INF, 0.0)
+	foe.velocity = Vector3.RIGHT * LUNGE_MPS
+	await _ticks(3)
+	var speed := Vector2(foe.velocity.x, foe.velocity.z).length()
+	_check(label + "a lunge the quiet breaks off is not carried on", speed < WALKS_MPS, "%.1f m/s" % speed)
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
 
 
 # The blow a ball of this speed gives, by the way every blow goes.
