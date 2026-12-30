@@ -30,7 +30,7 @@ The parks' map names, from 1 to 6: `park_dam`, `park_flume`, `park_pit`, `park_s
 
 ## 3. Look before you fix
 
-A robot may also wait on purpose or play badly, so each place is only a lead. The list prints how to go there: start `agent-play.mjs` in that park, then `act --at=x,z,heading`. Look around, then play there: roll in slowly and fast, jump, and try to get out. Without a graphics card a park's picture loses the solid world; go by `--debug` there (place and speed after each act) and leave the look for a PC. Decide: a real trap, a robot's mistake, or a place meant to hold the ball.
+A robot may also wait on purpose or play badly, so each place is only a lead. The list prints how to go there: start `agent-play.mjs` in that park, then `act --at=x,z,heading`. Look around, then play there: roll in slowly and fast, jump, and try to get out. An invisible wall shows in the numbers, not in the picture: compare the speeds in `trace.csv` with what you see. Decide: a real trap, a robot's mistake, or a place meant to hold the ball.
 
 It is a real trap when a player who rolls and jumps does not get out within a few seconds, or a rolling ball loses speed on something they cannot see.
 

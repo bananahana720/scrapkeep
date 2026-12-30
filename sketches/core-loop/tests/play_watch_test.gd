@@ -317,13 +317,14 @@ func _pen() -> void:
 	for case: Array in [["a ball that keeps rolling inside a small trap is one penned row", 9.0, "stage", 1],
 			["nor is one that gets about", 40.0, "stage", 0], ["nor is one in a boss fight", 9.0, "boss", 0]]:
 		_fresh(case[2])
-		_watch = QaWatch.new()
-		_watch.watch(_game, func(row): _rows.append(row))
+		var watch := QaWatch.new()
+		watch.watch(_game, func(row: Dictionary) -> void: _rows.append(row))
+		_watch = watch
 		for i in int(90.0 * 40.0):
 			var turn := i * TICK * 5.0 / float(case[1])
 			_game.player.at = Vector3(cos(turn), 0.0, sin(turn)) * float(case[1]) + Vector3.UP
-			_watch.step(TICK)
-		_t.check(case[0], _count("penned") == case[3] and _count("stuck") == 0, "%s" % [_rows])
+			watch.step(TICK)
+		var _ok := _t.check(case[0], _count("penned") == case[3] and _count("stuck") == 0, "%s" % [_rows])
 
 
 func _fight() -> void:

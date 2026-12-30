@@ -34,7 +34,7 @@ node scripts/agent-play.mjs stop --session look1
 - `--debug` prints where the ball is and what is near it.
 - Use `wait 4` again until `--debug` says `stage 1 stage`. As long as it says `title`, the ball is not yours yet, even if you already see the park.
 - Go straight to the place: `--stage 1` to `--stage 6` starts a run in that park. `--yard one_chaser` starts a flat ground with one machine on it (rows in `sketches/core-loop/src/dev/yard_table.gd`). `--help` has the rest, also for reaching a boss.
-- Ground marks, attacks and the ball's feel are quickest to see on `--yard`; ground, props and light need the real park, and a graphics card to see it.
+- Ground marks, attacks and the ball's feel are quickest to see on `--yard`; ground, props and light need the real park.
 - `act --at=x,z,heading,speed "wait 1"` sets the ball down at one place first. It shows the place; it does not prove that a player gets there.
 - Always `stop`. Every session gets its own save folder, so a player's real saves are never touched. Use a new session name each time.
 
@@ -63,9 +63,8 @@ Say what you played, which pictures you opened and what they show, and what you 
 
 | | In the cloud, no graphics card | On a PC with a graphics card |
 |---|---|---|
-| Shapes, attacks, screens, wording | yes, on `--yard` | yes |
-| How a park looks | **no**: about a second after the ball rolls, everything solid disappears from the picture, and the picture says so. A missing thing there is no finding. Robots, numbers and `--debug` do work | yes |
-| Danger marks on the ground | yes, on `--yard` | yes |
+| Shapes, places, attacks, screens, wording | yes | yes |
+| Danger marks on the ground | yes, on `--yard`. In a crowded park some can be missing, so a missing mark there proves nothing | yes |
 | Glow, fine shading, soft edges, dust, water, colour of light | **no**: drawn by the OpenGL renderer at half sharpness, some effects are missing | yes |
 | Movement of particles | **no**: they only move when a picture is drawn | yes |
 | How long it takes | flat ground: 1 minute to start; park: 2 to 3 minutes until the ball rolls; then about 20 seconds for each second of play | seconds |

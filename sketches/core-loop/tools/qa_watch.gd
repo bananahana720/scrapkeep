@@ -33,24 +33,30 @@ func step(delta: float) -> void:
 	super(delta)
 	if _game == null or _game.player == null or _game.flow == null or _game.run == null:
 		return
-	var ball: Vector3 = _game.player.ball_position()
-	if _held() or not _pen.is_finite() or ball.distance_to(_pen) > PEN_M:
+	var player: Object = _game.player
+	var flow: Object = _game.flow
+	var ball: Vector3 = player.call("ball_position")
+	if _held(flow, ball) or not _pen.is_finite() or ball.distance_to(_pen) > PEN_M:
 		_pen = ball
 		_pen_s = 0.0
 		return
 	_pen_s += delta
 	if _pen_s >= PEN_S:
-		_emit("penned", _pen, _game.flow.state_name(), {})
+		_emit("penned", _pen, str(flow.call("state_name")), {})
 
 
 # Reasons to stay in one place: a menu, a yard that locks its gates, the Warden, a robot that only wanders.
-func _held() -> bool:
-	var flow = _game.flow
-	if flow.state_name() != "stage" or not flow.in_play() or _who().get("goal", "") == "wander":
+func _held(flow: Object, ball: Vector3) -> bool:
+	if str(flow.call("state_name")) != "stage" or _who().get("goal", "") == "wander":
 		return true
-	if flow.gate != null and flow.gate.lock_active():
+	var gate: Object = flow.get("gate")
+	if gate != null and gate.call("lock_active"):
 		return true
-	return is_instance_valid(flow.warden) and flow.warden.global_position.distance_to(_game.player.ball_position()) < WARDEN_M
+	var warden: Variant = flow.get("warden")
+	if not is_instance_valid(warden):
+		return false
+	var body: Node3D = warden
+	return body.global_position.distance_to(ball) < WARDEN_M
 
 
 func _write(row: Dictionary) -> void:

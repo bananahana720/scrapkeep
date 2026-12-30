@@ -183,8 +183,7 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
-  if (response.untrue)
-    console.log(response.untrue + ". Use --yard, or a computer with a graphics card.");
+  if (response.note) console.log(response.note);
   if (values.debug)
     console.log(
       "ball",

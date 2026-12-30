@@ -11,7 +11,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SOFT_SCALE := 0.5
 const SOFT_EVERY := 6
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
-const UNTRUE := "PARK PICTURE NOT TRUE: ground and buildings are missing with OpenGL"
+const OPENGL_NOTE := "OpenGL picture: good for shapes and places, not for light, soft edges, contact shadows or a missing ground mark"
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -30,7 +30,7 @@ var _fight: FightHand
 var _ground := ""
 var _by_processor := false
 var _sharp := false
-var _warning: Label
+var _note: Label
 
 
 func _ready() -> void:
@@ -60,7 +60,7 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	_warn_on_picture()
+	_note_on_picture()
 	if not _by_processor:
 		return
 	if not _sharp and GraphicsPreset.current != "low":
@@ -81,27 +81,27 @@ func _worth_drawing() -> bool:
 	return Engine.get_process_frames() % SOFT_EVERY == 0 and (cover == null or not cover.busy())
 
 
-# OpenGL loses everything solid in a real park about a second after the ball rolls. Whoever gets only the picture has to know.
-func _park_untrue() -> bool:
+# Some shaders still show less with OpenGL. Whoever gets only the picture has to know.
+func _park_by_opengl() -> bool:
 	var flow: Object = get_parent().get("flow")
 	return RenderingServer.get_rendering_device() == null and AppShell.flag_value("--yard=", "", true) == "" and flow != null and flow.call("in_play")
 
 
-func _warn_on_picture() -> void:
-	if _warning != null or not _park_untrue():
+func _note_on_picture() -> void:
+	if _note != null or not _park_by_opengl():
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 128
-	_warning = Label.new()
-	_warning.text = UNTRUE
-	_warning.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_warning.add_theme_font_size_override("font_size", 60)
-	_warning.add_theme_constant_override("outline_size", 16)
-	_warning.add_theme_color_override("font_outline_color", Color.BLACK)
-	layer.add_child(_warning)
+	_note = Label.new()
+	_note.text = OPENGL_NOTE
+	_note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_note.add_theme_font_size_override("font_size", 18)
+	_note.add_theme_constant_override("outline_size", 6)
+	_note.add_theme_color_override("font_outline_color", Color.BLACK)
+	layer.add_child(_note)
 	add_child(layer)
 
 
@@ -239,8 +239,8 @@ func _receive() -> bool:
 		if is_instance_valid(stone):
 			response["state"] += ", great ball %s %.0f m/s%s" % [stone.centre().round(), stone.now.speed, " waits" if stone.waiting() else ""]
 		response["play"] = _read()
-	if _park_untrue():
-		response["untrue"] = UNTRUE
+	if _park_by_opengl():
+		response["note"] = OPENGL_NOTE
 	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))
 	var dir := inbox.path_join("in")
