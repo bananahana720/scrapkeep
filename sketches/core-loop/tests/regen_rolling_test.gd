@@ -24,11 +24,11 @@ func _initialize() -> void:
 
 
 # Hull healed over `seconds` from half health, the last hit long past.
-func _healed(run, seconds: float, rolling: bool) -> float:
+func _healed(run, seconds: float, rolling: bool, big_fight := false) -> float:
 	run.hp = run.max_hp * 0.5
 	run.since_damage = 99.0
 	for i in int(seconds / H):
-		run.advance(H, rolling)
+		run.advance(H, rolling, big_fight)
 	return run.hp - run.max_hp * 0.5
 
 
@@ -63,6 +63,14 @@ func _rules() -> void:
 	ChallengeDials.set_overrides(REGEN_OFF)
 	_t.near("11 planted: with the dial off a parked ball heals on the dam", _healed(run, 2.0, false), RunState.REGEN_RATE * 2.0, 0.2)
 	ChallengeDials.set_overrides({})
+	# The calm dial slows healing outside a big fight, and a fight never heals faster than the calm around it.
+	var full: float = RunState.REGEN_RATE * 2.0
+	for row in [[1.0, 1.0, 0.5], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]]:
+		ChallengeDials.set_overrides({"pilot.regen_calm_mult": row[0]}, true)
+		_t.near("11b calm %s heals %s outside a big fight" % [row[0], row[1]], _healed(run, 2.0, true), full * row[1], 0.2)
+		_t.near("11c calm %s heals %s in a big fight" % [row[0], row[2]], _healed(run, 2.0, true, true), full * row[2], 0.2)
+	ChallengeDials.set_overrides({})
+	_t.eq("11d the calm dial ships at 1", ChallengeDials.value("pilot.regen_calm_mult"), 1.0)
 	_t.eq("12 the wait and the rate are what they were", [RunState.REGEN_DELAY, RunState.REGEN_RATE], [5.0, 6.0])
 
 

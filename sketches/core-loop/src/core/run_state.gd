@@ -352,7 +352,9 @@ func advance(delta: float, rolling := true, big_fight := false) -> void:
 	since_damage += delta
 	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
 	if since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and hp < max_hp and (rolling or not regen_needs_roll()):
-		var share := DamageRule.FIGHT_MEND_SHARE if big_fight else 1.0
+		var share := ChallengeDials.f("pilot.regen_calm_mult")
+		if big_fight:
+			share = minf(share, DamageRule.FIGHT_MEND_SHARE)
 		hp = minf(max_hp, hp + REGEN_RATE * share * ChallengeDials.f("pilot.regen_rate_mult") * delta)
 
 
