@@ -4,11 +4,17 @@ extends "res://tools/bot_run.gd"
 # the run earns and what it can buy. `pace_sim.gd` is checked against these logs. One JSON object a line: "k" is the row's
 # kind, "t" the seconds of the run, "s" the director's clock in this park, hp a share of full health.
 #   godot --headless --fixed-fps 90 --path . --script res://tools/pace_log.gd -- --out=<dir> --policy=skipper --seeds=1
+# Every blow has its own row, with what it took and whether a warning stood long enough ("told", see bot_fairness.gd).
+# --hold-health=1 puts the health back to the same share after every step and writes down what the ball would have
+# mended, in and out of big fights. The bot never looks at its health, so one such run answers for any size of blow and
+# any speed of mending: scripts/pace-health.mjs plays the rows again.
 # Takes every option of bot_run.gd. Writes pace-<seed>.ndjson next to bots.ndjson.
 
 const RingRows := preload("res://src/core/ring_rows.gd")
 const STEP_TICKS := 90
 const LOOK_TICKS := 9
+const HELD_SHARE := 0.6
+const LUMP_HP := 0.5
 
 var _pace: FileAccess
 var _tick := 0
@@ -17,6 +23,10 @@ var _tally := {"kills": 0, "hits": 0, "damage": 0.0, "arrived": 0}
 var _seen_cogs := 0
 var _why := {}
 var _run_seed := 0
+var _blows: Array[Dictionary] = []
+var _holds := false
+var _held := -1.0
+var _mended := {"calm": 0.0, "fight": 0.0}
 
 
 func _physics_process(delta: float) -> bool:
@@ -30,8 +40,12 @@ func _physics_process(delta: float) -> bool:
 		_pace = FileAccess.open(_out.path_join("pace-%d.ndjson" % _run_seed), FileAccess.WRITE)
 		_pace.store_line(JSON.stringify({"k": "run", "v": 1, "mode": "bot", "pilot": _driver.class_id(), "policy": _driver.policy,
 			"seed": _run_seed, "table": _table(), "hz": Engine.physics_ticks_per_second}))
+		_holds = _settings.get("hold-health", "0") == "1"
+		_held = -1.0
 		_listen(_game.events)
 	_tick += 1
+	_keep_health()
+	_tell_blows()
 	_earned()
 	if _tick % LOOK_TICKS == 0:
 		_look()
@@ -75,6 +89,9 @@ func _listen(events) -> void:
 		_tally.hits += 1
 		_tally.damage += amount
 		_put({"k": "hurt", "amount": snappedf(amount, 0.1), "source": source}))
+	events.player_blow.connect(func(blow: Dictionary) -> void:
+		_blows.append({"k": "blow", "amount": snappedf(blow.amount, 0.1), "hull": snappedf(blow.hull, 0.01), "armoured": snappedf(blow.armoured, 0.01),
+			"source": blow.source, "attack": blow.attack, "big": _game.flow.big_fight_on()}))
 	events.part_gained.connect(func(part_id: String, source: String) -> void:
 		_put({"k": "part", "part": part_id, "source": source}))
 	events.reward_offered.connect(func(offers: Array) -> void: _put({"k": "choice", "of": "gate", "offers": offers.size()}))
@@ -91,6 +108,32 @@ func _listen(events) -> void:
 	events.beacon_unsealed.connect(func(_stage: int) -> void: _put({"k": "beat", "of": "warden_beaten"}))
 	events.flow_changed.connect(func(state: String) -> void: _put({"k": "beat", "of": "flow", "state": state}))
 	events.boss_defeated.connect(func() -> void: _put({"k": "beat", "of": "boss_beaten"}))
+
+
+func _tell_blows() -> void:
+	var told: Array[String] = _driver.take_told()
+	for i in _blows.size():
+		_blows[i]["told"] = told[i] if i < told.size() else "unknown"
+		_put(_blows[i])
+	_blows.clear()
+
+
+func _keep_health() -> void:
+	var run = _game.run
+	if not _holds or not run.alive():
+		return
+	if _held >= 0.0:
+		var gain: float = run.hp - _held
+		for blow in _blows:
+			gain += blow.hull
+		if gain > LUMP_HP:
+			_put({"k": "mend", "amount": snappedf(gain, 0.1), "max_hp": run.max_hp})
+		elif gain < -LUMP_HP:
+			_put({"k": "paid", "amount": snappedf(-gain, 0.1)})
+		else:
+			_mended["fight" if _game.flow.big_fight_on() else "calm"] += maxf(gain, 0.0)
+	run.hp = run.max_hp * HELD_SHARE
+	_held = run.hp
 
 
 func _meet(enemy: Node3D, kind: String) -> void:
@@ -170,4 +213,5 @@ func _second() -> void:
 		"heft": snappedf(run.heft(), 0.01), "heft_class": run.heft_class(), "hp": snappedf(run.hp / run.max_hp, 0.001), "max_hp": run.max_hp,
 		"parts": run.parts.size(), "speed": snappedf(_game.player.planar_velocity().length(), 0.1),
 		"price": RingRows.base_price(run.stage, "line"), "at": [roundi(ball.x), roundi(ball.y), roundi(ball.z)],
-		"goal": _driver.goal_now()})
+		"goal": _driver.goal_now(), "mended": [snappedf(_mended.calm, 0.01), snappedf(_mended.fight, 0.01)]})
+	_mended = {"calm": 0.0, "fight": 0.0}
