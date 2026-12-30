@@ -379,6 +379,11 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		_after_hit()
 
 
+# Where the hand is while a bolt tears it off its post, until it lies and the piece breaks. INF at any other time.
+func pulled() -> Vector3:
+	return _hand.global_position if _crashing and is_instance_valid(_hand) else Vector3.INF
+
+
 # Ahead of the ball and beside its line, on the side the hand comes from, so it neither crosses the ball's way nor
 # lies in it.
 func _in_view(ball: Vector3) -> Vector3:

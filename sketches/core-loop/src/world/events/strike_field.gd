@@ -52,6 +52,8 @@ var _posts: Relay.Rig
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
+# Whether the bolt drawn now is the one that holds a falling Warden.
+var _holds := false
 var _world
 var _machines
 var _voice: AudioStreamPlayer3D
@@ -262,6 +264,7 @@ func _physics_process(delta: float) -> void:
 		_arc_left -= delta
 		if _arc_left <= 0.0:
 			arcs.clear()
+	_hold_on(ball)
 	if _posts != null:
 		var hand = ctx.flow.warden
 		_posts.hold(hand.global_position if is_instance_valid(hand) else Vector3.INF, ball)
@@ -472,6 +475,18 @@ func _arc(from: Vector3, to: Vector3) -> void:
 	arcs.append(from)
 	arcs.append(to)
 	_arc_left = ARC_S
+
+
+# The bolt has leapt from the ball by the post to the Warden. From then on it hangs between the two until he lies and the
+# piece breaks, a second later and away from the post: so that this, too, is seen to be the ball's doing.
+func _hold_on(ball: Vector3) -> void:
+	var at := relay.pulled() if relay != null else Vector3.INF
+	if at.is_finite() and (_holds or arcs.is_empty()):
+		arcs.assign([ball, at])
+		_arc_left = ARC_S
+		_holds = true
+	elif not at.is_finite():
+		_holds = false
 
 
 func _crack(at: Vector3) -> void:

@@ -53,14 +53,27 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 			_live = field.strikes_now()
 			_waits = carry.waiting()
 	for i in range(0, field.arcs.size(), 2):
-		var a: Vector3 = field.arcs[i]
-		var b: Vector3 = field.arcs[i + 1]
-		if not cam.is_position_behind(a) and not cam.is_position_behind(b):
-			_lines.append(cam.unproject_position(a) - position)
-			_lines.append(cam.unproject_position(b) - position)
+		for end in _seen_part(cam, field.arcs[i], field.arcs[i + 1]):
+			var _more := _lines.append(cam.unproject_position(end) - position)
 	visible = visible or _target.is_finite() or not _lines.is_empty()
 	if visible:
 		queue_redraw()
+
+
+# Of a bolt from `a` to `b` the part that is in the picture, or nothing. One that comes from behind the lens or goes out at
+# the side is drawn up to the edge, so the player sees where to.
+static func _seen_part(cam: Camera3D, a: Vector3, b: Vector3) -> PackedVector3Array:
+	for side: Plane in cam.get_frustum():
+		var out_a := side.is_point_over(a)
+		if out_a and side.is_point_over(b):
+			return []
+		var cut: Variant = side.intersects_segment(a, b)
+		if cut is Vector3:
+			if out_a:
+				a = cut
+			else:
+				b = cut
+	return [a, b]
 
 
 func _draw_storm() -> void:
