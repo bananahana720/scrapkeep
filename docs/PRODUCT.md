@@ -49,7 +49,7 @@ A big effect gives way when it hides a danger or costs too much frame time.
 - **Build it rough and play it.** A playable sketch beats a design page. Pitch several different ideas before building one or two.
 - **Rebuild rather than polish.** If it still looks or feels off after a few tweaks, throw it out.
 - **Green tests are a floor.** They show that nothing known broke, not that it is good. Somebody who did not build it plays it and judges it.
-- **Take the creative lead.** Bring the owner only these: the core movement fantasy, reversing a decision, cutting major content, money, accounts, or `main`. Come with a recommendation and keep other work moving.
+- **Take the creative lead.** Bring the owner only these: the core movement fantasy, reversing a decision, cutting major content, money, accounts, `main`, and what stands under [stop and ask](SECURITY.md#stop-and-ask-the-owner). Come with a recommendation and keep other work moving.
 - **Do not guess at taste after the fact.** If a repair would also change strength or feel, ship the repair alone and propose the rest with numbers.
 
 ## Settled, do not reopen

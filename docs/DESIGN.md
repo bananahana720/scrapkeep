@@ -8,12 +8,12 @@ How Scrapkeep moves, reads, looks and sounds, and how to prove it. Read this bef
 
 - Never slow, stop, steer, hold or place a rolling or turning ball. Press a slow or stopped ball harder instead.
 - Never touch the player's camera aim. The picture may kick or lean; where a shot lands may not move.
-- A fixed solid lower than the ball lies flush (at most 0.10 m proud), or leaves the ball at least 95 % of its speed, or gives way.
+- A fixed solid lower than the ball lies flush (at most 0.10 m proud), or leaves the ball at least 95 % of its speed, or gives way. Even a low upright edge throws a fast ball up, so give it a run-out that ends under the floor.
 - What you touch is what you see: a solid is at most 0.4 m from its drawing.
 - Speed is never the mistake. A hazard that moves along with the player must be fair at full speed.
 - An early press is forgiven, not punished, as long as the ball itself is left alone.
 
-Held by `world_momentum_test.gd`, `ball_never_held_test.gd`, `snag_sweep_test.gd` and `camera_aim_rest_test.gd`. A new force on the ball must be added to the first one.
+Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `camera_aim_rest_test.gd`. They do not cover every machine or map, so a pass does not prove a new thing safe. A new force on the ball must be added to the first one.
 
 ## Danger
 
@@ -68,7 +68,7 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 
 ## Speed
 
-- On the reference PC (RTX 4080, nothing else on the GPU) 99 % of frames take at most 12.5 ms, and none takes more than 16.7 ms. The default of `npm run sketch:frametime` is looser (16.7 ms at p99), so pass `--p99=12.5` when you judge against this.
+- On the reference PC (RTX 4080, nothing else on the GPU) 99 % of frames take at most 12.5 ms, and none takes more than 16.7 ms. The default of `npm run sketch:frametime` is looser (16.7 ms at p99), so pass `--p99=12.5 --hitch=16.7` when you judge against this.
 - Physics runs at 90 Hz. Behaviour is the same at 60, 90 and 120.
 - If something must be loaded, a slightly longer start beats a freeze in a fight.
 
