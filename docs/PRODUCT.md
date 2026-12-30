@@ -31,7 +31,7 @@ The target is a finished alpha of about 90 minutes (never under 75, measured), g
 
 ## When two principles collide
 
-**Open question.** The order is a proposal; only the first line is settled. The higher line wins.
+The higher line wins. Settle these conflicts yourself, without asking.
 
 1. The ball keeps its momentum and the player keeps their aim.
 2. The player can read the danger and avoid it.
@@ -41,6 +41,8 @@ The target is a finished alpha of about 90 minutes (never under 75, measured), g
 6. It is realistic.
 
 Example: a boulder that pushes the ball back would feel heavier, but line 1 beats line 6. So the boulder flies off and the ball keeps its speed.
+
+A big effect gives way when it hides a danger or costs too much frame time.
 
 ## How we decide
 
