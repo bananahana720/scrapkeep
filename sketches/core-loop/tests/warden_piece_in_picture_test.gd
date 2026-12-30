@@ -1,0 +1,268 @@
+extends SceneTree
+# smoke: solo timeout=120s fixed-fps=90
+
+# When a piece of a Warden breaks, the player gets a sign that is in the picture. In one fight the ball only brushes him in
+# flight: it loses no speed, and he is mostly out of the picture. So whatever the game draws anew at the break is judged as
+# the player gets it: in the picture, big enough and beside the ball, for a moment on end, with the view along the flight and
+# turned the other way. The ball flies and the camera aims as they do with nothing drawn, and nothing is left behind.
+# The ball, the camera, the Warden, his fight's rule for a brush and his dress are the game's. Only the floor is made up.
+# Plants in every run: a Warden that wears no dress breaks without a sign, and a sign over the ball is no sign beside it.
+const T := preload("res://tests/support/t.gd")
+const Ball := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Fight := preload("res://src/combat/caisson_fight.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Warden := preload("res://src/combat/warden.gd")
+
+const RATES := [60, 90, 120]
+const VIEWS := {"along the flight": Vector3.FORWARD, "turned round": Vector3.BACK}
+const PICTURE := Vector2i(1600, 900)
+const AWAY := Vector3(0.0, 200.0, 400.0)
+# Out of a tube, up and over: he is brushed on the way down, about as high over the floor as in the fight.
+const FROM := Vector3(0.0, 14.0, 0.0)
+const THROWN := Vector3(0.0, 9.0, -24.0)
+const MEETS_S := 0.7
+# Of air between them when they pass: a brush, and no blow the ball could feel.
+const AIR_M := 1.0
+const SEEN_S := 0.4
+const GONE_S := 2.0
+# Smaller than this share of the picture's height nobody sees it beside a fast ball.
+const LEAST_SHARE := 0.03
+# Of his four: the last one is his end, and that has its own picture.
+const PIECES := 3
+
+var t := T.new("warden_piece_in_picture_test")
+var world := Node3D.new()
+var player: Ball
+var camera: ChaseCamera
+var watch := Watch.new()
+
+
+class Floor:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+	func drop_point(x: float, z: float, over: float) -> Vector3:
+		return Vector3(x, over, z)
+
+
+# Looks at every picture once all in it have taken their places.
+class Watch extends Node:
+	var lens: Camera3D
+	var ball: Node3D
+	var drawn: Array[MeshInstance3D] = []
+	var on := false
+	var now_s := 0.0
+	var best_s := 0.0
+	var why := {}
+	var _forms := {}
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func start() -> void:
+		drawn.clear()
+		_forms.clear()
+		why.clear()
+		now_s = 0.0
+		best_s = 0.0
+		on = true
+
+	func added(node: Node) -> void:
+		if on and node is MeshInstance3D and not ball.is_ancestor_of(node):
+			drawn.append(node)
+
+	func left() -> int:
+		return drawn.filter(func(view): return is_instance_valid(view)).size()
+
+	func _process(delta: float) -> void:
+		if not on:
+			return
+		var said := "nothing new is drawn"
+		for view in drawn:
+			if is_instance_valid(view):
+				said = judge(view, ball.shown_position())
+				if said == "":
+					break
+		if said != "":
+			why[said] = why.get(said, 0) + 1
+		now_s = now_s + delta if said == "" else 0.0
+		best_s = maxf(best_s, now_s)
+
+	# Why the player does not see it beside the ball, or nothing when they do.
+	func judge(view: MeshInstance3D, ball_at: Vector3) -> String:
+		if view.mesh == null or not view.is_visible_in_tree() or view.mesh.get_surface_count() == 0:
+			return "not shown"
+		var middle := view.global_transform * view.mesh.get_aabb().get_center()
+		if lens.is_position_behind(middle):
+			return "behind the lens"
+		var picture := lens.get_viewport().get_visible_rect()
+		if not lens.is_position_in_frustum(middle):
+			return "out of the picture"
+		if not _forms.has(view.mesh):
+			_forms[view.mesh] = view.mesh.create_convex_shape(true, true).points
+		var seen := PackedVector2Array()
+		for point: Vector3 in _forms[view.mesh]:
+			var corner := view.global_transform * point
+			if lens.is_position_behind(corner):
+				return "at the lens"
+			seen.append(lens.unproject_position(corner))
+		var shape := Geometry2D.convex_hull(seen)
+		var size := Rect2(shape[0], Vector2.ZERO)
+		for point in shape:
+			size = size.expand(point)
+		if size.size[size.size.min_axis_index()] < picture.size.y * LEAST_SHARE:
+			return "too small"
+		var disc := lens.unproject_position(ball_at)
+		var wide := lens.unproject_position(ball_at + lens.global_basis.x * Tuning.RADIUS).distance_to(disc)
+		var apart := INF if not Geometry2D.is_point_in_polygon(disc, shape) else 0.0
+		for i in shape.size() - 1:
+			apart = minf(apart, Geometry2D.get_closest_point_to_segment(disc, shape[i], shape[i + 1]).distance_to(disc))
+		return "over the ball" if apart < wide else ""
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if t.refused:
+		return
+	root.size = PICTURE
+	root.add_child(world)
+	_floor()
+	var events := Events.new()
+	world.add_child(events)
+	player = Ball.new()
+	world.add_child(player)
+	player.setup(Tuning.new(), events, FROM)
+	player.source = Intent.Scripted.new()
+	camera = ChaseCamera.new()
+	world.add_child(camera)
+	camera.setup(player, player.tuning)
+	watch.lens = camera.cam
+	watch.ball = player
+	world.add_child(watch)
+	node_added.connect(watch.added)
+	# The dress is put on whoever comes after it.
+	var bare := [_warden(), _warden()]
+	var hook := HeroAssets.new()
+	world.add_child(hook)
+	var dressed := [_warden(), _warden()]
+	await process_frame
+	await process_frame
+	t.check("one kind of Warden wears his dress and one does not", dressed.all(func(w): return w.has_node("HeroWarden"))
+		and not bare.any(func(w): return w.has_node("HeroWarden")))
+	var rate := Engine.physics_ticks_per_second
+	var flight := 0
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		for view: String in VIEWS:
+			var who := flight / PIECES
+			var plain := await _throw(bare[who], VIEWS[view])
+			var run := await _throw(dressed[who], VIEWS[view])
+			_check("%d Hz, view %s, %d left" % [hz, view, run.left], run, plain)
+			flight += 1
+	Engine.physics_ticks_per_second = rate
+	node_added.disconnect(watch.added)
+	world.queue_free()
+	await process_frame
+	await process_frame
+	quit(t.verdict())
+
+
+func _check(id: String, run: Dictionary, plain: Dictionary) -> void:
+	t.check(id + ": the brush takes one piece", run.took == 1 and plain.took == 1, "%d and %d" % [run.took, plain.took])
+	t.check(id + ": a sign of it is in the picture beside the ball", run.seen >= SEEN_S,
+		"%.2f s on end, want %.1f; else %s" % [run.seen, SEEN_S, run.why])
+	t.check(id + ": plant: with no dress there is none", plain.seen == 0.0, "%.2f s" % plain.seen)
+	if run.seen > 0.0:
+		t.check(id + ": plant: over the ball it does not count", run.over == "over the ball", run.over)
+	t.check(id + ": it is gone afterwards", run.left_over == 0, str(run.left_over))
+	t.check(id + ": the ball flies as with nothing drawn", _apart(run.speeds, plain.speeds) < 0.001,
+		"%.4f m/s apart" % _apart(run.speeds, plain.speeds))
+	t.check(id + ": the camera aims as with nothing drawn", _apart(run.aims, plain.aims) < 0.0001,
+		"%.6f apart" % _apart(run.aims, plain.aims))
+
+
+func _apart(one: PackedVector3Array, other: PackedVector3Array) -> float:
+	if one.is_empty() or one.size() != other.size():
+		return INF
+	var most := 0.0
+	for i in one.size():
+		most = maxf(most, one[i].distance_to(other[i]))
+	return most
+
+
+# One flight past him. The fight's own rule says when the ball has brushed him, his own guard what the blow takes.
+func _throw(warden: Warden, view: Vector3) -> Dictionary:
+	var hz := Engine.physics_ticks_per_second
+	var delta := 1.0 / hz
+	var fight := Fight.new()
+	var spot := await _beside(warden)
+	player.reset_to(FROM, THROWN)
+	camera.snap(view)
+	warden.open_guard(Fight.WINDOW)
+	var before := warden.chunks_left()
+	var run := {"took": 0, "speeds": PackedVector3Array(), "aims": PackedVector3Array(), "over": ""}
+	var last := Vector3.INF
+	var struck := false
+	for tick in roundi((MEETS_S + GONE_S) * hz):
+		await physics_frame
+		var ball := player.shown_position()
+		if not struck:
+			warden.global_position = spot
+			struck = fight.touched(warden, last, ball, spot, delta)
+			if struck:
+				watch.start()
+				warden.apply_posture_hit(warden.judge_hit("ram", player.body().linear_velocity.length(), false, 9))
+				run.took = before - warden.chunks_left()
+		last = ball
+		run.speeds.append(player.body().linear_velocity)
+		run.aims.append(camera.aim_forward())
+		if run.over == "" and watch.on and watch.now_s > 0.0:
+			var sign_of: Array = watch.drawn.filter(func(one): return is_instance_valid(one) and watch.judge(one, ball) == "")
+			if not sign_of.is_empty():
+				run.over = watch.judge(sign_of[0], sign_of[0].global_transform * sign_of[0].mesh.get_aabb().get_center())
+	watch.on = false
+	run.left = before - run.took
+	run.seen = watch.best_s
+	run.why = watch.why.duplicate()
+	run.left_over = watch.left()
+	warden.global_position = AWAY
+	return run
+
+
+# He hangs where the flight comes down, so far aside that AIR_M of air stays between them.
+func _beside(warden: Warden) -> Vector3:
+	var pull: float = player.tuning.f("gravity")
+	var meet := FROM + THROWN * MEETS_S + Vector3.DOWN * pull * 0.5 * MEETS_S * MEETS_S
+	player.reset_to(FROM, Vector3.ZERO)
+	var spot := meet + Vector3.RIGHT * 8.0
+	for i in 3:
+		warden.global_position = spot
+		await physics_frame
+		await physics_frame
+		spot.x -= warden.nearest_point(meet).distance_to(meet) - Tuning.RADIUS - AIR_M
+	return spot
+
+
+# He strikes at nobody here, so what is drawn anew at the break is the break's.
+func _warden() -> Warden:
+	var warden := Warden.new()
+	world.add_child(warden)
+	warden.setup(player, Floor.new(), world, func(): return false, 1.0,
+		{"family": "swarm", "variant": "brood", "stage": 4, "harpoon_anchor": true, "mount_driver": null})
+	warden.global_position = AWAY
+	return warden
+
+
+func _floor() -> void:
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	ground.add_child(shape)
+	world.add_child(ground)
