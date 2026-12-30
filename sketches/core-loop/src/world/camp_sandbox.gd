@@ -104,7 +104,7 @@ func bind(camp_hub) -> void:
 	_picker().watch(game)
 
 
-func _picker():
+func _picker() -> Variant:
 	return load(PICKER)
 
 

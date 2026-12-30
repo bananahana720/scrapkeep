@@ -1421,7 +1421,7 @@ func _on_rogue_changed() -> void:
 		_seat_boss_plate()
 
 
-func _brindle_hull():
+func _brindle_hull() -> Variant:
 	var boss = game.ctx.boss
 	if boss == null or not boss.has_method("active") or not boss.active():
 		return null
@@ -1431,13 +1431,13 @@ func _brindle_hull():
 	return stub_warden if is_instance_valid(stub_warden) else null
 
 
-func _arena_phases():
+func _arena_phases() -> FightPhases:
 	var boss = game.ctx.boss
 	var phases = boss.get("_phases") if boss != null else null
 	return phases if phases is FightPhases else null
 
 
-func arena_phases():
+func arena_phases() -> FightPhases:
 	return _arena_phases()
 
 

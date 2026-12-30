@@ -1098,7 +1098,7 @@ var _rib_graph = null
 var _rib_zones := {}
 
 
-func _graph():
+func _graph() -> Variant:
 	if _park_graph == null and _graph_path != "":
 		_park_graph = load("res://src/world/activities.gd").shared_graph(_graph_path)
 		_graph_path = ""

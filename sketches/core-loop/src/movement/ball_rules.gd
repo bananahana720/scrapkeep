@@ -57,7 +57,7 @@ static func downforce(state, tuning) -> Vector3:
 	return -n * Tuning.GRIP_DOWNFORCE * state.velocity.length() * weight
 
 
-static func carve_spin(state, tuning):
+static func carve_spin(state, tuning) -> Variant:
 	if not state.grounded or not gripping(state, tuning) or state.contact_normal.y > Tuning.MAX_SLOPE_DOT:
 		return null
 	return state.contact_normal.cross(state.velocity) / Tuning.RADIUS

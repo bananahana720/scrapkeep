@@ -135,7 +135,7 @@ func _open() -> void:
 				_pager.use_pad(Glyphs.is_pad())
 				_back.set_key("pad_b" if Glyphs.is_pad() else "key_esc")
 				# PopupPanel otherwise shrinks to its children after centring.
-				_popup.min_size = Vector2i(minf(720.0, screen.x * 0.8), minf(750.0, screen.y * 0.82))
+				_popup.min_size = Vector2i(int(minf(720.0, screen.x * 0.8)), int(minf(750.0, screen.y * 0.82)))
 				_popup.popup_centered(_popup.min_size)
 			return
 		ancestor = ancestor.get_parent()
@@ -158,7 +158,7 @@ func _read_input(event: InputEvent) -> void:
 	elif _pager.handle(event):
 		_popup.set_input_as_handled()
 	elif event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true):
-		_scroll.scroll_vertical += UiTokens.TARGET * (-1 if event.is_action_pressed("ui_up", true) else 1)
+		_scroll.scroll_vertical += int(UiTokens.TARGET) * (-1 if event.is_action_pressed("ui_up", true) else 1)
 		_popup.set_input_as_handled()
 
 

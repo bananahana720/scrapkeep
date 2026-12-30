@@ -244,7 +244,7 @@ func _reach(from: Vector3, dir: Vector3) -> Vector3:
 	return Vector3(cover["position"].x, from.y, cover["position"].z) if not cover.is_empty() else to
 
 
-func _field():
+func _field() -> Variant:
 	var build = ctx.get("build") if ctx != null else null
 	return build.get("field") if build != null else null
 

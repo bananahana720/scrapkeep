@@ -468,6 +468,21 @@ class Course extends RefCounted:
 		var past := locate(point).x - total
 		return past > 0.0 and past < FOOT_AHEAD_M and point.y < top(total)
 
+	# contains() or under_lip(), for the price of one.
+	func holds(point: Vector3) -> bool:
+		var out := point - start
+		var ahead := out.dot(first.z)
+		if ahead <= straight and (return_m <= 0.0 or point.y <= bend_at.y):
+			if ahead < -mouth_m or absf(out.dot(first.x)) > _widest:
+				return false
+		var at := locate(point)
+		if at.x > total:
+			return at.x - total < FOOT_AHEAD_M and point.y < top(total)
+		if at.x < -mouth_m:
+			return false
+		var size := half(at.x)
+		return Vector2(at.y / size.x, at.z / size.y).length() <= 1.0
+
 	# The nearest place for a lens that keeps the rock out of the picture. It lets go smoothly
 	# past either end, so the lens never jumps as the ball flies in or out.
 	func hold(point: Vector3, inset: float, share := 1.0) -> Vector3:

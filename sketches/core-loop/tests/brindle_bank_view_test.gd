@@ -190,7 +190,7 @@ func _standing(boss) -> Array:
 				poses.append(part.global_transform * pose)
 		if mesh == null:
 			continue
-		var tris: TriangleMesh
+		var tris: TriangleMesh = null
 		for pose in poses:
 			var box: AABB = home * pose * mesh.get_aabb()
 			if box.end.y <= arena.BANK_H or box.size == Vector3.ZERO:

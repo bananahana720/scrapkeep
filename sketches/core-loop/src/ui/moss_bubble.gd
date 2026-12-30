@@ -399,7 +399,7 @@ func card_rects() -> Array[Rect2]:
 	return out
 
 
-func _busy():
+func _busy() -> Variant:
 	return _game.ctx.get("screen_busy") if _game.ctx != null else null
 
 
@@ -980,7 +980,7 @@ func _end_voice() -> void:
 		audio.call_end()
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = _game.get("presentation") if _game != null else null
 	return presentation.get("audio") if presentation != null else null
 

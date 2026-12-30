@@ -21,6 +21,7 @@ func _initialize() -> void:
 	for index in ClassDef.all().size():
 		jobs.append({
 			"script": "res://tests/trees/tree_play_run.gd",
+			"fps": 15,
 			"home": base.path_join("class-%d" % index),
 			"args": ["--class=%d" % index],
 		})

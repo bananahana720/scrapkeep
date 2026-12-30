@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   utimesSync,
@@ -189,4 +190,182 @@ test("a picture that was packed smaller by hand is not missing", () =>
     const at = addModel(checkout("one"), { imported: true });
     writeFileSync(path.join(at, "assets/m_oak.png"), "smaller");
     assert.deepEqual(heal(at), []);
+  }));
+
+const texBase = (rel) => `.godot/imported/${path.basename(rel)}-${md5(`res://${rel}`)}`;
+const texSidecar = (rel) => {
+  const base = texBase(rel);
+  return `[remap]\n\nimporter="texture"\nuid="uid://x"\npath="res://${base}.ctex"\n\n[deps]\n\nsource_file="res://${rel}"\ndest_files=["res://${base}.ctex"]\n\n[params]\n\ncompress/lossy_quality=0.7\n`;
+};
+const modelSidecar = (rel, handling = 1) => {
+  const base = texBase(rel);
+  const params = handling === null ? "malformed_param" : `gltf/embedded_image_handling=${handling}`;
+  return `[remap]\n\nimporter="scene"\nimporter_version=1\npath="res://${base}.scn"\n\n[deps]\n\nsource_file="res://${rel}"\ndest_files=["res://${base}.scn"]\n\n[params]\n\n${params}\n`;
+};
+
+function badJsonGlb() {
+  const bad = Buffer.from("{{{");
+  const head = Buffer.alloc(20);
+  head.write("glTF", "latin1");
+  head.writeUInt32LE(bad.length, 12);
+  return Buffer.concat([head, bad]);
+}
+
+function writeImportedTexture(at, rel, bytes, packed) {
+  const base = texBase(rel);
+  mkdirSync(path.dirname(path.join(at, rel)), { recursive: true });
+  writeFileSync(path.join(at, rel), bytes);
+  if (!packed) return base;
+  writeFileSync(path.join(at, `${rel}.import`), texSidecar(rel));
+  writeFileSync(path.join(at, `${base}.ctex`), packed);
+  writeFileSync(
+    path.join(at, `${base}.md5`),
+    `source_md5="${md5(bytes)}"\ndest_md5="${md5(packed)}"\n`,
+  );
+  return base;
+}
+
+function writeImportedModel(at, rel, { bytes = glb(OAK), handling = 1, imported = false } = {}) {
+  const base = texBase(rel);
+  mkdirSync(path.dirname(path.join(at, rel)), { recursive: true });
+  writeFileSync(path.join(at, rel), bytes);
+  if (!imported) return base;
+  writeFileSync(path.join(at, `${rel}.import`), modelSidecar(rel, handling));
+  writeFileSync(path.join(at, `${base}.scn`), `scene:${rel}`);
+  writeFileSync(
+    path.join(at, `${base}.md5`),
+    `source_md5="${md5(bytes)}"\ndest_md5="${md5(`scene:${rel}`)}"\n`,
+  );
+  return base;
+}
+
+test("single take restores unpacked picture in Pass 1 and takes its own import artifacts in Pass 2", () =>
+  world(({ checkout, shelf }) => {
+    const one = addModel(checkout("one"), { imported: true });
+    const picBase = writeImportedTexture(one, "assets/m_oak.png", OAK, "oak-ctex");
+    assert.equal(give(one, shelf), 2);
+
+    const two = addModel(checkout("two"), { imported: false, picture: false });
+    assert.ok(!existsSync(path.join(two, "assets/m_oak.png")));
+    assert.deepEqual(take(two, shelf), { here: 0, taken: 2, unknown: 0 });
+    assert.equal(read(two, "assets/m_oak.png"), OAK);
+    assert.equal(read(two, "assets/m_oak.png.import"), texSidecar("assets/m_oak.png"));
+    assert.equal(read(two, `${picBase}.ctex`), "oak-ctex");
+    assert.match(read(two, `${picBase}.md5`), new RegExp(md5(OAK)));
+    assert.deepEqual(take(two, shelf), { here: 2, taken: 0, unknown: 0 });
+
+    const currentModelMissingPic = addModel(checkout("bare-current"), {
+      imported: true,
+      picture: false,
+    });
+    assert.deepEqual(take(currentModelMissingPic, shelf), { here: 0, taken: 2, unknown: 0 });
+    assert.equal(read(currentModelMissingPic, "assets/m_oak.png"), OAK);
+    assert.equal(read(currentModelMissingPic, `${picBase}.ctex`), "oak-ctex");
+    assert.equal(
+      read(currentModelMissingPic, "assets/m_oak.png.import"),
+      texSidecar("assets/m_oak.png"),
+    );
+  }));
+
+test("root-level models, models outside assets, dot/import picture filtering, and .import dirs work", () =>
+  world(({ checkout, shelf }) => {
+    const one = checkout("one");
+    writeImportedModel(one, "root.glb", { imported: true });
+    const rootPicBase = writeImportedTexture(one, "root_oak.png", OAK, "root-ctex");
+    writeImportedModel(one, "fixtures/side.glb", { imported: true });
+    const sidePicBase = writeImportedTexture(one, "fixtures/side_oak.png", OAK, "side-ctex");
+    const dirImpBase = writeImportedTexture(one, "dir.import/inside.png", "inside", "inside-ctex");
+
+    assert.equal(give(one, shelf), 5);
+    assert.deepEqual(pictures(one).sort(), ["fixtures/side_oak.png", "root_oak.png"]);
+    assert.deepEqual(heal(one), []);
+
+    const rootSourceDir = path.join(shelf, md5("root.glb"), md5(glb(OAK)));
+    const [entryName] = readdirSync(rootSourceDir);
+    const picDir = path.join(rootSourceDir, entryName, "pictures");
+    writeFileSync(path.join(picDir, ".hidden.png"), "hidden");
+    writeFileSync(path.join(picDir, "ghost.png.import"), "ghost");
+    mkdirSync(path.join(shelf, md5(".hidden.png")), { recursive: true });
+    mkdirSync(path.join(shelf, md5("ghost.png.import")), { recursive: true });
+
+    const two = checkout("two");
+    writeImportedModel(two, "root.glb", { imported: false });
+    writeImportedModel(two, "fixtures/side.glb", { imported: false });
+    writeImportedTexture(two, "dir.import/inside.png", "inside", null);
+
+    assert.deepEqual(take(two, shelf), { here: 0, taken: 5, unknown: 0 });
+    assert.equal(read(two, "root_oak.png"), OAK);
+    assert.equal(read(two, `${rootPicBase}.ctex`), "root-ctex");
+    assert.equal(read(two, "root_oak.png.import"), texSidecar("root_oak.png"));
+    assert.equal(read(two, "fixtures/side_oak.png"), OAK);
+    assert.equal(read(two, `${sidePicBase}.ctex`), "side-ctex");
+    assert.equal(read(two, "fixtures/side_oak.png.import"), texSidecar("fixtures/side_oak.png"));
+    assert.equal(read(two, `${dirImpBase}.ctex`), "inside-ctex");
+    assert.equal(read(two, "dir.import/inside.png.import"), texSidecar("dir.import/inside.png"));
+  }));
+
+test("glbHead short-circuit matches unpacks for handling 0, 1, 2, missing, and malformed sidecars", () =>
+  world(({ checkout, shelf }) => {
+    const inside = { json: { images: [{ bufferView: 0 }] } };
+    assert.ok(!unpacks(inside, modelSidecar(GLB, 0)));
+    assert.ok(unpacks(inside, modelSidecar(GLB, 1)));
+    assert.ok(!unpacks(inside, modelSidecar(GLB, 2)));
+    assert.ok(unpacks(inside, null));
+    assert.ok(unpacks(inside, modelSidecar(GLB, null)));
+    assert.ok(unpacks(inside, "malformed garbage without params"));
+
+    for (const handling of [0, 2]) {
+      const ok = checkout(`valid-${handling}`);
+      writeImportedModel(ok, GLB, { handling, imported: true });
+      writeFileSync(path.join(ok, "assets/m_oak.png"), OAK);
+      assert.deepEqual(pictures(ok), []);
+      assert.deepEqual(heal(ok), []);
+
+      const bad = checkout(`bad-${handling}`);
+      writeImportedModel(bad, GLB, { bytes: badJsonGlb(), handling, imported: true });
+      assert.deepEqual(pictures(bad), []);
+      assert.deepEqual(heal(bad), []);
+      const s = path.join(shelf, `h-${handling}`);
+      assert.equal(give(bad, s), 1);
+      const recv = checkout(`recv-${handling}`);
+      writeImportedModel(recv, GLB, { bytes: badJsonGlb(), handling, imported: false });
+      writeFileSync(path.join(recv, `${GLB}.import`), modelSidecar(GLB, handling));
+      assert.deepEqual(take(recv, s), { here: 0, taken: 1, unknown: 0 });
+    }
+
+    const badOne = checkout("bad-1");
+    writeImportedModel(badOne, GLB, { bytes: badJsonGlb(), handling: 1, imported: true });
+    assert.throws(() => pictures(badOne), SyntaxError);
+    assert.throws(() => heal(badOne), SyntaxError);
+    assert.throws(() => give(badOne, path.join(shelf, "h-1")), SyntaxError);
+    const sOne = path.join(shelf, "take-1");
+    mkdirSync(path.join(sOne, md5(GLB)), { recursive: true });
+    assert.throws(() => take(badOne, sOne), SyntaxError);
+
+    const badMissing = checkout("bad-missing");
+    writeImportedModel(badMissing, GLB, { bytes: badJsonGlb(), imported: false });
+    assert.deepEqual(pictures(badMissing), []);
+    assert.deepEqual(heal(badMissing), []);
+    assert.equal(give(badMissing, path.join(shelf, "h-missing")), 0);
+    assert.throws(() => take(badMissing, sOne), SyntaxError);
+
+    const badMalformed = checkout("bad-malformed");
+    writeImportedModel(badMalformed, GLB, { bytes: badJsonGlb(), handling: null, imported: true });
+    assert.throws(() => pictures(badMalformed), SyntaxError);
+    assert.throws(() => heal(badMalformed), SyntaxError);
+    assert.throws(() => give(badMalformed, path.join(shelf, "h-malformed")), SyntaxError);
+    assert.throws(() => take(badMalformed, sOne), SyntaxError);
+
+    const validMalformed = checkout("valid-malformed");
+    writeImportedModel(validMalformed, GLB, { handling: null, imported: true });
+    writeFileSync(path.join(validMalformed, "assets/m_oak.png"), OAK);
+    assert.deepEqual(pictures(validMalformed), ["assets/m_oak.png"]);
+    assert.deepEqual(heal(validMalformed), []);
+    const sMalformed = path.join(shelf, "valid-malformed");
+    assert.equal(give(validMalformed, sMalformed), 1);
+    const recvMalformed = checkout("recv-malformed");
+    writeImportedModel(recvMalformed, GLB, { imported: false });
+    writeFileSync(path.join(recvMalformed, `${GLB}.import`), modelSidecar(GLB, null));
+    assert.deepEqual(take(recvMalformed, sMalformed), { here: 0, taken: 1, unknown: 0 });
+    assert.equal(read(recvMalformed, "assets/m_oak.png"), OAK);
   }));

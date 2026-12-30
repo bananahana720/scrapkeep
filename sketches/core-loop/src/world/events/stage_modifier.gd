@@ -143,7 +143,7 @@ static func _can_be_done(row: Dictionary, run, stage: int) -> bool:
 		return not (crates_shut and String(site.id) == "cracked_cache"))
 
 
-static func _park_map(terrain, stage: int):
+static func _park_map(terrain, stage: int) -> Variant:
 	if terrain == null or not terrain.has_method("map_for") or not "maps" in terrain:
 		return null
 	if stage < 1 or stage > terrain.maps.size():

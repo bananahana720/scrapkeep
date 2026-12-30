@@ -440,7 +440,7 @@ func _place_ball() -> void:
 	game.camera.snap(Vector3(0.0, 0.0, -1.0))
 
 
-func _title_stage():
+func _title_stage() -> Variant:
 	var presentation = game.get("presentation")
 	return presentation.get("title_stage") if presentation != null else null
 

@@ -55,13 +55,14 @@ func _play(ready, scenes) -> void:
 # asks. Under one script that names them all, each is read once. A script that fails there says nothing, so every one is
 # then asked for by itself, which costs nothing for those that stand.
 func _compile(paths: PackedStringArray) -> bool:
-	var all := GDScript.new()
-	var lines := PackedStringArray()
-	for i in paths.size():
-		lines.append("const S%d = preload(\"%s\")" % [i, paths[i]])
-	all.source_code = "\n".join(lines) + "\n"
-	all.reload()
-	held.append(all)
+	if paths.size() > 1:
+		var all := GDScript.new()
+		var lines := PackedStringArray()
+		for i in paths.size():
+			lines.append("const S%d = preload(\"%s\")" % [i, paths[i]])
+		all.source_code = "\n".join(lines) + "\n"
+		all.reload()
+		held.append(all)
 	var failed := 0
 	for path in paths:
 		var script = ResourceLoader.load(path)

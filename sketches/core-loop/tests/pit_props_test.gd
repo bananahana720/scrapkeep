@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=360s
+# smoke: fixed-fps=15 timeout=360s
 
 # The mine's falling loads on a small test ground, with the real ball, the real physics tick and real enemies.
 # 1. Each of the five loads, knocked out at two speeds: the ball keeps at least KEEP of its speed half a
@@ -34,7 +34,7 @@ const SPEEDS := [12.0, 28.0]
 const LOADS := ["lip_cart", "deck", "bin", "brow", "rick"]
 const DECK_Z := -40.0
 
-var _t := T.new("pit_props_test")
+var _t
 var _game
 var _rows := {}
 
@@ -62,6 +62,9 @@ class PuffLog extends Destructibles:
 
 
 func _initialize() -> void:
+	_t = T.new("pit_props_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

@@ -294,6 +294,11 @@ func begin(chosen_class: Resource) -> void:
 	anomalies.clear()
 	_snapshot = {}
 	_wear_accum = 0.0
+	_tier_closed = false
+	_caught = false
+	last_kill_triggerless = false
+	last_kill_source = ""
+	kill_tags = {}
 	reset_metrics()
 
 
@@ -1328,7 +1333,7 @@ func has_snapshot() -> bool:
 	return not _snapshot.is_empty()
 
 
-func snapshot_value(key: String):
+func snapshot_value(key: String) -> Variant:
 	return _snapshot.get(key)
 
 

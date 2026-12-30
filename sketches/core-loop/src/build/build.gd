@@ -1172,7 +1172,7 @@ func _flush_horde_redraw() -> void:
 	_show_shell()
 
 
-func _codex():
+func _codex() -> Variant:
 	return ctx.codex
 
 
@@ -1751,7 +1751,7 @@ const CACHE_SLIDE_DOWN := 10.0
 const CACHE_SLIDE_BEARINGS := 8
 
 
-func _cache_ground(at: Vector3):
+func _cache_ground(at: Vector3) -> Variant:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * CACHE_RAY_UP, at + Vector3.DOWN * CACHE_RAY_DOWN, 1))
 	if hit.is_empty():
@@ -1779,7 +1779,7 @@ func grant_panel(panel_id: String) -> void:
 	ctx.run.add_panel(panel_id, ctx.player.ball_position())
 
 
-func active_rack():
+func active_rack() -> Variant:
 	var rack = ctx.spawner.get("actives") if ctx.spawner != null else null
 	return rack if rack != null and rack.enabled() else null
 

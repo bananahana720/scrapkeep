@@ -20,22 +20,53 @@ export const SOURCES = [
   {
     path: "src/build/parts.gd",
     read: "rows",
-    fields: ["name", "verb", "pitch", "text", "label", "words"],
+    fields: ["name", "verb", "pitch", "text", "label", "words", "stamp"],
   },
-  { path: "src/build/synergies.gd", read: "rows", fields: ["name", "words", "text", "found"] },
+  {
+    path: "src/build/synergies.gd",
+    read: "rows",
+    fields: ["name", "words", "text", "found", "hint", "clue"],
+  },
   { path: "src/build/relics.gd", read: "rows", fields: ["name", "text"] },
   { path: "src/build/attachments.gd", read: "rows", fields: ["name", "text"] },
   { path: "src/build/maker_sets.gd", read: "rows", fields: ["name", "text", "bonus_name"] },
-  { path: "src/build/panels.gd", read: "rows", fields: ["name", "words"] },
-  { path: "src/build/lanes.gd", read: "rows", fields: ["name", "text", "hint"] },
+  { path: "src/build/panels.gd", read: "rows", fields: ["name", "words", "text"] },
+  { path: "src/build/lanes.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },
+  { path: "src/build/consumables.gd", read: "rows", fields: ["name", "text", "does"] },
+  { path: "src/build/elements.gd", read: "rows", fields: ["found"] },
+  { path: "src/build/env_tags.gd", read: "rows", fields: ["name", "summary"] },
+  { path: "src/build/item_gen.gd", read: "rows", fields: ["stamp"] },
   { path: "src/combat/actives/active_defs.gd", read: "rows", fields: ["name", "verb", "text"] },
   { path: "src/combat/codex_entries.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },
-  { path: "src/boss/codex_entries.gd", read: "rows", fields: ["name", "text", "hint"] },
+  { path: "src/boss/codex_entries.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },
+  { path: "src/combat/elite_affixes.gd", read: "rows", fields: ["name", "caption"] },
+  { path: "src/combat/pattern.gd", read: "rows", fields: ["label", "text"] },
+  { path: "src/combat/rogue.gd", read: "rows", fields: ["name"] },
+  { path: "src/combat/roster.gd", read: "rows", fields: ["name", "line"] },
+  { path: "src/combat/roster_dig.gd", read: "rows", fields: ["line"] },
+  { path: "src/combat/roster_highdraft.gd", read: "rows", fields: ["line"] },
+  { path: "src/combat/roster_specials.gd", read: "rows", fields: ["name", "line"] },
   { path: "src/world/codex_world.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },
+  { path: "src/world/interactables.gd", read: "rows", fields: ["verb"] },
+  { path: "src/world/stake_devices.gd", read: "rows", fields: ["verb"] },
+  { path: "src/movement/augments.gd", read: "rows", fields: ["label", "hint"] },
+  { path: "src/movement/aim_style.gd", read: "rows", fields: ["word"] },
   { path: "src/core/secrets.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },
   { path: "src/core/secrets.gd", read: "rows", fields: ["log"], voice: true },
   { path: "src/core/achievements.gd", read: "rows", fields: ["name", "text"] },
-  { path: "src/core/shift_board.gd", read: "rows", fields: ["name", "text", "stamp"] },
+  {
+    path: "src/core/shift_board.gd",
+    read: "rows",
+    fields: ["name", "text", "stamp", "title", "summary"],
+  },
+  { path: "src/core/shift_variants.gd", read: "rows", fields: ["prompt", "word", "line"] },
+  { path: "src/core/bindings.gd", read: "rows", fields: ["label"] },
+  { path: "src/core/craft_turns.gd", read: "rows", fields: ["name", "effect"] },
+  { path: "src/core/field_tools.gd", read: "rows", fields: ["name"] },
+  { path: "src/core/line_rows.gd", read: "rows", fields: ["text"], voice: true },
+  { path: "src/core/run_store.gd", read: "rows", fields: [], consts: ["SENTENCES"] },
+  { path: "src/core/run_tier.gd", read: "rows", fields: ["text"] },
+  { path: "src/core/slice_defs.gd", read: "rows", fields: ["name", "warden_hint"] },
   {
     path: "src/core/class_def.gd",
     read: "rows",
@@ -50,11 +81,11 @@ export const SOURCES = [
     consts: ["COGS_EFFECT", "CORE_EFFECT"],
   },
   { path: "src/core/meta_options.gd", read: "rows", fields: ["name", "text"] },
-  { path: "src/core/event_kinds.gd", read: "rows", fields: ["hud", "objective"] },
+  { path: "src/core/event_kinds.gd", read: "rows", fields: ["hud", "objective", "label", "word"] },
   {
     path: "src/core/lore_rows.gd",
     read: "rows",
-    fields: ["text"],
+    fields: ["text", "line", "title", "subtitle", "stamp"],
     consts: ["SPEAKERS", "CALLS"],
     voice: true,
   },
@@ -71,7 +102,7 @@ export const SOURCES = [
   {
     path: "src/core/worlds.gd",
     read: "rows",
-    fields: ["name", "title", "victory", "epitaph", "sign"],
+    fields: ["name", "title", "victory", "epitaph", "sign", "stamp"],
   },
   {
     path: "src/core/objectives.gd",
@@ -97,8 +128,15 @@ export const SOURCES = [
     fields: ["name", "warden_hint"],
     consts: ["STATION_NAMES"],
   },
-  { path: "src/core/park_defs.gd", read: "rows", fields: ["name", "warden_hint"] },
+  {
+    path: "src/core/park_defs.gd",
+    read: "rows",
+    fields: ["name", "warden_hint", "hint", "clue", "text"],
+  },
+  { path: "src/core/park_defs.gd", read: "rows", fields: ["log"], voice: true },
+  { path: "src/presentation/codex_style.gd", read: "rows", fields: ["label", "blurb"] },
   { path: "src/presentation/flourish_rows.gd", read: "rows", fields: ["text"], voice: true },
+  { path: "src/presentation/pilot_antics.gd", read: "rows", fields: ["word", "line"], voice: true },
   {
     path: "src/presentation/title_intros.gd",
     read: "rows",
@@ -106,7 +144,13 @@ export const SOURCES = [
     consts: ["ROWS"],
     voice: true,
   },
-  { path: "src/core/run_moments.gd", read: "rows", fields: [], consts: ["CAPTIONS"], voice: true },
+  {
+    path: "src/core/run_moments.gd",
+    read: "rows",
+    fields: ["won"],
+    consts: ["CAPTIONS"],
+    voice: true,
+  },
   {
     path: "src/presentation/machine_fx.gd",
     read: "rows",
@@ -125,7 +169,6 @@ export const SOURCES = [
     voice: true,
   },
   { path: "src/world/trade_pockets.gd", read: "rows", fields: ["name", "line"] },
-  { path: "src/build/consumables.gd", read: "rows", fields: ["does"] },
   {
     path: "src/presentation/music_credit.gd",
     read: "rows",
@@ -134,7 +177,7 @@ export const SOURCES = [
   },
 ];
 
-export const COVERAGE_FLOOR = 2650;
+export const COVERAGE_FLOOR = 5800;
 
 const finding = (rule, file, line, string, fix) => ({
   rule,
@@ -415,7 +458,8 @@ export function checkW9(value) {
 
 const typedKey = (letters) =>
   new RegExp(
-    `(?:^|(?<=\\b(?:hold|press|tap|use|hit)\\s)|(?<=[\\s(]))([${[...letters].join("")}])(?=:|\\s+(?:to|fires|leaves|empties|becomes|opens|closes|turns)\\b|\\s*$|\\s*[,.)])`,
+    `(?:^|(?<=\\b(?:hold|press|tap|use|hit)\\s)|(?<=[\\s(]))([${[...letters].join("")}])(?=:|\\s+(?:to|fires|leaves|empties|becomes|opens|closes|turns|winches)\\b|\\s*$|\\s*[,.)])`,
+    "g",
   );
 
 export function lintString(file, line, value, { bans, keys, voice = false }) {
@@ -429,25 +473,31 @@ export function lintString(file, line, value, { bans, keys, voice = false }) {
   if (wordRe("class").test(text) || wordRe("classes").test(text))
     out.push(finding("W4", file, line, value, '"class" reaches the player; say "pilot" or "tier"'));
   const sentence = /\b[a-z]{2,}\b/.test(text);
-  const key = sentence ? text.match(typedKey(keys)) : null;
-  if (
-    key &&
-    !(
-      /^[AI]$/.test(key[1]) &&
-      !/:/.test(text.slice(key.index + key[0].length, key.index + key[0].length + 1))
-    )
-  ) {
-    out.push(
-      finding(
-        "W4",
-        file,
-        line,
-        value,
-        `the key "${key[1]}" typed in a sentence; draw its keycap (keys can be rebound)`,
-      ),
-    );
+  if (sentence) {
+    for (const key of text.matchAll(typedKey(keys))) {
+      const afterKey = text.slice(key.index + key[0].length);
+      const beforeKey = text.slice(0, key.index);
+      const isAiPronoun = /^[AI]$/.test(key[1]) && !afterKey.startsWith(":");
+      const isDialogueInitial =
+        voice && /^\s*[,.)]/.test(afterKey) && !/\b(?:hold|press|tap|use|hit)\s+$/i.test(beforeKey);
+      if (!isAiPronoun && !isDialogueInitial) {
+        out.push(
+          finding(
+            "W4",
+            file,
+            line,
+            value,
+            `the key "${key[1]}" typed in a sentence; draw its keycap (keys can be rebound)`,
+          ),
+        );
+        break;
+      }
+    }
   }
-  if (sentence && /\[[^\]\sA-Za-z]{1,2}\]|\[(?:Esc|Tab|Space|Enter)\]|\bEsc\b/.test(text))
+  if (
+    sentence &&
+    /\[[^\]\sA-Za-z]{1,2}\]|\[(?:Esc|Tab|Space|Enter)\]|\b(?:Esc|LMB|RMB|MMB)\b/.test(text)
+  )
     out.push(finding("W4", file, line, value, "a key typed as text; draw its keycap"));
   for (const hit of checkW6(value, { voice })) out.push(finding("W6", file, line, value, hit));
   for (const hit of checkW9(value)) out.push(finding("W9", file, line, value, hit));

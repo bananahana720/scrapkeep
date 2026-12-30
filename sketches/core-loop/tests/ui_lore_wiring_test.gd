@@ -213,7 +213,7 @@ func _check_notes() -> void:
 	notes.show_page(notes.pages().find("enemy"))
 	page = _page_text(notes)
 	_report("the last enemy is readable before the unsolved clues", page.contains(last_enemy.name)
-			and page.contains(_game.codex.entry_detail(last_enemy.id)) and page.find(last_enemy.name) < page.find(enemies[0].hint), page.left(150))
+			and page.contains(_game.codex.entry_detail(last_enemy.id)) and page.find(last_enemy.name) >= 0 and page.find(last_enemy.name) < page.find(enemies[0].hint), page.left(150))
 	missing.clear()
 	for enemy in enemies:
 		if not enemy.known and enemy.id != last_enemy.id and not page.contains(enemy.hint):

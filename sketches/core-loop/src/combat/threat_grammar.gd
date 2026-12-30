@@ -1535,7 +1535,7 @@ class Painter:
 	static var batching_enabled := true
 	static var _batch_pool
 
-	static func _ensure_pool(tree: SceneTree):
+	static func _ensure_pool(tree: SceneTree) -> BatchPool:
 		if tree == null or tree.root == null:
 			return null
 		if is_instance_valid(_batch_pool) and _batch_pool.is_inside_tree() and _batch_pool.get_tree() == tree:
@@ -1551,7 +1551,7 @@ class Painter:
 		_batch_pool = pool
 		return pool
 
-	static func _current_pool():
+	static func _current_pool() -> BatchPool:
 		return _batch_pool if is_instance_valid(_batch_pool) else null
 
 	static var _stripes := {}

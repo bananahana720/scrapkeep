@@ -113,7 +113,7 @@ function procUsers() {
 
 function listed(command, args) {
   const ran = spawnSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  if (!ran.stdout)
+  if (ran.error || !ran.stdout)
     throw new Error(`${command} listed no process, so nothing is known to be unused`);
   return ran.stdout.split("\n");
 }

@@ -98,7 +98,7 @@ static func replate(look: String, core: Node, heft := 1) -> void:
 const ENAMEL_META := "ball_enamel"
 const WORN_META := "ball_window_worn"
 
-static func _enamel(mesh: Mesh):
+static func _enamel(mesh: Mesh) -> Variant:
 	if not _enamels.has(mesh):
 		var sum := Vector3.ZERO
 		var count := 0

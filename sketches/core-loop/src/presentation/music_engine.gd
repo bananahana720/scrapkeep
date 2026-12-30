@@ -3084,7 +3084,7 @@ func _start(buf: PackedFloat32Array, length: int, layer: int, gain: float, pan: 
 		return null
 	var band_count := 0
 	if not to_stinger:
-		var oldest: Voice
+		var oldest: Voice = null
 		for playing: Voice in _voices:
 			if playing.to_stinger:
 				continue

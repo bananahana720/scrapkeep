@@ -66,13 +66,27 @@ const sums = (file) => {
 
 const markOf = (rel) => `.godot/imported/${path.basename(rel)}-${md5(`res://${rel}`)}.md5`;
 
-function sources(sketch, dir = "") {
-  return readdirSync(path.join(sketch, dir), { withFileTypes: true }).flatMap((entry) => {
-    if (entry.name.startsWith(".") || entry.isSymbolicLink()) return [];
-    const rel = dir ? `${dir}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) return sources(sketch, rel);
-    return entry.name.endsWith(".import") ? [] : [rel];
-  });
+function scanSketch(sketch) {
+  const glbs = [];
+  const others = [];
+  const imports = new Set();
+  const walk = (dir, abs) => {
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+      const rel = dir ? `${dir}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(rel, path.join(abs, entry.name));
+      } else if (entry.name.endsWith(".import")) {
+        imports.add(rel);
+      } else if (entry.name.endsWith(".glb")) {
+        glbs.push(rel);
+      } else {
+        others.push(rel);
+      }
+    }
+  };
+  walk("", sketch);
+  return { glbs, others, imports };
 }
 
 function glbHead(file) {
@@ -94,6 +108,9 @@ function glbHead(file) {
 export const unpacks = (head, sidecar) =>
   Boolean(head?.json.images?.some((image) => image.bufferView !== undefined)) &&
   !(sidecar && /^gltf\/embedded_image_handling=[^1]/m.test(sidecar));
+
+const sidecarSkipsUnpack = (sidecar) =>
+  Boolean(sidecar && /^gltf\/embedded_image_handling=[^1]/m.test(sidecar));
 
 const PICTURE = /\.(png|jpe?g|webp)$/i;
 const picturesBeside = (full, ending = "") =>
@@ -130,46 +147,55 @@ function put(from, to) {
 
 export function give(sketch, shelf) {
   let given = 0;
-  for (const rel of sources(sketch)) {
-    const sidecar = text(path.join(sketch, `${rel}.import`));
-    if (!sidecar) continue;
-    const results = resultsOf(sidecar);
-    const mark = path.join(sketch, markOf(rel));
-    const { source, dest } = sums(mark);
-    if (!results.length || !source || !dest) continue;
-    const full = path.join(sketch, rel);
-    const head = rel.endsWith(".glb") ? glbHead(full) : null;
-    const pictured = unpacks(head, sidecar);
-    const settings = settingsOf(sidecar) + (pictured ? PICTURED : "");
-    const entry = path.join(shelf, md5(rel), source, settings);
-    if (existsSync(entry)) continue;
-    const part = `${entry}.part-${process.pid}`;
-    try {
-      const whole = createHash("md5");
-      for (const file of results) whole.update(readFileSync(path.join(sketch, file)));
-      if (whole.digest("hex") !== dest || md5(readFileSync(full)) !== source) continue;
-      const pictures = pictured ? picturesOf(full, head) : [];
-      if (!pictures) continue;
-      mkdirSync(part, { recursive: true });
-      for (const file of [...results, markOf(rel)])
-        copyFileSync(
-          path.join(sketch, file),
-          path.join(part, path.basename(file)),
-          constants.COPYFILE_FICLONE,
-        );
-      if (pictured) mkdirSync(path.join(part, "pictures"));
-      for (const name of pictures)
-        copyFileSync(
-          path.join(path.dirname(full), name),
-          path.join(part, "pictures", name),
-          constants.COPYFILE_FICLONE,
-        );
-      writeFileSync(path.join(part, "sidecar"), sidecar);
-      renameSync(part, entry);
-      given += 1;
-    } catch (error) {
-      rmSync(part, { recursive: true, force: true });
-      if (!["ENOENT", "EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
+  const { glbs, others, imports } = scanSketch(sketch);
+  if (!imports.size) return given;
+  for (const [list, isGlb] of [
+    [glbs, true],
+    [others, false],
+  ]) {
+    for (const rel of list) {
+      if (!imports.has(`${rel}.import`)) continue;
+      const sidecar = text(path.join(sketch, `${rel}.import`));
+      if (!sidecar) continue;
+      const results = resultsOf(sidecar);
+      if (!results.length) continue;
+      const mark = path.join(sketch, markOf(rel));
+      const { source, dest } = sums(mark);
+      if (!source || !dest) continue;
+      const full = path.join(sketch, rel);
+      const head = isGlb && !sidecarSkipsUnpack(sidecar) ? glbHead(full) : null;
+      const pictured = unpacks(head, sidecar);
+      const settings = settingsOf(sidecar) + (pictured ? PICTURED : "");
+      const entry = path.join(shelf, md5(rel), source, settings);
+      if (existsSync(entry)) continue;
+      const part = `${entry}.part-${process.pid}`;
+      try {
+        const whole = createHash("md5");
+        for (const file of results) whole.update(readFileSync(path.join(sketch, file)));
+        if (whole.digest("hex") !== dest || md5(readFileSync(full)) !== source) continue;
+        const pictures = pictured ? picturesOf(full, head) : [];
+        if (!pictures) continue;
+        mkdirSync(part, { recursive: true });
+        for (const file of [...results, markOf(rel)])
+          copyFileSync(
+            path.join(sketch, file),
+            path.join(part, path.basename(file)),
+            constants.COPYFILE_FICLONE,
+          );
+        if (pictured) mkdirSync(path.join(part, "pictures"));
+        for (const name of pictures)
+          copyFileSync(
+            path.join(path.dirname(full), name),
+            path.join(part, "pictures", name),
+            constants.COPYFILE_FICLONE,
+          );
+        writeFileSync(path.join(part, "sidecar"), sidecar);
+        renameSync(part, entry);
+        given += 1;
+      } catch (error) {
+        rmSync(part, { recursive: true, force: true });
+        if (!["ENOENT", "EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
+      }
     }
   }
   return given;
@@ -189,42 +215,47 @@ function known(shelf, rel, source, settings, pictured) {
 // quirk: puts back what is missing. A picture that is there with other bytes is Godot's to decide.
 function restorePictures(entry, full) {
   const names = readdirSync(path.join(entry, "pictures"));
-  const pairs = names.map((name) => [
-    path.join(entry, "pictures", name),
-    path.join(path.dirname(full), name),
-  ]);
-  const missing = pairs.filter(([, to]) => !existsSync(to));
-  const same = ([from, to]) => readFileSync(from).equals(readFileSync(to));
-  if (!pairs.filter((pair) => !missing.includes(pair)).every(same)) return null;
-  for (const [from, to] of missing) put(from, to);
-  return missing.length;
+  const dir = path.dirname(full);
+  const existing = [];
+  const missing = [];
+  for (const name of names) {
+    const pair = [name, path.join(entry, "pictures", name), path.join(dir, name)];
+    if (existsSync(pair[2])) existing.push(pair);
+    else missing.push(pair);
+  }
+  const same = ([, from, to]) => readFileSync(from).equals(readFileSync(to));
+  if (!existing.every(same)) return null;
+  for (const [, from, to] of missing) put(from, to);
+  return missing.map(([name]) => name);
 }
 
-function takeOne(sketch, shelf, rel, now) {
+function takeOne(sketch, shelf, rel, now, imports) {
   const full = path.join(sketch, rel);
   const mark = path.join(sketch, markOf(rel));
-  const sidecar = text(`${full}.import`);
+  const sidecar = imports.has(`${rel}.import`) ? text(`${full}.import`) : null;
   const results = sidecar ? resultsOf(sidecar) : [];
-  const pictured = rel.endsWith(".glb") && unpacks(glbHead(full), sidecar);
+  const pictured =
+    rel.endsWith(".glb") && !sidecarSkipsUnpack(sidecar) && unpacks(glbHead(full), sidecar);
   const here = results.length > 0 && results.every((file) => existsSync(path.join(sketch, file)));
   const newer = here && existsSync(mark) && statSync(full).mtimeMs < statSync(mark).mtimeMs;
-  if (newer && !pictured) return "here";
+  if (newer && !pictured) return { status: "here", restored: [] };
   const source = md5(readFileSync(full));
   const settings = sidecar && settingsOf(sidecar) + (pictured ? PICTURED : "");
   const current = here && sums(mark).source === source;
-  if (current && !pictured) return "here";
+  if (current && !pictured) return { status: "here", restored: [] };
   const entry = known(shelf, rel, source, settings, pictured);
-  if (!entry) return current ? "here" : "unknown";
+  if (!entry) return { status: current ? "here" : "unknown", restored: [] };
   const files = resultsOf(text(path.join(entry, "sidecar")));
-  if (sidecar && files.join() !== results.join()) return current ? "here" : "unknown";
-  const restored = pictured ? restorePictures(entry, full) : 0;
+  if (sidecar && files.join() !== results.join())
+    return { status: current ? "here" : "unknown", restored: [] };
+  const restored = pictured ? restorePictures(entry, full) : [];
   utimesSync(entry, now, now);
-  if (current) return restored ? "taken" : "here";
-  if (restored === null) return "unknown";
+  if (current) return { status: restored?.length ? "taken" : "here", restored: restored ?? [] };
+  if (restored === null) return { status: "unknown", restored: [] };
   for (const file of files) put(path.join(entry, path.basename(file)), path.join(sketch, file));
   put(path.join(entry, path.basename(mark)), mark);
   if (!sidecar) put(path.join(entry, "sidecar"), `${full}.import`);
-  return "taken";
+  return { status: "taken", restored };
 }
 
 export function take(sketch, shelf, now = new Date()) {
@@ -232,23 +263,45 @@ export function take(sketch, shelf, now = new Date()) {
   if (!existsSync(shelf)) return counts;
   const shelves = new Set(readdirSync(shelf));
   mkdirSync(path.join(sketch, ".godot", "imported"), { recursive: true });
+  if (!shelves.size) return counts;
+  const { glbs, others, imports } = scanSketch(sketch);
+  let seenOthers = null;
   // quirk: models first, because the pictures they bring back have finished imports of their own.
-  for (const models of [true, false])
-    for (const rel of sources(sketch))
-      if (rel.endsWith(".glb") === models && shelves.has(md5(rel)))
-        counts[takeOne(sketch, shelf, rel, now)] += 1;
+  for (const rel of glbs) {
+    if (!shelves.has(md5(rel))) continue;
+    const { status, restored } = takeOne(sketch, shelf, rel, now, imports);
+    counts[status] += 1;
+    if (!restored.length) continue;
+    if (!seenOthers) seenOthers = new Set(others);
+    const dir = path.posix.dirname(rel);
+    for (const name of restored) {
+      if (name.startsWith(".") || name.endsWith(".import") || name.endsWith(".glb")) continue;
+      const picRel = dir === "." ? name : path.posix.join(dir, name);
+      if (seenOthers.has(picRel)) continue;
+      seenOthers.add(picRel);
+      others.push(picRel);
+    }
+  }
+  for (const rel of others) {
+    if (!shelves.has(md5(rel))) continue;
+    counts[takeOne(sketch, shelf, rel, now, imports).status] += 1;
+  }
   return counts;
 }
 
-const besides = (sketch) =>
-  sources(sketch).flatMap((rel) => {
-    if (!rel.endsWith(".glb")) return [];
+function besides(sketch) {
+  const { glbs, imports } = scanSketch(sketch);
+  const found = [];
+  for (const rel of glbs) {
+    if (!imports.has(`${rel}.import`)) continue;
     const full = path.join(sketch, rel);
     const sidecar = text(`${full}.import`);
-    if (!sidecar) return [];
+    if (!sidecar || sidecarSkipsUnpack(sidecar)) continue;
     const head = glbHead(full);
-    return unpacks(head, sidecar) ? [{ rel, full, head, sidecar }] : [];
-  });
+    if (unpacks(head, sidecar)) found.push({ rel, full, head, sidecar });
+  }
+  return found;
+}
 
 // quirk: git calls the unpacked pictures untracked, so a clean of the checkout has to be told to leave them.
 export const pictures = (sketch) =>

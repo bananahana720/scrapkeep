@@ -18,6 +18,12 @@ import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitRun } from "./lib/git.mjs";
 import { godotStateEnv } from "./lib/godot-runtime.mjs";
+import {
+  checkImportStamp,
+  godotIdentity,
+  hasValidUidCache,
+  writeImportStamp,
+} from "./import-stamp.mjs";
 import { defaultLog } from "./run-summary.mjs";
 import { binary, judge, sketchDirectories, testScripts } from "./sketch-smoke.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
@@ -276,7 +282,9 @@ const failureLog = path.join(root, "artifacts", "local", "sketch-tests");
 
 function reportCheck(result) {
   if (result.ok) {
-    console.log(`${green("PASS")} ${result.label}`);
+    console.log(
+      `${green("PASS")} ${result.label}${result.reason === "cached" ? dim(" (cached)") : ""}`,
+    );
   } else {
     console.log(
       `${red("FAIL")} ${result.label} exit=${result.status}${result.reason ? ` (${result.reason})` : ""}`,
@@ -294,6 +302,14 @@ function reportCheck(result) {
   return result.ok;
 }
 
+function stampTarget(entry) {
+  const entryRoot = entry?.treePath;
+  if (!entryRoot || !entry?.directory) return null;
+  const sketchRel = path.relative(entryRoot, entry.directory);
+  if (!sketchRel || sketchRel.startsWith("..") || path.isAbsolute(sketchRel)) return null;
+  return { entryRoot, sketchRel: sketchRel.split(path.sep).join("/") };
+}
+
 export async function testEntry(
   entry,
   limit,
@@ -303,10 +319,49 @@ export async function testEntry(
     run = runHeadless,
     report = reportCheck,
     log = console.log,
+    checkStamp,
+    writeStamp,
+    env = process.env,
   } = {},
 ) {
   const base = ["--headless", "--path", entry.directory];
-  const importResult = await run(`${entry.id} import`, [...base, "--import"]);
+  const target = stampTarget(entry);
+  const useRealStamp = run === runHeadless && target !== null;
+  const canCheckStamp = target !== null && (checkStamp !== undefined || useRealStamp);
+  const godotId = useRealStamp ? godotIdentity(binary) : null;
+  const effectiveCheckStamp =
+    checkStamp ??
+    ((repoRoot, sketchRel) => checkImportStamp(repoRoot, sketchRel, { godot: godotId }));
+  const effectiveWriteStamp =
+    writeStamp ??
+    (useRealStamp
+      ? (repoRoot, sketchRel) => {
+          if (hasValidUidCache(repoRoot, sketchRel)) {
+            writeImportStamp(repoRoot, sketchRel, { godot: godotId });
+          }
+        }
+      : null);
+
+  let importResult;
+  const stampHit =
+    canCheckStamp &&
+    env.SMOKE_FORCE_IMPORT !== "1" &&
+    Boolean(effectiveCheckStamp(target.entryRoot, target.sketchRel)?.ok);
+  if (stampHit) {
+    importResult = {
+      label: `${entry.id} import`,
+      ok: true,
+      reason: "cached",
+      status: 0,
+      crashed: false,
+      output: "",
+    };
+  } else {
+    importResult = await run(`${entry.id} import`, [...base, "--import"]);
+    if (importResult.ok && target !== null && effectiveWriteStamp) {
+      effectiveWriteStamp(target.entryRoot, target.sketchRel);
+    }
+  }
   const results = [importResult];
   if (!report(importResult)) {
     return { ok: false, results };

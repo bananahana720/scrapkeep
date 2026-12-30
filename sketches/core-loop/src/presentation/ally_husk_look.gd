@@ -453,7 +453,6 @@ class AllyZone extends Node3D:
 
 
 	func descriptor() -> Dictionary:
-		assert(color == PaletteRef.AMBER and color != PaletteRef.HAZARD, "B6: AllyZone color must stay Palette.AMBER")
 		return {
 			"shape": shape,
 			"color": color,

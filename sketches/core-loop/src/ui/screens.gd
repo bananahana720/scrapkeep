@@ -462,7 +462,7 @@ func _hide_page(node) -> void:
 		node.visible = false
 
 
-func _ensure_help():
+func _ensure_help() -> Variant:
 	if _help_node == null:
 		_help_node = (load(HELP_PAGE_PATH) as Script).new()
 		_help_node.tuning = game.tuning
@@ -472,7 +472,7 @@ func _ensure_help():
 	return _help_node
 
 
-func _ensure_achievements():
+func _ensure_achievements() -> Variant:
 	if _achievements_node == null:
 		_achievements_node = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
 		_achievements_node.visible = false
@@ -483,7 +483,7 @@ func _ensure_achievements():
 	return _achievements_node
 
 
-func _ensure_work_orders():
+func _ensure_work_orders() -> Variant:
 	if _work_orders_node == null:
 		_work_orders_node = (load(WORK_ORDERS_PAGE_PATH) as Script).new()
 		_work_orders_node.visible = false
@@ -492,7 +492,7 @@ func _ensure_work_orders():
 	return _work_orders_node
 
 
-func _ensure_logbook():
+func _ensure_logbook() -> Variant:
 	if _logbook_node == null:
 		_logbook_node = (load(LOGBOOK_PAGE_PATH) as Script).new()
 		_logbook_node.visible = false
@@ -501,7 +501,7 @@ func _ensure_logbook():
 	return _logbook_node
 
 
-func _ensure_settings():
+func _ensure_settings() -> Variant:
 	if _settings_node == null:
 		_settings_node = (load(SETTINGS_PAGES_PATH) as Script).new()
 		_settings_node.visible = false
@@ -513,7 +513,7 @@ func _ensure_settings():
 	return _settings_node
 
 
-func _ensure_camp():
+func _ensure_camp() -> Variant:
 	if _camp_node == null:
 		_camp_node = (load(CAMP_MENU_PATH) as Script).new()
 		_camp_node.visible = false
@@ -532,7 +532,7 @@ func _ensure_camp():
 	return _camp_node
 
 
-func _ensure_jukebox():
+func _ensure_jukebox() -> Variant:
 	if _jukebox_node == null:
 		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
 		_jukebox_node.visible = false
@@ -545,7 +545,7 @@ func _ensure_jukebox():
 	return _jukebox_node
 
 
-func _ensure_radio():
+func _ensure_radio() -> Variant:
 	if _radio_node == null:
 		_radio_node = (load(RADIO_PAGE_PATH) as Script).new()
 		_radio_node.visible = false
@@ -752,7 +752,7 @@ func _on_flow_changed(state: String) -> void:
 				row.visible = false
 			while _deal_card():
 				pass
-			var previous: Control
+			var previous: Control = null
 			_choices.rest()
 			for card in _deck:
 				_choices.seat(card)
@@ -1425,7 +1425,7 @@ func jukebox_open() -> bool:
 	return _page_visible(_jukebox_node)
 
 
-func jukebox_page():
+func jukebox_page() -> Variant:
 	return _jukebox
 
 
@@ -1473,7 +1473,7 @@ func _refresh_jukebox() -> void:
 	_jukebox.refresh(game.ctx.profile, audio.spinning if audio != null else "", audio.spin_detent if audio != null else 2, sitting)
 
 
-func _audio():
+func _audio() -> Variant:
 	return game.audio()
 
 
@@ -1506,7 +1506,7 @@ func radio_open() -> bool:
 	return _page_visible(_radio_node)
 
 
-func radio_page():
+func radio_page() -> Variant:
 	return _radio
 
 
@@ -1567,7 +1567,7 @@ func _save_radio() -> void:
 		game.radio_deck._save()
 
 
-func camp_page():
+func camp_page() -> Variant:
 	return _camp
 
 
@@ -1575,7 +1575,7 @@ func settings_open() -> bool:
 	return _page_visible(_settings_node)
 
 
-func settings_page():
+func settings_page() -> Variant:
 	return _settings
 
 
@@ -1583,7 +1583,7 @@ func achievements_open() -> bool:
 	return _page_visible(_achievements_node)
 
 
-func achievements_page():
+func achievements_page() -> Variant:
 	return _achievements
 
 
@@ -1591,11 +1591,11 @@ func work_orders_open() -> bool:
 	return _page_visible(_work_orders_node)
 
 
-func help_page():
+func help_page() -> Variant:
 	return _ensure_help()
 
 
-func work_orders_page():
+func work_orders_page() -> Variant:
 	return _work_orders
 
 
@@ -1603,7 +1603,7 @@ func logbook_open() -> bool:
 	return _page_visible(_logbook_node)
 
 
-func logbook_page():
+func logbook_page() -> Variant:
 	return _logbook
 
 

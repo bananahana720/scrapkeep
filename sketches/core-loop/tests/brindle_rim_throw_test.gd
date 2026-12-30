@@ -452,7 +452,7 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	_reset_fight(phase)
 	var source: String = ["", "crane", "brindle_slag", "brindle_charge"][phase]
 	var at: Vector3 = _boss.arena.point_at(0.4, 18.5, 1.0)
-	var mark
+	var mark: Variant = null
 	var scale_hook: Callable = _game.run.fight_scale_hook
 	if hz == 90 and phase == 1 and not cruise and not armored and T.plant_active("--plant-unscaled-hit"):
 		_game.run.fight_scale_hook = Callable()

@@ -314,7 +314,7 @@ func _enemies() -> Array:
 	return get_tree().get_nodes_in_group("enemy").filter(func(enemy): return _alive(enemy))
 
 
-func _knob(name: String, fallback):
+func _knob(name: String, fallback) -> Variant:
 	return combat.ultimate.knob(name, fallback) if combat.ultimate != null else fallback
 
 

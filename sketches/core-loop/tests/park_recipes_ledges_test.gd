@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC6): the ledges family (design-v3/PARK.md section 4): cliff_dwelling_row, mesa_rim_ledge, viga_pivot.
 # (a) Each recipe ships its base GLB, a <id>-col trimesh node and the two detail shells park_recipes.gd names (_detail1,
@@ -36,11 +37,14 @@ const RECIPES := {
 }
 const DIR := "res://assets/models/park/"
 
-var _t := T.new("park_recipes_ledges_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_ledges_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 
