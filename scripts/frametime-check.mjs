@@ -639,7 +639,7 @@ function engineCapture(args, env, outDir, platform, quiet) {
 
 if (isMain(import.meta.url)) {
   if (!process.argv.includes("--help")) {
-    await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "frametime" });
+    await enterQueue({ cores: CORES.timing, kind: "timing", label: "frametime" });
   }
   try {
     process.exitCode = main(
