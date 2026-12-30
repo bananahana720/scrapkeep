@@ -138,7 +138,6 @@ func step(delta: float, enemies: Array) -> void:
 		if not is_instance_valid(d):
 			continue
 		if d.step(delta, ball_pos, ctx.run):
-			Consumables.try_clone_pickup(ctx, combat, "consumable", d.consumable_id, ball_pos)
 			d.remove_from_group(Consumables.DROP_GROUP)
 			d.queue_free()
 			continue
