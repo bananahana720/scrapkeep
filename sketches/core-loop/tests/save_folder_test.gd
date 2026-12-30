@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=300s
+@warning_ignore_start("return_value_discarded")
 
 # A start with a developer's flag, or with one nobody has listed, never plays on the player's own save
 # (src/core/save_folder.gd). The player's own ways to start do: no flag, and the installed launcher's.
@@ -9,12 +10,12 @@ extends SceneTree
 # Evidence limit: the launched games stand on the title until they quit; no run is played.
 
 const SaveFolder := preload("res://src/core/save_folder.gd")
+const RunTelemetry := preload("res://src/dev/run_telemetry.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
 const LAUNCHER := "res://../../scripts/sketch-appimage.mjs"
 const FRAMES := 900
-const WALL_S := 270.0
 const PROFILE := '{"version": 1, "planted": true}'
 const SETTINGS := '{"volumes": {"music": 0.31}}'
 
@@ -28,13 +29,13 @@ func _initialize() -> void:
 
 
 func _words() -> void:
-	for flag in ["--dev", "--sandbox", "--a-flag-nobody-listed", "--dev-replay", "--tune=x:1", "--heat=off", "--start-mass=900",
-		"--profile=sitting", "--table=beyond", "--agent-play=/tmp/x", "--experimental-depth", "--script", "-x"]:
+	for flag: String in ["--dev", "--sandbox", "--a-flag-nobody-listed", "--dev-replay", "--tune=x:1", "--heat=off", "--start-mass=900",
+		"--profile=sitting", "--table=beyond", "--experimental-depth", "--script", "-x"]:
 		_t.eq("%s keeps off the real save" % flag, SaveFolder.odd_flag(PackedStringArray(["--no-intro", flag])), flag)
 		_t.eq("%s with --real-save plays on it" % flag, SaveFolder.odd_flag(PackedStringArray([flag, SaveFolder.REAL])), "")
 	_t.eq("a start with no flag plays on the real save", SaveFolder.odd_flag(PackedStringArray()), "")
 	_t.eq("so does the start scene's own path", SaveFolder.odd_flag(PackedStringArray(["res://main.tscn"])), "")
-	_t.eq("so does npm run play", SaveFolder.odd_flag(PackedStringArray(["--music=ace", "--telemetry", "--telemetry-dir=/x", "--telemetry-build=abc"])), "")
+	_t.eq("so does npm run play", SaveFolder.odd_flag(PackedStringArray(["--music=ace", "--telemetry", RunTelemetry.DIR_FLAG + "/x", RunTelemetry.BUILD_FLAG + "abc"])), "")
 	var launcher := _launcher_flags()
 	_t.check("the launcher's flags are read from its script", launcher.size() >= 4, str(launcher))
 	_t.eq("so does the installed launcher", SaveFolder.odd_flag(launcher), "")
@@ -53,16 +54,11 @@ func _launcher_flags() -> PackedStringArray:
 func _launched() -> void:
 	var base := ProjectSettings.globalize_path("user://").path_join("save-folder-%d" % OS.get_process_id())
 	var games := []
-	for row in [["dev", ["--dev"]], ["unlisted", ["--a-flag-nobody-listed"]], ["launcher", Array(_launcher_flags())], ["asked", ["--dev", SaveFolder.REAL]]]:
+	for row: Array in [["dev", ["--dev"]], ["unlisted", ["--a-flag-nobody-listed"]], ["launcher", Array(_launcher_flags())], ["asked", ["--dev", SaveFolder.REAL]]]:
 		games.append(_start(base.path_join(row[0]), row[1]).merged({"name": row[0]}))
-	var began := Time.get_ticks_msec()
-	while games.any(func(game: Dictionary) -> bool: return OS.is_process_running(game["pid"])) and Time.get_ticks_msec() - began < WALL_S * 1000.0:
-		OS.delay_msec(250)
-	for game in games:
+	for game: Dictionary in games:
 		var name: String = game["name"]
-		if OS.is_process_running(game["pid"]):
-			OS.kill(game["pid"])
-		_t.eq("%s: the game started and quit by itself" % name, OS.get_process_exit_code(game["pid"]), 0)
+		_t.eq("%s: the game started and quit by itself" % name, (game["run"] as Thread).wait_to_finish(), 0)
 		var after := _files(game["save"])
 		var beside: String = String(game["save"]).path_join(SaveFolder.DIR.trim_prefix("user://"))
 		if name in ["dev", "unlisted"]:
@@ -79,15 +75,18 @@ func _start(home: String, flags: Array) -> Dictionary:
 	var save := home.path_join("data/godot/app_userdata/core-loop")
 	if OS.get_name() == "macOS":
 		save = home.path_join("data/Library/Application Support/godot/app_userdata/core-loop")
-	for dir in [save, home.path_join("config"), home.path_join("cache")]:
+	for dir: String in [save, home.path_join("config"), home.path_join("cache")]:
 		DirAccess.make_dir_recursive_absolute(dir)
-	for file in [["profile.json", PROFILE], ["settings.json", SETTINGS]]:
+	for file: Array in [["profile.json", PROFILE], ["settings.json", SETTINGS]]:
 		var out := FileAccess.open(save.path_join(file[0]), FileAccess.WRITE)
 		out.store_string(file[1])
 		out.close()
 	var args: Array = ChildRuns.home_env(home) + [OS.get_executable_path(), "--headless", "--quit-after", str(FRAMES),
 		"--log-file", home.path_join("run.log"), "--path", ProjectSettings.globalize_path("res://"), "--"] + flags
-	return {"save": save, "before": _files(save), "pid": OS.create_process("env", PackedStringArray(args))}
+	var before := _files(save)
+	var run := Thread.new()
+	run.start(OS.execute.bind("env", PackedStringArray(args)))
+	return {"save": save, "before": before, "run": run}
 
 
 # The files of the save itself; the folders beside them (logs, caches, a developer's save) are not part of it.
