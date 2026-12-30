@@ -20,6 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
+import { readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
   CAT_FILE_MAX_BUFFER,
@@ -34,6 +35,9 @@ import {
   carriedPrs,
   failingChecks,
   hygieneFindings,
+  addFitting,
+  guardFindings,
+  readChanges,
   bridgeFindings,
   canaries,
   classify,
@@ -3326,4 +3330,92 @@ test("shouldSkipEmptyShard skips only when boot, tests, plants, and unread are a
     shouldSkipEmptyShard({ runBootHere: true, testCount: 2, plantCount: 3, unreadCount: 1 }),
     false,
   );
+});
+
+test("the tests that fit the change run before the shortest ones and past the budget", () => {
+  const picked = new Map([
+    ["tests/short_test.gd", { tier: 2, why: "names it" }],
+    ["tests/fit_test.gd", { tier: 3, why: "canary" }],
+    ["tests/pack_test.gd", { tier: 0, required: true, why: "pack" }],
+  ]);
+  const timings = {
+    "tests/short_test.gd": 100,
+    "tests/fit_test.gd": 40_000,
+    "tests/pack_test.gd": 100,
+    "tests/endless_test.gd": 400_000,
+  };
+  const ranked = ["bot_a", "endless_test", "fit_test", "untimed_test", "pack_test"].map((name) => ({
+    test: `tests/${name}.gd`,
+    score: 1,
+  }));
+  const bots = (name) => name.includes("bot_");
+  assert.equal(addFitting(picked, ranked, { timings, width: 1, bots }), 3);
+  assert.equal(picked.get("tests/fit_test.gd").fits, 1);
+  assert.equal(picked.get("tests/pack_test.gd").why, "pack");
+  assert.ok(!picked.has("tests/endless_test.gd") && !picked.has("tests/bot_a.gd"));
+  const out = plan({ picked, timings, budgetMs: 1, width: 1 });
+  assert.deepEqual(out.parallel.map((row) => row.test).sort(), [
+    "tests/fit_test.gd",
+    "tests/pack_test.gd",
+    "tests/untimed_test.gd",
+  ]);
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/short_test.gd"],
+  );
+});
+
+test("fitting tests stop at their share of time once the first few are in", () => {
+  const names = Array.from({ length: 12 }, (_, i) => `tests/t${i}_test.gd`);
+  const timings = Object.fromEntries(names.map((name) => [name, 10_000]));
+  const picked = new Map();
+  const ranked = names.map((name) => ({ test: name, score: 1 }));
+  assert.equal(addFitting(picked, ranked, { timings, width: 1 }), 6);
+});
+
+test("a change to the game is read on both sides; a change to a test is not one", (t) => {
+  const repo = mkdtempSync(path.join(os.tmpdir(), "fit-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const run = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+  const put = (rel, text) => {
+    const file = path.join(repo, "sketches/core-loop", rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  run("init", "-q");
+  run("config", "user.email", "t@example.com");
+  run("config", "user.name", "t");
+  put("src/rig.gd", "func spin_wheel():\n\tone()\n");
+  put("tests/far_test.gd", "func _init():\n\tpass\n");
+  run("add", ".");
+  run("commit", "-qm", "a");
+  const base = run("rev-parse", "HEAD");
+  put("src/rig.gd", "func spin_wheel():\n\ttwo()\n");
+  put("tests/far_test.gd", "func _init():\n\tplay_match()\n");
+  run("commit", "-qam", "b");
+  const changes = readChanges(base, ["src/rig.gd", "tests/far_test.gd"], { cwd: repo });
+  assert.equal(changes.length, 1);
+  assert.match(changes[0].old, /one\(\)/);
+  assert.match(changes[0].now, /two\(\)/);
+
+  const far = "tests/far_test.gd";
+  const read = (text) => {
+    const index = indexFromFiles(
+      new Map([
+        ["src/rig.gd", changes[0].now],
+        [far, text],
+      ]),
+    );
+    const known = readTests(index.tests.map((name) => [name, index.files.get(name)]));
+    return guardFindings(index, known, changes, {
+      touched: ["src/rig.gd", far],
+      isNew: new Set([far]),
+    });
+  };
+  assert.match(
+    read("func _init():\n\tplay_match()\n")[0],
+    /far_test\.gd.*"# guards: src\/rig\.gd spin_wheel"/,
+  );
+  assert.deepEqual(read("# guards: src/rig.gd spin_wheel\n"), []);
+  assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
 });
