@@ -638,6 +638,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	hurt_mark.z_index = 2
 	hurt_mark.setup(game)
 	stop_ring.beside = [danger_mark, hurt_mark]
+	edge_markers.danger_rooms = stop_ring.rooms
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)

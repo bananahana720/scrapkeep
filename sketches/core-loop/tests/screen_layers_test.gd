@@ -119,8 +119,9 @@ func _run() -> void:
 		_t.check("the %s was on the screen" % name, _seen.has(name), str(_seen))
 	var hud = _game.hud
 	var under: bool = hud.find_children("*", "CanvasItem", true, false).all(func(item: CanvasItem) -> bool:
-		return item == hud.danger_mark or item == hud.hurt_mark or item.z_index < hud.danger_mark.z_index)
-	_t.check("the red marks are drawn over every sign of the HUD", under and hud.hurt_mark.z_index == hud.danger_mark.z_index)
+		return item == hud.danger_mark or item == hud.hurt_mark or item == hud.stop_ring.spikes or item.z_index < hud.danger_mark.z_index)
+	_t.check("the red marks are drawn over every sign of the HUD", under and hud.hurt_mark.z_index == hud.danger_mark.z_index and hud.stop_ring.spikes.z_index == hud.danger_mark.z_index)
+	_t.check("the marks at the edge know where the red spikes stand", hud.edge_markers.danger_rooms == hud.stop_ring.rooms)
 	quit(_t.verdict())
 
 
