@@ -28,6 +28,8 @@ test("two sessions share compiled shaders, and a copied save leaves them behind"
       "the folder is named after its limit",
     );
 
+    assert.equal(given.get("MESA_SHADER_CACHE_DIR"), path.join(store, "driver-16g"));
+
     writeFileSync(path.join(userDir(first), "profile.json"), "{}");
     const target = path.join(dir, "target");
     copySave(userDir(first), target);

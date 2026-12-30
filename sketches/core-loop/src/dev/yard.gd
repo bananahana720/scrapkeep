@@ -58,6 +58,9 @@ func _start(game_ref) -> void:
 	game.bot_driven = true
 	game.ctx.calm = true
 	game.flow.store = null
+	var host: Node = game_ref
+	var shop: Node = host.call("workshop")
+	shop.set("armed", false)
 	_listen(game.events)
 	game.ctx.run.run_seed_override = run_seed
 	game.ctx.rng.seed = run_seed

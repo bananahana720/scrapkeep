@@ -80,7 +80,7 @@ async function main(argv) {
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
-  child = launch(out, { size, engine, game });
+  child = launch(out, { size, engine, game, park: true });
   const [code] = await once(child, "exit");
   const log = readFileSync(path.join(out, "play.log"), "utf8");
   const done = log.split("\n").filter((line) => /look_walk|SCRIPT ERROR/.test(line));

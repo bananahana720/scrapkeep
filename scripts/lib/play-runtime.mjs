@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   closeSync,
   cpSync,
@@ -66,12 +67,15 @@ export function shareShaders(out, env, store = shaderStore) {
   Object.assign(env, {
     __GL_SHADER_DISK_CACHE_PATH: driver,
     __GL_SHADER_DISK_CACHE_SIZE: String(DRIVER_STORE_GB * 1024 ** 3),
+    // The same for Mesa, which draws on a computer without a graphics card and needs minutes for the first start.
+    MESA_SHADER_CACHE_DIR: driver,
+    MESA_SHADER_CACHE_MAX_SIZE: `${DRIVER_STORE_GB}G`,
   });
 }
 
 export function launch(
   out,
-  { size, game, engine = [], headless = false, sink, fps = 60, shaders },
+  { size, game, engine = [], headless = false, sink, fps = 60, shaders, park = false },
 ) {
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
@@ -85,8 +89,9 @@ export function launch(
     engineArgs: engine,
     userArgs: game,
   });
-  if (!headless && process.platform === "linux" && spec.wrapper !== "gamescope")
-    throw new Error("Headless gamescope required");
+  // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park. OpenGL needs far less, but shaders that read the depth, such as the danger marks on the ground, stay invisible.
+  if (park && spec.wrapper === "xvfb-run")
+    spec.args.splice(spec.args.indexOf("--audio-driver"), 0, "--rendering-driver", "opengl3");
   if (sink) {
     if (spec.wrapper !== "gamescope") throw new Error("Live recording requires Linux gamescope");
     env.PULSE_SINK = sink;
@@ -115,4 +120,21 @@ export function launch(
   } finally {
     closeSync(log);
   }
+}
+
+// A game from launch() leads its own process group and would play on after the script that waits for it was stopped.
+export async function played(child) {
+  const end = () => {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {}
+  };
+  const stop = () => {
+    end();
+    process.exit(143);
+  };
+  process.on("exit", end).on("SIGTERM", stop).on("SIGINT", stop);
+  const [code] = await once(child, "exit");
+  process.off("exit", end).off("SIGTERM", stop).off("SIGINT", stop);
+  return code;
 }

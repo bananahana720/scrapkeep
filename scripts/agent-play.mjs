@@ -45,6 +45,9 @@ to push it uphill, or --ground <name> for the one in artifacts/local/grounds. Th
 Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
 --beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
 Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
+Without a graphics card (xvfb-run on Linux) the first start builds shaders for some minutes. The game then uses the low
+graphics setting, a coarser world and five new pictures per second of play; the last picture of an act is always new.
+Start --sharp draws every picture in full there, at about five seconds each: for a short look at one place.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -72,6 +75,7 @@ async function main() {
       beyond: { type: "boolean" },
       seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
+      sharp: { type: "boolean", default: false },
       "keep-state": { type: "boolean" },
       help: { type: "boolean" },
     },
@@ -86,6 +90,8 @@ async function main() {
   const record = (kind, doc) =>
     appendFileSync(path.join(out, kind + ".jsonl"), JSON.stringify(doc) + "\n");
   const timeoutMs = 300000;
+  // The first start on a computer without a graphics card builds every shader by processor.
+  const startMs = 1500000;
   if (cmd === "start") {
     parseSize(values.size);
     if (!["30", "60", "90"].includes(values.fps)) throw new Error("Use --fps 30, 60 or 90");
@@ -97,9 +103,11 @@ async function main() {
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
     const child = launch(out, {
       size: values.size,
+      park: !values.yard,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
       game: [
         "--agent-play=" + out,
+        ...(values.sharp ? ["--sharp"] : []),
         ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
         ...(values.ground ? ["--ground=" + name(values.ground)] : []),
         ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
@@ -107,8 +115,13 @@ async function main() {
       ],
     });
     child.unref();
+    const leave = () => {
+      process.kill(-child.pid, "SIGTERM");
+      process.exit(143);
+    };
+    process.on("SIGTERM", leave).on("SIGINT", leave);
     try {
-      await waitForReady(out, { timeoutMs, pid: child.pid });
+      await waitForReady(out, { timeoutMs: startMs, pid: child.pid });
       const first = await pictures(out, { size: values.size, fps: +values.fps });
       writeFileSync(cursor, JSON.stringify(first));
       console.log(first.final);

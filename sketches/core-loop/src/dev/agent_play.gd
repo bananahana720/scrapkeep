@@ -5,6 +5,11 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const FightHand := preload("res://src/dev/fight_hand.gd")
+const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+# Without a graphics card one full picture takes about five seconds. So there the world is drawn smaller, with the
+# low graphics setting, and only some pictures are drawn; the film repeats the last one in between. --sharp draws all.
+const SOFT_SCALE := 0.5
+const SOFT_EVERY := 6
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -21,10 +26,16 @@ var _trace := PackedStringArray(["frame,x,y,z,vx,vy,vz,speed,grounded,hooked,on_
 var _events
 var _fight: FightHand
 var _ground := ""
+var _by_processor := false
+var _sharp := false
 
 
 func _ready() -> void:
 	SimClock.movie_input = true
+	_by_processor = "llvmpipe" in RenderingServer.get_video_adapter_name().to_lower()
+	_sharp = AppShell.has_flag("--sharp")
+	if _by_processor and not _sharp:
+		get_window().scaling_3d_scale = SOFT_SCALE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_physics_priority = -1000
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
@@ -42,6 +53,20 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	SimClock.movie_input = false
+	RenderingServer.render_loop_enabled = true
+
+
+func _process(_delta: float) -> void:
+	if not _by_processor:
+		return
+	if not _sharp and GraphicsPreset.current != "low":
+		var _set := GraphicsPreset.apply("low")
+	# The last picture of an act is always a new one. Nobody looks before a yard has begun.
+	RenderingServer.render_loop_enabled = not _waiting() and (_sharp or _left <= 1 or Engine.get_process_frames() % SOFT_EVERY == 0)
+
+
+func _waiting() -> bool:
+	return get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait")
 
 
 # Block the main loop before the first physics tick of the next movie frame.
@@ -53,7 +78,7 @@ func _physics_process(_delta: float) -> void:
 		flow.enter_stage(_begin_stage, Vector3.ZERO, false)
 		_begin_stage = 0
 	_watch_fight()
-	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
+	if _waiting() or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
 	var game = get_parent()
