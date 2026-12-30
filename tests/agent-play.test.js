@@ -250,6 +250,5 @@ test("an acknowledged act survives a partial picture and the next act catches up
 test("a place for the ball names x, z, heading and speed", () => {
   assert.deepEqual(placed("-12.5,30"), [-12.5, 30, 0, null, 0]);
   assert.deepEqual(placed("1,2,90,20"), [1, 2, 90, null, 20]);
-  for (const wrong of ["", "1", "1,a", "1,2,3,4,5"])
-    assert.throws(() => placed(wrong), /Use --at/);
+  for (const wrong of ["", "1", "1,a", "1,2,3,4,5"]) assert.throws(() => placed(wrong), /Use --at/);
 });
