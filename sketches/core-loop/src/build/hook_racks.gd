@@ -1269,7 +1269,9 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.scale = Vector3.ONE * (maxf(1.0 - smoothstep(PACK_FROM, 1.0, hook.hoist), PACKED) if hook.packed else 1.0)
 	var down := hook.open or not hook.stowed and (hook.keeps or (hook.wait > 0.0 and hook.wait <= HOIST_S))
 	hook.hoist = move_toward(hook.hoist, 0.0 if down else 1.0, delta / HOIST_S)
-	hook.position.y = hook.level + HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	# Packed goods shrink into the beam itself, so they go no higher than it.
+	var top := maxf(hook.level, 0.0) if hook.packed else hook.level + HOIST_M
+	hook.position.y = lerpf(hook.level, top, smoothstep(0.0, 1.0, hook.hoist))
 	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
 		# To and fro, never all the way round: seen from the side a pair would be one.
 		hook.age += delta
