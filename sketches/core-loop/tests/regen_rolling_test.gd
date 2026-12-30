@@ -81,7 +81,18 @@ func _rules() -> void:
 		run.mass = 0.0
 		run.damage(10.0, "test")
 		told = _t.near("11e a blow of 10 takes %s with the hurt dial at %s" % [10.0 * size, size], run.max_hp - run.hp, 10.0 * size, 0.01) and told
+	run.hp = run.max_hp
+	run.mass = 100.0
+	run.armor_mode = true
+	run.damage(30.0, "test")
+	told = _t.near("11f doubled, a blow of 30 takes 50 past 10 of armour", run.max_hp - run.hp, 50.0, 0.01) and told
+	ChallengeDials.set_overrides({"pilot.hurt_mult": 0.5}, true)
+	run.hp = run.max_hp
+	run.damage(RunState.SCRIPTED_KILL, "test")
+	told = _t.eq("11g a scripted kill still kills with the hurt dial at 0.5", run.hp, 0.0) and told
 	ChallengeDials.set_overrides({})
+	told = _t.eq("11h the hurt dial ships at 1", ChallengeDials.value("pilot.hurt_mult"), 1.0) and told
+	run.armor_mode = false
 	run.events = null
 	run.hp = run.max_hp
 	_t.eq("12 the wait and the rate are what they were", [RunState.REGEN_DELAY, RunState.REGEN_RATE], [5.0, 6.0])

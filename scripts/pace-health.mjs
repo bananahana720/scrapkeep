@@ -20,9 +20,15 @@ export const LEVERS = {
   "blows x1.25": { size: 1.25 },
   "blows x1.5": { size: 1.5 },
   "blows x1.75": { size: 1.75 },
+  "blows x1.9": { size: 1.9 },
   "blows x2": { size: 2 },
   "blows x2.25": { size: 2.25 },
 };
+
+const SCRAP_PER_HP = 10;
+const RIVETED_SCRAP_PER_HP = 2.5;
+const MASS_PER_HEFT = 450;
+const SPILL_SHARE = 0.75;
 
 export function readRows(text) {
   return text
@@ -35,15 +41,29 @@ export function readRows(text) {
 export function replay(rows, { calm = 1, fight = 1, piece = 1, size = 1 } = {}) {
   let most = null;
   let hp = null;
+  let mass = null;
+  let owed = 0;
   const lowest = {};
   for (const row of rows) {
     if (row.max_hp) {
       most = row.max_hp;
       hp ??= most;
     }
+    if (row.k === "tick" && row.heft) {
+      mass = (row.heft - 1) * MASS_PER_HEFT;
+      owed = Math.min(owed, mass);
+    }
     if (hp === null) continue;
     if (row.k === "blow") {
-      hp -= row.hull * size;
+      const armoured = row.armoured ?? 0;
+      const price = armoured > row.hull * 2 ? RIVETED_SCRAP_PER_HP : SCRAP_PER_HP;
+      const wanted = armoured * size;
+      const left = mass === null || size <= 1 ? wanted : Math.max(0, mass - owed) / price;
+      const paid = Math.min(wanted, left);
+      if (mass !== null) mass = Math.max(0, mass - armoured * price);
+      owed += Math.max(0, paid - armoured) * price * (1 - SPILL_SHARE);
+      const hull = (row.hull + armoured) * size - paid;
+      hp = hp >= most - 0.001 && hull >= hp ? 1 : hp - hull;
       if (hp <= 0) return { dead: true, stage: row.stage, t: row.t, by: row, lowest };
     } else if (row.k === "mend") {
       const forPiece = Math.abs(row.amount - PIECE_SHARE * most) < 0.6;
