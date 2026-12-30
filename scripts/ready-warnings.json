@@ -7198,7 +7198,6 @@
   "src/combat/warden_flume.gd: The method \"replace_posture()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
   "src/combat/warden_flume.gd: The method \"retire_ring()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
   "src/combat/warden_flume.gd: The method \"set_harpoon_anchor()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
-  "src/combat/warden_flume.gd: The method \"set_line_heat()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
   "src/combat/warden_flume.gd: The method \"set_meta()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 5,
   "src/combat/warden_flume.gd: The method \"shown_position()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 7,
   "src/combat/warden_flume.gd: The method \"stagger_left()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
