@@ -408,6 +408,16 @@ func in_reach() -> bool:
 	return is_instance_valid(_in_reach) and _in_reach.open and ctx.flow.in_stage() and ctx.run.alive()
 
 
+# The nearest rack within `reach` that has something for sale. Vector3.INF when there is none.
+func open_near(at: Vector3, reach: float) -> Vector3:
+	var best := Vector3.INF
+	for rack: Rack in racks:
+		var far := rack.global_position.distance_to(at)
+		if far <= reach and (not best.is_finite() or far < best.distance_to(at)) and rack.hooks.any(func(hook: Hook) -> bool: return hook.open):
+			best = rack.global_position
+	return best
+
+
 # The piece the use key buys now, by its row. Empty when it buys none.
 func on_the_key() -> Dictionary:
 	return _in_reach.row if can_buy() else {}
