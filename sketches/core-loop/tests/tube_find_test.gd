@@ -131,9 +131,9 @@ func _run() -> void:
 	var climbs := []
 	var slowed := []
 	for speed: float in CLIMB_SPEEDS:
-		var rides := await _ride(tube, range(LANES).map(func(k: Variant) -> Variant: return [k - 9.0, speed]), true)
+		var rides := await _ride(tube, range(LANES).map(func(k: int) -> Array: return [k - 9.0, speed]), true)
 		climbs.append_array(rides)
-		slowed.append_array(rides.filter(func(r) -> Variant: return r.slowest <= minf(ROLLS_ON, speed * KEEPS)))
+		slowed.append_array(rides.filter(func(r): return r.slowest <= minf(ROLLS_ON, speed * KEEPS)))
 	var took := climbs.filter(func(r): return r.takes > 0)
 	t.check("half the balls that only hold two keys reach it", took.size() * 2 >= climbs.size(), "%d of %d" % [took.size(), climbs.size()])
 	t.check("they see it first", took.all(func(r): return r.seen_first and r.seen_s >= SEEN_S), str(climbs.map(_line)))
