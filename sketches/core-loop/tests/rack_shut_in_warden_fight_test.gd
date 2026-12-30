@@ -79,7 +79,13 @@ func _at(hz: int) -> void:
 	var had: int = _game.run.parts.size()
 	_t.check("%d Hz: before the fight the use key buys" % hz, _racks.buy(), str(price))
 	_game.flow.begin_fight()
-	await _seconds(SETTLE_S)
+	var over := -INF
+	for i in ceili(SETTLE_S * hz):
+		await physics_frame
+		for hook: HookRacks.Hook in rack.hooks:
+			over = maxf(over, hook.position.y - maxf(hook.level, 0.0))
+	@warning_ignore("return_value_discarded")
+	_t.check("%d Hz: the goods wind into the beam and never rise over it" % hz, over <= 0.01, "%.2f m over it" % over)
 	_t.check("%d Hz: the Warden fights" % hz, _game.flow.engaged() and not warden.is_dead())
 	_t.eq("%d Hz: the piece bought as the fight began is paid once" % hz, _game.run.cogs, COGS - price)
 	_t.eq("%d Hz: and it is on the ball" % hz, _game.run.parts.size(), had + 1)
