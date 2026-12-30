@@ -131,7 +131,7 @@ func _run() -> void:
 	var climbs := []
 	var slowed := []
 	for speed: float in CLIMB_SPEEDS:
-		var rides := await _ride(tube, range(LANES).map(func(k): return [k - 9.0, speed]), true)
+		var rides := await _ride(tube, range(LANES).map(func(k: int) -> Array: return [k - 9.0, speed]), true)
 		climbs.append_array(rides)
 		slowed.append_array(rides.filter(func(r): return r.slowest <= minf(ROLLS_ON, speed * KEEPS)))
 	var took := climbs.filter(func(r): return r.takes > 0)
