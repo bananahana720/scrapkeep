@@ -128,7 +128,7 @@ func apply_swap(id: String, changed: bool) -> void:
 		node.visible = not changed
 
 
-func _plate_at(x: float, z: float):
+func _plate_at(x: float, z: float) -> Variant:
 	for plate in breach_plates:
 		if _inside(plate["rect"], x, z):
 			return plate

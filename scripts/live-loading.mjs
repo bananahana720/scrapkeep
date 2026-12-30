@@ -121,7 +121,14 @@ if (warm) {
 const storesBefore = stores();
 if (!warm && storesBefore.length) throw new Error("A cold run needs empty shader stores.");
 // quirk: A fresh machine has not read the game's file yet, so its copy in memory goes too.
-if (!warm && exe) spawnSync("dd", ["if=" + path.resolve(exe), "iflag=nocache", "count=0"]);
+if (!warm && exe) {
+  const drop = spawnSync("dd", ["if=" + path.resolve(exe), "iflag=nocache", "count=0"]);
+  if (drop.error || drop.status !== 0) {
+    console.warn(
+      `live-loading: dd nocache skipped (${drop.error?.message ?? `status ${drop.status}`})`,
+    );
+  }
+}
 const machine = () => ({
   load: +os.loadavg()[0].toFixed(1),
   freeGb: +(os.freemem() / 2 ** 30).toFixed(1),
@@ -400,7 +407,8 @@ if (why) {
     ["script", "-i", path.join(dir, "perf.data"), "-F", "tid,time,ip,dso"],
     { encoding: "utf8", maxBuffer: 2 ** 30 },
   );
-  const samples = parseSamples(report.stdout ?? "", startedMs);
+  const samples =
+    !report.error && report.status === 0 ? parseSamples(report.stdout ?? "", startedMs) : [];
   const seen = { looks, samples, lines, mainTid: gamePid, hz: SAMPLE_HZ };
   writeFileSync(
     path.join(dir, "why.json"),

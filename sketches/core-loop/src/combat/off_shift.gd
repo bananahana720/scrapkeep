@@ -716,9 +716,15 @@ static func learn(body: Node3D) -> void:
 	var falls: bool = MANNERS[manner_of(body.kind)].falls
 	for view in body.find_children("*", "GeometryInstance3D", true, false):
 		if view is MeshInstance3D and view.mesh != null and not view.mesh is ImmediateMesh:
-			_hull(view.mesh) if falls and view.skeleton.is_empty() else _outermost(view.mesh, falls)
+			if falls and view.skeleton.is_empty():
+				_hull(view.mesh)
+			else:
+				_outermost(view.mesh, falls)
 		elif view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
-			_hull(view.multimesh.mesh) if falls else _outermost(view.multimesh.mesh)
+			if falls:
+				_hull(view.multimesh.mesh)
+			else:
+				_outermost(view.multimesh.mesh)
 
 
 # What comes with a wreck that stays, whoever it was.

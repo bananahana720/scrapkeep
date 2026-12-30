@@ -31,6 +31,7 @@ import {
   readLoaded,
   render,
   scriptsToLoad,
+  textsAt,
   writeErrors,
 } from "./load-check.mjs";
 
@@ -557,5 +558,77 @@ test("while the computer is measuring no engine starts, and the end is neither a
     assert.equal([0, 1, NOT_COMPLETE].includes(MEASURING), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("textsAt batches UTF-8 blobs byte-for-byte, omits missing or non-blob entries, and skips git on empty lists", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-texts-"));
+  const nonGit = mkdtempSync(path.join(os.tmpdir(), "load-check-nogit-"));
+  const binDir = mkdtempSync(path.join(os.tmpdir(), "load-check-gitbin-"));
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: root, env }).status, 0);
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  try {
+    const utf8Body = 'var label := "dash — arrow → rocket 🚀"\nfunc go():\n\tpass';
+    const afterBody = "extends Node\nvar ok := true\n";
+    put("sketches/core-loop/src/utf8.gd", utf8Body);
+    put("sketches/core-loop/src/empty.gd", "");
+    put("sketches/core-loop/src/after.gd", afterBody);
+    git("init", "-q");
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "base");
+
+    const asked = ["src/utf8.gd", "src/missing.gd", "src", "src/empty.gd", "src/after.gd"];
+    const got = textsAt(root, "HEAD", asked);
+    assert.deepEqual(got, [
+      ["src/utf8.gd", utf8Body],
+      ["src/empty.gd", ""],
+      ["src/after.gd", afterBody],
+    ]);
+    for (const [rel, text] of got) {
+      const shown = spawnSync("git", ["show", `HEAD:sketches/core-loop/${rel}`], {
+        cwd: root,
+        env,
+        encoding: "utf8",
+      });
+      assert.equal(shown.status, 0);
+      assert.equal(text, shown.stdout);
+    }
+    assert.deepEqual(textsAt(root, "no-such-ref", ["src/utf8.gd"]), []);
+    assert.deepEqual(textsAt(nonGit, "HEAD", ["src/utf8.gd"]), []);
+    assert.deepEqual(textsAt(root, "HEAD", []), []);
+
+    const logFile = path.join(binDir, "spawns.log");
+    const realGit = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
+    const wrapper = path.join(binDir, "git");
+    writeFileSync(wrapper, `#!/bin/sh\necho "$1" >> "${logFile}"\nexec "${realGit}" "$@"\n`);
+    chmodSync(wrapper, 0o755);
+    const wrappedEnv = { ...env, PATH: `${binDir}:${env.PATH ?? ""}` };
+
+    const countSpawns = (files) => {
+      writeFileSync(logFile, "");
+      const ran = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `import { textsAt } from ${JSON.stringify(LOAD_CHECK)}; textsAt(${JSON.stringify(root)}, "HEAD", ${JSON.stringify(files)});`,
+        ],
+        { cwd: root, env: wrappedEnv, encoding: "utf8" },
+      );
+      assert.equal(ran.status, 0, ran.stderr);
+      return readFileSync(logFile, "utf8").split("\n").filter(Boolean).length;
+    };
+    assert.equal(countSpawns([]), 0);
+    assert.equal(countSpawns(asked), 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(nonGit, { recursive: true, force: true });
+    rmSync(binDir, { recursive: true, force: true });
   }
 });

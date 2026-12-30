@@ -1103,7 +1103,7 @@ func _entrance_doc(launch_velocity = null) -> Dictionary:
 	return doc
 
 
-func _world_module():
+func _world_module() -> Variant:
 	var world = ctx.root.get("world") if ctx.root != null else null
 	return world if world != null and world.has_method("owe_picks") else null
 
@@ -1132,16 +1132,16 @@ func _take_up_charge(doc: Dictionary) -> void:
 
 
 # The meter of the pilot's big move, null where nothing has fitted one.
-func _charge():
+func _charge() -> Variant:
 	var abilities = ctx.player.get("abilities") if ctx.player != null else null
 	return abilities.meter if abilities != null else null
 
 
-func _active_rack():
+func _active_rack() -> Variant:
 	return ctx.build.active_rack() if ctx.build != null and ctx.build.has_method("active_rack") else null
 
 
-func _tree():
+func _tree() -> Variant:
 	return ctx.player.get("tree") if ctx.player != null else null
 
 
@@ -2110,7 +2110,7 @@ func _roll_ending() -> void:
 		screens.start_ending_sequence()
 
 
-func _screens():
+func _screens() -> Variant:
 	return ctx.root.get("screens") if ctx.root != null else null
 
 

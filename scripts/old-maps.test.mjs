@@ -133,3 +133,25 @@ test("a game is known by its name however far the name stands from it", () => {
   const far = `const Game :=${" ".repeat(300)}preload("res://src/game.gd")\nvar g = Game.new()\n`;
   assert.deepEqual(reds({ rel: "tests/a_test.gd", text: far }), ["tests/a_test.gd:2"]);
 });
+
+test("a cyclic extends chain settles cleanly with memoization alongside valid chains", () => {
+  const cycleA = { rel: "tests/cycle_a.gd", text: 'extends "res://tests/cycle_b.gd"\n' };
+  const cycleB = { rel: "tests/cycle_b.gd", text: 'extends "res://tests/cycle_a.gd"\n' };
+  const tail = { rel: "tests/cycle_tail.gd", text: 'extends "res://tests/cycle_a.gd"\n' };
+  const callsCycle = {
+    rel: "scripts/call_cycle.mjs",
+    text: 'run(["--script", "res://tests/cycle_tail.gd"]);\nrun(["--script", "res://tests/cycle_a.gd"]);\n',
+  };
+  assert.deepEqual(reds(cycleA, cycleB, tail, callsCycle), []);
+
+  const heir = { rel: "tests/heir_test.gd", text: 'extends "res://tests/child_test.gd"\n' };
+  const callsHeir = {
+    rel: "scripts/call_heir.mjs",
+    text: 'run(["--script", "res://tests/heir_test.gd"]);\nrun(["--script", "res://tests/cycle_b.gd"]);\n',
+  };
+  assert.deepEqual(reds(cycleA, cycleB, CHILD, heir, callsHeir), [
+    "tests/child_test.gd:5",
+    "tests/heir_test.gd:1",
+    "scripts/call_heir.mjs:1",
+  ]);
+});

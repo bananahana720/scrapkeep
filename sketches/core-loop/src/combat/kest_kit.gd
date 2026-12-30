@@ -267,7 +267,7 @@ func start(p: Dictionary) -> void:
 	_hold_cloak()
 
 
-func _carrier(from: Vector3, leg: Dictionary):
+func _carrier(from: Vector3, leg: Dictionary) -> RideRail:
 	if String(leg["mode"]) != "hold":
 		return super._carrier(from, leg)
 	var hold := leg.duplicate()

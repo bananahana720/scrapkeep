@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC4): the tunnels family builds four recipe ids as GLBs placed through park_recipes.gd
 # (design-v3/PARK.md section 4: lava_tube_run, adit_mouth, shaft_drop, spillway_tunnel; park_large; hole true at the mouths).
@@ -49,11 +50,14 @@ const MOUTH_STEEP := 0.75
 # A shaft has no roof at its mouth: its entry lip is the ground edge, so it needs no bevelled faces to show.
 const NO_ROOF := ["shaft_drop"]
 
-var _t := T.new("park_recipes_tunnels_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_tunnels_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 

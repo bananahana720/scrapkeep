@@ -231,7 +231,7 @@ static func cap(id: String, short: bool) -> float:
 	return MAX_SHORT_SECONDS if short else MAX_SECONDS
 
 
-static func pick(value, run_seed: int, salt: String):
+static func pick(value, run_seed: int, salt: String) -> Variant:
 	if not value is Array:
 		return value
 	var options: Array = value

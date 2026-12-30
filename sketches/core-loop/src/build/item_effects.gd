@@ -970,7 +970,7 @@ static func _pinnable(enemy) -> bool:
 	return is_instance_valid(enemy) and enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead()
 
 
-func _buffs():
+func _buffs() -> Variant:
 	if build == null:
 		return null
 	var ctx = build.get("ctx")

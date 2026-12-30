@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # A hook press a little too early is not lost. The hook flies at once, along the look, and is home after 0.6 s. While
@@ -25,7 +26,7 @@ const NEVER := 99.0
 # The winch adds 45 m/s in a second, gravity and the drag of the air a little.
 const PULL := 75.0
 
-var t := T.new("hook_early_press_test")
+var t: T
 var _player
 var _source := Intent.Scripted.new()
 var _ahead: StaticBody3D
@@ -38,6 +39,9 @@ var _tick := 0
 
 
 func _initialize() -> void:
+	t = T.new("hook_early_press_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

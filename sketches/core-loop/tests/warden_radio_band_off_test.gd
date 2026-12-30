@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
+const WardenAudioRig := preload("res://tests/support/warden_audio_rig.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
@@ -48,19 +48,9 @@ func _run() -> void:
 
 func _engage(hz: int, record: String, ultimate: bool) -> void:
 	var label := "%d Hz, from the %s record%s" % [hz, record, " cut by an ultimate" if ultimate else ""]
-	var game := Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.player.set_frozen(true)
-	game.run.mass = 100.0
+	var game := WardenAudioRig.new()
+	game.setup(root)
 	var audio = game.presentation.audio
-	audio.bake_now()
-	audio.set_process(false)
-	audio.advance_music(0)
 	var engine = audio.engine
 	if not t.check("%s: the recorded band plays the level" % label, Rows.pack_on_disk(audio.ace_manifest) and audio.ace_playing()):
 		game.queue_free()

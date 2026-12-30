@@ -2135,7 +2135,7 @@ test("a test stopped at its time limit is neither a pass nor a fail", async () =
   const hung = await smoke.spawnCollect(
     process.execPath,
     ["-e", 'console.log("[early check] -> PASS"); setTimeout(() => {}, 60_000)'],
-    { timeoutMs: 1500 },
+    { timeoutMs: 450 },
   );
   assert.equal(hung.timedOut, true);
   const job = { label: "core-loop res://tests/hung_test.gd", test: "res://tests/hung_test.gd" };
@@ -2173,7 +2173,7 @@ test("a batch limit is four times its measured time, not the sum of its single l
   assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, undefined)), 960_000);
 });
 
-test("a test that says it plants N script errors is green only when exactly N come", () => {
+test("a test that says it plants N script errors is green only when exactly N come", async () => {
   assert.equal(smoke.plantedScriptErrors("extends SceneTree\n# smoke: script-errors=2 boom\n"), 2);
   assert.equal(smoke.plantedScriptErrors("a\nb\nc\nd\ne\n# smoke: script-errors=2\n"), 0);
   assert.equal(smoke.batchable("# smoke: script-errors=1\nextends SceneTree\n"), false);
@@ -2210,31 +2210,53 @@ setTimeout(() => console.log(stem + ": PASS (1 checks)"), 300);
 `,
       { mode: 0o755 },
     );
-    for (const name of Object.keys(tests)) {
-      const ran = spawnSync(
-        process.execPath,
-        [
-          path.join(dir, "scripts/sketch-smoke.mjs"),
-          "--sketch",
-          "core-loop",
-          "--test",
-          `${name}_test`,
-        ],
-        {
-          encoding: "utf8",
-          timeout: 20_000,
-          env: {
-            ...process.env,
-            GODOT_BIN: fake,
-            SMOKE_JOBS: "1",
-            SMOKE_SLOTS: "6",
-            SCRAPKEEP_LOCK_DIR: dir,
-            SMOKE_LOG_DIR: path.join(dir, "logs"),
-            SMOKE_FLAGS: "",
+    const runCase = (name) =>
+      new Promise((resolve, reject) => {
+        const child = spawn(
+          process.execPath,
+          [
+            path.join(dir, "scripts/sketch-smoke.mjs"),
+            "--sketch",
+            "core-loop",
+            "--test",
+            `${name}_test`,
+          ],
+          {
+            stdio: ["ignore", "pipe", "pipe"],
+            env: {
+              ...process.env,
+              GODOT_BIN: fake,
+              SMOKE_JOBS: "1",
+              SMOKE_SLOTS: "6",
+              SCRAPKEEP_LOCK_DIR: path.join(dir, `lock-${name}`),
+              SMOKE_LOG_DIR: path.join(dir, `logs-${name}`),
+              SMOKE_FLAGS: "",
+            },
           },
-        },
+        );
+        let stdout = "";
+        let stderr = "";
+        child.stdout.setEncoding("utf8");
+        child.stderr.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => (stdout += chunk));
+        child.stderr.on("data", (chunk) => (stderr += chunk));
+        const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
+        child.on("error", (error) => {
+          clearTimeout(timer);
+          reject(error);
+        });
+        child.on("close", (status) => {
+          clearTimeout(timer);
+          resolve({ name, status, stdout, stderr });
+        });
+      });
+    const runs = await Promise.all(Object.keys(tests).map(runCase));
+    for (const ran of runs) {
+      assert.equal(
+        ran.status,
+        ran.name === "kept" ? 0 : 1,
+        `${ran.name}\n${ran.stdout}${ran.stderr}`,
       );
-      assert.equal(ran.status, name === "kept" ? 0 : 1, `${name}\n${ran.stdout}${ran.stderr}`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -2316,7 +2338,7 @@ test("a hung test in a shared start is stopped at its own limit, and only it and
     assert.match(source, /const TIMEOUT_MS = 180_000;/);
     writeFileSync(
       runner,
-      source.replace("const TIMEOUT_MS = 180_000;", "const TIMEOUT_MS = 2_000;"),
+      source.replace("const TIMEOUT_MS = 180_000;", "const TIMEOUT_MS = 1_000;"),
     );
     const names = ["a", "b", "c", "d"].map((name) => `tests/hang_${name}_test.gd`);
     writeFileSync(
@@ -2346,11 +2368,11 @@ if (script === "res://tools/test_batch.gd") {
   for (const rel of list) {
     console.log("BATCH START " + rel);
     if (rel.includes("hang_b")) await new Promise((done) => setTimeout(done, 60_000));
-    await new Promise((done) => setTimeout(done, 1_200));
+    await new Promise((done) => setTimeout(done, 120));
     const red = rel.includes("hang_a");
     if (red) console.log("[the ball rolls on] stopped -> FAIL");
     console.log(stemOf(rel) + (red ? ": FAIL" : ": PASS (1 checks)"));
-    console.log("BATCH END " + rel + " exit=" + (red ? 1 : 0) + " ms=1200");
+    console.log("BATCH END " + rel + " exit=" + (red ? 1 : 0) + " ms=120");
   }
   console.log("BATCH DONE " + list.length + " tests");
   process.exit(0);

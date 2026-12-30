@@ -143,7 +143,7 @@ func offer_pole(pole: Node3D) -> void:
 	fresh_left = Augments.FRESH_POLE_S
 
 
-func knob(name: String):
+func knob(name: String) -> Variant:
 	return tree.knob(name)
 
 

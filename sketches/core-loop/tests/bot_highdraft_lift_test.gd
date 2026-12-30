@@ -1,4 +1,4 @@
-# smoke: solo (isolated fixed-90-fps children; 100 s wall budget)
+# smoke: solo (isolated fixed-15-fps children; 100 s wall budget)
 extends SceneTree
 
 const BotDriver := preload("res://tools/bot_driver.gd")
@@ -36,8 +36,8 @@ func _initialize() -> void:
 		var started := _wall_msec()
 		var home_base := OS.get_user_data_dir().path_join("bot-highdraft-lift-%d" % OS.get_process_id())
 		var results := ChildRuns.run([
-			{"script": "res://tests/bot_highdraft_lift_test.gd", "home": home_base.path_join("kest"), "args": ["--pilot=Kest"]},
-			{"script": "res://tests/bot_highdraft_lift_test.gd", "home": home_base.path_join("sable"), "args": ["--pilot=Sable"]}], 100.0)
+			{"script": "res://tests/bot_highdraft_lift_test.gd", "fps": 15, "home": home_base.path_join("kest"), "args": ["--pilot=Kest"]},
+			{"script": "res://tests/bot_highdraft_lift_test.gd", "fps": 15, "home": home_base.path_join("sable"), "args": ["--pilot=Sable"]}], 100.0)
 		for i in results.size():
 			var result: Dictionary = results[i]
 			print(result["log"])

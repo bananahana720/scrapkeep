@@ -25,9 +25,7 @@ const T := preload("res://tests/support/t.gd")
 const ROOT := "res://src"
 # The tables whose job is to hold these facts.
 const HOMES := ["res://src/core/worlds.gd", "res://src/core/alpha_defs.gd", "res://src/core/park_defs.gd",
-	"res://src/core/slice_defs.gd", "res://src/core/stage_defs.gd",
-	# Written by scripts/import-lines.mjs from the writers' sheets: every line says where it is spoken.
-	"res://src/core/line_rows.gd"]
+	"res://src/core/slice_defs.gd", "res://src/core/stage_defs.gd"]
 const PATTERNS := {
 	"world_cmp": "\\b_?world(_id|_index|_n)?\\s*((==|!=|<=|>)\\s*[1-9]|(>=|<)\\s*[2-9])\\b",
 	"world_list": "in\\s*\\[\\s*1\\s*,\\s*2\\s*,\\s*3\\s*\\]",
@@ -43,20 +41,38 @@ const PATTERNS := {
 # W48-W50 (25 Nov 2026): re-pinned after W2/W3 full-alpha breather/lock/pocket/story/work-order/variant rows landed (137 sites in 39 files).
 # SG-02, SG-04, SG-07, SG-08 (M4.2): moved world/stage/park/fx tables out of parts.gd, ambient_kinds.gd,
 # flow.gd, game.gd, world_fx_specs.gd, screens.gd, and park_schema.gd (99 sites in 32 files).
-# 27 Dec 2026: nobody had pinned since 25 Dec, so the test was red whatever a change did. The spoken lines (272 sites)
-# are a home now. The rest is pinned as it stood: 177 sites in 59 files.
+# Re-pinned on t3/trunk a6a948d3 (29 Dec 2026): synced PINS to exact live counts after line_rows,
+# thing_rows, park_events, ending_places (moved from ending_sequence 9 -> 1), dust_rows, far_land,
+# beat_rows, and W1-W3 park tables landed (449 sites in 60 files).
 const PINS := {
+	"res://src/combat/burrower.gd": 2,
+	"res://src/combat/camp_acts.gd": 3,
+	"res://src/combat/elite_affixes.gd": 1,
+	"res://src/combat/kest_kit.gd": 1,
+	"res://src/combat/roster_dig.gd": 1,
+	"res://src/core/brindle_jobs.gd": 2,
 	# Each row of the wish table names the park its thing waits in, as its data.
 	"res://src/core/camp_wishes.gd": 3,
-	"res://src/combat/kest_kit.gd": 1,
+	"res://src/core/dust_rows.gd": 7,
+	"res://src/core/lake_rows.gd": 1,
+	"res://src/core/line_rows.gd": 272,
+	"res://src/core/park_events.gd": 8,
 	"res://src/core/pilot_story.gd": 6,
 	"res://src/core/prologue_rows.gd": 1,
 	"res://src/core/run_tier.gd": 1,
 	"res://src/core/secrets.gd": 11,
 	"res://src/core/shift_board.gd": 1,
 	"res://src/core/shift_variants.gd": 10,
+	"res://src/core/thing_rows.gd": 18,
 	"res://src/core/work_orders.gd": 3,
+	"res://src/dev/yard_table.gd": 1,
+	"res://src/movement/indicator.gd": 1,
+	"res://src/presentation/arena_mind_dress.gd": 1,
+	"res://src/presentation/cave_vault.gd": 1,
 	"res://src/presentation/dig_scenery.gd": 3,
+	"res://src/presentation/ending_places.gd": 8,
+	"res://src/presentation/ending_stage.gd": 1,
+	"res://src/presentation/far_land.gd": 6,
 	"res://src/presentation/harmony.gd": 1,
 	"res://src/presentation/hero_assets.gd": 3,
 	"res://src/presentation/machine_fx.gd": 3,
@@ -64,54 +80,33 @@ const PINS := {
 	"res://src/presentation/music_rows.gd": 2,
 	"res://src/presentation/park_props.gd": 6,
 	"res://src/presentation/phase_music.gd": 2,
-	# Asks for the third world and for Brindle by name; its rows could say so.
 	"res://src/presentation/title_intro_player.gd": 9,
 	"res://src/presentation/title_intros.gd": 1,
+	"res://src/presentation/warden_music.gd": 1,
 	"res://src/presentation/world_look.gd": 1,
 	"res://src/ui/comic_page.gd": 1,
 	"res://src/ui/ending_sequence.gd": 1,
-	"res://src/world/breather_rows.gd": 4,
-	"res://src/world/director.gd": 1,
-	"res://src/world/events/natural.gd": 2,
-	"res://src/world/interactables.gd": 1,
-	# Each row of a ride home names its park, as its data.
-	"res://src/world/home_ride.gd": 1,
-	"res://src/world/lock_rows.gd": 6,
-	"res://src/world/pockets/pocket_draw.gd": 6,
-	"res://src/world/pockets/pocket_library.gd": 2,
-	"res://src/world/pylon_bite.gd": 1,
-	"res://src/world/scatter.gd": 1,
-	"res://src/world/terrain.gd": 2,
-	# Tables with a row or a colour for each park, as their data.
-	"res://src/combat/burrower.gd": 2,
-	"res://src/combat/camp_acts.gd": 3,
-	"res://src/combat/roster_dig.gd": 1,
-	"res://src/core/brindle_jobs.gd": 2,
-	"res://src/core/dust_rows.gd": 7,
-	"res://src/core/lake_rows.gd": 1,
-	"res://src/core/park_events.gd": 8,
-	"res://src/core/thing_rows.gd": 18,
-	"res://src/presentation/cave_vault.gd": 1,
-	"res://src/presentation/ending_places.gd": 8,
-	"res://src/presentation/ending_stage.gd": 1,
-	"res://src/presentation/far_land.gd": 6,
-	"res://src/presentation/warden_music.gd": 1,
 	"res://src/world/back_places.gd": 1,
 	"res://src/world/beat_rows.gd": 6,
+	"res://src/world/breather_rows.gd": 4,
+	"res://src/world/director.gd": 1,
 	"res://src/world/events/cave_ins.gd": 2,
+	"res://src/world/events/natural.gd": 2,
 	"res://src/world/fender_rows.gd": 1,
 	"res://src/world/first_group_rows.gd": 1,
 	"res://src/world/goal_mast.gd": 1,
 	"res://src/world/guard_rows.gd": 1,
+	# Each row of a ride home names its park, as its data.
+	"res://src/world/home_ride.gd": 1,
+	"res://src/world/interactables.gd": 1,
+	"res://src/world/lock_rows.gd": 6,
 	"res://src/world/park/exit_net.gd": 2,
+	"res://src/world/pockets/pocket_draw.gd": 6,
+	"res://src/world/pockets/pocket_library.gd": 2,
+	"res://src/world/pylon_bite.gd": 1,
+	"res://src/world/scatter.gd": 1,
 	"res://src/world/stone_line.gd": 1,
-	# One park named in shared code; a field of its row could say it.
-	"res://src/movement/indicator.gd": 1,
-	"res://src/presentation/arena_mind_dress.gd": 1,
-	# A developer's table.
-	"res://src/dev/yard_table.gd": 1,
-	# Not a world: a loop over the three corners of a plate.
-	"res://src/combat/elite_affixes.gd": 1,
+	"res://src/world/terrain.gd": 2,
 }
 
 var _t := T.new("new_world_cost_test")

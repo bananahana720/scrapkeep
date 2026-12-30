@@ -127,7 +127,7 @@ func _win() -> void:
 	var announced := _seen("event_announced", SLUICE_ID)
 	var started := _seen("event_started", "surge_run")
 	_t.check("(b) the mouth lets the water go and the call comes with it", live and announced.size() == 1
-		and started.size() == 1 and _log.find(started[0]) < _log.find(announced[0]), str(_log))
+		and started.size() == 1 and _log.find(started[0]) >= 0 and _log.find(started[0]) < _log.find(announced[0]), str(_log))
 	_t.check("(b) the water starts close behind the ball", let_go_m > 40.0 and let_go_m < 60.0, "%.0f m" % let_go_m)
 	var parts_before: int = _game.run.parts.size()
 	for gate in s.course.model.gates.size():

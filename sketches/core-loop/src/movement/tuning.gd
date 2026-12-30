@@ -82,7 +82,7 @@ const BALL_LOOK_KEY := "ball_look"
 # The share of the stick from which it counts as holding W, and as holding A or D beside it.
 const STEER_KEY := 0.25
 const BOOST_COOLDOWN_FLOOR := 0.15
-const MAX_SLOPE_DOT := 0.45
+const MAX_SLOPE_DOT := BallState.MAX_SLOPE_DOT
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
 const SKIN := 0.12
@@ -139,7 +139,6 @@ var _launch := {}
 
 
 func _init() -> void:
-	assert(is_equal_approx(MAX_SLOPE_DOT, BallState.MAX_SLOPE_DOT), "Tuning.MAX_SLOPE_DOT must match BallState.MAX_SLOPE_DOT")
 	for spec in SPECS:
 		_specs_by_key[spec.key] = spec
 	reset()

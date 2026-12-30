@@ -30,7 +30,7 @@ const TIDY_W2W3 := {
 }
 
 
-static func _stages(stages = null):
+static func _stages(stages = null) -> Variant:
 	return stages if stages != null else load("res://src/core/park_defs.gd")
 
 

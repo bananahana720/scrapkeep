@@ -115,6 +115,103 @@ test("lexJsLike handles templates, regex vs division, and strips // and /* */ ex
   );
 });
 
+test("lexJsLike skips COMMENT tokens in prevCodeToken so regexes after comments lex identically under emitComments", () => {
+  const cases = [
+    "const y = return /* c */ /abc/g;",
+    "const r =\n // quirk: test\n /foo\\/bar/g;\n",
+    "if /* cond */ (ok) /* between */ /baz\\/qux/i.test(s);",
+    "const z = a ? /* t */ /one/ : /* f */ /two/gi;",
+  ];
+
+  for (const source of cases) {
+    const withoutComments = lexJsLike(source, { emitComments: false });
+    const withComments = lexJsLike(source, { emitComments: true });
+    assert.ok(
+      withComments.some((tok) => tok.kind === "COMMENT"),
+      `expected COMMENT token in ${JSON.stringify(source)}`,
+    );
+    assert.ok(
+      withoutComments.some((tok) => tok.kind === "REGEX"),
+      `expected REGEX token in ${JSON.stringify(source)}`,
+    );
+    const filtered = withComments.filter((tok) => tok.kind !== "COMMENT");
+    assert.deepEqual(filtered, withoutComments);
+  }
+});
+
+test("multi-char operator dispatch preserves longest-first precedence in JS and GDScript", () => {
+  const jsOps = [
+    ">>>=",
+    ">>>",
+    ">>=",
+    ">>",
+    ">=",
+    "===",
+    "=>",
+    "==",
+    "!==",
+    "!=",
+    "<<=",
+    "<<",
+    "<=",
+    "**=",
+    "**",
+    "*=",
+    "&&=",
+    "&&",
+    "&=",
+    "||=",
+    "||",
+    "|=",
+    "??=",
+    "?.",
+    "??",
+    "...",
+    "++",
+    "+=",
+    "--",
+    "-=",
+    "/=",
+    "%=",
+    "^=",
+  ];
+  const jsTokens = lexJsLike(jsOps.map((op) => `a ${op} b`).join(";\n"), { allowRegex: false });
+  assert.deepEqual(
+    jsTokens.filter((tok) => tok.kind === "OP" && tok.value !== ";").map((tok) => tok.value),
+    jsOps,
+  );
+
+  const gdOps = [
+    "<<=",
+    ">>=",
+    "**=",
+    "->",
+    ":=",
+    "==",
+    "!=",
+    "<=",
+    ">=",
+    "&&",
+    "||",
+    "**",
+    "<<",
+    ">>",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "%=",
+    "&=",
+    "|=",
+    "^=",
+  ];
+  const gdTokens = lexGd(gdOps.map((op) => `a ${op} b`).join("\n"));
+  assert.deepEqual(
+    gdTokens.filter((tok) => tok.kind === "OP").map((tok) => tok.value),
+    gdOps,
+  );
+});
+
 test("token-diff CLI exits 0 on comment-only edits, 1 with file:baseLine:headLine on code edits, and 2 on error", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "token-diff-cli-"));
   try {

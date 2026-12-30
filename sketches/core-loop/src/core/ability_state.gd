@@ -316,7 +316,7 @@ func take_swap_dropped() -> String:
 	return id
 
 
-func cap(name: String, key: String, fallback = null):
+func cap(name: String, key: String, fallback = null) -> Variant:
 	return ABILITIES.get((_slots[name] as Slot).id, {}).get(key, fallback)
 
 

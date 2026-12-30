@@ -2279,7 +2279,7 @@ func _way_off_ball() -> Vector3:
 	return out.normalized()
 
 
-func _ball_owner():
+func _ball_owner() -> Variant:
 	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
 	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 

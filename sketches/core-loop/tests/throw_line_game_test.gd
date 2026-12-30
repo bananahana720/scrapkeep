@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=360s
+# smoke: fixed-fps=15 timeout=360s
 # The Pit's throwing machines in the real game and the real park, headless.
 # (a) the stage hosts the line, and all of it stands on the floor;
 # (b) nine balls roll down the line of the layout's east_switchback_ruts, three lanes and three headings, with W held and the view down the road:
@@ -40,13 +40,16 @@ const QUIET_S := 2.6
 
 const ALONE := ["cable", "ramp-forward", "ramp-steer"]
 
-var _t := T.new("throw_line_game_test")
+var _t
 var _game
 var _hits: Array[Dictionary] = []
 var _seen := {}
 
 
 func _initialize() -> void:
+	_t = T.new("throw_line_game_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

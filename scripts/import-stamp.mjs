@@ -100,7 +100,11 @@ export function computeImportDigest(root, sketch = DEFAULT_SKETCH) {
   return hash.digest("hex");
 }
 
-export function sketchState(root, sketch = DEFAULT_SKETCH) {
+export function sketchState(
+  root,
+  sketch = DEFAULT_SKETCH,
+  { includeDigest = true, computeDigest = computeImportDigest } = {},
+) {
   const status = gitOptional(["status", "--porcelain", "--untracked-files=all", "--", sketch], {
     cwd: root,
     trim: false,
@@ -112,10 +116,14 @@ export function sketchState(root, sketch = DEFAULT_SKETCH) {
       .filter(Boolean)
       .some((line) => !line.startsWith("?? ") || isUntrackedGodotAsset(line)),
   );
+  const revs = gitOptional(["rev-parse", `HEAD:${sketch}`, "HEAD"], { cwd: root });
+  const lines = revs ? revs.split(/\r?\n/) : [];
+  const tree = lines.length === 2 ? lines[0] : null;
+  const head = lines.length === 2 ? lines[1] : null;
   return {
-    tree: gitOptional(["rev-parse", `HEAD:${sketch}`], { cwd: root }),
-    head: gitOptional(["rev-parse", "HEAD"], { cwd: root }),
-    importDigest: computeImportDigest(root, sketch),
+    tree,
+    head,
+    importDigest: includeDigest ? computeDigest(root, sketch) : null,
     dirty,
   };
 }
@@ -379,6 +387,7 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
   const godot = "godot" in options ? options.godot : godotIdentity();
   const restoreSidecars = Boolean(options.restoreSidecars);
   const checkSidecars = options.verifySidecars !== false;
+  const computeDigest = options.computeDigest ?? computeImportDigest;
   const file = stampPath(root, sketch);
   if (!existsSync(path.join(root, sketch, ".godot")))
     return { ok: false, reason: `${sketch} has no .godot folder; it was never imported` };
@@ -393,7 +402,7 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
   } catch {
     return { ok: false, reason: `${sketch}/.godot/${STAMP} is not readable JSON` };
   }
-  const now = sketchState(root, sketch);
+  const now = sketchState(root, sketch, { includeDigest: false });
   if (!now.tree) return { ok: false, reason: `git cannot name the tree of ${sketch} at HEAD` };
   if (stamp.dirty)
     return { ok: false, reason: `${sketch}/.godot was imported with uncommitted sketch edits` };
@@ -404,8 +413,8 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
     !exactTree &&
     typeof stamp.importDigest === "string" &&
     stamp.importDigest.length > 0 &&
-    stamp.importDigest === now.importDigest &&
-    hasValidUidCache(root, sketch);
+    hasValidUidCache(root, sketch) &&
+    stamp.importDigest === computeDigest(root, sketch);
   if (!exactTree && !matchingImportDigest)
     return {
       ok: false,
