@@ -4,6 +4,7 @@ const TOKEN = /(?:"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]|[^\s"'\\])+/g;
 
 // quirk: A write method anywhere counts, also behind quotes, variables and aliases that the reader below cannot follow.
 const WRITE_VERB = /\b(?:delete|patch|post|put)\b/i;
+const CALL_IN_VARIABLE = /\w=["']\s*gh\s/;
 const OPTION_IN_VARIABLE = /\w=\$?(?:"[^"]*\s-|'[^']*\s-|["']?-)/;
 
 const API_SWITCHES = new Set([
@@ -84,7 +85,8 @@ export function mayChangeGitHub(cmd) {
   const calls = [...text.matchAll(GH_CALL)];
   if (!calls.length) return false;
   if (/\b(?:xargs|parallel|eval)\b/.test(text)) return true;
-  if (WRITE_VERB.test(text) || OPTION_IN_VARIABLE.test(text)) return true;
+  if ([WRITE_VERB, CALL_IN_VARIABLE, OPTION_IN_VARIABLE].some((sign) => sign.test(text)))
+    return true;
   return calls.some((call) => {
     const rest = text.slice(call.index + call[0].length);
     const words = /^["']/.test(rest) ? null : callWords(rest);
