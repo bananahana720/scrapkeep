@@ -6,6 +6,7 @@ extends SceneTree
 # own or an inherited preload alias, its hex, or its name as a row string) and fails one that
 # sits in a forbidden domain without a KNOWN row. A KNOWN row whose file no longer uses its
 # colour fails too, so a fixed overload deletes its row and the count printed here falls.
+# PLANT --plant-red-lightning -> [no player colour reads as danger red]
 
 const Meanings := preload("res://src/core/colour_meanings.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -36,6 +37,7 @@ func _initialize() -> void:
 	var domains := _domains(scripts)
 	_scan(scripts, domains)
 	_known()
+	_near_danger(domains["player"].keys() + Meanings.PLAYER_LOOK)
 	quit(_t.verdict())
 
 
@@ -121,6 +123,44 @@ func _known() -> void:
 		if exists:
 			_t.check("known row %s still draws %s" % [row.path, row.colour], row.colour in _colours_in(row.path, [row.colour]),
 				"fixed: delete its KNOWN row in colour_meanings.gd")
+
+
+# A literal is not the word HAZARD, so the scan above cannot see one painted to match it.
+func _near_danger(paths: Array) -> void:
+	var re := RegEx.new()
+	re.compile("(?:Color\\(\\s*\"#?([0-9a-fA-F]{6})|(?:Color|vec3|vec4)\\(\\s*(([0-9.]+)\\s*,\\s*([0-9.]+)\\s*,\\s*([0-9.]+)))")
+	var danger := _oklab(Meanings.of("danger"))
+	var stray := []
+	var seen := {}
+	for path in paths:
+		var code := FileAccess.get_file_as_string(path)
+		code = _code(code) if path.ends_with(".gd") else code
+		if path.ends_with("active_fx.gd") and T.plant_active("--plant-red-lightning"):
+			code += "\nColor(\"ff5434\")"
+		for m in re.search_all(code):
+			var literal := m.get_string(1) if m.get_string(1) != "" else m.get_string(2)
+			var colour := Color(literal) if m.get_string(1) != "" else Color(m.get_string(3).to_float(), m.get_string(4).to_float(), m.get_string(5).to_float())
+			var off := _oklab(colour).distance_to(danger)
+			if off >= Meanings.NEAR_DANGER:
+				continue
+			var row := Meanings.NEAR_KNOWN.filter(func(r: Dictionary) -> bool: return r.path == path and r.literal == literal)
+			if row.is_empty():
+				stray.append("%s paints %s, %.3f from danger red" % [path, literal, off])
+			else:
+				seen[path + literal] = true
+	var _clear := _t.check("no player colour reads as danger red", stray.is_empty(), "repaint it: %s" % [stray])
+	for row in Meanings.NEAR_KNOWN:
+		var _needed := _t.check("near-red row %s %s is still needed" % [row.path, row.literal], seen.has(row.path + row.literal), "fixed: delete its NEAR_KNOWN row")
+
+
+static func _oklab(c: Color) -> Vector3:
+	var l := c.srgb_to_linear()
+	var x := pow(0.4122214708 * l.r + 0.5363325363 * l.g + 0.0514459929 * l.b, 1.0 / 3.0)
+	var y := pow(0.2119034982 * l.r + 0.6806995451 * l.g + 0.1073969566 * l.b, 1.0 / 3.0)
+	var z := pow(0.0883024619 * l.r + 0.2817188376 * l.g + 0.6299787005 * l.b, 1.0 / 3.0)
+	return Vector3(0.2104542553 * x + 0.7936177850 * y - 0.0040720468 * z,
+		1.9779984951 * x - 2.4285922050 * y + 0.4505937099 * z,
+		0.0259040371 * x + 0.7827717662 * y - 0.8086757660 * z)
 
 
 func _colours_in(path: String, colours: Array) -> Array:

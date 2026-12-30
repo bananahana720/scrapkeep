@@ -24,6 +24,22 @@ const RESERVED := {
 	"COBALT": {"meaning": "reward", "never": ["enemy"]},
 }
 
+# A literal this close to HAZARD (OKLab distance) reads as danger red. The first lightning was, at 0.040;
+# the nearest colours that must stay clear, brick and orange ff7a29, 0.11.
+const NEAR_DANGER := 0.08
+# Near-red literals in player code still to be judged or repainted; a fixed one deletes its row.
+const NEAR_KNOWN := [
+	{"path": "res://src/presentation/player_fx.gd", "literal": "0.85, 0.24, 0.08", "why": "overdrive flecks fade through it"},
+	{"path": "res://src/presentation/player_fx.gd", "literal": "0.9, 0.35, 0.12", "why": "overdrive embers fade through it"},
+	{"path": "res://src/presentation/roll_response.gd", "literal": "ff6640", "why": "the tread glass on cinder"},
+]
+
+# Player looks outside the player domain, held to the near-red rule only.
+const PLAYER_LOOK := ["res://src/build/crafted_ball_gear.gd", "res://src/presentation/active_fx.gd",
+	"res://src/presentation/active_fx_relay.gd", "res://src/presentation/active_fx_relay.gdshader",
+	"res://src/presentation/roll_response.gd", "res://src/presentation/roll_trail.gd",
+	"res://src/presentation/charge_halo.gd", "res://src/presentation/weapon_rig_fx.gd", "res://src/presentation/hero_fx.gd"]
+
 const DOMAINS := {
 	"player": {
 		"extends": ["res://src/combat/ultimate.gd"],
