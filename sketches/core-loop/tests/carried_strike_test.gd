@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # PLANT --plant-heavier-bolt -> [same rolling path at 60]
@@ -12,7 +13,7 @@ const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t := T.new("carried_strike_test")
+var t: T
 
 
 class Park:
@@ -70,6 +71,9 @@ class Crew extends Node3D:
 
 
 func _initialize() -> void:
+	t = T.new("carried_strike_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
@@ -324,11 +328,11 @@ func _throw() -> void:
 	charge.reset()
 	t.check("reset clears first lamp", not _ride(machines))
 	charge.step(20, Vector3.ZERO, Vector3.ZERO)
-	t.check("storm hits one mouth", machines.rescue_thrower(Vector3.UP).is_finite()
+	t.check("storm hits one mouth", machines.rescue_thrower(Vector3.FORWARD * 30).is_finite()
 		and charge.powered("first") and not charge.powered("second") and not charge.rescue_due())
-	machines.pass_on_rescue(Vector3.FORWARD * 30)
+	machines.pass_on_rescue(Vector3.FORWARD * 30, Vector3.ZERO, 0.0)
 	t.check("the storm holds the mouth ahead of the ball", charge.powered("first") and not charge.rescue_due())
-	machines.pass_on_rescue(Vector3.BACK * 30)
+	machines.pass_on_rescue(Vector3.BACK * 30, Vector3.ZERO, 0.0)
 	t.check("past that mouth the storm is free for the next one", not charge.powered("first") and charge.rescue_due())
 	charge.rescue("first")
 	t.check("storm fires an occupied thrower", _ride(machines))

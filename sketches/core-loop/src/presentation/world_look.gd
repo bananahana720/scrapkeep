@@ -994,7 +994,7 @@ class NightShift extends Node3D:
 					var material := view.get_active_material(s) as StandardMaterial3D
 					if material != null and material.emission_enabled and mesh.surface_get_name(s) == SEAM_SURFACE and not seen.has(material):
 						seen[material] = true
-						rows.append({"object": material, "values": {"emission_energy_multiplier": _seams}})
+						rows.append({"object": material, "values": {"emission_energy_multiplier": FlashGuard.emit(_seams)}})
 			if not rows.is_empty() and _environment != null:
 				load("res://src/presentation/graphics_preset.gd").set_lighting(self, _environment, {}, rows, SEAM_SLOT)
 			if not rows.is_empty() or _tries >= SEAM_TRIES:

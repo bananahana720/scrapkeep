@@ -273,7 +273,6 @@ var last_entry_steps := PackedStringArray()
 var _ahead := {}
 var _site_parent: Node = null
 const AHEAD_PLAN_TICKS := 2
-const NEAR_SITE_M := 90.0
 const SITE_BUILD_SLICE_USEC := 2000
 var last_ahead_plan_usec := 0
 var last_ahead_steps := PackedStringArray()
@@ -555,7 +554,7 @@ static func graph_path(map_id: String) -> String:
 	return "res://assets/park/%s/graph.bin" % map_id
 
 
-static func shared_graph(path: String):
+static func shared_graph(path: String) -> Variant:
 	if not _shared_graphs.has(path):
 		_shared_graphs[path] = ParkGraph.read(path) if FileAccess.file_exists(path) else null
 	return _shared_graphs[path]
@@ -706,7 +705,7 @@ static func site_given_id(entry: Dictionary) -> String:
 	return "site/%s/%s" % [entry.id, spot]
 
 
-func _given():
+func _given() -> Variant:
 	return ctx.get("given") if ctx != null else null
 
 
@@ -2654,11 +2653,11 @@ func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
 
 
 # What holds the outposts' machines: they are hit and asked for by `camp_piece_id`.
-func camp_machines():
+func camp_machines() -> Variant:
 	return _camp_destructibles()
 
 
-func _camp_destructibles():
+func _camp_destructibles() -> Variant:
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if pieces != null and is_instance_valid(pieces):
 		return pieces
@@ -2951,7 +2950,7 @@ func drop_next_span() -> bool:
 	return false
 
 
-func pump_loop(origin: Vector3):
+func pump_loop(origin: Vector3) -> SurgeCourse.SurgeRun:
 	# Continue the mouth around the drum, along the inside of the bank.
 	var centre := Vector2(origin.x, origin.z)
 	var mouth := Vector2(-26, -22).normalized()

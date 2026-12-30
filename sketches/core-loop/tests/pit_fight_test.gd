@@ -18,6 +18,7 @@ const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
 const Fight := preload("res://src/combat/pit_fight.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
@@ -153,6 +154,7 @@ func _initialize() -> void:
 			_lens()
 		if _plays("ore"):
 			_ore_marks()
+			_ore_beside_the_way()
 			_ore_damage()
 		if _plays("retry"):
 			await _retry_fall()
@@ -884,6 +886,33 @@ func _ore_marks() -> void:
 				ore.clear()
 
 
+# A slam that opens the Warden also shakes the next ore loose. None of it may be marked on the ball's way to him.
+func _ore_beside_the_way() -> void:
+	var middle: Vector3 = pit.rig.global_position
+	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM]:
+		var on_the_way := []
+		var marks := 0
+		for out: Vector3 in pit.rig.bearings:
+			# On the skip, over its lip, and past him on the far side; rolling at him, across, and away.
+			for from: Vector3 in [out * 38.0, out * 30.0 + out.cross(Vector3.UP) * 6.0, -out * 16.0]:
+				var ball := _stood(middle + from)
+				for run: Vector3 in [Vector3.ZERO, -out * 12.0, -out * 30.0, out.cross(Vector3.UP) * 14.0]:
+					player.reset_to(ball, run)
+					var ore := _ore_for(phase)
+					warden.open_guard(4.0)
+					ore.step(Ore.GAP[phase], true, phase)
+					marks += ore.falls.size()
+					for i in 21:
+						var at := _stood(ball.lerp(middle, i / 20.0))
+						if ore.falls.any(func(fall): return fall.ring.contains(at)):
+							on_the_way.append("%s at %s, mark %s" % [(ball - middle).round(), run.round(), (ore.falls[0].at - middle).round()])
+							break
+					ore.clear()
+					_fresh()
+		t.eq("no ore is marked on the way to the open Warden, phase %d" % phase, on_the_way, [])
+		t.check("ore still falls beside that way, phase %d" % phase, marks > 0, "%d marks" % marks)
+
+
 # Drive the real ore ring through the Warden's damage signal, including the shared hit gap.
 func _ore_damage() -> void:
 	var state = game.run
@@ -949,22 +978,46 @@ func _retry_fall() -> void:
 
 
 # Slam, roll through, come round, slam the next one: until the props go and the gate opens.
+# A ball that rests on the lift for longer than it asks for.
+func _on_lift(lift: Dictionary, rises: bool) -> void:
+	player.source.hold = {}
+	var most := 0.0
+	player.reset_to(lift["foot"] + Vector3.UP * 1.1, Vector3.ZERO)
+	for i in Engine.physics_ticks_per_second * 4:
+		await physics_frame
+		most = maxf(most, lift["cycle"].extension())
+	t.check("a ball that rests on it %s" % ("is lifted" if rises else "stays where it is"), (most > 0.5) == rises, "%.2f of the way up" % most)
+
+
 func _whole_fight() -> void:
 	_fresh()
 	var opened := [false]
 	game.events.flow_changed.connect(func(state: String): opened[0] = opened[0] or state == "gates")
 	var phases := {}
 	var rolls := 0
+	var lift: Dictionary = game.world.contraptions[3].lifts.filter(func(l: Dictionary) -> bool: return l["spec"]["id"] == "tipple_lift")[0]
+	var hook := {}
+	var last_part := []
 	while is_instance_valid(warden) and not warden.is_dead() and pit.hoist.phase < Hoist.Phase.FALLING and rolls < 16:
 		phases[pit.hoist.phase] = true
 		var run := await _throw(rolls % pit.rig.skips.size(), 24.0, 0.0, "roll" if pit.hoist.phase == Hoist.Phase.PROP else "slam", true)
 		rolls += 1
+		if is_instance_valid(warden) and not warden.is_dead() and pit.hoist.phase <= Hoist.Phase.PROP:
+			hook[pit.hoist.phase] = hook.get(pit.hoist.phase, true) and Augments.hookable_body(warden) == warden.harpoon_anchor
+			if pit.hoist.phase == Hoist.Phase.PROP and not Augments.hookable_body(warden) in last_part:
+				last_part.append(Augments.hookable_body(warden))
+			if rolls == 1:
+				t.check("the lift beside the skips lies dark while the fight is on", not lift["rim"].visible)
+				await _on_lift(lift, false)
 		print("roll %d: phase %d, drive %.0f, %s, height %.1f" % [rolls, pit.hoist.phase, run["punch"], "took a piece" if run["took"] else "no piece", pit.hoist.height])
 	var rig = pit.rig
 	for i in 270:
 		await physics_frame
 	t.check("the fight can be won by slamming and rolling", not is_instance_valid(warden) or warden.is_dead(), "%d rolls" % rolls)
 	t.eq("it went through a free skip, a held skip and the last prop", phases.keys(), [Hoist.Phase.SKIP, Hoist.Phase.SWARM, Hoist.Phase.PROP])
+	t.check("a hook marks him exactly while it can take him", not hook.is_empty() and not false in hook.values(), str(hook))
+	t.check("and in the last part it never does", last_part == [false], str(last_part))
+	t.check("after it the lift is lit again", lift["rim"].visible)
 	t.check("the park's gate opens", opened[0], game.flow.state_name())
 	t.check("the iron stays and the deck is gone", is_instance_valid(rig) and rig.deck == null)
 	if not is_instance_valid(rig):
@@ -988,3 +1041,4 @@ func _whole_fight() -> void:
 		if lowest < -3.0:
 			highest = maxf(highest, up)
 	t.check("the open shaft drops a ball and blows it back out", lowest < -3.0 and highest > rig.dish_depth, "down to %.1f, back up to %.1f" % [lowest, highest])
+	await _on_lift(lift, true)

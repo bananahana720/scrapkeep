@@ -94,7 +94,7 @@ func _flat_slag_ring() -> void:
 	for mesh in _floor_meshes():
 		before[mesh] = true
 	_boss.jump_to_phase(2)
-	var slag
+	var slag: Variant = null
 	var seen := {}
 	var tallest := 0.0
 	var tallest_name := "none"

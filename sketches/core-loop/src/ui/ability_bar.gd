@@ -357,7 +357,7 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 		queue_redraw()
 
 
-func _hud_game():
+func _hud_game() -> Variant:
 	var node := get_parent()
 	while node != null:
 		var g = node.get("game")

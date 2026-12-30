@@ -85,7 +85,7 @@ const ACT := [
 		"script": "res://src/presentation/vfx.gd", "fn": "_on_scrap_lost", "token": "glyph(\"scrap_lost\", at"},
 	{"facts": ["ROWS:player_died"], "traced": true, "what": "the toast \"Scrapped\"",
 		"script": "res://src/ui/hud.gd", "fn": "toast_kind", "token": "toast(toast_text(kind, fields), EventKinds.color(kind)", "toast": "player_died"},
-	{"facts": ["ROWS:reward_offered"], "traced": true, "what": "the objective line \"Roll through a gate\"",
+	{"facts": ["ROWS:reward_offered"], "traced": true, "what": "the objective line \"Roll through a prize arch\"",
 		"script": "res://src/core/flow.gd", "fn": "objective_text", "token": "EventKinds.objective(\"reward_offered\")"},
 	{"facts": ["WORLD_ROWS:gate_unbarred"], "traced": true, "what": "the gate's lock bar rising out of its arch as the gate lights open, in the step that plays it",
 		"script": "res://src/build/reward_gates.gd", "fn": "step", "token": "set_gate_state(i, \"ready\")"},

@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -5,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const CombatRules := preload("res://src/combat/combat.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Knockback feel (KNOCKBACK-FEEL, 2026-10-17). Drives the real ball into real chasers,
 # prints one JSON line per case prefixed "KNOCKLAB " (and appends them to the ndjson file
@@ -53,6 +55,8 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	if T.new("knockback_feel_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -232,7 +236,8 @@ func _set_heft(heft: float) -> void:
 func _clear() -> void:
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.queue_free()
-	_game.combat.enemies.clear() if _game.combat.get("enemies") is Array else null
+	if _game.combat.get("enemies") is Array:
+		_game.combat.enemies.clear()
 	_stops.clear()
 	_game.presentation.juice.reset_stops()
 

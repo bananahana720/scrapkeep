@@ -2326,7 +2326,7 @@ func _emit_music_warning(message: String) -> void:
 	push_warning(message)
 
 
-func _music_stages():
+func _music_stages() -> Variant:
 	var stages = ctx.get("stages") if ctx != null else null
 	return stages if stages != null else MusicRows.StageDefs
 
@@ -4559,8 +4559,6 @@ static func motif_of(class_id: String) -> String:
 	return String(def.motif) if def != null else class_id
 
 
-
-
 # Never the same blast twice in a row.
 func _on_detonated(_at: Vector3, _crit: bool) -> void:
 	play("sticky_detonated", 0.0, 1.0, "SFX", _next_take(BLASTS))
@@ -4905,7 +4903,7 @@ func _restore_park_drop(event_id: String, cue: Dictionary) -> void:
 	cue.booked = true
 
 
-func _park_director():
+func _park_director() -> Variant:
 	if ctx == null or ctx.get("root") == null:
 		return null
 	var world = ctx.root.get("world")
@@ -8007,7 +8005,6 @@ func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String)
 		func(note: Dictionary, hat: Dictionary): play.call(SkillSounds.roll(note, hat, RIVET_LINE["roll_step"], seconds, pitch)), drop)
 
 
-const TALLY_SOUNDS := {"plate": "plate_tally", "clip": "clip_tally", "stroke": "stroke_tally", "settle": "settle_tally"}
 const TALLY_CUES := {
 	"tally_plate": {"kind": "special_used", "sound": "plate_tally", "steps": [-12]},
 	"tally_clip": {"kind": "line_skill_fired", "sound": "clip_tally", "steps": [0, 2, 3]},
@@ -8113,7 +8110,6 @@ var _overtime_ring := 0
 var _set_incoming_at := -1.0
 var _set_answer := ""
 var _set_answer_at := -1
-const SET_ANSWER_YIELDS := ["open", "drop", "break"]
 
 
 func set_director_on() -> bool:

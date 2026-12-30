@@ -13,7 +13,7 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 # Warden fight). The plate and the goal's lamp read one row of objectives.gd outside a fight:
 # before the Warden "Find the Warden", engaged and staggered no word (the marks on the Warden say
 # it), after ten seconds of weak rams "Get heavy, then ram it" and at the gates
-# "Roll through a gate". The staggered Warden is driven through combat.strike(), the real
+# "Roll through a prize arch". The staggered Warden is driven through combat.strike(), the real
 # contact path, so the rule's own state moves. In the fight the goal's lamp is out. The HUD then carries no heft dial, bars, core
 # pips, clock or first-run callout and no part or heft toast; a part name rides the ball for
 # 1.2 s of simulated time; a mounted plate sits top-centre with the objective under it; and
@@ -180,7 +180,7 @@ func _gates() -> void:
 		"at the unseal the plate reads \"%s\", done \"%s\"" % [ticked["words"], _hud._objective.done])
 	await _seconds(Objectives.Done.SECONDS + 0.1)
 	var state := _plate_state()
-	_report("O1-3 gates", state["words"] == "Roll through a gate" and state["marker"] == state["icon"] and state["icon"] != "",
+	_report("O1-3 gates", state["words"] == "Roll through a prize arch" and state["marker"] == state["icon"] and state["icon"] != "",
 		"%.1f s after the unseal the plate reads \"%s\", glyph %s, edge marker glyph %s" % [Objectives.Done.SECONDS + 0.1, state["words"], state["icon"], state["marker"]])
 
 

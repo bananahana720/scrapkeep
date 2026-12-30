@@ -383,7 +383,7 @@ func _forget(id: int) -> void:
 	_entries.erase(id)
 
 
-static func _world(local_faces, transform: Transform3D):
+static func _world(local_faces, transform: Transform3D) -> Variant:
 	if local_faces is Callable:
 		local_faces = (local_faces as Callable).call()
 	if local_faces is PackedVector3Array:

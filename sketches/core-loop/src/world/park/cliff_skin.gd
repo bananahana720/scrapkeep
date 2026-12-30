@@ -3,6 +3,9 @@ extends Node3D
 # Draws a park's steep rock from tools/park_cliff_bake.gd in place of the smooth
 # height map. The terrain leaves out what these tiles cover, see mask().
 
+# All of it hangs, where that was not so from the start.
+signal hung
+
 const Flora := preload("res://src/world/flora.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -85,12 +88,15 @@ func is_ready() -> bool:
 
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
 func finish() -> void:
+	var late := not is_ready()
 	if not _path.is_empty():
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
 	if _pack != null:
 		_hang(-1)
 	set_process(false)
+	if late:
+		hung.emit()
 
 
 func _process(_delta: float) -> void:
@@ -101,6 +107,8 @@ func _process(_delta: float) -> void:
 		_path = ""
 	_hang(Time.get_ticks_usec() + FRAME_USEC)
 	set_process(not is_ready())
+	if is_ready():
+		hung.emit()
 
 
 func _exit_tree() -> void:

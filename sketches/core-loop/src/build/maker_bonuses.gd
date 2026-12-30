@@ -337,5 +337,5 @@ func _live_without(part_id: String, maker: String) -> bool:
 	return int(counted_before.get(maker, 0)) >= int(MakerSets.SETS[maker]["pieces"])
 
 
-func _effects():
+func _effects() -> Variant:
 	return ctx.spawner.get("effects") if ctx.spawner != null else null

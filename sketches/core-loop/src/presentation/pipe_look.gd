@@ -18,6 +18,7 @@ const ChimneySmoke := preload("res://src/presentation/chimney_smoke.gd")
 const BoilerHouse := preload("res://src/presentation/boiler_house.gd")
 const TurbineRunner := preload("res://src/presentation/turbine_runner.gd")
 const StandingWall := preload("res://src/presentation/standing_wall.gd")
+const SinkDust := preload("res://src/presentation/sink_dust.gd")
 const OpenShell := preload("res://src/presentation/open_shell.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
@@ -268,6 +269,9 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 			var wall := StandingWall.new()
 			whole.get_node(String(row["id"])).add_child(wall)
 			wall.watch(works, row, whole.get_node(String(row["id"])), ground)
+			var dust := SinkDust.new()
+			whole.add_child(dust)
+			dust.wait(works, row, ground)
 		elif row.get("kind", "") == "channel" and whole.has_node(String(row["id"])):
 			var shell := OpenShell.new()
 			whole.add_child(shell)

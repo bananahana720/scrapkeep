@@ -248,24 +248,23 @@ func _create_game() -> void:
 	root.add_child(game)
 
 func _parallel_runtime() -> void:
-	for first in range(0, SEEDS, 4):
-		var jobs := []
-		for seed_value in range(first, mini(first + 4, SEEDS)):
-			var args := ["--section=runtime", "--seed=%d" % seed_value]
-			if record:
-				args.append("--record-base")
-			jobs.append({"script": "res://tests/run_tier_test.gd", "args": args})
-		# 300 s per batch of four (70 s before RT-CAP, then 150 s): the cap catches a hang, not a slow machine. A child
-		# runs 83 s alone and 158-164 s four at a time on the w30 gate box, where 150 s killed all 20.
-		var results := ChildRuns.run(jobs, 300.0)
-		for i in results.size():
-			var result: Dictionary = results[i]
-			var summary := ChildRuns.summary(result)
-			for line in String(result.log).split("\n"):
-				if line.begins_with("MEASURE "):
-					print(line)
-			var good: bool = not result.timed_out and result.code == 0 and summary.errors.is_empty()
-			t.check("runtime child seed %d" % (first + i), good, "exit=%s timeout=%s" % [result.code, result.timed_out])
+	var jobs := []
+	for seed_value in SEEDS:
+		var args := ["--section=runtime", "--seed=%d" % seed_value]
+		if record:
+			args.append("--record-base")
+		jobs.append({"script": "res://tests/run_tier_test.gd", "args": args})
+	# 300 s per child, up to four at a time (70 s before RT-CAP, then 150 s): the cap catches a hang, not a slow machine.
+	# A child runs 83 s alone and 158-164 s four at a time on the w30 gate box, where 150 s killed all 20.
+	var results := ChildRuns.run(jobs, 300.0, 4)
+	for i in results.size():
+		var result: Dictionary = results[i]
+		var summary := ChildRuns.summary(result)
+		for line in String(result.log).split("\n"):
+			if line.begins_with("MEASURE "):
+				print(line)
+		var good: bool = not result.timed_out and result.code == 0 and summary.errors.is_empty()
+		t.check("runtime child seed %d" % i, good, "exit=%s timeout=%s" % [result.code, result.timed_out])
 
 func _hash(value) -> String:
 	var digest := HashingContext.new()

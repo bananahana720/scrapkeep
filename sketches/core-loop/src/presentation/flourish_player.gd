@@ -252,7 +252,7 @@ func _run_seed() -> int:
 	return 0
 
 
-func _profile():
+func _profile() -> Variant:
 	return ctx.get("profile") if ctx != null else null
 
 
@@ -269,7 +269,7 @@ func _process(delta: float) -> void:
 			_finish("expired")
 
 
-func _busy():
+func _busy() -> Variant:
 	return ctx.get("screen_busy") if ctx != null else null
 
 

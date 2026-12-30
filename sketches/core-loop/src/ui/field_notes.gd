@@ -161,7 +161,7 @@ func pages() -> Array[String]:
 	return list
 
 
-func _codex():
+func _codex() -> Variant:
 	return game.codex if game != null else null
 
 
@@ -190,7 +190,7 @@ func current_page() -> String:
 	return pages()[_page]
 
 
-func diagram():
+func diagram() -> Variant:
 	return _diagram
 
 
@@ -361,11 +361,31 @@ func _reader() -> RichTextLabel:
 	return list
 
 
+func _morning() -> Variant:
+	return game.get("next_morning") if game != null else null
+
+
+# What the last death had to teach, over what the crew left behind.
+func _last_time() -> String:
+	var said: Dictionary = _morning().last_words() if _morning() != null else {}
+	if said.is_empty():
+		return ""
+	var gone := PackedStringArray()
+	for pair in [["cogs", "cog"], ["parts", "part"]]:
+		var count := int(said.get(pair[0], 0))
+		if count > 0:
+			gone.append("%d %s" % [count, pair[1] if count == 1 else pair[0]])
+	var text := "[color=#%s][b]What broke you last[/b][/color]\n%s" % [Palette.AMBER.to_html(false), said.line]
+	if not gone.is_empty():
+		text += "\nGone: %s. Kept: your own tools." % " and ".join(gone)
+	return text + "\n\n"
+
+
 func _render_notes() -> int:
 	var list := _codex_page
 	var entries := note_entries()
 	if entries.is_empty():
-		list.text = "Roll over a glowing brass plate to read what the crew left behind."
+		list.text = _last_time() + "Roll over a glowing brass plate to read what the crew left behind."
 		return 0
 	var places := {}
 	for stage in ParkDefs.DEFS:
@@ -376,7 +396,7 @@ func _render_notes() -> int:
 		var body := String(row.text).trim_prefix(title + ": ")
 		notes.append("[color=#%s][b]%s[/b][/color]     [font_size=%d]%s[/font_size]\n%s" % [
 			Palette.AMBER.to_html(false), title, UiTokens.BODY, places[row.zone], body.left(1).to_upper() + body.substr(1)])
-	list.text = "\n\n".join(notes)
+	list.text = _last_time() + "\n\n".join(notes)
 	return entries.size()
 
 
@@ -429,6 +449,9 @@ func _input(event: InputEvent) -> void:
 			if game.hud != null and game.hud.lore_pulse_visible():
 				show_page(pages().find("notes"))
 				game.hud.dismiss_lore()
+			elif _morning() != null and _morning().unread():
+				show_page(pages().find("notes"))
+				_morning().note_read()
 			else:
 				show_page(_page)
 			get_viewport().set_input_as_handled()

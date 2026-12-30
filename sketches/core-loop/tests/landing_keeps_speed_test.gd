@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # A landing on flat ground keeps the ball's flat speed. In the air the spin died down or stayed behind the way the ball
 # was thrown, and the ground then took up to two sevenths of the speed to turn it up again.
@@ -15,17 +16,21 @@ const KEEPS := 0.9
 const LOOK_S := 0.5
 const HOLDS := {"stick ahead": {"move": Vector2(1.0, 0.0)}, "stick back": {"move": Vector2(-1.0, 0.0)}, "slam": {"brake_held": true}}
 
-var _t := T.new("landing_keeps_speed_test")
-var _world := Node3D.new()
+var _t: T
+var _world: Node3D
 var _player
 var _tuning
 
 
 func _initialize() -> void:
+	_t = T.new("landing_keeps_speed_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 
 func _run() -> void:
+	_world = Node3D.new()
 	root.add_child(_world)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()

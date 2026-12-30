@@ -4,10 +4,12 @@ extends SceneTree
 # The return wall of the Dam's yard serves the fight. As the Warden falls it sinks, so that a ball that rolls through the
 # arch behind it keeps its speed, and a ball that lay on it or beside it is left to its own weight.
 # PLANT --plant-stays -> [60 Hz: a ball that takes the arch at once keeps its speed], [90 Hz: a ball that takes the arch at once keeps its speed], [120 Hz: a ball that takes the arch at once keeps its speed]: the wall stands again
+# PLANT --plant-hangs -> [the dust of the wall lies on the yard's ground]: one of its points hangs in the air
 const Game := preload("res://src/game.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const SinkDust := preload("res://src/presentation/sink_dust.gd")
 const T := preload("res://tests/support/t.gd")
 const WALL := "return_wall"
 # Through the left arch, from 14 m before the place where the wall crossed the way.
@@ -20,6 +22,8 @@ const WEIGHT := 40.0
 # The wall is drawn this high, and a ball 5 m before it is there after this long.
 const DRAWN_M := 9.6
 const NEAR_S := 5.0 / MPS
+const DUST_OFF_M := 0.15
+const DUST_GAP_M := 1.5
 var t := T.new("dam_way_out_test")
 var game
 
@@ -75,11 +79,27 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	game.run.set_max_hp(99999.0)
 	game.run.heal(99999.0)
+	_leaves_dust()
 	for hz: int in [60, 90, 120]:
 		await _rolls_out(hz)
 		await _lies(hz)
 	game.free()
 	quit(t.verdict())
+
+
+# The yard is not flat: its dust lies on the ground between the corners of the wall too.
+func _leaves_dust() -> void:
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	var foot := SinkDust.foot(_row(), game.ctx.terrain.height)
+	if T.plant_active("--plant-hangs"):
+		foot[foot.size() - 3].y += 0.5
+	var off := 0.0
+	var gap := 0.0
+	for i in foot.size():
+		off = maxf(off, absf(foot[i].y - game.ctx.terrain.height(foot[i].x, foot[i].z)))
+		gap = maxf(gap, foot[i].distance_to(foot[maxi(i - 1, 0)]))
+	t.check("the dust of the wall lies on the yard's ground", off <= DUST_OFF_M, "%.2f m off" % off)
+	t.check("and leaves no gap", gap <= DUST_GAP_M, "%.1f m" % gap)
 
 
 func _rolls_out(hz: int) -> void:

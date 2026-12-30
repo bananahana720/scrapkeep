@@ -901,7 +901,7 @@ func _ahead(seconds: float, reach: float) -> Vector3:
 	return at + on.limit_length(reach)
 
 
-func _player():
+func _player() -> Variant:
 	return holds.player if holds != null else null
 
 
@@ -978,10 +978,6 @@ func _build_crew() -> void:
 	for side in [-1.0, 1.0]:
 		_accent(_ear_mesh(), Palette.CHARCOAL, 0.0, Vector3(side * 0.2, CREW_HALF + 0.55, 0.0), _crew)
 	_accent(CraftGeo.bevel_box(TAG_SIZE, 0.02), Palette.BRASS, 0.8, Vector3(0.0, 0.3, CREW_RADIUS + 0.02), _crew)
-
-
-func _tool_material(color := Palette.CHARCOAL, energy := 0.0) -> StandardMaterial3D:
-	return Palette.solid(color, energy)
 
 
 func _box(size: Vector3, color: Color, at: Vector3, energy := 0.0, parent: Node3D = self) -> MeshInstance3D:

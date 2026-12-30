@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 # 2026-10-10 (w13 KC2): the grind-line family of the park recipes (design-v3/PARK.md section 4): canal_lip, flume_span,
 # penstock_run and pipeline_rail, each a GLB under assets/models/park/ built by tools/blender/park/grind.py.
@@ -43,11 +44,14 @@ const REACH := 45.0
 const SIDE_GAP := 10.0
 const ON_TOP := 0.6
 
-var _t := T.new("park_recipes_grind_test")
+var _t: T
 var _facts: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("park_recipes_grind_test")
+	if _t.refused:
+		return
 	call_deferred("_run")
 
 

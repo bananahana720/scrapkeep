@@ -1,5 +1,7 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
+const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -63,6 +65,7 @@ class Hull:
 		pass
 
 
+var _t: T
 var _world: Node3D
 var _events
 var _player
@@ -76,6 +79,9 @@ var _ticks := 0
 
 
 func _initialize() -> void:
+	_t = T.new("wall_grip_test")
+	if _t.refused:
+		return
 	_world = Node3D.new()
 	root.add_child(_world)
 	_halfpipe()
@@ -205,6 +211,8 @@ func _sample() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
+	if _t == null or _t.refused:
+		return true
 	if _run.is_empty():
 		if _queue.is_empty():
 			_finish()

@@ -74,7 +74,7 @@ func _init(
 	hazard_tier = 1
 
 
-func _cfg(prop: String, fallback):
+func _cfg(prop: String, fallback) -> Variant:
 	if config != null and prop in config:
 		return config.get(prop)
 	return fallback

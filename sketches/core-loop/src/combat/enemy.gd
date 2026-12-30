@@ -105,7 +105,6 @@ const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_r
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
 const _NON_ORDINARY := {"warden": true, "vault": true, "miniboss": true, "rogue_crane": true, "rogue_skip": true, "rogue_tender": true}
 const PLATE_CLOSED := Color("3b403d")
-const TINT_ENERGY := 0.9
 const PLATE_GLOW_LIVE := 1.8
 const PLATE_GLOW_SLATE := 0.5
 const PULSE_DEPTH := 0.14
@@ -404,6 +403,15 @@ var stands_out := false
 var _falls := false
 var _fell_mps := 0.0
 var _is_priority := false
+# Far from the ball one that is drawn in full takes every third step, and that one three times as long.
+var _afar := false
+# How many steps the sweep of this one covers.
+var _strides := 1.0
+# What is left of its last move: so many steps, each so far.
+var _glides := 0
+var _glide := Vector3.ZERO
+# The tick in which it went far.
+var _afar_from := -1
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
@@ -471,8 +479,6 @@ var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
 var _dressed := false
-var _ring_out_tid := -1
-var _ring_out_cached := false
 
 
 # "" when it is not attacking.
@@ -1282,11 +1288,6 @@ func note_hand() -> void:
 func had_hand(window := PLAYER_BAIT_WINDOW) -> bool:
 	_flush_soa_clocks()
 	return _bait_clock - _hand_at <= window
-
-
-func clear_player_bait() -> void:
-	_player_bait_at = -INF
-	_player_bait_cause = ""
 
 
 func advance_bait_clock(delta: float) -> void:
@@ -2124,8 +2125,11 @@ func _slide_body() -> void:
 
 func _step_clear_of_iron() -> void:
 	var from := global_position
+	# The engine's sweep always takes one step's time.
+	velocity *= _strides
 	var before := velocity
 	move_and_slide()
+	velocity /= _strides
 	# A step that a landing's push alone may take holds no shove, however fast the machine was: nearly every step ends here.
 	var least := IronExit.SHOVE_MPS * get_physics_process_delta_time()
 	if _fresh_near or iron_exit.inside or from.distance_squared_to(global_position) > least * least:
@@ -2275,7 +2279,7 @@ func _way_off_ball() -> Vector3:
 	return out.normalized()
 
 
-func _ball_owner():
+func _ball_owner() -> Variant:
 	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
 	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 
@@ -3001,6 +3005,17 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return glyph
 
 
+# The same crack on a leaf of armour that a bone swings: `at` from the bone at rest, `out` the way the leaf looks.
+func _crack_leaf(rig: Skeleton3D, bone: String, at: Vector3, out: Vector3, size: float) -> void:
+	var leaf := BoneAttachment3D.new()
+	leaf.name = "Cracked" + bone
+	rig.add_child(leaf)
+	leaf.bone_name = bone
+	var crack := _add_crack(leaf, at, size)
+	crack.basis = Basis.looking_at(-out)
+	_EnemyModelKit.dress_plate((crack.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D)
+
+
 func is_tracking_movement(index: RefCounted) -> bool:
 	return _movement_index == index
 
@@ -3204,6 +3219,50 @@ func _refresh_priority() -> void:
 	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
+	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.
+	if _afar:
+		_leave_afar()
+
+
+# The crowd's roster says how far off it is. One that hangs, works in a scene, guards a part or is a boss takes every step.
+func set_afar(far_off: bool) -> void:
+	far_off = far_off and _is_priority and lod_tier == LodTier.NEAR and _may_stand_afar()
+	if far_off == _afar:
+		return
+	if not far_off:
+		_leave_afar()
+		return
+	_afar = true
+	_glides = 0
+	soa_dirty = true
+	# Its own step in this tick may still be to come. The roster takes over with the next.
+	_afar_from = Engine.get_physics_frames()
+	_lod_last_step_tick = -1
+
+
+# It has missed no step: one that has not moved in this tick does so now, before its drawing looks where it is.
+func _leave_afar() -> void:
+	_afar = false
+	_glides = 0
+	soa_dirty = true
+	_wake_in_step()
+
+
+func _wake_in_step() -> void:
+	var slept := not is_physics_processing()
+	_sync_step_rate()
+	if slept and is_physics_processing() and Engine.is_in_physics_frame():
+		var frame := Engine.get_physics_frames()
+		_finish_lod_wake(frame)
+		_lod_manual_frame = frame
+
+
+func is_afar() -> bool:
+	return _afar
+
+
+func _may_stand_afar() -> bool:
+	return not hangs and not stands_out and _work == null and kind not in ["warden", "miniboss"]
 
 
 func is_horde_throttled_clip() -> bool:
@@ -3403,6 +3462,8 @@ func _sync_step_rate(resume := false) -> void:
 	var near := lod_tier == LodTier.NEAR
 	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
 	_animate_clips(animate)
+	if _afar and near and not attacking and _afar_from != Engine.get_physics_frames():
+		animate = false
 	if attacking and is_proxy_rendered():
 		set_proxy_rendered(false)
 	if _hitstop_frozen:
@@ -3428,6 +3489,7 @@ func _animate_clips(wanted: bool) -> void:
 
 
 func _resume_lod_physics() -> void:
+	_glides = 0
 	_flush_soa_clocks()
 	_lod_mode = LodStepMode.NATIVE
 	soa_dirty = true
@@ -3466,11 +3528,38 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
 	_flush_soa_clocks()
+	if _afar:
+		if _lod_mode == LodStepMode.BATCHED and _glides > 0 and not is_telegraphing() and _knocked_speed() < 1.0:
+			_glides -= 1
+			_lod_last_step_tick = slot_tick
+			_lod_manual_frame = slot_tick
+			global_position += _glide
+			return
+		_wake_in_step()
+		if _lod_mode == LodStepMode.BATCHED:
+			_stride_ahead(tick_dt, slot_tick)
+		return
 	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _far_down_the_crowd() else slot_tick % 5 == _unit_serial % 5
 	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
 	if _lod_mode == LodStepMode.BATCHED:
 		_step_scheduled(tick_dt, slot_tick, due)
+
+
+# Walks the way up to its next turn at once, walls and all, and is then moved along it evenly.
+func _stride_ahead(tick_dt: float, slot_tick: int) -> void:
+	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
+		return
+	var from := global_position
+	var steps := AFAR_EVERY - (slot_tick + _unit_serial) % AFAR_EVERY
+	_lod_last_step_tick = slot_tick - 1
+	_step_scheduled(tick_dt * steps, slot_tick, true)
+	var way := global_position - from
+	if _dead or not _afar or _lod_mode != LodStepMode.BATCHED or steps == 1 or way.length_squared() > GLIDES_AT_MOST * GLIDES_AT_MOST:
+		return
+	_glide = way / steps
+	_glides = steps - 1
+	global_position = from + _glide
 
 
 func step_lod_due(tick_dt: float, slot_tick: int) -> void:
@@ -3482,6 +3571,11 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _lod_mode == LodStepMode.BATCHED:
 		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
 		_step_scheduled(tick_dt, slot_tick, due)
+
+
+const AFAR_EVERY := 3
+# Metres. A longer way is no walk: it was put somewhere else.
+const GLIDES_AT_MOST := 2.0
 
 
 static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: int,
@@ -3689,16 +3783,8 @@ func soa_last_step_tick() -> int:
 	return _lod_last_step_tick
 
 
-func soa_manual_frame() -> int:
-	return _lod_manual_frame
-
-
 func soa_pending_dt() -> float:
 	return _lod_pending_dt
-
-
-func soa_steer() -> Vector3:
-	return _lod_steer
 
 
 func soa_set_steer(v: Vector3) -> void:
@@ -3707,10 +3793,6 @@ func soa_set_steer(v: Vector3) -> void:
 
 func soa_separation() -> Vector3:
 	return _lod_separation
-
-
-func soa_shoulder_tick() -> int:
-	return _shoulder_tick
 
 
 func soa_shoulder_push() -> Vector3:
@@ -3724,10 +3806,6 @@ func soa_set_shoulder(push: Vector3, tick: int) -> void:
 
 func soa_set_separation_clean(push: Vector3) -> void:
 	_lod_separation = push
-
-
-func soa_horde_rank() -> int:
-	return _lod_horde_rank
 
 
 func soa_far_yaw() -> float:
@@ -3744,10 +3822,6 @@ func soa_steers_mesh() -> Node3D:
 
 func soa_proxy_buffer() -> InstanceBuffer:
 	return _proxy
-
-
-func soa_flash_state() -> Vector4:
-	return Vector4(_flash, _hit_profile.x, _hit_profile.y, _hit_profile.z)
 
 
 func soa_set_flash_raw(val: float) -> void:
@@ -3802,25 +3876,6 @@ func soa_fallback_near_slide(move_dt: float, desired: Vector3) -> void:
 	_move(move_dt, desired)
 
 
-func soa_apply_pos(nx: float, ny: float, nz: float, vx: float, vy: float, vz: float, hash_ref: RefCounted) -> void:
-	velocity.x = vx
-	velocity.y = vy
-	velocity.z = vz
-	var had_notif := is_local_transform_notification_enabled()
-	if had_notif:
-		set_notify_local_transform(false)
-	if _flat_parent:
-		position = Vector3(nx, ny, nz)
-	else:
-		global_position = Vector3(nx, ny, nz)
-	if had_notif:
-		set_notify_local_transform(true)
-	var idx := _movement_index if _movement_index != null else hash_ref
-	if idx != null and _spatial_cx != SPATIAL_UNSET:
-		if floori(nx * _spatial_inv_cell) != _spatial_cx or floori(nz * _spatial_inv_cell) != _spatial_cz:
-			idx.relocate(self)
-
-
 func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
 		return
@@ -3861,9 +3916,11 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	if _has_phys_proc:
 		var prev_mode := _lod_mode
 		_lod_mode = LodStepMode.MANUAL_TICK
-		_lod_motion_dt = tick_dt
+		_lod_motion_dt = step_dt if _afar else tick_dt
+		_strides = maxf(1.0, step_dt / get_physics_process_delta_time()) if _afar else 1.0
 		call("_physics_process", step_dt)
 		_lod_motion_dt = 0.0
+		_strides = 1.0
 		if _lod_mode == LodStepMode.MANUAL_TICK:
 			_lod_mode = prev_mode
 		if is_telegraphing():
@@ -3936,6 +3993,8 @@ func should_step_lod(delta: float) -> float:
 		return delta
 	if _lod_mode == LodStepMode.BATCHED or _lod_manual_frame == Engine.get_physics_frames():
 		return 0.0
+	if _afar:
+		_lod_manual_frame = Engine.get_physics_frames()
 	# A wake-up consumes the unfinished stride, but moves the hull just once.
 	_lod_motion_dt = delta if _lod_pending_dt > 0.0 else 0.0
 	var elapsed := delta + _lod_pending_dt

@@ -637,10 +637,6 @@ static func held_count(held: int, total: int, horde_limit := HORDE_TOTAL_BASE) -
 	return held
 
 
-func near_saturated(near_alive: int) -> bool:
-	return near_alive >= near_fighter_cap
-
-
 func income_per_second() -> float:
 	var coeff := maxf(1.0, difficulty_coefficient())
 	var raw_interval := maxf(MIN_INTERVAL, (BASE_INTERVAL - float(effective_tier()) * 0.45) / (0.75 + 0.25 * coeff))
@@ -1102,7 +1098,7 @@ var _rib_graph = null
 var _rib_zones := {}
 
 
-func _graph():
+func _graph() -> Variant:
 	if _park_graph == null and _graph_path != "":
 		_park_graph = load("res://src/world/activities.gd").shared_graph(_graph_path)
 		_graph_path = ""
@@ -1228,10 +1224,6 @@ func set_home_smoke(smoke_map: Dictionary) -> void:
 
 func set_home_timer(id: String, seconds: float) -> void:
 	_home_timers[id] = seconds
-
-
-func home_timer(id: String) -> float:
-	return float(_home_timers.get(id, 0.0))
 
 
 func home_timer_ids() -> Array:

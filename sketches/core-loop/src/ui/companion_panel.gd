@@ -104,7 +104,7 @@ func is_open() -> bool:
 	return _open
 
 
-func _resolve_audio():
+func _resolve_audio() -> Variant:
 	if audio != null and audio.has_method("play"):
 		return audio
 	if game != null and game.has_method("audio"):

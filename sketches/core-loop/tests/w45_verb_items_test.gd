@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 # W45-B2 U7 (design-v3/ABILITY-MUTATIONS.md sections 7 C3 to C7, 8 and 10): the five verb items.
@@ -45,7 +46,7 @@ const NUMBERS := {
 }
 const GAUGE_PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "remembered_cannon"]
 
-var _t := T.new("w45_verb_items_test")
+var _t
 var _game
 var _combat
 var _player
@@ -71,6 +72,9 @@ class Spy extends Destructibles:
 
 
 func _initialize() -> void:
+	_t = T.new("w45_verb_items_test")
+	if _t.refused:
+		return
 	_check_rows()
 	_check_effect_table()
 	_game = Game.new()

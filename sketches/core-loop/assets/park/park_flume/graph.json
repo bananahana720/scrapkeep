@@ -1,8 +1,8 @@
 {
-  "bake_sha256": "d8ff817a3059e598bf0478dc0a066e755f8005887c7926069bbc4ef31b05c4c9",
+  "bake_sha256": "2a3b5fdd78a55fadb7d37b00f8be6458b60700784a461f200bbade82ec3b4d39",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 988839,
+  "bytes": 988807,
   "edges": 299185,
   "files": {
     "deposits.bin": "47403c6c472e0602edbc0f633a60b773754a35582dba6629b36f975b90ed48c1"
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 2042,
   "full_visit_ratio": "1.416",
-  "graph_sha256": "e8d5b2287c03873a81151854efe8000679c7fd9ab23c8e6d68851a507fdc49d0",
+  "graph_sha256": "40a365b5c2e7b3237fdcb67c581a8fe80301e4a9273d133f56352e11dc6d8fe3",
   "line_errors": [],
   "line_path_nodes": 137,
   "longest_est_m": 3835,
   "map": "park_flume",
   "nodes": 40715,
-  "park_sha256": "691b02bb65c876023051267c78b3e3911e6b29f7ee8bcd44aea78af56b4bcab9",
+  "park_sha256": "56134ad07f479378ff5b593e069e4cc71d53785d5dea6a61e8c28045df717fad",
   "pockets": [
     {
       "clear_ring": [],
@@ -227,7 +227,7 @@
       "value": 1.416
     }
   ],
-  "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
+  "tool_sha256": "e176f76a8a8a2f5bace59c389a7ce0d01454f06ae5a4d02acc606025702ff63b",
   "zones": {
     "anchors": [
       {
@@ -266,14 +266,6 @@
         "cost": 891.5,
         "d_landmark": 539.3,
         "name": "bend_turn_pier",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 428.9,
-        "d_landmark": 1021.5,
-        "name": "main_canal_kicker",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -331,7 +323,7 @@
     "crossings": {
       "drop": 78,
       "ride": 8,
-      "walk": 238
+      "walk": 239
     },
     "hidden": [
       {

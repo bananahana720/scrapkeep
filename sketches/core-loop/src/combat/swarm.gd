@@ -78,7 +78,7 @@ func alive() -> Array:
 	return drones.filter(func(d): return is_instance_valid(d) and not d.is_dead())
 
 
-func lead():
+func lead() -> Variant:
 	var live := alive()
 	return live[0] if not live.is_empty() else null
 

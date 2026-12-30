@@ -595,7 +595,7 @@ func gives_swap(slot: String, ability: String) -> bool:
 	return false
 
 
-func knob(name: String):
+func knob(name: String) -> Variant:
 	return _knobs.get(name, KNOBS[name]["default"])
 
 

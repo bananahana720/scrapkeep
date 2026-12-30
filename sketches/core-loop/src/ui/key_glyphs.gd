@@ -31,12 +31,11 @@ const LINE_KEYS := ["harpoon", "winch"]
 const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
-	"flight": {"verb": "bail", "word": "BAIL OUT"},
+	"flight": {"verb": "bail", "word": "END NOW"},
 }
 const LETGO := "letgo"
-# The second lunch: once a run, when health first runs low. The track under its key says hold.
+# The second lunch: once a run, when health first runs low. One press eats it while this is shown.
 const LUNCH := "lunch"
-const LUNCH_SHOWN := 10.0
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
@@ -73,7 +72,7 @@ const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
 const WORDED := [LETGO, PULL, "recall", "bail"]
-const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus", "boost": "ball"}
+const PICTURES := {LETGO: "arrow", "ultimate": "star", "recall": "star", "bail": "star", LUNCH: "plus", "boost": "ball"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
 const HUMP_CONE := 0.5
@@ -109,11 +108,14 @@ const WORD_SIZE := UiTokens.BODY
 const LESSON_SHOWN := 6.0
 const LESSON_REST := 25.0
 const ATTACK_PAUSE := 0.6
+# How long no other key has asked for the place before the big tool's comes up.
+const ULT_WAIT := 1.0
 
 var game
 var profile
 var shown: Array = []
 var _forced := {}
+var _ult_wait := 0.0
 var _unused := {}
 var _revived := {}
 var _first := {}
@@ -134,8 +136,6 @@ var _covered := {}
 var _lessons := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
-var _lunch_left := 0.0
-var _held := 0.0
 var _prey: Node3D
 var _hump := Vector3.INF
 var _face := Vector3.INF
@@ -173,15 +173,13 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.dismounted.connect(func(velocity: Vector3):
 		if velocity.length() > 0.1:
 			record_use("jump"))
-	if game.events.has_signal("lunch_wanted"):
-		game.events.connect("lunch_wanted", func(): _lunch_left = LUNCH_SHOWN)
-		game.events.connect("lunch_eaten", func(): _lunch_left = 0.0)
 	if game.events.has_signal("ultimate_started"):
 		game.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 			record_use("ultimate"))
 
 
 func new_run() -> void:
+	_ult_wait = 0.0
 	_left_of_anchor.clear()
 	_place.clear()
 	_covered.clear()
@@ -204,7 +202,6 @@ func new_run() -> void:
 	_release_cued = false
 	_letgo_latch = 0
 	_boost_rest = 0.0
-	_lunch_left = 0.0
 	_prey = null
 	_forget_pull(null)
 	shown = []
@@ -341,10 +338,7 @@ static func reading_word(verb: String, state: String) -> String:
 
 static func ultimate_ready(player) -> bool:
 	var abilities = player.get("abilities")
-	if abilities == null or not abilities.has_method("ultimate"):
-		return false
-	var frozen: bool = player.is_frozen() if player.has_method("is_frozen") else false
-	return String(abilities.ultimate().get("state", "")) == AbilityState.READY and not frozen
+	return abilities != null and abilities.has_method("ultimate") and bool(abilities.ultimate()["works"])
 
 
 static func view_of(player) -> Dictionary:
@@ -473,12 +467,12 @@ func step(delta: float, view: Dictionary) -> void:
 	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
-	if _lunch_left > 0.0 and view.get("lunch", false):
-		_lunch_left -= delta
+	var lunch_asks: bool = view.get("lunch", false)
+	if lunch_asks:
 		_points[LUNCH] = _points["boost"]
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
 	var pull: Dictionary = view.get("pull", {})
-	if not pull.is_empty() and urgent == "" and (pull["on"] or _lunch_left <= 0.0):
+	if not pull.is_empty() and urgent == "" and (pull["on"] or not lunch_asks):
 		_points[PULL] = pull["at"]
 		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
@@ -494,6 +488,11 @@ func step(delta: float, view: Dictionary) -> void:
 			if ra != rb:
 				return ra < rb
 			return _order(a["verb"]) < _order(b["verb"]))
+	# The aim sweeps over things the hook can take. The big tool's key waits until it has settled, or the two take turns.
+	var others := candidates.any(func(prompt): return prompt["verb"] != "ultimate")
+	_ult_wait = ULT_WAIT if others else maxf(0.0, _ult_wait - delta)
+	if _ult_wait > 0.0:
+		candidates = candidates.filter(func(prompt): return prompt["verb"] != "ultimate")
 	shown = candidates.slice(0, MAX_PROMPTS)
 	for prompt in shown:
 		var verb: String = prompt["verb"]
@@ -1018,7 +1017,7 @@ func _physics_process(delta: float) -> void:
 			return
 		delta = _phys_accum
 		_phys_accum = 0.0
-	elif shown.is_empty() and _pull.is_empty() and _held <= 0.0:
+	elif shown.is_empty() and _pull.is_empty():
 		# With no key on the screen it is enough to look every QUIET_LOOK_S.
 		_phys_accum += delta
 		if _phys_accum < QUIET_LOOK_S:
@@ -1042,8 +1041,7 @@ func _physics_process(delta: float) -> void:
 		view["face"] = game.player.mount_spot()
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
-		view["lunch"] = lunch.lunch_ready()
-		_held = lunch.progress()
+		view["lunch"] = lunch.asks()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -1134,11 +1132,11 @@ func _drawn_face() -> Dictionary:
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb in [LUNCH, PULL] or (verb == "winch" and _line == "world")
+	return verb == PULL or (verb == "winch" and _line == "world")
 
 
-func _held_share(verb: String) -> float:
-	return _held if verb == LUNCH else minf(_winch_s / WINCH_HELD_S, 1.0)
+func _held_share() -> float:
+	return minf(_winch_s / WINCH_HELD_S, 1.0)
 
 
 func _draw_key(canvas: Node2D, at: Vector2, glyph: String) -> Rect2:
@@ -1168,7 +1166,7 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
 	if placed.get("hold", false):
-		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share(placed.verb))
+		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share())
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
 

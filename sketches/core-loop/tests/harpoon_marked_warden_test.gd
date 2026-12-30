@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # A Warden wears the hook's mark on a place high over a crowd. Who looks near that place means it: neither a small machine
@@ -47,7 +48,7 @@ class Big extends Machine:
 		return marked and not T.plant_active("--plant-no-mark")
 
 
-var t := T.new("harpoon_marked_warden_test")
+var t: T
 var _player
 var _source := Intent.Scripted.new()
 var _tuning := Tuning.new()
@@ -55,10 +56,13 @@ var _warden: Big
 var _live: Machine
 var _beaten: Machine
 var _others: Array[Machine] = []
-var _post := StaticBody3D.new()
+var _post: StaticBody3D
 
 
 func _initialize() -> void:
+	t = T.new("harpoon_marked_warden_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
@@ -84,6 +88,7 @@ func _run() -> void:
 	var mount := Node3D.new()
 	mount.set_meta("anchor_posts", 1)
 	root.add_child(mount)
+	_post = StaticBody3D.new()
 	_post.collision_layer = Augments.WORLD_MASK
 	var box := CollisionShape3D.new()
 	box.shape = BoxShape3D.new()

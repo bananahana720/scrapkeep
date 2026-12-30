@@ -1,4 +1,4 @@
-# smoke: timeout=300s (171 to 184 s run alone on 4-core cloud boxes at stage/alpha-w18 7eff47b0 on 2026-10-24, killed once in the parallel pool at the 180 s default cap)
+# smoke: solo fixed-fps=15 timeout=300s (171 to 184 s run alone on 4-core cloud boxes at stage/alpha-w18 7eff47b0 on 2026-10-24, killed once in the parallel pool at the 180 s default cap)
 # PLANT --plant-no-win -> [L3 mind_quieted earned]
 extends SceneTree
 
@@ -28,12 +28,15 @@ const SCENE_CAP := 90 * 40
 const IDLE_FRAMES := 90 * 5
 const HIT_EVERY := 90
 
-var _t := T.new("achievement_fragment_test")
+var _t
 var _game
 var _earned: Array[String] = []
 
 
 func _initialize() -> void:
+	_t = T.new("achievement_fragment_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.table = "park"
 	_game.test_mode = true

@@ -245,13 +245,13 @@ static func clear_morphs(pilot: Node) -> void:
 			mi.set_blend_shape_value(i, 0.0)
 
 
-static func driver_of(pilot: Node):
+static func driver_of(pilot: Node) -> Variant:
 	if pilot == null or not is_instance_valid(pilot) or not pilot.has_meta(DRIVER_META):
 		return null
 	return pilot.get_meta(DRIVER_META)
 
 
-static func driver_for(pilot: Node, class_id := ""):
+static func driver_for(pilot: Node, class_id := "") -> Variant:
 	if pilot == null or not is_instance_valid(pilot):
 		return null
 	var drv = driver_of(pilot)

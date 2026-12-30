@@ -314,7 +314,7 @@ func _enemies() -> Array:
 	return get_tree().get_nodes_in_group("enemy").filter(func(enemy): return _alive(enemy))
 
 
-func _knob(name: String, fallback):
+func _knob(name: String, fallback) -> Variant:
 	return combat.ultimate.knob(name, fallback) if combat.ultimate != null else fallback
 
 
@@ -329,8 +329,9 @@ func ram_force(punch: float) -> float:
 
 
 func slam_force(punch: float) -> float:
-	var per: float = combat.punch_of("slam", 1.0)
-	return punch / per if per > 0.0001 else 0.0
+	var base: float = combat.punch_of("slam", 0.0)
+	var per: float = combat.punch_of("slam", 1.0) - base
+	return (punch - base) / per if per > 0.0001 else 0.0
 
 
 func punch_dir(target: Node3D) -> Vector3:

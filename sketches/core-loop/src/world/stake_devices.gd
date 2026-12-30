@@ -495,6 +495,7 @@ func show_prompt(targeted: bool) -> void:
 		prompt.detail_range = Interactables.RELEASE_REACH + 4.0
 		_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
 		prompt.set_interact("res_scrap" if auction else "res_timer", words(), Glyphs.of("interact") if targeted else "", -1.0, detail)
+		show_hold()
 	else:
 		super.show_prompt(targeted)
 	if targeted and spot_owner == "kindness" and not _offered and not spent:
@@ -529,7 +530,7 @@ func _swell() -> void:
 	_pulse.finished.connect(func(): view.material_override = glow_material())
 
 
-func _audio():
+func _audio() -> Variant:
 	var root = ctx.get("root") if ctx != null else null
 	return root.audio() if root != null and root.has_method("audio") else null
 

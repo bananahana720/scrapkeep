@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
   addedLines,
+  blobLineCount,
   parseFuncs,
   passThroughs,
+  quotedKeysIn,
   reachIns,
   report,
   stringKeys,
   sweep,
   wideSignatures,
 } from "./deep-sweep.mjs";
+import { gitCatFileBatch, gitExec, gitOptional, parseGitCatFileBatch } from "./lib/git.mjs";
 
 const GD = `extends Node
 
@@ -177,4 +183,233 @@ test("reachIns follows a chain that starts at the file's own private field", () 
       [4, "reaches into _game.flow._set_state"],
     ],
   );
+});
+
+test("gitCatFileBatch decodes multi-byte UTF-8 without desync, handles missing specs, and deduplicates stdin", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-catfile-"));
+  try {
+    gitExec(["init", "-q"], { cwd: tmp });
+    gitExec(["config", "user.name", "test"], { cwd: tmp });
+    gitExec(["config", "user.email", "test@example.invalid"], { cwd: tmp });
+
+    const utf8Text = '# dash — dot · umlaut ü\nvar label := "a—b·cü"\n';
+    const afterText = 'extends Node\nvar next_key = "ok"\n';
+    const noNewlineText = "var single_line = 1";
+    const crlfText = "line1\r\nline2\r\n";
+    const doubleNewlineText = "line1\n\n";
+
+    writeFileSync(path.join(tmp, "utf8.gd"), utf8Text);
+    writeFileSync(path.join(tmp, "after.gd"), afterText);
+    writeFileSync(path.join(tmp, "empty.gd"), "");
+    writeFileSync(path.join(tmp, "no_nl.gd"), noNewlineText);
+    writeFileSync(path.join(tmp, "crlf.gd"), crlfText);
+    writeFileSync(path.join(tmp, "double_nl.gd"), doubleNewlineText);
+    gitExec(["add", "."], { cwd: tmp });
+    gitExec(["commit", "-q", "-m", "fixtures"], { cwd: tmp });
+
+    const specs = [
+      "HEAD:utf8.gd",
+      "HEAD:missing_first.gd",
+      "HEAD:after.gd",
+      "HEAD:empty.gd",
+      "HEAD:no_nl.gd",
+      "HEAD:missing_second.gd",
+      "HEAD:crlf.gd",
+      "HEAD:double_nl.gd",
+      "HEAD:utf8.gd",
+    ];
+    const blobs = gitCatFileBatch(specs, { cwd: tmp });
+    assert.equal(blobs.get("HEAD:utf8.gd"), utf8Text);
+    assert.equal(blobs.get("HEAD:missing_first.gd"), null);
+    assert.equal(blobs.get("HEAD:after.gd"), afterText);
+    assert.equal(blobs.get("HEAD:empty.gd"), "");
+    assert.equal(blobs.get("HEAD:no_nl.gd"), noNewlineText);
+    assert.equal(blobs.get("HEAD:missing_second.gd"), null);
+    assert.equal(blobs.get("HEAD:crlf.gd"), crlfText);
+    assert.equal(blobs.get("HEAD:double_nl.gd"), doubleNewlineText);
+
+    for (const spec of [...new Set(specs)]) {
+      const legacy = gitOptional(["show", spec], { cwd: tmp, trim: false });
+      const legacyCount = legacy === null ? 0 : legacy.split("\n").length;
+      assert.equal(blobLineCount(blobs.get(spec)), legacyCount, `line count parity for ${spec}`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+
+  let spawnCalls = 0;
+  let capturedOpts = null;
+  const mockBody = Buffer.from("—·ü\n", "utf8");
+  const mockBuf = Buffer.concat([
+    Buffer.from(`1111111111111111111111111111111111111111 blob ${mockBody.length}\n`, "utf8"),
+    mockBody,
+    Buffer.from("\nHEAD:nope.gd missing\n", "utf8"),
+  ]);
+  const deduped = gitCatFileBatch(["HEAD:a.gd", "HEAD:a.gd", "HEAD:nope.gd"], {
+    spawn: (_cmd, _args, opts) => {
+      spawnCalls++;
+      capturedOpts = opts;
+      return { status: 0, stdout: mockBuf, stderr: Buffer.alloc(0) };
+    },
+  });
+  assert.equal(spawnCalls, 1);
+  assert.equal(capturedOpts.encoding, undefined);
+  assert.equal(capturedOpts.input, "HEAD:a.gd\nHEAD:nope.gd\n");
+  assert.equal(deduped.get("HEAD:a.gd"), "—·ü\n");
+  assert.equal(deduped.get("HEAD:nope.gd"), null);
+
+  let emptySpawnCalls = 0;
+  const emptyResult = gitCatFileBatch([], {
+    spawn: () => {
+      emptySpawnCalls++;
+      return { status: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+    },
+  });
+  assert.equal(emptySpawnCalls, 0);
+  assert.equal(emptyResult.size, 0);
+
+  assert.throws(
+    () => parseGitCatFileBatch(Buffer.from("truncated-no-newline", "utf8"), ["HEAD:a.gd"]),
+    /truncated header/,
+  );
+  assert.throws(
+    () =>
+      parseGitCatFileBatch(
+        Buffer.from("1111111111111111111111111111111111111111 blob 99\nshort", "utf8"),
+        ["HEAD:a.gd"],
+      ),
+    /truncated body/,
+  );
+});
+
+test("sweep gates linesAt strictly behind GIANT_LINES", () => {
+  const smallFile = "sketches/core-loop/src/small.gd";
+  const smallSrc = { [smallFile]: "extends Node\nvar x = 1\n" };
+  const smallDiff = `+++ b/${smallFile}\n@@ -0,0 +1,2 @@\n+extends Node\n+var x = 1\n`;
+  let smallLinesAtCalls = 0;
+  const smallPreloads = [];
+  const smallFindings = sweep({
+    base: "base-sha",
+    head: "head-sha",
+    read: (f) => smallSrc[f] ?? "",
+    diff: smallDiff,
+    listSrc: () => Object.keys(smallSrc),
+    linesAt: () => {
+      smallLinesAtCalls++;
+      return 0;
+    },
+    preload: (ref, files) => smallPreloads.push({ ref, files }),
+  });
+  assert.equal(smallLinesAtCalls, 0);
+  assert.equal(
+    smallPreloads.some((p) => p.ref === "base-sha"),
+    false,
+  );
+  assert.deepEqual(smallFindings, []);
+
+  const giantFile = "sketches/core-loop/src/giant.gd";
+  const giantBody = `${"var x = 1\n".repeat(1550)}`;
+  const giantSrc = { [giantFile]: giantBody };
+  const giantDiff = `+++ b/${giantFile}\n@@ -0,0 +1,1 @@\n+var x = 1\n`;
+  const linesAtCalls = [];
+  const giantPreloads = [];
+  const giantFindings = sweep({
+    base: "base-sha",
+    head: "head-sha",
+    read: (f) => giantSrc[f] ?? "",
+    diff: giantDiff,
+    listSrc: () => Object.keys(giantSrc),
+    linesAt: (ref, file) => {
+      linesAtCalls.push([ref, file]);
+      return 1400;
+    },
+    preload: (ref, files) => giantPreloads.push({ ref, files }),
+  });
+  assert.deepEqual(linesAtCalls, [["base-sha", giantFile]]);
+  assert.equal(
+    giantPreloads.some((p) => p.ref === "base-sha" && p.files.includes(giantFile)),
+    true,
+  );
+  assert.deepEqual(giantFindings, [
+    {
+      rule: "D5",
+      path: giantFile,
+      line: 1,
+      message: "1400 -> 1551 lines; look for a module to split out",
+    },
+  ]);
+});
+
+test("sweep skips listSrc and allSrc preload lazily when no unowned string key exists", () => {
+  const file = "sketches/core-loop/src/x.gd";
+  const other = "sketches/core-loop/src/other.gd";
+  const owner = "sketches/core-loop/src/core/event_kinds.gd";
+  const src = {
+    [file]: 'var k = "enemy_killed"\n',
+    [other]: 'var o = "enemy_killed"\n',
+    [owner]: 'const K := ["enemy_killed"]\n',
+  };
+  const diff = `+++ b/${file}\n@@ -0,0 +1,1 @@\n+var k = "enemy_killed"\n`;
+  let listSrcCalls = 0;
+  const preloads = [];
+  const reads = [];
+  const findings = sweep({
+    base: "b",
+    head: "h",
+    read: (f) => {
+      reads.push(f);
+      return src[f] ?? "";
+    },
+    diff,
+    listSrc: () => {
+      listSrcCalls++;
+      return Object.keys(src);
+    },
+    linesAt: () => 0,
+    preload: (ref, files) => preloads.push({ ref, files }),
+  });
+  assert.deepEqual(findings, []);
+  assert.equal(listSrcCalls, 0);
+  assert.deepEqual(preloads, [{ ref: "h", files: [file, owner] }]);
+  assert.equal(reads.includes(other), false);
+
+  const leakSrc = {
+    ...src,
+    [file]: 'var k = "unowned_key"\n',
+    "sketches/core-loop/src/y.gd": 'var y = "prefix"unowned_key"suffix"\n',
+    "sketches/core-loop/src/z.gd": 'var z = ""unowned_key""\n',
+  };
+  const leakDiff = `+++ b/${file}\n@@ -0,0 +1,1 @@\n+var k = "unowned_key"\n`;
+  let leakListCalls = 0;
+  const leakPreloads = [];
+  const leakFindings = sweep({
+    base: "b",
+    head: "h",
+    read: (f) => leakSrc[f] ?? "",
+    diff: leakDiff,
+    listSrc: () => {
+      leakListCalls++;
+      return Object.keys(leakSrc);
+    },
+    linesAt: () => 0,
+    preload: (ref, files) => leakPreloads.push({ ref, files }),
+  });
+  assert.equal(leakListCalls, 1);
+  assert.equal(leakPreloads.length, 2);
+  assert.deepEqual(leakPreloads[1], { ref: "h", files: Object.keys(leakSrc) });
+  assert.equal(leakFindings.length, 1);
+  assert.equal(leakFindings[0].rule, "D4");
+  assert.match(leakFindings[0].message, /"unowned_key" is spelled in 3 src files/);
+});
+
+test("quotedKeysIn matches adjacent quotes identically to String.includes", () => {
+  const keys = new Set(["run_seed", "stage_index"]);
+  assert.deepEqual([...quotedKeysIn('foo "a"run_seed"b" bar', keys)], ["run_seed"]);
+  assert.deepEqual([...quotedKeysIn('""run_seed""', keys)], ["run_seed"]);
+  assert.deepEqual([...quotedKeysIn('"run_seed"stage_index"', keys)].sort(), [
+    "run_seed",
+    "stage_index",
+  ]);
+  assert.deepEqual([...quotedKeysIn('var s = "\\"run_seed\\""', keys)], []);
+  assert.deepEqual([...quotedKeysIn('var s = "\\"run_seed"', keys)], ["run_seed"]);
 });

@@ -90,7 +90,7 @@ func step(delta: float) -> void:
 	_step_cart(delta)
 
 
-func _kit():
+func _kit() -> Variant:
 	return combat.get_node("RivetKit")
 
 

@@ -481,7 +481,7 @@ func _init() -> void:
 	door.hook("hit", "companion_assist", _hook_companion_assist)
 
 
-func _stage_table():
+func _stage_table() -> Variant:
 	return stage_defs if stage_defs != null else ctx.stages
 
 
@@ -1933,8 +1933,17 @@ func punch_of(kind: String, force: float) -> float:
 			scale = _knob("winch_punch")
 		if kind == "ram" and ctx != null and ctx.tuning != null:
 			scale *= ctx.tuning.mod("ram_force")
-		return (row[0] + force * row[1]) * heft() * scale
+		return (row[0] + _part_punch() + force * row[1]) * heft() * scale
 	return force
+
+
+# The "+N punch" on the parts the player holds. It goes in before the ball's weight, so it counts as much in the last
+# park as in the first. Punch Rivet panels stay out: `panel_punch` adds them to the blow itself.
+func _part_punch() -> float:
+	var build = ctx.build if ctx != null else null
+	if build == null or not build.has_method("punch_bonus") or not build.has_method("panel_punch"):
+		return 0.0
+	return float(build.punch_bonus()) - float(build.panel_punch())
 
 
 func panel_punch(kind: String, cls: String) -> float:
@@ -2381,6 +2390,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				var eb := e as EnemyBase
 				eb.set_lod_horde_context(0, false)
 				eb.set_lod_tier(EnemyBase.LodTier.NEAR)
+				eb.set_afar(false)
 				eb.set_lod_separation(Vector3.ZERO)
 		return
 	_lod_last_count = enemies.size()
@@ -2761,7 +2771,7 @@ static func fused_bits(bits: int) -> int:
 	return ShotBits.union(bits, pierce)
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return presentation.get("audio") if presentation != null else null
 
@@ -2933,7 +2943,7 @@ func _on_slam_crack(at: Vector3, strength: float, _flatness: float) -> void:
 	var from := _ground_under(at)
 	var length := float(row.get("length", 8.0))
 	_lay_strip("slam_crack", from, from + heading * length, float(row.get("width", 2.5)),
-		float(row.get("mult", 0.5)) * punch_of("slam", Augments.SLAM_KNOCK * strength), float(row.get("life", 0.5)),
+		float(row.get("mult", 0.5)) * strength * punch_of("slam", Augments.SLAM_KNOCK), float(row.get("life", 0.5)),
 		float(row.get("knock", 8.0)))
 	for along in row.get("props", [2.0, 4.5, 7.0]):
 		ctx.break_props(from + heading * minf(float(along), length), float(row.get("prop_radius", 2.5)), "faultline_cap")
@@ -3104,7 +3114,7 @@ func _evolution_live(part_id: String) -> bool:
 	return ctx != null and ctx.run != null and Synergies.evolved_live(part_id, ctx.run.parts)
 
 
-func _field():
+func _field() -> Variant:
 	var build = ctx.build if ctx != null else null
 	return build.get("field") if build != null else null
 
@@ -3645,11 +3655,11 @@ func ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, sourc
 	return tally.ledger_hit(enemy, damage, from, knock, source) if tally != null else 0.0
 
 
-func cannon_floor(at: Vector3):
+func cannon_floor(at: Vector3) -> Variant:
 	return _cannon_floor(at)
 
 
-func cannon_audio():
+func cannon_audio() -> Variant:
 	return _cannon_audio()
 
 
@@ -3741,7 +3751,7 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 	return first_jump
 
 
-func _knob(name: String):
+func _knob(name: String) -> Variant:
 	return ctx.player.tree.knob(name)
 
 
@@ -4654,7 +4664,7 @@ static var _exposure_mesh: ArrayMesh
 static var _exposure_material: ShaderMaterial
 
 
-func _cannon_audio():
+func _cannon_audio() -> Variant:
 	var presentation = ctx.root.get("presentation")
 	return presentation.audio if presentation != null else null
 
@@ -4717,7 +4727,7 @@ func _cannon_line_fire(fraction: float, mult: float, target: Node3D) -> void:
 		audio.cannon_line(ctx.player.chain.combo)
 
 
-func _cannon_floor(at: Vector3):
+func _cannon_floor(at: Vector3) -> Variant:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.1,
 		at - Vector3.UP * Weapons.VOID_DROP, CannonAugments.WORLD_MASK))
@@ -6124,7 +6134,7 @@ static func _pinnable(enemy) -> bool:
 	return enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead()
 
 
-func _director():
+func _director() -> Variant:
 	var world = ctx.root.get_node_or_null("World") if ctx.root != null else null
 	var director = world.get("director") if world != null else null
 	if director == null:
@@ -6475,7 +6485,7 @@ func codex_entries() -> Array:
 	return CodexEntries.all()
 
 
-func _codex():
+func _codex() -> Variant:
 	return ctx.get("codex") if ctx != null else null
 
 
@@ -8017,13 +8027,13 @@ func _reset_w47_h1_state() -> void:
 		hfx.clear()
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
 
 
-func _h1_audio():
+func _h1_audio() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return pres.get("audio") if pres != null else null
 
