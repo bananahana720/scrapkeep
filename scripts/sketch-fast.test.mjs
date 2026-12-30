@@ -38,6 +38,7 @@ import {
   addFitting,
   guardFindings,
   readChanges,
+  uncheckedRepairs,
   bridgeFindings,
   canaries,
   classify,
@@ -3418,4 +3419,18 @@ test("a change to the game is read on both sides; a change to a test is not one"
   );
   assert.deepEqual(read("# guards: src/rig.gd spin_wheel\n"), []);
   assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
+});
+
+test("a repair of the game brings a check or says why not", () => {
+  const src = "sketches/core-loop/src/rig.gd";
+  const ask = (messages, paths = [src]) => uncheckedRepairs(messages, paths);
+  assert.deepEqual(ask(["fix(rig): the wheel turns\n\nbody", "docs: words"]), [
+    "fix(rig): the wheel turns",
+  ]);
+  assert.deepEqual(ask(["feat(rig): a new wheel", "Fixture for the wheel"]), []);
+  assert.deepEqual(ask(["fix: a"], [src, "sketches/core-loop/tests/rig_test.gd"]), []);
+  assert.deepEqual(ask(["fix: a"], [src, "scripts/sketch-lint.mjs"]), []);
+  assert.deepEqual(ask(["fix: a"], ["README.md"]), []);
+  assert.deepEqual(ask(["fix: a\n\nNo-check: only the look changed"]), []);
+  assert.equal(ask(["fix: a\n\nNo-check: "]).length, 1);
 });

@@ -1152,16 +1152,40 @@ export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
     (rel) =>
       FIT_FILE_RE.test(rel) && !/^(?:tests|tools)\//.test(rel) && !/^assets\/registry/.test(rel),
   );
-  return files.slice(0, FIT_FILES).map((rel) => {
-    const file = `${SKETCH}/${rel}`;
-    const at = (ref) => gitOptional(["show", `${ref}:${file}`], { cwd, trim: false }) ?? "";
-    return {
-      rel,
-      diff: gitOptional(["diff", "-U0", "--no-ext-diff", base, head, "--", file], { cwd }) ?? "",
-      old: at(base),
-      now: at(head),
-    };
-  });
+  const kept = files.slice(0, FIT_FILES);
+  if (kept.length === 0) return [];
+  // quirk: a pull request's checkout has no old files; one diff over all of them fetches them in one go.
+  const paths = kept.map((rel) => `${SKETCH}/${rel}`);
+  const whole =
+    gitOptional(["diff", "-U0", "--no-ext-diff", "--no-renames", base, head, "--", ...paths], {
+      cwd,
+    }) ?? "";
+  const diffs = new Map(
+    whole
+      .split(/^diff --git a\//m)
+      .slice(1)
+      .map((part) => [part.slice(SKETCH.length + 1, part.indexOf(" b/")), part]),
+  );
+  const at = (ref, rel) =>
+    gitOptional(["show", `${ref}:${SKETCH}/${rel}`], { cwd, trim: false }) ?? "";
+  return kept.map((rel) => ({
+    rel,
+    diff: diffs.get(rel) ?? "",
+    old: at(base, rel),
+    now: at(head, rel),
+  }));
+}
+
+const REPAIR_RE = /^(?:fix|hotfix|repair)\b/i;
+
+/** Repairs of the game that bring no check and do not say why, so the same fault could come back unseen. */
+export function uncheckedRepairs(messages, paths) {
+  const isGame = paths.some((file) => file.startsWith(`${SKETCH}/src/`) && file.endsWith(".gd"));
+  const hasCheck = paths.some(
+    (file) => file.startsWith(`${SKETCH}/tests/`) || file.startsWith("scripts/"),
+  );
+  if (!isGame || hasCheck || messages.some((text) => /^No-check: \S+ \S+/m.test(text))) return [];
+  return messages.map((text) => text.split("\n")[0]).filter((subject) => REPAIR_RE.test(subject));
 }
 
 /** What to write so that a later break of the same code calls up the tests of this change. */
@@ -2519,6 +2543,18 @@ async function runMain(registerCleanup) {
       stage("tests found by the code they guard", lost.length === 0, {
         note: lost.length ? `${lost.length} not found` : undefined,
         findings: lost,
+      });
+      const bare = uncheckedRepairs(
+        git(["log", "--no-merges", "--format=%B%x00", `${diffBase}..HEAD`])
+          .split("\0")
+          .map((text) => text.trim()),
+        changedPaths,
+      );
+      stage("repairs bring a check", bare.length === 0, {
+        note: bare.length
+          ? `add a test or a rule that fails without "${bare[0]}", or the line "No-check: <why>" in a commit message`
+          : undefined,
+        findings: bare,
       });
     }
     addFitting(selection.picked, rankTests(known, changedParts(changes)), {
