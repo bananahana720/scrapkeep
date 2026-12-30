@@ -154,6 +154,8 @@ func _run() -> void:
 
 	_game.run.add_cogs(555)
 	_game.run.parts.append_array(["scrap_armor", "heavy_breech"])
+	var fitted: Array[String] = _game.run.panels
+	fitted.append_array(["punch_rivet", "punch_rivet", "range_sight"])
 	await _die("lobber")
 	var eager := _to_rolling(true)
 	print("TIMING last hit to rolling, pressed at once %.2f s" % eager)
@@ -202,8 +204,11 @@ func _run() -> void:
 func _after_the_card(profile) -> void:
 	var slip = _morning.slip
 	var words := MossMornings.line(LastDay.last_hit(profile))
-	var parts: int = slip.said.get("parts", -1)
-	_t.check("M12 the slip says why, what went and what stayed", slip.said.get("line") == words and slip.said.get("cogs") == 555 and parts >= 2 and slip.said.get("tools", []).size() >= 4, str(slip.said))
+	var rows: Array = MorningCard.ledger_rows(slip.said)
+	_t.check("M12 the slip says why, what went and what stayed", slip.said.get("line") == words and rows[0] == ["Gone", "cogs", "555 cogs"] and rows[-1][0] == "Kept", str(slip.said))
+	var _apart: bool = _t.check("M12 every number has its word beside it, parts and panels apart", rows.size() == 4 and String(rows[1][2]).ends_with(" parts") and String(rows[2][2]) == "%d panels" % slip.said["panels"]
+		and slip.said["panels"] >= 3, str(rows))
+	var _one: bool = _t.eq("M12 one of a thing has the word for one", MorningCard.counted("panels", 1), "1 panel")
 	var stood := 0.0
 	while stood < 30.0:
 		_morning.step_slip(DT)
