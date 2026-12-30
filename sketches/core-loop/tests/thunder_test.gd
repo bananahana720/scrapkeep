@@ -8,6 +8,8 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 # The ball owns the thunder (src/core/thunder.gd):
@@ -149,14 +151,44 @@ func _guns() -> void:
 
 	await _quiet()
 	_game.ctx.events.sticky_detonated.emit(_game.player.shown_position() + Vector3.RIGHT * 3.0, false)
-	_juice.on_piece_shattered(5, _game.player.shown_position())
 	await process_frame
 	await process_frame
-	t.eq("b nor does a charge beside the ball, or what it breaks", _moved(), [[], []])
-	_juice.on_piece_shattered(5, _game.player.shown_position())
+	t.eq("b nor does a charge beside the ball", _moved(), [[], []])
+	await _breaks()
+
+
+# What `how` does to a piece of the park: [camera, pad], after making sure the piece broke.
+func _broken(what: String, how: Callable) -> Array:
+	await _quiet()
+	var at: Vector3 = _game.player.shown_position() + FAR
+	var pieces := Destructibles.new()
+	pieces.build({"destructible_rows": [
+		{"id": "camp", "tier": 3, "at": at, "size": Vector3(2.0, 3.0, 2.0), "hp": 1.0, "sets_off": ["next"]},
+		{"id": "next", "tier": 3, "at": at + FAR, "size": Vector3(2.0, 3.0, 2.0), "hp": 1.0},
+	]}, {"root": _game, "weight": _juice.on_piece_shattered})
+	pieces.finish_build()
+	how.call(pieces, at)
+	t.eq("%s breaks the piece" % what, pieces.intact_count(), 0)
 	await process_frame
 	await process_frame
-	t.check("b what no charge broke still moves them", not _moved()[1].is_empty())
+	pieces.teardown()
+	pieces.free()
+	return _moved()
+
+
+func _breaks() -> void:
+	var bolt := func(pieces, at): pieces.on_damage(at, 1.0, 9999.0, "damage")
+	var slam := func(pieces, at): pieces.on_blast(at, 3.0, "slam", 5, 5)
+	Thunder.on = false
+	t.check("a a piece shot down moves camera and pad", not (await _broken("a bolt", bolt))[1].is_empty())
+	Thunder.on = true
+	t.eq("b a piece shot down moves nothing, nor what it sets off", await _broken("a bolt", bolt), [[], []])
+	for id in Weapons.ALL + ["cannon_rail", "sticky", "scrap_rocket"]:
+		t.eq("b nor one broken by %s" % id, await _broken(id, func(pieces, at): pieces.on_blast(at, 3.0, id, 5, 5)), [[], []])
+	t.check("b one the ball breaks does", not (await _broken("a slam", slam))[1].is_empty())
+	t.check("b also while a charge goes off far away", not (await _broken("a slam", func(pieces, at):
+		_game.ctx.events.sticky_detonated.emit(at + Vector3.RIGHT * 50.0, false)
+		slam.call(pieces, at)))[1].is_empty())
 
 
 func _steps() -> void:

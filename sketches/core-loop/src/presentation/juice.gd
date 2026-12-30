@@ -714,9 +714,6 @@ func flush() -> void:
 	for h in _hits:
 		if h["kind"] == "sticky":
 			caught += 1
-	# What a charge breaks is the charge's work and not the ball's.
-	if Thunder.on and not _blasts.is_empty():
-		_weighed = _weighed.filter(func(record: Dictionary) -> bool: return record["fact"] != "piece_shattered")
 	var b_row := EventKinds.juice("sticky_detonated")
 	if not _blasts.is_empty():
 		var any_crit := false
@@ -936,7 +933,9 @@ func _on_boss_defeated() -> void:
 	weigh("boss_defeated", {}, player.shown_position() if player != null else Vector3.ZERO)
 
 
-func on_piece_shattered(tier: int, at: Vector3) -> void:
+func on_piece_shattered(tier: int, at: Vector3, by_gun := false) -> void:
+	if by_gun and Thunder.on:
+		return
 	var record := shatter_weight(tier)
 	if record.is_empty():
 		return
