@@ -23,7 +23,7 @@ So the game itself is a small target. The real exposure is around it: a **public
 **Saves and files from disk**
 - Read a save as plain JSON data and check its shape. Never decode objects from it, run it, or use a string from it as a path to load.
 - A broken, old or newer file must never crash the game or cost progress. This is about accidents, not attackers.
-- Developer flags stay in the builds we give to others. They are off by default and must not change a real save by accident (see [known gaps](#known-gaps)).
+- Developer flags stay in the builds we give to others. They are off by default and must not change a real save by accident: a start with any flag that `src/core/save_folder.gd` does not list as harmless plays in a save folder of its own. `--real-save` asks for the real one.
 
 **The public repository**
 - The hooks run only where they are installed, and without the private word list they check little more than home paths. Read your own diff, commit message and pull request text before you push.
@@ -69,7 +69,6 @@ Normal work also needs no security question: reading any file in the repository,
 ## Known gaps
 
 - The macOS build is signed for local use only and is not notarised by Apple, so it is not ready to hand to strangers.
-- `--dev` plays on the real save. Only tests, `--self-play` and `--sandbox` get a folder of their own, and `--sandbox` is not in exported builds.
 - The Godot MCP server is fetched by `npx` at a fixed version but without a checksum, and runs scripts without asking. Do not raise its version without reading what changed.
 - One coding-agent plugin in `.claude/settings.json` follows its publisher's newest version instead of a pinned one.
 - Blender's Python package is pinned by version only, and the compiled libraries in `addons/` and `native/` have no recorded checksum.

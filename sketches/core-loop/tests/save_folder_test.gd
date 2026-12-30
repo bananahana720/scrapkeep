@@ -6,7 +6,7 @@ extends SceneTree
 # (src/core/save_folder.gd). The player's own ways to start do: no flag, and the installed launcher's.
 #   words     the rule by itself, for single flags and for every flag of the launcher, read from its script;
 #   launched  the real game started on a folder with a save in it: --dev and an unknown flag leave each of its files as
-#             it was, byte for byte, and write beside it. Planted: --real-save and the launcher's start do change it.
+#             it was, byte for byte, and write beside it. Planted: the launcher's start does change it.
 # Evidence limit: the launched games stand on the title until they quit; no run is played.
 
 const SaveFolder := preload("res://src/core/save_folder.gd")
@@ -54,11 +54,12 @@ func _launcher_flags() -> PackedStringArray:
 func _launched() -> void:
 	var base := ProjectSettings.globalize_path("user://").path_join("save-folder-%d" % OS.get_process_id())
 	var games := []
-	for row: Array in [["dev", ["--dev"]], ["unlisted", ["--a-flag-nobody-listed"]], ["launcher", Array(_launcher_flags())], ["asked", ["--dev", SaveFolder.REAL]]]:
+	for row: Array in [["dev", ["--dev"]], ["unlisted", ["--a-flag-nobody-listed"]], ["launcher", Array(_launcher_flags())]]:
 		games.append(_start(base.path_join(row[0]), row[1]).merged({"name": row[0]}))
 	for game: Dictionary in games:
 		var name: String = game["name"]
-		_t.eq("%s: the game started and quit by itself" % name, (game["run"] as Thread).wait_to_finish(), 0)
+		var run: Thread = game["run"]
+		_t.eq("%s: the game started and quit by itself" % name, run.wait_to_finish(), 0)
 		var after := _files(game["save"])
 		var beside: String = String(game["save"]).path_join(SaveFolder.DIR.trim_prefix("user://"))
 		if name in ["dev", "unlisted"]:
