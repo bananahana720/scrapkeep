@@ -82,8 +82,6 @@ const KNOWN := [
 		"why": "the evolved rung's frame, as item_gen"},
 	{"path": "res://src/ui/shop_tile.gd", "colour": "HAZARD", "kind": "overload",
 		"why": "the strike through a core's cost is danger red; a cost is loss"},
-	{"path": "res://src/combat/actives/cutting_torch.gd", "colour": "HAZARD", "kind": "overload",
-		"why": "the cutting torch, a player active, draws in danger red"},
 	{"path": "res://src/combat/actives/lift_pulse.gd", "colour": "ANCIENT", "kind": "overload",
 		"why": "the lift pulse shock fan crest draws in ancient green"},
 	{"path": "res://src/presentation/player_fx.gd", "colour": "HAZARD", "kind": "ruled",
