@@ -2,8 +2,6 @@
 
 What Scrapkeep really exposes, what we guard, and what we leave alone on purpose. Use it to avoid both mistakes: being careless with the few things that matter, and hardening things nobody attacks.
 
-**Open question** marks a proposal the owner has not confirmed. Work with the proposal until they answer.
-
 ## What it is, seen from outside
 
 An offline single-player desktop game for Linux and macOS. It has no server, accounts, multiplayer, payments or mods. It opens no network connection and sends no telemetry. Its one way out is a credit link that opens the player's browser when pressed.
@@ -25,6 +23,7 @@ So the game itself is a small target. The real exposure is around it: a **public
 **Saves and files from disk**
 - Read a save as plain JSON data and check its shape. Never decode objects from it, run it, or use a string from it as a path to load.
 - A broken, old or newer file must never crash the game or cost progress. This is about accidents, not attackers.
+- Developer flags stay in the builds we give to others. They are off by default and must not be able to touch a real save by accident.
 
 **The public repository**
 - The hooks run only where they are installed, and without the private word list they check little more than home paths. Read your own diff, commit message and pull request text before you push.
@@ -71,7 +70,3 @@ Normal work also needs no security question: reading any file in the repository,
 
 - The macOS build is signed for local use only and is not notarised by Apple, so it is not ready to hand to strangers.
 - One editor plugin in `.claude/settings.json` follows its publisher's newest version instead of a pinned one.
-
-## Open questions
-
-1. **Developer flags in a build for strangers.** Proposal: they may stay, as long as they are off by default and cannot touch the real save by accident.
