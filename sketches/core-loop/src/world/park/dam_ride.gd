@@ -179,7 +179,9 @@ func carrying() -> bool:
 	return _carrying
 
 
-func step(delta: float, player, offers: Array, chosen: bool) -> bool:
+# `shops`: a piece hangs within the ball's reach. Whoever lies there without a key reads it, so the pickup's time rests. It
+# neither starts again nor ends a pickup that has begun.
+func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> bool:
 	reveal_in = maxf(0.0, reveal_in - delta)
 	_carrying = false
 	still = maxf(0.0, still - delta)
@@ -195,7 +197,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_collecting = false
 		_picked_up = false
 		_run_up = false
-	else:
+	elif not shops:
 		_idle += delta
 	if _idle >= pickup:
 		_collecting = true

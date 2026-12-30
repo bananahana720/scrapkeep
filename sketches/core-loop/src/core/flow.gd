@@ -1925,7 +1925,7 @@ func physics_step(delta: float) -> void:
 	if state == LAUNCH and not _launched and _exit_net != null and _caught_by_net(delta):
 		return
 	if riding_exit() and state in [GATES, LAUNCH]:
-		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH):
+		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH, ctx.build.racks.in_reach()):
 			var crest: Vector3 = _exit_ride.leaving(ctx.player.state.velocity, ctx.player)
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)
