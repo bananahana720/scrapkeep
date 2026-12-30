@@ -1,7 +1,8 @@
 extends SceneTree
 ## The way out of the second park on its river, looking up from low, as two players did. Every picture is taken three
 ## times of one frozen moment: with the cure, with the old rule, and with no river. For looking; never to be joined.
-##   -- --out=<absolute folder> [--pitch=0.25] [--speed=20] [--lane=0]
+##   -- --out=<absolute folder> [--pitch=0.25] [--speed=20] [--lane=0] [--front=1]
+## --front=1 turns the lens to look at the ball from ahead of it.
 ## `ball` is the share of the ball's place in the picture that the river changes; the lens height over the bed is printed too (the water is 0.75 m deep).
 
 const Game := preload("res://src/game.gd")
@@ -12,7 +13,7 @@ const PLACES: Array[float] = [337.0, 350.0, 363.0, 376.0, 389.0, 402.0, 415.0]
 const DIFFERS := 0.06
 
 var _out := ""
-var _args := {"pitch": 0.25, "speed": 20.0, "lane": 0.0}
+var _args := {"pitch": 0.25, "speed": 20.0, "lane": 0.0, "front": 0.0}
 
 
 func _initialize() -> void:
@@ -64,6 +65,7 @@ func _run() -> void:
 		if i % 90 == 0:
 			print("LOOK %d s, ball %s, %s" % [roundi(i / 90.0), player.shown_position().snapped(Vector3.ONE * 0.1), game.flow.state_name()])
 		game.camera.pitch = _args.pitch
+		game.camera.yaw = (Basis(Vector3.UP, PI * _args.front) * Basis.looking_at(Vector3.RIGHT)).get_euler().y
 		var ball: Vector3 = player.shown_position()
 		if ball.x < PLACES[next]:
 			continue
@@ -76,7 +78,7 @@ func _run() -> void:
 		paused = true
 		var cam: Camera3D = game.camera.cam
 		var ground: float = game.ctx.terrain.height(cam.global_position.x, cam.global_position.z)
-		var label := "x%03d" % int(PLACES[next])
+		var label := "%s_x%03d" % ["front" if _args.front > 0.0 else "back", int(PLACES[next])]
 		var shots := {}
 		for kind: String in ["cured", "before", "dry"]:
 			water.shader = before if kind == "before" else cured
