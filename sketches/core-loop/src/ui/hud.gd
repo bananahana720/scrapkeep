@@ -2355,7 +2355,9 @@ func objective_reading() -> Dictionary:
 	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
 	var job_key := ""
 	if id in ["park_first", "find_activity"]:
-		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+		var kind := String(lead.kind if id == "park_first" else site.id)
+		var another: bool = Objectives.OTHER_WORDS.has(kind) and game.world.stands_open(kind)
+		words = Objectives.lead_words(kind, another) if id == "park_first" else Objectives.activity_words(kind, activities.called(kind), another)
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
 		job_key = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
