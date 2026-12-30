@@ -1,5 +1,6 @@
 # PLANT --plant-no-glide -> [and never across the picture]
 # PLANT --plant-no-corner -> [the lamp is never on the gauge or the tools]
+# PLANT --plant-lamp-hops -> [in a turn it never hops to the other side of the spike]
 # PLANT --plant-lamp-over -> [the lamp is on no red spike], [a machine's head is on no red spike]
 extends SceneTree
 
@@ -57,6 +58,8 @@ func _initialize() -> void:
 	for hz: int in [60, 90, 120]:
 		_behind(t, hz, both)
 	_round_the_spike(t, wide, middle, both)
+	for hz: int in [60, 90, 120]:
+		_player_turns(t, hz, wide, middle, both)
 	quit(t.verdict())
 
 
@@ -101,6 +104,36 @@ func _round_the_spike(t: T, view: Rect2, centre: Vector2, corner: Array[Rect2]) 
 		t.eq("%s goes aside once at most for a spike that trembles" % what, hops, 0)
 		@warning_ignore("return_value_discarded")
 		t.check("%s stays near its place" % what, far < EdgeMarkers.ROUND_MOST, "%.2f" % far)
+
+
+# The player turns while the spike stands: goal and spike go round the picture together. The lantern stays on its side of the spike.
+func _player_turns(t: T, hz: int, view: Rect2, centre: Vector2, corner: Array[Rect2]) -> void:
+	var ball := centre + Vector2(0.0, 130.0)
+	var stood := 0
+	var hops := 0
+	var over := 0
+	for speed: float in [45.0, 90.0, 180.0, -90.0]:
+		for i in 72:
+			for off: float in [-0.25, -0.1, 0.1, 0.25]:
+				var held := 0.0
+				var aside := false
+				for frame in roundi(1.5 * hz):
+					var way := Vector2.from_angle(TAU * i / 72.0 + deg_to_rad(speed) * frame / hz)
+					var dir := way.rotated(off)
+					var spike: Array[Rect2] = [Rect2(ball + way * 140.0, Vector2.ZERO).expand(ball + way * 230.0).grow(18.0), Rect2(ball + way * 262.0, Vector2.ZERO).grow(36.0)]
+					var before := 0.0 if T.plant_active("--plant-lamp-hops") else held
+					var now := EdgeMarkers.round_danger(view, centre, dir, 20.0, corner, spike, before, false)
+					aside = aside or now != 0.0
+					hops += int(held * now < 0.0)
+					over += int(_covers(EdgeMarkers.edge_point(view, centre, dir.rotated(now), corner), dir, false, spike))
+					held = now
+				stood += int(aside)
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: the lamp stands aside in some turns" % hz, stood > 20, "%d turns" % stood)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: in a turn it never hops to the other side of the spike" % hz, hops, 0)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: and is never on it" % hz, over, 0)
 
 
 func _covers(tip: Vector2, dir: Vector2, head: bool, spike: Array[Rect2]) -> bool:

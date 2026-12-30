@@ -1272,12 +1272,14 @@ static func round_danger(view: Rect2, centre: Vector2, dir: Vector2, span: float
 	if held != 0.0 and clear.call(held, 0.0):
 		return held
 	var first := -1.0 if held < 0.0 else 1.0
-	var turn := ROUND_STEP
-	while turn <= ROUND_MOST:
-		for way: float in [first, -first]:
-			if clear.call(turn * way, ARROW_HOLD):
-				return turn * way
-		turn += ROUND_STEP
+	# A mark that stands aside keeps to that side of the spike while there is any place on it, or it would hop across in a turn.
+	for ways: Array in [[first], [-first]] if held != 0.0 else [[first, -first]]:
+		var turn := ROUND_STEP
+		while turn <= ROUND_MOST:
+			for way: float in ways:
+				if clear.call(turn * way, ARROW_HOLD):
+					return turn * way
+			turn += ROUND_STEP
 	return held
 
 
