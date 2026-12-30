@@ -1,6 +1,4 @@
-// Which tests know most about the code a change touches. Nothing here is a list somebody has to keep: it reads the
-// changed functions and the tests as they are now. A test whose own words do not lead to the function it guards says so
-// in a line of its own, "# guards: src/boss/mind.gd mount_offset"; found-again.mjs asks for that line and keeps it true.
+// quirk: a test whose own words do not lead to the function it guards says so: "# guards: src/boss/mind.gd mount_offset".
 
 const WORD_RE = /[A-Za-z_]\w{3,}/g;
 const FUNC_RE = /^(?:static\s+)?func\s+(\w+)/;
@@ -53,14 +51,13 @@ function touched(text, spans) {
   for (const { name, from, lines: body } of functionsOf(text)) {
     const inside = spans.filter(([a, b]) => a < from + body.length && b > from);
     if (inside.length === 0) continue;
-    // Outside a function only the changed lines speak for the change, not the whole head of the script.
+    // quirk: outside a function only the changed lines speak for the change, not the whole head of the script.
     const said = name ? body : inside.flatMap(([a, b]) => lines.slice(a, Math.min(b, body.length)));
     parts.push({ name, text: said.join("\n") });
   }
   return parts;
 }
 
-/** changes: [{ rel, diff, old, now }], the texts before and after ("" when there is none). */
 export function changedParts(changes) {
   const parts = new Map();
   for (const { rel, diff, old = "", now = "" } of changes) {
@@ -75,7 +72,6 @@ export function changedParts(changes) {
   return [...parts.values()];
 }
 
-/** tests: [[path, text]]. The part of the work that is the same for every change. */
 export function readTests(tests) {
   const users = new Map();
   const rows = [...tests].map(([test, text], at) => {
@@ -88,7 +84,6 @@ export function readTests(tests) {
   return { rows, users };
 }
 
-/** Tests by how much they share with the changed functions; the rarer a word, the more it counts. */
 export function rankTests({ rows, users }, parts) {
   const scores = new Float64Array(rows.length);
   const rare = (count) => Math.log(rows.length / count);
@@ -113,7 +108,6 @@ export function rankTests({ rows, users }, parts) {
     .sort((a, b) => b.score - a.score || a.test.localeCompare(b.test));
 }
 
-/** The "# guards:" lines that name a script or a function the game no longer has. */
 export function deadGuards(tests, sourceOf) {
   const dead = [];
   for (const [test, text] of tests)
@@ -125,10 +119,6 @@ export function deadGuards(tests, sourceOf) {
   return dead;
 }
 
-/**
- * The tests of this change that a later break of the same code would not call up: none of the changed files leads to
- * them within the first `places`. A new test always answers for itself; of tests that only changed, one is enough.
- */
 export function unfoundTests(known, changes, { added, edited, places }) {
   const own = new Set([...added, ...edited]);
   if (own.size === 0 || changes.length === 0) return [];

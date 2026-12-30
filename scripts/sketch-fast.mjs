@@ -98,7 +98,7 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
-// The tests that fit the change best run whatever else is asked for: the first few always, more while their time lasts.
+// quirk: the tests that fit the change best run whatever else is asked for: the first few always, more while their time lasts.
 export const FIT_ALWAYS = 5;
 export const FIT_BUDGET_MS = 60_000;
 export const FIT_MAX_MS = 150_000;
@@ -120,7 +120,11 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
   --pre <number>     also the tests of this pull request
-  --fold-timings <receipt.json ...>   take test times from receipts`;
+  --fold-timings <receipt.json ...>   take test times from receipts
+
+The tests that share the most rare words with the changed functions run first. A test they would not lead to names
+what it guards near its top:  # guards: src/combat/warden.gd on_struck
+A pull request that repairs the game brings a test or a rule, or a commit line that says why not:  No-check: <why>`;
 
 export const ALWAYS = [
   "tests/save_fuzz_test.gd",
@@ -1178,7 +1182,6 @@ export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
 
 const REPAIR_RE = /^(?:fix|hotfix|repair)\b/i;
 
-/** Repairs of the game that bring no check and do not say why, so the same fault could come back unseen. */
 export function uncheckedRepairs(messages, paths) {
   const isGame = paths.some((file) => file.startsWith(`${SKETCH}/src/`) && file.endsWith(".gd"));
   const hasCheck = paths.some(
@@ -1188,7 +1191,6 @@ export function uncheckedRepairs(messages, paths) {
   return messages.map((text) => text.split("\n")[0]).filter((subject) => REPAIR_RE.test(subject));
 }
 
-/** What to write so that a later break of the same code calls up the tests of this change. */
 export function guardFindings(index, known, changes, { touched, isNew }) {
   const own = touched.filter((rel) => /^tests\/[^/]+_test\.gd$/.test(rel) && index.files.has(rel));
   const scripts = changes.filter(({ rel }) => rel.endsWith(".gd") && index.files.has(rel));
