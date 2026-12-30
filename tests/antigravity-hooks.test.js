@@ -996,6 +996,7 @@ test("lets GitHub reads through and asks for every GitHub call that can change s
     "for r in 1 2; do gh api repos/owner/repo/actions/runs/$r -q .status; done",
     'state=$(gh api "repos/owner/$repo" --jq .name); echo "$state"',
     "gh api \\\n  repos/owner/repo",
+    'state="$(gh api repos/owner/repo)"',
     "gh repo list owner --limit 5",
     "gh api repos/{owner}/{repo}/pulls",
   ]) {
@@ -1038,6 +1039,8 @@ test("lets GitHub reads through and asks for every GitHub call that can change s
     "G='gh api'; $G -X DELETE repos/o/r/git/refs/heads/x",
     "G='gh api'; $G repos/o/r/issues -f title=x",
     "alias g='gh api'; g repos/o/r/issues -f title=x",
+    'C="gh api repos/o/r/issues"; $C -f title=x',
+    "alias g='gh api repos/o/r/issues'; g -f title=x",
     "E='x -X DELETE'; gh api repos/o/r/labels/$E",
     "E='x -f name=y'; gh api repos/o/r/labels/$E",
     "gh api repos/o/r > >(cat) -X DELETE",
