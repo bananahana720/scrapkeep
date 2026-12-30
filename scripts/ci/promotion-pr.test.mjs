@@ -70,7 +70,7 @@ test("godot-affected budget matches sketch-fast default and leaves 180s job time
 
   const tightTimeout = job.replace(/timeout-minutes:\s*\d+/, "timeout-minutes: 15");
   const tightErrors = validateGodotAffectedBudget(tightTimeout, minBudgetS);
-  assert.ok(tightErrors.some((msg) => /timeout 900s < budget 900s \+ 180s/.test(msg)));
+  assert.ok(tightErrors.some((msg) => /timeout 900s < budget 1320s \+ 180s/.test(msg)));
 });
 
 test("ci-gate accepts a skipped godot-affected and the merge queue still runs godot-full", () => {
