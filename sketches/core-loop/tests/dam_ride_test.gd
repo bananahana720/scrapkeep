@@ -9,7 +9,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t
+var t: T
 var game
 var samples: Array = []
 var writes := 0
