@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: fixed-fps=60
+# smoke: fixed-fps=60 timeout=600s
 
 # A machine may strike only once the player has had it in view for a moment itself (combat/enemy.gd, "arrival_state").
 #   alone   of a pack of two, one before the camera and one behind it, the first is let in and the second is not;

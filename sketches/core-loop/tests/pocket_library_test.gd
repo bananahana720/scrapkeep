@@ -244,7 +244,9 @@ func _unchanged() -> void:
 	var s = acts.site("enemy_camp")
 	var want := {"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
 		"pay": {"scrap": 180, "named": "hot_rivets", "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
-			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"}}
+			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp",
+			"held_by": "Enemy outpost", "held_do": "Smash it for a part"},
+		"comes_m": 6.0}
 	t.eq("unassigned wash_camp keeps its named part and starter rewards", s.rule, want)
 	t.eq("unassigned wash_camp pays its named part as at c81cec4", acts.pay_table(s), {"named": "hot_rivets", "rarities": ["common"]})
 	t.check("unassigned wash_camp footprint equals c81cec4", s.footprint == Vector3(32, 8, 32) and s.fog._size == Vector3(32, 8, 32))
