@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=300s
 # PLANT --plant-no-line -> [hall 1: the goal line asks for one of the arches]
-# PLANT --plant-no-lamp -> [hall 1: a lamp points to the place to go, hall 2: a lamp points to the place to go]
+# PLANT --plant-no-lamp -> [hall 1: a lamp points to the place to go], [hall 2: a lamp points to the place to go]
 # PLANT --plant-aside -> [hall 1: the goal line stands in the middle, after a second win too]
 # PLANT --plant-early -> [hall 2: the first moments after the win stay quiet]
 # PLANT --plant-sent-back -> [hall 2: a ball that has left is not sent back]
@@ -23,6 +23,8 @@ const CLEARED_S := 0.2
 const QUIET_S := 1.5
 const GUIDED_S := 3.5
 const WATCH_S := 5.0
+# Hall 2 clears the display for its last scene. The lamp stays through it, until the hall lets go.
+const SCENE_S := 8.0
 const LEFT_S := 1.0
 # After a second win a card takes the line's place for a while. The watch ends after the line is back.
 const AGAIN_S := 5.5
@@ -90,7 +92,7 @@ func _hall(world: int) -> void:
 	var watched := 0
 	var unlit := 0
 	var unsaid := 0
-	for i in int(WATCH_S * HZ):
+	for i in int((WATCH_S if world == 1 else SCENE_S) * HZ):
 		var goals := _goals()
 		_look_away(middle, goals)
 		await physics_frame
@@ -178,7 +180,7 @@ func _line() -> String:
 
 func _lamp() -> bool:
 	var marks = _game.hud.edge_markers
-	return marks.is_visible_in_tree() and marks.shown().any(func(mark: Dictionary) -> bool: return mark.has("scale"))
+	return marks.is_visible_in_tree() and marks.modulate.a > 0.5 and marks.shown().any(func(mark: Dictionary) -> bool: return mark.has("scale"))
 
 
 func _frames(seconds: float) -> void:

@@ -764,7 +764,12 @@ func _clear_for_scene(on: bool) -> void:
 	if _scene_tween != null:
 		_scene_tween.kill()
 	_scene_tween = create_tween().set_parallel(true)
+	# A way out that stands open keeps its lamp: the scene asks nothing, but who wants to go sees where.
+	@warning_ignore("unsafe_method_access")
+	var way_on: bool = on and game.flow.has_method("won_way_out") and game.flow.won_way_out().is_finite()
 	for part in get_children():
+		if way_on and part == edge_markers:
+			continue
 		if part is CanvasItem:
 			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
 		elif part is CanvasLayer:
