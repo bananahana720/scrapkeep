@@ -2041,6 +2041,8 @@ func _crosses_under_spray(enter: Callable) -> bool:
 	if not riding_exit() or float(_spraying().call("covered")) < SPRAY_SHUT:
 		return false
 	var host: Node = ctx.root
+	# From the first piece on nothing is written until the next park is entered.
+	keep_soon()
 	return host.has_method("cross_under_spray") and bool(host.call("cross_under_spray", enter))
 
 

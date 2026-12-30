@@ -2,10 +2,11 @@
 extends SceneTree
 
 # Rule: while the next park is entered a piece a picture behind the spray of a crest, a game that is closed after any of
-# the pieces keeps everything: the park just left with what it paid, or the entrance of the next one. And no page opens
+# the pieces keeps everything: the park just left with all it paid, up to the crest, or the entrance of the next one. And no page opens
 # until the next park has been drawn: a title that is asked for from there would leave half a crossing behind.
 # The driver is a stand-in, so that this works without a picture.
-# Seen red by hand: without _entering in flow.gd the first loses the park, without enters_covered in pause_menu.gd a page opens.
+# Seen red by hand: without _entering in flow.gd the first loses the park, without keep_soon in
+# _crosses_under_spray the last seconds before the crest, without enters_covered in pause_menu.gd a page opens.
 
 const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
@@ -93,7 +94,9 @@ func _run() -> void:
 	for _i in floori(RIDE_MOST_S * hz):
 		if InPieces.is_open():
 			break
+		run.scrap += 1
 		await physics_frame
+	var earned: int = run.scrap
 	var _ok := _t.check("(premise) the crest is crossed a piece a picture", InPieces.is_open())
 
 	var lost: Array[String] = []
@@ -107,7 +110,7 @@ func _run() -> void:
 			flow.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 			var kept := _kept(flow, played.path)
 			stages[kept[0]] = true
-			if kept[1] < SCRAP:
+			if kept[1] < earned:
 				lost.append("after %d: park %d with %d" % [InPieces.done, kept[0], kept[1]])
 		else:
 			drawn_first += 1
