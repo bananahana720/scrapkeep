@@ -18,6 +18,7 @@ The check is a test this change adds or edits. Is the code covered by an older o
 Can nothing turn red, because only the look, the speed or the wording of the code changed, say so:
   No-check: only the colour of the lamps
 Changes to comments and to words in quotes need neither.
+A test that is red only because it calls something the change adds is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the question whether there is a check at all
   --godot   only the checks that run the game`;
@@ -200,17 +201,18 @@ export async function prove(tries, { need, runOne, takeOutChange, log, limitMs =
       seen.push({ name, proven: false });
       continue;
     }
+    const isWeak = verdict === "name";
     log(
-      `  ${name} turns red without the change${verdict === "name" ? ", though only because it asks for something new" : red} (${Math.round(without.ms / 1000)} s)`,
+      `  ${isWeak ? "WEAK: " : ""}${name} turns red without the change${isWeak ? ", but only because it asks for something the change adds" : red} (${Math.round(without.ms / 1000)} s)`,
     );
-    seen.push({ name, proven: true, verdict });
-    if (need !== "all") break;
+    seen.push({ name, proven: !isWeak, isWeak });
+    if (need !== "all" && !isWeak) break;
   }
-  const isProven =
-    need === "all"
-      ? seen.length === tries.length && seen.every((row) => row.proven)
-      : seen.some((row) => row.proven);
-  return { isProven, seen, spent };
+  const holds = (isGood) =>
+    need === "all" ? seen.length === tries.length && seen.every(isGood) : seen.some(isGood);
+  const isProven = holds((row) => row.proven);
+  const isWeak = !isProven && holds((row) => row.proven || row.isWeak);
+  return { isProven, isWeak, seen, spent };
 }
 
 async function main(argv) {
@@ -294,7 +296,7 @@ async function main(argv) {
       testTimeoutMs(source, 1),
     );
   };
-  const { isProven, spent } = await prove(tries, {
+  const { isProven, isWeak, spent } = await prove(tries, {
     need: plan.state === "named" ? "all" : "one",
     runOne,
     takeOutChange: () => (putBack = takeOut(root, plan.code)),
@@ -303,6 +305,13 @@ async function main(argv) {
   const seconds = Math.round(spent / 1000);
   if (isProven) {
     console.log(`prove-check pass in ${seconds} s`);
+    return 0;
+  }
+  if (isWeak) {
+    const say =
+      "weak check, not a proof: the test is red without the change only because it calls something the change adds. Let it look at what the player or the tool gets";
+    console.log(`prove-check WEAK in ${seconds} s: ${say}`);
+    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Weak check::${say}`);
     return 0;
   }
   console.log(

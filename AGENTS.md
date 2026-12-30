@@ -13,7 +13,7 @@ Every model call re-reads the whole conversation: put independent reads, searche
 
 ## Every change proves its check
 
-Mistakes are prevented by the process, not by memory. Give each change a second small agent that writes the quickest check that would have caught the mistake, and shows that it fails without the change. A type or a lint rule beats a test. Is it covered already, add none: write `Check: <that test>` in a commit message. Can nothing turn red, write `No-check: <why>`. A new test has 60 s. `npm run prove:check` takes the change out, runs the check and puts the change back; the pull request does the same.
+Process, not memory, prevents mistakes. A second small agent writes the quickest check (type or lint rule before test, 60 s at most) and shows it red without the change. Already covered: `Check: <test>` in a commit message. Nothing can turn red: `No-check: <why>`. `npm run prove:check` proves it.
 
 ## Verification map
 
@@ -24,7 +24,7 @@ Mistakes are prevented by the process, not by memory. Give each change a second 
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test the changed code does not lead to says what it guards: `# guards: src/a.gd func_name`.
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test its code does not lead to says `# guards: src/a.gd func_name`.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
 - `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
 - `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).

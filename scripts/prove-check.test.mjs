@@ -87,6 +87,7 @@ function lab(results) {
       runOne: (name) => {
         runs.push(`${name}${isOut ? "-" : "+"}`);
         const ok = results[name][isOut ? 0 : 1];
+        if (ok === "name") return { ok: false, scriptErrors: 1, ms: 1 };
         if (ok === null) throw new Error("stopped");
         return { ok, ms: 1, checks: [] };
       },
@@ -108,4 +109,18 @@ test("the change comes back when a run is stopped", async () => {
   const one = lab({ bad: [null, true] });
   await assert.rejects(one.go(["bad"], "one"), /stopped/);
   assert.equal(one.isOut(), false);
+});
+
+test("a test that only misses a new name is weak, and a real proof is still looked for", async () => {
+  const results = { newName: ["name", true], good: [false, true], deaf: [true, true] };
+  const both = lab(results);
+  const found = await both.go(["newName", "good"], "one");
+  assert.deepEqual(
+    [found.isProven, found.isWeak, both.runs.includes("good-")],
+    [true, false, true],
+  );
+  const weak = await lab(results).go(["newName", "deaf"], "one");
+  assert.deepEqual([weak.isProven, weak.isWeak], [false, true]);
+  const named = await lab(results).go(["newName", "deaf"], "all");
+  assert.deepEqual([named.isProven, named.isWeak], [false, false]);
 });
