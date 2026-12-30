@@ -76,7 +76,7 @@ func setup(game_ref) -> void:
 	spikes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spikes.texture_filter = texture_filter
 	spikes.z_index = ON_TOP
-	spikes.draw.connect(_draw_spikes)
+	var _drawn := spikes.draw.connect(_draw_spikes)
 	add_child(spikes)
 
 

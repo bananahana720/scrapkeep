@@ -1259,8 +1259,8 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 static func round_danger(view: Rect2, centre: Vector2, dir: Vector2, span: float, corner: Array[Rect2], danger: Array[Rect2], held: float, head: bool) -> float:
 	if danger.is_empty():
 		return 0.0
-	var clear := func(turn: float, gap: float) -> bool:
-		var tip := edge_point(view, centre, dir.rotated(turn), corner)
+	var clear := func(aside: float, gap: float) -> bool:
+		var tip := edge_point(view, centre, dir.rotated(aside), corner)
 		var foot := edge_footprint(tip, dir, span, head)
 		if not head:
 			# The lamp behind its arrow, at its largest.

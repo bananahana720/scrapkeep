@@ -93,9 +93,13 @@ func _round_the_spike(t: T, view: Rect2, centre: Vector2, corner: Array[Rect2]) 
 				if EdgeMarkers.round_danger(view, centre, dir, 20.0, corner, none, held, head) != 0.0:
 					over += 1
 		var what := "a machine's head" if head else "the lamp"
+		@warning_ignore("return_value_discarded")
 		t.check("%s meets the spike in this test" % what, met > 20, "%d times" % met)
+		@warning_ignore("return_value_discarded")
 		t.eq("%s is on no red spike" % what, over, 0)
+		@warning_ignore("return_value_discarded")
 		t.eq("%s goes aside once at most for a spike that trembles" % what, hops, 0)
+		@warning_ignore("return_value_discarded")
 		t.check("%s stays near its place" % what, far < EdgeMarkers.ROUND_MOST, "%.2f" % far)
 
 

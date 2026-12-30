@@ -336,8 +336,11 @@ func _spike_round(hz: int) -> void:
 			out += int(not screen.encloses(key))
 			jumps += int(before.distance_to(key.position) > 60.0)
 			before = key.position
+		@warning_ignore("return_value_discarded")
 		_t.eq("%d Hz, %d other machines: the big key is off every red spike" % [hz, others.size()], over, 0)
+		@warning_ignore("return_value_discarded")
 		_t.eq("%d Hz, %d other machines: and on the screen" % [hz, others.size()], out, 0)
+		@warning_ignore("return_value_discarded")
 		_t.check("%d Hz, %d other machines: it jumps at most six times in a whole round" % [hz, others.size()], jumps <= 6, "%d times" % jumps)
 		var at := _keys.word_rects()[0]
 		jumps = 0
@@ -347,6 +350,7 @@ func _spike_round(hz: int) -> void:
 			_keys.step(1.0 / hz, _view({"boost": true}))
 			jumps += int(before.distance_to(_keys.word_rects()[0].position) > 1.0)
 			before = _keys.word_rects()[0].position
+		@warning_ignore("return_value_discarded")
 		_t.check("%d Hz, %d other machines: a spike that trembles at its edge sends it away once" % [hz, others.size()], jumps <= 1, "%d times" % jumps)
 		for machine in _machines:
 			LandingBook.cancel(machine)
@@ -377,6 +381,7 @@ func _ordinary_and_spike() -> void:
 	var ring := _game.hud.stop_ring
 	ring.boxes = [usual[0]]
 	var moved := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
 	_t.check("an ordinary key is off the red spike", moved.size() == 1 and not moved[0].intersects(usual[0]), "%s, spike %s" % [moved, usual])
 	ring.boxes.clear()
 

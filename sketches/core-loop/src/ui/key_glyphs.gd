@@ -937,7 +937,9 @@ func _off_spikes(places: Array[Rect2], names: Array, taken: Array[Rect2], never:
 # With the air the plate of the big key takes round it.
 func _spikes() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for room: Rect2 in game.hud.stop_ring.rooms():
+	@warning_ignore("unsafe_method_access")
+	var rooms: Array[Rect2] = game.hud.stop_ring.rooms()
+	for room in rooms:
 		out.append(room.grow((PLATE_PAD + InstrumentKit.TAG_ROOM) * URGENT_SCALE))
 	return out
 
