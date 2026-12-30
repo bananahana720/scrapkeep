@@ -43,6 +43,8 @@ func _initialize() -> void:
 	_starts()
 	Parts.Synergies.table = before
 	Parts.reset_for_tests()
+	# It names itself as its own signals, which would keep it alive past the end.
+	_run.events = null
 	quit(t.verdict())
 
 
