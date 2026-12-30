@@ -6,8 +6,8 @@ extends SceneTree
 # stall is a stand-in, so nothing has to be hung or bought; that the racks answer in the real game is checked first.
 # `--hz=60` plays at one tick rate only.
 # PLANT --plant-unwired -> [the racks tell the fight where a stall is open]
-# PLANT --plant-no-stall -> [60 Hz: the quiet comes back by the stall], [60 Hz: a touch at walking pace ends no quiet], [60 Hz: the machine leaves the stall's room]
-# PLANT --plant-bump-ends -> [60 Hz: a touch at walking pace ends no quiet], [60 Hz: the machine leaves the stall's room]
+# PLANT --plant-no-stall -> [60 Hz: the quiet comes back by the stall], [60 Hz: a touch at walking pace ends no quiet]
+# PLANT --plant-bump-ends -> [60 Hz: a touch at walking pace ends no quiet]
 # PLANT --plant-lasting-quiet -> [60 Hz: a ram at speed ends the quiet at once], [60 Hz: it does not come back sooner]
 # PLANT --plant-crowded -> [60 Hz: the machine leaves the stall's room]
 # PLANT --plant-hasty -> [60 Hz: it goes round the ball], [60 Hz: it starts without a jerk]

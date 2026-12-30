@@ -1690,6 +1690,7 @@ func reset_for_pool() -> void:
 	_clear_rank()
 	_knockdown_left = 0.0
 	_shunned = Vector3.INF
+	stand_back(Vector3.INF, 0.0)
 	_lod_shadow_state = -1
 	_status_dense = false
 	_far_yaw_cached = INF
