@@ -3,11 +3,12 @@ extends SceneTree
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 const MissSign := preload("res://src/ui/miss_sign.gd")
 
 # The picture of how a Warden is broken comes only to a player who does not find out alone, never
-# lies over the ball, the machine or a red warning, and stops for good once two pieces are off.
+# lies over the ball, the machine or a red warning, and stops for good once the last piece is off.
 # `-- --plant-deaf` hides the broken pieces from it and must turn this red.
 
 const RATES := [60, 90, 120]
@@ -123,7 +124,10 @@ func _clock(delta: float) -> void:
 	_until(false, delta)
 	_warden.broken = 2
 	_step(delta)
-	_t.eq("after the second piece it never comes again", _until(true, delta, 300.0), -1.0)
+	_t.near("the last piece has a picture of its own, after forty seconds again", _until(true, delta) + delta, 40.0, close)
+	_warden.broken = 3
+	_step(delta)
+	_t.eq("after the last piece none comes again", _until(true, delta, 300.0), -1.0)
 
 
 func _waves() -> void:
@@ -178,19 +182,34 @@ func _places() -> void:
 	_taken.clear()
 	_step(0.05)
 	_t.check("and comes as soon as there is one", _sign.shown())
-	_taken.append(_sign.rect())
-	_step(0.05)
-	_t.check("what comes under it sends it away", not _sign.shown())
-	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
-	_t.check("in another place", not _sign.rect().intersects(_taken[0]), str(_sign.rect()))
-	_t.near("and stands its whole time", _until(false, 0.05), WayPicture.SHOWN_S, 0.11)
-	_until(true, 0.05)
-	for i in ceili(WayPicture.READ_S / 0.05):
+	var place := _sign.rect()
+	_taken.append(place)
+	var stood := 0.05
+	while _sign.shown() and _sign.rect() == place and stood < 2.0:
 		_step(0.05)
+		stood += 0.05
+	_t.check("what comes under it sends it to another place, without a break", _sign.shown() and not _sign.rect().intersects(place), str(_sign.rect()))
+	_t.near("and not before it stood there for a moment", stood, WayPicture.STAY_S, 0.11)
+	_t.near("its time runs on", _until(false, 0.05) + stood, WayPicture.SHOWN_S, 0.16)
+	var all := Rect2(Vector2.ZERO, _sign.size)
 	_taken.clear()
-	_taken.append(_sign.rect())
+	_until(true, 0.05)
+	for i in 20:
+		_step(0.05)
+	_taken.append(all)
 	_step(0.05)
-	_t.near("read and then pushed away, it takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
+	_t.check("with no free place left it goes", not _sign.shown())
+	_taken.clear()
+	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
+	_t.near("for the rest of its time", _until(false, 0.05), WayPicture.READ_S, 0.11)
+	_until(true, 0.05)
+	for i in ceili(WayPicture.READ_S / 0.05) + 1:
+		_step(0.05)
+	_taken.append(all)
+	_step(0.05)
+	_t.check("read, it goes as well", not _sign.shown())
+	_taken.clear()
+	_t.near("and takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
 
 
 # Who never broke two pieces gets it as the fight begins, wave or not, and has longer to read it.
@@ -209,6 +228,14 @@ func _newcomers() -> void:
 	_warden.broken = 2
 	_step(0.05)
 	_t.eq("two pieces and it is learned, once", known, ["dam"])
+	_t.near("the last third is new again: its own picture comes at once", _until(true, 0.05), WayPicture.NEW_LAST_S, 0.11)
+	_t.near("and stands for five seconds too", _until(false, 0.05), WayPicture.NEW_SHOWN_S, 0.11)
+	_t.eq("two pieces alone do not teach the last third", known, ["dam"])
+	# As in the game: he is freed with his last piece, and the fall itself is told.
+	_warden.free()
+	_sign.fell()
+	_t.eq("his fall does", known, ["dam", "dam_last"])
+	_warden = null
 	_begin()
 	_t.near("in the next fight it waits its fifteen seconds", _until(true, 0.05), WayPicture.FIRST_S, 0.11)
 	_sign.knows = Callable()
@@ -276,6 +303,9 @@ func _miss_steps_aside() -> void:
 	_t.check("a blow that counts takes it away", not plate.shown())
 	_warden.mount_driver = null
 	plate.queue_free()
+	for key: String in MissSign.WORDS:
+		var wide := UiFonts.bold().get_string_size(MissSign.WORDS[key], HORIZONTAL_ALIGNMENT_LEFT, -1, MissSign.FONT).x
+		_t.check("there is room for \"%s\"" % MissSign.WORDS[key], wide <= MissSign.BOX.x - MissSign.ICON - 3.0 * MissSign.PAD, str(wide))
 
 
 func _ground(at: Vector2) -> Vector3:
