@@ -368,7 +368,7 @@ func _put_off() -> void:
 	if T.plant_active("--plant-lost-later"):
 		shop.pick.later.disconnect(shop.put_off)
 		shop.pick.later.connect(shop.close_pick)
-		Signal(shop.pick, &"later").connect(shop.open_pick)
+		var _linked := Signal(shop.pick, &"later").connect(shop.open_pick)
 	shop.armed = true
 	_game.player.source.hold = {"brake_held": true}
 	await _until(func(): return _game.flow.slow())
