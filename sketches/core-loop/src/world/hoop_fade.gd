@@ -32,6 +32,9 @@ const RIM := 0.16
 # It thins and comes back over this time at least, in even steps for the eye. So that it is thin when it has to be, it looks as far ahead.
 # It comes back only when nothing has asked it to thin for as long: the ball moves in ticks, so what lies ahead trembles.
 const FADE_S := 0.18
+# The look ahead is a straight line, and a ride turns at the big wheels. What stands before the lens or the ball without having
+# been seen coming thins in this time.
+const LATE_S := 0.05
 # A lens faster than this has been set down somewhere else, and what stands there is seen at once as it should be.
 const CUT_MPS := 140.0
 # Farther from the lens than this, and not between it and the ball, nothing thins, however fast the lens comes.
@@ -76,6 +79,8 @@ var _step_s := 0.0
 var _rolls := false
 var _calm_s := 0.0
 var _own_paints := {}
+# What a view will wear later: its mesh, the thin paint and the whole one.
+var _awaited: Array[Array] = []
 
 
 static func reset_for_tests() -> void:
@@ -239,11 +244,18 @@ func show_only(seen: float) -> void:
 func repaint(view: MeshInstance3D, paint: Material) -> void:
 	for e in _entries:
 		if e["view"] == view:
-			e["opaque"].fill(paint)
-			e["faded"].fill(_fade_material_for(paint))
-			_dress(view, e["faded"] if _is_fading else e["opaque"], true)
+			var opaque: Array[Material] = e["opaque"]
+			var faded: Array[Material] = e["faded"]
+			opaque.fill(paint)
+			faded.fill(_fade_material_for(paint))
+			_dress(view, faded if _is_fading else opaque, true)
 			if _is_fading:
 				_apply(_alpha)
+
+
+# A paint this view changes to in play: its thin twin is compiled before that.
+func will_wear(view: MeshInstance3D, paint: Material) -> void:
+	_awaited.append([view.mesh, _fade_material_for(paint), paint])
 
 
 # It looks no more for itself and stays seen as much as this.
@@ -267,6 +279,8 @@ func _enter_tree() -> void:
 		LensWatch.join(self, _ring.global_position, _ring.to_global(_post), _radius + WAKES_M, true)
 	for e in _entries:
 		_make_ready(e)
+	for row in _awaited:
+		LensWatch.ready_paint(self, row[0], row[1], row[2])
 
 
 func _exit_tree() -> void:
@@ -298,11 +312,12 @@ func _make_ready(e: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not _look(delta):
 		return
-	var seen := _seen_from(_eye, _ball)
+	var now := _seen_from(_eye, _ball)
+	var seen := now
 	if _rolls:
-		seen = minf(seen, _seen_from(_eye_ahead, _ball_ahead))
+		seen = minf(now, _seen_from(_eye_ahead, _ball_ahead))
 		_calm_s = 0.0 if seen < _alpha else _calm_s + _step_s
-		seen = _stepped(_alpha, seen, _calm_s)
+		seen = _stepped(_alpha, seen, _calm_s, now)
 	_apply(seen)
 
 
@@ -330,11 +345,15 @@ func _look(delta: float) -> bool:
 	return true
 
 
-# One picture's step from what was seen to what should be.
-func _stepped(was: float, wanted: float, calm_s: float) -> float:
+# One picture's step from what was seen to what should be. `now`: what should be seen without the look ahead.
+func _stepped(was: float, wanted: float, calm_s: float, now: float) -> float:
 	if wanted >= was and calm_s < FADE_S:
 		return was
-	return EvenFade.seen(move_toward(EvenFade.gone(was), EvenFade.gone(wanted), _step_s / FADE_S))
+	var gone := EvenFade.gone(was)
+	var step := move_toward(gone, EvenFade.gone(wanted), _step_s / FADE_S)
+	if now < was:
+		step = maxf(step, move_toward(gone, EvenFade.gone(now), _step_s / LATE_S))
+	return EvenFade.seen(step)
 
 
 # `ball`: INF where there is none.

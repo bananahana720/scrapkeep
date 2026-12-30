@@ -38,6 +38,7 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	if piece == CRADLE:
 		_lamp.material_override = _cold
 		_fade = HoopFade.attach_held(model)
+		_fade.will_wear(_lamp, _hot)
 	reset()
 
 
