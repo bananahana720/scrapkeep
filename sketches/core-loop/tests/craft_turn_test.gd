@@ -357,8 +357,9 @@ func _world_opens_it() -> void:
 
 # The wait between two choices is over all this time: only the rule under test keeps a card away.
 func _wait_is_over() -> void:
+	var wait: ChoiceWait = _game.flow.choice_wait
 	for i in 60:
-		_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
+		wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 		await physics_frame
 
 
@@ -367,7 +368,7 @@ func _put_off() -> void:
 	if T.plant_active("--plant-lost-later"):
 		shop.pick.later.disconnect(shop.put_off)
 		shop.pick.later.connect(shop.close_pick)
-		shop.pick.later.connect(shop.open_pick)
+		Signal(shop.pick, &"later").connect(shop.open_pick)
 	shop.armed = true
 	_game.player.source.hold = {"brake_held": true}
 	await _until(func(): return _game.flow.slow())

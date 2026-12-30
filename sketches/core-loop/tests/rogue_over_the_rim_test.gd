@@ -14,5 +14,5 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = RATE
 	await _enter(maps.find(ISLANDS) + 1)
 	await _over_the_rim(RATE)
-	game.free()
+	(game as Node).free()
 	quit(t.verdict())
