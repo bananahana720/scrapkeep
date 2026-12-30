@@ -9,7 +9,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t: T
+var t
 var game
 var samples: Array = []
 var writes := 0
@@ -47,7 +47,8 @@ func _run() -> void:
 		crest_at = game.player.shown_position()
 		aim = Vector2(game.camera.yaw, game.camera.pitch))
 	var args := OS.get_cmdline_user_args()
-	t.check("the racks tell the flow whether a piece is in reach", game.flow.piece_in_reach == game.build.racks.in_reach)
+	var checker: T = t
+	var _wired := checker.check("the racks tell the flow whether a piece is in reach", game.flow.piece_in_reach == game.build.racks.in_reach)
 	var rates := [60, 90, 120]
 	for arg in args:
 		if arg.begins_with("--rate="):
