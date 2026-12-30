@@ -2,8 +2,6 @@
 
 What Scrapkeep is, who it is for, and how to choose when two good things collide. How it looks and feels is in [DESIGN.md](DESIGN.md); what we protect is in [SECURITY.md](SECURITY.md).
 
-**Open question** marks a proposal the owner has not confirmed. Work with the proposal until they answer.
-
 ## What it is
 
 You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D role-playing roguelite: roll, bank, launch, grapple and smash through open parks, build a pilot's kit, and beat the machines that run the place.
@@ -27,7 +25,7 @@ The target is a finished alpha of about 90 minutes (never under 75, measured), g
 - Flat stat upgrades ("+10 % damage"), generic elemental damage over time, or enemies that are only a pile of health.
 - A shop, or a second health bar, during a fight.
 - Waiting, grinding, or tutorials made of text.
-- **Open question.** Proposal: no multiplayer, no accounts, no online service, no ads and nothing to buy with real money, in this alpha or later.
+- Multiplayer, accounts, online services, ads, or anything to buy with real money. Not in the alpha and not later: do not suggest them or build towards them.
 
 ## When two principles collide
 
