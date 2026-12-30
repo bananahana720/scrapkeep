@@ -13,6 +13,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
@@ -89,6 +90,9 @@ const MAX_PROMPTS := 1
 const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3, "fire": 1}
 const LINE_STAND := 1.5
 const RELEASE_GAIN := 0.8
+# The aim slips off a target for a moment and comes back: so long the hook's key stays on it. A press in that moment is
+# not lost either (harpoon.gd, shown, and the press that waits in player_ball.gd).
+const HOOK_HOLD_S := 0.2
 const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
 const URGENT_SCALE := 2.0
@@ -149,6 +153,10 @@ var _pull_seen := false
 var _pull_near := false
 var _pull_turn := 0.0
 var _look_left := 0.0
+var _hook_at := Vector3.INF
+var _hook_body: Node3D
+var _hook_on_body := false
+var _hook_lost := INF
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -203,6 +211,7 @@ func new_run() -> void:
 	_letgo_latch = 0
 	_boost_rest = 0.0
 	_prey = null
+	_hook_lost = INF
 	_forget_pull(null)
 	shown = []
 	_was_drawn = {}
@@ -562,6 +571,52 @@ func _far_machine(delta: float) -> Vector3:
 				_prey = enemy
 	# Between two looks the machine can have left the world.
 	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
+
+
+# Keeps the hook's key where it is through a short loss of the aim. It goes at once when the hook is out or when the thing it
+# stood on is gone.
+func _hold_hook(delta: float, view: Dictionary) -> void:
+	if view["ready"]["harpoon"]:
+		var aim: Dictionary = game.player.kit.aim
+		var body: Variant = aim.get("body")
+		_hook_body = null
+		if is_instance_valid(body) and body is Node3D:
+			_hook_body = body
+		# A machine destroyed in this very tick is still in the aim.
+		_hook_on_body = typeof(body) == TYPE_OBJECT
+		_hook_at = view["points"]["harpoon"]
+		_hook_lost = 0.0
+		return
+	_hook_lost += delta
+	if _hook_lost > HOOK_HOLD_S or not _was_drawn.has("harpoon") or not _hook_wants_aim() \
+			or _hook_on_body and (not is_instance_valid(_hook_body) or not _still_there(_hook_body)):
+		_hook_lost = INF
+		return
+	view["ready"]["harpoon"] = true
+	view["points"]["harpoon"] = _ring_on(_hook_body, _hook_at) if _hook_on_body else _hook_at
+
+
+func _hook_wants_aim() -> bool:
+	if not game.player is PlayerBall:
+		return false
+	var ball: PlayerBall = game.player
+	return ball.hook_wants_aim()
+
+
+static func _still_there(body: Node3D) -> bool:
+	if not body.is_inside_tree():
+		return false
+	var solid := body as CollisionObject3D
+	return solid == null or solid.collision_layer != 0
+
+
+# With an empty or jammed tool in hand a press does nothing, and no key asks for one.
+func _trigger_works() -> bool:
+	if not game.player is PlayerBall:
+		return true
+	var ball: PlayerBall = game.player
+	var tools: AbilityState = ball.abilities
+	return tools.ready(tools.selected)
 
 
 func _forget_pull(of: Node3D) -> void:
@@ -1028,11 +1083,12 @@ func _physics_process(delta: float) -> void:
 		delta += _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
+	_hold_hook(delta, view)
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite():
+	if prey.is_finite() and _trigger_works():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
 	view["boost_lock"] = _lock_ahead()

@@ -1400,6 +1400,12 @@ func mount_ready() -> bool:
 			and (mobility_started() and not _free_use() or not thing_in_front())
 
 
+# The hook could go out now, only the aim has nothing to take.
+func hook_wants_aim() -> bool:
+	return not _frozen and kit.on(Augments.GRAPPLE) and not kit.hooked and not _charging() and not kit.mounted \
+			and not storming() and kit.empty_age < 0.0 and _harpoon_refusal() == "no_aim"
+
+
 func _harpoon_refusal() -> String:
 	if kit.rewind_left > 0.0:
 		return "rewinding"
