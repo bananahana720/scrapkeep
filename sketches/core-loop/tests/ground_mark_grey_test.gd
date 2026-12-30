@@ -22,7 +22,7 @@ const FAR_M := 30.0
 const RADIUS := 5.0
 
 var _t := T.new("ground_mark_grey_test")
-var _light: MeshInstance3D
+var _light: GroundLight
 var _cam: Camera3D
 
 
@@ -37,10 +37,10 @@ func _run() -> void:
 			return RED_ONLY[name]
 		var found := RegEx.create_from_string("uniform float " + name + " = ([0-9.]+);").search(source)
 		return found.get_string(1).to_float() if found != null else -1.0
-	_t.check("far off the dark rim is three pixels wide or more", number.call("danger_rim_px") >= 3.0, str(number.call("danger_rim_px")))
-	_t.check("the dark between a danger's bars is strong", number.call("danger_gap_alpha") >= 0.7, str(number.call("danger_gap_alpha")))
+	var _rim_held := _t.check("far off the dark rim is three pixels wide or more", number.call("danger_rim_px") >= 3.0, str(number.call("danger_rim_px")))
+	var _gap_held := _t.check("the dark between a danger's bars is strong", number.call("danger_gap_alpha") >= 0.7, str(number.call("danger_gap_alpha")))
 	var wait: float = number.call("danger_wait_alpha")
-	_t.check("and it is there from the first moment, weaker", wait >= 0.3 and wait < 0.5, str(wait))
+	var _wait_held := _t.check("and it is there from the first moment, weaker", wait >= 0.3 and wait < 0.5, str(wait))
 	if DisplayServer.get_name() == "headless":
 		print("headless: nothing is drawn, the pixels are not counted")
 	else:
@@ -53,8 +53,9 @@ func _drawn() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var slab := MeshInstance3D.new()
-	slab.mesh = PlaneMesh.new()
-	slab.mesh.size = Vector2(200.0, 200.0)
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(200.0, 200.0)
+	slab.mesh = sheet
 	slab.material_override = paint
 	root.add_child(slab)
 	_cam = Camera3D.new()
@@ -78,7 +79,7 @@ func _drawn() -> void:
 				zone.merge(row[2])
 				_light.show_zone(zone, func(_p: Vector3) -> float: return 0.0)
 				var share := _apart(await _shot(), bare, at)
-				_t.check("%s, %s, %d m off: it reads without colour" % [ground, row[0], EYE.z + away], share > (0.12 if away == 0.0 else 0.25), "%.2f of its pixels" % share)
+				var _read_held := _t.check("%s, %s, %d m off: it reads without colour" % [ground, row[0], EYE.z + away], share > (0.12 if away == 0.0 else 0.25), "%.2f of its pixels" % share)
 	await _small(paint)
 
 
@@ -92,7 +93,8 @@ func _small(paint: StandardMaterial3D) -> void:
 	var lane := {"form": "lane", "centre": at, "dir": Vector3.RIGHT, "back": 4.0, "length": 4.0, "half_width": 1.5}
 	for row: Array in [["a small disc", disc, {"type": Threat.Type.INSTANT, "progress": 1.0}, 0.35], ["a narrow lane", lane, {"type": Threat.Type.LANE, "progress": 1.0}, 0.35],
 			["a lamp strip that burns", lane, {"type": Threat.Type.LANE, "lamplit": true, "live": true, "front": 1.0}, 0.2]]:
-		var zone: Dictionary = row[1].merged(row[2]).merged({"tone": Palette.HAZARD, "reach": 3.5})
+		var form: Dictionary = row[1]
+		var zone: Dictionary = form.merged(row[2]).merged({"tone": Palette.HAZARD, "reach": 3.5})
 		_light.forget()
 		_light.show_zone(zone, func(_p: Vector3) -> float: return 0.0)
 		var shot := await _shot()
@@ -105,7 +107,7 @@ func _small(paint: StandardMaterial3D) -> void:
 					all += 1
 					var colour := shot.get_pixel(x, y)
 					red += int(colour.r - colour.g > 0.4)
-		_t.check("%s, %d m off: it stays red" % [row[0], FAR_M], float(red) / maxi(all, 1) > row[3], "%d of %d pixels" % [red, all])
+		var _red_held := _t.check("%s, %d m off: it stays red" % [row[0], FAR_M], float(red) / maxi(all, 1) > row[3], "%d of %d pixels" % [red, all])
 
 
 # The point of the ground a pixel shows, far away where it shows none.
