@@ -3,6 +3,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Palette := preload("res://src/core/palette.gd")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const CRADLE := preload("res://assets/models/world_three/hd_cradle.glb")
 const NEEDLE := preload("res://assets/models/world_three/hd_needle.glb")
@@ -15,7 +16,8 @@ var _cold := Palette.solid(Color("172133"), 0, false)
 var _hot := Palette.unshaded(Color("8afaff"))
 var _lamp: MeshInstance3D
 var _pivot: MeshInstance3D
-var _basket: Array[BaseMaterial3D] = []
+# The basket thins as one piece, without grain: the ball lies in it.
+var _fade: HoopFade
 var _lit := false
 var _time := REST_S
 var _axis := Vector3.ZERO
@@ -34,23 +36,16 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	_lamp = model.find_child("Lamp", true, false)
 	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
 	if piece == CRADLE:
-		for mat: BaseMaterial3D in [_cold, _hot]:
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
-			_basket.append(mat)
-		for part: MeshInstance3D in [_pivot, model.find_child("Base", true, false)]:
-			for surface in part.mesh.get_surface_count():
-				var mat := part.get_active_material(surface).duplicate() as BaseMaterial3D
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
-				part.set_surface_override_material(surface, mat)
-				_basket.append(mat)
+		_lamp.material_override = _cold
+		_fade = HoopFade.attach_held(model)
 	reset()
 
 
 func reset() -> void:
 	_time = REST_S
 	_pivot.basis = Basis.IDENTITY
-	for mat in _basket:
-		mat.albedo_color.a = 1.0
+	if _fade != null:
+		_fade.show_only(1.0)
 	_lit = true
 	light(false)
 
@@ -59,7 +54,11 @@ func light(on: bool) -> void:
 	if _lit == on:
 		return
 	_lit = on
-	_lamp.material_override = _hot if on else _cold
+	var paint := _hot if on else _cold
+	if _fade != null:
+		_fade.repaint(_lamp, paint)
+	else:
+		_lamp.material_override = paint
 	# The needle lamp shares the foot pivot. Scale only the cradle lens.
 	if _lamp.get_parent() != _pivot:
 		_lamp.scale = Vector3.ONE * (1.35 if on else 1.0)
@@ -73,10 +72,12 @@ func swing(delta: float, ball: Vector3) -> void:
 	# Fade the back of the basket when the ball rolls through it.
 	var local := to_local(ball)
 	var fade := (1.0 - smoothstep(1.5, 6.5, local.z)) * (1.0 - smoothstep(10.0, 17.0, local.length()))
-	var alpha := 1.0 - 0.85 * fade
-	for mat in _basket:
-		if not is_equal_approx(mat.albedo_color.a, alpha):
-			mat.albedo_color.a = alpha
+	# Its arm moves with it, so the thin copies follow after the swing.
+	_swing(delta)
+	_fade.show_only(1.0 - 0.85 * fade)
+
+
+func _swing(delta: float) -> void:
 	if _time >= REST_S:
 		return
 	_time = minf(REST_S, _time + delta)

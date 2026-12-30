@@ -63,6 +63,7 @@ var _is_fading := false
 var _alpha := 1.0
 var _dark := false
 var _later := 0
+var _held := false
 var _eye_was := Vector3.INF
 var _ball_was := Vector3.INF
 # This picture's lens and ball, where both are when it has had time to thin, and how long the picture lasts.
@@ -134,6 +135,19 @@ static func attach_drums(thing: Node3D, drums: Array[Vector3]) -> void:
 	ctrl._later = AFTER_LINE
 	ctrl._take(thing)
 	thing.add_child(ctrl)
+
+
+# Whoever asks says by itself how much is seen (`show_only`), such as a basket the ball lies in. It looks for nothing and is drawn
+# after the ball's line. The paints of `thing` have to be on it by now.
+static func attach_held(thing: Node3D) -> Node:
+	var ctrl := new()
+	ctrl.name = "HeldFade"
+	ctrl._ring = thing
+	ctrl._held = true
+	ctrl._later = AFTER_LINE
+	ctrl._take(thing)
+	thing.add_child(ctrl)
+	return ctrl
 
 
 # `part` hangs on the post and is seen as long as the post is.
@@ -217,6 +231,21 @@ func _take(part: Node3D) -> void:
 			_make_ready(_entries.back())
 
 
+func show_only(seen: float) -> void:
+	_apply(seen)
+
+
+# This view changes its one paint, thin or whole.
+func repaint(view: MeshInstance3D, paint: Material) -> void:
+	for e in _entries:
+		if e["view"] == view:
+			e["opaque"].fill(paint)
+			e["faded"].fill(_fade_material_for(paint))
+			_dress(view, e["faded"] if _is_fading else e["opaque"], true)
+			if _is_fading:
+				_apply(_alpha)
+
+
 # It looks no more for itself and stays seen as much as this.
 func hold(seen: float) -> void:
 	set_process(false)
@@ -229,12 +258,13 @@ func takes(view: MeshInstance3D) -> bool:
 
 
 func _ready() -> void:
+	process_priority = LensWatch.AFTER_LENS
 	set_process(false)
 
 
 func _enter_tree() -> void:
-	var top := _ring.to_global(_post)
-	LensWatch.join(self, _ring.global_position, top, _radius + WAKES_M, true)
+	if not _held:
+		LensWatch.join(self, _ring.global_position, _ring.to_global(_post), _radius + WAKES_M, true)
 	for e in _entries:
 		_make_ready(e)
 
@@ -260,7 +290,7 @@ func _make_ready(e: Dictionary) -> void:
 		var paint: Material = e["faded"][i]
 		if paint != null:
 			LensWatch.ready_paint(self, mesh, paint, paint.shader if paint is ShaderMaterial else e["opaque"][i])
-	if _post == Vector3.ZERO:
+	if _post == Vector3.ZERO and not _held:
 		for thins: bool in [false, true]:
 			LensWatch.ready_paint(self, mesh, _dark_mat(thins), _dark_mat(thins), true)
 
