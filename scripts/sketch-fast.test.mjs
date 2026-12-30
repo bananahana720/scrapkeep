@@ -40,6 +40,7 @@ import {
   readChanges,
   coveringPlants,
   plantNote,
+  newErrors,
   undeclaredPlants,
   outlastsPull,
   guardsOnly,
@@ -3507,4 +3508,18 @@ test("the plant line tells the dead ones of the trunk from the caught ones", () 
     plantNote([{ caught: true }, { was_dead: true }]),
     "1 plant caught, 1 dead before this change",
   );
+});
+
+test("an engine error is new when it comes twice here and never on the merge base", async () => {
+  const hear =
+    (...runs) =>
+    async () =>
+      runs.shift();
+  const judged = (base, head) =>
+    newErrors(["ERROR: # leaked"], { onBase: hear(...base), onHead: hear(...head) });
+  assert.deepEqual(await judged([[], []], [["ERROR: # leaked"]]), ["ERROR: # leaked"]);
+  assert.deepEqual(await judged([["ERROR: # leaked"]], []), []);
+  assert.deepEqual(await judged([[]], [[]]), []);
+  assert.deepEqual(await judged([[], ["ERROR: # leaked"]], [["ERROR: # leaked"]]), []);
+  assert.deepEqual(await judged([null], []), []);
 });
