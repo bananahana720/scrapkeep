@@ -82,6 +82,6 @@ func _run() -> void:
 		while SimClock.display_msec() < until and not quick.enough(maker, false):
 			seen += int(quick.shows)
 			await process_frame
-		t.eq("a look within %d ms: so many are taken" % row_ms[0], seen, row_ms[1])
+		var _ok := t.eq("a look within %d ms: so many are taken" % row_ms[0], seen, row_ms[1])
 	maker.free()
 	quit(t.verdict())

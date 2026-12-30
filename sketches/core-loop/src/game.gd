@@ -2595,9 +2595,11 @@ func _step_going_on(frame_usec: int, quick_ms := 0) -> bool:
 func cross_under_spray(enter: Callable) -> bool:
 	if AppShell.headless() or SimClock.ticks or test_mode or _going_on or InPieces.is_open() or first_draws != null:
 		return false
-	flow.hold_spray(true)
+	var course: Flow = flow
+	course.hold_spray(true)
+	no_progress.start()
 	_go_on_covered(enter)
-	get_tree().process_frame.connect(_step_crossing)
+	var _hooked := get_tree().process_frame.connect(_step_crossing)
 	return true
 
 
@@ -2607,7 +2609,8 @@ func _step_crossing() -> void:
 	if _going_on and not _step_going_on(FRAME_USEC, QUICK_MS):
 		return
 	get_tree().process_frame.disconnect(_step_crossing)
-	flow.hold_spray(false)
+	var course: Flow = flow
+	course.hold_spray(false)
 
 
 # Nothing gets done on this park any more. The entry builds the rest, and the other parks need not wait for it.

@@ -1374,17 +1374,22 @@ func _clear_exit_ride() -> void:
 		_exit_ride = null
 
 
+# The ride whose spray may lie over the picture.
+func _spraying() -> RefCounted:
+	return _exit_ride if riding_exit() else _ended_ride
+
+
 # While held, the spray stays shut although the ride has ended.
 func hold_spray(on: bool) -> void:
-	var ride = _exit_ride if riding_exit() else _ended_ride
+	var ride := _spraying()
 	if ride != null:
-		ride.hold_spray(on)
+		var _done: Variant = ride.call("hold_spray", on)
 
 
 # How far a ride's spray covers the picture, from 0 to 1.
 func spray_drawn() -> float:
-	var ride = _exit_ride if riding_exit() else _ended_ride
-	return ride.spray_drawn() if ride != null else 0.0
+	var ride := _spraying()
+	return ride.call("spray_drawn") if ride != null else 0.0
 
 
 func _park_end(index: int, end: String) -> Dictionary:
@@ -2023,9 +2028,16 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		return
 	_settle_brindle_cobalt_pick()
 	var enter := enter_stage.bind(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
-	if riding_exit() and _exit_ride.covered() >= SPRAY_SHUT and ctx.root.has_method("cross_under_spray") and ctx.root.cross_under_spray(enter):
-		return
-	enter.call()
+	if not _crosses_under_spray(enter):
+		enter.call()
+
+
+# Whether the game enters the next park behind the shut spray of the ride.
+func _crosses_under_spray(enter: Callable) -> bool:
+	if not riding_exit() or float(_spraying().call("covered")) < SPRAY_SHUT:
+		return false
+	var host: Node = ctx.root
+	return host.has_method("cross_under_spray") and bool(host.call("cross_under_spray", enter))
 
 
 func _settle_brindle_cobalt_pick() -> void:

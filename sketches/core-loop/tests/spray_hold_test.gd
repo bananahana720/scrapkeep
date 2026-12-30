@@ -68,23 +68,24 @@ func _second() -> void:
 
 
 func _run() -> void:
+	var _ok := true
 	var ride := Ride.new(1.0)
 	var spray := _spray(ride)
 	ride.hold_spray(true)
 	ride.clear()
 	await _second()
-	t.near("held, it stays shut after the ride", ride.spray_drawn(), 1.0, 0.001)
+	_ok = t.near("held, it stays shut after the ride", ride.spray_drawn(), 1.0, 0.001)
 	ride.hold_spray(false)
 	await _second()
-	t.check("let go, it opens and is gone", not is_instance_valid(spray))
+	_ok = t.check("let go, it opens and is gone", not is_instance_valid(spray))
 
 	var plain := Ride.new(1.0)
 	spray = _spray(plain)
 	plain.clear()
 	await _second()
-	t.check("a ride nobody holds opens by itself", not is_instance_valid(spray))
+	_ok = t.check("a ride nobody holds opens by itself", not is_instance_valid(spray))
 
-	for row in [[true, 1.0, 1, 0], [false, 1.0, 0, 1], [true, 0.5, 0, 1]]:
+	for row: Array in [[true, 1.0, 1, 0], [false, 1.0, 0, 1], [true, 0.5, 0, 1]]:
 		var flow := Crossing.new()
 		var host := Root.new()
 		host.takes = row[0]
@@ -92,11 +93,11 @@ func _run() -> void:
 		flow.ctx.root = host
 		flow.leaves_on(Ride.new(row[1]))
 		var what := "a picture %s, spray %.1f" % ["is seen" if row[0] else "is not seen", row[1]]
-		t.eq(what + ": behind the spray", host.held.size(), row[2])
-		t.eq(what + ": on the spot", flow.entered.size(), row[3])
-		for enter in host.held:
+		_ok = t.eq(what + ": behind the spray", host.held.size(), row[2])
+		_ok = t.eq(what + ": on the spot", flow.entered.size(), row[3])
+		for enter: Callable in host.held:
 			enter.call()
-		t.eq(what + ": into park 2, once", flow.entered, [2] as Array[int])
+		_ok = t.eq(what + ": into park 2, once", flow.entered, [2] as Array[int])
 		flow.free()
 		host.free()
 	quit(t.verdict())
