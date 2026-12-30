@@ -30,6 +30,9 @@ const COL_RANGE_RE = /^range\s*\(\s*(?:\d+\s*,\s*)?([A-Za-z_][\w.]*)\.size\s*\(\
 const COL_SIZE_RE = /^([A-Za-z_][\w.]*)\.size\s*\(\s*\)$/;
 const COL_IDENT_RE = /^([A-Za-z_][\w.]*)$/;
 
+const HOLD_FILE = "src/movement/exception_hold.gd";
+const BALL_EXCEPTION_RE = /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
+
 function stripComment(line) {
   const hashIdx = line.indexOf("#");
   if (hashIdx < 0) return line;
@@ -377,15 +380,32 @@ function lintUnparentedQueueFree(file, text, view) {
   return findings;
 }
 
+// quirk: the ball keeps the exception of a body that is freed, and every reading of its list is then an engine error.
+function lintBallException(file, text, view) {
+  return [...text.matchAll(BALL_EXCEPTION_RE)]
+    .map((match) => [view.locate(match.index), match[0]])
+    .filter(([i, call]) => view.ensure() && view.codeAt(i).includes(call))
+    .map(([i]) => ({
+      rule: "L71",
+      file,
+      line: i + 1,
+      message:
+        "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
+    }));
+}
+
 export function lintL71(file, rel, text) {
+  const hasException =
+    text.includes("_collision_exception_with") && rel.startsWith("src/") && rel !== HOLD_FILE;
   const hasSurface = text.includes("surface_begin");
   const hasDisable = text.includes("PROCESS_MODE_DISABLED");
   const hasQueueFree =
     text.includes("queue_free") &&
     (text.includes("take_off") || text.includes("is_inside_tree") || text.includes("remove_child"));
-  if (!hasSurface && !hasDisable && !hasQueueFree) return [];
+  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException) return [];
   const view = makeLazyLines(text);
   const out = [];
+  if (hasException) out.push(...lintBallException(file, text, view));
   if (hasSurface) out.push(...lintImmediateMesh(file, text, view));
   if (hasDisable) out.push(...lintProcessModeDisabled(file, rel, text, view));
   if (hasQueueFree) out.push(...lintUnparentedQueueFree(file, text, view));

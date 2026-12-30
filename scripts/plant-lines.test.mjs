@@ -89,6 +89,9 @@ test("a plant is caught when the run is red and every named check fails", () => 
   assert.deepEqual(judgePlantRun(red, ["one"]), caught);
   assert.deepEqual(judgePlantRun(red, ["two", "one"]), caught);
   assert.deepEqual(judgePlantRun(red), caught);
+  const perRate = { ...red, checks: ["120 Hz: the gate shuts", "it opens at 60 Hz"] };
+  assert.deepEqual(judgePlantRun(perRate, ["the gate shuts", "it opens"]), caught);
+  assert.equal(judgePlantRun(red, ["on"]).caught, false);
   for (const [run, checks, why] of [
     [red, ["one", "three"], /expected failing check \[three\]/],
     [red, ["three", "four"], /\[three\] \[four\]/],

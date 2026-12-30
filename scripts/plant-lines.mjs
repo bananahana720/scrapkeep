@@ -51,13 +51,16 @@ export function parsePlantDirectives(source) {
 export const unreadPlant = ({ problem }) =>
   `this PLANT line cannot be read, so its planted fault never runs: ${problem}. Write # PLANT --plant-flag -> [name of a check], [another]: remark`;
 
+// quirk: a check that runs per park or tick rate fails as "120 Hz: <the check>" or "<the check> at 60 Hz"; the line names the check.
+const isNamed = (check, name) => name === check || (check.includes(" ") && name.includes(check));
+
 export function judgePlantRun(run, checks = []) {
   const not = (reason) => ({ caught: false, reason: `uncaught plant: ${reason}` });
   if (run.timedOut) return not("timed out");
   if (run.ok || run.exit !== 1) return not(`expected exit 1, got ok=${run.ok} exit=${run.exit}`);
   if (run.scriptErrors > 0) return not("script error");
   const failed = run.checks ?? [];
-  const green = checks.filter((check) => !failed.includes(check));
+  const green = checks.filter((check) => !failed.some((name) => isNamed(check, name)));
   if (green.length)
     return not(
       `expected failing check ${green.map((check) => `[${check}]`).join(" ")}, got ${JSON.stringify(failed)}`,
