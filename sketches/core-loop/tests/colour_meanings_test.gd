@@ -37,7 +37,8 @@ func _initialize() -> void:
 	var domains := _domains(scripts)
 	_scan(scripts, domains)
 	_known()
-	_near_danger(domains["player"].keys() + Meanings.PLAYER_LOOK)
+	var own: Dictionary = domains["player"]
+	_near_danger(own.keys() + Meanings.PLAYER_LOOK)
 	quit(_t.verdict())
 
 
@@ -128,16 +129,16 @@ func _known() -> void:
 # A literal is not the word HAZARD, so the scan above cannot see one painted to match it.
 func _near_danger(paths: Array) -> void:
 	var re := RegEx.new()
-	re.compile("(?:Color\\(\\s*\"#?([0-9a-fA-F]{6})|(?:Color|vec3|vec4)\\(\\s*(([0-9.]+)\\s*,\\s*([0-9.]+)\\s*,\\s*([0-9.]+)))")
+	var _read := re.compile("(?:Color\\(\\s*\"#?([0-9a-fA-F]{6})|(?:Color|vec3|vec4)\\(\\s*(([0-9.]+)\\s*,\\s*([0-9.]+)\\s*,\\s*([0-9.]+)))")
 	var danger := _oklab(Meanings.of("danger"))
 	var stray := []
 	var seen := {}
-	for path in paths:
+	for path: String in paths:
 		var code := FileAccess.get_file_as_string(path)
 		code = _code(code) if path.ends_with(".gd") else code
 		if path.ends_with("active_fx.gd") and T.plant_active("--plant-red-lightning"):
 			code += "\nColor(\"ff5434\")"
-		for m in re.search_all(code):
+		for m: RegExMatch in re.search_all(code):
 			var literal := m.get_string(1) if m.get_string(1) != "" else m.get_string(2)
 			var colour := Color(literal) if m.get_string(1) != "" else Color(m.get_string(3).to_float(), m.get_string(4).to_float(), m.get_string(5).to_float())
 			var off := _oklab(colour).distance_to(danger)
@@ -149,7 +150,7 @@ func _near_danger(paths: Array) -> void:
 			else:
 				seen[path + literal] = true
 	var _clear := _t.check("no player colour reads as danger red", stray.is_empty(), "repaint it: %s" % [stray])
-	for row in Meanings.NEAR_KNOWN:
+	for row: Dictionary in Meanings.NEAR_KNOWN:
 		var _needed := _t.check("near-red row %s %s is still needed" % [row.path, row.literal], seen.has(row.path + row.literal), "fixed: delete its NEAR_KNOWN row")
 
 
