@@ -1,0 +1,156 @@
+extends "res://tools/bot_run.gd"
+# How much of the ball the player sees, picture by picture, while a test player plays. The picture is drawn without light
+# and with a flat magenta ball in the ball's place. What it lacks of that ball is hidden. Drawn only.
+#   godot --path . --fixed-fps 30 -s res://tools/ball_sight.gd -- --out=<dir> --policy=skipper --from-stage=6 --ticks=2700
+# Writes sight-<seed>.ndjson: one line a picture. With --film=<n> nothing is measured, and every n-th picture is kept as
+# the player sees it: the same seed plays the same run.
+# --places=<ids of cables and throwers> sets the ball before one after the other, so the run needs no luck to get there.
+
+const PLACE_S := 5.0
+const KEY := Color(1.0, 0.0, 1.0)
+const BALL_LAYER := 1 << 17
+const KEY_LAYER := 1 << 18
+
+var _key: MeshInstance3D
+var _late: Late
+var _rows: FileAccess
+var _shot := 0
+var _picture := 0
+var _at := {}
+var _plain := Environment.new()
+var _places: PackedStringArray = []
+var _next_place_s := 1.0
+var _place := ""
+
+
+class Late extends Node:
+	var look := Callable()
+
+	func _init() -> void:
+		process_priority = 4096
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(_delta: float) -> void:
+		look.call()
+
+
+func _next() -> void:
+	super()
+	if _game == null or _rows != null:
+		return
+	_places = String(_settings.get("places", "")).split(",", false)
+	_shot = int(_settings.get("film", "0"))
+	_rows = FileAccess.open(_out.path_join("sight-%d.ndjson" % _seeds[_index]), FileAccess.WRITE)
+	_plain.background_mode = Environment.BG_COLOR
+	if _shot == 0:
+		root.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+	_key = MeshInstance3D.new()
+	_key.mesh = SphereMesh.new()
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = KEY
+	_key.material_override = paint
+	_key.layers = KEY_LAYER
+	_key.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_key.visible = _shot == 0
+	root.add_child(_key)
+	_late = Late.new()
+	_late.look = _look
+	root.add_child(_late)
+	RenderingServer.frame_post_draw.connect(_measure)
+
+
+# The ball rolls at the hoop of a cable, or lies in a thrower.
+func _go_on() -> void:
+	if _places.is_empty() or not _game.flow.in_play() or _game.run.stage != int(_settings.get("from-stage", "1")) or _game.run.stage_time < _next_place_s:
+		return
+	_place = _places[0]
+	_places.remove_at(0)
+	_next_place_s = _game.run.stage_time + PLACE_S
+	for part: Node in _game.world.contraptions.values():
+		for cable: Dictionary in part.cables:
+			if cable.spec.id == _place:
+				var way: Vector3 = (cable.to - cable.from).normalized()
+				_game.camera.snap(way)
+				_game.player.reset_to(cable.from - way * 14.0, way * 32.0)
+		for thrower: Dictionary in part.launchers:
+			if thrower.spec.id == _place:
+				_game.camera.snap(thrower.aim)
+				_game.player.reset_to(thrower.mouth - thrower.aim * 14.0 + Vector3.UP, thrower.aim * 12.0)
+
+
+func _look() -> void:
+	_at = {}
+	if _game == null or _game.player == null or _game.camera == null or _game.camera.cam == null:
+		return
+	_game.run.hp = _game.run.max_hp
+	_go_on()
+	var lens: Camera3D = root.get_camera_3d()
+	if lens == null:
+		return
+	var ball: Vector3 = _game.player.shown_position()
+	var radius: float = _game.player.tuning.ball_radius if _game.player.tuning.get("ball_radius") != null else 0.9
+	(_key.mesh as SphereMesh).radius = radius
+	(_key.mesh as SphereMesh).height = radius * 2.0
+	_key.global_position = ball
+	if _shot == 0:
+		lens.cull_mask = 0xFFFFF & ~BALL_LAYER
+		lens.environment = _plain
+		for view: VisualInstance3D in _game.player.visual_root().find_children("*", "VisualInstance3D", true, false):
+			if view.layers & 1:
+				view.layers = (view.layers & ~1) | BALL_LAYER
+	_at = {"ball": ball, "eye": lens.global_position, "r": radius, "view": lens.global_transform, "fov": lens.fov, "play": lens == _game.camera.cam and _game.flow.in_play()}
+
+
+func _measure() -> void:
+	_picture += 1
+	if _at.is_empty() or not _at.play:
+		return
+	if _shot > 0:
+		if _picture % _shot == 0:
+			root.get_texture().get_image().save_jpg(_out.path_join("p%05d.jpg" % _picture), 0.85)
+		return
+	var picture := root.get_texture().get_image()
+	var size := picture.get_size()
+	var whole := 0
+	var seen := 0
+	var here := (_at.view as Transform3D).affine_inverse() * (_at.ball as Vector3)
+	var tall := tan(deg_to_rad(_at.fov) * 0.5)
+	var wide := tall * size.x / size.y
+	var r2: float = _at.r * _at.r * 0.94
+	if here.z < -0.2:
+		var mid := Vector2(here.x / -here.z / wide, -here.y / -here.z / tall) * 0.5 + Vector2(0.5, 0.5)
+		var reach: float = _at.r / -here.z / tall * size.y * 0.5 * 1.6 + 2.0
+		var box := Rect2i(Vector2i(mid * Vector2(size) - Vector2(reach, reach)), Vector2i(int(reach * 2), int(reach * 2))).intersection(Rect2i(Vector2i.ZERO, size))
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var ray := Vector3(((x + 0.5) / size.x * 2.0 - 1.0) * wide, (1.0 - (y + 0.5) / size.y * 2.0) * tall, -1.0).normalized()
+				if here.length_squared() - pow(here.dot(ray), 2.0) < r2:
+					whole += 1
+					var c := picture.get_pixel(x, y)
+					if c.r > 0.55 and c.b > 0.55 and c.g < 0.45:
+						seen += 1
+	var share := float(seen) / whole if whole > 0 else 0.0
+	var row := {"n": _picture, "place": _place, "t": snappedf(_game.run.stage_time, 0.001), "whole": whole, "seen": snappedf(share, 0.001),
+		"far": snappedf(here.length(), 0.01), "ball": _vector(_at.ball), "eye": _vector(_at.eye), "yaw": _game.camera.yaw, "pitch": _game.camera.pitch,
+		"hook": _game.player.kit.hooked}
+	if share < 0.7:
+		row["by"] = _between(_at.eye, _at.ball)
+	_rows.store_line(JSON.stringify(row))
+
+
+# What stands between the lens and the ball, by the box round it.
+func _between(eye: Vector3, ball: Vector3) -> Array:
+	var found := []
+	for id in RenderingServer.instances_cull_ray(eye, ball, root.world_3d.scenario):
+		var it := instance_from_id(id) as GeometryInstance3D if is_instance_id_valid(id) else null
+		if it != null and it != _key and it.is_visible_in_tree() and it.layers != 0 and not _game.player.is_ancestor_of(it):
+			found.append("%s %.0f" % [String(it.get_path()).right(110), it.get_aabb().size.length()])
+	return found.slice(0, 12)
+
+
+func _before_game_free() -> void:
+	RenderingServer.frame_post_draw.disconnect(_measure)
+	_rows = null
+	_late.free()
+	_key.free()
