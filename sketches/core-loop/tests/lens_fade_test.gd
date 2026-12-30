@@ -88,14 +88,14 @@ func _check_crane_light() -> void:
 	# The last word on the light, after every branch, by the place that is drawn.
 	var lines := code.get_slice("void fragment()", 1).strip_edges().trim_suffix("}").strip_edges().split("\n")
 	var ends := lines[-1]
-	t.check("the crane's light thins out before the lens, whichever part of it is drawn",
+	var _thins := t.check("the crane's light thins out before the lens, whichever part of it is drawn",
 		ends.strip_edges() == "ALBEDO *= smoothstep(lens_fade.x, lens_fade.y, length(eye_way));"
 		and code.contains("eye_way = pos.xyz;\n\tPOSITION = PROJECTION_MATRIX * pos;"), ends)
 	var span: Vector2 = material.get_shader_parameter("lens_fade")
 	if T.plant_active("--plant-crane-dim"):
 		span.y = 12.0
-	t.check("the crane's light is gone in the last metres before the lens", span.x >= 1.5 and span.x < span.y, str(span))
-	t.check("the crane's light is whole at the ball", span.y <= 7.0, str(span))
+	var _gone := t.check("the crane's light is gone in the last metres before the lens", span.x >= 1.5 and span.x < span.y, str(span))
+	var _whole := t.check("the crane's light is whole at the ball", span.y <= 7.0, str(span))
 	field.free()
 
 
