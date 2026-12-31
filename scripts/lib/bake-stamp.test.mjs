@@ -89,6 +89,18 @@ test("a changed shader takes only the lines of its users and of binary files", (
     assert.deepEqual(baked(), [true, true]);
   }));
 
+test("a made material that uses a changed shader loses its line, another keeps it", () =>
+  withProject(({ project, put, inputs, listed }) => {
+    const made = new Map([
+      ["made/uses.tres", FILES["path.tres"]],
+      ["made/other.tres", FILES["other.tres"]],
+    ]);
+    put(CACHE, [...made.keys()].map((rel) => `res://${rel}::md5::1::saved\n`).join(""));
+    put("shaders/plain.gdshader", "two");
+    clearStaleBakes(project, bakeKey(project, inputs), made);
+    assert.deepEqual(listed(), ["made/other.tres"]);
+  }));
+
 test("a changed setting drops the export, a missing or old stamp the shader cache too", () =>
   withProject(({ put, inputs, clear, bake, finish, baked }) => {
     const changes = [

@@ -23,6 +23,7 @@ import {
   writeImportStamp,
 } from "./import-stamp.mjs";
 import { bakeKey, clearStaleBakes, keepBakes } from "./lib/bake-stamp.mjs";
+import { stageProject } from "./lib/split-materials.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import {
   configuredXdgDataHome,
@@ -780,17 +781,13 @@ async function main() {
       await mkdir(outDir, { recursive: true });
       // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
       const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
-      await mkdir(staging);
-      for (const file of readdirSync(project)) {
-        if (file === "project.godot" || file === "export_presets.cfg") continue;
-        await symlink(path.join(project, file), path.join(staging, file));
-      }
+      const made = stageProject(project, staging, ["project.godot", "export_presets.cfg"]);
       await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
       const packedPresets = args.selfPlay ? selfPlayPresetText(presetText) : presetText;
       await writeFile(path.join(staging, "export_presets.cfg"), packedPresets);
       const bakeInputs = { presetText: packedPresets, godot: godotIdentity(binary) };
       const bakes = bakeKey(project, bakeInputs);
-      console.log("shaders baked earlier: " + clearStaleBakes(project, bakes));
+      console.log("shaders baked earlier: " + clearStaleBakes(project, bakes, made));
       const spec = hardenGamescopeLaunch(
         {
           command: "gamescope",

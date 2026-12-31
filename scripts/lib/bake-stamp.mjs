@@ -40,7 +40,7 @@ function parsed(stamp) {
   }
 }
 
-function usersOf(project, changed) {
+function usersOf(project, changed, made) {
   const read = (rel) => readFileSync(path.join(project, rel), "utf8");
   const sources = filesOf(project, SHADER).map((rel) => [rel, read(rel)]);
   const reached = new Set(changed);
@@ -61,21 +61,22 @@ function usersOf(project, changed) {
       ...(existsSync(uid) ? [`"${readFileSync(uid, "utf8").trim()}"`] : []),
     ];
   });
+  const texts = [...filesOf(project, TEXT).map((rel) => [rel, read(rel)]), ...made];
   return new Set(
-    filesOf(project, TEXT)
-      .filter((rel) => {
+    texts
+      .filter(([, text]) => {
         // quirk: a shader written inside a material has its quotes escaped.
-        const text = read(rel).replaceAll('\\"', '"');
-        return marks.some((mark) => text.includes(mark));
+        const plain = text.replaceAll('\\"', '"');
+        return marks.some((mark) => plain.includes(mark));
       })
-      .map((rel) => `res://${rel}`),
+      .map(([rel]) => `res://${rel}`),
   );
 }
 
 // quirk: Godot does not open an unchanged material again, so a second export packs a changed shader without its baked
 // quirk: files and reports nothing. Taking a material's line out of file_cache makes Godot open it and bake that one;
 // quirk: baking all of them at once takes 35 GB. The stamp is gone while an export runs, so one that breaks off leaves none.
-export function clearStaleBakes(project, key) {
+export function clearStaleBakes(project, key, made = new Map()) {
   const stamp = stampOf(project);
   if (lstatSync(path.dirname(stamp), { throwIfNoEntry: false })?.isSymbolicLink())
     throw new Error(".godot is a link, so its shaders belong to another checkout");
@@ -97,7 +98,7 @@ export function clearStaleBakes(project, key) {
   const names = new Set([...Object.keys(last.shaders), ...Object.keys(now.shaders)]);
   const changed = [...names].filter((rel) => last.shaders[rel] !== now.shaders[rel]);
   if (changed.length === 0) return "kept";
-  const users = usersOf(project, changed);
+  const users = usersOf(project, changed, made);
   const exported = path.join(project, ".godot", "exported");
   for (const folder of existsSync(exported) ? readdirSync(exported) : []) {
     const list = path.join(exported, folder, "file_cache");
