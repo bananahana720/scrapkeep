@@ -379,7 +379,7 @@ func _spot_supported(spot: Vector2, max_slope: float) -> bool:
 # the machine once it stands.
 func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "", tag := "") -> int:
 	if near_a_crew():
-		_held_request = {"kind": kind_name, "count": count, "affix": affix}
+		_held_request = {"kind": kind_name, "count": count, "affix": affix, "tag": tag}
 		return 0
 	if dial_stage > 0:
 		kind_name = PackMuster.stand_in(kind_name, world, dial_stage)
@@ -633,7 +633,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if not _held_request.is_empty():
 		var held := _held_request
 		_held_request = {}
-		var _came := request_arrivals(held.kind, held.count, ball, _heading(velocity, forward), held.affix)
+		var _came := request_arrivals(held.kind, held.count, ball, _heading(velocity, forward), held.affix, held.tag)
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	_breathing = quiet
 	if not quiet and _park_map != null:
