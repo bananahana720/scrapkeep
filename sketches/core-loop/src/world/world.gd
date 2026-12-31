@@ -298,6 +298,9 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
+	ctx.events.player_blow.connect(func(blow: Dictionary) -> void:
+		if director != null and director.rhythm != null:
+			director.rhythm.hurt(float(blow.get("hull", 0.0)) / maxf(1.0, ctx.run.max_hp)))
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
@@ -2097,6 +2100,8 @@ func _step_cinder(delta: float, ball: Vector3) -> void:
 
 
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
+	if director.rhythm != null:
+		director.rhythm.broke_one(at.distance_to(ctx.player.shown_position()))
 	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
 
@@ -2236,6 +2241,8 @@ func director_held(dismiss_left := false) -> int:
 		var named := String(kind) if kind != null else ""
 		if limited:
 			_tell_yard(enemy, named, spot, ball)
+		elif director.rhythm != null and not director.strike_near and spot.distance_to(ball) <= Director.STRIKE_M:
+			director.strike_near = _strikes(enemy)
 		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):
@@ -2254,9 +2261,13 @@ func _tell_yard(enemy: Node3D, kind: String, spot: Vector2, ball: Vector2) -> vo
 		return
 	if seq >= 0 and not director.close_packs.has(seq):
 		director.close_packs.append(seq)
-	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
-	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
+	if _strikes(enemy):
 		director.strike_near = true
+
+
+# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
+func _strikes(enemy: Node3D) -> bool:
+	return enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up())
 
 
 # The perches of the dispatchers that live and of those on their way.

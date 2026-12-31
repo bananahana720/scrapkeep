@@ -17,6 +17,7 @@ const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
+const CrowdRhythm := preload("res://src/world/crowd_rhythm.gd")
 const FirstGroupRows := preload("res://src/world/first_group_rows.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
@@ -149,6 +150,10 @@ var yard_packs: Array[int] = []
 var close_packs: Array[int] = []
 var _breathing := false
 var strike_near := false
+# Null: groups come on the clock alone.
+var rhythm: CrowdRhythm = null
+var _arrival_s := ARRIVAL
+var _last_ball := Vector2.INF
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -561,6 +566,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			_accrue(delta)
 		return due
 	_timer -= delta
+	if rhythm != null:
+		_step_rhythm(delta, alive_count + due.size(), ball, velocity, forward, home_alive, quiet)
 	_limited = limits_at(ball)
 	_lull = 0.0 if strike_near or not charging or close_packs.size() >= int(beacon_crowd.get("groups", 0)) else _lull + delta
 	if not quiet and yard_full():
@@ -571,6 +578,9 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	while _timer <= 0.0:
 		_timer += interval()
 		ticks += 1
+	if rhythm != null and not _rhythm_held(quiet) and not rhythm.sends():
+		rhythm.put_aside(ticks)
+		return due
 	if quiet:
 		banked += ticks
 		return due
@@ -585,6 +595,26 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			banked -= 1
 			_release = RELEASE_GAP
 	return due
+
+
+func _rhythm_held(quiet: bool) -> bool:
+	return quiet or charging or not _held_by.is_empty() or not crowd.is_empty()
+
+
+# The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
+func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary, quiet: bool) -> void:
+	var rolled := ball.distance_to(_last_ball) if _last_ball.is_finite() else 0.0
+	_last_ball = ball
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(quiet))
+	var groups := rhythm.take_call()
+	if groups <= 0:
+		return
+	_arrival_s = CrowdRhythm.SIGN_S
+	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
+	for _i in groups:
+		if not _timer_pack(alive, then, velocity, forward, home_alive):
+			break
+	_arrival_s = ARRIVAL
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
@@ -603,7 +633,7 @@ func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2,
 	if pack.is_empty():
 		var kind := LOBBER if _rng.randf() < lobber_share() else CHASER
 		if _park_map == null:
-			arrivals.append({"kind": kind, "at": at, "left": ARRIVAL})
+			arrivals.append({"kind": kind, "at": at, "left": _arrival_s})
 		else:
 			_place_pack(at, [KIND_NAMES[kind]], ball)
 		return true
@@ -841,7 +871,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				spot = home_spots.get(i, Vector2.INF)
 			if spot == Vector2.INF or not _park_safe(spot, ball) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
-		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
+		var arrival := {"kind": kind, "at": spot, "left": _arrival_s, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
 		if owners.has(i):
 			arrival["home"] = owners[i]
@@ -1003,6 +1033,10 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 	crowd = {}
 	if stage_time <= 0.0:
 		_timer = FirstGroupRows.seconds(String(row.get("map", "")), FIRST_SPAWN)
+	if ChallengeDials.f("mobs.rhythm") <= 0.0:
+		rhythm = null
+	elif rhythm == null or stage_time <= 0.0:
+		rhythm = CrowdRhythm.new(_rng.seed + stage)
 	beacon_crowd = BeaconCrowdRows.row(String(row.get("map", "")))
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))
