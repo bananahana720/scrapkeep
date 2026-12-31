@@ -178,6 +178,12 @@ static func compare(id: String, held: Array) -> Array:
 			return ["+%d" % e.count, "hits"]
 		"vault_battery":
 			return ["+%d" % e.count, "vault"]
+		"wrong_way_down":
+			return ["%d" % e.walls, "walls"]
+		"no_floor":
+			return ["%d" % e.most_throws, "throws"]
+		"the_pot":
+			return ["%d" % e.hoops, "rams"]
 		"warden_ward":
 			return [_percent(e.floor), "rescue"]
 	if d.max_hp_bonus > 0.0:

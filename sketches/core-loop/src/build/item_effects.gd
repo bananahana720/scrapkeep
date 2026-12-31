@@ -25,12 +25,12 @@ const EFFECTS := {
 	"dash_wake": "", "reel_chain": "", "slam_crack": "", "second_bell": "", "line_leash": "",
 	"boomerang_return": "damage_per_stack", "orbital_satellites": "count", "prism_refract": "per_stack",
 	"coin_shot": "scale_per", "slag_zone": "radius_per", "pocket_aura": "per",
-	"seismic_cone": "per_stack", "air_static": "per_stack",
+	"seismic_cone": "per_stack", "air_static": "per_stack", "rule": "",
 }
 const PASSIVE_EFFECTS := ["slot_cooldown", "damage_reduction", "price_scale", "hp_per_mass", "perk", "ballast",
 	"vault_cooldown", "vault_charges", "pike_fuse", "dash_wake", "reel_chain", "slam_crack", "second_bell", "line_leash",
 	"boomerang_return", "orbital_satellites", "prism_refract", "coin_shot", "slag_zone", "pocket_aura",
-	"seismic_cone", "air_static"]
+	"seismic_cone", "air_static", "rule"]
 const VERB_EFFECTS := ["dash_wake", "reel_chain", "slam_crack", "second_bell", "line_leash"]
 const DOMINO_MAX_PER_WINDOW := 3
 const PING_RADIUS := 9.0

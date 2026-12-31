@@ -151,8 +151,8 @@ func _check_catalogue_and_words() -> void:
 		_t.check("flat micro-mutation has id/text: %s" % fid,
 			not row.is_empty() and String(row.get("id", "")) != "" and String(row.get("text", "")) != "", str(row))
 
-	_t.eq("EXPANSION_PARTS has 8 parts", Parts.EXPANSION_PARTS.size(), 8)
-	_t.eq("AlphaDefs.EXPANSION_PARTS matches 8", AlphaDefs.EXPANSION_PARTS.size(), 8)
+	_t.eq("EXPANSION_PARTS has 11 parts", Parts.EXPANSION_PARTS.size(), 11)
+	_t.eq("AlphaDefs.EXPANSION_PARTS stays 8", AlphaDefs.EXPANSION_PARTS.size(), 8)
 	var expected_new := ["boomerang_spool", "orbital_flywheel", "prism_splitter", "debt_collector",
 		"slag_furnace", "patch_tether", "basalt_ram", "storm_capacitor"]
 	var prev_table = Synergies.table

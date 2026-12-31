@@ -15,6 +15,7 @@ const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
+const RuleBreakers := preload("res://src/build/rule_breakers/rules.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -98,6 +99,7 @@ var field_rig := FieldRig.new()
 var accretion
 var pair_seat: PairSeat
 var waves: RamWave
+var rules: RuleBreakers
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -270,6 +272,7 @@ func setup(ctx_ref) -> void:
 	waves = RamWave.new()
 	ctx.root.add_child(waves)
 	waves.setup(ctx.terrain)
+	rules = RuleBreakers.new(ctx)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -866,6 +869,7 @@ func recompute(immediate := false) -> void:
 		_recompute_panel_keys = panel_keys
 	if not same_parts:
 		effects.refresh(ctx.run.parts)
+		rules.sync(ctx.run.parts, func(id: String) -> Dictionary: return Parts.def(id).effect)
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
@@ -1604,7 +1608,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.end_batch()
 	else:
 		scrap.begin_batch()
-		scrap.drop(at, amount, scrap_rng, true)
+		scrap.drop(at, amount - rules.take_scrap(at, amount), scrap_rng, true)
 		scrap.drop_cogs(at, amount, true)
 		scrap.end_batch()
 	_drop_panel(kind, at)

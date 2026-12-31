@@ -31,6 +31,9 @@ const TOOLS := {
 	"pump_relay": preload("res://assets/icons/pump_relay.svg"),
 	"quarry_bellows": preload("res://assets/icons/quarry_bellows.svg"),
 	"mooring_reel": preload("res://assets/icons/mooring_reel.svg"),
+	"wrong_way_down": preload("res://assets/icons/part_wrong_way_down.svg"),
+	"no_floor": preload("res://assets/icons/part_no_floor.svg"),
+	"the_pot": preload("res://assets/icons/part_the_pot.svg"),
 }
 const EQUIPMENT_COLUMNS := 16
 const TILE := 112

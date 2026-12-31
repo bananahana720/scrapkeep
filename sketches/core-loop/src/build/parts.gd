@@ -185,7 +185,7 @@ const STAGE_RARE_MULT := {1: 1.0, 2: 2.8, 3: 5.5}
 const VERB_EFFECTS := [
 	"pike_fuse", "dash_wake", "reel_chain", "slam_crack", "second_bell", "line_leash",
 	"boomerang_return", "orbital_satellites", "prism_refract", "coin_shot",
-	"slag_zone", "pocket_aura", "seismic_cone", "air_static",
+	"slag_zone", "pocket_aura", "seismic_cone", "air_static", "rule",
 ]
 
 const WORLD_VERB_PARTS := [
@@ -671,6 +671,9 @@ const MAKER_STORIES := {
 	"faultline_cap": "Waking hammer head scored to split concrete forward.",
 	"second_bell": "Mind Glass chime striker wound for double rings.",
 	"long_leash": "Moss yard tow cable clipped for patient pulls.",
+	"wrong_way_down": "Roost plumb line that never agreed with the ground.",
+	"no_floor": "Moss bed springs under a ball that hates landing.",
+	"the_pot": "Redjaw barrel hoops around a whole shift's scrap.",
 	"cell_weapon": "Moss bench cartridge marked hot for sidearms.",
 	"cell_movement": "Moss runner cell sealed for quick bursts.",
 	"cell_special": "Moss reserve cell built for main discharges.",
@@ -1113,6 +1116,34 @@ const EXPANSION_PARTS := {
 		"stack": "linear", "cap": 4,
 		"effect": {"do": "seismic_cone", "length": 11.0, "half_angle_deg": 24.0, "damage": 24.0,
 			"per_stack": 0.25, "max_mult": 2.0, "cooldown_s": 0.75},
+	},
+	"wrong_way_down": {
+		"maker": "highdraft_roosts", "touches": "roll", "base": "utility", "name": "Wrong Way Down",
+		"verb": "Machines fall onto walls you hit", "text": "Hit a wall hard. Machines fall onto it.",
+		"rarity": "rare", "tier": 3, "tags": ["kinetic", "anchor"], "bits": [],
+		"stack": "capped", "cap": 1,
+		"effect": {"do": "rule", "min_speed": 12.0, "seconds": 1.2, "rest": 3.0, "walls": 3, "radius": 20.0, "most": 10,
+			"most_weight": 2.0, "fall_speed": 22.0, "speed_up": 0.6, "swing_speed": 0.25, "pull_every": 0.2,
+			"blow": 14.0, "blow_per_speed": 0.9, "swing_blow": 0.5},
+	},
+	"no_floor": {
+		"maker": "moss", "touches": "jump", "base": "mobility", "name": "No Floor",
+		"verb": "Jump a slam, take machines along", "text": "Jump as you slam. Slam again up there.",
+		"rarity": "rare", "tier": 3, "tags": ["mass", "kinetic"], "bits": [],
+		"stack": "capped", "cap": 1,
+		"effect": {"do": "rule", "window": 0.3, "least_strength": 0.4, "throw_speed": 32.0, "throw_more": 3.0, "most_throws": 3,
+			"rest": 1.0, "radius": 9.0, "most": 12, "most_weight": 2.0, "pack_share": 0.95, "spike_speed": 36.0, "catch_radius": 5.0,
+			"spike_blow": 30.0, "link_blow": 0.35, "crash_radius": 4.0, "crash_most": 4, "crash_blow": 14.0, "crash_push": 12.0},
+	},
+	"the_pot": {
+		"maker": "redjaw", "touches": "roll", "base": "utility", "name": "The Pot",
+		"verb": "Scrap makes a boulder to ram", "text": "Kills feed a boulder. Ram it, slam it.",
+		"rarity": "rare", "tier": 3, "tags": ["mass"], "bits": [],
+		"stack": "capped", "cap": 1,
+		"effect": {"do": "rule", "full": 120, "least_radius": 0.9, "full_radius": 2.6, "hoops": 5, "ram_speed": 12.0, "ram_gain": 1.3,
+			"ram_lift": 4.0, "ram_gap": 0.3, "most_speed": 45.0, "drag": 4.0, "bank_keeps": 0.9, "bowl_speed": 12.0, "most_hits": 12,
+			"blow": 14.0, "blow_per_speed": 0.55, "slam_reach": 3.0, "least_strength": 0.4, "full_bonus": 1.5, "idle_seconds": 10.0,
+			"burst_least": 4.0, "burst_most": 9.0, "burst_blow_least": 16.0, "burst_blow_most": 80.0, "burst_push": 14.0},
 	},
 	"storm_capacitor": {
 		"maker": "highdraft_roosts", "touches": "jump", "base": "weapon", "name": "Storm Capacitor",
