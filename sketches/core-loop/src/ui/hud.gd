@@ -73,6 +73,7 @@ const ScreenCards := preload("res://src/core/screen_cards.gd")
 const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
 const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
 const DashLook := preload("res://src/ui/instruments/dash_look.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
@@ -219,6 +220,7 @@ var _card_count := 0
 var _busy = null
 # True while the words are down because something is carrying the player.
 var _rode := false
+var _aside := false
 # True while the ball is behind the ability bar, which then lets it show through.
 var _fast := false
 var _bar_covers := false
@@ -2610,6 +2612,7 @@ func _process(delta: float) -> void:
 	else:
 		_strike_ring.visible = false
 	_step_ride()
+	_step_aside()
 	if playing:
 		_step_bar(delta)
 	_step_danger(playing)
@@ -3050,6 +3053,18 @@ func quiet(on: bool) -> void:
 		if is_instance_valid(piece):
 			piece.visible = true
 	_quiet_hid.clear()
+
+
+# On trial (small_trials.gd): the flight out of a finished park shows the way there and no readouts of play. Their layer
+# is taken away and given back at once; how visible and how clear they are stays with whoever else sets it.
+func _step_aside() -> void:
+	@warning_ignore("unsafe_method_access")
+	var aside: bool = SmallTrials.ride and game.flow != null and game.flow.leaving()
+	if aside == _aside:
+		return
+	_aside = aside
+	for piece: CanvasItem in [_health, ability_bar, instrument_display, _cogs, _objective, _toast_row, nixie_rail, consumable_slot, carried_note]:
+		piece.visibility_layer = 0 if aside else 1
 
 
 # On a ride only danger speaks: the job line, the key prompts and the radio's take go too.

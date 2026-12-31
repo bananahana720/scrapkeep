@@ -147,6 +147,7 @@ var _juice: Node3D
 var _mesh: MeshInstance3D
 var _roll_mount: Node3D
 const GlideSail := preload("res://src/movement/glide_sail.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 var _wings: GlideSail
 var _pylon: Node3D
 var _plate_rim: MeshInstance3D
@@ -180,6 +181,8 @@ var _line_hold := 0.0
 var _line_standing := false
 var _bow: Area3D
 var speed_bank := {}
+# What an early jump kept of a push (small_trials.gd): the next landing or jump takes it back.
+var _kept_push := 0.0
 var _speed_bank_airborne := false
 var _speed_bank_jumped := false
 enum BankMove { NONE, JUMP, SLIDE, SLIDE_FLIGHT }
@@ -1069,6 +1072,7 @@ func _physics_process(delta: float) -> void:
 
 func _clear_speed_bank() -> void:
 	speed_bank = {}
+	_kept_push = 0.0
 	_speed_bank_airborne = false
 	_speed_bank_jumped = false
 	_speed_bank_chosen = BankMove.NONE
@@ -1116,11 +1120,20 @@ func _tick_speed_bank(delta: float) -> void:
 		_speed_bank_chosen = BankMove.SLIDE
 		_speed_bank_airborne = false
 	roll_start = roll_start and free_rest and floored and not intent.brake_held and speed <= Tuning.BANK_REST * cruise
+	if _kept_push > 0.0 and speed_bank.is_empty() and (jumped or floored and _speed_bank_chosen == BankMove.NONE):
+		if not jumped and landed and speed >= Tuning.BANK_ARM * cruise:
+			_land_with_push(planar, speed, cruise)
+			return
+		# A jump on the tick of the landing, or a landing that starts no push: it is given back at once.
+		_bank_push(planar, -minf(_kept_push, maxf(0.0, speed - cruise)))
+		_kept_push = 0.0
 	if not speed_bank.is_empty() and jumped:
 		var row: Dictionary = speed_bank["row"]
 		var u: float = speed_bank["t"] / float(row["decay_s"])
 		if u >= 1.0 - Tuning.BANK_WINDOW:
 			_bank_push(planar, maxf(0.0, float(row["ratio"]) * cruise - speed))
+		elif SmallTrials.jump and not speed_bank.has("kept"):
+			_kept_push = minf(float(speed_bank["bonus"]), maxf(0.0, speed - cruise))
 		else:
 			_bank_push(planar, -minf(float(speed_bank["bonus"]), maxf(0.0, speed - cruise)))
 		speed_bank = {}
@@ -1152,6 +1165,17 @@ func _tick_speed_bank(delta: float) -> void:
 	_bank_push(planar, -minf(give_back, maxf(0.0, speed - (cruise + left))))
 	if speed_bank["t"] >= float(row["decay_s"]):
 		_clear_speed_bank()
+
+
+# The push of this landing fills up what the last jump kept, and all of it runs out as any push does. No jump keeps it again.
+func _land_with_push(planar: Vector3, speed: float, cruise: float) -> void:
+	@warning_ignore("unsafe_property_access")
+	var row := Tuning.bank_row(class_def.id if class_def != null else "")
+	var more := maxf(0.0, float(row["ratio"]) * cruise - speed)
+	_bank_push(planar, more)
+	var banked := minf(_kept_push + more, (float(row["ratio"]) - 1.0) * cruise)
+	speed_bank = {"row": row, "t": 0.0, "bonus0": banked, "bonus": banked, "kept": true}
+	_kept_push = 0.0
 
 
 func _bank_push(planar: Vector3, dv: float) -> void:

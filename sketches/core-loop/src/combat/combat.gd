@@ -1163,7 +1163,8 @@ func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy)}
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy),
+		"id": enemy.get_instance_id()}
 	var look := ImpactLook.current(enemy)
 	if look.has("wreck"):
 		tags["wreck"] = look.wreck
@@ -6064,10 +6065,12 @@ func _hulks_full() -> bool:
 	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
 
 
-# A beaten machine shoved into a pack hits it like any other knocked one.
-func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
-	if not _hulks_full() and velocity.length() > Weapons.PIN_MIN_SPEED:
-		_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+# A beaten machine shoved into a pack hits it like any other knocked one. False when enough bodies roll already.
+func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> bool:
+	if _hulks_full() or velocity.length() <= Weapons.PIN_MIN_SPEED:
+		return false
+	_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+	return true
 
 
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:

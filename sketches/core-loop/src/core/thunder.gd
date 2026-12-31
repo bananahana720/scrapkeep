@@ -1,0 +1,56 @@
+extends RefCounted
+
+# On trial: the ball owns the thunder. Off, which it is unless somebody turns it on, the game feels as it did.
+# On, a gun, a turret or a spark moves neither camera nor pad and sounds softer. The ball's own hits come in three steps:
+# it knocks a machine, it wrecks one, it breaks a crowd. Each hit of a chain plays the next note of the pilot's tune.
+# Danger, damage and the Warden's own moments are not touched.
+
+const FLAG := "--thunder"
+const BALL := ["ram", "stomp", "slam"]
+
+# Shares of what a heavy hit does with the switch off: camera kick, zoom and shake, and the pad.
+const STEPS := {
+	"knock": {"kick": 0.55, "zoom": 0.4, "shake": 0.5, "pad": 0.6},
+	"wreck": {"kick": 1.0, "zoom": 1.0, "shake": 1.0, "pad": 1.0},
+}
+# A crowd is broken when the ball wrecks this many before `ms` have passed since the first.
+const CROWD := {"kills": 4, "ms": 600, "zoom": -4.5, "zoom_s": 0.35, "bass": "chunk_low", "bass_db": 0.0}
+# After it the small sounds step back: the row of that name in mix_rows.gd.
+const HUSH := "crowd_broken"
+# A machine that dies this long after the ball struck it, by falling or against a wall, still counts as the ball's.
+const FALL_MS := 3000
+const GUN_DB := -6.0
+# A chain of ball hits lives this long after its last one. Machines hit within `gap_s` are one hit.
+const CHAIN_S := 2.5
+const CHAIN_GAP_S := 0.09
+# From this many hits on the band plays the rest of the tune when the chain ends.
+const ANSWER_FROM := 4
+const TUNE_DB := 6.0
+const TUNE_WARNED_DB := -8.0
+const ANSWER_DB := 4.0
+# This long after a warning a note is softer and the answer is left out.
+const ANSWER_CLEAR_S := 1.5
+
+static var on := false
+
+
+static func is_ball(kind: String) -> bool:
+	return kind in BALL
+
+
+# Whether this hit may move the camera and the pad.
+static func moves(kind: String) -> bool:
+	return not on or is_ball(kind)
+
+
+static func gun_db() -> float:
+	return GUN_DB if on else 0.0
+
+
+# The share of a heavy hit's feedback. `part` is one of the fields of STEPS.
+static func share(wrecked: bool, part: String) -> float:
+	return float(STEPS["wreck" if wrecked else "knock"][part]) if on else 1.0
+
+
+static func reset_for_tests() -> void:
+	on = false

@@ -25,6 +25,9 @@ const RUN_TELEMETRY_PATH := "res://src/dev/run_telemetry.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Thunder := preload("res://src/core/thunder.gd")
+const Junk := preload("res://src/build/junk.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 const SaveFolder := preload("res://src/core/save_folder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
@@ -651,9 +654,20 @@ func _save_beside(dir: String) -> void:
 		DirAccess.copy_absolute("user://".path_join(SettingsStore.FILE), settings)
 
 
+# Which rules this start put on trial: the thunder, the rattle, the last two.
+var _on_trial: Array[bool] = [false, false, false]
+
+
 func _read_dev_flags() -> void:
 	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
 	dev = dev or sandbox or _launch_flag("--dev")
+	Thunder.on = _launch_flag(Thunder.FLAG)
+	Junk.rattle = _launch_flag(Junk.RATTLE_FLAG)
+	Junk.last_two = _launch_flag(Junk.LAST_TWO_FLAG)
+	_on_trial = [Thunder.on, Junk.rattle, Junk.last_two]
+	var unknown := SmallTrials.ask(AppShell.flag_value(SmallTrials.FLAG))
+	if not unknown.is_empty():
+		push_warning("%s knows no %s" % [SmallTrials.FLAG, ", ".join(unknown)])
 
 
 func _prepare_menu_core() -> void:
@@ -3131,10 +3145,26 @@ func _quit() -> void:
 	get_tree().quit()
 
 
+# From the rules this start put on trial to today's game and back. A start without any has the thunder on trial.
+func _swap_trial() -> void:
+	var on: bool = not (Thunder.on or Junk.any_on() or SmallTrials.any_on())
+	if not _on_trial.has(true) and SmallTrials.asked.is_empty():
+		_on_trial[0] = true
+	Thunder.on = on and _on_trial[0]
+	Junk.rattle = on and _on_trial[1]
+	Junk.last_two = on and _on_trial[2]
+	SmallTrials.turn(on)
+	@warning_ignore("unsafe_method_access")
+	hud.toast("on trial: %s" % ("on" if on else "off, today's game"))
+
+
 func _dev_key(key: int) -> bool:
 	if not dev:
 		return false
 	match key:
+		KEY_F2:
+			_swap_trial()
+			return true
 		KEY_F3:
 			toggle_interpolation()
 			return true
