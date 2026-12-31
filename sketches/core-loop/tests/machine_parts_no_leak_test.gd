@@ -1,6 +1,6 @@
 extends SceneTree
 # Verifies that taking off crew machine parts never leaves orphan nodes behind:
-# - drill_crew popping Part_Shield frees the returned node immediately.
+# - drill_crew popping Part_Shield hands the returned node to the world it flies in.
 # - EnemyMotion.fling_parts() frees unparented nodes when parent is null or a row has no mesh.
 # Run before the fix (or with --plant-leak-shield / --plant-leak-fling) to confirm failure.
 

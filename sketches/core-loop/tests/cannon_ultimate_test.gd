@@ -261,7 +261,14 @@ func _cases() -> void:
 	_combat._clock += 0.0011
 	_combat._step_cannon_exposure()
 	_t.check("mark ends at the window", not _combat._exposed.has(foe.get_instance_id()))
-	_t.eq("Recital starts at lane", _combat._recital_index, 0)
+	await _reset()
+	foe = _enemy(target + Vector3.UP)
+	Callable(_ult, "start").call(p.duplicate(true))
+	_finish_ride()
+	for i in 200:
+		_tick()
+	# Its landing alone takes 60, so its families hit too. They play no note of the Recital by themselves.
+	_t.eq("Recital starts at lane, also after a set piece", [_combat._recital_index, float(str(foe.get("hp"))) < 100000.0 - 90.0], [0, true])
 	for family in MindAttacks.FAMILIES:
 		_combat._cannon_recital(family, target)
 	_t.check("ordered family hits discover Recital", _combat.discovered.has("cannon_recital"))

@@ -221,6 +221,7 @@ static func counted(what: String, count: int) -> String:
 
 
 # `said` has `cogs`, `parts` and `panels`, the counts that went with the run. Without them nothing is known.
+# `trail` has how far and the rank of each park's track (core/trail.gd).
 # Each row is its heading, what its picture shows, and the words beside that.
 static func ledger_rows(said: Dictionary) -> Array:
 	var out := []
@@ -231,6 +232,8 @@ static func ledger_rows(said: Dictionary) -> Array:
 		if count > 0:
 			out.append(["Gone" if out.is_empty() else "", what, counted(what, count)])
 	out.append(["Kept", "", KEPT])
+	if said.has("trail"):
+		out.append(["Trail", "trail", ""])
 	return out
 
 
@@ -245,11 +248,28 @@ static func draw_ledger(on: CanvasItem, at: Vector2, said: Dictionary) -> void:
 		var foot := middle + LEDGER_SIZE * 0.35
 		on.draw_string(hand, Vector2(at.x, foot), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
 		var x := at.x + LEDGER_INDENT
-		if row[1] != "":
+		if row[1] == "trail":
+			for ride: Array in said["trail"]:
+				_draw_way(on, Vector2(x + LEDGER_ICON * 0.5, middle), ride[0], ride[1])
+				x += LEDGER_ICON + 7.0
+		elif row[1] != "":
 			_draw_metal(on, Vector2(x + LEDGER_ICON * 0.5, middle), row[1])
 			x += LEDGER_ICON + 9.0
 		on.draw_string(hand, Vector2(x, foot), row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
 		at.y += LEDGER_ROW
+
+
+# A ring that closes as far as the ride got. Ridden to the end it is full, with a tick over it for each faster rank.
+static func _draw_way(on: CanvasItem, at: Vector2, far: float, rank: int) -> void:
+	var reach := LEDGER_ICON * 0.36
+	on.draw_arc(at, reach, 0.0, TAU, 24, PAPER_EDGE, 2.0, true)
+	if rank > 0:
+		on.draw_circle(at, reach, PENCIL, true, -1.0, true)
+	elif far > 0.0:
+		on.draw_arc(at, reach, -PI * 0.5, -PI * 0.5 + TAU * far, 24, PENCIL, 4.0, true)
+	for tick in rank - 1:
+		var x := at.x + (tick - (rank - 2) * 0.5) * 6.0
+		on.draw_line(Vector2(x, at.y - reach - 7.0), Vector2(x, at.y - reach - 2.0), PENCIL, 2.0)
 
 
 # A cog has teeth, a part is the nut that held it, a panel is a plate with its two rivets.

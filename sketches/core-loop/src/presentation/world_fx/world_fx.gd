@@ -104,9 +104,9 @@ func has_shallows() -> bool:
 	return is_instance_valid(_shallows)
 
 
-static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT) -> void:
+static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT, size := 1.0) -> void:
 	if is_instance_valid(current):
-		current.play(hook, at, tint)
+		current.play(hook, at, tint, size)
 
 
 # Builds what `hook` needs, so that its first firing in a fight builds nothing.
@@ -553,6 +553,19 @@ func _step_wake(delta: float) -> void:
 	steer_wake(ball, water, velocity, not flood and not is_nan(shallow_y))
 
 
+# The ball goes into a pool that only the ground's paint knows, so nobody here watches its water.
+static func enter_pool(splash: String, at: Vector3, velocity: Vector3, tint: Color) -> void:
+	if not is_instance_valid(current) or current.get("resting") or WAKE_WORLDS.has(current.get("world")):
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if speed >= SPLASH_SPEED or velocity.y <= -SPLASH_DROP:
+		fire(splash, at, tint, _splash_size(speed, velocity))
+
+
+static func _splash_size(speed: float, velocity: Vector3) -> float:
+	return clampf(maxf(speed, -velocity.y) / WAKE_FULL, 0.6, 1.3)
+
+
 func steer_wake(ball: Vector3, water: float, velocity: Vector3, surface_foam := false) -> void:
 	var was := wet
 	wet = WAKE_WORLDS.has(world) and not is_nan(water) and ball.y - water <= WAKE_RIDE_M
@@ -562,7 +575,7 @@ func steer_wake(ball: Vector3, water: float, velocity: Vector3, surface_foam := 
 		_splash_cool = SPLASH_COOL * (2.0 if surface_foam else 1.0)
 		var splash: Dictionary = SHEET_SPLASH if surface_foam else Specs.HOOKS["ball_splash"]
 		_play_row("ball_splash", splash, Vector3(ball.x, water, ball.z), Color.TRANSPARENT,
-				clampf(maxf(speed, -velocity.y) / WAKE_FULL, 0.6, 1.3))
+				_splash_size(speed, velocity))
 	var on := wet and speed >= WAKE_SPEED and not resting
 	for p in wake:
 		if on:

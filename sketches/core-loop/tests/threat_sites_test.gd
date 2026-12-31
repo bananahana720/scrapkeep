@@ -79,6 +79,10 @@ const AUDIT := {
 	"res://src/boss/waking.gd": ["INSTANT", "INSTANT", "WAVE"],
 	"res://src/combat/caisson_rig.gd": ["INSTANT"],
 	"res://src/combat/rogue_fisher.gd": ["PROJECTILE"],
+	"res://src/combat/pourer.gd": ["LANE"],
+	"res://src/combat/powder_car.gd": ["INSTANT"],
+	"res://src/combat/tail_loader.gd": ["INSTANT"],
+	"res://src/combat/toller.gd": ["WAVE"],
 	"res://src/combat/warden_islands.gd": ["LANE", "INSTANT"],
 	"res://src/boss/brindle_works.gd": ["INSTANT", "INSTANT"],
 }

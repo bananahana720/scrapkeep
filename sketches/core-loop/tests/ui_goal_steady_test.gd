@@ -25,6 +25,9 @@ class Marks:
 	func targets() -> Array[Dictionary]:
 		return places
 
+	func wait(seconds: float) -> void:
+		_clock_s += seconds
+
 
 class Flow:
 	func in_play() -> bool:
@@ -72,6 +75,24 @@ func _horde() -> void:
 		_told = _t.check("a horde from x %.0f has one red mark on its side, half full" % x, red.size() == 1 and signf(red[0].dir.x) == signf(x) and is_equal_approx(red[0].share, 0.5), str(red))
 	park.horde = {"at": Vector3(1.0, 1.0, -5.0), "share": 0.5}
 	_told = _t.eq("in the picture its mast says it, and no mark", _marks.markers(SIZE).size(), 1)
+	var wall := StaticBody3D.new()
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	(box.shape as BoxShape3D).size = Vector3(20.0, 20.0, 1.0)
+	wall.add_child(box)
+	wall.position = Vector3(0.0, 1.0, 5.0)
+	root.add_child(wall)
+	await _seconds(0.1)
+	var _first := _marks.markers(SIZE)
+	_marks.wait(EdgeMarkers.DIM_AFTER_S * 0.5)
+	_told = _t.eq("what covers the sign for a moment does not count", _marks.markers(SIZE).size(), 1)
+	_marks.wait(EdgeMarkers.DIM_AFTER_S)
+	_told = _t.eq("behind a wall the red mark stays, though the place is in the picture", _marks.markers(SIZE).size(), 2)
+	wall.free()
+	await _seconds(0.1)
+	_first = _marks.markers(SIZE)
+	_marks.wait(EdgeMarkers.FULL_AFTER_S + 0.1)
+	_told = _t.eq("and with the wall gone the mast says it again", _marks.markers(SIZE).size(), 1)
 	_marks.note_incoming(EdgeMarkers.HORDE, 3.0, Vector3(1.0, 1.0, -5.0))
 	_told = _t.eq("and it is no place to go to", _marks.incoming_targets().size(), 0)
 	park.horde = {}
@@ -115,7 +136,7 @@ func _run() -> void:
 	await _seconds(EdgeMarkers.LEAD_S + 0.1)
 	_marks.places = [_gate(120.0), {"at": Vector3(-40.0, 1.0, 0.0), "kind": "event_announced", "icon": "obj_event", "mark": true}]
 	_t.eq("an announced event never takes the lamp", _way(), 1)
-	_horde()
+	await _horde()
 	_marks.free()
 
 	var line := ObjectiveView.new()

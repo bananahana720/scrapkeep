@@ -19,6 +19,7 @@ const T := preload("res://tests/support/t.gd")
 const PROBE_ID := "probe_fourth"
 const PROBE_MOTIF := "probe"
 const SETTLE := 20
+const WIN_S := 15
 
 var _t := T.new("pilot_fallback_test")
 var _game
@@ -45,6 +46,13 @@ func _initialize() -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
+		await physics_frame
+
+
+func _until(done: Callable) -> void:
+	for i in WIN_S * Engine.physics_ticks_per_second:
+		if done.call():
+			return
 		await physics_frame
 
 
@@ -130,11 +138,13 @@ func _run() -> void:
 	_t.check("warden stands", flow.sealed and is_instance_valid(warden), "sealed %s, warden %s" % [flow.sealed, warden])
 	if is_instance_valid(warden):
 		warden._die()
-	await _frames(SETTLE)
+	# The win is told first, then its cards open.
+	await _until(func() -> bool: return not _offers.is_empty())
 	_t.check("break opens the gates", flow.state_name() == "gates" and not _offers.is_empty() and not flow.sealed,
 		"state %s, %d offers" % [flow.state_name(), _offers.size()])
 	if not _offers.is_empty():
 		_game.build.gates.emit_signal("chosen", _offers[0]["part_id"])
+	await _until(func() -> bool: return _chosen != "")
 	await _frames(SETTLE)
 	_t.check("reward taken", _chosen != "" and _game.run.parts.has(_chosen) and flow.state_name() == "launch",
 		"took %s, parts %s, state %s" % [_chosen, _game.run.parts, flow.state_name()])

@@ -85,6 +85,8 @@ func _take(node: Node3D) -> void:
 	_flying = _flying.filter(func(f): return f["body"] != node)
 	_cancel_attack(node)
 	node.set_physics_process(false)
+	if node.has_method("pulled_loose"):
+		node.call("pulled_loose")
 	_budgeted = node.is_in_group(BUDGET_GROUP)
 	if _budgeted:
 		node.remove_from_group(BUDGET_GROUP)

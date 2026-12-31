@@ -753,6 +753,13 @@ func _set_pending_save(pending: bool) -> void:
 	set_process(pending)
 
 
+# Whoever else puts something into the profile that must outlast a crash says so here. It is written in a quiet moment,
+# never in the frame that asks.
+func keep_profile() -> void:
+	if _profile != null and _profile.can_save:
+		_set_pending_save(true)
+
+
 func _save_now_or_defer(warn_prefix: String, require_can_save := true) -> void:
 	if _profile == null:
 		_set_pending_save(false)

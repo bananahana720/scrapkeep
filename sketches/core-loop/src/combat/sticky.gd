@@ -34,6 +34,7 @@ var _ring_mesh: ImmediateMesh
 var _ring_view: MeshInstance3D
 
 signal stuck(at: Vector3)
+signal bounced(at: Vector3)
 
 
 static func reset_for_tests() -> void:
@@ -169,8 +170,8 @@ static func launch_velocity(origin: Vector3, landing: Vector3, flight: float) ->
 	return (landing - origin) / flight + Vector3.UP * 0.5 * GRAVITY * flight
 
 
-static func arc_point(origin: Vector3, velocity: Vector3, t: float) -> Vector3:
-	return origin + velocity * t + Vector3.DOWN * 0.5 * GRAVITY * t * t
+static func arc_point(origin: Vector3, velocity: Vector3, t: float, gravity := GRAVITY) -> Vector3:
+	return origin + velocity * t + Vector3.DOWN * 0.5 * gravity * t * t
 
 
 static func arc_points(origin: Vector3, landing: Vector3) -> PackedVector3Array:
@@ -182,16 +183,32 @@ static func arc_points(origin: Vector3, landing: Vector3) -> PackedVector3Array:
 	return points
 
 
+static func arc_points_ballistic(origin: Vector3, velocity: Vector3, max_t := 1.1, gravity := GRAVITY) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for i in ARC_POINTS + 1:
+		var _added := points.append(arc_point(origin, velocity, max_t * float(i) / float(ARC_POINTS), gravity))
+	return points
+
+
 func throw(origin: Vector3, landing: Vector3, damage: float, radius: float, fuse: float, crit: bool,
-		reach := CONTACT_REACH, born := 0.0, ride := false, tail_drop := false) -> Dictionary:
-	var flight := 0.0 if tail_drop else flight_time(origin, landing)
-	var vel := Vector3.ZERO if tail_drop else launch_velocity(origin, landing, flight)
+		reach := CONTACT_REACH, born := 0.0, ride := false, tail_drop := false, ballistic_opts := {}) -> Dictionary:
+	var use_bal := not tail_drop and not ballistic_opts.is_empty()
+	var flight := 0.0 if tail_drop else (float(ballistic_opts.get("max_flight", 2.4)) if use_bal else flight_time(origin, landing))
+	var vel: Vector3 = Vector3.ZERO if tail_drop else (ballistic_opts.get("velocity", launch_velocity(origin, landing, maxf(flight, 0.1))) if use_bal else launch_velocity(origin, landing, flight))
 	var start := landing if tail_drop else origin
 	var charge := _add({"origin": start, "velocity": vel, "t": 0.0,
 		"flight": flight, "pos": start, "landing": landing, "stuck": tail_drop, "fuse": fuse, "fuse_max": fuse,
 		"age": 0.0, "led_phase": 0.0, "arm": 0.0, "damage": damage, "radius": radius, "crit": crit, "mini": false,
 		"reach": reach, "born": born, "ride": ride, "rider": null,
-		"snap_token": 0, "snap_window": Vector2.ZERO, "snap_state": ""})
+		"snap_token": 0, "snap_window": Vector2.ZERO, "snap_state": "",
+		"ballistic": use_bal,
+		"gravity": float(ballistic_opts.get("gravity", GRAVITY)),
+		"bounces_left": int(ballistic_opts.get("bounces", 1)) if use_bal else 0,
+		"restitution": float(ballistic_opts.get("restitution", 0.52)),
+		"stick_normal_y": float(ballistic_opts.get("stick_normal_y", 0.55)),
+		"bank_bonus_mult": float(ballistic_opts.get("bank_bonus_mult", 1.25)),
+		"banked": false,
+		"primer_hot": bool(ballistic_opts.get("primer_hot", false))})
 	if tail_drop:
 		stuck.emit(landing)
 	return charge
@@ -350,17 +367,38 @@ func _free(charge: Dictionary) -> void:
 
 func _fly(charge: Dictionary, delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	var before: Vector3 = charge["pos"]
+	var g := float(charge.get("gravity", GRAVITY))
 	charge["t"] = minf(float(charge["t"]) + delta, charge["flight"])
-	var after := arc_point(charge["origin"], charge["velocity"], charge["t"])
+	var after := arc_point(charge["origin"], charge["velocity"], charge["t"], g)
 	var hit := {}
 	if space != null:
 		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(before, after, WORLD_MASK))
 	if not hit.is_empty():
-		charge["pos"] = hit["position"]
+		var hit_pos: Vector3 = hit["position"]
+		var raw_normal: Vector3 = hit.get("normal", Vector3.UP)
+		var n: Vector3 = raw_normal.normalized()
+		if bool(charge.get("ballistic", false)) and int(charge.get("bounces_left", 0)) > 0 \
+				and n.y < float(charge.get("stick_normal_y", 0.55)):
+			var t_hit := float(charge["t"])
+			var v_was: Vector3 = charge["velocity"]
+			var v_now: Vector3 = v_was + Vector3.DOWN * (g * t_hit)
+			var v_ref: Vector3 = v_now.bounce(n) * float(charge.get("restitution", 0.52))
+			var lift := hit_pos + n * 0.08
+			charge["origin"] = lift
+			charge["pos"] = lift
+			charge["velocity"] = v_ref
+			charge["t"] = 0.0
+			charge["bounces_left"] = int(charge["bounces_left"]) - 1
+			if not bool(charge.get("banked", false)):
+				charge["banked"] = true
+				charge["damage"] = float(charge["damage"]) * float(charge.get("bank_bonus_mult", 1.25))
+			bounced.emit(lift)
+			return
+		charge["pos"] = hit_pos
 		charge["stuck"] = true
 		stuck.emit(charge["pos"])
 	elif charge["t"] >= charge["flight"]:
-		charge["pos"] = charge["landing"]
+		charge["pos"] = after if bool(charge.get("ballistic", false)) else charge["landing"]
 		charge["stuck"] = true
 		stuck.emit(charge["pos"])
 	else:

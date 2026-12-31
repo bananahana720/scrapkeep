@@ -179,7 +179,7 @@ const MAKE_ROOM := {
 	"crowd_broken": {"db": -14.0, "hold_s": 0.7, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick", "cable_click",
 		"synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
-	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
+	"near_air": {"db": -12.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"reactor_tick": {"db": -8.0, "hold_s": 0.35, "only": ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]},
 	"threat_window": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
@@ -197,6 +197,10 @@ const MAKE_ROOM := {
 	"threat_hum": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
 	"warn_burrow": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_bore": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_keg": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_belt": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_pour": {"db": -5.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_stay": {"db": -5.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_lure": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_cut": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_winch": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
@@ -235,7 +239,10 @@ const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_t
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
 	"synergy_hit", "breach_crack",
 	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack",
-	"foley_w1_gate", "foley_w1_contraption", "foley_w2_gate", "foley_w2_contraption", "foley_w3_gate", "foley_w3_contraption", "foley_w4_gate", "foley_w4_contraption"]
+	"foley_w1_gate", "foley_w1_contraption", "foley_w2_gate", "foley_w2_contraption", "foley_w3_gate", "foley_w3_contraption", "foley_w4_gate", "foley_w4_contraption",
+	"wf_sable_spark", "wf_sable_turret", "wf_rivet_shot", "wf_rivet_hot", "wf_kest_lob",
+	"wf_tarn_shear", "wf_tally_stamp", "wf_cannon_pulse", "wf_patch_fork",
+	"wf_imp_arc", "wf_imp_machinist", "wf_imp_ordnance", "wf_imp_shear", "wf_imp_stamp", "wf_imp_breech", "wf_imp_splice"]
 # What gives way to what: a warning to nothing, a blow of the ball to warnings, everything else to both.
 const RANK_WARNING := 2
 const RANK_BLOW := 1
@@ -483,7 +490,14 @@ const VOICE_LIMIT := {"pack_notice": 1, "weapon_zap": 2, "scrap_tick": 3, "cog_t
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
 	"ball_blow": 3, "last_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
-	"rail_rise": 1, "rail_sink": 1}
+	"rail_rise": 1, "rail_sink": 1,
+	"wf_sable_spark": 3, "wf_sable_turret": 3, "wf_sable_vent": 2, "wf_imp_arc": 2,
+	"wf_rivet_shot": 3, "wf_rivet_hot": 3, "wf_imp_machinist": 2,
+	"wf_kest_lob": 3, "wf_kest_dud_click": 2, "wf_imp_ordnance": 2,
+	"wf_tarn_shear": 3, "wf_tarn_bleed": 2, "wf_imp_shear": 2,
+	"wf_tally_stamp": 3, "wf_tally_jam": 2, "wf_imp_stamp": 2,
+	"wf_cannon_pulse": 3, "wf_cannon_vent": 2, "wf_imp_breech": 2,
+	"wf_patch_fork": 3, "wf_imp_splice": 2}
 const MIN_GAP_MS := {"pack_notice": 1500, "weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
 	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
@@ -499,7 +513,14 @@ const MIN_GAP_MS := {"pack_notice": 1500, "weapon_zap": 120, "scrap_tick": 115, 
 	"flood_drop": 60, "fleet_anvil_brass_drop": 60, "lightning_strike": 60, "rockfall_boom": 60, "crater_crump_sub_boom": 60,
 	"steam_whistle_percussion_drop": 60, "ancient_family_drop": 60, "motif_line": 60, "pin_double_thwack": 90,
 	"motif_line_sable": 60, "motif_line_rivet": 60, "motif_line_kest": 60, "motif_line_tarn": 60, "motif_line_tally": 60, "motif_line_cannon": 60, "motif_line_patch": 60,
-	"sluice_valve_open": 60, "kindness_chime": 400, "quick_sync_horn": 200, "shift_over_sigh": 250}
+	"sluice_valve_open": 60, "kindness_chime": 400, "quick_sync_horn": 200, "shift_over_sigh": 250,
+	"wf_sable_spark": 55, "wf_sable_turret": 55, "wf_sable_vent": 90, "wf_imp_arc": 65,
+	"wf_rivet_shot": 55, "wf_rivet_hot": 55, "wf_imp_machinist": 65,
+	"wf_kest_lob": 60, "wf_kest_dud_click": 90, "wf_imp_ordnance": 75,
+	"wf_tarn_shear": 60, "wf_tarn_bleed": 90, "wf_imp_shear": 65,
+	"wf_tally_stamp": 55, "wf_tally_jam": 90, "wf_imp_stamp": 65,
+	"wf_cannon_pulse": 70, "wf_cannon_vent": 90, "wf_imp_breech": 75,
+	"wf_patch_fork": 55, "wf_imp_splice": 65}
 
 const MENU_FLOWS := ["title", "class_select"]
 const OVER_FLOWS := ["summary", "dead", "victory"]
