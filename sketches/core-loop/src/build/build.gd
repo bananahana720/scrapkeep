@@ -462,6 +462,12 @@ func offer_mark(part_id: String) -> String:
 	return ""
 
 
+# What the gun in hand fires in this step, before it leaves the barrel.
+func on_shots(shots: Array) -> void:
+	if rules != null:
+		rules.on_shots(shots)
+
+
 func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	return _combat.nearest_enemies(at, radius, count) if _combat != null else []
 
@@ -869,7 +875,7 @@ func recompute(immediate := false) -> void:
 		_recompute_panel_keys = panel_keys
 	if not same_parts:
 		effects.refresh(ctx.run.parts)
-		rules.sync(ctx.run.parts, func(id: String) -> Dictionary: return Parts.def(id).effect)
+		rules.sync(ctx.run.parts, func(id: String) -> Dictionary: return Parts.def(id).get("effect"))
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)

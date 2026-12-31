@@ -21,6 +21,9 @@ const CLEAR_M := 0.3
 const CLEAR_MORE_M := 0.3
 # Room kept free right around the eye, where even a small plate fills the picture.
 const EYE_M := 2.0
+const LOOSE_S := 0.4
+# What a burst pays comes out over a few steps, so no single one has to make it all.
+const PIECES_A_STEP := 16
 
 var worth := 0
 var speed := Vector3.ZERO
@@ -39,13 +42,19 @@ var _hoop_views: Array[MeshInstance3D] = []
 var _hoop_mat: StandardMaterial3D
 var _hoop_root: Node3D
 var _clear := false
+var _flying: MeshInstance3D
+var _loose := Transform3D.IDENTITY
+var _loose_spin := Vector3.UP
+var _loose_left := 0.0
+var _owed := 0
+var _owed_at := Vector3.ZERO
 
 
 func _ready() -> void:
 	top_level = true
 	visible = false
-	ctx.events.slammed.connect(_on_slammed)
-	ctx.events.stage_cleared.connect(_on_stage_cleared)
+	hear(ctx.events.slammed, _on_slammed)
+	hear(ctx.events.stage_cleared, _on_stage_cleared)
 	_rock = Node3D.new()
 	add_child(_rock)
 	_press_scrap()
@@ -60,6 +69,9 @@ func _ready() -> void:
 		var view := piece(_hoop_root, hoop(1.07, 0.97), _hoop_mat)
 		view.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, PI / 2.0)
 		_hoop_views.append(view)
+	_flying = piece(self, hoop(1.07, 0.97), _hoop_mat)
+	_flying.top_level = true
+	_flying.visible = false
 
 
 # The same scrap that sticks to the ball, pressed into a lump of a radius of one.
@@ -69,7 +81,7 @@ func _press_scrap() -> void:
 	core.height = 1.8
 	core.radial_segments = 14
 	core.rings = 8
-	piece(_rock, core, Palette.solid(Palette.RUST.darkened(0.35)))
+	fix(_rock, core, Palette.solid(Palette.RUST.darkened(0.35)))
 	var chunk := Accretion.plain_chunk()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -93,7 +105,13 @@ func _press_scrap() -> void:
 
 
 func forget() -> void:
+	_empty()
+	_owed = 0
+
+
+func _empty() -> void:
 	worth = 0
+	_loose_left = 0.0
 	speed = Vector3.ZERO
 	visible = false
 	_struck.clear()
@@ -111,8 +129,8 @@ func _exit_tree() -> void:
 
 
 func _pay_at_once() -> void:
-	if worth > 0:
-		ctx.run.add_scrap(worth, global_position)
+	if worth + _owed > 0:
+		ctx.run.add_scrap(worth + _owed, global_position)
 	forget()
 
 
@@ -163,10 +181,20 @@ func _start(at: Vector3) -> void:
 	visible = true
 
 
+func _pour() -> void:
+	var some := mini(_owed, PIECES_A_STEP)
+	_owed -= some
+	var field: Node3D = ctx.build.get("scrap")
+	field.call("drop", _owed_at, some, ctx.build.get("scrap_rng"), true)
+
+
 func _physics_process(delta: float) -> void:
+	if _owed > 0 and live():
+		_pour()
 	if worth <= 0 or not live():
 		return
 	_again = maxf(0.0, _again - delta)
+	_whip(delta)
 	_idle += delta
 	_radius = move_toward(_radius, lerpf(p("least_radius"), p("full_radius"), sqrt(worth / p("full"))), delta * 2.5)
 	_ram()
@@ -205,10 +233,11 @@ func _ram() -> void:
 	_hits = 0
 	_struck.clear()
 	hoops -= 1
+	_snap(hoops)
 	speed = (on + way * 0.35).normalized() * minf(p("most_speed"), fast * p("ram_gain")) + Vector3.UP * p("ram_lift")
 	sound("slam_boom", 0.0, 1.5 - 0.8 * _radius / p("full_radius"))
 	sound("shatter", -6.0, 0.8 + 0.12 * (int(p("hoops")) - hoops))
-	ctx.spawner.effects.spark(ctx.player.ball_position() + way, Palette.ARC)
+	effects().call("spark", ctx.player.ball_position() + way, Palette.ARC)
 
 
 # It never stands in the ball: whatever overlap is left, the boulder is the one that moves. With a wall behind it, up.
@@ -237,9 +266,9 @@ func _roll(delta: float) -> bool:
 	var from := global_position
 	var to := from + speed * delta
 	if next.length() > 0.5:
-		var hit := _wall(from, from + next * delta + next.normalized() * _radius)
-		if not hit.is_empty():
-			var face: Vector3 = hit["normal"]
+		var struck_wall := _wall(from, from + next * delta + next.normalized() * _radius)
+		if not struck_wall.is_empty():
+			var face: Vector3 = struck_wall["normal"]
 			var n := flat(face).normalized()
 			if next.dot(n) < 0.0:
 				speed = next.bounce(n) * p("bank_keeps") + Vector3.UP * speed.y
@@ -265,23 +294,40 @@ func _bowl() -> bool:
 	var any := false
 	if pace < p("bowl_speed"):
 		return false
-	for enemy: Node3D in ctx.build.enemies_near(global_position, _radius + 2.0, 12):
+	for enemy: Node3D in near(global_position, _radius + 2.0, 12):
 		if _hits >= int(p("most_hits")):
 			break
-		if not is_instance_valid(enemy) or enemy.is_dead() or _struck.has(enemy.get_instance_id()):
+		if not is_instance_valid(enemy) or dead(enemy) or _struck.has(enemy.get_instance_id()):
 			continue
 		_struck[enemy.get_instance_id()] = true
 		_hits += 1
 		_idle = 0.0
 		any = true
 		if throwable(enemy, 99.0):
-			enemy.knock(on.normalized() + flat(enemy.global_position - global_position).normalized() * 0.6 + Vector3.UP * 0.35, shove(enemy, pace * 0.8))
+			shove(enemy, on.normalized() + flat(enemy.global_position - global_position).normalized() * 0.6 + Vector3.UP * 0.35, pace * 0.8)
 		_own_blow = true
-		ctx.build.item_hit(enemy, p("blow") + p("blow_per_speed") * pace * _radius, "", part_id)
+		hit(enemy, p("blow") + p("blow_per_speed") * pace * _radius)
 		_own_blow = false
 		# A small loss for each one, so a long lane of them does end it.
 		speed = Vector3(speed.x * 0.97, speed.y, speed.z * 0.97)
 	return any
+
+
+# A hoop goes in one moment and whips away from the lump, which swells a little after it.
+func _snap(which: int) -> void:
+	if which < 0:
+		return
+	_loose = _hoop_views[which].global_transform
+	_loose_left = LOOSE_S
+	_loose_spin = Vector3(speed.z, 4.0, -speed.x).normalized()
+
+
+func _whip(delta: float) -> void:
+	_loose_left = maxf(0.0, _loose_left - delta)
+	_flying.visible = _loose_left > 0.0
+	if _flying.visible:
+		var gone := 1.0 - _loose_left / LOOSE_S
+		_flying.global_transform = Transform3D(_loose.basis.rotated(_loose_spin, gone * 4.0) * (1.0 + 0.9 * sqrt(gone)), _loose.origin + Vector3.UP * (5.0 * gone - 4.0 * gone * gone))
 
 
 func _look() -> void:
@@ -301,8 +347,8 @@ func _look() -> void:
 	if lens == null:
 		return
 	var eye := lens.global_position
-	var near := Geometry3D.get_closest_point_to_segment(global_position, eye, ctx.player.ball_position())
-	var off := minf(near.distance_to(global_position), eye.distance_to(global_position) - EYE_M)
+	var close_by := Geometry3D.get_closest_point_to_segment(global_position, eye, ctx.player.ball_position())
+	var off := minf(close_by.distance_to(global_position), eye.distance_to(global_position) - EYE_M)
 	_clear = off < _radius * 1.1 + CLEAR_M + (CLEAR_MORE_M if _clear else 0.0)
 	_rock.visible = not seen_through()
 
@@ -318,35 +364,36 @@ func burst(bonus: float) -> void:
 	var at := global_position
 	var reach := lerpf(p("burst_least"), p("burst_most"), share)
 	var due := roundi(worth * bonus)
-	forget()
-	ctx.build.field.flash_ring(at, reach, Palette.ARC)
+	_empty()
+	flash(at, reach)
 	sound("slam_boom", 2.0, 1.1 - 0.4 * share)
 	# What the burst beats seeds the next boulder, at its plain worth.
-	for enemy: Node3D in ctx.build.enemies_near(at, reach, int(p("most_hits"))):
+	for enemy: Node3D in near(at, reach, int(p("most_hits"))):
 		if throwable(enemy, 99.0):
-			enemy.knock(flat(enemy.global_position - at).normalized() + Vector3.UP * 0.4, shove(enemy, p("burst_push")))
-		ctx.build.item_hit(enemy, lerpf(p("burst_blow_least"), p("burst_blow_most"), share), "", part_id)
+			shove(enemy, flat(enemy.global_position - at).normalized() + Vector3.UP * 0.4, p("burst_push"))
+		hit(enemy, lerpf(p("burst_blow_least"), p("burst_blow_most"), share))
 	_drop(at, due)
 
 
 func _pay(amount: int) -> void:
 	var at := global_position
-	forget()
+	_empty()
 	_drop(at, amount)
 
 
 func _drop(at: Vector3, amount: int) -> void:
-	ctx.build.scrap.drop(ctx.terrain.loot_point(at, ctx.player.ball_position()), amount, ctx.build.scrap_rng, true)
+	_owed += amount
+	_owed_at = ctx.terrain.call("loot_point", at, ctx.player.ball_position())
 	sound("shatter", 0.0, 0.8)
 
 
 func _floor(at: Vector3) -> float:
-	return ctx.terrain.ground_below(at)
+	return ground_below(at)
 
 
 func _wall(from: Vector3, to: Vector3) -> Dictionary:
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
-	if hit.is_empty():
+	var struck_wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+	if struck_wall.is_empty():
 		return {}
-	var face: Vector3 = hit["normal"]
-	return hit if absf(face.y) < STEEP else {}
+	var face: Vector3 = struck_wall["normal"]
+	return struck_wall if absf(face.y) < STEEP else {}

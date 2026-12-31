@@ -31,8 +31,12 @@ const TOOLS := {
 	"pump_relay": preload("res://assets/icons/pump_relay.svg"),
 	"quarry_bellows": preload("res://assets/icons/quarry_bellows.svg"),
 	"mooring_reel": preload("res://assets/icons/mooring_reel.svg"),
+}
+# Pieces with a picture file of their own.
+const OWN := {
 	"wrong_way_down": preload("res://assets/icons/part_wrong_way_down.svg"),
 	"no_floor": preload("res://assets/icons/part_no_floor.svg"),
+	"ramrod": preload("res://assets/icons/part_ramrod.svg"),
 	"the_pot": preload("res://assets/icons/part_the_pot.svg"),
 }
 const EQUIPMENT_COLUMNS := 16
@@ -346,6 +350,8 @@ const FRAMES := {
 static func for_id(id: String) -> Texture2D:
 	if TOOLS.has(id):
 		return TOOLS[id]
+	if OWN.has(id):
+		return choice_tile(OWN[id], 0, Vector2i.ONE)
 	if STARTERS.has(id):
 		return mark(STARTERS[id])
 	if ItemGen.is_generated(id):

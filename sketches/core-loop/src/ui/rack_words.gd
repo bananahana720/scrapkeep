@@ -24,7 +24,7 @@ const SHORT := {
 	"rebound_skin": "Bounces blunt the next hits", "salvage_drone": "Kills sometimes triple your magnet", "par_chip": "Clock shows your best split",
 	"barbed_reel": "Harpoon smashes arc onward", "boomerang_spool": "Shots come back once", "slag_furnace": "Every fifth kill drops slag",
 	"basalt_ram": "Breaking walls cracks the ground", "storm_capacitor": "Air hits charge your landing",
-	"wrong_way_down": "Machines fall onto hit walls", "no_floor": "Jump a slam, lift machines", "the_pot": "Scrap becomes a boulder",
+	"wrong_way_down": "Machines fall onto hit walls", "no_floor": "Jump a slam, lift machines", "ramrod": "Rams load a heavy shot", "the_pot": "Scrap becomes a boulder",
 }
 
 

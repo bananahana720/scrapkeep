@@ -128,4 +128,6 @@ func _loot_parity() -> void:
 	# 2026-12-10 Phase 2 re-pin: ItemGen.ELEMENTS adds "heat" and ItemGen.roll_id draws from
 	# TEMPLATES.keys(), moving the non-leaning sable generated-roll slice while Parts.ids()/rows() stay at 109
 	# and riveted_shell remains absent from ids, rows, pools, and all 50 rolls. Was 84cf8b2e (W47-W50).
-	_check("loot parity", digest == "e2f90a54c4628ec9cd2d6502be27a55d671446e06d212f042bd4cf478d97b838", "digest matches the Phase 2 ItemGen re-pin (2026-12-10: ItemGen adds heat element + TEMPLATES trigger pool, 109 ids/rows; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")
+	# 2026-12-31 re-pin: the four rule-breaking finds (ParkDefs.RULE_PARTS) join all_rows(), so the rare pools and the
+	# seeded rolls can draw them; ids and rows stay at 109. Was e2f90a54 (Phase 2).
+	_check("loot parity", digest == "1e63517083b294178149e4ff7d92d337aa427bfed41a05264fbed8adeaed0f17", "digest matches the Phase 2 ItemGen re-pin (2026-12-10: ItemGen adds heat element + TEMPLATES trigger pool, 109 ids/rows; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")

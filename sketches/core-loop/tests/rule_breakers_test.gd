@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 
 # The rule-breaking items keep their promises: the ball is never slowed, stopped or turned, each asks for its moment of
 # skill, nothing goes on without end, and taken off they leave the game as it was.
@@ -50,7 +51,7 @@ func _run() -> void:
 
 
 func _offers() -> void:
-	for id: String in ["wrong_way_down", "no_floor", "the_pot"]:
+	for id: String in ["wrong_way_down", "no_floor", "the_pot", "ramrod"]:
 		for pilot: String in ["pylon_engineer", "line_splicer"]:
 			_t.check("offer: a rare find can be %s for %s" % [id, pilot], id in Parts.offer_pool(pilot, ["rare"]), "")
 		_t.check("offer: one of %s is enough" % id, Parts.stacked_out(id, [id]), "")
@@ -235,11 +236,14 @@ func _pot() -> void:
 		_game.build.scrap.clear()
 		_game.events.slammed.emit(it.global_position + Vector3(2, 0, 0), 1.0, 1.0)
 		_t.eq("pot: a slam beside it bursts it", it.worth, 0)
-		var paid := _lying()
+		var purse: int = _game.run.scrap
+		await _seconds(0.2)
+		var paid: int = _lying() + _game.run.scrap - purse
 		_t.check("pot: a %s one pays what it says" % ("full" if full else "small"), absi(paid - roundi(had * (it.p("full_bonus") if full else 1.0))) <= 2, "%d for %d" % [paid, had])
 	it.take(_base + Vector3(0, 0, 25), 60)
 	_game.events.slammed.emit(_base, 1.0, 1.0)
 	_t.eq("pot: a slam far off leaves it alone", it.worth, 60)
+	_game.build.scrap.clear()
 	var before: int = _game.run.scrap
 	_game.events.stage_cleared.emit(_game.run.stage)
 	_t.eq("pot: leaving the park pays what it holds", _game.run.scrap - before, 60)

@@ -673,6 +673,7 @@ const MAKER_STORIES := {
 	"long_leash": "Moss yard tow cable clipped for patient pulls.",
 	"wrong_way_down": "Roost plumb line that never agreed with the ground.",
 	"no_floor": "Moss bed springs under a ball that hates landing.",
+	"ramrod": "Spillway gunners never carried a second pair of hands.",
 	"the_pot": "Redjaw barrel hoops around a whole shift's scrap.",
 	"cell_weapon": "Moss bench cartridge marked hot for sidearms.",
 	"cell_movement": "Moss runner cell sealed for quick bursts.",
@@ -1127,7 +1128,7 @@ const EXPANSION_PARTS := {
 			"blow": 14.0, "blow_per_speed": 0.9, "swing_blow": 0.5},
 	},
 	"no_floor": {
-		"maker": "moss", "touches": "jump", "base": "mobility", "name": "No Floor",
+		"maker": "moss", "touches": "jump", "base": "utility", "name": "No Floor",
 		"verb": "Jump a slam, take machines along", "text": "Jump as you slam. Slam again up there.",
 		"rarity": "rare", "tier": 3, "tags": ["mass", "kinetic"], "bits": [],
 		"stack": "capped", "cap": 1,
@@ -1144,6 +1145,15 @@ const EXPANSION_PARTS := {
 			"ram_lift": 4.0, "ram_gap": 0.3, "most_speed": 45.0, "drag": 4.0, "bank_keeps": 0.9, "bowl_speed": 12.0, "most_hits": 12,
 			"blow": 14.0, "blow_per_speed": 0.55, "slam_reach": 3.0, "least_strength": 0.4, "full_bonus": 1.5, "idle_seconds": 10.0,
 			"burst_least": 4.0, "burst_most": 9.0, "burst_blow_least": 16.0, "burst_blow_most": 80.0, "burst_push": 14.0},
+	},
+	"ramrod": {
+		"maker": "spillway_works", "touches": "fire", "base": "weapon", "name": "Ramrod",
+		"verb": "Rams load a heavy shot", "text": "Ram hard, then shoot at once.",
+		"rarity": "rare", "tier": 3, "tags": ["kinetic", "mass"], "bits": [],
+		"stack": "capped", "cap": 1,
+		"effect": {"do": "rule", "min_speed": 12.0, "most_speed": 40.0, "seconds": 2.0, "hot_seconds": 0.5, "hot_blow": 1.5,
+			"blow": 14.0, "blow_per_speed": 0.7, "through": 2, "range_m": 50.0, "slug_radius": 0.6, "push": 26.0,
+			"punt_speed": 34.0, "punt_lift": 4.0},
 	},
 	"storm_capacitor": {
 		"maker": "highdraft_roosts", "touches": "jump", "base": "weapon", "name": "Storm Capacitor",

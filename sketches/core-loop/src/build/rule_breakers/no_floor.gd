@@ -27,6 +27,7 @@ var _up: Array[Node3D] = []
 var _spiked: Array[Node3D] = []
 var _air := 0.0
 var _link := 1.0
+var _sprung := 9.0
 var _hoop: MeshInstance3D
 var _hoop_mat: StandardMaterial3D
 var _spot: MeshInstance3D
@@ -35,8 +36,8 @@ var _spring_mats: Array[StandardMaterial3D] = []
 
 
 func _ready() -> void:
-	ctx.events.slammed.connect(_on_slammed)
-	ctx.events.jumped.connect(_on_jumped)
+	hear(ctx.events.slammed, _on_slammed)
+	hear(ctx.events.jumped, _on_jumped)
 	_hoop_mat = glow(Palette.ARC, 0.0)
 	_hoop = piece(self, hoop(1.0, 0.93), _hoop_mat)
 	_hoop.top_level = true
@@ -45,7 +46,6 @@ func _ready() -> void:
 	_spot.visible = false
 	_collar = Node3D.new()
 	_collar.name = "SpringCollar"
-	_collar.position = SPRING_AT
 	ctx.player.pod_mount().add_child(_collar)
 	# One spring at the back for each throw that is left.
 	for i in SPRINGS:
@@ -54,7 +54,7 @@ func _ready() -> void:
 		var turn := deg_to_rad(-38.0 + 38.0 * i)
 		var foot := Vector3(sin(turn), 0.0, cos(turn)) * SPRING_OUT
 		for k in 4:
-			piece(_collar, hoop(0.13, 0.08), mat, foot + Vector3.UP * 0.09 * k)
+			fix(_collar, hoop(0.13, 0.08), mat, foot + Vector3.UP * 0.09 * k)
 
 
 func _exit_tree() -> void:
@@ -112,6 +112,7 @@ func throw_up() -> void:
 	var up := p("throw_speed") + p("throw_more") * throws
 	_link = 1.0 + p("link_blow") * throws
 	throws += 1
+	_sprung = 0.0
 	caught = 0
 	_rolling = 0.0
 	# Over the ground it gets back the speed the slam had eaten: the way it rolls now, or the old way if the slam has
@@ -120,7 +121,7 @@ func throw_up() -> void:
 	var rolling := flat(now)
 	var way := rolling if rolling.length() > STANDS else _eaten
 	var back := way.normalized() * maxf(0.0, _eaten.length() - rolling.length())
-	if ctx.terrain.ground_below(ball + _eaten * OVER_S) < ball.y - ABYSS_M:
+	if ground_below(ball + _eaten * OVER_S) < ball.y - ABYSS_M:
 		back = Vector3.ZERO
 	_eaten = Vector3.ZERO
 	ctx.player.add_velocity(back + Vector3.UP * maxf(0.0, up - now.y))
@@ -128,19 +129,19 @@ func throw_up() -> void:
 	_drop_all()
 	var lift := up * p("pack_share")
 	_air = 2.0 * lift / MACHINE_FALL
-	for enemy: Node3D in ctx.build.enemies_near(ball, p("radius"), 40):
+	for enemy: Node3D in near(ball, p("radius"), 40):
 		if _up.size() >= int(p("most")):
 			break
 		if not throwable(enemy, p("most_weight")):
 			continue
 		_up.append(enemy)
 		ctx.player.hold_ahead(enemy)
-		enemy.break_attack()
-		enemy.knockdown(_air + 0.3, Vector3.UP, lift * float(enemy.weight))
+		enemy.call("break_attack")
+		enemy.call("knockdown", _air + 0.3, Vector3.UP, lift * weight(enemy))
 	var boulder := rules.boulder()
 	if boulder != null and boulder.global_position.distance_to(ball) < p("radius"):
-		boulder.fling(Vector3.UP * lift)
-	ctx.build.field.flash_ring(ball, p("radius"), Palette.ARC)
+		boulder.call("fling", Vector3.UP * lift)
+	flash(ball, p("radius"))
 	sound("shell_spring", 2.0, 0.8 + 0.18 * throws)
 
 
@@ -148,7 +149,7 @@ func _physics_process(delta: float) -> void:
 	_window = maxf(0.0, _window - delta)
 	if _window <= 0.0 and not _jumping:
 		_eaten = Vector3.ZERO
-	_show()
+	_show(delta)
 	if not live():
 		return
 	if _jumping:
@@ -171,23 +172,23 @@ func _physics_process(delta: float) -> void:
 # Where the ball would come down if it slammed now.
 func landing() -> Vector3:
 	var ball: Vector3 = ctx.player.ball_position()
-	var down := maxf(0.0, ball.y - ctx.terrain.ground_below(ball)) / SLAM_SPEED
+	var down := maxf(0.0, ball.y - ground_below(ball)) / SLAM_SPEED
 	var at := ball + flat(ctx.player.state.velocity) * down
-	at.y = ctx.terrain.ground_below(Vector3(at.x, ball.y, at.z))
+	at.y = ground_below(Vector3(at.x, ball.y, at.z))
 	return at
 
 
 # Those over the ring come down with the ball, onto the spot where it lands. The others just fall.
 func _spike() -> void:
 	var spot := landing()
-	for enemy in _up:
+	for enemy: CharacterBody3D in _up:
 		if not is_instance_valid(enemy):
 			continue
 		if throwable(enemy, p("most_weight")) and not enemy.is_on_floor() and flat(enemy.global_position - spot).length() <= p("catch_radius"):
 			var fall := maxf(0.1, (enemy.global_position.y - spot.y) / p("spike_speed"))
 			var in_way := flat(spot - enemy.global_position)
 			if in_way.length() > STANDS:
-				enemy.knock(in_way.normalized(), in_way.length() / fall * 0.7 * float(enemy.weight))
+				enemy.call("knock", in_way.normalized(), in_way.length() / fall * 0.7 * weight(enemy))
 			_spiked.append(enemy)
 			caught += 1
 		else:
@@ -195,17 +196,17 @@ func _spike() -> void:
 	_up.clear()
 	var boulder := rules.boulder()
 	if boulder != null and flat(boulder.global_position - spot).length() <= p("catch_radius") and boulder.global_position.y > spot.y + 4.0:
-		boulder.fling(flat(spot - boulder.global_position) + Vector3.DOWN * p("spike_speed"))
+		boulder.call("fling", flat(spot - boulder.global_position) + Vector3.DOWN * p("spike_speed"))
 	sound("dash_whoosh", 0.0, 0.7)
 
 
 func _land_spikes() -> void:
 	var landed: Array[Node3D] = []
 	var still: Array[Node3D] = []
-	for enemy in _spiked:
+	for enemy: CharacterBody3D in _spiked:
 		if not is_instance_valid(enemy):
 			continue
-		if enemy.is_dead():
+		if dead(enemy):
 			ctx.player.put_down(enemy)
 		elif enemy.is_on_floor():
 			landed.append(enemy)
@@ -221,14 +222,14 @@ func _land_spikes() -> void:
 func _crash(enemy: Node3D) -> void:
 	var at := enemy.global_position
 	ctx.player.put_down(enemy)
-	ctx.build.field.flash_ring(at, p("crash_radius"), Palette.ARC)
+	flash(at, p("crash_radius"))
 	sound("drop_thud", 0.0, 1.0)
-	for other: Node3D in ctx.build.enemies_near(at, p("crash_radius"), int(p("crash_most"))):
+	for other: Node3D in near(at, p("crash_radius"), int(p("crash_most"))):
 		if other == enemy or not throwable(other, 99.0):
 			continue
-		other.knock(flat(other.global_position - at).normalized() + Vector3.UP * 0.3, shove(other, p("crash_push")))
-		ctx.build.item_hit(other, p("crash_blow") * _link, "", part_id)
-	ctx.build.item_hit(enemy, p("spike_blow") * _link, "", part_id)
+		shove(other, flat(other.global_position - at).normalized() + Vector3.UP * 0.3, p("crash_push"))
+		hit(other, p("crash_blow") * _link)
+	hit(enemy, p("spike_blow") * _link)
 
 
 func _drop_all() -> void:
@@ -240,7 +241,7 @@ func _drop_all() -> void:
 
 
 # A ring that closes on the ball for as long as the jump counts, and up there the ring a slam would catch.
-func _show() -> void:
+func _show(delta: float) -> void:
 	_hoop.visible = window_left() > 0.0
 	_hoop.scale = Vector3.ONE * (1.2 + 3.0 * _window / p("window"))
 	_hoop_mat.albedo_color.a = 0.9
@@ -251,4 +252,7 @@ func _show() -> void:
 	var left := int(p("most_throws")) - throws
 	for i in _spring_mats.size():
 		_spring_mats[i].albedo_color = Palette.ARC if i < left else Palette.STEEL
-	_collar.scale.y = 0.45 if _window > 0.0 else 1.0
+	# Pressed flat by the slam, free in less than a tenth of a second, then it shivers out.
+	_sprung += delta
+	seat(_collar, SPRING_AT)
+	_collar.scale.y = 0.4 if window_left() > 0.0 else 1.0 + 0.75 * exp(-_sprung * 7.0) * cos(_sprung * 30.0)

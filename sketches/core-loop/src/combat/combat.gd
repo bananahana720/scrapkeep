@@ -2212,6 +2212,9 @@ func _physics_process(delta: float) -> void:
 		_weapon_step_context(weapon, p, cadence_rate))
 	if _overclock_left > 0.0 and not shots.is_empty():
 		shots = _apply_overclock_shots(shots, p)
+	var fitted: Node = ctx.build
+	if fitted != null and not shots.is_empty() and fitted.has_method("on_shots"):
+		fitted.call("on_shots", shots)
 	if is_cards:
 		_step_cards(delta, shots)
 	elif is_lane:

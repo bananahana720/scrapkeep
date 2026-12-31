@@ -11,8 +11,12 @@ const RINGS := 3
 const ARROWS := 8
 # Nearer to the spot than this a machine falls straight at the wall, so it does not swing round the spot.
 const STRAIGHT_M := 2.5
-const BOB_AT := Vector3(-1.05, 0.35, 0.75)
-const BOB_TURN := 14.0
+const BOB_AT := Vector3(-1.3, 0.95, 0.15)
+# A bob on a hand's breadth of string swings there and back in this time. A jerk of the ball leaves it behind.
+const BOB_SWING_S := 0.85
+const BOB_LOSS := 0.16
+const BOB_LAG := 0.03
+const BOB_MOST := 1.1
 
 var _wall := Vector3.ZERO
 var _at := Vector3.ZERO
@@ -25,13 +29,16 @@ var _hit := {}
 var _mark: Node3D
 var _mat: StandardMaterial3D
 var _bob: Node3D
+var _bob_way := Vector3.DOWN
+var _bob_speed := Vector3.ZERO
+var _ball_was := Vector3.ZERO
 var _bob_ring: MeshInstance3D
 var _bob_mat: StandardMaterial3D
 
 
 func _ready() -> void:
-	ctx.events.bumped.connect(_on_bumped)
-	ctx.events.enemy_walled.connect(_on_walled)
+	hear(ctx.events.bumped, _on_bumped)
+	hear(ctx.events.enemy_walled, _on_walled)
 	_mat = glow(Palette.ARC)
 	_mark = Node3D.new()
 	_mark.top_level = true
@@ -39,7 +46,7 @@ func _ready() -> void:
 	add_child(_mark)
 	for i in RINGS:
 		var outer := 1.6 + 1.7 * i
-		piece(_mark, hoop(outer, outer - 0.22), _mat)
+		fix(_mark, hoop(outer, outer - 0.22), _mat)
 	# Flat arrow heads round the blow that point at it: that way is down.
 	for i in ARROWS:
 		var head := PrismMesh.new()
@@ -54,18 +61,17 @@ func _ready() -> void:
 func _hang_bob() -> void:
 	_bob = Node3D.new()
 	_bob.name = "PlumbLine"
-	_bob.position = BOB_AT
 	ctx.player.pod_mount().add_child(_bob)
 	var line := CylinderMesh.new()
 	line.top_radius = 0.02
 	line.bottom_radius = 0.02
 	line.height = 0.3
-	piece(_bob, line, Palette.solid(Palette.LEDGER_CREAM), Vector3.DOWN * 0.15)
-	var weight := CylinderMesh.new()
-	weight.top_radius = 0.11
-	weight.bottom_radius = 0.0
-	weight.height = 0.3
-	piece(_bob, weight, Palette.solid(Palette.BRASS), Vector3.DOWN * 0.42)
+	fix(_bob, line, Palette.solid(Palette.LEDGER_CREAM), Vector3.DOWN * 0.15)
+	var lead := CylinderMesh.new()
+	lead.top_radius = 0.11
+	lead.bottom_radius = 0.0
+	lead.height = 0.3
+	fix(_bob, lead, Palette.solid(Palette.BRASS), Vector3.DOWN * 0.42)
 	_bob_mat = glow(Palette.ARC, 1.0)
 	_bob_ring = piece(_bob, hoop(0.17, 0.13), _bob_mat)
 
@@ -98,13 +104,13 @@ func turn_down(at: Vector3, normal: Vector3) -> void:
 	_pull = 0.0
 	_hit.clear()
 	var reach := p("radius")
-	for enemy: Node3D in ctx.build.enemies_near(at + normal * reach * 0.5, reach, 99):
+	for enemy: Node3D in near(at + normal * reach * 0.5, reach, 99):
 		if _falling.size() >= int(p("most")):
 			break
 		if not enemy in _falling and throwable(enemy, p("most_weight")) and (enemy.global_position - at).dot(normal) > 0.0:
 			_falling.append(enemy)
 			ctx.player.hold_ahead(enemy)
-			enemy.break_attack()
+			enemy.call("break_attack")
 	_mark.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), at + normal * 0.15)
 	_mark.visible = true
 	sound("core_slam", 0.0, 0.6 + 0.12 * _swings)
@@ -148,11 +154,11 @@ func _fall(speed: float) -> void:
 	for enemy in _falling:
 		if throwable(enemy, p("most_weight")) and not _hit.has(enemy.get_instance_id()):
 			var way := _down_from(enemy.global_position)
-			enemy.knock(way + Vector3.UP * OFF_FLOOR, speed * float(enemy.weight))
-			enemy.knockdown(p("pull_every") * 2.0, way, 0.1)
+			enemy.call("knock", way + Vector3.UP * OFF_FLOOR, speed * weight(enemy))
+			enemy.call("knockdown", p("pull_every") * 2.0, way, 0.1)
 	var boulder := rules.boulder()
 	if boulder != null and (boulder.global_position - _at).dot(_wall) > 0.0 and boulder.global_position.distance_to(_at) < p("radius") * 1.5:
-		boulder.fling(_down_from(boulder.global_position) * speed)
+		boulder.call("fling", _down_from(boulder.global_position) * speed)
 
 
 func _down_from(here: Vector3) -> Vector3:
@@ -165,8 +171,8 @@ func _on_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> vo
 		return
 	_hit[enemy.get_instance_id()] = true
 	sound("chain_crash", -4.0, 0.9 + 0.06 * _hit.size())
-	ctx.spawner.effects.spark(at, Palette.ARC)
-	ctx.build.item_hit(enemy, (p("blow") + p("blow_per_speed") * speed) * (1.0 + p("swing_blow") * (_swings - 1)), "", part_id)
+	effects().call("spark", at, Palette.ARC)
+	hit(enemy, (p("blow") + p("blow_per_speed") * speed) * (1.0 + p("swing_blow") * (_swings - 1)))
 
 
 func _let_go() -> void:
@@ -184,8 +190,15 @@ func _let_go() -> void:
 
 func _show_bob(delta: float) -> void:
 	var down := -_wall if _left > 0.0 else Vector3.DOWN
-	var turned := Basis(Quaternion(Vector3.DOWN, down)) if down.y > -0.99 else Basis.IDENTITY
-	_bob.global_basis = _bob.global_basis.orthonormalized().slerp(turned, minf(1.0, BOB_TURN * delta))
+	seat(_bob, BOB_AT)
+	var ball: Vector3 = ctx.player.state.velocity
+	var pulled := (down - ((ball - _ball_was) / delta * BOB_LAG).limit_length(BOB_MOST)).normalized()
+	_ball_was = ball
+	var swing := TAU / BOB_SWING_S
+	_bob_speed += ((pulled - _bob_way) * swing * swing - _bob_speed * 2.0 * BOB_LOSS * swing) * delta
+	_bob_way = (_bob_way + _bob_speed * delta).normalized()
+	if _bob_way.y < 0.999:
+		_bob.global_basis = Basis(Quaternion(Vector3.DOWN, _bob_way))
 	var whole := 1.0 - _rest / p("rest")
 	_bob_ring.scale = Vector3.ONE * (0.35 + 0.65 * whole)
 	_bob_mat.albedo_color = Palette.ARC if whole >= 1.0 else Palette.STEEL

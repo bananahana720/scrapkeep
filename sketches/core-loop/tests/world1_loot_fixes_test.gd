@@ -82,7 +82,7 @@ func _check_offer_pools() -> void:
 		for id in table.PARTS:
 			allowed[id] = true
 		if table == ParkDefs:
-			for id in ParkDefs.EARNED_PARTS:
+			for id in ParkDefs.EARNED_PARTS + ParkDefs.RULE_PARTS:
 				allowed[id] = true
 		else:
 			for id in AlphaDefs.EXPANSION_PARTS:
