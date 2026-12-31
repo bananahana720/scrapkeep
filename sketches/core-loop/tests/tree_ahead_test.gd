@@ -66,6 +66,19 @@ func _shown() -> void:
 	var ahead := TreeAhead.of(tree, str(nodes[0]["id"]))
 	_t.eq("under the first card the two it leads to", row.said[0], "Then %s or %s" % [ahead[0]["name"], ahead[1]["name"]])
 	_t.check("and as many as there are cards", row.visible and row.get_child_count() == nodes.size())
+	root.size = Vector2i(1280, 720)
+	root.content_scale_factor = 1.3
+	for i in 6:
+		await process_frame
+	var last := pick.later_button().get_global_rect().end.y
+	_t.check("with the largest words Later stands inside the picture", last <= root.get_visible_rect().size.y, "%.0f of %.0f, words %.2f" % [last, root.get_visible_rect().size.y, root.content_scale_factor])
+	pick.close()
+	for i in 600:
+		if not pick.visible:
+			break
+		await process_frame
+	_t.near("and after the choice the words have their size again", root.content_scale_factor, 1.3)
+	root.content_scale_factor = 1.0
 	pick.open("runner_gunner", -1, CraftTurns.pair("runner_gunner", 1), [], Color.ORANGE, UpgradeTree.OFFER_PAIR, [[], []])
 	_t.check("a turn has none", not row.visible and row.said.is_empty())
 	pick.free()

@@ -776,5 +776,6 @@ func _draw_streak(streak: Dictionary, live: Color) -> void:
 			continue
 		var tail := head + dir * length
 		var color := Color(live, float(streak["alpha"]))
-		draw_polygon(PackedVector2Array([head + side * STREAK_WIDTH * 0.5, tail, head - side * STREAK_WIDTH * 0.5]),
-			PackedColorArray([color, Color(color, 0.0), color]))
+		# Not as a polygon: far off the picture the engine finds no area in so narrow a triangle and complains.
+		draw_primitive(PackedVector2Array([head + side * STREAK_WIDTH * 0.5, tail, head - side * STREAK_WIDTH * 0.5]),
+			PackedColorArray([color, Color(color, 0.0), color]), PackedVector2Array())

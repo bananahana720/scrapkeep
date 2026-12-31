@@ -1,5 +1,6 @@
 extends Control
 
+const SettingsStore := preload("res://src/ui/settings_store.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -34,6 +35,8 @@ var depth := 0
 var _veil: Control
 var _line: _Line
 var _column: VBoxContainer
+# The player's own size of the words, while the choice holds them smaller so that all of it fits. 0: it does not.
+var _text_wish := 0.0
 var _arrival := KitArrival.new()
 var _dealing: Array = []
 var _hidden: Array = []
@@ -175,7 +178,26 @@ func _ready() -> void:
 			_transfer.hide())
 
 
+# With large words the buttons under the cards would stand below the picture.
+func _fit_words() -> void:
+	var window := get_tree().root
+	var need := _column.get_combined_minimum_size().y + UiTokens.GAP_XL
+	var fit := window.get_visible_rect().size.y / need
+	if fit >= 1.0 or window.content_scale_factor <= 1.0:
+		return
+	_text_wish = maxf(_text_wish, window.content_scale_factor)
+	SettingsStore.hold_text_size(window, _text_wish, window.content_scale_factor * fit)
+
+
+func _let_words_go() -> void:
+	if _text_wish > 0.0:
+		SettingsStore.hold_text_size(get_tree().root, _text_wish, _text_wish)
+	_text_wish = 0.0
+
+
 func _process(delta: float) -> void:
+	if _open:
+		_fit_words()
 	if _arrival.opening():
 		_deal(delta)
 	var back := "pad_b" if Glyphs.is_pad() else "key_esc"
@@ -317,6 +339,7 @@ func _shell() -> bool:
 
 
 func _exit_tree() -> void:
+	_let_words_go()
 	if not _hidden.is_empty():
 		PickQuiet.restore(_hidden)
 		_hidden = []
@@ -534,4 +557,5 @@ func _play_out(chosen_index: int) -> void:
 	_tween.chain().tween_callback(func():
 		if generation == _generation and not _open:
 			visible = false
+			_let_words_go()
 			_confirm_taken())

@@ -202,6 +202,8 @@ func _calibration() -> void:
 		for seed_value in SEEDS:
 			for mode in ["interval", "credit"]:
 				var d = _director(seed_value, Park.of(1), mode)
+				# The clocks are compared, and a horde's rhythm holds back the one alone.
+				d.rhythm = null
 				for step in int(600.0 / H):
 					d.stage_time = dial * Director.TIER_SECONDS
 					totals[mode] += d.advance(H, 0).size()
