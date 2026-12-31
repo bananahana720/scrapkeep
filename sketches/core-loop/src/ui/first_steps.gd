@@ -464,6 +464,7 @@ func sail_share() -> float:
 
 func _sail_helps(player: Object) -> bool:
 	return not player.state.grounded and player.state.velocity.y < 0.0 and not player.kit.hooked and not player.kit.slamming \
+		and not player.intent.jump_held \
 		and not player.in_set_piece() and game.world.net_waits() \
 		and _falls_short(player.shown_position(), player.state.velocity, player.tuning.f("gravity"))
 

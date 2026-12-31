@@ -14,6 +14,7 @@ extends SceneTree
 # sight_share 0.85 is the stage page's own landmark row.
 
 const T := preload("res://tests/support/t.gd")
+const SmashFeet := preload("res://tests/support/smash_feet.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
@@ -49,6 +50,8 @@ const FAST_ROLL := 40.0
 const GRAVITY := 26.0
 const CAMP_THINGS := 4
 const CAMP_THINGS_M := 32.0
+# A basket half over a step in the deck.
+const TILTED := [{"id": "tilted", "piece": "stone_basket", "at": [[52, -411, 5]]}]
 
 var t := T.new("park_park_islands_test")
 
@@ -89,6 +92,7 @@ func _run() -> void:
 	_pin("the first gaps are rolled over, the next one is not", _rolled_gaps(ParkGround.ground(MAP)), _rolled_gaps(func(x: float, z: float) -> float:
 		return 0.0 if z > -600.0 and z < -545.0 else ParkGround.ground(MAP).call(x, z)))
 	_pin("each camp has things to smash", _camp_things(park), _camp_things(_planted(park, "smash_rows", [])))
+	_pin("the things to smash stand on the ground", SmashFeet.off_ground(park, ParkGround.ground(MAP)), SmashFeet.off_ground(_planted(park, "smash_rows", TILTED), ParkGround.ground(MAP)))
 	_pin("graph ruling", _ruling(info), _ruling(_planted_ruling(info)))
 	_pin("pocket roles and distances", _pockets(info), _pockets(_planted_pocket(info)))
 	_pin("pilot lines resolve", _lines(lines, park), _lines(_planted_lines(lines), park))
@@ -180,7 +184,7 @@ func _rolled_gaps(ground: Callable) -> Array:
 
 func _camp_things(park: Dictionary) -> Array:
 	var spots := []
-	for row: Dictionary in park["smash_rows"]:
+	for row: Dictionary in park.get("smash_rows", []):
 		for at: Array in row["at"]:
 			spots.append(Vector2(at[0], at[1]))
 	var out := []

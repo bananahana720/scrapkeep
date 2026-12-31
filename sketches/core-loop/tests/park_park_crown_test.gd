@@ -27,6 +27,7 @@ extends SceneTree
 # unknown landing music cue, height-only perch mutation, and stale copy written to user://.
 
 const T := preload("res://tests/support/t.gd")
+const SmashFeet := preload("res://tests/support/smash_feet.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -150,6 +151,10 @@ func _run() -> void:
 
 	var heights := ParkTerrain._read_zstd(BAKE_DIR + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
 	var ground := func(x: float, z: float) -> float: return Terrain.grid_height(heights, x, z)
+	var off := SmashFeet.off_ground(laid, ground)
+	var _flat: bool = t.check("the things to smash stand on the ground", off.is_empty(), "; ".join(off))
+	swept["smash_rows"] = [{"id": "tilted", "piece": "walk_rail", "at": [[-14, -616, 0]]}]
+	var _tilt: bool = t.check("planted: a rail down the slope floats", SmashFeet.off_ground(swept, ground).size() == 1)
 	t.near("bowl floor at beacon is 128 m", float(ground.call(0.0, 470.0)), BOWL_FLOOR, 0.05)
 
 	var holder := Node3D.new()
@@ -212,7 +217,7 @@ func _check_floor(graph, park: Dictionary) -> void:
 
 static func camps_without_things(park: Dictionary) -> Array:
 	var spots := []
-	for row: Dictionary in park["smash_rows"]:
+	for row: Dictionary in park.get("smash_rows", []):
 		for at: Array in row["at"]:
 			spots.append(Vector2(at[0], at[1]))
 	for row: Dictionary in park["destructible_rows"]:
