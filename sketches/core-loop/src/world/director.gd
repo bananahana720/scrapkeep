@@ -578,8 +578,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	while _timer <= 0.0:
 		_timer += interval()
 		ticks += 1
-	if rhythm != null and not _rhythm_held(quiet) and not rhythm.sends():
-		rhythm.put_aside(ticks)
+	if rhythm != null and not _rhythm_held(quiet) and ticks > 0:
+		ticks = rhythm.let_through(ticks)
+		if ticks == 0:
+			return due
+	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _rhythm_held(quiet):
 		return due
 	if quiet:
 		banked += ticks
@@ -611,9 +614,13 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 		return
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
-	for _i in groups:
+	var tries := groups * 3
+	while groups > 0 and tries > 0:
+		tries -= 1
+		var stood := arrivals.size()
 		if not _timer_pack(alive, then, velocity, forward, home_alive):
 			break
+		groups -= int(arrivals.size() > stood)
 	_arrival_s = ARRIVAL
 
 

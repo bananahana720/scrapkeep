@@ -38,8 +38,8 @@ func _play(hz: int, blow: float) -> Dictionary:
 	for tick in 240 * hz:
 		if blow > 0.0 and tick % (3 * hz) == 0:
 			rhythm.hurt(blow)
-		if tick % (6 * hz) == 0 and not rhythm.sends():
-			rhythm.put_aside(1)
+		if tick % (6 * hz) == 0:
+			var _come := rhythm.let_through(1)
 		rhythm.advance(step, false, 0.0)
 		var groups := rhythm.take_call()
 		out.groups += groups

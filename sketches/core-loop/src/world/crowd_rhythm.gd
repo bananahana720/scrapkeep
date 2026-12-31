@@ -5,18 +5,18 @@ extends RefCounted
 # is. A player who does well never gets more for it: the horde is what the clock had put aside, no more.
 enum Phase { BUILD, SIGN, HORDE, FADE, REST }
 
-const BUILD_S := Vector2(24.0, 42.0)
+const BUILD_S := Vector2(16.0, 28.0)
 const SIGN_S := 3.0
 const HORDE_MOST_S := 14.0
 const FADE_MOST_S := 12.0
-const REST_S := Vector2(10.0, 18.0)
-const REST_MOST_M := 260.0
-const HORDE_GROUPS := Vector2i(3, 6)
+const REST_S := Vector2(12.0, 20.0)
+const REST_MOST_M := 320.0
+const HORDE_GROUPS := Vector2i(4, 7)
 const PEAK := 0.7
 const CALM := 0.3
-const DECAY_PER_S := 0.09
-const HURT_WEIGHT := 1.6
-const KILL_WEIGHT := 0.045
+const DECAY_PER_S := 0.06
+const HURT_WEIGHT := 2.0
+const KILL_WEIGHT := 0.07
 const KILL_REACH_M := 40.0
 
 var phase := Phase.BUILD
@@ -25,6 +25,7 @@ var owed := 0
 var called := 0
 var hordes := 0
 var _left := 0.0
+var _turn := false
 var _rolled := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -69,9 +70,18 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 				_enter(Phase.BUILD)
 
 
-## Whether the clock may send its own groups now. If not, what it would have sent is put aside for the horde.
-func sends() -> bool:
-	return phase == Phase.BUILD
+## How many of the clock's groups come now. The rest is put aside for the horde: every second one while it builds, all of
+## them later.
+func let_through(groups: int) -> int:
+	if phase != Phase.BUILD:
+		put_aside(groups)
+		return 0
+	var come := 0
+	for _i in groups:
+		_turn = not _turn
+		come += int(_turn)
+	put_aside(groups - come)
+	return come
 
 
 func put_aside(groups: int) -> void:
