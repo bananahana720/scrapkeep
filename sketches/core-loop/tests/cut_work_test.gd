@@ -58,7 +58,7 @@ func _run() -> void:
 		busy.done(false)
 	var urgent := WorkerThreadPool.add_group_task(func(_index: int) -> void: pass, 64, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(urgent)
-	var left := busy.lit.count(null)
+	var left := busy.lit.filter(func(parts: Variant) -> bool: return not parts is Array).size()
 	_t.check("urgent work of the engine goes before it", left > 12, "%d of %d cells left" % [left, cells.size()])
 	busy.stop()
 	busy.done(true)
