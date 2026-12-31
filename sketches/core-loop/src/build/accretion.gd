@@ -36,6 +36,11 @@ const SHAPE_SUNK := 0.1
 # A tall one is made smaller, or it reaches into the room of the weapon ring and its arch.
 const SHAPE_TALLEST := 0.54
 const SHAPE_ON_FOOT := 0.13
+# On a shell that rolls, a part lies down flat to pass under the weapon ring, which stays level.
+const FLAT := 0.08
+const UNDER_RING := 0.92
+const RING_ROOM := 0.15
+const RISE_M := 0.14
 const FOOT_UNDER_SHAPE := 0.7
 # The first parts on a level ring are the ones a player reads a build by: larger, so that they break the ball's outline.
 const LEAD_PIECES := 3
@@ -75,6 +80,7 @@ const TAG_COLORS := {
 
 var _chunks: Array[MeshInstance3D] = []
 var _pieces: Array[Node3D] = []
+var _piece_sizes: PackedFloat32Array = []
 var _shown_parts: Array = []
 var _held_back := {}
 var _shown_synergies: Array = []
@@ -494,6 +500,7 @@ func _rebuild_pieces(parts: Array) -> void:
 		for piece in _pieces:
 			piece.queue_free()
 		_pieces.clear()
+		_piece_sizes.clear()
 	_shown_parts = parts.duplicate()
 	if start_idx >= shown:
 		return
@@ -523,7 +530,7 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 				mesh.visible = false
 	var dir := _clear_piece_dir(index, chunk_dirs, piece_dirs)
 	piece_dirs.append(dir)
-	piece.position = dir * (LATTICE_SEAT if lattice else 0.99)
+	piece.position = dir * LATTICE_SEAT
 	piece.basis = _facing(dir)
 	if index == shown - 1:
 		piece.scale = Vector3.ONE * POP_SCALE
@@ -533,6 +540,37 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		stood_on_ring.emit(piece)
 	add_child(piece)
 	_pieces.append(piece)
+	_piece_sizes.append(_half_width(piece))
+
+
+static func _half_width(piece: Node3D) -> float:
+	var out := 0.0
+	for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		var at := view.transform
+		var up := view.get_parent() as Node3D
+		while up != piece:
+			at = up.transform * at
+			up = up.get_parent() as Node3D
+		var box := at * view.mesh.get_aabb()
+		out = maxf(out, Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))).length())
+	return out
+
+
+# How far a part stands up: 1 away from the weapon ring, 0 under it. `rise` is the height of its place over the ring.
+static func standing(rise: float, half_width: float) -> float:
+	var clear := absf(rise) - half_width * sqrt(maxf(0.0, 1.0 - rise * rise)) - RING_ROOM
+	return smoothstep(0.0, RISE_M, clear)
+
+
+func _pass_ring() -> void:
+	var up := (global_basis.inverse() * Vector3.UP).normalized()
+	for i in _pieces.size():
+		var piece := _pieces[i]
+		var wide := piece.scale.x
+		var out := piece.position.normalized()
+		var stands := standing(up.dot(out), _piece_sizes[i] * wide * scale.x)
+		piece.position = out * lerpf(UNDER_RING / scale.x, LATTICE_SEAT, stands)
+		piece.scale = Vector3(wide, wide * lerpf(FLAT, 1.0, stands), wide)
 
 
 # Keeps the newest piece of a part off the ball while the part still flies to it. Every call is followed by one put_on().
@@ -801,7 +839,10 @@ func _process(delta: float) -> void:
 			settling = settling or chunk.scale.x > 1.001
 	for piece in _pieces:
 		if piece.scale.x > 1.001:
-			piece.scale = piece.scale.lerp(Vector3.ONE, settle)
+			piece.scale = Vector3.ONE * lerpf(piece.scale.x, 1.0, settle)
 			settling = settling or piece.scale.x > 1.001
-	if _flung.is_empty() and not settling:
+	var rolls := _ring == Vector2.ZERO and not _pieces.is_empty()
+	if rolls:
+		_pass_ring()
+	if _flung.is_empty() and not settling and not rolls:
 		set_process(false)
