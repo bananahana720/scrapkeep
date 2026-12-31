@@ -39,17 +39,18 @@ func _run() -> void:
 	var peak := Engine.get_physics_frames()
 	ult._peak(_player.ball_position())
 	_t.check("nothing is hit on the peak tick", _hits(target).is_empty())
-	_kit._step_cuts(peak + Kit.CUT_TICKS - 1)
-	_t.check("nothing is hit the tick before the cut is due", _hits(target).is_empty() and not _kit._cuts_due.is_empty())
-	_kit._step_cuts(peak + Kit.CUT_TICKS)
-	_t.check("the cut lands on its due tick", _kit._cuts_due.is_empty() and not _hits(target).is_empty())
+	@warning_ignore_start("unsafe_method_access")
+	_kit.step_cuts(peak + Kit.CUT_TICKS - 1)
+	_t.check("nothing is hit the tick before the cut is due", _hits(target).is_empty() and not _kit.cuts_due.is_empty())
+	_kit.step_cuts(peak + Kit.CUT_TICKS)
+	_t.check("the cut lands on its due tick", _kit.cuts_due.is_empty() and not _hits(target).is_empty())
 	_t.check("the scar is drawn as the cut lands", _kit.blade.shapes.has("rivet_scar"))
 	_t.eq("the strike's record counts the late hit", int(ult._record.get("volley_hits", 0)), 1)
 	# One fixed aim for both carves: the strike's own aim carries state between stands.
 	var at: Vector3 = _player.ball_position()
 	_kit.cut_ticks = Kit.CUT_TICKS
 	_kit.full_cut(at, AIM, 1.0)
-	_kit._step_cuts(Engine.get_physics_frames() + Kit.CUT_TICKS)
+	_kit.step_cuts(Engine.get_physics_frames() + Kit.CUT_TICKS)
 	var late_cells: Array = (_kit.blade.shapes["rivet_scar"]["cells"] as Array).duplicate(true)
 	_kit.cut_ticks = 0
 	_kit.full_cut(at, AIM, 1.0)

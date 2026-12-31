@@ -1,10 +1,11 @@
-# smoke: solo fixed-fps=90 (world 2 stage entrance, gate and posture boss; 200 s simulated budget)
+# smoke: solo timeout=300s fixed-fps=90 (world 2 stage entrance, gate and posture boss; BUDGET is the limit that counts, and 200 s of play take longer than that here)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 # 2026-10-05: the Waking (waking.gd) drops a floor per chunk and re-seats the Warden. Sable
 # (class 0) breaks it in 150.7 s of boss time, 155.1 s in all, following every drop; 120 s
@@ -51,6 +52,10 @@ func _physics_process(delta: float) -> bool:
 		return false
 	_seconds += delta
 	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden):
+		# A Warden takes a blow only while his guard is open, and one blow takes one piece.
+		if flow.warden is Warden:
+			var warden: Warden = flow.warden
+			warden.open_guard(1.0)
 		_game.player.smash_landing = flow.warden
 		_game.ctx.spawner.strike(flow.warden, "slam", 1.0e6)
 		_game.player.smash_landing = null

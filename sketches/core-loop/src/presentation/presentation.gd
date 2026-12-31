@@ -34,6 +34,9 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
+const PitHoistRig := preload("res://src/combat/pit_hoist_rig.gd")
+const PitPlateGlass := preload("res://src/presentation/pit_plate_glass.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const Neighbours := preload("res://src/presentation/neighbours.gd")
@@ -52,6 +55,7 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
+const RollSound := preload("res://src/presentation/roll_sound.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const FallView := preload("res://src/presentation/fall_view.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -168,6 +172,10 @@ func setup(ctx_ref, staged := false) -> void:
 	vfx = Vfx.new()
 	add_child(vfx)
 	await vfx.setup(ctx, staged)
+	var roll_sound := RollSound.new()
+	add_child(roll_sound)
+	@warning_ignore("unsafe_method_access")
+	roll_sound.setup(ctx, audio, vfx.roll())
 	if staged:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
@@ -177,6 +185,7 @@ func setup(ctx_ref, staged := false) -> void:
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
 	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
+	TroughTimber.read_models()
 	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
 	PitHoistLook.set_park_rock(WorldSurface.rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
@@ -324,13 +333,8 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_read_windups(enemy)
 	add_child(WindowLamps.new())
-	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
+	for works: PipeWorks in get_tree().get_nodes_in_group(PipeWorks.GROUP).filter(_is_ours):
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
-
-
-# A room with a light of its own stands in the park.
-func has_lit_room() -> bool:
-	return not get_tree().get_nodes_in_group(PipeLook.ROOM_GROUP).is_empty()
 
 
 # A card for this part is up or in line, so nothing else needs to name it.
@@ -446,11 +450,20 @@ func _exit_tree() -> void:
 	drop_raised()
 
 
+# Two games can stand in one tree. Each dresses its own works, or they would be dressed twice.
+func _is_ours(node: Node) -> bool:
+	var game: Node = ctx.root
+	return game.is_ancestor_of(node)
+
+
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
-	if node.get_script() == PipeWorks:
+	if node.get_script() == PipeWorks and _is_ours(node):
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	var hoist := node as PitHoistRig
+	if hoist != null:
+		SignalLifetime.listen(hoist, hoist.built, PitPlateGlass.lay.bind(hoist))
 
 
 # The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.
@@ -789,6 +802,8 @@ func _sync_dressing() -> void:
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
 	park_props.prop_heaved.connect(juice.on_prop_heaved)
+	var props: ParkProps = park_props
+	var _joined := props.scene_struck.connect(juice.on_scene_struck)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)

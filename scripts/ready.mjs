@@ -21,6 +21,7 @@ import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtim
 import { enterQueue } from "./lib/queue.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { gitOptional } from "./lib/git.mjs";
+import { withoutTeardownNoise } from "./sketch-smoke.mjs";
 import {
   keyNow,
   keyOf,
@@ -44,7 +45,7 @@ const HELP = `Usage: npm run sketch:ready [-- --full | --again | --only <part> |
 The check every piece of work that changed the game passes before it is called done. It plays the files as they
 lie there, committed or not, in headless games side by side. Every run does this:
   game     every .gd file under src/ compiles, and none has a GDScript warning that scripts/ready-warnings.json does
-           not list
+           not list; every table of the game still has the fingerprint written down for it
   changed  the tests and tools you changed, and those that use a name you changed, compile the same way; every .tscn
            and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere; no signal lost
            its last listener through your change
@@ -74,6 +75,7 @@ export const MEASURING = 4;
 const SKETCH = DEFAULT_SKETCH;
 const WARNINGS = "scripts/ready-warnings.json";
 const PLAYER = "res://tests/support/ready_play.gd";
+export const FILES_READ = /\.(?:tscn|tres|gdshader)$/;
 const FPS = 30;
 const FIGHT_S = 10;
 const OTHER_PARKS = [2, 3, 4, 5, 6];
@@ -147,10 +149,10 @@ export function olderLibrary(rows) {
 }
 
 // quirk: What one game said: its faults, its GDScript warnings, and whether it came to its end.
-export function judge({ part, log, code, signal, timedOut }) {
+export function judge({ part, log, code, signal, timedOut, platform = process.platform }) {
   const faults = [];
   const warnings = [];
-  const rows = readLog(log);
+  const rows = readLog(withoutTeardownNoise(log, platform));
   const native = olderLibrary(rows);
   for (const row of rows) {
     if (row.kind === "WARNING") {
@@ -1366,7 +1368,7 @@ export async function main(
       .filter((file) => file.startsWith(`${SKETCH}/`) && ending.test(file))
       .map((file) => file.slice(SKETCH.length + 1));
   const scripts = listScripts(sketchDir);
-  const scenes = inSketch(/\.(?:tscn|tres)$/);
+  const scenes = inSketch(FILES_READ);
   const folder = path.join(root, "artifacts", "local", "ready-check");
   mkdirSync(folder, { recursive: true });
   const work = mkdtempSync(path.join(folder, "run-"));

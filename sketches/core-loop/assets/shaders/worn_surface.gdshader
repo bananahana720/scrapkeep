@@ -17,6 +17,8 @@ uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 dust_color : source_color = vec3(0.52, 0.33, 0.21);
 uniform float dust_amount : hint_range(0.0, 1.0) = 0.6;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
+// A part of the ball never opens to show the ball.
+uniform bool on_ball = false;
 // In a crowd the lamp is part of the one mesh. It burns there too.
 uniform vec3 lamp_warm : source_color = vec3(1.0, 0.88, 0.62);
 
@@ -61,7 +63,7 @@ void vertex() {
 
 void fragment() {
 	// The light sees it whole: its shadow says that something stands there.
-	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 0.0)) {
+	if (!IN_SHADOW_PASS && !on_ball && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 0.0)) {
 		discard;
 	}
 	float row = UV2.x * 16.0;
@@ -222,6 +224,12 @@ void fragment() {
 		float damp = wet * mix(0.55, 1.0, low);
 		col *= mix(1.0, 0.62, damp * (1.0 - metal));
 		rough = mix(rough, 0.18, damp * 0.75);
+	}
+
+	// On the ball a thing is small and fast. Paler and with a cream edge it stands off the ball's dark rim and paint.
+	if (on_ball) {
+		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		col = mix(col * 1.3 + 0.01, vec3(0.86, 0.78, 0.62), edge * edge * 0.55);
 	}
 
 	// The scan's own relief, laid along the metres of UV. No tangents, so a batch needs none.

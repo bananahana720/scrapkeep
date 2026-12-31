@@ -44,6 +44,7 @@ func _sync_pending_takes() -> void:
 
 func setup(game_ref) -> void:
 	game = game_ref
+	MusicCredit.read_ahead()
 	_audio = game.audio()
 	radio.from_dict(game.ctx.profile.radio())
 	if game.hud != null:
@@ -72,6 +73,10 @@ func setup(game_ref) -> void:
 			_audio.tune_heard.connect(_on_tune_heard)
 		if _audio.has_signal("radio_yielded"):
 			_audio.radio_yielded.connect(func(_reason: String): applied = {})
+
+
+func _exit_tree() -> void:
+	MusicCredit.release()
 
 
 static func _signal_args(events: Object) -> Dictionary:

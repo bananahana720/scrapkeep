@@ -9,6 +9,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
@@ -23,6 +25,10 @@ const ParkMachines := preload("res://src/world/park_machines.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const FloodWater := preload("res://src/world/flood_water.gd")
+const ElementField := preload("res://src/build/element_field.gd")
+const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const ShotChips := preload("res://src/combat/shot_chips.gd")
+const BlastWeight := preload("res://src/combat/blast_weight.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
 # after the dam, so only the kinds the dam cannot send are new to it.
@@ -44,6 +50,15 @@ class LiveWarmer extends BakeWarm:
 
 	func draw(frame: int) -> void:
 		_advance_shown(true, frame)
+
+
+class FakeFxCtx extends RefCounted:
+	var events: GameEvents
+	var player: Node3D
+	var camera: Node = null
+	var root: Node3D
+	var run: Object = null
+	var spawner: Object = null
 
 
 func _initialize() -> void:
@@ -229,15 +244,15 @@ func _run() -> void:
 	await _check_covered_draw()
 	await _check_stage_extras(node)
 	await _check_ring_line()
+	_check_shader_reuse()
 	var acc := Accretion.new()
 	acc.setup()
 	holder.add_child(acc)
 	acc.show_build(4.0, ["load_dividend"], [])
 	var piece := acc.get_node("Part_load_dividend")
-	var hardware := piece.get_node("CraftedHardware") as MeshInstance3D
-	var paint := hardware.get_active_material(0) as BaseMaterial3D
-	t.check("rare procedural hardware keeps its mass tint and diamond foot", paint.vertex_color_use_as_albedo
-		and paint.albedo_color == Accretion.TAG_COLORS.mass and piece.has_node("Foot_diamond"))
+	var shape := piece.get_node(Accretion.SHAPE_NODE) as MeshInstance3D
+	t.check("a rare part wears its own shape in worn paint, on a diamond foot", shape.mesh == PartShapes.own_mesh("load_dividend")
+		and shape.get_active_material(0) == WornPaint.on_ball() and piece.has_node("Foot_diamond"))
 	BakeWarm.reset_for_tests()
 	holder.queue_free()
 	events.queue_free()
@@ -406,6 +421,252 @@ func _check_ring_line() -> void:
 	beacon.free()
 	await process_frame
 	t.check("its material outlives the early draw", paint.get_ref() != null)
+
+
+func _material_by_code(node: Node, code: String) -> ShaderMaterial:
+	for child in node.get_children():
+		var view := child as GeometryInstance3D
+		if view != null and view.material_override is ShaderMaterial:
+			var mat: ShaderMaterial = view.material_override
+			if mat.shader != null and mat.shader.code == code:
+				return mat
+	return null
+
+
+@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
+# The loading picture draws the frost cone, its puff and its shards in the very paints and vertex layouts of the fight.
+func _check_frost_drawn(field: ElementField, cone: ShaderMaterial, puff: ShaderMaterial) -> void:
+	var drawn := {}
+	var shard_drawn := false
+	var live_shard: StandardMaterial3D = null
+	for child in field.get_children():
+		if child is MeshInstance3D and child.material_override is StandardMaterial3D and child.mesh.get_faces() == ElementField.build_rime_crystal_mesh().get_faces():
+			live_shard = child.material_override
+	for view: MeshInstance3D in ElementField.extra_warm_views_part(0):
+		var paint := view.material_override
+		if paint is ShaderMaterial:
+			drawn[(paint as ShaderMaterial).shader] = (view.mesh as ArrayMesh).surface_get_format(0) if view.mesh is ArrayMesh else 0
+		elif paint == live_shard:
+			shard_drawn = true
+		view.free()
+	t.check("the loading picture draws the frost cone's own shader, with its layout",
+		cone != null and drawn.get(cone.shader, -1) == _format_under(field, cone))
+	t.check("the loading picture draws the puff's own shader, with its layout",
+		puff != null and drawn.get(puff.shader, -1) == _format_under(field, puff))
+	t.check("the loading picture draws the ice shard's own paint", shard_drawn, "live shard found: %s" % (live_shard != null))
+
+
+func _format_under(node: Node, paint: Material) -> int:
+	for child in node.get_children():
+		if child is MeshInstance3D and child.material_override == paint and child.mesh is ArrayMesh:
+			return (child.mesh as ArrayMesh).surface_get_format(0)
+	return -2
+
+
+# PLANT --plant-shader-copy -> [ElementField warm and live materials share one shader across preview free], [PlayerFx warm rim and live aura/rim/flash share cached shaders], [ShotChips warm and live pools share one preloaded shader], [BlastWeight warm and live pools share one preloaded shader]
+func _check_shader_reuse() -> void:
+	var copy_plant := T.plant_active("--plant-shader-copy")
+
+	# ElementField: warm bolt/wave views and live fight materials share Shader objects & RIDs even after preview views free.
+	ElementField.reset_for_tests()
+	var ef_bolt_views := ElementField.extra_warm_views_part(1)
+	var ef_wave_views := ElementField.extra_warm_views_part(2)
+	var warm_bolt_mat := (ef_bolt_views[0] as MeshInstance3D).material_override as ShaderMaterial
+	var warm_wave_mat := (ef_wave_views[0] as MeshInstance3D).material_override as ShaderMaterial
+	var warm_bolt_ref: WeakRef = weakref(warm_bolt_mat.shader)
+	var warm_wave_ref: WeakRef = weakref(warm_wave_mat.shader)
+	var warm_bolt_rid := warm_bolt_mat.shader.get_rid()
+	var warm_wave_rid := warm_wave_mat.shader.get_rid()
+	for v in ef_bolt_views:
+		v.free()
+	for v in ef_wave_views:
+		v.free()
+	var ef_a := ElementField.new()
+	var ef_b := ElementField.new()
+	root.add_child(ef_a)
+	root.add_child(ef_b)
+	for ef in [ef_a, ef_b]:
+		ef.setup(null)
+		ef.register_material("water", func(_p: Vector3) -> Dictionary: return {"surface_y": 0.0})
+		ef.puff(Vector3.ZERO)
+		ef.zap_line(Vector3.ZERO, Vector3(0.0, 0.0, 5.0))
+		ef.flash_ring(Vector3.ZERO, 3.0, Color.WHITE, "arc")
+		ef.frost_patch(Vector3(0.0, 0.0, 10.0), 3.0)
+		ef.detonate_crossed_slabs(Vector3(0.0, 0.0, 5.0), Vector3(0.0, 0.0, 15.0), Vector3.FORWARD, Vector3(100.0, 0.0, 100.0), 1.0)
+	var bolt_a := _material_by_code(ef_a, ElementField.BOLT_SHADER)
+	var bolt_b := _material_by_code(ef_b, ElementField.BOLT_SHADER)
+	var wave_a := _material_by_code(ef_a, ElementField.WAVE_SHADER)
+	var wave_b := _material_by_code(ef_b, ElementField.WAVE_SHADER)
+	var puff_a := _material_by_code(ef_a, ElementField.PUFF_SHADER)
+	var puff_b := _material_by_code(ef_b, ElementField.PUFF_SHADER)
+	var cone_a := _material_by_code(ef_a, ElementField.CONE_SHADER)
+	var cone_b := _material_by_code(ef_b, ElementField.CONE_SHADER)
+	if copy_plant and bolt_a != null:
+		var copied_bolt := Shader.new()
+		copied_bolt.code = ElementField.BOLT_SHADER
+		bolt_a.shader = copied_bolt
+	var ef_ok: bool = (
+		bolt_a != null and bolt_b != null and wave_a != null and wave_b != null
+		and puff_a != null and puff_b != null and cone_a != null and cone_b != null
+		and warm_bolt_ref.get_ref() == bolt_a.shader
+		and warm_wave_ref.get_ref() == wave_a.shader
+		and warm_bolt_rid.is_valid() and bolt_a.shader.get_rid() == warm_bolt_rid
+		and warm_wave_rid.is_valid() and wave_a.shader.get_rid() == warm_wave_rid
+		and bolt_a != bolt_b and bolt_a.shader == bolt_b.shader
+		and wave_a != wave_b and wave_a.shader == wave_b.shader
+		and puff_a != puff_b and puff_a.shader == puff_b.shader
+		and cone_a != cone_b and cone_a.shader == cone_b.shader
+	)
+	t.check("ElementField warm and live materials share one shader across preview free", ef_ok)
+	_check_frost_drawn(ef_a, cone_a, puff_a)
+	var ef_bolt_before_reset: Shader = bolt_a.shader if bolt_a != null else null
+	ef_a.free()
+	ef_b.free()
+	ElementField.reset_for_tests()
+	var ef_after_reset := ElementField.extra_warm_views_part(1)
+	var ef_bolt_after_reset := ((ef_after_reset[0] as MeshInstance3D).material_override as ShaderMaterial).shader
+	for v in ef_after_reset:
+		v.free()
+	t.check("ElementField.reset_for_tests clears cached fx shaders",
+		ef_bolt_before_reset != null and ef_bolt_after_reset != ef_bolt_before_reset)
+	ElementField.reset_for_tests()
+
+	# PlayerFx: warm OverdriveRim survives preview free and live aura/rim/rivet-fire share cached shaders across builds.
+	PlayerFx.reset_for_tests()
+	var pfx_warm := PlayerFx.warm_views_part(1)
+	var warm_rim_mat: ShaderMaterial = null
+	for v in pfx_warm:
+		if v is MeshInstance3D and v.material_override is ShaderMaterial:
+			warm_rim_mat = v.material_override as ShaderMaterial
+	var warm_rim_ref: WeakRef = weakref(warm_rim_mat.shader)
+	var warm_rim_rid := warm_rim_mat.shader.get_rid()
+	var warm_rim_code := warm_rim_mat.shader.code
+	for v in pfx_warm:
+		v.free()
+	var pfx_events := GameEvents.new()
+	var pfx_player := Node3D.new()
+	var pfx_holder_a := Node3D.new()
+	var pfx_holder_b := Node3D.new()
+	root.add_child(pfx_events)
+	root.add_child(pfx_player)
+	root.add_child(pfx_holder_a)
+	root.add_child(pfx_holder_b)
+	var pfx_ctx_a := FakeFxCtx.new()
+	pfx_ctx_a.events = pfx_events
+	pfx_ctx_a.player = pfx_player
+	pfx_ctx_a.root = pfx_holder_a
+	var pfx_ctx_b := FakeFxCtx.new()
+	pfx_ctx_b.events = pfx_events
+	pfx_ctx_b.player = pfx_player
+	pfx_ctx_b.root = pfx_holder_b
+	var pfx_a := PlayerFx.new()
+	var pfx_b := PlayerFx.new()
+	root.add_child(pfx_a)
+	root.add_child(pfx_b)
+	pfx_a.setup(pfx_ctx_a)
+	pfx_b.setup(pfx_ctx_b)
+	pfx_a.set_process(false)
+	pfx_b.set_process(false)
+	var aura_mat_a := (pfx_a.root.get_node("MightAura") as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	var aura_mat_b := (pfx_b.root.get_node("MightAura") as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	var rim_mat_a := (pfx_a.root.get_node("OverdriveRim") as MeshInstance3D).material_override as ShaderMaterial
+	var rim_mat_b := (pfx_b.root.get_node("OverdriveRim") as MeshInstance3D).material_override as ShaderMaterial
+	var flash_mat_a := (pfx_a.root.get_node("MuzzleFlashes") as MultiMeshInstance3D).material_override as ShaderMaterial
+	var flash_mat_b := (pfx_b.root.get_node("MuzzleFlashes") as MultiMeshInstance3D).material_override as ShaderMaterial
+	if copy_plant:
+		var copied_rim := Shader.new()
+		copied_rim.code = warm_rim_code
+		rim_mat_a.shader = copied_rim
+	var pfx_ok: bool = (
+		warm_rim_ref.get_ref() == rim_mat_a.shader
+		and warm_rim_rid.is_valid() and rim_mat_a.shader.get_rid() == warm_rim_rid
+		and rim_mat_a != rim_mat_b and rim_mat_a.shader == rim_mat_b.shader
+		and aura_mat_a != aura_mat_b and aura_mat_a.shader == aura_mat_b.shader
+		and aura_mat_a.shader.get_rid() == aura_mat_b.shader.get_rid()
+		and flash_mat_a != flash_mat_b and flash_mat_a.shader == flash_mat_b.shader
+		and flash_mat_a.shader.get_rid() == flash_mat_b.shader.get_rid()
+	)
+	t.check("PlayerFx warm rim and live aura/rim/flash share cached shaders", pfx_ok)
+	var pfx_rim_before_reset: Shader = rim_mat_b.shader
+	pfx_a.free()
+	pfx_b.free()
+	pfx_holder_a.free()
+	pfx_holder_b.free()
+	pfx_player.free()
+	pfx_events.free()
+	PlayerFx.reset_for_tests()
+	var pfx_after_reset := PlayerFx.warm_views_part(1)
+	var pfx_rim_after_reset: Shader = null
+	for v in pfx_after_reset:
+		if v is MeshInstance3D and v.material_override is ShaderMaterial:
+			pfx_rim_after_reset = (v.material_override as ShaderMaterial).shader
+		v.free()
+	t.check("PlayerFx.reset_for_tests clears cached shaders",
+		pfx_rim_after_reset != null and pfx_rim_after_reset != pfx_rim_before_reset)
+	PlayerFx.reset_for_tests()
+
+	# ShotChips: warm_views and live hard/soft pools all share 1 preloaded Shader RID.
+	var sc_tmp := ShotChips.new()
+	var sc_warm := sc_tmp.warm_views()
+	sc_tmp.free()
+	var sc_live := ShotChips.new()
+	root.add_child(sc_live)
+	sc_live.build()
+	var sc_rids := {}
+	var sc_mats: Array[ShaderMaterial] = []
+	for v in sc_warm:
+		sc_mats.append(v.material_override as ShaderMaterial)
+	for child in sc_live.get_children():
+		sc_mats.append(child.material_override as ShaderMaterial)
+	if copy_plant:
+		var copied_sc := Shader.new()
+		copied_sc.code = ShotChips.SHADER.code
+		sc_mats[0].shader = copied_sc
+	for mat in sc_mats:
+		if mat != null and mat.shader != null and mat.shader.get_rid().is_valid():
+			sc_rids[mat.shader.get_rid().get_id()] = mat.shader
+	var sc_ok := (
+		sc_mats.size() == 4
+		and sc_rids.size() == 1
+		and sc_mats.all(func(m: ShaderMaterial) -> bool: return m.shader == ShotChips.SHADER)
+		and sc_mats[0] != sc_mats[2] and sc_mats[2] != sc_mats[3]
+	)
+	t.check("ShotChips warm and live pools share one preloaded shader", sc_ok, "%d unique RIDs across %d materials" % [sc_rids.size(), sc_mats.size()])
+	for v in sc_warm:
+		v.free()
+	sc_live.free()
+
+	# BlastWeight: warm_views and live puff/scorch pools all share 1 preloaded Shader RID.
+	var bw_tmp := BlastWeight.new()
+	var bw_warm := bw_tmp.warm_views()
+	bw_tmp.free()
+	var bw_live := BlastWeight.new()
+	root.add_child(bw_live)
+	bw_live.build()
+	var bw_rids := {}
+	var bw_mats: Array[ShaderMaterial] = []
+	for v in bw_warm:
+		bw_mats.append(v.material_override as ShaderMaterial)
+	for child in bw_live.get_children():
+		bw_mats.append(child.material_override as ShaderMaterial)
+	if copy_plant:
+		var copied_bw := Shader.new()
+		copied_bw.code = BlastWeight.SHADER.code
+		bw_mats[0].shader = copied_bw
+	for mat in bw_mats:
+		if mat != null and mat.shader != null and mat.shader.get_rid().is_valid():
+			bw_rids[mat.shader.get_rid().get_id()] = mat.shader
+	var bw_ok := (
+		bw_mats.size() == 4
+		and bw_rids.size() == 1
+		and bw_mats.all(func(m: ShaderMaterial) -> bool: return m.shader == BlastWeight.SHADER)
+		and bw_mats[0] != bw_mats[2] and bw_mats[2] != bw_mats[3]
+	)
+	t.check("BlastWeight warm and live pools share one preloaded shader", bw_ok, "%d unique RIDs across %d materials" % [bw_rids.size(), bw_mats.size()])
+	for v in bw_warm:
+		v.free()
+	bw_live.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 
 
 func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:

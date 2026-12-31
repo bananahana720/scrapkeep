@@ -6,11 +6,20 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+
+
+# A horn that stays on its ring. The real one leans out to every ball thrown at it, so only with this one is there a miss.
+class StillHorn extends "res://src/combat/flume_booms.gd":
+	func catch(_dt: float, _ball: Vector3, _motion: Vector3, _falls: float) -> bool:
+		return false
+
+
 var t := T.new("flume_over_the_top_test")
 var hz := Engine.physics_ticks_per_second
 var game
 var w
 var driver
+var still := false
 # How long each part of the pump has been out of the picture without a break, and the longest it ever was.
 var _blind := {}
 var _longest := {}
@@ -59,6 +68,8 @@ func _begin(speed: float, far: float, right := true) -> void:
 	await _frames(6)
 	w = game.flow.warden
 	driver = w.mount_driver
+	if still:
+		driver.booms = StillHorn.new()
 	game.ctx.spawner.strike(w, "ram", 400.0)
 	await _frames(1)
 	driver.swing.phase = 2
@@ -157,12 +168,14 @@ func _wrong_way_stays_down() -> void:
 	t.check("the wrong way the wheel stays down", top < 0.3, "%.2f m" % top)
 
 
-# Whoever lets go and never smashes flies past, off the drum's wall and back toward the middle. Straight into the wall the
+# Whoever misses the mouth flies past, off the drum's wall and back toward the middle. Straight into the wall the
 # ball is slow for the moment of the bounce, no longer,
 # and finds the mouth down on the floor again. On the line some part of the pump is always in the picture.
 func _miss(speed: float, far: float, looks_back: bool) -> void:
 	var case := "%.0f m/s from %.0f m, no smash%s" % [speed, far, ", looking back" if looks_back else ""]
+	still = true
 	await _begin(speed, far)
+	still = false
 	var chunks: int = w.posture_model().chunks
 	_begin_watch()
 	await _let_go()

@@ -70,6 +70,7 @@ func _run() -> void:
 func _cases() -> void:
 	await _guns()
 	await _steps()
+	await _weak_point()
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		await _crowds(hz)
@@ -211,6 +212,21 @@ func _steps() -> void:
 		var hard := _strength(wreck, "ram")
 		t.check("c a %s knocks, then wrecks" % kind, soft > 0.05 and hard > soft * 1.3 and hard <= before * 1.05, "%.2f %.2f, off %.2f" % [soft, hard, before])
 		t.check("c a %s that only knocks still moves the camera" % kind, ["kick", "enemy_struck"] in knock[0], "%s" % [knock[0]])
+
+
+# A boss's weak point tells of itself right after the blow that found it: only the ball's own moves the camera.
+func _weak_point() -> void:
+	for kind: String in ["ram", "turret"]:
+		await _quiet()
+		var target := _machine(900.0, 0)
+		_game.ctx.events.enemy_struck.emit(target, kind, 24.0)
+		_game.ctx.events.boss_weak_point_hit.emit("hatch_0")
+		await process_frame
+		var moved := _moved()
+		t.eq("c a %s on a weak point %s" % [kind, "zooms in" if kind == "ram" else "moves nothing"], _times(moved, "boss_weak_point_hit"), 1 if kind == "ram" else 0)
+		if kind == "turret":
+			t.eq("c nor its blow", moved, [[], []])
+		target.queue_free()
 
 
 func _charge(hz: int) -> void:
