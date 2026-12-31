@@ -73,9 +73,7 @@ func _run() -> void:
 		var animation: Animation = rec.animator.get_animation(clip) if present else null
 		_t.check("loop suffix " + clip, animation != null and (animation.loop_mode != Animation.LOOP_NONE) == String(clip).ends_with("_loop"))
 		if ends.has(clip):
-			# The hand-built figure is keyed 24 times a second: its clip ends on the last whole key within the table's time.
-			var seconds := floorf((float(ends[clip]) - 1.0) / 30.0 * 24.0 + 0.001) / 24.0
-			_t.check("end frame " + clip, animation != null and absf(animation.length - seconds) < 0.001)
+			_t.check("end frame " + clip, animation != null and absf(animation.length - (float(ends[clip]) - 1.0) / 30.0) < 0.001)
 	if not Trigger.missing_clips(rec.animator, true).is_empty():
 		_done(game)
 		return
