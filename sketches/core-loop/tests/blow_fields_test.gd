@@ -72,6 +72,10 @@ func _steps() -> void:
 
 
 func _initialize() -> void:
+	var sized := _run(false)
+	sized.damage(10.0, "test")
+	var _doubled := _t.near("a run's blow lands at twice its row", 1000.0 - sized.hp, 20.0, 0.001)
+
 	var bare := _run(false)
 	_hit("bare blow", bare, 20.0)
 
