@@ -9,7 +9,7 @@ extends SceneTree
 #   drums that go off close together flash once, and not at all for a player who asked for fewer flashes;
 #   the park is torn down while a fuse burns, and nothing in the next one breaks.
 #   a drum that goes off leaves its hull open and low on the ground, throws its lid higher than the ball rolls, and the lid lands flat.
-# And in the Flume's own rows every line reaches its last piece from either end.
+# And in the rows of world 1's two parks every line reaches its last piece from either end.
 
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -99,7 +99,8 @@ func _run() -> void:
 	mod.teardown()
 	mod.free()
 	_flash()
-	_flume_lines()
+	_park_lines("park_flume", 14)
+	_park_lines("park_dam", 6)
 	quit(_t.verdict())
 
 
@@ -198,8 +199,8 @@ func _flash() -> void:
 		fx.free()
 
 
-func _flume_lines() -> void:
-	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
+func _park_lines(map: String, at_least: int) -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map))
 	var next := {}
 	for row: Dictionary in park["destructible_rows"]:
 		if row.has("fuse_s"):
@@ -208,7 +209,7 @@ func _flume_lines() -> void:
 	for id: String in next:
 		var line := id.rstrip("0123456789")
 		lines[line] = int(lines.get(line, 0)) + 1
-	_check("the Flume has lines of them", lines.size() >= 8, "%d" % lines.size())
+	_check("%s has lines of them" % map, lines.size() >= at_least, "%d" % lines.size())
 	for id: String in next:
 		var reached := [id]
 		for at: String in reached:

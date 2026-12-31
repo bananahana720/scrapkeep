@@ -1,12 +1,12 @@
 {
-  "bake_json_sha256": "eaf871e0d509d1190cea98baa584dd91d39ea3e5cac37c4d2aa3f5b45cdac9b7",
+  "bake_json_sha256": "46da81847d91536dbd010978802f89d248a2b6698ade415d01fab85bc290737e",
   "files": {
     "cliff_mask.bin": "1d03bf44ae3a631af9fb247a630645ca83a0df0ab39d38df612412978fb2589d",
     "cliffs.res": "b4c06bb64ac4b5043062f511d18126054a3915a437c5f8139d7a60b0ec52b460",
     "rubble.bin": "df5fd3f27379995b8febebd9499198756b7d97d73ea1dd43cb23bcd2800c60f3"
   },
   "map": "park_flume",
-  "park_sha256": "7d196c4e1016839d7a7df79c0eac9e4b5d41b477984a4876981be7a8debb1eaa",
+  "park_sha256": "68f09f90cacb34cb4b7bc0315f21c71287b9e86ffa1df74f69a845709bf53d21",
   "schema": "scrapkeep-cliff-bake/1",
   "stones": 54348,
   "tiles": 245,
