@@ -308,12 +308,28 @@ function checkClaudeSettings(findings, root) {
   }
 }
 
+const NO_TEXT_FOLDERS = ["docs", ".claude", ".agents"];
+
+function checkExtraText(findings, root) {
+  for (const folder of NO_TEXT_FOLDERS) {
+    if (!existsSync(path.join(root, folder))) continue;
+    for (const file of walkAgentMarkdownFiles(path.join(root, folder), folder))
+      findings.fail(
+        "extra-text",
+        file,
+        0,
+        "text for agents lost a blind test against none: make the rule a type, a lint, a test or a tool's --help, or fit one line into AGENTS.md",
+      );
+  }
+}
+
 export function checkAgents(root = scriptRoot) {
   const findings = new Findings();
   checkHooksFile(findings, root);
   checkEntrypointsAndAstack(findings, root);
   checkScriptTokens(findings, root);
   checkClaudeSettings(findings, root);
+  checkExtraText(findings, root);
   return findings.list;
 }
 

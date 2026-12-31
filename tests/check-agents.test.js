@@ -446,3 +446,26 @@ test("exported checkAgents(root) matches CLI findings without mutating process.e
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+test("a new guide or skill for agents is refused, a tool's data beside it is not", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    await mkdir(path.join(repo, ".claude/skills/look"), { recursive: true });
+    await mkdir(path.join(repo, "docs"));
+    await writeFile(path.join(repo, ".claude/skills/look/SKILL.md"), "# Look\n");
+    await writeFile(path.join(repo, "docs/GUIDE.md"), "# Guide\n");
+    await writeFile(path.join(repo, "docs/table.json"), "{}");
+    const { status, findings } = runCheck(repo);
+    assert.equal(status, 1);
+    assert.deepEqual(
+      findings.map((f) => [f.check, f.file]),
+      [
+        ["extra-text", "docs/GUIDE.md"],
+        ["extra-text", ".claude/skills/look/SKILL.md"],
+      ],
+    );
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
