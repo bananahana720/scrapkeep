@@ -13,7 +13,7 @@ instance uniform vec4 accent : source_color = vec4(1.0);
 // Struck steel: white hot, then yellow, orange, dark red. A spark keeps its width: only its light and its length change.
 vec3 spark_tone(float left, float brightness) {
 	vec3 tone = mix(vec3(0.55, 0.05, 0.01), vec3(2.6, 0.85, 0.14), smoothstep(0.0, 0.45, left));
-	return mix(tone, mix(vec3(2.4, 1.5, 0.5), vec3(4.6, 4.0, 2.8), brightness), smoothstep(0.5, 0.95, left));
+	return mix(tone, mix(vec3(2.4, 1.35, 0.5), vec3(4.6, 4.0, 2.8), brightness), smoothstep(0.5, 0.95, left));
 }
 
 vec4 cut_fragment(vec2 p, float t, float variation, float brightness) {
