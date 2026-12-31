@@ -17,7 +17,7 @@ uniform float answers = 0.0;
 // How far the mouth and the seams are lit by the breath.
 uniform float breath = 0.0;
 uniform vec3 ember : source_color = vec3(1.0, 0.36, 0.08);
-uniform vec3 honey : source_color = vec3(0.86, 0.42, 0.10);
+uniform vec3 honey : source_color = vec3(0.84, 0.30, 0.08);
 uniform vec3 pale : source_color = vec3(1.0, 0.78, 0.45);
 uniform vec3 frost : source_color = vec3(0.80, 0.86, 0.88);
 
@@ -68,10 +68,10 @@ void fragment() {
 	float run = texture(drift, vec2(rest.x * 0.55 + rest.z * 0.61, rest.y * 0.13 + TIME * 0.055)).r;
 	float thin = fwidth(run);
 	float rivulet = smoothstep(0.69 - thin, 0.75 + thin, run);
-	// It turns to honey where it sticks out and stays green in the folds, the four plates stay blue: they are what is hit.
+	// It turns to the orange of heat where it sticks out and stays green in the folds, the four plates stay blue: they are what is hit.
 	float plate = step(COLOR.g * 1.5, COLOR.b) * step(COLOR.r, COLOR.g);
 	float creep = around(drift, rest * 0.13 + vec3(0.0, TIME * 0.012, 0.0), w).r;
-	float honeyed = (1.0 - plate) * smoothstep(0.30, 0.52, creep + 0.22 * facet_up(rest, facet));
+	float honeyed = (1.0 - plate) * smoothstep(0.36, 0.60, creep + 0.22 * facet_up(rest, facet));
 	vec3 hot_glaze = mix(COLOR.rgb, honey, honeyed) * (0.75 + 0.5 * cloud);
 	vec3 skin = mix(cold_glaze, hot_glaze, hot);
 	ALBEDO = mix(clay, skin, glaze);

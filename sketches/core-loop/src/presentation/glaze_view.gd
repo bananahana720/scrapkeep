@@ -423,7 +423,7 @@ func _set_aim(state: StringName, t: float, k: float) -> void:
 			a.sits = smoothstep(GlazePhrase.TURNS_BACK_S - 0.3, GlazePhrase.TURNS_BACK_S + 1.0, t)
 			a.crouch = 0.35 * (1.0 - smoothstep(0.0, 0.5, t)) + 0.15 * (1.0 - a.sits)
 			a.mane = 0.35
-			a.nod = 0.16 + 0.05 * _wave(_clock, 4.6)
+			a.nod = 0.34 + 0.05 * _wave(_clock, 4.6)
 			a.look = 0.45 * _wave(_clock, 11.0)
 
 
