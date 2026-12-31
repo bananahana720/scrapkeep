@@ -65,7 +65,7 @@ func _settle(node: CharacterBody3D, max_frames := 90) -> void:
 func _set_player(pos: Vector3, vel: Vector3, grounded := true, carving := false, tier := SpeedTier.CRUISE) -> void:
 	var body: RigidBody3D = _game.player.body()
 	body.global_position = pos
-	body.linear_velocity = vel
+	body.set_live_velocity(vel)
 	_game.player.state.velocity = vel
 	_game.player.state.grounded = grounded
 	_game.player.state.carving = carving

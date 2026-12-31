@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 (world 2 stage entrance, gate and posture boss; 200 s simulated budget)
+# smoke: solo timeout=300s fixed-fps=90 (world 2 stage entrance, gate and posture boss; BUDGET is the limit that counts, and 200 s of play take longer than that here)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -51,6 +51,9 @@ func _physics_process(delta: float) -> bool:
 		return false
 	_seconds += delta
 	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden):
+		# A Warden takes a blow only while his guard is open, and one blow takes one piece.
+		if flow.warden.has_method("open_guard"):
+			flow.warden.open_guard(1.0)
 		_game.player.smash_landing = flow.warden
 		_game.ctx.spawner.strike(flow.warden, "slam", 1.0e6)
 		_game.player.smash_landing = null
