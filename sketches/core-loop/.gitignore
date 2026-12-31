@@ -7,7 +7,9 @@ assets/music_ace/.gdignore
 !assets/textures/pbr/*.png.import
 !assets/textures/rubble/*.jpg.import
 !assets/textures/surfaces/*.webp.import
+!assets/textures/scenes/*.png.import
 !assets/textures/scenes/drum_flap/*.webp.import
+!assets/textures/scenes/feeder/*.webp.import
 !assets/textures/water/*.png.import
 !assets/textures/fx/*.png.import
 !assets/textures/traces/*.png.import

@@ -8,6 +8,7 @@ const EyeFilm := preload("res://tools/eye_film.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const FrameProbe := preload("res://tools/frame_probe.gd")
+const SpeedTable := preload("res://tools/speed_table.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
@@ -83,6 +84,7 @@ var _eyes := false
 var _plant_hide := ""
 var _held_at := -1.0
 var _probe
+var _speed: SpeedTable
 var _frame_stall_ms := 0
 var _next_stall_at := 0.0
 
@@ -93,6 +95,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var probe_file := ""
 	var probe_signals := false
+	var speed_file := ""
+	var speed_s := 0.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--self-play-hold="):
 			_hold = float(arg.trim_prefix("--self-play-hold="))
@@ -159,6 +163,11 @@ func _ready() -> void:
 				get_tree().quit.call_deferred(2)
 		elif arg.begins_with("--self-play-eyes="):
 			_eyes = arg.trim_prefix("--self-play-eyes=") == "1"
+		elif arg.begins_with("--self-play-speed="):
+			_speed = SpeedTable.new()
+			speed_file = arg.trim_prefix("--self-play-speed=")
+		elif arg.begins_with("--self-play-speed-seconds="):
+			speed_s = float(arg.trim_prefix("--self-play-speed-seconds="))
 		elif arg.begins_with("--self-play-probe="):
 			probe_file = arg.trim_prefix("--self-play-probe=")
 		elif arg.begins_with("--self-play-probe-signals="):
@@ -166,6 +175,9 @@ func _ready() -> void:
 		elif arg.begins_with("--self-play-frame-stall-ms="):
 			_frame_stall_ms = maxi(0, int(arg.trim_prefix("--self-play-frame-stall-ms=")))
 			_next_stall_at = 1.0
+	if _speed != null:
+		_speed.watch(game, speed_file)
+		_speed.seconds = speed_s
 	if probe_file != "":
 		_probe = FrameProbe.new()
 		_probe.watch(game, probe_file, probe_signals, self)
@@ -189,13 +201,15 @@ func _ready() -> void:
 
 
 func _headless_sim() -> bool:
-	return DisplayServer.get_name() == "headless" and _probe == null
+	return DisplayServer.get_name() == "headless" and _probe == null and _speed == null
 
 
 func _exit_tree() -> void:
 	_render_errors.finish(get_tree())
 	if _probe != null:
 		_probe.write()
+	if _speed != null:
+		_speed.finish()
 
 
 func _physics_process(delta: float) -> void:

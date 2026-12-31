@@ -20,6 +20,7 @@ const T := preload("res://tests/support/t.gd")
 #   objective  one row a plate change
 #   bar     a hull bar off the hull for BAR_S of play, once a stretch; not a bar that catches up
 #           sooner, not one within BAR_OFF, not one reading off after a long gap, not outside play
+#   penned  (tools/qa_watch.gd) rolling on and on inside a small circle; not a wider one, not in a boss fight
 #   fight   the runs' own watch (tools/qa_watch.gd) counts no empty plate in a fight, but the wait of a stuck player for
 #           the one line a fight writes; not while a red mark stands, not once the line has come
 # Evidence limit: the stand-in is not the game. That the game's own members still carry these
@@ -140,6 +141,7 @@ func _run() -> void:
 	_stuck()
 	_plate()
 	_bar()
+	_pen()
 	_fight()
 	quit(_t.verdict())
 
@@ -309,6 +311,20 @@ func _plate() -> void:
 	for i in 6:
 		_watch.read_text(1.0)
 	_t.check("nor is an empty plate outside play", _count("blank") == 0 and _watch.plates == 0, "%d rows" % _count("blank"))
+
+
+func _pen() -> void:
+	for case: Array in [["a ball that keeps rolling inside a small trap is one penned row", 9.0, "stage", 1],
+			["nor is one that gets about", 40.0, "stage", 0], ["nor is one in a boss fight", 9.0, "boss", 0]]:
+		_fresh(case[2])
+		var watch := QaWatch.new()
+		watch.watch(_game, func(row: Dictionary) -> void: _rows.append(row))
+		_watch = watch
+		for i in int(90.0 * 40.0):
+			var turn := i * TICK * 5.0 / float(case[1])
+			_game.player.at = Vector3(cos(turn), 0.0, sin(turn)) * float(case[1]) + Vector3.UP
+			watch.step(TICK)
+		var _ok := _t.check(case[0], _count("penned") == case[3] and _count("stuck") == 0, "%s" % [_rows])
 
 
 func _fight() -> void:
