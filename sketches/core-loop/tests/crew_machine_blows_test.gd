@@ -420,12 +420,13 @@ func _keg_sent(speed: Vector3) -> void:
 		await _tick()
 	if speed == FAST:
 		_check("fast ball: it sends the keg, and the car is stunned", lies and car.sent == 1 and car.stunned() and car.telegraph() == null)
+		var rings := root.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is Telegraph and node.visible)
+		_check(
+			"fast ball: the mark where the keg comes down is the player's own, not danger",
+			rings.size() == 1 and ThreatGrammar.stance((rings[0] as Telegraph).color) == ThreatGrammar.STANCE_OWNED, str(rings)
+		)
 		var _came: bool = await _until(func() -> bool: return _hurt(foe), 1.5)
 		_check("fast ball: the keg goes off on the machine in its way", _hurt(foe))
-		_check(
-			"fast ball: the blast is drawn as the player's own, not as danger",
-			ThreatGrammar.stance(PowderKeg.MINE) == ThreatGrammar.STANCE_OWNED
-		)
 		_check("fast ball: that is the player's blow", _blow_is(false), str(_fleet.combat.sources))
 		_eq("fast ball: it is not hurt and keeps its speed", [_hits, _ball.speed], [0, FAST])
 	else:
