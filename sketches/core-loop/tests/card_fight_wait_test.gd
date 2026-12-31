@@ -1,5 +1,8 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/ui/moss_bubble.gd _field_fight _flush_intro _on_boss_arena_entered _advance_exchange
+# guards: src/presentation/flourish_player.gd play
+# guards: src/ui/hud.gd setup
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

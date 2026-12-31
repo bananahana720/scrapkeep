@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/moss_bubble.gd _say
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")

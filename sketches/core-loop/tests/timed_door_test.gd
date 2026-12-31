@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/secret_fronts.gd _box_array_mesh _attach_clue
+# guards: src/world/activities.gd _hang_board
 
 # World 1 unit 15's timed door (secrets.gd DOOR): rout Brindle with the run clock under 12 minutes and
 # the next run, and only that one, finds the Shift Clock Door by the dam's drop-in.

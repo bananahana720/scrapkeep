@@ -3,6 +3,7 @@
 # PLANT --plant-aside -> [the arrow points over the edge the ball then crosses]
 # PLANT --plant-deaf -> [steered the other way before the ball answers: the arrow follows after a quarter second]
 extends SceneTree
+# guards: src/combat/way_out.gd _own_edges _weigh pick
 
 # The way out (near_miss.gd escape, way_out.gd) is the one a rolling ball is out of soonest. A ball that pushes where
 # the arrow points, by its own rules on level ground, is out before the blow wherever any one push gets it out, from

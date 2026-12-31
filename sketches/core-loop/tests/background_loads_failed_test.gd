@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/world/scatter.gd chunk_batches
+# guards: src/core/flow.gd _read_boss_ahead
+# guards: src/presentation/ambient_life.gd _poll_scene_loads
 
 const T := preload("res://tests/support/t.gd")
 

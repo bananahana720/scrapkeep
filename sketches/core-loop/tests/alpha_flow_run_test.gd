@@ -1,5 +1,6 @@
 # smoke: solo timeout=300s (walks every park, gate, way out and boss at wall pace)
 extends SceneTree
+# guards: src/ui/screen_busy.gd setup
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

@@ -1,5 +1,6 @@
 # smoke: timeout=360s fixed-fps=90 (about 250 game seconds of stepped fights)
 extends SceneTree
+# guards: src/combat/warden_swarm.gd mount_offset
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

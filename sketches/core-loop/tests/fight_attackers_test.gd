@@ -1,5 +1,6 @@
 # smoke: solo timeout=600s fixed-fps=360
 extends SceneTree
+# guards: src/combat/attack_budget.gd at_the_ball
 
 # Hands off the keys for half a minute beside an awake Warden, nine small machines
 # round the ball: never more than the fight's row lets in attack at once, and it
