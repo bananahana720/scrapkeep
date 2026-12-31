@@ -124,7 +124,7 @@ func _lip() -> void:
 	lip.free()
 
 
-# Both machines attack a ball that lies still, and the lens looks at their part from below.
+# The machine attacks a ball that lies still, and the lens looks at its part from below.
 func _in_the_fight() -> void:
 	var game := Game.new()
 	game.test_mode = true
@@ -146,7 +146,7 @@ func _in_the_fight() -> void:
 	var lens := Camera3D.new()
 	root.add_child(lens)
 	var start: Vector3 = game.player.shown_position()
-	for row: Array in [["pit_jaw", "PitJawA"], ["ramp_flipper", "RampPlate"]]:
+	for row: Array in [["ramp_flipper", "RampPlate"]]:
 		# The attack before may have thrown it.
 		game.player.reset_to(start)
 		for i in 60:

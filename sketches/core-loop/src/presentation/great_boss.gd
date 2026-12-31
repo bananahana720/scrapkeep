@@ -1,5 +1,5 @@
 extends Node3D
-# The last fight as the run knows it: the ground behind the last door, who gets hurt, where a fight that is tried again goes on,
+# The great ball as a boss of the run: the ground behind the last door, who gets hurt, where a fight that is tried again goes on,
 # and when the run is won. What happens on that ground is great_fight.gd.
 # Tried again, it starts at the phase it had come to. The climb is never tried again, for nothing on it hurts.
 
@@ -19,9 +19,10 @@ const UP_M := 400.0
 const RESCUE_DEPTH := 40.0
 const SOURCE := "great_ball"
 const BANDS := 4
-const LOOK_DOWN := -0.16
 # The drums are the last of the band to go.
 const LEAVES: Array[String] = ["other", "bass", "drums"]
+# So near its end the band steps back, once in a phase.
+const STEP_BACK := 0.75
 
 enum { IDLE, FIGHT, DEFEATED }
 
@@ -37,6 +38,7 @@ var fight: GreatFight
 var ground: GreatGround
 var _again := false
 var _quiet := false
+var _stepped_back := false
 
 
 func setup(ctx_ref) -> void:
@@ -93,8 +95,10 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
 	ctx.events.heat_laid.emit(fight.works)
-	fight.began.connect(func(which: int) -> void: phase = which + 1)
-	fight.struck.connect(func(_hot: bool) -> void: ctx.run.big_hit(SOURCE))
+	var _began := fight.began.connect(_begin_phase)
+	fight.bout.kindled.connect(func(_at: Vector3) -> void: _band_stands("open"))
+	fight.bout.thrown.connect(func(_at: Vector3) -> void: _band_stands("closed"))
+	fight.bout.lands = func() -> bool: return ctx.run.big_hit(SOURCE)
 	fight.slowed.connect(_band_leaves)
 	fight.home.connect(_set_quiet.bind(true))
 	fight.daylight.connect(func() -> void: ctx.events.moment_seen.emit("radio_back", {}))
@@ -105,6 +109,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_place_ball(fight.start(from, _again), entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.events.boss_arena_entered.emit()
+	_tell_phase()
 
 
 func _place_ball(at: Array, entry_velocity: Vector3) -> void:
@@ -112,7 +117,6 @@ func _place_ball(at: Array, entry_velocity: Vector3) -> void:
 	ctx.player.reset_to(at[0], way * maxf(Vector2(entry_velocity.x, entry_velocity.z).length(), ctx.tuning.f("cruise")))
 	if ctx.camera != null and ctx.camera.has_method("snap"):
 		ctx.camera.snap(way)
-		ctx.camera.pitch = LOOK_DOWN
 
 
 # Its own evening over the one of the park below.
@@ -170,7 +174,7 @@ func plate_reading(_warden = null) -> Dictionary:
 	return {"quiet": door_quiet()}
 
 
-# There is nothing to break and so nothing for the music to count.
+# There is no guard to break and so nothing for the music to count. It hears the phases and band_stands().
 func music_state() -> Dictionary:
 	return {}
 
@@ -195,8 +199,25 @@ func rescue_point() -> Vector3:
 
 
 func _physics_process(_delta: float) -> void:
-	if fight != null:
-		global_position = fight.stone_at()
+	if fight == null:
+		return
+	global_position = fight.stone_at()
+	if not _stepped_back and phase < BANDS and fight.bout.state == phase - 1 and fight.bout.share() >= STEP_BACK:
+		_stepped_back = true
+		_band_stands("telegraph")
+
+
+func _begin_phase(which: int) -> void:
+	phase = which + 1
+	_stepped_back = false
+	if state == FIGHT:
+		_tell_phase()
+
+
+# For the music. The first phase comes with the arena, and the climb is never told: there the band leaves by itself.
+func _tell_phase() -> void:
+	if phase > 1 and phase < BANDS:
+		Signal(ctx.events, "boss_phase_changed").emit(phase, "")
 
 
 func _win() -> void:
@@ -207,7 +228,7 @@ func _win() -> void:
 	ctx.events.boss_defeated.emit()
 
 
-# From over the top on, the screen is as empty as the air.
+# Hides the HUD.
 func _set_quiet(on: bool) -> void:
 	if on == _quiet:
 		return
@@ -215,6 +236,12 @@ func _set_quiet(on: bool) -> void:
 	var hud = ctx.root.get("hud") if ctx.root != null else null
 	if is_instance_valid(hud):
 		hud.quiet(on)
+
+
+func _band_stands(how: String) -> void:
+	var sound: Object = _sound()
+	if sound != null:
+		sound.call("band_stands", how)
 
 
 func _band_leaves() -> void:

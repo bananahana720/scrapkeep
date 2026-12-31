@@ -341,9 +341,23 @@ static func _merge_camp(mine: Dictionary, other: Dictionary) -> Dictionary:
 		out["ring"] = ours_ring
 	if other.get("wishes") is Dictionary:
 		out["wishes"] = _merge_wishes(out.get("wishes"), other["wishes"])
+	if out.get("trail") is Dictionary and other.get("trail") is Dictionary:
+		out["trail"] = _merge_trail(out["trail"], other["trail"])
 	for key in other:
 		if not out.has(key):
 			out[key] = other[key]
+	return out
+
+
+# The better ride of each park (trail.gd).
+static func _merge_trail(mine: Dictionary, other: Dictionary) -> Dictionary:
+	var out := mine.duplicate(true)
+	var score := func(row: Variant) -> float:
+		var ride: Dictionary = row if row is Dictionary else {}
+		return str(ride.get("rank", -1)).to_float() + str(ride.get("far", 0)).to_float()
+	for park: String in other:
+		if score.call(other[park]) > score.call(out.get(park)):
+			out[park] = other[park]
 	return out
 
 

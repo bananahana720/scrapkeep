@@ -115,6 +115,8 @@ func _run() -> void:
 			await _measure("camp_" + kind, row.visual)
 		pieces.free()
 	await _glance()
+	# quirk: one more machine before the glance turns its 120 Hz check red, whichever machine it is.
+	await _through_a_blow("pit_jaw")
 	game.free()
 	quit(t.verdict())
 

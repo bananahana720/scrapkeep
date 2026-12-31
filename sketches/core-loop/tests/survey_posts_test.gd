@@ -2,13 +2,18 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const RoadsideRows := preload("res://src/world/roadside_rows.gd")
+const Approach := preload("res://src/world/bowl_approach.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Posts := preload("res://src/world/survey_posts.gd")
 
 # Survey posts (BACKLOG W1-103, src/world/survey_posts.gd).
 # (a) rows(): on a long flat line a kept slot is a row of five posts, one a beat, alternating sides; the same seed
 #     gives the same rows and another seed other rows; no row within CLEAR_M of a site, on a ramp's gap or on ground
 #     steeper than SLOPE;
-# (b) on the real dam and flume, with their real ground, over 40 run seeds: most runs have a row, and the longest
+# (b) on the real dam, flume, pit and sinkhole, with their real ground, over 40 run seeds and with the approach's places taken: most runs have a row, and the longest
 #     stretch of the floor line with no site and no row is printed before and after (the pull request's measure);
 # (c) in the real game the flag off builds nothing; on, the stage's rows stand on its ground; a ball through all
 #     five knocks them flat and scrap lands ahead; a slow ball knocks nothing.
@@ -99,16 +104,18 @@ func _measure(stage: int) -> void:
 	var trail: Dictionary = map.scrap_trail
 	if not _t.check("%s has a floor line" % id, not trail.is_empty(), id):
 		return
+	var terrain: Terrain = _game.ctx.terrain
 	var clear: Array = Posts.keep_clear(map)
 	# The measure counts what scripts/poi-census.mjs counts as a site: the beacon and the activity, rescue and
 	# survival rows, which are keep_clear()'s plain rings of CLEAR_M.
 	var sites: Array = clear.filter(func(c: Dictionary) -> bool: return not c.has("half") and c["r"] == Posts.CLEAR_M).map(func(c: Dictionary) -> Vector2: return c["at"])
 	var ground := func(x: float, z: float) -> float: return _game.ctx.terrain.height(x, z)
+	clear.append_array(Approach.taken(Approach.plan_for(map, ground, terrain.park_rows(stage))))
 	var before := _longest(trail["points"], sites, [])
 	var after := []
 	var counts := []
 	for seed_value in SEEDS:
-		var rows := Posts.rows(trail["points"], float(trail["spacing_m"]), trail["gaps"], clear, ground, seed_value)
+		var rows := Posts.rows(trail["points"], float(trail["spacing_m"]), trail["gaps"], clear, ground, seed_value, RoadsideRows.of(trail))
 		counts.append(rows.size())
 		after.append(_longest(trail["points"], sites, rows))
 	after.sort()
@@ -118,7 +125,7 @@ func _measure(stage: int) -> void:
 	_t.check("%s: most runs have a row" % id, counts[SEEDS >> 2] >= 1, "lower quartile %d" % counts[SEEDS >> 2])
 	var kept := true
 	for seed_value in SEEDS:
-		for row in Posts.rows(trail["points"], float(trail["spacing_m"]), trail["gaps"], clear, ground, seed_value):
+		for row in Posts.rows(trail["points"], float(trail["spacing_m"]), trail["gaps"], clear, ground, seed_value, RoadsideRows.of(trail)):
 			for post in row["posts"]:
 				var on_line := Vector2(post.x, post.z)
 				kept = kept and clear.all(func(c: Dictionary) -> bool: return not Posts.near(c.merged({"r": float(c["r"]) - Posts.SIDE_M - 0.5}, true), on_line))
@@ -202,4 +209,29 @@ func _run() -> void:
 	await _frames(4)
 	_measure(2)
 	_t.check("the next stage stands its own rows", not posts.standing.is_empty() and (not is_instance_valid(row["posts"][0]) or row["posts"][0].is_queued_for_deletion()), "%d rows" % posts.standing.size())
+	# World 2: its own model, on its own beat, one stage each.
+	var terrain: Terrain = _game.ctx.terrain
+	var flow: Flow = _game.flow
+	var player: PlayerBall = _game.player
+	for stage: int in [3, 4]:
+		flow.enter_stage(stage, Vector3.ZERO, false)
+		await _frames(4)
+		_measure(stage)
+		var map: Variant = terrain.map_for(stage)
+		var title: String = map.title
+		var model: String = RoadsideRows.of(terrain.scrap_trail(stage))["post"]["model"]
+		var rows: Array = posts.standing
+		var own := not rows.is_empty()
+		for stands: Dictionary in rows:
+			for post: Node3D in stands["posts"]:
+				own = own and post.get_child(0).scene_file_path == model
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: its rows stand in the mine's own model" % title, own, "%d rows" % rows.size())
+		if own:
+			var post: Node3D = rows[0]["posts"][0]
+			player.reset_to(post.global_position + Vector3.UP, Vector3.ZERO)
+			player.set_velocity_now(Vector3(0.0, 0.0, 14.0))
+			await _frames(2)
+			@warning_ignore("return_value_discarded")
+			_t.eq("%s: a ball at speed knocks one" % title, rows[0]["hit"], 1)
 	quit(_t.verdict())

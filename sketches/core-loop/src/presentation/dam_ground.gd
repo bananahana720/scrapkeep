@@ -127,6 +127,12 @@ func _warn_steam(w, vent) -> void:
 	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
 
 
+# What whistled is called off: its mark goes without a blow.
+func call_off() -> void:
+	_drop(_steam)
+	_steam = null
+
+
 func _warn_splash(w, count, base: Vector3) -> void:
 	if count.live():
 		_splash = _land(_splash)

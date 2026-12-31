@@ -269,8 +269,10 @@ func setup(ctx_ref) -> void:
 	accretion = Accretion.new()
 	ctx.player.roll_node().add_child(accretion)
 	accretion.setup()
+	var mount: Node3D = ctx.player.pod_mount()
+	accretion.carrier = mount
 	pair_seat = PairSeat.new()
-	ctx.player.pod_mount().add_child(pair_seat)
+	mount.add_child(pair_seat)
 	pair_seat.closed.connect(_on_pair_closed)
 	waves = RamWave.new()
 	ctx.root.add_child(waves)
@@ -2508,8 +2510,9 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				fire_synergy("glacier_hull", null, ball)
 		_frost_ring(ball)
 	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
-		_tesla_clock -= delta
-		if _tesla_clock <= 0.0:
+		# Hanging still pays nothing: the ball has to swing or ride at the speed the blade ring asks for.
+		_tesla_clock = maxf(0.0, _tesla_clock - delta)
+		if _tesla_clock <= 0.0 and ctx.player.speed_tier() >= PINWHEEL_TIER:
 			_tesla_clock = TESLA_EVERY
 			var arc_dmg: float = TESLA_DAMAGE * float(sheet.mod("weapon_damage")) * damage_mult()
 			var hits := 0

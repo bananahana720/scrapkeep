@@ -11,6 +11,7 @@ const MorningCard := preload("res://src/ui/morning_card.gd")
 const MorningSlip := preload("res://src/ui/morning_slip.gd")
 const LastHit := preload("res://src/ui/last_hit.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
+const Trail := preload("res://src/core/trail.gd")
 const LastDay := preload("res://src/core/last_day.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const MossMornings := preload("res://src/core/moss_mornings.gd")
@@ -159,6 +160,7 @@ func last_words() -> Dictionary:
 		return {}
 	var said := _ledger.duplicate()
 	said["line"] = MossMornings.line(row)
+	said["trail"] = Trail.marks(game.ctx.profile)
 	return said
 
 

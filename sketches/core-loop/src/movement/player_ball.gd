@@ -210,6 +210,7 @@ var _kest_wall_kick_faces := {}
 var _kest_wall_aim := {}
 var last_kest_wall_kick := {}
 var last_spire_vault := {}
+var _recoil_air_shots := 0
 
 
 func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
@@ -454,6 +455,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_kest_wall_aim = {}
 	last_kest_wall_kick = {}
 	last_spire_vault = {}
+	_recoil_air_shots = 0
 	_rigid.external_accel = Vector3.ZERO
 	_rigid.teleport(point, velocity)
 	if _rigid.is_inside_tree():
@@ -1039,6 +1041,8 @@ func _physics_process(delta: float) -> void:
 	if kit.mounted and tree.knob("mounted_recharge") > 1.0:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
+	if state.grounded or kit.hooked or kit.mounted:
+		_recoil_air_shots = 0
 	_tick_speed_bank(delta)
 	# The flight of an ultimate goes its own way: a jump there would move nothing and only use up the spare one.
 	if intent.jump_pressed and not (in_set_piece() and String(set_piece_phase.call()) == "flight"):
@@ -1193,6 +1197,53 @@ func match_roll() -> void:
 	if _frozen:
 		return
 	_rigid.angular_velocity = Rules.roll_axis(state.velocity, Vector3.UP) / Tuning.RADIUS
+
+
+const RECOIL_FULL_COS := 0.82 # 35 degrees
+
+
+func apply_recoil_impulse(aim_dir: Vector3, raw_mps: float, opts: Dictionary = {}) -> Vector3:
+	if _frozen or raw_mps <= 0.0001 or not aim_dir.is_finite() or aim_dir.length_squared() < 0.0001:
+		return Vector3.ZERO
+	var sign_dir: float = float(opts.get("recoil_sign", -1.0))
+	var impulse_dir: Vector3 = aim_dir.normalized() * sign_dir
+	var grounded: bool = state.on_floor()
+	var carving: bool = bool(state.carving)
+	var mounted: bool = bool(kit.mounted)
+	var surf_mult: float
+	if mounted:
+		surf_mult = float(opts.get("mounted_recoil_mult", 0.0))
+	elif not grounded:
+		var decay: float = clampf(float(opts.get("air_recoil_decay", 0.72)), 0.1, 1.0)
+		surf_mult = float(opts.get("air_recoil_mult", 1.0)) * pow(decay, float(_recoil_air_shots))
+	elif carving:
+		surf_mult = float(opts.get("carve_recoil_mult", 0.60))
+	else:
+		surf_mult = float(opts.get("ground_recoil_mult", 0.15))
+
+	# Only ever along the ball's own way: full for a shot fired nearly dead astern, fading to nothing at a right angle.
+	# It never turns the ball, never slows it, and never presses it down.
+	var cur_h := Vector3(state.velocity.x, 0.0, state.velocity.z)
+	var cur_speed := cur_h.length()
+	var h_dir := Vector3(impulse_dir.x, 0.0, impulse_dir.z)
+	var h_push := h_dir * (raw_mps * surf_mult)
+	if cur_speed > 0.5:
+		var fwd := cur_h / cur_speed
+		var astern := clampf(h_dir.normalized().dot(fwd) / RECOIL_FULL_COS, 0.0, 1.0)
+		h_push = fwd * (astern * h_dir.length() * raw_mps * surf_mult)
+	h_push = h_push.limit_length(maxf(0.0, float(opts.get("speed_cap_mps", 40.0)) - cur_speed))
+
+	var v_push := 0.0
+	if not grounded and not mounted and impulse_dir.y > 0.0:
+		v_push = minf(impulse_dir.y * raw_mps * surf_mult, maxf(0.0, float(opts.get("air_up_cap_mps", 10.0)) - maxf(state.velocity.y, 0.0)))
+
+	var push := Vector3(h_push.x, v_push, h_push.z)
+	if push.length_squared() <= 0.000001:
+		return Vector3.ZERO
+	if not grounded and not mounted:
+		_recoil_air_shots += 1
+	add_velocity(push)
+	return push
 
 
 func _on_boosted(dir: Vector3) -> void:

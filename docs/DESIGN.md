@@ -20,6 +20,7 @@ Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `came
 - Nothing hides a danger, not even its own warning. The warning comes early enough to act on and tells the truth: a ring is full when the blow lands.
 - No danger mark lies on the path the player should take.
 - A machine outside the picture calls before it strikes.
+- A blow may wait for the beat of the music that is playing. Its warning then runs longer, never shorter, and still ends exactly with the blow.
 - One sign means the same thing on every machine, and it sits on the thing itself.
 
 ## Signs and words
@@ -30,7 +31,7 @@ Order of carriers: shape, motion, colour, spatial sound, then words. A sign is a
 |---|---|---|
 | Red | danger | decoration, rewards, the player's own effects |
 | Amber | the goal | anything else |
-| Cream | usable, or hit here | danger |
+| Cream | usable, or hit here, such as a lit shot | danger |
 | Teal | mine | enemies |
 
 - Colour never works alone. Every colour has a shape beside it that says the same.

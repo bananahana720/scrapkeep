@@ -170,15 +170,18 @@ static func debut_needed(id: String, profile) -> bool:
 	return id in open_for(profile) and int(profile.stat(debut_stat(id))) < 1
 
 
+# One new variant a run, so that the runs that follow each other all differ. The night first: the run opens in it.
 static func consume_debuts(profile, bot_driven := false) -> Array:
 	if bot_driven or profile == null or forced() != null:
 		return []
-	var out: Array = []
-	for id in open_for(profile):
-		if int(profile.stat(debut_stat(id))) < 1:
+	# The one signed for at camp comes anyway: this is its first time.
+	var signed: String = ShiftBoard.next_contract(profile).get("variant", "")
+	for id: String in [signed, DAM_NIGHT_SHIFT] + BUILT:
+		if debut_needed(id, profile):
 			profile.set_stat(debut_stat(id), 1.0)
-			out.append(id)
-	return out
+			if id != signed:
+				return [id]
+	return []
 
 
 static func resolve_run(profile, run_seed: int, debuts := [], bot_driven := false) -> Array:
@@ -189,8 +192,10 @@ static func resolve_run(profile, run_seed: int, debuts := [], bot_driven := fals
 		return []
 	var out: Array = []
 	for id in open_for(profile):
-		if id in debuts or debut_needed(id, profile):
+		if id in debuts:
 			out.append(id)
+			continue
+		if debut_needed(id, profile):
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([run_seed, id, "shift_variant"])

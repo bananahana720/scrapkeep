@@ -10,11 +10,18 @@ extends SceneTree
 # - the first goal is read to its end, whatever the ball rolls past; a bigger card takes it down at once
 # - the foreman's note does not come in the first ten seconds, however early the smash
 # - two orders never start within 6 s, at 60, 90 and 120 pictures a second
+# - one thing goes before the last two rules on the goal: when the goal lamp moves on, the words follow at once, while the first goal is read and within 6 s of an order or the note. Once they have followed, or say the same as before, both rules hold again
+# - the lamp's first look in a stay is no move, whatever it showed in the stay before
 # - every park has the rule in its row, also those outside the run, and a stage tried again names nothing twice
 # - what a machine breaks far off is not the player's first smash
 # - a starting part chosen before the park's name comes has its picture on that name, and on no later one
 # - a run that is cursed on arrival says so after the park's name, and a Warden's fight ends the quiet at once
-# Planted: a second voice at once, no gap between orders, a goal that never comes by itself, a name that comes at once.
+# Planted: a second voice at once, no gap between orders, a goal that never comes by itself, a name that comes at once,
+# each part of the rule about the lamp.
+#
+#   lamp   plays only the stand-alone rules and the lamp in the game
+#
+# PLANT --plant-deaf-words -> [in the game the goal's words follow the lamp while the first is read]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -25,6 +32,7 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES: Array[int] = [60, 90, 120]
@@ -35,6 +43,8 @@ const VIEW_S := 10.0
 const SAY_S := 4.5
 const SEEN_ALPHA := 0.05
 const FIGHT := "planted_foe"
+# The hud looks at its goal line some ten times a second.
+const FOLLOWS_S := 0.3
 
 var _t := T.new("first_words_test")
 var _game
@@ -46,7 +56,10 @@ func _initialize() -> void:
 	_quiet_places()
 	for hz in RATES:
 		_clock(hz)
+		_lamp_clock(hz)
+	_lamp_looks()
 	_planted()
+	_planted_lamp()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -84,9 +97,10 @@ func _quiet_places() -> void:
 
 
 # One stay with a screen that shows a card for two seconds and a goal for SAY_S. The goal changes every second from
-# `restless` on, and a `fight` never stops. Gives back when each thing began.
-func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, again := false, fight := false) -> Dictionary:
-	var out := {"name": [], "goal": [], "note": [], "orders": [], "still_to": 0.0, "shown_s": 0.0}
+# `restless` on, and a `fight` never stops. The goal lamp moves on at each time in `lamp`, and the goal with it. Gives back when
+# each thing began, and how long the line said something else than the lamp's thing after the first goal had come.
+func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, again := false, fight := false, lamp: Array[float] = []) -> Dictionary:
+	var out := {"name": [], "goal": [], "note": [], "orders": [], "still_to": 0.0, "shown_s": 0.0, "behind_s": 0.0}
 	words.begin(LockRows.QUIET_START, again)
 	var busy_to := 0.0
 	var line := ""
@@ -100,7 +114,10 @@ func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, aga
 			out["still_to"] = at
 		if reading_to >= 0.0 and at >= reading_to and words.goal_left():
 			words.goal_given()
-		var want := "goal %d" % (0 if at < restless else int(at))
+		var thing := lamp.filter(func(moves_at: float) -> bool: return at >= moves_at).size()
+		var want := "goal %d of thing %d" % [0 if at < restless else int(at), thing]
+		@warning_ignore("unsafe_method_access")
+		words.lamp_shows("thing %d" % thing)
 		if at >= busy_to:
 			if words.name_due():
 				words.name_given()
@@ -120,6 +137,8 @@ func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, aga
 			reading_to = at + SAY_S
 			if out["goal"].is_empty():
 				out["goal"].append(at)
+		if out["goal"] != [] and not show.ends_with("thing %d" % thing):
+			out["behind_s"] += 1.0 / hz
 		if show != "" and words.goal_left():
 			out["shown_s"] += 1.0 / hz
 		line = show
@@ -190,12 +209,78 @@ func _planted() -> void:
 	_t.check("planted, a note in the first ten seconds is found out", hasty["note"][0] < VIEW_S - 0.1, str(hasty["note"]))
 	var never := _stay(_bent("return _clock >=", "return false and _clock >="), 90, INF, 40.0)
 	_t.check("planted, a goal that never comes by itself is found out", never["goal"].is_empty())
-	var cut := _stay(_bent("return reading and _goal_left", "return false and _goal_left"), 90, 1.0, 14.0, 4.0)
+	var cut := _stay(_bent("return reading and not _lamp_moved and _goal_left", "return false and _goal_left"), 90, 1.0, 14.0, 4.0)
 	_t.check("planted, a first goal cut off by the next one is found out", cut["shown_s"] < SAY_S - 0.1, "%.2f s" % cut["shown_s"])
 	var held := _stay(_bent("return goal_due() and _wanted_for", "return false and _wanted_for"), 90, 5.0, 70.0, INF, false, true)
 	_t.check("planted, a fight that holds the goal back for ever is found out", held["goal"].is_empty())
 	var early := _stay(_bent("return _name_left and _smashed", "return _name_left"), 90, 4.0, 40.0)
 	_t.check("planted, a name before the smash is found out", early["name"][0] < 3.9)
+
+
+@warning_ignore_start("return_value_discarded", "unsafe_method_access")
+func _lamp_clock(hz: int) -> void:
+	var tick := 1.5 / hz
+	var read := _stay(FirstWords.new(), hz, 1.0, 9.0, INF, false, false, [4.0, 5.0])
+	_t.check("%d Hz: the lamp moves on while the first goal is read, and the words follow at once" % hz, read["orders"].size() == 3 and read["behind_s"] < tick, str(read))
+	var order := _stay(FirstWords.new(), hz, 1.0, 9.0, INF, false, false, [8.0])
+	_t.check("%d Hz: and once it has been read, within 6 s of its start" % hz, order["orders"].size() == 2 and order["behind_s"] < tick, str(order))
+	var note := _stay(FirstWords.new(), hz, 1.0, 14.0, INF, false, false, [11.0])
+	_t.check("%d Hz: and within 6 s of the foreman's note" % hz, note["note"].size() == 1 and absf(note["note"][0] - VIEW_S) < tick and note["orders"].size() == 3 and note["behind_s"] < tick, str(note))
+	var after := _stay(FirstWords.new(), hz, 1.0, 40.0, 5.0, false, false, [4.0])
+	var orders: Array = after["orders"]
+	_t.check("%d Hz: the words that followed the lamp are read to their end, and the next ones are 6 s apart again" % hz,
+		orders.size() >= 5 and absf(orders[1] - 4.0) < tick and _closest(orders.slice(1)) >= GAP_S - tick and after["shown_s"] >= 1.0 + SAY_S - tick, str(after))
+
+
+# What a look at the lamp opens, right after the note: [the first look of a stay, a move, the next words, words that change
+# after a move that left them as they were, the first look of the next stay, and of one begun before a move was followed].
+func _looks(words: Variant) -> Array:
+	var out := []
+	words.begin(LockRows.QUIET_START, false)
+	words.note_given()
+	words.lamp_shows("a")
+	out.append(words.order("one", 0))
+	words.lamp_shows("b")
+	out.append(words.order("two", 0))
+	out.append(words.order("three", 0))
+	words.lamp_shows("c")
+	words.order("four", 0)
+	words.lamp_shows("d")
+	words.order("four", 0)
+	out.append(words.order("five", 0))
+	words.begin(LockRows.QUIET_START, false)
+	words.note_given()
+	words.lamp_shows("e")
+	out.append(words.order("one", 0))
+	words.lamp_shows("f")
+	words.begin(LockRows.QUIET_START, false)
+	words.note_given()
+	words.lamp_shows("f")
+	out.append(words.order("one", 0))
+	return out
+
+
+func _lamp_looks() -> void:
+	_t.eq("only a lamp that moved within the stay lets the words pass, and once", _looks(FirstWords.new()), [false, true, false, false, false, false])
+
+
+func _planted_lamp() -> void:
+	var moved := "_lamp_moved = _lamp_moved or _lamp != null and key != _lamp"
+	var deaf := _stay(_bent(moved, "pass"), 90, 1.0, 9.0, INF, false, false, [4.0, 5.0])
+	_t.check("planted, words that never hear of the lamp are found out", deaf["behind_s"] > 1.0, str(deaf))
+	var kept := _stay(_bent("return reading and not _lamp_moved and", "return reading and"), 90, 1.0, 9.0, INF, false, false, [4.0, 5.0])
+	_t.check("planted, a first goal read to its end though the lamp has moved is found out", kept["behind_s"] > 1.0, str(kept))
+	var gap := "if not _gap_over() and not _lamp_moved:"
+	for at: float in [4.0, 8.0, 11.0]:
+		var waits := _stay(_bent(gap, "if not _gap_over():"), 90, 1.0, 14.0, INF, false, false, [at])
+		_t.check("planted, a gap that a lamp moving at %.0f s has to wait for is found out" % at, waits["behind_s"] > 0.9, str(waits))
+	var open := _stay(_bent("_lamp_moved = false", "pass"), 90, 1.0, 40.0, 5.0, false, false, [4.0])
+	_t.check("planted, a move that opens the line for good is found out", _closest(open["orders"].slice(1)) < GAP_S - 0.1, str(open))
+	_t.eq("planted, a first look that counts as a move is found out", _looks(_bent(moved, "_lamp_moved = _lamp_moved or key != _lamp"))[0], true)
+	_t.eq("planted, a move that left the words as they were and still counts is found out", _looks(_bent("_lamp_moved = false\n\t\treturn true", "return true"))[3], true)
+	_t.eq("planted, a stay that remembers the last one's lamp is found out", _looks(_bent("_lamp = null\n\t_lamp_moved = false", "_lamp_moved = false"))[4], true)
+	_t.eq("planted, and one that remembers its last move", _looks(_bent("_lamp = null\n\t_lamp_moved = false", "_lamp = null"))[5], true)
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access")
 
 
 func _bent(line: String, to: String):
@@ -219,6 +304,15 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.player.source = Intent.Scripted.new()
 	_line = _game.hud.find_children("*", "Control", true, false).filter(func(n): return n is ObjectiveView)[0]
+	if T.plays("whole stays"):
+		await _whole_stays()
+	if T.plays("lamp"):
+		await _lamp_in_the_game()
+	quit(_t.verdict())
+
+
+# The first of them is the first stay of the run.
+func _whole_stays() -> void:
 	await _no_smash()
 	await _smash_and_fight()
 	await _fight_without_end()
@@ -226,7 +320,6 @@ func _run() -> void:
 	await _chosen_part()
 	await _try_again()
 	_warden_fight()
-	quit(_t.verdict())
 
 
 func _alpha(item: CanvasItem) -> float:
@@ -309,6 +402,57 @@ func _watch(what: String, seconds: float, at_tick := Callable()) -> Dictionary:
 
 func _smash(away := 5.0) -> void:
 	_game.events.world_fact.emit("piece_shattered", _game.player.shown_position() + Vector3.RIGHT * away)
+
+
+# Words that are never told of the lamp, as with a hud that does not feed them.
+class DeafWords:
+	extends FirstWords
+
+	func lamp_shows(_key: String) -> void:
+		pass
+
+
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+# The Flume's lamp begins on a guard. With his part taken it goes to the Warden, and with the guard back and the lamp
+# begun anew it goes to him again: two moves within 6 s, the first one in the middle of the first goal.
+func _lamp_in_the_game() -> void:
+	if T.plant_active("--plant-deaf-words"):
+		_game.hud.first_words = DeafWords.new()
+	_game.flow.force_warden = true
+	_game.flow.enter_stage(2, Vector3.ZERO, true)
+	var lead = _game.world.park_lead
+	var guards: Array = _game.world.guards()
+	await _until(func() -> bool: return lead.leading().get("kind", "") == "guard" and _line.words == _game.hud.objective_reading().words, 20.0)
+	await _until(func() -> bool: return false, 0.5)
+	var first := _line.words
+	_t.check("(premise) the lamp stands on the guard and the first goal, which names him, is being read",
+		lead.leading().get("kind", "") == "guard" and first != "" and _line.saying() and _game.hud.first_words.goal_left(), "'%s', %s" % [first, lead.leading()])
+	var state = guards[0].state
+	guards[0].state = PartGuard.TAKEN
+	await _follows("in the game the goal's words follow the lamp while the first is read", func() -> bool: return lead.leading().is_empty(), first)
+	var second := _line.words
+	guards[0].state = state
+	lead.begin("park_flume", LockRows.park_first("park_flume"))
+	await _follows("and again when it moves within 6 s of that", func() -> bool: return not lead.leading().is_empty(), second)
+	_game.flow.force_warden = false
+
+
+# Waits for the lamp to move, and then no longer than FOLLOWS_S for the words.
+func _follows(what: String, moved: Callable, old: String) -> void:
+	_t.check("(premise) the lamp moves on", await _until(moved, 1.0) < 1.0)
+	var took := await _until(func() -> bool: return _line.words != "" and _line.words != old, 3.0)
+	_t.check(what, took <= FOLLOWS_S and _line.words == _game.hud.objective_reading().words, "%.2f s, from '%s' to '%s'" % [took, old, _line.words])
+
+
+# The seconds until this holds, with the ball at rest, or `most`.
+func _until(holds: Callable, most: float) -> float:
+	var clock := 0.0
+	while clock < most and not holds.call():
+		_game.player.set_velocity_now(Vector3.ZERO)
+		await process_frame
+		clock += _game.get_process_delta_time()
+	return clock
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
 
 
 func _no_smash() -> void:

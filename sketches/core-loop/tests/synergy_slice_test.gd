@@ -180,6 +180,9 @@ func _drive() -> bool:
 
 
 func _hold_state(id: String) -> void:
+	if id == "tesla_pylon":
+		_game.player.kit.mounted = true
+		_game.player.set_velocity_now(Vector3(0, 0, _game.tuning.f("cruise") * 1.5))
 	if id == "pinwheel":
 		_game.player.reset_to(_pin_at, Vector3(0, 0, _game.tuning.f("cruise") * 1.5))
 
@@ -225,7 +228,7 @@ func _begin(id: String) -> void:
 			_hold_state(id)
 		"tesla_pylon":
 			_spawn(ball + Vector3(4, 0, 0))
-			_game.player.kit.mounted = true
+			_hold_state(id)
 		"lightning_rod":
 			_spawn(ball + Vector3(4, 0, 0))
 			_build.scrap.drop(ball, 1, _game.ctx.rng)

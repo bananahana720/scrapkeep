@@ -1,18 +1,20 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The scrap trail on the real dam and flume (ruling cd; the lay-out rules are scrap_trail_test's). The real Game on the
-# park table, calm, no Warden; each of stages 1 and 2 entered and left to build its park rows, then read:
+# The scrap trail on the real dam, flume, pit and sinkhole (ruling cd; the lay-out rules are scrap_trail_test's). The real Game on the
+# park table, calm, no Warden; each of stages 1 to 4 entered and left to build its park rows, then read:
 #   field     on entry the scrap field holds the pieces the lay-out rule gives and nothing else: no gears, no panels;
 #   racks     a ball that comes by every rack spot of the park's file puts up one rack for each, on the shoulder beside it,
 #             none missing and none besides;
-#   count     80 to 130 pieces (96 on the dam and 106 on the flume when written: 1.38 km and 1.71 km of line);
+#   count     80 to 130 pieces in world 1 (96 on the dam and 106 on the flume when written: 1.38 km and 1.71 km of line);
+#             world 2 has shorter roads;
 #   seated    every piece floats 1.4 m over the surface a ray finds under it (the ground: a kicker ramp built over the
 #             ground is a gap in the trail), and no collider but the ground's own lip reaches into it;
 #   planted   one rack more, one less or one out of its place is found; on the flume, the same read on a trail with its gaps
 #             taken out finds the pieces a plate kicker buries, so the gaps are what keeps them out (the dam's kickers are
 #             stamped ground and its trail has no gaps).
 
+const WaterTube := preload("res://src/world/water_tube.gd")
 const Game := preload("res://src/game.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
@@ -26,6 +28,10 @@ const BUILD_TICKS := 900
 const RACK_OFF_M := 22.0
 const COMES_M := 40.0
 const RACK_TICKS := 90
+# Fewest and most pieces, by stage.
+const PIECES := {1: [80, 130], 2: [80, 130], 3: [40, 80], 4: [60, 110]}
+# What a trail without its gaps runs into, by stage.
+const BURIED := {2: "kicker", 4: "corkscrew"}
 
 var t := T.new("park_scrap_trail_test")
 var game
@@ -44,7 +50,7 @@ func _run() -> void:
 	game.flow.force_warden = false
 	game.flow.press_start()
 	game.flow.choose_class(1)
-	for stage in [1, 2]:
+	for stage: int in PIECES:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var terrain = game.ctx.terrain
 		var field = game.build.scrap
@@ -80,9 +86,9 @@ func _run() -> void:
 		if not t.check("%s: the park rows are built" % title, terrain.rows_ready(stage)):
 			continue
 		await _racks(title, terrain, terrain.map_for(stage).path)
-		t.check("%s: 80 to 130 pieces" % title, spots.size() >= 80 and spots.size() <= 130, str(spots.size()))
+		t.check("%s: %d to %d pieces" % ([title] + PIECES[stage]), spots.size() >= PIECES[stage][0] and spots.size() <= PIECES[stage][1], str(spots.size()))
 		t.eq("%s: every piece is seated on open ground" % title, _unseated(laid), [])
-		if (trail["gaps"] as Array).is_empty():
+		if not BURIED.has(stage):
 			continue
 		var bare := trail.duplicate()
 		bare["gaps"] = []
@@ -90,8 +96,8 @@ func _run() -> void:
 		for spot in ScrapField.trail_spots(bare, ground):
 			planted.append(spot + Vector3.UP * OVER)
 		var buried := _unseated(planted)
-		t.check("%s: planted, a trail with no gaps buries pieces in a kicker" % title,
-			buried.any(func(row: String) -> bool: return row.contains("kicker")), str(buried))
+		t.check("%s: planted, a trail with no gaps buries pieces in the %s" % [title, BURIED[stage]],
+			buried.any(func(row: String) -> bool: return row.contains(BURIED[stage])), str(buried))
 	quit(t.verdict())
 
 
@@ -196,6 +202,10 @@ func _unseated(pieces: Array[Vector3]) -> Array:
 			out.append(where + " no surface under it")
 		elif absf(at.y - under["position"].y - OVER) > SEAT_SLACK_M:
 			out.append("%s %.1f m over %s" % [where, at.y - under["position"].y, under["collider"].get_parent().name])
+		# The rock over a water tube is ground too, but the ball is in the bore below it.
+		for tube: WaterTube in get_nodes_in_group("water_tube"):
+			if tube.course.contains(Vector3(at.x, tube.course.start.y, at.z)):
+				out.append("%s over %s" % [where, tube.name])
 		var query := PhysicsShapeQueryParameters3D.new()
 		query.shape = ball
 		query.transform = Transform3D(Basis(), at)

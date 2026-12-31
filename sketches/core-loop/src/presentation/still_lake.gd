@@ -10,6 +10,7 @@ extends Node3D
 
 const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
 const Twins := preload("res://src/presentation/still_lake_twins.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CaveCopy := preload("res://src/presentation/still_lake_cave.gd")
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
@@ -59,6 +60,8 @@ const STIR_M := 18.0
 const STIR_FADES := Vector2(2.5, 6.0)
 const LAMP_SIZES := [0.7, 1.1, 1.8]
 const POST_LAMP_M := 2.1
+# The shore is heard at the nearest of its places, one in every square this wide.
+const LAP_EVERY_M := 4.0
 # Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
 const RING_STEP := Vector4(2.4, 0.9, 1.1, 0.0)
 const RING_LANDING := Vector4(6.5, 2.6, 1.3, 0.4)
@@ -96,6 +99,8 @@ var _standing_wait := 0.0
 var _sheet: MeshInstance3D
 var _shore_task := -1
 var _shore_strip := {}
+var _laps: PackedVector3Array = []
+var _lap: Node3D
 var _roof_twins := Node3D.new()
 var _ball := Twins.new()
 var _standing := Twins.new()
@@ -211,6 +216,8 @@ func _process(delta: float) -> void:
 	if not near:
 		return
 	_clock += delta
+	if _lap != null and lens != null:
+		_lap.global_position = _nearest_lap(lens.global_position)
 	_follow_ball(delta)
 	if seen:
 		_follow_eye(lens)
@@ -625,7 +632,22 @@ func _lay_shore() -> void:
 	view.material_override = skin
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
+	var squares := {}
+	for at: Vector3 in _shore_strip["verts"]:
+		squares[Vector2i((Vector2(at.x, at.z) / LAP_EVERY_M).floor())] = at
+	_laps = PackedVector3Array(squares.values())
+	_lap = Anchor.make("still_lake")
+	add_child(_lap)
+	_lap.position = _laps[0]
 	_shore_strip = {}
+
+
+func _nearest_lap(ear: Vector3) -> Vector3:
+	var best := _laps[0]
+	for at in _laps:
+		if at.distance_squared_to(ear) < best.distance_squared_to(ear):
+			best = at
+	return best
 
 
 # The last wet place on the way out from the middle.

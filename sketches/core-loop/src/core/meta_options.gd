@@ -76,26 +76,27 @@ const OVERRIDE_CODES := {
 	},
 }
 
+# A pilot's other way to play opens with a boss, or with a hard move that a run may be lost after.
 const ALT_LOADOUTS := {
 	"alt_sable_crater": {
 		"pilot": "pylon_engineer", "slot": "smash", "relic": "crater_heart", "swap": "crater_slam",
 		"name": "Crater Slam", "text": "Smash spends the special for a crater.",
-		"unlock": {"earned": "brindle_mark_sable"},
+		"unlock": {"earned": "brindle_mark_sable", "or_earned": "ach_sable_parting_shot"},
 	},
 	"alt_rivet_point_blank": {
 		"pilot": "runner_gunner", "slot": "special", "relic": "muzzle_heart", "swap": "point_blank",
 		"name": "Point Blank", "text": "Special becomes a point-blank blast.",
-		"unlock": {"earned": "brindle_mark_rivet"},
+		"unlock": {"earned": "brindle_mark_rivet", "or_earned": "ach_rivet_line_true"},
 	},
 	"alt_kest_sticky_rain": {
 		"pilot": "demolitions_caster", "slot": "weapon", "relic": "rain_heart", "swap": "sticky_rain",
 		"name": "Sticky Rain", "text": "Sticky charges scatter three at once.",
-		"unlock": {"earned": "brindle_mark_kest"},
+		"unlock": {"earned": "brindle_mark_kest", "or_earned": "ach_kest_tick_tick_boom"},
 	},
 	"alt_tarn_rend_drag": {
 		"pilot": "tarn", "slot": "smash", "relic": "gutter_heart", "swap": "rend_drag",
 		"name": "Rend Drag", "text": "Rend slams drag machines into the crater.",
-		"unlock": {"earned": "brindle_mark_tarn"},
+		"unlock": {"earned": "brindle_mark_tarn", "or_earned": "ach_tarn_dragged"},
 	},
 	"alt_tarn_claw_rake": {
 		"pilot": "tarn", "slot": "weapon", "relic": "rake_heart", "swap": "claw_rake",
@@ -105,7 +106,7 @@ const ALT_LOADOUTS := {
 	"alt_tally_stamp_ink": {
 		"pilot": "tally", "slot": "smash", "relic": "ink_heart", "swap": "stamp_ink",
 		"name": "Stamp Ink", "text": "Stamped machines refill pressure on balance due.",
-		"unlock": {"earned": "brindle_mark_tally"},
+		"unlock": {"earned": "brindle_mark_tally", "or_earned": "ach_tally_punch_tape"},
 	},
 	"alt_tally_link_double": {
 		"pilot": "tally", "slot": "line", "relic": "double_entry", "swap": "link_double",
@@ -115,7 +116,7 @@ const ALT_LOADOUTS := {
 	"alt_cannon_lane_walk": {
 		"pilot": "remembered_cannon", "slot": "weapon", "relic": "walking_lane", "swap": "cannon_lane_walk",
 		"name": "Walking Lane", "text": "Second call walks the lane further out.",
-		"unlock": {"earned": "brindle_mark_cannon"},
+		"unlock": {"earned": "brindle_mark_cannon", "or_earned": "ach_cannon_recital"},
 	},
 	"alt_cannon_rush_wake": {
 		"pilot": "remembered_cannon", "slot": "smash", "relic": "rush_wake", "swap": "cannon_rush_wake",
@@ -345,6 +346,15 @@ static func alt_loadout(id: String) -> Dictionary:
 
 static func alt_loadouts_for(pilot_id: String) -> Array:
 	return ALT_LOADOUTS.keys().filter(func(id): return String(ALT_LOADOUTS[id]["pilot"]) == pilot_id)
+
+
+# The other way to play that an achievement opens, "" for none.
+static func alt_opened_by(achievement: String) -> String:
+	for id: String in ALT_LOADOUTS:
+		var unlock: Dictionary = ALT_LOADOUTS[id]["unlock"]
+		if achievement in [unlock.get("earned"), unlock.get("or_earned")]:
+			return id
+	return ""
 
 
 static func alt_loadout_open(id: String, profile, sitting := false) -> bool:

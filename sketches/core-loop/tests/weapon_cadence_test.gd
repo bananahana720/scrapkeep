@@ -12,6 +12,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
+const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -1024,6 +1025,8 @@ func _check_warden_reactor_base_dps() -> void:
 
 
 func _run_live() -> void:
+	# Guard the Old baseline cadence contract identically; New hardware mechanics are verified by weapon_feel_prototype_test.gd.
+	var _was := WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_OLD)
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
@@ -1610,6 +1613,7 @@ func _run_live() -> void:
 		str(combat.weapon_driver.state_snapshot()))
 
 	_game.free()
+	WeaponFeelRegistry.reset_for_tests()
 	quit(_t.verdict())
 
 

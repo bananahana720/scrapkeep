@@ -52,6 +52,7 @@ func _run() -> void:
 			_flight(hz, speed)
 			for mode in ["steer", "brake", "jump"]:
 				await _escape(hz, speed, mode)
+		await _escape(hz, 0, "steer")
 	Engine.physics_ticks_per_second = original
 	_player.free()
 	events.free()
@@ -213,7 +214,8 @@ func _kept(mat: ShaderMaterial, offset: Vector3) -> bool:
 # Start at the radial and angular midpoint of an already-committed arc.
 # Only input changes after reset. Let Jolt integrate the real sloped bank.
 func _escape(hz: int, speed: int, mode: String) -> void:
-	var h := _pour(-PI / 3.0 - speed * 1.5 / MID, speed)
+	# Under a ball that stands still the pour lies with its middle.
+	var h := _pour(-PI / 3.0 - speed * 1.5 / MID if speed > 0 else 0.0, speed)
 	var trapped := hz == 90 and speed == 28 and mode == "steer" and T.plant_active("--plant-trap")
 	if trapped:
 		h.r_in = 0.0
