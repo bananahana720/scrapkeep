@@ -61,6 +61,9 @@ func _fill(home: Vector3, count: int) -> void:
 func _refreshes(most: int) -> int:
 	var n := 0
 	for i in PICTURES + 10:
+		# They tell the reticle each time how full it is: a wrong answer stays until they next come round.
+		var full: bool = root.get_meta("crowd_paced")
+		_game.hud.reticle.horde_active = not full
 		await process_frame
 		var about: Array = _game.combat.spatial_hash.all()
 		for enemy: Node in about.slice(most):
@@ -68,5 +71,5 @@ func _refreshes(most: int) -> int:
 			enemy.queue_free()
 		if i < 10:
 			continue
-		n += int(not _game.hud.let_one_pass())
+		n += int(_game.hud.reticle.horde_active == full)
 	return n
