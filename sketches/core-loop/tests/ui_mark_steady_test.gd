@@ -13,6 +13,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const SINKHOLE := 4
 const RATES := [60, 90, 120]
@@ -45,6 +46,8 @@ class Flow:
 
 
 class Ball:
+	extends PlayerBall
+
 	func shown_position() -> Vector3:
 		return Vector3(0.0, 1.0, 0.0)
 
@@ -98,7 +101,8 @@ func _one_place() -> void:
 	cam.make_current()
 	for hz: int in RATES:
 		var marks := Marks.new()
-		marks.game = {"flow": Flow.new(), "player": Ball.new(), "camera": {"cam": cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
+		var ball := Ball.new()
+		marks.game = {"flow": Flow.new(), "player": ball, "camera": {"cam": cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
 		root.add_child(marks)
 		marks.set_process(false)
 		var near := {"at": Vector3(-6.0, 1.0, -8.0), "kind": "warden_engaged", "icon": "obj_warden", "mark": true}
@@ -127,6 +131,7 @@ func _one_place() -> void:
 		_hold(marks, true, 0.5, hz)
 		_t.eq("one line of sight for a mark in a frame" + at, marks.rays, roundi(0.5 * hz))
 		marks.free()
+		ball.free()
 	cam.free()
 	await process_frame
 
@@ -223,6 +228,9 @@ func _way_in(game: Game, marks: EdgeMarkers, plate: Vector3, way: Vector3, name:
 	var early := []
 	var gaps := []
 	var blind := 0
+	var blind_run := 0
+	var longest_blind := 0
+	var frames := 0
 	var far := FROM_M
 	while far > TO_M:
 		far -= SPEED / hz
@@ -234,12 +242,17 @@ func _way_in(game: Game, marks: EdgeMarkers, plate: Vector3, way: Vector3, name:
 		clear = now
 		_step(marks, hz)
 		var read := _strength(marks)
+		frames += 1
 		# Put down beside a rock, the lens can start so close to the ball that the ball itself is out of the picture. The
 		# mark makes way for the ball there, with or without its memory.
 		var ball: Vector3 = game.player.shown_position()
 		if read == "none" and (cam.is_position_behind(ball) or not cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(ball))):
 			blind += 1
-		elif read == "none":
+			blind_run += 1
+			longest_blind = maxi(longest_blind, blind_run)
+			continue
+		blind_run = 0
+		if read == "none":
 			gaps.append("%.1f m: in the picture %s, targets %d, engaged %s, open %s, panels %d" % [far,
 				not cam.is_position_behind(plate) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(plate)),
 				marks.targets().size(), marks.engaged, marks.foe_open, marks.avoid_rects().size()])
@@ -250,7 +263,9 @@ func _way_in(game: Game, marks: EdgeMarkers, plate: Vector3, way: Vector3, name:
 				early.append("%.1f m to %s after %.2f s" % [far, read, float(steady) / hz])
 			shown = read
 	_t.check("each change follows a real covering or clearing, " + name, early.is_empty(), "; ".join(early))
-	_t.check("(premise) the lens leaves the ball out for two frames at most, " + name, blind <= 2, "%d frames" % blind)
+	# Every frame here is a new place, so each rock on the way can do it once.
+	_t.check("(premise) the lens leaves the ball out for one frame at a time and one in fifty at most, " + name, longest_blind <= 1 and blind * 50 <= frames,
+		"%d of %d frames, %d in a row" % [blind, frames, longest_blind])
 	_t.check("the mark is there in every frame, " + name, gaps.is_empty(), "%d frames, first: %s" % [gaps.size(), "; ".join(gaps.slice(0, 3))])
 	print("%s: the line of sight changed %d times, the mark %d times" % [name, flips, changes])
 	return Vector2i(flips, changes)

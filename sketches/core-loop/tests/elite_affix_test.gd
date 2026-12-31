@@ -412,7 +412,13 @@ func _solo(id: String, world: int) -> void:
 			if fact.phase == "windup" and enemy._affix_attack:
 				sample["target"] = enemy.target.ball_position()
 				sample["origin"] = enemy.global_position
-				sample["facing"] = enemy.global_basis.z)
+				sample["facing"] = enemy.global_basis.z
+				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
+				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
+				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
+				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - sample.was
+				aim.y = 0.0
+				sample["aim"] = aim.normalized())
 		var damage := []
 		enemy.hit_player.connect(func(amount: float, shove: Vector3): damage.append([amount, shove]))
 		var start := -1
@@ -420,13 +426,8 @@ func _solo(id: String, world: int) -> void:
 		var descriptor := {}
 		var onset := false
 		for frame in 360:
-			if start < 0 and enemy.phase == enemy.Phase.ROAM:
-				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
-				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
-				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
-				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - enemy.global_position
-				aim.y = 0.0
-				sample["aim"] = aim.normalized()
+			# It aims before it takes its last step.
+			sample["was"] = enemy.global_position
 			await physics_frame
 			if start < 0 and enemy.phase == enemy.Phase.WARN:
 				start = Engine.get_physics_frames()

@@ -11,6 +11,10 @@ const RunLog := preload("res://src/core/run_log.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
+# Built at once it had 2593 nodes when this was written, and took 1.7 to 1.9 times as long from the disk, 2.3 times
+# on a machine with far too much to do.
+const NODES_AT_MOST := 3000
+const COLD_AT_MOST := 4.0
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 var _t := T.new("ending_sequence_test")
@@ -58,7 +62,7 @@ func _run() -> void:
 		return
 	_t.eq("END-1 starts with fly-over", seq.phase, "flyover")
 	_t.eq("END-1 one picture for each world", seq.worlds.size(), 3)
-	_t.check("END-1 load under two seconds", seq.prepare_usec < 2000000, "%d usec" % seq.prepare_usec)
+	_weighs_little(seq, "END-1")
 	_t.check("END-1 duration under ninety seconds", Sequence.TOTAL_SECONDS < 90.0, str(Sequence.TOTAL_SECONDS))
 	_t.check("END-3 run-end listeners finish before sequence", _saved_before_sequence)
 	_t.eq("END-3 first_win announced once", _earned.count("first_win"), 1)
@@ -252,8 +256,22 @@ func _resume_world_check() -> void:
 	_t.check("resumed ending has all three pictures", seq.worlds.size() == 3 \
 		and seq.worlds.all(func(w): return not w.find_children("*", "MeshInstance3D", true, false).is_empty()))
 	_t.check("resumed ending remains physics free", _physics_free(seq.viewport))
-	_t.check("resumed ending load under two seconds", seq.prepare_usec < 2000000, "%d usec" % seq.prepare_usec)
+	_weighs_little(seq, "resumed")
+	# From the disk against from memory, both on this machine and in this run.
+	var again := Sequence.new()
+	var screens: Node = _game.screens
+	screens.add_child(again)
+	again.start(_game, {}, true)
+	_t.check("the ending takes less than %.1f times as long from the disk as with every file in hand" % COLD_AT_MOST, seq.prepare_usec < again.prepare_usec * COLD_AT_MOST,
+		"%d and %d usec" % [seq.prepare_usec, again.prepare_usec])
+	again.free()
 	seq.skip()
+
+
+# Work instead of time: a slow machine takes longer over the same pictures, but never builds more of them.
+func _weighs_little(seq: Sequence, label: String) -> void:
+	var nodes := seq.find_children("*", "", true, false).size()
+	_t.check("%s builds no more than its pictures" % label, nodes <= NODES_AT_MOST, "%d nodes" % nodes)
 
 
 func _physics_free(node: Node) -> bool:

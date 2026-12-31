@@ -25,11 +25,19 @@ const TOOLS := {
 static var pack_root := ""
 static var _made_with := {}
 static var _tracks := {}
-# How many manifests the main thread read for on_disk().
+# How many manifests the main thread had to read itself.
 static var read_in_place := 0
+# The worker task that reads every manifest once, -1 when none runs, and what it has found.
+static var _reading := -1
+static var _found := {}
+static var _all_read := false
 
 
 static func reset_for_tests() -> void:
+	release()
+	_reading = -1
+	_found.clear()
+	_all_read = false
 	pack_root = ""
 	_made_with.clear()
 	_tracks.clear()
@@ -49,6 +57,7 @@ static func of_manifest(manifest_path: String) -> Dictionary:
 static func made_with(manifest_path: String) -> String:
 	if manifest_path == "":
 		return ""
+	_take()
 	if not _made_with.has(manifest_path):
 		_made_with[manifest_path] = _read_made_with(manifest_path)
 		read_in_place += 1
@@ -81,14 +90,41 @@ static func on_disk() -> Array[Dictionary]:
 	return out
 
 
-# What on_disk() reads, for a worker task: it touches nothing but `into`. Hand that to know() on the main thread.
-static func read_all(into: Dictionary) -> void:
+# There are 150 small files, and the disk may keep the game waiting for any of them. A tune can be found in the middle
+# of a fight, so a worker reads them all while the game starts.
+static func read_ahead() -> void:
+	if _reading < 0 and not _all_read:
+		_reading = WorkerThreadPool.add_task(_read_all.bind(_found), false, "music credits")
+
+
+static func all_read() -> bool:
+	_take()
+	return _all_read
+
+
+# Waits for the worker: for leaving the game.
+static func release() -> void:
+	if _reading >= 0:
+		if WorkerThreadPool.wait_for_task_completion(_reading) != OK:
+			push_error("the worker that reads the music credits is gone")
+		_keep()
+
+
+static func _take() -> void:
+	if _reading >= 0 and WorkerThreadPool.is_task_completed(_reading):
+		release()
+
+
+static func _keep() -> void:
+	_reading = -1
+	_all_read = true
+	_made_with.merge(_found)
+
+
+# For the worker: it touches nothing but `into`.
+static func _read_all(into: Dictionary) -> void:
 	for pack in pack_folders():
 		into[PACKS + pack + "/manifest.json"] = _read_made_with(PACKS + pack + "/manifest.json")
-
-
-static func know(marks: Dictionary) -> void:
-	_made_with.merge(marks)
 
 
 # One name line per tool that made at least one pack on disk, for the closing credits.

@@ -283,6 +283,7 @@ var _bg_queue: Array[String] = []
 var _bg_inflight := ""
 var _bg_loaded := {}
 var _hooked_scenery := {}
+var _scenery_asked := {}
 var _bake_warm_hooked := false
 var _boss_ready := false
 var notes
@@ -636,7 +637,8 @@ func choose_save_folder() -> void:
 		_save_beside(SANDBOX_DIR)
 	elif tuning != null and tuning.sitting_earned():
 		_save_beside("user://sitting-earned")
-	else:
+	elif storage_dir == "user://":
+		# Whoever starts the game may have set a folder already: that one stays.
 		var odd := SaveFolder.odd_flag(AppShell.cli_args())
 		if odd != "":
 			print("SCRAPKEEP_SAVE %s because of %s. %s plays on the real save." % [SaveFolder.DIR, odd, SaveFolder.REAL])
@@ -1496,6 +1498,7 @@ func _settle_bg_loads() -> void:
 	BackgroundLoads.drop(_bg_inflight)
 	_bg_inflight = ""
 	_bg_queue.clear()
+	BackgroundLoads.drop_claims(_scenery_asked)
 
 
 func _notification(what: int) -> void:
@@ -1553,13 +1556,27 @@ func _ensure_world_scenery(world_id: int) -> void:
 	var key := Worlds.scenery_of(world_id)
 	if key == "" or not SCENERY_PATHS.has(key) or _hooked_scenery.has(key):
 		return
-	var script: Script = load(SCENERY_PATHS[key]) as Script
+	var path: String = SCENERY_PATHS[key]
+	var script := BackgroundLoads.take_claimed(_scenery_asked, path) as Script
+	if script == null:
+		script = load(path) as Script
 	if script == null:
 		return
 	_hooked_scenery[key] = script
 	script.call("hook", ctx, false)
 	if key == "spillway_scenery" and camera != null and camera.reduced_motion:
 		script.call("set_water_calm", true)
+
+
+# Asked for as the park before it begins: read as the Warden's fight starts, one picture waits for it.
+func _read_next_world_scenery(stage: int) -> void:
+	@warning_ignore("unsafe_method_access")
+	if ctx.terrain == null or stage < 1 or stage >= ctx.terrain.maps.size():
+		return
+	@warning_ignore("unsafe_method_access")
+	var key := Worlds.scenery_of(int(ctx.stages.world_of(stage + 1)))
+	if SCENERY_PATHS.has(key) and not _hooked_scenery.has(key):
+		BackgroundLoads.claim(_scenery_asked, SCENERY_PATHS[key])
 
 
 func hooked_scenery() -> Array:
@@ -1570,6 +1587,7 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 	if ctx == null or ctx.stages == null:
 		return
 	_ensure_world_scenery(ctx.stages.world_of(stage))
+	_read_next_world_scenery(stage)
 	for key in _hooked_scenery:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
@@ -2591,7 +2609,7 @@ func _step_going_on(frame_usec: int, quick_ms := 0) -> bool:
 		if _looks == null:
 			_looks = ParkLooks.new()
 			_looks.quick_ms = quick_ms
-		var enough := _looks.enough(first_draws, presentation.has_lit_room())
+		var enough := _looks.enough(first_draws)
 		cover_park(false)
 		sync_holds()
 		if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
@@ -2786,7 +2804,7 @@ func _dam_drawn() -> bool:
 					effects.prepare_view()
 				if ctx.run.start_pick_pending():
 					first_draws.stand(ctx.build.racks.gift_view())
-				first_draws.mark(presentation.has_lit_room())
+				first_draws.mark()
 			if first_draws.settled():
 				_boot("first_draws_settled")
 				_show_first_draws()

@@ -403,23 +403,29 @@ func _terraces() -> void:
 		var rig = machines.launchers[0].cradle
 		var arm := rig.find_child("Arm", true, false) as Node3D
 		var lamp := rig.find_child("Lamp", true, false) as MeshInstance3D
-		var dark := lamp.material_override
+		var dark := _paint(lamp)
 		charge.take()
 		t.check(id + " outside edge keeps charge", not _ride(machines, 10.01) and charge.seconds_left() == 9.0)
 		t.check(id + " shell overlaps left lip", _ride(machines, -9.26) and not charge.spend())
-		t.check(id + " lamp on at launch", lamp.material_override != dark)
+		t.check(id + " lamp on at launch", _paint(lamp) != dark)
 		machines.step(0.15, Vector3.ONE * 80, Vector3.ZERO, null, false)
 		t.check(id + " throws forward", arm.rotation.x < -1.0)
 		machines.step(1.0, Vector3.ONE * 80, Vector3.ZERO, null, false)
 		t.check(id + " dial finite after instant charge", machines.launchers[0].needle.transform.is_finite())
 		t.check(id + " resets arm and lamp", arm.basis.is_equal_approx(Basis.IDENTITY)
-			and (lamp.material_override != dark) == (id == "thrower_landing"))
+			and (_paint(lamp) != dark) == (id == "thrower_landing"))
 		t.eq(id + " stays lit only on first terrace", _ride(machines), id == "thrower_landing")
 		field.free()
 		fixture.events.free()
 		fixture.destructibles.free()
 		fixture.free()
 		machines.free()
+
+
+# The lamp's colour: while the ball lies in the basket the lamp wears a thin twin of the same paint.
+func _paint(lamp: MeshInstance3D) -> Color:
+	var worn: BaseMaterial3D = lamp.material_override
+	return Color(worn.albedo_color, 1.0)
 
 
 func _ride(machines, x := 0.0) -> bool:

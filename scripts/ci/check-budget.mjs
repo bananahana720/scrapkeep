@@ -105,6 +105,14 @@ export function runWithBudget(
   }
   if (!result.ok) {
     if (result.overBudget && result.exitCode === 0 && !result.signal) {
+      // quirk: a longer check has one measurement, which says as much about the machine as about the change, so it only
+      // quirk: warns. The job's own timeout-minutes still ends a run that hangs.
+      if (budgetS > REMEASURE_MAX_S) {
+        log(
+          `::warning title=${result.label} is slow::passed, but took ${result.elapsedDisplay}s of ${result.budgetS}s`,
+        );
+        return { exit: 0, result };
+      }
       errLog(
         `budget[${result.label}]: exceeded budget (${result.elapsedDisplay}s > ${result.budgetS}s)`,
       );
