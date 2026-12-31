@@ -2,6 +2,9 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const Hud := preload("res://src/ui/hud.gd")
+const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
@@ -35,10 +38,13 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #          words excepted
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
 #   B2     an intro waits behind a hello that is waiting its own turn
+#   O1-O5  in a named fight the line that says what to do and the talk never stand together: the one that is up is read
+#          first, a danger call and a finished job excepted
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
 # PLANT --plant-no-shot -> [W7 a shot under the title ends it]
 # PLANT --plant-passes-finds -> [F1 a line waits behind a find that waits, also with a pilot's first words owed]
+# PLANT --plant-order-deaf -> [O1 nobody jokes over the line that says what to do, a danger call excepted]
 # PLANT --plant-hello-dropped -> [H11 and comes back when the title has gone]
 
 const SETTLE_FRAMES := 12
@@ -122,6 +128,7 @@ func _physics_process(_delta: float) -> bool:
 			_gap_between_attacks()
 			_waiting_find()
 			_boss_line()
+			_orders()
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
 			return true
@@ -427,3 +434,42 @@ func _boss_line() -> void:
 	_t.check("B2 an intro waits behind a hello that is waiting its turn, then follows it", waits and hello_first and _showing(written),
 		"waited %s, hello first %s, bubble '%s'" % [waits, hello_first, _bubble.text])
 	_bubble._end_intro()
+
+
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
+# guards: src/ui/hud.gd foe_talks_over
+# guards: src/ui/moss_bubble.gd _order_up
+func _orders() -> void:
+	var hud: Hud = _game.hud
+	var line: ObjectiveView = null
+	for node in hud.find_children("*", "Control", true, false):
+		if node is ObjectiveView:
+			line = node
+	_bubble.stand_down()
+	var busy: ScreenBusy = _game.ctx.screen_busy
+	busy.drop_all()
+	_beat.stop_all()
+	ClearScreen.now(_game)
+	_breathe()
+	_game.events.fight_phase_changed.emit("test", 1, 2)
+	var before: bool = _bubble.open_for_line(false, true)
+	line.set_objective("", "Do this", Color.WHITE)
+	var order_up := hud.order_up()
+	if T.plant_active("--plant-order-deaf"):
+		line.set_objective("", "", Color.WHITE)
+	_t.check("O1 nobody jokes over the line that says what to do, a danger call excepted",
+		before and order_up and not _bubble.open_for_line(false, true) and _bubble.open_for_line(true, true),
+		"before %s, order up %s" % [before, order_up])
+	line.set_objective("", "", Color.WHITE)
+	_t.check("O2 once it is gone they may", _bubble.open_for_line(false, true))
+	line.set_objective("", "Do this", Color.WHITE)
+	_bubble.say_line("brindle", "Test words.", false, true)
+	var talking := busy.showing() == "moss"
+	_t.check("O3 while somebody speaks a new order waits, and one that is up already stands",
+		talking and hud.foe_talks_over("Do that") and not hud.foe_talks_over("Do this"), "holder '%s'" % busy.showing())
+	_t.check("O5 that a job is done never waits", not hud.foe_talks_over("Done", true))
+	_bubble.stand_down()
+	busy.drop_all()
+	_t.check("O4 and comes when they have done", not hud.foe_talks_over("Do that"), "holder '%s'" % busy.showing())
+	busy.fight_over()
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
