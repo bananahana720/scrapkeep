@@ -1,3 +1,5 @@
+# guards: src/presentation/juice.gd _on_death_averted
+# guards: src/presentation/audio.gd _on_death_averted
 extends SceneTree
 
 @warning_ignore_start("return_value_discarded")

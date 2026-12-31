@@ -22,6 +22,7 @@ const OTHER_TABLES := {"ROWS": EventKinds.ROWS, "UI_ROWS": EventKinds.UI_ROWS, "
 	"WORLD_ROWS": EventKinds.WORLD_ROWS, "THREAT_ROWS": EventKinds.THREAT_ROWS}
 # Older rows may wear the live colour only where it is not a "your verb works" cue on the slice.
 const LIVE_ALLOWED := {
+	"death_averted": "the pilot's own part saves the run; nothing to do is told by it",
 	"beacon_charge_changed": "the default table's plating Warden badge; the posture Warden reads neutral",
 	"shot_fired": "vfx draws the pilot's own shots in the class colour",
 	"special_used": "the pilot's own move, drawn in the class colour",

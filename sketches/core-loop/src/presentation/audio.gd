@@ -403,6 +403,9 @@ var _virtual_usec := 0.0
 var _ear := TuneEar.new()
 var _pack_ear := TuneEar.new()
 var spinning := ""
+# The packs the boss record on the jukebox plays in turn, and which of them plays.
+var _spin_side: Array = []
+var _spin_part := 0
 var spin_detent := 2
 var _spin_restore := Callable()
 var _spin_replaced := false
@@ -422,6 +425,9 @@ const _START_OTHER := 0
 const _START_OPENING := 1
 const _START_PHASE := 2
 const _START_RECORD := 3
+
+# How long before a part of a boss record ends the next one is put on, in samples.
+const _SPIN_PART_AHEAD := 2 * Harmony.RATE
 
 const _BAND_NONE := 0
 const _BAND_STAGE := 1
@@ -1542,6 +1548,7 @@ func _process(delta: float) -> void:
 		_follow_escalation()
 	if mid_poll:
 		_tend_set()
+		_tend_spin_side()
 		_tend_ear(_ear_accum)
 		_ear_accum = 0.0
 		_tend_babble()
@@ -2498,6 +2505,8 @@ func _tend_ear(delta: float) -> void:
 		tune_heard.emit(id)
 	# A finale can unlock a take without adding a second copy of its parent record.
 	var pack := _pack_ear.listen(state.pack, delta)
+	for record: String in TuneRows.FOUND_WITH.get(pack, []):
+		tune_heard.emit(record)
 	if pack == "" or not TuneRows.row(pack).is_empty() or ctx == null or ctx.get("root") == null:
 		return
 	var deck = ctx.root.get("radio_deck")
@@ -2527,6 +2536,7 @@ func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 		_spin_restore = Callable()
 		_spin_replaced = false
 	spinning = id
+	_spin_side = []
 	engine.cancel_pending()
 	var start := maxi(at, engine.clock)
 	if ace_playing():
@@ -2543,7 +2553,12 @@ func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
-		_ace_named(String(source.get("pack", boss)), start, true, true, _START_OTHER if live else _START_RECORD)
+		var opening := String(source.get("pack", boss))
+		_ace_named(opening, start, true, true, _START_OTHER if live else _START_RECORD)
+		if not live:
+			_spin_side = PhaseMusic.record_side(boss, opening, pack_available)
+			_spin_part = 0
+			_read_next_part()
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
@@ -2576,6 +2591,26 @@ func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 	return true
 
 
+# A boss's record at the jukebox plays the whole fight: each phase runs once to its last note, the next
+# comes in on its build, and after the last phase the record goes round again.
+func _tend_spin_side() -> void:
+	if _spin_side.size() < 2 or not ace_playing() or not ace.pending.is_empty():
+		return
+	var end := ace.song_end()
+	if end < 0 or end - ace.clock > _SPIN_PART_AHEAD:
+		return
+	_spin_part = (_spin_part + 1) % _spin_side.size()
+	var _build := _ace_named(_spin_side[_spin_part], end, true, true, _START_RECORD)
+	ace.let_go_at_start()
+	_log_cue(["jukebox", _spin_side[_spin_part], "song_end", end, 1.0])
+	_read_next_part()
+
+
+func _read_next_part() -> void:
+	if _spin_side.size() > 1:
+		read_ace_ahead(MusicRows.resolve(_spin_side[(_spin_part + 1) % _spin_side.size()])["ace_manifest"])
+
+
 func set_spin_detent(detent: int) -> void:
 	spin_detent = clampi(detent, 0, SPIN_ENERGY.size() - 1)
 
@@ -2595,6 +2630,7 @@ func _release_spin() -> void:
 	if spinning == "":
 		return
 	spinning = ""
+	_spin_side = []
 	if _spin_replaced:
 		engine.set_parameter_source(_spin_restore)
 		_spin_restore = Callable()
