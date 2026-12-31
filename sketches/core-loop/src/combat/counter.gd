@@ -103,7 +103,6 @@ var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
 var _look_on := 0.0
 var _look_on_left := 0.0
-var _keeps_to_mark := false
 
 var bounty_home := Vector3.INF
 var bounty_wake := 30.0
@@ -373,10 +372,10 @@ func _look_along_miss() -> bool:
 	return _look_on > 0.0
 
 
-# The body turns to its mark during the warning. The model of one that may have looked on goes there ahead of it, to the
-# end of the warning, whatever becomes of its part meanwhile.
+# The solid turns to its mark during the warning. The model is there already, or goes there ahead of it: in step with the
+# solid it would first swing away from the ball, as far as the solid had lagged behind it on the walk.
 func _look_at_mark() -> void:
-	if _keeps_to_mark and _gait != null and is_finite(_aim_yaw):
+	if _gait != null and is_finite(_aim_yaw):
 		_gait.aim(_aim_yaw)
 
 
@@ -756,7 +755,6 @@ func _warn(to_ball: Vector3) -> void:
 	if _gait != null:
 		_gait.hold()
 	_look_on_left = 0.0
-	_keeps_to_mark = _look_on > 0.0
 	_look_at_mark()
 	_t = 0.0
 

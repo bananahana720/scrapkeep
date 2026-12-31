@@ -27,6 +27,7 @@ func _run() -> void:
 	EnemyMotion.headless_idle = true
 	for kind in ["anchor_crew", "deflector"]:
 		await _own_heading(kind)
+	await _keeps_to_mark()
 	await _walking()
 	EnemyMotion.headless_idle = false
 	quit(_t.verdict())
@@ -217,6 +218,50 @@ func _own_heading(kind: String) -> void:
 	_t.check(kind + ": its body keeps its own yaw", absf(enemy.rotation.y - body_yaw) < 0.0001 and absf(apart) > 0.1,
 		"%.4f -> %.4f, picture %.4f" % [body_yaw, enemy.rotation.y, apart])
 	enemy.free()
+
+
+# On the walk the solid lags behind the model that watches the ball. A warning brings the solid round, and the model
+# must not swing away with it.
+func _keeps_to_mark() -> void:
+	# The ball stands, or it rolls off down the slope before the brute's first blow.
+	var before: Vector3 = _game.player.ball_position()
+	_game.player.reset_to(_game.ctx.terrain.drop_point(-20.0, -20.0, 1.0))
+	_game.player.set_physics_process(false)
+	var ball: Vector3 = _game.player.ball_position()
+	var brute: Node3D = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(ball.x + 5.0, ball.z, 1.0))
+	var body: Node3D = brute.find_child("BruteBody", true, false)
+	brute.rotation.y = _yaw_to_ball(brute) + PI * 0.5
+	var lag := 0.0
+	var watched := INF
+	var ticks := 0
+	while brute.phase == brute.Phase.ROAM and ticks < 600:
+		lag = absf(angle_difference(brute.rotation.y, _yaw_to_ball(brute)))
+		watched = absf(angle_difference(_drawn_yaw(body), _yaw_to_ball(brute)))
+		await physics_frame
+		ticks += 1
+	var _set := _t.check("a brute begins its warning with its model on the ball and its solid far off", brute.phase == brute.Phase.WARN
+		and lag > deg_to_rad(60.0) and watched < deg_to_rad(10.0), "solid %.0f, model %.0f deg off, %d ticks" % [rad_to_deg(lag), rad_to_deg(watched), ticks])
+	var strayed := 0.0
+	while brute.phase == brute.Phase.WARN:
+		strayed = maxf(strayed, absf(angle_difference(_drawn_yaw(body), _yaw_to_ball(brute))))
+		await physics_frame
+	var _kept := _t.check("its model stays on its mark through the whole warning", strayed < deg_to_rad(15.0), "%.1f deg at most" % rad_to_deg(strayed))
+	var apart := absf(angle_difference(_drawn_yaw(body), brute.rotation.y))
+	var _agree := _t.check("solid and model agree at the hit", brute.phase == brute.Phase.LIVE and apart < deg_to_rad(5.0), "%.1f deg apart" % rad_to_deg(apart))
+	brute.free()
+	_game.player.set_physics_process(true)
+	_game.player.reset_to(before)
+	await _frames(2)
+
+
+func _yaw_to_ball(enemy: Node3D) -> float:
+	var way: Vector3 = _game.player.ball_position() - enemy.global_position
+	return atan2(way.x, way.z)
+
+
+func _drawn_yaw(body: Node3D) -> float:
+	var ahead := body.global_basis.z
+	return atan2(ahead.x, ahead.z)
 
 
 # W1-85: the crew reads the bus. A crewmate down nearby turns its head and flinches it without
