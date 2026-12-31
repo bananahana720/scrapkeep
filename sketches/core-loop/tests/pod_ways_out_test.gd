@@ -32,6 +32,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
