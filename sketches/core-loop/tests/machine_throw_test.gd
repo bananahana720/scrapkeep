@@ -125,6 +125,7 @@ func _turned_away(hz: int, launch: float) -> void:
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
 	var rang := false
 	var gone := false
+	var was := Vector3.INF
 	for i in 2 * hz:
 		await physics_frame
 		var ring: RefCounted = _game.combat.machine_throw.ringing
@@ -132,8 +133,11 @@ func _turned_away(hz: int, launch: float) -> void:
 			rang = true
 			ring.wreck["vel"] = Vector3(0.0, 0.0, launch)
 			_game.player.reset_to(_game.player.ball_position(), Vector3(0.0, 0.0, -RAM_MPS))
-		elif ring != null and not ring.wreck in _game.combat._hulks:
-			gone = true
+		elif ring != null:
+			var at: Vector3 = ring.wreck["at"]
+			# Combat moves every wreck it still has.
+			gone = gone or at == was
+			was = at
 	_t.check("%d Hz, no ring is left round a wreck that left at %.0f m/s and is gone" % [hz, launch], rang and not gone, "rang %s, left behind %s" % [rang, gone])
 
 
