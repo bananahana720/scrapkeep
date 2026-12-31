@@ -18,8 +18,11 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const CrewSign := preload("res://src/world/crew_sign.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
+# The splash of the flooded trough follows the ball from its first drawn picture on.
+const AT_THE_BALL := "WorldFx_spill_surge_ball"
 const SETTLE_TICKS := 30
 const WAIT_TICKS_MAX := 3600
 
@@ -56,7 +59,7 @@ func _run() -> void:
 	_t.check("stage 2's ground is ready before the launch, as in play", terrain.is_ready(2), "%d ticks" % waited)
 
 	# A retry of stage 1 in the flight: the flight's sites go, stage 1 builds as before.
-	_launch()
+	await _launch()
 	await _ticks(20)
 	var holder = activities._ahead.get("holder")
 	_t.check("the flight starts stage 2's sites", is_instance_valid(holder) and activities._ahead.built.size() > 0,
@@ -72,7 +75,7 @@ func _run() -> void:
 		"stage %d adopted %d sites %d" % [_game.flow.stage(), activities.last_entry_adopted, activities.sites.size()])
 
 	# The launch: stage 2's sites are built in the flight and taken whole at the entry.
-	_launch()
+	await _launch()
 	var ahead: Dictionary = activities._ahead
 	_t.check("the launch's own tick plans nothing (the kick's frame)", not ahead.is_empty() and ahead.plan.is_empty(), "")
 	var plan_wait := 0
@@ -120,6 +123,7 @@ func _run() -> void:
 	_t.check("Interact knows the taken sites' devices and posts", armed and devices > 0, "%d devices" % devices)
 	_t.check("Siphon has a solid body on Flume adoption", _game.ctx.destructibles.has_piece(siphon)
 		and _game.ctx.destructibles.body_of(siphon).collision_layer == 1)
+	await _drawn()
 	var taken := _signature(activities.sites)
 	await _ticks(2)
 	_t.check("the taken sites' bodies are in the physics space", _bodies_in_space(holder) > 0, "%d" % _bodies_in_space(holder))
@@ -133,6 +137,7 @@ func _run() -> void:
 	await _ticks(2)
 	_t.check("the stage 2 retry built its own sites", _game.flow.stage() == 2 and activities.last_entry_adopted == 0, "adopted %d" % activities.last_entry_adopted)
 	_t.check("Siphon also exists on Flume retry", _game.ctx.destructibles.has_piece(siphon))
+	await _drawn()
 	var built := _signature(activities.sites)
 	_t.check("the taken sites equal the entry's own build node for node", taken == built and taken.size() > plan_size,
 		"%d vs %d nodes, first difference %s" % [taken.size(), built.size(), _first_difference(taken, built)])
@@ -148,10 +153,19 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# As in play, the beaten Warden's weight is on the ball before it flies. It changes the hull, and a flight that built
+# before that would build in vain.
 func _launch() -> void:
 	var player = _game.player
-	player.reset_to(_game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05), Vector3.BACK * 30)
+	var from: Vector3 = _game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05)
 	_game.flow.unseal()
+	var waited := 0
+	while not _game.ctx.given.taken(_game.flow.WARDEN_WEIGHT) and waited < WAIT_TICKS_MAX:
+		player.reset_to(from)
+		await physics_frame
+		waited += 1
+	_t.check("the Warden's weight is on the ball before the launch", _game.ctx.given.taken(_game.flow.WARDEN_WEIGHT), "%d ticks" % waited)
+	player.reset_to(from, Vector3.BACK * 30)
 	_game.build.gates.close()
 	_game.events.reward_chosen.emit("")
 
@@ -169,6 +183,12 @@ func _bodies_in_space(node: Node) -> int:
 
 # Every node under the sites, sorted per site (staggered retry builds near-first, flight builds in plan order):
 # class, name without Godot's @ suffix, and place to the centimetre.
+# The flooded trough puts its spray in place with its first drawn picture, so both sides of the comparison get some.
+func _drawn() -> void:
+	for i in 3:
+		await process_frame
+
+
 func _signature(sites: Array) -> PackedStringArray:
 	var blocks: Array[String] = []
 	for s in sites:
@@ -186,13 +206,15 @@ func _signature(sites: Array) -> PackedStringArray:
 	return out
 
 
-func _walk(node: Node, out: PackedStringArray) -> void:
+# A crew sign turns and sways as it stands there, so inside one a part's place counts from the part that carries it.
+func _walk(node: Node, out: PackedStringArray, on_sign := false) -> void:
 	var line := "%s %s" % [node.get_class(), String(node.name).get_slice("@", 0) if not String(node.name).begins_with("@") else String(node.name).get_slice("@", 1)]
-	if node is Node3D:
-		line += " %s" % [(node as Node3D).global_position.snapped(Vector3.ONE * 0.01)]
+	if node is Node3D and not String(node.name).begins_with(AT_THE_BALL) and not String(node.get_parent().name).begins_with(AT_THE_BALL):
+		var at: Vector3 = (node as Node3D).position if on_sign else (node as Node3D).global_position
+		line += " %s" % [at.snapped(Vector3.ONE * 0.01)]
 	out.append(line)
 	for child in node.get_children():
-		_walk(child, out)
+		_walk(child, out, on_sign or node is CrewSign)
 
 
 static func _first_difference(a: PackedStringArray, b: PackedStringArray) -> String:
