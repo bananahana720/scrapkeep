@@ -6,6 +6,7 @@ const Nemesis := preload("res://src/combat/nemesis.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const Director := preload("res://src/world/director.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
 # W18-PACKS: the authored pack tables give every pilot something to meet and something to be
@@ -16,7 +17,6 @@ const T := preload("res://tests/support/t.gd")
 # attacker budget, and whose price does not pass the stage's own elite.
 
 const KILL_FIRST := ["foreman", "dispatcher"]
-const CROSS_WORLD_KILL_FIRST := ["linker", "splitter"]
 const SHARE_MIN := 0.25
 const SHARE_MAX := 0.40
 
@@ -33,15 +33,15 @@ func _initialize() -> void:
 		_kill_first()
 		_budget()
 		_control()
-		_plate_press()
+		_own_machines()
 	_name = ""
 	_same_tables()
 	quit(_t.verdict())
 
 
 # The played table (park_defs.gd, KD7) keeps its own copy of the pack lists; stages 1 to 6 must
-# carry the same pack ids and kinds as alpha_defs.gd. The four *_linked packs are alpha-only
-# (the Linker is not on the park table), so they are set aside on both sides.
+# carry the same pack ids and kinds as alpha_defs.gd. The *_linked packs are set
+# aside on both sides.
 func _same_tables() -> void:
 	for stage in [1, 2]:
 		var a := _comparable(AlphaDefs.of(stage)["packs"])
@@ -49,7 +49,6 @@ func _same_tables() -> void:
 		_t.eq("stage %d: park and alpha pack ids and kinds match" % stage, p, a)
 	for stage in [3, 4, 5, 6]:
 		var p_packs: Array = ParkDefs.of(stage)["packs"]
-		_t.check("stage %d: park restores linker pack" % stage, p_packs.any(func(pk): return String(pk["id"]).ends_with("_linked") and "linker" in pk["kinds"]))
 		_t.check("stage %d: park prunes W1 mob bloat from W2/W3 packs" % stage,
 			p_packs.all(func(pk): return not ("chaser" in pk["kinds"]) and not ("lobber" in pk["kinds"]) and not ("plated_brute" in pk["kinds"]) and not ("swatter" in pk["kinds"]) and not ("catch_trap" in pk["kinds"]) and not ("mag_trapper" in pk["kinds"])))
 	for stage in [5, 6]:
@@ -105,13 +104,22 @@ func _kill_first() -> void:
 	for stage in range(3, _table.COUNT + 1):
 		var packs: Array = _table.of(stage)["packs"]
 		_t.eq(_name + "stage %d has no Foreman or Dispatcher" % stage, _share(packs), 0.0)
-		_t.check(_name + "stage %d has a Linker or Splitter pack" % stage,
-			packs.any(func(pack): return pack["kinds"].any(func(k): return k in CROSS_WORLD_KILL_FIRST)))
-	var splitters := 0
-	for stage in range(3, 5):
-		for pack in _table.of(stage)["packs"]:
-			splitters += int("splitter" in pack["kinds"])
-	_t.check(_name + "the Splitter is in packs of stages 3 and 4 (%d)" % splitters, splitters >= 2)
+
+
+# From world 2 on a park sends its own machines only, and each of them says which pilots it presses.
+func _own_machines() -> void:
+	for stage in range(3, _table.COUNT + 1):
+		var row: Dictionary = _table.of(stage)
+		for pack in row["packs"]:
+			_t.check(_name + "stage %d pack %s holds only machines of world %d" % [stage, pack["id"], row["world"]],
+				_all_from(pack["kinds"], int(row["world"])), str(pack["kinds"]))
+			for kind in pack["kinds"]:
+				_t.check(_name + "%s has a nemesis axis" % kind, Nemesis.KIND_AXES.has(kind))
+	_t.check(_name + "control: a Linker is no machine of world 2", not _all_from(["drill_crew", "linker"], 2))
+
+
+func _all_from(kinds: Array, world: int) -> bool:
+	return kinds.all(func(kind): return int(Roster.row(String(kind)).get("world", 0)) == world)
 
 
 func _budget() -> void:
@@ -155,47 +163,3 @@ func _control() -> void:
 	_t.check(_name + "control: stage 3 with its plating packs struck fails for Sable", not _has_contrast("pylon_engineer", stripped))
 	var oversized := ["chaser", "chaser", "chaser", "chaser", "chaser"]
 	_t.check(_name + "control: a five-chaser pack exceeds the stage cap and prices infinite", not is_finite(Cards.cost(oversized)))
-
-
-# W18-PLATEPRESS: two plated rigs and a ballast heavy press the plating axis (ENEMY-PRIORITY.md
-# section 5). The pack sits in the Highdraft only: a ninth pack in a Dig stage would drop the
-# alpha table's kill-first share under SHARE_MIN. Plating is the axis of Sable (pylon_engineer)
-# and Tally; Tarn, the Runner (spread), the Caster and the Cannon are spared by it.
-func _plate_press() -> void:
-	if _table == ParkDefs:
-		for stage in [5, 6]:
-			var found := {}
-			for pack in _table.of(stage)["packs"]:
-				if String(pack["id"]).ends_with("_guard") or String(pack["id"]).ends_with("_wall"):
-					found = pack
-					break
-			_t.check(_name + "stage %d presses pylon_engineer via biome-aligned deflector pack" % stage,
-				not found.is_empty() and Nemesis.pack_presses("pylon_engineer", found["kinds"]) and not Nemesis.pack_presses("tarn", found["kinds"]))
-		return
-	var pressed := ["pylon_engineer", "tally"]
-	var spared := ["tarn", "runner_gunner", "demolitions_caster", "remembered_cannon"]
-	for stage in [5, 6]:
-		var found := {}
-		for pack in _table.of(stage)["packs"]:
-			if String(pack["id"]).begins_with("plate_press"):
-				found = pack
-		_t.check(_name + "stage %d holds a plate_press pack" % stage, not found.is_empty())
-		if found.is_empty():
-			continue
-		_t.eq(_name + "stage %d plate_press kinds" % stage, found["kinds"], ["plated_brute", "swatter"])
-		for id in pressed:
-			_t.check(_name + "stage %d plate_press presses %s" % [stage, id], Nemesis.pack_presses(id, found["kinds"]))
-		for id in spared:
-			_t.check(_name + "stage %d plate_press spares %s" % [stage, id], not Nemesis.pack_presses(id, found["kinds"]))
-	# Planted negative: the stage-5 table with the pack struck no longer holds a pack of that shape
-	# that presses Sable and spares Tarn, so the same check fails.
-	var struck: Array = _table.of(5)["packs"].filter(func(p): return not String(p["id"]).begins_with("plate_press"))
-	_t.check(_name + "control: a table without the plate_press pack fails the plating-press check for Sable", not _has_press_shape(struck))
-	_t.check(_name + "the shipped stage 5 table passes that check", _has_press_shape(_table.of(5)["packs"]))
-
-
-func _has_press_shape(packs: Array) -> bool:
-	for pack in packs:
-		if pack["kinds"] == ["plated_brute", "swatter"] and Nemesis.pack_presses("pylon_engineer", pack["kinds"]) and not Nemesis.pack_presses("tarn", pack["kinds"]):
-			return true
-	return false
