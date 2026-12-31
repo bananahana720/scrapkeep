@@ -414,8 +414,9 @@ if (!isMainThread && workerData?.lintPart === "unused") {
   parentPort.postMessage(part);
 } else if (isMain(import.meta.url)) {
   const sketch = "sketches/core-loop";
-  const part = unusedPart(REPO_ROOT, path.join(REPO_ROOT, sketch));
-  const found = partFindings(part, readUnusedList(REPO_ROOT));
+  const root = path.resolve(process.argv[2] ?? REPO_ROOT);
+  const part = unusedPart(root, path.join(root, sketch));
+  const found = partFindings(part, readUnusedList(root));
   for (const { rule, rel, line, message } of found)
     console.log(`${rule} ${sketch}/${rel}:${line} ${message}`);
   console.log(`unused-names ${found.length ? "fail" : "pass"}: ${found.length} findings`);
