@@ -294,24 +294,40 @@ func _onward(one: Blow, enemy: EnemyBase, pool: Array[EnemyBase], taken: Diction
 	return _toward_next(enemy, dir, pool, taken)
 
 
-# Whoever goes off turns a little, to the nearest one that nobody has met yet: in a loose crowd it would mostly miss.
-# A shell flies its whole way, so its thrower turns to the one nearest to where it comes down.
+# Whoever goes off turns a little, to where its blow meets the most, and among those to the nearest.
 func _toward_next(enemy: EnemyBase, dir: Vector3, pool: Array[EnemyBase], taken: Dictionary) -> Vector3:
-	var best := dir
-	var nearest := INF
-	var most := cos(deg_to_rad(Rows.TURNS_DEG))
-	var lands := float(Rows.row(enemy.kind).length) if Rows.form(enemy.kind) == "lob" else 0.0
+	var row := Rows.row(enemy.kind)
+	var others: Array[EnemyBase] = []
 	for other in pool:
-		if not is_instance_valid(other) or other == enemy or taken.has(other.get_instance_id()):
-			continue
-		var to: Vector3 = other.global_position - enemy.global_position
+		if is_instance_valid(other) and other != enemy and not taken.has(other.get_instance_id()):
+			others.append(other)
+	var best := dir
+	var most := 0.0
+	var turns := cos(deg_to_rad(Rows.TURNS_DEG))
+	for other in others:
+		var to := other.global_position - enemy.global_position
 		to.y = 0.0
 		var far := to.length()
-		var off := absf(far - lands)
-		if far > 2.0 and off < nearest and to.dot(dir) >= most * far:
-			nearest = off
-			best = to / far
+		if far < 2.0 or to.dot(dir) < turns * far:
+			continue
+		var way := to / far
+		var worth := 1.0 / (1.0 + absf(far - (float(row.length) if row.has("radius") else 0.0)))
+		for one in others:
+			worth += float(_would_meet(enemy.global_position, way, row, one))
+		if worth > most:
+			most = worth
+			best = way
 	return best
+
+
+# Whether a blow of this kind from `from` along `way` reaches `other`. Walls are left to the plan itself.
+static func _would_meet(from: Vector3, way: Vector3, row: Dictionary, other: EnemyBase) -> bool:
+	var to := other.global_position - from
+	to.y = 0.0
+	if row.has("radius"):
+		return (to - way * float(row.length)).length() <= float(row.radius) + other.radius * 0.5
+	var along := to.dot(way)
+	return along > NEAREST_M and along <= float(row.length) + other.radius and absf(to.cross(way).y) <= float(row.wide) * 0.5 + other.radius
 
 
 # --- What happens.

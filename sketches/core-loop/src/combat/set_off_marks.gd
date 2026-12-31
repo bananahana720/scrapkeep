@@ -1,8 +1,8 @@
 extends Node3D
 
-# Draws what set_off.gd plans. Teal is the player's: arrow heads along each lane, a circle where a shell or a blast
-# reaches, a large diamond over everybody who will go off and a small one over who is only hit. Cream says where to hit:
-# four corners round a machine that winds up.
+# Draws what set_off.gd plans. Teal is the player's: a large diamond over everybody who goes off or will, a small one over
+# who is only hit, a thin broken line in the air from each to whom it will meet, and a circle where a shell or a blast
+# reaches. Cream says where to hit: four corners round a machine that winds up.
 
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Blow := preload("res://src/combat/set_off_blow.gd")
@@ -11,8 +11,8 @@ const Palette := preload("res://src/core/palette.gd")
 const TEAL := Palette.ARC
 const CREAM := Palette.LEDGER_CREAM
 const LIFT := 0.22
-const HEAD_EVERY := 1.7
-const MOST := {"head": 160, "dot": 240, "gem": 64, "corner": 64, "shell": 8, "trail": 32}
+const DASH_EVERY := 1.1
+const MOST := {"head": 48, "dash": 240, "dot": 240, "gem": 64, "corner": 64, "shell": 8, "trail": 32}
 # Nothing is drawn further from the ball than this.
 const REACH := 90.0
 const RING_DOTS := 20
@@ -24,10 +24,11 @@ var _counts := {}
 func _ready() -> void:
 	top_level = true
 	_add("head", _arrow(), TEAL, 0.85)
+	_add("dash", _box(Vector3(0.1, 0.1, 0.55)), TEAL, 0.9)
 	_add("dot", _box(Vector3(0.7, 0.06, 0.2)), TEAL, 0.85)
 	_add("gem", _gem(0.42), TEAL, 1.0)
 	_add("corner", _corner(), CREAM, 0.95)
-	_add("trail", _box(Vector3(0.16, 0.16, 1.0)), TEAL, 0.7)
+	_add("trail", _box(Vector3(0.28, 0.28, 1.0)), TEAL, 0.55)
 	var ball := SphereMesh.new()
 	ball.radius = 0.55
 	ball.height = 1.1
@@ -74,51 +75,59 @@ func clear() -> void:
 
 
 func _draw_blow(one: Blow, terrain: RefCounted) -> void:
-	var speed := float(one.row.speed)
-	var done := maxf(0.0, one.clock) * speed
-	@warning_ignore("unsafe_method_access")
-	var low: float = terrain.ground_below(one.from) + LIFT
-	if one.length > 0.0:
-		var end: Vector3 = one.end_point()
+	var done := maxf(0.0, one.clock) * float(one.row.speed)
+	var end := one.end_point()
+	if one.alive():
+		_over(one.enemy)
+		if one.clock >= 0.0 and one.form in ["dash", "charge"]:
+			_trail(one, minf(done, one.length))
+	if one.row.has("radius"):
+		var middle := end if one.form == "lob" else one.from
 		@warning_ignore("unsafe_method_access")
-		var end_low: float = terrain.ground_below(end) + LIFT
-		var turn := Basis.looking_at(one.dir)
-		var size := 1.0 if one.link == 0 else 0.72
-		var count := int(one.length / HEAD_EVERY)
-		for i in range(1, count + 1):
-			var far := i * HEAD_EVERY
-			if far > done:
-				var at: Vector3 = one.from + one.dir * far
-				at.y = lerpf(low, end_low, far / one.length)
-				_put("head", Transform3D(turn.scaled(Vector3.ONE * size), at))
-		if one.clock >= 0.0 and one.form in ["dash", "charge"] and one.alive():
-			_trail(one, turn, minf(done, one.length))
-		if one.form == "shot" and one.clock >= 0.0:
-			_put("shell", Transform3D(Basis.IDENTITY, one.from.lerp(Vector3(end.x, end_low + 1.0, end.z), clampf(done / one.length, 0.0, 1.0))))
-		if one.form == "lob":
-			_ring(Vector3(end.x, end_low, end.z), float(one.row.radius))
-			if one.clock >= 0.0:
-				var share := clampf(one.clock / one.ends, 0.0, 1.0)
-				_put("shell", Transform3D(Basis.IDENTITY, one.from.lerp(Vector3(end.x, end_low, end.z), share) + Vector3.UP * sin(share * PI) * 4.0))
-	else:
-		_ring(Vector3(one.from.x, low, one.from.z), float(one.row.radius))
+		middle.y = terrain.ground_below(middle) + LIFT
+		_ring(middle, float(one.row.radius))
+	if one.clock >= 0.0 and one.length > 0.0 and one.form in ["shot", "lob"]:
+		var share := clampf(one.clock / one.ends, 0.0, 1.0)
+		var bow := sin(share * PI) * 4.0 if one.form == "lob" else 0.0
+		_put("shell", Transform3D(Basis.IDENTITY, one.from.lerp(end, share) + Vector3.UP * bow))
 	for i in range(one.met, one.hits.size()):
 		var enemy: EnemyBase = one.hits[i].enemy if is_instance_valid(one.hits[i].enemy) else null
-		if enemy != null and not enemy.is_dead():
-			var big := 1.0 if one.hits[i].next != null else 0.5
-			_put("gem", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * big), enemy.global_position + Vector3.UP * (enemy.half_height + 1.1)))
+		if enemy == null or enemy.is_dead():
+			continue
+		var start := one.enemy.global_position if one.alive() and one.clock >= 0.0 else one.from
+		_thread(start, enemy)
+		if one.hits[i].next == null:
+			_put("gem", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.5), enemy.global_position + Vector3.UP * (enemy.half_height + 0.9)))
 
 
-# Four bars behind the machine that flies, from its corners back.
-func _trail(one: Blow, turn: Basis, done: float) -> void:
-	var enemy: EnemyBase = one.enemy
-	# Never back to where it was hit: the ball is there, and bars would lie across it.
-	var long := minf((done - enemy.radius) * 0.6, 5.0)
+# A thin broken line at the height of their bodies, from the machine that goes off to the one it will meet, with a small
+# head at its end. It hangs in the air between two machines, so that nobody takes it for a way to roll.
+func _thread(from: Vector3, enemy: EnemyBase) -> void:
+	var to := enemy.global_position - from
+	var far := to.length() - enemy.radius
+	if far < 1.0:
+		return
+	var way := to.normalized()
+	var turn := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+	for i in range(1, int(far / DASH_EVERY)):
+		_put("dash", Transform3D(turn, from + way * i * DASH_EVERY))
+	_put("head", Transform3D(turn, from + way * far))
+
+
+# A large diamond over a machine that goes off or will: it is the one to watch.
+func _over(enemy: EnemyBase) -> void:
+	var at := enemy.global_position + Vector3.UP * (enemy.half_height + 0.9)
+	_put("gem", Transform3D(Basis.IDENTITY, at))
+
+
+# One streak behind the machine that flies. Never back to where it was hit: the ball is there.
+func _trail(one: Blow, done: float) -> void:
+	var enemy := one.enemy
+	var long := minf((done - enemy.radius) * 0.6, 4.0)
 	if long < 0.5:
 		return
-	for i in 4:
-		var out := Vector3((-0.7 if i % 2 else 0.7) * enemy.radius, (0.6 if i < 2 else -0.3) * enemy.half_height, long * 0.5 + enemy.radius)
-		_put("trail", Transform3D(turn.scaled_local(Vector3(1.0, 1.0, long)), enemy.global_position + turn * out))
+	var turn := Basis.looking_at(one.dir)
+	_put("trail", Transform3D(turn.scaled_local(Vector3(1.0, 1.0, long)), enemy.global_position - one.dir * (long * 0.5 + enemy.radius)))
 
 
 func _draw_loaded(enemy: EnemyBase, progress: float) -> void:
@@ -162,7 +171,7 @@ static func _gem(size: float) -> Mesh:
 
 # An open arrow head, flat, that points along -Z.
 static func _arrow() -> Mesh:
-	return _flat([Vector2(0, -0.7), Vector2(1.1, 0.3), Vector2(1.1, 0.95), Vector2(0, 0.0), Vector2(-1.1, 0.95), Vector2(-1.1, 0.3)],
+	return _flat([Vector2(0, -0.45), Vector2(0.6, 0.35), Vector2(0.6, 0.7), Vector2(0, 0.0), Vector2(-0.6, 0.7), Vector2(-0.6, 0.35)],
 		[0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5])
 
 

@@ -3,6 +3,7 @@ extends SceneTree
 @warning_ignore_start("return_value_discarded", "unsafe_method_access")
 
 # A computer player among the first park's own crowds, headless, to see what setting machines off is worth.
+#   -- --trials=12 [--only=late] --rule=on|off: one hit each into the same crowds, to see what speed, timing and side are worth
 #   -- --hand=roller|timer --rule=on|off --seconds=60 --seed=1 --packs=3 --hz=90 [--draw=<folder> --from=<second>]
 # Drawn it keeps every picture; --fixed-fps says how many a second.
 # roller: rams whoever is nearest, a wind-up a little sooner. timer: goes for the wind-up from which most would go off, and
@@ -80,6 +81,10 @@ func _run() -> void:
 	_game.events.player_hit.connect(func(amount: float, _s: Variant) -> void: _blows += int(amount > 0.0))
 	_game.player.reset_to(_game.ctx.terrain.drop_point(PLACE.x, PLACE.y, 1.05))
 	var hz := Engine.physics_ticks_per_second
+	if _args.has("trials"):
+		await _trials(int(_args["trials"]))
+		quit(0)
+		return
 	var long := int(float(_args.get("seconds", "60")) * hz)
 	_wave()
 	if _folder != "":
@@ -105,6 +110,78 @@ func _run() -> void:
 		_cleared[_cleared.size() >> 1] if not _cleared.is_empty() else -1.0,
 		_rule.chains if _on else 0, _rule.longest if _on else 0, _rule.met if _on else 0, _by_size])
 	quit(0)
+
+
+# One hit each into the same loose crowds, so that runs can be compared: how many machines are down 4 s later, by how the hit
+# was timed and from which side it came.
+func _trials(count: int) -> void:
+	var rows := {}
+	for how: String in ["slow, no wind-up", "fast, no wind-up", "wind-up, early", "wind-up, late", "wind-up, late, best side"]:
+		if not how.contains(_args.get("only", "")):
+			continue
+		var downs: Array[int] = []
+		for n in count:
+			downs.append(await _trial(n, how))
+		var sum := 0
+		for one in downs:
+			sum += one
+		rows[how] = float(sum) / count
+		print("TRIAL %-26s %.1f of 9 down on average, %s; chains %s met %s" % [how, rows[how], downs, _chains_by, _met_by])
+		_chains_by.clear()
+		_met_by.clear()
+
+
+var _chains_by: Array[int] = []
+var _met_by: Array[int] = []
+
+
+func _trial(n: int, how: String) -> int:
+	_dice.seed = 100 + n
+	for enemy: Variant in _standing():
+		enemy.queue_free()
+	_source.hold = {}
+	var middle: Vector3 = _game.ctx.terrain.drop_point(PLACE.x, PLACE.y, 1.6)
+	_game.player.reset_to(middle + Vector3(0, 0, -45))
+	await _frames(4)
+	var pool: Array[EnemyBase] = []
+	for i in 9:
+		var out := Vector3(0, 0, _dice.randf_range(3.0, 13.0)).rotated(Vector3.UP, _dice.randf() * TAU) if i > 0 else Vector3.ZERO
+		var kind: String = ["chaser", "chaser", "lobber", "chaser", "plated_brute", "chaser", "hooker", "chaser", "chaser"][i]
+		pool.append(_game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(middle.x + out.x, middle.z + out.z, 1.6)))
+	await _frames(20)
+	var first := pool[0]
+	var way := Vector3(0, 0, 1).rotated(Vector3.UP, _dice.randf() * TAU)
+	if how.ends_with("best side") and is_instance_valid(_rule):
+		var most := -1
+		for i in 12:
+			var turned := Vector3(0, 0, 1).rotated(Vector3.UP, TAU * i / 12.0)
+			var met := 0
+			for one: SetOff.Blow in _rule.plan(first, turned, 8, pool):
+				met += one.hits.size()
+			if met > most:
+				most = met
+				way = turned
+	var speed := 14.0 if how.begins_with("slow") or how.begins_with("wind-up") else 20.0
+	var at := first.global_position
+	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x - way.x * 4.5, at.z - way.z * 4.5, 1.05), way * speed)
+	if how.begins_with("wind-up"):
+		first.call("begin_lunge", -way)
+		first.telegraph().call("set_progress", 0.75 if how.contains("late") else 0.0)
+	var before := Vector2i(_rule.chains, _rule.met) if is_instance_valid(_rule) else Vector2i.ZERO
+	await _frames(int(0.6 * Engine.physics_ticks_per_second))
+	# The ball is out of it now: what falls from here on fell by the chain.
+	_game.player.reset_to(middle + Vector3(0, 0, -45))
+	await _frames(int(3.4 * Engine.physics_ticks_per_second))
+	if is_instance_valid(_rule):
+		_met_by.append(_rule.met - before.y)
+		_chains_by.append(_rule.chains - before.x)
+	return pool.filter(func(e: Variant) -> bool: return not is_instance_valid(e) or e.is_dead()).size()
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+		_game.run.hp = _game.run.max_hp
 
 
 # Where everybody stands round the chain that begins, for one who wants to know why it stays short.
