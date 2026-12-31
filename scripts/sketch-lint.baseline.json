@@ -3764,7 +3764,7 @@
     "sketches/core-loop/tests/way_out_drop_test.gd": 1,
     "sketches/core-loop/tests/windup_rows_test.gd": 1
   },
-  "L76r": {
+  "L78r": {
     "sketches/core-loop/assets/materials/gpw_workshop.gdshader": 1,
     "sketches/core-loop/assets/materials/highdraft/sailcloth.gdshader": 1,
     "sketches/core-loop/assets/park/camp/camp_fire.gdshader": 1,
@@ -3861,7 +3861,7 @@
     "sketches/core-loop/src/world/terrain_event_view.gd": 6,
     "sketches/core-loop/src/world/wave_cross.gd": 2
   },
-  "L76a": {
+  "L78a": {
     "sketches/core-loop/assets/materials/dig_stone/cinder.gdshader": 1,
     "sketches/core-loop/assets/materials/highdraft/isle_gallery.gdshader": 1,
     "sketches/core-loop/assets/materials/highdraft/isle_rock.gdshader": 1,

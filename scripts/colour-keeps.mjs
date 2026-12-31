@@ -1,6 +1,6 @@
 import { isSignalRed } from "./signal-red.mjs";
 
-export const COLOUR_KEEPS_RULES = { red: "L76r", amber: "L76a" };
+export const COLOUR_KEEPS_RULES = { red: "L78r", amber: "L78a" };
 const DANGER_HOMES = ["src/boss/"];
 const DANGER_BASES = ["src/combat/enemy.gd", "src/boss/colossal_boss.gd"];
 const TABLES = new Set(["src/core/palette.gd", "src/core/colour_meanings.gd"]);

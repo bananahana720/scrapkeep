@@ -41,12 +41,12 @@ test("a new amber or red is found by name, by row, by hex, by numbers and in a s
         "uniform vec3 lit = vec3(1.0, 0.62, 0.26);\nvec3 x = vec3(1.0, 0.0, 0.0);",
     }),
     [
-      "L76a src/world/crate.gd:1",
-      "L76r src/world/crate.gd:2",
-      "L76a src/world/crate.gd:3",
-      "L76r src/world/crate.gd:4",
-      "L76r src/world/crate.gd:5",
-      "L76a assets/shaders/glow.gdshader:1",
+      "L78a src/world/crate.gd:1",
+      "L78r src/world/crate.gd:2",
+      "L78a src/world/crate.gd:3",
+      "L78r src/world/crate.gd:4",
+      "L78r src/world/crate.gd:5",
+      "L78a assets/shaders/glow.gdshader:1",
     ],
   );
 });
@@ -61,7 +61,7 @@ test("attack code may be red but not amber, through any number of bases", () => 
       "src/core/event_kinds.gd":
         '\t"E1": {"allegiance": "hostile", "color": Palette.HAZARD},\n\t"cup": {"color": Palette.HAZARD},',
     }),
-    ["L76a src/combat/big_brute.gd:3", "L76r src/core/event_kinds.gd:2"],
+    ["L78a src/combat/big_brute.gd:3", "L78r src/core/event_kinds.gd:2"],
   );
 });
 
@@ -77,7 +77,7 @@ test("a comment that says what it warns of or points at is enough, an empty or a
         "var e := Palette.HAZARD # goal: the lamp over the way out",
       ].join("\n"),
     }),
-    ["L76r src/world/sign.gd:4", "L76a src/world/sign.gd:5", "L76r src/world/sign.gd:6"],
+    ["L78r src/world/sign.gd:4", "L78a src/world/sign.gd:5", "L78r src/world/sign.gd:6"],
   );
 });
 
@@ -104,16 +104,16 @@ test("the other ways to write a colour are seen, and what only looks like one is
       "src/boss/claw.gd": "var a := Palette.HAZARD",
     }),
     [
-      "L76a src/ui/bar.gd:1",
-      "L76r src/ui/bar.gd:2",
-      "L76r src/ui/bar.gd:4",
-      "L76r src/ui/bar.gd:5",
-      "L76a src/ui/bar.gd:6",
-      "L76a src/ui/bar.gd:7",
-      "L76r src/ui/bar.gd:8",
-      "L76a src/ui/bar.gd:9",
-      "L76r src/ui/bar.gd:11",
-      "L76a src/ui/bar.gd:12",
+      "L78a src/ui/bar.gd:1",
+      "L78r src/ui/bar.gd:2",
+      "L78r src/ui/bar.gd:4",
+      "L78r src/ui/bar.gd:5",
+      "L78a src/ui/bar.gd:6",
+      "L78a src/ui/bar.gd:7",
+      "L78r src/ui/bar.gd:8",
+      "L78a src/ui/bar.gd:9",
+      "L78r src/ui/bar.gd:11",
+      "L78a src/ui/bar.gd:12",
     ],
   );
 });
@@ -122,6 +122,6 @@ test("a reason may run over several lines, but does not reach past other code", 
   const reason = "# Goal: the lamp over the way out,\n# lit once the toll is paid\n";
   assert.deepEqual(found({ "src/a.gd": `${reason}var a := Palette.AMBER` }), []);
   assert.deepEqual(found({ "src/a.gd": `${reason}var b := 1\nvar a := Palette.AMBER` }), [
-    "L76a src/a.gd:4",
+    "L78a src/a.gd:4",
   ]);
 });
