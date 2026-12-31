@@ -13,8 +13,8 @@ const VIVID := Vector2(0.60, 0.85)
 # The same for teal over red, and how bright it must be: the dark teal of a panel is no sign.
 const COOL := Vector2(0.36, 0.44)
 const BRIGHT := Vector2(0.25, 0.45)
-# A violet clear of the magenta of a gift and the blue of cobalt.
-const DANGER := Vector3(0.25, 0.03, 1.0)
+# A violet clear of the magenta of a gift, and light enough for small words on a dark board.
+const DANGER := Vector3(0.54, 0.14, 1.0)
 const MINE := Vector3(0.45, 0.72, 1.53)
 
 

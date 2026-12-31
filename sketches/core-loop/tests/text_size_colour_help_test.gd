@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Screens := preload("res://tests/support/menu_screens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ColourHelp := preload("res://src/presentation/colour_help.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
 # With the largest words every page outside camp still fits the window, so no button is pushed off it, and a page with
@@ -21,6 +22,10 @@ const EYES := {
 	"no red cones": [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.786281, 0.099216), Vector3(-0.003882, -0.048116, 1.051998)],
 }
 const APART := 0.3
+# What small words need on the board behind them.
+const READABLE := 4.5
+const BOARDS := {"steel": Palette.STEEL_PLATE, "charcoal": UiTokens.INK}
+const DANGER_WORDS := {"danger": Palette.HAZARD, "a refusal": UiTokens.ALERT}
 
 var _t := T.new("text_size_colour_help_test")
 var _kit := Screens.new()
@@ -98,6 +103,12 @@ func _check_colours() -> void:
 	for eye: String in EYES:
 		var off := _seen(danger, EYES[eye]).distance_to(_seen(gift, EYES[eye]))
 		_t.check("danger is not taken for a gift, %s" % eye, off >= APART, "%.2f apart" % off)
+		var mine := _seen(danger, EYES[eye]).distance_to(_seen(ColourHelp.shown(Palette.ARC), EYES[eye]))
+		_t.check("danger is not taken for the player's teal, %s" % eye, mine >= APART, "%.2f apart" % mine)
+	for word: String in DANGER_WORDS:
+		for board: String in BOARDS:
+			var stands := UiTokens.contrast(ColourHelp.shown(DANGER_WORDS[word]), ColourHelp.shown(BOARDS[board]))
+			_t.check("small words of %s can be read on %s" % [word, board], stands >= READABLE, "%.2f to 1" % stands)
 
 
 func _run() -> void:
