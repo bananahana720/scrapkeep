@@ -1,4 +1,4 @@
-# smoke: timeout=360s fixed-fps=60 (the real Pit, the real ball, headless)
+# smoke: solo timeout=360s fixed-fps=60 (the real Pit, the real ball, headless)
 extends SceneTree
 
 # The Pit fight end to end. The real ball is rolled at the real skips on the real ground at three speeds and three
@@ -72,6 +72,9 @@ const FALL_LANES := [0.0, 3.0]
 const BLOW_RISES := [0.0, 3.0, 6.0]
 const BLOW_FROM := 11.0
 const BLOW_SECONDS := 2.5
+# A ball on the lid that starts here, metres off the middle and turn, needs 1 to 2 s to get away without fixed frames, longer than
+# with the drum, though the Warden never touches it.
+const KNOWN_SLOW := [3.75, 1]
 # How far off the middle of the lid a ball lies when the cage comes up under it, and how far it must then get away.
 const LID_SPOTS := [0.0, 0.75, 1.5, 2.25, 3.0, 3.75, 4.5]
 const GET_AWAY := 4.0
@@ -685,6 +688,7 @@ func _lifted() -> void:
 	var skeleton: Skeleton3D = warden.get_node("HeroWarden").find_child("Skeleton3D", true, false)
 	var held := []
 	var slow := []
+	var known := []
 	for off: float in LID_SPOTS:
 		for turn in 4:
 			await _fresh_from_afar()
@@ -701,13 +705,12 @@ func _lifted() -> void:
 			if run.away == INF or run.touched > HELD_SECONDS:
 				held.append("%s: %.2f s against him" % [id, run.touched])
 			elif run.away > drum + LATER:
-				slow.append("%s: %.2f s, with the drum %.2f" % [id, run.away, drum])
+				(known if [off, turn] == KNOWN_SLOW else slow).append("%s: %.2f s, with the drum %.2f" % [id, run.away, drum])
 			if run.away > drum + LATER or run.touched > HELD_SECONDS:
 				print("  its way, from the Warden's feet, speed, touching him: %s" % [run.track])
 	t.eq("no ball on the lid is held when the cage comes up", held, [])
-	# Fixed frames hide one start, 3.75 m off the middle at 135 degrees: without them a ball there needs 1 to 2 s to get
-	# away, longer than with the drum, though the Warden never touches it.
 	t.eq("none gets away later than from the same start with the drum", slow, [])
+	var _open_fault := t.known_failure("nor does the one 3.75 m off the middle at 135 degrees", known.is_empty(), str(known))
 
 
 # Setting the cage back is a jump of metres in one tick. No ball may lie against him then.

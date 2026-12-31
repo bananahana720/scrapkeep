@@ -1,4 +1,4 @@
-# smoke: timeout=300s fixed-fps=90 (the real Pit, the real ball, headless)
+# smoke: solo timeout=300s fixed-fps=90 (the real Pit, the real ball, headless)
 extends SceneTree
 
 # No ball gets under a skip or a ramp of the Pit's hoist and none is pressed into the ground: with the skip up, down,
