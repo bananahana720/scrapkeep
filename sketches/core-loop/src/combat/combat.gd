@@ -6827,6 +6827,7 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 			if "thrown" in held:
 				return {}
 			held["vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * maxf(speed, Weapons.PIN_MIN_SPEED + 1.0)
+			_shows_wreck(enemy, held)
 			return held
 	if _hulks_full():
 		return {}
@@ -6836,10 +6837,15 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy), "of": enemy.get_instance_id(),
 		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft()}
 	_hulks.append(hulk)
+	_shows_wreck(enemy, hulk)
+	return hulk
+
+
+# The body goes the way of its wreck, also when a later blow turned that.
+func _shows_wreck(enemy: Node3D, hulk: Dictionary) -> void:
 	var clips := (enemy as EnemyBase).seated_clips() if enemy is EnemyBase else null
 	if is_instance_valid(clips):
 		clips.follow_hulk(hulk)
-	return hulk
 
 
 func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
