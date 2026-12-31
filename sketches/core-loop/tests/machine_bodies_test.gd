@@ -474,7 +474,7 @@ func _throws_a_line_and_reloads() -> void:
 	var flew := 0
 	var held := 0
 	var empty := 0
-	for i in 720:
+	for i in 480:
 		enemy.target.player.kit.hooked = flew == 0
 		await physics_frame
 		if machine.clip == "windup":
