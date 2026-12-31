@@ -179,19 +179,44 @@ func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 	set_process(true)
 
 
-# A thick ring lying flat, which shows something growing: the next one for the same `whose` takes its place.
-func hoop(whose: int, at: Vector3, radius: float, color: Color, width: float) -> void:
-	for old: Dictionary in hoops_of(whose):
+# A thick ring lying flat round a machine, which shows something growing: the next one takes its place, and between the
+# two it goes wherever its machine goes.
+func hoop(on: Node3D, up: float, radius: float, color: Color, width: float) -> void:
+	for old: Dictionary in hoops_of(on):
 		_bolts.erase(old)
+	var middle := _drawn_at(on)
 	var points := PackedVector3Array()
 	for i in HOOP_SEGMENTS + 1:
-		var _full := points.append(at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / HOOP_SEGMENTS) * radius)
+		var _full := points.append(middle + Vector3.UP * up + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / HOOP_SEGMENTS) * radius)
 	ribbon(points, color, width)
-	_bolts.back()["whose"] = whose
+	var latest: Dictionary = _bolts.back()
+	latest["on"] = weakref(on)
+	latest["middle"] = middle
 
 
-func hoops_of(whose: int) -> Array:
-	return _bolts.filter(func(entry: Dictionary) -> bool: return entry.get("whose", 0) == whose)
+func hoops_of(on: Node3D) -> Array:
+	return _bolts.filter(func(entry: Dictionary) -> bool: return _carried_by(entry) == on)
+
+
+static func _carried_by(entry: Dictionary) -> Node3D:
+	var whose: WeakRef = entry.get("on")
+	return whose.get_ref() if whose != null else null
+
+
+static func _drawn_at(on: Node3D) -> Vector3:
+	return on.get_global_transform_interpolated().origin
+
+
+func _carry_hoops() -> void:
+	for entry: Dictionary in _bolts:
+		var on := _carried_by(entry)
+		if on == null or not on.is_inside_tree():
+			continue
+		var middle := _drawn_at(on)
+		var was: Vector3 = entry["middle"]
+		var points: PackedVector3Array = entry["points"]
+		entry["points"] = Transform3D(Basis.IDENTITY, middle - was) * points
+		entry["middle"] = middle
 
 
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.
@@ -294,6 +319,7 @@ func _process(delta: float) -> void:
 		_beams = _age(_beams, delta)
 	if not _bolts.is_empty():
 		_bolts = _age(_bolts, delta)
+		_carry_hoops()
 	if not _flair.is_empty():
 		_flair = _age(_flair, delta)
 	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _bolts.is_empty() and _flair.is_empty():

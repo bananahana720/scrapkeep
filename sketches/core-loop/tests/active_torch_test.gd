@@ -1,4 +1,5 @@
 # PLANT --plant-ring-stays -> [14b3 one ring closes round it, step by step, and stays off its hull]
+# PLANT --plant-ring-left-behind -> [14b5 it runs along with its machine]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -58,7 +59,7 @@ func _judge_ring(heavy: Node3D) -> void:
 	var most := 0
 	for step in range(1, Torch.HEAT_STEPS):
 		torch.show_heat(heavy, heavy.get_instance_id(), (1.0 if T.plant_active("--plant-ring-stays") else float(step)) / Torch.HEAT_STEPS)
-		var mine: Array = effects.hoops_of(heavy.get_instance_id())
+		var mine: Array = effects.hoops_of(heavy)
 		most = maxi(most, mine.size())
 		if not mine.is_empty():
 			var points: PackedVector3Array = mine[0]["points"]
@@ -71,7 +72,20 @@ func _judge_ring(heavy: Node3D) -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("14b3 one ring closes round it, step by step, and stays off its hull", most == 1 and closes and wide.back() > hull + Torch.GLOW_REACH.y, "%d at once, %s, hull %.1f" % [most, wide, hull])
 	@warning_ignore("return_value_discarded")
-	_t.check("14b4 and it is a thick line", Torch.GLOW_LINE >= 0.15 and is_equal_approx(effects.hoops_of(heavy.get_instance_id())[0]["width"], Torch.GLOW_LINE))
+	_t.check("14b4 and it is a thick line", Torch.GLOW_LINE >= 0.25 and is_equal_approx(effects.hoops_of(heavy)[0]["width"], Torch.GLOW_LINE))
+	var before := heavy.global_position
+	var furthest := 0.0
+	for i in 12:
+		heavy.global_position += Vector3.RIGHT * 0.15
+		heavy.reset_physics_interpolation()
+		if not T.plant_active("--plant-ring-left-behind"):
+			effects._process(0.01)
+		var ring: PackedVector3Array = effects.hoops_of(heavy)[0]["points"]
+		var middle := (ring[0] + ring[ring.size() >> 1]) * 0.5
+		furthest = maxf(furthest, Vector2(middle.x - heavy.global_position.x, middle.z - heavy.global_position.z).length())
+	heavy.global_position = before
+	@warning_ignore("return_value_discarded")
+	_t.check("14b5 it runs along with its machine", furthest < 0.05, "%.2f m behind at most" % furthest)
 
 
 func _never() -> bool:

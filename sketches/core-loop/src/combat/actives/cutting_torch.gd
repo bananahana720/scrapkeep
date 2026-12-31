@@ -16,7 +16,7 @@ const FAN_DEG := 12.0
 const HEAT_STEPS := 8
 # The ring closes round the machine as it heats: metres off its hull, cold and hot.
 const GLOW_REACH := Vector2(2.2, 0.6)
-const GLOW_LINE := 0.18
+const GLOW_LINE := 0.3
 const GLOW_UP := 0.7
 const GLOW_COLD := Palette.VERDIGRIS
 const LIFT := 0.5
@@ -286,7 +286,7 @@ func show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
 	var effects: Effects = combat.effects
-	effects.hoop(id, at + Vector3.UP * GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)), GLOW_LINE)
+	effects.hoop(enemy, GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, 0.5 + 0.5 * hot)), GLOW_LINE)
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	if hot >= 0.5:
 		var field = _field()
