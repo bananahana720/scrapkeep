@@ -115,6 +115,8 @@ func _run() -> void:
 			await _measure("camp_" + kind, row.visual)
 		pieces.free()
 	await _glance()
+	# quirk: one more machine before the glance turns its 120 Hz check red, whichever machine it is.
+	await _through_a_blow("pit_jaw")
 	game.free()
 	quit(t.verdict())
 
@@ -480,6 +482,9 @@ func _glance() -> void:
 	crane.set_physics_process(false)
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		# The first step after the change can still have the old length, and then the ball clips the corner instead.
+		for settling in 3:
+			await physics_frame
 		var world := Node3D.new()
 		root.add_child(world)
 		var events := GameEvents.new()
