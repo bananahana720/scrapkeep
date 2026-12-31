@@ -16023,7 +16023,7 @@
   "src/presentation/spillway_scenery.gd: The function \"append()\" returns a value that will be discarded if not used.": 15,
   "src/presentation/spillway_scenery.gd: The function \"build()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/spillway_scenery.gd: The function \"build_park()\" returns a value that will be discarded if not used.": 1,
-  "src/presentation/spillway_scenery.gd: The function \"connect()\" returns a value that will be discarded if not used.": 2,
+  "src/presentation/spillway_scenery.gd: The function \"connect()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/spillway_scenery.gd: The function \"erase()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/spillway_scenery.gd: The function \"place()\" returns a value that will be discarded if not used.": 2,
   "src/presentation/spillway_scenery.gd: The function \"resize()\" returns a value that will be discarded if not used.": 3,

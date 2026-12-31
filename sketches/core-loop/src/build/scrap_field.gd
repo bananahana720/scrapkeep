@@ -1341,7 +1341,7 @@ func _lay(most: int) -> void:
 	begin_batch()
 	var now := _to_lay.slice(0, most)
 	_to_lay = _to_lay.slice(most)
-	for row in now:
+	for row: Array in now:
 		var spot: Vector3 = row[1]
 		var from: Vector3 = row[2]
 		var n: int = row[3]
