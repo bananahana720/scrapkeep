@@ -218,16 +218,14 @@ def impact_driver(s):
 
 
 def ram_plow(s):
-    """The plough of a locomotive."""
-    n = 7
-    for i in range(n):
-        x = (i - (n - 1) / 2) / ((n - 1) / 2)
-        low = -1.9 + 0.75 * abs(x)
-        s.beam((x * 0.75, 0.95, 0.0), (x * 2.05, low, 0.0), 0.32, 0.5, "steel")
+    """A bumper with teeth. They point away from the ball that wears it."""
+    s.box(4.5, 1.35, 0.95, 0, -0.55, paint="petrol", ch=0.14)
+    for x in (-1.55, -0.52, 0.52, 1.55):
+        s.beam((x - 0.24, -1.05, 0), (x + 0.24, -0.05, 0), 0.34, 1.04, "painted", "cream", 0.03)
+        s.spike((x, 0.05), (x * 1.08, 1.95), 0.5, "steel", segs=10)
     for k in (-1, 1):
-        s.beam((0, -2.0), (k * 2.25, -1.15), 0.42, 0.7, "cast")
-    s.box(2.4, 0.75, 1.0, 0, 1.15, paint="petrol")
-    s.bolts([(-0.8, 1.15), (0, 1.15), (0.8, 1.15)], 0.2, 1.0)
+        s.rod((k * 1.2, -1.15), (k * 0.75, -2.1), 0.3, 0.3, "cast")
+    s.box(2.3, 0.4, 0.8, 0, -2.05, mat="cast")
 
 
 def crystal(s, at, far, roll, r):
@@ -373,18 +371,18 @@ def slag_furnace(s):
 
 
 def basalt_ram(s):
-    """A ram's head of iron."""
-    s.slab([(-0.75, 1.35), (0.75, 1.35), (0.85, 0.3), (0.5, -1.4), (0.3, -1.85), (-0.3, -1.85), (-0.5, -1.4), (-0.85, 0.3)], 1.1, mat="stone")
+    """A ram's head of iron, with pale horns that fill its outline."""
+    s.slab([(-0.7, 1.45), (0.7, 1.45), (0.88, 0.45), (0.56, -1.3), (0.4, -1.95), (-0.4, -1.95), (-0.56, -1.3), (-0.88, 0.45)], 1.25, mat="cast")
     for k in (-1, 1):
         pts = []
         for i in range(24):
             g = i / 23
-            a = math.pi * 0.62 - g * math.tau * 1.05
-            r = 1.05 - 0.72 * g
-            pts.append((k * (1.25 + math.cos(a) * r), 0.45 + math.sin(a) * r, 0))
-        s.tube(pts, [0.42 - 0.30 * i / 23 for i in range(24)], "cast", steps=1, segs=9)
-        for z in (0.58, -0.58):
-            s.wheel(0.16, 0.1, 0.42 * k, 0.45, z, "brass", segs=8, ch=0.02)
+            a = math.pi * 0.66 - g * math.tau * 0.98
+            r = 1.2 - 0.62 * g
+            pts.append((k * (1.30 + math.cos(a) * r), 0.35 + math.sin(a) * r, 0))
+        s.tube(pts, [0.56 - 0.40 * i / 23 for i in range(24)], "painted", "cream", steps=1, segs=10)
+        for z in (0.66, -0.66):
+            s.wheel(0.2, 0.12, 0.44 * k, 0.35, z, "brass", segs=8, ch=0.02)
 
 
 def storm_capacitor(s):

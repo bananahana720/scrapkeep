@@ -226,6 +226,12 @@ void fragment() {
 		rough = mix(rough, 0.18, damp * 0.75);
 	}
 
+	// On the ball a thing is small and fast. Paler and with a cream edge it stands off the ball's dark rim and paint.
+	if (on_ball) {
+		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		col = mix(col * 1.5 + 0.015, vec3(0.86, 0.78, 0.62), edge * edge * 0.55);
+	}
+
 	// The scan's own relief, laid along the metres of UV. No tangents, so a batch needs none.
 	if (bump_depth > 0.0) {
 		vec3 px = dFdx(VERTEX);

@@ -18,6 +18,10 @@ const SETTLE_S := 1.2
 const MASS := 60.0
 const HEFT := 3
 const SLOW_MPS := 3.0
+# The first three parts are the ones a player reads a build by. The third stands at the bottom.
+const LEADS := [["ram_plow", "basalt_ram", "drop_weight"], ["gatling_heart", "long_barrel", "prism_splitter"]]
+const PAST_SHELL_M := 1.38
+const GROUND_M := -1.0
 
 var checks := T.new("craft_ball_parts_test")
 
@@ -55,6 +59,10 @@ func _run() -> void:
 	held.show_build(MASS, Parts.ids().slice(0, Accretion.MAX_PIECES), [], HEFT)
 	await _roll(shell, core)
 	_look(held, "as many as are ever drawn")
+	for leads: Array in LEADS:
+		held.show_build(MASS, leads, [], HEFT)
+		await _roll(shell, core)
+		_look_at_leads(held, leads)
 	mount.free()
 	await _look_at_stripes()
 	await _look_at_carried_thing()
@@ -106,6 +114,22 @@ func _look(held: Node3D, when: String) -> void:
 		for j in i:
 			nearest = minf(nearest, places[i].distance_to(places[j]))
 	checks.check("%s: each has a place of its own" % when, nearest > 0.2, "%.3f m apart" % nearest)
+
+
+# From the camera behind the ball the shell is a circle of 1 m. A part inside it is lost against the paint.
+func _look_at_leads(held: Node3D, leads: Array) -> void:
+	for i in leads.size():
+		var shape := held.pieces()[i].get_node(Accretion.SHAPE_NODE) as MeshInstance3D
+		var side := 0.0
+		var low := INF
+		for corner in shape.mesh.get_faces():
+			var at := shape.global_transform * corner
+			side = maxf(side, absf(at.x))
+			low = minf(low, at.y)
+		if i < 2:
+			checks.check("%s at the side breaks the ball's outline" % leads[i], side > PAST_SHELL_M, "%.3f m out" % side)
+		else:
+			checks.check("%s at the bottom stays off the ground" % leads[i], low > GROUND_M, "%.3f m from the middle" % low)
 
 
 func _look_at_scrap(held: Node3D, shell: Node3D) -> void:
