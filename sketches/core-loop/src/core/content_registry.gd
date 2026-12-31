@@ -99,7 +99,7 @@ const GOLDEN_HASHES := {
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "46f96f6409677f25a0a56673e2d126509f4b2fdfc439274694b09c8311f4cc93",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "a565e0bbb88bdd7c0815da19a444de11aef7e4b448c5edcdba0473dc7592caac",
+	"objectives.ROWS": "dee35b99fa4d31e4dc5cca3e97f3d95f8e79e73da2adbfa470cf8fbb2bf7d864",
 	"lore_rows.ROWS": "c80fa2b1c472b3ce540707cb0bfffe1e396537cd67f7a6ee171aec7d4248a939",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5179b9b5e76d86c031b852be3c37da670d19ffc2a60185a2b9b05732affdb380",
