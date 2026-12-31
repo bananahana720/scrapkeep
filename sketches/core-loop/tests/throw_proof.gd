@@ -6,6 +6,8 @@ extends "res://tests/graze_test.gd"
 # - aims_beat / aims_off: aim with a hand's error, press on the beat with a hand's error, or half a beat beside it.
 # - random: looks and presses anywhere. masher: aims, presses from the first moment on. never: does not press.
 # --player=NAME, --trials=N, --tempo=BPM, --speed=MPS
+# --mouth=METRES: no machines stand there. Each picks the mouth of a shot that wide, 12 to 28 m off, up to 70 degrees to
+# the side, and it counts when the thrown machine flies through it.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
@@ -18,6 +20,7 @@ const REACT_S := 0.3
 # Few by default, so that a run with no words ends well within a minute or two. A number to quote needs --trials=60.
 var _trials := 4
 var _tempo := 172.0
+var _mouth := 0.0
 var _mps := 24.0
 var _source := Hands.Scripted.new()
 
@@ -46,6 +49,7 @@ func _all() -> void:
 	_trials = int(_word("--trials=", _trials))
 	_tempo = _word("--tempo=", _tempo)
 	_mps = _word("--speed=", _mps)
+	_mouth = _word("--mouth=", _mouth)
 	_game.combat.heft_override = 1.0
 	Engine.physics_ticks_per_second = 60
 	MusicBeat.heard = _heard
@@ -53,7 +57,10 @@ func _all() -> void:
 	for who: String in PLAYERS:
 		if "--player=" + who not in OS.get_cmdline_user_args() and Array(OS.get_cmdline_user_args()).any(func(w: String) -> bool: return w.begins_with("--player=")):
 			continue
-		await _plays(who)
+		if _mouth > 0.0:
+			await _aims_at_a_mouth(who)
+		else:
+			await _plays(who)
 
 
 func _still(at: Vector3) -> Node3D:
@@ -62,6 +69,85 @@ func _still(at: Vector3) -> Node3D:
 	enemy.set_physics_process(false)
 	_stand(enemy, at.x, at.z)
 	return enemy
+
+
+func _aims_at_a_mouth(who: String) -> void:
+	var luck := RandomNumberGenerator.new()
+	var through := 0
+	var fell_short := 0
+	var threw := [0]
+	var note := func(_e: Node3D, _f: Vector3, _w: Vector3, _on_beat: bool) -> void: threw[0] += 1
+	_game.events.machine_thrown.connect(note)
+	for n in _trials:
+		luck.seed = 100 + n
+		_game.player.reset_to(_spot("open"))
+		_clear_away()
+		var spot := _spot("open")
+		var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+		var side := luck.randf_range(-70.0, 70.0)
+		var far := luck.randf_range(12.0, 28.0)
+		var strays := luck.randfn(0.0, deg_to_rad(HAND_DEG))
+		var late := luck.randfn(0.0, HAND_S)
+		var anywhere := luck.randf_range(-PI / 2.0, PI / 2.0)
+		var anytime := luck.randf_range(0.02, 1.2)
+		for i in 2:
+			await physics_frame
+		_game.camera.snap(Vector3.BACK)
+		_game.player.reset_to(spot, Vector3(0.0, 0.0, _mps))
+		var met := -1.0
+		var due := INF
+		var wreck := {}
+		var mouth := Vector3.INF
+		var way := Vector3.ZERO
+		var was := Vector3.INF
+		var state := "short"
+		var flown: int = threw[0]
+		for i in 200:
+			await physics_frame
+			var now := _clock()
+			var ring: RefCounted = _game.combat.machine_throw.ringing
+			if ring != null and not ring.wreck.is_empty():
+				wreck = ring.wreck
+			if met < 0.0:
+				if ring != null:
+					met = now
+					if is_instance_valid(first):
+						first.set_physics_process(true)
+					var beat := 60.0 / _tempo
+					match who:
+						"aims_beat", "aims_off":
+							due = ceilf((now + REACT_S) / beat) * beat + late + (beat * 0.5 if who == "aims_off" else 0.0)
+						"random":
+							due = now + anytime
+						"masher":
+							due = now + 0.05
+				continue
+			if mouth == Vector3.INF and now >= minf(due, met + 0.6) - 1.0 / Engine.physics_ticks_per_second:
+				var ball: Vector3 = _game.player.ball_position()
+				way = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(side))
+				mouth = ball + way * far
+				_game.camera.snap(Vector3.BACK.rotated(Vector3.UP, anywhere) if who == "random" else way.rotated(Vector3.UP, strays))
+			if now >= due:
+				_source.press = {"fire_pressed": true}
+				due = INF
+			if threw[0] > flown:
+				var alive: bool = is_instance_valid(first) and not first.is_dead()
+				if not alive and (wreck.is_empty() or not wreck.has("whole")):
+					break
+				var at: Vector3 = first.global_position if alive else wreck["at"]
+				if was != Vector3.INF and (was - mouth).dot(way) < 0.0 and (at - mouth).dot(way) >= 0.0:
+					var beside := absf((at - mouth).dot(way.cross(Vector3.UP)))
+					state = "through" if beside <= _mouth * 0.5 else "beside by %.1f m" % beside
+					break
+				was = at
+			if now > met + 2.6:
+				break
+		through += int(state == "through")
+		fell_short += int(state == "short")
+		print("PLAY %d %s, mouth %.0f m off, %.0f degrees aside" % [n, state, far, side])
+	_game.events.machine_thrown.disconnect(note)
+	print("PROOF %s into a mouth %.0f m wide: %d of %d through, %d never got that far, %d thrown" % [who, _mouth, through, _trials, fell_short, threw[0]])
+	_t.check(who + " played", _trials > 0)
 
 
 func _plays(who: String) -> void:
