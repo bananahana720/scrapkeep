@@ -1,6 +1,7 @@
 extends RigidBody3D
 
 const Watch := preload("res://src/movement/solid_watch.gd")
+const ExceptionHold := preload("res://src/movement/exception_hold.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # A ball-sized contact sampler. Only this test body is driven. Keep the
@@ -21,8 +22,12 @@ var heft_of := Callable(self, "heft")
 var tuning := Tuning.new()
 var state := preload("res://src/movement/ball_state.gd").new()
 var kit := preload("res://src/movement/augment_kit.gd").new()
+# Null for a bare stand-in. Enemies that find one here ask the whole ball, so only a test that needs it sets it.
+var exceptions: ExceptionHold
 var _center := Vector3.ZERO
 var _size := Vector3.ZERO
+var _lift := 0.0
+var _way := Basis.IDENTITY
 
 
 func setup(body_ref: PhysicsBody3D, id: String) -> void:
@@ -57,6 +62,25 @@ func locate() -> void:
 	_size = bounds.size * 0.5
 
 
+func hold_like_the_ball() -> void:
+	exceptions = ExceptionHold.new(self, Tuning.RADIUS)
+
+
+# A plate that slopes lies far below the top of the box around it. The ball then rolls over the middle of its face.
+func roll_over_face() -> void:
+	var middle := machine.global_transform * _center
+	var query := PhysicsRayQueryParameters3D.create(middle + Vector3.UP * 20.0, middle + Vector3.DOWN * 20.0, machine.collision_layer)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.get("collider") == machine:
+		var at: Vector3 = hit["position"]
+		_center = machine.global_transform.affine_inverse() * at
+		_size.y = 0.0
+		# A ball on a slope sits higher over the point below its middle.
+		var normal: Vector3 = hit["normal"]
+		_lift = Tuning.RADIUS / maxf(normal.y, 0.2) - Tuning.RADIUS
+		_way = Basis(Vector3.UP.cross(normal).normalized(), Vector3.UP.angle_to(normal)) if normal.y < 0.999 else Basis.IDENTITY
+
+
 func ball_position() -> Vector3:
 	return global_position
 
@@ -67,6 +91,10 @@ func shown_position() -> Vector3:
 
 func planar_velocity() -> Vector3:
 	return travel
+
+
+func held_heading() -> Vector3:
+	return Vector3.ZERO
 
 
 func speed_tier() -> int:
@@ -108,7 +136,8 @@ func sample(tick: int, hz: int) -> void:
 		travel = Vector3.LEFT * 24.0 * side
 		offset.z = radius * 0.5
 	if machine is StaticBody3D and _size.x > 3.0:
-		offset = Vector3.UP * (_size.y + Tuning.RADIUS - 0.25)
+		offset = Vector3.UP * (_size.y + Tuning.RADIUS + _lift - 0.25)
+		travel = _way * travel
 	shown = centre + offset + travel * time
 	global_position = shown
 	linear_velocity = travel

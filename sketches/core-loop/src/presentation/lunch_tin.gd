@@ -2,16 +2,18 @@ extends Node3D
 
 # The second lunch's tin in the ball: closed, being eaten (the lid opens and a ring closes
 # on it) or gone. It sits where the ball's model has a part `lunch` or `Tin2`; a `Tin2` is
-# the tin itself, anywhere else a grey box stands in.
+# the tin itself, anywhere else the camp's tin stands there.
 
 const SecondLunch := preload("res://src/core/second_lunch.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # On the tray to the pilot's right, in the pod's own space: the bottom of the tin.
-const SEAT := Vector3(0.36, -0.30, -0.06)
-const SIZE := Vector3(0.18, 0.16, 0.22)
-const LID_H := 0.04
-const LID_OPEN := 1.9
+# In front of the brace that runs out from the seat at z 0: further back it goes through the open tin.
+const SEAT := Vector3(0.36, -0.34, -0.16)
+# The ring's middle, over the bottom of the tin.
+const MIDDLE_M := 0.08
+const CLOSED := preload("res://assets/models/camp/story/lunch_tin_closed.glb")
+const OPEN := preload("res://assets/models/camp/story/lunch_tin_open_empty.glb")
 const RING_R := 0.17
 const RING_W := 0.04
 const RING_STEPS := 40
@@ -23,7 +25,8 @@ var _mount: Node3D
 var _pod: Node3D
 var _part: Node3D
 var _box: Node3D
-var _lid: Node3D
+var _closed: Node3D
+var _open: Node3D
 var _ring: MeshInstance3D
 var _ring_mesh := ImmediateMesh.new()
 var _drawn := -1.0
@@ -48,8 +51,8 @@ func tin_showing() -> bool:
 	return _part.visible if _is_tin(_part) else _box.visible
 
 
-func lid_angle() -> float:
-	return _lid.rotation.z
+func lid_open() -> bool:
+	return _box.visible and _open.visible and not _closed.visible
 
 
 func _process(_delta: float) -> void:
@@ -61,7 +64,8 @@ func _process(_delta: float) -> void:
 		_part.visible = there
 	_box.visible = there and not own
 	var done: float = _lunch.progress() if state == SecondLunch.Tin.EATING else 0.0
-	_lid.rotation.z = -done * LID_OPEN
+	_open.visible = done > 0.0
+	_closed.visible = not _open.visible
 	_ring.visible = done >= RING_FROM
 	if _ring.visible:
 		_draw_ring(done)
@@ -88,28 +92,21 @@ static func _is_tin(part) -> bool:
 
 
 func _build_box() -> void:
-	var grey := Palette.solid(Color(0.56, 0.56, 0.58))
 	_box = Node3D.new()
+	# Its back is on the far side from the pilot, so the lid opens away.
+	_box.rotation.y = -PI * 0.5
 	add_child(_box)
-	var body_h := SIZE.y - LID_H
-	_box.add_child(_slab(Vector3(SIZE.x, body_h, SIZE.z), Vector3(0.0, body_h * 0.5, 0.0), grey))
-	# The hinge is on the far side from the pilot, so the lid opens away.
-	_lid = Node3D.new()
-	_lid.position = Vector3(SIZE.x * 0.5, body_h, 0.0)
-	_box.add_child(_lid)
-	var seam := Palette.solid(Color(0.7, 0.7, 0.72))
-	_lid.add_child(_slab(Vector3(SIZE.x, LID_H, SIZE.z), Vector3(-SIZE.x * 0.5, LID_H * 0.5, 0.0), seam))
+	_closed = _stand(CLOSED)
+	_open = _stand(OPEN)
+	_open.visible = false
 
 
-func _slab(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.material_override = mat
-	view.position = at
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return view
+func _stand(scene: PackedScene) -> Node3D:
+	var tin := scene.instantiate() as Node3D
+	for view: GeometryInstance3D in tin.find_children("*", "GeometryInstance3D", true, false):
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_box.add_child(tin)
+	return tin
 
 
 func _build_ring() -> void:
@@ -131,7 +128,7 @@ func _build_ring() -> void:
 func _draw_ring(done: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var face := camera.global_basis if camera != null else Basis.IDENTITY
-	_ring.global_transform = Transform3D(face, global_transform * Vector3(0.0, SIZE.y * 0.5, 0.0))
+	_ring.global_transform = Transform3D(face, global_transform * Vector3(0.0, MIDDLE_M, 0.0))
 	if is_equal_approx(done, _drawn):
 		return
 	_drawn = done
