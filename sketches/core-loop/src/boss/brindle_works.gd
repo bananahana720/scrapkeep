@@ -423,9 +423,13 @@ func stuck() -> bool:
 # Which telling of the words is due. They come as a round begins, again for his last plate, and once more to a
 # player who then gains nothing for long, or who asks by a shot at the admiral.
 func telling(phase: int) -> String:
-	if hits == 0 and not _pointed and _since_gain < _patience * 2.0:
-		return "start"
-	return "last" if phase == 3 and last_ask(phase) and _since_gain < _patience * 2.0 else "again"
+	var due := "again"
+	if _since_gain < _patience * 2.0:
+		if hits == 0:
+			due = "start"
+		elif phase == 3 and last_ask(phase):
+			due = "last"
+	return due + "_asked" if _pointed else due
 
 
 # One more of what this phase asks for, and it is over.
