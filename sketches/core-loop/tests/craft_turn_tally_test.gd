@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/combat/tally_kit.gd _taggable
+# guards: src/movement/player_ball.gd _on_leapt_machine
+# guards: src/combat/combat.gd _hit
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

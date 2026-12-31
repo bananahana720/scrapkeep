@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/combat/dispatcher.gd _build_tool
+# guards: src/combat/lobber.gd _step_attack proxy_transform setup
+# guards: src/combat/horde_skin.gd capture
 # The crew machines in assets/models/machines: what stands in the fight, that it changes nothing about
 # the fight, what a hit and a far view make of it, and that its parts come off and come back.
 

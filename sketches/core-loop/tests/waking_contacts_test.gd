@@ -1,5 +1,8 @@
 # smoke: timeout=300s (ten climbs and roll-ins on the real ball; 90 s alone, twice that beside other jobs)
 extends SceneTree
+# guards: src/combat/warden.gd work
+# guards: src/presentation/arena_waking_machine.gd work take_stage drowse _build_hub
+# guards: src/presentation/arena_waking_sieve.gd finale_seen
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

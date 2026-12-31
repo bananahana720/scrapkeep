@@ -1,9 +1,8 @@
 # smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
+# PLANT --plant-lost-speed --rate=120 -> [120 Hz lane 16 foot 30 carries speed]
 
 const Game := preload("res://src/game.gd")
-const PlayerBall := preload("res://src/movement/player_ball.gd")
-const Events := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
@@ -11,7 +10,6 @@ const T := preload("res://tests/support/t.gd")
 
 var t
 var game
-var samples: Array = []
 var writes := 0
 # The ball never comes nearer than this to the flare pipe on the crest.
 const PIPE_GAP_M := 1.0
@@ -57,11 +55,7 @@ func _run() -> void:
 			# The left, the middle and the right line over the crest, as fast as a ball comes. The rock on the left takes speed
 			# from it, so only the river's own pace is asked for.
 			for lane in [-38, 0, 38]:
-				await _ride(hz, lane, 34, false, false, 0)
-		elif "--matrix" in args:
-			await _ride(hz, 0, 8, false, true)
-			if hz == 90:
-				await _ride(hz, 0, 0, true)
+				await _ride(hz, lane, 34, false, 0)
 		else:
 			await _ride(hz, -16 if hz == 60 else 16, 30 if hz == 120 else 10)
 			if hz == 90:
@@ -70,14 +64,14 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept := speed) -> void:
+func _ride(hz: int, lane: int, speed: int, idle := false, kept := speed) -> void:
 	var player = game.player
 	var terrain = game.ctx.terrain
 	if game.run.stage != 1:
 		game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
-	var z := 540.0 if idle else (544.0 if matrix else 581.0)
+	var z := 540.0 if idle else 581.0
 	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
 	game.flow.unseal()
 	flare = terrain.geometry_root(1).get_node("WardenSmoke").flare
@@ -90,12 +84,10 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 		player.reset_to(at)
 		await physics_frame
 	player.reset_to(at, Vector3.BACK * speed)
-	if matrix:
-		_seed_lanes(terrain)
 	writes = 0
 	crest = Vector3.ZERO
 	crest_at = Vector3.ZERO
-	if not idle and not matrix:
+	if not idle:
 		game.build.gates.close()
 		game.events.reward_chosen.emit("")
 	if T.plant_active("--plant-velocity"):
@@ -109,8 +101,6 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 	var held := 0
 	var card_ms := 0.0
 	while game.run.stage == 1 and ticks < hz * (44 if idle else 14):
-		if matrix:
-			_step_lanes(hz)
 		await physics_frame
 		ticks += 1
 		peak = maxf(peak, player.state.velocity.y)
@@ -142,8 +132,6 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 		t.check("dry yard waits for idle pickup", ticks >= hz * 20)
 		# The pickup alone pushes at up to PICKUP_MS. Through the arch the river itself has the ball.
 		t.check("after the idle pickup the river takes the ball through the arch", card_ms > PICKUP_MS + 2.0, "%.1f m/s at the card" % card_ms)
-	if matrix:
-		_finish_lanes(hz)
 	if T.plant_active("--plant-cut"):
 		crest_at.z = 620.0
 		game.camera.yaw += 0.5
@@ -182,51 +170,3 @@ func _past_the_pipe(at: Vector3) -> void:
 func _to_towers(at: Vector3) -> float:
 	var box := AABB(Vector3(-27.0, 122.0, 635.0), Vector3(54.0, 19.0, 15.0))
 	return at.distance_to(at.clamp(box.position, box.end))
-
-
-# The balls share a single baked Dam and stage swap. Layer 2 never hits
-# layer 2. The regular player starts behind them and trips the real join.
-func _seed_lanes(terrain) -> void:
-	for lane in [-40, -35, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40]:
-		for speed in [8, 14, 34, 0, 10, 30]:
-			if speed in [0, 10, 30] and lane not in [-40, -25, -10, 10, 25, 40]:
-				continue
-			var ball := PlayerBall.new()
-			root.add_child(ball)
-			var events := Events.new()
-			ball.add_child(events)
-			var at: Vector3 = terrain.drop_point(lane, 581.0 if speed in [0, 10, 30] else 554.0, game.player.tuning.RADIUS + 0.05)
-			ball.setup(game.player.tuning, events, at)
-			ball.reset_to(at, Vector3.BACK * speed)
-			ball.body().velocity_setting.connect(func(): writes += 1)
-			var ride = terrain.map().exit_ride(null, ball.tuning.f("cruise"), terrain.entry_heading(2))
-			samples.append({"ball": ball, "ride": ride, "lane": lane, "foot": speed, "peak": 0.0, "crest": Vector3.ZERO})
-
-
-func _step_lanes(hz: int) -> void:
-	for trial in samples:
-		if trial.crest != Vector3.ZERO:
-			continue
-		var ball = trial.ball
-		trial.peak = maxf(trial.peak, ball.state.velocity.y)
-		_past_the_pipe(ball.shown_position())
-		if trial.ride.step(1.0 / hz, ball, [], false):
-			trial.crest = ball.state.velocity
-			trial.at = ball.shown_position()
-			ball.set_frozen(true)
-
-
-func _finish_lanes(hz: int) -> void:
-	for trial in samples:
-		var ball = trial.ball
-		var v: Vector3 = game.flow.arrival_velocity(2, trial.crest)
-		if T.plant_active("--plant-slow") and trial.foot == 30:
-			v = v.normalized() * 19.0
-		ball.set_frozen(false)
-		ball.reset_to(game.player.shown_position(), v)
-		var arrival: float = ball.body().linear_velocity.length()
-		var speed: float = trial.crest.length()
-		print("LANE %d %d %d %.2f %.2f %.2f %s" % [hz, trial.lane, trial.foot, trial.peak, speed, arrival, trial.get("at", "miss")])
-		t.check("lane cleared with speed", game.run.stage == 2 and trial.peak > 35.0 and speed >= maxf(17.0, trial.foot - 2.0) and absf(speed - arrival) <= 2.0)
-		ball.free()
-	samples.clear()

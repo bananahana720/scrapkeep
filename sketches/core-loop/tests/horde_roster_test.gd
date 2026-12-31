@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/rogue.gd flash _refresh_priority
+# guards: src/combat/rival.gd look_who_leads
 
 const Coat := preload("res://src/combat/salvage_cast.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/movement/chase_camera.gd frame_pod _seeded_shake_rng
+# guards: src/presentation/presentation.gd _process
 
 # PLANT --plant-framing-input -> [60 Hz the moving view never steers the sight line]
 # PLANT --plant-reticle-centre -> [b5 the reticle follows the shot through parallax]

@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60
 extends "res://tests/support/stay_rig.gd"
+# guards: src/world/activities.gd _pickup_lift _watch_pickup _finish
 
 # The prize of a broken camp hangs over its wreck. However tall the wreck is, a ball that rolls through on the ground
 # takes the prize, and one that passes high over it does not.

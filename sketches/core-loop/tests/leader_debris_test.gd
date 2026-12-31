@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/world/death_leavings.gd leave
+# guards: src/combat/prop_crew.gd leave_roof
+# guards: src/world/events/rubble_fall.gd _commit
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

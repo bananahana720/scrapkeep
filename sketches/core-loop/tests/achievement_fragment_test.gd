@@ -188,8 +188,9 @@ func _live() -> void:
 	flow.retry_stage()
 	_t.check("L2 the arena retry earns nothing", not profile.earned("mind_quieted"), "retried mid-fight")
 	mod = Harness.module(game, 3)
-	var won_frames: int = await _pace(mod)
+	var won_frames := 0
 	if not T.plant_active("--plant-no-win"):
+		won_frames = await _pace(mod)
 		await _settle(wins)
 	print("fragment: first victory after %d frame(s) post-retry" % won_frames)
 	_t.check("L3 the Mind fell", not Harness._alive(Harness.target(mod)) and wins.size() == 1, "%d frames" % won_frames)

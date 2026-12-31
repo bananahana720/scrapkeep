@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/enemy.gd flash _apply_knock absorbs_hit
 
 # A rolling ball rams a machine. When the machine feels it, it lights up. While it changes over and feels nothing,
 # it stays as dark as it was.

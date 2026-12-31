@@ -1,5 +1,6 @@
 extends SceneTree
 
+const SaveFolder := preload("res://src/core/save_folder.gd")
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
 const Page := preload("res://src/dev/sandbox_page.gd")
@@ -224,7 +225,7 @@ func _check_own_sheets() -> void:
 
 
 func _check_save_folders() -> void:
-	for row in [[true, "user://sandbox"], [false, "user://"]]:
+	for row in [[true, "user://sandbox"], [false, SaveFolder.DIR]]:
 		var game = Game.new()
 		game.table = "park"
 		game.sandbox = row[0]

@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=300s (two parks, from the gates into what comes after them)
 extends SceneTree
+# guards: src/ui/hud.gd _drop_owed setup
 
 # A message that waits behind a gate's name belongs to that place. Whoever rolls on through the gate leaves it behind: it
 # does not come up in the flight, over the next boss or in the next park. Park 2 leads into a boss, park 1 into a park.
