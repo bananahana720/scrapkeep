@@ -119,8 +119,6 @@ var _dismiss_wired := {}
 var _impulse_wired := {}
 var _windup_states := {}
 var _phase_windups := {}
-# A recording this much shorter than its wind-up starts at once: the ear takes its end for the blow.
-const WARNS_LATE_S := 0.12
 # Every wind-up that is shown: its sign, what attack_warning() returned for its sound, and whether that ends with the blow.
 var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
@@ -551,10 +549,9 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 		var said := func(left: float) -> Dictionary:
 			return audio.attack_warning(cue.sound, heard_at, left, enemy.telegraph() if enemy.has_method("telegraph") else null,
 				1.0, 0.0, cue.ends_with_windup)
-		# Its last hit is the blow, so in a longer wind-up it starts later.
-		var early: float = remaining - SfxBank.stream(cue.sound).get_length() if cue.ends_with_windup else 0.0
-		if early > WARNS_LATE_S:
-			shown.later = {"in": early, "left": remaining - early, "say": said, "by": weakref(enemy)}
+		var waits := WindupRows.waits_s(cue, remaining, SfxBank.stream(cue.sound).get_length())
+		if waits > 0.0:
+			shown.later = {"in": waits, "left": remaining - waits, "say": said, "by": weakref(enemy)}
 		else:
 			shown.warning = said.call(remaining)
 
@@ -567,9 +564,11 @@ func _say_later(delta: float) -> void:
 		later["in"] = float(later["in"]) - delta
 		if float(later["in"]) > 0.0:
 			continue
-		shown.erase("later")
-		if (later["by"] as WeakRef).get_ref() != null:
-			shown["warning"] = (later["say"] as Callable).call(float(later["left"]))
+		shown["later"] = {}
+		var by: WeakRef = later["by"]
+		var say: Callable = later["say"]
+		if by.get_ref() != null:
+			shown["warning"] = say.call(float(later["left"]))
 
 
 # A wind-up that was `called_off` takes its sign and its sound away with it.

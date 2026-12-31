@@ -4,6 +4,9 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
+const LATE_S := 0.12
+
+# `general` names the attacks that keep the general warning of their mark: a charge is an engine that winds up.
 const ROWS := {
 	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["wind_s"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
@@ -11,7 +14,7 @@ const ROWS := {
 	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "lob_draw", "ends_with_windup": true, "attacks": {"E02": ["TELEGRAPH"]},
 		"idle": {"style": "breathe", "amplitude": 0.03, "beats": 2.5}, "death": {"style": "collapse", "parts": 6, "seconds": 0.6,
 			"shell": {"kit": "Mortar", "split": 0.12, "size": 1.14, "paint": Color("ab5641")}}},
-	"miniboss": {"color_role": "hazard", "shape": "burst", "sound": "warn_hammer", "ends_with_windup": true, "attacks": {"E03": ["slam_crouch", "SLAM_LEAP"], "E04": ["charge_brace"]},
+	"miniboss": {"color_role": "hazard", "shape": "burst", "sound": "warn_hammer", "general": ["E04"], "ends_with_windup": true, "attacks": {"E03": ["slam_crouch", "SLAM_LEAP"], "E04": ["charge_brace"]},
 		"idle": {"style": "breathe", "amplitude": 0.025, "beats": 2.5}, "death": {"style": "scatter", "parts": 8, "seconds": 0.7,
 			"shell": {"kit": "Plated", "split": 0.11, "size": 1.58, "paint": Color("a9422d")}}},
 	"vault": {"color_role": "neutral", "shape": "none", "sound": "none", "attacks": {"none": []},
@@ -139,8 +142,15 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 		lead += float(value)
 	var shape: String = EventKinds.attack_glyph(attack) if spec.attacks.size() > 1 else spec.shape
 	return {"attack": attack, "phase": "none" if attack == EventKinds.NONE else "windup",
-		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound,
+		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": EventKinds.NONE if attack in spec.get("general", []) else spec.sound,
 		"heard_from_body": spec.get("heard_from_body", false), "ends_with_windup": spec.get("ends_with_windup", false)}
+
+
+# How long a sound of this length waits, so that its last hit is the blow. One a little too short starts at once: the ear
+# takes its end for the blow.
+static func waits_s(cue: Dictionary, remaining: float, sound_s: float) -> float:
+	var early := remaining - sound_s
+	return early if cue.get("ends_with_windup", false) and early > LATE_S else 0.0
 
 
 static func remaining_seconds(cue: Dictionary, progress: float) -> float:

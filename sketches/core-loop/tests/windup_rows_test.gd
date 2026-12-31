@@ -66,6 +66,9 @@ func _walk() -> void:
 				continue
 			var expected := _expected(enemy, attack)
 			_report("lead " + attack, is_equal_approx(cue.lead_seconds, expected), "row %.3f s, enemy %.3f s" % [cue.lead_seconds, expected])
+			if cue["ends_with_windup"] and cue["sound"] != EventKinds.NONE:
+				var lasts := SfxBank.stream(String(cue["sound"])).get_length()
+				_report("ends at the blow " + attack, absf(expected - lasts) <= WindupRows.LATE_S, "%s lasts %.2f s, the wind-up %.2f s" % [cue["sound"], lasts, expected])
 			_report("cue " + attack, cue.color_role in EventKinds.COLOR_ROLES and cue.shape in EventKinds.SHAPES
 				and (cue.sound == EventKinds.NONE or SfxBank.has_recipe(cue.sound)), "resolved cue has a valid role, shape and bank id")
 			if attack == EventKinds.NONE:
@@ -101,6 +104,20 @@ func _reserved(kind: String, spec: Dictionary) -> void:
 		var row := EventKinds.attack_row(attack)
 		_report("reserved " + attack, holders == [kind] and row.get("owner_kind", "") == "roster" and row.get("owner", "") == kind
 			and spec.shape == EventKinds.attack_glyph(attack), "%s reserves it; held by %s, owner %s" % [kind, holders, row.get("owner", "")])
+
+
+# Two machines that warn alike are one machine to the ear. The two fishers of the crane's crew share the winch they hang on.
+func _own_voices() -> void:
+	var named := {}
+	for kind: String in WindupRows.ROWS:
+		var row: Dictionary = WindupRows.ROWS[kind]
+		if row["sound"] != EventKinds.NONE and row["sound"] != "warn_winch":
+			_report("own voice " + kind, not named.has(row["sound"]), "%s, also of %s" % [row["sound"], named.get(row["sound"], "nobody")])
+			named[row["sound"]] = kind
+	for kind: String in ["pit_jaw", "mag_trapper", "dispatcher", "gap_net", "plated_brute", "ballast_heavy", "winch_drone", "mind_hand", "reactor_relic", "miniboss", "swarm_remnant"]:
+		_report("has a voice " + kind, WindupRows.ROWS[kind]["sound"] in named, "")
+	var cue := {"ends_with_windup": true}
+	_report("a sound shorter than its wind-up waits", is_equal_approx(WindupRows.waits_s(cue, 1.85, 1.2), 0.65) and WindupRows.waits_s(cue, 1.0, 1.4) == 0.0, "")
 
 
 func _glyphs() -> int:
@@ -204,6 +221,7 @@ func _run() -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	_walk()
+	_own_voices()
 	_signal_path()
 	_state_path()
 	_game.free()

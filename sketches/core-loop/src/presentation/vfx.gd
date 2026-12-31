@@ -1112,12 +1112,13 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 
 
 # A sign about the ball rolls along with it: a fast ball leaves one that stays behind out of the picture in a moment.
-func ball_glyph(kind: String, offset: Vector3, size_from: float, size_to: float, life: float, facing := Vector3.ZERO, shape := "") -> void:
+func ball_glyph(kind: String, offset: Vector3, size_from: float, size_to: float, life: float, facing := Vector3.ZERO, shape := "") -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	var ball: Vector3 = player.shown_position()
 	var slot := glyph(kind, ball + offset, size_from, size_to, life, facing, shape, Color(0, 0, 0, 0), "P1")
 	if not slot.is_empty():
 		slot["on_ball"] = offset
+	return slot
 
 
 func end_glyph(slot: Dictionary, at: Vector3) -> void:
