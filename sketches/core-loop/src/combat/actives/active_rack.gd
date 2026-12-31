@@ -219,15 +219,15 @@ func press() -> String:
 
 func _release() -> void:
 	var row := _row(active_id)
-	# Its own kills can add to `bonus` while it goes off: what it carries is what was saved before.
+	# Its own kills add to `bonus` while it goes off. A second blast grows by them; the count told below is what was saved before.
 	var carried := bonus
 	var count: int = _kinds[active_id].fire(self, row, carried)
 	if ctx.build != null and ctx.build.has_method("maker_fires_twice") and ctx.build.maker_fires_twice():
-		count += int(_kinds[active_id].fire(self, row, carried))
+		count += int(_kinds[active_id].fire(self, row, bonus))
 	if ctx.run != null and Consumables.consume_overload_fuse(ctx.run):
 		echo_fires += 1
 		if _kinds[active_id].has_method("fire_echo"):
-			count += int(_kinds[active_id].fire_echo(self, row, carried, Consumables.OVERLOAD_ECHO_MULT))
+			count += int(_kinds[active_id].fire_echo(self, row, bonus, Consumables.OVERLOAD_ECHO_MULT))
 		else:
 			count += Consumables.echo_active_fallback(ctx, combat, active_id, Consumables.OVERLOAD_ECHO_MULT)
 	if carried > 0: ctx.events.overflow_cashed.emit(active_id, carried)
