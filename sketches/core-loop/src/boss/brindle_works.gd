@@ -115,6 +115,12 @@ var _spar: MeshInstance3D
 var _wheels: Array[Node3D] = []
 
 
+# It joins the tree in build(). Without it nobody else frees it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(toss) and toss.get_parent() == null:
+		toss.free()
+
+
 func build(arena, ship, ctx, burst: Callable) -> void:
 	_river = arena.get_node_or_null("RiverIntake")
 	_burst = burst

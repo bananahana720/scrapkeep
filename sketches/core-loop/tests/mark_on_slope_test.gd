@@ -133,6 +133,7 @@ func _run() -> void:
 	marks_tilt.setup(zero_ground, 1)
 	holder.add_child(marks_tilt)
 	var tilt_node: MeshInstance3D = marks_tilt.landing("tilted", tilt_at, RADIUS_M)
+	marks_tilt.add_child(tilt_node)
 	await physics_frame
 	await physics_frame
 	var tilt_want := func(_x: float, z: float) -> float: return _plate_top_y(tilt_at, TILT_DEG, z)
@@ -147,6 +148,7 @@ func _run() -> void:
 	marks_flat.setup(zero_ground, 1)
 	holder.add_child(marks_flat)
 	var flat_node: MeshInstance3D = marks_flat.landing("flat", flat_at, RADIUS_M)
+	marks_flat.add_child(flat_node)
 	await physics_frame
 	await physics_frame
 	var flat_want := func(_x: float, _z: float) -> float: return PLATE_Y
@@ -182,6 +184,7 @@ func _run() -> void:
 	marks_mov.setup(zero_ground, 1)
 	holder.add_child(marks_mov)
 	var mov_node: MeshInstance3D = marks_mov.landing("moving", mov_at, RADIUS_M)
+	marks_mov.add_child(mov_node)
 	await physics_frame
 	await physics_frame
 	var mov_want := func(_x: float, z: float) -> float: return _plate_top_y(mov_at, TILT_DEG, z)
@@ -198,6 +201,7 @@ func _run() -> void:
 	holder.add_child(marks_edge)
 	var edge_target := Vector3(90.0, PLATE_Y + 1.2, 0.0)
 	var edge_node: MeshInstance3D = marks_edge.landing("edge", edge_target, RADIUS_M)
+	marks_edge.add_child(edge_node)
 	await physics_frame
 	await physics_frame
 	var edge_mesh := edge_node.mesh as ArrayMesh
@@ -220,6 +224,7 @@ func _run() -> void:
 	holder.add_child(marks_gnd)
 	var gnd_pt := Vector3(120.0, float((flat_ground.call(120.0, 20.0, 0.0) as Vector3).y), 20.0)
 	var gnd_node: MeshInstance3D = marks_gnd.landing("ground_check", gnd_pt, RADIUS_M)
+	marks_gnd.add_child(gnd_node)
 	await physics_frame
 	await physics_frame
 	var new_arr := (gnd_node.mesh as ArrayMesh).surface_get_arrays(0)
