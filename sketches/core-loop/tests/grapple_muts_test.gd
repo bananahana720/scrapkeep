@@ -657,6 +657,8 @@ func _check_wrecking_flail_gameplay() -> void:
 	@warning_ignore("unsafe_method_access")
 	var driller: Variant = _combat.spawn_enemy("drill_crew", ball_at + Vector3(1.2, 0.0, -2.2))
 	await _sim(2)
+	# As a leader stands in the park: larger than its file.
+	brute.scale = Vector3.ONE * 1.35
 	var plates_before: int = brute.plates
 	var wore := [_wears_armour(brute), _wears_armour(driller)]
 	var flung_before := _flung()
@@ -676,7 +678,7 @@ func _check_wrecking_flail_gameplay() -> void:
 	_t.check("7. the brute's armour flies off when the flail takes it", brute.plates == 0 and not _wears_armour(brute) and _flung() > flung_before,
 		"plates %d, still drawn %s, pieces in the air %d" % [brute.plates, _wears_armour(brute), _flung() - flung_before])
 	@warning_ignore("return_value_discarded")
-	_t.near("7. it flies off as big as it was worn", _flung_size(), (brute.find_child("BrutePlates", true, false) as Node3D).global_basis.get_scale().x, 0.01)
+	_t.near("7. it flies off as big as it was worn", _flung_size(), 1.35, 0.01)
 	@warning_ignore("return_value_discarded")
 	_t.check("7. the drill crew's shield comes off when the flail takes it", driller.plates == 0 and not _wears_armour(driller),
 		"plates %d, still drawn %s" % [driller.plates, _wears_armour(driller)])
