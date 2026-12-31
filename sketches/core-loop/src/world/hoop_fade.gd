@@ -509,9 +509,10 @@ func _end() -> void:
 	_is_fading = false
 	_alpha = 1.0
 	for e in _entries:
-		for copy: Node in e["copies"]:
+		# A copy leaves the world with the view it hangs on, so it may be gone already.
+		for copy: Variant in e["copies"]:
 			if is_instance_valid(copy):
-				copy.queue_free()
+				(copy as Node).queue_free()
 		e["copies"] = []
 		var view = e["view"]
 		if is_instance_valid(view):
