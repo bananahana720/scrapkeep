@@ -70,5 +70,5 @@ func _run() -> void:
 	for i in Strokes.ROOM[Strokes.Kind.ARC] + 50:
 		behind.arc(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE)
 	await process_frame
-	_t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
+	var _fits := _t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
 	quit(_t.verdict())
