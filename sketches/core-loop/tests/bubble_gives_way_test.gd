@@ -38,8 +38,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #          words excepted
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
 #   B2     an intro waits behind a hello that is waiting its own turn
-#   O1-O4  in a named fight the line that says what to do and the talk never stand together: the one that is up is read
-#          first, a danger call excepted
+#   O1-O5  in a named fight the line that says what to do and the talk never stand together: the one that is up is read
+#          first, a danger call and a finished job excepted
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
 # PLANT --plant-no-shot -> [W7 a shot under the title ends it]
@@ -467,6 +467,7 @@ func _orders() -> void:
 	var talking := busy.showing() == "moss"
 	_t.check("O3 while somebody speaks a new order waits, and one that is up already stands",
 		talking and hud.foe_talks_over("Do that") and not hud.foe_talks_over("Do this"), "holder '%s'" % busy.showing())
+	_t.check("O5 that a job is done never waits", not hud.foe_talks_over("Done", true))
 	_bubble.stand_down()
 	busy.drop_all()
 	_t.check("O4 and comes when they have done", not hud.foe_talks_over("Do that"), "holder '%s'" % busy.showing())

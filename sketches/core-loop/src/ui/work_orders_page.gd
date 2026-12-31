@@ -11,6 +11,8 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Departures := preload("res://src/ui/departures.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -70,6 +72,11 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", UiTokens.GAP_M)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var top_pad := Control.new()
+	top_pad.custom_minimum_size.y = UiTokens.GAP_S
+	top_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_pad)
 
 	var header := PanelContainer.new()
 	header.name = "DispatchHeader"
@@ -424,6 +431,12 @@ func _show_contracts() -> void:
 		btn.text = "%s\n%s" % [row.title, detail]
 		btn.get_node("Action").text = action
 		btn.accessibility_description = action
+		if Makers.pages != "":
+			var word: Label = btn.get_node("Action")
+			word.hide()
+			var board: Departures = Departures.on(btn)
+			board.announce(row.title, action, detail, btn.icon, open)
+			continue
 		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
 
 

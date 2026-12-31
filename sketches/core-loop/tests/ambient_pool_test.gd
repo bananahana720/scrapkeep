@@ -157,7 +157,19 @@ func _react() -> void:
 	_t.check("a scattered row of 4 circles on 4 different orbits (%d)" % orbits.size(), orbits.size() == 4)
 	var quail := _pool([_home("dusk_quail")])
 	_run_for(quail, 3.0, _input(Vector3(0.0, 0.0, 100.0)))
-	_run_for(quail, 4.0, _input(Vector3(0.0, 0.0, 100.0), threat))
+	# After its run it plays the reaction at full size and unsunk for HIDE_SHOW_S, and only then goes.
+	var q: AmbientPool.Member = quail.members[0]
+	var stand := q.pos.y - _ground(q.pos.x, q.pos.z)
+	var shown := 0.0
+	var gone := 0.0
+	while q.state != "hidden" and gone < 4.0:
+		quail.step(DT, _input(Vector3(0.0, 0.0, 100.0), threat))
+		gone += DT
+		if q.loop == "react" and q.fade > 0.99 and q.pos.y - _ground(q.pos.x, q.pos.z) > stand - 0.01:
+			shown += DT
+	var hide_s := AmbientPool.HIDE_RUN_S + AmbientPool.HIDE_SHOW_S + AmbientPool.HIDE_SINK_S
+	var _said_1 := _t.check("hide kind shows its reaction in full size first", shown >= AmbientPool.HIDE_SHOW_S - DT, "%.1f s" % shown)
+	var _said_2 := _t.check("hide kind is gone soon after", gone <= hide_s + DT * 2.0, "%.1f s of %.2f" % [gone, hide_s])
 	_t.check("hide kind is hidden", quail.members[0].state == "hidden" and quail.members[0].fade <= 0.001 and quail.drawn().is_empty())
 	var keeper := _pool([_home("weir_keeper")])
 	_run_for(keeper, 3.0, _input(Vector3(0.0, 0.0, 100.0)))

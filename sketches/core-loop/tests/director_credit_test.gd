@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const SEEDS := 20
 const SECONDS := 30 * 60
 const H := 0.5
-const EXPECTED_FIXED_CHECKS := 1131  # D7 restored *_linked & W3 biome packs (+5 packs over 1126)
+const EXPECTED_FIXED_CHECKS := 1141  # D7 restored *_linked & W3 biome packs (+5 packs over 1126)
 
 var _t := T.new("director_credit_test")
 
@@ -202,6 +202,8 @@ func _calibration() -> void:
 		for seed_value in SEEDS:
 			for mode in ["interval", "credit"]:
 				var d = _director(seed_value, Park.of(1), mode)
+				# The clocks are compared, and a horde's rhythm holds back the one alone.
+				d.rhythm = null
 				for step in int(600.0 / H):
 					d.stage_time = dial * Director.TIER_SECONDS
 					totals[mode] += d.advance(H, 0).size()
