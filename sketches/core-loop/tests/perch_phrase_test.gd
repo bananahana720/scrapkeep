@@ -2,6 +2,7 @@
 extends SceneTree
 # PLANT --plant-calls-in-flight -> [no call begins while the hand flies]
 # PLANT --plant-behind-post -> [the post with the bolt never hides the jar]
+# PLANT --plant-first-place -> [between the real posts every call hangs its jar]
 # PLANT --plant-forgets -> [the hand that gets up under a call still calls its jar]
 
 # What the hand calls down on the summit, on a flat floor with a ball that rolls straight: the same phrase for the same
@@ -48,6 +49,8 @@ class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
 		_loose(what)
 	func carry(home: Vector3, spire: Vector3, post := Vector3.INF) -> void:
 		super(home, spire, Vector3.INF if T.plant_active("--plant-behind-post") else post)
+	func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
+		return _keep_off[2] if T.plant_active("--plant-first-place") else super(ball, run)
 	func shut(at: Vector3) -> void:
 		super(at)
 		if T.plant_active("--plant-forgets"):
@@ -152,6 +155,7 @@ func _run() -> void:
 		_jar(left)
 		_gets_up_under_a_call(left)
 	_jar_past_the_post()
+	_jar_between_the_posts()
 	_fetching_four()
 	_kept_clear()
 	_coming_blow()
@@ -344,6 +348,26 @@ func _jar_past_the_post() -> void:
 					nearest = minf(nearest, past.distance_to(post))
 			var _a := t.check("the post with the bolt never hides the jar", nearest > 1.8 and nearest < INF, "heading %.1f, %.0f m aside: %.1f m" % [heading, aside, nearest])
 			yard.close()
+
+
+# Between the real posts, taken at any heading: the hand that calls its jar hangs one, away from the spire.
+func _jar_between_the_posts() -> void:
+	var post := Vector3(39.0, 128.0, 447.5)
+	var home := Vector3(-39.0, 128.0, 447.5)
+	var spire := Vector3(0.0, 128.0, 470.0)
+	var lost: Array[float] = []
+	for i: int in 9:
+		var heading := deg_to_rad(-80.0 + 20.0 * i)
+		var yard := Yard.new(spec, 4)
+		var _taken := yard.carry.take()
+		var run := Vector3.LEFT.rotated(Vector3.UP, heading)
+		yard.roller.travel = run * 20.0
+		yard.roller.at = post - run * 4.0
+		yard.phrase.carry(home, spire, post)
+		if yard.until_hung(0.0).is_empty():
+			lost.append(rad_to_deg(heading))
+		yard.close()
+	var _a := t.eq("between the real posts every call hangs its jar", lost, [])
 
 
 func _jar(left: int) -> void:
