@@ -42,6 +42,7 @@ func _initialize() -> void:
 	_called_outside()
 	_drives_up()
 	_waves()
+	_spent()
 	_no_room()
 	_signs_run_out()
 	_camp_crew()
@@ -244,6 +245,38 @@ func _waves() -> void:
 	resting.rhythm.phase = Rhythm.Phase.REST
 	var sent := _sent_at(resting, 11.0).size()
 	told = _t.check("no wave in the rest", sent == 0 and resting.rhythm.phase == Rhythm.Phase.REST, "%d sent" % sent)
+
+
+# Hurt to the top of the heat as a horde begins: nobody new comes for the rest of that horde. The next one is whole again.
+func _spent() -> void:
+	var director := _in_horde()
+	director.rhythm.hurt(1.0)
+	var sent := 0
+	var struck := 0
+	var fought := {}
+	for _i in roundi((Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0) * 60):
+		var phase := director.rhythm.phase
+		if phase not in [Rhythm.Phase.HORDE, Rhythm.Phase.FADE]:
+			break
+		fought[phase] = true
+		sent += _sent_at(director, 1.0 / 60.0).size()
+		struck += int(director.horde_strikes())
+	told = _t.check("after full heat no wave comes and the horde strikes no more", sent == 0 and struck == 0 and director.rhythm.spent and fought.has(Rhythm.Phase.FADE), "%d sent, %d steps striking, %.2f heat by the end" % [sent, struck, director.rhythm.heat])
+	var waited := 0
+	while director.rhythm.phase != Rhythm.Phase.SIGN and waited < 200 * 60:
+		var _due := director.advance(1.0 / 60.0, 0)
+		waited += 1
+	while director.rhythm.phase == Rhythm.Phase.SIGN:
+		var _due := director.advance(1.0 / 60.0, 0)
+	var strikes := director.horde_strikes()
+	var again := _sent_at(director, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0).size()
+	told = _t.check("the next horde strikes and has its waves again", strikes and again == Director.WAVES, "strikes %s, %d waves" % [strikes, again])
+	var clocked := _in_horde()
+	var _early := _sent_at(clocked, Rhythm.HORDE_MOST_S + 0.1)
+	var faded := clocked.rhythm.phase == Rhythm.Phase.FADE
+	var still := clocked.horde_strikes()
+	var later := _sent_at(clocked, 15.0).size()
+	told = _t.check("a fade by the clock keeps its waves", faded and still and later >= 3, "fading %s, strikes %s, %d waves in 15 s" % [faded, still, later])
 
 
 # The horde whose time comes in a quiet place waits until the ball has left it.

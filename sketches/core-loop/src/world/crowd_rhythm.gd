@@ -38,6 +38,8 @@ var called := 0
 var hordes := 0
 # The horde that comes next, or is on, was called and not brought by the clock.
 var asked := false
+# The ball was hurt so badly in this horde that nobody new comes and its leaders stop throwing.
+var spent := false
 var _left := 0.0
 var _shots_call := false
 var _alone := 0.0
@@ -94,6 +96,7 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false, near :
 		heat = maxf(0.0, heat - DECAY_PER_S * delta)
 	if held and phase != Phase.SIGN:
 		return
+	spent = spent or (phase in [Phase.HORDE, Phase.FADE] and heat >= PEAK)
 	_left -= delta
 	_alone = 0.0 if engaged or near else _alone + delta
 	match phase:
@@ -172,6 +175,7 @@ func _enter(next: Phase) -> void:
 			asked = false
 		Phase.SIGN:
 			_left = SIGN_S
+			spent = false
 			called = maxi(ASKED_GROUPS if asked else HORDE_GROUPS.x, owed)
 			owed = 0
 			hordes += 1

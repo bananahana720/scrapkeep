@@ -149,6 +149,13 @@ func leave() -> void:
 	light.leave()
 
 
+## The ball is badly hurt: who is here goes on, nobody else comes.
+func no_more() -> void:
+	_owed = 0
+	_surges = 0
+	_returns = 0.0
+
+
 ## Are enough of them round the ball, or still to come, that the fight is not over?
 func is_on() -> bool:
 	return _surges > 0 or light.near(_ball, NEAR_M) >= STILL_ON

@@ -7286,6 +7286,7 @@ func leader_throws(leader: Node3D, landing: Vector3, flight: float, thing: Mesh)
 		return
 	var shell := Projectile.new()
 	shell.thing = thing
+	shell.add_to_group("leader_shot")
 	var root: Node = ctx.root
 	root.add_child(shell)
 	var land: Object = ground
