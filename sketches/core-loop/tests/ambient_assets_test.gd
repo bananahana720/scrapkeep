@@ -17,6 +17,12 @@ const WELD := 1e5
 # Seam tolerance in metres or radians: one 30 fps key of sampling drift, far under a visible pop.
 const SEAM := 0.002
 const HOLD := 0.003
+# Joints that have to work in `move`, in radians from the clip's first pose, and the lowest a hoof may reach, in metres.
+const FLYERS := ["dam_swift", "tube_bat", "canyon_wren"]
+const PEOPLE := ["weir_keeper", "prospector", "net_weaver"]
+const HAND_SWING := 0.3
+const ELBOW_SWING := 0.5
+const HOOF_LOW := -0.02
 
 var _t := T.new("ambient_assets_test")
 
@@ -45,6 +51,7 @@ func _run() -> void:
 		_one_draw(id, node)
 		_mesh_audit(id, node)
 		_seams(id, node)
+		_joints(id, node)
 		node.free()
 	print("ambient assets read: %d of %d kinds" % [built, AmbientKinds.KINDS.size()])
 
@@ -180,3 +187,76 @@ func _gap(anim: Animation, a: float, b: float) -> float:
 			Animation.TYPE_SCALE_3D:
 				worst = maxf(worst, anim.scale_track_interpolate(t, a).distance_to(anim.scale_track_interpolate(t, b)))
 	return worst
+
+
+func _joints(id: String, node: Node) -> void:
+	var players := node.find_children("*", "AnimationPlayer", true, false)
+	if players.size() != 1 or not (players[0] as AnimationPlayer).has_animation(AmbientKinds.LOOPS["move"]):
+		return
+	var anim := (players[0] as AnimationPlayer).get_animation(AmbientKinds.LOOPS["move"])
+	if id in FLYERS:
+		for side in ["l", "r"]:
+			var hand := _swing(anim, "hand_" + side)
+			_t.check("%s hand_%s folds against its arm in move" % [id, side], hand >= HAND_SWING, "%.2f rad" % hand)
+	if id in PEOPLE:
+		var elbow := maxf(_swing(anim, "fore_l"), _swing(anim, "fore_r"))
+		_t.check("%s bends an elbow in move" % id, elbow >= ELBOW_SWING, "%.2f rad" % elbow)
+	if id == "bighorn_lamb":
+		_hooves(id, node, anim)
+
+
+# How far a bone turns against its parent over the clip; 0 when the bone is missing or not keyed.
+func _swing(anim: Animation, bone: String) -> float:
+	var worst := 0.0
+	for t in anim.get_track_count():
+		if anim.track_get_type(t) == Animation.TYPE_ROTATION_3D and anim.track_get_path(t).get_concatenated_subnames() == bone:
+			var first := anim.rotation_track_interpolate(t, 0.0)
+			for k in 61:
+				worst = maxf(worst, first.angle_to(anim.rotation_track_interpolate(t, anim.length * k / 60.0)))
+	return worst
+
+
+# Poses the skeleton through the clip and takes the lowest vertex carried by a leg or shin bone.
+func _hooves(id: String, node: Node, anim: Animation) -> void:
+	var skeleton := node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	for leg in ["fl", "fr", "bl", "br"]:
+		_t.check("%s leg_%s has a shin bone" % [id, leg], skeleton.find_bone("shin_" + leg) >= 0)
+	var low := INF
+	for k in 31:
+		for t in anim.get_track_count():
+			var bone := skeleton.find_bone(anim.track_get_path(t).get_concatenated_subnames())
+			var at := anim.length * k / 30.0
+			if bone < 0:
+				continue
+			match anim.track_get_type(t):
+				Animation.TYPE_POSITION_3D:
+					skeleton.set_bone_pose_position(bone, anim.position_track_interpolate(t, at))
+				Animation.TYPE_ROTATION_3D:
+					skeleton.set_bone_pose_rotation(bone, anim.rotation_track_interpolate(t, at))
+		for mi: MeshInstance3D in _meshes(node):
+			var arrays := mi.mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var per := bones.size() / verts.size()
+			for v in verts.size():
+				for w in per:
+					if weights[v * per + w] < 0.5:
+						continue
+					var bind := bones[v * per + w]
+					var named := mi.skin.get_bind_name(bind)
+					var bone := mi.skin.get_bind_bone(bind) if named.is_empty() else skeleton.find_bone(named)
+					var bone_name := skeleton.get_bone_name(bone)
+					if bone_name.begins_with("leg_") or bone_name.begins_with("shin_"):
+						low = minf(low, (_posed(skeleton, bone) * mi.skin.get_bind_pose(bind) * verts[v]).y)
+	_t.check("%s hooves stay on the ground in move" % id, low >= HOOF_LOW, "lowest %.3f m" % low)
+
+
+# get_bone_global_pose() stays at its first answer off the tree, so the chain is composed here.
+func _posed(skeleton: Skeleton3D, bone: int) -> Transform3D:
+	var pose := skeleton.get_bone_pose(bone)
+	var up := skeleton.get_bone_parent(bone)
+	while up >= 0:
+		pose = skeleton.get_bone_pose(up) * pose
+		up = skeleton.get_bone_parent(up)
+	return pose
