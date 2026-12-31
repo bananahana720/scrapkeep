@@ -68,9 +68,6 @@ func _run() -> void:
 
 func _start() -> void:
 	seed(1)
-	var share := Shares.mine(self, FILES)
-	if share == 0:
-		Shares.all_there(t, FILES)
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -88,6 +85,9 @@ func _start() -> void:
 
 
 func _parks() -> void:
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		Shares.all_there(t, FILES)
 	var usual := Engine.physics_ticks_per_second
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="):
