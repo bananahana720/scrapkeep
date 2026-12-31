@@ -24,7 +24,7 @@ const T := preload("res://tests/support/t.gd")
 const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
 # The ride after the win is the one place with a way home to offer.
 const RIDE_COLUMN := ["resume", "head_home", "restart", "notes", "radio", "settings", "quit"]
-const FEEL_ROWS := ["shake", "hitstop", "punch", "ceremony"]
+const FEEL_ROWS := ["shake", "rumble", "hitstop", "punch", "ceremony", "reset_feel"]
 const HEADINGS := ["SETTINGS", "Choose your pilot", "HOW TO PLAY", "ACHIEVEMENTS", "CAMP"]
 # The camp-walk path sets screens._walking directly (the 3D camp is not built here), as camp_hub_test's
 # feature page does, then opens a page through the real open_walk_page and toggle_achievements.
@@ -201,7 +201,7 @@ func _run() -> void:
 	flow.state = state
 	_t.eq("the pause column's start-over row reads New run", menu.row("restart").text, "New run")
 	_t.check("no volume row stays in the pause column", not menu._order.has("music") and not menu._order.has("effects"))
-	_t.check("the Sound tab is the fourth settings page and Feel the fifth", SettingsPages.PAGES.size() == 5 and SettingsPages.PAGES[3] == "sound" and SettingsPages.PAGES.back() == "feel"
+	_t.check("the Sound tab is the fourth settings page and Feel the fifth", SettingsPages.PAGES.size() == 6 and SettingsPages.PAGES[3] == "sound" and SettingsPages.PAGES[4] == "feel"
 		and SettingsPages.PAGE_WORDS.get("sound") == "Sound" and SettingsPages.PAGE_WORDS.get("feel") == "Feel")
 	var hosts := {"pause": menu.settings_page(), "title": screens._settings}
 	for host in hosts:
@@ -209,7 +209,7 @@ func _run() -> void:
 		for id in FEEL_ROWS:
 			_t.check("%s's settings hold the %s row" % [host, id], pages.row(id) != null)
 		pages.show_page(4)
-		_t.eq("%s's Feel tab walks the four rows then Back" % host, pages.page_ids(), FEEL_ROWS + ["back"])
+		_t.eq("%s's Feel tab walks its rows then Back" % host, pages.page_ids(), FEEL_ROWS + ["back"])
 		_t.eq("%s's ceremonies row is worded Reward cards" % host, pages.row("ceremony").text.begins_with("Reward cards"), true)
 	# Music from the title's Settings changes the stored value the pause menu used to change.
 	var title_pages = screens._settings
@@ -231,10 +231,10 @@ func _run() -> void:
 			jump_name += 1
 	_t.eq("the Controls tab names Jump once", jump_name, 1)
 	_t.check("the pick rows read Slot 1, not Pick 1", _holds(title_pages, "Slot 1") and not _holds(title_pages, "Pick 1"))
-	title_pages.show_page(0)
-	_t.check("Display wording: Less motion, Fewer flashes, lower-case quality",
-		_holds(title_pages, "Less motion") and _holds(title_pages, "Fewer flashes") and title_pages.read("quality")["value"] == "high"
-		and title_pages.read("reduced_motion")["pip"] == 0 and title_pages.read("reduce_flashes")["pip"] == 0, str(_texts(title_pages)))
+	title_pages.show_page(5)
+	_t.check("Comfort wording: Less motion, Flashes; lower-case quality",
+		_holds(title_pages, "Less motion") and _holds(title_pages, "Flashes") and title_pages.read("quality")["value"] == "high"
+		and title_pages.read("reduced_motion")["pip"] == 0 and title_pages.read("reduce_flashes")["value"] == "full", str(_texts(title_pages)))
 
 	# A helper under Frame smoothing and Wide picture, only while the row is focused.
 	title_pages.show_page(0)

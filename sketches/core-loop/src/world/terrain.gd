@@ -43,6 +43,8 @@ const PARK_CELLS := ParkTerrain.CELLS
 const PARK_HALF := ParkTerrain.HALF
 const PARK_SIDE := ParkTerrain.SIDE
 const INV_STEP := 1.0 / STEP
+# More than a far machine's longest step (0.7 s at 4.5 m/s), its own width and the ground it looks at ahead.
+const FIRM_KEEP_M := 8.0
 const PYLON_FACE := PylonBite.FACE
 const PARK_DEPTH := 5000.0
 
@@ -53,6 +55,9 @@ var flood
 var _waters: Array = []
 var environment: Environment
 var overlays: Array[String] = []
+var _firm := {}
+var _firm_of := Vector3i(-1, -1, -1)
+var _firm_least := 0.0
 
 var range_errors := {}
 var error_sink: Callable
@@ -732,6 +737,56 @@ func in_tube(point: Vector3) -> bool:
 		if tube[0].holds(point):
 			return true
 	return false
+
+
+# Whether a square of `size` metres, and all within FIRM_KEEP_M of it, is plain ground no lower than `least`: no hole, no
+# tube, no roof that can come down, nothing laid over it. There a machine's whole step needs the ground's height alone.
+func firm_square(cx: int, cz: int, size: float, least: float) -> bool:
+	if not overlays.is_empty():
+		return false
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	if _firm_of != firm_key() or _firm_least != least:
+		_firm.clear()
+		_firm_of = firm_key()
+		_firm_least = least
+	var key := Vector2i(cx, cz)
+	var known: Variant = _firm.get(key)
+	if known != null:
+		return known
+	var firm := _is_firm(Rect2(cx * size, cz * size, size, size).grow(FIRM_KEEP_M), least)
+	_firm[key] = firm
+	return firm
+
+
+# Changes with everything firm_square() looks at.
+func firm_key() -> Vector3i:
+	return Vector3i(stage, _stage_rev, overlays.size())
+
+
+func _is_firm(area: Rect2, least: float) -> bool:
+	for tube: Array in _sample_tubes:
+		var over: Rect2 = tube[2]
+		if over.intersects(area, true):
+			return false
+	for roof: Rect2 in _sample_roof_areas:
+		if roof.intersects(area, true):
+			return false
+	var is_park := _sample_grid.size() == PARK_SIDE * PARK_SIDE
+	var half := PARK_HALF if is_park else HALF
+	var cells := PARK_CELLS if is_park else CELLS
+	var side := PARK_SIDE if is_park else SIDE
+	var from := Vector2i(((area.position + Vector2(half, half)) * INV_STEP).floor())
+	var to := Vector2i(((area.end + Vector2(half, half)) * INV_STEP).ceil())
+	if from.x < 0 or from.y < 0 or to.x > cells or to.y > cells:
+		return false
+	for z in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			if _sample_grid[z * side + x] < least:
+				return false
+			if x < cells and z < cells and not _sample_holes.is_empty() and _sample_holes[z * cells + x] == GroundSquares.HOLE:
+				return false
+	return true
 
 
 func heights(points: PackedVector2Array) -> PackedFloat64Array:

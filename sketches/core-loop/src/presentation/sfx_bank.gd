@@ -88,6 +88,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"foley_w4_valve", "foley_w4_gate", "foley_w4_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "spare_frame", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
+	"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
@@ -199,6 +200,7 @@ const TRIM_DB := {
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
 	"verb_fail_roll": -18.0,
 	"active_scrap_rocket": -8.0,
+	"overflow_cash_1": -10.0, "overflow_cash_2": -9.0, "overflow_cash_3": -8.0, "overflow_cash_4": -7.0,
 	"active_cutting_torch": -10.0, "active_cutting_torch_heat": -14.0,
 	"active_silo_battery": -6.0,
 	"active_quake_knock": -7.0,
@@ -1700,6 +1702,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 				[_cut(_n("keys", 57), 0.22), Synth.seconds(0.065), 0.16]])
 		"ultimate_ready":
 			return _ultimate_ready()
+		"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4":
+			return _overflow_cash(id.trim_prefix("overflow_cash_").to_int())
 		"found_twinkle":
 			return _found_twinkle()
 		"gauge_dry_click":
@@ -3588,6 +3592,19 @@ static func _ultimate_ready() -> PackedFloat32Array:
 	parts.append([_cut(_n("bell", 86), 0.8, 2400), Synth.seconds(0.2), 0.85])
 	parts.append([_cut(_n("bell", 93), 0.6, 2400), Synth.seconds(0.24), 0.36])
 	parts.append([_fm_sweep(0.24, 300.0, 1400.0, 0.5, 6.0), 0, 0.28])
+	return _mix(parts)
+
+
+# The saved-up pieces go off with the blast: one rung of metal for each, climbing the home chord, over a thump that grows.
+static func _overflow_cash(pieces: int) -> PackedFloat32Array:
+	var parts := [[_tone(0.12 + 0.03 * pieces, 130.0, 52.0, "sine", 14.0), 0, 0.5 + 0.1 * pieces]]
+	var rungs := [69, 74, 77, 81]
+	for i in pieces:
+		var last := i == pieces - 1
+		parts.append([_cut(_n("mallet", rungs[i]), 0.14), Synth.seconds(0.045 * i), 0.6 + 0.08 * i])
+		parts.append([_noise(0.03, 3800.0, 2200.0, 70.0, 0.001), Synth.seconds(0.045 * i), 0.3])
+		if last:
+			parts.append([_cut(_n("bell", rungs[i]), 0.3, 2400), Synth.seconds(0.045 * i), 0.5])
 	return _mix(parts)
 
 

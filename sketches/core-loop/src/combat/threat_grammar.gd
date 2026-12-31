@@ -46,11 +46,22 @@ const CRACK_LONG := 1.2
 const CRACK_JAG := 0.3
 const CRACK_RING_JAG := 0.12
 const DUST_SECONDS := 0.35
-const DUST_ALPHA := 0.75
+const DUST_ALPHA := 0.95
 const DUST_SIZE := 0.45
 const DUST_KICK := 1.1
-const DUST_SWELL := 0.8
-const DUST_TONE := Color(0.902, 0.871, 0.792)
+const DUST_TONE := Color("5c4130")
+# What a blow throws out of the ground: at every crack so many clods of earth, no two alike, on an arc this high.
+const CLODS := 3
+const CLOD_M := Vector2(0.10, 0.21)
+const CLOD_RISE := Vector2(0.45, 1.25)
+const CLOD_FAN := 0.55
+const CLOD_SPIN := 5.0
+const CLOD: PackedVector3Array = [
+	Vector3(0.0, 0.9, 0.1), Vector3(-0.8, -0.5, -0.45), Vector3(0.75, -0.45, -0.6),
+	Vector3(0.0, 0.9, 0.1), Vector3(0.75, -0.45, -0.6), Vector3(0.1, -0.35, 0.95),
+	Vector3(0.0, 0.9, 0.1), Vector3(0.1, -0.35, 0.95), Vector3(-0.8, -0.5, -0.45),
+	Vector3(-0.8, -0.5, -0.45), Vector3(0.1, -0.35, 0.95), Vector3(0.75, -0.45, -0.6),
+]
 const EDGE_MIN := 0.13
 const EDGE_PER_METRE := 0.014
 const EDGE_MAX := 0.22
@@ -2927,13 +2938,24 @@ static func landing(d: Dictionary) -> Array:
 
 static func dust_tris(puffs: Array, throw: float, t: float) -> PackedVector3Array:
 	var tris := PackedVector3Array()
-	var half := DUST_SIZE * 0.5 * (1.0 + DUST_SWELL * t)
-	for puff in puffs:
+	# Up and down again in the time it has; with Reduced motion there is no throw, and it stays where it broke out.
+	var arc := 4.0 * t * (1.0 - t) if throw > 0.0 else 0.0
+	for i in puffs.size():
+		var puff: Array = puffs[i]
+		var from: Vector3 = puff[0]
 		var out: Vector3 = puff[1]
-		var at: Vector3 = puff[0] + out * (DUST_KICK * throw + half)
-		at.y = float(puff[2]) if puff.size() > 2 else 0.0
 		var side := Vector3.UP.cross(out)
-		_quad(tris, at - out * half, at + side * half, at + out * half, at - side * half)
+		var low := float(puff[2]) if puff.size() > 2 else 0.0
+		for j in CLODS:
+			# The same crack throws the same clods.
+			var draw := fposmod(sin(float(i * CLODS + j) * 12.9898) * 43758.5453, 1.0)
+			var turn := lerpf(-1.0, 1.0, (j + fposmod(draw * 7.0, 1.0)) / CLODS)
+			var size := lerpf(CLOD_M.x, CLOD_M.y, draw) * (1.0 - 0.4 * t)
+			var far := DUST_KICK * throw * lerpf(1.35, 0.75, draw)
+			var at := from + (out + side * turn * CLOD_FAN) * far + side * turn * DUST_SIZE * 0.5
+			at.y = low + size * 0.5 + arc * lerpf(CLOD_RISE.y, CLOD_RISE.x, draw)
+			var tumble := Basis(out.rotated(Vector3.UP, draw * TAU), draw * TAU + CLOD_SPIN * throw).scaled(Vector3.ONE * size)
+			tris.append_array(Transform3D(tumble, at) * CLOD)
 	return tris
 
 
@@ -3038,4 +3060,4 @@ static func dust_at(puffs: Array, age: float) -> Dictionary:
 	var t := clampf(age / DUST_SECONDS, 0.0, 1.0)
 	var throw := (1.0 - (1.0 - t) * (1.0 - t)) * EnemyMotion.motion_scale
 	var grounded: bool = not puffs.is_empty() and (puffs[0] as Array).size() > 2
-	return _mark("dust", "dust", DUST_TONE, dust_tris(puffs, throw, t), {"alpha": DUST_ALPHA * (1.0 - t), "abs": grounded})
+	return _mark("dust", "dust", DUST_TONE, dust_tris(puffs, throw, t), {"alpha": DUST_ALPHA * (1.0 - t * t * t), "abs": grounded})

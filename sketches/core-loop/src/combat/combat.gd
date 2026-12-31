@@ -528,7 +528,7 @@ func _stage_table() -> Variant:
 
 
 # A fence that breaks at the speed the ball has that way does not stop it.
-func _ball_can_roll(from: Vector3, to: Vector3) -> bool:
+func ball_can_roll(from: Vector3, to: Vector3) -> bool:
 	var pace: float = ctx.player.planar_velocity().dot((to - from).slide(Vector3.UP).normalized())
 	return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body(), func(body: Object) -> bool:
 		return body.has_meta("destructible_id") and is_instance_valid(ctx.destructibles) \
@@ -604,7 +604,7 @@ func setup(ctx_ref) -> void:
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
+		ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
 		Callable(ctx.player, "pull_way"))
 	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
@@ -2454,6 +2454,11 @@ var _horde_mid_radius := 0.0
 var _horde_mid_dirty := false
 var _lod_candidates: Array[EnemyBase] = []
 var _horde_soa := HordeSoA.new()
+
+
+# The table the crowd is stepped from.
+func crowd_table() -> HordeSoA:
+	return _horde_soa
 
 
 func _clear_lod_roster() -> void:
@@ -6819,10 +6824,12 @@ func _hulks_full() -> bool:
 	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
 
 
-# A beaten machine shoved into a pack hits it like any other knocked one.
-func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
-	if not _hulks_full() and velocity.length() > Weapons.PIN_MIN_SPEED:
-		_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+# A beaten machine shoved into a pack hits it like any other knocked one. False when enough bodies roll already.
+func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> bool:
+	if _hulks_full() or velocity.length() <= Weapons.PIN_MIN_SPEED:
+		return false
+	_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+	return true
 
 
 # A machine that a blow wrecks close before the ball is as good as rammed.

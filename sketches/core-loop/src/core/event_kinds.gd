@@ -165,7 +165,7 @@ const ROWS := {
 	"radio_take_found": {"group": "flow", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"relay_stake_paid": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"maker_set_completed": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
-	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "overflow_cash_1", "hud": "", "objective": "", "priority": 0},
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hunt_opened": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hunt_locked": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
@@ -178,7 +178,7 @@ const SILENT := {
 	"quiet_scene": "it takes music and room tone away for a scene (audio.gd set_stillness)",
 }
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
-	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
+	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "trade_taken", "moment_seen",
 	"hunt_opened", "hunt_locked", "hung_machine_passed", "boss_spoke"]
 
 const JUICE := {
@@ -484,7 +484,7 @@ const WEIGHT_EXEMPT := {
 	"radio_take_found": "Achievement facts own no impact; the earned toast is the cue.",
 	"relay_stake_paid": "Achievement facts own no impact; the earned toast is the cue.",
 	"maker_set_completed": "Achievement facts own no impact; the earned toast is the cue.",
-	"overflow_cashed": "Achievement facts own no impact; the earned toast is the cue.",
+	"overflow_cashed": "The blast it goes off with owns the impact.",
 	"trade_taken": "World, interaction and activity rows own their contextual glyph and sound.",
 	"hunt_opened": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
 	"hunt_locked": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
