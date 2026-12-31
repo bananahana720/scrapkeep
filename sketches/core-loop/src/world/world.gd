@@ -33,6 +33,7 @@ const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
 const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
+const TrackBells := preload("res://src/world/track_bells.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const Crews := preload("res://src/world/crews.gd")
@@ -155,6 +156,7 @@ var discoveries: Array = []
 
 var contraptions := {}
 var great_ball: GreatRound
+var track_bells: TrackBells
 var heat_works: HeatWorks
 const PARK_PARTS := 5
 const ROWS_A_PIECE := 24
@@ -660,6 +662,20 @@ func _roll_great_ball(stage: int, m) -> void:
 	ctx.events.prizes_hung.emit(prize)
 
 
+func _hang_bells(stage: int, rows: Array) -> void:
+	if is_instance_valid(track_bells):
+		track_bells.queue_free()
+	track_bells = null
+	if rows.is_empty() or ctx.player == null:
+		return
+	track_bells = TrackBells.new()
+	var land: Object = terrain
+	var ground_root: Node3D = land.call("geometry_root", stage)
+	ground_root.add_child(track_bells)
+	track_bells.hang(ctx.player, rows, Callable(terrain, "height"))
+	ctx.events.hang_bells(track_bells)
+
+
 func strike_field() -> Variant:
 	var natural = event_families.get("natural")
 	return natural.field if natural != null else null
@@ -767,6 +783,7 @@ func _start_machines(stage: int) -> void:
 		contraptions[stage].reset()
 	_lay_heat(stage, m)
 	_roll_great_ball(stage, m)
+	_hang_bells(stage, _great_rows(m).get("bells", []))
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""

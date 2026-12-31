@@ -198,10 +198,16 @@ signal crews_laid(crews: Node3D)
 signal great_ball_rolls(ball: Node3D)
 # Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.
 signal prizes_hung(prizes: Node3D)
+# The bells of a stage hang in their gates. `bells` is a world/track_bells.gd and goes with the stage.
+signal bells_hung(bells: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
 var lunch_eaten: Signal
+
+
+func hang_bells(bells: Node3D) -> void:
+	bells_hung.emit(bells)
 
 
 func lay_crews(crews: Node3D) -> void:
