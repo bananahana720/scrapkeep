@@ -14,6 +14,7 @@ const SideEnds := preload("res://src/world/side_ends.gd")
 # 2. Each carries its tells: a lit lamp on a post and the chime loop, and the lamp goes with the cache.
 # 3. A retry puts back the same caches at the same spots, never a second set.
 # 4. Rolling onto one takes it as a panel.
+# 6. The slow search for side ends is done by then, on the worker.
 # 5. A park row tagged off_spine (the dam's lobber ledge, ruling bd) reads off the spine whatever the graph says.
 
 const WAIT_TICKS := 600
@@ -36,6 +37,10 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
+	# The search for side ends takes 100 ms or more: the worker has done it before the park is played, never the game itself.
+	var ready: Array[bool] = []
+	_game.ctx.events.stage_entered.connect(func(_stage: int, _retry: bool) -> void:
+		ready.append(SideEnds.known(Activities.shared_graph(Activities.graph_path("park_dam")))))
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	var scrap = _game.build.scrap
@@ -43,6 +48,7 @@ func _run() -> void:
 		await physics_frame
 		if scrap.cache_count() > 0:
 			break
+	_t.check("the side ends are known when the park is entered", not ready.is_empty() and ready[0], str(ready))
 	var caches: Array = scrap.caches()
 	_t.eq("three caches wait", caches.size(), Panels.RIB_CACHES)
 	var director = _game.ctx.root.get_node("World").director

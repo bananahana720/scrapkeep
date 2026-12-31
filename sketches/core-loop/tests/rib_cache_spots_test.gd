@@ -3,6 +3,7 @@ extends SceneTree
 const Activities := preload("res://src/world/activities.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const SideEnds := preload("res://src/world/side_ends.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Rib cache spots on the Spillway parks (director.rib_spots on the shipped graphs), 40 draws each:
@@ -14,9 +15,10 @@ const T := preload("res://tests/support/t.gd")
 # (d) the same seed draws the same spots, and each park has SPOTS_MIN of them or more across draws, so a second run
 #     looks for its caches elsewhere. The closed-off rooms alone give the Dam three and the Flume one (the control); the
 #     ends of the side ways (side_ends.gd) give the rest;
-# (e) the later worlds' parks still draw RIB_CACHES distinct spots.
+# (e) the later worlds' parks still draw RIB_CACHES distinct spots;
+# (f) a ball rolls to every side end from a main line, in all six parks.
 
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 18
 const DRAWS := 40
 const COUNT := 3
 const NOTCH := Vector2(271, 488)
@@ -103,6 +105,34 @@ func _other_parks() -> void:
 			if keys.size() != COUNT:
 				short.append("%s seed %d: %d" % [map_id, seed, keys.size()])
 	_t.check("later parks: %d distinct spots a draw" % COUNT, short.is_empty(), ", ".join(short))
+	_rolled_to()
+
+
+# (f) a ball rolls to every side end from a main line: none lies where only a ride leads.
+func _rolled_to() -> void:
+	var ridden := PackedStringArray()
+	var beyond := 0
+	for map_id: String in PARKS.keys() + OTHER_PARKS:
+		var graph: ParkGraph = Activities.shared_graph("res://assets/park/%s/graph.bin" % map_id)
+		var seen := {}
+		var next: Array[int] = []
+		for node in graph.node_count():
+			if graph.flags(node) & ParkGraph.LINE != 0:
+				seen[node] = true
+				next.append(node)
+		while not next.is_empty():
+			var at: int = next.pop_back()
+			for edge in range(graph.off[at], graph.off[at + 1]):
+				if graph.ride[edge] < 0 and not seen.has(graph.to[edge]):
+					seen[graph.to[edge]] = true
+					next.append(graph.to[edge])
+		for node in SideEnds.of(graph):
+			if not seen.has(node):
+				ridden.append("%s %s" % [map_id, graph.position(node)])
+		for node in ParkGraph.SIDE * ParkGraph.SIDE:
+			beyond += 1 if graph.flags(node) & ParkGraph.DOOR_OK != 0 and not seen.has(node) else 0
+	_t.check("a ball rolls to every side end", ridden.is_empty(), ", ".join(ridden))
+	_t.check("control: some open ground is reached by a ride alone", beyond > 0, "%d nodes" % beyond)
 
 
 # The graph node standing exactly at a drawn spot: a line or grind deck node there means the cache
