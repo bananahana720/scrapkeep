@@ -4,6 +4,8 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ASKS := "user://asks_for_fixed_frames.gd"
+# Its T is made with the test itself, before the test is the main loop: it must stop all the same.
+const MEMBER := "user://asks_and_makes_its_t_first.gd"
 const PLAIN := "user://asks_for_nothing.gd"
 
 var t := T.new("t_fixed_frames_test")
@@ -24,6 +26,11 @@ func _initialize() -> void:
 	t.eq("no script named", T.unmet_fixed_fps(PackedStringArray(["godot"])), 0)
 	if OS.get_name() == "Linux":
 		t.check("this run's own command is readable", T.command_line().has("--path"), str(T.command_line()))
+		_write(MEMBER, "extends SceneTree\n# smoke: fixed-fps=90\n\nvar t: RefCounted = load('res://tests/support/t.gd').new('asks_test')\n")
+		var said: Array[String] = []
+		var code := OS.execute(OS.get_executable_path(), ["--headless", "--quit-after", "600", "--path", ProjectSettings.globalize_path("res://"),
+			"--script", ProjectSettings.globalize_path(MEMBER)], said, true)
+		var _stopped := t.check("started without the flag, the test stops at once and says so", code == T.DID_NOT_RUN and not "SCRIPT ERROR" in "".join(said), "exit %d" % code)
 	quit(t.verdict())
 
 

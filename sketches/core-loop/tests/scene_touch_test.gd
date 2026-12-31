@@ -9,10 +9,11 @@ const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const SceneTouch := preload("res://src/presentation/scene_touch.gd")
 const Trough := preload("res://src/world/trough.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
 const STEP := 1.0 / 60.0
 const PARKS := {"park_dam": 4, "park_flume": 1}
 
-var failures := 0
+var _t := T.new("scene_touch_test")
 
 
 func _initialize() -> void:
@@ -20,8 +21,7 @@ func _initialize() -> void:
 
 
 func _check(ok: bool, label: String) -> void:
-	failures += 0 if ok else 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	var _held := _t.check(label, ok)
 
 
 func _run() -> void:
@@ -38,7 +38,7 @@ func _run() -> void:
 		stand.free()
 	_rider_reaches_the_bell()
 	ParkScenes.reset_cache()
-	quit(1 if failures > 0 else 0)
+	quit(_t.verdict())
 
 
 func _answers(touch: SceneTouch, holder: Node3D) -> void:

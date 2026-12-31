@@ -2665,10 +2665,7 @@ func _process(delta: float) -> void:
 	var flow = game.flow
 	var playing: bool = flow != null and flow.in_play()
 	var field = game.world.strike_field() if playing else null
-	if field != null:
-		_strike_ring.track(game.camera.cam, game.player.shown_position(), field)
-	else:
-		_strike_ring.visible = false
+	_strike_ring.follow(game.camera, game.player, field)
 	_step_ride()
 	if playing:
 		_step_bar(delta)
