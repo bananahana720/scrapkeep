@@ -68,9 +68,9 @@ func _run() -> void:
 	await _settle(0.4)
 	_page = screens.settings_page()
 
-	_t.eq("five pages", SettingsPages.PAGES, ["display", "controls", "look", "sound", "feel"])
+	_t.eq("six pages", SettingsPages.PAGES, ["display", "controls", "look", "sound", "feel", "comfort"])
 	_t.eq("the session starts on Display", _page.current_page(), "display")
-	_t.eq("Display holds its nine settings, its reset and Back", _page.page_ids(), ["fullscreen", "quality", "view_add", "reduced_motion", "reduce_flashes", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "back"])
+	_t.eq("Display holds its seven settings, its reset and Back", _page.page_ids(), ["fullscreen", "quality", "view_add", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "back"])
 	_t.check("the title's page is shown with its first row focused", screens.settings_open() and _page.focused_id() == "fullscreen", "focus %s" % _page.focused_id())
 	_t.check("only the shown page's rows are visible", _page.row("fullscreen").is_visible_in_tree() and not _page.row("jump").is_visible_in_tree() and not _page.row("aim_assist").is_visible_in_tree(), "visibility")
 
@@ -84,9 +84,13 @@ func _run() -> void:
 	Push.key(root, KEY_E)
 	_t.eq("E goes to Feel", _page.current_page(), "feel")
 	Push.key(root, KEY_E)
+	_t.eq("E goes to Comfort", _page.current_page(), "comfort")
+	Push.key(root, KEY_E)
 	_t.eq("E wraps to Display", _page.current_page(), "display")
 	Push.key(root, KEY_Q)
-	_t.eq("Q wraps back to Feel", _page.current_page(), "feel")
+	_t.eq("Q wraps back to Comfort", _page.current_page(), "comfort")
+	Push.key(root, KEY_Q)
+	_t.eq("Q goes to Feel", _page.current_page(), "feel")
 	Push.key(root, KEY_Q)
 	_t.eq("Q goes to Sound", _page.current_page(), "sound")
 	Push.key(root, KEY_Q)
@@ -100,9 +104,13 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB goes to Feel", _page.current_page(), "feel")
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
+	_t.eq("RB goes to Comfort", _page.current_page(), "comfort")
+	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB wraps to Display", _page.current_page(), "display")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
-	_t.eq("LB wraps back to Feel", _page.current_page(), "feel")
+	_t.eq("LB wraps back to Comfort", _page.current_page(), "comfort")
+	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
+	_t.eq("LB goes to Feel", _page.current_page(), "feel")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("LB goes to Sound", _page.current_page(), "sound")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
@@ -124,13 +132,14 @@ func _run() -> void:
 	# B2, design-v3/SKILL-BAR.md section 6): the special's rows retired; the pick's three keys
 	# (select_1 to select_3) and the ultimate each have a key row and a pad row.
 	var want := {
-		"display": ["fullscreen", "quality", "view_add", "reduced_motion", "reduce_flashes", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "back"],
+		"display": ["fullscreen", "quality", "view_add", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "back"],
 		"controls": ["move_forward", "move_left", "move_back", "move_right", "jump", "pad_jump", "fire", "pad_fire", "harpoon", "pad_harpoon", "winch", "pad_winch", "haul", "pad_haul", "boost", "pad_boost",
 			"select_1", "pad_select_1", "select_2", "pad_select_2", "select_3", "pad_select_3", "ultimate", "pad_ultimate",
 			"active", "pad_active", "interact", "pad_interact", "reset", "back"],
 		"look": ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "mouse_invert_y", "aim_assist", "reset_look", "back"],
 		"sound": ["overall", "music", "effects", "muted", "reset_sound", "back"],
 		"feel": ["shake", "rumble", "hitstop", "punch", "ceremony", "reset_feel", "back"],
+		"comfort": ["text_size", "colour_help", "reduced_motion", "reduce_flashes", "reset_comfort", "back"],
 	}
 	for index in SettingsPages.PAGES.size():
 		var name: String = SettingsPages.PAGES[index]

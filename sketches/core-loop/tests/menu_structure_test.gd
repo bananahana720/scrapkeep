@@ -201,7 +201,7 @@ func _run() -> void:
 	flow.state = state
 	_t.eq("the pause column's start-over row reads New run", menu.row("restart").text, "New run")
 	_t.check("no volume row stays in the pause column", not menu._order.has("music") and not menu._order.has("effects"))
-	_t.check("the Sound tab is the fourth settings page and Feel the fifth", SettingsPages.PAGES.size() == 5 and SettingsPages.PAGES[3] == "sound" and SettingsPages.PAGES.back() == "feel"
+	_t.check("the Sound tab is the fourth settings page and Feel the fifth", SettingsPages.PAGES.size() == 6 and SettingsPages.PAGES[3] == "sound" and SettingsPages.PAGES[4] == "feel"
 		and SettingsPages.PAGE_WORDS.get("sound") == "Sound" and SettingsPages.PAGE_WORDS.get("feel") == "Feel")
 	var hosts := {"pause": menu.settings_page(), "title": screens._settings}
 	for host in hosts:
@@ -231,8 +231,8 @@ func _run() -> void:
 			jump_name += 1
 	_t.eq("the Controls tab names Jump once", jump_name, 1)
 	_t.check("the pick rows read Slot 1, not Pick 1", _holds(title_pages, "Slot 1") and not _holds(title_pages, "Pick 1"))
-	title_pages.show_page(0)
-	_t.check("Display wording: Less motion, Flashes, lower-case quality",
+	title_pages.show_page(5)
+	_t.check("Comfort wording: Less motion, Flashes; lower-case quality",
 		_holds(title_pages, "Less motion") and _holds(title_pages, "Flashes") and title_pages.read("quality")["value"] == "high"
 		and title_pages.read("reduced_motion")["pip"] == 0 and title_pages.read("reduce_flashes")["value"] == "full", str(_texts(title_pages)))
 

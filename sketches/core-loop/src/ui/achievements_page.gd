@@ -12,6 +12,7 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
@@ -118,6 +119,10 @@ func _init() -> void:
 	add_child(bottom)
 
 
+func _ready() -> void:
+	PageShell.hush_radio_toasts(self)
+
+
 func refresh(profile, progress, sitting := false) -> void:
 	PageShell.clear_children(_grid)
 	rows.clear()
@@ -221,6 +226,8 @@ func _fill_world_acts(profile, sitting: bool) -> void:
 static func flap(text: String, font_size: int) -> Label:
 	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.KEEPER]
 	var label := UiDraw.label(font_size, works.ink, text, HORIZONTAL_ALIGNMENT_CENTER, UiFonts.face(UiTokens.Hand.KEEPER, true))
+	if Makers.pages != "":
+		return label
 	var cell := StyleBoxFlat.new()
 	cell.bg_color = Color(works.fill.darkened(0.45), 1.0)
 	cell.content_margin_left = UiTokens.GAP_S

@@ -23,14 +23,14 @@ const FIXED := ["roll", "look"]
 const MOVES := {"move_forward": "cl_forward", "move_left": "cl_left", "move_back": "cl_back", "move_right": "cl_right"}
 const FIXED_WORDS := {"roll": "left stick", "look": "mouse, right stick"}
 const RESET := "reset_"
-const RESET_WORDS := {"display": "Reset display", "look": "Reset look", "sound": "Reset sound", "feel": "Reset feel"}
+const RESET_WORDS := {"display": "Reset display", "look": "Reset look", "sound": "Reset sound", "feel": "Reset feel", "comfort": "Reset comfort"}
 const RESET_DONE := "Back to how it came"
 # A held direction steps again after the first, then goes on at the second.
 const REPEAT_FROM := 0.38
 const REPEAT_S := 0.07
 const STICK_ON := 0.5
-const PAGES := ["display", "controls", "look", "sound", "feel"]
-const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "sound": "Sound", "feel": "Feel"}
+const PAGES := ["display", "controls", "look", "sound", "feel", "comfort"]
+const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "sound": "Sound", "feel": "Feel", "comfort": "Comfort"}
 const SOUND := [
 	{"id": "overall", "bus": "Overall", "words": "Overall volume", "glyph": "overall"},
 	{"id": "music", "bus": "Music", "words": "Music", "glyph": "music"},
@@ -47,12 +47,14 @@ const PUNCH_ROW := SettingsStore.PUNCH
 const PUNCH_LABELS := {"comic": "Classic", "snap": "Crisp", "overdrive": "Heavy"}
 const CARDS_ROW := "ceremony"
 const TOGGLE_WORDS := {"fullscreen": "Fullscreen", "quality": "Quality", "reduced_motion": "Less motion",
-	"reduce_flashes": "Flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture", "vsync": "Vertical sync"}
+	"reduce_flashes": "Flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture", "vsync": "Vertical sync",
+	SettingsStore.COLOUR_HELP: "Colour help"}
 # Width is told in degrees from side to side on a 16 to 9 screen, as other games count it.
 const PLAIN_VIEW := 65.0
 const STEPPED := {
 	SettingsStore.VIEW_ADD: {"words": "Field of view", "steps": [-10.0, -5.0, 0.0, 5.0, 10.0, 15.0]},
 	SettingsStore.FRAME_LIMIT: {"words": "Frame limit", "steps": [30.0, 60.0, 90.0, 120.0, 144.0, 165.0, 240.0, 0.0]},
+	SettingsStore.TEXT_SIZE: {"words": "Text size", "steps": [1.0, 1.1, 1.2, 1.3]},
 }
 const TRIGGER_VERBS := ["fire", "harpoon"]
 const TRIGGER_PULL := 0.6
@@ -66,6 +68,8 @@ const LOOK := [
 ]
 const WIDTH := 620.0
 const PAGE_H := 640.0
+# What the tabs, Back and the gaps take beside the rows.
+const PAGE_ROOM := 150.0
 const CAP_W := 150.0
 const MOUSE_OK := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
 
@@ -140,6 +144,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	_build_look()
 	_build_sound()
 	_build_feel()
+	_build_comfort()
 	_notice = Label.new()
 	_notice.add_theme_font_override("font", UiFonts.bold())
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -167,12 +172,13 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	refresh()
 
 
+func _ready() -> void:
+	PageShell.hush_radio_toasts(self)
+
+
 func _build_display() -> void:
-	for id in ["fullscreen", "quality", SettingsStore.VIEW_ADD, "reduced_motion", "reduce_flashes", SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT, "frame_smoothing", "wide_picture"]:
-		_add_plain(id, "display")
-		if SettingsStore.HELPERS.has(id):
-			rows[id].focus_entered.connect(_show_helper.bind(String(SettingsStore.HELPERS[id])))
-			rows[id].focus_exited.connect(_show_helper.bind(""))
+	for id in ["fullscreen", "quality", SettingsStore.VIEW_ADD, SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT, "frame_smoothing", "wide_picture"]:
+		_add_helped(id, "display")
 	_helper = Label.new()
 	_helper.add_theme_font_override("font", UiFonts.bold())
 	_helper.custom_minimum_size = Vector2(WIDTH, 0.0)
@@ -183,6 +189,19 @@ func _build_display() -> void:
 	_helper.visible = false
 	_boxes["display"].add_child(_helper)
 	_add_plain(RESET + "display", "display")
+
+
+func _build_comfort() -> void:
+	for id: String in [SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP, "reduced_motion", "reduce_flashes"]:
+		_add_helped(id, "comfort")
+	_add_plain(RESET + "comfort", "comfort")
+
+
+func _add_helped(id: String, page: String) -> void:
+	_add_plain(id, page)
+	if SettingsStore.HELPERS.has(id):
+		rows[id].focus_entered.connect(_show_helper.bind(String(SettingsStore.HELPERS[id])))
+		rows[id].focus_exited.connect(_show_helper.bind(""))
 
 
 func _show_helper(words: String) -> void:
@@ -459,7 +478,11 @@ func _hold_height() -> void:
 		tallest = maxf(tallest, box.get_combined_minimum_size().y + UiTokens.GAP_S * 2)
 		box.visible = shown
 	for id in PAGES:
-		_scrolls[id].custom_minimum_size.y = minf(tallest, PAGE_H)
+		_scrolls[id].custom_minimum_size.y = minf(tallest, minf(PAGE_H, _screen_h() - PAGE_ROOM))
+
+
+func _screen_h() -> float:
+	return get_viewport_rect().size.y if is_inside_tree() else 900.0
 
 
 func focused_id() -> String:
@@ -565,6 +588,7 @@ func refresh() -> void:
 	_show_toggle("reduced_motion", store.reduced_motion())
 	_show_flashes()
 	_show_toggle(SettingsStore.VSYNC, store.shown(SettingsStore.VSYNC) >= 0.5)
+	_show_toggle(SettingsStore.COLOUR_HELP, store.shown(SettingsStore.COLOUR_HELP) >= 0.5)
 	for id: String in STEPPED:
 		_show_stepped(id)
 	_show_toggle("frame_smoothing", store.frame_smoothing())
@@ -689,6 +713,8 @@ func _show_stepped(id: String) -> void:
 	var words := "%d°" % wide_degrees(value)
 	if id == SettingsStore.FRAME_LIMIT:
 		words = "none" if value <= 0.0 else "%d a second" % int(value)
+	elif id == SettingsStore.TEXT_SIZE:
+		words = "%d%%" % roundi(value * 100.0)
 	rows[id].show_row(STEPPED[id].words, words)
 
 
@@ -698,6 +724,9 @@ func _step_display(id: String, direction: int, wrap: bool) -> void:
 	_store().set_display(id, steps[_stepped(_nearest(steps, value), direction, steps.size(), wrap)])
 	if id == SettingsStore.FRAME_LIMIT:
 		_game.set_frame_limit(int(_store().shown(id)))
+	elif id == SettingsStore.TEXT_SIZE:
+		_game.set_text_size(_store().shown(id))
+		_hold_height()
 	else:
 		_game.apply_look()
 	_show_stepped(id)
@@ -708,12 +737,16 @@ func reset_page(page: String) -> void:
 	var store: Variant = _store()
 	match page:
 		"display":
-			store.forget([SettingsStore.FULLSCREEN, SettingsStore.QUALITY, SettingsStore.REDUCED_MOTION, SettingsStore.REDUCE_FLASHES, SettingsStore.FRAME_SMOOTHING, SettingsStore.WIDE_PICTURE], [], [], SettingsStore.DISPLAY.keys())
+			store.forget([SettingsStore.FULLSCREEN, SettingsStore.QUALITY, SettingsStore.FRAME_SMOOTHING, SettingsStore.WIDE_PICTURE], [], [],
+				[SettingsStore.VIEW_ADD, SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT])
 			_game.set_fullscreen(store.fullscreen())
 			_game.set_vsync(true)
 			_game.set_frame_limit(0)
 			_game.apply_saved_display()
 			_game.apply_look()
+		"comfort":
+			store.forget([SettingsStore.REDUCED_MOTION, SettingsStore.REDUCE_FLASHES], [], [], [SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP])
+			_game.apply_saved_display()
 		"look":
 			store.forget([], SettingsStore.LOOK_DEFAULTS.keys(), [])
 			_game.apply_look()
@@ -790,7 +823,12 @@ func press(id: String) -> void:
 			_store().set_display(SettingsStore.VSYNC, 1.0 if wait else 0.0)
 			_game.set_vsync(wait)
 			_show_toggle(SettingsStore.VSYNC, wait)
-		SettingsStore.VIEW_ADD, SettingsStore.FRAME_LIMIT:
+		SettingsStore.COLOUR_HELP:
+			var apart: bool = _store().shown(SettingsStore.COLOUR_HELP) < 0.5
+			_store().set_display(SettingsStore.COLOUR_HELP, 1.0 if apart else 0.0)
+			_game.set_colour_help(apart)
+			_show_toggle(SettingsStore.COLOUR_HELP, apart)
+		SettingsStore.VIEW_ADD, SettingsStore.FRAME_LIMIT, SettingsStore.TEXT_SIZE:
 			_step_display(id, -1 if lower else 1, not lower)
 		"frame_smoothing":
 			var smooth: bool = not _store().frame_smoothing()

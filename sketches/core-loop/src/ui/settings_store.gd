@@ -24,6 +24,8 @@ const DEFAULTS := {
 const HELPERS := {
 	FRAME_SMOOTHING: "Smoother motion, about 11 ms added input lag",
 	WIDE_PICTURE: "Fills ultrawide screens; off keeps black bars",
+	COLOUR_HELP: "Danger turns magenta, for red and green sight",
+	TEXT_SIZE: "A page grows as far as it fits the screen",
 }
 const STICK_SENSITIVITY := "stick_sensitivity"
 const INVERT_Y := "invert_y"
@@ -35,12 +37,17 @@ const AIM_ASSIST := "aim_assist"
 const VIEW_ADD := "view_add"
 const FRAME_LIMIT := "frame_limit"
 const VSYNC := "vsync"
+# How large the words stand, 1 as drawn. Colour help is 1 for on.
+const TEXT_SIZE := "text_size"
+const COLOUR_HELP := "colour_help"
 const FLASHES := ["full", "softer", "least"]
 const FLASH_LEVELS := [0.0, 0.5, 1.0]
 const DISPLAY := {
 	VIEW_ADD: {"plain": 0.0, "least": -10.0, "most": 15.0},
 	FRAME_LIMIT: {"plain": 0.0, "least": 30.0, "most": 480.0},
 	VSYNC: {"plain": 1.0, "least": 0.0, "most": 1.0},
+	TEXT_SIZE: {"plain": 1.0, "least": 1.0, "most": 1.3},
+	COLOUR_HELP: {"plain": 0.0, "least": 0.0, "most": 1.0},
 }
 const LOOK_DEFAULTS := {
 	STICK_SENSITIVITY: 2.6,

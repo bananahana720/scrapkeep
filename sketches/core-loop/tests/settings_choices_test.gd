@@ -78,6 +78,11 @@ func _run() -> void:
 	page.press("frame_limit")
 	_t.eq("the second limit after none is 60", Engine.max_fps, 60)
 
+	page.press("text_size")
+	page.press("text_size")
+	page.press("colour_help")
+	_t.check("larger words and colour help are on at once", is_equal_approx(root.content_scale_factor, 1.2) and _game.has_node("ColourHelp"), "words %s" % root.content_scale_factor)
+
 	_bind(page, "move_left", KEY_J)
 	_t.eq("left moves to J and keeps its arrow", _keys("cl_left"), [KEY_J, KEY_LEFT])
 	_bind(page, "jump", KEY_LEFT)
@@ -90,18 +95,20 @@ func _run() -> void:
 	_game.queue_free()
 	await _frames(3)
 	Engine.max_fps = 0
+	root.content_scale_factor = 1.0
 	Bindings.register_actions()
 	await _boot(file)
 	page = _game.get_node("PauseMenu").settings_page()
 	juice = _game.presentation.juice
 	camera = _game.camera
 	_t.check("after a restart all of it holds", is_equal_approx(juice.comfort("rumble"), 0.9) and juice.comfort("shake") == 0.0 and camera.mouse_invert_y
-		and camera.view_add == 5.0 and Engine.max_fps == 60 and _keys("cl_left") == [KEY_J], file)
+		and camera.view_add == 5.0 and Engine.max_fps == 60 and _keys("cl_left") == [KEY_J]
+		and is_equal_approx(root.content_scale_factor, 1.2) and _game.has_node("ColourHelp"), file)
 
-	for name: String in ["display", "look", "feel"]:
+	for name: String in ["display", "look", "feel", "comfort"]:
 		page.reset_page(name)
 	_t.check("the pages go back to how the game came", juice.comfort("rumble") == 1.0 and juice.comfort("shake") == 1.0 and not camera.mouse_invert_y and not camera.invert_y
-		and camera.view_add == 0.0 and Engine.max_fps == 0)
+		and camera.view_add == 0.0 and Engine.max_fps == 0 and root.content_scale_factor == 1.0 and not _game.has_node("ColourHelp"))
 	_t.eq("the keys have a reset of their own", _keys("cl_left"), [KEY_J])
 	page.press("reset")
 	_t.eq("which gives A back", _keys("cl_left"), [KEY_A, KEY_LEFT])

@@ -4,6 +4,7 @@ const InPieces := preload("res://src/core/in_pieces.gd")
 const WorkerLine := preload("res://src/core/worker_line.gd")
 const NoProgress := preload("res://src/core/no_progress.gd")
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
+const ColourHelp := preload("res://src/presentation/colour_help.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -309,6 +310,7 @@ var _slow := 1.0
 var last_device := "kbm"
 var frame_smoothing := true
 var wide_picture := true
+var text_size := 1.0
 var _menu_held := false
 const SELF_PLAY := "res://tools/self_play.gd"
 const HELD_UNNAMED := Bindings.HELD_UNNAMED
@@ -2863,6 +2865,8 @@ func apply_saved_display(args: Array = []) -> void:
 	set_reduce_flashes(saved.reduce_flashes(), saved.flash_step() == 1)
 	set_frame_smoothing(saved.frame_smoothing())
 	set_wide_picture(saved.wide_picture())
+	set_text_size(saved.shown(SettingsStore.TEXT_SIZE))
+	set_colour_help(saved.shown(SettingsStore.COLOUR_HELP) >= 0.5)
 	# Only what the player chose: a start that asks the engine for its own pace keeps it.
 	if saved.display.has(SettingsStore.VSYNC):
 		set_vsync(saved.shown(SettingsStore.VSYNC) >= 0.5)
@@ -2985,6 +2989,25 @@ func set_vsync(on: bool) -> void:
 # 0 is no limit.
 func set_frame_limit(frames: int) -> void:
 	Engine.max_fps = frames
+
+
+func set_colour_help(on: bool) -> void:
+	var help := get_node_or_null("ColourHelp")
+	if on and help == null:
+		add_child(ColourHelp.new())
+	elif not on and help != null:
+		help.free()
+
+
+func set_text_size(size: float) -> void:
+	text_size = size
+	hold_text_size(size)
+
+
+# A page that would not fit at the player's size asks for less while it is open.
+func hold_text_size(most: float) -> void:
+	if is_inside_tree():
+		get_tree().root.content_scale_factor = clampf(minf(text_size, most), 1.0, SettingsStore.DISPLAY[SettingsStore.TEXT_SIZE].most)
 
 
 func set_wide_picture(on: bool) -> void:

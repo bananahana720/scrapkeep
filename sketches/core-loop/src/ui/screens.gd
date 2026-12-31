@@ -1953,8 +1953,16 @@ func _action(id: String, key: String, words: String) -> void:
 	button.pad_key = "pad_a" if _state == "title" and primary else String(PAD_ACTIONS.get(_state, {}).get(id, ""))
 	if _state in END_STATES and id in ["new", "again"]:
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
-		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
+		if Makers.pages == "":
+			Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 		button.title_row(true)
+		if Makers.pages != "":
+			button.custom_minimum_size = Wordmark.BUTTON
+			var plate := PageShell.attach_plate_backing(button, UiTokens.Hand.KEEPER)
+			plate.primary_chrome = true
+			plate.show()
+			for word: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				button.add_theme_color_override(word, Makers.PRINT)
 	elif primary:
 		_primary_action_text = words
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
@@ -2132,17 +2140,25 @@ func _run_ledger() -> void:
 	var links := PackedStringArray(build.synergies)
 	for link in build.cross_synergies:
 		links.append(link.name)
-	var plate := UiTokens.plate(Palette.COPPER, 2)
-	plate.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
-	plate.border_width_left = 5
+	var plate: StyleBox
+	var chosen: StyleBox
+	if Makers.pages != "":
+		plate = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER)
+		chosen = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M, Color(1.35, 1.3, 1.2))
+	else:
+		var flat := UiTokens.plate(Palette.COPPER, 2)
+		flat.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
+		flat.border_width_left = 5
+		plate = flat
+		var bright: StyleBoxFlat = flat.duplicate()
+		bright.border_color = UiTokens.TEXT
+		chosen = bright
 	_recap.add_theme_stylebox_override("panel", plate)
 	# A won run's box is as tall as what is in it: its page has a comic page and three buttons to hold.
 	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
 	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scroll := LineScroll.new()
-	var chosen: StyleBoxFlat = plate.duplicate()
-	chosen.border_color = UiTokens.TEXT
 	scroll.focus_entered.connect(func(): _recap.add_theme_stylebox_override("panel", chosen))
 	scroll.focus_exited.connect(func(): _recap.add_theme_stylebox_override("panel", plate))
 	_recap.add_child(scroll)
@@ -2402,6 +2418,30 @@ func _clamp_content() -> void:
 		_content.offset_bottom = _content.offset_top
 
 
+# The player's text size, as far as the open page fits the screen. A page only ever gets smaller while it is open, so a
+# page that answers the screen's size cannot swing to and fro.
+func _fit_text() -> void:
+	if game.text_size <= 1.0:
+		return
+	var open := _content.is_visible_in_tree()
+	var page := 0
+	if open:
+		for child: Node in _content.get_children():
+			if child is Control and (child as Control).visible:
+				page = hash([page, child.get_instance_id()])
+	if page != _text_page or game.text_size != _text_wish:
+		_text_page = page
+		_text_wish = game.text_size
+		game.hold_text_size(game.text_size)
+	if not open:
+		return
+	var need := _content.get_combined_minimum_size()
+	var screen := _screen()
+	var fit := minf(screen.x / maxf(need.x, 1.0), screen.y / maxf(need.y, 1.0))
+	if fit < 1.0:
+		game.hold_text_size(get_tree().root.content_scale_factor * fit)
+
+
 func _fit_actions() -> void:
 	var title := _state == "title"
 	_actions.custom_minimum_size.x = (TitleSign.WIDTH if _sign != null else Wordmark.BUTTON.x) if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
@@ -2413,9 +2453,12 @@ func _screen() -> Vector2:
 
 
 var _screens_play_accum := 0.0
+var _text_page := 0
+var _text_wish := 1.0
 
 
 func _process(delta: float) -> void:
+	_fit_text()
 	if _state == "title" and game.gameplay_ready() and not overlay_open():
 		game.flow.serve_owed_supper()
 	var tree := get_tree() if is_inside_tree() else null
