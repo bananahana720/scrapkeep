@@ -779,7 +779,8 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 
 
 func _order_up() -> bool:
-	var hud = _game.get("hud")
+	var hud: Object = _game.get("hud")
+	@warning_ignore("unsafe_method_access")
 	return hud != null and hud.has_method("order_up") and hud.order_up()
 
 

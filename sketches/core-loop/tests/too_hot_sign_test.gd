@@ -67,7 +67,7 @@ func _tool_keys() -> int:
 	var display := game.hud.instrument_display as InstrumentDisplay
 	for tool in display.reading.tools:
 		tool.back_for = 0.0
-	display._look_at_tools(0.0)
+	display.look_at_tools(0.0)
 	return display.reading.tools.filter(func(tool: InstrumentDisplay.Reading.Tool) -> bool: return tool.key > 0.0).size()
 
 

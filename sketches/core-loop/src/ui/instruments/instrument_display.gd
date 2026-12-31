@@ -185,7 +185,7 @@ func _show(delta: float) -> void:
 	if delta > 0.0 and _since < LOOK_S and not reading.lively and not _tools_changed():
 		_look.swing(reading, delta)
 		return
-	_look_at_tools(_since)
+	look_at_tools(_since)
 	_look.show_reading(reading, delta)
 	_rest_due = delta > 0.0
 	if not _rest_due:
@@ -253,7 +253,7 @@ func _look_at_light(delta: float) -> void:
 	_feed_light()
 
 
-func _look_at_tools(delta: float) -> void:
+func look_at_tools(delta: float) -> void:
 	var kit = _game.player.kit
 	var moves_by := ClassKit.slot_verb(AbilityState.MOVEMENT, _game.run.class_def)
 	_meaning.step(_bar.slam_written() and AbilitySlots.slam_key(_game) != "", _aloft_s < AbilityBar.SLAM_WRITE_S, moves_by)

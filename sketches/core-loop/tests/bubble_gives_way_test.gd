@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -435,10 +436,14 @@ func _boss_line() -> void:
 	_bubble._end_intro()
 
 
-# guards: src/ui/hud.gd _foe_talks_over
+# guards: src/ui/hud.gd foe_talks_over
 # guards: src/ui/moss_bubble.gd _order_up
 func _orders() -> void:
 	var hud := _game.hud as Hud
+	var line: ObjectiveView = null
+	for node in hud.find_children("*", "Control", true, false):
+		if node is ObjectiveView:
+			line = node
 	_bubble.stand_down()
 	var busy: ScreenBusy = _game.ctx.screen_busy
 	busy.drop_all()
@@ -447,21 +452,21 @@ func _orders() -> void:
 	_breathe()
 	_game.events.fight_phase_changed.emit("test", 1, 2)
 	var before: bool = _bubble.open_for_line(false, true)
-	hud._objective.set_objective("", "Do this", Color.WHITE)
+	line.set_objective("", "Do this", Color.WHITE)
 	var order_up := hud.order_up()
 	if T.plant_active("--plant-order-deaf"):
-		hud._objective.set_objective("", "", Color.WHITE)
+		line.set_objective("", "", Color.WHITE)
 	_t.check("O1 nobody jokes over the line that says what to do, a danger call excepted",
 		before and order_up and not _bubble.open_for_line(false, true) and _bubble.open_for_line(true, true),
 		"before %s, order up %s" % [before, order_up])
-	hud._objective.set_objective("", "", Color.WHITE)
+	line.set_objective("", "", Color.WHITE)
 	_t.check("O2 once it is gone they may", _bubble.open_for_line(false, true))
-	hud._objective.set_objective("", "Do this", Color.WHITE)
+	line.set_objective("", "Do this", Color.WHITE)
 	_bubble.say_line("brindle", "Test words.", false, true)
 	var talking := busy.showing() == "moss"
 	_t.check("O3 while somebody speaks a new order waits, and one that is up already stands",
-		talking and hud._foe_talks_over({"words": "Do that"}) and not hud._foe_talks_over({"words": "Do this"}), "holder '%s'" % busy.showing())
+		talking and hud.foe_talks_over("Do that") and not hud.foe_talks_over("Do this"), "holder '%s'" % busy.showing())
 	_bubble.stand_down()
 	busy.drop_all()
-	_t.check("O4 and comes when they have done", not hud._foe_talks_over({"words": "Do that"}), "holder '%s'" % busy.showing())
+	_t.check("O4 and comes when they have done", not hud.foe_talks_over("Do that"), "holder '%s'" % busy.showing())
 	busy.fight_over()
