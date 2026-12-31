@@ -198,7 +198,7 @@ func _hook() -> void:
 		var paint := _paint_of(part)
 		if paint is BaseMaterial3D and paint.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
 			hook = part
-	var hoist: Hoist = rig._hoist
+	var hoist: Hoist = game.flow.warden.mount_driver.pit.hoist
 	var asked := 0
 	for i in 60:
 		player.reset_to(ball)
