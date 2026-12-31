@@ -135,10 +135,10 @@ var _globe := SphereMesh.new()
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE:
 		return
-	var made: Array[Node] = [water, deck]
-	for part: Node in made:
-		if is_instance_valid(part) and part.get_parent() == null:
-			part.free()
+	if is_instance_valid(water) and water.get_parent() == null:
+		water.free()
+	if is_instance_valid(deck) and deck.get_parent() == null:
+		deck.free()
 
 
 func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
