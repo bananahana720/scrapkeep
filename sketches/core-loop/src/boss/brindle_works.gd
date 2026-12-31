@@ -198,8 +198,8 @@ func enter(phase: int) -> void:
 		_river.stoke(phase == 3)
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
-	_horn_left = 0.0
-	_since_gain = 0.0
+	hush_horn()
+	wait_anew()
 	_patience = STUCK_S[phase]
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -436,6 +436,15 @@ func last_ask(phase: int) -> bool:
 # The words for this phase now, not after the long wait.
 func explain() -> void:
 	_since_gain = maxf(_since_gain, _patience)
+
+
+# The second horn of two does not come.
+func hush_horn() -> void:
+	_horn_left = 0.0
+
+
+func wait_anew() -> void:
+	_since_gain = 0.0
 
 
 func step_horns(dt: float) -> void:

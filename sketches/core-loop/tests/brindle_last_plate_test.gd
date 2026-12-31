@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/boss/boss.gd _runs_twice _come_back _bow_set, src/boss/brindle_works.gd tally telling
+# guards: src/boss/boss.gd _runs_twice _come_back bow_set, src/boss/brindle_works.gd tally telling
 # On his last plate he comes straight back out of the first crash, and two horns say so before the run. Only the second
 # crash in a row opens him. A ram on his bow stops him once, then only the wall helps. Every round says at its start
 # what it asks for, and in the last one the bar shows what is left.
@@ -18,6 +18,9 @@ const Boss := preload("res://src/boss/boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
+const Arena := preload("res://src/boss/arena.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("brindle_last_plate_test")
@@ -31,7 +34,7 @@ func _initialize() -> void:
 	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
-	_run()
+	_run.call_deferred()
 
 
 func _run() -> void:
@@ -50,7 +53,7 @@ func _run() -> void:
 		_enter()
 		_boss.works.hits = 2
 		if hz == 90 and T.plant_active("--plant-opens-at-once"):
-			_boss._came_back = true
+			_boss.came_back = true
 		var runs := _runs(hz, 4)
 		var _b := _t.eq("%d Hz on his last plate the first crash opens nothing and the second does" % hz,
 			runs.map(func(r: Array) -> bool: return r[0]), [false, true, false, true])
@@ -71,9 +74,12 @@ func _enter() -> void:
 	_boss.jump_to_phase(3)
 
 
-func _lane() -> Node3D:
-	for h: Variant in _boss.hazards:
-		if is_instance_valid(h) and h.attack_id == "charge" and not h.is_done():
+func _lane() -> Hazard:
+	for one: Variant in _boss.hazards:
+		if not is_instance_valid(one):
+			continue
+		var h: Hazard = one
+		if h.attack_id == "charge" and not h.is_done():
 			return h
 	return null
 
@@ -83,22 +89,24 @@ func _lane() -> Node3D:
 func _runs(hz: int, wanted: int) -> Array:
 	var rows := []
 	var dt := 1.0 / hz
+	var arena: Arena = _boss.arena
+	var run: RunState = _game.run
 	var radius := 36.0
 	var speed := 14.0
 	var angle := 0.7
 	var way := 1.0
-	var turned: Node3D = null
+	var turned: Hazard = null
 	var row := {}
 	for i in 120 * hz:
 		if rows.size() >= wanted or not _boss.active() or _boss.phase != 3:
 			break
 		_game.player.intent.move = Vector2.RIGHT * way
 		angle += way * speed / radius * dt
-		Harness.put_ball(_game, _boss.arena.point_at(angle, radius, Tuning.RADIUS))
-		_game.player.state.velocity = _boss.arena.tangent(angle) * speed * way
+		Harness.put_ball(_game, arena.point_at(angle, radius, Tuning.RADIUS))
+		_game.player.state.velocity = Arena.tangent(angle) * speed * way
 		PackPressure.observe_tick(_game.player.state.velocity, dt)
-		_game.run.advance(dt)
-		_game.run.heal(1000.0)
+		run.advance(dt)
+		run.heal(1000.0)
 		_eye.make_current()
 		_eye.look_at_from_position(_boss.arena.global_position + Vector3.UP * 80.0, _boss.ship.global_position, Vector3.FORWARD)
 		var lane := _lane()
@@ -108,11 +116,12 @@ func _runs(hz: int, wanted: int) -> Array:
 		var horns: int = _boss.works.horns
 		_boss.advance(dt)
 		if T.plant_active("--plant-one-horn"):
-			_boss.works._horn_left = 0.0
+			_boss.works.hush_horn()
 		if _boss.charge_coming() and row.is_empty():
 			row = {"horns": horns, "opened": _boss.stuns}
 		elif not row.is_empty() and not _boss.charge_coming():
-			var out: float = (_boss.ship.global_position - _boss.arena.global_position).slide(Vector3.UP).length()
+			var away: Vector3 = _boss.ship.global_position - arena.global_position
+			var out := away.slide(Vector3.UP).length()
 			if out >= Rules.CHARGE_STOP_R - 0.5:
 				rows.append([_boss.stuns > int(row["opened"]), _boss.works.horns - int(row["horns"])])
 			row = {}
@@ -120,32 +129,35 @@ func _runs(hz: int, wanted: int) -> Array:
 
 
 func _charging() -> void:
-	for i in 40 * 90:
+	var run: RunState = _game.run
+	var hz := Engine.physics_ticks_per_second
+	for i in 40 * hz:
 		if _boss.charging():
 			return
-		_game.run.heal(1000.0)
-		_boss.advance(1.0 / 90.0)
+		run.heal(1000.0)
+		_boss.advance(1.0 / hz)
 
 
 func _bow() -> void:
 	_enter()
-	Harness.put_ball(_game, _boss.arena.point_at(0.3, 30.0, 1.0))
+	var arena: Arena = _boss.arena
+	Harness.put_ball(_game, arena.point_at(0.3, 30.0, 1.0))
 	var stopped := []
 	for i in 2:
 		_boss.ready_charge(Boss.CHARGE_REST, 0.0)
 		_charging()
 		if i == 1 and T.plant_active("--plant-soft-bow"):
-			_boss._bow_set = false
+			_boss.bow_set = false
 		var before := _boss.clashes
 		var plating := _boss.plating_for(_boss.ship.hull, "ram", "")
 		_boss.on_struck(_boss.ship.hull, "ram", "", {"punch": 400.0, "plating": plating, "gain": 0.0})
 		stopped.append(_boss.clashes > before)
 	var _a := _t.eq("a second ram on his bow does not stop him", stopped, [true, false])
 	_enter()
-	_boss._bow_set = true
+	_boss.bow_set = true
 	var crash := _runs(90, 1)
 	if T.plant_active("--plant-bow-stays"):
-		_boss._bow_set = true
+		_boss.bow_set = true
 	_boss.ready_charge(Boss.CHARGE_REST, 0.0)
 	_charging()
 	var _b := _t.eq("the wall takes the set bow off him", [crash.size(), _boss.plating_for(_boss.ship.hull, "ram", "")], [1, Rules.CLASH_PUNCH])
@@ -159,7 +171,7 @@ func _order() -> void:
 	var said := [_said()]
 	_boss.works.hits = 2
 	said.append(_said())
-	_boss._came_back = true
+	_boss.came_back = true
 	said.append(_said())
 	var _a := _t.eq("his last plate has an order of its own until he came back once", said, ["bait_charge", "bait_twice", "bait_charge"])
 
@@ -171,7 +183,7 @@ func _said() -> String:
 func _bar() -> void:
 	_enter()
 	_boss.works.loads[0].stolen = 10
-	_boss._begin_eject()
+	_boss.jump_to_phase(Boss.CHASE_PHASE)
 	if T.plant_active("--plant-empty-bar"):
 		_boss.state = Boss.DEFEATED
 	var shown := [_boss.tally()]
@@ -189,14 +201,14 @@ func _words() -> void:
 	for phase: int in [1, 2, 3]:
 		_boss.jump_to_phase(phase)
 		if T.plant_active("--plant-no-words"):
-			_boss.works._since_gain = 0.0
+			_boss.works.wait_anew()
 		stuck.append(_boss.plate_reading()["stuck"])
 		lines[_boss.plate_reading()["line"]] = true
 	for i in 2:
 		_boss.works.score(3, Vector3.ZERO)
 	stuck.append(_boss.plate_reading()["stuck"])
 	lines[_boss.plate_reading()["line"]] = true
-	_boss._begin_eject()
+	_boss.jump_to_phase(Boss.CHASE_PHASE)
 	stuck.append(_boss.plate_reading()["stuck"])
 	lines[_boss.plate_reading()["line"]] = true
 	var _a := _t.eq("every round begins with its words", stuck, [true, true, true, true, true])

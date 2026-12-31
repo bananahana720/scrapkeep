@@ -148,9 +148,9 @@ var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
 var _choice_s := 0.0
 # Since the last crash a ram has stopped him once, so his bow is set against the next. On his last plate it always is.
-var _bow_set := false
+var bow_set := false
 # The first of his two last crashes is behind him.
-var _came_back := false
+var came_back := false
 var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
@@ -563,8 +563,8 @@ func _enter_phase(next: int) -> void:
 		3:
 			_next_attack = clock
 			_runs_before_fire = Rules.RUNS_PER_FIRE
-			_bow_set = false
-			_came_back = false
+			bow_set = false
+			came_back = false
 			ship.shed_armour()
 			ship.cockpit_open(true, "enter_scuttle")
 			_combo_left = -1
@@ -1794,11 +1794,11 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 		if _charge["into_wall"]:
 			works.crash(ship.global_position + _charge.heading * half)
 			var run: float = _charge["length"]
-			_bow_set = false
+			bow_set = false
 			if _runs_twice():
 				_come_back(run)
 				return
-			_came_back = false
+			came_back = false
 			_stun(ChallengeDials.punish("brindle", Rules.WALL_STUN))
 			_backout.begin(arena, ship.global_position, ship.heading, Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5, run)
 			_discover(CodexEntries.WALL_BAIT, ship.global_position)
@@ -1820,12 +1820,12 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 
 # His last plate asks for two crashes in a row.
 func _runs_twice() -> bool:
-	return state == FIGHT and phase == 3 and works.last_ask(phase) and not _came_back
+	return state == FIGHT and phase == 3 and works.last_ask(phase) and not came_back
 
 
 # The wall does not hold him this time. He tears loose, shut, and his next run is the one that opens him.
 func _come_back(run: float) -> void:
-	_came_back = true
+	came_back = true
 	var hull := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
 	_backout.begin(arena, ship.global_position, ship.heading, hull, run)
 	_backout.hurry(Rules.CHARGE_RECOVER)
@@ -2541,7 +2541,7 @@ func plating_for(target, kind: String, part: String) -> float:
 			if stunned():
 				return Rules.OPEN_PLATING
 			if charging():
-				return Rules.BOW_SET if _bow_set or works.last_ask(phase) else Rules.CLASH_PUNCH
+				return Rules.BOW_SET if bow_set or works.last_ask(phase) else Rules.CLASH_PUNCH
 			return Rules.HULL_PLATING
 		"magnet":
 			return Rules.HULL_PLATING if kind in Rules.CONTACT_KINDS else 0.0
@@ -2598,7 +2598,7 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 	if target.role == "hull" and kind == "ram" and charging() \
 			and float(result.get("punch", 0.0)) >= float(result.get("plating", INF)):
 		clashes += 1
-		_bow_set = true
+		bow_set = true
 		_stun(ChallengeDials.punish("brindle", Rules.CLASH_STUN), Rules.CLASH_RAM_AFTER)
 	if state != FIGHT:
 		return

@@ -20,6 +20,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Panels := preload("res://src/build/panels.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const Load := preload("res://src/boss/crane_load.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
@@ -174,7 +176,8 @@ func _arena_checks() -> void:
 			break
 		await physics_frame
 	# The marker is on the nearer one where two hang.
-	boss.works.loads[1].retire()
+	var other: Load = boss.works.loads[1]
+	other.retire()
 	_t.check("P6 (premise) a load hangs", not boss.works.loads[0].is_dead())
 	_t.check("P6 phase one: the one marker is on the hanging load", _marks_only(boss.works.loads[0]), str(_marks()))
 	boss._posture.staggered = true
@@ -193,7 +196,8 @@ func _arena_checks() -> void:
 	valve.show()
 	boss.works.no_gain(boss.works.STUCK_S[boss.phase])
 	boss.jump_to_phase(2)
-	var _anew := _t.eq("P5 each phase begins anew", boss.works.telling(2), "start")
+	var anew: Works = boss.works
+	var _anew := _t.eq("P5 each phase begins anew", anew.telling(2), "start")
 	await _stuck_line(boss, "Roll over the valves")
 	# The wait poured iron over the wheels, and none is marked under red (brindle_way_in_test). A fresh phase is dry.
 	boss.jump_to_phase(2)
@@ -252,8 +256,9 @@ func _stuck_line(boss, line: String) -> void:
 	var ticks := 0
 	var early := 0
 	if T.plant_active("--plant-no-start"):
-		boss.works.enter(boss.phase)
-		boss.works._since_gain = 0.0
+		var works: Works = boss.works
+		works.enter(2 if boss.phase == 2 else 1)
+		works.wait_anew()
 	for i in 12 * Engine.physics_ticks_per_second:
 		_game.run.heal(1000.0)
 		await physics_frame
