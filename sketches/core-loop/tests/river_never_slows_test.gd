@@ -34,6 +34,9 @@ const SPEEDS := [5.0, 14.0, 20.0, 30.0]
 # A ball the water has carried for a while already, and how it is thrown then.
 const CARRIED_S := 1.5
 const CARRIED := [["away", 5.0], ["away", 14.0], ["across", 14.0], ["towards", 20.0]]
+# A ball that its player sped up with the keys, bit by bit, and that still rolls the other way when the water takes hold.
+const DRIVEN := [["off", 8.0], ["off", 12.0]]
+const DRIVEN_S := 0.4
 const THROWN_S := 5.0
 # The game waits 20 s before the water takes a ball. The game's own ball lies that long, the others only this long.
 const LIES_S := 1.0
@@ -157,6 +160,7 @@ func _throws(park: String, with_own: bool) -> void:
 	for spot: Array in lies:
 		var at: Vector3 = terrain.drop_point(spot[0], spot[1], game.player.tuning.RADIUS + 0.05)
 		var kinds: Array = CARRIED.map(func(kind: Array) -> Array: return kind + [CARRIED_S])
+		kinds.append_array(DRIVEN.map(func(kind: Array) -> Array: return kind + [-DRIVEN_S]))
 		for way: String in WAYS:
 			for mps: float in SPEEDS:
 				kinds.append([way, mps, 0.0])
@@ -184,8 +188,8 @@ func _throws(park: String, with_own: bool) -> void:
 	# Off the way out again, or the game goes on into the next park.
 	game.player.reset_to(bed)
 	for throw: Dictionary in throws:
-		_judge("%s %d Hz %s%s, thrown %s at %.0f m/s" % [park, hz, "the game's own ball " if throw.ride == null else "", "with its card" if throw.card else "before the arches",
-			throw.way + (" on its way" if throw.carried > 0.0 else ""), throw.mps], throw)
+		_judge("%s %d Hz %s%s, %s %s at %.0f m/s" % [park, hz, "the game's own ball " if throw.ride == null else "", "with its card" if throw.card else "before the arches",
+			"driven" if throw.carried < 0.0 else "thrown", throw.way + (" on its way" if throw.carried > 0.0 else ""), throw.mps], throw)
 		if throw.ride != null:
 			throw.ball.ball.free()
 		throw.twin.free()
@@ -238,6 +242,9 @@ func _step(throw: Dictionary, tick: int) -> void:
 	ball.pushed = Vector3.ZERO
 	if throw.ride != null:
 		throw.ride.step(1.0 / hz, ball, offers, throw.card)
+	if throw.since < 0 and throw.carried < 0.0:
+		_speed_up(throw, tick)
+		return
 	if throw.since < 0:
 		var push := ball.pushed if throw.ride != null else (flat if flat.length() > 0.5 else Vector3.ZERO)
 		if push != Vector3.ZERO and throw.taken < 0:
@@ -252,6 +259,14 @@ func _step(throw: Dictionary, tick: int) -> void:
 		throw.twin.reset_to(at, out)
 		throw.was = out
 		throw.twin_was = out
+		return
+	if throw.carried < 0.0 and throw.taken < 0:
+		# Until the water takes hold both balls roll alone.
+		throw.since = tick
+		throw.was = v
+		throw.twin_was = throw.twin.state.velocity
+		if tick >= (LIES_S + (0.0 if throw.ride.profile == "channel" else DamRide.STILL)) * hz:
+			throw.taken = tick
 		return
 	var rolls: int = tick - throw.since
 	if rolls < 2:
@@ -277,8 +292,19 @@ func _step(throw: Dictionary, tick: int) -> void:
 		throw.together_s += 1.0 / hz
 		throw.slower = maxf(throw.slower, twin_v.length() - v.length())
 		throw.bends = rad_to_deg(Vector3(twin_v.x, 0.0, twin_v.z).angle_to(throw.goal) - flat.angle_to(throw.goal))
-	if T.plant_active("--trace") and rolls % (hz / 2) == 0:
+	if T.plant_active("--trace") and rolls % roundi(hz * 0.5) == 0:
 		print("  %s %.0f: %.1v %.1v pushed %.1v, twin %.1v %.1v" % [throw.way, throw.mps, ball.shown_position(), v, ball.pushed, throw.twin.shown_position(), twin_v])
+
+
+# Drives a ball and its twin up to speed away from the arches in many small steps, as held keys do.
+func _speed_up(throw: Dictionary, tick: int) -> void:
+	var to: Vector3 = offers[1].at - throw.ball.shown_position()
+	throw.goal = Vector3(to.x, 0.0, to.z).normalized() if throw.goal == Vector3.ZERO else throw.goal
+	if tick < int(DRIVEN_S * hz):
+		for ball: PlayerBall in [throw.ball.ball, throw.twin]:
+			ball.add_external_accel(-throw.goal * throw.mps / DRIVEN_S)
+		return
+	throw.since = tick
 
 
 func _judge(label: String, throw: Dictionary) -> void:

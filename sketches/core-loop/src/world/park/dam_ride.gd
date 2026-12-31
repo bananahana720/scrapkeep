@@ -28,7 +28,8 @@ var _idle := 0.0
 var _collecting := false
 # No key for the idle pickup's time, whether the ball lay still or rolled, and none since.
 var _picked_up := false
-# Whether the ball rolls on a throw. If not, all its motion is the water's own, and the water holds it on a bank.
+# Whether the ball rolls on a throw, or rolled before the water took hold. If not, all its motion is the water's own, and the
+# water holds it on a bank.
 var _thrown := false
 var _was_v := Vector3.ZERO
 var _climbed := false
@@ -204,7 +205,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	var gravity: float = player.tuning.f("gravity")
 	if is_instance_valid(_rig):
 		_rig.reflect_surge(foot + pos, v)
-	_thrown = Vector2(v.x, v.z).length() >= LETS_ROLL_MPS and (_thrown or is_throw(_was_v, v))
+	_thrown = Vector2(v.x, v.z).length() >= LETS_ROLL_MPS and (_thrown or not _collecting or is_throw(_was_v, v))
 	_was_v = v
 	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
 		_idle = 0.0
