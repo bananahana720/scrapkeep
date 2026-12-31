@@ -329,8 +329,9 @@ static func stock(kind_name: String) -> Dictionary:
 	row["late"] = _lateness(row, bones)
 	row["lands"] = _landing(row, bones)
 	row["feet"] = _feet_of(row, bones)
+	row["throws"] = row.poses.has("release")
 	row["weight"] = 0.0
-	for piece in table.breaks:
+	for piece: Dictionary in table.breaks:
 		row.weight += float(piece.weight) if piece.name != LOAD else 0.0
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
@@ -423,29 +424,35 @@ static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String, underside:
 # How late in a blow each part moves, 0 for what stands on the ground to 1 for the outermost: by how many parts between it
 # and the ground move too.
 static func _lateness(row: Dictionary, bones: Skeleton3D) -> PackedFloat32Array:
-	var from: Array = row.poses.windup
-	var to: Array = row.poses.strike
 	var late := PackedFloat32Array()
 	var most := 1.0
 	for i in bones.get_bone_count():
 		var rank := 0.0
 		var up := bones.get_bone_parent(i)
 		while up >= 0:
-			if (from[0][up] as Vector3).distance_to(to[0][up]) > MOVES.x or (from[1][up] as Quaternion).angle_to(to[1][up]) > MOVES.y:
-				rank += 1.0
+			rank += 1.0 if _moves(row, up) else 0.0
 			up = bones.get_bone_parent(up)
-		late.append(rank)
-		if (from[0][i] as Vector3).distance_to(to[0][i]) > MOVES.x or (from[1][i] as Quaternion).angle_to(to[1][i]) > MOVES.y:
+		var _full := late.append(rank)
+		if _moves(row, i):
 			most = maxf(most, rank)
 	for i in late.size():
 		late[i] = LATE.get(row.names[i], minf(1.0, late[i] / most))
 	return late
 
 
+# Whether a blow moves this part on the one that carries it.
+static func _moves(row: Dictionary, bone: int) -> bool:
+	var from_off: PackedVector3Array = row.poses.windup[0]
+	var to_off: PackedVector3Array = row.poses.strike[0]
+	var from_rot: Array[Quaternion] = row.poses.windup[1]
+	var to_rot: Array[Quaternion] = row.poses.strike[1]
+	return from_off[bone].distance_to(to_off[bone]) > MOVES.x or from_rot[bone].angle_to(to_rot[bone]) > MOVES.y
+
+
 # Which parts come down on the ground in a blow, by themselves or with what they carry.
 static func _landing(row: Dictionary, bones: Skeleton3D) -> PackedByteArray:
 	var lands := PackedByteArray()
-	lands.resize(bones.get_bone_count())
+	var _sized := lands.resize(bones.get_bone_count())
 	for part: Array in row.outline:
 		var bone: int = part[0]
 		if row.rolls[bone] <= 0.0 and _lowest(row, bones, "strike", part) < TOUCHES_M and _lowest(row, bones, "windup", part) >= TOUCHES_M:
@@ -1008,13 +1015,13 @@ func _keep_time(delta: float) -> void:
 		return
 	_beat = (now - 1.0) / pace
 	# What throws has swung already when its shot leaves.
-	_led = _beat > -LEAD_S * float(_row.weight) and String(_row.table.load) == "" and not _row.poses.has("release")
+	_led = _beat > -LEAD_S * float(_row.weight) and String(_row.table.load) == "" and not _row.throws
 
 
 # How far along the wind-up is, as the ratchet shows it, for a part that moves so late.
 func _pull(late: float) -> float:
-	var cocked := COCKED * _throws_at * (SWING_AT if _row.poses.has("release") else 1.0) - CLIMB_TRAIL
-	var teeth := clampf((float(enemy.attack_progress()) - CLIMB_TRAIL * late) / cocked, 0.0, 1.0) * TEETH
+	var cocked := COCKED * _throws_at * (SWING_AT if _row.throws else 1.0) - CLIMB_TRAIL
+	var teeth := clampf((_progress - CLIMB_TRAIL * late) / cocked, 0.0, 1.0) * TEETH
 	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
 
 
@@ -1032,10 +1039,11 @@ func _blow(late: float, lands: bool) -> float:
 
 func _aim() -> void:
 	var goal: Array = _row.poses[_pose]
-	var near: Array = _row.poses[_risen_from]
 	var blow: Array = _row.poses.strike
+	var near_off: PackedVector3Array = _row.poses[_risen_from][0]
+	var near_rot: Array[Quaternion] = _row.poses[_risen_from][1]
 	var winds := _pose == "windup"
-	var throws: bool = winds and _row.poses.has("release")
+	var throws: bool = winds and _row.throws
 	var top: Array = _row.poses.release if throws else goal
 	for i in _off.size():
 		var late: float = _row.late[i]
@@ -1043,12 +1051,12 @@ func _aim() -> void:
 		var rot: Quaternion = goal[1][i]
 		if winds:
 			var pull := _pull(late)
-			off = (near[0][i] as Vector3).lerp(off, pull)
-			rot = (near[1][i] as Quaternion).slerp(rot, pull)
+			off = near_off[i].lerp(off, pull)
+			rot = near_rot[i].slerp(rot, pull)
 		if throws:
 			# The whole swing is over in the tick in which the shot leaves, and the wagon under it is there first.
 			var from := lerpf(SWING_AT, 1.0, 0.4 * late)
-			var swing := clampf((float(enemy.attack_progress()) - from) / (lerpf(SWING_AT, 1.0, 0.5 + 0.5 * late) - from), 0.0, 1.0)
+			var swing := clampf((_progress - from) / (lerpf(SWING_AT, 1.0, 0.5 + 0.5 * late) - from), 0.0, 1.0)
 			off = off.lerp(top[0][i], swing * swing)
 			rot = rot.slerp(top[1][i], swing * swing)
 		var mix := _blow(late, _row.lands[i] > 0) if _pose == "strike" else smoothstep(TRAIL * late, 1.0 - TRAIL * (1.0 - late), _reach)

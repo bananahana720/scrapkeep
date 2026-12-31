@@ -24,7 +24,7 @@ const DEEPER_M := 0.04
 class Crew extends CharacterBody3D:
 	@warning_ignore("unused_signal")
 	signal attack_phase(facts: Dictionary)
-	var target = null
+	var target: Node3D = null
 	var hangs := false
 	var hp := 1.0
 	var max_hp := 1.0
@@ -67,12 +67,15 @@ func _strike(kind: String) -> void:
 	body.reaction_pivot = Node3D.new()
 	body.add_child(body.reaction_pivot)
 	root.add_child(body)
-	var machine = MachineBody.stand(kind, body.reaction_pivot, 0.0)
+	var machine: MachineBody = MachineBody.stand(kind, body.reaction_pivot, 0.0)
 	machine.seat(body)
 	var row: Dictionary = MachineBody.stock(kind)
 	if T.plant_active("--plant-at-once"):
-		row.late.fill(1.0)
-	var throws: bool = row.poses.has("release")
+		var together: PackedFloat32Array = row.late
+		together.fill(1.0)
+		row.late = together
+	var poses_of: Dictionary = row.poses
+	var throws := poses_of.has("release")
 	var bones: Skeleton3D = machine.skeleton
 	var hit := roundi(WARNING_S * HZ)
 	# Every tick: where each part is on the one that carries it, and how low the machine reaches.
@@ -88,7 +91,7 @@ func _strike(kind: String) -> void:
 		await process_frame
 		var pose := []
 		for i in bones.get_bone_count():
-			pose.append([bones.get_bone_pose_position(i), bones.get_bone_pose_rotation(i)])
+			pose.append(bones.get_bone_pose(i))
 		poses.append(pose)
 		var low := INF
 		for part: Array in row.outline:
@@ -118,19 +121,19 @@ func _strike(kind: String) -> void:
 			wrong.append(row.names[i])
 		if row.late[i] > row.late[tool]:
 			tool = i
-	_t.check("%s: each part is fastest after what carries it" % kind, wrong.is_empty(), "together or before: %s" % [wrong])
+	var _order := _t.check("%s: each part is fastest after what carries it" % kind, wrong.is_empty(), "together or before: %s" % [wrong])
 	if not throws and String(row.table.load) == "":
 		var way := _apart(poses[drawn][tool], poses[done][tool])
 		var early := _apart(poses[drawn][tool], poses[hit - 1][tool])
 		var there := range(hit, hit + HZ).filter(func(tick: int) -> bool: return _apart(poses[tick][tool], poses[done][tool]) < 0.1 * way)
-		_t.check("%s: its tool stays drawn back until the hit" % kind, early < 0.02 * way, "%.3f of %.3f" % [early, way])
-		_t.check("%s: its tool is there in time" % kind, (there[0] - hit) / float(HZ) <= MachineBody.REACH.strike + 1.5 / HZ, "%.0f ms after the hit" % ((there[0] - hit) * 1000.0 / HZ))
+		var _still := _t.check("%s: its tool stays drawn back until the hit" % kind, early < 0.02 * way, "%.3f of %.3f" % [early, way])
+		var _there := _t.check("%s: its tool is there in time" % kind, (there[0] - hit) / float(HZ) <= MachineBody.REACH.strike + 1.5 / HZ, "%.0f ms after the hit" % ((there[0] - hit) * 1000.0 / HZ))
 	var allowed := minf(lows[drawn], lows[-1])
 	var deepest: float = lows.slice(drawn).min()
-	_t.check("%s: no part of it goes into the ground on the way" % kind, deepest >= allowed - DEEPER_M, "%.3f m, its poses reach %.3f m" % [deepest, allowed])
+	var _ground := _t.check("%s: no part of it goes into the ground on the way" % kind, deepest >= allowed - DEEPER_M, "%.3f m, its poses reach %.3f m" % [deepest, allowed])
 	body.free()
 
 
 # Metres and radians together: a part a metre long moves about as far by either.
-func _apart(from: Array, to: Array) -> float:
-	return (from[0] as Vector3).distance_to(to[0]) + (from[1] as Quaternion).angle_to(to[1])
+func _apart(from: Transform3D, to: Transform3D) -> float:
+	return from.origin.distance_to(to.origin) + from.basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
