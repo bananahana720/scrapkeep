@@ -46,6 +46,9 @@ const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
 # What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
 const IN_ONE := ["prop_crew"]
+# This one slumps when its blow is spent, legs and all, and its solid is fitted to that. Held up, it would stand half a
+# metre above what the ball hits.
+const SLUMPS := ["lamp_swarm"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -346,7 +349,7 @@ static func stock(kind_name: String) -> Dictionary:
 	row["late"] = _lateness(row, bones)
 	row["lands"] = _landing(row, bones)
 	row["trail"] = 0.0 if kind_name in IN_ONE else 1.0
-	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 else []
+	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 and kind_name not in SLUMPS else []
 	row["throws"] = row.poses.has("release")
 	row["weight"] = 0.0
 	for piece: Dictionary in table.breaks:
