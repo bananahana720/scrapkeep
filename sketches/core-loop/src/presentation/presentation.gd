@@ -206,7 +206,7 @@ func setup(ctx_ref, staged := false) -> void:
 			drop_raised.call_deferred())
 		var heat_view := HeatView.new()
 		add_child(heat_view)
-		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works, Callable(ctx.terrain, "height")))
 		SignalLifetime.listen(self, ctx.events.crews_laid, func(crews: Node3D) -> void:
 			var at_work: Array = crews.get("crews")
 			for i: int in at_work.size():

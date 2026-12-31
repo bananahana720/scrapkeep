@@ -3,6 +3,7 @@ extends Node3D
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const HeatBeds := preload("res://src/presentation/heat_beds.gd")
+const GlassWorks := preload("res://src/presentation/glass_works.gd")
 const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
@@ -13,16 +14,12 @@ const KilnBodies := preload("res://src/presentation/kiln_bodies.gd")
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
 const BLUE := Color(0.03, 0.14, 1.0)
-const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
 const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
 const STEAM_THIN_M := Vector2(6.0, 26.0)
 const FLAME_MPS := 6.0
-const EYE_REST := 0.12
-const EYE_BARS := 7
-const EYE_DEPTH := Color(0.10, 0.22, 0.20)
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
 const LIGHTS_EVERY_S := 0.2
@@ -31,6 +28,7 @@ const LIGHT_SEEN_M := 190.0
 var works: HeatWorks
 var ball
 var _on: Node3D
+var _glass: GlassWorks
 # One for each row of the works, in its order. A row changes while the game runs, so it cannot be a key itself.
 var _views: Array[Node3D] = []
 var _lights: Array[OmniLight3D] = []
@@ -56,12 +54,15 @@ func _ready() -> void:
 
 
 # Everything that belongs to `from` hangs under it and goes when it goes.
-func show_works(ball_ref, from: HeatWorks) -> void:
+func show_works(ball_ref, from: HeatWorks, ground := Callable()) -> void:
 	ball = ball_ref
 	works = from
 	_wait = 0.0
 	_views = []
 	_burnt = {}
+	_glass = GlassWorks.new()
+	works.add_child(_glass)
+	_glass.dress(works, ground)
 	_on = Node3D.new()
 	works.add_child(_on)
 	for r in works.rows:
@@ -71,7 +72,6 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
-	works.popped.connect(_puff.bind(0.4))
 	works.burst.connect(func(at: Vector3) -> void:
 		for i in 5:
 			_puff(at + Vector3(sin(i * TAU / 5.0) * 7.0, 0.0, cos(i * TAU / 5.0) * 7.0), 1.0))
@@ -88,15 +88,17 @@ func _view(r: Dictionary) -> Node3D:
 		return _bottle(r)
 	if r.kind == "gate" and works.rows.any(func(kiln: Dictionary) -> bool: return kiln.kind == "bottle" and HeatWorks.within(kiln, r.frame.origin)):
 		return _wicket(r)
+	var own := _glass.view(r)
+	if own != null:
+		return _lay(own, own.transform)
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
 	var color := GREY
 	var glow := 0.0
-	var up := 0.0
 	match r.kind:
 		"melt":
-			color = GLAZE if r.row.get("form", "") == "glass" else WAX
+			color = WAX
 			glow = 0.12
 			if r.row.has("loose"):
 				_door_frame(r, view)
@@ -111,48 +113,6 @@ func _view(r: Dictionary) -> Node3D:
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
-		"bubble":
-			var ball_of := SphereMesh.new()
-			ball_of.radius = r.size.x * 0.5
-			ball_of.height = r.size.x
-			var stick := MeshInstance3D.new()
-			var pipe := BoxMesh.new()
-			pipe.size = Vector3(0.12, r.size.y - r.size.x, 0.12)
-			stick.mesh = pipe
-			stick.position.y = -r.size.y * 0.5
-			stick.material_override = paint(SOOT, 0.0)
-			view.add_child(stick)
-			view.mesh = ball_of
-			up = (r.size.y - r.size.x) * 0.5
-			color = FIRE
-			glow = 0.45
-		"eye":
-			var glass := CylinderMesh.new()
-			glass.top_radius = r.size.x * 0.5
-			glass.bottom_radius = glass.top_radius
-			glass.height = 0.1
-			var rim := MeshInstance3D.new()
-			var iron := TorusMesh.new()
-			iron.inner_radius = glass.top_radius - 0.2
-			iron.outer_radius = glass.top_radius + 0.8
-			rim.mesh = iron
-			rim.scale.y = 0.2
-			rim.material_override = paint(SOOT, 0.0)
-			view.add_child(rim)
-			# The bars of the grate below, as they show through the glass.
-			for i in EYE_BARS:
-				var off := (float(i + 1) / (EYE_BARS + 1) * 2.0 - 1.0) * glass.top_radius
-				var bar := MeshInstance3D.new()
-				var iron_bar := BoxMesh.new()
-				iron_bar.size = Vector3(0.5, 0.02, 2.0 * sqrt(glass.top_radius * glass.top_radius - off * off))
-				bar.mesh = iron_bar
-				bar.position = Vector3(off, 0.05, 0.0)
-				bar.material_override = rim.material_override
-				view.add_child(bar)
-			view.mesh = glass
-			up = 0.04 - r.size.y * 0.5
-			color = EYE_DEPTH
-			glow = 2.0
 	if r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
@@ -161,15 +121,18 @@ func _view(r: Dictionary) -> Node3D:
 		view.material_override = ClearViewProps.material(view.material_override)
 	view.top_level = true
 	_on.add_child(view)
-	view.global_transform = r.frame.translated_local(Vector3.UP * up)
+	view.global_transform = r.frame
 	return view
 
 
 func _bed(r: Dictionary) -> Node3D:
-	var view := HeatBeds.pool(r) if r.kind == "pool" else HeatBeds.fire(r)
+	return _lay(HeatBeds.pool(r, GlassWorks.SaltPans.is_pan(r)) if r.kind == "pool" else HeatBeds.fire(r), r.frame)
+
+
+func _lay(view: Node3D, at: Transform3D) -> Node3D:
 	view.top_level = true
 	_on.add_child(view)
-	view.global_transform = r.frame
+	view.global_transform = at
 	return view
 
 
@@ -242,11 +205,11 @@ func _show_share(r: Dictionary, view: Node3D) -> void:
 		"fire":
 			HeatBeds.burn_high(view, r, HeatWorks.height(r))
 		"eye":
-			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
+			GlassWorks.GlassEye.burn(view, r.share)
 		"draught":
 			view.get_child(0).speed_scale = HeatWorks.pull(r)
 		"melt":
-			if view.get_child_count() > 0:
+			if r.row.has("loose"):
 				view.get_child(-1).emitting = r.get("ajar", 0.0) > 0.0
 
 
@@ -312,6 +275,7 @@ func _burning() -> Array:
 				var spark := HeatWorks.spark(r)
 				if spark.is_finite():
 					out.append([spark, FIRE, 6.0, 18.0])
+	out.append_array(_glass.lights())
 	return out
 
 
@@ -484,6 +448,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = LIGHTS_EVERY_S
 		_share_lights(at)
+	_glass.show_now(delta, at)
 	for i in _views.size():
 		var r: Dictionary = works.rows[i]
 		var view := _views[i]
