@@ -198,8 +198,15 @@ func _hook() -> void:
 		var paint := _paint_of(part)
 		if paint is BaseMaterial3D and paint.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
 			hook = part
+	var hoist: Hoist = rig._hoist
+	var asked := 0
 	for i in 60:
 		player.reset_to(ball)
+		# Up and shut, where only the harpoon takes a piece: else there is no sign to ask for.
+		hoist.height = Hoist.LEVEL * 0.8
+		hoist.speed = 0.0
+		hoist.open_left = 0.0
+		asked += 1 if hoist.wants_hook() else 0
 		rig.refuse(ball, true)
 		await physics_frame
 		await process_frame
@@ -211,5 +218,5 @@ func _hook() -> void:
 		var off: float = hook.global_position.distance_to(eye + line * share)
 		nearest = minf(nearest, off)
 		hidden += 1 if hook.visible and off < 2.5 else 0
-	t.check("the hook's sign never stands between the lens and the ball", hidden == 0 and nearest < 2.5,
+	t.check("the hook's sign never stands between the lens and the ball", hidden == 0 and nearest < 2.5 and asked == 60,
 		"in the way on %d frames, its place %.1f m off the line" % [hidden, nearest])
