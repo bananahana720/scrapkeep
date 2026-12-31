@@ -10,6 +10,7 @@ const Context := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const GuardRows := preload("res://src/world/guard_rows.gd")
+const LeftDays := preload("res://src/core/left_days.gd")
 const LastPart := preload("res://src/build/last_part.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -17,7 +18,6 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Player := preload("res://src/movement/player_ball.gd")
-const Progress := preload("res://src/core/progress.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 
@@ -32,7 +32,11 @@ const FEET_M := 8.1
 const LEVEL_M := 1.4
 
 
-static func listen(ctx: Context) -> void:
+# A test may set the world up on less than a whole context: then nothing is left behind.
+static func listen(with: RefCounted) -> void:
+	var ctx := with as Context
+	if ctx == null:
+		return
 	var events: GameEvents = ctx.events
 	events.player_died.connect(leave.bind(ctx))
 
@@ -42,14 +46,13 @@ static func leave(ctx: Context) -> void:
 	var flow: Flow = ctx.flow
 	var run: RunState = ctx.run
 	var player: Player = ctx.player
-	LastPart.leave(ctx.profile, run.parts, str(ParkDefs.of(run.stage)["map"]), Vector3.INF if flow.in_arena else player.shown_position())
-	_keep(ctx)
+	LeftDays.put(ctx, LastPart.row_of(run.parts, str(ParkDefs.of(run.stage)["map"]), Vector3.INF if flow.in_arena else player.shown_position()))
 
 
 # The row for part_guard.gd in this park, or an empty one.
 static func row_in(ctx: Context, map: ParkMap) -> Dictionary:
 	var run: RunState = ctx.run
-	var left := LastPart.left(ctx.profile)
+	var left := LastPart.read(LeftDays.row(ctx))
 	if left.is_empty() or str(map.park.get("map", "")) != left["map"] or not LastPart.fits(str(left["part"]), run.class_id()):
 		return {}
 	var at: Vector2 = left["at"]
@@ -62,19 +65,11 @@ static func row_in(ctx: Context, map: ParkMap) -> Dictionary:
 
 # Once the ball has the part, it lies nowhere any more.
 static func watch(ctx: Context, post: PartGuard) -> void:
-	post.taken.connect(func() -> void:
-		LastPart.take_back(ctx.profile)
-		_keep(ctx))
+	post.taken.connect(LeftDays.take_back.bind(ctx))
 
 
-static func _keep(ctx: Context) -> void:
-	var progress: Progress = ctx.progress
-	if progress != null:
-		progress.keep_profile()
-
-
-# Not finite where the park has no such ground.
-static func place(map: ParkMap, fell: Vector2) -> Vector2:
+# Not finite where the park has no such ground. `taken` are posts that stand there besides those of guard_rows.gd.
+static func place(map: ParkMap, fell: Vector2, taken: Array[Vector2] = []) -> Vector2:
 	var park := str(map.park["map"])
 	var graph: ParkGraph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park)
 	if graph == null:
@@ -85,6 +80,8 @@ static func place(map: ParkMap, fell: Vector2) -> Vector2:
 		away.append(Vector3(hangs.x, hangs.y, FROM_RACK_M))
 	for row: Dictionary in GuardRows.of(park):
 		away.append(Vector3(row["at"][0], row["at"][1], FROM_GUARD_M))
+	for post: Vector2 in taken:
+		away.append(Vector3(post.x, post.y, FROM_GUARD_M))
 	var best := Vector2.INF
 	var nearest := INF
 	for node: int in graph.node_count():
