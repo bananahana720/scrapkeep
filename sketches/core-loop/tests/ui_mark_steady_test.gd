@@ -13,6 +13,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const SINKHOLE := 4
 const RATES := [60, 90, 120]
@@ -45,6 +46,8 @@ class Flow:
 
 
 class Ball:
+	extends PlayerBall
+
 	func shown_position() -> Vector3:
 		return Vector3(0.0, 1.0, 0.0)
 
@@ -98,7 +101,8 @@ func _one_place() -> void:
 	cam.make_current()
 	for hz: int in RATES:
 		var marks := Marks.new()
-		marks.game = {"flow": Flow.new(), "player": Ball.new(), "camera": {"cam": cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
+		var ball := Ball.new()
+		marks.game = {"flow": Flow.new(), "player": ball, "camera": {"cam": cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
 		root.add_child(marks)
 		marks.set_process(false)
 		var near := {"at": Vector3(-6.0, 1.0, -8.0), "kind": "warden_engaged", "icon": "obj_warden", "mark": true}
@@ -127,6 +131,7 @@ func _one_place() -> void:
 		_hold(marks, true, 0.5, hz)
 		_t.eq("one line of sight for a mark in a frame" + at, marks.rays, roundi(0.5 * hz))
 		marks.free()
+		ball.free()
 	cam.free()
 	await process_frame
 

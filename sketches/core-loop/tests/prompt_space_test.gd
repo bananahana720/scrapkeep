@@ -55,8 +55,20 @@ class Controls:
 		return ball
 
 
+# No red on the screen: this test is about the captions.
+class NoRed:
+	func rooms() -> Array[Rect2]:
+		return []
+
+	func rect() -> Rect2:
+		return Rect2()
+
+
 class Display:
 	var stop_warning = null
+	var stop_ring := NoRed.new()
+	var danger_mark := NoRed.new()
+	var hurt_mark := NoRed.new()
 
 	func gauge_rects() -> Array[Rect2]:
 		return []
