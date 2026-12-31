@@ -39,7 +39,7 @@ var blows := 0
 
 
 func _initialize() -> void:
-	PlantLines.lay({"--plant-blunt-edge": ["res://src/combat/splitter_pod.gd", " - EDGE_M", ""]})
+	PlantLines.lay({"--plant-blunt-edge": ["res://src/combat/splitter_pod.gd", " - INSIDE_RING_M", ""]})
 	_run.call_deferred()
 
 
@@ -127,7 +127,7 @@ func _edge() -> void:
 			if pod.blasts > 0:
 				break
 		@warning_ignore("return_value_discarded", "unsafe_property_access")
-		t.eq("a ball %.2f m inside the drawn edge" % edge_m, hits.size() + int(pod.blasts == 0) * 9, int(edge_m > Pod.EDGE_M))
+		t.eq("a ball %.2f m inside the drawn edge" % edge_m, hits.size() + int(pod.blasts == 0) * 9, int(edge_m > Pod.INSIDE_RING_M))
 
 
 func _case(said: String, count: int, behind: Array) -> void:
