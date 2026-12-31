@@ -1,7 +1,7 @@
 extends SceneTree
 # Stills of the light in the eye of the Islands' Warden in the real game, into the folder in OUT_DIR. It is no test and has
 # to be drawn:
-#   godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 60 --audio-driver Dummy --script res://tests/isle_eye_look.gd
+#   godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 60 --audio-driver Dummy --script res://tools/isle_eye_look.gd
 # eye_40.jpg and eye_15.jpg: through the player's own lens, the ball so many metres before him while he waits. *_plain.jpg:
 # without the signs of the screen. *_grey.jpg: that in grey. blow.jpg: a fifth of a second after the blow, when it is out.
 const Game := preload("res://src/game.gd")

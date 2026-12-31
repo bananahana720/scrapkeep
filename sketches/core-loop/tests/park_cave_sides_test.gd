@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60
+# smoke: fixed-fps=60 timeout=300s (a real ball is rolled 32 times)
 extends SceneTree
 
 # The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks and across the floor afterwards,
@@ -38,7 +38,6 @@ const ID := "west_roof_cave_in"
 const DEPTH_M := 2.5
 const FILL_S := 3.0
 const SPEEDS := [15.0, 28.0]
-const RATES := [60, 120]
 const BEARINGS := {"west": Vector2(-1, 0), "east": Vector2(1, 0), "north": Vector2(0, -1), "south": Vector2(0, 1),
 		"north-west": Vector2(-1, -1), "north-east": Vector2(1, -1), "south-west": Vector2(-1, 1), "south-east": Vector2(1, 1)}
 const FOLLOW_S := 8.0
@@ -47,7 +46,8 @@ const NOTCH_DEG := 25.0
 const CENTRE := Vector2(-262.0, -520.0)
 const HALF := Vector2(16.0, 20.0)
 
-var t := T.new("park_cave_sides_test")
+@warning_ignore("unsafe_cast")
+var t := T.new((get_script() as Script).resource_path.get_file().get_basename())
 var w: World
 var roof: Dictionary
 var ball: PlayerBall
@@ -57,6 +57,11 @@ var tuning := Tuning.new()
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+# park_cave_sides_120_test.gd rolls at the other rate.
+func _rates() -> Array:
+	return [60]
 
 
 func _run() -> void:
@@ -91,7 +96,7 @@ func _run() -> void:
 	_rock(sides)
 	var ramp: Vector2 = Vector2(sides.get_meta("ramp"))
 	var rate := Engine.physics_ticks_per_second
-	for hz: int in RATES:
+	for hz: int in _rates():
 		Engine.physics_ticks_per_second = hz
 		for bearing: String in BEARINGS:
 			var way: Vector2 = (BEARINGS[bearing] as Vector2).normalized()
