@@ -28,6 +28,8 @@ const FROM_ARRIVAL_M := 110.0
 const FROM_WARDEN_M := 120.0
 const FROM_RACK_M := 72.0
 const FROM_GUARD_M := 110.0
+# From what the park itself works with: a launcher, a lift, where a tram is boarded, a door, a station.
+const FROM_DEVICE_M := 18.0
 const FEET_M := 8.1
 const LEVEL_M := 1.4
 
@@ -80,6 +82,8 @@ static func place(map: ParkMap, fell: Vector2, taken: Array[Vector2] = []) -> Ve
 		away.append(Vector3(hangs.x, hangs.y, FROM_RACK_M))
 	for row: Dictionary in GuardRows.of(park):
 		away.append(Vector3(row["at"][0], row["at"][1], FROM_GUARD_M))
+	for device: Vector2 in devices(map):
+		away.append(Vector3(device.x, device.y, FROM_DEVICE_M))
 	for post: Vector2 in taken:
 		away.append(Vector3(post.x, post.y, FROM_GUARD_M))
 	var best := Vector2.INF
@@ -92,6 +96,32 @@ static func place(map: ParkMap, fell: Vector2, taken: Array[Vector2] = []) -> Ve
 			nearest = gap
 			best = at
 	return best
+
+
+# Where something of the park's own stands, starts or ends.
+static func devices(map: ParkMap) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for rows: Array in [map.contraptions, map.activity_sites, map.rescue_sites]:
+		for row: Dictionary in rows:
+			for part: Variant in [row, row.get("door"), row.get("cache")]:
+				if part is Dictionary:
+					var piece: Dictionary = part
+					for key: String in ["at", "from", "to", "a", "b"]:
+						_add_place(out, piece.get(key))
+	return out
+
+
+static func _add_place(out: Array[Vector2], at: Variant) -> void:
+	if at is Vector2:
+		out.append(at)
+	elif at is Vector3:
+		var high: Vector3 = at
+		out.append(Vector2(high.x, high.z))
+	elif at is Array:
+		var row: Array = at
+		var x: float = row[0]
+		var z: float = row[-1]
+		out.append(Vector2(x, z))
 
 
 static func _level(graph: ParkGraph, node: int, at: Vector2) -> bool:
