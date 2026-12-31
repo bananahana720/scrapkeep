@@ -10,7 +10,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -18,10 +17,7 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
-const KineticToyBase := preload("res://src/world/pinball/kinetic_toy_base.gd")
-const ArenaFlipperToy := preload("res://src/world/pinball/arena_flipper_toy.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const PinballChainTracker := preload("res://src/world/pinball/pinball_chain_tracker.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -77,12 +73,12 @@ class FlatTerrainStub:
 
 ## Minimal context dictionary discovered by EnemyBase._setup_common so Chasers wake immediately.
 var ctx: Dictionary = {"calm": true}
-var tuning: Variant
-var events: Variant
+var tuning: Tuning
+var events: GameEvents
 var terrain: FlatTerrainStub
-var player: Node3D
-var camera: Node3D
-var bolts: Node3D
+var player: PlayerBall
+var camera: ChaseCamera
+var bolts: Bolts
 var tracker: PinballChainTracker = PinballChainTracker.new()
 var audio_cue_log: Array[Dictionary] = []
 
@@ -153,7 +149,7 @@ func bootstrap() -> void:
 func live_enemies() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for e in _enemies:
-		if is_instance_valid(e) and not (e.has_method("is_dead") and bool(e.is_dead())):
+		if is_instance_valid(e) and not (e.has_method("is_dead") and bool(e.call("is_dead"))):
 			out.append(e)
 	return out
 
@@ -185,12 +181,12 @@ func respawn_squad() -> void:
 	for toy in _toys:
 		toy.reset_toy()
 	for pt in INITIAL_SQUAD_POSITIONS:
-		spawn_enemy_at(pt)
+		KineticToyBase.drop(spawn_enemy_at(pt))
 
 
 func spawn_wave() -> void:
 	for pt in WAVE_SPAWN_POSITIONS:
-		spawn_enemy_at(pt)
+		KineticToyBase.drop(spawn_enemy_at(pt))
 
 
 func reset_ball() -> void:
@@ -288,7 +284,7 @@ func _step_ram(delta: float, alive: Array[Node3D]) -> void:
 	for id: int in _ram_cd.keys():
 		_ram_cd[id] = float(_ram_cd[id]) - delta
 		if _ram_cd[id] <= 0.0:
-			_ram_cd.erase(id)
+			KineticToyBase.drop(_ram_cd.erase(id))
 	var speed: float = player.planar_velocity().length()
 	if player.speed_tier() < SpeedTier.CRUISE:
 		return
@@ -322,7 +318,7 @@ func _step_player_fire(delta: float) -> void:
 			aim_target = hit["position"]
 		var to_target := aim_target - muzzle
 		aim_dir = to_target.normalized() if to_target.length_squared() > 0.25 else cam_fwd
-	fire_bolt_from(muzzle, aim_dir, SHOT_DAMAGE, 0)
+	KineticToyBase.drop(fire_bolt_from(muzzle, aim_dir, SHOT_DAMAGE, 0))
 
 
 func _setup_player_and_camera() -> void:
@@ -349,7 +345,7 @@ func _setup_bolts() -> void:
 	add_child(bolts)
 	bolts.setup()
 	bolts.on_hit = func(bolt: Dictionary, enemy: Node3D, point: Vector3, _part: String) -> void:
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.is_dead())):
+		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.call("is_dead"))):
 			return
 		var dir: Vector3 = bolt["dir"]
 		var dmg := float(bolt.get("damage", SHOT_DAMAGE))
@@ -357,9 +353,9 @@ func _setup_bolts() -> void:
 		if "last_damage_source" in enemy:
 			enemy.set("last_damage_source", "toybox_bolt")
 		if enemy.has_method("take_damage"):
-			enemy.take_damage(dmg)
+			enemy.call("take_damage", dmg)
 		if enemy.has_method("knock"):
-			enemy.knock(Vector3(dir.x, 0.12, dir.z).normalized(), knk)
+			enemy.call("knock", Vector3(dir.x, 0.12, dir.z).normalized(), knk)
 		_play_sfx("hit_thwack", point, -6.0, 1.0)
 		_burst_fx("steel_spark", point, 6, Palette.ARC)
 
@@ -368,20 +364,23 @@ func _setup_bolts() -> void:
 			return
 		var toy: KineticToyBase = _collider_to_toy.get(collider.get_instance_id(), null)
 		if toy == null and collider is Node and (collider as Node).has_meta("pinball_toy"):
-			toy = (collider as Node).get_meta("pinball_toy") as KineticToyBase
+			var meta: Object = (collider as Node).get_meta("pinball_toy")
+			toy = meta as KineticToyBase
 		if toy != null and is_instance_valid(toy):
-			toy.on_shot_hit(bolt, collider, at, normal)
+			KineticToyBase.drop(toy.on_shot_hit(bolt, collider, at, normal))
 
 	bolts.on_bounce = func(bolt: Dictionary, at: Vector3) -> void:
 		var sling: Variant = bolt.get("slingshot_toy", null)
-		if sling != null and is_instance_valid(sling) and sling.has_method("on_bolt_post_bounce"):
-			sling.on_bolt_post_bounce(bolt, at, live_enemies())
+		if sling != null and is_instance_valid(sling):
+			var sling_toy: Object = sling
+			if sling_toy.has_method("on_bolt_post_bounce"):
+				sling_toy.call("on_bolt_post_bounce", bolt, at, live_enemies())
 		_play_sfx("clank", at, -5.0, 1.18)
 		_burst_fx("brass_spark", at, 8, Palette.ARC)
 
 	bolts.on_flight = func(bolt: Dictionary, from: Vector3, to: Vector3) -> void:
 		for toy in _toys:
-			toy.on_bolt_flight(bolt, from, to)
+			KineticToyBase.drop(toy.on_bolt_flight(bolt, from, to))
 
 	bolts.on_stop = func(at: Vector3, tone: Color) -> void:
 		_burst_fx("steel_spark", at, 4, tone)
@@ -405,21 +404,21 @@ func _discover_and_setup_toys() -> void:
 
 func _connect_toy_signals(toy: KineticToyBase) -> void:
 	if not toy.toy_triggered.is_connected(_on_toy_triggered):
-		toy.toy_triggered.connect(_on_toy_triggered)
+		KineticToyBase.drop(toy.toy_triggered.connect(_on_toy_triggered))
 	if not toy.enemy_launched.is_connected(_on_toy_enemy_launched):
-		toy.enemy_launched.connect(_on_toy_enemy_launched)
+		KineticToyBase.drop(toy.enemy_launched.connect(_on_toy_enemy_launched))
 	if not toy.player_launched.is_connected(_on_toy_player_launched):
-		toy.player_launched.connect(_on_toy_player_launched)
+		KineticToyBase.drop(toy.player_launched.connect(_on_toy_player_launched))
 	if not toy.bolt_ricocheted.is_connected(_on_toy_bolt_ricocheted):
-		toy.bolt_ricocheted.connect(_on_toy_bolt_ricocheted)
+		KineticToyBase.drop(toy.bolt_ricocheted.connect(_on_toy_bolt_ricocheted))
 	if not toy.shell_deflected.is_connected(_on_toy_shell_deflected):
-		toy.shell_deflected.connect(_on_toy_shell_deflected)
+		KineticToyBase.drop(toy.shell_deflected.connect(_on_toy_shell_deflected))
 
 
 func _connect_events() -> void:
-	events.enemy_walled.connect(_on_enemy_walled)
-	events.jumped.connect(_on_player_jumped)
-	events.boosted.connect(_on_player_boosted)
+	KineticToyBase.drop(events.enemy_walled.connect(_on_enemy_walled))
+	KineticToyBase.drop(events.jumped.connect(_on_player_jumped))
+	KineticToyBase.drop(events.boosted.connect(_on_player_boosted))
 
 
 func _on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: float) -> void:
@@ -480,7 +479,7 @@ func _on_toy_enemy_launched(toy: KineticToyBase, enemy: Node3D, _impulse: Vector
 	if toy.toy_kind == "arena_flipper":
 		_play_sfx("slam_boom", enemy.global_position, -3.0, _combo_pitch())
 	if chain_n == 3 or chain_n == 5 or chain_n == 8:
-		var tier := mini(maxi(chain_n / 2, 1), 5)
+		var tier := mini(maxi(floori(chain_n / 2.0), 1), 5)
 		_play_sfx("kill_chain_tier_%d" % tier, enemy.global_position, -4.0, 1.0)
 
 
@@ -533,7 +532,7 @@ func _play_sfx(id: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 func _burst_fx(id: String, at: Vector3, count: int, tint: Color, toward := Vector3.ZERO) -> void:
 	if _headless or not is_instance_valid(_fx_root):
 		return
-	FxLibrary.burst(_fx_root, id, at, count, tint, toward)
+	KineticToyBase.drop(FxLibrary.burst(_fx_root, id, at, count, tint, toward))
 
 
 func _active_shells() -> Array:
@@ -545,7 +544,7 @@ func _active_shells() -> Array:
 func _prune_dead_enemies() -> void:
 	for i in range(_enemies.size() - 1, -1, -1):
 		var e := _enemies[i]
-		if not is_instance_valid(e) or (e.has_method("is_dead") and bool(e.is_dead())):
+		if not is_instance_valid(e) or (e.has_method("is_dead") and bool(e.call("is_dead"))):
 			_enemies.remove_at(i)
 
 
@@ -599,7 +598,7 @@ func _build_pinball_bowl() -> void:
 	var lane_mat := CraftPropMeshes.weathered_material(Palette.BRASS, 0.56, 0.30, 0.35, "toybox_lane").duplicate() as StandardMaterial3D
 	lane_mat.emission_enabled = true
 	lane_mat.emission = Palette.LEDGER_CREAM
-	FlashGuard.set_emission(lane_mat, 0.22, 0.35)
+	KineticToyBase.drop(FlashGuard.set_emission(lane_mat, 0.22, 0.35))
 	for lx: float in [-2.3, 2.3]:
 		var strip := MeshInstance3D.new()
 		strip.name = "LaneInlay_%d" % int(lx)

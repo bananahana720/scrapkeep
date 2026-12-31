@@ -149,14 +149,14 @@ static func launch_enemy_chain(
 	var w := maxf(float(enemy.get("weight")) if enemy.get("weight") != null else 1.0, 0.5)
 	var in_speed := 0.0
 	if enemy.get("velocity") is Vector3:
-		var ev: Vector3 = enemy.velocity
+		var ev: Vector3 = enemy.get("velocity")
 		in_speed = Vector2(ev.x, ev.z).length()
 	if enemy.has_method("knocked_speed"):
-		in_speed = maxf(in_speed, float(enemy.knocked_speed()))
+		in_speed = maxf(in_speed, float(enemy.call("knocked_speed")))
 
 	var prev: Dictionary = chain_state.get(id, {})
 	var is_chained := not prev.is_empty() and (now_s - float(prev["t"])) <= chain_window_s \
-		and (in_speed >= 4.0 or (enemy.has_method("is_knocked") and bool(enemy.is_knocked())))
+		and (in_speed >= 4.0 or (enemy.has_method("is_knocked") and bool(enemy.call("is_knocked"))))
 	var stacks := mini(int(prev.get("stacks", 0)) + 1, max_stacks) if is_chained else 0
 	chain_state[id] = {"t": now_s, "stacks": stacks}
 
@@ -168,10 +168,10 @@ static func launch_enemy_chain(
 	var flat_dir := Vector3(dir.x, 0.0, dir.z)
 	flat_dir = flat_dir.normalized() if flat_dir.length_squared() > 1e-4 else Vector3.FORWARD
 	if enemy.has_method("redirect_knock"):
-		enemy.redirect_knock(flat_dir, desired, lift)
+		enemy.call("redirect_knock", flat_dir, desired, lift)
 	elif enemy.has_method("knock"):
 		var force := maxf(desired, in_speed * chain_mult + chain_floor) * w
-		enemy.knock((flat_dir + Vector3.UP * (lift / maxf(desired, 1.0))).normalized(), force)
+		enemy.call("knock", (flat_dir + Vector3.UP * (lift / maxf(desired, 1.0))).normalized(), force)
 	return {"speed": desired, "stacks": stacks, "chained": is_chained, "velocity": flat_dir * desired + Vector3.UP * lift}
 
 

@@ -12,7 +12,6 @@ const PinMath := preload("res://src/world/pinball/pinball_math.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 enum State { IDLE, CHARGING, COOLDOWN }
 
@@ -60,7 +59,7 @@ func trigger_overload() -> bool:
 	overloaded = true
 	charge_t = maxf(charge_t, _cfg.charge_duration_s - _cfg.overload_snap_s)
 	saucer_overloaded.emit(self, pocket_center())
-	toy_triggered.emit(self, "saucer_overload", pocket_center())
+	_say_triggered("saucer_overload", pocket_center())
 	return true
 
 
@@ -121,7 +120,7 @@ func _build_toy_geometry() -> void:
 	_dish_mat = CraftPropMeshes.weathered_material(Palette.BRASS, 0.36, 0.42, 0.75, "saucer_dish").duplicate() as StandardMaterial3D
 	_dish_mat.emission_enabled = true
 	_dish_mat.emission = _cfg.accent_color
-	FlashGuard.set_emission(_dish_mat, 0.35, 0.75)
+	drop(FlashGuard.set_emission(_dish_mat, 0.35, 0.75))
 
 	var dish_mi := MeshInstance3D.new()
 	dish_mi.name = "SaucerDish"
@@ -172,7 +171,7 @@ func _build_toy_geometry() -> void:
 		var cmat := CraftPropMeshes.weathered_material(Palette.ARC, 0.36, 0.22, 0.75, "saucer_chevron").duplicate() as StandardMaterial3D
 		cmat.emission_enabled = true
 		cmat.emission = Palette.ARC
-		FlashGuard.set_emission(cmat, 0.25, 0.75)
+		drop(FlashGuard.set_emission(cmat, 0.25, 0.75))
 		cmi.material_override = cmat
 		_chevron_mats.append(cmat)
 		add_child(cmi)
@@ -180,7 +179,7 @@ func _build_toy_geometry() -> void:
 
 func _reset_toy_state() -> void:
 	if is_instance_valid(_occupant) and _occupant.has_method("clear_field_velocity"):
-		_occupant.clear_field_velocity()
+		_occupant.call("clear_field_velocity")
 	state = State.IDLE
 	charge_t = 0.0
 	overloaded = false
@@ -232,7 +231,7 @@ func _is_actor_blocked(actor: Node3D, pos: Vector3) -> bool:
 		rec["cleared"] = true
 	if _clock_s < float(rec["until"]) or not bool(rec["cleared"]):
 		return true
-	_reentry.erase(id)
+	drop(_reentry.erase(id))
 	return false
 
 
@@ -244,16 +243,16 @@ func _mark_reentry(actor: Node3D) -> void:
 
 
 func _step_reentry_hysteresis(player: Node3D) -> void:
-	for id in _reentry.keys():
+	for id: int in _reentry.keys():
 		var obj := instance_from_id(id)
 		if obj == null or not is_instance_valid(obj):
-			_reentry.erase(id)
+			drop(_reentry.erase(id))
 			continue
 		var pos: Vector3 = _player_position(player) if (player != null and obj == player) else (obj as Node3D).global_position
 		if Vector2(pos.x - global_position.x, pos.z - global_position.z).length() >= _cfg.reentry_exit_radius_m:
 			_reentry[id]["cleared"] = true
 		if _clock_s >= float(_reentry[id]["until"]) and bool(_reentry[id]["cleared"]):
-			_reentry.erase(id)
+			drop(_reentry.erase(id))
 
 
 func _try_capture(player: Node3D, enemies: Array) -> void:
@@ -261,11 +260,11 @@ func _try_capture(player: Node3D, enemies: Array) -> void:
 	if _player_active(player):
 		var hooked := false
 		var slamming := false
-		var kit: Variant = player.get("kit")
+		var kit: Object = player.get("kit")
 		if kit != null:
 			hooked = bool(kit.get("hooked"))
 			slamming = bool(kit.get("slamming"))
-		var in_sp := player.has_method("in_set_piece") and bool(player.in_set_piece())
+		var in_sp := player.has_method("in_set_piece") and bool(player.call("in_set_piece"))
 		if not hooked and not slamming and not in_sp:
 			var ball := _player_position(player)
 			if ball.is_finite() and not _is_actor_blocked(player, ball):
@@ -278,8 +277,8 @@ func _try_capture(player: Node3D, enemies: Array) -> void:
 
 	var best: Node3D = null
 	var best_d2 := _cfg.inner_pocket_radius_m * _cfg.inner_pocket_radius_m
-	for enemy in enemies:
-		if enemy.has_method("is_field_capturable") and not bool(enemy.is_field_capturable()):
+	for enemy: Node3D in enemies:
+		if enemy.has_method("is_field_capturable") and not bool(enemy.call("is_field_capturable")):
 			continue
 		if _is_actor_blocked(enemy, enemy.global_position):
 			continue
@@ -300,7 +299,7 @@ func _begin_charge(actor: Node3D) -> void:
 	overloaded = false
 	_occupant = actor
 	saucer_swallowed.emit(self, "enemy", pocket_center())
-	toy_triggered.emit(self, "saucer_swallow", pocket_center())
+	_say_triggered("saucer_swallow", pocket_center())
 
 
 func _step_charging(delta: float) -> void:
@@ -312,14 +311,14 @@ func _step_charging(delta: float) -> void:
 	var u := clampf(charge_t / maxf(_cfg.charge_duration_s, 0.05), 0.0, 1.0)
 
 	var enemy := _occupant
-	if enemy.has_method("is_dead") and bool(enemy.is_dead()):
+	if enemy.has_method("is_dead") and bool(enemy.call("is_dead")):
 		_finish_cycle()
 		return
 	var to_c := Vector3(c.x - enemy.global_position.x, 0.0, c.z - enemy.global_position.z)
 	var pull_vel := to_c.limit_length(2.5) * 9.5
 	var spin := 0.0 if MotionPrefs.reduced_motion else lerpf(4.5, _cfg.enemy_spin_rad_s, u)
 	if enemy.has_method("apply_field_velocity"):
-		enemy.apply_field_velocity(pull_vel, 0.0, spin, delta * 2.5)
+		enemy.call("apply_field_velocity", pull_vel, 0.0, spin, delta * 2.5)
 	if charge_t >= _cfg.charge_duration_s:
 		_eject_enemy(enemy)
 
@@ -332,15 +331,15 @@ func _kick_ball(player: Node3D) -> void:
 	if flat.length() >= _cfg.slow_ball_mps:
 		push = flat.normalized() * clampf(_cfg.eject_speed_cap_mps - flat.length(), 0.0, _cfg.rolling_push_mps)
 	if player.has_method("add_velocity"):
-		player.add_velocity(push)
+		player.call("add_velocity", push)
 	if player.has_method("match_roll"):
-		player.match_roll()
+		player.call("match_roll")
 	_mark_reentry(player)
 	trigger_count += 1
 	_plunger_pop_t = 0.34
-	player_launched.emit(self, push, "saucer_eject")
+	_say_player_launched(push, "saucer_eject")
 	saucer_ejected.emit(self, "player", v + push, false)
-	toy_triggered.emit(self, "saucer_eject_player", pocket_center())
+	_say_triggered("saucer_eject_player", pocket_center())
 
 
 func _eject_enemy(enemy: Node3D) -> void:
@@ -348,7 +347,7 @@ func _eject_enemy(enemy: Node3D) -> void:
 	var mult := _cfg.overload_speed_mult if overloaded else 1.0
 	var dmg_mult := _cfg.overload_damage_mult if overloaded else 1.0
 	if enemy.has_method("clear_field_velocity"):
-		enemy.clear_field_velocity()
+		enemy.call("clear_field_velocity")
 	_mark_reentry(enemy)
 	if not overloaded:
 		# Only a shot fires the machine in it down the lane. Unshot, it lets go.
@@ -371,7 +370,7 @@ func _eject_enemy(enemy: Node3D) -> void:
 		_cfg.max_chain_stacks
 	)
 	if enemy.has_method("knockdown"):
-		enemy.knockdown(_cfg.enemy_knockdown_s, dir, 0.01)
+		enemy.call("knockdown", _cfg.enemy_knockdown_s, dir, 0.01)
 	var stacks := int(res["stacks"])
 	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step) * dmg_mult
 	var dealt := _apply_enemy_damage(enemy, dmg, "kickout_saucer")
@@ -384,9 +383,9 @@ func _eject_enemy(enemy: Node3D) -> void:
 	})
 	trigger_count += 1
 	_plunger_pop_t = 0.34
-	enemy_launched.emit(self, enemy, res["velocity"] as Vector3, dealt, stacks)
-	saucer_ejected.emit(self, "enemy", res["velocity"] as Vector3, overloaded)
-	toy_triggered.emit(self, "saucer_eject_enemy", pocket_center())
+	_say_enemy_launched(enemy, Vector3(res["velocity"]), dealt, stacks)
+	saucer_ejected.emit(self, "enemy", Vector3(res["velocity"]), overloaded)
+	_say_triggered("saucer_eject_enemy", pocket_center())
 	_finish_cycle()
 
 
@@ -394,14 +393,15 @@ func _step_active_bowlers(delta: float, enemies: Array) -> void:
 	for i in range(_active_bowlers.size() - 1, -1, -1):
 		var rec: Dictionary = _active_bowlers[i]
 		rec["left"] = float(rec["left"]) - delta
-		var bowler: Node3D = rec["enemy"].get_ref() as Node3D
+		var ref: WeakRef = rec["enemy"]
+		var bowler: Node3D = ref.get_ref()
 		if float(rec["left"]) <= 0.0 or bowler == null or not is_instance_valid(bowler):
 			_active_bowlers.remove_at(i)
 			continue
-		if bowler.has_method("is_dead") and bool(bowler.is_dead()):
+		if bowler.has_method("is_dead") and bool(bowler.call("is_dead")):
 			_active_bowlers.remove_at(i)
 			continue
-		var b_spd := float(bowler.knocked_speed()) if bowler.has_method("knocked_speed") else 0.0
+		var b_spd := float(bowler.call("knocked_speed")) if bowler.has_method("knocked_speed") else 0.0
 		if b_spd < 6.0:
 			_active_bowlers.remove_at(i)
 			continue
@@ -424,10 +424,10 @@ func _step_active_bowlers(delta: float, enemies: Array) -> void:
 			var side := flat.normalized() if flat.length_squared() > 0.01 else dir
 			var knock_dir := (dir * 0.65 + side * 0.35).normalized()
 			if v.has_method("redirect_knock"):
-				v.redirect_knock(knock_dir, 24.0, 5.2)
+				v.call("redirect_knock", knock_dir, 24.0, 5.2)
 			elif v.has_method("knock"):
 				var vw := maxf(float(v.get("weight")) if v.get("weight") != null else 1.0, 0.5)
-				v.knock((knock_dir + Vector3.UP * 0.25).normalized(), 24.0 * vw)
+				v.call("knock", (knock_dir + Vector3.UP * 0.25).normalized(), 24.0 * vw)
 			var dealt := _apply_enemy_damage(v, float(rec["dmg"]), "kickout_bowl")
 			saucer_bowled.emit(self, v, dealt)
 
@@ -464,10 +464,10 @@ func _step_toy_visuals(delta: float) -> void:
 
 	if _dish_mat != null:
 		_dish_mat.emission = tone
-		FlashGuard.set_emission(_dish_mat, 0.35 if state != State.COOLDOWN else 0.05, peak)
+		drop(FlashGuard.set_emission(_dish_mat, 0.35 if state != State.COOLDOWN else 0.05, peak))
 
 	var hz := FlashGuard.rate(lerpf(1.4, 3.0, u) if state == State.CHARGING else 1.0)
 	for i in _chevron_mats.size():
 		var phase := 0.5 + 0.5 * sin(TAU * (_clock_s * hz - float(i) * 0.20)) if not MotionPrefs.reduced_motion else 1.0
 		_chevron_mats[i].emission = tone
-		FlashGuard.set_emission(_chevron_mats[i], 0.18 if state != State.COOLDOWN else 0.04, lerpf(0.18 if state != State.COOLDOWN else 0.04, peak, phase))
+		drop(FlashGuard.set_emission(_chevron_mats[i], 0.18 if state != State.COOLDOWN else 0.04, lerpf(0.18 if state != State.COOLDOWN else 0.04, peak, phase)))

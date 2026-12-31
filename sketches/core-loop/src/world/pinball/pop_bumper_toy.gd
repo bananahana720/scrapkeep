@@ -10,7 +10,6 @@ const PinMath := preload("res://src/world/pinball/pinball_math.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 var _cfg: PopBumperConfig
 var _shot_cd: float = 0.0
@@ -146,7 +145,7 @@ func _build_toy_geometry() -> void:
 	_collar_mat = CraftPropMeshes.weathered_material(Palette.ARC, 0.32, 0.2, 0.95, "bumper_collar").duplicate() as StandardMaterial3D
 	_collar_mat.emission_enabled = true
 	_collar_mat.emission = Palette.ARC
-	FlashGuard.set_emission(_collar_mat, 0.65, 1.0)
+	drop(FlashGuard.set_emission(_collar_mat, 0.65, 1.0))
 	collar_mi.material_override = _collar_mat
 	_crown_node.add_child(collar_mi)
 
@@ -183,7 +182,7 @@ func _build_toy_geometry() -> void:
 	_shock_mat.albedo_color = Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.0)
 	_shock_mat.emission_enabled = true
 	_shock_mat.emission = Palette.ARC
-	FlashGuard.set_emission(_shock_mat, 0.8, _cfg.active_emission)
+	drop(FlashGuard.set_emission(_shock_mat, 0.8, _cfg.active_emission))
 	_shock_ring.material_override = _shock_mat
 	_shock_ring.visible = false
 	add_child(_shock_ring)
@@ -270,26 +269,26 @@ func _step_player(player: Node3D, enemies: Array) -> void:
 		_cfg.player_max_exit_speed
 	)
 	if player.has_method("add_velocity"):
-		player.add_velocity(dv)
+		player.call("add_velocity", dv)
 	var pre_flat := Vector3(vel.x, 0.0, vel.z)
 	var post_flat := pre_flat + Vector3(dv.x, 0.0, dv.z)
 	if pre_flat.length_squared() > 1.0 and post_flat.length_squared() > 1.0 \
 			and pre_flat.normalized().dot(post_flat.normalized()) < 0.35 and player.has_method("match_roll"):
-		player.match_roll()
+		player.call("match_roll")
 
-	_detonate_enemy_blast(enemies, _cfg.blast_radius_m, 1.0, 0.0)
+	drop(_detonate_enemy_blast(enemies, _cfg.blast_radius_m, 1.0, 0.0))
 	_trigger_visual(1.0)
-	player_launched.emit(self, dv, "pop_bumper")
-	toy_triggered.emit(self, "player_contact", center + Vector3.UP * 1.4)
+	_say_player_launched(dv, "pop_bumper")
+	_say_triggered("player_contact", center + Vector3.UP * 1.4)
 
 
 func _step_enemies(delta: float, enemies: Array) -> void:
-	for id in _tracked_enemies.keys():
+	for id: int in _tracked_enemies.keys():
 		var row: Dictionary = _tracked_enemies[id]
 		row["cd"] = maxf(0.0, float(row["cd"]) - delta)
 		var node: Variant = row["node"]
-		if not is_instance_valid(node) or (node.has_method("is_dead") and bool(node.is_dead())):
-			_tracked_enemies.erase(id)
+		if not is_instance_valid(node) or is_dead_actor(node):
+			drop(_tracked_enemies.erase(id))
 
 	var center := global_position
 	var any_triggered := false
@@ -328,14 +327,14 @@ func _step_enemies(delta: float, enemies: Array) -> void:
 		if _global_cd <= 0.0:
 			_global_cd = _cfg.cooldown_s
 		_trigger_visual(1.0)
-		toy_triggered.emit(self, "enemy_contact", center + Vector3.UP * 1.4)
+		_say_triggered("enemy_contact", center + Vector3.UP * 1.4)
 
 
 func on_shot_hit(bolt: Dictionary, _collider: Object, hit_pos: Vector3, hit_normal: Vector3) -> bool:
 	if _cfg.bolt_ricochet_bounces > 0:
 		bolt["extra_bounces"] = maxi(int(bolt.get("extra_bounces", 0)), _cfg.bolt_ricochet_bounces)
 		bolt["ricochet_home"] = true
-		bolt_ricocheted.emit(self, hit_pos, hit_normal)
+		_say_ricocheted(hit_pos, hit_normal)
 	if _shot_cd > 0.0:
 		return true
 	_shot_cd = _cfg.shot_cooldown_s
@@ -343,9 +342,9 @@ func on_shot_hit(bolt: Dictionary, _collider: Object, hit_pos: Vector3, hit_norm
 	trigger_count += 1
 	var bonus_dmg := float(bolt.get("damage", 10.0)) * _cfg.shot_damage_share
 	var blast_r := _cfg.blast_radius_m * _cfg.shot_trigger_mult
-	_detonate_enemy_blast(_last_enemies, blast_r, _cfg.shot_trigger_mult, bonus_dmg)
+	drop(_detonate_enemy_blast(_last_enemies, blast_r, _cfg.shot_trigger_mult, bonus_dmg))
 	_trigger_visual(_cfg.shot_trigger_mult)
-	toy_triggered.emit(self, "shot_blast", hit_pos)
+	_say_triggered("shot_blast", hit_pos)
 	return true
 
 
@@ -357,7 +356,7 @@ func trigger_shot_blast(enemies: Array, bolt_damage := 12.0) -> int:
 	var blast_r := _cfg.blast_radius_m * _cfg.shot_trigger_mult
 	var launched := _detonate_enemy_blast(_last_enemies, blast_r, _cfg.shot_trigger_mult, bolt_damage * _cfg.shot_damage_share)
 	_trigger_visual(_cfg.shot_trigger_mult)
-	toy_triggered.emit(self, "shot_blast", global_position + Vector3.UP * 1.4)
+	_say_triggered("shot_blast", global_position + Vector3.UP * 1.4)
 	return launched
 
 
@@ -368,11 +367,11 @@ func sync_live_enemies(enemies: Array) -> void:
 func _detonate_enemy_blast(enemies: Array, blast_r: float, force_mult: float, bonus_dmg: float) -> int:
 	var launched := 0
 	var center := global_position
-	for raw in enemies:
+	for raw: Variant in enemies:
 		if not is_instance_valid(raw) or not (raw is Node3D):
 			continue
-		var enemy := raw as Node3D
-		if enemy.has_method("is_dead") and bool(enemy.is_dead()):
+		var enemy: Node3D = raw
+		if enemy.has_method("is_dead") and bool(enemy.call("is_dead")):
 			continue
 		var pos: Vector3 = enemy.global_position
 		if absf(pos.y - center.y) > _cfg.height_m + 1.5:
@@ -418,7 +417,7 @@ func _launch_single_enemy(enemy: Node3D, near: Vector3, force_mult: float, bonus
 	var stacks := int(res["stacks"])
 	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step + bonus_dmg) * force_mult * oc_d * worth
 	var dealt := _apply_enemy_damage(enemy, dmg, "pop_bumper")
-	enemy_launched.emit(self, enemy, res["velocity"] as Vector3, dealt, stacks)
+	_say_enemy_launched(enemy, Vector3(res["velocity"]), dealt, stacks)
 
 
 func _trigger_visual(intensity: float) -> void:
@@ -447,13 +446,13 @@ func _step_toy_visuals(delta: float) -> void:
 		if _overcharge_left > 0.0:
 			var phase := 0.5 + 0.5 * sin(TAU * FlashGuard.rate(2.0) * _clock_s)
 			_collar_mat.emission = Palette.ARC
-			FlashGuard.set_emission(_collar_mat, 0.85, lerpf(0.85, _cfg.active_emission, phase))
+			drop(FlashGuard.set_emission(_collar_mat, 0.85, lerpf(0.85, _cfg.active_emission, phase)))
 		elif _global_cd > 0.0:
 			_collar_mat.emission = Palette.LEDGER_CREAM
-			FlashGuard.set_emission(_collar_mat, 0.5, _cfg.active_emission)
+			drop(FlashGuard.set_emission(_collar_mat, 0.5, _cfg.active_emission))
 		else:
 			_collar_mat.emission = Palette.ARC
-			FlashGuard.set_emission(_collar_mat, 0.55, 0.95)
+			drop(FlashGuard.set_emission(_collar_mat, 0.55, 0.95))
 	if is_instance_valid(_shock_ring) and _shock_vis_t < 0.24:
 		_shock_vis_t += delta
 		var u := clampf(_shock_vis_t / 0.24, 0.0, 1.0)

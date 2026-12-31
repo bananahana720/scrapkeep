@@ -13,7 +13,6 @@ const PinMath := preload("res://src/world/pinball/pinball_math.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 enum Phase { IDLE, SNAPPING, HOLDING, RETURNING, COOLING }
 
@@ -67,7 +66,7 @@ func _switch_local() -> Vector3:
 func notify_player_jump_or_boost() -> void:
 	_player_boost_window = _cfg.player_timing_window_s if _cfg != null else 0.16
 	if _plate_pressed and phase == Phase.IDLE:
-		fire(&"plate_jump")
+		drop(fire(&"plate_jump"))
 
 
 func fire(source: StringName = &"manual") -> bool:
@@ -80,7 +79,7 @@ func fire(source: StringName = &"manual") -> bool:
 	trigger_count += 1
 	_apply_blade_transform(_angle_rad, false)
 	flipper_fired.emit(self, source, global_position)
-	toy_triggered.emit(self, "flipper_" + String(source), global_position + Vector3.UP * 0.8)
+	_say_triggered("flipper_" + String(source), global_position + Vector3.UP * 0.8)
 	return true
 
 
@@ -176,7 +175,7 @@ func _build_toy_geometry() -> void:
 	_tip_mat = CraftPropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.38, 0.25, 0.65, "flipper_tip").duplicate() as StandardMaterial3D
 	_tip_mat.emission_enabled = true
 	_tip_mat.emission = _cfg.accent_color
-	FlashGuard.set_emission(_tip_mat, 0.35, 0.65)
+	drop(FlashGuard.set_emission(_tip_mat, 0.35, 0.65))
 
 	var tip_mi := MeshInstance3D.new()
 	tip_mi.name = "BladeTipSweetSpot"
@@ -232,7 +231,7 @@ func _build_toy_geometry() -> void:
 	_plate_mat = CraftPropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.42, 0.22, 0.60, "flipper_plate").duplicate() as StandardMaterial3D
 	_plate_mat.emission_enabled = true
 	_plate_mat.emission = Palette.ARC
-	FlashGuard.set_emission(_plate_mat, 0.30, 0.60)
+	drop(FlashGuard.set_emission(_plate_mat, 0.30, 0.60))
 
 	_plate_disc = MeshInstance3D.new()
 	_plate_disc.name = "PressurePlateDisc"
@@ -268,7 +267,7 @@ func _build_toy_geometry() -> void:
 		var smat := CraftPropMeshes.weathered_material(Palette.ARC, 0.38, 0.20, 0.65, "flipper_conduit").duplicate() as StandardMaterial3D
 		smat.emission_enabled = true
 		smat.emission = Palette.ARC
-		FlashGuard.set_emission(smat, 0.35, 0.65)
+		drop(FlashGuard.set_emission(smat, 0.35, 0.65))
 		seg_mi.material_override = smat
 		_conduit_mats.append(smat)
 		add_child(seg_mi)
@@ -278,7 +277,7 @@ func _build_toy_geometry() -> void:
 	_shot_switch.name = "FlipperShotSwitch"
 	_shot_switch.position = _switch_local()
 	_shot_switch.setup_target(_cfg.shot_switch_radius_m, _cfg.shot_switch_height_m, _cfg.accent_color)
-	_shot_switch.shot_triggered.connect(_on_shot_switch_hit)
+	drop(_shot_switch.shot_triggered.connect(_on_shot_switch_hit))
 	add_child(_shot_switch)
 	_register_collider(_shot_switch, "flipper_shot_switch")
 
@@ -286,16 +285,16 @@ func _build_toy_geometry() -> void:
 
 
 func _on_shot_switch_hit(_bolt: Dictionary, _at: Vector3, _normal: Vector3) -> void:
-	fire(&"shot_switch")
+	drop(fire(&"shot_switch"))
 
 
 func on_shot_hit(bolt: Dictionary, collider: Object, hit_pos: Vector3, hit_normal: Vector3) -> bool:
 	if collider == _shot_switch and is_instance_valid(_shot_switch):
-		_shot_switch.on_bolt_hit(bolt, hit_pos, hit_normal)
+		drop(_shot_switch.on_bolt_hit(bolt, hit_pos, hit_normal))
 		if _cfg.bolt_ricochet_bounces > 0:
 			bolt["extra_bounces"] = maxi(int(bolt.get("extra_bounces", 0)), _cfg.bolt_ricochet_bounces)
 			bolt["ricochet_home"] = true
-			bolt_ricocheted.emit(self, hit_pos, hit_normal)
+			_say_ricocheted(hit_pos, hit_normal)
 		return true
 	return false
 
@@ -460,17 +459,17 @@ func _sweep_actors(theta_prev: float, theta_next: float, player: Node3D, ball_po
 			return float(a["sweep_order"]) < float(b["sweep_order"])
 		if not is_equal_approx(float(a["s"]), float(b["s"])):
 			return float(a["s"]) < float(b["s"])
-		return SpatialHash.target_before(a["enemy"] as Node3D, b["enemy"] as Node3D))
+		return SpatialHash.target_before(a["enemy"], b["enemy"]))
 
 	for h in hits:
 		_struck_ids[int(h["id"])] = true
-		_swat_enemy(h["enemy"] as Node3D, h)
+		_swat_enemy(h["enemy"], h)
 
 	if is_inside_tree():
-		for shell in _active_mortar_shells(get_tree()):
+		for shell: Node3D in _active_mortar_shells(get_tree()):
 			var s_info := _swept_hit_info(shell.global_position, 0.9, 0.9, theta_prev, theta_next, _cfg.shell_hit_height_m)
-			if not s_info.is_empty() and shell.has_method("bat") and bool(shell.bat()):
-				shell_deflected.emit(self, shell, shell.global_position)
+			if not s_info.is_empty() and shell.has_method("bat") and bool(shell.call("bat")):
+				_say_shell_deflected(shell, shell.global_position)
 
 
 func _swat_enemy(enemy: Node3D, info: Dictionary) -> void:
@@ -480,7 +479,7 @@ func _swat_enemy(enemy: Node3D, info: Dictionary) -> void:
 	var w := maxf(float(enemy.get("weight")) if enemy.get("weight") != null else 1.0, 0.5)
 	var base_spd := minf(_cfg.enemy_impulse * mult, _cfg.enemy_max_launch_mps)
 
-	var flat_dir: Vector3 = ((info["tangent_world"] as Vector3) + (info["radial_world"] as Vector3) * (_cfg.enemy_tip_fan_share * lever_t)).normalized()
+	var flat_dir: Vector3 = ((Vector3(info["tangent_world"])) + (Vector3(info["radial_world"])) * (_cfg.enemy_tip_fan_share * lever_t)).normalized()
 	var pitch := deg_to_rad(_cfg.enemy_launch_pitch_deg)
 	var lift_spd := minf(base_spd * sin(pitch), _cfg.enemy_lift * mult)
 	var res := PinMath.launch_enemy_chain(
@@ -500,10 +499,10 @@ func _swat_enemy(enemy: Node3D, info: Dictionary) -> void:
 	var stacks := int(res["stacks"])
 	var kd_s := _cfg.enemy_knockdown_s + _cfg.enemy_tip_knockdown_bonus_s * curve
 	if w <= 3.5 and enemy.has_method("knockdown"):
-		enemy.knockdown(kd_s, flat_dir, 0.01) # stagger reaction; redirect_knock set exact speed!
+		enemy.call("knockdown", kd_s, flat_dir, 0.01) # stagger reaction; redirect_knock set exact speed!
 	var dmg := (_cfg.contact_damage * lerpf(1.0, _cfg.enemy_tip_damage_mult, curve)) + float(stacks) * _cfg.chain_damage_step
 	var dealt := _apply_enemy_damage(enemy, dmg, "arena_flipper")
-	enemy_launched.emit(self, enemy, res["velocity"] as Vector3, dealt, stacks)
+	_say_enemy_launched(enemy, Vector3(res["velocity"]), dealt, stacks)
 
 
 func _launch_player(player: Node3D, ball_vel: Vector3, info: Dictionary, scale_mult: float) -> void:
@@ -532,12 +531,12 @@ func _launch_player(player: Node3D, ball_vel: Vector3, info: Dictionary, scale_m
 	var push := Vector3(push_flat.x, push_y, push_flat.z)
 
 	if player.has_method("end_smash"):
-		player.end_smash()
+		player.call("end_smash")
 	if player.has_method("refresh_air"):
-		player.refresh_air()
+		player.call("refresh_air")
 	if player.has_method("add_velocity"):
-		player.add_velocity(push)
-	player_launched.emit(self, push, "flipper_vault")
+		player.call("add_velocity", push)
+	_say_player_launched(push, "flipper_vault")
 
 
 func _step_pressure_plate(ball_pos: Vector3, has_ball: bool) -> void:
@@ -558,7 +557,7 @@ func _step_pressure_plate(ball_pos: Vector3, has_ball: bool) -> void:
 		_plate_pressed = true
 		if not _plate_latched:
 			_plate_latched = true
-			fire(&"pressure_plate")
+			drop(fire(&"pressure_plate"))
 
 
 func _check_auto_spring(ball_pos: Vector3, ball_vel: Vector3) -> void:
@@ -566,17 +565,17 @@ func _check_auto_spring(ball_pos: Vector3, ball_vel: Vector3) -> void:
 		return
 	var info := _swept_hit_info(ball_pos, PinMath.BALL_RADIUS + 0.35, PinMath.BALL_RADIUS, _rest_rad, _rest_rad + 0.04 * _sign_x(), _cfg.blade_height_m + 0.8)
 	if not info.is_empty():
-		fire(&"auto_spring")
+		drop(fire(&"auto_spring"))
 
 
 func _check_late_ramp_ride(player: Node3D, ball_pos: Vector3, ball_vel: Vector3) -> void:
-	if player.has_method("speed_tier") and int(player.speed_tier()) < SpeedTier.CRUISE:
+	if player.has_method("speed_tier") and int(player.call("speed_tier")) < SpeedTier.CRUISE:
 		return
 	var info := _swept_hit_info(ball_pos, PinMath.BALL_RADIUS + 0.25, PinMath.BALL_RADIUS, _apex_rad - 0.03 * _sign_x(), _apex_rad, _cfg.blade_height_m + 1.0)
 	if info.is_empty():
 		return
 	var flat_v := Vector3(ball_vel.x, 0.0, ball_vel.z)
-	if flat_v.length() > 0.5 and flat_v.normalized().dot(info["tangent_world"] as Vector3) >= -0.25:
+	if flat_v.length() > 0.5 and flat_v.normalized().dot(Vector3(info["tangent_world"])) >= -0.25:
 		_launch_player(player, ball_vel, info, _cfg.player_ramp_ride_scale)
 
 
@@ -618,35 +617,35 @@ func _step_toy_visuals(delta: float) -> void:
 	if _plate_mat != null:
 		if phase == Phase.SNAPPING:
 			_plate_mat.emission = Palette.LEDGER_CREAM
-			FlashGuard.set_emission(_plate_mat, 0.80, _cfg.active_emission)
+			drop(FlashGuard.set_emission(_plate_mat, 0.80, _cfg.active_emission))
 		elif ready_now:
 			_plate_mat.emission = Palette.ARC
-			FlashGuard.set_emission(_plate_mat, 0.30, 0.65)
+			drop(FlashGuard.set_emission(_plate_mat, 0.30, 0.65))
 		else:
 			_plate_mat.emission = Palette.SLATE
-			FlashGuard.set_emission(_plate_mat, 0.08, 0.18)
+			drop(FlashGuard.set_emission(_plate_mat, 0.08, 0.18))
 	if _tip_mat != null:
 		if phase == Phase.SNAPPING:
 			_tip_mat.emission = Palette.LEDGER_CREAM
-			FlashGuard.set_emission(_tip_mat, 0.80, _cfg.active_emission)
+			drop(FlashGuard.set_emission(_tip_mat, 0.80, _cfg.active_emission))
 		elif phase == Phase.HOLDING:
 			_tip_mat.emission = Palette.ARC
-			FlashGuard.set_emission(_tip_mat, 0.45, 1.15)
+			drop(FlashGuard.set_emission(_tip_mat, 0.45, 1.15))
 		elif ready_now:
 			_tip_mat.emission = _cfg.accent_color
-			FlashGuard.set_emission(_tip_mat, 0.35, 0.65)
+			drop(FlashGuard.set_emission(_tip_mat, 0.35, 0.65))
 		else:
 			_tip_mat.emission = Palette.SLATE
-			FlashGuard.set_emission(_tip_mat, 0.08, 0.18)
+			drop(FlashGuard.set_emission(_tip_mat, 0.08, 0.18))
 	var lit_bars := int(round(rec * float(_conduit_mats.size())))
 	for i in _conduit_mats.size():
 		var mat := _conduit_mats[i]
 		if phase == Phase.SNAPPING:
 			mat.emission = Palette.LEDGER_CREAM
-			FlashGuard.set_emission(mat, 0.80, _cfg.active_emission)
+			drop(FlashGuard.set_emission(mat, 0.80, _cfg.active_emission))
 		elif i < lit_bars:
 			mat.emission = Palette.ARC
-			FlashGuard.set_emission(mat, 0.35, 0.70)
+			drop(FlashGuard.set_emission(mat, 0.35, 0.70))
 		else:
 			mat.emission = Palette.SLATE
-			FlashGuard.set_emission(mat, 0.06, 0.12)
+			drop(FlashGuard.set_emission(mat, 0.06, 0.12))

@@ -63,7 +63,7 @@ func enemy_chain_count(enemy: Node3D) -> int:
 
 
 func on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: float) -> Dictionary:
-	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.is_dead())):
+	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.call("is_dead"))):
 		return {}
 	if into_speed < KineticToyBase.THROWN_MPS:
 		return {}
@@ -79,8 +79,8 @@ func on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: fl
 	var slam_dmg := clampf(10.0 + into_speed * 0.75, 12.0, 38.0) * (1.0 + 0.15 * float(mini(chain_hits, 6)))
 	if "last_damage_source" in enemy:
 		enemy.set("last_damage_source", "pinball_wall_slam")
-	var dealt := float(enemy.take_damage(slam_dmg)) if enemy.has_method("take_damage") else 0.0
-	var killed := enemy.has_method("is_dead") and bool(enemy.is_dead())
+	var dealt := float(enemy.call("take_damage", slam_dmg)) if enemy.has_method("take_damage") else 0.0
+	var killed := enemy.has_method("is_dead") and bool(enemy.call("is_dead"))
 	if killed:
 		total_kills += 1
 	elif into_speed >= WALL_REBOUND_MIN_MPS:
@@ -89,17 +89,17 @@ func on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: fl
 			flat_n = flat_n.normalized()
 			var ev := Vector3.ZERO
 			if enemy.get("velocity") is Vector3:
-				ev = enemy.velocity
+				ev = enemy.get("velocity")
 			var flat_v := Vector3(ev.x, 0.0, ev.z)
 			var reb_dir := flat_v.normalized().bounce(flat_n) if flat_v.length_squared() > 0.25 else flat_n
 			if reb_dir.dot(flat_n) < 0.25:
 				reb_dir = (reb_dir + flat_n * 0.5).normalized()
 			var reb_speed := into_speed * WALL_REBOUND_KEEP
 			if enemy.has_method("redirect_knock"):
-				enemy.redirect_knock(reb_dir, reb_speed, 3.2)
+				enemy.call("redirect_knock", reb_dir, reb_speed, 3.2)
 			elif enemy.has_method("knock"):
 				var w := maxf(float(enemy.get("weight")) if enemy.get("weight") != null else 1.0, 0.5)
-				enemy.knock((reb_dir + Vector3.UP * 0.18).normalized(), reb_speed * w)
+				enemy.call("knock", (reb_dir + Vector3.UP * 0.18).normalized(), reb_speed * w)
 
 	return {
 		"enemy": enemy,
@@ -119,15 +119,15 @@ func step(delta: float, enemies: Array) -> Array[Dictionary]:
 		if combo_timer_s <= 0.0:
 			active_combo = 0
 
-	for key in _pinned_keys.keys():
+	for key: String in _pinned_keys.keys():
 		if _clock_s >= float(_pinned_keys[key]):
-			_pinned_keys.erase(key)
+			KineticToyBase.drop(_pinned_keys.erase(key))
 
 	var live: Array = []
-	for enemy in enemies:
+	for enemy: Variant in enemies:
 		if not is_instance_valid(enemy) or not (enemy is Node3D):
 			continue
-		if enemy.has_method("is_dead") and bool(enemy.is_dead()):
+		if KineticToyBase.is_dead_actor(enemy):
 			continue
 		live.append(enemy)
 	live.sort_custom(func(a: Node3D, b: Node3D) -> bool: return SpatialHash.target_before(a, b))
@@ -139,22 +139,22 @@ func step(delta: float, enemies: Array) -> Array[Dictionary]:
 		if _enemy_chains.has(eid):
 			var row: Dictionary = _enemy_chains[eid]
 			row["timer"] = maxf(0.0, float(row["timer"]) - delta)
-			var ev: Vector3 = enemy.velocity if enemy.get("velocity") is Vector3 else Vector3.ZERO
+			var ev: Vector3 = enemy.get("velocity") if enemy.get("velocity") is Vector3 else Vector3.ZERO
 			if float(row["timer"]) <= 0.0 and Vector2(ev.x, ev.z).length() < 3.0:
-				_enemy_chains.erase(eid)
-	for eid in _enemy_chains.keys():
+				KineticToyBase.drop(_enemy_chains.erase(eid))
+	for eid: int in _enemy_chains.keys():
 		if not live_ids.has(eid):
-			_enemy_chains.erase(eid)
+			KineticToyBase.drop(_enemy_chains.erase(eid))
 
 	var pin_events: Array[Dictionary] = []
 	for carrier: Node3D in live:
-		if not (carrier.has_method("is_knocked") and bool(carrier.is_knocked())):
+		if not (carrier.has_method("is_knocked") and bool(carrier.call("is_knocked"))):
 			continue
-		var cvel: Vector3 = carrier.velocity if carrier.get("velocity") is Vector3 else Vector3.ZERO
+		var cvel: Vector3 = carrier.get("velocity") if carrier.get("velocity") is Vector3 else Vector3.ZERO
 		var flat := Vector3(cvel.x, 0.0, cvel.z)
 		var speed := flat.length()
 		if carrier.has_method("knocked_speed"):
-			speed = float(carrier.knocked_speed())
+			speed = float(carrier.call("knocked_speed"))
 		if speed < maxf(Weapons.PIN_MIN_SPEED, KineticToyBase.THROWN_MPS) or flat.length_squared() < 0.25:
 			continue
 
@@ -162,13 +162,14 @@ func step(delta: float, enemies: Array) -> Array[Dictionary]:
 		var cid: int = carrier.get_instance_id()
 		var c_knocks := int(carrier.get("knocks")) if carrier.get("knocks") != null else 0
 		var c_radius := float(carrier.get("radius")) if carrier.get("radius") != null else 1.0
-		var c_chain := int((_enemy_chains.get(cid, {}) as Dictionary).get("hits", 1))
+		var chain_row: Dictionary = _enemy_chains.get(cid, {})
+		var c_chain := int(chain_row.get("hits", 1))
 
 		for victim: Node3D in live:
 			var vid: int = victim.get_instance_id()
 			if vid == cid:
 				continue
-			if victim.has_method("is_dead") and bool(victim.is_dead()):
+			if victim.has_method("is_dead") and bool(victim.call("is_dead")):
 				continue
 			var key := "%d:%d:%d" % [cid, c_knocks, vid]
 			if _pinned_keys.has(key):
@@ -197,14 +198,14 @@ func step(delta: float, enemies: Array) -> Array[Dictionary]:
 			var dmg := minf(Weapons.PIN_CAP, Weapons.PIN_BASE + Weapons.PIN_PER_SPEED * speed) * (1.0 + 0.15 * float(mini(c_chain, 6)))
 			var carry_speed := maxf(speed * Weapons.PIN_CARRY, 14.0)
 			if victim.has_method("redirect_knock"):
-				victim.redirect_knock(dir, carry_speed, 3.6)
+				victim.call("redirect_knock", dir, carry_speed, 3.6)
 			elif victim.has_method("knock"):
 				var vw := maxf(float(victim.get("weight")) if victim.get("weight") != null else 1.0, 0.5)
-				victim.knock((dir + Vector3.UP * 0.22).normalized(), carry_speed * vw)
+				victim.call("knock", (dir + Vector3.UP * 0.22).normalized(), carry_speed * vw)
 			if "last_damage_source" in victim:
 				victim.set("last_damage_source", "pinball_bowl")
-			var dealt := float(victim.take_damage(dmg)) if victim.has_method("take_damage") else 0.0
-			var killed: bool = victim.has_method("is_dead") and bool(victim.is_dead())
+			var dealt := float(victim.call("take_damage", dmg)) if victim.has_method("take_damage") else 0.0
+			var killed: bool = victim.has_method("is_dead") and bool(victim.call("is_dead"))
 			if killed:
 				total_kills += 1
 			pin_events.append({

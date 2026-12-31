@@ -13,13 +13,8 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const TOYBOX_SCENE := preload("res://src/dev/pinball_toybox.tscn")
-const PopBumperConfig := preload("res://src/world/pinball/pop_bumper_config.gd")
-const PopBumperToy := preload("res://src/world/pinball/pop_bumper_toy.gd")
-const SlingshotToy := preload("res://src/world/pinball/slingshot_toy.gd")
-const ArenaFlipperToy := preload("res://src/world/pinball/arena_flipper_toy.gd")
-const KickoutSaucerToy := preload("res://src/world/pinball/kickout_saucer_toy.gd")
+const Toybox := preload("res://src/dev/pinball_toybox.gd")
 const PinMath := preload("res://src/world/pinball/pinball_math.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const RATES := [60, 90, 120]
 
@@ -138,6 +133,14 @@ class FakeEnemy:
 		global_position += velocity * dt
 
 
+func _check(t: T, label: String, ok: bool, detail := "") -> void:
+	KineticToyBase.drop(t.check(label, ok, detail))
+
+
+func _eq(t: T, label: String, got: Variant, want: Variant) -> void:
+	KineticToyBase.drop(t.eq(label, got, want))
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -163,7 +166,7 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _test_multi_rate_clocks(t) -> void:
+func _test_multi_rate_clocks(t: T) -> void:
 	var flipper_counts: Array[int] = []
 	var saucer_eject_times: Array[float] = []
 	for rate: int in RATES:
@@ -182,21 +185,21 @@ func _test_multi_rate_clocks(t) -> void:
 			# Placed inside the sweep arc ahead of rest angle (-24 deg -> +44 deg)
 			e.global_position = Vector3(s * cos(deg_to_rad(10.0)), 1.0, -s * sin(deg_to_rad(10.0)))
 			row_enemies.append(e)
-		flipper.enemy_launched.connect(func(_toy, _e, imp: Vector3, _dmg: float, _st: int) -> void:
-			hit_speeds.append(Vector2(imp.x, imp.z).length()))
+		KineticToyBase.drop(flipper.enemy_launched.connect(func(_toy: KineticToyBase, _e: Node3D, imp: Vector3, _dmg: float, _st: int) -> void:
+			hit_speeds.append(Vector2(imp.x, imp.z).length())))
 
-		flipper.fire(&"test")
+		KineticToyBase.drop(flipper.fire(&"test"))
 		var snap_ticks := ceili(0.20 * float(rate))
 		for _i in snap_ticks:
 			flipper.step_toy(dt, null, row_enemies)
 		flipper_counts.append(hit_speeds.size())
-		t.eq("%d Hz: arena flipper swept-sector hits all 5 enemies" % rate, hit_speeds.size(), 5)
+		_eq(t, "%d Hz: arena flipper swept-sector hits all 5 enemies" % rate, hit_speeds.size(), 5)
 		if hit_speeds.size() == 5:
-			t.check("%d Hz: tip lever-arm speed > root speed" % rate, hit_speeds[4] > hit_speeds[0] * 1.25,
+			_check(t, "%d Hz: tip lever-arm speed > root speed" % rate, hit_speeds[4] > hit_speeds[0] * 1.25,
 				"root=%.1f tip=%.1f" % [hit_speeds[0], hit_speeds[4]])
 
 		# Clean up flipper nodes
-		for e in row_enemies:
+		for e: Node in row_enemies:
 			e.free()
 		flipper.free()
 
@@ -208,9 +211,9 @@ func _test_multi_rate_clocks(t) -> void:
 		root.add_child(target_enemy)
 		target_enemy.global_position = Vector3(0.4, 1.0, 0.2)
 		var saucer_cap := {"ejected_at": -1.0, "clock": 0.0}
-		saucer.saucer_ejected.connect(func(_toy, _kind: String, _vel: Vector3, _ov: bool) -> void:
+		KineticToyBase.drop(saucer.saucer_ejected.connect(func(_toy: KineticToyBase, _kind: String, _vel: Vector3, _ov: bool) -> void:
 			if float(saucer_cap["ejected_at"]) < 0.0:
-				saucer_cap["ejected_at"] = float(saucer_cap["clock"]))
+				saucer_cap["ejected_at"] = float(saucer_cap["clock"])))
 		var total_ticks := ceili(1.2 * float(rate))
 		for _i in total_ticks:
 			saucer_cap["clock"] = float(saucer_cap["clock"]) + dt
@@ -218,16 +221,16 @@ func _test_multi_rate_clocks(t) -> void:
 			target_enemy.step_kinematic(dt)
 		var ejected_at := float(saucer_cap["ejected_at"])
 		saucer_eject_times.append(ejected_at)
-		t.check("%d Hz: kickout saucer ejects near 0.65 s" % rate, ejected_at >= 0.60 and ejected_at <= 0.72,
+		_check(t, "%d Hz: kickout saucer ejects near 0.65 s" % rate, ejected_at >= 0.60 and ejected_at <= 0.72,
 			"ejected_at=%.3f" % ejected_at)
 		target_enemy.free()
 		saucer.free()
 
-	t.check("60/90/120 Hz saucer timing agrees within 0.05 s",
+	_check(t, "60/90/120 Hz saucer timing agrees within 0.05 s",
 		absf(saucer_eject_times[0] - saucer_eject_times[2]) <= 0.05, str(saucer_eject_times))
 
 
-func _test_momentum_and_planted_fault(t) -> void:
+func _test_momentum_and_planted_fault(t: T) -> void:
 	var fast_in := Vector3(0.0, 0.0, -24.0)
 	var out_n := Vector3(0.35, 0.0, 0.936).normalized()
 	var dv := PinMath.momentum_preserving_kick(fast_in, out_n, 22.0, 15.5, 1.08, 4.5, 32.0, 44.0, 4.5, 48.0)
@@ -236,60 +239,60 @@ func _test_momentum_and_planted_fault(t) -> void:
 	var post := fast_in + dv
 	var pre_speed := Vector2(fast_in.x, fast_in.z).length()
 	var post_speed := Vector2(post.x, post.z).length()
-	t.check("pop bumper never steals ball speed", post_speed >= pre_speed - 0.05,
+	_check(t, "pop bumper never steals ball speed", post_speed >= pre_speed - 0.05,
 		"pre=%.2f post=%.2f" % [pre_speed, post_speed])
 
 	var slow_in := Vector3(0.0, 0.0, -1.0)
 	var slow_dv := PinMath.momentum_preserving_kick(slow_in, Vector3.BACK, 22.0, 15.5, 1.08, 4.5, 32.0, 44.0, 4.5, 48.0)
 	var slow_post := Vector2((slow_in + slow_dv).x, (slow_in + slow_dv).z).length()
-	t.check("pop bumper presses slow ball hard (>= 22 m/s)", slow_post >= 22.0, "post=%.2f" % slow_post)
+	_check(t, "pop bumper presses slow ball hard (>= 22 m/s)", slow_post >= 22.0, "post=%.2f" % slow_post)
 
 
-func _test_anti_tunneling_and_corner_escape(t) -> void:
+func _test_anti_tunneling_and_corner_escape(t: T) -> void:
 	# 60 m/s ball moving 1.0 m in a single tick across a 0.62 m slingshot slab must NOT tunnel!
 	var a := Vector3(-3.2, 0.0, 0.0)
 	var b := Vector3(3.2, 0.0, 0.0)
 	var n := Vector3(0.0, 0.0, 1.0)
 	var sweep := PinMath.sweep_segment_vs_face_xz(Vector3(0.0, 1.0, 1.85), Vector3(0.0, 1.0, 0.85), a, b, n, 0.4, 1.62)
-	t.check("slingshot swept face catches 60 m/s fast ball without tunneling", bool(sweep["hit"]))
+	_check(t, "slingshot swept face catches 60 m/s fast ball without tunneling", bool(sweep["hit"]))
 
 	# Rear-side approach must be ignored
 	var rear := PinMath.sweep_segment_vs_face_xz(Vector3(0.0, 1.0, -1.5), Vector3(0.0, 1.0, -0.4), a, b, n, 0.4, 1.62)
-	t.check("slingshot ignores rear-side passive face approach", not bool(rear["hit"]))
+	_check(t, "slingshot ignores rear-side passive face approach", not bool(rear["hit"]))
 
 	# Corner entrapment escape biases toward open arena + adds vault lift after 3 trapped bounces
 	var hist: Array = []
-	PinMath.apply_corner_escape(hist, 0.1, Vector3(0.0, 1.0, 0.0), Vector3.LEFT, Vector3.FORWARD)
-	PinMath.apply_corner_escape(hist, 0.3, Vector3(0.5, 1.0, 0.2), Vector3.RIGHT, Vector3.FORWARD)
+	KineticToyBase.drop(PinMath.apply_corner_escape(hist, 0.1, Vector3(0.0, 1.0, 0.0), Vector3.LEFT, Vector3.FORWARD))
+	KineticToyBase.drop(PinMath.apply_corner_escape(hist, 0.3, Vector3(0.5, 1.0, 0.2), Vector3.RIGHT, Vector3.FORWARD))
 	var esc := PinMath.apply_corner_escape(hist, 0.5, Vector3(0.2, 1.0, 0.1), Vector3.LEFT, Vector3.FORWARD)
-	t.check("corner entrapment triggers escape bias and extra lift",
-		bool(esc["escaped"]) and float(esc["extra_lift"]) >= 5.0 and (esc["dir"] as Vector3).dot(Vector3.FORWARD) > 0.5,
+	_check(t, "corner entrapment triggers escape bias and extra lift",
+		bool(esc["escaped"]) and float(esc["extra_lift"]) >= 5.0 and (Vector3(esc["dir"])).dot(Vector3.FORWARD) > 0.5,
 		str(esc))
 
 
-func _test_live_scene_and_all_four_toys(t) -> void:
-	var arena := TOYBOX_SCENE.instantiate()
+func _test_live_scene_and_all_four_toys(t: T) -> void:
+	var arena: Toybox = TOYBOX_SCENE.instantiate()
 	arena.auto_spawn_squad = false
 	root.add_child(arena)
 	await _step_physics(0.05)
 
 	# 1. Verify scene instantiation & all 4 toy types + 8 instances + .tres configs
 	var all_toys: Array = arena.get_node("Toys").get_children()
-	t.eq("toybox instantiates 8 kinetic toy nodes", all_toys.size(), 8)
+	_eq(t, "toybox instantiates 8 kinetic toy nodes", all_toys.size(), 8)
 	var kinds := {}
-	for toy in all_toys:
+	for toy: KineticToyBase in all_toys:
 		kinds[toy.toy_kind] = int(kinds.get(toy.toy_kind, 0)) + 1
-		t.check("toy %s has valid Resource config" % toy.name, toy.config != null and toy.config.cooldown_s > 0.0)
-	t.eq("toybox contains all 4 top toy archetypes", kinds.size(), 4)
+		_check(t, "toy %s has valid Resource config" % toy.name, toy.config != null and toy.config.cooldown_s > 0.0)
+	_eq(t, "toybox contains all 4 top toy archetypes", kinds.size(), 4)
 
 	# 2. Verify .tres config tunability (PopBumper enemy_impulse & cooldown_s)
 	var bumper: PopBumperToy = arena.get_node("Toys/BumperSouth") as PopBumperToy
-	var _e_default: CharacterBody3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0) as CharacterBody3D
+	var _e_default: CharacterBody3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0)
 	_e_default.call("redirect_knock", Vector3.FORWARD, 20.0, 0.0)
 	var default_box := {"spd": 0.0}
-	var cap_default := func(_toy, _e, imp: Vector3, _dmg: float, _st: int) -> void:
+	var cap_default := func(_toy: KineticToyBase, _e: Node3D, imp: Vector3, _dmg: float, _st: int) -> void:
 		default_box["spd"] = Vector2(imp.x, imp.z).length()
-	bumper.enemy_launched.connect(cap_default)
+	KineticToyBase.drop(bumper.enemy_launched.connect(cap_default))
 	await _step_physics(0.08)
 	bumper.enemy_launched.disconnect(cap_default)
 
@@ -298,17 +301,17 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	boosted_cfg.cooldown_s = 0.07
 	bumper.setup_toy(boosted_cfg, {}, [])
 	arena.clear_enemies()
-	var _e_boosted: CharacterBody3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0) as CharacterBody3D
+	var _e_boosted: CharacterBody3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0)
 	_e_boosted.call("redirect_knock", Vector3.FORWARD, 20.0, 0.0)
 	var boosted_box := {"spd": 0.0}
-	var cap_boosted := func(_toy, _e, imp: Vector3, _dmg: float, _st: int) -> void:
+	var cap_boosted := func(_toy: KineticToyBase, _e: Node3D, imp: Vector3, _dmg: float, _st: int) -> void:
 		boosted_box["spd"] = Vector2(imp.x, imp.z).length()
-	bumper.enemy_launched.connect(cap_boosted)
+	KineticToyBase.drop(bumper.enemy_launched.connect(cap_boosted))
 	await _step_physics(0.08)
 	bumper.enemy_launched.disconnect(cap_boosted)
 	var spd_default := float(default_box["spd"])
 	var spd_boosted := float(boosted_box["spd"])
-	t.check(".tres tuning increases PopBumper launch speed proportionally",
+	_check(t, ".tres tuning increases PopBumper launch speed proportionally",
 		spd_default > 18.0 and spd_boosted > spd_default * 1.4,
 		"default=%.1f boosted=%.1f" % [spd_default, spd_boosted])
 	# Restore default config
@@ -319,7 +322,7 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	arena.player.reset_to(bumper.global_position + Vector3(0.0, 1.0, 5.5), Vector3(0.0, 0.0, -22.0))
 	await _step_physics(0.28)
 	var after_bumper_speed: float = arena.player.planar_velocity().length()
-	t.check("real PlayerBall retains high speed after PopBumper rebound",
+	_check(t, "real PlayerBall retains high speed after PopBumper rebound",
 		after_bumper_speed >= 18.0 and bumper.trigger_count >= 1,
 		"speed=%.1f triggers=%d" % [after_bumper_speed, bumper.trigger_count])
 
@@ -329,7 +332,7 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	var e_near_bumper: Node3D = arena.spawn_enemy_at(bumper.global_position + Vector3(3.8, 0.0, 0.0), 4.0)
 	var bumper_bolt: Dictionary = arena.fire_bolt_from(bumper.global_position + Vector3(0.0, 1.5, 8.0), Vector3.FORWARD)
 	await _step_physics(0.22)
-	t.check("shooting PopBumper triggers amplified blast & bolt ricochet",
+	_check(t, "shooting PopBumper triggers amplified blast & bolt ricochet",
 		bumper.trigger_count >= 1 and int(e_near_bumper.get("knocks")) >= 1 and int(bumper_bolt.get("bounces", 0)) >= 1,
 		"triggers=%d knocks=%d bounces=%d" % [bumper.trigger_count, int(e_near_bumper.get("knocks")), int(bumper_bolt.get("bounces", 0))])
 	arena.clear_enemies()
@@ -338,17 +341,17 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	var sling: SlingshotToy = arena.get_node("Toys/SlingshotLeft") as SlingshotToy
 	sling.reset_toy()
 	var face := sling.active_face_world()
-	var f_mid: Vector3 = ((face["a"] as Vector3) + (face["b"] as Vector3)) * 0.5
+	var f_mid: Vector3 = ((Vector3(face["a"])) + (Vector3(face["b"]))) * 0.5
 	var f_n: Vector3 = face["n"]
 	var rear_enemy: Node3D = arena.spawn_enemy_at(f_mid - f_n * 3.5, 4.0)
 	var front_enemy: Node3D = arena.spawn_enemy_at(f_mid + f_n * 11.0, 4.0)
 	var s_bolt: Dictionary = arena.fire_bolt_from(f_mid + f_n * 6.0 + Vector3.UP * 1.4, -f_n)
 	await _step_physics(0.25)
 	var post_dir: Vector3 = s_bolt["dir"]
-	t.check("Slingshot force-ricochets bolt into front hemisphere with boosted damage",
+	_check(t, "Slingshot force-ricochets bolt into front hemisphere with boosted damage",
 		int(s_bolt.get("slingshot_ricochets", 0)) >= 1 and float(s_bolt["damage"]) > arena.SHOT_DAMAGE * 1.4 and post_dir.dot(f_n) >= 0.2,
 		"rics=%d dmg=%.1f dot=%.2f" % [int(s_bolt.get("slingshot_ricochets", 0)), float(s_bolt["damage"]), post_dir.dot(f_n)])
-	t.check("Slingshot front-hemisphere ricochet ignores enemy behind slingshot",
+	_check(t, "Slingshot front-hemisphere ricochet ignores enemy behind slingshot",
 		float(rear_enemy.get("hp")) >= 230.0, "rear_hp=%.1f front_hp=%.1f" % [float(rear_enemy.get("hp")), float(front_enemy.get("hp"))])
 	arena.clear_enemies()
 
@@ -357,25 +360,26 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	fl.reset_toy()
 	# 6a. Shot switch remote trigger swats enemy standing on blade
 	var e_flip: Node3D = arena.spawn_enemy_at(fl.global_position + Vector3(5.5, 0.0, -0.8), 4.0)
-	var sw_pos: Vector3 = (fl.get_node("FlipperShotSwitch") as Node3D).global_position + Vector3.UP * fl.config.shot_switch_height_m
-	arena.fire_bolt_from(sw_pos + Vector3(0.0, 0.0, 8.0), Vector3.FORWARD)
+	var flipper_cfg: ArenaFlipperConfig = fl.config
+	var sw_pos: Vector3 = (fl.get_node("FlipperShotSwitch") as Node3D).global_position + Vector3.UP * flipper_cfg.shot_switch_height_m
+	KineticToyBase.drop(arena.fire_bolt_from(sw_pos + Vector3(0.0, 0.0, 8.0), Vector3.FORWARD))
 	await _step_physics(0.25)
-	t.check("shooting ArenaFlipper Shot Switch fires blade and swats enemy",
+	_check(t, "shooting ArenaFlipper Shot Switch fires blade and swats enemy",
 		fl.trigger_count >= 1 and int(e_flip.get("knocks")) >= 1 and e_flip.global_position.z < fl.global_position.z - 2.0,
 		"triggers=%d knocks=%d z=%.1f" % [fl.trigger_count, int(e_flip.get("knocks")), e_flip.global_position.z])
 	arena.clear_enemies()
 
 	# 6b. Pressure plate roll-on triggers flipper and spatial hysteresis prevents double-fire
 	fl.reset_toy()
-	var plate_pos: Vector3 = fl.to_global(Vector3(fl.config.plate_local_offset.x * (1.0 if fl.handedness >= 0.0 else -1.0), fl.config.plate_local_offset.y, fl.config.plate_local_offset.z))
+	var plate_pos: Vector3 = fl.to_global(Vector3(flipper_cfg.plate_local_offset.x * (1.0 if fl.handedness >= 0.0 else -1.0), flipper_cfg.plate_local_offset.y, flipper_cfg.plate_local_offset.z))
 	arena.player.reset_to(plate_pos + Vector3(0.0, 1.0, 0.0), Vector3.ZERO)
 	await _step_physics(0.10)
-	t.check("rolling onto ArenaFlipper Pressure Plate triggers snap",
+	_check(t, "rolling onto ArenaFlipper Pressure Plate triggers snap",
 		fl.trigger_count == 1 and bool(fl.query_state()["plate_pressed"]),
 		"triggers=%d state=%s" % [fl.trigger_count, str(fl.query_state())])
 	# Wait out full cycle while parked inside exit hysteresis band -> must NOT re-trigger!
 	await _step_physics(1.35)
-	t.eq("ArenaFlipper Pressure Plate hysteresis prevents re-trigger until exit", fl.trigger_count, 1)
+	_eq(t, "ArenaFlipper Pressure Plate hysteresis prevents re-trigger until exit", fl.trigger_count, 1)
 
 	# 6c. The flipper throws a plain rider low and one who jumps as it swings high, both under the wall's top
 	var tops := {}
@@ -383,7 +387,7 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 		fl.reset_toy()
 		var cam_yaw_before: float = arena.camera.yaw
 		arena.player.reset_to(fl.global_position + Vector3(6.2, 1.0, -0.6), Vector3(0.0, 0.0, -4.0))
-		fl.fire(&"ride_test")
+		KineticToyBase.drop(fl.fire(&"ride_test"))
 		if timed:
 			fl.notify_player_jump_or_boost()
 		var top := 0.0
@@ -391,8 +395,8 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 			await physics_frame
 			top = maxf(top, arena.player.ball_position().y)
 		tops[timed] = top
-		t.check("riding the flipper leaves the camera alone", absf(arena.camera.yaw - cam_yaw_before) < 0.01)
-	t.check("the timed ride goes higher and stays in the bowl",
+		_check(t, "riding the flipper leaves the camera alone", absf(arena.camera.yaw - cam_yaw_before) < 0.01)
+	_check(t, "the timed ride goes higher and stays in the bowl",
 		float(tops[true]) > float(tops[false]) + 1.0 and float(tops[true]) < 7.0, str(tops))
 
 	# 7. KickoutSaucer swallow, shot overload, living bowling ball, player breakout & re-entry hysteresis
@@ -402,11 +406,11 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	var e_bowler: Node3D = arena.spawn_enemy_at(saucer.global_position + Vector3(0.0, 0.0, 0.4), 5.0)
 	var e_pin: Node3D = arena.spawn_enemy_at(saucer.global_position + saucer.lane_direction() * 7.0, 5.0)
 	await _step_physics(0.12)
-	t.eq("KickoutSaucer swallows enemy into CHARGING state", saucer.state, KickoutSaucerToy.State.CHARGING)
+	_eq(t, "KickoutSaucer swallows enemy into CHARGING state", saucer.state, KickoutSaucerToy.State.CHARGING)
 	# Shoot saucer from the flank (clear of down-lane pin) to overload for rapid cannon launch
-	arena.fire_bolt_from(saucer.global_position + Vector3(6.5, 1.0, 0.0), Vector3.LEFT)
+	KineticToyBase.drop(arena.fire_bolt_from(saucer.global_position + Vector3(6.5, 1.0, 0.0), Vector3.LEFT))
 	await _step_physics(0.45)
-	t.check("KickoutSaucer shot-overload cannon-ejects enemy down glowing lane and bowls squadmate",
+	_check(t, "KickoutSaucer shot-overload cannon-ejects enemy down glowing lane and bowls squadmate",
 		e_bowler.global_position.z > saucer.global_position.z + 4.0 and float(e_pin.get("hp")) <= 275.0,
 		"bowler_z=%.1f pin_hp=%.1f" % [e_bowler.global_position.z, float(e_pin.get("hp"))])
 	arena.clear_enemies()
@@ -415,7 +419,7 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	saucer.reset_toy()
 	arena.player.reset_to(saucer.global_position + Vector3(0.0, 1.0, 0.3), Vector3.ZERO)
 	await _step_physics(0.10)
-	t.check("KickoutSaucer throws a slow ball on at once",
+	_check(t, "KickoutSaucer throws a slow ball on at once",
 		saucer.state == KickoutSaucerToy.State.IDLE and arena.player.planar_velocity().length() >= 24.0,
 		"state=%d speed=%.1f" % [saucer.state, arena.player.planar_velocity().length()])
 	saucer.reset_toy()
@@ -423,11 +427,11 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	arena.player.add_velocity(Vector3(-24.0, 0.0, 0.0))
 	await _step_physics(0.25)
 	var rolled: Vector3 = arena.player.planar_velocity()
-	t.check("a rolling ball goes on along its own way, faster",
+	_check(t, "a rolling ball goes on along its own way, faster",
 		saucer.trigger_count == 1 and rolled.x < -26.0 and absf(rolled.z) < 2.0, str(rolled))
 
 	# 7c. What walks into a bumper is only bounced; what is thrown into it is hurt
-	var cap: Node3D = arena.get_node("Toys").get_children().filter(func(x: Node3D) -> bool: return x is PopBumperToy)[0]
+	var cap: PopBumperToy = arena.get_node("Toys").get_children().filter(func(x: Node3D) -> bool: return x is PopBumperToy)[0]
 	var hurt := {}
 	for came: float in [5.0, 12.0, 24.0]:
 		cap.reset_toy()
@@ -436,11 +440,11 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 		walker.global_position = cap.global_position + Vector3(1.0, 1.0, 0.0)
 		walker.set("_knock_vel", Vector3(-came, 0.0, 0.0))
 		cap.step_toy(1.0 / Engine.physics_ticks_per_second, null, [walker])
-		t.check("a bumper throws a machine that comes at %.0f m/s" % came, walker.knocks == 1)
+		_check(t, "a bumper throws a machine that comes at %.0f m/s" % came, walker.knocks == 1)
 		hurt[came] = 80.0 - walker.hp
 		walker.free()
-	t.check("only a thrown machine is hurt", hurt[5.0] == 0.0 and hurt[12.0] > 0.0, str(hurt))
-	t.check("a machine thrown twice as hard is hurt twice as much", absf(hurt[24.0] - 2.0 * hurt[12.0]) < 0.1, str(hurt))
+	_check(t, "only a thrown machine is hurt", hurt[5.0] == 0.0 and hurt[12.0] > 0.0, str(hurt))
+	_check(t, "a machine thrown twice as hard is hurt twice as much", absf(hurt[24.0] - 2.0 * hurt[12.0]) < 0.1, str(hurt))
 
 	# 8. Multi-toy Chain + Bowling + Native Wall-Slam Integration
 	arena.respawn_squad()
@@ -449,26 +453,26 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	var e_wall: Node3D = arena.spawn_enemy_at(Vector3(24.0, 0.0, 0.0), 5.0)
 	e_wall.call("redirect_knock", Vector3.RIGHT, 34.0, 2.0)
 	await _step_physics(0.35)
-	t.check("high-speed enemy impact into arena perimeter triggers native EnemyBase._wall_slam()",
+	_check(t, "high-speed enemy impact into arena perimeter triggers native EnemyBase._wall_slam()",
 		arena.tracker.total_wall_slams >= 1 and float(e_wall.get("hp")) < 300.0,
 		"wall_slams=%d hp=%.1f" % [arena.tracker.total_wall_slams, float(e_wall.get("hp"))])
 
 	arena.free()
 
 
-func _test_determinism(t) -> void:
+func _test_determinism(t: T) -> void:
 	var results: Array[Vector3] = []
 	for run_idx in 2:
-		var arena := TOYBOX_SCENE.instantiate()
+		var arena: Toybox = TOYBOX_SCENE.instantiate()
 		arena.auto_spawn_squad = false
 		root.add_child(arena)
 		await _step_physics(0.05)
 		var fl: ArenaFlipperToy = arena.get_node("Toys/FlipperLeft") as ArenaFlipperToy
 		var e: Node3D = arena.spawn_enemy_at(fl.global_position + Vector3(6.0, 0.0, -0.7), 5.0)
-		fl.fire(&"det_run")
+		KineticToyBase.drop(fl.fire(&"det_run"))
 		await _step_physics(0.60)
 		results.append(e.global_position)
 		arena.free()
 	var drift := results[0].distance_to(results[1])
-	t.check("identical flipper->bumper runs are deterministic (< 0.05 m drift)",
+	_check(t, "identical flipper->bumper runs are deterministic (< 0.05 m drift)",
 		drift <= 0.05, "run0=%s run1=%s drift=%.4f" % [results[0], results[1], drift])

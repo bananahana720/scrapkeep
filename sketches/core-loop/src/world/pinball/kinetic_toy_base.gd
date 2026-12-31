@@ -36,6 +36,34 @@ var _owned_colliders: Array[CollisionObject3D] = []
 var _built: bool = false
 
 
+static func drop(_result: Variant) -> void:
+	pass
+
+
+static func is_dead_actor(actor: Object) -> bool:
+	return actor.has_method("is_dead") and bool(actor.call("is_dead"))
+
+
+func _say_triggered(cause: String, at: Vector3) -> void:
+	toy_triggered.emit(self, cause, at)
+
+
+func _say_enemy_launched(enemy: Node3D, impulse: Vector3, damage: float, chain_stacks: int) -> void:
+	enemy_launched.emit(self, enemy, impulse, damage, chain_stacks)
+
+
+func _say_player_launched(impulse: Vector3, cause: String) -> void:
+	player_launched.emit(self, impulse, cause)
+
+
+func _say_ricocheted(at: Vector3, normal: Vector3) -> void:
+	bolt_ricocheted.emit(self, at, normal)
+
+
+func _say_shell_deflected(shell: Node3D, at: Vector3) -> void:
+	shell_deflected.emit(self, shell, at)
+
+
 func setup_toy(cfg: KineticToyConfig = null, shared_chain_state := {}, shared_corner_history := []) -> void:
 	if cfg != null:
 		config = cfg
@@ -125,7 +153,7 @@ func on_bolt_flight(_bolt: Dictionary, _from: Vector3, _to: Vector3) -> bool:
 
 func query_state() -> Dictionary:
 	return {
-		"id": String(config.toy_id) if config != null else name,
+		"id": String(config.toy_id) if config != null else String(name),
 		"kind": toy_kind,
 		"cooldown_left": _global_cd,
 		"overcharge_left": _overcharge_left,
@@ -148,10 +176,10 @@ func _reset_toy_state() -> void:
 
 static func _sorted_live_enemies(enemies: Array) -> Array:
 	var live: Array = []
-	for enemy in enemies:
+	for enemy: Variant in enemies:
 		if not is_instance_valid(enemy) or not (enemy is Node3D):
 			continue
-		if enemy.has_method("is_dead") and bool(enemy.is_dead()):
+		if is_dead_actor(enemy):
 			continue
 		live.append(enemy)
 	live.sort_custom(func(a: Node3D, b: Node3D) -> bool: return SpatialHash.target_before(a, b))
@@ -162,9 +190,9 @@ static func _player_position(player: Node3D) -> Vector3:
 	if player == null or not is_instance_valid(player):
 		return Vector3.INF
 	if player.has_method("ball_position"):
-		return player.ball_position()
+		return player.call("ball_position")
 	if player.has_method("shown_position"):
-		return player.shown_position()
+		return player.call("shown_position")
 	return Vector3.INF
 
 
@@ -172,17 +200,23 @@ static func _player_velocity(player: Node3D) -> Vector3:
 	if player == null or not is_instance_valid(player):
 		return Vector3.ZERO
 	var st: Variant = player.get("state")
-	if st != null and st.get("velocity") is Vector3:
-		return st.velocity
+	if st is Dictionary:
+		var row: Dictionary = st
+		if row.get("velocity") is Vector3:
+			return row["velocity"]
+	elif st is Object:
+		var body: Object = st
+		if body.get("velocity") is Vector3:
+			return body.get("velocity")
 	if player.get("linear_velocity") is Vector3:
-		return player.linear_velocity
+		return player.get("linear_velocity")
 	return Vector3.ZERO
 
 
 static func _player_active(player: Node3D) -> bool:
 	if player == null or not is_instance_valid(player):
 		return false
-	if player.has_method("is_frozen") and bool(player.is_frozen()):
+	if player.has_method("is_frozen") and bool(player.call("is_frozen")):
 		return false
 	return true
 
@@ -204,18 +238,18 @@ static func _throw_worth(enemy: Node3D) -> float:
 
 static func _nudge_off(enemy: Node3D, away: Vector3) -> void:
 	if enemy.has_method("redirect_knock"):
-		enemy.redirect_knock(away, NUDGE_MPS, 2.0)
+		enemy.call("redirect_knock", away, NUDGE_MPS, 2.0)
 
 
 static func _apply_enemy_damage(enemy: Node3D, damage: float, source_tag: String) -> float:
 	if damage <= 0.0 or not is_instance_valid(enemy):
 		return 0.0
-	if enemy.has_method("is_dead") and bool(enemy.is_dead()):
+	if enemy.has_method("is_dead") and bool(enemy.call("is_dead")):
 		return 0.0
 	if "last_damage_source" in enemy:
 		enemy.set("last_damage_source", source_tag)
 	if enemy.has_method("take_damage"):
-		return float(enemy.take_damage(damage))
+		return float(enemy.call("take_damage", damage))
 	return 0.0
 
 

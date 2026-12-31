@@ -7,7 +7,6 @@ extends StaticBody3D
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 signal shot_triggered(bolt: Dictionary, at: Vector3, normal: Vector3)
 
@@ -85,7 +84,7 @@ func setup_target(radius_m := 1.15, height_m := 2.4, accent := Palette.ARC) -> v
 	_ring_mat = CraftPropMeshes.weathered_material(accent, 0.38, 0.25, 0.65, "shot_core").duplicate() as StandardMaterial3D
 	_ring_mat.emission_enabled = true
 	_ring_mat.emission = accent
-	FlashGuard.set_emission(_ring_mat, 0.35, 0.65)
+	KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.35, 0.65))
 	core_mi.material_override = _ring_mat
 	_rotor.add_child(core_mi)
 
@@ -97,8 +96,8 @@ func on_bolt_hit(bolt: Dictionary, at: Vector3, normal: Vector3) -> bool:
 	return true
 
 
-func set_ready_state(ready: bool, recovery_ratio: float) -> void:
-	_ready_ratio = 1.0 if ready else clampf(recovery_ratio, 0.0, 1.0)
+func set_ready_state(is_ready: bool, recovery_ratio: float) -> void:
+	_ready_ratio = 1.0 if is_ready else clampf(recovery_ratio, 0.0, 1.0)
 
 
 func reset_target() -> void:
@@ -121,10 +120,10 @@ func step_visual(delta: float) -> void:
 	if _ring_mat != null:
 		if _flash_t > 0.0:
 			_ring_mat.emission = Palette.LEDGER_CREAM
-			FlashGuard.set_emission(_ring_mat, 0.80, 2.40)
+			KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.80, 2.40))
 		elif _ready_ratio >= 1.0:
 			_ring_mat.emission = Palette.ARC
-			FlashGuard.set_emission(_ring_mat, 0.35, 0.65)
+			KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.35, 0.65))
 		else:
 			_ring_mat.emission = Palette.SLATE
-			FlashGuard.set_emission(_ring_mat, 0.08, 0.18)
+			KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.08, 0.18))

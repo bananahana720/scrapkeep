@@ -11,7 +11,6 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 var _cfg: SlingshotConfig
 var _local_a: Vector3 = Vector3(-3.2, 0.0, 0.0)
@@ -102,7 +101,7 @@ func _build_toy_geometry() -> void:
 		pcs.shape = pcyl
 		pcs.position = Vector3(post_pt.x, h * 0.5, post_pt.z)
 		frame_body.add_child(pcs)
-	for edge in [[_local_a, _local_c], [_local_b, _local_c]]:
+	for edge: Array in [[_local_a, _local_c], [_local_b, _local_c]]:
 		var p0: Vector3 = edge[0]
 		var p1: Vector3 = edge[1]
 		var mid := (p0 + p1) * 0.5
@@ -126,7 +125,7 @@ func _build_toy_geometry() -> void:
 		for pt: Vector3 in [_local_a, _local_b, _local_c]:
 			CraftPropMeshes.bevel_cyl(st, Vector3(pt.x, h * 0.5, pt.z), pr, pr * 0.94, h, 12, 0.04)
 			CraftPropMeshes.bevel_cyl(st, Vector3(pt.x, h + 0.14, pt.z), pr * 1.12, pr * 0.82, 0.28, 12, 0.04)
-		for edge in [[_local_a, _local_c], [_local_b, _local_c]]:
+		for edge: Array in [[_local_a, _local_c], [_local_b, _local_c]]:
 			var p0: Vector3 = edge[0]
 			var p1: Vector3 = edge[1]
 			var mid := (p0 + p1) * 0.5
@@ -144,7 +143,7 @@ func _build_toy_geometry() -> void:
 	_band_mat = CraftPropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.36, 0.2, 0.85, "sling_band").duplicate() as StandardMaterial3D
 	_band_mat.emission_enabled = true
 	_band_mat.emission = _cfg.accent_color
-	FlashGuard.set_emission(_band_mat, 0.55, 0.9)
+	drop(FlashGuard.set_emission(_band_mat, 0.55, 0.9))
 
 	_band_plate = Node3D.new()
 	_band_plate.name = "BandKickerPlate"
@@ -275,16 +274,16 @@ func _step_player(player: Node3D, face: Dictionary) -> void:
 	var extra_lift := float(esc["extra_lift"])
 	var dv := _compute_slingshot_player_kick(vel, kick_n, tangent, extra_lift)
 	if player.has_method("add_velocity"):
-		player.add_velocity(dv)
+		player.call("add_velocity", dv)
 	var pre_flat := Vector3(vel.x, 0.0, vel.z)
 	var post_flat := pre_flat + Vector3(dv.x, 0.0, dv.z)
 	if pre_flat.length_squared() > 1.0 and post_flat.length_squared() > 1.0 \
 			and pre_flat.normalized().dot(post_flat.normalized()) < 0.35 and player.has_method("match_roll"):
-		player.match_roll()
+		player.call("match_roll")
 
 	_snap_band(1.0, Palette.ARC)
-	player_launched.emit(self, dv, "slingshot")
-	toy_triggered.emit(self, "player_wall_kick", sweep["point"] as Vector3)
+	_say_player_launched(dv, "slingshot")
+	_say_triggered("player_wall_kick", Vector3(sweep["point"]))
 
 
 func _compute_slingshot_player_kick(vel: Vector3, n_out: Vector3, tangent: Vector3, extra_lift: float) -> Vector3:
@@ -317,17 +316,17 @@ func _compute_slingshot_player_kick(vel: Vector3, n_out: Vector3, tangent: Vecto
 
 
 func _step_enemies(delta: float, enemies: Array, face: Dictionary) -> void:
-	for id in _enemy_tracked.keys():
+	for id: int in _enemy_tracked.keys():
 		var row: Dictionary = _enemy_tracked[id]
 		row["cd"] = maxf(0.0, float(row["cd"]) - delta)
 		var node: Variant = row["node"]
-		if not is_instance_valid(node) or (node.has_method("is_dead") and bool(node.is_dead())):
-			_enemy_tracked.erase(id)
+		if not is_instance_valid(node) or is_dead_actor(node):
+			drop(_enemy_tracked.erase(id))
 
 	var a: Vector3 = face["a"]
 	var b: Vector3 = face["b"]
 	var n_out: Vector3 = face["n"]
-	var snapped := false
+	var did_snap := false
 
 	for enemy: Node3D in enemies:
 		var id: int = enemy.get_instance_id()
@@ -360,14 +359,14 @@ func _step_enemies(delta: float, enemies: Array, face: Dictionary) -> void:
 		row["inside"] = true
 		row["cd"] = _cfg.target_cooldown_s
 		_fling_enemy(enemy, n_out, 1.0)
-		snapped = true
+		did_snap = true
 
-	if snapped:
+	if did_snap:
 		trigger_count += 1
 		if _global_cd <= 0.0:
 			_global_cd = _cfg.cooldown_s
 		_snap_band(1.15, Palette.ARC)
-		toy_triggered.emit(self, "enemy_fling", global_position + Vector3.UP * 1.2)
+		_say_triggered("enemy_fling", global_position + Vector3.UP * 1.2)
 
 
 func _fling_enemy(enemy: Node3D, n_out: Vector3, force_mult: float) -> void:
@@ -376,7 +375,8 @@ func _fling_enemy(enemy: Node3D, n_out: Vector3, force_mult: float) -> void:
 		return
 	var fling_dir := n_out
 	if enemy.get("velocity") is Vector3:
-		var ev := Vector3(enemy.velocity.x, 0.0, enemy.velocity.z)
+		var raw_v: Vector3 = enemy.get("velocity")
+		var ev := Vector3(raw_v.x, 0.0, raw_v.z)
 		if ev.length_squared() > 1.0:
 			var refl := ev.normalized().bounce(n_out)
 			if refl.dot(n_out) > 0.1:
@@ -401,7 +401,7 @@ func _fling_enemy(enemy: Node3D, n_out: Vector3, force_mult: float) -> void:
 	var stacks := int(res["stacks"])
 	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step) * oc_d * worth
 	var dealt := _apply_enemy_damage(enemy, dmg, "slingshot")
-	enemy_launched.emit(self, enemy, res["velocity"] as Vector3, dealt, stacks)
+	_say_enemy_launched(enemy, Vector3(res["velocity"]), dealt, stacks)
 
 
 func sync_live_enemies(enemies: Array) -> void:
@@ -433,11 +433,11 @@ func on_shot_hit(bolt: Dictionary, collider: Object, hit_pos: Vector3, hit_norma
 	# Shooting the elastic band also snaps any enemy hugging the rail right now!
 	var a: Vector3 = face["a"]
 	var b: Vector3 = face["b"]
-	for raw in _last_enemies:
+	for raw: Variant in _last_enemies:
 		if not is_instance_valid(raw) or not (raw is Node3D):
 			continue
-		var enemy := raw as Node3D
-		if enemy.has_method("is_dead") and bool(enemy.is_dead()):
+		var enemy: Node3D = raw
+		if enemy.has_method("is_dead") and bool(enemy.call("is_dead")):
 			continue
 		var near := PinMath.nearest_point_on_segment_xz(enemy.global_position, a, b)
 		var signed_d: float = (enemy.global_position - a).dot(n_out)
@@ -446,19 +446,19 @@ func on_shot_hit(bolt: Dictionary, collider: Object, hit_pos: Vector3, hit_norma
 
 	trigger_count += 1
 	_snap_band(0.95, Palette.ARC)
-	bolt_ricocheted.emit(self, hit_pos, hit_normal)
-	toy_triggered.emit(self, "bolt_ricochet", hit_pos)
+	_say_ricocheted(hit_pos, hit_normal)
+	_say_triggered("bolt_ricochet", hit_pos)
 	return true
 
 
 func on_bolt_post_bounce(bolt: Dictionary, at: Vector3, enemies: Array) -> void:
 	var n_out: Vector3 = bolt.get("slingshot_normal", Vector3.ZERO)
-	bolt.erase("slingshot_toy")
-	bolt.erase("slingshot_normal")
+	drop(bolt.erase("slingshot_toy"))
+	drop(bolt.erase("slingshot_normal"))
 	if n_out.length_squared() < 0.01:
 		return
 	var origin: Vector3 = bolt.get("origin", at)
-	var refl: Vector3 = (bolt["dir"] as Vector3).normalized()
+	var refl: Vector3 = (Vector3(bolt["dir"])).normalized()
 	var pool := _sorted_live_enemies(enemies)
 	var target := _best_front_enemy(origin, n_out, _cfg.ricochet_home_reach_m, bolt.get("exclude", []), pool)
 	var out_dir := refl
@@ -471,7 +471,7 @@ func on_bolt_post_bounce(bolt: Dictionary, at: Vector3, enemies: Array) -> void:
 	bolt["dir"] = out_dir
 	var up_hint := Vector3.UP if absf(out_dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 	bolt["right"] = out_dir.cross(up_hint).normalized()
-	bolt["up"] = (bolt["right"] as Vector3).cross(out_dir).normalized()
+	bolt["up"] = (Vector3(bolt["right"])).cross(out_dir).normalized()
 
 
 func _best_front_enemy(origin: Vector3, n_out: Vector3, reach: float, exclude: Array, pool: Array) -> Node3D:
@@ -510,13 +510,13 @@ func _step_mortar_shells(face: Dictionary) -> void:
 		var sweep := PinMath.sweep_segment_vs_face_xz(
 			prev, cur, face["a"], face["b"], face["n"], 0.0, _cfg.trigger_depth_m + Projectile.SHELL_RADIUS
 		)
-		if bool(sweep["hit"]) and shell.has_method("bat") and bool(shell.bat()):
+		if bool(sweep["hit"]) and shell.has_method("bat") and bool(shell.call("bat")):
 			_snap_band(1.2, Palette.ARC)
-			shell_deflected.emit(self, shell, cur)
-			toy_triggered.emit(self, "mortar_deflect", cur)
-	for sid in _shell_prev.keys():
+			_say_shell_deflected(shell, cur)
+			_say_triggered("mortar_deflect", cur)
+	for sid: int in _shell_prev.keys():
 		if not live_ids.has(sid):
-			_shell_prev.erase(sid)
+			drop(_shell_prev.erase(sid))
 
 
 func _snap_band(intensity: float, color: Color) -> void:
@@ -534,14 +534,14 @@ func _step_toy_visuals(delta: float) -> void:
 	if _band_mat != null:
 		if _flash_left > 0.0:
 			_band_mat.emission = _flash_color
-			FlashGuard.set_emission(_band_mat, 0.7, _cfg.active_emission)
+			drop(FlashGuard.set_emission(_band_mat, 0.7, _cfg.active_emission))
 		elif _overcharge_left > 0.0:
 			_band_mat.emission = Palette.ARC
 			var phase := 0.5 + 0.5 * sin(TAU * FlashGuard.rate(2.0) * _clock_s)
-			FlashGuard.set_emission(_band_mat, 0.75, lerpf(0.75, _cfg.active_emission, phase))
+			drop(FlashGuard.set_emission(_band_mat, 0.75, lerpf(0.75, _cfg.active_emission, phase)))
 		else:
 			_band_mat.emission = _cfg.accent_color
-			FlashGuard.set_emission(_band_mat, 0.5, 0.85)
+			drop(FlashGuard.set_emission(_band_mat, 0.5, 0.85))
 
 
 func _sync_band_mesh() -> void:
