@@ -41,15 +41,16 @@ func _run() -> void:
 	var spec: Dictionary = game.ctx.spawner.fleet.dress("warden", {"family": "swarm", "stage": 4, "plating": 90.0, "hp": 650.0, "reach": 30.0})
 	spec.merge({"harpoon_anchor": true, "family": "swarm", "mounting": "sinkhole", "variant": ""}, true)
 	warden.setup(game.player, game.ctx.terrain, game.ctx.root, Callable(game.flow, "in_play"), 1.0, spec)
+	var dresser: Node = game.presentation.hero_assets
 	var asked := {}
 	var rec := {}
 	for i in 30:
 		if asked.is_empty():
-			asked = _kinds(warden, true)
-			rec = game.presentation.hero_assets.warden_of(warden)
+			asked = _kinds(dresser, true)
+			rec = dresser.warden_of(warden)
 		await process_frame
 	_t.check("he is asked for as he is built", not asked.is_empty())
-	_t.eq("and nothing of that stays", _kinds(warden, true).size(), 0)
+	_t.eq("and nothing of that stays", _kinds(dresser, true).size(), 0)
 	if not _t.check("he wears his body", rec.has("body")):
 		quit(_t.verdict())
 		return

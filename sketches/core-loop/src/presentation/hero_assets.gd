@@ -4720,10 +4720,12 @@ func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMa
 				view.visible = false
 				view.mesh = mesh
 				view.skin = part.skin
-				view.skeleton = part.skeleton
 				view.set_surface_override_material(i, _lens_faded(look))
 				PaintKeep.hold(view.get_surface_override_material(i) as StandardMaterial3D)
-				part.add_sibling(view, true)
+				# Not among his own parts, which others count and paint.
+				add_child(view, true)
+				if part.skin != null:
+					view.skeleton = view.get_path_to(part.get_node(part.skeleton))
 				views.append(view)
 	for i in LENS_PAINT_FRAMES:
 		await get_tree().process_frame
