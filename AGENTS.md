@@ -8,7 +8,7 @@ Every model call re-reads the conversation: put independent reads and checks int
 
 - `docs/DESIGN.md`: before anything a player sees, hears or feels, and before you call it checked by eye.
 - `docs/PRODUCT.md`: before you add, cut or rebalance something, or when two good things collide.
-- `.claude/skills/pick-game-skill/`: which outside skill fits your work.
+- `.claude/skills/pick-game-skill/`: which outside skill fits.
 - `docs/SECURITY.md`: before saves, CI, dependencies, text from strangers, deleting anything you did not make, or your first push. The repository is public.
 
 ## Domain judgment
