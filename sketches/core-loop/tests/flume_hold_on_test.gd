@@ -5,6 +5,8 @@ extends SceneTree
 # horn runs ahead of the ball on that very circle. Holding on alone never wins: the line parts, and the player lives. Bursts are on and nobody fills the health up.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Swing := preload("res://src/combat/flume_swing.gd")
+const Booms := preload("res://src/combat/flume_booms.gd")
 const T := preload("res://tests/support/t.gd")
 # The view may turn faster than this only for a moment.
 const FAST_VIEW := deg_to_rad(105.0)
@@ -82,9 +84,11 @@ func _hold(from: float, speed: float, side: float) -> void:
 		await _frames(1)
 		if not is_instance_valid(w) or w.hp <= 0.0:
 			break
-		if driver.swing.ready():
+		var swing: Swing = driver.swing
+		if swing.ready():
 			full += 1
-			nearest = minf(nearest, driver.booms.ahead())
+			var booms: Booms = driver.booms
+			nearest = minf(nearest, booms.ahead())
 		elif full > 0:
 			parted = true
 			break
@@ -98,5 +102,5 @@ func _hold(from: float, speed: float, side: float) -> void:
 	t.check(case + ": the line holds as long as the sign asks for the release", absf(float(full) / hz - driver.swing.FUSE) < 0.05, "%.2f s" % (float(full) / hz))
 	t.check(case + ": the mouth is never passed", nearest > 0.1, "%.2f rad" % nearest)
 	t.check(case + ": the ball never slows down", least > speed * 0.8, "%.1f m/s" % least)
-	t.check(case + ": the view turns fast only for a moment", float(fast) / hz < 1.2, "%.2f s" % (float(fast) / hz))
-	t.check(case + ": the player lives", game.run.hp > 0.0, "%.0f" % game.run.hp)
+	var _ok := t.check(case + ": the view turns fast only for a moment", float(fast) / hz < 1.2, "%.2f s" % (float(fast) / hz))
+	_ok = t.check(case + ": the player lives", game.run.hp > 0.0, "%.0f" % game.run.hp)

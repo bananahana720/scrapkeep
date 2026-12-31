@@ -227,7 +227,8 @@ func _along_line(mark: Node, at: Vector3) -> Dictionary:
 	if way == Vector3.ZERO:
 		return {}
 	for i in range(1, roundi(HELD_M / HELD_STEP) + 1):
-		if not mark.contains(at + way * HELD_STEP * i):
+		var inside: bool = mark.call(&"contains", at + way * HELD_STEP * i)
+		if not inside:
 			return {"dir": way, "metres": HELD_STEP * i}
 	return {}
 

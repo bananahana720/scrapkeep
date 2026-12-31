@@ -473,19 +473,19 @@ func pose(w, driver) -> void:
 
 
 # The water about to burn hisses, and steams round the ball.
-func _boil(pressure, dt: float) -> void:
+func _boil(pressure: Pressure, dt: float) -> void:
 	var hot := Flood.boils(pressure)
 	if hot > 0.0 and not _boiling:
-		_play("slag_sizzle", _ball.shown_position(), 0.8, 8.0)
+		_play("slag_sizzle", _ball.call(&"shown_position"), 0.8, 8.0)
 	_boiling = hot > 0.0
 	_puff_rest = maxf(0.0, _puff_rest - dt)
 	if hot > 0.3 and _puff_rest <= 0.0:
 		_puff_rest = PUFFS
 		_puffs += 1
-		var at: Vector3 = _ball.shown_position() + (Vector3.RIGHT * PUFF_OUT).rotated(Vector3.UP, _puffs * 2.4)
+		var at: Vector3 = _ball.call(&"shown_position") + (Vector3.RIGHT * PUFF_OUT).rotated(Vector3.UP, _puffs * 2.4)
 		at.y = global_position.y + Pressure.WATER_TOP
 		if (at - global_position).slide(Vector3.UP).length() < Pressure.WALL:
-			FxLibrary.burst(self, "steam_puff", at, 5)
+			var _steam_up := FxLibrary.burst(self, "steam_puff", at, 5)
 
 
 # In the last round the wheel is out of reach for long. Its tyre is cream from then on, under the dark iron it wears while
@@ -536,12 +536,12 @@ func _show_way(turn: float) -> void:
 				var half := (WAY_ARM.x - WAY_ARM.y) * 0.5 * sin(PI * 0.25)
 				tool.append_from(arm, 0, plate * Transform3D(Basis(Vector3.BACK, -side * PI * 0.25), Vector3(-half, side * half, 0.0)))
 		tool.set_material(paint)
-		tool.commit(mesh)
+		var _built := tool.commit(mesh)
 	_way.mesh = mesh
 	_near[_way] = mesh
 	_far[_way] = mesh
-	_shapes.erase(_way)
-	_glass.erase(_way)
+	var _shaped := _shapes.erase(_way)
+	var _glazed := _glass.erase(_way)
 	_veil(_way)
 	_housing[_way] = true
 
@@ -574,7 +574,7 @@ func _part(driver) -> void:
 
 # The live horn's cap lifts as it is wound up, over steam from the floor, and is flung back once it is open. No steam then:
 # the ball flies into the dark opening.
-func _pose_booms(booms, dt: float) -> void:
+func _pose_booms(booms: Booms, dt: float) -> void:
 	var open := _open > 0.5
 	for i in Booms.COUNT:
 		if not booms.standing[i]:

@@ -8,6 +8,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Swing := preload("res://src/combat/flume_swing.gd")
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ON := {"harpoon_held": true, "move": Vector2(0, 1)}
@@ -275,7 +276,8 @@ func _learned() -> void:
 	t.check("before the second pull: the mark stands", not _mark().is_empty())
 	w.mount_driver.pulls_done = 2
 	await _frames(roundi(hz * 0.8))
-	t.check("after two pulls that hit nothing: the mark still asks", not _mark().is_empty() and not game.hud.key_glyphs.drawn_words().is_empty(), str(_mark()))
+	var glyphs: KeyGlyphs = game.hud.key_glyphs
+	var _ok := t.check("after two pulls that hit nothing: the mark still asks", not _mark().is_empty() and not glyphs.drawn_words().is_empty(), str(_mark()))
 	await _begin(true)
 	await _hold_to(0.2)
 	w.mount_driver.swing.phase = 3
@@ -285,13 +287,13 @@ func _learned() -> void:
 	for round_now: int in [1, 2, 3]:
 		await _begin(true)
 		await _hold_to(0.2)
-		var swing = w.mount_driver.swing
+		var swing: Swing = w.mount_driver.swing
 		swing.phase = round_now
 		for lift: Array in [[0.9, "HOLD"], [Swing.NEARLY + 0.01, "LET GO"]]:
 			swing.lift = lift[0]
 			await _frames(2)
-			t.check("round %d, the pull at %.2f: the sign says %s, and that is what counts" % [round_now, lift[0], lift[1]],
-				game.hud.key_glyphs.drawn_words().has(lift[1]) and swing.counts() == (lift[1] != "HOLD"), str(game.hud.key_glyphs.drawn_words()))
+			_ok = t.check("round %d, the pull at %.2f: the sign says %s, and that is what counts" % [round_now, lift[0], lift[1]],
+				glyphs.drawn_words().has(lift[1]) and swing.counts() == (lift[1] != "HOLD"), str(glyphs.drawn_words()))
 	await _begin(true)
 	await _hold_to(0.2)
 	t.check("in the next fight: the mark stands", not _mark().is_empty())

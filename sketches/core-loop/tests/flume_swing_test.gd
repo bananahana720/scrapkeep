@@ -407,7 +407,7 @@ func _reverse(hz: int) -> void:
 	s.advance()
 	t.eq("either way on the last crest", s.turn, 0.0)
 	t.eq("crest before the final hook", s.return_left, Swing.CREST)
-	t.near("a wave that is ridden brings it down as the water goes", Pressure.RISE + Swing.CREST * 0.5, Pressure.RISE + Pressure.FLOOD, 0.1)
+	var _ok := t.near("a wave that is ridden brings it down as the water goes", Pressure.RISE + Swing.CREST * 0.5, Pressure.RISE + Pressure.FLOOD, 0.1)
 	_turn(s, hz, 24.0, 2.4)
 	t.near("without a wave the handle waits at its peak", s.answer_height(), 9.0, 0.03)
 	_turn(s, hz, 24.0, Swing.LONGEST_UP - 2.4 - 0.05)

@@ -43,6 +43,7 @@ const WATER_TOP := 1.11
 const DRY := 1.9
 const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const SurgeCourse := preload("res://src/world/surge_course.gd")
 
 enum Wash { CLEAR, LOW, HIGH }
 
@@ -92,8 +93,9 @@ func change(next_surge) -> void:
 	surge = next_surge
 	if surge != null:
 		# The wave comes out of the mouth when the water is up.
-		surge.front_start = -RISE * surge.front_speed
-		surge.begin()
+		var wave: SurgeCourse.SurgeRun = surge
+		wave.front_start = -RISE * wave.front_speed
+		wave.begin()
 	_wait_anew()
 
 

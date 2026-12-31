@@ -81,10 +81,10 @@ func _init() -> void:
 func draw_line(ground: Callable, steel: Material) -> void:
 	var at := PackedFloat32Array()
 	for i in LINE_STEPS:
-		at.append(_edge_of_water(TAU * i / LINE_STEPS, ground))
+		var _full := at.append(_edge_of_water(TAU * i / LINE_STEPS, ground))
 	_water.set_shader_parameter("sill", Pressure.SILL)
 	var level := PackedByteArray()
-	level.resize(LINE_STEPS)
+	var _size := level.resize(LINE_STEPS)
 	var mouth := Vector2.ZERO
 	for i in LINE_STEPS:
 		var way := Vector2.from_angle(TAU * i / LINE_STEPS)
@@ -105,7 +105,7 @@ func draw_line(ground: Callable, steel: Material) -> void:
 			var flat := Vector2.from_angle(TAU * spot[0] / LINE_STEPS) * (at[spot[0]] + float(spot[1]))
 			var up: float = ground.call(global_position.x + flat.x, global_position.z + flat.y) - global_position.y
 			corners.append(Vector3(flat.x, up + LINE_PROUD, flat.y))
-		for k in [0, 1, 2, 0, 2, 3]:
+		for k: int in [0, 1, 2, 0, 2, 3]:
 			tool.set_uv(Vector2(corners[k].x, corners[k].z))
 			tool.add_vertex(corners[k])
 	tool.generate_normals()

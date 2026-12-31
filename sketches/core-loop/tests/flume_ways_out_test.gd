@@ -6,6 +6,17 @@ extends SceneTree
 # wherever it was and whichever way it rolled, light or heavy.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const Driver := preload("res://src/combat/warden_flume.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Activities := preload("res://src/world/activities.gd")
+const World := preload("res://src/world/world.gd")
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -21,9 +32,12 @@ const HEAVY_SCRAP := 1350.0
 
 var t := T.new("flume_ways_out_test")
 var hz := Engine.physics_ticks_per_second
-var game
-var driver
-var pressure
+var game: Game
+var flow: Flow
+var driver: Driver
+var pressure: Pressure
+var terrain: Terrain
+var camera: ChaseCamera
 var middle := Vector3.ZERO
 var _hits := 0
 
@@ -43,20 +57,25 @@ func _run() -> void:
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
+	flow = game.flow
 	game.ctx.calm = true
-	game.flow.force_warden = true
+	flow.force_warden = true
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
+	flow.press_start()
+	flow.choose_class(1)
 	await _frames(3)
-	game.flow.enter_stage(2, Vector3.ZERO, false)
+	flow.enter_stage(2, Vector3.ZERO, false)
 	await _frames(6)
-	var warden = game.flow.warden
+	var warden: Warden = flow.warden
+	terrain = game.ctx.terrain
+	camera = game.camera
 	driver = warden.mount_driver
 	middle = driver.pressure.origin
-	game.ctx.events.player_hit.connect(func(_amount: float, _by: String):
+	var events: GameEvents = game.ctx.events
+	var _linked := events.player_hit.connect(func(_amount: float, _by: String) -> void:
 		_hits += int(pressure.flooded()))
-	game.ctx.spawner.strike(warden, "ram", 1.0)
+	var combat: Combat = game.ctx.spawner
+	combat.strike(warden, "ram", 1.0)
 	await _frames(3)
 	driver.swing.phase = 2
 	for speed: float in SPEEDS:
@@ -74,8 +93,9 @@ func _run() -> void:
 				hits += seen[1]
 				if seen[1] > 0 or seen[0] > Pressure.RISE + HotFloor.FIRST_S - 0.15:
 					print("  toward %.2f from %.0f m, way %d at %.0f m/s: dry after %.2f s, burnt %d" % [side, start[0], start[1], start[2], seen[0], seen[1]])
+		var run_state: RunState = game.run
 		var burns := Pressure.RISE + HotFloor.FIRST_S
-		t.check("weight %.1f: a ball that turns to the bank is dry before the flood burns" % game.run.heft(), slowest < burns and hits == 0,
+		var _ok := t.check("weight %.1f: a ball that turns to the bank is dry before the flood burns" % run_state.heft(), slowest < burns and hits == 0,
 			"%.2f s at the slowest of %.2f, %d burnt of %d" % [slowest, burns, hits, SIDES.size() * STARTS.size()])
 	game.free()
 	await physics_frame
@@ -91,10 +111,10 @@ func _fresh() -> void:
 
 # The mark lies where the ball will be. It turns aside that much later, without braking.
 func _ring(speed: float, late: float, boosts: bool) -> void:
-	var ball = game.player
+	var ball: PlayerBall = game.player
 	ball.source.hold = {"move": Vector2(0, 1)}
-	ball.reset_to(game.ctx.terrain.drop_point(middle.x - 22.0, middle.z + 15.0, 1.05), Vector3.RIGHT * speed)
-	game.camera.snap(Vector3.RIGHT)
+	ball.reset_to(terrain.drop_point(middle.x - 22.0, middle.z + 15.0, 1.05), Vector3.RIGHT * speed)
+	camera.snap(Vector3.RIGHT)
 	_fresh()
 	var laid := -1
 	var off := 0.0
@@ -111,27 +131,29 @@ func _ring(speed: float, late: float, boosts: bool) -> void:
 			if boosts and tick == laid + roundi(late * hz):
 				ball.source.hold["boost_pressed"] = true
 		off = Vector2(ball.shown_position().x - pressure.strike.x, ball.shown_position().z - pressure.strike.z).length()
-	t.check("%.0f m/s, turned aside after %.1f s%s: out of the ring" % [speed, late, " with a boost" if boosts else ""], laid >= 0 and off > Pressure.RADIUS,
+	var _ok := t.check("%.0f m/s, turned aside after %.1f s%s: out of the ring" % [speed, late, " with a boost" if boosts else ""], laid >= 0 and off > Pressure.RADIUS,
 		"%.1f m from its middle, %.1f needed" % [off, Pressure.RADIUS])
 
 
 # The seconds until the ball is dry for good, and how often it was burnt.
 func _flood(side: float, far: float, toward: int, speed: float) -> Array:
-	var ball = game.player
+	var ball: PlayerBall = game.player
 	var bank := Vector3.RIGHT.rotated(Vector3.UP, side)
 	var run := -bank * speed if toward == 1 else Vector3.UP.cross(bank) * speed
 	ball.source.hold = {}
-	ball.reset_to(game.ctx.terrain.drop_point(middle.x + bank.x * far, middle.z + bank.z * far, 1.05), run)
+	ball.reset_to(terrain.drop_point(middle.x + bank.x * far, middle.z + bank.z * far, 1.05), run)
 	# No mark is laid before the water has gone.
 	_fresh()
-	pressure.change(game.world.activities.pump_loop(middle))
+	var world: World = game.world
+	var activities: Activities = world.activities
+	pressure.change(activities.pump_loop(middle))
 	_hits = 0
 	var wet := 0.0
 	for tick in roundi((Pressure.RISE + HotFloor.FIRST_S + 0.1) * hz):
 		var out: Vector3 = (ball.shown_position() - middle).slide(Vector3.UP)
 		if tick >= roundi(REACTS * hz):
 			ball.source.hold = {"move": Vector2(0, 1)}
-			game.camera.snap(out.normalized())
+			camera.snap(out.normalized())
 		await _frames(1)
 		if out.length() < Pressure.SHORE and out.x < Pressure.SILL and ball.shown_position().y - Tuning.RADIUS <= middle.y + Pressure.WATER_TOP:
 			wet = float(tick + 1) / hz

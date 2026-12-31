@@ -6,6 +6,13 @@ extends SceneTree
 # was not thrown at it.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const Driver := preload("res://src/combat/warden_flume.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Swing := preload("res://src/combat/flume_swing.gd")
 const T := preload("res://tests/support/t.gd")
@@ -21,9 +28,13 @@ const FASTEST := 60.0
 
 var t := T.new("flume_catch_test")
 var hz := Engine.physics_ticks_per_second
-var game
-var w
-var driver
+var game: Game
+var flow: Flow
+var w: Warden
+var driver: Driver
+var terrain: Terrain
+var camera: ChaseCamera
+var spawner: Combat
 var _view := Vector3.FORWARD
 
 
@@ -42,21 +53,22 @@ func _run() -> void:
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
+	flow = game.flow
 	game.ctx.calm = true
-	game.flow.force_warden = true
+	flow.force_warden = true
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
+	flow.press_start()
+	flow.choose_class(1)
 	await _frames(3)
 	var turn := 0
-	for phase in [1, 2]:
+	for phase: int in [1, 2]:
 		# The ring looks full a moment before the cap flies open.
 		await _throw(phase, STARTS[0], -1.0)
 		for tenth in roundi((Swing.FUSE - 0.3 * (phase - 1)) * 10.0):
 			await _throw(phase, STARTS[turn % STARTS.size()], tenth * 0.1)
 			turn += 1
 	# The fastest swing, up to the last moment before the line parts.
-	for late in [0.75, 0.84, 0.88]:
+	for late: float in [0.75, 0.84, 0.88]:
 		await _throw(2, STARTS[2], late)
 	# The last horn keeps ahead of the ball for as long as the sign asks for the release.
 	for way in BANK.size():
@@ -71,19 +83,22 @@ func _run() -> void:
 
 
 func _begin(phase: int, start: Array) -> void:
-	var p = game.player
+	var p: PlayerBall = game.player
 	p.source.hold = {}
-	game.flow.enter_stage(2, Vector3.ZERO, false)
+	flow.enter_stage(2, Vector3.ZERO, false)
 	await _frames(6)
-	w = game.flow.warden
+	w = flow.warden
 	driver = w.mount_driver
+	terrain = game.ctx.terrain
+	spawner = game.ctx.spawner
+	camera = game.camera
 	if phase == 2:
-		game.ctx.spawner.strike(w, "ram", 400.0)
+		spawner.strike(w, "ram", 400.0)
 		await _frames(1)
 		driver.swing.phase = 2
 		driver.swing.turn = -start[2]
 	elif phase == 3:
-		game.ctx.spawner.strike(w, "ram", 400.0)
+		spawner.strike(w, "ram", 400.0)
 		w.posture_model().chunks = 1
 		await _frames(3)
 		driver.swing.phase = 3
@@ -93,7 +108,7 @@ func _begin(phase: int, start: Array) -> void:
 	_view = Vector3.UP.cross(out) * start[2]
 	var at: Vector3 = driver.pressure.origin + out * start[3] + Vector3.UP * 1.05
 	if phase == 3:
-		at.y = game.ctx.terrain.height(at.x, at.z) + 1.05
+		at.y = terrain.height(at.x, at.z) + 1.05
 	p.reset_to(at)
 	await _frames(roundi(hz * 1.1))
 	if phase == 3:
@@ -101,7 +116,7 @@ func _begin(phase: int, start: Array) -> void:
 		driver.swing.catch_crest()
 		w.set_harpoon_anchor(true)
 	p.reset_to(at, _view * start[1])
-	game.camera.snap(_view)
+	camera.snap(_view)
 	await _frames(1)
 	p.grapple_to(driver.grip_point(), Vector3.UP, w)
 	p.source.hold = {"harpoon_held": true, "move": Vector2(0, 1)}
@@ -114,10 +129,11 @@ func _let_go() -> void:
 
 func _tick() -> void:
 	await _frames(1)
-	var v: Vector3 = game.player.planar_velocity()
+	var player: PlayerBall = game.player
+	var v: Vector3 = player.planar_velocity()
 	if v.length() > 3.0:
 		_view = _view.slerp(v.normalized(), 1.0 - exp(-1.0 / (hz * LAG)))
-		game.camera.yaw = atan2(-_view.x, -_view.z)
+		camera.yaw = atan2(-_view.x, -_view.z)
 
 
 # `late` is how long after the cap flew open the player lets go. Below zero: as soon as the ring looks full.
@@ -145,9 +161,9 @@ func _throw(phase: int, start: Array, late: float) -> void:
 		mouth = driver.booms.mouth()
 		if tick > 0:
 			apart = maxf(apart, _drawn_at().distance_to(_solid_at()))
-	t.check(case + ": the ball flies in", took >= 0.0, "%.2f s" % took)
-	t.check(case + ": the horn swings and does not jump", quickest <= FASTEST, "%.1f m/s" % quickest)
-	t.check(case + ": it is solid where it is drawn", apart <= 0.4, "%.2f m" % apart)
+	var _ok := t.check(case + ": the ball flies in", took >= 0.0, "%.2f s" % took)
+	_ok = t.check(case + ": the horn swings and does not jump", quickest <= FASTEST, "%.1f m/s" % quickest)
+	_ok = t.check(case + ": it is solid where it is drawn", apart <= 0.4, "%.2f m" % apart)
 
 
 func _solid_at() -> Vector3:
@@ -160,7 +176,7 @@ func _drawn_at() -> Vector3:
 
 # Let go long before the ring is full, and rolling past a horn nobody opened: it stays on its ring.
 func _not_thrown() -> void:
-	for phase in [1, 2]:
+	for phase: int in [1, 2]:
 		await _begin(phase, STARTS[1])
 		for tick in hz * 8:
 			await _tick()
@@ -171,7 +187,7 @@ func _not_thrown() -> void:
 		for tick in roundi(hz * 1.5):
 			await _tick()
 			most = maxf(most, absf(driver.booms.lean) * Booms.REACH + absf(driver.booms.lift))
-		t.check("round %d, let go too early: no horn comes" % phase, most < 0.01 and not w.staggered(), "%.2f m" % most)
+		var _stayed := t.check("round %d, let go too early: no horn comes" % phase, most < 0.01 and not w.staggered(), "%.2f m" % most)
 	# The mouth stands open, and the ball turns away from it.
 	await _begin(1, STARTS[1])
 	for tick in hz * 8:
@@ -180,10 +196,10 @@ func _not_thrown() -> void:
 			break
 	_let_go()
 	await _tick()
-	var p = game.player
+	var p: PlayerBall = game.player
 	var away: Vector3 = (p.shown_position() - driver.pressure.origin - driver.booms.mouth()) * Vector3(1.0, 0.0, 1.0)
 	p.reset_to(p.shown_position(), away.normalized() * 20.0)
 	await _frames(1)
 	var before: float = driver.booms.lean
 	await _frames(roundi(hz * 0.5))
-	t.check("thrown the other way: the horn stays", absf(driver.booms.lean - before) * Booms.REACH < 0.5, "%.2f m" % ((driver.booms.lean - before) * Booms.REACH))
+	var _ok := t.check("thrown the other way: the horn stays", absf(driver.booms.lean - before) * Booms.REACH < 0.5, "%.2f m" % ((driver.booms.lean - before) * Booms.REACH))

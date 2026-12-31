@@ -47,6 +47,8 @@ const HOUSING_RINGS: Array[Vector2] = [Vector2(8.3, -1.0), Vector2(8.3, 2.2), Ve
 const SKIRT_RINGS: Array[Vector2] = [Vector2(8.0, -1.0), Vector2(8.0, 3.0), Vector2(4.2, 7.5), Vector2(4.2, 9.0)]
 const THUD_SPEED := 6.0
 const Pressure := preload("res://src/combat/flume_pressure.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -460,10 +462,11 @@ func step(w, dt: float) -> void:
 
 
 # Before the picture is posed, so the horn is solid where it is drawn, however fast it leans.
-func _catch(w, dt: float) -> void:
-	var pilot = w.fleet.ctx.player
+func _catch(w: Warden, dt: float) -> void:
+	var pilot: PlayerBall = w.fleet.ctx.player
+	var tuning: Tuning = pilot.tuning
 	_thrown = _thrown and w.staggered() and not _line_on(w) and booms.catch(dt, pilot.shown_position() - pressure.origin,
-			pilot.state.velocity, pilot.tuning.f("gravity"))
+			pilot.state.velocity, tuning.f("gravity"))
 
 
 func _watch_way(dt: float, offset: Vector2, v: Vector3) -> void:
@@ -568,9 +571,10 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 
 # Whether a place on the floor is in the picture. Whoever backs away from the pump looks at the pump: the way ahead of that
 # ball lies behind the lens.
-func _shows(place: Vector3, w) -> bool:
+func _shows(place: Vector3, w: Warden) -> bool:
 	var view: Camera3D = w.get_viewport().get_camera_3d()
-	var mark: Vector3 = w.terrain.drop_point(place.x, place.z, 0.5)
+	var ground: RefCounted = w.terrain
+	var mark: Vector3 = ground.call(&"drop_point", place.x, place.z, 0.5)
 	return view == null or (view.is_position_in_frustum(mark) and _in_view(w, mark))
 
 
@@ -731,10 +735,10 @@ func held_pull(w) -> Dictionary:
 
 
 # The way the line lets the ball go: round the pump as it winds, or as the ball goes while both ways wind.
-func _way_round(w) -> Vector3:
+func _way_round(w: Warden) -> Vector3:
 	if swing.turn != 0.0:
 		return _way_back(w)
-	var pilot = w.fleet.ctx.player
+	var pilot: PlayerBall = w.fleet.ctx.player
 	var out: Vector3 = (pilot.shown_position() - pressure.origin).slide(Vector3.UP).normalized()
 	var across: Vector3 = pilot.planar_velocity().slide(out)
 	return (across.normalized() - out * TURNS_IN).normalized() if across.length() > TURN_SPEED else Vector3.ZERO
