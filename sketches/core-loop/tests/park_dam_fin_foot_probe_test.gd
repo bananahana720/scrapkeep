@@ -60,8 +60,9 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	t.eq("real Game plays the dam on the park table", game.ctx.terrain.map().title, "park_dam")
-	var floor_y: float = game.ctx.terrain.height(REST.x, REST.z)
-	t.check("the ball starts on the ground, not in it", REST.y - floor_y >= Tuning.RADIUS - 0.05 and REST.y - floor_y < Tuning.RADIUS + 0.5, "%.2f m over it" % (REST.y - floor_y))
+	var land: Object = game.ctx.terrain
+	var floor_y: float = land.call("height", REST.x, REST.z)
+	var _starts := t.check("the ball starts on the ground, not in it", REST.y - floor_y >= Tuning.RADIUS - 0.05 and REST.y - floor_y < Tuning.RADIUS + 0.5, "%.2f m over it" % (REST.y - floor_y))
 	var to_goal := Vector3(GOAL.x - REST.x, 0.0, GOAL.z - REST.z).normalized()
 	var shots := {
 		"square": Vector3(0.0, 0.0, 1.0),
@@ -79,7 +80,7 @@ func _run() -> void:
 			"max z %.2f" % out["square"]["max_z"])
 	t.check("square: the ball stays south of the face", out["square"]["max_z"] < FACE_Z, "max z %.2f" % out["square"]["max_z"])
 	t.check("square: the face holds it (control)", out["square"]["moved"] < LEAVE_M, "moved %.1f m" % out["square"]["moved"])
-	t.check("east: the ball reaches the corner the bank makes with the fin", absf(out["east"]["max_x"] - BANK_X) < Tuning.RADIUS + 1.0,
+	var _corner := t.check("east: the ball reaches the corner the bank makes with the fin", absf(out["east"]["max_x"] - BANK_X) < Tuning.RADIUS + 1.0,
 			"max x %.2f, end %s" % [out["east"]["max_x"], out["east"]["end"]])
 	for name in ["goal", "west", "back", "corner"]:
 		t.check("%s: rolls out of the foot" % name, out[name]["moved"] >= LEAVE_M, "moved %.1f m in %.0f s" % [out[name]["moved"], SHOT_S])
@@ -89,6 +90,7 @@ func _run() -> void:
 
 func _shot(want: Vector3, from: Vector3) -> Dictionary:
 	var player = game.player
+	var roller: Node = player
 	player.reset_to(from)
 	source.hold = {}
 	await physics_frame
@@ -101,7 +103,8 @@ func _shot(want: Vector3, from: Vector3) -> Dictionary:
 		source.hold = {"move": Vector2(want.dot(right), want.dot(forward)).normalized()}
 		await physics_frame
 		max_z = maxf(max_z, player.ball_position().z)
-		max_x = maxf(max_x, player.ball_position().x)
+		var at: Vector3 = roller.call("ball_position")
+		max_x = maxf(max_x, at.x)
 	source.hold = {}
 	var end: Vector3 = player.ball_position()
 	return {"end": end, "moved": Vector2(end.x - from.x, end.z - from.z).length(), "max_z": max_z, "max_x": max_x}
