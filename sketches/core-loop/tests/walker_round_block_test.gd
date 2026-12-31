@@ -6,11 +6,15 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FROM := 15.0
 const BLOCK_AT := 11.5
 const WAIT_S := 14.0
+
+# So far outside the edge of the way out it still walks away from it.
+const EDGE_RAD := 0.1
 
 const RATES := [60, 90, 120]
 
@@ -60,6 +64,39 @@ func _attacks_after(block_m: float, way: Vector3) -> float:
 	return after
 
 
+# Seconds until a chaser winds up that stands this far from the ball, just beside the way out, with a wall on the side it
+# drifts to, or -1. Out there it cannot attack yet, so standing still would be for good.
+func _attacks_from_the_edge(far: float, side: float) -> float:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	await _frames(Engine.physics_ticks_per_second * 2)
+	LandingBook.lead_out(Vector3.LEFT)
+	var yaw := LandingBook.exit_yaw() + side * (LandingBook.exit_half() + EDGE_RAD)
+	var out := Vector3(sin(yaw), 0.0, cos(yaw))
+	var along := Vector3(out.z, 0.0, -out.x) * side
+	var terrain = _game.ctx.terrain
+	var from := _ball + out * far
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(4.0, 30.0, 1.0)
+	wall.add_child(shape)
+	root.add_child(wall)
+	var at := from + along * 1.6
+	wall.global_transform = Transform3D(Basis.looking_at(along), Vector3(at.x, terrain.height(at.x, at.z), at.z))
+	var unit = _game.combat.spawn_enemy("chaser", terrain.drop_point(from.x, from.z, 1.8))
+	unit.hp = 1000000.0
+	var after := -1.0
+	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
+		await _frames(1)
+		if unit.state_name() == "windup":
+			after = float(tick) / Engine.physics_ticks_per_second
+			break
+	unit.free()
+	wall.free()
+	return after
+
+
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -91,3 +128,7 @@ func _pass(rate: String) -> void:
 			for turn in 2:
 				var late: float = await _attacks_after(wide, way)
 				_t.check(rate + "a block %.0f m wide from %s does not stop it, %d" % [wide, way, turn], late >= 0.0, "%.2f s" % late)
+	for far: float in [8.0, 11.0]:
+		for side: float in [-1.0, 1.0]:
+			var late: float = await _attacks_from_the_edge(far, side)
+			_t.check(rate + "a wall beside it, %.0f m off at the edge of the way out, does not hold it, %d" % [far, side], late >= 0.0, "%.2f s" % late)
