@@ -32,6 +32,9 @@ const LOOK_S := 0.15
 const REACH_M := 5.0
 # High on a great building it has to be bigger to be read as a lamp.
 const HUNG_SCALE := 1.6
+# On a building no mast leads the eye to it, and farther off than this it is a disc like any other. From there the lamp on
+# the screen shows the way, and this one is dark. It lights at the first distance and goes dark again at the second.
+const HUNG_READS_M := Vector2(80.0, 95.0)
 const WORLD_MASK := 1
 # Parks with a building tall enough to hang the lamp from: where its arm is bolted on, and the
 # side it reaches out to. Every other park gets the mast.
@@ -49,6 +52,8 @@ var _glass: StandardMaterial3D
 var _clock := 0.0
 var _look := 0.0
 var _seen := false
+var _hung := false
+var _reads := true
 
 
 func _init() -> void:
@@ -68,6 +73,9 @@ func hang_from(place: Dictionary) -> void:
 	visible = true
 	_seen = false
 	_look = 0.0
+	_hung = true
+	_reads = false
+	_flare.visible = false
 	_show_pole([])
 	scale = Vector3.ONE * HUNG_SCALE
 	var out: Vector3 = place.out
@@ -83,6 +91,7 @@ func stand_at(at: Vector3, from: Vector3, ground: Callable) -> void:
 	visible = true
 	_seen = false
 	_look = 0.0
+	_stand_alone()
 	_show_pole(_mast_parts)
 	scale = Vector3.ONE
 	global_position = beside(at, from, ground)
@@ -100,10 +109,17 @@ func stand_over(at: Vector3, facing: Vector3) -> void:
 	visible = true
 	_seen = false
 	_look = 0.0
+	_stand_alone()
 	_show_pole(_arch_parts)
 	scale = Vector3.ONE
 	global_position = at + facing.cross(Vector3.UP).normalized() * GATE_BESIDE_M
 	rotation.y = atan2(global_position.z - at.z, at.x - global_position.x)
+
+
+func _stand_alone() -> void:
+	_hung = false
+	_reads = true
+	_flare.visible = true
 
 
 func _show_pole(shown: Array[Node3D]) -> void:
@@ -121,7 +137,7 @@ func lamp_at() -> Vector3:
 	return _lantern.global_position if _lantern != null else global_position
 
 
-# Is the burning lamp itself in this picture, with nothing before it?
+# Is the burning lamp itself in this picture, near enough to be read as one, with nothing before it?
 func seen(cam: Camera3D, delta: float) -> bool:
 	if not visible or _lantern == null:
 		return false
@@ -130,8 +146,11 @@ func seen(cam: Camera3D, delta: float) -> bool:
 		return _seen
 	_look = LOOK_S
 	var lamp := lamp_at()
+	if _hung:
+		_reads = cam.global_position.distance_to(lamp) < (HUNG_READS_M.y if _reads else HUNG_READS_M.x)
+		_flare.visible = _reads
 	var screen := cam.get_viewport().get_visible_rect()
-	_seen = not cam.is_position_behind(lamp) and screen.has_point(cam.unproject_position(lamp)) and _clear(cam, lamp)
+	_seen = _reads and not cam.is_position_behind(lamp) and screen.has_point(cam.unproject_position(lamp)) and _clear(cam, lamp)
 	return _seen
 
 

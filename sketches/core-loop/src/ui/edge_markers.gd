@@ -181,6 +181,8 @@ var find_words := Callable()
 var danger_rooms := Callable()
 var _off_words := false
 var sign_rects: Array[Rect2] = []
+# Names in the world that the hanging lamp makes way for, beside those on the arches: what a shop sells.
+var name_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
 var discovered := {}
@@ -893,11 +895,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			if lit.has("over"):
 				# A gate's lamp hangs on the gate itself, right over its arch.
 				hook = Vector2(clampf(lit.over.x, view.position.x, view.end.x), clampf(lit.over.y - HUNG_SIZE.y * scaled * 0.5, hook.y, view.end.y))
-			out.append({"lamp": hook.round(), "strength": snappedf(strength, 0.02), "scale": scaled})
+			out.append({"lamp": _beside_names(hook, scaled, view).round(), "hook": hook, "strength": snappedf(strength, 0.02), "scale": scaled})
 			if lit.has("over"):
 				out.back()["glyph"] = lit.icon
-				out.back()["lamp"] = _beside_names(hook, scaled, view).round()
-				out.back()["hook"] = hook
 				out.back()["of"] = [lit.at]
 		away.clear()
 	elif not away.is_empty():
@@ -1161,13 +1161,15 @@ func _gate_ahead(cam: Camera3D, screen: Rect2, ball: Vector3) -> bool:
 	return false
 
 
-# Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it, else right under it.
+# Where a hanging lamp hangs so that it covers no name on an arch or at a shop: over the name, else beside it, else right under it.
 func _beside_names(hook: Vector2, scaled: float, view: Rect2) -> Vector2:
 	var half := HUNG_SIZE * scaled * 0.5
 	var names: Array[Rect2] = []
 	if game.build != null and game.build.gates != null:
 		for sign_rect: Rect2 in game.build.gates.keep_clear_rects():
 			names.append(sign_rect.grow(NAME_AIR))
+	for sign_rect in name_rects:
+		names.append(sign_rect.grow(NAME_AIR))
 	var at := hook
 	var hit := _covered(at, half, names)
 	# Up past every name on the way, as long as the free part of the picture lasts.
