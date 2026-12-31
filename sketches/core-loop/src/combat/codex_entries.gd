@@ -85,6 +85,12 @@ const ENTRIES := [
 		"text": "Rings itself up until it stands on its head. When the stay cracks, count one second and jump the ring. Or ram the stay, and let the ring lay its own crew flat.",
 	},
 	{
+		"id": "lung_burst", "name": "Second Wind",
+		"hint": "A bellows is softest when it is fullest.",
+		"clue": "a smash on a bellows' raised top board, or its own crew in its fire",
+		"text": "Fills its upper lung stroke by stroke. When the top board stands high, it falls and drives a fan of fire out of the nose. Come down on the full board and all of that fire goes over its own crew.",
+	},
+	{
 		"id": "slag_spill", "name": "Boil Over",
 		"hint": "A full pot is heaviest when it is half tipped.",
 		"clue": "a ram from behind on a pourer that tips, or its own crew in its slag",
@@ -409,6 +415,7 @@ const DETECTORS := {
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
 	"bell_tip": {"kind": "toller", "script": "res://src/combat/toller.gd"},
+	"lung_burst": {"kind": "bellows", "script": "res://src/combat/bellows.gd"},
 	"slag_spill": {"kind": "pourer", "script": "res://src/combat/pourer.gd"},
 	"keg_back": {"kind": "powder_car", "script": "res://src/combat/powder_car.gd"},
 	"belt_throw": {"kind": "tail_loader", "script": "res://src/combat/tail_loader.gd"},
@@ -478,6 +485,7 @@ const FLAVOUR := {
 	"burrow_lane": {"speaker": "dig_crew", "text": "Floor bites slow boots. Wall minds its own business."},
 	"bore_breach": {"speaker": "kest", "text": "Dropped straight onto a live drill rig. Saved us two timber props."},
 	"bell_tip": {"speaker": "dig_crew", "text": "It is waiting for its moment. Give it a different one."},
+	"lung_burst": {"speaker": "dig_crew", "text": "A full lung only knows one way out. Mind who stands there."},
 	"slag_spill": {"speaker": "dig_crew", "text": "Hot stuff does not care whose boots it finds."},
 	"keg_back": {"speaker": "dig_crew", "text": "Powder does not care who rolled it. Mind which way it is going."},
 	"belt_throw": {"speaker": "dig_crew", "text": "It loads at the front and empties at the back. Stand accordingly."},

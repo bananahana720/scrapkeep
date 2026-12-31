@@ -39,6 +39,7 @@ const ROWS := {
 	"burrower": "It came up under you. It likes them slow. Get on the wall.",
 	"drill_crew": "The drill took the floor away. Smash it while it's still boring.",
 	"toller": "The bell stood on its head and you stood there with it. Crack, one, jump.",
+	"bellows": "It took one deep breath. That was the time to go up, not forward.",
 	"pourer": "You rolled into the slag. If it glows, it is not a road.",
 	"powder_car": "That keg was a present. You were meant to send it back.",
 	"tail_loader": "It turned its back and you followed. The rock comes out there. Try the front.",

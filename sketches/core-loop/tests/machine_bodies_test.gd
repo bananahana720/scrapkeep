@@ -20,7 +20,7 @@ const NEAR_TRIANGLES := 10000
 # The skin and the glass of its lamp.
 const DRAWS := 2
 # What lies level in its pot cannot turn with the pot, so that is a mesh of its own.
-const ONE_MORE_DRAW := ["pourer"]
+const ONE_MORE_DRAW := ["pourer", "bellows"]
 const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],

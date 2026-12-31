@@ -23,7 +23,7 @@ const Icons := preload("res://src/ui/icons.gd")
 
 const OWN_ACTIONS := ["boost", "jump", "smash"]
 # The kinds of world 4.
-const ONLY_BEYOND: Array[String] = ["pourer"]
+const ONLY_BEYOND: Array[String] = ["pourer", "bellows"]
 # They could stand anywhere, so no park sends them.
 const HOMELESS := ["bola_thrower", "catch_trap", "deflector", "gyro_jammer", "jolt_layer", "linker", "netcaster", "splitter", "splitter_pod", "swatter"]
 

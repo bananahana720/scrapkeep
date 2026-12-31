@@ -319,6 +319,8 @@ const PACKS_KILNS := [
 	{"id": "kilns_diggers", "kinds": ["drill_crew", "lobber", "lobber"]},
 	{"id": "kilns_jaws", "kinds": ["pit_jaw", "pit_jaw", "chaser"]},
 	{"id": "kilns_pour", "kinds": ["pourer", "chaser", "chaser"]},
+	{"id": "kilns_blast", "kinds": ["bellows", "chaser", "chaser", "chaser"]},
+	{"id": "kilns_forge", "kinds": ["bellows", "pourer", "chaser"]},
 ]
 
 const PARKS := [

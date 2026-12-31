@@ -101,6 +101,8 @@ const PARTS := {
 	# The frame on its castors with the bell in it. The bell mouth up stands over a ball.
 	"toller": [[Vector3(0, 0.95, 0), Vector3(2.9, 1.3, 2.7)]],
 	# The car. The pot hangs inside its towers.
+	# The boards on their cart, and the fire basket before them.
+	"bellows": [[Vector3(0, 1.25, 0.35), Vector3(2.5, 1.3, 3.3)], [Vector3(0, 0.95, -2.0), Vector3(1.2, 0.8, 1.0)]],
 	"pourer": [[Vector3(0, 0.95, -0.15), Vector3(2.6, 1.1, 3.1)]],
 	"splitter": [[Vector3(0, 1.17, -1.2), Vector3(0.91, 0.91, 0.55)]],
 	"splitter_pod": [[Vector3(0, 0.98, 0.07), Vector2(1.02, 0.89)]],

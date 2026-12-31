@@ -117,6 +117,11 @@ const PROFILES := {
 		"zone_shape": "ring", "zone_radius": 6.0, "at_target": false,
 		"radius": 1.3, "half_height": 1.3,
 	},
+	"bellows": {
+		"base_damage": 12.0, "speed": 3.6, "range": 10.0, "warn": 0.80, "live": 0.30, "rest": 1.50,
+		"zone_shape": "lane", "zone_length": 11.0, "zone_width": 4.0, "at_target": false,
+		"radius": 1.3, "half_height": 1.3,
+	},
 	"pourer": {
 		"base_damage": 11.0, "speed": 4.0, "range": 11.0, "warn": 0.80, "live": 0.30, "rest": 1.45,
 		"zone_shape": "lane", "zone_length": 11.0, "zone_width": 3.0, "at_target": false,

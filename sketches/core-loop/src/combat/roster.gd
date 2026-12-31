@@ -159,6 +159,7 @@ const CHASSIS := {
 	"lamp_swarm": {"chassis": "swarm", "move_class": "airborne", "lead_size": 1.8, "crew_size": 1.15, "threat_feature": "Floodlight heads opening their shutters in a ring"},
 	"powder_car": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.3, "crew_size": 1.05, "threat_feature": "Three powder kegs in a rack and a T handle that climbs over them"},
 	"tail_loader": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.35, "crew_size": 1.1, "threat_feature": "Long belt tail rising over its back with a load of rock running up it"},
+	"bellows": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.25, "crew_size": 0.95, "threat_feature": "A leather lung that rises at its back and a basket of fire at its nose"},
 	"pourer": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.3, "crew_size": 1.0, "threat_feature": "A glowing pot that tips over its front lip"},
 	"toller": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.3, "crew_size": 1.0, "threat_feature": "A bronze bell standing mouth up on its frame"},
 	"line_cutter": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Cutter ring spinning up at its rim"},

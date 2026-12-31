@@ -32,7 +32,7 @@ const MOB_TYPE := {
 	"bola_thrower": "PROJECTILE", "dispatcher": "PROJECTILE", "splitter_pod": "INSTANT", "ballast_heavy": "INSTANT",
 	"hooker": "LANE", "mag_trapper": "INSTANT", "netcaster": "INSTANT", "winch_drone": "LANE", "gyro_jammer": "INSTANT",
 	"deflector": "LANE", "ramp_flipper": "INSTANT", "catch_trap": "INSTANT", "anchor_crew": "LANE", "gap_net": "LANE",
-	"jolt_layer": "INSTANT", "boom_tender": "LANE", "tail_loader": "INSTANT", "powder_car": "INSTANT", "toller": "WAVE", "pourer": "LANE",
+	"jolt_layer": "INSTANT", "boom_tender": "LANE", "tail_loader": "INSTANT", "powder_car": "INSTANT", "toller": "WAVE", "pourer": "LANE", "bellows": "LANE",
 }
 const NO_VOICE := ["chaser", "lobber"]
 const DIRECTOR_SCALED := ["Mind hand", "Swarm", "Miniboss", "Elite affixes", "Mobs"]
@@ -139,6 +139,7 @@ static func rows() -> Array:
 		["catch_trap", "E15", "cup", null, "zero", null, null, "A hold; no direct damage."],
 		["lamp_swarm", "E21", "lure bloom", null, "zero", null, null, "A lure that pulls the ball; no direct damage."],
 		["anchor_crew", "E23", "winch", null, ["cable_crew", "JERK_DAMAGE"], null, null, "Jerks a slow ball; a rolling one tears the winch off."],
+		["bellows", "E45", "fire", null, ["bellows", "BURN"], null, null, "Once in a blow. A smash on the full lung sends SQUEEZED times PACK_BURN over its own crew."],
 		["pourer", "E43", "slag", null, ["pourer", "FIRST_BURN"], null, null, "Burns again for BURN while the ball stays in it."],
 		["toller", "E42", "ring", null, ["toller", "WAVE_DAMAGE"], null, null, "A low wave, jumped; PACK_DAMAGE hurts its own crew."],
 		["gap_net", "E33", "net charge", null, "zero", null, null, "A net that holds; no direct damage."],

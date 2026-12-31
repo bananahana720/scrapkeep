@@ -196,6 +196,7 @@ const MAKE_ROOM := {
 	"warn_bore": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_keg": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_belt": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_lung": {"db": -5.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_pour": {"db": -5.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_stay": {"db": -5.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_lure": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},

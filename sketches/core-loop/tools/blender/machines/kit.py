@@ -58,6 +58,8 @@ def frame(a, b, up=(0, 0, 1)):
 
 class Part:
     def __init__(self, machine, name, pivot, parent):
+        # A part that is shut away at rest and comes out later is never darker than this.
+        self.least_sky = 0.0
         self.machine, self.name, self.pivot, self.parent = machine, name, Vector(pivot), parent
         self.verts, self.normals, self.uvs, self.wear, self.kind, self.heart, self.spots = [], [], [], [], [], [], []
         self.tris = []
@@ -621,7 +623,7 @@ class Machine:
                     if got[0] is not None:
                         hit += 1.0 - 0.6 * got[3] / 0.8
                 row[spot] = 1.0 - hit / len(rays)
-            p.sky = [sum(seen[k].values()) / len(seen[k]) for k in keys]
+            p.sky = [max(p.least_sky, sum(seen[k].values()) / len(seen[k])) for k in keys]
 
     def build(self, level=1, shade=True):
         """Blender objects, one per part. level 0 leaves the close-up work out."""
