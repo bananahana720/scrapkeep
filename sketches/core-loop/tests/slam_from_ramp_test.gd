@@ -4,8 +4,9 @@ extends SceneTree
 # A slam pressed on the way up a ramp waits for the lip as long as its key is held. In the air a press answers at once:
 # what rises stops rising, all sideways speed stays, and near the ground it is a short slam and never nothing. A key held
 # since before the climb, or pressed on the flat, stays a brake. While a press waits it does not brake. Where the climb ends
-# without a lip the waiting ends shortly after it, and on a long climb after SLAM_WAIT_S: the key is the brake again. A bump in level ground is no climb. The real ball on a real ramp at
-# 60, 90 and 120 Hz. The round crest of the Pit's hoist has its own test, slam_over_hoist_test.
+# without a lip the waiting ends shortly after it, and on a long climb after SLAM_WAIT_S: the key is the brake again. A bump
+# in level ground is no climb, and on a hill gentler than any kicker the key brakes at once. The real ball on a real ramp
+# at 60, 90 and 120 Hz. The round crest of the Pit's hoist has its own test, slam_over_hoist_test.
 
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Context := preload("res://src/core/context.gd")
@@ -26,14 +27,14 @@ const PITCH := 20.0
 const TRACK := Vector3(0.0, 210.0, 0.0)
 # Over the track, so that both lie in the park: the game fetches a ball back that has left it.
 const FLOOR := Vector3(0.0, 130.0, 0.0)
-# A climb so gentle, and so rounded at its end, that the ball rolls on over it onto a flat top.
+# A climb as gentle as a ramp gets, and so rounded at its end that the ball rolls on over it onto a flat top.
 const HILL := Vector3(0.0, 170.0, 0.0)
-const HILL_PITCH := 2.4
+const HILL_PITCH := 6.5
 const HILL_CLIMB := FLAT + 20.0
 const HILL_ROUND := 6.0
 const HILL_TOP := HILL_CLIMB + HILL_ROUND
 const HILL_END := HILL_TOP + 16.0
-const HILL_PRESS := FLAT + 16.0
+const HILL_PRESS := FLAT + 18.0
 # Early on the climb, more than SLAM_WAIT_S before its end.
 const HILL_EARLY := FLAT + 2.0
 # Level ground with a bump every few metres. The ball rolls over the low ones, and every third is high enough for a hop.
@@ -42,6 +43,11 @@ const BUMP := 0.04
 const HIGH_BUMP := 0.1
 const BUMP_GAP := 4.0
 const ROUGH_END := 60.0
+# Even climbs side by side, in degrees. On the first ones the key is the brake, and on the others it waits.
+const SLOPES := Vector3(0.0, 230.0, 0.0)
+const GENTLE: Array[float] = [3.0, 5.5]
+const STEEP: Array[float] = [8.0, 12.0, 20.0]
+const SLOPE_SPEED := 19.0
 
 var _t := T.new("slam_from_ramp_test")
 var _source := Intent.Scripted.new()
@@ -87,6 +93,8 @@ func _run() -> void:
 	_slab(FLOOR, Vector3(64.0, 1.0, 64.0), 0.0)
 	_build_hill()
 	_build_rough()
+	for pitch: float in GENTLE + STEEP:
+		_slab(_slope_foot(pitch) + _up_slope(pitch) * 25.0, Vector3(10.0, 1.0, 70.0), deg_to_rad(pitch))
 	var only := T.own_words()
 	for hz: int in [60, 90, 120]:
 		if not only.is_empty() and not only.has("--hz=%d" % hz):
@@ -95,6 +103,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _ramp()
 		await _hill()
+		await _slopes()
 		await _rough()
 		await _air()
 		await _near_ground()
@@ -288,6 +297,41 @@ func _hill() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: a key held on a long climb is the brake again while the ball still climbs" % _hz,
 		ride.climbs and absf(ride.waits - Tuning.SLAM_WAIT_S) < 2.5 / _hz and not ride.slammed, str(ride))
+
+
+func _slope_foot(pitch: float) -> Vector3:
+	return SLOPES + Vector3.RIGHT * 14.0 * ((GENTLE + STEEP).find(pitch) - 2)
+
+
+func _up_slope(pitch: float) -> Vector3:
+	return HEADING.rotated(Vector3.RIGHT, deg_to_rad(pitch))
+
+
+# Uphill with no key but the slam's, down after a moment and held until the ball stands.
+func _slopes() -> void:
+	for pitch: float in GENTLE + STEEP:
+		var up := _up_slope(pitch)
+		await _put(_slope_foot(pitch) + Vector3.UP * (1.0 / cos(deg_to_rad(pitch)) + 0.01), up * SLOPE_SPEED)
+		for i in roundi(0.3 * _hz):
+			await physics_frame
+		var from := _player.ball_position()
+		var fast := _player.state.velocity.length()
+		_source.hold = {"brake_held": true}
+		var brakes := -1
+		for i in 4 * _hz:
+			await physics_frame
+			if brakes < 0 and _player.intent.brake_held:
+				brakes = i
+			if _player.state.velocity.dot(up) < 0.3:
+				break
+		var far := (_player.ball_position() - from).dot(up)
+		print("%.1f degrees at %d Hz: from %.1f m/s it brakes after %.2f s and stands after %.1f m" % [pitch, _hz, fast, float(brakes) / _hz, far])
+		if GENTLE.has(pitch):
+			@warning_ignore("return_value_discarded")
+			_t.check("%d Hz: on a hill of %.1f degrees the key brakes at once" % [_hz, pitch], brakes == 0, "after %d steps" % brakes)
+		else:
+			@warning_ignore("return_value_discarded")
+			_t.check("%d Hz: on a ramp of %.1f degrees it waits first" % [_hz, pitch], absf(float(brakes) / _hz - Tuning.SLAM_WAIT_S) < 2.5 / _hz, "after %d steps" % brakes)
 
 
 # Pressed on the ground just past a bump: a brake, also when a later bump throws the ball up a little.
