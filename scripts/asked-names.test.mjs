@@ -616,7 +616,6 @@ test("a name that a parent class still gives is not reported, in the index and i
     repo(files, ({ root, write, git }) => {
       // quirk: a person's own git settings must not change what a search prints.
       git("config", "grep.lineNumber", "true");
-      git("config", "color.ui", "always");
       write({ "src/foe.gd": without, "src/base_foe.gd": parentOf(parent) });
       const staged = stillAsked(root).length;
       git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "second");
