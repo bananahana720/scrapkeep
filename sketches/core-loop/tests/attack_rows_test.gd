@@ -38,7 +38,7 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 # THREAT_ROWS: a shot on its way counts down to the hit, so threat_projectile sounds as leave_spot.
 const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
-const ROWS_HASH := 2004200126
+const ROWS_HASH := 3928251352
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]
