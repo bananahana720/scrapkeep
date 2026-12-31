@@ -1,4 +1,5 @@
 extends "res://tests/thunder_test.gd"
+# slow: the sign at 60, 90 and 120 Hz, then on every kind of machine
 
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const RamReady := preload("res://src/presentation/ram_ready.gd")
