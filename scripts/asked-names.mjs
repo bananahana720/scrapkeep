@@ -425,8 +425,6 @@ export function stillAsked(
       .map((name) => ({ name, file, after, klass: className(before) }));
   });
   const gone = changed.filter((file) => !both.has(ref(file)));
-  const unloaded = neverLoaded(root, { sketch, old, files: gone });
-  taken = taken.filter(({ file }) => !unloaded.has(file));
   if (other) taken = stillOpen(root, sketch, other, taken);
   if (!taken.length) return [];
 
@@ -514,7 +512,11 @@ export function stillAsked(
       });
     }
   }
-  return found;
+  // quirk: whether anybody loaded the removed scripts takes the longest search, so it waits until one is still asked for.
+  // quirk: then all of them are looked up together, because two that go together may have loaded each other.
+  if (!found.some(({ from }) => gone.includes(from))) return found;
+  const unloaded = neverLoaded(root, { sketch, old, files: gone });
+  return found.filter(({ from }) => !unloaded.has(from));
 }
 
 // quirk: a merge only answers for what neither parent already had: an asking line that one side holds without the name
