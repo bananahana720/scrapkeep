@@ -54,7 +54,7 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "boss/waking.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
 	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/great_round.gd"]
-const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd"]
+const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_glaze.gd", "combat/warden_islands.gd"]
 # The great ball throws whoever is in front of it aside, so it turns them. What they rolled along their own way stays all the same.
 const STONE_SPEEDS := [8.0, 14.0, 24.0, 34.0]
 const STONE_STAGE := 8
