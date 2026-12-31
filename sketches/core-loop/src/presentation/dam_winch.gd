@@ -268,22 +268,29 @@ func _hang_valve() -> void:
 
 
 # Beside the drum as the ball sees it, its foot in the shell and its wheel towards the ball.
-func _pose_valve(w, driver, dt: float) -> void:
-	valve.visible = driver.count.phase > 1
-	valve.turn(dt, driver.valve_turns())
-	if w.fleet == null:
+func _pose_valve(w: Object, driver: Object, dt: float) -> void:
+	var clock: Count = driver.get("count")
+	valve.visible = clock.phase > 1
+	var turns: bool = driver.call("valve_turns")
+	valve.turn(dt, turns)
+	var crew: Object = w.get("fleet")
+	if crew == null:
 		return
-	var way: Vector3 = (w.fleet.ctx.player.shown_position() - _core.global_position).slide(Vector3.UP)
+	var context: Object = crew.get("ctx")
+	var player: Object = context.get("player")
+	var ball: Vector3 = player.call("shown_position")
+	var way := (ball - _core.global_position).slide(Vector3.UP)
 	var out := way.normalized() if way.length() > 0.1 else Vector3.FORWARD
 	var aside := Vector3.UP.cross(out)
-	valve.global_transform = Transform3D(Basis(out.cross(aside), -aside, out).orthonormalized().scaled(Vector3.ONE * VALVE_GROWN), _core.global_position + aside * VALVE_BESIDE)
+	var turn := Basis(out.cross(aside), -aside, out).orthonormalized().scaled(Vector3.ONE * VALVE_GROWN)
+	valve.global_transform = Transform3D(turn, _core.global_position + aside * VALVE_BESIDE)
 
 
 # A shot has let the steam out: a white breath at the wheel, and the mark on the ground goes.
 func shut_valve() -> void:
 	valve.shut()
 	_ground.call_off()
-	Fx.burst(self, "slam_dust", valve.at(), 24, Color.WHITE, Vector3.UP, true)
+	var _breath := Fx.burst(self, "slam_dust", valve.at(), 24, Color.WHITE, Vector3.UP, true)
 
 
 func _headlamps() -> void:

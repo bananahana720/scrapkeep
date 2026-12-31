@@ -126,11 +126,13 @@ class View extends Winch:
 
 	func follow(w: Variant, driver: Variant, _resting: bool, dt: float) -> void:
 		_pose_valve(w, driver, dt)
-		var base: Vector3 = (driver as Dam).foot(w)
+		var dam: Dam = driver
+		var base := dam.foot(w)
 		_ground.pose(w, driver, to_local(base), dt)
 
 	func whistle(at: Vector3, _seconds: float, pitch := 1.0) -> void:
-		(yard.get_ref() as Yard).whistled(at, Phrase.FOOT if pitch < 1.0 else Phrase.AIMED)
+		var held: Yard = yard.get_ref()
+		held.whistled(at, Phrase.FOOT if pitch < 1.0 else Phrase.AIMED)
 
 	func burst(_at: Vector3) -> void:
 		burst_count += 1
@@ -457,7 +459,8 @@ func _valve(phase: int, hz: int) -> void:
 	var label := "%d left, %d Hz" % [4 - phase, hz]
 	# From the first beat of a turn to its last blow, and at no other time.
 	var yard := Yard.new(phase, hz)
-	var beats: int = Phrase.CALLS[phase].size()
+	var own: Array = Phrase.CALLS[phase]
+	var beats := own.size()
 	var wrong := 0
 	var turning := 0
 	var spun_wrong := 0
@@ -593,8 +596,10 @@ func _left_open(phase: int, hz: int) -> void:
 			break
 	var sizes: Array[int] = []
 	for turn: int in range(first, first + 4):
-		sizes.append(helped.blows.filter(func(b: Dictionary) -> bool: return b["turn"] == turn and float(b["time"]) < Count.COUNT).size())
-	var full: int = Phrase.CALLS[phase].size()
+		var beats := helped.blows.filter(func(b: Dictionary) -> bool: return b["turn"] == turn and float(b["time"]) < Count.COUNT)
+		sizes.append(beats.size())
+	var own: Array = Phrase.CALLS[phase]
+	var full := own.size()
 	var _a := t.check("%s: the beats stay whole when the dam helps after 20 s" % label,
 		sizes.all(func(n: int) -> bool: return n == full), str(sizes))
 	helped.close()

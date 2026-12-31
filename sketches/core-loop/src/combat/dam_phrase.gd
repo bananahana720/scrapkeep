@@ -56,7 +56,8 @@ func due(phase: int, turn: int, time: float) -> int:
 
 # From the first beat before a water to the last. `steaming` is whether the ground whistles now.
 func calling(phase: int, steaming: bool) -> bool:
-	var beats: int = CALLS[clampi(phase, 1, 3)].size()
+	var own: Array = CALLS[clampi(phase, 1, 3)]
+	var beats := own.size()
 	return not _hushed and (steaming and _next <= beats or _next > 0 and _next < beats)
 
 

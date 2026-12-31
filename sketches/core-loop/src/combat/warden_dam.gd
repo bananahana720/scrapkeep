@@ -298,7 +298,7 @@ func step(w, delta: float) -> void:
 		_running = true
 		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
 		w.fleet.events().hook_thrown_empty.connect(_on_thrown.bind(w))
-		w.fleet.events().shot_fired.connect(shot.bind(w))
+		var _heard := _events_of(w).shot_fired.connect(shot.bind(w))
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -608,21 +608,27 @@ func hanging() -> Dictionary:
 
 
 # A shot at the turning valve lets his steam out: what whistles goes, and the water comes sooner and runs longer.
-func shot(weapon: String, from: Vector3, to: Vector3, w: Node3D) -> void:
+func shot(weapon: String, from: Vector3, to: Vector3, w: Variant) -> void:
 	if not is_instance_valid(w) or _view == null or not valve_turns():
 		return
 	var valve: ReliefValve = _view.valve
-	var health: float = w.get("hp")
+	var boss: Object = w
+	var health: float = boss.get("hp")
 	if health <= 0.0 or not valve.struck(from, to, weapon):
 		return
 	phrase.hush()
 	vent.call_off()
 	count.hurry()
-	_view.shut_valve()
-	var crew: Object = w.get("fleet")
+	var winch: Object = _view
+	winch.call("shut_valve")
+	_events_of(boss).world_fact.emit(VALVE_SHUTS, valve.at())
+	_log(boss, "valve")
+
+
+static func _events_of(boss: Object) -> GameEvents:
+	var crew: Object = boss.get("fleet")
 	var events: GameEvents = crew.call("events")
-	events.world_fact.emit(VALVE_SHUTS, valve.at())
-	_log(w, "valve")
+	return events
 
 
 # Water and timber push down the yard, steam away from its vent.
