@@ -21,7 +21,7 @@ const KNOCK_SECONDS := 1.0
 const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 # A hand pulled down by a delivery lies this long before it climbs back.
-const LIE_SECONDS := 0.7
+const LIE_SECONDS := 1.2
 # The share of the climb that only goes up.
 const CLIMB_UP_FIRST := 0.4
 const BOWL_DROP := 30.0

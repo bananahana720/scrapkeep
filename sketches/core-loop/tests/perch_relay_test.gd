@@ -299,7 +299,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("perched spend loses one", hand.hp == 1050 and hand.chunks_left() == 3)
 	mind.mount_offset(hand, 43.6)
 	t.check("it lies in sight before it climbs", mind.phase == "climb" and is_equal_approx((hand.home + mind.mount_offset(hand, 43.6)).y, pulled.y))
-	mind.mount_offset(hand, 45.8)
+	# The hand lies this much longer than the 0.7 s the clock below was written for.
+	var late: float = mind.LIE_SECONDS - 0.7
+	mind.mount_offset(hand, 45.8 + late)
 	t.check("and climbs back to the post it was torn from", mind.phase == "perched" and mind.perch == 1)
 	roller.at = Vector3(0, 129, 400)
 	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
@@ -315,20 +317,20 @@ func _fight(row: Dictionary, hz: int) -> void:
 	for foot in [a, b]:
 		roller.at = foot
 		t.check("no strike on a foot", (mind.aim(hand) - Vector3(foot.x, 0, foot.z)).length() > 14 + mind.MARK_M)
-	mind.mount_offset(hand, 48.4)
+	mind.mount_offset(hand, 48.4 + late)
 	t.check("first chunk reverses the next hop", relay.destination == a)
 	relay.step(dt, b)
-	mind.mount_offset(hand, 49.9)
+	mind.mount_offset(hand, 49.9 + late)
 	relay.step(dt, relay.destination)
 	t.check("airborne delivery falls first", mind.phase == "knocked" and hand.hp == 1050)
-	var crash: Vector3 = mind.mount_offset(hand, 50.9)
+	var crash: Vector3 = mind.mount_offset(hand, 50.9 + late)
 	relay.step(dt, a)
 	t.check("floor impact removes second", crash.y < -20 and hand.hp == 700 and mind.phase == "climb")
 	t.check("the torn glass glows when the spire splits", _glow() == 1.0)
 	t.check("the crack ends where the foot has gone", rows.part("crack").mesh.get_aabb().position.y == relay.FOOT_HIGH_M
 			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)
-	mind.mount_offset(hand, 53.7)
-	mind.mount_offset(hand, 56.3)
+	mind.mount_offset(hand, 53.7 + 2.0 * late)
+	mind.mount_offset(hand, 56.3 + 2.0 * late)
 	t.check("roll split instead of climbing", relay.source == Vector3(0, 128, 470))
 	for side in [-1, 1]:
 		var flank := Vector3(side * 17.1, 129, 470 + side)
@@ -369,8 +371,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	carry.spend()
 	t.check("a crew spend retires the pickup", not relay.target().is_finite())
 	relay.step(dt, relay.source)
-	mind.mount_offset(hand, 60.3)
-	mind.mount_offset(hand, 64.3)
+	mind.mount_offset(hand, 60.3 + 2.0 * late)
+	mind.mount_offset(hand, 64.3 + 2.0 * late)
 	t.check("the next hop restores the pickup", relay.target() == relay.source)
 	relay.step(dt, relay.source)
 	var safe := true
@@ -399,25 +401,25 @@ func _fight(row: Dictionary, hz: int) -> void:
 			relay.expire()
 	t.check("a lost bolt costs time, no health, also after the first hit", lost == 1 and hand.chunks_left() < 4 and hits.is_empty() and carry.live(),
 			"%d lost, %d pieces, %s" % [lost, hand.chunks_left(), hits])
-	mind.mount_offset(hand, 68.3)
-	mind.mount_offset(hand, 72.3)
+	mind.mount_offset(hand, 68.3 + 2.0 * late)
+	mind.mount_offset(hand, 72.3 + 2.0 * late)
 	relay.step(dt, relay.source)
-	mind.mount_offset(hand, 76.3)
+	mind.mount_offset(hand, 76.3 + 2.0 * late)
 	relay.step(dt, relay.destination)
-	mind.mount_offset(hand, 77.3)
+	mind.mount_offset(hand, 77.3 + 2.0 * late)
 	relay.step(dt, b)
 	t.check("one chunk is left for the finish", hand.chunks_left() == 1)
-	mind.mount_offset(hand, 80.1)
-	mind.mount_offset(hand, 82.7)
+	mind.mount_offset(hand, 80.1 + 3.0 * late)
+	mind.mount_offset(hand, 82.7 + 3.0 * late)
 	t.check("the last bolt lies before the spire, on the line to the gates", relay.source == Vector3(0, 128, 400) and relay.destination == Vector3(0, 128, 470))
 	t.check("the way leads straight to it and straight on", hand.where_now() != null and relay.guide(Vector3(20, 129, 380)) == relay.source)
 	relay.step(dt, relay.source)
 	t.check("with the bolt the spire's lane is the goal", relay.guide(relay.source) == relay.destination)
-	mind.mount_offset(hand, 85.0)
-	mind.mount_offset(hand, 86.0)
+	mind.mount_offset(hand, 85.0 + 3.0 * late)
+	mind.mount_offset(hand, 86.0 + 3.0 * late)
 	t.check("the hand makes its last stand on the spire", mind.last_stand() and mind.phase == "perched" and not mind.crossing(hand).is_finite())
-	mind.mount_offset(hand, 95.0)
-	mind.mount_offset(hand, 96.0)
+	mind.mount_offset(hand, 95.0 + 3.0 * late)
+	mind.mount_offset(hand, 96.0 + 3.0 * late)
 	t.check("and never hops on from there", mind.last_stand() and mind.phase == "perched")
 	relay.step(dt, relay.destination + Vector3(relay.GAP + 1.0, 1, -10))
 	t.check("beside the lane nothing happens", hand.chunks_left() == 1 and carry.seconds_left() > 0.0)
@@ -690,8 +692,8 @@ func _waits(row: Dictionary, hz: int) -> void:
 			relay.step(dt, relay.destination)
 			mind.mount_offset(hand, 38.0)
 			relay.step(dt, relay.source)
-			mind.mount_offset(hand, 40.8)
-			mind.mount_offset(hand, 45.0)
+			mind.mount_offset(hand, 40.1 + mind.LIE_SECONDS)
+			mind.mount_offset(hand, 44.3 + mind.LIE_SECONDS)
 			now = 45.0
 			t.check("one delivery and the next bolt %d" % hz, hand.chunks_left() == 3 and carry.live())
 		elif want[1] == 0:
@@ -762,7 +764,7 @@ func _approach(at: Vector3, hand, relay, arena, hz: int, post: Node3D) -> void:
 		if tick == 1:
 			t.check("the post in the way out clears before impact", mind.phase == "knocked" and _solids(post) == 0, "%s, %d solid" % [mind.phase, _solids(post)])
 		if tick < hz:
-			mind.mount_offset(hand, 96.0 + float(tick + 1) / hz)
+			mind.mount_offset(hand, 96.0 + 3.0 * (mind.LIE_SECONDS - 0.7) + float(tick + 1) / hz)
 		relay.step(1.0 / hz, player.shown_position())
 		await physics_frame
 		if tick < 2 * hz:

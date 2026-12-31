@@ -2,7 +2,6 @@ extends RefCounted
 
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
-const PerchPhrase := preload("res://src/world/events/perch_phrase.gd")
 const BossHazard := preload("res://src/boss/hazard.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -1509,7 +1508,7 @@ func _roam(delta: float) -> void:
 				_goal = "carry lightning"
 				var field = strikes
 				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
-					_through_phrase(target, field.relay.phrase, delta)
+					_through_phrase(target, field.relay.phrase.hanging(), delta)
 					return
 				if field != null and field.relay != null and field.relay.seeking_gap():
 					_drive(target, null, delta, true)
@@ -1549,8 +1548,7 @@ func _lying_hand(field: StrikeField) -> bool:
 	return field.relay.phrase.lies_near(LIES_NEAR_M)
 
 
-func _through_phrase(target: Vector3, phrase: PerchPhrase, delta: float) -> void:
-	var jar := phrase.hanging()
+func _through_phrase(target: Vector3, jar: Dictionary, delta: float) -> void:
 	var gun_at: Variant = null
 	if not jar.is_empty() and float(jar["age"]) >= _reaction():
 		gun_at = {"at": jar["at"]}
@@ -2815,6 +2813,9 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 		if _tube_back_s > 0.0:
 			_goal += " back"
 			wish = -wish
+	if fight.lit >= 0 and fight.flying < 0 and _tube_back_s <= 0.0 and fight.warning() and _kit("boss_phrase"):
+		_through_phrase(at + fight.ways[fight.lit].first.z * 4.0, fight.hanging(ball), delta)
+		return
 	wish -= game.player.planar_velocity() * 0.34
 	var watch: bool = fight.warning() or fight.lit < 0
 	_look(ball, target.global_position if watch else at, true, delta)

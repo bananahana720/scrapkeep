@@ -320,6 +320,7 @@ func step(delta: float, ball: Vector3) -> void:
 		return
 	if _crashing:
 		if _hand.mount_driver.phase == "down":
+			_gets_up()
 			_crashing = false
 			_hand.finish_strike()
 			_after_hit()
@@ -363,14 +364,14 @@ func step(delta: float, ball: Vector3) -> void:
 func _gets_up() -> void:
 	if _hand.mount_driver.phase == "down":
 		_lies_at = _hand.global_position
-	elif _lies_at.is_finite():
+	elif _lies_at.is_finite() and _hand.global_position.distance_to(_lies_at) > 0.1:
 		phrase.shut(_lies_at)
 		_lies_at = Vector3.INF
 
 
 # A ram on the hand while it is down keeps it quiet until the ball has the next bolt.
 func struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if active and enemy == _hand and kind == "ram" and phrase.open():
+	if active and enemy == _hand and kind == "ram" and (phrase.open() or _lies_at.is_finite()):
 		phrase.dazed = true
 
 

@@ -15,6 +15,7 @@ const Mind := preload("res://src/combat/warden_mind.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Gestures := preload("res://src/presentation/mind_gestures.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 
 const RATES := [60, 90, 120]
 const RUN := Vector3.FORWARD * 18.0
@@ -25,6 +26,8 @@ const REACTS_S := 0.25
 const ASIDE_M := 8.0
 const STEERS := 18.0
 const BRAKES := 15.0
+# The ball that leaves the strikes round a hand that gets up: from rest, straight on.
+const STARTS := 17.0
 
 var t: T
 var spec := {}
@@ -120,6 +123,12 @@ func _run() -> void:
 	_coming_blow()
 	_in_the_relay()
 	_shot_through_the_field()
+	for hz: int in RATES:
+		_rammed(hz)
+		_gets_up(hz)
+	_gets_up_at_every_delivery()
+	_hops_bring_none()
+	_ground_weapons()
 	for how: String in ["delivered", "touched", "lost", "won"]:
 		await _ends(how)
 	_gestures()
@@ -410,8 +419,8 @@ class Summit:
 	var now := 32.5
 	var _put := Vector3.ZERO
 
-	func _init(spec: Dictionary, left: int) -> void:
-		yard = Yard.new(spec, left)
+	func _init(spec: Dictionary, left: int, rate := 90) -> void:
+		yard = Yard.new(spec, left, rate)
 		yard.roller.at = OPEN
 		yard.roller.travel = Vector3.RIGHT * 8.0
 		mind = yard.hand.mount_driver
@@ -427,12 +436,48 @@ class Summit:
 		for i: int in roundi(seconds * yard.hz):
 			now += 1.0 / yard.hz
 			_put = mind.mount_offset(yard.hand, now)
+			yard.hand.global_position = yard.hand.home + _put
 			relay.step(1.0 / yard.hz, yard.roller.at)
 
 	func take() -> void:
 		yard.roller.at = relay.source
 		step(1.0 / yard.hz)
 		yard.roller.at = OPEN
+
+	# The ball brings the bolt home at this run, this far from the middle of the post, and rolls out of the story.
+	func deliver(run := Vector3.ZERO, off := Vector3.ZERO) -> bool:
+		yard.roller.travel = run
+		yard.roller.at = relay.destination + off + Vector3.UP
+		step(1.0 / yard.hz)
+		yard.roller.travel = Vector3.ZERO
+		yard.roller.at = OPEN
+		return yard.carry.seconds_left() == 0.0 and mind.phase == "knocked"
+
+	# Falls to the floor. Where it lies.
+	func fall() -> Vector3:
+		for i: int in 3 * yard.hz:
+			if mind.phase != "knocked":
+				break
+			step(1.0 / yard.hz)
+		return yard.hand.global_position
+
+	# Every strike marked in the next `seconds`, or only the first that come.
+	func marked(seconds: float, first := false) -> Array[Dictionary]:
+		var seen := {}
+		for strike: Dictionary in relay.phrase.strikes:
+			var old: Telegraph = strike["ring"]
+			seen[old.get_instance_id()] = true
+		var out: Array[Dictionary] = []
+		for i: int in roundi(seconds * yard.hz):
+			step(1.0 / yard.hz)
+			for strike: Dictionary in relay.phrase.strikes:
+				var ring: Telegraph = strike["ring"]
+				if not seen.has(ring.get_instance_id()):
+					seen[ring.get_instance_id()] = true
+					out.append({"at": strike["at"]})
+			if first and not out.is_empty():
+				break
+		return out
 
 	func close() -> void:
 		relay.phrase.clear()
@@ -499,6 +544,160 @@ func _in_the_relay() -> void:
 		summit.close()
 
 
+# What a fetch and the carry after it bring once the hand has been struck like this while it fell or lay. `who` is the
+# hand or another body, `when` "falls", "lies" or "stands".
+func _after_blow(hz: int, kind: String, on_hand: bool, when: String) -> Dictionary:
+	var summit := Summit.new(spec, 4, hz)
+	var yard := summit.yard
+	var other := Node3D.new()
+	yard.arena.add_child(other)
+	var body: Node3D = yard.hand if on_hand else other
+	summit.step(2.0)
+	summit.take()
+	if when == "stands":
+		summit.relay.struck(body, kind, 30.0)
+	var down := summit.deliver()
+	if when == "falls":
+		summit.step(0.4)
+		summit.relay.struck(body, kind, 30.0)
+	var _lay := summit.fall()
+	if when == "lies":
+		summit.step(0.2)
+		summit.relay.struck(body, kind, 30.0)
+	# It climbs back, hops on, and the ball comes for the next bolt without taking it.
+	summit.step(8.0)
+	var source := summit.relay.source
+	var out := {"premise": down and source.is_finite() and yard.hand.chunks_left() == 3}
+	yard.roller.at = source + Vector3(0.0, 1.0, -30.0)
+	var before := yard.signs.size()
+	summit.step(5.0)
+	out["fetched"] = yard.signs.size() - before
+	before = yard.signs.size()
+	summit.take()
+	summit.step(3.5)
+	var calls: Array[int] = []
+	for row: Dictionary in yard.signs.slice(before):
+		calls.append(row["what"])
+	out["carried"] = calls.slice(0, 3)
+	# That bolt burns out, and the next fetch is as ever.
+	var _burnt := yard.carry.tick_fuse(Strike.FUSE_S + 1.0)
+	summit.relay.expire()
+	yard.roller.at = summit.relay.source + Vector3(0.0, 1.0, -30.0)
+	before = yard.signs.size()
+	summit.step(5.0)
+	out["again"] = yard.signs.size() - before
+	summit.close()
+	return out
+
+
+func _rammed(hz: int) -> void:
+	var whole: Array[int] = [Phrase.JAR, Phrase.POINT, Phrase.GATE]
+	for when: String in ["falls", "lies"]:
+		var got := _after_blow(hz, "ram", true, when)
+		var _a := t.eq("%d Hz: a ram while the hand %s silences the fetch, and the next carry is whole" % [hz, when],
+			[got["premise"], got["fetched"], got["carried"]], [true, 0, whole])
+		var _b := t.check("%d Hz: after that bolt it calls on a fetch again (rammed as it %s)" % [hz, when], int(got["again"]) > 0, str(got))
+	for row: Array in [["a ram on the standing hand", "ram", true, "stands"], ["a shot on the falling hand", "shot", true, "falls"],
+			["a ram on another enemy while it falls", "ram", false, "falls"]]:
+		var got := _after_blow(hz, row[1], row[2], row[3])
+		var fetched: int = got["fetched"]
+		var _c := t.check("%d Hz: %s silences nothing" % [hz, row[0]], got["premise"] and fetched > 0 and got["carried"] == whole, str(got))
+
+
+# The strikes round the hand as it gets up: once, with no bolt out, on a ball that stays and not on one that leaves.
+func _gets_up(hz: int) -> void:
+	for stays: bool in [true, false]:
+		var summit := Summit.new(spec, 4, hz)
+		var yard := summit.yard
+		summit.step(2.0)
+		summit.take()
+		# A delivery that leaves room for all three, clear of the post and the spire.
+		var down := summit.deliver(Vector3.RIGHT * 30.0, Vector3.LEFT * 10.0)
+		var lay := summit.fall()
+		var marks := summit.marked(Mind.LIE_SECONDS + 0.8, true)
+		var mid := Vector3(lay.x, 129.0, lay.z)
+		var behind := 0
+		var sides := 0
+		for mark: Dictionary in marks:
+			var from: Vector3 = mark["at"]
+			from = (from - mid).slide(Vector3.UP)
+			# The ball rests as they are marked, so straight on is the phrase's own: forward.
+			behind += int(absf(from.length() - Phrase.BEHIND) < 0.1 and from.z > 0.0)
+			sides += int(absf(from.length() - Phrase.ROUND_HIM) < 0.1 and absf(absf(from.x) - Phrase.ROUND_HIM * sin(PI / 3.0)) < 0.1)
+		var hurt: int = yard.hurts[0]
+		var landed := summit.relay.phrase.landed
+		var bolt_out := [false]
+		var _heard := summit.relay.phrase.struck.connect(func(_at: Vector3) -> void:
+			bolt_out[0] = bolt_out[0] or summit.relay.destination.is_finite())
+		for i: int in 2 * hz:
+			var since := maxf(0.0, float(i + 1) / hz - REACTS_S)
+			yard.roller.travel = Vector3.ZERO
+			yard.roller.at = mid if stays else mid + Vector3.FORWARD * 0.5 * STARTS * since * since
+			summit.step(1.0 / hz)
+		var more := summit.marked(2.0).size()
+		if stays:
+			var _a := t.eq("%d Hz: as the hand gets up, one strike behind and two to the sides, once" % hz,
+				[down, marks.size(), behind, sides, more], [true, 3, 1, 2, 0])
+			var _b := t.eq("%d Hz: all three land while no bolt is out" % hz, [summit.relay.phrase.landed - landed, bolt_out[0]], [3, false])
+			var _c := t.check("%d Hz: a ball that stays in the middle is hit" % hz, int(yard.hurts[0]) > hurt,
+				"%d marks, %d hits" % [marks.size(), int(yard.hurts[0]) - hurt])
+		else:
+			var _d := t.check("%d Hz: one that starts from rest and goes straight on is not" % hz,
+				marks.size() == 3 and int(yard.hurts[0]) == hurt, "%d marks, %d hits" % [marks.size(), int(yard.hurts[0]) - hurt])
+		summit.close()
+
+
+# However the ball comes to the post, all three come.
+func _gets_up_at_every_delivery() -> void:
+	var short: Array[String] = []
+	var tried := 0
+	for left: int in [4, 3, 2]:
+		for speed: float in [2.0, 18.0, 30.0]:
+			for heading: int in 4:
+				var summit := Summit.new(spec, left)
+				summit.step(2.0)
+				summit.take()
+				var run := Vector3.RIGHT.rotated(Vector3.UP, heading * PI * 0.5)
+				var down := summit.deliver(run * speed, -run * 10.0)
+				var lay := summit.fall()
+				var count := summit.marked(Mind.LIE_SECONDS + 0.8).size()
+				tried += 1
+				if not down or count != 3:
+					short.append("%d left, %.0f m/s, heading %d: %d, lay %.0f m from the spire" % [left, speed, heading, count,
+						_flat(lay).distance_to(_flat(Summit.CENTER))])
+				summit.close()
+	var _a := t.check("all three come at every delivery", short.is_empty(), "%d of %d short: %s" % [short.size(), tried, short])
+
+
+func _hops_bring_none() -> void:
+	var summit := Summit.new(spec, 3)
+	var hops := [0]
+	var _a := summit.mind.took_off.connect(func(_from: int, _to: int) -> void: hops[0] += 1)
+	var marks := summit.marked(30.0).size()
+	var _b := t.check("a hand that hops and flies brings no strikes", int(hops[0]) >= 2 and marks == 0, "%d hops, %d marks" % [hops[0], marks])
+	summit.close()
+
+
+# A shot along the ground ends under the jar, and these weapons tear it down from there.
+func _ground_weapons() -> void:
+	for weapon: String in [Weapons.CANNON_LANE, Weapons.STICKY_CHARGE]:
+		var summit := Summit.new(spec, 4)
+		summit.step(2.0)
+		summit.take()
+		summit.step(1.3)
+		var phrase := summit.relay.phrase
+		var at: Vector3 = phrase.hanging().get("at", Vector3.ZERO)
+		var under := Vector3(at.x, 129.0, at.z)
+		var along := Vector3(0.0, 0.0, 20.0)
+		phrase.shot("", under + along, under - along)
+		phrase.shot(weapon, under + Vector3.RIGHT * 6.0 + along, under + Vector3.RIGHT * 6.0 - along)
+		var spared := phrase.jars_shot
+		phrase.shot(weapon, under + along, under - along)
+		var _a := t.check("%s passing under the jar breaks it, not six metres aside nor another weapon" % weapon,
+			at.y > 135.0 and spared == 0 and phrase.jars_shot == 1, "jar at %.1f, %d then %d" % [at.y, spared, phrase.jars_shot])
+		summit.close()
+
+
 # The player's real shots reach the jar through the field that sets the relay up.
 func _shot_through_the_field() -> void:
 	var yard := Yard.new(spec, 4)
@@ -523,8 +722,20 @@ func _shot_through_the_field() -> void:
 	world.events.shot_fired.emit("", at + Vector3(0, 0, 20), at - Vector3(0, 0, 20))
 	var _b := t.eq("a player's shot through the field breaks the jar and the arc is drawn",
 		[phrase.jars_shot, field.carry.seconds_left(), bolts], [1, Strike.FUSE_S, [yard.roller.at]])
+	var _down := hand_down(yard, field)
+	world.events.enemy_struck.emit(yard.hand, "ram", 30.0)
+	var _c := t.check("a ram on the falling hand reaches the relay through the field", phrase.dazed)
 	field.relay.restore()
 	yard.close()
+
+
+# A delivery by touch, which leaves the hand falling.
+static func hand_down(yard: Yard, field: StrikeField) -> bool:
+	var mind: Mind = yard.hand.mount_driver
+	var _offset := mind.mount_offset(yard.hand, 40.0)
+	var _taken := field.carry.take()
+	field.relay.touch_hand(yard.roller.at)
+	return mind.phase == "knocked"
 
 
 # A jar and a strike are in the air when the bolt goes. A rope is hung on the jar, which a headless game does without.
@@ -546,7 +757,11 @@ func _ends(how: String) -> void:
 			jar.add_child(rope)
 			nodes.append(jar)
 	var premise := rings >= 2 and rope.get_parent() != null
-	var landed := summit.relay.phrase.landed
+	var in_air: Array[Vector3] = []
+	for strike: Dictionary in summit.relay.phrase.strikes:
+		in_air.append(strike["at"])
+	var still := [0]
+	var _b := summit.relay.phrase.struck.connect(func(at: Vector3) -> void: still[0] += int(at in in_air))
 	var marked := yard.signs.size()
 	if how == "delivered":
 		yard.roller.at = summit.relay.destination
@@ -568,7 +783,7 @@ func _ends(how: String) -> void:
 	summit.step(3.0)
 	var left_over := nodes.filter(func(node: Variant) -> bool: return is_instance_valid(node)).size()
 	var _a := t.eq("bolt %s: nothing still lands, and no ring, jar or rope is left" % how,
-		[premise, gone, summit.relay.phrase.landed - landed, yard.signs.size() - marked, summit.relay.phrase.strikes.size(),
+		[premise, gone, still[0], yard.signs.size() - marked, summit.relay.phrase.strikes.size(),
 			left_over, is_instance_valid(rope)], [true, true, 0, 0, 0, 0, false])
 	summit.close()
 
