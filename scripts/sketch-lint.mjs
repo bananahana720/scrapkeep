@@ -71,7 +71,7 @@ import { lintL67 } from "./signal-lifetime-check.mjs";
 import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
 import { lintL71 } from "./runtime-footguns-check.mjs";
 import { lintL72 } from "./sim-hygiene-check.mjs";
-import { lintL73 } from "./test-quality-check.mjs";
+import { lintL73, lintOwnEnd } from "./test-quality-check.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
@@ -3508,6 +3508,7 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
       findings.push(...lintL73(file.path, file.text));
+      findings.push(...lintOwnEnd(file.path, file.text));
       findings.push(...lintRegexBackslashB(file.path, file.text));
       findings.push(
         ...lintSymbolIntegrityFile({
