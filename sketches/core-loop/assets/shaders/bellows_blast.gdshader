@@ -20,7 +20,7 @@ void fragment() {
 	if (hot < 0.30) {
 		discard;
 	}
-	vec3 burns = vec3(0.62, 0.06, 0.02);
+	vec3 burns = vec3(0.62, 0.06, 0.02); // danger: the bellows' fire burns the ball in its fan
 	burns = mix(burns, vec3(1.0, 0.24, 0.03), step(0.40, hot)); // danger: the bellows' fire burns the ball in its fan
 	burns = mix(burns, vec3(1.0, 0.38, 0.14), step(0.55, hot)); // danger: the bellows' fire burns the ball in its fan
 	burns = mix(burns, vec3(1.7, 1.45, 1.1), step(0.70, hot));
