@@ -276,6 +276,17 @@ func _prewarm_next_park() -> void:
 			return
 
 
+# Paints the free ground for the park that comes next. That stops the game for a tenth of a second and more, so it is done
+# on the way into this park, under its cover, and not when the next one begins: that is as the Warden wakes.
+func dress_ahead() -> void:
+	var slot := _render_owner.find(-1)
+	if slot < 0 or stage >= maps.size() or not _is_park[stage] or _roots[stage] != null:
+		return
+	var id := String(maps[stage].title)
+	_render[slot] = ParkTerrain.rested(_render[slot], id)
+	ParkTerrain.dress_ahead(_render[slot], id)
+
+
 func is_built(index: int) -> bool:
 	return is_ready(index)
 
