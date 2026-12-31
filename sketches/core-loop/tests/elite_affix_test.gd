@@ -473,6 +473,8 @@ func _solo(id: String, world: int) -> void:
 		enemy.attack_phase.connect(func(fact: Dictionary):
 			if fact.phase == "windup" and enemy._affix_attack:
 				sample["target"] = enemy.target.ball_position()
+				@warning_ignore("unsafe_method_access")
+				sample["roll"] = enemy.target.planar_velocity()
 				sample["origin"] = enemy.global_position
 				sample["facing"] = enemy.global_basis.z
 				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
@@ -561,8 +563,10 @@ func _geometry(id: String, tele, sample: Dictionary) -> void:
 			t.near("committed geometry %s %s" % [id, key], tele.get("reach_up" if key == "reach" else key), want[key])
 	var centre: Vector3 = sample.target if id == "stamp" else sample.origin
 	if id == "stamp":
+		# The open way lies ahead of a ball that rolls, and away from the machine for one that stands.
 		@warning_ignore("unsafe_method_access")
-		centre -= (sample.target - sample.origin).slide(Vector3.UP).normalized() * want.radius * want.lean
+		var way: Vector3 = sample.roll if sample.roll.length() >= Affixes.ROLLS_MPS else sample.target - sample.origin
+		centre -= way.slide(Vector3.UP).normalized() * want.radius * want.lean
 	if id == "rearblast":
 		centre -= sample.facing * want.offset
 	centre.y = game.combat.ground.height_at(centre)
