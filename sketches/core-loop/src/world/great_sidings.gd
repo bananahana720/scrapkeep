@@ -30,8 +30,11 @@ const ARCH_M := Vector3(22.0, 22.0, 1.6)
 const DRAUGHT_BIT_M := 40.0
 const DRAUGHT_UP_M := 12.0
 
-# The post of the points stands where the two beds are so far apart, in their middle, as [half as thick, how high].
-const POST_BETWEEN_M := 30.0
+# The post of the points stands beside where the siding leaves the round, on the side it leaves to, clear of the great ball. Its
+# parts as [half as thick, how high].
+const POST_AT_M := 6.0
+const POST_BESIDE_M := 17.0
+const PARTED_M := 70.0
 const POST: Array[Vector2] = [Vector2(1.3, 1.6), Vector2(0.35, 9.0)]
 
 
@@ -42,8 +45,10 @@ class Place:
 	# The foot of its wall, and its way there.
 	var at := Vector3.ZERO
 	var way := Vector3.BACK
-	# The foot of the post at its points.
+	# The foot of the post at its points, the way there, and the side the siding leaves to.
 	var post := Vector3.ZERO
+	var post_way := Vector3.BACK
+	var side := Vector3.RIGHT
 	var open := false
 	# null once it is open.
 	var wall: StaticBody3D
@@ -69,7 +74,7 @@ func lay(from: GreatRound, rows: Array, ground: Callable, had: Callable, keep: C
 		one.row = row
 		one.at = spot.at
 		one.way = spot.way
-		one.post = _post(siding, ground)
+		_stand_post(one, siding, ground)
 		one.open = bool(had.call(name_of(siding.id)))
 		if not one.open:
 			one.wall = _wall(spot.at, spot.way)
@@ -81,17 +86,17 @@ static func name_of(id: String) -> String:
 	return "siding/" + id
 
 
-func _post(siding: GreatWays.Siding, ground: Callable) -> Vector3:
-	var at := Vector3.ZERO
-	var apart := 0.0
-	var metre := 0.0
-	while apart < POST_BETWEEN_M and metre < siding.line.lap_m():
-		metre += 2.0
-		var here: Vector3 = siding.line.along(metre).at
-		var there: Vector3 = stone.ways.along(stone.ways.beside(here)).at
-		apart = here.distance_to(there)
-		at = (here + there) * 0.5
+func _stand_post(one: Place, siding: GreatWays.Siding, ground: Callable) -> void:
+	var root := siding.line.along(POST_AT_M)
+	var parted: Vector3 = siding.line.along(PARTED_M).at
+	var on_round: Vector3 = stone.ways.along(siding.from + PARTED_M).at
+	one.post_way = Vector3(root.way.x, 0.0, root.way.z).normalized()
+	one.side = one.post_way.cross(Vector3.UP)
+	if one.side.dot(parted - on_round) < 0.0:
+		one.side = -one.side
+	var at: Vector3 = root.at + one.side * POST_BESIDE_M
 	at.y = float(ground.call(to_global(at).x, to_global(at).z)) - global_position.y
+	one.post = at
 	for part in POST:
 		var body := StaticBody3D.new()
 		var holder := CollisionShape3D.new()
@@ -102,7 +107,6 @@ func _post(siding: GreatWays.Siding, ground: Callable) -> Vector3:
 		body.add_child(holder)
 		add_child(body)
 		body.position = at + Vector3.UP * part.y * 0.5
-	return at
 
 
 func _wall(at: Vector3, way: Vector3) -> StaticBody3D:

@@ -69,7 +69,7 @@ func build(ground: Callable) -> void:
 		var bulge := 0.5 - 0.0022 * pow(row.x + row.y, 2.0) * 0.25 + chance.randf_range(-0.05, 0.05)
 		_from.append(Transform3D(Basis.from_scale(Vector3(row.y - row.x - 0.05, 1.0, 1.0)), Vector3((row.x + row.y) * 0.5, row.z, bulge)))
 		var other := chance.randf()
-		var tone := 0.45 if other > 0.94 else chance.randf_range(0.72, 1.0)
+		var tone := 0.6 if other > 0.94 else chance.randf_range(0.86, 1.05)
 		looks.append(Color(tone, CLAY if other < 0.05 else 1.0, 1.0))
 	_many.instance_count = _from.size()
 	for i in _from.size():

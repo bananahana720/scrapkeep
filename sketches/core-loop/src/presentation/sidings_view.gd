@@ -1,8 +1,8 @@
 extends Node3D
 # The points and walls of the great ball's sidings (world/great_sidings.gd) as they are seen and heard.
 #   A tongue of linked plates lies on the bed from where a siding leaves the round, and lies for the way the great ball will
-#   go. Over it, on a post where the two beds part, a hand points at that bed. Both swing over, the tongue from its root to
-#   its tip, the hand a little past its place and back.
+#   go. On a post beside its root stands a great hand across the way: straight up for straight on, and swung down to the side
+#   the siding leaves to. The tongue goes over from its root to its tip, the hand a little past its place and back.
 #   One, two or three pale bars mark whatever belongs together: a siding's post, its arch and its bells.
 #   While points are set a row of lamps burns along the siding, one for every ten seconds, and they go out one by one.
 #   The wall is laid brick by brick. The great ball throws them along its way and off its bed.
@@ -27,9 +27,12 @@ const PLATE_LAG_S := 0.045
 const PLATE_OVER_M := 0.11
 const SWINGS_S := 2.4
 const LANDS_S := 0.6
-const HAND_UP_M := 9.0
-# How much of the way ahead is in where the hand points, beside the bed it means.
-const HAND_AHEAD := 0.6
+# Before the post, on the side the great ball comes from.
+const HAND_UP_M := 8.4
+const HAND_BEFORE_M := 1.1
+const HAND_BIG := 1.4
+const HAND_SIDE := 1.35
+const POST_BAR := 1.3
 const LAMPS := 10
 const LAMP_S := GreatSidings.HOLDS_S.y / LAMPS
 const LAMP_FROM_M := 34.0
@@ -41,14 +44,12 @@ const FLAME_LAG_S := 0.07
 const BAR_UP_M := 0.85
 # On a bell's gate, as shares of its size.
 const BELL_BAR := Vector3(1.03, 0.52, 0.17)
-const BELL_BAR_BIG := 0.10
+const BELL_BAR_BIG := 0.15
 
 
 class Points:
 	extends RefCounted
 	var hand: MeshInstance3D
-	# For the round, and for the siding.
-	var angles := Vector2.ZERO
 	var round_lies: Array[Transform3D] = []
 	var siding_lies: Array[Transform3D] = []
 	var plates: MultiMeshInstance3D
@@ -140,16 +141,11 @@ func _view(which: int) -> Points:
 	var out := Points.new()
 	var post := one.post
 	var _post := _one("Post", post)
-	out.hand = _one("Hand", post + Vector3.UP * HAND_UP_M)
-	var to_siding := siding.line.along(siding.line.beside(post))
-	var ahead: Vector3 = to_siding.way
-	var beside: Vector3 = post.direction_to(to_siding.at)
-	out.angles = Vector2(_angle(ahead * HAND_AHEAD - beside), _angle(ahead * HAND_AHEAD + beside))
-	out.hand.rotation.y = out.angles.x
+	out.hand = _one("Hand", post + Vector3.UP * HAND_UP_M - one.post_way * HAND_BEFORE_M)
+	_turn_hand(out.hand, one, 0.0)
 	var bars: Array[Transform3D] = []
 	for k in which + 1:
-		for turn: float in [0.0, PI * 0.5]:
-			bars.append(Transform3D(Basis(Vector3.UP, turn + _angle(ahead)), post + Vector3.UP * (2.9 + k * BAR_UP_M)))
+		bars.append(Transform3D(Basis(Vector3.UP, _angle(one.post_way)).scaled(Vector3.ONE * POST_BAR), post + Vector3.UP * (2.6 + k * BAR_UP_M * POST_BAR)))
 		for side: float in [-1.0, 1.0]:
 			for face: float in [-2.2, 4.0]:
 				bars.append(Transform3D(Basis(Vector3.UP, _angle(one.way)), one.at) * Transform3D(Basis.from_scale(Vector3.ONE * 1.8), Vector3(side * 15.6, 9.0 + k * BAR_UP_M * 1.8, face)))
@@ -175,6 +171,12 @@ func _view(which: int) -> Points:
 		wall.build(_height)
 		out.wall = wall
 	return out
+
+
+# From straight up, 0, to the side of its siding, 1. Its flat face looks along the way.
+static func _turn_hand(hand: Node3D, one: GreatSidings.Place, over: float) -> void:
+	var points := Vector3.UP * cos(over * HAND_SIDE) + one.side * sin(over * HAND_SIDE)
+	hand.basis = Basis((-one.post_way).cross(points), -one.post_way, points).scaled(Vector3.ONE * HAND_BIG)
 
 
 # On the ground, along that way.
@@ -241,7 +243,7 @@ func _show_points(which: int, delta: float) -> void:
 		hear.call(post, 1.0, 0.45, "clank")
 	# The hand is the last of them.
 	view.at[PLATES] = lerpf(view.from[PLATES], lies, swing(view.since))
-	view.hand.rotation.y = view.angles.x + angle_difference(view.angles.x, view.angles.y) * view.at[PLATES]
+	_turn_hand(view.hand, _sidings.sidings[which], view.at[PLATES])
 	for i in PLATES:
 		# The tongue lies against a stop on either side.
 		view.at[i] = lerpf(view.from[i], lies, minf(1.0, swing(view.since - i * PLATE_LAG_S)))
