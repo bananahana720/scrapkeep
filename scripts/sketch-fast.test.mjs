@@ -3494,6 +3494,8 @@ test("a long test that a pull request does run gets the time it asks for, up to 
   assert.equal(pullTimeoutMs("# smoke: timeout=3600s\n", undefined, {}), 900_000);
   assert.equal(pullTimeoutMs("extends SceneTree\n", undefined, {}), 180_000);
   assert.equal(pullTimeoutMs("# smoke: bots timeout=1500s\n", undefined, {}), 1_500_000);
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.match(runner, /const limitFor = \(test\) =>\s*pullTimeoutMs\(/, "the runner uses it");
 });
 
 test("a new test has a minute, a slower one says why, an old one is left alone", () => {

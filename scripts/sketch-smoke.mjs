@@ -221,6 +221,9 @@ export function smokeBatchSize(env = process.env) {
   return size;
 }
 
+// quirk: a shared start lasts as long as its longest limit, so beside a long test a hung short one would hold it as long.
+const SHARED_LIMIT_MS = 360_000;
+
 export function batchable(source) {
   const firstCode =
     source
@@ -231,7 +234,8 @@ export function batchable(source) {
     /^extends SceneTree$/.test(firstCode) &&
     !isSolo(source) &&
     !BATCH_SOLO.test(source) &&
-    !plantedScriptErrors(source)
+    !plantedScriptErrors(source) &&
+    askedTimeoutMs(source) <= SHARED_LIMIT_MS
   );
 }
 

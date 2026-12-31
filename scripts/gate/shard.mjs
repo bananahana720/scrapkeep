@@ -252,7 +252,9 @@ function callFailure(test, soloResults, ledgerRows) {
   const alone =
     row?.kind === "red" && soloResults.length === 0
       ? "not rerun: red row, a check failed in the first run"
-      : `${soloPasses}/${soloResults.length} pass alone`;
+      : soloResults.length === 0
+        ? "not rerun: it was stopped at a limit of over 15 minutes"
+        : `${soloPasses}/${soloResults.length} pass alone`;
   if (row && row.kind === "flake" && soloResults.length > 0 && soloPasses === 0) {
     return {
       test,
@@ -323,10 +325,14 @@ export function whatFailed(runs, platform = process.platform) {
   };
 }
 
-export function soloTests(failed, ledgerRows, firstRun) {
+// quirk: a test stopped at a limit of an hour would hold the machine another hour, past the end of its job.
+export const REPEAT_LIMIT_MS = 900_000;
+
+export function soloTests(failed, ledgerRows, firstRun, limitMsOf = () => 0) {
   const red = new Set(ledgerRows.filter((row) => row.kind === "red").map((row) => row.test));
   return failed.filter((test) => {
     const first = firstRun(test);
+    if (first?.timedOut && limitMsOf(test) > REPEAT_LIMIT_MS) return false;
     return !(red.has(test) && first && !first.timedOut && first.failLines > 0);
   });
 }
@@ -1007,6 +1013,8 @@ async function run(options) {
     ...missing,
   ];
 
+  const limitMsOf = (test) =>
+    testTimeoutMs(readFileSync(path.join(sketchDir, "tests", test + ".gd"), "utf8"), scale);
   const solo = new Map(failed.map((test) => [test, []]));
   const soloEvidence = new Map(failed.map((test) => [test, { threads: state.threads, runs: [] }]));
   const soloRun = async (test, attempt) => {
@@ -1038,7 +1046,7 @@ async function run(options) {
         }
       : null;
   };
-  for (const test of soloTests(failed, ledger.rows, firstRun)) {
+  for (const test of soloTests(failed, ledger.rows, firstRun, limitMsOf)) {
     for (let attempt = 1; attempt <= options.solo; attempt++) {
       await soloRun(test, attempt);
       if (solo.get(test).at(-1)) continue;
@@ -1096,8 +1104,6 @@ async function run(options) {
         .map((name) => readFileSync(path.join(logsDir, name), "utf8"))
         .join("\n")
     : "";
-  const limitMsOf = (test) =>
-    testTimeoutMs(readFileSync(path.join(sketchDir, "tests", test + ".gd"), "utf8"), scale);
   const xpasses = findLedgerXpasses(
     results.filter((r) => r.ok).map((r) => r.test),
     ledger.rows,

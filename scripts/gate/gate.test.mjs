@@ -164,6 +164,16 @@ test("a failed test with a red row is carried from its first run and is not reru
     ["red_test"],
   );
   assert.deepEqual(
+    soloTests(
+      ["red_test"],
+      ledger,
+      () => ({ timedOut: true, failLines: 0 }),
+      () => 901_000,
+    ),
+    [],
+    "a test stopped at a long limit is not started again",
+  );
+  assert.deepEqual(
     soloTests(["red_test"], ledger, () => null),
     ["red_test"],
   );

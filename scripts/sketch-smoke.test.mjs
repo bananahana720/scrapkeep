@@ -2349,6 +2349,8 @@ test("a test with a measured time of up to two minutes shares a game start", () 
   assert.equal(smoke.sharesStart(source, 121_000), false);
   assert.equal(smoke.sharesStart(source, 100_000, "tests/on_the_hook_test.gd"), false);
   assert.equal(smoke.sharesStart(`# smoke: solo\n${source}`, 100_000), false);
+  assert.equal(smoke.sharesStart(`# smoke: timeout=360s\n${source}`, 100_000), true);
+  assert.equal(smoke.sharesStart(`# smoke: timeout=900s\n${source}`, 100_000), false);
 });
 
 test("a hung test in a shared start is stopped at its own limit, and only it and those after it run again", () => {
