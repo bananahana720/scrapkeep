@@ -21,6 +21,7 @@ import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtim
 import { enterQueue } from "./lib/queue.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { gitOptional } from "./lib/git.mjs";
+import { withoutTeardownNoise } from "./sketch-smoke.mjs";
 import {
   keyNow,
   keyOf,
@@ -148,10 +149,10 @@ export function olderLibrary(rows) {
 }
 
 // quirk: What one game said: its faults, its GDScript warnings, and whether it came to its end.
-export function judge({ part, log, code, signal, timedOut }) {
+export function judge({ part, log, code, signal, timedOut, platform = process.platform }) {
   const faults = [];
   const warnings = [];
-  const rows = readLog(log);
+  const rows = readLog(withoutTeardownNoise(log, platform));
   const native = olderLibrary(rows);
   for (const row of rows) {
     if (row.kind === "WARNING") {

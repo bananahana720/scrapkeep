@@ -134,6 +134,14 @@ test("what the game itself found wanting, and what it leaves behind, is red", ()
   );
 });
 
+test("what the engine itself leaves behind on every Mac is no fault there, and everything else is", () => {
+  const dummy = `${PLAYED}ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.\n   at: ~RID_Alloc (./core/templates/rid_owner.h:521)\n`;
+  assert.equal(say(dummy, { platform: "darwin" }).faults.length, 0);
+  assert.equal(say(dummy, { platform: "linux" }).faults.length, 1);
+  const broken = `${dummy}SCRIPT ERROR: Invalid call\n`;
+  assert.equal(say(broken, { platform: "darwin" }).faults.length, 1);
+});
+
 const OLD = `ERROR: Can't open dynamic library: /x/native/horde/bin/libhorde.linux.x86_64.so. Error: /lib/libm.so.6: version \`GLIBC_2.43' not found (required by /x/native/horde/bin/libhorde.linux.x86_64.so).
 ERROR: Can't open GDExtension dynamic library: 'res://native/horde/horde.gdextension'.
 ERROR: Error loading extension: 'res://native/horde/horde.gdextension'.
