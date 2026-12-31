@@ -6,6 +6,8 @@ extends SceneTree
 # the iron, and the ball is neither behind iron nor under the lower edge for long.
 # PLANT --plant-instant -> [the lens never jumps]
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -30,6 +32,8 @@ var game
 var player
 var pit
 var rows := []
+# How far from its place each roll began, metres.
+var strays: Array[float] = []
 var label := ""
 
 
@@ -88,13 +92,17 @@ func _roll(roll: Array) -> void:
 		_tip(roll[4])
 		await physics_frame
 	var at: Vector3 = middle + out * float(roll[0]) + out.cross(Vector3.UP) * float(roll[1])
-	at.y = rig.surface(at.x, at.z) + 1.05
+	# Off the iron's edge the ball stands on the land.
+	var ground: Rig.Ground = rig.ground
+	at.y = ground.height(at.x, at.z) + 1.05
 	var aim := (-out).rotated(Vector3.UP, roll[2])
 	player.reset_to(at, aim * float(roll[5]))
 	game.camera.snap(aim, roll[3])
 	for i in 6:
 		_tip(roll[4])
 		await process_frame
+	var ball: PlayerBall = player
+	strays.append(ball.shown_position().distance_to(at))
 	label = str(roll)
 	for i in PICTURES:
 		_tip(roll[4])
@@ -127,6 +135,7 @@ func look(delta: float) -> void:
 
 func _judge() -> void:
 	t.check("every roll is seen", rows.size() == ROLLS.size() * PICTURES, "%d pictures" % rows.size())
+	var _ok := t.check("every roll begins at its place", strays.max() < 3.0, "%.1f m off at most" % strays.max())
 	for row: Array in [["the lens never jumps", "step", STEP_M, "m in one picture"], ["the lens is never inside the iron", "deep", 0.02, "m deep"],
 			["no iron stays between the lens and the ball", "hidden", HIDDEN_S, "s"], ["the ball does not stay under the lower edge", "low", LOW_S, "s"]]:
 		var worst: Dictionary = rows[0]

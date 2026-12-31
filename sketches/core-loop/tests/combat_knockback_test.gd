@@ -113,8 +113,9 @@ func _kicks() -> void:
 	_game.presentation.juice.flush()
 	var after: Vector3 = ball._rigid.linear_velocity
 	var juice = _game.presentation.juice
-	var kicked: bool = juice.hook_log.has(["kick", "shot_fired"]) and juice.hook_log.has(["kick", "sticky_detonated"]) \
-		and juice.hook_log.has(["kick", "enemy_struck"]) and juice.hook_log.has(["kick", "enemy_rebounded"])
+	# Only the ball's own blows kick the camera, no shot and no blast.
+	var kicked: bool = juice.hook_log.has(["kick", "enemy_struck"]) and juice.hook_log.has(["kick", "enemy_rebounded"]) \
+		and not juice.hook_log.has(["kick", "shot_fired"]) and not juice.hook_log.has(["kick", "sticky_detonated"])
 	_check("kicks leave the ball alone", after == before and ball.state.velocity == state_before and kicked and before.length() > 5.0,
 		"after a shot, a throw, a blast 1.5 m away, a ram, a rebound, a dodge and a hit taken (camera kicks fired %s), the ball's velocity %s is %s"
 			% [kicked, after, "unchanged" if after == before else "changed from %s" % before])
