@@ -1,6 +1,8 @@
 class_name KineticToyConfig
 extends Resource
 
+const Palette := preload("res://src/core/palette.gd")
+
 ## Base tunable configuration for all Scrapkeep pinball kinetic playfield toys.
 ## Every toy affects both player combat positioning and enemy physics; purely
 ## decorative props are banned.
@@ -32,5 +34,5 @@ extends Resource
 
 @export_group("Projectiles & Readability")
 @export_range(0, 3, 1) var bolt_ricochet_bounces: int = 1
-@export var accent_color: Color = Color("e5a044")
+@export var accent_color: Color = Palette.LEDGER_CREAM
 @export_range(0.5, 4.0, 0.1) var active_emission: float = 2.2

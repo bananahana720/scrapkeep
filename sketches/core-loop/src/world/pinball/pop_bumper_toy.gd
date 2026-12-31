@@ -350,18 +350,6 @@ func on_shot_hit(bolt: Dictionary, _collider: Object, hit_pos: Vector3, hit_norm
 	return true
 
 
-func trigger_shot_blast(enemies: Array, bolt_damage := 12.0) -> int:
-	_last_enemies = _sorted_live_enemies(enemies)
-	_shot_cd = _cfg.shot_cooldown_s
-	_global_cd = _cfg.cooldown_s
-	trigger_count += 1
-	var blast_r := _cfg.blast_radius_m * _cfg.shot_trigger_mult
-	var launched := _detonate_enemy_blast(_last_enemies, blast_r, _cfg.shot_trigger_mult, bolt_damage * _cfg.shot_damage_share)
-	_trigger_visual(_cfg.shot_trigger_mult)
-	_say_triggered("shot_blast", global_position + Vector3.UP * 1.4)
-	return launched
-
-
 func sync_live_enemies(enemies: Array) -> void:
 	_last_enemies = _sorted_live_enemies(enemies)
 

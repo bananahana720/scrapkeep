@@ -19,10 +19,8 @@ const WALL_REBOUND_KEEP := 0.78
 var active_combo: int = 0
 var best_combo: int = 0
 var combo_timer_s: float = 0.0
-var total_toy_hits: int = 0
 var total_pins: int = 0
 var total_wall_slams: int = 0
-var total_kills: int = 0
 
 var _clock_s: float = 0.0
 var _enemy_chains: Dictionary = {} # enemy_id -> {hits: int, timer: float}
@@ -33,10 +31,8 @@ func reset() -> void:
 	active_combo = 0
 	best_combo = 0
 	combo_timer_s = 0.0
-	total_toy_hits = 0
 	total_pins = 0
 	total_wall_slams = 0
-	total_kills = 0
 	_clock_s = 0.0
 	_enemy_chains.clear()
 	_pinned_keys.clear()
@@ -50,16 +46,8 @@ func record_toy_launch(enemy: Node3D) -> int:
 	row["hits"] = int(row["hits"]) + 1
 	row["timer"] = CHAIN_HOLD_S
 	_enemy_chains[eid] = row
-	total_toy_hits += 1
 	_bump_combo()
 	return int(row["hits"])
-
-
-func enemy_chain_count(enemy: Node3D) -> int:
-	if not is_instance_valid(enemy):
-		return 0
-	var row: Dictionary = _enemy_chains.get(enemy.get_instance_id(), {})
-	return int(row.get("hits", 0))
 
 
 func on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: float) -> Dictionary:
@@ -81,9 +69,7 @@ func on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: fl
 		enemy.set("last_damage_source", "pinball_wall_slam")
 	var dealt := float(enemy.call("take_damage", slam_dmg)) if enemy.has_method("take_damage") else 0.0
 	var killed := enemy.has_method("is_dead") and bool(enemy.call("is_dead"))
-	if killed:
-		total_kills += 1
-	elif into_speed >= WALL_REBOUND_MIN_MPS:
+	if not killed and into_speed >= WALL_REBOUND_MIN_MPS:
 		var flat_n := Vector3(normal.x, 0.0, normal.z)
 		if flat_n.length_squared() > 0.01:
 			flat_n = flat_n.normalized()
@@ -206,8 +192,6 @@ func step(delta: float, enemies: Array) -> Array[Dictionary]:
 				victim.set("last_damage_source", "pinball_bowl")
 			var dealt := float(victim.call("take_damage", dmg)) if victim.has_method("take_damage") else 0.0
 			var killed: bool = victim.has_method("is_dead") and bool(victim.call("is_dead"))
-			if killed:
-				total_kills += 1
 			pin_events.append({
 				"carrier": carrier,
 				"victim": victim,

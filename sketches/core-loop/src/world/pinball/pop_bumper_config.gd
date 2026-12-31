@@ -22,4 +22,3 @@ extends KineticToyConfig
 @export_range(0.05, 2.0, 0.02) var shot_cooldown_s: float = 0.35
 @export_range(1.0, 2.0, 0.05) var overcharge_force_mult: float = 1.25
 @export_range(1.0, 2.0, 0.05) var overcharge_damage_mult: float = 1.30
-@export_range(1.0, 12.0, 0.5) var overcharge_max_s: float = 5.0

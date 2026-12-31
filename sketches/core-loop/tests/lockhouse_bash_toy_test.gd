@@ -42,6 +42,7 @@ func _run() -> void:
 	_check_clock_determinism_60_90_120()
 	_check_same_tick_contact_sort()
 	_check_yard_layout_clearance()
+	_check_lane_floor_leaves_with_arena()
 	await _check_live_sandbox_integration()
 	FlashGuard.reset_for_tests()
 	quit(_t.verdict())
@@ -400,6 +401,16 @@ func _check_yard_layout_clearance() -> void:
 
 
 # ---- 9. Live Sandbox Integration (Game + Yard + DevConsole) ----
+
+func _check_lane_floor_leaves_with_arena() -> void:
+	var toy := _make_toy()
+	var lane_floor := toy.find_child("LaneFloor", true, false) as StaticBody3D
+	toy.exit_arena()
+	var gone := lane_floor.collision_layer == 0
+	toy.enter_arena(Vector3.ZERO)
+	_held = _t.check("lane floor leaves and returns with the arena", gone and lane_floor.collision_layer == 1)
+	toy.queue_free()
+
 
 func _check_live_sandbox_integration() -> void:
 	var game := Game.new()

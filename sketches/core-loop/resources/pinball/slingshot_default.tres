@@ -45,7 +45,5 @@ ricochet_bonus_range_m = 38.0
 ricochet_home_reach_m = 30.0
 ricochet_home_turn = 0.85
 max_bolt_ricochets = 3
-shell_deflect_flight_s = 0.55
-shell_deflect_damage_mult = 1.5
 overcharge_force_mult = 1.25
 overcharge_damage_mult = 1.3

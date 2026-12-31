@@ -83,10 +83,6 @@ func set_open(on: bool) -> void:
 		_was = Vector3.INF
 
 
-func door_up() -> bool:
-	return _door == null or _door.position.y >= _door_home + DOOR_LIFT_M - 0.01
-
-
 # The door follows. It never drops on a ball that is still inside.
 func step(delta: float, ball_local: Vector3) -> void:
 	if _door == null:

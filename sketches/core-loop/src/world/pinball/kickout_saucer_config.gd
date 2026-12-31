@@ -8,7 +8,6 @@ extends KineticToyConfig
 @export_range(0.8, 3.5, 0.1) var capture_height_m: float = 2.0
 @export_range(2.4, 6.5, 0.1) var reentry_exit_radius_m: float = 3.60
 @export_range(6.0, 28.0, 1.0) var exit_lane_length_m: float = 15.0
-@export_range(1.2, 4.5, 0.1) var exit_lane_half_width_m: float = 2.30
 
 @export_group("Charge & Hysteresis")
 @export_range(0.25, 1.5, 0.05) var charge_duration_s: float = 0.65
@@ -24,7 +23,6 @@ extends KineticToyConfig
 @export_range(1.0, 1.6, 0.05) var overload_speed_mult: float = 1.25
 
 @export_group("Enemy Living Bowling Ball")
-@export_range(0.0, 1.0, 0.05) var enemy_weight_carry: float = 0.65
 @export_range(4.0, 28.0, 1.0) var enemy_spin_rad_s: float = 16.0
 @export_range(0.3, 2.5, 0.05) var lane_bowl_duration_s: float = 1.15
 @export_range(8.0, 60.0, 2.0) var lane_bowl_damage: float = 30.0

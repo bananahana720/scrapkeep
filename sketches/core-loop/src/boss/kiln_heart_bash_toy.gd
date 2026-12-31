@@ -366,11 +366,11 @@ func _apply_toy_emissives(motion_scale: float) -> void:
 	if _seam_mat != null:
 		_set_glow(_seam_mat, heat_col, 0.18, maxf(seam_glow_driver, _heat_level * 0.85) * 1.35 * motion_scale)
 	if _core_mat != null:
-		var core_col := Palette.CUT_HOT if state == State.JACKPOT_MELTDOWN else Palette.CUT_GOLD
+		var core_col := Palette.CUT_HOT if state == State.JACKPOT_MELTDOWN else Palette.LEDGER_CREAM
 		_set_glow(_core_mat, core_col, 0.35, core_glow_driver * 1.6 * motion_scale)
 	if _ramp_chevron_mat != null:
 		var live_ramp := state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN, State.COLLAPSED]
-		_set_glow(_ramp_chevron_mat, Palette.CUT_GOLD if live_ramp else Palette.AMBER, 0.2, (1.15 if live_ramp else 0.25) * motion_scale)
+		_set_glow(_ramp_chevron_mat, Palette.CUT_GOLD if live_ramp else Palette.COPPER, 0.2, (1.15 if live_ramp else 0.25) * motion_scale)
 	for fid: String in _flue_mats:
 		var open_f := int(_flue_notches.get(fid, 0)) >= FLUE_NOTCHES_REQ
 		_set_glow(_flue_mats[fid], Palette.CUT_HOT if open_f else heat_col, 0.2, (1.2 if open_f else 0.45 + _heat_level * 0.5) * motion_scale)
@@ -392,8 +392,8 @@ func _build_rig() -> void:
 	brass.metallic = float(Palette.BRASS_FINISH["metallic"])
 	brass.roughness = float(Palette.BRASS_FINISH["roughness"])
 	_seam_mat = Palette.solid(Palette.APRICOT, 0.0)
-	_core_mat = Palette.solid(Palette.CUT_GOLD, 0.45)
-	var chevron_mat := Palette.solid(Palette.AMBER, 0.3)
+	_core_mat = Palette.solid(Palette.LEDGER_CREAM, 0.45)
+	var chevron_mat := Palette.solid(Palette.COPPER, 0.3)
 
 	_hull_root = Node3D.new()
 	_hull_root.name = "KilnHull"

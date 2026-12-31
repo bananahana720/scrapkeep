@@ -241,7 +241,7 @@ func _hit_tendon(tendon_id: String, strike_kind: String) -> void:
 		tendon_snapped.emit(tendon_id, broken, 3)
 		var step_idx := clampi(broken, 0, PITCH_STEPS.size() - 1)
 		_play_sfx("lock_clunk", _visual_anchors[tendon_id].global_position, pow(2.0, float(PITCH_STEPS[step_idx]) / 12.0))
-		_spawn_ring(_visual_anchors[tendon_id].global_position, 4.8, Palette.AMBER)
+		_spawn_ring(_visual_anchors[tendon_id].global_position, 4.8, Palette.ARC)
 		if broken >= 3:
 			_set_cover_formation("parked")
 			_open_core_window(false)
@@ -362,10 +362,10 @@ func _apply_toy_emissives(motion_scale: float) -> void:
 		_set_glow(_core_mat, core_col, 0.3, core_glow_driver * 1.6 * motion_scale)
 	if _ramp_chevron_mat != null:
 		var live_ramp := state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN, State.COLLAPSED]
-		_set_glow(_ramp_chevron_mat, Palette.TURQUOISE if live_ramp else Palette.AMBER, 0.2, (1.15 if live_ramp else 0.25) * motion_scale)
+		_set_glow(_ramp_chevron_mat, Palette.TURQUOISE if live_ramp else Palette.COPPER, 0.2, (1.15 if live_ramp else 0.25) * motion_scale)
 	for tid: String in _tendon_mats:
 		var done := int(_tendon_notches.get(tid, 0)) >= TENDON_NOTCHES_REQ
-		_set_glow(_tendon_mats[tid], Palette.TURQUOISE if done else Palette.AMBER, 0.2, (1.1 if done else 0.55) * motion_scale)
+		_set_glow(_tendon_mats[tid], Palette.TURQUOISE if done else Palette.LEDGER_CREAM, 0.2 if done else 0.0, (1.1 if done else 0.06) * motion_scale)
 
 
 func _sync_extra_colliders(_ball_pos: Vector3) -> void:
@@ -387,7 +387,7 @@ func _build_rig() -> void:
 	brass.roughness = float(Palette.BRASS_FINISH["roughness"])
 	_seam_mat = Palette.solid(FURNACE_ORANGE, 0.0)
 	_core_mat = Palette.solid(Palette.TURQUOISE, 0.4)
-	var chevron_mat := Palette.solid(Palette.AMBER, 0.3)
+	var chevron_mat := Palette.solid(Palette.COPPER, 0.3)
 
 	_hull_root = Node3D.new()
 	_hull_root.name = "HeadframeHull"
@@ -521,7 +521,7 @@ func _build_rig() -> void:
 		anchor.name = "Anchor_" + tid
 		anchor.position = TENDON_OFFSETS[tid]
 		tendons_root.add_child(anchor)
-		var tmat := Palette.solid(Palette.AMBER, 0.5)
+		var tmat := Palette.solid(Palette.LEDGER_CREAM, 0.05)
 		_tendon_mats[tid] = tmat
 		_put_mesh(anchor, "ClampDrum", CraftGeo.bevel_cyl(2.0, 2.2, 4.0, 6), tmat, Vector3.ZERO)
 		_put_mesh(anchor, "ClampRing", CraftGeo.bevel_ring(2.3, 0.4, 0.25, 10), basalt, Vector3(0.0, 0.4, 0.0))

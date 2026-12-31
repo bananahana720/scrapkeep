@@ -29,7 +29,5 @@ extends KineticToyConfig
 @export_range(10.0, 60.0, 2.0) var ricochet_home_reach_m: float = 30.0
 @export_range(0.0, 1.0, 0.05) var ricochet_home_turn: float = 0.85
 @export_range(1, 5, 1) var max_bolt_ricochets: int = 3
-@export_range(0.25, 1.5, 0.05) var shell_deflect_flight_s: float = 0.55
-@export_range(1.0, 2.5, 0.05) var shell_deflect_damage_mult: float = 1.50
 @export_range(1.0, 2.0, 0.05) var overcharge_force_mult: float = 1.25
 @export_range(1.0, 2.0, 0.05) var overcharge_damage_mult: float = 1.30

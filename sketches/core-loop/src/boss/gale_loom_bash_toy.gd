@@ -367,7 +367,7 @@ func _step_toy(delta: float, ball_pos: Vector3, ball_vel: Vector3) -> void:
 func _apply_toy_emissives(motion_scale: float) -> void:
 	for mode_name: String in MODES:
 		var active_m := mode_name == _active_mode
-		var col := Palette.ARC if mode_name == "gust" else (Palette.COBALT if mode_name == "storm" else Palette.AMBER)
+		var col := Palette.ARC if mode_name == "gust" else (Palette.COBALT if mode_name == "storm" else Palette.LEDGER_CREAM)
 		_set_glow(_vane_mats[mode_name], col, 0.22, (1.35 if active_m else 0.25) * beacon_glow_driver * motion_scale)
 	for i in _needle_mats.size():
 		var hot := _active_mode == "storm" and state in [State.IDLE, State.DAMAGED]
@@ -375,14 +375,14 @@ func _apply_toy_emissives(motion_scale: float) -> void:
 	if _seam_mat != null:
 		_set_glow(_seam_mat, Palette.COBALT, 0.15, seam_glow_driver * 1.25 * motion_scale)
 	if _core_mat != null:
-		var core_col := Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else Palette.BRASS
+		var core_col := Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else Palette.LEDGER_CREAM
 		_set_glow(_core_mat, core_col, 0.3, core_glow_driver * 1.55 * motion_scale)
 	if _ramp_chevron_mat != null:
 		var live_ramp := state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN, State.COLLAPSED]
-		_set_glow(_ramp_chevron_mat, Palette.ARC if live_ramp else Palette.AMBER, 0.2, (1.15 if live_ramp else 0.25) * motion_scale)
+		_set_glow(_ramp_chevron_mat, Palette.ARC if live_ramp else Palette.COPPER, 0.2, (1.15 if live_ramp else 0.25) * motion_scale)
 	for sid: String in _stay_mats:
 		var done := int(_stay_notches.get(sid, 0)) >= STAY_NOTCHES_REQ
-		_set_glow(_stay_mats[sid], Palette.ARC if done else Palette.AMBER, 0.2, (1.1 if done else 0.5) * motion_scale)
+		_set_glow(_stay_mats[sid], Palette.ARC if done else Palette.LEDGER_CREAM, 0.2 if done else 0.0, (1.1 if done else 0.06) * motion_scale)
 
 
 # ---- Procedural graybox geometry (Sandstone / Sailcloth / Rotor / Crown Bell) ----
@@ -396,8 +396,8 @@ func _build_rig() -> void:
 	brass.metallic = float(Palette.BRASS_FINISH["metallic"])
 	brass.roughness = float(Palette.BRASS_FINISH["roughness"])
 	_seam_mat = Palette.solid(Palette.COBALT, 0.0)
-	_core_mat = Palette.solid(Palette.BRASS, 0.45)
-	var chevron_mat := Palette.solid(Palette.AMBER, 0.3)
+	_core_mat = Palette.solid(Palette.LEDGER_CREAM, 0.05)
+	var chevron_mat := Palette.solid(Palette.COPPER, 0.3)
 
 	_hull_root = Node3D.new()
 	_hull_root.name = "LoomHull"
@@ -448,7 +448,7 @@ func _build_rig() -> void:
 	var vane_specs := [
 		{"mode": "gust", "ang": 0.0, "col": Palette.ARC},
 		{"mode": "storm", "ang": TAU / 3.0, "col": Palette.COBALT},
-		{"mode": "winch", "ang": TAU * 2.0 / 3.0, "col": Palette.AMBER},
+		{"mode": "winch", "ang": TAU * 2.0 / 3.0, "col": Palette.LEDGER_CREAM},
 	]
 	for spec: Dictionary in vane_specs:
 		var m_name := String(spec["mode"])
@@ -489,7 +489,7 @@ func _build_rig() -> void:
 		base.name = "Winch_" + sid
 		base.position = STAY_OFFSETS[sid]
 		stays_root.add_child(base)
-		var smat := Palette.solid(Palette.AMBER, 0.45)
+		var smat := Palette.solid(Palette.LEDGER_CREAM, 0.05)
 		_stay_mats[sid] = smat
 		_put_mesh(base, "WinchSpool", CraftGeo.bevel_cyl(2.0, 2.0, 3.8, 8), smat, Vector3.ZERO)
 		var pin := _add_mesh(base, "TensionPin", CraftGeo.bevel_box(Vector3(0.7, 3.4, 0.7), 0.05), brass, Vector3(0.0, 0.8, -1.6))

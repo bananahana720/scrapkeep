@@ -173,11 +173,3 @@ static func launch_enemy_chain(
 		var force := maxf(desired, in_speed * chain_mult + chain_floor) * w
 		enemy.call("knock", (flat_dir + Vector3.UP * (lift / maxf(desired, 1.0))).normalized(), force)
 	return {"speed": desired, "stacks": stacks, "chained": is_chained, "velocity": flat_dir * desired + Vector3.UP * lift}
-
-
-## Closed-form critically-damped centering acceleration (tick-rate invariant across 60/90/120 Hz).
-static func critically_damped_accel(offset_xz: Vector3, vel_xz: Vector3, omega: float, delta: float, max_accel: float) -> Vector3:
-	var dt := maxf(delta, 1e-5)
-	var e := exp(-omega * dt)
-	var v_next := (vel_xz - omega * (vel_xz + omega * offset_xz) * dt) * e
-	return ((v_next - vel_xz) / dt).limit_length(max_accel)

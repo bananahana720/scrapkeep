@@ -108,15 +108,6 @@ func register_colliders(registry: Dictionary) -> void:
 			registry[body.get_instance_id()] = self
 
 
-func owned_colliders() -> Array[CollisionObject3D]:
-	return _owned_colliders.duplicate()
-
-
-func receive_conduit_charge(cooldown_shave: float, overcharge_add: float, max_overcharge := 5.0) -> void:
-	_global_cd = maxf(0.0, _global_cd - cooldown_shave)
-	_overcharge_left = minf(max_overcharge, _overcharge_left + overcharge_add)
-
-
 func step_toy(delta: float, player: Node3D, enemies: Array) -> void:
 	if not _built:
 		setup_toy(config, _chain_state, _corner_history)

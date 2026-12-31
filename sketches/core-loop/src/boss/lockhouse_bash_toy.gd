@@ -29,7 +29,6 @@ const FURNACE_ORANGE := Color("ff8a2a")
 const DEFAULT_CRUISE := 14.0
 
 # Geometry constants (metres, local space; front Vault Mouth faces +Z).
-const HULL_SIZE := Vector3(22.0, 15.0, 20.0)
 const SANCTUM_Y := 3.0
 const SANCTUM_HALF_W := 4.8
 const BRIDGE_WIDTH := 7.6
@@ -59,7 +58,6 @@ const TURRET_JAM_S := 6.0
 const STALL_ENTER_RATIO := 0.45
 const STALL_EXIT_RATIO := 0.62
 const STALL_BUILD_S := 0.85
-const SCRAP_PER_PLATE := 18
 const SCRAP_PER_JACKPOT := 75
 const COGS_PER_JACKPOT := 12
 const HUD_SHOW_M := 110.0
@@ -149,7 +147,6 @@ var _hud_shown := false
 
 # Drawbridge physical state & safety gates.
 var _bridge_solid := false
-var _bridge_landed := false
 var _rearm_waiting_clear := false
 var _lane: ThroughLane
 var _ball_now := Vector3.INF
@@ -168,12 +165,6 @@ var _drawbridge_hinge: Node3D
 var _drawbridge_body: AnimatableBody3D
 var _drawbridge_heap: CollisionShape3D
 var _portcullis_body: AnimatableBody3D
-var _vault_dial_l: Node3D
-var _vault_dial_r: Node3D
-var _counterweight_l: Node3D
-var _counterweight_r: Node3D
-var _bell_l: Node3D
-var _bell_r: Node3D
 var _core_shaft: Node3D
 var _core_visual: Node3D
 var _kickout_piston: Node3D
@@ -186,7 +177,6 @@ var _plate_slots: Dictionary[String, Node3D] = {} # plate_id -> Node3D
 var _plate_shackles: Dictionary[String, AnimatableBody3D] = {} # plate_id -> Node3D
 var _turret_heads: Dictionary[String, Node3D] = {} # turret_id -> Node3D
 var _turret_hatches := {} # turret_id -> [Node3D, Node3D]
-var _winch_nodes: Array[Node3D] = []
 
 # Owned materials (emission updated strictly via FlashGuard).
 var _keep_lamp_mat: StandardMaterial3D
@@ -235,7 +225,6 @@ func reset_state() -> void:
 	_stall_t = 0.0
 	_hud_shown = false
 	_bridge_solid = false
-	_bridge_landed = false
 	_rearm_waiting_clear = false
 	_ball_now = Vector3.INF
 	_ball_vel = Vector3.ZERO
@@ -410,7 +399,6 @@ func force_state(target_state: String) -> bool:
 		_exposed_loop_active = false
 		_exposed_hold_left = float(_spec.get("bridge_open_s", BRIDGE_OPEN_SECONDS))
 		_bridge_solid = false
-		_bridge_landed = false
 		_posture.open(_exposed_hold_left, _tick_index)
 	_set_state(idx, false)
 	_sync_all_colliders(Vector3.INF)
@@ -435,6 +423,8 @@ func advance_preview_state() -> String:
 func enter_arena(_entry_velocity: Vector3) -> void:
 	_active = true
 	visible = true
+	if _lane != null:
+		_lane.set_there(true)
 	if keep_anim == null:
 		setup(_spec, _ctx, _audio, _effects)
 	else:
@@ -444,6 +434,8 @@ func enter_arena(_entry_velocity: Vector3) -> void:
 func exit_arena() -> void:
 	_active = false
 	visible = false
+	if _lane != null:
+		_lane.set_there(false)
 	for target: BossTarget in _targets.values():
 		target.set_solid(false)
 	if _drawbridge_body != null:
@@ -748,7 +740,7 @@ func _hit_plate(plate_id: String, strike_kind: String, result: Dictionary) -> vo
 		_expose_plate_shackle(plate_id, false)
 		_targets[plate_id].set_solid(false)
 		_play_sfx("warp_snapped", _targets[plate_id].global_position, 1.12)
-		_spawn_ring(_targets[plate_id].global_position, 4.5, Palette.AMBER)
+		_spawn_ring(_targets[plate_id].global_position, 4.5, Palette.ARC)
 		plate_changed.emit(plate_id, "broken")
 		if _center_plates_cleared() and state in [State.IDLE, State.DAMAGED]:
 			early_drops += 1
@@ -819,7 +811,6 @@ func _open_core_window(early_shortcut: bool) -> void:
 	_exposed_loop_active = false
 	_exposed_hold_left = float(_spec.get("bridge_open_s", BRIDGE_OPEN_SECONDS))
 	_bridge_solid = false
-	_bridge_landed = false
 	_posture.open(_exposed_hold_left, _tick_index)
 	_play_sfx("prop_crew_collapse", global_position + global_basis * Vector3(0.0, 2.0, BRIDGE_HINGE_Z), 0.85)
 	bridge_dropped.emit(early_shortcut)
@@ -866,7 +857,6 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 				_set_state(State.IDLE, false)
 		State.CORE_EXPOSED:
 			if state_clock >= BRIDGE_DROP_LAND_S:
-				_bridge_landed = true
 				if not _bridge_solid and not _ball_under_bridge(ball_pos):
 					_bridge_solid = true
 			if not _exposed_loop_active and keep_anim != null and keep_anim.assigned_animation == "core_exposed" \
@@ -880,7 +870,6 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 		State.JACKPOT_MELTDOWN:
 			if state_clock >= MELTDOWN_CLIP_S:
 				if chunks_left() <= 0 or hp <= 0.0:
-					_bridge_landed = true
 					if not _ball_under_bridge(ball_pos):
 						_bridge_solid = true
 					_set_state(State.COLLAPSED, false)
@@ -893,7 +882,6 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 				if not _ball_under_bridge(ball_pos):
 					_rearm_waiting_clear = false
 					_bridge_solid = false
-					_bridge_landed = false
 					_set_state(State.REARM, false)
 				return
 			if state_clock >= REARM_CLIP_S and not (_lane != null and _lane.inside(_ball_now)): # it never shuts on the ball
@@ -911,7 +899,6 @@ func _begin_rearm(ball_pos: Vector3) -> void:
 		return
 	_rearm_waiting_clear = false
 	_bridge_solid = false
-	_bridge_landed = false
 	_set_state(State.REARM, false)
 
 
@@ -936,9 +923,9 @@ func _step_part_kinematics(delta: float, ball_pos: Vector3) -> void:
 		sema.position.y = move_toward(sema.position.y, target_y, delta * 7.0)
 		var lmat := _lock_mats[lock_id]
 		var primed: bool = int(_lock_notches[lock_id]) >= _locks_required
-		lmat.albedo_color = Palette.ARC if primed else Palette.AMBER
+		lmat.albedo_color = Palette.ARC if primed else Palette.LEDGER_CREAM
 		lmat.emission = lmat.albedo_color
-		_emit(lmat, 0.35, 1.1 if primed else 0.55)
+		_emit(lmat, 0.35 if primed else 0.0, 1.1 if primed else 0.06)
 
 	# Layered physical armor plates: pop outward when OPEN, arc off & disappear when BROKEN.
 	_brow_up = move_toward(_brow_up, PLATE_CLEAR_M if _lane_open() else 0.0, delta * 12.0)
@@ -1054,7 +1041,7 @@ func _drop_jackpot_loot(exit_dir: Vector3, plates: int) -> void:
 func _apply_emissive_drivers() -> void:
 	var dim := 0.55 if MotionPrefs.reduced_motion else 1.0
 	if _keep_lamp_mat != null:
-		var lamp_col := Palette.ARC if state == State.CORE_EXPOSED else (Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else Palette.AMBER)
+		var lamp_col := Palette.ARC if state == State.CORE_EXPOSED else (Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else Palette.COPPER)
 		_keep_lamp_mat.albedo_color = lamp_col
 		_keep_lamp_mat.emission = lamp_col
 		_emit(_keep_lamp_mat, 0.35, maxf(0.25, keep_lamp_driver * 1.25 * dim))
@@ -1068,7 +1055,7 @@ func _apply_emissive_drivers() -> void:
 		_emit(_core_mat, 0.3, core_glow_driver * 1.6 * dim)
 	if _ramp_chevron_mat != null:
 		var live_ramp := state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN, State.COLLAPSED]
-		_ramp_chevron_mat.albedo_color = Palette.ARC if live_ramp else Palette.AMBER
+		_ramp_chevron_mat.albedo_color = Palette.ARC if live_ramp else Palette.COPPER
 		_ramp_chevron_mat.emission = _ramp_chevron_mat.albedo_color
 		_emit(_ramp_chevron_mat, 0.2, (1.15 if live_ramp else 0.25) * dim)
 
@@ -1174,10 +1161,10 @@ func _build_rig() -> void:
 	var brass := Palette.solid(Palette.BRASS, 0.0)
 	brass.metallic = float(Palette.BRASS_FINISH["metallic"])
 	brass.roughness = float(Palette.BRASS_FINISH["roughness"])
-	_keep_lamp_mat = Palette.solid(Palette.AMBER, 0.5)
+	_keep_lamp_mat = Palette.solid(Palette.COPPER, 0.5)
 	_seam_mat = Palette.solid(FURNACE_ORANGE, 0.0)
 	_core_mat = Palette.solid(Palette.ARC, 0.4)
-	_ramp_chevron_mat = Palette.solid(Palette.AMBER, 0.3)
+	_ramp_chevron_mat = Palette.solid(Palette.COPPER, 0.3)
 
 	_bastion_hull = Node3D.new()
 	_bastion_hull.name = "BastionHull"
@@ -1205,10 +1192,10 @@ func _build_rig() -> void:
 	belfry.name = "BelfryGantry"
 	_bastion_hull.add_child(belfry)
 	_put_mesh(belfry, "CrossBeam", CraftGeo.bevel_box(Vector3(19.0, 1.2, 1.8), 0.08), charcoal, Vector3(0.0, 23.8, 5.2))
-	_bell_l = _build_bell(belfry, "BellL", Vector3(-4.2, 23.0, 5.2), brass)
-	_bell_r = _build_bell(belfry, "BellR", Vector3(4.2, 23.0, 5.2), brass)
-	_counterweight_l = _add_mesh(belfry, "CounterweightL", CraftGeo.bevel_box(Vector3(1.6, 2.8, 1.6), 0.08), copper, Vector3(-6.4, 15.2, 8.8))
-	_counterweight_r = _add_mesh(belfry, "CounterweightR", CraftGeo.bevel_box(Vector3(1.6, 2.8, 1.6), 0.08), copper, Vector3(6.4, 15.2, 8.8))
+	_build_bell(belfry, "BellL", Vector3(-4.2, 23.0, 5.2), brass)
+	_build_bell(belfry, "BellR", Vector3(4.2, 23.0, 5.2), brass)
+	_put_mesh(belfry, "CounterweightL", CraftGeo.bevel_box(Vector3(1.6, 2.8, 1.6), 0.08), copper, Vector3(-6.4, 15.2, 8.8))
+	_put_mesh(belfry, "CounterweightR", CraftGeo.bevel_box(Vector3(1.6, 2.8, 1.6), 0.08), copper, Vector3(6.4, 15.2, 8.8))
 	for i in WINCH_EYES.size():
 		var eye := Node3D.new()
 		eye.name = "WinchEye%d" % i
@@ -1216,7 +1203,6 @@ func _build_rig() -> void:
 		eye.add_to_group(Augments.ANCHOR_GROUP)
 		_put_mesh(eye, "Ring", CraftGeo.bevel_ring(1.1, 0.28, 0.22, 14), brass, Vector3.ZERO)
 		belfry.add_child(eye)
-		_winch_nodes.append(eye)
 
 	# Hull BossTarget (behind the gate apron, solid big body).
 	var hull_anchor := Node3D.new()
@@ -1234,7 +1220,7 @@ func _build_rig() -> void:
 		base.name = "Bastion_" + lock_id
 		base.position = LOCK_OFFSETS[lock_id]
 		locks_root.add_child(base)
-		var lmat := Palette.solid(Palette.AMBER, 0.55)
+		var lmat := Palette.solid(Palette.LEDGER_CREAM, 0.05)
 		_lock_mats[lock_id] = lmat
 		var drum := Node3D.new()
 		drum.name = "Drum"
@@ -1351,8 +1337,8 @@ func _build_rig() -> void:
 			charcoal, Vector3(-3.2 + float(bar) * 1.6, 0.0, 0.0))
 	gate_root.add_child(_portcullis_body)
 
-	_vault_dial_l = _add_mesh(gate_root, "VaultDialL", CraftGeo.bevel_box(Vector3(3.6, 6.6, 0.7), 0.10), copper, Vector3(-1.9, SANCTUM_Y + 3.4, 8.1))
-	_vault_dial_r = _add_mesh(gate_root, "VaultDialR", CraftGeo.bevel_box(Vector3(3.6, 6.6, 0.7), 0.10), copper, Vector3(1.9, SANCTUM_Y + 3.4, 8.1))
+	_put_mesh(gate_root, "VaultDialL", CraftGeo.bevel_box(Vector3(3.6, 6.6, 0.7), 0.10), copper, Vector3(-1.9, SANCTUM_Y + 3.4, 8.1))
+	_put_mesh(gate_root, "VaultDialR", CraftGeo.bevel_box(Vector3(3.6, 6.6, 0.7), 0.10), copper, Vector3(1.9, SANCTUM_Y + 3.4, 8.1))
 
 	# Inner Sanctum: Spinning Bullion Core Drum + Pneumatic Kickout Piston.
 	var sanctum := Node3D.new()
@@ -1384,13 +1370,12 @@ func _build_rig() -> void:
 	sanctum.add_child(_kickout_piston)
 
 
-func _build_bell(parent: Node3D, node_name: String, at: Vector3, mat: Material) -> Node3D:
+func _build_bell(parent: Node3D, node_name: String, at: Vector3, mat: Material) -> void:
 	var pivot := Node3D.new()
 	pivot.name = node_name
 	pivot.position = at
 	parent.add_child(pivot)
 	_put_mesh(pivot, "BellBody", CraftGeo.bevel_cyl(1.1, 0.55, 1.8, 10), mat, Vector3(0.0, -1.2, 0.0))
-	return pivot
 
 
 func _register_target(part_id: String, role_name: String, anchor: Node3D, box_size: Vector3, capsule: Vector2) -> void:
