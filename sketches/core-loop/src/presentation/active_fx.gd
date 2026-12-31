@@ -18,7 +18,6 @@ signal landed(target: Node3D)
 
 # Fire is teal as well, "mine": red is danger only, and the shape of the tip tells fire from electric.
 const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("28f6db"), "kinetic": Color("ffae38")}
-const HINGES := {"arc": 0.38, "frost": -0.16, "heat": -0.32, "kinetic": 0.20}
 const CASTS := {
 	"scrap_rocket": ["heat", "heat", "heat"],
 	"silo_battery": ["kinetic", "heat"],
@@ -42,56 +41,49 @@ const HIT_FORMS := {
 	"rocket": "heat", "silo": "kinetic", "torch": "heat", "lift_pulse": "arc",
 	"quake": "kinetic", "lance": "frost", "slag_mortar": "heat", "magnet_sling": "arc",
 }
+## Where an arm lies when it rests, how far it cocks, and where it points when nothing is aimed at, in radians from
+## straight out of the ball's side toward the front.
+const STOWED := -0.95
+const COCKED := -1.30
+const AHEAD := 0.75
+## An arm cannot turn further than its clevis lets it.
+const REACH_ANGLE := Vector2(0.15, 1.35)
+## When the blow has run out: the rod is home, the arm swings back.
+const HELD := 0.23
+const REST := Vector4(STOWED, 0.0, 0.0, 0.0)
+const SPRING_S := 0.045
+const SPRING_HZ := 11.0
 const VANE_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+render_mode cull_back, depth_draw_opaque;
 uniform vec3 focus_ball;
+uniform float slide = 0.22;
 instance uniform vec4 enamel : source_color = vec4(1.0);
+// x: how far the rod is out, y: how hot the live part is, z: how much light the settings allow.
 instance uniform vec4 drive = vec4(0.0);
-instance uniform vec2 motif;
-varying flat vec3 ball_view;
-varying float stream;
+varying float grime;
 
 void vertex() {
-    ball_view = (VIEW_MATRIX * vec4(focus_ball, 1.0)).xyz;
-    stream = 1.0 - COLOR.a;
-    if (stream > 0.5 && drive.y <= 0.08) {
-        VERTEX = vec3(0.0);
-    } else if (stream > 0.5) {
-        float travel = UV.x * (1.0 - 0.32 * COLOR.g);
-        float curl = sin(11.0 * travel - drive.x * 13.0 + COLOR.g * 3.0);
-        float sweep = drive.y * sin(UV.x * PI);
-        float kink = motif.y == 1.0 ? 0.21 * cos(UV.x * 10.0 * PI) : 0.0;
-        if (motif.y == 3.0) {
-            kink = 0.31 * curl;
-        }
-        VERTEX.z += travel * (0.35 + 2.90 * drive.y);
-        VERTEX.y += travel * (2.2 * motif.x * drive.y - 0.20);
-        VERTEX.x += travel * (0.18 + drive.y * 0.59) + sweep * (kink + UV.y * 0.10);
-    }
+    VERTEX.x += UV2.x * slide * drive.x;
+    grime = 0.5 + 0.5 * sin(VERTEX.x * 41.0 + VERTEX.y * 67.0) * sin(VERTEX.z * 53.0 - VERTEX.x * 19.0);
 }
 
 void fragment() {
-    vec3 offset = ball_view - VIEW * dot(ball_view, VIEW);
-    float clear = smoothstep(0.96, 1.34, dot(offset, offset)) * smoothstep(0.75, 2.3, -VERTEX.z);
-    float front = 1.0 - smoothstep(0.0, 0.29, abs(UV.x - 1.45 * (1.0 - drive.z)));
-    float light = drive.w * (0.55 * front + 0.35 * drive.z);
-    if (stream > 0.5) {
-        float edge = abs(UV.y);
-        float cut = 1.0;
-        if (motif.y == 0.0 || motif.y == 2.0) {
-            float cell = fract(UV.x * 3.0 - 0.26 * edge);
-            cut = motif.y == 0.0 ? step(0.22, cell) : 1.0 - smoothstep(0.72, 1.0, edge + abs(cell * 2.0 - 1.0));
-        }
-        float core = 1.0 - smoothstep(0.04, 0.30, edge);
-        ALBEDO = mix(enamel.rgb, vec3(1.5), core * 0.84) * (1.15 + light);
-        ALPHA = clear * cut * (1.0 - UV.x * UV.x) * (1.0 - edge * edge) * drive.y * drive.w;
-    } else {
-        vec3 blade = mix(COLOR.rgb * enamel.rgb * (0.28 + light * 4.2), vec3(1.95), smoothstep(0.60, 0.90, drive.z) * drive.w);
-        vec3 line = mix(enamel.rgb * 0.62, vec3(1.85), 0.06 + light * 0.94);
-        ALBEDO = UV.y < 0.5 ? COLOR.rgb : (UV.y < 1.5 ? blade : line);
-        ALPHA = clear;
+    // Never a wall before the lens: close to it the arm thins out in a fixed grain.
+    float near = smoothstep(0.75, 2.3, -VERTEX.z);
+    vec2 cell = mod(FRAGCOORD.xy, 4.0);
+    if (near < (floor(cell.x) * 4.0 + mod(floor(cell.y) * 7.0, 4.0) + 0.5) / 16.0) {
+        discard;
     }
+    float live = 1.0 - smoothstep(0.0, 0.25, COLOR.a);
+    float metal = smoothstep(0.6, 0.9, COLOR.a);
+    vec3 matter = pow(COLOR.rgb, vec3(2.2));
+    ALBEDO = mix(matter * mix(1.0, 0.62, grime * (1.0 - live)), enamel.rgb * 0.25, live);
+    METALLIC = metal * 0.85;
+    ROUGHNESS = mix(0.42, 0.36 + 0.28 * grime, metal);
+    SPECULAR = 0.5;
+    float heat = drive.y * drive.z;
+    EMISSION = live * mix(enamel.rgb * (0.06 + 2.4 * heat), vec3(2.6), smoothstep(0.55, 1.0, heat));
 }
 """
 
@@ -127,6 +119,7 @@ static func _vane_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = Shader.new()
 	material.shader.code = VANE_SHADER
+	material.set_shader_parameter(&"slide", Gear.ARM_SLIDE)
 	return material
 
 
@@ -313,6 +306,29 @@ func _ignite(form: String) -> void:
 			_surge = maxf(_surge, 0.48)
 
 
+## One blow of an arm: its angle, how far the rod is out, how hot its live part is, and how far it has left the ball.
+## The arm cocks, whips round and rings on its spring; the rod is thrown out a moment later and comes home last.
+static func strike(age: float, aim: float) -> Vector4:
+	if age < 0.0 or age >= RECOVERY:
+		return REST
+	var cock := smoothstep(0.0, WINDUP * 0.72, age)
+	var whip := smoothstep(WINDUP * 0.72, WINDUP, age)
+	var after := maxf(0.0, age - WINDUP)
+	var ring := exp(-after / SPRING_S) * sin(TAU * SPRING_HZ * after) * 0.42
+	var home := smoothstep(HELD, RECOVERY, age)
+	var turn := lerpf(lerpf(STOWED, COCKED, cock), aim, whip * whip) + (ring if after > 0.0 else 0.0)
+	var rod := smoothstep(WINDUP * 0.85, WINDUP + 0.015, age) * (1.0 - 0.7 * smoothstep(0.02, 0.09, after)) * (1.0 - smoothstep(HELD, RECOVERY - 0.03, age))
+	var heat := maxf(0.55 * cock * (1.0 - whip), whip * exp(-after / 0.11))
+	return Vector4(lerpf(turn, STOWED, home), rod, heat, smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(RECOVERY - 0.08, RECOVERY, age)))
+
+
+func _aim_angle(center: Vector3, yaw: Basis, side: float) -> float:
+	if not _aim.is_finite():
+		return AHEAD
+	var way := (_aim - center) * yaw
+	return clampf(atan2(-way.z, maxf(0.0, way.x * side)), REACH_ANGLE.x, REACH_ANGLE.y)
+
+
 func _process(delta: float) -> void:
 	if not ctx.flow.in_play() or not ctx.run.alive() or not ctx.player.is_visible_in_tree():
 		visible = false
@@ -375,36 +391,27 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 			var vane := _vanes[socket]
 			var firing := socket == _socket and _age < RECOVERY
 			var enamel := _form if firing else form
-			var hinge_angle: float = HINGES[enamel]
-			var age := _age if firing else follow
 			var weight := 1.0 if firing else (0.0 if paired or relaying else echo)
-			var snap := smoothstep(WINDUP - 0.033, WINDUP + 0.012, age)
-			var wind := weight * smoothstep(0.0, WINDUP - 0.025, age) * (1.0 - snap)
-			var kick := weight * snap * (1.0 - smoothstep(WINDUP + 0.065, RECOVERY, age))
+			var side := 1.0 if index == 0 else -1.0
 			if _vane_forms[socket] != enamel:
 				_vane_forms[socket] = enamel
 				vane.mesh = Gear.vane_mesh(enamel)
 				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
-				vane.set_instance_shader_parameter(&"motif", Vector2(hinge_angle, Field.WAVE_FORMS[enamel]))
-			var pull := wind * motion
-			var fire := kick * motion
-			var length := 0.56 - 0.06 * slot - 0.22 * pull + 1.54 * fire
-			var hinge := Vector3(1.07 + spread + 0.38 * fire, 0.0, -0.04 + 0.38 * pull - 0.55 * fire)
-			var pivot := mount.rotated(Vector3.BACK, hinge_angle * (pull - 0.86 * fire))
-			var mirror := Vector3(1.0 if index == 0 else -1.0, 1.0, 1.0)
-			var scale_vane := Vector3(length, 0.80 + 0.84 * pull + 0.69 * fire, 1.0)
-			var pose := Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
+			var beat := strike(_age if firing else follow, _aim_angle(center, yaw, side) if firing else AHEAD) if weight > 0.0 else REST
+			var turn := lerpf(STOWED, beat.x, weight * motion)
+			# A hand-built ball keeps its arms inside until they strike.
+			var out := beat.w if _tucked else 1.0
+			var hinge := Vector3(lerpf(0.42, 1.03, out) + spread, 0.0, 0.0)
+			var pose := Transform3D(mount * Basis(Vector3.UP, turn), mount * hinge).scaled(Vector3(side, 1.0, 1.0))
 			if vane.transform != pose:
 				vane.transform = pose
-			vane.visible = not _tucked or wind + kick > 0.0
-			var light := maxf(power, maxf(wind, kick))
-			var drive := Vector4(_clock if fire > 0.0 else 0.0, fire, light, intensity)
+			vane.visible = out > 0.0
+			var drive := Vector4(beat.y * weight * motion, maxf(power, beat.z * weight), intensity, 0.0)
 			if _drives[socket] != drive:
 				_drives[socket] = drive
 				vane.set_instance_shader_parameter(&"drive", drive)
 	if relaying and _age >= WINDUP:
-		var point: Vector2 = Gear.VANE_TIPS[_form][2]
-		var tip := _vanes[_socket].global_transform * Vector3(point.x, point.y, point.x * 0.31)
+		var tip := _vanes[_socket].global_transform * Vector3(Gear.ARM_REACH + Gear.ARM_SLIDE * _drives[_socket].x, 0.0, 0.0)
 		_relay.step(_age - WINDUP, tip, _form, TINTS[_form], center)
 	if _age >= RECOVERY and not _relaying():
 		_form = ""

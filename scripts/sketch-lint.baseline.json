@@ -1890,7 +1890,6 @@
     "sketches/core-loop/src/build/panel_shell.gd": 1,
     "sketches/core-loop/src/build/reward_gates.gd": 2,
     "sketches/core-loop/src/combat/actives/active_fx.gd": 1,
-    "sketches/core-loop/src/combat/actives/cutting_torch.gd": 1,
     "sketches/core-loop/src/combat/actives/lift_pulse.gd": 1,
     "sketches/core-loop/src/combat/actives/quake_knock.gd": 1,
     "sketches/core-loop/src/combat/bolts.gd": 1,

@@ -466,6 +466,11 @@ export const LIGHT_OWNERS = {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
   },
+  "src/presentation/active_fx_relay.gd": {
+    sites: 1,
+    owner:
+      "the one lamp of the side arms' leap, under PanelFx's InductionVanes, session-lived; moved to the machine it bites and hidden, never freed with it",
+  },
   "src/presentation/hit_light.gd": {
     sites: 1,
     owner: "one lamp under ctx.root with vfx's marks, session-lived; moved and hidden, never freed",

@@ -103,68 +103,87 @@ static func synergy_contact_mesh(tint: Color, teeth: int) -> ArrayMesh:
 	return mesh
 
 
-const VANE_TIPS := {
-	"arc": [Vector2(0.59, 0.25), Vector2(0.47, -0.09), Vector2(1.08, 0.53)],
-	"frost": [Vector2(0.61, 0.22), Vector2(0.56, -0.19), Vector2(1.17, 0.14)],
-	"heat": [Vector2(0.52, 0.27), Vector2(0.69, -0.21), Vector2(1.07, 0.13)],
-	"kinetic": [Vector2(0.73, 0.25), Vector2(0.67, -0.19), Vector2(0.93, 0.25)],
-}
+## The striker arms of active_fx.gd: hinge at the origin, arm along +X, in metres on a ball of radius 1.
+## What carries UV2.x = 1 rides on the sliding rod, which runs out by SLIDE when the arm strikes.
+const ARM_REACH := 0.80
+const ARM_SLIDE := 0.22
+# Vertex alpha names the matter for the arm's shader: bare metal, painted or glazed, or the part that lights up.
+const _METAL := 1.0
+const _GLAZE := 0.5
+const _LIVE := 0.0
 
 
 static func vane_mesh(form: String) -> ArrayMesh:
 	var key := "vane:" + form
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]
-	var surface := _begin()
-	var profile: Array = VANE_TIPS[form]
-	var crown: Vector2 = profile[0]
-	var heel: Vector2 = profile[1]
-	var tip: Vector2 = profile[2]
-	for strand in 2:
-		var head := heel.lerp(tip, 0.68 if strand == 0 else 0.14)
-		for segment in 10:
-			for corner in [0, 1, 2, 2, 1, 3]:
-				var progress := (segment + float(corner >> 1)) / 10.0
-				var across := float(corner % 2) * 2.0 - 1.0
-				var width := (0.132 if strand == 0 else 0.051) * (1.0 - progress)
-				surface.set_uv(Vector2(progress, across))
-				surface.set_color(Color(0.0, float(strand), 0.0, 0.0))
-				surface.add_vertex(Vector3(head.x + width * across, head.y, head.x * 0.31))
-	var ink := Color("171d2b")
-	var root := Vector2(0.06, 0.0)
-	var spine := crown.lerp(heel, 0.53)
-	_vane_face(surface, [root, crown, tip, heel], ink)
-	_vane_face(surface, [root, crown.lerp(spine, 0.12), tip.lerp(spine, 0.06), spine], Color.WHITE, 1.0)
-	_vane_face(surface, [root, spine, tip.lerp(spine, 0.06), heel.lerp(spine, 0.13)], Color("5994bb"), 1.0)
-	_vane_face(surface, [root, crown.lerp(spine, 0.77), tip, spine], Color.WHITE, 2.0)
-	if form == "arc":
-		_vane_face(surface, [Vector2(0.20, -0.07), Vector2(0.51, -0.19), Vector2(0.85, 0.13)], Color.WHITE, 1.0)
-	elif form == "heat":
-		_vane_face(surface, [Vector2(0.26, 0.08), Vector2(0.47, 0.22), Vector2(0.83, 0.41)], Color.WHITE, 1.0)
-	var base := Vector2(-0.23, 0.0)
-	_vane_face(surface, [base, Vector2(0.18, 0.18), Vector2(0.42, 0.11), Vector2(0.29, -0.14), Vector2(0.02, -0.17)], ink)
-	_vane_face(surface, [base, Vector2(0.18, 0.15), Vector2(0.37, 0.10), Vector2(0.26, -0.11), Vector2(0.02, -0.14)], Color("a95028"))
-	_vane_face(surface, [base, Vector2(0.18, 0.15), Vector2(0.37, 0.10), Vector2(0.12, 0.065)], Color("ffcb77"))
-	for stripe in 2:
-		var start := Vector2(0.18 + stripe * 0.078, 0.094)
-		_vane_face(surface, [start, start + Vector2(0.042, -0.01), start - Vector2(0.04, 0.18), start - Vector2(0.076, 0.18)], ink)
-	for layer in [[0.157, ink], [0.132, Color("ffc269")], [0.104, Color("293544")], [0.067, Color.WHITE]]:
-		var points := []
-		for corner in 6:
-			points.append(Vector2.from_angle(TAU * corner / 6.0) * float(layer[0]))
-		_vane_face(surface, points, layer[1], 1.0 if layer[1] == Color.WHITE else 0.0)
-	var mesh := surface.commit()
-	mesh.resource_name = "CraftVane_" + form
+	var st := _begin()
+	var iron := Color(Color("3d4347"), _METAL)
+	var steel := Color(Color("8d9496"), _METAL)
+	var brass := Color(Color("b98c4a"), _METAL)
+	var copper := Color(Color("b06c3f"), _METAL)
+	var glaze := Color(Color("e6dcc2"), _GLAZE)
+	var rubber := Color(Color("23272b"), _GLAZE)
+	var live := Color(Color.WHITE, _LIVE)
+	st.set_uv2(Vector2.ZERO)
+	# The clevis on the ball: two cheeks, the pin between them, and the barrel that swings on it.
+	for side in [-1.0, 1.0]:
+		add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(-0.03, 0.098 * side, 0.0)), Vector3(0.21, 0.034, 0.17), 0.012, iron, steel)
+	add_cylinder(st, Transform3D.IDENTITY, 0.042, 0.042, 0.27, 8, brass, steel)
+	_arm_ring(st, 0.0, 0.40, 0.075, 0.066, 10, iron, steel)
+	_arm_ring(st, 0.35, 0.44, 0.088, 0.088, 10, brass, steel)
+	# The return spring lies under the barrel.
+	for turn in 5:
+		add_torus(st, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.10 + 0.05 * turn, -0.10, 0.0)), 0.026, 0.009, 8, 6, steel, iron)
+	st.set_uv2(Vector2.RIGHT)
+	_arm_ring(st, 0.22, 0.58, 0.040, 0.040, 8, steel, steel)
+	match form:
+		"arc":
+			# A coil between two glazed insulators, and a two-pronged fork the spark stands in.
+			for x in [0.47, 0.60]:
+				_arm_ring(st, x - 0.014, x + 0.014, 0.085, 0.085, 12, glaze, glaze)
+			for turn in 4:
+				add_torus(st, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.50 + 0.024 * turn, 0.0, 0.0)), 0.056, 0.014, 12, 6, copper, copper)
+			for side in [-1.0, 1.0]:
+				_arm_rod(st, Vector3(0.60, 0.035 * side, 0.0), Vector3(0.68, 0.105 * side, 0.0), 0.024, 0.021, steel)
+				_arm_rod(st, Vector3(0.68, 0.105 * side, 0.0), Vector3(0.79, 0.075 * side, 0.0), 0.021, 0.009, steel)
+				_arm_rod(st, Vector3(0.775, 0.079 * side, 0.0), Vector3(ARM_REACH, 0.062 * side, 0.0), 0.013, 0.008, live)
+		"frost":
+			# Cooling fins on the rod, then three long needles.
+			for fin in 4:
+				_arm_ring(st, 0.445 + 0.034 * fin, 0.458 + 0.034 * fin, 0.105 - 0.008 * fin, 0.105 - 0.008 * fin, 12, steel, steel)
+			for needle in 3:
+				var out := Vector3(0.0, cos(TAU * needle / 3.0), sin(TAU * needle / 3.0)) * 0.036
+				_arm_rod(st, Vector3(0.57, 0.0, 0.0) + out, Vector3(0.68, 0.0, 0.0) + out, 0.017, 0.014, steel)
+				_arm_rod(st, Vector3(0.68, 0.0, 0.0) + out, Vector3(ARM_REACH, 0.0, 0.0) + out * 0.7, 0.014, 0.003, live)
+		"heat":
+			# A burner: ribbed sleeve, flared cup, the flame seat glowing inside it.
+			for rib in 3:
+				_arm_ring(st, 0.46 + 0.04 * rib, 0.48 + 0.04 * rib, 0.078, 0.078, 10, copper, brass)
+			_arm_ring(st, 0.57, 0.70, 0.052, 0.082, 12, iron, brass)
+			_arm_ring(st, 0.70, 0.75, 0.090, 0.098, 12, brass, brass)
+			_arm_ring(st, 0.742, 0.762, 0.070, 0.070, 12, live, live)
+		_:
+			# A rivet hammer: a rubber buffer and a heavy square head with a worn face.
+			_arm_ring(st, 0.50, 0.57, 0.070, 0.070, 10, rubber, rubber)
+			add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(0.665, 0.0, 0.0)), Vector3(0.19, 0.22, 0.22), 0.026, iron, steel)
+			add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(0.775, 0.0, 0.0)), Vector3(0.05, 0.17, 0.17), 0.016, steel, steel)
+			for side in [-1.0, 1.0]:
+				add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(0.66, 0.113 * side, 0.0)), Vector3(0.10, 0.012, 0.05), 0.004, live, live)
+	var mesh := _finish(st, "CraftVane_" + form)
 	_mesh_cache[key] = mesh
 	return mesh
 
 
-static func _vane_face(surface: SurfaceTool, points: Array, color: Color, light := 0.0) -> void:
-	for index in range(2, points.size()):
-		for point: Vector2 in [points[0], points[index - 1], points[index]]:
-			surface.set_uv(Vector2(point.x, light))
-			surface.set_color(color.srgb_to_linear())
-			surface.add_vertex(Vector3(point.x, point.y, point.x * 0.31))
+# A turned piece on the arm's own axis, from one distance to another.
+static func _arm_ring(st: SurfaceTool, from: float, to: float, r_from: float, r_to: float, sides: int, body: Color, rim: Color) -> void:
+	_arm_rod(st, Vector3(from, 0.0, 0.0), Vector3(to, 0.0, 0.0), r_from, r_to, body, rim, sides)
+
+
+static func _arm_rod(st: SurfaceTool, from: Vector3, to: Vector3, r_from: float, r_to: float, body: Color, rim := Color.TRANSPARENT, sides := 6) -> void:
+	var along := (to - from).normalized()
+	var turn := Basis(Quaternion(Vector3.UP, along))
+	add_cylinder(st, Transform3D(turn, from.lerp(to, 0.5)), r_to, r_from, from.distance_to(to), sides, body, body if rim == Color.TRANSPARENT else rim)
 
 
 static func bolt_dart_mesh() -> ArrayMesh:
