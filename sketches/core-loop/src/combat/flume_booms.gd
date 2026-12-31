@@ -68,8 +68,19 @@ var close := 0.0
 # 1 when the ball goes round with rising yaw, -1 the other way.
 var side := 1.0
 # How far the live horn has leant over toward a thrown ball, as a yaw, and how far it has lifted.
-var lean := 0.0
-var lift := 0.0
+var lean: float:
+	get:
+		return _leans[live]
+	set(value):
+		_leans[live] = value
+var lift: float:
+	get:
+		return _lifts[live]
+	set(value):
+		_lifts[live] = value
+# Each horn swings back by itself, also when another one has become the live one.
+var _leans: Array[float] = [0.0, 0.0, 0.0]
+var _lifts: Array[float] = [0.0, 0.0, 0.0]
 var _leaning := 0.0
 var _lifting := 0.0
 var _goal := 0.0
@@ -87,12 +98,12 @@ static func yaw_of(at: Vector3) -> float:
 
 
 func horn_yaw(index: int) -> float:
-	return yaw + index * TAU / COUNT + (lean if index == live else 0.0)
+	return yaw + index * TAU / COUNT + _leans[index]
 
 
 # How far a horn hangs above its place on the ring.
 func lifted(index: int) -> float:
-	return lift if index == live else 0.0
+	return _lifts[index]
 
 
 func reach() -> float:
@@ -230,9 +241,10 @@ static func _gather(speed: float, want: float, most: float, dt: float) -> float:
 func settle(dt: float, aside := true) -> void:
 	_leaning = 0.0
 	_lifting = 0.0
-	lift = move_toward(lift, 0.0, LIFT_BACK * dt)
-	if aside:
-		lean = move_toward(lean, 0.0, LEAN_BACK * dt)
+	for i in COUNT:
+		_lifts[i] = move_toward(_lifts[i], 0.0, LIFT_BACK * dt)
+		if aside or i != live:
+			_leans[i] = move_toward(_leans[i], 0.0, LEAN_BACK * dt)
 
 
 func _look(ball: Vector3, dt: float) -> void:
