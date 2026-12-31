@@ -461,6 +461,7 @@ static func _let_go(t, glyphs, profile, game) -> void:
 	t.eq("the bar is told its glyph", glyphs.shown_glyphs(), ["key_z"])
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "untyped_declaration", "unsafe_call_argument")
 static func _retired_stops_writing(t, dir: String) -> void:
 	var sub := dir.path_join("retired-io")
 	DirAccess.make_dir_recursive_absolute(sub)
@@ -565,3 +566,4 @@ static func _retired_stops_writing(t, dir: String) -> void:
 	for file in DirAccess.get_files_at(sub):
 		DirAccess.remove_absolute(sub.path_join(file))
 	DirAccess.remove_absolute(sub)
+@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "untyped_declaration", "unsafe_call_argument")

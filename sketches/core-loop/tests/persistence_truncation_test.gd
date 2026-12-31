@@ -540,6 +540,7 @@ func _temporary_read_failure() -> void:
 		"Both runs survive restored access")
 
 
+@warning_ignore_start("return_value_discarded")
 func _add_uses_coalesces() -> void:
 	var dir := "user://persist-trunc-%d-add-uses" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -568,6 +569,7 @@ func _add_uses_coalesces() -> void:
 	_check(after.uses("jump") == 8 and after.uses("slam") == 6 and after.seen("concurrent_callout"),
 		"ui_profile: add_uses stays uncapped and merges concurrent disk data")
 	_rm_tree(dir)
+@warning_ignore_restore("return_value_discarded")
 
 
 func _rm_tree(path: String) -> void:

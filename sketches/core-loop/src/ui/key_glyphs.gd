@@ -221,12 +221,15 @@ func _on_line_state(state: String, _target, _at: Vector3, _cause: String) -> voi
 			if not game.flow.in_play():
 				return
 			var pending: Array[String] = []
+			@warning_ignore("unsafe_method_access")
 			if profile.uses("harpoon") < _use_cap("harpoon"):
 				pending.append("harpoon")
+			@warning_ignore("unsafe_method_access")
 			var track_letgo: bool = profile.uses(LETGO) < _use_cap(LETGO)
 			if track_letgo:
 				pending.append(LETGO)
 			_record_profile_uses(pending)
+			@warning_ignore("unsafe_method_access")
 			_letgo_latch = profile.uses(LETGO) if track_letgo else 0
 			_reset_use_state("harpoon")
 		"latched_body":
@@ -247,10 +250,13 @@ static func _use_cap(use: String) -> int:
 func _record_profile_uses(actions: Array[String]) -> void:
 	if actions.is_empty():
 		return
+	@warning_ignore("unsafe_method_access")
 	if actions.size() > 1 and profile.has_method("add_uses"):
+		@warning_ignore("unsafe_method_access")
 		profile.add_uses(actions)
 		return
 	for action: String in actions:
+		@warning_ignore("unsafe_method_access")
 		profile.add_use(action)
 
 
@@ -275,6 +281,7 @@ func record_use(use: String) -> void:
 		if not retired(SHOOT):
 			profile.add_use(SHOOT)
 		return
+	@warning_ignore("unsafe_method_access")
 	if profile.uses(use) < _use_cap(use):
 		profile.add_use(use)
 	_reset_use_state(use)
