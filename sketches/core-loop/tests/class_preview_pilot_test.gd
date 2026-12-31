@@ -2,6 +2,7 @@ extends SceneTree
 # guards: src/ui/preview_stage.gd target outcrop
 
 const ClassDef := preload("res://src/core/class_def.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
@@ -12,7 +13,7 @@ const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 
 # The class card's preview seats the same animated pilot the game does: for every row
 # with a hero shell, an "AnimatedPilot" under the preview Pod instanced from
-# HeroAssets.PILOTS[id] (checked by its scene_file_path), and the shell's embedded
+# HeroAssets.PILOTS[id], or the hand-built figure where the pilot has one (checked by its scene_file_path), and the shell's embedded
 # "Pilot" placeholder hidden the way hide_placeholder hides it.
 #
 # Two checks added 2026-10-11 (PE-0, PILOT-CLIPS sections 1.4 and 3 rule 9), on synthetic clips
@@ -126,13 +127,14 @@ func _check_pose(id: String) -> void:
 		card.free()
 
 
-func _check_row(def: Resource) -> void:
+func _check_row(def: ClassDef) -> void:
 	var preview := ClassPreview.new(def)
 	var pod := preview.ball.get_node_or_null("HeroPod") as Node3D
 	var pilot := pod.get_node_or_null("AnimatedPilot") if pod != null else null
 	var path: String = pilot.scene_file_path if pilot != null else ""
-	_t.eq(def.id + " pilot scene", path, HeroAssets.PILOTS[def.id])
-	var grip := pod.get_node_or_null("CraftCockpitRig/YokeRig") if pod != null else null
+	var hand_built: bool = CraftBall.KITS.has(def.id)
+	_t.eq(def.id + " pilot scene", path, CraftBall.PILOT % CraftBall.KITS[def.id] if hand_built else HeroAssets.PILOTS[def.id])
+	var grip := pod.get_node_or_null("CraftBall/Grips" if hand_built else "CraftCockpitRig/YokeRig") if pod != null else null
 	var pilot_motion := pilot.find_child("PilotLiveliness", true, false) if pilot != null else null
 	_t.check(def.id + " preview uses the seated pilot's controls",
 		grip != null and pilot_motion != null and pilot_motion.cockpit_control("yoke") == grip)

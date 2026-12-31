@@ -2,10 +2,12 @@ extends SceneTree
 
 # On the hand-built ball the parts a player picked up stay in sight: they stand on the level ring
 # while the shell under them rolls. The scrap lies on the paint and rolls with it.
+# PLANT --plant-cold-kit -> [pylon_engineer: figure and ball are loaded with the park]
 
 const Accretion := preload("res://src/build/accretion.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
@@ -28,6 +30,25 @@ var checks := T.new("craft_ball_parts_test")
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+# Figure and ball of a hand-built pilot are loaded with the park.
+func _look_at_held_ready() -> void:
+	var painter: HeroAssets = HeroAssets.previewing()
+	for pilot: String in HeroAssets.PILOTS:
+		var ready: Array[String] = painter.shell_warm_paths_for(pilot)
+		var stem := String(CraftBall.KITS.get(pilot, ""))
+		if T.plant_active("--plant-cold-kit") and not stem.is_empty():
+			ready.erase(CraftBall.BALL % stem)
+		var wanted: Array = [] if stem.is_empty() else [CraftBall.PILOT % stem, CraftBall.BALL % stem]
+		var _said: bool = checks.eq("%s: figure and ball are loaded with the park" % pilot, ready.filter(func(path: String) -> bool: return path in wanted), wanted)
+	for pilot: String in CraftBall.KITS:
+		var seat := Node3D.new()
+		root.add_child(seat)
+		var figure: Node3D = painter.fit_pilot_into(seat, pilot, Color.WHITE).get("pilot")
+		var _said: bool = checks.eq("%s: the file asked for ahead of time is the figure that sits down" % pilot, painter.pilot_model(pilot), figure.scene_file_path)
+		seat.free()
+	painter.free()
 
 
 func _run() -> void:
@@ -64,6 +85,7 @@ func _run() -> void:
 		await _roll(shell, core)
 		_look_at_leads(held.pieces(), leads)
 	mount.free()
+	_look_at_held_ready()
 	await _look_at_stripes()
 	await _look_at_carried_thing()
 	quit(checks.verdict())
