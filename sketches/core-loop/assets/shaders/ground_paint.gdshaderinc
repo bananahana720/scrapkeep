@@ -108,7 +108,7 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 		}
 		return vec2(max(max(edge * 0.6, wash * 0.5), ring * mix(0.55, edge_alpha, bar)), rim);
 	}
-	if (kind == SWEEP) {
+	if (kind == SWEEP || kind == HATCH) {
 		float spoke = inside * (1.0 - smoothstep(-px, px, front));
 		float veil = inside * ahead * mix(gap_alpha, 0.2, bar);
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
@@ -125,14 +125,14 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 			beside = inside * mix(rear, lead, ahead);
 			line = max(edge * ahead, inside * (1.0 - smoothstep(-arm_px, arm_px, front))) * edge_alpha;
 		}
+		if (kind == HATCH) {
+			// Lit and dark bars twice as broad as elsewhere: the dangerous side shows without colour.
+			float broad = paint_bars(kind, spot * 0.5, 0.0, 0.0, 0.0, px * 0.5);
+			veil = inside * ahead * broad * bar_alpha;
+			beside = max(beside, inside * ahead * (1.0 - broad) * 0.6 * (1.0 - line));
+			return vec2(max(line, veil) * (1.0 - max(beside - 0.6, 0.0) / 0.4), beside);
+		}
 		return vec2(max(line, veil) * (1.0 - beside), beside);
-	}
-	if (kind == HATCH) {
-		// Lit and dark bars twice as broad as elsewhere: the dangerous side shows without colour.
-		float broad = paint_bars(kind, spot * 0.5, 0.0, 0.0, 0.0, px * 0.5);
-		float still = inside * ahead;
-		float line = max(edge * ahead, inside * (1.0 - smoothstep(-px, px, front))) * edge_alpha;
-		return vec2(max(line, still * broad * bar_alpha), still * (1.0 - broad) * 0.6 * (1.0 - line));
 	}
 	// A gathering area starts faint and is brightest as it strikes. A steady rise, no flashes.
 	float lit_alpha = bar_alpha;
