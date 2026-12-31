@@ -41,6 +41,7 @@ func _run() -> void:
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	await _armour_lies_down()
 	await _armour_keeps_its_shape()
 	await _stands_on_its_boots()
 	await _feet_stay_dark()
@@ -109,6 +110,42 @@ static func _most_changed(from: PackedFloat32Array, to: PackedFloat32Array) -> f
 	for i in from.size():
 		most = maxf(most, absf(from[i] - to[i]))
 	return most
+
+
+# Torn off anywhere in the slam, the armour comes to rest low and on a side that holds up its middle.
+func _armour_lies_down() -> void:
+	for share: float in [0.0, 0.6, 0.8, 0.95]:
+		var enemy := _brute()
+		await _frames(60)
+		enemy.call("trigger_affix_warn", Vector3.LEFT * 4.0)
+		await _frames(ceili(float(enemy.get("warn_seconds")) * share * Engine.physics_ticks_per_second))
+		enemy.call("strip_outer_plate")
+		var flung := root.find_child("FlungBrutePlate*", true, false) as Node3D
+		var shard := flung.find_child("PlateShard", true, false) as MeshInstance3D
+		var was := Transform3D.IDENTITY
+		var still := 0
+		var ticks := 0
+		while still < 6 and ticks < 3 * Engine.physics_ticks_per_second:
+			await physics_frame
+			ticks += 1
+			still = still + 1 if shard.global_transform.is_equal_approx(was) else 0
+			was = shard.global_transform
+		var points := _drawn(shard)
+		var low := INF
+		var high := -INF
+		for point in points:
+			low = minf(low, point.y)
+			high = maxf(high, point.y)
+		var foothold := PackedVector2Array()
+		for point in points:
+			if point.y < low + 0.05:
+				foothold.append(Vector2(point.x, point.z))
+		var middle := _middle(points)
+		var held := Geometry2D.is_point_in_polygon(Vector2(middle.x, middle.z), Geometry2D.convex_hull(foothold))
+		_t.check("torn off at %.0f %% of the warning, the armour lies low" % (share * 100.0), still >= 6 and high - low <= 3.2, "%.2f m high after %d ticks" % [high - low, ticks])
+		_t.check("torn off at %.0f %%, its middle is over its foothold" % (share * 100.0), held, "%d points down" % foothold.size())
+		flung.free()
+		enemy.free()
 
 
 # Struck with its arms up.

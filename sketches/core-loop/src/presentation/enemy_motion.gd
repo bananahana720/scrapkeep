@@ -57,6 +57,9 @@ const TIP_PULL := 26.0
 const FALLS_FROM := 0.6
 # A part this much longer than it is thin does not stay standing on its end.
 const STANDS := 1.25
+# So many sides a bent part is tried on, and how much higher than on the lowest its middle may lie.
+const BED_LOOKS := 60
+const BED_LOW := 1.08
 
 const TAG_NAME := "ShiftOverTag"
 const MAX_TAGS := 8
@@ -1002,6 +1005,54 @@ static func _low(pose: Basis, points: PackedVector3Array) -> float:
 	return low
 
 
+# The side a bent part lies down on, seen from the part itself: of all on which its middle is low, the one nearest to
+# `down`. A box round a bent part says nothing about where it lies firmly.
+static func _bed(down: Vector3, points: PackedVector3Array) -> Vector3:
+	var middle := Vector3.ZERO
+	for point in points:
+		middle += point / points.size()
+	var ways := PackedVector3Array()
+	var highs := PackedFloat32Array()
+	var lowest := INF
+	for i in BED_LOOKS:
+		var up := 1.0 - 2.0 * (i + 0.5) / BED_LOOKS
+		var way := Vector3(sqrt(1.0 - up * up), up, 0.0).rotated(Vector3.UP, i * PI * (3.0 - sqrt(5.0)))
+		var high := _above(way, middle, points)
+		var _way := ways.append(way)
+		var _high := highs.append(high)
+		lowest = minf(lowest, high)
+	var best := down
+	var near := INF
+	for i in BED_LOOKS:
+		var off := ways[i].angle_to(down)
+		if highs[i] <= lowest * BED_LOW and off < near:
+			near = off
+			best = ways[i]
+	# From there it settles until its middle is as low as it gets: then it lies on a whole side.
+	var least := _above(best, middle, points)
+	var step := 0.2
+	while step > 0.004:
+		var across := best.cross(Vector3.UP if absf(best.y) < 0.9 else Vector3.RIGHT).normalized()
+		var from := best
+		for i in 8:
+			var way := (from + across.rotated(from, i * TAU / 8.0) * step).normalized()
+			var high := _above(way, middle, points)
+			if high < least:
+				least = high
+				best = way
+		if best == from:
+			step *= 0.5
+	return best
+
+
+# How high the middle is over the ground when a part lies with this side down.
+static func _above(way: Vector3, middle: Vector3, points: PackedVector3Array) -> float:
+	var far := 0.0
+	for point in points:
+		far = maxf(far, way.dot(point - middle))
+	return far
+
+
 # A part does not come to rest on an edge: it falls over onto a side of its box, slowly at first. True when it lies.
 func _tip(piece: Dictionary, delta: float) -> bool:
 	var pose: Basis = piece.turn
@@ -1010,9 +1061,14 @@ func _tip(piece: Dictionary, delta: float) -> bool:
 	var size := box.size
 	var most := -INF
 	var side := Vector3.DOWN
+	if "sinks" in piece:
+		if not piece.has("bed"):
+			piece.bed = _bed(turn.inverse() * Vector3.DOWN, piece.edges)
+		var bed: Vector3 = piece.bed
+		side = turn * bed
 	var tall := size.max_axis_index() if size[size.max_axis_index()] > STANDS * size[size.min_axis_index()] else -1
 	for i in 3:
-		if i == tall:
+		if i == tall or piece.has("bed"):
 			continue
 		var broad := size[(i + 1) % 3] * size[(i + 2) % 3]
 		var way: Vector3 = turn[i] * (-1.0 if turn[i].y > 0.0 else 1.0)
