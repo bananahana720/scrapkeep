@@ -203,7 +203,9 @@ func _decks() -> void:
 	await _ramp(groups)
 
 	_wheel_opens_for_the_camera()
-	for wheel: Array in [["east_wheel", Vector2(80, 650), Vector2(0.57, 0.82)], ["west_wheel", Vector2(-140, 492), Vector2(-0.98, -0.19)]]:
+	# Each ball rolls along its wire. One that rolls across is caught up to a tick's way beside it, keeps that distance on
+	# the whole ride and may pass the first cover.
+	for wheel: Array in [["east_wheel", Vector2(80, 650), Vector2(85, 18)], ["west_wheel", Vector2(-140, 492), Vector2(-0.98, -0.19)]]:
 		var hook: Vector2 = wheel[1]
 		var way: Vector2 = (wheel[2] as Vector2).normalized()
 		await _roll(hook - way * 30.0, way, 28.0, 12.0)

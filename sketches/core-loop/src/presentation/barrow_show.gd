@@ -7,6 +7,7 @@ extends Node3D
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BarrowRace := preload("res://src/presentation/barrow_race.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 
 const SIZE := 2.5
 const AXLE := Vector3(0.0, 0.22, 0.0)
@@ -140,7 +141,7 @@ func setup(row: Dictionary, seed_number: int, floor_at: Callable, water_at := Ca
 		loose.pitch = sound[2]
 		loose.voice.unit_size = HEAR_M
 		loose.voice.max_distance = 80.0
-		loose.voice.bus = &"SFX" if AudioServer.get_bus_index("SFX") != -1 else &"Master"
+		loose.voice.bus = FoleyAudio.sfx_bus()
 		loose.view.add_child(loose.voice)
 		_body.add_child(loose.view)
 		_load.append(loose)

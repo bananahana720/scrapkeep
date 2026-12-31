@@ -1,4 +1,4 @@
-const VIRTUALS = new Set([
+export const VIRTUALS = new Set([
   "_init",
   "_ready",
   "_enter_tree",

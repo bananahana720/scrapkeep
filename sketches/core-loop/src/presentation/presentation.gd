@@ -51,6 +51,7 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
+const RollSound := preload("res://src/presentation/roll_sound.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const FallView := preload("res://src/presentation/fall_view.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -166,6 +167,10 @@ func setup(ctx_ref, staged := false) -> void:
 	vfx = Vfx.new()
 	add_child(vfx)
 	await vfx.setup(ctx, staged)
+	var roll_sound := RollSound.new()
+	add_child(roll_sound)
+	@warning_ignore("unsafe_method_access")
+	roll_sound.setup(ctx, audio, vfx.roll())
 	if staged:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
@@ -319,7 +324,7 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_read_windups(enemy)
 	add_child(WindowLamps.new())
-	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
+	for works: PipeWorks in get_tree().get_nodes_in_group(PipeWorks.GROUP).filter(_is_ours):
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 
 
@@ -441,10 +446,16 @@ func _exit_tree() -> void:
 	drop_raised()
 
 
+# Two games can stand in one tree. Each dresses its own works, or they would be dressed twice.
+func _is_ours(node: Node) -> bool:
+	var game: Node = ctx.root
+	return game.is_ancestor_of(node)
+
+
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
-	if node.get_script() == PipeWorks:
+	if node.get_script() == PipeWorks and _is_ours(node):
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
 
 
@@ -784,6 +795,8 @@ func _sync_dressing() -> void:
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
 	park_props.prop_heaved.connect(juice.on_prop_heaved)
+	var props: ParkProps = park_props
+	var _joined := props.scene_struck.connect(juice.on_scene_struck)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)

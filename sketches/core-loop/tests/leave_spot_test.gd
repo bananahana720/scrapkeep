@@ -1,8 +1,8 @@
 # smoke: fixed-fps=120
 # PLANT --plant=start -> [its end is the hit]
-# PLANT --plant=cancel -> [broken off]
-# PLANT --plant=grow -> [heard at the throw]
-# PLANT --plant=short -> [heard to its end]
+# PLANT --plant=cancel -> [broken off it falls away within 30 ms]
+# PLANT --plant=grow -> [it is heard at the throw, steps back and grows until the hit]
+# PLANT --plant=short -> [it is heard to its end]
 # PLANT --plant=rank -> [first to land is in front]
 extends SceneTree
 
