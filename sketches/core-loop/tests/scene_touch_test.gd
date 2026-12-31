@@ -92,8 +92,26 @@ func _plays_out(touch: SceneTouch, parts: Array[Node], rest: Basis, kind: String
 	var same := parts.all(func(part: Node3D) -> bool: return part.basis.is_equal_approx((parts[0] as Node3D).basis))
 	_check(furthest > 0.2, "%s: it moves (%.2f rad)" % [label, furthest])
 	_check(touch.moving() == 0 and same, "%s: it stands still again, alike at every distance" % label)
-	if kind != "roll":
-		_check((parts[0] as Node3D).basis.is_equal_approx(rest), "%s: it hangs as before" % label)
+	_check((parts[0] as Node3D).basis.is_equal_approx(rest), "%s: it lies or hangs as before" % label)
+	if kind == "roll":
+		_stays_on_the_pile(touch, parts[0], label)
+
+
+# It lies flat on a pile: a corner lifts, and none goes into what is under it.
+func _stays_on_the_pile(touch: SceneTouch, beam: MeshInstance3D, label: String) -> void:
+	var body := beam.get_aabb()
+	var under := (beam.transform * body).position.y
+	var across := beam.global_basis * Vector3.BACK * 2.0
+	var middle := beam.global_transform * body.get_center()
+	var _struck := touch.shot(middle + across, middle - across)
+	var lifted := 0.0
+	var sunk := 0.0
+	for i in 600:
+		var _none := touch.step(STEP, Vector3.UP * 900.0, Vector3.ZERO, Tuning.RADIUS)
+		var now := beam.transform * body
+		sunk = maxf(sunk, under - now.position.y)
+		lifted = maxf(lifted, (beam.transform * body.get_center()).y - under - body.size.y * 0.5)
+	_check(lifted > 0.03 and sunk < 0.001, "%s: it lifts %.2f m and sinks %.3f m into the pile" % [label, lifted, sunk])
 
 
 # The bell over the Flume's trough rings for a rider high on the wall and not for one on the floor.
