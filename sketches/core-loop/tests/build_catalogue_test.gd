@@ -154,7 +154,7 @@ func _check_vault() -> void:
 func _check_label() -> void:
 	var line := Parts.headline("slag_rounds")
 	var plain := Parts.headline("loose_trigger")
-	_report("gate label", line == "Slag Rounds: Hit much harder. +10 punch" and plain == "Loose Trigger: Fire faster.",
+	_report("gate label", line == "Slag Rounds: Hit much harder. +10 punch" and plain == "Loose Trigger: Timed shots ease the next.",
 		"'%s' and '%s'" % [line, plain])
 
 
