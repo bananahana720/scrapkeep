@@ -47,16 +47,16 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	game.run.set_max_hp(99999.0)
-	var log := ErrorLog.new()
-	OS.add_logger(log)
+	var reports := ErrorLog.new()
+	OS.add_logger(reports)
 	for i in IN_A_ROW:
 		var earlier := _build(game)
 		for picture in BETWEEN_FRAMES:
 			await process_frame
 		earlier.queue_free()
 		await process_frame
-	_t.eq("several in one game, and the engine reports no lost paint", log.lost_paint, 0)
-	OS.remove_logger(log)
+	_t.eq("several in one game, and the engine reports no lost paint", reports.lost_paint, 0)
+	OS.remove_logger(reports)
 	var warden := _build(game)
 	var dresser: Node = game.presentation.hero_assets
 	var asked := {}

@@ -4713,8 +4713,9 @@ func _clear_lens(rec: Dictionary) -> void:
 # Each view stands unseen for a moment, on his own bones: a mesh that bends is another job for the driver.
 func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMaterial3D) -> void:
 	var asked := {}
-	var bent: Array[Array] = []
+	# Not among his own parts, which others count and paint.
 	var paints := LensPaint.new()
+	add_child(paints)
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh := part.mesh as ArrayMesh
 		if mesh == null:
@@ -4737,11 +4738,7 @@ func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMa
 				paints.kept.append(faded)
 				paints.add_child(view, true)
 				if part.skin != null:
-					bent.append([view, part.get_node(part.skeleton)])
-	# Not among his own parts, which others count and paint.
-	add_child(paints)
-	for pair: Array in bent:
-		(pair[0] as MeshInstance3D).skeleton = (pair[0] as Node).get_path_to(pair[1] as Node)
+					view.skeleton = view.get_path_to(part.get_node(part.skeleton))
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.
