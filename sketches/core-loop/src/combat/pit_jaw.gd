@@ -20,6 +20,8 @@ const LEAD := 0.7
 const BITE_DAMAGE := 6.0
 const THROW_UP_M := 5.8
 const TURN := &"jaw_turn"
+# Whoever is in this group says with `holds(at)` where no jaw digs in.
+const KEEPS_OFF := &"keeps_jaws_off"
 const ALONE_S := 4.0
 # How far behind a rolling ball the middle of the mark lies, on top of the jaw's own radius.
 const BEHIND := 1.2
@@ -196,8 +198,11 @@ func _wants_attack(to_ball: Vector3) -> bool:
 		or absf(Telegraph.ground_under(terrain, mark) - Telegraph.ground_under(terrain, _ball())) <= STEP)
 
 
-# The ground this park keeps clear of jaws (combat.gd clear_ground).
+# The ground this park keeps clear of jaws (combat.gd clear_ground), and the places packs stay out of: it would dig in under the wall.
 func _kept_off(at: Vector3) -> bool:
+	for places: Node in get_tree().get_nodes_in_group(KEEPS_OFF):
+		if places.call("holds", at):
+			return true
 	var clear: Dictionary = spec.get("clear_ground", {})
 	return not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]
 

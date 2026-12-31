@@ -207,12 +207,28 @@ var _stopped_kinds := {}
 var _kept_out := {}
 var _home_timers := {}
 var _home_doors := {}
+# A pack needs room for its twins, and a crew does not move evenly: arrivals stay so much farther off than the crew's distance.
+const CREW_SPARE_M := 4.0
+const CREW_FASTEST := 40.0
+# A group that starts round a beacon that charges has a crew at work there beside it, so near at the least.
+const CREW_BESIDE_M := 12.0
+# None of it comes down where the cart goes to and fro, nor on one of the crew, wherever that one runs.
+const CREW_LINE_M := 5.0
+const CREW_FOLK_M := 5.0
+var crew_beside_m := CREW_BESIDE_M
+# The crews at work and the great balls: no pack is sent while the ball is near one, and none arrives near one. By id: where it
+# is, where it is when a warning sent now has run out, its distances, and whether the ball counts as near.
+var _crews := {}
+# One request from outside that waits until the ball is clear of the crews.
+var _held_request := {}
 var _pack_ids := {}
 var _lull := 0.0
 var _limited := false
 
 
 func author(def: Dictionary, stages) -> void:
+	_crews = {}
+	_held_request = {}
 	authored = _packs_of(def, stages)
 	elite = _elite_of(def, stages)
 	elite_arrival = int(def["elite_arrival"] if def.has("elite_arrival") else stages.elite_arrival())
@@ -374,6 +390,9 @@ func _spot_supported(spot: Vector2, max_slope: float) -> bool:
 # A caller that gives a tag can find its own machines again: here while they are on their way, and as "called_by" on
 # the machine once it stands.
 func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "", tag := "") -> int:
+	if near_a_crew():
+		_held_request = {"kind": kind_name, "count": count, "affix": affix, "tag": tag}
+		return 0
 	if dial_stage > 0:
 		kind_name = PackMuster.stand_in(kind_name, world, dial_stage)
 	count = mini(count, PackMuster.MAX_PACK)
@@ -538,6 +557,63 @@ func _whose_turn() -> Array[Dictionary]:
 	return first
 
 
+# `rows` is crews.gd whereabouts(), where all of them are now. Nobody has to be told when one is gone. In a `big_fight` packs are
+# sent to a ball near a crew too, but still arrive as far off from it.
+func mind_the_crews(delta: float, rows: Array, ball: Vector2, big_fight := false) -> void:
+	var before := _crews
+	_crews = {}
+	for row: Dictionary in rows:
+		var last: Dictionary = before.get(row.id, {"at": row.at, "near": false})
+		var goes: Vector2 = (row.at - last.at) / maxf(delta, 0.0001)
+		var folk: Array = row.get("folk", [])
+		var stood: Array = last.get("folk", [])
+		var at: Vector2 = row.at
+		_crews[row.id] = {"at": row.at, "then": row.at + goes.limit_length(CREW_FASTEST) * ARRIVAL, "calm_m": row.calm_m,
+			"line": row.get("line", []), "folk": folk, "stood": stood if stood.size() == folk.size() else folk, "over": maxf(delta, 0.0001),
+			"near": not big_fight and at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
+
+
+func near_a_crew() -> bool:
+	return _crews.values().any(func(crew: Dictionary) -> bool: return crew.near)
+
+
+func _clear_of_crews(spot: Vector2) -> bool:
+	var beside: bool = charging and beacon_crowd.has("start_m") and spot.distance_to(_park_map.beacon) <= beacon_crowd["start_m"].y + PACK_SPREAD * 2.0
+	for id in _crews:
+		var crew: Dictionary = _crews[id]
+		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
+		if _off_way(spot, crew.at, crew.then) < room or (beside and _among(spot, crew)):
+			return false
+	return true
+
+
+# Whether a machine that comes down here a second from now has a cart or one of the crew under it.
+func _among(spot: Vector2, crew: Dictionary) -> bool:
+	if crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < CREW_LINE_M:
+		return true
+	var folk: Array = crew.folk
+	for i: int in folk.size():
+		var goes: Vector2 = (crew.folk[i] - crew.stood[i]) / crew.over
+		if _off_way(spot, crew.folk[i], crew.folk[i] + goes.limit_length(CREW_FASTEST) * ARRIVAL) < CREW_FOLK_M:
+			return true
+	return false
+
+
+static func _off_way(spot: Vector2, from: Vector2, to: Vector2) -> float:
+	return Geometry2D.get_closest_point_to_segment(spot, from, to).distance_to(spot)
+
+
+# The clock runs on near a crew, up to the one pack that is due: that one comes when the ball is clear, and no second with it.
+func _hold_one(delta: float) -> void:
+	if mode != "credit":
+		_timer = maxf(0.0, _timer - delta)
+		return
+	if _next_pack.is_empty():
+		_next_pack = _draw_credit()
+	if not _next_pack.is_empty() and spendable_credits() < credit_pack_cost(_next_pack.kinds, _next_pack == elite):
+		_accrue(delta)
+
+
 func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := Vector2.ZERO,
 		forward := Vector2(0.0, 1.0), home_alive := {}) -> Array[Dictionary]:
 	stage_time += delta
@@ -590,6 +666,13 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 		if rhythm != null:
 			rhythm.advance(delta, true, 0.0, true)
 		return due
+	if near_a_crew():
+		_hold_one(delta)
+		return due
+	if not _held_request.is_empty():
+		var held := _held_request
+		_held_request = {}
+		var _came := request_arrivals(held.kind, held.count, ball, _heading(velocity, forward), held.affix, held.tag)
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	_breathing = quiet
 	if not quiet and _park_map != null:
@@ -1483,7 +1566,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 		var door_info: Dictionary = _home_doors.get(id, {})
 		var spot: Vector2 = door_info.get("at", home_post(home)["at"])
 		var out_dir: Vector2 = door_info.get("dir", Vector2.DOWN)
-		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP or spot.distance_to(ball) > HOLD_M:
+		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP or spot.distance_to(ball) > HOLD_M or not _clear_of_crews(spot):
 			continue
 		var want := 2 if (not authored.is_empty() and cur_tier >= 2) else 1
 		var count := mini(mini(room, max_alive - living), 1 if is_large(kind_name) else want)
@@ -1789,11 +1872,19 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 
 
 func _park_safe(spot: Vector2, ball: Vector2) -> bool:
-	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
+	if not _clear_of_crews(spot) or in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
 	@warning_ignore("unsafe_method_access")
 	var on_a_line: bool = _corridors.on_a_line(spot)
 	return not on_a_line and not _over_a_wall(spot, ball)
+
+
+	for line: Array in _corridors.pilot_lines():
+		for i in range(1, line.size()):
+			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
+			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
+				return false
+	return not _over_a_wall(spot, ball)
 
 
 func scale(key: String) -> float:
@@ -1914,7 +2005,7 @@ func compose() -> Array:
 		total += pack_weight(id, axes)
 	var pick := _rng.randf() * total
 	var chosen: String = open[-1]
-	for id in open:
+	for id: String in open:
 		pick -= pack_weight(id, axes)
 		if pick <= 0.0:
 			chosen = id
@@ -1949,7 +2040,7 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
 			return by_line
-	# A ball that looks at the free side or at a wall has nowhere ahead for a group: it comes from another side then.
+	# A ball that looks at the free side, at a wall or at a crew has nowhere ahead for a group: it comes from another side then.
 	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
 			ahead = false

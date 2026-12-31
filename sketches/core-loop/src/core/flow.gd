@@ -2080,6 +2080,7 @@ func _prewarm_next_stage_events() -> void:
 
 func _resume_after_boss(velocity: Vector3) -> void:
 	ctx.run.extra.erase(BOSS_WON_KEY)
+	_note_seen_in_win()
 	_advance_from(ctx.run.stage, velocity)
 
 
@@ -2120,8 +2121,17 @@ func _on_boss_defeated() -> void:
 		_save_profile("profile_door_save")
 	# His blows have taken much of what the Warden before him gave.
 	_lift_weight()
+	_note_seen_in_win()
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
+
+
+# What the profile has seen for good once this boss is beaten: the "seen" of its row.
+func _note_seen_in_win() -> void:
+	var seen := String(boss_row(ctx.stages.world_of(ctx.run.stage)).get("seen", ""))
+	var profile: Object = ctx.profile
+	if seen != "" and profile != null and profile.call("mark_seen", seen):
+		_save_profile("profile_seen_save")
 
 
 func win_still_telling() -> bool:
@@ -2353,7 +2363,8 @@ func _play_seam_take() -> bool:
 	var root = ctx.root
 	var taken := _taken_part
 	_taken_part = ""
-	if root == null or not root.has_method("play_launch_take") or (ctx.stages.is_run_last(ctx.run.stage) and _world_boss(ctx.stages.world_of(ctx.run.stage)) == null):
+	var stages: Object = ctx.stages
+	if root == null or not root.has_method("play_launch_take") or (ctx.stages.is_run_last(ctx.run.stage) and _world_boss(stages.call("world_of", ctx.run.stage)) == null):
 		return false
 	return root.play_launch_take(_cut_under_cover, _flight_over, _next_drawn, LAUNCH_FLIGHT, taken)
 

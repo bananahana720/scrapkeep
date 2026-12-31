@@ -128,15 +128,39 @@ export function rangeCommits(
   }
   if (isCut())
     throw new Error(`the commits since ${base} are not all here, so their messages are unread`);
-  const shape = [
-    merges ? "--remerge-diff" : "--no-merges",
-    "--no-renames",
-    "--name-only",
-    "--format=%x01%B%x00",
-  ];
-  return gitExec(["-c", "core.quotePath=false", "log", ...shape, `${base}..HEAD`], { cwd })
-    .split("\x01")
-    .slice(1)
-    .map((part) => part.split("\0"))
-    .map(([text, files]) => ({ text: text.trim(), files: files.split("\n").filter(Boolean) }));
+  const read = (shape, ...which) =>
+    gitExec(
+      [
+        "-c",
+        "core.quotePath=false",
+        "log",
+        shape,
+        "--no-renames",
+        "--name-only",
+        "--format=%x01%H%x00%B%x00",
+        ...which,
+      ],
+      { cwd },
+    );
+  const list = (...which) =>
+    gitExec(["rev-list", ...which, `${base}..HEAD`], { cwd })
+      .split("\n")
+      .filter(Boolean);
+  // quirk: one git a merge. Joining many in one go, git forgets what it made for the last one and asks GitHub for it.
+  const joins = merges ? list("--merges").map((sha) => read("--remerge-diff", "-1", sha)) : [];
+  const said = new Map(
+    [read("--no-merges", `${base}..HEAD`), ...joins]
+      .join("\n")
+      .split("\x01")
+      .slice(1)
+      .map((part) => part.split("\0"))
+      .map(([sha, text, files]) => [
+        sha,
+        { text: text.trim(), files: files.split("\n").filter(Boolean) },
+      ]),
+  );
+  return list(...(merges ? [] : ["--no-merges"])).map((sha) => {
+    if (!said.has(sha)) throw new Error(`the message of ${sha} is unread`);
+    return said.get(sha);
+  });
 }

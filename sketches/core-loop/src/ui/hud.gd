@@ -34,6 +34,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -2838,6 +2839,9 @@ func _process(delta: float) -> void:
 		edge_markers.engaged = _engaged
 		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
 		edge_markers.foe_open = boss_spot.open()
+		var stages: Object = game.ctx.stages
+		edge_markers.foe_signs = Worlds.row(stages.call("world_of", game.run.stage)).get("foe_signs", false)
+		edge_markers.foe_stands_open = edge_markers.foe_signs and boss_plate != null and (boss_plate as BossPlate).open_left() > 0.0
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		edge_markers.corner_rects.assign(instrument_display.corners())
