@@ -9,8 +9,8 @@ extends SceneTree
 #   - the pause page names them all, shown or not.
 # The queue is stepped at 60, 90 and 120 Hz; the owners are the running game's.
 #
-# PLANT --plant-no-rest -> [the next gift waits out the rest]
-# PLANT --plant-stays -> [a card that is up goes when a warning stands]
+# PLANT --plant-no-rest -> [90 Hz: the next gift waits out the rest]
+# PLANT --plant-stays -> [90 Hz: a card that is up goes when a warning stands, unread only after 0.5 s]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
