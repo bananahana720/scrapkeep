@@ -103,9 +103,9 @@ func _power(shot: Dictionary, kind: String, wait_s := 6.1) -> float:
 		var _timed := combat.note_shots([shot])
 	var before: float = target.hp
 	if kind == "ram":
-		var _ram: Variant = combat.strike(target, "ram", RAM_MPS)
+		combat.strike(target, "ram", RAM_MPS)
 	else:
-		var _bolt: Variant = combat.strike(target, "runner", _shot(), "", "weapon")
+		combat.strike(target, "runner", _shot(), "", "weapon")
 	return _share(target, before)
 
 

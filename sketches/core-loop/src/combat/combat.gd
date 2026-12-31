@@ -6991,8 +6991,8 @@ static func _timed(shot: Dictionary) -> bool:
 func note_shots(shots: Array, in_window := false) -> bool:
 	var timed: bool = in_window or shots.any(_timed)
 	if timed or shots.any(_full_charge):
-		var effects: RefCounted = ctx.build.effects
-		effects.call("timed_shot")
+		var items: RefCounted = ctx.build.effects
+		items.call("timed_shot")
 	return timed
 
 
