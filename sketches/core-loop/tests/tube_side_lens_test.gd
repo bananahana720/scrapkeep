@@ -27,7 +27,8 @@ const ASIDE := -120.0
 const AIMS: Array[Vector3] = [Vector3(-39, -97, 367), Vector3(-45, -93, 373)]
 const RIDES := 48
 const RIDE_S := 2.5
-const STEP_MOST := Chase.ROOM_JUMP_M
+# Its own number: the longest step found is 1.36 m, and a looser camera has to be red here.
+const STEP_MOST := 1.5
 const STEP_PLANT := 3.0
 const HIDDEN_MORE := 2
 const CHANGED_LEAST := 20
