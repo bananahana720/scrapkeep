@@ -12,6 +12,8 @@ const MOST := 5
 const MODE_SHOTS := 3
 const MODE_S := 45.0
 const PEAK_WRECKS := 6
+# So many light machines count as one, as in the horde's own pay.
+const LIGHT_ONES := 12
 const PEAK_S := 30.0
 # What a machine beaten in a chain adds for each step above x1, as a share of its own worth.
 const STEP_PAY := 0.5
@@ -31,7 +33,7 @@ var mult := 0
 var left_s := 0.0
 var phase := NONE
 var phase_left_s := 0.0
-var wrecks := 0
+var wrecks := 0.0
 var pot := 0.0
 var peaks := 0
 
@@ -54,16 +56,17 @@ func shoot(id: String) -> bool:
 	if phase == NONE and mult >= MODE_SHOTS:
 		phase = MODE
 		phase_left_s = MODE_S
-		wrecks = 0
+		wrecks = 0.0
 	return true
 
 
-func wreck(worth: float) -> void:
+# `machines` is below 1 for the light ones of a horde.
+func wreck(worth: float, machines := 1.0) -> void:
 	if mult > 0:
-		left_s = minf(left_s + WRECK_S, LINK_S)
+		left_s = minf(left_s + WRECK_S * machines, LINK_S)
 		pot += worth * STEP_PAY * float(mult - 1)
 	if phase == MODE:
-		wrecks += 1
+		wrecks += machines
 		if wrecks >= PEAK_WRECKS:
 			phase = PEAK
 			peaks += 1

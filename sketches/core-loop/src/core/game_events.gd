@@ -83,6 +83,8 @@ signal event_started(event_id: String)
 signal event_ended(event_id: String, outcome: String)
 signal event_progress(event_id: String, fraction: float)
 signal launched(velocity: Vector3)
+# Light machines of a horde fell at one place.
+signal crowd_mown(at: Vector3, count: int)
 # A park that plays as a table (world/park_table.gd): a lit shot was made and the chain stands at `mult`; the mode or the
 # peak has begun ("mode", "peak") or is over (""); the chain ended and paid.
 signal table_shot(id: String, at: Vector3, mult: int)

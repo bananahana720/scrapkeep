@@ -69,6 +69,8 @@ func _rules() -> void:
 	r.tick(5.0)
 	r.wreck(10.0)
 	t.check("a machine beaten gives a second back", is_equal_approx(r.left_s, TableRules.LINK_S - 4.0))
+	r.wreck(1.0, 0.5)
+	t.check("a light machine gives its share", is_equal_approx(r.left_s, TableRules.LINK_S - 3.5))
 	r.shoot("c")
 	r.wreck(10.0)
 	t.check("two shots without a mode run out by themselves", r.phase == TableRules.NONE and r.tick(TableRules.LINK_S) > 0.0 and r.mult == 0)

@@ -72,6 +72,7 @@ func setup(ctx_ref: Variant, row: Dictionary, draw: bool) -> void:
 		_shots.append(shot)
 	_show(0.0)
 	_ctx.events.enemy_killed.connect(_on_killed)
+	_ctx.events.crowd_mown.connect(_on_mown)
 
 
 func shots() -> Array[Dictionary]:
@@ -129,6 +130,13 @@ func _shoot(shot: Dictionary) -> void:
 func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
 	var phase := rules.phase
 	rules.wreck(float(worth))
+	_tell_phase(phase)
+
+
+func _on_mown(_at: Vector3, count: int) -> void:
+	var phase := rules.phase
+	var machines := float(count) / TableRules.LIGHT_ONES
+	rules.wreck(machines, machines)
 	_tell_phase(phase)
 
 
