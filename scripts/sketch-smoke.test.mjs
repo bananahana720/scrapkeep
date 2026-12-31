@@ -17,6 +17,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { REPO_ROOT } from "./lib/cli.mjs";
 import * as smoke from "./sketch-smoke.mjs";
 
 process.env.SCRAPKEEP_QUIET_DIR = mkdtempSync(path.join(os.tmpdir(), "smoke-no-quiet-"));
@@ -241,13 +242,34 @@ test("old receipt callers get an empty bot-tier exclusion array", () => {
   assert.equal(receipt.ok, true);
 });
 
-test("a head marker can raise one test's cap, bounded at 360 s", () => {
+test("a head marker can raise one test's cap, bounded at an hour", () => {
   assert.equal(testTimeoutMs("extends SceneTree\n"), 180_000);
   assert.equal(testTimeoutMs("# smoke: solo timeout=300s\nextends SceneTree\n"), 300_000);
-  assert.equal(testTimeoutMs("# smoke: solo timeout=900s\nextends SceneTree\n"), 360_000);
+  assert.equal(testTimeoutMs("# smoke: solo timeout=900s\nextends SceneTree\n"), 900_000);
+  assert.equal(testTimeoutMs("# smoke: solo timeout=9999s\nextends SceneTree\n"), 3_600_000);
   assert.equal(testTimeoutMs("# smoke: solo timeout=60s\nextends SceneTree\n"), 180_000);
   assert.equal(testTimeoutMs("extends SceneTree\n\n\n\n\n# smoke: solo timeout=300s\n"), 180_000);
   assert.equal(isSolo("# smoke: solo timeout=300s\nextends SceneTree\n"), true);
+});
+
+const shortOfTime = (rows) =>
+  rows.filter(
+    ([, source]) => smoke.askedTimeoutMs(source) > testTimeoutMs(source, 1, undefined, {}),
+  );
+
+test("no test asks for more time than it can get", () => {
+  assert.equal(shortOfTime([["planted", "# smoke: solo timeout=3601s\n"]]).length, 1);
+  assert.equal(shortOfTime([["planted", "# smoke: bots timeout=2401s\n"]]).length, 1);
+  const sketch = path.join(REPO_ROOT, "sketches/core-loop");
+  const rows = smoke
+    .testScripts(sketch)
+    .map((script) => [script, readFileSync(path.join(sketch, script.slice(6)), "utf8")]);
+  assert.ok(rows.length > 2_000);
+  assert.deepEqual(
+    shortOfTime(rows).map(([script]) => script),
+    [],
+    "split the test, or make it faster",
+  );
 });
 
 test("a first-line marker opts a file into the solo phase", () => {
@@ -1421,8 +1443,8 @@ test("the time scale stretches a limit past the ceilings and refuses a value out
   assert.equal(testTimeoutMs("# smoke: solo timeout=360s\n"), 360_000);
   assert.equal(testTimeoutMs("# smoke: solo timeout=360s\n", 1.5), 540_000);
   assert.equal(
-    testTimeoutMs("# smoke: solo timeout=900s\n", 1.5),
-    540_000,
+    testTimeoutMs("# smoke: solo timeout=9999s\n", 1.5),
+    5_400_000,
     "the marker still stops at its ceiling before the scale",
   );
   assert.equal(testTimeoutMs("# smoke: bots timeout=1800s\n", 1.5), 2_700_000);
