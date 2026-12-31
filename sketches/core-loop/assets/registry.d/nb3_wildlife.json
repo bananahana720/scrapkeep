@@ -45,11 +45,11 @@
   {
    "path": "res://assets/models/ambient/horned_lizard.glb",
    "kind": "horned_lizard",
-   "tris": 3474,
-   "verts": 3519,
+   "tris": 3698,
+   "verts": 4155,
    "draws": 1,
-   "joints": 9,
-   "sha256": "e2114fd8e464dbb4b7b6ed5ef8fda91a7c3d464fa1969bf13d73ae39fb2957f1",
+   "joints": 14,
+   "sha256": "f972fb9533c215be943de518f272428ced463dc0c8f86e9f160e3a27190f9104",
    "reference": "NB3 PR-01B ambient_horned_lizard_ref.png"
   },
   {
@@ -65,11 +65,11 @@
   {
    "path": "res://assets/models/ambient/pit_burro.glb",
    "kind": "pit_burro",
-   "tris": 4578,
-   "verts": 3917,
+   "tris": 5480,
+   "verts": 4938,
    "draws": 1,
-   "joints": 10,
-   "sha256": "5749a380a977499cb62b35854a073d9e26e16c8b71550ae33cca8282727f6747",
+   "joints": 20,
+   "sha256": "cf6cd3bd0538e99919648e272c4f62ab31baeb9c90ce946426801d713008c8b6",
    "reference": "NB3 PR-01B ambient_pit_burro_ref.png"
   },
   {
@@ -85,11 +85,11 @@
   {
    "path": "res://assets/models/ambient/puddle_toad.glb",
    "kind": "puddle_toad",
-   "tris": 3482,
-   "verts": 2924,
+   "tris": 3826,
+   "verts": 4080,
    "draws": 1,
-   "joints": 7,
-   "sha256": "411fce18d3a30fe3c3e6cb4ab65d619af62be52d02f1e74546b16996a543a0b9",
+   "joints": 15,
+   "sha256": "4681e900e5d5ccc41c066ca501c8164bc0f07ddddc3a9360071e4844ad466440",
    "reference": "NB3 PR-01B ambient_puddle_toad_ref.png"
   },
   {
