@@ -11,7 +11,7 @@ const RamReady := preload("res://src/presentation/ram_ready.gd")
 #   g  its colours are neither danger nor goal
 #   h  the plate hangs on the metal of every kind
 #   i  the shape of the metal is worked out before the fight
-#   e  a shot ticks on the pad, but never over the feel of a ram
+#   e  a shot ticks on the pad, but never over the feel of a ram (j: nor does the sign)
 
 const FULL := 400.0
 
@@ -135,6 +135,18 @@ func _shots() -> void:
 	_juice.rumble("ram")
 	_game.ctx.events.shot_fired.emit("arc_gun", from, from + FAR)
 	t.eq("e never over a ram", _juice.rumbling(), "ram")
+	await _quiet(1.0)
+	var alone := _machine(FULL, 0)
+	var beside := _machine(FULL, 0)
+	await _quiet(1.0)
+	_game.presentation.ram_ready.open(alone)
+	t.eq("j the sign is felt by itself", _juice.rumbling(), "ram_ready")
+	await _quiet(1.0)
+	_juice.rumble("ram")
+	_game.presentation.ram_ready.open(beside)
+	t.eq("j the sign never cuts off a ram", _juice.rumbling(), "ram")
+	alone.queue_free()
+	beside.queue_free()
 
 
 # What one ram at cruising speed takes from a machine at rest.

@@ -1295,7 +1295,9 @@ func rumble(fact: String, share := 1.0) -> void:
 	if rumble_log.size() >= RUMBLE_LOG_CAP:
 		rumble_log.pop_front()
 	var in_play: bool = ctx == null or ctx.flow == null or ctx.flow.in_play()
-	if not in_play or maxf(weak, strong) < RUMBLE_FLOOR or (running and weak <= _rumble_weak and strong <= _rumble_strong):
+	# A new pulse ends the one that runs. One of the light motor alone never ends one of the heavy motor.
+	var cuts_heavy := running and strong == 0.0 and _rumble_strong > RUMBLE_FLOOR
+	if not in_play or cuts_heavy or maxf(weak, strong) < RUMBLE_FLOOR or (running and weak <= _rumble_weak and strong <= _rumble_strong):
 		rumble_log.append([fact, weak, strong, seconds, false])
 		return
 	_rumble_weak = weak
