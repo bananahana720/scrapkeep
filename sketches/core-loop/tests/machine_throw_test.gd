@@ -18,6 +18,7 @@ const WAIT_S := 0.3
 const ROW_M := 4.0
 
 var _weak := false
+var _sturdy := false
 var _source := Hands.Scripted.new()
 var _since_beat := 0.0
 var _hit: Array[int] = []
@@ -51,9 +52,12 @@ func _all() -> void:
 			_t.check(label + "a press after a ram throws the machine", beat.threw == [true], str(beat.threw))
 			_t.check(label + "on the beat it goes through several and wrecks", beat.row >= 2 and beat.wrecked >= 2, "%d met, %d wrecked" % [beat.row, beat.wrecked])
 			_t.check(label + "the throw does not touch the ball", beat.going.distance_to(idle.going) < 0.6, "%s and %s" % [beat.going, idle.going])
+			# A machine that breaks here would roll on into the next one, which is no doing of the throw.
+			_sturdy = true
 			var off := await _play(hz, side, BEAT_S * 0.5, "press")
+			_sturdy = false
 			_t.check(label + "off the beat it is thrown too", off.threw == [false], str(off.threw))
-			_t.check(label + "and stops in the first machine", off.row >= 1 and off.first and off.row < beat.row and off.wrecked < beat.wrecked, "%d met, %d wrecked" % [off.row, off.wrecked])
+			_t.check(label + "and stops in the first machine", off.row == 1 and off.first, "%d met, %d wrecked" % [off.row, off.wrecked])
 		await _thrown_back(hz)
 		for mps: float in [12.0, 24.0, 34.0]:
 			await _wreck_rides(hz, mps)
@@ -104,7 +108,11 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 			var rings: Object = _game.combat.machine_throw.ringing
 			var from: Vector3 = rings.at() if rings != null else _game.player.ball_position() + Vector3.BACK * 4.0
 			for n in 3:
-				ids.append(_still(from + way * (6.0 + ROW_M * n)).get_instance_id())
+				var stands := _still(from + way * (6.0 + ROW_M * n))
+				if _sturdy:
+					stands.max_hp = 1000.0
+					stands.hp = 1000.0
+				ids.append(stands.get_instance_id())
 			_game.camera.snap((instance_from_id(ids[0]).global_position - _game.player.ball_position()).slide(Vector3.UP))
 		if i == met + due + 1 and does == "press":
 			_source.press = {"fire_pressed": true}
