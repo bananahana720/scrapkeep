@@ -32,6 +32,7 @@ var _under := false
 var _off := false
 # How far the name has moved along the beam; INF while no place there is free.
 var _aside := 0.0
+var _lies := Rect2()
 
 
 func _init() -> void:
@@ -70,15 +71,16 @@ func _process(_delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var space := Rect2(0.0, ScreenRegions.rect("top", view).end.y, view.x, 0.0)
 	space.end.y = ScreenRegions.rect("bottom", view).position.y
-	var spot := stand(cam.unproject_position(what["top"]), cam.unproject_position(what["low"]), plate.shown_extent(), space, _under)
+	var spot := stand(cam.unproject_position(what["top"]), cam.unproject_position(what["low"]), plate.shown_extent() + WorldPrompt.LEDGER_ROOM, space, _under)
 	_under = spot["under"]
 	_aside = aside(spot["rect"], _other_names(), space, _aside)
 	if is_inf(_aside):
 		plate.visible = false
 		return
 	spot["rect"].position.x += _aside
-	plate.position = (spot["rect"] as Rect2).position.round()
-	plate.size = spot["rect"].size
+	_lies = Rect2((spot["rect"] as Rect2).position.round(), spot["rect"].size)
+	plate.position = _lies.position + WorldPrompt.LEDGER_CORNER
+	plate.size = _lies.size - WorldPrompt.LEDGER_ROOM
 	_off = ball_box.is_valid() and on_ball(spot["rect"], ball_box.call(), _off)
 	plate.visible = not _off and space.has_point(Vector2(clampf(spot["rect"].get_center().x, 0.0, view.x - 1.0), spot["rect"].get_center().y))
 
@@ -128,8 +130,9 @@ static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
+# All that is drawn: the words and the plate they lie on.
 func rect() -> Rect2:
-	return Rect2(plate.position, plate.size) if plate.visible else Rect2()
+	return _lies if plate.visible else Rect2()
 
 
 func keep_clear_rects() -> Array[Rect2]:

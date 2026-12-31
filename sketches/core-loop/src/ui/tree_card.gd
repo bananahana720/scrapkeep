@@ -25,6 +25,7 @@ const HEIGHT := 390.0
 const SKIP_PROMPT := "Swap once"
 const FOCUS_SNAP_S := 0.105
 const STAMP_SNAP_S := 0.11
+const SWAP_AT := Vector2(KitArt.SIZE.x + UiTokens.GAP_M, KitArt.SIZE.y - JobCard.KEY_UP - UiTokens.TARGET * 0.5)
 
 var node := {}
 var key := ""
@@ -116,7 +117,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		else:
 			# This offer is one poster alone. The way out of it hangs beside, level with the poster's own key.
 			_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_END
-			_skip_prompt.position = Vector2(KitArt.SIZE.x + UiTokens.GAP_M, KitArt.SIZE.y - JobCard.KEY_UP - UiTokens.TARGET * 0.5)
+			_skip_prompt.position = SWAP_AT
 	if not _art.is_empty():
 		var empty := StyleBoxEmpty.new()
 		add_theme_stylebox_override("normal", empty)
@@ -184,8 +185,12 @@ func _lit() -> float:
 	return maxf(_lift, 1.0 if _taken else 0.0)
 
 
+# The swap button goes where its poster goes, and is gone before the torn poster has fallen.
 func _hang_up() -> void:
 	queue_redraw()
+	if _skip_prompt != null and not _art.is_empty():
+		_skip_prompt.position = SWAP_AT + Vector2(hang.x, hang.y)
+		_skip_prompt.modulate.a = 1.0 - smoothstep(0.0, 0.35, _torn)
 	if _clips != null:
 		_clips.queue_redraw()
 
@@ -289,7 +294,8 @@ func _text(value: String, font_size: int, tint: Color) -> Label:
 
 
 func _process(delta: float) -> void:
-	var focused := (is_hovered() or has_focus()) and not disabled
+	# The pointer moves the focus when it comes in. Resting on a poster it must not keep that one framed beside the chosen one.
+	var focused := (has_focus() or is_hovered() and _art.is_empty()) and not disabled
 	var prev_lift := _lift
 	var prev_focus := _focus_t
 	var prev_stamp := _stamp_t
