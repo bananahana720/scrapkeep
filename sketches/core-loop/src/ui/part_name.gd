@@ -26,6 +26,8 @@ const AVOID_GAP := 4.0
 const AFTER_LENS := 120
 # So far it stays inside the picture.
 const EDGE := 12.0
+# So far beside the ring it begins to rise, and is over it where the two would meet.
+const RISE := 160.0
 
 # The name of `part_id` has stood its whole time. A name taken down early says nothing.
 signal said(part_id: String)
@@ -126,8 +128,9 @@ func follow(ball_top: Vector2) -> void:
 	var at := (ball_top + LIFT).round()
 	var half := _box(at).size * 0.5
 	# Above the ring all the time, not only while it would touch it: that made it hop.
-	if avoid.has_area() and at.x + half.x > avoid.position.x and at.x - half.x < avoid.end.x:
-		at.y = minf(at.y, floorf(avoid.position.y - half.y - AVOID_GAP))
+	if avoid.has_area():
+		var apart := maxf(avoid.position.x - at.x - half.x, at.x - half.x - avoid.end.x)
+		at.y = roundf(lerpf(minf(at.y, avoid.position.y - half.y - AVOID_GAP), at.y, clampf(apart / RISE, 0.0, 1.0)))
 	if size.x > half.x * 2.0 + EDGE * 2.0 and size.y > half.y * 2.0 + EDGE * 2.0:
 		at = at.clamp(half + Vector2.ONE * EDGE, size - half - Vector2.ONE * EDGE)
 	if at != _at:
