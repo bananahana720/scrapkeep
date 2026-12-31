@@ -102,6 +102,15 @@ static func worn(look: String, pilot: String) -> bool:
 	return look == LOOK and KITS.has(pilot) and ResourceLoader.exists(BALL % KITS[pilot])
 
 
+static func model_of(pilot: String) -> String:
+	return PILOT % KITS[pilot]
+
+
+# What a run with this pilot loads: figure and ball held ready while a park loads.
+static func warm_paths(pilot: String) -> Array[String]:
+	return [model_of(pilot), BALL % KITS[pilot]]
+
+
 # For parts outside the ball that would repeat what it already carries, such as the bolted-on line launcher.
 static func worn_in(ctx) -> bool:
 	var tuning = ctx.get("tuning") if ctx != null else null
@@ -218,10 +227,11 @@ func build(stem: String, core: Node3D) -> void:
 	grips.name = "Grips"
 	grips.transform = GRIPS
 	add_child(grips)
-	for view in model.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
-		view.material_override = mat
+		for i in view.get_surface_override_material_count():
+			view.set_surface_override_material(i, mat)
 		mat.set_shader_parameter("by_side", view.name == &"Frame")
 		if view.name != &"Seat":
 			_outside.append(mat)
@@ -258,6 +268,12 @@ func _process(delta: float) -> void:
 		_parts.hold_level(global_basis)
 	_follow_ball()
 	_run_carriages(delta)
+
+
+# For a still, where no frame runs: everything a frame sets, once.
+func settle() -> void:
+	_sweep = 0.0
+	_process(0.0)
 
 
 func _follow_ball() -> void:
