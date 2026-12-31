@@ -395,6 +395,12 @@ test("failing checks are named by their bracket label, so measured values do not
   ]);
 });
 
+test("a failing check keeps its name when what it measured runs over several lines", () => {
+  const output =
+    "[first] fine -> PASS\n[what the win brings is the same] \n quick { 1 }\n slow  { 2 } -> FAIL\n[open]\nWARNING: x\nplain 3 -> FAIL\n";
+  assert.deepEqual(failingChecks(output), ["plain 3", "what the win brings is the same"]);
+});
+
 test("hygiene fails added symlinks, root files and new top-level folders only", () => {
   const z = "0".repeat(40);
   const raw = [
@@ -3470,6 +3476,7 @@ test("a test no pull request has time for goes to the full run, unless it is the
   const long = "# smoke: timeout=600s\nextends SceneTree\n";
   assert.equal(outlastsPull(long, undefined), true);
   assert.equal(outlastsPull(long, 40_000), false);
+  assert.equal(outlastsPull(long, 416), true, "a time from a run that broke off");
   assert.equal(outlastsPull(long, 300_000), true);
   assert.equal(outlastsPull("extends SceneTree\n", undefined), false);
   const picked = new Map([

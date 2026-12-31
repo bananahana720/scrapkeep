@@ -132,6 +132,7 @@ func _review_checks() -> void:
 	for row_key in Elements.ROWS:
 		openings.append(" ".join(String(Elements.ROWS[row_key]["found"]).split(" ").slice(0, 3)))
 	var worded := true
+	var mixed := true
 	var colours := []
 	for key in fusions:
 		var found := String(fusions[key]["found"])
@@ -140,10 +141,10 @@ func _review_checks() -> void:
 		var colour: Color = ElementField.fusion_colour(key)
 		var pair: PackedStringArray = String(key).split("+")
 		if not colour.is_equal_approx(ElementField.ELEMENT_COLOURS[pair[0]].lerp(ElementField.ELEMENT_COLOURS[pair[1]], 0.5)):
-			colours.append(null)
+			mixed = false
 		colours.append(colour)
 	_t.check("no fusion card names an order or repeats an element card's opening", worded, "%s" % [openings])
-	_t.check("each fusion's colour is its own elements' mix, and no two match", not colours.has(null)
+	_t.check("each fusion's colour is its own elements' mix, and no two match", mixed
 		and colours.size() == 3 and not colours[0].is_equal_approx(colours[1]) and not colours[1].is_equal_approx(colours[2])
 		and not colours[0].is_equal_approx(colours[2]), "%s" % [colours])
 	var d := Director.new(71)
