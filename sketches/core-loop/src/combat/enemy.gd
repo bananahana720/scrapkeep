@@ -799,7 +799,9 @@ func windup_share() -> float:
 	if phase != "" and phase != PHASE_WINDUP:
 		return -1.0
 	var mark := telegraph()
-	var progress: float = mark.progress if is_instance_valid(mark) else attack_progress()
+	# Some marks lie there as a standing hazard and have no progress.
+	var shown: Variant = mark.get("progress") if is_instance_valid(mark) else null
+	var progress: float = attack_progress() if shown == null else float(shown)
 	return progress if progress < 1.0 else -1.0
 
 
