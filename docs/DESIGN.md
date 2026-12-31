@@ -20,7 +20,7 @@ Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `came
 - Nothing hides a danger, not even its own warning. The warning comes early enough to act on and tells the truth: a ring is full when the blow lands.
 - No danger mark lies on the path the player should take.
 - A machine outside the picture calls before it strikes.
-- A blow may wait for the beat of the heard music, so its warning can grow, never shrink.
+- A blow may wait for the beat of the music that is playing. Its warning then runs longer, never shorter, and still ends exactly with the blow.
 - One sign means the same thing on every machine, and it sits on the thing itself.
 
 ## Signs and words
