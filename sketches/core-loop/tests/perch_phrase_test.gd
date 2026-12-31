@@ -108,7 +108,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
-	spec = (park["landmark"]["warden"] as Dictionary).duplicate(true)
+	var warden_spec: Dictionary = park["landmark"]["warden"]
+	spec = warden_spec.duplicate(true)
 	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
 	for left: int in [4, 3, 2, 1]:
 		_phrases(left)
@@ -139,7 +140,9 @@ func _said(left: int, hz: int, carrying: bool) -> Array[Array]:
 	yard.play(20.0)
 	var out: Array[Array] = []
 	for mark: Dictionary in yard.marks:
-		var from: Vector3 = (mark["at"] as Vector3) - (mark["ball"] as Vector3)
+		var fell_at: Vector3 = mark["at"]
+		var ball_at: Vector3 = mark["ball"]
+		var from := fell_at - ball_at
 		out.append([mark["what"], mark["clock"], Vector2(snappedf(from.x, 0.5), snappedf(from.z, 0.5)), mark["hung"]])
 	yard.close()
 	return out
@@ -256,7 +259,8 @@ func _ways_out(left: int) -> void:
 					on_the_line = on_the_line or ring.contains(_goes(yard.roller.at, yard.roller.travel, "roll", lands_in))
 				if (what == Phrase.POINT or what == Phrase.SWEEP) and not on_the_line:
 					idle.append("call %d at %.0f m/s" % [what, speed])
-				if not (ways[what] as Array).any(func(does: String) -> bool: return _clear_of(yard, fresh, does)):
+				var tries: Array = ways[what]
+				if not tries.any(func(does: String) -> bool: return _clear_of(yard, fresh, does)):
 					shut.append("call %d at %.0f m/s, %.2f s" % [what, speed, yard.clock])
 			struck += yard.marks.size()
 			hit += yard.phrase.hits
@@ -293,7 +297,8 @@ func _jar(left: int) -> void:
 	yard.play(8.0)
 	var _b := t.eq("%d left: a shot past the jar ends the phrase" % left,
 		[yard.phrase.jars_shot, yard.phrase.landed - landed, yard.marks.size() - marked, yard.phrase.calling()], [1, 0, 0, false])
-	var fed_right: bool = yard.feeds.size() == 1 and (yard.feeds[0][0] as Vector3).distance_to(at) < 0.01
+	var fed_from: Vector3 = yard.feeds[0][0] if yard.feeds.size() == 1 else Vector3.INF
+	var fed_right := fed_from.distance_to(at) < 0.01
 	var _c := t.check("%d left: and the bolt burns afresh, fed from the jar" % left, full == Strike.FUSE_S and fed_right,
 		"%.2f s, %s" % [full, yard.feeds])
 	yard.close()
@@ -403,6 +408,7 @@ class Summit:
 	var relay := Relay.new()
 	var mind: Mind
 	var now := 32.5
+	var _put := Vector3.ZERO
 
 	func _init(spec: Dictionary, left: int) -> void:
 		yard = Yard.new(spec, left)
@@ -410,9 +416,9 @@ class Summit:
 		yard.roller.travel = Vector3.RIGHT * 8.0
 		mind = yard.hand.mount_driver
 		yard.arena.add_child(relay)
-		mind.mount_offset(yard.hand, 30.0)
+		_put = mind.mount_offset(yard.hand, 30.0)
 		relay.start(yard.hand, yard.carry, RelayTest.Bowl.new(), null)
-		mind.mount_offset(yard.hand, now)
+		_put = mind.mount_offset(yard.hand, now)
 		var _a := relay.phrase.called.connect(func(called: int, _since: float) -> void:
 			yard.signs.append({"what": called, "at": now}))
 
@@ -420,7 +426,7 @@ class Summit:
 	func step(seconds: float) -> void:
 		for i: int in roundi(seconds * yard.hz):
 			now += 1.0 / yard.hz
-			mind.mount_offset(yard.hand, now)
+			_put = mind.mount_offset(yard.hand, now)
 			relay.step(1.0 / yard.hz, yard.roller.at)
 
 	func take() -> void:

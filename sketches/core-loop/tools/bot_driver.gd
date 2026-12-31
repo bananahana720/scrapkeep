@@ -1,5 +1,7 @@
 extends RefCounted
 
+const StrikeField := preload("res://src/world/events/strike_field.gd")
+const LIES_NEAR_M := 45.0
 const PerchPhrase := preload("res://src/world/events/perch_phrase.gd")
 const BossHazard := preload("res://src/boss/hazard.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
@@ -1498,13 +1500,14 @@ func _roam(delta: float) -> void:
 	match policy:
 		"skipper":
 			var target: Vector3 = game.world.strike_target()
-			if _kit("boss_phrase") and _lying_hand(warden):
+			var strikes: StrikeField = game.world.strike_field()
+			if strikes != null and _kit("boss_phrase") and _lying_hand(strikes):
 				_goal = "ram the fallen hand"
 				_drive(warden.global_position, null, delta)
 				return
 			if target.is_finite():
 				_goal = "carry lightning"
-				var field = game.world.strike_field()
+				var field = strikes
 				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
 					_through_phrase(target, field.relay.phrase, delta)
 					return
@@ -1540,11 +1543,10 @@ func _roam(delta: float) -> void:
 
 # Somebody who knows the hand keeps out of its strikes on the way, and shoots the jar while it hangs.
 # The hand lies within reach and nobody has rammed it yet.
-func _lying_hand(warden: Node3D) -> bool:
-	var field = game.world.strike_field()
-	if warden == null or field == null or field.relay == null or not field.relay.active or field.relay.phrase.dazed:
+func _lying_hand(field: StrikeField) -> bool:
+	if field.relay == null or not field.relay.active or field.relay.phrase.dazed:
 		return false
-	return warden.mount_driver.phase in ["knocked", "down"] and _flat(game.player.ball_position(), warden.global_position) < 45.0
+	return field.relay.phrase.lies_near(LIES_NEAR_M)
 
 
 func _through_phrase(target: Vector3, phrase: PerchPhrase, delta: float) -> void:

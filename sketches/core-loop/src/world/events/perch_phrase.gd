@@ -14,6 +14,7 @@ signal fed(from: Vector3, to: Vector3)
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Mind := preload("res://src/combat/warden_mind.gd")
 const HungLoad := preload("res://src/combat/hung_load.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -132,6 +133,17 @@ func shut(at: Vector3) -> void:
 	var ahead := run.normalized() if run.length() > 0.1 else Vector3.FORWARD
 	for k in 3:
 		_mark(at - ahead.rotated(Vector3.UP, TAU * k / 3.0) * (ROUND_HIM if k > 0 else BEHIND), WARN)
+
+
+# Whether the hand lies open to a ram.
+func open() -> bool:
+	return _hand.staggered()
+
+
+# The hand is on its way down or down, and the ball is this near.
+func lies_near(metres: float) -> bool:
+	var mind: Mind = _hand.mount_driver
+	return mind.phase in ["knocked", "down"] and (_ball() - _hand.global_position).slide(Vector3.UP).length() < metres
 
 
 # He has nothing more to call. What is on its way still comes.
