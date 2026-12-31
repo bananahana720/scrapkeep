@@ -13,7 +13,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Combat := preload("res://src/combat/combat.gd")
-const LineView := preload("res://src/presentation/line_view.gd")
 
 const HOOK := Vector3(0.0, 1.0, -20.0)
 const HALF_WAY := Vector3(0.0, 1.0, -10.0)
@@ -44,11 +43,16 @@ func _rule() -> void:
 		var fast := _pass(Vector3(40.0, 0.0, 0.0), delta, false)
 		var _ok4 := t.check("%d Hz: a swing cuts, a fast one deeper" % hz, steady >= 1.0 and fast > steady and fast <= HotWire.DEEP, "%.2f %.2f" % [steady, fast])
 		_once_a_pass(hz)
-	var view := LineView.new()
-	var first := view.hot_line_cuts(Vector3.ZERO, HOOK, 0.01)
-	var _ok5 := t.check("the line shows it cuts while it swings, not when it is new or pulls", not first
-		and view.hot_line_cuts(Vector3(0.2, 0.0, 0.0), HOOK, 0.01) and not view.hot_line_cuts(Vector3(0.2, 0.0, -0.3), HOOK, 0.01))
-	view.free()
+	var wire := HotWire.new()
+	var lit: Array[bool] = []
+	for speed: float in [0.0, 13.0, 15.0, 12.0, 9.0, 13.0, 4000.0]:
+		wire.follow(Vector3.ZERO, HOOK, 0.01)
+		wire.follow(Vector3(speed * 0.01, 0.0, 0.0), HOOK, 0.01)
+		lit.append(wire.lit())
+	var _shown := t.eq("the line lights at speed, does not flicker, and a ball set down elsewhere is no swing", lit, [false, false, true, true, false, false, false] as Array[bool])
+	wire.follow(Vector3.ZERO, HOOK, 0.01)
+	wire.follow(Vector3(40.0, 0.0, 0.0), HOOK, 0.01)
+	var _jumped := t.eq("a ball set down elsewhere cuts nothing on the way", wire.cut(self, HALF_WAY, 0.5, REACH), 0.0)
 
 
 # The depth of the first cut half way along the line while its ball end moves like this.
@@ -56,7 +60,7 @@ func _pass(moves: Vector3, delta: float, always: bool) -> float:
 	var wire := HotWire.new()
 	wire.follow(Vector3(0.0, 1.0, 0.0), HOOK, delta)
 	wire.follow(Vector3(0.0, 1.0, 0.0) + moves * delta, HOOK, delta)
-	return 1.0 if always else wire.cut(1, HALF_WAY, 0.5, REACH)
+	return 1.0 if always else wire.cut(self, HALF_WAY, 0.5, REACH)
 
 
 func _once_a_pass(hz: int) -> void:
@@ -68,7 +72,7 @@ func _once_a_pass(hz: int) -> void:
 		var ball := Vector3(6.0 * sin(turn), 1.0, 0.0)
 		wire.follow(ball, HOOK, 1.0 / hz)
 		side = absf(ball.x * 0.5)
-		if wire.cut(1, HALF_WAY, maxf(side - 0.5, 0.0), 0.6) > 0.0:
+		if wire.cut(self, HALF_WAY, maxf(side - 0.5, 0.0), 0.6) > 0.0:
 			cuts += 1
 	var _ok6 := t.eq("%d Hz: four swings to and fro are eight cuts" % hz, cuts, 8)
 
@@ -76,6 +80,7 @@ func _once_a_pass(hz: int) -> void:
 func _real() -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -107,6 +112,9 @@ func _real() -> void:
 		ball.reset_to(at, Vector3(24.0, 0.0, 0.0))
 	Augments.attach(ball.kit, at, hook, Vector3.BACK, held)
 	for _i in 90:
+		if is_instance_valid(held):
+			held.global_position += Vector3(0.12, 0.0, 0.0)
+			ball.kit.anchor = held.global_position
 		await physics_frame
 	var lost := row.map(func(one: Node3D) -> float: return 500.0 - float(one.get("hp")) if is_instance_valid(one) else 500.0)
 	var _swung := t.check("one swing cuts three machines under the line", float(lost.min()) >= 48.0, str(lost))

@@ -9,12 +9,17 @@ const DEEP_AT := 18.0
 const DEEP := 2.5
 # A machine this far clear of the line can be cut by the next pass.
 const CLEAR_M := 0.8
+# Faster than any ball: somebody set it down elsewhere.
+const JUMP := 90.0
+# A lit line goes dark only this far below the speed that lit it.
+const STAYS_LIT := 0.75
 
 var _passed := {}
 var _ball := Vector3.INF
 var _anchor := Vector3.INF
 var _ball_moves := Vector3.ZERO
 var _anchor_moves := Vector3.ZERO
+var _lit := false
 
 
 # Once a tick while the line is hooked.
@@ -22,6 +27,9 @@ func follow(ball: Vector3, anchor: Vector3, delta: float) -> void:
 	if _ball.is_finite() and delta > 0.0:
 		_ball_moves = (ball - _ball) / delta
 		_anchor_moves = (anchor - _anchor) / delta
+		if maxf(_ball_moves.length(), _anchor_moves.length()) > JUMP:
+			_ball_moves = Vector3.ZERO
+			_anchor_moves = Vector3.ZERO
 	_ball = ball
 	_anchor = anchor
 
@@ -32,6 +40,14 @@ func let_go() -> void:
 	_anchor = Vector3.INF
 	_ball_moves = Vector3.ZERO
 	_anchor_moves = Vector3.ZERO
+	_lit = false
+
+
+# Whether the line shows that it cuts: from its middle to the ball it does.
+func lit() -> bool:
+	var speed := side_speed(_ball, _anchor, _ball_moves, _anchor_moves, (_ball + _anchor) * 0.5) if _ball.is_finite() else 0.0
+	_lit = speed >= CUTS_AT * (STAYS_LIT if _lit else 1.0)
+	return _lit
 
 
 func forget(id: int) -> void:
@@ -39,7 +55,8 @@ func forget(id: int) -> void:
 
 
 # How deep this pass cuts the machine that stands "off" metres from the line at "at": 0 for no cut.
-func cut(id: int, at: Vector3, off: float, reach: float) -> float:
+func cut(machine: Object, at: Vector3, off: float, reach: float) -> float:
+	var id := machine.get_instance_id()
 	if off > reach:
 		if off > reach + CLEAR_M:
 			var _was := _passed.erase(id)

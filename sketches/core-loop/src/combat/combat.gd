@@ -7762,15 +7762,15 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, hooked: Node3D, enemies: Arr
 			continue
 		if hooked != null and (enemy == hooked or hooked.get_parent() == enemy):
 			continue
-		var eid: int = enemy.get_instance_id()
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, ball, anchor)
-		var deep := _hot_wire.cut(eid, closest, closest.distance_to(enemy.global_position), width + _hull(enemy))
+		var deep := _hot_wire.cut(enemy, closest, closest.distance_to(enemy.global_position), width + _hull(enemy))
 		if deep <= 0.0:
 			continue
 		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
 		effects.spark(closest, Palette.AMBER)
 		_hit(enemy, SYNERGY, dmg * deep, enemy.global_position - closest, 6.0, "", "item_proc", "proc")
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
+			var eid: int = enemy.get_instance_id()
 			_heated[eid] = {"glow": _clock + HEAT_GLOW, "ready": float(_heated.get(eid, {}).get("ready", -INF))}
 		sliced_enemies += 1
 	var cut_props: Array[String] = []
