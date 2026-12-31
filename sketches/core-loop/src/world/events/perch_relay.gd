@@ -8,6 +8,7 @@ signal called(at: Vector3, burnt: float)
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HitMarks := preload("res://src/core/hit_marks.gd")
 const Rig := preload("res://src/world/events/perch_rig.gd")
+const Phrase := preload("res://src/world/events/perch_phrase.gd")
 const Mind := preload("res://src/combat/warden_mind.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const FOOT := Mind.FOOT_M
@@ -63,6 +64,7 @@ const SINK := Color("fff3a6")
 const COLD := Color("637485")
 
 var active := false
+var phrase: Phrase
 var pull_beside_m := PULL_BESIDE_M
 # How far the road may begin from the spire's middle on the way to the gates.
 var road_last_m := INF
@@ -152,6 +154,10 @@ func start(hand, carry, terrain, rows) -> void:
 	_rings.append(_ring(_front))
 	_rings[-1].hide()
 	_arrows.append(_arrow(_front))
+	phrase = Phrase.new(hand, carry)
+	phrase.struck.connect(_aimed)
+	phrase.called.connect(mind.show_sign)
+	phrase.fed.connect(func(from: Vector3) -> void: bolt.emit(from, hand.target.shown_position()))
 	hand.goal = guide
 	mind.took_off.connect(_hop)
 	mind.lightning_at.connect(_aimed)
@@ -268,6 +274,7 @@ func _show_feet() -> void:
 func expire() -> void:
 	if not active or not is_instance_valid(_hand):
 		return
+	phrase.clear()
 	_hand.mount_driver.waits = false
 	if source.is_finite():
 		_carry.mark_perch(source)
@@ -329,6 +336,10 @@ func step(delta: float, ball: Vector3) -> void:
 		return
 	if carrying:
 		_call(delta)
+	elif not (_hand.mount_driver.waits and phrase.fetch(source, destination, _center)):
+		phrase.hush()
+	_hand.mount_driver.conducts = carrying or phrase.calling()
+	phrase.step(delta)
 	if _idle + 0.000001 >= (FIRST_HELP_S if _hand.chunks_left() == BossPosture.CHUNKS else HELP_S):
 		_idle = 0.0
 		_help(ball)
@@ -337,6 +348,7 @@ func step(delta: float, ball: Vector3) -> void:
 			bolt.emit(source + Vector3.UP * 4.0, ball)
 			bolt.emit(ball, destination + Vector3.UP * 4.0)
 			_call_wait = 0.0
+			phrase.carry(destination, _center)
 			_show_feet()
 	elif _inside(ball, destination, FOOT) if destination != _center else _in_lane(ball):
 		_deliver(ball, destination)
@@ -364,6 +376,7 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		_hand.mount_driver.pull_down_to(_hand, _in_view(ball))
 	if not _hand.receive_strike():
 		return
+	phrase.clear()
 	_carry.spend()
 	bolt.emit(ball, at)
 	if _hand.fleet != null:
@@ -647,6 +660,7 @@ func won() -> void:
 	if not active:
 		return
 	active = false
+	phrase.clear()
 	_carry.spend()
 	_carry.mark_perch(Vector3.INF)
 	for ring in _rings:
@@ -701,6 +715,8 @@ func _raise_to(share: float) -> void:
 
 func restore() -> void:
 	active = false
+	if phrase != null:
+		phrase.clear()
 	_rise = 0.0
 	_road_waits = false
 	for row in _tipping:

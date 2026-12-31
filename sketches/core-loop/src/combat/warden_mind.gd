@@ -71,6 +71,11 @@ var _room := LENS_DROP
 var _waiting := false
 # The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
 var waits := false
+# While the ball carries the bolt its relay calls the strikes, and the hand starts none of its own.
+var conducts := false
+# Which strike he calls just now (perch_phrase.gd), 0 for none, and how long ago he began.
+var sign_shown := 0
+var sign_age := 0.0
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -89,6 +94,7 @@ func install(warden) -> void:
 func mount_offset(warden, clock: float) -> Vector3:
 	var delta := maxf(0.0, clock - _clock)
 	_clock = clock
+	sign_age += delta
 	if not _ready:
 		_read(warden)
 	match _mounting:
@@ -162,9 +168,14 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 		hand.landed_attack = ""
 
 
+func show_sign(what: int, since: float) -> void:
+	sign_shown = what
+	sign_age = since
+
+
 func charge_allowed(warden) -> bool:
 	if _relay:
-		return not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
+		return not conducts and not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"
 
 

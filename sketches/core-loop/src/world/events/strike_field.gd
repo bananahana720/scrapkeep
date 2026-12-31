@@ -173,9 +173,11 @@ func _engage(stage: int) -> void:
 	relay.bolt.connect(_relay_bolt)
 	relay.called.connect(_post_calls)
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
-	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
+	var events = _world.ctx.events
+	events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.posts = _posts
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
+	events.shot_fired.connect(relay.phrase.shot)
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
 

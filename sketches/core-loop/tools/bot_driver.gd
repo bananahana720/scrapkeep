@@ -1500,6 +1500,9 @@ func _roam(delta: float) -> void:
 			if target.is_finite():
 				_goal = "carry lightning"
 				var field = game.world.strike_field()
+				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
+					_through_phrase(target, field.relay.phrase.hanging(), delta)
+					return
 				if field != null and field.relay != null and field.relay.seeking_gap():
 					_drive(target, null, delta, true)
 					return
@@ -1528,6 +1531,14 @@ func _roam(delta: float) -> void:
 			kite.step(delta, policy == "terrain")
 		_:
 			_random(warden, delta)
+
+
+# Somebody who knows the hand keeps out of its strikes on the way, and shoots the jar while it hangs.
+func _through_phrase(target: Vector3, jar: Dictionary, delta: float) -> void:
+	var shoots: bool = not jar.is_empty() and float(jar["age"]) >= _reaction()
+	_times_landing = true
+	_act(target, {"at": jar["at"]} if shoots else null, delta)
+	_times_landing = false
 
 
 func _gate_foe() -> Node3D:
