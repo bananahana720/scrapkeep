@@ -1,5 +1,6 @@
 extends Node
 
+const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -4361,6 +4362,8 @@ func _connect_all(events) -> void:
 	events.death_averted.connect(_on_death_averted)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
+	var bus: GameEvents = events
+	var _table := bus.table_shot.connect(_on_table_shot)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -8110,6 +8113,11 @@ func cannon_family(family: String, onbeat := false, kind := "cannon_live") -> vo
 	if note < 0:
 		return
 	_cannon_cue(kind, [note], _cannon_beat_delay() if onbeat else 0.0)
+
+
+# One note more of the phrase for every shot of a park's table in one chain, the whole phrase at its top.
+func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
+	cannon_line(mult)
 
 
 func cannon_line(combo: int) -> void:

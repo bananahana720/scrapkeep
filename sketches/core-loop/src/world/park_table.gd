@@ -1,0 +1,299 @@
+extends Node3D
+
+# A park played as a pinball table: it watches the ball go through the shots of table_rows.gd, counts by table_rules.gd,
+# lights the ground at each shot and pays. It puts no force on the ball and brings no machine: a mode asks the park's one horde (horde.gd) to come.
+# A lit shot is a ring of cream arrow heads that point in, set flush like the inserts of a playfield. A made one is a
+# closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
+
+const Context := preload("res://src/core/context.gd")
+const Director := preload("res://src/world/director.gd")
+const Horde := preload("res://src/world/horde.gd")
+const Palette := preload("res://src/core/palette.gd")
+const TableRows := preload("res://src/world/table_rows.gd")
+const TableRules := preload("res://src/world/table_rules.gd")
+
+const DIAL := "park.table"
+const PIECE := "park_table_piece_%d"
+# A mouth 12 m wide: a ball at speed can aim for it, and so can a throw.
+const REACH_M := 6.0
+const HIGH_M := 8.0
+# Faster than any ball: it was put there and has rolled through nothing.
+const PLACED_MPS := 200.0
+const HEADS := 10
+const HEAD_M := Vector2(1.4, 2.0)
+const BAND_M := 0.55
+const BAND_PARTS := 60
+const PROUD_M := 0.08
+const RIM_M := 0.16
+const TARGETS := 4
+const TARGET_OUT_M := 7.2
+const TARGET_M := 6.0
+const LAMP_M := 1.9
+# What is left over the ground of a dropped target is its lamp.
+const DROP_M := 5.4
+const RAIL_M := 0.4
+const DROP_S := 0.18
+const FLASH_S := 0.35
+const BEAT_S := 0.5
+
+# One place and what is drawn there. Without a picture the lights are missing.
+class Shot:
+	var id := ""
+	var at := Vector3.ZERO
+	var inside := false
+	var flash := 0.0
+	var up := 1.0
+	var lit: MeshInstance3D
+	var dark: MeshInstance3D
+	var targets: Array[Node3D] = []
+
+
+var rules: TableRules
+var _ctx: Context
+var _shots: Array[Shot] = []
+var _last_ball := Vector3.INF
+var _clock := 0.0
+var _iron := _paint(Color(0.2, 0.2, 0.22))
+var _lamp_lit := _paint(Palette.LEDGER_CREAM)
+var _lamp_made := _paint(Palette.ARC)
+
+
+static func _paint(color: Color) -> StandardMaterial3D:
+	var out := Palette.unshaded(color)
+	Palette.fade_scenery(out)
+	return out
+
+
+static func rows_in(park: Dictionary) -> Array:
+	if ChallengeDials.f(DIAL) <= 0.0:
+		return []
+	var places := TableRows.shots_of(park)
+	return [] if places.is_empty() else [{"shots": places}]
+
+
+func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
+	name = "ParkTable"
+	top_level = true
+	_ctx = ctx_ref
+	var ids: Array[String] = []
+	var places: Array = row.shots
+	for place: Dictionary in places:
+		var flat: Vector2 = place.at
+		var shot := Shot.new()
+		shot.id = place.id
+		var high: float = place.get("y", _height(flat.x, flat.y))
+		shot.at = Vector3(flat.x, high, flat.y)
+		if draw:
+			shot.lit = _light(shot.at, _heads(shot.at))
+			shot.dark = _light(shot.at, _band(shot.at))
+			shot.targets = _targets(shot.at)
+		_shots.append(shot)
+		ids.append(shot.id)
+	rules = TableRules.new(ids)
+	_show(0.0)
+	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
+	var _mown := _ctx.events.crowd_mown.connect(_on_mown)
+
+
+func _height(x: float, z: float) -> float:
+	return _ctx.terrain.call(&"height", x, z)
+
+
+func shots() -> Array[Shot]:
+	return _shots
+
+
+func _physics_process(delta: float) -> void:
+	if not _ctx.flow.call(&"in_stage"):
+		_last_ball = Vector3.INF
+		return
+	var crowd: Director = _world().get(&"director")
+	if crowd.rhythm != null:
+		crowd.rhythm.shots_call()
+	var ball: Vector3 = _ctx.player.shown_position()
+	var before := _last_ball
+	_last_ball = ball
+	var rolled := before.is_finite() and before.distance_to(ball) <= PLACED_MPS * delta
+	var fast: bool = Vector2(ball.x - before.x, ball.z - before.z).length() >= TableRules.FAST_MPS * delta if rolled else false
+	for shot in _shots:
+		var inside := within(shot.at, ball)
+		if inside and fast and not shot.inside:
+			_shoot(shot)
+		# A slow ball that speeds up inside has still not made the shot: it has to come in fast.
+		shot.inside = inside
+	var phase := rules.phase
+	var reached := rules.mult
+	var pay := rules.tick(delta)
+	if reached > 0 and rules.mult == 0:
+		if pay > 0.0:
+			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
+		_ctx.events.table_chain_ended.emit(reached, pay)
+	_tell_phase(phase)
+	_show(delta)
+
+
+static func within(at: Vector3, ball: Vector3) -> bool:
+	return Vector2(ball.x - at.x, ball.z - at.z).length() <= REACH_M and absf(ball.y - at.y) <= HIGH_M
+
+
+# For whoever throws a machine: it flew from one place to the next in a tick. It makes a shot as the ball does.
+func thrown(before: Vector3, now: Vector3) -> void:
+	for shot in _shots:
+		if not within(shot.at, before) and within(shot.at, Geometry3D.get_closest_point_to_segment(shot.at, before, now)):
+			_shoot(shot)
+
+
+func _shoot(shot: Shot) -> void:
+	var phase := rules.phase
+	if not rules.shoot(shot.id):
+		return
+	shot.flash = 1.0
+	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
+	_tell_phase(phase)
+	if rules.all_made():
+		var _said: Variant = _ctx.build.call(&"table_cleared")
+
+
+func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
+	var phase := rules.phase
+	rules.wreck(float(worth))
+	_tell_phase(phase)
+
+
+func _on_mown(_at: Vector3, count: int) -> void:
+	var phase := rules.phase
+	var machines := float(count) / TableRules.LIGHT_ONES
+	rules.wreck(machines, machines)
+	_tell_phase(phase)
+
+
+func _world() -> Node:
+	return _ctx.root.get(&"world")
+
+
+func _tell_phase(before: String) -> void:
+	if rules.phase != before:
+		_ctx.events.table_phase.emit(rules.phase)
+		# The horde keeps its own siren, rest and limits. While it rests the mode runs with the machines that are there.
+		if rules.phase == TableRules.MODE:
+			var horde: Horde = _world().get(&"horde")
+			var _comes := horde.call_horde(_ctx.player.shown_position())
+		if rules.phase == TableRules.PEAK and not _ctx.given.taken(PIECE % rules.peaks) and rules.peaks <= TableRules.PIECES:
+			_ctx.given.take(PIECE % rules.peaks)
+			var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position())
+
+
+func _show(delta: float) -> void:
+	_clock += delta
+	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
+	for shot in _shots:
+		if shot.lit == null:
+			return
+		shot.flash = maxf(0.0, shot.flash - delta / FLASH_S)
+		var lit := rules.lit(shot.id)
+		shot.lit.visible = lit
+		shot.dark.visible = not lit
+		var view: MeshInstance3D = shot.lit if lit else shot.dark
+		# The band closes from outside as the ball goes through.
+		var wide: float = 1.0 + 0.2 * shot.flash + beat
+		view.scale = Vector3(wide, 1.0, wide)
+		shot.up = move_toward(shot.up, 1.0 if lit else 0.0, delta / DROP_S)
+		for target: Node3D in shot.targets:
+			target.position.y = lerpf(-DROP_M, 0.0, shot.up)
+			for part: int in [1, 3]:
+				(target.get_child(part) as MeshInstance3D).material_override = _lamp_lit if lit else _lamp_made
+
+
+# Drop targets: posts round the mouth with a lamp on top, seen from afar over a crest where the ground light is not. The
+# ball rolls between them; none is solid. They drop as the shot is made and come up again with the next chain.
+func _targets(at: Vector3) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for i in TARGETS:
+		var turn := TAU * (i + 0.5) / TARGETS
+		var foot := Vector3(at.x + cos(turn) * TARGET_OUT_M, 0.0, at.z + sin(turn) * TARGET_OUT_M)
+		foot.y = _height(foot.x, foot.z)
+		var stand := Node3D.new()
+		stand.position = foot
+		add_child(stand)
+		var target := Node3D.new()
+		stand.add_child(target)
+		var _p: MeshInstance3D = _part(target, CylinderMesh.new(), Vector3(0.22, TARGET_M + 1.0, 0.22), (TARGET_M - 1.0) * 0.5, _iron)
+		_p = _part(target, SphereMesh.new(), Vector3.ONE * LAMP_M, TARGET_M, _lamp_lit)
+		_p = _part(target, CylinderMesh.new(), Vector3(LAMP_M * 1.25, 0.25, LAMP_M * 1.25), TARGET_M - LAMP_M * 0.45, _iron)
+		out.append(target)
+	# A rail from lamp to lamp makes one sign of the four. It falls with the post that carries it.
+	for i in TARGETS:
+		var here: Vector3 = (out[i].get_parent() as Node3D).position
+		var way: Vector3 = (out[(i + 1) % TARGETS].get_parent() as Node3D).position - here
+		var rail := _part(out[i], BoxMesh.new(), Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _lamp_lit)
+		rail.transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(rail.scale), way * 0.5 + Vector3.UP * TARGET_M)
+	return out
+
+
+func _part(on: Node3D, mesh: PrimitiveMesh, size: Vector3, up: float, paint: Material) -> MeshInstance3D:
+	if mesh is CylinderMesh:
+		(mesh as CylinderMesh).height = 1.0
+		(mesh as CylinderMesh).radial_segments = 10
+		(mesh as CylinderMesh).rings = 1
+	elif mesh is SphereMesh:
+		(mesh as SphereMesh).radial_segments = 16
+		(mesh as SphereMesh).rings = 8
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.scale = size
+	view.position.y = up
+	view.material_override = paint
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(view)
+	return view
+
+
+func _light(at: Vector3, mesh: ArrayMesh) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.position = at
+	view.mesh = mesh
+	var paint := Palette.unshaded(Color.WHITE)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	view.material_override = paint
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	return view
+
+
+# Every corner lies on the ground of its own spot, so a light follows a slope.
+func _corner(st: SurfaceTool, at: Vector3, turn: float, far: float, side: float, proud: float) -> void:
+	var out := Vector2(cos(turn), sin(turn))
+	var flat := out * far + Vector2(-out.y, out.x) * side
+	var high: float = _height(at.x + flat.x, at.z + flat.y) + proud
+	st.add_vertex(Vector3(flat.x, high - at.y, flat.y))
+
+
+# A dark rim under every light, so that it reads on pale rock too.
+func _heads(at: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer: Array in [[Palette.CHARCOAL, RIM_M, PROUD_M * 0.5], [Palette.LEDGER_CREAM, 0.0, PROUD_M]]:
+		st.set_color(layer[0])
+		var rim: float = layer[1]
+		for i in HEADS:
+			var turn := TAU * i / HEADS
+			_corner(st, at, turn, REACH_M - HEAD_M.y - rim * 2.0, 0.0, layer[2])
+			_corner(st, at, turn, REACH_M + rim, HEAD_M.x * 0.5 + rim * 1.5, layer[2])
+			_corner(st, at, turn, REACH_M + rim, -HEAD_M.x * 0.5 - rim * 1.5, layer[2])
+	return st.commit()
+
+
+func _band(at: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer: Array in [[Palette.CHARCOAL, RIM_M, PROUD_M * 0.5], [Palette.ARC, 0.0, PROUD_M]]:
+		st.set_color(layer[0])
+		var outer: float = REACH_M + layer[1]
+		var inner: float = REACH_M - BAND_M - layer[1]
+		for i in BAND_PARTS:
+			var from := TAU * i / BAND_PARTS
+			var to := TAU * (i + 1) / BAND_PARTS
+			for corner: Array in [[from, outer], [to, outer], [to, inner], [from, outer], [to, inner], [from, inner]]:
+				_corner(st, at, corner[0], corner[1], 0.0, layer[2])
+	return st.commit()
