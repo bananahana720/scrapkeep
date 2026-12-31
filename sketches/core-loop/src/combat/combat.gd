@@ -2441,6 +2441,11 @@ var _lod_candidates: Array[EnemyBase] = []
 var _horde_soa := HordeSoA.new()
 
 
+# The table the crowd is stepped from.
+func crowd_table() -> HordeSoA:
+	return _horde_soa
+
+
 func _clear_lod_roster() -> void:
 	_lod_candidates.clear()
 	_lod_mid_list.clear()

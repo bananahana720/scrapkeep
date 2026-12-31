@@ -91,6 +91,8 @@ const SKIRT_S := Vector2(0.6, 4.0)
 const SQUARE_ON := 0.95
 # How far before its own edge a machine that walks stops at open sky.
 const EDGE_KEEP_M := 1.5
+# CELL_SIZE of horde_soa.gd, which tells a machine when it comes into another square.
+const FIRM_SQUARE_M := 8.0
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
@@ -195,6 +197,7 @@ var _sky_line := -INF
 # The last deck it stood on, for the kinds that are never rung out.
 var _last_deck := Vector3.INF
 var _in_tube_cb := Callable()
+var _firm_cb := Callable()
 var _skirt := Vector3.ZERO
 var _skirt_left := 0.0
 var _skirt_next := SKIRT_S.x
@@ -889,6 +892,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
 	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
+	var land: Object = terrain
+	_firm_cb = Callable(land, "firm_square") if land != null and land.has_method("firm_square") else Callable()
 	_last_deck = Vector3.INF
 	_skirt_left = 0.0
 	_skirt_next = SKIRT_S.x
@@ -3803,9 +3808,22 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
-# The crowd's bulk step knows the ground by its height alone. Over open sky and in a tube a machine takes its own steps.
+# The crowd's bulk step knows the ground by its height alone. Near open sky and in a tube a machine takes its own steps.
 func _floor_is_height() -> bool:
-	return _standard_far_move and _sky_line == -INF and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+	return _standard_far_move and (_sky_line == -INF or on_firm_ground()) and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+
+
+# In a park over open sky: far enough from every edge that its step cannot reach one. The bulk step asks again whenever
+# it comes into another square, and it can only be told of that with a place in the index.
+func on_firm_ground() -> bool:
+	if _movement_index == null or not _firm_cb.is_valid():
+		return false
+	var at := global_position
+	return at.y >= _sky_line and _firm_cb.call(floori(at.x / FIRM_SQUARE_M), floori(at.z / FIRM_SQUARE_M), FIRM_SQUARE_M, _sky_line)
+
+
+func over_open_sky() -> bool:
+	return _sky_line > -INF
 
 
 func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:

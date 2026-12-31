@@ -178,6 +178,7 @@ var _last_enemy_count := -1
 var _last_rank_tick := -100
 var _last_rank_ball := Vector3.INF
 var _last_uncloaked := true
+var _firm_key := Vector3i.ZERO
 var _near_indices := PackedInt32Array()
 var _mid_indices := PackedInt32Array()
 
@@ -1111,8 +1112,14 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	if n == 0:
 		return
 	# 0. Sync dirty nodes BEFORE stepping swarms so hitstop/death/batch/cloak flags are exact
-	var cloak_toggled := uncloaked != _last_uncloaked
+	var all_anew := uncloaked != _last_uncloaked
 	_last_uncloaked = uncloaked
+	# Other ground under them all: each asks anew whether its height is all it needs.
+	var land: Object = ground_ref
+	if land != null and land.has_method("firm_key"):
+		var firm_key: Vector3i = land.call("firm_key")
+		all_anew = all_anew or firm_key != _firm_key
+		_firm_key = firm_key
 	var native := native_stepper()
 	var try_native := native != null and not direct_mode and _ensure_native_heightfield(native, ground_ref)
 	if try_native:
@@ -1121,13 +1128,13 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 				var eb := nodes[i]
 				if is_instance_valid(eb):
 					flush_clocks_to(i, eb)
-					if eb.soa_dirty or cloak_toggled:
+					if eb.soa_dirty or all_anew:
 						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 					_push_slot_to_native(native, i, eb)
 			_dirty_queue.clear()
 			_dirty_mark.fill(0)
 			_native_synced = true
-		elif cloak_toggled:
+		elif all_anew:
 			for i in n:
 				var eb := nodes[i]
 				if is_instance_valid(eb):
@@ -1169,7 +1176,7 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			if not is_instance_valid(eb):
 				flags[i] = 0
 				continue
-			if eb.soa_dirty or cloak_toggled:
+			if eb.soa_dirty or all_anew:
 				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 
 	# 1. Step unique Swarm racks ONCE per rack per tick only when a live, unfrozen batched drone steps
@@ -1522,6 +1529,8 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 					spatial_cx[i] = ncx
 					spatial_cz[i] = ncz
 					spatial_hash.relocate(eb)
+					if mode != 2 and eb.over_open_sky() and not eb.on_firm_ground():
+						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 			if batch_id[i] >= 0 and proxy_slot[i] >= 0:
 				_mm_idx.append(i)
 		EnemyBase.soa_syncing = false
@@ -2037,6 +2046,8 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 			EVT_RELOCATE:
 				if spatial_hash != null:
 					spatial_hash.relocate(eb)
+				if (flags[i] & FLAG_SWARM) == 0 and eb.over_open_sky() and not eb.on_firm_ground():
+					_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 			EVT_MM_CUSTOM:
 				var bid := batch_id[i]
 				var pslot := proxy_slot[i]
