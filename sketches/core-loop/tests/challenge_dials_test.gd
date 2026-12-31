@@ -119,7 +119,8 @@ func _rules() -> void:
 				# The counter-pulse and the pack pressure dials are absolute values whose identity is 0 (off).
 				ident = ident and (float(x) == 1.0 or key.contains("counter") or (key in PRESSURE_ZERO and float(x) == 0.0))
 		else:
-			ident = float(d) == 1.0 or key == "brindle.combo" or key.ends_with(".combo") or key.ends_with(".weak_points")
+			# The crowd rhythm is a switch: it ships off.
+			ident = float(d) == (0.0 if key == "mobs.rhythm" else 1.0) or key == "brindle.combo" or key.ends_with(".combo") or key.ends_with(".weak_points")
 		if not ident:
 			_t.check("identity default " + key, false)
 	_t.eq("wave 37 D4: terrain stops shells across all stages", ChallengeDials.value("hazard.shell_cover_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
