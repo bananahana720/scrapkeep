@@ -20,6 +20,7 @@ var _told := []
 var _hand := INF
 var _shut := INF
 var _pane := INF
+var _lamp := INF
 
 
 func _init(rim := 84.0) -> void:
@@ -63,8 +64,12 @@ static func tell(mat: ShaderMaterial, reading: Reading) -> void:
 	mat.set_shader_parameter("crack", reading.crack)
 	mat.set_shader_parameter("beds", float(reading.beds))
 	mat.set_shader_parameter("plates_on", float(reading.plates))
-	mat.set_shader_parameter("lamp", lamp_of(reading) * lerpf(0.4, 1.0, reading.wake))
+	mat.set_shader_parameter("lamp", _lamp_told(reading))
 	mat.set_shader_parameter("wake", reading.wake)
+
+
+static func _lamp_told(reading: Reading) -> float:
+	return lamp_of(reading) * lerpf(0.4, 1.0, reading.wake)
 
 
 # With little left the gauge's own lamps give out: two dips and a rest.
@@ -76,14 +81,14 @@ static func lamp_of(reading: Reading) -> float:
 
 
 func show_reading(reading: Reading) -> void:
-	var now := [reading.cap, reading.lost, reading.gift, reading.low, reading.crack, reading.beds, reading.plates, lamp_of(reading), snappedf(reading.wake, 0.01)]
+	var now := [reading.cap, reading.lost, reading.gift, reading.low, reading.crack, reading.beds, reading.plates, snappedf(reading.wake, 0.01)]
 	if now != _told:
 		_told = now
 		tell(_mat, reading)
 	swing(reading)
 
 
-# The hand, the disc behind it and the flag, for every frame.
+# The hand, the disc behind it, the flag and the lamps, for every frame: a dip is over before the next long look.
 func swing(reading: Reading) -> void:
 	var hand := clampf(reading.hand(), -0.03, 1.03)
 	if absf(hand - _hand) > 0.0004:
@@ -93,6 +98,10 @@ func swing(reading: Reading) -> void:
 	if absf(shut - _shut) > 0.0004:
 		_shut = shut
 		_mat.set_shader_parameter("shutter", shut)
+	var lamp := _lamp_told(reading)
+	if absf(lamp - _lamp) > 0.004:
+		_lamp = lamp
+		_mat.set_shader_parameter("lamp", lamp)
 	if reading.pane != _pane:
 		_pane = reading.pane
 		_mat.set_shader_parameter("pane", _pane)

@@ -35,6 +35,7 @@ Order of carriers: shape, motion, colour, spatial sound, then words. A sign is a
 
 - Colour never works alone. Every colour has a shape beside it that says the same.
 - Older code still uses amber for other things. Do not add to it, and correct it where you are working anyway.
+- `npm run sketch:lint` counts red outside attack code, and every amber, per file (L78). A new one says in a comment what it warns of (`danger: <what hits the player>`) or shows (`goal: <what it points at>`). If you can't write that line honestly, take another colour.
 - A key hint shows what the key does right now. No hint for a key that does nothing, and no goal sign once the goal is paid.
 - Say what to do or what it does, not what it is called: "COOL THE BALL", "Repairs your ball".
 - At most five moving messages at once. Nothing talks over a fight.
@@ -65,6 +66,10 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 - A warning is made clear by its character, not by being louder than the ball's own blow. You can tell who is attacking.
 - Sounds that repeat may vary. Warnings, rewards and tuned sounds never do, because their exact sound is the message.
 - The music keeps its room. The chosen tracks stand.
+- Each world has its own musical character, not a variation of the first world's. World by world the stakes and the intensity rise. The common ground is jazzy electro you could dance to.
+- Every harder phase of a boss answers in the music: a build, a drop you feel, then more energy than before. A hollow, thin or missing drop is a fault.
+- Fit a take to the tempo by resampling. Time-stretching and stereo widening were tried and rejected by ear: both made it hollow.
+- Numbers find faults in music, they do not choose it. The owner picks by ear, from takes without names.
 
 ## Speed
 
