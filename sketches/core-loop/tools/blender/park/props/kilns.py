@@ -59,7 +59,7 @@ def pot(p, loc, r, h, col, segs=10, lip=True):
     outline = [(r * 0.58, 0), (r * 0.9, h * 0.3), (r, h * 0.56), (r * 0.86, h * 0.8)]
     outline += [(r * 0.6, h * 0.9), (r * 0.68, h)] if lip else [(r * 0.8, h)]
     lathe(p, loc, outline, col, segs)
-    p.cyl(outline[-1][0] * 0.82, 0.02, (loc[0], loc[1], loc[2] + h), shade(TEA, 0.6), segs=segs, style="flat")
+    p.cyl(outline[-1][0] * 0.82, 0.06, (loc[0], loc[1], loc[2] + h - 0.02), shade(TEA, 0.6), segs=segs, style="flat")
 
 
 def bowl(p, loc, r, col, segs=10, turn=1.0):
@@ -91,6 +91,22 @@ def broom(p, x, y, z, length, col=STRAW, lean=0.0):
     p.cyl(0.24, 0.5, (x + lean * 1.2, y, z - length - 0.32), col, segs=8, r2=0.1, style="soft")
 
 
+HEAP = ((1.0, 0.0), (0.88, 0.34), (0.62, 0.72), (0.32, 0.94), (0.08, 1.0))
+
+
+def heap(p, r, h, col):
+    lathe(p, (0, 0, 0), [(r * k, h * z) for k, z in HEAP], col, 14)
+
+
+def on_heap(x, y, r, h, sunk):
+    """The skin of a heap at x, y, less `sunk`, or the ground beside it."""
+    at = math.hypot(x, y) / r * 1.1
+    for (k0, z0), (k1, z1) in zip(HEAP, HEAP[1:]):
+        if k1 <= at <= k0:
+            return h * (z0 + (z1 - z0) * (k0 - at) / (k0 - k1)) - sunk
+    return h - sunk if at < 1.0 else 0.0
+
+
 def trestle(p, w, h, col=WOOD_G, d=0.55):
     for s in (-1, 1):
         p.beam((s * w / 2, -d, 0), (s * w / 2, 0, h), 0.13, col)
@@ -105,20 +121,21 @@ def pot_stack(p, v, rng):
     glaze = {"a": (CELADON, CRACKLE), "b": (TEA, CELADON), "c": (CRACKLE, TEA)}[v]
     p.box((3.0, 1.3, 0.12), (0, 0, 0.14), WOOD_G)
     for s in (-1, 1):
-        p.box((0.16, 1.3, 0.1), (s * 1.1, 0, 0.05), WOOD_D)
+        p.box((0.16, 1.3, 0.16), (s * 1.1, 0, 0.08), WOOD_D)
     if v == "c":
         for i in range(3):
             pot(p, (-0.95 + i * 0.95, 0.05, 0.2), 0.46, 1.25, tint(glaze[i % 2], rng, 0.05), segs=12)
         for i in range(2):
-            bowl(p, (-0.48 + i * 0.95, -0.42, 0.2), 0.24, tint(glaze[1], rng, 0.05))
+            bowl(p, (-0.48 + i * 0.95, -0.42, 0.16), 0.24, tint(glaze[1], rng, 0.05))
     else:
         for i in range(4):
             for j in range(2):
-                pot(p, (-1.05 + i * 0.7, -0.33 + j * 0.66, 0.2), 0.3, 0.72, tint(glaze[(i + j) % 2], rng, 0.05))
+                pot(p, (-1.05 + i * 0.7, -0.33 + j * 0.66, 0.16), 0.3, 0.72, tint(glaze[(i + j) % 2], rng, 0.05))
+        p.box((2.6, 1.0, 0.06), (0, 0, 0.91), WOOD)
         for i in range(3):
-            pot(p, (-0.7 + i * 0.7, 0, 0.94), 0.27, 0.6, tint(glaze[i % 2], rng, 0.05))
+            pot(p, (-0.7 + i * 0.7, 0, 0.93), 0.27, 0.6, tint(glaze[i % 2], rng, 0.05))
         if v == "b":
-            bowl(p, (1.05, 0.33, 0.94), 0.26, CRACKLE, turn=-1)
+            bowl(p, (1.05, 0.2, 0.93), 0.26, CRACKLE, turn=-1)
 
 
 @K.kind("ware_rack", tags=["ware"], variants="ab",
@@ -139,9 +156,9 @@ def ware_rack(p, v, rng):
             col = tint((BISCUIT, CLAY, BISCUIT, CELADON)[k % 4], rng, 0.05)
             x = -w / 2 + 0.3 + i * (w - 0.6) / (n - 1)
             if k % 2:
-                bowl(p, (x, 0, z + 0.04), 0.24, col, segs=8, turn=-1)
+                bowl(p, (x, 0, z + 0.015), 0.24, col, segs=8, turn=-1)
             else:
-                pot(p, (x, 0, z + 0.04), 0.19, 0.42, col, segs=8, lip=False)
+                pot(p, (x, 0, z + 0.015), 0.19, 0.42, col, segs=8, lip=False)
 
 
 @K.kind("saggar_row", tags=["ware"], variants="abc",
@@ -152,8 +169,8 @@ def saggar_row(p, v, rng):
         x, y = (i - (len(tall) - 1) / 2) * 1.12, 0.12 * (-1) ** i
         for k in range(n):
             saggar(p, (x + rng.uniform(-0.03, 0.03), y + rng.uniform(-0.03, 0.03), k * 0.44), 0.52, 0.44, tint(FIREBRICK if (i + k) % 3 else CLAY, rng, 0.08))
-        p.cyl(0.55, 0.08, (x, y, n * 0.44 + 0.03), tint(FIREBRICK, rng, 0.05), segs=12, style="flat")
-    p.cyl(0.52, 0.09, ((len(tall) / 2) * 1.12 + 0.05, -0.55, 0.42), BISCUIT, segs=12, rot=(0.0, 1.2, 0.3), style="hard_smooth")
+        p.cyl(0.55, 0.08, (x, y, n * 0.44 + 0.01), tint(FIREBRICK, rng, 0.05), segs=12, style="flat")
+    p.cyl(0.52, 0.09, ((len(tall) / 2) * 1.12 + 0.05, -0.55, 0.49), BISCUIT, segs=12, rot=(0.0, 1.2, 0.3), style="hard_smooth")
 
 
 @K.kind("brick_pile", tags=["brick"], variants="abc",
@@ -183,16 +200,17 @@ def brick_pile(p, v, rng):
         story="Coal tipped beside the fire it feeds, a shovel standing in it.")
 def coal_heap(p, v, rng):
     s = 1.0 if v == "a" else 0.72
-    p.ico(1.3 * s, (0, 0, 0.05), COAL, scale=(1.45, 1.2, 0.5), subdiv=2, style="flat", jit=0.09)
+    heap(p, 1.75 * s, 0.72 * s, COAL)
     for i in range(22 if v == "a" else 14):
         a = TAU * i * 0.381966
-        r = s * rng.uniform(0.3, 1.75)
-        z = max(0.07, 0.62 * s * (1 - (r / (1.55 * s)) ** 2))
-        p.ico(rng.uniform(0.11, 0.24), (r * math.cos(a) * 1.15, r * math.sin(a), z), tint(COAL, rng, 0.1), subdiv=1, style="flat", jit=0.03)
-    shovel(p, (0.35 * s, -0.7 * s, 0.6 * s), (0.75 * s, -1.4 * s, 1.75))
+        r = s * rng.uniform(0.3, 1.5)
+        x, y = r * math.cos(a) * 1.15, r * math.sin(a)
+        lump = rng.uniform(0.11, 0.24)
+        p.ico(lump, (x, y, max(lump * 0.9, on_heap(x, y, 1.75 * s, 0.72 * s, 0.04))), tint(COAL, rng, 0.1), subdiv=1, style="flat", jit=0.03)
+    shovel(p, (0.3 * s, -0.55 * s, 0.42 * s), (0.75 * s, -1.4 * s, 1.75))
     if v == "b":
-        p.cyl(0.34, 0.5, (-1.5, -0.4, 0.25), IRON, segs=10, r2=0.42, style="hard_smooth")
-        p.cyl(0.36, 0.05, (-1.5, -0.4, 0.47), COAL, segs=10, style="flat")
+        p.cyl(0.34, 0.5, (-1.3, -0.4, 0.25), IRON, segs=8, r2=0.42, style="flat")
+        p.cyl(0.36, 0.05, (-1.3, -0.4, 0.47), COAL, segs=10, style="flat")
 
 
 @K.kind("broom_rack", tags=["tool"], variants="ab",
@@ -201,9 +219,9 @@ def broom_rack(p, v, rng):
     w = 2.3 if v == "a" else 1.6
     trestle(p, w, 2.2)
     for i in range(4 if v == "a" else 2):
-        broom(p, -w / 2 + 0.38 + i * 0.5, -0.12, 2.12, 1.2 + 0.1 * (i % 2), tint(STRAW, rng, 0.08), 0.04 * (i - 1))
+        broom(p, -w / 2 + 0.38 + i * 0.5, -0.08, 2.2, 1.2 + 0.1 * (i % 2), tint(STRAW, rng, 0.08), 0.04 * (i - 1))
     x = w / 2 - 0.25
-    p.rod((x, 0.12, 2.12), (x, 0.12, 0.5), 0.03, WOOD, segs=5)
+    p.rod((x, 0.09, 2.2), (x, 0.12, 0.5), 0.03, WOOD, segs=5)
     p.box((0.6, 0.07, 0.08), (x, 0.12, 0.5), WOOD_D)
     for i in range(5):
         p.box((0.04, 0.05, 0.2), (x - 0.24 + i * 0.12, 0.12, 0.38), IRON)
@@ -235,7 +253,7 @@ def timber_rick(p, v, rng):
     for k in range(rows):
         for i in range(cols - (k == rows - 1) * 2):
             y = (i - (cols - 1) / 2) * 0.34 + 0.16 * (k % 2)
-            p.cyl(0.18, 2.5 + rng.uniform(-0.15, 0.15), (rng.uniform(-0.08, 0.08), y, 0.18 + k * 0.29), tint((WOOD_D, WOOD_G, WOOD)[(i + k) % 3], rng, 0.08), segs=7, rot=(0, FLAT, 0), style="flat")
+            p.cyl(0.18, 2.5 + rng.uniform(-0.15, 0.15), (rng.uniform(-0.08, 0.08), y, 0.18 + k * 0.27), tint((WOOD_D, WOOD_G, WOOD)[(i + k) % 3], rng, 0.08), segs=7, rot=(0, FLAT, 0), style="flat")
     for s in (-1, 1):
         for x in (-0.8, 0.8):
             p.beam((x, s * (cols * 0.17 + 0.16), 0), (x, s * (cols * 0.17 + 0.26), rows * 0.3 + 0.25), 0.11, WOOD_G)
@@ -285,7 +303,7 @@ def salt_sacks(p, v, rng):
     p.cyl(0.36, 0.62, (0.55, -0.72, 0.31), SACK, segs=12, r2=0.33, style="soft", jit=0.02)
     p.ico(0.31, (0.55, -0.72, 0.62), SALT, scale=(1, 1, 0.5), subdiv=1, style="soft")
     p.rod((0.6, -0.72, 0.66), (0.86, -0.95, 1.08), 0.028, WOOD, segs=5)
-    p.ico(0.62, (-0.5, -0.8, 0.02), SALT, scale=(1.2, 0.9, 0.3), subdiv=1, style="soft")
+    p.ico(0.62, (-0.5, -0.8, 0.08), SALT, scale=(1.2, 0.9, 0.2), subdiv=1, style="soft")
 
 
 @K.kind("clay_tub", tags=["clay"], variants="ab",
@@ -315,7 +333,7 @@ def glaze_board(p, v, rng):
             if v == "b" and (r * 6 + c) in (7, 22, 23):
                 continue
             z = 0.88 + r * 0.31
-            p.box((0.24, 0.05, 0.24), (-0.78 + c * 0.31, -0.24 + (z - 1.35) * 0.1, z), tint(cols[(r + c * 2) % 5], rng, 0.08), rot=(-0.1, 0, 0), style="fine")
+            p.box((0.24, 0.05, 0.24), (-0.78 + c * 0.31, -0.205 + (z - 1.35) * 0.1, z), tint(cols[(r + c * 2) % 5], rng, 0.08), rot=(-0.1, 0, 0), style="fine")
 
 
 @K.kind("hand_barrow", tags=["cart"], variants="ab",
@@ -333,21 +351,21 @@ def hand_barrow(p, v, rng):
     if v == "a":
         for i in range(3):
             for j in range(2):
-                pot(p, (-0.24 + j * 0.48, -0.32 + i * 0.4, 0.62), 0.2, 0.44, tint((CELADON, BISCUIT)[(i + j) % 2], rng, 0.05), segs=8, lip=False)
+                pot(p, (-0.24 + j * 0.48, -0.32 + i * 0.4, 0.57), 0.2, 0.44, tint((CELADON, BISCUIT)[(i + j) % 2], rng, 0.05), segs=8, lip=False)
     else:
         for i in range(8):
-            p.box((0.46, 0.22, 0.15), (-0.24 + 0.48 * (i % 2), -0.36 + (i // 2 % 2) * 0.5, 0.69 + 0.15 * (i // 4)), tint(BRICK, rng, 0.1), style="fine")
+            p.box((0.46, 0.22, 0.15), (-0.24 + 0.48 * (i % 2), -0.36 + (i // 2 % 2) * 0.5, 0.665 + 0.145 * (i // 4) - 0.045 * (i // 2 % 2)), tint(BRICK, rng, 0.1), style="fine")
 
 
 @K.kind("sherd_heap", tags=["ware"], variants="abc",
         story="Pots that cracked in the fire, kept: ground small, they go into the next clay.")
 def sherd_heap(p, v, rng):
     s = {"a": 1.0, "b": 0.7, "c": 1.25}[v]
-    p.ico(1.0 * s, (0, 0, 0), shade(BISCUIT, 0.8), scale=(1.4, 1.1, 0.36), subdiv=2, style="flat", jit=0.05)
+    heap(p, 1.35 * s, 0.4 * s, shade(BISCUIT, 0.8))
     for i in range(int(20 * s)):
         a = TAU * i * 0.381966
         r = 1.45 * s * math.sqrt((i + 0.5) / (20 * s))
-        z = 0.34 * s * max(0.0, 1 - (r / (1.45 * s)) ** 2) + 0.05
+        z = max(0.05, on_heap(r * math.cos(a), r * math.sin(a), 1.35 * s, 0.4 * s, 0.04))
         col = tint((CELADON, BISCUIT, TEA, CRACKLE, CLAY)[i % 5], rng, 0.08)
         big = rng.uniform(0.16, 0.32)
         p.cyl(big, big * 0.8, (r * math.cos(a), r * math.sin(a), z), col, segs=6, r2=big * 0.5,
@@ -360,7 +378,7 @@ def sherd_heap(p, v, rng):
 def casting_flask(p, v, rng):
     r = 1.0 if v == "a" else 0.75
     for k, (z, rr) in enumerate(((0.1, 1.12), (0.55, 1.05), (1.0, 0.9))):
-        p.torus(r * rr, 0.055, (0, 0, z), IRON, major=20, minor=5, style="flat")
+        p.torus(r * rr, 0.055, (0, 0, z), IRON, major=16, minor=4, style="flat")
     p.cyl(r * 1.08, 0.5, (0, 0, 0.27), tint(CLAY, rng, 0.04), segs=18, r2=r * 1.02, style="flat")
     p.cyl(r * 1.02, 0.55, (0, 0, 0.78), tint(CLAY, rng, 0.04), segs=18, r2=r * 0.84, style="flat")
     p.cyl(r * 0.6, 0.04, (0, 0, 1.06), shade(TEA, 0.6), segs=14, style="flat")
@@ -377,8 +395,8 @@ def casting_flask(p, v, rng):
         story="A pouring ladle resting in its fork, scraped clean, its long handles for two.")
 def ladle_stand(p, v, rng):
     for s in (-1, 1):
-        p.beam((s * 0.95, -0.4, 0), (s * 0.95, 0, 0.72), 0.12, WOOD_D)
-        p.beam((s * 0.95, 0.4, 0), (s * 0.95, 0, 0.72), 0.12, WOOD_G)
+        p.beam((s * 0.95, -0.4, 0), (s * 0.95, 0, 0.78), 0.12, WOOD_D)
+        p.beam((s * 0.95, 0.4, 0), (s * 0.95, 0, 0.78), 0.12, WOOD_G)
         p.rod((s * 0.4, 0, 0.8), (s * 1.9, 0, 0.8), 0.04, IRON, segs=6)
     p.torus(0.4, 0.05, (0, 0, 0.8), IRON, major=16, minor=5)
     p.cyl(0.3, 0.62, (0, 0, 0.62), LAVA, segs=14, r2=0.39, style="hard_smooth")

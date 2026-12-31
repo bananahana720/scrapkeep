@@ -17,12 +17,12 @@
       "res://assets/models/park/props/kilns/pot_stack_a_lod2.glb"
      ],
      "tris": [
-      1804,
-      902,
-      263
+      1832,
+      916,
+      267
      ],
      "radius": 1.623,
-     "height": 1.55
+     "height": 1.54
     },
     "b": {
      "lod": [
@@ -31,12 +31,12 @@
       "res://assets/models/park/props/kilns/pot_stack_b_lod2.glb"
      ],
      "tris": [
-      1880,
-      940,
-      275
+      1908,
+      954,
+      280
      ],
      "radius": 1.623,
-     "height": 1.55
+     "height": 1.54
     },
     "c": {
      "lod": [
@@ -47,7 +47,7 @@
      "tris": [
       836,
       418,
-      123
+      124
      ],
      "radius": 1.623,
      "height": 1.46
@@ -84,7 +84,7 @@
      "tris": [
       1536,
       768,
-      282
+      360
      ],
      "radius": 1.518,
      "height": 2.9
@@ -110,7 +110,7 @@
       296
      ],
      "radius": 1.958,
-     "height": 2.32
+     "height": 2.25
     },
     "b": {
      "lod": [
@@ -119,12 +119,12 @@
       "res://assets/models/park/props/kilns/saggar_row_b_lod2.glb"
      ],
      "tris": [
-      1028,
-      514,
-      154
+      1048,
+      524,
+      156
      ],
      "radius": 1.459,
-     "height": 1.445
+     "height": 1.37
     },
     "c": {
      "lod": [
@@ -133,12 +133,12 @@
       "res://assets/models/park/props/kilns/saggar_row_c_lod2.glb"
      ],
      "tris": [
-      1928,
-      964,
-      288
+      1908,
+      954,
+      286
      ],
      "radius": 2.485,
-     "height": 1.88
+     "height": 1.81
     }
    }
   },
@@ -207,12 +207,12 @@
       "res://assets/models/park/props/kilns/coal_heap_a_lod2.glb"
      ],
      "tris": [
-      628,
-      313,
-      75
+      684,
+      341,
+      89
      ],
-     "radius": 2.073,
-     "height": 2.365
+     "radius": 1.75,
+     "height": 1.824
     },
     "b": {
      "lod": [
@@ -221,12 +221,12 @@
       "res://assets/models/park/props/kilns/coal_heap_b_lod2.glb"
      ],
      "tris": [
-      984,
-      492,
-      144
+      588,
+      294,
+      135
      ],
-     "radius": 1.653,
-     "height": 2.174
+     "radius": 1.543,
+     "height": 1.817
     }
    }
   },
@@ -434,8 +434,8 @@
       1078,
       322
      ],
-     "radius": 1.316,
-     "height": 1.219
+     "radius": 1.318,
+     "height": 1.112
     },
     "b": {
      "lod": [
@@ -448,8 +448,8 @@
       938,
       280
      ],
-     "radius": 1.152,
-     "height": 1.219
+     "radius": 1.163,
+     "height": 1.112
     }
    }
   },
@@ -506,7 +506,7 @@
      "tris": [
       872,
       436,
-      204
+      164
      ],
      "radius": 1.051,
      "height": 2.106
@@ -546,7 +546,7 @@
       281
      ],
      "radius": 1.375,
-     "height": 1.073
+     "height": 1.023
     },
     "b": {
      "lod": [
@@ -560,7 +560,7 @@
       274
      ],
      "radius": 1.375,
-     "height": 0.918
+     "height": 0.888
     }
    }
   },
@@ -578,12 +578,12 @@
       "res://assets/models/park/props/kilns/sherd_heap_a_lod2.glb"
      ],
      "tris": [
-      632,
-      316,
-      144
+      688,
+      344,
+      200
      ],
-     "radius": 1.747,
-     "height": 1.377
+     "radius": 1.69,
+     "height": 1.273
     },
     "b": {
      "lod": [
@@ -592,12 +592,12 @@
       "res://assets/models/park/props/kilns/sherd_heap_b_lod2.glb"
      ],
      "tris": [
-      512,
-      256,
-      119
+      568,
+      284,
+      164
      ],
-     "radius": 1.215,
-     "height": 1.188
+     "radius": 1.174,
+     "height": 1.175
     },
     "c": {
      "lod": [
@@ -606,12 +606,12 @@
       "res://assets/models/park/props/kilns/sherd_heap_c_lod2.glb"
      ],
      "tris": [
-      732,
-      366,
-      127
+      788,
+      394,
+      180
      ],
-     "radius": 2.044,
-     "height": 1.553
+     "radius": 2.035,
+     "height": 1.392
     }
    }
   },
@@ -629,9 +629,9 @@
       "res://assets/models/park/props/kilns/casting_flask_a_lod2.glb"
      ],
      "tris": [
-      1028,
-      514,
-      150
+      812,
+      406,
+      148
      ],
      "radius": 1.204,
      "height": 1.089
@@ -643,9 +643,9 @@
       "res://assets/models/park/props/kilns/casting_flask_b_lod2.glb"
      ],
      "tris": [
-      1600,
-      800,
-      236
+      1384,
+      692,
+      204
      ],
      "radius": 1.488,
      "height": 1.107
@@ -671,7 +671,7 @@
       210
      ],
      "radius": 1.9,
-     "height": 0.96
+     "height": 0.959
     },
     "b": {
      "lod": [
@@ -685,7 +685,7 @@
       326
      ],
      "radius": 1.971,
-     "height": 0.96
+     "height": 0.959
     }
    }
   },

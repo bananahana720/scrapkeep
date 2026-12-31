@@ -536,10 +536,10 @@
    "id": "moulding_2",
    "template": "moulding",
    "at": [
-    175.0,
-    -16.0
+    171.4,
+    -20.8
    ],
-   "yaw_deg": 111.8,
+   "yaw_deg": 128.0,
    "near": "the pits"
   },
   {
@@ -616,10 +616,10 @@
    "id": "mending_10",
    "template": "mending",
    "at": [
-    178.0,
-    -44.0
+    176.3,
+    -32.1
    ],
-   "yaw_deg": 166.5,
+   "yaw_deg": 165.0,
    "near": "the way past"
   },
   {
@@ -756,10 +756,10 @@
    "id": "firing_24",
    "template": "firing",
    "at": [
-    190.0,
-    276.0
+    188.6,
+    276.5
    ],
-   "yaw_deg": 47.0,
+   "yaw_deg": 43.2,
    "near": "the fire it feeds"
   },
   {
@@ -981,5 +981,5 @@
   ],
   "seed": 43
  },
- "pin": 3475685842
+ "pin": 2525936678
 }

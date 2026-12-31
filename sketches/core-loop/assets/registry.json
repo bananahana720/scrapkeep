@@ -39934,7 +39934,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "casting_flask variant a LOD0 (1028 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; polished and baked."
+    "notes": "casting_flask variant a LOD0 (812 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -39962,7 +39962,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "casting_flask variant a LOD1 (514 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "casting_flask variant a LOD1 (406 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -39972,12 +39972,12 @@
     ],
     "max": [
      1.175,
-     1.0886,
+     1.0881,
      1.175
     ],
     "size": [
      2.35,
-     1.0886,
+     1.0881,
      2.35
     ]
    }
@@ -39990,23 +39990,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "casting_flask variant a LOD2 (150 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "casting_flask variant a LOD2 (148 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.1987,
+     -1.2091,
      0,
-     -1.1858
+     -1.175
     ],
     "max": [
-     1.1903,
-     1.0879,
-     1.1903
+     1.1959,
+     1.0876,
+     1.1989
     ],
     "size": [
-     2.389,
-     1.0879,
-     2.3761
+     2.405,
+     1.0876,
+     2.3739
     ]
    }
   },
@@ -40018,7 +40018,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "casting_flask variant b LOD0 (1600 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; polished and baked."
+    "notes": "casting_flask variant b LOD0 (1384 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -40046,7 +40046,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "casting_flask variant b LOD1 (800 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "casting_flask variant b LOD1 (692 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -40055,12 +40055,12 @@
      -0.895
     ],
     "max": [
-     1.4725,
+     1.4743,
      1.1058,
      0.895
     ],
     "size": [
-     2.945,
+     2.9468,
      1.1058,
      1.79
     ]
@@ -40074,23 +40074,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "casting_flask variant b LOD2 (236 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "casting_flask variant b LOD2 (204 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5074,
+     -1.4439,
      0,
-     -0.8772
+     -0.9111
     ],
     "max": [
      1.4638,
-     1.0973,
-     0.8905
+     1.097,
+     0.911
     ],
     "size": [
-     2.9712,
-     1.0973,
-     1.7677
+     2.9077,
+     1.097,
+     1.8221
     ]
    }
   },
@@ -40270,23 +40270,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "coal_heap variant a LOD0 (628 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; polished and baked."
+    "notes": "coal_heap variant a LOD0 (684 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.9973,
+     -1.75,
      0,
-     -1.8041
+     -1.7061
     ],
     "max": [
-     1.9973,
-     2.3647,
-     1.8041
+     1.75,
+     1.8243,
+     1.7061
     ],
     "size": [
-     3.9946,
-     2.3647,
-     3.6082
+     3.5,
+     1.8243,
+     3.4122
     ]
    }
   },
@@ -40298,23 +40298,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "coal_heap variant a LOD1 (313 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coal_heap variant a LOD1 (341 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.9973,
+     -1.75,
      0,
-     -1.81
+     -1.7061
     ],
     "max": [
-     1.9973,
-     2.3766,
-     1.7496
+     1.75,
+     1.8145,
+     1.7061
     ],
     "size": [
-     3.9946,
-     2.3766,
-     3.5596
+     3.5,
+     1.8145,
+     3.4122
     ]
    }
   },
@@ -40326,23 +40326,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "coal_heap variant a LOD2 (75 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coal_heap variant a LOD2 (89 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.9376,
+     -1.7095,
      0,
-     -1.7762
+     -1.6146
     ],
     "max": [
-     1.9808,
-     2.3766,
-     1.7454
+     1.7298,
+     1.7954,
+     1.6146
     ],
     "size": [
-     3.9184,
-     2.3766,
-     3.5216
+     3.4393,
+     1.7954,
+     3.2292
     ]
    }
   },
@@ -40354,23 +40354,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "coal_heap variant b LOD0 (984 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; polished and baked."
+    "notes": "coal_heap variant b LOD0 (588 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6076,
+     -1.49,
      0,
-     -1.2753
+     -1.2284
     ],
     "max": [
-     1.6076,
-     2.1742,
-     1.2753
+     1.49,
+     1.817,
+     1.2284
     ],
     "size": [
-     3.2152,
-     2.1742,
-     2.5506
+     2.98,
+     1.817,
+     2.4568
     ]
    }
   },
@@ -40382,23 +40382,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "coal_heap variant b LOD1 (492 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coal_heap variant b LOD1 (294 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.607,
+     -1.49,
      0,
-     -1.2753
+     -1.2309
     ],
     "max": [
-     1.6076,
-     2.1765,
-     1.2753
+     1.49,
+     1.8232,
+     1.2309
     ],
     "size": [
-     3.2146,
-     2.1765,
-     2.5506
+     2.98,
+     1.8232,
+     2.4618
     ]
    }
   },
@@ -40410,23 +40410,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "coal_heap variant b LOD2 (144 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coal_heap variant b LOD2 (135 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.612,
+     -1.4595,
      0,
-     -1.312
+     -1.2807
     ],
     "max": [
-     1.6182,
-     2.1765,
-     1.3082
+     1.4789,
+     1.8055,
+     1.2807
     ],
     "size": [
-     3.2302,
-     2.1765,
-     2.6202
+     2.9384,
+     1.8055,
+     2.5614
     ]
    }
   },
@@ -40494,7 +40494,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "glaze_board variant a LOD2 (204 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "glaze_board variant a LOD2 (164 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -40504,12 +40504,12 @@
     ],
     "max": [
      1,
-     2.1129,
+     2.1158,
      0.4298
     ],
     "size": [
      2,
-     2.1129,
+     2.1158,
      0.8615
     ]
    }
@@ -40616,12 +40616,12 @@
     ],
     "max": [
      0.4775,
-     1.0726,
+     1.0226,
      1.3061
     ],
     "size": [
      0.955,
-     1.0726,
+     1.0226,
      2.6122
     ]
    }
@@ -40644,12 +40644,12 @@
     ],
     "max": [
      0.4738,
-     1.0767,
+     1.0267,
      1.3139
     ],
     "size": [
      0.9476,
-     1.0767,
+     1.0267,
      2.62
     ]
    }
@@ -40672,12 +40672,12 @@
     ],
     "max": [
      0.4541,
-     1.0761,
+     1.0216,
      1.3143
     ],
     "size": [
      0.9119,
-     1.0761,
+     1.0216,
      2.6111
     ]
    }
@@ -40700,12 +40700,12 @@
     ],
     "max": [
      0.4775,
-     0.9176,
+     0.8876,
      1.3061
     ],
     "size": [
      0.955,
-     0.9176,
+     0.8876,
      2.6122
     ]
    }
@@ -40728,12 +40728,12 @@
     ],
     "max": [
      0.4738,
-     0.9138,
+     0.8838,
      1.3093
     ],
     "size": [
      0.9476,
-     0.9138,
+     0.8838,
      2.6154
     ]
    }
@@ -40756,12 +40756,12 @@
     ],
     "max": [
      0.4719,
-     0.915,
+     0.885,
      1.3139
     ],
     "size": [
      0.9438,
-     0.915,
+     0.885,
      2.62
     ]
    }
@@ -40784,12 +40784,12 @@
     ],
     "max": [
      1.9,
-     0.9596,
+     0.9587,
      0.4414
     ],
     "size": [
      3.8,
-     0.9596,
+     0.9587,
      0.8828
     ]
    }
@@ -40812,12 +40812,12 @@
     ],
     "max": [
      1.9,
-     0.9596,
+     0.9587,
      0.4404
     ],
     "size": [
      3.8,
-     0.9596,
+     0.9587,
      0.8808
     ]
    }
@@ -40840,12 +40840,12 @@
     ],
     "max": [
      1.9,
-     0.9535,
+     0.9534,
      0.4481
     ],
     "size": [
      3.8,
-     0.9535,
+     0.9534,
      0.8962
     ]
    }
@@ -40868,12 +40868,12 @@
     ],
     "max": [
      1.9,
-     0.9596,
+     0.9587,
      0.9293
     ],
     "size": [
      3.8,
-     0.9596,
+     0.9587,
      1.8586
     ]
    }
@@ -40896,12 +40896,12 @@
     ],
     "max": [
      1.9,
-     0.9596,
+     0.9587,
      0.9282
     ],
     "size": [
      3.8,
-     0.9596,
+     0.9587,
      1.8557
     ]
    }
@@ -40920,17 +40920,17 @@
     "min": [
      -1.9,
      0,
-     -0.9268
+     -0.9267
     ],
     "max": [
      1.9,
-     0.9535,
+     0.9534,
      0.9282
     ],
     "size": [
      3.8,
-     0.9535,
-     1.855
+     0.9534,
+     1.8549
     ]
    }
   },
@@ -41110,7 +41110,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant a LOD0 (1804 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
+    "notes": "pot_stack variant a LOD0 (1832 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -41120,12 +41120,12 @@
     ],
     "max": [
      1.5,
-     1.55,
+     1.54,
      0.65
     ],
     "size": [
      3.0,
-     1.55,
+     1.54,
      1.3
     ]
    }
@@ -41138,23 +41138,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant a LOD1 (902 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pot_stack variant a LOD1 (916 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.4885,
      0,
-     -0.6404
+     -0.6385
     ],
     "max": [
      1.4885,
-     1.5384,
-     0.6404
+     1.5246,
+     0.6385
     ],
     "size": [
      2.977,
-     1.5384,
-     1.2808
+     1.5246,
+     1.277
     ]
    }
   },
@@ -41166,23 +41166,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant a LOD2 (263 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pot_stack variant a LOD2 (267 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.5,
      0,
-     -0.6793
+     -0.678
     ],
     "max": [
      1.5,
-     1.5178,
-     0.65
+     1.509,
+     0.678
     ],
     "size": [
      3.0,
-     1.5178,
-     1.3293
+     1.509,
+     1.356
     ]
    }
   },
@@ -41194,7 +41194,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant b LOD0 (1880 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
+    "notes": "pot_stack variant b LOD0 (1908 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -41204,12 +41204,12 @@
     ],
     "max": [
      1.5,
-     1.55,
+     1.54,
      0.65
     ],
     "size": [
      3.0,
-     1.55,
+     1.54,
      1.3
     ]
    }
@@ -41222,23 +41222,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant b LOD1 (940 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pot_stack variant b LOD1 (954 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.4885,
      0,
-     -0.6404
+     -0.6385
     ],
     "max": [
      1.4885,
-     1.5384,
-     0.6404
+     1.5246,
+     0.6385
     ],
     "size": [
      2.977,
-     1.5384,
-     1.2808
+     1.5246,
+     1.277
     ]
    }
   },
@@ -41250,23 +41250,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant b LOD2 (275 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pot_stack variant b LOD2 (280 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.5,
      0,
-     -0.6793
+     -0.678
     ],
     "max": [
      1.5,
-     1.5178,
-     0.65
+     1.509,
+     0.678
     ],
     "size": [
      3.0,
-     1.5178,
-     1.3293
+     1.509,
+     1.356
     ]
    }
   },
@@ -41312,17 +41312,17 @@
     "min": [
      -1.4885,
      0,
-     -0.6404
+     -0.6385
     ],
     "max": [
      1.4885,
-     1.4487,
+     1.4446,
      0.647
     ],
     "size": [
      2.977,
-     1.4487,
-     1.2874
+     1.4446,
+     1.2855
     ]
    }
   },
@@ -41334,23 +41334,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "pot_stack variant c LOD2 (123 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pot_stack variant c LOD2 (124 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.5,
      0,
-     -0.6864
+     -0.678
     ],
     "max": [
      1.5,
-     1.4284,
+     1.3983,
      0.6566
     ],
     "size": [
      3.0,
-     1.4284,
-     1.343
+     1.3983,
+     1.3346
     ]
    }
   },
@@ -41708,12 +41708,12 @@
     ],
     "max": [
      1.8207,
-     2.3196,
+     2.25,
      0.8534
     ],
     "size": [
      3.6414,
-     2.3196,
+     2.25,
      1.7068
     ]
    }
@@ -41736,13 +41736,13 @@
     ],
     "max": [
      1.8251,
-     2.3214,
-     0.8562
+     2.247,
+     0.8607
     ],
     "size": [
      3.6458,
-     2.3214,
-     1.7096
+     2.247,
+     1.7141
     ]
    }
   },
@@ -41763,14 +41763,14 @@
      -0.8389
     ],
     "max": [
-     1.8186,
-     2.3154,
-     0.8631
+     1.8164,
+     2.2435,
+     0.8653
     ],
     "size": [
-     3.6365,
-     2.3154,
-     1.702
+     3.6343,
+     2.2435,
+     1.7042
     ]
    }
   },
@@ -41782,7 +41782,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "saggar_row variant b LOD0 (1028 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
+    "notes": "saggar_row variant b LOD0 (1048 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -41792,12 +41792,12 @@
     ],
     "max": [
      1.2613,
-     1.4452,
+     1.37,
      0.8534
     ],
     "size": [
      2.5226,
-     1.4452,
+     1.37,
      1.7068
     ]
    }
@@ -41810,7 +41810,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "saggar_row variant b LOD1 (514 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saggar_row variant b LOD1 (524 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -41820,12 +41820,12 @@
     ],
     "max": [
      1.2634,
-     1.4487,
+     1.37,
      0.8538
     ],
     "size": [
      2.5247,
-     1.4487,
+     1.37,
      1.7072
     ]
    }
@@ -41838,7 +41838,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "saggar_row variant b LOD2 (154 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saggar_row variant b LOD2 (156 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -41848,13 +41848,13 @@
     ],
     "max": [
      1.2518,
-     1.4466,
-     0.8644
+     1.36,
+     0.8612
     ],
     "size": [
      2.5103,
-     1.4466,
-     1.7012
+     1.36,
+     1.698
     ]
    }
   },
@@ -41866,7 +41866,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "saggar_row variant c LOD0 (1928 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
+    "notes": "saggar_row variant c LOD0 (1908 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -41876,12 +41876,12 @@
     ],
     "max": [
      2.3807,
-     1.8796,
+     1.81,
      0.8534
     ],
     "size": [
      4.7614,
-     1.8796,
+     1.81,
      1.7068
     ]
    }
@@ -41894,7 +41894,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "saggar_row variant c LOD1 (964 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saggar_row variant c LOD1 (954 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -41904,12 +41904,12 @@
     ],
     "max": [
      2.3847,
-     1.8818,
+     1.807,
      0.8607
     ],
     "size": [
      4.7654,
-     1.8818,
+     1.807,
      1.7141
     ]
    }
@@ -41922,7 +41922,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "saggar_row variant c LOD2 (288 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saggar_row variant c LOD2 (286 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -41932,13 +41932,13 @@
     ],
     "max": [
      2.3697,
-     1.8726,
-     0.8628
+     1.7952,
+     0.8593
     ],
     "size": [
      4.7476,
-     1.8726,
-     1.6941
+     1.7952,
+     1.6906
     ]
    }
   },
@@ -41956,17 +41956,17 @@
     "min": [
      -1.2135,
      0,
-     -0.8562
+     -0.879
     ],
     "max": [
      1.2135,
-     1.2187,
-     0.8562
+     1.1116,
+     0.879
     ],
     "size": [
      2.427,
-     1.2187,
-     1.7124
+     1.1116,
+     1.758
     ]
    }
   },
@@ -41982,19 +41982,19 @@
    },
    "bounds": {
     "min": [
-     -1.2148,
+     -1.2149,
      0,
-     -0.8562
+     -0.879
     ],
     "max": [
      1.2135,
-     1.2185,
-     0.856
+     1.1116,
+     0.8785
     ],
     "size": [
-     2.4283,
-     1.2185,
-     1.7122
+     2.4284,
+     1.1116,
+     1.7575
     ]
    }
   },
@@ -42010,19 +42010,19 @@
    },
    "bounds": {
     "min": [
-     -1.2148,
+     -1.2227,
      0,
-     -0.8423
+     -0.8651
     ],
     "max": [
      1.2101,
-     1.2094,
-     0.8566
+     1.12,
+     0.8846
     ],
     "size": [
-     2.4249,
-     1.2094,
-     1.6989
+     2.4328,
+     1.12,
+     1.7497
     ]
    }
   },
@@ -42040,17 +42040,17 @@
     "min": [
      -1.0156,
      0,
-     -0.8084
+     -0.8312
     ],
     "max": [
      1.0156,
-     1.2187,
-     0.8084
+     1.1116,
+     0.8312
     ],
     "size": [
      2.0312,
-     1.2187,
-     1.6168
+     1.1116,
+     1.6624
     ]
    }
   },
@@ -42066,19 +42066,19 @@
    },
    "bounds": {
     "min": [
-     -1.0156,
+     -1.017,
      0,
-     -0.8084
+     -0.8312
     ],
     "max": [
      1.0156,
-     1.2187,
-     0.8084
+     1.1116,
+     0.8307
     ],
     "size": [
-     2.0312,
-     1.2187,
-     1.6168
+     2.0326,
+     1.1116,
+     1.6619
     ]
    }
   },
@@ -42094,19 +42094,19 @@
    },
    "bounds": {
     "min": [
-     -1.0169,
+     -1.0248,
      0,
-     -0.7935
+     -0.8162
     ],
     "max": [
      1.0151,
-     1.2211,
-     0.8078
+     1.1113,
+     0.8385
     ],
     "size": [
-     2.032,
-     1.2211,
-     1.6013
+     2.0399,
+     1.1113,
+     1.6547
     ]
    }
   },
@@ -42118,23 +42118,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant a LOD0 (632 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+    "notes": "sherd_heap variant a LOD0 (688 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.4427,
+     -1.4575,
      0,
-     -1.6126
+     -1.4811
     ],
     "max": [
-     1.4427,
-     1.3774,
-     1.6126
+     1.4575,
+     1.2725,
+     1.4811
     ],
     "size": [
-     2.8854,
-     1.3774,
-     3.2252
+     2.915,
+     1.2725,
+     2.9622
     ]
    }
   },
@@ -42146,23 +42146,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant a LOD1 (316 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sherd_heap variant a LOD1 (344 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4501,
+     -1.4575,
      0,
-     -1.6126
+     -1.455
     ],
     "max": [
-     1.4427,
-     1.3856,
-     1.6048
+     1.4575,
+     1.2725,
+     1.4811
     ],
     "size": [
-     2.8928,
-     1.3856,
-     3.2174
+     2.915,
+     1.2725,
+     2.9361
     ]
    }
   },
@@ -42174,23 +42174,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant a LOD2 (144 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sherd_heap variant a LOD2 (200 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4501,
+     -1.4575,
      0,
-     -1.5414
+     -1.4482
     ],
     "max": [
-     1.4671,
-     1.3821,
-     1.5583
+     1.4575,
+     1.2544,
+     1.4726
     ],
     "size": [
-     2.9172,
-     1.3821,
-     3.0997
+     2.915,
+     1.2544,
+     2.9208
     ]
    }
   },
@@ -42202,23 +42202,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant b LOD0 (512 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+    "notes": "sherd_heap variant b LOD0 (568 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.1036,
+     -1.0348,
      0,
-     -1.0409
+     -1.0363
     ],
     "max": [
-     1.1036,
-     1.1875,
-     1.0409
+     1.0348,
+     1.175,
+     1.0363
     ],
     "size": [
-     2.2072,
-     1.1875,
-     2.0818
+     2.0696,
+     1.175,
+     2.0726
     ]
    }
   },
@@ -42230,23 +42230,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant b LOD1 (256 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sherd_heap variant b LOD1 (284 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.1036,
+     -1.0348,
      0,
-     -0.9869
+     -1.0363
     ],
     "max": [
-     1.1036,
-     1.166,
-     1.0029
+     1.0432,
+     1.175,
+     1.0363
     ],
     "size": [
-     2.2072,
-     1.166,
-     1.9898
+     2.078,
+     1.175,
+     2.0726
     ]
    }
   },
@@ -42258,23 +42258,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant b LOD2 (119 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sherd_heap variant b LOD2 (164 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0842,
+     -1.0277,
      0,
-     -0.9869
+     -1.0363
     ],
     "max": [
-     1.1132,
-     1.1668,
-     1.0188
+     1.0432,
+     1.1832,
+     1.0243
     ],
     "size": [
-     2.1974,
-     1.1668,
-     2.0057
+     2.0709,
+     1.1832,
+     2.0606
     ]
    }
   },
@@ -42286,23 +42286,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant c LOD0 (732 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+    "notes": "sherd_heap variant c LOD0 (788 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.783,
+     -1.815,
      0,
-     -1.8401
+     -1.925
     ],
     "max": [
-     1.783,
-     1.5526,
-     1.8401
+     1.815,
+     1.3917,
+     1.925
     ],
     "size": [
-     3.566,
-     1.5526,
-     3.6802
+     3.63,
+     1.3917,
+     3.85
     ]
    }
   },
@@ -42314,23 +42314,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant c LOD1 (366 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sherd_heap variant c LOD1 (394 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.783,
+     -1.815,
      0,
-     -1.8532
+     -1.9383
     ],
     "max": [
-     1.783,
-     1.5428,
-     1.8454
+     1.7786,
+     1.3857,
+     1.925
     ],
     "size": [
-     3.566,
-     1.5428,
-     3.6986
+     3.5936,
+     1.3857,
+     3.8633
     ]
    }
   },
@@ -42342,23 +42342,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant c LOD2 (127 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "sherd_heap variant c LOD2 (180 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.7841,
+     -1.741,
      0,
-     -1.8532
+     -1.8695
     ],
     "max": [
-     1.7282,
-     1.5393,
-     1.7696
+     1.7786,
+     1.3604,
+     1.841
     ],
     "size": [
-     3.5123,
-     1.5393,
-     3.6228
+     3.5196,
+     1.3604,
+     3.7105
     ]
    }
   },
@@ -43098,7 +43098,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "ware_rack variant b LOD2 (282 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ware_rack variant b LOD2 (360 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
