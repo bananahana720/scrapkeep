@@ -1,8 +1,8 @@
 extends SceneTree
 # smoke: fixed-fps=60
 # guards: src/combat/toller.gd _commit _go_live _shake_pack on_struck _pose _swing
-# guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew _die
-# guards: src/combat/slag_tongue.gd run_out _lay contains _physics_process go_cold
+# guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew _die drop_everything on_struck
+# guards: src/combat/slag_tongue.gd run_out _lay contains _physics_process go_cold cool
 # guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck _jam
 # guards: src/combat/powder_car.gd _go_live _try_send _where_sent _wants_attack _feed _die _work_gate_and_handle
 # guards: src/combat/powder_keg.gd send _blow
@@ -20,9 +20,12 @@ extends SceneTree
 #   machine in its way and pays nothing, a slow one does not; a broken car spills its kegs over its crew alone; an empty
 #   rack throws nothing until a keg has rolled to the front, in a crowd as well;
 # - slag lies and burns only where its mark lay, not on a ledge; a toller left alone strikes again and again without a
-#   long wait; a tail loader jammed with its rocks in the air shows none.
+#   long wait; a tail loader jammed with its rocks in the air shows none;
+# - a machine that hits its crew by itself says so, and only what a ram set off counts as the player's blow; a pourer
+#   whose fight is called off leaves no hot slag.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const T := preload("res://tests/support/t.gd")
 const Crew := preload("res://src/combat/counter.gd")
 const Foe := preload("res://src/combat/enemy.gd")
@@ -113,7 +116,10 @@ class Holds extends Node:
 
 
 class Strikes extends Node:
-	func strike(foe: Foe, _kind: String, damage: float) -> void:
+	var sources: Array[String] = []
+
+	func strike(foe: Foe, _kind: String, damage: float, _part := "", source := "") -> void:
+		sources.append(source)
 		var _dealt: Variant = foe.take_damage(damage)
 
 
@@ -157,6 +163,8 @@ func _play() -> void:
 	await _slag_at_a_ledge()
 	await _toller_left_alone()
 	await _jam_with_rocks_out()
+	await _boiled()
+	await _called_off()
 	_arena.free()
 	quit(_t.verdict())
 
@@ -199,6 +207,7 @@ func _attacker(unit: Crew, kind: String) -> void:
 	_spawn(unit, kind)
 	unit.prime_attack()
 	_hits = 0
+	_fleet.combat.sources.clear()
 	var _on := unit.hit_player.connect(func(_amount: float, _shove: Vector3) -> void: _hits += 1)
 
 
@@ -217,6 +226,12 @@ func _hurt(maybe_gone: Variant) -> bool:
 		return true
 	var foe: Foe = maybe_gone
 	return foe.is_dead() or foe.hp < foe.max_hp
+
+
+# Whose blow the crew took since this machine came: its own, or the player's. False when nobody was struck.
+func _blow_is(own: bool) -> bool:
+	var sources := _fleet.combat.sources
+	return not sources.is_empty() and sources.all(func(source: String) -> bool: return (source in Combat.BY_ITSELF) == own)
 
 
 func _clear(units: Array) -> void:
@@ -253,6 +268,7 @@ func _toller(hz: int) -> void:
 	var _done: bool = await _until(func() -> bool: return unit.phase == unit.Phase.ROAM)
 	_eq("toller %d Hz: the ring hits the ball once" % hz, _hits, 1)
 	_check("toller %d Hz: the ring hurts another machine" % hz, _hurt(foe))
+	_check("toller %d Hz: a ring that a ram set off is the player's blow" % hz, _blow_is(false), str(_fleet.combat.sources))
 	await _clear([unit, foe])
 
 
@@ -267,6 +283,7 @@ func _pourer() -> void:
 	var _burnt: bool = await _until(func() -> bool: return _hits > 0 and _hurt(foe), 2.0)
 	_check("pourer: the slag burns a ball on it", _hits > 0 and slag.contains(_ball_at))
 	_check("pourer: the slag hurts another machine", _hurt(foe))
+	_check("pourer: slag is its own blow", _blow_is(true), str(_fleet.combat.sources))
 	var cold: bool = await _until(func() -> bool: return slag.age >= slag.BURNS_S)
 	var before := _hits
 	_check("pourer: cold slag still lies there and holds nobody", cold and slag.lies() and not slag.contains(_ball_at))
@@ -295,6 +312,7 @@ func _loader() -> void:
 	_check("tail loader: a ram on its tail does not jam it", warned and unit.jams == 0 and unit.phase == unit.Phase.WARN)
 	var threw: bool = await _until(func() -> bool: return unit.throws > 0, 2.0)
 	_check("tail loader: the rock hits the ball and another machine", threw and _hits == 1 and _hurt(foe), "hits %d" % _hits)
+	_check("tail loader: the rock is its own blow", _blow_is(true), str(_fleet.combat.sources))
 	await _clear([unit, foe])
 
 	unit = TailLoader.new()
@@ -382,6 +400,7 @@ func _powder_blow(hz: int) -> void:
 	var _done: bool = await _until(func() -> bool: return car.phase == car.Phase.ROAM)
 	_eq("powder car %d Hz: the blow hits the ball once" % hz, _hits, 1)
 	_check("powder car %d Hz: the blow hurts another machine" % hz, _hurt(foe))
+	_check("powder car %d Hz: the keg is its own blow" % hz, _blow_is(true), str(_fleet.combat.sources))
 	await _clear([car, foe])
 
 
@@ -486,6 +505,7 @@ func _slag_at_a_ledge() -> void:
 func _toller_left_alone() -> void:
 	var bell := Toller.new()
 	_attacker(bell, "toller")
+	var foe := _bystander(bell)
 	var apart: Array[float] = []
 	var _first: bool = await _until(func() -> bool: return bell.tolls > 0)
 	for blow: int in [2, 3]:
@@ -493,7 +513,8 @@ func _toller_left_alone() -> void:
 		var _next: bool = await _until(func() -> bool: return bell.tolls >= blow, BLOWS_APART_S * 2.0)
 		apart.append(float(Engine.get_physics_frames() - from) / Engine.physics_ticks_per_second)
 	_check("toller left alone: strikes again soon", bell.tolls == 3 and apart.max() <= BLOWS_APART_S, "%.2f s and %.2f s apart" % apart)
-	await _clear([bell])
+	_check("toller left alone: the ring is its own blow", _blow_is(true), str(_fleet.combat.sources))
+	await _clear([bell, foe])
 
 
 func _rocks_shown(unit: TailLoader) -> int:
@@ -516,3 +537,36 @@ func _jam_with_rocks_out() -> void:
 		"%d in the air, %d after" % [out, _rocks_shown(unit)])
 	_ball_at = home
 	await _clear([unit])
+
+
+func _boiled() -> void:
+	var unit := Pourer.new()
+	_attacker(unit, "pourer")
+	var home := _ball_at
+	var _warned: bool = await _until(func() -> bool: return unit.phase == unit.Phase.WARN)
+	_ball_at = unit.global_position * 2.0 - home
+	_ball_at.y = home.y
+	await _tick()
+	unit.on_struck("ram", "", {})
+	await _tick()
+	_check("pourer: a ram from behind boils it, and that is the player's blow", unit.boiled == 1 and _hurt(unit) and _blow_is(false), str(_fleet.combat.sources))
+	_ball_at = home
+	await _clear([unit])
+
+
+func _called_off() -> void:
+	var unit := Pourer.new()
+	_attacker(unit, "pourer")
+	var foe := _bystander(unit)
+	foe.max_hp = 1.0e6
+	foe.hp = foe.max_hp
+	var slag: Slag = unit.slag
+	var hot: bool = await _until(func() -> bool: return _hits > 0 and _hurt(foe) and slag.contains(_ball_at))
+	unit.drop_everything()
+	# So it does not begin a new pour.
+	unit.set_physics_process(false)
+	var before := [_hits, foe.hp]
+	var gone: bool = await _until(func() -> bool: return not slag.lies(), SPILL_GONE_S)
+	_check("called off: hot slag burns neither ball nor machine any more", hot and [_hits, foe.hp] == before, "%s, before %s" % [[_hits, foe.hp], before])
+	_check("called off: the slag is soon gone", hot and gone)
+	await _clear([unit, foe])
