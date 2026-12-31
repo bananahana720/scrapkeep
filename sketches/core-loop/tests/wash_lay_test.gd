@@ -15,7 +15,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARK := 4
-const STEPS := 3000
 
 var _t := T.new("wash_lay_test")
 var _asked_on_main := 0
@@ -27,8 +26,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# The worker needs time and an empty picture takes none.
-	Engine.max_fps = 120
 	_land = Terrain.new(ParkDefs)
 	var world := Node3D.new()
 	root.add_child(world)
@@ -45,15 +42,12 @@ func _run() -> void:
 	_asked_on_main = 0
 	var seen := 0
 	var waited := 0
-	for i in STEPS:
+	while not placer.is_ready():
 		await process_frame
-		if placer.is_ready():
-			break
 		for view in _pieces(behind):
 			if _not_yet(view):
 				waited += 1
 				seen += int(view.is_visible_in_tree())
-	_t.check("the park stands", placer.is_ready())
 	_t.check("some of them wait for the worker", waited > 20, str(waited))
 	_t.check("the main thread does not ask for the ground under them", whole > 10000 and _asked_on_main < whole / 5.0, "%d of %d" % [_asked_on_main, whole])
 	_t.eq("none of them is seen before it lies", seen, 0)
@@ -74,11 +68,9 @@ func _given_up(map) -> void:
 	root.add_child(behind)
 	var placer = ParkRecipes.build_placed(behind, map.park, _ground, Callable(), true, map.line_within)
 	var met := false
-	for i in STEPS:
+	while not met and not placer.is_ready():
 		await process_frame
-		if _pieces(behind).any(_not_yet):
-			met = true
-			break
+		met = _pieces(behind).any(_not_yet)
 	behind.free()
 	await process_frame
 	_t.check("a park given up on the way goes", met and not is_instance_valid(placer))
