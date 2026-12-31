@@ -23,6 +23,8 @@ const HUM_PITCH := 0.5
 const SWELLED_S := 0.7
 const COMES_UP := 0.12
 const LOST_DB := 10.0
+# While the park announces the storm, the lamps of all needles blink this slowly. A lamp that stays lit has a bolt to take.
+const TELL_S := 0.7
 
 const HINGE := 0.95
 const RAM_M := 2.0
@@ -66,6 +68,7 @@ var _pops: Array[Vector3] = []
 var _rests_on: Array = []
 var _resting := false
 var _ground_s := 0.0
+var _told := 0.0
 
 
 func setup(world, needles: Array, jars := [], rests_on := []) -> void:
@@ -168,6 +171,8 @@ func _engage(stage: int) -> void:
 	var hand = _world.ctx.flow.warden
 	if not is_physics_processing() or not is_instance_valid(hand) or not hand.spec.get("strike_relay", false):
 		return
+	for rod: StrikeRig in _standing.values():
+		rod.light(false)
 	relay = Relay.new()
 	add_child(relay)
 	relay.bolt.connect(_relay_bolt)
@@ -231,8 +236,14 @@ func _watch_landing(delta: float) -> void:
 	_resting = _ground_s < LANDED_S
 
 
+# The storm is announced for so long. 0 ends it.
+func tell(seconds: float) -> void:
+	_told = seconds
+
+
 func release() -> void:
 	_resting = false
+	_told = 0.0
 	if relay != null:
 		relay.restore()
 		relay.queue_free()
@@ -303,6 +314,7 @@ func _physics_process(delta: float) -> void:
 	elif not live and carry.live():
 		_arc(carry.needle() + Vector3.UP * 80.0, carry.needle())
 		_crack(carry.needle())
+	_told = maxf(0.0, _told - delta)
 	_needles(ball, ctx.player.planar_velocity())
 	_sound(ball)
 
@@ -310,7 +322,7 @@ func _physics_process(delta: float) -> void:
 func _needles(ball: Vector3, velocity: Vector3) -> void:
 	for point: Vector3 in _standing.keys():
 		var rod: StrikeRig = _standing[point]
-		rod.light(carry.live() and carry.needle() == point)
+		rod.light(fmod(_told, TELL_S) > TELL_S * 0.5 or (carry.live() and carry.needle() == point))
 		if velocity.length() < RAM_SPEED or ball.distance_to(point + Vector3.UP) > RAM_M:
 			continue
 		_standing.erase(point)

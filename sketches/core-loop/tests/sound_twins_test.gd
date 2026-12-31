@@ -478,6 +478,12 @@ func _initialize() -> void:
 	print("table facts with no firing site found, so outside the world 1 check: %d (pinned at most %d)" % [unsited, Twins.UNSITED_PINNED])
 	_t.check("the unsited table facts do not grow", unsited <= Twins.UNSITED_PINNED, str(unsited))
 	_t.eq("the kinds add up to the facts", c["act"] + c["open"] + c["relay"] + c["not_act"], facts.size())
+	for group: Dictionary in Twins.NOT_ACT.filter(func(g: Dictionary) -> bool: return g.get("unused", false)):
+		for id: String in group["facts"]:
+			@warning_ignore("return_value_discarded")
+			_t.eq("no park names %s" % id, _parks_that_name(id.get_slice(":", 1)), [])
+	@warning_ignore("return_value_discarded")
+	_t.check("a warning a park does name is found", not _parks_that_name("riser_needle_clatter").is_empty())
 	var twin_of := {}
 	for row in Twins.ACT:
 		for id in row["facts"]:
@@ -559,6 +565,12 @@ func _initialize() -> void:
 	var stale: Array = audit(swapped_facts, stale_data, {"open": 0, "untraced": 99, "danger": 0}, [], toasts)["errors"]
 	_t.check("planted: a row still keyed on the old place of a moved call site is caught", stale.size() == 1 and String(stale[0]).contains("emit:arena_wave@x.gd:alpha is listed but"), str(stale))
 	quit(_t.verdict())
+
+
+static func _parks_that_name(key: String) -> Array:
+	var folder := "res://src/world/park/"
+	return Array(DirAccess.get_files_at(folder)).filter(func(file: String) -> bool:
+		return file.begins_with("park_") and file.ends_with(".json") and FileAccess.get_file_as_string(folder + file).contains("\"%s\"" % key))
 
 
 func _toast_twin(kind: String) -> Dictionary:

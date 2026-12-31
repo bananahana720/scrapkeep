@@ -450,7 +450,11 @@ static func release_plans() -> void:
 
 func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 	# A carry row runs continuously. Never land the old fixed scrap hazard too.
-	if not KINDS.has(row.kind) or row.effect.has("needles"):
+	if row.effect.has("needles"):
+		if field != null:
+			field.tell(2.0 * float(row.telegraph.lead_s) if action == "telegraph" else 0.0)
+		return
+	if not KINDS.has(row.kind):
 		return
 	ensure_prepared()
 	match action:

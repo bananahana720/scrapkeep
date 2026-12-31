@@ -1,7 +1,7 @@
 extends RefCounted
 
-const OPEN_PINNED := 5
-const UNTRACED_PINNED := 300
+const OPEN_PINNED := 3
+const UNTRACED_PINNED := 287
 const DANGER_NOT_ACT_PINNED := 1
 
 const WORLD1_FILES := ["boss.gd", "stage_locks.gd", "overtime.gd", "called_shot.gd", "warden.gd", "colossal_boss.gd", "miniboss.gd", "rogue.gd", "audio.gd", "juice.gd", "panel_fx.gd", "projectile.gd"]
@@ -103,18 +103,21 @@ const ACT := [
 		"also": [{"what": "the combat Telegraph's fill advanced each step (the Warden's pulse ring and the crews' telegraphs; audio.gd _warn_threat sounds both kinds)", "script": "res://src/combat/telegraph.gd", "fn": "step", "token": "set_progress(TelegraphRecord.phase_progress(age, warn_seconds))"}]},
 	{"facts": ["WORLD_ROWS:flood_rising", "WORLD_ROWS:trestle_groan", "WORLD_ROWS:lightning_charge"], "traced": true, "what": "the telegraph mark the natural family lays on the ground at the telegraph action",
 		"script": "res://src/world/events/natural.gd", "fn": "handle", "token": "\"mark\": _mark(row, state.geometry)"},
-	{"facts": ["WORLD_ROWS:ground_slump", "WORLD_ROWS:crust_crack", "WORLD_ROWS:lightning_mark", "WORLD_ROWS:impact_incoming", "music:riser_needle_clatter"], "traced": false, "what": "the same natural-family telegraph mark",
+	{"facts": ["WORLD_ROWS:lightning_mark", "music:riser_needle_clatter"], "traced": true, "what": "the lamps of all needles blink from the telegraph action until the storm lands",
+		"script": "res://src/world/events/strike_field.gd", "fn": "_needles", "token": "rod.light(fmod(_told, TELL_S)",
+		"also": [{"what": "the ring under a strike that seeks the ball, where a park has no needles", "script": "res://src/world/events/natural.gd", "fn": "_seek", "token": "seek.step(float(ctx.delta_s), self"}]},
+	{"facts": ["WORLD_ROWS:ground_slump", "WORLD_ROWS:crust_crack", "WORLD_ROWS:impact_incoming"], "traced": false, "what": "the same natural-family telegraph mark",
 		"script": "res://src/world/events/natural.gd", "fn": "handle", "token": "\"mark\": _mark(row, state.geometry)"},
 	{"facts": ["WORLD_ROWS:fleet_inbound", "music:riser_fleet"], "traced": true, "what": "the dropship vessel drawn while the warning and riser play",
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "active[row.id] = _vessel(row)"},
 	{"facts": ["WORLD_ROWS:cage_rising"], "traced": false, "what": "the lift cage's own handler",
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "_lift(action, row, ctx)"},
-	{"facts": ["WORLD_ROWS:zipline_inbound"], "traced": false, "what": "the zipline trolley's own handler",
-		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "_zipline(action, row, ctx)"},
+	{"facts": ["WORLD_ROWS:zipline_inbound"], "traced": true, "what": "the red landing place on the ground and the cable with its trolley, strung at the telegraph action",
+		"script": "res://src/world/events/fleet.gd", "fn": "_zipline", "token": "mark.add_child(line)"},
 	{"facts": ["WORLD_ROWS:boiler_pressure", "WORLD_ROWS:reactor_overload"], "traced": true, "what": "the industrial hazard committed at the telegraph action and painted through its warning",
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_annulus(row.id, Threat.Type.INSTANT, at"},
-	{"facts": ["WORLD_ROWS:cave_in_crumble"], "traced": false, "what": "the committed floor warning under the falling slab",
-		"script": "res://src/world/events/rubble_fall.gd", "fn": "_commit", "token": "hazard.commit_annulus(id, Threat.Type.INSTANT, centre"},
+	{"facts": ["WORLD_ROWS:cave_in_crumble"], "traced": true, "what": "the crack that crawls along the rim and the dust that rises over it, laid at the telegraph action",
+		"script": "res://src/world/events/natural.gd", "fn": "handle", "token": "\"mark\": _mark(row, state.geometry)"},
 	{"facts": ["WORLD_ROWS:cinder_glow", "WORLD_ROWS:cinder_burn"], "traced": false, "what": "the floor's cinder glow",
 		"script": "res://src/world/contraptions.gd", "fn": "set_cinder_glow", "token": "_cinder_glow = glow"},
 	{"facts": ["tele@boss.gd:_commit_crane:crane_sweep"], "traced": true, "what": "Brindle's crane sweep floor sector, committed in the same function",
@@ -178,9 +181,9 @@ const ACT := [
 		"traced": true, "what": "The floor mark carries the equipment sound. The same attack raises the crest and reveals its name.",
 		"script": "res://src/combat/plated_brute.gd", "fn": "_voice", "token": "tele.mechanic_tag = String(affix.mechanic_tag)",
 		"also": [{"script": "res://src/combat/elite_affixes.gd", "fn": "step_affix_rig", "token": "badge.visible = u > 0.0", "what": "The warning appears above the equipment."}]},
-	{"facts": ["windup:lobber", "windup:hooker", "windup:ramp_flipper", "windup:boom_tender", "windup:rogue_crane"], "traced": true, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
+	{"facts": ["windup:lobber", "windup:hooker", "windup:ramp_flipper", "windup:boom_tender", "windup:rogue_crane", "windup:line_cutter", "windup:anchor_crew", "windup:kite_drone"], "traced": true, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
-	{"facts": ["windup:burrower", "windup:drill_crew", "windup:lamp_swarm", "windup:line_cutter", "windup:anchor_crew", "windup:kite_drone"], "traced": false, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
+	{"facts": ["windup:burrower", "windup:drill_crew", "windup:lamp_swarm"], "traced": false, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
 	{"facts": ["windup:jolt_layer"], "traced": true, "what": "the telegraph's lead fill before each pulse",
 		"script": "res://src/combat/jolt_layer.gd", "fn": "_live", "token": "tele.set_progress(field.lead_fraction())"},
@@ -194,8 +197,8 @@ const ACT := [
 		"script": "res://src/presentation/beat_shake.gd", "fn": "_on_struck", "token": "vfx.burst(\"dust\", at"},
 	{"facts": ["warn_sound:prop_crew_strain@prop_crew.gd:knock_prop", "warn_sound:cave_in_rumble@cave_ins.gd:surface_at"], "traced": false, "what": "the committed floor warning under the falling slab",
 		"script": "res://src/world/events/rubble_fall.gd", "fn": "_commit", "token": "hazard.commit_annulus(id, Threat.Type.INSTANT, centre"},
-	{"facts": ["site:fleet.gd:_step_line:zipline_whine"], "traced": false, "what": "the trolley itself, riding the line the whine is attached to",
-		"script": "res://src/world/events/fleet.gd", "fn": "_step_line", "token": "FoleyAudio.player(\"zipline_whine\", trolley)"},
+	{"facts": ["site:fleet.gd:_step_line:zipline_whine"], "traced": true, "what": "the trolley itself, riding the line the whine is attached to",
+		"script": "res://src/world/events/fleet.gd", "fn": "_step_line", "token": "trolley.position = rider"},
 	{"facts": ["site:fleet.gd:_lift:lift_cage_arrive"], "traced": false, "what": "the gantry where the cage lands",
 		"script": "res://src/world/events/fleet.gd", "fn": "_lift", "token": "FoleyAudio.one_shot(\"lift_cage_arrive\", self, state.cage.get_node(\"GantryTruss\").global_position)"},
 	{"facts": ["bank:seal_ratchet"], "cue": "seal_ratchet", "traced": true, "what": "the Waking's own sound from where it stands: its head at the edge of the picture while it is out of it",
@@ -226,6 +229,8 @@ const ACT := [
 		"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_open = left"},
 	{"facts": ["sig:weak_point_opened@colossal_boss.gd:_open_weak"], "traced": true, "what": "the opened part is redrawn on the same call",
 		"script": "res://src/boss/colossal_boss.gd", "fn": "_open_weak", "token": "_sync_part(id)"},
+	{"facts": ["sig:weak_point_opened@mind_hand.gd:_go_live"], "traced": true, "what": "the lens in the palm swells to one and a half and lights up while the hand is braced, and its fingers spread",
+		"script": "res://src/combat/mind_hand.gd", "fn": "_pose", "token": "_lens_glass.scale = Vector3.ONE * open"},
 	{"facts": ["roster:netcaster.hold", "roster:bola_thrower.hold", "roster:gyro_jammer.hold", "roster:catch_trap.hold"], "traced": true, "what": "holds.gd draws the striped binding line from the holder to the ball and a bracket on the ball for as long as the hold lasts",
 		"script": "res://src/combat/holds.gd", "fn": "_process", "token": "_stripes(mesh, from, ball)",
 		"also": [{"what": "the bracket on the held ball", "script": "res://src/combat/holds.gd", "fn": "_process", "token": "_draw_bracket(ball)"}]},
@@ -280,12 +285,8 @@ const OPEN := [
 		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake)", "severity": "info"},
 	{"fact": "music:riser_ancient", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
 		"what": "the riser that plays under ancient_stirring: the same missing mark in the world", "severity": "info"},
-	{"fact": "music:riser_mind_quote", "traced": false, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the Mind's riser, ancient family: same missing mark (world 3, not traced)", "severity": "info"},
 	{"fact": "WORLD_ROWS:sluice_siren", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
 		"what": "the flume head gate's siren: industrial.gd handle returns for sluice_surge so no mark is laid; the toast and edge marker show. The water chases but never hurts, hence info. The sound is sluice_siren_two_tone, shared with no other row", "severity": "info"},
-	{"fact": "sig:weak_point_opened@mind_hand.gd:_go_live", "traced": false, "plays": "src/combat/mind_hand.gd:_go_live", "pattern": "weak_point_opened.emit(",
-		"what": "the Mind hand's lens opens on go-live; world 3, no twin traced", "severity": "info"},
 ]
 
 const RELAY := {
@@ -388,7 +389,7 @@ const NOT_ACT := [
 	{"why": "the morning card's stamp: the hole appears in the card in the same moment", "traced": true,
 		"facts": ["site:next_morning.gd:top:fight_arm_stamp", "site:next_morning.gd:_stamp:menu_confirm"]},
 	{"why": "lands after its warning, which sounded and showed first; the result is already in view", "traced": false,
-		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:zipline_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:trestle_wrecked", "WORLD_ROWS:trestle_cracked", "WORLD_ROWS:lightning_mark_landed", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
+		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:trestle_wrecked", "WORLD_ROWS:trestle_cracked", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
 	{"why": "a successful sling moves the ball, stretches the shell and kicks the camera with the same impulse", "traced": true,
 		"facts": ["site:juice.gd:_on_swing_launched:sling_kick"]},
 	{"why": "the harpoon line's own state, drawn by the line as the player works it", "traced": false,
@@ -409,6 +410,8 @@ const NOT_ACT := [
 		"facts": ["bank:cave_in_debris", "bank:dispatcher_break", "bank:dispatcher_presence", "bank:dispatcher_spawn", "bank:foreman_break", "bank:foreman_presence", "bank:foreman_spawn", "bank:jolt_layer_break", "bank:jolt_layer_fizzle", "bank:jolt_layer_jam", "bank:jolt_layer_presence", "bank:linker_break", "bank:linker_presence", "bank:linker_spawn", "bank:prop_crew_collapse", "bank:splitter_break_clean", "bank:splitter_break_split", "bank:splitter_presence", "bank:splitter_spawn", "site:prop_crew.gd:_build_tool:prop_crew_presence"]},
 	{"why": "optional material sounds in destructibles.gd _shatter: the piece vanishes and sheds shards. Current parks use tier defaults, and the shards show the tier rather than the material.", "traced": true,
 		"facts": ["bank:destructible_brick", "bank:destructible_glass"]},
+	{"why": "no event of a park names it, so nothing plays it (sound_twins_test reads the park files)", "traced": true, "unused": true,
+		"facts": ["music:riser_mind_quote"]},
 	{"why": "in the bank but no code in src/ plays it (checked by literal search): not heard today", "traced": true,
 		"facts": ["bank:ballast_brace_slam", "bank:ballast_brace_tell", "bank:gap_net_charge_live", "bank:gap_net_charge_tell"]},
 	{"why": "a stand-in no scanned fact names since wave 44: its rows (demo_slammed, skid_smashed, arc_slammed) now hear their own sound_next and keep it as their `sound` fallback (own_sounds_test checks each row hears its own). zap_hum still plays outside the scan: rows.gd maps electric element reactions to it (roster.gd also names it on the netcaster's row, but Rows.hold_of plays hold_net there)", "traced": true,
@@ -444,6 +447,8 @@ const NOT_ACT := [
 		"facts": ["music:drop_cargo_crash", "music:drop_fin_topple", "music:drop_steam_blast", "music:drop_timber_collapse"]},
 	{"why": "echo of the player's own hit or move, or a hit result, seen as it happens", "traced": false,
 		"facts": ["site:audio.gd:_on_player_hit:armor_deflect", "ROWS:blow_glanced", "bank:armor_holds", "bank:armor_gives", "site:audio.gd:_on_spill_recovered:armor_reclaim", "site:audio.gd:top:chain_crash", "site:audio.gd:top:chunk_low", "site:audio.gd:wire_optional:element_resolved", "site:audio.gd:_connect_dunk:smash_crack", "site:audio.gd:_connect_redline:smash_crack", "site:audio.gd:_connect_redline:smash_crack#2", "site:audio.gd:_connect_dunk:smash_whistle", "site:audio.gd:_connect_redline:smash_whistle", "site:audio.gd:_on_struck:synergy_hit", "site:audio.gd:top:vault_drop", "site:audio.gd:_on_struck:vault_rise", "site:audio.gd:_on_wear_patch:wear_sputter", "site:audio.gd:_on_slammed:smash_crack", "site:audio.gd:_on_slammed:womp", "site:juice.gd:_flush_kills:kill_pop", "site:panel_fx.gd:_on_panel_gained:panel_jackpot", "site:panel_fx.gd:_on_panel_gained:panel_note"]},
-	{"why": "lands after its warning (the whine and the trolley) which sounded and showed first", "traced": false,
-		"facts": ["site:fleet.gd:_zipline:zipline_snap", "site:fleet.gd:cut_line:zipline_snap"]},
+	{"why": "the bolt strikes in view: its arc is drawn in the same call (strike_field.gd _arc, natural.gd _seek)", "traced": true,
+		"facts": ["WORLD_ROWS:lightning_mark_landed"]},
+	{"why": "lands after its warning (the whine and the trolley) which sounded and showed first; the trolley stands at its end, or drops from the cut cable, in the same call", "traced": true,
+		"facts": ["WORLD_ROWS:zipline_landed", "site:fleet.gd:_zipline:zipline_snap", "site:fleet.gd:cut_line:zipline_snap"]},
 ]

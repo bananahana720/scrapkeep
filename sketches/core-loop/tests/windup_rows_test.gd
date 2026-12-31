@@ -10,6 +10,10 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+
+# World 3's three that warn with a sound of their own (sound_twins.gd).
+const SEEN := ["line_cutter", "anchor_crew", "kite_drone"]
 
 var _game
 var _failures := 0
@@ -74,6 +78,9 @@ func _walk() -> void:
 			else:
 				_report("attack " + attack, EventKinds.has_attack(attack) and cue.phase == "windup" and cue.color_role == "hazard"
 					and cue.shape == EventKinds.attack_glyph(attack) and expected > 0.0, "existing attack glyph, hazard role and positive enemy timing")
+				if kind in SEEN:
+					var machine: Enemy = enemy
+					_shown(machine, attack)
 		for attack in EventKinds.ATTACK_ROWS:
 			var attack_row: Dictionary = EventKinds.ATTACK_ROWS[attack]
 			if attack_row.owner_kind in ["roster", "rogue"] and attack_row.owner == kind:
@@ -87,6 +94,16 @@ func _walk() -> void:
 				drone.free()
 		else:
 			enemy.free()
+
+
+# The published wind-up of a machine puts its sign over it.
+func _shown(machine: Enemy, attack: String) -> void:
+	var before := _glyphs()
+	machine.attack_phase.emit({"phase": "windup", "row": attack, "progress": 0.0, "at": machine.global_position})
+	_report("sign " + attack, _glyphs() == before + 1 and _latest_glyph().get("color") == EventKinds.role_color("hazard"),
+		"the wind-up of %s is seen in the warning colour" % machine.kind)
+	@warning_ignore("unsafe_method_access")
+	_game.presentation.vfx.clear()
 
 
 # An unbuilt kind's reserved attack ids: each is its own, its ATTACK_ROWS row is owned by
