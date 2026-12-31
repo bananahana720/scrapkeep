@@ -162,7 +162,8 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 		_struck.erase(id)
 		return
 	_struck[id] = _clock
-	if kind in FIRES and _live.size() == LIVE:
+	# A volley that has not been answered yet is not overwritten by a second ram in the same step.
+	if kind in FIRES and _live.size() == LIVE and _asked.is_empty():
 		_ask(enemy)
 
 
