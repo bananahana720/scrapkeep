@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
+const AheadRow := preload("res://src/ui/ahead_row.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const KitArrival := preload("res://src/ui/kit_arrival.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
@@ -38,6 +39,7 @@ var _taken_names: Array = []
 var _taken_emblem := {}
 var _offered: Array = []
 var _row: HBoxContainer
+var _ahead: AheadRow
 var _later: ChoiceButton
 var _swap: ChoiceButton
 var _parts: Button
@@ -124,6 +126,8 @@ func _init() -> void:
 	_row.add_theme_constant_override("separation", int(CARD_GAP))
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_child(_row)
+	_ahead = AheadRow.new(CARD_GAP)
+	_column.add_child(_ahead)
 	_foot = HBoxContainer.new()
 	_foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	_foot.add_theme_constant_override("separation", int(CARD_GAP))
@@ -206,7 +210,7 @@ func read_parts() -> void:
 		_parts.pressed.emit()
 
 
-func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: Color, offer_kind := TreeCard.UpgradeTree.OFFER_PAIR) -> void:
+func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: Color, offer_kind := TreeCard.UpgradeTree.OFFER_PAIR, ahead := []) -> void:
 	_generation += 1
 	_open = true
 	_pad_ready = false
@@ -231,6 +235,7 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 			_swap.pressed.connect(func(): swap_requested.emit())
 		card.pressed.connect(func(): chosen.emit(i))
 		_row.add_child(card)
+	_ahead.tell(ahead, cards().map(func(card: Control) -> float: return card.custom_minimum_size.x))
 	_show_parts(pick_depth)
 	_set_live(true)
 	var first: Array = cards()
@@ -448,6 +453,7 @@ func _deal(delta: float) -> void:
 	_veil.modulate.a = lerpf(0.28, 1.0, smoothstep(0.0, KitArrival.SPLIT, _arrival.elapsed))
 	var t := _arrival.spread()
 	_foot.modulate.a = smoothstep(0.28, 1.0, t)
+	_ahead.modulate.a = _foot.modulate.a
 	for i in _dealing.size():
 		var card: Control = _dealing[i]
 		# Stagger reveal slightly so cards fan out in crisp sequence while staying anchored on the seam.
@@ -511,9 +517,9 @@ func _play_out(chosen_index: int) -> void:
 			_tween.tween_property(card, "modulate:a", 0.0, dissolve).set_delay(FADE_OUT * 0.45).set_ease(Tween.EASE_IN)
 		else:
 			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	for quiet: Control in [_arrival, _foot, _ahead]:
+		_tween.tween_property(quiet, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_arrival, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_foot, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():
 		if generation == _generation and not _open:
 			visible = false
