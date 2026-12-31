@@ -124,6 +124,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --test <name>      run this test and no other; may be given more than once, * is a wildcard
   --list             print the tests a hand-in needs and start nothing
   --dry-run          print the plan and start nothing
+  --guards-only      only check that each changed test says what it guards; exit 1 if one does not (3 s, no game)
   --budget <s>       seconds the run may take (default 900)
   --width <n>        how many games run at once
   --shard <i>/<n>    run one part of n
@@ -336,6 +337,7 @@ export function parseArgs(argv) {
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--guards-only") options.guardsOnly = options.ciGodotOnly = true;
     else if (arg === "--list") options.list = true;
     else if (arg === "--receipt" && argv[i + 1]) options.receipt = argv[++i];
     else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
@@ -2650,6 +2652,7 @@ async function runMain(registerCleanup) {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
       });
+      if (options.guardsOnly) finish();
     }
     addFitting(selection.picked, rankTests(known, changedParts(changes)), {
       timings,
