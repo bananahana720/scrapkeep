@@ -43,7 +43,7 @@ func _pilot(pilot: String, move: String, playable: bool) -> void:
 	var store := Profile.new("user://hard_moves_%s.json" % pilot)
 	store.load_profile()
 	_t.check("%s is shut at first" % alt, not MetaOptions.equip_alt_loadout(store, alt))
-	var opens := "Opens %s" % row["name"]
+	var opens := "New kit: %s" % row["name"]
 	var told: String = AchievementsPage.reading(move, store, null)["text"]
 	var secret: bool = Achievements.row(move).get("hidden", false)
 	_t.eq("the goals page says what %s opens, unless it is a secret" % move, told.ends_with(" %s." % opens), playable and not secret)
