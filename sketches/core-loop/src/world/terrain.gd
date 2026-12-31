@@ -766,7 +766,8 @@ func firm_key() -> Vector3i:
 
 func _is_firm(area: Rect2, least: float) -> bool:
 	for tube: Array in _sample_tubes:
-		if (tube[2] as Rect2).intersects(area, true):
+		var over: Rect2 = tube[2]
+		if over.intersects(area, true):
 			return false
 	for roof: Rect2 in _sample_roof_areas:
 		if roof.intersects(area, true):

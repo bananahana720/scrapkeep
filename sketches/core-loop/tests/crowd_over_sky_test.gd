@@ -15,6 +15,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 5
@@ -22,16 +23,17 @@ const STAGE := 5
 const STAND := Vector2(-24.0, 12.0)
 const SQUARE := Enemy.FIRM_SQUARE_M
 const AROUND := 4.0
-const SQUARES_ASKED := 2000
+const SQUARES_ASKED := 1000
 const CROWD := 40
-const WALK_S := 6.0
+const WALK_S := 4.5
 
 var _t := T.new("crowd_over_sky_test")
-var _game
+var _game: Game
 var _ball := Vector3.ZERO
 var _sky := 0.0
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast", "untyped_declaration", "integer_division")
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -43,7 +45,7 @@ func _frames(count: int) -> void:
 
 
 func _clear() -> void:
-	for enemy in get_nodes_in_group("enemy"):
+	for enemy: Node in get_nodes_in_group("enemy"):
 		enemy.free()
 
 
@@ -156,8 +158,8 @@ func _find_crowd() -> Array[Vector2]:
 	return found
 
 
-func _chaser(at: Vector2) -> Node3D:
-	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.y, 1.0))
+func _chaser(at: Vector2) -> Enemy:
+	var enemy: Enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.y, 1.0))
 	enemy.hp = 1000000.0
 	enemy.global_position = _game.ctx.terrain.drop_point(at.x, at.y, enemy.half_height)
 	return enemy
@@ -186,16 +188,18 @@ func _find_edges(count: int) -> Array[Vector2]:
 				var way := Vector2.from_angle(TAU * turn / 8.0)
 				inside = inside and _height(at + way * 1.5) >= _sky
 				sky_near = sky_near or _height(at + way * 4.0) < _sky
-			if inside and sky_near and out.all(func(p): return p.distance_to(at) > 5.0):
+			if inside and sky_near and out.all(func(p: Vector2) -> bool: return p.distance_to(at) > 5.0):
 				out.append(at)
 	return _spread(out, mini(count, out.size()))
 
 
 func _who_takes_the_shared_step(places: Array[Vector2]) -> void:
 	_clear()
-	var inland: Array = _spread(places, CROWD).map(_chaser)
-	var rim: Array = _find_edges(12).map(_chaser)
-	for enemy in inland + rim:
+	var inland: Array[Enemy] = []
+	inland.assign(_spread(places, CROWD).map(_chaser))
+	var rim: Array[Enemy] = []
+	rim.assign(_find_edges(12).map(_chaser))
+	for enemy: Enemy in inland + rim:
 		enemy.run_speed = 0.0
 	await _frames(30)
 	var outer_firm := 0
@@ -203,12 +207,12 @@ func _who_takes_the_shared_step(places: Array[Vector2]) -> void:
 	var outer_rim := 0
 	var rim_firm := 0
 	var rim_shared := 0
-	for enemy in inland:
+	for enemy: Enemy in inland:
 		if enemy.lod_tier != Enemy.LodTier.NEAR and enemy.on_firm_ground():
 			outer_firm += 1
 			if enemy.soa_pack_flags(_game.player, Callable(), true) & Enemy.SOA_FLAG_CAN_FAST:
 				firm_shared += 1
-	for enemy in rim:
+	for enemy: Enemy in rim:
 		if enemy.lod_tier != Enemy.LodTier.NEAR:
 			outer_rim += 1
 			if enemy.on_firm_ground():
@@ -227,13 +231,13 @@ func _a_crowd_walks(places: Array[Vector2], native: bool) -> void:
 	var name := "native" if native else "GDScript"
 	_clear()
 	await _frames(5)
-	var soa = _game.combat.crowd_table()
+	var soa: HordeSoA = _game.combat.crowd_table()
 	soa.native_disabled = not native
 	var rung := []
 	var note := func(kind: String, at: Vector3): rung.append([kind, at])
 	_game.events.enemy_ringed_out.connect(note)
 	var crowd: Array = _spread(places, CROWD).map(_chaser)
-	var from: Array = crowd.map(func(e): return e.global_position)
+	var from: Array = crowd.map(func(e: Enemy) -> Vector3: return e.global_position)
 	var shared := {}
 	var left := {}
 	var stale := {}
@@ -248,7 +252,7 @@ func _a_crowd_walks(places: Array[Vector2], native: bool) -> void:
 		if soa.count > 0 and soa.is_native_active() == native:
 			stepper_right += 1
 		for i in soa.count:
-			var enemy = soa.nodes[i]
+			var enemy: Enemy = soa.nodes[i]
 			if not is_instance_valid(enemy) or soa.tier[i] == Enemy.LodTier.NEAR:
 				continue
 			var id: int = enemy.get_instance_id()

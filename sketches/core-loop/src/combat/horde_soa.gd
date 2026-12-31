@@ -1115,8 +1115,9 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	var all_anew := uncloaked != _last_uncloaked
 	_last_uncloaked = uncloaked
 	# Other ground under them all: each asks anew whether its height is all it needs.
-	if ground_ref != null and ground_ref.has_method("firm_key"):
-		var firm_key: Vector3i = ground_ref.firm_key()
+	var land: Object = ground_ref
+	if land != null and land.has_method("firm_key"):
+		var firm_key: Vector3i = land.call("firm_key")
 		all_anew = all_anew or firm_key != _firm_key
 		_firm_key = firm_key
 	var native := native_stepper()

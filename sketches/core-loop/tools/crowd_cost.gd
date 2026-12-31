@@ -32,6 +32,7 @@ var _steps: Array[float] = []
 var _rows := {}
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast", "untyped_declaration", "integer_division")
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)

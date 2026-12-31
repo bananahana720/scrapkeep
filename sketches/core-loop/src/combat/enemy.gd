@@ -874,7 +874,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
 	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
-	_firm_cb = Callable(terrain, "firm_square") if terrain != null and terrain.has_method("firm_square") else Callable()
+	var land: Object = terrain
+	_firm_cb = Callable(land, "firm_square") if land != null and land.has_method("firm_square") else Callable()
 	_last_deck = Vector3.INF
 	_skirt_left = 0.0
 	_skirt_next = SKIRT_S.x
