@@ -303,6 +303,16 @@ test("a star never stands for a kill or an error line, and a check of stars alon
   assert.match(bad.problems[0].message, /a check of stars alone covers every check/);
 });
 
+test("a row for an error line does not cover a script error, and one for a script error covers only that", () => {
+  const rowFor = (check) => parseLedger(checked(row("a_test") + "\t" + check)).rows[0];
+  assert.deepEqual(uncoveredChecks(rowFor("ERROR-LINE"), { errorLine: true }), []);
+  assert.deepEqual(uncoveredChecks(rowFor("ERROR-LINE"), { errorLine: true, scriptError: true }), [
+    "SCRIPT-ERROR",
+  ]);
+  assert.deepEqual(uncoveredChecks(rowFor("SCRIPT-ERROR"), { scriptError: true }), []);
+  assert.deepEqual(uncoveredChecks(rowFor("SCRIPT-ERROR"), { errorLine: true }), ["ERROR-LINE"]);
+});
+
 test("the checked-in ledger has the check column, and every named check is text its test can print", () => {
   const { rows, hasChecks } = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8"));
   assert.equal(hasChecks, true);
@@ -313,7 +323,7 @@ test("the checked-in ledger has the check column, and every named check is text 
       "utf8",
     );
     for (const named of entry.checks.filter(
-      (check) => check !== "TIME-OUT" && check !== "ERROR-LINE",
+      (check) => !["TIME-OUT", "ERROR-LINE", "SCRIPT-ERROR"].includes(check),
     )) {
       const piece = named
         .split(/\d+|\*|: /)

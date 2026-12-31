@@ -1,5 +1,6 @@
 extends RigidBody3D
 
+const BallState := preload("res://src/movement/ball_state.gd")
 const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
@@ -495,6 +496,8 @@ func _watch_bumps(body_state: PhysicsDirectBodyState3D, origin: Vector3, delta: 
 	if best < Contact.BUMP_MIN_SPEED:
 		return
 	_bump_wait = Contact.BUMP_GAP_S
+	var ball: BallState = state
+	ball.bounce_off(normal, Contact.BUMP_GAP_S)
 	bumped.emit(at, normal, best)
 
 
