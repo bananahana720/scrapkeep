@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-# For eyes that see red and green alike: vivid danger red turns to magenta and the player's teal to light blue. Sand,
+# For eyes that see red and green alike: vivid danger red turns to violet and the player's teal to light blue. Sand,
 # rust and brick are reddish too and stay as they are, so a danger stands out from the ground. It stands in the tree
 # only while it is on: reading the screen back costs time.
 
@@ -13,7 +13,8 @@ const VIVID := Vector2(0.60, 0.85)
 # The same for teal over red, and how bright it must be: the dark teal of a panel is no sign.
 const COOL := Vector2(0.36, 0.44)
 const BRIGHT := Vector2(0.25, 0.45)
-const DANGER := Vector3(0.76, 0.0, 0.64)
+# A violet clear of the magenta of a gift and the blue of cobalt.
+const DANGER := Vector3(0.25, 0.03, 1.0)
 const MINE := Vector3(0.45, 0.72, 1.53)
 
 

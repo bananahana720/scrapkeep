@@ -1,0 +1,127 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Screens := preload("res://tests/support/menu_screens.gd")
+const Palette := preload("res://src/core/palette.gd")
+const ColourHelp := preload("res://src/presentation/colour_help.gd")
+const T := preload("res://tests/support/t.gd")
+
+# With the largest words every page outside camp still fits the window, so no button is pushed off it, and a page with
+# room gets the largest words again. Colour help moves danger red away from the colours of the ground, for eyes that
+# see red and green alike too, and leaves the ground as it is.
+
+const LARGEST := 1.3
+const ROUNDING := 1.0
+# Camp's own pages: the kit opens them from a title page that no player sees behind them.
+const CAMP_PAGES := ["jukebox", "radio"]
+const GROUND := {"sandstone": Palette.SANDSTONE, "rust": Palette.RUST, "copper": Palette.COPPER, "amber": Palette.AMBER, "cream": Palette.LEDGER_CREAM}
+# Linear light as an eye without the green or the red cones sees it (Machado 2009, full strength).
+const EYES := {
+	"no green cones": [Vector3(0.367322, 0.860646, -0.227968), Vector3(0.280085, 0.672501, 0.047413), Vector3(-0.011820, 0.042940, 0.968881)],
+	"no red cones": [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.786281, 0.099216), Vector3(-0.003882, -0.048116, 1.051998)],
+}
+const APART := 0.3
+
+var _t := T.new("text_size_colour_help_test")
+var _kit := Screens.new()
+var _held := 0
+var _measured := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+# The words and buttons of a page that reach past the window. What a list scrolls to may lie outside.
+func _cut_off(scope: Node) -> Array:
+	var window := root.get_visible_rect().grow(ROUNDING)
+	var out := []
+	for kind: String in ["BaseButton", "Label"]:
+		for piece: Control in scope.find_children("*", kind, true, false):
+			if not piece.is_visible_in_tree() or _scrolls(piece) or (piece is Label and piece.text == ""):
+				continue
+			var box := piece.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, piece.size)
+			_measured += 1
+			if not window.encloses(box):
+				out.append("%s %s" % [Screens.label(piece), box])
+	return out
+
+
+func _scrolls(piece: Node) -> bool:
+	var above := piece.get_parent()
+	while above != null:
+		if above is ScrollContainer:
+			return true
+		above = above.get_parent()
+	return false
+
+
+func _check_fits(name: String, scope: Node, showing: bool) -> void:
+	if name in CAMP_PAGES:
+		return
+	if not _t.check("%s: is the page showing" % name, showing):
+		return
+	await _frames(4)
+	if root.content_scale_factor < LARGEST - 0.001:
+		_held += 1
+	var before := _measured
+	var cut := _cut_off(scope)
+	_t.check("%s: every word and button is in the window" % name, cut.is_empty() and _measured > before,
+		"%d measured, words %.3f, cut off: %s" % [_measured - before, root.content_scale_factor, cut])
+
+
+func _seen(colour: Color, eye: Array) -> Vector3:
+	var c := colour.srgb_to_linear()
+	var light := Vector3(c.r, c.g, c.b)
+	var out := Color(eye[0].dot(light), eye[1].dot(light), eye[2].dot(light)).clamp().linear_to_srgb()
+	return Vector3(out.r, out.g, out.b)
+
+
+func _check_colours() -> void:
+	var danger := ColourHelp.shown(Palette.HAZARD)
+	for name: String in GROUND:
+		var ground: Color = GROUND[name]
+		var after := ColourHelp.shown(ground)
+		_t.check("%s stays as it is" % name, after.is_equal_approx(ground), "%s to %s" % [ground, after])
+		for eye: String in EYES:
+			var before := _seen(Palette.HAZARD, EYES[eye]).distance_to(_seen(ground, EYES[eye]))
+			var apart := _seen(danger, EYES[eye]).distance_to(_seen(after, EYES[eye]))
+			_t.check("danger stands off %s, %s" % [name, eye], apart >= APART, "%.2f apart, %.2f without help" % [apart, before])
+	var gift := ColourHelp.shown(Palette.KINDNESS)
+	for eye: String in EYES:
+		var off := _seen(danger, EYES[eye]).distance_to(_seen(gift, EYES[eye]))
+		_t.check("danger is not taken for a gift, %s" % eye, off >= APART, "%.2f apart" % off)
+
+
+func _run() -> void:
+	_check_colours()
+
+	root.size = Vector2i(1600, 900)
+	var game = Game.new()
+	game.table = "park"
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await process_frame
+	await _frames(5)
+	_kit.tree = self
+	_kit.game = game
+	_kit.screens = game.screens
+	game.screens.prologue_enabled = false
+	game.ctx.calm = true
+	game.set_text_size(LARGEST)
+	await _kit.visit(_check_fits)
+	_t.check("some page needed smaller words", _held > 0, "%d pages" % _held)
+
+	game.flow.show_title()
+	game.flow.press_start()
+	game.pick_pilot(0)
+	await _frames(5)
+	_t.near("a fight has the largest words again", root.content_scale_factor, LARGEST, 0.001)
+	await _kit.finish()
+	quit(_t.verdict())
