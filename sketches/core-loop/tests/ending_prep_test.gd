@@ -167,6 +167,7 @@ func _paint(material: Material) -> String:
 
 func _start() -> void:
 	await _boot()
+	@warning_ignore("return_value_discarded")
 	_t.check("the music manifests are read by a worker while the game starts", await _until(MusicCredit.all_read))
 	MusicCredit.read_in_place = 0
 	_game.flow.press_start()

@@ -105,7 +105,8 @@ static func all_read() -> bool:
 # Waits for the worker: for leaving the game.
 static func release() -> void:
 	if _reading >= 0:
-		WorkerThreadPool.wait_for_task_completion(_reading)
+		if WorkerThreadPool.wait_for_task_completion(_reading) != OK:
+			push_error("the worker that reads the music credits is gone")
 		_keep()
 
 
