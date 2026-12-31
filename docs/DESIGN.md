@@ -35,6 +35,7 @@ Order of carriers: shape, motion, colour, spatial sound, then words. A sign is a
 
 - Colour never works alone. Every colour has a shape beside it that says the same.
 - Older code still uses amber for other things. Do not add to it, and correct it where you are working anyway.
+- `npm run sketch:lint` counts red outside attack code, and every amber, per file (L76). A new one says in a comment what it warns of (`danger: <what hits the player>`) or shows (`goal: <what it points at>`). If you can't write that line honestly, take another colour.
 - A key hint shows what the key does right now. No hint for a key that does nothing, and no goal sign once the goal is paid.
 - Say what to do or what it does, not what it is called: "COOL THE BALL", "Repairs your ball".
 - At most five moving messages at once. Nothing talks over a fight.

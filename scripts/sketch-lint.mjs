@@ -35,6 +35,7 @@ export { L20_STRICT_TYPED_FILES, lintL20 };
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
+import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
@@ -114,6 +115,7 @@ const COUNT_BASELINED_RULES = [
   "L71",
   "L72",
   "L73",
+  ...Object.values(COLOUR_KEEPS_RULES),
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -3833,6 +3835,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintNames(godotFiles, read),
     ...lintShaderText(godotFiles, read),
     ...lintSignalRed(godotFiles, read),
+    ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
