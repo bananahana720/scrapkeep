@@ -8,10 +8,10 @@ const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BREAK_DUST_SHADER := preload("res://assets/shaders/break_dust.gdshader")
 
@@ -42,10 +42,11 @@ const CAMP_DAMAGE_GAP_S := 0.05
 const BOLT_CAMP_MULT := 2.0
 const CAMP_DEBRIS_CAP := 24
 const CAMP_DEBRIS_LIFE := 2.4
-# What a blast throws: the lid straight up, tumbling end over end, the torn strip low and to the side.
+# What a blast throws, plates about PLATE_M from middle to edge: the lid straight up, tumbling end over end, the torn strip low and to the side.
+const PLATE_M := 0.75
 const BLOWN := {
 	"Lid": {"lift": 17.0, "fwd": 0.1, "side": 1.6, "spin": Vector3(9.0, 1.2, 3.0), "half_h": 0.1, "flat": true, "life": 4.0},
-	"Strip": {"lift": 7.0, "fwd": 0.3, "side": -6.0, "spin": Vector3(-6.0, 3.0, 5.0), "half_h": 0.12, "flat": true, "life": 3.4},
+	"Strip": {"lift": 7.0, "fwd": 0.3, "side": -6.0, "spin": Vector3(-6.0, 3.0, 5.0), "half_h": 0.12, "flat": true, "rest": PI * 0.5, "life": 3.4},
 }
 const CAMP_DUST_POOL := 14
 const CAMP_DUST_LIFE := 1.35
@@ -175,6 +176,7 @@ var _puff_mesh: Mesh = null
 var _shards: Array = []
 var _puffs: Array = []
 var _camp_debris: Array = []
+var _blinked_at := -INF
 var _dust_clouds: Array = []
 var _active_dust: Array[Shard] = []
 var _active_shards: Array[Shard] = []
@@ -267,6 +269,7 @@ class CampDebris extends RefCounted:
 	var half_h := 0.45
 	# A plate comes to rest on a face, not on its edge.
 	var flat := false
+	var rest := 0.0
 	var settled := false
 
 
@@ -1317,6 +1320,10 @@ func _blow_up(p: Piece) -> void:
 	var at := p.centre
 	if not _no_visuals:
 		WorldFx.fire("drum_blast", at)
+		# A line of drums burns down faster than three a second, and that often nothing may flash.
+		if not FlashGuard.on and _clock - _blinked_at >= FlashGuard.MIN_PERIOD:
+			_blinked_at = _clock
+			WorldFx.fire("drum_blink", at)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		var _sent := _events.emit_signal("world_fact", "fuel_drum_blew", at)
 	if not is_inside_tree():
@@ -1660,6 +1667,7 @@ func _register(row: Dictionary) -> Piece:
 			part.merge(BLOWN.get(part["node"], {}), true)
 		if not _no_visuals:
 			WorldFx.prepare("drum_blast")
+			WorldFx.prepare("drum_blink")
 	for spec: Variant in p.fly_parts:
 		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
 		if part is Node3D:
@@ -2045,6 +2053,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		cd.ground = ground_y
 		cd.half_h = float(spec.get("half_h", 0.48))
 		cd.flat = bool(spec.get("flat", false))
+		cd.rest = float(spec.get("rest", 0.0))
 		cd.roll = bool(spec.get("roll", false))
 		cd.life = float(spec.get("life", CAMP_DEBRIS_LIFE)) * (0.7 if calm else 1.0)
 		var f_mult := float(spec.get("fwd", 0.85)) * near_boost
@@ -2157,8 +2166,11 @@ func _run_fx(delta: float) -> void:
 			continue
 		cd.vel.y -= PropKicks.GRAVITY * delta
 		cd.pos += cd.vel * delta
-		if cd.pos.y <= cd.ground + cd.half_h and cd.vel.y < 0.0:
-			cd.pos.y = cd.ground + cd.half_h
+		# A plate on its edge stands as high as it is wide, and sinks as it falls over.
+		var lies := absf(cos(cd.node.rotation.x - cd.rest) * cos(cd.node.rotation.z)) if cd.flat else 1.0
+		var under := cd.half_h + PLATE_M * sqrt(maxf(0.0, 1.0 - lies * lies))
+		if cd.pos.y <= cd.ground + under and cd.vel.y < 0.0:
+			cd.pos.y = cd.ground + under
 			var skid := 0.82 if cd.roll else 0.52
 			var bounce := 0.34 if cd.roll else 0.24
 			cd.vel = Vector3(cd.vel.x * skid, -cd.vel.y * bounce, cd.vel.z * skid)
@@ -2166,7 +2178,7 @@ func _run_fx(delta: float) -> void:
 				cd.vel.y = 0.0
 			cd.spin *= skid
 			if cd.flat:
-				cd.node.rotation.x = lerp_angle(cd.node.rotation.x, roundf(cd.node.rotation.x / PI) * PI, 0.3)
+				cd.node.rotation.x = lerp_angle(cd.node.rotation.x, cd.rest + roundf((cd.node.rotation.x - cd.rest) / PI) * PI, 0.3)
 				cd.node.rotation.z = lerp_angle(cd.node.rotation.z, roundf(cd.node.rotation.z / PI) * PI, 0.3)
 		cd.node.position = cd.pos
 		cd.node.rotation += cd.spin * delta
