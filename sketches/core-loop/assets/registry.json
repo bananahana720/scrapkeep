@@ -10507,6 +10507,21 @@
    }
   },
   {
+   "id": "kilns_saggars",
+   "path": "res://assets/models/kilns/saggars.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/kiln_stuff.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/saggars.py",
+    "note": "Fire-clay boxes: lidded, open, cracked, half of one."
+   },
+   "exception": {
+    "draws": 9
+   },
+   "exception_why": "Four boxes in one file, each two or three draws; a stack holds eight of them."
+  },
+  {
    "id": "lantern_beacon_detail1",
    "path": "res://assets/models/lantern_beacon_detail1.glb",
    "class": "detail",
@@ -70206,6 +70221,7 @@
   "kilns_dragon_step",
   "kilns_dragon_step_lod1",
   "kilns_kiln_wicket",
+  "kilns_saggars",
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
