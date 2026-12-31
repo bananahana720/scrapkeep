@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/mind.gd _lay
 
 # PLANT --plant-early-contact -> [mind_lane_0 at 60 Hz contact starts on release]
 # PLANT --plant-stuck-heat -> [mind_lane_0 at 60 Hz cools to an ember]

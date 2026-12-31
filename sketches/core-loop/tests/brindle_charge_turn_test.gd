@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/boss.gd _over_ball _run_charge _brake_charge
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

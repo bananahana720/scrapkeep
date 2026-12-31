@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/boss.gd _charge_hit
 
 const Game := preload("res://src/game.gd")
 const Tuning := preload("res://src/movement/tuning.gd")

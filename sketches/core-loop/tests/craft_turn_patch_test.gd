@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/patch_kit.gd _arrive _on_line_tied _throw_bale
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

@@ -1,5 +1,7 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_company_rig.gd"
+# guards: src/world/stay_place.gd _see_wave
+# guards: src/world/director.gd landed note_landed
 
 # What a stay asks of a crowded park (src/world/stay_place.gd): never more machines than there is room for. Each one that
 # landed counts, also one broken at once, and a missing one is not forgotten when it could not be sent at first. The

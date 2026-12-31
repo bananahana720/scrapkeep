@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/screen_busy.gd setup
 
 const Game := preload("res://src/game.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")

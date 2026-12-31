@@ -84,7 +84,7 @@ const ROWS := {
 	],
 	"demolitions_caster": [
 		{"after_world": 1, "pair": [
-			{"id": "turn_k_ride", "name": "Ride the Blast", "effect": "Your own blast throws you onward.",
+			{"id": "turn_k_ride", "name": "Ride the Blast", "effect": "Tap, and your own blast throws you onward.",
 				"key": "weapon", "icon": "ab_kest_glide", "tags": ["air", "mobility"],
 				"press": ["fire"], "rig": "nozzle", "knob": {"blast_ride": true, "rocket_auto": true}, "dead": ["k_blast_jumper"]},
 			{"id": "turn_k_wait", "name": "Wait for It", "effect": "Charges wait. Your line sets off all.",

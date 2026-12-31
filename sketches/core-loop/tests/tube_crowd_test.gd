@@ -1,5 +1,7 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# guards: src/world/terrain.gd has_tubes
+# guards: src/combat/ground.gd ground_below has_tubes
 
 # A crowd that follows the ball into a closed water tube stays in it. Its middle rank is set on the floor by the
 # ground's height, and before this guard that was the rock over the tube: they jumped out through the roof.

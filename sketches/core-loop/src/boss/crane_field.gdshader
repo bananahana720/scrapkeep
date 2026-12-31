@@ -9,8 +9,10 @@ instance uniform vec3 orbit; // mid-radius, signed radians per second, remaining
 // Local X lies along the damage spoke. Z is tangent to the sweep.
 instance uniform vec3 sweep; // half length, floor height, direction
 instance uniform vec4 pulse; // wind-up, seconds live (negative before strike), motion clock, intensity
+uniform vec2 lens_fade; // metres from the lens: gone, whole
 varying vec2 strip;
 varying float energy;
+varying vec3 eye_way;
 
 float noise1(float n) {
 	return fract(sin(n * 91.73) * 12345.67);
@@ -151,6 +153,7 @@ void vertex() {
 		pos.xy += normal * strip.y * width;
 		energy = gain * pulse.w;
 	}
+	eye_way = pos.xyz;
 	POSITION = PROJECTION_MATRIX * pos;
 }
 
@@ -179,4 +182,5 @@ void fragment() {
 	} else {
 		ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.85, 1.15, 0.58) * core);
 	}
+	ALBEDO *= smoothstep(lens_fade.x, lens_fade.y, length(eye_way));
 }

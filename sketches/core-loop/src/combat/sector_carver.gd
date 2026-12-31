@@ -418,7 +418,9 @@ static func face_shadow(origin: Vector3, face: Array) -> Array:
 	return planes
 
 
-static func convex_faces(points: PackedVector3Array) -> Array:
+# `given_up` is asked while the search runs. Once it says yes the answer is empty and is not kept: whoever asks next
+# searches anew.
+static func convex_faces(points: PackedVector3Array, given_up := Callable()) -> Array:
 	_convex_lock.lock()
 	var faces = _convex_cache.get(points)
 	var key_lock: Mutex = null
@@ -435,7 +437,10 @@ static func convex_faces(points: PackedVector3Array) -> Array:
 	faces = _convex_cache.get(points)
 	_convex_lock.unlock()
 	if typeof(faces) == TYPE_NIL:
-		faces = convex_faces_uncached(points)
+		faces = convex_faces_uncached(points, given_up)
+		if given_up.is_valid() and given_up.call():
+			key_lock.unlock()
+			return []
 		_convex_lock.lock()
 		_convex_cache[points] = faces
 		convex_searches += 1
@@ -454,7 +459,7 @@ static func convex_kept(points: PackedVector3Array) -> bool:
 	return kept
 
 
-static func convex_faces_uncached(points: PackedVector3Array) -> Array:
+static func convex_faces_uncached(points: PackedVector3Array, given_up := Callable()) -> Array:
 	# A list read off a mesh repeats each corner once a triangle, and the search below grows with the
 	# fourth power of the count. Repeats add no face: keep each corner once, in first-seen order.
 	var once := {}
@@ -466,6 +471,8 @@ static func convex_faces_uncached(points: PackedVector3Array) -> Array:
 	var offsets: Array = []
 	for a in points.size():
 		for b in range(a + 1, points.size()):
+			if given_up.is_valid() and given_up.call():
+				return []
 			for c in range(b + 1, points.size()):
 				var normal := (points[b] - points[a]).cross(points[c] - points[a]).normalized()
 				if normal.length_squared() < 0.001:

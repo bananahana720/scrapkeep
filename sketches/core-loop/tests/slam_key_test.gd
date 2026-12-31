@@ -1,5 +1,7 @@
 # smoke: timeout=600s (the real Pit, the real ball, headless)
 extends SceneTree
+# guards: src/ui/key_glyphs.gd step
+# guards: src/ui/class_kit.gd keys
 
 # The slam's key in the Pit fight, in the running game. Over a free skip in the air one key stands at the skip,
 # Ctrl, and the tool row shows none. On the ground and beside the skip there is none. A real press hits and

@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/combat/reach.gd _walk lay floor_at
+# guards: src/combat/telegraph.gd _meshed
+# guards: src/combat/ground_light.gd _shape
 
 # A floor blow climbs a wall only so far, and the mark shows exactly what is hit (combat/reach.gd).
 # PLANT --plant-mark-only-cap -> [ring on the floor, 3 m up the wall: the mark and the hit agree]
