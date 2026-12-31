@@ -157,6 +157,7 @@ class Figure:
     @staticmethod
     def net(solid, name, lo, hi, cell, quads):
         """The solid as an even net. Small bodies fail at one count and pass at the next."""
+        last = RuntimeError(f"{name}: no net tried")
         for grow in (1.0, 1.15, 1.35, 1.6, 0.85):
             before = set(bpy.data.objects)
             try:
