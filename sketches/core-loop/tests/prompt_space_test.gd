@@ -198,7 +198,7 @@ func _after_the_camera(t: T, game: Play, viewport: SubViewport, cam: Camera3D) -
 		viewport.add_child(node)
 	for i in 12:
 		await process_frame
-	t.check("the camera moves late in the frame: the key stands where that picture wants it", frames[0] >= 10 and off.is_empty(),
+	var _late := t.check("the camera moves late in the frame: the key stands where that picture wants it", frames[0] >= 10 and off.is_empty(),
 		"%d of %d off, first %s" % [off.size(), frames[0], off.slice(0, 1)])
 	prompts.free()
 	fresh.free()
