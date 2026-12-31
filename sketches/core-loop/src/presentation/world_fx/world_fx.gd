@@ -79,7 +79,8 @@ static func hook(ctx) -> Node3D:
 	ctx.events.event_progress.connect(fx._on_event_progress.bind(ctx))
 	ctx.events.event_ended.connect(fx._on_event_ended.bind(ctx))
 	var bus: Object = ctx.events
-	var _heard := bus.connect(&"world_fact", Callable(fx, &"_on_world_fact"))
+	var fact: Signal = bus.get(&"world_fact")
+	var _heard := fact.connect(Callable(fx, &"_on_world_fact"))
 	load("res://src/presentation/graphics_preset.gd").register_dressing_host(fx)
 	return fx
 
