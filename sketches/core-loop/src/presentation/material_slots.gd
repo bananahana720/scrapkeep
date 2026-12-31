@@ -42,6 +42,8 @@ const SLOTS := {
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1]},
 	"flap_concrete": {"kind": "resource", "path": "res://assets/materials/park/flap_concrete.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1]},
+	"track_finish": {"kind": "resource", "path": "res://assets/materials/track/track_finish.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [4]},
 	"ancient_lens": {"kind": "shader", "shader": "res://assets/materials/wog_signal.gdshader", "params": {"finish_kind": 0},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1], "ancient": true, "pattern": "chevron_ribs"},
 }
