@@ -65,7 +65,7 @@ func _run() -> void:
 		waited += 1
 		var first: Enemy = rack.lead()
 		steps_in_full += int(first != null and first.lod_tier == Enemy.LodTier.NEAR and rack.state == Swarm.State.FORMING)
-	_t.check("a rack behind eight others dives", rack.dives > 0, "%d dives after %d steps, the first drone in full for %d of them" % [rack.dives, waited, steps_in_full])
+	var _dived := _t.check("a rack behind eight others dives", rack.dives > 0, "%d dives after %d steps, the first drone in full for %d of them" % [rack.dives, waited, steps_in_full])
 	for drone: Node in rack.alive():
 		drone.queue_free()
 	await _on_a_deck()
@@ -105,6 +105,6 @@ func _on_a_deck() -> void:
 				asked += 1
 				if off.y < 0.0:
 					under[machine] = true
-	_t.check("nobody behind the first eight sinks through a deck", under.is_empty() and asked > 300, "%d of 10 under it, %d looks" % [under.size(), asked])
+	var _stood := _t.check("nobody behind the first eight sinks through a deck", under.is_empty() and asked > 300, "%d of 10 under it, %d looks" % [under.size(), asked])
 	deck.queue_free()
 @warning_ignore_restore("integer_division", "unsafe_method_access", "unsafe_property_access")

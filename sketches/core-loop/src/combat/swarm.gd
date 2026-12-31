@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Enemy := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -94,7 +95,7 @@ func _hand_over() -> void:
 	if first == null or not AttackBudget.clocked_out(first):
 		return
 	for drone: Variant in alive():
-		if drone.drawn_near() and not AttackBudget.clocked_out(drone):
+		if (drone as Enemy).drawn_near() and not AttackBudget.clocked_out(drone):
 			AttackBudget.withdraw(first)
 			_spokesman = drone
 			return
@@ -160,7 +161,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			if _rest <= 0.0 and to_ball.length() < STANDOFF * 1.8 and (t >= FORM_MAX or _in_slots()):
 				_hand_over()
 				var first = lead()
-				if first != null and first.drawn_near() \
+				if first != null and (first as Enemy).drawn_near() \
 						and AttackBudget.ask_if_slow(first, LOCK_WARN + maxf(0.0, to_ball.length() - STANDOFF * 0.5) / DIVE_SPEED):
 					_lock(ball)
 		State.LOCKED:
