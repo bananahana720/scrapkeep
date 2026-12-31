@@ -1,16 +1,20 @@
 extends SceneTree
 
 # Every mark in a park stands on something: the lowest point of each sign, seal and shop hoop is
-# within reach of the ground or a solid under it, in all six parks. Nothing hangs in the sky.
+# within reach of the ground or a solid under it, in all six parks. Nothing hangs in the sky. What hangs caged from the
+# arm of a boost lock is as firm as the post that carries the arm, so there the post is asked.
 
 const Game := preload("res://src/game.gd")
 const CrewSign := preload("res://src/world/crew_sign.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
+const BoostLock := preload("res://src/world/boost_lock.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 const REACH_M := 0.3
+# A post is sunk this deep at most into the wall it stands on.
+const SUNK_M := 1.0
 const SETTLE_TICKS := 16
 const LOOK_DOWN_M := 80.0
 # A launcher sets the ball down this close over what its target stands on, and no roof is in the way.
@@ -21,6 +25,7 @@ var _t := T.new("marks_stand_test")
 var _game
 var _ticks := 0
 var _stage := 1
+var _locks := 0
 
 
 func _initialize() -> void:
@@ -64,7 +69,17 @@ func _physics_process(_delta: float) -> bool:
 	_t.eq("%s: every launcher sets the ball down on its target" % park, missed, [] as Array[String])
 	if _stage == 1:
 		_planted_faults(marks[0])
+	var caged := marks.filter(func(mark: Node3D) -> bool: return mark.find_parent("BoostLock") != null)
+	for mark: Node3D in caged.slice(0, 1):
+		_locks += 1
+		var lock := mark.find_parent("BoostLock") as BoostLock
+		lock.position.y += SUNK_M
+		@warning_ignore("return_value_discarded")
+		_t.check("%s, planted: a lock lifted off its wall is caught" % park, _gap(mark) > REACH_M, "%.2f" % _gap(mark))
+		lock.position.y -= SUNK_M
 	if _stage == ParkDefs.COUNT:
+		@warning_ignore("return_value_discarded")
+		_t.check("fixture: a park has a prize in a lock", _locks > 0)
 		quit(_t.verdict())
 		return true
 	_stage += 1
@@ -87,6 +102,9 @@ func _marks() -> Array[Node3D]:
 
 
 func _gap(mark: Node3D) -> float:
+	var lock := mark.find_parent("BoostLock") as BoostLock
+	if lock != null:
+		return _lock_gap(lock)
 	var low := INF
 	for view: Node in mark.find_children("*", "MeshInstance3D", true, false):
 		var mesh := view as MeshInstance3D
@@ -99,6 +117,23 @@ func _gap(mark: Node3D) -> float:
 	if not mark.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		return 0.0
 	return low - ground
+
+
+# How far the lowest of the lock's own ironwork, which is all but what hangs, stands over a solid.
+func _lock_gap(lock: BoostLock) -> float:
+	var best := INF
+	for child: Node in lock.get_children():
+		var iron := child as MeshInstance3D
+		if iron == null or iron.mesh == null:
+			continue
+		var box := iron.global_transform * iron.mesh.get_aabb()
+		var at := box.get_center()
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, box.position.y + SUNK_M, at.z), Vector3(at.x, box.position.y - LOOK_DOWN_M, at.z))
+		var hit := lock.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			var under: Vector3 = hit["position"]
+			best = minf(best, box.position.y - under.y)
+	return best
 
 
 # The corner of the paint that hangs highest over what lies under it. Paint follows the ground, so its middle says

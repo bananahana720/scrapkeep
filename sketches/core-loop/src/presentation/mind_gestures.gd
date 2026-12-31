@@ -27,7 +27,7 @@ const STRETCH := {Phrase.POINT: [1.0, 1.0], Phrase.GATE: [1.0, 0.0], Phrase.SWEE
 const LOWER := {Phrase.POINT: [-0.7, 0.35], Phrase.GATE: [0.3, 0.35], Phrase.SWEEP: [0.15, 0.15], Phrase.JAR: [0.4, -0.5]}
 # The gate spreads them wide and then shuts them into a fist: so far each joint curls beyond the grip.
 const SPREAD := 0.55
-const FIST := 1.0
+const FIST := 0.8
 # The one that points. It is the last one he loses.
 const INDEX := 0
 const FINGERS := 4

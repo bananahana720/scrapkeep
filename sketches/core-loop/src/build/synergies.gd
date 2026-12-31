@@ -102,7 +102,7 @@ const ROWS := {
 	},
 	"pack_relay": {
 		"name": "Pack Relay", "maker": "spillway_works", "tags": ["anchor", "arc"], "color": Palette.AMBER,
-		"text": "Companions, pylons, stickies, and husks share overclock bursts and fire arc tethers.",
+		"text": "Everything that fights for you speeds up together and zaps one machine.",
 		"transformers": ["pack_relay"],
 		"dials": {"relay_tether_mult": 1.65, "relay_overclock_s": 3.0},
 		"callout": {"a": "cap_relay", "b": "overcharge_coil", "words": "Allies share arcs"},

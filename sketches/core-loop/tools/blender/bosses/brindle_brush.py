@@ -1,5 +1,6 @@
 """The Admiral's brushes: soft closed forms written in Godot's frame (y up, -z forward),
 each painted vertex by vertex, gathered into one mesh per joint."""
+import colorsys
 import math
 import os
 import sys
@@ -47,11 +48,25 @@ def part(joint):
     return parts[joint]
 
 
+def off_purple(colour):
+    """Purple is the Foreman's (ambient_palette_test.gd). Navy worn into red passes through it, so there it turns to rose.
+    Judged as Godot keeps it, cut to 8 linear bits, where a warm black can come out purple: that one turns grey."""
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in colour[:3]]
+    kept = [int(c * 255.0) / 255.0 for c in linear]
+    drawn = [12.92 * c if c <= 0.0031308 else 1.055 * c ** (1.0 / 2.4) - 0.055 for c in kept]
+    hue, sat, value = colorsys.rgb_to_hsv(*drawn)
+    if value < 0.12 or sat < 0.14 or not 236.0 <= hue * 360.0 <= 332.0:
+        return colour
+    if value < 0.2:
+        return (sum(colour[:3]) / 3.0,) * 3
+    return colorsys.hsv_to_rgb(345.0 / 360.0, sat, value)
+
+
 def toned(colour, p, amount=0.05, size=7.0):
     """The hand-painted unevenness of fur and felt: value only, no direction, no shadow."""
     base = common.srgb(colour) if isinstance(colour, str) else colour
     k = 1.0 + amount * mnoise.noise(V((p[0] * size, p[1] * size, p[2] * size * 0.5)))
-    return tuple(max(0.0, min(1.0, c * k)) for c in base)
+    return off_purple(tuple(max(0.0, min(1.0, c * k)) for c in base))
 
 
 def skin(p, rings, colour, slot="pilot", caps=(True, True), smooth=True, amount=0.05, shade=None, ladder=False):

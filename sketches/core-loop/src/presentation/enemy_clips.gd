@@ -1,5 +1,6 @@
 extends Node
 
+const Thunder := preload("res://src/core/thunder.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -219,6 +220,7 @@ var _holder: Node3D
 var _hulk: Dictionary
 var _launch_from: Vector3
 var _launch_basis: Basis
+var _folded := 0.0
 var _launch_height := 0.0
 var _stay := {}
 var _resting := -1.0
@@ -642,6 +644,7 @@ func follow_hulk(hulk: Dictionary) -> void:
 	_launch_height = clampf(velocity.length() * 0.11, 0.75, 3.2)
 	_launch_from = _holder.global_position
 	_launch_basis = _holder.global_basis
+	_folded = 0.0
 
 
 # Catch the artwork in recoil, then release into the split. The body
@@ -662,9 +665,25 @@ func _roll_hulk(progress: float) -> void:
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
-	if _contact_hold > 0.0 and _death_age < release:
-		at = _launch_from.lerp(at, smoothstep(_contact_hold, release, _death_age))
+	var gone := (at - _launch_from).dot(_death_direction)
+	var share := smoothstep(_contact_hold, release, _death_age) if _contact_hold > 0.0 and _death_age < release else 1.0
+	var length := 2.0 * float(_hulk["radius"])
+	var fold := Thunder.fold(gone, gone * share, length, _folded) if _contact_hold > 0.0 else 0.0
+	_folded = maxf(_folded, fold)
+	if fold > 0.0:
+		# The ball stays outside: the near side is where the blow has got to, the rest is squeezed up behind it.
+		at -= _death_direction * fold * 0.5
+		turn = squeezed(_death_direction, 1.0 - fold / length, fold * float(Thunder.FOLDS["lean"])) * turn
+	else:
+		at = _launch_from.lerp(at, share)
 	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
+
+
+# Shorter along the blow, a little of that comes out sideways and up, and the top is left behind: the ball hits low.
+static func squeezed(way: Vector3, along: float, lean: float) -> Basis:
+	var out := 1.0 + (1.0 - along) * 0.2
+	var grow := along - out
+	return Basis(Vector3(out, 0.0, 0.0) + way * way.x * grow, Vector3(0.0, out, 0.0) + way * (way.y * grow - lean), Vector3(0.0, 0.0, out) + way * way.z * grow)
 
 
 func _detach_away_tools() -> void:
@@ -701,7 +720,8 @@ func _physics_process(delta: float) -> void:
 			elif _machine == null:
 				_sample("death", pose, 1.0)
 		if not _hulk.is_empty():
-			_roll_hulk(minf(pose / death_len, 1.0))
+			# The toss begins when the contact ends and catches nothing up, or it pops up half turned over.
+			_roll_hulk(clampf((_death_age - _contact_hold) / (death_len - _contact_hold), 0.0, 1.0))
 		if not _split and _death_age >= _split_at:
 			_split = true
 			if _stay.is_empty():
