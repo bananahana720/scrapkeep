@@ -1751,10 +1751,12 @@ func _toast_top() -> float:
 func _say_won(part_id: String) -> void:
 	if Hunts.pair_of(part_id) != "":
 		return
-	if _busy != null and _busy.named_fight():
+	var busy: ScreenBusy = _busy
+	if busy != null and busy.named_fight():
 		_name_part(part_id)
 		return
-	part_name.show_bought(RackWords.of({"id": part_id}), PartName.WON_SECONDS)
+	var label: PartName = part_name
+	label.show_bought(RackWords.of({"id": part_id}), PartName.WON_SECONDS)
 	_seat_part_name()
 
 
