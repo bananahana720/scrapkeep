@@ -294,7 +294,7 @@ class Piece extends Control:
 		var text: Color = UiTokens.STEEL_HAND.ink
 		UiDraw.steel_plate(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5))
 		var pop := 0.0 if UiTokens.reduced_motion else sin(minf(age / SNAP_S, 1.0) * PI)
-		if result != null and marks.size() == 2 and not marks.has(null):
+		if result != null and marks.size() == 2 and marks.all(is_instance_valid):
 			EquipmentMarks.draw_pair(self, Vector2(13, 22), marks, result, ink, pop)
 		else:
 			for i in part_icons.size():

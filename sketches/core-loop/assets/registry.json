@@ -18286,6 +18286,56 @@
    }
   },
   {
+   "id": "flume_feeder_pipe",
+   "path": "res://assets/models/park/flume_feeder_pipe.glb",
+   "class": "landform",
+   "origin": "trough_floor_center",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "Procedural weathered wood-stave hydraulic feeder pipe crossing over weir_trough from concrete cliff headwall (-X) to braced timber-and-iron trestle pier (+X) with riser elbow and one leaking bolted flange joint. Zero teal, zero signal orange. >= 9.239 m overhead clearance, piers >= 6.3 m outside trough rims."
+   },
+   "exception": {
+    "tris": 8600,
+    "draws": 4
+   },
+   "exception_why": "Single crossing bridge-pipe spanning 51 m over weir_trough; uses 4 material slots (staves, trestle wood, iron rust, dam concrete) plus 3 box colliders."
+  },
+  {
+   "id": "flume_feeder_pipe_lod1",
+   "path": "res://assets/models/park/flume_feeder_pipe_lod1.glb",
+   "class": "detail",
+   "origin": "trough_floor_center",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "LOD1 (4252 tris) decimated copy of flume_feeder_pipe."
+   },
+   "exception": {
+    "tris": 4252,
+    "draws": 4
+   },
+   "exception_why": "LOD1 of flume_feeder_pipe sharing the 4 WebP feeder material slots."
+  },
+  {
+   "id": "flume_feeder_pipe_lod2",
+   "path": "res://assets/models/park/flume_feeder_pipe_lod2.glb",
+   "class": "detail",
+   "origin": "trough_floor_center",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "LOD2 (2255 tris) decimated copy of flume_feeder_pipe."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "LOD2 of flume_feeder_pipe retaining 4 plain-color material surfaces."
+  },
+  {
    "id": "flume_intake_16",
    "path": "res://assets/models/park/flume_intake_16.glb",
    "class": "landform",
@@ -47880,6 +47930,144 @@
    }
   },
   {
+   "id": "scene_flume_bridge_bell",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_bell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Flume bridge 1.96 m bronze warning bell with Hit_bell and Hit_clapper pivots under a pitched timber gable."
+   },
+   "exception": {
+    "tris": 3512,
+    "verts": 7026,
+    "draws": 8
+   },
+   "exception_why": "Three separate articulated nodes (static frame, Hit_bell, Hit_clapper) across bronze patina, brass, timber grey, and steel pipe slots."
+  },
+  {
+   "id": "scene_flume_bridge_bell_lod1",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_bell_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD1 of flume_bridge_bell preserving Hit_bell and Hit_clapper."
+   },
+   "exception": {
+    "verts": 4994,
+    "draws": 8
+   },
+   "exception_why": "Three separate articulated nodes (static frame, Hit_bell, Hit_clapper) across 4 material slots."
+  },
+  {
+   "id": "scene_flume_bridge_bell_lod2",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_bell_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD2 of flume_bridge_bell preserving Hit_bell and Hit_clapper."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Three separate articulated nodes (static frame, Hit_bell, Hit_clapper) across 4 material slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Weathered 3.4 x 6.0 m Flume bridge crew hut with hinged Hut_door, tin roof sheets, washing line, and SmokeEmit."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Static hut plus hinged Hut_door node across timber, tin rust, steel pipe, and canvas cream slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_broken",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "18-piece splintered break set (Piece_*) for flume_bridge_hut."
+   },
+   "exception": {
+    "draws": 29
+   },
+   "exception_why": "18 independently breakable Piece_* nodes with splintered timber, tin roof, and steel stovepipe surfaces."
+  },
+  {
+   "id": "scene_flume_bridge_hut_broken_lod1",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_broken_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD1 of flume_bridge_hut_broken."
+   },
+   "exception": {
+    "draws": 29
+   },
+   "exception_why": "18 independently breakable Piece_* nodes across timber, tin roof, and steel slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_broken_lod2",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_broken_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD2 of flume_bridge_hut_broken."
+   },
+   "exception": {
+    "draws": 29
+   },
+   "exception_why": "18 independently breakable Piece_* nodes across timber, tin roof, and steel slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_lod1",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD1 of flume_bridge_hut."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Static hut plus hinged Hut_door node across 4 PBR slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_lod2",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD2 of flume_bridge_hut."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Static hut plus hinged Hut_door node across 4 PBR slots."
+  },
+  {
    "id": "shaft_drop",
    "path": "res://assets/models/park/shaft_drop.glb",
    "class": "park_large",
@@ -65429,6 +65617,17 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "scene_bronze_patina",
+   "path": "res://assets/textures/scenes/bronze_patina.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Vertical verdigris rainwater patina texture for the Flume bridge bell."
+   }
+  },
+  {
    "id": "flap_concrete_map.webp",
    "path": "res://assets/textures/scenes/drum_flap/flap_concrete_map.webp",
    "class": "texture",
@@ -65448,6 +65647,61 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "Shared colour map of the leaves, the torn leaf and the arm of the drum's outlet gate."
+   }
+  },
+  {
+   "id": "feeder_dam_concrete_map.webp",
+   "path": "res://assets/textures/scenes/feeder/feeder_dam_concrete_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/feeder_dam_concrete.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "Shared WebP albedo map for the feeder pipe concrete headwall block."
+   }
+  },
+  {
+   "id": "feeder_iron_rust_map.webp",
+   "path": "res://assets/textures/scenes/feeder/feeder_iron_rust_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/feeder_iron_rust.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "Shared WebP albedo map for the feeder pipe iron hoops and flange."
+   }
+  },
+  {
+   "id": "feeder_staves_map.webp",
+   "path": "res://assets/textures/scenes/feeder/feeder_staves_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/feeder_staves.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "Shared WebP albedo map for the feeder pipe weathered wood staves."
+   }
+  },
+  {
+   "id": "feeder_trestle_wood_map.webp",
+   "path": "res://assets/textures/scenes/feeder/feeder_trestle_wood_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/feeder_trestle_wood.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_feeder_pipe.py",
+    "note": "Shared WebP albedo map for the feeder pipe timber trestle pier."
+   }
+  },
+  {
+   "id": "scene_tin_rust",
+   "path": "res://assets/textures/scenes/tin_rust.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Faded rusty corrugated tin roof texture for the Flume bridge crew hut."
    }
   },
   {
@@ -69681,6 +69935,10 @@
   "fd_scooter",
   "fd_trolley",
   "fd_valve_wheel",
+  "feeder_dam_concrete_map.webp",
+  "feeder_iron_rust_map.webp",
+  "feeder_staves_map.webp",
+  "feeder_trestle_wood_map.webp",
   "fence_hoop",
   "fence_hoop_lod1",
   "fence_hoop_lod2",
@@ -69750,6 +70008,9 @@
   "flume_bent_50",
   "flume_bent_50_detail1",
   "flume_bent_50_detail2",
+  "flume_feeder_pipe",
+  "flume_feeder_pipe_lod1",
+  "flume_feeder_pipe_lod2",
   "flume_intake_16",
   "flume_intake_16_detail1",
   "flume_intake_16_detail2",
@@ -70866,6 +71127,7 @@
   "sand_ground_height",
   "sand_ground_normal",
   "sand_ground_roughness",
+  "scene_bronze_patina",
   "scene_dam_gate_crew_break",
   "scene_dam_gate_crew_break_lod1",
   "scene_dam_gate_crew_break_lod2",
@@ -70878,6 +71140,16 @@
   "scene_dam_wash_line",
   "scene_dam_wash_line_lod1",
   "scene_dam_wash_line_lod2",
+  "scene_flume_bridge_bell",
+  "scene_flume_bridge_bell_lod1",
+  "scene_flume_bridge_bell_lod2",
+  "scene_flume_bridge_hut",
+  "scene_flume_bridge_hut_broken",
+  "scene_flume_bridge_hut_broken_lod1",
+  "scene_flume_bridge_hut_broken_lod2",
+  "scene_flume_bridge_hut_lod1",
+  "scene_flume_bridge_hut_lod2",
+  "scene_tin_rust",
   "scorched_concrete_detail.png",
   "scrap_coin",
   "scrap_crate",

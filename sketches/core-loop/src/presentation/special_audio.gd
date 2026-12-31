@@ -34,4 +34,4 @@ static func rammed(enemy: Object) -> bool:
 
 
 static func presence_player(name: String) -> AudioStreamPlayer3D:
-	return FoleyAudio.spatial_player("SpecialPresence", SfxBank.loop_stream(name + "_presence"), "SFX", SfxBank.trim_db(name + "_presence"), PRESENCE_UNIT_SIZE, PRESENCE_MAX_DISTANCE)
+	return FoleyAudio.spatial_player("SpecialPresence", SfxBank.loop_stream(name + "_presence"), FoleyAudio.sfx_bus(), SfxBank.trim_db(name + "_presence"), PRESENCE_UNIT_SIZE, PRESENCE_MAX_DISTANCE)
