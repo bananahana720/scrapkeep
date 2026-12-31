@@ -7877,8 +7877,7 @@ func _step_wrecking_flail(delta: float, ball: Vector3, _anchor: Vector3, _kit, t
 			if enemy.global_position.distance_to(ball) > reach + _hull(enemy):
 				continue
 			var had_armor := false
-			if "plates" in enemy and int(enemy.plates) > 0:
-				enemy.plates = maxi(0, int(enemy.plates) - 1)
+			if _sheds_plate(enemy):
 				had_armor = true
 			if enemy.has_method("plating_for") and float(enemy.plating_for("ram", "")) > 0.0:
 				_add_shred(enemy, shred_amt)
@@ -7926,8 +7925,14 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		_note_grapple_mut("tether_slam", {"stage": "contact_crush", "at": hit["at"], "mult": mult, "dealt": dealt})
 	if wrecking_flail_taut_active() and kind in CONTACT_KINDS and is_instance_valid(enemy):
 		_add_shred(enemy, float(_grapple_mut_row("wrecking_flail").get("armor_shred_bonus", 25.0)))
-		if "plates" in enemy and int(enemy.plates) > 0:
-			enemy.plates = maxi(0, int(enemy.plates) - 1)
+		if enemy.has_method("shed_plate") and not enemy.call("is_dead"):
+			var _shed := _sheds_plate(enemy)
+
+
+# Takes the armour of a machine that has some, and says whether any came off.
+func _sheds_plate(enemy: Node3D) -> bool:
+	return enemy.has_method("shed_plate") and enemy.call("shed_plate")
+
 
 func nitro_siphon_left() -> float:
 	return consumables.nitro_left
