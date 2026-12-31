@@ -1,6 +1,7 @@
 # smoke: solo fixed-fps=90 timeout=120s
 # PLANT --plant-slow -> [26 m/s at 0 degrees, 90 Hz: the ball is never deep in the drawn wood]
 extends SceneTree
+# guards: src/combat/edge_rail.gd _physics_process _meets _bay
 
 # The broken rail behind a Hauler has no body, so its posts and bars have to be gone before the ball is where they are
 # drawn. A ball rolls at a post and at a bar on a straight edge, straight on and aslant, at 60, 90 and 120 Hz.

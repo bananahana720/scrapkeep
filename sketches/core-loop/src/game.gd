@@ -28,6 +28,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const Junk := preload("res://src/build/junk.gd")
 const SmallTrials := preload("res://src/core/small_trials.gd")
+const SaveFolder := preload("res://src/core/save_folder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
 const SHIFT_BOARD_PATH := "res://src/core/shift_board.gd"
@@ -637,6 +638,11 @@ func choose_save_folder() -> void:
 		_save_beside(SANDBOX_DIR)
 	elif tuning != null and tuning.sitting_earned():
 		_save_beside("user://sitting-earned")
+	else:
+		var odd := SaveFolder.odd_flag(AppShell.cli_args())
+		if odd != "":
+			print("SCRAPKEEP_SAVE %s because of %s. %s plays on the real save." % [SaveFolder.DIR, odd, SaveFolder.REAL])
+			_save_beside(SaveFolder.DIR)
 
 
 # A save folder of its own that starts with the player's settings.

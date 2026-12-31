@@ -8721,10 +8721,10 @@ func _collect_pack_relay_nodes() -> Array[Vector3]:
 	return nodes
 
 
-# The body on the hook, if it is one to hit. A hanging load, a mast or a valve only holds the line.
+# The body on the hook, if it is one to hit. A hanging load, a mast, a stake or a valve only holds the line.
 func _hooked_foe() -> Node3D:
 	var body = ctx.player.kit.anchor_body
-	return body if is_instance_valid(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
+	return body if DamageDoor.takes_blows(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
 
 
 func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:

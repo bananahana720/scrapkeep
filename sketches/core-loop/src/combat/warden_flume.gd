@@ -429,8 +429,6 @@ func step(w, dt: float) -> void:
 		return
 	_released = false
 	_jam(w, dt)
-	if swing.hooked:
-		pilot.set_line_heat(swing.heat)
 	if returning and swing.return_left <= 0.0:
 		_cue(w, "offer")
 	match beat:

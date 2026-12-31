@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/boss.gd _charge_hit _let_ball_through
 # A shielded ball in the lane of Brindle's charge. The blow does not count, and his hull goes over the ball
 # without taking it along: it used to push the ball through the rim wall and out of the bowl.
 # PLANT --plant-solid-hull -> [the ball stays in the bowl], [his hull does not carry the ball]

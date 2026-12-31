@@ -71,7 +71,7 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
   const tmp = mkdtempSync(path.join(os.tmpdir(), "budget-test-"));
   const summary = path.join(tmp, "summary.md");
   try {
-    const ticks = [1000, 7500];
+    const ticks = [1000, 7500, 8000, 14700];
     let i = 0;
     const slow = runWithBudget(["--label", "lint", "--budget", "5", "--", "echo", "hi"], {
       spawn: () => ({ status: 0, signal: null }),
@@ -107,4 +107,28 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("a short check is too slow only when a second measurement is too; a long one is not run twice", () => {
+  const go = (budget, seconds, status = [0, 0]) => {
+    let clock = 0;
+    let runs = 0;
+    const { exit } = runWithBudget(["--label", "x", "--budget", String(budget), "--", "cmd"], {
+      spawn: () => {
+        clock += seconds[runs] * 1000;
+        return { status: status[runs++], signal: null };
+      },
+      now: () => clock,
+      summaryPath: null,
+      log: () => {},
+      errLog: () => {},
+    });
+    return { exit, runs };
+  };
+  assert.deepEqual(go(5, [5.2, 4.1]), { exit: 0, runs: 2 });
+  assert.deepEqual(go(5, [5.2, 5.3]), { exit: 1, runs: 2 });
+  assert.deepEqual(go(5, [5.2, 4.1], [0, 1]), { exit: 1, runs: 2 });
+  assert.deepEqual(go(5, [4.0]), { exit: 0, runs: 1 });
+  assert.deepEqual(go(5, [5.2], [1]), { exit: 1, runs: 1 });
+  assert.deepEqual(go(900, [901]), { exit: 1, runs: 1 });
 });

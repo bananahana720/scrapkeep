@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/enemy.gd _sweep _come_onto_ball
 # smoke: solo fixed-fps=60 timeout=300s
 
 # A machine that comes down on the ball gives way: the ball is never pressed through the ground and takes no speed

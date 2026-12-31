@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/ui/hud.gd arriving _notes_time _moss_speaking _cards_time
+# guards: src/game.gd notes_blocked
+# guards: src/ui/moss_bubble.gd _waits
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

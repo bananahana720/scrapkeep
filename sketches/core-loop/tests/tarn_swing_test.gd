@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/tarn_claw.gd _step_pendulum_guard step
+# guards: src/combat/weapons.gd burst
 # smoke: timeout=120s fixed-fps=90
 # PLANT --plant-push-at-once -> [the key against a swing of 12 m/s never throws the ball, 90 Hz]
 

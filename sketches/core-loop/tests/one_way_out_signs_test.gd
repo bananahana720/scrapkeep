@@ -1,7 +1,7 @@
 # smoke: solo timeout=600s fixed-fps=360
 # PLANT --plant-own-reckoning -> [floor, 0 m/s, 60 Hz: every arrow points one way]
 # PLANT --plant-middle-only -> [wall, 0 m/s, 60 Hz: on the wall the arrow is there]
-# PLANT --plant-key-always -> [the boost key shows only where a press leads out]
+# PLANT --plant-key-always -> [60 Hz, view 90 degrees off, key free: the boost key shows only where a press leads out]
 extends SceneTree
 
 # In a red mark every sign shows one way out: the arrow on the floor, the arrow at the ball (danger_mark.gd, or

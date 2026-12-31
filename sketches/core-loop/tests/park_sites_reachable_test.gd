@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/world/neutral_works.gd _on_deck _pick_park_spots
+# guards: src/presentation/spillway_scenery.gd _crossings _place_relief
+# guards: src/world/director.gd _over_sky
 
 # Verifies that every cache, relay, ward, crate, risk site (relic spot), activity and secret in a
 # park stands on ground that stays (inside play_rect, not on a hole cell) and can be reached by

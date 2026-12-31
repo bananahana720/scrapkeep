@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/rescue_site.gd thanking _seat
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")

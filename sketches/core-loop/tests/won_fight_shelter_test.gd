@@ -1,5 +1,7 @@
 # smoke: timeout=600s fixed-fps=90
 extends SceneTree
+# guards: src/core/run_state.gd fight_won consumable_grace_active
+# guards: src/core/flow.gd bind_gameplay
 # A won boss fight stays won. From the tick the last blow lands until the ball rolls on, nothing takes health, whatever
 # hits: a marked blow, a plain one, a scripted kill. Asked of all three bosses, in the tick of the last blow and again
 # while the reward plays. Then the other way round: on the next stage a hit costs again, and a ball that died before the

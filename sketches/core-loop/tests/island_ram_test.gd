@@ -1,5 +1,7 @@
 # smoke: timeout=1200s
 extends SceneTree
+# guards: src/combat/combat.gd hold_blows_while
+# guards: src/combat/warden_islands.gd _cut
 
 # The Islands' Warden is hit when the ball touches the hand that is drawn, and not before. Down in the bowl he holds his
 # open palm out against the ball. A ball aimed up to 4 m beside his middle meets it; one that passes 2 m clear of the

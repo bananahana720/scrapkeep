@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/movement/intent.gd clear
+# guards: src/ui/hud.gd _drive_prompts
+# guards: src/build/reward_gates.gd reroll_offers
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

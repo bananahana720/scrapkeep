@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/core/wedge_rescue.gd _tell step
+# guards: src/world/contraptions.gd _on_glaze
 # smoke: fixed-fps=60
 
 # What the park tells the wedge rescue (core/wedge_rescue.gd) about a place in the running game: a tube and water carry

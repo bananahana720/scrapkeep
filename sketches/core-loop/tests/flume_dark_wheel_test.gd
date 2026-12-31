@@ -1,5 +1,6 @@
 # smoke: solo timeout=240s fixed-fps=60 (rolls in under the pump's wheel in its last round and throws the hook)
 extends SceneTree
+# guards: src/combat/warden_flume.gd step _offer _takes
 
 # In the last round the wheel goes dark when the ball rolls in under it. A press that was meant for the light still gets the
 # wheel shortly after, and that line holds and lights it up. The rule beside the wheel is the same as while it is lit: a
