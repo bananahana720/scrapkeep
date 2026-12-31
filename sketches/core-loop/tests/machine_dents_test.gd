@@ -19,12 +19,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+@warning_ignore_start("unsafe_method_access")
 func _run() -> void:
 	# Without this no machine has a drawn body headless.
 	EnemyClips.headless = true
 	game = Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

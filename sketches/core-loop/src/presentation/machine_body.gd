@@ -1171,7 +1171,7 @@ func take_off(part_name: String) -> Node3D:
 	loose.set_instance_shader_parameter("inst_number", number)
 	loose.set_instance_shader_parameter("inst_lamp", -1.0)
 	if not _dent.is_empty() and skeleton.get_bone_name(_dent.bone) == String(_row.pieces[part_name].bone):
-		_show_dent(loose, (row.at as Transform3D).affine_inverse() * _dent_stand())
+		_show_dent(loose, loose.transform.affine_inverse() * _dent_stand())
 	_gone[part_name] = true
 	for other in _row.pieces:
 		if not _gone.has(other) and _hangs_on(String(_row.pieces[other].bone), String(_row.pieces[part_name].bone)):
@@ -1216,8 +1216,9 @@ func dent(at: Vector3, way: Vector3, radius: float) -> void:
 	if struck.is_empty() or way.is_zero_approx():
 		return
 	var bone: int = struck.bone
-	var stand := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
-	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod((struck.at as Vector3).dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": struck.at, "way": (stand.basis.inverse() * way).normalized(),
+	var spot: Vector3 = struck.at
+	var seat := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
+	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (seat.basis.inverse() * way).normalized(),
 		"wide": radius * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)}
 	var turn := Vector3.UP.cross(into.basis * way)
 	if _head_bone >= 0 and not turn.is_zero_approx():
@@ -1280,10 +1281,12 @@ func _dent_stand() -> Transform3D:
 
 # The dent stays on its part however that moves. `into` leads from the bone to what is drawn.
 func _show_dent(on: MeshInstance3D, into: Transform3D) -> void:
-	var at: Vector3 = into * (_dent.at as Vector3)
+	var spot: Vector3 = _dent.at
+	var blow: Vector3 = _dent.way
+	var at := into * spot
 	var size := into.basis.get_scale().x
 	on.set_instance_shader_parameter("inst_dent", Vector4(at.x, at.y, at.z, float(_dent.wide) * size))
-	var way: Vector3 = (into.basis * (_dent.way as Vector3)).normalized() * DENT.deep
+	var way: Vector3 = (into.basis * blow).normalized() * DENT.deep
 	on.set_instance_shader_parameter("inst_dent_way", Vector4(way.x, way.y, way.z, _dent.folds))
 
 
