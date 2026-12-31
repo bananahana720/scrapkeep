@@ -79,22 +79,26 @@ const functions = {
       .toLowerCase()
       .startsWith(start.toLowerCase()),
   toJSON: JSON.stringify,
+  format: (text, ...values) => text.replace(/\{(\d)\}/g, (_, at) => values[at] ?? ""),
 };
 
 function evaluate(expression, { github, inputs = {}, needs }) {
   const context = { github, inputs, needs, ...functions };
-  const source = expression.replace(/^\$\{\{(.*)\}\}$/, "$1");
+  // quirk: on GitHub a field of nothing is empty, not an error.
+  const source = expression
+    .replace(/^\$\{\{(.*)\}\}$/, "$1")
+    .replaceAll(".pull_request.", ".pull_request?.");
   return new Function(...Object.keys(context), `return (${source});`)(...Object.values(context));
 }
 
 const event = (event_name, ref, more) => ({
   github: { event_name, ref, base_ref: "", head_ref: "", event: {}, ...more },
 });
-const pull = (base, head) =>
+const pull = (base, head, draft = false) =>
   event("pull_request", "refs/pull/7/merge", {
     base_ref: base,
     head_ref: head,
-    event: { pull_request: { base: { ref: base }, head: { ref: head } } },
+    event: { pull_request: { base: { ref: base }, head: { ref: head }, draft } },
   });
 const dispatch = (full_suite) => ({
   ...event("workflow_dispatch", "refs/heads/t3/trunk"),
@@ -103,6 +107,8 @@ const dispatch = (full_suite) => ({
 const SITUATIONS = {
   "pull request into the trunk": pull("t3/trunk", "some-work"),
   "pull request into main": pull("main", "some-work"),
+  "draft into the trunk": pull("t3/trunk", "some-work", true),
+  "draft into main": pull("main", "some-work", true),
   "stage promotion": pull("main", "stage/x"),
   "stage promotion, capital letter": pull("main", "Stage/x"),
   "push to main": event("push", "refs/heads/main"),
@@ -129,6 +135,7 @@ const runOf = ({ github, inputs }) => ({
   ref: github.ref,
   baseRef: github.base_ref,
   headRef: github.head_ref,
+  draft: github.event.pull_request?.draft === true,
   fullSuite: inputs?.full_suite === true,
 });
 
@@ -185,6 +192,16 @@ test("every job of ci.yml is wired into the gate, and a forgotten one is caught"
   ]);
 });
 
+const brokenValues = (text) =>
+  text.split("\n").filter((line) => /^\s*(?:- )?[\w-]+: (?!["'|>#]).*?(?<!\s#.*): /.test(line));
+
+test("no bare value of the workflow holds a colon and a space, which would make GitHub refuse the whole file", () => {
+  assert.deepEqual(brokenValues(workflow), []);
+  assert.deepEqual(brokenValues("name: CI\nrun-name: ${{ 'Draft: ' }}\n"), [
+    "run-name: ${{ 'Draft: ' }}",
+  ]);
+});
+
 test("the if: of every job says the same as the gate, and a wrong one is caught", () => {
   assert.deepEqual(ifProblems(workflow), []);
   for (const [name, from, to] of [
@@ -192,11 +209,38 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
     ["godot-ready", "changes.outputs.ready ==", "changes.outputs.raedy =="],
     ["godot-ready", "github.ref == 'refs/heads/t3/trunk'", "github.ref == 'refs/heads/trunk'"],
     ["godot-affected", "&& !(github.event_name", "&& (github.event_name"],
+    ["godot-affected", "&& github.event.pull_request.draft &&", "&& false &&"],
+    ["godot-affected", ".draft && github.base_ref != 'main')", ".draft)"],
   ]) {
     const problems = ifProblems(planted(from, to));
     assert.ok(problems.length > 0, `${to} is caught`);
     for (const line of problems) assert.ok(line.startsWith(`${name}, `), line);
   }
+});
+
+test("a draft runs the quick checks only, says so in the gate's name, and marking it ready runs the rest", () => {
+  const everything = asOutputs(CHANGES.everything);
+  const jobsOf = (where) =>
+    JOBS.filter((name) => jobWanted(name, runOf(SITUATIONS[where]), everything));
+  const ready = jobsOf("pull request into the trunk");
+  assert.deepEqual(
+    jobsOf("draft into the trunk"),
+    ready.filter((name) => name !== "godot-affected"),
+  );
+  assert.ok(ready.includes("godot-affected"));
+  assert.deepEqual(jobsOf("draft into main"), jobsOf("pull request into main"));
+  assert.match(workflow, /^ {4}types: \[opened, synchronize, reopened, ready_for_review\]$/m);
+
+  const name = jobKey(readJobs(workflow)["ci-gate"], "name");
+  const [, runName] = workflow.match(/^run-name: (.*)$/m);
+  for (const [where, situation] of Object.entries(SITUATIONS))
+    assert.equal(
+      String(evaluate(runName, { ...situation })).startsWith("Draft, quick checks only"),
+      where === "draft into the trunk",
+      where,
+    );
+  for (const [where, situation] of Object.entries(SITUATIONS))
+    assert.equal(evaluate(name, situation) !== "CI gate", where === "draft into the trunk", where);
 });
 
 test("every output the gate asks for is the one of the same name in changes", () => {
@@ -223,7 +267,13 @@ test("the gate is green when a job was skipped for a good reason", () => {
       "full dispatch",
       "small dispatch",
     ],
-    "godot-affected": ["stage promotion", "merge queue", "full dispatch", "small dispatch"],
+    "godot-affected": [
+      "draft into the trunk",
+      "stage promotion",
+      "merge queue",
+      "full dispatch",
+      "small dispatch",
+    ],
     "godot-full": [
       "pull request into the trunk",
       "pull request into main",
@@ -291,9 +341,13 @@ test("the command of the gate step, with the env of the step, ends 0 or 1", () =
   assert.match(gateStep, /^ {8}run: node scripts\/ci\/gate\.mjs$/m);
   const green = runGate("stage promotion", "godot-affected");
   assert.equal(green.status, 0, green.stderr);
+  const draft = runGate("draft into the trunk", "godot-affected");
+  assert.equal(draft.status, 0, draft.stderr);
   for (const [where, skipped] of [
     ["push to the trunk", "godot-ready"],
     ["full dispatch", "godot-full"],
+    ["pull request into the trunk", "godot-affected"],
+    ["draft into main", "godot-affected"],
   ]) {
     const red = runGate(where, skipped);
     assert.equal(red.status, 1, red.stdout);
