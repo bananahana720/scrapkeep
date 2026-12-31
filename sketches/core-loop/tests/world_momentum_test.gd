@@ -84,7 +84,9 @@ const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_tou
 
 # `carry` there is no push: it works out a path, takes a thing along or moves the great ball's own body.
 const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take", "world/great_ball.gd:_place",
-	"world/great_bout.gd:_place", "world/great_climb.gd:_place", "world/crews.gd:_physics_process"]
+	"world/great_bout.gd:_place", "world/great_climb.gd:_place", "world/crews.gd:_physics_process",
+	# There it is a call of the hand, the way it takes the charge.
+	"world/events/perch_relay.gd:step"]
 # Steam that throws a glowing ball, and the great ball that throws whoever stands in its way. These tests drive them.
 const HELD_ELSEWHERE := {
 	"world/world.gd:_lay_heat": "heat_works_test",

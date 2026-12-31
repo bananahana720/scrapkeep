@@ -210,6 +210,7 @@ var _home_doors := {}
 # A pack needs room for its twins, and a crew does not move evenly: arrivals stay so much farther off than the crew's distance.
 const CREW_SPARE_M := 4.0
 const CREW_FASTEST := 40.0
+const BEND_SHARE := 0.5
 # A group that starts round a beacon that charges has a crew at work there beside it, so near at the least.
 const CREW_BESIDE_M := 12.0
 # None of it comes down where the cart goes to and fro, nor on one of the crew, wherever that one runs.
@@ -568,7 +569,7 @@ func mind_the_crews(delta: float, rows: Array, ball: Vector2, big_fight := false
 		var folk: Array = row.get("folk", [])
 		var stood: Array = last.get("folk", [])
 		var at: Vector2 = row.at
-		_crews[row.id] = {"at": row.at, "then": row.at + goes.limit_length(CREW_FASTEST) * ARRIVAL, "calm_m": row.calm_m,
+		_crews[row.id] = {"at": row.at, "goes": goes.limit_length(CREW_FASTEST), "calm_m": row.calm_m,
 			"line": row.get("line", []), "folk": folk, "stood": stood if stood.size() == folk.size() else folk, "over": maxf(delta, 0.0001),
 			"near": not big_fight and at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
 
@@ -582,7 +583,11 @@ func _clear_of_crews(spot: Vector2) -> bool:
 	for id in _crews:
 		var crew: Dictionary = _crews[id]
 		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
-		if _off_way(spot, crew.at, crew.then) < room or (beside and _among(spot, crew)):
+		# In a horde's three seconds a great ball rolls round a bend and a cart can turn back.
+		room += crew.goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
+		if _off_way(spot, crew.at, crew.at + crew.goes * _arrival_s) < room or (beside and _among(spot, crew)):
+			return false
+		if _arrival_s > ARRIVAL and crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < room:
 			return false
 	return true
 
@@ -594,7 +599,7 @@ func _among(spot: Vector2, crew: Dictionary) -> bool:
 	var folk: Array = crew.folk
 	for i: int in folk.size():
 		var goes: Vector2 = (crew.folk[i] - crew.stood[i]) / crew.over
-		if _off_way(spot, crew.folk[i], crew.folk[i] + goes.limit_length(CREW_FASTEST) * ARRIVAL) < CREW_FOLK_M:
+		if _off_way(spot, crew.folk[i], crew.folk[i] + goes.limit_length(CREW_FASTEST) * _arrival_s) < CREW_FOLK_M:
 			return true
 	return false
 
@@ -743,7 +748,11 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
 	var tries := groups * 3
 	var asked := groups
+	_limited = limits_at(ball)
 	while groups > 0 and tries > 0:
+		# On the way up to a beacon the horde keeps to the park's own limit, and the rest of it comes later.
+		if yard_full():
+			break
 		tries -= 1
 		var stood := arrivals.size()
 		if not _timer_pack(alive, then, velocity, forward, home_alive):
