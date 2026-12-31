@@ -32,7 +32,11 @@ const FEET_M := 8.1
 const LEVEL_M := 1.4
 
 
-static func listen(ctx: Context) -> void:
+# A test may set the world up on less than a whole context: then nothing is left behind.
+static func listen(with: RefCounted) -> void:
+	var ctx := with as Context
+	if ctx == null:
+		return
 	var events: GameEvents = ctx.events
 	events.player_died.connect(leave.bind(ctx))
 
