@@ -162,6 +162,10 @@ const SPECIAL_WINDOWS := {
 	"W07": {"kind": "warden", "startup": 0.0, "active": 0.0, "recovery": 0.0, "cooldown": 0.0},
 	"W08": {"kind": "warden", "startup": 0.9, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
 	"W09": {"kind": "warden", "startup": 1.15, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
+	"W10": {"kind": "warden", "startup": 2.2, "active": 1.4, "recovery": 5.0, "cooldown": 18.0},
+	"W11": {"kind": "warden", "startup": 1.2, "active": 5.9, "recovery": 2.6, "cooldown": 18.0},
+	"W12": {"kind": "warden", "startup": 1.0, "active": 0.2, "recovery": 0.6, "cooldown": 18.0},
+	"W13": {"kind": "warden", "startup": 1.6, "active": 0.0, "recovery": 3.0, "cooldown": 18.0},
 }
 
 const PLAYER_STARTED := {
@@ -177,6 +181,10 @@ const WARDEN_EXCEPTIONS := {
 	"W07": "Caught-pulse crater: the reactor pulse's own aftermath (telegraph_timing_reactor_test).",
 	"W08": "Whipping rope: the Islands' Warden's own rhythm, measured by island_moorings_test.",
 	"W09": "Ballast stone: the Islands' Warden's own rhythm, measured by island_moorings_test.",
+	"W10": "Fan of fire: the Glazed Warden's own phrase, measured by glaze_warden_test.",
+	"W11": "Rolling wheel: the Glazed Warden's own phrase, measured by glaze_warden_test.",
+	"W12": "Tail: the Glazed Warden's own phrase, measured by glaze_warden_test.",
+	"W13": "Landing: the Glazed Warden's own phrase, measured by glaze_warden_test.",
 	"reactor:slag_lane": "Reactor slag lane: burns for its fill, reported by telegraph_timing_reactor_test.",
 	"swarm:hoist_drop": "Hive hoist drop: one per stagger, reported by telegraph_timing_swarm_test.",
 	"swarm:pool_swell": "Sinkhole pool swell: one per chunk lost, reported by telegraph_timing_swarm_test.",

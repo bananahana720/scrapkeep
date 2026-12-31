@@ -57125,6 +57125,17 @@
    }
   },
   {
+   "id": "w4_warden_glaze",
+   "path": "res://assets/models/world_four/w4_warden_glaze.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/glaze_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glaze_warden.py",
+    "note": "The glazed four-legged Warden: one skinned body, four plates that come off whole, the flue's lid. Posed in code (glaze_pose.gd)."
+   }
+  },
+  {
    "id": "ambush_altar",
    "path": "res://assets/models/world_one/ambush_altar.glb",
    "class": "prop",
