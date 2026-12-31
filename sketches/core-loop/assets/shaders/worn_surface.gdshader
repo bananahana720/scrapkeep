@@ -29,6 +29,13 @@ instance uniform int inst_number : instance_index(2) = 31;
 // The place a hit struck, in the world, and how far round it the cream reaches. No reach paints all of it.
 instance uniform vec4 inst_flash_spot : instance_index(10) = vec4(0.0);
 
+// Where the ball caved it in, in the space of the mesh, and how wide. Then the way of the blow, as long as the dent is
+// deep in shares of its width, and a number of its own that lays the folds.
+instance uniform vec4 inst_dent : instance_index(11) = vec4(0.0);
+instance uniform vec4 inst_dent_way : instance_index(12) = vec4(0.0);
+// The one part that has it, so a wheel or an arm that turns past stays as it is. Below 0: a loose piece, all of it.
+instance uniform int inst_dent_part : instance_index(13) = -1;
+
 // Rows of MATERIALS in kit.py.
 const int PAINTED = 0;
 const int STEEL = 1;
@@ -55,7 +62,44 @@ vec4 scan(vec2 at, float metres, float layer) {
 	return texture(surface_ah, vec3(at / metres, layer));
 }
 
+// The place in the dent before it was struck, in shares of its width: two across the blow, one along it.
+varying vec3 dent_at;
+varying flat float dent_wide;
+varying flat vec3 dent_across;
+varying flat vec3 dent_up;
+
+// Sheet metal does not go hollow like clay: it folds along straight lines. Five flat faces meet in ridges.
+// Gives how far out this spot lies, how far the next face is, and the slope of its own.
+vec4 dent_face(vec2 at) {
+	float out_most = -1.0;
+	float next = -1.0;
+	vec2 slope = vec2(0.0);
+	for (int i = 0; i < 5; i++) {
+		float turn = float(i) * 1.2566 + 0.35 * sin(float(i) * 4.1 + inst_dent_way.w);
+		vec2 face = vec2(cos(turn), sin(turn)) * (1.0 + 0.28 * sin(float(i) * 2.7 + inst_dent_way.w));
+		float far = dot(at, face);
+		if (far > out_most) {
+			next = out_most;
+			out_most = far;
+			slope = face;
+		} else {
+			next = max(next, far);
+		}
+	}
+	return vec4(out_most, next, slope);
+}
+
 void vertex() {
+	dent_wide = inst_dent_part < 0 || int(BONE_INDICES.x) == inst_dent_part ? inst_dent.w : 0.0;
+	if (dent_wide > 0.0) {
+		vec3 way = normalize(inst_dent_way.xyz);
+		dent_across = normalize(cross(way, abs(way.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+		dent_up = cross(dent_across, way);
+		vec3 off = (VERTEX - inst_dent.xyz) / inst_dent.w;
+		dent_at = vec3(dot(off, dent_across), dot(off, dent_up), dot(off, way));
+		float cave = clamp(1.0 - dent_face(dent_at.xy).x, 0.0, 1.0) * clamp(1.6 - abs(dent_at.z), 0.0, 1.0);
+		VERTEX += inst_dent_way.xyz * inst_dent.w * cave;
+	}
 	ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 }
 
@@ -239,6 +283,26 @@ void fragment() {
 			vec2 tilt = (bump.xy * 2.0 - 1.0) * bump_depth;
 			NORMAL = normalize(NORMAL + (t * tilt.x + s * tilt.y) * inversesqrt(size));
 		}
+	}
+
+	if (dent_wide > 0.0 && abs(dent_at.z) < 1.6) {
+		vec4 face = dent_face(dent_at.xy);
+		float inside = (1.0 - smoothstep(0.97, 1.03, face.x)) * (1.0 - smoothstep(0.6, 1.4, abs(dent_at.z)));
+		vec3 way = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(inst_dent_way.xyz, 0.0)).xyz);
+		float turned = clamp(-dot(way, NORMAL) * 1.6, 0.0, 1.0) * inside;
+		vec3 slope = (VIEW_MATRIX * MODEL_MATRIX * vec4(dent_across * face.z + dent_up * face.w, 0.0)).xyz;
+		NORMAL = normalize(NORMAL - normalize(slope) * length(face.zw) * length(inst_dent_way.xyz) * 1.5 * turned);
+		// The paint cracks off along the folds and round the rim, ragged like every other chip. Shade sits at the bottom.
+		float broken = 0.1 * ragged - 0.02;
+		float fold = 1.0 - smoothstep(broken, broken + 0.02, face.x - face.y);
+		float rim = 1.0 - smoothstep(broken, broken + 0.02, abs(face.x - 0.95));
+		float bare = max(fold * step(0.12, face.x), rim) * step(face.x, 1.05) * step(0.02, turned) * step(abs(dent_at.z), 0.8);
+		if (kind == RUBBER || kind == GLASS || kind == ROPE || kind == CANVAS) {
+			bare = 0.0;
+		}
+		col = mix(col * mix(1.0, 0.6, inside * smoothstep(0.9, 0.1, face.x)), bright, bare);
+		metal = mix(metal, 0.7, bare);
+		rough = mix(rough, 0.38, bare);
 	}
 
 	// A batch has no instance uniforms of its own: there the colour's alpha says how much is left.

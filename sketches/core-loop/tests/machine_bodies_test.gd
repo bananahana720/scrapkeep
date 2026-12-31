@@ -115,6 +115,7 @@ func _run() -> void:
 		await _stands(kind)
 		await _comes_apart(kind)
 		await _answers(kind)
+		await _keeps_its_dents(kind)
 	for kind in ["chaser", "lobber"]:
 		await _faces_alike(kind)
 		await _stands_on_a_slope(kind)
@@ -228,6 +229,45 @@ func _answers(kind: String) -> void:
 	_t.check("%s has every pose it is asked for" % kind, missing.is_empty(), str(missing))
 	_t.check("%s says so when it has no such pose" % kind, not machine.answer("no such pose"))
 	machine.answer("")
+	enemy.free()
+
+
+func _dent_on(view: MeshInstance3D) -> Vector4:
+	var dent = view.get_instance_shader_parameter("inst_dent")
+	return dent if dent is Vector4 else Vector4.ZERO
+
+
+# A hard blow of the ball leaves a dent in a big sheet, never in a wheel or a tool. It stays, it turns with its part, it
+# goes with the piece, and the next life starts whole. A shot leaves none.
+func _keeps_its_dents(kind: String) -> void:
+	var enemy := await _spawn(kind)
+	enemy.set_physics_process(false)
+	var machine = enemy.machine
+	var struck: Vector3 = enemy.global_position.move_toward(_game.player.ball_position(), float(enemy.radius))
+	var look := {"at": struck, "through": true, "beat": {"rank": 2, "hold": 0.0}}
+	var before: Dictionary = enemy.exchange_impact(look)
+	enemy.on_reaction_hit("rapid_laser", 10.0)
+	_t.check("%s takes no dent from a shot" % kind, _dent_on(machine.skin).w == 0.0)
+	enemy.on_reaction_hit("ram", 10.0)
+	enemy.exchange_impact(before)
+	var spot := _dent_on(machine.skin)
+	_t.check("%s shows a dent near the blow" % kind, spot.w > 0.0
+		and (machine.skin.global_transform * Vector3(spot.x, spot.y, spot.z)).distance_to(struck) < float(enemy.radius) * 2.0, str(spot))
+	await _frames(20)
+	_t.check("%s keeps it" % kind, is_equal_approx(_dent_on(machine.skin).w, spot.w))
+	var bent := []
+	for part: Dictionary in machine.parts():
+		var loose: MeshInstance3D = machine.take_off(part.name)
+		if loose == null:
+			continue
+		for piece: MeshInstance3D in [loose] + loose.find_children("*", "MeshInstance3D", true, false):
+			if _dent_on(piece).w > 0.0:
+				bent.append(String(piece.name))
+		loose.free()
+	machine.settle()
+	var firm: Array = machine.parts().filter(func(part: Dictionary) -> bool: return part.tool or part.rolls).map(func(part: Dictionary) -> String: return part.name)
+	_t.check("%s: one piece comes off with the dent, no wheel and no tool" % kind, bent.size() == 1 and not bent[0] in firm, str(bent))
+	_t.check("%s starts its next life whole" % kind, _dent_on(machine.skin).w == 0.0)
 	enemy.free()
 
 
