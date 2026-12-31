@@ -84,14 +84,14 @@ func _run() -> void:
 	_t.check("it stays sold", _c.racks("dear")[0].purchases == 1 and _c.racks("dear")[0].hooks[0].row["id"] == relic)
 	_t.eq("no second relic", _c.difference(before, _c.held()), "")
 
-	# One card is taken, the shell that makes armour take more of a hit; a second visit offers none.
-	var bare: float = game.run.armour_share
+	# One card is taken, the shell that makes a scrap save more health; a second visit offers none.
+	var bare: float = game.run.scrap_per_hp
 	_t.check("the shell is among the cards", SHELL in cards, str(cards))
 	game.build.gates.chosen.emit(SHELL)
 	game.build.gates.close()
 	await _c.ticks(2)
-	var armoured: float = game.run.armour_share
-	_t.check("the shell takes more of a hit", SHELL in game.run.parts and armoured > bare, "%s after %s" % [armoured, bare])
+	var armoured: float = game.run.scrap_per_hp
+	_t.check("the shell makes a scrap save more health", SHELL in game.run.parts and armoured < bare, "%s after %s" % [armoured, bare])
 	_t.eq("a card opens the launch", game.flow.state_name(), "launch")
 	_t.check("the park goes on until the ball flies out", not game.run.cleared)
 	game.flow.keep_now()
@@ -99,7 +99,7 @@ func _run() -> void:
 	_t.check("Continue with the card taken", await _c.again())
 	game = _c.game
 	_t.eq("the run with its card is as it was", _c.difference(before, _c.held()), "")
-	_t.eq("the shell still takes as much of a hit", game.run.armour_share, armoured)
+	_t.eq("a scrap still saves as much", game.run.scrap_per_hp, armoured)
 	_t.check("no second card", _cards(game).is_empty() and game.flow.state_name() == "launch", "%s %s" % [_cards(game), game.flow.state_name()])
 	await _over_the_launch()
 	_c.close()

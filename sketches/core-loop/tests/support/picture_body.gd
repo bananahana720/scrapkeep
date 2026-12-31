@@ -43,7 +43,11 @@ func follow() -> void:
 		var at: Transform3D = part.mesh.global_transform
 		if part.skeleton != null:
 			at = part.skeleton.global_transform * part.skeleton.get_bone_global_pose(part.bone)
-		PhysicsServer3D.body_set_state(part.body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, at)
+		# A piece that is gone is drawn folded up to a point: nobody sees it, and the physics takes no such transform.
+		var drawn := at.basis.determinant() != 0.0
+		part.body.collision_layer = LAYER if drawn else 0
+		if drawn:
+			PhysicsServer3D.body_set_state(part.body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, at)
 
 
 func near(at: Vector3, radius: float) -> bool:

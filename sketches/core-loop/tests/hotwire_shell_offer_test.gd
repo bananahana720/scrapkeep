@@ -49,7 +49,7 @@ func _entry() -> void:
 		_check("field " + side, Icons.has(icon) and words >= 1 and words <= 3,
 			"icon %s, \"%s\" is %d words" % [icon, row[side]["words"], words])
 	var line := String(Parts.def("riveted_shell").verb)
-	_check("label", line == "Armour takes 75% of a hit, not 50%. Air steering −25%." and Parts.def("riveted_shell").rarity == "rare",
+	_check("label", line == "At speed, armour takes 75% of a hit, not 50%. Air steering −25%." and Parts.def("riveted_shell").rarity == "rare",
 		"gate card line \"%s\"" % line)
 	# The numbers come from the constants.
 	var share := "%d%%" % int(round(Build.RIVETED_SHARE * 100.0))

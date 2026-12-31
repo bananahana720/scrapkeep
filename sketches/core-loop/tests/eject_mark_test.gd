@@ -69,14 +69,20 @@ func _run() -> void:
 		# The mark's contains() against its drawn ring, probed around the landing point.
 		var probes := 0
 		var mismatches := 0
+		var on_wall := 0
+		var hazard: Hazard = mark
 		for i in 16:
 			var a := TAU * i / 16.0
 			for r in [1.0, 3.3, 3.7, 6.0]:
 				var p: Vector3 = Vector3(land_at.x + cos(a) * r, land_at.y, land_at.z + sin(a) * r)
 				probes += 1
+				# A mark stops where the ground rises like a wall, and so does what it covers.
+				if hazard.ground_at(p) > land_at.y + 1.0:
+					on_wall += 1
+					continue
 				if mark.contains(p) != (p.distance_to(land_at) <= Rules.SCOOTER_LANDING):
 					mismatches += 1
-		t.check("mark contains matches its ring", probes == 64 and mismatches == 0, "%d probes, %d mismatches" % [probes, mismatches])
+		t.check("mark contains matches its ring", probes == 64 and on_wall <= 16 and mismatches == 0, "%d probes, %d on the wall, %d mismatches" % [probes, on_wall, mismatches])
 
 	# Fly the scooter with the ball resting inside the mark.
 	Harness.put_ball(game, land_at + Vector3(1.0, 0.3, 0.0))

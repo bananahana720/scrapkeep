@@ -6,3 +6,15 @@ extends Resource
 
 @export var materials: Array[Material] = []
 @export var surfaces: Array[Dictionary] = []
+
+
+## The same for what the arena of a boss adds to the park before it (tools/boss_meshes.gd).
+static func of_boss(kind: String) -> String:
+	return "res://assets/generated/boss_meshes_%s.tres" % kind
+
+
+## Asks the driver for one of them. Whoever asks frees the mesh later, and holds this file until then.
+func ask(at: int) -> RID:
+	var surface := surfaces[at].duplicate()
+	surface.material = materials[at].get_rid()
+	return RenderingServer.mesh_create_from_surfaces([surface])

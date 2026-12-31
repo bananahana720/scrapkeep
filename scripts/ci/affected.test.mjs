@@ -160,6 +160,10 @@ test("the ready check runs for a change to the game and for a change to the chec
 test("model-check runs when models, registry, grain maps, model-check or workflows change", () => {
   for (const file of [
     "sketches/core-loop/assets/models/foo.glb",
+    "sketches/core-loop/assets/cosmetics/foo.glb",
+    "scripts/motion-known.json",
+    "scripts/motion-assets.test.mjs",
+    "scripts/lib/glb-motion.mjs",
     "scripts/model-check.mjs",
     "scripts/model-check.baseline.json",
     "sketches/core-loop/assets/registry.json",

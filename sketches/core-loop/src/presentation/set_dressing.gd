@@ -173,14 +173,7 @@ func _queue_batches(planned: Dictionary) -> void:
 	_entry_skip_frame = Engine.get_process_frames() + 3
 	if planned.has("rock"):
 		if planned.has("world_litter"):
-			for cell_key: String in planned.world_litter:
-				var entry: Dictionary = planned.world_litter[cell_key]
-				var lid := String(entry["id"])
-				if LitterKits.has_lods(lid):
-					for lod in 3:
-						_batch_queue.append({"kind": "world_litter", "key": cell_key, "id": lid, "lod": lod})
-				else:
-					_batch_queue.append({"kind": "world_litter", "key": cell_key, "id": lid, "lod": 0})
+			_batch_queue.append_array(planned["litter_steps"])
 		else:
 			if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
 				BackgroundLoads.request(KIT_PATH)
@@ -219,10 +212,8 @@ func _step_batch_queue() -> void:
 		_settle_kit_load()
 		return
 	var deadline := Time.get_ticks_usec() + BATCH_SLICE_USEC
-	var built := 0
-	while not _batch_queue.is_empty() and built < 2:
+	while not _batch_queue.is_empty():
 		_run_batch_step(_batch_queue.pop_front())
-		built += 1
 		if Time.get_ticks_usec() >= deadline:
 			break
 	if _batch_queue.is_empty():
@@ -438,9 +429,13 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 			var cell_keys := cells.keys()
 			cell_keys.sort()
 			out.world_litter = {}
+			var steps: Array[Dictionary] = []
 			for cell_key: String in cell_keys:
 				var entry: Dictionary = cells[cell_key]
 				out.world_litter[cell_key] = {"id": entry["id"], "buf": _instance_buffer(p, entry["list"], "")}
+				for lod in 3 if LitterKits.has_lods(entry["id"]) else 1:
+					steps.append({"kind": "world_litter", "key": cell_key, "id": entry["id"], "lod": lod})
+			out.litter_steps = steps
 			out.clutter = {}
 			out.rock = PackedFloat32Array()
 		else:

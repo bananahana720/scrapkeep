@@ -7,7 +7,7 @@ description: Check your own change by playing Scrapkeep offscreen and looking at
 
 Tests say the code runs. They do not say a player sees the right thing. Do both.
 
-More specific skills: `verify-stuck-places` for ground, walls, props and movement; `verify-animation` for clips and models.
+More specific skills: `verify-stuck-places` for ground, walls, props and movement; `verify-animation` for clips, pilots and machines; `verify-3d` for items, debris, effects, places and events.
 
 ## 1. Get ready
 

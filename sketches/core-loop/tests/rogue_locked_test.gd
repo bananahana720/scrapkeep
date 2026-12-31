@@ -13,6 +13,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const NoMarks := preload("res://src/presentation/no_marks.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -228,7 +229,8 @@ func _answers(rogue: Node3D, kind: String) -> Dictionary:
 	stops = 0
 	deflected = 0
 	var spray: int = vfx.spawned.get("impact_spray", 0)
-	var dust: int = vfx.spawned.get("burst_dust", 0)
+	var puffs: NoMarks = game.presentation.dull_hit.marks
+	var dust := puffs.puffs()
 	var speed: Vector3 = game.player.body().linear_velocity
 	var health: float = rogue.hp
 	game.ctx.spawner.strike(rogue, kind, 40.0)
@@ -240,7 +242,7 @@ func _answers(rogue: Node3D, kind: String) -> Dictionary:
 		loud.append("stop")
 	return {"lost": health - rogue.hp, "deflected": deflected, "loud": loud, "light": rogue.flash_amount(),
 		"heard": audio.cue_log.filter(func(cue): return cue[2] == "now").map(func(cue): return cue[1]),
-		"dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "pushed": (game.player.body().linear_velocity - speed).length()}
+		"dust": puffs.puffs() - dust, "pushed": (game.player.body().linear_velocity - speed).length()}
 
 
 # On open ground the ball rolls right at it. How much of its speed it has kept at the slowest, against the same roll with
