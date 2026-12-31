@@ -51,6 +51,7 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
+const RollSound := preload("res://src/presentation/roll_sound.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const FallView := preload("res://src/presentation/fall_view.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -166,6 +167,10 @@ func setup(ctx_ref, staged := false) -> void:
 	vfx = Vfx.new()
 	add_child(vfx)
 	await vfx.setup(ctx, staged)
+	var roll_sound := RollSound.new()
+	add_child(roll_sound)
+	@warning_ignore("unsafe_method_access")
+	roll_sound.setup(ctx, audio, vfx.roll())
 	if staged:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
@@ -798,6 +803,8 @@ func _sync_dressing() -> void:
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
 	park_props.prop_heaved.connect(juice.on_prop_heaved)
+	var props: ParkProps = park_props
+	var _joined := props.scene_struck.connect(juice.on_scene_struck)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)

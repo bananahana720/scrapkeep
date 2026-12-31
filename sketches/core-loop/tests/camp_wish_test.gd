@@ -399,7 +399,7 @@ func _edges() -> void:
 		var post := WishThing.post(holder, Transform3D.IDENTITY, "a")
 		for mesh: MeshInstance3D in WishThing.hang(post, "a").find_children("*", "MeshInstance3D", true, false):
 			worn[mesh.material_overlay] = true
-	_t.check("two things share one bright edge", worn.size() == 1 and not worn.has(null), str(worn))
+	_t.check("two things share one bright edge", worn.size() == 1 and worn.keys().all(is_instance_valid), str(worn))
 	holder.free()
 
 

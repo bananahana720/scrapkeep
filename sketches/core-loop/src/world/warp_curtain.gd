@@ -22,6 +22,7 @@ const ROPE_ALBEDO := preload("res://assets/textures/pbr/w3_tarred_rope_albedo.pn
 const ROPE_NORMAL := preload("res://assets/textures/pbr/w3_tarred_rope_normal.png")
 const ROPE_ROUGH := preload("res://assets/textures/pbr/w3_tarred_rope_roughness.png")
 const BRUSH_SFX := preload("res://assets/audio/baked_sfx/near_whoosh.wav")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 const BRUSH_SFX_PATH := "res://assets/audio/baked_sfx/near_whoosh.wav"
 
 const CLEAR_OPENING_M := 8.8
@@ -447,7 +448,7 @@ func _build() -> void:
 	_brush.stream = BRUSH_SFX
 	_brush.unit_size = 10.0
 	_brush.max_distance = 45.0
-	_brush.bus = &"SFX"
+	_brush.bus = PlaceBus.LANE
 	add_child(_brush)
 
 

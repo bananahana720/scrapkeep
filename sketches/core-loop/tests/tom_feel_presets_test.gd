@@ -45,6 +45,10 @@ func _reset_motion() -> void:
 	_stops.clear()
 
 
+func _recoil() -> float:
+	return absf(_juice.squash_amount())
+
+
 func _check_comfort_zero_gate(cam, juice) -> bool:
 	cam._kick = Vector3.ZERO
 	cam._kick_vel = Vector3.ZERO
@@ -125,18 +129,18 @@ func _run() -> void:
 	_juice.set_comfort("punch", 0.5)
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	var first_kick: float = _cam.kick_offset().length()
-	var first_squash: float = absf(_juice.squash_amount())
+	var first_squash := _recoil()
 	var shot_rumbles: int = _juice.rumble_log.filter(func(r: Array): return r[0] == "shot_fired" and bool(r[4])).size()
-	_t.check("unlisted rapid primary weapon gets micro-kick, recoil squash, and rumble tick",
-		first_kick >= Juice.SHOT_MICRO_KICK * 0.9 and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles == 1,
+	_t.check("unlisted rapid primary weapon squashes the ball by its recoil and leaves the camera and the pad to the ball's own hits",
+		is_zero_approx(first_kick) and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles == 0,
 		"kick=%.4f squash=%.4f rumbles=%d" % [first_kick, first_squash, shot_rumbles])
-	var kick_before_burst: float = _cam.kick_offset().length()
 	for _i in 6:
 		_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
-	_t.near("rapid burst inside 70ms cooldown does not stack camera kick", _cam.kick_offset().length(), kick_before_burst, 0.0001)
+	_t.near("rapid burst inside 70ms cooldown does not stack recoil", _recoil(), first_squash, 0.0001)
+	_reset_motion()
 	_juice._last_shot_feel_ms = SimClock.msec() - 80
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
-	_t.check("shot after cooldown fires again", _cam.kick_offset().length() > kick_before_burst + 0.01)
+	_t.check("shot after cooldown recoils again", _recoil() >= first_squash * 0.9)
 
 	_reset_motion()
 	_game.events.boosted.emit(Vector3.FORWARD)
@@ -208,7 +212,7 @@ func _run() -> void:
 		"comic=%.1f snap=%.1f overdrive=%.1f" % [metrics["comic"]["heavy_stop"], metrics["snap"]["heavy_stop"], metrics["overdrive"]["heavy_stop"]])
 	_t.check("Comic has strongest elastic overshoot & impact_zoom",
 		metrics["comic"]["overshoot"] > metrics["snap"]["overshoot"] + 0.02
-		and metrics["comic"]["heavy_zoom"] > metrics["snap"]["heavy_zoom"] + 0.3,
+		and metrics["comic"]["heavy_zoom"] > metrics["snap"]["heavy_zoom"] * 1.1,
 		"overshoot comic=%.3f snap=%.3f; zoom comic=%.2f snap=%.2f" % [metrics["comic"]["overshoot"], metrics["snap"]["overshoot"], metrics["comic"]["heavy_zoom"], metrics["snap"]["heavy_zoom"]])
 	_t.check("Overdrive speed-couples boost FOV while Snap/Comic stay speed-flat",
 		metrics["overdrive"]["boost_fast"] > metrics["overdrive"]["boost_slow"] + 1.0
