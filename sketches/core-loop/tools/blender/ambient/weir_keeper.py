@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh
 from mathutils import Vector
-from _life import Critter, _B, _m
+from _life import Critter, _B, _m, tracks
 
 life = Critter("weir_keeper")
 
@@ -147,8 +147,10 @@ life.tube("rod", "bucket",
           [(0.332, 0.214, -0.502), (0.332, 0.194, -0.502), (0.332, 0.190, -0.488), (0.332, 0.202, -0.482)],
           [0.0042, 0.0042, 0.0042, 0.0034], sides=4, subsurf=0, cap=0.7)
 
-life.capsule("arm_l", "fur", (-0.155, 0.548, -0.010), (-0.205, 0.442, -0.172), 0.068, 0.052, subsurf=1, u=8, v=5)
-life.ellipsoid("arm_l", "tail", (-0.208, 0.436, -0.196), (0.054, 0.048, 0.058), subsurf=0, u=8, v=5)
+# The free arm has an elbow: it rests on the knee, waves and covers the head.
+life.capsule("arm_l", "fur", (-0.160, 0.560, -0.010), (-0.238, 0.440, -0.045), 0.066, 0.052, subsurf=1, u=8, v=5)
+life.capsule("fore_l", "fur", (-0.238, 0.440, -0.045), (-0.180, 0.405, -0.190), 0.052, 0.044, subsurf=1, u=8, v=5)
+life.ellipsoid("fore_l", "tail", (-0.172, 0.402, -0.222), (0.054, 0.040, 0.060), subsurf=0, u=8, v=5)
 
 life.rig([
     ("root", (0, 0, 0), None),
@@ -158,7 +160,8 @@ life.rig([
     ("tail", (0, 0.32, 0.2), "body"),
     ("arm_r", (0.2, 0.55, -0.02), "body"),
     ("rod", (0.17, 0.43, -0.18), "arm_r"),
-    ("arm_l", (-0.2, 0.55, -0.02), "body"),
+    ("arm_l", (-0.165, 0.555, -0.012), "body"),
+    ("fore_l", (-0.238, 0.440, -0.045), "arm_l"),
 ])
 
 REST = {}
@@ -173,39 +176,40 @@ life.cycle("idle", 2.5, {
     "tail": [(0, REST), (1.0, {"rot": (-4, 0, 0)}), (1.8, {"rot": (2, 0, 0)})],
 })
 
-UP = 75
-life.cycle("move", 1.8, {
-    "arm_l": [(0, REST), (0.35, {"rot": (UP, 0, 0)}), (0.6, {"rot": (UP, 0, 20)}), (0.85, {"rot": (UP, 0, -20)}),
-              (1.1, {"rot": (UP, 0, 20)}), (1.35, {"rot": (UP, 0, -20)}), (1.5, {"rot": (UP, 0, 0)})],
-    "body": [(0, REST), (0.6, {"rot": (0, 0, -3), "scale": (1, 1.02, 1)}), (1.2, {"rot": (0, 0, 3)})],
-    "head": [(0, REST), (0.35, {"rot": (-5, 0, 6)}), (1.0, {"rot": (-3, 0, -5)}), (1.5, {"rot": (-4, 0, 4)})],
-    "hat": [(0, REST), (0.6, {"rot": (0, 0, 4)}), (1.2, {"rot": (0, 0, -4)})],
-    "rod": [(0, REST), (0.9, {"rot": (4, 0, 0)})],
-    "tail": [(0, REST), (0.7, {"rot": (0, 0, 8)}), (1.1, {"rot": (0, 0, -8)})],
-})
 
-HUNCH = {
-    "body": {"loc": (0, -0.1, 0.09), "rot": (-14, 0, 0), "scale": (1.05, 0.88, 1.05)},
-    "head": {"loc": (0, -0.04, 0.0), "rot": (-24, 0, 0)},
-    "hat": {"loc": (0, -0.1, -0.03), "rot": (-22, 0, 0)},
-    "tail": {"loc": (0, 0, 0.02), "rot": (12, 0, 0)},
-    "arm_r": {"rot": (-8, 0, 0), "loc": (0, 0, 0.03)},
-    "rod": {"rot": (14, 0, 0)},
-    "arm_l": {"rot": (-12, 0, 0), "loc": (0, 0, 0.03)},
-}
-BREATH = {"body": {"loc": (0, -0.1, 0.09), "rot": (-14, 0, 0), "scale": (1.06, 0.895, 1.06)}}
-START = {
-    "body": {"scale": (1, 1.05, 1), "loc": (0, 0.02, 0)},
-    "head": {"rot": (10, 0, 0), "loc": (0, 0.02, 0)},
-    "hat": {"loc": (0, 0.04, 0.01), "rot": (8, 0, 0)},
-    "tail": {"rot": (-14, 0, 0)},
-    "arm_r": {"rot": (6, 0, 0)},
-    "rod": {"rot": (-10, 0, 0)},
-    "arm_l": {"rot": (10, 0, 6)},
-}
-react = {}
-for bone, ducked in HUNCH.items():
-    react[bone] = [(0, REST), (0.12, START[bone]), (0.55, ducked), (0.8, ducked), (1.4, BREATH.get(bone, ducked)), (2.0, ducked)]
-life.oneshot("react", 2.0, react, loop_from=0.8)
+
+def pose(lean=0.0, sink=0.0, tilt=0.0, head=0.0, look=0.0, cock=0.0, lift=0.0, bend=0.0, sway=0.0, rod=0.0, rod_arm=0.0, tail=0.0,
+         breath=0.0, hat=0.0, over=0.0):
+    """lift raises the free arm out to the side, bend turns its forearm up, sway swings the forearm; over lays it on the hat."""
+    return {
+        "body": {"loc": (0, -sink, 0), "rot": (-lean, 0, tilt), "scale": (1, 1 + breath, 1)},
+        "head": {"rot": (head, look, cock)},
+        "hat": {"rot": (hat, 0, 0)},
+        "arm_l": {"rot": (over * 0.3, 0, -lift)},
+        "fore_l": {"rot": (0, bend, sway)},
+        "arm_r": {"rot": (rod_arm, 0, 0)},
+        "rod": {"rot": (rod, 0, 0)},
+        "tail": {"rot": (tail, 0, 0)},
+    }
+
+
+# Sees you: eyes and head first, then the shoulder, the elbow, and the hand last. Up in 0.4 s, down in 0.25 s.
+life.cycle("move", 1.8, tracks([
+    (0, pose()), (4, pose(head=7, look=6, hat=-2, tail=-2)), (9, pose(head=8, look=8, cock=4, tilt=3, lift=62, bend=34, sway=-10, rod=3, hat=1, tail=2)),
+    (15, pose(head=8, look=8, cock=6, tilt=4, lift=98, bend=84, sway=-14, rod=5, tail=6, breath=0.02)),
+    (20, pose(head=9, look=7, cock=2, tilt=3, lift=102, bend=86, sway=20, rod=2, tail=0, breath=0.02)),
+    (25, pose(head=8, look=8, cock=7, tilt=5, lift=98, bend=84, sway=-20, rod=4, tail=-5, breath=0.015)),
+    (30, pose(head=9, look=7, cock=3, tilt=3, lift=102, bend=86, sway=18, rod=1, tail=2, breath=0.02)),
+    (35, pose(head=7, look=7, cock=5, tilt=3, lift=94, bend=80, sway=-10, rod=2, tail=5, breath=0.01)),
+    (40, pose(head=3, look=4, cock=2, tilt=1, lift=34, bend=30, sway=-4, rod=-2, tail=1)), (43, pose(head=-2, look=1, lift=-4, bend=-4, rod=1, hat=2)),
+    (48, pose(head=-1, lift=1)),
+]))
+
+DUCKED = dict(lean=40, sink=0.03, head=-30, hat=-6, lift=118, bend=74, sway=52, over=20, rod_arm=-8, rod=26, tail=10)
+life.oneshot("react", 2.0, tracks([
+    (0, pose()), (3, pose(lean=-5, head=12, sink=-0.012, lift=10, rod=-8, tail=-14, hat=4)),
+    (9, pose(lean=20, sink=0.014, head=-20, lift=60, bend=40, sway=10, rod_arm=-6, rod=20, tail=4, hat=-10)),
+    (17, pose(**{**DUCKED, "lean": 43, "head": -32})), (24, pose(**DUCKED)), (42, pose(**{**DUCKED, "lean": 38.5, "breath": 0.02})), (60, pose(**DUCKED)),
+]), loop_from=0.8)
 
 life.finish()

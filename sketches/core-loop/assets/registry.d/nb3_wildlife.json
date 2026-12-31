@@ -5,31 +5,31 @@
   {
    "path": "res://assets/models/ambient/bighorn_lamb.glb",
    "kind": "bighorn_lamb",
-   "tris": 4238,
-   "verts": 4105,
+   "tris": 4970,
+   "verts": 4219,
    "draws": 1,
-   "joints": 11,
-   "sha256": "20716b79a16d1208bc268b83f7076aed859f3d6afce1ba89b4e20cc1a1ae3d47",
+   "joints": 16,
+   "sha256": "51161f6079960a873555a3808f83b5679569c7d8201cb61894622018974c0b76",
    "reference": "NB3 PR-01B ambient_bighorn_lamb_ref.png"
   },
   {
    "path": "res://assets/models/ambient/canyon_wren.glb",
    "kind": "canyon_wren",
-   "tris": 3810,
-   "verts": 3306,
+   "tris": 3466,
+   "verts": 2974,
    "draws": 1,
-   "joints": 6,
-   "sha256": "f2cb9a0d1d8d539ea954499be7ad1c38c2080777a254682e29ba805ac928f1fe",
+   "joints": 9,
+   "sha256": "46d0bdbf037e76a41c40953e423e49b57360f0358f81d36bd1abac20486af6c8",
    "reference": "NB3 PR-01B ambient_canyon_wren_ref.png"
   },
   {
    "path": "res://assets/models/ambient/dam_swift.glb",
    "kind": "dam_swift",
-   "tris": 3012,
-   "verts": 2549,
+   "tris": 3048,
+   "verts": 2426,
    "draws": 1,
-   "joints": 5,
-   "sha256": "d7a70a120810eb186f787c955eef33ce58d16b90266424caf103af4f0dce779c",
+   "joints": 9,
+   "sha256": "da232f1cb6f8d1f3bdd0d18864bb9dec69a05033011a9ce69a3762a7cd5d071d",
    "reference": "NB3 PR-01B ambient_dam_swift_ref.png"
   },
   {
@@ -55,11 +55,11 @@
   {
    "path": "res://assets/models/ambient/net_weaver.glb",
    "kind": "net_weaver",
-   "tris": 4570,
-   "verts": 4418,
+   "tris": 4770,
+   "verts": 4602,
    "draws": 1,
-   "joints": 8,
-   "sha256": "f23c547cac23c9b6a1dee7bd40e1ce42004c44bf916fb85bda41415434ca9211",
+   "joints": 10,
+   "sha256": "29269a1e84835882d8add9a5700bd54dc18a4f77533d15d9bbf4ba72ca6d612e",
    "reference": "NB3 PR-01B ambient_net_weaver_ref.png"
   },
   {
@@ -78,8 +78,8 @@
    "tris": 4488,
    "verts": 4253,
    "draws": 1,
-   "joints": 8,
-   "sha256": "d5949fb0496b0cffb621f06e5b02056a831a6a3ce1db3336f72b905e0006d613",
+   "joints": 10,
+   "sha256": "5c720f684ab61fa70f8498fded7b3efaffd8d44b672edeb81005daee9e102db4",
    "reference": "NB3 PR-01B ambient_prospector_ref.png"
   },
   {
@@ -95,21 +95,21 @@
   {
    "path": "res://assets/models/ambient/tube_bat.glb",
    "kind": "tube_bat",
-   "tris": 2568,
-   "verts": 2232,
+   "tris": 3844,
+   "verts": 3378,
    "draws": 1,
-   "joints": 7,
-   "sha256": "efdeeb5fb64ec9480fff7bc4aa22b4f9c0753e13fef25e421547b53cdc6224cf",
+   "joints": 11,
+   "sha256": "3ba6ab93717ab11b42877cdba876e92b5b9f28fd0b12b725d076a77de15ac0ac",
    "reference": "NB3 PR-01B ambient_tube_bat_ref.png"
   },
   {
    "path": "res://assets/models/ambient/weir_keeper.glb",
    "kind": "weir_keeper",
-   "tris": 4710,
-   "verts": 4421,
+   "tris": 4998,
+   "verts": 4644,
    "draws": 1,
-   "joints": 8,
-   "sha256": "61fc25273a4fbac908e08de31cbaf303a4b9ac47376a83ca648e62b1bb87a5e7",
+   "joints": 9,
+   "sha256": "2caf231a4f122320b5e840dd20f6e1ba14e790dd2ddfe1609e0f70f39e5ae6be",
    "reference": "NB3 PR-01B ambient_weir_keeper_ref.png"
   }
  ]

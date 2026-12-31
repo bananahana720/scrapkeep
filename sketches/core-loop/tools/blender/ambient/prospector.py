@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh
 from mathutils import Vector
-from _life import Critter, _B, _m
+from _life import Critter, _B, _m, pair, tracks
 
 life = Critter("prospector")
 
@@ -132,8 +132,9 @@ life.lathe("hat", "hat_band", (0, 0.966, -0.054),
 for s, bone in ((-1, "arm_l"), (1, "arm_r")):
     life.capsule(bone, "shirt", (0.195 * s, 0.595, -0.012), (0.212 * s, 0.504, -0.146), 0.074, 0.066, subsurf=0, u=10, v=6)
     life.ellipsoid(bone, "shirt_shade", (0.214 * s, 0.498, -0.154), (0.074, 0.056, 0.072), rot=(-32, 0, 10 * s), subsurf=0, u=10, v=6)
-    life.capsule(bone, "stripe", (0.220 * s, 0.478, -0.184), (0.238 * s, 0.420, -0.340), 0.048, 0.042, subsurf=0, u=8, v=5)
-    life.ellipsoid(bone, "stripe", (0.242 * s, 0.418, -0.350), (0.046, 0.042, 0.050), subsurf=0, u=8, v=4)
+    fore = "fore" + bone[3:]
+    life.capsule(fore, "stripe", (0.220 * s, 0.478, -0.184), (0.238 * s, 0.420, -0.340), 0.048, 0.042, subsurf=0, u=8, v=5)
+    life.ellipsoid(fore, "stripe", (0.242 * s, 0.418, -0.350), (0.046, 0.042, 0.050), subsurf=0, u=8, v=4)
 
 # Hero hook 3: tilted hollow concave galvanized pewter gold-panning dish with subtle shallow ochre grit sprinkle
 life.lathe("pan", "pan", (0, 0.402, -0.352),
@@ -158,8 +159,10 @@ life.rig([
     ("body", (0, 0.22, 0), "root"),
     ("head", (0, 0.72, -0.04), "body"),
     ("hat", (0, 0.97, 0.0), "head"),
-    ("arm_l", (-0.25, 0.65, -0.02), "body"),
-    ("arm_r", (0.25, 0.65, -0.02), "body"),
+    ("arm_l", (-0.195, 0.600, -0.015), "body"),
+    ("arm_r", (0.195, 0.600, -0.015), "body"),
+    ("fore_l", (-0.216, 0.492, -0.165), "arm_l"),
+    ("fore_r", (0.216, 0.492, -0.165), "arm_r"),
     ("pan", (0, 0.38, -0.305), "body"),
 ])
 
@@ -181,40 +184,45 @@ life.cycle("idle", 2.5, {
     "pan": pan_keys, "arm_l": arm_l, "arm_r": arm_r,
 })
 
-LIFT = 51
-life.cycle("move", 1.8, {
-    "arm_l": [(0, REST), (0.4, {"rot": (LIFT, 0, 0)}), (0.9, {"rot": (LIFT, 0, 0)}), (1.2, REST)],
-    "arm_r": [(0, REST), (0.4, {"rot": (LIFT, 0, 0)}), (0.9, {"rot": (LIFT, 0, 0)}), (1.2, REST)],
-    "pan": [(0, REST), (0.4, {"loc": (0, 0.25, -0.09), "rot": (-12, 0, 0)}), (0.65, {"loc": (0.01, 0.25, -0.09), "rot": (-16, 0, 6)}),
-            (0.9, {"loc": (0, 0.25, -0.09), "rot": (-12, 0, 0)}), (1.2, REST)],
-    "head": [(0, REST), (0.4, {"rot": (-10, 0, 0), "loc": (0, -0.01, -0.01)}), (0.9, {"rot": (-8, 0, 5)}), (1.2, REST),
-             (1.4, {"rot": (-16, 0, 0), "loc": (0, -0.012, -0.012)}), (1.6, {"rot": (4, 0, 0)})],
-    "body": [(0, REST), (0.4, {"rot": (-4, 0, 0)}), (1.2, REST), (1.4, {"rot": (-3, 0, 0)}), (1.6, {"rot": (1, 0, 0)})],
-    "hat": [(0, REST), (1.4, {"rot": (-6, 0, 0)}), (1.6, {"rot": (3, 0, 0)})],
-})
 
-DUCK = {
-    "legs": {"scale": (1, 0.45, 1)},
-    "body": {"loc": (0, -0.03, 0), "rot": (-80, 0, 0)},
-    "head": {"rot": (45, 0, 0), "loc": (0, 0, 0)},
-    "hat": {"rot": (-55, 0, 0), "loc": (0, -0.1, -0.12)},
-    "arm_l": {"rot": (150, 0, 8)},
-    "arm_r": {"rot": (150, 0, -8)},
-    "pan": {"loc": (0, 0.0, -0.35), "rot": (0, 0, 0)},
-}
-STARTLE = {
-    "legs": REST,
-    "body": {"loc": (0, 0.06, 0.0), "rot": (6, 0, 0), "scale": (1, 1.05, 1)},
-    "head": {"rot": (16, 0, 0)},
-    "hat": {"rot": (12, 0, 0), "loc": (0, 0.05, 0)},
-    "arm_l": {"rot": (70, 0, -12)},
-    "arm_r": {"rot": (70, 0, 12)},
-    "pan": {"loc": (0, 0.3, 0.0), "rot": (-25, 0, 0)},
-}
-BREATH = {"body": {"loc": (0, -0.02, 0), "rot": (-80, 0, 0)}}
-react = {}
-for bone, ducked in DUCK.items():
-    react[bone] = [(0, REST), (0.15, STARTLE[bone]), (0.8, ducked), (1.4, BREATH.get(bone, ducked)), (2.0, ducked)]
-life.oneshot("react", 2.0, react, loop_from=0.8)
+
+def pose(lean=0.0, sink=0.0, tilt=0.0, head=0.0, look=0.0, cock=0.0, breath=0.0, hat=0.0, arm=0.0, out=0.0, bend=0.0, both=0.0,
+         fold=0.0, pan=(0.0, 0.0, 0.0), turn=0.0, slant=0.0):
+    """arm, out and bend wave the right arm: shoulder up, elbow out, forearm up. both lifts the two arms with the pan."""
+    arms = pair("arm_l", "arm_r", pitch=both)
+    arms["arm_r"] = {"rot": (both + arm, -out, 0)}
+    return {
+        "body": {"loc": (0, -sink, 0), "rot": (-lean, 0, tilt), "scale": (1, 1 + breath, 1)},
+        "head": {"rot": (head, look, cock)},
+        "hat": {"rot": (hat, 0, 0)},
+        **arms,
+        "fore_l": {"rot": (fold, 0, 0)},
+        "fore_r": {"rot": (fold + bend, 0, 0)},
+        "pan": {"loc": pan, "rot": (turn, 0, slant)},
+        "legs": {"rot": (0, 0, 0)},
+    }
+
+
+# Sees you: head first, then the shoulder, the elbow, and the hand last. The left hand keeps the pan.
+PAN = dict(pan=(0.0, -0.02, 0.01), turn=4, slant=4)
+life.cycle("move", 1.8, tracks([
+    (0, pose()), (4, pose(head=8, look=-5, hat=-2)), (9, pose(head=9, look=-7, cock=-3, tilt=-2, arm=14, out=52, bend=34, hat=1, **PAN)),
+    (15, pose(head=8, look=-7, cock=-5, tilt=-3, arm=26, out=74, bend=82, breath=0.015, **PAN)),
+    (20, pose(head=9, look=-6, cock=-2, tilt=-2, arm=28, out=76, bend=52, breath=0.02, **PAN)),
+    (25, pose(head=8, look=-7, cock=-6, tilt=-4, arm=26, out=74, bend=92, breath=0.015, **PAN)),
+    (30, pose(head=9, look=-6, cock=-3, tilt=-2, arm=28, out=76, bend=54, breath=0.02, **PAN)),
+    (35, pose(head=7, look=-6, cock=-5, tilt=-3, arm=24, out=70, bend=84, breath=0.01, **PAN)),
+    (40, pose(head=3, look=-3, cock=-1, tilt=-1, arm=6, out=30, bend=30, pan=(0.0, -0.01, 0.005), turn=2, slant=2)),
+    (43, pose(head=-3, arm=-3, out=-2, bend=-3, hat=2)), (48, pose(head=-1)),
+]))
+
+# Takes cover under the pan: it goes up in front of the face and over the hat while the body folds over the knees.
+COVER = dict(lean=52, sink=0.02, head=-14, both=112, fold=10, pan=(0.0, 0.685, 0.215), turn=172)
+life.oneshot("react", 2.0, tracks([
+    (0, pose()), (3, pose(lean=-5, sink=-0.012, head=12, hat=4, both=8, pan=(0.0, 0.05, 0.01), turn=8)),
+    (8, pose(lean=8, head=-8, both=56, fold=6, pan=(0.0, 0.33, -0.07), turn=50)),
+    (12, pose(lean=26, sink=0.01, head=-14, both=92, fold=8, pan=(0.0, 0.62, 0.07), turn=122)),
+    (18, pose(**{**COVER, "lean": 56})), (24, pose(**COVER)), (42, pose(**{**COVER, "lean": 50.5, "breath": 0.02})), (60, pose(**COVER)),
+]), loop_from=0.8)
 
 life.finish()
