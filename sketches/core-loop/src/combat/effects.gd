@@ -17,6 +17,8 @@ const RING_LIFE := 0.24
 const SPARK_LIFE := 0.12
 # Widths in metres of the stroke with its glow; the hot core is a third of it.
 const ARC_WIDTH := 0.44
+# A short arc, such as one step of a rocket's trail, is no wider than this share of its length.
+const ARC_SLIM := 0.2
 const HULL_ARC_WIDTH := 0.18
 const RING_WIDTH := 0.42
 const SPARK_WIDTH := 0.15
@@ -166,7 +168,8 @@ func _seed() -> float:
 
 
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
-	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE, "width": ARC_WIDTH, "seed": _seed()})
+	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE,
+		"width": minf(ARC_WIDTH, from.distance_to(to) * ARC_SLIM), "seed": _seed()})
 	set_process(true)
 
 
