@@ -1,4 +1,5 @@
 # smoke: solo fixed-fps=60 timeout=180s
+# slow: the quiet comes back after five seconds, and all of it is played at three clocks.
 extends SceneTree
 
 # After a win a strike ends the quiet at once. By an open stall it comes back once nobody was struck for five seconds,
