@@ -76,7 +76,8 @@ const PUFF_LIFE := 0.6
 const BY_ITSELF := "item_proc"
 # Blasts of a gun, a charge or a device. Everything else that breaks a piece is the ball's work, the park's or a machine's.
 const GUN_BLASTS := ["weapon", "rapid_laser", "forked_lead", "arc_caster", "pylon_turret", "sticky_charge", "claw_sweep", "ledger_reader",
-	"cannon_lane", "cannon_rail", "cannon_mortar", "sticky", "slag_mortar", "scrap_rocket", "silo_battery", "gyro_foundry", "det_cord", "cap_charge"]
+	"cannon_lane", "cannon_rail", "cannon_mortar", "sticky", "slag_mortar", "scrap_rocket", "silo_battery", "gyro_foundry", "det_cord", "cap_charge",
+	"quake_knock", "second_bell"]
 const SHRAPNEL_M := 2.5
 const SHRAPNEL_MAX := 3
 const SHRAPNEL_COS := 0.7071
@@ -610,9 +611,10 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 		var near := _closest(p, at)
 		if at.distance_to(near) > maxf(radius, 0.5):
 			continue
+		var outer := _by_gun
 		_by_gun = true
 		var res := hit_piece(p.id, "damage", amount * BOLT_CAMP_MULT, near, push, cruise, false, source)
-		_by_gun = false
+		_by_gun = outer
 		if bool(res["hit"]):
 			return p.id
 	return ""

@@ -183,7 +183,7 @@ func _breaks() -> void:
 	t.check("a a piece shot down moves camera and pad", not (await _broken("a bolt", bolt))[1].is_empty())
 	Thunder.on = true
 	t.eq("b a piece shot down moves nothing, nor what it sets off", await _broken("a bolt", bolt), [[], []])
-	for id in Weapons.ALL + ["cannon_rail", "sticky", "scrap_rocket"]:
+	for id in Weapons.ALL + ["cannon_rail", "sticky", "scrap_rocket", "quake_knock", "second_bell"]:
 		t.eq("b nor one broken by %s" % id, await _broken(id, func(pieces, at): pieces.on_blast(at, 3.0, id, 5, 5)), [[], []])
 	t.check("b one the ball breaks does", not (await _broken("a slam", slam))[1].is_empty())
 	t.check("b also while a charge goes off far away", not (await _broken("a slam", func(pieces, at):
