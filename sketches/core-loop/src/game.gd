@@ -943,7 +943,6 @@ func _setup_gameplay_world() -> void:
 	world.lead_stood.connect(_on_lead_stood)
 	_prepare_waiting_park()
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
-	ctx.events.stage_entered.connect(_read_next_world_scenery)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
@@ -1260,7 +1259,6 @@ func _prepare_world() -> void:
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
 	_ensure_world_scenery(initial_world)
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
-	ctx.events.stage_entered.connect(_read_next_world_scenery)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
@@ -1568,9 +1566,9 @@ func _ensure_world_scenery(world_id: int) -> void:
 
 
 # Asked for as the park before it begins: read as the Warden's fight starts, one picture waits for it.
-func _read_next_world_scenery(stage: int, _retry := false) -> void:
+func _read_next_world_scenery(stage: int) -> void:
 	@warning_ignore("unsafe_method_access")
-	if stage < 1 or stage >= ctx.terrain.maps.size():
+	if ctx.terrain == null or stage < 1 or stage >= ctx.terrain.maps.size():
 		return
 	@warning_ignore("unsafe_method_access")
 	var key := Worlds.scenery_of(int(ctx.stages.world_of(stage + 1)))
@@ -1586,6 +1584,7 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 	if ctx == null or ctx.stages == null:
 		return
 	_ensure_world_scenery(ctx.stages.world_of(stage))
+	_read_next_world_scenery(stage)
 	for key in _hooked_scenery:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
