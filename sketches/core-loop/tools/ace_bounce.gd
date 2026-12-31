@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> bool:
 	_keep_band(audio.ace)
 	var skips := _skips(audio)
 	if skips > _skips_seen:
-		if _ring_plays(audio):
+		if ring_plays(audio):
 			_skip_rows.append([snappedf(_now(), 0.01), skips - _skips_seen])
 		else:
 			_skips_idle += skips - _skips_seen
@@ -163,8 +163,8 @@ func _skips(audio) -> int:
 
 
 # A band on players of its own leaves the ring empty on purpose: what the ring skips then, nobody misses.
-static func _ring_plays(audio: AudioDirector) -> bool:
-	return not (audio._ace_native_active() and audio.engine.band_muted)
+static func ring_plays(audio: AudioDirector) -> bool:
+	return not audio.band_on_players()
 
 
 func _keep_band(ace) -> void:

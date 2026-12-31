@@ -52,7 +52,7 @@ func _death_hands_to_the_synth(hz: int) -> void:
 	var tick := 1000000 / hz
 	_pump(audio, tick, 3.3)
 	t.check("%s: the band leads on its own players" % label, audio.ace_playing() and engine.band_muted and bool(audio.pump_telemetry()["native_ace"]))
-	t.check("%s: a recording leaves out the ring's skips while the band leads" % label, not Bounce._ring_plays(audio))
+	var _led := t.check("%s: a recording leaves out the ring's skips while the band leads" % label, not Bounce.ring_plays(audio))
 	game.events.player_died.emit()
 	var ramp_out: int = engine.next_beat()
 	var queued_before := 0
@@ -97,7 +97,7 @@ func _flight_hands_back_to_the_band(hz: int) -> void:
 	Flight.take_off(game)
 	_pump(audio, tick, 2.0)
 	t.check("%s: the synth plays through the flight" % label, not audio.ace_playing() and not engine.band_muted)
-	t.check("%s: a recording counts the ring's skips through the flight" % label, Bounce._ring_plays(audio))
+	var _flown := t.check("%s: a recording counts the ring's skips through the flight" % label, Bounce.ring_plays(audio))
 	Flight.recall(game)
 	var fade_end: int = audio.ace.sound_from() + Ace.STOP_RAMP
 	var tail := 0.0

@@ -256,6 +256,7 @@ func _run() -> void:
 	_t.eq("and the ground knocks twice", _kind.knocks - knocks, 2)
 
 	# --- Saved-up pieces: only what was saved before the blast is cashed, not its own kills -----
+	@warning_ignore_start("unsafe_method_access")
 	for id: String in ["light_frame", "low_rider", "slipstream"]:
 		_game.ctx.run.remove_part(id)
 	var cashed: Array[Array] = []
@@ -273,10 +274,11 @@ func _run() -> void:
 		var kills: int = _game.run.kills
 		await _press()
 		await _sim(0.6)
-		_t.check("%d saved: the knock kills on a full meter" % saved, _game.run.kills > kills and _player.abilities.meter.full(),
+		var _kills := _t.check("%d saved: the knock kills on a full meter" % saved, _game.run.kills > kills and _player.abilities.meter.full(),
 			"kills %d" % (_game.run.kills - kills))
 		var want: Array[Array] = []
 		if saved > 0:
 			want.append([ID, saved])
-		_t.eq("%d saved: the killing knock cashes just those" % saved, cashed, want)
+		var _cashed := _t.eq("%d saved: the killing knock cashes just those" % saved, cashed, want)
+	@warning_ignore_restore("unsafe_method_access")
 	quit(_t.verdict())

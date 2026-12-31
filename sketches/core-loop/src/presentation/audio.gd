@@ -1715,6 +1715,11 @@ func _pump_stall_cushion() -> void:
 		_skips_seen = _music_pb.get_skips()
 
 
+# The band plays on players of its own and leaves the ring empty on purpose.
+func band_on_players() -> bool:
+	return _ace_native_active() and engine.band_muted
+
+
 func _ace_native_active() -> bool:
 	return _device_live() and ace != null and ace.native_mode
 
