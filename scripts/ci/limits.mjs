@@ -104,7 +104,7 @@ export function addedWaits(diff) {
   let file = "";
   for (const line of diff.split("\n")) {
     if (line.startsWith("+++ ")) file = line.slice(6);
-    else if (line.startsWith("+") && WAITS.test(line) && !/(?:#|\/\/) waits: \S/.test(line))
+    else if (line.startsWith("+") && WAITS.test(line) && !/(?:#|\/\/ quirk:) waits: \S/.test(line))
       found.push(`${file}: ${line.slice(1).trim()}`);
   }
   return found;
@@ -139,7 +139,7 @@ export function check(base, { cwd = REPO_ROOT } = {}) {
     ),
     ...addedWaits(diff("*.test.mjs", "*.test.js", `${GAME_TESTS}*.gd`)).map(
       (line) =>
-        `waits for the clock: ${line}. Wait for the event, or say why at the end of the line: waits: <why>`,
+        `waits for the clock: ${line}. Wait for the event, or say why at the end of the line: # waits: <why>, in JavaScript // quirk: waits: <why>`,
     ),
   ];
 }

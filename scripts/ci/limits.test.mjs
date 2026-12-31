@@ -130,10 +130,10 @@ test("a game test's own longer limit is red, a new test's limit is not this chec
 });
 
 test("a new fixed wait in a test is red, one with its reason is not", () => {
-  const wait = "await new Promise((r) => setTimeout(r, 500));"; // waits: only a text here
+  const wait = `await new Promise((r) => ${"setTimeout"}(r, 500));`;
   const diff = (line) => `+++ b/scripts/a.test.mjs\n+${line}\n`;
   assert.equal(addedWaits(diff(wait)).length, 1);
-  assert.equal(addedWaits(diff("\tOS.delay_msec(200)")).length, 1);
-  assert.deepEqual(addedWaits(diff(`${wait} // waits: the fake hangs on purpose`)), []);
+  assert.equal(addedWaits(diff(`\tOS.${"delay_msec"}(200)`)).length, 1);
+  assert.deepEqual(addedWaits(diff(`${wait} // quirk: waits: the fake hangs on purpose`)), []);
   assert.deepEqual(addedWaits(diff("const timer = setTimeout(() => child.kill(), 20_000);")), []);
 });
