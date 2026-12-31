@@ -262,8 +262,8 @@ func _clear_of_ball() -> bool:
 	if _feed == null:
 		return true
 	var at := load_point()
-	var fall_s := sqrt(2.0 * maxf(at.y - float(_ctx.terrain.height(at.x, at.z)), 0.0) / GRAVITY)
-	var ball: Vector3 = _ctx.player.ball_position()
+	var fall_s := sqrt(2.0 * maxf(at.y - _floor_at(at), 0.0) / GRAVITY)
+	var ball := _ball()
 	var way: Vector3 = _ctx.player.state.velocity * fall_s
 	var here := Vector2(ball.x, ball.z)
 	var land := Vector2(at.x, at.z)
@@ -274,13 +274,22 @@ func _clear_of_ball() -> bool:
 
 
 func _on_ball() -> bool:
-	var ball: Vector3 = _yaw.inverse() * (_ctx.player.ball_position() - scrap_point())
+	var ball: Vector3 = _yaw.inverse() * (_ball() - scrap_point())
 	return ball.distance_to(ball.clamp(LOAD_M * -0.5, LOAD_M * 0.5)) < Tuning.RADIUS
+
+
+func _ball() -> Vector3:
+	return _ctx.player.ball_position()
+
+
+func _floor_at(at: Vector3) -> float:
+	var ground: Callable = _ctx.terrain.height
+	return ground.call(at.x, at.z)
 
 
 # How fast the trolley may still turn: at full speed far from the ball, and to a halt over the middle once it comes near.
 func _parking(delta: float) -> float:
-	var ball: Vector3 = _ctx.player.ball_position()
+	var ball := _ball()
 	if Vector2(ball.x - _top.x, ball.z - _top.z).length() > PARK_M:
 		return INF
 	var left := fposmod(-_turn, PI)
@@ -332,7 +341,7 @@ func _process(_delta: float) -> void:
 # From where the cable's line ends up to the beam, and along the beam as far as its middle, on the side the cable comes from.
 func _climb(row: Dictionary) -> Array:
 	var foot := Vector3(row.feed[-1][0], 0.0, row.feed[-1][1])
-	foot.y = _ctx.terrain.height(foot.x, foot.z)
+	foot.y = _floor_at(foot)
 	var from: Vector3 = _yaw.inverse() * (Vector3(row.feed[0][0], 0.0, row.feed[0][1]) - Vector3(_top.x, 0.0, _top.z))
 	var along: float = (_yaw.inverse() * (foot - _top)).x
 	var half := float(row.span) * 0.5
@@ -374,7 +383,7 @@ func _build(span: float) -> void:
 	var cables := IndustrialKit.new()
 	for side: float in [-0.8, 0.8]:
 		IndustrialKit.beam(cables.steel, Vector3(side * 0.5, SAG_M - 0.4, 0.0), Vector3(side, -CABLE_M, 0.0), 0.16)
-	cables.mount(_slung, "Cables", "sluice")
+	var _mounted := cables.mount(_slung, "Cables", "sluice")
 	var model := MAGNET.instantiate()
 	PieceSurfaces.dress(model)
 	for part: String in ["Magnet", "Scrap"]:

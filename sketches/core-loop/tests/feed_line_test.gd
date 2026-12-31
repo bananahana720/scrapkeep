@@ -37,7 +37,8 @@ class LateRake extends Rake:
 	var waited := 0.0
 
 	func _run_power(delta: float) -> bool:
-		if _pieces.state_of(_crew) != "intact":
+		var pieces: Destructibles = _pieces
+		if pieces.state_of(_crew) != "intact":
 			waited += delta
 		_power = waited < LATE_S
 		return _power
@@ -50,7 +51,7 @@ class LateRake extends Rake:
 class SpeedOnlyRake extends Rake:
 	func _clear_of_ball() -> bool:
 		var at := load_point()
-		var ball: Vector3 = _ctx.player.ball_position()
+		var ball := _ball()
 		return Vector2(ball.x - at.x, ball.z - at.z).length() >= CLEAR_M
 
 
@@ -66,7 +67,9 @@ class FakeGround:
 
 class FakeEvents:
 	signal world_fact(kind: String, at: Vector3)
+	@warning_ignore("unused_signal")
 	signal hung_machine_ended(holder_id: String, how: String, at: Vector3)
+	@warning_ignore("unused_signal")
 	signal hung_machine_passed(holder_id: String)
 
 
@@ -76,7 +79,7 @@ class FakeState:
 
 class FakeKit:
 	var hooked := false
-	var anchor_body
+	var anchor_body: Variant = null
 	var smash_left := 0.0
 
 
@@ -90,6 +93,7 @@ class FakePlayer:
 
 
 class FakeBody extends Node3D:
+	@warning_ignore("unused_signal")
 	signal died(at: Vector3, scrap: int)
 	var hp := 60.0
 	var max_hp := 60.0
@@ -130,8 +134,15 @@ class FakeCtx:
 	var events := FakeEvents.new()
 	var player := FakePlayer.new()
 	var spawner := FakeSpawner.new()
-	var destructibles
-	var build = null
+	var destructibles: Destructibles
+	var build: Variant = null
+
+
+# A rake that stands, with what it stands in.
+class Stood:
+	var rake: Rake
+	var pieces: Destructibles
+	var ctx: FakeCtx
 
 
 func _initialize() -> void:
@@ -156,59 +167,63 @@ func _row(hangs: bool, feed := true) -> Dictionary:
 	return row
 
 
-func _stand(rake, row: Dictionary, draw := false) -> Array:
+func _stand(rake: Rake, row: Dictionary, draw := false) -> Stood:
 	facts = []
 	var ctx := FakeCtx.new()
 	ctx.spawner.root = root
-	ctx.events.world_fact.connect(func(kind: String, at: Vector3) -> void: facts.append([kind, at]))
+	var _linked := ctx.events.world_fact.connect(func(kind: String, at: Vector3) -> void: facts.append([kind, at]))
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
 	pieces.build([], {"no_visuals": true, "cruise": 14.0})
-	pieces.add_piece({"id": "crew", "tier": 3, "at": ENGINE + Vector3.UP * 2.0, "size": Vector3(6, 5, 3), "hp": 60.0})
+	var _piece := pieces.add_piece({"id": "crew", "tier": 3, "at": ENGINE + Vector3.UP * 2.0, "size": Vector3(6, 5, 3), "hp": 60.0})
 	ctx.destructibles = pieces
 	root.add_child(rake)
 	rake.setup(ctx, row, draw)
-	return [rake, pieces, ctx]
+	var made := Stood.new()
+	made.rake = rake
+	made.pieces = pieces
+	made.ctx = ctx
+	return made
 
 
-func _tick(made: Array, delta: float) -> void:
-	made[2].player.at += made[2].player.state.velocity * delta
-	made[1].advance_clock(delta)
-	made[0]._physics_process(delta)
-	made[0]._process(delta)
+func _tick(made: Stood, delta: float) -> void:
+	made.ctx.player.at += made.ctx.player.state.velocity * delta
+	made.pieces.advance_clock(delta)
+	made.rake._physics_process(delta)
+	made.rake._process(delta)
 
 
-func _go(made: Array, seconds: float, hz := rate) -> void:
+func _go(made: Stood, seconds: float, hz := rate) -> void:
 	for i in roundi(seconds * hz):
 		_tick(made, 1.0 / hz)
 
 
-func _break_engine(made: Array) -> void:
-	made[1].hit_piece("crew", "ram", 999.0, ENGINE, Vector3.BACK, 14.0)
+func _break_engine(made: Stood) -> void:
+	var _hit1 := made.pieces.hit_piece("crew", "ram", 999.0, ENGINE, Vector3.BACK, 14.0)
 
 
-func _drop(made: Array) -> void:
-	for body in made[2].spawner.made:
+func _drop(made: Stood) -> void:
+	for body: FakeBody in made.ctx.spawner.made:
 		if is_instance_valid(body):
 			body.free()
-	made[0].free()
-	made[1].free()
+	made.rake.free()
+	made.pieces.free()
 
 
 func _shape() -> void:
 	var made := _stand(Rake.new(), _row(false), true)
-	var line: MeshInstance3D = made[0].feed()
+	var line: MeshInstance3D = made.rake.feed()
 	var highest := 0.0
 	var on_ground := 0
 	for v: Vector3 in line.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		var over: float = v.y - made[2].terrain.height(v.x, v.z)
+		var over: float = v.y - made.ctx.terrain.height(v.x, v.z)
 		if v.x > 103.6 and v.z < -225.5:
 			on_ground += 1
 			highest = maxf(highest, over)
-	t.check("(a) less than 5 cm over the ground", on_ground > 100 and highest < 0.05, "%.3f m, %d points" % [highest, on_ground])
-	t.eq("(a) no shadow", line.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	t.eq("(a) no body", line.find_children("*", "CollisionObject3D", true, false).size(), 0)
-	t.check("(a) no script runs in it", not line.is_processing() and not line.is_physics_processing())
+	var _c1 := t.check("(a) less than 5 cm over the ground", on_ground > 100 and highest < 0.05, "%.3f m, %d points" % [highest, on_ground])
+	var _c18 := t.eq("(a) no shadow", line.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var _c19 := t.eq("(a) no body", line.find_children("*", "CollisionObject3D", true, false).size(), 0)
+	var _c2 := t.check("(a) no script runs in it", not line.is_processing() and not line.is_physics_processing())
 	_drop(made)
 
 
@@ -216,34 +231,34 @@ func _dark() -> void:
 	for hz: int in [60, 90, 120]:
 		var made := _stand(Rake.new(), _row(false))
 		_go(made, 1.0, hz)
-		t.check("(b) %d Hz: lit while the engine runs" % hz, made[0].has_power() and made[0].feed().dark_m() < 0.0)
+		var _c3 := t.check("(b) %d Hz: lit while the engine runs" % hz, made.rake.has_power() and made.rake.feed().dark_m() < 0.0)
 		_break_engine(made)
 		var after := 0.0
 		var before := 0.0
 		var steady := true
-		while made[0].has_power() and after < 5.0:
+		while made.rake.has_power() and after < 5.0:
 			_tick(made, 1.0 / hz)
 			after += 1.0 / hz
-			steady = steady and made[0].feed().dark_m() > before
-			before = made[0].feed().dark_m()
-		t.check("(b) %d Hz: dark within 0.8 s" % hz, after > 0.7 and after <= MOST_S + 0.0001 and steady, "%.3f s" % after)
+			steady = steady and made.rake.feed().dark_m() > before
+			before = made.rake.feed().dark_m()
+		var _c4 := t.check("(b) %d Hz: dark within 0.8 s" % hz, after > 0.7 and after <= MOST_S + 0.0001 and steady, "%.3f s" % after)
 		_go(made, 3.0, hz)
-		t.check("(b) %d Hz: and it stays dark" % hz, not made[0].has_power() and made[0].feed().dark_m() == made[0].feed().long_m())
+		var _c5 := t.check("(b) %d Hz: and it stays dark" % hz, not made.rake.has_power() and made.rake.feed().dark_m() == made.rake.feed().long_m())
 		_drop(made)
 
 
 func _late_comer() -> void:
 	var made := _stand(Rake.new(), _row(false))
-	made[1].settle_broken("crew")
+	made.pieces.settle_broken("crew")
 	_go(made, 1.0 / rate)
-	t.check("(c) dark at once", not made[0].has_power() and made[0].feed().dark_m() == made[0].feed().long_m())
+	var _c6 := t.check("(c) dark at once", not made.rake.has_power() and made.rake.feed().dark_m() == made.rake.feed().long_m())
 	_drop(made)
 
 
 # Rides past the engine as it breaks and on under the rake: how near the load came down, and whether anything touched the ball.
-func _ride(rake, hangs: bool, speed: float, lane: float, wait: float) -> Dictionary:
+func _ride(rake: Rake, hangs: bool, speed: float, lane: float, wait: float) -> Dictionary:
 	var made := _stand(rake, _row(hangs))
-	var player: FakePlayer = made[2].player
+	var player: FakePlayer = made.ctx.player
 	player.at = Vector3(lane, BALL_R, ENGINE.z - speed * 3.0)
 	_go(made, wait)
 	player.state.velocity = Vector3(0, 0, speed)
@@ -252,12 +267,12 @@ func _ride(rake, hangs: bool, speed: float, lane: float, wait: float) -> Diction
 	var out := {"touched": false, "landed": INF, "fell": false}
 	for i in 12 * rate:
 		_tick(made, 1.0 / rate)
-		if made[0].phase in [Rake.FALLING, Rake.CARRYING]:
-			out.touched = out.touched or _meets(made[0].scrap_point(), Rake.LOAD_M * 0.5, player.at)
-		for body in made[2].spawner.made:
+		if made.rake.phase in [Rake.FALLING, Rake.CARRYING]:
+			out.touched = out.touched or _meets(made.rake.scrap_point(), Rake.LOAD_M * 0.5, player.at)
+		for body: FakeBody in made.ctx.spawner.made:
 			if body.held:
 				out.touched = out.touched or _meets(body.position, Vector3.ONE * 1.5, player.at)
-		if not out.fell and facts.any(func(f): return f[0] == "rake_load_landed"):
+		if not out.fell and facts.any(func(f: Array) -> bool: return f[0] == "rake_load_landed"):
 			out.fell = true
 			out.landed = Vector2(facts[-1][1].x - player.at.x, facts[-1][1].z - player.at.z).length()
 	_drop(made)
@@ -281,44 +296,44 @@ func _rides() -> void:
 					if not ride.fell and not hangs:
 						idle.append([speed, lane, wait])
 		var what := "machine" if hangs else "load"
-		t.eq("(d) with a %s: nothing comes near the ball" % what, bad, [])
+		var _c20 := t.eq("(d) with a %s: nothing comes near the ball" % what, bad, [])
 		if not hangs:
-			t.eq("(d) and the load falls in every ride", idle, [])
+			var _c21 := t.eq("(d) and the load falls in every ride", idle, [])
 	var met := 0
 	for speed in SPEEDS:
 		for lane: float in [122.0, 128.0, 134.0]:
 			for wait in PHASES:
 				met += 1 if _ride(LateRake.new(), false, speed, lane, wait).landed < Rake.HIT_M else 0
-	t.check("(d) a rake that is late and does not look does meet the ball", met > 0, "%d rides" % met)
+	var _c7 := t.check("(d) a rake that is late and does not look does meet the ball", met > 0, "%d rides" % met)
 
 
 func _sinks() -> void:
 	var made := _stand(Rake.new(), _row(true))
-	made[2].player.at = Vector3(128, BALL_R, -300)
+	made.ctx.player.at = Vector3(128, BALL_R, -300)
 	_go(made, 8.0)
 	_break_engine(made)
-	while made[0].has_power():
+	while made.rake.has_power():
 		_tick(made, 1.0 / rate)
-	var last: Vector3 = made[0].machine_point()
-	var start: Vector3 = made[0].load_point()
+	var last: Vector3 = made.rake.machine_point()
+	var start: Vector3 = made.rake.load_point()
 	var speed := 0.0
 	var jerk := 0.0
 	var lowest := INF
 	for i in 6 * rate:
 		_tick(made, 1.0 / rate)
-		var now: Vector3 = made[0].machine_point()
+		var now: Vector3 = made.rake.machine_point()
 		var next := (now - last).length() * rate
 		jerk = maxf(jerk, absf(next - speed) if i > 0 else 0.0)
 		speed = next
 		last = now
-		lowest = minf(lowest, now.y - made[2].terrain.height(now.x, now.z))
-		if i == rate * 3 / 2:
-			t.check("(e) at rest after a second and a half", speed < 0.05, "%.2f m/s" % speed)
-	t.check("(e) without a jerk", jerk < 0.35, "%.2f m/s from tick to tick" % jerk)
-	t.check("(e) sunk by less than a metre", start.y - made[0].load_point().y < 1.5 and made[0].sag_m() > 0.5 and made[0].sag_m() < 1.0, "%.2f m" % made[0].sag_m())
-	t.check("(e) over the road", absf(last.x - 128.0) < 1.0, "%.2f" % last.x)
-	t.check("(e) and a ball rolls under it", lowest - 1.5 > BALL_R * 2.0 + 3.0, "%.1f m" % lowest)
-	t.check("(e) the machine still hangs there", made[2].spawner.made[0].held and made[0].phase == Rake.HOLDING)
+		lowest = minf(lowest, now.y - made.ctx.terrain.height(now.x, now.z))
+		if i == int(rate * 3 / 2.0):
+			var _c8 := t.check("(e) at rest after a second and a half", speed < 0.05, "%.2f m/s" % speed)
+	var _c9 := t.check("(e) without a jerk", jerk < 0.35, "%.2f m/s from tick to tick" % jerk)
+	var _c10 := t.check("(e) sunk by less than a metre", start.y - made.rake.load_point().y < 1.5 and made.rake.sag_m() > 0.5 and made.rake.sag_m() < 1.0, "%.2f m" % made.rake.sag_m())
+	var _c11 := t.check("(e) over the road", absf(last.x - 128.0) < 1.0, "%.2f" % last.x)
+	var _c12 := t.check("(e) and a ball rolls under it", lowest - 1.5 > BALL_R * 2.0 + 3.0, "%.1f m" % lowest)
+	var _c13 := t.check("(e) the machine still hangs there", made.ctx.spawner.made[0].held and made.rake.phase == Rake.HOLDING)
 	_drop(made)
 
 
@@ -327,28 +342,28 @@ func _no_cable() -> void:
 	_go(made, 1.0)
 	_break_engine(made)
 	_go(made, 1.0 / rate)
-	t.check("(f) its load falls in the same tick", made[0].phase == Rake.FALLING and not made[0].has_power() and made[0].feed() == null)
+	var _c14 := t.check("(f) its load falls in the same tick", made.rake.phase == Rake.FALLING and not made.rake.has_power() and made.rake.feed() == null)
 	_go(made, 4.0)
-	t.eq("(f) and it has not sunk", made[0].sag_m(), 0.0)
+	var _c22 := t.eq("(f) and it has not sunk", made.rake.sag_m(), 0.0)
 	_drop(made)
 
 
 # How far from the ball the load lands that stands `off` m away until the load lets go, and INF if it never lets go.
-func _press(rake, off: float, hz: int) -> float:
+func _press(rake: Rake, off: float, hz: int) -> float:
 	var made := _stand(rake, _row(false))
-	var player: FakePlayer = made[2].player
+	var player: FakePlayer = made.ctx.player
 	player.at = Vector3(128, BALL_R, -400)
 	_go(made, 1.0, hz)
 	_break_engine(made)
 	for i in 8 * hz:
-		var land: Vector3 = made[0].scrap_point()
-		if made[0].phase == Rake.FALLING:
+		var land: Vector3 = made.rake.scrap_point()
+		if made.rake.phase == Rake.FALLING:
 			var way := Vector3(land.x - player.at.x, 0.0, land.z - player.at.z)
 			player.state.velocity = player.state.velocity.move_toward(way * hz, PRESS / hz)
-		elif made[0].phase == Rake.CARRYING:
+		elif made.rake.phase == Rake.CARRYING:
 			player.at = Vector3(land.x, BALL_R, land.z - off)
 		_tick(made, 1.0 / hz)
-		if facts.any(func(f): return f[0] == "rake_load_landed"):
+		if facts.any(func(f: Array) -> bool: return f[0] == "rake_load_landed"):
 			var apart := Vector2(facts[-1][1].x - player.at.x, facts[-1][1].z - player.at.z).length()
 			_drop(made)
 			return apart
@@ -365,30 +380,30 @@ func _presses() -> void:
 			fell += 1 if apart < INF else 0
 			if apart < Rake.HIT_M:
 				under.append([off, apart])
-		t.eq("(g) %d Hz: it never lands on a ball that presses on" % hz, under, [])
-		t.check("(g) %d Hz: and it does fall for one far enough off" % hz, fell > 0, "%d of 7" % fell)
-		t.check("(g) %d Hz: counting only the speed, it lands on the ball from 12.5 m" % hz, _press(SpeedOnlyRake.new(), 12.5, hz) < Rake.HIT_M)
+		var _c23 := t.eq("(g) %d Hz: it never lands on a ball that presses on" % hz, under, [])
+		var _c15 := t.check("(g) %d Hz: and it does fall for one far enough off" % hz, fell > 0, "%d of 7" % fell)
+		var _c16 := t.check("(g) %d Hz: counting only the speed, it lands on the ball from 12.5 m" % hz, _press(SpeedOnlyRake.new(), 12.5, hz) < Rake.HIT_M)
 
 
 # How many ticks a load shot down over a standing ball spends inside it.
-func _inside(rake, hz: int) -> int:
+func _inside(rake: Rake, hz: int) -> int:
 	var made := _stand(rake, _row(false))
-	made[2].player.at = Vector3(128, BALL_R, -400)
+	made.ctx.player.at = Vector3(128, BALL_R, -400)
 	_go(made, 1.0, hz)
-	made[1].hit_piece(rake.load_id(), "damage", INF, rake.load_point(), Vector3.DOWN, 0.0)
+	var _hit2 := made.pieces.hit_piece(rake.load_id(), "damage", INF, rake.load_point(), Vector3.DOWN, 0.0)
 	var under: Vector3 = rake.scrap_point()
-	made[2].player.at = Vector3(under.x, made[2].terrain.height(under.x, under.z) + BALL_R, under.z)
+	made.ctx.player.at = Vector3(under.x, made.ctx.terrain.height(under.x, under.z) + BALL_R, under.z)
 	var inside := 0
 	for i in 3 * hz:
 		_tick(made, 1.0 / hz)
-		if rake.phase == Rake.FALLING and _meets(rake.scrap_point(), Rake.LOAD_M * 0.5, made[2].player.at):
+		if rake.phase == Rake.FALLING and _meets(rake.scrap_point(), Rake.LOAD_M * 0.5, made.ctx.player.at):
 			inside += 1
-	t.eq("(h) %d Hz: it comes down once" % hz, facts.filter(func(f): return f[0] == "rake_load_landed").size(), 1)
+	var _c24 := t.eq("(h) %d Hz: it comes down once" % hz, facts.filter(func(f: Array) -> bool: return f[0] == "rake_load_landed").size(), 1)
 	_drop(made)
 	return inside
 
 
 func _breaks_on_ball() -> void:
 	for hz: int in [60, 90, 120]:
-		t.eq("(h) %d Hz: the load is never inside the ball" % hz, _inside(Rake.new(), hz), 0)
-		t.check("(h) %d Hz: one that does not feel the ball is" % hz, _inside(NumbRake.new(), hz) > 0)
+		var _c25 := t.eq("(h) %d Hz: the load is never inside the ball" % hz, _inside(Rake.new(), hz), 0)
+		var _c17 := t.check("(h) %d Hz: one that does not feel the ball is" % hz, _inside(NumbRake.new(), hz) > 0)

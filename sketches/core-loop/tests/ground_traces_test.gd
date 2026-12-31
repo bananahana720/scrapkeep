@@ -46,9 +46,9 @@ func _initialize() -> void:
 	_t.eq("with the small mark beside it", (marks[1] as Decal).position.x, 28.0)
 
 	marks = _marks([{"id": "line", "kind": "chalk", "points": [[0, 0], [8, 40], [0, 80]]}])
-	_t.check("a chalk line is worn away in places", marks.size() >= 12 and marks.size() < 20, str(marks.size()))
-	_t.check("and thinner than a track", marks.all(func(mark: Decal) -> bool: return mark.size.x < GroundTraces.WIDE_M * 0.5))
-	_t.check("chalk on any ground", marks.all(func(mark: Decal) -> bool: return "/wall_line_" in mark.texture_albedo.resource_path))
+	var _chalk1 := _t.check("a chalk line is worn away in places", marks.size() >= 12 and marks.size() < 20, str(marks.size()))
+	var _chalk2 := _t.check("and thinner than a track", marks.all(func(mark: Decal) -> bool: return mark.size.x < GroundTraces.WIDE_M * 0.5))
+	var _chalk3 := _t.check("chalk on any ground", marks.all(func(mark: Decal) -> bool: return "/wall_line_" in mark.texture_albedo.resource_path))
 
 	marks = _marks([{"id": "left", "kind": "dent", "at": [0, 0], "yaw_deg": 90, "beside": "glove", "beside_at": [4, 10]}])
 	_t.check("a thing beside a mark stands on the ground", (marks[0] as Node3D).position.is_equal_approx(_ground(4, 10, 0.0)))

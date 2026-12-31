@@ -150,7 +150,8 @@ class Cage extends "res://src/world/device.gd":
 			_scarf.position = SCARF_AT
 			add_child(_scarf)
 			if _scarf is HungScarf:
-				_scarf.setup(wearer, global_position.y)
+				var hung: HungScarf = _scarf
+				hung.setup(wearer, global_position.y)
 		var done: bool = owner_site != null and owner_site.is_done(quest)
 		if done:
 			spent = true

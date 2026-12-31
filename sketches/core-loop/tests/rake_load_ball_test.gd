@@ -10,6 +10,9 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const ENGINE := "activity_camp_domes_camp"
@@ -20,8 +23,10 @@ const DELAYS_S: Array[float] = [0.0, 0.05, 0.12]
 const WATCH_S := 2.5
 const SLOWED_MPS := 3.0
 
-var _t := preload("res://tests/support/t.gd").new("rake_load_ball_test")
-var _game
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("rake_load_ball_test")
+var _game: Game
 var _dashes := 0
 var _landed := 0
 var _hits := []
@@ -45,12 +50,20 @@ func _rake() -> CanalRake:
 
 func _fresh() -> void:
 	_game.ctx.calm = false
-	_game.ctx.given.begin()
-	_game.flow.enter_stage(1, Vector3.ZERO, false)
-	while not _game.world.activities.is_built():
+	var given: Object = _game.ctx.given
+	given.call(&"begin")
+	var flow: Flow = _game.flow
+	flow.enter_stage(1, Vector3.ZERO, false)
+	var activities: Object = _game.world.activities
+	while not activities.call(&"is_built"):
 		await physics_frame
 	_game.ctx.calm = true
-	await _ticks(Engine.physics_ticks_per_second / 2)
+	await _ticks(int(Engine.physics_ticks_per_second / 2.0))
+
+
+func _floor_at(x: float, z: float) -> float:
+	var terrain: Object = _game.ctx.terrain
+	return terrain.call(&"height", x, z)
 
 
 func _gap(rake: CanalRake, ball: Vector3) -> float:
@@ -61,17 +74,21 @@ func _gap(rake: CanalRake, ball: Vector3) -> float:
 func _stand_off(rake: CanalRake, off_m: float) -> void:
 	var land := rake.load_point()
 	var z := land.z - off_m
-	_game.camera.snap(Vector3.BACK)
-	_game.player.reset_to(Vector3(land.x, _game.ctx.terrain.height(land.x, z) + Tuning.RADIUS, z))
+	var camera: Object = _game.camera
+	camera.call(&"snap", Vector3.BACK)
+	var player: PlayerBall = _game.player
+	player.reset_to(Vector3(land.x, _floor_at(land.x, z) + Tuning.RADIUS, z))
 
 
 func _dash_under(hz: int, delay: float) -> Dictionary:
 	await _fresh()
 	var rake := _rake()
-	var pieces = _game.ctx.destructibles
+	var pieces: Destructibles = _game.ctx.destructibles
+	var player: PlayerBall = _game.player
+	var source: Object = player.source
 	_stand_off(rake, OFF_M)
 	await _ticks(hz)
-	pieces.hit_piece(ENGINE, "damage", INF, pieces.bounds_of(ENGINE).get_center(), Vector3.DOWN, 0.0)
+	var _hit1 := pieces.hit_piece(ENGINE, "damage", INF, pieces.bounds_of(ENGINE).get_center(), Vector3.DOWN, 0.0)
 	await _ticks(hz * 4)
 	_stand_off(rake, DASH_FROM_M)
 	await _ticks(2)
@@ -79,19 +96,19 @@ func _dash_under(hz: int, delay: float) -> Dictionary:
 	_landed = 0
 	_hits = []
 	var out := {"fell": false, "met": false, "inside": 0, "lowest": INF, "slowed": 0.0, "hp": _game.run.hp}
-	rake.machine().body().take_damage(99999.0)
+	rake.machine().body().call(&"take_damage", 99999.0)
 	var speed := 0.0
 	var gap := INF
 	var inside := 0
 	for i in int(WATCH_S * hz):
 		if i == roundi(delay * hz):
-			_game.player.source.hold = {"move": Vector2(0.0, 1.0)}
-			_game.player.source.press = {"boost_pressed": true}
+			source.set(&"hold", {"move": Vector2(0.0, 1.0)})
+			source.set(&"press", {"boost_pressed": true})
 		var before := _landed
 		await physics_frame
-		var ball: Vector3 = _game.player.ball_position()
-		var now: float = _game.player.planar_velocity().length()
-		out.lowest = minf(out.lowest, ball.y - _game.ctx.terrain.height(ball.x, ball.z))
+		var ball := player.ball_position()
+		var now := player.planar_velocity().length()
+		out.lowest = minf(out.lowest, ball.y - _floor_at(ball.x, ball.z))
 		if rake.phase == CanalRake.FALLING:
 			out.fell = true
 			gap = _gap(rake, ball)
@@ -102,7 +119,7 @@ func _dash_under(hz: int, delay: float) -> Dictionary:
 			out.met = gap < Tuning.RADIUS + 1.0
 			out.slowed = speed - now
 		speed = now
-	_game.player.source.hold = {}
+	source.set(&"hold", {})
 	out.hp -= _game.run.hp
 	return out
 
@@ -110,8 +127,9 @@ func _dash_under(hz: int, delay: float) -> Dictionary:
 func _on_fact(kind: String, _at: Vector3) -> void:
 	if kind == "rake_load_landed":
 		_landed += 1
-		if _t.plant_active("plant_hurt"):
-			_game.run.damage(5.0, "plant")
+		if T.plant_active("plant_hurt"):
+			var run: Object = _game.run
+			run.call(&"damage", 5.0, "plant")
 
 
 func _run() -> void:
@@ -122,12 +140,15 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	_game.run.set_max_hp(99999.0)
-	_game.ctx.events.world_fact.connect(_on_fact)
-	_game.ctx.events.boosted.connect(func(_way: Vector3) -> void: _dashes += 1)
-	_game.ctx.events.player_hit.connect(func(amount: float, source: String) -> void: _hits.append([source, amount]))
+	var flow: Flow = _game.flow
+	flow.press_start()
+	flow.choose_class(0)
+	var run: Object = _game.run
+	run.call(&"set_max_hp", 99999.0)
+	var events: Object = _game.ctx.events
+	var _facts := events.connect(&"world_fact", _on_fact)
+	var _boosts := events.connect(&"boosted", func(_way: Vector3) -> void: _dashes += 1)
+	var _harms := events.connect(&"player_hit", func(amount: float, source: String) -> void: _hits.append([source, amount]))
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -136,12 +157,12 @@ func _run() -> void:
 			var ride := await _dash_under(hz, delay)
 			var what := "%d Hz, dash after %.2f s: " % [hz, delay]
 			met += 1 if ride.met else 0
-			_t.check(what + "the load falls and the ball dashes", ride.fell and _landed == 1 and _dashes > 0, "%s, %d dashes" % [ride, _dashes])
-			_t.check(what + "no harm", ride.hp <= 0.0 and _hits.is_empty(), "%.1f %s" % [ride.hp, _hits])
-			_t.check(what + "not pushed into the ground", ride.lowest > Tuning.RADIUS * 0.8, "%.2f m" % ride.lowest)
-			_t.check(what + "not slowed", ride.slowed < SLOWED_MPS, "%.1f m/s" % ride.slowed)
-			_t.check(what + "the load breaks on it", ride.inside <= 1, "%d ticks inside" % ride.inside)
-		_t.check("%d Hz: in at least one dash they meet" % hz, met > 0, "%d of %d" % [met, DELAYS_S.size()])
+			var _c1 := _t.check(what + "the load falls and the ball dashes", ride.fell and _landed == 1 and _dashes > 0, "%s, %d dashes" % [ride, _dashes])
+			var _c2 := _t.check(what + "no harm", ride.hp <= 0.0 and _hits.is_empty(), "%.1f %s" % [ride.hp, _hits])
+			var _c3 := _t.check(what + "not pushed into the ground", ride.lowest > Tuning.RADIUS * 0.8, "%.2f m" % ride.lowest)
+			var _c4 := _t.check(what + "not slowed", ride.slowed < SLOWED_MPS, "%.1f m/s" % ride.slowed)
+			var _c5 := _t.check(what + "the load breaks on it", ride.inside <= 1, "%d ticks inside" % ride.inside)
+		var _c6 := _t.check("%d Hz: in at least one dash they meet" % hz, met > 0, "%d of %d" % [met, DELAYS_S.size()])
 	Engine.physics_ticks_per_second = rate
 	_game.free()
 	quit(_t.verdict())

@@ -12,9 +12,13 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const HungScarf := preload("res://src/world/hung_scarf.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Rescue := preload("res://src/world/rescue_site.gd")
 
-var _t := preload("res://tests/support/t.gd").new("hung_scarf_test")
-var _game
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("hung_scarf_test")
+var _game: Game
 
 
 func _initialize() -> void:
@@ -26,18 +30,20 @@ func _seconds(seconds: float) -> void:
 		await physics_frame
 
 
-func _scarf(cage) -> Node3D:
+func _scarf(cage: Rescue.Cage) -> Node3D:
 	return cage.find_child("KeeperScarf", true, false)
 
 
-func _fresh():
-	_game.flow.enter_stage(1, Vector3.ZERO, false)
+func _fresh() -> Rescue.Cage:
+	var flow: Flow = _game.flow
+	flow.enter_stage(1, Vector3.ZERO, false)
 	await _seconds(1.0)
-	return _game.world.rescue.cage("rivet")
+	var rescue: Object = _game.world.rescue
+	return rescue.call(&"cage", "rivet")
 
 
 func _run() -> void:
-	if _t.plant_active("plant_bare"):
+	if T.plant_active("plant_bare"):
 		HungScarf.reset_for_tests()
 		HungScarf.worn = {}
 	_game = Game.new()
@@ -47,33 +53,34 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
+	var flow: Flow = _game.flow
+	flow.press_start()
+	flow.choose_class(0)
 	_game.ctx.calm = true
 	HungScarf.worn = {}
-	var cage = await _fresh()
-	_t.check("a pilot without a cloth of its own leaves the keeper's", _scarf(cage) != null and not _scarf(cage) is HungScarf)
+	var cage := await _fresh()
+	var _c1 := _t.check("a pilot without a cloth of its own leaves the keeper's", _scarf(cage) != null and not _scarf(cage) is HungScarf)
 	HungScarf.reset_for_tests()
 	cage = await _fresh()
 	var scarf := _scarf(cage)
-	_t.check("the Dam's cage carries the pilot's own scarf", scarf is HungScarf)
-	_t.check("nothing of it shows while the cage is locked", not scarf.is_visible_in_tree())
-	cage.fire()
+	var _c2 := _t.check("the Dam's cage carries the pilot's own scarf", scarf is HungScarf)
+	var _c3 := _t.check("nothing of it shows while the cage is locked", not scarf.is_visible_in_tree())
+	var _fired := cage.fire()
 	await _seconds(1.5)
-	_t.check("it shows once the cage is open", cage.spent and scarf.is_visible_in_tree())
-	_t.eq("it has no body", scarf.find_children("*", "CollisionObject3D", true, false).size(), 0)
+	var _c4 := _t.check("it shows once the cage is open", cage.spent and scarf.is_visible_in_tree())
+	var _c11 := _t.eq("it has no body", scarf.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	for row: Dictionary in HungScarf.WORN.values():
 		for colour: Color in [row.cloth, row.stripe]:
-			_t.check("no cloth is as bright as the goal's amber", colour.get_luminance() < Palette.AMBER.get_luminance() * 0.75, "%.2f" % colour.get_luminance())
-			_t.check("nor near it in colour", absf(colour.h - Palette.AMBER.h) > 0.08, "%.2f" % colour.h)
+			var _c5 := _t.check("no cloth is as bright as the goal's amber", colour.get_luminance() < Palette.AMBER.get_luminance() * 0.75, "%.2f" % colour.get_luminance())
+			var _c6 := _t.check("nor near it in colour", absf(colour.h - Palette.AMBER.h) > 0.08, "%.2f" % colour.h)
 	cage = await _fresh()
-	_t.check("the cage is still open when the park is built again", cage.spent)
-	_t.check("and its scarf shows at once", _scarf(cage).is_visible_in_tree())
+	var _c7 := _t.check("the cage is still open when the park is built again", cage.spent)
+	var _c8 := _t.check("and its scarf shows at once", _scarf(cage).is_visible_in_tree())
 	var knot := _scarf(cage).global_position.y
-	var rescue = _game.world.rescue
-	rescue.note_wreck("rivet", Vector3.BACK)
+	var rescue: Object = _game.world.rescue
+	rescue.call(&"note_wreck", "rivet", Vector3.BACK)
 	cage = await _fresh()
-	_t.check("it still shows on the broken cage", _scarf(cage).is_visible_in_tree())
-	_t.check("and the knot has come down with its post", _scarf(cage).global_position.y < knot - 1.0, "%.2f of %.2f" % [_scarf(cage).global_position.y, knot])
+	var _c9 := _t.check("it still shows on the broken cage", _scarf(cage).is_visible_in_tree())
+	var _c10 := _t.check("and the knot has come down with its post", _scarf(cage).global_position.y < knot - 1.0, "%.2f of %.2f" % [_scarf(cage).global_position.y, knot])
 	_game.free()
 	quit(_t.verdict())

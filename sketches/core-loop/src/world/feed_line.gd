@@ -126,8 +126,8 @@ func drain(delta: float) -> bool:
 	var had_power := _dark < _long
 	_go_dark(maxf(_dark, 0.0) + _long / DARK_S * delta)
 	if had_power and _dark >= _long and material_override != null and is_inside_tree() and not MotionPrefs.reduced_motion:
-		var spark := func(share: float) -> void: material_override.set_shader_parameter("spark", share)
-		create_tween().tween_method(spark, 0.01, 1.0, SPARK_S)
+		var spark := func(share: float) -> void: (material_override as ShaderMaterial).set_shader_parameter("spark", share)
+		var _sparked := create_tween().tween_method(spark, 0.01, 1.0, SPARK_S)
 	return _dark < _long
 
 
@@ -142,7 +142,7 @@ func _go_dark(to_m: float) -> void:
 		return
 	_dark = next
 	if material_override != null:
-		material_override.set_shader_parameter("dark_m", _dark if _dark < _long else _long * 2.0)
+		(material_override as ShaderMaterial).set_shader_parameter("dark_m", _dark if _dark < _long else _long * 2.0)
 
 
 static func laid(line: Array, ground: Callable) -> PackedVector3Array:
@@ -154,7 +154,7 @@ static func laid(line: Array, ground: Callable) -> PackedVector3Array:
 		var steps := maxi(1, ceili(from.distance_to(to) / STEP_M))
 		for k in range(0 if i == 0 else 1, 1 if i == 0 else steps + 1):
 			var at := from.lerp(to, float(k) / steps)
-			out.append(Vector3(at.x, float(ground.call(at.x, at.y)), at.y))
+			var _laid := out.append(Vector3(at.x, float(ground.call(at.x, at.y)), at.y))
 	return out
 
 
@@ -162,15 +162,15 @@ static func laid(line: Array, ground: Callable) -> PackedVector3Array:
 static func _rounded(line: Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for point: Array in line:
-		out.append(Vector2(point[0], point[1]))
+		var _added := out.append(Vector2(point[0], point[1]))
 	for turn in 2:
 		var cut := PackedVector2Array([out[0]])
 		for i in range(1, out.size()):
 			if i > 1:
-				cut.append(out[i - 1].lerp(out[i], 0.25))
+				var _near := cut.append(out[i - 1].lerp(out[i], 0.25))
 			if i < out.size() - 1:
-				cut.append(out[i - 1].lerp(out[i], 0.75))
-		cut.append(out[-1])
+				var _far := cut.append(out[i - 1].lerp(out[i], 0.75))
+		var _ended := cut.append(out[-1])
 		out = cut
 	return out
 
@@ -183,9 +183,11 @@ static func _spots(path: PackedVector3Array, climb: Array, ground: Callable) -> 
 		var away := Vector3(-rise_x, 2.0 * LIE_M, -rise_z).normalized()
 		spots.append(Spot.new(at, away if away.y <= WALL else Vector3.UP, 1.0 if away.y <= WALL else 0.0))
 	for part: Array in climb:
-		var steps := maxi(1, ceili(part[0].distance_to(part[1]) / CLIMB_STEP_M))
+		var from: Vector3 = part[0]
+		var to: Vector3 = part[1]
+		var steps := maxi(1, ceili(from.distance_to(to) / CLIMB_STEP_M))
 		for k in range(1, steps + 1):
-			spots.append(Spot.new(part[0].lerp(part[1], float(k) / steps), part[2], 1.0))
+			spots.append(Spot.new(from.lerp(to, float(k) / steps), part[2], 1.0))
 	for i in range(1, spots.size()):
 		spots[i].s = spots[i - 1].s + spots[i].at.distance_to(spots[i - 1].at)
 		spots[i].on_wall = minf(spots[i].on_wall, spots[i - 1].on_wall + (spots[i].s - spots[i - 1].s) / GROW_M)
@@ -278,7 +280,7 @@ static func _clamp(st: SurfaceTool, spot: Spot, kind: int) -> void:
 	var along := held.way * half * 1.3
 	var thick := held.out * (OFF_M + 0.03)
 	var top: Array[Vector3] = [held.at - across - along, held.at + across - along, held.at + across + along, held.at - across + along]
-	_face(st, top.map(func(p: Vector3): return p + thick), held.out, held, kind)
+	_face(st, top.map(func(p: Vector3) -> Vector3: return p + thick), held.out, held, kind)
 	for i in 4:
 		var a := top[i]
 		var b := top[(i + 1) % 4]
@@ -286,12 +288,15 @@ static func _clamp(st: SurfaceTool, spot: Spot, kind: int) -> void:
 
 
 static func _face(st: SurfaceTool, points: Array, normal: Vector3, spot: Spot, kind: int) -> void:
-	_quad(st, points.map(func(p: Vector3): return [p, normal, Vector2(spot.s, 0.0)]), [spot, spot, spot, spot], kind)
+	_quad(st, points.map(func(p: Vector3) -> Array: return [p, normal, Vector2(spot.s, 0.0)]), [spot, spot, spot, spot], kind)
 
 
 # Four corners as [place, normal, UV], turned so that their front is on the side of the normals.
 static func _quad(st: SurfaceTool, corners: Array, spots: Array, kind: int) -> void:
-	var front: Vector3 = (corners[2][0] - corners[0][0]).cross(corners[1][0] - corners[0][0])
+	var first: Vector3 = corners[0][0]
+	var second: Vector3 = corners[1][0]
+	var third: Vector3 = corners[2][0]
+	var front := (third - first).cross(second - first)
 	var order := [0, 1, 2, 0, 2, 3] if front.dot(corners[0][1] + corners[2][1]) >= 0.0 else [0, 2, 1, 0, 3, 2]
 	for i: int in order:
 		var spot: Spot = spots[i]

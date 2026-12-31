@@ -494,7 +494,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if rakes[id].has("hangs") and _fields(out, id, rakes[id]["hangs"], HUNG_FIELDS) \
 				and (float(rakes[id]["hangs"]["up_m"]) < HUNG_LOW_M or float(rakes[id]["hangs"]["up_m"]) > float(rakes[id]["rise"]) - HUNG_ROOM_M):
 			_add(out, id, "range", "the machine hangs %d m up or more, and %d m or more under the beam" % [HUNG_LOW_M, HUNG_ROOM_M])
-		if rakes[id].has("feed"):
+		if "feed" in rakes[id]:
 			_feed_line(out, id, rakes[id])
 	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
 	for id in pigs:
@@ -884,7 +884,7 @@ static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:
 
 static func _feed_line(out: Array, id: String, row: Dictionary) -> void:
 	var line: Array = row["feed"] if row["feed"] is Array else []
-	if line.size() < 2 or not line.all(func(p): return _is_vec(p, 2)):
+	if line.size() < 2 or not line.all(func(p: Variant) -> bool: return _is_vec(p, 2)):
 		_add(out, id, "points", "feed must be two or more [x, z] points, from the engine to a leg of the beam")
 		return
 	var end := Vector2(line[-1][0], line[-1][1])
