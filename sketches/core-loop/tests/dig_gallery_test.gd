@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/dig_scenery.gd build_park build _park_carts
 
 # A decorative arch can hide a rider as effectively as a collider. Trace the exported
 # surfaces over the live ground, including the side routes and the far rims.
