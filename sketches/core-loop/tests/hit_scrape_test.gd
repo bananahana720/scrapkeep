@@ -146,7 +146,9 @@ func _run() -> void:
 
 	scrape.step(1.0, cam, _spot)
 	await _blow(foe, float(_game.ctx.tuning.f("cruise")) + 4.0, left * -4.0)
-	_t.check("a blow that glances off a fast ball shows nothing", not scrape.shown() and not foe.strike_flashing())
+	_t.check("a blow that slides off a fast ball shows as pale lines and lights nobody", scrape.slid() and scrape.toward().x < -0.7 and not foe.strike_flashing(), str(scrape.toward()))
+	_t.check("one that costs something takes their place", scrape.strike(left, 5.0) and not scrape.slid())
+	_t.check("and they never take its place", not scrape.slide(left) and not scrape.slid())
 	await _boss_blow(scrape, cam)
 	_game.free()
 	quit(_t.verdict())

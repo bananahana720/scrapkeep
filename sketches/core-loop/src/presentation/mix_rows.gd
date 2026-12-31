@@ -87,7 +87,7 @@ const LANES := {
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
 		"chunk_low", "kest_snare_crack",
 		"grown_crack", "grown_sub", "grown_tail", "grown_rattle", "line_bite", "line_hum",
-		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2"]},
+		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "spare_frame"]},
 }
 
 

@@ -2357,6 +2357,14 @@ func _draw_pips(delta: float) -> void:
 			centre + Vector3(cos(angle) * orbit_r, bob, sin(angle) * orbit_r))
 
 
+# On the ball, where a blow slid off.
+func hit_slide(way: Vector3) -> bool:
+	if scrape == null or not scrape.slide(way):
+		return false
+	spawned["hit_slide"] = spawned.get("hit_slide", 0) + 1
+	return true
+
+
 # On the ball, toward where a blow came from. True when this blow is the one shown.
 func hit_scrape(way: Vector3, amount: float, big: bool, level: int) -> bool:
 	if scrape == null or not scrape.strike(way, amount, big, level):

@@ -35,6 +35,8 @@ signal player_hit(amount: float, source: String)
 signal player_blow(blow: Dictionary)
 # A strike slid off a ball at speed: it cost nothing. `from` is where the attacker stands, like `side` in player_blow.
 signal blow_glanced(from: Vector3)
+# A spare frame took a blow that would have ended the run, once a run. `hp` is what is left.
+signal death_averted(hp: float)
 signal escape_window(seconds: float)
 signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)

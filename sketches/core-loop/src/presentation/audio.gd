@@ -4304,6 +4304,7 @@ func _connect_all(events) -> void:
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
+	events.death_averted.connect(_on_death_averted)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
@@ -5493,6 +5494,10 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 		play_at(kind, at, db, pitch, bus, sound, priority)
 	else:
 		play(kind, db, pitch, bus, sound, priority)
+
+
+func _on_death_averted(_hp: float) -> void:
+	play("death_averted")
 
 
 func _on_blow_glanced(from: Vector3) -> void:

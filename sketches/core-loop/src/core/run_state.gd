@@ -929,6 +929,7 @@ func _try_death_save() -> void:
 	_caught = true
 	hp = minf(max_hp, saved)
 	death_saved.emit(hp)
+	events.death_averted.emit(hp)
 
 
 func _try_escape_window() -> void:
