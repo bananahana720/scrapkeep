@@ -1,0 +1,206 @@
+extends SceneTree
+# What a crowd costs: one engine start, one park, more and more machines round a rolling ball.
+# godot --path . --script tools/crowd_cost.gd -- --stage=5 --counts=0,24,64,128,256 --out=/abs/file.json
+# Without a picture add --fixed-fps 90 before --script: one step to a picture, however slow the computer is.
+# Drawn (without --headless) it also gives graphics time and draw calls. Give it a save folder of its own.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const LoadSlot := preload("res://tools/load_slot.gd")
+
+const KINDS := ["chaser", "chaser", "swarm_remnant", "lobber", "chaser", "swarm_remnant", "mag_trapper", "plated_brute"]
+const FIRST_RING_M := 13.0
+const RING_STEP_M := 5.0
+const SPACING_M := 3.2
+const SETTLE_TICKS := 90
+const TURN_TICKS := 270
+
+var _game: Game
+var _slots: Array[LoadSlot] = []
+var _stage := 1
+var _counts: Array[int] = [0, 24, 64, 128, 256]
+var _seconds := 6.0
+var _fire := false
+var _out := ""
+var _recording := false
+var _drawn := false
+var _tick_at := 0
+var _picture_at := 0
+var _ticks_us := 0
+var _ticks := 0
+var _steps: Array[float] = []
+var _rows := {}
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		var value := arg.get_slice("=", 1)
+		match arg.get_slice("=", 0):
+			"--stage": _stage = int(value)
+			"--seconds": _seconds = float(value)
+			"--fire": _fire = true
+			"--out": _out = value
+			"--counts":
+				_counts.clear()
+				for part in value.split(","):
+					_counts.append(int(part))
+			_:
+				printerr("crowd_cost: unknown switch " + arg)
+				quit(2)
+				return
+	_drawn = DisplayServer.get_name() != "headless"
+	if _drawn:
+		root.size = Vector2i(1920, 1080)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	OS.low_processor_usage_mode_sleep_usec = 0
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	physics_frame.connect(_on_tick)
+	process_frame.connect(_on_picture)
+	_run.call_deferred()
+
+
+func _on_tick() -> void:
+	var now := Time.get_ticks_usec()
+	_close_tick(now)
+	_tick_at = now
+
+
+func _close_tick(now: int) -> void:
+	if _tick_at == 0:
+		return
+	_ticks_us += now - _tick_at
+	_ticks += 1
+	if _recording:
+		_steps.append((now - _tick_at) / 1000.0)
+	_tick_at = 0
+
+
+# One picture runs from one process_frame to the next: its scripts and its drawing first, then the steps of the next.
+func _on_picture() -> void:
+	var now := Time.get_ticks_usec()
+	_close_tick(now)
+	if _recording and _picture_at > 0:
+		_note("frame_ms", (now - _picture_at) / 1000.0)
+		_note("steps_in_frame_ms", _ticks_us / 1000.0)
+		_note("rest_ms", (now - _picture_at - _ticks_us) / 1000.0)
+		_note("draws", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		_note("gpu_ms", RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+		_note("render_cpu_ms", RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()))
+	_picture_at = now
+	_ticks_us = 0
+	_ticks = 0
+
+
+func _note(key: String, value: float) -> void:
+	if not _rows.has(key):
+		_rows[key] = []
+	(_rows[key] as Array).append(value)
+
+
+func _run() -> void:
+	seed(1)
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	var hands := Intent.Scripted.new()
+	_game.player.source = hands
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(999999.0)
+	if _stage > 1:
+		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
+	_game.world.director.paused = true
+	for _i in SETTLE_TICKS:
+		await physics_frame
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	_game.ctx.calm = false
+	var home: Vector3 = _game.player.ball_position()
+	var report := []
+	for count in _counts:
+		_game.player.reset_to(home, Vector3.ZERO)
+		while _slots.size() < count:
+			_add(home)
+		_recording = false
+		for i in SETTLE_TICKS:
+			await _one_tick(hands, home, i)
+		_rows.clear()
+		_steps.clear()
+		_picture_at = 0
+		_recording = true
+		var i := 0
+		var near := 0.0
+		while i < _seconds * Engine.physics_ticks_per_second:
+			await _one_tick(hands, home, i)
+			near += _near(30.0)
+			i += 1
+		_recording = false
+		var row := {"stage": _stage, "machines": count, "alive": LoadSlot.living(_slots), "within_30_m": snappedf(near / i, 0.1),
+			"tick_ms": _stats(_steps)}
+		for key: String in _rows:
+			row[key] = _stats(_rows[key])
+		report.append(row)
+		print("CROWD park %d machines %d alive %d near %.0f | picture %s | step %s | rest %s | gpu %s | draws %s" % [_stage, count,
+			row["alive"], row["within_30_m"], _short(row["frame_ms"]), _short(row["tick_ms"]), _short(row["rest_ms"]),
+			_short(row["gpu_ms"]), _short(row["draws"])])
+	if _out != "":
+		var file := FileAccess.open(_out, FileAccess.WRITE)
+		file.store_string(JSON.stringify({"drawn": _drawn, "hz": Engine.physics_ticks_per_second,
+			"processor": OS.get_processor_name(), "graphics": RenderingServer.get_video_adapter_name(), "rows": report}, "\t"))
+		file.close()
+	_game.free()
+	quit(0)
+
+
+func _one_tick(hands: Intent.Scripted, home: Vector3, i: int) -> void:
+	var turn := TAU * float(i % TURN_TICKS) / TURN_TICKS
+	hands.hold = {"move": Vector2(cos(turn), sin(turn)) * 0.35, "fire_held": _fire}
+	await physics_frame
+	_game.run.hp = _game.run.max_hp
+	var ball: Vector3 = _game.player.ball_position()
+	if ball.distance_to(home) > 25.0:
+		_game.player.reset_to(home, Vector3.ZERO)
+		ball = home
+	for slot in _slots:
+		slot.maintain(ball, _game.ctx.spawner, _ground)
+
+
+func _add(home: Vector3) -> void:
+	var left := _slots.size()
+	var radius := FIRST_RING_M
+	while left >= int(TAU * radius / SPACING_M):
+		left -= int(TAU * radius / SPACING_M)
+		radius += RING_STEP_M
+	var angle := left * SPACING_M / radius
+	var off := Vector3(cos(angle), 0.0, sin(angle)) * radius
+	var kind: String = KINDS[_slots.size() % KINDS.size()]
+	_slots.append(LoadSlot.new(_game.ctx.spawner.spawn_enemy(kind, _ground(home + off)), kind, off))
+
+
+func _ground(at: Vector3) -> Vector3:
+	return _game.ctx.terrain.drop_point(at.x, at.z, 1.4)
+
+
+func _near(reach: float) -> int:
+	var ball: Vector3 = _game.player.ball_position()
+	var n := 0
+	for slot in _slots:
+		if is_instance_valid(slot.node) and slot.node.global_position.distance_to(ball) < reach:
+			n += 1
+	return n
+
+
+func _stats(values: Array) -> Dictionary:
+	var sorted := values.duplicate()
+	sorted.sort()
+	var at := func(q: float) -> float: return snappedf(sorted[int((sorted.size() - 1) * q)], 0.001)
+	return {"n": sorted.size(), "p50": at.call(0.5), "p95": at.call(0.95), "p99": at.call(0.99), "max": at.call(1.0)}
+
+
+func _short(stats: Dictionary) -> String:
+	return "%.2f/%.2f" % [stats["p50"], stats["p99"]]
