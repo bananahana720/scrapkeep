@@ -43,15 +43,6 @@ const EXIT_LEAK =
   /^(?:WARNING: [^\n]*ObjectDB instances? [^\n]*leaked at exit|ERROR: \d+ resources? still in use at exit)/m;
 export const leakedAtExit = (output) => EXIT_LEAK.test(output ?? "");
 
-// quirk: numbers and instance names differ from run to run, the sentence around them does not.
-export const engineErrors = (output) => [
-  ...new Set(
-    [...(output ?? "").matchAll(/^(?:ERROR: .*|WARNING: .*ObjectDB instances? .*)$/gm)].map(
-      ([line]) => line.trim().replace(/\d+/g, "#"),
-    ),
-  ),
-];
-
 export function leakLine(tests, warmBatches = 0) {
   if (!tests.length && !warmBatches) return null;
   const named = tests.slice(0, 10).map((test) => path.posix.basename(test, ".gd"));

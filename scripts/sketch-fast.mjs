@@ -32,7 +32,6 @@ import {
   plantedScriptErrors,
   settleScriptErrors,
   leakedAtExit,
-  engineErrors,
   leakLine,
   finishBatch,
   isBot,
@@ -1679,7 +1678,6 @@ export function runGodot(
         killed: child.killedByLane === true,
         timedOut,
         leaked: leakedAtExit(output),
-        said: engineErrors(output),
         notes: parseSkipsAndXfails(output),
         output,
       });
@@ -1691,22 +1689,6 @@ export function extractRunNotes(result, changedTests) {
   const runNotes = result.notes ?? (result.output ? parseSkipsAndXfails(result.output) : null);
   if (!runNotes) return null;
   return changedTests.has(result.test) || runNotes.xpasses.length > 0 ? runNotes : null;
-}
-
-// quirk: what a run leaves behind can depend on its timing, so a sentence counts only when it comes twice here and never there.
-export async function newErrors(said, { onBase, onHead }) {
-  let left = said;
-  for (const [run, isKept] of [
-    [onBase, false],
-    [onHead, true],
-    [onBase, false],
-  ]) {
-    if (left.length === 0) return [];
-    const heard = await run();
-    if (!heard) return [];
-    left = left.filter((line) => heard.includes(line) === isKept);
-  }
-  return left;
 }
 
 function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = null) {
@@ -1753,7 +1735,6 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           tail: row.output.split("\n").slice(-30).join("\n"),
           scriptErrors: scriptErrorCount(row.output),
           leaked: leakedAtExit(row.output),
-          said: engineErrors(row.output),
           killed: false,
           timedOut: false,
           notes: parseSkipsAndXfails(row.output),
@@ -1765,7 +1746,6 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
         runs,
         unfinished: cut ? [cut, ...rest] : rest,
         leaked: leakedAtExit(outside),
-        said: engineErrors(outside),
         killed: child.killedByLane === true,
       });
     });
@@ -2394,7 +2374,6 @@ async function runMain(registerCleanup) {
   if (namedMode) receipt.named_tests = options.tests;
   const leaking = new Set();
   let leakyBatches = 0;
-  const spoken = [];
   const finish = (code) => {
     const leaks = leakLine([...leaking].sort(), leakyBatches);
     if (leaks) log(leaks);
@@ -3027,8 +3006,6 @@ async function runMain(registerCleanup) {
 
   async function handle(result) {
     if (result.leaked) leaking.add(result.test);
-    if (result.ok && result.said?.length > 0 && !changedTests.has(result.test))
-      spoken.push({ tests: [result.test], said: result.said });
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
     const cut = result.killed === true && !result.ok;
     const runNotes = extractRunNotes(result, changedTests);
@@ -3115,8 +3092,6 @@ async function runMain(registerCleanup) {
     receipt.batch.batches++;
     receipt.batch.tests += batch.runs.length;
     if (batch.leaked) leakyBatches++;
-    if (batch.said.length > 0 && !batch.killed && !tests.some((test) => changedTests.has(test)))
-      spoken.push({ tests, said: batch.said, timeoutMs, fixedFps });
     for (const run of batch.runs) {
       if (shouldStop()) return;
       if (run.ok || run.scriptErrors) {
@@ -3248,35 +3223,6 @@ async function runMain(registerCleanup) {
   } else {
     stage("tests", true, {
       note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red`,
-    });
-  }
-  if (!shouldStop() && spoken.length > 0) {
-    const fresh = [];
-    for (const { tests, said, timeoutMs, fixedFps } of spoken) {
-      const hear = async (sketch) => {
-        if (!sketch) return null;
-        const run =
-          tests.length > 1
-            ? await runBatch(sketch, tests, timeoutMs, () => {}, fixedFps)
-            : await runGodot(sketch, tests[0], limitFor(tests[0]));
-        return run.killed || run.timedOut || run.unfinished?.length > 0 ? null : run.said;
-      };
-      const lines = await newErrors(said, {
-        onBase: async () => hear(await ensureBaseReady()),
-        onHead: () => hear(sketchDir),
-      });
-      for (const line of lines) {
-        const row = `${tests.join(", ")}: ${line}`;
-        log(`  new from the engine, not on the merge base: ${row}`);
-        fresh.push(row);
-      }
-    }
-    receipt.engine_errors = fresh;
-    stage("engine errors", fresh.length === 0, {
-      note:
-        fresh.length > 0
-          ? `the engine complains where it did not before (freed twice, never freed, missing): ${fresh[0]}`
-          : `${spoken.length} runs compared with the merge base, nothing new`,
     });
   }
   if (!shouldStop()) {

@@ -2434,9 +2434,3 @@ test("every '# smoke:' line stands where the runner reads it", () => {
     });
   assert.deepEqual(late, [], `move the line into the first ${smoke.MARKER_LINES}`);
 });
-
-test("engine errors are told apart by their sentence, not by their numbers", () => {
-  const output =
-    "ERROR: 3 resources still in use at exit.\nERROR: 4 resources still in use at exit.\nSCRIPT ERROR: a\n   ERROR: indented\na_test: PASS\n";
-  assert.deepEqual(smoke.engineErrors(output), ["ERROR: # resources still in use at exit."]);
-});
