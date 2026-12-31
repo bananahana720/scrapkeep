@@ -1,3 +1,5 @@
+# PLANT --plant-long-teeth -> [a boss's teeth on a narrow lane keep apart in the middle]
+# PLANT --plant-nobody -> [brindle: his warning is his]
 extends SceneTree
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -6,6 +8,8 @@ const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
+const T := preload("res://tests/support/t.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const Density := preload("res://src/presentation/density.gd")
 
 # The four attack types draw four different grammars, each from the descriptor its node
@@ -208,19 +212,53 @@ func _check_stances() -> void:
 	var mine_striped: int = mine.painter().vertex_count("stripe") + mine.painter().vertex_count("stripe_motion")
 	_report("player's own", mine_striped == 0 and not mine.is_in_group(Threat.GROUP) and mine.painter().vertex_count("base") > 0,
 		"an amber ring draws clean (%d striped vertices) and joins no threat group" % mine_striped)
-	var h: Node3D = Hazard.new()
+	for boss: Dictionary in Worlds.BOSSES.values():
+		var h := _struck("" if T.plant_active("--plant-nobody") else String(boss["kind"]))
+		var hd: Dictionary = h.descriptor()
+		var owner := _mark(hd, "owner")
+		_report("%s: his warning is his" % boss["kind"], hd["tone"] == Palette.HAZARD and owner.get("tone") == Color(Palette.CHARCOAL, 1.0)
+				and h.is_in_group(Threat.GROUP) and h.painter().vertex_count("base") > 0
+				and int((h.light().get_instance_shader_parameter("fill") as Vector4).y) == GroundLight.AREA,
+			"a boss's field is lit as barred HAZARD danger, with dark teeth across its rim")
+		h.free()
+	for kind: String in ["", "plated_brute", "warden"]:
+		var h := _struck(kind)
+		_report("no boss's teeth on the field of '%s'" % kind, _mark(h.descriptor(), "owner").is_empty(), "")
+		h.free()
+	if T.plant_active("--plant-long-teeth"):
+		Threat.owner_share = 1.25
+	var narrow: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 40.0), Vector3.RIGHT, 11.0, 3.2)
+	var nd: Dictionary = narrow.descriptor()
+	nd["owner"] = Palette.CHARCOAL
+	var nearest := INF
+	var tris: PackedVector3Array = _mark(nd, "owner")["tris"]
+	for at in tris:
+		nearest = minf(nearest, absf(at.z - 40.0))
+	_report("a boss's teeth on a narrow lane keep apart in the middle", nearest > 0.7 and nearest < 1.2,
+		"%.2f m from the middle of a lane 1.6 m to each side" % nearest)
+	narrow.free()
+	for size: Vector2 in [Vector2(0.0, 3.4), Vector2(16.0, 21.0), Vector2(27.0, 44.0)]:
+		var ring := Hazard.new()
+		ring.struck_by = String(Worlds.BOSSES.values()[0]["kind"])
+		ring.ground = func(_p: Vector3) -> float: return 0.0
+		ring.commit_annulus("ring", Threat.Type.INSTANT, Vector3.ZERO, size, 1.8, 2.5, 6.0)
+		_world.add_child(ring)
+		var drawn: PackedVector3Array = _mark(ring.descriptor(), "owner")["tris"]
+		var teeth := drawn.size() / 6.0
+		_report("a boss's teeth stand as far apart on a mark of %.1f to %.1f m as on a lane" % [size.x, size.y],
+			absf(TAU * (size.x + size.y) / teeth - Threat.OWNER_SPACING) < 0.8, "%.0f teeth" % teeth)
+		ring.free()
+	for node in [lift, mine]:
+		node.free()
+
+
+func _struck(by: String) -> Hazard:
+	var h := Hazard.new()
+	h.struck_by = by
 	h.ground = func(_p: Vector3) -> float: return 0.0
-	h.color = Palette.BRASS
 	h.commit_annulus("slag_test", Threat.Type.INSTANT, Vector3(60.0, 0.0, -90.0), Vector2(8.0, 14.0), 1.8, 2.5, 6.0)
 	_world.add_child(h)
-	var hd: Dictionary = h.descriptor()
-	var owner := _mark(hd, "owner")
-	_report("boss owner mark", hd["tone"] == Palette.HAZARD and owner.get("owner") == Palette.BRASS and owner.get("tone") == Color(Palette.BRASS, 1.0)
-			and h.is_in_group(Threat.GROUP) and h.painter().vertex_count("base") > 0
-			and int((h.light().get_instance_shader_parameter("fill") as Vector4).y) == GroundLight.AREA,
-		"a brass boss hazard is lit as barred HAZARD danger and paints brass rim ticks that mark its owner")
-	for node in [lift, mine, h]:
-		node.free()
+	return h
 
 
 func _check_wave() -> void:
