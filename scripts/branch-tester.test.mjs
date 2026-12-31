@@ -131,7 +131,12 @@ test("the sandbox holds", { skip: process.platform !== "darwin" }, () =>
     writeFileSync(path.join(home, "secret"), "x");
     writeFileSync(path.join(dir, "mirror.git/config"), "");
     const profile = path.join(dir, "sandbox.sb");
-    writeFileSync(profile, sandboxProfile({ dir, home, readable: [] }));
+    // quirk: the profile shuts the account's home, which is a temp folder here, so the real one's preferences are shut by hand.
+    const preferences = path.join(realpathSync(os.homedir()), "Library/Preferences");
+    writeFileSync(
+      profile,
+      `${sandboxProfile({ dir, home, readable: [] })}(deny file-read* (subpath "${preferences}"))\n`,
+    );
     const runs = (script) =>
       spawnSync("/usr/bin/sandbox-exec", ["-f", profile, "/bin/bash", "-c", script], {
         cwd: path.join(dir, "work"),
