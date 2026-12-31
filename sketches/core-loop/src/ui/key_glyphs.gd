@@ -586,6 +586,15 @@ func _hold_hook(view: Dictionary) -> void:
 		view["points"]["harpoon"] = hook_mark(aim)
 
 
+# With an empty or jammed tool in hand a press does nothing, and no key asks for one.
+func _trigger_works() -> bool:
+	if not game.player is PlayerBall:
+		return true
+	var ball: PlayerBall = game.player
+	var tools: AbilityState = ball.abilities
+	return tools.ready(tools.selected)
+
+
 func _forget_pull(of: Node3D) -> void:
 	_pull_of = of
 	_pull = {}
@@ -1073,7 +1082,7 @@ func _physics_process(delta: float) -> void:
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite():
+	if prey.is_finite() and _trigger_works():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
 	view["boost_lock"] = _lock_ahead()
