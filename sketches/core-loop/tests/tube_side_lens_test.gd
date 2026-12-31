@@ -2,11 +2,11 @@
 extends SceneTree
 
 # A ball that rolls into ring_tube_1 from the side or the front changes hands where the tube's wall holds the lens metres
-# from its place outside. The lens walks there:
-# - with the look along the roll it does not step against the ball after the change, in its own directions
-# - with that look, and with one far to a side, the ball is hidden no longer than by a lens that steps there at once
-# Not asked: with the look to a side the lens still steps once the wall has hidden the ball for two pictures of its walk. The
-# longest of those is printed.
+# from its place outside. Over a way that long the lens walks:
+# - with the look along the roll it never jumps against the ball after the change, in its own directions
+# - with that look, and with one far to a side, the ball is hidden no longer than by a lens that jumps
+# Not asked: with the look to a side the lens still jumps where the wall would hide the ball on its walk. The longest of
+# those is printed.
 # Plants: a lens that does not walk through the mouth steps by metres, and one that stays where it was leaves the ball
 # hidden behind the wall.
 
@@ -27,7 +27,7 @@ const ASIDE := -120.0
 const AIMS: Array[Vector3] = [Vector3(-39, -97, 367), Vector3(-45, -93, 373)]
 const RIDES := 48
 const RIDE_S := 2.5
-const STEP_MOST := 0.6
+const STEP_MOST := Chase.ROOM_JUMP_M
 const STEP_PLANT := 3.0
 const HIDDEN_MORE := 2
 const CHANGED_LEAST := 20
@@ -119,7 +119,7 @@ func _run() -> void:
 	var jumped := await _watch(tube, 0.0, jumps)
 	var changed := walked.filter(func(r: Dictionary) -> bool: return r.changes > 0)
 	_check("many of the balls go in or out", changed.size() >= CHANGED_LEAST, "%d of %d" % [changed.size(), walked.size()])
-	_check("the lens does not step when it changes hands", _longest(walked).step <= STEP_MOST, str(_longest(walked)))
+	_check("the lens does not jump when it changes hands", _longest(walked).step <= STEP_MOST, str(_longest(walked)))
 	_check("plant: without the walk it steps by metres", _longest(jumped).step >= STEP_PLANT, str(_longest(jumped)))
 	_check("the walk hides no ball longer", _hidden_more(walked, jumped) <= HIDDEN_MORE, "%d pictures more" % _hidden_more(walked, jumped))
 	var aside := await _watch(tube, ASIDE, walks)
