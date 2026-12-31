@@ -160,8 +160,8 @@ const SPECIAL_WINDOWS := {
 	"W04": {"kind": "warden", "startup": 2.0, "active": 0.0, "recovery": 0.0, "cooldown": 6.0},
 	"W06": {"kind": "warden", "startup": 0.0, "active": 8.0, "recovery": 0.0, "cooldown": 8.0},
 	"W07": {"kind": "warden", "startup": 0.0, "active": 0.0, "recovery": 0.0, "cooldown": 0.0},
-	"W08": {"kind": "warden", "startup": 0.9, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
-	"W09": {"kind": "warden", "startup": 1.15, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
+	"W08": {"kind": "warden", "startup": 1.0, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
+	"W09": {"kind": "warden", "startup": 2.2, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
 }
 
 const PLAYER_STARTED := {

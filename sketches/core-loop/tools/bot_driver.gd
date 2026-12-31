@@ -1,7 +1,11 @@
 extends RefCounted
 
+const StrikeField := preload("res://src/world/events/strike_field.gd")
+const LIES_NEAR_M := 45.0
 const BossHazard := preload("res://src/boss/hazard.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const TelegraphScript := preload("res://src/combat/telegraph.gd")
@@ -1511,9 +1515,17 @@ func _roam(delta: float) -> void:
 	match policy:
 		"skipper":
 			var target: Vector3 = game.world.strike_target()
+			var strikes: StrikeField = game.world.strike_field()
+			if strikes != null and _kit("boss_phrase") and _lying_hand(strikes):
+				_goal = "ram the fallen hand"
+				_drive(warden.global_position, null, delta)
+				return
 			if target.is_finite():
 				_goal = "carry lightning"
-				var field = game.world.strike_field()
+				var field: StrikeField = strikes
+				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
+					_through_phrase(target, field.relay.phrase.hanging(), delta)
+					return
 				if field != null and field.relay != null and field.relay.seeking_gap():
 					_drive(target, null, delta, true)
 					return
@@ -1542,6 +1554,23 @@ func _roam(delta: float) -> void:
 			kite.step(delta, policy == "terrain")
 		_:
 			_random(warden, delta)
+
+
+# Somebody who knows the hand keeps out of its strikes on the way, and shoots the jar while it hangs.
+# The hand lies within reach and nobody has rammed it yet.
+func _lying_hand(field: StrikeField) -> bool:
+	if field.relay == null or not field.relay.active or field.relay.phrase.dazed:
+		return false
+	return field.relay.phrase.lies_near(LIES_NEAR_M)
+
+
+func _through_phrase(target: Vector3, jar: Dictionary, delta: float) -> void:
+	var gun_at: Variant = null
+	if not jar.is_empty() and float(jar["age"]) >= _reaction():
+		gun_at = {"at": jar["at"]}
+	_times_landing = true
+	_act(target, gun_at, delta)
+	_times_landing = false
 
 
 func _gate_foe() -> Node3D:
@@ -2756,7 +2785,7 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 	_ram_laps(target, _aim_node(target, short), delta)
 
 
-func _caisson_fight(fight, target: Node3D, delta: float) -> void:
+func _caisson_fight(fight: Caisson, target: Node3D, delta: float) -> void:
 	var ball: Vector3 = game.player.shown_position()
 	_goal = fight.job()
 	# This approach bypasses _drive. Keep its usual escape when a slow
@@ -2800,6 +2829,9 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 		if _tube_back_s > 0.0:
 			_goal += " back"
 			wish = -wish
+	if fight.lit >= 0 and fight.flying < 0 and _tube_back_s <= 0.0 and fight.warning() and _kit("boss_phrase"):
+		_through_phrase(at + fight.ways[fight.lit].first.z * 4.0, fight.hanging(ball), delta)
+		return
 	wish -= game.player.planar_velocity() * 0.34
 	var watch: bool = fight.warning() or fight.lit < 0
 	_look(ball, target.global_position if watch else at, true, delta)
@@ -2878,7 +2910,11 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 				source.press["jump_pressed"] = true
 		_:
 			_goal = "roll to a wheel"
-			_act(at, null, delta)
+			var fight: Islands = driver
+			if fight != null and fight.threats() > 0 and _kit("boss_phrase"):
+				_through_phrase(at, fight.hanging(), delta)
+			else:
+				_act(at, null, delta)
 
 
 # One line for every rope, every blow and every hit taken, and the whole count in the stage's note.
@@ -2935,7 +2971,6 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 
 func _hoist_hands(target: Node3D, delta: float) -> void:
 	var pit = target.mount_driver.pit
-	var ore: OreFall = pit.ore
 	var ball: Vector3 = game.player.ball_position()
 	var middle: Vector3 = pit.rig.global_position
 	var walls := _ignore_walls
@@ -2949,6 +2984,7 @@ func _hoist_hands(target: Node3D, delta: float) -> void:
 		_act(middle, target, delta, target)
 		_hoist_ram = false
 		return
+	var ore: OreFall = pit.ore
 	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
 	if not _hoist_run:
 		var best: int = pit.best_skip(ball)
@@ -3130,6 +3166,13 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 	if _flat(ball, foot) > SHEET_HAND_REACH or not game.flow.engaged():
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
+		return
+	var dam: Object = driver
+	var valve_turns: bool = dam.call("valve_turns")
+	if not launch and valve_turns and _kit("boss_phrase"):
+		_goal = "through the steam"
+		var valve: Dictionary = dam.call("hanging")
+		_through_phrase(mark, valve, delta)
 		return
 	# Held keys stay down until something lets them go. The brake of the last stop must not ride along.
 	source.hold = {}

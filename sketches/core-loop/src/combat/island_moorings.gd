@@ -516,6 +516,15 @@ func drop_ballast(spot: Vector3, way: Vector3, warn: float) -> void:
 	_ballast.fall(spot, way, warn)
 
 
+func stone_at() -> Vector3:
+	return _ballast.hangs_at()
+
+
+# The stone was shot: it breaks up in the air.
+func break_stone(terrain: Object) -> void:
+	_ballast.shatter(terrain, true)
+
+
 func call_back() -> void:
 	for lash in _lashes:
 		lash.call_back()

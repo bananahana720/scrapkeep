@@ -1134,6 +1134,13 @@ const WORLD_ROWS := {
 	"mind_plate": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "drop_thud", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_cards": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_weight": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	# danger: the strikes where the hand points
+	"hand_points": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "jolt_layer_tell", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	# danger: the strikes on both sides of the way
+	"hand_closes": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "warn_cut", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	# danger: the row of strikes that runs with the hand
+	"hand_sweeps": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whoosh", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hand_calls_jar": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "line_twang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
 	"hoist_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_struck", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_level": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "arena_lock_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
@@ -1149,6 +1156,8 @@ const WORLD_ROWS := {
 	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_prop_out", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_through": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_through", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"caisson_vent": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "boiler_falling_pure", "hud": "", "objective": "", "priority": 1},
+	"relief_valve": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "sluice_valve_warning", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"relief_valve_shut": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "valve_womp_hiss", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},
 	"thermal_ride": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "boost_whoosh", "sound_next": "thermal_updraft_swell", "hud": "", "objective": "", "priority": 1},

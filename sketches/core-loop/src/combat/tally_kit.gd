@@ -10,6 +10,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
 
 const TALLY_PIECES := ["plate_return", "plate_audit", "plate_flywheel"]
 const PUNCH_TAPE_CASTS := 10
@@ -177,9 +178,19 @@ func step(delta: float, shots: Array) -> void:
 func card_aim() -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var ball: Vector3 = ctx.player.ball_position()
-	var aim := Hitscan.aim(space, ctx.aim_origin(), ctx.aim_forward(), ball, Weapons.CARD_REACH + AIM_SLACK)
+	# A card lands on the ground. One aimed at a cream target in the air lands under it and takes it along.
+	var eye: Vector3 = ctx.aim_origin()
+	var way: Vector3 = ctx.aim_forward()
+	var hung := HungLoad.aimed_at(ball, eye, way, Weapons.CARD_REACH)
+	if hung.is_finite():
+		return {"point": _floor_under(hung), "valid": true}
+	var aim := Hitscan.aim(space, eye, way, ball, Weapons.CARD_REACH + AIM_SLACK)
 	var point: Vector3 = aim["point"]
 	return {"point": point, "valid": not aim["blocked"] and ball.distance_to(point) <= Weapons.CARD_REACH}
+
+
+func _floor_under(at: Vector3) -> Vector3:
+	return combat.floor_at(at)
 
 
 func tap_gather(aim := {}) -> bool:
@@ -421,7 +432,7 @@ func run_gather(point: Vector3, valid: bool) -> bool:
 	if ctx.player.tree.knob("plate_track"):
 		return _run_track(point)
 	last_card = {"card": "gather_plate", "at": point, "hits": 0, "spent": false}
-	var at: Vector3 = combat.floor_at(point + Vector3.UP)
+	var at := _floor_under(point + Vector3.UP)
 	plate = {"at": at, "until": combat.sim_clock() + Weapons.GATHER_SECONDS}
 	_gather_tick = 0.0
 	combat.effects.ring(at, Weapons.GATHER_RADIUS, Palette.COPPER)

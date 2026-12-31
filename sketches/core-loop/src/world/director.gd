@@ -1661,7 +1661,7 @@ static func facing(heading: Vector2, to: Vector2, cone: float) -> bool:
 # Every spot a group may be sent to on these lines, in their order.
 static func spots_ahead(lines: Array, ball: Vector2, heading: Vector2) -> Array[Vector2]:
 	var ahead: Array[Vector2] = []
-	for line in lines:
+	for line: Array in lines:
 		for i in range(1, line.size()):
 			var a: Vector2 = line[i - 1]
 			var b: Vector2 = line[i]

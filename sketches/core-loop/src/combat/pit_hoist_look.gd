@@ -358,6 +358,25 @@ static func bucket_plates() -> ArrayMesh:
 	return st.commit()
 
 
+# The same target, flat and facing +Z, for what is no bucket.
+static func flat_target() -> ArrayMesh:
+	var paint := Palette.unshaded(Color.WHITE)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	for ring: Array in [[1.25, 0.0, Palette.CHARCOAL], [1.12, 0.68, Palette.LEDGER_CREAM], [0.4, 0.0, Palette.LEDGER_CREAM]]:
+		st.set_color(ring[2])
+		for k in PLATE_SIDES * 2:
+			var a := Vector2.from_angle(PI * k / PLATE_SIDES)
+			var b := Vector2.from_angle(PI * (k + 1) / PLATE_SIDES)
+			for p: Vector2 in [a * ring[0], b * ring[0], b * ring[1], a * ring[0], b * ring[1], a * ring[1]]:
+				st.add_vertex(Vector3(p.x, p.y, 0.04 * (2.0 - ring[0])))
+	return st.commit()
+
+
 # A point of a target, bent round the side of the bucket, or flat on its bottom for the fifth one.
 static func _on_bucket(side: int, p: Vector2, off: float) -> Vector3:
 	if side == 4:
