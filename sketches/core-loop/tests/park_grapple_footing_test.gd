@@ -10,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const FLUME_ROWS := "res://src/world/park/park_flume.json"
 # A tower's legs stand this far in from the ends of its length (flume_works.py), along its own z axis.
@@ -26,6 +27,13 @@ const CLEAR_M := 0.05
 const CROSSING_SAMPLES := 8
 const CROSSING_STEP_M := 1.0
 const EPS := 0.015
+# No park has a tower now, so four stand here for the test, where the Flume once had them: [x, z, yaw]. One on level ground,
+# one on a cliff's edge, two on slopes just short of a footing.
+const STANDS := {
+	"stand_level": [-396.6, -538.5, 68.1], "stand_edge": [-368.9, -527.4, 68.1],
+	"stand_slope": [-215.6, -282.5, -27.1], "stand_short": [-292.9, -263.1, -27.1],
+}
+const STAND_ROW := {"size": [12, 50, 4], "y": null, "recipe": "flume_bent_50", "budget": "detail"}
 
 var _t := T.new("park_grapple_footing_test")
 
@@ -67,6 +75,13 @@ func _run() -> void:
 	var rows: Dictionary = {}
 	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(FLUME_ROWS))["park_rows"]:
 		rows[String(row["id"])] = row
+	for id: String in STANDS:
+		var stand: Array = STANDS[id]
+		var row: Dictionary = STAND_ROW.merged({"id": id, "at": stand.slice(0, 2), "yaw_deg": stand[2]})
+		ParkRecipes.place_row(row, stage, func(x: float, z: float) -> float: return terrain.height(x, z))
+		rows[id] = row
+	await physics_frame
+	await physics_frame
 	var towers := 0
 	var expected: Array[String] = []
 	var footed_ids: Array[String] = []
