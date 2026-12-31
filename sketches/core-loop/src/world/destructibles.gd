@@ -103,7 +103,8 @@ const SOFT_TAGS := ["plant", "soft", "foliage"]
 const GUARDED_SOCIETIES := ["hohokam", "ancestral_puebloan"]
 
 const FAMILY_BY_TIER := Kit.FAMILY_BY_TIER
-const STUFF := {"wood": "wood", "timber": "wood", "masonry": "rock", "brick": "rock", "rock": "rock", "glass": "rock"}
+const STUFF := {"wood": "wood", "timber": "wood", "masonry": "rock", "brick": "rock", "rock": "rock", "glass": "rock",
+	"cloth": "wood", "bale": "wood", "dials": "wood"}
 # What flies off by stuff: the numbers of ImpactLook.Form. Only metal throws riveted plates and sparks.
 const SPRAY_FORM := {"metal": 1, "wood": 6, "rock": 7}
 const SPARK_COLOUR := Color("ffd27a")

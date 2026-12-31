@@ -115,8 +115,28 @@ def cable(r):
     return out
 
 
+def sails(r):
+    """Hung canvas: it fills with a low breath, beats three or four times as it spills it, and its loops tick on the rope."""
+    size = n(12.0)
+    out = 0.35 * level(shape(size, [(260, 0.5, 1.0), (6800, 0.4, 0.12)], r)) * sway(size, 0.5, [2, 3, 5], r)
+    for at, beats in [(0.1, 4), (0.36, 3), (0.55, 5), (0.83, 3)]:
+        out += 0.7 * swell(size, at - 0.03, 0.025) * level(shape(size, [(310, 0.4, 1.0)], r))
+        t = at * size
+        for k in range(beats):
+            g = 1.0 - 0.17 * k
+            long = n(0.09)
+            puff = r.normal(0, 1, long) * np.hanning(long) ** 0.5 * np.exp(-np.arange(long) / long * 4)
+            puff = np.convolve(puff, np.hanning(19) / 9.5, "same")
+            put(out, t, 1.9 * g * puff)
+            put(out, t + n(0.004), 1.3 * g * grain([(230, 0.03, 1.0), (415, 0.02, 0.5)]))
+            t += n(0.17 + 0.03 * k + r.normal(0, 0.012))
+        put(out, t + n(0.1), 0.8 * grain([(620, 0.02, 1.0), (940, 0.01, 0.5)]))
+    return out
+
+
 PLACES = {"place_headframe": headframe, "place_sinkhole": sinkhole, "place_vent": vent,
-          "place_sky_island": sky_island, "place_spire": spire, "place_cable": cable}
+          "place_sky_island": sky_island, "place_spire": spire, "place_cable": cable,
+          "place_sails": sails}
 
 
 def finish(x):

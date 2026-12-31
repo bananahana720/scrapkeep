@@ -222,6 +222,8 @@ const TRIM_DB := {
 	"cave_in_debris": -3.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -2.0,
 	"destructible_wood": -6.0, "destructible_scrap": -5.0, "destructible_masonry": -3.0, "destructible_steel": -3.5,
 	"destructible_timber": -5.5, "destructible_brick": -3.0, "destructible_glass": -5.5, "destructible_rock": -2.0,
+	"steam_throw": -4.0, "glass_run": -6.0, "fire_catch": -6.0, "wax_fizz": -9.0, "clay_bubble": -7.0,
+	"destructible_cloth": -5.0, "destructible_bale": -4.0, "destructible_dials": -5.0,
 	"ballast_brace_tell": -4.0, "ballast_brace_slam": -2.0, "gap_net_charge_tell": -6.0, "gap_net_charge_live": -4.0,
 	"ring_out_fall": -8.0, "armor_holds": 0.0, "armor_gives": -3.0,
 	"deep_beat": 4.0,
@@ -1335,8 +1337,28 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _armor_crack()
 		"bat_return_clang":
 			return _bat_return_clang()
-		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_timber", "destructible_brick", "destructible_glass", "destructible_rock":
+		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_timber", "destructible_brick", "destructible_glass", "destructible_rock", "destructible_cloth", "destructible_bale", "destructible_dials":
 			return _destructible(id.trim_prefix("destructible_"))
+		"steam_throw":
+			# A knock of the lid, and it blows upward.
+			return _mix([[_tone(0.12, 170.0, 80.0, "sine", 18.0), 0, 0.7], [_noise(0.5, 900.0, 4200.0, 4.5, 0.03), 0, 1.0],
+				[_noise(0.3, 3800.0, 5400.0, 7.0, 0.05), Synth.seconds(0.08), 0.5]])
+		"fire_catch":
+			return _mix([[_noise(0.4, 380.0, 1500.0, 6.0, 0.05), 0, 1.0], [_tone(0.3, 95.0, 160.0, "sine", 8.0), 0, 0.5],
+				[_noise(0.03, 3600.0, 2600.0, 60.0), Synth.seconds(0.13), 0.5], [_noise(0.03, 4200.0, 3000.0, 60.0), Synth.seconds(0.24), 0.35]])
+		"glass_run":
+			# Glass that gives way soft: three drops that sag as they fall.
+			return _mix([[_fm(0.26, 1480.0, 1.41, 0.9, 11.0, -9.0), 0, 0.8], [_fm(0.24, 1110.0, 1.41, 0.9, 12.0, -10.0), Synth.seconds(0.09), 0.7],
+				[_fm(0.26, 830.0, 1.41, 0.9, 12.0, -12.0), Synth.seconds(0.19), 0.6], [_noise(0.3, 2600.0, 1100.0, 8.0, 0.03), 0, 0.3]])
+		"wax_fizz":
+			var fizz: Array = [[_noise(0.6, 4200.0, 5400.0, 4.0, 0.03), 0, 0.6]]
+			var spit := RandomNumberGenerator.new()
+			spit.seed = 77
+			for i in 9:
+				fizz.append([_noise(0.02, spit.randf_range(2200.0, 5000.0), 2000.0, 90.0, 0.001), Synth.seconds(spit.randf_range(0.0, 0.5)), spit.randf_range(0.5, 1.0)])
+			return _mix(fizz)
+		"clay_bubble":
+			return _mix([[_tone(0.11, 330.0, 880.0, "sine", 16.0), 0, 1.0], [_noise(0.02, 2400.0, 1600.0, 80.0, 0.001), Synth.seconds(0.075), 0.5]])
 		"chunk_low":
 			return _mix([[_tone(0.55, 120.0, 36.0, "sine", 7.0), 0, 1.0], [_tone(0.3, 75.0, 40.0, "square_dark", 12.0), 0, 0.3],
 				[_noise(0.08, 700.0, 200.0, 40.0), 0, 0.5]])
@@ -2323,6 +2345,30 @@ static func _destructible(family: String) -> PackedFloat32Array:
 				[_noise(0.28, 1600.0, 420.0, 11.0, 0.001), Synth.seconds(0.08), 0.48],
 				[_noise(0.24, 1200.0, 280.0, 9.0, 0.001), Synth.seconds(0.22), 0.32],
 			])
+		"cloth":
+			# It tears faster and faster, and what is left beats twice in the wind.
+			var tear: Array = [[_noise(0.03, 4200.0, 2400.0, 60.0, 0.001), 0, 1.1]]
+			var at := 0.015
+			var gap := 0.026
+			while at < 0.24:
+				tear.append([_noise(0.02, 2200.0 + 9000.0 * at, 1800.0 + 6000.0 * at, 80.0, 0.001), Synth.seconds(at), 0.85])
+				at += gap
+				gap *= 0.93
+			for flap: Array in [[0.25, 0.75], [0.4, 0.45]]:
+				tear.append([_noise(0.12, 700.0, 380.0, 16.0, 0.015), Synth.seconds(float(flap[0])), float(flap[1]) * 1.4])
+				tear.append([_noise(0.05, 2600.0, 1500.0, 40.0, 0.004), Synth.seconds(float(flap[0])), float(flap[1]) * 0.6])
+			return _mix(tear)
+		"bale":
+			# A soft weight, a cord that parts, and straw that settles.
+			return _mix([[_tone(0.18, 150.0, 62.0, "sine", 14.0), 0, 0.9], [_noise(0.14, 620.0, 300.0, 16.0, 0.004), 0, 1.0],
+				[_fm(0.05, 1150.0, 1.4, 2.0, 60.0), Synth.seconds(0.03), 0.45], [_noise(0.36, 3400.0, 1900.0, 8.0, 0.05), Synth.seconds(0.06), 0.55],
+				[_noise(0.16, 2600.0, 1700.0, 16.0, 0.03), Synth.seconds(0.26), 0.3]])
+		"dials":
+			# A tin box, and its little glasses one by one.
+			var box: Array = [[_fm(0.16, 520.0, 2.76, 2.4, 20.0), 0, 0.8], [_noise(0.09, 2800.0, 1200.0, 34.0, 0.001), 0, 0.9]]
+			for i in 5:
+				box.append([_fm(0.11, [3100.0, 4300.0, 3600.0, 5100.0, 4600.0][i], 2.41, 0.8, 32.0), Synth.seconds(0.05 + 0.055 * i), 0.4 - 0.05 * i])
+			return _mix(box)
 		"scrap":
 			return _mix([[_clank(), 0, 0.85], [_noise(0.24, 4600.0, 1600.0, 14.0), 0, 0.55], [_tone(0.22, 185.0, 72.0, "square_dark", 14.0), 0, 0.45]])
 		"masonry":
