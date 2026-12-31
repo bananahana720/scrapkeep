@@ -493,11 +493,24 @@ export function buildGodotLaunchSpec({
 export const GAMESCOPE_TEARDOWN_LIBS = ["libvulkan.so.1", "libEGL_nvidia.so.0"];
 const SYSTEM_LIB_DIRS = ["/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu"];
 
+// quirk: a cloud machine has a software Vulkan driver that no loader folder names. Without it Godot falls back to OpenGL, which leaves out the red danger marks.
+export function softwareVulkanEnv(
+  env,
+  { exists = existsSync, list = readdirSync, icd = "/opt/lavapipe/lvp_icd.json" } = {},
+) {
+  if (env.VK_DRIVER_FILES || env.VK_ICD_FILENAMES || !exists(icd)) return env;
+  const installed = ["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"].some(
+    (dir) => exists(dir) && list(dir).some((file) => file.endsWith(".json")),
+  );
+  return installed ? env : { ...env, VK_DRIVER_FILES: icd };
+}
+
 export function hardenGamescopeLaunch(
   spec,
   env,
   { exists = existsSync, uid = process.getuid?.() ?? null } = {},
 ) {
+  if (spec.wrapper === "xvfb-run") return { ...spec, env: softwareVulkanEnv(env) };
   if (spec.wrapper !== "gamescope") return { ...spec, env };
   const next = { ...env };
   const userRuntime = uid === null ? null : `/run/user/${uid}`;

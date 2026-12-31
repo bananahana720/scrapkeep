@@ -14,6 +14,26 @@ const FOREIGN := "res://addons/"
 const STARTED := ["res://src/boot/boot.tscn", "res://main.tscn"]
 
 var ready: ReadyGame
+var _shaders := ShaderErrors.new()
+
+
+# What the engine says of a shader names a line and no file.
+class ShaderErrors extends Logger:
+	var _lock := Mutex.new()
+	var _said := ""
+
+	func _log_error(_function: String, _file: String, line: int, code: String, _rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SHADER:
+			_lock.lock()
+			_said = "line %d, %s" % [line, code]
+			_lock.unlock()
+
+	func take() -> String:
+		_lock.lock()
+		var said := _said
+		_said = ""
+		_lock.unlock()
+		return said
 
 
 func _init(shared: ReadyGame) -> void:
@@ -21,11 +41,13 @@ func _init(shared: ReadyGame) -> void:
 
 
 # Every scene and resource file loads; a scene also instantiates, every node path it stores leads to a node, and no
-# object it exports is empty.
+# object it exports is empty. A shader compiles, which takes no graphics card.
 func files(paths: PackedStringArray) -> void:
+	OS.add_logger(_shaders)
 	for file in paths:
 		await _file(file)
-	ready.check("%d scene and resource files read" % paths.size(), not paths.is_empty())
+	OS.remove_logger(_shaders)
+	ready.check("%d scene, resource and shader files read" % paths.size(), not paths.is_empty())
 
 
 func stages(numbers: PackedStringArray) -> void:
@@ -40,6 +62,15 @@ func _file(path: String) -> void:
 	var resource := load(path)
 	if resource == null:
 		ready.check("%s loads" % path, false)
+		return
+	if resource is Shader:
+		# The engine reads a shader's text when the first material asks for it.
+		var _before := _shaders.take()
+		var material := ShaderMaterial.new()
+		material.shader = resource
+		var said := _shaders.take()
+		ready.check_quiet("%s compiles: %s" % [path, said], said == "")
+		ready.check_quiet("%s has a shader in it" % path, (resource as Shader).code.strip_edges() != "")
 		return
 	if not resource is PackedScene:
 		_exports(path, resource, null)

@@ -1401,6 +1401,11 @@ var _horde_step_accum := 0.0
 var _vfx_last_pframe := 0
 
 
+# What the ball rolls on and how, as the picture has it.
+func roll() -> RollResponse:
+	return _motion
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return

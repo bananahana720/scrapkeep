@@ -3,6 +3,7 @@ extends SceneTree
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Vanes := preload("res://src/presentation/active_fx.gd")
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
+const Dynamo := preload("res://src/build/fusion_dynamo.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -37,6 +38,7 @@ func _run() -> void:
 	MotionPrefs.reduced_motion = false
 	FlashGuard.on = false
 	_check_loadout()
+	_check_shared_shaders()
 	_check_casts()
 	_check_landing()
 	for hz in [60, 90, 120]:
@@ -64,6 +66,79 @@ func _check_loadout() -> void:
 		shapes[hash(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])] = true
 		checks.check("cached vane " + form, mesh == Gear.vane_mesh(form))
 	checks.eq("shapes remain distinct without tint", shapes.size(), 4)
+
+
+@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
+# PLANT --plant-shader-copy -> [warm and live vanes share one shader], [warm and live fusion dynamos share one shader]
+func _check_shared_shaders() -> void:
+	var copy_plant := T.plant_active("--plant-shader-copy")
+	var events := GameEvents.new()
+	var warm_vane := Vanes.warm_view()
+	var warm_vane_mat := warm_vane.material_override as ShaderMaterial
+	var rig_a := Vanes.new()
+	var rig_b := Vanes.new()
+	root.add_child(rig_a)
+	root.add_child(rig_b)
+	rig_a.setup({"events": events})
+	rig_b.setup({"events": events})
+	rig_a.set_process(false)
+	rig_b.set_process(false)
+	var vane_mat_a := (rig_a.get_node("Vane0") as MeshInstance3D).material_override as ShaderMaterial
+	var vane_mat_b := (rig_b.get_node("Vane0") as MeshInstance3D).material_override as ShaderMaterial
+	if copy_plant:
+		var copied := Shader.new()
+		copied.code = Vanes.VANE_SHADER.code
+		vane_mat_a.shader = copied
+	var vanes_same_shader := (
+		warm_vane_mat != null
+		and vane_mat_a != null
+		and vane_mat_b != null
+		and warm_vane_mat.shader == Vanes.VANE_SHADER
+		and vane_mat_a.shader == Vanes.VANE_SHADER
+		and vane_mat_b.shader == Vanes.VANE_SHADER
+		and warm_vane_mat.shader.get_rid().is_valid()
+		and warm_vane_mat.shader.get_rid() == vane_mat_a.shader.get_rid()
+		and vane_mat_a.shader.get_rid() == vane_mat_b.shader.get_rid()
+	)
+	var vanes_distinct_mats := warm_vane_mat != vane_mat_a and vane_mat_a != vane_mat_b and warm_vane_mat != vane_mat_b
+	checks.check("warm and live vanes share one shader", vanes_same_shader and vanes_distinct_mats)
+	warm_vane.free()
+	rig_a.free()
+	rig_b.free()
+	events.free()
+
+	var warm_views := Field.extra_warm_views_part(3)
+	var warm_dynamo_mat := (warm_views[0] as MeshInstance3D).material_override as ShaderMaterial if not warm_views.is_empty() else null
+	var dynamo_a := Dynamo.new()
+	var dynamo_b := Dynamo.new()
+	var node_a := MeshInstance3D.new()
+	var node_b := MeshInstance3D.new()
+	dynamo_a.light(node_a, Vector2(1.0, 3.0), Field.HEAT, Field.FROST)
+	dynamo_b.light(node_b, Vector2(0.0, 2.0), Field.HEAT, Field.FROST)
+	var dynamo_mat_a := node_a.material_override as ShaderMaterial
+	var dynamo_mat_b := node_b.material_override as ShaderMaterial
+	if copy_plant:
+		var copied_dynamo := Shader.new()
+		copied_dynamo.code = Dynamo.SHADER.code
+		dynamo_mat_a.shader = copied_dynamo
+	var dynamos_same_shader := (
+		warm_dynamo_mat != null
+		and dynamo_mat_a != null
+		and dynamo_mat_b != null
+		and warm_dynamo_mat.shader == Dynamo.SHADER
+		and dynamo_mat_a.shader == Dynamo.SHADER
+		and dynamo_mat_b.shader == Dynamo.SHADER
+		and warm_dynamo_mat.shader.get_rid().is_valid()
+		and warm_dynamo_mat.shader.get_rid() == dynamo_mat_a.shader.get_rid()
+		and dynamo_mat_a.shader.get_rid() == dynamo_mat_b.shader.get_rid()
+	)
+	var dynamos_distinct_mats := warm_dynamo_mat != dynamo_mat_a and dynamo_mat_a != dynamo_mat_b and warm_dynamo_mat != dynamo_mat_b
+	checks.check("warm and live fusion dynamos share one shader", dynamos_same_shader and dynamos_distinct_mats)
+	for view in warm_views:
+		view.free()
+	node_a.free()
+	node_b.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 
 
 func _check_casts() -> void:
