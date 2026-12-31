@@ -17,8 +17,6 @@ const EDGE_M := 0.25
 const BLAST_RANGE := 3.5
 # Near enough: here it stands and waits for its turn. Running on, it met the ball first and was knocked away unlit.
 const STAND_OFF := 3.2
-# Nearer than this it steps back while it waits. Three that stood closer held a slow ball fast between their bodies.
-const GIVE_WAY_M := 2.9
 const BLAST_DAMAGE := 12.0
 const BLAST_SHOVE := 8.0
 const FUSE := 1.0
@@ -82,8 +80,6 @@ func _roam(to_ball: Vector3) -> Vector3:
 		return Vector3.ZERO
 	var distance := to_ball.length()
 	var rush := to_ball / distance * walk_speed if distance > STAND_OFF else Vector3.ZERO
-	if distance < GIVE_WAY_M and distance > 0.01:
-		rush = -to_ball / distance * walk_speed
 	var room := _waiting_room()
 	if room >= PackPressure.WAIT_M:
 		var own := WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, walk_speed)
