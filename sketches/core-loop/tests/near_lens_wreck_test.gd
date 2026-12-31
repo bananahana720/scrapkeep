@@ -23,7 +23,8 @@ var _game: Game
 # Keeps in mind what it was told to draw again. The engine does not say what it draws.
 class Watch:
 	extends "res://src/combat/near_lens.gd"
-	static var drawn: Dictionary[int, bool] = {}
+	# Not static: then the script would stay in memory after a test that preloads this one.
+	var drawn: Dictionary[int, bool] = {}
 
 	func _let_go(id: int) -> void:
 		var state: State = _states[id]
@@ -63,7 +64,6 @@ func _run() -> void:
 			await _machine(kind, freed)
 	_game.queue_free()
 	await process_frame
-	Watch.drawn.clear()
 	quit(_t.verdict())
 
 
@@ -146,8 +146,8 @@ func _machine(kind: String, freed: bool) -> void:
 	await process_frame
 
 
-func _given_back(case: String, near: NearLens, parts: Array) -> void:
-	var dark := parts.filter(func(part) -> bool: return near.hides(part) or not Watch.drawn.has(part.get_instance_id()))
+func _given_back(case: String, near: Watch, parts: Array) -> void:
+	var dark := parts.filter(func(part) -> bool: return near.hides(part) or not near.drawn.has(part.get_instance_id()))
 	_t.check(case + " is drawn again", dark.is_empty(), "%d of %d are not" % [dark.size(), parts.size()])
 	var thin := parts.filter(func(part) -> bool: return part.get_instance_shader_parameter(NearLens.VALUE) != WHOLE)
 	_t.check(case + " has its whole paint", thin.is_empty(), "%d of %d have not" % [thin.size(), parts.size()])

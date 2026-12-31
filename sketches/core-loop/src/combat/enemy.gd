@@ -1635,11 +1635,11 @@ func shed_shell() -> void:
 
 
 func _exit_tree() -> void:
-	# Its parts have left the tree already: the glow of a hit ends here and is not painted on them again.
-	if _flash > 0.0:
-		_flash = 0.0
-		_apply_rest_look()
+	# Its parts have left the tree already, so the glow of a hit is not painted on them now. It goes on if they come back.
+	var glow := _flash
+	_flash = 0.0
 	set_proxy_rendered(false)
+	_flash = glow
 	# The paint of a hit must not outlive the plates it lies on.
 	_struck_cream.lift()
 	if is_instance_valid(_reaction_bus) and _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
