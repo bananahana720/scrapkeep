@@ -36,6 +36,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 accent : source_color = vec4(1.0);
 uniform float alpha = 1.0;
 uniform float heat = 0.0;
+uniform float white = 1.0;
 uniform float turn = 0.0;
 uniform float punch = 0.0;
 uniform float progress = 0.0;
@@ -98,7 +99,7 @@ vec4 burst(vec2 p) {
 	if (r < burst_hole * 0.9) {
 		return vec4(0.0);
 	}
-	vec4 lit = rays(p, mix(11.0, 15.0, punch), 3.0, 0.125 + 0.025 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
+	vec4 lit = rays(p, mix(11.0, 15.0, punch), 3.0, 0.125 + 0.025 * punch, mix(tint.rgb * 1.25, mix(tint.rgb * 1.6, vec3(2.4), 0.45), white), tint.rgb * 1.25);
 	float front = mix(burst_hole, 0.94, 1.0 - pow(1.0 - progress, 2.0));
 	float lump = 0.05 * sin(atan(p.y, p.x) * 7.0 + 2.0) + 0.03 * sin(atan(p.y, p.x) * 17.0);
 	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.45 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
@@ -347,6 +348,7 @@ func _draw(slot: Dictionary) -> void:
 	node.basis = Basis.IDENTITY.scaled(Vector3.ONE * slot["size"] * float(look["scale"]) * _cap_for(node, slot["size"] * float(look["scale"])))
 	var mat: ShaderMaterial = slot["mat"]
 	mat.set_shader_parameter("heat", look["heat"])
+	mat.set_shader_parameter("white", FlashGuard.whiten(1.0))
 	mat.set_shader_parameter("alpha", float(look["alpha"]) * float(slot["alpha"]))
 	mat.set_shader_parameter("progress", t)
 	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0))

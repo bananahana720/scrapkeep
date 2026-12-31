@@ -222,17 +222,30 @@ static func build_shock_fan_mesh(half_rad: float) -> ArrayMesh:
 	return st.commit()
 
 
+static func _front_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = FAN_SHADER
+	mat.set_shader_parameter(&"tint", ActiveFx.peak(COLOR))
+	mat.set_shader_parameter(&"white", FlashGuard.whiten(1.0))
+	mat.render_priority = 1
+	return mat
+
+
+static func warm_view() -> Node3D:
+	var view := MeshInstance3D.new()
+	view.mesh = build_shock_fan_mesh(0.6)
+	view.material_override = _front_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad: float) -> void:
 	if combat == null or not combat.is_inside_tree():
 		return
 	var node := MeshInstance3D.new()
 	node.name = "LiftPulseWave"
 	node.mesh = build_shock_fan_mesh(half_rad)
-	var mat := ShaderMaterial.new()
-	mat.shader = FAN_SHADER
-	mat.set_shader_parameter(&"tint", ActiveFx.peak(COLOR))
-	mat.set_shader_parameter(&"white", FlashGuard.whiten(1.0))
-	mat.render_priority = 1
+	var mat := _front_material()
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	combat.add_child(node)

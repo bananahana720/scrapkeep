@@ -210,7 +210,7 @@ func beam(from: Vector3, to: Vector3, color: Color, life: float) -> void:
 	set_process(true)
 
 
-# A thick bolt of lightning. It keeps one shape and fades, so it is seen at speed and does not flicker.
+# A thick bolt of lightning. Its channel stands and fades, so it is seen at speed; only its small kinks shift.
 func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
 	_arcs.append({"from": from, "to": to, "color": color, "life": BOLT_LIFE, "span": BOLT_LIFE, "width": width * BOLT_SHEATH, "seed": _seed()})
 	set_process(true)
@@ -458,7 +458,14 @@ static func _arc_span(entry: Dictionary) -> float:
 
 
 static func arc_alpha(entry: Dictionary) -> float:
-	return _mild(entry["color"].a * clampf(entry["life"] / _arc_span(entry), 0.0, 1.0))
+	# A bolt stays longer than an arc, so with flashes reduced it is a sign: dimmed all the way, not only at its top.
+	if entry.has("span"):
+		return FlashGuard.info(entry["color"].a * BOLT_ALPHA * _left(entry))
+	return _mild(entry["color"].a * _left(entry))
+
+
+static func _left(entry: Dictionary) -> float:
+	return clampf(entry["life"] / _arc_span(entry), 0.0, 1.0)
 
 
 static func ring_alpha(entry: Dictionary) -> float:
@@ -552,8 +559,9 @@ func _draw_bolt(entry: Dictionary) -> void:
 			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
 			_thick_open = true
 		_strip(a, b, way_a * half_a, way_b * half_b, color)
-		# Its core is hotter than its sheath.
-		_strip(a, b, way_a * half_a * CORE_SHARE, way_b * half_b * CORE_SHARE, hot)
+		# Its core is hotter than its sheath. With flashes reduced it would only add light.
+		if not FlashGuard.on:
+			_strip(a, b, way_a * half_a * CORE_SHARE, way_b * half_b * CORE_SHARE, hot)
 
 
 # Which way a thick line is wide at one of its points: across the look of the eye, or upright for a plate. The two

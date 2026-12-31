@@ -7,6 +7,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const Strokes := preload("res://src/combat/effect_strokes.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const WIDTH := 0.5
 
@@ -73,6 +74,8 @@ func _run() -> void:
 	var _fits := _t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
 	await _pieces_join()
 	await _bolt_lives()
+	await _bolt_is_mild()
+	_lightning_clears_the_lens()
 	_short_arc_is_slim()
 	quit(_t.verdict())
 
@@ -135,3 +138,28 @@ func _short_arc_is_slim() -> void:
 	var step := Effects.arc_width(Vector3.ZERO, Vector3(0.4, 0.0, 0.0))
 	var _slim := _t.check("a short arc is no wider than its share of its length", step > 0.0 and step <= 0.4 * Effects.ARC_SLIM + 0.0001, "%.3f m" % step)
 	var _wide := _t.near("a long arc keeps its full width", Effects.arc_width(Vector3.ZERO, Vector3(10.0, 0.0, 0.0)), Effects.ARC_WIDTH, 0.001)
+
+
+# With flashes reduced, a bolt half spent is no brighter than a thick line half spent.
+func _bolt_is_mild() -> void:
+	var effects := await _fresh()
+	var line := await _fresh()
+	var before := FlashGuard.on
+	FlashGuard.on = true
+	effects.bolt(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE, WIDTH)
+	line.ribbon(PackedVector3Array([Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0)]), Color.WHITE, WIDTH)
+	effects._process(Effects.BOLT_LIFE * 0.5)
+	line._process(Effects.BOLT_LIFE * 0.5)
+	var shines := effects.brightest()
+	var allowed := line.brightest()
+	FlashGuard.on = before
+	var _mild := _t.check("with flashes reduced a bolt is no brighter than a thick line", shines > 0.0 and shines <= allowed + 0.001, "%.3f, line %.3f" % [shines, allowed])
+
+
+# Headless draws no shader, so its text is read: lightning fades where the thick lines do.
+func _lightning_clears_the_lens() -> void:
+	var code := Strokes.SHADER.code
+	var _same := _t.check("lightning fades at the lens where thick lines do",
+		code.contains("const vec2 LENS = vec2(%.1f, %.1f);" % [Effects.LENS_GONE_M, Effects.LENS_WHOLE_M]))
+	var fades := RegEx.create_from_string("clear = kind == KIND_ARC \\? smoothstep\\(LENS\\.x, LENS\\.y,[\\s\\S]*ALPHA = [^;]*\\bclear\\b")
+	var _used := _t.check("and that fade is in what is drawn", fades.search(code) != null)
