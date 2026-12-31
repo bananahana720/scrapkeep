@@ -20,6 +20,9 @@ const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 const BossTarget := preload("res://src/boss/boss_target.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const ThroughLane := preload("res://src/boss/through_lane.gd")
+const GameContext := preload("res://src/core/context.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
 
 enum State { IDLE, DAMAGED, CORE_EXPOSED, JACKPOT_MELTDOWN, REARM, COLLAPSED }
 const STATE_NAMES := ["idle", "damaged", "core_exposed", "jackpot_meltdown", "rearm", "collapsed"]
@@ -80,14 +83,13 @@ var _ramp_land_s := 0.95
 var _damaged_clip_s := 0.65
 var _meltdown_clip_s := 2.80
 var _rearm_clip_s := 1.20
-var _collapse_clip_s := 1.80
 var _base_plating := 95.0
 var _scrap_jackpot := 75
 var _cogs_jackpot := 12
 
-var _ctx: Variant = null
-var _audio: Variant = null
-var _effects: Variant = null
+var _ctx: GameContext
+var _audio: Node
+var _effects: Node
 var _spec := {}
 var _active := false
 var _floor_y := 0.0
@@ -110,7 +112,6 @@ var _pending_hits: Array[Dictionary] = []
 
 # Shared node references.
 var anim_player: AnimationPlayer
-var _hull_root: Node3D
 var _ramp_hinge: Node3D
 var _ramp_body: AnimatableBody3D
 var _ramp_heap: CollisionShape3D
@@ -121,11 +122,8 @@ var _lane: ThroughLane
 var _ball_now := Vector3.INF
 var _ball_vel := Vector3.ZERO
 
-var _targets := {} # part_id -> BossTarget
-var _visual_anchors := {} # part_id -> Node3D
-var _beacon_mat: StandardMaterial3D
-var _seam_mat: StandardMaterial3D
-var _core_mat: StandardMaterial3D
+var _targets: Dictionary[String, BossTarget] = {} # part_id -> BossTarget
+var _visual_anchors: Dictionary[String, Node3D] = {} # part_id -> Node3D
 var _ramp_chevron_mat: StandardMaterial3D
 
 
@@ -225,7 +223,8 @@ func hud_visible() -> bool:
 
 
 func target_node(part_id: String) -> Node3D:
-	return _targets.get(part_id, null) as Node3D
+	var found: BossTarget = _targets.get(part_id, null)
+	return found
 
 
 func all_targets() -> Array:
@@ -282,11 +281,11 @@ func force_state(target_state: String) -> bool:
 func advance_preview_state() -> String:
 	match state:
 		State.IDLE:
-			force_state("damaged")
+			var _forced := force_state("damaged")
 		State.DAMAGED:
-			force_state("core_exposed")
+			var _forced := force_state("core_exposed")
 		State.CORE_EXPOSED:
-			force_state("jackpot_meltdown")
+			var _forced := force_state("jackpot_meltdown")
 		_:
 			reset_state()
 	return state_name()
@@ -306,8 +305,8 @@ func enter_arena(_entry_velocity: Vector3) -> void:
 func exit_arena() -> void:
 	_active = false
 	visible = false
-	for target in _targets.values():
-		(target as BossTarget).set_solid(false)
+	for target: BossTarget in _targets.values():
+		target.set_solid(false)
 	if _ramp_body != null:
 		_ramp_body.collision_layer = 0
 	if _lane != null:
@@ -366,9 +365,9 @@ func _physics_process(delta: float) -> void:
 	step_sim(delta, ball_pos, ball_vel)
 
 
-func step_sim(delta: float, ball_pos: Vector3 = Vector3.INF, ball_vel: Vector3 = Vector3.ZERO) -> Dictionary:
+func step_sim(delta: float, ball_pos: Vector3 = Vector3.INF, ball_vel: Vector3 = Vector3.ZERO) -> void:
 	if not _active or delta <= 0.0:
-		return {}
+		return
 	_tick_index += 1
 	clock += delta
 	state_clock += delta
@@ -385,7 +384,6 @@ func step_sim(delta: float, ball_pos: Vector3 = Vector3.INF, ball_vel: Vector3 =
 	_apply_emissive_drivers()
 	_sync_all_colliders(ball_pos)
 	_update_camera_cutaway()
-	return snapshot()
 
 
 # ---- Deterministic same-tick hit queue & BossTarget delegation ----
@@ -401,10 +399,9 @@ func queue_hit(part_id: String, strike_kind: String, punch: float, smash := fals
 	})
 
 
-func flush_hits() -> Array[Dictionary]:
-	var resolved: Array[Dictionary] = []
+func flush_hits() -> void:
 	if _pending_hits.is_empty():
-		return resolved
+		return
 	_pending_hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa := String(a["part_id"])
 		var pb := String(b["part_id"])
@@ -419,13 +416,11 @@ func flush_hits() -> Array[Dictionary]:
 	var batch := _pending_hits.duplicate()
 	_pending_hits.clear()
 	for item: Dictionary in batch:
-		var target := _targets.get(String(item["part_id"]), null) as BossTarget
+		var target: BossTarget = _targets.get(String(item["part_id"]), null)
 		if target == null or not target_live(target):
 			continue
 		var judged := judge_hit(target, String(item["kind"]), float(item["punch"]), bool(item["smash"]), int(item["tier"]), bool(item["reel"]))
 		on_struck(target, String(item["kind"]), String(item["part_id"]), judged)
-		resolved.append(judged)
-	return resolved
 
 
 func target_live(target: Variant) -> bool:
@@ -567,7 +562,7 @@ func _core_local() -> Vector3:
 	return _to_local_point(_core_anchor.global_position) if _core_anchor != null else Vector3.INF
 
 
-func _trigger_core_jackpot(strike_kind: String, result: Dictionary) -> void:
+func _trigger_core_jackpot(strike_kind: String, _result: Dictionary) -> void:
 	var clean := false
 	var chunks_taken := 2 if strike_kind in ["slam", "stomp"] else 1
 	if strike_kind == "ram" and _ball_now.is_finite():
@@ -718,24 +713,25 @@ func _update_stall_pressure(delta: float, ball_pos: Vector3, ball_vel: Vector3) 
 
 
 func _drop_jackpot_loot(exit_dir: Vector3, plates: int) -> void:
-	if _ctx == null or _ctx.build == null or _ctx.build.scrap == null:
+	if _ctx == null or _ctx.build == null or _ctx.build.get("scrap") == null:
 		return
 	var start := global_position + exit_dir * (_ramp_hinge_z + 2.0) + Vector3.UP * 2.2
-	_ctx.build.scrap.begin_batch()
-	_ctx.build.scrap.drop_line(start, exit_dir, 22.0, _scrap_jackpot * plates, _ctx.rng)
-	_ctx.build.scrap.drop_cogs_line(start, exit_dir, 22.0, _cogs_jackpot * plates)
-	_ctx.build.scrap.end_batch()
+	var field: ScrapField = _ctx.build.get("scrap")
+	field.begin_batch()
+	field.drop_line(start, exit_dir, 22.0, _scrap_jackpot * plates, _ctx.rng)
+	field.drop_cogs_line(start, exit_dir, 22.0, _cogs_jackpot * plates)
+	field.end_batch()
 
 
 func _apply_emissive_drivers() -> void:
-	var scale := 0.55 if MotionPrefs.reduced_motion else 1.0
-	_apply_toy_emissives(scale)
+	var dim := 0.55 if MotionPrefs.reduced_motion else 1.0
+	_apply_toy_emissives(dim)
 
 
 func _sync_all_colliders(ball_pos: Vector3) -> void:
 	for id: String in _targets:
-		var target := _targets[id] as BossTarget
-		var anchor := _visual_anchors[id] as Node3D
+		var target := _targets[id]
+		var anchor := _visual_anchors[id]
 		target.move_to(anchor.global_position, anchor.global_basis)
 		target.set_solid(target_live(target) and not (id == "hull" and _lane_open()))
 	if _lane != null and _lane.open != _lane_open():
@@ -770,7 +766,7 @@ func _build_lane(wall_out: float, back: float, front: float, wall_h: float, deck
 	add_child(_lane)
 	_lane.setup(_sanctum_y, _sanctum_half_w, wall_out, back, front, wall_h, deck_mat, door)
 	if _ctx != null and is_instance_valid(_ctx.player):
-		(_targets[_core_part_id] as BossTarget).add_collision_exception_with(_ctx.player.body())
+		_targets[_core_part_id].add_collision_exception_with(_ctx.player.body())
 
 
 func _ball_under_ramp(ball_pos: Vector3) -> bool:
@@ -806,17 +802,17 @@ func _set_glow(mat: StandardMaterial3D, color: Color, base_energy: float, peak_e
 		return
 	mat.albedo_color = color
 	mat.emission = color
-	FlashGuard.set_emission(mat, base_energy, peak_energy)
+	var _energy := FlashGuard.set_emission(mat, base_energy, peak_energy)
 
 
 func _play_sfx(cue: String, at: Vector3, pitch := 1.0) -> void:
 	if _audio != null and is_instance_valid(_audio) and _audio.has_method("play_at"):
-		_audio.play_at(cue, at, 0.0, pitch)
+		_audio.call("play_at", cue, at, 0.0, pitch)
 
 
 func _spawn_ring(at: Vector3, radius: float, color: Color) -> void:
 	if _effects != null and is_instance_valid(_effects) and _effects.has_method("ring"):
-		_effects.ring(at, radius, color)
+		_effects.call("ring", at, radius, color)
 
 
 # ---- Shared procedural geometry & AnimationPlayer helpers ----
@@ -846,14 +842,14 @@ func _build_ramp_assembly(parent: Node3D, hinge_name: String, deck_mat: Material
 	_ramp_heap.disabled = true
 	_ramp_body.add_child(_ramp_heap)
 
-	_add_mesh(_ramp_body, "DeckSlab", CraftGeo.bevel_box(Vector3(_ramp_width, _ramp_thick, _ramp_len + _ramp_lead), 0.08),
+	_put_mesh(_ramp_body, "DeckSlab", CraftGeo.bevel_box(Vector3(_ramp_width, _ramp_thick, _ramp_len + _ramp_lead), 0.08),
 		deck_mat, Vector3(0.0, -_ramp_thick * 0.5, (_ramp_len + _ramp_lead) * 0.5))
 	for curb: float in [-1.0, 1.0]:
-		_add_mesh(_ramp_body, "Curb_%s" % ("L" if curb < 0.0 else "R"),
+		_put_mesh(_ramp_body, "Curb_%s" % ("L" if curb < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(0.45, 0.52, _ramp_len), 0.05), curb_mat,
 			Vector3(curb * (_ramp_width * 0.5 - 0.22), 0.22, _ramp_len * 0.5))
 	for k in 3:
-		_add_mesh(_ramp_body, "ArrowChevron%d" % k,
+		_put_mesh(_ramp_body, "ArrowChevron%d" % k,
 			CraftGeo.bevel_box(Vector3(_ramp_width * 0.45, 0.08, 0.72), 0.02), chevron_mat,
 			Vector3(0.0, 0.05, 2.5 + float(k) * 3.4))
 	_ramp_hinge.add_child(_ramp_body)
@@ -915,7 +911,16 @@ func _build_animations() -> void:
 	add_child(anim_player)
 	var lib := AnimationLibrary.new()
 	_build_anim_clips(lib)
-	anim_player.add_animation_library("", lib)
+	var _added := anim_player.add_animation_library("", lib)
+
+
+# For the parts nothing keeps a hold of.
+static func _put_mesh(parent: Node3D, node_name: String, mesh: Mesh, mat: Material, at: Vector3) -> void:
+	var _mesh := _add_mesh(parent, node_name, mesh, mat, at)
+
+
+static func _add_clip(lib: AnimationLibrary, clip: String, anim: Animation) -> void:
+	var _added := lib.add_animation(clip, anim)
 
 
 static func _add_val_track(anim: Animation, path: String, keys: Array) -> void:
@@ -923,7 +928,7 @@ static func _add_val_track(anim: Animation, path: String, keys: Array) -> void:
 	anim.track_set_path(idx, NodePath(path))
 	anim.track_set_interpolation_type(idx, Animation.INTERPOLATION_LINEAR)
 	for pair: Array in keys:
-		anim.track_insert_key(idx, float(pair[0]), pair[1])
+		var _key := anim.track_insert_key(idx, float(pair[0]), pair[1])
 
 
 # ---- Subclass hooks ----
@@ -972,7 +977,7 @@ func _on_rearm_reset() -> void:
 	pass
 
 
-func _step_toy(_delta: float, _ball_pos: Vector3, _ball_vel: Vector3) -> void:
+func _step_toy(_delta: float, _ball_pos: Vector3, _vel: Vector3) -> void:
 	pass
 
 

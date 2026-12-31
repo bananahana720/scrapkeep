@@ -8,6 +8,9 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const BashToyDefs := preload("res://src/boss/bash_toy_defs.gd")
+const BossTarget := preload("res://src/boss/boss_target.gd")
+const GameContext := preload("res://src/core/context.gd")
+const Combat := preload("res://src/combat/combat.gd")
 
 const WAIT := &"yard_wait"
 const ARRIVE_S := 0.5
@@ -145,22 +148,25 @@ func arrive_bash_toy(id_or_alias: String) -> void:
 	if def.is_empty():
 		return
 	if is_instance_valid(bash_toy):
-		for target in bash_toy.all_targets():
-			_names.erase(target.get_instance_id())
+		for target: BossTarget in bash_toy.call("all_targets"):
+			var _gone := _names.erase(target.get_instance_id())
 		bash_toy.queue_free()
 		bash_toy = null
 	var toy := BashToyDefs.spawn(String(def["id"]))
 	if toy == null:
 		return
 	var at: Vector2 = Vector2(row.get("at", def["at"]))
-	game.ctx.root.add_child(toy)
-	toy.global_position = game.ctx.terrain.drop_point(at.x, at.y, 0.0)
+	var ctx: GameContext = game.ctx
+	var combat: Combat = game.combat
+	ctx.root.add_child(toy)
+	toy.global_position = ctx.terrain.call("drop_point", at.x, at.y, 0.0)
 	toy.rotation.y = deg_to_rad(float(row.get("facing_yaw_deg", def["facing_yaw_deg"])))
-	var fx: Variant = game.combat.effects if game.combat != null else null
-	toy.setup(row, game.ctx, game.audio(), fx)
-	if game.combat != null and game.combat.spatial_hash != null:
-		for target in toy.all_targets():
-			target.track_movement(game.combat.spatial_hash)
+	var fx: Variant = combat.effects if combat != null else null
+	var host: Node = game
+	toy.call("setup", row, ctx, host.call("audio"), fx)
+	if combat != null and combat.spatial_hash != null:
+		for target: BossTarget in toy.call("all_targets"):
+			target.track_movement(combat.spatial_hash)
 			_names[target.get_instance_id()] = String(target.name)
 	_connect_bash_toy_signals(toy)
 	bash_toy = toy
@@ -169,32 +175,25 @@ func arrive_bash_toy(id_or_alias: String) -> void:
 
 
 func _connect_bash_toy_signals(toy: Node3D) -> void:
-	if toy.has_signal("state_changed"):
-		toy.state_changed.connect(func(from_s: String, to_s: String): _note("bash state", "%s -> %s" % [from_s, to_s]))
-	if toy.has_signal("jackpot_triggered"):
-		toy.jackpot_triggered.connect(func(cyc: int, chunks: int, _kick: Vector3):
+	_hear(toy, "state_changed", func(from_s: String, to_s: String) -> void: _note("bash state", "%s -> %s" % [from_s, to_s]))
+	_hear(toy, "jackpot_triggered", func(cyc: int, chunks: int, _kick: Vector3) -> void:
 			_note("jackpot", "cycle %d (-%d chunk)" % [cyc, chunks]))
-	if toy.has_signal("ramp_lowered"):
-		toy.ramp_lowered.connect(func(early: bool): _note("access ramp", "early shortcut" if early else "locks opened"))
-	if toy.has_signal("bridge_dropped"):
-		toy.bridge_dropped.connect(func(early: bool): _note("drawbridge", "early shortcut" if early else "locks opened"))
-	if toy.has_signal("lock_notched"):
-		toy.lock_notched.connect(func(side: String, notches: int, req: int): _note("lock notch", "%s %d/%d" % [side, notches, req]))
-	if toy.has_signal("plate_changed"):
-		toy.plate_changed.connect(func(pid: String, pst: String): _note("armor plate", "%s %s" % [pid, pst]))
-	if toy.has_signal("turret_fired"):
-		toy.turret_fired.connect(func(tid: String, _o: Vector3, _t: Vector3, stalled: bool):
+	_hear(toy, "ramp_lowered", func(early: bool) -> void: _note("access ramp", "early shortcut" if early else "locks opened"))
+	_hear(toy, "bridge_dropped", func(early: bool) -> void: _note("drawbridge", "early shortcut" if early else "locks opened"))
+	_hear(toy, "lock_notched", func(side: String, notches: int, req: int) -> void: _note("lock notch", "%s %d/%d" % [side, notches, req]))
+	_hear(toy, "plate_changed", func(pid: String, pst: String) -> void: _note("armor plate", "%s %s" % [pid, pst]))
+	_hear(toy, "turret_fired", func(tid: String, _o: Vector3, _t: Vector3, stalled: bool) -> void:
 			_note("turret shot", "%s%s" % [tid, " (stalled)" if stalled else ""]))
-	if toy.has_signal("tendon_snapped"):
-		toy.tendon_snapped.connect(func(tid: String, n: int, req: int): _note("tendon snap", "%s %d/%d" % [tid, n, req]))
-	if toy.has_signal("cover_rearranged"):
-		toy.cover_rearranged.connect(func(form: String): _note("cover shift", form))
-	if toy.has_signal("mode_shifted"):
-		toy.mode_shifted.connect(func(from_m: String, to_m: String, dir: int): _note("loom mode", "%s -> %s (%+d)" % [from_m, to_m, dir]))
-	if toy.has_signal("cross_draft_combo"):
-		toy.cross_draft_combo.connect(func(cid: String, stays: int): _note("cross draft", "%s (%d/3)" % [cid, stays]))
-	if toy.has_signal("thermal_shock"):
-		toy.thermal_shock.connect(func(vid: String, shocks: int, hoops: int): _note("thermal shock", "%s #%d (%d hoops)" % [vid, shocks, hoops]))
+	_hear(toy, "tendon_snapped", func(tid: String, n: int, req: int) -> void: _note("tendon snap", "%s %d/%d" % [tid, n, req]))
+	_hear(toy, "cover_rearranged", func(form: String) -> void: _note("cover shift", form))
+	_hear(toy, "mode_shifted", func(from_m: String, to_m: String, dir: int) -> void: _note("loom mode", "%s -> %s (%+d)" % [from_m, to_m, dir]))
+	_hear(toy, "cross_draft_combo", func(cid: String, stays: int) -> void: _note("cross draft", "%s (%d/3)" % [cid, stays]))
+	_hear(toy, "thermal_shock", func(vid: String, shocks: int, hoops: int) -> void: _note("thermal shock", "%s #%d (%d hoops)" % [vid, shocks, hoops]))
+
+
+func _hear(toy: Node3D, signal_name: String, on: Callable) -> void:
+	if toy.has_signal(signal_name):
+		var _err := toy.connect(signal_name, on)
 
 
 func cycle_bash_toy_world() -> String:
@@ -206,17 +205,17 @@ func cycle_bash_toy_world() -> String:
 func _step_bash_toy_keys() -> void:
 	if not is_instance_valid(bash_toy):
 		return
-	for key in [KEY_7, KEY_8, KEY_0]:
+	for key: Key in [KEY_7, KEY_8, KEY_0]:
 		var down := Input.is_physical_key_pressed(key)
 		var fresh := down and not bool(_key_was.get(key, false))
 		_key_was[key] = down
 		if fresh:
 			if key == KEY_7:
-				bash_toy.advance_preview_state()
+				bash_toy.call("advance_preview_state")
 			elif key == KEY_8:
-				cycle_bash_toy_world()
+				var _next := cycle_bash_toy_world()
 			elif key == KEY_0:
-				bash_toy.reset_state()
+				bash_toy.call("reset_state")
 
 
 # Side by side across the way in, those at the ends a step further back.

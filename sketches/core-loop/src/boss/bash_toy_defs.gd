@@ -116,6 +116,6 @@ static func spawn(id_or_alias: String) -> Node3D:
 	if r.is_empty():
 		return null
 	var script_res: GDScript = r["script"]
-	var node := script_res.new() as Node3D
+	var node: Node3D = script_res.new()
 	node.name = String(r["node_name"])
 	return node

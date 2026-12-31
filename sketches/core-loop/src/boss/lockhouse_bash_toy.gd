@@ -17,6 +17,9 @@ const BossTarget := preload("res://src/boss/boss_target.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const ThroughLane := preload("res://src/boss/through_lane.gd")
+const GameContext := preload("res://src/core/context.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
 
 enum State { IDLE, DAMAGED, CORE_EXPOSED, JACKPOT_MELTDOWN, REARM, COLLAPSED }
 const STATE_NAMES := ["idle", "damaged", "core_exposed", "jackpot_meltdown", "rearm", "collapsed"]
@@ -116,9 +119,9 @@ var kicks_applied := 0
 var early_drops := 0
 var turret_shots := 0
 
-var _ctx: Variant = null
-var _audio: Variant = null
-var _effects: Variant = null
+var _ctx: GameContext
+var _audio: Node
+var _effects: Node
 var _spec := {}
 var _active := false
 var _floor_y := 0.0
@@ -176,12 +179,12 @@ var _core_visual: Node3D
 var _kickout_piston: Node3D
 var _lintel_view: MeshInstance3D
 
-var _targets := {} # part_id -> BossTarget
-var _visual_anchors := {} # part_id -> Node3D
-var _lock_semaphores := {} # lock_id -> MeshInstance3D
-var _plate_slots := {} # plate_id -> Node3D
-var _plate_shackles := {} # plate_id -> Node3D
-var _turret_heads := {} # turret_id -> Node3D
+var _targets: Dictionary[String, BossTarget] = {} # part_id -> BossTarget
+var _visual_anchors: Dictionary[String, Node3D] = {} # part_id -> Node3D
+var _lock_semaphores: Dictionary[String, Node3D] = {} # lock_id -> MeshInstance3D
+var _plate_slots: Dictionary[String, Node3D] = {} # plate_id -> Node3D
+var _plate_shackles: Dictionary[String, AnimatableBody3D] = {} # plate_id -> Node3D
+var _turret_heads: Dictionary[String, Node3D] = {} # turret_id -> Node3D
 var _turret_hatches := {} # turret_id -> [Node3D, Node3D]
 var _winch_nodes: Array[Node3D] = []
 
@@ -190,7 +193,7 @@ var _keep_lamp_mat: StandardMaterial3D
 var _seam_mat: StandardMaterial3D
 var _core_mat: StandardMaterial3D
 var _ramp_chevron_mat: StandardMaterial3D
-var _lock_mats := {}
+var _lock_mats: Dictionary[String, StandardMaterial3D] = {}
 
 
 func setup(spec_in: Dictionary = {}, ctx_ref: Variant = null, audio_ref: Variant = null, effects_ref: Variant = null) -> void:
@@ -240,12 +243,12 @@ func reset_state() -> void:
 	_exposed_hold_left = 0.0
 	_pending_hits.clear()
 	_init_combat_models()
-	for plate_id in _plate_pop_t.keys():
+	for plate_id: String in _plate_pop_t.keys():
 		_plate_pop_t[plate_id] = 0.0
 		_plate_shed_t[plate_id] = 0.0
 		_reset_plate_visual(plate_id)
-	for lock_id in _lock_semaphores:
-		(_lock_semaphores[lock_id] as Node3D).position.y = 0.8
+	for lock_id: String in _lock_semaphores:
+		_lock_semaphores[lock_id].position.y = 0.8
 	_set_state(State.IDLE, true)
 	_sync_all_colliders(Vector3.INF)
 
@@ -334,7 +337,7 @@ func turret_raised(turret_id: String) -> bool:
 	if not _turrets_raised or float(_turret_jam.get(turret_id, 0.0)) > 0.0:
 		return false
 	return state in [State.DAMAGED, State.IDLE] and _turret_heads.has(turret_id) \
-		and (_turret_heads[turret_id] as Node3D).position.y > -0.2
+		and _turret_heads[turret_id].position.y > -0.2
 
 
 func hud_visible() -> bool:
@@ -342,7 +345,8 @@ func hud_visible() -> bool:
 
 
 func target_node(part_id: String) -> Node3D:
-	return _targets.get(part_id, null) as Node3D
+	var found: BossTarget = _targets.get(part_id, null)
+	return found
 
 
 func all_targets() -> Array:
@@ -416,11 +420,11 @@ func force_state(target_state: String) -> bool:
 func advance_preview_state() -> String:
 	match state:
 		State.IDLE:
-			force_state("damaged")
+			var _forced := force_state("damaged")
 		State.DAMAGED:
-			force_state("core_exposed")
+			var _forced := force_state("core_exposed")
 		State.CORE_EXPOSED:
-			force_state("jackpot_meltdown")
+			var _forced := force_state("jackpot_meltdown")
 		_:
 			reset_state()
 	return state_name()
@@ -440,8 +444,8 @@ func enter_arena(_entry_velocity: Vector3) -> void:
 func exit_arena() -> void:
 	_active = false
 	visible = false
-	for target in _targets.values():
-		(target as BossTarget).set_solid(false)
+	for target: BossTarget in _targets.values():
+		target.set_solid(false)
 	if _drawbridge_body != null:
 		_drawbridge_body.collision_layer = 0
 	if _portcullis_body != null:
@@ -498,9 +502,9 @@ func _physics_process(delta: float) -> void:
 	step_sim(delta, ball_pos, ball_vel)
 
 
-func step_sim(delta: float, ball_pos: Vector3 = Vector3.INF, ball_vel: Vector3 = Vector3.ZERO) -> Dictionary:
+func step_sim(delta: float, ball_pos: Vector3 = Vector3.INF, ball_vel: Vector3 = Vector3.ZERO) -> void:
 	if not _active or delta <= 0.0:
-		return {}
+		return
 	_tick_index += 1
 	clock += delta
 	state_clock += delta
@@ -519,7 +523,6 @@ func step_sim(delta: float, ball_pos: Vector3 = Vector3.INF, ball_vel: Vector3 =
 	_apply_emissive_drivers()
 	_sync_all_colliders(ball_pos)
 	_update_camera_cutaway()
-	return snapshot()
 
 
 # ---- Deterministic same-tick hit queue & BossTarget delegation ----
@@ -535,10 +538,9 @@ func queue_hit(part_id: String, strike_kind: String, punch: float, smash := fals
 	})
 
 
-func flush_hits() -> Array[Dictionary]:
-	var resolved: Array[Dictionary] = []
+func flush_hits() -> void:
 	if _pending_hits.is_empty():
-		return resolved
+		return
 	_pending_hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa := String(a["part_id"])
 		var pb := String(b["part_id"])
@@ -553,13 +555,11 @@ func flush_hits() -> Array[Dictionary]:
 	var batch := _pending_hits.duplicate()
 	_pending_hits.clear()
 	for item: Dictionary in batch:
-		var target := _targets.get(String(item["part_id"]), null) as BossTarget
+		var target: BossTarget = _targets.get(String(item["part_id"]), null)
 		if target == null or not target_live(target):
 			continue
 		var judged := judge_hit(target, String(item["kind"]), float(item["punch"]), bool(item["smash"]), int(item["tier"]), bool(item["reel"]))
 		on_struck(target, String(item["kind"]), String(item["part_id"]), judged)
-		resolved.append(judged)
-	return resolved
 
 
 func target_live(target: Variant) -> bool:
@@ -712,7 +712,7 @@ func _hit_lock(lock_id: String, strike_kind: String) -> void:
 	_lock_yaw_target[lock_id] = float(now_count) * (PI * 0.5)
 	var total_notches := int(_lock_notches["lock_l"]) + int(_lock_notches["lock_r"])
 	var pitch_idx := mini(total_notches, LOCK_PITCH_STEPS.size() - 1)
-	_play_sfx("warden_gate_clunk", (_targets[lock_id] as Node3D).global_position, pow(2.0, float(LOCK_PITCH_STEPS[pitch_idx]) / 12.0))
+	_play_sfx("warden_gate_clunk", _targets[lock_id].global_position, pow(2.0, float(LOCK_PITCH_STEPS[pitch_idx]) / 12.0))
 	lock_notched.emit(lock_id, now_count, _locks_required)
 	var share := float(total_notches) / float(_locks_required * 2)
 	_posture.hold(share)
@@ -731,9 +731,9 @@ func _hit_plate(plate_id: String, strike_kind: String, result: Dictionary) -> vo
 	if cur == WeakPoints.BROKEN:
 		return
 	if cur == WeakPoints.SHUT:
-		_weak.open(plate_id, clock)
+		var _opened := _weak.open(plate_id, clock)
 		_expose_plate_shackle(plate_id, true)
-		_play_sfx("reveal_clank", (_targets[plate_id] as Node3D).global_position, 1.0)
+		_play_sfx("reveal_clank", _targets[plate_id].global_position, 1.0)
 		plate_changed.emit(plate_id, "open")
 		_set_state(State.DAMAGED, false)
 		return
@@ -746,9 +746,9 @@ func _hit_plate(plate_id: String, strike_kind: String, result: Dictionary) -> vo
 		var force_break := {"point": plate_id, "gain_scale": 1.0, "damage": PLATE_SEAL_HP * 2.0, "broke": true}
 		_weak.apply(force_break, clock)
 		_expose_plate_shackle(plate_id, false)
-		(_targets[plate_id] as BossTarget).set_solid(false)
-		_play_sfx("warp_snapped", (_targets[plate_id] as Node3D).global_position, 1.12)
-		_spawn_ring((_targets[plate_id] as Node3D).global_position, 4.5, Palette.AMBER)
+		_targets[plate_id].set_solid(false)
+		_play_sfx("warp_snapped", _targets[plate_id].global_position, 1.12)
+		_spawn_ring(_targets[plate_id].global_position, 4.5, Palette.AMBER)
 		plate_changed.emit(plate_id, "broken")
 		if _center_plates_cleared() and state in [State.IDLE, State.DAMAGED]:
 			early_drops += 1
@@ -762,8 +762,8 @@ func _hit_turret(turret_id: String, strike_kind: String) -> void:
 		return
 	if strike_kind in ["slam", "ram", "harpoon", "arc", "special"]:
 		_turret_jam[turret_id] = TURRET_JAM_S
-		_play_sfx("works_stopped", (_targets[turret_id] as Node3D).global_position, 0.9)
-		_spawn_ring((_targets[turret_id] as Node3D).global_position, 3.6, Palette.ARC)
+		_play_sfx("works_stopped", _targets[turret_id].global_position, 0.9)
+		_spawn_ring(_targets[turret_id].global_position, 3.6, Palette.ARC)
 
 
 func _step_lane(delta: float) -> void:
@@ -804,8 +804,8 @@ func _hit_core(strike_kind: String, _result: Dictionary) -> void:
 	var exit_dir := global_basis.z.normalized()
 	if strike_kind == "ram" and (global_basis.inverse() * _ball_vel).z < 0.0:
 		exit_dir = -exit_dir
-	_play_sfx("rockfall_boom", (_targets["core_drum"] as Node3D).global_position, 1.15)
-	_spawn_ring((_targets["core_drum"] as Node3D).global_position, 9.0, Palette.CUT_GOLD)
+	_play_sfx("rockfall_boom", _targets["core_drum"].global_position, 1.15)
+	_spawn_ring(_targets["core_drum"].global_position, 9.0, Palette.CUT_GOLD)
 	_drop_jackpot_loot(exit_dir, take)
 	jackpot_triggered.emit(cycle, take, push)
 	_set_state(State.JACKPOT_MELTDOWN, false)
@@ -924,28 +924,28 @@ func _advance_animation(delta: float) -> void:
 
 func _step_part_kinematics(delta: float, ball_pos: Vector3) -> void:
 	# Smooth deterministic lock drum snaps & colour-independent semaphore bar rise.
-	for lock_id in ["lock_l", "lock_r"]:
+	for lock_id: String in ["lock_l", "lock_r"]:
 		var cur := float(_lock_yaw_now[lock_id])
 		var want := float(_lock_yaw_target[lock_id])
 		cur = move_toward(cur, want, delta * 9.0)
 		_lock_yaw_now[lock_id] = cur
-		var anchor := _visual_anchors[lock_id] as Node3D
+		var anchor := _visual_anchors[lock_id]
 		anchor.rotation.y = cur
-		var sema := _lock_semaphores[lock_id] as Node3D
+		var sema := _lock_semaphores[lock_id]
 		var target_y := 0.8 + float(_lock_notches[lock_id]) * 1.55
 		sema.position.y = move_toward(sema.position.y, target_y, delta * 7.0)
-		var lmat := _lock_mats[lock_id] as StandardMaterial3D
+		var lmat := _lock_mats[lock_id]
 		var primed: bool = int(_lock_notches[lock_id]) >= _locks_required
 		lmat.albedo_color = Palette.ARC if primed else Palette.AMBER
 		lmat.emission = lmat.albedo_color
-		FlashGuard.set_emission(lmat, 0.35, 1.1 if primed else 0.55)
+		_emit(lmat, 0.35, 1.1 if primed else 0.55)
 
 	# Layered physical armor plates: pop outward when OPEN, arc off & disappear when BROKEN.
 	_brow_up = move_toward(_brow_up, PLATE_CLEAR_M if _lane_open() else 0.0, delta * 12.0)
 	for i in PLATE_OFFSETS.size():
 		var pid := "plate_%d" % i
 		var st := _weak.state(pid)
-		var slot := _plate_slots[pid] as Node3D
+		var slot := _plate_slots[pid]
 		var home: Vector3 = PLATE_OFFSETS[i]
 		if i in [1, 2]:
 			home.y += _brow_up
@@ -971,19 +971,22 @@ func _step_part_kinematics(delta: float, ball_pos: Vector3) -> void:
 			slot.visible = true
 
 	# Turret raise/stow & yaw tracking toward ball without clamping camera.
-	for tid in ["turret_l", "turret_r"]:
+	for tid: String in ["turret_l", "turret_r"]:
 		_turret_jam[tid] = maxf(0.0, float(_turret_jam[tid]) - delta)
-		var head := _turret_heads[tid] as Node3D
+		var head := _turret_heads[tid]
 		var hatches: Array = _turret_hatches[tid]
+		var left: Node3D = hatches[0]
+		var right: Node3D = hatches[1]
 		var active_turret: bool = _turrets_raised and float(_turret_jam[tid]) <= 0.0 and state in [State.IDLE, State.DAMAGED]
 		var want_y := 0.45 if active_turret else -1.6
 		var want_hatch := 1.05 if active_turret else 0.1
 		head.position.y = move_toward(head.position.y, want_y, delta * 4.5)
-		(hatches[0] as Node3D).position.x = move_toward((hatches[0] as Node3D).position.x, -want_hatch, delta * 3.8)
-		(hatches[1] as Node3D).position.x = move_toward((hatches[1] as Node3D).position.x, want_hatch, delta * 3.8)
+		left.position.x = move_toward(left.position.x, -want_hatch, delta * 3.8)
+		right.position.x = move_toward(right.position.x, want_hatch, delta * 3.8)
 		if active_turret and ball_pos.is_finite():
 			var local_ball := _to_local_point(ball_pos)
-			var delta_xz := Vector2(local_ball.x - (TURRET_OFFSETS[tid] as Vector3).x, local_ball.z - (TURRET_OFFSETS[tid] as Vector3).z)
+			var offset: Vector3 = TURRET_OFFSETS[tid]
+			var delta_xz := Vector2(local_ball.x - offset.x, local_ball.z - offset.z)
 			if delta_xz.length_squared() > 0.25:
 				var want_yaw := atan2(delta_xz.x, delta_xz.y)
 				_turret_yaw[tid] = lerp_angle(float(_turret_yaw[tid]), want_yaw, clampf(delta * 4.2, 0.0, 1.0))
@@ -1023,14 +1026,14 @@ func _step_turrets(delta: float, ball_pos: Vector3) -> void:
 		return
 	var cadence := TURRET_STALL_CADENCE if _ball_stalled else 1.0
 	cadence *= 1.0 + float(cycle - 1) * 0.15
-	for tid in ["turret_l", "turret_r"]:
+	for tid: String in ["turret_l", "turret_r"]:
 		if not turret_raised(tid):
 			continue
 		_turret_cd[tid] = float(_turret_cd[tid]) - delta * cadence
 		if float(_turret_cd[tid]) > 0.0:
 			continue
 		_turret_cd[tid] = TURRET_BASE_CD
-		var origin := (_targets[tid] as Node3D).global_position + Vector3.UP * 0.8
+		var origin := _targets[tid].global_position + Vector3.UP * 0.8
 		turret_shots += 1
 		turret_fired.emit(tid, origin, ball_pos, _ball_stalled)
 		_spawn_ring(ball_pos + Vector3.UP * 0.15, 3.6 if _ball_stalled else 4.8, Palette.HAZARD)
@@ -1038,41 +1041,42 @@ func _step_turrets(delta: float, ball_pos: Vector3) -> void:
 
 
 func _drop_jackpot_loot(exit_dir: Vector3, plates: int) -> void:
-	if _ctx == null or _ctx.build == null or _ctx.build.scrap == null:
+	if _ctx == null or _ctx.build == null or _ctx.build.get("scrap") == null:
 		return
 	var start := global_position + exit_dir * (BRIDGE_HINGE_Z + 2.0) + Vector3.UP * 2.2
-	_ctx.build.scrap.begin_batch()
-	_ctx.build.scrap.drop_line(start, exit_dir, 22.0, SCRAP_PER_JACKPOT * plates, _ctx.rng)
-	_ctx.build.scrap.drop_cogs_line(start, exit_dir, 22.0, COGS_PER_JACKPOT * plates)
-	_ctx.build.scrap.end_batch()
+	var field: ScrapField = _ctx.build.get("scrap")
+	field.begin_batch()
+	field.drop_line(start, exit_dir, 22.0, SCRAP_PER_JACKPOT * plates, _ctx.rng)
+	field.drop_cogs_line(start, exit_dir, 22.0, COGS_PER_JACKPOT * plates)
+	field.end_batch()
 
 
 func _apply_emissive_drivers() -> void:
-	var scale := 0.55 if MotionPrefs.reduced_motion else 1.0
+	var dim := 0.55 if MotionPrefs.reduced_motion else 1.0
 	if _keep_lamp_mat != null:
 		var lamp_col := Palette.ARC if state == State.CORE_EXPOSED else (Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else Palette.AMBER)
 		_keep_lamp_mat.albedo_color = lamp_col
 		_keep_lamp_mat.emission = lamp_col
-		FlashGuard.set_emission(_keep_lamp_mat, 0.35, maxf(0.25, keep_lamp_driver * 1.25 * scale))
+		_emit(_keep_lamp_mat, 0.35, maxf(0.25, keep_lamp_driver * 1.25 * dim))
 	if _seam_mat != null:
 		_seam_mat.emission = FURNACE_ORANGE
-		FlashGuard.set_emission(_seam_mat, 0.15, seam_glow_driver * 1.35 * scale)
+		_emit(_seam_mat, 0.15, seam_glow_driver * 1.35 * dim)
 	if _core_mat != null:
 		var core_col := Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else Palette.ARC
 		_core_mat.albedo_color = core_col
 		_core_mat.emission = core_col
-		FlashGuard.set_emission(_core_mat, 0.3, core_glow_driver * 1.6 * scale)
+		_emit(_core_mat, 0.3, core_glow_driver * 1.6 * dim)
 	if _ramp_chevron_mat != null:
 		var live_ramp := state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN, State.COLLAPSED]
 		_ramp_chevron_mat.albedo_color = Palette.ARC if live_ramp else Palette.AMBER
 		_ramp_chevron_mat.emission = _ramp_chevron_mat.albedo_color
-		FlashGuard.set_emission(_ramp_chevron_mat, 0.2, (1.15 if live_ramp else 0.25) * scale)
+		_emit(_ramp_chevron_mat, 0.2, (1.15 if live_ramp else 0.25) * dim)
 
 
-func _sync_all_colliders(ball_pos: Vector3) -> void:
+func _sync_all_colliders(_ball_pos: Vector3) -> void:
 	for id: String in _targets:
-		var target := _targets[id] as BossTarget
-		var anchor := _visual_anchors[id] as Node3D
+		var target := _targets[id]
+		var anchor := _visual_anchors[id]
 		target.move_to(anchor.global_position, anchor.global_basis)
 		target.set_solid(target_live(target) and not (_lane_open() and (id == "hull" or id.begins_with("plate_"))))
 	if _lane != null and _lane.open != _lane_open():
@@ -1129,11 +1133,11 @@ func _to_local_point(world_pos: Vector3) -> Vector3:
 
 
 func _expose_plate_shackle(plate_id: String, exposed: bool) -> void:
-	var shackle := _plate_shackles[plate_id] as AnimatableBody3D
+	var shackle := _plate_shackles[plate_id]
 	shackle.visible = exposed
 	shackle.scale = Vector3.ONE if exposed else Vector3.ONE * 0.01
 	shackle.collision_layer = Augments.GRAPPLE_HANDLE_MASK if exposed else 0
-	var target := _targets[plate_id] as BossTarget
+	var target := _targets[plate_id]
 	if exposed:
 		target.set_meta(Augments.HANDLES, [shackle])
 	else:
@@ -1141,7 +1145,7 @@ func _expose_plate_shackle(plate_id: String, exposed: bool) -> void:
 
 
 func _reset_plate_visual(plate_id: String) -> void:
-	var slot := _plate_slots[plate_id] as Node3D
+	var slot := _plate_slots[plate_id]
 	var idx := int(plate_id.trim_prefix("plate_"))
 	slot.position = PLATE_OFFSETS[idx]
 	slot.rotation = Vector3.ZERO
@@ -1152,12 +1156,12 @@ func _reset_plate_visual(plate_id: String) -> void:
 
 func _play_sfx(cue: String, at: Vector3, pitch := 1.0) -> void:
 	if _audio != null and is_instance_valid(_audio) and _audio.has_method("play_at"):
-		_audio.play_at(cue, at, 0.0, pitch)
+		_audio.call("play_at", cue, at, 0.0, pitch)
 
 
 func _spawn_ring(at: Vector3, radius: float, color: Color) -> void:
 	if _effects != null and is_instance_valid(_effects) and _effects.has_method("ring"):
-		_effects.ring(at, radius, color)
+		_effects.call("ring", at, radius, color)
 
 
 # ---- Procedural graybox geometry builder ----
@@ -1181,26 +1185,26 @@ func _build_rig() -> void:
 
 	# Stepped fortress wings framing the open-topped Inner Sanctum.
 	for side: float in [-1.0, 1.0]:
-		_add_mesh(_bastion_hull, "Wing_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(_bastion_hull, "Wing_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(6.2, 15.0, 20.0), 0.18), steel, Vector3(side * 7.9, 7.5, 0.0))
-		_add_mesh(_bastion_hull, "Trim_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(_bastion_hull, "Trim_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(6.5, 0.65, 20.4), 0.08), charcoal, Vector3(side * 7.9, 14.7, 0.0))
-		_add_mesh(_bastion_hull, "Tower_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(_bastion_hull, "Tower_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_cyl(1.75, 1.55, 10.0, 10), rust, Vector3(side * 8.4, 19.5, 5.2))
-		_add_mesh(_bastion_hull, "BoilerSeam_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(_bastion_hull, "BoilerSeam_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(0.45, 9.0, 0.45), 0.04), _seam_mat, Vector3(side * 5.2, 7.5, 10.1))
 
 	# Rear wall & sanctum floor deck + camera-cleared overhead lintel arch.
 	var rear_wall := _add_mesh(_bastion_hull, "RearWall", CraftGeo.bevel_box(Vector3(10.4, 15.0, 5.0), 0.16), steel, Vector3(0.0, 7.5, -7.5))
-	_add_mesh(_bastion_hull, "SanctumFloor", CraftGeo.bevel_box(Vector3(10.0, SANCTUM_Y, 15.0), 0.08), charcoal, Vector3(0.0, SANCTUM_Y * 0.5, 2.5))
+	_put_mesh(_bastion_hull, "SanctumFloor", CraftGeo.bevel_box(Vector3(10.0, SANCTUM_Y, 15.0), 0.08), charcoal, Vector3(0.0, SANCTUM_Y * 0.5, 2.5))
 	_lintel_view = _add_mesh(_bastion_hull, "LintelArch", CraftGeo.bevel_box(Vector3(10.6, 3.2, 2.4), 0.12), charcoal, Vector3(0.0, 13.4, 9.2))
-	_add_mesh(_bastion_hull, "KeepBeaconLamp", CraftGeo.bevel_cyl(0.85, 0.65, 1.4, 8), _keep_lamp_mat, Vector3(0.0, 16.0, 9.2))
+	_put_mesh(_bastion_hull, "KeepBeaconLamp", CraftGeo.bevel_cyl(0.85, 0.65, 1.4, 8), _keep_lamp_mat, Vector3(0.0, 16.0, 9.2))
 
 	# Belfry cross-beam, swinging twin bells, counterweights, and Harpoon Winch Eyes.
 	var belfry := Node3D.new()
 	belfry.name = "BelfryGantry"
 	_bastion_hull.add_child(belfry)
-	_add_mesh(belfry, "CrossBeam", CraftGeo.bevel_box(Vector3(19.0, 1.2, 1.8), 0.08), charcoal, Vector3(0.0, 23.8, 5.2))
+	_put_mesh(belfry, "CrossBeam", CraftGeo.bevel_box(Vector3(19.0, 1.2, 1.8), 0.08), charcoal, Vector3(0.0, 23.8, 5.2))
 	_bell_l = _build_bell(belfry, "BellL", Vector3(-4.2, 23.0, 5.2), brass)
 	_bell_r = _build_bell(belfry, "BellR", Vector3(4.2, 23.0, 5.2), brass)
 	_counterweight_l = _add_mesh(belfry, "CounterweightL", CraftGeo.bevel_box(Vector3(1.6, 2.8, 1.6), 0.08), copper, Vector3(-6.4, 15.2, 8.8))
@@ -1210,7 +1214,7 @@ func _build_rig() -> void:
 		eye.name = "WinchEye%d" % i
 		eye.position = WINCH_EYES[i]
 		eye.add_to_group(Augments.ANCHOR_GROUP)
-		_add_mesh(eye, "Ring", CraftGeo.bevel_ring(1.1, 0.28, 0.22, 14), brass, Vector3.ZERO)
+		_put_mesh(eye, "Ring", CraftGeo.bevel_ring(1.1, 0.28, 0.22, 14), brass, Vector3.ZERO)
 		belfry.add_child(eye)
 		_winch_nodes.append(eye)
 
@@ -1235,9 +1239,9 @@ func _build_rig() -> void:
 		var drum := Node3D.new()
 		drum.name = "Drum"
 		base.add_child(drum)
-		_add_mesh(drum, "GearBody", CraftGeo.bevel_cyl(2.2, 2.2, 4.4, 6), lmat, Vector3.ZERO)
-		_add_mesh(drum, "ToothRing", CraftGeo.bevel_box(Vector3(4.9, 1.1, 1.1), 0.08), charcoal, Vector3.ZERO)
-		_add_mesh(drum, "ToothCross", CraftGeo.bevel_box(Vector3(1.1, 1.1, 4.9), 0.08), charcoal, Vector3.ZERO)
+		_put_mesh(drum, "GearBody", CraftGeo.bevel_cyl(2.2, 2.2, 4.4, 6), lmat, Vector3.ZERO)
+		_put_mesh(drum, "ToothRing", CraftGeo.bevel_box(Vector3(4.9, 1.1, 1.1), 0.08), charcoal, Vector3.ZERO)
+		_put_mesh(drum, "ToothCross", CraftGeo.bevel_box(Vector3(1.1, 1.1, 4.9), 0.08), charcoal, Vector3.ZERO)
 		var sema := _add_mesh(base, "Semaphore", CraftGeo.bevel_box(Vector3(0.8, 3.6, 0.8), 0.06), brass, Vector3(0.0, 0.8, -2.1))
 		_lock_semaphores[lock_id] = sema
 		_register_target(lock_id, "lock", drum, Vector3(4.8, 4.6, 4.8), Vector2(2.4, 2.3))
@@ -1252,9 +1256,9 @@ func _build_rig() -> void:
 		slot.name = "ArmorSlot%d" % i
 		slot.position = PLATE_OFFSETS[i]
 		plates_root.add_child(slot)
-		_add_mesh(slot, "PlateSlab", CraftGeo.bevel_box(Vector3(4.4, 4.8, 0.85), 0.10), rust, Vector3.ZERO)
-		_add_mesh(slot, "ChevronRib", CraftGeo.bevel_box(Vector3(3.4, 0.55, 1.05), 0.05), brass, Vector3(0.0, 1.1, 0.05))
-		_add_mesh(slot, "ChevronRibLow", CraftGeo.bevel_box(Vector3(3.4, 0.55, 1.05), 0.05), brass, Vector3(0.0, -1.1, 0.05))
+		_put_mesh(slot, "PlateSlab", CraftGeo.bevel_box(Vector3(4.4, 4.8, 0.85), 0.10), rust, Vector3.ZERO)
+		_put_mesh(slot, "ChevronRib", CraftGeo.bevel_box(Vector3(3.4, 0.55, 1.05), 0.05), brass, Vector3(0.0, 1.1, 0.05))
+		_put_mesh(slot, "ChevronRibLow", CraftGeo.bevel_box(Vector3(3.4, 0.55, 1.05), 0.05), brass, Vector3(0.0, -1.1, 0.05))
 		var shackle := AnimatableBody3D.new()
 		shackle.name = "ShackleHandle"
 		shackle.sync_to_physics = false
@@ -1267,7 +1271,7 @@ func _build_rig() -> void:
 		sh_sphere.radius = 1.05
 		sh_col.shape = sh_sphere
 		shackle.add_child(sh_col)
-		_add_mesh(shackle, "HookLoop", CraftGeo.bevel_ring(0.75, 0.22, 0.16, 10), Palette.solid(Palette.ARC, 0.7), Vector3.ZERO)
+		_put_mesh(shackle, "HookLoop", CraftGeo.bevel_ring(0.75, 0.22, 0.16, 10), Palette.solid(Palette.ARC, 0.7), Vector3.ZERO)
 		slot.add_child(shackle)
 		_plate_slots[pid] = slot
 		_plate_shackles[pid] = shackle
@@ -1289,7 +1293,7 @@ func _build_rig() -> void:
 		head.name = "Head"
 		head.position = Vector3(0.0, -1.6, 0.0)
 		bay.add_child(head)
-		_add_mesh(head, "Yoke", CraftGeo.bevel_box(Vector3(2.4, 2.0, 2.6), 0.10), copper, Vector3.ZERO)
+		_put_mesh(head, "Yoke", CraftGeo.bevel_box(Vector3(2.4, 2.0, 2.6), 0.10), copper, Vector3.ZERO)
 		for bx: float in [-0.55, 0.55]:
 			var barrel := _add_mesh(head, "Barrel_%s" % ("L" if bx < 0.0 else "R"),
 				CraftGeo.bevel_cyl(0.28, 0.24, 2.6, 8), brass, Vector3(bx, 0.25, 1.9))
@@ -1323,13 +1327,13 @@ func _build_rig() -> void:
 	_drawbridge_heap.shape = heap_hull
 	_drawbridge_heap.disabled = true
 	_drawbridge_body.add_child(_drawbridge_heap)
-	_add_mesh(_drawbridge_body, "DeckSlab", CraftGeo.bevel_box(Vector3(BRIDGE_WIDTH, BRIDGE_THICK, BRIDGE_LEN + BRIDGE_LEAD_M), 0.08),
+	_put_mesh(_drawbridge_body, "DeckSlab", CraftGeo.bevel_box(Vector3(BRIDGE_WIDTH, BRIDGE_THICK, BRIDGE_LEN + BRIDGE_LEAD_M), 0.08),
 		charcoal, Vector3(0.0, -BRIDGE_THICK * 0.5, (BRIDGE_LEN + BRIDGE_LEAD_M) * 0.5))
 	for curb: float in [-1.0, 1.0]:
-		_add_mesh(_drawbridge_body, "Curb_%s" % ("L" if curb < 0.0 else "R"),
+		_put_mesh(_drawbridge_body, "Curb_%s" % ("L" if curb < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(0.45, 0.55, BRIDGE_LEN), 0.05), brass, Vector3(curb * (BRIDGE_WIDTH * 0.5 - 0.22), 0.22, BRIDGE_LEN * 0.5))
 	for k in 3:
-		_add_mesh(_drawbridge_body, "ArrowChevron%d" % k,
+		_put_mesh(_drawbridge_body, "ArrowChevron%d" % k,
 			CraftGeo.bevel_box(Vector3(3.4, 0.08, 0.75), 0.02), _ramp_chevron_mat, Vector3(0.0, 0.05, 2.5 + float(k) * 3.4))
 	_drawbridge_hinge.add_child(_drawbridge_body)
 
@@ -1343,7 +1347,7 @@ func _build_rig() -> void:
 	gate_col.shape = gate_box
 	_portcullis_body.add_child(gate_col)
 	for bar in 5:
-		_add_mesh(_portcullis_body, "Bar%d" % bar, CraftGeo.bevel_box(Vector3(0.45, 6.6, 0.55), 0.05),
+		_put_mesh(_portcullis_body, "Bar%d" % bar, CraftGeo.bevel_box(Vector3(0.45, 6.6, 0.55), 0.05),
 			charcoal, Vector3(-3.2 + float(bar) * 1.6, 0.0, 0.0))
 	gate_root.add_child(_portcullis_body)
 
@@ -1371,12 +1375,12 @@ func _build_rig() -> void:
 	add_child(_lane)
 	_lane.setup(SANCTUM_Y, SANCTUM_HALF_W, 10.5, -9.0, 7.0, 11.0, charcoal, rear_wall)
 	if _ctx != null and is_instance_valid(_ctx.player):
-		(_targets["core_drum"] as BossTarget).add_collision_exception_with(_ctx.player.body())
+		_targets["core_drum"].add_collision_exception_with(_ctx.player.body())
 
 	_kickout_piston = Node3D.new()
 	_kickout_piston.name = "KickoutPiston"
 	_kickout_piston.position = Vector3(0.0, -3.4, -1.6)
-	_add_mesh(_kickout_piston, "RamHead", CraftGeo.bevel_box(Vector3(3.2, 1.8, 1.4), 0.10), brass, Vector3.ZERO)
+	_put_mesh(_kickout_piston, "RamHead", CraftGeo.bevel_box(Vector3(3.2, 1.8, 1.4), 0.10), brass, Vector3.ZERO)
 	sanctum.add_child(_kickout_piston)
 
 
@@ -1385,7 +1389,7 @@ func _build_bell(parent: Node3D, node_name: String, at: Vector3, mat: Material) 
 	pivot.name = node_name
 	pivot.position = at
 	parent.add_child(pivot)
-	_add_mesh(pivot, "BellBody", CraftGeo.bevel_cyl(1.1, 0.55, 1.8, 10), mat, Vector3(0.0, -1.2, 0.0))
+	_put_mesh(pivot, "BellBody", CraftGeo.bevel_cyl(1.1, 0.55, 1.8, 10), mat, Vector3(0.0, -1.2, 0.0))
 	return pivot
 
 
@@ -1409,6 +1413,14 @@ static func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, mat: Materi
 
 
 # TipDeck-inspired zero-snag convex ramp profile: tapers down into the floor along +Z so fast balls never hop.
+static func _put_mesh(parent: Node3D, node_name: String, mesh: Mesh, mat: Material, at: Vector3) -> void:
+	var _mesh := _add_mesh(parent, node_name, mesh, mat, at)
+
+
+static func _emit(mat: BaseMaterial3D, rest: float, peak: float) -> void:
+	var _energy := FlashGuard.set_emission(mat, rest, peak)
+
+
 static func _bridge_ramp_corners() -> PackedVector3Array:
 	var half := BRIDGE_WIDTH * 0.5
 	var full := BRIDGE_LEN + BRIDGE_LEAD_M
@@ -1447,14 +1459,14 @@ func _build_animations() -> void:
 	add_child(keep_anim)
 
 	var lib := AnimationLibrary.new()
-	lib.add_animation("idle", _clip_idle())
-	lib.add_animation("damaged", _clip_damaged())
-	lib.add_animation("core_exposed", _clip_core_exposed())
-	lib.add_animation("core_exposed_loop", _clip_core_exposed_loop())
-	lib.add_animation("jackpot_meltdown", _clip_jackpot_meltdown())
-	lib.add_animation("rearm", _clip_rearm())
-	lib.add_animation("collapse", _clip_collapse())
-	keep_anim.add_animation_library("", lib)
+	_add_clip(lib, "idle", _clip_idle())
+	_add_clip(lib, "damaged", _clip_damaged())
+	_add_clip(lib, "core_exposed", _clip_core_exposed())
+	_add_clip(lib, "core_exposed_loop", _clip_core_exposed_loop())
+	_add_clip(lib, "jackpot_meltdown", _clip_jackpot_meltdown())
+	_add_clip(lib, "rearm", _clip_rearm())
+	_add_clip(lib, "collapse", _clip_collapse())
+	var _added := keep_anim.add_animation_library("", lib)
 
 
 func _clip_idle() -> Animation:
@@ -1623,9 +1635,13 @@ func _clip_collapse() -> Animation:
 	return a
 
 
+static func _add_clip(lib: AnimationLibrary, clip: String, anim: Animation) -> void:
+	var _added := lib.add_animation(clip, anim)
+
+
 static func _val_track(anim: Animation, path: String, keys: Array) -> void:
 	var idx := anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(idx, NodePath(path))
 	anim.track_set_interpolation_type(idx, Animation.INTERPOLATION_LINEAR)
 	for entry: Array in keys:
-		anim.track_insert_key(idx, float(entry[0]), entry[1])
+		var _key := anim.track_insert_key(idx, float(entry[0]), entry[1])

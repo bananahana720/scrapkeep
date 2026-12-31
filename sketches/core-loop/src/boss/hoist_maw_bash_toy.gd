@@ -61,10 +61,15 @@ var _hoist_boom: Node3D
 var _core_visual: Node3D
 var _cover_bodies: Array[AnimatableBody3D] = []
 var _cover_anchors: Array[Node3D] = []
-var _tendon_semas := {}
-var _tendon_cables := {}
+var _tendon_semas: Dictionary[String, Node3D] = {}
+var _tendon_cables: Dictionary[String, Node3D] = {}
 var _tendon_mats := {}
 var _lamp_mats: Array[StandardMaterial3D] = []
+
+var _hull_root: Node3D
+var _collapse_clip_s := 1.80
+var _seam_mat: StandardMaterial3D
+var _core_mat: StandardMaterial3D
 
 
 func _configure_toy() -> void:
@@ -98,8 +103,8 @@ func _reset_toy_state() -> void:
 	if _skip_node != null:
 		_skip_node.position = SKIP_HOME
 	for tid: String in _tendon_semas:
-		(_tendon_semas[tid] as Node3D).position.y = 0.9
-		(_tendon_cables[tid] as Node3D).visible = true
+		_tendon_semas[tid].position.y = 0.9
+		_tendon_cables[tid].visible = true
 	for i in _cover_anchors.size():
 		_cover_anchors[i].position = COVER_FORMATIONS["outer"][i]
 
@@ -229,22 +234,22 @@ func _hit_tendon(tendon_id: String, strike_kind: String) -> void:
 	var now := mini(TENDON_NOTCHES_REQ, prev + gain)
 	_tendon_notches[tendon_id] = now
 	var ratio := float(now) / float(TENDON_NOTCHES_REQ)
-	(_tendon_semas[tendon_id] as Node3D).position.y = lerpf(0.9, 4.4, ratio)
+	_tendon_semas[tendon_id].position.y = lerpf(0.9, 4.4, ratio)
 	if now >= TENDON_NOTCHES_REQ:
-		(_tendon_cables[tendon_id] as Node3D).visible = false
-		var snapped := snapped_tendon_count()
-		tendon_snapped.emit(tendon_id, snapped, 3)
-		var step_idx := clampi(snapped, 0, PITCH_STEPS.size() - 1)
-		_play_sfx("lock_clunk", (_visual_anchors[tendon_id] as Node3D).global_position, pow(2.0, float(PITCH_STEPS[step_idx]) / 12.0))
-		_spawn_ring((_visual_anchors[tendon_id] as Node3D).global_position, 4.8, Palette.AMBER)
-		if snapped >= 3:
+		_tendon_cables[tendon_id].visible = false
+		var broken := snapped_tendon_count()
+		tendon_snapped.emit(tendon_id, broken, 3)
+		var step_idx := clampi(broken, 0, PITCH_STEPS.size() - 1)
+		_play_sfx("lock_clunk", _visual_anchors[tendon_id].global_position, pow(2.0, float(PITCH_STEPS[step_idx]) / 12.0))
+		_spawn_ring(_visual_anchors[tendon_id].global_position, 4.8, Palette.AMBER)
+		if broken >= 3:
 			_set_cover_formation("parked")
 			_open_core_window(false)
 			return
 		_set_cover_formation("guard")
 		_set_state(State.DAMAGED, false)
 	else:
-		_play_sfx("metal_clank", (_visual_anchors[tendon_id] as Node3D).global_position, 1.05)
+		_play_sfx("metal_clank", _visual_anchors[tendon_id].global_position, 1.05)
 		_set_state(State.DAMAGED, false)
 
 
@@ -289,14 +294,14 @@ func _on_rearm_reset() -> void:
 	_tendon_notches = {"tendon_0": 0, "tendon_1": 0, "tendon_2": 0}
 	_skip_slams = 0
 	for tid: String in _tendon_semas:
-		(_tendon_semas[tid] as Node3D).position.y = 0.9
-		(_tendon_cables[tid] as Node3D).visible = true
+		_tendon_semas[tid].position.y = 0.9
+		_tendon_cables[tid].visible = true
 	_set_cover_formation("outer")
 
 
 # ---- Continuous kinematic stepping ----
 
-func _step_toy(delta: float, ball_pos: Vector3, _ball_vel: Vector3) -> void:
+func _step_toy(delta: float, ball_pos: Vector3, _vel: Vector3) -> void:
 	# Smooth turntable tracking during IDLE/DAMAGED (speed-capped so fast rollers flank cleanly).
 	if _turntable != null:
 		var target_yaw := 0.0
@@ -344,10 +349,10 @@ func _step_toy(delta: float, ball_pos: Vector3, _ball_vel: Vector3) -> void:
 
 
 func _apply_toy_emissives(motion_scale: float) -> void:
-	var snapped := snapped_tendon_count()
+	var broken := snapped_tendon_count()
 	# Seven-Lamp Rack: warm amber lamps light progressively as locks snap; turquoise/gold during core/meltdown.
 	for i in _lamp_mats.size():
-		var lit := i < 2 + snapped * 2 or state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN]
+		var lit := i < 2 + broken * 2 or state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN]
 		var col := Palette.CUT_GOLD if state == State.JACKPOT_MELTDOWN else (Palette.TURQUOISE if state == State.CORE_EXPOSED else Palette.SODIUM)
 		_set_glow(_lamp_mats[i], col, 0.25, (1.2 if lit else 0.18) * beacon_glow_driver * motion_scale)
 	if _seam_mat != null:
@@ -389,16 +394,16 @@ func _build_rig() -> void:
 	add_child(_hull_root)
 
 	# Basalt caisson plinth & A-frame headframe legs.
-	_add_mesh(_hull_root, "CaissonPlinth", CraftGeo.bevel_cyl(10.8, 11.4, 3.0, 8), basalt, Vector3(0.0, 1.5, 0.0))
+	_put_mesh(_hull_root, "CaissonPlinth", CraftGeo.bevel_cyl(10.8, 11.4, 3.0, 8), basalt, Vector3(0.0, 1.5, 0.0))
 	for side: float in [-1.0, 1.0]:
 		var leg := _add_mesh(_hull_root, "HeadframeLeg_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(2.2, 20.0, 2.6), 0.10), rust, Vector3(side * 7.4, 10.5, -2.2))
 		leg.rotation.z = side * deg_to_rad(11.0)
 		_add_mesh(_hull_root, "SheaveWheel_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_ring(2.1, 0.45, 0.32, 12), copper, Vector3(side * 4.4, 21.2, -1.8)).rotation.y = PI * 0.5
-		_add_mesh(_hull_root, "BasaltSeam_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(_hull_root, "BasaltSeam_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(0.42, 8.5, 0.42), 0.04), _seam_mat, Vector3(side * 5.6, 6.8, 7.6))
-	_add_mesh(_hull_root, "CrownBeam", CraftGeo.bevel_box(Vector3(14.0, 1.6, 3.2), 0.10), basalt, Vector3(0.0, 19.6, -2.0))
+	_put_mesh(_hull_root, "CrownBeam", CraftGeo.bevel_box(Vector3(14.0, 1.6, 3.2), 0.10), basalt, Vector3(0.0, 19.6, -2.0))
 
 	# Iconic World 2 Seven-Lamp Rack across the crown.
 	var rack := Node3D.new()
@@ -409,15 +414,15 @@ func _build_rig() -> void:
 	for i in 7:
 		var lmat := Palette.solid(Palette.SODIUM, 0.4)
 		_lamp_mats.append(lmat)
-		_add_mesh(rack, "Lamp_%d" % i, CraftGeo.bevel_cyl(0.48, 0.38, 1.0, 8), lmat, Vector3(-5.4 + float(i) * 1.8, 0.0, 0.0))
+		_put_mesh(rack, "Lamp_%d" % i, CraftGeo.bevel_cyl(0.48, 0.38, 1.0, 8), lmat, Vector3(-5.4 + float(i) * 1.8, 0.0, 0.0))
 
 	# Turntable crusher housing + hinged Upper Jaw (camera-cleared brow).
 	_turntable = Node3D.new()
 	_turntable.name = "Turntable"
 	_turntable.position = Vector3(0.0, 3.0, 0.0)
 	_hull_root.add_child(_turntable)
-	_add_mesh(_turntable, "MawCheekL", CraftGeo.bevel_box(Vector3(3.4, 10.2, 14.0), 0.14), slate, Vector3(-6.4, 5.1, 1.2))
-	_add_mesh(_turntable, "MawCheekR", CraftGeo.bevel_box(Vector3(3.4, 10.2, 14.0), 0.14), slate, Vector3(6.4, 5.1, 1.2))
+	_put_mesh(_turntable, "MawCheekL", CraftGeo.bevel_box(Vector3(3.4, 10.2, 14.0), 0.14), slate, Vector3(-6.4, 5.1, 1.2))
+	_put_mesh(_turntable, "MawCheekR", CraftGeo.bevel_box(Vector3(3.4, 10.2, 14.0), 0.14), slate, Vector3(6.4, 5.1, 1.2))
 	var back_door := _add_mesh(_turntable, "MawBack", CraftGeo.bevel_box(Vector3(10.0, 10.6, 4.4), 0.14), basalt, Vector3(0.0, 5.3, -5.8))
 
 	_upper_jaw = Node3D.new()
@@ -428,7 +433,7 @@ func _build_rig() -> void:
 	var brow := _add_mesh(_upper_jaw, "JawBrow", CraftGeo.bevel_box(Vector3(10.6, 3.6, 11.0), 0.14), copper, Vector3(0.0, 0.8, 5.4))
 	_cutaway_meshes.append(brow)
 	for tooth in 5:
-		_add_mesh(_upper_jaw, "Tooth_%d" % tooth, CraftGeo.bevel_box(Vector3(1.1, 2.2, 1.1), 0.06),
+		_put_mesh(_upper_jaw, "Tooth_%d" % tooth, CraftGeo.bevel_box(Vector3(1.1, 2.2, 1.1), 0.06),
 			brass, Vector3(-3.8 + float(tooth) * 1.9, -1.4, 9.8))
 	_register_target("jaw_brow", "jaw", brow, Vector3(10.6, 4.0, 10.8), Vector2(5.2, 2.0))
 
@@ -463,8 +468,8 @@ func _build_rig() -> void:
 	_skip_node.name = "CounterweightSkip"
 	_skip_node.position = SKIP_HOME
 	_hull_root.add_child(_skip_node)
-	_add_mesh(_skip_node, "SkipBucket", CraftGeo.bevel_box(Vector3(3.8, 3.2, 3.6), 0.12), copper, Vector3.ZERO)
-	_add_mesh(_skip_node, "SkipRim", CraftGeo.bevel_box(Vector3(4.1, 0.5, 3.9), 0.05), brass, Vector3(0.0, 1.5, 0.0))
+	_put_mesh(_skip_node, "SkipBucket", CraftGeo.bevel_box(Vector3(3.8, 3.2, 3.6), 0.12), copper, Vector3.ZERO)
+	_put_mesh(_skip_node, "SkipRim", CraftGeo.bevel_box(Vector3(4.1, 0.5, 3.9), 0.05), brass, Vector3(0.0, 1.5, 0.0))
 	_register_target("skip", "skip", _skip_node, Vector3(4.2, 3.6, 4.0), Vector2(2.2, 1.8))
 
 	# Low Sweeper Boom (clears jump lanes; accelerates when ball stalls; Slam jams upright).
@@ -474,7 +479,7 @@ func _build_rig() -> void:
 	_hull_root.add_child(_sweeper_pivot)
 	var boom_arm := _add_mesh(_sweeper_pivot, "SweeperBeam", CraftGeo.bevel_box(Vector3(1.1, 0.9, 14.5), 0.08),
 		rust, Vector3(0.0, 0.0, 9.0))
-	_add_mesh(_sweeper_pivot, "SweeperHead", CraftGeo.bevel_box(Vector3(2.4, 1.3, 1.6), 0.08), brass, Vector3(0.0, 0.0, 16.0))
+	_put_mesh(_sweeper_pivot, "SweeperHead", CraftGeo.bevel_box(Vector3(2.4, 1.3, 1.6), 0.08), brass, Vector3(0.0, 0.0, 16.0))
 	_register_target("sweeper", "sweeper", boom_arm, Vector3(2.4, 1.6, 14.5), Vector2(2.2, 1.0))
 
 	# High Hoist-Clamp Boom + 2 movable basalt Cover Blocks.
@@ -482,7 +487,7 @@ func _build_rig() -> void:
 	_hoist_boom.name = "HoistBoomPivot"
 	_hoist_boom.position = Vector3(0.0, 16.0, 0.0)
 	_hull_root.add_child(_hoist_boom)
-	_add_mesh(_hoist_boom, "HoistJib", CraftGeo.bevel_box(Vector3(1.2, 1.2, 15.0), 0.08), copper, Vector3(0.0, 0.0, 6.5))
+	_put_mesh(_hoist_boom, "HoistJib", CraftGeo.bevel_box(Vector3(1.2, 1.2, 15.0), 0.08), copper, Vector3(0.0, 0.0, 6.5))
 
 	_cover_anchors.clear()
 	_cover_bodies.clear()
@@ -491,8 +496,8 @@ func _build_rig() -> void:
 		anchor.name = "CoverAnchor_%d" % i
 		anchor.position = COVER_FORMATIONS["outer"][i]
 		_hull_root.add_child(anchor)
-		_add_mesh(anchor, "BasaltSlab", CraftGeo.bevel_box(Vector3(5.2, 4.2, 2.2), 0.14), basalt, Vector3.ZERO)
-		_add_mesh(anchor, "CopperBrace", CraftGeo.bevel_box(Vector3(5.4, 0.6, 2.4), 0.06), copper, Vector3(0.0, 1.2, 0.0))
+		_put_mesh(anchor, "BasaltSlab", CraftGeo.bevel_box(Vector3(5.2, 4.2, 2.2), 0.14), basalt, Vector3.ZERO)
+		_put_mesh(anchor, "CopperBrace", CraftGeo.bevel_box(Vector3(5.4, 0.6, 2.4), 0.06), copper, Vector3(0.0, 1.2, 0.0))
 		_cover_anchors.append(anchor)
 		var body := AnimatableBody3D.new()
 		body.name = "CoverBody_%d" % i
@@ -518,8 +523,8 @@ func _build_rig() -> void:
 		tendons_root.add_child(anchor)
 		var tmat := Palette.solid(Palette.AMBER, 0.5)
 		_tendon_mats[tid] = tmat
-		_add_mesh(anchor, "ClampDrum", CraftGeo.bevel_cyl(2.0, 2.2, 4.0, 6), tmat, Vector3.ZERO)
-		_add_mesh(anchor, "ClampRing", CraftGeo.bevel_ring(2.3, 0.4, 0.25, 10), basalt, Vector3(0.0, 0.4, 0.0))
+		_put_mesh(anchor, "ClampDrum", CraftGeo.bevel_cyl(2.0, 2.2, 4.0, 6), tmat, Vector3.ZERO)
+		_put_mesh(anchor, "ClampRing", CraftGeo.bevel_ring(2.3, 0.4, 0.25, 10), basalt, Vector3(0.0, 0.4, 0.0))
 		var sema := _add_mesh(anchor, "Semaphore", CraftGeo.bevel_box(Vector3(0.75, 3.4, 0.75), 0.05), brass, Vector3(0.0, 0.9, -1.6))
 		_tendon_semas[tid] = sema
 		var to_crown: Vector3 = Vector3(0.0, 12.0, 0.0) - Vector3(TENDON_OFFSETS[tid])
@@ -533,13 +538,13 @@ func _build_rig() -> void:
 # ---- Procedural AnimationPlayer clips (Idle -> Damaged -> Core Exposed -> Jackpot Meltdown + Rearm / Collapse) ----
 
 func _build_anim_clips(lib: AnimationLibrary) -> void:
-	lib.add_animation("idle", _clip_idle())
-	lib.add_animation("damaged", _clip_damaged())
-	lib.add_animation("core_exposed", _clip_core_exposed())
-	lib.add_animation("core_exposed_loop", _clip_core_exposed_loop())
-	lib.add_animation("jackpot_meltdown", _clip_jackpot_meltdown())
-	lib.add_animation("rearm", _clip_rearm())
-	lib.add_animation("collapse", _clip_collapse())
+	_add_clip(lib, "idle", _clip_idle())
+	_add_clip(lib, "damaged", _clip_damaged())
+	_add_clip(lib, "core_exposed", _clip_core_exposed())
+	_add_clip(lib, "core_exposed_loop", _clip_core_exposed_loop())
+	_add_clip(lib, "jackpot_meltdown", _clip_jackpot_meltdown())
+	_add_clip(lib, "rearm", _clip_rearm())
+	_add_clip(lib, "collapse", _clip_collapse())
 
 
 func _clip_idle() -> Animation:

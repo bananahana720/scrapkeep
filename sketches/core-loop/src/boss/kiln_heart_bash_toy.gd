@@ -65,11 +65,16 @@ var _bottle_dome: Node3D
 var _damper_ring: Node3D
 var _ingot_visual: Node3D
 var _hoop_nodes: Array[Node3D] = []
-var _flue_dampers := {}
+var _flue_dampers: Dictionary[String, Node3D] = {}
 var _flue_mats := {}
 var _valve_mats := {}
 var _raker_mats := {}
 var _eye_mats: Array[StandardMaterial3D] = []
+
+var _hull_root: Node3D
+var _collapse_clip_s := 1.80
+var _seam_mat: StandardMaterial3D
+var _core_mat: StandardMaterial3D
 
 
 func _configure_toy() -> void:
@@ -108,7 +113,7 @@ func _reset_toy_state() -> void:
 		_hoop_nodes[i].scale = Vector3.ONE
 		_hoop_nodes[i].visible = true
 	for fid: String in _flue_dampers:
-		(_flue_dampers[fid] as Node3D).position.y = 0.8
+		_flue_dampers[fid].position.y = 0.8
 
 
 # ---- World 4 specific public queries ----
@@ -229,8 +234,8 @@ func _hit_flue(flue_id: String) -> void:
 	heat_changed.emit(_heat_level, draught_active())
 	var now := mini(FLUE_NOTCHES_REQ, int(_flue_notches.get(flue_id, 0)) + 1)
 	_flue_notches[flue_id] = now
-	(_flue_dampers[flue_id] as Node3D).position.y = lerpf(0.8, 4.2, float(now) / float(FLUE_NOTCHES_REQ))
-	var pos := (_visual_anchors[flue_id] as Node3D).global_position
+	_flue_dampers[flue_id].position.y = lerpf(0.8, 4.2, float(now) / float(FLUE_NOTCHES_REQ))
+	var pos := _visual_anchors[flue_id].global_position
 	if now >= FLUE_NOTCHES_REQ:
 		var count := unlatched_flue_count()
 		flue_unlatched.emit(flue_id, count, 3)
@@ -248,7 +253,7 @@ func _hit_flue(flue_id: String) -> void:
 func _hit_valve(valve_id: String) -> void:
 	if state in [State.CORE_EXPOSED, State.JACKPOT_MELTDOWN, State.REARM, State.COLLAPSED]:
 		return
-	var pos := (_visual_anchors[valve_id] as Node3D).global_position
+	var pos := _visual_anchors[valve_id].global_position
 	if _heat_level < THERMAL_SHOCK_HEAT:
 		_play_sfx("metal_clank", pos, 0.78)
 		_spawn_ring(pos, 3.2, Palette.ICE)
@@ -276,7 +281,7 @@ func _auto_unlatch_next_flue() -> void:
 	for fid: String in ["flue_0", "flue_1", "flue_2"]:
 		if int(_flue_notches[fid]) < FLUE_NOTCHES_REQ:
 			_flue_notches[fid] = FLUE_NOTCHES_REQ
-			(_flue_dampers[fid] as Node3D).position.y = 4.2
+			_flue_dampers[fid].position.y = 4.2
 			flue_unlatched.emit(fid, unlatched_flue_count(), 3)
 			return
 
@@ -284,7 +289,7 @@ func _auto_unlatch_next_flue() -> void:
 func _hit_raker(raker_id: String, strike_kind: String) -> void:
 	if strike_kind in ["slam", "stomp", "harpoon"]:
 		_raker_jam[raker_id] = RAKER_JAM_S
-		_play_sfx("metal_clank", (_visual_anchors[raker_id] as Node3D).global_position, 0.7)
+		_play_sfx("metal_clank", _visual_anchors[raker_id].global_position, 0.7)
 
 
 func _on_rearm_reset() -> void:
@@ -292,7 +297,7 @@ func _on_rearm_reset() -> void:
 	_thermal_shocks = 0
 	_heat_level = 0.25
 	for fid: String in _flue_dampers:
-		(_flue_dampers[fid] as Node3D).position.y = 0.8
+		_flue_dampers[fid].position.y = 0.8
 
 
 # ---- Continuous foundry dynamics (double-beat, damper ring, draught pull, raker vents) ----
@@ -343,7 +348,7 @@ func _step_toy(delta: float, ball_pos: Vector3, ball_vel: Vector3) -> void:
 			if float(_raker_cd[rid]) <= 0.0:
 				_raker_cd[rid] = cd_target
 				_vent_pulses += 1
-				var origin := (_visual_anchors[rid] as Node3D).global_position
+				var origin := _visual_anchors[rid].global_position
 				vent_pulsed.emit(rid, origin, ball_pos, _ball_stalled)
 				_spawn_ring(origin, 4.0, Palette.APRICOT)
 				_play_sfx("fire_whoosh", origin, 1.2 if _ball_stalled else 0.92)
@@ -370,8 +375,8 @@ func _apply_toy_emissives(motion_scale: float) -> void:
 		var open_f := int(_flue_notches.get(fid, 0)) >= FLUE_NOTCHES_REQ
 		_set_glow(_flue_mats[fid], Palette.CUT_HOT if open_f else heat_col, 0.2, (1.2 if open_f else 0.45 + _heat_level * 0.5) * motion_scale)
 	for vid: String in _valve_mats:
-		var ready := _heat_level >= THERMAL_SHOCK_HEAT
-		_set_glow(_valve_mats[vid], Palette.ICE if ready else Palette.TURQUOISE, 0.2, (1.3 if ready else 0.3) * motion_scale)
+		var hot := _heat_level >= THERMAL_SHOCK_HEAT
+		_set_glow(_valve_mats[vid], Palette.ICE if hot else Palette.TURQUOISE, 0.2, (1.3 if hot else 0.3) * motion_scale)
 	for rid: String in _raker_mats:
 		var jammed := float(_raker_jam.get(rid, 0.0)) > 0.0
 		_set_glow(_raker_mats[rid], Palette.SLATE if jammed else Palette.APRICOT, 0.15, (0.1 if jammed else 0.75) * motion_scale)
@@ -398,11 +403,11 @@ func _build_rig() -> void:
 	var stump := Node3D.new()
 	stump.name = "BottleStump"
 	_hull_root.add_child(stump)
-	_add_mesh(stump, "HearthPlinth", CraftGeo.bevel_cyl(10.8, 11.4, 3.0, 12), ash, Vector3(0.0, 1.5, 0.0))
+	_put_mesh(stump, "HearthPlinth", CraftGeo.bevel_cyl(10.8, 11.4, 3.0, 12), ash, Vector3(0.0, 1.5, 0.0))
 	for side: float in [-1.0, 1.0]:
-		_add_mesh(stump, "StumpWall_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(stump, "StumpWall_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(4.2, 6.2, 13.4), 0.16), clay, Vector3(side * 6.8, 6.1, -0.4))
-		_add_mesh(stump, "EmberSeam_%s" % ("L" if side < 0.0 else "R"),
+		_put_mesh(stump, "EmberSeam_%s" % ("L" if side < 0.0 else "R"),
 			CraftGeo.bevel_box(Vector3(0.42, 5.4, 0.42), 0.04), _seam_mat, Vector3(side * 5.0, 6.0, 6.6))
 	var back_door := _add_mesh(stump, "RearMasonry", CraftGeo.bevel_box(Vector3(10.4, 6.4, 4.2), 0.16), clay, Vector3(0.0, 6.2, -5.8))
 
@@ -416,15 +421,15 @@ func _build_rig() -> void:
 		var emat := Palette.solid(Palette.APRICOT, 0.35)
 		_eye_mats.append(emat)
 		var ang := float(i) * PI * 0.5 + PI * 0.25
-		_add_mesh(stump, "KilnEye_%d" % i, CraftGeo.bevel_cyl(1.3, 1.3, 0.24, 10), emat, Vector3(cos(ang) * 13.5, 0.12, sin(ang) * 13.5))
+		_put_mesh(stump, "KilnEye_%d" % i, CraftGeo.bevel_cyl(1.3, 1.3, 0.24, 10), emat, Vector3(cos(ang) * 13.5, 0.12, sin(ang) * 13.5))
 
 	# Upper Tiered Bottle-Kiln Dome (blows loose on collapse).
 	_bottle_dome = Node3D.new()
 	_bottle_dome.name = "BottleDome"
 	_hull_root.add_child(_bottle_dome)
-	_add_mesh(_bottle_dome, "BellyRing", CraftGeo.bevel_cyl(7.6, 9.6, 5.2, 12), clay, Vector3(0.0, 11.8, -0.6))
-	_add_mesh(_bottle_dome, "ShoulderRing", CraftGeo.bevel_cyl(4.8, 7.6, 4.6, 12), clay, Vector3(0.0, 16.5, -0.6))
-	_add_mesh(_bottle_dome, "ChimneyNeck", CraftGeo.bevel_cyl(3.4, 4.6, 3.8, 12), soot, Vector3(0.0, 20.6, -0.6))
+	_put_mesh(_bottle_dome, "BellyRing", CraftGeo.bevel_cyl(7.6, 9.6, 5.2, 12), clay, Vector3(0.0, 11.8, -0.6))
+	_put_mesh(_bottle_dome, "ShoulderRing", CraftGeo.bevel_cyl(4.8, 7.6, 4.6, 12), clay, Vector3(0.0, 16.5, -0.6))
+	_put_mesh(_bottle_dome, "ChimneyNeck", CraftGeo.bevel_cyl(3.4, 4.6, 3.8, 12), soot, Vector3(0.0, 20.6, -0.6))
 
 	# 3 Cast-Iron Boiler Hoops (visibly shatter on Thermal Shock).
 	var hoops_root := Node3D.new()
@@ -449,7 +454,7 @@ func _build_rig() -> void:
 	_damper_ring.name = "DamperRing"
 	_damper_ring.position = Vector3(0.0, 10.6, -0.6)
 	_hull_root.add_child(_damper_ring)
-	_add_mesh(_damper_ring, "WheelRim", CraftGeo.bevel_ring(10.6, 0.65, 0.55, 18), brass, Vector3.ZERO)
+	_put_mesh(_damper_ring, "WheelRim", CraftGeo.bevel_ring(10.6, 0.65, 0.55, 18), brass, Vector3.ZERO)
 	for i in 3:
 		var vid := "valve_%d" % i
 		var ang := float(i) * TAU / 3.0
@@ -459,8 +464,8 @@ func _build_rig() -> void:
 		slot.name = "Quench_" + vid
 		slot.position = Vector3(cos(ang) * 11.4, 0.0, sin(ang) * 11.4)
 		_damper_ring.add_child(slot)
-		_add_mesh(slot, "ValveTank", CraftGeo.bevel_cyl(1.6, 1.6, 3.4, 8), vmat, Vector3.ZERO)
-		_add_mesh(slot, "Handwheel", CraftGeo.bevel_ring(1.9, 0.32, 0.22, 8), soot, Vector3(0.0, 1.8, 0.0))
+		_put_mesh(slot, "ValveTank", CraftGeo.bevel_cyl(1.6, 1.6, 3.4, 8), vmat, Vector3.ZERO)
+		_put_mesh(slot, "Handwheel", CraftGeo.bevel_ring(1.9, 0.32, 0.22, 8), soot, Vector3(0.0, 1.8, 0.0))
 		_register_target(vid, "valve", slot, Vector3(3.8, 4.0, 3.8), Vector2(2.0, 2.0))
 
 	# 3 Articulated Hearth-Flue Doors + rising Chimney Damper Chevrons.
@@ -474,8 +479,8 @@ func _build_rig() -> void:
 		flues_root.add_child(base)
 		var fmat := Palette.solid(Palette.APRICOT, 0.45)
 		_flue_mats[fid] = fmat
-		_add_mesh(base, "FlueGrate", CraftGeo.bevel_box(Vector3(3.8, 4.0, 2.6), 0.10), fmat, Vector3.ZERO)
-		_add_mesh(base, "GrateFrame", CraftGeo.bevel_box(Vector3(4.2, 0.6, 2.9), 0.06), soot, Vector3(0.0, 1.8, 0.0))
+		_put_mesh(base, "FlueGrate", CraftGeo.bevel_box(Vector3(3.8, 4.0, 2.6), 0.10), fmat, Vector3.ZERO)
+		_put_mesh(base, "GrateFrame", CraftGeo.bevel_box(Vector3(4.2, 0.6, 2.9), 0.06), soot, Vector3(0.0, 1.8, 0.0))
 		var damper := _add_mesh(base, "ChimneyDamper", CraftGeo.bevel_box(Vector3(0.85, 3.2, 0.85), 0.05), brass, Vector3(0.0, 0.8, -1.5))
 		_flue_dampers[fid] = damper
 		_register_target(fid, "flue", base, Vector3(4.4, 4.4, 3.2), Vector2(2.2, 2.2))
@@ -491,7 +496,7 @@ func _build_rig() -> void:
 		rakers_root.add_child(vent)
 		var rmat := Palette.solid(Palette.APRICOT, 0.4)
 		_raker_mats[rid] = rmat
-		_add_mesh(vent, "Nozzle", CraftGeo.bevel_cyl(1.3, 1.7, 2.8, 8), rmat, Vector3.ZERO)
+		_put_mesh(vent, "Nozzle", CraftGeo.bevel_cyl(1.3, 1.7, 2.8, 8), rmat, Vector3.ZERO)
 		_register_target(rid, "raker", vent, Vector3(3.4, 3.2, 3.4), Vector2(1.8, 1.6))
 
 	# Hinged Casting-Trough Ramp (flush to y = 0, zero-snag, under-ramp no-crush gated).
@@ -508,8 +513,8 @@ func _build_rig() -> void:
 	_ingot_visual = Node3D.new()
 	_ingot_visual.name = "IngotCoreVisual"
 	_core_anchor.add_child(_ingot_visual)
-	_add_mesh(_ingot_visual, "IngotBlock", CraftGeo.bevel_box(Vector3(3.4, 4.4, 3.4), 0.24), _core_mat, Vector3.ZERO)
-	_add_mesh(_ingot_visual, "IngotCollar", CraftGeo.bevel_ring(2.7, 0.5, 0.28, 12), brass, Vector3.ZERO)
+	_put_mesh(_ingot_visual, "IngotBlock", CraftGeo.bevel_box(Vector3(3.4, 4.4, 3.4), 0.24), _core_mat, Vector3.ZERO)
+	_put_mesh(_ingot_visual, "IngotCollar", CraftGeo.bevel_ring(2.7, 0.5, 0.28, 12), brass, Vector3.ZERO)
 	_register_target(_core_part_id, "core", _core_anchor, Vector3(5.0, 5.2, 5.0), Vector2(2.6, 2.6))
 	_build_lane(8.9, -7.1, 6.3, 6.2, ash, back_door)
 
@@ -517,13 +522,13 @@ func _build_rig() -> void:
 # ---- Procedural AnimationPlayer clips (Idle -> Damaged -> Core Exposed -> Jackpot Meltdown + Rearm / Collapse) ----
 
 func _build_anim_clips(lib: AnimationLibrary) -> void:
-	lib.add_animation("idle", _clip_idle())
-	lib.add_animation("damaged", _clip_damaged())
-	lib.add_animation("core_exposed", _clip_core_exposed())
-	lib.add_animation("core_exposed_loop", _clip_core_exposed_loop())
-	lib.add_animation("jackpot_meltdown", _clip_jackpot_meltdown())
-	lib.add_animation("rearm", _clip_rearm())
-	lib.add_animation("collapse", _clip_collapse())
+	_add_clip(lib, "idle", _clip_idle())
+	_add_clip(lib, "damaged", _clip_damaged())
+	_add_clip(lib, "core_exposed", _clip_core_exposed())
+	_add_clip(lib, "core_exposed_loop", _clip_core_exposed_loop())
+	_add_clip(lib, "jackpot_meltdown", _clip_jackpot_meltdown())
+	_add_clip(lib, "rearm", _clip_rearm())
+	_add_clip(lib, "collapse", _clip_collapse())
 
 
 func _clip_idle() -> Animation:

@@ -73,12 +73,17 @@ var _rotor_hub: Node3D
 var _bell_visual: Node3D
 var _needle_ring: Node3D
 var _buoy_ring: Node3D
-var _stay_pins := {}
-var _stay_lines := {}
+var _stay_pins: Dictionary[String, Node3D] = {}
+var _stay_lines: Dictionary[String, Node3D] = {}
 var _stay_mats := {}
 var _vane_mats := {}
 var _needle_mats: Array[StandardMaterial3D] = []
 var _sail_petals: Array[Node3D] = []
+
+var _hull_root: Node3D
+var _collapse_clip_s := 1.80
+var _seam_mat: StandardMaterial3D
+var _core_mat: StandardMaterial3D
 
 
 func _configure_toy() -> void:
@@ -114,8 +119,8 @@ func _reset_toy_state() -> void:
 	if _buoy_ring != null:
 		_buoy_ring.visible = false
 	for sid: String in _stay_pins:
-		(_stay_pins[sid] as Node3D).position.y = 0.8
-		(_stay_lines[sid] as Node3D).visible = true
+		_stay_pins[sid].position.y = 0.8
+		_stay_lines[sid].visible = true
 	for petal in _sail_petals:
 		petal.rotation.x = 0.0
 
@@ -270,8 +275,8 @@ func _auto_snap_next_stay() -> void:
 	for sid: String in ["stay_0", "stay_1", "stay_2"]:
 		if int(_stay_notches[sid]) < STAY_NOTCHES_REQ:
 			_stay_notches[sid] = STAY_NOTCHES_REQ
-			(_stay_pins[sid] as Node3D).position.y = 4.2
-			(_stay_lines[sid] as Node3D).visible = false
+			_stay_pins[sid].position.y = 4.2
+			_stay_lines[sid].visible = false
 			stay_snapped.emit(sid, snapped_stay_count(), 3)
 			return
 
@@ -283,15 +288,15 @@ func _hit_stay(stay_id: String, strike_kind: String) -> void:
 	_storm_charge_ready = false
 	var now := mini(STAY_NOTCHES_REQ, int(_stay_notches.get(stay_id, 0)) + gain)
 	_stay_notches[stay_id] = now
-	(_stay_pins[stay_id] as Node3D).position.y = lerpf(0.8, 4.2, float(now) / float(STAY_NOTCHES_REQ))
+	_stay_pins[stay_id].position.y = lerpf(0.8, 4.2, float(now) / float(STAY_NOTCHES_REQ))
 	if now >= STAY_NOTCHES_REQ:
-		(_stay_lines[stay_id] as Node3D).visible = false
-		var snapped := snapped_stay_count()
-		stay_snapped.emit(stay_id, snapped, 3)
-		var step_idx := clampi(snapped, 0, PITCH_STEPS.size() - 1)
-		_play_sfx("lock_clunk", (_visual_anchors[stay_id] as Node3D).global_position, pow(2.0, float(PITCH_STEPS[step_idx]) / 12.0))
-		_spawn_ring((_visual_anchors[stay_id] as Node3D).global_position, 5.0, Palette.ARC)
-		if snapped >= 3:
+		_stay_lines[stay_id].visible = false
+		var broken := snapped_stay_count()
+		stay_snapped.emit(stay_id, broken, 3)
+		var step_idx := clampi(broken, 0, PITCH_STEPS.size() - 1)
+		_play_sfx("lock_clunk", _visual_anchors[stay_id].global_position, pow(2.0, float(PITCH_STEPS[step_idx]) / 12.0))
+		_spawn_ring(_visual_anchors[stay_id].global_position, 5.0, Palette.ARC)
+		if broken >= 3:
 			_open_core_window(false)
 			return
 	_set_state(State.DAMAGED, false)
@@ -303,8 +308,8 @@ func _on_rearm_reset() -> void:
 	_combo_timer = 0.0
 	_storm_charge_ready = false
 	for sid: String in _stay_pins:
-		(_stay_pins[sid] as Node3D).position.y = 0.8
-		(_stay_lines[sid] as Node3D).visible = true
+		_stay_pins[sid].position.y = 0.8
+		_stay_lines[sid].visible = true
 
 
 # ---- Continuous wind/storm/buoy dynamics ----
@@ -399,16 +404,16 @@ func _build_rig() -> void:
 	add_child(_hull_root)
 
 	# Sandstone mooring base + open steel mast tower.
-	_add_mesh(_hull_root, "MesaPlinth", CraftGeo.bevel_cyl(10.4, 11.2, 3.0, 6), sandstone, Vector3(0.0, 1.5, 0.0))
+	_put_mesh(_hull_root, "MesaPlinth", CraftGeo.bevel_cyl(10.4, 11.2, 3.0, 6), sandstone, Vector3(0.0, 1.5, 0.0))
 	# Four masts at the corners and a canvas wall between them: the middle is the ball's way.
 	for i in 4:
 		var px := 6.4 if i % 2 == 0 else -6.4
 		var pz := 5.4 if i < 2 else -5.4
-		_add_mesh(_hull_root, "MastPillar_%d" % i, CraftGeo.bevel_cyl(1.1, 1.35, 16.5, 8), mast_steel, Vector3(px, 11.2, pz))
-		_add_mesh(_hull_root, "StormSeam_%d" % i, CraftGeo.bevel_box(Vector3(0.38, 12.0, 0.38), 0.04), _seam_mat, Vector3(px * 0.9, 10.2, pz * 0.9))
+		_put_mesh(_hull_root, "MastPillar_%d" % i, CraftGeo.bevel_cyl(1.1, 1.35, 16.5, 8), mast_steel, Vector3(px, 11.2, pz))
+		_put_mesh(_hull_root, "StormSeam_%d" % i, CraftGeo.bevel_box(Vector3(0.38, 12.0, 0.38), 0.04), _seam_mat, Vector3(px * 0.9, 10.2, pz * 0.9))
 	for side: float in [-1.0, 1.0]:
-		_add_mesh(_hull_root, "WindWall_%s" % ("L" if side < 0.0 else "R"), CraftGeo.bevel_box(Vector3(2.0, 9.0, 14.4), 0.12), canvas, Vector3(side * 6.0, 4.5, 0.0))
-	_add_mesh(_hull_root, "CrownRing", CraftGeo.bevel_ring(7.4, 0.75, 0.65, 18), brass, Vector3(0.0, 19.2, 0.0))
+		_put_mesh(_hull_root, "WindWall_%s" % ("L" if side < 0.0 else "R"), CraftGeo.bevel_box(Vector3(2.0, 9.0, 14.4), 0.12), canvas, Vector3(side * 6.0, 4.5, 0.0))
+	_put_mesh(_hull_root, "CrownRing", CraftGeo.bevel_ring(7.4, 0.75, 0.65, 18), brass, Vector3(0.0, 19.2, 0.0))
 
 	# Overhead canopy arch (camera-cleared when entering bell deck).
 	var arch := _add_mesh(_hull_root, "CanopyArch", CraftGeo.bevel_box(Vector3(10.8, 2.6, 2.4), 0.10), canvas, Vector3(0.0, 12.6, 8.8))
@@ -423,7 +428,7 @@ func _build_rig() -> void:
 		pivot.position = Vector3(cos(ang) * 6.4, 18.8, sin(ang) * 6.4)
 		pivot.rotation.y = -ang
 		_hull_root.add_child(pivot)
-		_add_mesh(pivot, "SailSheet", CraftGeo.bevel_box(Vector3(1.2, 5.2, 4.4), 0.06), canvas, Vector3(1.8, 1.4, 0.0))
+		_put_mesh(pivot, "SailSheet", CraftGeo.bevel_box(Vector3(1.2, 5.2, 4.4), 0.06), canvas, Vector3(1.8, 1.4, 0.0))
 		_sail_petals.append(pivot)
 
 	# Hull BossTarget.
@@ -438,7 +443,7 @@ func _build_rig() -> void:
 	_rotor_hub.name = "RotorHub"
 	_rotor_hub.position = Vector3(0.0, 14.8, 0.0)
 	_hull_root.add_child(_rotor_hub)
-	_add_mesh(_rotor_hub, "HubDrum", CraftGeo.bevel_cyl(2.6, 2.6, 2.2, 10), brass, Vector3.ZERO)
+	_put_mesh(_rotor_hub, "HubDrum", CraftGeo.bevel_cyl(2.6, 2.6, 2.2, 10), brass, Vector3.ZERO)
 
 	var vane_specs := [
 		{"mode": "gust", "ang": 0.0, "col": Palette.ARC},
@@ -454,7 +459,7 @@ func _build_rig() -> void:
 		arm.name = "Vane_" + m_name
 		arm.rotation.y = ang
 		_rotor_hub.add_child(arm)
-		_add_mesh(arm, "Spoke", CraftGeo.bevel_box(Vector3(0.65, 0.65, 10.5), 0.05), mast_steel, Vector3(0.0, 0.0, 5.5))
+		_put_mesh(arm, "Spoke", CraftGeo.bevel_box(Vector3(0.65, 0.65, 10.5), 0.05), mast_steel, Vector3(0.0, 0.0, 5.5))
 		var tip := Node3D.new()
 		tip.name = "VaneTip"
 		tip.position = Vector3(0.0, 0.0, 11.2)
@@ -462,13 +467,13 @@ func _build_rig() -> void:
 		# Colour-independent silhouette carriers:
 		if m_name == "gust":
 			# Stepped triangular sail pennant.
-			_add_mesh(tip, "SailWide", CraftGeo.bevel_box(Vector3(0.6, 3.8, 4.2), 0.06), vmat, Vector3(0.0, 0.0, 0.0))
-			_add_mesh(tip, "SailTip", CraftGeo.bevel_box(Vector3(0.6, 2.0, 2.2), 0.05), canvas, Vector3(0.0, 0.0, 2.6))
+			_put_mesh(tip, "SailWide", CraftGeo.bevel_box(Vector3(0.6, 3.8, 4.2), 0.06), vmat, Vector3(0.0, 0.0, 0.0))
+			_put_mesh(tip, "SailTip", CraftGeo.bevel_box(Vector3(0.6, 2.0, 2.2), 0.05), canvas, Vector3(0.0, 0.0, 2.6))
 		elif m_name == "storm":
 			# Twin-prong zigzag copper lightning fork.
-			_add_mesh(tip, "ForkBase", CraftGeo.bevel_box(Vector3(2.8, 1.2, 1.6), 0.06), vmat, Vector3(0.0, 0.0, -0.4))
-			_add_mesh(tip, "ForkL", CraftGeo.bevel_box(Vector3(0.7, 3.8, 0.8), 0.05), vmat, Vector3(-1.2, 0.8, 1.2))
-			_add_mesh(tip, "ForkR", CraftGeo.bevel_box(Vector3(0.7, 3.8, 0.8), 0.05), vmat, Vector3(1.2, 0.8, 1.2))
+			_put_mesh(tip, "ForkBase", CraftGeo.bevel_box(Vector3(2.8, 1.2, 1.6), 0.06), vmat, Vector3(0.0, 0.0, -0.4))
+			_put_mesh(tip, "ForkL", CraftGeo.bevel_box(Vector3(0.7, 3.8, 0.8), 0.05), vmat, Vector3(-1.2, 0.8, 1.2))
+			_put_mesh(tip, "ForkR", CraftGeo.bevel_box(Vector3(0.7, 3.8, 0.8), 0.05), vmat, Vector3(1.2, 0.8, 1.2))
 		else:
 			# Hexagonal iron mooring reel.
 			_add_mesh(tip, "ReelDrum", CraftGeo.bevel_cyl(2.2, 2.2, 2.4, 6), vmat, Vector3.ZERO).rotation.x = PI * 0.5
@@ -486,7 +491,7 @@ func _build_rig() -> void:
 		stays_root.add_child(base)
 		var smat := Palette.solid(Palette.AMBER, 0.45)
 		_stay_mats[sid] = smat
-		_add_mesh(base, "WinchSpool", CraftGeo.bevel_cyl(2.0, 2.0, 3.8, 8), smat, Vector3.ZERO)
+		_put_mesh(base, "WinchSpool", CraftGeo.bevel_cyl(2.0, 2.0, 3.8, 8), smat, Vector3.ZERO)
 		var pin := _add_mesh(base, "TensionPin", CraftGeo.bevel_box(Vector3(0.7, 3.4, 0.7), 0.05), brass, Vector3(0.0, 0.8, -1.6))
 		_stay_pins[sid] = pin
 		var to_top: Vector3 = Vector3(0.0, 18.8, 0.0) - Vector3(STAY_OFFSETS[sid])
@@ -503,7 +508,7 @@ func _build_rig() -> void:
 	for i in NEEDLE_OFFSETS.size():
 		var nmat := Palette.solid(Palette.COBALT, 0.25)
 		_needle_mats.append(nmat)
-		_add_mesh(_needle_ring, "Needle_%d" % i, CraftGeo.bevel_cyl(0.45, 0.95, 9.0, 6), nmat, NEEDLE_OFFSETS[i] + Vector3.UP * 4.5)
+		_put_mesh(_needle_ring, "Needle_%d" % i, CraftGeo.bevel_cyl(0.45, 0.95, 9.0, 6), nmat, NEEDLE_OFFSETS[i] + Vector3.UP * 4.5)
 	_register_target("needle_ring", "needle", _needle_ring, Vector3(4.0, 9.0, 4.0), Vector2(2.4, 4.5))
 	_solid_at_drawings("needle_ring", Vector3(1.6, 9.0, 1.6), NEEDLE_OFFSETS.map(func(at: Vector3) -> Vector3: return at + Vector3.UP * 4.5))
 
@@ -514,7 +519,7 @@ func _build_rig() -> void:
 	_hull_root.add_child(_buoy_ring)
 	for i in 3:
 		var ang := float(i) * TAU / 3.0
-		_add_mesh(_buoy_ring, "Buoy_%d" % i, CraftGeo.bevel_box(Vector3(2.2, 2.2, 2.2), 0.12),
+		_put_mesh(_buoy_ring, "Buoy_%d" % i, CraftGeo.bevel_box(Vector3(2.2, 2.2, 2.2), 0.12),
 			canvas, Vector3(cos(ang) * 14.0, 0.0, sin(ang) * 14.0))
 	_register_target("buoy_ring", "buoy", _buoy_ring, Vector3(4.5, 3.0, 4.5), Vector2(2.4, 1.6))
 	_solid_at_drawings("buoy_ring", Vector3(2.2, 2.2, 2.2), [0.0, 1.0, 2.0].map(func(i: float) -> Vector3: return Vector3(cos(i * TAU / 3.0), 0.0, sin(i * TAU / 3.0)) * 14.0))
@@ -533,8 +538,8 @@ func _build_rig() -> void:
 	_bell_visual = Node3D.new()
 	_bell_visual.name = "CrownBellVisual"
 	_core_anchor.add_child(_bell_visual)
-	_add_mesh(_bell_visual, "BellCrown", CraftGeo.bevel_cyl(2.6, 1.3, 4.4, 10), _core_mat, Vector3.ZERO)
-	_add_mesh(_bell_visual, "BellClapper", CraftGeo.bevel_cyl(0.75, 0.75, 1.4, 8), charcoal, Vector3(0.0, -2.5, 0.0))
+	_put_mesh(_bell_visual, "BellCrown", CraftGeo.bevel_cyl(2.6, 1.3, 4.4, 10), _core_mat, Vector3.ZERO)
+	_put_mesh(_bell_visual, "BellClapper", CraftGeo.bevel_cyl(0.75, 0.75, 1.4, 8), charcoal, Vector3(0.0, -2.5, 0.0))
 	_register_target(_core_part_id, "core", _core_anchor, Vector3(5.2, 5.2, 5.2), Vector2(2.7, 2.6))
 	_build_lane(7.0, -7.2, 7.2, 6.0, sandstone, null)
 
@@ -542,13 +547,13 @@ func _build_rig() -> void:
 # ---- Procedural AnimationPlayer clips (Idle -> Damaged -> Core Exposed -> Jackpot Meltdown + Rearm / Collapse) ----
 
 func _build_anim_clips(lib: AnimationLibrary) -> void:
-	lib.add_animation("idle", _clip_idle())
-	lib.add_animation("damaged", _clip_damaged())
-	lib.add_animation("core_exposed", _clip_core_exposed())
-	lib.add_animation("core_exposed_loop", _clip_core_exposed_loop())
-	lib.add_animation("jackpot_meltdown", _clip_jackpot_meltdown())
-	lib.add_animation("rearm", _clip_rearm())
-	lib.add_animation("collapse", _clip_collapse())
+	_add_clip(lib, "idle", _clip_idle())
+	_add_clip(lib, "damaged", _clip_damaged())
+	_add_clip(lib, "core_exposed", _clip_core_exposed())
+	_add_clip(lib, "core_exposed_loop", _clip_core_exposed_loop())
+	_add_clip(lib, "jackpot_meltdown", _clip_jackpot_meltdown())
+	_add_clip(lib, "rearm", _clip_rearm())
+	_add_clip(lib, "collapse", _clip_collapse())
 
 
 func _clip_idle() -> Animation:
@@ -634,7 +639,7 @@ func _clip_collapse() -> Animation:
 
 # One target made of several things: it is solid where they are drawn, not in the middle between them.
 func _solid_at_drawings(id: String, size: Vector3, spots: Array) -> void:
-	var target := _targets[id] as BossTarget
+	var target := _targets[id]
 	for child in target.get_children():
 		if child is CollisionShape3D:
 			target.remove_child(child)
