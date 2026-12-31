@@ -64,6 +64,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
+const ShortFuse := preload("res://src/world/short_fuse.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
@@ -170,6 +171,7 @@ var interact
 var locks
 var activities
 var survey_posts: Node3D
+var short_fuse: ShortFuse
 var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
@@ -331,6 +333,9 @@ func setup(ctx_ref, staged := false) -> void:
 	survey_posts = SurveyPosts.new()
 	ctx.root.add_child(survey_posts)
 	survey_posts.setup(ctx)
+	short_fuse = ShortFuse.new()
+	ctx.root.add_child(short_fuse)
+	short_fuse.setup(ctx, _call_pack, func(tag: String): director.call_off(tag))
 	goal_mast = GoalMast.new()
 	ctx.root.add_child(goal_mast)
 	bowl_approach = BowlApproach.new()
@@ -525,11 +530,17 @@ func _process(_delta: float) -> void:
 		return
 
 
+func _call_pack(kind: String, count: int, way: Vector2, tag: String) -> void:
+	var ball: Vector3 = ctx.player.shown_position()
+	director.request_arrivals(kind, count, Vector2(ball.x, ball.z), way, "", tag)
+
+
 func _build_trail(stage: int, _retry: bool) -> void:
 	var planned := {}
 	if BowlApproach.on(ctx):
 		planned = BowlApproach.plan_for(terrain.map_for(stage), terrain.height, terrain.park_rows(stage))
-	survey_posts.build(stage, BowlApproach.taken(planned) if not planned.is_empty() else [])
+	var reserved: Array = BowlApproach.taken(planned) if not planned.is_empty() else []
+	survey_posts.build(stage, reserved + short_fuse.stand(stage))
 	bowl_approach.build(stage, planned)
 
 

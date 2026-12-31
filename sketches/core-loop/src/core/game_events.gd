@@ -196,6 +196,8 @@ signal heat_laid(works: Node3D)
 signal great_ball_rolls(ball: Node3D)
 # Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.
 signal prizes_hung(prizes: Node3D)
+# The frame with the short fuse stands in this park. `fuse` is the one ShortFuse of the game.
+signal fuse_laid(fuse: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal

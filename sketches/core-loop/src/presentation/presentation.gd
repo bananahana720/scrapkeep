@@ -2,6 +2,7 @@ extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
+const FuseView := preload("res://src/presentation/fuse_view.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
@@ -200,6 +201,7 @@ func setup(ctx_ref, staged := false) -> void:
 			var show := PrizeView.new()
 			prizes.add_child(show)
 			show.show_prizes(prizes, audio))
+		ctx.events.fuse_laid.connect(_show_fuse)
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
@@ -324,6 +326,13 @@ func setup(ctx_ref, staged := false) -> void:
 
 
 # A room with a light of its own stands in the park.
+func _show_fuse(fuse: Node3D) -> void:
+	if fuse.get_child_count() == 0:
+		var show := FuseView.new()
+		fuse.add_child(show)
+		show.show_fuse(ctx, fuse, audio)
+
+
 func has_lit_room() -> bool:
 	return not get_tree().get_nodes_in_group(PipeLook.ROOM_GROUP).is_empty()
 
