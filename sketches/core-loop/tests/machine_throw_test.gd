@@ -10,6 +10,7 @@ extends "res://tests/graze_test.gd"
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const RAM_MPS := 24.0
 const BEAT_S := 0.4
 const WAIT_S := 0.3
@@ -29,6 +30,8 @@ func _suite() -> String:
 func _all() -> void:
 	_game.combat.heft_override = 1.0
 	_game.player.source = _source
+	# The tools torn off the last wrecks would strike the row as well.
+	TornTools.on = false
 	MusicBeat.heard = func() -> Vector2: return Vector2(_since_beat, BEAT_S)
 	ChallengeDials.set_overrides({"beat.answer": 0.0 if T.plant_active("--plant-off") else 1.0}, true)
 	_game.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void: _hit.append(victim.get_instance_id()))
