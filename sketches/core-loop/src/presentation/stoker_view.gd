@@ -258,7 +258,7 @@ func _dress() -> void:
 	_cart = Node3D.new()
 	var cart: Node3D = COAL_CART_SCENE.instantiate()
 	_cart.add_child(cart)
-	for corner: String in ["BL", "BR", "FL", "FR"]:
+	for corner: String in ["BL", "FL"]:
 		_turning.append(cart.find_child("CoalCart_W" + corner, true, false) as Node3D)
 	_cart_was = crew.cart_at
 	add_child(_cart)

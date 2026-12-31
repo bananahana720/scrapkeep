@@ -105,11 +105,10 @@ func _run() -> void:
 	var glass: GeometryInstance3D = pictures[4]
 	var push: Variant = glass.get_instance_shader_parameter("push")
 	var _aside := t.check("hot glass swings aside from a ball that goes by", push is Vector3 and push.x < -0.03, str(push))
-	var puffs := view.fresh_steam()
 	ball.at = Vector3(0, 1, 300)
 	go.call(0.1)
 	t.check("a burst bubble is gone", not pictures[4].visible)
-	var _steams := t.check("and steams where it was", view.fresh_steam() == puffs + 1, "%d clouds before, %d after" % [puffs, view.fresh_steam()])
+	var _steams := t.check("and steams where it was", view.get_children().any(func(part: Node) -> bool: return part.name.begins_with("Steam") and (part as Node3D).global_position.distance_to(Vector3(0, 1, 300)) < 4.0))
 	ball.at = Vector3(0, 1, 200)
 	works.rows[3].wait = 0.05
 	go.call(0.2)

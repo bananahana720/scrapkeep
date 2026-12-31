@@ -385,14 +385,10 @@ func _steam(at: Vector3, heat: float) -> void:
 	one.t = 0.0
 
 
-# How many clouds of steam have just been let off.
-func fresh_steam() -> int:
-	return _clouds.filter(func(one: Dictionary) -> bool: return one.t < 0.3).size()
-
-
 func _dress_steam() -> void:
 	for i in CLOUDS:
 		var on := Node3D.new()
+		on.name = "Steam%d" % i
 		add_child(on)
 		on.top_level = true
 		var steam := BlastDust.new()
