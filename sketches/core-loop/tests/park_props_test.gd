@@ -1402,7 +1402,7 @@ func _check_prepare(file: Dictionary, kit: Dictionary, world: Dictionary, list: 
 	_t.check("prepare reads no mesh", ParkProps._meshes.is_empty(), str(ParkProps._meshes.size()))
 	var paths: Array = out.get("paths", [])
 	var meshes := paths.map(func(path: String): return ParkProps._mesh(path))
-	_t.check("prepare lists the meshes, and each reads on the main thread", not paths.is_empty() and not meshes.has(null), "%d paths" % paths.size())
+	_t.check("prepare lists the meshes, and each reads on the main thread", not paths.is_empty() and meshes.all(is_instance_valid), "%d paths" % paths.size())
 	var holder := Node3D.new()
 	for job: Dictionary in ParkProps.jobs(out["list"], false):
 		ParkProps.build_job(holder, job, out["kit"], false)
