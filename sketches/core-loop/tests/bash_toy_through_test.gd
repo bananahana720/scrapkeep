@@ -49,6 +49,8 @@ func _run() -> void:
 		await _pass(id, 36.0, 0.0, 2)
 		await _pass(id, 16.0, 0.0, 1)
 		await _pass(id, 36.0, 2.4, 1)
+		await _pass(id, 30.0, 3.7, 1)
+		await _stays(id)
 	quit(_t.verdict())
 
 
@@ -94,3 +96,25 @@ func _pass(id: String, speed: float, beside: float, plates: int) -> void:
 	var name := "%s at %.0f m/s, %.1f m beside" % [id, speed, beside]
 	_t.eq("%s takes" % name, took[0], plates)
 	_t.check("%s comes out as fast as it went in" % name, at_door > 0.0 and out >= at_door * KEEPS, "%.1f in, %.1f out" % [at_door, out])
+
+
+# A ball that stops inside is never shut in: the toy waits, and the ball can still roll out at the back.
+func _stays(id: String) -> void:
+	var toy: Node3D = _yard.bash_toy
+	toy.reset_state()
+	toy.force_state("core_exposed")
+	for i in ceili(Engine.physics_ticks_per_second * 1.3):
+		await physics_frame
+	_src.hold = {}
+	var way: Vector3 = -toy.global_basis.z
+	for i in Engine.physics_ticks_per_second * 14:
+		if toy.to_local(_game.player.ball_position()).z < -7.0 or i == 0:
+			_game.player.reset_to(toy.to_global(Vector3(0.0, 4.4, -2.0)), way)
+		await physics_frame
+	var here: Vector3 = toy.to_local(_game.player.ball_position())
+	_t.check("%s holds up the ball that stays inside" % id, here.y > 3.2, str(here))
+	_src.hold = {"move": Vector2(0.0, 1.0)}
+	for i in Engine.physics_ticks_per_second * 5:
+		await physics_frame
+	here = toy.to_local(_game.player.ball_position())
+	_t.check("%s lets it out at the back" % id, here.z < -11.0, "%s %s" % [here, toy.state_name()])

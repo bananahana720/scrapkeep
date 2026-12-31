@@ -896,7 +896,7 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 					_bridge_landed = false
 					_set_state(State.REARM, false)
 				return
-			if state_clock >= REARM_CLIP_S:
+			if state_clock >= REARM_CLIP_S and not (_lane != null and _lane.inside(_ball_now)): # it never shuts on the ball
 				_lock_notches = {"lock_l": 0, "lock_r": 0}
 				_lock_yaw_target = {"lock_l": 0.0, "lock_r": 0.0}
 				_posture.close()

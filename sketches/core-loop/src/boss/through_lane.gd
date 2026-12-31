@@ -8,7 +8,9 @@ const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 
 const CLEAN_MPS := 28.0
 const CLEAN_OFF_M := 1.6
-const TOUCH_M := 3.6
+const TOUCH_M := 4.6
+# Farther than this in one step is a ball that was put somewhere, not one that rolled.
+const STEP_MOST_M := 3.0
 const DECK_HALF_LEN := 10.2
 const DOOR_LIFT_M := 9.0
 const DOOR_LIFT_MPS := 14.0
@@ -36,13 +38,11 @@ func setup(deck_y: float, half_w: float, wall_out: float, back: float, front: fl
 	_door = door
 	if door != null:
 		_door_home = door.position.y
-	_body = StaticBody3D.new()
-	_body.name = "LaneBody"
-	_body.collision_layer = 0
-	_body.collision_mask = 0
-	add_child(_body)
+	_body = _solid("LaneWalls", 0)
+	# The deck is drawn all the time, so it is solid all the time.
+	var floor_body := _solid("LaneFloor", 1)
 	var deck := Vector3(half_w * 2.0, deck_y + 0.5, DECK_HALF_LEN * 2.0)
-	_box(deck, Vector3(0.0, (deck_y - 0.5) * 0.5, 0.0))
+	_box(floor_body, deck, Vector3(0.0, (deck_y - 0.5) * 0.5, 0.0))
 	var view := MeshInstance3D.new()
 	view.name = "LaneDeck"
 	view.mesh = CraftGeo.bevel_box(deck, 0.05)
@@ -50,16 +50,25 @@ func setup(deck_y: float, half_w: float, wall_out: float, back: float, front: fl
 	view.position = Vector3(0.0, (deck_y - 0.5) * 0.5, 0.0)
 	add_child(view)
 	for side: float in [-1.0, 1.0]:
-		_box(Vector3(wall_out - half_w, deck_y + wall_h, front - back), Vector3(side * (half_w + wall_out) * 0.5, (deck_y + wall_h) * 0.5, (front + back) * 0.5))
+		_box(_body, Vector3(wall_out - half_w, deck_y + wall_h, front - back), Vector3(side * (half_w + wall_out) * 0.5, (deck_y + wall_h) * 0.5, (front + back) * 0.5))
 
 
-func _box(size: Vector3, at: Vector3) -> void:
+func _solid(body_name: String, layer: int) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = body_name
+	body.collision_layer = layer
+	body.collision_mask = 0
+	add_child(body)
+	return body
+
+
+func _box(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
 	shape.shape = box
 	shape.position = at
-	_body.add_child(shape)
+	body.add_child(shape)
 
 
 func set_open(on: bool) -> void:
@@ -90,7 +99,7 @@ func inside(ball_local: Vector3) -> bool:
 func crosses(ball_local: Vector3, core_local: Vector3) -> bool:
 	var from := _was
 	_was = ball_local
-	if not open or not ball_local.is_finite() or not from.is_finite():
+	if not open or not ball_local.is_finite() or not from.is_finite() or from.distance_to(ball_local) > STEP_MOST_M:
 		return false
 	return Geometry3D.get_closest_point_to_segment(core_local, from, ball_local).distance_to(core_local) <= TOUCH_M
 

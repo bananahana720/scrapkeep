@@ -663,7 +663,7 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 						anim_player.seek(0.0, true)
 				else:
 					state_clock = 0.0
-			elif state_clock >= _rearm_clip_s:
+			elif state_clock >= _rearm_clip_s and not (_lane != null and _lane.inside(_ball_now)): # it never shuts on the ball
 				_on_rearm_reset()
 				_set_state(State.IDLE, false)
 		State.COLLAPSED:
