@@ -19,6 +19,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HungScarf := preload("res://src/world/hung_scarf.gd")
 const Struck := preload("res://src/world/struck.gd")
 const Broken := preload("res://src/world/broken.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
@@ -142,10 +143,14 @@ class Cage extends "res://src/world/device.gd":
 			_build_greybox()
 		else:
 			_build_model(kit)
-		_scarf = RescueSite._scarf()
+		# Whoever sat here leaves a scarf: a pilot the one it wears, anybody else the keeper's.
+		var wearer := String(spec.get("pilot", "")) if guest == "" else ""
+		_scarf = HungScarf.new() if HungScarf.worn.has(wearer) else RescueSite._scarf()
 		if _scarf != null:
 			_scarf.position = SCARF_AT
 			add_child(_scarf)
+			if _scarf is HungScarf:
+				_scarf.setup(wearer, global_position.y)
 		var done: bool = owner_site != null and owner_site.is_done(quest)
 		if done:
 			spent = true

@@ -66368,6 +66368,50 @@
    }
   },
   {
+   "id": "trace_wall_line_a_colour.png",
+   "path": "res://assets/textures/traces/wall_line_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_line_a_surface.png",
+   "path": "res://assets/textures/traces/wall_line_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_line_b_colour.png",
+   "path": "res://assets/textures/traces/wall_line_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_line_b_surface.png",
+   "path": "res://assets/textures/traces/wall_line_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
    "id": "trace_wall_split_colour.png",
    "path": "res://assets/textures/traces/wall_split_colour.png",
    "class": "texture",
@@ -71177,6 +71221,10 @@
   "trace_wall_knock_c_colour.png",
   "trace_wall_knock_c_normal.png",
   "trace_wall_knock_c_surface.png",
+  "trace_wall_line_a_colour.png",
+  "trace_wall_line_a_surface.png",
+  "trace_wall_line_b_colour.png",
+  "trace_wall_line_b_surface.png",
   "trace_wall_split_colour.png",
   "trace_wall_split_normal.png",
   "trace_wall_split_surface.png",
