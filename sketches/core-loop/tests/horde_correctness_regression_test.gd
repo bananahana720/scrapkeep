@@ -183,8 +183,8 @@ func _test_lod_bands() -> void:
 		other.set_hitstop_frozen(true)
 	for i in 3:
 		await physics_frame
-	_t.check("A near fighter stays whole just inside 55 m", probes[0].is_whole() and not probes[0].is_proxy_rendered())
-	_t.check("Beyond 55 m a fighter joins the middle rank", probes[1].lod_tier == EnemyBase.LodTier.MID and not probes[1].is_whole())
+	var _near: bool = _t.check("A near fighter stays whole just inside 55 m", probes[0].is_whole() and not probes[0].is_proxy_rendered())
+	var _beyond: bool = _t.check("Beyond 55 m a fighter joins the middle rank", probes[1].lod_tier == EnemyBase.LodTier.MID and not probes[1].is_whole())
 	_t.eq("A fighter stays mid just inside 120 m", probes[2].lod_tier, EnemyBase.LodTier.MID)
 	_t.eq("Beyond 120 m a fighter switches to far", probes[3].lod_tier, EnemyBase.LodTier.FAR)
 	_t.check("The mid fighter remains hittable before its far proxy takes over",

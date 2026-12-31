@@ -178,7 +178,7 @@ func _run() -> void:
 		for tick in 24:
 			await physics_frame
 			crowd.step(dt, runners)
-		var near := runners.filter(func(runner): return runner.lod_tier == Enemy.LodTier.NEAR or runner.is_whole())
+		var near := runners.filter(func(runner: Enemy) -> bool: return runner.lod_tier == Enemy.LodTier.NEAR or runner.is_whole())
 		t.eq("all close bodies are present at %d Hz" % hz, near.size(), 24)
 		var start := near.map(func(runner): return runner.position.x)
 		var clocks := near.map(func(runner): return runner.decision_s)
@@ -198,7 +198,7 @@ func _run() -> void:
 		for i in near.size():
 			clock_error = maxf(clock_error, absf(near[i].decision_s - clocks[i] - 1.0))
 		# Past the nearest eight one decides anew in every sixteenth tick.
-		t.check("one second of steering at %d Hz" % hz, clock_error < 16.0 * dt, "off by %.3f s" % clock_error)
+		var _steered: bool = t.check("one second of steering at %d Hz" % hz, clock_error < 16.0 * dt, "off by %.3f s" % clock_error)
 		t.check("all near runners hold 3 m/s every tick at %d Hz" % hz, error < 0.002, "peak position error %.4f m" % error)
 		for tick in hz:
 			await physics_frame
