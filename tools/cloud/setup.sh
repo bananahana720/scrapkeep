@@ -47,16 +47,21 @@ if ! python3 -I -c 'import bpy, sys; sys.exit(bpy.app.version_string != "5.2.2 L
 fi
 
 # Five plugins with game-development skills (Apache-2.0), pinned to one commit. Which one fits which work:
-# .claude/skills/pick-game-skill/SKILL.md.
+# .claude/skills/pick-game-skill/SKILL.md. They are advice, so a failure here warns and never stops the setup.
+# The stamp is written after the last install, so a half-finished one is tried again at the next start.
 skills="$toolchain/gamedev-skills"
 pin=1963ef1e45628f2e7ade9acf23ef5f2cb09c0c74
-if command -v claude >/dev/null && [ "$(git -C "$skills" rev-parse HEAD 2>/dev/null)" != "$pin" ]; then
-  rm -rf "$skills"
-  git init --quiet "$skills"
-  git -C "$skills" fetch --quiet --depth 1 https://github.com/gamedev-skills/awesome-gamedev-agent-skills "$pin"
-  git -C "$skills" checkout --quiet FETCH_HEAD
-  claude plugin marketplace add "$skills"
+install_skills() {
+  rm -rf "$skills" "$skills.done" &&
+    git init --quiet "$skills" &&
+    git -C "$skills" fetch --quiet --depth 1 https://github.com/gamedev-skills/awesome-gamedev-agent-skills "$pin" &&
+    git -C "$skills" checkout --quiet FETCH_HEAD &&
+    claude plugin marketplace add "$skills" || return 1
   for plugin in router godot disciplines genres workflows; do
-    claude plugin install "$plugin@awesome-gamedev-agent-skills"
+    claude plugin install "$plugin@awesome-gamedev-agent-skills" || return 1
   done
+  echo "$pin" > "$skills.done"
+}
+if command -v claude >/dev/null && [ "$(cat "$skills.done" 2>/dev/null)" != "$pin" ]; then
+  install_skills || echo "scrapkeep setup: game-development skills not installed; the next start tries again" >&2
 fi
