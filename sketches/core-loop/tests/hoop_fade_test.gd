@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60
+# guards: src/world/contraptions.gd step _drop_ball begin
 extends SceneTree
 
 # Checks HoopFade's lazy child DepthPre lifecycle:
@@ -13,10 +14,10 @@ extends SceneTree
 #     behind it stays whole. From there it thins from picture to picture, also at a ride's speed. Drawn, this is measured on the picture; headless, on the paints.
 #   - of two parks' machines in the tree, neither one that was never stepped nor one that was left after its steps makes a thing
 #     before the ball of the park in play whole
-# PLANT --plant-unlit -> [a hoop that starts to thin keeps its paint]
-# PLANT --plant-no-shade -> [a hoop that is gone at the lens still has its shadow]
-# PLANT --plant-uneven -> [it thins evenly before a bright sky]
-# PLANT --plant-dead-lives -> [a dead hoop is as dark while it thins]
+# PLANT --plant-unlit -> [metal, live: a hoop that starts to thin keeps its paint, part 0], [ash, dead: a hoop that starts to thin keeps its paint, part 1]
+# PLANT --plant-no-shade -> [metal: a hoop that is gone at the lens still has its shadow], [ash: a hoop that is gone at the lens still has its shadow]
+# PLANT --plant-uneven -> [metal: it thins evenly before a bright sky], [ash: it thins evenly before a bright sky]
+# PLANT --plant-dead-lives -> [metal, dead: a dead hoop is as dark while it thins], [ash, dead: a dead hoop is as dark while it thins]
 # PLANT --plant-at-once -> [a ball flies through: it thins from picture to picture]
 # PLANT --plant-no-calm -> [a ball flies through: it does not flicker]
 # PLANT --plant-depth-first -> [a mast before the ball thins as one piece: the ball's glass comes first, then its depth, then its colour]
@@ -382,7 +383,9 @@ func _check_paint(holder: Node3D, cam: Camera3D, paint: String) -> void:
 	await _check_glass(cam, thin, view, glass, kind)
 	glass.visible = false
 	await _check_shadow(cam, whole, thin, view, sun, kind)
-	if not AppShell.headless():
+	if AppShell.headless():
+		await _check_even_paint(cam, whole, thin, kind)
+	else:
 		await _check_even(cam, whole, thin, sky.environment, kind)
 	for node: Node in [whole, thin, glass, sun, sky]:
 		node.free()
@@ -554,14 +557,7 @@ func _check_even(cam: Camera3D, whole: Node3D, thin: Node3D, sky: Environment, k
 	var levels: Array[float] = [_level(was, places)]
 	for k in ceili(0.4 / a_picture):
 		if T.plant_active("--plant-uneven"):
-			var linear := maxf(0.25, 1.0 - (k + 1) * a_picture / 0.12)
-			var view := thin.find_child("ShackleRing", true, false) as MeshInstance3D
-			if k > 0:
-				thin.get_node("HoopFade").set_process(false)
-			view.set_instance_shader_parameter("hoop_alpha", linear)
-			for i in view.mesh.get_surface_count():
-				if view.get_active_material(i) is BaseMaterial3D:
-					view.get_active_material(i).albedo_color.a = linear
+			_thin_unevenly(thin, k)
 		await RenderingServer.frame_post_draw
 		levels.append(_level(root.get_texture().get_image(), places))
 	_save("%s_even" % kind, root.get_texture().get_image())
@@ -570,6 +566,43 @@ func _check_even(cam: Camera3D, whole: Node3D, thin: Node3D, sky: Environment, k
 		most = maxf(most, (levels[k + 1] - levels[k]) / (levels[-1] - levels[0]))
 	_t.check("%s: it thins evenly before a bright sky" % kind, places.size() > 500 and levels[-1] - levels[0] > 0.3 and most < 18.0 * a_picture,
 			"%d places, %.2f of the change in one picture: %s" % [places.size(), most, levels.slice(0, 16).map(func(v: float) -> float: return snappedf(v, 0.01))])
+
+
+# The same without a picture: how far its paint is on the way, as the eye sees it. What comes before the ball at once is late.
+func _check_even_paint(cam: Camera3D, whole: Node3D, thin: Node3D, kind: String) -> void:
+	cam.look_at_from_position(Vector3(RINGS_R, 0.0, 7.0), Vector3(RINGS_R, 0.0, 0.0), Vector3.UP)
+	HoopFade.set_ball(Vector3.ZERO, 0.0)
+	whole.visible = false
+	thin.visible = true
+	var a_picture := root.get_process_delta_time()
+	for k in ceili(0.5 / a_picture):
+		await process_frame
+	HoopFade.set_ball(Vector3(RINGS_R, 0.0, -4.0), 0.9)
+	var view := thin.find_child("ShackleRing", true, false) as MeshInstance3D
+	var levels: Array[float] = [EvenFade.gone(_seen(view))]
+	for k in ceili(0.4 / a_picture):
+		await process_frame
+		if T.plant_active("--plant-uneven"):
+			_thin_unevenly(thin, k)
+		levels.append(EvenFade.gone(_seen(view)))
+	var most := 0.0
+	for k in levels.size() - 1:
+		most = maxf(most, levels[k + 1] - levels[k])
+	_ask("%s: it thins evenly before a bright sky" % kind, levels[-1] - levels[0] > 0.8 and most < 1.1 * a_picture / HoopFade.LATE_S,
+			"%.2f of the way in one picture: %s" % [most, levels.slice(0, 16).map(func(v: float) -> float: return snappedf(v, 0.01))])
+
+
+# As much less in every picture, which the eye sees as one jump at the start.
+func _thin_unevenly(thin: Node3D, k: int) -> void:
+	var linear := maxf(0.25, 1.0 - (k + 1) * root.get_process_delta_time() / 0.12)
+	var view := thin.find_child("ShackleRing", true, false) as MeshInstance3D
+	if k > 0:
+		thin.get_node(^"HoopFade").set_process(false)
+	view.set_instance_shader_parameter("hoop_alpha", linear)
+	for i in view.mesh.get_surface_count():
+		var paint := view.get_active_material(i) as BaseMaterial3D
+		if paint != null:
+			paint.albedo_color.a = linear
 
 
 static func _level(shot: Image, places: Array[Vector2i]) -> float:
