@@ -190,6 +190,7 @@ func _run() -> void:
 	_gauges()
 	_game.hud.stop_ring.deaf = T.plant_active("--plant-over-spike")
 	_ordinary_and_spike()
+	_no_other_place()
 	for hz in [60, 90, 120]:
 		_edge(hz)
 		_spike_round(hz)
@@ -384,6 +385,27 @@ func _ordinary_and_spike() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("an ordinary key is off the red spike", moved.size() == 1 and not moved[0].intersects(usual[0]), "%s, spike %s" % [moved, usual])
 	ring.boxes.clear()
+
+
+# Red over every place the big key has: it goes past the red, on the shorter side, and stays on the screen.
+func _no_other_place() -> void:
+	_game.hud.stop_warning.urgent = "boost"
+	var ring := _game.hud.stop_ring
+	var screen := _view_port.get_visible_rect()
+	for shift: float in [-60.0, 170.0]:
+		ring.boxes.clear()
+		_keys.new_run()
+		_attack([])
+		_keys.step(0.016, _view({"boost": true}))
+		ring.boxes = [Rect2(screen.size.x * 0.5 - 450.0 + shift, 0.0, 900.0, screen.size.y)]
+		_keys.step(0.016, _view({"boost": true}))
+		var key := _keys.word_rects()[0]
+		@warning_ignore("return_value_discarded")
+		_t.check("with red over all its places the big key goes past it, to the %s" % ("right" if shift < 0.0 else "left"),
+			key.has_area() and screen.encloses(key) and not key.intersects(ring.boxes[0]) and signf(key.position.x - ring.boxes[0].position.x) == -signf(shift), "%s, red %s" % [key, ring.boxes])
+	ring.boxes.clear()
+	_game.hud.stop_warning.urgent = ""
+	_keys.new_run()
 
 
 func _new_move(size: Vector2i) -> void:
