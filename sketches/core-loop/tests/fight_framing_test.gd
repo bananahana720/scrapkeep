@@ -4,6 +4,7 @@ extends SceneTree
 # The picture goes beside the ball while the player shoots and back when they stop, and farther out in a fight. Where a
 # shot lands never moves with it.
 # PLANT --plant-behind-ball -> [the ball leaves the crosshair free]
+# PLANT --plant-no-wall -> [a wall beside the ball keeps the lens on this side of it]
 # PLANT --plant-no-wait -> [a pause between two shots does not move the picture]
 
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -14,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 
 const RATES: Array[int] = [60, 90, 120]
 const TARGET_M := 30.0
-const WALL_AT := Vector3(1.9, 0.0, 0.0)
+const WALL_AT := Vector3(1.4, 0.0, 0.0)
 
 var _t := T.new("fight_framing_test")
 var _values: CameraTuning = CameraTuning.live()
@@ -32,6 +33,11 @@ class Target:
 
 	func shown_position() -> Vector3:
 		return Vector3.ZERO
+
+
+class Room extends Node3D:
+	func hold_lens(point: Vector3, _share := 0.0) -> Vector3:
+		return point
 
 
 func _initialize() -> void:
@@ -53,7 +59,9 @@ func _physics_process(_delta: float) -> bool:
 	if _ticks == 3:
 		for hz in RATES:
 			_picture(hz)
-		_wall.position = WALL_AT + Vector3.RIGHT * 0.5
+		_into_a_room()
+		if not T.plant_active("--plant-no-wall"):
+			_wall.position = WALL_AT + Vector3.RIGHT * 0.5
 	elif _ticks == 6:
 		_beside_a_wall()
 		_values.restore()
@@ -68,7 +76,7 @@ func _dials(hz: int) -> void:
 	var last := 0.0
 	var steady := true
 	for i in hz >> 1:
-		dials.tell(true, true)
+		dials.tell(true, not T.plant_active("--plant-no-wait"))
 		dials.step(step)
 		steady = steady and dials.shoot >= last and dials.shoot <= 1.0
 		last = dials.shoot
@@ -77,9 +85,7 @@ func _dials(hz: int) -> void:
 	_check("the way over is the same at every rate, %d Hz" % hz, absf(last - expected) < 0.001, "%.4f, expected %.4f" % [last, expected])
 	var least := 1.0
 	for i in hz * 2:
-		if T.plant_active("--plant-no-wait"):
-			dials._shoot_left = 0.0
-		dials.tell(false, true)
+		dials.tell(false, not T.plant_active("--plant-no-wait"))
 		dials.step(step)
 		if i > hz >> 1:
 			least = minf(least, dials.shoot)
@@ -112,7 +118,7 @@ func _run(camera: ChaseCamera, hz: int, told: bool) -> void:
 # arms only move in physics steps, so the lens is put where they will hold it.
 func _seen(camera: ChaseCamera) -> Dictionary:
 	var lens := camera.arm.global_transform * Vector3(0.0, 0.0, camera.arm.spring_length)
-	var ahead := camera._sight.global_position + camera.aim_forward() * TARGET_M
+	var ahead := camera.aim_origin() + camera.aim_forward() * TARGET_M
 	var way := (ahead - lens).normalized()
 	return {"ball": rad_to_deg(way.angle_to(-lens)), "edge": rad_to_deg(asin(1.0 / lens.length())), "lens": lens,
 		"off": rad_to_deg(asin(absf(way.dot(camera.cam.global_basis.x))))}
@@ -151,9 +157,28 @@ func _picture(hz: int) -> void:
 	told.free()
 
 
+# A room has its own place for the lens. The picture does not turn there in one step.
+func _into_a_room() -> void:
+	var camera := _rig()
+	_run(camera, 90, true)
+	var most := 0.0
+	var room := Room.new()
+	root.add_child(room)
+	for closed: Node3D in [room, null]:
+		camera.set_room(closed)
+		for i in RATES[1]:
+			var was := camera.cam.rotation.y
+			camera.follow_fight(true, true)
+			camera._process(1.0 / RATES[1])
+			most = maxf(most, absf(rad_to_deg(camera.cam.rotation.y - was)))
+	_check("into a room and out again the picture turns smoothly", most > 0.0 and most < 0.3, "%.2f degrees in one picture" % most)
+	camera.free()
+	room.free()
+
+
 func _beside_a_wall() -> void:
 	var camera := _rig()
 	_run(camera, 90, true)
 	var reach := camera.global_position.x + ChaseCamera.PROBE_RADIUS
-	_check("a wall beside the ball keeps the lens on this side of it", reach <= WALL_AT.x + 0.05 and reach > 0.8, "reaches %.2f, wall at %.2f" % [reach, WALL_AT.x])
+	_check("a wall beside the ball keeps the lens on this side of it", reach <= WALL_AT.x + 0.05 and reach > 0.9, "reaches %.2f, wall at %.2f" % [reach, WALL_AT.x])
 	camera.free()

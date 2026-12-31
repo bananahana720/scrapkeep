@@ -37,6 +37,7 @@ const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
 const SIDE_IN_RATE := 18.0
 const SIDE_OUT_RATE := 3.0
+const ROOM_GATE_RATE := 3.0
 const PROFILE_EASE := 5.0
 const GLANCE_SECONDS := 0.9
 const GLANCE_PITCH := -0.16
@@ -307,6 +308,7 @@ var _wall_ray := PhysicsRayQueryParameters3D.new()
 var _floor_ray := PhysicsRayQueryParameters3D.new()
 var _exit_side := 0.0
 var _framing := FightFraming.new()
+var _outside := 1.0  # 0 in a room, where the lens has a place of its own, 1 outside, and eased between the two.
 var _side_room := 1.0  # How much of the way beside the ball is free for the lens.
 # How long this picture lasts. The final picture pass eases by the same step as the chase itself.
 var _picture_s := 0.0
@@ -456,6 +458,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_glance_subject = null
 	_framing.clear()
 	_side_room = 1.0
+	_outside = 1.0
 	if is_inside_tree():
 		reset_physics_interpolation()
 		if arm != null and arm.is_inside_tree():
@@ -810,21 +813,26 @@ func follow_fight(shooting: bool, fighting: bool) -> void:
 
 
 func _framed(share: float) -> float:
-	var still := room() != null or reduced_motion or MotionPrefs.reduced_motion
-	return 0.0 if still else share * values.fight_view * (1.0 - shoulder_blend)
+	var still := reduced_motion or MotionPrefs.reduced_motion
+	return 0.0 if still else share * values.fight_view * smoothstep(0.0, 1.0, _outside) * (1.0 - shoulder_blend)
 
 
 # While the player shoots the lens stands beside the ball and not behind it, so the ball does not cover what they shoot at.
 # A wall there keeps it nearer.
-func _beside_ball(ball: Vector3, right: Vector3, shoot: float, delta: float) -> Vector3:
+func _beside_ball(pivot: Vector3, right: Vector3, shoot: float, delta: float) -> Vector3:
 	if shoot <= 0.0 or not is_inside_tree():
 		_side_room = 1.0
 		return Vector3.ZERO
 	var way := right * values.shoot_side_m + Vector3.UP * values.shoot_up_m
-	_query.transform = Transform3D(Basis.IDENTITY, ball + Vector3.UP * 0.8)
-	_query.motion = way
-	var free := get_world_3d().direct_space_state.cast_motion(_query)
-	var share: float = free[0] if free.size() > 0 else 1.0
+	var space := get_world_3d().direct_space_state
+	_query.transform = Transform3D(Basis.IDENTITY, pivot)
+	_query.motion = Vector3.ZERO
+	var share := 0.0
+	# A cast that starts inside something finds nothing in its way.
+	if space.get_rest_info(_query).is_empty():
+		_query.motion = way
+		var free := space.cast_motion(_query)
+		share = free[0] if free.size() > 0 else 1.0
 	_side_room = lerpf(_side_room, share, 1.0 - exp(-(SIDE_IN_RATE if share < _side_room else SIDE_OUT_RATE) * delta))
 	return way * shoot * _side_room
 
@@ -902,6 +910,7 @@ func _process(delta: float) -> void:
 	var flat_speed := flat_vel.length()
 	_follow_sight(delta, ball, flat_vel, shoulder, fraction)
 	_framing.step(delta)
+	_outside = move_toward(_outside, 0.0 if room() != null else 1.0, ROOM_GATE_RATE * delta)
 	var shoot := _framed(_framing.shoot)
 	var fight := _framed(_framing.fight)
 	var rolling := _roll_framing(flat_speed)
@@ -943,7 +952,9 @@ func _process(delta: float) -> void:
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
-	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right) + _beside_ball(ball, right, shoot, delta))
+	var aside := _subject_offset(ball, right)
+	aside += _beside_ball(ball + Vector3.UP * 0.8 + aside, right, shoot, delta)
+	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + aside)
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-values.zoom_rate * delta)
 	var speed_arm := lerpf(values.rest_arm, values.fast_arm, fraction)
