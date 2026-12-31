@@ -487,7 +487,7 @@ const FLAVOUR := {
 	"burrow_lane": {"speaker": "dig_crew", "text": "Floor bites slow boots. Wall minds its own business."},
 	"bore_breach": {"speaker": "kest", "text": "Dropped straight onto a live drill rig. Saved us two timber props."},
 	"bell_tip": {"speaker": "dig_crew", "text": "It is waiting for its moment. Give it a different one."},
-	"drum_vault": {"speaker": "dig_crew", "text": "It gives back what it gets. So give it something worth having."},
+	"drum_vault": {"speaker": "dig_crew", "text": "It throws harder the harder it is hit. So hit it hard."},
 	"slag_spill": {"speaker": "dig_crew", "text": "Hot stuff does not care whose boots it finds."},
 	"keg_back": {"speaker": "dig_crew", "text": "Powder does not care who rolled it. Mind which way it is going."},
 	"belt_throw": {"speaker": "dig_crew", "text": "It loads at the front and empties at the back. Stand accordingly."},
