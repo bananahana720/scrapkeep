@@ -7,6 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const CoreDischarge := preload("res://src/combat/core_discharge.gd")
+const CoreLoadRing := preload("res://src/combat/core_load_ring.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Habits := preload("res://src/combat/habits.gd")
@@ -121,6 +122,7 @@ var _counter_instance := 0
 var _counter_phase := ""
 var _since_pulse := INF
 var _discharge: CoreDischarge
+var _load_ring: CoreLoadRing
 var _look: Node3D
 var _kit: Node3D
 var _guard_wait := 0.0
@@ -423,9 +425,10 @@ func _step_encounter(delta: float) -> void:
 	_step_choir(delta)
 	# A fight with a light of its own for the place to hit wants no second one.
 	var own_light: bool = mount_driver != null and mount_driver.has_method("open_point")
-	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share(), _posture.stored)
+	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
+	_load_ring.show_load(_posture.stored if staggered() else 0.0, family_point_at())
 
 
 func _step_slag(delta: float) -> void:
@@ -1156,6 +1159,8 @@ func _build_body() -> void:
 		_discharge.rest_color = CoreDischarge.ZINC_REST
 		_discharge.mask_rest = CoreDischarge.ZINC_REST_SHARE
 	add_child(_discharge)
+	_load_ring = CoreLoadRing.new()
+	add_child(_load_ring)
 	fit_camera_shell()
 
 
@@ -1480,7 +1485,6 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 	if _posture.staggered and not was_staggered:
 		_begin_stagger()
 	if _posture.loaded() and not was_loaded:
-		_discharge.burst(CoreDischarge.Beat.OPEN)
 		if fleet != null:
 			_bus().core_loaded.emit(family_point_at())
 	_publish_posture(before)

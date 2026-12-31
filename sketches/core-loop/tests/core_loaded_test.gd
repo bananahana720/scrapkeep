@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-everywhere -> [park 2: no load is told]
 # PLANT --plant-half -> [half a load changes nothing]
 # PLANT --plant-keeps -> [the load is gone when he shuts]
+# PLANT --plant-no-ring -> [park 3: a whole ring stands round a loaded core]
 
 const Game := preload("res://src/game.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
@@ -133,7 +134,15 @@ func _stage(game: Game, stage: int) -> void:
 	var left: int = warden.call("chunks_left")
 	var _whole := t.check(label + "shots alone take no piece", left == before, "%d of %d left" % [left, before])
 	await physics_frame
+	var ring := warden.get_node("CoreLoadRing") as MeshInstance3D
+	if T.plant_active("--plant-no-ring"):
+		ring.hide()
+	var full: float = (ring.material_override as ShaderMaterial).get_shader_parameter("stored")
+	var _shown := t.check(label + "a whole ring stands round a loaded core", ring.visible and is_equal_approx(full, 1.0), "shown %s, %.2f" % [ring.visible, full])
 	spawner.call("strike", warden, "ram", 200.0)
 	left = warden.call("chunks_left")
 	var _broken := t.check(label + "a loaded ram takes two pieces", left == before - 2, "%d of %d left" % [left, before])
 	warden.call("close_guard")
+	for i in 3:
+		await physics_frame
+	var _off := t.check(label + "the ring is gone when he shuts", not ring.visible, "")

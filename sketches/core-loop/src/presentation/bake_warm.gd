@@ -1,5 +1,6 @@
 extends Node
 
+const CoreLoadRing := preload("res://src/combat/core_load_ring.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -993,7 +994,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_foreman":
 			_add_warm_views(holder, Foreman.warm_views())
 		"fx_loose":
-			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(),
+			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(), CoreLoadRing.warm_view(),
 				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads(), Rival.torn_view()] + BallBreak.warm_views())
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())

@@ -79,8 +79,7 @@ func _fill(color: Color, heat: float) -> void:
 
 
 # `left` is how much of a timed opening remains, 1 to 0, or below zero for one with no clock shown.
-# `stored` is how much the player has shot into it for the next breaking blow, 0 to 1: more brackets stand out of the core.
-func step(delta: float, charge: float, exposed: bool, left := -1.0, stored := 0.0) -> void:
+func step(delta: float, charge: float, exposed: bool, left := -1.0) -> void:
 	_age += delta
 	var duration: float = DURATION.get(_beat, 0.0)
 	if _age + 0.000001 >= duration or (_beat == Beat.OPEN and not exposed):
@@ -108,7 +107,6 @@ func step(delta: float, charge: float, exposed: bool, left := -1.0, stored := 0.
 		_fill(color, heat)
 	_mat.set_shader_parameter("beat", beat)
 	_mat.set_shader_parameter("progress", progress)
-	_mat.set_shader_parameter("stored", stored)
 	_mat.set_shader_parameter("light_color", color)
 	_mat.set_shader_parameter("intensity", FlashGuard.info(1.0))
 	_mat.set_shader_parameter("calm", MotionPrefs.reduced_motion)

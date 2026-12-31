@@ -7,12 +7,9 @@ uniform vec4 light_color : source_color;
 uniform float intensity;
 uniform bool calm;
 uniform vec3 streams;
-uniform float stored;
 varying float strength;
 
 void vertex() {
-	// Few brackets stand round an open core, and more with every hit the player puts into it.
-	float standing = mix(0.79, 0.3, stored);
 	float id = float(INSTANCE_ID);
 	float seed = fract(id * 0.618034 + 0.23);
 	float speed = fract(id * 0.4112 + 0.14);
@@ -31,11 +28,11 @@ void vertex() {
 		angle += streams.y * (1.0 - t * progress) + 0.16 * (1.0 - t) * (1.0 - t);
 		height = (seed - 0.5) * radius * streams.z + 1.3 * t * (1.0 - t);
 		strength = (0.18 + 0.82 * progress) * (0.35 + 0.65 * speed);
-	} else if (beat == 3 && (speed > standing || calm)) {
+	} else if (beat == 3 && (speed > 0.79 || calm)) {
 		// Keep the brackets even as the outer sparks subside.
 		radius = 3.25 - 1.15 * t + (calm ? 0.0 : 1.4 * (1.0 - progress));
 		height = (seed - 0.5) * 3.2 * (1.0 - t);
-		strength = step(standing, speed);
+		strength = step(0.79, speed);
 		width = 0.15 * (1.0 - smoothstep(0.48, 1.0, t));
 	} else {
 		float flight = progress * (0.64 + seed * 0.36) * (0.68 + t * 0.32);
