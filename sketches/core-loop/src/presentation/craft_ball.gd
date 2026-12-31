@@ -15,6 +15,7 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const TurnRig := preload("res://src/presentation/turn_rig.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
 const DETAIL := preload("res://assets/textures/characters/craft_metal_d.webp")
 const DETAIL_NORMAL := preload("res://assets/textures/characters/craft_metal_n.webp")
@@ -108,7 +109,8 @@ var _hook: Node3D
 var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
-var _seat: Node3D
+# Carries the seat and its levers.
+var _level := Node3D.new()
 var _parts: Node3D
 
 
@@ -217,7 +219,7 @@ func hush_wall() -> void:
 static func _kept(view: Node, pod: Node) -> bool:
 	if view.get_parent().has_meta(CarrierBank.BODILESS):
 		return true  # the hull lamps and the tool of the moment
-	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE]:
+	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE, TurnRig.NODE]:
 		var root := pod.get_node_or_null(path)
 		if root != null and root != view and root.is_ancestor_of(view):
 			return true
@@ -242,7 +244,9 @@ func build(stem: String, core: Node3D) -> void:
 	add_child(model)
 	grips.name = "Grips"
 	grips.transform = GRIPS
-	add_child(grips)
+	_level.name = "Level"
+	add_child(_level)
+	_level.add_child(grips)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
@@ -257,7 +261,7 @@ func build(stem: String, core: Node3D) -> void:
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
 	_gun = model.find_child("Gun", true, false) as Node3D
-	_seat = model.find_child("Seat", true, false) as Node3D
+	model.find_child("Seat", true, false).reparent(_level, false)
 	for part in [_arm, _claw, model.find_child("HookDrum", true, false)]:
 		if part != null:
 			part.position -= _hook.position
@@ -282,8 +286,9 @@ func _process(delta: float) -> void:
 		_sweep = SWEEP_S
 		_quiet_latecomers()
 		_find_pilot()
+	# What stands outside the shell leans away from a steep slope. The seat and its levers stay level with the pilot.
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
-	_keep_seat_level()
+	_level.basis = basis.inverse()
 	_follow_ball()
 	_run_carriages(delta)
 	if is_instance_valid(_parts):
@@ -294,14 +299,6 @@ func _process(delta: float) -> void:
 func settle() -> void:
 	_sweep = 0.0
 	_process(0.0)
-
-
-# What stands outside the shell leans away from a steep slope. The seat and its levers stay level with the pilot.
-func _keep_seat_level() -> void:
-	var level := Transform3D(basis.inverse())
-	grips.transform = level * GRIPS
-	if _seat != null:
-		_seat.transform = level
 
 
 # What the ground must not meet: the gun as it stands on the ring that aims, and the rest that leans with it.

@@ -329,9 +329,12 @@ func _hand_built_on_wall(painter: HeroAssets, pod: Node3D) -> void:
 	var most := 0.0
 	var least := INF
 	var level := 1.0
+	var grips_rest := craft.grips.transform
 	for aim_yaw: float in AIMS:
 		_settle_at(painter, pod, Vector3.RIGHT, aim_yaw)
 		craft.settle()
+		# The pilot steers after the ball has had its turn, from where the grips were when it sat down.
+		craft.grips.transform = grips_rest
 		most = maxf(most, _angle(pod))
 		least = minf(least, _angle(pod))
 		for part: String in ["Gun", "Frame", "Ring"]:
@@ -345,7 +348,7 @@ func _hand_built_on_wall(painter: HeroAssets, pod: Node3D) -> void:
 	var _clears := _t.check("hand-built ball on a wall: gun, frame and ring stay out of it", furthest <= CarrierBank.LIMIT + SLACK, "reach %s" % reach)
 	var _leans := _t.check("hand-built ball on a wall: it leans, and less than 60 degrees", least > 0.0 and most < deg_to_rad(60.0),
 		"%.1f to %.1f deg" % [rad_to_deg(least), rad_to_deg(most)])
-	var _sits := _t.check("hand-built ball on a wall: seat and grips stay level", level > 0.99999, "up dot %.6f" % level)
+	var _sits := _t.check("hand-built ball on a wall: seat and grips stay level, also when the pilot steers", level > 0.99999, "up dot %.6f" % level)
 
 
 # The hand-built ball puts out what others hang on the ring later, but never the hull lamps and the tool.

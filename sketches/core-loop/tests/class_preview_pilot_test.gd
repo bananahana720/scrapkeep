@@ -134,7 +134,7 @@ func _check_row(def: ClassDef) -> void:
 	var path: String = pilot.scene_file_path if pilot != null else ""
 	var hand_built: bool = CraftBall.KITS.has(def.id)
 	_t.eq(def.id + " pilot scene", path, CraftBall.PILOT % CraftBall.KITS[def.id] if hand_built else HeroAssets.PILOTS[def.id])
-	var grip := pod.get_node_or_null("CraftBall/Grips" if hand_built else "CraftCockpitRig/YokeRig") if pod != null else null
+	var grip := pod.get_node_or_null("CraftBall/Level/Grips" if hand_built else "CraftCockpitRig/YokeRig") if pod != null else null
 	var pilot_motion := pilot.find_child("PilotLiveliness", true, false) if pilot != null else null
 	_t.check(def.id + " preview uses the seated pilot's controls",
 		grip != null and pilot_motion != null and pilot_motion.cockpit_control("yoke") == grip)

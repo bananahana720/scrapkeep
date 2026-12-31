@@ -1401,7 +1401,7 @@ static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:
 	if visible_only and pod.has_meta("bank_hull") and pod.get_meta("bank_hull")["key"] == key:
 		return pod.get_meta("bank_hull")
 	var ring := pod.get_node_or_null("WeaponRing") as Node3D
-	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME) as CraftBall
 	if visible_only and craft != null:
 		var own: Dictionary = craft.bank_hull()
 		own["key"] = key
