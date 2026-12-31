@@ -1,7 +1,9 @@
+# PLANT --plant-at-the-foot -> [on a tall piece of the park the spot itself, not its foot]
 extends SceneTree
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
 
@@ -114,6 +116,9 @@ func _beside_its_mark(t, prompts, game, viewport: SubViewport, cam: Camera3D) ->
 	t.eq("on a machine it takes the ring's place, not the spot the aim touches", KeyGlyphs.hook_mark({"point": touched, "body": machine}), machine.global_position)
 	t.eq("on an eye the eye's", KeyGlyphs.hook_mark({"point": touched, "socket": Vector3.ONE}), Vector3.ONE)
 	t.eq("on a wall the spot itself", KeyGlyphs.hook_mark({"point": touched}), touched)
+	if not T.plant_active("--plant-at-the-foot"):
+		machine.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	t.eq("on a tall piece of the park the spot itself, not its foot", KeyGlyphs.hook_mark({"point": touched, "body": machine}), touched)
 	machine.free()
 
 
