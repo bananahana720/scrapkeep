@@ -744,7 +744,7 @@ func horn(at: Vector3, wait := 0.0) -> void:
 		return
 	horns += 1
 	if _audio != null:
-		_audio.play_at("boss_attack_telegraphed", at, 1.0, 0.72, "SFX", "tele_charge_wall")
+		_audio.play_at("boss_attack_telegraphed", at, 1.0, 1.0, "SFX", "works_horn")
 
 
 # He holds a charge back: the furnace revs up from his side and iron scrapes under his keel.

@@ -1,10 +1,13 @@
 extends SceneTree
 
 const Audio := preload("res://src/presentation/audio.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
+const BrindleWorks := preload("res://src/boss/brindle_works.gd")
 const Ctx := preload("res://src/core/context.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const Palette := preload("res://src/core/palette.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -14,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # An earned pilot unlock is heard: achievement_earned plays achievement_chime once, and
 # several unlocks in one frame play it once. The row is no longer a quiet grammar signal.
 # An active fired with saved-up pieces is heard too: one rung for each piece, four at most.
+# Two horns can be counted, and "you can hit this now" never sounds like danger or a broken line.
 
 # Counts the cues the director starts.
 class CountingAudio extends "res://src/presentation/audio.gd":
@@ -21,6 +25,15 @@ class CountingAudio extends "res://src/presentation/audio.gd":
 
 	func _start(_kind: String, sound: String, _stream: AudioStream, _volume: float, _pitch: float, _bus: String) -> void:
 		started.append(sound)
+
+# Keeps the sound and the pitch a boss part asks for.
+class HornEar extends RefCounted:
+	var sound := ""
+	var pitch := 0.0
+
+	func play_at(_kind: String, _at: Vector3, _db: float, at_pitch: float, _bus: String, played: String) -> void:
+		sound = played
+		pitch = at_pitch
 
 var _t := T.new("audio_achievement_test")
 
@@ -50,6 +63,7 @@ func _initialize() -> void:
 	events.achievement_earned.emit("full_rack")
 	_t.eq("three emits in one frame play it once", audio.started.count("achievement_chime"), 1)
 	_check_overflow(audio, events)
+	_check_boss_calls()
 	audio.free()
 	events.free()
 	ctx.flow.free()
@@ -70,3 +84,30 @@ func _check_overflow(audio: CountingAudio, events: GameEvents) -> void:
 		lengths.append(SfxBank.stream("overflow_cash_%d" % pieces).get_length())
 	var _longer := _t.check("each saved-up piece makes the cue longer",
 		lengths[0] > 0.0 and lengths[0] < lengths[1] and lengths[1] < lengths[2] and lengths[2] < lengths[3], str(lengths))
+
+
+func _check_boss_calls() -> void:
+	var works := BrindleWorks.new()
+	var ear := HornEar.new()
+	works._audio = ear
+	works.horn(Vector3.ZERO)
+	works.free()
+	var horn_s := SfxBank.samples(ear.sound).size() / (SfxBank.RATE * maxf(ear.pitch, 0.01))
+	var _apart := _t.check("one horn is over 0.08 s before the second starts",
+		horn_s > 0.0 and horn_s + 0.08 <= BossRules.SECOND_HORN, "%s lasts %.2f s, the second starts at %.2f s" % [ear.sound, horn_s, BossRules.SECOND_HORN])
+	var bad := {}
+	for sound: String in SfxBank.DANGER_SOUNDS + Audio.BRINDLE_TELEGRAPHS.values():
+		bad[sound] = "a warning"
+	for id: String in EventKinds.ATTACK_ROWS:
+		bad[EventKinds.attack_warn_cue(id)] = id
+	for rows: Dictionary in [EventKinds.ROWS, EventKinds.THREAT_ROWS, EventKinds.WORLD_ROWS]:
+		for kind: String in rows:
+			var row: Dictionary = rows[kind]
+			if row.get("color") == Palette.HAZARD:
+				bad[row.get("sound", "")] = kind
+				bad[row.get("sound_next", "")] = kind
+	bad[EventKinds.line_sound("broke")] = "a broken line"
+	for kind: String in ["hoist_ore_hung", "hand_calls_jar", "relief_valve"]:
+		var sound: String = EventKinds.WORLD_ROWS[kind]["sound"]
+		var _safe := _t.check("%s has a sound that never means danger or a broken line" % kind,
+			SfxBank.has_recipe(sound) and not bad.has(sound), "%s is also %s" % [sound, bad.get(sound, "nothing bad")])
