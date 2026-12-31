@@ -618,6 +618,16 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 			shown.warning = said.call(remaining)
 
 
+## A horde's leader is about to throw: the sign and the call of one that lobs, over the machine itself.
+func leader_winds(leader: Node3D, seconds: float) -> void:
+	var cue: Dictionary = WindupRows.ROWS["lobber"]
+	var at := leader.global_position + Vector3.UP * 2.0
+	var signs: Object = vfx
+	var voice: Object = audio
+	var _sign: Variant = signs.call(&"glyph", "enemy_spawned", at, 1.0, 1.0, seconds, Vector3.ZERO, cue.shape, EventKinds.role_color(cue.color_role), "P1")
+	var _said: Dictionary = voice.call(&"attack_warning", cue.sound, at, seconds, null, 1.0, 0.0, true)
+
+
 func _say_later(delta: float) -> void:
 	for shown: Dictionary in _windups_shown.values():
 		var later: Dictionary = shown.get("later", {})

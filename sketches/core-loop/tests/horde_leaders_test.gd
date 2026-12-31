@@ -2,12 +2,15 @@ extends SceneTree
 @warning_ignore_start("unsafe_cast", "return_value_discarded")
 
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_leaders_test.gd
-# The throws of a horde's leaders: when one comes and from whom, whether the real ball can get out of the ring by a turn,
-# the brake or a boost begun late, and that speed is armour against an ordinary blow and none against a leader's.
+# The throws of a horde's leaders: when one is called and thrown and from whom, whether the real ball can get out of the
+# ring by a turn, the brake or a boost begun late, that speed is armour against an ordinary blow and none against a
+# leader's, and that a shot called off is gone.
 # guards: src/world/horde_leaders.gd step
 # guards: src/world/horde_leaders.gd _thrower
 # guards: src/combat/combat.gd leader_throws
 # guards: src/combat/combat.gd _on_player_hit
+# guards: src/combat/projectile.gd setup
+# guards: src/combat/projectile.gd call_off
 
 const T := preload("res://tests/support/t.gd")
 const HordeLeaders := preload("res://src/world/horde_leaders.gd")
@@ -23,6 +26,7 @@ const Intent := preload("res://src/movement/intent.gd")
 
 const RATES := [60, 90, 120]
 const SPEED := 16.0
+const SPEEDS := [16, 24, 30]
 const REACTS_S := 0.6
 const SETTLE_S := 0.1
 # The shortest warning any stage gives, so that the flight is the shortest there is.
@@ -78,6 +82,25 @@ class Flow:
 		return true
 
 
+class Rings:
+	func ring(_at: Vector3, _radius: float, _color: Color) -> void:
+		pass
+
+
+# What a built machine that carries a load hands a shell to fly, and everything it has handed out.
+class Load:
+	var made: Array[MeshInstance3D] = []
+
+	func shot() -> MeshInstance3D:
+		made.append(MeshInstance3D.new())
+		return made.back()
+
+
+class Lobber:
+	extends Node3D
+	var machine := Load.new()
+
+
 class Ctx:
 	var player := Player.new()
 	var run := Run.new()
@@ -101,6 +124,8 @@ var _combat: Combat
 var _ctx: Ctx
 var _leader: EnemyBase
 var _blows := 0
+var _thrown_before := 0
+var _lobber: Lobber
 
 
 func _initialize() -> void:
@@ -133,14 +158,23 @@ func _leader_at(at: Vector3) -> Node3D:
 
 
 # `course` answers [ball, velocity] at a time. Answers [time, from, landing, flight] for every throw.
-func _throws(hz: int, seconds: float, leaders: Array[Node3D], on := true, course := Callable(), brain := HordeLeaders.new()) -> Array:
+func _throws(hz: int, seconds: float, leaders: Array[Node3D], on := true, course := Callable(), brain := HordeLeaders.new(),
+		calls := [], falls_at := -1.0, frees := true) -> Array:
 	var out := []
 	var now := [0.0]
 	var take := func(from: Node3D, landing: Vector3, flight: float) -> void: out.append([now[0], from, landing, flight])
+	var winds := func(from: Node3D, wind_s: float) -> void:
+		calls.append([now[0], from, wind_s])
 	for i in roundi(seconds * hz):
 		now[0] = float(i + 1) / hz
+		# The first one called falls at `falls_at`: no longer among the living, and with `frees` gone from the park.
+		if falls_at >= 0.0 and now[0] >= falls_at and not calls.is_empty() and is_instance_valid(calls[0][1]) and calls[0][1] in leaders:
+			var fallen: Node = calls[0][1]
+			leaders.erase(fallen)
+			if frees:
+				fallen.free()
 		var ball: Array = course.call(now[0]) if course.is_valid() else [Vector3.ZERO, Vector3(0.0, 0.0, -SPEED)]
-		brain.step(1.0 / hz, on, ball[0], ball[1], Vector3(0.0, 0.0, -1.0), WARN, leaders, take)
+		brain.step(1.0 / hz, on, ball[0], ball[1], Vector3(0.0, 0.0, -1.0), WARN, leaders, take, winds)
 	return out
 
 
@@ -148,7 +182,8 @@ func _schedule() -> void:
 	var ahead: Array[Node3D] = [_leader_at(Vector3(0.0, 0.0, -40.0))]
 	var counts := []
 	for hz: int in RATES:
-		var seen := _throws(hz, 19.0, ahead)
+		var heard := []
+		var seen := _throws(hz, 19.0, ahead, true, Callable(), HordeLeaders.new(), heard)
 		counts.append(seen.size())
 		var wrong := []
 		var last := 0.0
@@ -159,6 +194,38 @@ func _schedule() -> void:
 			if absf(gap - want) > 1.5 / hz:
 				wrong.append("%.3f for %.2f" % [gap, want])
 		told = _t.check("%d Hz: the first after FIRST_S, then pairs with their gaps" % hz, seen.size() > 4 and wrong.is_empty(), "%d throws, first at %.3f s, wrong %s" % [seen.size(), seen[0][0] if not seen.is_empty() else -1.0, wrong])
+	for hz: int in RATES:
+		var heard := []
+		var seen := _throws(hz, 19.0, ahead, true, Callable(), HordeLeaders.new(), heard)
+		var wrong := []
+		for i in heard.size():
+			# One call for each pair, before its first throw.
+			var lead := float(seen[2 * i][0]) - float(heard[i][0]) if 2 * i < seen.size() else -1.0
+			if absf(lead - HordeLeaders.WIND_S) > 1.5 / hz or heard[i][1] != seen[2 * i][1] or heard[i][2] != HordeLeaders.WIND_S:
+				wrong.append("%.3f" % lead)
+		told = _t.check("%d Hz: a call WIND_S before the first of each pair and none before the second" % hz, heard.size() * 2 == seen.size() and wrong.is_empty(), "%d calls for %d throws, wrong leads %s" % [heard.size(), seen.size(), wrong])
+	var alone: Array[Node3D] = [_leader_at(Vector3(0.0, 0.0, -40.0))]
+	var calls := []
+	var none := _throws(90, 6.0, alone, true, Callable(), HordeLeaders.new(), calls, 1.4)
+	told = _t.check("a leader who falls between call and throw throws nothing", calls.size() == 1 and none.is_empty(), "%d calls, %d throws" % [calls.size(), none.size()])
+	var lying: Array[Node3D] = [_leader_at(Vector3(0.0, 0.0, -40.0))]
+	calls = []
+	none = _throws(90, 6.0, lying, true, Callable(), HordeLeaders.new(), calls, 1.4, false)
+	told = _t.check("nor one who is down but still lies there", calls.size() == 1 and none.is_empty(), "%d calls, %d throws" % [calls.size(), none.size()])
+	# Gone just after the call, halfway, and a tenth of a second before the throw: whoever throws instead was called first.
+	for falls_at: float in [0.95, 1.2, 1.4]:
+		var two: Array[Node3D] = [_leader_at(Vector3(0.0, 0.0, -40.0)), _leader_at(Vector3(5.0, 0.0, -40.0))]
+		calls = []
+		var next := _throws(90, 4.0, two, true, Callable(), HordeLeaders.new(), calls, falls_at)
+		var lead := float(next[0][0]) - float(calls[1][0]) if calls.size() > 1 and not next.is_empty() else -1.0
+		told = _t.check("gone at %.2f s: the one who throws instead was called WIND_S before" % falls_at, lead >= HordeLeaders.WIND_S - 0.02, "called %.2f s before its throw" % lead)
+	for row: Array in [[51.0, true], [55.0, false]]:
+		var angle := deg_to_rad(row[0])
+		var side: Array[Node3D] = [_leader_at(Vector3(sin(angle) * 40.0, 0.0, -cos(angle) * 40.0))]
+		calls = []
+		var seen := _throws(90, 6.0, side, true, Callable(), HordeLeaders.new(), calls)
+		told = _t.check("%.0f degrees off the heading %s" % [row[0], "calls and throws" if row[1] else "neither calls nor throws"],
+			(not calls.is_empty() and not seen.is_empty()) if row[1] else (calls.is_empty() and seen.is_empty()), "%d calls, %d throws" % [calls.size(), seen.size()])
 	told = _t.check("as many throws at 60, 90 and 120 Hz", counts[0] == counts[1] and counts[1] == counts[2], str(counts))
 	told = _t.eq("none while no horde is on", _throws(90, 10.0, ahead, false).size(), 0)
 	told = _t.eq("none without a leader", _throws(90, 10.0, [] as Array[Node3D]).size(), 0)
@@ -196,21 +263,22 @@ func _next_rate() -> void:
 		_stage_armour()
 		return
 	Engine.physics_ticks_per_second = RATES[_rate]
-	for hand: String in HANDS:
-		var world := Node3D.new()
-		root.add_child(world)
-		var events := GameEvents.new()
-		world.add_child(events)
-		var player := PlayerBall.new()
-		world.add_child(player)
-		player.setup(Tuning.new(), events, Vector3.ZERO)
-		var source := Intent.Scripted.new()
-		player.source = source
-		var velocity := Vector3(0.0, 0.0, -SPEED)
-		player.drive_basis = Basis.looking_at(velocity)
-		player.reset_to(Vector3(55.0 * _balls.size() - 160.0, 1.02, 0.0), velocity)
-		source.hold = {"move": Vector2(0, 1)}
-		_balls.append({"hand": hand, "player": player, "source": source, "world": world})
+	for speed: int in SPEEDS:
+		for hand: String in HANDS:
+			var world := Node3D.new()
+			root.add_child(world)
+			var events := GameEvents.new()
+			world.add_child(events)
+			var player := PlayerBall.new()
+			world.add_child(player)
+			player.setup(Tuning.new(), events, Vector3.ZERO)
+			var source := Intent.Scripted.new()
+			player.source = source
+			var velocity := Vector3(0.0, 0.0, -speed)
+			player.drive_basis = Basis.looking_at(velocity)
+			player.reset_to(Vector3(55.0 * _balls.size() - 560.0, 1.02, 0.0), velocity)
+			source.hold = {"move": Vector2(0, 1)}
+			_balls.append({"hand": hand, "speed": speed, "player": player, "source": source, "world": world})
 
 
 func _roll() -> void:
@@ -227,7 +295,7 @@ func _roll() -> void:
 				ball.lands = _tick + roundi(flight * hz)
 				ball.flight = flight
 				ball.v = player.planar_velocity().length()
-			HordeLeaders.new().step(HordeLeaders.FIRST_S, true, from, player.planar_velocity(), Vector3(0, 0, -1), WARN, leader, take)
+			HordeLeaders.new().step(HordeLeaders.FIRST_S, true, from, player.planar_velocity(), Vector3(0, 0, -1), WARN, leader, take, func(_who: Node3D, _wind_s: float) -> void: pass)
 		if _tick == thrown_at + roundi(REACTS_S * hz):
 			var does: Array = HANDS[ball.hand]
 			var source: Intent.Scripted = ball.source
@@ -235,23 +303,27 @@ func _roll() -> void:
 			source.press = {"boost_pressed": true} if does[2] else {}
 		if _tick == int(ball.get("lands", -1)):
 			var off: Vector3 = player.ball_position() - ball.landing
-			_got["%s %d" % [ball.hand, hz]] = [Vector2(off.x, off.z).length(), ball.v, ball.flight]
-	if _tick < thrown_at + roundi(2.0 * hz):
+			_got["%s %d %d" % [ball.hand, ball.speed, hz]] = [Vector2(off.x, off.z).length(), ball.v, ball.flight]
+	if _tick < thrown_at + roundi(2.5 * hz):
 		return
-	var out := Projectile.BLAST_RADIUS
-	for hand: String in HANDS:
-		var far := RATES.map(func(rate: int) -> float: return (_got.get("%s %d" % [hand, rate], [-1.0]) as Array)[0]) if _rate == RATES.size() - 1 else []
-		if far.is_empty():
-			break
-		var row: Array = _got.get("%s %d" % [hand, 90], [-1.0, 0.0, 0.0])
-		var said := "%.2f / %.2f / %.2f m from the middle at 60/90/120 Hz, ring %.1f m, ball %.1f m/s, flight %.2f s" % [far[0], far[1], far[2], out, row[1], row[2]]
-		if hand in ["holds W", "lets go"]:
-			told = _t.check("a ball that %s is hit" % hand, far.all(func(d: float) -> bool: return d >= 0.0 and d <= out), said)
-		elif hand in ["turns W+D", "turns D", "brakes", "boosts"]:
-			told = _t.check("a ball that %s %.1f s after the throw gets out" % [hand, REACTS_S], far.all(func(d: float) -> bool: return d > out), said)
-		else:
-			print("[horde_leaders_test] not checked, %s: %s" % [hand, said])
+	if _rate == RATES.size() - 1:
+		for speed: int in SPEEDS:
+			for hand: String in HANDS:
+				_judge(speed, hand)
 	_next_rate()
+
+
+func _judge(speed: int, hand: String) -> void:
+	var out := Projectile.BLAST_RADIUS
+	var far := RATES.map(func(rate: int) -> float: return (_got.get("%s %d %d" % [hand, speed, rate], [-1.0]) as Array)[0])
+	var row: Array = _got.get("%s %d %d" % [hand, speed, 90], [-1.0, 0.0, 0.0])
+	var said := "%.2f / %.2f / %.2f m from the middle at 60/90/120 Hz, ring %.1f m, ball %.1f m/s, flight %.2f s" % [far[0], far[1], far[2], out, row[1], row[2]]
+	if hand in ["holds W", "lets go"]:
+		told = _t.check("%d m/s: a ball that %s is hit" % [speed, hand], far.all(func(d: float) -> bool: return d >= 0.0 and d <= out), said)
+	elif hand in ["turns W+D", "turns D", "brakes", "boosts"]:
+		told = _t.check("%d m/s: a ball that %s %.1f s after the throw gets out" % [speed, hand, REACTS_S], far.all(func(d: float) -> bool: return d > out), said)
+	else:
+		print("[horde_leaders_test] not checked, %d m/s, %s: %s" % [speed, hand, said])
 
 
 # ---- speed is no armour against a leader
@@ -264,6 +336,7 @@ func _stage_armour() -> void:
 	_combat = Combat.new()
 	_combat.ctx = _ctx
 	_combat.ground = Ground.new()
+	_combat.effects = Rings.new()
 	_leader = EnemyBase.new()
 	root.add_child(_leader)
 	_leader.global_position = Vector3(0.0, 1.0, -40.0)
@@ -298,7 +371,8 @@ func _armour() -> bool:
 		return false
 	_blows += 1
 	# Else a blow would be spent on the gap between two hits and cost nothing for that reason.
-	told = _t.check("blow %d: another hit may land" % _blows, LandingBook.open(), "")
+	if _blows <= 5:
+		told = _t.check("blow %d: another hit may land" % _blows, LandingBook.open(), "")
 	var full := DamageRule.ordinary(LandingBook.hit_share(1))
 	match _blows:
 		1:
@@ -314,8 +388,39 @@ func _armour() -> bool:
 			_ctx.run.guarded = false
 		5:
 			told = _t.eq("and the blow after the refused one glances", _cost(false), 0.0)
+		7:
+			# A shell left to fly, to show that the ball stands where it comes down.
+			_thrown_before = _ctx.run.taken.size()
+			_combat.leader_throws(_leader, Vector3.ZERO, HordeLeaders.FLIGHT_S, BoxMesh.new())
+		10:
+			told = _t.check("a leader's shell that flies to its end costs a hit", _ctx.run.taken.size() == _thrown_before + 1, "%d blows" % (_ctx.run.taken.size() - _thrown_before))
+			_thrown_before = _ctx.run.taken.size()
+			_combat.leader_throws(_leader, Vector3.ZERO, HordeLeaders.FLIGHT_S, BoxMesh.new())
+			var shots := get_nodes_in_group("leader_shot")
+			told = _t.check("its shell is in the group leader_shot", shots.size() == 1 and _ctx.root.get_child_count() >= 2, "%d in the group, %d nodes" % [shots.size(), _ctx.root.get_child_count()])
+			for shot in shots:
+				shot.call(&"call_off")
+		12:
+			told = _t.check("called off, the shell and its ring are gone", get_nodes_in_group("leader_shot").is_empty() and _ctx.root.get_child_count() == 0, "%d shells, %d nodes left" % [get_nodes_in_group("leader_shot").size(), _ctx.root.get_child_count()])
+			told = _t.eq("and it costs nothing", _ctx.run.taken.size() - _thrown_before, 0)
+			_loaded()
+		13:
+			var left := _lobber.machine.made.filter(func(node: Variant) -> bool: return is_instance_valid(node) and not (node as Node).is_inside_tree())
+			told = _t.check("a thrower that carries a load leaks no node", left.is_empty(), "%d handed out, %d left outside the tree" % [_lobber.machine.made.size(), left.size()])
+			for node: Node in left:
+				node.free()
 			_combat.free()
 			_ctx.events.free()
 			quit(_t.verdict())
 			return true
 	return false
+
+
+func _loaded() -> void:
+	_lobber = Lobber.new()
+	root.add_child(_lobber)
+	var shell := Projectile.new()
+	shell.thing = BoxMesh.new()
+	_ctx.root.add_child(shell)
+	shell.setup(_ctx.player, _combat.ground, _ctx.root, Callable(_ctx.flow, "in_play"), Vector3(0.0, 3.0, -40.0), Vector3.ZERO, HordeLeaders.FLIGHT_S, _lobber)
+	shell.call_off()

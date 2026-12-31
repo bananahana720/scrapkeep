@@ -764,6 +764,11 @@ func rhythm_held() -> bool:
 	return _rhythm_held()
 
 
+## A horde is on and may send more of itself: nothing else has the floor, and the ball is not badly hurt.
+func horde_strikes() -> bool:
+	return rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE] and not (rhythm.spent or _rhythm_held() or near_a_crew())
+
+
 ## Where the machines on their way under a horde's sign will stand.
 func horde_gates() -> Array[Vector2]:
 	var out: Array[Vector2] = []
@@ -828,7 +833,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 
 # One more group of the horde that is on, ahead of the ball, unless the park is full.
 func _send_wave(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary) -> void:
-	if _waves <= 0 or _rhythm_held() or not rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE]:
+	if _waves <= 0 or not horde_strikes():
 		return
 	_wave_left -= delta
 	_limited = limits_at(ball)

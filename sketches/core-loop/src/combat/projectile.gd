@@ -112,7 +112,7 @@ func setup(target_ref, terrain_ref, root_ref: Node, live_ref: Callable, from: Ve
 	add_child(_shell_pivot)
 	# A built machine throws what lay in its tool.
 	var machine = lobber.get("machine") if is_instance_valid(lobber) else null
-	_shell = machine.shot() if machine != null else null
+	_shell = machine.shot() if machine != null and thing == null else null
 	if thing != null:
 		_shell = MeshInstance3D.new()
 		_shell.mesh = thing

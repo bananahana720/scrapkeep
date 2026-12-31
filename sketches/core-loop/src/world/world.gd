@@ -2515,8 +2515,25 @@ func _step_crowd(delta: float, ball: Vector3) -> void:
 	light_horde.step(delta, ball, ctx.player.state.velocity)
 	crowd.light_near = light_horde.is_on()
 	var told: Object = ctx
-	horde_leaders.step(delta, horde.is_on() and not crowd.rhythm_held(), ball, ctx.player.state.velocity, told.call(&"heading"),
-		LandingBook.row().warn, _leaders(), _leader_throws)
+	if crowd.rhythm_held():
+		_leaders_stop()
+	var gate_flight: Object = launch
+	var carried: bool = ride != null or gate_flight.call(&"flying")
+	horde_leaders.step(delta, crowd.horde_strikes() and not carried, ball, ctx.player.state.velocity, told.call(&"heading"),
+		LandingBook.row().warn, _leaders(), _leader_throws, _leader_winds)
+
+
+# What its leaders threw bursts in the air as a gate opens or a Warden begins.
+func _leaders_stop() -> void:
+	for shot in get_tree().get_nodes_in_group("leader_shot"):
+		shot.call(&"call_off")
+
+
+func _leader_winds(leader: Node3D, seconds: float) -> void:
+	var root: Object = ctx.root
+	var shown: Object = root.get("presentation")
+	if shown != null:
+		shown.call(&"leader_winds", leader, seconds)
 
 
 func _leaders() -> Array[Node3D]:
@@ -2546,6 +2563,7 @@ func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		if light_horde != null:
 			light_horde.mind(false, true)
+			_leaders_stop()
 			light_horde.step(delta, _ball_now(), ctx.player.state.velocity)
 		return
 	var stands: String = ctx.flow.state_name()
