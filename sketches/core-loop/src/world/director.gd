@@ -908,7 +908,8 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 		release_banked_credits("elite")
 	if float(credit_bank.get("surge", 0.0)) >= Cards.SURGE_MIN_BANK:
 		release_banked_credits("surge")
-	if _next_pack.is_empty() or _next_pack.kinds.size() > room:
+	var next_kinds: Array = _next_pack.get("kinds", [])
+	if _next_pack.is_empty() or next_kinds.size() > room:
 		return
 	while room > 0:
 		if _next_pack.is_empty():
