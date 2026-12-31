@@ -47,10 +47,15 @@ func _sim(seconds: float) -> void:
 		await physics_frame
 
 
+func _put(velocity: Vector3) -> void:
+	var ball: PlayerBall = _player
+	ball.reset_to(ball.ball_position(), velocity)
+
+
 # `--plant-always` keeps the shell shut at any speed, as it was before.
 func _roll(speed: float, seconds: float) -> void:
 	for i in int(round(seconds * Engine.physics_ticks_per_second)):
-		_player.reset_to(_player.ball_position(), Vector3(speed, 0.0, 0.0))
+		_put(Vector3(speed, 0.0, 0.0))
 		await physics_frame
 		if "--plant-always" in OS.get_cmdline_user_args():
 			_game.run.armour_share = Build.RIVETED_SHARE
@@ -120,24 +125,23 @@ func _run() -> void:
 		"mass %.0f, hp %.0f, max hp %.0f, moved %s, cues %s" % [run.mass, run.hp, run.max_hp, moved, _cues])
 	var hp_before: float = run.hp
 	await _roll(0.0, 1.0)
-	_t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
-	run.grant_start_mass(before["mass"] - run.mass)
+	var _slow := _t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
 	run.hp = hp_before
 	await _roll(30.0, 0.1)
-	run.grant_start_mass(before["mass"] - run.mass)
+	run.call("grant_start_mass", before["mass"] - run.mass)
 	_t.check("held and fast: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	run.damage(12.0, "t")
 	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
 		"mass %.1f, hp %.0f" % [run.mass, run.hp])
-	_player.reset_to(_player.ball_position(), Vector3.ZERO)
+	_put(Vector3.ZERO)
 	await _sim(0.15)
-	_t.check("a ram that stops the ball is still a fast blow", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
+	var _stopped := _t.check("a ram that stops the ball is still a fast blow", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	build.recompute()
 	build.recompute()
 	_t.check("it survives a recompute", is_equal_approx(run.armour_share, 0.75) and is_equal_approx(run.scrap_per_hp, 2.5) and is_equal_approx(_ratio(), 0.5625),
 		"cost %.2f, air x%.4f" % [run.scrap_per_hp, _ratio()])
 	await _roll(0.0, 0.6)
-	_t.check("then it opens again", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
+	var _open := _t.check("then it opens again", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
 	_t.check("a held shell is never offered again", Parts.hotwire_offer(true, run.parts, 1).is_empty(), "offer %s" % [Parts.hotwire_offer(true, run.parts, 1)])
 
 	# 3. The card says those numbers.

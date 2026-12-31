@@ -2048,7 +2048,9 @@ func _grant_companion_stub() -> void:
 func _on_armor_hit(_removed: float, spill: int, _source: String) -> void:
 	_redraw_force = true
 	if shell_shut():
-		_combat.effects.ring(ctx.player.ball_position(), SHELL_SHUT_RING_M, Palette.ARC)
+		var drawn: Node = _combat.get("effects")
+		var ball: Node = ctx.player
+		drawn.call("ring", ball.call("ball_position"), SHELL_SHUT_RING_M, Palette.ARC)
 	if scrapless():
 		ctx.run.metrics["destroyed"] += spill
 		_redraw()
