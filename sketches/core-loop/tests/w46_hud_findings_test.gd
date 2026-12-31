@@ -7,6 +7,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const T := preload("res://tests/support/t.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -185,6 +186,15 @@ func _until(condition: Callable, ticks := 180) -> bool:
 	return condition.call()
 
 
+# The slope carries a ball that waits, and a wall further down is in reach: without this the key plants her there.
+func _back_in_the_open() -> void:
+	@warning_ignore("unsafe_method_access")
+	_game.player.reset_to(_open_at, Vector3.ZERO)
+	await _rest()
+	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
+	_t.check("fixture: no wall is in reach", not _game.player.face_in_reach() and not _game.player.kit.mounted)
+
+
 # Moss's bubble, live: an exchange pressed through to its end, a boss's intro closed with E, a call-in and a bark.
 func _talk() -> void:
 	var bubble = _bubble()
@@ -211,9 +221,18 @@ func _talk() -> void:
 	_t.check("not refused: E that closes a boss's intro line", intro and not bubble._intro_showing and _count(closed, ["interact", "nothing"]) == 0,
 		"intro up %s, fails %s" % [intro, closed])
 
-	await _rest()
+	await _back_in_the_open()
 	ClearScreen.now(_game)
-	var caller: Dictionary = bubble.call_caused("trade_taken", ["trade_safe", Vector3.ZERO])
+	# A freed friend who has met the pilot calls after a big drop.
+	@warning_ignore("unsafe_method_access")
+	_game.codex.mark_known("pair.rivet_sable.1")
+	@warning_ignore("unsafe_method_access")
+	_game.ctx.profile.unlock_pilot("runner_gunner")
+	# Nobody calls in a park's first seconds or while the line before still has its rest: both are over.
+	var watch: MomentWatch = _game.ctx.lines
+	@warning_ignore("return_value_discarded")
+	watch.director.step(60.0)
+	var caller: Dictionary = bubble.call_caused("drop_landed", [3])
 	var calling: bool = await _until(func(): return bubble.mood == "call" and bubble.showing())
 	var call: Array = await _press("cl_interact")
 	_t.check("refused: E with nothing in reach while a call-in talks (it never reads E)", calling
@@ -221,7 +240,7 @@ func _talk() -> void:
 	bubble.hush()
 	await _until(func(): return not bubble.showing())
 
-	await _rest()
+	await _back_in_the_open()
 	ClearScreen.now(_game)
 	bubble.bark({"text": "Mind the sluice."}, "shop_bought")
 	var barking: bool = await _until(func(): return bubble.showing())

@@ -1,7 +1,5 @@
 extends SceneTree
 # smoke: solo timeout=360s fixed-fps=90
-# Needs a faster machine: dozens of whole rides through the bores. On a 4-core box without a graphics card it is still at the
-# landings, 107 checks in and none red, after 3,000 s; a run that hits its limit there says nothing about the game.
 
 # The ride asks for the hit. The real game and the real Warden: a ball is put in a lit mouth, a
 # player's keys and view are held on it, and it has to take a square off the Warden. The keys
@@ -16,6 +14,7 @@ extends SceneTree
 # Plant: left where it stands, it does not.
 # No bar is up before the first lamps; then it is the Lamp Warden's, whose death has its own tip.
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
@@ -27,6 +26,11 @@ const HeldFrame := preload("res://src/movement/held_frame.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 
+# The first file holds all that needs no whole ride and the plants, one file each the rides of a mouth, the last the
+# landings and the other clock rates.
+const FILES := ["caisson_hit_test", "caisson_hit_mouth_0_test", "caisson_hit_mouth_1_test", "caisson_hit_mouth_2_test",
+	"caisson_landing_test"]
+const MOUTHS := 3
 const ENTRIES := [14.0, 20.0, 28.0]
 # Name, held keys (x right, y onwards), view off the mouth's line, a dash after the way out, judged.
 const STYLES := [
@@ -41,7 +45,7 @@ const STYLES := [
 const RIDE_S := 24.0
 const DASH_S := 0.4
 
-var t := T.new("caisson_hit_test")
+var t := T.new(Shares.suite(self))
 var game
 var player
 var warden
@@ -76,13 +80,15 @@ func _run() -> void:
 		await physics_frame
 		if i > 40 and game.ctx.terrain.is_ready(1):
 			break
-	var first := "no Warden" if not is_instance_valid(game.flow.warden) else "the first stage's Warden"
-	var rate := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
-		Engine.physics_ticks_per_second = hz
-		await _camera_frame("%d Hz, %s" % [hz, first])
-	Engine.physics_ticks_per_second = rate
-	_other_wardens()
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		var first := "no Warden" if not is_instance_valid(game.flow.warden) else "the first stage's Warden"
+		var rate := Engine.physics_ticks_per_second
+		for hz in [60, 90, 120]:
+			Engine.physics_ticks_per_second = hz
+			await _camera_frame("%d Hz, %s" % [hz, first])
+		Engine.physics_ticks_per_second = rate
+		_other_wardens()
 	game.flow.enter_stage(4, Vector3.ZERO, false)
 	for i in 2000:
 		await physics_frame
@@ -95,61 +101,89 @@ func _run() -> void:
 		await physics_frame
 	fight = warden.mount_driver.caisson
 	if t.check("the park uses the caisson", fight != null):
-		await _bar()
-		_roofs()
-		_seen_through()
-		for hz in [60, 90, 120]:
-			Engine.physics_ticks_per_second = hz
-			_give_back(hz)
-		Engine.physics_ticks_per_second = rate
-		await _stick()
-		var clear := await _mouth_guards(0)
-		t.check("guards in a lit mouth walk off and stay off", clear >= Fight.CLEAR_MOUTH - 0.5, "nearest %.1f m" % clear)
-		fight.clears_mouths = false
-		var planted_near := await _mouth_guards(0)
-		t.check("plant: left to themselves they do not", planted_near < Fight.CLEAR_MOUTH - 0.5, "nearest %.1f m" % planted_near)
-		fight.clears_mouths = true
-		for mouth in fight.ways.size():
-			for style: Array in STYLES:
-				var hits := 0
-				for entry: float in ENTRIES:
-					hits += int(await _ride(mouth, style, entry))
-				if style[4]:
-					t.eq("mouth %d, %s: every entry hits" % [mouth, style[0]], hits, ENTRIES.size())
-		for hz in [60, 120]:
-			Engine.physics_ticks_per_second = hz
-			for mouth in fight.ways.size():
-				t.check("mouth %d, %d Hz, W held: hits" % [mouth, hz], await _ride(mouth, STYLES[0], 20.0))
-		Engine.physics_ticks_per_second = rate
-		for mouth in fight.ways.size():
-			await _ride(mouth, ["view turned after the throw", Vector2(0, 1), 0.0, false, false], 20.0, 1.2)
-		var braked := 0
-		for mouth in fight.ways.size():
-			for entry: float in ENTRIES:
-				braked += int(await _ride(mouth, STYLES[5], entry))
-		t.eq("steered away it misses: S held hits none", braked, 0)
-		for hz in [60, 90, 120]:
-			Engine.physics_ticks_per_second = hz
-			for mouth in fight.ways.size():
-				await _empty_landing(mouth)
-		Engine.physics_ticks_per_second = rate
-		fight.turns_keys = false
-		var worst := await _empty_landing(0)
-		t.check("plant: today's keys push against the travel", worst > 90.0, "%.0f degrees" % worst)
-		fight.turns_keys = true
-		fight.turns_keys = false
-		var planted := 0
-		for mouth in fight.ways.size():
-			for entry: float in ENTRIES:
-				planted += int(await _ride(mouth, STYLES[0], entry))
-		t.check("plant: today's keys turn it red", planted < fight.ways.size() * ENTRIES.size(),
-			"%d of %d still hit" % [planted, fight.ways.size() * ENTRIES.size()])
-		fight.turns_keys = true
-		t.check("a missed throw was seen, with its ring", _missed > 0, str(_missed))
+		Shares.all_there(t, FILES, fight.ways.size() + FILES.size() - MOUTHS)
+		if share == 0:
+			await _before_the_rides()
+			await _turned_after()
+			await _planted_keys()
+			t.check("a missed throw was seen, with its ring", _missed > 0, str(_missed))
+		elif share <= MOUTHS:
+			await _styles(share - 1)
+		else:
+			await _other_rates()
+			await _landings()
 		t.check("round the bores the keys turn and the view stays the camera's", _turned > 0 and _view_off == 0,
 			"%d ticks turned, %d with another view" % [_turned, _view_off])
 	StageLocks.active = locks
 	quit(t.verdict())
+
+
+# Everything about the bar, the roofs, the keys and the guards that needs no ride.
+func _before_the_rides() -> void:
+	await _bar()
+	_roofs()
+	_seen_through()
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		_give_back(hz)
+	Engine.physics_ticks_per_second = rate
+	await _stick()
+	var clear := await _mouth_guards(0)
+	t.check("guards in a lit mouth walk off and stay off", clear >= Fight.CLEAR_MOUTH - 0.5, "nearest %.1f m" % clear)
+	fight.clears_mouths = false
+	var planted_near := await _mouth_guards(0)
+	t.check("plant: left to themselves they do not", planted_near < Fight.CLEAR_MOUTH - 0.5, "nearest %.1f m" % planted_near)
+	fight.clears_mouths = true
+
+
+func _styles(mouth: int) -> void:
+	for style: Array in STYLES:
+		var hits := 0
+		for entry: float in ENTRIES:
+			hits += int(await _ride(mouth, style, entry))
+		if style[4]:
+			t.eq("mouth %d, %s: every entry hits" % [mouth, style[0]], hits, ENTRIES.size())
+		elif style == STYLES[-1]:
+			t.eq("mouth %d, steered away it misses: S held hits none" % mouth, hits, 0)
+
+
+func _turned_after() -> void:
+	for mouth: int in fight.ways.size():
+		await _ride(mouth, ["view turned after the throw", Vector2(0, 1), 0.0, false, false], 20.0, 1.2)
+
+
+func _planted_keys() -> void:
+	fight.turns_keys = false
+	var planted := 0
+	for mouth: int in fight.ways.size():
+		for entry: float in ENTRIES:
+			planted += int(await _ride(mouth, STYLES[0], entry))
+	t.check("plant: today's keys turn it red", planted < fight.ways.size() * ENTRIES.size(),
+		"%d of %d still hit" % [planted, fight.ways.size() * ENTRIES.size()])
+	fight.turns_keys = true
+
+
+func _other_rates() -> void:
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in [60, 120]:
+		Engine.physics_ticks_per_second = hz
+		for mouth: int in fight.ways.size():
+			t.check("mouth %d, %d Hz, W held: hits" % [mouth, hz], await _ride(mouth, STYLES[0], 20.0))
+	Engine.physics_ticks_per_second = rate
+
+
+func _landings() -> void:
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for mouth: int in fight.ways.size():
+			await _empty_landing(mouth)
+	Engine.physics_ticks_per_second = rate
+	fight.turns_keys = false
+	var worst := await _empty_landing(0)
+	t.check("plant: today's keys push against the travel", worst > 90.0, "%.0f degrees" % worst)
+	fight.turns_keys = true
 
 
 # W held from the mouth until 1.5 s after a landing with the Warden out of the way: the widest angle

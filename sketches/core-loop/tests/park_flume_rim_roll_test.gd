@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=360s
+# guards: src/world/park/park_flume.json east_exit_north_plug (a rock in front of a wall must not lead a ball over it)
 
 # The flume's canyon walls (park_flume.json canyon_wall_*, mesa_rim ground rows as the dam's, park_dam_rim_roll_test).
 # The line-rider red team (w20 e646632d) found no wall on the flume's west, north and south: the ball rolled to the map

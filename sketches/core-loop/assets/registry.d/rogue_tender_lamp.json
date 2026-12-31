@@ -10,7 +10,12 @@
     "recipe": "tools/blender/rogues/tender_lamp.py",
     "source": "original",
     "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
-   }
+   },
+   "exception": {
+    "tris": 3500,
+    "verts": 3660
+   },
+   "exception_why": "Drawn whole, one lamp on one named machine. With its machine (6,632 triangles) it has 9,844 of the enemy class's 10,000, so there is no room to grow there; about a tenth of room here."
   }
  ]
 }

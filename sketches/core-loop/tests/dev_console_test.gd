@@ -444,13 +444,16 @@ func _test_visual_probes_and_camp(game, console) -> void:
 		str(hb_boss))
 	if game.hud.boss_plate != null and game.hud.launch_card != null and game.hud.launch_card.get_parent() is Control:
 		var heading_box := game.hud.launch_card.get_parent() as Control
-		var orig_x := heading_box.position.x
-		heading_box.position.x = game.hud.boss_plate.position.x + 24.0
+		# Under the plate, where the line of sight to the objective is. On the plate itself it would be an overlap.
+		var origin := heading_box.global_position
+		@warning_ignore("unsafe_cast")
+		var plate_box := (game.hud.boss_plate as Control).get_global_rect()
+		heading_box.global_position = plate_box.position + Vector2(24.0, plate_box.size.y + 24.0)
 		var hb_intrude: Dictionary = console.commands.run_one_detailed("inspect hud-bounds")
 		_t.check("inspect hud-bounds catches objective intrusion into boss/cockpit sightline",
-			not hb_intrude.ok and hb_intrude.data is Dictionary and not (hb_intrude.data.sightline_intrusions as Array).is_empty(),
-			str(hb_intrude))
-		heading_box.position.x = orig_x
+			not hb_intrude.ok and hb_intrude.data is Dictionary and not (hb_intrude.data.sightline_intrusions as Array).is_empty()
+			and hb_intrude.data.overlaps == [], str(hb_intrude))
+		heading_box.global_position = origin
 
 	# 4. camp jump command from run -> camp hub -> leave camp -> re-enter from title -> back to run.
 	var camp_in: Dictionary = console.commands.run_one_detailed("camp")

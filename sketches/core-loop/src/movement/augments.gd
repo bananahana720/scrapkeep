@@ -1148,7 +1148,7 @@ static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vec
 	if pull:
 		_winch_body(kit, tuning, body_state, step, floor_rope)
 		if kit.on_body:
-			_arrive(kit, tuning, body_state, dir, dist, carried, floor_rope)
+			_arrive(tuning, body_state, step, dir, dist, carried, floor_rope)
 	if dist <= kit.rope:
 		return
 	var v: Vector3 = body_state.linear_velocity
@@ -1159,12 +1159,18 @@ static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vec
 	body_state.linear_velocity = v
 
 
-static func _arrive(kit, tuning, body_state, dir: Vector3, dist: float, carried: Vector3, floor_rope := Tuning.ANCHOR_MIN_ROPE) -> void:
+# A pulled ball comes to rest beside its anchor with a brake this many times the pull. Without a limit the last metres,
+# or a wheel that comes nearer by itself, struck the ball by 3 m/s in one step.
+const ARRIVE_BRAKE := 3.0
+
+
+static func _arrive(tuning, body_state, step: float, dir: Vector3, dist: float, carried: Vector3, floor_rope := Tuning.ANCHOR_MIN_ROPE) -> void:
 	var v: Vector3 = body_state.linear_velocity
 	var closing := (v - carried).dot(dir)
-	var cap := sqrt(2.0 * tuning.f("reel_force") * maxf(0.0, dist - floor_rope))
+	var pull: float = tuning.f("reel_force")
+	var cap := sqrt(2.0 * pull * maxf(0.0, dist - floor_rope))
 	if closing > cap:
-		body_state.linear_velocity = v - dir * (closing - cap)
+		body_state.linear_velocity = v - dir * minf(closing - cap, ARRIVE_BRAKE * pull * step)
 
 
 static func _follow(kit, tuning, origin: Vector3) -> bool:

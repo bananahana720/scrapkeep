@@ -1,4 +1,4 @@
-# smoke: solo timeout=1500s fixed-fps=60
+# smoke: solo timeout=360s fixed-fps=60
 extends SceneTree
 
 # For eight seconds after a Warden falls no machine starts a blow and none lands, whatever its kind. Every kind of the
@@ -7,8 +7,8 @@ extends SceneTree
 # A nudge from a machine that walks by is no blow: it takes no health and does not knock the ball.
 # The gate crane chooses its blows by itself, so it is also stopped twice while it is about to begin one: before a throw
 # and before a cast.
-# `--part=1/4` meets a quarter of the kinds, `--only=chaser` one.
-# PLANT --plant-no-peace -> [starts no blow for eight seconds]
+# Each of the FILES meets its share of the kinds. `--part=1/4` meets a quarter of them, `--only=chaser` one.
+# PLANT --plant-no-peace -> [chaser, stopped in its windup: starts no blow for eight seconds], [chaser, stopped in its strike: none lands]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -19,6 +19,9 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const KnockWatch := preload("res://tests/support/knock_watch.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+
+const FILES := ["warden_peace_kinds_test", "warden_peace_kinds_2_test", "warden_peace_kinds_3_test"]
 
 const CRANE := "rogue_crane"
 # Two throws and the leaps between them come before its first cast.
@@ -29,7 +32,7 @@ const SHOWS_S := 25.0
 const AT_M := 9.0
 const KNOCK_MPS := 3.0
 
-var t := T.new("warden_peace_kinds_test")
+var t := T.new(Shares.suite(self))
 var _game
 var _ball := Vector3.ZERO
 var _phases: Array[String] = []
@@ -63,6 +66,8 @@ func _run() -> void:
 	var kinds := (Roster.ROWS.keys() + Rogue.ROWS.keys()).filter(_strikes)
 	t.check("the tables name the kinds that strike", kinds.size() > 25, "%d" % kinds.size())
 	var part := _part()
+	if Shares.mine(self, FILES) == 0:
+		Shares.all_there(t, FILES)
 	for i in kinds.size():
 		if i % part.y == part.x and _asked(kinds[i]):
 			await _meets(kinds[i], "windup")
@@ -98,7 +103,9 @@ func _part() -> Vector2i:
 		if arg.begins_with("--part="):
 			var split := arg.trim_prefix("--part=").split("/")
 			return Vector2i(int(split[0]) - 1, int(split[1]))
-	return Vector2i(0, 1)
+		if arg.begins_with("--only="):
+			return Vector2i(0, 1)
+	return Vector2i(Shares.mine(self, FILES), FILES.size())
 
 
 # `now` says when it is stopped, and without it the phase of its attack does.
