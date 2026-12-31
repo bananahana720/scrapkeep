@@ -244,5 +244,5 @@ func _initialize() -> void:
 	hand.at = bout.centre() + bout.way() * (GreatBout.RADIUS + 1.0) + Vector3.DOWN * 5.0
 	hand.state.velocity = Vector3.ZERO
 	bout.step(1.0 / 90)
-	t.check("standing in its way throws you clear", hits.size() == 1 and pushes.is_empty() and hits[0].y > 10.0, str(hits))
+	var _clear := t.check("standing in its way throws you clear", hits.size() == 1 and pushes.is_empty() and hits[0].y > 10.0, str(hits))
 	quit(t.verdict())
