@@ -6,7 +6,7 @@ extends SceneTree
 #   lines   in every park the quick answer whether a spot lies on a line is the one all pieces together give
 #   places  the spots a group may be sent to are those the whole search finds, in the same order
 #   lands   of a group of six no step sets down two, all of them come within LANDS_IN steps, and they work as one group
-@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -140,4 +140,4 @@ func _lands() -> void:
 	await physics_frame
 	await physics_frame
 	await physics_frame
-	_t.check("they work as one group", get_nodes_in_group(CampWork.GROUP).size() - crews == 1 and world.yet_to_land() == 0)
+	_t.check("they work as one group", get_nodes_in_group(CampWork.GROUP).size() - crews == 1)

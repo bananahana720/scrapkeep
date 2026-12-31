@@ -2425,11 +2425,6 @@ func _step_landing(ball: Vector3) -> void:
 	_land(next, ball)
 
 
-# How many of a group whose time has come do not stand yet.
-func yet_to_land() -> int:
-	return _landing.size()
-
-
 func _land(spawn: Dictionary, ball: Vector3) -> void:
 	if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
 		return
@@ -2472,7 +2467,8 @@ func _land(spawn: Dictionary, ball: Vector3) -> void:
 # What landed goes to work as one group, so this waits for the last of them.
 func _gather_landed(ball: Vector3) -> void:
 	for pack_id in _landed:
-		var pack: Array = _landed[pack_id].filter(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.is_inside_tree())
+		var stood: Array = _landed[pack_id]
+		var pack := stood.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy) and (enemy as Node).is_inside_tree())
 		if pack.is_empty():
 			continue
 		var middle := Vector2.ZERO
