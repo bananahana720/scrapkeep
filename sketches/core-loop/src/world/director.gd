@@ -1879,14 +1879,6 @@ func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	return not on_a_line and not _over_a_wall(spot, ball)
 
 
-	for line: Array in _corridors.pilot_lines():
-		for i in range(1, line.size()):
-			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
-			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
-				return false
-	return not _over_a_wall(spot, ball)
-
-
 func scale(key: String) -> float:
 	var breath_row: Dictionary = BREATH.get(breath, BREATH_NORMAL)
 	var mult := float(pressure_row.get(key, 1.0)) * float(breath_row.get(key, 1.0))

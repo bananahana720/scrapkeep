@@ -461,9 +461,7 @@ const SOUNDS := {
 		"unit_m": 10.0, "reach_m": 90.0},
 	"landmark_penstock_tower": {"file": "penstock_vent", "play": "pulse", "pulse_of": "lm_penstock_vent", "db": -2.0,
 		"unit_m": 30.0, "reach_m": 260.0},
-	# The great places of worlds 2 and 3 (tools/sound/places.py), a little under the dam.
-	"landmark_headframe": {"file": "place_headframe", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
-	"landmark_sinkhole": {"file": "place_sinkhole", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	# The great places (tools/sound/places.py), a little under the dam.
 	"dig_vent": {"file": "place_vent", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 12.0, "reach_m": 110.0},
 	"landmark_sky_island": {"file": "place_sky_island", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
 	"landmark_spire": {"file": "place_spire", "play": "loop", "db": -1.0, "unit_m": 40.0, "reach_m": 320.0},
