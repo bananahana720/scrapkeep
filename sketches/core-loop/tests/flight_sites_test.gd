@@ -161,6 +161,7 @@ func _run() -> void:
 func _launch() -> void:
 	var player: PlayerBall = _game.player
 	var from: Vector3 = _game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05)
+	_game.run.hp = _game.run.max_hp * 0.3
 	_game.flow.unseal()
 	var given: ParkGiven = _game.ctx.given
 	var waited := 0
@@ -170,6 +171,8 @@ func _launch() -> void:
 		waited += 1
 	@warning_ignore("return_value_discarded")
 	_t.check("the Warden's weight is on the ball before the launch", given.taken(Flow.WARDEN_WEIGHT), "%d ticks" % waited)
+	@warning_ignore("return_value_discarded")
+	_t.near("a beaten Warden makes the ball whole", _game.run.hp, _game.run.max_hp, 0.01)
 	player.reset_to(from, Vector3.BACK * 30)
 	_game.build.gates.close()
 	_game.events.reward_chosen.emit("")

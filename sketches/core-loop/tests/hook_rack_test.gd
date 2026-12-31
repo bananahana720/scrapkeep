@@ -128,7 +128,6 @@ func _physics_process(_delta: float) -> bool:
 					_wait >= floori(HookRacks.DEAR_WAIT_S * Engine.physics_ticks_per_second), "for sale after %d ticks" % _wait)
 				_roll()
 		"roll":
-			_game.run.since_damage = 0.0
 			if _along() < -HookRacks.Tuning.RADIUS - HookRacks.PART_REACH:
 				_before = _planar()
 			var kind := String(_cases[_idx]["kind"])
@@ -141,7 +140,6 @@ func _physics_process(_delta: float) -> bool:
 				_phase = "after"
 				_wait = 0
 		"after":
-			_game.run.since_damage = 0.0
 			_wait += 1
 			if _wait >= maxi(2, roundi(SETTLE_S * Engine.physics_ticks_per_second)):
 				_judge()

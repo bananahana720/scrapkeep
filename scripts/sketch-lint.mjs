@@ -1840,7 +1840,6 @@ export const L15_HZ_BASELINE = {
   "tests/pocket_entry_test.gd": 1,
   "tests/pocket_kinds_test.gd": 1,
   "tests/reach_secret_test.gd": 1,
-  "tests/regen_rolling_test.gd": 1,
   "tests/rivet_kit_test.gd": 1,
   "tests/sable_bot_hands_test.gd": 1,
   "tests/sable_kit_test.gd": 1,

@@ -27,7 +27,7 @@ What we take from each is our reading, and the owner can correct it:
 3. **Smashing matters.** It opens a route, reveals a secret or changes a fight.
 4. **Every choice changes how you play.** An upgrade changes how the player moves, aims, positions or takes risks, and it is felt within seconds. If only the damage number moved, it is not finished.
 5. **Greed is a real question.** The price is visible before it is paid, and the player accepts it with the ball, at speed, without a menu.
-6. **Hard but fair.** A correct player is never hurt and every blow can be avoided. A newcomer loses most first runs and wins about 1 in 4. After a death the next run starts at once.
+6. **Hard but fair.** A correct player is never hurt and every blow can be avoided. A newcomer loses most first runs and wins about 1 in 4. After a death the next run starts at once. Health never mends by itself: a hard hit back at speed on the machine that dealt the blow wins part of it back, and a beaten Warden makes the ball whole.
 7. **There is a why.** The place, machines, goals and signs belong to one world, and the player can work out what a place was without reading.
 8. **A promise is kept.** Cards, signs and key hints say exactly what happens. If the words and the game differ, that is a bug.
 9. **Growth shows.** Weight, kit and pilot change visibly. Wild and accidental synergies are welcome.

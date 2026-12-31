@@ -925,8 +925,6 @@ func _cmd_hull(args: Array[String]) -> Variant:
 	if args.is_empty() or not args[0].is_valid_float() or args[0].to_float() <= 0.0:
 		return "!hull <amount above 0>"
 	c.run.hp = minf(args[0].to_float(), c.run.max_hp)
-	# As after a blow: it does not mend at once.
-	c.run.since_damage = 0.0
 	return {"ok": true, "text": "hull %.1f/%.1f" % [c.run.hp, c.run.max_hp], "data": {"hp": c.run.hp, "max_hp": c.run.max_hp}}
 
 

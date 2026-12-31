@@ -485,7 +485,6 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 	else:
 		var hull_cost: float = float(ctx.run.max_hp) * float(row.get("hull_cost_share", 0.10))
 		ctx.run.hp = maxf(1.0, float(ctx.run.hp) - hull_cost)
-		ctx.run.since_damage = 0.0
 		paid_cost = "hull"
 	memo_left = maxf(memo_left, dur)
 	var forward: Vector3 = ctx.heading()

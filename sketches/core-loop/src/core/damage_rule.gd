@@ -10,9 +10,7 @@ const BIG_HIT_SHARE := 0.2
 const ARMOUR_SHARE := 0.5
 # One strike, one hit: no two big hits land on the ball closer than this.
 const BIG_HIT_GAP_S := 0.8
-# While a Warden or boss is awake health mends at this share of the usual rate,
-# and every piece knocked off it gives this much of full health back at once.
-const FIGHT_MEND_SHARE := 0.5
+# Every piece knocked off a Warden or boss gives this much of full health back at once.
 const PIECE_MEND_SHARE := 0.15
 
 

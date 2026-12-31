@@ -26,7 +26,7 @@ const NOT_KEPT := {
 	"consumable_grace_left": "seconds of cover, over long before the game is back",
 	"escape_window_left": "seconds of an escape, over with the danger it was for",
 	"escape_window_active": "worked out from escape_window_left",
-	"since_damage": "a clock since the last hit; Continue starts out of a fight",
+	"win_back": "seconds of a chance after a blow; Continue starts out of a fight",
 	"_big_hit_wait": "a clock of one hit",
 	"over": "a finished run is never continued",
 	"cleared": "a cleared park has its own document", "landed": "only a cleared park's document has it",

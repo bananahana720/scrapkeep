@@ -6,7 +6,7 @@ extends SceneTree
 # rolling 8, 14 and 24 m/s: the ball keeps its speed and line. The rogue's and
 # mini-boss's pushes come from eight sides; the Warden and Brindle attack for
 # themselves. Then what a hit costs in each fight, speed as armour against a
-# pack, the space between two hits, mending in a big fight, and that a big hit
+# pack, the space between two hits, mending, and that a big hit
 # looks apart from a pack hit.
 # PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
 # PLANT --plant-no-gap -> [90 Hz: a second big hit inside 0.8 s is refused]
@@ -604,22 +604,18 @@ func _check_refused_hit_does_not_push() -> void:
 func _check_mending() -> void:
 	var run = _game.run
 	run.set_max_hp(100.0)
-	for case in [[false, 6.0], [true, 3.0]]:
-		run.hp = 50.0
-		run.since_damage = 99.0
-		run.advance(1.0, true, case[0])
-		_t.near("a second of mending, big fight %s" % case[0], run.hp - 50.0, case[1] * run.max_hp / 100.0, 0.001)
+	run.hp = 50.0
+	run.advance(60.0, true)
+	_t.near("nothing mends by itself", run.hp, 50.0, 0.001)
 	run.hp = 50.0
 	var told: Array[Vector3] = []
 	var hear := func(at: Vector3) -> void: told.append(at)
 	run.mended.connect(hear)
 	run.mend_piece(Vector3(1.0, 2.0, 3.0))
 	_t.near("a piece knocked off gives back 15% of full health", run.hp, 65.0, 0.001)
-	run.since_damage = 99.0
-	run.advance(1.0, true, false)
 	run.soften(5.0)
 	run.hp = run.max_hp
 	run.mend_piece()
-	_t.eq("it says where it came from; mending by itself, a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
+	_t.eq("it says where it came from; a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
 	run.mended.disconnect(hear)
 	_t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())

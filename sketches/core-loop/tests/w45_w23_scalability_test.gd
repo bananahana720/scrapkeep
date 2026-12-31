@@ -7,7 +7,7 @@ extends SceneTree
 #      live_line, tracer_round), preserves KIT_SHARE (0.70), handles every empty-group branch and
 #      NEUTRAL_REPEAT_CAP cleanly, and scopes NEUTRAL_WEAPON_EASE to shelf only (never crushing
 #      Rivet's rare-slot weapon parts in rest). Includes live roll and computed zero-rest controls.
-#   2. ChallengeDials stages 3-6 inherit the stage 2 ruling-cu baseline (rolling regen, shell cover,
+#   2. ChallengeDials stages 3-6 inherit the stage 2 ruling-cu baseline (shell cover,
 #      lobber lead, chaser speed, pack lead + cruise fade, boil stall) without altering stages 1-2;
 #      planted control restores [1,1,0,0,0,0] and confirms stage 3 regresses to stationary healing.
 #   3. Elements.BOSS_KINDS and elite_rules cover W2/W3 bosses ("waking", "mind") while regular mobs
@@ -231,7 +231,6 @@ func _check_challenge_dials_w23() -> void:
 	ChallengeDials.reset()
 	# World 1 stages 1-2 values stay exact to the thousandth.
 	var w1_pins := {
-		"pilot.regen_rolling_by_stage": [1.0, 1.0],
 		"hazard.shell_cover_by_stage": [1.0, 1.0],
 		"mobs.lobber_lead_by_stage": [0.75, 0.75],
 		"mobs.chaser_speed_by_stage": [9.0, 9.0],
@@ -254,7 +253,6 @@ func _check_challenge_dials_w23() -> void:
 		_t.near("W1 stage 2 pin %s" % key, float(arr[1]), float(want[1]), 0.0001)
 	# Stages 3-6 inherit the stage 2 ruling-cu baseline (never regressing below stage 2).
 	var inherited := [
-		"pilot.regen_rolling_by_stage",
 		"hazard.shell_cover_by_stage",
 		"mobs.lobber_lead_by_stage",
 		"mobs.chaser_speed_by_stage",
@@ -267,18 +265,11 @@ func _check_challenge_dials_w23() -> void:
 		for stage in range(3, 7):
 			_t.near("%s stage %d inherits stage 2 baseline" % [key, stage], float(arr[stage - 1]), float(arr[1]), 0.0001)
 	# Live consumers on stages 3-6 read the inherited ruling-cu rules.
-	var run := RunState.new()
 	for stage in range(3, 7):
-		run.stage = stage
-		_t.check("stage %d RunState.regen_needs_roll() stays true" % stage, run.regen_needs_roll())
 		_t.near("stage %d Chaser.stage_speed stays 9.0" % stage, Chaser.stage_speed(stage), 9.0, 0.0001)
 		var crew := PackPressure.crew_row(stage)
 		_t.near("stage %d PackPressure lead stays 0.5" % stage, float(crew["lead"]), 0.5, 0.0001)
 		_t.near("stage %d PackPressure lead_cruise stays 0.0" % stage, float(crew["lead_cruise"]), 0.0, 0.0001)
-	# Planted control: restoring the old W1-only [1, 1, 0, 0, 0, 0] flips stage 3 back to stationary healing.
-	ChallengeDials.set_overrides({"pilot.regen_rolling_by_stage": [1.0, 1.0, 0.0, 0.0, 0.0, 0.0]})
-	run.stage = 3
-	_t.check("planted control: W1-only regen array drops stage 3 back to stationary healing", not run.regen_needs_roll())
 	ChallengeDials.reset()
 
 

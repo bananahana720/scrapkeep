@@ -48,6 +48,7 @@ const Sight := preload("res://src/combat/sight.gd")
 const Fleet := preload("res://src/combat/fleet.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
@@ -1400,6 +1401,10 @@ func _door_events(hit: Dictionary) -> void:
 	_consume_grapple_mut_strike(hit)
 	if float(result.get("dunk", 0.0)) > 0.0:
 		_on_dunk_cashed_in(enemy, hit["at"], float(result["dunk"]))
+	if _by_hand and (bool(hit.get("killed", false)) or String(hit["kind"]) in CONTACT_KINDS and bool(result["full"]) and float(result["dealt"]) > 0.0):
+		var at: Vector3 = hit["at"]
+		var run: RunState = ctx.run
+		run.answer_blow(at, enemy, _is_heavy(enemy))
 	if hit["kind"] in CONTACT_KINDS and src != "item_proc" and src != "persistent_actor":
 		_on_contact_slag_vent(enemy, hit["at"], hit["kind"], float(result.get("dealt", 0.0)))
 
@@ -1809,6 +1814,11 @@ func _target_class(enemy: Node3D) -> String:
 	if not _boss_add_ids.is_empty() and _boss_add_ids.has(enemy.get_instance_id()):
 		return "boss_adds"
 	return _target_class_of_kind(_spawn_kind_of(enemy))
+
+
+func _is_heavy(enemy: Node3D) -> bool:
+	var kind := _spawn_kind_of(enemy)
+	return _target_class_of_kind(kind) in ["Warden", "boss"] or String(Roster.row(kind).get("chassis", "")) == "heavy"
 
 
 func _class_for_id(id: int, kind: String) -> String:

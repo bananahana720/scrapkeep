@@ -222,7 +222,6 @@ static func take(o: Dictionary, run, at: Vector3) -> Dictionary:
 	match String(o["cost_kind"]):
 		"hp":
 			run.hp -= float(cost)
-			run.since_damage = 0.0
 			if o.get("marks", false):
 				HullMark.stake(run, float(cost))
 		"cogs":

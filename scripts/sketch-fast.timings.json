@@ -1460,7 +1460,6 @@
     "tests/redline_test.gd": 9700,
     "tests/reduce_flashes_test.gd": 5600,
     "tests/reduced_motion_test.gd": 4700,
-    "tests/regen_rolling_test.gd": 13000,
     "tests/relay_charge_test.gd": 300,
     "tests/relay_models_test.gd": 200,
     "tests/relay_park_test.gd": 38400,

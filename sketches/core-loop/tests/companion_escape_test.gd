@@ -53,7 +53,7 @@ func _initialize() -> void:
 	_report("low hull matches HUD", RunState.ESCAPE_LOW_HULL == Hud.LOW_HEALTH,
 		"threshold %.2f, HUD %.2f" % [RunState.ESCAPE_LOW_HULL, Hud.LOW_HEALTH])
 	_report("window tuning", RunState.ESCAPE_WINDOW_SECONDS == 2.0,
-		"two seconds ends before the five-second regeneration delay")
+		"two seconds")
 	_report("bus row", GameEvents.signal_names().has("escape_window")
 		and EventKinds.has("escape_window") and EventKinds.GRAMMAR_SIGNALS.has("escape_window"),
 		"one dedicated, registered event awaits its presentation consumer")

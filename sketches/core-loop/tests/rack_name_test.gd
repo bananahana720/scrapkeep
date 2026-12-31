@@ -320,7 +320,6 @@ func _start_roll(kind: String) -> void:
 
 
 func _roll_done() -> bool:
-	_game.run.since_damage = 0.0
 	var plate = _game.hud.rack_name.plate
 	if _phase == "gift" and _racks.sold == _sold:
 		_put_the_ball_under(plate)

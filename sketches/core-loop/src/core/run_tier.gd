@@ -26,13 +26,12 @@ const LADDER := {
 		"brindle.damage_mult": 1.3, "brindle.period_mult": 0.85,
 		"waking.damage_mult": 1.3, "waking.period_mult": 0.85, "waking.punish_mult": 0.9,
 		"mind.damage_mult": 1.3, "mind.period_mult": 0.85, "mind.punish_mult": 0.9,
-		"mobs.elite_rate_mult": 1.5, "mobs.interval_scale_mult": 0.95, "pilot.regen_delay_mult": 1.5},
+		"mobs.elite_rate_mult": 1.5, "mobs.interval_scale_mult": 0.95, "pilot.win_back_mult": 0.75},
 	5: {"mobs.damage_mult": 1.5, "warden.pulse_damage_mult": 2.25, "warden.pulse_cycle_mult": 0.48,
 		"brindle.damage_mult": 1.4, "brindle.period_mult": 0.8,
 		"waking.damage_mult": 1.4, "waking.period_mult": 0.8, "waking.punish_mult": 0.85,
 		"mind.damage_mult": 1.4, "mind.period_mult": 0.8, "mind.punish_mult": 0.85,
-		"mobs.elite_rate_mult": 1.75, "mobs.interval_scale_mult": 0.9, "pilot.regen_delay_mult": 2.0,
-		"pilot.regen_rate_mult": 0.6},
+		"mobs.elite_rate_mult": 1.75, "mobs.interval_scale_mult": 0.9, "pilot.win_back_mult": 0.5},
 }
 const UNLOCK := "first_win"
 const BEST_STAT := "hard_ladder_best"
@@ -117,8 +116,8 @@ static func threat_text(tier := HARD, world := 1) -> String:
 	var boss_prefix := String(BOSS_PREFIX_BY_WORLD.get(world, "brindle."))
 	if world > 1 and d.has(boss_prefix + "punish_mult"):
 		words += ", tighter boss openings"
-	if d.has("pilot.regen_delay_mult") or d.has("pilot.regen_rate_mult"):
-		words += ", slower regen"
+	if d.has("pilot.win_back_mult"):
+		words += ", less health to win back"
 	return words
 
 static func pay_text(tier := HARD) -> String:
@@ -139,7 +138,7 @@ static func _readings(tier: int, world := 1) -> Dictionary:
 	return {
 		"Crowd": float(r.cap_weight) / (float(r.interval_weight) * float(d.get("mobs.interval_scale_mult", 1.0))),
 		"Hits": (mobs + pulse + boss) / 3.0,
-		"Regen": float(d.get("pilot.regen_rate_mult", 1.0)) / float(d.get("pilot.regen_delay_mult", 1.0)),
+		"Health": float(d.get("pilot.win_back_mult", 1.0)),
 		"Pay": float(r.event_core_multiplier),
 	}
 
@@ -147,9 +146,9 @@ static func meters(tier: int, world := 1) -> Array:
 	var now := _readings(tier, world)
 	var top := _readings(TOP, world)
 	var out := []
-	for name in ["Crowd", "Hits", "Regen", "Pay"]:
+	for name in ["Crowd", "Hits", "Health", "Pay"]:
 		var whole := maxf(1.0, float(top[name]))
-		out.append({"name": name, "yours": name in ["Regen", "Pay"], "fill": float(now[name]) / whole, "base": 1.0 / whole})
+		out.append({"name": name, "yours": name in ["Health", "Pay"], "fill": float(now[name]) / whole, "base": 1.0 / whole})
 	return out
 
 
@@ -172,8 +171,8 @@ static func validate(ladder: Dictionary = LADDER) -> Array[String]:
 			if not (d[key] is int or d[key] is float) or float(d[key]) <= 0.0:
 				problems.append("rung %d: dial %s must be a positive number" % [tier, k])
 	for k in seen_keys:
-		var up: bool = k.ends_with(".damage_mult") or k.ends_with(".pulse_damage_mult") or k.ends_with(".elite_rate_mult") or k.ends_with(".regen_delay_mult")
-		var down: bool = k.ends_with(".period_mult") or k.ends_with(".punish_mult") or k.ends_with(".pulse_cycle_mult") or k.ends_with(".interval_scale_mult") or k.ends_with(".regen_rate_mult")
+		var up: bool = k.ends_with(".damage_mult") or k.ends_with(".pulse_damage_mult") or k.ends_with(".elite_rate_mult")
+		var down: bool = k.ends_with(".period_mult") or k.ends_with(".punish_mult") or k.ends_with(".pulse_cycle_mult") or k.ends_with(".interval_scale_mult") or k.ends_with(".win_back_mult")
 		if not up and not down:
 			continue
 		var prev := 1.0

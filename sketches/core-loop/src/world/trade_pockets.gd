@@ -524,7 +524,6 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var want_loss: float = round(float(run.max_hp) * float(row["penalty_hp_share"]))
 	var actual_loss: float = maxf(0.0, minf(want_loss, float(run.hp) - floor_hp))
 	run.hp -= actual_loss
-	run.since_damage = 0.0
 	st["contract_curses"] = int(st.get("contract_curses", 0)) + 1
 	if run.has_method("add_curse"):
 		run.add_curse("overtime_contract_%d" % int(run.stage), 1, "trade_pocket", 1)
