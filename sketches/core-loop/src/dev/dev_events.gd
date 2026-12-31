@@ -1,6 +1,7 @@
 extends RefCounted
 
 # The console's "event": starts one of a park's events as if its time had come, to see it from its first sign to its end.
+# The first letters are enough; if two events begin with them, the first in the list starts.
 
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
