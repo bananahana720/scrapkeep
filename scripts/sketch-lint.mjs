@@ -62,6 +62,7 @@ import {
   lintColourMeanings,
   lintIdentityValue,
   lintNewWorldCost,
+  lintOutsideReach,
   lintParkBakeSpikes,
   lintPresentationRandom,
   lintRegexBackslashB,
@@ -3809,6 +3810,7 @@ function lintPromises(directory, relative) {
     findings.push(...lintL15Src(file.path, file.rel, file.text));
     findings.push(...lintRegexBackslashB(file.path, file.text));
     findings.push(...lintNewWorldCost(file.path, file.rel, file.text));
+    findings.push(...lintOutsideReach(file.path, file.rel, file.text));
     findings.push(...lintL67(file.path, file.rel, file.text));
     findings.push(...lintL71(file.path, file.rel, file.text));
     findings.push(...lintL72(file.path, file.rel, file.text));

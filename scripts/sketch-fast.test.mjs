@@ -46,6 +46,8 @@ import {
   guardsOnly,
   slowNewTests,
   bridgeFindings,
+  uncommittedCode,
+  unseenWork,
   canaries,
   classify,
   cacheableBaseRun,
@@ -2099,6 +2101,12 @@ test("CLI sketch:fast runs ui-audit and known-failing review dates and fails lou
     const uiFailRun = runCli();
     assert.equal(uiFailRun.status, 1, uiFailRun.stdout + uiFailRun.stderr);
     assert.match(uiFailRun.stdout, /FAIL ui-audit .*lesson owed: "small-text"/);
+
+    mkdirSync(path.join(dir, "sketches/core-loop/src/new"), { recursive: true });
+    writeFileSync(path.join(dir, "sketches/core-loop/src/new/a.gd"), "extends Node\n");
+    const unseenRun = runCli();
+    assert.equal(unseenRun.status, 2, "a new folder that is not committed stops the run");
+    assert.match(unseenRun.stderr, /src\/new\/a\.gd/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -3593,4 +3601,18 @@ test("the plant line tells the dead ones of the trunk from the caught ones", () 
     plantNote([{ caught: true }, { was_dead: true }]),
     "1 plant caught, 1 dead before this change",
   );
+});
+
+test("work that is not committed is named, and with no commit at all the run stops", () => {
+  const status =
+    " M sketches/core-loop/src/game.gd\n?? notes.txt\n?? sketches/core-loop/tests/new_test.gd\n";
+  const loose = uncommittedCode(status);
+  assert.deepEqual(loose, [
+    "sketches/core-loop/src/game.gd",
+    "sketches/core-loop/tests/new_test.gd",
+  ]);
+  assert.equal(unseenWork(loose, 0).stop, true);
+  assert.equal(unseenWork(loose, 2).stop, false);
+  assert.match(unseenWork(loose, 2).text, /game\.gd, .*new_test\.gd/);
+  assert.equal(unseenWork([], 0), null);
 });

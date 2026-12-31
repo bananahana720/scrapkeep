@@ -2277,6 +2277,22 @@ export function knownFailingOverdueGate(
   };
 }
 
+export function uncommittedCode(status) {
+  return status
+    .split("\n")
+    .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|py|sh)"?$/.test(line))
+    .map((line) => line.slice(3))
+    .filter((file) => !file.startsWith("artifacts/"));
+}
+
+export function unseenWork(loose, committed) {
+  if (loose.length === 0) return null;
+  const more = loose.length > 3 ? ` and ${loose.length - 3} more` : "";
+  const text = `sketch:fast tests commits only. Not committed: ${loose.slice(0, 3).join(", ")}${more}.`;
+  if (committed > 0) return { stop: false, text };
+  return { stop: true, text: `${text}\nNothing would be tested. Commit first, or name --test.` };
+}
+
 function sourceOf(sketchDir, test) {
   return readFileSync(path.join(sketchDir, test), "utf8");
 }
@@ -2362,6 +2378,12 @@ async function runMain(registerCleanup) {
   const changedPaths = namedMode
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
+  const loose = namedMode
+    ? []
+    : uncommittedCode(gitOptional(["status", "--porcelain", "-uall"], { trim: false }) ?? "");
+  const unseen = unseenWork(loose, changedPaths.length);
+  if (unseen) console.error(unseen.text);
+  if (unseen?.stop) process.exit(2);
   const changed = classify(changedPaths);
   const touchedTests = changed.godot.filter(isTopLevelTest);
   const newTests = new Set(
