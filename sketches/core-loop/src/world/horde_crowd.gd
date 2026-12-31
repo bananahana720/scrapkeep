@@ -20,6 +20,11 @@ const SURGE_S := 1.5
 # go back for it.
 const STRAY_M := 95.0
 const STRAY_S := 0.75
+# A ball that rolls faster than they run leaves them in its back. From here on they are out of the fight.
+const BEHIND_M := 45.0
+const OUTRUN_MPS := 13.0
+# So long after the horde began whoever was left behind still comes in again.
+const RETURN_S := 28.0
 # While a Warden is fought at its beacon no horde comes, but so many are always there to throw. They pay nothing.
 const ESCORT := 24
 const ESCORT_SURGE := 8
@@ -54,6 +59,7 @@ var _row := {}
 var _owed := 0
 var _left := 0.0
 var _surges := 0
+var _returns := 0.0
 var _asked := false
 var _escorts := false
 var _look := 0.0
@@ -100,6 +106,7 @@ func forget() -> void:
 	light.clear()
 	_owed = 0
 	_surges = 0
+	_returns = 0.0
 	_unpaid = 0
 	_escorts = false
 	_wants_nip = false
@@ -121,6 +128,7 @@ func begin(asked: bool) -> void:
 	_asked = asked
 	_owed = roundi(int(_row["most"]) * (1.0 if asked else BY_CLOCK) * ChallengeDials.f("mobs.light_crowd"))
 	_surges = SURGES
+	_returns = RETURN_S
 	_left = 0.0
 
 
@@ -129,6 +137,7 @@ func leave() -> void:
 	_escorts = false
 	_owed = 0
 	_surges = 0
+	_returns = 0.0
 	light.draw_to(Vector3.ZERO, 0.0)
 	light.leave()
 
@@ -172,6 +181,7 @@ func escort(on: bool) -> void:
 	_escorts = on
 	_owed = 0
 	_surges = 0
+	_returns = 0.0
 	_left = 0.0
 
 
@@ -188,10 +198,16 @@ func step(delta: float, ball: Vector3, speed: Vector3) -> void:
 		var came := _pour(ceili(float(_owed) / _surges))
 		_owed -= came
 		_surges -= 1
+	elif _returns > 0.0 and _owed > 0 and _left <= 0.0:
+		_left = SURGE_S
+		_owed -= _pour(_owed)
+	_returns -= delta
 	_look -= delta
 	if _look <= 0.0:
 		_look = STRAY_S
-		_owed += light.take_strays(ball, STRAY_M) if _surges > 0 else 0
+		var pace := Vector2(speed.x, speed.z).length()
+		if _returns > 0.0:
+			_back_in(light.take_strays(ball, STRAY_M, speed, BEHIND_M if pace > OUTRUN_MPS else INF))
 	if light.alive() > 0:
 		for thrown: Node3D in EnemyBase.knocked_candidates():
 			var flight: Vector3 = (thrown as CharacterBody3D).velocity if thrown is CharacterBody3D else Vector3.ZERO
@@ -205,6 +221,14 @@ func step(delta: float, ball: Vector3, speed: Vector3) -> void:
 			nips += 1
 			if nip.is_valid():
 				nip.call(NIP_HEALTH, ball)
+
+
+# They are sent once more, and count as sent once.
+func _back_in(count: int) -> void:
+	_owed += count
+	poured -= count
+	if count > 0 and came_in.is_valid():
+		came_in.call(-count)
 
 
 func _pour(count: int) -> int:

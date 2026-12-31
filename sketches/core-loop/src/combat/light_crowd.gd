@@ -226,12 +226,16 @@ func leave() -> void:
 			_left[i] = LEAVE_S + SINK_S
 
 
-## Takes away, without a trace, whoever runs farther than `radius` from `at`. Answers how many, so that they can come
-## in again where the ball is now.
-func take_strays(at: Vector3, radius: float) -> int:
+## Takes away, without a trace, whoever runs farther than `radius` from `at`, or than `behind` in the back of one that
+## goes `way`. Answers how many, so that they can come in again where the ball is now.
+func take_strays(at: Vector3, radius: float, way := Vector3.ZERO, behind := INF) -> int:
 	var gone := 0
 	for i: int in range(_end - 1, -1, -1):
-		if _state[i] == RUNS and Vector2(_x[i] - at.x, _z[i] - at.z).length_squared() > radius * radius:
+		if _state[i] != RUNS:
+			continue
+		var off := Vector2(_x[i] - at.x, _z[i] - at.z)
+		var far := radius if off.x * way.x + off.y * way.z >= 0.0 else minf(radius, behind)
+		if off.length() > far:
 			_alive -= 1
 			_remove(i)
 			gone += 1
@@ -258,9 +262,10 @@ func blast(at: Vector3, radius: float, push: Vector3) -> int:
 	return down
 
 
-## A shot that flew from `from` to `to`: the first `most` it meets fall, the nearest first. Answers how many.
+## A shot that flew from `from` to `to`: it goes through the first `most` it meets, the nearest first. Answers how many
+## those were. Whoever stood on the back of one falls too and is not in that number: the foot of a heap is the place to aim at.
 func shot(from: Vector3, to: Vector3, wide: float, most: int) -> int:
-	var before := _fell
+	var met := 0
 	var way := to - from
 	var long := way.length()
 	if long < 0.01 or most <= 0 or _alive == 0:
@@ -275,9 +280,10 @@ func shot(from: Vector3, to: Vector3, wide: float, most: int) -> int:
 			if off.length() > wide + HALF_WIDTH_M + CELL_M * 0.5:
 				continue
 			_throw(i, way / long * 9.0 + Vector3.UP * 4.0)
-			if _fell - before >= most:
-				return _fell - before
-	return _fell - before
+			met += 1
+			if met >= most:
+				return met
+	return met
 
 
 ## A full machine that was thrown goes through the crowd like a ball of its own. Answers how many it took along.
