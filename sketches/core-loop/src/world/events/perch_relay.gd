@@ -158,7 +158,7 @@ func start(hand, carry, terrain, rows) -> void:
 	_rings[-1].hide()
 	_arrows.append(_arrow(_front))
 	phrase = Phrase.new(hand, carry)
-	var _struck := phrase.struck.connect(_aimed)
+	var _strikes := phrase.struck.connect(_aimed)
 	var _called := phrase.called.connect(mind.show_sign)
 	mind.blow_named = phrase.coming_blow
 	var _fed := phrase.fed.connect(bolt.emit)

@@ -19,7 +19,7 @@ class Fight extends Islands:
 	# Where the last stone dropped by hand comes down.
 	var spot := Vector3.ZERO
 
-	func fresh(w, dt: float) -> void:
+	func fresh(w: Warden, dt: float) -> void:
 		_clear_marks()
 		for k: int in ceili(5.0 / dt):
 			_view.advance(dt)
@@ -35,31 +35,36 @@ class Fight extends Islands:
 		_ball_at = at
 		_speed_before = v
 
-	func tick_fight(w, dt: float, attack: bool) -> void:
+	func tick_fight(w: Warden, dt: float, attack: bool) -> void:
 		var v: Vector3 = w.target.state.velocity
 		if attack:
 			_attack(w, w.target.at, v, dt)
 		_step_marks(w, w.target.at, v, dt)
 		_view.advance(dt)
 
-	func drop(w) -> void:
+	func drop(w: Warden) -> void:
 		var v: Vector3 = w.target.state.velocity
 		_drop_stone(w, w.target.at, v)
 		spot = marks().back().center + _way_of(v) * STONE_AHEAD
 		spot.y = w.terrain.height(spot.x, spot.z)
 
-	func throw_at(w, string: int, v: Vector3) -> void:
+	func throw_at(w: Warden, string: int, v: Vector3) -> void:
 		_throw_rope(w, string, w.target.at, v)
 
-	func throw_next(w) -> void:
+	func throw_next(w: Warden) -> void:
 		throw_at(w, _next_rope(0), w.target.state.velocity)
 
 	func stone() -> Vector3:
 		return _view.stone_at()
 
 	# The ropes on their way out that have not struck.
-	func ropes_out() -> Array:
-		return _view.get_children().filter(func(node: Node) -> bool: return node is Lash and node.visible and node.age() < 1.0)
+	func ropes_out() -> Array[Lash]:
+		var out: Array[Lash] = []
+		for node: Node in _view.get_children():
+			var lash := node as Lash
+			if lash != null and lash.visible and lash.age() < 1.0:
+				out.append(lash)
+		return out
 
 	func shorten_wait(seconds: float) -> void:
 		_reload -= seconds
@@ -257,7 +262,7 @@ func _after_a_shot(w: Warden, driver: Fight, dt: float, tag: String) -> void:
 				break
 		# The ball stays put in the picture of the marks from here on: slow enough to keep it on the floor of the test.
 		_run_for(w, driver, since, dt, true)
-		var out: Array = driver.ropes_out()
+		var out: Array[Lash] = driver.ropes_out()
 		var rope_out: int = driver.marks().size() - 1
 		var struck: int = driver.struck.pluck + driver.struck.ballast
 		var hits: int = w.hits
