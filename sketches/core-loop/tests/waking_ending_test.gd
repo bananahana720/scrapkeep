@@ -28,6 +28,8 @@ var waited_out := {"pick": 0, "knock": 0}
 var seen_at := {"pick": 0, "knock": 0}
 # Rides in which any free place would have shown the machine picking up its bolt.
 var could_be_seen := 0
+# Those of them in which it was not seen.
+var unseen: Array[String] = []
 
 
 func _initialize() -> void:
@@ -46,8 +48,8 @@ func _run() -> void:
 		await _roll_on(side, 24.0 if side % 2 == 1 else 12.0, true)
 	# The ball rolls away over the whole hall and nobody turns the view after the machine. So some rides show it nowhere:
 	# every place in the picture is one the ball rolls through. In all the others it has to be seen.
-	t.check("the machine is seen picking up its bolt whenever a free place is in the picture", could_be_seen >= 3 and seen_at.pick >= could_be_seen,
-		"%d seen, %d could be" % [seen_at.pick, could_be_seen])
+	t.check("the machine is seen picking up its bolt whenever a free place is in the picture", could_be_seen >= 3 and unseen.is_empty(),
+		"%d could be, not seen in %s" % [could_be_seen, unseen])
 	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
 	t.check("every check was reached", t.checks == 55, "%d of 55" % t.checks)
 	game.free()
@@ -165,7 +167,10 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 					var out := place + Vector3.BACK.rotated(Vector3.UP, TAU * i / 24.0) * (Stage.BODY + Stage.CLEAR)
 					rock = maxf(rock, boss.ground_height_at(out) - boss.ground_height_at(boss.arena_center()))
 			strayed = maxf(strayed, Vector2(place.x - stood.x, place.z - stood.z).length())
-	could_be_seen += int(_can_be_seen(ways, eyes, Stage.half_of(eye)))
+	if _can_be_seen(ways, eyes, Stage.half_of(eye)):
+		could_be_seen += 1
+		if not passed.has("pick"):
+			unseen.append(name)
 	t.check("it stands clear of the bank: %s" % name, rock < LEVEL and stood.is_finite(), "the ground round it rises %.2f m" % rock)
 	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
 	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
@@ -173,7 +178,7 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("pick"), passed.get("knock"), held, clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
 
 
-# Whether any place clear of the bank and of the ball's whole way was in the picture for half a second in all.
+# Whether any place clear of the bank, and of the ball's way from when the machine stands there, was in the picture for half a second in all.
 func _can_be_seen(ways: Array[Vector3], eyes: Array[Transform3D], half: Vector2) -> bool:
 	for ring: float in Stage.RINGS:
 		for i in Stage.SPOKES:
