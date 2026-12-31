@@ -83,10 +83,20 @@ const ALT_LOADOUTS := {
 		"name": "Crater Slam", "text": "Smash spends the special for a crater.",
 		"unlock": {"earned": "brindle_mark_sable", "or_earned": "ach_sable_parting_shot"},
 	},
+	"alt_sable_halo": {
+		"pilot": "pylon_engineer", "slot": "special", "relic": "halo_coil", "swap": "halo_discharge",
+		"name": "Halo Coil", "text": "Lightning circles you after a discharge, but it refills slower.",
+		"unlock": {"earned": "ach_sable_cable_runs"},
+	},
 	"alt_rivet_point_blank": {
 		"pilot": "runner_gunner", "slot": "special", "relic": "muzzle_heart", "swap": "point_blank",
 		"name": "Point Blank", "text": "Special becomes a point-blank blast.",
 		"unlock": {"earned": "brindle_mark_rivet", "or_earned": "ach_rivet_line_true"},
+	},
+	"alt_rivet_hot_rail": {
+		"pilot": "runner_gunner", "slot": "line", "relic": "slotted_rail", "swap": "rail_vault",
+		"name": "Slotted Rail", "text": "Line Drive loads hot rounds, but it refills slower.",
+		"unlock": {"earned": "ach_rivet_full_breach"},
 	},
 	"alt_kest_sticky_rain": {
 		"pilot": "demolitions_caster", "slot": "weapon", "relic": "rain_heart", "swap": "sticky_rain",
@@ -122,6 +132,11 @@ const ALT_LOADOUTS := {
 		"pilot": "remembered_cannon", "slot": "smash", "relic": "rush_wake", "swap": "cannon_rush_wake",
 		"name": "Rush Wake", "text": "Rush landings leave a lane behind.",
 		"unlock": {"order": "wo_cannon_2"},
+	},
+	"alt_cannon_mortar": {
+		"pilot": "remembered_cannon", "slot": "special", "relic": "siege_mortar", "swap": "cannon_mortar",
+		"name": "Siege Mortar", "text": "Special lobs three shells instead of a plate.",
+		"unlock": {"earned": "ach_cannon_time_on_target"},
 	},
 	"alt_patch_return_wire": {
 		"pilot": "line_splicer", "slot": "line", "relic": "return_wire", "swap": "bank_arc",
