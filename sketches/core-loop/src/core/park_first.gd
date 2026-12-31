@@ -34,7 +34,7 @@ var _held := {}
 var _came := false
 var _off_s := 0.0
 var _on_s := 0.0
-# How near to the Warden, by road, the ball has come with this thing held.
+# How near to the Warden, by road, the ball has come since it is `on_m` past the thing held.
 var _least_left := INF
 var _other_s := 0.0
 # How much farther behind the ball the held thing may lie: more than none only for a prize left from before.
@@ -119,7 +119,7 @@ func _follow(ball: Dictionary, offers: Array) -> void:
 		_off_s = 0.0
 	elif not _rolls_to(ball, _held):
 		_off_s += LOOK_S
-	_least_left = minf(_least_left, ball.left)
+	_least_left = ball.left if _held.left <= ball.left + _row.on_m + _behind_m else minf(_least_left, ball.left)
 	var rolls_on: bool = _held.left > ball.left + _row.on_m + _behind_m and ball.left < _least_left + BACK_M and _rolls_from(ball, _held)
 	_on_s = _on_s + LOOK_S if rolls_on else 0.0
 	if _off_s + 0.000001 >= _row.pass_s or _on_s + 0.000001 >= _row.on_s:

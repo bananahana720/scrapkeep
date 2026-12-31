@@ -53,6 +53,8 @@ class Ride extends RefCounted:
 	var aside := 0.0
 	# Where a place along the road lies. Without it the road is straight.
 	var bends := Callable()
+	# How many metres of road are left to the Warden from there. Without it every metre along the road is one less.
+	var lefts := Callable()
 	var done_at := {}
 	var won_at := {}
 	var begun_at := {}
@@ -80,10 +82,11 @@ class Ride extends RefCounted:
 			var along: float = where.call(now)
 			farthest = maxf(farthest, along)
 			var before: float = where.call(now - 0.05)
-			least = minf(least, ROAD_M - along)
+			var left: float = lefts.call(along) if lefts.is_valid() else ROAD_M - along
+			least = minf(least, left)
 			var ball := {"at": _place(along), "velocity": (_place(along) - _place(before)) / 0.05,
 				"steers": _ahead(along).rotated(Vector3.UP, aside) * (steers.call(now) if steers.is_valid() else 0.0),
-				"left": least if T.plant_active("--plant-no-way-back") else ROAD_M - along, "warden_m": ROAD_M - along, "fight": now >= fight.x and now < fight.y}
+				"left": least if T.plant_active("--plant-no-way-back") else left, "warden_m": ROAD_M - along, "fight": now >= fight.x and now < fight.y}
 			if forgets and choice.is_over():
 				choice = ParkFirst.new(row)
 			choice.look(ball, _on_offer(ball, 0.0 if clings else now))
@@ -363,6 +366,14 @@ func _on_bends(t: T, tps: int) -> void:
 		on.append([ride.changes, let_go > 390.0 and let_go < 340.0 + ON_BENDS_M])
 	@warning_ignore("return_value_discarded")
 	t.eq(hz + "a ball that rolls on over that road lets go soon, also with the stick a little aside", on, [[["a", ""], true], [["a", ""], true], [["a", ""], true]])
+	# The last 120 m up to it lead away from the Warden. Beyond it every metre leads to him again.
+	var straight := Ride.new().thing("a", 400.0).go(_row(), tps, 24.0, _rolling)
+	var side := Ride.new().thing("a", 400.0)
+	side.lefts = func(along: float) -> float: return ROAD_M - along if along >= 400.0 else ROAD_M - 520.0 + absf(along - 280.0)
+	@warning_ignore("return_value_discarded")
+	side.go(_row(), tps, 24.0, _rolling)
+	@warning_ignore("return_value_discarded")
+	t.eq(hz + "a goal up a side road is let go of as soon as one on a straight road", [side.changes, side.places], [["a", ""], straight.places])
 
 
 # Metres on of a ball at 28 m/s, measured like TURN_M.
