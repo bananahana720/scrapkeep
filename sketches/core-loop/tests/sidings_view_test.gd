@@ -71,8 +71,8 @@ func _flat(_x: float, _z: float) -> float:
 func _bricks() -> void:
 	var wall := BrickFall.new()
 	root.add_child(wall)
-	wall.build(_flat)
-	wall.burst(MPS)
+	wall.build(_flat, MPS)
+	wall.burst()
 	wall.set_process(false)
 	var count := BrickFall.courses().size()
 	var on_bed := 0
@@ -93,7 +93,7 @@ func _bricks() -> void:
 			last = at
 			# The great ball rolls on along -z. A brick that has begun to fly must be out of its way.
 			var ball := Vector3(0.0, GreatBody.RADIUS, GreatBody.RADIUS - MPS * since)
-			hit = hit or (since > 0.6 and at.distance_to(ball) < GreatBody.RADIUS - 1.0)
+			hit = hit or (since > 0.05 and at.distance_to(ball) < GreatBody.RADIUS - 2.0)
 		struck += 1 if hit else 0
 		if T.plant_active("--plant-on-bed"):
 			last.x *= 0.3

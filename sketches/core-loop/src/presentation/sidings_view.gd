@@ -30,7 +30,7 @@ const LANDS_S := 0.6
 # Before the post, on the side the great ball comes from.
 const HAND_UP_M := 8.4
 const HAND_BEFORE_M := 1.1
-const HAND_BIG := 1.4
+const HAND_BIG := 2.0
 const HAND_SIDE := 1.35
 const POST_BAR := 1.3
 const LAMPS := 10
@@ -168,7 +168,7 @@ func _view(which: int) -> Points:
 		var wall := BrickFall.new()
 		add_child(wall)
 		wall.transform = Transform3D(Basis(Vector3.UP, _angle(-one.way)), one.at)
-		wall.build(_height)
+		wall.build(_height, float(siding.line.at_time(siding.line.time_at(one.row.wall_m)).speed))
 		out.wall = wall
 	return out
 
@@ -274,8 +274,8 @@ func _show_lamps(which: int, delta: float) -> void:
 		view.flames.multimesh.set_instance_transform(i, Transform3D(shape, view.lamps[i].origin + Vector3.UP * FLAME_AT_M))
 
 
-func _break(which: int, at: Vector3, way: Vector3, speed: float) -> void:
-	_views[which].wall.burst(speed)
+func _break(which: int, at: Vector3, way: Vector3, _speed: float) -> void:
+	_views[which].wall.burst()
 	shake.call(0.7, 0.6, at)
 	hear.call(at + Vector3.UP * 6.0, 8.0, 0.8, "rockfall_boom")
 	hear.call(at + Vector3.UP * 3.0, 6.0, 0.9, "crater_crump_sub_boom")

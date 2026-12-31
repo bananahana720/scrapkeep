@@ -100,6 +100,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	exit_arena()
 	prepare_arena()
 	settle_arena()
+	if _made.is_empty():
+		_work_out()
 	ground = GreatGround.new()
 	fight = GreatFight.new()
 	ctx.root.add_child(fight)

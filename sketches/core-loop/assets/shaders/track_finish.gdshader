@@ -18,7 +18,7 @@ const float PATCH_M[FINISHES] = { 2.4, 2.0, 0.9, 0.5, 1.3, 0.5, 1.0 };
 const int GLAZE = 4;
 // Pale marks and flames keep a little light of their own, so that they are read at night.
 const int LAMP = 5;
-const float LAMP_KEEPS = 0.30;
+const float LAMP_KEEPS = 0.45;
 // danger: the great stone while it is hot and rolls at the ball
 const vec3 GLOW = vec3(1.0, 0.13, 0.01);
 

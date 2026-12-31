@@ -5,6 +5,7 @@ extends Node3D
 # the foot of the piers stay. A drawing only.
 
 const BrickModel: PackedScene = preload("res://assets/models/world_four/track_brick.glb")
+const GreatBody := preload("res://src/world/great_body.gd")
 const GreatStone := preload("res://src/presentation/great_stone.gd")
 
 const ARCH_M := 11.0
@@ -17,9 +18,13 @@ const BLOW_MPS := 70.0
 const BLOW_UP_M := 7.0
 const FALL := 26.0
 const BOUNCE := 0.28
+const FEEL_S := 0.04
+const LONGEST_S := 4.0
 # Beside the bed, from its middle. And past its place along the way.
 const LIES_M := Vector2(12.5, 20.0)
 const THROWN := Vector2(0.75, 1.25)
+# The ones right before the great ball stay ahead of it.
+const FIRST := Vector2(1.02, 1.3)
 const UP_MPS := Vector2(5.0, 13.0)
 const TURNS := Vector2(2.0, 8.0)
 # The ones that hardly fly.
@@ -49,7 +54,8 @@ func _ready() -> void:
 	set_process(false)
 
 
-func build(ground: Callable) -> void:
+# `speed` is how fast the great ball will come through. Where every brick will fly to is worked out here, long before.
+func build(ground: Callable, speed: float) -> void:
 	_height = ground
 	var model: Node = BrickModel.instantiate()
 	_many.transform_format = MultiMesh.TRANSFORM_3D
@@ -82,6 +88,7 @@ func build(ground: Callable) -> void:
 	# They fly out of the box they stand in.
 	bricks.custom_aabb = AABB(Vector3(-30, -8, -90), Vector3(60, 45, 100))
 	add_child(bricks)
+	_plan(speed)
 
 
 # Every brick as x from, x to and the height of its middle, each course half a brick on from the last, cut at the arch.
@@ -103,37 +110,53 @@ static func courses() -> Array[Vector3]:
 	return out
 
 
-# The great ball is in it, at that speed.
-func burst(speed: float) -> void:
+# The great ball is in it.
+func burst() -> void:
 	_since = 0.0
 	_sheet.visible = false
+	set_process(true)
+
+
+func _plan(speed: float) -> void:
 	var chance := RandomNumberGenerator.new()
 	chance.seed = 7
 	for i in _from.size():
 		var at := _from[i].origin
 		var off := Vector2(at.x, at.y - BLOW_UP_M).length()
-		var goes := off / BLOW_MPS + chance.randf_range(0.0, 0.04)
-		var stays := chance.randf() < STAY_SHARE
+		# At the latest when the round of the great ball is there.
+		var goes := minf(off / BLOW_MPS, off * off / (2.0 * GreatBody.RADIUS * speed)) * chance.randf_range(0.8, 1.0)
+		var stays := chance.randf() < STAY_SHARE and off > GreatBody.RADIUS
 		var up := chance.randf_range(UP_MPS.x, UP_MPS.y) * (0.5 if stays else 1.0)
+		# The lowest stand in the ground and are torn out of it.
+		up = maxf(up, sqrt(2.0 * FALL * maxf(0.5, 1.5 + _ground(at) - at.y)))
 		var side := (1.0 if at.x > 0.0 else -1.0) if absf(at.x) > 0.8 else (1.0 if i % 2 == 0 else -1.0)
 		var rest := side * chance.randf_range(LIES_M.x, LIES_M.y)
-		var ahead := speed * chance.randf_range(THROWN.x, THROWN.y) * (1.0 - 0.45 * minf(1.0, off / 16.0))
+		var ahead := speed * (chance.randf_range(FIRST.x, FIRST.y) if off < GreatBody.RADIUS else chance.randf_range(THROWN.x, THROWN.y) * 0.6)
 		if stays:
-			ahead *= 0.12
+			ahead *= 0.2
 			rest = side * chance.randf_range(LIES_M.x, LIES_M.x + 3.0)
-		# It falls to the ground there. The ground is asked twice, as the place depends on how long that takes.
-		var takes := 1.0
-		for again in 3:
-			var ground := _ground(Vector3(rest, 0.0, at.z - ahead * takes))
-			takes = (up + sqrt(maxf(up * up + 2.0 * FALL * (at.y - ground), 1.0))) / FALL
+		var level := (up + sqrt(maxf(up * up + 2.0 * FALL * at.y, 1.0))) / FALL
+		var velocity := Vector3((rest - at.x) / level, up, -ahead)
+		var takes := _lands_after(at, velocity)
 		var _a := _goes.append(goes)
-		var _b := _speed.append(Vector3((rest - at.x) / takes, up, -ahead))
+		var _b := _speed.append(velocity)
 		var _c := _lands.append(takes)
 		var _d := _axis.append(Vector3(chance.randf_range(-1, 1), chance.randf_range(-1, 1), chance.randf_range(-0.6, 0.6)).normalized())
 		var _e := _turns.append(chance.randf_range(TURNS.x, TURNS.y))
 		var _f := _stays.append(1 if stays else 0)
 		_last = maxf(_last, goes + takes)
-	set_process(true)
+
+
+# When it comes down on the ground as that is, bank or bed.
+func _lands_after(at: Vector3, velocity: Vector3) -> float:
+	var t := maxf(velocity.y / FALL, FEEL_S)
+	while t < LONGEST_S:
+		var there := at + (velocity + Vector3.DOWN * 0.5 * FALL * t) * t
+		var over := there.y - _ground(there)
+		if over <= 0.0:
+			return maxf(FEEL_S, t + over / maxf(FALL * t - velocity.y, 4.0))
+		t += FEEL_S
+	return LONGEST_S
 
 
 func _ground(at: Vector3) -> float:
