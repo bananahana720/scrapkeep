@@ -8,11 +8,20 @@ const HungLoad := preload("res://src/combat/hung_load.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Events := preload("res://src/core/game_events.gd")
-const Ballast := preload("res://src/combat/island_ballast.gd")
-const CaissonRig := preload("res://src/combat/caisson_rig.gd")
 
 const BALL := Vector3(0, 1, 0)
 const EYE := Vector3(0, 4, 8)
+
+class Stone extends "res://src/combat/island_ballast.gd":
+	func whole() -> Node3D:
+		return _whole
+
+class Rig extends "res://src/combat/caisson_rig.gd":
+	func hang_valve(lip: Transform3D) -> void:
+		_valve(lip, 0.0, Vector3.FORWARD, false)
+
+	func target_at() -> Vector3:
+		return _targets[0].global_position
 
 class Kit extends "res://src/combat/tally_kit.gd":
 	# The plate itself needs the whole game. Only where it was cast matters here.
@@ -177,11 +186,11 @@ func _callers(folder: String, out: Array[String]) -> void:
 # The islands' stone itself: in the group while it hangs, out once it is let go or shot.
 func _leaves_the_group(world: Node3D) -> void:
 	for case: String in ["let go", "shot"]:
-		var stone := Ballast.new()
+		var stone := Stone.new()
 		world.add_child(stone)
 		stone.fall(Vector3(0, 0, -15), Vector3.BACK, HungLoad.WARN)
 		stone.advance(1.0)
-		var whole: Node3D = stone._whole
+		var whole: Node3D = stone.whole()
 		var _a := t.check("the stone is a target while it hangs (%s)" % case, whole.is_in_group(HungLoad.TARGETS))
 		if not T.plant_active("--plant-stays"):
 			if case == "shot":
@@ -193,10 +202,10 @@ func _leaves_the_group(world: Node3D) -> void:
 
 
 func _valve(world: Node3D, ctx: Context, kit: Kit) -> void:
-	var rig := CaissonRig.new()
+	var rig := Rig.new()
 	world.add_child(rig)
-	rig._valve(Transform3D(Basis.IDENTITY, Vector3(0, 0, -15)), 0.0, Vector3.FORWARD, false)
-	var at: Vector3 = rig._targets[0].global_position
+	rig.hang_valve(Transform3D(Basis.IDENTITY, Vector3(0, 0, -15)))
+	var at: Vector3 = rig.target_at()
 	_look(ctx, at)
 	for open: bool in [false, true, false]:
 		rig.turn_valves(0.0, [0] if open != T.plant_active("--plant-valve") else [])

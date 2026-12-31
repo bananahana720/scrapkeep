@@ -33,14 +33,26 @@ var t: T
 var spec := {}
 
 
+# The real hand, with pieces already knocked off it.
+class LessHand extends "res://src/combat/warden.gd":
+	func leave(chunks: int) -> void:
+		_posture.chunks = chunks
+
+
+# The real phrase, which the check can make call one kind of strike by hand.
+class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
+	func call_now(what: int) -> void:
+		_loose(what)
+
+
 # One floor, one hand, one rolling ball and his phrase. `marks` holds every strike as it was marked.
 class Yard:
 	extends RefCounted
 	var arena := Node3D.new()
 	var roller := RelayTest.Roller.new()
-	var hand := Hand.new()
+	var hand := LessHand.new()
 	var carry := Strike.new()
-	var phrase: Phrase
+	var phrase: CalledPhrase
 	var hz: int
 	var clock := 0.0
 	var what := 0
@@ -60,9 +72,9 @@ class Yard:
 		hand.setup(roller, RelayTest.Ground.new(), arena, func() -> bool: return true, 1.0, spec.duplicate(true))
 		hand.set_physics_process(false)
 		hand.set_process(false)
-		hand._posture.chunks = left
+		hand.leave(left)
 		hz = rate
-		phrase = Phrase.new(hand, carry)
+		phrase = CalledPhrase.new(hand, carry)
 		var _a := phrase.called.connect(func(called: int, _since: float) -> void:
 			what = called
 			signs.append({"what": called, "at": clock}))
@@ -347,7 +359,7 @@ func _kept_clear() -> void:
 						var aim := place + Vector3.RIGHT.rotated(Vector3.UP, turn * PI * 0.25) * out
 						for what: int in [Phrase.POINT, Phrase.GATE, Phrase.SWEEP, Phrase.JAR]:
 							yard.roller.at = aim - yard.roller.travel * (0.0 if what == Phrase.JAR else Phrase.WARN) + Vector3.UP
-							yard.phrase._loose(what)
+							yard.phrase.call_now(what)
 							for strike: Dictionary in yard.phrase.strikes:
 								for k: int in kept.size():
 									nearest[k] = minf(nearest[k], _flat(strike["at"]).distance_to(_flat(kept[k])))
@@ -555,15 +567,15 @@ func _after_blow(hz: int, kind: String, on_hand: bool, when: String) -> Dictiona
 	summit.step(2.0)
 	summit.take()
 	if when == "stands":
-		summit.relay.struck(body, kind, 30.0)
+		summit.relay.rammed(body, kind, 30.0)
 	var down := summit.deliver()
 	if when == "falls":
 		summit.step(0.4)
-		summit.relay.struck(body, kind, 30.0)
+		summit.relay.rammed(body, kind, 30.0)
 	var _lay := summit.fall()
 	if when == "lies":
 		summit.step(0.2)
-		summit.relay.struck(body, kind, 30.0)
+		summit.relay.rammed(body, kind, 30.0)
 	# It climbs back, hops on, and the ball comes for the next bolt without taking it.
 	summit.step(8.0)
 	var source := summit.relay.source

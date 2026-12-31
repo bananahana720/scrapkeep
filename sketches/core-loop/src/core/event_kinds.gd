@@ -1126,8 +1126,11 @@ const WORLD_ROWS := {
 	"mind_plate": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "drop_thud", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_cards": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_weight": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	# danger: the strikes where the hand points
 	"hand_points": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "jolt_layer_tell", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	# danger: the strikes on both sides of the way
 	"hand_closes": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "warn_cut", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	# danger: the row of strikes that runs with the hand
 	"hand_sweeps": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whoosh", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hand_calls_jar": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "line_twang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},

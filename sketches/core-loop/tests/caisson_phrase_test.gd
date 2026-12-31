@@ -147,17 +147,45 @@ class BadRig extends BareRig:
 		return made
 	func turn_valves(delta: float, open: Array) -> void:
 		super(delta, [0, 1, 2] if T.plant_active("--plant-wheel") else open)
+	func make_dust() -> void:
+		_make_dust()
+	func hang_valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
+		_valve(lip, floor_y, into, pointed)
+	func wheel_basis(i: int) -> Basis:
+		return _wheels[i].global_basis
+	func spun(i: int) -> float:
+		return _spun[i]
 
 
 class BadPhrase extends Phrase:
 	func now(left: int) -> int:
 		var said := super(left)
 		return Phrase.ROOF if T.plant_active("--plant-order") and said == Phrase.GATE else said
+	func skip_to(i: int) -> void:
+		_call = i
 	func hush(left: int) -> float:
 		return super(left) - (Phrase.EARNED if T.plant_active("--plant-earned") else 0.0)
 
 
 class BadFight extends Fight:
+	# He has been called, the first mouth is lit and the next mark is due.
+	func set_up(boss: Node3D, left: int) -> void:
+		_warden = boss
+		_called = true
+		_list_in = INF
+		_left = left
+		_next_mark = 0.0
+		lit = 0
+	func due_in(seconds: float) -> void:
+		_next_mark = seconds
+	# With so many pieces left, call number `i` of the phrase is next.
+	func next_call(left: int, i: int) -> void:
+		_left = left
+		(phrase as BadPhrase).skip_to(i)
+		_next_mark = 0.0
+	func take_off() -> void:
+		flying = 0
+		_age = 0.0
 	func step(warden: Variant, delta: float) -> void:
 		super(warden, 1.0 / 90.0 if T.plant_active("--plant-rate") else delta)
 	func _roof(at: Vector3) -> bool:
@@ -207,23 +235,18 @@ class Yard:
 		boss.global_position = boss.home
 		fight.rig = BadRig.new()
 		arena.add_child(fight.rig)
-		fight.rig._make_dust()
+		(fight.rig as BadRig).make_dust()
 		for i: int in 3:
 			var way := Way.new(TAU * i / 3.0)
 			fight.ways.append(way)
 			var sill: PackedVector3Array = way.ring(0.0)
-			fight.rig._valve(way.frame(-way.mouth_m), sill[0].y, way.first.z, i == 2)
+			(fight.rig as BadRig).hang_valve(way.frame(-way.mouth_m), sill[0].y, way.first.z, i == 2)
 			fight.rig.kicks.append(1.0)
 		fight.cage = StillCage.new()
 		fight.phrase = BadPhrase.new()
 		fight.bowl = BOWL
 		fight.centre = Vector3.ZERO
-		fight._warden = boss
-		fight._called = true
-		fight._list_in = INF
-		fight._left = left
-		fight._next_mark = 0.0
-		fight.lit = 0
+		fight.set_up(boss, left)
 		fight.clears_open = not T.plant_active("--plant-open")
 		var _a := boss.fleet.bus.world_fact.connect(func(fact: String, _at: Vector3) -> void:
 			shuts[0] += int(fact == Fight.VALVE_SHUTS))
@@ -343,9 +366,7 @@ static func _loose(yard: Yard, what: int) -> Array[Dictionary]:
 		var calls: Array = Phrase.CALLS[left]
 		for i: int in calls.size():
 			if calls[i][1] == what:
-				yard.fight._left = left
-				yard.fight.phrase._call = i
-				yard.fight._next_mark = 0.0
+				yard.fight.next_call(left, i)
 				yard.fight.rig.call_off()
 				yard._live.clear()
 				return yard.tick()
@@ -430,10 +451,11 @@ func _valve(hz: int) -> void:
 		fight.shot(weapon, on + along, on - along)
 		var _b := t.eq("%s: a shot shuts it, calls off what has not landed and ends the phrase" % label,
 			[yard.shuts[0], fight.rig.falls.size(), fight.phrase.calling(), fight.valve_turns()], [1, 0, false, false])
-		var before := fight.rig._wheels[0].global_basis
+		var rig := fight.rig as BadRig
+		var before := rig.wheel_basis(0)
 		var _c := yard.tick()
-		var _d := t.check("%s: its wheel whirls shut" % label, fight.rig._spun[0] < Rig.VALVE_STOPS_S
-			and not fight.rig._wheels[0].global_basis.is_equal_approx(before) and fight.hanging(yard.ball.at).is_empty())
+		var _d := t.check("%s: its wheel whirls shut" % label, rig.spun(0) < Rig.VALVE_STOPS_S
+			and not rig.wheel_basis(0).is_equal_approx(before) and fight.hanging(yard.ball.at).is_empty())
 		var from := yard.clock - 1.0 / hz
 		var next := INF
 		for i: int in 9 * hz:
@@ -449,15 +471,16 @@ func _valve(hz: int) -> void:
 func _valve_still(hz: int) -> void:
 	var yard := Yard.new(3, hz)
 	var fight := yard.fight
-	fight._next_mark = 99.0
+	fight.due_in(99.0)
 	var _a := yard.tick()
 	var at := fight.rig.valve_at(0)
 	fight.shot("", at + Vector3.UP, at + Vector3.DOWN)
 	var _b := t.eq("%d Hz: a shot before he calls does nothing" % hz, [yard.shuts[0], fight.hanging(yard.ball.at).is_empty()], [0, true])
-	var still := fight.rig._wheels[0].global_basis
+	var rig := fight.rig as BadRig
+	var still := rig.wheel_basis(0)
 	var _c := yard.tick()
-	var _d := t.check("%d Hz: and the wheel stands" % hz, fight.rig._wheels[0].global_basis.is_equal_approx(still))
-	fight._next_mark = 0.0
+	var _d := t.check("%d Hz: and the wheel stands" % hz, rig.wheel_basis(0).is_equal_approx(still))
+	fight.due_in(0.0)
 	for i: int in 6 * hz:
 		var _e := yard.tick()
 		if yard.marks.size() >= 3 and fight.rig.falls.is_empty():
@@ -514,8 +537,7 @@ func _open(hz: int) -> void:
 		var before := yard.marks.size()
 		yard.boss.down = true
 		if flies:
-			yard.fight.flying = 0
-			yard.fight._age = 0.0
+			yard.fight.take_off()
 		for i: int in 4 * hz:
 			var _b := yard.tick()
 		var label := "%d Hz, %s" % [hz, "a ball on its way to him" if flies else "staggered"]

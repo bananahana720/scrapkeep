@@ -371,7 +371,7 @@ func _gets_up() -> void:
 
 
 # A ram on the hand while it is down keeps it quiet until the ball has the next bolt.
-func struck(enemy: Node3D, kind: String, _force: float) -> void:
+func rammed(enemy: Node3D, kind: String, _force: float) -> void:
 	if active and enemy == _hand and kind == "ram" and (phrase.open() or _lies_at.is_finite()):
 		phrase.dazed = true
 
