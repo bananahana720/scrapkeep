@@ -152,7 +152,8 @@ func step(delta: float) -> void:
 				var f := 1.0 - float(w["left"]) / float(w["span"])
 				var r := lerpf(FAN_RADIUS, float(w["reach"]), smoothstep(0.0, 1.0, f))
 				(node as Node3D).scale = Vector3(r, 1.0 - 0.35 * f, r)
-				((node as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"age", f)
+				var look: ShaderMaterial = w["look"]
+				look.set_shader_parameter(&"age", f)
 				live_waves.append(w)
 		_waves = live_waves
 	if echoes.is_empty():
@@ -243,4 +244,4 @@ func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad
 		combat.add_child(coil)
 		coil.global_position = origin + Vector3.UP * 0.25
 		coil.rotation.y = atan2(-forward.x, -forward.z)
-	_waves.append({"node": node, "coil": coil, "left": 0.24, "span": 0.24, "reach": reach})
+	_waves.append({"look": mat, "node": node, "coil": coil, "left": 0.24, "span": 0.24, "reach": reach})

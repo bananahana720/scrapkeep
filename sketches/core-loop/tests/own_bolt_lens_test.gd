@@ -94,7 +94,8 @@ func _pieces_join() -> void:
 		var _full := points.append(Vector3(0.0, -2.0, -12.0) + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / sides) * 3.0)
 	effects.ribbon(points, Color.WHITE, WIDTH)
 	await process_frame
-	var mesh: ImmediateMesh = effects.get_child(0).mesh
+	var view: MeshInstance3D = effects.get_child(0)
+	var mesh: ImmediateMesh = view.mesh
 	var corners: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	# A piece is two strips of six corners, the sheath and then its core.
 	var whole := _t.eq("a closed ring draws all its pieces", corners.size(), sides * 12)
