@@ -49,6 +49,7 @@ const PROGRESS_STEP := 0.01
 const PARK_QUIET_S := 20.0
 const PARK_TRAVEL_S := 2.0
 const PARK_CORRIDOR_M := 8.0
+const LINE_SQUARE_M := 32.0
 const PARK_BAR_S := 240.0 / 172.0
 const PARK_GROUND_CAP := 2
 const PARK_FAMILY_CAP := 1
@@ -87,6 +88,8 @@ var _park := {}
 var _park_states: Array[Dictionary] = []
 var _park_sites := {}
 var _park_pilot_lines: Array = []
+# Which pieces of the lines lie near a square of the ground, as pairs of ends, by square.
+var _line_squares: Dictionary[Vector2i, PackedVector2Array] = {}
 var _park_families := {}
 var _park_height: Callable
 var _park_tier := 0
@@ -385,6 +388,40 @@ func set_clock_tier(effective_tier: int) -> void:
 
 func pilot_lines() -> Array:
 	return _park_pilot_lines
+
+
+# Whether a spot lies on the way of a pilot line, PARK_CORRIDOR_M to each side of it.
+func on_a_line(spot: Vector2) -> bool:
+	var ends: PackedVector2Array = _line_squares.get(_line_square(spot), PackedVector2Array())
+	if ends.is_empty():
+		return false
+	var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
+	for i in range(1, ends.size(), 2):
+		if ParkMap.footprint_contains(point, ends[i - 1], PARK_CORRIDOR_M, ends[i]):
+			return true
+	return false
+
+
+static func _line_square(spot: Vector2) -> Vector2i:
+	return Vector2i((spot / LINE_SQUARE_M).floor())
+
+
+func _square_lines() -> void:
+	_line_squares.clear()
+	# A little more than the test asks for, so that rounding never loses a piece at the edge of its square.
+	var room := Vector2.ONE * (PARK_CORRIDOR_M + 0.1)
+	for line: Array in _park_pilot_lines:
+		for i in range(1, line.size()):
+			var a: Vector2 = line[i - 1]
+			var b: Vector2 = line[i]
+			var from := _line_square(a.min(b) - room)
+			var to := _line_square(a.max(b) + room)
+			for x in range(from.x, to.x + 1):
+				for y in range(from.y, to.y + 1):
+					var ends: PackedVector2Array = _line_squares.get(Vector2i(x, y), PackedVector2Array())
+					ends.append(a)
+					ends.append(b)
+					_line_squares[Vector2i(x, y)] = ends
 
 
 # Nothing new is announced for a moment. What already runs goes on.
@@ -1021,3 +1058,4 @@ func _park_read_lines() -> void:
 					if String(activity.id) == str(point):
 						points.append(Vector2(float(activity.at[0]), float(activity.at[1])))
 		_park_pilot_lines.append(points)
+	_square_lines()

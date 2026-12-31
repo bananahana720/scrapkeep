@@ -1479,7 +1479,12 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 		for i in range(1, line.size()):
 			var a: Vector2 = line[i - 1]
 			var b: Vector2 = line[i]
-			var steps := maxi(1, int(a.distance_to(b) / LINE_STEP))
+			var long := a.distance_to(b)
+			# Every spot of this piece is nearer or further than a group may be.
+			var gap := Geometry2D.get_closest_point_to_segment(ball, a, b).distance_to(ball)
+			if gap > LINE_AHEAD.y + 0.1 or maxf(a.distance_to(ball), b.distance_to(ball)) < LINE_AHEAD.x - 0.1:
+				continue
+			var steps := maxi(1, int(long / LINE_STEP))
 			for k in steps:
 				var p := a.lerp(b, float(k + 1) / steps)
 				var d := p.distance_to(ball)
@@ -1678,12 +1683,7 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
-	for line in _corridors.pilot_lines():
-		for i in range(1, line.size()):
-			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
-			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
-				return false
-	return not _over_a_wall(spot, ball)
+	return not _corridors.on_a_line(spot) and not _over_a_wall(spot, ball)
 
 
 func scale(key: String) -> float:
