@@ -16,7 +16,7 @@ const STAGGER_SECONDS := 4.0
 const CHUNKS := 4
 const HEAVY_CHUNKS := 2
 # What is shot into the open core loads the next breaking blow. At one and a half platings of punch it takes two pieces,
-# but never the last one with another: his last step is always played. Only a fight whose row says `loads` does this.
+# but never the last one with another. Only a fight whose row says `loads` does this.
 const LOAD_FULL := 1.5
 const LOAD_EPS := 0.001
 const SHATTER_TIER := 2
