@@ -7,6 +7,8 @@ const RamReady := preload("res://src/presentation/ram_ready.gd")
 #   b  the ball's own hits, a machine that one ram wrecks at full health, and the switch off never do
 #   c  the ram that wrecks an opened machine kicks harder than one that wrecks the same machine unopened
 #   d  the lid shuts when the machine is mended and when the next park begins, and it takes no health
+#   g  its colours are neither danger nor goal
+#   h  the plate hangs on the metal of every kind
 #   e  a shot ticks on the pad, but never over the feel of a ram
 
 const FULL := 400.0
@@ -77,6 +79,39 @@ func _looks() -> void:
 	for one in open:
 		one.queue_free()
 	await _quiet(0.1)
+	_colours()
+	await _hangs()
+
+
+# g: red is danger and amber is the goal, so neither the plate nor the flame may have them.
+func _colours() -> void:
+	for tone: Color in [RamReady.FACE, RamReady.TEAR, RamReady.FLAME]:
+		t.check("g %s is neither the red of danger nor the amber of the goal" % tone.to_html(false), tone.s < 0.7, "%.2f" % tone.s)
+
+
+# h: on every kind the plate hangs on metal that is drawn, and stays there when that part moves.
+func _hangs() -> void:
+	for kind in ["chaser", "lobber", "hooker", "mag_trapper", "plated_brute", "netcaster", "gyro_jammer", "swatter", "winch_drone"]:
+		var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, _game.player.ball_position() + FAR * 3.0 + Vector3.UP * 12.0)
+		await _quiet(0.1)
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+		_game.presentation.ram_ready.open(enemy)
+		await physics_frame
+		await physics_frame
+		var arm: Node3D = enemy.get_node("LooseLid").get_child(0)
+		var found := RamReady.metal_of(enemy)
+		t.check("h %s: there is metal to hang on" % kind, not found.is_empty() and arm.visible)
+		if not found.is_empty():
+			var part: Node3D = found["part"]
+			var spot: Vector3 = found["spot"]
+			t.near("h %s: the plate hangs on it" % kind, arm.global_position.distance_to(part.global_transform * spot), 0.0, 0.02)
+			t.check("h %s: within its own body" % kind, absf(arm.global_position.y - enemy.global_position.y) <= float(enemy.get("radius")) * 1.4)
+			part.position.y += 0.5
+			await physics_frame
+			await physics_frame
+			t.near("h %s: and moves with it" % kind, arm.global_position.distance_to(part.global_transform * spot), 0.0, 0.02)
+		enemy.queue_free()
+		await physics_frame
 
 
 func _shots() -> void:

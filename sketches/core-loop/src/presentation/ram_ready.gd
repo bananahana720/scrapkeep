@@ -21,8 +21,8 @@ const SHELL_HIGH := 0.9
 const SHELL_THICK := 0.1
 const SHELL_STEPS := 6
 const CORNER := 0.42
-const TORN_EDGE := [0.0, 0.16, 0.05, 0.3, 0.12, 0.42, 0.26]
-const OPEN := deg_to_rad(118.0)
+const TORN_EDGE := [0.0, 0.05, 0.12, 0.34, 0.29, 0.2, 0.5]
+const OPEN := deg_to_rad(152.0)
 const POP_S := 0.16
 # It hangs by one upper corner and moves late, after each jolt of the body, never by itself: a damped pendulum.
 const HANG_HZ := 1.9
@@ -30,6 +30,16 @@ const HANG_DAMP := 0.16
 const HANG_PULL := 0.055
 const HANG_MOST := deg_to_rad(48.0)
 const TORN := deg_to_rad(24.0)
+# Where it hangs is looked up on the machine's own metal: lines from its right side inwards, at these heights and places
+# along it, in shares of its box. The first is the best place.
+const HOLD_HIGH := [0.7, 0.58, 0.82, 0.46, 0.34]
+const HOLD_ALONG := [0.62, 0.5, 0.74, 0.38]
+# Only on its body: a tall mast or a long arm reaches far beyond this many radii.
+const HOLD_BODY := Vector3(1000.0, 1.25, 1.1)
+# A place this much further in than the outermost one, in shares of the radius, lies behind other metal.
+const HOLD_DEEP := 0.45
+# No metal found, or its part is gone: look again after this long.
+const HOLD_AGAIN_S := 0.4
 # Black smoke is what a burning machine shows from afar: a narrow foot at the seam that widens and leans, about three
 # machines tall. A real one stands five tall, but that would hide the park. It stays where it was left, so a machine on
 # the move trails it. Speeds and size in shares of the radius.
@@ -39,12 +49,17 @@ const PUFF_RISE := 4.1
 const PUFF_SIZE := 1.7
 # A machine is drawn this much wider than the round body it collides with.
 const DRAWN := 1.5
+# It burns on the metal nearest to this place, looked up from above on these spots.
 const SEAM := Vector3(0.3, 0.55, 0.0)
+const ROOFS := [Vector2(0.3, 0.0), Vector2(0.0, 0.0), Vector2(0.15, 0.3), Vector2(0.15, -0.3), Vector2(-0.3, 0.0)]
 # Only the machines nearest to the ball burn. The rest keep their torn plate: ten columns would hide the park.
 const BURNING := 4
 const PUFF_LEAN := Vector3(0.9, 0.0, 0.5)
-# It burns where it leaves the body: orange tells the player to hit.
-const FLAME := Color(1.7, 0.82, 0.16, 1.0)
+# It burns where it leaves the body, pale: red is danger and amber is the goal.
+const FLAME := Color(1.75, 1.2, 0.58, 1.0)
+# Bare metal, dark on its face and pale where it tore.
+const FACE := Palette.STEEL_PLATE
+const TEAR := Palette.LEDGER_CREAM
 const SOOT := Color(0.07, 0.06, 0.07, 0.95)
 const ASH := Color(0.30, 0.28, 0.28, 0.0)
 
@@ -59,7 +74,6 @@ var _struck := {}
 var _lids := {}
 var _clock := 0.0
 var _heard_at := -INF
-var _iron: StandardMaterial3D
 var _shell: ArrayMesh
 var _puff: Mesh
 
@@ -68,12 +82,14 @@ func setup(ctx: Variant, audio: Node, juice: Node) -> void:
 	_ctx = ctx
 	_audio = audio
 	_juice = juice
-	_iron = PropMeshes.weathered_material(Palette.RUST, 0.7, 0.45, 0.0, "ram_ready_lid").duplicate()
-	_iron.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_shell = _bent(SHELL_R, SHELL_R + SHELL_THICK, 0.0, SHELL_HIGH, SHELL_ARC)
-	_puff = _puff_card()
+	make_look()
 	SignalLifetime.listen(self, ctx.events.enemy_struck, _on_struck)
 	SignalLifetime.listen(self, ctx.events.stage_entered, _on_stage)
+
+
+func make_look() -> void:
+	_shell = _bent(SHELL_R, SHELL_R + SHELL_THICK, 0.0, SHELL_HIGH, SHELL_ARC)
+	_puff = _puff_card()
 
 
 func _on_stage(_stage: int, _retry: bool) -> void:
@@ -109,7 +125,7 @@ func _physics_process(delta: float) -> void:
 		var enemy: Variant = _struck[id]
 		_struck.erase(id)
 		if is_instance_valid(enemy) and not _lids.has(id) and _opens(enemy):
-			_open(enemy)
+			open(enemy)
 	for id: int in _lids.keys():
 		_swing(id, delta)
 	_burn()
@@ -122,7 +138,7 @@ func _opens(enemy: Node3D) -> bool:
 	return float(enemy.get("hp")) <= ram and float(enemy.get("max_hp")) > ram
 
 
-func _open(enemy: Node3D) -> void:
+func open(enemy: Node3D) -> void:
 	opened += 1
 	enemy.set_meta(MARK, true)
 	var size := float(enemy.get("radius")) * DRAWN
@@ -135,13 +151,13 @@ func _open(enemy: Node3D) -> void:
 	hinge.add_child(arm)
 	var plate := MeshInstance3D.new()
 	plate.mesh = _shell
-	plate.material_override = _iron
 	plate.position = Vector3(-SHELL_R * 0.8, 0.0, -CORNER)
 	arm.add_child(plate)
 	enemy.add_child(hinge)
 	hinge.add_child(_smoke(size))
 	_lids[enemy.get_instance_id()] = {"enemy": enemy, "hinge": hinge, "at": _clock, "hp": float(enemy.get("hp")), "was": enemy.global_position,
-		"speed": Vector3.ZERO, "swing": Vector2.ZERO, "rate": Vector2(0.0, 3.0)}
+		"speed": Vector3.ZERO, "swing": Vector2.ZERO, "rate": Vector2(0.0, 3.0), "part": null, "spot": Vector3.ZERO, "look": 0.0}
+	_hold(_lids[enemy.get_instance_id()])
 	if _clock - _heard_at < float(Thunder.SET_UP["gap_s"]):
 		return
 	_heard_at = _clock
@@ -182,7 +198,116 @@ func _swing(id: int, delta: float) -> void:
 	swing = (swing + rate * delta).limit_length(HANG_MOST)
 	lid["swing"] = swing
 	lid["rate"] = rate
+	_hold(lid)
 	(hinge.get_child(0) as Node3D).rotation = Vector3((TORN + swing.y) * share, 0.0, -(OPEN + swing.x) * share)
+
+
+# The plate stays on the metal it tore from, also when that part moves. Without metal to hold it, it is not drawn.
+func _hold(lid: Dictionary) -> void:
+	var hinge: Node3D = lid["hinge"]
+	var arm: Node3D = hinge.get_child(0)
+	var held: Variant = lid["part"]
+	if not is_instance_valid(held) or not held.is_visible_in_tree():
+		if _clock < float(lid["look"]):
+			return
+		lid["look"] = _clock + HOLD_AGAIN_S
+		var enemy: Node3D = lid["enemy"]
+		var smoke: Node3D = hinge.get_node(^"Smoke")
+		smoke.position = seam_of(enemy) / hinge.scale.x
+		var found := metal_of(enemy)
+		arm.visible = not found.is_empty()
+		if found.is_empty():
+			return
+		held = found["part"]
+		lid["part"] = held
+		lid["spot"] = found["spot"]
+	var part: Node3D = held
+	var spot: Vector3 = lid["spot"]
+	arm.global_position = part.global_transform * spot
+
+
+# What is drawn of its body: every view and the way from its body into it.
+static func _metal_views(enemy: Node3D) -> Array:
+	var into := enemy.global_transform.affine_inverse()
+	var own := enemy.get_node_or_null(^"LooseLid")
+	var out := []
+	for one: Node in enemy.call("drawn_parts") if enemy.has_method("drawn_parts") else enemy.find_children("*", "MeshInstance3D", true, false):
+		var view := one as MeshInstance3D
+		if view != null and view.mesh != null and view.is_visible_in_tree() and not view.top_level and (own == null or not own.is_ancestor_of(view)):
+			out.append([view, into * view.global_transform])
+	return out
+
+
+# Where a line through the body first meets metal: its part, the place on it, and the same place on the body.
+static func _meets(views: Array, from: Vector3, to: Vector3) -> Dictionary:
+	var hit := {}
+	var least := INF
+	for row: Array in views:
+		var view: MeshInstance3D = row[0]
+		var place: Transform3D = row[1]
+		var back := place.affine_inverse()
+		var met := view.mesh.generate_triangle_mesh().intersect_segment(back * from, back * to)
+		if met.is_empty():
+			continue
+		var spot: Vector3 = met["position"]
+		var at := place * spot
+		if at.distance_squared_to(from) < least:
+			least = at.distance_squared_to(from)
+			hit = {"part": view, "spot": spot, "at": at}
+	return hit
+
+
+static func _body_radius(enemy: Node3D) -> float:
+	return float(enemy.get("radius")) / maxf(0.01, enemy.global_basis.get_scale().x)
+
+
+static func _body_box(enemy: Node3D, views: Array) -> AABB:
+	var box := AABB()
+	for i in views.size():
+		var view: MeshInstance3D = views[i][0]
+		var place: Transform3D = views[i][1]
+		var room := place * view.get_aabb()
+		box = room if i == 0 else box.merge(room)
+	var most := HOLD_BODY * _body_radius(enemy)
+	return box.intersection(AABB(-most, most * 2.0))
+
+
+# The part and the place on it where the plate hangs, on the machine's right side.
+static func metal_of(enemy: Node3D) -> Dictionary:
+	var views := _metal_views(enemy)
+	var box := _body_box(enemy, views)
+	var best := {}
+	var most := -INF
+	for high: float in HOLD_HIGH:
+		for along: float in HOLD_ALONG:
+			var from := box.position + box.size * Vector3(1.01, high, along)
+			var hit := _meets(views, from, from - Vector3.RIGHT * box.size.x)
+			if hit.is_empty():
+				continue
+			var at: Vector3 = hit["at"]
+			if at.x > most + _body_radius(enemy) * HOLD_DEEP:
+				most = at.x
+				best = hit
+	return best
+
+
+# Where it burns, on its body.
+static func seam_of(enemy: Node3D) -> Vector3:
+	var views := _metal_views(enemy)
+	var box := _body_box(enemy, views)
+	var size := _body_radius(enemy) * DRAWN
+	var best := SEAM * size
+	# Dug in, only its mound shows.
+	if not views.is_empty():
+		best.y = minf(best.y, box.end.y)
+	var least := INF
+	for roof: Vector2 in ROOFS:
+		var hit := _meets(views, Vector3(roof.x * size, box.end.y + 0.1, roof.y * size), Vector3(roof.x * size, box.position.y, roof.y * size))
+		var at: Vector3 = hit.get("at", Vector3.INF)
+		if not hit.is_empty() and at.distance_squared_to(SEAM * size) < least:
+			least = at.distance_squared_to(SEAM * size)
+			best = at
+	return best
 
 
 # One card that faces the lens: a lumpy cloud with a lighter upper left side.
@@ -217,7 +342,6 @@ static func _puff_card() -> QuadMesh:
 func _smoke(size: float) -> CPUParticles3D:
 	var smoke := CPUParticles3D.new()
 	smoke.name = "Smoke"
-	smoke.position = SEAM
 	# Puffs would not grow with their parent, but their speed would.
 	smoke.scale = Vector3.ONE / size
 	smoke.mesh = _puff
@@ -258,6 +382,8 @@ func _shut(id: int) -> void:
 static func _bent(inner: float, outer: float, low: float, high: float, arc: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tear := SurfaceTool.new()
+	tear.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in SHELL_STEPS:
 		var from := arc * (float(i) / SHELL_STEPS - 0.5)
 		var to := arc * (float(i + 1) / SHELL_STEPS - 0.5)
@@ -269,14 +395,24 @@ static func _bent(inner: float, outer: float, low: float, high: float, arc: floa
 			face[3].y -= TORN_EDGE[i % TORN_EDGE.size()] * high
 		_quad(tool, a[0], a[1], a[2], a[3])
 		_quad(tool, b[1], b[0], b[3], b[2])
-		_quad(tool, a[3], a[2], b[2], b[3])
+		_quad(tear, a[3], a[2], b[2], b[3])
 		_quad(tool, a[1], a[0], b[0], b[1])
 		if i == 0:
-			_quad(tool, b[0], a[0], a[3], b[3])
+			_quad(tear, b[0], a[0], a[3], b[3])
 		if i == SHELL_STEPS - 1:
-			_quad(tool, a[1], b[1], b[2], a[2])
+			_quad(tear, a[1], b[1], b[2], a[2])
 	tool.generate_normals()
-	return tool.commit()
+	tear.generate_normals()
+	var mesh := tear.commit(tool.commit())
+	mesh.surface_set_material(0, _metal(FACE, "ram_ready_lid"))
+	mesh.surface_set_material(1, _metal(TEAR, "ram_ready_tear"))
+	return mesh
+
+
+static func _metal(color: Color, tag: String) -> StandardMaterial3D:
+	var metal: StandardMaterial3D = PropMeshes.weathered_material(color, 0.6, 0.35, 0.0, tag, false).duplicate()
+	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return metal
 
 
 static func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
