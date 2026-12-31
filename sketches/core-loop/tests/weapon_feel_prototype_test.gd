@@ -571,7 +571,7 @@ func _test_live_mark(game, sandbox: Node, marked: Node3D) -> void:
 		other.set_physics_process(false)
 		other.global_position = marked.global_position + Vector3(4.0 * (i + 1), 0.0, 0.0)
 		others.append(other)
-	combat._enemy_group_dirty = true
+	await physics_frame
 	var hp := func() -> float: return others.reduce(func(sum: float, e: Node3D) -> float: return sum + maxf(0.0, float(e.hp)), 0.0)
 	for body: Node3D in others + [marked]:
 		body.hp = 9000.0
@@ -579,7 +579,7 @@ func _test_live_mark(game, sandbox: Node, marked: Node3D) -> void:
 		var rec := {"dir": Vector3.FORWARD, "max_dist": 40.0, "damage": 1.0}
 		combat.stamp_ballistic_bolt(rec, feel, {"kind": kind}, Vector3.ZERO)
 		if int(rec.get("live_mark_jumps", 0)) > 0:
-			combat._set_mark_live(marked, int(rec["live_mark_jumps"]))
+			combat.set_mark_live(marked, int(rec["live_mark_jumps"]))
 	var ram := func(speed: float) -> float:
 		var before: float = hp.call()
 		combat.strike(marked, "ram", speed)
@@ -595,7 +595,9 @@ func _test_live_mark(game, sandbox: Node, marked: Node3D) -> void:
 	var hard: float = ram.call(28.0)
 	_t.check("a harder ram sends more", hard > soft * 1.2, "%.1f against %.1f" % [hard, soft])
 	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	combat._clock += combat.LIVE_MARK_SECONDS + 0.1
+	for _i in ceili((combat.LIVE_MARK_SECONDS + 0.1) * Engine.physics_ticks_per_second):
+		await physics_frame
+	_t.eq("the mark runs out by itself", combat.live_mark_left(marked), 0.0)
 	_t.eq("a mark left too long is spent", ram.call(24.0), 0.0)
 	for other: Node3D in others:
 		other.queue_free()
@@ -693,7 +695,7 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 	if dummy != null:
 		dummy.set_physics_process(false)
 		dummy.global_position = game.player.shown_position() + Vector3.FORWARD * 10.0
-	_test_live_mark(game, sandbox, dummy)
+	await _test_live_mark(game, sandbox, dummy)
 	game.camera.snap(Vector3.FORWARD, 0.0)
 	var scripted := Intent.Scripted.new()
 	game.player.source = scripted

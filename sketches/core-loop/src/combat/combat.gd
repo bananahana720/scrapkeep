@@ -3658,7 +3658,7 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	if bolt["chain_jumps"] > 0:
 		_chain(enemy, from, bolt)
 	if int(bolt.get("live_mark_jumps", 0)) > 0 and feels and is_instance_valid(enemy) and not enemy.is_dead():
-		_set_mark_live(enemy, int(bolt["live_mark_jumps"]))
+		set_mark_live(enemy, int(bolt["live_mark_jumps"]))
 	if orbitals != null:
 		orbitals.on_bolt_hit(bolt, enemy, point, part)
 
@@ -5270,7 +5270,7 @@ func _arc_mark(enemy: Node3D) -> void:
 		"live_until": before.get("live_until", -INF), "jumps": before.get("jumps", 0)}
 
 
-func _set_mark_live(enemy: Node3D, jumps: int) -> void:
+func set_mark_live(enemy: Node3D, jumps: int) -> void:
 	if not _arc_marked(enemy):
 		_arc_mark(enemy)
 	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
