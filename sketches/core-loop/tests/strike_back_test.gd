@@ -58,7 +58,6 @@ func _struck(kind: String, source: String, timed: bool) -> float:
 	machine.collision_mask = 0
 	_game.add_child(machine)
 	machine.global_position = Measurement.BALL + Vector3.FORWARD * 5.0
-	combat.set("_timed_until", -1.0)
 	if timed:
 		var _was := combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}])
 	var _took := _hurt(run, machine)
