@@ -277,8 +277,6 @@ func reconcile_settled() -> void:
 		elif not _wo_tracker.is_empty():
 			_run.extra[WorkOrders.RUN_KEY] = _wo_tracker
 	_reconcile_shift_orders()
-	for id: String in _active_rows:
-		_earn_along(id)
 
 
 func _reconcile_shift_orders() -> void:
@@ -701,18 +699,6 @@ func _earn(id: String, row: Dictionary) -> void:
 	if not _silent(id):
 		_events.achievement_earned.emit(id)
 	_notify_story_chapters(id)
-	_earn_along(id)
-
-
-# What comes together with a row that is earned. Asked again when a run goes on: its save may be older than the pair.
-func _earn_along(id: String) -> void:
-	for other: String in Achievements.with(id):
-		var profile: Object = _profile
-		if _active_rows.has(other) and profile.call("earned", id) and not profile.call("earned", other):
-			var entry: Dictionary = _active_rows[other]
-			var held: float = profile.call("stat", STAT_PREFIX + other)
-			profile.call("set_stat", STAT_PREFIX + other, maxf(held, float(entry.get("count", 1))))
-			_earn(other, _active_rows[other])
 
 
 func _earn_now(id: String, row: Dictionary) -> bool:

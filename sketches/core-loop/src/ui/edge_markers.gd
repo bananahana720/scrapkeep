@@ -172,6 +172,8 @@ var foe: Node3D
 var foe_open := false
 # Whether the machine stands open now, in the picture or not.
 var foe_stands_open := false
+# Whether a machine the ball hides gets its head beside the ball, and the head at the edge keeps off the ball.
+var foe_signs := false
 # While a picture explains the machine, its head stands beside it even in plain sight.
 var point_out := false
 var yard_locked := false
@@ -883,8 +885,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var head := _foe_mark(cam, screen, inner_screen)
 			if not head.is_empty():
 				away.append(head)
-				taken.append(ScreenRegions.ball_box(cam, ball_at))
-		_foe_covered = not sent and is_instance_valid(foe) and away.is_empty() and not foe_open and _behind_ball(cam, ball_at)
+				if foe_signs:
+					taken.append(ScreenRegions.ball_box(cam, ball_at))
+		_foe_covered = foe_signs and not sent and is_instance_valid(foe) and away.is_empty() and not foe_open and _behind_ball(cam, ball_at)
 		if _foe_covered or away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
 			_stand_head_beside(out, cam, view, taken, ball_at)
 		var blow := _blow_mark(cam, screen, inner_screen)

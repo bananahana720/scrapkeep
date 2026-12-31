@@ -10,6 +10,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
 # PLANT --plant-ball-unseen -> [behind the ball its head stands beside it]
+# PLANT --plant-signs-everywhere -> [a stage without these signs shows none for it]
 # PLANT --plant-shut -> [standing open its head has the second shape]
 # PLANT --plant-ball-elsewhere -> [the head at the edge never lies on the ball]
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
@@ -324,6 +325,10 @@ func _behind_the_ball(plain: Node3D, hz: int) -> void:
 	var beyond := func(aside: float) -> Vector3:
 		return _cam.project_position(_cam.unproject_position(ball) + Vector2(aside, 0.0), 70.0) - Vector3.UP * EdgeMarkers.HEAD_LIFT_M
 	var rim := _cam.unproject_position(ball).distance_to(_cam.unproject_position(ball + _cam.global_basis.x * EdgeMarkers.Tuning.RADIUS))
+	plain.global_position = beyond.call(0.0)
+	_marks.foe_signs = T.plant_active("--plant-signs-everywhere")
+	_t.eq("%d Hz: a stage without these signs shows none for it" % hz, _shown(plain).size(), 0)
+	_marks.foe_signs = true
 	_marks.foe_open = T.plant_active("--plant-ball-unseen")
 	var changes := 0
 	var least := INF

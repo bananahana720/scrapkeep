@@ -105,11 +105,11 @@ func _run() -> void:
 	var glass: GeometryInstance3D = pictures[4]
 	var push: Variant = glass.get_instance_shader_parameter("push")
 	var _aside := t.check("hot glass swings aside from a ball that goes by", push is Vector3 and push.x < -0.03, str(push))
-	var puffs := _steam(view)
+	var puffs := view.fresh_steam()
 	ball.at = Vector3(0, 1, 300)
 	go.call(0.1)
 	t.check("a burst bubble is gone", not pictures[4].visible)
-	var _steams := t.check("and steams where it was", _steam(view) == puffs + 1, "%d clouds before, %d after" % [puffs, _steam(view)])
+	var _steams := t.check("and steams where it was", view.fresh_steam() == puffs + 1, "%d clouds before, %d after" % [puffs, view.fresh_steam()])
 	ball.at = Vector3(0, 1, 200)
 	works.rows[3].wait = 0.05
 	go.call(0.2)
@@ -193,11 +193,6 @@ func _hearth(t: T) -> void:
 	var _r2 := t.check("a hearth is level with the ground", proud <= 0.1, "%.3f m" % proud)
 	bed.free()
 	works.free()
-
-
-# Clouds that have just been let off.
-static func _steam(view: Node3D) -> int:
-	return (view._clouds as Array).filter(func(one: Dictionary) -> bool: return one.t < 0.3).size()
 
 
 # How much light a glass gives off, whatever it is painted with.

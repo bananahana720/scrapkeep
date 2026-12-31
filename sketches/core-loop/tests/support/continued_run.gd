@@ -24,7 +24,6 @@ var game_script: GDScript = Game
 var game
 # A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
 var _profile := PackedByteArray()
-var _forgotten := []
 
 
 func _init(scene_tree: SceneTree, folder: String) -> void:
@@ -241,18 +240,6 @@ func close() -> void:
 	_profile = FileAccess.get_file_as_bytes(game.storage_dir.path_join(PROFILE))
 	game.free()
 	game = null
-	if not _forgotten.is_empty():
-		var doc: Dictionary = JSON.parse_string(_profile.get_string_from_utf8())
-		var achievements: Dictionary = doc.achievements
-		for id: String in _forgotten:
-			var _e := achievements.erase(id)
-		_profile = JSON.stringify(doc).to_utf8_buffer()
-		_forgotten = []
-
-
-# The profile as it stood before this was earned. Asked for before the game is closed.
-func forget(achievement: String) -> void:
-	_forgotten.append(achievement)
 
 
 # Everything the run holds, as the file would hold it.

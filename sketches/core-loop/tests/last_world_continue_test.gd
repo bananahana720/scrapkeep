@@ -16,7 +16,6 @@ const VictoryLap := preload("res://src/world/victory_lap.gd")
 # slow: the game is closed and started again at each point of the way, and stands in its last parks every time
 # PLANT --plant-six-stages -> [Continue goes on into the next world]
 # PLANT --plant-lost-file -> [7: open gates stay open]
-# PLANT --plant-old-save -> [an older save of the fallen boss still brings the first win]
 # PLANT --plant-home-early -> [and nobody is home yet]
 # PLANT --plant-never-home -> [and all are home]
 
@@ -51,18 +50,12 @@ func _run() -> void:
 	await _fell(3)
 	var _r1 := _t.check("and nobody is home yet", not _home())
 	var _r2 := _t.check("the third world's boss has fallen", _flow().state_name() == "victory" and _flow().run_stage_count() == 6)
-	var _r3 := _t.check("the first win comes with it", _profile().earned("first_win") and not _profile().earned("clean_win"))
 	_long(not T.plant_active("--plant-six-stages"))
-	# As a game left it that gave the first win only at the end of the run.
-	_c.forget("first_win")
-	if T.plant_active("--plant-old-save"):
-		_c.forget("mind_quieted")
 	var on: bool = await _again() and _at(7)
 	var _r4 := _t.check("Continue goes on into the next world", on, _where())
 	if not on:
 		quit(_t.verdict())
 		return
-	var _r5 := _t.check("an older save of the fallen boss still brings the first win", _profile().earned("first_win"))
 	await _park(7)
 	await _gates(7)
 	var _r6 := _t.check("the launch leads to the last stage", await _again() and _at(8), _where())
