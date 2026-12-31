@@ -275,6 +275,15 @@ func _dust_colour(contact: RollContact, dust: GPUParticles3D) -> void:
 		seen[place[0]] = (dust.material_override as ShaderMaterial).get_shader_parameter("sand")
 	t.eq("rock gives the dust of rock", seen["rock"], DustRows.of("park_dam", "sandstone", Vector2.INF))
 	t.eq("the road over it gives the dust of concrete", seen["road"], DustRows.of("park_dam", "concrete", Vector2.INF))
+	@warning_ignore("return_value_discarded")
+	t.eq("a place the ball does not touch gives the dust of its own ground", DustRows.under(ground, Vector3(300, 1, 0), Color.TRANSPARENT), seen["rock"])
+	ground.title = "park_crown"
+	@warning_ignore("return_value_discarded")
+	t.check("the sailcloth of the Crown is paler than its granite",
+		DustRows.under(ground, Vector3(0, 1, -195), Color.TRANSPARENT).v > DustRows.under(ground, Vector3(0, 1, -595), Color.TRANSPARENT).v)
+	ground.title = "an old map"
+	@warning_ignore("return_value_discarded")
+	t.eq("a map nobody measured keeps the caller's colour", DustRows.under(ground, Vector3.ZERO, Color.RED), Color.RED)
 	contact.clear()
 
 
@@ -513,6 +522,17 @@ func _bank_spray(hz: int, contact: RollContact, centre: Vector3, normal: Vector3
 	roll.step(dt, foot + normal, state)
 	contact.step(dt, foot + normal, state, roll)
 	t.eq(label + "a metal deck takes no sand veil", contact.get_instance_shader_parameter("spray"), Vector4.ZERO)
+	for rock: bool in [false, true]:
+		foot += state.velocity * dt
+		roll.kind = RollResponse.CLOUD
+		roll.firm = rock
+		roll.step(dt, foot + normal, state)
+		@warning_ignore("return_value_discarded")
+		contact.step(dt, foot + normal, state, roll)
+		var spray: Vector4 = contact.get_instance_shader_parameter("spray")
+		@warning_ignore("return_value_discarded")
+		t.eq(label + ("the granite of a sky park throws a dust veil" if rock else "cloud throws no dust veil"),
+			spray != Vector4.ZERO, rock)
 	contact.clear()
 
 
