@@ -55,7 +55,7 @@ class YesGate extends ScreenBusy:
 		return real.settled(hold)
 	func request(_key: String, _first := false) -> void:
 		pass
-	func may_show(_key: String, _hold := ScreenBusy.SETTLE, _rank := ScreenBusy.Rank.FIND) -> bool:
+	func may_show(_key: String, _hold := ScreenBusy.SETTLE, _as := ScreenBusy.Rank.FIND) -> bool:
 		return true
 	func may_show_gift(_key: String, _earned := false) -> bool:
 		return true
