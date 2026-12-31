@@ -20,6 +20,7 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const MineTrack := preload("res://src/world/mine_track.gd")
 
 const MAP := "park_pit"
@@ -110,6 +111,8 @@ func _windrow() -> void:
 
 
 func _smashables() -> void:
+	# Without it nothing is dressed here, and nothing could be missing.
+	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	CampSurfaces.clear_errors()
 	var rows := SmashKits.rows(_park.destructible_rows, height, true)
 	_check("every breakable has its finish", CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
