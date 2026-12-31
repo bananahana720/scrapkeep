@@ -174,7 +174,10 @@ func advance(dt: float, across: float) -> void:
 		# The last look at the ball before the first lamp. After it the lamps keep their word.
 		if time >= 0.0 and time < dt and not _followed:
 			if absf(across - PITCH * lane) > 0.6 * PITCH and nearest(across) != lane:
-				_begin(nearest(across), 1.0)
+				if phase == 1:
+					_begin(nearest(across), 1.0)
+				else:
+					_steer(nearest(across))
 			_followed = true
 	# Lamps that count keep their word: before the ball the help is a longer opening, elsewhere it waits for the dark.
 	elif idle >= HELP - 0.000001 and not helped and (time < 0.0 or time < COUNT and lane == (0 if jammed else nearest(across))):

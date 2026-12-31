@@ -1,9 +1,9 @@
 # smoke: fixed-fps=90
 # guards: src/combat/dam_phrase.gd calls due calling hush
 # guards: src/combat/warden_dam.gd _pressure valve_turns hanging shot
-# guards: src/combat/dam_count.gd hurry ask
+# guards: src/combat/dam_count.gd hurry ask advance _steer
 # guards: src/combat/relief_valve.gd turn shut struck
-# guards: src/presentation/dam_winch.gd _hang_valve _pose_valve shut_valve
+# guards: src/presentation/dam_winch.gd _hang_valve _pose_valve shut_valve whistle release
 # guards: src/presentation/dam_ground.gd call_off
 extends SceneTree
 
@@ -17,6 +17,7 @@ const Vent := preload("res://src/combat/dam_vent.gd")
 const Phrase := preload("res://src/combat/dam_phrase.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
 const ReliefValve := preload("res://src/combat/relief_valve.gd")
+const Sound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -130,9 +131,26 @@ class View extends Winch:
 		var base := dam.foot(w)
 		_ground.pose(w, driver, to_local(base), dt)
 
-	func whistle(at: Vector3, _seconds: float, pitch := 1.0) -> void:
+	func whistle(at: Vector3, seconds: float, pitch := 1.0) -> void:
+		super(at, seconds, pitch)
 		var held: Yard = yard.get_ref()
 		held.whistled(at, Phrase.FOOT if pitch < 1.0 else Phrase.AIMED)
+
+	func shut_valve() -> void:
+		if T.plant_active("--plant-whistles-on"):
+			_whistle = {}
+		super()
+
+	# What the end of a fight needs besides: the lamps that go out and the parts it hides.
+	func dress() -> void:
+		for part: Node3D in [_heads, _rack, _lesson]:
+			add_child(part)
+		_headlamps()
+
+	func release(root: Node3D, player: Variant, events: Variant) -> void:
+		super(root, player, events)
+		if T.plant_active("--plant-valve-stays"):
+			valve.visible = true
 
 	func burst(_at: Vector3) -> void:
 		burst_count += 1
@@ -142,6 +160,18 @@ class View extends Winch:
 
 	func recoil(_ball: Vector3, _struck: bool, _gate: int) -> void:
 		pass
+
+
+# Hears the warnings that begin and the ones that are ended.
+class Ears extends RefCounted:
+	var begun: Array[Dictionary] = []
+	var ended: Array[Array] = []
+	func attack_warning(_sound: String, _at: Vector3, _seconds: float, _tele: Node, _pitch: float, _db: float, _peaks: bool, _by: String) -> Dictionary:
+		var one := {"number": begun.size()}
+		begun.append(one)
+		return one
+	func end_attack_warning(one: Dictionary, called_off := false) -> void:
+		ended.append([one["number"], called_off])
 
 
 class BadPhrase extends Phrase:
@@ -183,6 +213,11 @@ class BadCount extends Count:
 		if opens and T.plant_active("--plant-cut"):
 			vent.remaining = minf(vent.remaining, 0.1)
 		return opens
+	func _steer(next: int) -> void:
+		if T.plant_active("--plant-recount") and stuck():
+			_begin(next, 1.0)
+		else:
+			super(next)
 	func hurry() -> void:
 		if not T.plant_active("--plant-slow"):
 			super()
@@ -325,6 +360,9 @@ func _run() -> void:
 		for phase: int in [2, 3]:
 			_sooner(phase, hz)
 			_left_open(phase, hz)
+		_long_dry(hz)
+		_whistle_ends(hz)
+		_falls(hz)
 	Threat.reset_for_tests()
 	quit(t.verdict())
 
@@ -619,3 +657,85 @@ func _left_open(phase: int, hz: int) -> void:
 	var _b := t.check("%s: after the valve, a blow on the drum brings no steam back before the water" % label,
 		yard.shuts[0] == 1 and yard.blows.size() == said, "%d whistled" % (yard.blows.size() - said))
 	yard.close()
+
+
+# Forty seconds after the last piece the water comes to the ball, and the ball changes its gate in every dark.
+func _long_dry(hz: int) -> void:
+	var label := "2 left, %d Hz, long without a piece" % hz
+	var yard := Yard.new(2, hz)
+	var count := yard.dam.count
+	count.dry = Count.STUCK
+	var first := count.turns
+	var waters := 0
+	var beside := 0
+	var was_live := false
+	for i: int in 100 * hz:
+		_change_gate(yard)
+		yard.tick()
+		if count.live() and not was_live:
+			waters += 1
+			beside += int(count.lane != Count.nearest(yard.ball().at.x - HOME.x))
+		was_live = count.live()
+		if count.turns >= first + 4:
+			break
+	var sizes: Array[int] = []
+	for turn: int in range(first, first + 4):
+		var beats := yard.blows.filter(func(b: Dictionary) -> bool: return b["turn"] == turn and float(b["time"]) < Count.COUNT)
+		sizes.append(beats.size())
+	var own: Array = Phrase.CALLS[2]
+	var full := own.size()
+	var _a := t.check("%s: every water has its whole beat" % label, sizes.all(func(n: int) -> bool: return n == full), str(sizes))
+	var _b := t.eq("%s: four waters, each at the ball's gate" % label, [waters, beside], [4, 0])
+	yard.close()
+	var took: Array[float] = []
+	var lasted := 0.0
+	for shoots: bool in [false, true]:
+		var y := Yard.new(2, hz)
+		y.dam.count.dry = Count.STUCK
+		_change_gate(y)
+		var _found := y.until_whistle()
+		if shoots:
+			var at: Vector3 = y.dam.hanging().get("at", Vector3.ZERO)
+			var ahead := Vector3(0.0, 0.0, 20.0)
+			y.dam.shot("", at + ahead, at - ahead, y.warden)
+			var _c := t.eq("%s: the shot shuts the valve" % label, y.shuts[0], 1)
+		took.append(_until_open(y))
+		lasted = _open_for(y)
+		y.close()
+	var _d := t.check("%s: the shot valve brings the water sooner, for 5 s or longer" % label,
+		took[1] < took[0] - 0.5 and lasted >= 5.0 - 2.0 / hz, "open after %.2f not %.2f s, for %.2f s" % [took[1], took[0], lasted])
+
+
+# In the dark the ball goes to another gate than the one that is next.
+func _change_gate(yard: Yard) -> void:
+	var count := yard.dam.count
+	if count.time < -1.0:
+		yard.ball().at.x = HOME.x + Count.PITCH * (-1 if count.lane > 0 else 1)
+
+
+# The whistle is for the steam to come: with the valve shut there is none.
+func _whistle_ends(hz: int) -> void:
+	var before: Variant = Sound.audio
+	var ears := Ears.new()
+	Sound.audio = ears
+	var yard := _turning(2, hz)
+	var at: Vector3 = yard.dam.hanging().get("at", Vector3.ZERO)
+	var ahead := Vector3(0.0, 0.0, 20.0)
+	var early := ears.ended.size()
+	yard.dam.shot("", at + ahead, at - ahead, yard.warden)
+	var _a := t.eq("%d Hz: the shot valve calls off the whistle that sounds, and only then" % hz,
+		[early, ears.begun.size(), ears.ended], [0, 1, [[0, true]]])
+	yard.close()
+	Sound.audio = before
+
+
+func _falls(hz: int) -> void:
+	var yard := _turning(2, hz)
+	var hung := yard.view.valve.is_visible_in_tree()
+	yard.view.dress()
+	var world := Node3D.new()
+	root.add_child(world)
+	yard.view.release(world, yard.ball(), yard.warden.fleet.bus)
+	var _a := t.eq("%d Hz: the valve hangs in the fight and is gone when he falls" % hz, [hung, yard.view.valve.is_visible_in_tree()], [true, false])
+	yard.close()
+	world.free()

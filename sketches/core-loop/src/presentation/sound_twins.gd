@@ -43,7 +43,7 @@ const ACT := [
 		"also": [{"script": "res://src/combat/caisson_rig.gd", "fn": "pose", "token": "deck.light(_glow if flash > 0.0", "what": "the plate lights"}]},
 	{"facts": ["WORLD_ROWS:caisson_vent"], "traced": true, "what": "a ring on the floor where the water will shoot up, with spray round its edge",
 		"script": "res://src/combat/caisson_rig.gd", "fn": "loosen", "token": "Telegraph.ring(holder, terrain, Threat.Type.INSTANT"},
-	{"facts": ["WORLD_ROWS:relief_valve"], "traced": true, "what": "the wheel with the cream target on it, over the lit mouth of the caisson or under the winch of the dam, turns while he calls",
+	{"facts": ["WORLD_ROWS:relief_valve"], "traced": true, "what": "the wheel with the cream target on it, over the lit mouth of the caisson or beside the drum of the dam, turns while he calls",
 		"script": "res://src/combat/relief_valve.gd", "fn": "turn", "token": "rotate_object_local(Vector3.BACK"},
 	{"facts": ["WORLD_ROWS:relief_valve_shut"], "traced": true, "what": "the wheel that was shot whirls the other way and runs out, and the marks on the floor go",
 		"script": "res://src/combat/relief_valve.gd", "fn": "shut", "token": "target.visible = false"},

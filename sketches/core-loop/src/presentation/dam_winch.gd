@@ -77,6 +77,8 @@ const FAR_POSE_S := 0.05
 const LIES := preload("res://src/world/park/dam_ride.gd").STILL
 
 var valve := ReliefValve.new()
+# The warning that sounds for the steam to come.
+var _whistle := {}
 var _coat := _paint(COAT)
 var _face := _paint(FACE)
 var _glass := _paint("fff1cf", BEAM)
@@ -290,6 +292,10 @@ func _pose_valve(w: Object, driver: Object, dt: float) -> void:
 func shut_valve() -> void:
 	valve.shut()
 	_ground.call_off()
+	if not _whistle.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
+		var audio: Object = Anchor.WorldSound.audio
+		audio.call("end_attack_warning", _whistle, true)
+	_whistle = {}
 	var _breath := Fx.burst(self, "slam_dust", valve.at(), 24, Color.WHITE, Vector3.UP, true)
 
 
@@ -593,7 +599,7 @@ func throw_hook(at: Vector3, seconds: float) -> void:
 # The vent under `at` blows in `seconds`.
 func whistle(at: Vector3, seconds: float, pitch := 1.0) -> void:
 	if is_instance_valid(Anchor.WorldSound.audio):
-		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, pitch, -3.0, false, "warden")
+		_whistle = Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, pitch, -3.0, false, "warden")
 
 
 func burst(at: Vector3) -> void:
@@ -611,7 +617,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + [_rack, _lesson]:
+	for gone: Node3D in _cables + [_rack, _lesson, valve]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.
