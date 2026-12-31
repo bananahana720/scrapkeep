@@ -18,7 +18,7 @@ const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
 const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
-const Trail := preload("res://src/core/trail.gd")
+const TRAIL_PATH := "res://src/core/trail.gd"
 const LastDay := preload("res://src/core/last_day.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
@@ -764,7 +764,7 @@ func _begin_run(chosen: Resource, keep_kit := false) -> void:
 	var previous := -1 if ctx.run.run_id.is_empty() else posmod(ParkDefs.rotation_seed(ctx.run), 2)
 	ctx.run.begin(chosen)
 	LastDay.tell(ctx.profile, ctx.run)
-	Trail.begin(ctx.profile, ctx.run)
+	(load(TRAIL_PATH) as Script).call("begin", ctx.profile, ctx.run)
 	ctx.lamps.begin()
 	if ctx.stages == ParkDefs and not _is_bot():
 		ParkDefs.rotate_opening(ctx.run, previous)

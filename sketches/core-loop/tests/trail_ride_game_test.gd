@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60 timeout=120s
+# slow: 29 s are the start of the whole game, which alone has the park, its track and a run together
 extends SceneTree
 
 @warning_ignore_start("return_value_discarded")
