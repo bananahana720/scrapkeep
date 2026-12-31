@@ -35,8 +35,6 @@ const STICK_PITCH := 1.6
 const AIM_ASSIST_SLOW := 0.8
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
-# How much of the way back in a fight is left out at a full roll. With all of it the lens goes too far from the ball.
-const FIGHT_OUT_OFF_ROLLING := 0.7
 const SIDE_IN_RATE := 18.0
 const SIDE_OUT_RATE := 3.0
 const ROOM_GATE_RATE := 3.0
@@ -982,9 +980,8 @@ func _process(delta: float) -> void:
 	# Keep launch clearance snappy through the opening gate instead of lagging back.
 	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -values.roll_lift, rolling)
-	# A fight is seen from farther back and higher up, and the lens stays up there while the player shoots. At a roll it is
-	# far back already, so only a little is added.
-	speed_arm += values.fight_out_m * fight * (1.0 - FIGHT_OUT_OFF_ROLLING * rolling)
+	# A fight is seen from farther back and higher up, and the lens stays up there while the player shoots.
+	speed_arm += values.fight_out_m * fight
 	bias_target -= values.fight_lift * maxf(fight, shoot) * (1.0 - rolling)
 	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
