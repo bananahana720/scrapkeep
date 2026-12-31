@@ -4729,11 +4729,11 @@ func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMa
 	if views.is_empty():
 		return
 	# A tween goes with this node. An await would come back to one that is gone.
-	var leave := create_tween()
-	leave.tween_interval(LENS_PAINT_S)
-	leave.tween_callback(func() -> void:
+	var leaving := func() -> void:
 		for view in views:
-			view.queue_free())
+			view.queue_free()
+	@warning_ignore("return_value_discarded")
+	create_tween().tween_callback(leaving).set_delay(LENS_PAINT_S)
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.
