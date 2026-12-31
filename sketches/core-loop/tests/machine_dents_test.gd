@@ -48,10 +48,10 @@ func _dent_on(view: MeshInstance3D) -> Vector4:
 
 
 # Struck once from each of eight sides. x: how near a wheel comes to the middle of a dent, in widths of the dent.
-# y: how far from the blow a dent lands, in radii of the machine.
+# y: how far the dent lies from the middle of the machine towards the blow, in radii; below zero is the far side.
 func _from_eight_sides(machine: MachineBody, enemy: Enemy) -> Vector2:
 	var nearest := INF
-	var farthest := 0.0
+	var far_side := INF
 	for i in 8:
 		var side := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0)
 		machine.settle()
@@ -60,13 +60,13 @@ func _from_eight_sides(machine: MachineBody, enemy: Enemy) -> Vector2:
 		var spot := _dent_on(machine.skin)
 		var middle := machine.skin.global_transform * Vector3(spot.x, spot.y, spot.z)
 		var wide := spot.w * machine.skin.global_basis.get_scale().x
-		farthest = maxf(farthest, middle.distance_to(blow) / enemy.radius)
+		far_side = minf(far_side, (middle - enemy.global_position).dot(side) / enemy.radius)
 		for part: Dictionary in machine.parts():
 			if part.rolls:
 				var at: Transform3D = part.at
 				nearest = minf(nearest, at.origin.distance_to(middle) / wide)
 	machine.settle()
-	return Vector2(nearest, farthest)
+	return Vector2(nearest, far_side)
 
 
 # How wide the dent is, in the machine's own measure.
@@ -113,7 +113,7 @@ func _keeps_its_dent(kind: String, size: float) -> float:
 	t.check("%s keeps it" % kind, is_equal_approx(later.w, spot.w))
 	t.check("%s: one piece comes off with the dent, no wheel and no tool" % kind, bent.size() == 1 and not firm, str(bent))
 	t.check("%s: no side gives way under a wheel" % kind, round_about.x > 1.5, "a wheel %.2f dent widths away" % round_about.x)
-	t.check("%s: the dent stays on the struck side" % kind, round_about.y < 2.0, "%.2f of its radius from the blow" % round_about.y)
+	t.check("%s: the dent stays on the struck side" % kind, round_about.y > -0.25, "%.2f of its radius towards the blow" % round_about.y)
 	t.check("%s starts its next life whole" % kind, _dent_on(machine.skin).w == 0.0)
 	@warning_ignore_restore("return_value_discarded")
 	enemy.free()

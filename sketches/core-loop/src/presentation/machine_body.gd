@@ -37,6 +37,8 @@ const FREE_SPIN := 9.0
 # crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
 # What is thrown, and the collar in the sand that a digger comes out of.
 const NO_SHEET := [LOAD, "BurrowMarker"]
+# These stand on a flat deck, and the wheels stand out from its corners: up to this height the metal keeps its shape.
+const DECK := {"foreman": 0.6}
 const DENT := {"wide": 0.7, "deep": 0.6, "again": 1.3, "turn": 0.22, "sheet": 0.3, "reach": 1.6, "small": 2.0}
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
@@ -1247,6 +1249,7 @@ func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
 		biggest = maxf(biggest, box.get_volume())
 	var best := {}
 	var least := INF
+	var deck: float = DECK.get(kind, -INF)
 	for sheet: Array in sheets:
 		if float(sheet[2]) < biggest * DENT.sheet:
 			continue
@@ -1259,7 +1262,9 @@ func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
 		for point: Vector3 in sheet[1]:
 			if (point - middle).dot(inward) > 0.0:
 				continue
-			var held := wide
+			var held := minf(wide, ((skeleton.get_bone_global_rest(bone) * point).y - deck) / DENT.reach)
+			if held <= 0.0:
+				continue
 			for mount in mounts:
 				held = minf(held, point.distance_to(mount) / DENT.reach)
 			var cost := point.distance_to(local) + (wide - held) * DENT.small
