@@ -8,6 +8,10 @@ const isPush = (run) => run.event === "push";
 const isStagePromotion = (run) =>
   isPull(run) && run.baseRef === "main" && run.headRef.toLowerCase().startsWith("stage/");
 
+// quirk: 5 of 6 minutes of a pull request go to these tests, so a draft waits for them until it is marked ready.
+// quirk: not into main: its branch rule asks for this gate, and the green of a draft would still stand when it is marked ready.
+const isDraft = (run) => isPull(run) && run.draft && run.baseRef !== "main";
+
 // quirk: this repeats the `if:` of every job in ci.yml on purpose, so an `if:` that goes wrong alone turns the gate red.
 export const JOB_RULES = {
   lint: {},
@@ -20,7 +24,7 @@ export const JOB_RULES = {
   },
   "godot-affected": {
     asks: "godot",
-    on: (run) => (isPull(run) || isPush(run)) && !isStagePromotion(run),
+    on: (run) => (isPull(run) || isPush(run)) && !isStagePromotion(run) && !isDraft(run),
   },
   "godot-full": {
     on: (run) =>
@@ -57,7 +61,7 @@ export function judgeGate({ needs, run }) {
 }
 
 if (isMain(import.meta.url)) {
-  const { NEEDS, EVENT_NAME, REF, BASE_REF, HEAD_REF, FULL_SUITE } = process.env;
+  const { NEEDS, EVENT_NAME, REF, BASE_REF, HEAD_REF, DRAFT, FULL_SUITE } = process.env;
   const { problems, notes } = judgeGate({
     needs: JSON.parse(NEEDS),
     run: {
@@ -65,10 +69,15 @@ if (isMain(import.meta.url)) {
       ref: REF,
       baseRef: BASE_REF ?? "",
       headRef: HEAD_REF ?? "",
+      draft: DRAFT === "true",
       fullSuite: FULL_SUITE === "true",
     },
   });
   for (const line of notes) console.log(line);
+  if (DRAFT === "true" && BASE_REF !== "main")
+    console.log(
+      "A draft does not run the affected Godot tests, nor prove its check in the game. When it is finished: gh pr ready <number>, or in the cloud gh api -X POST repos/<owner>/<repo>/pulls/<number>/ccr/ready_for_review",
+    );
   for (const line of problems) console.error(`CI gate: ${line}`);
   if (problems.length) process.exitCode = 1;
   else console.log("CI gate: every job this run needed passed.");
