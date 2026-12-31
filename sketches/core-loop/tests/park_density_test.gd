@@ -10,7 +10,8 @@ extends SceneTree
 # the nearest park row footprint is taken: 0 inside, the rectangle or the inscribed ellipse of
 # src/world/park/park_stamps.gd frame(), turned by yaw. A `ground` element row is the stage's
 # canvas, not a park piece (PARK.md:82, "a plain ground row"); counting it would let the base
-# plain, which covers the whole square, pass every stage, so ground rows are not counted. The map
+# plain, which covers the whole square, pass every stage, so ground rows are not counted. What a player
+# hits, rides, frees or fights there counts from the spot where it stands (MET). The map
 # fails when any open node lies farther than DENSITY_M; the worst node is printed.
 #
 # Planted, on park_test: the same graph with only the first half of the counted rows fails.
@@ -27,6 +28,7 @@ const FIXTURE := "park_test"
 const DENSITY_M := 80.0    # PARK.md:529, "no open play cell lies more than 80 m from a park row's footprint (start)"
 const CANVAS_ELEMENT := "ground"
 const ELLIPSE_SAMPLES := 256
+const MET: Array[String] = ["destructible_rows", "contraption_rows", "activity_rows", "rescue_rows", "ring_rows"]
 
 var t := T.new("park_density_test")
 
@@ -91,6 +93,11 @@ static func counted_rows(park: Dictionary) -> Array:
 		if String(row["element"]) == CANVAS_ELEMENT:
 			continue
 		out.append({"id": String(row["id"]), "frame": Stamps.frame(row)})
+	for key in MET:
+		for row: Dictionary in park.get(key, []):
+			if row.get("at") is Array:
+				var place: Array = row["at"]
+				out.append({"id": String(row["id"]), "frame": Stamps.frame({"stamp": "plateau", "at": [place[0], place[-1]], "size": [1.0, 1.0, 1.0], "yaw_deg": 0.0})})
 	return out
 
 

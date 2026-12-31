@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "90d417e091c05530d9f89a5896e97e5905fb99c9f0d29a63178380f879db5658",
+  "bake_json_sha256": "78729f921c120d163f76ea3de74a6ede059fac07fca2f17d45c7d44ea8e81064",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -13,7 +13,7 @@
     "region_h_3.bin": "bc86553eb31a8f5aed7e7c737b15af1cc16f859a78df3d7c6959c30b0e5fa5d8"
   },
   "map": "park_dam",
-  "park_sha256": "63a42104cba452088c88a85a04c27af1e1329129fbf910b8d71d7939c1834d2a",
+  "park_sha256": "c230f30c162413844cd8e3685f338e311f2da22b9706fd7e019ead34f107a8dd",
   "region_size": 1024,
   "regions": [
     {
