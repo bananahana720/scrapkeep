@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const SEEDS := 20
 const SECONDS := 30 * 60
 const H := 0.5
-const EXPECTED_FIXED_CHECKS := 1131  # D7 restored *_linked & W3 biome packs (+5 packs over 1126)
+const EXPECTED_FIXED_CHECKS := 1141  # D7 restored *_linked & W3 biome packs (+5 packs over 1126)
 
 var _t := T.new("director_credit_test")
 

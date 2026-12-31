@@ -73,9 +73,7 @@ func _shown() -> void:
 	var last := pick.later_button().get_global_rect().end.y
 	_t.check("with the largest words Later stands inside the picture", last <= root.get_visible_rect().size.y, "%.0f of %.0f, words %.2f" % [last, root.get_visible_rect().size.y, root.content_scale_factor])
 	pick.close()
-	for i in 600:
-		if not pick.visible:
-			break
+	while pick.visible:
 		await process_frame
 	_t.near("and after the choice the words have their size again", root.content_scale_factor, 1.3)
 	root.content_scale_factor = 1.0
