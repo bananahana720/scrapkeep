@@ -7,17 +7,17 @@
       "basalt": 0,
       "concrete": 0,
       "net": 0,
-      "sand": 571417,
-      "sandstone": 68583,
+      "sand": 569654,
+      "sandstone": 70346,
       "tailings": 0
     },
     "under_fallback": 0
   },
   "files": {
     "apron.bin": "a4b446f0c8ca9a5905845492aa8ed18cee40ceb34a3e1f3cbe124578eda31656",
-    "ground.bin": "d9b05ce29a2e502604fe9f6435fd9864ab0b83550c29f9ea3eb83c7ce8cd3975",
+    "ground.bin": "fa84df50dc2a27d00a848b5dd7ecd8b140cb496633710fb51f622cd618b6d838",
     "holes.bin": "3d00ed86b663cd1b8ac82b105257cd109412f92dca442048532439f920a7f645",
-    "surface.bin": "21d67e0f6f8ca9083af8d2daba57d2bb21e32f4f5fa341e4cb2d779fc8bb9a03",
+    "surface.bin": "4dd71784ebb17c5d7c3510c99ee7a5f5a25f951fd9d448fbe7baca66f2b2bb84",
     "under.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "grid": {
@@ -52,7 +52,7 @@
     "min": 0.0
   },
   "map": "park_crown",
-  "park_sha256": "2221379b8d66342628e725ce735778a5430138abda09a8e5706f4f1a99ad3f5e",
+  "park_sha256": "2616f9cb0c88ca71f160bb3f4651fb3c40c9be802cb2e58aec7ccbca895e8c2b",
   "schema": "scrapkeep-park-bake/1",
-  "tool_sha256": "d278085d330733205e98de5567fd796280a8adda6ec77766f363ed3d99eaacdd"
+  "tool_sha256": "2cacc67a582aa525f887dc046b81f713cb3d880eaa1b20b44500be60b9047eb5"
 }

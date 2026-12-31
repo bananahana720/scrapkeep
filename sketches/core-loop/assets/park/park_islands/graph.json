@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "0d79acac2fbdb2cc42b2ae205b1d1a3508c72d3c064ca34bbde43675da3556bc",
+  "bake_sha256": "aa09a8875b61a555038e1e6624ec0f859f3de43346819f4ffb3d488918d36bf6",
   "beacon_ok": true,
   "breaches": [
     {
@@ -13,31 +13,43 @@
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "bounty_ore_bench",
       "rule": "sight"
+    },
+    {
+      "action": "move",
+      "detail": "166 m from saddle_seam, want at least 200",
+      "pocket": "bounty_ore_bench",
+      "rule": "door_to_door"
+    },
+    {
+      "action": "move",
+      "detail": "166 m from bounty_ore_bench, want at least 200",
+      "pocket": "saddle_seam",
+      "rule": "door_to_door"
     }
   ],
-  "bytes": 174282,
-  "edges": 38798,
+  "bytes": 175942,
+  "edges": 38912,
   "files": {
-    "deposits.bin": "3a5f6d5c4336bd450ee3acc7c51f1d553d9878b15d0bdda71a4bc9fe173080f9"
+    "deposits.bin": "28a6d9bacadf2e1b0eb20e3386c59a01d17ed5b7d71d92ecee3dc3927e0ec434"
   },
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 4275,
+    "door_ok": 4295,
     "line": 239,
-    "open": 5193,
-    "sight_ok": 5871,
-    "under": 35208
+    "open": 5213,
+    "sight_ok": 5880,
+    "under": 35188
   },
-  "full_visit_m": -1,
-  "full_visit_ratio": "unreachable",
-  "graph_sha256": "cccd135ea6beafee2adfa9b7e02702e10234280c72b5fa297db5fe5d150d480c",
+  "full_visit_m": 2442,
+  "full_visit_ratio": "1.893",
+  "graph_sha256": "cf1ca2dd09513cdbf4d85b39127dd6664c4b359c6e0420d9d1a2c0040e7af110",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 1738,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "3687b5dcb174cc24b752bb38179a2bc41d13153867957aee1c765383a239c59a",
+  "park_sha256": "75b085340a4a0a6b58d559bcdd6873ba1a018f80c3f514f570d750baedb13df6",
   "pockets": [
     {
       "clear_ring": [],
@@ -82,7 +94,7 @@
       ],
       "id": "cache_east_wing",
       "kind": "cracked_cache",
-      "nearest_door": 516,
+      "nearest_door": 513,
       "nearest_door_id": "saddle_seam",
       "pay_named": "",
       "pay_rarities": [
@@ -96,19 +108,19 @@
       "clear_ring": [],
       "d_landmark": 620,
       "d_spawn": 981,
-      "detour_m": 306,
+      "detour_m": 269,
       "door_at": [
         -248,
         40
       ],
-      "door_m": 306,
+      "door_m": 269,
       "flags": [
         "open",
         "door_ok"
       ],
       "id": "bounty_ore_bench",
       "kind": "hauler_bounty",
-      "nearest_door": 221,
+      "nearest_door": 166,
       "nearest_door_id": "saddle_seam",
       "pay_named": "",
       "pay_rarities": [
@@ -245,7 +257,7 @@
       ],
       "id": "saddle_seam",
       "kind": "cracked_wall",
-      "nearest_door": 221,
+      "nearest_door": 166,
       "nearest_door_id": "bounty_ore_bench",
       "pay_named": "",
       "pay_rarities": [],
@@ -278,9 +290,9 @@
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": false,
+      "ok": true,
       "target": "at most 3.0",
-      "value": -1.0
+      "value": 1.893
     }
   ],
   "tool_sha256": "5ca780e3211241522b79e7dc0eba4ca6ecdc0d0a9239d9dabebe0fddd7be1c1d",
@@ -303,22 +315,6 @@
         "viable": true
       },
       {
-        "cost": 964.0,
-        "d_landmark": 632.0,
-        "name": "kite_winch_pad",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 880.3,
-        "d_landmark": 540.6,
-        "name": "loom_net_pad",
-        "on_route": false,
-        "rank": 2,
-        "viable": true
-      },
-      {
         "cost": 878.9,
         "d_landmark": 410.7,
         "name": "glide_bowl",
@@ -333,14 +329,6 @@
         "on_route": false,
         "rank": 0,
         "viable": false
-      },
-      {
-        "cost": 831.7,
-        "d_landmark": 504.0,
-        "name": "loom_yard",
-        "on_route": false,
-        "rank": 3,
-        "viable": true
       },
       {
         "cost": 293.7,
@@ -375,11 +363,11 @@
         "viable": true
       }
     ],
-    "count": 51,
+    "count": 54,
     "crossings": {
       "drop": 13,
       "ride": 25,
-      "walk": 52
+      "walk": 63
     },
     "hidden": [
       {
