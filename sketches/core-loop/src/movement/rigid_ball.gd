@@ -72,14 +72,6 @@ var free_spin := false
 # the stick has turned since.
 var _more_spin := Vector3.ZERO
 var _flew := false
-# What it touched last has no friction.
-var _slick := false
-# This long after a wall or a roof with grip the spin stays as that face left it. What suits a floor is the wrong way
-# round under a lip, and the next touch there took up to four fifths of the speed.
-const STEEP_SPIN_S := 0.1
-# For the test's planted faults.
-var steep_spin_s := STEEP_SPIN_S
-var _steep_left := 0.0
 
 
 func setup(tuning_ref, state_ref) -> void:
@@ -231,8 +223,6 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
 		body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
 		_flew = false
-		_slick = false
-		_steep_left = 0.0
 		_pending_velocity = null
 	if not _active or intent == null:
 		return
@@ -256,18 +246,21 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	Rules.grip_contact(state, tuning, body_state, take_speed)
 	_track_carve(origin, delta)
 
-	_mark_face(body_state, delta)
 	var spin = Rules.carve_spin(state, tuning)
-	var slides := _slides(body_state)
-	if spin != null and not slides:
+	if spin != null:
 		body_state.angular_velocity = spin
 
 	var wish := Vector3.ZERO
 	var held: bool = Augments.holding(kit)
-	var flying := not held and (slides or _flies_free(body_state))
+	var flying := not held and _flies_free(body_state)
 	if flying:
 		# Left to itself the spin dies down or stays behind a change of heading, and the landing pays for it in speed.
-		_spin_with_travel(body_state, slides or not _flew, delta)
+		var flat := Vector3(state.velocity.x, 0.0, state.velocity.z)
+		var suits := Vector3.UP.cross(flat) / Tuning.RADIUS
+		if not _flew:
+			_more_spin = suits.normalized() * maxf(0.0, body_state.angular_velocity.dot(suits.normalized()) - suits.length())
+		_more_spin *= maxf(0.0, 1.0 - angular_damp * delta)
+		body_state.angular_velocity = suits + _more_spin + Vector3.UP * body_state.angular_velocity.y
 	_flew = flying
 	if not held:
 		wish = Rules.wish_direction(intent, drive_basis, state)
@@ -329,8 +322,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		boosted.emit(boost.normalized())
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
-	# A slam is not jumped out of in the air. The press waits for the landing, where it ends the slam's hold.
-	var jump := Vector3.ZERO if kit != null and kit.slamming else Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
+	var jump := Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
 		_launched = true
@@ -370,47 +362,9 @@ func _face_ahead(body_state: PhysicsDirectBodyState3D) -> float:
 	return held
 
 
-# Turns the ball the way it moves over the ground. `anew` reads what it spins on top of that from the ball itself.
-func _spin_with_travel(body_state: PhysicsDirectBodyState3D, anew: bool, delta: float) -> void:
-	var suits := Vector3.UP.cross(state.velocity) / Tuning.RADIUS
-	if anew:
-		_more_spin = suits.normalized() * maxf(0.0, body_state.angular_velocity.dot(suits.normalized()) - suits.length())
-	else:
-		_more_spin *= maxf(0.0, 1.0 - angular_damp * delta)
-	body_state.angular_velocity = suits + _more_spin + Vector3.UP * body_state.angular_velocity.y
-
-
-# What the ball touches says what its spin is worth. While it touches nothing, the last touch counts.
-func _mark_face(body_state: PhysicsDirectBodyState3D, delta: float) -> void:
-	var touches := false
-	var grips := false
-	var up: float = state.contact_normal.y if state.grounded else -INF
-	for i in body_state.get_contact_count():
-		var face := body_state.get_contact_collider_object(i)
-		if not Rules.world_face(face):
-			continue
-		var made: PhysicsMaterial = face.get("physics_material_override")
-		touches = true
-		grips = grips or made == null or made.friction > 0.0
-		if not state.grounded:
-			up = maxf(up, body_state.get_contact_local_normal(i).y)
-	if touches:
-		_slick = not grips
-	if up == -INF:
-		_steep_left = maxf(0.0, _steep_left - delta)
-	else:
-		_steep_left = 0.0 if _slick or up > Tuning.MAX_SLOPE_DOT else steep_spin_s
-
-
-# Off the ground, touching nothing, not fresh from a wall or a roof, and not in a slam, which has its own landing.
+# Off the ground, touching nothing, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
-	return not free_spin and _steep_left <= 0.0 and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
-
-
-# On ground or a wall without friction, which can't turn the ball: a spin that suited it would brake the ball on the
-# ground after it.
-func _slides(body_state: PhysicsDirectBodyState3D) -> bool:
-	return _slick and not free_spin and (state.grounded or body_state.get_contact_count() > 0) and (kit == null or not kit.slamming)
+	return not free_spin and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:

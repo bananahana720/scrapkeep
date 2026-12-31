@@ -599,7 +599,6 @@ static func spend_slam(kit) -> void:
 
 static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	var top: float = tuning.f("slam_speed")
 	if kit.slamming:
 		if state.grounded:
 			kit.slamming = false
@@ -608,7 +607,7 @@ static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: flo
 			_hold_plant(kit, state, intent, body_state, step)
 			return
 		kit.slam_fall = maxf(0.0, -v.y)
-		v.y = move_toward(v.y, -top, top * SLAM_RAMP * step)
+		v.y = move_toward(v.y, -tuning.f("slam_speed"), tuning.f("slam_speed") * SLAM_RAMP * step)
 		kit.slam_velocity = v
 		body_state.linear_velocity = v
 		return
@@ -621,11 +620,8 @@ static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: flo
 		kit.slamming = true
 		kit.slam_buffer = 0.0
 		kit.brake_from_ground = false
-		# What rises stops at once and all that goes sideways stays. Already falling, it lands with force from the next step on.
-		v.y = move_toward(minf(v.y, 0.0), -top, top * SLAM_RAMP * step)
-		kit.slam_fall = -v.y
+		kit.slam_fall = maxf(0.0, -v.y)
 		kit.slam_velocity = v
-		body_state.linear_velocity = v
 
 
 static func _plant(kit, state, tuning, view: Basis, body_state) -> void:
