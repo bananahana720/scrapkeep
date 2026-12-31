@@ -120,7 +120,7 @@ class FakeSpawner:
 	var tree: SceneTree
 	var made: Array = []
 
-	func spawn_enemy(_kind: String, at: Vector3) -> Node3D:
+	func spawn_enemy(_kind: String, at: Vector3, _affix := "", _perch := Vector3.INF, _health := 1.0) -> Node3D:
 		var guard := FakeGuard.new()
 		tree.root.add_child(guard)
 		guard.global_position = at
