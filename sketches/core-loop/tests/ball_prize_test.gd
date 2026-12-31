@@ -100,7 +100,7 @@ func _park() -> void:
 	game.events.prizes_hung.connect(func(prizes) -> void: hung.append(prizes))
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	await physics_frame
-	var ids := hung.map(func(prizes: HungPrizes) -> Array: return prizes.prizes.map(func(p: Dictionary) -> String: return p.id))
+	var ids := hung.map(func(prizes: HungPrizes) -> Array: return prizes.prizes.map(func(one: Dictionary) -> String: return one.id))
 	t.check("one rides on the great ball of the great track, and one hangs over a siding", ids == [["great_ball"], ["arch_water"]], str(ids))
 	var stone: GreatRound = game.world.great_ball
 	var p: Dictionary = hung[0].prizes[0]
