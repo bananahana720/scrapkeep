@@ -445,6 +445,20 @@ func _wakes() -> void:
 		if is_instance_valid(member):
 			member.queue_free()
 	game.ctx.calm = true
+	# A hit from outside CALL_REACH opens the fight without a call. His ore must not stay up for it.
+	pit._called = false
+	ball.reset_to(beside)
+	await physics_frame
+	var job_at_72: String = pit.job(warden)
+	var loads := 0
+	for i in 8 * Engine.physics_ticks_per_second:
+		ball.reset_to(beside)
+		await physics_frame
+		loads = maxi(loads, ore.falls.size())
+		if loads > 0:
+			break
+	var _falls := t.check("hit from farther off than he calls, he drops ore and says the job", loads > 0 and job_at_72 == "slam_skip",
+		"%d loads, job %s" % [loads, job_at_72])
 
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.
