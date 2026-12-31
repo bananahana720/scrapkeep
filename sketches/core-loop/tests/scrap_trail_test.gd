@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Scrap on the beat along the floor line of the parks of worlds 1 and 2 (ruling cd, Andrew 9 Nov 2026): one piece every 9.8 m
+# Scrap on the beat along the floor line of the parks of worlds 1 and 2 (ruling cd, 9 Nov 2026): one piece every 9.8 m
 # of ground rolled, two beats at the 14 m/s cruise at 172 BPM, in eight-piece phrases with four empty beats between,
 # from the drop-in to the Warden's engage ring; no gears or extra hoops.
 #   lay-out   scrap_field.gd trail_spots on made ground: the spacing, the phrases and the rest on the flat; the same

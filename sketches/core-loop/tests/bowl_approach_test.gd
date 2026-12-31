@@ -8,6 +8,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const RoadsideRows := preload("res://src/world/roadside_rows.gd")
 const Posts := preload("res://src/world/survey_posts.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 
 # The approach to the boss's bowl (BACKLOG W1-104, src/world/bowl_approach.gd).
 # (a) plan(): on a long flat line the bridge stands at the line's end and three racks behind it, each three crates
@@ -23,7 +24,7 @@ const Posts := preload("res://src/world/survey_posts.gd")
 
 const RUN_SEED := 7
 const EYE_M := 3.0
-const EXPECTED_CHECKS := 48
+const EXPECTED_CHECKS := 50
 # Racks at least, by stage: the cave has little open floor before its bowl.
 const WORLD_2 := {3: 2, 4: 1}
 
@@ -380,6 +381,8 @@ func _run() -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("%s: its crates sit on the ground and burst into its pieces" % title, level and world_row["hit"] == 1 and node.get_child_count() == children + kit_pieces.size(),
 			"%d hit, %d pieces" % [world_row["hit"], node.get_child_count() - children])
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: all it stands and throws has a finish" % title, CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
 	# Leaving the stage clears it.
 	_game.flow.enter_stage(other, Vector3.ZERO, false)
 	await _frames(4)
