@@ -267,7 +267,8 @@ func _burning() -> Array:
 	for r in works.rows:
 		match r.kind:
 			"fire":
-				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, (1.6 if r.row.has("top") else 3.0) + 4.0 * HeatWorks.height(r), 34.0])
+				var high: bool = (r.row as Dictionary).has("top")
+				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if high else FIRE, (1.6 if high else 3.0) + 4.0 * HeatWorks.height(r), 34.0])
 			"bottle":
 				if r.share > 0.0:
 					out.append([r.frame.origin + Vector3.UP * r.size.y * (r.share - 0.4), FIRE, 6.0 * r.share, 40.0])
