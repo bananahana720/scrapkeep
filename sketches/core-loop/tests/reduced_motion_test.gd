@@ -105,6 +105,8 @@ func _cloths() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("RM-4 the setting turns cloth_sway off", ProjectSettings.has_setting("shader_globals/cloth_sway")
 		and FileAccess.get_file_as_string("res://src/game.gd").contains("global_shader_parameter_set(\"cloth_sway\", 0.0 if on else 1.0)"))
+	_t.check("RM-4 the cut ropes of the Crown's sheet hang still",
+		FileAccess.get_file_as_string("res://src/world/crown_works.gd").contains("].rotation.x = 0.0 if MotionPrefs.reduced_motion else sin("))
 	for path: String in CLOTHS:
 		var source := FileAccess.get_file_as_string(path)
 		@warning_ignore("return_value_discarded")
