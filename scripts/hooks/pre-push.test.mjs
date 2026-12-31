@@ -9,6 +9,7 @@ import {
   HOOK_BUDGET_S,
   changedFilesForRange,
   checkNeverPublic,
+  checkTrunkGate,
   evaluateHookOutcome,
   executeHookPlan,
   isHighLoad,
@@ -407,4 +408,30 @@ test("only a push that goes to cloud trial branches alone skips lint and load ch
   assert.equal(onlyCloudTrials(to("refs/heads/t3/scratch/cloud-a")), false);
   assert.equal(onlyCloudTrials(""), false);
   assert.equal(onlyCloudTrials(to("refs/heads/scratch/cloud-a", zero)), false);
+});
+
+test("the trunk takes only a commit whose gate is green, or a written reason", () => {
+  const sha = "c".repeat(40);
+  const push = (ref) => `refs/heads/x ${sha} ${ref} ${"0".repeat(40)}`;
+  const check = (ref, state, reason = "") => {
+    const said = [];
+    const ask = () => {
+      if (state === "silent") throw new Error("GitHub did not answer: 403");
+      return { state, names: [] };
+    };
+    return [
+      checkTrunkGate(push(ref), { reason, ask, errLog: (line) => said.push(line) }),
+      said.join(" "),
+    ];
+  };
+  const trunk = "refs/heads/t3/trunk";
+  assert.deepEqual(check(trunk, "green"), [true, ""]);
+  for (const state of ["red", "running", "missing", "silent"]) {
+    assert.equal(check(trunk, state)[0], false, state);
+    assert.deepEqual(check("refs/heads/claude/mine", state), [true, ""]);
+  }
+  assert.equal(check(trunk, "red", "because")[0], false);
+  const [sent, words] = check(trunk, "red", "off_shift_test is red on the trunk too");
+  assert.equal(sent, true);
+  assert.match(words, /off_shift_test is red on the trunk too/);
 });

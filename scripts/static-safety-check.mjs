@@ -1217,3 +1217,43 @@ export function lintOutsideReach(file, rel, text) {
   });
   return findings;
 }
+
+// quirk: what the game publishes needs its colour, shape, sound and words in event_kinds.gd, and a row needs its signal.
+// quirk: LINE_SIGNALS borrow the row of another. spine_event_kinds_test asks the same with the engine; here the answer comes before the first push.
+export function lintEventRows(events, kinds) {
+  const signals = [...events.text.matchAll(/^signal (\w+)/gm)];
+  const table = /^const ROWS := \{\n([\s\S]*?)^\}/m.exec(kinds.text);
+  const start = table ? table.index + table[0].indexOf("\n") + 1 : 0;
+  const rows = [...(table?.[1] ?? "").matchAll(/^\t"(\w+)":/gm)];
+  const named = new Set(signals.map((m) => m[1]));
+  const borrowed = /^const LINE_SIGNALS := \{(.*)\}/m.exec(kinds.text)?.[1] ?? "";
+  const held = new Set([...rows, ...borrowed.matchAll(/"(\w+)":/g)].map((m) => m[1]));
+  const lineAt = (text, index) => text.slice(0, index).split("\n").length;
+  const say = (file, line, message) => ({
+    rule: "L80",
+    path: file.path,
+    line,
+    message,
+    unconditional: true,
+  });
+  return [
+    ...signals
+      .filter((m) => !held.has(m[1]))
+      .map((m) =>
+        say(
+          events,
+          lineAt(events.text, m.index),
+          `signal ${m[1]} has no row in core/event_kinds.gd`,
+        ),
+      ),
+    ...rows
+      .filter((m) => !named.has(m[1]))
+      .map((m) =>
+        say(
+          kinds,
+          lineAt(kinds.text, start + m.index),
+          `row ${m[1]} names no signal of core/game_events.gd`,
+        ),
+      ),
+  ];
+}
