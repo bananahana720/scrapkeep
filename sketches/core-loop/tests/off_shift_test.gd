@@ -16,9 +16,9 @@ const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "grounded"}
+const STAY := {"plated_brute": "toppled", "prop_crew": "break", "ballast_heavy": "grounded"}
 # These fall over and lie on the ground, whatever its slope.
-const LIE := ["gap_net", "anchor_crew", "ballast_heavy"]
+const LIE := ["plated_brute", "gap_net", "anchor_crew", "ballast_heavy"]
 const APART := ["chaser", "lobber", "hooker", "mag_trapper", "ramp_flipper", "winch_drone", "burrower", "lamp_swarm", "kite_drone", "line_cutter"]
 const TICK_RATES := [60, 90, 120]
 
@@ -139,6 +139,8 @@ func _beat(kind: String, away := 14.0, put_back := false) -> Node3D:
 	var enemy = game.combat.spawn_enemy(kind, at)
 	await _frames(0.3)
 	if put_back:
+		if enemy.has_method("strip_outer_plate"):
+			enemy.strip_outer_plate()
 		enemy.global_position = Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + enemy.half_height, at.z)
 	enemy.take_damage(99999.0)
 	await _frames(0.8)
@@ -183,7 +185,7 @@ func _lies_on_the_ground(kind: String) -> void:
 	OffShift.clear(self)
 	await _frames(0.05)
 	var body := await _beat(kind, 14.0, true)
-	t.check("%s falls over" % kind, body != null and body.manner == "grounded")
+	t.check("%s falls over" % kind, body != null and OffShift.MANNERS[body.manner].falls)
 	if not is_instance_valid(body):
 		return
 	var tilt: Node3D = body.get_node("Tilt")
@@ -476,6 +478,9 @@ func _stands_where_it_fell() -> void:
 		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 20.0, str(went))
 		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
 		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
+		if OffShift.MANNERS[OffShift.manner_of(kind)].falls:
+			t.check("the %s falls flat" % kind, upright < 0.35, "%.2f" % upright)
+			continue
 		t.check("the %s goes over to one side, not onto its back" % kind, upright > 0.75 and upright < 0.97, "%.2f" % upright)
 	Engine.physics_ticks_per_second = before
 	await process_frame

@@ -19,12 +19,17 @@ const NEAR_M := 60.0
 
 # One side gives way: the body goes over by `roll`, away from the road, and by
 # `pitch` onto its back, and ends up `bed` metres deep in the ground it lies on.
+# struck_over: the blow itself knocks it over, so it turns from the first moment, while it still flies out of the road.
+# At speed the ball is past it a quarter of a second later, and what falls after that nobody sees.
 # falls: nothing holds it up, so it goes all the way over onto its face or its back.
 const MANNERS := {
-	"old_job": {"settle_s": 0.5, "roll": 0.42, "pitch": 0.10, "bed": 0.08, "falls": false, "bounce": 0.14, "slide": 1.0},
+	"old_job": {"settle_s": 0.5, "roll": 0.42, "pitch": 0.10, "bed": 0.08, "falls": false, "bounce": 0.14, "slide": 1.0, "paint_off": true},
+	"toppled": {"settle_s": 0.45, "struck_over": true, "roll": 0.0, "pitch": deg_to_rad(92.0), "bed": 0.08, "falls": true, "bounce": 0.03, "slide": 1.0, "paint_off": true},
 	"break": {"settle_s": 0.5, "roll": 0.14, "pitch": 0.32, "bed": 0.12, "falls": false, "bounce": 0.14, "slide": 0.8},
 	"grounded": {"settle_s": 0.8, "roll": 0.0, "pitch": deg_to_rad(92.0), "bed": 0.08, "falls": true, "bounce": 0.02, "slide": 1.0},
 }
+# With its top this far to one side, as a share of its length, it is on its way over.
+const TIPPED_FROM := 0.2
 # Between these, in degrees, a machine that falls all the way finds the pose it lies in.
 const RESTS_FROM := 76
 const RESTS_TO := 120
@@ -96,6 +101,7 @@ const STENCIL := 0.17
 # What comes off a machine that stays: paint plates, dropped tools, rigging.
 const SHED := {
 	"old_job": {"kit": "Paint", "parts": 3, "size": 0.62},
+	"toppled": {"kit": "Paint", "parts": 3, "size": 0.62},
 	"break": {"kit": "Tools", "parts": 2, "size": 0.7},
 	"grounded": {"kit": "Rigging", "parts": 3, "size": 0.55},
 }
@@ -163,6 +169,7 @@ var _rock_axis := Vector3.RIGHT
 var _over := Vector3.ZERO
 var _own := Basis.IDENTITY
 var _goes_over := Vector2.ZERO
+var _tipped := false
 var _normal := Vector3.UP
 var _feet := PackedVector3Array()
 # The middle of what is drawn, for one that falls flat.
@@ -199,6 +206,16 @@ static func manner_of(enemy_kind: String) -> String:
 	if not row.get("stays", false):
 		return ""
 	return String(row.get("manner", MANNER_OF.get(int(row.get("world", 0)), "")))
+
+
+# The blow itself knocks it over.
+static func struck_over(enemy_kind: String) -> bool:
+	return bool((MANNERS.get(manner_of(enemy_kind), {}) as Dictionary).get("struck_over", false))
+
+
+# Its paint comes off as it lies there.
+static func loses_paint(enemy_kind: String) -> bool:
+	return bool((MANNERS.get(manner_of(enemy_kind), {}) as Dictionary).get("paint_off", false))
 
 
 static func shed(enemy_kind: String) -> Dictionary:
@@ -327,6 +344,11 @@ func _settle_in(art: Node3D) -> void:
 	_rock_axis = Vector3.UP.cross(away.normalized()) if away.length_squared() > 0.01 else global_basis.x
 	_rocked = 0.0
 	_own = _facing()
+	# Already on its way over, it goes on that way and does not turn to its face or its back first.
+	var leaning := (_body().global_basis.y.normalized()).slide(Vector3.UP)
+	_tipped = _row.has("struck_over") and leaning.length() > TIPPED_FROM
+	if _tipped:
+		_own = Basis.looking_at(-leaning)
 	_over = _own.x if away.length_squared() < 0.01 else away.normalized().cross(Vector3.UP)
 	_go_slack()
 	_blot = GroundBlot.under(self)
@@ -494,7 +516,7 @@ func fell_on_face() -> bool:
 
 func _pose(delta: float) -> void:
 	_rocked += delta
-	if _fall == 0.0:
+	if _fall == 0.0 or _row.has("struck_over"):
 		_sat += delta
 	if not _measured and _sat > 0.0 and _age >= SLACK_FROM_S:
 		_measured = true
@@ -512,7 +534,7 @@ func _pose(delta: float) -> void:
 # How far it has gone over: it falls faster and faster, and bounces once.
 func _gone_over() -> float:
 	var settle := minf(1.0, _sat / float(_row.settle_s))
-	if MotionPrefs.reduced_motion:
+	if MotionPrefs.reduced_motion or (_row.has("struck_over") and settle < 1.0):
 		return settle
 	return settle * settle - float(_row.bounce) * sin(PI * clampf((_sat - float(_row.settle_s)) / BOUNCE_S, 0.0, 1.0))
 
@@ -657,7 +679,7 @@ func rests_at() -> float:
 func _both_ways() -> Vector2:
 	if _row.falls:
 		# Away from the blow: forwards if it was struck from behind.
-		return _comes_to_rest(Vector2(0.0, float(_row.pitch) * (1.0 if _rock_axis.cross(Vector3.UP).dot(_own.z) > 0.0 else -1.0)))
+		return _comes_to_rest(Vector2(0.0, float(_row.pitch) * (1.0 if _tipped or _rock_axis.cross(Vector3.UP).dot(_own.z) > 0.0 else -1.0)))
 	var ways := Vector2(_row.roll, _row.pitch)
 	if Vector3.UP.cross(_over).dot(_own.x) < 0.0:
 		ways[ways.min_axis_index()] *= -1.0
@@ -700,6 +722,22 @@ func _reach_of(view: GeometryInstance3D, bones: Array[int] = [], but := true) ->
 		# A part that has come off is still in the mesh, shrunk to nothing.
 		if _hangs_from(rig, bone, bones) != but and pose.basis.x.length_squared() > 0.0001:
 			out.append_array(into * pose * view.skin.get_bind_pose(bind) * (points[bind] as PackedVector3Array))
+	return out
+
+
+# The outermost points of a mesh as its joints hold it now, in its own space.
+static func bent_points(view: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var rig := view.get_node_or_null(view.skeleton) as Skeleton3D
+	var points := _outermost(view.mesh, true)
+	for bind: int in points:
+		var bone := -1
+		if rig != null and bind >= 0:
+			bone = view.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = rig.find_bone(view.skin.get_bind_name(bind))
+		var pose := rig.get_bone_global_pose(bone) * view.skin.get_bind_pose(bind) if bone >= 0 else Transform3D.IDENTITY
+		out.append_array(pose * (points[bind] as PackedVector3Array))
 	return out
 
 
@@ -1051,7 +1089,7 @@ static func _nearest_axis(way: Vector3) -> Vector3:
 
 
 func _wear() -> void:
-	var bare := minf(1.0, _age / PAINT_OFF_S) if manner == "old_job" else 0.0
+	var bare := minf(1.0, _age / PAINT_OFF_S) if _row.has("paint_off") else 0.0
 	var dim := minf(1.0, _age / EYES_DOWN_S)
 	if bare == _shade and is_equal_approx(dim, _dim):
 		return

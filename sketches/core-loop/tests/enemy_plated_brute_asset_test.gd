@@ -76,12 +76,18 @@ func _in_crack(mi: Node, top: Node) -> bool:
 	return false
 
 
-func _extent(mi: MeshInstance3D, node: Node3D) -> Dictionary:
+# joint: only the points that hang wholly from this one.
+func _extent(mi: MeshInstance3D, node: Node3D, joint := -1) -> Dictionary:
 	var lo := Vector3(INF, INF, INF)
 	var hi := Vector3(-INF, -INF, -INF)
 	var r := 0.0
 	for s in mi.mesh.get_surface_count():
-		for v in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		var arrays := mi.mesh.surface_get_arrays(s)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in points.size():
+			if joint >= 0 and arrays[Mesh.ARRAY_BONES][i * 4] != joint:
+				continue
+			var v := points[i]
 			var p: Vector3 = node.global_transform.affine_inverse() * (mi.global_transform * v)
 			lo = lo.min(p)
 			hi = hi.max(p)
@@ -293,7 +299,8 @@ func _check_ears(brute: Node3D, ears: MeshInstance3D, plates: MeshInstance3D) ->
 	_check(paint.albedo_color == (plates.material_override as StandardMaterial3D).albedo_color
 		and paint.albedo_texture != null and not paint.emission_enabled, "they wear the armour's blue and never light up")
 	var pot := _extent(brute.find_child("BruteBody", true, false), brute)
-	var own := _extent(ears, brute)
+	# The same mesh holds its legs, on other joints.
+	var own := _extent(ears, brute, ears.skin.get_bind_count() - 1)
 	var armour := _extent(plates, brute)
 	var middle: float = (pot["lo"].y + pot["hi"].y) * 0.5
 	_check(own["lo"].y > middle and own["lo"].x < -CREW_R and own["hi"].x > CREW_R,

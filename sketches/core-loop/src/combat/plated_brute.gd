@@ -8,6 +8,9 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 enum Breath { NONE, STRIKE, RELEASE }
 
+# How high its boots reach over the ground, and how far a hit's cream spreads: shares of half its height.
+const BOOT_TOP := 0.55
+const CREAM := 0.7
 const PLATING_SCALE := 0.6
 const SLAM_RADIUS := 6.0
 const SLAM_RANGE := 6.5
@@ -672,17 +675,30 @@ func _fling_plate() -> void:
 	var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
 	var ground := Callable(terrain, "height") if terrain != null and terrain.has_method("height") else Callable()
 	# It leaves with the blow and lies on the ground like every other part.
-	var flung := EnemyMotion.fling_parts([{"node": shard, "weight": 1.0, "rolls": false}], world_root, dir, ground, PLATE_RUSH)
+	var row := {"node": shard, "weight": 1.0, "rolls": false, "sinks": true, "points": OffShift.bent_points(_plate)}
+	var flung := EnemyMotion.fling_parts([row], world_root, dir, ground, PLATE_RUSH)
 	if flung != null:
 		flung.name = "FlungBrutePlate"
 
 
+# It leaves in the shape it was struck in, and keeps it: the armour's own joints go with it, and nothing moves them.
 func _plate_shard() -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.name = "PlateShard"
 	view.mesh = _plate.mesh
 	view.material_override = _plate.material_override
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var joints := Skeleton3D.new()
+	joints.name = "Joints"
+	for bone in _windup_rig.get_bone_count():
+		joints.add_bone(_windup_rig.get_bone_name(bone))
+		joints.set_bone_rest(bone, _windup_rig.get_bone_global_pose(bone))
+	joints.reset_bone_poses()
+	view.add_child(joints)
+	view.skin = _plate.skin
+	view.skeleton = NodePath("Joints")
+	for shape in _plate.get_blend_shape_count():
+		view.set_blend_shape_value(shape, _plate.get_blend_shape_value(shape))
 	return view
 
 
@@ -708,6 +724,17 @@ func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
 		plates_popped += 1
 		_absorb = true
 		_lose_plate()
+
+
+# The ball strikes it low, and its boots are dark: the cream goes on the pot above them, or its feet turn white.
+func _struck_spot() -> Vector3:
+	var at := super()
+	at.y = maxf(at.y, (BOOT_TOP - 1.0) * half_height + hit_cream_reach())
+	return at
+
+
+func hit_cream_reach() -> float:
+	return half_height * CREAM
 
 
 func absorbs_hit(result: Dictionary) -> bool:
@@ -829,6 +856,9 @@ func _pose() -> void:
 			_pad_rotations[index] = pad_rot
 	# Load over the heels, then pitch forward cleanly with face, tusks, and steam clear of the dirt.
 	var shift := Vector3(0.0, 0.48, -0.28) * rock + Vector3(0.0, -0.04, 0.44) * press
+	# Without its armour everybody sees where the pot is: it stays over its boots.
+	if not _plate.visible:
+		shift = Vector3(0.0, 0.3, -0.06) * rock + Vector3(0.0, 0.0, 0.1) * press
 	shift += Vector3(0.0, 0.18, -0.14) * rebound
 	var rear := _rear_rest.origin + weight + shift
 	if not rear.is_equal_approx(_rear_position):

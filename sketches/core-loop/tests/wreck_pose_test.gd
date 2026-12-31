@@ -183,7 +183,7 @@ func _goes_down(kind: String) -> void:
 	await _frames(REST_S - DOWN_S)
 	var rest := upright.angle_to(art.global_basis.y.normalized())
 	# What flew has nothing left to stand on: it goes all the way over.
-	var flat: bool = body.manner == "grounded"
+	var flat: bool = OffShift.MANNERS[body.manner].falls
 	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
 	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
@@ -193,7 +193,7 @@ func _goes_down(kind: String) -> void:
 	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
 	_rests(body, kind)
 	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
-	if body.manner == "old_job":
+	if OffShift.loses_paint(body.kind):
 		_number(kind, skin)
 	var lamp := body.find_child("BreakLamp", true, false) as MeshInstance3D
 	if lamp != null:
@@ -247,7 +247,7 @@ func _rests(body: Node3D, kind: String) -> void:
 	var drawn := _drawn(body, body.slack() + _dug_in(body))
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
-	if body.manner == "grounded":
+	if OffShift.MANNERS[body.manner].falls:
 		var off := _off_its_feet(_drawn(body, body.slack()))
 		t.check("%s: what touches the ground carries it" % kind, off < CARRIED_M, "its middle is %.2f m outside" % off)
 		var middle := (body.get_node("Tilt") as Node3D).global_position
@@ -256,9 +256,9 @@ func _rests(body: Node3D, kind: String) -> void:
 		return
 	var hangs := _hangs(body, drawn)
 	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
-	if kind == "plated_brute":
+	if kind == "boom_tender":
 		for i in drawn.size():
-			drawn[i].y += 0.5
+			drawn[i].y += 1.0
 		t.check("a body that hangs in the air is found out", _touching(drawn) < RESTS_M, "%.2f m" % _touching(drawn))
 		var tilt := body.get_node("Tilt") as Node3D
 		var lies := tilt.transform
@@ -432,7 +432,7 @@ func _on_a_slope() -> void:
 		t.check("%s goes over on a slope" % kind, up.angle_to(normal) > 0.24, "%.0f degrees" % rad_to_deg(up.angle_to(normal)))
 		var low := _over_ground(body)
 		t.check("%s lies on the slope" % kind, low > -1.0 and low < 0.25, "%.2f m over it" % low)
-		_rests(body, "%s on its %s on the slope" % [kind, "face" if body.fell_on_face() else "back"] if body.manner == "grounded" else kind + " on the slope")
+		_rests(body, "%s on its %s on the slope" % [kind, "face" if body.fell_on_face() else "back"] if OffShift.MANNERS[body.manner].falls else kind + " on the slope")
 		var blot := body.get_node("GroundBlot") as MeshInstance3D
 		var under: float = blot.global_position.y - game.ctx.terrain.height(blot.global_position.x, blot.global_position.z)
 		t.check("%s darkens the ground under it" % kind, blot.visible and blot.global_basis.x.length() > body.radius and under > 0.0 and under < 0.3, "%.2f m over it" % under)

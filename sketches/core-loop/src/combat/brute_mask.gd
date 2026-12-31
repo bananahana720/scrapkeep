@@ -4,6 +4,12 @@ const BruteStride := preload("res://src/combat/brute_stride.gd")
 
 const PORT := Vector3(0.205, -0.05, 1.59)
 const BARE_EAR: Array[Vector2] = [Vector2(0.4, 0.7), Vector2(0.72, 1.2), Vector2(0.98, 1.3), Vector2(0.94, 0.72), Vector2(0.72, 0.42)]
+# A leg moves with its boot up to here, with the pot from there, and its bright ram stretches in between. Each section is
+# its height and its thickness.
+const LEG_FOOT := -0.5
+const LEG_TOP := -0.35
+const LEG: Array[Vector2] = [Vector2(-0.72, 0.26), Vector2(-0.5, 0.26), Vector2(-0.5, 0.15), Vector2(-0.35, 0.15),
+	Vector2(-0.35, 0.24), Vector2(-0.1, 0.24)]
 enum { FEET, REAR, LEFT_PAD, RIGHT_PAD }
 
 var _joints := PackedInt32Array()
@@ -11,6 +17,8 @@ var _weights := PackedFloat32Array()
 var _joint := FEET
 var _weight := 1.0
 var _piston := false
+# The boot of the leg that is being made.
+var _boot := -1
 var _eyes: Array[Vector3i] = []
 
 
@@ -218,7 +226,24 @@ func bare_ears(skin: Skin) -> ArrayMesh:
 	for side: float in [-1.0, 1.0]:
 		_side = side
 		_cast(BARE_EAR, -0.16, 0.42, IRON, 0.15, BRASS)
+		_leg()
 	return _mesh(_joints, _weights)
+
+
+# A bright ram between a dark cuff and a dark sleeve, from the boot up into the pot. The armour hid that the pot rears off its boots: without
+# it the legs are seen to reach.
+func _leg() -> void:
+	_boot = BruteStride.LEFT_BOOT if _side < 0.0 else BruteStride.RIGHT_BOOT
+	var last := PackedVector3Array()
+	for section in LEG:
+		var ring := PackedVector3Array()
+		for index in 8:
+			var angle := TAU * index / 8.0
+			ring.append(Vector3(0.34 + cos(angle) * section.y, section.x, sin(angle) * section.y))
+		if not last.is_empty():
+			_bridge(last, ring, STEEL if section == LEG[3] else RUBBER)
+		last = ring
+	_boot = -1
 
 
 func _brow() -> void:
@@ -289,6 +314,12 @@ func _bind(joint: int, weight := 1.0) -> void:
 
 func _face(points: PackedVector3Array, paint: int) -> void:
 	super(points, paint)
+	if _boot >= 0:
+		for point in points:
+			var up := clampf(inverse_lerp(LEG_FOOT, LEG_TOP, point.y), 0.0, 1.0)
+			_joints.append_array([REAR, _boot, 0, 0])
+			_weights.append_array([up, 1.0 - up, 0.0, 0.0])
+		return
 	for point in points:
 		_joints.append_array([_joint, FEET, 0, 0])
 		var influence := smoothstep(-0.38, 0.46, point.y) if _piston else _weight
