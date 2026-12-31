@@ -1614,6 +1614,11 @@ func _wait_for_slam(delta: float) -> void:
 		_climb_slam_waits = -1.0
 		kit.slam_buffer = maxf(0.0, kit.slam_buffer - delta)
 		return
+	# A jump after the press is the newer wish: it ends the wait and rises.
+	if intent.jump_pressed:
+		_climb_slam_waits = -1.0
+		kit.slam_buffer = 0.0
+		return
 	_climb_slam_waits += delta
 	if not intent.brake_held or kit.hooked:
 		kit.slam_buffer = maxf(0.0, slam_window - _climb_slam_waits)

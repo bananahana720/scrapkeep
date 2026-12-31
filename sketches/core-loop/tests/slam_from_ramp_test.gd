@@ -109,6 +109,7 @@ func _run() -> void:
 		# These two take the longest, and their rules count seconds: one rate is enough.
 		if hz == 90:
 			await _slopes()
+			await _jump_beats_the_wait()
 			await _rough()
 		await _air()
 		await _near_ground()
@@ -340,6 +341,38 @@ func _slopes() -> void:
 			_t.check("%d Hz: on a ramp of %.1f degrees it waits a moment first" % [_hz, pitch], absf(float(brakes) / _hz - Tuning.SLAM_BRAKE_REST_S) < 2.5 / _hz, "after %d steps" % brakes)
 			@warning_ignore("return_value_discarded")
 			_t.check("%d Hz: and on %.1f degrees it still stands within 10 m" % [_hz, pitch], far < 10.0, "%.1f m" % far)
+
+
+# How high a jump on the climb rises over the ramp, with the slam's key held since `held_s` before it, below zero without.
+func _jump_uphill(pitch: float, held_s: float) -> Dictionary:
+	var up := _up_slope(pitch)
+	var over := up.cross(Vector3.LEFT).normalized() if up.cross(Vector3.LEFT).y > 0.0 else up.cross(Vector3.RIGHT).normalized()
+	await _put(_slope_foot(pitch) + Vector3.UP * (1.0 / cos(deg_to_rad(pitch)) + 0.01), up * SLOPE_SPEED)
+	for i in roundi(0.3 * _hz):
+		await physics_frame
+	if held_s >= 0.0:
+		_source.hold = {"brake_held": true}
+		for i in roundi(held_s * _hz):
+			await physics_frame
+	var from := (_player.ball_position()).dot(over)
+	_source.press = {"jump_pressed": true}
+	var top := 0.0
+	var slammed := false
+	for i in roundi(0.6 * _hz):
+		await physics_frame
+		top = maxf(top, _player.ball_position().dot(over) - from)
+		slammed = slammed or _player.kit.slamming
+	return {"top": top, "slammed": slammed}
+
+
+func _jump_beats_the_wait() -> void:
+	for pitch: float in [8.0, 12.0]:
+		var alone := await _jump_uphill(pitch, -1.0)
+		for held_s: float in [0.1, 0.4, 0.75]:
+			var ride := await _jump_uphill(pitch, held_s)
+			@warning_ignore("return_value_discarded")
+			_t.check("%d Hz: a jump on %.0f degrees, %.2f s after the slam's key went down, still rises" % [_hz, pitch, held_s],
+				alone.top > 1.0 and not ride.slammed and ride.top > alone.top * 0.9, "%.2f m, alone %.2f" % [ride.top, alone.top])
 
 
 # Pressed on the ground just past a bump: a brake, also when a later bump throws the ball up a little.
