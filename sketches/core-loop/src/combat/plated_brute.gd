@@ -63,6 +63,7 @@ var _charge_hit_player := false
 var _charge_crashed := false
 var _absorb := false
 var _plate: MeshInstance3D
+var _bare_ears: MeshInstance3D
 var windup_pose_enabled := true
 var _windup_rig: Skeleton3D
 var _boots: BruteStride
@@ -144,6 +145,7 @@ func _reset_tool_for_pool() -> void:
 	_contacts.hide()
 	if is_instance_valid(_plate):
 		_plate.visible = true
+		_bare_ears.visible = false
 	_pose()
 
 
@@ -177,19 +179,10 @@ const GLYPH_AT := Vector3(0.0, -0.05, 1.64)
 const GLYPH_SIZE := 1.5
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	if mat == null:
-		return null
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 func _build_tool() -> void:
 	_crew.free()
 	var parts := _parts()
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	_boots = BruteStride.new(_windup_rig)
@@ -222,19 +215,27 @@ func _build_tool() -> void:
 	_visual_parent().add_child(_plate)
 	_plate.skin = _crew.skin
 	_plate.skeleton = _plate.get_path_to(_windup_rig)
+	# Built hidden with the rest, so that nothing new has to be prepared in a fight.
+	_bare_ears = MeshInstance3D.new()
+	_bare_ears.name = "BruteEars"
+	_bare_ears.mesh = parts["ears"]
+	_bare_ears.visible = false
+	_visual_parent().add_child(_bare_ears)
+	_bare_ears.skin = _crew.skin
+	_bare_ears.skeleton = _bare_ears.get_path_to(_windup_rig)
 	_snarl = BruteMask.Snarl.new(_windup_rig)
 	var crack := _add_crack(_plate, GLYPH_AT, GLYPH_SIZE)
 	crack.name = "PlateCrack"
 	for child in crack.get_children():
 		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
-			_dress_painted(child.material_override as StandardMaterial3D)
+			EnemyModelKit.dress_plate(child.material_override as StandardMaterial3D)
 
 
 static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
-	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL))
+	var charcoal := EnemyModelKit.dress_plate(Palette.solid(Palette.CHARCOAL))
 	var painted := Palette.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
@@ -243,6 +244,11 @@ static func _parts() -> Dictionary:
 	var skin: Skin = source.skin.duplicate()
 	var body := BruteStride.split_boots(source.mesh, rig, skin)
 	var mask := BruteMask.new().build(rig, skin)
+	var enamel := BruteMask.boar_finishes(PLATE_CLOSED)
+	var ears := BruteMask.new().bare_ears(skin)
+	var ear_paint := Palette.solid(PLATE_CLOSED, 0.0, false)
+	BruteMask.finish(ear_paint, enamel)
+	ears.surface_set_material(0, ear_paint)
 	for surface in body.get_surface_count():
 		var surface_material := body.surface_get_material(surface)
 		if surface_material == null and not _warned_asset:
@@ -263,7 +269,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": mask, "enamel": BruteMask.boar_finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
+	_shared = {"body": body, "plates": mask, "enamel": enamel, "ears": ears, "patch": BruteMask.Contacts.patch(),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -309,7 +315,7 @@ func _can_hurl(to_ball: Vector3) -> bool:
 		and Vector2(to_ball.x, to_ball.z).length() <= HURL_RANGE
 
 
-func _hook_player():
+func _hook_player() -> Variant:
 	var p = _player()
 	if p != null:
 		return p
@@ -612,14 +618,17 @@ func strip_plate() -> bool:
 	return strip_outer_plate()
 
 
+# Torn off by the flail on the line.
+func shed_plate() -> bool:
+	return strip_outer_plate()
+
+
 func strip_outer_plate() -> bool:
 	if plates <= 0:
 		return false
 	plates = 0
 	plates_popped += 1
-	if _plate != null:
-		_fling_plate()
-		_plate.visible = false
+	_lose_plate()
 	if fleet != null:
 		fleet.discover("plate_peel", global_position)
 	return true
@@ -662,6 +671,14 @@ class FlungPlate extends Node3D:
 			queue_free()
 
 
+func _lose_plate() -> void:
+	if _plate == null:
+		return
+	_fling_plate()
+	_plate.visible = false
+	_bare_ears.visible = true
+
+
 func _fling_plate() -> void:
 	if _plate == null or world_root == null or not is_inside_tree():
 		return
@@ -674,12 +691,7 @@ func _fling_plate() -> void:
 	flung.name = "FlungBrutePlate"
 	world_root.add_child(flung)
 	flung.global_transform = _plate.global_transform
-	var view := MeshInstance3D.new()
-	view.name = "PlateShard"
-	view.mesh = _plate.mesh
-	view.material_override = _plate.material_override
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flung.add_child(view)
+	flung.add_child(_plate_shard())
 	LoosePaint.wear(flung)
 	var out := global_position - _real_ball()
 	out.y = 0.0
@@ -690,6 +702,28 @@ func _fling_plate() -> void:
 		flung.floor_y = float(terrain.height(at.x, at.z)) + 0.15
 
 
+func _plate_shard() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = "PlateShard"
+	view.mesh = _plate.mesh
+	view.material_override = _plate.material_override
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
+# Its plate, in the paint it flies off in: as it is, and still bright from the blow.
+func warm_later() -> Array[Node3D]:
+	if _plate == null or _plate.mesh == null or _plate.mesh is PrimitiveMesh:
+		return []
+	var shard := _plate_shard()
+	var bright := _plate_shard()
+	bright.material_override = _plate.material_override.duplicate()
+	bright.material_override.emission_enabled = not bright.material_override.emission_enabled
+	LoosePaint.wear(shard)
+	LoosePaint.wear(bright)
+	return [shard, bright]
+
+
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
 	note_player_bait(hit_kind)
 	if result.get("full", false) and plates == 0 and plates_popped > 0 and fleet != null:
@@ -698,9 +732,7 @@ func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
 		plates -= 1
 		plates_popped += 1
 		_absorb = true
-		if _plate != null:
-			_fling_plate()
-			_plate.visible = false
+		_lose_plate()
 
 
 func absorbs_hit(result: Dictionary) -> bool:
@@ -861,7 +893,7 @@ func _rest_mask() -> void:
 
 
 func _build_vents() -> void:
-	var plume: ParticleProcessMaterial
+	var plume: ParticleProcessMaterial = null
 	for label in ["VentLeft", "VentRight"]:
 		var steam := FxLibrary.build("steam_puff")
 		if plume == null:

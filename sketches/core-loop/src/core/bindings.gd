@@ -58,7 +58,6 @@ static var _consumable_pad_down := false
 static var _consumable_pad_chord_used := false
 const SELECT_ACTIONS := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 const UI_PAD := {"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
-const VERB_FIELDS := ["intent", "fail", "glyph", "label", "icon", "actions"]
 const DISPLAY_NAMES := {
 	"roll": "Move",
 	"look": "Look",
@@ -123,11 +122,6 @@ static func _pad_claimed_elsewhere(button: int) -> bool:
 			if ev is InputEventJoypadButton and ev.button_index == button:
 				return true
 	return false
-
-
-static func claim_consumable_chord() -> void:
-	_consumable_pad_down = true
-	_consumable_pad_chord_used = true
 
 
 static func step_consumable_pad_state(l3_down: bool, r3_down: bool) -> bool:

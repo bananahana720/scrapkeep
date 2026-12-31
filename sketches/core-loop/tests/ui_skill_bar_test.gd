@@ -327,13 +327,14 @@ func _check_set_piece() -> void:
 	meter.locked = true
 	_refresh()
 	var during := _tools_shown()
+	var lit: Array = _game.hud.instrument_display.reading.tools.filter(func(tool): return tool.is_lit()).map(func(tool): return tool.slot)
 	meter.locked = false
 	meter.value = 0.0
 	_refresh()
 	var after := _tools_shown()
-	# None of the tools answers during a set piece, so none is shown.
-	_report("no tools during a set piece", before > 0 and during == 0 and after == before,
-		"%d tools on the dash before, %d during the set piece, %d after" % [before, during, after])
+	# None of the tools answers during a set piece, so none burns but the one at work. All stay where they are.
+	_report("every tool stays during a set piece, and only the big one burns", before > 0 and during == before and lit == ["ultimate"] and after == before,
+		"%d tools on the dash before, %d during the set piece, %d after, lit %s" % [before, during, after, lit])
 	_game.player.abilities.meter = null
 	_refresh()
 

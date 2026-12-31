@@ -19,7 +19,8 @@ func _run() -> void:
 	prep.start(Parks, events)
 	t.check("opening park has a package", not prep.ready_for_use())
 	await _drain(prep)
-	var first := Assets.paths("park_dam")
+	# A new run reads the first park without the list of its entry.
+	var first := Assets.paths("park_dam", false)
 	t.check("first park is resident before entry", not first.is_empty() and first.all(ResourceLoader.has_cached))
 	events.stage_entered.emit(1, false)
 	await _drain(prep)
@@ -30,12 +31,31 @@ func _run() -> void:
 	t.check("retry does not schedule duplicate work", prep.ready_for_use())
 	t.check("unknown parks have nothing to prepare", Assets.paths("missing").is_empty())
 	for map_id in ["park_dam", "park_flume"]:
-		t.eq(map_id + " has every model of its breakables ready", _unlisted(map_id, Assets.paths(map_id)), [])
+		t.eq(map_id + " has every model of its breakables ready", _unlisted(map_id, Assets.paths(map_id, false)), [])
 	t.check("planted: an empty list leaves the Dam's breakables out", not _unlisted("park_dam", []).is_empty())
 	prep.free()
+	await _a_saved_run_waits(events)
 	await _behind_the_cover(events)
 	events.free()
 	quit(t.verdict())
+
+
+# The park a saved run goes on in is read with the list of its entry, and keeps it while it is entered.
+func _a_saved_run_waits(events: Events) -> void:
+	for stage in [1, 5]:
+		var prep := Assets.new()
+		root.add_child(prep)
+		prep.start(Parks, events, stage)
+		var listed := Assets.paths(Parks.of(stage).map)
+		var plain := Assets.paths(Parks.of(stage).map, false)
+		t.check("park %d has a list for its entry" % stage, listed.size() > plain.size())
+		await _drain(prep)
+		t.check("park %d is read with its entry when a saved run waits there" % stage, listed.all(ResourceLoader.has_cached))
+		events.stage_entered.emit(stage, false)
+		t.check("park %d keeps them while it is entered" % stage, listed.all(ResourceLoader.has_cached))
+		prep.free()
+		await process_frame
+		t.check("park %d gives them back" % stage, not listed.all(ResourceLoader.has_cached))
 
 
 # The first start hides the view. The opening park must be asked for there, not when it opens.

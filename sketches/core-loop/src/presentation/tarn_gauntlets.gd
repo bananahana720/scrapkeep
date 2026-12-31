@@ -35,7 +35,7 @@ var _latched := false
 var _rend := false
 
 
-static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
+static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node) -> Variant:
 	var bank := pod.get_node_or_null("CarrierBank") as Node3D
 	if bank == null:
 		return null

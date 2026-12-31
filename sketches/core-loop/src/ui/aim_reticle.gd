@@ -9,9 +9,7 @@ const Harpoon := preload("res://src/movement/harpoon.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
 
 const RING := 13.0
 const GAUGE_RING := 24.0
@@ -87,18 +85,10 @@ var meter_active := false
 var meter_color := Color.WHITE
 var cadence := {}
 var cadence_color := Color.WHITE
-var recoil := {}
 var _hit_seen := []
 var _hit_age := INF
 var _shake_left := 0.0
 var _shake_clock := 0.0
-var _ack_left := 0.0
-var _ack_color := Color.WHITE
-var _ack_strength := 1.0
-var _hit_tick_left := 0.0
-var _hit_tick_kill := false
-var _hit_tick_strength := 1.0
-var _deflect_pip_left := 0.0
 var _cover := 0.0
 var _reticle_poll_accum := 0.0
 var _prepared_frame := -1
@@ -124,8 +114,6 @@ var _d_cover := 0.0
 var _d_view := Vector2.ZERO
 var _d_cadence := []
 var _d_cadence_color := Color.WHITE
-var _d_recoil_bloom := 0.0
-var _d_recoil_climb := 0.0
 var _was_animating := false
 var _anim_redraw_ms := -1000
 var _redraws := 0
@@ -139,25 +127,6 @@ func setup(player_ref, camera_ref: Camera3D) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if player.get("events") != null:
 		player.events.line_state_changed.connect(_on_line_state)
-		player.events.grapple_fired.connect(func(_anchor: Vector3): pulse(1.0, EventKinds.line_color("locked")))
-		player.events.shot_fired.connect(func(_weapon: String, _from: Vector3, _to: Vector3): pulse(0.75))
-		player.events.boosted.connect(func(_dir: Vector3): pulse(0.85))
-		player.events.dashed.connect(func(_dir: Vector3): pulse(0.85))
-		player.events.slot_cast.connect(func(_slot: String, _id: String, _at: Vector3): pulse(1.0))
-		player.events.active_fired.connect(func(_id: String, _at: Vector3, _count: int): pulse(1.0))
-		player.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
-			pulse(1.15, EventKinds.role_color("live")))
-		if player.events.has_signal("enemy_struck"):
-			player.events.enemy_struck.connect(func(enemy: Node3D, _kind: String, force: float):
-				# No tick for a hit that changes nothing: the deflect pip below is its mark.
-				if not (is_instance_valid(enemy) and enemy.has_method("hit_is_futile") and enemy.hit_is_futile({})):
-					trigger_hit_tick(false, clampf(0.85 + force * 0.015, 0.85, 1.3)))
-		if player.events.has_signal("enemy_killed"):
-			player.events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int):
-				trigger_hit_tick(true, 1.25))
-		if player.events.has_signal("strike_deflected"):
-			player.events.strike_deflected.connect(func(_enemy: Node3D, _kind: String, _punch: float, _plating: float):
-				trigger_deflect_pip())
 
 
 func reading() -> Dictionary:
@@ -199,7 +168,7 @@ func _process(delta: float) -> void:
 			or grace_frac != _d_grace_frac:
 		_drawn_style = AimStyle.of(aim, grace_frac)
 	var horde_on := horde_active
-	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0
+	var animating := _shake_left > 0.0
 	var cover_val := snappedf(_cover, 0.05)
 	var harpoon_q := snappedf(harpoon_fill, 0.04)
 	var gauge_q := snappedf(gauge, 0.03)
@@ -233,13 +202,10 @@ func _process(delta: float) -> void:
 		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
 		or view != _d_view or centre.round() != _drawn_centre.round() \
 		or cadence_inst_diff or cadence_color != _d_cadence_color
-	var recoil_bloom_q := snappedf(float(recoil.get("bloom_deg", 0.0)), 0.08) if not reduced_motion else 0.0
-	var recoil_climb_q := snappedf(float(recoil.get("climb_deg", 0.0)), 0.08) if not reduced_motion else 0.0
 	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
 		or harpoon_q != _d_harpoon_fill or gauge_q != _d_gauge \
 		or meter_q != _d_meter \
-		or cover_val != _d_cover or cadence_smooth_diff \
-		or recoil_bloom_q != _d_recoil_bloom or recoil_climb_q != _d_recoil_climb
+		or cover_val != _d_cover or cadence_smooth_diff
 	var now_ms := SimClock.display_msec()
 	var gap_ms := 48 if horde_on else 32
 	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms))
@@ -267,8 +233,6 @@ func _process(delta: float) -> void:
 		_d_view = view
 		_d_cadence = cadence_now
 		_d_cadence_color = cadence_color
-		_d_recoil_bloom = recoil_bloom_q
-		_d_recoil_climb = recoil_climb_q
 		_redraws += 1
 		queue_redraw()
 	_drawn_centre = centre
@@ -297,11 +261,6 @@ func _centre() -> Vector2:
 func step(delta: float) -> void:
 	_shake_left = maxf(0.0, _shake_left - delta)
 	_shake_clock += delta
-	_ack_left = maxf(0.0, _ack_left - delta)
-	_hit_tick_left = maxf(0.0, _hit_tick_left - delta)
-	if _hit_tick_left <= 0.0:
-		_hit_tick_kill = false
-	_deflect_pip_left = maxf(0.0, _deflect_pip_left - delta)
 	harpoon_fill = harpoon_readiness()
 	var hit := cadence_hit(cadence)
 	if hit.is_empty():
@@ -350,38 +309,6 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 	if state == "dry_fire" and cause != "home":
 		_shake_left = DRY_SHAKE_TIME
 		_shake_clock = 0.0
-
-
-func pulse(strength := 1.0, color := Color.TRANSPARENT) -> void:
-	_ack_left = ACK_PULSE_S
-	_ack_strength = clampf(strength, 0.25, 1.5)
-	_ack_color = color if color.a > 0.0 else EventKinds.role_color("neutral")
-
-
-func ack_fraction() -> float:
-	return clampf(_ack_left / ACK_PULSE_S, 0.0, 1.0)
-
-
-func trigger_hit_tick(kill := false, strength := 1.0) -> void:
-	_hit_tick_left = HIT_TICK_S
-	_hit_tick_kill = _hit_tick_kill or kill
-	_hit_tick_strength = clampf(strength, 0.6, 1.5)
-
-
-func trigger_deflect_pip() -> void:
-	_deflect_pip_left = DEFLECT_PIP_S
-
-
-func hit_tick_fraction() -> float:
-	return clampf(_hit_tick_left / HIT_TICK_S, 0.0, 1.0)
-
-
-func hit_tick_is_kill() -> bool:
-	return _hit_tick_left > 0.0 and _hit_tick_kill
-
-
-func deflect_pip_fraction() -> float:
-	return clampf(_deflect_pip_left / DEFLECT_PIP_S, 0.0, 1.0)
 
 
 func harpoon_readiness() -> float:
@@ -455,40 +382,6 @@ func _draw() -> void:
 	draw_circle(centre, 4.2, ink)
 	draw_circle(centre, 2.5, color)
 	_draw_cadence(centre)
-	_draw_recoil_brackets(centre)
-
-
-func _draw_recoil_brackets(centre: Vector2) -> void:
-	if reduced_motion or recoil.is_empty():
-		return
-	var bloom_deg := float(recoil.get("bloom_deg", 0.0))
-	var climb_deg := float(recoil.get("climb_deg", 0.0))
-	if bloom_deg <= 0.05 and climb_deg <= 0.05:
-		return
-	var bloom_px := clampf(bloom_deg * 3.2, 0.0, 18.0)
-	var climb_px := clampf(climb_deg * 2.1, 0.0, 14.0)
-	var r := RING + 3.0 + bloom_px
-	var lift := Vector2(0.0, -climb_px)
-	var ink := _back(Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * 0.72))
-	var col := _thin(Color(EventKinds.role_color("neutral"), 0.78))
-	for i in 4:
-		var ang := PI * 0.25 + PI * 0.5 * float(i)
-		var d := Vector2.from_angle(ang)
-		var p0 := centre + lift + d * r
-		var p1 := centre + lift + d * (r + 3.8)
-		draw_line(p0, p1, ink, 3.2)
-		draw_line(p0, p1, col, 1.5)
-
-
-# Crossed bars on the crosshair: the thing under it is shut to you right now.
-func _draw_shut(centre: Vector2, style: Dictionary, ink: Color, color: Color) -> void:
-	if String(style.get("carrier_shape", "")) != "ward_x":
-		return
-	var c := _thin(color)
-	var d := RING * 0.55
-	for way: float in [-1.0, 1.0]:
-		draw_line(centre + Vector2(-d, -d * way), centre + Vector2(d, d * way), ink, 5.4, true)
-		draw_line(centre + Vector2(-d, -d * way), centre + Vector2(d, d * way), c, 2.8, true)
 
 
 # The height a word sits at: under the ring, over it if the ball is under, else nowhere.
@@ -498,68 +391,6 @@ static func word_mid(centre: Vector2, high: float, wide: float, ball: Rect2) -> 
 		if not Rect2(centre.x - wide * 0.5, mid - high * 0.5, wide, high).intersects(ball):
 			return mid
 	return INF
-
-
-func _ball_on_screen() -> Rect2:
-	if player == null or camera == null or camera.is_position_behind(player.shown_position()):
-		return Rect2()
-	var at: Vector3 = player.shown_position()
-	var centre := camera.unproject_position(at)
-	var half := centre.distance_to(camera.unproject_position(at + camera.global_basis.x * Tuning.RADIUS))
-	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
-
-
-func _draw_hit_tick(centre: Vector2) -> void:
-	if _hit_tick_left <= 0.0:
-		return
-	var frac := hit_tick_fraction()
-	var kick := 0.0 if reduced_motion else (1.0 - frac) * HIT_TICK_KICK * _hit_tick_strength
-	var inner := HIT_TICK_INNER + kick
-	var outer := (KILL_TICK_OUTER if _hit_tick_kill else HIT_TICK_OUTER) + kick
-	var width := (KILL_TICK_WIDTH if _hit_tick_kill else HIT_TICK_WIDTH) * (0.65 + 0.35 * frac)
-	var ink := _back(Color(UiTokens.INK, BACKING_ALPHA * 1.45 * frac))
-	var tone := EventKinds.color("enemy_struck") if _hit_tick_kill else EventKinds.role_color("neutral")
-	var col := _thin(Color(tone, 0.95 * frac))
-	for i in 4:
-		var dir := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
-		draw_line(centre + dir * (inner - 0.6), centre + dir * (outer + 0.8), ink, width + 2.2)
-		draw_line(centre + dir * inner, centre + dir * outer, col, width)
-
-
-func _draw_deflect_pip(centre: Vector2) -> void:
-	if _deflect_pip_left <= 0.0:
-		return
-	var frac := deflect_pip_fraction()
-	var kick := 0.0 if reduced_motion else (1.0 - frac) * DEFLECT_KICK
-	var x := DEFLECT_INNER + kick
-	var h := DEFLECT_HALF
-	var ink := _back(Color(UiTokens.INK, BACKING_ALPHA * 1.45 * frac))
-	var col := _thin(Color(EventKinds.color("strike_deflected"), 0.92 * frac))
-	var width := DEFLECT_WIDTH * (0.65 + 0.35 * frac)
-	for side in [-1.0, 1.0]:
-		var pts := PackedVector2Array([
-			centre + Vector2(side * (x + 2.5), -h),
-			centre + Vector2(side * x, 0.0),
-			centre + Vector2(side * (x + 2.5), h),
-		])
-		draw_polyline(pts, ink, width + 2.2)
-		draw_polyline(pts, col, width)
-
-
-func _draw_ack(centre: Vector2) -> void:
-	if _ack_left <= 0.0:
-		return
-	var frac := ack_fraction()
-	var expand := 0.0 if reduced_motion else (1.0 - frac) * 3.0 * _ack_strength
-	var inner := RING + ACK_INNER + expand
-	var outer := RING + ACK_OUTER + expand
-	var c := _thin(Color(_ack_color, 0.88 * frac))
-	var ink := _back(Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * frac))
-	var width := ACK_WIDTH * (0.5 + 0.5 * frac)
-	for i in 4:
-		var dir := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
-		draw_line(centre + dir * (inner - 0.5), centre + dir * (outer + 0.6), ink, width + 2.0)
-		draw_line(centre + dir * inner, centre + dir * outer, c, width)
 
 
 func _thin(c: Color) -> Color:

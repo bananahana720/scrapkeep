@@ -11,6 +11,7 @@ const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const LineScroll := preload("res://src/ui/line_scroll.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -92,6 +93,11 @@ const WON_FOOT := 30.0
 const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
+# The controller buttons game.pad_screen_key() reads on each page. The title's is its first row, set in _action().
+const PAD_ACTIONS := {
+	"dead": {"new": "pad_a", "class": "pad_y", "replay": "pad_x"},
+	"summary": {"supper": "pad_a", "again": "pad_a", "class": "pad_b", "camp": "pad_y"},
+}
 # Keys that move focus. The jukebox and the radio page leave them to their own controls.
 const FOCUS_KEYS := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]
 
@@ -456,7 +462,7 @@ func _hide_page(node) -> void:
 		node.visible = false
 
 
-func _ensure_help():
+func _ensure_help() -> Variant:
 	if _help_node == null:
 		_help_node = (load(HELP_PAGE_PATH) as Script).new()
 		_help_node.tuning = game.tuning
@@ -466,7 +472,7 @@ func _ensure_help():
 	return _help_node
 
 
-func _ensure_achievements():
+func _ensure_achievements() -> Variant:
 	if _achievements_node == null:
 		_achievements_node = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
 		_achievements_node.visible = false
@@ -477,7 +483,7 @@ func _ensure_achievements():
 	return _achievements_node
 
 
-func _ensure_work_orders():
+func _ensure_work_orders() -> Variant:
 	if _work_orders_node == null:
 		_work_orders_node = (load(WORK_ORDERS_PAGE_PATH) as Script).new()
 		_work_orders_node.visible = false
@@ -486,7 +492,7 @@ func _ensure_work_orders():
 	return _work_orders_node
 
 
-func _ensure_logbook():
+func _ensure_logbook() -> Variant:
 	if _logbook_node == null:
 		_logbook_node = (load(LOGBOOK_PAGE_PATH) as Script).new()
 		_logbook_node.visible = false
@@ -495,7 +501,7 @@ func _ensure_logbook():
 	return _logbook_node
 
 
-func _ensure_settings():
+func _ensure_settings() -> Variant:
 	if _settings_node == null:
 		_settings_node = (load(SETTINGS_PAGES_PATH) as Script).new()
 		_settings_node.visible = false
@@ -507,7 +513,7 @@ func _ensure_settings():
 	return _settings_node
 
 
-func _ensure_camp():
+func _ensure_camp() -> Variant:
 	if _camp_node == null:
 		_camp_node = (load(CAMP_MENU_PATH) as Script).new()
 		_camp_node.visible = false
@@ -521,11 +527,12 @@ func _ensure_camp():
 		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
 		_camp_node.button_for("radio").pressed.connect(_press.bind("key_r"))
 		_content.add_child(_camp_node)
+		_camp_node.customize.game = game
 		_camp_node.customize.back_requested.connect(_sync_walk)
 	return _camp_node
 
 
-func _ensure_jukebox():
+func _ensure_jukebox() -> Variant:
 	if _jukebox_node == null:
 		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
 		_jukebox_node.visible = false
@@ -538,7 +545,7 @@ func _ensure_jukebox():
 	return _jukebox_node
 
 
-func _ensure_radio():
+func _ensure_radio() -> Variant:
 	if _radio_node == null:
 		_radio_node = (load(RADIO_PAGE_PATH) as Script).new()
 		_radio_node.visible = false
@@ -745,7 +752,7 @@ func _on_flow_changed(state: String) -> void:
 				row.visible = false
 			while _deal_card():
 				pass
-			var previous: Control
+			var previous: Control = null
 			_choices.rest()
 			for card in _deck:
 				_choices.seat(card)
@@ -860,7 +867,7 @@ func _on_flow_changed(state: String) -> void:
 func _show_results_pilot() -> void:
 	for def in game.flow.classes:
 		if def.id == game.run.class_id():
-			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won)
+			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won, game.ctx.profile)
 			_veil.add_child(_results_pilot)
 			return
 
@@ -1418,7 +1425,7 @@ func jukebox_open() -> bool:
 	return _page_visible(_jukebox_node)
 
 
-func jukebox_page():
+func jukebox_page() -> Variant:
 	return _jukebox
 
 
@@ -1466,7 +1473,7 @@ func _refresh_jukebox() -> void:
 	_jukebox.refresh(game.ctx.profile, audio.spinning if audio != null else "", audio.spin_detent if audio != null else 2, sitting)
 
 
-func _audio():
+func _audio() -> Variant:
 	return game.audio()
 
 
@@ -1499,7 +1506,7 @@ func radio_open() -> bool:
 	return _page_visible(_radio_node)
 
 
-func radio_page():
+func radio_page() -> Variant:
 	return _radio
 
 
@@ -1560,7 +1567,7 @@ func _save_radio() -> void:
 		game.radio_deck._save()
 
 
-func camp_page():
+func camp_page() -> Variant:
 	return _camp
 
 
@@ -1568,7 +1575,7 @@ func settings_open() -> bool:
 	return _page_visible(_settings_node)
 
 
-func settings_page():
+func settings_page() -> Variant:
 	return _settings
 
 
@@ -1576,7 +1583,7 @@ func achievements_open() -> bool:
 	return _page_visible(_achievements_node)
 
 
-func achievements_page():
+func achievements_page() -> Variant:
 	return _achievements
 
 
@@ -1584,7 +1591,11 @@ func work_orders_open() -> bool:
 	return _page_visible(_work_orders_node)
 
 
-func work_orders_page():
+func help_page() -> Variant:
+	return _ensure_help()
+
+
+func work_orders_page() -> Variant:
 	return _work_orders
 
 
@@ -1592,7 +1603,7 @@ func logbook_open() -> bool:
 	return _page_visible(_logbook_node)
 
 
-func logbook_page():
+func logbook_page() -> Variant:
 	return _logbook
 
 
@@ -1825,6 +1836,10 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
 			get_viewport().set_input_as_handled()
 		return
+	if _state == "class_select" and event is InputEventJoypadButton and _backs(event):
+		game.flow.show_title()
+		get_viewport().set_input_as_handled()
+		return
 	if _pad_enters_title(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1920,6 +1935,7 @@ func _action(id: String, key: String, words: String) -> void:
 		_:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
+	button.pad_key = "pad_a" if _state == "title" and primary else String(PAD_ACTIONS.get(_state, {}).get(id, ""))
 	if _state in END_STATES and id in ["new", "again"]:
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
@@ -2105,9 +2121,11 @@ func _run_ledger() -> void:
 	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
 	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var scroll := ScrollContainer.new()
-	scroll.focus_mode = Control.FOCUS_ALL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll := LineScroll.new()
+	var chosen: StyleBoxFlat = plate.duplicate()
+	chosen.border_color = UiTokens.TEXT
+	scroll.focus_entered.connect(func(): _recap.add_theme_stylebox_override("panel", chosen))
+	scroll.focus_exited.connect(func(): _recap.add_theme_stylebox_override("panel", plate))
 	_recap.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
@@ -2181,23 +2199,9 @@ func _run_ledger() -> void:
 	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column))
 
 
-static func whole_lines(column: Control, window: float) -> float:
-	var lines := {}
-	for part: Control in column.get_children():
-		var pieces: Array = part.get_children() if part is HFlowContainer else [part]
-		for piece: Control in pieces:
-			var top: float = piece.position.y + (part.position.y if part is HFlowContainer else 0.0)
-			lines[top] = maxf(lines.get(top, 0.0), top + piece.size.y)
-	var end := 0.0
-	for bottom: float in lines.values():
-		if bottom <= window:
-			end = maxf(end, bottom)
-	return end
-
-
 func _end_on_a_line(scroll, column) -> void:
 	if is_instance_valid(scroll) and is_instance_valid(column):
-		scroll.custom_minimum_size.y = whole_lines(column, LEDGER_WINDOW)
+		scroll.custom_minimum_size.y = LineScroll.whole_lines(column, LEDGER_WINDOW)
 		_fit_comic()
 
 
@@ -2661,7 +2665,7 @@ func wait_for_park(index: int) -> void:
 	_body.hide()
 	_end_dawn_fade()
 	_dawn_backdrop.show()
-	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
+	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}], [{"cap": "pad_b", "say": "B"}, {"say": "back"}])
 
 
 func _deal_card() -> bool:

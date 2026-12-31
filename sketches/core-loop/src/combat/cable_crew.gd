@@ -192,8 +192,11 @@ func _move_body(delta: float, desired: Vector3) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	super(delta, tick_dt)
-	if towing() and _eye != null:
-		_eye.panic(delta, _creature_motion())
+	if towing():
+		if machine != null:
+			machine.panic(delta, _creature_motion())
+		elif _eye != null:
+			_eye.panic(delta, _creature_motion())
 
 
 func _pull_along(delta: float) -> void:

@@ -234,7 +234,9 @@ func _run() -> void:
 	for e in registry["assets"]:
 		_check(not entries.has(e["path"]), "%s is listed once" % e["path"])
 		entries[e["path"]] = e
-		_check(classes.has(e["class"]) or e["class"] == "texture", "%s has a known class (%s)" % [e["path"], e["class"]])
+		var is_glb := String(e["path"]).get_extension() == "glb"
+		var class_ok: bool = classes.has(e["class"]) if is_glb else e["class"] == "texture"
+		_check(class_ok, "%s has a known class (%s)" % [e["path"], e["class"]])
 
 	var found: Array = []
 	_scan(ROOT, ["glb"], found)

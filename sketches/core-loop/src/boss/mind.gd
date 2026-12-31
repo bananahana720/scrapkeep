@@ -140,7 +140,6 @@ var _hidden_stage_nodes: Array = []
 var _disabled_colliders: Array = []
 var _paused_viewports: Array = []
 var _phases: FightPhases
-var _music_phase_emitted := 1
 var _armed_phase := 0
 var _cycle := 0
 var _struck := false
@@ -266,7 +265,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_opening.reset()
 	super(entry_velocity)
 	phase = 1
-	_music_phase_emitted = 1
 	_takeover_husk = null
 	_takeover_cd = 3.0
 	_cycle = 0
@@ -417,7 +415,6 @@ func exit_arena() -> void:
 		remove_child(_dress)
 		_dress.queue_free()
 	_dress = null
-	_music_phase_emitted = 1
 	if is_instance_valid(_takeover_husk):
 		_takeover_husk.clear_takeover()
 	_takeover_husk = null
@@ -638,7 +635,7 @@ func shows_open() -> bool:
 	return guard_open() and _late <= 0.0
 
 
-func _sound():
+func _sound() -> Variant:
 	return ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
 
 
@@ -1160,7 +1157,6 @@ func _enter_phase(next: int) -> void:
 		hand.go_limp()
 		bells.lose_time()
 		below.keep_beating(WALK_OUT_COUNTS * beat.seconds)
-	_music_phase_emitted = phase
 	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
 
@@ -1263,7 +1259,7 @@ func job() -> String:
 	return "mind_weight" if phase == 3 and weight_ready() != null else "mind_dodge"
 
 
-func weight_ready():
+func weight_ready() -> Variant:
 	var ball: Vector3 = ctx.player.ball_position()
 	var lens := get_viewport().get_camera_3d()
 	return room.weight_to_hook(ball, lens.global_position if lens != null else ball, warden.global_position)

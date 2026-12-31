@@ -56,18 +56,19 @@ function jobName(label, root) {
 }
 
 export function queueTicket(
-  { cores, kind, label },
+  { cores, gb = null, kind, label },
   { env = process.env, home = os.homedir(), root = REPO_ROOT, command = process.argv } = {},
 ) {
   if (env.CPUQ_HELD || env.CI || env.GITHUB_ACTIONS || env.NODE_TEST_CONTEXT) return null;
   const program = queueProgram(env, home);
   if (!program) return null;
-  const knowsKinds = readFileSync(program, "utf8").includes("--kind)");
+  const text = readFileSync(program, "utf8");
   return {
     program,
     args: [
       ...["--cores", String(cores), "--name", jobName(label, root)],
-      ...(knowsKinds ? ["--kind", kind] : []),
+      ...(text.includes("--kind)") ? ["--kind", kind] : []),
+      ...(gb && text.includes("--gb") ? ["--gb", String(gb)] : []),
       "--",
       ...command,
     ],

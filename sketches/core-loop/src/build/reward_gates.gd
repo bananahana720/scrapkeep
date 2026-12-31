@@ -44,11 +44,31 @@ const LEAP_M := 8.0
 # has not touched the stick and nothing has thrown it (THROWN_MS2, more than any slope gives).
 const TOUCHED := 0.15
 const THROWN_MS2 := 60.0
+# A card or the menu covered the gates and stopped the game: the ball rolls on from there, but the player's hand was
+# elsewhere. Until the stick is pressed past TOUCHED or something throws the ball, no gate takes it. Its speed stays.
 # A gate standing in one of the map's slots remembers a ball that came in from outside and went through while the gate
 # was still shut, no flatter to its line than 30 degrees (ONWARD). Once its bar is up the ball gets its card, if it is
 # still behind the gate and the stick presses on (PRESSES) or it rolls on (ROLLS_MS). Steering or rolling back ends it.
 const ONWARD := 0.5
 const PRESSES := 0.3
+# An open gate gives its part only to a ball whose player means it: one that presses the way it goes, or did so within
+# MEANT_S, or one with the hand off that has headed for this gate for AIMED_S. One that brakes in the arch, that steers out
+# of it sideways, or that something threw there a moment ago rolls through at its own speed, and the part stays.
+# After that the same press doesn't count on the way back either: only a new one does (SAME_WAY).
+const MEANT_S := 1.0
+const AIMED_S := 0.25
+const SAME_WAY := 0.5
+# A launch has the ball (`launched`): neither the way it flies nor a press held through it means a gate, and for THROWN_S
+# after it neither does the way it rolls on. A press begun since, or a dash, ends that at once.
+const THROWN_S := 2.0
+# A second key turns the stick by 45 degrees, and that is how a keyboard steers to a gate: it is a new press. A wobble isn't.
+const SAME_AFTER_LAUNCH := 0.8
+# A hard turn into the arch presses a little back as well. It counts as braking only this close to straight against the
+# ball's own way, and as steering out only where it leads away from the middle by more than OUT_M.
+# It takes BRAKE_S of it: whoever pressed on up to the arch and turns back the moment the ball is through wanted the part.
+const STRAIGHT_BACK := 0.87
+const BRAKE_S := 0.15
+const OUT_M := 1.0
 const ROLLS_MS := 0.5
 # A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
 # a ball already in its mouth (in_mouth) at that moment passes freely, until it rolls out or stands slow there.
@@ -105,6 +125,9 @@ const NAME_HOLD := 32.0
 const DETAIL_BACK := 16.0
 const ROWS_BACK := 16.0
 const NAME_TIE_M := 1.0
+# Where the signs of a row have no room for their effects side by side, every other one hangs lower, clear of its
+# neighbours by this much. It goes back up once all of them fit side by side with NAME_HOLD to spare.
+const LOWER_GAP := 10.0
 # Air between a name with its effect and the left and right edge of the picture.
 const NAME_SIDE := 24.0
 const KEEP_CLEAR_GROUP := "word_keep_clear"
@@ -119,6 +142,8 @@ var mark_for: Callable
 var active_row: Callable
 # The way the stick presses the ball, level.
 var steers := Callable()
+# Whether the player's launch has the ball right now.
+var launched := Callable()
 
 var _terrain
 var _ball := Vector3.INF
@@ -128,6 +153,7 @@ var _shown := {}
 var _detail := {}
 var _rows := {}
 var _above := {}
+var _lowered: Array = []
 var playing := Callable()
 # One thing for sale beside the gates, named as they are: {"id", "price", "purse", "key", "top", "low"}, `top` being the highest point it
 # hangs from and `low` a place under its price.
@@ -157,6 +183,21 @@ var _passed := -1
 var _passed_up_s := -1.0
 var _last_at := Vector3.INF
 var _drifts := false
+var _covered := false
+# The gate the ball heads for, whether it is near or not, and for how long now. When the stick last pressed the way the ball goes.
+var _heads_for := -1
+var _heads_s := 0.0
+var _meant_ago := INF
+# How long the stick has pressed straight against the ball's way without a break.
+var _braked_s := 0.0
+# The gate that kept its part last (-1: none), how the stick lay then, and whether it was let go or turned since.
+var _kept := -1
+var _kept_stick := Vector3.ZERO
+var _new_press := false
+# How long the last launch still counts.
+var _thrown_s := 0.0
+var _launch_tick := 0
+var _launch_at := Vector3.INF
 var _rolled_ms := 0.0
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
@@ -166,7 +207,6 @@ var _step_at := Vector3.INF
 var _step_tick := -1
 # Physics ticks in which the game ran: a pause is no time.
 var _run_ticks := 0
-var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
 
@@ -179,6 +219,17 @@ func _init() -> void:
 func setup(terrain) -> void:
 	_terrain = terrain
 	visible = false
+	_make_ready()
+
+
+# The gates come up in the picture of the blow that ends the fight, so everything they share is made long before it.
+func _make_ready() -> void:
+	for make: Callable in [_gate_post_mesh, _gate_crossbar_mesh, _gate_status_strips_mesh, _gate_lock_bar_mesh, _gate_lit_mesh,
+			_relic_heart_mesh, _hotwired_stripe_mesh, _curtain_mesh, _curtain_paint]:
+		make.call()
+	for rarity: String in ["common", "rare", "relic"]:
+		var _made := _gate_topper_mesh(rarity)
+	var _frame := CraftMeshes.weathered_material(Palette.STEEL, 0.56, 0.42, 0.18, "gate_frame", true)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -200,6 +251,7 @@ func close() -> void:
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
+	_lowered = []
 	for gate in _gates:
 		gate.queue_free()
 	_gates.clear()
@@ -220,10 +272,21 @@ func is_open() -> bool:
 func ball_put_down() -> void:
 	_last_side.clear()
 	_last_at = Vector3.INF
+	_kept = -1
+	_heads_s = 0.0
+	_thrown_s = 0.0
+
+
+# The player sent the ball off with a dash. That is a press like one of the stick, also with the hand off it.
+func ball_dashed(_direction := Vector3.ZERO) -> void:
+	_meant_ago = 0.0
+	_new_press = true
+	_thrown_s = 0.0
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
 func step(ball: Vector3, heading := Vector3.ZERO) -> void:
+	_read_launch(ball)
 	if offers.is_empty():
 		if _waiting:
 			_look_again(ball, heading)
@@ -240,6 +303,7 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
 	if dt > 0.0 and _last_at.is_finite() and not leaps:
 		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
+		_read_hand(ball, (ball - from) / dt, dt)
 	for i in offers.size():
 		var mouth := in_mouth(ball - offers[i]["at"], offers[i]["facing"])
 		if dt > 0.0:
@@ -257,13 +321,18 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 		if onward or (_takes_back(i) and was > 0.0 and along <= 0.0):
 			# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
 			if gate_at(from.lerp(ball, was / (was - along))) == i:
-				if _armed[i]:
-					_choose(i)
-					return
-				if onward and _remembers(i, ball - from):
+				if _armed[i] and not _covered:
+					if _means(i, ball - from, from.lerp(ball, was / (was - along))):
+						_choose(i)
+						return
+					_keep(i, onward)
+				# Whoever rolled through an open gate with the hand off has no claim on it: the next press may mean another.
+				if onward and not _armed[i] and _remembers(i, ball - from):
 					_passed = i
 					_passed_up_s = -1.0
 		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))
+		if _in_front[i] and _kept == i:
+			_kept = -1
 	_give_late(ball, dt)
 	if dt > 0.0 and not offers.is_empty():
 		var ahead := _gate_ahead(ball, (ball - from) / dt)
@@ -317,18 +386,115 @@ func _read_drift(rolls: float, dt: float) -> void:
 	var touched := not steers.is_valid() or (steers.call() as Vector3).length() > TOUCHED
 	if touched or absf(rolls - _rolled_ms) > THROWN_MS2 * dt:
 		_drifts = false
+		_covered = false
 	elif rolls >= -ROLLS_MS:
 		_drifts = true
 	_rolled_ms = rolls
 
 
+func _stick() -> Vector3:
+	var held: Vector3 = steers.call() if steers.is_valid() else Vector3.ZERO
+	return held * Vector3(1.0, 0.0, 1.0)
+
+
+func _pressed_anew(same := SAME_WAY) -> bool:
+	var stick := _stick()
+	return stick.length() < TOUCHED or stick.normalized().dot(_kept_stick.normalized()) < same
+
+
+# Keeps track of the player's launch, also while no gate stands: the gates may rise just as it ends. Letting go of the
+# stick and braking say nothing about where the ball should go; any other press begun since the launch does.
+func _read_launch(ball: Vector3) -> void:
+	var dt := float(_run_ticks - _launch_tick) / Engine.physics_ticks_per_second
+	var way := ((ball - _launch_at) * Vector3(1.0, 0.0, 1.0)).normalized() if _launch_at.is_finite() else Vector3.ZERO
+	if dt > 0.0:
+		_launch_tick = _run_ticks
+		_launch_at = ball
+	if launched.is_valid() and launched.call():
+		_thrown_s = THROWN_S
+		_kept_stick = _stick()
+		_new_press = false
+		_passed = -1
+	elif _thrown_s > 0.0:
+		_new_press = _new_press or _pressed_anew(SAME_AFTER_LAUNCH)
+		var stick := _stick()
+		var steered := _new_press and stick.length() > PRESSES and stick.normalized().dot(way) > -STRAIGHT_BACK
+		_thrown_s = 0.0 if steered else maxf(0.0, _thrown_s - dt)
+
+
+func _read_hand(ball: Vector3, velocity: Vector3, dt: float) -> void:
+	var stick := _stick()
+	var way := (velocity * Vector3(1.0, 0.0, 1.0)).normalized()
+	_new_press = _new_press or _pressed_anew()
+	_braked_s = _braked_s + dt if stick.dot(way) < -STRAIGHT_BACK else 0.0
+	if _thrown_s > 0.0:
+		_meant_ago = INF
+	else:
+		_meant_ago = 0.0 if stick.dot(way) > PRESSES else _meant_ago + dt
+	var facing: Vector3 = offers[0]["facing"]
+	var first_at: Vector3 = offers[0]["at"]
+	var along := (ball - first_at).dot(facing)
+	var closes := -signf(along) * velocity.dot(facing)
+	# How high it will cross is left out: a jump does not change where the ball is headed.
+	var cut := ball + velocity * absf(along) / closes if closes > 0.0 else ball
+	var near := _nearest(cut, false)
+	var stands: Vector3 = offers[near]["at"]
+	cut.y = stands.y
+	var heads := gate_at(cut) if closes > 0.0 else _heads_for
+	_heads_s = _heads_s + dt if heads == _heads_for and _thrown_s <= 0.0 else 0.0
+	_heads_for = heads
+
+
+# Whether the player of a ball that goes `way` through gate `i` at `cut` means that gate.
+func _means(i: int, way: Vector3, cut: Vector3) -> bool:
+	if not steers.is_valid():
+		return true
+	if _turns_down(i, way, cut):
+		return false
+	var presses := _stick().dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) > PRESSES
+	if _kept == i:
+		return presses
+	return presses or _meant_ago <= MEANT_S or _leads_out(i, cut) < -PRESSES or (_heads_for == i and _heads_s >= AIMED_S)
+
+
+# Thrown there, braking, steering out of the arch sideways, or still the press with which the gate was turned down.
+func _turns_down(i: int, way: Vector3, cut: Vector3) -> bool:
+	if not steers.is_valid():
+		return false
+	var stick := _stick()
+	var through: Vector3 = offers[i]["facing"] * signf(way.dot(offers[i]["facing"]))
+	var onward := stick.dot(through)
+	if _thrown_s > 0.0 or _kept == i and not _new_press:
+		return true
+	var brakes := stick.dot((way * Vector3(1.0, 0.0, 1.0)).normalized()) < -STRAIGHT_BACK and _braked_s >= BRAKE_S
+	return brakes or onward <= PRESSES and _leads_out(i, cut) > PRESSES
+
+
+# How hard the stick presses away from the middle of gate `i` for a ball at `cut`, below 0 towards it. Near the middle it is neither.
+func _leads_out(i: int, cut: Vector3) -> float:
+	var facing: Vector3 = offers[i]["facing"]
+	var at: Vector3 = offers[i]["at"]
+	var across := facing.cross(Vector3.UP).normalized()
+	var off := (cut - at).dot(across)
+	return _stick().dot(across) * signf(off) if absf(off) > OUT_M else 0.0
+
+
+# The part stays. Once the ball is back in front of the gate, by whatever way, it starts afresh.
+func _keep(i: int, onward: bool) -> void:
+	_kept = i if onward else -1
+	_kept_stick = _stick()
+	_new_press = false
+
+
 # Whether shut gate `i` remembers a ball that goes to it `way`.
 func _remembers(i: int, way: Vector3) -> bool:
 	var level := way * Vector3(1.0, 0.0, 1.0)
-	return _fixed and visible and _in_front[i] and level.dot(offers[i]["facing"]) >= level.length() * ONWARD
+	return _fixed and visible and _thrown_s <= 0.0 and _in_front[i] and level.dot(offers[i]["facing"]) >= level.length() * ONWARD
 
 
 func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
+	if _covered:
+		return -1
 	if _passed >= 0:
 		return _passed
 	var facing: Vector3 = offers[0]["facing"]
@@ -338,7 +504,7 @@ func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
 		return -1
 	var cut := ball + velocity * absf(along) / closes
 	var i := gate_at(cut)
-	if i < 0:
+	if i < 0 or _turns_down(i, velocity, cut):
 		return -1
 	if along > 0.0:
 		return i if _armed[i] and _takes_back(i) else -1
@@ -387,7 +553,14 @@ func _forget() -> void:
 	_ahead = -1
 	_last_at = Vector3.INF
 	_drifts = false
+	_covered = false
 	_rolled_ms = 0.0
+	_heads_for = -1
+	_heads_s = 0.0
+	_meant_ago = INF
+	_braked_s = 0.0
+	_kept = -1
+	_new_press = false
 
 
 func _give_late(ball: Vector3, dt: float) -> void:
@@ -404,7 +577,7 @@ func _give_late(ball: Vector3, dt: float) -> void:
 		return
 	# The bar starts to go up in the step that opens the gate: that step's own time is before it.
 	_passed_up_s = _passed_up_s + minf(dt, SLOW_GAP_S) if _passed_up_s >= 0.0 else 0.0
-	if _passed_up_s >= BAR_LIFT_S and (presses > PRESSES or rolls > ROLLS_MS):
+	if _passed_up_s >= BAR_LIFT_S and not _covered and (presses > PRESSES or rolls > ROLLS_MS):
 		_choose(_passed)
 
 
@@ -433,7 +606,11 @@ func armed(index: int) -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_inside_tree() or get_tree().paused:
+	if not is_inside_tree():
+		return
+	if get_tree().paused:
+		_covered = true
+		_light(-1)
 		return
 	_run_ticks += 1
 	if offers.is_empty() or not visible or (playing.is_valid() and not playing.call()):
@@ -838,19 +1015,16 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 	return {"title": title, "detail": "\n".join(lines), "icon": "obj_gate"}
 
 
-func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.call(st)
-	st.generate_tangents()
-	var mesh: ArrayMesh = st.commit()
-	_mesh_cache[key] = mesh
-	return mesh
+static func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	return CraftMeshes.cached_mesh(key, func() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		builder.call(st)
+		st.generate_tangents()
+		return st.commit())
 
 
-func _gate_post_mesh() -> ArrayMesh:
+static func _gate_post_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_post", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.22, 0.0), Vector3(1.18, 0.44, 1.18), 0.05, 0.5)
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.56, 0.0), Vector3(0.92, 0.26, 0.92), 0.04, 0.5)
@@ -864,7 +1038,7 @@ func _gate_post_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_crossbar_mesh() -> ArrayMesh:
+static func _gate_crossbar_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_crossbar", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH + 1.1, 0.62, 0.72), 0.06, 0.45)
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.36, 0.0), Vector3(WIDTH - 0.4, 0.18, 0.44), 0.035, 0.6)
@@ -874,7 +1048,7 @@ func _gate_crossbar_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_status_strips_mesh() -> ArrayMesh:
+static func _gate_status_strips_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_status_strips", func(st: SurfaceTool):
 		for sx: float in [-1.0, 1.0]:
 			var x := sx * (WIDTH * 0.5 - 0.32)
@@ -883,7 +1057,7 @@ func _gate_status_strips_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_lock_bar_mesh() -> ArrayMesh:
+static func _gate_lock_bar_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_lock_bar", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH - 0.4, 0.38, 0.36), 0.04, 0.6)
 		for x in [-WIDTH * 0.32, 0.0, WIDTH * 0.32]:
@@ -891,7 +1065,7 @@ func _gate_lock_bar_mesh() -> ArrayMesh:
 	)
 
 
-func _gate_lit_mesh() -> ArrayMesh:
+static func _gate_lit_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_lit", func(st: SurfaceTool):
 		var side := WIDTH * 0.5 + 0.85
 		CraftMeshes.bevel_box(st, Vector3(0.0, HEIGHT + 0.62, 0.0), Vector3(side * 2.0 + 0.4, 0.4, 0.5), 0.04, 0.8)
@@ -905,8 +1079,13 @@ func _gate_lit_mesh() -> ArrayMesh:
 
 static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 	var resolved := ItemGen.resolve_rarity(rarity)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prism := resolved in ["rare", "relic", "evolved"]
+	var built := _cached_mesh("gate_topper_" + resolved, func(st: SurfaceTool) -> void: _shape_topper(st, resolved))
+	built.set_meta("topper_shape", "prism" if prism else "slab")
+	return built
+
+
+static func _shape_topper(st: SurfaceTool, resolved: String) -> void:
 	match resolved:
 		"rare", "relic", "evolved":
 			var tall := 2.4 if resolved != "rare" else 1.75
@@ -920,33 +1099,21 @@ static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 			for sx in [-0.62, 0.62]:
 				CraftMeshes.bevel_cyl(st, Vector3(sx, 0.0, 0.24), 0.06, 0.05, 0.08, 6, 0.01, 1.0,
 					Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-	st.generate_tangents()
-	var built: ArrayMesh = st.commit()
-	built.set_meta("topper_shape", "prism" if resolved in ["rare", "relic", "evolved"] else "slab")
-	return built
 
 
-func _relic_heart_mesh() -> ArrayMesh:
+static func _relic_heart_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_relic_heart", func(st: SurfaceTool):
 		CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.42, 0.42, 0.84, 8, 0.12, 0.9)
 	)
 
 
 static func _hotwired_stripe_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.45, 0.22, 0.56), 0.035, 0.8)
-	st.generate_tangents()
-	return st.commit()
+	return _cached_mesh("gate_stripe", func(st: SurfaceTool) -> void:
+		CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.45, 0.22, 0.56), 0.035, 0.8)
+	)
 
 
-func _threshold(gate: Node3D, tint: Color) -> void:
-	var curtain := MeshInstance3D.new()
-	curtain.name = "Curtain"
-	curtain.mesh = _cached_mesh("threshold", func(st: SurfaceTool):
-		CraftMeshes.bevel_box(st, Vector3.UP * HEIGHT * 0.5, Vector3(WIDTH - 0.7, HEIGHT, 0.04), 0.0))
-	var shimmer := ShaderMaterial.new()
-	shimmer.shader = _curtain_shader
+func _curtain_paint() -> Shader:
 	if _curtain_shader.code.is_empty():
 		_curtain_shader.code = """
 shader_type spatial;
@@ -966,6 +1133,21 @@ void fragment() {
 	ALPHA = strength * (0.07 + 0.04 * thread + 0.24 * edge + 0.16 * fresnel);
 }
 """
+	return _curtain_shader
+
+
+static func _curtain_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_curtain", func(st: SurfaceTool) -> void:
+		CraftMeshes.bevel_box(st, Vector3.UP * HEIGHT * 0.5, Vector3(WIDTH - 0.7, HEIGHT, 0.04), 0.0)
+	)
+
+
+func _threshold(gate: Node3D, tint: Color) -> void:
+	var curtain := MeshInstance3D.new()
+	curtain.name = "Curtain"
+	curtain.mesh = _curtain_mesh()
+	var shimmer := ShaderMaterial.new()
+	shimmer.shader = _curtain_paint()
 	shimmer.set_shader_parameter("tint", tint)
 	shimmer.set_shader_parameter("strength", FlashGuard.info(1.0))
 	curtain.material_override = shimmer
@@ -1331,6 +1513,11 @@ static func taken_look(part_id: String) -> Dictionary:
 	}
 
 
+# What each gate's sign shows now: its name, its part's effect, and whether it hangs lower than its neighbours.
+func signs_now() -> Array:
+	return range(_gates.size()).map(func(i: int) -> Dictionary: return {"shown": _shown.get(i, false), "detail": _detail.get(i, false), "lowered": _lowered.has(i)})
+
+
 func _name_beside() -> void:
 	var what := {"id": beside["id"], "price": beside["price"], "purse": beside["purse"], "key": beside["key"]} if not beside.is_empty() else {}
 	if what == _beside_of:
@@ -1389,7 +1576,12 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball), ScreenRegions.corner(view.size))
+	var space := name_space(view.size)
+	var ball := ScreenRegions.ball_box(cam, _ball)
+	_lowered = lowered(entries, space, ball, _lowered)
+	for e: Dictionary in entries:
+		e["lowered"] = _lowered.has(e["index"])
+	var out := fit_names(entries, space, ball, ScreenRegions.corner(view.size))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1416,6 +1608,64 @@ static func name_space(view: Vector2) -> Rect2:
 	return Rect2(NAME_SIDE, band_end, view.x - 2.0 * NAME_SIDE, ScreenRegions.rect("bottom", view).position.y - band_end)
 
 
+# Which signs hang lower: every other gate, if more signs then show their effects than in one row. What is for sale beside
+# the gates stays up, so counting starts next to it. `was` are the lowered ones of the last frame. No lowered sign covers the ball.
+static func lowered(entries: Array, space: Rect2, ball: Rect2, was: Array) -> Array:
+	var row := entries.duplicate()
+	row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["col"].x) < float(b["col"].x))
+	var stays := 0
+	for i in row.size():
+		if row[i]["over"]:
+			stays = i % 2
+	var down: Array = was.duplicate()
+	if was.is_empty():
+		for i in row.size():
+			if i % 2 != stays:
+				down.append(row[i]["index"])
+	var hold := NAME_HOLD if was.is_empty() else 0.0
+	var spare := DETAIL_BACK if was.is_empty() else NAME_HOLD
+	var in_row := 0
+	var in_two := 0
+	var gates := 0
+	for e: Dictionary in row:
+		if e["over"]:
+			continue
+		gates += 1
+		var level := row.filter(func(o: Dictionary) -> bool: return down.has(o["index"]) == down.has(e["index"]))
+		in_row += int(float(e["dw"]) + spare <= _side_room(e, row, space))
+		in_two += int(float(e["dw"]) + spare <= _side_room(e, level, space))
+		if down.has(e["index"]):
+			var tall := float(e["h1"]) + float(e["dh"])
+			var y := _lower_y(e, row, space)
+			var sign_box := Rect2(float(e["col"].x) - float(e["dw"]) * 0.5, y, float(e["dw"]), tall)
+			if sign_box.end.y + hold > space.end.y or ball.has_area() and sign_box.grow(hold).intersects(ball):
+				return []
+	if in_row == gates or was.is_empty() and in_two <= in_row:
+		return []
+	return down
+
+
+# The top of a lowered sign: under the highest sign of its row, and clear of the name of what is for sale.
+static func _lower_y(e: Dictionary, entries: Array, space: Rect2) -> float:
+	var tallest := 0.0
+	var under := 0.0
+	for other: Dictionary in entries:
+		if other["over"]:
+			under = float(other["low"].y) + NAME_DROP + float(other["h1"]) + NAME_HOLD
+		else:
+			tallest = maxf(tallest, float(other["h1"]) + float(other["dh"]))
+	return maxf(maxf(float(e["col"].y) + NAME_DROP, space.position.y) + tallest + LOWER_GAP, under)
+
+
+# The width a sign has before it meets the next one at its own height.
+static func _side_room(e: Dictionary, entries: Array, space: Rect2) -> float:
+	var room := space.size.x
+	for other: Dictionary in entries:
+		if other != e and bool(other.get("lowered", false)) == bool(e.get("lowered", false)):
+			room = minf(room, absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP)
+	return room
+
+
 # `ball` is the box the ball fills on the screen. What is for sale never covers it: first its price gives way, then its name.
 # `gauges` is the corner of the gauges: a name stands above it.
 static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2(), gauges := Rect2()) -> Array:
@@ -1434,12 +1684,10 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 	var out: Array = []
 	out.resize(entries.size())
 	var placed: Array[Rect2] = []
+	var heights: Array[bool] = []
 	for k in order:
 		var e: Dictionary = entries[k]
-		var room := space.size.x
-		for other in entries:
-			if other != e:
-				room = minf(room, absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP)
+		var room := _side_room(e, entries, space)
 		var forms: Array = []
 		var one_row := float(e["w1"]) + (ROWS_BACK if int(e.get("was_rows", 1)) == 2 else 0.0) <= room
 		if one_row:
@@ -1462,7 +1710,7 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 				continue
 			var column: Vector2 = e["col"]
 			var x := clampf(column.x - width * 0.5, space.position.x, space.end.x - width)
-			var y := maxf(column.y + NAME_DROP, space.position.y)
+			var y := _lower_y(e, entries, space) if e.get("lowered", false) else maxf(column.y + NAME_DROP, space.position.y)
 			# What hangs under a beam keeps its own sign in sight: its name stands on the beam.
 			var above := bool(e.get("over", false)) or y + height > bottom - (0.0 if not e.get("was_above", false) else NAME_HOLD)
 			if above:
@@ -1478,11 +1726,14 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 			var stood: bool = e["was_detail"] if form["detail"] else e["was_shown"]
 			if e.get("over", false) and ball.has_area() and rect.intersects(ball.grow(0.0 if stood else NAME_HOLD)):
 				continue
-			if placed.all(func(r): return _overlap(rect, r) <= reach):
+			# Signs at the two heights are LOWER_GAP apart by their places: they need no more air to appear.
+			var down: bool = e.get("lowered", false)
+			if range(placed.size()).all(func(i: int) -> bool: return _overlap(rect, placed[i]) <= (reach if heights[i] == down else 0.0)):
 				result = {"shown": true, "rows": form["rows"], "detail": form["detail"], "above": above, "rect": rect}
 				break
 		if result["shown"]:
 			placed.append(result["rect"])
+			heights.append(e.get("lowered", false))
 		out[k] = result
 	return out
 

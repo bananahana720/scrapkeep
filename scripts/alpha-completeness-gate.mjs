@@ -19,6 +19,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
 export const DEFAULT_PROJECT = path.join(REPO_ROOT, "sketches/core-loop");
 export const SECTIONS = ["spatial", "behavioral", "moss"];
+// quirk: each part plays in a game of its own, side by side, so none comes near the time limit.
+const PARTS = { behavioral: ["abilities", "encounters"] };
 
 export const MINIMUM_DOMAIN_COUNTS = {
   spatial: {
@@ -348,6 +350,7 @@ export function runGodotSection({
   godot,
   projectDir,
   section,
+  part = "",
   plant,
   limitS,
   stallS = STALL_CLOCK_S,
@@ -368,6 +371,7 @@ export function runGodotSection({
       "res://tools/alpha_completeness_probe.gd",
       "--",
       `--only=${section}`,
+      `--part=${part}`,
       `--out=${outFile}`,
       `--limit=${limitS}`,
     ];
@@ -826,24 +830,27 @@ export async function runGate(opts) {
   const targetSections = opts.only ? [opts.only] : SECTIONS;
 
   const probeResults = await Promise.all(
-    targetSections.map((section) =>
-      runGodotSection({
-        godot,
-        projectDir: opts.project,
-        section,
-        plant: opts.plant,
-        limitS: opts.limitS,
-      }),
+    targetSections.flatMap((section) =>
+      (PARTS[section] ?? [""]).map((part) =>
+        runGodotSection({
+          godot,
+          projectDir: opts.project,
+          section,
+          part,
+          plant: opts.plant,
+          limitS: opts.limitS,
+        }),
+      ),
     ),
   );
 
   const sections = {};
   const probeMeta = {};
   for (const res of probeResults) {
-    sections[res.section] = res.data;
+    sections[res.section] = { ...sections[res.section], ...res.data };
     probeMeta[res.section] = {
-      elapsed_ms: res.elapsed_ms,
-      stderr_errors: res.stderr_lines,
+      elapsed_ms: Math.max(probeMeta[res.section]?.elapsed_ms ?? 0, res.elapsed_ms),
+      stderr_errors: [...(probeMeta[res.section]?.stderr_errors ?? []), ...res.stderr_lines],
     };
   }
 

@@ -47,6 +47,13 @@ const KEY_WORD := 18
 const FACE_AT := Vector2(664.0, 520.0)
 const FACE_R := 46.0
 const FACE_STEP := 116.0
+# What went and what stayed, on a scrap of paper left of the card.
+const SCRAP := Vector2(66.0, 420.0)
+const SCRAP_PAD := 18.0
+const SCRAP_WIDE := 330.0
+const LEDGER_ROW := 42.0
+const LEDGER_SIZE := 24
+const LEDGER_ICON := 26.0
 
 var holes := 1
 var line := ""
@@ -57,6 +64,8 @@ var page_lit := false
 var waits := false
 # The pilots who became free in the run that is over.
 var freed: Array[String] = []
+# What the scrap says, as `draw_ledger` takes it.
+var ledger := {}
 var _t := 0.0
 var _still := false
 var _rows := PackedStringArray()
@@ -86,6 +95,11 @@ func open(mornings: int, words: String, still: bool, again := false) -> void:
 
 func show_freed(pilots: Array) -> void:
 	freed.assign(pilots)
+	queue_redraw()
+
+
+func show_ledger(said: Dictionary) -> void:
+	ledger = said
 	queue_redraw()
 
 
@@ -126,12 +140,12 @@ static func hole_at(index: int) -> Vector2:
 	return HOLES_AT + Vector2(index % HOLES_PER_ROW, index / HOLES_PER_ROW) * HOLE_STEP
 
 
-static func wrapped(words: String, widest: float) -> PackedStringArray:
+static func wrapped(words: String, widest: float, letters := LINE_SIZE) -> PackedStringArray:
 	var out := PackedStringArray()
 	var row := ""
 	for word in words.split(" ", false):
 		var next := word if row == "" else row + " " + word
-		if row != "" and UiFonts.handwriting().get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE).x > widest:
+		if row != "" and UiFonts.handwriting().get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > widest:
 			out.append(row)
 			next = word
 		row = next
@@ -147,6 +161,10 @@ func _draw() -> void:
 	draw_set_transform_matrix(base)
 	_draw_tin(Vector2(1250.0, 660.0))
 	_draw_tin(Vector2(1392.0, 676.0))
+	if not ledger_rows(ledger).is_empty():
+		draw_set_transform_matrix(base * Transform2D(-TILT, SCRAP))
+		draw_paper(self, Rect2(Vector2.ZERO, Vector2(SCRAP_WIDE, SCRAP_PAD * 2.0 + ledger_height(ledger))))
+		draw_ledger(self, Vector2.ONE * SCRAP_PAD, ledger)
 	var middle := CARD.get_center()
 	draw_set_transform_matrix(base * Transform2D(TILT, middle) * Transform2D(0.0, CARD.size * -0.5))
 	_draw_card()
@@ -188,15 +206,66 @@ static func on_page_key(at: Vector2, screen: Vector2, word: String) -> bool:
 	return page_key_spot(word).has_point(frame(screen).affine_inverse() * at)
 
 
+static func draw_paper(on: CanvasItem, box: Rect2) -> void:
+	on.draw_rect(Rect2(box.position + Vector2(10.0, 14.0), box.size), Color(0.0, 0.0, 0.0, 0.45))
+	on.draw_rect(box, PAPER)
+	on.draw_rect(box, PAPER_EDGE, false, 2.0)
+
+
+# `said` has `cogs` and `parts`, counts that went with the run, and `tools`, the pictures of what stayed.
+# Each row is its word, then its pieces. A piece is a picture, or ["cogs" or "parts", count].
+static func ledger_rows(said: Dictionary) -> Array:
+	var gone := ["cogs", "parts"].filter(func(what: String) -> bool: return int(said.get(what, 0)) > 0) \
+		.map(func(what: String) -> Array: return [what, int(said[what])])
+	return [["Gone", gone], ["Kept", said.get("tools", [])]].filter(func(row: Array) -> bool: return not row[1].is_empty())
+
+
+static func ledger_height(said: Dictionary) -> float:
+	return LEDGER_ROW * ledger_rows(said).size()
+
+
+static func draw_ledger(on: CanvasItem, at: Vector2, said: Dictionary) -> void:
+	var hand := UiFonts.handwriting()
+	for row: Array in ledger_rows(said):
+		var middle := at.y + LEDGER_ROW * 0.5
+		on.draw_string(hand, Vector2(at.x, middle + LEDGER_SIZE * 0.35), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
+		var x := at.x + 58.0
+		for piece in row[1]:
+			var box := Rect2(x, middle - LEDGER_ICON * 0.5, LEDGER_ICON, LEDGER_ICON)
+			x += LEDGER_ICON + 7.0
+			if piece is Texture2D:
+				on.draw_texture_rect(piece, box, false, PENCIL)
+				continue
+			_draw_metal(on, box.get_center(), piece[0] == "cogs")
+			var count := "-%d" % piece[1]
+			on.draw_string(hand, Vector2(x, middle + LEDGER_SIZE * 0.35), count, HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
+			x += hand.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE).x + 18.0
+		at.y += LEDGER_ROW
+
+
+# A cog has teeth, a part is the nut that held it.
+static func _draw_metal(on: CanvasItem, at: Vector2, teeth: bool) -> void:
+	var reach := LEDGER_ICON * 0.5
+	var rim := PackedVector2Array()
+	for i in 6:
+		rim.append(at + Vector2.from_angle(TAU * i / 6.0) * reach)
+	if teeth:
+		for i in 8:
+			var way := Vector2.from_angle(TAU * i / 8.0)
+			on.draw_line(at + way * reach * 0.6, at + way * reach, PENCIL, 5.0, true)
+		on.draw_circle(at, reach * 0.74, PENCIL, true, -1.0, true)
+	else:
+		on.draw_colored_polygon(rim, PENCIL)
+	on.draw_circle(at, reach * (0.32 if teeth else 0.48), PAPER, true, -1.0, true)
+
+
 func _draw_go_key() -> void:
 	var key := "pad_a" if Glyphs.is_pad() else "key_space"
 	Keycap.draw(self, GO_KEY_AT, key, Palette.SAND, KEY_H * 1.4)
 
 
 func _draw_card() -> void:
-	draw_rect(Rect2(Vector2(10.0, 14.0), CARD.size), Color(0.0, 0.0, 0.0, 0.45))
-	draw_rect(Rect2(Vector2.ZERO, CARD.size), PAPER)
-	draw_rect(Rect2(Vector2.ZERO, CARD.size), PAPER_EDGE, false, 2.0)
+	draw_paper(self, Rect2(Vector2.ZERO, CARD.size))
 	for row in ROWS + 1:
 		var y := HOLES_AT.y + (row - 0.5) * HOLE_STEP.y
 		draw_line(Vector2(34.0, y), Vector2(CARD.size.x - 34.0, y), RULE, 1.5)

@@ -63,7 +63,7 @@ static func build(d: Dictionary) -> Node3D:
 	return h
 
 
-static func escape_point(descriptors: Array, ball: Vector3, cruise_speed: float, center := Vector3.ZERO, radius := Arena.FLOOR_R):
+static func escape_point(descriptors: Array, ball: Vector3, cruise_speed: float, center := Vector3.ZERO, radius := Arena.FLOOR_R) -> Variant:
 	if descriptors.is_empty():
 		return Vector3(ball.x, center.y, ball.z)
 	var warn := INF

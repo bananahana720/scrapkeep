@@ -186,7 +186,6 @@ const DRIVER_META := &"pilot_reactions_driver"
 var _pilot_ref: WeakRef = null
 var _pilot_class := ""
 var _weights := {}
-var _manual_weights := {}
 var _active_event := ""
 var _active_priority := -1
 var _active_left_s := 0.0
@@ -219,18 +218,6 @@ static func collect_morph_meshes(pilot: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-static func available_morph_keys(pilot: Node) -> Array[StringName]:
-	var keys: Array[StringName] = []
-	var seen := {}
-	for mi in collect_morph_meshes(pilot):
-		for i in mi.mesh.get_blend_shape_count():
-			var sn := StringName(mi.mesh.get_blend_shape_name(i))
-			if not seen.has(sn):
-				seen[sn] = true
-				keys.append(sn)
-	return keys
-
-
 static func has_morph_key(pilot: Node, key: StringName) -> bool:
 	for mi in collect_morph_meshes(pilot):
 		if mi.find_blend_shape_by_name(key) >= 0:
@@ -258,13 +245,13 @@ static func clear_morphs(pilot: Node) -> void:
 			mi.set_blend_shape_value(i, 0.0)
 
 
-static func driver_of(pilot: Node):
+static func driver_of(pilot: Node) -> Variant:
 	if pilot == null or not is_instance_valid(pilot) or not pilot.has_meta(DRIVER_META):
 		return null
 	return pilot.get_meta(DRIVER_META)
 
 
-static func driver_for(pilot: Node, class_id := ""):
+static func driver_for(pilot: Node, class_id := "") -> Variant:
 	if pilot == null or not is_instance_valid(pilot):
 		return null
 	var drv = driver_of(pilot)
@@ -297,10 +284,6 @@ static func reset_driver(pilot: Node) -> void:
 		pilot.remove_meta(DRIVER_META)
 	else:
 		clear_morphs(pilot)
-
-
-static func _reset() -> void:
-	pass
 
 
 func bind(pilot: Node, class_id := "") -> void:
@@ -336,14 +319,6 @@ func set_reduced_motion(enabled: bool) -> void:
 		_active_left_s = 0.0
 		_active_targets.clear()
 	_reduced_motion = enabled
-
-
-func set_manual_weight(shape_name: StringName, weight: float) -> void:
-	_manual_weights[String(shape_name)] = clampf(weight, 0.0, 1.0)
-
-
-func clear_manual_weights() -> void:
-	_manual_weights.clear()
 
 
 func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override: int = -1) -> bool:
@@ -413,7 +388,6 @@ func reset() -> void:
 	_weights.clear()
 	for k in STANDARD_MORPHS:
 		_weights[String(k)] = 0.0
-	_manual_weights.clear()
 	_active_event = ""
 	_active_priority = -1
 	_active_left_s = 0.0
@@ -468,8 +442,6 @@ func _step_fixed(has_iris: bool) -> void:
 			v = maxf(v, quirk_idle)
 		elif k == MORPH_APERTURE:
 			v = maxf(v, aperture_idle)
-		if _manual_weights.has(ks):
-			v = float(_manual_weights[ks])
 		var tgt := clampf(v, 0.0, 1.0)
 		var cur := float(_weights.get(ks, 0.0))
 		var blend_k := ATTACK if tgt > cur else RELEASE

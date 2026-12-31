@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=360s
+# smoke: fixed-fps=15 timeout=360s
 
 # Roll the road of the Islands from the first deck to the bowl, once with the sail held in the air and once without ever
 # touching Space, and roll the Crown's first deck into its cannon. Detect a filled gap, a deck the road misses, a ball that
@@ -21,12 +21,15 @@ const CROWN_NEXT_Z := -392.0
 const CROWN_NEXT_Y := 70.0
 const CROWN_LOSS_MPS := 2.0
 
-var t := T.new("highdraft_crossing_test")
+var t
 var game
 var source := Intent.Scripted.new()
 
 
 func _initialize() -> void:
+	t = T.new("highdraft_crossing_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

@@ -332,6 +332,15 @@ func _tool_states() -> void:
 	check(is_equal_approx(reading.tools[1].fill, 0.25), "a quarter is back")
 	_tell(reading, [_entry("weapon")])
 	check(reading.tools.size() == 1, "a tool that is gone leaves the rail")
+	# While the big one runs it empties, and every other one stays there, dark.
+	var runs := _entry("ultimate", "active")
+	runs["runs"] = 0.4
+	_tell(reading, [_entry("weapon"), runs])
+	reading.tools[0].held = true
+	for i in 300:
+		reading.step(0.01, true)
+	check(is_equal_approx(reading.tools[1].fill, 0.4) and reading.tools[1].glow > 0.95, "the one at work burns and shows what is left")
+	check(not reading.tools[0].is_lit() and reading.tools[0].glow < 0.02 and reading.tools[0].fit == 1.0, "one that waits for it is dark, but there")
 
 
 func _one_tool_answers() -> void:

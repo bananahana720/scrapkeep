@@ -257,7 +257,7 @@ func _nearest() -> void:
 	_audio.attack_warning("warn_flap", flap.at, 0.9, flap)
 	_audio.advance_warnings(1.0)
 	var stands := func(sound: String) -> float:
-		return snappedf(_audio.warning_voices().filter(func(voice): return voice["sound"] == sound)[0]["db"], 0.1)
+		return snappedf(_audio.warning_voices().filter(func(playing): return playing["sound"] == sound)[0]["db"], 0.1)
 	var heard := func(sound: String) -> float: return _slot(sound)["player"].volume_db
 	var lifted: float = MixRows.WARNINGS["near_db"]["warn_flap"]
 	_t.eq("the attack that strikes the ball first is lifted, the others stand back", ["threat_whoosh", "threat_tick", "warn_flap"].map(stands), [BACK, BACK, lifted])

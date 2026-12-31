@@ -96,6 +96,7 @@ func _run() -> void:
 	var ship: Node3D = _boss.ship
 	var hull = ship.hull
 	_stripe()
+	_vent_leaves(ship)
 	_mind_cards()
 	print("boss_dress_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
@@ -124,3 +125,13 @@ func _mind_cards() -> void:
 		plate != null and mat != null and mat.albedo_color == Palette.KINDNESS and not mat.emission_enabled
 		and mat.roughness >= 0.8 and mat.metallic == 0.0, "panel %s" % [panel])
 	panel.free()
+
+
+# Every leaf of a roof vent sits outside its own hinge, so all four open away from the core.
+func _vent_leaves(ship: Node3D) -> void:
+	var leaves := ship.find_children("CapShutterLeaf*", "MeshInstance3D", true, false)
+	var inward := leaves.filter(func(leaf: Node3D) -> bool:
+		var hinge: Node3D = leaf.get_parent()
+		var from_core: Vector3 = hinge.position * Vector3(1.0, 0.0, 1.0)
+		return from_core.dot(hinge.basis * leaf.position) <= 0.0)
+	_report("every vent leaf opens away from the core", not leaves.is_empty() and inward.is_empty(), "%d of %d inward" % [inward.size(), leaves.size()])

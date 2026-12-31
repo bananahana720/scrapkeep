@@ -4,6 +4,7 @@ extends Node3D
 # attackers' headlights on the rock the camera faces, an engine climbing from
 # where each one is, and the way out drawn as a bright path.
 
+const Indicator := preload("res://src/movement/indicator.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Reach := preload("res://src/combat/reach.gd")
@@ -80,6 +81,11 @@ func setup(game_ref) -> void:
 	_path.name = "WayOut"
 	_path.mesh = _path_mesh
 	_path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_path.material_override = _way_paint()
+	add_child(_path)
+
+
+static func _way_paint() -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
@@ -87,8 +93,13 @@ func setup(game_ref) -> void:
 	paint.no_depth_test = true
 	paint.render_priority = 8
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_path.material_override = paint
-	add_child(_path)
+	return paint
+
+
+static func warm_view() -> MeshInstance3D:
+	var view := Indicator.warm_view()
+	view.material_override = _way_paint()
+	return view
 
 
 # A round spot of light: a soft glow at hardness 0, a hard disc near 1.
@@ -181,6 +192,14 @@ func _shine(hits: Array) -> void:
 				decal.visible = false
 
 
+# A pair on ground or a wall with this normal: side by side as the view has it. On a wall that runs along the view the
+# two lights stand one behind the other.
+static func lying_on(normal: Vector3, view: Basis) -> Basis:
+	var across := view.x.slide(normal)
+	across = (across if across.length() > 0.05 else view.z.slide(normal)).normalized()
+	return Basis(across, normal, across.cross(normal))
+
+
 func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool:
 	var view := get_viewport().get_visible_rect().size
 	var forward := -cam.global_basis.z
@@ -195,13 +214,10 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return false
-	var normal: Vector3 = hit["normal"]
-	var across := cam.global_basis.x - normal * cam.global_basis.x.dot(normal)
-	across = across.normalized() if across.length() > 0.05 else Vector3.RIGHT
+	var basis := lying_on(hit["normal"], cam.global_basis)
 	var size := lerpf(LIGHT_SMALL, LIGHT_BIG, near)
-	var basis := Basis(across, normal, across.cross(normal))
 	for i in 2:
-		var at: Vector3 = hit["position"] + across * (float(i) * 2.0 - 1.0) * (LIGHT_APART + size * 0.3)
+		var at: Vector3 = hit["position"] + basis.x * (float(i) * 2.0 - 1.0) * (LIGHT_APART + size * 0.3)
 		for layer in 2:
 			var decal: Decal = pair[i][layer]
 			var share := near if layer == 1 else 1.0 - near

@@ -417,14 +417,6 @@ static func micro_mutation(part_id: String) -> Dictionary:
 	return row.duplicate(true) if not row.is_empty() else {}
 
 
-static func micro_mutation_ids() -> Array:
-	return MICRO_MUTATIONS.keys()
-
-
-static func all_micro_mutation_ids() -> Array:
-	return MICRO_MUTATIONS.keys() + FLAT_MICRO_MUTATIONS.keys()
-
-
 static func has_micro_mutation(held: Array, part_id: String) -> bool:
 	return (MICRO_MUTATIONS.has(part_id) or FLAT_MICRO_MUTATIONS.has(part_id)) and part_id in held
 
@@ -1045,7 +1037,6 @@ const HOTWIRED := {
 		"downside": {"icon": "cat_utility", "words": "−{magnet}% magnet reach"},
 		"part": {"verb": "Costs magnet reach", "family": "stat", "magnet": 1.0 - BURDEN_MAGNET_LOSS}},
 }
-const RECYCLE_COMMON := 10
 
 const EVOLVED := {
 	"breaker_drive": {"name": "Breaker Drive", "verb": "Hit 35% harder, +8 punch", "text": "+8 punch, +35% weapon damage. From Wrecking Ball.",
@@ -1188,10 +1179,6 @@ static func without_withheld(ids: Array, class_id: String, held: Array, luck: in
 	return out
 
 
-static func _pick_rarity(rng: RandomNumberGenerator, allowed: Array) -> String:
-	return _pick_rarity_scaled(rng, allowed, 1.0)
-
-
 static func _pick_rarity_scaled(rng: RandomNumberGenerator, allowed: Array, rare_mult := 1.0) -> String:
 	var tier_mult: float = float(RunTier.row(active_tier()).rare_weight) if active_tier() != 0 else 1.0
 	var combined_rare := tier_mult * rare_mult
@@ -1224,6 +1211,8 @@ static func reset_for_tests() -> void:
 	_rows.clear()
 	_all_rows.clear()
 	_maker_of.clear()
+	_bucket_of.clear()
+	_in_kit.clear()
 	_answering_by_class.clear()
 	seams = {}
 	opened_items = {}
@@ -1234,10 +1223,6 @@ static func reset_for_tests() -> void:
 
 static func graduated_catalogue() -> Array[Resource]:
 	return JuryRigSynergies.all_catalogue()
-
-
-static func graduated_part(part_id: StringName) -> Resource:
-	return JuryRigSynergies.load_part(part_id)
 
 
 static func rows() -> Dictionary:
@@ -1258,10 +1243,6 @@ static func all_rows() -> Dictionary:
 		for key in EXPANSION_PARTS:
 			_all_rows[key] = _settled(ItemGen.finish(key, EXPANSION_PARTS[key]))
 	return _all_rows
-
-
-static func expansion_ids() -> Array:
-	return EXPANSION_PARTS.keys()
 
 
 static func all_evolved() -> Dictionary:
@@ -1402,9 +1383,14 @@ static func def_at(part_id: String, level: int) -> Resource:
 	return _defs[key]
 
 
+# A harder run changes the rows of a few parts, so what is remembered about a part is remembered for both.
+static func _tier_key(part_id: String, tier: int) -> String:
+	return "1:" + part_id if tier != RunTier.BASE and RunTier.ENHANCED.has(part_id) else part_id
+
+
 static func def(part_id: String) -> Resource:
 	var tier := active_tier()
-	var key := "1:" + part_id if tier != RunTier.BASE and RunTier.ENHANCED.has(part_id) else part_id
+	var key := _tier_key(part_id, tier)
 	if not _defs.has(key):
 		var r := row(part_id, tier)
 		if r.is_empty():
@@ -1496,10 +1482,6 @@ static func _grapple_mut_spec(part_id: String) -> Dictionary:
 		"cap": 1, "stack": "capped"}
 
 
-static func hotwire_recycle(part_id: String) -> int:
-	return int(hotwired(part_id).get("recycle_commons", 0)) * RECYCLE_COMMON
-
-
 static func seam_met(need: String) -> bool:
 	return need == "" or seams.get(need, false)
 
@@ -1554,10 +1536,6 @@ static func shop_line(part_id: String, level := 1) -> String:
 	if d.punch > 0.0 and not "punch" in d.text.to_lower():
 		line += ". +%d punch" % int(d.punch)
 	return line
-
-
-static func offer_shop_line(part_id: String, held: Array) -> String:
-	return shop_line(part_id, next_level(part_id, held))
 
 
 static func milestone_ids() -> Array:
@@ -1737,7 +1715,19 @@ static func offer_pool(class_id: String, rarities: Array) -> Array:
 	return pool
 
 
+# A roll asks for these two hundreds of times, at the blow that ends a fight.
+static var _bucket_of := {}
+static var _in_kit := {}
+
+
 static func bucket_of(part_id: String) -> String:
+	var key := _tier_key(part_id, active_tier())
+	if not _bucket_of.has(key):
+		_bucket_of[key] = _read_bucket(part_id)
+	return _bucket_of[key]
+
+
+static func _read_bucket(part_id: String) -> String:
 	var r := row(part_id)
 	var family := String(r.get("family", ""))
 	var touches := String(r.get("touches", ""))
@@ -1761,6 +1751,16 @@ static func bucket_of(part_id: String) -> String:
 static func in_kit(class_id: String, part_id: String) -> bool:
 	if not KITS.has(class_id):
 		return false
+	if not _in_kit.has(class_id):
+		_in_kit[class_id] = {}
+	var known: Dictionary = _in_kit[class_id]
+	var key := _tier_key(part_id, active_tier())
+	if not known.has(key):
+		known[key] = _read_in_kit(class_id, part_id)
+	return known[key]
+
+
+static func _read_in_kit(class_id: String, part_id: String) -> bool:
 	var r := row(part_id)
 	if String(r.get("class_id", "")) == class_id:
 		return true

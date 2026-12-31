@@ -65,7 +65,6 @@ var mechanic_kind: String = MECHANIC_LEGACY
 @export var sweet_breaks_props: bool = false
 @export_range(0.0, 1.0, 0.02) var overcook_span_s: float = 0.0
 @export_range(0.2, 1.0, 0.05) var misfire_damage_mult: float = 0.65
-@export_range(0.0, 20.0, 0.5) var misfire_spread_deg: float = 0.0
 @export_range(0.0, 0.5, 0.02) var mounted_window_bonus_s: float = 0.0
 
 @export_subgroup("Thermal, Drift & Fault Vent")
@@ -93,7 +92,6 @@ var mechanic_kind: String = MECHANIC_LEGACY
 @export_range(0.0, 0.25, 0.01) var prime_charge_bonus: float = 0.0
 @export_range(1.0, 3.0, 0.05) var max_effective_charge_rate: float = 2.25
 @export_range(0.0, 0.20, 0.01) var tempo_compress_max: float = 0.0
-@export_range(0.0, 25.0, 0.5) var drift_max_spread_deg: float = 0.0
 
 @export_group("Recoil & Ballistics")
 @export var recoil_ballistics_enabled: bool = true
@@ -109,28 +107,14 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.0, 1.5, 0.05) var carve_recoil_mult: float = 0.60
 @export_range(0.0, 1.8, 0.05) var air_recoil_mult: float = 1.0
 @export_range(0.0, 1.0, 0.05) var mounted_recoil_mult: float = 0.0
-@export_range(0.0, 0.5, 0.05) var ground_oppose_share: float = 0.0
-@export_range(0.0, 0.8, 0.05) var air_oppose_share: float = 0.20
-@export_range(0.5, 1.6, 0.05) var tail_boost_mult: float = 1.0
-@export_range(0.5, 1.6, 0.05) var carve_lat_mult: float = 1.15
 @export_range(0.0, 18.0, 0.5) var air_up_cap_mps: float = 10.0
 @export_range(0.2, 1.0, 0.02) var air_recoil_decay: float = 0.72
 @export_range(16.0, 55.0, 1.0) var speed_cap_mps: float = 40.0
 @export var piton_cancels_recoil: bool = false
 @export_range(1.0, 1.5, 0.05) var piton_reach_mult: float = 1.0
 
-@export_subgroup("Muzzle Climb & Bloom")
-@export_range(0.0, 4.0, 0.05) var climb_per_shot_deg: float = 0.0
-@export_range(0.0, 10.0, 0.1) var climb_max_deg: float = 0.0
-@export_range(1.0, 40.0, 1.0) var climb_decay_deg_s: float = 14.0
+@export_subgroup("Sweep Tilt")
 @export_range(0.0, 4.0, 0.05) var cant_alt_deg: float = 0.0
-@export_range(0.0, 5.0, 0.1) var bloom_per_shot_deg: float = 0.0
-@export_range(0.0, 12.0, 0.2) var bloom_max_deg: float = 0.0
-@export_range(1.0, 40.0, 1.0) var bloom_decay_deg_s: float = 14.0
-@export_range(0.0, 0.4, 0.01) var settle_delay_s: float = 0.08
-@export_range(0.5, 3.0, 0.05) var alt_bloom_mult: float = 1.0
-@export var reset_on_skill_window: bool = true
-@export_range(0.0, 0.4, 0.02) var loft_climb_per_shot: float = 0.0
 
 @export_subgroup("Projectile Ballistics")
 @export_range(10.0, 300.0, 1.0) var muzzle_speed_mps: float = 120.0
@@ -144,7 +128,6 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(5.0, 200.0, 1.0) var min_speed_mps: float = 30.0
 @export_range(20.0, 320.0, 5.0) var max_speed_mps: float = 240.0
 @export_range(0.0, 1.0, 0.05) var inherit_fwd_share: float = 0.35
-@export_range(0.0, 1.0, 0.05) var inherit_lat_share: float = 0.05
 @export_range(0.0, 0.5, 0.02) var kinetic_damage_scale: float = 0.0
 
 @export_subgroup("Ricochet, Penetration & Shaping")
@@ -258,8 +241,6 @@ func validate() -> Array[String]:
 		problems.append("%s: vent_window_s narrower than 0.14s (%s)" % [weapon_id, str(vent_window_s)])
 	if absf(cam_pitch_deg) > 2.0:
 		problems.append("%s: cam_pitch_deg exceeds 2.0 deg cap (%.2f)" % [weapon_id, cam_pitch_deg])
-	if ground_oppose_share > 0.25:
-		problems.append("%s: ground_oppose_share breaks forward momentum rule (%.2f)" % [weapon_id, ground_oppose_share])
 	if min_speed_mps <= 0.0 or max_speed_mps < min_speed_mps:
 		problems.append("%s: invalid speed range [%.1f, %.1f]" % [weapon_id, min_speed_mps, max_speed_mps])
 	return problems

@@ -396,6 +396,7 @@ var _ring_fight = null
 var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
+var _hoist_ram := false
 var _hoist_skip := -1
 var _harpoon_held := false
 var _line_hold_off := 0.0
@@ -2915,7 +2916,10 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_hoist_run = false
 		_hoist_skip = -1
 		_boost_clock = maxf(_boost_clock, delta)
+		# The opening lasts a few seconds: roll in, no turret first.
+		_hoist_ram = true
 		_act(middle, target, delta, target)
+		_hoist_ram = false
 		return
 	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
 	if not _hoist_run:
@@ -4057,6 +4061,10 @@ func _fight_boss(delta: float) -> void:
 		_drive_clear(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
 		return
 	if phase == 3:
+		if boss.stunned() and not boss.plate_targets().is_empty():
+			_goal = "boss ram"
+			_drive_clear(hull.global_position, {"at": hull.global_position + Vector3.UP * 3.5}, delta)
+			return
 		_goal = "boss bait"
 		_act(_orbit_point(arena, ball, 47.0), {"at": hull.global_position + Vector3.UP * 3.5}, delta)
 		return
@@ -4902,7 +4910,7 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 			source.press.erase("fire_pressed")
 		return
 	if _engineer() and _kit("plant") and not mind_weak_active and fight != null and is_instance_valid(fight):
-		if _climbing(player.ball_position(), fight.global_position):
+		if _hoist_ram or _climbing(player.ball_position(), fight.global_position):
 			_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		else:
 			var planted := _plant(fight, delta)

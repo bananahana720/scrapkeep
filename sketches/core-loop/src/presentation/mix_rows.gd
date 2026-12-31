@@ -22,9 +22,10 @@ const MASTER_CEILING_DB := -1.5
 #   hurt_kick     the same for being hurt a lot, up into the tune: there the music is what covers the sound of a hurt
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
-#                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
+#                 In FIGHT_STATES, in over `in_s` and out over `out_s`, and on the open road the same way while the
+#                 ball's own weapon fires and for `gun_s` after its last shot; anywhere else the lane changes nothing
 #   music_gap     the room for warnings in a fight: the music is this much lower between these two Hz, and as it was
-#                 beside them. It comes and goes with `rest`
+#                 beside them. In FIGHT_STATES only, over the times of `rest`
 #   warn, shots   with it, warnings and what a shot hits leave the lows to the bass and the ball's own hits: how much
 #                 below which `hz`. Without a row for shots their hits are in the lane of the ball's
 const FIGHT_MIXES := {
@@ -39,7 +40,7 @@ const FIGHT_MIXES := {
 			"synergy_discovered", "special_drop"],
 		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": HARD_BLOW_FORCE},
 		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
-		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
+		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 9.0},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0},
 		"warn": {"hz": 300.0, "db": -6.0},
@@ -169,7 +170,7 @@ const MAKE_ROOM := {
 	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"reactor_tick": {"db": -8.0, "hold_s": 0.35, "only": ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]},
-	"threat_window": {"db": -6.0, "hold_s": 0.38},
+	"threat_window": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
 	"ratchet_cue": {"db": -6.0, "hold_s": 0.38},
 	"tele_crane_sweep": {"db": -7.5, "hold_s": 0.45},
@@ -177,26 +178,27 @@ const MAKE_ROOM := {
 	"tele_charge": {"db": -7.5, "hold_s": 0.45},
 	"tele_charge_wall": {"db": -7.5, "hold_s": 0.45},
 	"tele_eject": {"db": -7.5, "hold_s": 0.45},
-	"threat_tick": {"db": -6.0, "hold_s": 0.35},
-	"threat_whoosh": {"db": -6.0, "hold_s": 0.35},
-	"threat_whistle": {"db": -6.0, "hold_s": 0.35},
-	"leave_spot": {"db": -6.0, "hold_s": 0.35},
-	"threat_hum": {"db": -6.0, "hold_s": 0.35},
-	"warn_burrow": {"db": -6.0, "hold_s": 0.38},
-	"warn_bore": {"db": -6.0, "hold_s": 0.38},
-	"warn_lure": {"db": -6.0, "hold_s": 0.38},
-	"warn_cut": {"db": -6.0, "hold_s": 0.38},
-	"warn_winch": {"db": -6.0, "hold_s": 0.38},
-	"warn_dive": {"db": -6.0, "hold_s": 0.38},
-	"warn_tether": {"db": -6.0, "hold_s": 0.38},
-	"warn_flap": {"db": -6.0, "hold_s": 0.38},
-	"warn_reel": {"db": -6.0, "hold_s": 0.38},
+	"threat_tick": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"threat_whoosh": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"threat_whistle": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"leave_spot": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"threat_hum": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"warn_burrow": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_bore": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_lure": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_cut": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_winch": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_dive": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_tether": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_flap": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_reel": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 }
 
 
 # `only` names who steps back, `spare` who does not. With `blow_keeps` a hard blow of the ball that already sounds
 # (HARD_BLOW, `keeps_level`) keeps its level too, and so does its answer whenever it comes. One that starts during the
-# hold keeps its level, unless the row says `late`.
+# hold keeps its level, unless the row says `late`. With `blow_db` what the ball strikes steps back that far instead of
+# `db`: in a crowd one machine or another always warns, and the player's own hits would be turned down for the whole fight.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
@@ -204,7 +206,8 @@ static func room_db(room_for: String, sound: String, warning: bool, sounding := 
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
 	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
 		return 0.0
-	return float(MAKE_ROOM[room_for]["db"])
+	var row: Dictionary = MAKE_ROOM[room_for]
+	return float(row["blow_db"] if row.has("blow_db") and rank_of(sound, false) == RANK_BLOW else row["db"])
 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
 	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
@@ -221,6 +224,8 @@ const RANK_SMALL := 0
 const CROWD_FREE := [3, 4, 0]
 const CROWD_DB_PER_DOUBLING := 3.0
 const CROWD_DB_PER_ABOVE := 1.5
+# A blow steps back for one warning and no further, however many sound.
+const CROWD_BLOW_ABOVE := 1
 const CROWD_FLOOR_DB := -9.0
 
 # The effects of a fight are one part of the band: one sound for one thing, and small ones thin.
@@ -267,6 +272,37 @@ const FIGHT_PARTS := {
 const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_cannon_rail", "cadence_cannon_barrage"]},
 	"pause_s": 0.9, "first_db": -3.0, "clear_s": 0.3, "stream_db": -6.0, "ready_db": -3.0,
 	"ready": ["cadence_rivet_notch_open", "cadence_sable_full", "cadence_kest_window", "cadence_tarn_window", "cadence_tally_beat", "cadence_cannon_lock"]}
+# A sound that comes again within `pause_s` and says the same. The first after a pause is always whole (again.gd).
+#   free, step_db, least_db   after this many each is a step quieter, down to `least_db`
+#   gap_s      after `free`, one stands for all that come within this time
+#   sway_db, sway_st   each differs from the last: up to so much quieter, up to so many semitones up or down. No pitch for a
+#              sound with a note of the music's key or one whose pitch tells something
+#   road       only outside a fight, where GUN and FIGHT_PARTS do not thin it
+#   shots      only what a shot sets off: the ball's own blow is never touched
+# Never a warning, and never a sound of being hurt.
+const AGAIN := {
+	"weapon_zap": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -3.0, "sway_db": 3.0, "sway_st": 1.2, "road": true},
+	"cadence_sable_bolt": {"pause_s": 0.9, "free": 1, "step_db": -2.0, "least_db": -6.0, "sway_db": 3.0, "sway_st": 1.0, "road": true},
+	"cadence_sable_full": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -2.0, "sway_db": 4.0, "road": true},
+	"boost_whoosh": {"pause_s": 3.0, "free": 1, "step_db": -2.0, "least_db": -4.0, "sway_db": 2.0, "sway_st": 1.0, "road": true},
+	"hit_thwack": {"pause_s": 1.5, "free": 3, "step_db": -1.0, "least_db": -3.0, "sway_db": 2.0, "sway_st": 1.0, "road": true, "shots": true},
+	"shell_spring": {"pause_s": 1.5, "free": 3, "step_db": -1.5, "least_db": -4.5, "sway_db": 4.0, "shots": true},
+	"armor_holds": {"pause_s": 1.5, "free": 3, "gap_s": 0.6, "step_db": -1.0, "least_db": -3.0, "sway_db": 2.0, "sway_st": 0.8, "shots": true},
+	"anchor_clunk": {"pause_s": 1.5, "free": 3, "gap_s": 0.6, "step_db": -1.0, "least_db": -3.0, "sway_db": 2.0, "sway_st": 0.8},
+	"shot_click": {"pause_s": 0.9, "sway_st": 1.0},
+	"zap_hum": {"pause_s": 3.0, "sway_st": 1.0},
+	"onbeat_clap": {"pause_s": 3.0, "sway_db": 4.0},
+	"destructible_scrap": {"pause_s": 3.0, "sway_st": 1.2},
+	"bench_clank": {"pause_s": 3.0, "sway_db": 3.0, "sway_st": 1.5},
+	"kill_crack": {"pause_s": 3.0, "sway_st": 0.6},
+	"timber_crack": {"pause_s": 3.0, "sway_st": 0.6},
+	"hit_tick": {"pause_s": 1.5, "sway_db": 1.5, "sway_st": 0.6},
+	"near_air": {"pause_s": 3.0, "sway_db": 1.5, "sway_st": 0.6},
+	"land_tap": {"pause_s": 3.0, "sway_db": 1.5, "sway_st": 0.6},
+}
+# Steps of an even spread over 0 to 1: neighbours are never close, and level and pitch do not move together.
+const AGAIN_LEVEL_STEP := 0.7549
+const AGAIN_PITCH_STEP := 0.5698
 # Being hurt has three steps, nothing, a little and a lot, and DamageRule.hurt picks one for the picture and the sound.
 # Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
 const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
@@ -372,6 +408,23 @@ static func fight_part(kind: String, sound: String, shot := false) -> Dictionary
 	return {"share": shot} if part.has("share_shots") else part
 
 
+static func again_row(sound: String, shot: bool, fight: bool) -> Dictionary:
+	var row: Dictionary = AGAIN.get(sound, {})
+	return {} if (row.get("road", false) and fight) or (row.get("shots", false) and not shot) else row
+
+
+# The `n`th repeat, 0 is the first of a run.
+static func again_db(row: Dictionary, n: int) -> float:
+	if n <= 0:
+		return 0.0
+	var steps := maxi(0, n - int(row.get("free", 0)) + 1)
+	return maxf(float(row.get("least_db", 0.0)), float(row.get("step_db", 0.0)) * steps) - float(row.get("sway_db", 0.0)) * fposmod(n * AGAIN_LEVEL_STEP, 1.0)
+
+
+static func again_pitch(row: Dictionary, n: int) -> float:
+	return 1.0 if n <= 0 else pow(2.0, float(row.get("sway_st", 0.0)) * (2.0 * fposmod(n * AGAIN_PITCH_STEP, 1.0) - 1.0) / 12.0)
+
+
 static func blow_db(force: float) -> float:
 	if force >= HARD_BLOW_FORCE:
 		return BLOW_DB["hard"]
@@ -410,7 +463,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"wf_patch_fork": 3, "wf_imp_splice": 2}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
-	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
+	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
 	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,
@@ -470,7 +523,7 @@ static func arrival_db(state: String, bus: String, arrival: float) -> float:
 static func crowd_db(rank: int, above: int, beside: int) -> float:
 	if rank >= RANK_WARNING:
 		return 0.0
-	var db := -CROWD_DB_PER_ABOVE * above
+	var db := -CROWD_DB_PER_ABOVE * (mini(above, CROWD_BLOW_ABOVE) if rank == RANK_BLOW else above)
 	if beside > CROWD_FREE[rank]:
 		db -= CROWD_DB_PER_DOUBLING * log(float(beside) / CROWD_FREE[rank]) / log(2.0)
 	return maxf(CROWD_FLOOR_DB, db)

@@ -117,7 +117,7 @@ export function anchorFindings(sketchDir) {
 
 export function isleFindings(sketchDir) {
   const git = (...args) => gitOptional(args, { cwd: sketchDir }) ?? "";
-  if (!existsSync(path.join(sketchDir, ISLE_TEST)) || !git("ls-files", "--", ISLE_ROCK)) return [];
+  if (!existsSync(path.join(sketchDir, ISLE_TEST))) return [];
   const dirty = (files) => Boolean(git("status", "--porcelain", "--", ...files));
   let alone;
   if (dirty([ISLE_ROCK])) alone = !dirty(ISLE_PARTNERS);
@@ -128,7 +128,7 @@ export function isleFindings(sketchDir) {
       !git("log", "-1", "--format=%H", `${last}^!`, "--", ...ISLE_PARTNERS) &&
       !git("log", "-1", "--format=%H", `${last}..HEAD`, "--", ...ISLE_PARTNERS);
   }
-  if (!alone) return [];
+  if (!alone || !git("ls-files", "--", ISLE_ROCK)) return [];
   return [
     {
       file: ISLE_ROCK,

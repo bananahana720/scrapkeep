@@ -304,6 +304,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "field_tool", _on_tool)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
+	SignalWire.listen(events, "weight_lifted", _on_weight_lifted)
 	SignalWire.listen(events, "world_fact", _on_world_fact_fx)
 	SignalWire.listen(events, "stage_entered", func(_stage: int, _retry: bool): stop_embers())
 	SignalWire.listen(events, "stage_content_cleared", func(_reason: String): stop_embers())
@@ -361,6 +362,21 @@ func _on_ambush_ended(_id: String, won: bool, at: Vector3) -> void:
 
 func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 	glyph("bet_resolved", at + Vector3.UP * 5.0, 0.6, 2.6 if won else 1.0, 0.5, Vector3.ZERO, "star" if won else "cross", Palette.ARC if won else Palette.RUST)
+
+
+# A beaten Warden's metal goes onto the ball: rings run in to it from the ground, and plates fly to it.
+const RING_CLOSES_S := 0.35
+
+
+func _on_weight_lifted(_heft: float) -> void:
+	var normal: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
+	var at: Vector3 = player.shown_position()
+	# The rings close where the ball will be by then.
+	var ahead: Vector3 = at + player.planar_velocity() * RING_CLOSES_S
+	glyph("heft_class_changed", ahead - normal * 0.9, 9.0, 1.4, 0.45, normal, "ring")
+	glyph("heft_class_changed", ahead - normal * 0.85, 6.0, 1.2, 0.6, normal, "ring")
+	if not (camera != null and camera.get("reduced_motion") == true):
+		_pickup_flight.gather(at, _clock)
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
@@ -1064,13 +1080,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		slot["life"] = minf(slot["life"], OwnFx.MOMENT_S)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
-	var fx_mode := "std"
-	if not mark and silhouette in ["ring", "wave"] and _ring_mat != null:
-		fx_mode = "ring"
-	elif not mark and silhouette in ["flash", "disc", "none"] and _flash_mat != null:
-		fx_mode = "flash"
-	elif not mark and silhouette in ["arrow", "chevron"] and _chevron_mat != null:
-		fx_mode = "chevron"
+	var fx_mode := "std" if mark or _ring_mat == null else _sign_of(silhouette)
 	slot["fx_mode"] = fx_mode
 	if fx_mode == "ring":
 		node.material_override = _ring_mat
@@ -2156,6 +2166,39 @@ static func warm_views() -> Array[Node3D]:
 	lines.set_meta("no_shadow", true)
 	out.append(lines)
 	return out
+
+
+# The signs over a blow. Their shaders belong to this node alone, so only its own paint makes them ready.
+func warm_signs() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var shapes := _meshes.duplicate()
+	shapes["mark"] = _mark
+	for shape: String in shapes:
+		var sign_view := MeshInstance3D.new()
+		sign_view.mesh = shapes[shape]
+		sign_view.material_override = _sign_paint(shape)
+		sign_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(sign_view)
+	return out
+
+
+func _sign_paint(shape: String) -> ShaderMaterial:
+	match _sign_of(shape):
+		"ring":
+			return _ring_mat
+		"flash":
+			return _flash_mat
+		"chevron":
+			return _chevron_mat
+	return _glyphs[0].mat
+
+
+static func _sign_of(shape: String) -> String:
+	if shape in ["ring", "wave"]:
+		return "ring"
+	if shape in ["flash", "disc", "none"]:
+		return "flash"
+	return "chevron" if shape in ["arrow", "chevron"] else "std"
 
 
 static func _build_chain_pip_mesh() -> ArrayMesh:

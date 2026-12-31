@@ -22,9 +22,7 @@ const MAX_BRICK_M := 1.5
 const PREP_BUDGET_USEC := 2000
 const SWING_OPEN_DEG := 78.0
 const SWING_S := 0.45
-const HOUSING_OUTER := Vector3(20.0, 11.0, 14.0)
 const HOUSING_OPEN_CLEAR_M := 25.0
-const HOUSING_WALL_THICK := 1.0
 const HOUSING_LOD_MID_M := 110.0
 const HOUSING_LOD_FAR_M := 260.0
 const HOUSING_LOD_MARGIN_M := 8.0
@@ -335,10 +333,6 @@ const RECESS_STYLES := {
 
 static func known_housing(id: String) -> bool:
 	return HOUSINGS.has(id)
-
-
-static func housing_spec(id: String) -> Dictionary:
-	return HOUSINGS.get(id, {})
 
 
 static func known(id: String) -> bool:

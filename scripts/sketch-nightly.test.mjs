@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
+  acquireMachine,
   artifacts,
   BOT_SEEDS,
   buildPlan,
@@ -170,7 +171,7 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       "--fixed-fps",
       "90",
       "--path",
-      path.resolve("sketches/core-loop"),
+      outDir,
       "--script",
       "res://tools/bot_run.gd",
       "--",
@@ -180,9 +181,11 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       "--table=park",
     ]);
     assert.equal(plan.find((s) => s.kind === "fuzz").args.includes("--seeds=1-200"), true);
+    assert.equal(plan.find((s) => s.kind === "balance").args.includes("--size=nightly"), true);
     assert.equal(plan.filter((s) => s.kind === "perf").length, 3);
     assert.equal(plan.filter((s) => s.kind === "test").length, scripts.length * DEFAULT_RUNS);
-    for (const step of plan.filter((s) => s.command)) assert.ok(step.args.includes("--headless"));
+    for (const step of plan.filter((s) => s.command && s.kind !== "balance"))
+      assert.ok(step.args.includes("--headless"));
     assert.match(plan.find((s) => s.kind === "skip").reason, /headless-only/);
     assert.deepEqual(
       plan.filter((s) => s.kind === "test").map((s) => s.solo),
@@ -421,7 +424,8 @@ test("dry-run produces ordered plan without invoking runner", async () =>
     assert.deepEqual(result, { exit: 0, receipt: null });
     assert.equal(lines.length, plan.length);
     assert.match(lines[0], /bot completionist 1/);
-    assert.match(lines.at(-1), /run 3 \[solo\]/);
+    assert.match(lines.at(-2), /run 3 \[solo\]/);
+    assert.match(lines.at(-1), /item economy/);
     assert.equal(lines.filter((line) => line.startsWith("SKIP")).length, 1);
   }));
 
@@ -453,6 +457,32 @@ test("CLI dry-run never launches Godot", () => {
     exported.stdout,
     /does\/not\/exist\/nightly-godot" "--headless" "--path" "[^"]*" "--rendering/,
   );
+});
+
+test("the item economy step fails on an endless chain, a runaway build or a short run", () => {
+  const outDir = mkdtempSync(path.join(os.tmpdir(), "nightly-balance-"));
+  const report = (chains, loadouts, runaways = []) =>
+    writeFileSync(
+      path.join(outDir, "report.json"),
+      JSON.stringify({
+        rows: 9,
+        chains,
+        runaways,
+        loadouts: Array.from({ length: loadouts }, () => ({})),
+      }),
+    );
+  try {
+    report([], 1000);
+    assert.equal(artifacts({ kind: "balance", out: outDir }).balance.loadouts, 1000);
+    report([{ items: ["a", "b"] }], 1000);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /1 endless chains/);
+    report([], 1000, [{ parts: ["a"] }]);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /1 runaway builds/);
+    report([], 999);
+    assert.throws(() => artifacts({ kind: "balance", out: outDir }), /999 loadouts/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 test("artifact validation rejects missing seeds and hard fuzz violations", async () =>
@@ -695,3 +725,56 @@ test("export step links real templates into the isolated data home", async () =>
       rmSync(realData, { recursive: true, force: true });
     }
   }));
+
+test("buildPlan forwards custom directory to bot and fuzz steps", () => {
+  const customDir = "/tmp/custom-sketch-dir";
+  const plan = buildPlan(options, {
+    directory: customDir,
+    scripts: [],
+    baseline: {},
+    outDir: "/tmp/custom-nightly-out",
+    imported: true,
+  });
+  const botStep = plan.find((step) => step.kind === "bot");
+  const fuzzStep = plan.find((step) => step.kind === "fuzz");
+  assert.ok(botStep);
+  assert.ok(fuzzStep);
+  assert.equal(botStep.args[botStep.args.indexOf("--path") + 1], customDir);
+  assert.equal(fuzzStep.args[fuzzStep.args.indexOf("--path") + 1], customDir);
+});
+
+test("acquireMachine delegates to acquireSlot and rejects when wall deadline expires", async () => {
+  let released = false;
+  let passedOpts = null;
+  const release = await acquireMachine(Date.now() + 10_000, {
+    acquireSlot: async (opts) => {
+      passedOpts = opts;
+      return {
+        slot: "/tmp/slot-0",
+        waitMs: 0,
+        release: () => {
+          released = true;
+        },
+      };
+    },
+  });
+  assert.equal(passedOpts.pollMs, 2000);
+  release();
+  assert.equal(released, true);
+
+  let clock = 1000;
+  await assert.rejects(
+    () =>
+      acquireMachine(1500, {
+        now: () => clock,
+        sleep: async (ms) => {
+          clock += ms;
+        },
+        acquireSlot: async ({ sleep }) => {
+          await sleep(2000);
+          return { release: () => {} };
+        },
+      }),
+    /nightly wall budget exhausted/,
+  );
+});

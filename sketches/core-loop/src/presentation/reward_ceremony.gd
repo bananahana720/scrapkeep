@@ -398,7 +398,7 @@ func _next_card() -> void:
 	_arm(find)
 
 
-func _busy():
+func _busy() -> Variant:
 	return ctx.get("screen_busy") if ctx != null else null
 
 
@@ -861,7 +861,7 @@ func flush_pending() -> void:
 		return
 	if not _merge_seen() or not _pending_seen:
 		return
-	var err := SafeStore.write_atomic(_seen_path, JSON.stringify(_seen.keys()))
+	var err := SafeStore.write_kept(_seen_path, JSON.stringify(_seen.keys()))
 	_pending_seen = err != OK
 	last_error = "" if err == OK else "cannot save %s: %s" % [_seen_path, error_string(err)]
 

@@ -265,7 +265,7 @@ const RELAY_ID := "hold_the_relay"
 const RELAY_RING_M := 24.0
 
 
-static func _relay_model(ctx):
+static func _relay_model(ctx) -> Variant:
 	var world = ctx.root.get("world") if ctx.root != null else null
 	var director = world.get("events") if world != null else null
 	if director == null or not director.has_method("offer"):

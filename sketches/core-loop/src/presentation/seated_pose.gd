@@ -201,7 +201,7 @@ func step_now() -> void:
 
 
 # The place between their hands as last posed, in the world; null before the first pose.
-func held_at():
+func held_at() -> Variant:
 	return _hands
 
 

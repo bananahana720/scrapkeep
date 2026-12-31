@@ -16,6 +16,8 @@ test("full mode and empty changed-file list fail safe to full suite", () => {
     docs: true,
     node: true,
     godot: true,
+    ready: true,
+    models: true,
     godot_shards: 1,
     godot_matrix: "[1]",
     changedCount: 0,
@@ -140,4 +142,34 @@ test("composite actions under .github/actions trigger workflow surfaces and sele
     (file) => !listed.some((entry) => file === entry || file.startsWith(`${entry}/`)),
   );
   assert.deepEqual(missing, []);
+});
+
+test("the ready check runs for a change to the game and for a change to the check alone", () => {
+  assert.equal(classifyAffected(["sketches/core-loop/src/game.gd"]).ready, true);
+  for (const file of [
+    "scripts/ready.mjs",
+    "scripts/ready-warnings.json",
+    "scripts/load-check.mjs",
+  ]) {
+    const { ready, godot } = classifyAffected([file]);
+    assert.deepEqual({ ready, godot }, { ready: true, godot: false }, file);
+  }
+  assert.equal(classifyAffected(["README.md"]).ready, false);
+});
+
+test("model-check runs when models, registry, grain maps, model-check or workflows change", () => {
+  for (const file of [
+    "sketches/core-loop/assets/models/foo.glb",
+    "scripts/model-check.mjs",
+    "scripts/model-check.baseline.json",
+    "sketches/core-loop/assets/registry.json",
+    "sketches/core-loop/src/presentation/spillway_scenery.gd",
+    "sketches/core-loop/src/presentation/dig_scenery.gd",
+    "sketches/core-loop/src/world/enemy_camp_bodies.gd",
+    ".github/workflows/ci.yml",
+  ]) {
+    assert.equal(classifyAffected([file]).models, true, file);
+  }
+  assert.equal(classifyAffected(["README.md"]).models, false);
+  assert.equal(classifyAffected(["sketches/core-loop/src/ui/badge.gd"]).models, false);
 });

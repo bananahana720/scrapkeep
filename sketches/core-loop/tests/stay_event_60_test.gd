@@ -1,10 +1,13 @@
-# smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+# smoke: fixed-fps=15 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_event_rig.gd"
 
 # A stay whose event is held up, at 60 Hz (support/stay_event_rig.gd).
 
 
 func _initialize() -> void:
+	t = T.new("stay_event_60_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

@@ -13,7 +13,7 @@ const POOL_TOTAL := POOL_HW + POOL_FLAT
 const GROUND_OFFSET_M := 0.04
 const SEED_INIT := 0xE7EC71
 
-var _ctx = null
+var _ctx: Variant = null
 var _hw_mm: MultiMesh
 var _flat_mm: MultiMesh
 var _hw_items: Array = []
@@ -24,7 +24,7 @@ var _side_toggle := 1.0
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(ctx_ref) -> void:
+func setup(ctx_ref: Variant) -> void:
 	_ctx = ctx_ref
 	name = "WeaponEjectFx"
 	_rng.seed = SEED_INIT

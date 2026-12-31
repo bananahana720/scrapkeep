@@ -102,10 +102,14 @@ export function parseArgs(argv) {
   return args;
 }
 
+// quirk: without a sound output the music is worked out in script, which costs time in every picture; --sound does not.
+function silence(args) {
+  return args.sound ? [] : ["--audio-driver", "Dummy"];
+}
+
 export function gameArgv(args) {
   if (!args.selfPlay) return args.gameArgs;
-  const engine = args.sound ? [] : ["--audio-driver", "Dummy"];
-  return [...engine, "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
+  return [...silence(args), "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
 }
 
 export function selfPlayXdg(outDir, platform = "linux") {
@@ -468,6 +472,7 @@ function runBenchScene(args, env, outDir, platform, quiet) {
   mkdirSync(home, { recursive: true });
   const benchJson = path.join(outDir, `${args.scene}.json`);
   const engineArgs = [
+    ...silence(args),
     ...(args.headless
       ? ["--headless"]
       : ["--windowed", ...(args.keepVsync ? [] : ["--disable-vsync"])]),

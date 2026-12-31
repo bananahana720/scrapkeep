@@ -1,11 +1,9 @@
 extends RefCounted
 
-const Recipes := preload("res://src/world/park/park_recipes.gd")
 const INK := Color("182033")
 const LEATHER := Color("5d3430")
 const BRASS := Color("ffb53d")
 const CREAM := Color("fff3cb")
-const ENAMEL := Color("21c5b5")
 const LEAVES := [Color("188353"), Color("59ad3e"), Color("127269"), Color("97c444")]
 
 var _tool := SurfaceTool.new()
@@ -28,25 +26,6 @@ func _mount(parent: Node3D, label: String, mesh: ArrayMesh, two_sided := true) -
 	view.material_override = paint(two_sided)
 	parent.add_child(view)
 	return view
-
-
-func _ride(root: Node3D, label: String, pose: Transform3D, surface: ArrayMesh, material: Material = null) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = label
-	body.transform = pose
-	body.collision_layer = 0
-	body.set_collision_layer_value(Recipes.WORLD_LAYER, true)
-	body.collision_mask = 0
-	root.add_child(body)
-	var shell := _mount(body, "RollableShell", surface, false)
-	if material != null:
-		shell.material_override = material
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(surface.get_faces())
-	var collision := CollisionShape3D.new()
-	collision.shape = shape
-	body.add_child(collision)
-	return body
 
 
 func _begin() -> void:

@@ -31,6 +31,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const SweptRock := preload("res://src/world/swept_rock.gd")
 const TubeFind := preload("res://src/world/tube_find.gd")
 const BoreSkin := preload("res://src/world/water_tube.gdshader")
+const OutsideSkin := preload("res://src/world/tube_outside.gdshader")
 const GlassSkin := preload("res://src/world/tube_glass.gdshader")
 const IronColour := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_albedo.png")
 const IronNormal := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png")
@@ -468,6 +469,21 @@ class Course extends RefCounted:
 		var past := locate(point).x - total
 		return past > 0.0 and past < FOOT_AHEAD_M and point.y < top(total)
 
+	# contains() or under_lip(), for the price of one.
+	func holds(point: Vector3) -> bool:
+		var out := point - start
+		var ahead := out.dot(first.z)
+		if ahead <= straight and (return_m <= 0.0 or point.y <= bend_at.y):
+			if ahead < -mouth_m or absf(out.dot(first.x)) > _widest:
+				return false
+		var at := locate(point)
+		if at.x > total:
+			return at.x - total < FOOT_AHEAD_M and point.y < top(total)
+		if at.x < -mouth_m:
+			return false
+		var size := half(at.x)
+		return Vector2(at.y / size.x, at.z / size.y).length() <= 1.0
+
 	# The nearest place for a lens that keeps the rock out of the picture. It lets go smoothly
 	# past either end, so the lens never jumps as the ball flies in or out.
 	func hold(point: Vector3, inset: float, share := 1.0) -> Vector3:
@@ -617,7 +633,8 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var join := smoothstep(course.apron_m, course.apron_m - 4.0, depth)
 				point.y = lerpf(point.y, maxf(point.y, ramp), join * smoothstep(16.0, 10.0, lane))
 				var cross_slope := smoothstep(6.0, 10.0, lane)
-				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
+				# Its near side runs out as far as the apron does: a ball that comes a little beside the mouth meets it first.
+				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(maxf(course.apron_m, 5.6), 4.2, depth)
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:
@@ -687,7 +704,10 @@ func build_next() -> bool:
 		"bore_mesh":
 			_bore = _iron()
 			_bore.set_shader_parameter("cut_bore", cuts_foreground())
-			add_child(SweptRock.view("Bore", made, _bore))
+			var bore := SweptRock.view("Bore", made, _bore)
+			add_child(bore)
+			if cuts_foreground():
+				bore.add_child(_outside(bore.mesh))
 		"rock_mesh":
 			var stone := SweptRock.stone()
 			_cut(stone)
@@ -766,6 +786,21 @@ func _iron() -> ShaderMaterial:
 	skin.set_shader_parameter("lamp", Color(1.0, 0.74, 0.42))
 	_cut(skin)
 	return skin
+
+
+# A return tube stands free. Without an outside its near wall is not there for a player beside it, and the lit inside
+# behind looks like the way in. It throws no shadow, so the light inside stays as it is.
+func _outside(bore: Mesh) -> MeshInstance3D:
+	var skin := ShaderMaterial.new()
+	skin.shader = OutsideSkin
+	skin.set_shader_parameter("iron_colour", IronColour)
+	_cut(skin)
+	var out := MeshInstance3D.new()
+	out.name = "Outside"
+	out.mesh = bore
+	out.material_override = skin
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
 
 
 # Opens a surface where the windows are.

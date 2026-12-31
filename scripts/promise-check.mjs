@@ -100,6 +100,14 @@ const TOP_PARK_META_SKIP = new Set([
   "atlas",
   "landmark",
 ]);
+const AUX_META_SKIP = new Set([
+  "schema",
+  "ball_radius_m",
+  "glbs",
+  "limit_m",
+  "measured",
+  "split_h_m",
+]);
 const MAP_CONTAINER_KEYS = new Set(["event_odds", "templates", "fits", "glbs", "pilots", "maps"]);
 const CORE_SKIP_KEYS = new Set(["id", "category", "world", "stage", "zone", "owner"]);
 const GD_KEYWORDS = new Set([
@@ -158,16 +166,72 @@ const AUX_SPECS = [
   { rel: "src/presentation/work_machine_rows.json", aliases: ["work_machine_rows", "ROWS_PATH"] },
 ];
 const GD_STRING_RE = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
-const CALL_RE = /\b([a-zA-Z_]\w*)\s*\(/g;
-const DOT_READ_RE =
-  /(?:(?<![a-zA-Z_])|(?=\.))(?:([a-zA-Z_]\w*)\s*\.)?\.?([a-zA-Z_]\w*)\s*\.\s*([a-zA-Z_]\w*)\b(?!\s*\()|\.([a-zA-Z_]\w*)\b(?!\s*\()/g;
-const BRACKET_READ_RE =
-  /(?:\b([a-zA-Z_]\w*)\s*)?(?:\[\s*["']([a-zA-Z_]\w*)["']\s*\]|\.(?:get|has|erase|has_key|get_or_add)\(\s*["']([a-zA-Z_]\w*)["'])/g;
+const GD_STRING_LINE_RE = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
+const HASH_COMMENT_RE = /#[^\n]*/g;
+const ANCHORED_BRACKET_RE =
+  /(?:\[[ \t]*["']([a-zA-Z_]\w*)["'][ \t]*\]|\.(?:get|has|erase|has_key|get_or_add)\([ \t]*["']([a-zA-Z_]\w*)["'])/g;
+const MAY_READ_BRACKET = /[[(][ \t]*["'][a-zA-Z_]/;
 const REFLECT_CALL_RE =
-  /(?:Callable\([^,]+,\s*|call(?:_deferred)?\(\s*|connect\([^,]+,\s*)["']([a-zA-Z_]\w*)["']/g;
-const CONNECT_HANDLER_RE = /\.connect\(\s*(?:self\s*\.\s*)?([A-Za-z_]\w*)\b/g;
+  /(?:Callable\([^,\n]+,[ \t]*|call(?:_deferred)?\([ \t]*|connect\([^,\n]+,[ \t]*)["']([a-zA-Z_]\w*)["']/g;
+const CONNECT_HANDLER_RE = /\.connect\([ \t]*(?:self[ \t]*\.[ \t]*)?([A-Za-z_]\w*)\b/g;
 const QUOTE_RE = /["']([a-zA-Z_]\w*)["']/g;
 const IDENT_RE = /\b[a-zA-Z_]\w*\b/g;
+const FUNC_RE = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
+const TOP_LEVEL_CLOSE_RE = /^(?:const|var|static\s+var|signal|enum|class\s)/;
+const PRELOAD_RE = /preload\([ \t]*["']res:\/\/([^"'\n]+)["'][ \t]*\)/;
+const EMPTY_SET = new Set();
+
+function extractLineRange(text, startLine, endLine, out) {
+  let lineNo = 1;
+  let pos = 0;
+  const len = text.length;
+  while (lineNo < startLine && pos < len) {
+    const nl = text.indexOf("\n", pos);
+    if (nl < 0) return;
+    pos = nl + 1;
+    lineNo += 1;
+  }
+  while (lineNo < endLine && pos <= len) {
+    const nl = text.indexOf("\n", pos);
+    const lineEnd = nl < 0 ? len : nl;
+    const code = stripComment(text.slice(pos, lineEnd));
+    if (firstNonSpace(code) >= 0) out.push(code);
+    if (nl < 0) break;
+    pos = nl + 1;
+    lineNo += 1;
+  }
+}
+
+class GdScope {
+  constructor(rawText, name, rel, line, endLine, lineSpans) {
+    if (name !== null) {
+      this.name = name;
+      this.rel = rel;
+    }
+    this.line = line;
+    this.reads = EMPTY_SET;
+    this.optionGate = null;
+    this.rawText = rawText;
+    this.endLine = endLine;
+    this.lineSpans = lineSpans;
+    this.cachedLines = null;
+  }
+
+  get lines() {
+    if (this.cachedLines === null) {
+      const out = [];
+      if (this.lineSpans !== null) {
+        for (let s = 0; s < this.lineSpans.length; s += 2) {
+          extractLineRange(this.rawText, this.lineSpans[s], this.lineSpans[s + 1], out);
+        }
+      } else {
+        extractLineRange(this.rawText, this.line, this.endLine, out);
+      }
+      this.cachedLines = out;
+    }
+    return this.cachedLines;
+  }
+}
 
 const PARK_TABLE_ALIASES = {
   survival_rows: ["survival_rows", "survival_sites"],
@@ -241,7 +305,7 @@ function stripComment(line) {
 
 function maskLineStrings(line) {
   if (!line.includes('"') && !line.includes("'")) return line;
-  return line.replace(GD_STRING_RE, (m) => " ".repeat(m.length));
+  return line.replace(GD_STRING_RE, " ");
 }
 
 function extractBalanced(text, openIdx) {
@@ -289,178 +353,674 @@ function lineHasIdent(line, name) {
   return false;
 }
 
+function fileHasIdentLine(file, name) {
+  const text = file.text;
+  const len = text.length;
+  for (let at = text.indexOf(name); at >= 0;) {
+    const start = text.lastIndexOf("\n", at) + 1;
+    const end = text.indexOf("\n", at);
+    const code = stripComment(text.slice(start, end < 0 ? len : end));
+    if (code.includes(name) && lineHasIdent(code, name)) return true;
+    at = end < 0 ? -1 : text.indexOf(name, end + 1);
+  }
+  return false;
+}
+
+// quirk: one search per script for all the names the tables ask for costs far less than one per name.
+function namesIn(file, names) {
+  if (!names.size) return names;
+  const word = file.askedRe ?? new RegExp(`\\b(?:${[...names].join("|")})\\b`, "g");
+  return new Set(file.text.match(word) ?? []);
+}
+
+function mayHold(file, name) {
+  if (!file.asked?.has(name)) return file.text.includes(name);
+  file.held ??= namesIn(file, file.asked);
+  return file.held.has(name);
+}
+
 function hasIdent(file, name) {
+  if (!name) return false;
   let found = file.identCache.get(name);
   if (found === undefined) {
     found =
       name === path.basename(file.rel, ".gd") ||
-      (file.text.includes(name) &&
-        [file.preamble, ...file.funcs].some((scope) =>
-          scope.lines.some((line) => line.includes(name) && lineHasIdent(line, name)),
-        ));
+      (mayHold(file, name) && fileHasIdentLine(file, name));
     file.identCache.set(name, found);
   }
   return found;
 }
 
-function scanLineInto(rawLine, scope) {
-  const line = stripComment(rawLine);
-  if (!line.trim()) return "";
-  const masked = maskLineStrings(line);
-  if (line.includes("(")) {
-    CALL_RE.lastIndex = 0;
-    let c;
-    while ((c = CALL_RE.exec(masked)) !== null) {
-      if (!GD_KEYWORDS.has(c[1])) scope.calls.add(c[1]);
+const isAlpha = (code) => (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || code === 95;
+const isWord = (code) => isAlpha(code) || (code >= 48 && code <= 57);
+const isSpace = (code) =>
+  code === 32 || code === 9 || ((code < 32 || code > 127) && /\s/.test(String.fromCharCode(code)));
+const isLineSpace = (code) => code === 32 || code === 9 || code === 13;
+
+function firstNonSpace(line) {
+  for (let i = 0; i < line.length; i += 1) {
+    if (!isSpace(line.charCodeAt(i))) return i;
+  }
+  return -1;
+}
+
+function stripChunkComments(chunk) {
+  let out = "";
+  let prev = 0;
+  const len = chunk.length;
+  for (let h = chunk.indexOf("#"); h >= 0;) {
+    const start = chunk.lastIndexOf("\n", h) + 1;
+    const end = chunk.indexOf("\n", h);
+    const lineEnd = end < 0 ? len : end;
+    out += chunk.slice(prev, start) + stripComment(chunk.slice(start, lineEnd));
+    prev = lineEnd;
+    h = end < 0 ? -1 : chunk.indexOf("#", end + 1);
+  }
+  return prev === 0 ? chunk : out + chunk.slice(prev);
+}
+
+function hashForward(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  }
+  return h;
+}
+
+function hashBackward(str) {
+  let h = 2166136261;
+  for (let i = str.length - 1; i >= 0; i -= 1) {
+    h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  }
+  return h;
+}
+
+function nextPow2(n) {
+  let size = 32;
+  while (size < n) size <<= 1;
+  return size;
+}
+
+function eqSlice(text, start, len, target) {
+  if (target.length !== len) return false;
+  for (let i = 0; i < len; i += 1) {
+    if (text.charCodeAt(start + i) !== target.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+function buildSliceTable(names, hashFn, skipSet = null) {
+  const size = nextPow2(names.length * 3);
+  const mask = size - 1;
+  const ids = new Int32Array(size).fill(-1);
+  const hashes = new Int32Array(size);
+  for (let id = 0; id < names.length; id += 1) {
+    const name = names[id];
+    if (skipSet?.has(name)) continue;
+    const h = hashFn(name);
+    let slot = h & mask;
+    while (ids[slot] !== -1) slot = (slot + 1) & mask;
+    ids[slot] = id;
+    hashes[slot] = h;
+  }
+  return { names, ids, hashes, mask };
+}
+
+function lookupSlice(table, text, start, len, h) {
+  const { names, ids, hashes, mask } = table;
+  let slot = h & mask;
+  while (true) {
+    const id = ids[slot];
+    if (id === -1) return -1;
+    if (hashes[slot] === h && eqSlice(text, start, len, names[id])) return id;
+    slot = (slot + 1) & mask;
+  }
+}
+
+function buildWantedFilter(wantedKeys) {
+  if (!wantedKeys) return null;
+  const rhsSet = new Set();
+  const rhsToId = new Map();
+  const rhsNames = [];
+  const dotMap = new Map();
+  for (const key of wantedKeys) {
+    if (!key) continue;
+    const dot = key.indexOf(".");
+    const rhs = dot >= 0 ? key.slice(dot + 1) : key;
+    if (!rhs) continue;
+    if (!rhsToId.has(rhs)) {
+      rhsToId.set(rhs, rhsNames.length);
+      rhsNames.push(rhs);
+      rhsSet.add(rhs);
     }
-    if (
-      line.includes("call(") ||
-      line.includes("call_deferred(") ||
-      line.includes("Callable(") ||
-      line.includes("connect(")
-    ) {
-      REFLECT_CALL_RE.lastIndex = 0;
-      let r;
-      while ((r = REFLECT_CALL_RE.exec(line)) !== null) scope.calls.add(r[1]);
-      if (line.includes(".connect(")) {
-        CONNECT_HANDLER_RE.lastIndex = 0;
-        let h;
-        while ((h = CONNECT_HANDLER_RE.exec(masked)) !== null) scope.calls.add(h[1]);
+    if (dot >= 0) {
+      const lhs = key.slice(0, dot);
+      let parents = dotMap.get(rhs);
+      if (!parents) {
+        parents = new Map();
+        dotMap.set(rhs, parents);
       }
+      parents.set(lhs, key);
     }
   }
-  if (line.includes(".")) {
-    DOT_READ_RE.lastIndex = 0;
-    let d;
-    while ((d = DOT_READ_RE.exec(masked)) !== null) {
-      if (d[2] && d[3]) {
-        scope.reads.add(`${d[2]}.${d[3]}`);
-        scope.reads.add(d[3]);
-      } else if (d[4]) scope.reads.add(d[4]);
-    }
+  const rhsIsWanted = new Uint8Array(rhsNames.length);
+  const rhsDotParents = new Array(rhsNames.length);
+  for (let i = 0; i < rhsNames.length; i += 1) {
+    const name = rhsNames[i];
+    if (wantedKeys.has(name)) rhsIsWanted[i] = 1;
+    rhsDotParents[i] = dotMap.get(name) ?? null;
   }
-  if (
-    line.includes("[") ||
-    line.includes(".get(") ||
-    line.includes(".has(") ||
-    line.includes(".erase(")
-  ) {
-    BRACKET_READ_RE.lastIndex = 0;
-    let b;
-    while ((b = BRACKET_READ_RE.exec(line)) !== null) {
-      const k = b[2] ?? b[3];
-      if (!k) continue;
-      scope.reads.add(k);
-      if (b[1]) scope.reads.add(`${b[1]}.${k}`);
-    }
-  }
-  return line;
+  const rhsTable = buildSliceTable(rhsNames, hashForward);
+  return { keys: wantedKeys, rhsSet, dotMap, rhsTable, rhsNames, rhsIsWanted, rhsDotParents };
 }
 
-function makeScope() {
-  return { reads: new Set(), calls: new Set(), lines: [], optionGate: null };
+function addRead(scope, key) {
+  if (scope.reads === EMPTY_SET) scope.reads = new Set();
+  scope.reads.add(key);
 }
 
-function parseGdFile(rel, rawText, offOptions) {
-  const rawLines = rawText.split("\n");
-  const preamble = makeScope();
-  const funcs = [];
-  const preloadSet = new Set();
-  let cur = null;
-  for (let i = 0; i < rawLines.length; i += 1) {
-    const raw = rawLines[i];
-    const header = raw.match(/^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/);
-    if (header && header[1].length === 0) {
-      cur = { name: header[2], rel, line: i + 1, ...makeScope() };
-      funcs.push(cur);
-      const code = scanLineInto(raw, cur);
-      if (code) cur.lines.push(code);
+function recordRead(scope, rhs, lhs, filter) {
+  if (!filter) {
+    addRead(scope, rhs);
+    if (lhs) addRead(scope, `${lhs}.${rhs}`);
+    return;
+  }
+  if (filter.keys.has(rhs)) addRead(scope, rhs);
+  if (lhs) {
+    const full = filter.dotMap.get(rhs)?.get(lhs);
+    if (full) addRead(scope, full);
+  }
+}
+
+function recordCallEdgeById(calleeId, scopeId, graph) {
+  if (scopeId < 0) {
+    graph.pinnedAlive[calleeId] = 1;
+    return;
+  }
+  if (calleeId === scopeId || graph.pinnedAlive[calleeId]) return;
+  let callees = graph.calleesOf[scopeId];
+  if (!callees) {
+    graph.calleesOf[scopeId] = [calleeId];
+    graph.inDegree[calleeId] += 1;
+    return;
+  }
+  if (Array.isArray(callees)) {
+    if (callees.includes(calleeId)) return;
+    if (callees.length < 16) {
+      callees.push(calleeId);
+    } else {
+      callees = new Set(callees);
+      callees.add(calleeId);
+      graph.calleesOf[scopeId] = callees;
+    }
+    graph.inDegree[calleeId] += 1;
+  } else if (!callees.has(calleeId)) {
+    callees.add(calleeId);
+    graph.inDegree[calleeId] += 1;
+  }
+}
+
+function recordCallEdge(calleeName, scopeId, graph) {
+  const calleeId = graph.nameToId.get(calleeName);
+  if (calleeId !== undefined) recordCallEdgeById(calleeId, scopeId, graph);
+}
+
+function lhsBefore(masked, dot, minPos) {
+  let lEnd = dot;
+  while (lEnd > minPos && isLineSpace(masked.charCodeAt(lEnd - 1))) lEnd -= 1;
+  let lStart = lEnd;
+  while (lStart > minPos && isWord(masked.charCodeAt(lStart - 1))) lStart -= 1;
+  while (lStart < lEnd && !isAlpha(masked.charCodeAt(lStart))) lStart += 1;
+  if (lStart < lEnd && (lStart === 0 || !isAlpha(masked.charCodeAt(lStart - 1)))) {
+    return masked.slice(lStart, lEnd);
+  }
+  return "";
+}
+
+function lhsWordBefore(code, at) {
+  let lEnd = at;
+  while (lEnd > 0 && isLineSpace(code.charCodeAt(lEnd - 1))) lEnd -= 1;
+  let lStart = lEnd;
+  while (lStart > 0 && isWord(code.charCodeAt(lStart - 1))) lStart -= 1;
+  if (lStart < lEnd && isAlpha(code.charCodeAt(lStart))) return code.slice(lStart, lEnd);
+  return "";
+}
+
+function recordFilteredDotRead(scope, id, lhs, filter) {
+  if (filter.rhsIsWanted[id]) addRead(scope, filter.rhsNames[id]);
+  if (lhs) {
+    const full = filter.rhsDotParents[id].get(lhs);
+    if (full) addRead(scope, full);
+  }
+}
+
+// quirk: matches the exact non-overlapping 3-part, 2-part, and leading-dot semantics of the original dot-read scan.
+function scanFileDotReads(masked, scopeEnds, scopeObjs, filter) {
+  const len = masked.length;
+  const rhsTable = filter ? filter.rhsTable : null;
+  let pos = 0;
+  let si = 0;
+  let curEnd = scopeEnds[0];
+  let scope = scopeObjs[0];
+  while (pos < len) {
+    const dot = masked.indexOf(".", pos);
+    if (dot < 0) break;
+    while (dot >= curEnd) {
+      si += 1;
+      curEnd = scopeEnds[si];
+      scope = scopeObjs[si];
+    }
+    let r1Start = dot + 1;
+    while (r1Start < len && isLineSpace(masked.charCodeAt(r1Start))) r1Start += 1;
+    if (r1Start >= len) break;
+    const c1 = masked.charCodeAt(r1Start);
+    if (!isAlpha(c1)) {
+      pos = dot + 1;
       continue;
     }
-    if (
-      cur &&
-      raw.trim() !== "" &&
-      !/^[ \t]/.test(raw) &&
-      /^(?:const|var|static\s+var|signal|enum|class\s)/.test(raw)
-    ) {
-      cur = null;
+    let r1End = r1Start + 1;
+    let h1 = Math.imul(2166136261 ^ c1, 16777619);
+    while (r1End < len) {
+      const c = masked.charCodeAt(r1End);
+      if (!isWord(c)) break;
+      h1 = Math.imul(h1 ^ c, 16777619);
+      r1End += 1;
     }
-    const target = cur ?? preamble;
-    const code = scanLineInto(raw, target);
-    if (!code) continue;
-    target.lines.push(code);
-    if (!cur && code.includes("preload(")) {
-      const pm = code.match(/preload\(\s*["']res:\/\/([^"']+)["']\s*\)/);
-      if (pm) preloadSet.add(pm[1]);
-    }
-    if (cur && !cur.optionGate && offOptions.size > 0 && code.includes("option(")) {
-      for (const opt of offOptions) {
-        if (
-          code.includes(`option("${opt}") != "on"`) ||
-          code.includes(`option('${opt}') != 'on'`) ||
-          code.includes(`option("${opt}") == "off"`)
-        ) {
-          cur.optionGate = opt;
-          break;
+    let after1 = r1End;
+    while (after1 < len && isLineSpace(masked.charCodeAt(after1))) after1 += 1;
+    const r1IsCall = after1 < len && masked.charCodeAt(after1) === 40;
+    if (r1Start === dot + 1 && after1 < len && masked.charCodeAt(after1) === 46) {
+      let r2Start = after1 + 1;
+      while (r2Start < len && isLineSpace(masked.charCodeAt(r2Start))) r2Start += 1;
+      if (r2Start < len) {
+        const c2 = masked.charCodeAt(r2Start);
+        if (isAlpha(c2)) {
+          let r2End = r2Start + 1;
+          let h2 = Math.imul(2166136261 ^ c2, 16777619);
+          while (r2End < len) {
+            const c = masked.charCodeAt(r2End);
+            if (!isWord(c)) break;
+            h2 = Math.imul(h2 ^ c, 16777619);
+            r2End += 1;
+          }
+          let after2 = r2End;
+          while (after2 < len && isLineSpace(masked.charCodeAt(after2))) after2 += 1;
+          if (after2 >= len || masked.charCodeAt(after2) !== 40) {
+            if (rhsTable) {
+              const id = lookupSlice(rhsTable, masked, r2Start, r2End - r2Start, h2);
+              if (id >= 0) {
+                const lhs = filter.rhsDotParents[id] !== null ? masked.slice(r1Start, r1End) : "";
+                recordFilteredDotRead(scope, id, lhs, filter);
+              }
+            } else {
+              recordRead(scope, masked.slice(r2Start, r2End), masked.slice(r1Start, r1End), null);
+            }
+            pos = r2End;
+            continue;
+          }
         }
       }
     }
+    if (r1Start === dot + 1) {
+      if (!r1IsCall) {
+        if (rhsTable) {
+          const id = lookupSlice(rhsTable, masked, r1Start, r1End - r1Start, h1);
+          if (id >= 0) {
+            const lhs = filter.rhsDotParents[id] !== null ? lhsBefore(masked, dot, pos) : "";
+            recordFilteredDotRead(scope, id, lhs, filter);
+          }
+        } else {
+          recordRead(scope, masked.slice(r1Start, r1End), lhsBefore(masked, dot, pos), null);
+        }
+      }
+      pos = r1End;
+    } else {
+      const lhs = lhsBefore(masked, dot, pos);
+      if (lhs) {
+        if (!r1IsCall) {
+          if (rhsTable) {
+            const id = lookupSlice(rhsTable, masked, r1Start, r1End - r1Start, h1);
+            if (id >= 0) {
+              recordFilteredDotRead(
+                scope,
+                id,
+                filter.rhsDotParents[id] !== null ? lhs : "",
+                filter,
+              );
+            }
+          } else {
+            recordRead(scope, masked.slice(r1Start, r1End), lhs, null);
+          }
+        }
+        pos = r1End;
+      } else {
+        pos = dot + 1;
+      }
+    }
   }
-  const allReads = new Set(preamble.reads);
+}
+
+function makeLineTracker(text, scopeLines) {
+  let cursor = 0;
+  let lineNo = 1;
+  let si = 0;
+  const lastScope = scopeLines.length - 1;
+  return (offset) => {
+    while (cursor < offset) {
+      const nl = text.indexOf("\n", cursor);
+      if (nl < 0 || nl >= offset) {
+        cursor = offset;
+        break;
+      }
+      lineNo += 1;
+      cursor = nl + 1;
+    }
+    while (si < lastScope && lineNo >= scopeLines[si + 1]) si += 1;
+    return si;
+  };
+}
+
+function collectFileScopes(masked, nameToId, idToName) {
+  const len = masked.length;
+  const names = [];
+  const ends = [];
+  const ids = [];
+  const lines = [];
+  let pos = 0;
+  let lineNo = 1;
+  let inFunc = false;
+  let curStart = 0;
+  let curName = null;
+  let curId = -1;
+  let curLine = 1;
+  while (pos < len) {
+    const c0 = masked.charCodeAt(pos);
+    if (c0 === 102 || c0 === 115 || (inFunc && (c0 === 99 || c0 === 118 || c0 === 101))) {
+      const nl = masked.indexOf("\n", pos);
+      const lineEnd = nl < 0 ? len : nl;
+      const raw = masked.slice(pos, lineEnd);
+      if (c0 === 102 || c0 === 115) {
+        const m = FUNC_RE.exec(raw);
+        if (m) {
+          if (pos > curStart || curName !== null) {
+            names.push(curName);
+            ends.push(pos);
+            ids.push(curId);
+            lines.push(curLine);
+          }
+          curName = m[1];
+          curStart = pos;
+          curLine = lineNo;
+          inFunc = true;
+          if (GODOT_VIRTUALS.has(curName)) {
+            curId = -1;
+          } else {
+            let id = nameToId.get(curName);
+            if (id === undefined) {
+              id = idToName.length;
+              nameToId.set(curName, id);
+              idToName.push(curName);
+            }
+            curId = id;
+          }
+          if (nl < 0) break;
+          pos = nl + 1;
+          lineNo += 1;
+          continue;
+        }
+      }
+      if (inFunc && TOP_LEVEL_CLOSE_RE.test(raw)) {
+        names.push(curName);
+        ends.push(pos);
+        ids.push(curId);
+        lines.push(curLine);
+        curName = null;
+        curStart = pos;
+        curLine = lineNo;
+        curId = -1;
+        inFunc = false;
+      }
+      if (nl < 0) break;
+      pos = nl + 1;
+      lineNo += 1;
+    } else {
+      const nl = masked.indexOf("\n", pos);
+      if (nl < 0) break;
+      pos = nl + 1;
+      lineNo += 1;
+    }
+  }
+  if (len > curStart || curName !== null || names.length === 0) {
+    names.push(curName);
+    ends.push(len);
+    ids.push(curId);
+    lines.push(curLine);
+  }
+  return { names, ends, ids, lines };
+}
+
+function parseGdFile(rel, rawText, code, masked, hasQuote, scopes, offOptionChecks, filter, graph) {
+  const { names, ends, ids, lines } = scopes;
+  const scopeCount = names.length;
+  const preambleLineSpans = [];
+  const preamble = new GdScope(rawText, null, rel, 1, 0, preambleLineSpans);
+  const funcs = [];
+  const scopeObjs = new Array(scopeCount);
+  for (let i = 0; i < scopeCount; i += 1) {
+    const startLine = lines[i];
+    const endLine = i + 1 < scopeCount ? lines[i + 1] : Number.MAX_SAFE_INTEGER;
+    if (names[i] === null) {
+      preambleLineSpans.push(startLine, endLine);
+      scopeObjs[i] = preamble;
+    } else {
+      const fn = new GdScope(rawText, names[i], rel, startLine, endLine, null);
+      funcs.push(fn);
+      scopeObjs[i] = fn;
+    }
+  }
+  const preloadSet = new Set();
+  const firstParen = masked.indexOf("(");
+  if (firstParen >= 0) {
+    const fnTable = graph.fnTable;
+    let si = 0;
+    let curEnd = ends[0];
+    let scopeId = ids[0];
+    for (let at = firstParen; at >= 0; at = masked.indexOf("(", at + 1)) {
+      while (at >= curEnd) {
+        si += 1;
+        curEnd = ends[si];
+        scopeId = ids[si];
+      }
+      let end = at;
+      while (end > 0 && isLineSpace(masked.charCodeAt(end - 1))) end -= 1;
+      let start = end;
+      let h = 2166136261;
+      while (start > 0) {
+        const c = masked.charCodeAt(start - 1);
+        if (!isWord(c)) break;
+        h = Math.imul(h ^ c, 16777619);
+        start -= 1;
+      }
+      if (start < end) {
+        const ch = masked.charCodeAt(start);
+        if (ch < 48 || ch > 57) {
+          const calleeId = lookupSlice(fnTable, masked, start, end - start, h);
+          if (calleeId >= 0) recordCallEdgeById(calleeId, scopeId, graph);
+        }
+      }
+    }
+    if (masked.includes(".connect(")) {
+      let si2 = 0;
+      let curEnd2 = ends[0];
+      CONNECT_HANDLER_RE.lastIndex = 0;
+      let h;
+      while ((h = CONNECT_HANDLER_RE.exec(masked)) !== null) {
+        while (h.index >= curEnd2) {
+          si2 += 1;
+          curEnd2 = ends[si2];
+        }
+        recordCallEdge(h[1], ids[si2], graph);
+      }
+    }
+    if (
+      hasQuote &&
+      (code.includes("connect(") ||
+        code.includes("call(") ||
+        code.includes("call_deferred(") ||
+        code.includes("Callable("))
+    ) {
+      const scopeAt = makeLineTracker(code, lines);
+      REFLECT_CALL_RE.lastIndex = 0;
+      let r;
+      while ((r = REFLECT_CALL_RE.exec(code)) !== null) {
+        recordCallEdge(r[1], ids[scopeAt(r.index)], graph);
+      }
+    }
+    if (hasQuote && code.includes("preload(")) {
+      const scopeAt = makeLineTracker(code, lines);
+      for (let at = code.indexOf("preload("); at >= 0;) {
+        const siPre = scopeAt(at);
+        const nl = code.indexOf("\n", at);
+        if (names[siPre] === null) {
+          const lineStart = code.lastIndexOf("\n", at) + 1;
+          const pm = PRELOAD_RE.exec(code.slice(lineStart, nl < 0 ? code.length : nl));
+          if (pm) preloadSet.add(pm[1]);
+        }
+        at = nl < 0 ? -1 : code.indexOf("preload(", nl + 1);
+      }
+    }
+    if (hasQuote && offOptionChecks.length > 0 && code.includes("option(")) {
+      const scopeAt = makeLineTracker(code, lines);
+      for (let at = code.indexOf("option("); at >= 0;) {
+        const siOpt = scopeAt(at);
+        const nl = code.indexOf("\n", at);
+        const target = scopeObjs[siOpt];
+        if (names[siOpt] !== null && !target.optionGate) {
+          const lineStart = code.lastIndexOf("\n", at) + 1;
+          const line = code.slice(lineStart, nl < 0 ? code.length : nl);
+          for (const check of offOptionChecks) {
+            if (line.includes(check.a) || line.includes(check.b) || line.includes(check.c)) {
+              target.optionGate = check.opt;
+              break;
+            }
+          }
+        }
+        at = nl < 0 ? -1 : code.indexOf("option(", nl + 1);
+      }
+    }
+  }
+  scanFileDotReads(masked, ends, scopeObjs, filter);
+  if (
+    hasQuote &&
+    (code.includes("[") ||
+      (firstParen >= 0 &&
+        (code.includes(".get(") || code.includes(".has(") || code.includes(".erase(")))) &&
+    MAY_READ_BRACKET.test(code)
+  ) {
+    const scopeAt = makeLineTracker(code, lines);
+    ANCHORED_BRACKET_RE.lastIndex = 0;
+    let b;
+    while ((b = ANCHORED_BRACKET_RE.exec(code)) !== null) {
+      const k = b[1] ?? b[2];
+      if (!k) continue;
+      if (filter && !filter.rhsSet.has(k)) continue;
+      if (b[0].startsWith(".get_or_add(") || b[0].startsWith(".has_key(")) {
+        const lineStart = code.lastIndexOf("\n", b.index) + 1;
+        const nl = code.indexOf("\n", b.index);
+        const ln = code.slice(lineStart, nl < 0 ? code.length : nl);
+        if (
+          !ln.includes("[") &&
+          !ln.includes(".get(") &&
+          !ln.includes(".has(") &&
+          !ln.includes(".erase(")
+        ) {
+          continue;
+        }
+      }
+      const lhs = !filter || filter.dotMap.has(k) ? lhsWordBefore(code, b.index) : "";
+      recordRead(scopeObjs[scopeAt(b.index)], k, lhs, filter);
+    }
+  }
+  const allReads = preamble.reads.size > 0 ? new Set(preamble.reads) : new Set();
   for (const fn of funcs) {
-    fn.calls.delete(fn.name);
-    for (const r of fn.reads) allReads.add(r);
+    if (fn.reads.size > 0) for (const r of fn.reads) allReads.add(r);
   }
   return { rel, text: rawText, preamble, funcs, preloadSet, allReads, identCache: new Map() };
 }
 
-export function indexGdSource(sketchDir) {
+function finalizeDeadFuncs(graph) {
+  const { idToName, pinnedAlive, inDegree, calleesOf } = graph;
+  const count = idToName.length;
+  // quirk: Kahn's in-degree decrement preserves mutually recursive cycles just like the greatest fixed point.
+  const queue = [];
+  for (let id = 0; id < count; id += 1) {
+    if (!pinnedAlive[id] && inDegree[id] === 0) queue.push(id);
+  }
+  for (let q = 0; q < queue.length; q += 1) {
+    const callees = calleesOf[queue[q]];
+    if (!callees) continue;
+    for (const v of callees) {
+      inDegree[v] -= 1;
+      if (inDegree[v] === 0 && !pinnedAlive[v]) queue.push(v);
+    }
+  }
+  const deadFuncs = new Set();
+  for (const id of queue) deadFuncs.add(idToName[id]);
+  return deadFuncs;
+}
+
+export function indexGdSource(sketchDir, texts = new Map(), wantedKeys = null) {
   const srcDir = path.join(sketchDir, "src");
+  const tuningRel = "src/movement/tuning.gd";
   const tuningPath = path.join(srcDir, "movement", "tuning.gd");
-  const offOptions = existsSync(tuningPath)
-    ? parseOffDefaultOptions(readFileSync(tuningPath, "utf8"))
-    : new Set();
+  const tuningText =
+    texts.get(tuningRel) ?? (existsSync(tuningPath) ? readFileSync(tuningPath, "utf8") : null);
+  const offOptions = tuningText !== null ? parseOffDefaultOptions(tuningText) : new Set();
   const files = [];
   if (!existsSync(srcDir)) return { files, offOptions, deadFuncs: new Set(), readIndex: new Map() };
+  const rawFiles = [];
+  const nameToId = new Map();
+  const idToName = [];
   for (const entry of walkEntries(srcDir)) {
     if (entry.dir || path.extname(entry.rel) !== ".gd") continue;
     const rel = `src/${entry.rel.split(path.sep).join("/")}`;
     if (VALIDATOR_FILES.has(rel) || rel.startsWith("src/dev/")) continue;
-    files.push(parseGdFile(rel, readFileSync(entry.full, "utf8"), offOptions));
+    const text = texts.get(rel) ?? readFileSync(entry.full, "utf8");
+    const hasHash = text.includes("#");
+    const hasRawQuote = text.includes('"') || text.includes("'");
+    let code;
+    if (!hasHash) code = text;
+    else if (!hasRawQuote) code = text.replace(HASH_COMMENT_RE, "");
+    else code = stripChunkComments(text);
+    const hasQuote = hasRawQuote && (code === text || code.includes('"') || code.includes("'"));
+    const masked = hasQuote ? code.replace(GD_STRING_LINE_RE, " ") : code;
+    const scopes = collectFileScopes(masked, nameToId, idToName);
+    rawFiles.push({ rel, text, code, masked, hasQuote, scopes });
   }
-  const callersByName = new Map();
-  const addCaller = (callee, caller) => {
-    let s = callersByName.get(callee);
-    if (!s) {
-      s = new Set();
-      callersByName.set(callee, s);
-    }
-    s.add(caller);
+  const fnCount = idToName.length;
+  const graph = {
+    nameToId,
+    idToName,
+    fnTable: buildSliceTable(idToName, hashBackward, GD_KEYWORDS),
+    pinnedAlive: new Uint8Array(fnCount),
+    inDegree: new Int32Array(fnCount),
+    calleesOf: new Array(fnCount),
   };
-  const allNames = new Set();
-  for (const file of files) {
-    for (const c of file.preamble.calls) addCaller(c, "<preamble>");
-    for (const fn of file.funcs) {
-      allNames.add(fn.name);
-      for (const c of fn.calls) addCaller(c, fn.name);
-    }
+  const offOptionChecks = [...offOptions].map((opt) => ({
+    opt,
+    a: `option("${opt}") != "on"`,
+    b: `option('${opt}') != 'on'`,
+    c: `option("${opt}") == "off"`,
+  }));
+  const filter = buildWantedFilter(wantedKeys);
+  for (let i = 0; i < rawFiles.length; i += 1) {
+    const { rel, text, code, masked, hasQuote, scopes } = rawFiles[i];
+    rawFiles[i] = null;
+    files.push(
+      parseGdFile(rel, text, code, masked, hasQuote, scopes, offOptionChecks, filter, graph),
+    );
   }
-  const deadFuncs = new Set();
-  for (const name of allNames) {
-    if (!GODOT_VIRTUALS.has(name) && !callersByName.has(name)) deadFuncs.add(name);
-  }
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const name of allNames) {
-      if (deadFuncs.has(name) || GODOT_VIRTUALS.has(name)) continue;
-      const callers = callersByName.get(name);
-      if (callers && ![...callers].some((c) => c === "<preamble>" || !deadFuncs.has(c))) {
-        deadFuncs.add(name);
-        changed = true;
-      }
-    }
-  }
+  const deadFuncs = finalizeDeadFuncs(graph);
   const readIndex = new Map();
   for (const file of files) {
     for (const r of file.allReads) {
@@ -603,7 +1163,9 @@ export function collectTables(sketchDir) {
 }
 
 function hasAlias(file, aliases) {
-  return aliases.some((name) => file.allReads.has(name) || hasIdent(file, name));
+  for (const name of aliases) if (file.allReads.has(name)) return true;
+  for (const name of aliases) if (hasIdent(file, name)) return true;
+  return false;
 }
 
 function parentLineHasKey(lines, pKey, k) {
@@ -622,6 +1184,30 @@ function parentLineHasKey(lines, pKey, k) {
   return false;
 }
 
+function hasAliasFast(file, aliases) {
+  for (const name of aliases) if (file.allReads.has(name)) return true;
+  if (file.held !== undefined) {
+    for (const name of aliases) if (file.held.has(name) && hasIdent(file, name)) return true;
+  }
+  return false;
+}
+
+function fileHasLiveReader(file, key, dot, parentKey, requireParent, index) {
+  if (!requireParent && (file.preamble.reads.has(key) || (dot && file.preamble.reads.has(dot)))) {
+    return { file: file.rel, fn: "<preamble>", line: 1 };
+  }
+  for (const fn of file.funcs) {
+    const hasDot = Boolean(dot && fn.reads.has(dot));
+    if (!hasDot && !fn.reads.has(key)) continue;
+    if (requireParent && parentKey && !hasDot && !parentLineHasKey(fn.lines, parentKey, key))
+      continue;
+    if (!index.deadFuncs.has(fn.name) && !fn.optionGate) {
+      return { file: file.rel, fn: fn.name, line: fn.line };
+    }
+  }
+  return null;
+}
+
 function classifyReaders({
   key,
   parentKey,
@@ -630,13 +1216,28 @@ function classifyReaders({
   excludeRel,
   requireAlias = true,
   requireParent = false,
+  stopOnLive = false,
 }) {
   const live = [];
   const dead = [];
   const gated = [];
   const dot = parentKey ? `${parentKey}.${key}` : "";
-  const cands = new Set(index.readIndex.get(key) ?? []);
-  if (dot) for (const f of index.readIndex.get(dot) ?? []) cands.add(f);
+  const keyFiles = index.readIndex.get(key) ?? [];
+  const dotFiles = dot ? (index.readIndex.get(dot) ?? []) : [];
+  let cands = keyFiles;
+  if (dotFiles.length > 0) {
+    cands = new Set(keyFiles);
+    for (const f of dotFiles) cands.add(f);
+  }
+  if (stopOnLive && requireAlias && aliases.length > 0) {
+    for (const file of cands) {
+      if (excludeRel && file.rel === excludeRel) continue;
+      if (!hasAliasFast(file, aliases) && !(excludeRel && file.preloadSet.has(excludeRel)))
+        continue;
+      const hit = fileHasLiveReader(file, key, dot, parentKey, requireParent, index);
+      if (hit) return { live: [hit], dead, gated };
+    }
+  }
   for (const file of cands) {
     if (excludeRel && file.rel === excludeRel) continue;
     const fileOk =
@@ -648,6 +1249,7 @@ function classifyReaders({
       (file.preamble.reads.has(key) || (dot && file.preamble.reads.has(dot)))
     ) {
       live.push({ file: file.rel, fn: "<preamble>", line: 1 });
+      if (stopOnLive) return { live, dead, gated };
     }
     for (const fn of file.funcs) {
       const hasDot = Boolean(dot && fn.reads.has(dot));
@@ -657,7 +1259,10 @@ function classifyReaders({
       const ref = { file: file.rel, fn: fn.name, line: fn.line };
       if (index.deadFuncs.has(fn.name)) dead.push(ref);
       else if (fn.optionGate) gated.push({ ...ref, option: fn.optionGate });
-      else live.push(ref);
+      else {
+        live.push(ref);
+        if (stopOnLive) return { live, dead, gated };
+      }
     }
   }
   return { live, dead, gated };
@@ -744,6 +1349,7 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
         parent === "reinforce" ||
         parent === "effect" ||
         parent === "route_change",
+      stopOnLive: entry.key !== "route_change" && !isWeatherPassthrough,
     });
     if (
       entry.key === "route_change" &&
@@ -768,6 +1374,7 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
         index,
         excludeRel: "src/world/events/weather.gd",
         requireParent: true,
+        stopOnLive: true,
       });
       const currentReads = classifyReaders({
         key: "current",
@@ -775,6 +1382,7 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
         aliases: ["weather"],
         index,
         requireParent: true,
+        stopOnLive: true,
       });
       if (extReads.live.length === 0 && currentReads.live.length === 0) {
         findings.push(
@@ -795,21 +1403,19 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
       );
     }
   }
-  const AUX_META_SKIP = new Set([
-    "schema",
-    "ball_radius_m",
-    "glbs",
-    "limit_m",
-    "measured",
-    "split_h_m",
-  ]);
   for (const grp of auxGroups) {
     for (const entry of [...grp.keys.values()].sort((a, b) => a.path.localeCompare(b.path))) {
       if (NOTES_KEYS.has(entry.key) || AUX_META_SKIP.has(entry.key)) continue;
       if (AUX_META_SKIP.has(entry.path.split(".")[0])) continue;
       if (grp.label.includes("props/") && (entry.key === "pin" || entry.path === "spots[].near"))
         continue;
-      const res = classifyReaders({ key: entry.key, parentKey: "", aliases: grp.aliases, index });
+      const res = classifyReaders({
+        key: entry.key,
+        parentKey: "",
+        aliases: grp.aliases,
+        index,
+        stopOnLive: true,
+      });
       if (res.live.length === 0) {
         findings.push(
           formatKeyIssue(
@@ -832,6 +1438,7 @@ function checkInteractive(parkFiles, index) {
     parentKey: "",
     aliases: ["destructible_rows", "destructibles"],
     index,
+    stopOnLive: true,
   });
   let scCount = 0;
   const scParks = new Set();
@@ -969,6 +1576,7 @@ function checkCore(coreTables, index) {
           index,
           excludeRel: table.rel,
           requireParent: true,
+          stopOnLive: true,
         });
         if (res.live.length === 0 && !selfReads.has(`free_roll.${n.key}`)) {
           findings.push({
@@ -995,6 +1603,7 @@ function checkCore(coreTables, index) {
         index,
         excludeRel: table.rel,
         requireAlias: false,
+        stopOnLive: true,
       }).live.length === 0;
     for (const [key, count] of table.keyCounts) {
       if (count < minCount || NOTES_KEYS.has(key) || CORE_SKIP_KEYS.has(key)) continue;
@@ -1017,6 +1626,7 @@ function checkCore(coreTables, index) {
         index,
         excludeRel: table.rel,
         requireAlias: isScopedTable,
+        stopOnLive: true,
       });
       if (res.live.length === 0 && !selfReads.has(key)) {
         findings.push({
@@ -1039,9 +1649,83 @@ function checkCore(coreTables, index) {
   return [...unique.values()];
 }
 
-export function checkPromises(sketchDir) {
-  const index = indexGdSource(sketchDir);
+export function collectWantedKeys(tables) {
+  const wanted = new Set([
+    "current",
+    "weather.current",
+    "weather.sound",
+    "weather.music_layer",
+    "shortcut",
+    "free_roll",
+    "ENDING",
+    "weather",
+    "weather_rows",
+    "destructible_rows",
+    "destructibles",
+    "lore_rows",
+    "LoreRows",
+    ...Object.values(PARK_TABLE_ALIASES).flat(),
+  ]);
+  for (const entry of tables.parkKeys.values()) {
+    const rootTable = entry.path.split(/[.[]/)[0];
+    wanted.add(rootTable);
+    if (
+      NOTES_KEYS.has(entry.key) ||
+      (entry.path.startsWith("landmark.") && entry.path.endsWith(".fragment")) ||
+      entry.path === "district_rows[].id"
+    ) {
+      continue;
+    }
+    wanted.add(entry.key);
+    if (entry.parent) {
+      const parent = entry.parent.split(".").at(-1).replace(/\[\]$/, "");
+      if (parent) wanted.add(`${parent}.${entry.key}`);
+    }
+  }
+  for (const grp of tables.auxGroups) {
+    for (const alias of grp.aliases) wanted.add(alias);
+    for (const entry of grp.keys.values()) {
+      if (
+        NOTES_KEYS.has(entry.key) ||
+        AUX_META_SKIP.has(entry.key) ||
+        AUX_META_SKIP.has(entry.path.split(".")[0])
+      ) {
+        continue;
+      }
+      wanted.add(entry.key);
+    }
+  }
+  for (const table of tables.coreTables) {
+    wanted.add(table.name);
+    const minCount = table.isArray ? 1 : 2;
+    for (const [key, count] of table.keyCounts) {
+      if (count < minCount || NOTES_KEYS.has(key) || CORE_SKIP_KEYS.has(key)) continue;
+      wanted.add(key);
+    }
+    for (const n of table.nestedKeys) {
+      if (NOTES_KEYS.has(n.key)) continue;
+      wanted.add(n.key);
+      if (n.parent) wanted.add(`${n.parent}.${n.key}`);
+    }
+  }
+  return wanted;
+}
+
+export function checkPromises(sketchDir, texts, { useWantedKeys = true } = {}) {
   const tables = collectTables(sketchDir);
+  const index = indexGdSource(sketchDir, texts, useWantedKeys ? collectWantedKeys(tables) : null);
+  const asked = new Set(
+    [
+      ...Object.values(PARK_TABLE_ALIASES).flat(),
+      ...[...tables.parkKeys.keys()].map((key) => key.split(/[.[]/)[0]),
+      ...tables.auxGroups.flatMap((group) => group.aliases),
+    ].filter((name) => /^\w+$/.test(name)),
+  );
+  const askedRe = asked.size ? new RegExp(`\\b(?:${[...asked].join("|")})\\b`, "g") : null;
+  for (const file of index.files) {
+    file.asked = asked;
+    file.askedRe = askedRe;
+  }
   const interactive = checkInteractive(tables.parkFiles, index);
   const findings = [
     ...interactive,
@@ -1095,8 +1779,9 @@ export function applyPromiseBaseline(findings, baselineEntries = []) {
 export function runPromiseCheck({
   sketchDir = path.join(REPO_ROOT, "sketches", "core-loop"),
   baselinePath = BASELINE_FILE,
+  texts,
 } = {}) {
-  const result = checkPromises(sketchDir);
+  const result = checkPromises(sketchDir, texts);
   const baselineEntries =
     baselinePath && existsSync(baselinePath)
       ? (JSON.parse(readFileSync(baselinePath, "utf8")).entries ?? [])

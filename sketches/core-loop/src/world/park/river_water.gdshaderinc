@@ -142,9 +142,10 @@ void fragment() {
 		float shreds = texture(water_foam, run / vec2(7.0, 3.1) + 0.19).r * 0.65 + texture(water_foam, run / vec2(2.6, 1.7)).g * 0.35;
 		shown *= mix(1.0, smoothstep(0.0, 0.10, abs(dot(VIEW, frame[2])) + (shreds - 0.62) * 0.75), rim);
 	}
-	// From under or inside a standing wave one sees out: only thin bright streaks are drawn. What is clear is left out
-	// altogether, because this water writes its depth and would hide the danger marks and the ball's glass behind it.
-	if (falls_m > 0.0 && dot(VIEW, frame[2]) < -0.04) {
+	// From under it one sees out: only thin bright streaks are drawn. What is clear is left out altogether, because this
+	// water writes its depth and would hide the danger marks and the ball's glass behind it. Water that lies flat has no
+	// other side to show, so a low lens never has it hang across the ball. A standing wave keeps its thin edge.
+	if (dot(VIEW, frame[2]) < (falls_m > 0.0 ? -0.04 : 0.0)) {
 		float streaks = texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.6 + texture(water_foam, run / vec2(90.0, 9.0)).r * 0.4;
 		float shimmer = smoothstep(0.55, 0.80, streaks) * smoothstep(0.0, 0.5, back) * smoothstep(0.0, 1.5, left) * shown * water_near(VERTEX);
 		if (shimmer < 0.05) {

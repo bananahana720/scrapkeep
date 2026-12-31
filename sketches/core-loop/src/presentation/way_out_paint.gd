@@ -36,30 +36,7 @@ const PRIORITY := Threat.LINE_PRIORITY + 1
 
 # The guide draws over hostile paint, even through foreground bodies. Follow
 # the displayed ball every frame, including frames between floor samples.
-const PAINT_SHADER := """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, skip_vertex_transform;
-global uniform vec4 horde_sight_ball;
-varying flat vec3 ball_view;
-
-void vertex() {
-	ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	if (dot(UV, UV) > 0.0 && horde_sight_ball.w > 0.0) {
-		// The rim chevron carries its ground-plane offsets in UV. Keep its
-		// bearing and size even when the floor is edge-on to the camera.
-		vec2 right = normalize(INV_VIEW_MATRIX[0].xz);
-		vec2 ahead = vec2(right.y, -right.x);
-		VERTEX = ball_view + vec3(dot(UV, right), dot(UV, ahead), 0.0) * horde_sight_ball.w;
-	} else {
-		VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	}
-}
-
-void fragment() {
-	vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
-	float r2 = horde_sight_ball.w * horde_sight_ball.w;
-	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a * (r2 > 0.0 ? smoothstep(1.69 * r2, 2.56 * r2, dot(across, across)) : 1.0);
-}"""
+const PAINT := preload("res://src/presentation/way_out_paint.gdshader")
 
 var ball: Callable
 var ground: Callable
@@ -76,12 +53,31 @@ func _init() -> void:
 	mesh = _mesh
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 16.0
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = PAINT_SHADER
-	mat.render_priority = PRIORITY
-	material_override = mat
+	material_override = _paint_material()
 	visible = false
+
+
+static func _paint_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = PAINT
+	mat.render_priority = PRIORITY
+	return mat
+
+
+# The arrow for the warm-up: a triangle laid the way _tri lays them.
+static func warm_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	var tri := ImmediateMesh.new()
+	tri.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for at: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]:
+		tri.surface_set_color(Color.WHITE)
+		tri.surface_set_uv(Vector2.ZERO)
+		tri.surface_add_vertex(Vector3(at.x, 0.0, at.y))
+	tri.surface_end()
+	view.mesh = tri
+	view.material_override = _paint_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
 func setup(watch, ball_ref: Callable, ground_ref: Callable) -> void:

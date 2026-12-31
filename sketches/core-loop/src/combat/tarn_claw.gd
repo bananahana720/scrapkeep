@@ -398,7 +398,7 @@ static func strips(from: Vector3, to: Vector3, width: float) -> Array:
 	return shapes
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
@@ -980,7 +980,7 @@ func extend_frontal_armor(extra_s: float, facing: Vector3) -> void:
 	else:
 		beat3_lunge["dir"] = dir
 		beat3_lunge["armor_left"] = maxf(float(beat3_lunge.get("armor_left", 0.0)), 0.0) + extra_s
-	var hfx = _hero_fx()
+	var hfx: Variant = _hero_fx()
 	if hfx != null and hfx.has_method("add_tarn_guard_arc"):
 		hfx.add_tarn_guard_arc(ctx.player.ball_position(), dir, 1.9)
 

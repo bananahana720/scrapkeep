@@ -69,7 +69,6 @@ var strikes := 0
 var popped := [false, false, false, false, false]
 var buoy_throws := 0
 var buoy_returns := 0
-var buoy_knockouts := 0
 
 var _heading := Vector3.FORWARD
 var _origin := Vector3.ZERO
@@ -136,7 +135,7 @@ func _build_tool() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	for part in parts:
 		var name := String(part.name)
 		if name == "BoomFloat":
@@ -171,13 +170,6 @@ func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 	_lamp(-1)
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 static func _crafted_fallback_float() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -185,7 +177,7 @@ static func _crafted_fallback_float() -> ArrayMesh:
 	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.35, 0.35, 0.18, 10, 0.03, 0.8)
 	st.generate_tangents()
 	var built: ArrayMesh = st.commit()
-	built.surface_set_material(0, _dress_painted(Palette.solid(Palette.RUST)))
+	built.surface_set_material(0, EnemyModelKit.dress_plate(Palette.solid(Palette.RUST)))
 	return built
 
 
@@ -410,7 +402,6 @@ func _live_buoy(delta: float) -> bool:
 		_buoy_pos = _buoy_return_from.lerp(global_position + Vector3.UP * 0.8, ru)
 		_place_buoy_visual(_buoy_pos, _buoy_return_t * 16.0)
 		if ru >= 1.0:
-			buoy_knockouts += 1
 			scrap_value = BASE_SCRAP * 2
 			if world_root != null and is_inside_tree():
 				FxLibrary.burst(world_root, "plate_chunks", global_position + Vector3.UP * 0.8, 14)
@@ -444,7 +435,8 @@ func _live_buoy(delta: float) -> bool:
 					FxLibrary.burst(world_root, "brass_spark", _buoy_pos, 14, Palette.BRASS)
 					FxLibrary.burst(world_root, "steam_puff", _buoy_pos, 6)
 				return true
-			if not _buoy_hit_player:
+			# Batting it back reaches wider than the mark; the blow does not.
+			if not _buoy_hit_player and lane != null and lane.contains(ball):
 				_buoy_hit_player = true
 				hit_player.emit(BUOY_DAMAGE, _heading * BUOY_SHOVE + Vector3.UP * 2.5)
 	return _t < BUOY_FLIGHT

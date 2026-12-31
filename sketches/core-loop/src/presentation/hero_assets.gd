@@ -120,6 +120,8 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const ShellRelief := preload("res://src/presentation/shell_relief.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const PILOTS := {
 	"runner_gunner": "res://assets/models/pilot_rivet_anim.glb",
 	"pylon_engineer": "res://assets/models/pilot_sable_anim.glb",
@@ -425,6 +427,9 @@ func _on_arena_child(node: Node) -> void:
 
 
 func _watch_gates(gates: Node) -> void:
+	# Read now: the gates come up in the picture of the blow that ends the fight.
+	for piece: String in ["Arch", "GlyphPlate1", topper_name("common"), topper_name("rare"), topper_name("relic")]:
+		var _read := mesh_named(GATE_PATH, piece)
 	_watch_host_child(gates, _on_gate_child)
 	for child in gates.get_children():
 		_on_gate_child(child)
@@ -728,7 +733,7 @@ static func class_id(player: Node) -> String:
 	return def.id if def != null and SHELLS.has(def.id) else DEFAULT_CLASS
 
 
-func paint_tint(pilot: String, paint_id: String):
+func paint_tint(pilot: String, paint_id: String) -> Variant:
 	var row: Dictionary = Cosmetics.row(paint_id)
 	var why := ""
 	if paint_id == "":
@@ -1790,30 +1795,6 @@ static func warm_shell_step(pilot: String = "runner_gunner", step_index := 0, pa
 	return out
 
 
-static func warm_shell_views(pilot: String = "runner_gunner") -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	var ha := new()
-	var dummy := Node3D.new()
-	var rec := ha.fit_shell_into(dummy, pilot, "", 5, {})
-	if not rec.is_empty():
-		var roll := Node3D.new()
-		roll.name = "HeroShellWarmRoll"
-		var core: Node3D = rec.get("core") as Node3D
-		var pod: Node3D = rec.get("pod") as Node3D
-		for part in [core, pod]:
-			if part != null:
-				if part.get_parent() != null:
-					part.get_parent().remove_child(part)
-				for sub in part.find_children("*", "Node3D", true, false):
-					(sub as Node3D).visible = true
-				roll.add_child(part)
-		BallLooks.ride(ha.ball_look(), roll)
-		out.append(roll)
-	dummy.free()
-	ha.free()
-	return out
-
-
 func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, pod_parent: Node3D = null) -> Dictionary:
 	var finish: Array[Callable] = []
 	var rec := start_shell(ball, pilot, variant, heft_class, tints, finish, pod_parent)
@@ -1889,6 +1870,7 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 	paint(core, tints)
 	paint(pod, tints)
 	ball.add_child(core)
+	_show_earned(rec)
 	(pod_parent if pod_parent != null else ball).add_child(pod)
 	set_heft_class(rec, heft_class, false)
 	for pair in ring_holders:
@@ -1904,6 +1886,15 @@ static func _dress_ball(look: String, rec: Dictionary) -> void:
 	BallLooks.dress(look, rec)
 	if CraftBall.worn(look, String(rec.get("pilot", ""))):
 		CraftBall.take_over(rec)
+
+
+# The shared plating hides what an earned shell looked like, and the coat that rolls over it hides the paint.
+# So the shell's own fittings go on top, and the coat is told what to wear.
+func _show_earned(rec: Dictionary) -> void:
+	if not BallLooks.PLATED.has(ball_look()):
+		return
+	ShellRelief.fit(rec.core, rec.variant, material("paint"))
+	RollGlass.wear(rec.core.get_parent(), rec.tints.get("paint", Color.TRANSPARENT), ShellRelief.has(rec.variant))
 
 
 func _dress_hull(rec: Dictionary) -> void:
@@ -1932,6 +1923,7 @@ func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
 	rec["tints"] = tints
 	paint(rec.core, tints)
 	paint(rec.pod, tints)
+	_show_earned(rec)
 	_dress_ball(ball_look(), rec)
 	InkOutline.apply(rec.core, "pilot")
 	InkOutline.apply(rec.pod, "pilot")
@@ -2147,7 +2139,7 @@ func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3
 	return rig
 
 
-func _live_weapon_driver():
+func _live_weapon_driver() -> Variant:
 	var spawner = ctx.get("spawner") if ctx != null else null
 	var driver = spawner.get("weapon_driver") if spawner != null else null
 	return driver if driver != null and driver.has_method("state_snapshot") else null
@@ -2925,11 +2917,6 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	_cutaway_rev += 1
 
 
-func warm_chunk_batch_view() -> MultiMeshInstance3D:
-	var views := warm_chunk_batch_views()
-	return views[0] if not views.is_empty() else null
-
-
 func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
 	if band_index < 0 or band_index >= CHUNK_BANDS.size():
@@ -2951,13 +2938,6 @@ func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
 		mm_node.multimesh = mm
 		mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.append(mm_node)
-	return out
-
-
-func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
-	var out: Array[MultiMeshInstance3D] = []
-	for band_index in CHUNK_BANDS.size():
-		out.append_array(warm_chunk_batch_views_for(band_index))
 	return out
 
 
@@ -3238,6 +3218,34 @@ void fragment() {
 
 
 # Godot glTF importer keys rest tracks on every channel; persistent poses apply after mixer_applied.
+
+# The files a Warden of this family is dressed from. None for a family without a body of its own.
+static func warden_files(family: String) -> Array[String]:
+	var out: Array[String] = []
+	if WARDEN_BODIES.has(family):
+		out.append(WARDEN_BODIES[family].body)
+		out.append_array(WARDEN_BODIES[family].kits)
+	return out
+
+
+# Keeps a file somebody else has loaded, so that the first Warden who wears it does not load it again.
+func hold_scene(path: String, scene: PackedScene) -> void:
+	if not _scenes.has(path):
+		_scenes[path] = scene
+
+
+# The meshes that body is made of, each with whether it hangs on his bones.
+func warden_meshes(family: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for path in warden_files(family):
+		var part := _body_scene(path)
+		if part == null:
+			continue
+		for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			out.append({"mesh": view.mesh, "on_bones": view.get_parent() is Skeleton3D})
+		part.free()
+	return out
+
 
 func _wears_body(warden) -> bool:
 	return WARDEN_BODIES.has(warden.family) and warden.uses_anchor_body()
@@ -4376,6 +4384,9 @@ func _rig_warden_chunks(base: Node3D, rec: Dictionary) -> void:
 			segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rec.segments.append(segment)
 		if posture:
+			var ahead := _warden_fragment(segment)
+			LoosePaint.prepare(ahead, segment)
+			ahead.free()
 			rec.chunk_marks.append(_warden_chunk_mark(segment))
 	for side in ["L", "R"]:
 		var inner := base.get_node("Jaw%s/Inner%s" % [side, side]) as MeshInstance3D
@@ -4458,12 +4469,8 @@ func _update_warden_chunks(rec: Dictionary) -> void:
 					mat.emission = color
 
 
-func _throw_warden_segment(rec: Dictionary, index: int) -> void:
-	var segment: MeshInstance3D = rec.segments[index]
-	if not is_inside_tree() or not is_instance_valid(segment) or not segment.is_inside_tree():
-		return
+func _warden_fragment(segment: MeshInstance3D) -> MeshInstance3D:
 	var fragment := MeshInstance3D.new()
-	fragment.name = "WardenFragment%d" % index
 	fragment.mesh = segment.mesh
 	for surface in segment.mesh.get_surface_count():
 		var source := segment.get_active_material(surface) as BaseMaterial3D
@@ -4472,6 +4479,15 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 		var skin := source.duplicate() as BaseMaterial3D
 		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
 		Palette.override_surface(fragment, surface, skin)
+	return fragment
+
+
+func _throw_warden_segment(rec: Dictionary, index: int) -> void:
+	var segment: MeshInstance3D = rec.segments[index]
+	if not is_inside_tree() or not is_instance_valid(segment) or not segment.is_inside_tree():
+		return
+	var fragment := _warden_fragment(segment)
+	fragment.name = "WardenFragment%d" % index
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
 	LoosePaint.wear(fragment)

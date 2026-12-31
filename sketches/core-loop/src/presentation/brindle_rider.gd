@@ -64,11 +64,22 @@ func _ready() -> void:
 	var sled = get_parent()
 	if sled.get("role") == "scooter" and sled.boss.phase == 4:
 		_driver = sled.boss.ctx.player
-		_mount_boosters(sled)
+		mount_boosters(sled)
 		Cover.register_hull(sled)
 
 
-static func _mount_boosters(sled: Node3D) -> void:
+# The burners, which the scooter gets only as the last phase begins.
+static func warm_views() -> Array[Node]:
+	var stand := Node3D.new()
+	mount_boosters(stand)
+	var views := stand.get_children()
+	for view in views:
+		stand.remove_child(view)
+	stand.free()
+	return views
+
+
+static func mount_boosters(sled: Node3D) -> void:
 	var socket := _surface()
 	var exhaust := _surface()
 	var length := 0.75 if MotionPrefs.reduced_motion else 1.65
@@ -131,6 +142,18 @@ func signal_order(remaining: float, side: float) -> void:
 		var hand := -1.0 if i == 0 else 1.0
 		var wave := up if hand == side else 0.0
 		_arms[i].rotation = Vector3(1.25 + wave * 0.87, 0.0, hand * (0.18 + wave * 1.03))
+
+
+# One arm straight out before him, thrust three times. The other stays on his ledger.
+func point_ahead(elapsed: float, side: float) -> void:
+	var out := smoothstep(0.0, 0.18, elapsed)
+	var thrust := 0.0 if MotionPrefs.reduced_motion else 0.22 * absf(sin(elapsed * 6.0))
+	_head.rotation = Vector3(-0.1, 0.0, 0.0)
+	_jaw.rotation.x = -0.3 * out
+	for i in 2:
+		var hand := -1.0 if i == 0 else 1.0
+		var share := out if hand == side else 0.0
+		_arms[i].rotation = Vector3(1.25 + share * (0.45 - thrust), 0.0, hand * 0.18 * (1.0 - share))
 
 
 func absorb_landing(fraction: float) -> void:

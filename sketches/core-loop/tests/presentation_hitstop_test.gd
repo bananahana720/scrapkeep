@@ -28,6 +28,11 @@ var _dealt := 10.0
 var _full := true
 
 
+class Wreck extends Node3D:
+	func is_dead() -> bool:
+		return true
+
+
 func _initialize() -> void:
 	# One physics tick a frame so a slow frame cannot run all slowed ticks of the real hit-stop
 	# before _process() sees Engine.time_scale < 1.0.
@@ -128,6 +133,29 @@ func _process(_delta: float) -> bool:
 			before = _sent().size()
 			events.grapple_fired.emit(Vector3.ZERO)
 			_marks["world_latch"] = _sent().size() - before])
+		# Two wrecks, then the ball reaches a machine that still stands: nobody was held, so its hold is still there.
+		_plan.append(["clear", 100, func():
+			_juice.reset_stops()
+			_dealt = 80.0
+			_marks["kills_from"] = _juice.hit_stop_log.size()
+			for i in 2:
+				var wreck := Wreck.new()
+				_game.add_child(wreck)
+				events.enemy_struck.emit(wreck, "ram", 1.0)
+				events.enemy_killed.emit("chaser", Vector3.ZERO, 0)
+				_juice.flush()
+				wreck.queue_free()
+			events.enemy_struck.emit(_target, "ram", 1.0)
+			_juice.flush()
+			_marks["after_wrecks"] = not _target.is_physics_processing()])
+		# A weak point and the blow that finds it are one stop, and it holds the machine.
+		_plan.append(["clear", 100, func():
+			_juice.reset_stops()
+			var before: int = _sent().size()
+			events.boss_weak_point_hit.emit("test")
+			events.enemy_struck.emit(_target, "ram", 1.0)
+			_juice.flush()
+			_marks["weak"] = [_sent().size() - before, not _target.is_physics_processing()]])
 		# A real localized stop on the rolling ball: target freezes, Engine.time_scale stays 1.0, ball keeps velocity.
 		_plan.append(["clear", 150, func():
 			_juice.reset_stops()
@@ -189,6 +217,8 @@ func _process(_delta: float) -> bool:
 	_check("rapid fire capped", rapid.size() >= 2 and total <= EventKinds.STOP_BUDGET_MS + 0.5 and gaps_ok and window_ok,
 		"30 hits in a second send %d stops totalling %.0f ms (budget %.0f), %d ms clear after each %s, %.0f ms per %d ms window %s"
 			% [rapid.size(), total, EventKinds.STOP_BUDGET_MS, EventKinds.STOP_GAP_MS, gaps_ok, EventKinds.STOP_WINDOW_BUDGET_MS, EventKinds.STOP_WINDOW_MS, window_ok])
+	_check("wrecks leave the hold", _marks["after_wrecks"], "a machine rammed right after two kills holds still: %s" % _marks["after_wrecks"])
+	_check("weak point holds", _marks["weak"] == [1, true], "a weak point and its blow send [stops, machine held] %s" % [_marks["weak"]])
 	var bite: Array = _marks["bite"]
 	_check("bite sends zero stop", bite.is_empty() and _marks["world_latch"] == 0,
 		"a bite to a body sends %d stop (localized hitstop keeps grapple flow unbroken); a world latch sends %d" % [bite.size(), _marks["world_latch"]])

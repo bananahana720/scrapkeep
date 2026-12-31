@@ -149,10 +149,6 @@ func set_feel_profile(profile: Resource) -> void:
 		_reset_mech_state()
 
 
-func feel_profile() -> Resource:
-	return _feel_profile
-
-
 func _active_mech() -> String:
 	if _feel_profile == null or not bool(_feel_profile.active_mechanics_enabled):
 		return WeaponFeelProfile.MECHANIC_LEGACY
@@ -788,10 +784,9 @@ func _step_hold_auto(delta: float, weapon: String, pattern: Resource, rate_hz: f
 			_note_mech("vent_miss", 0.4)
 
 	if rate_hz > 0.0 and (held or pressed) and _cooldown <= 0.0:
-		var spread := lerpf(0.0, float(_feel_profile.drift_max_spread_deg), _heat)
 		shots.append({
 			"kind": SHOT_PLAIN, "weapon": weapon, "damage_mult": 1.0,
-			"pierce": false, "spread_deg": spread, "drift": _heat,
+			"pierce": false, "spread_deg": 0.0, "drift": _heat,
 		})
 		_cooldown = 1.0 / rate_hz
 		var drift_add: float = float(_feel_profile.heat_per_alt_shot) if mobile else float(_feel_profile.heat_per_shot)
@@ -1232,7 +1227,6 @@ func _emit_charged_shot(weapon: String, charge_value: float, instant: bool, shot
 		skilled = true
 	elif mode_tag == "cook" and _feel_profile != null:
 		pulse_mult *= 0.88
-		spread = float(_feel_profile.misfire_spread_deg)
 	elif mode_tag == "blowback" and _feel_profile != null:
 		shot_kind = SHOT_MISFIRE
 		pulse_mult = base_mult * float(_feel_profile.misfire_damage_mult)
@@ -1240,7 +1234,6 @@ func _emit_charged_shot(weapon: String, charge_value: float, instant: bool, shot
 		pierce_flag = false
 		pierce_pass = 0
 		no_chain = true
-		spread = float(_feel_profile.misfire_spread_deg)
 	var charged_shot := {
 		"kind": shot_kind, "weapon": weapon, "damage_mult": pulse_mult,
 		"pierce": pierce_flag, "pierce_pass": pierce_pass,

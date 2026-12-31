@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { sideOf } from "./asset-preset.mjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset, openedFiles } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
-import { bareCover, measureLinings, offGround, readTriangles } from "./lib/linings.mjs";
+import { bareCover, measureLinings, offGround, readTrianglesFlat } from "./lib/linings.mjs";
 import { parkIds, staleMaps } from "./park-bakes.mjs";
 import { runModelCheck } from "./model-check.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
@@ -23,8 +24,14 @@ import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.
 import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { glibcFindings } from "./glibc-floor.mjs";
 import { isleFindings, solidShapeFindings } from "./solid-shapes.mjs";
-import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
+import {
+  definedMethodsAndSignals,
+  methodFindings,
+  signalFindings,
+} from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
+import { L20_STRICT_TYPED_FILES, lintL20 } from "./sketch-lint-types.mjs";
+export { L20_STRICT_TYPED_FILES, lintL20 };
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
@@ -36,6 +43,35 @@ import { namedParkBranches } from "./park-names.mjs";
 import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
+import {
+  checkCollectedShaderParams,
+  collectShaderParamCalls,
+  discoverAudioBuses,
+  discoverInputActions,
+  discoverPilotIds,
+  discoverShaderGlobals,
+  discoverShaderUniforms,
+  lintSymbolIntegrityFile,
+  trackedSketchFiles,
+} from "./symbol-integrity-check.mjs";
+import {
+  lintColourMeanings,
+  lintIdentityValue,
+  lintNewWorldCost,
+  lintParkBakeSpikes,
+  lintPresentationRandom,
+  lintRegexBackslashB,
+} from "./static-safety-check.mjs";
+import {
+  collectMetaSymmetryState,
+  extractResourceMetaKeys,
+  resolveMetaSymmetry,
+} from "./meta-symmetry-check.mjs";
+import { lintL67 } from "./signal-lifetime-check.mjs";
+import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
+import { lintL71 } from "./runtime-footguns-check.mjs";
+import { lintL72 } from "./sim-hygiene-check.mjs";
+import { lintL73 } from "./test-quality-check.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
@@ -69,10 +105,27 @@ const COUNT_BASELINED_RULES = [
   "L53",
   "L54",
   OLD_MAP_RULE,
+  "L64s",
+  "L65b",
+  "L65w",
+  "L66",
+  "L67",
+  "L69",
+  "L71",
+  "L72",
+  "L73",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
-const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
+const TEST_FOLDERS = new Set([
+  "unit",
+  "support",
+  "doubles",
+  "fixtures",
+  "trees",
+  "workshop",
+  "balance_sim",
+]);
 const launchesGame = /SMOKE_FLAGS|--flags|tuning\.gd/;
 const SOURCE_EXTENSIONS = new Set([".gd", ".mjs", ".js", ".sh", ".py"]);
 
@@ -88,6 +141,8 @@ export function formatFinding(item) {
   return `${item.rule} ${item.path}:${item.line} ${item.message}`;
 }
 
+// quirk: the rules ask for one file after another. Keeping every file's lines costs more to hold than to split again.
+const KEPT_TEXTS = 4;
 const codeLinesCache = new Map();
 
 function codeLines(text) {
@@ -97,7 +152,7 @@ function codeLines(text) {
     .split("\n")
     .map((raw, index) => ({ raw, number: index + 1, code: raw.trim() }))
     .filter((line) => !line.code.startsWith("#") && !line.code.startsWith("//"));
-  if (codeLinesCache.size > 4096) codeLinesCache.clear();
+  if (codeLinesCache.size >= KEPT_TEXTS) codeLinesCache.clear();
   codeLinesCache.set(text, cached);
   return cached;
 }
@@ -136,6 +191,7 @@ const toolsLoad = /res:\/\/tools\//;
 
 const selfPlayLine = /^const SELF_PLAY := "res:\/\/tools\/self_play\.gd"$/;
 export function lintL7(file, text) {
+  if (!text.includes("res://tools/")) return [];
   const guarded =
     /(^|\/)src\/game\.gd$/.test(file) && text.includes("ResourceLoader.exists(script_path)");
   return codeLines(text)
@@ -165,37 +221,100 @@ export function parseTuning(text) {
 }
 
 const flagLiteral = /--([a-z][a-z0-9-]*)=/g;
-const quotedFlagName = /"([a-z][a-z0-9-]*)(?=")/g;
 const parsedFlag =
   /(?:begins_with|trim_prefix|startsWith|startswith|replace)\(\s*["']--([a-z][a-z0-9-]*)=/g;
 const tuningCall = /\.(?:option|set_option|f|set_value)\(\s*"([^"]+)"/g;
 
+function isParsedFlagPrefix(text, quoteIndex) {
+  let k = quoteIndex - 1;
+  while (k >= 0) {
+    const code = text.charCodeAt(k);
+    if (code <= 32 || code > 127) k -= 1;
+    else break;
+  }
+  return (
+    k >= 7 &&
+    text.charCodeAt(k) === 40 &&
+    (text.endsWith("begins_with", k) ||
+      text.endsWith("trim_prefix", k) ||
+      text.endsWith("startsWith", k) ||
+      text.endsWith("startswith", k) ||
+      text.endsWith("replace", k))
+  );
+}
+
+function hasTuningCallHint(text) {
+  let pos = 0;
+  while ((pos = text.indexOf("(", pos)) !== -1) {
+    if (pos >= 2) {
+      const prev = text.charCodeAt(pos - 1);
+      if (prev === 102 && text.charCodeAt(pos - 2) === 46) return true;
+      if (prev === 110 && (text.endsWith(".option", pos) || text.endsWith(".set_option", pos)))
+        return true;
+      if (prev === 101 && text.endsWith(".set_value", pos)) return true;
+    }
+    pos += 1;
+  }
+  return false;
+}
+
 export function lintL3(files, tuning) {
   const parsed = new Set();
+  const flagsOf = new Map();
   for (const file of files) {
-    if (!file.text.includes("--")) continue;
-    for (const line of codeLines(file.text)) {
-      if (!line.raw.includes("--")) continue;
-      for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
-    }
-  }
-  let quoted = null;
-  const owned = (name) => {
-    if (parsed.has(name)) return true;
-    if (quoted === null) {
-      quoted = new Set();
-      for (const file of files) {
-        for (const match of file.text.matchAll(quotedFlagName)) quoted.add(match[1]);
+    const { text } = file;
+    if (!text.includes("--")) continue;
+    let unknown = null;
+    let mayParse = false;
+    for (const match of text.matchAll(flagLiteral)) {
+      const name = match[1];
+      if (!tuning.flags.has(name)) {
+        unknown ??= [];
+        unknown.push(name);
+      }
+      if (!mayParse && match.index > 0) {
+        const before = text.charCodeAt(match.index - 1);
+        if ((before === 34 || before === 39) && isParsedFlagPrefix(text, match.index - 1))
+          mayParse = true;
       }
     }
-    return quoted.has(name);
-  };
+    if (unknown !== null) flagsOf.set(file, unknown);
+    if (mayParse) {
+      for (const line of codeLines(text)) {
+        if (!line.raw.includes("--")) continue;
+        for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
+      }
+    }
+  }
+  const asked = new Set();
+  for (const names of flagsOf.values()) {
+    for (const name of names) if (!parsed.has(name)) asked.add(name);
+  }
+  const quoted = new Set();
+  if (asked.size > 0) {
+    const quotedFlagName = new RegExp(`"(${[...asked].join("|")})(?=")`, "g");
+    for (const file of files) {
+      const hits = file.text.match(quotedFlagName);
+      if (hits) for (const hit of hits) quoted.add(hit.slice(1));
+    }
+  }
+  const owned = (name) => parsed.has(name) || quoted.has(name);
   const findings = [];
   for (const file of files) {
-    const hasDash = file.text.includes("--");
-    const hasParen = file.text.includes("(");
+    const fileFlags = flagsOf.get(file);
+    const hasDash = fileFlags !== undefined && fileFlags.some((name) => !owned(name));
+    const { text } = file;
+    let hasParen = false;
+    if (hasTuningCallHint(text)) {
+      for (const match of text.matchAll(tuningCall)) {
+        if (!tuning.keys.has(match[1])) {
+          hasParen = true;
+          break;
+        }
+      }
+    }
     if (!hasDash && !hasParen) continue;
-    for (const line of codeLines(file.text)) {
+    for (const line of codeLines(text)) {
       if (hasDash && line.raw.includes("--")) {
         for (const match of line.raw.matchAll(flagLiteral)) {
           if (!tuning.flags.has(match[1]) && !owned(match[1])) {
@@ -229,6 +348,30 @@ export function lintL3(files, tuning) {
   return findings;
 }
 
+export function lintOrphanUids(entries, basePath = "sketches/core-loop", targetExists = null) {
+  const fileSet = targetExists
+    ? null
+    : new Set(entries.filter((entry) => !entry.dir).map((entry) => entry.rel));
+  const checkExists = targetExists ?? ((rel) => fileSet.has(rel));
+  const findings = [];
+  for (const entry of entries) {
+    if (entry.dir || !entry.rel.endsWith(".uid")) continue;
+    const target = entry.rel.slice(0, -4);
+    if (!checkExists(target)) {
+      findings.push(
+        finding(
+          "L4",
+          `${basePath}/${entry.rel}`,
+          1,
+          `orphan .uid file without matching target "${target}"; delete the stale .uid file`,
+          { unconditional: true },
+        ),
+      );
+    }
+  }
+  return findings;
+}
+
 export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
   const findings = [];
   for (const entry of entries) {
@@ -244,7 +387,7 @@ export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
             "L4",
             `${testsPath}/${entry.rel}`,
             1,
-            "stray entry under tests/; allowed: NAME.gd, NAME.gd.uid, QUARANTINE.tsv, unit, support, doubles, fixtures, trees, workshop",
+            "stray entry under tests/; allowed: NAME.gd, NAME.gd.uid, QUARANTINE.tsv, unit, support, doubles, fixtures, trees, workshop, balance_sim",
           ),
         );
     } else if (
@@ -258,6 +401,7 @@ export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
       );
     }
   }
+  findings.push(...lintOrphanUids(entries, testsPath));
   return findings;
 }
 
@@ -418,9 +562,11 @@ export const LIGHT_OWNERS = {
   },
 };
 
+const LIGHT_NEW = "Light3D.new(";
 const lightNew = /\b(?:Omni|Spot|Directional)Light3D\.new\(/;
 
 export function lintL6(file, rel, text, owners = LIGHT_OWNERS) {
+  if (!text.includes(LIGHT_NEW)) return [];
   const sites = codeLines(text).filter((line) => lightNew.test(line.raw));
   if (sites.length === 0) return [];
   const listed = owners[rel];
@@ -484,6 +630,7 @@ const tickRead = /\bball_position\b|\b(?:active_)?body\(\)\s*\.\s*global_(?:posi
 
 export function lintL8(file, rel, text, allowed = SIM_READS) {
   if (!/^src\/(?:presentation|ui)\//.test(rel)) return [];
+  if (!allowed[rel] && text.search(tickRead) < 0) return [];
   const reads = codeLines(text).flatMap((line) =>
     (line.raw.replace(tickGuard, "").match(tickRead) ?? []).map(() => line),
   );
@@ -551,12 +698,24 @@ function parseCallArgsAt(text, openParenIdx) {
   return args;
 }
 
+const placeReadOf =
+  /(?<![\w.])([A-Za-z_]\w*)(?=\s*\.\s*(?:global_position|global_transform|position)\b)/g;
 const placeRead = /\.\s*(?:global_position|global_transform|position)\b/;
+
+const depthOf = (line) => {
+  let depth = 0;
+  while (line.charCodeAt(depth) === 9 || line.charCodeAt(depth) === 32) depth += 1;
+  return depth;
+};
 
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
+  const read = new Set(
+    Array.from(maskedLines.join("\n").matchAll(placeReadOf), (match) => match[1]),
+  );
   const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
   for (let i = 0; i < maskedLines.length; i++) {
+    if (!maskedLines[i].includes("func")) continue;
     const match = maskedLines[i].match(fnHeader);
     if (!match) continue;
     const indent = match[1].length;
@@ -565,7 +724,7 @@ function findUnsafePlaceHelpers(maskedLines) {
       const m = part.trim().match(/^([A-Za-z_]\w*)/);
       return m ? m[1] : "";
     });
-    if (params.every((p) => !p)) continue;
+    if (!params.some((param) => read.has(param))) continue;
     const bodyLines = [];
     const colonIdx = match[4].indexOf(":");
     if (colonIdx !== -1 && match[4].slice(colonIdx + 1).trim()) {
@@ -573,8 +732,8 @@ function findUnsafePlaceHelpers(maskedLines) {
     }
     for (let j = i + 1; j < maskedLines.length; j++) {
       const raw = maskedLines[j];
-      if (!raw.trim()) continue;
-      const lineIndent = raw.match(/^[ \t]*/)[0].length;
+      const lineIndent = depthOf(raw);
+      if (lineIndent === raw.length || !raw.trim()) continue;
       if (lineIndent <= indent) break;
       bodyLines.push(raw);
     }
@@ -600,10 +759,13 @@ function findUnsafePlaceHelpers(maskedLines) {
 }
 
 export function lintL9(file, text, rel = "") {
-  const results = codeLines(text)
+  const results = (text.includes("player") && placeRead.test(text) ? codeLines(text) : [])
     .filter(
       (line) =>
-        line.raw.includes("player") && ownPlace.test(line.raw) && !placeGuard.test(line.raw),
+        line.raw.includes("player") &&
+        placeRead.test(line.raw) &&
+        ownPlace.test(line.raw) &&
+        !placeGuard.test(line.raw),
     )
     .map((line) =>
       finding(
@@ -667,6 +829,7 @@ const handMove =
   /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
 
 export function lintL10(file, rel, text, allowed = HAND_MOVED) {
+  if (!allowed[rel] && text.search(handMove) < 0) return [];
   const writes = codeLines(text).flatMap((line) =>
     (line.raw.match(handMove) ?? []).map(() => line),
   );
@@ -890,6 +1053,7 @@ export function lintL11(
 ) {
   if (owners.has(rel) || rel.startsWith("src/dev/")) return [];
   const { rawIdCompare, rawIdPrefix, rawIdPattern } = l11Matchers(canonicalIds);
+  if (!allowed[rel] && !rawIdPattern.test(text) && !rawIdPrefix.test(text)) return [];
   const arms = idMatchArms(text, rawIdPattern);
   const sites = codeLines(text).filter(
     (line) => rawIdCompare.test(line.raw) || rawIdPrefix.test(line.raw) || arms.has(line.number),
@@ -1179,17 +1343,26 @@ function faultWrite(name) {
   return re;
 }
 
+const anyOf = new Map();
+
+function namedIn(text, names) {
+  const key = names.join("|");
+  if (!key) return [];
+  if (!anyOf.has(key)) anyOf.set(key, new RegExp(key));
+  return anyOf.get(key).test(text) ? names.filter((name) => text.includes(name)) : [];
+}
+
 export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
   const out = [];
   const names = Object.keys(switches);
-  const activeNames = names.filter((name) => text.includes(name));
+  const activeNames = namedIn(text, names);
   if (activeNames.length > 0) {
     let resetting = false;
     for (const line of codeLines(text)) {
       if (line.raw.length > 0 && !/^\s/.test(line.raw) && topLevel.test(line.raw))
         resetting = faultReset.test(line.raw);
       for (const name of activeNames) {
-        if (!faultWrite(name).test(line.raw)) continue;
+        if (!line.raw.includes(name) || !faultWrite(name).test(line.raw)) continue;
         if (resetting && switches[name].home === rel) continue;
         out.push(
           finding(
@@ -1689,14 +1862,11 @@ export const L15_HZ_BASELINE = {
 
 const physicsTestSignal = /\b(?:physics_frame|_physics_process)\b/;
 const hardcodedHz = /\b1\.0\s*\/\s*(?:60|90|120)(?:\.0)?\b|\*\s*(?:60|90|120)\.0\b/g;
-
-function hasHzLiteralHint(text) {
-  return text.includes("60") || text.includes("90") || text.includes("120");
-}
+const anyHardcodedHz = new RegExp(hardcodedHz.source);
 
 export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   const listed = baseline[rel] ?? 0;
-  if ((!hasHzLiteralHint(text) || !physicsTestSignal.test(text)) && listed === 0) return [];
+  if ((!anyHardcodedHz.test(text) || !physicsTestSignal.test(text)) && listed === 0) return [];
   const lines = codeLines(text);
   const isPhysics = lines.some((line) => physicsTestSignal.test(line.raw));
   const sites = isPhysics
@@ -1732,6 +1902,103 @@ export function lintL15Baseline(seenTestRels, relative, baseline = L15_HZ_BASELI
     );
 }
 
+const L15_SRC_HZ_BASELINE = {
+  "src/boss/boss.gd": 1,
+  "src/build/part_flight.gd": 1,
+  "src/combat/warden_islands.gd": 1,
+  "src/presentation/ball_break.gd": 1,
+  "src/presentation/carried_thing.gd": 1,
+  "src/presentation/juice.gd": 1,
+  "src/presentation/work_machines.gd": 1,
+  "src/presentation/world_fx/world_fx.gd": 2,
+  "src/world/activities.gd": 1,
+  "src/world/destructibles.gd": 2,
+  "src/world/pit_props.gd": 2,
+  "src/world/scene_set.gd": 1,
+};
+const hardcodedSrcHz =
+  /\b1(?:\.0)?\s*\/\s*(?:60|90|120)(?:\.0)?\b|\b(?:delta|dt)\s*\*\s*(?:60|90|120)(?:\.0)?\b|\b(?:60|90|120)(?:\.0)?\s*\*\s*(?:delta|dt)\b/g;
+const anyHardcodedSrcHz = new RegExp(hardcodedSrcHz.source);
+const rateSpeedArgRe = /\b(?:move_toward|limit_length)\s*\([^)\n]*$/;
+
+function isDirectPowSecondArg(prefix) {
+  let i = prefix.length - 1;
+  while (i >= 0 && (prefix[i] === " " || prefix[i] === "\t")) i--;
+  if (i < 0 || prefix[i] !== ",") return false;
+  const commaIdx = i;
+  let depth = 0;
+  let openIdx = -1;
+  for (i = commaIdx - 1; i >= 0; i--) {
+    const ch = prefix[i];
+    if (ch === ")" || ch === "]" || ch === "}") depth++;
+    else if (ch === "(" || ch === "[" || ch === "{") {
+      if (depth > 0) depth--;
+      else if (ch === "(") {
+        openIdx = i;
+        break;
+      } else return false;
+    } else if (depth === 0 && ch === ",") {
+      return false;
+    }
+  }
+  if (openIdx < 0) return false;
+  if (!prefix.slice(openIdx + 1, commaIdx).trim()) return false;
+  const beforeOpen = prefix.slice(0, openIdx).trimEnd();
+  if (!beforeOpen.endsWith("pow")) return false;
+  const beforePow = beforeOpen.slice(0, -3);
+  if (beforePow.length > 0 && /\w/.test(beforePow[beforePow.length - 1])) return false;
+  if (beforePow.trimEnd().endsWith(".")) return false;
+  return true;
+}
+
+export function lintL15Src(file, rel, text, baseline = L15_SRC_HZ_BASELINE) {
+  const listed = baseline[rel] ?? 0;
+  if (!anyHardcodedSrcHz.test(text) && listed === 0) return [];
+  const maskedLines = maskGdStringsAndComments(text).split("\n");
+  const sites = [];
+  for (let i = 0; i < maskedLines.length; i++) {
+    const ln = maskedLines[i];
+    hardcodedSrcHz.lastIndex = 0;
+    let m;
+    while ((m = hardcodedSrcHz.exec(ln)) !== null) {
+      if (/^(?:60|90|120)/.test(m[0]) && rateSpeedArgRe.test(ln.slice(0, m.index))) continue;
+      if (
+        /\b(?:delta|dt)\b/.test(m[0]) &&
+        isDirectPowSecondArg(ln.slice(0, m.index)) &&
+        /^\s*\)/.test(ln.slice(m.index + m[0].length))
+      )
+        continue;
+      sites.push(i + 1);
+    }
+  }
+  if (sites.length === listed) return [];
+  if (sites.length < listed) {
+    const message =
+      sites.length === 0
+        ? "L15_SRC_HZ_BASELINE lists a src file with no hardcoded 60/90/120 Hz tick literal left: remove the entry"
+        : `hardcoded 60/90/120 Hz tick literals in src fell to ${sites.length} from ${listed}: lower L15_SRC_HZ_BASELINE to ${sites.length}`;
+    return [finding("L15", file, 1, message)];
+  }
+  const message =
+    listed === 0
+      ? "hardcoded 60/90/120 Hz tick literal in src/; derive step from Engine.physics_ticks_per_second instead"
+      : `${sites.length} hardcoded 60/90/120 Hz tick literals in src/, L15_SRC_HZ_BASELINE allows ${listed}; derive step from Engine.physics_ticks_per_second instead`;
+  return sites.map((lineNum) => finding("L15", file, lineNum, message));
+}
+
+export function lintL15SrcBaseline(seenSrcRels, relative, baseline = L15_SRC_HZ_BASELINE) {
+  return Object.keys(baseline)
+    .filter((rel) => !seenSrcRels.has(rel))
+    .map((rel) =>
+      finding(
+        "L15",
+        `${relative}/${rel}`,
+        1,
+        "L15_SRC_HZ_BASELINE lists a src file that is gone: remove the entry",
+      ),
+    );
+}
+
 const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
 const readsSrcString = /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
 const preloadLine = /^(?:const|var)\s+\w+\s*:?=\s*preload\(/;
@@ -1743,6 +2010,7 @@ const L16_MESSAGE =
   "source-text SHA-pinning of res://src/ in tests creates hidden diff coupling; assert behavioral invariants instead";
 
 export function lintL16(file, text) {
+  if (!text.includes("get_sha256") && !text.includes("get_file_as_string")) return [];
   const lines = codeLines(text);
   const results = [];
   const seenLines = new Set();
@@ -1875,56 +2143,6 @@ export function lintL19(file, text) {
   return results;
 }
 
-export const L20_STRICT_TYPED_FILES = new Set([
-  "src/presentation/synth.gd",
-  "src/presentation/harmony.gd",
-  "src/presentation/sfx_bank.gd",
-  "src/presentation/music_engine.gd",
-]);
-const untypedVarDecl = /^(?:static\s+)?var\s+([A-Za-z_]\w*)\s*=/;
-const funcSignature = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(->\s*\S+)?\s*:/;
-
-export function lintL20(file, rel, text) {
-  if (!L20_STRICT_TYPED_FILES.has(rel)) return [];
-  const results = [];
-  for (const line of codeLines(text)) {
-    const code = stripGdLineComment(line.raw).trim();
-    const varMatch = code.match(untypedVarDecl);
-    if (varMatch) {
-      results.push(
-        finding(
-          "L20",
-          file,
-          line.number,
-          `untyped var ${varMatch[1]} in worker-shared audio/math file; add an explicit type or := inference`,
-        ),
-      );
-      continue;
-    }
-    const fnMatch = code.match(funcSignature);
-    if (fnMatch) {
-      const params = fnMatch[2].trim();
-      const untypedParam =
-        params.length > 0 &&
-        params.split(",").some((part) => {
-          const p = part.trim();
-          return p.length > 0 && !p.includes(":");
-        });
-      if (!fnMatch[3] || untypedParam) {
-        results.push(
-          finding(
-            "L20",
-            file,
-            line.number,
-            `untyped parameter or return type on func ${fnMatch[1]} in worker-shared audio/math file`,
-          ),
-        );
-      }
-    }
-  }
-  return results;
-}
-
 export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 proof"]) {
   const presetPath = path.join(sketchDir, "export_presets.cfg");
   if (!existsSync(presetPath)) return [];
@@ -1953,7 +2171,7 @@ export function maskGdStringsAndComments(text) {
   let masked = maskedTexts.get(text);
   if (masked === undefined) {
     masked = maskText(text);
-    if (maskedTexts.size > 4096) maskedTexts.clear();
+    if (maskedTexts.size >= KEPT_TEXTS) maskedTexts.clear();
     maskedTexts.set(text, masked);
   }
   return masked;
@@ -1965,12 +2183,14 @@ const gdString = /(["'])((?:\\[^]|(?!\1)[^\\]|\\$)*)(\1?)/g;
 function maskText(text) {
   return text
     .split("\n")
-    .map((line) =>
-      stripGdLineComment(line).replace(
+    .map((line) => {
+      const code = stripGdLineComment(line);
+      if (!code.includes('"') && !code.includes("'")) return code;
+      return code.replace(
         gdString,
         (_string, open, inside, close) => open + "_".repeat(inside.length) + close,
-      ),
-    )
+      );
+    })
     .join("\n");
 }
 
@@ -2018,7 +2238,7 @@ function findDrawStringFontSizeSites(text) {
 export function lintL22(file, rel, text) {
   if (!rel.startsWith("src/ui/") && !rel.startsWith("src/presentation/")) return [];
   const results = [];
-  for (const line of codeLines(text)) {
+  for (const line of uiFontSizeLiteral.test(text) ? codeLines(text) : []) {
     const code = stripGdLineComment(line.raw);
     const match = code.match(uiFontSizeLiteral);
     if (!match) continue;
@@ -2065,6 +2285,7 @@ export function lintL23(file, text) {
     if (!code.includes("call_deferred")) continue;
     for (const fn of typedNodeFuncs) {
       if (
+        code.includes(fn) &&
         new RegExp(
           `call_deferred\\s*\\(\\s*["']${fn}["']|\\b${fn}\\s*\\.\\s*call_deferred\\s*\\(`,
         ).test(code)
@@ -2086,6 +2307,7 @@ export function lintL23(file, text) {
 const bannedNetworkClass = /\b(?:HTTPRequest|WebSocketPeer|ENetMultiplayerPeer|MultiplayerAPI)\b/;
 
 export function lintL24(file, text) {
+  if (!bannedNetworkClass.test(text)) return [];
   const results = [];
   for (const line of codeLines(text)) {
     const code = stripGdLineComment(line.raw);
@@ -2109,8 +2331,9 @@ const testAssertionOrVerdict =
 
 export function lintL26(file, text) {
   if (!file.endsWith("_test.gd")) return [];
-  for (const line of codeLines(text)) {
-    const code = stripGdLineComment(line.raw);
+  for (const line of text.split("\n")) {
+    if (/^\s*(?:#|\/\/)/.test(line)) continue;
+    const code = stripGdLineComment(line);
     if (testSubclassesTest.test(code) || testAssertionOrVerdict.test(code)) return [];
   }
   return [
@@ -2155,6 +2378,7 @@ const nameBefore = (code, at) =>
   /([\w.]*?)(\w+)[ \t]*$/.exec(code.slice(Math.max(0, at - 200), at));
 
 export function lintL40(file, text) {
+  if (text.search(newWithoutCall) < 0) return [];
   const code = maskGdStringsAndComments(text);
   const passed = [...code.matchAll(newWithoutCall)];
   if (passed.length === 0) return [];
@@ -2225,14 +2449,8 @@ const contactQuery =
 const hasContactQuery =
   /\b(?:get_contact_count|get_colliding_bodies|get_overlapping_bodies|get_overlapping_areas)\s*\(/;
 
-function hasContactHint(text) {
-  return (
-    text.includes("get_contact_count") ||
-    text.includes("get_colliding_bodies") ||
-    text.includes("get_overlapping_bodies") ||
-    text.includes("get_overlapping_areas")
-  );
-}
+const hasContactHint = (text) =>
+  /get_(?:contact_count|colliding_bodies|overlapping_(?:bodies|areas))/.test(text);
 
 export function lintL27(file, rel, text, owners = CONTACT_OWNERS) {
   if (!hasContactHint(text)) return [];
@@ -2344,24 +2562,268 @@ export function lintL28Baseline(seenTestRels, relative, baseline = L28_SHOWN_POS
     );
 }
 
-const flashGuardCallRe = /\bFlashGuard\s*\.\s*(?:spike|info|emit|alpha|whiten)\s*\(/;
+const directFlashGuardHeadRe =
+  /^(?:[A-Za-z_]\w*\.)?FlashGuard\s*\.\s*(spike|info|emit|alpha|whiten)\s*\(/;
 const lowEmissionLiteralRe = /^\s*(?:\(\s*)?(\d+(?:\.\d+)?)(?:\s*\))?\s*$/;
 const bareIdentRe = /^[A-Za-z_]\w*$/;
-const emissionAssignRe = /\.emission_energy_multiplier\s*([-+*/]?=)(?!=)\s*(.+)$/;
+const safeAttenuationIdentRe =
+  /^_?(?:life|fade|alpha|tension|awake|pulse|weight|frac|ratio|progress|strength|t|u|v|w|mix|blend|factor|mask|vis|visibility)$/i;
+const safeClampCallRe = /^(?:clampf|smoothstep)\s*\(/;
+const safeBlendCallRe = /^(lerpf|minf|clampf)\s*\(/;
+const flashGuardOnDirectPosRe =
+  /^(?:[A-Za-z_]\w*\.)?FlashGuard\.on(?:\s*\(\s*\))?(?:\s*==\s*true)?$/;
+const flashGuardOnDirectNegRe =
+  /^(?:(?:not\s+|!\s*)(?:[A-Za-z_]\w*\.)?FlashGuard\.on(?:\s*\(\s*\))?|(?:[A-Za-z_]\w*\.)?FlashGuard\.on(?:\s*\(\s*\))?\s*==\s*false)$/;
+const emissionAssignRe =
+  /(?:\.emission_energy_multiplier|\[\s*&?["']emission_energy_multiplier["']\s*\]|^\s*emission_energy_multiplier)\s*([-+*/]?=)(?!=)\s*(.+)$/;
 const emissionTweenRe = /\btween_property\s*\(/g;
 const emissionReflectSetRe = /\.set(?:_deferred|_indexed)?\s*\(/g;
-const emissionPropLiteralRe = /^&?["']emission_energy_multiplier["']$/;
+const emissionPropLiteralRe = /^&?["']:?emission_energy_multiplier["']$/;
 const localVarAssignRe = /^[ \t]*var\s+([A-Za-z_]\w*)\s*(?::[^=\n]*)?=\s*(.+)$/;
 const localIdentAssignRe = /^[ \t]*([A-Za-z_]\w*)\s*([-+*/]?=)(?!=)\s*(.+)$/;
 
+function findClosingParenIndex(expr, openIdx) {
+  let depth = 0;
+  let quote = "";
+  for (let i = openIdx; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function splitTopLevelTernary(expr) {
+  let depth = 0;
+  let quote = "";
+  let ifAt = -1;
+  let elseAt = -1;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      continue;
+    }
+    if (depth !== 0) continue;
+    if (ifAt < 0 && expr.startsWith(" if ", i)) {
+      ifAt = i;
+    } else if (ifAt >= 0 && elseAt < 0 && expr.startsWith(" else ", i)) {
+      elseAt = i;
+      break;
+    }
+  }
+  if (ifAt < 0 || elseAt < 0) return null;
+  return {
+    whenTrue: expr.slice(0, ifAt).trim(),
+    cond: expr.slice(ifAt + 4, elseAt).trim(),
+    whenFalse: expr.slice(elseAt + 6).trim(),
+  };
+}
+
+function stripOuterParens(expr) {
+  let cur = expr.trim();
+  while (cur.startsWith("(") && cur.endsWith(")")) {
+    let depth = 0;
+    let balanced = true;
+    for (let i = 0; i < cur.length; i++) {
+      if (cur[i] === "(") depth++;
+      else if (cur[i] === ")") {
+        depth--;
+        if (depth === 0 && i < cur.length - 1) {
+          balanced = false;
+          break;
+        }
+      }
+    }
+    if (!balanced) break;
+    cur = cur.slice(1, -1).trim();
+  }
+  return cur;
+}
+
+function matchDirectFlashGuardCall(expr) {
+  const m = directFlashGuardHeadRe.exec(expr);
+  if (!m) return null;
+  const openIdx = m[0].length - 1;
+  const closeIdx = findClosingParenIndex(expr, openIdx);
+  if (closeIdx !== expr.length - 1) return null;
+  return { method: m[1], openIdx, args: parseCallArgsAt(expr, openIdx) };
+}
+
+function splitTopLevelOps(expr) {
+  const ops = [];
+  const parts = [];
+  let start = 0;
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth === 0 && (ch === "+" || ch === "-" || ch === "*" || ch === "/")) {
+      const left = expr.slice(start, i).trim();
+      if (!left && (ch === "+" || ch === "-")) continue;
+      parts.push(left);
+      ops.push(ch);
+      start = i + 1;
+    }
+  }
+  parts.push(expr.slice(start).trim());
+  return { parts, ops };
+}
+
+function parseNumericLiteral(expr) {
+  if (!expr) return null;
+  const m = lowEmissionLiteralRe.exec(stripOuterParens(expr));
+  return m ? Number(m[1]) : null;
+}
+
+function isSafeAttenuationFactor(factor) {
+  const trimmed = stripOuterParens(factor);
+  if (!trimmed) return false;
+  const num = lowEmissionLiteralRe.exec(trimmed);
+  if (num) return Number(num[1]) <= 1.0;
+  if (safeAttenuationIdentRe.test(trimmed)) return true;
+  const cm = safeClampCallRe.exec(trimmed);
+  if (cm) {
+    const openIdx = cm[0].length - 1;
+    if (findClosingParenIndex(trimmed, openIdx) === trimmed.length - 1) {
+      if (trimmed.startsWith("smoothstep")) return true;
+      const args = parseCallArgsAt(trimmed, openIdx);
+      const lo = parseNumericLiteral(args[1]);
+      const hi = parseNumericLiteral(args[2]);
+      return lo !== null && lo <= 1.0 && hi !== null && hi <= 1.0;
+    }
+  }
+  return false;
+}
+
 function isGuardedEmissionValue(rhs, localGuarded) {
-  const trimmed = rhs.trim();
+  const trimmed = stripOuterParens(rhs);
   if (!trimmed) return false;
   const numMatch = trimmed.match(lowEmissionLiteralRe);
   if (numMatch) return Number(numMatch[1]) <= 1.0;
-  if (flashGuardCallRe.test(trimmed)) return true;
   if (bareIdentRe.test(trimmed) && localGuarded.get(trimmed) === true) return true;
-  return false;
+  const ternary = splitTopLevelTernary(trimmed);
+  if (ternary) {
+    const cond = stripOuterParens(ternary.cond);
+    if (flashGuardOnDirectPosRe.test(cond)) {
+      return isGuardedEmissionValue(ternary.whenTrue, localGuarded);
+    }
+    if (flashGuardOnDirectNegRe.test(cond)) {
+      return isGuardedEmissionValue(ternary.whenFalse, localGuarded);
+    }
+    return (
+      isGuardedEmissionValue(ternary.whenTrue, localGuarded) &&
+      isGuardedEmissionValue(ternary.whenFalse, localGuarded)
+    );
+  }
+  if (matchDirectFlashGuardCall(trimmed)) return true;
+
+  const blend = safeBlendCallRe.exec(trimmed);
+  if (blend) {
+    const openIdx = blend[0].length - 1;
+    if (findClosingParenIndex(trimmed, openIdx) === trimmed.length - 1) {
+      const args = parseCallArgsAt(trimmed, openIdx);
+      if (blend[1] === "lerpf" && args.length >= 2) {
+        if (
+          isGuardedEmissionValue(args[0], localGuarded) &&
+          isGuardedEmissionValue(args[1], localGuarded)
+        ) {
+          return true;
+        }
+        const fgB = matchDirectFlashGuardCall(stripOuterParens(args[1]));
+        if (fgB && fgB.method === "spike" && fgB.args[0]?.trim() === args[0].trim()) {
+          return true;
+        }
+        return false;
+      }
+      if (blend[1] === "minf" && args.length >= 2) {
+        return (
+          isGuardedEmissionValue(args[0], localGuarded) ||
+          isGuardedEmissionValue(args[1], localGuarded)
+        );
+      }
+      if (blend[1] === "clampf" && args.length >= 3) {
+        return (
+          isGuardedEmissionValue(args[1], localGuarded) &&
+          (isGuardedEmissionValue(args[0], localGuarded) ||
+            isGuardedEmissionValue(args[2], localGuarded))
+        );
+      }
+    }
+  }
+
+  const { parts, ops } = splitTopLevelOps(trimmed);
+  if (ops.length === 0) return false;
+  if (ops.includes("+") || ops.includes("/")) return false;
+  if (ops.includes("-")) {
+    if (ops.length === 1 && ops[0] === "-") {
+      const rhsLit = lowEmissionLiteralRe.exec(parts[1]);
+      if (rhsLit && !parts[1].includes("-")) {
+        return isGuardedEmissionValue(parts[0], localGuarded);
+      }
+    }
+    return false;
+  }
+  let hasGuardedBase = false;
+  for (const part of parts) {
+    if (!hasGuardedBase && isGuardedEmissionValue(part, localGuarded)) {
+      hasGuardedBase = true;
+    } else if (!isSafeAttenuationFactor(part)) {
+      return false;
+    }
+  }
+  return hasGuardedBase;
 }
 
 export function lintL29(file, rel, text) {
@@ -2369,14 +2831,32 @@ export function lintL29(file, rel, text) {
   const results = [];
   const rawLines = text.split("\n");
   const localGuarded = new Map();
+  const emissionTweenVars = new Map();
   for (let i = 0; i < rawLines.length; i += 1) {
     const code = stripGdLineComment(rawLines[i]);
     if (!code.trim()) continue;
     if (/^[ \t]*(?:static\s+)?func\s+/.test(code)) {
       localGuarded.clear();
+      emissionTweenVars.clear();
       continue;
     }
     const lineNum = i + 1;
+
+    if (emissionTweenVars.size > 0 && code.includes(".as_relative(")) {
+      for (const [tweenVar] of emissionTweenVars) {
+        if (new RegExp(`\\b${tweenVar}\\.as_relative\\s*\\(`).test(code)) {
+          results.push(
+            finding(
+              "L29",
+              file,
+              lineNum,
+              "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0 without .as_relative()",
+              { unconditional: true },
+            ),
+          );
+        }
+      }
+    }
 
     const varMatch = code.match(localVarAssignRe);
     if (varMatch) {
@@ -2387,7 +2867,7 @@ export function lintL29(file, rel, text) {
         const isPlain = assignVar[2] === "=";
         const ok = isPlain
           ? localGuarded.get(assignVar[1]) && isGuardedEmissionValue(assignVar[3], localGuarded)
-          : flashGuardCallRe.test(assignVar[3]);
+          : false;
         localGuarded.set(assignVar[1], ok);
       }
     }
@@ -2412,19 +2892,34 @@ export function lintL29(file, rel, text) {
     }
 
     if (code.includes("tween_property")) {
+      let tweenSpan = code;
+      for (let k = i; k + 1 < rawLines.length && k - i < 4; k++) {
+        const curLine = stripGdLineComment(rawLines[k]).trimEnd();
+        const nextLine = stripGdLineComment(rawLines[k + 1]).trim();
+        if (curLine.endsWith("\\") || nextLine.startsWith(".")) {
+          tweenSpan += " " + nextLine;
+        } else {
+          break;
+        }
+      }
       emissionTweenRe.lastIndex = 0;
       let match;
       while ((match = emissionTweenRe.exec(code)) !== null) {
         const openIdx = match.index + match[0].length - 1;
         const args = parseCallArgsAt(code, openIdx);
         if (args.length >= 3 && emissionPropLiteralRe.test(args[1].trim())) {
-          if (!isGuardedEmissionValue(args[2], localGuarded)) {
+          const assignedTween = varMatch?.[1] ?? code.match(localIdentAssignRe)?.[1] ?? null;
+          if (assignedTween) emissionTweenVars.set(assignedTween, lineNum);
+          if (
+            tweenSpan.includes(".as_relative(") ||
+            !isGuardedEmissionValue(args[2], localGuarded)
+          ) {
             results.push(
               finding(
                 "L29",
                 file,
                 lineNum,
-                "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0",
+                "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0 without .as_relative()",
                 { unconditional: true },
               ),
             );
@@ -2467,6 +2962,7 @@ const diagnosticTimes = new Set([
 ]);
 export function lintL30(file, rel, text) {
   if (!/^src\/(presentation|ui|combat|movement|world)\//.test(rel)) return [];
+  if (!text.includes("Time.get_")) return [];
   return codeLines(text)
     .filter(
       ({ code }) =>
@@ -2666,10 +3162,45 @@ export function lintL53(file, text, names) {
 
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
+// quirk: these hold measurements or stencil edges, which a compressed format would bend: shadows would get holes, puddles corners.
+const MEASUREMENTS = /\/(reach|spillway_skylight|camp\/marks|worn_digits)\.\w+\.import$/;
+const loadedTexture = /\/assets\/(textures|models|cosmetics|park|ui\/title)\//;
+const LARGE_PX = 1024;
+const LARGE_BUMP_PX = 2048;
+// quirk: RGTC coarsens the fine veins of these leaves, seen in tenths of a degree.
+const BUMP_KEEPS_BPTC = /\/w1_leaf_n\./;
 
-export function lintL31(file, text) {
-  if (!worldTexture.test(file) || !/^importer="texture"$/m.test(text)) return [];
+export function lintL31(file, text, readSide = () => 0) {
+  if (!/^importer="texture"$/m.test(text)) return [];
   const results = [];
+  const uncompressed =
+    loadedTexture.test(file) && !MEASUREMENTS.test(file) && !/^compress\/mode=2$/m.test(text);
+  const slowBump =
+    /^compress\/normal_map=1$/m.test(text) &&
+    /^compress\/high_quality=true$/m.test(text) &&
+    !BUMP_KEEPS_BPTC.test(file);
+  const side = uncompressed || slowBump ? readSide() : 0;
+  if (uncompressed && side >= LARGE_PX)
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        `picture of ${side} pixels sits uncompressed in video memory, four times what it needs. Run npm run asset:preset -- <picture>`,
+        { unconditional: true },
+      ),
+    );
+  if (slowBump && side >= LARGE_BUMP_PX)
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        "bump map in the format that takes seconds to import and looks no better. Run npm run asset:preset -- <picture>",
+        { unconditional: true },
+      ),
+    );
+  if (!worldTexture.test(file)) return results;
   if (!/^mipmaps\/generate=true$/m.test(text))
     results.push(
       finding(
@@ -2708,13 +3239,13 @@ export function lintL32(sketchDir, prefix) {
 const BUILD_LININGS =
   "blender --background --python tools/blender/park/flume_works.py -- --liners, then the same with --cover";
 
-export function lintL60(sketchDir, prefix) {
+export function lintL60(sketchDir, prefix, { groundCache } = {}) {
   const read = new Map();
   const triangles = (file) => {
-    if (!read.has(file)) read.set(file, readTriangles(file));
+    if (!read.has(file)) read.set(file, readTrianglesFlat(file));
     return read.get(file);
   };
-  const hung = offGround(measureLinings(sketchDir, undefined, triangles)).map(
+  const hung = offGround(measureLinings(sketchDir, undefined, triangles, { groundCache })).map(
     ({ park, id, model, high, low, at }) =>
       finding(
         "L60",
@@ -2791,12 +3322,15 @@ export function lintL62(file) {
   );
 }
 
-function lintOldMaps(testFiles, toolFiles, relative) {
+function lintOldMaps(testFiles, toolFiles, relative, scriptFiles) {
   const gdscript = [...testFiles, ...toolFiles]
     .filter((file) => file.path.endsWith(".gd"))
     .map((file) => ({ rel: file.path.slice(relative.length + 1), text: file.text }));
-  const launchers = sources(path.join(root, "scripts"), new Set([".mjs", ".sh"]))
-    .filter((file) => !file.path.endsWith(".test.mjs"))
+  const launchers = scriptFiles
+    .filter((file) => {
+      const ext = path.extname(file.path);
+      return (ext === ".mjs" || ext === ".sh") && !file.path.endsWith(".test.mjs");
+    })
     .map((file) => ({ rel: file.path, text: file.text }));
   return lintL61([...gdscript, ...launchers], relative);
 }
@@ -2845,7 +3379,11 @@ function lintScripts(sketch) {
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
     seenSrcRels.add(rel);
-    if (codeLines(file.text).some((line) => lightNew.test(line.raw))) lit.add(rel);
+    if (
+      file.text.includes(LIGHT_NEW) &&
+      codeLines(file.text).some((line) => lightNew.test(line.raw))
+    )
+      lit.add(rel);
     if (hasContactHint(file.text) && hasContactQuery.test(maskGdStringsAndComments(file.text)))
       contacted.add(rel);
     findings.push(...lintL6(file.path, rel, file.text));
@@ -2875,29 +3413,42 @@ function lintScripts(sketch) {
     findings.push(...lintL50(file.path, rel, file.text));
     findings.push(...lintL40(file.path, file.text));
   }
+  let mainTestFiles = null;
   if (sketch === "core-loop") {
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
     for (const file of toolScripts) findings.push(...lintL40(file.path, file.text));
-    const scripts = [...testFiles, ...srcFiles, ...toolScripts].map((file) => ({
+    const srcWithRel = srcFiles.map((file) => ({
       ...file,
       rel: file.path.slice(relative.length + 1),
     }));
+    const toolWithRel = toolScripts.map((file) => ({
+      ...file,
+      rel: file.path.slice(relative.length + 1),
+    }));
+    const testWithRel = testFiles.map((file) => ({
+      ...file,
+      rel: file.path.slice(relative.length + 1),
+    }));
+    mainTestFiles = testWithRel;
+    findings.push(...lintIdentityValue(srcWithRel, { relative }));
+    findings.push(...lintPresentationRandom(srcWithRel, { relative }));
+    findings.push(...lintColourMeanings(srcWithRel, { relative }));
+    const scripts = [...testWithRel, ...srcWithRel, ...toolWithRel];
     const addons = sources(path.join(directory, "addons"), new Set([".gd"]));
-    const defined = definedMethods([...scripts, ...addons]);
-    for (const { file, line, message } of methodFindings(
-      scripts,
-      defined,
-      maskGdStringsAndComments,
-    ))
+    const { methods: defined, signals } = definedMethodsAndSignals([...scripts, ...addons]);
+    for (const { file, line, message } of [
+      ...methodFindings(scripts, defined, maskGdStringsAndComments),
+      ...signalFindings(scripts, signals, maskGdStringsAndComments),
+    ])
       findings.push(finding("L57", file, line, message, { unconditional: true }));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
-  return findings;
+  return { findings, testFiles: mainTestFiles };
 }
 
-function lintTests(sketch) {
+function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {}) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
   const tuning = parseTuning(
@@ -2908,6 +3459,41 @@ function lintTests(sketch) {
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   const seenTestRels = new Set();
   const parks = parkFiles(directory).map((rel) => /park_(\w+)\.json$/.exec(rel)[1]);
+
+  let shaderGlobals = null;
+  let inputActions = null;
+  let audioBuses = null;
+  let tracked = trackedFiles ? new Set(trackedFiles) : null;
+  const existsCache = new Map();
+  const existsTarget = (rel) => {
+    let hit = existsCache.get(rel);
+    if (hit !== undefined) return hit;
+    hit = existsSync(path.join(directory, rel));
+    if (!hit && skipModelCheck) {
+      tracked ??= trackedSketchFiles(root, relative);
+      hit = tracked.has(`${relative}/${rel}`);
+    }
+    existsCache.set(rel, hit);
+    return hit;
+  };
+  const testShaderParamCalls = [];
+  if (sketch === "core-loop") {
+    const projText = readFileSync(path.join(directory, "project.godot"), "utf8");
+    const bindText = readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8");
+    const mixRowsText = readFileSync(
+      path.join(directory, "src", "presentation", "mix_rows.gd"),
+      "utf8",
+    );
+    const audioText = readFileSync(path.join(directory, "src", "presentation", "audio.gd"), "utf8");
+    const musicDspText = readFileSync(
+      path.join(directory, "src", "presentation", "music_dsp.gd"),
+      "utf8",
+    );
+    shaderGlobals = discoverShaderGlobals(projText);
+    inputActions = discoverInputActions(bindText, projText);
+    audioBuses = discoverAudioBuses({ mixRowsText, audioText, musicDspText });
+  }
+
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
@@ -2921,6 +3507,24 @@ function lintTests(sketch) {
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
+      findings.push(...lintL73(file.path, file.text));
+      findings.push(...lintRegexBackslashB(file.path, file.text));
+      findings.push(
+        ...lintSymbolIntegrityFile({
+          file: file.path,
+          rel,
+          text: file.text,
+          shaderGlobals,
+          inputActions,
+          existsTarget,
+          audioBuses,
+          checkShaderParams: false,
+          checkLegacySignals: false,
+        }),
+      );
+      if (file.text.includes("_shader_parameter")) {
+        testShaderParamCalls.push(...collectShaderParamCalls(file.path, file.text));
+      }
       for (const row of parsePlantDirectives(file.text))
         if (row.problem)
           findings.push(
@@ -2931,19 +3535,49 @@ function lintTests(sketch) {
     }
   }
   if (sketch === "core-loop") {
+    for (const file of toolFiles) {
+      if (!file.path.endsWith(".gd")) continue;
+      const rel = file.path.slice(relative.length + 1);
+      findings.push(...lintRegexBackslashB(file.path, file.text));
+      findings.push(
+        ...lintSymbolIntegrityFile({
+          file: file.path,
+          rel,
+          text: file.text,
+          shaderGlobals,
+          inputActions,
+          existsTarget,
+          audioBuses,
+          checkShaderParams: false,
+          checkLegacySignals: false,
+        }),
+      );
+      if (file.text.includes("_shader_parameter")) {
+        testShaderParamCalls.push(...collectShaderParamCalls(file.path, file.text));
+      }
+    }
     findings.push(...lintL15Baseline(seenTestRels, relative));
     findings.push(...lintL28Baseline(seenTestRels, relative));
   }
+  const scriptFiles = sources(path.join(root, "scripts"), SOURCE_EXTENSIONS);
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const flagFiles = [
     ...testFiles,
     ...toolFiles,
-    ...sources(path.join(root, "scripts"), SOURCE_EXTENSIONS).filter(
-      (file) => !lintSelf.has(file.path) && launchesGame.test(file.text),
-    ),
+    ...scriptFiles.filter((file) => !lintSelf.has(file.path) && launchesGame.test(file.text)),
   ];
   findings.push(...lintL3(flagFiles, tuning));
-  if (sketch === "core-loop") findings.push(...lintOldMaps(testFiles, toolFiles, relative));
+  if (sketch === "core-loop") {
+    const texts = new Map(
+      [...testFiles, ...toolFiles].map((file) => [file.path.slice(relative.length + 1), file.text]),
+    );
+    const scripts = [...texts.keys()].filter((rel) => rel.endsWith(".gd"));
+    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (name) =>
+      texts.get(name),
+    ))
+      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
+    findings.push(...lintOldMaps(testFiles, toolFiles, relative, scriptFiles));
+  }
   findings.push(...testFiles.filter((file) => file.path.endsWith(".gd")).flatMap(lintL62));
   const tests = walkEntries(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
@@ -2958,15 +3592,29 @@ function lintTests(sketch) {
       ...lintL5(readFileSync(quarantine, "utf8"), names, `${relative}/tests/QUARANTINE.tsv`),
     );
   }
-  return findings;
+  const extraShaderUniforms =
+    sketch === "core-loop"
+      ? [
+          ...discoverShaderUniforms(
+            [],
+            [...testFiles, ...toolFiles.filter((file) => file.path.endsWith(".gd"))].map(
+              (file) => file.text,
+            ),
+          ),
+        ]
+      : [];
+  return { findings, testShaderParamCalls, extraShaderUniforms };
 }
 
-function lintRecords(directory, relative, { skipModelCheck }) {
+function lintRecords(directory, relative, { skipModelCheck, trackedFiles = null }) {
   const findings = [];
   const out = { findings };
   findings.push(...lintL21(directory, relative));
   const registry = readFileSync(path.join(directory, "assets", "registry.json"), "utf8");
-  for (const file of unlisted(trackedAssets(root), registry))
+  const assetList = trackedFiles
+    ? trackedFiles.filter((file) => file.startsWith(`${relative}/assets/`))
+    : trackedAssets(root);
+  for (const file of unlisted(assetList, registry))
     findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
   for (const { file, line, message } of solidShapeFindings(directory))
     findings.push(
@@ -2976,7 +3624,7 @@ function lintRecords(directory, relative, { skipModelCheck }) {
     );
   for (const { file, message } of glibcFindings(directory))
     findings.push(
-      finding("L61", `${relative}/${file}`, 1, message, {
+      finding("L61b", `${relative}/${file}`, 1, message, {
         unconditional: true,
       }),
     );
@@ -2992,7 +3640,30 @@ function lintRecords(directory, relative, { skipModelCheck }) {
   findings.push(...words.findings);
   out.words = { read: words.read, total: words.total };
   findings.push(...lintL32(directory, relative));
-  findings.push(...lintL60(directory, relative));
+  const groundCache = new Map();
+  findings.push(...lintL60(directory, relative, { groundCache }));
+  findings.push(...lintParkBakeSpikes(directory, relative, { groundCache }));
+  let trackedAllSet = trackedFiles ? new Set(trackedFiles) : null;
+  const targetExistsCache = new Map();
+  const targetExistsAll = (rel) => {
+    let hit = targetExistsCache.get(rel);
+    if (hit !== undefined) return hit;
+    hit = existsSync(path.join(directory, rel));
+    if (!hit && skipModelCheck) {
+      trackedAllSet ??= trackedSketchFiles(root, relative);
+      hit = trackedAllSet.has(`${relative}/${rel}`);
+    }
+    targetExistsCache.set(rel, hit);
+    return hit;
+  };
+  const allUidEntries = ["assets", "src", "tools", "native"].flatMap((folder) => {
+    const abs = path.join(directory, folder);
+    if (!existsSync(abs)) return [];
+    return walkEntries(abs)
+      .filter((entry) => !entry.dir && entry.rel.endsWith(".uid"))
+      .map((entry) => ({ dir: false, rel: `${folder}/${entry.rel}` }));
+  });
+  findings.push(...lintOrphanUids(allUidEntries, relative, targetExistsAll));
   if (!skipModelCheck)
     for (const file of goneModels(root))
       findings.push(
@@ -3046,43 +3717,46 @@ function lintRecords(directory, relative, { skipModelCheck }) {
 }
 
 function lintLayers(directory, relative) {
-  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
-  const preloadedFiles = [
-    ...srcFiles.map((file) => ({
+  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"])).map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
+  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS)
+    .filter((file) => file.path.endsWith(".gd"))
+    .map((file) => ({
       ...file,
       rel: file.path.slice(relative.length + 1),
-    })),
-    ...toolFiles
-      .filter((file) => file.path.endsWith(".gd"))
-      .map((file) => ({
-        ...file,
-        rel: file.path.slice(relative.length + 1),
-      })),
-    ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
-      ...file,
-      rel: file.path.slice(relative.length + 1),
-    })),
-  ];
+    }));
+  const sceneFiles = sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
   const mainTscn = path.join(directory, "main.tscn");
   if (existsSync(mainTscn)) {
-    preloadedFiles.push({
+    sceneFiles.push({
       rel: "main.tscn",
       path: `${relative}/main.tscn`,
       text: readFileSync(mainTscn, "utf8"),
     });
   }
+  const preloadedFiles = [...srcFiles, ...toolFiles, ...sceneFiles];
   const arch = lintArch({
     sketchDir: directory,
     prefix: relative,
     preloadedFiles,
   });
-  return arch.findings;
+  return {
+    findings: arch.findings,
+    texts: new Map(preloadedFiles.map(({ rel, text }) => [rel, text])),
+    srcFiles,
+    toolFiles,
+    sceneFiles,
+  };
 }
 
 function lintPromises(directory, relative) {
-  const findings = lintLayers(directory, relative);
-  const promises = runPromiseCheck({ sketchDir: directory });
+  const { findings, texts, srcFiles, toolFiles, sceneFiles } = lintLayers(directory, relative);
+  const promises = runPromiseCheck({ sketchDir: directory, texts });
   for (const item of promises.findings) {
     findings.push(
       finding(
@@ -3094,32 +3768,67 @@ function lintPromises(directory, relative) {
       ),
     );
   }
+  const seenSrcRels = new Set();
+  for (const file of srcFiles) {
+    seenSrcRels.add(file.rel);
+    findings.push(...lintL15Src(file.path, file.rel, file.text));
+    findings.push(...lintRegexBackslashB(file.path, file.text));
+    findings.push(...lintNewWorldCost(file.path, file.rel, file.text));
+    findings.push(...lintL67(file.path, file.rel, file.text));
+    findings.push(...lintL71(file.path, file.rel, file.text));
+    findings.push(...lintL72(file.path, file.rel, file.text));
+  }
+  findings.push(...lintL15SrcBaseline(seenSrcRels, relative));
+  const metaState = collectMetaSymmetryState({ srcFiles, toolFiles });
+  const prodDeadState = collectProdDeadState({ srcFiles, toolFiles, sceneFiles });
   const sums = {
     active: promises.active.length,
     stale: promises.stale.length,
     baselined: promises.baselineCount,
   };
-  return { findings, promises: sums };
+  return { findings, promises: sums, prodDeadState, metaState };
 }
 
-function lintForms(directory, relative, { skipModelCheck }) {
+const IN_TESTS_THREAD = /^(?:tests|tools)\/.*[^/]\.gd$/;
+
+function lintForms(directory, relative, { skipModelCheck, trackedFiles = null }) {
   const findings = [];
   const imports = sources(path.join(directory, "assets"), new Set([".import"]));
-  for (const file of imports) findings.push(...lintL31(file.path, file.text));
-  const tracked = skipModelCheck ? new Set(trackedAssets(root)) : null;
-  const inSketch = (rel) =>
-    existsSync(path.join(directory, rel)) || Boolean(tracked?.has(`${relative}/${rel}`));
-  const resources = ["assets", "src", "tests", "tools"].flatMap((folder) =>
+  for (const file of imports)
+    findings.push(...lintL31(file.path, file.text, () => sideOf(path.join(root, file.path))));
+  let trackedAssetsSet = trackedFiles ? new Set(trackedFiles) : null;
+  const inSketch = (rel) => {
+    if (existsSync(path.join(directory, rel))) return true;
+    if (!skipModelCheck) return false;
+    trackedAssetsSet ??= new Set(trackedAssets(root));
+    return trackedAssetsSet.has(`${relative}/${rel}`);
+  };
+  const prodResources = ["assets", "src", "tools"].flatMap((folder) =>
     sources(path.join(directory, folder), new Set([".tres", ".tscn"])),
   );
+  const testResources = sources(path.join(directory, "tests"), new Set([".tres", ".tscn"]));
+  const resources = [...prodResources, ...testResources];
   for (const file of resources) findings.push(...lintL55(file.path, file.text, inSketch));
+  const resourceMetaKeys = extractResourceMetaKeys(prodResources.map((file) => file.text));
+  const resourceScriptRefSet = new Set();
+  for (const file of prodResources) {
+    if (!file.text.includes("res://")) continue;
+    for (const m of file.text.matchAll(/res:\/\/([^\s"'`<>)}\]]+\.gd)\b/g)) {
+      resourceScriptRefSet.add(m[1]);
+    }
+  }
+  const resourceReferencedScripts = [...resourceScriptRefSet];
   const inside = (file) => ({ rel: file.path.slice(relative.length + 1), text: file.text });
   const texts = new Map();
   const read = (rel) => {
     if (!texts.has(rel)) texts.set(rel, readFileSync(path.join(directory, rel), "utf8"));
     return texts.get(rel);
   };
-  const godotFiles = sketchSources(directory);
+  // quirk: the tests' thread holds the scripts of tests/ and tools/, so their names are read there.
+  const godotFiles = sketchSources(directory).filter((rel) => !IN_TESTS_THREAD.test(rel));
+  const srcScriptRels = godotFiles.filter(
+    (file) => file.startsWith("src/") && file.endsWith(".gd"),
+  );
   for (const { rule, rel, line, message, unconditional } of [
     ...lintNames(godotFiles, read),
     ...lintShaderText(godotFiles, read),
@@ -3129,49 +3838,172 @@ function lintForms(directory, relative, { skipModelCheck }) {
     ...lintLayeredTextures({
       imports: imports.map(inside),
       resources: resources.map(inside),
-      scripts: sources(path.join(directory, "src"), new Set([".gd"])).map(inside),
+      scripts: srcScriptRels.map((file) => ({ rel: file, text: read(file) })),
     }),
     ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
     ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
   ])
     findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
-  return { findings };
+
+  const shaderTexts = godotFiles
+    .filter((rel) => /\.gdshader(?:inc)?$/.test(rel))
+    .map((rel) => read(rel));
+  const srcWithRel = srcScriptRels.map((rel) => ({
+    path: `${relative}/${rel}`,
+    rel,
+    text: read(rel),
+  }));
+  const srcTexts = srcWithRel.map((file) => file.text);
+  const shaderUniforms = discoverShaderUniforms(shaderTexts, srcTexts);
+
+  const projectGodotText = readFileSync(path.join(directory, "project.godot"), "utf8");
+  const shaderGlobals = discoverShaderGlobals(projectGodotText);
+  const inputActions = discoverInputActions(texts.get(BINDINGS) ?? "", projectGodotText);
+  const audioBuses = discoverAudioBuses({
+    mixRowsText: texts.get("src/presentation/mix_rows.gd") ?? "",
+    audioText: texts.get("src/presentation/audio.gd") ?? "",
+    musicDspText: texts.get("src/presentation/music_dsp.gd") ?? "",
+  });
+  const pilotIds = discoverPilotIds(texts.get("src/core/class_def.gd") ?? "");
+  let trackedAllSet = trackedFiles ? new Set(trackedFiles) : null;
+  const targetExistsCache = new Map();
+  const existsTarget = (rel) => {
+    let hit = targetExistsCache.get(rel);
+    if (hit !== undefined) return hit;
+    hit = existsSync(path.join(directory, rel));
+    if (!hit && skipModelCheck) {
+      trackedAllSet ??= trackedSketchFiles(root, relative);
+      hit = trackedAllSet.has(`${relative}/${rel}`);
+    }
+    targetExistsCache.set(rel, hit);
+    return hit;
+  };
+  const srcShaderParamCalls = [];
+  for (const file of srcWithRel) {
+    findings.push(
+      ...lintSymbolIntegrityFile({
+        file: file.path,
+        rel: file.rel,
+        text: file.text,
+        shaderGlobals,
+        inputActions,
+        existsTarget,
+        audioBuses,
+        pilotIds,
+        checkShaderParams: false,
+      }),
+    );
+    if (file.text.includes("_shader_parameter")) {
+      srcShaderParamCalls.push(...collectShaderParamCalls(file.path, file.text));
+    }
+  }
+  if (srcShaderParamCalls.length) {
+    findings.push(...checkCollectedShaderParams(srcShaderParamCalls, shaderUniforms));
+  }
+
+  return {
+    findings,
+    resourceMetaKeys,
+    resourceReferencedScripts,
+    shaderUniforms: [...shaderUniforms],
+  };
 }
 
 const ASIDE = {
   forms: lintForms,
   records: lintRecords,
   promises: lintPromises,
-  tests: (directory) => ({ findings: lintTests(path.basename(directory)) }),
+  tests: (directory, _relative, options) => lintTests(path.basename(directory), options),
 };
 
 function lintAside(part, sketch, options) {
   return ASIDE[part](path.join(root, "sketches", sketch), `sketches/${sketch}`, options);
 }
 
-function joined(findings, asides) {
-  for (const { findings: more, ...sums } of asides) {
+function joined(mainState, asides) {
+  const { findings, testFiles: mainTestFiles } = mainState;
+  let prodDeadState = null;
+  let testRefs = null;
+  let metaState = null;
+  let resourceMetaKeys = null;
+  let resourceReferencedScripts = null;
+  let shaderUniforms = null;
+  let extraShaderUniforms = null;
+  let testShaderParamCalls = null;
+  for (const {
+    findings: more,
+    prodDeadState: pds,
+    testRefs: tr,
+    metaState: ms,
+    resourceMetaKeys: rmk,
+    resourceReferencedScripts: rrs,
+    shaderUniforms: su,
+    extraShaderUniforms: esu,
+    testShaderParamCalls: tspc,
+    ...sums
+  } of asides) {
     findings.push(...more);
+    if (pds) prodDeadState = pds;
+    if (tr) testRefs = tr;
+    if (ms) metaState = ms;
+    if (rmk) resourceMetaKeys = rmk;
+    if (rrs) resourceReferencedScripts = rrs;
+    if (su) shaderUniforms = su;
+    if (esu) extraShaderUniforms = esu;
+    if (tspc) testShaderParamCalls = tspc;
     Object.assign(findings, sums);
+  }
+  if (prodDeadState) {
+    const resolvedTestRefs =
+      testRefs ??
+      (mainTestFiles
+        ? collectTestRefs({ testFiles: mainTestFiles, prodState: prodDeadState })
+        : null);
+    if (resolvedTestRefs) {
+      findings.push(
+        ...lintL69({
+          prodState: prodDeadState,
+          testRefs: resolvedTestRefs,
+          resourceReferencedScripts: resourceReferencedScripts ?? [],
+        }),
+      );
+    }
+  }
+  if (metaState) {
+    findings.push(...resolveMetaSymmetry(metaState, resourceMetaKeys ?? []));
+  }
+  if (shaderUniforms && testShaderParamCalls?.length) {
+    const allUniforms = new Set([...shaderUniforms, ...(extraShaderUniforms ?? [])]);
+    findings.push(...checkCollectedShaderParams(testShaderParamCalls, allUniforms));
   }
   return findings;
 }
 
 const asidesOf = (sketch) => (sketch === "core-loop" ? Object.keys(ASIDE) : ["tests"]);
 
+function sharedLintOptions(sketch, options) {
+  if (!options.skipModelCheck || options.trackedFiles) return options;
+  return {
+    ...options,
+    trackedFiles: [...trackedSketchFiles(root, `sketches/${sketch}`)],
+  };
+}
+
 export function lintSketch(sketch, options = {}) {
+  const shared = sharedLintOptions(sketch, options);
   return joined(
     lintScripts(sketch),
-    asidesOf(sketch).map((part) => lintAside(part, sketch, options)),
+    asidesOf(sketch).map((part) => lintAside(part, sketch, shared)),
   );
 }
 
 export async function lintSketchInParallel(sketch, options = {}) {
+  const shared = sharedLintOptions(sketch, options);
   const asides = asidesOf(sketch).map(
     (part) =>
       new Promise((resolve, reject) => {
         const worker = new Worker(new URL(import.meta.url), {
-          workerData: { lintPart: part, sketch, options },
+          workerData: { lintPart: part, sketch, options: shared },
         });
         worker.once("message", resolve);
         worker.once("error", reject);
@@ -3180,8 +4012,8 @@ export async function lintSketchInParallel(sketch, options = {}) {
   );
   const rest = Promise.all(asides);
   rest.catch(() => {});
-  const findings = lintScripts(sketch);
-  return joined(findings, await rest);
+  const mainState = lintScripts(sketch);
+  return joined(mainState, await rest);
 }
 
 // quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so

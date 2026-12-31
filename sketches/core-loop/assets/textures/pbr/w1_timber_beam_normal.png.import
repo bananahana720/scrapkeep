@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnwhrjvq8r07"
-path.bptc="res://.godot/imported/w1_timber_beam_normal.png-e9eddd080ef12f70bc3cd8cb21a52201.bptc.ctex"
+path.s3tc="res://.godot/imported/w1_timber_beam_normal.png-e9eddd080ef12f70bc3cd8cb21a52201.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/pbr/w1_timber_beam_normal.png"
-dest_files=["res://.godot/imported/w1_timber_beam_normal.png-e9eddd080ef12f70bc3cd8cb21a52201.bptc.ctex"]
+dest_files=["res://.godot/imported/w1_timber_beam_normal.png-e9eddd080ef12f70bc3cd8cb21a52201.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

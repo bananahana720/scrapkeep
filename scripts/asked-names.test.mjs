@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { askedByMerge, renderAsked, stillAsked, unknownConstants } from "./asked-names.mjs";
+import { pathToFileURL } from "node:url";
+import { askedByMerge, blobs, renderAsked, stillAsked, unknownConstants } from "./asked-names.mjs";
 
 const SKETCH = "sketches/core-loop";
 
@@ -92,6 +93,52 @@ test("a test that goes away takes its names only from the scripts that load it",
         ["reuse.gd"],
       );
     },
+  );
+});
+
+test("a script nobody ever loaded takes no name from anybody, and a loaded one still does", () => {
+  const asker = {
+    "src/other.gd": "func run(w, mesh):\n\tprint(w.SHEET, Color.CORAL)\n\tmesh.CORAL = 1\n",
+  };
+  const gone = (files, names = ["src/fair.gd"]) =>
+    repo({ ...asker, "src/fair.gd": "const CORAL := 1\n", ...files }, ({ root, git, asked }) => {
+      for (const name of names) rmSync(path.join(root, SKETCH, name));
+      git("add", "-A");
+      return asked().map(({ name, file }) => `${name} ${path.basename(file)}`);
+    });
+  const reported = ["CORAL other.gd", "CORAL other.gd"];
+  assert.deepEqual(gone({}), []);
+  assert.deepEqual(gone({ "src/fairly.gd": "# fair_play\n" }), []);
+  for (const [file, text] of [
+    ["src/user.gd", 'var made = load("res://src/fair.gd").new()\n'],
+    ["src/built.gd", 'const KINDS := ["fair"]\n'],
+    ["src/camp.tscn", '[ext_resource path="res://src/fair.gd"]\n'],
+    ["tests/fair_test.gd", "# loads fair.gd\n"],
+  ])
+    assert.deepEqual(gone({ [file]: text }), reported, file);
+  assert.deepEqual(
+    gone(
+      { "src/fair.gd.uid": "uid://abc\n", "src/camp.tscn": '[ext_resource uid="uid://abc"]\n' },
+      ["src/fair.gd", "src/fair.gd.uid"],
+    ),
+    reported,
+  );
+  for (const line of [
+    'load("res://src/fa%s.gd" % kind)',
+    'load("res://src/" + kind + ".gd")',
+    'load("res://src/fa" + kind + ".gd")',
+    'load("res://src/{k}.gd".format({"k": kind}))',
+  ])
+    assert.deepEqual(gone({ "src/user.gd": `func f(kind):\n\t${line}\n` }), reported, line);
+  const elsewhere = 'func f(kind):\n\tload("res://src/camp_%s.gd" % kind)\n';
+  assert.deepEqual(gone({ "src/user.gd": elsewhere }), []);
+  assert.deepEqual(gone({ "../../scripts/x.mjs": 'const tool = "src/fair.gd";\n' }), reported);
+  assert.deepEqual(gone({ "../../scripts/sub/x.py": 'KINDS = ["fair"]\n' }), reported);
+  const pair = { "src/tent.gd": 'const Fair := preload("res://src/fair.gd")\n' };
+  assert.deepEqual(gone(pair, ["src/fair.gd", "src/tent.gd"]), []);
+  assert.deepEqual(
+    gone({ ...pair, "src/user.gd": 'load("res://src/tent.gd")\n' }, ["src/fair.gd", "src/tent.gd"]),
+    reported,
   );
 });
 
@@ -208,4 +255,316 @@ test("a merge that loses a name by hand warns", () => {
     { "src/a.gd": "const KEPT := 2\n" },
     ({ found }) => assert.deepEqual(found, ["Gauge probe.gd"]),
   );
+});
+
+test("CLI --constants passes on clean repo and fails with file:line on undeclared constant", () => {
+  const script = path.join(import.meta.dirname, "asked-names.mjs");
+  repo(
+    {
+      "src/reactor.gd": "const KEPT := 1\n",
+      "tests/ok_test.gd": "func run(sheet):\n\tprint(sheet.KEPT)\n",
+    },
+    ({ root, write }) => {
+      const run = () =>
+        spawnSync(process.execPath, [script, "--constants"], { cwd: root, encoding: "utf8" });
+      const clean = run();
+      assert.equal(clean.status, 0, clean.stderr);
+      assert.match(clean.stdout, /0 unknown constants/);
+
+      write({ "tests/bad_test.gd": "func run(sheet):\n\tprint(sheet.BOGUS_CONST)\n" });
+      const red = run();
+      assert.equal(red.status, 1);
+      assert.match(
+        red.stderr,
+        /sketches\/core-loop\/tests\/bad_test\.gd:2\s+asks for sheet\.BOGUS_CONST/,
+      );
+    },
+  );
+});
+
+test("CLI --base checks committed PR removals on synthetic PR merge and fails loud on bad ref", () => {
+  const script = path.join(import.meta.dirname, "asked-names.mjs");
+  const commit = (git, message) =>
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message);
+  const sha = (root, ref) =>
+    spawnSync("git", ["rev-parse", ref], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const prMerge = (files, prChanges, run) =>
+    repo(files, ({ root, write, git }) => {
+      const baseSha = sha(root, "HEAD");
+      git("checkout", "-qb", "pr-head");
+      write(prChanges);
+      commit(git, "pr work");
+      git("checkout", "-q", "-");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "merge",
+        "-q",
+        "--no-ff",
+        "--no-edit",
+        "pr-head",
+      );
+      return run({ root, baseSha });
+    });
+
+  prMerge(
+    {
+      "src/a.gd": "class_name AlphaA\nconst SPAN := 1\n",
+      "src/b.gd": "const SPAN := 2\n",
+      "tests/a_test.gd":
+        'const A = preload("res://src/a.gd")\nfunc run():\n\tprint(A.SPAN, AlphaA.SPAN)\n',
+      "tests/b_test.gd": "func run(b):\n\tprint(b.SPAN)\n",
+    },
+    { "src/a.gd": "class_name AlphaA\nconst OTHER := 1\n" },
+    ({ root, baseSha }) => {
+      const red = spawnSync(process.execPath, [script, "--base", baseSha], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.equal(red.status, 1, red.stdout + red.stderr);
+      assert.match(red.stderr, /a_test\.gd:3/);
+      assert.doesNotMatch(red.stderr, /b_test\.gd/);
+
+      const badRef = spawnSync(process.execPath, [script, "--base", "nonexistent_ref_xyz"], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.notEqual(badRef.status, 0);
+    },
+  );
+
+  prMerge(
+    {
+      "tests/support/h.gd": "static func helper() -> int:\n\treturn 1\n",
+      "tests/use_test.gd":
+        'const H = preload("res://tests/support/h.gd")\nfunc run():\n\tprint(H.helper())\n',
+    },
+    { "tests/support/h.gd": "static func other() -> int:\n\treturn 2\n" },
+    ({ root, baseSha }) => {
+      const red = spawnSync(process.execPath, [script, "--base", baseSha], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.equal(red.status, 1, red.stdout + red.stderr);
+      assert.match(red.stderr, /use_test\.gd:3/);
+    },
+  );
+
+  prMerge(
+    {
+      "src/a.gd": "const SPAN := 1\n",
+      "tests/a_test.gd": 'const A = preload("res://src/a.gd")\nfunc run():\n\tprint(A.SPAN)\n',
+    },
+    {
+      "src/a.gd": "const OTHER := 1\n",
+      "tests/a_test.gd": 'const A = preload("res://src/a.gd")\nfunc run():\n\tprint(A.OTHER)\n',
+    },
+    ({ root, baseSha }) => {
+      const green = spawnSync(process.execPath, [script, "--base", baseSha], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.equal(green.status, 0, green.stderr);
+    },
+  );
+});
+
+function cleanGitEnv() {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
+  return env;
+}
+
+function traceEvents(traceFile) {
+  return readFileSync(traceFile, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+function uploadPackRpcs(events) {
+  return events.filter(
+    (entry) =>
+      entry.event === "child_start" &&
+      Array.isArray(entry.argv) &&
+      entry.argv.some((arg) => arg.includes("upload-pack")),
+  ).length;
+}
+
+function tracedBlobs(root, specs, traceFile, baseEnv) {
+  const moduleUrl = pathToFileURL(path.join(import.meta.dirname, "asked-names.mjs")).href;
+  const code = `import { readFileSync } from "node:fs";
+import { blobs } from ${JSON.stringify(moduleUrl)};
+const { root, specs } = JSON.parse(readFileSync(0, "utf8"));
+process.stdout.write(JSON.stringify([...blobs(root, specs).entries()]));`;
+  const ran = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    cwd: root,
+    env: { ...baseEnv, GIT_TRACE2_EVENT: traceFile },
+    input: JSON.stringify({ root, specs }),
+    encoding: "utf8",
+  });
+  assert.equal(ran.status, 0, ran.stderr);
+  return new Map(JSON.parse(ran.stdout));
+}
+
+test("blobs() batch-prefetches missing partial-clone blobs in one upload-pack RPC and preserves raw-OID & stillAsked() parity", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "asked-names-partial-"));
+  const env = cleanGitEnv();
+  const gitAt = (cwd, ...args) => {
+    const ran = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+    assert.equal(ran.status, 0, `git ${args.join(" ")}: ${ran.stderr}`);
+    return ran.stdout;
+  };
+  try {
+    const bare = path.join(dir, "bare.git");
+    const src = path.join(dir, "src");
+    mkdirSync(bare, { recursive: true });
+    mkdirSync(src, { recursive: true });
+    gitAt(bare, "init", "--bare", "-q", "-b", "main");
+    gitAt(bare, "config", "uploadpack.allowFilter", "true");
+    gitAt(bare, "config", "uploadpack.allowAnySHA1InWant", "true");
+
+    gitAt(src, "init", "-q", "-b", "main");
+    const count = 12;
+    const files = [];
+    const baseContents = new Map();
+    for (let i = 0; i < count; i += 1) {
+      const name = `mod_${String(i).padStart(2, "0")}.gd`;
+      const rel = `${SKETCH}/src/${name}`;
+      const body =
+        i === 0
+          ? "const GONE_CONST := 42\nconst KEPT_00 := 1\n"
+          : `const VAL_${String(i).padStart(2, "0")} := ${i + 1}\n`;
+      files.push(rel);
+      baseContents.set(rel, body);
+      const full = path.join(src, rel);
+      mkdirSync(path.dirname(full), { recursive: true });
+      writeFileSync(full, body);
+    }
+    const callerFull = path.join(src, SKETCH, "tests/caller_test.gd");
+    mkdirSync(path.dirname(callerFull), { recursive: true });
+    writeFileSync(
+      callerFull,
+      'const Mod0 = preload("res://src/mod_00.gd")\nfunc run():\n\tprint(Mod0.GONE_CONST)\n',
+    );
+    gitAt(src, "add", "-A");
+    gitAt(src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
+    const baseSha = gitAt(src, "rev-parse", "HEAD").trim();
+
+    const oidByFile = new Map();
+    for (const line of gitAt(src, "ls-tree", "-r", baseSha, "--", `${SKETCH}/src`)
+      .trim()
+      .split("\n")) {
+      const [meta, rel] = line.split("\t");
+      const oid = meta.split(/\s+/)[2];
+      oidByFile.set(rel, oid);
+    }
+    assert.equal(oidByFile.size, count);
+
+    for (let i = 0; i < count; i += 1) {
+      const rel = files[i];
+      const nextBody =
+        i === 0
+          ? "const KEPT_00 := 2\n"
+          : `const VAL_${String(i).padStart(2, "0")} := ${i + 101}\n`;
+      writeFileSync(path.join(src, rel), nextBody);
+    }
+    gitAt(src, "add", "-A");
+    gitAt(src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "edit all 12");
+    const bareUrl = pathToFileURL(bare).href;
+    gitAt(src, "push", "-q", bareUrl, "HEAD:refs/heads/main");
+
+    const clientA = path.join(dir, "client-a");
+    const clientB = path.join(dir, "client-b");
+    const clientC = path.join(dir, "client-c");
+    gitAt(dir, "clone", "-q", "--filter=blob:none", bareUrl, clientA);
+    gitAt(dir, "clone", "-q", "--filter=blob:none", bareUrl, clientB);
+    gitAt(dir, "clone", "-q", "--filter=blob:none", bareUrl, clientC);
+    // quirk: disable auto-maintenance on clientA so raw git cat-file does not detach a background process during cleanup.
+    gitAt(clientA, "config", "gc.auto", "0");
+    gitAt(clientA, "config", "maintenance.auto", "false");
+
+    const nonexistentSpec = `${baseSha}:${SKETCH}/src/does_not_exist.gd`;
+    const specs = [...files.map((rel) => `${baseSha}:${rel}`), nonexistentSpec];
+
+    const traceA = path.join(dir, "trace-a.jsonl");
+    const baseline = spawnSync("git", ["cat-file", "--batch"], {
+      cwd: clientA,
+      env: { ...env, GIT_TRACE2_EVENT: traceA },
+      input: `${specs.join("\n")}\n`,
+      encoding: "utf8",
+    });
+    assert.equal(baseline.status, 0, baseline.stderr);
+    assert.equal(uploadPackRpcs(traceEvents(traceA)), count);
+
+    const traceB = path.join(dir, "trace-b.jsonl");
+    const fetched = tracedBlobs(clientB, specs, traceB, env);
+    assert.equal(uploadPackRpcs(traceEvents(traceB)), 1);
+    assert.equal(fetched.size, count);
+    assert.equal(fetched.has(nonexistentSpec), false);
+    for (const rel of files) {
+      assert.equal(fetched.get(`${baseSha}:${rel}`), baseContents.get(rel));
+    }
+
+    const found = stillAsked(clientB, { old: baseSha, target: "HEAD" });
+    assert.deepEqual(
+      found.map(({ name, from, file, line }) => `${name} ${from} ${file}:${line}`),
+      [`GONE_CONST ${SKETCH}/src/mod_00.gd ${SKETCH}/tests/caller_test.gd:3`],
+    );
+
+    const rawOids = files.map((rel) => oidByFile.get(rel));
+    const traceC = path.join(dir, "trace-c.jsonl");
+    const fetchedRaw = tracedBlobs(clientC, rawOids, traceC, env);
+    assert.equal(uploadPackRpcs(traceEvents(traceC)), 1);
+    assert.equal(fetchedRaw.size, count);
+    for (const rel of files) {
+      assert.equal(fetchedRaw.get(oidByFile.get(rel)), baseContents.get(rel));
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("blobs() performs zero fetch or ls-tree calls on non-promisor offline repos", () => {
+  const env = cleanGitEnv();
+  const initial = {
+    "src/one.gd": "const ONE := 1\n",
+    "src/two.gd": "const TWO := 2\n",
+  };
+  repo(initial, ({ root, write, git }) => {
+    const baseSha = spawnSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+    }).stdout.trim();
+    write({ "src/one.gd": "const ONE := 11\n", "src/two.gd": "const TWO := 22\n" });
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "second");
+    const specs = [
+      `${baseSha}:${SKETCH}/src/one.gd`,
+      `${baseSha}:${SKETCH}/src/two.gd`,
+      `${baseSha}:${SKETCH}/src/missing.gd`,
+    ];
+    const direct = blobs(root, specs);
+    assert.equal(direct.size, 2);
+    assert.equal(direct.get(specs[0]), initial["src/one.gd"]);
+    assert.equal(direct.get(specs[1]), initial["src/two.gd"]);
+
+    const traceDir = mkdtempSync(path.join(os.tmpdir(), "asked-names-trace-"));
+    try {
+      const traceFile = path.join(traceDir, "trace.jsonl");
+      const traced = tracedBlobs(root, specs, traceFile, env);
+      assert.equal(traced.size, 2);
+      assert.equal(traced.get(specs[0]), initial["src/one.gd"]);
+      assert.equal(traced.get(specs[1]), initial["src/two.gd"]);
+      const events = traceEvents(traceFile);
+      const commands = events.filter((e) => e.event === "cmd_name").map((e) => e.name);
+      assert.equal(uploadPackRpcs(events), 0);
+      assert.equal(commands.includes("fetch"), false);
+      assert.equal(commands.includes("ls-tree"), false);
+    } finally {
+      rmSync(traceDir, { recursive: true, force: true });
+    }
+  });
 });

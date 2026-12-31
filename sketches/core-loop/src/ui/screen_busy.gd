@@ -171,6 +171,11 @@ func _enemy_fighting() -> bool:
 	return false
 
 
+# A Warden's fight or a boss's arena.
+func gate_fight() -> bool:
+	return _fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow)
+
+
 func fighting() -> bool:
 	return _blows_for > 0.0 or named_fight()
 
@@ -211,10 +216,6 @@ static func _near(spot, at: Vector2, to: Vector2, metres: float) -> bool:
 		return false
 	var flat := Vector2(spot.x, spot.z)
 	return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, at, to)) <= metres
-
-
-func combat_quiet() -> float:
-	return _combat_quiet
 
 
 func calm_for(hold: float) -> bool:

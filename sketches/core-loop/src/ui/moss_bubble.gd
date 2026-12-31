@@ -1,5 +1,6 @@
 extends Control
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -230,10 +231,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_end_intro()
 	_hello_due = 0
 	_hello_retry = retry
-	_begin_exchange.call_deferred(stage, retry)
+	InPieces.last(_begin_exchange.bind(stage, retry))
 	_talk.clear()
 	if not retry:
-		_queue_talk.call_deferred(_arrival())
+		InPieces.last(_queue_talk.bind(_arrival()))
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
@@ -398,7 +399,7 @@ func card_rects() -> Array[Rect2]:
 	return out
 
 
-func _busy():
+func _busy() -> Variant:
 	return _game.ctx.get("screen_busy") if _game.ctx != null else null
 
 
@@ -834,13 +835,6 @@ func _beat_release_ready() -> bool:
 	return cur_beat > _beat_wait_from or _breathe_quiet >= CALL_BREATHE_S + period
 
 
-func _pilot_free(class_id: String) -> bool:
-	for def in _game.flow.classes:
-		if def.id == class_id:
-			return _game.pilot_unlocked(def)
-	return false
-
-
 func _reading() -> bool:
 	var presentation = _game.get("presentation")
 	return presentation != null and presentation.reading()
@@ -986,7 +980,7 @@ func _end_voice() -> void:
 		audio.call_end()
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = _game.get("presentation") if _game != null else null
 	return presentation.get("audio") if presentation != null else null
 

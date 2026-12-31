@@ -37,12 +37,20 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 const Lit := preload("res://tests/support/lit.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const RECORD_PATH := "res://src/combat/telegraph_record.gd"
 const LEGIBILITY_PATH := "res://design-v3/LEGIBILITY.md"
 
 const SPAWNS := 50
 const SPEED := 8
 const BASE_TICKS := 90
+const SHARDS := 4
+const SHARD_FLAG := "--shard="
+const CHILD_TIMEOUT_S := 240.0
+const KINDS_TAG := "PACK_KINDS\t"
+const OUTSIDE_TAG := "PACK_OUTSIDE\t"
+const REPORT_TAG := "PACK_REPORT\t"
+const LINE_TAG := "PACK_LINE\t"
 const OFFSET := Vector3(12.0, 0.0, 0.0)
 # The ballast heavy holds its rim instead of closing on the ball, so it stands in its slam reach.
 const BALLAST_OFFSET := Vector3(3.5, 0.0, 0.0)
@@ -55,7 +63,7 @@ const WAVE_SAMPLES := 9
 const CONTROL_SHIFT := 0.5
 
 var _game
-var _test := T.new("telegraph_timing_pack_test")
+var _test
 var _record
 var _ball_at := Vector3.ZERO
 var _tick := 1.0 / 90.0
@@ -64,10 +72,32 @@ var _hits: Array = []
 var _landed := -1
 # The overlap control runs on the first measured spawn of each kind.
 var _control_due := false
+var _shard_index := -1
+var _shard_count := 0
 
 
 func _initialize() -> void:
-	_run.call_deferred()
+	_test = T.new("telegraph_timing_pack_test")
+	if _test.refused:
+		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with(SHARD_FLAG):
+			var raw := arg.trim_prefix(SHARD_FLAG)
+			var parts := raw.split("/")
+			if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+				_test.check("valid shard flag", false, "bad %s%s" % [SHARD_FLAG, raw])
+				quit(_test.verdict())
+				return
+			_shard_index = int(parts[0])
+			_shard_count = int(parts[1])
+			if _shard_count <= 0 or _shard_index < 0 or _shard_index >= _shard_count:
+				_test.check("valid shard flag", false, "out-of-range %s%s" % [SHARD_FLAG, raw])
+				quit(_test.verdict())
+				return
+	if _shard_count > 0:
+		_run_child.call_deferred()
+	else:
+		_run_parent.call_deferred()
 
 
 func _frames(count: int) -> void:
@@ -366,7 +396,177 @@ func _legibility_rows() -> Dictionary:
 
 # --- Run --------------------------------------------------------------------------------
 
-func _run() -> void:
+# Greedy LPT bin-pack across _shard_count using each kind's expected attack lead (0 for player-started),
+# breaking ties by canonical index and returning the assigned shard in canonical order.
+func _shard_kinds(kinds: Array) -> Array:
+	var items: Array = []
+	for i in kinds.size():
+		var kind := String(kinds[i])
+		var id: String = _record.id_of(kind)
+		var rec: Dictionary = _record.ROWS.get(id, {})
+		var weight := 0.0 if _record.PLAYER_STARTED.has(id) else float(rec.get("slow_ball", rec.get("pre_shoot", 1.0)))
+		items.append({"idx": i, "kind": kind, "weight": weight})
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if not is_equal_approx(float(a["weight"]), float(b["weight"])):
+			return float(a["weight"]) > float(b["weight"])
+		return int(a["idx"]) < int(b["idx"]))
+	var loads: Array[float] = []
+	var buckets: Array = []
+	for s in _shard_count:
+		loads.append(0.0)
+		buckets.append([])
+	for item in items:
+		var best := 0
+		for s in range(1, _shard_count):
+			if loads[s] < loads[best]:
+				best = s
+		loads[best] += float(item["weight"])
+		(buckets[best] as Array).append(item)
+	var mine: Array = buckets[_shard_index]
+	mine.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["idx"]) < int(b["idx"]))
+	var chosen: Array = []
+	for item in mine:
+		chosen.append(String(item["kind"]))
+	return chosen
+
+
+func _check_legibility(report: Dictionary) -> void:
+	if FileAccess.file_exists(LEGIBILITY_PATH):
+		var legibility := _legibility_rows()
+		var mismatched: Array = []
+		for id in report:
+			if not legibility.has(id) or legibility[id] != report[id]:
+				mismatched.append("%s report %s legibility %s" % [id, report[id], legibility.get(id, "missing")])
+		for id in legibility:
+			if not report.has(id):
+				mismatched.append("%s in LEGIBILITY only" % id)
+		_test.check("LEGIBILITY section 2 equals the report", mismatched.is_empty() and legibility.size() == report.size(),
+			"%d LEGIBILITY rows, %d report rows; mismatched %s" % [legibility.size(), report.size(), mismatched])
+
+
+func _run_parent() -> void:
+	if not ResourceLoader.exists(RECORD_PATH):
+		_test.check("telegraph record exists", false, "%s missing" % RECORD_PATH)
+		quit(_test.verdict())
+		return
+	_record = load(RECORD_PATH)
+	var forward: Array = []
+	if T.plant_active("--plant-small-mark"):
+		forward.append("--plant-small-mark")
+	var jobs: Array = []
+	for i in SHARDS:
+		jobs.append({
+			"script": "res://tests/telegraph_timing_pack_test.gd",
+			"fps": BASE_TICKS,
+			"args": ["%s%d/%d" % [SHARD_FLAG, i, SHARDS]] + forward,
+		})
+	var parallel := mini(SHARDS, maxi(1, OS.get_processor_count()))
+	var results := ChildRuns.run(jobs, CHILD_TIMEOUT_S, parallel)
+	var kinds: Array = []
+	var kinds_ok := true
+	var report_by_kind := {}
+	var lines_by_kind := {}
+	var duplicates: Array = []
+	var outside_set := {}
+	for i in results.size():
+		var result: Dictionary = results[i]
+		var summary := ChildRuns.summary(result)
+		var label := "shard %d/%d" % [i, SHARDS]
+		var errors: Array = summary["errors"]
+		var checks: Array = summary["checks"]
+		var verdict := String(summary["verdict"])
+		var shard_clean := int(result["code"]) == 0 and not bool(result["timed_out"]) \
+			and errors.is_empty() and verdict.ends_with(": PASS")
+		var shard_kinds: Array = []
+		var saw_kinds := false
+		var saw_outside := false
+		for line in String(result["log"]).split("\n"):
+			if line.begins_with(KINDS_TAG):
+				var parsed_kinds = JSON.parse_string(line.trim_prefix(KINDS_TAG))
+				if parsed_kinds is Array:
+					shard_kinds = parsed_kinds
+					saw_kinds = true
+			elif line.begins_with(OUTSIDE_TAG):
+				var parsed_out = JSON.parse_string(line.trim_prefix(OUTSIDE_TAG))
+				if parsed_out is Array:
+					saw_outside = true
+					for k in parsed_out:
+						outside_set[String(k)] = true
+			elif line.begins_with(REPORT_TAG):
+				var parsed_rep = JSON.parse_string(line.trim_prefix(REPORT_TAG))
+				if parsed_rep is Dictionary:
+					var rep_kind := String(parsed_rep.get("kind", ""))
+					if report_by_kind.has(rep_kind):
+						duplicates.append(rep_kind)
+					report_by_kind[rep_kind] = parsed_rep
+			elif line.begins_with(LINE_TAG):
+				var parsed_line = JSON.parse_string(line.trim_prefix(LINE_TAG))
+				if parsed_line is Dictionary:
+					lines_by_kind[String(parsed_line.get("kind", ""))] = String(parsed_line.get("line", ""))
+		if not saw_kinds:
+			kinds_ok = false
+		elif kinds.is_empty():
+			kinds = shard_kinds
+		elif shard_kinds != kinds:
+			kinds_ok = false
+		if not saw_outside:
+			shard_clean = false
+		var fail_lines: Array = checks.filter(func(l): return "-> FAIL" in String(l))
+		print("%s: exit=%d timeout=%s %.1fs errors=%d checks=%d fails=%d" % [
+			label, int(result["code"]), bool(result["timed_out"]), float(result["seconds"]),
+			errors.size(), checks.size(), fail_lines.size()])
+		if not shard_clean:
+			for err in errors:
+				print("  %s error: %s" % [label, err])
+			for fl in fail_lines:
+				print("  %s %s" % [label, fl])
+		_test.check(label + " ran clean", shard_clean,
+			"exit=%d timeout=%s verdict=%s errors=%d" % [int(result["code"]), bool(result["timed_out"]),
+				verdict, errors.size()])
+	print("kind | attack | spawns | lead min/max s | record pre-shoot | overlap min | marker | band | radius | early hits")
+	for kind in kinds:
+		var kind_name := String(kind)
+		if lines_by_kind.has(kind_name):
+			print(lines_by_kind[kind_name])
+	var report := {}
+	var missing: Array = []
+	for kind in kinds:
+		var kind_name := String(kind)
+		if not report_by_kind.has(kind_name):
+			missing.append(kind_name)
+			continue
+		var entry: Dictionary = report_by_kind[kind_name]
+		var id := String(entry.get("id", ""))
+		report[id] = {
+			"kind": kind_name,
+			"marker": String(entry.get("marker", "")),
+			"band": String(entry.get("band", "")),
+			"pre_shoot": String(entry.get("pre_shoot", "")),
+		}
+	var outside: Array = []
+	for kind in kinds:
+		if outside_set.has(String(kind)):
+			outside.append(String(kind))
+	var recorded: Array = []
+	for id in _record.ROWS:
+		recorded.append(String(_record.ROWS[id]["kind"]))
+	recorded.sort()
+	var sorted_kinds := kinds.duplicate()
+	sorted_kinds.sort()
+	_test.check("all shards agreed on pack kinds", kinds_ok and not kinds.is_empty(),
+		"%d kinds across %d shards" % [kinds.size(), SHARDS])
+	_test.check("every pack kind reported once", missing.is_empty() and duplicates.is_empty() and report_by_kind.size() == kinds.size(),
+		"missing %s, duplicates %s, reported %d of %d" % [missing, duplicates, report_by_kind.size(), kinds.size()])
+	_test.check("one record per pack kind", recorded == sorted_kinds,
+		"%d pack kinds %s; record kinds %s" % [kinds.size(), sorted_kinds, recorded])
+	_test.check("zero kinds outside", outside.is_empty() and not kinds.is_empty(),
+		"%d kinds measured, outside: %s" % [kinds.size(), outside])
+	_check_legibility(report)
+	quit(_test.verdict())
+
+
+func _run_child() -> void:
 	if not ResourceLoader.exists(RECORD_PATH):
 		_test.check("telegraph record exists", false, "%s missing" % RECORD_PATH)
 		quit(_test.verdict())
@@ -376,25 +576,21 @@ func _run() -> void:
 		quit(_test.verdict())
 		return
 	var kinds := _pack_kinds()
-	var recorded: Array = []
-	for id in _record.ROWS:
-		recorded.append(String(_record.ROWS[id]["kind"]))
-	recorded.sort()
-	var sorted_kinds := kinds.duplicate()
-	sorted_kinds.sort()
-	_test.check("one record per pack kind", recorded == sorted_kinds,
-		"%d pack kinds %s; record kinds %s" % [kinds.size(), sorted_kinds, recorded])
-	var report := {}
+	var shard := _shard_kinds(kinds)
+	print(KINDS_TAG + JSON.stringify(kinds))
 	var outside: Array = []
 	print("kind | attack | spawns | lead min/max s | record pre-shoot | overlap min | marker | band | radius | early hits")
-	for kind in kinds:
+	for kind in shard:
 		var id: String = _record.id_of(kind)
 		var rec: Dictionary = _record.ROWS.get(id, {})
 		# A player-started attack never comes from a solo spawn; its own test drives it
 		# (enemy_prop_crew_test: one INSTANT disc the roof's size, landing after its warning).
 		if _record.PLAYER_STARTED.has(id):
-			report[id] = {"kind": kind, "marker": String(rec.get("marker", "")), "band": String(rec.get("band", "")), "pre_shoot": "%.2f" % rec.get("pre_shoot", -1.0)}
-			print("%s | %s | player-started, measured by its own test" % [kind, id])
+			var pre_skip := "%.2f" % rec.get("pre_shoot", -1.0)
+			var skip_line := "%s | %s | player-started, measured by its own test" % [kind, id]
+			print(skip_line)
+			print(LINE_TAG + JSON.stringify({"kind": kind, "line": skip_line}))
+			print(REPORT_TAG + JSON.stringify({"id": id, "kind": kind, "marker": String(rec.get("marker", "")), "band": String(rec.get("band", "")), "pre_shoot": pre_skip}))
 			continue
 		var leads: Array = []
 		var overlaps: Array = []
@@ -420,6 +616,8 @@ func _run() -> void:
 			radii[snappedf(_record.size_of(m["drawn"]), 0.01)] = true
 			rows[String(m["row"])] = true
 			early += int(m["early"])
+		# The ball stands here, so a kind that gives a slow ball longer is held to that number.
+		var written := float(rec.get("slow_ball", rec.get("pre_shoot", -1.0)))
 		var ok_count := leads.size() == SPAWNS
 		var lead_min: float = leads.min() if ok_count else 0.0
 		var lead_max: float = leads.max() if ok_count else 0.0
@@ -427,9 +625,11 @@ func _run() -> void:
 		var marker: String = String(markers.keys()[0]) if markers.size() == 1 else "mixed %s" % [markers.keys()]
 		var band: String = String(bands.keys()[0]) if bands.size() == 1 else "mixed %s" % [bands.keys()]
 		var radius: float = float(radii.keys().max()) if not radii.is_empty() else 0.0
-		report[id] = {"kind": kind, "marker": marker, "band": band, "pre_shoot": "%.2f" % rec.get("pre_shoot", -1.0)}
-		print("%s | %s | %d | %.3f/%.3f | %.2f | %.3f | %s | %s | %s | %d" % [kind, id, leads.size(), lead_min, lead_max,
-			float(rec.get("pre_shoot", -1.0)), overlap_min, marker, band, radii.keys(), early])
+		var table_line := "%s | %s | %d | %.3f/%.3f | %.2f | %.3f | %s | %s | %s | %d" % [kind, id, leads.size(), lead_min, lead_max,
+			float(rec.get("pre_shoot", -1.0)), overlap_min, marker, band, radii.keys(), early]
+		print(table_line)
+		print(LINE_TAG + JSON.stringify({"kind": kind, "line": table_line}))
+		print(REPORT_TAG + JSON.stringify({"id": id, "kind": kind, "marker": marker, "band": band, "pre_shoot": "%.2f" % rec.get("pre_shoot", -1.0)}))
 		_test.check(kind + " 50 solo spawns attacked", ok_count, "%d of %d attacked; skips %s" % [leads.size(), SPAWNS, skips.slice(0, 2)])
 		if not ok_count:
 			outside.append(kind)
@@ -440,9 +640,9 @@ func _run() -> void:
 			outside.append(kind)
 		_test.check(kind + " lead at least the reaction floor", lead_ok,
 			"min lead %.3f s over %d spawns, floor %.2f s" % [lead_min, SPAWNS, _record.REACTION_FLOOR])
-		_test.check(kind + " lead matches the record", absf(lead_min - float(rec.get("pre_shoot", -1.0))) <= _tick + 0.0001
+		_test.check(kind + " lead matches the record", absf(lead_min - written) <= _tick + 0.0001
 				and absf(lead_max - lead_min) <= _tick + 0.0001,
-			"lead %.3f..%.3f s, record pre_shoot %.2f s, within one tick" % [lead_min, lead_max, float(rec.get("pre_shoot", -1.0))])
+			"lead %.3f..%.3f s, record %.2f s, within one tick" % [lead_min, lead_max, written])
 		_test.check(kind + " telegraph and damage areas overlap", overlap_ok,
 			"min intersection over union %.3f over %d spawns, floor %.2f" % [overlap_min, SPAWNS, _record.OVERLAP_FLOOR])
 		if kind != "lobber" and kind != "swarm_remnant":
@@ -457,19 +657,7 @@ func _run() -> void:
 		var want_radius := float(rec.get("radius", -1.0))
 		_test.check(kind + " radius matches the record", radii.size() == 1 and absf(radius - want_radius) <= 0.011,
 			"measured %s, record %.2f" % [radii.keys(), want_radius])
-	_test.check("zero kinds outside", outside.is_empty() and not kinds.is_empty(),
-		"%d kinds measured, outside: %s" % [kinds.size(), outside])
-	if FileAccess.file_exists(LEGIBILITY_PATH):
-		var legibility := _legibility_rows()
-		var mismatched: Array = []
-		for id in report:
-			if not legibility.has(id) or legibility[id] != report[id]:
-				mismatched.append("%s report %s legibility %s" % [id, report[id], legibility.get(id, "missing")])
-		for id in legibility:
-			if not report.has(id):
-				mismatched.append("%s in LEGIBILITY only" % id)
-		_test.check("LEGIBILITY section 2 equals the report", mismatched.is_empty() and legibility.size() == report.size(),
-			"%d LEGIBILITY rows, %d report rows; mismatched %s" % [legibility.size(), report.size(), mismatched])
+	print(OUTSIDE_TAG + JSON.stringify(outside))
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = BASE_TICKS
 	_game.free()

@@ -85,7 +85,7 @@ var juice
 var vfx
 var machine_fx
 var player_fx
-var weapon_eject
+var weapon_eject: Variant
 var line_view
 var dull_hit
 var grapple_rig
@@ -363,11 +363,6 @@ func introducing(warden: bool) -> bool:
 
 func reading() -> bool:
 	return flourish != null and flourish.reading()
-
-
-# A clear's stamp is due, waiting for the card or playing.
-func clear_pending() -> bool:
-	return flourish_cues != null and flourish_cues.clear_pending()
 
 
 func close_up() -> bool:

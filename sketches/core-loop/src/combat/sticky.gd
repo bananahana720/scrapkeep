@@ -427,7 +427,7 @@ func _fly(charge: Dictionary, delta: float, space: PhysicsDirectSpaceState3D) ->
 		charge["pos"] = after
 
 
-func _touching(charge: Dictionary, enemies: Array):
+func _touching(charge: Dictionary, enemies: Array) -> Variant:
 	var reach: float = charge.get("reach", CONTACT_REACH)
 	var at: Vector3 = charge["pos"]
 	for enemy in enemies:

@@ -257,7 +257,7 @@ static func _compile(base, sockets: Array) -> Dictionary:
 	return plan
 
 
-static func _overlay(base, blocked: Dictionary):
+static func _overlay(base, blocked: Dictionary) -> Graph:
 	var graph = Graph.from_bytes(base.to_bytes())
 	graph.off = PackedInt32Array([0])
 	graph.to = PackedInt32Array()
@@ -459,7 +459,7 @@ class LabBuilder:
 			links.append([to, from])
 		sockets.append({"id": id, "a": a, "b": b, "links": links, "filler": filler, "fixed_open": fixed_open})
 
-	func finish():
+	func finish() -> Graph:
 		graph.off.append(0)
 		for neighbours in edges:
 			var keys: Array = neighbours.keys()

@@ -6,6 +6,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Counter := preload("res://src/combat/counter.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -33,6 +34,8 @@ var _item_on_pad := false
 var _item_waits := false
 # The lunch was eaten during this press, so letting go does nothing more.
 var _item_ate := false
+# The press began while the lunch asked to be eaten, so letting go eats it and keeps the item.
+var _item_for_lunch := false
 # A key already down when an attempt starts was pressed for something else.
 var _item_stale := false
 
@@ -135,7 +138,6 @@ func step(delta: float, enemies: Array) -> void:
 		if not is_instance_valid(d):
 			continue
 		if d.step(delta, ball_pos, ctx.run):
-			Consumables.try_clone_pickup(ctx, combat, "consumable", d.consumable_id, ball_pos)
 			d.remove_from_group(Consumables.DROP_GROUP)
 			d.queue_free()
 			continue
@@ -183,18 +185,28 @@ func step(delta: float, enemies: Array) -> void:
 			combat.clear_buff("consumable_anchor_flare")
 
 
-# A press uses the carried item and a hold eats the lunch. Only while the lunch could be
+# A press uses the carried item and a hold eats the lunch. While the lunch's sign is up, a
+# press eats the lunch: the sign shows this key, so that is what the key does. Only while the lunch could be
 # eaten does the item wait to see which it is, and one press does one of the two. Each
 # reads the key for itself, so either can move to another key.
 func _step_pocket_key(delta: float) -> void:
 	var edge := Bindings.consumable_just_pressed()
 	var down := Bindings.consumable_down()
 	var ready: bool = lunch.lunch_ready()
+	if _item_press_s == 0.0:
+		_item_for_lunch = lunch.asks()
 	var had := SecondLunch.eaten(ctx.run)
-	lunch.step(delta, down)
+	# The hot shell's sign takes the lunch's place on the screen: its time waits, and a press does not eat unseen.
+	@warning_ignore("unsafe_method_access")
+	lunch.step(delta, down, not ctx.player.in_set_piece() and not ctx.player.wants_vent())
 	if not had and SecondLunch.eaten(ctx.run):
 		_item_ate = true
-	if _item_tapped(delta, down, edge, ready) and ctx.run.has_consumable():
+	if not _item_tapped(delta, down, edge, ready):
+		return
+	if _item_for_lunch:
+		# Health that filled by itself meanwhile leaves both the lunch and the item.
+		lunch.eat()
+	elif ctx.run.has_consumable():
 		use()
 		# The press has done its one thing: held on, it eats nothing.
 		if down:
@@ -303,7 +315,7 @@ func post_buff(buff_id: String, icon: String, tone: Color, duration_s: float) ->
 
 
 func clear() -> void:
-	lunch.reset()
+	lunch.begin()
 	_item_press_s = 0.0
 	_item_ate = false
 	_item_stale = true
@@ -401,13 +413,11 @@ func _step_nitro_siphon(enemies: Array) -> int:
 			if enemy.global_position.distance_to(ball) <= rip_r + 12.0:
 				if enemy.has_method("pop_all_floats"):
 					ripped += enemy.pop_all_floats(false)
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
+				enemy.drop_everything()
 		elif kind == "jolt_layer":
 			if enemy.get("field") != null and enemy.global_position.distance_to(ball) <= rip_r + 10.0:
+				enemy.drop_everything()
 				enemy.field = null
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
 				ripped += 1
 		elif kind == "gap_net":
 			var nets = enemy.get("nets")
@@ -419,8 +429,8 @@ func _step_nitro_siphon(enemies: Array) -> int:
 							enemy.tear_net(net)
 							ripped += 1
 		elif kind == "netcaster":
-			if enemy.global_position.distance_to(ball) <= rip_r + 8.0 and enemy.has_method("cancel_attack"):
-				enemy.cancel_attack()
+			if enemy.phase != Counter.Phase.ROAM and enemy.global_position.distance_to(ball) <= rip_r + 8.0:
+				enemy.drop_everything()
 				ripped += 1
 	return ripped
 
@@ -502,14 +512,15 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			slot_pos.y = float(combat.ground.height(slot_pos.x, slot_pos.z)) + hh
 		else:
 			slot_pos.y = enemy.global_position.y
-		if enemy.has_method("cancel_attack"):
-			enemy.cancel_attack()
+		if enemy is EnemyBase:
+			enemy.hold_still()
 		var id := enemy.get_instance_id()
 		if not _memo_frozen.has(id):
 			_memo_frozen[id] = {
 				"enemy": enemy,
 				"pos": slot_pos,
 				"prev_mode": enemy.process_mode,
+				"prev_disable": enemy.disable_mode if enemy is CollisionObject3D else 0,
 			}
 		else:
 			_memo_frozen[id]["pos"] = slot_pos
@@ -518,6 +529,9 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			(enemy as CharacterBody3D).velocity = Vector3.ZERO
 		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
 			combat.add_shred(enemy, float(enemy.plating_now()) / maxf(float(combat.SHRED_PER_PUNCH), 0.01))
+		# A body whose process stops leaves the physics too, and the ball would roll through it without a hit.
+		if enemy is CollisionObject3D:
+			enemy.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	post_buff("consumable_foreman_memo", String(row["icon"]), Palette.SAND, memo_left)
 	return {"duration_s": dur, "frozen": targets.size(), "cost": paid_cost}
@@ -541,6 +555,10 @@ func _release_memo_formation() -> void:
 		var enemy = entry["enemy"]
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
 			enemy.process_mode = int(entry.get("prev_mode", Node.PROCESS_MODE_INHERIT))
+			if enemy is CollisionObject3D:
+				enemy.disable_mode = int(entry["prev_disable"])
+			if enemy is EnemyBase:
+				enemy.let_go()
 	_memo_frozen.clear()
 
 

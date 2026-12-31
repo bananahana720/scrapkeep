@@ -40,6 +40,8 @@ signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
 signal milestone_won(event_id: String)
 signal heft_class_changed(heft_class: int, heft: float)
+@warning_ignore("unused_signal")
+signal weight_lifted(heft: float)
 signal heft_class_dropped(heft_class: int, heft: float)
 signal scrap_lost(amount: int, at: Vector3, total: int, cause: String)
 signal core_gained(source: String, at: Vector3, count: int)
@@ -197,7 +199,6 @@ signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
-var lunch_wanted: Signal
 var lunch_eaten: Signal
 
 
@@ -217,8 +218,6 @@ func _init() -> void:
 		{"name": "cause", "type": TYPE_STRING},
 	])
 	environment_baited_kill = Signal(self, &"environment_baited_kill")
-	add_user_signal("lunch_wanted")
-	lunch_wanted = Signal(self, &"lunch_wanted")
 	add_user_signal("lunch_eaten")
 	lunch_eaten = Signal(self, &"lunch_eaten")
 

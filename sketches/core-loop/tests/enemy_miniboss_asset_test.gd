@@ -40,8 +40,14 @@ func _measure(node: Node) -> Dictionary:
 	var vertices := 0
 	var draws := 0
 	var opaque := true
+	var cracks := 0
 	for child in node.find_children("*", "MeshInstance3D", true, false):
 		var mi := child as MeshInstance3D
+		# The cracks are drawn only while the next blow gets through, and are counted on their own.
+		if mi.name == "FractureChevron":
+			cracks += 1
+			_check(not mi.is_visible_in_tree(), "a crack is hidden while the armour holds")
+			continue
 		if mi.mesh == null:
 			opaque = false
 			continue
@@ -62,7 +68,7 @@ func _measure(node: Node) -> Dictionary:
 			if arrays[Mesh.ARRAY_COLOR] != null:
 				for color in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
 					opaque = opaque and color.a >= 0.999
-	return {"tris": tris, "vertices": vertices, "draws": draws, "opaque": opaque}
+	return {"tris": tris, "vertices": vertices, "draws": draws, "opaque": opaque, "cracks": cracks}
 
 
 func _budget(node: Node, label: String) -> void:
@@ -96,6 +102,7 @@ func _run() -> void:
 	var boss = game.ctx.spawner.spawn_enemy("miniboss", Vector3(0, 30, 0))
 	boss.set_physics_process(false)
 	_budget(boss, "live assembly")
+	_check(_measure(boss).cracks == 2, "a crack for each leaf of the armour")
 	_check(boss._pose_rig != null and boss._plates.is_empty(), "GLB replaces box armour builder")
 	var primitive := false
 	for child in boss.find_children("*", "MeshInstance3D", true, false):

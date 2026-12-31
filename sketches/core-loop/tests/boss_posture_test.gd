@@ -1,9 +1,10 @@
 extends SceneTree
 # Brindle's hull on the posture contract, struck through the game's own combat module. What opens him is the
-# bar: shots fill it in every phase, rams from the second phase on, and in the first only what comes home
-# into his furnace. What he loses is taken by his own machines alone: four loads, four valves and four
-# crashes each cost him one piece and turn the phase. A ram into the open core cracks it and no more, and a
-# shot does not even that. Every piece gives the player health back. The last piece is the catch.
+# bar: shots fill it in the first two phases, rams in the second, and in the first only what comes home
+# into his furnace. In the third nothing fills it: his own crash opens him, and one ram for each crash counts.
+# What he loses is taken by four loads, four valves and three such rams, each phase one piece. A ram into the core
+# that the bar opened cracks it and no more, and a shot does not even that. Every piece gives the player health back.
+# The last piece is the catch.
 # Strikes are a physics frame apart (the rule keys contacts to the frame); time in the fight is stepped
 # with advance(DT), never the wall clock. combat.strike() stands in for the ball's contacts here.
 #
@@ -11,6 +12,7 @@ extends SceneTree
 # PLANT --plant-soft-core -> [phase 2: neither rams, smashes nor shots take a piece from the open core]
 # PLANT --plant-lost-hit -> [the hits by his own machines that a phase asks for take one piece and turn it]
 # PLANT --plant-dry-piece -> [every piece knocked off gives health back]
+# PLANT --plant-shut-core -> [phase 3: one ram for each crash counts]
 # PLANT --plant-no-pause -> [the bar opens on the tick his change into phase 2 is over]
 # PLANT --plant-long-pause -> [the bar opens on the tick his change into phase 3 is over]
 # PLANT --plant-slow-change -> [a change that drags on opens the bar after two seconds all the same]
@@ -30,13 +32,16 @@ const T := preload("res://tests/support/t.gd")
 const DT := 1.0 / 90.0
 const RAM_FORCE := 150.0
 const SHOT := 1.0e6
+# Where and how fast the ball rolls that leads him into the wall.
+const BAIT_R := 52.0
+const BAIT_MPS := 15.0
 
 var _t := T.new("boss_posture_test")
 var _game
 var _boss
 var _phases := []
 var _falls := 0
-# Pieces that went in the very call of a strike. In the third phase he also runs into the wall by himself meanwhile.
+# Pieces that went in the very call of a strike.
 var _struck_off := 0
 var _kill_tags := []
 
@@ -72,6 +77,9 @@ func _run() -> void:
 		# A crack stays for the whole fight, so every phase begins on a sound hull.
 		_boss.enter_arena(Vector3.RIGHT * 18.0)
 		await physics_frame
+		if phase == 3:
+			await _crash()
+			continue
 		await _bar(phase, _boss.ship.hull)
 		await _core(phase, _boss.ship.hull)
 	await _pause()
@@ -138,16 +146,55 @@ func _bar(phase: int, hull) -> void:
 	_t.check("phase %d: shots alone stagger him, however strong each is" % phase, shots > 10, "%d shots" % shots)
 
 
+# The third phase has no bar to fill. His own crash opens him, and then one ram counts and a shot does not.
+func _crash() -> void:
+	var hull = _boss.ship.hull
+	_boss.jump_to_phase(3)
+	_shut_again()
+	var filled := []
+	for kind in ["ram", "arc"]:
+		filled.append_array([await _hits_to_stagger(hull, kind), _boss.posture()])
+	_t.eq("phase 3: neither rams nor shots fill the bar", filled, [0, 0.0, 0, 0.0])
+	_boss.enter_arena(Vector3.RIGHT * 18.0)
+	await physics_frame
+	hull = _boss.ship.hull
+	_boss.jump_to_phase(3)
+	if not _t.check("phase 3: his own crash opens him", _lead_to_wall()):
+		return
+	var had: int = _boss.works.hits
+	_struck_off = 0
+	for i in 3:
+		await _hit(hull, "arc")
+	_t.eq("phase 3: a shot into the open core takes nothing", [_boss.exposed(), _boss.works.hits - had], [true, 0])
+	if not T.plant_active("--plant-shut-core"):
+		await _hit(hull, "ram")
+	var first: int = _boss.works.hits - had
+	await _hit(hull, "ram")
+	await _hit(hull, "ram", true)
+	_t.eq("phase 3: one ram for each crash counts", [first, _boss.works.hits - had, _struck_off, _boss.phase], [1, 1, 0, 3])
+
+
+# The ball rolls round the bowl and turns away from each run, until he stands in the wall with his core open.
+func _lead_to_wall() -> bool:
+	var angle := 0.6
+	var way := 1.0
+	var dodged: Object = null
+	for i in ceili(60.0 / DT):
+		for h in _boss.active_hazards():
+			if h.attack_id == "charge" and not h.aiming() and h != dodged:
+				dodged = h
+				way = -way
+		angle += way * BAIT_MPS / BAIT_R * DT
+		Harness.put_ball(_game, _boss.arena.point_at(angle, BAIT_R, 1.05), _boss.arena.tangent(angle) * BAIT_MPS * way)
+		_game.run.heal(1000.0)
+		_boss.advance(DT)
+		if _boss.exposed():
+			return true
+	return false
+
+
 # He is staggered now, with his core open.
 func _core(phase: int, hull) -> void:
-	if phase == 3:
-		# Four crashes of his own end this phase, so it starts anew here to leave time for the strikes.
-		_boss.enter_arena(Vector3.RIGHT * 18.0)
-		await physics_frame
-		hull = _boss.ship.hull
-		_boss.jump_to_phase(phase)
-		_shut_again()
-		await _hits_to_stagger(hull, "arc")
 	_struck_off = 0
 	for i in 3:
 		await _hit(hull, "arc")
@@ -155,7 +202,7 @@ func _core(phase: int, hull) -> void:
 	await _hit(hull, "ram")
 	_t.check("phase %d: a ram into the open core cracks it" % phase, _boss.chunk_cracked())
 	# The next openings are where a crack once paid off.
-	for again in 2 if phase < 3 else 1:
+	for again in 2:
 		_shut_again()
 		await _hits_to_stagger(hull, "arc")
 		await _hit(hull, "ram")
@@ -164,8 +211,9 @@ func _core(phase: int, hull) -> void:
 	_t.eq("phase %d: neither rams, smashes nor shots take a piece from the open core" % phase, _struck_off, 0)
 
 
-# While he visibly changes, nothing counts; from the tick it is over, the first hit does. A shot on every tick
-# finds that edge, and what is drawn on him (the fire, the clip) says where it has to be.
+# While he visibly changes, nothing counts; from the tick it is over, the first hit does. A shot on every tick finds
+# that edge: it fills the bar, or in the third phase, which has none, it is no longer told as futile. What is drawn on
+# him (the fire, the clip) says where the edge has to be.
 func _pause() -> void:
 	var usual := Engine.physics_ticks_per_second
 	var answers := []
@@ -198,7 +246,7 @@ func _pause() -> void:
 					seen = tick + 1
 				if opened == 0:
 					await _hit(ship.hull, "arc")
-					opened = tick if _boss.posture() > 0.0 else 0
+					opened = tick if (_boss.posture() > 0.0 if phase == 2 else not answers.back()) else 0
 				elif tick > maxi(seen, opened) + 5:
 					break
 				else:

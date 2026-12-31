@@ -85,8 +85,9 @@ func _idle() -> Intent:
 # --- 1. Resource Profiles & Registry -----------------------------------------------------------
 
 func _test_profiles_and_registry() -> void:
-	WeaponFeelRegistry.reset_for_tests()
-	var ids := WeaponFeelRegistry.all_weapon_ids()
+	_t.check("the ordinary game keeps its own guns", WeaponFeelRegistry.DEFAULT_MODE == WeaponFeelRegistry.MODE_OLD and WeaponFeelRegistry.profile_for("rapid_laser") == null)
+	WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_NEW)
+	var ids := WeaponFeelRegistry.PROFILE_PATHS.keys()
 	_t.eq("all 8 weapon .tres profiles are registered", ids.size(), 8)
 	for id in ids:
 		var prof := WeaponFeelRegistry.profile_for(id)
@@ -100,7 +101,7 @@ func _test_profiles_and_registry() -> void:
 	_t.eq("alias claw_rake maps to claw_sweep", WeaponFeelRegistry.canonical_id("claw_rake"), "claw_sweep")
 
 	WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_OLD)
-	_t.check("Old mode hides all WeaponFeelProfiles", WeaponFeelRegistry.is_old() and WeaponFeelRegistry.profile_for("rapid_laser") == null)
+	_t.check("Old mode hides all WeaponFeelProfiles", not WeaponFeelRegistry.is_new() and WeaponFeelRegistry.profile_for("rapid_laser") == null)
 	_t.check("raw_profile_for still inspects .tres even in Old mode", WeaponFeelRegistry.raw_profile_for("rapid_laser") != null)
 	WeaponFeelRegistry.toggle_mode()
 	_t.check("toggle_mode returns to New hardware mode", WeaponFeelRegistry.is_new() and WeaponFeelRegistry.profile_for("rapid_laser") != null)
@@ -545,6 +546,45 @@ func _test_eject_fx() -> void:
 
 # --- 7. Sacred Momentum Recoil & Live Sandbox Old vs. New Toggle -------------------------------
 
+# One rule for every gun: a shot in its lit window, fired away from where the ball is going, throws the ball on. Nothing else moves it.
+func _test_kick(game, yard: Vector3) -> void:
+	var feel: Resource = WeaponFeelRegistry.raw_profile_for("arc_caster")
+	var timed := {"kind": WeaponDriver.SHOT_OVERCHARGE}
+	var kick := func(aim: Vector3, shot: Dictionary, speed: float, high: bool) -> Vector3:
+		game.player.reset_to(yard + Vector3(0.0, 1.05, 4.0), Vector3.FORWARD)
+		game.player.add_velocity(Vector3.FORWARD * speed - game.player.planar_velocity())
+		game.player.state.grounded = not high
+		return game.combat.apply_weapon_recoil(feel, aim.normalized(), shot)
+	_t.eq("a mistimed shot does not kick", kick.call(Vector3.BACK, {"kind": WeaponDriver.SHOT_CHARGED}, 18.0, true), Vector3.ZERO)
+	for high: bool in [false, true]:
+		var where := "in the air" if high else "on the ground"
+		_t.eq("aiming ahead %s never slows" % where, kick.call(Vector3.FORWARD, timed, 18.0, high), Vector3.ZERO)
+		_t.check("aiming sideways %s never turns" % where, (kick.call(Vector3.RIGHT, timed, 18.0, high) as Vector3).length() < 0.001)
+		var on: Vector3 = kick.call(Vector3.BACK, timed, 18.0, high)
+		_t.check("aiming behind %s throws the ball on" % where, on.z < -1.0 and absf(on.x) < 0.001, str(on))
+		var slant: Vector3 = kick.call(Vector3(1.0, 0.0, 1.0), timed, 18.0, high)
+		_t.check("a slant shot %s adds less, and only along the way" % where, slant.z < 0.0 and slant.z > on.z and absf(slant.x) < 0.001, str(slant))
+		_t.check("no kick %s takes the ball past 40" % where, (kick.call(Vector3.BACK, timed, 39.0, high) as Vector3).length() <= 1.01)
+	_t.check("aiming down in the air hops", (kick.call(Vector3.DOWN, timed, 18.0, true) as Vector3).y > 2.0)
+	_t.eq("aiming up never presses the ball down", kick.call(Vector3.UP, timed, 18.0, true), Vector3.ZERO)
+
+
+# However fast the ball rolls and whichever way, each gun's bolt passes through what the crosshair was on.
+func _test_lands_on_crosshair(game) -> void:
+	for id: String in ["arc_caster", "pylon_turret", "rapid_laser", "forked_lead", "cannon_lane"]:
+		var feel: Resource = WeaponFeelRegistry.raw_profile_for(id)
+		for kind: String in [WeaponDriver.SHOT_PLAIN, WeaponDriver.SHOT_CHARGED, WeaponDriver.SHOT_OVERCHARGE]:
+			var worst := 0.0
+			for far: float in [8.0, 25.0, 45.0]:
+				for roll: Vector3 in [Vector3.ZERO, Vector3.RIGHT * 35.0, Vector3.BACK * 35.0]:
+					var bolt := {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "max_dist": 60.0, "speed": 1.0, "damage": 1.0, "phase": 0.0}
+					game.combat.stamp_ballistic_bolt(bolt, feel, {"kind": kind}, roll, far)
+					bolt.erase("shape_mode")
+					var t: float = Bolts.leg_time(bolt["speed"], bolt["accel"], bolt["min_speed"], bolt["max_speed"], far)
+					worst = maxf(worst, (Bolts.eval_leg(bolt, t)["pos"] as Vector3).distance_to(Vector3.FORWARD * far))
+			_t.check("%s %s lands on the crosshair" % [id, kind], worst < 0.35, "%.2f m off" % worst)
+
+
 func _test_recoil_momentum_and_live_sandbox() -> void:
 	var game := Game.new()
 	game.test_mode = true
@@ -596,43 +636,8 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 		sight_before.basis.z.dot(sight_after.basis.z) > 0.9999,
 		"dot=%.6f" % sight_before.basis.z.dot(sight_after.basis.z))
 
-	# Sacred momentum check on live PlayerBall inside the yard.
-	var rivet_prof := WeaponFeelRegistry.raw_profile_for(Weapons.RAPID_LASER)
-	var opts := {
-		"recoil_sign": rivet_prof.recoil_sign,
-		"ground_recoil_mult": rivet_prof.ground_recoil_mult,
-		"carve_recoil_mult": rivet_prof.carve_recoil_mult,
-		"air_recoil_mult": rivet_prof.air_recoil_mult,
-		"mounted_recoil_mult": rivet_prof.mounted_recoil_mult,
-		"ground_oppose_share": rivet_prof.ground_oppose_share,
-		"air_oppose_share": rivet_prof.air_oppose_share,
-		"tail_boost_mult": rivet_prof.tail_boost_mult,
-		"carve_lat_mult": rivet_prof.carve_lat_mult,
-		"air_up_cap_mps": rivet_prof.air_up_cap_mps,
-		"air_recoil_decay": rivet_prof.air_recoil_decay,
-		"speed_cap_mps": rivet_prof.speed_cap_mps,
-	}
-	game.player.reset_to(yard + Vector3(0.0, 1.05, 4.0), Vector3.FORWARD * 18.0)
-	await physics_frame
-	game.player.state.grounded = true
-	var speed_before: float = (game.player.planar_velocity() as Vector3).dot(Vector3.FORWARD)
-	game.player.apply_recoil_impulse(Vector3.FORWARD, 6.0, opts)
-	var speed_after_fwd: float = (game.player.planar_velocity() as Vector3).dot(Vector3.FORWARD)
-	_t.check("sacred momentum: firing forward while rolling never brakes the ball", speed_after_fwd >= speed_before - 0.05,
-		"before=%.2f after=%.2f" % [speed_before, speed_after_fwd])
-	# Tail-boost firing rearward increases forward speed.
-	game.player.apply_recoil_impulse(Vector3.BACK, 6.0, opts)
-	var speed_after_rear: float = (game.player.planar_velocity() as Vector3).dot(Vector3.FORWARD)
-	_t.check("tactical recoil: firing rearward boosts rolling speed (tail-boost)", speed_after_rear > speed_after_fwd + 0.5,
-		"fwd=%.2f rear=%.2f" % [speed_after_fwd, speed_after_rear])
-	# Planted fault: ground_oppose_share = 1.0 brakes forward momentum.
-	var bad_opts := opts.duplicate()
-	bad_opts["ground_oppose_share"] = 1.0
-	var pre_brake: float = (game.player.planar_velocity() as Vector3).dot(Vector3.FORWARD)
-	game.player.apply_recoil_impulse(Vector3.FORWARD, 8.0, bad_opts)
-	var post_brake: float = (game.player.planar_velocity() as Vector3).dot(Vector3.FORWARD)
-	_t.check("planted: ground_oppose_share=1.0 would brake a rolling ball", post_brake < pre_brake - 0.5,
-		"pre=%.2f post=%.2f" % [pre_brake, post_brake])
+	_test_kick(game, yard)
+	_test_lands_on_crosshair(game)
 
 	# Cycle all 7 pilots live in the sandbox and verify each equips its weapon & .tres profile.
 	game.player.reset_to(yard + Vector3(0.0, 1.2, 4.0), Vector3.ZERO)
@@ -642,7 +647,7 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 		var pid: String = sandbox.call("active_pilot_id")
 		seen_pilots[pid] = game.combat.active_weapon()
 		_t.check("sandbox pilot %s equips active weapon with feel profile in New mode" % pid,
-			game.combat.active_weapon() != "" and game.combat.weapon_driver.feel_profile() != null,
+			game.combat.active_weapon() != "" and game.combat.weapon_driver.state_snapshot()["mechanical_mode"],
 			"%s -> %s" % [pid, game.combat.active_weapon()])
 		sandbox.call("cycle_pilot", 1)
 		await physics_frame
@@ -676,7 +681,7 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 	# Toggle to OLD baseline mode live
 	sandbox.call("toggle_weapon_feel")
 	_t.eq("toggle_weapon_feel switches live to Old baseline", sandbox.call("weapon_feel_mode"), WeaponFeelRegistry.MODE_OLD)
-	_t.check("Old baseline clears feel_profile on weapon_driver", game.combat.weapon_driver.feel_profile() == null)
+	_t.check("Old baseline clears feel_profile on weapon_driver", not game.combat.weapon_driver.state_snapshot()["mechanical_mode"])
 	game.audio().reset_cue_log()
 	for _i in 20:
 		await physics_frame

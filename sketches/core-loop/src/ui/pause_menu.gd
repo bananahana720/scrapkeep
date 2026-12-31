@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -164,7 +165,7 @@ func row(id: String) -> Control:
 	return _rows.get(id)
 
 
-func settings_page():
+func settings_page() -> Variant:
 	return _page
 
 
@@ -183,8 +184,10 @@ func can_open() -> bool:
 	return _pausable() and not _screen_holds() and not game.notes_held()
 
 
-# In play, and while a won fight's gates wait for the ball.
+# In play, and while a won fight's gates wait for the ball. Never over half a park, while a Continue still puts it together.
 func _pausable() -> bool:
+	if InPieces.is_open():
+		return false
 	return game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()
 
 
@@ -562,7 +565,7 @@ func _accept() -> void:
 		press(id)
 
 
-func _audio():
+func _audio() -> Variant:
 	return game.audio() if game != null else null
 
 

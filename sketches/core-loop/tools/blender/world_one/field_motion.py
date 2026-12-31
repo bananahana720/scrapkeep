@@ -24,7 +24,7 @@ Tone (TONE-BIBLE.md): machines are workers, so motion is holds, snaps and oversh
 crews ride machines that keep crisp bevels, so nothing here bends a mesh. Each death ends on
 one wink (a fin boing, a lid pop, a rotor wobble), never a cheer.
 
-  python3 field_motion.py [--kind chaser] [--sheet dir]
+  python3 field_motion.py [--kind chaser]
 
 Procedural in this repository; no external rigs, clips or motion data.
 """
@@ -665,21 +665,20 @@ def export(rig, path):
 
 
 def build(kind, sheet=None):
+    if sheet:
+        raise SystemExit("field_motion.py: --sheet is not supported (no field_motion_sheet renderer exists); omit --sheet to export clips")
     common.reset()
     root = common.empty(kind.title().replace("_", "") + "Clips")
     rig = KINDS[kind](root)
-    lengths = export(rig, os.path.join(OUT, "%s_clips.glb" % kind))
-    if sheet:
-        import field_motion_sheet
-        field_motion_sheet.render(kind, rig, sheet)
-    return lengths
+    return export(rig, os.path.join(OUT, "%s_clips.glb" % kind))
 
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    if "--sheet" in argv:
+        raise SystemExit("field_motion.py: --sheet is not supported (no field_motion_sheet renderer exists); omit --sheet to export clips")
     kinds = [argv[argv.index("--kind") + 1]] if "--kind" in argv else list(KINDS)
-    sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv else None
-    report = {kind: build(kind, sheet) for kind in kinds}
+    report = {kind: build(kind) for kind in kinds}
     print("FIELD MOTION", json.dumps(report, sort_keys=True))
 
 

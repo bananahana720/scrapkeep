@@ -707,7 +707,7 @@ func _leads(wheel: Dictionary) -> bool:
 
 
 # The machines and the ride belong to the game's world. The context itself has none.
-static func _world_of(w):
+static func _world_of(w) -> Variant:
 	var ctx = w.fleet.ctx if w.fleet != null else null
 	return ctx.root.get("world") if ctx != null and ctx.root != null else null
 
@@ -731,7 +731,7 @@ func _has_stones(w) -> bool:
 	return line == null or line.feeds()
 
 
-func _machines(w):
+func _machines(w) -> Variant:
 	var world = _world_of(w)
 	return world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
 
@@ -948,7 +948,3 @@ func threats() -> int:
 
 func chunk_count() -> int:
 	return FEET.size()
-
-
-func mooring_route() -> Dictionary:
-	return {"done": hits == FEET.size(), "gone": gone.duplicate(), "hits": hits, "open": open(), "feet": FEET}

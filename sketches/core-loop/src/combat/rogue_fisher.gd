@@ -636,7 +636,7 @@ func _warns_for(next: int) -> float:
 
 func _finds_a_spot(next: int) -> bool:
 	_aimed = Aim.find(get_viewport().get_camera_3d(), get_world_3d().direct_space_state, terrain, target, _warns_for(next),
-		FISH.cast_radius if next == Act.CAST else FISH.throw_radius)
+		FISH.cast_radius if next == Act.CAST else FISH.throw_radius, Aim.LEAST_S if next == Act.CAST else Aim.LEAST_HURTS_S)
 	return not _aimed.is_empty()
 
 
@@ -989,6 +989,10 @@ func _start_leaving() -> void:
 	if flown >= 0.0:
 		_clock = flown
 	_tell("rogue_left")
+
+
+func at_grips() -> bool:
+	return act == Act.TOW or super.at_grips()
 
 
 func fight_on() -> bool:

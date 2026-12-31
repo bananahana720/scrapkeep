@@ -92,7 +92,7 @@ static func signature(reading: Reading, room: Vector2) -> Array:
 # The same for one tool.
 static func mark(tool: Reading.Tool) -> Array:
 	return [tool.slot, tool.state, snappedf(tool.fill, 0.01), snappedf(tool.glow, 0.01), snappedf(tool.fit, 0.001), snappedf(tool.key, 0.05),
-			tool.picked, snappedf(tool.left, 0.03), tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections, tool.plate]
+			tool.picked, snappedf(tool.left, 0.03), tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections, tool.plate, tool.held]
 
 
 # What a tube shows, on the pipe and at the ball alike: both ask here and nowhere else.

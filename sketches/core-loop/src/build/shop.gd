@@ -49,7 +49,6 @@ var tri_terminal: Array = []
 var tri_terminal_closed := false
 var top := {}
 var rerolls_left := 0
-var bought_this_visit := 0
 var stocked_for: Array = []
 var stocks := 0
 var _stage_stocks := {}
@@ -83,7 +82,6 @@ func reset_run() -> void:
 func enter() -> void:
 	inside = true
 	visit += 1
-	bought_this_visit = 0
 	var here := [ctx.run.world, ctx.run.stage]
 	if here != stocked_for:
 		_stock_stage(here)
@@ -191,7 +189,6 @@ func buy(index: int) -> Dictionary:
 	if not ctx.run.spend_cogs(cost):
 		return _result(false, CANT_AFFORD, part_id, cost)
 	shelf[index]["sold"] = true
-	bought_this_visit += 1
 	if rack != null:
 		rack.take(part_id, ctx.player.ball_position() if ctx.player != null else Vector3.ZERO)
 	else:
@@ -269,7 +266,6 @@ func buy_charge(slot: String) -> Dictionary:
 		return _result(false, CAPPED)
 	if not ctx.run.spend_cogs(offer["price"]):
 		return _result(false, CANT_AFFORD, offer["part_id"], offer["price"])
-	bought_this_visit += 1
 	ctx.run.add_part(offer["part_id"], "shop")
 	return _result(true, OK, offer["part_id"], offer["price"])
 
@@ -323,7 +319,6 @@ func buy_consumable(index: int) -> Dictionary:
 	if not ctx.run.spend_cogs(cost):
 		return _result(false, CANT_AFFORD, cid, cost)
 	consumable_stock[index]["sold"] = true
-	bought_this_visit += 1
 	ctx.run.add_consumable(cid)
 	return _result(true, OK, cid, cost)
 
@@ -351,7 +346,6 @@ func buy_belt_slot() -> Dictionary:
 	var cost := int(offer["price"])
 	if not ctx.run.spend_cogs(cost):
 		return _result(false, CANT_AFFORD, Consumables.BELT_PART_ID, cost)
-	bought_this_visit += 1
 	ctx.run.expand_consumable_belt()
 	return _result(true, OK, Consumables.BELT_PART_ID, cost)
 
@@ -411,7 +405,6 @@ func buy_top() -> Dictionary:
 	if not ctx.run.spend_cogs(t["price"]):
 		return _result(false, CANT_AFFORD, t["part_id"], t["price"])
 	top["sold"] = true
-	bought_this_visit += 1
 	ctx.run.add_part(t["part_id"], "shop")
 	return _result(true, OK, t["part_id"], t["price"])
 
@@ -578,7 +571,6 @@ func buy_brew() -> Dictionary:
 		return _result(false, CANT_AFFORD, "", int(offer["price"]))
 	ctx.run.brew = _pours() + 1
 	ctx.run.brew_stage = ctx.run.stage
-	bought_this_visit += 1
 	return _result(true, OK, "", int(offer["price"]))
 
 
@@ -586,7 +578,7 @@ func pour_brew() -> float:
 	return _pours() * BREW_SHARE * UltimateMeter.CAP
 
 
-func _rack():
+func _rack() -> Variant:
 	return build.active_rack() if build != null and build.has_method("active_rack") else null
 
 
@@ -639,10 +631,6 @@ func _refund(amount: int) -> void:
 	ctx.run.add_cogs(amount)
 
 
-func ingot_counts() -> Dictionary:
-	return Fabricators.scrap_ingots(ctx.run if ctx != null else null)
-
-
 func scrap_to_ingot(part_id: String) -> Dictionary:
 	if not inside:
 		return _result(false, CLOSED, part_id)
@@ -664,7 +652,6 @@ func press_duplicate(target_part_id: String) -> Dictionary:
 	if not bool(res.get("ok", false)):
 		var reason := String(res.get("reason", NO_FUEL))
 		return _result(false, CAPPED if reason == "capped" else NO_FUEL, target_part_id)
-	bought_this_visit += 1
 	var out := _result(true, OK, target_part_id, 0)
 	out["tier"] = int(res["tier"])
 	out["paid_kind"] = String(res["paid_kind"])
@@ -711,7 +698,6 @@ func buy_tri_terminal(index: int) -> Dictionary:
 	for i in tri_terminal.size():
 		tri_terminal[i]["sold"] = true
 		tri_terminal[i]["chosen"] = (i == index)
-	bought_this_visit += 1
 	ctx.run.add_part(part_id, "tri_terminal")
 	return _result(true, OK, part_id, cost)
 

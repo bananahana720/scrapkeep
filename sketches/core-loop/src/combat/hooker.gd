@@ -103,13 +103,6 @@ var _harpoon: MeshInstance3D
 var _rest_z := 0.0
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 func _build_tool() -> void:
 	if EnemyClips.has_machine(kind):
 		_crew.free()
@@ -118,7 +111,7 @@ func _build_tool() -> void:
 		return
 	_crew.free()
 	_crew = null
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	var parts := _parts()
 	var dress := Node3D.new()
 	dress.name = "HookerBody"
@@ -140,7 +133,7 @@ static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb")) as PackedScene).instantiate()
-	var painted := _dress_painted(Palette.solid(Color.WHITE))
+	var painted := EnemyModelKit.dress_plate(Palette.solid(Color.WHITE))
 	painted.vertex_color_use_as_albedo = true
 	var flash := 0
 	var meshes := {}
@@ -310,7 +303,7 @@ func _grant_catapult(method: String) -> void:
 			dir = _flat(player.ball_position() - global_position)
 		if dir.length() < 0.1:
 			dir = Vector3.FORWARD
-		var step := maxf(get_physics_process_delta_time(), 1.0 / 90.0)
+		var step := maxf(get_physics_process_delta_time(), 1.0 / Engine.physics_ticks_per_second)
 		if player.has_method("add_external_accel"):
 			player.add_external_accel((dir.normalized() * delta_speed + Vector3.UP * CATAPULT_LIFT) / step)
 		if player.has_method("refresh_air"):

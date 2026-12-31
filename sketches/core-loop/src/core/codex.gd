@@ -9,7 +9,6 @@ const Parts := preload("res://src/build/parts.gd")
 const CATEGORIES := ["build", "world", "enemy", "npc", "coop"]
 const STATE_FILE := "codex.json"
 const LOG_FILE := "codex-log.ndjson"
-const STATUSES := ["none", "unencountered", "new", "available"]
 const SCHEMA := 1
 const STATE_SHAPE := {"discovered": SafeStore.STRINGS, "found": SafeStore.STRINGS, "found_categories": SafeStore.STRING_MAP}
 
@@ -200,7 +199,7 @@ func open_entry(id: String, profile = null) -> bool:
 	return true
 
 
-func _profile():
+func _profile() -> Variant:
 	if flow != null and flow.get("ctx") != null:
 		return flow.ctx.profile
 	return null
@@ -327,7 +326,7 @@ func _on_lore_posture(_enemy, _posture: float, staggered: bool) -> void:
 	_guard_open = staggered
 
 
-func _stage_table():
+func _stage_table() -> Variant:
 	if flow != null and flow.get("ctx") != null:
 		return flow.ctx.stages
 	return null
@@ -345,7 +344,7 @@ func _enter_zone(stage: int) -> void:
 
 
 func _lore_moment() -> void:
-	var plates := _stage_table() == ParkDefs
+	var plates: bool = _stage_table() == ParkDefs
 	var earlier := ""
 	for row in LoreRows.ROWS:
 		if row.kind != "field_note" or _discovered.has(row.id) or (plates and row.has("fragment")):
@@ -478,7 +477,7 @@ func _read_disk(path: String) -> Dictionary:
 			return {"state": "unreadable"}
 		if int(s) > SCHEMA:
 			return {"state": "newer", "version": int(s)}
-	return {"state": "ok", "doc": parsed} if SafeStore.shape_ok(parsed, STATE_SHAPE) else {"state": "unreadable"}
+	return read if SafeStore.shape_ok(parsed, STATE_SHAPE) else {"state": "unreadable"}
 
 
 func _block_save(reason: String) -> void:
@@ -511,6 +510,16 @@ func _load() -> void:
 	if state == "io_error":
 		_block_save("codex file unreadable (%s); not saving this session" % error_string(int(read["error"])))
 		return
+	if state != "ok":
+		var copy := _read_disk(path + SafeStore.COPY_SUFFIX)
+		if copy["state"] == "ok":
+			var err := SafeStore.put_back(path, copy["bytes"])
+			if err != OK:
+				_merge_doc(copy["doc"], _discovered, _found, _found_category)
+				_block_save("codex file unreadable and its copy could not be put back (%s); not saving this session" % error_string(err))
+				return
+			read = copy
+			state = "ok"
 	if state != "ok":
 		var kept := SafeStore.quarantine(path)
 		if kept.is_empty():
@@ -558,7 +567,7 @@ func _write_save_now() -> void:
 	if err == OK:
 		if state == "ok":
 			_merge_doc(read["doc"], disc, fnd, cats)
-		err = int(SafeStore.write_atomic(path, JSON.stringify({"schema": SCHEMA, "discovered": disc.keys(), "found": fnd, "found_categories": cats}, "  ")))
+		err = int(SafeStore.write_kept(path, JSON.stringify({"schema": SCHEMA, "discovered": disc.keys(), "found": fnd, "found_categories": cats}, "  ")))
 	if err != OK:
 		_pending_save = true
 		_pending_idle = 0.0

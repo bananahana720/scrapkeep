@@ -3,6 +3,9 @@ extends Node3D
 # Draws a park's steep rock from tools/park_cliff_bake.gd in place of the smooth
 # height map. The terrain leaves out what these tiles cover, see mask().
 
+# All of it hangs, where that was not so from the start.
+signal hung
+
 const Flora := preload("res://src/world/flora.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -26,24 +29,35 @@ static func has_bake(map_id: String) -> bool:
 
 # How far each point of the height map lies on a wall, as a picture for the terrain shader.
 static func mask(map_id: String) -> Texture2D:
-	var file := FileAccess.open_compressed("res://assets/park/%s/cliff_mask.bin" % map_id, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
+	var bytes := mask_bytes(map_id)
+	if bytes.is_empty():
 		return null
-	var image := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, file.get_buffer(SIDE * SIDE))
+	var image := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, bytes)
 	# The small copies tell the terrain shader whether a wall is near.
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
 
+static func mask_bytes(map_id: String) -> PackedByteArray:
+	var file := FileAccess.open_compressed("res://assets/park/%s/cliff_mask.bin" % map_id, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	return file.get_buffer(SIDE * SIDE) if is_instance_valid(file) else PackedByteArray()
+
+
+# The points of the height map that lie under a drawn lining.
+static func lined(map_id: String) -> PackedInt32Array:
+	var path := "res://assets/park/%s/lining_cover.bin" % map_id
+	return FileAccess.get_file_as_bytes(path).to_int32_array() if FileAccess.file_exists(path) else PackedInt32Array()
+
+
 # White where a drawn lining covers the ground, from lining_cover.bin of tools/blender/park/flume_works.py. The drawn floor
 # halves its cells another way than the solid one, so on a steep bank it would come through the stone.
 static func linings(map_id: String) -> Texture2D:
-	var path := "res://assets/park/%s/lining_cover.bin" % map_id
-	if not FileAccess.file_exists(path):
+	var points := lined(map_id)
+	if points.is_empty():
 		return null
 	var cover := PackedByteArray()
 	cover.resize(SIDE * SIDE)
-	for at in FileAccess.get_file_as_bytes(path).to_int32_array():
+	for at in points:
 		cover[at] = 255
 	return ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, cover))
 
@@ -74,12 +88,15 @@ func is_ready() -> bool:
 
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
 func finish() -> void:
+	var late := not is_ready()
 	if not _path.is_empty():
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
 	if _pack != null:
 		_hang(-1)
 	set_process(false)
+	if late:
+		hung.emit()
 
 
 func _process(_delta: float) -> void:
@@ -90,6 +107,8 @@ func _process(_delta: float) -> void:
 		_path = ""
 	_hang(Time.get_ticks_usec() + FRAME_USEC)
 	set_process(not is_ready())
+	if is_ready():
+		hung.emit()
 
 
 func _exit_tree() -> void:

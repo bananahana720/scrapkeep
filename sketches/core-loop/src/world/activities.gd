@@ -1,5 +1,7 @@
 extends Node3D
 
+const InPieces := preload("res://src/core/in_pieces.gd")
+const GroundRoom := preload("res://src/world/ground_room.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -117,7 +119,9 @@ const RULES := {
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
+			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
+		"comes_m": 6.0,
 	},
 	"ambush_altar": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "lobber"], "finishes": "pack_dead",
@@ -132,7 +136,7 @@ const RULES := {
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
-		"stay_s": 2.0, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
+		"stay_s": 2.5, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
@@ -160,6 +164,7 @@ const RULES := {
 	},
 }
 
+# A part is taken this close to it. A rule with "comes_m" sends its part to a ball that is as near as that.
 const PICKUP_REACH := 1.7
 const PICKUP_HEIGHT := 3.0
 const RING_RISE_M := 10.0
@@ -167,10 +172,29 @@ const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
 const RING_MIN_RUN_M := 6.0
 const MUSTER_WAIT_S := 20.0
+const MUSTER_CHECK_S := 0.2
+# A landing this late gets a second, shorter call first.
+const MUSTER_LATE_S := 2.0
+const MUSTER_RECALL_S := 1.5
+const MUSTER_ROOM_M := 6.0
+# A ball a little off free ground gets its ring at the nearest free place that still holds it, looked for this often.
+const MUSTER_SEEK_S := 0.1
+const MUSTER_NEAR_M := [9.0, 18.0]
+# With no such place for this long, one a short roll away will do.
+const MUSTER_WIDEN_S := 0.4
+const MUSTER_WIDE_M := [9.0, 18.0, 27.0, 36.0]
+const MUSTER_SIDES := 12
+# The middle of a ring, where the player drives, holds nothing solid this far out.
+const MUSTER_PATH_M := 12.0
+# The room a machine needs where it lands.
+const MACHINE_ROOM_M := 2.5
+const MUSTER_ROLLS_MPS := 0.5
 const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
 const RING_HEIGHT := 8.0
 const BRUTE_DROP := 2.4
+const RIM_STEP_M := 0.5
+const CRATE_IN_M := 4.0
 const SPAWN_CLEARANCE := 2.4
 const PACK_TURN := PI / 6.0
 
@@ -251,7 +275,6 @@ var last_entry_steps := PackedStringArray()
 var _ahead := {}
 var _site_parent: Node = null
 const AHEAD_PLAN_TICKS := 2
-const NEAR_SITE_M := 90.0
 const SITE_BUILD_SLICE_USEC := 2000
 var last_ahead_plan_usec := 0
 var last_ahead_steps := PackedStringArray()
@@ -331,6 +354,7 @@ class Site extends Node3D:
 	var target_views: Array = []
 	var taken := {}
 	var marks_taken := 0
+	var crew_left := false
 	var next_target := 0
 	var ticks := 0
 	var failed := false
@@ -383,7 +407,11 @@ class Site extends Node3D:
 	var yard_may_bank := false
 	var yard_called := false
 	var yard_siren := -1.0
+	var yard_recall := -1.0
+	var yard_seeks := 0
 	var yard_stood := false
+	var yard_check_wait := 0.0
+	var yard_checks := 0
 	var yard_dress
 	var yard_mast: Node3D
 	# Its name in the list of what the park has given.
@@ -511,6 +539,11 @@ func _settle(id: String) -> void:
 	_prep[id] = {"pool": done.pool, "layout": done.layout, "worker_layout": not done.layout.is_empty()}
 
 
+## Reads on a worker what the entry of this park asks for, ahead of it.
+func prepare_park(stage: int) -> void:
+	_prepare_stage(stage)
+
+
 func _prepare_stage(stage_number: int) -> void:
 	var terrain = ctx.terrain
 	if terrain == null or not "maps" in terrain or not terrain.has_method("map_for"):
@@ -523,7 +556,7 @@ static func graph_path(map_id: String) -> String:
 	return "res://assets/park/%s/graph.bin" % map_id
 
 
-static func shared_graph(path: String):
+static func shared_graph(path: String) -> Variant:
 	if not _shared_graphs.has(path):
 		_shared_graphs[path] = ParkGraph.read(path) if FileAccess.file_exists(path) else null
 	return _shared_graphs[path]
@@ -601,7 +634,12 @@ func _enter_stage(retry: bool) -> void:
 		_drop_ahead()
 		StageModifier.set_air({})
 		return
-	var plan := _plan(map, entry_data)
+	var plan := {"sites": [], "modifier": {}}
+	_plan(map, entry_data, plan)
+	InPieces.then(func(): _begin_sites(plan, map, retry))
+
+
+func _begin_sites(plan: Dictionary, map, retry: bool) -> void:
 	stage_modifier = plan.modifier
 	var ahead := {}
 	if not retry and int(_ahead.get("stage", 0)) == ctx.run.stage and not _ahead.plan.is_empty():
@@ -612,21 +650,28 @@ func _enter_stage(retry: bool) -> void:
 	_settle_glbs()
 	_pending_stage_id = ctx.run.stage
 	for i in plan.sites.size():
-		var entry: Dictionary = plan.sites[i]
-		var site: Site = _adopt(ahead, i, entry)
-		if site == null:
-			site = _build_entry(entry, stage_modifier)
-		else:
-			_arm(site)
-			last_entry_adopted += 1
-		_attach_stage_site(site, entry)
+		InPieces.then(func(): _enter_site(ahead, i, plan.sites[i]))
+	InPieces.then(func(): _end_entry(ahead, map))
+
+
+func _enter_site(ahead: Dictionary, i: int, entry: Dictionary) -> void:
+	var site: Site = _adopt(ahead, i, entry)
+	if site == null:
+		site = _build_entry(entry, stage_modifier)
+	else:
+		_arm(site)
+		last_entry_adopted += 1
+	_attach_stage_site(site, entry)
+
+
+func _end_entry(ahead: Dictionary, map) -> void:
 	if not ahead.is_empty():
 		_uncover(ahead)
 	if _graph_map != "":
-		_build_wards_and_plates(map)
-		_build_housing_props()
+		InPieces.then(func(): _build_wards_and_plates(map))
+		InPieces.then(func(): _build_housing_props())
 	StageModifier.set_air(stage_modifier)
-	_pending_stage = true
+	InPieces.then(func(): _pending_stage = true)
 
 
 # Prebuilding a site during flight must not register a body in the outgoing park.
@@ -662,7 +707,7 @@ static func site_given_id(entry: Dictionary) -> String:
 	return "site/%s/%s" % [entry.id, spot]
 
 
-func _given():
+func _given() -> Variant:
 	return ctx.get("given") if ctx != null else null
 
 
@@ -936,10 +981,21 @@ func _wire_sites() -> Array:
 	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"), ctx.run)
 
 
-func _plan(map, entry_data: Dictionary) -> Dictionary:
-	var out := []
-	var modifier := {}
-	var crates_shut: bool = ctx != null and ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("shops_and_crates_shut")
+# Fills in `plan`, which begins empty.
+func _plan(map, entry_data: Dictionary, plan: Dictionary) -> void:
+	InPieces.then(func(): _plan_rows(map, plan.sites))
+	if _graph_map != "":
+		InPieces.then(func(): _plan_finds(map, plan.sites))
+	if _graph != null:
+		InPieces.then(func(): _plan_trade(map, entry_data, plan))
+
+
+func _crates_shut() -> bool:
+	return ctx != null and ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("shops_and_crates_shut")
+
+
+func _plan_rows(map, out: Array) -> void:
+	var crates_shut := _crates_shut()
 	for authored in map.activity_sites:
 		var spec := drawn(authored)
 		var id := String(spec["id"])
@@ -962,42 +1018,57 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 		var stand := survival_spec(map, kind)
 		if not stand.is_empty():
 			out.append({"kind": "row", "id": kind, "at": stand["at"], "spec": stand})
-	if _graph_map != "":
-		var tuning = ctx.get("tuning")
-		var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
-		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
-			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
-		var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
-		var world_seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
-		for spot in Secrets.find_sites(_graph_map, world_seed, Secrets.WORLD_FINDS):
-			if spot.has("front"):
-				finds.append(spot)
-		finds.append_array(_wire_sites())
-		for spec in finds:
-			out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
-		for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
-			out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
-		for variant_spec in ShiftVariants.extra_sites(_graph_map, ctx.run):
-			out.append({"kind": "row", "id": String(variant_spec["id"]), "at": variant_spec["at"], "spec": variant_spec})
-	if _graph != null:
-		var pool: PackedInt32Array = entry_data.pool
-		var trade_spec := TradePockets.stage_site(_graph, map, ctx.run, ctx.rng.seed, pool)
-		if not trade_spec.is_empty():
-			out.append({"kind": "trade", "id": trade_spec.id, "at": trade_spec.at, "spec": trade_spec})
-		if _draw_map != _graph_map:
-			_draw_layout = {}
-			_draw_map = _graph_map
-		if _draw_layout.is_empty():
-			if entry_data.layout.is_empty():
-				entry_data.layout = PocketDraw.prepare_world(_graph, map)
-			_draw_layout = entry_data.layout
-		modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage)
-		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true, ctx.stages):
-			if crates_shut and String(drawn_spec.id) == "cracked_cache":
-				continue
-			if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
-				out.append({"kind": "drawn", "id": drawn_spec.id, "at": drawn_spec.at, "spec": drawn_spec})
-	return {"sites": out, "modifier": modifier}
+
+
+func _plan_finds(_map, out: Array) -> void:
+	var tuning = ctx.get("tuning")
+	var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
+	for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
+		out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
+	var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
+	var world_seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
+	for spot in Secrets.find_sites(_graph_map, world_seed, Secrets.WORLD_FINDS):
+		if spot.has("front"):
+			finds.append(spot)
+	finds.append_array(_wire_sites())
+	for spec in finds:
+		out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
+	for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
+		out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
+	for variant_spec in ShiftVariants.extra_sites(_graph_map, ctx.run):
+		out.append({"kind": "row", "id": String(variant_spec["id"]), "at": variant_spec["at"], "spec": variant_spec})
+
+
+func _plan_trade(map, entry_data: Dictionary, plan: Dictionary) -> void:
+	var out: Array = plan.sites
+	var pool: PackedInt32Array = entry_data.pool
+	var trade_spec := TradePockets.stage_site(_graph, map, ctx.run, ctx.rng.seed, pool)
+	if not trade_spec.is_empty():
+		out.append({"kind": "trade", "id": trade_spec.id, "at": trade_spec.at, "spec": trade_spec})
+	InPieces.then(func(): _plan_drawn(map, entry_data, plan, trade_spec))
+
+
+func _plan_drawn(map, entry_data: Dictionary, plan: Dictionary, trade_spec: Dictionary) -> void:
+	if _draw_map != _graph_map:
+		_draw_layout = {}
+		_draw_map = _graph_map
+	if _draw_layout.is_empty():
+		if entry_data.layout.is_empty():
+			entry_data.layout = PocketDraw.prepare_world(_graph, map)
+		_draw_layout = entry_data.layout
+	InPieces.then(func(): _plan_rooms(map, plan, trade_spec))
+
+
+func _plan_rooms(map, plan: Dictionary, trade_spec: Dictionary) -> void:
+	var crates_shut := _crates_shut()
+	var rolled := StageModifier.rolled(ctx.run, ctx.terrain, ctx.run.stage)
+	for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, rolled, true, ctx.stages):
+		if crates_shut and String(drawn_spec.id) == "cracked_cache":
+			continue
+		if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
+			plan.sites.append({"kind": "drawn", "id": drawn_spec.id, "at": drawn_spec.at, "spec": drawn_spec})
+	# Which rooms were drawn has a say in it.
+	InPieces.then(func(): plan.modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage))
 
 
 func survival_spec(map, kind: String) -> Dictionary:
@@ -1044,7 +1115,7 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"drawn":
+		"drawn", "trade":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
 	return site
@@ -1112,7 +1183,9 @@ func _plan_ahead() -> void:
 	for offer in ctx.run.trade_memory.seen:
 		if int(offer.stage) == stage - 1 and not ctx.run.trade_memory.decisions.has(str(stage - 1)):
 			TradePockets.decide(ctx.run.trade_memory, offer, false)
-	_as_stage(stage, map, func(): _ahead.plan = _plan(map, _entry_data(map)))
+	_as_stage(stage, map, func():
+		_ahead.plan = {"sites": [], "modifier": {}}
+		_plan(map, _entry_data(map), _ahead.plan))
 	ctx.run.trade_memory = memory
 	ctx.run.pocket_draw_cache = draws
 	last_ahead_plan_usec = Time.get_ticks_usec() - started
@@ -1167,7 +1240,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 	if ahead.is_empty() or i >= ahead.built.size() or i >= ahead.plan.sites.size() or ahead.run != _run_key():
 		return null
 	var planned: Dictionary = ahead.plan.sites[i]
-	if not _same_entry(planned, entry) or (String(entry.kind) == "drawn" and hash(ahead.plan.modifier) != hash(stage_modifier)):
+	if not _same_entry(planned, entry) or (String(entry.kind) in ["drawn", "trade"] and hash(ahead.plan.modifier) != hash(stage_modifier)):
 		return null
 	if absf(float(ahead.grounds[i]) - ctx.terrain.height(float(entry.at.x), float(entry.at.y))) > 0.01:
 		return null
@@ -1291,6 +1364,30 @@ func on_offer() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and not s.done and not s.has_meta("find") and s.visible)
 
 
+# Whether the player has started on this place. An outpost's crew and a hauler wake for any ball that rolls by, so there
+# it takes one of them hurt, or the machine broken. Everything else starts only by the player's own doing.
+func is_begun(s: Site) -> bool:
+	if s.done or s.failed or not s.started:
+		return false
+	return s.id not in ["enemy_camp", "hauler_bounty"] or s.camp_broken or s.crew_left or _hurt(s.brute) \
+		or _alive(s.pack) < s.pack.size() or s.pack.any(_hurt)
+
+
+func _hurt(enemy: Variant) -> bool:
+	@warning_ignore("unsafe_method_access")
+	return is_instance_valid(enemy) and (enemy.is_dead() or enemy.hp < enemy.max_hp)
+
+
+# Whether a place of this kind has been done in this park. What hides behind a front of its own is no such place to the eye.
+func any_done(id: String) -> bool:
+	for one: Variant in sites:
+		if is_instance_valid(one):
+			var place: Site = one
+			if place.id == id and place.done and not (place.has_meta("find") or place.has_meta("room") or place.has_meta("door")):
+				return true
+	return false
+
+
 # Sites that are won and whose prize still lies there.
 func unclaimed() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and s.done and not s.pickup_taken and is_instance_valid(s.pickup) and not s.has_meta("find"))
@@ -1363,6 +1460,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 			s.rule["pay"][key] = spec_pay[key]
 	if spec.has("face"):
 		s.rule["face"] = spec["face"]
+		s.rule["aside"] = spec.get("aside", 0.0)
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
 	if spec.has("housing"):
@@ -1437,17 +1535,14 @@ static func _range_tree(root: Node, end_m: float, skip: Node = null) -> void:
 
 
 func _build_trade(s: Site) -> void:
+	var seats := counter_seats(s)
 	for i in TradePockets.devices(s.trade).size():
 		var spec: Dictionary = TradePockets.devices(s.trade)[i].duplicate()
 		spec["id"] = "trade_%d_%s_%d" % [ctx.run.stage, s.trade.interior_id, i]
 		var device := StakeDevices.new()
 		s.add_child(device)
-		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
 		# Each counter stands on its own ground, not at the height of the stall's middle.
-		var stand := s.transform * device.position
-		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
-		if absf(drop) <= COUNTER_SEAT_M:
-			device.position.y += drop
+		device.position = Vector3(seats[i].x, _drop(s, seats[i]), seats[i].y)
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
@@ -1463,6 +1558,49 @@ func _build_trade(s: Site) -> void:
 	s.add_child(label)
 	s.trade_sign = label
 	_update_prices(s)
+
+
+# How far the ground lies over or under the stall's middle at `at`, in the stall's own metres.
+func _drop(s: Site, at: Vector2) -> float:
+	var stand := s.transform * Vector3(at.x, 0.0, at.y)
+	return ctx.terrain.height(stand.x, stand.z) - stand.y
+
+
+# The most that the ground under a counter at `at` rises or falls away from the stall's middle.
+func _step(s: Site, at: Vector2) -> float:
+	var most := 0.0
+	for side: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		most = maxf(most, absf(_drop(s, at + side * COUNTER_FOOT_M)))
+	return most
+
+
+# The two counters face each other across the stall. At a cliff or a deck's rim the pair turns until both have ground,
+# and in a corner or a cleft they take the two places nearest to the stall's own height.
+func counter_seats(s: Site) -> Array[Vector2]:
+	for turn: int in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var out := Vector2.RIGHT.rotated(turn * PI / 8.0) * COUNTER_OUT_M
+		if _step(s, -out) <= SEAT_M and _step(s, out) <= SEAT_M:
+			return [-out, out]
+	var ground: Array[Vector3] = []
+	for reach: float in COUNTER_REACH_M:
+		for turn in 16:
+			var at := Vector2.LEFT.rotated(turn * PI / 8.0) * reach
+			ground.append(Vector3(at.x, at.y, _step(s, at)))
+	ground.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
+	var first := Vector2(ground[0].x, ground[0].y)
+	for row in ground:
+		var at := Vector2(row.x, row.y)
+		if at.distance_to(first) >= COUNTER_APART_M:
+			return [first, at]
+	return [first, -first]
+
+
+# A block or a gatepost of a stall settles on the ground under it. One that has none is left out.
+func _seat_piece(s: Site, piece: Node3D, at: Vector2) -> void:
+	var drop := _drop(s, at)
+	piece.visible = absf(drop) <= SEAT_M
+	if piece.visible:
+		piece.position.y += drop
 
 
 func _update_prices(s: Site) -> void:
@@ -1545,6 +1683,15 @@ func _build_interior(s: Site) -> void:
 				post.material_override = _solid(EventKinds.activity_color(s.view.id))
 			else:
 				_mesh_box(root, Vector3(0.3, 2.0, 0.3), post_at, _solid(EventKinds.activity_color(s.view.id)))
+	if s.rule.finishes == "trade":
+		var feet: Array[Vector2] = []
+		for block in s.interior.terrain:
+			feet.append(Vector2(block.at[0], block.at[1]))
+		for entrance in s.interior.entrances:
+			for side in [-1.0, 1.0]:
+				feet.append(Vector2(entrance.at[0] + side * entrance.width * 0.5, entrance.at[1]))
+		for i in feet.size():
+			_seat_piece(s, root.get_child(i), feet[i])
 	if finish == "sluice":
 		load("res://src/presentation/spillway_scenery.gd").dress_props(root)
 
@@ -1560,6 +1707,8 @@ func _wall_material() -> PhysicsMaterial:
 func _activate_interior_collision(s: Site) -> void:
 	var root := s.get_node("Interior_" + String(s.interior.id))
 	for i in s.interior.terrain.size():
+		if not root.get_child(i).visible:
+			continue
 		var block: Dictionary = s.interior.terrain[i]
 		var body := StaticBody3D.new()
 		body.physics_material_override = _wall_material()
@@ -1595,7 +1744,7 @@ func _build_cache(s: Site) -> void:
 		var face: Vector2 = s.rule["face"]
 		s.rotation.y = atan2(face.x, face.y)
 		if not is_own:
-			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
+			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET + s.global_basis.x * float(s.rule.get("aside", 0.0))
 			s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
 	var local := Vector3(0.0, 0.0, -PEDESTAL_BACK)
 	s.pedestal = s.to_global(local)
@@ -1989,6 +2138,7 @@ func _physics_process(delta: float) -> void:
 		_dress_find(room)
 		_attach_stage_site(room, {"id": _wire_waiting.id, "at": _wire_waiting.at, "spec": _wire_waiting})
 		_wire_waiting = {}
+	var turn := Engine.get_physics_frames()
 	for s in sites:
 		if not is_instance_valid(s):
 			continue
@@ -2000,8 +2150,10 @@ func _physics_process(delta: float) -> void:
 		var knock: String = s.view.knocked(ball, ctx.player.state.velocity)
 		if knock != "":
 			ctx.events.world_fact.emit(knock, ball)
-		s.view.near(ball)
-		s.view.running(s.started)
+		# A sign turns to the ball and speaks up in every second step, half of the signs in each.
+		if (turn + s.get_index()) & 1 == 0:
+			s.view.near(ball, 2)
+			s.view.running(s.started)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
 			continue
@@ -2406,7 +2558,7 @@ func _watch_round_pickups(s: Site, ball: Vector3) -> void:
 		if now and not reward.inside:
 			for part in reward.parts:
 				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
-			_pay_scrap(s, reward.pickup.global_position)
+			pay_scrap(s, reward.pickup.global_position)
 			reward.pickup.queue_free()
 			s.round_rewards.erase(reward)
 			_cue(s, "pay")
@@ -2527,11 +2679,11 @@ func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
 
 
 # What holds the outposts' machines: they are hit and asked for by `camp_piece_id`.
-func camp_machines():
+func camp_machines() -> Variant:
 	return _camp_destructibles()
 
 
-func _camp_destructibles():
+func _camp_destructibles() -> Variant:
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if pieces != null and is_instance_valid(pieces):
 		return pieces
@@ -2618,6 +2770,10 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 	if s.id == "enemy_camp" and machine_dead:
 		if _alive(s.pack) == 0:
 			_finish(s, s.global_position)
+		elif s.stakes != null and not s.crew_left:
+			# The post is down and its crew still holds it.
+			s.crew_left = true
+			s.stakes.set_stakes(s.rule.pay.merged({"held_do": "Smash its crew for a part"}, true))
 		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn() or _warden_first():
@@ -2754,13 +2910,15 @@ func relay_standing(s: Site) -> int:
 
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
-	# Its ring lies across the road, so a ball that only rolls through starts nothing.
+	# Its ring lies across the road, so a ball that only rolls through at 20 m/s or more starts nothing.
 	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= HoldRelay.REACH_UP
 	# It wakes while the ball stays and falls asleep faster than it woke.
 	var stay_s := float(s.rule["stay_s"])
 	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
 	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
-	s.view.ring.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
+	s.view.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s, relay.progress() if s.started or relay.kept else 0.0)
+	# Amber is the goal's, and its lamp is up all the while: the ring is cream until it fills, then the player's own.
+	s.view.ring_role("live" if s.started else "cream")
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
@@ -2818,7 +2976,7 @@ func drop_next_span() -> bool:
 	return false
 
 
-func pump_loop(origin: Vector3):
+func pump_loop(origin: Vector3) -> SurgeCourse.SurgeRun:
 	# Continue the mouth around the drum, along the inside of the bank.
 	var centre := Vector2(origin.x, origin.z)
 	var mouth := Vector2(-26, -22).normalized()
@@ -3011,25 +3169,90 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		return false
 	if not s.yard_called:
 		var close: bool = _planar(ball, s.global_position) <= float(s.rule["call_m"])
-		s.yard_stood = s.yard_stood and close
-		if close and not s.yard_stood:
-			s.yard_called = true
-			s.yard_siren = float(s.rule["siren_s"])
-			ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
+		if not close:
+			s.yard_stood = false
+			s.yard_check_wait = 0.0
+			return false
+		if s.yard_stood:
+			return false
+		if s.yard_check_wait > 0.0:
+			s.yard_check_wait -= delta
+			if s.yard_check_wait > 0.0:
+				return false
+		var siren_s := float(s.rule["siren_s"])
+		var now := Vector2(ball.x, ball.z)
+		var vel := Vector3.ZERO
+		if ctx != null and ctx.player != null and ctx.player.state != null:
+			vel = ctx.player.state.velocity
+		var projected := now + Vector2(vel.x, vel.z) * siren_s
+		s.yard_check_wait = MUSTER_CHECK_S
+		s.yard_checks += 1
+		if _high(ball) or not clear_ground(PackedVector2Array([now, projected]), float(s.rule["ring"]), s):
+			return false
+		s.yard_called = true
+		s.yard_siren = siren_s
+		s.yard_check_wait = 0.0
+		s.yard_seeks = 0
+		ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
 		return false
 	s.yard_siren -= delta
 	if s.yard_siren > 0.0:
 		return false
-	if not clear_ground(PackedVector2Array([Vector2(ball.x, ball.z)]), float(s.rule["ring"]), s):
+	var over := Vector2.INF
+	s.yard_check_wait -= delta
+	if s.yard_check_wait <= 0.0 or (s.yard_recall > 0.0 and s.yard_recall <= delta):
+		s.yard_check_wait = MUSTER_SEEK_S
+		over = _muster_place(s, ball)
+	var lands := over != Vector2.INF
+	var recalled := false
+	if s.yard_recall > 0.0:
+		s.yard_recall -= delta
+		if s.yard_recall > 0.0:
+			return false
+		recalled = true
+	if lands and not recalled and s.yard_siren < -MUSTER_LATE_S:
+		lands = false
+		var going: Vector3 = ctx.player.planar_velocity() * MUSTER_RECALL_S
+		if clear_ground(PackedVector2Array([over + Vector2(going.x, going.z)]), float(s.rule["ring"]), s):
+			s.yard_recall = MUSTER_RECALL_S
+			ctx.events.event_announced.emit(s.id, MUSTER_RECALL_S, Vector3.INF)
+			return false
+	if not lands:
 		if s.yard_siren < -MUSTER_WAIT_S:
 			s.yard_called = false
 			s.yard_stood = true
+			s.yard_check_wait = 0.0
 			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
-	s.global_position = ctx.terrain.drop_point(ball.x, ball.z, 0.0)
+	s.global_position = ctx.terrain.drop_point(over.x, over.y, 0.0)
 	s.view.ring.seat(ctx.terrain.height)
 	s.visible = true
 	return true
+
+
+func _high(ball: Vector3) -> bool:
+	return ball.y - ctx.terrain.height(ball.x, ball.z) > RING_HEIGHT
+
+
+# Where the ring comes down: under the ball, or else at a free place beside it that still holds it, or at last a short
+# roll away. One distance is tried each time, ahead of the ball first.
+func _muster_place(s: Site, ball: Vector3) -> Vector2:
+	if _high(ball):
+		return Vector2.INF
+	var ring := float(s.rule["ring"])
+	var under := Vector2(ball.x, ball.z)
+	if clear_ground(PackedVector2Array([under]), ring, s):
+		return under
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var ahead := atan2(rolls.z, rolls.x)
+	var offs: Array = MUSTER_WIDE_M if s.yard_siren < -MUSTER_WIDEN_S else MUSTER_NEAR_M
+	var off: float = offs[s.yard_seeks % offs.size()]
+	s.yard_seeks += 1
+	for k in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var at := under + Vector2.from_angle(ahead + PI * 0.25 * k) * off
+		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and clear_ground(PackedVector2Array([at]), ring, s):
+			return at
+	return Vector2.INF
 
 
 func clear_ground(points: PackedVector2Array, ring: float, but: Site = null) -> bool:
@@ -3078,6 +3301,8 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 			var slope: float = absf(across[k] - across[k + 1]) / (2.0 * reads[k].length())
 			if lump > RING_RISE_M or slope > RING_SLOPE:
 				return "rise"
+		if not GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, p, minf(ring, MUSTER_PATH_M), MUSTER_ROOM_M):
+			return "solid"
 	return ""
 
 
@@ -3110,13 +3335,39 @@ func _yard_owe(s: Site) -> void:
 
 func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var owed: Array = s.yard_owed.pop_front()
-	var entry: Vector3 = ball - s.global_position
-	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(s.yard_owed.size() % 5 - 2)
-	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
+	var spot := _muster_side(s, ball) if s.rule.has("siren_s") else _yard_side(s, ball, s.yard_owed.size() % 5 - 2)
 	var enemy = PackMuster.send(ctx.spawner, owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
 	if enemy != null:
 		_track_attacker(s.pack, enemy)
 	s.yard_wait = float(s.rule["arrive_s"])
+
+
+# Opposite the ball across the ring.
+func _yard_side(s: Site, ball: Vector3, turn: int) -> Vector3:
+	var entry: Vector3 = ball - s.global_position
+	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(turn)
+	return s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
+
+
+# The first count lands behind the ball, never on its way; later ones opposite it across the ring. Each stands on the
+# ball's level and on nothing solid.
+func _muster_side(s: Site, ball: Vector3) -> Vector3:
+	var middle := Vector2(s.global_position.x, s.global_position.z)
+	var from := Vector2(ball.x, ball.z)
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var side := middle - from
+	if (s.yard.count == 1 and rolls.length() > MUSTER_ROLLS_MPS) or side.length() < RING_MIN_RUN_M:
+		side = -Vector2(rolls.x, rolls.z)
+		middle = from
+	var turn: float = PACK_TURN * [-1, 1, 0][s.yard_owed.size() % 3]
+	var best := middle + Vector2.from_angle(side.angle() + turn) * float(s.rule["ring"])
+	for k in MUSTER_SIDES:
+		var step: float = TAU / MUSTER_SIDES * ceilf(k * 0.5) * (1.0 if k % 2 == 0 else -1.0)
+		var at := middle + Vector2.from_angle(side.angle() + turn + step) * float(s.rule["ring"])
+		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, at, MACHINE_ROOM_M, MUSTER_ROOM_M):
+			best = at
+			break
+	return Vector3(best.x, 0.0, best.y)
 
 
 func _yard_pay(s: Site, pay: Dictionary, ball: Vector3) -> void:
@@ -3134,7 +3385,8 @@ func _yard_pay(s: Site, pay: Dictionary, ball: Vector3) -> void:
 		ctx.run.add_core(String(s.rule["pay"]["source"]), at)
 	var scrap := int(pay.get("scrap", 0))
 	if scrap > 0:
-		ctx.run.add_scrap(scrap, at)
+		if s.reward_parts.is_empty():
+			ctx.run.add_scrap(scrap, at)
 		ctx.run.add_cogs(scrap)
 	ctx.events.event_ended.emit(s.id, "won")
 	if s.yard_dress != null:
@@ -3208,7 +3460,9 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 	var came := maxf(ahead, s.was_ahead)
 	s.was_ahead = ahead
 	# A blink crosses the front between two ticks.
-	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
+	# A boost can lift the ball high over the whole cache, and the sign asked for it: it opens the wall from up there too.
+	var high := INF if s.lock != null and s.lock.armed() else tall + 2.0
+	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > high:
 		return
 	if _boost_opens(s, toward) if s.rule.has("boost_only") else toward >= ram_bar():
 		_break_wall(s)
@@ -3415,8 +3669,23 @@ func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
 func _bounty_died(s: Site, where: Vector3) -> void:
 	if not is_instance_valid(s) or s.done:
 		return
+	var over_the_edge: bool = s.brute.ringed_out
 	s.brute = null
-	_finish_on_surface(s, where)
+	_finish_on_surface(s, _kept_from_the_gap(s, where) if over_the_edge else where)
+
+
+# A carrier thrown over an edge lets go of its crate on the ground it left, a ball's room in from the rim. It is lower
+# than that ground by the time it is lost.
+func _kept_from_the_gap(s: Site, where: Vector3) -> Vector3:
+	var back := Vector2(s.global_position.x - where.x, s.global_position.z - where.z)
+	var way := back.normalized()
+	var gone := 0.0
+	while gone < back.length() and ctx.terrain.height(where.x + way.x * gone, where.z + way.y * gone) < where.y:
+		gone += RIM_STEP_M
+	gone = minf(gone + CRATE_IN_M, back.length())
+	var x := where.x + way.x * gone
+	var z := where.z + way.y * gone
+	return Vector3(x, ctx.terrain.height(x, z) + BRUTE_DROP, z)
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
@@ -3520,7 +3789,7 @@ func _finish(s: Site, at: Vector3) -> void:
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
 	else:
-		_pay_scrap(s, at)
+		pay_scrap(s, at)
 	_remember(s, true, s.pickup.global_position if s.pickup != null else at)
 	_pay_piece()
 	ctx.events.activity_done.emit(s.id, at)
@@ -3575,10 +3844,11 @@ func _route_parts(s: Site, rarities: Array) -> Array:
 	return picks
 
 
-func _pay_scrap(s: Site, at: Vector3) -> void:
+func pay_scrap(s: Site, at: Vector3) -> void:
 	var pay: Dictionary = s.rule.pay
 	var amount := int(pay.get("scrap", 0))
-	if amount > 0:
+	# A job pays in parts and cogs. Only one that has no part left to give pays its scrap.
+	if amount > 0 and s.pickup_part == "" and s.pickup_parts.is_empty():
 		ctx.run.add_scrap(amount, at)
 	var cogs := int(pay.get("cogs", amount))
 	if pay.has("speed_bonus") and s.course != null:
@@ -3607,6 +3877,11 @@ func _luck_id(s: Site) -> String:
 	if s.drawn:
 		return "%s:%s" % [s.id, s.interior.id]
 	return s.id
+
+
+# The glints of a find, where something small was won.
+func cheer(at: Vector3) -> void:
+	WorldFx.fire("find_taken", at)
 
 
 # Pays for a thing found out in the park that has no site of its own.
@@ -3643,13 +3918,15 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	var at: Vector3 = s.pickup.global_position
 	# Over a tall wreck the reach goes down to the ground the ball rolls on.
 	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
-	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
+	var comes := s.rule.has("comes_m")
+	var reach: float = s.rule.get("comes_m", PICKUP_REACH)
+	var now := _planar(ball, at) <= reach and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	var passed := _rolled_past_part(s, s.pickup_ball, ball)
 	s.pickup_ball = ball
-	if passed or (now and not s.inside_pickup):
+	if passed or (now and (comes or not s.inside_pickup)):
 		s.pickup_taken = true
 		var parts: Array = s.pickup_parts if s.rule.has("bundle") or not s.pickup_parts.is_empty() else [s.pickup_part]
-		if _open_through(s) and not parts.is_empty():
+		if (comes or _open_through(s)) and not parts.is_empty():
 			PartFlight.new().fly(s, _paid(s, parts[0]), at, ctx)
 			ctx.events.part_on_its_way_s = PartFlight.FLY_S
 		s.pickup.queue_free()
@@ -3657,7 +3934,7 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		for part in parts:
 			ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 		ctx.events.part_on_its_way_s = 0.0
-		_pay_scrap(s, at)
+		pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):
 			_cue(s, "pay")
@@ -3725,8 +4002,13 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
-# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
-const COUNTER_SEAT_M := 4.0
+# How far a piece of a trade stall may settle from the stall's height; further is a deck, not a slope.
+const SEAT_M := 4.0
+const COUNTER_OUT_M := 4.0
+# Closer than 3.2 m the stall's own sign turns into a counter.
+const COUNTER_REACH_M := [4.0, 3.3, 5.5, 7.0]
+const COUNTER_APART_M := 3.0
+const COUNTER_FOOT_M := 1.2
 
 
 func _build_housing_props() -> void:

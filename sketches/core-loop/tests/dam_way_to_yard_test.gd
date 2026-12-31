@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=300s
 
 # Whoever follows the goal's arrow from behind the powerhouse gets to the Warden's yard. In the real Dam a ball stands at
 # points of the pocket between the powerhouse, the haul road and the dam's foot, its camera turned once to the goal, and
@@ -10,7 +11,6 @@ extends SceneTree
 # Told, not checked: the same from the slope above the powerhouse and from its roof.
 # Planted: a ball that is aimed at the powerhouse's back wall does not get there. With a slot open in the corner again,
 # the ball at the top of the abutment stays in it.
-# smoke: solo timeout=300s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

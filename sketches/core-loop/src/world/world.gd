@@ -1,7 +1,10 @@
 extends Node
 
 signal rogue_changed
+## The park that was built first behind the title stands.
+signal lead_stood(stage: int)
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
@@ -11,6 +14,7 @@ const WORK_FROM_M := 48.0
 # A pack that lives there waits for the ball, and so does the first one of a
 # park. Any other was sent after the ball and stops for this long at most.
 const WORK_MOST_S := 6.0
+const LateSight := preload("res://src/world/late_sight.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -23,6 +27,7 @@ const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
@@ -37,6 +42,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
+const LostLand := preload("res://src/world/lost_land.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
@@ -80,6 +86,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
+const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
@@ -101,6 +108,11 @@ const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
 const SKY_LOST_M := 6.0
+const EVENT_NEAR_M := 120.0
+const FOE_NEAR_M := 60.0
+const PUSHING := 0.02
+# A ball that is pushed and still slower than this gets nowhere.
+const STUCK_MPS := 2.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
@@ -113,6 +125,9 @@ var terrain
 var flood
 var director
 var events
+var _lost_land: LostLand
+# Where the events stand that are announced or on, by their id.
+var _event_places := {}
 var event_families := {}
 var _park_warden_staggered := false
 var _park_warden_chunks := BossPosture.CHUNKS
@@ -140,7 +155,10 @@ var discoveries: Array = []
 var contraptions := {}
 var great_ball: GreatRound
 var heat_works: HeatWorks
+const PARK_PARTS := 5
+const ROWS_A_PIECE := 24
 var _building := {}
+var _lead := 0
 var _entry_skip_frame := -1
 var terrain_view
 var ride
@@ -295,6 +313,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
 	ctx.given.keep(ROGUE_LOST, _rogue_lost)
+	ctx.events.hung_machine_ended.connect(_attackers_changed.unbind(3))
 	ctx.given.keep(PICKS, owed_picks)
 	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
 		if depth < 0 and ctx.flow.in_stage():
@@ -359,13 +378,79 @@ func _wire_terrain() -> void:
 	terrain.stage_built.connect(_on_stage_built)
 	ctx.events.warden_engaged.connect(_prepare_after)
 	ctx.events.flow_changed.connect(func(state: String):
-		if state == "gates":
+		if state == "gates" or state == "victory":
 			_prepare_after(ctx.run.stage))
 
 
 func _prepare_after(stage: int) -> void:
 	if stage >= 1 and stage < terrain.maps.size():
 		terrain.prepare(stage + 1)
+		# An arena has stopped every park. This one goes on with its building, out of sight.
+		var ground: Node = terrain.park_ground(stage + 1)
+		if ground != null:
+			ground.get_parent().process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# Behind the title stands more than one park. The one that `stage` names is built first and the others wait for it;
+# 0 lets them all go on. One that is not begun yet is begun here.
+func lead_behind_title(stage: int) -> bool:
+	_lead = 0
+	if Terrain.worker_builds() and stage >= 1 and stage <= terrain.maps.size():
+		var begun := range(1, terrain.maps.size() + 1).filter(func(n: int) -> bool: return terrain.park_ground(n) != null)
+		# The ground is drawn for two parks at most.
+		if not begun.has(stage) and begun.size() < 2:
+			terrain.prepare(stage)
+			if terrain.park_ground(stage) != null:
+				begun.append(stage)
+		if begun.has(stage):
+			_lead = stage
+			if is_instance_valid(activities):
+				activities.prepare_park(stage)
+	var comes := _lead > 0
+	_keep_the_lead()
+	return comes
+
+
+func _keep_the_lead() -> void:
+	var stood := _lead if _lead > 0 and park_stands(_lead) else 0
+	if stood > 0:
+		_lead = 0
+	elif _lead > 0 and terrain.is_ready(_lead):
+		# The machines are begun when the park is told of. Where that was missed, nobody else would begin them.
+		_begin_machines(_lead)
+	for n in range(1, terrain.maps.size() + 1):
+		var ground: Node = terrain.park_ground(n)
+		if ground != null:
+			ground.get_parent().process_mode = PROCESS_MODE_INHERIT if _lead == 0 or _lead == n else PROCESS_MODE_DISABLED
+	if stood > 0:
+		lead_stood.emit(stood)
+
+
+## Everything that is built ahead of an entry stands: whoever enters this park now waits for none of it.
+func park_stands(stage: int) -> bool:
+	return parts_standing(stage) == PARK_PARTS
+
+
+## How many of the PARK_PARTS of a park are done.
+func parts_standing(stage: int) -> int:
+	if stage < 1 or terrain.park_ground(stage) == null or not terrain.is_ready(stage):
+		return 0
+	var root: Node3D = terrain.geometry_root(stage)
+	var scatter := root.get_node_or_null("GroundScatter")
+	var map = terrain.map_for(stage)
+	var done := [terrain.rows_ready(stage), scatter == null or scatter.is_ready(),
+		contraptions.has(stage) or not "contraptions" in map or map.contraptions.is_empty(),
+		root.get_children().all(func(part: Node) -> bool:
+			var build := part.get_node_or_null("ParkBuild")
+			return build == null or build.is_queued_for_deletion())]
+	return 1 + done.count(true)
+
+
+# Changes as a park that is built ahead gets on: with every part, every step of the ground and every machine.
+func how_far(stage: int) -> Array:
+	var ground: Node = terrain.park_ground(stage) if stage > 0 else null
+	var machines = _building.get(stage)
+	return [parts_standing(stage), ground.phase if ground != null else -1, machines.unbuilt_count() if is_instance_valid(machines) else -1]
 
 
 func _on_stage_freed(stage: int) -> void:
@@ -374,7 +459,12 @@ func _on_stage_freed(stage: int) -> void:
 
 
 func _on_stage_built(stage: int) -> void:
-	if not terrain.built_threaded(stage) or contraptions.has(stage) or _building.has(stage):
+	if terrain.built_threaded(stage):
+		_begin_machines(stage)
+
+
+func _begin_machines(stage: int) -> void:
+	if contraptions.has(stage) or _building.has(stage):
 		return
 	var root: Node3D = terrain.geometry_root(stage)
 	var rows: Node = terrain.park_rows(stage)
@@ -395,6 +485,8 @@ func _on_stage_built(stage: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _lead > 0:
+		_keep_the_lead()
 	if ctx == null or _building.is_empty():
 		return
 	var can_prep: bool = ctx.calm or ctx.flow == null or ctx.flow.can_prepare_stage()
@@ -408,6 +500,8 @@ func _process(_delta: float) -> void:
 			if skip_active:
 				continue
 		elif not can_prep or BuildBudget.priority_active() or not BuildBudget.has_room():
+			continue
+		if is_instance_valid(_building[stage]) and not _building[stage].can_process():
 			continue
 		if not is_active and terrain != null:
 			var stage_rows: Node = terrain.park_rows(int(stage))
@@ -533,7 +627,7 @@ func _roll_great_ball(stage: int, m) -> void:
 	ctx.events.prizes_hung.emit(prize)
 
 
-func strike_field():
+func strike_field() -> Variant:
 	var natural = event_families.get("natural")
 	return natural.field if natural != null else null
 
@@ -548,7 +642,7 @@ func strike_target() -> Vector3:
 	return machines.strike_target(ctx.player.shown_position())
 
 
-func _element_field():
+func _element_field() -> Variant:
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
@@ -586,6 +680,7 @@ func harms_at(at: Vector3) -> bool:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	_lead = 0
 	_race_ready = retry
 	_posts_up.clear()
 	_first_pack = true
@@ -605,15 +700,30 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	launch.stop()
 	ride = null
 	_show_ride()
-	terrain.use(stage)
-	_add_contraptions(stage)
+	# The rest in the order in which it needs each other, one thing a picture where a cover hides it.
+	InPieces.then(terrain.use.bind(stage))
+	InPieces.then(_know_lost_land)
+	InPieces.then(func(): _add_contraptions(stage))
 	# Only then does the ball stand where the run goes on, and nothing may be put over it.
-	_settle_landmark.call_deferred()
+	InPieces.last(_settle_landmark)
+	InPieces.then(func(): _host_destructibles(terrain.map()))
+	InPieces.then(func(): _host_pipe_works(terrain.map()))
+	InPieces.then(func(): _host_park_works(terrain.map()))
+	InPieces.then(func(): _host_set_pieces(stage, terrain.map()))
+	InPieces.then(func(): _start_machines(stage))
+	InPieces.then(func(): _start_director(stage, retry))
+	InPieces.then(func(): _host_the_rest(stage, retry))
+	InPieces.then(func():
+		if ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("cruise_launch_air_reset") and ctx.player != null:
+			var fwd: Vector3 = terrain.entry_heading(stage)
+			fwd.y = 0.0
+			fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+			ctx.player.set_velocity_now(fwd * ctx.tuning.f("cruise"))
+		_cut_gov_air_refilled = false)
+
+
+func _start_machines(stage: int) -> void:
 	var m = terrain.map()
-	_host_destructibles(m)
-	_host_pipe_works(m)
-	_host_park_works(m)
-	_host_set_pieces(stage, m)
 	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
 		_ensure_destructibles(m)
 	if "swaps" in m:
@@ -627,6 +737,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""
+
+
+func _start_director(stage: int, retry: bool) -> void:
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
 		_stage_seed = drawn
@@ -636,6 +749,11 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	baited_kill_log.clear()
 	HazardHits.set_baited_kill_handler(_on_baited_hazard_kill)
 	_host_neutral_works(stage, map)
+	InPieces.then(func(): _start_events(def, stage))
+
+
+func _start_events(def: Dictionary, stage: int) -> void:
+	var map = terrain.map()
 	events = EventDirector.new(_stage_seed, def, map, ctx.tuning.f("cruise"), Callable(terrain, "height"))
 	if events.squall != null and _element_field() != null:
 		events.squall.bind_field(_element_field())
@@ -657,16 +775,25 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	director.threat = def["threat"]
 	director.play_rect = map.play_rect
 	director.terrain = terrain
-	_host_camp_bodies()
+	InPieces.then(func(): _host_camp_bodies())
+
+
+func _host_the_rest(stage: int, retry: bool) -> void:
+	var map = terrain.map()
 	if not retry:
 		_fallen.clear()
 		_blasted.clear()
-	_host_falls(map, stage)
+	InPieces.then(func(): _host_falls(map, stage))
+	InPieces.then(func(): _host_blasts(map))
+	InPieces.then(func(): _raise_views(stage, retry))
+
+
+func _raise_views(stage: int, retry: bool) -> void:
+	var map = terrain.map()
 	# The pressure of a park grows with the time spent in it, and leaving does not take it back.
 	var clocks: Variant = ctx.given.kept(CLOCKS)
 	if clocks is Dictionary:
 		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
-	_host_blasts(map)
 	draft = ShaftDraft.new(map.park.get("park_rows", []) if "park" in map else [], Callable(terrain, "height"),
 		func() -> bool: return get_tree().has_group(PitHoistRig.COVERS))
 	flood.cycle = events.flood
@@ -678,8 +805,12 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	else:
 		flood.configure(basin, 0.0, Vector3.ZERO)
 	flood.render()
-	view.rebuild(events)
-	terrain_view.rebuild(events)
+	InPieces.then(func(): view.rebuild(events))
+	InPieces.then(func(): terrain_view.rebuild(events))
+	InPieces.then(func(): _mark_places(stage, retry))
+
+
+func _mark_places(stage: int, retry: bool) -> void:
 	last_miniboss_at = Vector3.INF
 	_pressure = -1.0
 	vault = null
@@ -687,12 +818,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	codex_world = CodexWorld.new()
 	view.set_vault(terrain.vault_point(stage), false)
 	_mark_landing(stage, retry)
-	if ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("cruise_launch_air_reset") and ctx.player != null:
-		var fwd: Vector3 = terrain.entry_heading(stage)
-		fwd.y = 0.0
-		fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
-		ctx.player.set_velocity_now(fwd * ctx.tuning.f("cruise"))
-	_cut_gov_air_refilled = false
 
 
 # Where the Warden was beaten before the run was closed, his landmark stands as the end of the fight left it.
@@ -742,6 +867,8 @@ func _on_stage_content_cleared(reason: String) -> void:
 		_publish(events.end_all())
 	EventFamilies.release(events, event_families, self if Terrain.worker_builds() and is_inside_tree() else null)
 	events = null
+	_event_places.clear()
+	_lost_land = null
 	rogue_plan = {}
 	rogue = null
 	flood.cycle = null
@@ -768,13 +895,17 @@ func _host_destructibles(map) -> void:
 	_release_destructibles()
 	var standing := {}
 	var park_rows := _destructible_rows(map)
-	var raw_rows := SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing)
-	if raw_rows.is_empty() and SmashGroups.rows_of(map).is_empty():
-		return
-	var rows: Array = []
-	for item in raw_rows:
+	var made: Array = []
+	# Some at a time: a park has hundreds, and each may bring a model of its own.
+	for from in range(0, park_rows.size(), ROWS_A_PIECE):
+		InPieces.then(func(): _dress_rows(park_rows.slice(from, from + ROWS_A_PIECE), standing, made))
+	InPieces.then(func(): _stand_destructibles(map, park_rows, standing, made))
+
+
+func _dress_rows(park_rows: Array, standing: Dictionary, made: Array) -> void:
+	for item in SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing):
 		if not (item is Dictionary):
-			rows.append(item)
+			made.append(item)
 			continue
 		var r: Dictionary = (item as Dictionary).duplicate(true)
 		if terrain != null:
@@ -788,7 +919,12 @@ func _host_destructibles(map) -> void:
 			r["on_break"] = func(_id: String, _at: Vector3) -> void:
 				if events != null:
 					events.trigger_event(ev_id)
-		rows.append(r)
+		made.append(r)
+
+
+func _stand_destructibles(map, park_rows: Array, standing: Dictionary, rows: Array) -> void:
+	if rows.is_empty() and SmashGroups.rows_of(map).is_empty():
+		return
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
 	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
@@ -796,6 +932,10 @@ func _host_destructibles(map) -> void:
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
+	InPieces.then(func(): _join_destructibles(map, park_rows, standing, rows, pieces))
+
+
+func _join_destructibles(map, park_rows: Array, standing: Dictionary, rows: Array, pieces: Node) -> void:
 	crown_works = CrownWorks.install(rows, pieces, self, ParkTerrain.draw_regions)
 	# A replay must add these visuals before the first pickup, even on a busy frame.
 	if not Terrain.worker_builds() and ctx.dev:
@@ -842,7 +982,7 @@ func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
 		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
 
 
-func _ensure_destructibles(map):
+func _ensure_destructibles(map) -> Variant:
 	var existing: Variant = ctx.get("destructibles")
 	if is_instance_valid(existing):
 		return existing
@@ -855,6 +995,11 @@ func _ensure_destructibles(map):
 	return pieces
 
 
+func _know_lost_land() -> void:
+	_event_places.clear()
+	_lost_land = LostLand.new(Activities.shared_graph("res://assets/park/%s/graph.bin" % terrain.map().park["map"])) if "park" in terrain.map() else null
+
+
 # Machines a park's own rows place: timber walls, rakes, what hangs from cables and who stands at work.
 func _host_park_works(map) -> void:
 	_release_park_works()
@@ -863,7 +1008,10 @@ func _host_park_works(map) -> void:
 	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
-			host_work(kind, row)
+			InPieces.then(func(): host_work(kind, row))
+	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
+	if not ride_row.is_empty():
+		InPieces.then(func(): host_work(HomeRide, ride_row))
 
 
 # One of them. It leaves with the park.
@@ -872,6 +1020,21 @@ func host_work(kind: Script, row: Dictionary) -> void:
 	add_child(work)
 	work.setup(ctx, row, ParkTerrain.draw_regions)
 	_park_works.append(work)
+
+
+# The ride home of the park being played, or null where a park has none.
+func home_ride() -> HomeRide:
+	for work in _park_works:
+		if work is HomeRide and is_instance_valid(work) and not work.is_queued_for_deletion():
+			return work
+	return null
+
+
+# Whether the player sees a place of this kind already open in this park, whoever built it.
+func stands_open(kind: String) -> bool:
+	var places: Activities = activities
+	var boxes: Interact = interact
+	return places.any_done(kind) or boxes.any_open(kind)
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
@@ -1042,6 +1205,75 @@ func dismiss(enemy: Node3D) -> void:
 	enemy.queue_free()
 
 
+# How far above its feet a machine is looked for: most of it stands below this, so what hides this point hides the machine.
+const SEEN_AT_M := 2.0
+
+
+# A pack may leave when the player has not had it in the picture for this long.
+const UNSEEN_S := 5.0
+# How often every far pack is looked for, each in its turn.
+const SEEN_LOOK_S := 0.25
+# When a far pack was last in the picture, by its number.
+var _pack_seen := {}
+
+
+# Notes which far packs are in the picture. Only a few are asked in one step.
+func _look_for_packs() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var turns := maxi(1, roundi(SEEN_LOOK_S * Engine.physics_ticks_per_second))
+	var turn := _director_scan_tick % turns
+	var at: Vector3 = ctx.player.shown_position()
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		var pack := int(enemy.get_meta("pack_seq", -1))
+		if pack < 0 or pack % turns != turn or not enemy is Node3D or _pack_seen.get(pack, -INF) == director.stage_time:
+			continue
+		var spot: Vector3 = enemy.global_position
+		if Vector2(spot.x - at.x, spot.z - at.z).length() <= Director.ROOM_M or _in_the_picture(camera, spot + Vector3.UP * SEEN_AT_M):
+			_pack_seen[pack] = director.stage_time
+
+
+# Sends away the pack farthest from the ball of those that are whole beyond ROOM_M and have been out of the picture for
+# UNSEEN_S, and says how many machines that was. Guards, elites, wounded machines and those somebody called for stay.
+func _make_room() -> int:
+	var at: Vector3 = ctx.player.shown_position()
+	var ball := Vector2(at.x, at.z)
+	var camera := get_viewport().get_camera_3d()
+	var packs := {}
+	var gaps := {}
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not enemy is Node3D or enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var pack := int(enemy.get_meta("pack_seq", -1))
+		if pack < 0:
+			continue
+		var gap := Vector2(enemy.global_position.x, enemy.global_position.z).distance_to(ball)
+		var stays: bool = gap <= Director.ROOM_M or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
+			or director.stage_time - float(_pack_seen.get(pack, -INF)) < UNSEEN_S or _wounded(enemy) or activities.keeps(enemy) \
+			or camera != null and _in_the_picture(camera, enemy.global_position + Vector3.UP * SEEN_AT_M)
+		gaps[pack] = -INF if stays else minf(gap, gaps.get(pack, INF))
+		packs.get_or_add(pack, []).append(enemy)
+	var farthest := -1
+	for pack: int in gaps:
+		if gaps[pack] > (0.0 if farthest < 0 else gaps[farthest]):
+			farthest = pack
+	if farthest < 0:
+		return 0
+	for enemy in packs[farthest]:
+		dismiss(enemy)
+	return packs[farthest].size()
+
+
+static func _wounded(enemy: Node3D) -> bool:
+	return "hp" in enemy and "max_hp" in enemy and enemy.hp < enemy.max_hp
+
+
+# Whether the camera sees this place: inside its view, and no ground or wall between.
+static func _in_the_picture(camera: Camera3D, at: Vector3) -> bool:
+	return camera.is_position_in_frustum(at) and LateSight.in_the_open(camera, at)
+
+
 func _untrack_home_enemy_id(eid: int) -> void:
 	if not _home_enemy_map.has(eid):
 		return
@@ -1085,6 +1317,8 @@ func _host_pipe_works(map) -> void:
 	pipe_works.name = "PipeWorks"
 	ctx.root.add_child(pipe_works)
 	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+	if ctx.given.taken(ctx.flow.WARDEN_BEATEN):
+		pipe_works.sink(PipeWorks.WITH_WARDEN, false)
 
 
 func _release_pipe_works() -> void:
@@ -1125,39 +1359,45 @@ func _host_set_pieces(stage: int, map) -> void:
 	var dress := Callable()
 	if ParkTerrain.draw_regions and presentation != null:
 		dress = presentation.w1_material
+	# A row at a time: each brings a model of its own.
 	for row in park.get("chute_rows", []):
-		var chute := FlumeChute.new()
-		ctx.root.add_child(chute)
-		chute.setup(row, ground, _ensure_destructibles(map), dress)
-		_set_pieces.append(chute)
+		InPieces.then(func():
+			var chute := FlumeChute.new()
+			ctx.root.add_child(chute)
+			chute.setup(row, ground, _ensure_destructibles(map), dress)
+			_set_pieces.append(chute))
 	for row in park.get("domino_rows", []):
-		var run := DominoRun.new()
-		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
-		if dress.is_valid():
-			presentation.dress_world_rock(run)
-		domino_runs.append(run)
-		_set_pieces.append(run)
+		InPieces.then(func():
+			var run := DominoRun.new()
+			ctx.root.add_child(run)
+			run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
+			if dress.is_valid():
+				presentation.dress_world_rock(run)
+			domino_runs.append(run)
+			_set_pieces.append(run))
 	for row in ThrowLine.rows_of(String(park.get("map", ""))):
-		var line := ThrowLine.new()
-		ctx.root.add_child(line)
-		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
-		throw_lines.append(line)
-		_set_pieces.append(line)
+		InPieces.then(func():
+			var line := ThrowLine.new()
+			ctx.root.add_child(line)
+			line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
+			throw_lines.append(line)
+			_set_pieces.append(line))
 	var fenders := FenderRows.of(String(park.get("map", "")))
 	if not fenders.is_empty():
-		fender_run = FenderRun.new()
-		ctx.root.add_child(fender_run)
-		fender_run.setup(ctx, fenders, ground, dress)
-		_set_pieces.append(fender_run)
+		InPieces.then(func():
+			fender_run = FenderRun.new()
+			ctx.root.add_child(fender_run)
+			fender_run.setup(ctx, fenders, ground, dress)
+			_set_pieces.append(fender_run))
 	# Only to look at, so a run without a picture leaves them out.
 	if ParkTerrain.draw_regions:
 		for row in SceneSet.rows_of(String(park.get("map", ""))):
-			var place := SceneSet.new()
-			ctx.root.add_child(place)
-			place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
-				"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
-			_set_pieces.append(place)
+			InPieces.then(func():
+				var place := SceneSet.new()
+				ctx.root.add_child(place)
+				place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
+					"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
+				_set_pieces.append(place))
 
 
 func _release_set_pieces() -> void:
@@ -1520,7 +1760,8 @@ func _physics_process(delta: float) -> void:
 	if not riding:
 		_watch_rogue(ball)
 	if rogue != null:
-		var turns: bool = rogue.go_home() if _warden_is_next(_rogue_met.get("place", {}), ball) \
+		var place: Dictionary = _rogue_met.get("place", {})
+		var turns: bool = rogue.go_home() if _warden_is_next(place, ball) or RogueDirector.lets_go(place, ball) and not rogue.call("at_grips") \
 			else RogueDirector.wakes(_rogue_met, ball) and rogue.fight_on()
 		if turns:
 			rogue_changed.emit()
@@ -1638,6 +1879,8 @@ func _awake_warden() -> Dictionary:
 
 
 func _on_park_warden_broken(_stage: int) -> void:
+	if is_instance_valid(pipe_works):
+		pipe_works.sink(PipeWorks.WITH_WARDEN, true)
 	if events != null:
 		events.notify_warden_phase("broken")
 
@@ -1647,10 +1890,14 @@ func _publish(facts: Array) -> void:
 	for fact in facts:
 		match fact["kind"]:
 			"announced":
-				bus.event_announced.emit(fact["id"], fact["seconds"], _announced_at(fact))
+				var place := _announced_at(fact)
+				if place.is_finite():
+					_event_places[fact["id"]] = place
+				bus.event_announced.emit(fact["id"], fact["seconds"], place)
 			"started":
 				bus.event_started.emit(fact["id"])
 			"ended":
+				_event_places.erase(fact["id"])
 				bus.event_ended.emit(fact["id"], fact["outcome"])
 			"milestone":
 				ctx.run.record_milestone(fact["id"])
@@ -1780,10 +2027,52 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 		ctx.given.take(ROGUE)
 
 
+# Whether the player steers, aims or looks about, or a boss, a ride or an event near by has them here, so that nobody sets
+# the ball back.
+# A fight in the field is not in it: _foes_at knows when that has come to nothing.
+func _held_at(ball: Vector3) -> bool:
+	var hands = ctx.player.intent
+	if hands.busy_hands() or hands.move.length_squared() >= PUSHING and ctx.player.state.velocity.length() >= STUCK_MPS:
+		return true
+	if ctx.camera != null and ctx.camera.looking():
+		return true
+	var busy = ctx.get("screen_busy")
+	if busy != null and (busy.named_fight() and not busy.field_fight() or busy.riding()):
+		return true
+	return _event_places.values().any(func(at: Vector3) -> bool: return at.distance_to(ball) < EVENT_NEAR_M)
+
+
+# The nearest machine that lives within FOE_NEAR_M of the ball, and whether one strikes. A fight counts as one at the edge.
+func _foes_at(ball: Vector3) -> Dictionary:
+	var busy = ctx.get("screen_busy")
+	var seen := {"off": FOE_NEAR_M if busy != null and busy.fighting() else INF, "strikes": false}
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not enemy is Node3D or enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var off: float = enemy.global_position.distance_to(ball)
+		if off >= FOE_NEAR_M:
+			continue
+		seen.off = minf(seen.off, off)
+		seen.strikes = seen.strikes or enemy.is_in_group(AttackBudget.ATTACKING) or enemy.has_method("winding_up") and enemy.winding_up()
+	return seen
+
+
+# How lost a ball is on land in the park that no way leads back from, 1 when it is to be set back.
+func lost_share() -> float:
+	return _lost_land.share() if _lost_land != null else 0.0
+
+
+func ball_set_back() -> void:
+	if _lost_land != null:
+		_lost_land.came_back()
+
+
 func _watch_ground(delta: float, ball: Vector3) -> void:
 	codex_world.advance(delta)
 	var grounded: bool = ctx.player.state.grounded
 	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor())
+	if _lost_land != null:
+		_lost_land.roll(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor(), _held_at, _foes_at)
 	if _was_grounded and not grounded:
 		_discover(codex_world.note("airborne", {"at": ball, "off_kicker": terrain.map().near_kicker_lip(Vector2(ball.x, ball.z))}))
 	elif grounded and flood.in_basin(ball) and flood.surface_y() > terrain.height(ball.x, ball.z):
@@ -1874,8 +2163,10 @@ func _spawn_vault() -> void:
 
 func _author_director(def := {}) -> void:
 	director.author(def, ctx.stages)
+	_attackers_changed()
 	_director_scan_tick = 0
 	_director_alive_cached = -1
+	_pack_seen.clear()
 
 
 func director_alive() -> int:
@@ -1890,8 +2181,27 @@ func _hold_crowd() -> void:
 		director.near_warden(spec, Vector2(off.x, off.z).length())
 
 
+# How long one count of the free machines holds.
+const ATTACKERS_S := 0.1
+var _attackers := 0
+var _attackers_until := -1
+
+
 # The machines free to fight near the ball: none that somebody holds, none that guards a site.
 func attackers() -> int:
+	var now := Engine.get_physics_frames()
+	if now >= _attackers_until:
+		_attackers = _count_attackers()
+		_attackers_until = now + maxi(1, floori(ATTACKERS_S * Engine.physics_ticks_per_second + 0.001))
+	return _attackers
+
+
+# After this the next question counts anew, so that two machines let go together never both take the last place.
+func _attackers_changed() -> void:
+	_attackers_until = -1
+
+
+func _count_attackers() -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	return get_tree().get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool:
 		return enemy is Node3D and enemy.get("hangs") != true and not (enemy.has_method("is_dead") and enemy.is_dead()) \
@@ -1899,6 +2209,8 @@ func attackers() -> int:
 			and not activities.keeps(enemy)).size()
 
 
+# Crews at their posts, guards and rogues do not come to the ball. They take a place in the crowd only once it is with them,
+# or the six places of the first minute are full of machines the player never meets.
 func director_held(dismiss_left := false) -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
@@ -1924,7 +2236,7 @@ func director_held(dismiss_left := false) -> int:
 		var named := String(kind) if kind != null else ""
 		if limited:
 			_tell_yard(enemy, named, spot, ball)
-		if Director.holds(named, spot, ball):
+		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):
 				large += 1
@@ -2047,6 +2359,9 @@ func _step_director(delta: float) -> void:
 	_hold_crowd()
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
+	_look_for_packs()
+	if director.needs_room(_director_alive_cached):
+		_director_alive_cached -= _make_room()
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
@@ -2156,6 +2471,7 @@ func _hold_ride(delta: float) -> void:
 	ctx.player.ride_on()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+		shun_cables()
 	ride.steer(delta, ctx.player.intent.move, ctx.player.held_heading())
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
@@ -2168,10 +2484,43 @@ func _hold_ride(delta: float) -> void:
 	ride = null
 
 
+# Contraptions.still_lifts for the stage being played.
+func still_lifts(near: Vector3, reach: float, still: bool) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].still_lifts(near, reach, still)
+
+
 # Contraptions.aim_lift for the stage being played.
 func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	var stage: int = ctx.flow.stage()
 	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
+
+
+# Whether a cable of the park pulls the ball, not a launcher's arc or the water.
+func on_cable() -> bool:
+	return is_instance_valid(ride) and ride.mode == RideRail.LINE
+
+
+# Who jumps off a cable, or rides along one in another way, is not caught again by its ring or by the next wheel's.
+func shun_cables(id := "") -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_cable(id)
+
+
+# A pilot's own ride along a cable has reached its end.
+func rode_cable(cable_ride) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].rode_cable(cable_ride)
+
+
+# The same for each ring the ball is in now, but not for a cable that starts at `but_from`.
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_rings(ball, but_from)
 
 
 # A ball that was put elsewhere is no longer on the line or in the lift that carried it.

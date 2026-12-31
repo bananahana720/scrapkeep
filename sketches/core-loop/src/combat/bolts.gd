@@ -414,7 +414,7 @@ static func child(parent: Dictionary, overrides: Dictionary) -> Dictionary:
 	for key in ["travelled", "age", "leg_t", "leg_v0", "vel_dir", "shown", "right", "up", "exclude", "draw_origin", "draw_offset", "bounces", "ricochet_curved",
 			"boomerang", "boomerang_pause", "boomerang_returned", "boomerang_pause_s", "boomerang_damage_mult", "boomerang_width_mult", "whiplash_pull",
 			"railgun_ricochet", "railgun_speed_mult", "railgun_damage_mult", "railgun_max_stacks", "railgun_boosts", "railgun_boosted_last",
-			"skipped", "wp_pierce_used", "shape_mode", "ballistic", "gravity", "accel", "skip_bounces"]:
+			"skipped", "wp_pierce_used", "shape_mode", "ballistic", "gravity", "accel", "skip_bounces", "dress"]:
 		out.erase(key)
 	for key in overrides:
 		out[key] = overrides[key]
@@ -506,7 +506,7 @@ static func leg_axial(v0: float, accel: float, v_min: float, v_max: float, t: fl
 	return {"s": s_sat + target_v * (tt - t_sat), "v": target_v}
 
 
-static func _leg_time_for_dist(v0: float, accel: float, v_min: float, v_max: float, dist: float) -> float:
+static func leg_time(v0: float, accel: float, v_min: float, v_max: float, dist: float) -> float:
 	var d := maxf(dist, 0.0)
 	var start_v := clampf(v0, maxf(v_min, 0.1), maxf(v_max, v_min))
 	if d <= 0.0:
@@ -542,7 +542,7 @@ static func eval_leg(bolt: Dictionary, t: float) -> Dictionary:
 	var s := minf(float(ax["s"]), max_d)
 	var t_eff := t
 	if float(ax["s"]) > max_d and max_d > 0.0:
-		t_eff = _leg_time_for_dist(v0, accel, v_min, v_max, max_d)
+		t_eff = leg_time(v0, accel, v_min, v_max, max_d)
 	var v := float(ax["v"])
 
 	if shape == "crescent":
@@ -587,6 +587,25 @@ static func eval_leg(bolt: Dictionary, t: float) -> Dictionary:
 
 	var tan_dir := vel_vec.normalized() if vel_vec.length_squared() > 0.0001 else dir
 	return {"pos": pos, "s": s, "v": v, "t_eff": t_eff, "tangent": tan_dir}
+
+
+# What of a bolt's looks holds from picture to picture, read anew only when what it is made of has changed.
+static func _dress(bolt: Dictionary) -> Dictionary:
+	var had: Dictionary = bolt.get("dress", {})
+	var bits := int(bolt.get("bits", 0))
+	var wide := float(bolt.get("width_scale", 1.0))
+	if had.is_empty() or ShotBits.differ(had.bits, bits) or had.wide != wide or had.color != bolt.get("color") or had.source != bolt.get("source"):
+		var held := ShotBits.count(bits)
+		var flair := 0.25
+		if held > 0:
+			if ShotBits.has(bits, ShotBits.bit("pierce")) or ShotBits.has(bits, ShotBits.bit("heat")):
+				flair = 0.90
+			elif ShotBits.has(bits, ShotBits.bit("bounce")) or ShotBits.has(bits, ShotBits.bit("split")):
+				flair = 0.60
+		had = {"bits": bits, "wide": wide, "color": bolt.get("color"), "source": bolt.get("source"), "tint": tint(bolt) if bolt.has("color") else Color.WHITE, "width": width(bolt),
+			"long": float(_look(bolt).get("long", 1.0)), "boost": clampf(float(held) / 2.0, 0.0, 1.0), "flair": flair}
+		bolt["dress"] = had
+	return had
 
 
 func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array = []) -> void:
@@ -867,7 +886,7 @@ static func _ricochet_curve(reflected: Vector3, origin: Vector3, candidates: Arr
 	var best_dir := Vector3.ZERO
 	var limit_d2 := reach * reach
 	var best_d2 := limit_d2
-	var best: Node3D
+	var best: Node3D = null
 	for enemy in candidates:
 		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
@@ -1003,20 +1022,11 @@ func _first_shell(from: Vector3, to: Vector3, bolt_radius: float, shells: Array)
 
 
 static func custom_data(bolt: Dictionary) -> Color:
-	var bits := int(bolt.get("bits", 0))
+	var dress := _dress(bolt)
 	var flow := fmod(float(bolt.get("age", 0.0)) * maxf(float(bolt.get("speed", 60.0)) / 42.0, 0.5)
 		+ float(bolt.get("phase", 0.0)), 64.0)
-	var held := ShotBits.count(bits)
-	var boost := clampf(float(held) / 2.0, 0.0, 1.0)
-	var flair := 0.25
-	if held == 0:
-		pass
-	elif ShotBits.has(bits, ShotBits.bit("pierce")) or ShotBits.has(bits, ShotBits.bit("heat")):
-		flair = 0.90
-	elif ShotBits.has(bits, ShotBits.bit("bounce")) or ShotBits.has(bits, ShotBits.bit("split")):
-		flair = 0.60
 	var flash_scale := 0.45 if reduce_flashes else 1.0
-	return Color(flow, boost, flair, flash_scale)
+	return Color(flow, dress.boost, dress.flair, flash_scale)
 
 
 func _process(delta: float) -> void:
@@ -1113,7 +1123,7 @@ static func drawn_position(bolt: Dictionary) -> Vector3:
 
 
 static func drawn_color(bolt: Dictionary, alpha: float) -> Color:
-	return Color(tint(bolt), alpha)
+	return Color(_dress(bolt).tint, alpha)
 
 
 static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
@@ -1123,11 +1133,13 @@ static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
 	else:
 		dir = dir.normalized()
 	var travelled := float(bolt.get("travelled", 0.0))
-	var streak := minf(clampf(float(bolt["speed"]) * STREAK_SECONDS, MIN_STREAK, MAX_STREAK) * float(_look(bolt).get("long", 1.0)), maxf(0.2, travelled)) * tail
-	var offset := _draw_offset(bolt)
+	var dress := _dress(bolt)
+	var streak := minf(clampf(float(bolt["speed"]) * STREAK_SECONDS, MIN_STREAK, MAX_STREAK) * dress.long, maxf(0.2, travelled)) * tail
+	# Past the merge it flies on its own line.
+	var offset := _draw_offset(bolt) if travelled < DRAW_MERGE_M else Vector3.ZERO
 	var vis_dir := dir
 	var head: Vector3 = bolt["shown"]
-	if offset.length_squared() > 1e-12 and travelled < DRAW_MERGE_M:
+	if offset.length_squared() > 1e-12:
 		var t := clampf(travelled / DRAW_MERGE_M, 0.0, 1.0)
 		head = head + offset * _merge_weight(travelled)
 		var dw_dd := -6.0 * t * (1.0 - t) / DRAW_MERGE_M
@@ -1136,6 +1148,6 @@ static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
 		if tangent.length_squared() > 1e-6 and tangent.dot(dir) > 0.1:
 			vis_dir = tangent.normalized()
 	var up_hint := Vector3.UP if absf(vis_dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
-	var side := width(bolt)
+	var side: float = dress.width
 	var basis := Basis.looking_at(vis_dir, up_hint) * Basis.from_scale(Vector3(side, side, streak))
 	return Transform3D(basis, head - vis_dir * streak * 0.5)

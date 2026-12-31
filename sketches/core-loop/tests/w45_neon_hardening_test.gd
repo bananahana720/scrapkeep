@@ -39,7 +39,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
-const EXPECTED_CHECKS := 33
+const EXPECTED_CHECKS := 34
 
 var _t := T.new("w45_neon_hardening_test")
 var _game
@@ -327,8 +327,10 @@ func _check_element_field() -> void:
 			(r1.mesh as TorusMesh).rings, (r1.mesh as TorusMesh).ring_segments])
 	# Cones share mesh and material, respect MAX_PUFFS, and aim world-space forward along diagonal dir.
 	var diag := Vector3(1.0, 0.0, 1.0).normalized()
-	var c1: MeshInstance3D = field._draw_cone({"at": Vector3.ZERO, "dir": Vector3.FORWARD, "length": ElementField.SHARD_CONE_LENGTH, "half_angle": deg_to_rad(ElementField.SHARD_CONE_DEG)})
-	var c2: MeshInstance3D = field._draw_cone({"at": Vector3.RIGHT * 3.0, "dir": diag, "length": ElementField.SHARD_CONE_LENGTH, "half_angle": deg_to_rad(ElementField.SHARD_CONE_DEG)})
+	var cone := func(at: Vector3, dir: Vector3) -> MeshInstance3D:
+		return field._draw_cone({"at": at, "dir": dir, "length": ElementField.SHARD_CONE_LENGTH, "half_angle": deg_to_rad(ElementField.SHARD_CONE_DEG)})
+	var c1: MeshInstance3D = cone.call(Vector3.ZERO, Vector3.FORWARD)
+	var c2: MeshInstance3D = cone.call(Vector3.RIGHT * 3.0, diag)
 	var world_dir_c2 := (c2.global_transform.basis * Vector3.FORWARD).normalized()
 	_t.check("ElementField shares wedge ArrayMesh and material and aims world forward along dir",
 		is_same(c1.mesh, c2.mesh) and is_same(c1.material_override, c2.material_override)
@@ -336,6 +338,12 @@ func _check_element_field() -> void:
 		and world_dir_c2.distance_to(diag) < 0.001,
 		"same_mesh=%s same_mat=%s puffs=%d world_dir=%s want=%s" % [is_same(c1.mesh, c2.mesh), is_same(c1.material_override, c2.material_override),
 			(field.get("_puffs") as Array).size(), world_dir_c2, diag])
+	field._process(ElementField.PUFF_SECONDS)
+	var nodes := field.get_child_count()
+	for i in 100:
+		cone.call(Vector3.ZERO, Vector3.FORWARD)
+		field._process(ElementField.PUFF_SECONDS)
+	_t.eq("a hundred spent cones leave no node behind", field.get_child_count(), nodes)
 	# Shards capped at MAX_SHARDS under 20 rapid bursts without freeing earlier bursts.
 	field.shard_burst(Vector3.ZERO)
 	var first_shard: Node3D = (field.get("_shards") as Array)[0]["node"]

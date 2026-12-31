@@ -340,7 +340,6 @@ const W2_DISTRICT_GRADES := {
 		"exposure_add": -0.05, "saturation_add": -0.02},
 }
 static var w2_proto_variant := ""
-const W2_PROTO_WINNER := "hdri_graded"
 
 
 static func consumed_material(albedo: Color) -> StandardMaterial3D:
@@ -659,10 +658,10 @@ class LampPool extends Node3D:
 		pool.light(spec, stage_root, player)
 
 	static func lamp() -> OmniLight3D:
-		var light := OmniLight3D.new()
-		light.shadow_enabled = false
-		light.light_specular = 0.2
-		return light
+		var made := OmniLight3D.new()
+		made.shadow_enabled = false
+		made.light_specular = 0.2
+		return made
 
 	func light(spec: Dictionary, stage_root: Node3D, player) -> void:
 		_spec = spec
@@ -995,7 +994,7 @@ class NightShift extends Node3D:
 					var material := view.get_active_material(s) as StandardMaterial3D
 					if material != null and material.emission_enabled and mesh.surface_get_name(s) == SEAM_SURFACE and not seen.has(material):
 						seen[material] = true
-						rows.append({"object": material, "values": {"emission_energy_multiplier": _seams}})
+						rows.append({"object": material, "values": {"emission_energy_multiplier": FlashGuard.emit(_seams)}})
 			if not rows.is_empty() and _environment != null:
 				load("res://src/presentation/graphics_preset.gd").set_lighting(self, _environment, {}, rows, SEAM_SLOT)
 			if not rows.is_empty() or _tries >= SEAM_TRIES:

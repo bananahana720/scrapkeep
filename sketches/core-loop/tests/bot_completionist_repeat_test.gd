@@ -9,13 +9,18 @@ const TICKS := 11000
 func _initialize() -> void:
 	var t := T.new("bot_completionist_repeat_test")
 	var base := OS.get_user_data_dir().path_join("completionist-repeat-%d" % OS.get_process_id())
+	var jobs := []
+	for i in 2:
+		var folder := base.path_join(str(i))
+		jobs.append({"script": "res://tools/bot_run.gd", "home": folder, "args": [
+			"--out=" + folder, "--policy=completionist", "--seeds=1", "--table=park",
+			"--from-stage=1", "--stages=1", "--trace-ticks=1", "--ticks=%d" % TICKS,
+			"--allocation-noise=%d" % i]})
+	var results := ChildRuns.run(jobs, 600.0, 2)
 	var traces: Array[String] = []
 	for i in 2:
 		var folder := base.path_join(str(i))
-		var child: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": [
-			"--out=" + folder, "--policy=completionist", "--seeds=1", "--table=park",
-			"--from-stage=1", "--stages=1", "--trace-ticks=1", "--ticks=%d" % TICKS,
-			"--allocation-noise=%d" % i]}], 300.0)[0]
+		var child: Dictionary = results[i]
 		t.check("child %d completed without errors" % i, child.code == 0 and not child.timed_out
 			and ChildRuns.summary(child).errors.is_empty(), "exit %s, timeout %s, errors %s" % [
 				child.code, child.timed_out, ChildRuns.summary(child).errors])

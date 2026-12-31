@@ -42,7 +42,6 @@ func tools_rect() -> Rect2:
 # How clearly the dash stands there while the ball rolls behind it. In a set piece the tools are put away.
 func fade(there: float, put_away: bool) -> void:
 	_dash.modulate.a = there
-	_dash.put_away = put_away
 	_ball.put_away = put_away
 
 

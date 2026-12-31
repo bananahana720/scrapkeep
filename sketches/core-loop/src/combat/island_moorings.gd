@@ -388,11 +388,6 @@ static func _forge(st: SurfaceTool, shape: Mesh, at: Transform3D) -> void:
 		st.add_vertex(at * p)
 
 
-# Whether the hoop of this rope still hangs at its wheel.
-func hoop_hangs(index: int) -> bool:
-	return _hoops.has(index) and _hoops[index].falls < 0.0
-
-
 func _turn_hoops(delta: float) -> void:
 	for row: Dictionary in _hoops.values():
 		if row.falls < 0.0:

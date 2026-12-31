@@ -136,7 +136,7 @@ func sync_start_card_pointer() -> void:
 		game.recapture_mouse()
 
 
-func tree():
+func tree() -> Variant:
 	return game.player.get("tree") if game.player != null else null
 
 
@@ -399,7 +399,7 @@ func _outside_run() -> bool:
 	return game.flow.state_name() in OUTSIDE_RUN
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = game.presentation if game != null else null
 	var audio = presentation.get("audio") if presentation != null else null
 	return audio if audio != null and audio.has_method("play") else null

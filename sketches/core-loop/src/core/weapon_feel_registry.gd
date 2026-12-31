@@ -4,7 +4,8 @@ const ProfileScript := preload("res://src/core/weapon_feel_profile.gd")
 
 const MODE_OLD := "old"
 const MODE_NEW := "new"
-const DEFAULT_MODE := MODE_NEW
+# The ordinary game keeps its guns until the player picks the new ones at the test bench.
+const DEFAULT_MODE := MODE_OLD
 
 const PROFILE_PATHS := {
 	"arc_caster": "res://src/core/resources/weapons/arc_caster.tres",
@@ -44,10 +45,6 @@ static func is_new() -> bool:
 	return mode == MODE_NEW
 
 
-static func is_old() -> bool:
-	return mode == MODE_OLD
-
-
 static func mode_rev() -> int:
 	return _mode_rev
 
@@ -74,13 +71,6 @@ static func canonical_id(weapon_id: String) -> String:
 	if ALIASES.has(weapon_id):
 		return String(ALIASES[weapon_id])
 	return weapon_id
-
-
-static func all_weapon_ids() -> PackedStringArray:
-	var out := PackedStringArray()
-	for id in PROFILE_PATHS:
-		out.append(String(id))
-	return out
 
 
 static func profile_path(weapon_id: String) -> String:

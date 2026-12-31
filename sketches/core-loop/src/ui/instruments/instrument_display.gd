@@ -271,6 +271,7 @@ func _look_at_tools(delta: float) -> void:
 		tool.key = _bar.key_presence(tool.slot) if own or not _bar.key_hidden(tool.entry) else 0.0
 		if not own and tool.is_news() and not _bar.key_hidden(tool.entry):
 			tool.key = 1.0
+		tool.held = _bar.set_piece and tool.slot != AbilityState.ULTIMATE
 		tool.no = _bar.flash_color(tool.slot).a
 		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS
 		# One key at a time: the one the world waits for.

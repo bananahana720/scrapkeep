@@ -120,7 +120,7 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 	rig._process(1.0 / hz)
 	var cam := rig.cam
 	cam.make_current()
-	cam.fov = lerpf(Chase.FOV_REST, Chase.FOV_FAST, speed / 24.0)
+	cam.fov = lerpf(Chase.CameraTuning.live().fov_rest, Chase.CameraTuning.live().fov_fast, speed / 24.0)
 	probe.shape = rig.arm.shape
 	probe.collision_mask = rig.arm.collision_mask
 	var space := rig.get_world_3d().direct_space_state
@@ -352,7 +352,7 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 					rig.snap(forward, deg_to_rad(pitch))
 					rig.arm.rest.position = Vector3.BACK * rig.arm.spring_length
 					rig._process(1.0 / hz)
-					cam.fov = Chase.FOV_FAST if speed > 0.0 else Chase.FOV_REST
+					cam.fov = Chase.CameraTuning.live().fov_fast if speed > 0.0 else Chase.CameraTuning.live().fov_rest
 					var arm := rig.arm.global_transform
 					var shot := cam.sight.global_transform
 					var axes := cam.global_basis
@@ -388,7 +388,7 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 						level += int(pitch <= 30)
 						probe.shape = rig.arm.shape
 						probe.collision_mask = rig.arm.collision_mask
-						missed += int(_has_exit(at, axes, Chase.FOV_FAST if speed > 0.0 else Chase.FOV_REST, bank))
+						missed += int(_has_exit(at, axes, Chase.CameraTuning.live().fov_fast if speed > 0.0 else Chase.CameraTuning.live().fov_rest, bank))
 					elif pitch <= 15:
 						lo = minf(lo, height)
 						hi = maxf(hi, height)

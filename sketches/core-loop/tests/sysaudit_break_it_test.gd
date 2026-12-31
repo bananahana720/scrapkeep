@@ -200,6 +200,8 @@ func _test_sequence_double_claim() -> void:
 			await physics_frame
 		print("gates shown after %d frames" % hidden)
 		await _frames(ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 2)
+		# And it gives its part only to a player who presses on through it.
+		gates.steers = func() -> Vector3: return facing
 		gates.step(at - facing * RewardGates.WIDTH * 2.0)
 		gates.step(at - facing * 2.0)
 		gates.step(at + facing * 2.0)

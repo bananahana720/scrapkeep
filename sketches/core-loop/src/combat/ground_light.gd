@@ -11,8 +11,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
 
-# What the light does with its share; the shader's numbers.
-const EDGE_ONLY := 0
 const AREA := 1
 const SHOT := 2
 const LANE := 3
@@ -83,7 +81,20 @@ static func shared_material() -> ShaderMaterial:
 	return _material
 
 
-func _init() -> void:
+# Both windows for the warm-up, without a zone, so they light nothing.
+static func warm_views() -> Array[Node3D]:
+	_make_windows()
+	var out: Array[Node3D] = []
+	for window: Mesh in [_box, _drum]:
+		var view := MeshInstance3D.new()
+		view.mesh = window
+		view.material_override = shared_material()
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(view)
+	return out
+
+
+static func _make_windows() -> void:
 	if _box == null:
 		_box = BoxMesh.new()
 		_box.size = Vector3.ONE
@@ -94,6 +105,10 @@ func _init() -> void:
 		_drum.top_radius = 1.0 / cos(PI / DISC_SIDES)
 		_drum.bottom_radius = _drum.top_radius
 		_drum.height = 1.0
+
+
+func _init() -> void:
+	_make_windows()
 	material_override = shared_material()
 	top_level = true
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

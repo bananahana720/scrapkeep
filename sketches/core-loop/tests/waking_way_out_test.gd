@@ -1,4 +1,4 @@
-# smoke: timeout=600s
+# smoke: timeout=600s fixed-fps=15
 extends "res://tests/waking_marks_hit_test.gd"
 
 const Intent := preload("res://src/movement/intent.gd")
@@ -25,8 +25,11 @@ var worst := {}
 var name_of := ""
 
 
+func _suite_name() -> String:
+	return "waking_way_out_test"
+
+
 func _run() -> void:
-	t = T.new("waking_way_out_test")
 	for class_number in 4:
 		await _boot_as(class_number)
 		for speed: float in OFFS if class_number == 0 else [3.0]:

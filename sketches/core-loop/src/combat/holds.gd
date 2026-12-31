@@ -3,7 +3,6 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 
 signal released(source_id: int, kind: String, reason: String)
@@ -17,7 +16,15 @@ const SNAP_KICK := 7.0
 const BREAK_REFUND := 0.6
 const BINDING_WIDTH := 0.12
 const BRACKET_RADIUS := 2.1
-const FLICKER_HZ := 9.0
+const BRACKET_WIDTH := 0.22
+const BRACKET_INK := 0.06
+# How dark the rim is beside the band itself.
+const BRACKET_RIM := Color(0.15, 0.15, 0.15)
+const BRACKET_LIFT := Vector3.UP * 0.4
+# Half of what an arc covers of the circle, in radians: at first, and as the time ends.
+const BRACKET_HALF := 0.55
+const BRACKET_HALF_END := 0.12
+const BRACKET_STEPS := 6
 const DRAW_PRIORITY := 43
 const BOUNDED := ["mag_pit", "winch_pull"]
 const TURN_RATE := PI / 3.0
@@ -62,7 +69,7 @@ func setup(ctx_ref) -> void:
 	events.stage_content_cleared.connect(func(_reason: String): clear())
 	_lines = _stroke(Palette.HAZARD)
 	add_child(_lines)
-	_bracket = _stroke(Palette.ARC)
+	_bracket = _band()
 	_bracket_material = _bracket.material_override
 	_bracket.visible = false
 	add_child(_bracket)
@@ -78,6 +85,22 @@ static func _stroke(color: Color) -> MeshInstance3D:
 	return view
 
 
+static func _band() -> MeshInstance3D:
+	var view := _stroke(EventKinds.role_color("neutral"))
+	(view.material_override as StandardMaterial3D).vertex_color_use_as_albedo = true
+	return view
+
+
+# The bracket's own kind of triangles, so its first showing compiles nothing.
+static func warm_bracket() -> MeshInstance3D:
+	var view := _band()
+	var mesh := view.mesh as ImmediateMesh
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_arcs(mesh, Vector3.ZERO, BRACKET_HALF, BRACKET_WIDTH, Color.WHITE)
+	mesh.surface_end()
+	return view
+
+
 static func warm_view() -> MeshInstance3D:
 	var view := _stroke(Palette.HAZARD)
 	var mesh := view.mesh as ImmediateMesh
@@ -89,10 +112,6 @@ static func warm_view() -> MeshInstance3D:
 
 func immune() -> bool:
 	return immune_left > 0.0
-
-
-func unholdable() -> bool:
-	return immune() or (player != null and player.sprint_shrugs())
 
 
 func held(source: Node) -> bool:
@@ -306,7 +325,7 @@ func _process(_delta: float) -> void:
 			_lines.mesh.clear_surfaces()
 			_had_lines = false
 		if immune() or _bracket.visible:
-			_draw_bracket(Vector3.ZERO)
+			_draw_bracket(player.shown_position())
 		return
 	var ball: Vector3 = player.shown_position()
 	var mesh: ImmediateMesh = _lines.mesh
@@ -344,20 +363,32 @@ static func _stripes(mesh: ImmediateMesh, from: Vector3, to: Vector3) -> void:
 		t += 0.9
 
 
+# Four arcs round the ball for as long as nothing can hold it. They shorten as that time runs out.
 func _draw_bracket(ball: Vector3) -> void:
-	var on := immune() and FlashGuard.blink(fmod(_clock * FLICKER_HZ, 1.0) < 0.7)
-	_bracket.visible = on
-	if not on:
+	_bracket.visible = immune()
+	if not immune():
 		return
-	_bracket_material.albedo_color = EventKinds.role_color("neutral")
 	var mesh: ImmediateMesh = _bracket.mesh
 	mesh.clear_surfaces()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	for corner in 4:
-		var mid := PI * 0.25 + PI * 0.5 * corner
-		for i in 4:
-			var a0 := mid - 0.35 + 0.175 * i
-			var a1 := a0 + 0.175
-			mesh.surface_add_vertex(ball + Vector3(cos(a0), 0.2, sin(a0)) * BRACKET_RADIUS)
-			mesh.surface_add_vertex(ball + Vector3(cos(a1), 0.2, sin(a1)) * BRACKET_RADIUS)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := lerpf(BRACKET_HALF_END, BRACKET_HALF, clampf(immune_left / TENACITY_IMMUNE, 0.0, 1.0))
+	_arcs(mesh, ball, half + BRACKET_INK / BRACKET_RADIUS, BRACKET_WIDTH + BRACKET_INK * 2.0, BRACKET_RIM)
+	_arcs(mesh, ball, half, BRACKET_WIDTH, Color.WHITE)
 	mesh.surface_end()
+
+
+static func _arcs(mesh: ImmediateMesh, ball: Vector3, half: float, width: float, shade: Color) -> void:
+	mesh.surface_set_color(shade)
+	var inner := BRACKET_RADIUS - width * 0.5
+	var outer := BRACKET_RADIUS + width * 0.5
+	for corner in 4:
+		var from := PI * 0.25 + PI * 0.5 * corner - half
+		for i in BRACKET_STEPS:
+			var a := _flat(from + half * 2.0 * i / BRACKET_STEPS)
+			var b := _flat(from + half * 2.0 * (i + 1) / BRACKET_STEPS)
+			for point in [a * inner, a * outer, b * outer, a * inner, b * outer, b * inner]:
+				mesh.surface_add_vertex(ball + BRACKET_LIFT + point)
+
+
+static func _flat(angle: float) -> Vector3:
+	return Vector3(cos(angle), 0.0, sin(angle))
