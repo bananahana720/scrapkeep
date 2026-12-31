@@ -1,0 +1,204 @@
+{
+  "src/boss/weak_points.gd": [
+    "fit_progress"
+  ],
+  "src/build/env_tags.gd": [
+    "active_zones"
+  ],
+  "src/build/shop.gd": [
+    "BREW_PRICES",
+    "brew_offer",
+    "buy_brew"
+  ],
+  "src/combat/ally_husk.gd": [
+    "active_takeovers",
+    "last_counter_hack"
+  ],
+  "src/combat/ballast_heavy.gd": [
+    "last_catapult",
+    "ring_outs"
+  ],
+  "src/combat/combat.gd": [
+    "_on_card_struck",
+    "active_cross_synergies",
+    "last_cross_synergy",
+    "last_w52_proc"
+  ],
+  "src/combat/drill_crew.gd": [
+    "last_jet"
+  ],
+  "src/combat/lamp_swarm.gd": [
+    "last_apex_break"
+  ],
+  "src/combat/line_cutter.gd": [
+    "last_bat"
+  ],
+  "src/combat/mag_trapper.gd": [
+    "last_punt_hits"
+  ],
+  "src/combat/orbital_satellites.gd": [
+    "active_w50_cross_synergies",
+    "last_proc"
+  ],
+  "src/combat/pit_jaw.gd": [
+    "last_cannon_launch"
+  ],
+  "src/combat/redline.gd": [
+    "has_hot_vent"
+  ],
+  "src/combat/rogue.gd": [
+    "last_carve_at"
+  ],
+  "src/combat/splitter.gd": [
+    "PIECE_GLB",
+    "piece_parts"
+  ],
+  "src/combat/swarm.gd": [
+    "last_scatter_at"
+  ],
+  "src/combat/warden_islands.gd": [
+    "thuds"
+  ],
+  "src/combat/warden_swarm.gd": [
+    "_ball_on_pool",
+    "lamp_pays",
+    "snip_progress",
+    "swell_fraction"
+  ],
+  "src/core/event_kinds.gd": [
+    "CAUSE_FIELDS",
+    "LINE_FIELDS",
+    "REWARD_TIERS",
+    "STATE_FIELDS",
+    "is_light_hit"
+  ],
+  "src/core/lore_rows.gd": [
+    "WAKING_INTRO_CARD",
+    "waking_intro_line"
+  ],
+  "src/core/run_state.gd": [
+    "has_override"
+  ],
+  "src/core/secrets.gd": [
+    "stage_world_count"
+  ],
+  "src/core/stage_beats.gd": [
+    "world_two_beat",
+    "world_two_beats_for_landmark"
+  ],
+  "src/core/worn_paint.gd": [
+    "set_ground"
+  ],
+  "src/experimental/resources/director/adversity_director_config.gd": [
+    "profile_id",
+    "setpiece_spike_credits"
+  ],
+  "src/experimental/resources/director/encounter_catalog_config.gd": [
+    "catalog_id"
+  ],
+  "src/movement/ball_glow.gd": [
+    "softness"
+  ],
+  "src/movement/ball_rules.gd": [
+    "slope_gravity"
+  ],
+  "src/movement/player_ball.gd": [
+    "last_spire_vault",
+    "line_heat",
+    "set_line_heat"
+  ],
+  "src/presentation/bake_warm.gd": [
+    "held_has",
+    "queue_items"
+  ],
+  "src/presentation/brindle_at_work.gd": [
+    "set_hooked"
+  ],
+  "src/presentation/craft/enemy_boss_craft.gd": [
+    "dig_conduit_material",
+    "dig_skylight_collar_material",
+    "waking_enamel_material"
+  ],
+  "src/presentation/dig_scenery.gd": [
+    "_build_command_cables"
+  ],
+  "src/presentation/ending_stage.gd": [
+    "EVENING_STONE",
+    "MIND_ENAMEL",
+    "SUPPER_SEAT",
+    "_build_camp_ground",
+    "_build_cook_fire",
+    "_build_dig_ground",
+    "_build_drill_floor",
+    "_build_evening_dam",
+    "_build_flood_marks",
+    "_build_head_drum",
+    "_build_island_root",
+    "_build_lamp_rack",
+    "_build_lantern_string",
+    "_build_resting_hand",
+    "_build_sails",
+    "_build_spillway_ground",
+    "_build_supper_guests",
+    "_build_table",
+    "_build_west_cable",
+    "_build_wheel_rail",
+    "_empty_place",
+    "_mind_at_table"
+  ],
+  "src/presentation/mind_surfaces.gd": [
+    "set_lamp_dead"
+  ],
+  "src/presentation/sfx_bank.gd": [
+    "FILE_RATE",
+    "baked_at"
+  ],
+  "src/presentation/weather_audio.gd": [
+    "event_streams"
+  ],
+  "src/presentation/world23_chunk_craft.gd": [
+    "DETAIL_TEX_PATH",
+    "_detail_tex",
+    "detail_texture"
+  ],
+  "src/presentation/world_fx/world_fx.gd": [
+    "live_ceiling"
+  ],
+  "src/ui/edge_markers.gd": [
+    "is_participatory"
+  ],
+  "src/ui/hud.gd": [
+    "WALLET_GAP",
+    "arena_phases",
+    "toast_icon_tints",
+    "toast_plate_style"
+  ],
+  "src/world/destructibles.gd": [
+    "live_sparks"
+  ],
+  "src/world/neutral_works.gd": [
+    "set_cruise"
+  ],
+  "src/world/park/park_graph.gd": [
+    "zone_named"
+  ],
+  "src/world/ride_rail.gd": [
+    "rail_id"
+  ],
+  "src/world/scatter.gd": [
+    "row_vertices"
+  ],
+  "src/world/terrain.gd": [
+    "unregister_field"
+  ],
+  "src/world/throw_rig.gd": [
+    "_tipple"
+  ],
+  "src/world/trade_pockets.gd": [
+    "contract_of",
+    "door_words_for_contract"
+  ],
+  "src/world/world.gd": [
+    "baited_kill_log"
+  ]
+}

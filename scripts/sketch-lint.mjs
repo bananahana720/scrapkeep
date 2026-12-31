@@ -69,6 +69,13 @@ import {
 } from "./meta-symmetry-check.mjs";
 import { lintL67 } from "./signal-lifetime-check.mjs";
 import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
+import {
+  UNUSED_LIST,
+  readUnusedList,
+  shrunkList,
+  unusedFindings,
+  unusedInSketch,
+} from "./unused-names.mjs";
 import { lintL71 } from "./runtime-footguns-check.mjs";
 import { lintL72 } from "./sim-hygiene-check.mjs";
 import { lintL73 } from "./test-quality-check.mjs";
@@ -3909,7 +3916,10 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
   };
 }
 
+const lintUnused = (directory) => ({ findings: [], unused: unusedInSketch(root, directory) });
+
 const ASIDE = {
+  unused: lintUnused,
   forms: lintForms,
   records: lintRecords,
   promises: lintPromises,
@@ -4070,6 +4080,13 @@ async function main() {
     console.log(line);
   };
   const raw = await lintSketchInParallel(options.sketch, { skipModelCheck });
+  const listed = options.syncBaseline
+    ? shrunkList(raw.unused ?? [], readUnusedList(root))
+    : readUnusedList(root);
+  for (const { rule, rel, line, message } of raw.unused ? unusedFindings(raw.unused, listed) : [])
+    raw.push(
+      finding(rule, `sketches/${options.sketch}/${rel}`, line, message, { unconditional: true }),
+    );
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
     writeJsonAtomic(BASELINE_FILE, baseline);
@@ -4092,6 +4109,7 @@ async function main() {
       process.exit(1);
     }
     writeJsonAtomic(BASELINE_FILE, synced.baseline);
+    if (raw.unused) writeJsonAtomic(path.join(root, UNUSED_LIST), listed);
     console.log(
       `sketch-lint --sync-baseline ok: lowered ${synced.lowered}, removed ${synced.removed} entries (${Date.now() - started}ms)`,
     );
