@@ -1,0 +1,58 @@
+{
+  "_": "Read by scripts/motion-check.mjs; its --help says what each number means. Degrees, degrees a second, metres. A joint name stands for its left and right one.",
+  "families": {
+    "person": {
+      "has": ["upper_arm.L", "lower_arm.L", "hand.L"],
+      "joints": {
+        "lower_arm": { "bend": [0, 150], "to": "hand", "speed": 1400 },
+        "upper_arm": { "turn": [0, 135], "speed": 1000 },
+        "hand": { "bend": [0, 90], "to": "curl", "free": true, "speed": 1400 },
+        "shin": { "bend": [0, 150], "to": "foot", "speed": 1000 },
+        "thigh": { "turn": [0, 125], "speed": 700 },
+        "foot": { "turn": [0, 60], "speed": 700 },
+        "spine": { "turn": [0, 45], "speed": 400 },
+        "spine_01": { "turn": [0, 45], "speed": 400 },
+        "spine_02": { "turn": [0, 45], "speed": 400 },
+        "chest": { "turn": [0, 45], "speed": 400 },
+        "neck": { "turn": [0, 60], "speed": 800 },
+        "head": { "turn": [0, 80], "speed": 800 },
+        "jaw": { "turn": [0, 45], "speed": 800 }
+      },
+      "names": {
+        "elbow": "lower_arm:bend",
+        "wrist": "hand:bend",
+        "shoulder": "upper_arm:turn",
+        "knee": "shin:bend",
+        "hip": "thigh:turn",
+        "ankle": "foot:turn",
+        "neck": "neck:turn",
+        "head": "head:turn",
+        "jaw": "jaw:turn"
+      },
+      "arms": [["upper_arm", "lower_arm", "hand"]],
+      "feet": ["foot"],
+      "through": [
+        {
+          "part": ["lower_arm", "hand", "curl"],
+          "body": [
+            "pelvis",
+            "spine",
+            "spine_01",
+            "spine_02",
+            "chest",
+            "neck",
+            "head",
+            "jaw",
+            "snout"
+          ]
+        }
+      ]
+    },
+    "four legs": {
+      "has": ["leg_fl", "leg_fr", "leg_bl", "leg_br"],
+      "joints": { "head": { "speed": 800 } },
+      "feet": ["leg_fl", "leg_fr", "leg_bl", "leg_br"]
+    }
+  },
+  "models": {}
+}
