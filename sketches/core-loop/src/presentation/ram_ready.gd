@@ -136,6 +136,8 @@ func _physics_process(delta: float) -> void:
 func _opens(enemy: Node3D) -> bool:
 	if not enemy.has_method("fight") or enemy.call("fight") != "" or enemy.call("is_dead") or not enemy.is_inside_tree():
 		return false
+	if not _ctx.spawner.has_method("resolve"):
+		return false
 	var hit: Dictionary = _ctx.spawner.resolve(enemy, "ram", _ctx.player.tuning.tier_cruise())
 	# A plate that swallows the ram whole, or armour that dulls it: the sign may only promise what the ram then does.
 	if enemy.has_method("absorbs_hit") and enemy.call("absorbs_hit", hit):
