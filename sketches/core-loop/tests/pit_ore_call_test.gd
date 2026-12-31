@@ -1,0 +1,344 @@
+extends SceneTree
+
+# The Pit's falling ore with a flat yard and a ball that rolls straight: the roof calls the same phrase every time, the
+# second call hangs a load that can be shot and lets its rope go, a slam keeps the beat, and an opening Warden leaves his way free.
+
+const T := preload("res://tests/support/t.gd")
+const Ore := preload("res://src/combat/pit_ore_fall.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+
+const RATES := [60, 90, 120]
+const RUN := Vector3.FORWARD * 18.0
+# The phrases that are left: pieces left, phase.
+const LEFTS := [[3, Hoist.Phase.SWARM], [2, Hoist.Phase.SWARM], [1, Hoist.Phase.PROP]]
+
+
+class Flat:
+	extends RefCounted
+
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+
+class Rig:
+	extends Node3D
+	var ground := Flat.new()
+
+	func make_load(hung := false) -> Node3D:
+		var rock := Node3D.new()
+		add_child(rock)
+		if hung:
+			var rope := Node3D.new()
+			rope.name = "Rope"
+			rock.add_child(rope)
+		return rock
+
+	func shatter_rock(rock: Node3D) -> void:
+		rock.visible = false
+
+	func beside_ramps(at: Vector3, _room: float) -> Vector3:
+		return at
+
+
+class Ball:
+	extends RefCounted
+	var at := Vector3(0.0, 1.0, 0.0)
+
+	func ball_position() -> Vector3:
+		return at
+
+	func planar_velocity() -> Vector3:
+		return RUN
+
+
+class Warden:
+	extends RefCounted
+	var target := Ball.new()
+	var global_position := Vector3.ZERO
+	var fleet: Object = null
+	var kind := ""
+	var open := false
+
+	func staggered() -> bool:
+		return open
+
+	func deal_big_hit(_push: Vector3) -> bool:
+		return true
+
+
+# One yard, one ball, one roof. `calls` holds every tick that marked something: when, the places and the marks.
+class Yard:
+	extends RefCounted
+	var floor_node := Node3D.new()
+	var rig := Rig.new()
+	var warden := Warden.new()
+	var ore: Ore
+	var phase: int
+	var hz: int
+	var clock := 0.0
+	var calls: Array[Dictionary] = []
+	var born: Dictionary[Telegraph, float] = {}
+	var lived: Array[float] = []
+
+	func _init(left: int, in_phase: int, rate := 90) -> void:
+		(Engine.get_main_loop() as SceneTree).root.add_child(floor_node)
+		floor_node.add_child(rig)
+		phase = in_phase
+		hz = rate
+		ore = Ore.new(rig, warden)
+		ore.pieces = left
+
+	func marks() -> Array[Telegraph]:
+		var out: Array[Telegraph] = []
+		for node: Node in floor_node.get_children():
+			if node is Telegraph and not node.is_queued_for_deletion():
+				out.append(node as Telegraph)
+		return out
+
+	func tick() -> void:
+		clock += 1.0 / hz
+		warden.target.at += RUN / hz
+		ore.step(1.0 / hz, true, phase)
+		var fresh: Array[Telegraph] = []
+		var standing := marks()
+		for ring: Telegraph in standing:
+			if not born.has(ring):
+				born[ring] = clock
+				fresh.append(ring)
+		for ring: Telegraph in born.keys():
+			if not ring in standing:
+				lived.append(clock - born[ring])
+				var _gone := born.erase(ring)
+		if fresh.is_empty():
+			return
+		var places := PackedStringArray()
+		for ring: Telegraph in fresh:
+			var across := ring.center.x - warden.target.at.x
+			var side := "left" if across < 0.0 else "right"
+			var _full := places.append("ahead" if absf(across) < 1.0 else side)
+		places.sort()
+		calls.append({"at": clock, "places": "+".join(places), "rings": fresh, "ball": warden.target.at, "hung": not ore.hanging().is_empty()})
+
+	func play(seconds: float) -> void:
+		for i: int in roundi(seconds * hz):
+			tick()
+
+	func until(count: int) -> void:
+		for i: int in 20 * hz:
+			if calls.size() >= count:
+				return
+			tick()
+
+	# Calls less than two seconds apart are one phrase.
+	func phrases() -> Array[Array]:
+		var out: Array[Array] = []
+		var last := -INF
+		for entry: Dictionary in calls:
+			var at: float = entry["at"]
+			if at - last > 2.0:
+				out.append([])
+			out[-1].append(entry)
+			last = at
+		return out
+
+	func close() -> void:
+		floor_node.free()
+
+
+func _initialize() -> void:
+	var t := T.new("pit_ore_call_test")
+	# The roof asks the tree for the marks that lie, so wait until there is one.
+	await process_frame
+	for row: Array in LEFTS:
+		_phrase(t, row[0], row[1])
+	_hung_load(t)
+	_slam(t)
+	_guard(t)
+	await _rope(t)
+	quit(t.verdict())
+
+
+func _places(phrase: Array) -> Array[String]:
+	var out: Array[String] = []
+	for entry: Dictionary in phrase:
+		var places: String = entry["places"]
+		out.append(places)
+	return out
+
+
+# How many of these marks cover any of these points.
+func _covering(rings: Array[Telegraph], points: Array[Vector3]) -> int:
+	var count := 0
+	for ring: Telegraph in rings:
+		for point: Vector3 in points:
+			if ring.contains(point):
+				count += 1
+				break
+	return count
+
+
+func _along(from: Vector3, metres: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for m: int in metres + 1:
+		out.append(from + RUN.normalized() * m)
+	return out
+
+
+func _phrase(t: T, left: int, phase: int) -> void:
+	var said: Array[Array] = []
+	var shortest := INF
+	var closed: Array[String] = []
+	for hz: int in [90, 90, 60, 120]:
+		var yard := Yard.new(left, phase, hz)
+		yard.play(30.0)
+		var three: Array[Array] = []
+		for phrase: Array in yard.phrases().slice(0, 3):
+			three.append(_places(phrase))
+		said.append(three)
+		for seconds: float in yard.lived:
+			shortest = minf(shortest, seconds + 1.0 / hz)
+		for entry: Dictionary in yard.calls:
+			var ball: Vector3 = entry["ball"]
+			var aim := ball + RUN * 1.2
+			var rings: Array[Telegraph] = entry["rings"]
+			var free: Array[float] = []
+			for x: float in [-10.5, 0.0, 10.5]:
+				if _covering(rings, [aim + Vector3.RIGHT * x]) == 0:
+					free.append(x)
+			var places: String = entry["places"]
+			if free.is_empty() or (places == "left+right" and not 0.0 in free):
+				closed.append(places)
+		yard.close()
+	var first := said[0]
+	var same := false
+	if first.size() == 3:
+		var opening: Array = first[0]
+		same = opening.size() > 1 and first[1] == opening and first[2] == opening
+	for other: Array in said:
+		same = same and other == first
+	var _a := t.check("with %d left the roof calls the same phrase every time, in every run and at 60, 90 and 120 Hz" % left, same, str(said))
+	var _b := t.check("with %d left every rock is marked a second or more before it lands" % left, shortest >= 0.999 and shortest < INF, "shortest %.3f s" % shortest)
+	var _c := t.eq("with %d left every call leaves a place in reach clear, and a gate the straight line" % left, closed, [])
+
+
+func _hung_load(t: T) -> void:
+	for row: Array in LEFTS:
+		var left: int = row[0]
+		var other := Yard.new(left, row[1])
+		other.play(15.0)
+		var phrase := other.phrases()[0]
+		var _a := t.eq("with %d left the second call hangs the load" % left, [phrase[0]["hung"], phrase[1]["hung"]], [false, true])
+		other.close()
+	var usual := Yard.new(2, Hoist.Phase.SWARM)
+	usual.play(20.0)
+	var phrases := usual.phrases()
+	var began: float = phrases[1][0]["at"]
+	var ended: float = phrases[0][-1]["at"]
+	var pause := began - ended
+	usual.close()
+	var yard := Yard.new(2, Hoist.Phase.SWARM)
+	yard.until(2)
+	yard.play(0.7)
+	var hung := yard.ore.hanging()
+	var at: Vector3 = hung.get("at", Vector3.ZERO)
+	if not t.check("a hanging load says where it is", at.y > 3.0, str(hung)):
+		yard.close()
+		return
+	yard.ore.shot("", at + Vector3(6.0, 0.0, 20.0), at + Vector3(6.0, 0.0, -20.0))
+	var _b := t.eq("a shot six metres past the load does nothing", [yard.ore.shot_down, yard.ore.hanging().is_empty()], [0, false])
+	var before := yard.marks().size()
+	var down := yard.ore.landed
+	yard.ore.shot("", at + Vector3(0.0, 0.0, 20.0), at + Vector3(0.0, 0.0, -20.0))
+	var shot_at := yard.clock
+	var others := yard.marks().size()
+	var _c := t.eq("a shot through it breaks it up", [yard.ore.shot_down, yard.ore.hanging().is_empty(), before - others], [1, true, 1])
+	yard.play(2.0)
+	var _d := t.eq("and it never lands", yard.ore.landed - down, others)
+	yard.until(3)
+	var next: float = yard.calls[-1]["at"]
+	var silent := next - shot_at
+	var _e := t.check("and the phrase stops for longer than the usual pause", yard.calls.size() == 3 and silent > pause + 1.0, "quiet %.2f s, usual %.2f s" % [silent, pause])
+	yard.close()
+
+
+func _slam(t: T) -> void:
+	var sizes: Dictionary[int, int] = {3: 2, 2: 4, 1: 5}
+	for row: Array in LEFTS:
+		var left: int = row[0]
+		var beats: Array[Array] = []
+		for slams: bool in [false, true]:
+			var yard := Yard.new(left, row[1])
+			yard.until(1)
+			for k: int in range(1, sizes[left]):
+				if slams:
+					yard.ore.shake()
+				yard.until(k + 1)
+			var beat: Array[Array] = []
+			for entry: Dictionary in yard.calls:
+				var at: float = entry["at"]
+				beat.append([snappedf(at, 0.001), entry["places"]])
+			beats.append(beat)
+			yard.close()
+		var _a := t.eq("with %d left a slam in the middle of a phrase keeps its beat" % left, beats[1], beats[0])
+
+
+func _guard(t: T) -> void:
+	var yard := Yard.new(2, Hoist.Phase.SWARM)
+	yard.until(1)
+	var ball := yard.warden.target.at
+	yard.warden.global_position = ball + RUN.normalized() * 40.0
+	var stood := _covering(yard.marks(), _along(ball, 40))
+	yard.warden.open = true
+	yard.ore.step(0.001, true, yard.phase)
+	var still := _covering(yard.marks(), _along(ball, 40))
+	var _a := t.check("when the Warden opens, the marks on the way to him go", stood > 0 and still == 0, "%d before, %d after" % [stood, still])
+	yard.play(3.0)
+	yard.warden.global_position = Vector3.ZERO
+	yard.warden.target.at = Vector3(0.0, 1.0, 0.0)
+	var there := yard.marks()
+	yard.warden.open = false
+	yard.ore.step(0.001, true, yard.phase)
+	var round_him: Array[Telegraph] = []
+	var near := 0
+	for ring: Telegraph in yard.marks():
+		if not ring in there:
+			round_him.append(ring)
+			near += int(Vector2(ring.center.x, ring.center.z).length() < 10.0)
+	var _b := t.check("when he shuts again three loads are marked round him", round_him.size() == 3 and near == 3, "%d marks" % round_him.size())
+	var _c := t.eq("and the way straight on is free", _covering(round_him, _along(Vector3(0.0, 1.0, 0.0), 30)), 0)
+	yard.close()
+
+
+# Frames until this much of the game's own time has passed: the rope's tween runs on it.
+func _frames(seconds: float) -> void:
+	var passed := 0.0
+	while passed < seconds:
+		await process_frame
+		passed += root.get_process_delta_time()
+
+
+# The bucket comes down without a jump, and once it is shot its rope goes up and away.
+func _rope(t: T) -> void:
+	var yard := Yard.new(2, Hoist.Phase.SWARM)
+	yard.until(2)
+	var last: Vector3 = yard.ore.hanging().get("at", Vector3.ZERO)
+	var jump := 0.0
+	for i: int in 60:
+		yard.tick()
+		var now: Vector3 = yard.ore.hanging().get("at", last)
+		jump = maxf(jump, absf(now.y - last.y))
+		last = now
+	var _a := t.check("a hanging load's height never jumps in one tick", last.y > 0.0 and jump <= 8.0, "%.2f m" % jump)
+	var ropes := yard.rig.find_children("Rope", "Node3D", true, false)
+	yard.ore.shot("", last + Vector3(0.0, 0.0, 20.0), last + Vector3(0.0, 0.0, -20.0))
+	var rope: Node3D = ropes[0] as Node3D if ropes.size() == 1 else null
+	var left_behind := rope != null and rope.get_parent() == yard.rig
+	var from := rope.global_position.y if rope != null else 0.0
+	await _frames(0.5)
+	var rose := rope.global_position.y - from if is_instance_valid(rope) else 0.0
+	await _frames(1.0)
+	var gone := not is_instance_valid(rope)
+	var _b := t.check("a shot bucket leaves its rope, which goes up and is gone within 1.5 s",
+		left_behind and rose > 0.5 and gone, "left %s, rose %.2f m, gone %s" % [left_behind, rose, gone])
+	yard.close()

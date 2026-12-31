@@ -37,11 +37,19 @@ const HUNG := 8
 const TWO_WAY := [[1.25, AHEAD | LEFT], [0.0, HUNG | RIGHT]]
 const HOLD_LINE := [[1.0, AHEAD | LEFT], [1.0, HUNG | RIGHT], [1.2, LEFT | RIGHT], [0.0, AHEAD]]
 const LAST := [[0.8, AHEAD | LEFT], [0.8, HUNG | RIGHT], [0.8, LEFT | RIGHT], [0.8, AHEAD | LEFT], [0.0, AHEAD]]
-# A hanging load drops to HANGS_AT, stays there and lets go.
+# A hanging load drops to HANGS_AT, jerks and swings on its rope there, and lets go. The shares are of its warning.
 const HUNG_WARN := 1.5
 const HANGS_AT := 9.0
-const HANGS_FROM := 0.25
-const HANGS_TO := 0.75
+const HANGS_FROM := 0.24
+const HANGS_TO := 0.62
+const JERK := 1.6
+const SWING := 0.35
+# A short pendulum under the pull this game falls with: about 1.4 s there and back.
+const SWAY := 7.0
+const TILT := 0.06
+const TIP := 0.5
+# A rope that lets go is up and out of the picture this soon.
+const WHIP_S := 0.9
 # How near to a hanging load a shot has to pass.
 const SHOT_REACH := 3.0
 # The three loads round a Warden that has shut stand this far from him.
@@ -61,10 +69,11 @@ var _wait := 4.0
 var _side := 1.0
 var _taught := false
 var _call := 0
+# How many pieces the Warden has left. The fight says so.
+var pieces := 4
 var _was_open := false
 var _opened_late := false
 var _warning := Look.ore_warning()
-var _target := Look.ore_target()
 
 
 func _init(rig, warden) -> void:
@@ -105,6 +114,11 @@ func hanging() -> Dictionary:
 	return {}
 
 
+# Whether the roof is in the middle of a phrase or something of it is still on its way down.
+func calling() -> bool:
+	return _call > 0 or falls.any(func(fall: Dictionary) -> bool: return not fall["down"])
+
+
 # A player's shot from one point to another. One that passes the hanging load, or bursts under it, breaks it up there.
 func shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 	for fall: Dictionary in falls:
@@ -122,14 +136,15 @@ func shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 
 # Opening him stops the phrase and takes away what would still land on the way to him.
 func _read_guard(phase: int) -> void:
-	var open: bool = _warden.staggered()
+	var open := _open()
 	if open and not _was_open:
 		_call = 0
 		_opened_late = phase != Hoist.Phase.SKIP
-		var ball: Vector3 = _warden.target.ball_position()
+		var ball := _ball()
 		for fall: Dictionary in falls:
-			var on_way := Geometry3D.get_closest_point_to_segment(fall["at"], ball, _warden.global_position)
-			if not fall["down"] and (on_way - fall["at"]).slide(Vector3.UP).length() < RADIUS + 1.0:
+			var at: Vector3 = fall["at"]
+			var off := Geometry3D.get_closest_point_to_segment(at, ball, _warden.global_position) - at
+			if not fall["down"] and off.slide(Vector3.UP).length() < RADIUS + 1.0:
 				_break_up(fall)
 	elif _was_open and not open and _opened_late:
 		_come_down_round_him()
@@ -147,24 +162,35 @@ func _come_down_round_him() -> void:
 	_creak(middle)
 
 
+func _open() -> bool:
+	return _warden.staggered()
+
+
+func _ball() -> Vector3:
+	return _warden.target.ball_position()
+
+
+func _run() -> Vector3:
+	return _warden.target.planar_velocity()
+
+
 func _heading() -> Vector3:
-	var run: Vector3 = _warden.target.planar_velocity()
+	var run := _run()
 	return run.normalized() if run.length() > 0.01 else Vector3.FORWARD
 
 
 func _phrase(phase: int) -> Array:
 	if phase == Hoist.Phase.PROP:
 		return LAST
-	return TWO_WAY if _warden.chunks_left() > 2 else HOLD_LINE
+	return TWO_WAY if pieces > 2 else HOLD_LINE
 
 
 func _loose(phase: int) -> void:
-	var target = _warden.target
-	var ball: Vector3 = target.ball_position()
-	var run: Vector3 = target.planar_velocity()
+	var ball := _ball()
+	var run := _run()
 	_wait = GAP[phase]
 	_side = -_side
-	if _warden.staggered():
+	if _open():
 		var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
 		_beside_the_way(ball, run.length() * warn, phase, warn)
 		return
@@ -262,14 +288,12 @@ func _mark(at: Vector3, warn: float, hung := false) -> void:
 	var ring: Node3D = Telegraph.secondary_ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS, warn)
 	ring.struck_by = _warden.kind
 	ring.tall = true  # The rock falls from above.
-	var cue := Look.view(_target if hung else _warning, null, Vector3.UP * 3.0)
+	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
 	cue.name = "OreWarning"
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.add_child(cue)
-	var rock: Node3D = _rig.make_load()
+	var rock: Node3D = _rig.make_load(hung)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
-	if hung:
-		rock.add_child(_rig.hang_rope())
 	falls.append({"hung": hung, "at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "cue": cue, "rock": rock, "down": false})
 
 
@@ -280,14 +304,10 @@ func _step_fall(fall: Dictionary, delta: float) -> void:
 		fall["rock"].global_position.y = fall["at"].y + SITS + _height(share, fall["hung"])
 	if is_instance_valid(fall["ring"]):
 		fall["ring"].set_progress(share)
-		if fall["hung"]:
-			# The sign rides on the load, where the shot belongs, and goes when the rope lets go.
-			fall["cue"].global_position = fall["rock"].global_position
-			fall["cue"].visible = share < HANGS_TO
-			fall["rock"].get_node("Rope").visible = share < HANGS_TO
-		else:
-			fall["cue"].position.y = lerpf(3.0, 1.0, share)
-			fall["cue"].visible = share < 0.85
+		fall["cue"].position.y = lerpf(3.0, 1.0, share)
+		fall["cue"].visible = share < 0.85
+	if fall["hung"]:
+		_swing(fall, share)
 	if not fall["down"] and share >= 1.0:
 		fall["down"] = true
 		_land(fall)
@@ -300,17 +320,43 @@ static func _height(share: float, hung: bool) -> float:
 	if not hung:
 		return DROP * (1.0 - share * share)
 	if share < HANGS_FROM:
-		return lerpf(DROP, HANGS_AT, sin(share / HANGS_FROM * PI * 0.5))
+		var run := share / HANGS_FROM
+		return lerpf(DROP, HANGS_AT, run * run)
+	var since := (share - HANGS_FROM) / (HANGS_TO - HANGS_FROM)
+	# The rope goes taut: down past its place, up over it, and still.
+	var jerk := -JERK * sin(since * TAU) * exp(-3.0 * since) if since < 1.0 else 0.0
 	var let_go := maxf(0.0, (share - HANGS_TO) / (1.0 - HANGS_TO))
-	return HANGS_AT * (1.0 - let_go * let_go)
+	return HANGS_AT * (1.0 - let_go * let_go) + jerk
+
+
+# The load swings on its rope, then tips over as it falls.
+func _swing(fall: Dictionary, share: float) -> void:
+	if fall["down"] or not is_instance_valid(fall["rock"]):
+		return
+	var since := maxf(0.0, share - HANGS_FROM)
+	var rock: Node3D = fall["rock"]
+	var at: Vector3 = fall["at"]
+	rock.global_position.x = at.x + SWING * sin(since * SWAY)
+	rock.rotation = Vector3(0.0, 0.0, TILT * sin(since * SWAY) + TIP * maxf(0.0, share - HANGS_TO) / (1.0 - HANGS_TO))
+	if share >= HANGS_TO:
+		_free_rope(rock)
+
+
+func _free_rope(rock: Node3D) -> void:
+	var rope := rock.get_node_or_null("Rope") as Node3D
+	if rope == null:
+		return
+	rope.reparent(rock.get_parent())
+	var whip := rope.create_tween()
+	var up := whip.tween_property(rope, "position:y", rope.position.y + Look.HANG_ROPE, WHIP_S)
+	var _eased := up.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var _gone := whip.tween_callback(rope.queue_free)
 
 
 # Broken up in the air: it lands nowhere and its mark goes with it.
 func _break_up(fall: Dictionary) -> void:
 	fall["down"] = true
-	if is_instance_valid(fall["ring"]):
-		fall["ring"].queue_free()
-	_rig.shatter_rock(fall["rock"])
+	_burst(fall)
 	_boom(fall["rock"].global_position)
 
 
@@ -321,18 +367,25 @@ static func rock_push(dir: Vector3) -> Vector3:
 
 func _land(fall: Dictionary) -> void:
 	landed += 1
-	var target = _warden.target
-	if is_instance_valid(fall["ring"]):
-		if fall["ring"].contains(target.ball_position()):
-			var run: Vector3 = target.planar_velocity()
-			if _warden.deal_big_hit(rock_push(run.normalized())):
-				hits += 1
-		fall["ring"].queue_free()
-	_rig.shatter_rock(fall["rock"])
+	var ring: Telegraph = fall["ring"]
+	if ring.contains(_ball()) and _warden.deal_big_hit(rock_push(_run().normalized())):
+		hits += 1
+	_burst(fall)
 	_boom(fall["at"])
 
 
+# The mark goes and the load breaks up where it is.
+func _burst(fall: Dictionary) -> void:
+	_drop(fall, "ring")
+	_free_rope(fall["rock"])
+	_rig.shatter_rock(fall["rock"])
+
+
 func _drop_nodes(fall: Dictionary) -> void:
-	for key in ["ring", "rock"]:
-		if is_instance_valid(fall[key]):
-			fall[key].queue_free()
+	_drop(fall, "ring")
+	_drop(fall, "rock")
+
+
+func _drop(fall: Dictionary, key: String) -> void:
+	if is_instance_valid(fall[key]):
+		fall[key].queue_free()

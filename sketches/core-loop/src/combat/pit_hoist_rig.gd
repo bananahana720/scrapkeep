@@ -92,6 +92,8 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
+const HEAP := [[Vector3(0.0, 1.7, 0.0), 0.9], [Vector3(0.8, 1.7, 0.5), 0.6], [Vector3(-0.7, 1.75, 0.6), 0.6],
+	[Vector3(0.1, 1.7, -0.9), 0.65], [Vector3(-0.8, 1.7, -0.4), 0.5], [Vector3(0.2, 2.4, 0.1), 0.45]]
 const PLANKS := 15
 # The road of sleepers up a ramp, and how little they and the ore stand over what the ball rolls on.
 const ROAD := 7.2
@@ -853,27 +855,33 @@ func make_rock(radius: float) -> Node3D:
 
 
 # A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
-func make_load() -> Node3D:
+# One that hangs is heaped in a sinker's bucket with cream plates on it, under its rope.
+func make_load(hung := false) -> Node3D:
 	var pile := Node3D.new()
 	add_child(pile)
-	for piece: Array in LOAD:
+	if hung:
+		var bucket := Look.view(Look.bucket(), _look.skip_iron())
+		bucket.name = "Bucket"
+		bucket.add_child(Look.view(Look.bucket_plates(), null))
+		pile.add_child(bucket)
+		var rope := Look.view(Look.hang_rope_mesh(), _look.rope(), Vector3.UP * (Look.BAIL_UP + Look.HANG_ROPE * 0.5))
+		rope.name = "Rope"
+		pile.add_child(rope)
+	for piece: Array in HEAP if hung else LOAD:
 		var rock := make_rock(piece[1])
 		rock.reparent(pile, false)
 		rock.position = piece[0]
 	return pile
 
 
-# What a load that does not fall at once hangs on.
-func hang_rope() -> Node3D:
-	var rope := Look.view(Look.hang_rope_mesh(), _look.rope(), Vector3.UP * Look.HANG_ROPE * 0.5)
-	rope.name = "Rope"
-	return rope
-
-
 func shatter_rock(rock: Node3D) -> void:
 	if not is_instance_valid(rock):
 		return
 	rock.visible = false
+	var bucket := rock.get_node_or_null("Bucket") as Node3D
+	if bucket != null:
+		bucket.reparent(self)
+		_let_fly(bucket, rock.global_basis.x * 5.0 + Vector3.UP * 6.0, rock.global_basis.z * -4.0)
 	for k in 6:
 		var bit := make_rock(0.7)
 		bit.global_position = rock.global_position

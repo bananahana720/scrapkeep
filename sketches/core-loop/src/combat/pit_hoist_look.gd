@@ -9,7 +9,12 @@ const SHEAVE_UP := 116.0
 const ROPE_RADIUS := 0.16
 # The rope over a hanging load runs up out of the picture.
 const HANG_ROPE := 60.0
-const TARGET_SIDES := 20
+# The barrel of a sinker's bucket from its foot to its rim: how wide, how high.
+const BUCKET := [Vector2(1.2, -0.9), Vector2(1.62, -0.45), Vector2(1.8, 0.35), Vector2(1.72, 1.15), Vector2(1.55, 1.75)]
+const BUCKET_SIDES := 18
+const BAIL_UP := 3.5
+const PLATE_UP := 0.45
+const PLATE_SIDES := 20
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
@@ -273,36 +278,66 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 static func warm_views() -> Array[Node3D]:
 	var cue := view(ore_warning(), null)
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var target := view(ore_target(), null)
-	target.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return [cue, target]
+	var look := new()
+	return [cue, view(bucket(), look.skip_iron()), view(bucket_plates(), null), view(hang_rope_mesh(), look.rope())]
 
 
-static func _sign_paint() -> StandardMaterial3D:
-	var paint := Palette.unshaded(Color.WHITE)
-	# It stands in the air, so near the lens it would hide the ball: gone at 5 m, whole from 10 m on.
-	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	paint.distance_fade_min_distance = 5.0
-	paint.distance_fade_max_distance = 10.0
-	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	paint.vertex_color_use_as_albedo = true
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return paint
-
-
-# The sign on a load that hangs: a cream target, for "hit here".
-static func ore_target() -> ArrayMesh:
+# A sinker's bucket: a riveted iron barrel with three hoops and a bail, as deep as it is wide. Its middle is where a
+# load of ore has its own.
+static func bucket() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(_sign_paint())
-	for ring: Array in [[1.9, 1.35, Palette.CHARCOAL, 0.0], [1.8, 1.45, Palette.LEDGER_CREAM, 0.02],
-			[0.7, 0.0, Palette.CHARCOAL, 0.02], [0.6, 0.0, Palette.LEDGER_CREAM, 0.04]]:
-		st.set_color(ring[2])
-		for k in TARGET_SIDES:
-			var a := Vector2.from_angle(TAU * k / TARGET_SIDES)
-			var b := Vector2.from_angle(TAU * (k + 1) / TARGET_SIDES)
-			for p: Vector2 in [a * ring[0], b * ring[0], b * ring[1], a * ring[0], b * ring[1], a * ring[1]]:
-				st.add_vertex(Vector3(p.x, p.y, ring[3]))
+	st.set_smooth_group(0)
+	for row in BUCKET.size() - 1:
+		for k in BUCKET_SIDES:
+			var quad := [_round_bucket(row, k), _round_bucket(row, k + 1), _round_bucket(row + 1, k + 1), _round_bucket(row + 1, k)]
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				var turn: int = k + (1 if i in [1, 2] else 0)
+				var share := float(row + (1 if i >= 2 else 0)) / (BUCKET.size() - 1)
+				_corner(st, quad[i], Vector2(turn * 0.12, -share * 0.6), _rusted(turn % BUCKET_SIDES, 1.0 - share))
+	st.set_smooth_group(-1)
+	for k in BUCKET_SIDES:
+		for at: Vector3 in [_round_bucket(0, k), _round_bucket(0, k + 1), Vector3(0.0, BUCKET[0].y, 0.0)]:
+			_corner(st, at, BARE_IRON, FOOT_TONE)
+	for row: int in [1, 3, BUCKET.size() - 1]:
+		var band := []
+		for k in BUCKET_SIDES + 1:
+			band.append(_round_bucket(row, k) * Vector3(1.03, 1.0, 1.03))
+		_iron_beam(st, band, 0.14, 0.26, Vector3.UP, RIB_TONE if row < BUCKET.size() - 1 else WORN_TONE)
+	var bail := []
+	for k in 13:
+		var turn := lerpf(PI, 0.0, k / 12.0)
+		bail.append(Vector3(cos(turn) * BUCKET[-1].x * 1.08, BUCKET[-1].y - 0.2 + sin(turn) * (BAIL_UP + 0.3 - BUCKET[-1].y), 0.0))
+	_iron_beam(st, bail, 0.22, 0.16, Vector3.BACK, WORN_TONE)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _round_bucket(row: int, k: int) -> Vector3:
+	var turn := TAU * k / BUCKET_SIDES
+	return Vector3(cos(turn) * BUCKET[row].x, BUCKET[row].y, sin(turn) * BUCKET[row].x)
+
+
+# Four cream plates bolted round the bucket: hit here.
+static func bucket_plates() -> ArrayMesh:
+	var paint := Palette.unshaded(Color.WHITE)
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	for side in 4:
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * (side + 0.5) / 4)
+		var across := out.cross(Vector3.UP)
+		for ring: Array in [[1.0, 0.0, Palette.CHARCOAL], [0.92, 0.58, Palette.LEDGER_CREAM], [0.34, 0.0, Palette.LEDGER_CREAM]]:
+			var middle: Vector3 = out * (1.86 + 0.03 * (1.0 - ring[0])) + Vector3.UP * PLATE_UP
+			st.set_color(ring[2])
+			for k in PLATE_SIDES:
+				var a := across.rotated(out, TAU * k / PLATE_SIDES)
+				var b := across.rotated(out, TAU * (k + 1) / PLATE_SIDES)
+				for p: Vector3 in [a * ring[0], b * ring[0], b * ring[1], a * ring[0], b * ring[1], a * ring[1]]:
+					st.add_vertex(middle + p)
 	return st.commit()
 
 
@@ -317,7 +352,14 @@ static func hang_rope_mesh() -> CylinderMesh:
 
 
 static func ore_warning() -> ArrayMesh:
-	var paint := _sign_paint()
+	var paint := Palette.unshaded(Color.WHITE)
+	# It stands in the air, so near the lens it would hide the ball: gone at 5 m, whole from 10 m on.
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = 5.0
+	paint.distance_fade_max_distance = 10.0
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(paint)

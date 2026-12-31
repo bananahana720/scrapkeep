@@ -10,6 +10,7 @@ const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const GRAB_HEIGHT := 5.0
@@ -116,8 +117,9 @@ func open(warden) -> void:
 	warden.weight = BALL_WEIGHT_UNDER
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
-		SignalLifetime.listen(rig, warden.fleet.events().shot_fired, ore.shot)
-		SignalLifetime.listen(rig, warden.fleet.events().enemy_struck, _on_struck.bind(warden))
+		var events: GameEvents = warden.fleet.events()
+		SignalLifetime.listen(rig, events.shot_fired, ore.shot)
+		SignalLifetime.listen(rig, events.enemy_struck, _on_struck.bind(warden))
 		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
@@ -160,6 +162,7 @@ func step(warden, delta: float) -> void:
 func on_chunk_lost(warden, left: int) -> void:
 	_since_taken = 0.0
 	hoist.lose_chunk(left)
+	ore.pieces = left
 	if left == 3:
 		_seat(warden, hoist.last_skip)
 	elif left == 2:

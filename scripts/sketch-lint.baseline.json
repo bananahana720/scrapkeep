@@ -1313,7 +1313,7 @@
     "sketches/core-loop/src/combat/pit_fight.gd": 35,
     "sketches/core-loop/src/combat/pit_hoist_rig.gd": 13,
     "sketches/core-loop/src/combat/pit_jaw.gd": 8,
-    "sketches/core-loop/src/combat/pit_ore_fall.gd": 6,
+    "sketches/core-loop/src/combat/pit_ore_fall.gd": 4,
     "sketches/core-loop/src/combat/plated_brute.gd": 6,
     "sketches/core-loop/src/combat/projectile.gd": 6,
     "sketches/core-loop/src/combat/prop_crew.gd": 6,
