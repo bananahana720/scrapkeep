@@ -47,6 +47,8 @@ class VoiceStub extends RefCounted:
 
 func _initialize() -> void:
 	game = Game.new()
+	# The parks the game ships with. The old maps a test gets without a word have a cage that takes no guest.
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()
