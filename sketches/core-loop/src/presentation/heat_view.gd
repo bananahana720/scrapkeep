@@ -23,6 +23,9 @@ const TRAIL_S := 0.67
 # How large the steam of a cold ball is and that of a white one, and how many clouds of it there can be at once.
 const STEAM_SCALE := Vector2(0.45, 1.15)
 const CLOUDS := 3
+# It bursts where the ball is so long after, or its whole show would be behind the camera.
+const STEAM_AHEAD_S := 0.4
+const STEAM_AHEAD_M := 14.0
 const FLAME_MPS := 6.0
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
@@ -75,9 +78,9 @@ func show_works(ball_ref, from: HeatWorks, ground := Callable()) -> void:
 		_views.append(_view(r))
 		if r.kind == "draught" and works.land.is_valid():
 			_on.add_child(KilnRoad.over(r, works.land))
-	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
+	works.thrown.connect(func(at: Vector3, heat: float, velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
-		_steam(at, heat))
+		_steam(at + (Vector3(velocity.x, 0.0, velocity.z) * STEAM_AHEAD_S).limit_length(STEAM_AHEAD_M), heat))
 	# What was in the kiln goes up out of its stump.
 	works.burst.connect(func(at: Vector3) -> void: _steam(at, 1.0))
 
