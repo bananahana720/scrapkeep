@@ -8,14 +8,42 @@ const TierMark := preload("res://src/build/tier_mark.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 
 signal stood_on_ring(piece: Node3D)
 
-# Degrees from the back on either side, the best seen first. The gaps are where the wheels and the arms' feet are.
-const RING_PLACES := [59.0, 110.0, 81.0, 132.0, 48.0, 99.0, 70.0, 121.0, 17.0, 163.0, 6.0, 174.0]
+# Where the parts stand, the best seen first: degrees from the back to the right, and how far below the ring.
+# The first three frame the pilot's window. The gaps are where the wheels and the arms' feet are.
+const RING_PLACES := [
+	Vector2(59.0, 0.0), Vector2(-59.0, 0.0), Vector2(0.0, 0.49),
+	Vector2(36.0, 0.38), Vector2(-36.0, 0.38), Vector2(84.0, 0.0), Vector2(-84.0, 0.0),
+	Vector2(62.0, 0.42), Vector2(-62.0, 0.42), Vector2(110.0, 0.0), Vector2(-110.0, 0.0),
+	Vector2(95.0, 0.45), Vector2(-95.0, 0.45), Vector2(132.0, 0.0), Vector2(-132.0, 0.0),
+	Vector2(121.0, 0.35), Vector2(-121.0, 0.35), Vector2(163.0, 0.0), Vector2(-163.0, 0.0),
+	Vector2(150.0, 0.4), Vector2(-150.0, 0.4), Vector2(106.0, 0.65), Vector2(-106.0, 0.65), Vector2(76.0, 0.68), Vector2(-76.0, 0.68),
+]
+# In front of the ball a part stands farther out, or it would come through the wall behind the pilot.
+const RING_FRONT := 1.12
 
 const MAX_CHUNKS := 36
 const CRAFTED_NODE := "CraftedHardware"
+const SHAPE_NODE := "Shape"
+# From the size on the hook to that on the ball.
+const SHAPE_SIZE := 0.14
+# Its foot goes into the shell, so that a round or thin one does not float.
+const SHAPE_SUNK := 0.1
+const SHAPE_ON_FOOT := 0.13
+const FOOT_UNDER_SHAPE := 0.7
+# The first parts on a level ring are the ones a player reads a build by: larger, so that they break the ball's outline.
+const LEAD_PIECES := 3
+const LEAD_SIZE := 1.9
+# They stand off the shell and lean out, so that the ball's own rim and arms do not cover them.
+const LEAD_OUT := 1.14
+const LEAD_LEAN := deg_to_rad(40.0)
+# On the ring a shape leans out from the ball, and its face turns up to the camera behind it.
+const RING_LEAN := deg_to_rad(24.0)
+const RING_TIP := deg_to_rad(38.0)
 const MAX_PIECES := 24
 const CHUNK_PER_ROOT_SCRAP := 2.2
 const CHUNK_SEAT := 1.02
@@ -243,9 +271,12 @@ func pieces() -> Array[Node3D]:
 # For a ball with a level ring: its parts stand on the ring, left and right in turn. The scrap still rolls with the paint.
 # Whoever asks for this calls hold_level() every frame.
 func stand_on_ring(radius: float, height: float) -> void:
+	var first := _ring == Vector2.ZERO
 	_ring = Vector2(radius, height)
 	_fit_scale(_shell_class)
 	for i in _pieces.size():
+		if first:
+			_enlarge(_pieces[i], i)
 		_stand(_pieces[i], i)
 		stood_on_ring.emit(_pieces[i])
 	for i in _chunks.size():
@@ -260,11 +291,27 @@ func hold_level(level: Basis) -> void:
 		_stand(_pieces[i], i)
 
 
+static func _enlarge(view: Node3D, index: int) -> void:
+	var shape := view.get_node_or_null(SHAPE_NODE) as Node3D
+	if shape != null and view.get_children().any(func(child: Node) -> bool: return String(child.name).begins_with("Foot_")):
+		shape.position.y -= SHAPE_ON_FOOT  # the hand-built ball takes the foot away
+	if shape != null and index < LEAD_PIECES:
+		shape.transform = shape.transform.scaled(Vector3.ONE * LEAD_SIZE)
+
+
 func _stand(piece: Node3D, index: int) -> void:
-	var turn := deg_to_rad(RING_PLACES[index / 2 % RING_PLACES.size()]) * (1.0 if index % 2 == 0 else -1.0)
+	var place: Vector2 = RING_PLACES[index % RING_PLACES.size()]
+	var turn := deg_to_rad(place.x)
 	var out := Vector3(sin(turn), 0.0, cos(turn))
-	piece.position = _level * (out * _ring.x + Vector3.UP * _ring.y)
-	piece.basis = (_level * _facing(out)).scaled(piece.scale)
+	var lead := index < LEAD_PIECES
+	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
+	piece.position = _level * (out * _ring.x * stretch + Vector3.UP * (_ring.y - place.y))
+	piece.basis = (_level * (_facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN))).scaled(piece.scale)
+
+
+# Upright as it hung on the hook, whichever side of the ball it is on.
+static func _shown_to_camera(turn: float, lean: float) -> Basis:
+	return Basis(Vector3.RIGHT, -RING_TIP) * Basis(Vector3.BACK, -sin(turn) * lean) * Basis(Vector3.UP, PI)
 
 
 # A hand-built ball keeps its size, so nothing on it moves out with the weight.
@@ -479,6 +526,7 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 	if index == shown - 1:
 		piece.scale = Vector3.ONE * POP_SCALE
 	if _ring != Vector2.ZERO:
+		_enlarge(piece, index)
 		_stand(piece, index)
 		stood_on_ring.emit(piece)
 	add_child(piece)
@@ -586,6 +634,15 @@ static func piece(part_id: String) -> Node3D:
 		if own_foot != null:
 			root.add_child(own_foot)
 		return root
+	var shape := PartShapes.own_mesh(part_id)
+	if shape != null:
+		root.add_child(_worn_shape(shape))
+		var shape_foot := TierMark.foot(rarity, mat)
+		if shape_foot != null:
+			shape_foot.scale = Vector3.ONE * FOOT_UNDER_SHAPE
+			root.add_child(shape_foot)
+			(root.get_node(SHAPE_NODE) as Node3D).position.y += SHAPE_ON_FOOT
+		return root
 	var crafted := MeshInstance3D.new()
 	crafted.name = CRAFTED_NODE
 	crafted.mesh = CraftedGear.part_mesh(part_id, family)
@@ -601,7 +658,20 @@ static func piece(part_id: String) -> Node3D:
 	return root
 
 
+# The same thing that hung on the hook, its face to the camera behind the ball.
+static func _worn_shape(mesh: Mesh) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = SHAPE_NODE
+	view.mesh = mesh
+	view.set_surface_override_material(0, WornPaint.on_ball())
+	view.set_meta("no_ink", true)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * SHAPE_SIZE), Vector3.UP * (-mesh.get_aabb().position.y * SHAPE_SIZE - SHAPE_SUNK))
+	return view
+
+
 static func warm_part_mesh(part_id: String) -> void:
+	var _mesh := PartShapes.own_mesh(part_id)
 	var own := _own_shape(part_id, Palette.solid(Palette.COPPER))
 	if own != null:
 		own.free()
