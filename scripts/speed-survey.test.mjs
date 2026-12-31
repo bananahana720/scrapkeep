@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -110,7 +118,7 @@ test("a stop is a stop, even when the game then ends well; the clock is not one"
 test("games that all fail end the job with 1", { skip: process.platform !== "linux" }, () =>
   inBox((box) => {
     const fake = path.join(box, "gamescope");
-    writeFileSync(fake, "#!/bin/sh\nexit 1\n");
+    writeFileSync(fake, '#!/bin/sh\necho "layer off: $DISABLE_GAMESCOPE_WSI, $*"\nexit 1\n');
     chmodSync(fake, 0o755);
     const out = path.join(box, "out");
     const script = path.join(import.meta.dirname, "speed-survey.mjs");
@@ -122,5 +130,40 @@ test("games that all fail end the job with 1", { skip: process.platform !== "lin
     assert.equal(ran.status, 1, ran.stdout + ran.stderr);
     assert.match(ran.stdout, /Did not end well: game-1, game-2, park-1/);
     assert.ok(existsSync(path.join(out, "survey.md")) && readdirSync(out).includes("game-2"));
+    const log = readFileSync(path.join(out, "game-1", "play.log"), "utf8");
+    assert.match(log, /layer off: 1,.* -r 1000 --immediate-flips -- .*--disable-vsync/);
   }),
+);
+
+test(
+  "a game whose picture limiter stayed on counts as failed",
+  { skip: process.platform !== "linux" },
+  () =>
+    inBox((box) => {
+      const fake = path.join(box, "gamescope");
+      writeFileSync(
+        fake,
+        "#!/bin/sh\necho 'WARNING: mode Disabled is not available. Falling back to V-Sync mode Enabled.'\n",
+      );
+      chmodSync(fake, 0o755);
+      const script = path.join(import.meta.dirname, "speed-survey.mjs");
+      const ran = spawnSync(
+        process.execPath,
+        [
+          script,
+          "run",
+          path.join(box, "out"),
+          "--exe=" + fake,
+          "--stages=1",
+          "--minutes=5",
+          "--no-sound",
+        ],
+        {
+          encoding: "utf8",
+          env: { ...process.env, PATH: box + ":" + process.env.PATH, HOME: box },
+        },
+      );
+      assert.equal(ran.status, 1, ran.stdout + ran.stderr);
+      assert.match(ran.stdout, /the picture limiter stayed on/);
+    }),
 );
