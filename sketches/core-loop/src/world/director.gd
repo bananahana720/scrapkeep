@@ -18,6 +18,7 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SideEnds := preload("res://src/world/side_ends.gd")
 const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
+const CrowdRhythm := preload("res://src/world/crowd_rhythm.gd")
 const FirstGroupRows := preload("res://src/world/first_group_rows.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
@@ -74,6 +75,8 @@ const NEVER_HOLDS := ["warden"]
 # group may come than the row allows, so that a charge never goes quiet.
 const YARD_M := 110.0
 const STRIKE_M := 60.0
+# A machine of a pack this close still counts as with the ball: packs land up to 90 m away and drive the rest.
+const PACK_NEAR_M := 100.0
 const LULL_S := 6.0
 # A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
 const FIXED_REACH_M := 75.0
@@ -150,6 +153,12 @@ var yard_packs: Array[int] = []
 var close_packs: Array[int] = []
 var _breathing := false
 var strike_near := false
+var pack_near := false
+# Null: groups come on the clock alone.
+var rhythm: CrowdRhythm = null
+var _arrival_s := ARRIVAL
+var _last_ball := Vector2.INF
+var _horde_spots: Array = []
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -550,6 +559,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	for a in fallen:
 		_succeed(a, due)
 	if paused:
+		if rhythm != null:
+			rhythm.advance(delta, true, 0.0, true)
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	_breathing = quiet
@@ -562,6 +573,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			_accrue(delta)
 		return due
 	_timer -= delta
+	if rhythm != null:
+		_step_rhythm(delta, alive_count + due.size(), ball, velocity, forward, home_alive, quiet)
 	_limited = limits_at(ball)
 	_lull = 0.0 if strike_near or not charging or close_packs.size() >= int(beacon_crowd.get("groups", 0)) else _lull + delta
 	if not quiet and yard_full():
@@ -572,6 +585,12 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	while _timer <= 0.0:
 		_timer += interval()
 		ticks += 1
+	if rhythm != null and not _rhythm_held() and ticks > 0:
+		ticks = rhythm.let_through(ticks, quiet)
+		if ticks == 0:
+			return due
+	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _rhythm_held():
+		return due
 	if quiet:
 		banked += ticks
 		return due
@@ -586,6 +605,54 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			banked -= 1
 			_release = RELEASE_GAP
 	return due
+
+
+## A living machine of a pack stands at `spot`.
+func tell_pack(spot: Vector2, ball: Vector2) -> void:
+	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
+
+
+func _rhythm_held() -> bool:
+	return charging or not _held_by.is_empty() or not crowd.is_empty()
+
+
+# The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
+func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary, quiet: bool) -> void:
+	var rolled := ball.distance_to(_last_ball) if _last_ball.is_finite() else 0.0
+	_last_ball = ball
+	if quiet:
+		rhythm.rest_here()
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or not arrivals.is_empty())
+	var groups := rhythm.take_call()
+	if groups <= 0:
+		return
+	_arrival_s = CrowdRhythm.SIGN_S
+	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
+	var tries := groups * 3
+	var asked := groups
+	while groups > 0 and tries > 0:
+		tries -= 1
+		var stood := arrivals.size()
+		if not _timer_pack(alive, then, velocity, forward, home_alive):
+			break
+		if arrivals.size() > stood:
+			groups -= 1
+			for warning: Dictionary in arrivals.slice(stood):
+				warning["lead"] = CrowdRhythm.SIGN_S
+			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
+	_arrival_s = ARRIVAL
+	if groups > 0:
+		rhythm.left_over(groups, groups == asked)
+
+
+## Where the nearest machine of a horde that was called since the last question lands, INF for none.
+func take_horde(ball: Vector2) -> Vector2:
+	var nearest := Vector2.INF
+	for spot: Vector2 in _horde_spots:
+		if spot.distance_to(ball) < nearest.distance_to(ball):
+			nearest = spot
+	_horde_spots.clear()
+	return nearest
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
@@ -604,7 +671,7 @@ func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2,
 	if pack.is_empty():
 		var kind := LOBBER if _rng.randf() < lobber_share() else CHASER
 		if _park_map == null:
-			arrivals.append({"kind": kind, "at": at, "left": ARRIVAL})
+			arrivals.append({"kind": kind, "at": at, "left": _arrival_s})
 		else:
 			_place_pack(at, [KIND_NAMES[kind]], ball)
 		return true
@@ -842,7 +909,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				spot = home_spots.get(i, Vector2.INF)
 			if spot == Vector2.INF or not _park_safe(spot, ball) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
-		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
+		var arrival := {"kind": kind, "at": spot, "left": _arrival_s, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
 		if owners.has(i):
 			arrival["home"] = owners[i]
@@ -1004,6 +1071,10 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 	crowd = {}
 	if stage_time <= 0.0:
 		_timer = FirstGroupRows.seconds(String(row.get("map", "")), FIRST_SPAWN)
+	if ChallengeDials.f("mobs.rhythm") <= 0.0:
+		rhythm = null
+	elif rhythm == null or stage_time <= 0.0:
+		rhythm = CrowdRhythm.new(_rng.seed + stage)
 	beacon_crowd = BeaconCrowdRows.row(String(row.get("map", "")))
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))
@@ -1211,8 +1282,10 @@ static func off_ground(graph, node: int, grind: Dictionary) -> bool:
 
 # Keep the planned site slots for formation selection. The warning and delivery
 # share the physical exit, even when the player moves during the countdown.
+## The camps whose crews were called since the last question, and the seconds until the last of each is out.
 func warn_home_crews() -> Dictionary:
 	var waves := {}
+	var out_s := {}
 	for a in arrivals:
 		if not a.has("home") or a.has("exit") or not _home_doors.has(a.home):
 			continue
@@ -1222,7 +1295,8 @@ func warn_home_crews() -> Dictionary:
 		a.forward = door.dir
 		a.left += slot * EXIT_INTERVAL
 		waves[a.home] = slot + 1
-	return waves
+		out_s[a.home] = maxf(float(out_s.get(a.home, 0.0)), float(a.left))
+	return out_s
 
 
 func set_home_doors(doors: Dictionary) -> void:
@@ -1392,7 +1466,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 			var at := spot + offset
 			if not play_rect.has_point(at) or at.distance_to(ball) < MIN_GAP:
 				at = spot
-			arrivals.append({"kind": kind, "at": at, "left": ARRIVAL, "pack": _pack_seq,
+			arrivals.append({"kind": kind, "at": at, "left": _arrival_s, "pack": _pack_seq,
 				"home": id, "role": Cards.role_of(kind_name), "vignette": "camp_door"})
 			queued += 1
 		if queued > 0:

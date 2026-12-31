@@ -5,6 +5,7 @@ const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ArrivalGates := preload("res://src/world/arrival_gates.gd")
+const HordeMast := preload("res://src/world/horde_mast.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -14,6 +15,7 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const BEAM_HEIGHT := 70.0
 const GATE_RADIUS := 6.0
+const MAST_BEHIND_M := 4.0
 const FOG_COLOR := Color("c8a878")
 const PILLAR_ALPHA := 0.45
 const PILLAR_FADE := Vector2(4.0, 20.0)
@@ -29,6 +31,7 @@ var _vault_anchor: Node3D
 var _vault_seal: SalvageSignal
 var vault_prompt
 var _arrival_gates: ArrivalGates
+var _horde_mast: HordeMast
 
 var _offer_nodes: Array[Dictionary] = []
 var _dust_wall: Node3D
@@ -89,6 +92,8 @@ func clear() -> void:
 	_offer_nodes.clear()
 	_surge_materials.clear()
 	show_arrivals([])
+	if _horde_mast != null:
+		_horde_mast.away()
 	set_vault(Vector3.ZERO, false)
 	if _dust_wall != null:
 		_dust_wall.visible = false
@@ -311,6 +316,27 @@ func show_arrivals(arrivals: Array) -> void:
 	_arrival_gates.present(arrivals, terrain, toward)
 
 
+## The alarm mast stands behind the first gate of a horde, seen from the ball, and `false` lets it sink.
+func show_horde(coming: bool, gate := Vector3.ZERO) -> void:
+	if not coming:
+		if _horde_mast != null:
+			_horde_mast.sink()
+		return
+	if _horde_mast == null:
+		_horde_mast = HordeMast.new()
+		add_child(_horde_mast)
+	var way := gate
+	var seen_from: Object = player
+	if seen_from != null:
+		var ball: Vector3 = seen_from.call(&"shown_position")
+		way -= ball
+	way.y = 0.0
+	var spot: Vector3 = gate + way.normalized() * MAST_BEHIND_M
+	var land: Object = terrain
+	var ground: Vector3 = land.call(&"drop_point", spot.x, spot.z, 0.0)
+	_horde_mast.raise_at(ground)
+
+
 func set_vault(at: Vector3, standing: bool, plating := -1.0) -> void:
 	_vault_pillar.visible = standing
 	_vault_seal.visible = standing
@@ -324,7 +350,9 @@ static func vault_text(plating: float) -> String:
 	return "Vault: rare part + bonus core" + guard
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _horde_mast != null:
+		_horde_mast.step(delta)
 	var motion := 0.0 if MotionPrefs.reduced_motion else 1.0
 	if motion != _last_motion_val:
 		_last_motion_val = motion
