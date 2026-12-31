@@ -71,7 +71,7 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
   const tmp = mkdtempSync(path.join(os.tmpdir(), "budget-test-"));
   const summary = path.join(tmp, "summary.md");
   try {
-    const ticks = [1000, 7500, 8000, 14700];
+    const ticks = [1000, 17500, 18000, 34700];
     let i = 0;
     const slow = runWithBudget(["--label", "lint", "--budget", "5", "--", "echo", "hi"], {
       spawn: () => ({ status: 0, signal: null }),
@@ -82,7 +82,7 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
     });
     assert.equal(slow.exit, 1);
     assert.equal(slow.result.status, "OVER_BUDGET");
-    assert.match(readFileSync(summary, "utf8"), /\| lint \| 6\.50s \| 5s \| OVER_BUDGET \|/);
+    assert.match(readFileSync(summary, "utf8"), /\| lint \| 16\.50s \| 5s \| OVER_BUDGET \|/);
 
     const failTicks = [1000, 1100];
     let j = 0;
@@ -109,7 +109,7 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
   }
 });
 
-test("a short check is too slow only when a second measurement is too; a long one runs once and only warns", () => {
+test("a passing check over its budget warns; only a short one fails, at three times the budget twice in a row", () => {
   const go = (budget, seconds, status = [0, 0]) => {
     let clock = 0;
     let runs = 0;
@@ -127,11 +127,13 @@ test("a short check is too slow only when a second measurement is too; a long on
     });
     return { exit, runs, warned };
   };
-  assert.deepEqual(go(5, [5.2, 4.1]), { exit: 0, runs: 2, warned: false });
-  assert.deepEqual(go(5, [5.2, 5.3]), { exit: 1, runs: 2, warned: false });
-  assert.deepEqual(go(5, [5.2, 4.1], [0, 1]), { exit: 1, runs: 2, warned: false });
   assert.deepEqual(go(5, [4.0]), { exit: 0, runs: 1, warned: false });
+  assert.deepEqual(go(5, [5.5]), { exit: 0, runs: 1, warned: true });
   assert.deepEqual(go(5, [5.2], [1]), { exit: 1, runs: 1, warned: false });
+  assert.deepEqual(go(5, [15.2, 4.1]), { exit: 0, runs: 2, warned: false });
+  assert.deepEqual(go(5, [15.2, 5.3]), { exit: 0, runs: 2, warned: true });
+  assert.deepEqual(go(5, [15.2, 15.3]), { exit: 1, runs: 2, warned: false });
+  assert.deepEqual(go(5, [15.2, 4.1], [0, 1]), { exit: 1, runs: 2, warned: false });
   assert.deepEqual(go(900, [901]), { exit: 0, runs: 1, warned: true });
   assert.deepEqual(go(900, [901], [1]), { exit: 1, runs: 1, warned: false });
   assert.deepEqual(go(900, [901], [null]), { exit: 1, runs: 1, warned: false });

@@ -4,7 +4,14 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
 
-const REMEASURE_MAX_S = 30;
+const SHORT_MAX_S = 30;
+const FAIL_FACTOR = 3;
+
+// quirk: how long a check takes says as much about the machine as about the change, so over its budget it only warns.
+// quirk: a short one still fails at three times its budget, twice in a row: no machine is that slow, but a check that
+// quirk: reads far too much is. A long one has the job's own timeout-minutes.
+const failsAboveMs = (budgetS) =>
+  budgetS <= SHORT_MAX_S ? budgetS * FAIL_FACTOR * 1000 : Infinity;
 
 export function parseBudgetArgs(argv) {
   let label = null;
@@ -78,10 +85,11 @@ export function runWithBudget(
     return { child, elapsedMs: Math.max(0, now() - started) };
   };
   let { child, elapsedMs } = measure();
-  const isSlowPass = !child.error && child.status === 0 && elapsedMs > budgetS * 1000;
-  // quirk: a shared machine is slow at random, so a short check is only too slow when it is so twice in a row.
-  if (isSlowPass && budgetS <= REMEASURE_MAX_S) {
-    log(`budget[${label}]: ${(elapsedMs / 1000).toFixed(2)}s is over ${budgetS}s, measuring again`);
+  const isTooSlow = () => !child.error && child.status === 0 && elapsedMs > failsAboveMs(budgetS);
+  if (isTooSlow()) {
+    log(
+      `budget[${label}]: ${(elapsedMs / 1000).toFixed(2)}s is far over ${budgetS}s, measuring again`,
+    );
     const again = measure();
     child = again.child;
     elapsedMs = Math.min(elapsedMs, again.elapsedMs);
@@ -105,9 +113,7 @@ export function runWithBudget(
   }
   if (!result.ok) {
     if (result.overBudget && result.exitCode === 0 && !result.signal) {
-      // quirk: a longer check has one measurement, which says as much about the machine as about the change, so it only
-      // quirk: warns. The job's own timeout-minutes still ends a run that hangs.
-      if (budgetS > REMEASURE_MAX_S) {
+      if (!isTooSlow()) {
         log(
           `::warning title=${result.label} is slow::passed, but took ${result.elapsedDisplay}s of ${result.budgetS}s`,
         );
