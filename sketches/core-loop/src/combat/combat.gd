@@ -157,6 +157,9 @@ const SHRED_GRACE := 1.5
 const SHRED_FLOOR := 0.5
 const PROW_SHOVE := 12.0
 const PROW_STAGGER := 0.8
+# A shot let go while rolling fast hits harder and flies thicker, one entry per speed tier.
+const ROLL_SHOT_DAMAGE: Array[float] = [1.0, 1.0, 1.5, 2.0]
+const ROLL_SHOT_WIDTH: Array[float] = [1.0, 1.0, 1.8, 2.6]
 const SPRING_WINDOW := 3.0
 const SPRING_MULT := 1.5
 const RAKE_DELAY := 0.25
@@ -2616,6 +2619,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	elif source == "weapon":
 		pierce_chip = int(p.pierce) > 0
 		breaks_props = bool(p.breaks_props)
+	if source == "weapon":
+		damage *= ROLL_SHOT_DAMAGE[_ball_tier()]
 	reach *= range_mult
 	var sprung := source == "weapon" and spring_armed()
 	if sprung:
@@ -3098,6 +3103,11 @@ func _draw_shape(shape: Dictionary, color: Color) -> void:
 				effects.beam(apex, apex + edge * float(shape["length"]), color, Effects.RING_LIFE)
 
 
+func _ball_tier() -> int:
+	var ball: PlayerBall = ctx.player
+	return ball.speed_tier()
+
+
 func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector3, reach: float, damage: float, source: String, bits := 0) -> Dictionary:
 	var record := {
 		"origin": muzzle, "fired_from": muzzle, "dir": entry["dir"], "speed": p.speed, "max_dist": reach,
@@ -3115,6 +3125,8 @@ func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector
 			record.chain_jumps = 1
 			record.chain_range = Pattern.TRANSFORMERS.chain_arc.min.chain_range
 			record.chain_falloff = record.spiral_falloff
+	if source == "weapon":
+		record["width_scale"] = ROLL_SHOT_WIDTH[_ball_tier()]
 	_evolve_record(record, p)
 	if orbitals != null:
 		orbitals.stamp_bolt(record, p)
@@ -3311,9 +3323,12 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, face, element)
 	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
 		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
+	if feels and String(bolt.get("source", "weapon")) == "weapon":
+		var flying: Bolts = bolts
+		flying.tick(bolt, face)
 	if feels and String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
 		effects.strike("metal", face, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]),
-			float((EventKinds.SHOT_FORCE.get(bolt["kind"], {}) as Dictionary).get("sparks", 1.0)) * (1.0 + float(bolt.get("charge", 0.0))), Bolts.spark_tone(bolt))
+			float((EventKinds.SHOT_FORCE.get(bolt["kind"], {}) as Dictionary).get("sparks", 1.0)) * (1.0 + float(bolt.get("charge", 0.0))) * float(bolt.get("width_scale", 1.0)), Bolts.spark_tone(bolt))
 	if String(bolt.get("source", "weapon")) == "weapon":
 		ctx.player.feed_sprint()
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):

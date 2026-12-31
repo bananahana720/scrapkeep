@@ -1,0 +1,84 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const T := preload("res://tests/support/t.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
+
+# A shot let go while the ball rolls fast hits harder, and the player sees it: a thicker shot and a wider mark where it
+# lands. What an item fires by itself gains nothing. The mark stands only where a shot did something.
+
+var _t := T.new("roll_shot_test")
+var _game: Node
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.set("test_mode", true)
+	root.add_child(_game)
+	while _game.get("flow") == null:
+		await physics_frame
+	var ctx: Object = _game.get("ctx")
+	ctx.set("calm", true)
+	var flow: Object = _game.get("flow")
+	var _started: Variant = flow.call("press_start")
+	var _chosen: Variant = flow.call("choose_class", 1)
+	await physics_frame
+	var fight: Node = _game.get("combat")
+	var by_tier: Array[Dictionary] = []
+	for tier: int in [SpeedTier.WALK, SpeedTier.CRUISE, SpeedTier.FAST, SpeedTier.BLAZING]:
+		by_tier.append(_shot(fight, tier, "weapon"))
+	var damage := by_tier.map(func(bolt: Dictionary) -> float: return bolt["damage"])
+	var wide := by_tier.map(func(bolt: Dictionary) -> float: return Bolts.width(bolt))
+	_check("up to a cruise a shot is as strong as one from a standing ball", is_equal_approx(damage[0], damage[1]) and is_equal_approx(wide[0], wide[1]), str(damage))
+	_check("a fast ball's shot hits half as hard again, a blazing one's twice", is_equal_approx(damage[2], damage[0] * 1.5)
+		and is_equal_approx(damage[3], damage[0] * 2.0), str(damage))
+	_check("and each flies clearly thicker than the last", wide[2] > wide[1] * 1.4 and wide[3] > wide[2] * 1.3, str(wide))
+	_check("what an item fires gains nothing", is_equal_approx(float(_shot(fight, SpeedTier.BLAZING, "item_proc")["damage"]), damage[0]))
+	_marks(by_tier[0], by_tier[3])
+	_game.free()
+	quit(_t.verdict())
+
+
+func _check(what: String, ok: bool, detail := "") -> void:
+	var _ok: Variant = _t.check(what, ok, detail)
+
+
+func _shot(fight: Node, tier: int, source: String) -> Dictionary:
+	var bolts: Node = fight.get("bolts")
+	var _cleared: Variant = bolts.call("clear")
+	var ball: Object = _game.get("player")
+	var state: Object = ball.get("state")
+	state.set("tier", tier)
+	var _fired: Variant = fight.call("_fire", Weapons.RAPID_LASER, source)
+	var flying: Array = bolts.get("_bolts")
+	return flying[0]
+
+
+func _marks(slow: Dictionary, fast: Dictionary) -> void:
+	for hz: int in [60, 90, 120]:
+		var bolts := Bolts.new()
+		root.add_child(bolts)
+		bolts.setup()
+		var drawn: MultiMesh = (bolts.get_child(3) as MultiMeshInstance3D).multimesh
+		bolts.tick(slow, Vector3.ZERO)
+		bolts.tick(slow, Vector3(0.5, 0.0, 0.0))
+		_check("the bolts of one volley share a mark at %d Hz" % hz, bolts.ticks().size() == 1, str(bolts.ticks().size()))
+		bolts.tick(fast, Vector3(9.0, 0.0, 0.0))
+		var marks := bolts.ticks()
+		_check("a fast shot's mark is larger, a slow one's is not at %d Hz" % hz, marks[1]["fast"] and not marks[0]["fast"]
+			and Bolts.tick_tall(marks[1]) > Bolts.tick_tall(marks[0]) * 1.3, str(marks))
+		var stood := 0
+		for i in hz:
+			bolts.show_for(1.0 / hz)
+			stood += 1 if drawn.visible_instance_count == 2 else 0
+		_check("a mark is gone after a moment at %d Hz" % hz, absf(float(stood) / hz - Bolts.TICK_S) < 0.02 and drawn.visible_instance_count == 0, str(stood))
+		for n in Bolts.TICKS + 3:
+			bolts.tick(slow, Vector3(9.0 * n, 0.0, 0.0))
+		_check("a crowd never draws more than its pool at %d Hz" % hz, bolts.ticks().size() == Bolts.TICKS, str(bolts.ticks().size()))
+		bolts.free()
