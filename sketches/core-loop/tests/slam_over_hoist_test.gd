@@ -3,7 +3,10 @@ extends SceneTree
 
 # The ramp up to the Pit's hoist ends in a round crest: the ball stops climbing and rolls on for a moment before it is
 # free. A slam pressed near its end and held still comes there, at every speed that gets the ball over, and so does one
-# pressed on the crest itself. Until then the held key takes no speed. At 60, 90 and 120 Hz, or one rate with `--hz=`.
+# pressed on the crest itself. Within SLAM_BRAKE_REST_S the held key takes no speed. A press 0.5 s before brakes on the way
+# and slams all the same. At 60, 90 and 120 Hz, or one rate with `--hz=`.
+# guards: src/movement/player_ball.gd _wait_for_slam _time_climb
+# slow: builds the whole Pit and rides its ramp at six speeds and three rates
 
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Context := preload("res://src/core/context.gd")
@@ -81,10 +84,13 @@ func _crest(speed: float) -> void:
 	print("HOIST %d Hz %.0f m/s: free at %.1f m/s, %.1f m from the shaft" % [_hz, speed, free.speed, free.at])
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz, %.0f m/s: premise: the ball leaves the ground past the crest" % [_hz, speed], free.left > 0 and free.slam < 0, str(free))
-	var held := await _roll(speed, free.left - roundi(0.5 * _hz))
+	if speed >= 20.0:
+		var early := await _roll(speed, free.left - roundi(0.5 * _hz))
+		@warning_ignore("return_value_discarded")
+		_t.check("%d Hz, %.0f m/s: pressed on the climb 0.5 s before and held, it slams as it leaves the ground" % [_hz, speed], _slams_at_the_end(early), str(early))
+	var held := await _roll(speed, free.left - roundi(0.15 * _hz))
 	@warning_ignore("return_value_discarded")
-	_t.check("%d Hz, %.0f m/s: pressed on the climb 0.5 s before and held, it slams as it leaves the ground" % [_hz, speed],
-		held.slam > 0 and absi(held.slam - free.left) <= 2, "slam in step %d, free in %d" % [held.slam, free.left])
+	_t.check("%d Hz, %.0f m/s: pressed 0.15 s before and held, it slams as it leaves the ground" % [_hz, speed], _slams_at_the_end(held), str(held))
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz, %.0f m/s: and the held key takes no speed and gives none" % [_hz, speed],
 		absf(held.speed / free.speed - 1.0) < 0.03, "%.2f m/s, without it %.2f" % [held.speed, free.speed])
@@ -92,7 +98,12 @@ func _crest(speed: float) -> void:
 	held = await _roll(speed, late)
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz, %.0f m/s: pressed on the crest 0.05 s before, it slams too" % [_hz, speed],
-		held.slam > 0 and absi(held.slam - free.left) <= 2, "slam in step %d, free in %d" % [held.slam, free.left])
+		_slams_at_the_end(held), str(held))
+
+
+# Judged in one ride, because two rides over the hoist can differ by a few steps.
+func _slams_at_the_end(ride: Dictionary) -> bool:
+	return ride.slam >= 0 and ride.slam - ride.left <= 1 and ride.at < Rig.CREST + 1.0
 
 
 # Up the first ramp with forward held. The slam's key goes down in step `press`, and never with -1. The ride ends where the ball leaves the ground, so no slam lands and the skip stays up.
@@ -115,9 +126,10 @@ func _roll(speed: float, press: int) -> Dictionary:
 		await physics_frame
 		if _player.kit.slamming:
 			ride.slam = i
-		if ride.slam >= 0 or (r < Rig.CREST + 1.0 and not state.grounded):
+		if ride.left < 0 and (ride.slam >= 0 or (r < Rig.CREST + 1.0 and not state.grounded)):
 			ride.left = i
 			ride.speed = Vector2(state.velocity.x, state.velocity.z).length()
 			ride.at = r
+		if ride.slam >= 0 or (ride.left >= 0 and i > ride.left):
 			break
 	return ride

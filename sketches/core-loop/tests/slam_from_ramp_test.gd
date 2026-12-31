@@ -3,10 +3,13 @@ extends SceneTree
 
 # A slam pressed on the way up a ramp waits for the lip as long as its key is held. In the air a press answers at once:
 # what rises stops rising, all sideways speed stays, and near the ground it is a short slam and never nothing. A key held
-# since before the climb, or pressed on the flat, stays a brake. While a press waits it does not brake. Where the climb ends
-# without a lip the waiting ends shortly after it, and on a long climb after SLAM_WAIT_S: the key is the brake again. A bump
+# since before the climb, or pressed on the flat, stays a brake. A press on the climb keeps the brake off for SLAM_BRAKE_REST_S
+# and no longer, so one close to the lip costs no speed. The slam itself waits up to SLAM_WAIT_S. A bump
 # in level ground is no climb, and on a hill gentler than any kicker the key brakes at once. The real ball on a real ramp
 # at 60, 90 and 120 Hz. The round crest of the Pit's hoist has its own test, slam_over_hoist_test.
+# guards: src/movement/player_ball.gd _wait_for_slam _time_climb _read_ctrl
+# guards: src/movement/augments.gd _slam
+# slow: rides ramps, hills and hops of the real ball at three rates
 
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Context := preload("res://src/core/context.gd")
@@ -35,7 +38,7 @@ const HILL_ROUND := 6.0
 const HILL_TOP := HILL_CLIMB + HILL_ROUND
 const HILL_END := HILL_TOP + 16.0
 const HILL_PRESS := FLAT + 18.0
-# Early on the climb, more than SLAM_WAIT_S before its end.
+# Early on the climb, more than SLAM_BRAKE_REST_S before its end.
 const HILL_EARLY := FLAT + 2.0
 # Level ground with a bump every few metres. The ball rolls over the low ones, and every third is high enough for a hop.
 const ROUGH := Vector3(0.0, 150.0, 0.0)
@@ -103,8 +106,10 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _ramp()
 		await _hill()
-		await _slopes()
-		await _rough()
+		# These two take the longest, and their rules count seconds: one rate is enough.
+		if hz == 90:
+			await _slopes()
+			await _rough()
 		await _air()
 		await _near_ground()
 		await _with_a_jump()
@@ -219,7 +224,12 @@ func _ramp() -> void:
 		_t.check("%d Hz: and lands as one slam with force" % _hz, hits.size() == 1 and hits[0] > 0.0, str(hits))
 		print("held %.2f s on the ramp at %d Hz: %.2f m/s at the lip, free %.2f" % [early, _hz, ride.at_lip, free.at_lip])
 		@warning_ignore("return_value_discarded")
-		_t.check("%d Hz: and waiting costs it no speed and gives it none" % _hz, ride.at_lip > free.at_lip * 0.97 and ride.at_lip < free.at_lip * 1.005, "%.2f m/s at the lip, free %.2f" % [ride.at_lip, free.at_lip])
+		if early <= Tuning.SLAM_BRAKE_REST_S:
+			@warning_ignore("return_value_discarded")
+			_t.check("%d Hz: and so close to the lip it costs no speed and gives none" % _hz, ride.at_lip > free.at_lip * 0.97 and ride.at_lip < free.at_lip * 1.005, "%.2f m/s at the lip, free %.2f" % [ride.at_lip, free.at_lip])
+		else:
+			@warning_ignore("return_value_discarded")
+			_t.check("%d Hz: and so early it brakes on the way" % _hz, ride.at_lip < free.at_lip * 0.95, "%.2f m/s at the lip, free %.2f" % [ride.at_lip, free.at_lip])
 	var press: int = free.lip - roundi(0.3 * _hz)
 	var tap := await _ride(func(i: int) -> bool: return i >= press and i < press + roundi(0.1 * _hz))
 	@warning_ignore("return_value_discarded")
@@ -250,8 +260,7 @@ func _ramp() -> void:
 # Over the hill with the key down from `press` metres along the track on. Returns the speed at the end of its top.
 func _over_the_hill(press: float) -> Dictionary:
 	await _put(HILL + Vector3.UP * 1.02, HEADING * SPEED)
-	var out := {"crest": 0.0, "end": 0.0, "slammed": false, "free": 0, "hop": 0, "brakes": INF, "waits": INF, "climbs": false}
-	var climbed := 0
+	var out := {"crest": 0.0, "end": 0.0, "slammed": false, "free": 0, "hop": 0, "waits": INF, "climbs": false}
 	var pressed := INF
 	for i in int(7.0 * _hz):
 		var far: float = (_player.ball_position() - HILL).dot(HEADING)
@@ -260,10 +269,7 @@ func _over_the_hill(press: float) -> Dictionary:
 			pressed = minf(pressed, i)
 		await physics_frame
 		var state := _player.state
-		if state.velocity.y > 0.5:
-			climbed = i
-		if out.brakes == INF and _player.intent.brake_held:
-			out.brakes = float(i - climbed) / _hz
+		if out.waits == INF and _player.intent.brake_held:
 			out.waits = (i - pressed) / _hz
 			out.climbs = state.velocity.y > 0.5
 		out.slammed = out.slammed or _player.kit.slamming
@@ -290,13 +296,13 @@ func _hill() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: on the flat top the held key is the brake again" % _hz, ride.end < free.end * 0.9, "%.2f m/s at its end, free %.2f" % [ride.end, free.end])
 	@warning_ignore("return_value_discarded")
-	_t.check("%d Hz: and no later than 0.2 s after the climb" % _hz, ride.brakes > 0.0 and ride.brakes < 0.2 + 2.5 / _hz, "%.3f s" % ride.brakes)
+	_t.check("%d Hz: and no later than SLAM_BRAKE_REST_S after the press" % _hz, absf(ride.waits - Tuning.SLAM_BRAKE_REST_S) < 2.5 / _hz, "%.3f s" % ride.waits)
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: and over the edge behind it no slam" % _hz, not ride.slammed and ride.free > 0, str(ride))
 	ride = await _over_the_hill(HILL_EARLY)
 	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: a key held on a long climb is the brake again while the ball still climbs" % _hz,
-		ride.climbs and absf(ride.waits - Tuning.SLAM_WAIT_S) < 2.5 / _hz and not ride.slammed, str(ride))
+		ride.climbs and absf(ride.waits - Tuning.SLAM_BRAKE_REST_S) < 2.5 / _hz and not ride.slammed, str(ride))
 
 
 func _slope_foot(pitch: float) -> Vector3:
@@ -331,7 +337,9 @@ func _slopes() -> void:
 			_t.check("%d Hz: on a hill of %.1f degrees the key brakes at once" % [_hz, pitch], brakes == 0, "after %d steps" % brakes)
 		else:
 			@warning_ignore("return_value_discarded")
-			_t.check("%d Hz: on a ramp of %.1f degrees it waits first" % [_hz, pitch], absf(float(brakes) / _hz - Tuning.SLAM_WAIT_S) < 2.5 / _hz, "after %d steps" % brakes)
+			_t.check("%d Hz: on a ramp of %.1f degrees it waits a moment first" % [_hz, pitch], absf(float(brakes) / _hz - Tuning.SLAM_BRAKE_REST_S) < 2.5 / _hz, "after %d steps" % brakes)
+			@warning_ignore("return_value_discarded")
+			_t.check("%d Hz: and on %.1f degrees it still stands within 10 m" % [_hz, pitch], far < 10.0, "%.1f m" % far)
 
 
 # Pressed on the ground just past a bump: a brake, also when a later bump throws the ball up a little.

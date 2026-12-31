@@ -1,7 +1,10 @@
 extends SceneTree
 # A ball that rolls up a wall and under its bent lip keeps its spin for a moment when it comes off, so the next touch
 # does not take its speed. It does not carry the spin of a roof down to the floor.
-# Plants: -- --plant=turned (the spin suits a floor at once, as before), --plant=long (it stays half a second).
+# PLANT --plant=turned -> [the lip gives the speed back] (the spin suits a floor at once, as before).
+# PLANT --plant=long -> [the roof's spin does not reach the floor] (it stays half a second).
+# guards: src/movement/rigid_ball.gd _spin_with_travel _mark_face
+# slow: many runs under the lip, one per place where the ball can meet it
 # Evidence limit: straight walls, 20 m/s, nobody at the controls.
 
 const T := preload("res://tests/support/t.gd")

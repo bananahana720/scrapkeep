@@ -3,7 +3,8 @@ extends SceneTree
 # the ground must not make it pay for a spin that suited the wall: that took up to two sevenths of its speed.
 # It keeps the flat speed it comes down with. Its own spin may give some back, but speed and spin over the
 # ground together never come to more than before.
-# Plant: -- --plant=spin (on the wall the ball turns as if it rolled on it, as before).
+# PLANT --plant=spin -> [keeps its flat speed off the wall] (on the wall it turns as if it rolled on it, as before).
+# guards: src/movement/rigid_ball.gd _spin_with_travel _slides
 
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")

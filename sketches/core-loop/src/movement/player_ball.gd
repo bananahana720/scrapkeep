@@ -1603,9 +1603,9 @@ var _since_climb := INF
 var _crest_s := 0.0
 
 
-# A press made on a ramp waits for the first free step as long as the key stays down, and does not brake meanwhile. It
-# waits until shortly after the climb, for a round crest, and outlasts a short dip on the way, but never longer than
-# SLAM_WAIT_S. After that it is over, and a key still down is the brake again. On a gentler hill the key brakes at once.
+# A press made on a ramp slams in the first free step within SLAM_WAIT_S, as long as the key stays down, also past a round
+# crest or a short dip. It keeps the brake off for its first SLAM_BRAKE_REST_S only: a key held longer brakes, and still
+# slams at the lip. On a gentler hill the key brakes at once.
 func _wait_for_slam(delta: float) -> void:
 	_time_climb(delta)
 	var feel: FeelTuning = FeelTuning.live()
@@ -1618,7 +1618,7 @@ func _wait_for_slam(delta: float) -> void:
 	if not intent.brake_held or kit.hooked:
 		kit.slam_buffer = maxf(0.0, slam_window - _climb_slam_waits)
 		_climb_slam_waits = -1.0
-	elif state.grounded and (_climb_slam_waits > Tuning.SLAM_WAIT_S or (not _on_ramp() and _since_climb > slam_window)):
+	elif state.grounded and _climb_slam_waits > Tuning.SLAM_WAIT_S:
 		_climb_slam_waits = -1.0
 		kit.slam_buffer = 0.0
 	else:
@@ -1682,7 +1682,7 @@ func _read_ctrl(delta := 0.0) -> void:
 		_ctrl_claimed = true
 	if not intent.brake_held:
 		_ctrl_claimed = false
-	if _ctrl_claimed or _climb_slam_waits >= 0.0:
+	if _ctrl_claimed or (_climb_slam_waits >= 0.0 and _climb_slam_waits < Tuning.SLAM_BRAKE_REST_S):
 		intent.brake_held = false
 
 

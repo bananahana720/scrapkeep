@@ -91,8 +91,10 @@ const SLAM_CREST_S := 0.2
 # SLAM_CLIMB_BREAK_S is an edge between two faces of the same climb.
 const SLAM_CLIMB_S := 0.2
 const SLAM_CLIMB_BREAK_S := 0.05
-# The longest a slam pressed on a climb waits for the lip. A key held longer is meant as the brake.
-const SLAM_WAIT_S := 0.55
+# The longest a slam pressed on a climb waits for the lip, which a braking ball reaches later. Then the key is only the brake.
+const SLAM_WAIT_S := 0.8
+# For this long such a press does not brake either: one made close to the lip costs no speed, and an earlier one brakes.
+const SLAM_BRAKE_REST_S := 0.2
 const MAX_SLOPE_DOT := BallState.MAX_SLOPE_DOT
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
