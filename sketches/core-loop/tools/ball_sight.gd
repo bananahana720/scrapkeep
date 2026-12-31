@@ -23,7 +23,6 @@ var _rows: FileAccess
 var _shot := 0
 var _picture := 0
 var _at := {}
-var _plain := Environment.new()
 var _places: PackedStringArray = []
 var _next_place_s := 1.0
 var _place := ""
@@ -47,7 +46,6 @@ func _next() -> void:
 	_places = String(_settings.get("places", "")).split(",", false)
 	_shot = int(_settings.get("film", "0"))
 	_rows = FileAccess.open(_out.path_join("sight-%d.ndjson" % _seeds[_index]), FileAccess.WRITE)
-	_plain.background_mode = Environment.BG_COLOR
 	if _shot == 0:
 		root.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
 	_key = MeshInstance3D.new()
@@ -118,7 +116,7 @@ func _look() -> void:
 	_key.global_position = ball
 	if _shot == 0:
 		lens.cull_mask = 0xFFFFF & ~BALL_LAYER
-		lens.environment = _plain
+		_plain_light(lens)
 		for view: VisualInstance3D in player.visual_root().find_children("*", "VisualInstance3D", true, false):
 			if view.layers & 1:
 				view.layers = (view.layers & ~1) | BALL_LAYER
@@ -181,3 +179,16 @@ func _before_game_free() -> void:
 	_rows = null
 	_late.free()
 	_key.free()
+
+
+# The marker's own colour has to reach the picture. The environment is changed and not swapped: a swap crashes the engine.
+func _plain_light(lens: Camera3D) -> void:
+	var env := lens.environment if lens.environment != null else root.world_3d.environment
+	if env == null:
+		return
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
+	env.adjustment_enabled = false
+	env.glow_enabled = false
+	env.fog_enabled = false
+	env.volumetric_fog_enabled = false

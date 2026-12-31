@@ -35,6 +35,8 @@ const FADE_S := 0.18
 # The look ahead is a straight line, and a ride turns at the big wheels. What stands before the lens or the ball without having
 # been seen coming thins in this time.
 const LATE_S := 0.05
+# It is late when this much more should be gone than is. Less is the trembling of the look ahead in a straight pass.
+const LATE_GAP := 0.2
 # A lens faster than this has been set down somewhere else, and what stands there is seen at once as it should be.
 const CUT_MPS := 140.0
 # Farther from the lens than this, and not between it and the ball, nothing thins, however fast the lens comes.
@@ -351,7 +353,7 @@ func _stepped(was: float, wanted: float, calm_s: float, now: float) -> float:
 		return was
 	var gone := EvenFade.gone(was)
 	var step := move_toward(gone, EvenFade.gone(wanted), _step_s / FADE_S)
-	if now < was:
+	if EvenFade.gone(now) - gone > LATE_GAP:
 		step = maxf(step, move_toward(gone, EvenFade.gone(now), _step_s / LATE_S))
 	return EvenFade.seen(step)
 
