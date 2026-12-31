@@ -165,8 +165,7 @@ func last_words() -> Dictionary:
 		return {}
 	var said := _ledger.duplicate()
 	said["line"] = MossMornings.line(row)
-	if Trail.on():
-		said["trail"] = Trail.marks(game.ctx.profile)
+	said["trail"] = Trail.marks(game.ctx.profile)
 	return said
 
 

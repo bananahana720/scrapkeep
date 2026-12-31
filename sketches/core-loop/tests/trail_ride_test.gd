@@ -5,6 +5,7 @@ extends SceneTree
 # the profile, and a ridden park's part hangs among the first three hooks.
 
 const TrailRide := preload("res://src/presentation/trail_ride.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Trail := preload("res://src/core/trail.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
@@ -31,8 +32,16 @@ class Store:
 		camp[key] = JSON.parse_string(JSON.stringify(value))
 
 
+class Terrain:
+	func map_for(_stage: int) -> RefCounted:
+		return RefCounted.new()
+
+
 class Ctx:
+	var events := GameEvents.new()
 	var profile := Store.new()
+	var terrain := Terrain.new()
+	var run := RunState.new()
 
 
 func _initialize() -> void:
@@ -57,6 +66,7 @@ func _initialize() -> void:
 	ride.watch("park_slag_bowl", ROWS)
 	_t.eq("nor a place without a row", _roll(ride, 60, [[Vector2(0, -30), 26.0], [Vector2(0, 130), 0]]), [])
 	ride.free()
+	ctx.events.free()
 	_kept()
 	_gift()
 	_t.eq("every row is a park of the run and a part that does something new", Trail.parts().keys().filter(func(park: String) -> bool:
@@ -70,14 +80,16 @@ func _initialize() -> void:
 func _kept() -> void:
 	var store := Store.new()
 	_t.eq("nothing kept, nothing closed", Trail.marks(store).filter(func(m: Array) -> bool: return m[1] > 0.0 or m[2] > 0), [])
-	Trail.keep(store, PARK, 0.6, 0)
-	_t.check("a shorter try is not kept", not Trail.keep(store, PARK, 0.4, 0))
+	Trail.keep(store, PARK, "way", 0.6, 0)
+	_t.check("a shorter try is not kept", not Trail.keep(store, PARK, "way", 0.4, 0))
 	_t.eq("the best try is", Trail.marks(store)[0], ["trail", 0.6, 0])
-	Trail.keep(store, PARK, 1.0, 2)
-	Trail.keep(store, PARK, 1.0, 1)
+	Trail.keep(store, PARK, "way", 1.0, 2)
+	Trail.keep(store, PARK, "way", 1.0, 1)
+	Trail.keep(store, PARK, "other", 0.9, 0)
+	_t.eq("with the track it was", Trail.kept(store)[PARK]["track"], "way")
 	_t.eq("and the best rank", Trail.marks(store)[0], ["trail", 1.0, 2])
 	store.camp[Trail.KEY] = {PARK: "bent", "park_pit": {"far": 9.0, "rank": 40.0}, "elsewhere": {"far": 1.0, "rank": 1.0}}
-	_t.eq("a damaged save reads as what is left of it", Trail.kept(store), {"park_pit": {"far": 1.0, "rank": 3}})
+	_t.eq("a damaged save reads as what is left of it", Trail.kept(store), {"park_pit": {"far": 1.0, "rank": 3, "track": ""}})
 	_t.eq("the card has no such row unless told", MorningCard.ledger_rows({"cogs": 3}).size(), 1)
 	_t.eq("and one mark a park when it is", MorningCard.ledger_rows({"cogs": 3, "trail": Trail.marks(store)})[-1][1].size(), Trail.parts().size())
 
@@ -85,20 +97,29 @@ func _kept() -> void:
 func _gift() -> void:
 	var store := Store.new()
 	_t.eq("no part before a ride", Trail.gift(store, 7, []), "")
-	Trail.keep(store, "park_dam", 1.0, 1)
-	Trail.keep(store, "park_pit", 1.0, 1)
+	Trail.keep(store, "park_dam", "way", 1.0, 1)
+	Trail.keep(store, "park_pit", "way", 1.0, 1)
 	_t.eq("the newest comes first", Trail.gift(store, 0, []), Trail.parts()["park_pit"])
 	Trail.gift_taken_up(store)
 	var later := range(4).map(func(run_seed: int) -> String: return Trail.gift(store, run_seed, []))
 	_t.check("later runs hang one after the other", later[0] != later[1] and later[0] == later[2])
 	_t.check("never one that hangs there already", Trail.gift(store, 0, [later[0]]) == later[1])
-	var run := RunState.new()
+	var ctx := Ctx.new()
+	var run := ctx.run
 	run.run_seed_override = 5
 	run.begin(ClassDef.all()[0])
 	var before: Array = run.start_pick_options()
 	run.hold_in_start_pick("double_feed")
 	run.hold_in_start_pick("frost_vane", 0)
 	_t.eq("a park's own gift and this one hang side by side", run.start_pick_options(), ["frost_vane", before[1], "double_feed"])
+	Trail.keep(ctx.profile, "park_dam", "way", 1.0, 1)
+	var ride := TrailRide.new()
+	ride.setup(ctx)
+	run.begin(ClassDef.all()[0])
+	ctx.events.stage_entered.emit(1, false)
+	_t.eq("a new run begins with the ridden park's part on its first hook", run.start_pick_options()[0], Trail.parts()["park_dam"])
+	ride.free()
+	ctx.events.free()
 
 
 # Rolls from place to place, each leg at its own speed, and gives what was told.

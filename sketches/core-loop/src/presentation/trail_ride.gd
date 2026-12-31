@@ -59,7 +59,7 @@ func watch(park: String, rows: Array) -> void:
 	for row: Dictionary in rows:
 		if row["kind"] == "track":
 			var way := GroundTraces.way(row["points"])
-			_lines.append({"points": row["points"], "way": way, "long": way.get_baked_length(), "rides": false, "reach": 0.0, "away_s": 0.0, "slowest": 0.0})
+			_lines.append({"id": row["id"], "points": row["points"], "way": way, "long": way.get_baked_length(), "rides": false, "reach": 0.0, "away_s": 0.0, "slowest": 0.0})
 
 
 # One of the first three hooks. A park's own standing gift hangs on the last one.
@@ -110,8 +110,10 @@ func step(at: Vector2, velocity: Vector2, delta: float) -> void:
 
 func _end(line: Dictionary, far: float, rank: int) -> void:
 	line.rides = false
-	Trail.keep(_ctx.profile, _park, far, rank)
+	Trail.keep(_ctx.profile, _park, line.id, far, rank)
 	ended.emit(_park, far, rank)
+	if rank > 0:
+		_ctx.events.moment_seen.emit("trail_ridden", {"by": "track", "id": line.id})
 
 
 func _draw(line: Dictionary, stage: int, park: Dictionary) -> void:
@@ -122,7 +124,9 @@ func _draw(line: Dictionary, stage: int, park: Dictionary) -> void:
 	line.tiles = GroundTraces.own_track(line.home, line.points, ASIDE_M, EventKinds.role_color("live"), bed.floor, bed.surface, ParkDefs.world_of(stage))
 	for tile: Decal in line.home.get_children():
 		tile.visible = false
-	_light(line, Trail.kept(_ctx.profile).get(_park, {}).get("far", 0.0) * line.long, OLD_SHARE)
+	var best: Dictionary = Trail.kept(_ctx.profile).get(_park, {})
+	if best.get("track") == line.id:
+		_light(line, best["far"] * line.long, OLD_SHARE)
 
 
 # The line lies as far as it was ever ridden, and glows as far as this run has.
