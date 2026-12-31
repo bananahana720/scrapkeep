@@ -207,7 +207,8 @@ func _broke(id: String, at: Vector3, group: Group, index: int) -> void:
 	var going: Vector3 = _world.ctx.player.state.velocity
 	if group.row.has("spill"):
 		_spill(group, index)
-	if PIECES[kind].has("rolls"):
+	var piece: Dictionary = PIECES[kind]
+	if piece.has("rolls"):
 		_roll_off(kind, at, ball, going)
 	if _show != null:
 		_show.broke(id, String(group.row["id"]), index, ball, going, group.row.get("swept", []).any(func(n: float) -> bool: return int(n) == index + 1))
