@@ -6,6 +6,7 @@ extends SceneTree
 #   - fading creates exactly one _DepthPre beside each view with identical global transform
 #   - hiding the ring while fading hides the _DepthPre copy in tree
 #   - returning whole frees every _DepthPre copy and restores the original materials
+#   - a hoop whose copy has left the world before it gets its own paint back without an error
 #   - planted fault: a detached _DepthPre left visible on a hidden ring is caught red
 #   - a mast fades as one piece in its own paint: at the lens, and where it stands before the ball
 #   - a hoop that starts to thin looks as it did a moment ago, live and dead, in sun and in shade, and the ball's glass
@@ -125,6 +126,18 @@ func _run() -> void:
 		ring.get_node("HoopFade").near_lens(true)
 		_t.check(row[0], _seen(view) >= row[2] and _seen(view) <= row[3], "%.2f seen" % _seen(view))
 
+	# As a park goes, a copy can leave the world before the hoop is whole again.
+	await process_frame
+	cam.look_at_from_position(Vector3(4.9, 0.5, 2.9), Vector3(5.1, 0.2, -3.5), Vector3.UP)
+	HoopFade.set_ball(Vector3(5.1, 0.2, -3.5), 1.0)
+	var fade: HoopFade = ring.get_node("HoopFade")
+	fade.near_lens(true)
+	copies = _depth_copies(ring)
+	_expect("the hoop is thin before one of its copies goes", copies.size() == 1 and view.get_active_material(0) != orig_0)
+	(copies[0] as Node).free()
+	fade.near_lens(false)
+	_expect("a hoop whose copy has gone wears its own paint again", view.get_active_material(0) == orig_0)
+
 	ring.free()
 	await _check_mast(holder, cam)
 	await _check_ride(holder, cam)
@@ -135,6 +148,10 @@ func _run() -> void:
 	await process_frame
 	HoopFade.reset_for_tests()
 	quit(_t.verdict())
+
+
+func _expect(label: String, ok: bool) -> void:
+	var _passed := _t.check(label, ok)
 
 
 # The ball goes through the lower rim's hoop and past a mast as fast as a ride, the lens behind and above it.
