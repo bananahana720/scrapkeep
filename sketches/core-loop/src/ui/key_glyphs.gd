@@ -958,7 +958,8 @@ func _off_spikes(places: Array[Rect2], names: Array, taken: Array[Rect2], never:
 	if _past_spike == 0.0:
 		var right_px := _past(own, own.position.x, all, 1.0) - own.position.x
 		var left_px := own.position.x - _past(own, own.position.x, all, -1.0)
-		sides = [1.0, -1.0] if right_px <= left_px else [-1.0, 1.0]
+		var first := 1.0 if right_px <= left_px else -1.0
+		sides = [first, -first]
 	for side in sides:
 		var aside := Rect2(Vector2(_past(own, own.position.x, all, side), own.position.y), own.size)
 		if area.encloses(aside):
