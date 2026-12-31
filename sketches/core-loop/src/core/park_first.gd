@@ -12,6 +12,8 @@ extends RefCounted
 #                      farther from him it must lie to count as passed.
 #   near_m, pass_s     a ball this close has not passed it, and a pass must last this long. The time in which the ball
 #                      rolls back towards it does not count.
+#   on_m, on_s         a ball that rolls on, away from it, for this long has left it, from this much farther on. While the
+#                      player steers back, or the ball rests or comes back by road, it has not: a fast one needs three seconds and 80 m to turn.
 #   begun_m, begun_s   another thing the ball is this near to, and that the player has begun, takes the lamp after this
 #                      long, unless the ball is as near to the one shown.
 #   aside_m            how much longer the way to the Warden may become.
@@ -22,11 +24,18 @@ extends RefCounted
 #   most, passes       things shown in one stay, and how many passed in a row leave the lamp to the Warden for good.
 
 const LOOK_S := 0.1
+# The road back may first lead away from the thing. So a ball that has come back this far by road is on its way to it, and
+# a stick pressed against the roll by more than this share turns it.
+const BACK_M := 16.0
+const AGAINST := 0.5
 
 var _row := {}
 var _held := {}
 var _came := false
 var _off_s := 0.0
+var _on_s := 0.0
+# How near to the Warden, by road, the ball has come since it is `on_m` past the thing held.
+var _least_left := INF
 var _other_s := 0.0
 # How much farther behind the ball the held thing may lie: more than none only for a prize left from before.
 var _behind_m := 0.0
@@ -76,7 +85,7 @@ func meet(warden_m: float) -> bool:
 	return _met
 
 
-# `ball`: at, velocity, left (metres along the road to the Warden), warden_m (as the crow flies), fight.
+# `ball`: at, velocity, steers (the way the stick presses it), left (metres along the road to the Warden), warden_m (as the crow flies), fight.
 # `waits`: another leads for now, so nothing new is chosen. `behind_rock`, where given, says of an offer that the way to it is far
 # longer than it looks: that one is not chosen. It is asked only in the moment of choosing.
 # Each offer: key, at, road (metres from the ball), left, warden_m, `spent` when only its prize is left, `begun` when
@@ -110,7 +119,10 @@ func _follow(ball: Dictionary, offers: Array) -> void:
 		_off_s = 0.0
 	elif not _rolls_to(ball, _held):
 		_off_s += LOOK_S
-	if _off_s + 0.000001 >= _row.pass_s:
+	_least_left = ball.left if _held.left <= ball.left + _row.on_m + _behind_m else minf(_least_left, ball.left)
+	var rolls_on: bool = _held.left > ball.left + _row.on_m + _behind_m and ball.left < _least_left + BACK_M and _rolls_from(ball, _held)
+	_on_s = _on_s + LOOK_S if rolls_on else 0.0
+	if _off_s + 0.000001 >= _row.pass_s or _on_s + 0.000001 >= _row.on_s:
 		_passed += 1
 		_let_go()
 		return
@@ -138,6 +150,13 @@ func _rolls_to(ball: Dictionary, offer: Dictionary) -> bool:
 	return roll.length() >= _row.roll_mps and roll.dot(_flat(offer.at - ball.at)) > 0.0
 
 
+func _rolls_from(ball: Dictionary, offer: Dictionary) -> bool:
+	var roll := _flat(ball.velocity)
+	var way := _flat(offer.at - ball.at)
+	var stick := _flat(ball.steers).normalized()
+	return roll.length() >= _row.roll_mps and roll.dot(way) < 0.0 and stick.dot(way) <= 0.0 and stick.dot(roll.normalized()) > -AGAINST
+
+
 func _let_go() -> void:
 	_gone[_held.key] = true
 	_held = {}
@@ -163,6 +182,8 @@ func _hold(offer: Dictionary) -> void:
 	_held = offer
 	_came = false
 	_off_s = 0.0
+	_on_s = 0.0
+	_least_left = INF
 	_other_s = 0.0
 	_behind_m = 0.0
 

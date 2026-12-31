@@ -13,7 +13,7 @@ GROUND = ["dust", "dust", "hard", "dust", "hard", None]
 RUN = ["start", "run_a", "run_b"]
 TILES = {"track": RUN, "circle": RUN, "stop": RUN + ["stop"], "skid": ["skid_a", "skid_b"], "scratches": ["scratch"], "dent": ["dent"]}
 FAR = ["run_left", "run_right", "start_left", "start_right"]
-WALL = {"knocks": ["knock_a", "knock_b", "knock_c"], "arrow": ["arrow"], "hello": ["hello"]}
+WALL = {"knocks": ["knock_a", "knock_b", "knock_c"], "arrow": ["arrow"], "hello": ["hello"], "chalk": ["line_a", "line_b"]}
 THINGS = {"glove": "trace_glove_post", "crumbs": "trace_lunch_crate", "punched_board": "trace_board"}
 
 
