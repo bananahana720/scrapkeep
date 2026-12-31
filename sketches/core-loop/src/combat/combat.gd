@@ -6451,8 +6451,21 @@ func ground_mark(source: String) -> Dictionary:
 	return boils.mark() if source == "silt_boil" else {}
 
 
+# The armour shell shuts on the side the blow came from. A blow from all sides has no side to shut.
+func _show_shell(blow: Dictionary) -> void:
+	var side: Vector3 = blow["side"]
+	var build: Node = ctx.build
+	if side == Vector3.INF or build == null or not build.call("shell_saves", blow):
+		return
+	var roller: Node = ctx.player
+	var ball: Vector3 = roller.call("ball_position")
+	var drawn: Effects = effects
+	drawn.shut_plate(side - ball, Palette.ARC)
+
+
 # The blow the ball just took, however it was dealt.
 func _on_player_blow(blow: Dictionary) -> void:
+	_show_shell(blow)
 	last_player_hit = blow
 	# A boss's blow never passes _on_player_hit, and the pack keeps its distance
 	# from it too.
@@ -7056,16 +7069,31 @@ func _on_boosted_micro(_dir: Vector3) -> void:
 		_boost_active_left = maxf(_boost_active_left, float(_micro_row("boost_coil").get("window_s", 0.5)))
 
 
+static func _full_charge(shot: Dictionary) -> bool:
+	return String(shot.get("kind", "")) == WeaponDriver.SHOT_CHARGED and float(shot.get("charge", 0.0)) >= 0.99 \
+		and not bool(shot.get("instant_charge", false))
+
+
+static func _timed(shot: Dictionary) -> bool:
+	return bool(shot.get("overclock_skilled", false)) or String(shot.get("kind", "")) in [WeaponDriver.SHOT_SNAP,
+		WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]
+
+
+# Whether one of this step's shots was timed. A timed shot, or one let go at full charge, loads a wound power hit.
+func note_shots(shots: Array, in_window := false) -> bool:
+	var timed: bool = in_window or shots.any(_timed)
+	if timed or shots.any(_full_charge):
+		var items: RefCounted = ctx.build.effects
+		if items.call("timed_shot"):
+			var drawn: Effects = effects
+			drawn.ball_ring(2.4, Palette.ARC)
+	return timed
+
+
 func _step_cadence_micro(weapon: String, p: Resource, shots: Array) -> void:
 	var wsnap: Dictionary = weapon_driver.state_snapshot()
 	var cur_state := String(wsnap.get("window", WeaponDriver.WINDOW_IDLE))
-	var skilled_hit: bool = cur_state == WeaponDriver.WINDOW_HIT and _prev_window_state != WeaponDriver.WINDOW_HIT
-	if not skilled_hit:
-		for shot in shots:
-			var kind := String(shot.get("kind", ""))
-			if bool(shot.get("overclock_skilled", false)) or kind in [WeaponDriver.SHOT_SNAP, WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]:
-				skilled_hit = true
-				break
+	var skilled_hit := note_shots(shots, cur_state == WeaponDriver.WINDOW_HIT and _prev_window_state != WeaponDriver.WINDOW_HIT)
 	if skilled_hit and _has_micro_mutation("loose_trigger") and p != null and p.window_s.y > p.window_s.x:
 		var extend_frac := float(_micro_row("loose_trigger").get("window_extend", 0.25))
 		var widened: Resource = p.copy()
