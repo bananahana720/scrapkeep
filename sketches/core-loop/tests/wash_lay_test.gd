@@ -15,7 +15,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARK := 4
-const WAIT_MS := 60000
+const STEPS := 30000
 
 var _t := T.new("wash_lay_test")
 var _asked_on_main := 0
@@ -30,7 +30,7 @@ func _run() -> void:
 	_land = Terrain.new(ParkDefs)
 	var world := Node3D.new()
 	root.add_child(world)
-	_land.build(world)
+	await _land.build(world)
 	_land.use(PARK)
 	var map = _land.map_for(PARK)
 	var at_once := Node3D.new()
@@ -43,9 +43,10 @@ func _run() -> void:
 	_asked_on_main = 0
 	var seen := 0
 	var waited := 0
-	var until := Time.get_ticks_msec() + WAIT_MS
-	while Time.get_ticks_msec() < until:
+	for i in STEPS:
 		await process_frame
+		# The worker needs time and an empty picture takes none.
+		OS.delay_msec(1)
 		if placer.is_ready():
 			break
 		for view in _pieces(behind):
@@ -73,9 +74,10 @@ func _given_up(map) -> void:
 	root.add_child(behind)
 	var placer = ParkRecipes.build_placed(behind, map.park, _ground, Callable(), true, map.line_within)
 	var met := false
-	var until := Time.get_ticks_msec() + WAIT_MS
-	while Time.get_ticks_msec() < until:
+	for i in STEPS:
 		await process_frame
+		# The worker needs time and an empty picture takes none.
+		OS.delay_msec(1)
 		if _pieces(behind).any(_not_yet):
 			met = true
 			break

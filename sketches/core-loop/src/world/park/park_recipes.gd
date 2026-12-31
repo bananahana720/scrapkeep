@@ -904,7 +904,8 @@ static func drape_jobs(node: Node3D, row: Dictionary, at_origin: Transform3D, gr
 			read[view.mesh] = range(view.mesh.get_surface_count()).map(view.mesh.surface_get_arrays)
 		var job := Drape.new()
 		job.view = view
-		job.surfaces = (read[view.mesh] as Array).map(func(arrays: Array) -> Array: return arrays.duplicate())
+		var shared: Array = read[view.mesh]
+		job.surfaces = shared.map(func(arrays: Array) -> Array: return arrays.duplicate())
 		job.at = view.transform
 		# Its corners will hold where it lies, and whoever lifts it on the way still does.
 		view.transform = Transform3D.IDENTITY
@@ -951,7 +952,8 @@ class Drape:
 	func lay() -> void:
 		for arrays: Array in surfaces:
 			# Rows of one kind share what was read.
-			var verts := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			verts = verts.duplicate()
 			var beds := PackedVector3Array()
 			beds.resize(verts.size())
 			for k in verts.size():
