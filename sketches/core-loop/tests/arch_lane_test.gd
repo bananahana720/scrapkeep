@@ -4,7 +4,8 @@ extends SceneTree
 # The ground in front of every arch of a won Pit or Sinkhole is free: a ball that rolls at one with forward held, from
 # 20 m or 9 m away and up to 2 m beside its middle, slowly or at a run, is never stopped, held up or pushed aside and
 # gets that arch's card. A ball that only creeps through an arch, hands off, from in front or from behind, gets its card
-# too and is not stopped for it.
+# too and is not stopped for it. Set rolling from behind more softly than a throw (THROWN_MS2) it counts as one that only
+# the ground rolls back: it gets no card, comes over the line as freely, and the arches stay open for it.
 # One park: --place=pit or sinkhole. Another clock: --rate=60 or 120. Other speeds: --speeds=7,10,12.
 # Planted: --plant-long-banks, the banks of the Sinkhole's two water tubes reach as far out as they once did, into the
 # lanes of its outer arches. --plant-long-ramp, only the ramp of the right one does. --plant-gone, the arches go
@@ -13,6 +14,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Gates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := {"pit": 3, "sinkhole": 4}
@@ -146,6 +148,12 @@ func _creep(place: String, arch: int, back: bool, mps: float) -> void:
 		over = over or (player.shown_position() - line).dot(way) > 0.3
 	var after: float = player.state.velocity.length()
 	var told := "%s of %s, %.2f m/s at the slowest, %.2f m/s before the card and %.2f after, %s" % [cards, id, least, before, after, "it was over the line" if over else "it never came over the line"]
+	# It is set rolling from rest within one step.
+	if back and mps <= Gates.THROWN_MS2 / hz:
+		var past: float = (player.shown_position() - line).dot(way)
+		t.check(label + ": the ground rolls it back, so no card and the arches stay open", given and cards.is_empty() and game.build.gates.is_open(), told)
+		t.check(label + ": it still comes over the line", past > 0.0, "%.2f m past it, %s" % [past, told])
+		return
 	t.check(label + ": it gets that arch's card", given and cards == [id], told)
 	t.check(label + ": it is not stopped for it", after >= before * KEEPS, told)
 

@@ -29,6 +29,8 @@ const MASSES := [0.0, 5046.25]
 const STARTS := 8
 const RADIUS := 18.0
 const GRAVITY := 26.0
+const BRAKE_M := 3.0
+const BRAKE_S := 0.5
 
 var t := T.new("park_gate_roll_test")
 
@@ -279,7 +281,12 @@ func _stick(r: Dictionary, tick: int, hz: int, slow: bool) -> Vector2:
 	# case roll across its face for a second before aiming at the same arch again.
 	var wish: Vector3 = delta - r.ball.planar_velocity() * 0.35
 	var lead := 6.0 if Gates.sideways(wish, r.dir) < 2.5 else -12.0
-	wish += r.dir * signf(delta.dot(r.dir)) * lead
+	# The Pit's air can throw a ball far to one side of its arch. One that would come over the row beside it, through a
+	# neighbour's arch, brakes first.
+	var toward: Vector3 = r.dir * signf(delta.dot(r.dir))
+	if lead < 0.0 and not r.back and absf(delta.dot(r.dir)) < BRAKE_M + BRAKE_S * r.ball.planar_velocity().dot(toward):
+		return Vector2(-toward.x, toward.z)
+	wish += toward * lead
 	if tick % hz == 0:
 		if tick > 0 and r.last.distance_to(r.check) < 2.0 and delta.length() > 20.0:
 			r.around = hz
