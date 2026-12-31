@@ -4,11 +4,14 @@ extends Control
 # drawn by hand round the whole of it. A thing out of the picture gets an arrow in the same stroke at the edge.
 # Beside the loop or the arrow stands the picture of the thing, clear of both and of the ball.
 # The camera stays where the player left it.
+# Was a way out of the mark open (combat/open_way.gd), an arrow in teal shows it on the ground once the loop is closed.
 
 const Palette := preload("res://src/core/palette.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const CutOut := preload("res://src/ui/cut_out.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const OpenWay := preload("res://src/combat/open_way.gd")
 const LOOK := preload("res://assets/shaders/last_hit.gdshader")
 
 enum { NOBODY, BODY, FLOOR, SELF, AWAY }
@@ -17,6 +20,8 @@ enum { NOBODY, BODY, FLOOR, SELF, AWAY }
 const BACK_S := 0.3
 const LOOP_AT_S := 0.42
 const DRAW_S := 0.28
+const WAY_AT_S := 0.9
+const WAY_HEAD_M := 1.3
 const STROKE := 7.0
 const UNDER := Color(0.02, 0.03, 0.04, 0.7)
 const ROOM := 1.08
@@ -58,6 +63,9 @@ var _from := Vector3.INF
 var _hull := PackedVector3Array()
 var _spot := Vector3.INF
 var _reach := 0.0
+# From the ball to where it was safe, and the frame of the blow it belongs to.
+var way_out := PackedVector3Array()
+var _way_frame := -1
 var _t := 0.0
 var _known := false
 var _rest: ColorRect
@@ -76,16 +84,29 @@ func setup(game) -> void:
 	_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rest)
 	_rest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game.events.player_blow.connect(_see_way_out)
+
+
+# The marks are gone a moment later, so the last blow is looked at while it lands.
+func _see_way_out(blow: Dictionary) -> void:
+	if not is_inside_tree() or not _game.run.took_last_health():
+		return
+	var ball: Vector3 = _game.ctx.player.ball_position()
+	way_out = OpenWay.find(OpenWay.marks(get_tree()), _game.ctx.terrain, ball, _game.ctx.player.state.velocity, Callable(_game.combat, "_ball_can_roll"))
+	_way_frame = blow["frame"]
 
 
 # `row` is the day as it was kept, `blow` the last blow that landed, if it was the one that ended the run.
 func show_hit(row: Dictionary, blow: Dictionary) -> void:
+	var seen_way := way_out
 	clear()
 	var source := String(row.get("by", ""))
 	_from = Vector3(blow["from"]) if source != "" and String(blow.get("source", "")) == source and blow.get("from") is Vector3 else Vector3.INF
 	foe = String(row.get("foe", "")) if source != "" else ""
 	_body = _culprit(source, blow.get("by") if _from.is_finite() else null)
 	_known = source != ""
+	if int(blow.get("frame", -2)) == _way_frame and source == String(blow.get("source", "")):
+		way_out = seen_way
 	_measure(source)
 	_play_out(true)
 	_look_again()
@@ -102,6 +123,7 @@ func clear() -> void:
 	_from = Vector3.INF
 	_spot = Vector3.INF
 	_reach = 0.0
+	way_out = PackedVector3Array()
 	_hull.clear()
 	if cut != null:
 		cut.let_go()
@@ -275,6 +297,7 @@ func _draw() -> void:
 	var drawn := minf(1.0, (_t - LOOP_AT_S) / DRAW_S)
 	var px := foe_px(size)
 	FoeShapes.draw_on(self, foe, foe_at(cam, size), px, drawn)
+	_draw_way_out(cam)
 	if not place().is_finite():
 		return
 	var seen := loop_on(cam, size)
@@ -285,6 +308,28 @@ func _draw() -> void:
 	var tip := _tip(way, size)
 	_stroke(PackedVector2Array([tip - way * ARROW * 1.7, tip]))
 	_stroke(PackedVector2Array([tip - way.rotated(0.62) * ARROW, tip, tip - way.rotated(-0.62) * ARROW]))
+
+
+func _draw_way_out(cam: Camera3D) -> void:
+	if way_out.size() < 2 or _t < WAY_AT_S:
+		return
+	var drawn := minf(1.0, (_t - WAY_AT_S) / DRAW_S)
+	var tip := way_out[-1]
+	var way := (tip - way_out[0]).slide(Vector3.UP).normalized()
+	var points := PackedVector2Array()
+	for at in way_out.slice(0, maxi(2, ceili(way_out.size() * drawn))):
+		if cam.is_position_behind(at):
+			return
+		points.append(cam.unproject_position(at))
+	_stroke(points, EventKinds.role_color("live"))
+	if drawn < 1.0:
+		return
+	var head := PackedVector2Array()
+	for at: Vector3 in [tip - way.rotated(Vector3.UP, 0.62) * WAY_HEAD_M, tip, tip - way.rotated(Vector3.UP, -0.62) * WAY_HEAD_M]:
+		if cam.is_position_behind(at):
+			return
+		head.append(cam.unproject_position(at))
+	_stroke(head, EventKinds.role_color("live"))
 
 
 static func _tip(way: Vector2, frame: Vector2) -> Vector2:
@@ -369,10 +414,10 @@ func _ground_loop(cam: Camera3D, drawn: float) -> PackedVector2Array:
 	return points
 
 
-func _stroke(points: PackedVector2Array) -> void:
+func _stroke(points: PackedVector2Array, ink := Palette.HAZARD) -> void:
 	if points.size() < 2:
 		return
 	draw_polyline(points, UNDER, STROKE + 5.0, true)
-	draw_polyline(points, Palette.HAZARD, STROKE, true)
+	draw_polyline(points, ink, STROKE, true)
 	for end in [points[0], points[-1]]:
-		draw_circle(end, STROKE * 0.5, Palette.HAZARD, true, -1.0, true)
+		draw_circle(end, STROKE * 0.5, ink, true, -1.0, true)
