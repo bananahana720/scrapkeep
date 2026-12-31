@@ -90,6 +90,9 @@ const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const LeftPost := preload("res://src/world/left_post.gd")
+const LastPart := preload("res://src/build/last_part.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
@@ -295,6 +298,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(tick_watch)
 	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.player_died.connect(_leave_part)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
@@ -1015,9 +1019,34 @@ func _host_park_works(map) -> void:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			InPieces.then(func(): host_work(kind, row))
+	InPieces.then(func(): _post_left_part(map))
 	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
 	if not ride_row.is_empty():
 		InPieces.then(func(): host_work(HomeRide, ride_row))
+
+
+# The ball broke here, or in this park's bowl, which is no place in the park.
+func _leave_part() -> void:
+	var park: Dictionary = ParkDefs.of(ctx.run.stage)
+	LastPart.leave(ctx.profile, ctx.run.parts, String(park.get("map", "")), Vector3.INF if ctx.flow.in_arena else ctx.player.shown_position())
+	_keep_profile()
+
+
+func _keep_profile() -> void:
+	if ctx.progress != null:
+		ctx.progress.keep_profile()
+
+
+# Who wears the part that the last run left in this park.
+func _post_left_part(map: ParkMap) -> void:
+	var row := LeftPost.row_in(ctx.profile, ctx.run.class_id(), map, ParkDefs.world_of(ctx.run.stage))
+	if row.is_empty():
+		return
+	host_work(PartGuard, row)
+	var post: PartGuard = _park_works[-1]
+	post.taken.connect(func():
+		LastPart.take_back(ctx.profile)
+		_keep_profile())
 
 
 # One of them. It leaves with the park.
