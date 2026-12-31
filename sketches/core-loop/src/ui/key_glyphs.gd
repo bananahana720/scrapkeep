@@ -382,9 +382,10 @@ static func hook_mark(aim: Dictionary) -> Vector3:
 
 static func _ring_on(body, else_at: Vector3) -> Vector3:
 	# A piece of the park wears no ring, and its origin can lie at its foot, far below what the aim touches.
-	if not is_instance_valid(body) or not body is Node3D or Augments.anchor_line(body) or (body as Node3D).is_in_group(Augments.WORLD_ANCHOR_GROUP):
+	if not is_instance_valid(body) or not body is Node3D or Augments.anchor_line(body):
 		return else_at
-	return body.get_global_transform_interpolated().origin
+	var thing: Node3D = body
+	return else_at if thing.is_in_group(Augments.WORLD_ANCHOR_GROUP) else thing.get_global_transform_interpolated().origin
 
 
 func _state_of(verb: String, view: Dictionary) -> String:

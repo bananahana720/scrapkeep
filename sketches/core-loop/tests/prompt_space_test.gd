@@ -148,6 +148,7 @@ func _beside_its_mark(t, prompts, game, viewport: SubViewport, cam: Camera3D) ->
 	t.eq("on a wall the spot itself", KeyGlyphs.hook_mark({"point": touched}), touched)
 	if not T.plant_active("--plant-at-the-foot"):
 		machine.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	@warning_ignore("unsafe_method_access")
 	t.eq("on a tall piece of the park the spot itself, not its foot", KeyGlyphs.hook_mark({"point": touched, "body": machine}), touched)
 	machine.free()
 
