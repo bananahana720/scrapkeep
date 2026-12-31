@@ -35,12 +35,15 @@ export { L20_STRICT_TYPED_FILES, lintL20 };
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
+import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
+import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
-import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
+import { allStalePlants, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 import {
@@ -69,9 +72,17 @@ import {
 } from "./meta-symmetry-check.mjs";
 import { lintL67 } from "./signal-lifetime-check.mjs";
 import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
-import { lintL71 } from "./runtime-footguns-check.mjs";
+import {
+  UNUSED_LIST,
+  addedByHand,
+  readUnusedList,
+  shrunkList,
+  unusedFindings,
+  unusedPart,
+} from "./unused-names.mjs";
+import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
 import { lintL72 } from "./sim-hygiene-check.mjs";
-import { lintL73 } from "./test-quality-check.mjs";
+import { lintL73, lintOwnEnd } from "./test-quality-check.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
@@ -114,6 +125,7 @@ const COUNT_BASELINED_RULES = [
   "L71",
   "L72",
   "L73",
+  ...Object.values(COLOUR_KEEPS_RULES),
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -465,6 +477,11 @@ export const LIGHT_OWNERS = {
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
+  },
+  "src/presentation/active_fx_relay.gd": {
+    sites: 1,
+    owner:
+      "the one lamp of the side arms' leap, under PanelFx's InductionVanes, session-lived; moved to the machine it bites and hidden, never freed with it",
   },
   "src/presentation/hit_light.gd": {
     sites: 1,
@@ -3353,8 +3370,7 @@ function lintScripts(sketch) {
   const declaredContext = existsSync(contextFile)
     ? contextNames(readFileSync(contextFile, "utf8"))
     : null;
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
-  const toolScripts = toolFiles.filter((file) => file.path.endsWith(".gd"));
+  const toolScripts = sources(path.join(directory, "tools"), new Set([".gd"]));
   if (declaredContext) {
     for (const file of toolScripts)
       findings.push(...lintL53(file.path, file.text, declaredContext));
@@ -3508,6 +3524,8 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
       findings.push(...lintL73(file.path, file.text));
+      findings.push(...lintOwnEnd(file.path, file.text));
+      findings.push(...lintFailedLoads(file.path, file.text));
       findings.push(...lintRegexBackslashB(file.path, file.text));
       findings.push(
         ...lintSymbolIntegrityFile({
@@ -3535,6 +3553,12 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
     }
   }
   if (sketch === "core-loop") {
+    for (const { rel, line, say } of allStalePlants(directory))
+      findings.push(
+        finding("L59", `${relative}/${rel}`, line, `this planted fault is outdated: ${say}`, {
+          unconditional: true,
+        }),
+      );
     for (const file of toolFiles) {
       if (!file.path.endsWith(".gd")) continue;
       const rel = file.path.slice(relative.length + 1);
@@ -3721,12 +3745,10 @@ function lintLayers(directory, relative) {
     ...file,
     rel: file.path.slice(relative.length + 1),
   }));
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS)
-    .filter((file) => file.path.endsWith(".gd"))
-    .map((file) => ({
-      ...file,
-      rel: file.path.slice(relative.length + 1),
-    }));
+  const toolFiles = sources(path.join(directory, "tools"), new Set([".gd"])).map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
   const sceneFiles = sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
     ...file,
     rel: file.path.slice(relative.length + 1),
@@ -3833,13 +3855,17 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintNames(godotFiles, read),
     ...lintShaderText(godotFiles, read),
     ...lintSignalRed(godotFiles, read),
+    ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
+    ...lintPlaceBus(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
       imports: imports.map(inside),
       resources: resources.map(inside),
       scripts: srcScriptRels.map((file) => ({ rel: file, text: read(file) })),
     }),
+    ...lintGrain({ files: godotFiles, read, resources: resources.map(inside) }),
+    ...lintLensOrder({ files: godotFiles, read }),
     ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
     ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
   ])
@@ -3909,7 +3935,10 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
   };
 }
 
+const lintUnused = (directory) => unusedPart(root, directory);
+
 const ASIDE = {
+  unused: lintUnused,
   forms: lintForms,
   records: lintRecords,
   promises: lintPromises,
@@ -3997,19 +4026,25 @@ export function lintSketch(sketch, options = {}) {
   );
 }
 
+function lintInWorker(part, sketch, options, script = import.meta.url) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(script, import.meta.url), {
+      workerData: { lintPart: part, sketch, options },
+    });
+    worker.once("message", resolve);
+    worker.once("error", reject);
+    worker.once("exit", () => reject(new Error(`sketch-lint: ${part} ended without a result`)));
+  });
+}
+
 export async function lintSketchInParallel(sketch, options = {}) {
+  const parts = asidesOf(sketch);
+  // quirk: this part needs neither the options nor the other rules, so it starts while git is asked for them.
+  const asides = parts.includes("unused")
+    ? [lintInWorker("unused", sketch, {}, "./unused-names.mjs")]
+    : [];
   const shared = sharedLintOptions(sketch, options);
-  const asides = asidesOf(sketch).map(
-    (part) =>
-      new Promise((resolve, reject) => {
-        const worker = new Worker(new URL(import.meta.url), {
-          workerData: { lintPart: part, sketch, options: shared },
-        });
-        worker.once("message", resolve);
-        worker.once("error", reject);
-        worker.once("exit", () => reject(new Error(`sketch-lint: ${part} ended without a result`)));
-      }),
-  );
+  for (const part of parts) if (part !== "unused") asides.push(lintInWorker(part, sketch, shared));
   const rest = Promise.all(asides);
   rest.catch(() => {});
   const mainState = lintScripts(sketch);
@@ -4070,6 +4105,19 @@ async function main() {
     console.log(line);
   };
   const raw = await lintSketchInParallel(options.sketch, { skipModelCheck });
+  const listed = options.syncBaseline
+    ? shrunkList(raw.unused ?? [], readUnusedList(root))
+    : readUnusedList(root);
+  const unused = raw.unused
+    ? [
+        ...unusedFindings(raw.unused, listed),
+        ...(raw.trunkList ? addedByHand(listed, raw.trunkList) : []),
+      ]
+    : [];
+  for (const { rule, rel, line, message } of unused)
+    raw.push(
+      finding(rule, `sketches/${options.sketch}/${rel}`, line, message, { unconditional: true }),
+    );
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
     writeJsonAtomic(BASELINE_FILE, baseline);
@@ -4092,6 +4140,7 @@ async function main() {
       process.exit(1);
     }
     writeJsonAtomic(BASELINE_FILE, synced.baseline);
+    if (raw.unused) writeJsonAtomic(path.join(root, UNUSED_LIST), listed);
     console.log(
       `sketch-lint --sync-baseline ok: lowered ${synced.lowered}, removed ${synced.removed} entries (${Date.now() - started}ms)`,
     );

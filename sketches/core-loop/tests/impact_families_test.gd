@@ -66,6 +66,7 @@ func _run() -> void:
 	Motion.headless_idle = true
 	Clips.headless = true
 	_own_paint("chaser", WornPaint.PAINTS[0])
+	_own_paint("prop_crew", Color("c27a29"))
 	_own_paint("netcaster", Palette.RUST)
 	_bolt("frost")
 	_bolt("heat")
