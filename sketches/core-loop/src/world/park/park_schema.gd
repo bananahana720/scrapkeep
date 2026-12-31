@@ -92,7 +92,7 @@ const RECIPES := [
 	"crater_event", "crater_ending",
 	"mesa_lip_kicker", "net_deck", "floating_island",
 	"landmark_dam", "landmark_penstock_tower", "landmark_headframe", "landmark_sinkhole",
-	"landmark_sky_island", "landmark_spire",
+	"landmark_sky_island", "landmark_spire", "landmark_ridge_gate", "landmark_top_station",
 	"anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn",
 	"ore_bin", "ore_bin_row", "timber_portal",
 	"lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",

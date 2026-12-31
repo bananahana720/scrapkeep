@@ -78,9 +78,9 @@ const GROUNDS := {"sand": DUST, "sandstone": DUST, "tailings": DUST, "concrete":
 # How much of a mark's own colour covers the ground's, and that colour, by world.
 const COLOUR_SHARE := {DUST: 0.5, HARD: 0.8, WALL: 0.95}
 const COLOURS := {
-	DUST: {1: Color(1.0, 0.62, 0.40), 2: Color(0.62, 0.44, 0.34), 3: Color(0.86, 0.80, 0.70)},
-	HARD: {1: Color(0.95, 0.90, 0.82), 2: Color(0.72, 0.70, 0.70), 3: Color(0.86, 0.86, 0.86)},
-	WALL: {1: Color(0.98, 0.94, 0.88), 2: Color(0.96, 0.95, 0.93), 3: Color(0.96, 0.96, 0.96)},
+	DUST: {1: Color(1.0, 0.62, 0.40), 2: Color(0.62, 0.44, 0.34), 3: Color(0.86, 0.80, 0.70), 4: Color(0.84, 0.82, 0.78)},
+	HARD: {1: Color(0.95, 0.90, 0.82), 2: Color(0.72, 0.70, 0.70), 3: Color(0.86, 0.86, 0.86), 4: Color(0.80, 0.82, 0.86)},
+	WALL: {1: Color(0.98, 0.94, 0.88), 2: Color(0.96, 0.95, 0.93), 3: Color(0.96, 0.96, 0.96), 4: Color(0.94, 0.94, 0.92)},
 }
 
 

@@ -14,7 +14,7 @@
     {"id": "the_top", "name": "The Top Station", "rect": [-520, 200, 1040, 370], "grade": "crown_spire"}
   ],
   "cable_rows": [],
-  "landmark": {"id": "top_station", "kind": "spire", "at": [0, 492], "size": [24, 60, 24], "yaw_deg": 0, "recipe": "greybox:anchor_field", "budget": "hero_landmark", "sight_top": [0, 172, 492], "sight_share": 0.5, "beacon": [0, 462], "reach_m": 60, "warden": {"family": "mind", "mounting": "spires", "anchor": [24, 122, 466], "path": [[24, 122, 466], [-24, 122, 466], [0, 122, 446]], "bowl_floor": 112, "falls": true, "plate_name": "Track Warden", "hardpoints": 3, "harpoon_anchor": true}, "bay_dock": {"at": [0, 530], "facing_deg": 0}, "gate_slots": [{"at": [-20, 540], "facing_deg": 0}, {"at": [0, 540], "facing_deg": 0}, {"at": [20, 540], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
+  "landmark": {"id": "top_station", "kind": "spire", "at": [0, 492], "size": [24, 60, 24], "yaw_deg": 0, "recipe": "landmark_top_station", "budget": "hero_landmark", "sight_top": [0, 172, 492], "sight_share": 0.5, "beacon": [0, 462], "reach_m": 60, "warden": {"family": "mind", "mounting": "spires", "anchor": [24, 122, 466], "path": [[24, 122, 466], [-24, 122, 466], [0, 122, 446]], "bowl_floor": 112, "falls": true, "plate_name": "Track Warden", "hardpoints": 3, "harpoon_anchor": true}, "bay_dock": {"at": [0, 530], "facing_deg": 0}, "gate_slots": [{"at": [-20, 540], "facing_deg": 0}, {"at": [0, 540], "facing_deg": 0}, {"at": [20, 540], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
   "waymarks": ["drop_in", "crossing", "star_hill", "landmark"],
   "routes": [
     {"id": "main", "to": "landmark", "via": ["fall", "crossing", "hill_road", "star_hill", "north_road", "top_yard"], "from": "drop_in"},
@@ -86,8 +86,19 @@
   "event_rows": [],
   "home_rows": [],
   "contraption_rows": [],
-  "weather_rows": [],
-  "activity_rows": [],
+  "weather_rows": [
+    {"id": "grey_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0, "live_s": 0, "gap_s": 0, "fog": {"density": 0.0004, "color": "#6f7f92"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"}
+  ],
+  "activity_rows": [
+    {"id": "casting_cache", "activity": "cracked_cache", "site": "casting_floor", "at": [196, -34], "pack": [], "pay": {"rarities": ["rare"]}},
+    {"id": "back_cache", "activity": "cracked_cache", "site": "back_road", "at": [-140, 262], "pack": [], "pay": {"rarities": ["rare"]}}
+  ],
+  "trace_rows": [
+    {"id": "great_narrow", "kind": "track", "points": [[80, -338], [30, -344], [-20, -345], [-75, -334], [-125, -318]]},
+    {"id": "hill_track", "kind": "track", "points": [[-3, -140], [-4, -120], [-3, -100]]},
+    {"id": "north_scratches", "kind": "scratches", "at": [18, 232], "yaw_deg": 0},
+    {"id": "climb_stop", "kind": "stop", "at": [20, 427], "yaw_deg": -80}
+  ],
   "wear_rows": [
     {"id": "way_in_wear", "points": [[0, -650], [0, -470], [0, -300]], "width_m": 9}
   ],
