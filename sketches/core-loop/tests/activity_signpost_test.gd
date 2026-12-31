@@ -11,9 +11,11 @@ const Activities := preload("res://src/world/activities.gd")
 # row's colour while the Warden fight is not engaged; a finished site gets none; engaging the
 # fight hides them, and the goal's lamp with them; disengaging brings them back. The Warden is the
 # plate's goal from the drop; the find_activity row comes before the Warden rows only when the
-# beacon is sealed, the fight is not engaged and the ball is at a site it has started
-# (activities.gd at_hand), and never in the gates. A finished goal is ticked on the plate for
+# beacon is sealed, the fight is not engaged and the ball is at a site the player has begun
+# (activities.gd at_hand and is_begun), and never in the gates. A finished goal is ticked on the plate for
 # Objectives.Done.SECONDS before the next one shows; a lost relay or surge is crossed.
+#
+# PLANT --plant-hurt-at-once -> [a3_an_outpost_that_only_woke_leaves_the_row_to_the_warden]
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("activity_signpost_test")
@@ -88,6 +90,13 @@ func _run() -> void:
 	_game.player.reset_to(near)
 	await physics_frame
 	await physics_frame
+	# Its crew wakes for any ball that rolls by. Begun is an outpost with its crew hurt or its machine broken.
+	@warning_ignore("return_value_discarded")
+	_t.eq("a3_(premise)_the_first_site_is_an_outpost", site.id, "enemy_camp")
+	site.crew_left = "--plant-hurt-at-once" in OS.get_cmdline_user_args()
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
+	_t.eq("a3_an_outpost_that_only_woke_leaves_the_row_to_the_warden", hud.objective_reading()["id"], "find_warden")
+	site.crew_left = true
 	var at_site: Dictionary = hud.objective_reading()
 	_t.eq("a3_the_plate_names_the_site_at_hand_with_no_metres", [at_site["id"], at_site["words"], at_site["distance"], at_site["icon"]],
 		["find_activity", Objectives.activity_words(String(site.id), Activities.called(String(site.id))), -1, Objectives.glyph("find_activity")])

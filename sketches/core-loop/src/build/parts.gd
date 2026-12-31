@@ -1211,6 +1211,8 @@ static func reset_for_tests() -> void:
 	_rows.clear()
 	_all_rows.clear()
 	_maker_of.clear()
+	_bucket_of.clear()
+	_in_kit.clear()
 	_answering_by_class.clear()
 	seams = {}
 	opened_items = {}
@@ -1381,9 +1383,14 @@ static func def_at(part_id: String, level: int) -> Resource:
 	return _defs[key]
 
 
+# A harder run changes the rows of a few parts, so what is remembered about a part is remembered for both.
+static func _tier_key(part_id: String, tier: int) -> String:
+	return "1:" + part_id if tier != RunTier.BASE and RunTier.ENHANCED.has(part_id) else part_id
+
+
 static func def(part_id: String) -> Resource:
 	var tier := active_tier()
-	var key := "1:" + part_id if tier != RunTier.BASE and RunTier.ENHANCED.has(part_id) else part_id
+	var key := _tier_key(part_id, tier)
 	if not _defs.has(key):
 		var r := row(part_id, tier)
 		if r.is_empty():
@@ -1708,7 +1715,19 @@ static func offer_pool(class_id: String, rarities: Array) -> Array:
 	return pool
 
 
+# A roll asks for these two hundreds of times, at the blow that ends a fight.
+static var _bucket_of := {}
+static var _in_kit := {}
+
+
 static func bucket_of(part_id: String) -> String:
+	var key := _tier_key(part_id, active_tier())
+	if not _bucket_of.has(key):
+		_bucket_of[key] = _read_bucket(part_id)
+	return _bucket_of[key]
+
+
+static func _read_bucket(part_id: String) -> String:
 	var r := row(part_id)
 	var family := String(r.get("family", ""))
 	var touches := String(r.get("touches", ""))
@@ -1732,6 +1751,16 @@ static func bucket_of(part_id: String) -> String:
 static func in_kit(class_id: String, part_id: String) -> bool:
 	if not KITS.has(class_id):
 		return false
+	if not _in_kit.has(class_id):
+		_in_kit[class_id] = {}
+	var known: Dictionary = _in_kit[class_id]
+	var key := _tier_key(part_id, active_tier())
+	if not known.has(key):
+		known[key] = _read_in_kit(class_id, part_id)
+	return known[key]
+
+
+static func _read_in_kit(class_id: String, part_id: String) -> bool:
 	var r := row(part_id)
 	if String(r.get("class_id", "")) == class_id:
 		return true

@@ -101,7 +101,8 @@ func _one_goal() -> void:
 	var clear := _clear_of_the_warden(sites.slice(1))
 	if not _t.check("a side place stands clear of the Warden", not clear.is_empty()):
 		return
-	var run_words := Objectives.activity_words(String(clear[0].id), acts.called(String(clear[0].id)))
+	# The place won above stands open, so a second one of its kind goes by the words for another.
+	var run_words := Objectives.activity_words(String(clear[0].id), acts.called(String(clear[0].id)), clear[0].id == site.id)
 	_t.eq("rolled away from a run, the goal is the only line that follows it", await _rolled_away(clear[0]), [[run_words], [goal]])
 
 

@@ -1,6 +1,9 @@
 extends SceneTree
+# PLANT --plant-loose-ears -> [the ears go with the pot]: they stand outside the joint the clips move
+# PLANT --plant-no-ears -> [the machine without armour keeps two blue ears]: the ears never come out
 
 const Game := preload("res://src/game.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -131,7 +134,8 @@ func _run() -> void:
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
 	_check(same, "plating scale, slam radius, range, damage, shove and health constants equal base")
 
-	var live := _measure(brute)
+	# What is drawn: the bare machine's ears stand by, hidden, and take the armour's place in the count when it goes.
+	var live := _measure(brute, true)
 	# Measured at the Unit LN base b3d0703 with the same crack-excluding counter.
 	print("LN live assembly before: 1044 T, 4 D; after: %d T, %d D" % [live["tris"], live["draws"]])
 	print("live assembly intact: %d T, %d D" % [live["tris"], live["draws"]])
@@ -142,6 +146,7 @@ func _run() -> void:
 	_check_shape(brute)
 	_check_paint(brute)
 	_check_strip(brute)
+	await _check_moves()
 	print("enemy_plated_brute_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
 
@@ -222,8 +227,13 @@ func _check_strip(brute: Node3D) -> void:
 	var plates := brute.find_child("BrutePlates", true, false) as MeshInstance3D
 	brute.on_struck("x", "y", {"full": false})
 	_check(brute.plates == 1 and plates.is_visible_in_tree(), "a hit that is not full leaves the plate group standing")
+	var ears := brute.find_child("BruteEars", true, false) as MeshInstance3D
+	_check(ears != null and not ears.is_visible_in_tree(), "in its armour the brute shows the armour's ears alone")
 	var before := _measure(brute, true)
 	brute.on_struck("x", "y", {"full": true})
+	if "--plant-no-ears" in OS.get_cmdline_user_args():
+		ears.hide()
+	_check_ears(brute, ears, plates)
 	var after := _measure(brute, true)
 	print("live assembly stripped: %d T, %d D (intact %d T, %d D)" % [after["tris"], after["draws"], before["tris"], before["draws"]])
 	_check(brute.plates == 0 and brute.plates_popped == 1, "a full result strips the plate: plates 0, popped 1")
@@ -237,10 +247,58 @@ func _check_strip(brute: Node3D) -> void:
 	_check(rendering == 0 and not plates.is_visible_in_tree(), "no part of the plate group renders after the strip")
 	var group: int = before["tris"] - after["tris"]
 	_check(group > 0 and group <= PLATE_T, "the plate group is %d T <= %d" % [group, PLATE_T])
-	_check(after["tris"] < before["tris"] and after["draws"] < before["draws"], "the stripped brute has visibly less mass (%d T against %d T)" % [after["tris"], before["tris"]])
+	_check(after["tris"] < before["tris"] and after["draws"] <= before["draws"], "the stripped brute has visibly less mass (%d T against %d T) and costs no more draws" % [after["tris"], before["tris"]])
 	brute.on_struck("x", "y", {"full": true})
 	_check(brute.plates == 0 and brute.plates_popped == 1, "with no plate left a full result strips nothing more")
 	_check(is_equal_approx(brute.take_damage(10.0), 0.0), "the popped plate still takes the first hit whole")
+	@warning_ignore("unsafe_method_access")
+	brute.reset_for_pool()
+	_check(plates.visible and not ears.visible, "used again, it wears its armour and the small ears are gone")
+
+
+# Headless the clips lie still unless asked for. In play they carry the pot, and with it all that stands on it.
+func _check_moves() -> void:
+	EnemyClips.headless = true
+	@warning_ignore("unsafe_method_access")
+	var at: Vector3 = game.ctx.terrain.drop_point(-100.0, -90.0, 1.6)
+	@warning_ignore("unsafe_method_access")
+	var brute: Node3D = game.ctx.spawner.spawn_enemy("plated_brute", at)
+	for i in 10:
+		await physics_frame
+	@warning_ignore("unsafe_method_access")
+	brute.strip_plate()
+	var pot := brute.find_child("BruteBody", true, false) as MeshInstance3D
+	var ears := brute.find_child("BruteEars", true, false) as MeshInstance3D
+	if "--plant-loose-ears" in OS.get_cmdline_user_args():
+		ears.reparent(pot.get_parent().get_parent())
+	var rest := brute.global_transform.affine_inverse() * pot.global_transform
+	var stirred := 0.0
+	var apart := 0.0
+	for i in 240:
+		await physics_frame
+		for point: Vector3 in [Vector3(0.98, 1.3, 0.1), Vector3(-0.98, 1.3, 0.1)]:
+			stirred = maxf(stirred, (brute.global_transform.affine_inverse() * pot.global_transform * point).distance_to(rest * point))
+			apart = maxf(apart, (pot.global_transform * point).distance_to(ears.global_transform * point))
+	EnemyClips.headless = false
+	_check(stirred > 0.01, "the clips move the pot (%.2f m)" % stirred)
+	_check(apart < 0.001, "the ears go with the pot (%.3f m apart)" % apart)
+
+
+# What stays blue on the bare machine says that it is the same boar. It stands above the pot like ears, covers next to
+# nothing of it and is smaller than the armour's, so that it promises no block.
+func _check_ears(brute: Node3D, ears: MeshInstance3D, plates: MeshInstance3D) -> void:
+	_check(ears.is_visible_in_tree(), "the machine without armour keeps two blue ears")
+	var paint := ears.mesh.surface_get_material(0) as StandardMaterial3D
+	_check(paint.albedo_color == (plates.material_override as StandardMaterial3D).albedo_color
+		and paint.albedo_texture != null and not paint.emission_enabled, "they wear the armour's blue and never light up")
+	var pot := _extent(brute.find_child("BruteBody", true, false), brute)
+	var own := _extent(ears, brute)
+	var armour := _extent(plates, brute)
+	var middle: float = (pot["lo"].y + pot["hi"].y) * 0.5
+	_check(own["lo"].y > middle and own["lo"].x < -CREW_R and own["hi"].x > CREW_R,
+		"they stand in the upper half, beyond the pot on both sides (from y %.2f, x %.2f..%.2f)" % [own["lo"].y, own["lo"].x, own["hi"].x])
+	_check(own["r"] < armour["r"] * 0.6 and own["hi"].z < armour["hi"].z * 0.5,
+		"nothing of them stands before the pot (%.2f m against the armour's %.2f m)" % [own["hi"].z, armour["hi"].z])
 
 
 # Pin names and skin bindings, never file bytes. The rig adds no mesh/surface.
