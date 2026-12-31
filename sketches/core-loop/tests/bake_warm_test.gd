@@ -431,6 +431,44 @@ func _material_by_code(node: Node, code: String) -> ShaderMaterial:
 	return null
 
 
+# The loading picture draws the frost cone, its puff and its shards in the very paints and vertex layouts of the fight.
+func _check_frost_drawn(field: ElementField, cone: ShaderMaterial, puff: ShaderMaterial) -> void:
+	var drawn := {}
+	var shard_drawn := false
+	var live_shard: StandardMaterial3D = null
+	for child in field.get_children():
+		if child is MeshInstance3D and child.material_override is StandardMaterial3D and child.mesh.get_faces() == ElementField.build_rime_crystal_mesh().get_faces():
+			live_shard = child.material_override
+	for view: MeshInstance3D in ElementField.extra_warm_views_part(0):
+		var paint := view.material_override
+		if paint is ShaderMaterial:
+			drawn[(paint as ShaderMaterial).shader] = (view.mesh as ArrayMesh).surface_get_format(0) if view.mesh is ArrayMesh else 0
+		elif live_shard != null and _switches(paint) == _switches(live_shard):
+			shard_drawn = true
+		view.free()
+	t.check("the loading picture draws the frost cone's own shader, with its layout",
+		cone != null and drawn.get(cone.shader, -1) == _format_under(field, cone))
+	t.check("the loading picture draws the puff's own shader, with its layout",
+		puff != null and drawn.get(puff.shader, -1) == _format_under(field, puff))
+	t.check("the loading picture draws a paint with the ice shard's switches", shard_drawn, "live shard found: %s" % (live_shard != null))
+
+
+func _format_under(node: Node, paint: Material) -> int:
+	for child in node.get_children():
+		if child is MeshInstance3D and child.material_override == paint and child.mesh is ArrayMesh:
+			return (child.mesh as ArrayMesh).surface_get_format(0)
+	return -2
+
+
+# What makes a different shader out of a paint: its switches, not its numbers and colours.
+func _switches(paint: Material) -> Dictionary:
+	var out := {}
+	for row in paint.get_property_list():
+		if int(row.usage) & PROPERTY_USAGE_STORAGE and int(row.type) in [TYPE_BOOL, TYPE_INT] and not String(row.name).begins_with("resource"):
+			out[row.name] = paint.get(row.name)
+	return out
+
+
 # PLANT --plant-shader-copy -> [ElementField warm and live materials share one shader across preview free], [PlayerFx warm rim and live aura/rim/flash share cached shaders], [ShotChips warm and live pools share one preloaded shader], [BlastWeight warm and live pools share one preloaded shader]
 func _check_shader_reuse() -> void:
 	var copy_plant := T.plant_active("--plant-shader-copy")
@@ -486,6 +524,7 @@ func _check_shader_reuse() -> void:
 		and cone_a != cone_b and cone_a.shader == cone_b.shader
 	)
 	t.check("ElementField warm and live materials share one shader across preview free", ef_ok)
+	_check_frost_drawn(ef_a, cone_a, puff_a)
 	var ef_bolt_before_reset: Shader = bolt_a.shader if bolt_a != null else null
 	ef_a.free()
 	ef_b.free()
