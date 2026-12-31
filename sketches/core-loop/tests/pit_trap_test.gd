@@ -101,10 +101,11 @@ func _initialize() -> void:
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
 	var share: Array = SHARES[Shares.suite(self)]
-	if Shares.mine(self, SHARES.keys()) == 0:
-		t.eq("every share has its file", Shares.missing(SHARES.keys()), [])
 	if t.check("the Pit stands its hoist", pit != null):
-		t.eq("the shares hold every skip", SHARES.values().map(func(one: Array) -> int: return one[0]).max() + 1, pit.rig.skips.size())
+		if Shares.mine(self, SHARES.keys()) == 0:
+			# Two files to a skip.
+			var skips: Array = pit.rig.skips
+			Shares.all_there(t, SHARES.keys(), 2 * skips.size())
 		var rate := Engine.physics_ticks_per_second
 		for hz: int in _named(RATES):
 			Engine.physics_ticks_per_second = hz

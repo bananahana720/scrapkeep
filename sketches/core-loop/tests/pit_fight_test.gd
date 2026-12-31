@@ -22,13 +22,14 @@ const Fight := preload("res://src/combat/pit_fight.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 
-# Which file plays which parts when none is named. A named part runs from any of them.
+# Which file plays which parts when none is named. A named part runs from any of them. Every file wakes the Warden
+# first: he wakes at the first ball that comes near, and that roll would not compare with the later ones.
 const SHARES := {
 	"pit_fight_test": ["seated", "wake", "lid", "blows", "rolls", "lens", "ore", "retry", "fight"],
-	"pit_fight_ramps_test": ["ramps"],
-	"pit_fight_slams_test": ["skip0", "skip1", "bar"],
-	"pit_fight_fast_test": ["fast"],
-	"pit_fight_misses_test": ["lifted", "slants", "sides", "misses"],
+	"pit_fight_ramps_test": ["wake", "ramps"],
+	"pit_fight_slams_test": ["wake", "skip0", "skip1", "bar"],
+	"pit_fight_fast_test": ["wake", "fast"],
+	"pit_fight_misses_test": ["wake", "lifted", "slants", "sides", "misses"],
 }
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
@@ -131,7 +132,7 @@ func _initialize() -> void:
 	_whole = Array(T.own_words()).all(func(arg: String): return arg.begins_with("hz="))
 	await _open()
 	if Shares.mine(self, SHARES.keys()) == 0:
-		t.eq("every share has its file", Shares.missing(SHARES.keys()), [])
+		Shares.all_there(t, SHARES.keys())
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		if _plays("seated"):
 			_seated()
@@ -177,7 +178,7 @@ func _initialize() -> void:
 # A clock alone names no part.
 func _plays(part: String) -> bool:
 	if not SHARES.values().any(func(parts: Array) -> bool: return part in parts):
-		t.check("some file plays the part " + part, false)
+		var _nobody := t.check("some file plays the part " + part, false)
 	var ours: bool = part in SHARES[Shares.suite(self)]
 	return T.plays(part, ours) or _whole and ours
 
