@@ -13,6 +13,11 @@ const Game := preload("res://src/game.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
@@ -52,23 +57,23 @@ const BENDS_DEG := 2.0
 const ROLLS_MPS := 1.5
 
 var t := T.new("river_never_slows_test")
-var game
+var game: Game
 var hz := 90
 var offers: Array = []
 
 
 # Hands everything on to a real ball and notes what the water pushes.
 class Watched:
-	var ball
+	var ball: PlayerBall
 	var pushed := Vector3.ZERO
-	var state:
+	var state: BallState:
 		get: return ball.state
-	var intent:
+	var intent: Intent:
 		get: return ball.intent
-	var tuning:
+	var tuning: Tuning:
 		get: return ball.tuning
 
-	func _init(real) -> void:
+	func _init(real: PlayerBall) -> void:
 		ball = real
 
 	func shown_position() -> Vector3:
@@ -83,6 +88,55 @@ class Watched:
 	func add_external_accel(accel: Vector3) -> void:
 		pushed += accel
 		ball.add_external_accel(accel)
+
+
+# A ball that is thrown and its twin without water. No ride: the game's own ball.
+class Throw:
+	var ball: Watched
+	var twin: PlayerBall
+	var ride: DamRide
+	var card: bool
+	var way: String
+	var mps: float
+	var carried: float
+	var done := false
+	var since := -1
+	var taken := -1
+	var goal := Vector3.ZERO
+	var was := Vector3.ZERO
+	var twin_was := Vector3.ZERO
+	var level := true
+	var against := 0.0
+	var nudged := 0.0
+	var away_s := 0.0
+	var slower := 0.0
+	var hurried := 0.0
+	var bends := 0.0
+	var together_s := 0.0
+
+	func _init(real: PlayerBall, beside: PlayerBall, water: DamRide, with_card: bool, kind: Array) -> void:
+		ball = Watched.new(real)
+		twin = beside
+		ride = water
+		card = with_card
+		way = kind[0]
+		mps = kind[1]
+		carried = kind[2]
+
+
+# A ball that nobody throws.
+class Rest:
+	var ball: Watched
+	var ride: DamRide
+	var spot: Array
+	var taken := -1
+	var came := -1
+	var past := INF
+
+	func _init(real: PlayerBall, water: DamRide, row: Array) -> void:
+		ball = Watched.new(real)
+		ride = water
+		spot = row
 
 
 func _initialize() -> void:
@@ -111,9 +165,12 @@ func _run() -> void:
 	root.add_child(game)
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	var flow: Flow = game.flow
+	flow.press_start()
+	flow.choose_class(1)
+	var events: Events = game.events
+	@warning_ignore("return_value_discarded")
+	events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
 	for rate: int in rates:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
@@ -125,8 +182,10 @@ func _run() -> void:
 
 func _plant(line: String, instead: String) -> void:
 	var script: GDScript = load("res://src/world/park/dam_ride.gd")
+	@warning_ignore("return_value_discarded")
 	t.check("the planted line is there", script.source_code.count(line) == 1, line)
 	script.source_code = script.source_code.replace(line, instead)
+	@warning_ignore("return_value_discarded")
 	t.check("the planted script loads", script.reload() == OK)
 
 
@@ -142,21 +201,23 @@ func _ball(at: Vector3) -> PlayerBall:
 
 func _throws(park: String, with_own: bool) -> void:
 	offers = []
-	game.flow.enter_stage(PARKS[park].stage, Vector3.ZERO, false)
+	var flow: Flow = game.flow
+	var own: PlayerBall = game.player
+	flow.enter_stage(PARKS[park].stage, Vector3.ZERO, false)
 	for i in 3:
 		await physics_frame
-	game.flow.unseal()
-	var terrain = game.ctx.terrain
+	flow.unseal()
+	var terrain: Terrain = game.ctx.terrain
 	var lies: Array = PARKS[park].lies
 	var bed: Vector3 = terrain.drop_point(lies[0][0], lies[0][1], game.player.tuning.RADIUS + 0.05)
-	game.player.reset_to(bed)
+	own.reset_to(bed)
 	for i in 10 * hz:
 		await physics_frame
 		if not offers.is_empty():
 			break
 	if not t.check("%s %d Hz shows its arches" % [park, hz], offers.size() == 3, str(offers.size())):
 		return
-	var throws: Array = []
+	var throws: Array[Throw] = []
 	for spot: Array in lies:
 		var at: Vector3 = terrain.drop_point(spot[0], spot[1], game.player.tuning.RADIUS + 0.05)
 		var kinds: Array = CARRIED.map(func(kind: Array) -> Array: return kind + [CARRIED_S])
@@ -165,82 +226,82 @@ func _throws(park: String, with_own: bool) -> void:
 			for mps: float in SPEEDS:
 				kinds.append([way, mps, 0.0])
 		for kind: Array in kinds:
-			throws.append(_throw(_ball(at), _ball(at), _water(), spot[2], kind[0], kind[1], kind[2]))
+			throws.append(Throw.new(_ball(at), _ball(at), _water(), spot[2], kind))
 	# The game's own ball, with the ride that the game itself runs.
 	if with_own:
-		throws.append(_throw(game.player, _ball(bed), null, false, "slanting", 20.0, 0.0))
-	var rests: Array = []
+		throws.append(Throw.new(own, _ball(bed), null, false, ["slanting", 20.0, 0.0]))
+	var rests: Array[Rest] = []
 	for spot: Array in RESTS[park]:
 		var lies_at: Vector3 = terrain.drop_point(spot[0], spot[1], game.player.tuning.RADIUS + 0.05)
-		rests.append({"ball": Watched.new(_ball(lies_at)), "ride": _water(), "spot": spot, "taken": -1, "came": -1, "past": INF})
+		rests.append(Rest.new(_ball(lies_at), _water(), spot))
 	for i in int((DamRide.STILL + 20.0 + THROWN_S + 1.0) * hz):
 		if not with_own or i < (DamRide.STILL + 20.0) * hz:
-			game.player.reset_to(bed)
-		for throw: Dictionary in throws:
+			own.reset_to(bed)
+		for throw: Throw in throws:
 			if not throw.done:
 				_step(throw, i)
-		for rest: Dictionary in rests:
+		for rest: Rest in rests:
 			if rest.came < 0:
 				_rest(rest, i)
 		await physics_frame
-		if throws.all(func(throw: Dictionary) -> bool: return throw.done) and rests.all(func(rest: Dictionary) -> bool: return rest.came >= 0):
+		if throws.all(func(throw: Throw) -> bool: return throw.done) and rests.all(func(rest: Rest) -> bool: return rest.came >= 0):
 			break
 	# Off the way out again, or the game goes on into the next park.
-	game.player.reset_to(bed)
-	for throw: Dictionary in throws:
+	own.reset_to(bed)
+	for throw: Throw in throws:
 		_judge("%s %d Hz %s%s, %s %s at %.0f m/s" % [park, hz, "the game's own ball " if throw.ride == null else "", "with its card" if throw.card else "before the arches",
 			"driven" if throw.carried < 0.0 else "thrown", throw.way + (" on its way" if throw.carried > 0.0 else ""), throw.mps], throw)
 		if throw.ride != null:
 			throw.ball.ball.free()
 		throw.twin.free()
-	for rest: Dictionary in rests:
+	for rest: Rest in rests:
 		var took: float = float(rest.came - rest.taken) / hz
+		@warning_ignore("return_value_discarded")
 		t.check("%s %d Hz a ball at rest at %s %s arrives as soon as before" % [park, hz, rest.spot.slice(0, 2), "with its card" if rest.spot[2] else "before the arches"],
 			rest.taken >= 0 and rest.came >= 0 and took <= rest.spot[3], "%.1f s of %.1f, at %.0v" % [took, rest.spot[3], rest.ball.shown_position()])
 		rest.ball.ball.free()
 
 
-func _water():
-	var terrain = game.ctx.terrain
-	var ride = terrain.map().exit_ride(null, game.player.tuning.f("cruise"), terrain.entry_heading(2), Callable(terrain, "height"))
+func _water() -> DamRide:
+	var terrain: Terrain = game.ctx.terrain
+	var map: ParkMap = terrain.map()
+	var tuning: Tuning = game.player.tuning
+	var ride := map.exit_ride(null, tuning.f("cruise"), terrain.entry_heading(2), Callable(terrain, "height"))
 	ride.pickup = LIES_S
 	return ride
 
 
-func _throw(ball, twin: PlayerBall, ride, card: bool, way: String, mps: float, carried: float) -> Dictionary:
-	return {"ball": Watched.new(ball), "twin": twin, "ride": ride, "card": card, "way": way, "mps": mps, "carried": carried, "done": false, "since": -1,
-		"taken": -1, "goal": Vector3.ZERO, "was": Vector3.ZERO, "twin_was": Vector3.ZERO, "level": true, "against": 0.0, "nudged": 0.0,
-		"away_s": 0.0, "slower": 0.0, "hurried": 0.0, "bends": 0.0, "together_s": 0.0}
-
-
 # One tick of a ball that nobody throws.
-func _rest(rest: Dictionary, tick: int) -> void:
+func _rest(rest: Rest, tick: int) -> void:
 	rest.ball.pushed = Vector3.ZERO
+	@warning_ignore("return_value_discarded")
 	rest.ride.step(1.0 / hz, rest.ball, offers, rest.spot[2])
 	if rest.taken < 0 and rest.ball.pushed != Vector3.ZERO:
 		rest.taken = tick
 	var from: Vector3 = rest.ball.shown_position() - offers[1].at
 	var was: float = rest.past
-	rest.past = from.dot(offers[1].facing)
-	if rest.ride.carrying() if rest.spot[2] else was < 0.0 and rest.past >= 0.0 and absf(from.dot(offers[1].facing.cross(Vector3.UP))) < ROW_M:
+	var facing: Vector3 = offers[1].facing
+	rest.past = from.dot(facing)
+	if rest.ride.carrying() if rest.spot[2] else was < 0.0 and rest.past >= 0.0 and absf(from.dot(facing.cross(Vector3.UP))) < ROW_M:
 		rest.came = tick
 		rest.ball.ball.set_frozen(true)
 
 
 # Whether the river itself has the ball: on its way out, or in the shallow water before the Dam. Its current is another
 # force than the one that fetches a ball.
-func _in_river(ride, at: Vector3) -> bool:
+func _in_river(ride: DamRide, at: Vector3) -> bool:
 	var from: Vector3 = at - ride.foot
 	return ride.carrying() or ride.profile != "channel" and from.z >= DamRide.APRON and absf(from.x) <= ride.half_width_at(from.z) + game.player.tuning.RADIUS
 
 
 # One tick of one ball: it lies until the water takes it, is thrown, and rolls until the river has it or it lies again.
-func _step(throw: Dictionary, tick: int) -> void:
+func _step(throw: Throw, tick: int) -> void:
 	var ball: Watched = throw.ball
 	var v: Vector3 = ball.state.velocity
 	var flat := Vector3(v.x, 0.0, v.z)
 	ball.pushed = Vector3.ZERO
 	if throw.ride != null:
+		@warning_ignore("return_value_discarded")
 		throw.ride.step(1.0 / hz, ball, offers, throw.card)
 	if throw.since < 0 and throw.carried < 0.0:
 		_speed_up(throw, tick)
@@ -297,7 +358,7 @@ func _step(throw: Dictionary, tick: int) -> void:
 
 
 # Drives a ball and its twin up to speed away from the arches in many small steps, as held keys do.
-func _speed_up(throw: Dictionary, tick: int) -> void:
+func _speed_up(throw: Throw, tick: int) -> void:
 	var to: Vector3 = offers[1].at - throw.ball.shown_position()
 	throw.goal = Vector3(to.x, 0.0, to.z).normalized() if throw.goal == Vector3.ZERO else throw.goal
 	if tick < int(DRIVEN_S * hz):
@@ -307,13 +368,17 @@ func _speed_up(throw: Dictionary, tick: int) -> void:
 	throw.since = tick
 
 
-func _judge(label: String, throw: Dictionary) -> void:
+func _judge(label: String, throw: Throw) -> void:
 	if not t.check(label + " is taken from rest and rolls beside its twin", throw.since >= 0 and throw.together_s >= 0.4, "%.1f s" % throw.together_s):
 		return
 	if throw.ride != null:
+		@warning_ignore("return_value_discarded")
 		t.check(label + " is never pushed against its way", throw.against >= -0.01, "%.2f m/s2" % throw.against)
+	@warning_ignore("return_value_discarded")
 	t.check(label + " is never slower than without water", throw.slower <= LOST_MPS, "%.2f m/s" % throw.slower)
 	if throw.way == "away":
+		@warning_ignore("return_value_discarded")
 		t.check(label + " is left alone while it rolls away", throw.away_s > 0.4 and throw.nudged == 0.0, "%.2f m/s2 at most in %.1f s" % [throw.nudged, throw.away_s])
 	if throw.way == "slanting" and throw.mps >= 20.0:
+		@warning_ignore("return_value_discarded")
 		t.check(label + " is turned to the way out and not hurried", throw.bends >= BENDS_DEG and throw.hurried <= 0.01, "%.1f degrees, %.2f m/s2" % [throw.bends, throw.hurried])
