@@ -74,7 +74,8 @@ const DOWN_S := 1.5
 const DOWN_M := 8.0
 # Rope and stone take turns, and two of them are one phrase. After the first cut the stone comes this long after the rope
 # has struck. After the second the rope is thrown while the stone still hangs, this long after it. Then the floor is quiet.
-const BETWEEN_S: Array[float] = [3.5, 3.3]
+# The second quiet is no shorter, or three blows would fall within 6 s.
+const BETWEEN_S: Array[float] = [2.8, 3.3]
 const STONE_AFTER_S := 0.5
 const ROPE_AFTER_S := 1.8
 # Shoot the stone while it hangs: it breaks up there, the rope that would come with it stays, and the quiet is longer.

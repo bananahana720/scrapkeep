@@ -4,13 +4,56 @@ const BruteStride := preload("res://src/combat/brute_stride.gd")
 
 const PORT := Vector3(0.205, -0.05, 1.59)
 const BARE_EAR: Array[Vector2] = [Vector2(0.4, 0.7), Vector2(0.72, 1.2), Vector2(0.98, 1.3), Vector2(0.94, 0.72), Vector2(0.72, 0.42)]
+# A leg moves with its boot up to here, with the pot from there, and its bright ram stretches in between. Each section is
+# its height and its thickness.
+const HOOD: Array[Vector2] = [Vector2(-0.53, 1.17), Vector2(0.53, 1.17), Vector2(0.93, 0.91), Vector2(1.04, 0.44),
+	Vector2(0.84, -0.1), Vector2(0.51, -0.3), Vector2(-0.51, -0.3), Vector2(-0.84, -0.1), Vector2(-1.04, 0.44), Vector2(-0.93, 0.91)]
+const HOOD_MIDDLE := Vector2(0.0, 0.44)
+const LEG_FOOT := -0.5
+const LEG_TOP := -0.35
+const LEG: Array[Vector2] = [Vector2(-0.72, 0.26), Vector2(-0.5, 0.26), Vector2(-0.5, 0.15), Vector2(-0.35, 0.15),
+	Vector2(-0.35, 0.24), Vector2(-0.1, 0.24)]
 enum { FEET, REAR, LEFT_PAD, RIGHT_PAD }
 
+# One cast piece: its outline and how deep it reaches, and which of the triangles are its own.
+class Block:
+	var first := 0
+	var last := 0
+	var joint := 0
+	var stiff := true
+	var back := 0.0
+	var front := 0.0
+	var outline := PackedVector2Array()
+
+	# With `touching`, a point on the block's skin counts too.
+	func holds(point: Vector3, touching: bool) -> bool:
+		var slack := 0.0001 if touching else -0.0001
+		if point.z < back - slack or point.z > front + slack:
+			return false
+		var way := 0.0
+		for index in outline.size():
+			var from := outline[index]
+			var side := (outline[(index + 1) % outline.size()] - from).cross(Vector2(point.x, point.y) - from)
+			if absf(side) <= 0.0001:
+				if not touching:
+					return false
+			elif way * side < 0.0:
+				return false
+			else:
+				way = side
+		return true
+
+
+var _blocks: Array[Block] = []
+# The eyes and brows move by themselves, so nothing counts as hidden by them or behind them.
+var _gazing := false
 var _joints := PackedInt32Array()
 var _weights := PackedFloat32Array()
 var _joint := FEET
 var _weight := 1.0
 var _piston := false
+# The boot of the leg that is being made.
+var _boot := -1
 var _eyes: Array[Vector3i] = []
 
 
@@ -144,6 +187,7 @@ func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
 	_buried_at = 0.7
 	_jaw(mandible)
 	_hood()
+	_stern()
 	_bind(mandible + 1)
 	_snout()
 	for side in [-1.0, 1.0]:
@@ -156,6 +200,7 @@ func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
 		_hoof()
 		_bind(LEFT_PAD if side < 0.0 else RIGHT_PAD)
 		_gauntlet()
+	_drop_hidden()
 	return _mesh(_joints, _weights, {"Alert": _gaze(true), "Clench": _gaze(false)})
 
 
@@ -191,13 +236,30 @@ func _jaw(mandible: int) -> void:
 
 func _hood() -> void:
 	_bind(REAR)
-	_cast([Vector2(-0.53, 1.17), Vector2(0.53, 1.17), Vector2(0.93, 0.91), Vector2(1.04, 0.44),
-		Vector2(0.84, -0.1), Vector2(0.51, -0.3), Vector2(-0.51, -0.3), Vector2(-0.84, -0.1),
-		Vector2(-1.04, 0.44), Vector2(-0.93, 0.91)], -0.76, 1.08, OXIDE, 0.2, OCHRE)
+	_cast(HOOD, -0.76, 1.08, OXIDE, 0.2, OCHRE)
 	_cast([Vector2(-0.87, 0.9), Vector2(0.87, 0.9), Vector2(0.94, 0.51), Vector2(0.72, 0.05),
 		Vector2(-0.72, 0.05), Vector2(-0.94, 0.51)], 0.84, 1.2, RUBBER, 0.1, IRON)
 	_cast([Vector2(-0.21, 1.23), Vector2(0.21, 1.23), Vector2(0.14, 0.78), Vector2(0.0, 0.58),
 		Vector2(-0.14, 0.78)], -0.48, 1.15, IRON, 0.19, STEEL)
+
+
+# What is seen once the ball is past it: a hoop round the back of the hood, and a riveted lid with its louvres.
+func _stern() -> void:
+	var hoop: Array[Vector2] = []
+	for point: Vector2 in HOOD:
+		hoop.append(HOOD_MIDDLE + (point - HOOD_MIDDLE) * 1.06)
+	_cast(hoop, -0.8, -0.62, IRON)
+	_cast([Vector2(-0.4, 0.87), Vector2(0.4, 0.87), Vector2(0.64, 0.44), Vector2(0.4, 0.01),
+		Vector2(-0.4, 0.01), Vector2(-0.64, 0.44)], -0.9, -0.79, OXIDE)
+	for row in 3:
+		var high := 0.68 - 0.18 * row
+		_face([Vector3(-0.3, high - 0.09, -0.905), Vector3(0.3, high - 0.09, -0.905), Vector3(0.3, high, -0.905), Vector3(-0.3, high, -0.905)], RUBBER)
+	for rivet: Vector2 in [Vector2(0.68, 0.79), Vector2(0.68, 0.09), Vector2(-0.68, 0.79), Vector2(-0.68, 0.09)]:
+		var head := PackedVector3Array()
+		for point in _ring(rivet.x, rivet.y, 0.075, 0.075, 5):
+			var _took := head.append(Vector3(point.x, point.y, -0.815))
+		head.reverse()
+		_face(head, BRASS)
 
 
 func _snout() -> void:
@@ -218,13 +280,31 @@ func bare_ears(skin: Skin) -> ArrayMesh:
 	for side: float in [-1.0, 1.0]:
 		_side = side
 		_cast(BARE_EAR, -0.16, 0.42, IRON, 0.15, BRASS)
+		_leg()
 	return _mesh(_joints, _weights)
+
+
+# A bright ram between a dark cuff and a dark sleeve, from the boot up into the pot. The armour hid that the pot rears off its boots: without
+# it the legs are seen to reach.
+func _leg() -> void:
+	_boot = BruteStride.LEFT_BOOT if _side < 0.0 else BruteStride.RIGHT_BOOT
+	var last := PackedVector3Array()
+	for section in LEG:
+		var ring := PackedVector3Array()
+		for index in 8:
+			var angle := TAU * index / 8.0
+			var _full := ring.append(Vector3(0.34 + cos(angle) * section.y, section.x, sin(angle) * section.y))
+		if not last.is_empty():
+			_bridge(last, ring, STEEL if section == LEG[3] else RUBBER)
+		last = ring
+	_boot = -1
 
 
 func _brow() -> void:
 	_cast([Vector2(0.58, 0.83), Vector2(0.98, 1.23), Vector2(1.19, 1.26),
 		Vector2(1.04, 0.62), Vector2(0.86, 0.44)], -0.19, 0.76, IRON, 0.19, BRASS)
 	_bind(REAR)
+	_gazing = true
 	var lens := _points.size()
 	_cast([Vector2(0.12, 0.65), Vector2(0.83, 0.89), Vector2(0.8, 0.51),
 		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.26, GLASS, 0.18, OXIDE)
@@ -236,6 +316,7 @@ func _brow() -> void:
 		1.3, 1.325, RIM)
 	_cast(_ring(0.72, 0.91, 0.063, 0.063, 6), 1.28, 1.33, IRON)
 	_eyes.append(Vector3i(lens, brow, _points.size()))
+	_gazing = false
 
 
 func _tusk() -> void:
@@ -282,6 +363,45 @@ func _gauntlet() -> void:
 			Vector2(offset - 0.12, -0.5)], 0.94, 0.98, BONE)
 
 
+func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge := STEEL) -> void:
+	var block := Block.new()
+	block.first = _indices.size()
+	block.joint = _joint
+	block.stiff = not _piston and not _gazing and _weight >= 1.0
+	block.back = back
+	block.front = front - bevel * 0.42
+	for point in outline:
+		var _took := block.outline.append(Vector2(point.x * _side, point.y))
+	super(outline, back, front, paint, bevel, edge)
+	block.last = _indices.size()
+	_blocks.append(block)
+
+
+# What lies inside another block on the same joint is never seen, so it is not drawn. That pays for the hoops and the lid.
+func _drop_hidden() -> void:
+	var kept := PackedInt32Array()
+	var at := 0
+	for own in _blocks:
+		kept.append_array(_indices.slice(at, own.first))
+		for first in range(own.first, own.last, 3):
+			if not _hides(own, first):
+				kept.append_array(_indices.slice(first, first + 3))
+		at = own.last
+	kept.append_array(_indices.slice(at))
+	_indices = kept
+
+
+func _hides(own: Block, first: int) -> bool:
+	var a := _points[_indices[first]]
+	var b := _points[_indices[first + 1]]
+	var c := _points[_indices[first + 2]]
+	for other in _blocks:
+		if other != own and other.stiff and own.stiff and other.joint == own.joint and other.holds((a + b + c) / 3.0, false) \
+				and other.holds(a, true) and other.holds(b, true) and other.holds(c, true):
+			return true
+	return false
+
+
 func _bind(joint: int, weight := 1.0) -> void:
 	_joint = joint
 	_weight = weight
@@ -289,6 +409,12 @@ func _bind(joint: int, weight := 1.0) -> void:
 
 func _face(points: PackedVector3Array, paint: int) -> void:
 	super(points, paint)
+	if _boot >= 0:
+		for point in points:
+			var up := clampf(inverse_lerp(LEG_FOOT, LEG_TOP, point.y), 0.0, 1.0)
+			_joints.append_array([REAR, _boot, 0, 0])
+			_weights.append_array([up, 1.0 - up, 0.0, 0.0])
+		return
 	for point in points:
 		_joints.append_array([_joint, FEET, 0, 0])
 		var influence := smoothstep(-0.38, 0.46, point.y) if _piston else _weight

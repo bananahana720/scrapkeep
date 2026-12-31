@@ -24,9 +24,9 @@ const Flow := preload("res://src/core/flow.gd")
 const DRAWS := 200
 const SEED := 20261014
 const POLICIES := ["always-take", "always-skip"]
-# The API check, 11 shared checks (8 tree and card, 3 bot driver), 7 pilots x (5 path checks + 2 policies x 3 checks + 4 save
+# The API check, 14 shared checks (11 tree and card, 3 bot driver), 7 pilots x (5 path checks + 2 policies x 3 checks + 4 save
 # checks), and the count check itself.
-const EXPECTED_CHECKS := 1 + 11 + 7 * (5 + 2 * 3 + 4) + 1
+const EXPECTED_CHECKS := 1 + 14 + 7 * (5 + 2 * 3 + 4) + 1
 
 
 class Bus:
@@ -273,16 +273,31 @@ func _initialize() -> void:
 		and pair_card.skip_prompt_text() == "", "prompt \"%s\"" % late_card.skip_prompt_text())
 	await process_frame
 	await process_frame
-	var box: Control = late_card.get_child(0)
-	var sum := 0.0
-	var shown := 0
-	for label in box.get_children():
-		if label.visible:
-			sum += label.get_combined_minimum_size().y
-			shown += 1
-	sum += 6.0 * (shown - 1)
-	var room: float = TreeCard.HEIGHT - 14.0 - (box.global_position.y - late_card.global_position.y)
-	t.check("7 the prompt fits the card", sum <= room, "%d lines, %.1f of %.1f px" % [shown, sum, room])
+	var prompt: Rect2 = late_card.swap_button().get_global_rect()
+	var poster: Rect2 = late_card.get_global_rect()
+	t.check("7 the prompt hangs beside the poster, on none of its words, level with its key", prompt.position.x >= poster.end.x
+		and prompt.size.x + poster.size.x * 0.5 < 640.0 and absf(prompt.get_center().y - poster.end.y + 38.0) < 8.0, str(prompt))
+	var button: Control = late_card.swap_button()
+	pair_card.hide()
+	var motion := InputEventMouseMotion.new()
+	motion.position = root.get_screen_transform() * poster.get_center()
+	motion.global_position = motion.position
+	root.notification(Node.NOTIFICATION_VP_MOUSE_ENTER)
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	for i in 40:
+		await process_frame
+	var lit_first: float = late_card.focus_lift()
+	button.grab_focus()
+	for i in 40:
+		await process_frame
+	var _one_frame := t.check("7b the pointer rests on the poster and the keys choose the swap: the poster is not framed too", late_card.is_hovered() and lit_first == 1.0 and late_card.focus_lift() == 0.0,
+		"hovered %s, frame %.2f then %.2f" % [late_card.is_hovered(), lit_first, late_card.focus_lift()])
+	late_card.hang = Vector3(0.0, -300.0, 0.0)
+	var _comes_down := t.check("7c the prompt comes down with its poster", is_equal_approx(button.get_global_rect().position.y, prompt.position.y - 300.0), str(button.get_global_rect()))
+	late_card.hang = Vector3.ZERO
+	late_card.tear(0.4)
+	var _is_gone := t.check("7d and is gone before the torn poster has fallen", button.modulate.a == 0.0 and button.get_global_rect().position.is_equal_approx(prompt.position), str(button.modulate.a))
 	late_card.queue_free()
 	pair_card.queue_free()
 	var skipper = _fresh("tarn", true, null)

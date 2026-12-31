@@ -52,7 +52,7 @@ const SEATS := {
 	},
 	"demolitions_caster": {
 		"rush": Vector3(0.21, 0.24, -0.32), "balance": Vector3(0.02, -1.26, 0.31),
-		"dodge": Vector3(-0.12, 1.82, 0.44), "victory": Vector3(-0.24, 2.35, -0.33), "tow": Vector2(0.42, 0.33),
+		"dodge": Vector3(-0.12, 2.24, 0.44), "victory": Vector3(-0.24, 2.35, -0.33), "tow": Vector2(0.42, 0.33),
 		"breath_hz": 0.48, "ear_gain": 0.35, "crest_gain": 1.45, "goggles_gain": 1.05, "tail_gain": 1.10, "head_snap": 1.35,
 		"tempo": 1.14, "backlight": Color(0.78, 0.87, 0.91),
 		"peek": Vector3(-0.09, 2.53, 0.43), "bank": 1.12, "crouch": 0.87, "rise": 1.40, "ear_pin": 0.0,
@@ -147,7 +147,7 @@ const SEATS := {
 		"rush": Vector3(0.27, 0.26, 0.27), "balance": Vector3(0.04, 1.45, -0.23),
 		"dodge": Vector3(0.26, -2.30, 0.36), "victory": Vector3(-0.30, 2.78, 0.26), "tow": Vector2(0.48, 0.38),
 		"breath_hz": 0.45, "ear_gain": 1.40, "crest_gain": 0.55, "goggles_gain": 0.90, "tail_gain": 1.45, "head_snap": 1.25,
-		"tempo": 1.09, "cheer_s": 1.29, "backlight": Color(0.95, 0.87, 0.91),
+		"tempo": 1.09, "backlight": Color(0.95, 0.87, 0.91),
 		"peek": Vector3(0.10, 2.48, 0.34), "bank": 1.10, "crouch": 1.02, "rise": 1.20, "ear_pin": 0.93,
 		"tail": Vector3(0.33, 0.23, 0.62), "tip": Vector3(-0.12, 0.12, 0.93),
 		"yaw_limit": Vector2(-PI, deg_to_rad(10.0)),

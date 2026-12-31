@@ -35,6 +35,7 @@ const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
@@ -1446,8 +1447,17 @@ func _process(delta: float) -> void:
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 	if _track != null:
 		_track.step(delta, _motion)
-	if _glass != null:
+	var context: Object = ctx
+	var tuning: Tuning = context.get("tuning") if context != null else null
+	var look: String = tuning.option(Tuning.BALL_LOOK_KEY) if tuning != null else BallLooks.TODAY
+	if BallLooks.PLATED.has(look):
+		if _glass == null:
+			_glass = RollGlass.new()
+			var ball: PlayerBall = player
+			ball.roll_node().get_parent().add_child(_glass)
 		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion, player.get("class_def"))
+	elif _glass != null and (_glass.visible or _glass.shows_between != RollGlass.DEFAULT_SHOWS_BETWEEN):
+		_glass.reset_coat(true)
 	_launch_boost = maxf(0.0, _launch_boost - delta)
 	_step_own(delta, shown)
 	if not is_instance_valid(_root_cached):

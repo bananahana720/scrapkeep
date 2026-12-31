@@ -1,23 +1,25 @@
-"""The Dig horned lizard (ambient life record, ambient_kinds.gd "horned_lizard"; NB3 Tier-1 earth-tone rebuild).
+"""The Dig horned lizard (ambient life record, ambient_kinds.gd "horned_lizard").
 
 A broad flattened desert pancake-saucer reptile in sun-baked sandstone-ochre with flush cinnamon-sand dorsal bands,
 warm parchment belly rim, four straight splayed stubby tripod legs with tiny clay toe nubs, a short tapered banded
-tail, a broad rounded frog-like head crowned with a tiara of 7 chunky rounded terracotta-clay bead-horns plus 3 matching
-flank fringe beads per side, and huge wide-set eyes ringed in bright parchment-cream sclera over a pale cream chin.
+tail, a broad rounded frog-like head with seven clay-coloured horns pointing back plus 3 matching
+flank spines per side, and huge wide-set eyes ringed in bright parchment-cream sclera over a pale cream chin.
 About 0.14 m tall to the crown, facing Godot -Z, origin on the ground.
 
-Bones: root, body (fringe nubs, dorsal bands, belly), head (tiara crown nubs, eyes), throat (cream chin), tail,
-leg_fl, leg_fr, leg_bl, leg_br.
-Clips: idle (2.4 s), move (1.2 s: diagonal waddle), react (2.0 s: puff round then flatten; hold loop from 0.8 s).
+Bones: root, body (flank spines, dorsal bands, belly), head (horns, eyes), throat (cream chin), tail, tip,
+and for each leg an upper and a lower bone (leg_fl, shin_fl, ...).
+Clips: idle (2.4 s), move (1.2 s: five steps; the legs sweep flat, out to the side, two opposite ones together, and the
+body and tail bend the other way), react (2.0 s: puffs up on stiff legs, then presses itself flat; hold from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/horned_lizard.py -- [--out FILE] [--stills DIR]
 """
 from pathlib import Path
+import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh
-from _life import Critter, _B, _m
+from _life import Critter, _B, _m, tracks
 
 life = Critter("horned_lizard")
 
@@ -43,13 +45,16 @@ life.ellipsoid("body", "belly", (0, 0.032, -0.004), (0.076, 0.026, 0.084), subsu
 for i, z in enumerate((-0.036, 0.006, 0.046)):
     for s in (-1, 1):
         r = 0.015 - 0.0015 * i
-        life.ellipsoid("body", "nubs", (0.086 * s, 0.058, z), (r * 1.10, r * 0.88, r), rot=(0, 0, -14 * s), subsurf=0, u=7, v=4)
+        life.capsule("body", "nubs", (0.080 * s, 0.056, z), (0.108 * s, 0.060, z + 0.012), r * 0.80, 0.0025, subsurf=0, u=7, v=4)
         life.ellipsoid("body", "nub_dark", (0.078 * s, 0.056, z), (r * 0.68, r * 0.70, r * 0.72), subsurf=0, u=6, v=3)
 
-# Smooth tapered banded conical tail (flush painted bands, zero bumps!)
+# The tail in two parts, so that its end can trail.
 life.banded_tube("tail", ["body", "body_shade", "body"],
-                 [(0, 0.042, 0.084), (0, 0.038, 0.114), (0, 0.034, 0.140), (0, 0.031, 0.160)],
-                 [0.027, 0.021, 0.015, 0.0085], sides=9, subsurf=0, cap=0.9)
+                 [(0, 0.042, 0.080), (0, 0.037, 0.108), (0, 0.032, 0.130), (0, 0.028, 0.148)],
+                 [0.030, 0.023, 0.018, 0.0140], sides=9, subsurf=0, cap=0.9)
+life.banded_tube("tip", ["body_shade", "body", "body_shade"],
+                 [(0, 0.028, 0.146), (0, 0.023, 0.168), (0, 0.018, 0.190), (0, 0.014, 0.212)],
+                 [0.0140, 0.0110, 0.0080, 0.0040], sides=9, subsurf=0, cap=0.9)
 
 # Broad rounded frog-like head angled slightly up, smooth blended pale cream chin, big sclera-ringed eyes & 7-bead tiara
 life.ellipsoid("head", "body", (0, 0.082, -0.094), (0.060, 0.044, 0.052), rot=(8, 0, 0), subsurf=1, u=10, v=6)
@@ -59,87 +64,101 @@ life.tube("head", "body_shade",
           [0.0022, 0.0025, 0.0022], sides=5, subsurf=0, cap=0.7)
 for s in (-1, 1):
     # Prominent bright parchment-cream sclera dome behind glossy dark pupil + tiny catchlight
-    life.ellipsoid("head", "cream", (0.038 * s, 0.098, -0.120), (0.021, 0.021, 0.015), subsurf=0, u=9, v=5)
+    life.ellipsoid("head", "cream", (0.038 * s, 0.098, -0.120), (0.0185, 0.0185, 0.0135), subsurf=0, u=9, v=5)
     life.ellipsoid("head", "eye", (0.039 * s, 0.099, -0.128), (0.0145, 0.0155, 0.0115), subsurf=0, u=8, v=5)
     life.ellipsoid("head", "cream", (0.044 * s, 0.105, -0.137), (0.0044, 0.0047, 0.0034), subsurf=0, u=5, v=3)
 
-# Hero hook: tiara crown of 7 chunky rounded terracotta-clay bead-horns ringing the back of the head
+# Seven horns round the back of the head, pointing back and out
 CROWN = (
-    (0.0, 0.126, -0.082, 0.0165),
-    (0.026, 0.121, -0.081, 0.0150), (-0.026, 0.121, -0.081, 0.0150),
-    (0.048, 0.110, -0.078, 0.0135), (-0.048, 0.110, -0.078, 0.0135),
+    (0.0, 0.122, -0.080, 0.0140),
+    (0.026, 0.117, -0.079, 0.0140), (-0.026, 0.117, -0.079, 0.0140),
+    (0.048, 0.106, -0.076, 0.0130), (-0.048, 0.106, -0.076, 0.0130),
     (0.062, 0.094, -0.074, 0.0115), (-0.062, 0.094, -0.074, 0.0115),
 )
 for x, y, z, r in CROWN:
-    life.ellipsoid("head", "nubs", (x, y, z), (r, r * 1.15, r), rot=(-12, 0, 0), subsurf=0, u=7, v=5)
-    life.ellipsoid("head", "nub_dark", (x * 0.92, y - r * 0.55, z), (r * 0.85, r * 0.55, r * 0.85), subsurf=0, u=6, v=3)
+    out = 0.55 * x / 0.062
+    tip = (x + 0.030 * out, y - 0.002 + 0.010 * (1 - abs(out)), z + 0.040 - 0.012 * abs(out))
+    life.capsule("head", "nub_dark", (x * 0.92, y - 0.010, z - 0.004), (x, y - 0.004, z + 0.008), r * 0.98, r * 0.80, subsurf=0, u=8, v=4)
+    life.capsule("head", "nubs", (x, y - 0.004, z + 0.008), tip, r * 0.78, 0.0022, subsurf=0, u=8, v=4)
 
-# 4 softly tapered splayed stubby tripod legs with rounded soft clay toes grounded cleanly at y = 0
-LEGS = {"leg_fl": (-1, -0.050), "leg_fr": (1, -0.050), "leg_bl": (-1, 0.048), "leg_br": (1, 0.048)}
-for bone, (s, z) in LEGS.items():
-    zf = z - 0.009 * (1 if z < 0 else -1)
-    life.capsule(bone, "body_shade", (0.068 * s, 0.036, z), (0.104 * s, 0.014, zf), 0.019, 0.013, subsurf=0, u=9, v=5)
-    for dt, dz in ((-0.008, -0.009), (0.002, 0.0), (-0.007, 0.009)):
-        life.ellipsoid(bone, "nub_dark", ((0.112 + dt) * s, 0.008, zf + dz), (0.0074, 0.0068, 0.0074), subsurf=0, u=7, v=4)
+# Four legs out to the side: a thick upper leg, flat out, and a lower leg down to five toes.
+FRONT = [(0.060, 0.048, -0.056), (0.106, 0.043, -0.052), (0.122, 0.010, -0.064)]
+HIND = [(0.058, 0.046, 0.058), (0.110, 0.042, 0.052), (0.122, 0.010, 0.068)]
+LEGS = {"fl": (-1, FRONT), "fr": (1, FRONT), "bl": (-1, HIND), "br": (1, HIND)}
+bones = []
+for leg, (s, joints) in LEGS.items():
+    hip, knee, foot = [(x * s, y, z) for x, y, z in joints]
+    life.capsule("leg_" + leg, "body", hip, knee, 0.021, 0.0145, subsurf=0, u=8, v=5)
+    life.capsule("shin_" + leg, "body_shade", knee, foot, 0.0135, 0.0095, subsurf=0, u=8, v=5)
+    for turn in (-62, -24, 14, 54):
+        a = math.radians(turn)
+        life.capsule("shin_" + leg, "nub_dark", foot, (foot[0] + 0.024 * math.cos(a) * s, 0.0045, foot[2] - 0.004 + 0.024 * math.sin(a)), 0.0062, 0.0040, subsurf=0, u=5, v=3)
+    bones += [("leg_" + leg, hip, "body"), ("shin_" + leg, knee, "leg_" + leg)]
 
 life.rig([
     ("root", (0, 0, 0), None),
-    ("body", (0, 0.056, 0.0), "root"),
+    ("body", (0, 0.050, 0.0), "root"),
     ("head", (0, 0.07, -0.07), "body"),
     ("throat", (0, 0.065, -0.1), "head"),
     ("tail", (0, 0.04, 0.085), "body"),
-    ("leg_fl", (-0.07, 0.045, -0.052), "root"),
-    ("leg_fr", (0.07, 0.045, -0.052), "root"),
-    ("leg_bl", (-0.07, 0.045, 0.050), "root"),
-    ("leg_br", (0.07, 0.045, 0.050), "root"),
-])
+    ("tip", (0, 0.028, 0.146), "tail"),
+] + bones)
 
-REST = {}
 
-life.cycle("idle", 2.4, {
-    "body": [(0, REST), (0.6, {"scale": (1.0, 1.04, 1.0)}), (1.2, REST), (1.8, {"scale": (1.0, 1.04, 1.0)})],
-    "head": [(0, REST), (0.4, {"rot": (0, 18, 3)}), (0.8, {"rot": (2, 22, 3)}), (1.2, REST),
-             (1.6, {"rot": (0, -18, -3)}), (2.0, {"rot": (2, -20, -3)})],
-    "throat": [(0, REST), (0.3, {"scale": (1.18, 1.3, 1.18)}), (0.6, REST), (0.9, {"scale": (1.18, 1.3, 1.18)}),
-               (1.2, REST), (1.5, {"scale": (1.18, 1.3, 1.18)}), (1.8, REST)],
-    "tail": [(0, REST), (0.8, {"rot": (0, 8, 0)}), (1.6, {"rot": (0, -8, 0)})],
-})
+def pose(y=0.0, pitch=0.0, yaw=0.0, roll=0.0, head=(0.0, 0.0, 0.0), throat=0.0, tail=(0.0, 0.0), puff=0.0, legs=None):
+    """head: pitch, yaw, tilt. tail: the root's turn and the end's. puff: plus rounds the body, minus flattens it. legs: leg ->
+    (sweep: plus sends the foot forward, lift of the upper leg, how far the lower leg opens outward), in the world."""
+    out = {
+        "body": {"loc": (0, y, 0), "rot": (pitch, yaw, roll), "scale": (1 + 0.5 * abs(puff), 1 + puff, 1 + 0.3 * abs(puff))},
+        "head": {"rot": (head[0] - pitch * 0.6, head[1], head[2] - roll)},
+        "throat": {"scale": (1 + throat * 0.5, 1 + throat, 1 + throat * 0.5)},
+        "tail": {"rot": (-pitch * 0.8, tail[0], -roll)},
+        "tip": {"rot": (0, tail[1], 0)},
+    }
+    for leg, (s, _joints) in LEGS.items():
+        sweep, lift, open_ = (legs or {}).get(leg, (0.0, 0.0, 0.0))
+        out["leg_" + leg] = {"rot": (-pitch, sweep * s - yaw, lift * s - roll)}
+        out["shin_" + leg] = {"rot": (0, 0, (open_ - lift) * s)}
+    return out
 
-legs = {k: [] for k in LEGS}
-body, head, tail = [], [], []
-step = 0.2
-for i in range(6):
-    t = round(i * step, 4)
-    a = 1 if i % 2 == 0 else -1
-    legs["leg_fl"].append((t, {"rot": (38 * a, 0, 0), "loc": (0, 0.006 if a > 0 else 0.0, 0)}))
-    legs["leg_br"].append((t, {"rot": (38 * a, 0, 0), "loc": (0, 0.006 if a > 0 else 0.0, 0)}))
-    legs["leg_fr"].append((t, {"rot": (-38 * a, 0, 0), "loc": (0, 0.0 if a > 0 else 0.006, 0)}))
-    legs["leg_bl"].append((t, {"rot": (-38 * a, 0, 0), "loc": (0, 0.0 if a > 0 else 0.006, 0)}))
-    body.append((t, {"rot": (0, 7 * a, 5 * a), "loc": (0, 0.004 if i % 2 == 0 else 0.0, 0)}))
-    head.append((t, {"rot": (0, -9 * a, -3 * a)}))
-    tail.append((t, {"rot": (0, -14 * a, 0)}))
-life.cycle("move", 1.2, {"body": body, "head": head, "tail": tail, **legs})
 
-PUFF = {
-    "body": {"scale": (1.25, 1.25, 1.25), "loc": (0, 0.012, 0)},
-    "head": {"rot": (-8, 0, 0)},
-    "throat": {"scale": (1.3, 1.5, 1.3)},
-    "tail": {"rot": (-10, 0, 0)},
-}
-FLAT = {
-    "body": {"scale": (1.18, 0.42, 1.12), "loc": (0, -0.03, 0)},
-    "head": {"loc": (0, -0.03, 0.004), "rot": (-10, 0, 0)},
-    "throat": {"scale": (0.9, 0.7, 0.9)},
-    "tail": {"loc": (0, -0.018, 0), "rot": (12, 0, 0), "scale": (1, 0.6, 1)},
-}
-LEGFLAT = {"scale": (1.0, 0.3, 1.0), "loc": (0, -0.03, 0)}
-LEGPUFF = {"loc": (0, 0.006, 0), "scale": (1.0, 1.1, 1.0)}
-BREATH = {"body": {"scale": (1.2, 0.44, 1.14), "loc": (0, -0.03, 0)}}
-react = {}
-for bone in ("body", "head", "throat", "tail", "leg_fl", "leg_fr", "leg_bl", "leg_br"):
-    flat = FLAT.get(bone, LEGFLAT)
-    puff = PUFF.get(bone, LEGPUFF)
-    react[bone] = [(0, REST), (0.3, puff), (0.45, puff), (0.8, flat), (1.4, BREATH.get(bone, flat)), (2.0, flat)]
-life.oneshot("react", 2.0, react, loop_from=0.8)
+life.cycle("idle", 2.4, tracks([
+    (0, pose()), (5, pose(throat=0.28, puff=0.02)), (10, pose(head=(0, 14, 2), tail=(3, 5))), (14, pose(head=(2, 20, 4), throat=0.28, puff=0.02, tail=(5, 10))),
+    (24, pose(head=(3, 21, 4), tail=(6, 12))), (29, pose(head=(0, 12, 2), throat=0.28, puff=0.02, tail=(3, 8))), (36, pose(head=(0, -6, -1), tail=(-2, -2))),
+    (41, pose(head=(4, -18, -3), throat=0.28, puff=0.02, tail=(-5, -9))), (52, pose(head=(5, -20, -3), tail=(-6, -12))), (58, pose(head=(1, -10, -1), throat=0.2, tail=(-3, -7))),
+    (66, pose(tail=(0, -2))),
+]))
+
+# Five strides a clip. Opposite legs go together; a foot stands for half the stride and goes back evenly.
+STRIDES, SWEEP = 5, 34
+
+
+def step(phase):
+    p = phase % 1.0
+    if p < 0.5:
+        return (SWEEP * (1 - 4 * p), 0.0, 0.0)
+    q = (p - 0.5) * 2
+    return (-SWEEP * math.cos(math.pi * q), 30 * math.sin(math.pi * q), 3 * math.sin(math.pi * q))
+
+
+frames = []
+for i in range(36):
+    f = i / 36 * STRIDES
+    a, b = step(f), step(f + 0.5)
+    bend = math.cos(math.tau * f)
+    late = math.cos(math.tau * (f - 0.16))
+    later = math.cos(math.tau * (f - 0.32))
+    frames.append((i, pose(y=0.004 + 0.002 * math.cos(2 * math.tau * f), yaw=-8 * bend, roll=2.5 * bend, head=(0, 7 * bend, 0),
+                           tail=(13 * late, 17 * later), legs={"fl": a, "br": a, "fr": b, "bl": b})))
+life.cycle("move", 1.2, tracks(frames))
+
+STIFF = {leg: (0, -12, 6) for leg in LEGS}
+WIDE = {leg: (10 if leg[0] == "f" else -14, 6, 40) for leg in LEGS}
+FLAT = dict(y=-0.022, puff=-0.38, head=(-8, 0, 0), throat=-0.2, tail=(0, 0), legs=WIDE)
+life.oneshot("react", 2.0, tracks([
+    (0, pose()), (4, pose(y=0.016, puff=0.10, head=(8, 0, 0), throat=0.2, legs=STIFF)), (9, pose(y=0.020, pitch=2, puff=0.24, head=(12, 0, 0), throat=0.3, tail=(6, 10), legs=STIFF)),
+    (14, pose(y=0.019, pitch=2, puff=0.22, head=(12, 0, 0), throat=0.28, tail=(-6, -10), legs=STIFF)), (20, pose(**{**FLAT, "y": -0.025})), (24, pose(**FLAT)),
+    (42, pose(**{**FLAT, "puff": -0.34})), (57, pose(**FLAT)), (60, pose(**FLAT)),
+]), loop_from=0.8)
 
 life.finish()

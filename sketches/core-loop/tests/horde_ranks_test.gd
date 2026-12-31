@@ -19,6 +19,17 @@ class Flat:
 		return 0.0
 
 
+class Table:
+	var spatial_hash := SpatialHash.new()
+	var known: Array = []
+
+	func crowd_table() -> Table:
+		return self
+
+	func racks() -> Array:
+		return known
+
+
 class Ramp:
 	var passes := 0
 	var samples := 0
@@ -56,7 +67,8 @@ func _run() -> void:
 		await _swarm_flash(hz)
 		await _flight_clock(hz, Enemy.LodTier.MID)
 		await _flight_clock(hz, Enemy.LodTier.FAR)
-		await _bank_racks(hz)
+		await _bank_racks(hz, false)
+		await _bank_racks(hz, true)
 		_incoming(hz)
 		# A new middle pack can land on any tick of the steering cycle.
 		for slot in 16:
@@ -68,20 +80,25 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _bank_racks(hz: int) -> void:
+# `by_table`: the racks know of each other from the table that steps them, as in a run, and not from the index.
+func _bank_racks(hz: int, by_table: bool) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var target := Target.new()
 	var terrain := Flat.new()
 	var live := func(): return true
 	var grid := SpatialHash.new()
+	var table := Table.new()
 	var fleet := {"combat": {"spatial_hash": grid}}
+	if by_table:
+		fleet = {"combat": table}
 	var start := Vector3(0.0, Drone.HOVER, -27.0)
 	var drones: Array[Enemy] = []
 	var racks: Array[Swarm] = []
 	for group in 3:
 		var rack := Swarm.new(fleet)
 		racks.append(rack)
+		table.known.append(rack)
 		rack.facing = Vector3.BACK
 		for i in rack.size():
 			var drone := Drone.new()
@@ -108,11 +125,13 @@ func _bank_racks(hz: int) -> void:
 				gap = minf(gap, rack.centre.distance_to(peer.centre))
 		for drone in rack.drones:
 			error = maxf(error, drone.position.distance_to(rack.slot(drone.index)))
-	_t.check("Three overlapping racks find separate approaches at %d Hz" % hz,
+	_t.check("Three overlapping racks find separate approaches at %d Hz%s" % [hz, " by the table" if by_table else ""],
 		gap > 5.0 and distance < Swarm.STANDOFF + 1.0, str([gap, distance]))
-	_t.check("Each six-drone triangle stays assembled at %d Hz" % hz, error < 1.0, str(error))
+	_t.check("Each six-drone triangle stays assembled at %d Hz%s" % [hz, " by the table" if by_table else ""], error < 1.0, str(error))
 	for drone in drones:
 		drone.track_movement(null)
+	# The racks hold the table and the table holds them.
+	table.known.clear()
 	grid.clear()
 	stage.free()
 

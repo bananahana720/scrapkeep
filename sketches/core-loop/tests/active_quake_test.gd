@@ -254,4 +254,31 @@ func _run() -> void:
 	_t.eq("a press in the air counts two knocks", _fired, [[ID, 2]])
 	await _sim(Quake.AFTERSHOCK_WARN + 0.1)
 	_t.eq("and the ground knocks twice", _kind.knocks - knocks, 2)
+
+	# --- Saved-up pieces: only what was saved before the blast is cashed, not its own kills -----
+	@warning_ignore_start("unsafe_method_access")
+	for id: String in ["light_frame", "low_rider", "slipstream"]:
+		_game.ctx.run.remove_part(id)
+	var cashed: Array[Array] = []
+	ev.overflow_cashed.connect(func(id: String, pieces: int) -> void: cashed.append([id, pieces]))
+	for saved: int in [0, 2]:
+		_player.reset_to(_ground(0.0) + Vector3.UP)
+		await _sim(0.5)
+		for i: int in 3:
+			_enemy(_ground(2.0 + i * 0.6, 0.3 * i)).set("hp", 1.0)
+		_player.abilities.meter.locked = false
+		_player.abilities.meter.refund(_player.abilities.meter.CAP)
+		_rack.charges = 1
+		_rack.bonus = saved
+		cashed.clear()
+		var kills: int = _game.run.kills
+		await _press()
+		await _sim(0.6)
+		var _kills := _t.check("%d saved: the knock kills on a full meter" % saved, _game.run.kills > kills and _player.abilities.meter.full(),
+			"kills %d" % (_game.run.kills - kills))
+		var want: Array[Array] = []
+		if saved > 0:
+			want.append([ID, saved])
+		var _cashed := _t.eq("%d saved: the killing knock cashes just those" % saved, cashed, want)
+	@warning_ignore_restore("unsafe_method_access")
 	quit(_t.verdict())

@@ -4,6 +4,7 @@ const InPieces := preload("res://src/core/in_pieces.gd")
 const WorkerLine := preload("res://src/core/worker_line.gd")
 const NoProgress := preload("res://src/core/no_progress.gd")
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
+const ColourHelp := preload("res://src/presentation/colour_help.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -26,6 +27,7 @@ const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const SaveFolder := preload("res://src/core/save_folder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
@@ -303,7 +305,7 @@ var progress
 var _progress_ready := false
 var storage_dir := "user://"
 var run_store_path := ""
-var _settings_store
+var _settings_store: SettingsStore
 
 var _pause_toggled := false
 var _notes_held := false
@@ -316,6 +318,7 @@ var _slow := 1.0
 var last_device := "kbm"
 var frame_smoothing := true
 var wide_picture := true
+var text_size := 1.0
 var _menu_held := false
 const SELF_PLAY := "res://tools/self_play.gd"
 const HELD_UNNAMED := Bindings.HELD_UNNAMED
@@ -664,6 +667,7 @@ func _read_dev_flags() -> void:
 	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
 	dev = dev or sandbox or _launch_flag("--dev")
 	Thunder.on = not _launch_flag(Thunder.FLAG)
+	TornTools.on = not _launch_flag(TornTools.FLAG)
 
 
 func _prepare_menu_core() -> void:
@@ -1105,7 +1109,7 @@ func _finish_gameplay_ready() -> void:
 	_gameplay_ready = true
 	_gameplay_setup_step = -1
 	set_reduced_motion(_reduced_motion_cached)
-	set_reduce_flashes(FlashGuard.on)
+	set_reduce_flashes(FlashGuard.on, FlashGuard.soft)
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
@@ -2933,9 +2937,10 @@ func reset_bindings() -> void:
 		camera.apply_look_settings(store)
 
 
-func settings_store(reload := false) -> Variant:
+func settings_store(reload := false) -> SettingsStore:
 	if _settings_store == null:
 		_settings_store = SettingsStore.new(storage_dir)
+		var _heard := _settings_store.changed.connect(_show_setting)
 	elif reload:
 		_settings_store.load_saved()
 	return _settings_store
@@ -2943,15 +2948,47 @@ func settings_store(reload := false) -> Variant:
 
 func apply_saved_display(args: Array = []) -> void:
 	var launch: Array = args if not args.is_empty() else Array(AppShell.cli_args(true))
-	var saved = settings_store(true)
+	var saved := settings_store(true)
 	if not launch.any(func(arg): return String(arg).begins_with("--preset=") and String(arg).trim_prefix("--preset=") in QUALITY_PRESETS):
 		set_quality(saved.quality())
 	if launches_fullscreen(saved.fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
-	set_reduced_motion(saved.reduced_motion())
-	set_reduce_flashes(saved.reduce_flashes())
-	set_frame_smoothing(saved.frame_smoothing())
-	set_wide_picture(saved.wide_picture())
+	for id: String in [SettingsStore.REDUCED_MOTION, SettingsStore.REDUCE_FLASHES, SettingsStore.FRAME_SMOOTHING, SettingsStore.WIDE_PICTURE,
+			SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP]:
+		_show_setting(id)
+	# Only what the player chose: a start that asks the engine for its own pace keeps it.
+	for id: String in [SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT]:
+		if saved.display.has(id):
+			_show_setting(id)
+
+
+# What the store holds under this name, put to work.
+func _show_setting(id: String) -> void:
+	var saved := settings_store()
+	match id:
+		SettingsStore.FULLSCREEN:
+			set_fullscreen(saved.fullscreen())
+		SettingsStore.QUALITY:
+			set_quality(saved.quality())
+		SettingsStore.REDUCED_MOTION:
+			set_reduced_motion(saved.reduced_motion())
+		SettingsStore.REDUCE_FLASHES:
+			set_reduce_flashes(saved.reduce_flashes(), saved.flash_step() == 1)
+		SettingsStore.FRAME_SMOOTHING:
+			set_frame_smoothing(saved.frame_smoothing())
+		SettingsStore.WIDE_PICTURE:
+			set_wide_picture(saved.wide_picture())
+		SettingsStore.TEXT_SIZE:
+			set_text_size(saved.shown(id))
+		SettingsStore.COLOUR_HELP:
+			set_colour_help(saved.shown(id) >= 0.5)
+		SettingsStore.VSYNC:
+			set_vsync(saved.shown(id) >= 0.5)
+		SettingsStore.FRAME_LIMIT:
+			set_frame_limit(int(saved.shown(id)))
+		_:
+			if id == SettingsStore.VIEW_ADD or SettingsStore.LOOK_DEFAULTS.has(id):
+				apply_look()
 
 
 func set_quality(level: int) -> void:
@@ -3042,8 +3079,9 @@ func _tell_comfort_followers() -> void:
 		get_tree().call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
 
 
-func set_reduce_flashes(on: bool) -> void:
+func set_reduce_flashes(on: bool, soft := false) -> void:
 	FlashGuard.on = on
+	FlashGuard.soft = on and soft
 	_tell_comfort_followers()
 	if is_inside_tree() and ResourceLoader.has_cached(FX_LIBRARY_PATH):
 		var fx_lib := load(FX_LIBRARY_PATH) as Script
@@ -3058,6 +3096,31 @@ func set_frame_smoothing(on: bool) -> void:
 		if arg == "--smoothing=0" or arg == "--smoothing=1":
 			smooth = arg == "--smoothing=1"
 	_smooth(smooth)
+
+
+func set_vsync(on: bool) -> void:
+	if test_mode or not _windowed():
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
+
+
+# 0 is no limit.
+func set_frame_limit(frames: int) -> void:
+	Engine.max_fps = frames
+
+
+func set_colour_help(on: bool) -> void:
+	var help := get_node_or_null("ColourHelp")
+	if on and help == null:
+		add_child(ColourHelp.new())
+	elif not on and help != null:
+		help.free()
+
+
+func set_text_size(size: float) -> void:
+	text_size = size
+	if is_inside_tree():
+		SettingsStore.hold_text_size(get_tree().root, size, size)
 
 
 func set_wide_picture(on: bool) -> void:
