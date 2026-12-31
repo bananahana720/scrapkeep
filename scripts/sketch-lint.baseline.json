@@ -3149,7 +3149,7 @@
     "sketches/core-loop/src/combat/cable_crew.gd": 1,
     "sketches/core-loop/src/combat/caisson_rig.gd": 1,
     "sketches/core-loop/src/combat/camp_work.gd": 1,
-    "sketches/core-loop/src/combat/chaser.gd": 2,
+    "sketches/core-loop/src/combat/chaser.gd": 1,
     "sketches/core-loop/src/combat/codex_entries.gd": 2,
     "sketches/core-loop/src/combat/combat.gd": 17,
     "sketches/core-loop/src/combat/damage_door.gd": 1,
