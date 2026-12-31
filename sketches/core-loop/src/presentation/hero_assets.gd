@@ -3021,6 +3021,7 @@ func _tuck_chunks() -> void:
 			batch.refresh()
 
 
+# The gate itself says how rare it is, so the unseen one that stands ready is dressed as well.
 func _dress_gate(gate) -> void:
 	if not is_instance_valid(gate) or not (gate is Node3D) or not gate.is_inside_tree() or gate.has_node("HeroArch"):
 		return
