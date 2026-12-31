@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { bareCode, judgeRun, planProof, prove, readLines, takeOut } from "./prove-check.mjs";
+import { bareCode, isToolCode, judgeRun, planProof, prove, readLines, takeOut } from "./prove-check.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
 const own = "sketches/core-loop/tests/rig_test.gd";
@@ -47,6 +47,11 @@ test("the game is proven by a test of the game, the tools by a test of the tools
   assert.deepEqual(plan([wheel, ...both]).tries, [own]);
   assert.deepEqual(plan([change("scripts/a.mjs", "a", "b"), ...both]).tries, [node]);
   assert.deepEqual(plan([wheel, change(node, "", "")]).tries, [node]);
+});
+
+test("the cloud's setup is a tool too: its change can be taken out", () => {
+  assert.equal(isToolCode("tools/cloud/setup.sh"), true);
+  assert.equal(isToolCode("tools/cloud/README.md"), false);
 });
 
 test("new tests are tried first, then the quick ones; a deleted one is none", () => {
