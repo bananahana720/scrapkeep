@@ -17,6 +17,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
+const HotWire := preload("res://src/combat/hot_wire.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
@@ -304,7 +305,7 @@ var last_micro_mutation := {}
 var last_cross_synergy := {}
 var _micro_counts := {}
 var _cross_counts := {}
-var _hot_wire_cd := {}
+var _hot_wire := HotWire.new()
 var _det_cord_queue: Array = []
 var _tether_live := {}
 var _live_bus_charged_until := -1.0
@@ -1105,7 +1106,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if not _boss_add_ids.is_empty(): _boss_add_ids.erase(id)
 		if not _pendulum_zapped.is_empty(): _pendulum_zapped.erase(id)
 		if not _pulled_recent.is_empty(): _pulled_recent.erase(id)
-		if not _hot_wire_cd.is_empty(): _hot_wire_cd.erase(id)
+		_hot_wire.forget(id)
 		if ally_husks != null and ghost_shift_unlocked():
 			ally_husks.record_wreck(enemy)
 		if eb != null and eb.leads_pack and not eb.ringed_out and source != "fuse":
@@ -7367,7 +7368,7 @@ func on_consumable_used(consumable_id: String, at := Vector3.INF) -> Dictionary:
 
 
 func _reset_grapple_muts_state(clear_counts := false) -> void:
-	_hot_wire_cd.clear()
+	_hot_wire.let_go()
 	_det_cord_queue.clear()
 	_tether_live.clear()
 	_live_bus_charged_until = -1.0
@@ -7488,7 +7489,7 @@ func _on_grapple_fired_muts(anchor: Vector3) -> void:
 	if ctx == null or ctx.flow == null or not ctx.flow.in_play():
 		return
 	_sync_grapple_mutations()
-	_hot_wire_cd.clear()
+	_hot_wire.let_go()
 	var ball: Vector3 = ctx.player.ball_position()
 	var vel: Vector3 = ctx.player.state.velocity
 	var kit = ctx.player.kit
@@ -7556,7 +7557,7 @@ func _is_powered_world_prop(body: Node3D, anchor: Vector3) -> bool:
 
 
 func _on_grapple_released_muts() -> void:
-	_hot_wire_cd.clear()
+	_hot_wire.let_go()
 	if ctx != null and ctx.destructibles != null and ctx.destructibles.has_method("set_swing_heft_bonus"):
 		ctx.destructibles.set_swing_heft_bonus(0)
 	if _tether_live.is_empty():
@@ -7721,8 +7722,10 @@ func _step_grapple_mutations(delta: float, enemies: Array) -> void:
 	_try_charge_live_bus(body, anchor, ball)
 
 	var taut := _tether_is_taut(kit, ball, anchor)
-	if has_grapple_mutation("hot_wire") and taut:
-		_step_hot_wire(ball, anchor, enemies)
+	if has_grapple_mutation("hot_wire"):
+		_hot_wire.follow(ball, anchor, delta)
+		if taut:
+			_step_hot_wire(ball, anchor, body, enemies)
 	if has_grapple_mutation("dragnet_siphon"):
 		_step_dragnet_siphon(delta, ball, anchor)
 	if has_grapple_mutation("tether_slam"):
@@ -7733,12 +7736,11 @@ func _step_grapple_mutations(delta: float, enemies: Array) -> void:
 		ctx.destructibles.set_swing_heft_bonus(0)
 
 
-func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
+func _step_hot_wire(ball: Vector3, anchor: Vector3, hooked: Node3D, enemies: Array) -> void:
 	var row := _grapple_mut_row("hot_wire")
 	var width := float(row.get("line_width_m", 1.6))
 	var float_reach := float(row.get("float_reach_m", 2.2))
-	var cd := float(row.get("hit_cooldown_s", 0.35))
-	var dmg := maxf(float(row.get("damage_base", 24.0)), _weapon_hit() * 1.15) * heft()
+	var dmg := maxf(float(row.get("damage_base", 48.0)), _weapon_hit() * 2.3) * heft()
 	var sliced_enemies := 0
 	var popped_floats := 0
 	for enemy in enemies:
@@ -7758,16 +7760,16 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
 						popped_floats += 1
 		if _fights_posture(enemy) or _target_class(enemy) in ["Warden", "boss"]:
 			continue
+		if hooked != null and (enemy == hooked or enemy.is_ancestor_of(hooked)):
+			continue
 		var eid: int = enemy.get_instance_id()
-		if _clock < float(_hot_wire_cd.get(eid, -INF)):
-			continue
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, ball, anchor)
-		if closest.distance_to(enemy.global_position) > width + _hull(enemy):
+		var deep := _hot_wire.cut(eid, closest, closest.distance_to(enemy.global_position), width + _hull(enemy))
+		if deep <= 0.0:
 			continue
-		_hot_wire_cd[eid] = _clock + cd
 		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
 		effects.spark(closest, Palette.AMBER)
-		_hit(enemy, SYNERGY, dmg, enemy.global_position - closest, 6.0, "", "item_proc", "proc")
+		_hit(enemy, SYNERGY, dmg * deep, enemy.global_position - closest, 6.0, "", "item_proc", "proc")
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
 			_heated[eid] = {"glow": _clock + HEAT_GLOW, "ready": float(_heated.get(eid, {}).get("ready", -INF))}
 		sliced_enemies += 1
