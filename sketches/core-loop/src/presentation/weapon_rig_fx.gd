@@ -52,7 +52,8 @@ var _cfg_spin_kick := SPIN_KICK
 var _cfg_spin_decay := SPIN_DECAY
 var _cfg_heat_kick := HEAT_KICK
 var _cfg_heat_decay := HEAT_DECAY
-var _cfg_heat_tint := Color("e0963b")
+# Null is the trunk's own glow.
+var _cfg_heat_tint: Variant = null
 
 static var _mesh_cache := {}
 
@@ -66,7 +67,7 @@ func apply_feel_profile(profile: Resource) -> void:
 		_cfg_spin_decay = SPIN_DECAY
 		_cfg_heat_kick = HEAT_KICK
 		_cfg_heat_decay = HEAT_DECAY
-		_cfg_heat_tint = Color("e0963b")
+		_cfg_heat_tint = null
 		return
 	_cfg_recoil_kick = float(profile.rig_recoil_kick)
 	_cfg_recoil_return_s = maxf(float(profile.rig_recoil_return_s), 0.05)
@@ -285,7 +286,10 @@ func _apply_heat_glow() -> void:
 	var rest_energy := 0.22
 	var peak_energy := lerpf(rest_energy, 2.1, _heat)
 	var safe_energy := FlashGuard.spike(rest_energy, peak_energy)
-	var hot_col := _cfg_heat_tint.lerp(Palette.AMBER, clampf(_heat * 0.65, 0.0, 1.0))
+	var hot_col := Palette.COPPER.lerp(Palette.AMBER, clampf(_heat * 1.15, 0.0, 1.0))
+	if _cfg_heat_tint is Color:
+		var tint: Color = _cfg_heat_tint
+		hot_col = tint.lerp(Palette.AMBER, clampf(_heat * 0.65, 0.0, 1.0))
 	for mat in _heat_materials:
 		if not is_instance_valid(mat):
 			continue

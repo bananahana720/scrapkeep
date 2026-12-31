@@ -109,7 +109,7 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.0, 1.0, 0.05) var mounted_recoil_mult: float = 0.0
 @export_range(0.0, 18.0, 0.5) var air_up_cap_mps: float = 10.0
 @export_range(0.2, 1.0, 0.02) var air_recoil_decay: float = 0.72
-@export_range(16.0, 55.0, 1.0) var speed_cap_mps: float = 40.0
+@export_range(16.0, 40.0, 1.0) var speed_cap_mps: float = 40.0
 @export var piton_cancels_recoil: bool = false
 @export_range(1.0, 1.5, 0.05) var piton_reach_mult: float = 1.0
 
@@ -140,6 +140,8 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.8, 1.8, 0.05) var skip_damage_mult: float = 1.15
 @export_range(0.8, 1.8, 0.05) var alt_skip_damage_mult: float = 1.25
 @export_range(0, 3, 1) var skip_chain_bonus: int = 0
+## A timed shot marks the machine it hits; ramming it sends the lightning on through this many others. 0: no mark.
+@export_range(0, 6, 1) var timed_ram_jumps: int = 0
 @export_range(0.0, 1.0, 0.05) var skip_home_turn: float = 0.0
 @export_range(0.0, 40.0, 1.0) var skip_home_reach_m: float = 16.0
 @export_range(0, 5, 1) var base_pierce_bonus: int = 0
@@ -158,7 +160,6 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.5, 4.0, 0.1) var arc_r_start_m: float = 1.3
 @export_range(2.0, 12.0, 0.2) var arc_r_end_m: float = 5.6
 @export var sticky_speed_range: Vector2 = Vector2(14.0, 32.0)
-@export var sticky_loft_deg_range: Vector2 = Vector2(12.0, 22.0)
 @export_range(0.1, 0.95, 0.02) var sticky_restitution: float = 0.52
 @export_range(0.1, 0.95, 0.05) var sticky_stick_normal_y: float = 0.55
 @export_range(1.0, 1.8, 0.05) var sticky_bank_bonus_mult: float = 1.25
@@ -218,9 +219,6 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.05, 0.60, 0.02) var rig_heat_kick: float = 0.24
 @export_range(0.15, 1.20, 0.05) var rig_heat_decay: float = 0.55
 @export var rig_heat_tint: Color = Color("e0963b")
-@export_range(0.0, 8.0, 0.2) var reticle_bloom_px: float = 2.4
-@export_range(0.06, 0.45, 0.02) var reticle_bloom_return_s: float = 0.16
-@export_range(0.0, 14.0, 0.5) var reticle_bloom_cap_px: float = 8.0
 
 
 func validate() -> Array[String]:

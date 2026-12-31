@@ -108,6 +108,11 @@ const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const ARC_MARK_FRACTION := 0.10
 const ARC_MARK_SECONDS := 5.0
 const ARC_MARK_KIND := "arc"
+# A timed shot leaves its mark live this long: ram the machine and the lightning goes on through the others.
+const LIVE_MARK_SECONDS := 3.0
+const LIVE_MARK_RANGE_M := 11.0
+const LIVE_MARK_SHARE := 0.6
+const LIVE_MARK_FALLOFF := 0.85
 const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
@@ -1212,12 +1217,16 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	_sync_tick_counters()
 	_tick_strikes += 1
 	var outer := _by_hand
+	var live_jumps := _spend_live_mark(enemy) if is_contact_kind and source == "" else 0
+	var struck_at := enemy.global_position
 	_by_hand = outer or not (source in BY_ITSELF or _classify_source(kind, source if source != "" else _forced_source) in BY_ITSELF)
 	if _by_hand and eb != null:
 		eb.note_hand()
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
 	_by_hand = outer
+	if live_jumps > 0:
+		_ram_the_live_mark(enemy, struck_at, float((hit.get("result", {}) as Dictionary).get("dealt", 0.0)), live_jumps)
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -2655,7 +2664,7 @@ func _recoil_opts(feel: Resource) -> Dictionary:
 # The gun's lit window. Only a shot fired in it kicks the ball on; every other shot is plain and lands just as true.
 static func timed_shot(shot_desc: Dictionary) -> bool:
 	return String(shot_desc.get("kind", "")) in [WeaponDriver.SHOT_OVERCHARGE, WeaponDriver.SHOT_SHORT_CIRCUIT, WeaponDriver.SHOT_PHASE_SNAP,
-			WeaponDriver.SHOT_AUDIT_CLOSE, WeaponDriver.SHOT_BEAT_3] \
+			WeaponDriver.SHOT_AUDIT_CLOSE, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_BEAT_3] \
 		or ["heat_seam", "sixth_hot", "primer_hot", "breech_primed"].any(func(key: String) -> bool: return bool(shot_desc.get(key, false)))
 
 
@@ -2790,6 +2799,8 @@ func stamp_ballistic_bolt(rec: Dictionary, feel: Resource, shot_desc: Dictionary
 		rec["pierce"] = int(rec.get("pierce", 0)) + extra_p
 	if int(feel.pierce_on_weakpoint) > 0:
 		rec["pierce_on_weakpoint"] = int(feel.pierce_on_weakpoint)
+	if int(feel.timed_ram_jumps) > 0 and timed_shot(shot_desc):
+		rec["live_mark_jumps"] = int(feel.timed_ram_jumps)
 	rec["pierce_speed_keep"] = float(feel.pierce_speed_keep)
 	rec["pierce_damage_keep"] = float(feel.pierce_damage_keep)
 	rec["pierce_plating_shred_bonus"] = float(feel.pierce_plating_shred_bonus)
@@ -2946,10 +2957,11 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 				rec["pinch_bonus_mult"] = float(feel.pinch_bonus_mult)
 			bolts.fire(rec)
 	elif use_bal and delivery == WeaponFeelProfile.DELIVERY_PINCH:
-		var focus_d := clampf(ball.distance_to(point), float(feel.pinch_range_m.x), float(feel.pinch_range_m.y))
+		var focus_d := minf(muzzle.distance_to(point), float(feel.pinch_range_m.y))
 		var idx := 0
 		for entry in layout:
-			var rec := _bolt_record(weapon, p, entry, muzzle, reach, damage, source, shot)
+			# Both bolts of the pair meet on the crosshair, so neither keeps the fan's own angle.
+			var rec := _bolt_record(weapon, p, {"dir": forward, "centre": entry["centre"], "phase": entry["phase"]}, muzzle, reach, damage, source, shot)
 			rec["knock"] = float(rec["knock"]) * knock_mult
 			if extra_pierce > 0:
 				rec["pierce"] = int(rec["pierce"]) + extra_pierce
@@ -3645,6 +3657,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		_resolve_rivet_armor_ricochet(bolt, enemy, point, part)
 	if bolt["chain_jumps"] > 0:
 		_chain(enemy, from, bolt)
+	if int(bolt.get("live_mark_jumps", 0)) > 0 and feels and is_instance_valid(enemy) and not enemy.is_dead():
+		_set_mark_live(enemy, int(bolt["live_mark_jumps"]))
 	if orbitals != null:
 		orbitals.on_bolt_hit(bolt, enemy, point, part)
 
@@ -5250,8 +5264,62 @@ func _arc_mark(enemy: Node3D) -> void:
 	var parent_scale: Vector3 = enemy.global_basis.get_scale()
 	mark.scale = Vector3(radius / maxf(parent_scale.x, 0.0001), 1.0, radius / maxf(parent_scale.z, 0.0001))
 	mark.set_instance_shader_parameter("left", 1.0)
+	var before: Dictionary = _exposed.get(_arc_key(id), {})
 	_exposed[_arc_key(id)] = {"kind": ARC_MARK_KIND, "id": id, "until": _clock + ARC_MARK_SECONDS,
-		"window": ARC_MARK_SECONDS, "radius": radius, "mark": mark}
+		"window": ARC_MARK_SECONDS, "radius": radius, "mark": mark,
+		"live_until": before.get("live_until", -INF), "jumps": before.get("jumps", 0)}
+
+
+func _set_mark_live(enemy: Node3D, jumps: int) -> void:
+	if not _arc_marked(enemy):
+		_arc_mark(enemy)
+	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
+	row["live_until"] = _clock + LIVE_MARK_SECONDS
+	row["jumps"] = jumps
+	# The ground ring alone is lost at speed, so a live mark also rings the machine at its middle.
+	var mark := row["mark"] as MeshInstance3D
+	var belt := mark.get_node_or_null("Live") as MeshInstance3D
+	if belt == null:
+		belt = MeshInstance3D.new()
+		belt.name = "Live"
+		belt.mesh = _arc_ring()
+		mark.add_child(belt)
+	belt.position = Vector3.UP * _hull(enemy)
+	belt.scale = Vector3(1.25, 4.0, 1.25)
+	belt.visible = true
+
+
+func live_mark_left(enemy: Node3D) -> float:
+	if not _arc_marked(enemy):
+		return 0.0
+	return maxf(0.0, float((_exposed[_arc_key(enemy.get_instance_id())] as Dictionary).get("live_until", -INF)) - _clock)
+
+
+func _spend_live_mark(enemy: Node3D) -> int:
+	if _exposed.is_empty() or live_mark_left(enemy) <= 0.0:
+		return 0
+	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
+	row["live_until"] = -INF
+	_hide_live_belt(row)
+	return int(row["jumps"])
+
+
+static func _hide_live_belt(row: Dictionary) -> void:
+	var mark: Variant = row.get("mark")
+	if not is_instance_valid(mark):
+		return
+	var belt := (mark as Node3D).get_node_or_null("Live") as MeshInstance3D
+	if belt != null:
+		belt.visible = false
+
+
+# The harder the ram, the harder the lightning, so rolling fast into the marked machine is what pays.
+func _ram_the_live_mark(enemy: Node3D, at: Vector3, dealt: float, jumps: int) -> void:
+	if dealt <= 0.0:
+		return
+	effects.ring(at, 2.4, Palette.ARC)
+	_chain(enemy, at, {"damage": dealt * LIVE_MARK_SHARE, "chain_jumps": jumps, "chain_range": LIVE_MARK_RANGE_M,
+		"chain_falloff": LIVE_MARK_FALLOFF, "color": Palette.ARC, "kind": ARC_MARK_KIND, "knock": 10.0, "source": "special"})
 
 
 static func arc_mark_view() -> MeshInstance3D:
@@ -5287,6 +5355,7 @@ static func _arc_ring() -> ArrayMesh:
 func _drop_exposed(key) -> void:
 	var row = _exposed.get(key)
 	if row is Dictionary:
+		_hide_live_belt(row)
 		var mark = row.get("mark")
 		if is_instance_valid(mark):
 			if mark.get_parent() != null:
@@ -5313,6 +5382,8 @@ func _step_cannon_exposure() -> void:
 			_drop_exposed(key)
 		elif is_instance_valid(mark):
 			mark.set_instance_shader_parameter("left", left / float(row["window"]))
+			if row.has("live_until") and float(row["live_until"]) <= _clock:
+				_hide_live_belt(row)
 
 const LINE_LOAD_SECONDS := 4.0
 const LINE_REEL_DAMAGE := 10.0
@@ -5957,16 +6028,12 @@ func _throw_landing(f: float, held_s := -1.0) -> Dictionary:
 	return {"point": hit["position"], "blocked": false, "tail_drop": tail_drop}
 
 
-func _sticky_ballistic_opts(feel: Resource, frac: float, primer_hot: bool) -> Dictionary:
-	var aim_fwd: Vector3 = ctx.aim_forward()
-	var aim_d: Vector3 = aim_fwd.normalized() if aim_fwd.length_squared() > 0.01 else _flat_aim()
-	var vel := Sticky.ballistic_launch_velocity(aim_d, ctx.player.state.velocity, frac, {
-		"speed_range": feel.sticky_speed_range,
-		"loft_deg_range": feel.sticky_loft_deg_range,
-		"primer_hot": primer_hot,
-		"inherit_fwd_share": float(feel.inherit_fwd_share),
-		"inherit_lat_share": 0.0,
-	})
+func _sticky_ballistic_opts(feel: Resource, landing: Vector3, frac: float, primer_hot: bool) -> Dictionary:
+	# Thrown onto the landing ring: a longer hold and a hot primer make the throw flatter and quicker, never longer than the ring.
+	var origin := _throw_origin()
+	var pace := lerpf(feel.sticky_speed_range.x, feel.sticky_speed_range.y, clampf(frac, 0.0, 1.0)) * (1.25 if primer_hot else 1.0)
+	var flight := clampf(origin.distance_to(landing) / pace, 0.2, 1.4)
+	var vel := (landing - origin) / flight + Vector3.UP * (0.5 * float(feel.gravity_mps2) * flight)
 	return {
 		"velocity": vel,
 		"gravity": float(feel.gravity_mps2),
@@ -5975,6 +6042,7 @@ func _sticky_ballistic_opts(feel: Resource, frac: float, primer_hot: bool) -> Di
 		"stick_normal_y": float(feel.sticky_stick_normal_y),
 		"bank_bonus_mult": float(feel.sticky_bank_bonus_mult),
 		"primer_hot": primer_hot,
+		"flight": flight,
 		"max_flight": 2.4,
 	}
 
@@ -5985,8 +6053,8 @@ func _draw_throw(landing: Dictionary, frac := -1.0, primer_hot := false) -> void
 	var feel: Resource = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
 	var pts: PackedVector3Array
 	if feel != null and bool(feel.recoil_ballistics_enabled) and not bool(landing.get("tail_drop", false)) and frac >= 0.0:
-		var bopts := _sticky_ballistic_opts(feel, frac, primer_hot)
-		pts = Sticky.arc_points_ballistic(_throw_origin(), bopts["velocity"], 0.95, float(bopts["gravity"]))
+		var bopts := _sticky_ballistic_opts(feel, at, frac, primer_hot)
+		pts = Sticky.arc_points_ballistic(_throw_origin(), bopts["velocity"], bopts["flight"], float(bopts["gravity"]))
 	else:
 		pts = Sticky.arc_points(_throw_origin(), at)
 	ctx.player.indicator.set_shape("weapon", ctx.player.yours({"kind": "arc",
@@ -6020,7 +6088,7 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false, frac :
 	devices.set_cap(Devices.STICKY, live_cap if sticky.waits else live_cap * count)
 	var feel: Resource = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
 	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled) and not tail_drop
-	var bopts := _sticky_ballistic_opts(feel, frac, primer_hot) if use_bal else {}
+	var bopts := _sticky_ballistic_opts(feel, landing, frac, primer_hot) if use_bal else {}
 	var eff_win: Vector2 = weapon_driver.state_snapshot().get("window_range", p.window_s if p != null else Vector2.ZERO)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
 	for i in count:
@@ -8690,6 +8758,7 @@ func _resolve_rivet_wall_ricochet(bolt: Dictionary, at: Vector3) -> void:
 		if to_pt.length_squared() > 0.0001:
 			var dir := to_pt.normalized()
 			bolt["dir"] = dir
+			bolt["vel_dir"] = dir
 			var up_hint := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 			bolt["right"] = dir.cross(up_hint).normalized()
 			bolt["up"] = (bolt["right"] as Vector3).cross(dir).normalized()

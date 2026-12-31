@@ -183,30 +183,6 @@ static func arc_points(origin: Vector3, landing: Vector3) -> PackedVector3Array:
 	return points
 
 
-static func ballistic_launch_velocity(aim_dir: Vector3, player_vel: Vector3, frac: float, opts: Dictionary = {}) -> Vector3:
-	var dir := aim_dir.normalized() if aim_dir.length_squared() > 0.0001 else Vector3.FORWARD
-	var spd_range: Vector2 = opts.get("speed_range", Vector2(14.0, 32.0))
-	var loft_range: Vector2 = opts.get("loft_deg_range", Vector2(12.0, 22.0))
-	var f := clampf(frac, 0.0, 1.0)
-	var spd := lerpf(spd_range.x, spd_range.y, f)
-	if bool(opts.get("primer_hot", false)):
-		spd *= float(opts.get("primer_speed_mult", 1.25))
-	var loft_deg := lerpf(loft_range.x, loft_range.y, f) + float(opts.get("loft_climb_deg", 0.0))
-	var right := dir.cross(Vector3.UP)
-	var lofted := dir.rotated(right.normalized(), deg_to_rad(loft_deg)) if right.length_squared() > 0.0001 else dir
-	var vel := lofted.normalized() * spd
-	var fwd_share := float(opts.get("inherit_fwd_share", 0.55))
-	var lat_share := float(opts.get("inherit_lat_share", 0.55))
-	var h_vel := Vector3(player_vel.x, 0.0, player_vel.z)
-	var h_dir := Vector3(dir.x, 0.0, dir.z)
-	if h_dir.length_squared() > 0.0001:
-		var hn := h_dir.normalized()
-		var fwd_v := h_vel.dot(hn)
-		var lat_v := h_vel - hn * fwd_v
-		vel += hn * maxf(fwd_v, 0.0) * fwd_share + lat_v * lat_share
-	return vel
-
-
 static func arc_points_ballistic(origin: Vector3, velocity: Vector3, max_t := 1.1, gravity := GRAVITY) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	for i in ARC_POINTS + 1:

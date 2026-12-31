@@ -425,14 +425,6 @@ func _test_ballistics_clock_invariance() -> void:
 	var right_at: Vector3 = Bolts.eval_leg(right_bolt, 0.3)["pos"]
 	_t.check("Patch twin pinch bolts converge cleanly at focus distance (18 m)", absf(left_at.x - right_at.x) < 0.01, "left=%.4f right=%.4f" % [left_at.x, right_at.x])
 
-	# Sticky ballistic velocity inheritance + arc points.
-	var kopts := {"speed_range": Vector2(18.0, 32.0), "loft_deg_range": Vector2(12.0, 26.0), "inherit_fwd_share": 0.45, "inherit_lat_share": 0.25}
-	var v_still := Sticky.ballistic_launch_velocity(Vector3.FORWARD, Vector3.ZERO, 0.5, kopts)
-	var v_moving := Sticky.ballistic_launch_velocity(Vector3.FORWARD, Vector3.FORWARD * 16.0, 0.5, kopts)
-	_t.check("Kest ballistic throw inherits rolling velocity", v_moving.length() > v_still.length() + 4.0, "still=%.2f moving=%.2f" % [v_still.length(), v_moving.length()])
-	var pts := Sticky.arc_points_ballistic(Vector3.UP * 2.0, v_moving, 0.9, 22.0)
-	_t.check("Kest ballistic preview arc generates parabolic curve", pts.size() >= 10 and pts[pts.size() - 1].z < pts[0].z, str(pts.size()))
-
 
 # --- 4. Tactile Audio Recipes & AimReticle Patch + Hardware Instruments ------------------------
 
@@ -569,6 +561,46 @@ func _test_kick(game, yard: Vector3) -> void:
 	_t.eq("aiming up never presses the ball down", kick.call(Vector3.UP, timed, 18.0, true), Vector3.ZERO)
 
 
+# A timed lightning shot marks the machine it hits. The ram on it sends the lightning on, once, and harder for a harder ram.
+func _test_live_mark(game, sandbox: Node, marked: Node3D) -> void:
+	var combat = game.combat
+	var feel: Resource = WeaponFeelRegistry.raw_profile_for("arc_caster")
+	var others: Array[Node3D] = []
+	for i in 2:
+		var other: Node3D = sandbox.spawn("chaser")
+		other.set_physics_process(false)
+		other.global_position = marked.global_position + Vector3(4.0 * (i + 1), 0.0, 0.0)
+		others.append(other)
+	combat._enemy_group_dirty = true
+	var hp := func() -> float: return others.reduce(func(sum: float, e: Node3D) -> float: return sum + maxf(0.0, float(e.hp)), 0.0)
+	for body: Node3D in others + [marked]:
+		body.hp = 9000.0
+	var shoot := func(kind: String) -> void:
+		var rec := {"dir": Vector3.FORWARD, "max_dist": 40.0, "damage": 1.0}
+		combat.stamp_ballistic_bolt(rec, feel, {"kind": kind}, Vector3.ZERO)
+		if int(rec.get("live_mark_jumps", 0)) > 0:
+			combat._set_mark_live(marked, int(rec["live_mark_jumps"]))
+	var ram := func(speed: float) -> float:
+		var before: float = hp.call()
+		combat.strike(marked, "ram", speed)
+		return before - float(hp.call())
+	shoot.call(WeaponDriver.SHOT_CHARGED)
+	_t.eq("a ram after a mistimed shot stays on its machine", ram.call(24.0), 0.0)
+	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
+	_t.check("a timed shot marks its machine", combat.live_mark_left(marked) > 2.9)
+	var soft: float = ram.call(14.0)
+	_t.check("the ram on a marked machine sends the lightning on", soft > 0.0, "%.1f" % soft)
+	_t.eq("one mark serves one ram", ram.call(24.0), 0.0)
+	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
+	var hard: float = ram.call(28.0)
+	_t.check("a harder ram sends more", hard > soft * 1.2, "%.1f against %.1f" % [hard, soft])
+	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
+	combat._clock += combat.LIVE_MARK_SECONDS + 0.1
+	_t.eq("a mark left too long is spent", ram.call(24.0), 0.0)
+	for other: Node3D in others:
+		other.queue_free()
+
+
 # However fast the ball rolls and whichever way, each gun's bolt passes through what the crosshair was on.
 func _test_lands_on_crosshair(game) -> void:
 	for id: String in ["arc_caster", "pylon_turret", "rapid_laser", "forked_lead", "cannon_lane"]:
@@ -661,6 +693,7 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 	if dummy != null:
 		dummy.set_physics_process(false)
 		dummy.global_position = game.player.shown_position() + Vector3.FORWARD * 10.0
+	_test_live_mark(game, sandbox, dummy)
 	game.camera.snap(Vector3.FORWARD, 0.0)
 	var scripted := Intent.Scripted.new()
 	game.player.source = scripted
