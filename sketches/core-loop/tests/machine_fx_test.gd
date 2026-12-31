@@ -1,5 +1,10 @@
 # smoke: solo
 extends SceneTree
+# guards: src/combat/enemy.gd whole_flash_amount flash_amount
+# guards: src/presentation/flume_pump.gd _part
+# guards: src/presentation/world_fx/world_fx_specs.gd reset_for_tests
+# guards: src/presentation/hero_assets.gd _update_warden_body
+# guards: src/combat/warden_flume.gd install
 
 # Machine effects (presentation/machine_fx.gd): what enemies and bosses throw off. Headless,
 # particles do not simulate (fx_library_test), so this pins what fires, when and in what

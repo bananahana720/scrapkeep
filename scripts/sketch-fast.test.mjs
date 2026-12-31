@@ -20,6 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
+import { readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
   CAT_FILE_MAX_BUFFER,
@@ -34,6 +35,15 @@ import {
   carriedPrs,
   failingChecks,
   hygieneFindings,
+  addFitting,
+  guardFindings,
+  readChanges,
+  coveringPlants,
+  plantNote,
+  undeclaredPlants,
+  outlastsPull,
+  guardsOnly,
+  slowNewTests,
   bridgeFindings,
   canaries,
   classify,
@@ -3325,5 +3335,176 @@ test("shouldSkipEmptyShard skips only when boot, tests, plants, and unread are a
   assert.equal(
     shouldSkipEmptyShard({ runBootHere: true, testCount: 2, plantCount: 3, unreadCount: 1 }),
     false,
+  );
+});
+
+test("the tests that fit the change run before the shortest ones and past the budget", () => {
+  const picked = new Map([
+    ["tests/short_test.gd", { tier: 2, why: "names it" }],
+    ["tests/fit_test.gd", { tier: 3, why: "canary" }],
+    ["tests/pack_test.gd", { tier: 0, required: true, why: "pack" }],
+  ]);
+  const timings = {
+    "tests/short_test.gd": 100,
+    "tests/fit_test.gd": 40_000,
+    "tests/pack_test.gd": 100,
+    "tests/endless_test.gd": 400_000,
+  };
+  const ranked = ["bot_a", "endless_test", "fit_test", "untimed_test", "pack_test"].map((name) => ({
+    test: `tests/${name}.gd`,
+    score: 1,
+  }));
+  const bots = (name) => name.includes("bot_");
+  assert.equal(addFitting(picked, ranked, { timings, width: 1, bots }), 3);
+  assert.equal(picked.get("tests/fit_test.gd").fits, 1);
+  assert.equal(picked.get("tests/pack_test.gd").why, "pack");
+  assert.ok(!picked.has("tests/endless_test.gd") && !picked.has("tests/bot_a.gd"));
+  const out = plan({ picked, timings, budgetMs: 1, width: 1 });
+  assert.deepEqual(out.parallel.map((row) => row.test).sort(), [
+    "tests/fit_test.gd",
+    "tests/pack_test.gd",
+    "tests/untimed_test.gd",
+  ]);
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/short_test.gd"],
+  );
+});
+
+test("fitting tests stop at their share of time once the first few are in", () => {
+  const names = Array.from({ length: 12 }, (_, i) => `tests/t${i}_test.gd`);
+  const timings = Object.fromEntries(names.map((name) => [name, 10_000]));
+  const picked = new Map();
+  const ranked = names.map((name) => ({ test: name, score: 1 }));
+  assert.equal(addFitting(picked, ranked, { timings, width: 1 }), 6);
+});
+
+test("a change to the game is read on both sides; a change to a test is not one", (t) => {
+  const repo = mkdtempSync(path.join(os.tmpdir(), "fit-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const run = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+  const put = (rel, text) => {
+    const file = path.join(repo, "sketches/core-loop", rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  run("init", "-q");
+  run("config", "user.email", "t@example.com");
+  run("config", "user.name", "t");
+  put("src/rig.gd", "func spin_wheel():\n\tone()\n");
+  put("tests/far_test.gd", "func _init():\n\tpass\n");
+  run("add", ".");
+  run("commit", "-qm", "a");
+  const base = run("rev-parse", "HEAD");
+  put("src/rig.gd", "func spin_wheel():\n\ttwo()\n");
+  put("tests/far_test.gd", "func _init():\n\tplay_match()\n");
+  run("commit", "-qam", "b");
+  const changes = readChanges(base, ["src/rig.gd", "tests/far_test.gd"], { cwd: repo });
+  assert.equal(changes.length, 1);
+  assert.match(changes[0].old, /one\(\)/);
+  assert.match(changes[0].now, /two\(\)/);
+
+  const far = "tests/far_test.gd";
+  const read = (text) => {
+    const index = indexFromFiles(
+      new Map([
+        ["src/rig.gd", changes[0].now],
+        [far, text],
+      ]),
+    );
+    const known = readTests(index.tests.map((name) => [name, index.files.get(name)]));
+    return guardFindings(index, known, changes, {
+      touched: ["src/rig.gd", far],
+      isNew: new Set([far]),
+    });
+  };
+  assert.match(
+    read("func _init():\n\tplay_match()\n")[0],
+    /far_test\.gd.*"# guards: src\/rig\.gd spin_wheel"/,
+  );
+  assert.deepEqual(read("# guards: src/rig.gd spin_wheel\n"), []);
+  assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
+});
+
+test("a test that only gained a guards line is not a changed test", () => {
+  const part = (name, lines) =>
+    `diff --git a/sketches/core-loop/tests/${name} b/sketches/core-loop/tests/${name}\n--- a/x\n+++ b/x\n${lines}\n`;
+  const diff = [
+    part("said_test.gd", "@@ -1,0 +2 @@\n+# guards: src/a.gd one"),
+    part("both_test.gd", "@@ -1,0 +2 @@\n+# guards: src/a.gd one\n@@ -9 +10 @@\n-\tx()\n+\ty()"),
+    part("mode_test.gd", "old mode 100644\nnew mode 100755"),
+  ].join("");
+  assert.deepEqual([...guardsOnly(diff)], ["tests/said_test.gd"]);
+});
+
+test("a change to the code runs the plants of the tests that fit it best, the cheap ones", () => {
+  const picked = new Map([
+    ["a", { fits: 1 }],
+    ["b", { fits: 2 }],
+    ["c", { fits: 3 }],
+    ["d", { fits: 9 }],
+    ["e", { tier: 1 }],
+    ["f", { fits: 4 }],
+    ["g", { fits: 5 }],
+  ]);
+  const timings = { a: 30_000, b: 10_000, c: 1_000, d: 100, e: 100, g: 200 };
+  const plants = { a: 2, b: 2, c: 0, d: 1, e: 1, f: 1, g: 1 };
+  assert.deepEqual(
+    coveringPlants(picked, (name) => plants[name], timings),
+    ["g", "b", "a"],
+  );
+  assert.deepEqual(
+    coveringPlants(picked, (name) => plants[name] * 2, timings),
+    ["g", "b"],
+  );
+});
+
+test("a new plant flag needs its PLANT line; an old one is left alone", () => {
+  const ask = 'if T.plant_active("--plant-late"):';
+  assert.deepEqual(undeclaredPlants(ask), ["--plant-late"]);
+  assert.deepEqual(undeclaredPlants(ask, ask), []);
+  assert.deepEqual(undeclaredPlants(`# PLANT --plant-late -> [the end]\n${ask}`), []);
+});
+
+test("a test no pull request has time for goes to the full run, unless it is the one that changed", () => {
+  const long = "# smoke: timeout=600s\nextends SceneTree\n";
+  assert.equal(outlastsPull(long, undefined), true);
+  assert.equal(outlastsPull(long, 40_000), false);
+  assert.equal(outlastsPull(long, 300_000), true);
+  assert.equal(outlastsPull("extends SceneTree\n", undefined), false);
+  const picked = new Map([
+    ["tests/fits_test.gd", { tier: 2, fits: 1, why: "fits" }],
+    ["tests/changed_test.gd", { tier: 0, why: "changed" }],
+  ]);
+  const out = plan({ picked, timings: {}, budgetMs: 1e9, width: 1, tooLong: () => true });
+  assert.deepEqual(
+    out.parallel.map((row) => row.test),
+    ["tests/changed_test.gd"],
+  );
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/fits_test.gd"],
+  );
+});
+
+test("a new test has a minute, a slower one says why, an old one is left alone", () => {
+  const rows = [
+    { test: "new", ok: true, ms: 70_000 },
+    { test: "said", ok: true, ms: 70_000 },
+    { test: "quick", ok: true, ms: 5_000 },
+    { test: "old", ok: true, ms: 70_000 },
+  ];
+  const source = (name) =>
+    name === "said" ? "# slow: rides a whole park\n" : "extends SceneTree\n";
+  assert.deepEqual(slowNewTests(rows, new Set(["new", "said", "quick"]), source), [
+    "new took 70 s",
+  ]);
+});
+
+test("the plant line tells the dead ones of the trunk from the caught ones", () => {
+  assert.equal(plantNote([{ caught: true }]), "1 plant caught");
+  assert.equal(
+    plantNote([{ caught: true }, { was_dead: true }]),
+    "1 plant caught, 1 dead before this change",
   );
 });

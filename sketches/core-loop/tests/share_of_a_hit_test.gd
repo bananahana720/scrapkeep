@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/build.gd item_hit _on_struck_trigger _punch_behind
 
 # An item that adds a share of a blow adds that share: once, whatever the build's weapon damage, its curses or
 # the ball's weight. A blow already carries its modifiers, and a ram announces its speed, not its damage.

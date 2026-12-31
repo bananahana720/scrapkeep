@@ -1,5 +1,10 @@
 # smoke: solo (the ride's siren and water run at wall pace)
 extends SceneTree
+# guards: src/world/trough.gd seat_ground_line seat_mouth
+# guards: src/world/trough_course.gd _step_falls
+# guards: src/presentation/world_fx/world_fx_kit.gd style_of
+# guards: src/combat/redline.gd quench
+# guards: src/movement/player_ball.gd soak
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

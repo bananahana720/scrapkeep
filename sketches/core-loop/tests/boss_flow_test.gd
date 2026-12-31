@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/warden.gd judge_hit
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

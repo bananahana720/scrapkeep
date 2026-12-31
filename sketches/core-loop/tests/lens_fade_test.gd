@@ -3,9 +3,13 @@ extends SceneTree
 # PF-53: the ball's dust and a kill's burst mark are world-space, and the chase camera flies
 # through them at speed, so one puff 1 to 3 m from the lens filled the screen. The dust fades out by
 # view distance, like the ball's trail (vfx.gd TRAIL_NEAR); the kill mark keeps its alpha and shrinks
-# to a share of the view instead. Headless: this pins the fade's distances, the shader text that
+# to a share of the view instead. The first boss's crane sweeps its light through the lens: where that adds up near the
+# lens it made one picture nearly white, so it fades out too, in every branch of its shader. Headless: this pins the fade's distances, the shader text that
 # applies them, the parameters the materials carry and the mark's size in the picture.
+# PLANT --plant-crane-glare -> [the crane's light thins out before the lens, whichever part of it is drawn]
+# PLANT --plant-crane-dim -> [the crane's light is whole at the ball]
 const T := preload("res://tests/support/t.gd")
+const CraneField := preload("res://src/boss/crane_field.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -41,6 +45,8 @@ func _run() -> void:
 	for kind in ["glow", "bead", "star"]:
 		t.check("the %s look is untouched" % kind, not FxLibrary.look_material(kind).shader.code.contains("lens_fade"))
 
+	_check_crane_light()
+
 	# The kill mark keeps its alpha and caps its size instead: a kill must never read as a hit.
 	var cam := Camera3D.new()
 	root.add_child(cam)
@@ -71,6 +77,26 @@ func _run() -> void:
 	t.check("a merged mark never shrinks as the eye backs off, 2 to 9.5 m", rising)
 	t.check("no 0.1 m step changes it by more than 6%% of its size (widest %.3f)" % widest_step, widest_step < 0.06)
 	quit(t.verdict())
+
+
+func _check_crane_light() -> void:
+	var field := CraneField.new()
+	var material: ShaderMaterial = field.material_override
+	var code := material.shader.code
+	if T.plant_active("--plant-crane-glare"):
+		code = code.replace("smoothstep(lens_fade.x, lens_fade.y, length(eye_way))", "1.0")
+	# The last word on the light, after every branch, by the place that is drawn.
+	var lines := code.get_slice("void fragment()", 1).strip_edges().trim_suffix("}").strip_edges().split("\n")
+	var ends := lines[-1]
+	var _thins := t.check("the crane's light thins out before the lens, whichever part of it is drawn",
+		ends.strip_edges() == "ALBEDO *= smoothstep(lens_fade.x, lens_fade.y, length(eye_way));"
+		and code.contains("eye_way = pos.xyz;\n\tPOSITION = PROJECTION_MATRIX * pos;"), ends)
+	var span: Vector2 = material.get_shader_parameter("lens_fade")
+	if T.plant_active("--plant-crane-dim"):
+		span.y = 12.0
+	var _gone := t.check("the crane's light is gone in the last metres before the lens", span.x >= 1.5 and span.x < span.y, str(span))
+	var _whole := t.check("the crane's light is whole at the ball", span.y <= 7.0, str(span))
+	field.free()
 
 
 # The width in metres of the mark at the top of its pop, at its own alpha.

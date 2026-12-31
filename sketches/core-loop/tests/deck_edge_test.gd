@@ -1,5 +1,6 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# guards: src/combat/enemy.gd _arrival_visible _back_on_deck _short_of_sky
 
 # Machines over open sky. One that walks stops where its deck or its bridge ends: before this guard whole packs went
 # over the rim or through a bridge on their way to the ball, and each counted as the pilot's kill. The kinds that are

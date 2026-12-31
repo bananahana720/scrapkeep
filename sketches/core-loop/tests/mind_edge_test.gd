@@ -1,5 +1,6 @@
 # smoke: fixed-fps=15 timeout=300s (the live Mind, headless)
 extends SceneTree
+# guards: src/boss/mind.gd _up_to_ball _step_towards _lying_weights
 
 # A ball that has come to rest at the edge of the Mind's room is not safe there. In every phase something strikes it within
 # ten seconds, at four places round the bowl and at two tick rates. In the last phase the machine walks up to it, stays out

@@ -1,5 +1,7 @@
 # smoke: solo timeout=180s
 extends SceneTree
+# guards: src/presentation/highdraft_scenery.gd _valley _keepouts
+# guards: src/presentation/highdraft_skyline.gd _banks
 
 # Guards against stage_entered handlers assuming deferred scenery, contraptions,
 # or ParkRows already exist when stage_entered fires under worker_builds().

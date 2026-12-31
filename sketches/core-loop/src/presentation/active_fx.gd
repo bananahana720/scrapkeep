@@ -16,7 +16,8 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 ## The vanes' leap reached a machine.
 signal landed(target: Node3D)
 
-const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("ff5434"), "kinetic": Color("ffae38")}
+# Fire is teal as well, "mine": red is danger only, and the shape of the tip tells fire from electric.
+const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("28f6db"), "kinetic": Color("ffae38")}
 const HINGES := {"arc": 0.38, "frost": -0.16, "heat": -0.32, "kinetic": 0.20}
 const CASTS := {
 	"scrap_rocket": ["heat", "heat", "heat"],
