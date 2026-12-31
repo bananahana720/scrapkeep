@@ -6,6 +6,7 @@ extends SceneTree
 # guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck _jam
 # guards: src/combat/powder_car.gd _go_live _try_send _where_sent _wants_attack _feed _die _work_gate_and_handle
 # guards: src/combat/powder_keg.gd send _blow
+# guards: src/combat/big_drum.gd _commit _go_live _take_ball _hold_ball _boom _on_jumped _pose _die
 # guards: src/combat/crew_machine.gd _crew_near _hit_crew _step_counter
 
 # Four machines that also hit their own crew. Each plays its real loop against a ball that lies still:
@@ -23,6 +24,9 @@ extends SceneTree
 #   long wait; a tail loader jammed with its rocks in the air shows none;
 # - a machine that hits its crew by itself says so, and only what a ram set off counts as the player's blow; a pourer
 #   whose fight is called off leaves no hot slag.
+# - big drum: its skin is up before the beat, which hits what is in the lane; the skin throws a ball back along the way it
+#   faces, up or out, and that costs no health; a jump right after takes the throw along; every throw booms through the
+#   crew as the player's blow; stunned or broken it throws nobody.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Combat := preload("res://src/combat/combat.gd")
@@ -33,6 +37,7 @@ const Toller := preload("res://src/combat/toller.gd")
 const Pourer := preload("res://src/combat/pourer.gd")
 const TailLoader := preload("res://src/combat/tail_loader.gd")
 const PowderCar := preload("res://src/combat/powder_car.gd")
+const BigDrum := preload("res://src/combat/big_drum.gd")
 const ThreatGrammar := preload("res://src/combat/threat_grammar.gd")
 const PowderKeg := preload("res://src/combat/powder_keg.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -63,6 +68,13 @@ const LEDGE_M := 3.0
 # The slag is laid in rows, and a row may stand out over the edge a little.
 const ROW_M := 0.6
 const BLOWS_APART_S := 12.0
+# The skin counts as upright when it is this near to it, in radians.
+const UPRIGHT := 0.03
+# What comes at the skin: so fast, once under what a least throw needs, and so much of it sideways.
+const COMES_MPS: Array[float] = [20.0, 6.0]
+const SIDE_MPS := 3.0
+const BESIDE_M := 4.0
+const NEAR_MPS := 0.05
 
 var _t := T.new("crew_machine_blows_test")
 var _arena := Node3D.new()
@@ -86,15 +98,50 @@ class FlatGround extends RefCounted:
 		return Vector3(x, lift, z)
 
 
+class State extends RefCounted:
+	var velocity := Vector3.ZERO
+
+
+class Jump extends RefCounted:
+	func f(_key: String) -> float:
+		return 9.0
+
+
+class Events extends Node:
+	@warning_ignore("unused_signal")
+	signal jumped(air: bool)
+
+
+class Context extends RefCounted:
+	var events := Events.new()
+
+
 class Ball extends Node3D:
 	var class_def: Object = null
-	var speed := Vector3.ZERO
+	var state := State.new()
+	var tuning := Jump.new()
+	# It moves by its own speed, and not where the test holds it.
+	var rolls := false
+	var speed: Vector3:
+		get:
+			return state.velocity
+		set(value):
+			state.velocity = value
 
 	func ball_position() -> Vector3:
 		return global_position
 
 	func planar_velocity() -> Vector3:
 		return speed
+
+	func crowd_control(_kind: String) -> bool:
+		return true
+
+	func set_velocity_now(velocity: Vector3) -> void:
+		speed = velocity
+
+	func end_smash() -> void:
+		pass
 
 
 # The car, that also tells how high its handle stands and whether a keg stands ready in front.
@@ -106,11 +153,25 @@ class Car extends PowderCar:
 		return _full[0] and _short[0] <= 0.0
 
 
+# The drum, that also tells where its skin is and which way it faces.
+class Drum extends BigDrum:
+	func skin_way() -> Vector3:
+		return _faces()
+
+	func skin_middle() -> Vector3:
+		return _middle()
+
+
 class Holds extends Node:
 	@warning_ignore("unused_signal")
 	signal released(source_id: int, kind: String, reason: String)
 	const PLAYER_BREAKS: Array[String] = []
 	var player: Node3D
+	var ctx := Context.new()
+	var refunds := 0
+
+	func gift_refund() -> void:
+		refunds += 1
 
 	func held(_unit: Node) -> bool:
 		return false
@@ -141,6 +202,7 @@ func _initialize() -> void:
 	floor_body.add_child(plane)
 	_fleet.add_child(_fleet.combat)
 	_holds.player = _ball
+	_holds.add_child(_holds.ctx.events)
 	for node: Node in [floor_body, _ball, _holds, _fleet]:
 		_arena.add_child(node)
 	_play.call_deferred()
@@ -167,6 +229,15 @@ func _play() -> void:
 	await _jam_with_rocks_out()
 	await _boiled()
 	await _called_off()
+	for hz: int in [60, 90, 120]:
+		await _drum_beats(hz)
+		for comes: float in COMES_MPS:
+			await _drum_throws(hz, comes)
+		await _drum_lies_back(hz)
+	Engine.physics_ticks_per_second = 60
+	await _drum_jump()
+	await _drum_stunned()
+	await _drum_dies_holding()
 	_arena.free()
 	quit(_t.verdict())
 
@@ -184,7 +255,10 @@ func _near(what: String, got: float, want: float, off: float) -> void:
 
 
 func _tick() -> void:
-	_ball.global_position = _ball_at
+	if _ball.rolls:
+		_ball.global_position += _ball.speed / Engine.physics_ticks_per_second
+	else:
+		_ball.global_position = _ball_at
 	await physics_frame
 	if is_instance_valid(_crowded):
 		_crowded.step_near_due(1.0 / Engine.physics_ticks_per_second, Engine.get_physics_frames())
@@ -586,3 +660,142 @@ func _called_off() -> void:
 	_check("called off: hot slag burns neither ball nor machine any more", hot and [_hits, foe.hp] == before, "%s, before %s" % [[_hits, foe.hp], before])
 	_check("called off: the slag is soon gone", hot and gone)
 	await _clear([unit, foe])
+
+
+func _drum_beats(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	var home := _ball_at
+	for beside: bool in [false, true]:
+		var drum := Drum.new()
+		_attacker(drum, "big_drum")
+		var warned: bool = await _until(func() -> bool: return drum.phase == drum.Phase.WARN)
+		var foe := _bystander(drum)
+		var knocks := foe.knocks
+		if beside:
+			_ball_at = home + Vector3.BACK * BESIDE_M
+		var ticks := 0
+		var marked := true
+		var last := INF
+		while drum.phase == drum.Phase.WARN and ticks < hz * 3:
+			var lane := drum.telegraph() as Telegraph
+			marked = marked and lane != null and lane.contains(_ball_at) != beside
+			last = drum.tipped
+			await _tick()
+			ticks += 1
+		if beside:
+			_eq("big drum %d Hz: a ball beside the lane is not hit" % hz, [marked, drum.beats, _hits], [true, 1, 0])
+		else:
+			_check("big drum %d Hz: its lane is marked all through the warning" % hz, warned and marked)
+			_near("big drum %d Hz: seconds from the mark to the beat" % hz, float(ticks) / hz, drum.WARN, 2.5 / hz)
+			_check("big drum %d Hz: the skin is upright before the beat" % hz, absf(last) <= UPRIGHT, "%.3f off" % last)
+			var _over: bool = await _until(func() -> bool: return drum.phase == drum.Phase.ROAM)
+			_eq("big drum %d Hz: the beat hits a ball in the lane once" % hz, [drum.beats, _hits], [1, 1])
+			_check("big drum %d Hz: the beat shoves another machine, as its own blow" % hz, _hurt(foe) and foe.knocks > knocks and _blow_is(true), str(_fleet.combat.sources))
+		_ball_at = home
+		await _clear([drum, foe])
+
+
+# A drum that stands upright after its beat, with the ball out of its way.
+func _drum_up() -> Drum:
+	var drum := Drum.new()
+	_attacker(drum, "big_drum")
+	var _beat: bool = await _until(func() -> bool: return drum.beats > 0)
+	_fleet.combat.sources.clear()
+	_hits = 0
+	_holds.refunds = 0
+	return drum
+
+
+# The ball comes at the skin's middle, from so far before it.
+func _comes_at(drum: Drum, speed: Vector3, from_m: float) -> void:
+	_ball.global_position = drum.skin_middle() - speed.normalized() * from_m
+	_ball.speed = speed
+	_ball.rolls = true
+
+
+# Plays until the skin has let the ball go again.
+func _let_go(drum: Drum) -> bool:
+	var met: bool = await _until(func() -> bool: return drum.thrown > 0, 1.0)
+	for i in ceili(drum.PRESS_S * Engine.physics_ticks_per_second) + 2:
+		await _tick()
+	return met
+
+
+func _ball_rests() -> void:
+	_ball.rolls = false
+	_ball.speed = Vector3.ZERO
+
+
+func _drum_throws(hz: int, comes: float) -> void:
+	Engine.physics_ticks_per_second = hz
+	var drum: Drum = await _drum_up()
+	var way := drum.skin_way()
+	var side := way.cross(Vector3.UP)
+	var foe := _bystander(drum)
+	foe.global_position = drum.global_position + side * FOE_AT
+	_comes_at(drum, side * SIDE_MPS - way * comes, 3.0)
+	var met: bool = await _let_go(drum)
+	var label := "big drum %d Hz, %.0f m/s: " % [hz, comes]
+	_near(label + "the skin throws the ball back", _ball.speed.dot(way), maxf(drum.LEAST_THROW, comes * 0.9), NEAR_MPS)
+	_near(label + "its sideways speed stays", _ball.speed.dot(side), SIDE_MPS, NEAR_MPS)
+	_eq(label + "one throw, and no health lost", [met, drum.thrown, _hits], [true, 1, 0])
+	_check(label + "the boom hurts another machine, as the player's blow", _hurt(foe) and _blow_is(false), str(_fleet.combat.sources))
+	_ball_rests()
+	await _clear([drum, foe])
+
+
+func _drum_lies_back(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	var drum := Drum.new()
+	_spawn(drum, "big_drum")
+	var _stands: bool = await _until(func() -> bool: return drum.is_on_floor(), 1.0)
+	var ahead := drum.global_basis.orthonormalized().z
+	_comes_at(drum, Vector3.DOWN * 12.0, 3.0)
+	var met: bool = await _let_go(drum)
+	_check("big drum %d Hz: a ball that falls on the skin is thrown up and out" % hz, met and drum.phase == drum.Phase.ROAM and _ball.speed.y > 5.0 and _ball.speed.dot(ahead) > 3.0, str(_ball.speed))
+	_ball_rests()
+	await _clear([drum])
+
+
+func _drum_jump() -> void:
+	for late: bool in [false, true]:
+		var drum: Drum = await _drum_up()
+		_comes_at(drum, drum.skin_way() * -COMES_MPS[0], 3.0)
+		var _met: bool = await _let_go(drum)
+		if late:
+			var _waited: bool = await _until(func() -> bool: return false, drum.JUMP_S)
+		var thrown := _ball.speed
+		_holds.ctx.events.jumped.emit(true)
+		if late:
+			_eq("big drum: a late jump is a jump like any other", [drum.vaults, _holds.refunds, _ball.speed], [0, 0, thrown])
+		else:
+			_check("big drum: a jump right after the throw takes it along and refunds", drum.vaults == 1 and _holds.refunds == 1 and _ball.speed.length() >= thrown.length() - NEAR_MPS and _ball.speed.y > 1.0 and _ball.speed.dot(thrown) > 0.0, "%s, thrown %s" % [_ball.speed, thrown])
+		_ball_rests()
+		await _clear([drum])
+
+
+func _drum_stunned() -> void:
+	var drum: Drum = await _drum_up()
+	drum.stagger()
+	var comes := drum.skin_way() * -COMES_MPS[0]
+	_comes_at(drum, comes, 3.0)
+	for i in 20:
+		await _tick()
+	_eq("big drum: stunned it throws nobody", [drum.stunned(), drum.thrown, _ball.speed], [true, 0, comes])
+	_ball_rests()
+	await _clear([drum])
+
+
+func _drum_dies_holding() -> void:
+	var drum: Drum = await _drum_up()
+	_comes_at(drum, drum.skin_way() * -COMES_MPS[0], 3.0)
+	var met: bool = await _until(func() -> bool: return drum.thrown > 0, 1.0)
+	await _tick()
+	var _dealt: Variant = drum.take_damage(drum.max_hp * 10.0)
+	await _tick()
+	_ball.speed = Vector3.RIGHT
+	for i in 20:
+		await _tick()
+	_check("big drum: broken while it holds the ball it lets it go", met and _ball.speed == Vector3.RIGHT, str(_ball.speed))
+	_ball_rests()
+	await _clear([drum])
