@@ -514,6 +514,9 @@ static func _validate_parts_whitelist(name: String, rows: Dictionary, issues: Ar
 		if bool(r.get("milestone_only", false)) or bool(r.get("shop_only", false)) or unlocked.has(id):
 			continue
 		_issue(issues, name, "reachable", str(id), "parts.rows item is neither in AlphaDefs.PARTS nor a documented excluded category")
+	for id: String in AlphaDefs.PARTS + AlphaDefs.EXPANSION_PARTS:
+		if not ParkDefs.part_in_play(id) and not id in ParkDefs.LEFT_OUT:
+			_issue(issues, name, "reachable", id, "never offered in the parks, and not in ParkDefs.LEFT_OUT")
 
 
 static func _validate_trees(name: String, rows: Dictionary, spec: Dictionary, issues: Array) -> void:
