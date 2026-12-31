@@ -23,6 +23,9 @@ const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const HordeLeaders := preload("res://src/world/horde_leaders.gd")
 const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
@@ -134,6 +137,7 @@ var director
 var horde := Horde.new()
 ## Its light half.
 var light_horde: HordeCrowd
+var horde_leaders := HordeLeaders.new()
 var events
 var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
@@ -2458,7 +2462,7 @@ func _raise_crowd() -> void:
 	var spawner: Object = ctx.spawner
 	light_horde.nip = Callable(spawner, &"crowd_nips") if spawner != null and spawner.has_method(&"crowd_nips") else Callable()
 	light_horde.fell = func(at: Vector3, count: int) -> void:
-		horde.count_fallen(count)
+		horde.mow(count, at)
 		_park_sfx("clank", at, -10.0 + minf(8.0, count), 1.25)
 	light_horde.came_in = horde.count_sent
 	light_horde.way_in = _crowd_way_in
@@ -2510,6 +2514,24 @@ func _step_crowd(delta: float, ball: Vector3) -> void:
 	light_horde.mind(crowd.charging, crowd.rhythm_held())
 	light_horde.step(delta, ball, ctx.player.state.velocity)
 	crowd.light_near = light_horde.is_on()
+	var told: Object = ctx
+	horde_leaders.step(delta, horde.is_on() and not crowd.rhythm_held(), ball, ctx.player.state.velocity, told.call(&"heading"),
+		LandingBook.row().warn, _leaders(), _leader_throws)
+
+
+func _leaders() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		var one := enemy as EnemyBase
+		if one != null and one.leads_pack and not one.is_dead():
+			out.append(one)
+	return out
+
+
+func _leader_throws(leader: Node3D, landing: Vector3, flight: float) -> void:
+	var spawner: Object = ctx.spawner
+	if spawner != null and spawner.has_method(&"leader_throws"):
+		spawner.call(&"leader_throws", leader, landing, flight, light_horde.look)
 
 
 ## Where a told horde lands, where the lamp of its sign is, and how much of the sign is over. Empty when none is on its way.

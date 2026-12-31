@@ -483,6 +483,8 @@ var _hit_from := Vector3.INF
 # Who sent what struck the ball, where that was not its own body.
 var _hit_shooter: Node3D
 var _hit_body: Node = null
+# The blow comes from a horde's leader: speed is no armour against it.
+var _hit_heavy := false
 var last_impact := {}
 var _cloud := {}
 var _sentry := {}
@@ -7090,6 +7092,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_from = Vector3.INF
 	var body := _hit_body
 	_hit_body = null
+	var heavy := _hit_heavy
+	_hit_heavy = false
 	var shooter := _hit_shooter
 	_hit_shooter = null
 	if not blows_live() or AttackBudget.at_peace() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
@@ -7102,7 +7106,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	if big == 0.0:
 		# Speed is armour against a pack's ordinary strikes: from cruise up they
 		# glance off, pushing without costing or taking speed.
-		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
+		if not heavy and ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
 			glanced = amount > 0.0
 			amount = 0.0
 			shove = DamageRule.shove(ctx.player.state.velocity, shove)
@@ -7198,6 +7202,33 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
+
+
+## A horde's leader throws `thing` at a place. It can be sent back like any shell, and a fast ball does not shrug it off.
+func leader_throws(leader: Node3D, landing: Vector3, flight: float, thing: Mesh) -> void:
+	var enemy := leader as EnemyBase
+	if enemy == null or enemy.is_dead() or not blows_live() or AttackBudget.at_peace():
+		return
+	var shell := Projectile.new()
+	shell.thing = thing
+	var root: Node = ctx.root
+	root.add_child(shell)
+	var land: Object = ground
+	var flow: Object = ctx.flow
+	var rings: Object = effects
+	var from := leader.global_position + Vector3.UP * (enemy.half_height + 1.0)
+	var to := Vector3(landing.x, land.call(&"height", landing.x, landing.z), landing.z)
+	shell.setup(ctx.player, ground, root, Callable(flow, &"in_play"), from, to, flight, leader)
+	var sender: WeakRef = weakref(leader)
+	var kind := enemy.kind
+	var _struck_ball := shell.hit_player.connect(func(amount: float, shove: Vector3) -> void:
+		_hit_shooter = sender.get_ref()
+		_hit_heavy = true
+		_on_player_hit(amount, shove, kind))
+	var _back := shell.returned_landed.connect(_on_shell_returned)
+	var _friend := shell.hit_friend.connect(func(friend: Node3D) -> void: strike(friend, "shell", SHELL_RETURN_DAMAGE))
+	# danger: the thrown machine bursts here.
+	var _done := shell.exploded.connect(func(at: Vector3, blast: float, _struck: bool) -> void: rings.call(&"ring", at, blast, Palette.HAZARD))
 
 
 func _on_shell_returned(shell: Node3D) -> void:

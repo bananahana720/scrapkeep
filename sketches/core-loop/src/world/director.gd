@@ -67,6 +67,9 @@ const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 # A called horde finds room for its full machines up to this many. The clock's own limit is so small early in a park that
 # no group of a horde would ever fit.
 const HORDE_ROOM := 30
+# A ball that rolls on leaves the first groups of a horde behind in seconds. So many more come in its way, this far apart.
+const WAVES := 7
+const WAVE_S := 4.0
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
@@ -171,6 +174,8 @@ var _called_to := Vector2.INF
 var _one_side := false
 # The full machines of a horde are its danger: of two groups drawn the heavier one comes.
 var _heavy := false
+var _waves := 0
+var _wave_left := 0.0
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
 var _horde_spots: Array = []
@@ -596,10 +601,12 @@ func _clear_of_crews(spot: Vector2) -> bool:
 		var crew: Dictionary = _crews[id]
 		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
 		# In a horde's three seconds a great ball rolls round a bend and a cart can turn back.
-		room += crew.goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
+		var goes: Vector2 = crew.goes
+		var line: Array = crew.line
+		room += goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
 		if _off_way(spot, crew.at, crew.at + crew.goes * _arrival_s) < room or (beside and _among(spot, crew)):
 			return false
-		if _arrival_s > ARRIVAL and crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < room:
+		if _arrival_s > ARRIVAL and line.size() == 2 and _off_way(spot, line[0], line[1]) < room:
 			return false
 	return true
 
@@ -782,7 +789,10 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
 	var groups := rhythm.take_call()
 	if groups <= 0:
+		_send_wave(delta, alive, ball, velocity, forward, home_alive)
 		return
+	_waves = WAVES
+	_wave_left = WAVE_S
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
 	if _called_to.is_finite() and _called_to.distance_to(then) > 1.0:
@@ -812,6 +822,21 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_heavy = false
 	if groups > 0:
 		rhythm.left_over(groups, groups == asked)
+
+
+# One more group of the horde that is on, ahead of the ball, unless the park is full.
+func _send_wave(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary) -> void:
+	if _waves <= 0 or _rhythm_held() or not rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE]:
+		return
+	_wave_left -= delta
+	_limited = limits_at(ball)
+	if _wave_left > 0.0 or yard_full():
+		return
+	_wave_left = WAVE_S
+	_waves -= 1
+	_heavy = true
+	var _sent := _timer_pack(alive, ball, velocity, forward, home_alive)
+	_heavy = false
 
 
 ## Where the nearest machine of a horde that was called since the last question lands, INF for none.

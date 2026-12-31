@@ -53,6 +53,8 @@ var mown := 0
 var poured := 0
 var nips := 0
 var light := LightCrowd.new()
+## One of them, as it looks: what the big ones throw.
+var look: ArrayMesh
 
 var _row := {}
 var _owed := 0
@@ -100,7 +102,9 @@ func enter(row: Dictionary, ground: Object, space: PhysicsDirectSpaceState3D, ba
 	light.setup(Callable(ground, &"heights"), space, ball_radius, seed_value, sky_below)
 	light.gait = float(_row["gait"])
 	var kind: String = _row["kind"]
-	light.dress(kind, figure(kind, float(_row["size"])), WornPaint.material())
+	look = figure(kind, float(_row["size"]))
+	look.surface_set_material(0, WornPaint.material())
+	light.dress(kind, look, WornPaint.material())
 
 
 ## Every trace of it goes at once: the park is over.
