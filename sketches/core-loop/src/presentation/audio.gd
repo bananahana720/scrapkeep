@@ -7491,8 +7491,8 @@ func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
 
 
-func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, on_beat: bool) -> void:
-	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if on_beat else "throw_plain")
+func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
+	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
 
 
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:
