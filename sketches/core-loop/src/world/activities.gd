@@ -564,8 +564,14 @@ static func shared_graph(path: String) -> Variant:
 
 
 static func _adopt_graph(path: String, graph) -> void:
-	if graph != null and _shared_graphs.get(path) == null:
+	if graph == null:
+		return
+	var played: ParkGraph = _shared_graphs.get(path)
+	if played == null:
 		_shared_graphs[path] = graph
+	else:
+		# Somebody read the park before the worker was done, and holds on to that reading.
+		SideEnds.hand_over(graph, played)
 
 
 func _prepare_map(map) -> void:
@@ -606,6 +612,10 @@ func _entry_data(map) -> Dictionary:
 	var graph = shared_graph(graph_path(id))
 	if not _prep.has(id):
 		_prep[id] = {"pool": TradePockets.candidates(graph, map) if graph != null else PackedInt32Array(), "layout": {}}
+		# Nobody made this park ready: the slow search belongs to its entry, not to the ball already rolling.
+		var read: ParkGraph = graph
+		if read != null and read.zone_count() > 0:
+			var _ends := SideEnds.of(read)
 	return _prep[id]
 
 

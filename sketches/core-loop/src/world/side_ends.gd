@@ -12,7 +12,7 @@ const CLEAR := ParkGraph.LINE | ParkGraph.WARDEN | ParkGraph.GUARDED | ParkGraph
 const KEPT := &"side_ends"
 
 
-## The nodes, the furthest first. The first call for a graph takes some 100 ms, so a park being made ready calls it on
+## The nodes, the furthest first. The first call for a graph takes 100 ms or more, so a park being made ready calls it on
 ## its worker (activities.gd prepare_data) and the graph keeps the answer.
 static func of(graph: ParkGraph) -> PackedInt32Array:
 	if graph.has_meta(KEPT):
@@ -22,12 +22,22 @@ static func of(graph: ParkGraph) -> PackedInt32Array:
 	return ends
 
 
+static func known(graph: ParkGraph) -> bool:
+	return graph.has_meta(KEPT)
+
+
+## Two readings of one park: what the worker found on its own graph goes to the one play asks.
+static func hand_over(from: ParkGraph, to: ParkGraph) -> void:
+	if known(from) and not known(to):
+		to.set_meta(KEPT, from.get_meta(KEPT))
+
+
 static func _find(graph: ParkGraph) -> PackedInt32Array:
 	var lines := PackedInt32Array()
 	for node in graph.node_count():
 		if graph.flags(node) & ParkGraph.LINE != 0:
 			var _more := lines.append(node)
-	var away: PackedFloat32Array = graph.search(lines)
+	var away := _rolled(graph, lines)
 	var could: Array[int] = []
 	for node in ParkGraph.SIDE * ParkGraph.SIDE:
 		if graph.flags(node) & ParkGraph.DOOR_OK != 0 and graph.flags(node) & CLEAR == 0 \
@@ -44,6 +54,19 @@ static func _find(graph: ParkGraph) -> PackedInt32Array:
 		for near in graph.disc_nodes(Vector2(at.x, at.z), APART_M):
 			beaten[near] = true
 	return ends
+
+
+# How far a ball rolls from the nearest of these nodes. Ground only a ride leads to is out of reach.
+static func _rolled(graph: ParkGraph, from: PackedInt32Array) -> PackedFloat32Array:
+	var ground := ParkGraph.new()
+	ground.px = graph.px
+	ground.off = graph.off
+	ground.to = graph.to
+	ground.length = graph.length.duplicate()
+	for edge in graph.edge_count():
+		if graph.ride[edge] >= 0:
+			ground.length[edge] = INF
+	return ground.search(from)
 
 
 # No flank and no wall: the ground one step of the graph away is about as high.
