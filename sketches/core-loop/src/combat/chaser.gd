@@ -92,6 +92,7 @@ const FLANK_CALL_S := 1.1
 # Where a chaser waits its turn on a slow ball: far enough out that its lunge is
 # seen coming.
 const WAIT_RING := 5.5
+const STANDS_S := 0.6
 # How far outside the way out a chaser walks as it leaves from under the ball.
 const UNDER_MARGIN := PI / 9.0
 
@@ -109,6 +110,8 @@ var _age := 0.0
 
 var _clock := 0.0
 var _rest := 0.0
+# It stands still by the rock for so long after it last met it.
+var _stands_left := 0.0
 var _vault_cd := 0.0
 var _landed := false
 var _vaulting := false
@@ -677,8 +680,27 @@ func _round_block(way: Vector3, delta: float) -> Vector3:
 	var to_ball := _flat_to_ball()
 	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position):
 		_skirt_left = 0.0
-		return way
+		return _stand_apart(way, delta)
+	_stands_left = 0.0
 	return super(way, delta)
+
+
+# It leans on the rock no longer once it has met it, and whoever stands too near to another steps away from them.
+func _stand_apart(way: Vector3, delta: float) -> Vector3:
+	_stands_left -= delta
+	var pace := way.length()
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		if hit.get_normal().y < 0.5 and hit.get_collider() is StaticBody3D and -way.dot(hit.get_normal()) > pace * 0.5:
+			_stands_left = STANDS_S
+	if _stands_left <= 0.0 or _movement_index == null:
+		return way
+	var push: Vector3 = _movement_index.separation_for(global_position, radius * 2.0 + 1.0, 0.0, self, way.normalized())
+	push.y = 0.0
+	if push.length() < 0.05:
+		return Vector3.ZERO
+	var off := push.normalized() * pace * 0.4
+	return off if not LandingBook.in_exit(global_position + off * 0.3) else Vector3.ZERO
 
 
 # A jump aside ends at the wall it meets.
