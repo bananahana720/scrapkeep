@@ -542,6 +542,10 @@ func _check_siege_mortar() -> void:
 	@warning_ignore_start("return_value_discarded")
 	_t.eq("each shell hurts as far as its ring is drawn", reaches, [RelicSwaps.MORTAR_RADIUS, RelicSwaps.MORTAR_RADIUS, RelicSwaps.MORTAR_RADIUS])
 	_t.eq("one spot takes one shell", here, 1)
+	var gaps: Array[float] = []
+	for entry: Dictionary in shells:
+		gaps.append(snappedf(at.distance_to(entry["centre"]), 0.1))
+	_t.eq("one left and one right of the aim", gaps, [0.0, 8.0, 8.0])
 	_t.check("and less of it than of a plate, which has to be near", RelicSwaps.MORTAR_DAMAGE_MAX < Weapons.PLATE_DAMAGE_MAX)
 	@warning_ignore_restore("return_value_discarded")
 	_t.check("all mortar hazards use player-safe colour (never HAZARD)", all_safe, "")

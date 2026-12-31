@@ -135,7 +135,7 @@ const ALT_LOADOUTS := {
 	},
 	"alt_cannon_mortar": {
 		"pilot": "remembered_cannon", "slot": "special", "relic": "siege_mortar", "swap": "cannon_mortar",
-		"name": "Siege Mortar", "text": "Special lobs three shells instead of a plate.",
+		"name": "Siege Mortar", "text": "Special lobs three shells side by side instead of a plate.",
 		"unlock": {"earned": "ach_cannon_time_on_target"},
 	},
 	"alt_patch_return_wire": {
