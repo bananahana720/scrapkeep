@@ -12,6 +12,7 @@ var _later: Array[PackedVector3Array] = []
 var _lock := Mutex.new()
 var _thread: Thread = null
 var _searching := false
+var _gives_up := false
 
 
 # These lists go first, in the order given, before whatever already waits.
@@ -71,10 +72,22 @@ func waiting() -> int:
 	return count
 
 
-# Drops the rest and waits for the one being searched.
+# Drops the rest and gives up the one being searched. A shape of many corners takes minutes, and whoever closes the game
+# or continues a run waits here.
 func finish() -> void:
+	_lock.lock()
+	_gives_up = true
+	_lock.unlock()
 	drop()
 	_join()
+	_gives_up = false
+
+
+func _given_up() -> bool:
+	_lock.lock()
+	var yes := _gives_up
+	_lock.unlock()
+	return yes
 
 
 func _join() -> void:
@@ -92,4 +105,4 @@ func _run() -> void:
 			return
 		var points: PackedVector3Array = _later.pop_front() if _waiting.is_empty() else _waiting.pop_front()
 		_lock.unlock()
-		SectorCarver.convex_faces(points)
+		SectorCarver.convex_faces(points, _given_up)
