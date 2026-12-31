@@ -34,6 +34,9 @@ func watch(rows: Array) -> void:
 	_traces.clear()
 	_heading = Vector2.ZERO
 	for row: Dictionary in rows:
+		# A way marked for everybody tells of nobody who was here.
+		if row["kind"] == "chalk":
+			continue
 		var spots := PackedVector2Array()
 		if row.has("points"):
 			var way := GroundTraces.way(row["points"])

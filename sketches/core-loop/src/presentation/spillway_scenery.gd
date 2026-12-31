@@ -1227,6 +1227,8 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo", "flume", "dam_face"]
 const PARK_TREES_MAX := 24
 const COTTONWOOD := "cottonwood"
+const VIEW_TREE_OFF_M := 8.0
+const VIEW_TREE_SIZE := 0.8
 const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 13 m
 const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
 const COTTONWOOD_TALL_M := 16.7 * COTTONWOOD_SIZE
@@ -1393,9 +1395,12 @@ class ParkPass extends RefCounted:
 						Scenery._dress_park_row_node(child)
 					if not blocking and Time.get_ticks_usec() >= deadline:
 						return true
-				rows.set_meta("w1_pbr_hooked", true)
-				rows.child_entered_tree.connect(Scenery._dress_park_row_node)
-				_dress_rows.clear()
+				# The park may still be growing: rows that came in since the list was made get their coat too.
+				_dress_rows = rows.get_children().filter(func(row: Node) -> bool: return row is Node3D and not row.get_meta("w1_pbr_dressed", false))
+				_dress_index = 0
+				if not _dress_rows.is_empty():
+					return true
+				Scenery.dress_park_architecture(_stage_root)
 				_phase = 8
 		return _phase < 8
 
@@ -1534,6 +1539,10 @@ static func park_trees(sites, map, tally := {}, rng: RandomNumberGenerator = nul
 	if rng == null:
 		rng = _park_rng(map)
 	var planted := []
+	# A clear view is cut through a planted bank, so a tree stands on either side of it.
+	for row: Dictionary in map.park["park_rows"]:
+		if row.has("clear_view"):
+			planted.append_array(_trees_beside_view(sites, row))
 	for row in sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field"):
 		for seat in sites.flank(row, 2, rng.randf_range(4.0, 12.0), rng):
 			if planted.size() >= PARK_TREES_MAX:
@@ -1558,6 +1567,22 @@ static func park_trees(sites, map, tally := {}, rng: RandomNumberGenerator = nul
 			tally["moved"] += 1
 		trees.append(tree)
 	return trees
+
+
+# The first level, free ground along each side of a clear view, from its near end on.
+static func _trees_beside_view(sites: ParkSites, row: Dictionary) -> Array:
+	var f := ParkSites.frame(row)
+	var view: Dictionary = row["clear_view"]
+	var beside: float = float(view["half_width_m"]) + VIEW_TREE_OFF_M
+	var out := []
+	for side: float in [-1.0, 1.0]:
+		for back in range(0, int(view["depth_m"]) + 1, 4):
+			var at: Vector2 = f["at"] - f["run"] * (float(f["half_length"]) + back) + f["cross"] * side * beside
+			var foot: Variant = _tree_foot(sites, at) if sites.clear(at) else null
+			if foot != null:
+				out.append({"foot": foot, "size": VIEW_TREE_SIZE})
+				break
+	return out
 
 
 # How far round a cottonwood of this size stands, and how high.
