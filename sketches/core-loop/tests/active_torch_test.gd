@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Torch := preload("res://src/combat/actives/cutting_torch.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
@@ -140,7 +141,13 @@ func _run() -> void:
 	var beam_dir: Vector3 = beam["to"] - beam["from"]
 	_t.check("09 the beam is drawn filled on the guide's lane",
 		float(beam.get("fill", 0.0)) == 1.0 and absf(beam_dir.length() - guide_dir.length()) < 0.05 and beam_dir.angle_to(guide_dir) < 0.01 and _torch.beam_left > 0.0, str(beam))
-	await _sim(Torch.BEAM_SECONDS + 0.2)
+	var flame := (root.find_child("CuttingTorchBeams", true, false) as MeshInstance3D).material_override as ShaderMaterial
+	var moving: float = flame.get_shader_parameter(&"alive")
+	FlashGuard.on = true
+	await _sim(0.05)
+	_t.check("09b with flashes reduced the flame stands still", moving == 1.0 and flame.get_shader_parameter(&"alive") == 0.0)
+	FlashGuard.on = false
+	await _sim(Torch.BEAM_SECONDS + 0.15)
 	_t.check("10 a machine in the lane is cut", front.hp < 9999.0, "hp %.1f" % front.hp)
 	_t.check("11 machines outside the drawn lane are never cut", behind.hp == 9999.0 and off_side.hp == 9999.0 and edge_out.hp == 9999.0,
 		"behind %.1f side %.1f past edge %.1f" % [behind.hp, off_side.hp, edge_out.hp])

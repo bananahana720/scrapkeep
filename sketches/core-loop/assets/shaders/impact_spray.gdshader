@@ -49,7 +49,8 @@ void vertex() {
 		float pace = (2.2 + 9.0 * own * own) * power;
 		if (form == SPARK) {
 			// It crawls over the plate: rooted, and at a new angle with every jump.
-			a += floor(real * 26.0) * (1.7 + own);
+			// With flashes reduced it stays where it struck.
+			a += floor(real * 26.0) * (1.7 + own) * step(0.99, heat);
 			pace = 0.01;
 		} else if (form == FRACTURE) {
 			// The seam lets go to both sides, along one line.
@@ -87,7 +88,8 @@ void vertex() {
 		float b = seed * 8.0 - t * (7.0 + seed * 6.0);
 		vec3 right = vec3(cos(a), 0.0, sin(a));
 		vec3 up = vec3(-sin(a) * sin(b), cos(b), cos(a) * sin(b));
-		vec3 n = cross(right, up);
+		// The scrap lies in x and z, so this order keeps its faces turned outward.
+		vec3 n = cross(up, right);
 		// Many small scraps and a few large ones: a machine does not break into equal cards.
 		float grade = fract(seed * 7.9);
 		vec3 plate = vec3(0.13 + 0.42 * grade * grade * grade, 0.10 + 0.10 * seed, 0.09 + 0.26 * grade * grade * seed);

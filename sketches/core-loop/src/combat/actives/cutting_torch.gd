@@ -2,7 +2,9 @@ extends RefCounted
 
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BEAM_SECONDS := 1.6
 const BONUS_SECONDS := 0.25
@@ -201,6 +203,8 @@ func _draw_beams_3d() -> void:
 	if lanes.is_empty():
 		return
 	(_beam_view.material_override as ShaderMaterial).set_shader_parameter(&"light", ActiveFx.peak(Color.WHITE).a)
+	var still := MotionPrefs.reduced_motion or FlashGuard.on
+	(_beam_view.material_override as ShaderMaterial).set_shader_parameter(&"alive", 0.0 if still else 1.0)
 	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lane in lanes:
 		var a: Vector3 = (lane["from"] as Vector3) + Vector3.UP * LIFT

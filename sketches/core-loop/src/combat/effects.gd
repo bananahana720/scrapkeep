@@ -344,20 +344,26 @@ static func _spent(entry: Dictionary, life: float) -> float:
 	return 1.0 - clampf(entry["life"] / life, 0.0, 1.0)
 
 
+# With flashes reduced no stroke shines above the share for signs. Many callers have already dimmed theirs, so this is a
+# ceiling and not a second share.
+static func _mild(alpha: float) -> float:
+	return minf(alpha, FlashGuard.info(1.0))
+
+
 static func arc_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * clampf(entry["life"] / ARC_LIFE, 0.0, 1.0)
+	return _mild(entry["color"].a * clampf(entry["life"] / ARC_LIFE, 0.0, 1.0))
 
 
 static func ring_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * 0.7 * clampf(entry["life"] / RING_LIFE, 0.0, 1.0)
+	return _mild(entry["color"].a * 0.7 * clampf(entry["life"] / RING_LIFE, 0.0, 1.0))
 
 
 static func spark_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * 0.9
+	return _mild(entry["color"].a * 0.9)
 
 
 static func beam_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * clampf(entry["life"] / entry["span"], 0.0, 1.0)
+	return _mild(entry["color"].a * clampf(entry["life"] / entry["span"], 0.0, 1.0))
 
 
 static func bolt_alpha(entry: Dictionary) -> float:
