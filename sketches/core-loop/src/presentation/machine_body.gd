@@ -12,7 +12,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "line_cutter", "kite_drone"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -43,6 +43,18 @@ const WAITS := {
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 }
+# What these throw, or they themselves, are still on the way when their warning is over, and their mark on the ground runs
+# on until it lands. So they wind up by the warning alone, and hold the blow for as long as it flies.
+const OUTLASTS_WARNING := ["line_cutter", "kite_drone"]
+# This turns ever faster while it winds up, up to so many radians per second.
+const SPINS_UP := {"line_cutter": "CutterDisc"}
+const SPIN_TOP := 26.0
+# What hangs on the wind: its wings beat a little and its tail runs in a wave, but not in a blow.
+const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
+const WING_BEAT := 0.11
+const WING_RATE := 4.2
+const TAIL_WAVE := 0.26
+const TAIL_RATE := 6.0
 # It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
 const WAITS_AFTER := 1.0
 const WAITS_IN := 1.2
@@ -175,6 +187,9 @@ var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
 var _lean := Vector2.ZERO
+# How far it lies over in a turn, told by one that flies.
+var bank := 0.0
+var _spin := 0.0
 var _lean_speed := Vector2.ZERO
 # How much of its waiting it shows, 0 to 1.
 var _waits := 0.0
@@ -470,6 +485,8 @@ func settle() -> void:
 	_last_at = Vector3.INF
 	_speed = 0.0
 	_lean = Vector2.ZERO
+	bank = 0.0
+	_spin = 0.0
 	_lean_speed = Vector2.ZERO
 	_waits = 0.0
 	_load = 1.0
@@ -673,6 +690,8 @@ func _physics_process(delta: float) -> void:
 	clip_time += delta
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
+	if SPINS_UP.has(kind):
+		_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
 	_wait(delta)
 	_turn_head(delta)
 	_give_way(delta)
@@ -857,6 +876,8 @@ func _choose(delta: float) -> String:
 	var phase: String = enemy.attack_phase_now()
 	if phase == TelegraphRecord.PHASE_STARTUP:
 		_strike_age = -1.0
+		if kind in OUTLASTS_WARNING and String(enemy.call(&"state_name")) == "live":
+			return "strike"
 		return "windup" if _throws_at >= 1.0 or enemy.attack_progress() < _arm_falls_at else "strike"
 	if _strike_age >= 0.0:
 		_strike_age += delta
@@ -882,12 +903,17 @@ func _choose(delta: float) -> String:
 	return REST
 
 
+func _warned() -> float:
+	var run: float = enemy.call(&"windup_run") if kind in OUTLASTS_WARNING else -1.0
+	return run if run >= 0.0 else float(enemy.attack_progress())
+
+
 # How far along the wind-up is, as the ratchet shows it.
 func _pull() -> float:
 	if _pose != "windup":
 		return 1.0
 	var cocked := COCKED * _throws_at * (SWING_AT if _row.poses.has("release") else 1.0)
-	var teeth := clampf(float(enemy.attack_progress()) / cocked, 0.0, 1.0) * TEETH
+	var teeth := clampf(_warned() / cocked, 0.0, 1.0) * TEETH
 	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
 
 
@@ -897,7 +923,7 @@ func _aim(pull: float) -> void:
 	var swing := 0.0
 	var top: Array = goal
 	if _pose == "windup" and _row.poses.has("release"):
-		swing = clampf((float(enemy.attack_progress()) - SWING_AT) / (1.0 - SWING_AT), 0.0, 1.0)
+		swing = clampf((_warned() - SWING_AT) / (1.0 - SWING_AT), 0.0, 1.0)
 		swing *= swing
 		top = _row.poses["release"]
 	var mix := _reach * _reach if _pose == "strike" else smoothstep(0.0, 1.0, _reach)
@@ -965,6 +991,10 @@ func _write() -> void:
 	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
 	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
 	var lamp_cycle := _clock * 5.2
+	var sails: Dictionary = SAILS.get(kind, {})
+	var beats := (0.0 if _pose in RED else 1.0) * sway
+	if not sails.is_empty():
+		_lean.y = bank * sway
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
@@ -1016,6 +1046,13 @@ func _write() -> void:
 				off.y += _give
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
+		if _spin != 0.0 and bone_name == SPINS_UP[kind]:
+			rot *= Quaternion(Vector3.UP, _spin)
+		elif not sails.is_empty():
+			if bone_name.begins_with(sails.wing):
+				rot *= Quaternion(Vector3.BACK, WING_BEAT * sin(_clock * WING_RATE) * (1.0 if bone_name.ends_with("R") else -1.0) * beats)
+			elif bone_name.begins_with(sails.tail):
+				rot *= Quaternion(Vector3.UP, TAIL_WAVE * sin(_clock * TAIL_RATE - 1.1 * bone_name.right(1).to_int()) * sway)
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)

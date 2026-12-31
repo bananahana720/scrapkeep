@@ -1,6 +1,8 @@
 """Quick pictures of a machine while it is being built. Never proof: proof is the game.
 
-  blender -b -P look.py -- OUT [--kinds chaser,lobber] [--black] [--poses rest,windup] [--size 480] [--turn 35]
+  blender -b -P look.py -- OUT [--kinds chaser,lobber] [--black 1] [--poses rest,windup] [--size 480] [--turn 35]
+
+--engine cycles draws on the processor, for a computer without a graphics card.
 """
 import math
 import os
@@ -12,7 +14,10 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 import world_one
+import world_three
+import world_two
 
+ALL = {**world_one.ALL, **world_two.ALL, **world_three.ALL}
 argv = sys.argv[sys.argv.index("--") + 1:]
 out = argv[0]
 opt = dict(zip([a[2:] for a in argv[1::2]], argv[2::2]))
@@ -23,9 +28,9 @@ PAINT = {"petrol": (0.10, 0.20, 0.19), "red_lead": (0.33, 0.09, 0.05), "graphite
 black = opt.get("black") == "1"
 size = int(opt.get("size", 480))
 scale = float(opt.get("scale", 9.5))
-for kind in opt.get("kinds", ",".join(world_one.ALL)).split(","):
+for kind in opt.get("kinds", ",".join(ALL)).split(","):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    m = world_one.ALL[kind]()
+    m = ALL[kind]()
     m.build(1, shade=not black)
     print("BUILT", kind, m.tri_count(), m.tri_count(0), flush=True)
     for p in m.parts.values():
@@ -56,6 +61,30 @@ for kind in opt.get("kinds", ",".join(world_one.ALL)).split(","):
     sc.view_settings.view_transform = "Standard"
     sc.world = bpy.data.worlds.new("w")
     sc.render.film_transparent = True
+    if opt.get("engine") == "cycles":
+        sc.render.engine = "CYCLES"
+        sc.cycles.samples = 24
+        paint = bpy.data.materials["worn"]
+        glass = bpy.data.materials["lamp_glass"]
+        for mat in (paint, glass):
+            mat.use_nodes = True
+            nodes, links = mat.node_tree.nodes, mat.node_tree.links
+            nodes.clear()
+            skin = nodes.new("ShaderNodeEmission" if black else "ShaderNodeBsdfDiffuse")
+            links.new(skin.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
+            if black:
+                skin.inputs[0].default_value = (0, 0, 0, 1)
+            else:
+                show = nodes.new("ShaderNodeVertexColor")
+                show.layer_name = "Show"
+                links.new(show.outputs[0], skin.inputs[0])
+        sc.world.use_nodes = True
+        sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.85, 1.0, 1)
+        sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.7
+        sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+        sun.data.energy = 4.0
+        sun.rotation_euler = (math.radians(50), 0, math.radians(200))
+        sc.collection.objects.link(sun)
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     sc.collection.objects.link(cam)
     sc.camera = cam

@@ -91,6 +91,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -163,6 +168,10 @@ func _trail(index: int, side: float, sail: Basis, motion: float) -> void:
 
 
 func _pose() -> void:
+	if machine != null:
+		# It stands turned about in its body.
+		machine.set(&"bank", -_bank)
+		return
 	if _windup_rig == null:
 		return
 	var tension := 0.0

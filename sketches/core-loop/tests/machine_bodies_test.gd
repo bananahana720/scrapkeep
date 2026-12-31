@@ -13,6 +13,8 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const LineCutter := preload("res://src/combat/line_cutter.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -31,10 +33,12 @@ const ANSWERS := {
 	"burrower": ["gather", "crouch", "open", "stumble", "hang"],
 	"lamp_swarm": ["wave", "hang"],
 	"prop_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"line_cutter": ["wave", "hang"],
+	"kite_drone": ["wave", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "line_cutter": 20.0, "kite_drone": 15.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -122,6 +126,8 @@ func _run() -> void:
 	await _held_in_the_air()
 	await _all_move()
 	await _throw()
+	await _throws_its_disc()
+	await _drops_like_a_dart()
 	await _interrupted()
 	await _reduced_motion()
 	_game.free()
@@ -398,6 +404,77 @@ func _throw() -> void:
 	var warned := await _until_windup(enemy, 600)
 	_t.check("it is loaded again when the next warning begins", warned and machine.parts().any(func(part): return part.name == "load"))
 	enemy.free()
+
+
+# The disc lies flat until the warning, then turns its face to the ball. While it flies the arm is empty and stays out.
+func _throws_its_disc() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.next_attack = "boomerang"
+	var machine: MachineBody = enemy.machine
+	var bone := machine.skeleton.find_bone("CutterDisc")
+	var ball: Vector3 = _ball_at()
+	var to_ball := (ball - enemy.global_position).normalized()
+	var faced := {"rest": 0.0, "windup": 0.0}
+	var kept := true
+	var red := 0.0
+	var flew := 0
+	var doubled := 0
+	var launched := INF
+	for i in 480:
+		await physics_frame
+		if enemy.flying_disc() != null:
+			if flew == 0:
+				launched = machine.to_local(machine.mouth()).distance_to(Vector3.UP * (enemy.half_height + LineCutter.HEIGHT))
+			flew += 1
+			doubled += int(machine.shows_load() or (flew > 3 and machine.clip != "strike"))
+		elif flew > 0:
+			break
+		else:
+			kept = kept and machine.shows_load()
+			if faced.has(machine.clip):
+				var normal := (machine.skeleton.global_transform * machine.skeleton.get_bone_global_pose(bone)).basis.y.normalized()
+				faced[machine.clip] = maxf(float(faced[machine.clip]), absf(normal.dot(to_ball)))
+			red = maxf(red, _red(enemy))
+	_says("the cutter's disc lies on its arm until it throws", kept and flew > 30, "%d ticks in the air" % flew)
+	_says("it turns its face to the ball in the warning", float(faced.windup) > 0.8 and float(faced.rest) < 0.4, str(faced))
+	_says("the lamp is red before the cutter throws", red > 0.99, str(red))
+	_says("the arm lets go where the throw begins", launched < 0.25, "%.2f m off" % launched)
+	_says("while it flies there is no second one on the arm", doubled == 0, "%d ticks" % doubled)
+	_says("the disc that came home lies on the arm again", machine.shows_load())
+	enemy.free()
+
+
+# The wings stand up for the warning and lie back for the drop. That is all one sees of it against the sky.
+func _drops_like_a_dart() -> void:
+	var enemy: KiteDrone = await _spawn("kite_drone", CLOSE.kite_drone)
+	var machine: MachineBody = enemy.machine
+	var wing := machine.skeleton.find_bone("KiteWingR")
+	var level := machine.skeleton.get_bone_global_pose(wing).basis.x
+	var high := 0.0
+	var drop := 0
+	var dart := 0
+	for i in 480:
+		await physics_frame
+		if machine.clip == "windup":
+			high = maxf(high, rad_to_deg(level.angle_to(machine.skeleton.get_bone_global_pose(wing).basis.x)))
+		if enemy.state_name() == "live":
+			drop += 1
+			dart += int(machine.clip == "strike")
+		elif drop > 0:
+			break
+	_says("the kite puts its wings up before it drops", high > 45.0, "%.0f degrees" % high)
+	_says("it is a dart for as long as it drops", drop > 30 and dart >= drop - 2, "%d of %d ticks" % [dart, drop])
+	enemy.free()
+
+
+func _says(what: String, ok: bool, saw := "") -> void:
+	@warning_ignore("return_value_discarded")
+	_t.check(what, ok, saw)
+
+
+func _ball_at() -> Vector3:
+	@warning_ignore("unsafe_method_access")
+	return _game.player.ball_position()
 
 
 # A blow that is broken off leaves neither the pose nor the red lamp standing.
