@@ -27,9 +27,9 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const SHARES := {
 	"pit_fight_test": ["seated", "wake", "lid", "blows", "rolls", "lens", "ore", "retry", "fight"],
 	"pit_fight_ramps_test": ["wake", "ramps"],
-	"pit_fight_slams_test": ["wake", "skip0", "skip1", "bar"],
+	"pit_fight_slams_test": ["wake", "skip0", "skip1", "bar", "misses"],
 	"pit_fight_fast_test": ["wake", "fast"],
-	"pit_fight_misses_test": ["wake", "lifted", "slants", "sides", "misses"],
+	"pit_fight_sides_test": ["wake", "lifted", "slants", "sides"],
 }
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
