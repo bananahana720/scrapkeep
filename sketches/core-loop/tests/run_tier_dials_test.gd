@@ -171,7 +171,7 @@ func _production() -> void:
 			e._begin_windup(Vector3.FORWARD)
 			e._check_hit(e._telegraph)
 			# The damage rule prices an ordinary hit by stage; the dials multiply that price.
-			var priced: float = DamageRule.ordinary(LandingBook.hit_share(int(row.stage)))
+			var priced: float = LandingBook.ordinary_hit(int(row.stage))
 			var damage_want: float = priced if tier_value == 0 else priced * want[1]
 			# The stage's challenge dial rides on top of the tier (the dam ships mob hits at x2).
 			damage_want *= ChallengeDials.stage_mult("mobs.damage", int(row.stage))

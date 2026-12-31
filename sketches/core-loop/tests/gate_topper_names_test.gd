@@ -69,6 +69,7 @@ func _check_dressed(hook: Node, rarity: String, mesh: Mesh) -> void:
 	parent.offers = [{"at": Vector3.ZERO, "rarity": rarity}]
 	root.add_child(parent)
 	var gate := Node3D.new()
+	gate.set_meta("rarity", rarity)
 	parent.add_child(gate)
 	var topper := MeshInstance3D.new()
 	topper.name = "Topper"
