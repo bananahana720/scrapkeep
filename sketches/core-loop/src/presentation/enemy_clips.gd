@@ -720,7 +720,8 @@ func _physics_process(delta: float) -> void:
 			elif _machine == null:
 				_sample("death", pose, 1.0)
 		if not _hulk.is_empty():
-			_roll_hulk(minf(pose / death_len, 1.0))
+			# The toss begins when the contact ends and catches nothing up, or it pops up half turned over.
+			_roll_hulk(clampf((_death_age - _contact_hold) / (death_len - _contact_hold), 0.0, 1.0))
 		if not _split and _death_age >= _split_at:
 			_split = true
 			if _stay.is_empty():
