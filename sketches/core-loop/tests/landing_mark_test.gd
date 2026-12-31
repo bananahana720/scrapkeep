@@ -155,10 +155,19 @@ func _check_dust() -> void:
 	var x1 := _far_x(late["tris"])
 	t.check("dust kicks out", x0 < 6.0 + Threat.DUST_SIZE + EPS and x1 > 6.0 + Threat.DUST_KICK and is_zero_approx(float(late["alpha"])),
 		"far edge %.2f m at the landing, %.2f m at the end, faded to %.2f" % [x0, x1, late["alpha"]])
+	var thrown: PackedVector3Array = Threat.dust_at(puffs, Threat.DUST_SECONDS * 0.5)["tris"]
+	var lump := Threat.CLOD_M.y * 1.5
+	var landed := _top(late["tris"])
+	var _flies := t.check("the dust flies up in pieces and comes down", _top(thrown) > 0.3 and _pieces(thrown) > 1 and landed < lump,
+		"%.2f m up halfway, %d pieces, %.2f m at the end" % [_top(thrown), _pieces(thrown), landed])
 	EnemyMotion.motion_scale = 0.0
 	var still := _far_x(Threat.dust_at(puffs, Threat.DUST_SECONDS)["tris"])
+	var risen := 0.0
+	for step in 11:
+		risen = maxf(risen, _top(Threat.dust_at(puffs, Threat.DUST_SECONDS * step / 10.0)["tris"]))
 	EnemyMotion.motion_scale = 1.0
-	t.check("reduced motion holds dust", still < 6.0 + Threat.DUST_SIZE * (1.0 + Threat.DUST_SWELL) + EPS,
+	var _low := t.check("reduced motion throws no dust up", risen < lump, "%.2f m up, a clod is %.2f m" % [risen, lump])
+	t.check("reduced motion holds dust", still < 6.0 + Threat.DUST_SIZE + EPS,
 		"far edge %.2f m with Reduced motion" % still)
 
 
@@ -178,6 +187,25 @@ func _check_slope() -> void:
 		dust_off = maxf(dust_off, absf(v.y - (v.x * 0.2 + Telegraph.LIFT)))
 	t.check("follows the slope", not verts.is_empty() and worst < 0.4 and dust_off < 0.4,
 		"crack ink at most %.2f m and dust %.2f m off a 1 in 5 slope" % [worst, dust_off])
+
+
+func _top(tris: PackedVector3Array) -> float:
+	var out := 0.0
+	for v in tris:
+		out = maxf(out, v.y)
+	return out
+
+
+# A triangle that shares no corner with those before it begins a new piece.
+func _pieces(tris: PackedVector3Array) -> int:
+	var known := {}
+	var count := 0
+	for i in range(0, tris.size(), 3):
+		var corners := tris.slice(i, i + 3)
+		count += int(not Array(corners).any(func(v: Vector3) -> bool: return known.has(v)))
+		for v in corners:
+			known[v] = true
+	return count
 
 
 func _far_x(tris: PackedVector3Array) -> float:

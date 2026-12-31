@@ -52,6 +52,14 @@ const LEAD_LEAN := deg_to_rad(40.0)
 const RING_LEAN := deg_to_rad(24.0)
 const RING_TIP := deg_to_rad(38.0)
 const MAX_PIECES := 24
+# The gun of the hand-built ball runs round on that ring, on one foot at each side and one in front: where each foot is,
+# and how far from the middle it ends. A part steps out past a foot that comes near, whole within the first angle and
+# not at all beyond the second. It never steps farther than ASIDE_MOST, or it would no longer belong to the ball.
+const GUN_FEET: Array[Vector2] = [Vector2(PI / 2.0, 1.2), Vector2(-PI / 2.0, 1.2), Vector2(PI, 1.34)]
+const ASIDE_NEAR := deg_to_rad(18.0)
+const ASIDE_FAR := deg_to_rad(30.0)
+const ASIDE_MOST := 0.42
+const INNER_EDGE := "inner_edge"
 const CHUNK_PER_ROOT_SCRAP := 2.2
 const CHUNK_SEAT := 1.02
 # On a hand-built ball the scrap lies on the rolling paint. Seated lower, the paint cuts it into dark splinters.
@@ -99,6 +107,7 @@ var _shown_scale_lattice := false
 var lattice := false
 # Radius and height of a level ring the parts stand on; zero while they ride the rolling shell.
 var _ring := Vector2.ZERO
+var _gun_turn := NAN
 # How far the ring is turned against this node, which rolls.
 var _level := Basis.IDENTITY
 static var _layout := {}
@@ -289,19 +298,65 @@ func stand_on_ring(radius: float, height: float) -> void:
 	for i in _pieces.size():
 		if first:
 			_pieces[i].scale = Vector3.ONE * _pieces[i].scale.x
+			_pieces[i].set_meta(INNER_EDGE, null)  # the parts are drawn at another size here
 			_enlarge(_pieces[i], i)
-		_stand(_pieces[i], i)
 		stood_on_ring.emit(_pieces[i])
+		_stand(_pieces[i], i)
 	for i in _chunks.size():
 		_chunks[i].position = chunk_point(i)
 	_sync_chunk_materials(_is_horde_active())
 
 
+func leave_ring() -> void:
+	if _ring == Vector2.ZERO:
+		return
+	_ring = Vector2.ZERO
+	_fit_scale(_shell_class)
+	for i in _chunks.size():
+		_chunks[i].position = chunk_point(i)
+	if not _shown_parts.is_empty():
+		var parts := _shown_parts.duplicate()
+		_shown_parts.clear()
+		_rebuild_pieces(parts)
+		for p in _pieces:
+			if is_instance_valid(p):
+				p.scale = Vector3.ONE
+		_show_worn()
+	_sync_chunk_materials(_is_horde_active())
+
+
+func refresh_materials() -> void:
+	_sync_chunk_materials(_is_horde_active())
+
+
 # This node rolls with the shell. The parts turn back by the same amount.
-func hold_level(level: Basis) -> void:
+func hold_level(level: Basis, gun_turn := NAN) -> void:
 	_level = global_basis.orthonormalized().inverse() * level.orthonormalized()
+	_gun_turn = gun_turn
 	for i in _pieces.size():
 		_stand(_pieces[i], i)
+
+
+# How far out a part at this bearing steps for a gun turned this far, if its inner edge is this far from the middle.
+static func step_aside(turn: float, inner: float, gun_turn: float) -> float:
+	var step := 0.0
+	if is_finite(gun_turn):
+		for foot in GUN_FEET:
+			var near := 1.0 - smoothstep(ASIDE_NEAR, ASIDE_FAR, absf(angle_difference(turn, gun_turn + foot.x)))
+			step = maxf(step, clampf(foot.y - inner, 0.0, ASIDE_MOST) * near)
+	return step
+
+
+# From the middle of a part to its edge on the ball's side, by the boxes of its shapes. Measured once for each part.
+static func _inner_edge(part: Node3D, facing: Basis, out: Vector3) -> float:
+	if not part.has_meta(INNER_EDGE):
+		var edge := 0.0
+		for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			var box := _box_in(part, view)
+			for i in 8:
+				edge = minf(edge, (facing * box.get_endpoint(i)).dot(out))
+		part.set_meta(INNER_EDGE, edge)
+	return part.get_meta(INNER_EDGE)
 
 
 static func _enlarge(view: Node3D, index: int) -> void:
@@ -318,8 +373,12 @@ func _stand(piece: Node3D, index: int) -> void:
 	var out := Vector3(sin(turn), 0.0, cos(turn))
 	var lead := index < LEAD_PIECES
 	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
-	piece.position = _level * (out * _ring.x * stretch + Vector3.UP * (_ring.y - place.y))
-	piece.basis = (_level * (_facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN))).scaled(piece.scale)
+	var facing := _facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN)
+	var from_middle := _ring.x * stretch
+	if is_finite(_gun_turn) and (lead or place.y == 0.0):  # the lower row hangs under the feet
+		from_middle += step_aside(turn, from_middle + _inner_edge(piece, facing, out) * piece.scale.x, _gun_turn)
+	piece.position = _level * (out * from_middle + Vector3.UP * (_ring.y - place.y))
+	piece.basis = (_level * facing).scaled(piece.scale)
 
 
 # Upright as it hung on the hook, whichever side of the ball it is on.
@@ -503,7 +562,10 @@ func _rebuild_pieces(parts: Array) -> void:
 			_pieces[start_idx - 1].scale = Vector3.ONE
 	else:
 		for piece in _pieces:
-			piece.queue_free()
+			if is_instance_valid(piece):
+				if piece.get_parent() != null:
+					piece.get_parent().remove_child(piece)
+				piece.queue_free()
 		_pieces.clear()
 		_piece_sizes.clear()
 	_shown_parts = parts.duplicate()
@@ -541,22 +603,28 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		piece.scale = Vector3.ONE * POP_SCALE
 	if _ring != Vector2.ZERO:
 		_enlarge(piece, index)
-		_stand(piece, index)
-		stood_on_ring.emit(piece)
 	add_child(piece)
+	if _ring != Vector2.ZERO:
+		stood_on_ring.emit(piece)
+		_stand(piece, index)  # last: it measures the piece at the size it is drawn
 	_pieces.append(piece)
 	var _added := _piece_sizes.append(_half_width(piece))
+
+
+# The box of a view as its part sees it. The part need not be in the tree yet.
+static func _box_in(of: Node3D, view: MeshInstance3D) -> AABB:
+	var at := view.transform
+	var up := view.get_parent() as Node3D
+	while up != of:
+		at = up.transform * at
+		up = up.get_parent() as Node3D
+	return at * view.mesh.get_aabb()
 
 
 static func _half_width(of: Node3D) -> float:
 	var out := 0.0
 	for view: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
-		var at := view.transform
-		var up := view.get_parent() as Node3D
-		while up != of:
-			at = up.transform * at
-			up = up.get_parent() as Node3D
-		var box := at * view.mesh.get_aabb()
+		var box := _box_in(of, view)
 		out = maxf(out, Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))).length())
 	return out
 
@@ -575,7 +643,7 @@ func _notification(what: int) -> void:
 func _pass_ring() -> void:
 	if carrier != null and not is_instance_valid(_weapon_ring):
 		_weapon_ring = carrier.find_child("WeaponRing", true, false) as Node3D
-	var ring_up := _weapon_ring.global_basis.y if _weapon_ring != null else Vector3.UP
+	var ring_up := _weapon_ring.global_basis.y if _weapon_ring != null and _weapon_ring.is_inside_tree() else Vector3.UP
 	var up := (global_basis.inverse() * ring_up).normalized()
 	for i in _pieces.size():
 		var part := _pieces[i]

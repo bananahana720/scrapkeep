@@ -220,10 +220,14 @@ var _holder: Node3D
 var _hulk: Dictionary
 var _launch_from: Vector3
 var _launch_basis: Basis
+var _falls_to := Vector3.ZERO
 var _folded := 0.0
 var _launch_height := 0.0
 var _stay := {}
 var _resting := -1.0
+var _whole_s := 0.0
+var _turned := 0.0
+var _settled := 0.0
 var _off_shift: Node3D
 var _machine: Node3D
 
@@ -582,7 +586,7 @@ const PAINT_OFF_S := 0.22
 func _rest(delta: float) -> void:
 	_resting += delta
 	if _machine != null:
-		if OffShift.manner_of(kind) == "old_job":
+		if OffShift.loses_paint(kind):
 			_machine.show_wear(minf(1.0, _resting / PAINT_OFF_S))
 		if _resting >= PAINT_OFF_S and _off_shift != null:
 			set_physics_process(false)
@@ -645,6 +649,17 @@ func follow_hulk(hulk: Dictionary) -> void:
 	_launch_from = _holder.global_position
 	_launch_basis = _holder.global_basis
 	_folded = 0.0
+	_falls_to = Vector3.ZERO
+
+
+const WHOLE_TURNS := 0.6
+const SETTLES_S := 0.25
+# A wreck that combat forgot must not hang in the air.
+const WHOLE_MOST_S := 4.0
+
+
+func _stays_whole() -> bool:
+	return not _split and _hulk.has("whole") and _whole_s < WHOLE_MOST_S
 
 
 # Catch the artwork in recoil, then release into the split. The body
@@ -657,11 +672,29 @@ func _recoil_time(age: float) -> float:
 	return minf(age * 2.8, held) + (release - held) * smoothstep(_contact_hold, release, age)
 
 
+# Which way such a machine falls: with the blow, and as much to the side of the ball's road on which it stands.
+func _goes_down() -> Vector3:
+	if _falls_to == Vector3.ZERO:
+		var out := _death_direction.cross(Vector3.UP)
+		# A freed ball cannot be put into a typed name, so it is asked about first.
+		var ball := _launch_from - out
+		if is_instance_valid(_stay.get("player")):
+			var player: Node3D = _stay.get("player")
+			ball = player.call("shown_position")
+		var from := _launch_from - ball
+		_falls_to = (_death_direction + out * (1.0 if from.dot(out) >= 0.0 else -1.0)).slide(Vector3.UP).normalized()
+	return _falls_to
+
+
+# How far the blow has tipped such a machine by the time it is let go, in radians.
+const KNOCKED := 0.7
+
+
 func _roll_hulk(progress: float) -> void:
 	# A body that stays is too heavy to be tossed: it slides on its feet.
 	var toss := EnemyMotion.motion_scale if _stay.is_empty() else 0.0
-	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * toss
-	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * toss)
+	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * toss * (1.0 - smoothstep(0.0, 1.0, _settled))
+	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * (progress + _turned) * toss)
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
@@ -676,6 +709,10 @@ func _roll_hulk(progress: float) -> void:
 		turn = squeezed(_death_direction, 1.0 - fold / length, fold * float(Thunder.FOLDS["lean"])) * turn
 	else:
 		at = _launch_from.lerp(at, share)
+	if OffShift.struck_over(kind):
+		# It goes over its own far edge, away from the blow and out of the ball's road.
+		pivot = Vector3.DOWN * float(_stay.get("half_height", 0.0))
+		turn = Basis(Vector3.UP.cross(_goes_down()), KNOCKED * clampf(inverse_lerp(_contact_hold, _split_at, _death_age), 0.0, 1.0) * EnemyMotion.motion_scale) * turn
 	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
 
 
@@ -712,6 +749,14 @@ func _physics_process(delta: float) -> void:
 	if _dying:
 		var speed := (_hulk["vel"] as Vector3).length() if not _hulk.is_empty() else 0.0
 		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural or _machine != null else float(lib.anims.death.length)
+		_whole_s += delta
+		if _stays_whole():
+			# One the player has rung or thrown turns over slowly in one piece, and breaks up where it ends.
+			_death_age = minf(_death_age, minf(_split_at, death_len) - delta * 2.0)
+			_turned += delta * WHOLE_TURNS * EnemyMotion.motion_scale
+			# Its toss is over once it rides, so it hangs in its ring and not above it.
+			if _hulk.has("rides") or _hulk.has("thrown"):
+				_settled = minf(1.0, _settled + delta / SETTLES_S)
 		_death_age += delta
 		var pose := _recoil_time(_death_age)
 		if not _split:

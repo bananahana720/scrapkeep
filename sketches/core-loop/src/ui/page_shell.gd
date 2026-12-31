@@ -3,6 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
@@ -19,6 +20,8 @@ class PlateBacking extends Node2D:
 	var accent_override := Color.TRANSPARENT
 	var top_offset := 0.0
 	var pad := Vector2.ZERO
+	# A piece of its own instead of the board or plate its maker would take.
+	var piece := ""
 	var _state_sig := ""
 	var _boxes: Dictionary = {}
 
@@ -39,6 +42,8 @@ class PlateBacking extends Node2D:
 		box.expand_margin_right = base.expand_margin_right
 		box.expand_margin_top = base.expand_margin_top
 		box.expand_margin_bottom = base.expand_margin_bottom
+		if Makers.pages != "":
+			var _dressed := Makers.dress_box(box, "glass" if which == UiTokens.Hand.OLD_WORKS else "board")
 		var floor_margin := ScrapFrame.inner_margin(which)
 		box.content_margin_left = maxf(pad_h, floor_margin)
 		box.content_margin_right = maxf(pad_h, floor_margin)
@@ -62,6 +67,8 @@ class PlateBacking extends Node2D:
 			"disabled":
 				tint = Color(0.68, 0.70, 0.72, 0.78)
 		var box := make_hand_nine_patch(which, left, top, tint)
+		if Makers.pages != "" and which != UiTokens.Hand.OLD_WORKS:
+			var _dressed := Makers.dress_box(box, "switch")
 		box.content_margin_left = maxf(left, float(ScrapFrame.FRAME_THICKNESS.get(which, 24.0)))
 		box.content_margin_right = maxf(right, float(ScrapFrame.FRAME_THICKNESS.get(which, 24.0)))
 		box.content_margin_top = top
@@ -84,8 +91,8 @@ class PlateBacking extends Node2D:
 		if not is_instance_valid(host):
 			return
 		var rect := _target_rect()
-		var sig := "%d:%s:%d:%d:%d:%d:%d:%d" % [
-			hand, _state_key(), int(primary_chrome), int(active_tab), int(highlighted),
+		var sig := "%d:%s:%d:%d:%d:%d:%d:%d:%d" % [
+			hand, _state_key(), int(host.has_focus()), int(primary_chrome), int(active_tab), int(highlighted),
 			roundi(rect.position.y), roundi(rect.size.x), roundi(rect.size.y)
 		]
 		if sig != _state_sig:
@@ -130,24 +137,56 @@ class PlateBacking extends Node2D:
 		if rect.size.x < 4.0 or rect.size.y < 4.0:
 			return
 		var state := _state_key()
+		if Makers.pages != "":
+			_draw_made(rect, state)
+			return
 		if primary_chrome:
 			_draw_primary_hero(rect, state)
 			return
 		var plate_box := _cached_box(hand, state)
 		draw_scaled_box(self, plate_box, rect)
-		var is_alert: bool = bool(host.get("alert")) if "alert" in host else false
-		var is_waiting: bool = bool(host.get("waiting")) if "waiting" in host else false
-		if is_alert:
-			_draw_corner_safe_frame(rect, UiTokens.ALERT, 2.5, false)
-		elif is_waiting:
-			_draw_corner_safe_frame(rect, Palette.AMBER, 2.5, false)
-		elif active_tab:
-			_draw_tab_active_accent(rect)
-		elif state == "focus" or state == "hover" or highlighted:
+		if _draw_standing(rect):
+			return
+		if state == "focus" or state == "hover" or highlighted:
 			var default_hi := Palette.ANCIENT if hand == UiTokens.Hand.OLD_WORKS else Palette.AMBER
 			var focus_c := accent_override if accent_override.a > 0.0 else default_hi
 			var rim := focus_c if (state == "focus" or highlighted) else Color(Palette.SAND, 0.72)
 			_draw_corner_safe_frame(rect, rim, 2.2 if (state == "focus" or highlighted) else 1.5, state == "focus")
+
+	# What the host is, whatever the hand does to it.
+	func _draw_standing(rect: Rect2) -> bool:
+		if "alert" in host and host.get("alert"):
+			_draw_corner_safe_frame(rect, UiTokens.ALERT, 2.5, false)
+		elif "waiting" in host and host.get("waiting"):
+			_draw_corner_safe_frame(rect, Palette.AMBER, 2.5, false)
+		elif active_tab:
+			_draw_tab_active_accent(rect)
+		else:
+			return false
+		return true
+
+	# True while the made look draws the full focus ring, on a locked or pinned row too.
+	func rings() -> bool:
+		return highlighted or (host is BaseButton and host.has_focus())
+
+	# A panel is a board in its frame; whatever can be pressed is a plate screwed onto it.
+	func _draw_made(rect: Rect2, state: String) -> void:
+		var company := hand == UiTokens.Hand.OLD_WORKS
+		var pressable := host is BaseButton
+		var lit := state in ["focus", "pressed", "active"] or highlighted
+		var light := 1.22 if lit else (1.10 if state == "hover" else (0.66 if state == "disabled" else 0.94))
+		var tone := Color(light, light, light) if pressable else Color.WHITE
+		if piece != "":
+			Makers.draw(self, piece, rect, tone)
+		elif primary_chrome:
+			Makers.draw(self, "plate", rect, Color(tone.r * 1.05, tone.g * 0.72, tone.b * 0.34))
+		else:
+			Makers.draw(self, "glass" if company else ("switch" if pressable else "board"), rect, tone)
+		var _stands := _draw_standing(rect)
+		if rings():
+			Makers.draw_focus(self, rect.grow(-4.0), 7.0)
+		elif state == "hover":
+			Makers.draw_focus(self, rect.grow(-4.0), 7.0, 0.45)
 
 	func _corner_clear(rect: Rect2) -> float:
 		var s := clampf(minf(rect.size.x, rect.size.y) / 64.0, 0.35, 1.0)
@@ -312,7 +351,20 @@ static func hush_radio_toasts(page: Control) -> void:
 	sync.call()
 
 
+# The room a plate's rivets take beside the words.
+const MADE_RIVETS := 14.0
+
+
 static func dress_inset_row(btn: Button, active := false, pad_v := UiTokens.GAP_S, left := UiTokens.GAP_L) -> void:
+	if Makers.pages != "":
+		# What can be pressed is a plate, what is locked an empty place in the board.
+		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+			btn.add_theme_stylebox_override(state, _transparent_button_box(left + MADE_RIVETS, left + MADE_RIVETS, pad_v, pad_v))
+		var backing := attach_plate_backing(btn, UiTokens.Hand.KEEPER)
+		backing.piece = "well" if btn.disabled else ""
+		backing.active_tab = active
+		backing.queue_redraw()
+		return
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var raised: bool = state == "hover" or state == "pressed"
 		var edge := Palette.AMBER if active or raised else Color(Palette.COPPER, 0.52)
@@ -384,6 +436,9 @@ static func focus_ring_overlay(control: Control, color := Palette.AMBER, width :
 		if control.has_focus():
 			var rect := Rect2(Vector2.ZERO, control.size)
 			if rect.size.x < 16.0 or rect.size.y < 12.0:
+				return
+			if Makers.pages != "":
+				Makers.draw_focus(control, rect.grow_individual(-8.0, -7.0, -8.0, -7.0), 6.0)
 				return
 			var inset := 6.0
 			var inner := rect.grow_individual(-inset, -2.0, -inset, -2.0)
