@@ -7,7 +7,7 @@ extends SceneTree
 #   - the real ball rolls at 14 and 28 m/s so that it overlaps the post by 0.1 m, a graze, and by 0.3 m, a knock at
 #     45 degrees, from eight sides. It is caught when it has less than half the speed left that a ball in the open has,
 #     or clearly less than the drawn stone itself, taken as solid, would leave it. A side where the ball slips past that
-#     stone untouched says nothing and is counted;
+#     stone untouched says nothing and is counted, at most two of the sixteen;
 #   - a ray at a cairn's cream band, thrown from the ground 20 m away, ends within half a metre of the band's own height
 #     or where the drawn stone stops it, too;
 #     at a stone post, which has no band, a ray at its upper part ends within half a metre of the drawn rock,
@@ -34,6 +34,7 @@ const FROM_M := 9.0
 const KEEPS := 0.5
 const CLEARLY := 0.15
 const UNTOUCHED := 0.03
+const SLIPPED_MOST := 2
 # Post -> how many rays may miss the drawn stone, and by how many metres, as measured and rounded up.
 const HOOK_BESIDE := {
 	"anchor_hoodoo b, 9 m": [2, 0.75],
@@ -130,9 +131,11 @@ func _post(world: Node3D, label: String, row: Dictionary, as_block := false) -> 
 			var kept: float = solids[s][i]
 			var touched: bool = stones[s][i] < _open[SPEEDS[s]] - UNTOUCHED
 			slipped += 0 if touched else 1
+			if touched and kept < stones[s][i] - CLEARLY:
+				stones[s][i] = await _nearby(space, i, SPEEDS[s], stones[s][i])
 			if kept < KEEPS * float(_open[SPEEDS[s]]) or (touched and kept < stones[s][i] - CLEARLY):
 				caught.append("side %d, %.1f m: %.2f, on the drawn stone %.2f" % [i % SIDES, OVERLAPS[i / SIDES], kept, stones[s][i]])
-		results.append(["%s lets a ball at %d m/s brush past" % [label, int(SPEEDS[s])], caught.is_empty() and slipped <= SIDES,
+		results.append(["%s lets a ball at %d m/s brush past" % [label, int(SPEEDS[s])], caught.is_empty() and slipped <= SLIPPED_MOST,
 			"least left %.2f, on the drawn stone %.2f, in the open %.2f; %d slipped past the stone; %d caught: %s" % [solids[s].min(), stones[s].min(), _open[SPEEDS[s]], slipped, caught.size(), ", ".join(caught.slice(0, 5))]])
 	stone.free()
 	node.free()
@@ -168,6 +171,18 @@ func _rolls(world: Node3D) -> Array:
 	return out
 
 
+# On the drawn stone's many small faces one roll in twenty keeps far more than its neighbours 5 cm to either side. The
+# middle one of the three is what that spot leaves.
+func _nearby(space: PhysicsDirectSpaceState3D, i: int, speed: float, there: float) -> float:
+	var three := [there]
+	var way := Vector3.BACK.rotated(Vector3.UP, TAU * (i % SIDES) / SIDES)
+	var beside := way.cross(Vector3.UP)
+	for more: float in [-0.05, 0.05]:
+		three.append(await _pass(way, beside * (_edge(space, way, beside) - OVERLAPS[i / SIDES] - more), speed))
+	three.sort()
+	return three[1]
+
+
 # The triangles of a placed post as they are drawn.
 func _drawn(row: Dictionary, node: Node3D) -> PackedVector3Array:
 	var flat := func(_x: float, _z: float) -> float: return 0.0
@@ -184,6 +199,8 @@ func _edge(space: PhysicsDirectSpaceState3D, way: Vector3, beside: Vector3) -> f
 	query.shape = SphereShape3D.new()
 	query.shape.radius = Tuning.RADIUS
 	query.motion = way * FROM_M * 2.0
+	# The ball of the roll before lies beside the post, on the way of the next one.
+	query.exclude = [_player.body().get_rid()]
 	var hits := 0.0
 	var clear := 7.0
 	while clear - hits > 0.01:
