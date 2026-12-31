@@ -268,6 +268,7 @@ func setup(ctx_ref) -> void:
 	accretion = Accretion.new()
 	ctx.player.roll_node().add_child(accretion)
 	accretion.setup()
+	accretion.carrier = ctx.player.pod_mount()
 	pair_seat = PairSeat.new()
 	ctx.player.pod_mount().add_child(pair_seat)
 	pair_seat.closed.connect(_on_pair_closed)

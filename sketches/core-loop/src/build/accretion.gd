@@ -80,6 +80,9 @@ const TAG_COLORS := {
 
 var _chunks: Array[MeshInstance3D] = []
 var _pieces: Array[Node3D] = []
+# What holds the weapon ring. The ring tilts with the ground, and the parts fold where it is.
+var carrier: Node3D
+var _weapon_ring: Node3D
 var _piece_sizes: PackedFloat32Array = []
 var _shown_parts: Array = []
 var _held_back := {}
@@ -111,6 +114,7 @@ static func reset_for_tests() -> void:
 
 func setup() -> void:
 	name = "Accretion"
+	set_notify_transform(true)
 	_chunk_mesh = CraftedGear.chunk_mesh(0)
 	_chunk_material = _build_chunk_material()
 	if InkOutline.enabled:
@@ -284,6 +288,7 @@ func stand_on_ring(radius: float, height: float) -> void:
 	_fit_scale(_shell_class)
 	for i in _pieces.size():
 		if first:
+			_pieces[i].scale = Vector3.ONE * _pieces[i].scale.x
 			_enlarge(_pieces[i], i)
 		_stand(_pieces[i], i)
 		stood_on_ring.emit(_pieces[i])
@@ -562,8 +567,16 @@ static func standing(rise: float, half_width: float) -> float:
 	return smoothstep(0.0, RISE_M, clear)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and _ring == Vector2.ZERO and not _pieces.is_empty():
+		_pass_ring()
+
+
 func _pass_ring() -> void:
-	var up := (global_basis.inverse() * Vector3.UP).normalized()
+	if carrier != null and not is_instance_valid(_weapon_ring):
+		_weapon_ring = carrier.find_child("WeaponRing", true, false) as Node3D
+	var ring_up := _weapon_ring.global_basis.y if _weapon_ring != null else Vector3.UP
+	var up := (global_basis.inverse() * ring_up).normalized()
 	for i in _pieces.size():
 		var part := _pieces[i]
 		var wide := part.scale.x
@@ -841,8 +854,7 @@ func _process(delta: float) -> void:
 		if piece.scale.x > 1.001:
 			piece.scale = Vector3.ONE * lerpf(piece.scale.x, 1.0, settle)
 			settling = settling or piece.scale.x > 1.001
-	var rolls := _ring == Vector2.ZERO and not _pieces.is_empty()
-	if rolls:
+	if _ring == Vector2.ZERO and not _pieces.is_empty():
 		_pass_ring()
-	if _flung.is_empty() and not settling and not rolls:
+	if _flung.is_empty() and not settling:
 		set_process(false)

@@ -218,7 +218,7 @@ func _check_rolling_parts_pass_ring() -> void:
 	var folded_on_top := 0
 	for step in 24:
 		acc.basis = Basis(Vector3.RIGHT, TAU * step / 24.0) * still
-		acc._process(0.0)
+		acc.notification(Node3D.NOTIFICATION_TRANSFORM_CHANGED)
 		for piece: Node3D in acc.pieces():
 			if (piece.global_position - acc.global_position).normalized().y > 0.9:
 				near_top += 1
