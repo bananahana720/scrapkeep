@@ -259,7 +259,11 @@ static func _meets(views: Array, from: Vector3, to: Vector3) -> Dictionary:
 		var view: MeshInstance3D = row[0]
 		var place: Transform3D = row[1]
 		var back := place.affine_inverse()
-		var met := _shape_of(view.mesh).intersect_segment(back * from, back * to)
+		# A mesh of lines has no metal to meet.
+		var shape := _shape_of(view.mesh)
+		if shape == null:
+			continue
+		var met := shape.intersect_segment(back * from, back * to)
 		if met.is_empty():
 			continue
 		var spot: Vector3 = met["position"]
