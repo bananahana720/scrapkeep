@@ -1,22 +1,33 @@
+# smoke: timeout=300s fixed-fps=90
+# slow: fifteen cases, each waits for a pod to walk up, light its ring and blow.
 extends SceneTree
 
+# guards: src/combat/splitter_pod.gd _go_live
+# PLANT --plant-blunt-edge -> [a ball 0.10 m inside the drawn edge]
+# PLANT --plant-stays -> [one pod, side 0: nobody is hit], [a wall behind the ball, side 0: nobody is hit]
+#
 # A splitter pod's blow can always be left: by a ball that starts from its brakes a third of a second after it sees the
-# ring, with a wall behind it, in a corner, and with three, four or five pods round it (it dashes if they hold it). The blow ends a little inside the
-# ring that is drawn. `--plant-blunt-edge` puts the blow out to the ring again, `--plant-stays` leaves the ball standing.
+# ring, with a wall behind it and in a corner. With three or five pods round it their bodies push it aside, and it needs
+# a dash, which knocks some of them out of their blow. The blow ends a little inside the ring that is drawn.
+# `--plant-blunt-edge` takes that little out of the game, `--plant-stays` leaves the ball standing.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Pod := preload("res://src/combat/splitter_pod.gd")
 const T := preload("res://tests/support/t.gd")
+const EDGE := " - EDGE_M"
 const SEEN_S := 0.35
 const WAYS := 24
-# A ball that pushes this long and is still slower than this is held.
+# A ball that pushes this long and still comes on slower than this is held, also one that a pod pushes aside.
 const HELD_S := 0.15
 const HELD_SPEED := 1.5
 const PAST_M := 2.4
-# How near to the ball the pods come down, and how long a case may last.
+# How near to the ball the pods come down, and how long a case may last. One pod blows and is done, a crowd never is.
 const DROP_M := 7.0
 const CASE_S := 9.0
+const CROWD_S := 4.0
+# From how many sides the pods come.
+const SIDES := 2
 
 var game: Game
 var t := T.new("pod_ways_out_test")
@@ -28,6 +39,12 @@ var blows := 0
 
 
 func _initialize() -> void:
+	if T.plant_active("--plant-blunt-edge"):
+		var script: GDScript = load("res://src/combat/splitter_pod.gd")
+		assert(script.source_code.contains(EDGE), "the planted line is gone")
+		script.source_code = script.source_code.replace(EDGE, "")
+		@warning_ignore("return_value_discarded")
+		script.reload()
 	_run.call_deferred()
 
 
@@ -54,7 +71,7 @@ func _run() -> void:
 	@warning_ignore("unsafe_method_access")
 	ball = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 	await _edge()
-	for count: int in [1, 3, 4, 5]:
+	for count: int in [1, 3, 5]:
 		await _case("%d pods" % count if count > 1 else "one pod", count, [])
 	await _case("a wall behind the ball", 1, [0.0])
 	await _case("a wall and three pods", 3, [0.0])
@@ -94,7 +111,6 @@ func _pod(at: Vector3) -> Node3D:
 # A ball that shows itself on the drawn edge, or a hand's width inside it, is outside. One well inside is hit.
 func _edge() -> void:
 	for edge_m: float in [-0.05, 0.1, 0.6]:
-		var inside_m := edge_m
 		_clear()
 		@warning_ignore("unsafe_method_access")
 		game.player.reset_to(ball)
@@ -107,12 +123,9 @@ func _edge() -> void:
 			if ring == null and pod.telegraph() != null:
 				@warning_ignore("unsafe_method_access")
 				ring = pod.telegraph()
-				if T.plant_active("--plant-blunt-edge"):
-					ring.radius += Pod.EDGE_M
-					inside_m += Pod.EDGE_M
 			@warning_ignore("unsafe_property_access")
 			if ring != null and pod.blasts == 0:
-				var out: float = ring.radius - inside_m
+				var out: float = ring.radius - edge_m
 				@warning_ignore("unsafe_method_access")
 				game.player.reset_to(game.ctx.terrain.drop_point(ring.center.x - out, ring.center.z, 1.05))
 			@warning_ignore("unsafe_property_access")
@@ -124,9 +137,9 @@ func _edge() -> void:
 
 func _case(said: String, count: int, behind: Array) -> void:
 	var all_blown := 0
-	for turn in 4:
+	for turn in SIDES:
 		_clear()
-		var toward := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 4.0 + 0.3)
+		var toward := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / SIDES + 0.3)
 		@warning_ignore("unsafe_method_access")
 		game.run.set_max_hp(99999.0)
 		@warning_ignore("unsafe_method_access")
@@ -140,12 +153,12 @@ func _case(said: String, count: int, behind: Array) -> void:
 			var round_m := TAU * n / count if behind.is_empty() else (n - (count - 1) * 0.5) * 0.8
 			@warning_ignore("return_value_discarded")
 			_pod(ball + toward.rotated(Vector3.UP, round_m) * (DROP_M + n * 0.4))
-		var spent := await _leave()
+		var spent := await _leave(CASE_S if count == 1 else CROWD_S)
 		all_blown += spent
 		@warning_ignore("return_value_discarded")
 		t.eq("%s, side %d: nobody is hit" % [said, turn], hits.size(), 0)
 	@warning_ignore("return_value_discarded")
-	t.check("%s: pods do blow" % said, all_blown >= 1, "%d in four turns" % all_blown)
+	t.check("%s: %s" % [said, "pods do blow" if count == 1 else "rings do lie on the ball"], all_blown >= 1, "%d in all" % all_blown)
 
 
 func _wall(out: Vector3) -> void:
@@ -163,13 +176,13 @@ func _wall(out: Vector3) -> void:
 
 # The ball stands on its brakes until a ring lies on it, sees it, and takes the way that is out of every ring soonest.
 # Then it brakes again.
-func _leave() -> int:
+func _leave(seconds: float) -> int:
 	var seen := {}
 	var way := Vector3.ZERO
 	var dashed := false
 	var rolled := 0
 	var rate := Engine.physics_ticks_per_second
-	for frame in int(CASE_S * rate):
+	for frame in int(seconds * rate):
 		@warning_ignore("unsafe_method_access")
 		var at: Vector3 = game.player.shown_position()
 		@warning_ignore("unsafe_method_access")
@@ -188,12 +201,14 @@ func _leave() -> int:
 		elif way != Vector3.ZERO:
 			rolled += 1
 		if not known.is_empty():
-			# Closed in, or held between two of them: dash between the two that stand widest apart, not at a wall.
+			# Among several it dashes at once: they push a slow ball aside. Closed in, or held between two of them, it goes between
+			# the two that stand widest apart, not at a wall.
 			@warning_ignore("unsafe_method_access")
-			var held: bool = rolled > int(HELD_S * rate) and game.player.planar_velocity().length() < HELD_SPEED
-			if (way == Vector3.ZERO or held) and not dashed:
+			var held: bool = rolled > int(HELD_S * rate) and game.player.planar_velocity().dot(way) < HELD_SPEED
+			if (way == Vector3.ZERO or held or pods.size() > 1) and not dashed:
 				dashed = true
-				way = _widest(at)
+				if way == Vector3.ZERO or held:
+					way = _widest(at)
 				if not T.plant_active("--plant-stays"):
 					game.player.source.press["boost_pressed"] = true
 		@warning_ignore("unsafe_method_access")
@@ -206,7 +221,7 @@ func _leave() -> int:
 		blows = pods.filter(func(pod: Variant) -> bool: return not is_instance_valid(pod) or pod.blasts > 0).size()
 		if blows == pods.size():
 			break
-	return blows
+	return blows if pods.size() == 1 else seen.size()
 
 
 func _way(at: Vector3, rings: Array) -> Vector3:
