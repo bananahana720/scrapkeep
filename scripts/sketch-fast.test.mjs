@@ -1772,6 +1772,12 @@ test("parseSkipsAndXfails separates SKIP, XFAIL, and XPASS without polluting cou
     xfails: ["open tag overlap"],
     xpasses: ["fixed tag fit"],
   });
+  const parent = `${output}\nt_known_failure_test: PASS (7 checks)`;
+  assert.deepEqual(
+    parseSkipsAndXfails(parent).xpasses,
+    [],
+    "a child game's note is not the test's",
+  );
   assert.deepEqual(countChecks(output), { passes: 1, fails: 0 });
   assert.deepEqual(failingChecks(output), []);
 
