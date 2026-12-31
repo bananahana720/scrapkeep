@@ -3,6 +3,7 @@ extends RefCounted
 # A slow ball books each attack by when it lands (LandingBook); a rolling one is
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const MusicBeat := preload("res://src/core/music_beat.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 
@@ -12,6 +13,10 @@ const PER_WORLD := 2
 const LATE := 12
 const MIN_GAP := 0.2
 const MAX_VOLLEY_JOIN := 2
+# With more machines than this in line, blows also fall between two beats.
+const BEAT_LINE := 2
+# So many blows may fall on one beat, whoever strikes.
+const ON_ONE_BEAT := 2
 const ATTACKING := "attack_budget"
 const WAITING := "attack_budget_wait"
 const OFF_META := "attack_budget_off"
@@ -49,6 +54,7 @@ static func _reset() -> void:
 	_hold_until = -INF
 	_peace_until = -INF
 	_coming_in.clear()
+	MusicBeat.clear_waits()
 	LandingBook._reset()
 	WaitingPlaces._reset()
 
@@ -59,6 +65,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_hold_until = -INF
 	_peace_until = -INF
 	_coming_in.clear()
+	MusicBeat.clear_waits()
 	LandingBook._reset()
 	WaitingPlaces._reset()
 	if tree == null:
@@ -195,8 +202,10 @@ static func may_come_in(unit: Node) -> bool:
 # `lead` is the seconds from starting this attack to the earliest it can hurt.
 # A slow ball gets a landing time booked first, and true only once it is time to
 # start; keep asking with the latest lead until then. An attack that does no
-# damage books nothing.
-static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
+# damage books nothing. `strike` is the seconds to the moment the player sees it
+# strike, where that is not when it hurts: a charge sets off, and arrives later.
+# That moment falls on the beat.
+static func ask(unit: Node, lead := 0.0, hurts := true, strike := -1.0) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
 	if clocked_out(unit) or OnTheHook.holds(unit) or _held(unit):
@@ -221,6 +230,8 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 			return false
 		if not _is_head(unit, tree, WAITING, HEAD_META):
 			return false
+	if not _on_beat(unit, tree, strike if strike >= 0.0 else lead):
+		return false
 	unit.remove_from_group(WAITING)
 	_invalidate_head(tree, HEAD_META, unit)
 	unit.add_to_group(ATTACKING)
@@ -234,6 +245,11 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if hurts:
 		LandingBook.claim(unit as Node3D, lead)
 	return true
+
+
+static func _on_beat(unit: Node, tree: SceneTree, strike: float) -> bool:
+	return MusicBeat.may_start(unit.get_instance_id(), strike, LandingBook.now(),
+		2 if tree.get_node_count_in_group(WAITING) > BEAT_LINE else 1, LandingBook.landing_near(strike) >= ON_ONE_BEAT)
 
 
 static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
@@ -281,7 +297,7 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
 		withdraw(unit)
-		if not _fight_room(unit, unit.get_tree()):
+		if not _fight_room(unit, unit.get_tree()) or not _on_beat(unit, unit.get_tree(), lead):
 			return false
 		LandingBook.claim(unit as Node3D, lead)
 	return true
@@ -321,6 +337,8 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 	if not _fight_room(unit, unit.get_tree()):
 		return false
 	if not LandingBook.slow():
+		if not _on_beat(unit, unit.get_tree(), lead):
+			return false
 		LandingBook.claim(unit as Node3D, lead, LandingBook.ELITE)
 		return true
 	if LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():

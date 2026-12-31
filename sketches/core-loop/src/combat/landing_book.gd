@@ -9,6 +9,7 @@ extends RefCounted
 # the width of the arc the pack leaves open, and the share of the standard hull
 # (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const MusicBeat := preload("res://src/core/music_beat.gd")
 const STAGES := [
 	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
@@ -19,6 +20,8 @@ const STAGES := [
 ]
 # How late a hit may run before its booking has to move.
 const LATE_S := 0.05
+# Two hits this close are heard as one beat.
+const SAME_BEAT_S := 0.1
 const UNDER_ATTACK_S := 2.0
 const SLOW_SPEED := 4.0
 const SLOW_AFTER := 0.25
@@ -176,13 +179,18 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 		# A second blow comes from an attack already on screen, often with the
 		# ball held, so it keeps the gap without a fresh full warning.
 		var notice: float = lead if slot == FOLLOW_UP else maxf(lead, rules.warn)
-		at = maxf(t + ticks(notice), _last_hit + gap)
+		at = _on_grid(maxf(t + ticks(notice), _last_hit + gap), t)
 		var taken: Array = _entries.values().map(func(e: Dictionary) -> float: return e.tick)
 		taken.sort()
 		for other in taken:
 			if at > other - gap and at < other + gap:
-				at = other + gap
+				at = _on_grid(other + gap, t)
 	_write(unit, slot, at, t)
+
+
+# The first place in the music from `at` on, so the hits on a slow ball keep time.
+static func _on_grid(at: float, t: float) -> float:
+	return t + ticks(MusicBeat.stretched(seconds(at - t), 2)) if at > t else at
 
 
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
@@ -262,6 +270,16 @@ static func pending() -> int:
 	for entry in _entries.values():
 		if entry.tick > t:
 			count += 1
+	return count
+
+
+# How many hits are booked for the beat that comes `ahead` seconds from now.
+static func landing_near(ahead: float) -> int:
+	var at := now() + ticks(ahead)
+	var count := 0
+	for entry: Dictionary in _entries.values():
+		var tick: float = entry.tick
+		count += int(absf(tick - at) <= ticks(SAME_BEAT_S))
 	return count
 
 

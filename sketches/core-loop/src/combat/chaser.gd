@@ -435,7 +435,7 @@ func _physics_process(delta: float) -> void:
 					if AttackBudget.ask(self, _gather + VAULT_WINDUP + VAULT_FLIGHT):
 						_begin_vault()
 				elif ready and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
-					if AttackBudget.ask(self, _lunge_lead(to_ball)):
+					if AttackBudget.ask(self, _lunge_lead(to_ball), true, _gather + _wind_for()):
 						_begin_windup(to_ball)
 				elif LandingBook.entry_of(self).is_empty() or ball_sq >= LUNGE_RANGE * LUNGE_RANGE:
 					# A booked attacker a bump has lifted off the floor keeps its booking.
@@ -588,7 +588,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 		return
 	var aim := _led_aim(lead)
 	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and _still_there() and is_on_floor() and _knocked_speed() < 1.0:
-		if AttackBudget.ask(self, _lunge_lead(aim)):
+		if AttackBudget.ask(self, _lunge_lead(aim), true, _gather + _wind_for()):
 			_begin_windup(aim)
 	else:
 		AttackBudget.withdraw(self)
@@ -601,7 +601,7 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 	var ahead := _flat(PackPressure.predict(target, FLANK_CALL_S) - global_position)
 	var coming: bool = target.planar_velocity().dot(-to_ball) > 0.0
 	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and is_on_floor() and _knocked_speed() < 1.0:
-		if AttackBudget.ask(self, PackPressure.PRESSURE_CUE_S + _lunge_lead(ahead)):
+		if AttackBudget.ask(self, PackPressure.PRESSURE_CUE_S + _lunge_lead(ahead), true, PackPressure.PRESSURE_CUE_S + _gather + _wind_for()):
 			state = State.CALL
 			_clock = 0.0
 			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + _wind_for())

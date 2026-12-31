@@ -367,6 +367,10 @@ func attack_lead(to_ball: Vector3) -> float:
 	return SLAM_WARN
 
 
+func attack_strike(to_ball: Vector3) -> float:
+	return minf(attack_lead(to_ball), CHARGE_WARN) if not _can_hurl(to_ball) and not (_next_affix and not affix.is_empty()) and _can_charge(to_ball) else attack_lead(to_ball)
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	_slam_recovery = false
 	var keep_pose := _noticing() and reaction_pivot != null

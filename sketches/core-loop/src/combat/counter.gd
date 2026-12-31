@@ -618,7 +618,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 			elif watches:
 				_gait.aim(_facing_yaw(seek))
 			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
-				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
+				if AttackBudget.ask(self, attack_lead(seek), attack_hurts(), attack_strike(seek)):
 					_warn(seek)
 			else:
 				AttackBudget.withdraw(self)
@@ -740,6 +740,11 @@ func attack_hurts() -> bool:
 # Seconds from starting the next attack to the earliest it can hurt the ball.
 func attack_lead(_to_ball: Vector3) -> float:
 	return warn_seconds
+
+
+# Seconds to the moment the player sees it strike: the same, unless it has a way to go first.
+func attack_strike(to_ball: Vector3) -> float:
+	return attack_lead(to_ball)
 
 
 func _warn(to_ball: Vector3) -> void:
