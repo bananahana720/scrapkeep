@@ -22,6 +22,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Runtime := preload("res://src/combat/consumables_runtime.gd")
+const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("second_lunch_test")
@@ -217,9 +218,9 @@ func _run() -> void:
 	var ctx = _game.ctx
 	var run = ctx.run
 	var combat = ctx.spawner
-	var tin: Node3D = player.pod_mount().get_node("LunchTin")
+	var tin: LunchTin = player.pod_mount().get_node("LunchTin")
 	await process_frame
-	_t.check("the run starts with a closed tin in the ball", tin.tin_showing() and not tin.ring_showing())
+	_t.check("the run starts with a closed tin in the ball", tin.tin_showing() and not tin.lid_open() and not tin.ring_showing())
 	var eaten := [0]
 	ctx.events.lunch_eaten.connect(func():
 		eaten[0] += 1
@@ -255,12 +256,12 @@ func _run() -> void:
 	await _sim(36)
 	await process_frame
 	await process_frame
-	_t.check("holding: the lid opens and the ring closes on the tin", tin.ring_showing() and tin.lid_angle() != 0.0)
+	_t.check("holding: the lid opens and the ring closes on the tin", tin.ring_showing() and tin.lid_open())
 	Input.action_release(Bindings.CONSUMABLE_ACTION)
 	await _sim(3)
 	await process_frame
 	await process_frame
-	_t.check("let go early: closed again", not tin.ring_showing() and tin.tin_showing() and eaten[0] == 0)
+	_t.check("let go early: closed again", not tin.ring_showing() and tin.tin_showing() and not tin.lid_open() and eaten[0] == 0)
 
 	run.add_consumable(Consumables.CAP_CHARGE)
 	player.reset_to(player.shown_position() + Vector3.UP * 30.0, Vector3(14.0, 0.0, 0.0))
