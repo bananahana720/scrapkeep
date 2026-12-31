@@ -871,7 +871,7 @@ func _hot_place(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camer
 	never.append_array(_tools())
 	if kept >= 0 and not KeyRoom.blocked(places[kept], never):
 		return kept
-	var spot := KeyRoom.pick(places, -1, taken)
+	var spot := KeyRoom.pick(places, -1, taken + never)
 	if spot < 0:
 		spot = KeyRoom.least(places, taken, never)
 	return -1 if KeyRoom.blocked(places[spot], never) else spot

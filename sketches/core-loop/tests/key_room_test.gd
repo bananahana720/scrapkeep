@@ -341,6 +341,17 @@ func _hot_shell(size: Vector2i) -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("%s and off striker %d" % [size, i], key.size() == 1 and not key[0].intersects(_covers()[i]), "%s, striker %s" % [key, _covers()[i]])
 		LandingBook.cancel(_machines[i])
+	# A striker so far off that it is too small to count as a machine, right behind the first place.
+	_place([Vector2.ZERO])
+	_machines[0].global_position = cam.project_position(stood[0].get_center(), 200.0)
+	_keys.step(0.016, _view())
+	_keys.step(0.016, hot)
+	LandingBook.claim(_machines[0], 0.5)
+	var past := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
+	_t.check("%s a far striker behind its place sends it to another one, not away" % size, past.size() == 1 and not past[0].intersects(_covers()[0]), "%s, striker %s" % [past, _covers()])
+	LandingBook.cancel(_machines[0])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
 	var changes := 0
 	var was := _side()
 	var wide := hull.size.x
