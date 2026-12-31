@@ -54,7 +54,7 @@ func _run() -> void:
 	game.flow.unseal()
 	await _ticks(60)
 	t.check("not at the door of the world before", not game.player.tree.turn_pending())
-	await _start(ids.find("runner_gunner"), [], LAST)
+	await _start(ids.find("tarn"), [], LAST)
 	await _ticks(10) # the turns it has earned on the way are dealt first
 	var had: int = game.player.tree.turns_allowed
 	game.flow.unseal()

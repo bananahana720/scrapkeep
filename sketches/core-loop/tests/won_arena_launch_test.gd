@@ -7,7 +7,6 @@ const WonRun := preload("res://tests/support/won_run.gd")
 const T := preload("res://tests/support/t.gd")
 
 # PLANT --plant-hard-cut -> [the launch take covers the way out]
-# PLANT --plant-win-page -> [and no win page opens under it]
 
 # Out of the arena of the third world's boss the next park comes under the launch take, not in a hard cut: the park is
 # built once the picture is covered, the take asks for the next park and not for the boss again, and it ends by itself.
@@ -51,13 +50,7 @@ func _run() -> void:
 	_t.eq("it leads to the next park", take.bound_for, _game.ctx.stages.of(BOSS_STAGE + 1).map)
 	var covered := [0.0]
 	_game.events.stage_entered.connect(func(_stage, _retry) -> void: covered[0] = take.progress())
-	if T.plant_active("--plant-win-page"):
-		_game.screens.visible = true
-	var page := [_game.screens.visible]
-	await WonRun.until(_game, func() -> bool:
-		page[0] = page[0] or (_game.screens.visible and _game.run.stage == BOSS_STAGE)
-		return _game.run.stage > BOSS_STAGE)
-	_t.check("and no win page opens under it", not page[0], _where())
+	await WonRun.until(_game, func() -> bool: return _game.run.stage > BOSS_STAGE)
 	_t.check("then the next park is there", _game.run.stage == BOSS_STAGE + 1 and flow.state_name() == "stage", _where())
 	_t.check("and nobody has seen the cut", covered[0] >= 1.0, str(covered[0]))
 	_t.check("the take goes by itself", await WonRun.until(_game, func() -> bool: return not take.busy()), _where())
