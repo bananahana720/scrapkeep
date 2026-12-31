@@ -22,6 +22,7 @@ import {
 } from "./lib/private-words.mjs";
 import { findStates, gigabytes, measureState, statesDir } from "./lib/state-folders.mjs";
 import { DEFAULT_SKETCH, checkImportStamp } from "./import-stamp.mjs";
+import { lookWith } from "./look-with.mjs";
 import { replayedFiles } from "./merge-replayed.mjs";
 import { staleMaps } from "./park-bakes.mjs";
 
@@ -30,7 +31,7 @@ const HELP = `Usage: npm run preflight [-- --base <ref>] [--no-fetch] [file you 
 Run it before you start anything. In under ten seconds it says what is wrong and the command that
 repairs it: the base of your branch, the import cache, memory and /tmp, the queues, save folders,
 baked maps, git hooks, private words in your changes, old private game folders, and whether a group being joined changed your
-files too. Name the files you are about to change to hear that before you start.
+files too, and how to look at what your files change. Name the files you are about to change to hear that before you start.
 
   --base <ref>   the commit your branch must contain (default: origin/t3/trunk; while there is none,
                  any origin/t3/round35* branch will do)
@@ -431,6 +432,20 @@ export function checkGroup(root, { planned = [], now = Date.now() / 1000 } = {})
   ];
 }
 
+export function checkLook(root, { base, planned = [] }) {
+  const lines = (args) => (gitOptional(args, { cwd: root }) ?? "").split("\n").filter(Boolean);
+  const from = gitOptional(["merge-base", "HEAD", base], { cwd: root });
+  const mine = from ? lines(["diff", "--name-only", from]) : [];
+  const untracked = lines(["ls-files", "--others", "--exclude-standard"]);
+  return lookWith(new Set([...mine, ...untracked, ...planned])).map(({ command, files }) =>
+    note(
+      "look",
+      `no test sees what ${files[0]}${files.length > 1 ? ` and ${files.length - 1} more` : ""} looks or feels like`,
+      command,
+    ),
+  );
+}
+
 export function checkMerge(root) {
   const files = replayedFiles(root);
   return files.length
@@ -523,6 +538,7 @@ export async function preflight(
     await guarded("sound", () => checkSound(env)),
     await guarded("merge", () => checkMerge(root)),
     await guarded("group", () => checkGroup(root, { planned })),
+    await guarded("look", () => checkLook(root, { base, planned })),
     await guarded("memory", () =>
       checkRoom({ memory: availableMemory(), tmp: diskRoom("/tmp"), disk: diskRoom(root) }),
     ),

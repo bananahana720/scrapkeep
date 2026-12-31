@@ -10,6 +10,12 @@ const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Clips := preload("res://src/presentation/enemy_clips.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Glyph := preload("res://assets/shaders/fx_glyph.gdshader")
+const Palette := preload("res://src/core/palette.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
+const Juice := preload("res://src/presentation/juice.gd")
+const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const Density := preload("res://src/presentation/density.gd")
 
 # How fast a ram throws a beaten machine here, and how far its parts may be from it when they come off.
@@ -59,6 +65,9 @@ func _run() -> void:
 	var before := Engine.physics_ticks_per_second
 	Motion.headless_idle = true
 	Clips.headless = true
+	_own_paint("chaser", WornPaint.PAINTS[0])
+	_own_paint("prop_crew", Color("c27a29"))
+	_own_paint("netcaster", Palette.RUST)
 	_bolt("frost")
 	_bolt("heat")
 	_called()
@@ -137,9 +146,9 @@ func _wrecks() -> void:
 	_t.check("a fresh run rebuilds the same record", not is_same(fresh, normal) and fresh == normal)
 
 
-func _spawn():
+func _spawn(kind := "chaser"):
 	var at: Vector3 = _game.ctx.terrain.drop_point(-100, -90, 1.6)
-	var target = _game.combat.spawn_enemy("chaser", at)
+	var target = _game.combat.spawn_enemy(kind, at)
 	target.hp = 200.0
 	return target
 
@@ -185,6 +194,26 @@ func _bolt(element: String) -> void:
 		"contacts %s, plate %s, sprays %d, accents %s" % [points, plate, views.size(), accents])
 	juice.audio.sound_ready = was_ready
 	target.free()
+
+
+# What the ball tears off a machine has the paint of that machine, not of the pilot.
+func _own_paint(kind: String, like: Color) -> void:
+	var juice: Juice = _game.presentation.juice
+	var stage: Node = juice.vfx.root
+	var spray: ImpactSpray = stage.get_node("ImpactSpray")
+	spray.clear()
+	var target: Enemy = _spawn(kind)
+	var combat: Combat = _game.combat
+	combat.strike(target, "ram", 60.0)
+	juice.flush()
+	var paint := Color.BLACK
+	for slot: GeometryInstance3D in spray.get_children():
+		if slot.visible:
+			paint = slot.get_instance_shader_parameter("paint")
+	@warning_ignore("return_value_discarded")
+	_t.check("%s sheds its own paint" % kind, absf(paint.h - like.h) < 0.04 and paint.s > 0.3, "%s, like %s" % [paint, like])
+	target.free()
+	spray.clear()
 
 
 func _called() -> void:

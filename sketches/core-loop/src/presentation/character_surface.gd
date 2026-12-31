@@ -29,10 +29,13 @@ static func dress(model: Node3D, art: Dictionary, look := {}) -> Dictionary:
 			grown = _grow(view.mesh, names)
 			_grown[view.mesh] = grown
 		view.mesh = grown.mesh
+		var mats := []
 		for i in grown.names.size():
 			var mat := _material(grown.names[i], art, look, grown.metres)
 			view.set_surface_override_material(i, mat)
+			mats.append(mat)
 			out[grown.names[i]] = mat
+		view.set_meta("_dressed_mats", mats)
 	return out
 
 

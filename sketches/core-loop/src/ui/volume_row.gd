@@ -212,6 +212,13 @@ func _draw_glyph(c: Vector2, color: Color) -> void:
 			for side in [-1.0, 1.0]:
 				draw_line(c + Vector2(side * 12.0, -5.0), c + Vector2(side * 12.0, 5.0), color, 2.0)
 				draw_line(c + Vector2(side * 15.5, -3.0), c + Vector2(side * 15.5, 3.0), color, 2.0)
+		"rumble":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-7.0, -6.0), c + Vector2(7.0, -6.0), c + Vector2(10.0, -2.0),
+				c + Vector2(12.0, 7.0), c + Vector2(9.0, 9.0), c + Vector2(4.0, 4.0), c + Vector2(-4.0, 4.0),
+				c + Vector2(-9.0, 9.0), c + Vector2(-12.0, 7.0), c + Vector2(-10.0, -2.0)]), color)
+			for side: float in [-1.0, 1.0]:
+				draw_circle(c + Vector2(side * 5.0, -1.5), 2.0, Palette.CHARCOAL)
+				draw_line(c + Vector2(side * 15.5, -5.0), c + Vector2(side * 15.5, 4.0), color, 2.0)
 		"hitstop":
 			for i in 4:
 				var a := PI * 0.25 + PI * 0.5 * i

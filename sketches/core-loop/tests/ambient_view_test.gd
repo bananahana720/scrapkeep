@@ -180,6 +180,7 @@ func _run() -> void:
 
 	await _unfit()
 	_stands_up()
+	_comes_down()
 
 	# Source: nothing here publishes an event, deals damage or opens a collision layer.
 	for path in SOURCES:
@@ -261,16 +262,36 @@ func _stands_up() -> void:
 	var skeleton: Skeleton3D = node.find_children("*", "Skeleton3D", true, false)[0]
 	var body := skeleton.find_bone("body")
 	var seen: Array[Quaternion] = []
-	for step: Array in [["idle", 0.0, false], ["react", 1.0, false], ["idle", 0.017, true], ["", 0.6, false]]:
+	for step: Array in [["idle", 0.0, false], ["react", 0.2, false], ["", 0.8, false], ["idle", 0.017, true], ["", 0.6, false]]:
 		if step[0] != "":
 			AmbientLife.show_loop(player, String(step[0]), bool(step[2]))
 		player.advance(float(step[1]))
 		seen.append(skeleton.get_bone_pose_rotation(body))
-	var ducked := seen[0].angle_to(seen[1])
-	var turned := seen[1].angle_to(seen[2])
-	var left := seen[0].angle_to(seen[3])
+	var ducked := seen[0].angle_to(seen[2])
+	var turned := seen[2].angle_to(seen[3])
+	var left := seen[0].angle_to(seen[4])
 	var _smooth := _t.check("a ducked keeper does not snap upright", ducked > 0.3 and turned < 0.1, "ducked %.3f, first frame %.3f rad" % [ducked, turned])
 	var _upright := _t.check("the keeper is upright after 0.6 s", left < 0.05, "%.3f rad left" % left)
+	node.free()
+
+
+# A toad that is startled in the middle of a hop comes down over several frames.
+func _comes_down() -> void:
+	var node := (load(String(AmbientKinds.row("puddle_toad")["model"])) as PackedScene).instantiate()
+	root.add_child(node)
+	var player: AnimationPlayer = node.find_children("*", "AnimationPlayer", true, false)[0]
+	var skeleton: Skeleton3D = node.find_children("*", "Skeleton3D", true, false)[0]
+	var body := skeleton.find_bone("body")
+	AmbientLife.show_loop(player, "move", false)
+	player.advance(0.27)
+	var high := skeleton.get_bone_pose_position(body).y
+	AmbientLife.show_loop(player, "react", false)
+	player.advance(0.017)
+	var first := high - skeleton.get_bone_pose_position(body).y
+	player.advance(0.2)
+	player.advance(0.2)
+	var whole := high - skeleton.get_bone_pose_position(body).y
+	var _down := _t.check("a startled toad does not drop out of its hop in one frame", whole > 0.1 and first < whole * 0.4, "%.3f of %.3f m" % [first, whole])
 	node.free()
 
 

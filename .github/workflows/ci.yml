@@ -182,6 +182,7 @@ jobs:
             node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr
             node scripts/ci/check-budget.mjs --label limits --budget 5 -- node scripts/ci/limits.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label test-guards --budget 15 -- node scripts/sketch-fast.mjs --guards-only --base "$PR_BASE_SHA"
           fi
           # One lint in two calls, each with the 5 s of its own: the first only reads, the second judges both halves.
           node scripts/ci/check-budget.mjs --label sketch:lint-1 --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check --skip-unused-names --first-half "$RUNNER_TEMP/lint-half"

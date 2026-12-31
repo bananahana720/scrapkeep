@@ -151,11 +151,10 @@ async function checkDocNpmScripts(docs, files) {
   }
   let checked = 0;
   for (const file of files) {
-    if (file.includes("/") && !file.startsWith("project-guide/handoff/")) continue;
     const { content } = await docs.load(file);
     const lines = content.replace(/\r\n?/g, "\n").split("\n");
     for (const [index, line] of lines.entries()) {
-      for (const match of line.matchAll(/\bnpm run ([a-z0-9][a-z0-9:_-]*)/g)) {
+      for (const match of line.matchAll(/\bnpm run ([a-z0-9][a-z0-9:_-]*)(?![\w:*-])/g)) {
         const scriptName = match[1];
         checked++;
         if (!scripts.has(scriptName)) {
@@ -170,6 +169,31 @@ async function checkDocNpmScripts(docs, files) {
     }
   }
   return checked;
+}
+
+const NAMED_FILE =
+  /(?<![\w*./<-])(?:res:\/\/|\.\/)?((?:[\w-]+\/)*[\w-][\w.-]*\.(?:mjs|gd|py|sh|tscn|tres))\b(?![\w(])/g;
+const notCode = (dir) => /(?:^|\/)(?:\.godot|node_modules|__pycache__|addons)$/.test(dir);
+const CODE_FOLDERS = ["scripts", "tests", "tools", "sketches/core-loop", ".agents", ".claude"];
+
+async function checkNamedFiles(docs, files) {
+  const named = [];
+  for (const file of files) {
+    const { content } = await docs.load(file);
+    for (const [index, line] of content.split("\n").entries())
+      for (const [, name] of line.matchAll(NAMED_FILE)) named.push({ file, line: index + 1, name });
+  }
+  if (!named.length) return 0;
+  const paths = new Set();
+  for (const folder of CODE_FOLDERS)
+    for (const found of await walk(docs.root, folder, () => true, notCode)) {
+      const parts = found.split("/");
+      for (let i = 0; i < parts.length; i++) paths.add(parts.slice(i).join("/"));
+    }
+  for (const { file, line, name } of named)
+    if (!name.startsWith("artifacts/") && !paths.has(name) && !(await docs.hasFile(name)))
+      docs.fail("named-files", file, line, `names ${name}, which is not in the repository`);
+  return named.length;
 }
 
 async function checkAgentsStage(docs) {
@@ -324,6 +348,7 @@ async function main() {
   const files = await markdownFiles(options.root);
   const links = await checkLinks(docs, files);
   await checkDocNpmScripts(docs, files);
+  await checkNamedFiles(docs, files);
   const agentFindings = await checkAgentsStage(docs);
   const waveFindings = await checkWaveStateStage(docs);
   const sittingKitFindings = await checkSittingKitStage(docs);

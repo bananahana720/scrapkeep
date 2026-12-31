@@ -4,6 +4,12 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 #include "res://assets/shaders/impact_cut.gdshaderinc"
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 
+// Struck steel: white hot, then yellow, orange, dark red. A spark keeps its width: only its light and its length change.
+vec3 spark_tone(float left, float brightness) {
+	vec3 tone = mix(vec3(0.55, 0.05, 0.01), vec3(1.35, 0.42, 0.08), smoothstep(0.0, 0.45, left));
+	return mix(tone, mix(vec3(2.4, 1.35, 0.5), vec3(4.6, 4.0, 2.8), brightness), smoothstep(0.5, 0.95, left));
+}
+
 instance uniform float phase = 0.0;
 instance uniform float power = 1.0;
 instance uniform bool dust = false;
@@ -34,19 +40,8 @@ void vertex() {
 	age = clamp(phase / mix(family == 1.0 ? 0.44 : 0.75, family == 1.0 ? 0.72 : 1.0, seed), 0.0, 1.0);
 	float spread = age * (2.0 - age);
 	float end = 1.0 - smoothstep(0.52, 1.0, age);
-	if (!dust && i < 0.5) {
-		// The first card sits behind the departing metal: hold a crisp dark soot core
-		// framed by a razor bright rim and bold dark ink stroke to silhouette flying chunks.
-		family = 4.0;
-		age = clamp(phase / 0.64, 0.0, 1.0);
-		float open = age * (2.0 - age);
-		float diameter = (2.45 + open * 3.55) * pow(power, 0.55);
-		centre -= INV_VIEW_MATRIX[2].xyz * 0.85;
-		centre += (right * card.x + up * card.y * 0.92) * diameter;
-		card = vec2(0.0);
-		end = 1.0 - smoothstep(0.58, 1.0, age);
-	} else if (!dust && i < 1.5) {
-		// Tight, fast-clearing luminous rim glow behind the burst (zero ground-plane clipping).
+	if (!dust && i < 2.5) {
+		// One soft flash behind the departing metal, gone in a tenth of a second. Its card reaches past its light.
 		family = 6.0;
 		age = clamp(phase / 0.34, 0.0, 1.0);
 		float open = age * (2.0 - age);
@@ -54,13 +49,7 @@ void vertex() {
 		centre -= INV_VIEW_MATRIX[2].xyz * 1.45;
 		centre += (right * card.x + up * card.y) * radius;
 		card = vec2(0.0);
-		end = 1.0 - smoothstep(0.18, 1.0, age);
-	} else if (!dust && i < 2.5) {
-		// Retire spare slot cleanly so no secondary haze card muddies the burst.
-		family = 6.0;
-		age = 1.0;
-		end = 0.0;
-		card = vec2(0.0);
+		end = i > 0.5 ? 0.0 : 1.0 - smoothstep(0.18, 1.0, age);
 	} else if (dust && i < 0.5) {
 		family = 3.0;
 		vec2 along = length(skid.xy) > 0.01 ? normalize(skid.xy) : vec2(1.0, 0.0);
@@ -86,7 +75,9 @@ void vertex() {
 			card = vec2(0.0);
 		}
 	} else {
-		float radius = family == 0.0 ? 0.23 + spread * 1.05 : 0.45 + spread * (1.55 + seed * 1.25);
+		// The crumbs leave at paces of their own, or they would stand in a ring.
+		float far = family == 2.0 ? 0.35 + 2.7 * fract(i * 0.618 + 0.3) : 1.55 + seed * 1.25;
+		float radius = family == 0.0 ? 0.23 + spread * 1.05 : 0.45 + spread * far;
 		centre += (right * ray.x + up * ray.y) * radius * power;
 		centre += INV_VIEW_MATRIX[2].xyz * (seed - 0.4) * power;
 		if (form == SLAG) { centre.y += spread * (family == 0.0 ? 1.33 : 0.65) * power; }
@@ -94,12 +85,25 @@ void vertex() {
 	if (family == 0.0) {
 		card *= vec2(1.0, dust ? 0.67 : 1.0) * (0.52 + 0.32 * seed + spread * 0.65);
 	} else if (family == 1.0) {
-		float width = form == SPARK ? 1.18 : (form == ICE ? 0.84 : (form == 0 ? 0.38 : 0.58));
-		card = across * card.x * (width + 0.21 * seed) + ray * card.y * (1.78 - 0.96 * age);
+		float span = 1.78 - 0.96 * age;
+		float width = form == SPARK ? 1.18 : (form == ICE ? 0.84 : 0.58);
+		width += 0.21 * seed;
+		// A few long ones and many short: all alike they draw a flower.
+		float grade = 0.28 + 0.95 * seed * seed;
+		if (form == 0) {
+			width = 0.06 + 0.04 * seed;
+			span *= grade;
+		} else if (form == ICE || form == SLAG || form == SLAM) {
+			width *= (form == ICE ? 0.75 : 0.6) * (0.4 + 0.8 * grade);
+			span *= (form == SLAG ? 0.62 : 0.85) * grade;
+		} else {
+			span *= 0.5 + 0.7 * seed;
+		}
+		card = across * card.x * width + ray * card.y * span;
 	} else {
 		float turn = angle + age * 7.0;
 		vec2 axis = vec2(cos(turn), sin(turn));
-		card = (axis * card.x + vec2(-axis.y, axis.x) * card.y * 0.68) * (0.10 + seed * 0.26);
+		card = (axis * card.x + vec2(-axis.y, axis.x) * card.y * 0.68) * (0.06 + seed * seed * 0.30);
 	}
 	centre += (right * card.x + up * card.y) * power * end;
 	fade = end * opacity * smoothstep(2.5, 5.25, distance(CAMERA_POSITION_WORLD, origin));
@@ -111,7 +115,8 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	vec3 ink = vec3(0.022, 0.028, 0.056);
-	vec3 hot = mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat);
+	// Only frost and lightning are blue. Steel on steel flashes the colour of a hot spark.
+	vec3 hot = form == ICE || form == SPARK ? mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat) : mix(vec3(2.3, 1.85, 1.2), vec3(4.8, 4.4, 3.6), heat);
 	vec3 color;
 	float alpha = fade;
 	if (family > 5.5) {
@@ -122,30 +127,9 @@ void fragment() {
 		float rays = 0.66 + 0.34 * pow(abs(cos(a * 8.0 + age * 1.6)), 2.2);
 		float edge_zero = smoothstep(0.90, 0.36, r);
 		float glow = pow(1.0 - r, 2.15) * rays * edge_zero;
-		vec3 tint_c = form == 0 ? vec3(0.24, 2.05, 3.55) : accent.rgb * 3.2;
+		vec3 tint_c = form == 0 ? vec3(2.2, 1.2, 0.45) : accent.rgb * 3.2;
 		color = mix(tint_c, hot * 1.45, pow(1.0 - r, 2.7));
 		alpha *= glow * 0.58 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
-	} else if (family > 4.5) {
-		discard;
-	} else if (family > 3.5) {
-		// Expanding luminous shockwave ring + crisp serrated force-crown (replaces flat sticker fill).
-		float radius = length(p);
-		if (radius > 1.0) { discard; }
-		float a = atan(p.y, p.x + 0.00001);
-		float tooth = abs(fract(a * 2.22817 + 0.12) - 0.5) * 2.0;
-		float seam = 0.80 + 0.14 * tooth * tooth + 0.045 * sin(a * 6.0);
-		float d = radius / seam;
-		float hole = mix(0.18, 0.92, smoothstep(0.08, 1.0, age));
-		if (d > 1.0 || d < hole) { discard; }
-		float k = (d - hole) / (1.0 - hole);
-		vec3 soot = vec3(0.020, 0.030, 0.068);
-		vec3 rim_c = form == 0 ? vec3(0.18, 1.85, 3.30) : accent.rgb * 1.92;
-		// Thin glowing shockwave shell opening briskly from a luminous white-cyan core.
-		color = mix(soot, rim_c, smoothstep(0.08, 0.24, k));
-		color = mix(color, hot * 1.25, smoothstep(0.38, 0.62, k));
-		color = mix(color, rim_c, smoothstep(0.76, 0.84, k));
-		color = mix(color, ink, smoothstep(0.88, 0.96, k));
-		alpha *= mix(0.92, 0.72, age);
 	} else if (family > 2.5) {
 		float d = length(p);
 		color = ink;
@@ -176,18 +160,17 @@ void fragment() {
 		float width = min(1.0 - p.y, (p.y + 1.0) * 2.7);
 		float edge = abs(p.x) / max(width, 0.001);
 		if (edge > 0.68) { discard; }
-		color = mix(hot, vec3(0.16, 1.65, 2.95), smoothstep(0.13, 0.36, edge));
-		color = mix(color, ink, smoothstep(0.44, 0.60, edge));
+		color = spark_tone(1.0 - age, heat);
 	} else {
 		float d = max(max(abs(p.x), abs(p.y)), abs(p.x + p.y) * 0.71);
 		if (d > 0.98) { discard; }
-		color = mix(vec3(0.27, 0.32, 0.39), ink, step(0.10, p.y));
+		// A crumb of metal: one lit side, one in shadow, and an edge that is still hot.
 		vec3 tip = dust ? vec3(0.64, 0.39, 0.20) : hot;
 		if (form != 0) {
 			tip = mix(tip, accent.rgb * 1.36, 1.0 - age);
 		}
-		color = mix(color, tip, step(0.38, p.y));
-		color = mix(color, ink, step(0.81, d));
+		color = mix(vec3(0.34, 0.33, 0.32), vec3(0.09, 0.085, 0.085), step(0.10, p.y + 0.4 * p.x));
+		color = mix(color, tip, step(0.80, p.y) * (1.0 - smoothstep(0.2, 0.7, age)));
 	}
 	ALBEDO = color;
 	ALPHA = alpha * horde_coverage(particle_view, horde_ball_view);

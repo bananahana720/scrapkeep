@@ -75,9 +75,10 @@ func _late_offer(input: String) -> void:
 		return
 	var original: String = cards[0].node_id()
 	var swap: Button = cards[0].swap_button()
-	_t.check(input + " card is illustrated and the swap button fits", cards[0].emblem().has("picture")
-		and cards[0].get_global_rect().grow(-12.0).encloses(swap.get_global_rect()),
-		"%s inside %s" % [swap.get_global_rect(), cards[0].get_global_rect()])
+	var card_rect: Rect2 = cards[0].get_global_rect()
+	_t.check(input + " card is illustrated and the swap button hangs beside it", cards[0].emblem().has("picture")
+		and not card_rect.intersects(swap.get_global_rect()) and root.get_visible_rect().encloses(swap.get_global_rect()),
+		"%s beside %s" % [swap.get_global_rect(), card_rect])
 	await _inspect_parts(input, original)
 	match input:
 		"mouse":
