@@ -54,6 +54,7 @@ func _run() -> void:
 	_check("a fast ball's shot hits half as hard again, a blazing one's twice", is_equal_approx(damage[2], damage[0] * 1.5)
 		and is_equal_approx(damage[3], damage[0] * 2.0), str(damage))
 	_check("and each flies clearly thicker than the last", wide[2] > wide[1] * 1.4 and wide[3] > wide[2] * 1.3, str(wide))
+	_only_when_it_counts(bolts, by_tier[0])
 	_marks(by_tier[0], by_tier[3])
 	_game.free()
 	quit(_t.verdict())
@@ -78,6 +79,24 @@ func _shot(ball: Object, tier: int) -> Dictionary:
 			break
 	_check("a ball at %.0f m/s fires at its tier" % speed, not _seen.is_empty() and ball.call("speed_tier") == tier, str(ball.call("speed_tier")))
 	return _seen.duplicate()
+
+
+# Through the real strike: what takes nothing from a machine leaves no mark, though the bolt met it.
+func _only_when_it_counts(bolts: Object, shot: Dictionary) -> void:
+	var ctx: Object = _game.get("ctx")
+	var spawner: Object = ctx.get("spawner")
+	var lands: Callable = bolts.get("on_hit")
+	for row: Array in [["chaser", 1], ["miniboss", 1], ["warden", 0]]:
+		var kind: String = row[0]
+		var machine: Node3D = spawner.call("spawn_enemy", kind, Vector3(0.0, 300.0, 0.0))
+		if kind == "warden":
+			var spec: Dictionary = machine.get("spec")
+			spec["is_shut"] = func() -> bool: return true
+		var _cleared: Variant = bolts.call("clear")
+		lands.call(shot.duplicate(), machine, machine.global_position, "")
+		var marks: Array = bolts.call("ticks")
+		_check("marks a shot leaves on a %s%s: %d" % [kind, " that is shut" if kind == "warden" else "", row[1]], marks.size() == row[1], str(marks))
+		machine.queue_free()
 
 
 func _marks(slow: Dictionary, fast: Dictionary) -> void:

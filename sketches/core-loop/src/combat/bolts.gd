@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 
@@ -359,7 +360,7 @@ func _light(bolt: Dictionary) -> void:
 
 # Marks the place where the bolt bit. The bolts of one volley share a mark.
 func tick(bolt: Dictionary, at: Vector3) -> void:
-	var fast := float(bolt.get("width_scale", 1.0)) > 1.0
+	var fast := int(bolt.get("ball_tier", SpeedTier.WALK)) >= SpeedTier.FAST
 	for held: Dictionary in _ticks:
 		var held_at: Vector3 = held["at"]
 		if held["age"] <= 0.0 and held_at.distance_squared_to(at) < TICK_SHARE_M * TICK_SHARE_M:
