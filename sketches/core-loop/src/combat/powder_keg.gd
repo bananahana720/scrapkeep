@@ -7,7 +7,8 @@ const Palette := preload("res://src/core/palette.gd")
 const Foe := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
-const MINE := Palette.TURQUOISE
+# One of threat_grammar's OWNED_TONES, so the ring has the dashed edge of a mark that cannot hurt you.
+const MINE := Palette.ARC
 const RADIUS := 0.5
 const HALF := 0.62
 const REACH := 3.5

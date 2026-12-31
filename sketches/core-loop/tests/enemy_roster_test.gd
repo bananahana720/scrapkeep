@@ -22,6 +22,8 @@ const Icons := preload("res://src/ui/icons.gd")
 #   fac_ icon; a chaser alone is not a pack.
 
 const OWN_ACTIONS := ["boost", "jump", "smash"]
+# The kinds of world 4.
+const ONLY_BEYOND: Array[String] = ["pourer"]
 # They could stand anywhere, so no park sends them.
 const HOMELESS := ["bola_thrower", "catch_trap", "deflector", "gyro_jammer", "jolt_layer", "linker", "netcaster", "splitter", "splitter_pod", "swatter"]
 
@@ -46,8 +48,7 @@ func _report(check: String, ok: bool, detail: String) -> void:
 
 func _data() -> void:
 	var sent := ["warden", "miniboss", "vault", "splitter_pod"]
-	# World 4 is in no run yet. Its stages send their kinds all the same.
-	for stage: Dictionary in ParkDefs.ALL:
+	for stage: Dictionary in ParkDefs.DEFS:
 		sent.append_array(Director.kinds_sent(stage, ParkDefs))
 		sent.append_array(Roster.THREAT_REINFORCEMENTS.get(stage.ancient, []))
 		for rank in Ancient.crew_for(stage.ancient, stage.world, stage.stage):
@@ -59,6 +60,13 @@ func _data() -> void:
 				sent.append(home.enemy)
 	var homeless := Roster.homeless()
 	var missing := Roster.ROWS.keys().filter(func(kind): return not kind in sent and not kind in homeless)
+	# World 4 is in no run yet, so its own kinds count from its stages. No other kind may live there alone.
+	var beyond: Array = []
+	for stage: Dictionary in ParkDefs.ALL:
+		if not stage in ParkDefs.DEFS:
+			beyond.append_array(Director.kinds_sent(stage, ParkDefs))
+	_report("the kinds of world 4 are sent by its stages and by no run", ONLY_BEYOND.all(func(kind: String) -> bool: return kind in beyond and not kind in sent), str(ONLY_BEYOND))
+	missing = missing.filter(func(kind: String) -> bool: return not kind in ONLY_BEYOND)
 	_report("park packs, rising threat and dedicated spawns cover every kind with a home", missing.is_empty(), str(missing))
 	homeless.sort()
 	_report("no other kind has lost its home", homeless == HOMELESS and homeless.all(func(kind): return kind == "splitter_pod" or not kind in sent), str(homeless))
