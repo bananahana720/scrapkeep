@@ -45,8 +45,9 @@ const PAST_M := 20.0
 const CROSS_M := 41.0
 # The second line is marked this long before anything moves on it.
 const CROSS_WARN_S := 1.2
-const TAIL_M := 11.0
-const TAIL_WARN_S := 1.0
+# Whoever stands at its flank gets out of the ring in time: 7 m at 17 m/s2, a quarter of a second late.
+const TAIL_M := 9.0
+const TAIL_WARN_S := 1.2
 const TAIL_LIVE_S := 0.2
 const LEAP_M := 14.0
 const LEAP_UP_M := 3.0
@@ -66,7 +67,7 @@ var from := Vector3.ZERO
 var to := Vector3.ZERO
 var yaw := 0.0
 var yaw_to := 0.0
-# Which side the fan covers: 1 its left. Chosen when the head begins to turn and kept.
+# Which side the fan covers: 1 its left. Chosen when the head begins to turn, a second before the breath, and kept.
 var side := 1.0
 var marks: Array[Dictionary] = []
 var middle := Vector3.ZERO
@@ -172,7 +173,7 @@ func hit_again() -> void:
 func _answer() -> void:
 	if _tail_at < INF:
 		return
-	_tail_at = maxf(TAIL_WARN_S, (t if state == &"look" else 0.0) + 0.05)
+	_tail_at = maxf(float(LONG[&"look"]) - TAIL_WARN_S, (t if state == &"look" else 0.0) + 0.05)
 	if state == &"look":
 		long = maxf(long, _tail_at + TAIL_WARN_S)
 
@@ -356,13 +357,43 @@ func _drop_marks() -> void:
 		spent.emit(mark)
 
 
-# The blow that will fall next: which it is and how far its warning has run.
-func coming_blow() -> Dictionary:
+# The marked blow that falls next on a ball that rolls on as it does. When none would, the next one of all.
+func coming_blow(ball := Vector3.INF, going := Vector3.ZERO) -> Dictionary:
 	var next := {}
+	var next_hits := false
 	for mark in marks:
-		if not mark.on and (next.is_empty() or mark.left < next.left):
+		if mark.on:
+			continue
+		var hits := ball.is_finite() and within(mark, ball + going * float(mark.left), 1.0)
+		if next.is_empty() or (hits and not next_hits) or (hits == next_hits and mark.left < next.left):
 			next = mark
+			next_hits = hits
 	return next
+
+
+# Whether a place lies in a mark, or no farther from it than `margin`.
+static func within(mark: Dictionary, at: Vector3, margin := 0.0) -> bool:
+	return (nearest_of(mark, at) - at).slide(Vector3.UP).length() <= margin
+
+
+# The place of a mark that is nearest to another place.
+static func nearest_of(mark: Dictionary, at: Vector3) -> Vector3:
+	var start: Vector3 = mark.from
+	var way: Vector3 = mark.dir
+	var off := (at - start).slide(Vector3.UP)
+	var reach: float = mark.reach
+	if mark.shape == "ring":
+		return start + off.limit_length(reach)
+	if mark.shape == "lane":
+		var across := way.cross(Vector3.UP)
+		var half: float = mark.half
+		return start + way * clampf(off.dot(way), 0.0, reach) + across * clampf(off.dot(across), -half, half)
+	var turn := way.signed_angle_to(off, Vector3.UP) if off.length() > 0.001 else 0.0
+	var wide: float = mark.half
+	if absf(turn) <= wide:
+		return start + off.limit_length(reach)
+	var edge := way.rotated(Vector3.UP, wide * signf(turn))
+	return start + edge * clampf(off.dot(edge), 0.0, reach)
 
 
 # Where it is, `more` seconds from now: "at" with y its height over the ground, "yaw", "spin" of the wheel, "lean" of a turn.

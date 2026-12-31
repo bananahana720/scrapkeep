@@ -391,8 +391,6 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	_judged += 1
 	_apply_posture(result)
 	_judged -= 1
-	# What it hit, and which share of a full hit it was.
-	_hook("on_part_struck", [self, part, hit_kind, clampf(float(result.get("punch", 0.0)) / maxf(1.0, plating), 0.2, 1.0)])
 
 
 func _physics_process(delta: float) -> void:

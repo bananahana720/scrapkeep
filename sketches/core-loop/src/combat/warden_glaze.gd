@@ -6,8 +6,9 @@ extends RefCounted
 # The ball goes through its solid body (target.exceptions), and what a touch means is said here. How it looks is
 # presentation/glaze_view.gd, which follows the phrase and the signals below. The fight is the same without it.
 
-# It was touched: of its own heat, as the ball is hot or cold. It rocks away from a hit that counts.
-signal rang(ball_glows: bool)
+# It was hit and nothing gives. When that is because of its heat, a sign says which one it takes. It rocks away from a hit
+# that counts.
+signal rang(ball_glows: bool, says_why: bool)
 signal rocked(way: Vector3, hard: float)
 # A plate comes off and lies down there.
 signal plate_fell(part: StringName, at: Transform3D)
@@ -23,6 +24,8 @@ const Phrase := preload("res://src/combat/glaze_phrase.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const Warden := preload("res://src/combat/warden.gd")
 
 const FLUE := "flue"
@@ -47,11 +50,15 @@ const WAKES_M := 72.0
 const WAKES_UP_M := 14.0
 # A second right hit in the same window loads the guard by so much and takes no plate. Full, the guard drops one.
 const AGAIN := 50.0
-# So many shots into the flue, in shares of a hit, turn the breath back.
-const CHOKES := 3.0
+# Whatever is fired, so many seconds of its own fire into the flue turn the breath back. A shot is its share of that.
+const CHOKES_S := 0.7
 const FLUE_M := 1.3
-# These end on the ground and cannot be aimed at a flue. A hit on the body counts for it.
-const PASS_UNDER := ["cannon_lane", "sticky_charge"]
+# How near to the flue a shot has to pass. These two end on the ground: what passes under it counts for them.
+const SHOT_NEAR_M := 2.0
+const SHOT_UNDER_M := 3.0
+const GROUND_WEAPONS := [Weapons.CANNON_LANE, Weapons.STICKY_CHARGE]
+# For so long after a wrong hit the goal line says why it rang.
+const SAYS_WHY_S := 4.0
 const FLUE_UP := Vector3(0.0, 5.0, 0.86)
 const WRONG_GAIN := 0.25
 # What the fan leaves behind burns so long, and is so wide.
@@ -110,6 +117,7 @@ var _signs := {}
 # The mark whose blow has met the ball last.
 var _hurt := -1
 var _since_hit := INF
+var _since_wrong := INF
 var _flue := 0.0
 var _embers: Array[Dictionary] = []
 var _middle := Vector3.ZERO
@@ -159,6 +167,10 @@ func install(w: Warden) -> void:
 	var gate: Array = yard.get("gate", [_middle.x, 0.0, _middle.z])
 	phrase.setup({"middle": _middle, "pool": _pool if _pool.is_finite() else _middle, "at": Vector3(w.home.x, 0.0, w.home.z),
 		"gate": Vector3(gate[0], 0.0, gate[2]), "gate_up": float(gate[1])})
+	var events := _of(_of(w.fleet, &"ctx"), &"events")
+	if events != null:
+		var fired: Signal = events.get(&"shot_fired")
+		SignalLifetime.listen(w, fired, on_shot)
 	var _a := phrase.began.connect(_on_state)
 	var _b := phrase.marked.connect(_on_mark)
 	var _c := phrase.struck.connect(_on_struck_time)
@@ -226,15 +238,19 @@ func shot_takes() -> StringName:
 	return phrase.takes(glows())
 
 
+static func _ball_speed(w: Warden) -> Vector3:
+	var ball: Object = w.target
+	var state: Variant = ball.get(&"state")
+	return state[&"velocity"]
+
+
 # --- one step --------------------------------------------------------------------------------------
 
 func step(w: Warden, delta: float) -> void:
 	if _over:
 		return
 	var at: Vector3 = _ball_at(w)
-	var ball: Object = w.target
-	var going: Variant = ball.get(&"state")
-	var v: Vector3 = going[&"velocity"]
+	var v := _ball_speed(w)
 	if _works == null:
 		_works = _heat(w)
 		_find_beds()
@@ -248,6 +264,7 @@ func step(w: Warden, delta: float) -> void:
 		_say(w)
 		return
 	_since_hit += delta
+	_since_wrong += delta
 	_idle += delta
 	phrase.step(delta, at)
 	_step_signs(w, at, v)
@@ -268,6 +285,8 @@ func _say(w: Warden) -> void:
 		w.guard_words = ""
 	elif phrase.state == &"stun":
 		w.guard_words = "Hit it now, hot or cold"
+	elif _since_wrong < SAYS_WHY_S and shot_takes() == &"wrong":
+		w.guard_words = "Hot on hot slides off. Cool off in the pool" if glows() else "Cold on cold slides off. Roll through the fire"
 	elif phrase.is_hot():
 		w.guard_words = "Cool off in the pool, it burns" if glows() else "Hit it while you are cold"
 	else:
@@ -333,9 +352,10 @@ func _hit(w: Warden, _at: Vector3, on: Vector3, out: Vector3, v: Vector3) -> voi
 	if how != &"right":
 		if how == &"wrong":
 			wrong_hits += 1
+			_since_wrong = 0.0
 			w.show_guard(minf(0.99, w.posture() / BossPosture.FULL + 0.01))
 		# It rings like the thing it is, in the ball's own colour, and nothing of it gives.
-		rang.emit(glows())
+		rang.emit(glows(), how == &"wrong")
 		_sound("bay_bell_ring", 1.5 if how == &"wrong" else 1.1, 2.0, on)
 		return
 	_idle = 0.0
@@ -587,25 +607,51 @@ func flue_at() -> Vector3:
 	return Transform3D(Basis(Vector3.UP, phrase.place().yaw), _foot()) * FLUE_UP
 
 
-# A shot into the flue, of whatever heat. Shut in time the breath goes off inside.
-func on_part_struck(_warden: Warden, part: String, hit_kind: String, share: float) -> void:
-	if part != FLUE and not (hit_kind in PASS_UNDER and not weak_points(null).is_empty()):
+# A shot of whatever heat, from one point to another. Shut in time the breath goes off inside.
+func on_shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	if weak_points(null).is_empty() or not Weapons.BASE.has(weapon):
 		return
-	_flue += share
+	var at := flue_at()
+	var near := SHOT_NEAR_M
+	if weapon in GROUND_WEAPONS:
+		at = at.slide(Vector3.UP)
+		from = from.slide(Vector3.UP)
+		to = to.slide(Vector3.UP)
+		near = SHOT_UNDER_M
+	if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) > near:
+		return
+	_flue += share_of(weapon)
 	lid_struck.emit()
 	_sound("clank", 1.5, 0.0, flue_at())
-	if _flue >= CHOKES and phrase.choke():
+	if _flue >= 0.999 and phrase.choke():
 		choked += 1
 		_flue = 0.0
 
 
+# What one shot is worth: a slow weapon does it in one, a fast one needs as many as it fires in that time.
+static func share_of(weapon: String) -> float:
+	var row: Dictionary = Weapons.BASE[weapon]
+	var held: Dictionary = Weapons.HOLD_AUTO.get(weapon, {})
+	var rate: float = held.get("rate", row["rate"])
+	return 1.0 / maxf(1.0, floorf(rate * CHOKES_S))
+
+
 # --- what others read --------------------------------------------------------------------------------------
 
+# The marked blow that lands on the ball if it rolls on, or else the next one: where it comes from and how far its mark has
+# filled. The mark at the edge of the picture points there.
 func coming_blow() -> Dictionary:
-	var mark := phrase.coming_blow()
+	var w: Warden = _w.get_ref()
+	if w == null or _over:
+		return {}
+	var at := _ball_at(w)
+	var going := _ball_speed(w).slide(Vector3.UP)
+	var mark := phrase.coming_blow(at, going)
 	if mark.is_empty():
 		return {}
-	return {"at": mark.from, "share": 1.0 - maxf(0.0, mark.left) / float(mark.wait), "id": ATTACK_IDS[mark.id]}
+	var place := Phrase.nearest_of(mark, at)
+	place.y = _land(w, place)
+	return {"at": place, "share": 1.0 - maxf(0.0, mark.left) / float(mark.wait), "id": ATTACK_IDS[mark.id]}
 
 
 func threats() -> int:

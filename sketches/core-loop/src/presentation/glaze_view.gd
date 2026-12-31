@@ -15,7 +15,11 @@ const HeatBeds := preload("res://src/presentation/heat_beds.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
 const FAN_LOOK: Shader = preload("res://assets/shaders/glaze_fan.gdshader")
+const SIGN_LOOK: Shader = preload("res://assets/shaders/glaze_sign.gdshader")
 
+# The sign over it after a hit of its own heat: how long and how big.
+const SIGN_S := 2.6
+const SIGN_M := 3.4
 const FAN_CARDS := 420
 const STEAM := Color(0.86, 0.90, 0.95, 0.62)
 const SMOKE := Color(0.50, 0.44, 0.42, 0.55)
@@ -56,6 +60,9 @@ var _rock := Vector2.ZERO
 var _rock_speed := Vector2.ZERO
 var _fan: MultiMeshInstance3D
 var _fan_look := ShaderMaterial.new()
+var _sign: MeshInstance3D
+var _sign_look := ShaderMaterial.new()
+var _sign_left := 0.0
 var _puff: GPUParticles3D
 var _boil: GPUParticles3D
 var _dust: GPUParticles3D
@@ -104,7 +111,10 @@ func follow(warden: Warden, fight: Fight) -> void:
 	_eyes = warden.target
 	var stage: Node3D = warden.world_root
 	var _a := knocks.connect(fight.knocks)
-	var _b := fight.rang.connect(func(ball_glows: bool) -> void: flare(HEAT if ball_glows else STEAM))
+	var _b := fight.rang.connect(func(ball_glows: bool, says_why: bool) -> void:
+		flare(HEAT if ball_glows else STEAM)
+		if says_why:
+			_say_which(ball_glows))
 	var _c := fight.rocked.connect(shove)
 	var _d := fight.plate_fell.connect(func(part: StringName, at: Transform3D) -> void: _lie_down(body.drop_plate(part, stage, at), at))
 	var _e := fight.lid_struck.connect(func() -> void: body.lid_open = 0.0)
@@ -156,6 +166,15 @@ func _build_fire() -> void:
 	for i in FAN_CARDS:
 		many.set_instance_transform(i, Transform3D.IDENTITY)
 		many.set_instance_custom_data(i, Color(chance.randf(), chance.randf_range(-1.0, 1.0), chance.randf_range(0.7, 1.4), chance.randf_range(0.5, 1.2)))
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE * SIGN_M
+	_sign_look.shader = SIGN_LOOK
+	_sign = MeshInstance3D.new()
+	_sign.mesh = sheet
+	_sign.material_override = _sign_look
+	_sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sign.visible = false
+	add_child(_sign)
 	_fan = MultiMeshInstance3D.new()
 	_fan.multimesh = many
 	_fan_look.shader = FAN_LOOK
@@ -203,6 +222,20 @@ func shove(way: Vector3, hard: float) -> void:
 	_rock_speed += Vector2(here.x, here.z) * hard
 
 
+# Over its back stands what the ball has to be: a drop when it has to cool off, a flame when it has to glow.
+func _say_which(ball_glows: bool) -> void:
+	_sign_left = SIGN_S
+	_sign_look.set_shader_parameter("flame", 0.0 if ball_glows else 1.0)
+
+
+func _show_sign(delta: float) -> void:
+	_sign_left = maxf(0.0, _sign_left - delta)
+	_sign.visible = _sign_left > 0.0
+	var age := SIGN_S - _sign_left
+	_sign_look.set_shader_parameter("shown", smoothstep(0.0, 0.15, age) * smoothstep(0.0, 0.4, _sign_left))
+	_sign.position = Vector3(0.0, 7.6 + 0.5 * sin(minf(age, 0.35) / 0.35 * PI), 0.8)
+
+
 func flare(colour: Color) -> void:
 	answer = 1.0
 	body.look.set_shader_parameter("answer", colour)
@@ -238,6 +271,7 @@ func show_now(delta: float, more: float) -> void:
 	body.show_pose()
 	body.step_plates(delta)
 	_show_fire(s)
+	_show_sign(delta)
 
 
 # --- the poses ---------------------------------------------------------------------------------

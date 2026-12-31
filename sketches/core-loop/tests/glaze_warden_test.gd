@@ -3,6 +3,7 @@ extends SceneTree
 
 # PLANT --plant-any-heat -> [a ball of its own heat takes no plate]
 # PLANT --plant-short-mark -> [every blow is marked at least a second ahead]
+# PLANT --plant-slow-ball -> [no place in the yard is without a way out of all its dangers together]
 # PLANT --plant-skates -> [a foot that stands does not slide]
 # PLANT --plant-snaps -> [no joint jumps]
 # PLANT --plant-no-out -> [every mark can be left in time]
@@ -15,6 +16,7 @@ const T := preload("res://tests/support/t.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Glaze := preload("res://src/combat/warden_glaze.gd")
 const Phrase := preload("res://src/combat/glaze_phrase.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const View := preload("res://src/presentation/glaze_view.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Works := preload("res://src/world/heat_works.gd")
@@ -35,6 +37,9 @@ const TURNS_RAD := 0.30
 # The steam shoots it up off bent legs: they are straight at once.
 const SHOT_UP_RAD := 0.60
 const SLIDES_M := 0.012
+# The step of the overlap test, and how many ways a ball tries there.
+const STEP_S := 1.0 / 30.0
+const WAYS := 16
 const LONGEST_S := 300.0
 # So many marked blows break a ball with a full hull.
 const HOLDS := roundi(1.0 / DamageRule.BIG_HIT_SHARE)
@@ -152,6 +157,9 @@ func _run() -> void:
 	for rate: int in RATES:
 		_heat(rate)
 	_choke()
+	_quiet()
+	_signs()
+	_overlap()
 	_body()
 	_robots()
 	quit(_t.verdict())
@@ -245,15 +253,213 @@ func _choke() -> void:
 	var yard := Yard.new(root)
 	yard.fight.phrase.wake()
 	yard.until(&"open", 1.0 / Engine.physics_ticks_per_second)
-	var _ok9 := _t.check("the flue is shut to shots while it does not breathe", yard.warden.weak_points().is_empty())
-	yard.until(&"breath", 1.0 / Engine.physics_ticks_per_second, 0.2)
-	var parts: Array = yard.warden.weak_points()
-	var _ok10 := _t.check("while it draws breath the flue can be shot", parts.size() == 1 and parts[0].id == Glaze.FLUE, str(parts))
-	for i in 3:
-		yard.warden.on_struck("bolt", Glaze.FLUE, {"punch": 190.0, "gain": 0.0})
-	var _ok11 := _t.check("three full shots send the breath back", yard.fight.phrase.state == &"backfire" and yard.fight.choked == 1, yard.fight.phrase.state)
-	var _ok12 := _t.check("and the fan's mark is gone", yard.fight.threats() == 0)
+	var _shut := _t.check("the flue is shut to shots while it does not breathe", yard.warden.weak_points().is_empty())
 	yard.free_all()
+	var slowest := 0.0
+	var told: Array[String] = []
+	for weapon: String in Weapons.ALL:
+		yard = Yard.new(root)
+		yard.fight.phrase.wake()
+		yard.until(&"breath", 1.0 / Engine.physics_ticks_per_second, 0.2)
+		var parts: Array = yard.warden.weak_points()
+		var at := yard.fight.flue_at()
+		var from := at + Vector3(4.0, -4.0, -30.0)
+		# A shot at the flue. What ends on the ground ends short of it, two metres to its side and under it.
+		var to := at + Vector3(2.0, -at.y, 1.0) if weapon in Glaze.GROUND_WEAPONS else at
+		yard.fight.on_shot(weapon, from, at + Vector3(9.0, 0.0, 0.0))
+		var shots := 0
+		while yard.fight.choked == 0 and shots < 20:
+			shots += 1
+			yard.fight.on_shot(weapon, from, to)
+		var held: Dictionary = Weapons.HOLD_AUTO.get(weapon, {})
+		var rate: float = held.get("rate", Weapons.BASE[weapon].rate)
+		slowest = maxf(slowest, (shots - 1) / rate)
+		told.append("%s %d" % [weapon, shots])
+		if parts.size() != 1 or yard.fight.phrase.state != &"backfire" or yard.fight.threats() != 0:
+			slowest = INF
+		yard.free_all()
+	var _all := _t.check("every weapon sends the breath back within a second of its own fire, and the fan's mark goes", slowest < 1.0, "%.2f s, shots: %s" % [slowest, ", ".join(told)])
+
+
+# The quiet that a shot has earned is as long when it is hit in it. The second hit after a roll is paid for by the tail.
+func _quiet() -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var lasts: Array[float] = []
+	for hits: bool in [false, true]:
+		var phrase := _new_phrase(4, MIDDLE)
+		while phrase.state != &"breath":
+			phrase.step(delta, MIDDLE)
+		var _shut := phrase.choke()
+		var s := 0.0
+		while phrase.marks.is_empty():
+			if hits and phrase.state == &"open" and phrase.paid == 0:
+				phrase.lose_plate()
+				phrase.hit_again()
+			phrase.step(delta, MIDDLE)
+			s += delta
+		lasts.append(s)
+	var _quiet_kept := _t.check("a hit does not cut short the quiet that a shot has earned", absf(lasts[0] - lasts[1]) < 0.02 and lasts[0] > 7.0, "%.2f and %.2f s without a mark" % lasts)
+	var stays := _greedy(true)
+	var leaves := _greedy(false)
+	var _paid := _t.check("after a hit the tail comes round on whoever stays, and misses who leaves", stays.tail == 1 and leaves.tail == 0 and stays.warned > 0.99 and leaves.plates == 3, "%s, %s" % [stays, leaves])
+
+
+func _greedy(stays: bool) -> Dictionary:
+	var yard := Yard.new(root)
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	yard.step(delta)
+	yard.fight.phrase.wake()
+	yard.until(&"look", delta, 0.3)
+	var place := yard.fight.phrase.place()
+	var side := Vector3(cos(place.yaw), 0, -sin(place.yaw))
+	yard.ball.at = place.at + side * 9.0 + Vector3.UP
+	yard.ball.state.velocity = -side * 20.0
+	yard.works.glow.value = 1.0
+	var warned := 0.0
+	for i in roundi(3.4 / delta):
+		if stays and yard.fight.phrase.plates == 3:
+			yard.ball.at = place.at + side * 6.0 + Vector3.UP
+			yard.ball.state.velocity = Vector3.ZERO
+		for mark in yard.fight.phrase.marks:
+			if mark.id == "tail":
+				warned = mark.wait
+		yard.step(delta)
+	var out := {"tail": yard.fight.struck.tail, "warned": snappedf(warned, 0.01), "plates": yard.fight.phrase.plates}
+	yard.free_all()
+	return out
+
+
+func _signs() -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var moved: Array[String] = []
+	for plates: int in [4, 2, 1]:
+		var phrase := _new_phrase(plates, MIDDLE)
+		var ways := {}
+		for i in roundi(40.0 / delta):
+			phrase.step(delta, MIDDLE + Vector3(40.0 * sin(i * delta * 3.0), 1.0, 0.0))
+			if phrase.state in [&"turn", &"breath", &"fan"]:
+				var way := phrase.fan_way()
+				if ways.has("way") and way.distance_to(ways.way) > 0.001:
+					moved.append("%d plates, %s" % [plates, phrase.state])
+				ways["way"] = way
+			else:
+				ways.clear()
+	var _locked := _t.check("the side of the fan stays what it was before the breath began", moved.is_empty(), ", ".join(moved))
+	var yard := Yard.new(root)
+	var said := []
+	var _c := yard.fight.rang.connect(func(glows: bool, why: bool) -> void: said.append([glows, why]))
+	yard.fight.phrase.wake()
+	yard.until(&"open", delta, 0.3)
+	yard.works.glow.value = 1.0
+	yard.ball.at = yard.fight.phrase.place().at + Vector3(9, 1, 0)
+	yard.ball.state.velocity = Vector3(-20, 0, 0)
+	for i in roundi(0.5 / delta):
+		yard.step(delta)
+	var _words := _t.check("the first hit of its own heat shows the sign and the goal line says why", said == [[true, true]] and "slides off" in yard.warden.guard_words and yard.warden.goal.call(yard.ball.at) != null, "%s, %s" % [said, yard.warden.guard_words])
+	yard.until(&"breath", delta, 0.3)
+	var next: Dictionary = yard.fight.coming_blow()
+	var _next := _t.check("its next blow says where it comes from and how near it is", next.has("at") and next.share > 0.3 and next.share < 0.95, str(next))
+	yard.free_all()
+
+
+# --- all dangers at once --------------------------------------------------------------------------
+
+# From every place of the yard, standing or rolling, at every moment a mark is laid down: a ball that begins to steer after
+# SEES_S has a way that nothing touches until the mark is spent, whatever else comes in that time.
+func _overlap() -> void:
+	var stuck: Array[String] = []
+	var asked := 0
+	for plates: int in [4, 3, 2, 1]:
+		for start: Vector3 in _places():
+			for speed: Vector3 in [Vector3.ZERO, Vector3(LEAVES_MPS, 0, 0), Vector3(-LEAVES_MPS, 0, 0), Vector3(0, 0, LEAVES_MPS), Vector3(0, 0, -LEAVES_MPS)]:
+				if speed != Vector3.ZERO and int(absf(start.x) + absf(start.z)) % 2 == 1:
+					continue
+				var phrase := _new_phrase(plates, start)
+				var laid := [0]
+				var _heard := phrase.marked.connect(func(_mark: Dictionary) -> void: laid[0] += 1)
+				var seen := 0
+				while seen < 5:
+					var before: int = laid[0]
+					phrase.step(STEP_S, start)
+					if phrase.state == &"look" and phrase.t < 0.2 and phrase.paid == 0:
+						phrase.hit_again()
+					if laid[0] == before:
+						continue
+					seen += 1
+					# Nobody stands where something runs already: its own mark was asked about before.
+					if phrase.marks.any(func(mark: Dictionary) -> bool: return mark.on and Phrase.within(mark, start, 1.0)):
+						continue
+					asked += 1
+					if not _gets_away(phrase, start, speed):
+						stuck.append("%d plates, %s from %s at %s" % [plates, phrase.marks[-1].id, start.round(), speed])
+	var _free := _t.check("no place in the yard is without a way out of all its dangers together", stuck.is_empty(), "%d of %d: %s" % [stuck.size(), asked, ", ".join(stuck.slice(0, 5))])
+
+
+func _places() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for x in range(-72, 73, 18):
+		for z in range(-72, 73, 18):
+			if Vector2(x, z).length() < YARD_M - 2.0:
+				out.append(MIDDLE + Vector3(x, 0, z))
+	# And near to where it stands.
+	for k in 6:
+		out.append(START + Vector3(7.0, 0, 0).rotated(Vector3.UP, TAU * k / 6.0))
+		out.append(2.0 * MIDDLE - START + Vector3(7.0, 0, 0).rotated(Vector3.UP, TAU * k / 6.0))
+	return out
+
+
+func _gets_away(from: Phrase, start: Vector3, speed: Vector3) -> bool:
+	var length := 0.0
+	for mark in from.marks:
+		length = maxf(length, float(mark.left) + float(mark.live))
+	for way in range(-1, WAYS):
+		var phrase := _copy_of(from)
+		var at := start
+		var v := speed
+		var s := 0.0
+		var hit := false
+		var sees := 1.6 if T.plant_active("--plant-slow-ball") else SEES_S
+		while s < length and not hit:
+			if s >= sees:
+				var wish := Vector3.ZERO if way < 0 else Vector3(RUNS, 0, 0).rotated(Vector3.UP, TAU * way / WAYS)
+				v += (wish - v).limit_length(STEERS * STEP_S)
+			at += v * STEP_S
+			var off := at - MIDDLE
+			if off.length() > YARD_M:
+				at -= off.normalized() * (off.length() - YARD_M)
+			var before := phrase.marks.duplicate()
+			phrase.step(STEP_S, at)
+			s += STEP_S
+			hit = _is_hit(before, phrase, at)
+		if not hit:
+			return true
+	return false
+
+
+# Fire and rings where they are, the wheel where it is by now.
+func _is_hit(marks: Array[Dictionary], phrase: Phrase, at: Vector3) -> bool:
+	for mark in marks:
+		if not mark.on:
+			continue
+		if mark.shape != "lane":
+			if Phrase.within(mark, at, 1.0):
+				return true
+		elif phrase.curled():
+			var off: Vector3 = at - phrase.place().at
+			var way: Vector3 = mark.dir
+			if absf(off.dot(way)) < Glaze.WHEEL_M + 1.0 and absf(off.dot(way.cross(Vector3.UP))) < Glaze.WHEEL_HALF_M + 1.0:
+				return true
+	return false
+
+
+static func _copy_of(phrase: Phrase) -> Phrase:
+	var out := Phrase.new()
+	for row in phrase.get_property_list():
+		if row.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and row.name != "marks":
+			out.set(row.name, phrase.get(row.name))
+	for mark in phrase.marks:
+		out.marks.append(mark.duplicate())
+	return out
 
 
 # --- its body -------------------------------------------------------------------------------------
@@ -315,18 +521,20 @@ static func _worst(of: Dictionary, what: String, much: float, most: float) -> vo
 # --- the robots -----------------------------------------------------------------------------------
 
 func _robots() -> void:
-	var knows := {"hurts": 0, "wins": 0, "s": 0.0}
-	var rams := {"hurts": 0, "wins": 0, "s": 0.0}
+	var knows := {"hurts": 0, "wins": 0, "s": 0.0, "breaks": 0}
+	var rams := {"hurts": 0, "wins": 0, "s": 0.0, "breaks": 0}
 	for chance: int in SEEDS:
 		for who: Dictionary in [knows, rams]:
 			var got := _fight(chance, is_same(who, knows))
 			who.hurts += got.hurts
 			who.wins += 1 if got.won else 0
 			who.s += got.s
-			print("[robot] seed %d %s: %s in %.0f s, hit %d times %s" % [chance, "knows" if is_same(who, knows) else "rams", "won" if got.won else "broken", got.s, got.hurts, got.by])
+			who.breaks += 1 if got.hurts >= HOLDS else 0
+			print("[robot] seed %d %s: %s in %.0f s, hit %d times %s" % [chance, "knows" if is_same(who, knows) else "rams", "won" if got.won else "not won", got.s, got.hurts, got.by])
 	var _ok13 := _t.check("who plays with the heat wins every time", knows.wins == SEEDS.size(), str(knows))
 	var _ok14 := _t.check("and needs between 40 and 130 s", knows.s / SEEDS.size() > 40.0 and knows.s / SEEDS.size() < 130.0, "%.0f s" % (knows.s / SEEDS.size()))
-	var _ok15 := _t.check("who only rams it breaks in most fights", rams.wins * 2 < SEEDS.size(), "won %d of %d, hit %d times" % [rams.wins, SEEDS.size(), rams.hurts])
+	var _apart := _t.check("who knows nothing of it is hit at least three times as often", rams.hurts >= 3 * maxi(1, knows.hurts), "%d against %d" % [rams.hurts, knows.hurts])
+	var _breaks := _t.check("and has more than a full hull taken off in most fights, who knows in none", rams.breaks * 2 > SEEDS.size() and knows.breaks == 0, "%d and %d of %d" % [rams.breaks, knows.breaks, SEEDS.size()])
 
 
 func _fight(chance: int, knows: bool) -> Dictionary:
@@ -337,7 +545,7 @@ func _fight(chance: int, knows: bool) -> Dictionary:
 	var delta := 1.0 / Engine.physics_ticks_per_second
 	var s := 0.0
 	var seen: Array[Dictionary] = []
-	while s < LONGEST_S and not yard.won() and yard.hurts < HOLDS:
+	while s < LONGEST_S and not yard.won():
 		s += delta
 		seen = yard.fight.phrase.marks.filter(func(mark: Dictionary) -> bool: return mark.wait - mark.left >= SEES_S)
 		var goal: Vector3 = _wants(yard, seen) if knows else yard.fight.phrase.place().at

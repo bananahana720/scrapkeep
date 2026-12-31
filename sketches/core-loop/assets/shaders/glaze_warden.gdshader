@@ -17,6 +17,7 @@ uniform float answers = 0.0;
 // How far the mouth and the seams are lit by the breath.
 uniform float breath = 0.0;
 uniform vec3 ember : source_color = vec3(1.0, 0.36, 0.08);
+uniform vec3 honey : source_color = vec3(0.86, 0.42, 0.10);
 uniform vec3 pale : source_color = vec3(1.0, 0.78, 0.45);
 uniform vec3 frost : source_color = vec3(0.80, 0.86, 0.88);
 
@@ -26,6 +27,12 @@ varying float part;
 void vertex() {
 	rest = vec3(UV, UV2.x);
 	part = UV2.y;
+}
+
+// How far a face looks up or out of the body, as it was built.
+float facet_up(vec3 at, vec3 facet) {
+	vec3 out_of = normalize(vec3(at.x, at.y - 2.6, 0.0) + vec3(1e-4));
+	return abs(dot(facet, out_of)) * smoothstep(1.6, 3.6, at.y);
 }
 
 vec4 around(sampler2D tex, vec3 p, vec3 w) {
@@ -61,14 +68,19 @@ void fragment() {
 	float run = texture(drift, vec2(rest.x * 0.55 + rest.z * 0.61, rest.y * 0.13 + TIME * 0.055)).r;
 	float thin = fwidth(run);
 	float rivulet = smoothstep(0.69 - thin, 0.75 + thin, run);
-	vec3 hot_glaze = COLOR.rgb * (0.75 + 0.5 * cloud);
+	// It turns to honey where it sticks out and stays green in the folds, the four plates stay blue: they are what is hit.
+	float plate = step(COLOR.g * 1.5, COLOR.b) * step(COLOR.r, COLOR.g);
+	float creep = around(drift, rest * 0.13 + vec3(0.0, TIME * 0.012, 0.0), w).r;
+	float honeyed = (1.0 - plate) * smoothstep(0.30, 0.52, creep + 0.22 * facet_up(rest, facet));
+	vec3 hot_glaze = mix(COLOR.rgb, honey, honeyed) * (0.75 + 0.5 * cloud);
 	vec3 skin = mix(cold_glaze, hot_glaze, hot);
 	ALBEDO = mix(clay, skin, glaze);
 	ROUGHNESS = mix(0.88, mix(0.42, 0.10, hot), glaze);
 	SPECULAR = mix(0.25, 0.6, glaze);
 	METALLIC = 0.0;
 
-	vec3 light = ember * rivulet * hot * glaze * 1.3;
+	vec3 light = honey * honeyed * hot * glaze * (0.34 + 0.30 * breath);
+	light += ember * rivulet * hot * glaze * 1.3;
 	light += mix(ember, pale, 0.25) * seam * hot * (0.55 + 0.25 * sin(TIME * 2.2 + rest.z) + 0.7 * breath);
 	light += mix(ember, pale, cloud) * mouth * (0.10 + 0.55 * hot + 1.3 * breath);
 	light += mix(frost * 0.55, pale * 2.2, hot) * eye;
