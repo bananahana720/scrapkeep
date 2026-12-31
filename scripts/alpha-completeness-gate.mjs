@@ -19,6 +19,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
 export const DEFAULT_PROJECT = path.join(REPO_ROOT, "sketches/core-loop");
 export const SECTIONS = ["spatial", "behavioral", "moss"];
+// quirk: each part plays in a game of its own, side by side, so none comes near the time limit.
+const PARTS = { behavioral: ["abilities", "encounters"] };
 
 export const MINIMUM_DOMAIN_COUNTS = {
   spatial: {
@@ -82,6 +84,11 @@ const MOSS_PATTERNS = [
   { key: "moss_string", regex: /\bMoss\b/ },
 ];
 
+// quirk: the probe counts its own game time, so a slow machine fails no section; the clock only ends a game that stands still
+const STALL_CLOCK_S = 240;
+const CLOCK_LINE = "game clock";
+const OVER_LIMIT = 3;
+
 export function parseArgs(argv = process.argv.slice(2)) {
   const opts = {
     out: "",
@@ -90,7 +97,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
     allowFailures: false,
     plant: process.env.ALPHA_GATE_PLANT || "",
     project: DEFAULT_PROJECT,
-    timeoutSec: 480,
+    limitS: 600,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -110,8 +117,10 @@ export function parseArgs(argv = process.argv.slice(2)) {
       opts.project = path.resolve(argv[++i]);
     } else if (a.startsWith("--project=")) {
       opts.project = path.resolve(a.slice("--project=".length));
-    } else if (a === "--timeout" && argv[i + 1]) {
-      opts.timeoutSec = Number(argv[++i]) || 240;
+    } else if (a === "--limit" && argv[i + 1]) {
+      opts.limitS = Number(argv[++i]) || opts.limitS;
+    } else if (a.startsWith("--limit=")) {
+      opts.limitS = Number(a.slice("--limit=".length)) || opts.limitS;
     } else if (a === "--json") {
       opts.json = true;
     } else if (a === "--allow-failures") {
@@ -337,7 +346,15 @@ export function scanMossReferences(projectDir = DEFAULT_PROJECT) {
   };
 }
 
-function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
+export function runGodotSection({
+  godot,
+  projectDir,
+  section,
+  part = "",
+  plant,
+  limitS,
+  stallS = STALL_CLOCK_S,
+}) {
   return new Promise((resolve, reject) => {
     const stateDir = mkdtempSync(path.join(os.tmpdir(), `scrapkeep-alpha-gate-${section}-`));
     const outFile = path.join(stateDir, `${section}.json`);
@@ -354,7 +371,9 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
       "res://tools/alpha_completeness_probe.gd",
       "--",
       `--only=${section}`,
+      `--part=${part}`,
       `--out=${outFile}`,
+      `--limit=${limitS}`,
     ];
     if (plant) {
       args.push(`--plant=${plant}`);
@@ -362,17 +381,20 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
     const child = spawn(godot, args, { env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
-    let timedOut = false;
-    const timer = setTimeout(
-      () => {
-        timedOut = true;
-        child.kill("SIGKILL");
-      },
-      Math.max(10, timeoutSec) * 1000,
-    );
+    let stalled = false;
+    const stop = () => {
+      stalled = true;
+      child.kill("SIGKILL");
+    };
+    let timer = setTimeout(stop, stallS * 1000);
 
     child.stdout.on("data", (chunk) => {
-      stdout += chunk.toString("utf8");
+      const text = chunk.toString("utf8");
+      stdout += text;
+      if (!stalled && text.includes(CLOCK_LINE)) {
+        clearTimeout(timer);
+        timer = setTimeout(stop, stallS * 1000);
+      }
     });
     child.stderr.on("data", (chunk) => {
       stderr += chunk.toString("utf8");
@@ -385,8 +407,12 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
     child.on("close", (code) => {
       clearTimeout(timer);
       try {
-        if (timedOut) {
-          reject(new Error(`Godot ${section} probe timed out after ${timeoutSec}s`));
+        if (stalled) {
+          reject(new Error(`Godot ${section} probe: game clock stood still for ${stallS} s`));
+          return;
+        }
+        if (code === OVER_LIMIT) {
+          reject(new Error(`Godot ${section} probe ran over its limit of ${limitS} game seconds`));
           return;
         }
         assertCleanGodotOutput(section, stdout, stderr);
@@ -804,24 +830,27 @@ export async function runGate(opts) {
   const targetSections = opts.only ? [opts.only] : SECTIONS;
 
   const probeResults = await Promise.all(
-    targetSections.map((section) =>
-      runGodotSection({
-        godot,
-        projectDir: opts.project,
-        section,
-        plant: opts.plant,
-        timeoutSec: opts.timeoutSec,
-      }),
+    targetSections.flatMap((section) =>
+      (PARTS[section] ?? [""]).map((part) =>
+        runGodotSection({
+          godot,
+          projectDir: opts.project,
+          section,
+          part,
+          plant: opts.plant,
+          limitS: opts.limitS,
+        }),
+      ),
     ),
   );
 
   const sections = {};
   const probeMeta = {};
   for (const res of probeResults) {
-    sections[res.section] = res.data;
+    sections[res.section] = { ...sections[res.section], ...res.data };
     probeMeta[res.section] = {
-      elapsed_ms: res.elapsed_ms,
-      stderr_errors: res.stderr_lines,
+      elapsed_ms: Math.max(probeMeta[res.section]?.elapsed_ms ?? 0, res.elapsed_ms),
+      stderr_errors: [...(probeMeta[res.section]?.stderr_errors ?? []), ...res.stderr_lines],
     };
   }
 

@@ -4,7 +4,7 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # A machine that drives its own body at the ball gives it the written shove and no more, at any speed of the ball, and
 # never rams itself on it. A ball that drives at the machine still lands its own ram, and rolls on.
 
-# PLANT --plant-solid -> red: the charging body stays solid.
+# PLANT --plant-solid -> [the push is the written one]: the charging body stays solid
 
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Chaser := preload("res://src/combat/chaser.gd")

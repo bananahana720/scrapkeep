@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -23,7 +24,6 @@ const T := preload("res://tests/support/t.gd")
 # 5. The damage a hit's listeners read (the damage number, crit flash and hit-stop) is what
 #    the hit removed, armour multiplier included.
 # 6. The ram preview reads base cruise: a cruise up never drops it below CRUISE.
-# smoke: timeout=180s
 
 const RIVETS := 5
 const PUNCH := 30.0

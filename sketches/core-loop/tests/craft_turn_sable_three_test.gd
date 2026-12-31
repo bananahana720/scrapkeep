@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   happens, a jump off it goes higher and further, and a live wire is quiet while it is ridden;
 # - "call them home": a slam strikes every machine between the places and where it lands, once each, and
 #   spends the places.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [along it the ball gets faster, turn_s_pass at 60 Hz], [along it the ball gets faster, turn_s_standing at 60 Hz]: both sides are played without the turn
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"

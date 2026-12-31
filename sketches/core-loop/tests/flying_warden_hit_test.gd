@@ -1,3 +1,4 @@
+# old map: the Wardens fly over warden_solid_test's open yard, only their bodies are asked
 extends "res://tests/warden_solid_test.gd"
 # smoke: solo fixed-fps=90 timeout=900s
 

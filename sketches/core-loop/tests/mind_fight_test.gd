@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -21,14 +22,18 @@ const STATE_FRAMES := 90 * 18
 const TICKS := 90.0
 const CLOSED := 90 * 6
 
-var _t := T.new("mind_fight_test")
+var _t
 var _game
 var _telegraphs: Array = []
 
 
 func _initialize() -> void:
+	_t = T.new("mind_fight_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run()
 
@@ -95,6 +100,7 @@ func _walk() -> void:
 	var held_slap := false
 	var slaps := {2: [], 3: [], 4: []}
 	var frames := 0
+	var unsigned := {}
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
 		var phase: int = mod.phase
 		if mod.clock > 3.0:
@@ -150,12 +156,15 @@ func _walk() -> void:
 			upper_followed = upper_followed or (lower_first and upper.position.y > 5.0)
 		for attack in mod.attacks:
 			var mark = attack["hazards"].front()
+			if not Roster.is_warden_or_boss(mark.struck_by):
+				unsigned[attack["family"]] = mark.struck_by
 			if attack["family"] == "plate" and mark.is_live():
 				held_slap = held_slap or mod.beat.held()
 				slaps[mod.phase].append(_glove_on(mod.gloves, mark))
 		frames += 1
 		await physics_frame
 	var defeated: bool = seen.defeated > defeated_before and not Harness._alive(Harness.target(mod))
+	_t.check("every mark of the fight says that a boss strikes it", mod.attack_count > 0 and unsigned.is_empty(), str(unsigned))
 	print("mind fight: %d frame(s), %d attack(s), %d landing(s), phase %d, blows %s" % [frames, mod.attack_count,
 		mod.landings.size(), mod.phase, blows])
 	_t.check("defeated within the cap", defeated, "%d of %d frames" % [frames, FIGHT_CAP])
@@ -194,7 +203,7 @@ func _walk() -> void:
 
 func _glove_on(gloves: Node3D, mark) -> bool:
 	for glove in gloves.get_children():
-		var up: float = glove.global_position.y - gloves.global_position.y
+		var up: float = glove.global_position.y - gloves.ground.call(glove.global_position.x, glove.global_position.z)
 		var along: float = mark.lane_along(glove.global_position)
 		if glove.visible and up < 2.0 and along > 4.0 and along < mark.length and absf(mark.lane_lateral(glove.global_position)) < 0.5:
 			return true

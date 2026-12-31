@@ -63,12 +63,12 @@ def sweep(part, slot, profile, radius, a0, a1, segs, color=None, center=(0, 0), 
     return part.paint(faces, slot, color)
 
 
-def seam_ring(part, r, z, segs, a0=0.0, a1=math.tau, width=0.06):
+def seam_ring(part, r, z, segs, a0=0.0, a1=math.tau, width=0.06, center=(0.0, 0.0)):
     """A lit seam: a charcoal groove twice the seam's width, the light set inside."""
     sweep(part, "rubber", [(-0.1, z - width), (0.02, z - width), (0.02, z + width), (-0.1, z + width)],
-          r, a0, a1, segs, caps=a1 - a0 < math.tau - 1e-6)
+          r, a0, a1, segs, center=center, caps=a1 - a0 < math.tau - 1e-6)
     sweep(part, "ancient_light", [(-0.05, z - width / 2), (0.035, z - width / 2), (0.035, z + width / 2),
-                                  (-0.05, z + width / 2)], r, a0, a1, segs, caps=a1 - a0 < math.tau - 1e-6)
+                                  (-0.05, z + width / 2)], r, a0, a1, segs, center=center, caps=a1 - a0 < math.tau - 1e-6)
 
 
 def seam_line(part, a, b, out, width=0.06):
@@ -102,7 +102,7 @@ def tower():
           0.78, 0, math.tau, 20, ENAMEL, center=c, caps=False)
     sweep(p, "ancient_enamel", [(-0.7, 4.9), (-0.12, 4.9), (-0.12, TOWER_TOP - 0.25), (-0.3, TOWER_TOP),
                                 (-0.7, TOWER_TOP)], 0.78, 0, math.tau, 20, ENAMEL, center=c, caps=False)
-    seam_ring(p, 0.72, 4.82, 20, width=0.10)
+    seam_ring(p, 0.72, 4.82, 20, width=0.10, center=c)
     p.cyl("ancient_enamel", 0.48, 0.48, 0.02, 20, loc=(HINGE_X, 0, TOWER_TOP), color=ENAMEL)
     for k in range(4):
         a = k * math.tau / 4 + math.pi / 4
@@ -146,7 +146,7 @@ def jaw(side):
     for z in knuckles:
         sweep(p, "ancient_enamel", [(-0.02, z), (0.34, z), (0.34, z + 0.9), (-0.02, z + 0.9)], 0.8,
               0, math.tau, 16, ENAMEL, center=(HINGE_X, 0.0), caps=False)
-    seam_ring(p, 1.14, knuckles[0] + 0.45, 16, width=0.04)
+    seam_ring(p, 1.14, knuckles[0] + 0.45, 16, width=0.04, center=(HINGE_X, 0.0))
     return p
 
 

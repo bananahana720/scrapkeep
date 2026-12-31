@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 // Rock of the basalt_cliff_* pieces. The columns, their joints and their breaks are in the mesh, so nothing here
 // draws a pattern of its own: the shared scans give the grain, the mesh says where an edge or a joint runs.
@@ -33,7 +34,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	vec3 n = normalize(side);
 	vec3 w = max(pow(abs(n), vec3(6.0)) - 0.002, vec3(0.0));
 	w /= dot(w, vec3(1.0));

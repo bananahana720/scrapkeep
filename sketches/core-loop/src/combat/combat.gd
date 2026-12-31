@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -28,6 +29,7 @@ const WearTrail := preload("res://src/combat/wear_trail.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -37,6 +39,7 @@ const Flail := preload("res://src/combat/flail.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
+const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const KestKit := preload("res://src/combat/kest_kit.gd")
 const Sight := preload("res://src/combat/sight.gd")
 const Fleet := preload("res://src/combat/fleet.gd")
@@ -60,11 +63,14 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const PatchKit := preload("res://src/combat/patch_kit.gd")
 const SableKit := preload("res://src/combat/sable_kit.gd")
+const RivetTurns := preload("res://src/combat/rivet_turns.gd")
+const CannonTurns := preload("res://src/combat/cannon_turns.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -105,6 +111,12 @@ const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+# While the gates stand the peace is given again in pieces this long. A strike this soon after the win still belongs to it.
+const GATES_PEACE_S := 0.5
+const GATES_FIRST_S := 1.5
+const ARRIVAL_S := 8.0
+const ARRIVAL_STILL_S := 20.0
+const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # Falls the ball causes without a strike before them.
@@ -255,7 +267,6 @@ signal flung(enemy: Node3D)
 var assist_charge := 0.0
 var assists := 0
 var last_assist := {}
-var escape_acts := 0
 var escape_lane := {}
 var _escape := {}
 var _clamped := {}
@@ -308,6 +319,10 @@ const COMMAND_GRID_RANGE := 20.0
 const PACK_RELAY_MAX_NODES := 3
 const COMMAND_GRID_MAX_NODES := 5
 const PACK_RELAY_TETHER_DAMAGE := 16.0
+# Steering counts as against the escape lane from this share of the held way that points back along it.
+const AGAINST_LANE := 0.1
+# How much of the way from the ball's speed to the slam's own its one push goes, at any tick rate.
+const TETHER_SLAM_SHARE := 2.0 / 3.0
 const BAITED_KILL_RADIUS := 7.5
 const BAITED_KILL_DAMAGE := 24.0
 const MAX_DUNK_SPLASH_TARGETS := 5
@@ -338,6 +353,8 @@ var last_cannon_paint := {}
 var tally := TallyKit.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
+var rivet_turns := RivetTurns.new()
+var cannon_turns := CannonTurns.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -394,11 +411,6 @@ var last_consumable: Dictionary:
 		return consumables.last_consumable
 	set(value):
 		consumables.last_consumable = value
-var _nitro_left: float:
-	get:
-		return consumables.nitro_left
-	set(value):
-		consumables.nitro_left = value
 var _overclock_left: float:
 	get:
 		return consumables.overclock_left
@@ -423,6 +435,11 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _peace: Array[Callable] = []
+var _arriving := false
+# The gates stand and the player has struck nobody since the win. Counted from when they came up.
+var _gates_quiet := false
+var _gates_stood_s := -1.0
+var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -451,7 +468,6 @@ var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
-var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_mid_list: Array[EnemyBase] = []
 var _plated_enemies: Array = []
 var _enemy_group_dirty := true
@@ -465,7 +481,7 @@ func _init() -> void:
 	door.hook("hit", "companion_assist", _hook_companion_assist)
 
 
-func _stage_table():
+func _stage_table() -> Variant:
 	return stage_defs if stage_defs != null else ctx.stages
 
 
@@ -536,12 +552,15 @@ func setup(ctx_ref) -> void:
 	flail.name = "Flail"
 	add_child(flail)
 	flail.setup(ctx, self)
+	# Loaded with the park, not in the step of the first warning.
+	GroundLight.shared_material()
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"))
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -612,6 +631,10 @@ func setup(ctx_ref) -> void:
 	patch.setup(ctx, self)
 	add_child(sable)
 	sable.setup(ctx, self)
+	add_child(rivet_turns)
+	rivet_turns.setup(ctx, self)
+	add_child(cannon_turns)
+	cannon_turns.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -658,6 +681,10 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+		if _by_hand:
+			_end_arrival()
+			_break_gates_quiet())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -675,6 +702,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.blink_used.connect(_on_blink)
 	ctx.events.line_state_changed.connect(_on_chain_state)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.warden_engaged.connect(func(_stage: int): _end_arrival())
 	ctx.events.threat_rose.connect(_on_threat_rose)
 	ctx.events.escape_window.connect(func(_seconds: float): _escape_act())
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
@@ -716,7 +744,6 @@ func setup(ctx_ref) -> void:
 		_heated = {}
 		_escape = {}
 		escape_lane = {}
-		escape_acts = 0
 		_free_cannon()
 		_cannon_count = 0
 		_reset_cards()
@@ -743,7 +770,6 @@ func setup(ctx_ref) -> void:
 		weapon_driver.reset()
 		_reset_ledger()
 		_lod_last_count = -1
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		_horde_mid_cache.clear()
 		_enemy_group_dirty = true
@@ -1561,6 +1587,11 @@ func _primer_mesh(at: Vector3, struck_id: int, dealt: float) -> void:
 		_trail_deal(n, dealt * Companion.PRIMER_MESH_SHARE, "primer_mesh", "item_proc")
 
 
+# The weight the ball has at least once the Warden of this park is beaten.
+func weight_after_warden(stage: int) -> float:
+	return MonsterHeft.after_warden(stage)
+
+
 func _fights_posture(enemy: Node3D) -> bool:
 	return enemy.has_method("fight") and enemy.call("fight") == "posture"
 
@@ -1634,7 +1665,6 @@ func _escape_act() -> void:
 			"half_width": Companion.ESCAPE_LANE_HALF_WIDTH, "friction": Companion.ESCAPE_LANE_FRICTION,
 			"hold": maxf(v.dot(dir), Companion.ESCAPE_LANE_FLOOR), "until": _escape["until"]}
 		effects.arc(ball, ball + dir * Companion.ESCAPE_LANE_LENGTH, Palette.VERDIGRIS)
-	escape_acts += 1
 	escape_acted.emit(piece, style)
 
 
@@ -1644,15 +1674,25 @@ func _step_escape_lane() -> void:
 	if _clock >= float(escape_lane["until"]):
 		escape_lane = {}
 		return
+	# What the lane gave last tick. The ball shows a push only on the second tick after it.
+	var given: Vector3 = escape_lane.get("given", Vector3.ZERO)
+	escape_lane["given"] = Vector3.ZERO
 	var dir: Vector3 = escape_lane["dir"]
 	var rel: Vector3 = ctx.player.ball_position() - Vector3(escape_lane["from"])
 	rel.y = 0.0
 	var along := rel.dot(dir)
 	if along < -0.5 or along > float(escape_lane["length"]) or (rel - dir * along).length() > float(escape_lane["half_width"]):
 		return
-	var short: float = float(escape_lane["hold"]) - ctx.player.planar_velocity().dot(dir)
+	# The player who brakes, or holds the way back, wants out of the lane's push.
+	if ctx.player.intent.brake_held or ctx.player.held_heading().dot(dir) < -AGAINST_LANE:
+		return
+	var going: Vector3 = ctx.player.planar_velocity() + given
+	var short := float(escape_lane["hold"]) - going.length()
 	if short > 0.0:
-		ctx.player.add_external_accel(dir * short * (1.0 - float(escape_lane["friction"])) / get_physics_process_delta_time())
+		# A ball on its way back out of the lane is not braked.
+		var push := DamageRule.never_brake(dir * short * (1.0 - float(escape_lane["friction"])), going)
+		escape_lane["given"] = push
+		ctx.player.add_external_accel(push / get_physics_process_delta_time())
 
 
 func escape_phase() -> String:
@@ -1888,13 +1928,22 @@ func punch_of(kind: String, force: float) -> float:
 		var row: Array = STRIKE_DAMAGE[kind]
 		var scale := 1.0
 		if ctx != null and ctx.player.kit.sprinting:
-			scale = _knob("sprint_punch")
+			scale = _knob("sprint_punch") + Weapons.GEAR_PUNCH * ctx.player.kit.sprint_gear
 		elif ctx != null and ctx.player.kit.hooked and ctx.player.kit.winching:
 			scale = _knob("winch_punch")
 		if kind == "ram" and ctx != null and ctx.tuning != null:
 			scale *= ctx.tuning.mod("ram_force")
-		return (row[0] + force * row[1]) * heft() * scale
+		return (row[0] + _part_punch() + force * row[1]) * heft() * scale
 	return force
+
+
+# The "+N punch" on the parts the player holds. It goes in before the ball's weight, so it counts as much in the last
+# park as in the first. Punch Rivet panels stay out: `panel_punch` adds them to the blow itself.
+func _part_punch() -> float:
+	var build = ctx.build if ctx != null else null
+	if build == null or not build.has_method("punch_bonus") or not build.has_method("panel_punch"):
+		return 0.0
+	return float(build.punch_bonus()) - float(build.panel_punch())
 
 
 func panel_punch(kind: String, cls: String) -> float:
@@ -1950,7 +1999,6 @@ func wipe_shred(enemy: Node3D) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_shred.erase(enemy.get_instance_id())
-	_show_shred(enemy, 0.0)
 
 
 func integrity_of(enemy: Node3D) -> float:
@@ -1981,11 +2029,6 @@ func register_part(part_id: String, transformer_ids: Array) -> void:
 
 func transformer_ids() -> PackedStringArray:
 	return PackedStringArray(Pattern.TRANSFORMERS.keys())
-
-
-func transformer_info(id: String) -> Dictionary:
-	var row: Dictionary = Pattern.TRANSFORMERS.get(id, {})
-	return {"label": row.get("label", id), "text": row.get("text", "")}
 
 
 func active_transformers() -> Array:
@@ -2058,6 +2101,7 @@ func _process(delta: float) -> void:
 		var ball: Vector3 = ctx.player.shown_position()
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
+		LoosePaint.look(ball.distance_to(camera.global_position) if camera != null and ctx.camera != null and camera == ctx.camera.cam else INF)
 		if camera != null:
 			# The crowd list is empty while a fight is small, and its machines hide the ball and come up to the lens too.
 			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
@@ -2086,6 +2130,8 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_since_slingshot += delta
 	_watch_ball()
+	_watch_arrival()
+	_watch_gates(delta)
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -2170,13 +2216,11 @@ func _physics_process(delta: float) -> void:
 		var mid_radius := 44.0 if is_cards else 24.0
 		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_dirty or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
-			_horde_mid_enemy_count = enemies.size()
 			_horde_mid_radius = mid_radius
 			_horde_mid_dirty = false
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
-		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		mid_range = local_enemies
 	var ball_near: Array = []
@@ -2193,6 +2237,8 @@ func _physics_process(delta: float) -> void:
 	poles.step(delta)
 	patch.step(delta)
 	sable.step(delta)
+	rivet_turns.step(delta)
+	cannon_turns.step()
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
@@ -2320,7 +2366,6 @@ func _rebuild_enemy_hash() -> void:
 var _lod_last_count := -1
 var _sim_tick := 0
 var _horde_mid_cache: Array = []
-var _horde_mid_enemy_count := -1
 var _horde_mid_radius := 0.0
 var _horde_mid_dirty := false
 var _lod_candidates: Array[EnemyBase] = []
@@ -2345,6 +2390,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				var eb := e as EnemyBase
 				eb.set_lod_horde_context(0, false)
 				eb.set_lod_tier(EnemyBase.LodTier.NEAR)
+				eb.set_afar(false)
 				eb.set_lod_separation(Vector3.ZERO)
 		return
 	_lod_last_count = enemies.size()
@@ -2410,7 +2456,6 @@ func _add_shred(enemy: Node3D, punch: float) -> void:
 		entry["cap"] = maxf(entry["cap"], enemy.plating_now())
 	entry["amount"] = minf(entry["amount"] + punch * SHRED_PER_PUNCH, entry["cap"])
 	entry["idle"] = 0.0
-	_show_shred(enemy, entry["amount"])
 
 
 func _decay_shred(delta: float) -> void:
@@ -2427,14 +2472,6 @@ func _decay_shred(delta: float) -> void:
 		entry["amount"] *= exp(-(SHRED_REST_DECAY if resting else SHRED_HOLD_DECAY) * delta)
 		if resting and entry["amount"] < SHRED_FLOOR:
 			_shred.erase(id)
-			_show_shred(enemy, 0.0)
-		else:
-			_show_shred(enemy, entry["amount"])
-
-
-func _show_shred(enemy: Node3D, amount: float) -> void:
-	if enemy.has_method("set_shred"):
-		enemy.set_shred(amount)
 
 
 func _bat_by_ball(shells: Array) -> void:
@@ -2734,7 +2771,7 @@ static func fused_bits(bits: int) -> int:
 	return ShotBits.union(bits, pierce)
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return presentation.get("audio") if presentation != null else null
 
@@ -2906,7 +2943,7 @@ func _on_slam_crack(at: Vector3, strength: float, _flatness: float) -> void:
 	var from := _ground_under(at)
 	var length := float(row.get("length", 8.0))
 	_lay_strip("slam_crack", from, from + heading * length, float(row.get("width", 2.5)),
-		float(row.get("mult", 0.5)) * punch_of("slam", Augments.SLAM_KNOCK * strength), float(row.get("life", 0.5)),
+		float(row.get("mult", 0.5)) * strength * punch_of("slam", Augments.SLAM_KNOCK), float(row.get("life", 0.5)),
 		float(row.get("knock", 8.0)))
 	for along in row.get("props", [2.0, 4.5, 7.0]):
 		ctx.break_props(from + heading * minf(float(along), length), float(row.get("prop_radius", 2.5)), "faultline_cap")
@@ -3077,7 +3114,7 @@ func _evolution_live(part_id: String) -> bool:
 	return ctx != null and ctx.run != null and Synergies.evolved_live(part_id, ctx.run.parts)
 
 
-func _field():
+func _field() -> Variant:
 	var build = ctx.build if ctx != null else null
 	return build.get("field") if build != null else null
 
@@ -3512,12 +3549,6 @@ func discover(id: String, at: Vector3) -> void:
 	_discover(id, at)
 
 
-func discover_once(id: String, at: Vector3) -> void:
-	var codex = _codex()
-	if codex != null and not codex.has(id):
-		_discover(id, at)
-
-
 func discover_when_known(id: String, after: String, at: Vector3) -> bool:
 	var codex = _codex()
 	if codex == null or not codex.known(after):
@@ -3624,11 +3655,11 @@ func ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, sourc
 	return tally.ledger_hit(enemy, damage, from, knock, source) if tally != null else 0.0
 
 
-func cannon_floor(at: Vector3):
+func cannon_floor(at: Vector3) -> Variant:
 	return _cannon_floor(at)
 
 
-func cannon_audio():
+func cannon_audio() -> Variant:
 	return _cannon_audio()
 
 
@@ -3720,7 +3751,7 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 	return first_jump
 
 
-func _knob(name: String):
+func _knob(name: String) -> Variant:
 	return ctx.player.tree.knob(name)
 
 
@@ -3779,8 +3810,8 @@ func _step_active_buffer(intent, delta: float) -> void:
 		if ready_this_tick:
 			_active_buffer = 0.0
 			return
-		if wait_s <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_active_buffer = BallTuning.ACTION_BUFFER_S
+		if wait_s <= FeelTuning.live().action_buffer_s + 0.0001:
+			_active_buffer = FeelTuning.live().action_buffer_s
 			intent.active_pressed = false
 		return
 	if had_buffer and ready_this_tick:
@@ -3817,8 +3848,8 @@ func _step_special(intent, delta: float) -> void:
 					_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 				else:
 					var tap_wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-					if tap_wait > 0.0 and tap_wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_special_buffer = BallTuning.ACTION_BUFFER_S
+					if tap_wait > 0.0 and tap_wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_special_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
 			elif had_buffer and abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED:
@@ -3834,8 +3865,8 @@ func _step_special(intent, delta: float) -> void:
 		return
 	if not gauge.charging and intent.special_pressed and not abilities.ready(AbilityState.SPECIAL):
 		var wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-		if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_special_buffer = BallTuning.ACTION_BUFFER_S
+		if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+			_special_buffer = FeelTuning.live().action_buffer_s
 		else:
 			_refuse_cast(AbilityState.SPECIAL, "cooling")
 	if not gauge.charging and (intent.special_pressed or had_buffer or auto) and abilities.ready(AbilityState.SPECIAL) \
@@ -4203,8 +4234,8 @@ func cannon_hazard_sets() -> int:
 	return _cannon.size()
 
 
-func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float) -> void:
-	_commit_cannon(family, target, centre, radius, damage, "special")
+func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, overrides := {}) -> void:
+	_commit_cannon(family, target, centre, radius, damage, "special", false, overrides)
 
 
 func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, source: String,
@@ -4290,6 +4321,9 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		var forced = entry["options"].get("forced")
 		if forced != null and is_instance_valid(forced) and not candidates.has(forced):
 			candidates.append(forced)
+	var row := cannon_turns.row_factor(entry["struck"].size() + candidates.filter(func(enemy):
+		return not DamageDoor.dead(enemy) and not entry["struck"].has(enemy.get_instance_id()) and h.contains(enemy.global_position)).size()) \
+		if entry["options"].get("shot", false) else 1.0
 	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
@@ -4309,9 +4343,11 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		else:
 			var chip := Weapons.CANNON_AIR_RAIL_CHIP if bool(options.get("overpenetrate", false)) \
 				else (Weapons.PIERCE_CHIP if bool(options.get("pierce_chip", false)) else CHIP)
-			_hit(enemy, "cannon", float(entry["damage"]) * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
+			_hit(enemy, "cannon", float(entry["damage"]) * row * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
 		if not entry.get("recital_checked", false):
 			entry["recital_checked"] = true
+			if options.get("recoil", false):
+				cannon_turns.recoil_hit()
 			if entry["source"] != "item_proc":
 				_cannon_recital(entry["family"], enemy.global_position)
 			if options.has("discovery"):
@@ -4362,11 +4398,12 @@ func lane_load() -> float:
 
 # What a turn makes of a lane: damage, width and reach as factors. The painted lane uses the same ones.
 func _lane_turn() -> Vector3:
+	var turn := cannon_turns.shot_factor()
 	if _knob("lane_load"):
 		var full := lane_load()
-		return Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
+		return turn * Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
 			lerpf(Weapons.LOAD_REACH.x, Weapons.LOAD_REACH.y, full))
-	return Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
+	return turn * Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
 
 
 func _cannon_lane_plan(reach_base: float, width_mult: float, allow_walk := true) -> Dictionary:
@@ -4479,7 +4516,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 	var aim: Dictionary = plan["aim"]
 	var point: Vector3 = plan["point"]
 	var ball: Vector3 = plan["ball"]
-	var overrides := {"ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate}
+	var overrides := {"warn": Weapons.LANE_SHOT_WARN, "ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate, "shot": source == "weapon"}
 	if shot_kind == WeaponDriver.SHOT_RAIL:
 		overrides["color"] = Palette.SAND
 	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
@@ -4513,6 +4550,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		elif lane_load() >= 1.0 and _knob("lane_load"):
 			ctx.player.keep_chain()
 		_lane_rolled = 0.0
+		cannon_turns.shot(plan, damage)
 	var muzzle: Vector3 = ball + h.heading * MUZZLE
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
@@ -4532,7 +4570,8 @@ func _on_cannon_dashed(dir: Vector3) -> void:
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else _flat_aim()
 	var centre := _ground_under(ctx.player.ball_position())
-	_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE, "special")
+	if not cannon_turns.kicked(flat, centre, MindAttacks.LANE_HALF):
+		_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE * cannon_turns.recoil_factor(), "special", false, cannon_turns.recoil_marks())
 	if cannon_piton_staked():
 		ctx.player.set_velocity_now(Vector3.ZERO, "piton_stake")
 		_cannon_piton["recoil_cancelled"] = true
@@ -4625,7 +4664,7 @@ static var _exposure_mesh: ArrayMesh
 static var _exposure_material: ShaderMaterial
 
 
-func _cannon_audio():
+func _cannon_audio() -> Variant:
 	var presentation = ctx.root.get("presentation")
 	return presentation.audio if presentation != null else null
 
@@ -4688,7 +4727,7 @@ func _cannon_line_fire(fraction: float, mult: float, target: Node3D) -> void:
 		audio.cannon_line(ctx.player.chain.combo)
 
 
-func _cannon_floor(at: Vector3):
+func _cannon_floor(at: Vector3) -> Variant:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.1,
 		at - Vector3.UP * Weapons.VOID_DROP, CannonAugments.WORLD_MASK))
@@ -4929,8 +4968,8 @@ func _step_line(intent, delta: float) -> void:
 				else:
 					var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 					var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-					if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-						_line_buffer = BallTuning.ACTION_BUFFER_S
+					if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+						_line_buffer = FeelTuning.live().action_buffer_s
 					else:
 						_line_cast_ok()
 			elif had_buffer and _line_load.is_empty() and abilities.ready(AbilityState.LINE):
@@ -4955,8 +4994,8 @@ func _step_line(intent, delta: float) -> void:
 		else:
 			var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
 			var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-			if wait > 0.0 and wait <= BallTuning.ACTION_BUFFER_S + 0.0001:
-				_line_buffer = BallTuning.ACTION_BUFFER_S
+			if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+				_line_buffer = FeelTuning.live().action_buffer_s
 			else:
 				_line_cast_ok()
 			return
@@ -5165,25 +5204,8 @@ func _on_card_struck(enemy: Node3D, kind: String, force: float) -> void:
 	tally.on_card_struck(enemy, kind, force)
 
 
-func _book_ink(at: Vector3) -> void:
-	tally.book_ink(at)
-
-
-func _ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, source: String) -> float:
-	return tally.ledger_hit(enemy, damage, from, knock, source)
-
-
-func tally_target(id: String, ball: Vector3, aim: Dictionary) -> Dictionary:
-	return tally.target(id, ball, aim) if tally != null else {}
-
-
 func tally_tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	return tally.tech(id, beat, ball, aim, heft) if tally != null else 0
-
-
-func tally_peak(id: String, at: Vector3) -> void:
-	if tally != null:
-		tally.peak(id, at)
 
 
 func tally_landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
@@ -6112,7 +6134,7 @@ static func _pinnable(enemy) -> bool:
 	return enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead()
 
 
-func _director():
+func _director() -> Variant:
 	var world = ctx.root.get_node_or_null("World") if ctx.root != null else null
 	var director = world.get("director") if world != null else null
 	if director == null:
@@ -6136,6 +6158,7 @@ func _watch_ball() -> void:
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
+	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO))
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO
@@ -6149,12 +6172,30 @@ func _watch_ball() -> void:
 	LandingBook.choose_exit(launch, bodies, _room_along)
 
 
-# How far the ball could roll along a heading before rock stops it.
+# The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
+# leaves round a stopped ball. On a mount it is where the launch goes. ZERO while there is none.
+func open_way() -> Vector3:
+	var out: Vector3 = Vector3.ZERO if LandingBook.launch_leads() else near_miss.escape().get("dir", Vector3.ZERO)
+	if out == Vector3.ZERO and LandingBook.exit_open():
+		out = Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw()))
+	return out
+
+
+# How many metres along a line have ground under them, INF where no drop comes.
+func _ball_has_ground(line: Array[Vector3]) -> float:
+	return NearMiss.WayOut.ground_ahead(line, ctx.player.active_body(), func(body: Object) -> bool:
+		return body.has_meta("destructible_id"))
+
+
+# How far the ball could roll along a heading before rock stops it. Ground that ends at a drop counts for less, by as much
+# as the drop is nearer than a boost carries.
 func _room_along(yaw: float) -> float:
 	var from: Vector3 = ctx.player.shown_position() + Vector3.UP * 0.4
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * LandingBook.EXIT_REACH, 1)
 	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(query)
-	return LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+	var room: float = LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+	var line: Array[Vector3] = [from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * NearMiss.WayOut.ROLL_ON_M]
+	return minf(room, LandingBook.EXIT_REACH * _ball_has_ground(line) / NearMiss.WayOut.ROLL_ON_M)
 
 
 # A launch off a mount shoves clear everything near it and breaks what they were
@@ -6183,6 +6224,8 @@ func hold_blows_while(asked: Callable) -> void:
 # A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
 # look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
 func warden_fell(at: Vector3) -> void:
+	# First of all, for a crew that is called off in a peace keeps its turn.
+	AttackBudget.make_peace(WARDEN_FELL_S)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
@@ -6191,7 +6234,61 @@ func warden_fell(at: Vector3) -> void:
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
-	AttackBudget.make_peace(WARDEN_FELL_S)
+
+
+# Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
+# roll in open view, and a ball that never rolls has a longer one that ends by itself. The player's first strike on a
+# machine ends it: whoever is struck may answer.
+func _begin_arrival() -> void:
+	_awaits_roll = ctx.root != null and ctx.root.get("bot_driven") == false
+	_arriving = _awaits_roll
+	if _arriving:
+		AttackBudget.make_peace(ARRIVAL_STILL_S)
+
+
+func _watch_arrival() -> void:
+	if not _arriving:
+		return
+	if not AttackBudget.at_peace():
+		_arriving = false
+		return
+	if not _awaits_roll:
+		return
+	var take = ctx.root.get("launch_take")
+	if take != null and take.busy() or not ctx.player.state.grounded or ctx.player.planar_velocity().length() < ARRIVAL_ROLLS_MPS:
+		return
+	_awaits_roll = false
+	AttackBudget.end_peace()
+	AttackBudget.make_peace(ARRIVAL_S)
+
+
+func _end_arrival() -> void:
+	if _arriving:
+		_arriving = false
+		AttackBudget.end_peace()
+
+
+# After a win nobody starts a blow for as long as the gates stand, so the player may read them, also after a Continue
+# there. It ends with the way out, or when the player strikes a machine first.
+func _watch_gates(delta: float) -> void:
+	if not ctx.flow.calm():
+		_gates_quiet = false
+		_gates_stood_s = -1.0
+		return
+	if _gates_stood_s < 0.0:
+		_gates_stood_s = 0.0
+		_gates_quiet = true
+		if not AttackBudget.at_peace():
+			warden_fell(ctx.player.shown_position())
+	_gates_stood_s += delta
+	if _gates_quiet:
+		AttackBudget.make_peace(GATES_PEACE_S)
+
+
+func _break_gates_quiet() -> void:
+	if _gates_quiet and _gates_stood_s > GATES_FIRST_S:
+		_gates_quiet = false
+		AttackBudget.end_peace()
 
 
 func blows_live() -> bool:
@@ -6388,7 +6485,7 @@ func codex_entries() -> Array:
 	return CodexEntries.all()
 
 
-func _codex():
+func _codex() -> Variant:
 	return ctx.get("codex") if ctx != null else null
 
 
@@ -6479,6 +6576,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_since_slingshot = INF
 	_rebuild_patterns()
 	consumables.lay_again()
+	_begin_arrival()
 
 
 func _on_player_died() -> void:
@@ -7639,7 +7737,7 @@ func trigger_tether_slam() -> Dictionary:
 	if to_mid.length_squared() > 0.01:
 		var spd := maxf(ctx.player.state.velocity.length(), yank_speed)
 		var dv: Vector3 = to_mid.normalized() * spd - ctx.player.state.velocity
-		ctx.player.add_external_accel(dv * 60.0)
+		ctx.player.add_external_accel(dv * TETHER_SLAM_SHARE / get_physics_process_delta_time())
 	var yanked_target := false
 	if target != null and target.is_in_group("enemy") and not _fights_posture(target) and _target_class(target) != "boss":
 		var pull_dir := mid - target.global_position
@@ -7722,8 +7820,7 @@ func _step_wrecking_flail(delta: float, ball: Vector3, _anchor: Vector3, _kit, t
 			if enemy.global_position.distance_to(ball) > reach + _hull(enemy):
 				continue
 			var had_armor := false
-			if "plates" in enemy and int(enemy.plates) > 0:
-				enemy.plates = maxi(0, int(enemy.plates) - 1)
+			if _sheds_plate(enemy):
 				had_armor = true
 			if enemy.has_method("plating_for") and float(enemy.plating_for("ram", "")) > 0.0:
 				_add_shred(enemy, shred_amt)
@@ -7771,8 +7868,14 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		_note_grapple_mut("tether_slam", {"stage": "contact_crush", "at": hit["at"], "mult": mult, "dealt": dealt})
 	if wrecking_flail_taut_active() and kind in CONTACT_KINDS and is_instance_valid(enemy):
 		_add_shred(enemy, float(_grapple_mut_row("wrecking_flail").get("armor_shred_bonus", 25.0)))
-		if "plates" in enemy and int(enemy.plates) > 0:
-			enemy.plates = maxi(0, int(enemy.plates) - 1)
+		if enemy.has_method("shed_plate") and not enemy.call("is_dead"):
+			var _shed := _sheds_plate(enemy)
+
+
+# Takes the armour of a machine that has some, and says whether any came off.
+func _sheds_plate(enemy: Node3D) -> bool:
+	return enemy.has_method("shed_plate") and enemy.call("shed_plate")
+
 
 func nitro_siphon_left() -> float:
 	return consumables.nitro_left
@@ -7929,13 +8032,13 @@ func _reset_w47_h1_state() -> void:
 		hfx.clear()
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
 
 
-func _h1_audio():
+func _h1_audio() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return pres.get("audio") if pres != null else null
 
@@ -8495,7 +8598,7 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 		var chain := Dunk.dunk_chain_bonus(hits)
 		var extra_refund := float(chain.get("refund_share", 0.0))
 		if extra_refund > 0.0:
-			_refund_boost_cooldown(extra_refund, false)
+			_refund_boost_cooldown(extra_refund)
 		var extra_heat := float(chain.get("heat_gain", 0.0))
 		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
 			redline.add_heat(extra_heat)
@@ -8755,8 +8858,6 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
 	if ctx.player != null:
 		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.AMBER)
-	if ctx.events != null and ctx.events.has_signal("cooldown_refunded"):
-		ctx.events.emit_signal("cooldown_refunded")
 	var audio = _h1_audio()
 	if audio != null:
 		audio.play_at("baited_kill_refund", enemy_pos, -2.0, 1.15, "SFX", "crit_ping")

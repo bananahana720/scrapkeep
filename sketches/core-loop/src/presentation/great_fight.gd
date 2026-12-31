@@ -203,6 +203,7 @@ func _process(_delta: float) -> void:
 
 # The one place the stone, the steam and the air of the hole throw the ball.
 func _throw(v: Vector3) -> void:
+	player.end_smash()
 	player.set_velocity_now(v, "steam")
 
 

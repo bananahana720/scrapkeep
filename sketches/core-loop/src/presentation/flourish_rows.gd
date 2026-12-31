@@ -38,14 +38,15 @@ const ROWS := {
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Counts to three, then pours"]},
 		]},
+	# True from the first round on. The flood comes only in the last one, so the card does not speak of it.
 	"flume_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", "meltdown"],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": [["Same water, round and round", "Nobody told it the water's gone", "Very proud of its last puddle"]]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Floor floods? Ride the wall"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
 		]},
-	"spillway_clear": {"priority": 0,
+	"spillway_clear": {"priority": 0, "on": "world_clear", "world_id": 1,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		],
@@ -230,7 +231,7 @@ static func cap(id: String, short: bool) -> float:
 	return MAX_SHORT_SECONDS if short else MAX_SECONDS
 
 
-static func pick(value, run_seed: int, salt: String):
+static func pick(value, run_seed: int, salt: String) -> Variant:
 	if not value is Array:
 		return value
 	var options: Array = value

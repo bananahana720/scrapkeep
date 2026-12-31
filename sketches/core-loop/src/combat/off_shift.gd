@@ -716,9 +716,47 @@ static func learn(body: Node3D) -> void:
 	var falls: bool = MANNERS[manner_of(body.kind)].falls
 	for view in body.find_children("*", "GeometryInstance3D", true, false):
 		if view is MeshInstance3D and view.mesh != null and not view.mesh is ImmediateMesh:
-			_hull(view.mesh) if falls and view.skeleton.is_empty() else _outermost(view.mesh, falls)
+			if falls and view.skeleton.is_empty():
+				_hull(view.mesh)
+			else:
+				_outermost(view.mesh, falls)
 		elif view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
-			_hull(view.multimesh.mesh) if falls else _outermost(view.multimesh.mesh)
+			if falls:
+				_hull(view.multimesh.mesh)
+			else:
+				_outermost(view.multimesh.mesh)
+
+
+# What comes with a wreck that stays, whoever it was.
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = [_lamp_view(), _lamp_view(), GroundBlot.view()]
+	(out[1] as MeshInstance3D).material_override = _burnt_out()
+	return out
+
+
+# The body of such a wreck is not taken apart: each of its parts goes on in the worn paint.
+static func warm_body(body: Node3D) -> void:
+	for view: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+		var worn: GeometryInstance3D
+		if view is MultiMeshInstance3D and view.multimesh != null:
+			worn = MultiMeshInstance3D.new()
+			worn.multimesh = view.multimesh
+		elif view is MeshInstance3D and view.mesh != null and not view.mesh is ImmediateMesh:
+			worn = MeshInstance3D.new()
+			worn.mesh = view.mesh
+			worn.skin = view.skin
+			for i in view.mesh.get_surface_count():
+				worn.set_surface_override_material(i, view.get_surface_override_material(i))
+		else:
+			continue
+		worn.name = view.name + "Worn"
+		worn.transform = view.transform
+		worn.material_override = view.material_override
+		worn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.get_parent().add_child(worn)
+		if worn is MeshInstance3D:
+			worn.skeleton = view.skeleton
+		EnemyModelKit.wear(worn)
 
 
 static func _hull(mesh: Mesh) -> PackedVector3Array:
@@ -1039,7 +1077,7 @@ func _floor_under(at: Vector3, last: float) -> float:
 	return (hit.position as Vector3).y
 
 
-func _headlamp() -> MeshInstance3D:
+static func _lamp_view() -> MeshInstance3D:
 	var lamp := MeshInstance3D.new()
 	lamp.name = "BreakLamp"
 	var bulb := SphereMesh.new()
@@ -1050,6 +1088,11 @@ func _headlamp() -> MeshInstance3D:
 	lamp.mesh = bulb
 	lamp.material_override = Palette.solid(Palette.LEDGER_CREAM, LAMP_GLOW).duplicate()
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return lamp
+
+
+func _headlamp() -> MeshInstance3D:
+	var lamp := _lamp_view()
 	_tilt.add_child(lamp)
 	# On the highest thing it has.
 	lamp.position = Vector3(0.0, half_height * 0.9, 0.0)
@@ -1061,9 +1104,13 @@ func _headlamp() -> MeshInstance3D:
 	return lamp
 
 
+static func _burnt_out() -> Material:
+	return Palette.solid(Palette.CHARCOAL, 0.0)
+
+
 func _burn_lamp() -> void:
 	var left := 1.0 - _signed
 	FlashGuard.set_emission(_lamp.material_override as StandardMaterial3D, 0.0, LAMP_GLOW * left)
 	if left <= 0.0:
-		_lamp.material_override = Palette.solid(Palette.CHARCOAL, 0.0)
+		_lamp.material_override = _burnt_out()
 		_lamp = null

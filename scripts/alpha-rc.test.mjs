@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { after, describe } from "node:test";
 import {
+  KILL_GRACE_MS,
   MENU_READY,
   TITLE_INTERACTIVE,
   STEP_IDS,
@@ -404,7 +405,11 @@ test("cold launch: menu-ready line passes on a fresh XDG profile, and the profil
 describe("cold launch and process timeouts", { concurrency: true }, () => {
   test("cold launch fails on an early exit, on silence, and outlasts a game that ignores SIGTERM", async () => {
     const dir = tmp();
-    const [crash, silent, noMenu, late, stubborn] = await Promise.all([
+    const stubbornPid = path.join(dir, "stubborn.pid");
+    const stubbornTerm = path.join(dir, "stubborn.term");
+    const gracefulDone = path.join(dir, "graceful.done");
+    const stubbornStarted = Date.now();
+    const [crash, silent, noMenu, late, stubborn, graceful] = await Promise.all([
       launchAppImage(fake(dir, "crash.sh", "exit 3"), { seconds: 5 }),
       launchAppImage(fake(dir, "silent.sh", "exec sleep 30"), { seconds: 0.5 }),
       launchAppImage(fake(dir, "nomenu.sh", `echo "${TITLE_INTERACTIVE} ms=900"; exec sleep 30`), {
@@ -419,10 +424,24 @@ describe("cold launch and process timeouts", { concurrency: true }, () => {
         ),
         { seconds: 0.4 },
       ),
-      launchAppImage(fake(dir, "stubborn.sh", "trap '' TERM; while true; do sleep 0.1; done"), {
-        seconds: 0.3,
-      }),
+      launchAppImage(
+        fake(
+          dir,
+          "stubborn.sh",
+          `trap 'echo term > "${stubbornTerm}"' TERM; echo $$ > "${stubbornPid}"; while true; do sleep 0.1; done`,
+        ),
+        { seconds: 0.3, killGraceMs: 250 },
+      ).then((result) => ({ ...result, wallMs: Date.now() - stubbornStarted })),
+      launchAppImage(
+        fake(
+          dir,
+          "graceful.sh",
+          `trap 'sleep 0.15; echo clean > "${gracefulDone}"; exit 0' TERM; while true; do sleep 0.1; done`,
+        ),
+        { seconds: 0.3 },
+      ),
     ]);
+    assert.equal(KILL_GRACE_MS, 3000);
     assert.match(crash.note, /exited \(3\)/);
     assert.match(silent.note, /no SCRAPKEEP_TITLE_INTERACTIVE line within 0.5 s/);
     assert.equal(noMenu.status, "fail");
@@ -433,6 +452,11 @@ describe("cold launch and process timeouts", { concurrency: true }, () => {
     assert.equal(late.status, "fail");
     assert.match(late.note, /no SCRAPKEEP_TITLE_INTERACTIVE line within 0.4 s/);
     assert.equal(stubborn.status, "fail");
+    assert.equal(readFileSync(stubbornTerm, "utf8").trim(), "term");
+    assert.equal(alive(Number(readFileSync(stubbornPid, "utf8"))), false);
+    assert.ok(stubborn.wallMs >= 450, `stubborn stopped after ${stubborn.wallMs} ms`);
+    assert.equal(graceful.status, "fail");
+    assert.equal(readFileSync(gracefulDone, "utf8").trim(), "clean");
   });
 
   test("cold launch: a build that says it did not load fails at once, with the boot's reason, and does not wait out the menu", async () => {

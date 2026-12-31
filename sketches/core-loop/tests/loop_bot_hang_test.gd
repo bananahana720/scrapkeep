@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> bool:
 
 func _finish() -> bool:
 	_done = true
-	if _phase == "gates" and _driver.outcome != "":
+	if _phase == "gates" and _ticks <= TICK_BUDGET:
 		var record: Dictionary = _driver.record(0.0)
 		var stages: Array = record["stages"]
 		var note: Dictionary = stages[0] if stages.size() > 0 and stages[0] is Dictionary else {}

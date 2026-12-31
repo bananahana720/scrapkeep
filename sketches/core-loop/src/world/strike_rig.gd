@@ -8,6 +8,8 @@ const CRADLE := preload("res://assets/models/world_three/hd_cradle.glb")
 const NEEDLE := preload("res://assets/models/world_three/hd_needle.glb")
 const FALL_S := 0.55
 const REST_S := 0.82
+# So long a ball's weight takes to press a fallen needle into the ground.
+const PRESS_S := 0.13
 
 var _cold := Palette.solid(Color("172133"), 0, false)
 var _hot := Palette.unshaded(Color("8afaff"))
@@ -18,6 +20,7 @@ var _lit := false
 var _time := REST_S
 var _axis := Vector3.ZERO
 var _angle := 0.0
+var _pressed := 0.0
 
 
 func setup(piece: PackedScene, at: Vector3) -> void:
@@ -92,6 +95,16 @@ func fall(delta: float) -> bool:
 	_time = minf(FALL_S, _time + delta)
 	_pivot.basis = Basis(_axis, _angle * pow(_time / FALL_S, 2.0))
 	return _time >= FALL_S
+
+
+# Goes `drop` metres down at its foot while it turns into `direction`. True once it lies there.
+func press(delta: float, drop: float, direction: Vector3) -> bool:
+	var left := 1.0 - _pressed
+	_pressed = minf(1.0, _pressed + delta / PRESS_S)
+	var share := (left - (1.0 - _pressed)) / left if left > 0.0 else 1.0
+	position.y -= drop * (left - (1.0 - _pressed))
+	_pivot.basis = Basis(Quaternion(_pivot.basis.y.normalized(), _pivot.basis.y.normalized().slerp(direction, share))) * _pivot.basis
+	return _pressed >= 1.0
 
 
 func _retire(model: Node3D) -> void:

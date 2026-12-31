@@ -16,6 +16,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const Profile := preload("res://src/core/profile.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
@@ -116,9 +117,9 @@ func _check_work_orders_licenses_overrides() -> void:
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(1)
 	_t.eq("pad RB switches Work Orders to overrides tab", page.active_tab, "overrides")
-	_t.eq("all 6 Foreman Override Codes rendered", page.override_rows.size(), MetaOptions.OVERRIDE_CODES.size())
+	_t.eq("every Foreman Override Code that can be opened rendered", page.override_rows.keys(), WorkOrders.listed_codes(profile))
 	_t.eq("all 4 Head Starts rendered", page.head_start_rows.size(), MetaOptions.ids().size())
-	for cid in MetaOptions.override_ids():
+	for cid in page.override_rows:
 		var row_text := String(page.override_rows[cid].text)
 		_t.check("locked override %s shows readable unlock hint" % cid,
 			not row_text.ends_with("\nLocked.") and not row_text.contains("wo_") and not row_text.contains("waking_stilled") and not row_text.contains("mind_quieted") and not row_text.contains("Patch"),
@@ -132,6 +133,15 @@ func _check_work_orders_licenses_overrides() -> void:
 	_t.check("code_double_shift unlock hint names West Signal and Mind Quieted",
 		String(page.override_rows["code_double_shift"].text).contains("West Signal order") and String(page.override_rows["code_double_shift"].text).contains("Mind Quieted"),
 		String(page.override_rows["code_double_shift"].text))
+	# The orders behind these three belong to pilots who cannot be chosen yet, so each names a deed anybody can do.
+	for deed: Array in [["code_full_roster", "ach_w20_kill_first", "break three kill-first specials"],
+			["code_cut_governor", "highdraft_warden_broken", "break the Ballast Warden"], ["code_open_manifest", "ach_meta_shelf_preview", "crumble two cracked walls"]]:
+		var words := String(page.override_rows[deed[0]].text)
+		_t.check("%s says which deed opens it" % deed[0], words.contains(deed[2]), words)
+		_t.check("%s stays shut until then" % deed[0], not MetaOptions.override_open(deed[0], profile))
+		var done := Profile.new()
+		done.earn(deed[1], 1.0)
+		_t.check("%s opens with the deed" % deed[0], MetaOptions.override_open(deed[0], done))
 	_t.check("locked override code refuses toggle", not page.press_override("code_glass_rail") and MetaOptions.active_overrides(profile).is_empty())
 
 	# Unlock an override code and toggle ON/OFF.
@@ -314,10 +324,10 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Crew Arc detail reads real overtime rung and non-empty open chapter lead",
 		lb.detail.text.contains("Overtime rung 2") and lb.detail.text.contains("Next lead"))
 
-	# Chemistry tab: all 21 pairs rendered + synthesis margin updates live.
+	# Chemistry tab: every pair that somebody can ride rendered + synthesis margin updates live.
 	lb.show_tab("pairs")
 	await _frames(1)
-	_t.eq("Chemistry tab renders all 21 pairs", lb.pair_rows.size(), 21)
+	_t.eq("Chemistry tab renders every pair with a rider", lb.pair_rows.keys(), PilotStory.pair_ids().filter(func(pid): return not PilotStory.pair_waits(pid)))
 	codex.mark_known("pair.rivet_sable.1")
 	codex.mark_known("pair.rivet_sable.2")
 	codex.mark_known("pair.rivet_sable.3")

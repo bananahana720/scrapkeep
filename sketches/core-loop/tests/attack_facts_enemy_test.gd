@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=300s
+# PLANT --plant-late-strike -> [chaser0_warning]
 
 const Game := preload("res://src/game.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -372,7 +373,7 @@ func _judge_chaser_pair() -> void:
 		for f in facts:
 			ids[f["instance"]] = true
 		_report("chaser%d_one_instance" % i, ids.size() == 1, "one instance across the attack: %s" % [ids.keys()])
-		_judge_warning("chaser%d_warning" % i, facts, Chaser.PATIENT_WINDUP)
+		_judge_warning("chaser%d_warning" % i, facts, Chaser.PATIENT_WINDUP - (0.1 if "--plant-late-strike" in OS.get_cmdline_user_args() else 0.0))
 	_report("chaser_lane", _lane == {"length": Chaser.LUNGE_LENGTH, "width": Chaser.LUNGE_WIDTH}, "the lane is %s" % _lane)
 	var a: Array = _log[0]
 	var b: Array = _log[1]
@@ -481,6 +482,9 @@ func _verify_b2_b3_facts() -> void:
 	var rogue_events := []
 	rogue.attack_phase.connect(func(f: Dictionary): rogue_events.append(f))
 	rogue.set_physics_process(false)
+	# It throws only where the player sees the mark come up, and no picture is drawn between these steps.
+	@warning_ignore("unsafe_method_access")
+	_ctx.camera.look_at_from_position(_ball + Vector3(0.0, 4.0, -9.0), _ball + Vector3(0.0, 0.0, 4.0))
 	for _i in 600:
 		_game.player.reset_to(_ball)
 		rogue._physics_process(dt)

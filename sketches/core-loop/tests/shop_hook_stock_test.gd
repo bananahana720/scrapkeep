@@ -1,10 +1,11 @@
 extends SceneTree
+# smoke: timeout=240s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Shop := preload("res://src/build/shop.gd")
-const OddsReadout := preload("res://src/ui/odds_readout.gd")
+const OddsReadout := preload("res://src/build/odds_readout.gd")
 
 # The shop's top hook on the park table (world 1 design pass, 9 Nov). The Spare Frame is that
 # table's only relic, so it is the hook until held (ruling of 24 Oct). Once it was held the hook
@@ -14,7 +15,6 @@ const OddsReadout := preload("res://src/ui/odds_readout.gd")
 # bn), never a part on the shelf, with the odds of the table it was drawn from; the heft lock,
 # the once-per-stage stock (ruling as) and a retry's rewind are as before. A table that lists no
 # relic (alpha, slice, the default) has nothing to run out of: its hook draws as it always did.
-# smoke: timeout=240s
 
 const PILOTS := 6
 const STAGES := [2, 3, 4]

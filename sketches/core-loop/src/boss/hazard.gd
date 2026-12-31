@@ -59,6 +59,8 @@ var gathers := false
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
+# The kind of the machine whose blow this marks (Roster), empty for one of the world.
+var struck_by := ""
 var prev_fraction := 0.0
 
 var _painter
@@ -455,19 +457,12 @@ func seconds_until_hit(_heard_s: float) -> float:
 	return seconds_until_live()
 
 
-func painter():
+func painter() -> Threat.Painter:
 	return _painter
 
 
-func light():
+func light() -> GroundLight:
 	return _light
-
-
-# For a floor that shows its own heat: the light keeps to the edge.
-func hollow_floor() -> void:
-	if _light != null:
-		_light.hollow = true
-		_light.show_zone(descriptor(), shown_at())
 
 
 func screen_bound_box() -> AABB:

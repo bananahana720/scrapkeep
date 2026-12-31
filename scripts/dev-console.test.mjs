@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -17,6 +18,7 @@ import { deflateSync } from "node:zlib";
 
 import {
   analyzeOutput,
+  awaitServedChild,
   buildGodotLaunchSpec,
   buildUserArgs,
   cleanStaleReady,
@@ -1073,5 +1075,56 @@ describe("evaluateCombatVisualVerdict", () => {
     });
     assert.equal(vPerf.ok, false);
     assert.equal(vPerf.perf.ok, false);
+  });
+});
+
+describe("awaitServedChild detached child cleanup and spawn error handling", () => {
+  it("terminates detached child when waitForReady times out", async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-serve-timeout-"));
+    try {
+      const child = Object.assign(new EventEmitter(), { pid: 424242 });
+      const killed = [];
+      await assert.rejects(
+        () =>
+          awaitServedChild(child, tmp, {
+            timeoutMs: 40,
+            pollMs: 10,
+            isAlive: () => true,
+            terminate: async (pid) => {
+              killed.push(pid);
+            },
+          }),
+        /Timed out after 40ms/,
+      );
+      assert.deepEqual(killed, [424242]);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("handles async spawn error events without unhandled crash and triggers cleanup", async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-serve-error-"));
+    try {
+      const child = Object.assign(new EventEmitter(), { pid: undefined });
+      const killed = [];
+      setTimeout(() => {
+        child.emit("error", Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" }));
+      }, 15);
+      await assert.rejects(
+        () =>
+          awaitServedChild(child, tmp, {
+            timeoutMs: 2000,
+            pollMs: 10,
+            isAlive: () => true,
+            terminate: async (pid) => {
+              killed.push(pid);
+            },
+          }),
+        /spawn ENOENT/,
+      );
+      assert.equal(killed.length, 1);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

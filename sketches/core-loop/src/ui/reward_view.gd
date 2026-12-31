@@ -31,14 +31,6 @@ static func is_reduced_motion() -> bool:
 	return reduced_motion or UiTokens.reduced_motion
 
 
-static func spring_snap(x: float, reduced := false) -> float:
-	if reduced:
-		return 1.0
-	var u := clampf(x, 0.0, 1.0)
-	var inv := 1.0 - u
-	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
-
-
 static func stamp_scale(t: float, land_s: float, reduced := false) -> float:
 	if reduced:
 		return 1.0
@@ -46,7 +38,7 @@ static func stamp_scale(t: float, land_s: float, reduced := false) -> float:
 	if t <= start:
 		return 1.22
 	var u := clampf((t - start) / STAMP_SNAP_S, 0.0, 1.0)
-	return lerpf(1.22, 1.0, spring_snap(u, false))
+	return lerpf(1.22, 1.0, UiTokens.spring_snap(u, false))
 
 
 static func rim_pop(t: float, land_s: float, reduced := false) -> float:
@@ -142,6 +134,10 @@ func card_rest(screen: Vector2) -> Vector2:
 	return Vector2(MARGIN, band.position.y if beside else band.end.y + MARGIN)
 
 
+func card_box() -> Rect2:
+	return Rect2(card_rest(_screen()), CARD)
+
+
 func _draw() -> void:
 	var screen := _screen()
 	if not ceremony.is_empty():
@@ -152,7 +148,7 @@ func _draw() -> void:
 			var rest := card_rest(screen)
 			var t := _seconds(card["start_ms"])
 			var rm := is_reduced_motion()
-			var slide := spring_snap(t / FOCUS_SNAP_S, rm)
+			var slide := UiTokens.spring_snap(t / FOCUS_SNAP_S, rm)
 			var gone := _closing()
 			var x := rest.x if rm else lerpf(-CARD.x - MARGIN, rest.x, slide) - (CARD.x + MARGIN) * _ease_in(gone)
 			_draw_card(Transform2D(0.0, Vector2(x, rest.y)), t, a)

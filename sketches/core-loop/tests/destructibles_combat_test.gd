@@ -115,6 +115,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_combat = _game.combat
 	await _sim(0.4)
+	_game.world.clear_destructibles()
 	_ctx.events.enemy_struck.connect(func(enemy: Node3D, kind: String, force: float) -> void:
 		_struck.append({"enemy": enemy, "kind": kind, "force": force}))
 	_ctx.events.enemy_pinned.connect(func(_victim: Node3D, _damage: float) -> void: _pins += 1)

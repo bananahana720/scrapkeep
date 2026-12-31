@@ -1,6 +1,5 @@
 extends VBoxContainer
 
-const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -259,7 +258,7 @@ static func _set_bus(game, bus: String, level: float) -> void:
 		audio.set_volume(bus, level)
 
 
-static func _juice(game):
+static func _juice(game) -> Variant:
 	var presentation = game.presentation
 	return presentation.get("juice") if presentation != null else null
 
@@ -352,7 +351,7 @@ func _tab_button(page: String) -> Button:
 	return button
 
 
-func _store():
+func _store() -> Variant:
 	return _game.settings_store()
 
 
@@ -527,6 +526,7 @@ func _bind_button(id: String) -> Button:
 	var row := row_of(id)
 	var glyph := pad_glyph_of(row) if id.begins_with("pad_") else glyph_of(row)
 	var button := ChoiceButton.new(id, glyph, "")
+	button.about_key = true
 	button.set_hand(UiTokens.Hand.ROGUE)
 	button.accessibility_name = "%s, %s %s" % [_caption(id), "pad" if id.begins_with("pad_") else "key", Keycap.label(glyph)]
 	button.pressed.connect(press.bind(id))

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
@@ -19,7 +19,12 @@ function expandToken(token, baseDir = root) {
     .map((name) => path.posix.join(dir, name));
 }
 
+// quirk: these need Godot and an imported project, so the full Godot job runs them with --engine
+export const ENGINE_TESTS = Object.freeze(["scripts/alpha-completeness-gate-engine.test.mjs"]);
+
 export const EXCLUDED_TESTS = Object.freeze({
+  "scripts/alpha-completeness-gate-engine.test.mjs":
+    "starts Godot on an imported project, which the node-tests job does not have; the full Godot job runs it through ENGINE_TESTS",
   "scripts/budget-audit.test.mjs":
     "audits every model in sketches/core-loop/assets/registry.json, which the node-tests partial checkout leaves out of sketches/core-loop/assets/models/; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
   "scripts/far-faults.test.mjs":
@@ -49,7 +54,7 @@ const SKIP_DISCOVERY_DIRS = new Set([
   ".pstack",
   ".claude",
 ]);
-const SKIP_DISCOVERY_REL = new Set(["tests/legacy", "tests/fixtures"]);
+const SKIP_DISCOVERY_REL = new Set(["tests/legacy", "tests/fixtures", ".agents/teamwork"]);
 const TEST_FILE_RE = /\.test\.(?:m?js|cjs)$/;
 
 export function discoverRepoTestFiles(baseDir = root) {
@@ -69,6 +74,10 @@ export function discoverRepoTestFiles(baseDir = root) {
   }
   walk("");
   return found.sort();
+}
+
+export function discoverCiTestFiles(baseDir = root, excluded = EXCLUDED_TEST_SET) {
+  return discoverRepoTestFiles(baseDir).filter((file) => !excluded.has(file));
 }
 
 export function shuffleFiles(files, seed) {
@@ -102,6 +111,9 @@ export const FFMPEG_TESTS = Object.freeze([
   "scripts/audio-gate.test.mjs",
   "scripts/brief-check.test.mjs",
   "scripts/gate/sound-receipts.test.mjs",
+  "scripts/gauntlet/eyes.test.mjs",
+  "scripts/gauntlet/page.test.mjs",
+  "scripts/model-audit.test.mjs",
   "scripts/music-checks.test.mjs",
 ]);
 const FFMPEG_TEST_SET = new Set(FFMPEG_TESTS);
@@ -228,7 +240,7 @@ export function buildNodeTestArgs(
 }
 
 function parseArgs(argv) {
-  const opts = { shard: null, shuffle: false, seed: null, dryRun: false };
+  const opts = { shard: null, shuffle: false, seed: null, dryRun: false, engine: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--shard") {
@@ -243,6 +255,8 @@ function parseArgs(argv) {
         throw new Error(`--seed must be a finite number; got "${raw}"`);
       }
       opts.seed = Math.trunc(Number(raw)) >>> 0;
+    } else if (arg === "--engine") {
+      opts.engine = true;
     } else if (arg === "--dry-run") {
       opts.dryRun = true;
     } else {
@@ -259,8 +273,7 @@ if (isMain(import.meta.url)) {
       throw new Error("--shard with --shuffle requires an explicit --seed");
     }
     const seed = opts.shuffle ? (opts.seed ?? (Date.now() & 0xffffffff) >>> 0) : null;
-    const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-    const files = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
+    const files = opts.engine ? [...ENGINE_TESTS] : discoverCiTestFiles(root);
     const args = buildNodeTestArgs(files, { shard: opts.shard, shuffle: opts.shuffle, seed });
     const selected = args ? args.slice(1) : [];
     if (opts.shuffle) {

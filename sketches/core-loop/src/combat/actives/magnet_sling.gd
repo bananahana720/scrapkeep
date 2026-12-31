@@ -24,7 +24,6 @@ var ctx
 var combat
 var buoys: Array = []
 var snaps := 0
-var total_pulled := 0
 
 
 static func reset_for_tests() -> void:
@@ -159,7 +158,7 @@ func step(delta: float) -> void:
 			if not ring.contains(enemy.global_position):
 				continue
 			var enemy_kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
-			if enemy_kind in Elements.BOSS_KINDS:
+			if Elements.elite_rules(enemy_kind, false):
 				continue
 			var to_center := Vector3(at.x - enemy.global_position.x, 0.0, at.z - enemy.global_position.z)
 			var dist := to_center.length()
@@ -167,7 +166,6 @@ func step(delta: float) -> void:
 				var move := minf(dist - 0.5, PULL_SPEED * delta)
 				enemy.global_position += to_center.normalized() * move
 				b["pulled"] = int(b["pulled"]) + 1
-				total_pulled += 1
 				combat.effects.arc(at + Vector3.UP * 0.8, enemy.global_position + Vector3.UP * 0.6, ActiveFx.peak(COLOR))
 		if float(b["left"]) <= 0.0:
 			_snap(b)

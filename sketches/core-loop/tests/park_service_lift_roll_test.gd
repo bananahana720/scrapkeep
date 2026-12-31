@@ -1,12 +1,12 @@
 extends "res://tests/park_hollow_lift_roll_test.gd"
-# smoke: timeout=900s
+# smoke: solo fixed-fps=15 timeout=900s
 
 # The dam's service_lift stays down until a ball rests on it (contraptions.gd WEIGHED_LIFT). A ball that rolls across goes
 # on as over ground; a ball that rests goes up, gets off, and the plate comes down only when nobody is at it, level again.
 # park_hollow_lift_roll_test.gd has the game set-up and the readers. park_tipple_lift_roll_test.gd and
 # park_great_room_lift_roll_test.gd read the other two.
 # Every roll is read against the same roll with the lift's collider off, so the plate answers for its own loss only.
-# PLANT --plant-impatient -> a ball at any speed counts as resting, and the crossings raise the plate.
+# PLANT --plant-impatient -> [service_lift: straight +x at 14 m/s does not raise the plate], [service_lift: at 60 Hz moving faster starts the time again]: a ball at any speed counts as resting, and the crossings raise the plate.
 
 # Where a crossing starts, short of the middle, and the speed it may lose over what the ground alone takes.
 const OUT_M := 13.0
@@ -359,11 +359,26 @@ func _rider_stays(lift_id: String, rise: float, floor_y: float) -> void:
 
 
 func _rider_zips(lift_id: String, rise: float, floor_y: float) -> void:
+	# The rider is thrown over the plate, comes down on it, and rolls through the hoop beside it: a cable takes a ball only
+	# through its hoop (src/world/cable_hoop.gd).
+	var top := _flat() + Vector3.UP * (floor_y + rise)
+	var cable: Dictionary = {}
+	for c: Dictionary in game.world.contraptions[game.run.stage].cables:
+		if cable.is_empty() or (c["from"] as Vector3).distance_to(top) < (cable["from"] as Vector3).distance_to(top):
+			cable = c
+	var way: Vector3 = cable["to"] - cable["from"]
+	game.camera.yaw = atan2(-way.x, -way.z)
 	var peak := floor_y
-	for i in 2 * Engine.physics_ticks_per_second:
+	for i in 10 * Engine.physics_ticks_per_second:
+		var landed: bool = game.player.state.grounded and game.player.ball_position().y >= floor_y + rise - 1.5
+		if landed:
+			source.hold = {"move": Vector2(0.0, 1.0)}
 		game.player.grant_immunity(1.0)
 		await physics_frame
 		peak = maxf(peak, game.player.ball_position().y)
+		if game.world.ride != null and _planar(game.player.ball_position()) > radius + LOSS_MPS:
+			break
+	source.hold = {}
 	t.check("%s: carries the ball to the top, where a zip takes it" % lift_id, peak - floor_y >= rise - 1.5
 		and game.world.ride != null and _planar(game.player.ball_position()) > radius + LOSS_MPS,
 		"up %.1f of %.0f, ride %s, %.1f m out" % [peak - floor_y, rise, game.world.ride != null, _planar(game.player.ball_position())])

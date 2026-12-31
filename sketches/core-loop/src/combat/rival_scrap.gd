@@ -2,6 +2,7 @@ extends MeshInstance3D
 
 # A piece torn off a rogue: it flies the way it was hit, bounces, and stays lying there.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const DROP := 26.0
 const BOUNCE := 0.35
 const LIES_S := 60.0
@@ -24,6 +25,7 @@ static func throw_off(root: Node, terrain, piece: Mesh, material: Material, from
 	made._rest_height = piece.get_aabb().size[piece.get_aabb().get_shortest_axis_index()] * 0.5
 	root.add_child(made)
 	made.global_transform = from
+	LoosePaint.wear(made)
 	return made
 
 

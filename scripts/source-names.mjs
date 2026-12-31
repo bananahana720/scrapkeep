@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
@@ -15,7 +16,7 @@ const HELP = `Finds names that Godot reads wrongly and that stop a script or a s
 L41  a shader function has a variable with the name of a uniform. Godot writes the uniform in its place, and the
      graphics card refuses the shader or draws the wrong value. An include counts for every shader that reads it.
      An argument may have the name of a uniform: Godot keeps the two apart.
-L40  a script declares the same name twice at its top level (func, var, const, signal, enum, class), so it does not load.
+L40b a script declares the same name twice at its top level (func, var, const, signal, enum, class), so it does not load.
 
 Old L41 findings are counted in scripts/sketch-lint.baseline.json.`;
 
@@ -26,10 +27,16 @@ const blank = (text, pattern) => text.replace(pattern, (hit) => hit.replace(/[^\
 const TOP_LEVEL =
   /^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(?:func|var|const|signal|enum|class)\s+(\w+)/;
 
+const TOP_LEVELS =
+  /^(?:@\w+(?:\([^)\n]*\))?[^\S\n]+)*(?:static[^\S\n]+)?(?:func|var|const|signal|enum|class)[^\S\n]+(\w+)/gm;
+
 export function twiceDeclared(text) {
+  const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
+  // quirk: nearly every script names each thing once, and then no line has to be looked at alone.
+  const names = (code.match(TOP_LEVELS) ?? []).map((hit) => /\w+$/.exec(hit)[0]);
+  if (new Set(names).size === names.length) return [];
   const seen = new Map();
   const out = [];
-  const code = blank(text, /"""[\s\S]*?"""|'''[\s\S]*?'''/g);
   for (const [i, line] of code.split("\n").entries()) {
     const name = TOP_LEVEL.exec(line)?.[1];
     if (!name) continue;
@@ -115,7 +122,7 @@ export function lintNames(rels, read) {
     else if (rel.endsWith(".gd"))
       for (const { line, name, first } of twiceDeclared(read(rel)))
         out.push({
-          rule: "L40",
+          rule: "L40b",
           rel,
           line,
           message: `${name} already stands on line ${first}, so this script does not load`,
@@ -139,51 +146,111 @@ export function sketchSources(sketchDir) {
   );
 }
 
+export function stagedBlobs(root, specs) {
+  if (!specs.length) return new Map();
+  const ran = spawnSync("git", ["cat-file", "--batch"], {
+    cwd: root,
+    input: `${specs.join("\n")}\n`,
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  if (ran.error || ran.status !== 0) {
+    const detail = ran.error?.message || ran.stderr?.toString("utf8").trim() || "";
+    throw new Error(`git cat-file failed: ${detail}`.trim());
+  }
+  const stdout = ran.stdout;
+  const texts = new Map();
+  let at = 0;
+  for (const spec of specs) {
+    const end = stdout.indexOf(10, at);
+    if (end < 0) throw new Error(`git cat-file truncated output for ${spec}`);
+    const header = stdout.toString("utf8", at, end);
+    at = end + 1;
+    const parts = header.split(" ");
+    if (header.endsWith(" missing") || parts.length !== 3 || parts[1] !== "blob") {
+      throw new Error(`git cat-file missing staged blob for ${spec}: ${header}`);
+    }
+    const size = Number(parts[2]);
+    if (!Number.isInteger(size) || size < 0 || at + size > stdout.length) {
+      throw new Error(`git cat-file invalid blob size for ${spec}: ${header}`);
+    }
+    texts.set(spec, stdout.toString("utf8", at, at + size));
+    at += size + 1;
+  }
+  return texts;
+}
+
+export function checkSourceNames({
+  root = REPO_ROOT,
+  sketch = "sketches/core-loop",
+  staged = false,
+  walk = sketchSources,
+} = {}) {
+  const sketchRel = sketch.replace(/\/+$/, "");
+  const prefix = sketchRel && sketchRel !== "." ? `${sketchRel}/` : "";
+  const full = path.resolve(root, sketchRel);
+  let rels;
+  let read;
+  if (staged) {
+    const stagedFiles = gitExec(
+      ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", sketchRel],
+      { cwd: root },
+    )
+      .split("\n")
+      .filter((file) => /\.(?:gd|gdshader|gdshaderinc)$/.test(file))
+      .map((file) => (file.startsWith(prefix) ? file.slice(prefix.length) : file));
+    if (stagedFiles.length === 0) return { findings: [], rels: [] };
+    const fresh = new Set(stagedFiles);
+    // quirk: shader includes can collide with uniforms in unstaged shaders, so only non-.gd staged files need a sketch walk.
+    const shaders = stagedFiles.some((file) => !file.endsWith(".gd"))
+      ? walk(full).filter((rel) => !rel.endsWith(".gd"))
+      : [];
+    rels = [...new Set([...shaders, ...stagedFiles])].filter(
+      (rel) => fresh.has(rel) || existsSync(path.join(full, rel)),
+    );
+    const loaded = stagedBlobs(
+      root,
+      [...fresh].map((rel) => `:${prefix}${rel}`),
+    );
+    read = (rel) => {
+      if (!fresh.has(rel)) return readFileSync(path.join(full, rel), "utf8");
+      const spec = `:${prefix}${rel}`;
+      if (!loaded.has(spec)) throw new Error(`missing staged blob for ${spec}`);
+      return loaded.get(spec);
+    };
+  } else {
+    rels = walk(full);
+    read = (rel) => readFileSync(path.join(full, rel), "utf8");
+  }
+  const all = lintNames(rels, read);
+  let findings = all;
+  // quirk: baseline JSON only holds L41 counts; skip reading it unless L41 fired.
+  if (all.some((item) => item.rule === "L41")) {
+    const known =
+      JSON.parse(readFileSync(path.join(root, "scripts/sketch-lint.baseline.json"), "utf8")).L41 ??
+      {};
+    const l41Counts = new Map();
+    for (const item of all) {
+      if (item.rule === "L41") l41Counts.set(item.rel, (l41Counts.get(item.rel) ?? 0) + 1);
+    }
+    findings = all.filter(
+      (item) =>
+        item.rule !== "L41" || l41Counts.get(item.rel) > (known[`${prefix}${item.rel}`] ?? 0),
+    );
+  }
+  return { findings, rels };
+}
+
 function main(argv) {
   const { values } = parseCliArgs(argv, { flags: ["staged", "help"], values: ["sketch-dir"] });
   if (values.help) {
     console.log(HELP);
     return 0;
   }
-  const sketch = values["sketch-dir"] ?? "sketches/core-loop";
-  const full = path.resolve(REPO_ROOT, sketch);
-  let rels = sketchSources(full);
-  let read = (rel) => readFileSync(path.join(full, rel), "utf8");
-  if (values.staged) {
-    const staged = gitExec(
-      ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", sketch],
-      { cwd: REPO_ROOT },
-    )
-      .split("\n")
-      .filter((file) => /\.(?:gd|gdshader|gdshaderinc)$/.test(file))
-      .map((file) => file.slice(sketch.length + 1));
-    if (staged.length === 0) return 0;
-    const fresh = new Set(staged);
-    rels = [
-      ...new Set([
-        ...rels.filter(
-          (rel) => !rel.endsWith(".gd") && staged.some((file) => !file.endsWith(".gd")),
-        ),
-        ...staged,
-      ]),
-    ];
-    read = (rel) =>
-      fresh.has(rel)
-        ? gitExec(["show", `:${sketch}/${rel}`], { cwd: REPO_ROOT, trim: false })
-        : readFileSync(path.join(full, rel), "utf8");
-    rels = rels.filter((rel) => fresh.has(rel) || existsSync(path.join(full, rel)));
-  }
-  const known =
-    JSON.parse(readFileSync(path.join(REPO_ROOT, "scripts/sketch-lint.baseline.json"), "utf8"))
-      .L41 ?? {};
-  const all = lintNames(rels, read);
-  const count = (item) =>
-    all.filter((other) => other.rule === "L41" && other.rel === item.rel).length;
-  const findings = all.filter(
-    (item) => item.rule !== "L41" || count(item) > (known[`${sketch}/${item.rel}`] ?? 0),
-  );
+  const sketch = (values["sketch-dir"] ?? "sketches/core-loop").replace(/\/+$/, "");
+  const prefix = sketch && sketch !== "." ? `${sketch}/` : "";
+  const { findings, rels } = checkSourceNames({ sketch, staged: values.staged });
   for (const item of findings)
-    console.log(`${item.rule} ${sketch}/${item.rel}:${item.line} ${item.message}`);
+    console.log(`${item.rule} ${prefix}${item.rel}:${item.line} ${item.message}`);
   if (findings.length)
     console.error(`source-names: ${findings.length} findings in ${rels.length} files`);
   return findings.length ? 1 : 0;

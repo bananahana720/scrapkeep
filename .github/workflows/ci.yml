@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+      # A pull request can only read caches of its base branch and of main, so the trunk keeps its own import here.
+      # Without it every machine of every pull request imports the whole project again.
+      - t3/trunk
       - 'stage/*'
   merge_group:
   workflow_dispatch:
@@ -42,6 +45,8 @@ jobs:
       docs: ${{ steps.select.outputs.docs }}
       node: ${{ steps.select.outputs.node }}
       godot: ${{ steps.select.outputs.godot }}
+      ready: ${{ steps.select.outputs.ready }}
+      models: ${{ steps.select.outputs.models }}
       godot_shards: ${{ steps.select.outputs.godot_shards }}
       godot_matrix: ${{ steps.select.outputs.godot_matrix }}
     steps:
@@ -87,13 +92,34 @@ jobs:
           fetch-tags: false
           sparse-checkout: |
             /*
-            !/sketches/core-loop/assets/models/
+            !/sketches/core-loop/assets/models/*
+            /sketches/core-loop/assets/models/park/
+            !/sketches/core-loop/assets/models/park/*
+            /sketches/core-loop/assets/models/park/anchor_*.glb
+            /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/
+            !/sketches/core-loop/assets/models/park/props/*/*
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
+            /sketches/core-loop/assets/models/**/*.import
+            !/sketches/core-loop/assets/models/**/*.glb.import
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
-            !/sketches/core-loop/addons/
+            !/sketches/core-loop/assets/far/**/*.glb
+            !/sketches/core-loop/assets/far/**/*.webp
+            !/sketches/core-loop/assets/far/**/*.hdr
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/arrival/
+            !/sketches/core-loop/assets/app/
+            !/sketches/core-loop/addons/*
+            /sketches/core-loop/addons/terrain_3d/
+            !/sketches/core-loop/addons/terrain_3d/*
+            /sketches/core-loop/addons/terrain_3d/src/
           sparse-checkout-cone-mode: false
           persist-credentials: true
 
@@ -101,6 +127,12 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      - name: Check TLA+ formal sync manifest (budget 5s)
+        run: |
+          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/check-budget.mjs --label formal:sync --budget 5 -- node scripts/formal-sync-check.mjs
+          printf '\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore node_modules cache
         id: nm-cache
@@ -113,7 +145,7 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
 
-      - name: Run JS lint, format, sketch-lint, project, agents and briefs checks
+      - name: Run JS lint, format, sketch-lint, static guards, project, agents, briefs, known-failing and ui-audit
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -131,8 +163,14 @@ jobs:
           node scripts/ci/check-budget.mjs --label lint:js --budget 5 -- npm run lint:js
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
             node scripts/ci/check-budget.mjs --label format:changed --budget 5 -- node scripts/ci/format-changed.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr
           fi
-          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- npm run sketch:lint
+          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check
+          node scripts/ci/check-budget.mjs --label check:doubles --budget 5 -- node scripts/double-keys.mjs
+          node scripts/ci/check-budget.mjs --label asked-constants --budget 5 -- node scripts/asked-names.mjs --constants
+          node scripts/ci/check-budget.mjs --label sketch:ui-audit --budget 5 -- node scripts/ui-audit.mjs
+          node scripts/ci/check-budget.mjs --label known-failing --budget 5 -- node scripts/known-failing.mjs --promotion
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
@@ -154,7 +192,16 @@ jobs:
             /*
             !/sketches/core-loop/assets/models/
             !/sketches/core-loop/assets/audio/
-            !/sketches/core-loop/assets/park/**/*.bin
+            !/sketches/core-loop/assets/park/
+            !/sketches/core-loop/assets/far/
+            !/sketches/core-loop/assets/plants/
+            !/sketches/core-loop/assets/ui/
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/generated/
+            !/sketches/core-loop/assets/arrival/
+            !/sketches/core-loop/assets/app/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             !/sketches/core-loop/assets/fonts/
@@ -173,6 +220,43 @@ jobs:
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label check:docs --budget 5 -- node scripts/check-docs.mjs
 
+  model-check:
+    name: Model geometry checks (L33-L37)
+    needs: changes
+    if: needs.changes.outputs.models == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Checkout models and checker (shallow, blobless, sparse)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          fetch-depth: 1
+          fetch-tags: false
+          sparse-checkout: |
+            /scripts/model-check.mjs
+            /scripts/model-check.baseline.json
+            /scripts/lib/cli.mjs
+            /scripts/lib/fs-walk.mjs
+            /scripts/ci/check-budget.mjs
+            /sketches/core-loop/assets/registry.json
+            /sketches/core-loop/assets/models/
+            /sketches/core-loop/src/presentation/spillway_scenery.gd
+            /sketches/core-loop/src/presentation/dig_scenery.gd
+            /sketches/core-loop/src/world/enemy_camp_bodies.gd
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Run model-check (budget 120s)
+        run: |
+          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/check-budget.mjs --label model-check --budget 120 -- node scripts/model-check.mjs --no-cache
+
   node-tests:
     name: Node unit tests (${{ matrix.shard }}/4)
     needs: changes
@@ -188,7 +272,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 1
+          fetch-depth: 2
           fetch-tags: false
           sparse-checkout: |
             /*
@@ -196,11 +280,32 @@ jobs:
             /sketches/core-loop/assets/models/park/
             !/sketches/core-loop/assets/models/park/*
             /sketches/core-loop/assets/models/park/half_pipe_concrete.glb
+            /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/
+            !/sketches/core-loop/assets/models/park/props/*/*
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
+            !/sketches/core-loop/assets/park/*/cliffs.res
+            !/sketches/core-loop/assets/park/*/region_*.bin
+            !/sketches/core-loop/assets/park/**/*.png
+            !/sketches/core-loop/assets/park/**/*.webp
+            !/sketches/core-loop/assets/park/*/rim.bin
+            !/sketches/core-loop/assets/park/*/solid.bin
+            !/sketches/core-loop/assets/far/
+            !/sketches/core-loop/assets/plants/
+            !/sketches/core-loop/assets/ui/**/*.png
+            !/sketches/core-loop/assets/ui/**/*.webp
+            !/sketches/core-loop/assets/ui/**/*.svg
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/generated/
+            !/sketches/core-loop/assets/arrival/
             !/sketches/core-loop/addons/
           sparse-checkout-cone-mode: false
           persist-credentials: true
@@ -209,17 +314,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
 
       - name: Detect Ubuntu release for apt cache key
         if: matrix.shard == 1
@@ -255,7 +349,7 @@ jobs:
           if [[ -n "$(missing)" ]]; then
             sudo rm -f /var/lib/man-db/auto-update
             if [[ "$CACHE_HIT" == "true" && -d "$DEB_DIR" ]] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
-              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
+              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb >/dev/null && sudo ldconfig); then
                 sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
                 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -f
               fi
@@ -280,6 +374,113 @@ jobs:
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
             node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
 
+  godot-ready:
+    name: Ready check (scripts, scenes, parks, ten seconds of fight)
+    needs: changes
+    # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
+    # in the cloud may have no hooks, so this is where nobody gets past it.
+    if: needs.changes.outputs.ready == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk'))
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Without an import cache the first import takes up to 20 minutes by itself.
+    timeout-minutes: 30
+    steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
+
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Ensure base commit for diff
+        id: base
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          BASE_SHA=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            BASE_SHA="$PR_BASE_SHA"
+          elif [[ "$EVENT_NAME" == "push" && -n "$BEFORE_SHA" && "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            BASE_SHA="$BEFORE_SHA"
+          fi
+          if [[ -n "$BASE_SHA" ]] && ! git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$BASE_SHA" || true
+            if ! git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
+              if [[ "$EVENT_NAME" == "pull_request" ]]; then
+                git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$BASE_SHA"
+              else
+                git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$BASE_SHA" || true
+              fi
+            fi
+          fi
+          if [[ "$EVENT_NAME" == "push" ]] && { [[ -z "$BASE_SHA" ]] || ! git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; }; then
+            BASE_SHA="$(git rev-parse --verify HEAD^1 2>/dev/null || git rev-parse HEAD)"
+          fi
+          printf 'sha=%s\n' "$BASE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Godot import cache
+        id: import-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+          clean-on-push-miss: false
+
+      - name: Play it
+        shell: bash
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          READY_BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: node scripts/ready.mjs --full --base "$READY_BASE_SHA"
+
   godot-affected:
     name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
     needs: changes
@@ -291,19 +492,60 @@ jobs:
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # A clean import on a push takes up to 20 minutes by itself.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 2
           fetch-tags: false
           persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Collect repository files for the cache
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+
+      - name: Save repository file cache
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ steps.git-files.outputs.cache-primary-key }}
 
       - name: Ensure PR base commit for diff
         if: github.event_name == 'pull_request'
@@ -371,7 +613,7 @@ jobs:
               shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
             fi
             node scripts/ci/check-budget.mjs --label godot-affected --budget 900 -- \
-              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --no-base-check --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
+              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
           else
             echo "Cache seeded for Godot ${GODOT_VERSION} (${CACHE_KEY}) on ${REF_NAME}"
           fi
@@ -387,13 +629,46 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        env:
+          MERGE_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          base="${MERGE_BASE_REF#refs/heads/}"
+          base="${base:-${BASE_REF:-$REF_NAME}}"
+          printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-
+
       - name: Checkout (shallow, blobless)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 1
           fetch-tags: false
           persist-credentials: false
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -426,7 +701,10 @@ jobs:
         run: |
           set -euo pipefail
           tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          engine=0
+          if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
+          exit "$engine"
 
       - name: Publish Godot shard receipt
         if: always()
@@ -441,7 +719,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -452,6 +730,8 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           NODE_RESULT: ${{ needs.node-tests.result }}
+          MODEL_CHECK_RESULT: ${{ needs.model-check.result }}
+          GODOT_READY_RESULT: ${{ needs.godot-ready.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
         run: |
@@ -464,6 +744,8 @@ jobs:
             "lint:$LINT_RESULT" \
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
+            "model-check:$MODEL_CHECK_RESULT" \
+            "godot-ready:$GODOT_READY_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
             "godot-full:$GODOT_FULL_RESULT"; do
             name="${pair%%:*}"

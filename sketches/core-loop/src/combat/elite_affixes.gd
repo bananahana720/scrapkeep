@@ -330,9 +330,13 @@ static func mount_bone_for(kind: String) -> String:
 	return String(MOUNT_BONE.get(kind, ""))
 
 
+static func crown_path(affix_id: String) -> String:
+	return "res://assets/models/elite_crests/%s.glb" % affix_id
+
+
 static func crown_mesh(affix_id: String) -> ArrayMesh:
 	var parts := EnemyModelKit.parts(
-		"res://assets/models/elite_crests/%s.glb" % affix_id,
+		crown_path(affix_id),
 		affix_id,
 		{"finish": EliteMaterials.material_for, "cache_tag": "ea_pbr"},
 	)
@@ -571,7 +575,7 @@ static func _says_name(rig: Node3D, ball: Vector3) -> bool:
 		if other == rig or not other.get_meta("warns") or not other.is_visible_in_tree():
 			continue
 		var gap := _name_gap(other, ball)
-		if gap < mine or gap == mine and other.get_instance_id() < rig.get_instance_id():
+		if gap < mine or gap == mine and rig.is_greater_than(other):
 			return false
 	return true
 

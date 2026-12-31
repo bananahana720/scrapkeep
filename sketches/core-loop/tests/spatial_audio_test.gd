@@ -59,7 +59,6 @@ func _physics_process(_delta: float) -> bool:
 	_test_danger_cap_and_planted_fault(audio)
 	_test_warning_keeps_its_level(audio)
 	_test_blow_from_its_side(audio)
-	_test_wrong_way(audio)
 	_test_rail_fell(audio)
 	_test_hung_machine(audio)
 	_test_wear_trail(audio)
@@ -311,24 +310,6 @@ func _test_blow_from_its_side(audio) -> void:
 
 
 # Ramming what will not give is heard where it happens: faster is louder and lower, and a slow touch is nothing.
-func _test_wrong_way(audio) -> void:
-	_cam.make_current()
-	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
-	var heard := []
-	for speed: float in [8.0, 12.0, 20.0, 30.0, 45.0]:
-		_reset_pool(audio)
-		var played: bool = audio.wrong_way(at, speed)
-		var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "warden_wrong_way")
-		_check("wrong way at %.0f m/s" % speed, played == (speed >= 12.0) and placed.size() == int(played), "%s, %d sounds" % [played, placed.size()])
-		if placed.size() == 1:
-			var player: AudioStreamPlayer3D = placed[0]["player"]
-			_check("wrong way at %.0f m/s is heard where it happens" % speed, player.global_position.is_equal_approx(at), str(player.global_position))
-			heard.append([player.volume_db, player.pitch_scale])
-	_check("faster is louder and lower, up to 30 m/s", heard.size() == 4 and heard[0][0] < heard[1][0] and heard[1][0] < heard[2][0] and is_equal_approx(heard[2][0], heard[3][0])
-		and heard[0][1] > heard[1][1] and heard[1][1] > heard[2][1] and is_equal_approx(heard[2][1], heard[3][1]), str(heard))
-	_reset_pool(audio)
-
-
 # A mast that comes down is heard in the middle of where it lies, deeper than a crate of steel.
 func _test_rail_fell(audio) -> void:
 	_cam.make_current()

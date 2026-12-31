@@ -396,7 +396,7 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 		and shop.rerolls_left == rerolls_before and run.cogs == cogs_before)
 	shop.leave()
 
-	# 5b. duplicator_spool (Carbon Tape): clones next pickup/core/consumable strictly ONCE within 12 s.
+	# 5b. duplicator_spool (Carbon Tape): clones next part or core strictly ONCE within 12 s.
 	run.clear_consumables()
 	run.bonus_cores = 0
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
@@ -409,6 +409,28 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	_t.check("duplicator_spool clones strictly once per pop (2nd pickup in window NOT cloned)",
 		bool(first_clone["cloned"]) and not bool(second_clone["cloned"]) and not Consumables.duplicator_armed(run)
 		and run.bonus_cores == 1)
+
+	@warning_ignore("unsafe_method_access")
+	run.clear_consumables()
+	@warning_ignore("unsafe_method_access")
+	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
+	@warning_ignore("unsafe_method_access")
+	_combat.use_consumable()
+	@warning_ignore("unsafe_method_access")
+	_combat.drop_consumable(Consumables.ANCHOR_FLARE, _player.ball_position())
+	for i in Engine.physics_ticks_per_second:
+		@warning_ignore("unsafe_method_access")
+		_combat.consumables.step(1.0 / Engine.physics_ticks_per_second, [])
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
+	_t.check("another small item, rolled over, leaves the doubling for a part or core",
+		run.has_consumable() and Consumables.duplicator_armed(run), "picked up %s, armed %s" % [run.has_consumable(), Consumables.duplicator_armed(run)])
+	@warning_ignore("unsafe_method_access")
+	run.add_core("test", _player.ball_position())
+	@warning_ignore("return_value_discarded")
+	_t.check("and the core after it comes twice", run.bonus_cores == 3 and not Consumables.duplicator_armed(run), "%d" % run.bonus_cores)
+	run.bonus_cores = 1
+	@warning_ignore("unsafe_method_access")
+	run.clear_consumables()
 
 	# Planted negative control: expired duplicator window (> 12 s) clones nothing.
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
@@ -509,6 +531,11 @@ func _check_salvage_magnet_companion() -> void:
 	_t.near("planted: unseated cog_scoop keeps 1.0 vacuum scale", Companion.vacuum_scale(run.companion), 1.0)
 	run.companion = doc
 	_t.near("seated cog_scoop widens vacuum scale", Companion.vacuum_scale(run.companion), Companion.COG_SCOOP_VACUUM_MULT)
+	_game.build.recompute()
+	await physics_frame
+	await physics_frame
+	_t.near("and the scrap on the ground still feels it a tick later", _game.build.scrap.magnet_scale,
+		_game.build.sheet.magnet * Companion.COG_SCOOP_VACUUM_MULT)
 	Companion.reset_salvage_stage(run)
 	var cogs_start: int = run.cogs
 	for _k in Companion.COG_SCOOP_STREAK_STEP:

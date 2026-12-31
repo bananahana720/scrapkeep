@@ -2,14 +2,16 @@ extends SceneTree
 
 # smoke: fixed-fps=60
 # What is drawn of the Hanging Isle's keel is what a ball meets: the outermost rock and iron and the tip's collider lie
-# within 0.3 m of each other, from the heap at its foot up to 70 m above the ground. No edge that is not drawn catches a
+# within 0.3 m of each other, from the ground it stands in up to 70 m above it. No edge that is not drawn catches a
 # ball: one that grazes the rock comes out with the line and the speed it has past the same body without edges, at 14, 20
 # and 28 m/s and at 60, 90 and 120 Hz. And the rock never closes round a ball that is where the mountain comes to stand.
 # Nowhere does the rock show through the iron that lies on it, and nothing on the mountain, its winches or its ropes'
 # ties is painted orange or red: those colours mean danger here.
-# Plants: --plant-cone (the plain cone it had before), --plant-rib (ribs of 0.25 m that are not drawn), --plant-bulge (rock
-# that swells 0.25 m), --plant-orange (a copper collar). For the rule about closing take the check of the tip's own room out
-# of isle_rig.gd's _harden.
+# Not planted here: for the rule about closing take the check of the tip's own room out of isle_rig.gd's _harden.
+# PLANT --plant-cone -> [what is drawn is solid], [what is solid is drawn]: the plain cone it had before
+# PLANT --plant-rib -> [60 Hz, 14 m/s: a ball that grazes the rock keeps the line and speed of smooth rock]: ribs of 0.25 m that are not drawn
+# PLANT --plant-bulge -> [the iron lies over the rock]: rock that swells 0.25 m
+# PLANT --plant-orange -> [iw_tie wears no orange and no red]: a copper collar
 
 const T := preload("res://tests/support/t.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
@@ -24,7 +26,7 @@ const PAINTED := ["park/landmark_sky_island", "park/landmark_sky_island_mid", "p
 	"world_three/iw_winch_one_broken", "world_three/iw_winch_both_broken", "world_three/iw_tie"]
 const GROUND := 46.0
 const APART := 60.0
-# The heap lies this high round the tip, in the isle's own metres.
+# The rock is under the ground up to here at least, in the isle's own metres.
 const FLOOR_Y := -109.4
 const CASES := 24
 const DEEP := [0.1, 0.3, 0.6]

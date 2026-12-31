@@ -11,8 +11,8 @@ const BANDS := {
 }
 const ORDER := ["top", "toasts", "prompts", "bottom"]
 const SIDE_MARGIN := 0.06
-# The gauge and the purse beside it stand in the bottom left corner, higher than the bottom band.
-const CORNER := Vector2(360.0, 206.0)
+# The gauge, the purse and the friend's lamp stand in the bottom left corner, higher than the bottom band.
+const CORNER := Vector2(360.0, 226.0)
 const TOAST_ROWS := 1
 const MAX_PROMPTS := 3
 const PROMPT_WIDTH := 360.0

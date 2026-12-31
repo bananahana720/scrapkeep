@@ -4,12 +4,14 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const LevelLane := preload("res://tests/support/level_lane.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Ruling BL2 (card BOT-LINE): a remembered-cannon weapon lane fired while the ball's line holds a body
 # strikes that body when the lane's footprint covers it, however high the body hangs. The lane itself
 # reaches only 3 m over the ground (hazard.gd reach), and the stage-2 flume relic hangs 12 m over the
 # drum floor, so on 540a55a4 latched lanes landed 0 of about 80 on the park table.
+# The lane does not climb a wall, so it is fired over level ground.
 # Here a held chaser stands HANG m over the ground, LEAD m down the aim, and one held-fire tick commits
 # one lane at it:
 #   latched   the line holds the chaser: the lane strikes it once (kind "cannon") and it loses HP.
@@ -32,6 +34,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	await physics_frame
@@ -44,9 +47,12 @@ func _run() -> void:
 	_game.player.fit_class(def)
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
-	var at: Vector3 = _game.ctx.terrain.spawn_point(1)
-	_game.player.reset_to(at)
-	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
+	var place := LevelLane.find(_game, LEAD * 2.0)
+	if not _t.check("the first park has level ground for a lane", not place.is_empty()):
+		quit(_t.verdict())
+		return
+	_game.player.reset_to(place["at"])
+	_game.camera.snap(place["dir"])
 	_game.camera.pitch = 0.0
 	_game.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float): _struck.append([enemy, kind]))
 	await physics_frame

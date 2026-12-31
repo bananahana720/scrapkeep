@@ -37,10 +37,6 @@ static func set_emission(mat: BaseMaterial3D, rest: float, peak: float) -> float
 	return applied
 
 
-static func pulse_emission(mat: BaseMaterial3D, rest: float, peak: float, phase: float) -> float:
-	return set_emission(mat, rest, lerpf(rest, peak, phase))
-
-
 static func whiten(amount: float) -> float:
 	return amount * WHITE_SHARE if on else amount
 

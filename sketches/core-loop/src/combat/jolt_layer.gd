@@ -32,8 +32,6 @@ var jolts := 0
 var slipped := 0
 var recalls := 0
 var cable_whips := 0
-var short_outs := 0
-var whip_jolts := 0
 
 var _presence: AudioStreamPlayer3D
 var _told := -1
@@ -245,7 +243,6 @@ func _live_whip(delta: float) -> bool:
 				return false
 			if not _whip_hit and player.state.on_floor():
 				_whip_hit = true
-				whip_jolts += 1
 				if player.crowd_control("cable_whip", Vector3.ZERO, true):
 					player.abilities.jam(WHIP_JAM_S)
 				_recall_q()
@@ -258,7 +255,6 @@ func _reverse_surge(player) -> void:
 	if _whip_reversed or _dead:
 		return
 	_whip_reversed = true
-	short_outs += 1
 	if player != null and player.abilities != null:
 		var cd: float = player.abilities.cooldown_of(AbilityState.SPECIAL)
 		if cd > 0.0:

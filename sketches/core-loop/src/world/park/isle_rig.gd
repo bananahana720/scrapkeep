@@ -5,6 +5,7 @@ const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Granite := preload("res://assets/shaders/keel_road.gdshader")
 const LandingWave := preload("res://src/world/park/landing_wave.gd")
+const WheelSign := preload("res://src/world/park/wheel_sign.gd")
 
 const TETHER := "tether"
 const TETHER_LENGTH := 13.0
@@ -61,7 +62,6 @@ var _rising := 0.0
 # Which side of the road the tip stands on: the one the ball does not roll to.
 var _side := 1.0
 var _shade: Decal
-var _stamp: Decal
 var _dust: CPUParticles3D
 # Dust and stones of the blow.
 var _litter := []
@@ -90,7 +90,9 @@ const LANDED_FACT := "isle_landed"
 # The tip stands beside the road and stuck in the ground, in a heap of what it broke. The road is low, so that a ball
 # without any push still gets over it.
 const ASIDE_M := 19.0
-const STUCK_M := 4.0
+# So deep that the iron ring and the ends of the stays are under the ground: they stand out over the solid rock, and a
+# ball would roll in under them.
+const STUCK_M := 10.0
 const ROAD_RISE_M := 2.4
 const ROAD_RUN_M := 40.0
 const ROAD_LANE_M := 10.0
@@ -110,11 +112,20 @@ const LAND_SHAKE := 1.0
 # many times its size, how far round from the side away from the road, and how steep it stands.
 const SLABS := ["res://assets/models/rubble/w3_slab_a_lod1.glb", "res://assets/models/rubble/w3_slab_b_lod1.glb",
 		"res://assets/models/rubble/w3_slab_c_lod1.glb", "res://assets/models/rubble/w3_slab_d_lod1.glb"]
-const LEANING := [[1, 3.3, -84.0, 42.0], [3, 3.6, -42.0, 55.0], [2, 3.0, 2.0, 46.0], [0, 4.2, 44.0, 58.0],
-		[1, 3.1, 86.0, 40.0]]
+const LEANING := [[1, 3.3, -66.0, 42.0], [3, 3.6, -42.0, 55.0], [2, 3.0, 2.0, 46.0], [0, 4.2, 44.0, 58.0],
+		[1, 3.1, 68.0, 40.0]]
 const LEAN_AT_M := 9.5
 const LEAN_BURIED_M := 0.8
+# Corners this close are one.
+const WELD_M := 0.002
+
 const STONE_DUST := Color(0.5, 0.485, 0.455)
+
+static var _cut := {}
+
+
+static func _reset() -> void:
+	_cut.clear()
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -144,6 +155,8 @@ static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
 
 func _ready() -> void:
 	add_to_group("island_rig")
+	for side: float in [-1.0, 1.0]:
+		_stones_of(side)
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 		tip._was = tip.global_transform
@@ -175,6 +188,11 @@ func bring_to(what: String, terrain, player) -> void:
 				set_physics_process(true)
 
 
+# The posts by a wheel that lifts a ball to the ropes.
+func wheel_sign() -> Node3D:
+	return WheelSign.new()
+
+
 func state() -> String:
 	if _down:
 		return LANDED
@@ -187,12 +205,11 @@ func has_road() -> bool:
 
 # Nothing is left of the fight before.
 func _put_back() -> void:
-	for node in [_shade, _stamp] + _litter:
+	for node in [_shade] + _litter:
 		if is_instance_valid(node):
 			node.queue_free()
 	_litter.clear()
 	_shade = null
-	_stamp = null
 	_take_road_away()
 	_release = -1.0
 	_start = -1.0
@@ -309,7 +326,7 @@ func _has_hand() -> bool:
 		and not (warden.has_method("is_dead") and warden.is_dead())
 
 
-func _driver():
+func _driver() -> Variant:
 	if not _has_hand():
 		return null
 	var driver = warden.get("mount_driver")
@@ -375,16 +392,13 @@ func _hold_up() -> void:
 	_shade.top_level = true
 	landmark.add_child(_shade)
 	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
-	_stamp = Decal.new()
-	_stamp.name = "StampShadow"
-	_stamp.texture_albedo = rim
-	_stamp.top_level = true
-	_stamp.visible = false
-	landmark.add_child(_stamp)
 	if tip != null:
 		tip.collision_layer = Augments.WORLD_MASK
-		_passer = _pilot.body()
-		_passer.add_collision_exception_with(tip)
+		# Once only: a second fight in the same park still finds it, and what is added twice is not gone when taken away
+		# once. The ball's own list is no help, it can hold machines that are gone.
+		if _passer != _pilot.body():
+			_passer = _pilot.body()
+			_passer.add_collision_exception_with(tip)
 
 
 # Dust and grit run off the keel when the mountain jerks.
@@ -449,17 +463,7 @@ static func _keel_dust() -> CPUParticles3D:
 	return dust
 
 
-func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
-	_stamp.global_position = point
-	_stamp.visible = progress < 1.0
-	var span := radius * lerpf(4.0, 2.0, progress)
-	_stamp.size = Vector3(span, 16.0, span)
-	_stamp.modulate = Color(0.035, 0.045, 0.09, lerpf(0.12, 0.82, progress))
-
-
 func _let_go() -> void:
-	if is_instance_valid(_stamp):
-		_stamp.visible = false
 	if tether != null:
 		tether.visible = false
 	if tip != null:
@@ -562,6 +566,7 @@ func _harden() -> void:
 		return
 	if is_instance_valid(_passer):
 		_passer.remove_collision_exception_with(tip)
+	_passer = null
 	tip.collision_layer = Augments.WORLD_MASK
 
 
@@ -687,40 +692,83 @@ static func build_road(crest: Vector3, foot: Vector3, ground, beyond := 60.0) ->
 
 
 # They come up with the road and are as solid as they look. The outer edge of each lies in the ground, so that a ball
-# rolls up on it and never under it.
+# rolls up on it. Below what hangs over they reach down into the ground, so that it never rolls under one either.
 static func _lean_slabs(body: StaticBody3D, road: Node3D, crest: Vector3, foot: Vector3, ground) -> void:
-	var from_road := Vector3(signf(foot.x - crest.x), 0.0, 0.0)
-	for row: Array in LEANING:
-		var scene: Node = load(SLABS[row[0]]).instantiate()
-		var mesh: Mesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
-		scene.free()
-		var out := from_road.rotated(Vector3.UP, deg_to_rad(row[2]))
-		var steep := deg_to_rad(row[3])
-		var box := mesh.get_aabb()
-		var down := (out * cos(steep) + Vector3.DOWN * sin(steep)).normalized()
-		var face := out * sin(steep) + Vector3.UP * cos(steep)
-		var turned := Basis(face.cross(down), face, down)
-		var edge: Vector3 = foot + out * (LEAN_AT_M + box.size.z * 0.5 * row[1] * cos(steep))
+	for stone: Dictionary in _stones_of(signf(foot.x - crest.x)):
+		var edge: Vector3 = foot + stone["edge"]
 		var heap := 1.0 - smoothstep(HEAP_REACH.x, HEAP_REACH.y, Vector2(edge.x - foot.x, edge.z - foot.z).length())
 		edge.y = ground.height(edge.x, edge.z) + HEAP_M * heap - LEAN_BURIED_M
-		var place := Transform3D(turned.scaled(Vector3.ONE * row[1]), Vector3.ZERO)
-		var middle := box.get_center()
-		place.origin = edge - place.basis * Vector3(middle.x, middle.y, box.end.z)
+		var faces: PackedVector3Array = Transform3D(Basis.IDENTITY, edge) * (stone["faces"] as PackedVector3Array)
+		var normals: PackedVector3Array = stone["normals"].duplicate()
+		var rim: PackedVector3Array = Transform3D(Basis.IDENTITY, edge) * (stone["rim"] as PackedVector3Array)
+		for k in range(0, rim.size(), 2):
+			var from := rim[k]
+			var to := rim[k + 1]
+			var low_from := Vector3(from.x, minf(from.y, ground.height(from.x, from.z) - LEAN_BURIED_M), from.z)
+			var low_to := Vector3(to.x, minf(to.y, ground.height(to.x, to.z) - LEAN_BURIED_M), to.z)
+			faces.append_array([to, from, low_from, to, low_from, low_to])
+			var outward := (to - from).cross(Vector3.UP).normalized() * -1.0
+			normals.append_array([outward, outward, outward, outward, outward, outward])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = faces
+		arrays[Mesh.ARRAY_NORMAL] = normals
 		var slab := MeshInstance3D.new()
 		slab.name = "Slab"
-		slab.mesh = mesh
+		slab.mesh = ArrayMesh.new()
+		(slab.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		slab.material_override = _granite()
 		road.add_child(slab, true)
-		slab.transform = place
 		var solid := CollisionShape3D.new()
 		var hull := ConcavePolygonShape3D.new()
-		var faces := mesh.get_faces()
-		for k in faces.size():
-			faces[k] = place * faces[k]
 		hull.set_faces(faces)
 		solid.shape = hull
 		solid.name = "SlabSolid"
 		body.add_child(solid, true)
+
+
+# The leaning stones for a tip on this side of the road, each seen from the middle of its outer edge: the faces that
+# look up, and their rim, two corners for each edge. Cut once, so that the blow itself has little to build.
+static func _stones_of(side: float) -> Array:
+	if not _cut.has(side):
+		_cut[side] = LEANING.map(func(row: Array) -> Dictionary: return _cut_stone(row, side))
+	return _cut[side]
+
+
+static func _cut_stone(row: Array, side: float) -> Dictionary:
+	var scene: Node = load(SLABS[row[0]]).instantiate()
+	var mesh: Mesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
+	scene.free()
+	var out := Vector3(side, 0.0, 0.0).rotated(Vector3.UP, deg_to_rad(row[2]))
+	var steep := deg_to_rad(row[3])
+	var box := mesh.get_aabb()
+	var down := (out * cos(steep) + Vector3.DOWN * sin(steep)).normalized()
+	var face := out * sin(steep) + Vector3.UP * cos(steep)
+	var place := Transform3D(Basis(face.cross(down), face, down).scaled(Vector3.ONE * row[1]), Vector3.ZERO)
+	var middle := box.get_center()
+	place.origin = -(place.basis * Vector3(middle.x, middle.y, box.end.z))
+	var all := place * mesh.get_faces()
+	var faces := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var open := {}
+	for k in range(0, all.size(), 3):
+		var normal := (all[k + 2] - all[k]).cross(all[k + 1] - all[k]).normalized()
+		if normal.y <= 0.0:
+			continue
+		for i in 3:
+			var from := all[k + i]
+			var to := all[k + (i + 1) % 3]
+			faces.append(from)
+			normals.append(normal)
+			# An edge that two of these faces share is inside, not on the rim.
+			var a := from.snappedf(WELD_M)
+			var b := to.snappedf(WELD_M)
+			if not open.erase([b, a]):
+				open[[a, b]] = PackedVector3Array([from, to])
+	var rim := PackedVector3Array()
+	for edge: PackedVector3Array in open.values():
+		rim.append_array(edge)
+	return {"edge": out * (LEAN_AT_M + box.size.z * 0.5 * row[1] * cos(steep)), "faces": faces, "normals": normals, "rim": rim}
 
 
 # The mountain's own rock, freshly broken.

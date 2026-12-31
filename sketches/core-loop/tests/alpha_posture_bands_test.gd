@@ -1,4 +1,4 @@
-# smoke: bots timeout=1200s (four bot runs in child processes at once, 30000 ticks each; a loaded machine slows them: 128 s alone, over 180 s beside a gate on 2026-10-08, one child 366.9 s wall and the parent killed at the 360 s solo ceiling on 2026-10-15; moved to the bot tier with run_tier_test, RT-CAP)
+# smoke: bots timeout=1200s (four bot runs in child processes at once, 36000 ticks each; a loaded machine slows them: 128 s alone, over 180 s beside a gate on 2026-10-08, one child 366.9 s wall and the parent killed at the 360 s solo ceiling on 2026-10-15; moved to the bot tier with run_tier_test, RT-CAP)
 # F6 2026-10-04: no row picks a fight; posture is the only rule.
 extends SceneTree
 
@@ -10,7 +10,7 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 # alpha rows are played by tools/bot_run.gd on --table=alpha, one process per seed and policy, from
 # the run's start: the skipper goes straight to each Warden, the completionist does each stage's
 # activities first. A fight's seconds are the stage clock at the break less the bot's turn to the
-# Warden (warden_fight_s). The bots.ndjson stage notes carry both. Seeds 1 to 3, 30000 ticks (enough
+# Warden (warden_fight_s). The bots.ndjson stage notes carry both. Seeds 1 to 3, 36000 ticks (enough
 # to clear stage 2 for both policies: the two-hook completionist breaks seed 2's Reach Warden at about
 # 26700); the window is the sweep's three-seed median, widened.
 # Two seeds in the gate since 2026-10-04 (wave 10): three ran 160-170 s per child under gate load against the
@@ -22,7 +22,8 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 # 2026-12-06 (ToM merge): map_reach/alpha_defs RNG shift moves Mac seed 2 Reach skipper to 95.24 s;
 # unify seeds (2, 3) across platforms (verified 69.9 s Spillway, 54.3 s Reach, 44.9 s completionist).
 const PILOTS := {"runner_gunner": 2, "demolitions_caster": 3}
-const ALPHA_TICKS := 30000
+# 400 s. The completionist of seed 3 breaks its second Warden at 354 s; at 330 s it was 3 s short of the old end.
+const ALPHA_TICKS := 36000
 # GP3 2026-10-08 re-recorded with the pressure rows (alpha_defs.gd PRESSURE) under the default
 # Breath (hard). Bigger, sooner packs did not lengthen the fights: the measured medians are
 # Spillway 59.0 s of [56.99, 58.98] and Reach 44.7 s of [44.29, 44.68] (before: Spillway 63.9 to

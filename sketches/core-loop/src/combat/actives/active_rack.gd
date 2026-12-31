@@ -40,6 +40,7 @@ func setup(context, owner_combat) -> void:
 	ctx.events.run_started.connect(func(_class_id: String): reset())
 	ctx.events.enemy_killed.connect(_on_killed)
 	ctx.events.stage_content_cleared.connect(func(reason: String):
+		_cancel_windup()
 		_clear_flight()
 		_clear_dropped()
 		_attempt(reason == "arena_retry"))

@@ -14,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 const STAGE := 5
 const DECK := Vector2(0.0, -60.0)
 
+const RATES := [60, 90, 120]
+
 var _t := T.new("deck_edge_test")
 var _game
 var _ball := Vector3.ZERO
@@ -102,26 +104,35 @@ func _run() -> void:
 	if gap.is_empty():
 		quit(_t.verdict())
 		return
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _pass("%d Hz: " % hz, gap)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _pass(rate: String, gap: Dictionary) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	_game.ctx.calm = true
 	var land = _game.ctx.terrain
 	var rim: Vector2 = gap.rim
 	var way: Vector2 = gap.way
 	var void_at := rim + way * 8.0
-	print("rim %s deck %.1f, sky below %.1f, ground under the gap %.1f" % [rim, land.height(rim.x, rim.y), _sky, land.height(void_at.x, void_at.y)])
-
 	# The ball goes over to the next deck and the tender comes after it.
 	var stand := rim - way * 14.0
 	var tender = _game.combat.spawn_enemy("rogue_tender", land.drop_point(stand.x, stand.y, 4.0))
 	tender.hp = 1000000.0
 	_ball = land.drop_point(gap.beyond.x, gap.beyond.y, 1.05)
 	var walked := await _watch(tender, 20.0)
-	_t.check("a stalking tender stays on its deck", walked.on_deck and walked.lowest > _sky, str(walked))
+	_t.check(rate + "a stalking tender stays on its deck", walked.on_deck and walked.lowest > _sky, str(walked))
 	tender.free()
 
 	for kind in ["line_cutter", "anchor_crew", "chaser"]:
 		var walker = _game.combat.spawn_enemy(kind, land.drop_point(stand.x, stand.y, 4.0))
 		walker.hp = 1000000.0
 		var went := await _watch(walker, 14.0)
-		_t.check("%s stays on its deck" % kind, went.on_deck, str(went))
+		_t.check(rate + "%s stays on its deck" % kind, went.on_deck, str(went))
 		if is_instance_valid(walker):
 			walker.free()
 
@@ -130,10 +141,10 @@ func _run() -> void:
 		var unit = _game.combat.spawn_enemy(kind, land.drop_point(rim.x - way.x * 5.0, rim.y - way.y * 5.0, 4.0))
 		unit.hp = 1000000.0
 		await _frames(60)
-		_t.check("%s is not a kind that is rung out" % kind, not unit.ring_outs_here(), "")
+		_t.check(rate + "%s is not a kind that is rung out" % kind, not unit.ring_outs_here(), "")
 		unit.global_position = Vector3(void_at.x, unit.global_position.y + 1.0, void_at.y)
 		var thrown := await _watch(unit, 12.0)
-		_t.check("%s thrown off the deck comes back onto one" % kind, thrown.on_deck, str(thrown))
+		_t.check(rate + "%s thrown off the deck comes back onto one" % kind, thrown.on_deck, str(thrown))
 		if is_instance_valid(unit):
 			unit.free()
 	# The director's own packs, on their way over the bridges to a ball that stands in the middle of the next deck.
@@ -143,7 +154,5 @@ func _run() -> void:
 	_game.ctx.calm = false
 	await _frames(20 * Engine.physics_ticks_per_second)
 	var crowd := get_nodes_in_group("enemy").size()
-	_t.check("packs came", crowd + rung.size() >= 8, "%d there" % crowd)
-	_t.check("and none of them walked off a deck or through a bridge", rung.is_empty(), str(rung))
-	_game.free()
-	quit(_t.verdict())
+	_t.check(rate + "packs came", crowd + rung.size() >= 8, "%d there" % crowd)
+	_t.check(rate + "and none of them walked off a deck or through a bridge", rung.is_empty(), str(rung))

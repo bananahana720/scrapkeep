@@ -14,7 +14,8 @@ const T := preload("res://tests/support/t.gd")
 # hook starts the eject, the scooter lands on its own flight, and the ball meeting it at
 # speed is the catch (player_ball touch_body -> boss.gd _on_enemy_struck -> _defeat). The test never emits a
 # bus signal. The bus is recorded during the kill: enemy_killed("brindle") must come before
-# boss_defeated, both in world one. Victory leads to world two, where the run ends by death
+# boss_defeated, both in world one. Victory, once a gate of the two it offers is rolled
+# through, leads to world two, where the run ends by death
 # (a death ends the run: there is no free retry), the summary shows, and Space returns to class select with
 # Tarn's card open and its key starting a Tarn run. The profile is reloaded from disk at the
 # end.
@@ -35,6 +36,9 @@ const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
 const GATE_RETRY := 120
 const SLAM := 1.0e6
+# Brindle's win offers two gates and waits for one: the ball is put this far in front of the first, rolling through.
+const CHOICE_RUN_UP_M := 4.0
+const CHOICE_RUN_UP_MS := 8.0
 
 var _t := T.new("unlock_live_brindle_test")
 var _game
@@ -143,6 +147,26 @@ func _approach(offer: Dictionary) -> void:
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 
 
+# The first of the win's gates, rolled through from a short run-up once it has armed.
+func _take_choice_gate() -> void:
+	var boss = _game.ctx.boss
+	await _until(func():
+		var waiting = boss.arena.get_node_or_null("BrindleCobaltGates")
+		return waiting != null and waiting.armed(0))
+	var gates = boss.arena.get_node_or_null("BrindleCobaltGates")
+	if not _t.check("the first of Brindle's two gates arms", gates != null and gates.armed(0),
+			"gates %s" % ("open" if gates != null and gates.is_open() else "not open")):
+		return
+	var offer: Dictionary = gates.offers[0]
+	var start: Vector3 = offer["at"] - offer["facing"] * CHOICE_RUN_UP_M
+	start.y = boss.arena.ground(start) + 1.0
+	_game.player.body().global_position = start
+	_game.player.reset_to(start, offer["facing"] * CHOICE_RUN_UP_MS)
+	await _until(func(): return boss.brindle_cobalt_picked != "")
+	_t.check("rolled through, the first gate gives its part", boss.brindle_cobalt_picked == offer["part_id"],
+		"took '%s' of %s" % [boss.brindle_cobalt_picked, offer["part_id"]])
+
+
 # Brindle by the real damage path. Returns once the boss is defeated or the attempt failed.
 func _fight_brindle() -> void:
 	var game = _game
@@ -184,6 +208,8 @@ func _fight_brindle() -> void:
 	_t.check("profile records the Brindle row at the kill", game.ctx.profile.earned(ROW) and game.ctx.profile.has_pilot(TARN), ROW)
 	await _until(func(): return flow.state_name() != "boss")
 	_t.eq("victory follows", flow.state_name(), "victory")
+	if flow.choice_open():
+		await _take_choice_gate()
 	var next: int = game.ctx.stages.first_of(2)
 	await _until(func(): return flow.state_name() == "stage")
 	_t.check("victory lands on world two", flow.state_name() == "stage" and game.run.stage == next and game.run.world == 2,

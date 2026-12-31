@@ -6,7 +6,7 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
@@ -264,7 +264,7 @@ func _route(name: String) -> void:
 	_sky(ball)
 	await _sim(0.05)
 	_source.press = {"harpoon_pressed": true}
-	await _sim(Tuning.EMPTY_THROW_S + 0.05)
+	await _sim(FeelTuning.live().empty_throw_s + 0.05)
 	_check("%s: a press with no aim is a dry fire and a refusal once the hook is home" % name,
 		"dry_fire" in _ids() and _failed("harpoon", "no_aim") and not kit.hooked,
 		"states %s, fails %s, hooked %s" % [_ids(), _fails, kit.hooked])
@@ -899,9 +899,12 @@ func _ultimate_prompts() -> void:
 	var bail: Array = glyphs.shown_glyphs()
 	var bail_words: PackedStringArray = glyphs.drawn_words()
 	_source.press = {"jump_pressed": true}
-	await _sim(0.09)
-	_check("Jump leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
-			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "BAIL OUT" in bail_words,
+	_source.hold["jump_held"] = true
+	await _sim(piece.END_HOLD_S + 0.06)
+	@warning_ignore("return_value_discarded")
+	_source.hold.erase("jump_held")
+	_check("Jump, held, leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
+			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "HOLD TO END" in bail_words,
 			"flying %s, bail %s, now %s" % [flying, bail_words, piece.phase()])
 	target.queue_free()
 

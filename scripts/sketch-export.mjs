@@ -16,6 +16,12 @@ import path from "node:path";
 import { hardenGamescopeLaunch } from "./dev-console.mjs";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
+import {
+  checkImportStamp,
+  godotIdentity,
+  hasValidUidCache,
+  writeImportStamp,
+} from "./import-stamp.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import {
   configuredXdgDataHome,
@@ -33,17 +39,33 @@ const preset = "Linux x64";
 const proofPreset = "Linux x64 proof";
 const WIN_POLICY = "skipper";
 const WIN_STAGE = 6;
-const WIN_SEED = 13;
+const RIVET_SEED = 1;
+const RIVET_PILOT = "runner_gunner";
+const SABLE_SEED = 4;
+const SABLE_PILOT = "pylon_engineer";
 const CANNON_SEED = 2;
 const CANNON_PILOT = "remembered_cannon";
-const TALLY_SEED = 4;
-const TALLY_PILOT = "tally";
-const ENGINEER_SEED = 2;
-const ENGINEER_PILOT = "pylon_engineer";
 // quirk: the parks a player gets. A game in test mode that names no table plays older maps.
 export const PLAYER_TABLE = "park";
+// quirk: the three pilots a player can choose.
 export const WIN_PROOFS = [
-  { label: "win proof", seed: WIN_SEED, table: PLAYER_TABLE, dir: "", timeoutS: 1800 },
+  {
+    label: "win proof",
+    seed: RIVET_SEED,
+    pilot: RIVET_PILOT,
+    table: PLAYER_TABLE,
+    dir: "",
+    timeoutS: 1800,
+  },
+  {
+    label: "win proof (sable)",
+    seed: SABLE_SEED,
+    pilot: SABLE_PILOT,
+    table: PLAYER_TABLE,
+    dir: "sable",
+    tries: 3,
+    timeoutS: 1800,
+  },
   {
     label: "win proof (cannon)",
     seed: CANNON_SEED,
@@ -51,23 +73,6 @@ export const WIN_PROOFS = [
     policy: "completionist",
     table: PLAYER_TABLE,
     dir: "cannon",
-    timeoutS: 1800,
-  },
-  {
-    label: "win proof (tally)",
-    seed: TALLY_SEED,
-    pilot: TALLY_PILOT,
-    table: PLAYER_TABLE,
-    dir: "tally",
-    timeoutS: 1800,
-  },
-  {
-    label: "win proof (engineer)",
-    seed: ENGINEER_SEED,
-    pilot: ENGINEER_PILOT,
-    table: PLAYER_TABLE,
-    dir: "engineer",
-    tries: 3,
     timeoutS: 1800,
   },
 ];
@@ -607,6 +612,40 @@ export async function withIsolatedXdg(
   }
 }
 
+export function ensureEditorImport({
+  repoRoot = root,
+  sketch = "sketches/core-loop",
+  godotBin = binary,
+  env = process.env,
+  xdgEnv,
+  runner = run,
+  checkStamp = checkImportStamp,
+  writeStamp = writeImportStamp,
+  hasUidCache = hasValidUidCache,
+  identity = godotIdentity,
+  log = console.log,
+} = {}) {
+  const godotId = identity(godotBin);
+  const stampOk =
+    env.SMOKE_FORCE_IMPORT !== "1" && checkStamp(repoRoot, sketch, { godot: godotId }).ok;
+  if (stampOk) {
+    log("editor import: cached (import stamp matches HEAD)");
+    return { cached: true, ok: true, status: 0, output: "" };
+  }
+  const projectDir = path.join(repoRoot, sketch);
+  const imported = runner(godotBin, ["--headless", "--path", projectDir, "--editor", "--import"], {
+    env: xdgEnv,
+  });
+  const output = (imported.stdout ?? "") + (imported.stderr ?? "");
+  if (imported.status !== 0 || errorLine.test(output)) {
+    return { cached: false, ok: false, status: imported.status, output };
+  }
+  if (hasUidCache(repoRoot, sketch)) {
+    writeStamp(repoRoot, sketch, { godot: godotId });
+  }
+  return { cached: false, ok: true, status: imported.status, output };
+}
+
 function fail(message) {
   console.error("sketch:export FAIL: " + message);
   process.exit(1);
@@ -706,11 +745,8 @@ async function main() {
   const exe = path.join(outDir, "core-loop.x86_64");
   const { smoke, bootText, stemCount } = await withIsolatedXdg(
     async (xdgEnv) => {
-      const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
-        env: xdgEnv,
-      });
-      if (imported.status !== 0 || errorLine.test(imported.stdout + imported.stderr))
-        fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+      const imported = ensureEditorImport({ xdgEnv });
+      if (!imported.ok) fail("editor import failed\n" + imported.output.slice(-2000));
 
       const gate = run(
         binary,

@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Achievements := preload("res://src/core/achievements.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -187,6 +188,8 @@ func _page_checks(page, profile, screens) -> void:
 		_t.eq("hover counts no equip", profile.stat("cos.equip.paint"), saved_before)
 		var tint = page._painter.paint_tint(page.pilot, other.id)
 		_t.check("the preview wears the hovered paint", tint != null and page.preview_rec().get("tints", {}).get("paint") == tint)
+		var rolling: Node = page.preview_rec().core.get_parent()
+		_t.check("the rolling coat of the preview wears it too", rolling.get_meta(RollGlass.WORN_META, [null])[0] == tint)
 		page._leave_grid()
 		_t.eq("leaving the grid returns to what is worn", page.look("paint"), worn)
 	# A locked card names its grant and progress; a hidden grant shows "?" and no progress.

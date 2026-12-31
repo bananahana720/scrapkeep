@@ -598,12 +598,13 @@ def island_spill(s, water, metal="copper"):
     s.ring_solid(pipe(-12, 8.2), pipe(7, 7.0), col("charcoal"), caps=(False, False))
     s.ring_solid(pipe(5, 8.2), pipe(8, 8.2), col(metal))
     for spread, shade in [(-4, "mist"), (0, "water"), (4, "8cbec8")]:
+        prev = None
         for k in range(6):
             u = k / 5
             x, y, z = fall_point(spread, u)
             width = (4.2 if spread else 5.7) * (1.07 - 0.87 * u * u)
             ring = [(x - width, y, z), (x, y, z - width), (x + width, y, z), (x, y, z + width)]
-            if k:
+            if prev is not None:
                 water.ring_solid(prev, ring, lerp(col(shade), col("mist"), u * u), caps=(False, False))
             prev = ring
 

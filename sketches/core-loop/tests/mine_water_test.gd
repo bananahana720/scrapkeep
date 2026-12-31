@@ -5,8 +5,8 @@ extends SceneTree
 # (b) it leaves rings there by the metre, alike at 60, 90 and 120 Hz, none when it stands, and they die away.
 # (c) reduced motion: no rings, slower water. (d) stones lie at the edge, on the ground, and none of them is solid.
 # (e) the ball throws the dark drops of still water there, and the tread of dry ground beside it.
-# PLANT --plant-dry -> (a) the rows of the park never reach the water
-# PLANT --plant-stuck -> (b) time does not pass for the rings
+# PLANT --plant-dry -> [every pool of the park is wet in its middle]: (a) the rows of the park never reach the water
+# PLANT --plant-stuck -> [and they die away, at 60 Hz]: (b) time does not pass for the rings
 
 const T := preload("res://tests/support/t.gd")
 const MineWater := preload("res://src/presentation/mine_water.gd")

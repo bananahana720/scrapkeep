@@ -60,6 +60,10 @@ func _enemy(dx: float, dz: float) -> Node3D:
 	return enemy
 
 
+func _shells() -> Array:
+	return _combat.find_children("SiloArtilleryShell*", "", false, false).filter(func(view): return not view.is_queued_for_deletion())
+
+
 func _clear_enemies() -> void:
 	for enemy in _combat.get_tree().get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
@@ -176,9 +180,30 @@ func _run() -> void:
 		target in _struck and kind.rings.size() == Silo.RINGS, "struck %d rings %d" % [_struck.size(), kind.rings.size()])
 	var held: Array = kind.rings.map(func(e): return e["ring"])
 	_struck.clear()
+	var paid: int = _rack.charges
 	_game.events.stage_content_cleared.emit("test")
+	_t.eq("22b and hands back the charge that never fired", _rack.charges, paid + 1)
 	await _sim(1.2)
 	_t.check("23 a stage clear mid wind-up drops the rings and strikes nothing",
 		kind.rings.is_empty() and _struck.is_empty() and held.all(func(r): return not is_instance_valid(r) or r.is_queued_for_deletion()))
+
+	# --- Open Frame fires a press in the air twice: both volleys land, no shell stays in the sky ---
+	_combat.heft_override = RunState.HEFT_CLASS_AT[0]
+	_t.eq("24 no shell hangs in the air before the press", _shells().size(), 0)
+	for id in ["light_frame", "low_rider", "slipstream"]:
+		_game.ctx.run.add_part(id, "test")
+	_player.reset_to(_ground(0.0) + Vector3.UP * 40.0)
+	await _sim(0.1)
+	_rack.charges = 1
+	_rack.bonus = 0
+	_fired.clear()
+	var landed_before: int = kind.strikes
+	_rack.press()
+	await _sim(0.55)
+	_t.check("25 the wind-up ends in the air with Open Frame live", _game.build.maker_fires_twice())
+	_t.eq("26 the hatch counts both volleys", _fired, [[ID, Silo.RINGS * 2]])
+	await _sim(Silo.FALL + 0.1)
+	_t.eq("27 both volleys land", kind.strikes - landed_before, Silo.RINGS * 2)
+	_t.eq("28 and no shell stays in the sky", _shells().size(), 0)
 	_combat.heft_override = -1.0
 	quit(_t.verdict())

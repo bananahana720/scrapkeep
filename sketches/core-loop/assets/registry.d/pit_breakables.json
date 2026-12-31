@@ -131,7 +131,7 @@
    "loader": "src/world/pit_props.gd (World 2 Pit poured ore heap)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_ore_bin.py",
-    "note": "12.4 m wide x 3.25 m tall poured copper ore heap, max slope ~27.6 deg < 30 deg (176 tris, 1 draw)."
+    "note": "3.25 m tall poured copper ore heap, max slope ~27.6 deg < 30 deg, its foot runs out flat to 10.3 m (248 tris, 1 draw)."
    }
   },
   {

@@ -27,6 +27,7 @@ var game
 
 func _initialize() -> void:
 	game = Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()
@@ -151,7 +152,7 @@ func _run() -> void:
 		"inside the footprint x %.1f..%.1f, z %.2f..%.2f" % [X_MIN, X_MAX, Z_MIN, Z_MAX])
 	_check(lo.y >= Y_BOTTOM - 0.001 and hi.y <= Y_TOP + 0.001, "between y %.1f and %.1f (the dish no longer sinks below the floor)" % [Y_BOTTOM, Y_TOP])
 	_check_dish(dish, pts)
-	_check_facing(dish)
+	await _check_facing(dish)
 	_check_paint(dish)
 	print("enemy_deflector_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -175,13 +176,17 @@ func _check_dish(_dish: Node3D, pts: PackedVector3Array) -> void:
 	_check(rim >= 16, "the rebound rim has a bead at the outer radius (%d vertices)" % rim)
 
 
-# The dish turns with the enemy's existing facing (counter.gd _facing, set at commit): its
-# forward-most points lie on the ball's side, whatever the bearing, at full wall pose.
+# The dish turns with the enemy's existing facing (counter.gd _facing, set at commit) over its
+# warning: by the time the wall is fully up its forward-most points lie on the ball's side,
+# whatever the bearing, even from facing straight away.
 func _check_facing(dish: Node3D) -> void:
 	var body := dish.find_child("Body", true, false) as Node3D
 	_check(body.position.is_equal_approx(Vector3(0, -0.165, 0)) and body.scale.is_equal_approx(Vector3(1, 0.85, 1)), "the crew braces behind the released wall")
 	for bearing in [Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-0.6, 0, 0.8)]:
+		dish.rotation.y = atan2(-bearing.x, -bearing.z)
 		dish._facing(bearing)
+		for tick in ceili(dish.warn_seconds * Engine.physics_ticks_per_second) + 1:
+			await physics_frame
 		var centre := Vector3.ZERO
 		var n := 0
 		for p in _points(dish):

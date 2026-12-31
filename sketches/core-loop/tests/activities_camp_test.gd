@@ -184,14 +184,14 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	await _tick(_ground(s.pickup.global_position), 2)
 	_report("named part paid", _game.run.parts.size() == parts_before + 1 and _gained.slice(gained_before) == [named]
 		and _game.run.parts.back() == named, "camp gains %s" % [_gained.slice(gained_before)])
-	_report("usual scrap", _scrap == [180], "scrap facts %s" % [_scrap])
+	_report("a part instead of scrap", _scrap.is_empty(), "scrap facts %s" % [_scrap])
 	activities._finish(s, s.global_position)
 	await _tick(outside, 2)
 	await _tick(_ground(s.global_position), 3)
 	_report("paid once", s.done and s.pickup_taken and s.pickup == null and s.pack == [null, null, null]
 		and get_nodes_in_group("enemy").size() == enemies_before
 		and activities.site("enemy_camp") == s and _gained.size() == gained_before + 1
-		and _scrap == [180] and _done.count("enemy_camp") == done_before + 1, "no rebuild, respawn or second payment in stage")
+		and _scrap.is_empty() and _done.count("enemy_camp") == done_before + 1, "no rebuild, respawn or second payment in stage")
 	_game.flow.retry_stage()
 	await physics_frame
 	var rebuilt = activities.site("enemy_camp")

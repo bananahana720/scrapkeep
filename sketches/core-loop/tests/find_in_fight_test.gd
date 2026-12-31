@@ -34,6 +34,8 @@ const HOLD_S := 5.0
 const MARGIN_S := 1.0
 const CALM_WITHIN_S := 15.0
 const QUIET_S := 0.5
+# On level ground, short of the arches.
+const REST_Z := 115.0
 const FIRST_FIGHT := ["settle", "hold", "repeat_fight", "open"]
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
@@ -226,6 +228,7 @@ func _physics_process(_delta: float) -> bool:
 				# A quick break (RunClock) would stand a third arch on the middle slot too: not this fight's.
 				_game.ctx.build.clock.engaged_at = -1.0
 				_game.flow.warden._die()
+				_rest_before_arches()
 				# The Warden's crowd is really removed (not announced away): the screen's quiet clock then runs.
 				_remove_crowd()
 				# The director would spawn the next crowd at once; this flag is how the tests ask it not to.
@@ -237,7 +240,6 @@ func _physics_process(_delta: float) -> bool:
 		"open":
 			if _opened < 0 and _card_up():
 				_opened = _wait
-				_marked_early = false
 				_report("held card opens", _ceremony().view.card.get("part", "") == _first or _banner().showing(), "%s opens %d frames after the Warden's break" % [_first, _wait])
 				_report("seen only now", _seen_either(_first) and not _marked_early, "%s seen in a record at the frame its first card shows, not before" % _first)
 			if _opened < 0 and _seen_either(_first):
@@ -440,6 +442,11 @@ func _card_life_frames() -> int:
 func _hud_ahead() -> int:
 	var hud = _game.hud
 	return hud.ach_waiting().size() + hud.tune_waiting().size() + (1 if hud._lore_due or hud._lore_left > 0.0 else 0) + (0 if hud._ach_entry.is_empty() else 1)
+
+
+# Nobody steers, and a ball that rolls on goes out through the row of arches: the park would be over before a card is up.
+func _rest_before_arches() -> void:
+	_game.player.reset_to(_game.ctx.terrain.drop_point(0.0, REST_Z, 1.2), Vector3.ZERO)
 
 
 # The Warden's crowd is removed for real, as a stage reset does (the Warden itself stays while it stands).

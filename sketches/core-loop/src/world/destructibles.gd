@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -117,6 +118,7 @@ var consumable_cap := CONSUMABLE_CAP
 
 var _pieces := {}
 var _order: Array[String] = []
+var cells_searched := 0  # the most that one search looked at
 var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
@@ -154,6 +156,7 @@ var _exiting := false
 var _queue: Array[Callable] = []
 var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
+var _flying_material: StandardMaterial3D = null
 var _iron_mat: StandardMaterial3D = null
 var plain_iron_tint: Variant = null
 var _shard_meshes := {}
@@ -167,6 +170,8 @@ var _active_dust: Array[Shard] = []
 var _active_shards: Array[Shard] = []
 var _moving: Array[Piece] = []
 var _dust_mat: ShaderMaterial = null
+# The same dust with the view kept clear round the ball.
+var _clear_dust_mat: ShaderMaterial = null
 var _dust_mesh: ArrayMesh = null
 var _spray_calls := 0
 var _camp_fx_ready := false
@@ -466,7 +471,9 @@ func teardown() -> void:
 	_puff_mesh = null
 	_dust_mesh = null
 	_dust_mat = null
+	_clear_dust_mat = null
 	_material = null
+	_flying_material = null
 	_paid_before = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
@@ -579,11 +586,11 @@ func settle_broken(id: String) -> void:
 
 
 ## `most`: how many of the shared clouds this call may take.
-func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0, most := 10) -> void:
+func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0, most := 10, clear_ball := false) -> void:
 	if _no_visuals or most <= 0:
 		return
 	_ensure_camp_fx_pools()
-	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed, most)
+	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed, most, clear_ball)
 
 
 func on_damage(at: Vector3, radius: float, amount: float, source := "damage", dir := Vector3.FORWARD) -> String:
@@ -821,7 +828,7 @@ func parts_at_work(id: String) -> Array:
 	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
 
 
-func _tick():
+func _tick() -> Variant:
 	return _ctx.get("work_tick") if is_instance_valid(_ctx) else null
 
 
@@ -900,6 +907,13 @@ func shard_pool_size() -> int:
 
 func material() -> StandardMaterial3D:
 	return _material
+
+
+# The one all shards and puffs share. It thins close before the lens.
+func flying_material() -> StandardMaterial3D:
+	if _flying_material == null:
+		_flying_material = LoosePaint.of(_material)
+	return _flying_material
 
 
 func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 1.0 / 60.0) -> void:
@@ -1305,6 +1319,11 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 		_cue.call(at)
 
 
+# [how far off, the machine]: the nearer is struck first. Of two equally far, the first in the tree.
+static func struck_before(a: Array, b: Array) -> bool:
+	return a[0] < b[0] or (a[0] == b[0] and (b[1] as Node).is_greater_than(a[1]))
+
+
 func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, high_energy: bool = false, source: String = "") -> void:
 	var reach := HEAVY_SHRAPNEL_M if high_energy else SHRAPNEL_M
 	var found: Array = []
@@ -1317,12 +1336,12 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 			continue
 		if not radial and away.length() > 0.01 and dir.dot(away.normalized()) < SHRAPNEL_COS:
 			continue
-		found.append([out.length(), enemy.get_instance_id(), enemy, away])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		found.append([out.length(), enemy, away])
+	found.sort_custom(struck_before)
 	var energy_mult := HEAVY_SHRAPNEL_MULT if high_energy else 1.0
 	var force := BASE_FORCE * float(TIER_SCALE[p.tier - 1]) * clampf(speed / maxf(_live_cruise(), 0.01), 0.6, 1.4) * energy_mult
 	for i in mini(found.size(), SHRAPNEL_MAX):
-		var enemy: Object = found[i][2]
+		var enemy: Object = found[i][1]
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var was_baited: bool = enemy.has_method("is_player_baited") and bool(enemy.is_player_baited())
@@ -1330,7 +1349,7 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 		var enemy_pos: Vector3 = enemy.global_position
 		var enemy_kind: String = String(enemy.get("kind")) if enemy.get("kind") != null else ""
 		var enemy_scrap: int = int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0
-		var away: Vector3 = found[i][3]
+		var away: Vector3 = found[i][2]
 		var flat_push := away.normalized() if away.length() > 0.01 else dir
 		if high_energy and not radial and dir.length_squared() > 0.0001:
 			flat_push = flat_push.lerp(dir.normalized(), 0.35).normalized()
@@ -1467,11 +1486,23 @@ func _cells_of(box: AABB) -> Array[Vector3i]:
 	return out
 
 
+# A reach can grow without end, and the cells of its box with the cube of it. The yard's own cells cannot.
+func _filled_cells(box: AABB) -> Array:
+	var wide := box.size / CELL_M
+	if wide.x * wide.y * wide.z < float(_grid.size()):
+		return _cells_of(box)
+	var lo := Vector3i((box.position / CELL_M).floor())
+	var hi := Vector3i((box.end / CELL_M).floor())
+	return _grid.keys().filter(func(cell: Vector3i) -> bool: return cell.clamp(lo, hi) == cell)
+
+
 func _near(a: Vector3, b: Vector3, reach: float) -> Array[Piece]:
 	var box := AABB(a, Vector3.ZERO).expand(b).grow(reach)
 	var seen := {}
 	var out: Array[Piece] = []
-	for cell in _cells_of(box):
+	var cells := _filled_cells(box)
+	cells_searched = maxi(cells_searched, cells.size())
+	for cell in cells:
 		for p in _grid.get(cell, []):
 			if not seen.has(p.id):
 				seen[p.id] = true
@@ -1568,12 +1599,17 @@ func _register(row: Dictionary) -> Piece:
 		elif row.has("stays"):
 			p.remains = _model_stump(row["parts"], foot, row["stays"])
 		if p.remains != null:
+			LoosePaint.wear_left(p.remains)
 			add_child(p.remains)
 		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
 		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	for spec: Variant in p.fly_parts:
+		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
+		if part is Node3D:
+			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
@@ -1672,6 +1708,7 @@ func _slice(budget_usec: int) -> void:
 
 func _make_material() -> void:
 	_material = Kit.material()
+	_flying_material = null
 	Palette.surface_grain(_material)
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
 	_material.albedo_texture = plate if plate != null else Palette.painted_texture()
@@ -1749,7 +1786,7 @@ func _make_pooled(list: Array, puff: bool) -> void:
 	s.node = MeshInstance3D.new()
 	s.node.name = ("Puff%d" if puff else "Shard%d") % list.size()
 	s.node.mesh = _puff_mesh if puff else _shard_meshes.get("scrap")
-	s.node.material_override = _material
+	s.node.material_override = flying_material()
 	s.node.visible = false
 	s.node.scale = Vector3.ONE * SPECK
 	s.node.top_level = true
@@ -1834,6 +1871,8 @@ func _ensure_camp_fx_pools() -> void:
 	if _dust_mat == null:
 		_dust_mat = ShaderMaterial.new()
 		_dust_mat.shader = BREAK_DUST_SHADER
+		_clear_dust_mat = _dust_mat.duplicate()
+		_clear_dust_mat.set_shader_parameter("clear_ball", true)
 	var holder := get_node_or_null("CampDustPool") as Node3D
 	if holder == null:
 		holder = Node3D.new()
@@ -1939,6 +1978,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		part.top_level = true
 		part.global_transform = xf
 		part.visible = true
+		LoosePaint.wear(part)
 		var cd := CampDebris.new()
 		cd.node = part
 		cd.live = true
@@ -1962,7 +2002,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		_camp_debris.append(cd)
 
 
-func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float, most := 10) -> void:
+func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float, most := 10, clear_ball := false) -> void:
 	if _dust_clouds.is_empty():
 		return
 	var calm := MotionPrefs.reduced_motion
@@ -1988,6 +2028,7 @@ func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vec
 		# Start fast forward along the ball's path and roll slightly upward while thinning out.
 		var push := maxf(speed, 10.0) * (0.12 if calm else _fx.randf_range(0.32, 0.65))
 		pick.vel = fwd * push + right * _fx.randf_range(-2.6, 2.6) + Vector3.UP * _fx.randf_range(1.1, 2.5)
+		pick.node.material_override = _clear_dust_mat if clear_ball else _dust_mat
 		pick.node.position = pick.pos
 		pick.node.scale = Vector3.ONE * pick.base
 		pick.node.set_instance_shader_parameter("cloud_tint", tint)

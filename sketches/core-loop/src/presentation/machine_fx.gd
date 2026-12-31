@@ -127,6 +127,7 @@ var _hits_window := 0
 var _hits_clock := 0.0
 var _words: Array = []
 var _word_root: Node3D
+var _word_guard: PlayerFx.PauseGuard
 var _room = null
 var _word_next := 0
 var _last_word := -INF
@@ -167,9 +168,9 @@ func setup(ctx_ref) -> void:
 	_word_root = Node3D.new()
 	_word_root.name = "Words"
 	root.add_child(_word_root)
-	var pause_guard := PlayerFx.PauseGuard.new()
-	pause_guard.root = _word_root
-	add_child(pause_guard)
+	_word_guard = PlayerFx.PauseGuard.new()
+	_word_guard.root = _word_root
+	add_child(_word_guard)
 	for i in WORD_POOL:
 		_words.append(_make_word())
 	var view := MeshInstance3D.new()
@@ -231,37 +232,20 @@ func clear() -> void:
 		_cable_mesh.clear_surfaces()
 
 
-var _horde_fire_frame := -1
-var _horde_fire_count := 0
-
-
-func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P5") -> int:
+# `near_left`: how strongly its motes stay to be seen, small, right before the lens.
+func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P5", near_left := 0.0) -> int:
 	if root == null or not root.is_inside_tree():
 		return 0
 	var fired := 0
-	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
-	var phys_frame := Engine.get_physics_frames()
-	if horde_on and phys_frame != _horde_fire_frame:
-		_horde_fire_frame = phys_frame
-		_horde_fire_count = 0
 	for id in effects:
-		if horde_on and _horde_fire_count >= 2:
-			break
 		var count := _thin(int(effects[id]), _class_of(id, cls))
 		if count <= 0 or not _fx.has(id) or FxLibrary.SPECS[id]["attach"] != "world":
 			continue
 		var pool: Array = _fx[id]
 		var p: GPUParticles3D = pool[_fx_next[id]]
 		_fx_next[id] = (_fx_next[id] + 1) % pool.size()
-		if horde_on and p.has_meta("_last_fire_frame") and int(p.get_meta("_last_fire_frame")) == phys_frame:
-			spawned[id] = spawned.get(id, 0) + 1
-			fired += 1
-			continue
-		if horde_on:
-			p.set_meta("_last_fire_frame", phys_frame)
-			_horde_fire_count += 1
 		var fx_style := 2.0 if id == "phase_ring" and tint == Palette.ANCIENT else -1.0
-		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style)
+		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style, near_left)
 		spawned[id] = spawned.get(id, 0) + 1
 		fired += 1
 	return fired
@@ -271,6 +255,12 @@ static func _class_of(id: String, cls: String) -> String:
 	if cls == "P1":
 		return cls
 	return "P7" if id in ["steam_puff", "steam_jet", "seam_motes"] else cls
+
+
+# The bursts of one kind, the longest ago first and the newest last.
+func bursts(id: String) -> Array:
+	var next: int = _fx_next[id]
+	return _fx[id].slice(next) + _fx[id].slice(0, next)
 
 
 func _thin(count: int, cls: String) -> int:
@@ -329,6 +319,10 @@ func _make_word() -> Dictionary:
 	label.visible = false
 	_word_root.add_child(label)
 	return {"node": label, "t": INF, "life": WORD_LIFE, "at": Vector3.ZERO, "scale": 1.0, "candy": false}
+
+
+func hide_words() -> void:
+	_word_guard.hide_root()
 
 
 static func word_label() -> Label3D:
@@ -439,7 +433,7 @@ func _ball_rect(cam: Camera3D) -> Rect2:
 	return Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim) * CROWD_BALL_MARGIN)
 
 
-func _free_spot(room, width_px: float, at: Vector3, size: float, crowd_hit := false):
+func _free_spot(room, width_px: float, at: Vector3, size: float, crowd_hit := false) -> Variant:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null or cam.is_position_behind(at):
 		return at
@@ -540,15 +534,35 @@ func _on_spawned(enemy: Node3D, kind: String) -> void:
 		for id in presence:
 			follow(id, enemy, int(presence[id]), _lift(enemy) + 0.6)
 	else:
-		fire(MOMENTS[family]["arrive"], at)
+		# An ancient machine arrives without a sound or a sign at the edge, so its motes never go out altogether.
+		fire(MOMENTS[family]["arrive"], at, Color.TRANSPARENT, "P5", 1.0 if family == "ancient" else 0.0)
 		_note("arrive", family, at)
 	if enemy.has_signal("attack_phase"):
 		enemy.attack_phase.connect(_on_phase.bind(enemy, family))
+	var machine = enemy.get("machine")
+	if is_instance_valid(machine) and not machine.puffed.is_connected(_on_puffed):
+		machine.puffed.connect(_on_puffed)
 	if enemy.has_signal("special_tell"):
 		enemy.connect("special_tell", _on_special_tell.bind(enemy))
 	if enemy.has_signal("died"):
 		enemy.died.connect(_on_died.bind(enemy, kind, family))
 	enemy.tree_exiting.connect(_forget.bind(enemy))
+
+
+# Beyond this a puff of a waiting machine is smaller than a mark on the picture.
+const PUFF_SEEN_M := 60.0
+
+
+func _on_puffed(pipe: Node3D) -> void:
+	if reduced_motion or pipe == null or not pipe.is_visible_in_tree():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and camera.global_position.distance_to(pipe.global_position) < PUFF_SEEN_M:
+		# Small and dark, unlike the white steam of a machine that winds up.
+		var pool: Array = _fx["steam_puff"]
+		var puff: GPUParticles3D = pool[_fx_next["steam_puff"]]
+		_fx_next["steam_puff"] = (_fx_next["steam_puff"] + 1) % pool.size()
+		FxLibrary.fire(puff, "steam_puff", "enemy_struck", 2, pipe.global_position, Palette.CHARCOAL)
 
 
 func _forget(enemy: Node3D) -> void:
@@ -613,9 +627,6 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy" or DullHit.futile(ctx, enemy):
 		return
-	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
-	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):
-		return
 	var id := enemy.get_instance_id()
 	if _clock - float(_last_hit.get(id, -INF)) < HIT_GAP:
 		return
@@ -636,10 +647,6 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if heavy and not PlayerFx.rout_owns_hit(enemy) and not enemy.has_meta(BossRules.QUIET_HITS):
 		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
 		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
-
-
-var _death_fx_frame := -1
-var _death_fx_count := 0
 
 
 func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: String) -> void:
@@ -669,19 +676,8 @@ func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: Str
 		special_moment(special, SpecialCues.break_moment(enemy), enemy, at)
 		return
 	var lifted := at + Vector3.UP * 0.8
-	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
-	var pframe := Engine.get_physics_frames()
-	if not horde_on:
-		fire(MOMENTS[family]["death"], lifted)
-		_note("death", family, at)
-	else:
-		if pframe != _death_fx_frame:
-			_death_fx_frame = pframe
-			_death_fx_count = 0
-		if _death_fx_count < 2:
-			_death_fx_count += 1
-			fire(MOMENTS[family]["death"], lifted)
-			_note("death", family, at)
+	fire(MOMENTS[family]["death"], lifted)
+	_note("death", family, at)
 	var elite := kind == "miniboss" or String(enemy.get_meta("elite_affix", "")) != ""
 	if elite:
 		fire(MOMENTS[family]["chunk"], lifted, Color.TRANSPARENT, "P1")
@@ -864,7 +860,7 @@ func _sample_arrivals() -> void:
 			_arrivals.erase(key)
 
 
-func _director():
+func _director() -> Variant:
 	if director_ref != null:
 		return director_ref
 	var presentation := get_parent()
@@ -1056,8 +1052,6 @@ func _run_queue() -> void:
 
 
 var _sample_phase := 0
-var _mfx_horde_accum := 0.0
-var _mfx_last_pframe := 0
 var _fx_sweep_step := 0
 
 
@@ -1065,22 +1059,8 @@ func _process(delta: float) -> void:
 	if root == null:
 		return
 	_clock += delta
-	var horde_on: bool = is_instance_valid(root) and bool(root.get_meta("horde_active", false))
-	var step_delta := delta
-	if horde_on:
-		_mfx_horde_accum += delta
-		var pframe := Engine.get_physics_frames()
-		var phys_ticks := pframe - _mfx_last_pframe
-		var ran_phys := phys_ticks != 0
-		_mfx_last_pframe = pframe
-		if _mfx_horde_accum < ((0.140 if phys_ticks >= 2 else 0.088) if ran_phys else 0.032):
-			return
-		step_delta = _mfx_horde_accum
-		_mfx_horde_accum = 0.0
-	else:
-		_mfx_horde_accum = 0.0
 	reduced_motion = EnemyMotion.motion_scale <= 0.0
-	_sample -= step_delta
+	_sample -= delta
 	if _sample <= 0.0:
 		_sample = SAMPLE_SECONDS * 0.5
 		_sample_phase = (_sample_phase + 1) & 1
@@ -1129,9 +1109,9 @@ func _process(delta: float) -> void:
 			if slot["node"].visible:
 				slot["node"].visible = false
 			continue
-		slot["t"] += step_delta
+		slot["t"] += delta
 		_draw_word(slot)
-	_draw_cables(step_delta)
+	_draw_cables(delta)
 
 
 func alive_follows() -> int:

@@ -288,13 +288,6 @@ func _build_tool() -> void:
 	_play("idle")
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 func _build_model() -> void:
 	_model = (load(MODEL) as PackedScene).instantiate()
 	_model.name = "LinkerModel"
@@ -302,8 +295,8 @@ func _build_model() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
-	_dress_painted(_material)
-	var painted := _dress_painted(Palette.solid(Color.WHITE))
+	EnemyModelKit.dress_plate(_material)
+	var painted := EnemyModelKit.dress_plate(Palette.solid(Color.WHITE))
 	painted.vertex_color_use_as_albedo = true
 	for found in _model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := found as MeshInstance3D
@@ -315,7 +308,7 @@ func _build_model() -> void:
 			if slot == "fleet_paint":
 				mesh.set_surface_override_material(i, _material)
 			elif slot == "requisition_tag" and mesh.name == "LinkerCable":
-				_cable_material = _dress_painted(Palette.solid(Color.WHITE))
+				_cable_material = EnemyModelKit.dress_plate(Palette.solid(Color.WHITE))
 				_cable_material.vertex_color_use_as_albedo = true
 				Palette.brass_finish(_cable_material)
 				mesh.set_surface_override_material(i, _cable_material)

@@ -604,9 +604,13 @@ export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT 
       { encoding: "utf8" },
     );
     if (res.status !== 0) {
-      spawnSync("git", ["-C", repo, "merge", "--abort"], { encoding: "utf8" });
+      const abort = spawnSync("git", ["-C", repo, "merge", "--abort"], { encoding: "utf8" });
       const why = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-6).join("\n");
-      throw new Error(`git refused to merge ${meta.branch} into ${base}:\n${why}`);
+      const abortNote =
+        abort.error || abort.status !== 0
+          ? `\nmerge --abort also failed: ${abort.error ? abort.error.message : String(abort.stderr ?? "").trim()}`
+          : "";
+      throw new Error(`git refused to merge ${meta.branch} into ${base}:\n${why}${abortNote}`);
     }
   }
   const shaMain = git(["rev-parse", "HEAD"], repo);

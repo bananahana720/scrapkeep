@@ -671,6 +671,11 @@ func _circle(to_ball: Vector3) -> Vector3:
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
 
 
+# A jump aside ends at the wall it meets.
+func _committed() -> bool:
+	return state not in [State.CHASE, State.RECOVER] or super()
+
+
 # Lean, hop, stand there off balance. A hit or something in the way ends it early.
 func _step_aside(delta: float) -> void:
 	if _knocked_speed() >= 1.0:
@@ -904,7 +909,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 		_end_attack(State.RECOVER)
 
 
-func _real_player():
+func _real_player() -> Variant:
 	if target == null:
 		return null
 	return target.get("player") if "player" in target else target
@@ -958,7 +963,7 @@ func _air_parry(kill_now: bool) -> void:
 			fwd = _flat(player.ball_position() - global_position)
 		if fwd.length() < 0.1:
 			fwd = Vector3.FORWARD
-		var step := maxf(get_physics_process_delta_time(), 1.0 / 90.0)
+		var step := maxf(get_physics_process_delta_time(), 1.0 / Engine.physics_ticks_per_second)
 		if player.has_method("add_external_accel"):
 			player.add_external_accel((fwd.normalized() * AIR_PARRY_KICK + Vector3.UP * 3.0) / step)
 		if player.has_method("refresh_air"):
@@ -1114,6 +1119,19 @@ func _pose() -> void:
 				node.transform = body_pose * rest * ears * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
 			_:
 				node.transform = _boots.shoulders * rest if _boots != null else rest
+
+
+# Its back is solid for the ball. On its own way it is no part of the body: to test it
+# against the park in every step is dear. Only out of iron it comes whole.
+func _slide_body() -> void:
+	if _fresh_near or iron_exit.inside:
+		super()
+		return
+	for owner_id in _rear:
+		shape_owner_set_disabled(owner_id, true)
+	super()
+	for owner_id in _rear:
+		shape_owner_set_disabled(owner_id, false)
 
 
 # The body never turns, only its picture does. The solid at its back goes after the picture and waits for the ball. Out

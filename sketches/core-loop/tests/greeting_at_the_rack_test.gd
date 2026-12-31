@@ -48,8 +48,11 @@ func _greeted() -> void:
 	_game.flow.choose_class(0)
 	await process_frame
 	_game.world.activities.finish_build()
-	# The cold open's words come before the greeting, and this test is not about them.
+	# The cold open's words come before the greeting and are the one voice of a quiet start (first_words_test). This test
+	# is not about either.
 	_game.presentation.flourish.stop_all()
+	_game.hud.first_words.begin({}, true)
+	_game.ctx.screen_busy.only_speech = false
 	var waited := 0.0
 	while not shop.bubble.greeting() and waited < 15.0:
 		_game.player.reset_to(_rack_at() + Vector3(0.0, 40.0, 0.0))

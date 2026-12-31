@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   hurt, a wall does nothing, the ball keeps its speed;
 # - "hang them up": hooking a machine and then a wall sends the machine to the wall, where it hangs for
 #   some seconds and then drops, two machines do nothing; at 60, 90 and 120 Hz.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [the last one flies at 60 Hz], [the machine flies to the wall at 60 Hz]: both sides are played without the turn
 
 const PATCH := "line_splicer"
 const CRASH := "turn_p_crash"

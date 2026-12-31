@@ -46,6 +46,10 @@ const STRIDE_RAMP := 0.15
 const GUN_SHOVE := 4.0
 const GAIT_SKIP := ["linker"]
 const STAGGER_WINDOW := 1.25
+# Half a turn of the model: this long before it may strike again it looks round, whatever is left of the time.
+const LOOK_ROUND_S := PI / EnemyGait.TURN_RATE
+# How far it sinks meanwhile, against the slump of a stunned one.
+const LOOK_ON_SLUMP := 0.6
 const STATE_PRIORITY := [0, 1, 3]
 const KNOCK_PRIORITY := 2
 const BREAK_PRIORITY := 4
@@ -59,6 +63,7 @@ const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "la
 const SPENT_S := 0.6
 # So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
 const HELD_GAP := 0.5
+const HELD_NEAR := Tuning.RADIUS + HELD_GAP
 const HELD_REACH := 6.0
 const LET_OUT_MPS := 12.0
 # Held back this long, or no further than STANDS_M in that time, a machine goes another way.
@@ -120,6 +125,9 @@ var _stun_tick := -1
 var staggers := 0
 var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
+var _look_on := 0.0
+var _look_on_left := 0.0
+var _keeps_to_mark := false
 
 var bounty_home := Vector3.INF
 var bounty_wake := 30.0
@@ -143,6 +151,9 @@ var _rim_parts: Array[int] = []
 # Its solid parts from enemy_footprint.gd, and the same again for a kind that lays one down or swings one away.
 var _solid_parts: Array[int] = []
 var _loose_parts: Array[int] = []
+# Which of its parts are too thin for a solid, and the size it had when that was looked up.
+var _thin_parts: Array = []
+var _thin_at := 0.0
 # Counted by the machine itself, so the same fight goes the same way whenever it starts.
 var _fit_turn := 0
 var _spent_left := 0.0
@@ -175,6 +186,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_stun_tick = -1
 	staggers = 0
 	recover_left = 0.0
+	look_on_after_miss(0.0)
 	bounty_home = Vector3.INF
 	bounty_woken = false
 	bounty_met = false
@@ -257,7 +269,7 @@ func _level_solid() -> void:
 # Whether this part of its solid is not there just now. The part names the poses of the blow it belongs to. Told by the
 # fight and not by the picture, so the same fight goes the same way however the machine is drawn.
 func solid_part_out(part: String) -> bool:
-	return not solid_pose() in part.split(" ")
+	return not part.contains(solid_pose())
 
 
 func solid_pose() -> String:
@@ -276,7 +288,11 @@ func ground_height(at: Vector3) -> float:
 # Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
 func fit_solid(clear: float) -> void:
 	if not _loose_parts.is_empty():
-		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn)
+		var size := global_basis.y.length()
+		if not is_equal_approx(size, _thin_at):
+			_thin_at = size
+			_thin_parts = Footprint.thin_parts(kind, size)
+		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn, _thin_parts)
 		_fit_turn += 1
 
 
@@ -368,6 +384,36 @@ func recovering() -> bool:
 	return recover_left > 0.0
 
 
+# From now on the model keeps looking along a charge that hit nothing for this long, and shows its back. Only the
+# look: steps, attacks and pauses stay as they are. 0: it looks round at once, as every machine does unasked.
+func look_on_after_miss(seconds: float) -> void:
+	_look_on = seconds
+	_look_on_left = minf(_look_on_left, seconds)
+
+
+func looking_on() -> bool:
+	return _look_on_left > 0.0 and _rest > LOOK_ROUND_S
+
+
+# False if nobody asked for it.
+func _look_along_miss() -> bool:
+	_look_on_left = _look_on
+	if _look_on > 0.0 and _gait != null:
+		_gait.committed()
+	return _look_on > 0.0
+
+
+# The body turns to its mark during the warning. The model of one that may have looked on goes there ahead of it, to the
+# end of the warning, whatever becomes of its part meanwhile.
+func _look_at_mark() -> void:
+	if _keeps_to_mark and _gait != null and is_finite(_aim_yaw):
+		_gait.aim(_aim_yaw)
+
+
+func _hang_share() -> float:
+	return LOOK_ON_SLUMP if phase == Phase.ROAM and looking_on() else 0.0
+
+
 func _configure(threat: float) -> void:
 	_set_health(40.0 * threat)
 
@@ -398,6 +444,11 @@ func windup_run() -> float:
 
 func _live(_delta: float) -> bool:
 	return true
+
+
+# A strike that nothing broke off, just before it ends.
+func _ran_its_course() -> void:
+	pass
 
 
 func _on_end() -> void:
@@ -580,6 +631,7 @@ func _step_timers(delta: float) -> void:
 	if phase == Phase.ROAM:
 		_rest -= delta
 		recover_left = maxf(0.0, recover_left - delta)
+		_look_on_left = maxf(0.0, _look_on_left - delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -599,6 +651,10 @@ func work_at(spot: Vector3, machine: Vector3) -> void:
 	if phase == Phase.ROAM and not stunned() and rally_to(spot, 0.3):
 		_work_face = machine
 		_rest = maxf(_rest, 0.45)
+
+
+func _committed() -> bool:
+	return phase != Phase.ROAM or super()
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
@@ -621,7 +677,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_move(delta, Vector3.ZERO)
 			else:
 				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
-				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
+				# In its pause after a blow it stands still for the ball, also on the side the way out leads to.
+				if walk_speed > 0.0 and not open and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
@@ -633,7 +690,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
-			var watches := _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5
+			var watches := _gait != null and not looking_on() and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5
 			if kind in TURNS_WHOLE:
 				_aim_yaw = _facing_yaw(seek) if watches else INF
 			elif watches:
@@ -645,6 +702,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				AttackBudget.withdraw(self)
 		Phase.WARN:
 			_stride = Vector3.ZERO
+			_look_at_mark()
 			_move(delta, Vector3.ZERO)
 			var tele := telegraph()
 			if tele != null:
@@ -665,7 +723,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				asks.append(BREAK_PRIORITY)
 			if _knocked_speed() >= interrupt_speed():
 				asks.append(KNOCK_PRIORITY)
-			if resolve_interrupt(asks) >= 0 or not _live(delta) or _t >= live_seconds:
+			if resolve_interrupt(asks) >= 0:
+				_end()
+			elif not _live(delta) or _t >= live_seconds:
+				_ran_its_course()
 				_end()
 	_pose()
 	if _eye != null:
@@ -717,7 +778,10 @@ func _idle(delta: float) -> void:
 # The machine gives way, never the ball: with the ball held between two machines, each goes away from the other, and a
 # knock carries it that way too.
 func _move(delta: float, desired: Vector3) -> void:
-	var out := _off_a_held_ball()
+	var out := Vector3.ZERO
+	# Most stand too far from the ball to hold it: that is asked first.
+	if lod_tier == LodTier.NEAR and target != null and global_position.distance_to(_real_ball()) <= maxf(body_reach, radius) + HELD_NEAR:
+		out = _off_a_held_ball()
 	if out != Vector3.ZERO:
 		if _knocked_speed() >= 1.0:
 			# Never so fast that parting itself breaks off its blow.
@@ -726,18 +790,18 @@ func _move(delta: float, desired: Vector3) -> void:
 	super(delta, desired)
 
 
+# Only for one that is near the ball.
 func _off_a_held_ball() -> Vector3:
-	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or _movement_index == null or target == null:
+	if not kind in TURNS_WHOLE or _movement_index == null:
 		return Vector3.ZERO
 	var ball := _real_ball()
-	var near := Tuning.RADIUS + HELD_GAP
-	if global_position.distance_to(ball) > maxf(body_reach, radius) + near or Footprint.body_gap(self, ball, radius) > near:
+	if Footprint.body_gap(self, ball, radius) > HELD_NEAR:
 		return Vector3.ZERO
 	var out := Vector3.ZERO
 	for other: Node3D in _movement_index.query_radius(ball, HELD_REACH, 0.0, self):
 		var apart := (global_position - other.global_position) * Vector3(1.0, 0.0, 1.0)
 		var between := apart.dot(ball - other.global_position) > 0.0 and apart.dot(global_position - ball) > 0.0
-		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= near:
+		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= HELD_NEAR:
 			out += apart.normalized()
 	return out.normalized()
 
@@ -812,6 +876,9 @@ func _warn(to_ball: Vector3) -> void:
 	phase = Phase.WARN
 	if _gait != null:
 		_gait.hold()
+	_look_on_left = 0.0
+	_keeps_to_mark = _look_on > 0.0
+	_look_at_mark()
 	_t = 0.0
 
 
@@ -955,7 +1022,7 @@ func _ahead(seconds: float, reach: float) -> Vector3:
 	return at + on.limit_length(reach)
 
 
-func _player():
+func _player() -> Variant:
 	return holds.player if holds != null else null
 
 
@@ -985,6 +1052,7 @@ func reset_for_pool() -> void:
 	_rest = 0.0
 	stun_left = 0.0
 	recover_left = 0.0
+	look_on_after_miss(0.0)
 	broken_by = ""
 	caught_live = 0
 	bounty_home = Vector3.INF
@@ -1031,10 +1099,6 @@ func _build_crew() -> void:
 	for side in [-1.0, 1.0]:
 		_accent(_ear_mesh(), Palette.CHARCOAL, 0.0, Vector3(side * 0.2, CREW_HALF + 0.55, 0.0), _crew)
 	_accent(CraftGeo.bevel_box(TAG_SIZE, 0.02), Palette.BRASS, 0.8, Vector3(0.0, 0.3, CREW_RADIUS + 0.02), _crew)
-
-
-func _tool_material(color := Palette.CHARCOAL, energy := 0.0) -> StandardMaterial3D:
-	return Palette.solid(color, energy)
 
 
 func _box(size: Vector3, color: Color, at: Vector3, energy := 0.0, parent: Node3D = self) -> MeshInstance3D:

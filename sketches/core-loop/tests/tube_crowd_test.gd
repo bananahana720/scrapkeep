@@ -12,9 +12,12 @@ const T := preload("res://tests/support/t.gd")
 const STAGE := 4
 const CROWD := 42
 
+const RATES := [60, 90, 120]
+
 var _t := T.new("tube_crowd_test")
 var _game
 var _ball := Vector3.ZERO
+var _way: WaterTube.Course
 
 
 func _initialize() -> void:
@@ -43,14 +46,22 @@ func _run() -> void:
 	_game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	var row: Dictionary = _game.ctx.terrain.map().park.contraption_rows.filter(
 			func(r): return r.kind == WaterTube.KIND and float(r.roof) > 0.0 and not r.has("return_m"))[0]
-	var way := WaterTube.Course.new(row)
-	_ball = way.frame(way.total * 0.75).origin
+	_way = WaterTube.Course.new(row)
+	_ball = _way.frame(_way.total * 0.75).origin
 	await _frames(30)
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _pass("%d Hz: " % hz)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _pass(rate: String) -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	var crew := []
 	for i in CROWD:
-		var spot: Transform3D = way.frame(way.total * lerpf(0.68, 0.2, float(i) / CROWD))
+		var spot: Transform3D = _way.frame(_way.total * lerpf(0.68, 0.2, float(i) / CROWD))
 		var unit = _game.combat.spawn_enemy("chaser", spot * Vector3(2.0 * (i % 3 - 1), 0.0, 0.0))
 		unit.hp = 1000000.0
 		crew.append(unit)
@@ -63,9 +74,7 @@ func _run() -> void:
 				continue
 			middle += int(crew[i].lod_tier != 0)
 			var at: Vector3 = crew[i].global_position
-			if way.locate(at).x < way.total and not way.contains(at, 1.0) and not out.has(i):
+			if _way.locate(at).x < _way.total and not _way.contains(at, 1.0) and not out.has(i):
 				out[i] = [tick, crew[i].lod_tier, at]
-	_t.check("a part of the crowd is in the outer ranks", middle > 0, "%d unit ticks" % middle)
-	_t.check("nobody leaves the tube through its wall", out.is_empty(), "%d of %d: %s" % [out.size(), CROWD, str(out).left(200)])
-	_game.free()
-	quit(_t.verdict())
+	_t.check(rate + "a part of the crowd is in the outer ranks", middle > 0, "%d unit ticks" % middle)
+	_t.check(rate + "nobody leaves the tube through its wall", out.is_empty(), "%d of %d: %s" % [out.size(), CROWD, str(out).left(200)])

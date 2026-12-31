@@ -3,6 +3,7 @@ extends RefCounted
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Parts := preload("res://src/build/parts.gd")
 
 
 const STEAM_RADIUS := 7.0
@@ -218,7 +219,7 @@ func _step_splinters() -> void:
 			var fx = _effects()
 			if fx != null:
 				fx.arc(s["where"] + Vector3.UP * 1.5, target.global_position + Vector3.UP * 0.6, Palette.VERDIGRIS)
-			build.item_hit(target, float(s["damage"]) / maxf(0.01, build.sheet.mod("weapon_damage")))
+			build.share_hit(target, float(s["damage"]))
 			note_fire("noticed", target, target.global_position)
 			fired += 1
 			if horde_on and fired >= 1:
@@ -321,7 +322,8 @@ func _on_landed(impact: float) -> void:
 func _on_part_gained(part_id: String, source: String) -> void:
 	var was_live := _live_without(part_id, MakerSets.MOSS)
 	refresh()
-	if not was_live or not _spare_armed or source in MOSS_SOURCES_SKIPPED or MakerSets.maker_of(part_id) == "":
+	if not was_live or not _spare_armed or source in MOSS_SOURCES_SKIPPED or MakerSets.maker_of(part_id) == "" \
+			or Parts.stacked_out(part_id, ctx.run.parts):
 		return
 	_spare_armed = false
 	ctx.run.add_part(part_id, "spare")
@@ -335,5 +337,5 @@ func _live_without(part_id: String, maker: String) -> bool:
 	return int(counted_before.get(maker, 0)) >= int(MakerSets.SETS[maker]["pieces"])
 
 
-func _effects():
+func _effects() -> Variant:
 	return ctx.spawner.get("effects") if ctx.spawner != null else null

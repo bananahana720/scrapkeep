@@ -16,11 +16,11 @@ extends SceneTree
 # (k) every solid of the line has the place and size it was tuned with, and nothing of the picture is solid.
 # (l) a hit moves each machine and it comes back to where it stood; the arm on the first machine points at the one that is
 #     called after it, hangs while the first is called, and moves alike at 60, 90 and 120 Hz.
-# PLANT --plant-fat -> (k) one solid is a centimetre wider
-# PLANT --plant-shut -> (b) the bin asks for more hits than the line has
-# PLANT --plant-deaf -> (g) the boost key never reaches the machine
-# PLANT --plant-blind -> (j) nobody looks what stands between the lens and a ball behind a machine
-# PLANT --plant-still -> (h) the mouth never gets its time
+# PLANT --plant-fat -> [the solids of the buffer are the tuned ones]: (k) one solid is a centimetre wider
+# PLANT --plant-shut -> [a full line pours the bin]: (b) the bin asks for more hits than the line has
+# PLANT --plant-deaf -> [a boost +0.03 s from the touch throws along the aim, and farther]: (g) the boost key never reaches the machine
+# PLANT --plant-blind -> [a ball behind the tipple is seen through it]: (j) nobody looks what stands between the lens and a ball behind a machine
+# PLANT --plant-still -> [the mouth beats with nobody near, alike at every rate]: (h) the mouth never gets its time
 
 const T := preload("res://tests/support/t.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
@@ -287,6 +287,25 @@ func _lens(row: Dictionary) -> void:
 			line.see_through(hub + side * 6.0, hub + side * 4.0, 1.0 / rate)
 			ticks += 1
 		_t.check("the arm never blinks, at %d Hz" % rate, absf(float(ticks) / rate - 0.3) < 0.03, "%.2f s" % (float(ticks) / rate))
+	var out_of_sight := func(): return line.find_children("*", "GeometryInstance3D", true, false).filter(func(part):
+		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY).size()
+	for rate: int in [60, 90, 120]:
+		line.clear_view(tipple.to_global(Vector3(1.0, 5.0, 1.8)), tipple.to_global(Vector3(0.0, 1.0, -7.0)), 1.0 / rate)
+		var before: int = out_of_sight.call()
+		var away := hub + Vector3.UP * 1000.0
+		@warning_ignore("integer_division")
+		for i in rate / 2 if not T.plant_active("--plant-stuck") else 0:
+			line.clear_view(away, away + Vector3.RIGHT * 8.0, 1.0 / rate)
+		_t.check("a lens gone far away at once leaves nothing out, at %d Hz" % rate, before > 0 and out_of_sight.call() == 0, "%d, then %d" % [before, out_of_sight.call()])
+	# Far away nothing is asked, so no piece may stand that far from every machine, with room for lens and ball.
+	var stands: Array = row["machines"].map(func(m): return line.get_node(String(m["id"])).global_position)
+	var furthest := 0.0
+	for part: GeometryInstance3D in line.find_children("*", "GeometryInstance3D", true, false):
+		if line.deck.is_ancestor_of(part) or part.get_path().get_concatenated_names().contains("/Bin"):
+			continue
+		var box := part.global_transform * part.get_aabb()
+		furthest = maxf(furthest, stands.map(func(at): return at.distance_to(box.get_center()) + box.size.length() * 0.5).min())
+	_t.check("every piece of a machine stands near one", furthest > 1.0 and furthest < line.VIEW_M - 50.0, "%.1f m at most" % furthest)
 	line.see_through(line.mouth.to_global(Vector3(3.0, 4.0, 3.0)), line.mouth.to_global(Vector3(0.0, 1.0, 8.0)))
 	_t.check("the mouth that asks stays in the picture", not line.mouth.find_children("*", "GeometryInstance3D", true, false).any(func(part):
 		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))

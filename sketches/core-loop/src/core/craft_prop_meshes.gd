@@ -30,7 +30,7 @@ static func apply_paint(root: Node3D) -> int:
 		if mesh == null:
 			continue
 		if not _painted.has(mesh):
-			var painted: Mesh
+			var painted: Mesh = null
 			var surfaces := 0
 			for i in mesh.get_surface_count():
 				var base := mesh.surface_get_material(i) as StandardMaterial3D
@@ -55,7 +55,7 @@ static func apply_paint(root: Node3D) -> int:
 
 
 static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24, emission_energy := 0.0, tag := "", use_plate := true, tile_m := 3.2) -> StandardMaterial3D:
-	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m]
+	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f:%d" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m, int(FlashGuard.on)]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var mat := StandardMaterial3D.new()
@@ -261,6 +261,10 @@ static func _bevel_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: fl
 			xf * (center + Vector3(c1 * bot_r, bot_y, s1 * bot_r)),
 			xf * (center + Vector3(c0 * bot_r, bot_y, s0 * bot_r)),
 			(xf.basis * Vector3.DOWN).normalized(), uv_scale)
+
+
+static func bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 16, bevel := 0.02, uv_scale := 0.5, xf := Transform3D.IDENTITY) -> void:
+	_bevel_ring(st, center, r_in, r_out, height, segs, bevel, uv_scale, xf)
 
 
 static func _bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 16, bevel := 0.02, uv_scale := 0.5, xf := Transform3D.IDENTITY) -> void:
@@ -810,9 +814,10 @@ void fragment() {
 
 
 static func salvage_wear_material(base_color: Color, edge_color: Color, emit_color: Color, roughness := 0.66, metallic := 0.38, emit_energy := 0.0, tag := "", tile_m := 2.4) -> ShaderMaterial:
-	var key := "wear:%s:%s:%s:%.2f:%.2f:%.2f:%s:%.2f" % [
+	var safe_emit := FlashGuard.emit(emit_energy) if emit_energy > 0.0 else emit_energy
+	var key := "wear:%s:%s:%s:%.2f:%.2f:%.2f:%s:%.2f:%d" % [
 		base_color.to_html(false), edge_color.to_html(false), emit_color.to_html(false),
-		roughness, metallic, emit_energy, tag, tile_m
+		roughness, metallic, emit_energy, tag, tile_m, int(FlashGuard.on)
 	]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
@@ -827,7 +832,7 @@ static func salvage_wear_material(base_color: Color, edge_color: Color, emit_col
 	mat.set_shader_parameter("emit_color", emit_color)
 	mat.set_shader_parameter("base_roughness", roughness)
 	mat.set_shader_parameter("base_metallic", metallic)
-	mat.set_shader_parameter("emit_energy", emit_energy)
+	mat.set_shader_parameter("emit_energy", safe_emit)
 	mat.set_shader_parameter("tile_scale", 1.0 / maxf(0.25, tile_m))
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
 	if plate != null:

@@ -18,6 +18,7 @@ const THICK := [0.1, 0.15]
 const HOLE_RIM := 0.022
 const HOLE_THICK := 0.012
 const LINE := 0.03
+const DASH := 0.12
 const ARC_STEPS := 28
 
 static var _polygons := {}
@@ -63,11 +64,15 @@ static func loose_edge(outline: String, side: int) -> ArrayMesh:
 
 
 static func _centred(outline: String, side: int) -> PackedVector2Array:
+	return Transform2D(0.0, -middle(outline, side)) * polygon(outline, side)
+
+
+static func middle(outline: String, side: int) -> Vector2:
 	var points := polygon(outline, side)
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
 		box = box.expand(p)
-	return Transform2D(0.0, -box.get_center()) * points
+	return box.get_center()
 
 
 # The dark floor of a hole, in the exact outline of the half that is missing.
@@ -96,6 +101,51 @@ static func closed_line(outline: String) -> ArrayMesh:
 	mesh.resource_name = "Pair_" + key.replace(":", "_")
 	_meshes[key] = mesh
 	return mesh
+
+
+# The pair not yet closed, as one line for pair_loop.gdshader: first the outline of `side`, whose middle is the
+# origin, then the other half beside it in dashes. The ring is only its outer edge, open at the mouth.
+static func open_line(outline: String, side: int) -> ArrayMesh:
+	var key := "open:%s:%d" % [outline, side]
+	if _meshes.has(key):
+		return _meshes[key]
+	var to_middle := -middle(outline, side)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part in 2:
+		var at := side if part == 0 else 1 - side
+		var points := polygon(outline, at)
+		if at == 0:
+			_strip(st, points.slice(0, ARC_STEPS + 1), false, to_middle, part)
+		else:
+			_strip(st, points, true, to_middle, part)
+	var mesh := st.commit()
+	mesh.resource_name = "Pair_" + key.replace(":", "_")
+	_meshes[key] = mesh
+	return mesh
+
+
+static func _strip(st: SurfaceTool, points: PackedVector2Array, closed: bool, shift: Vector2, part: int) -> void:
+	var line := points.duplicate()
+	if closed:
+		line.append(points[0])
+	var last := line.size() - 1
+	var along := PackedFloat32Array([0.0])
+	for i in last:
+		along.append(along[i] + line[i].distance_to(line[i + 1]))
+	var dashes := roundf(along[last] / DASH) if part == 1 else 0.0
+	for i in last:
+		for corner: Vector2i in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1)]:
+			var n := i + corner.x
+			var before := line[n] - line[n - 1] if n > 0 else (line[0] - line[last - 1] if closed else line[1] - line[0])
+			var after := line[n + 1] - line[n] if n < last else (line[1] - line[0] if closed else line[last] - line[last - 1])
+			var across := (before.normalized() + after.normalized()).normalized().orthogonal()
+			across /= maxf(across.dot(after.normalized().orthogonal()), 0.5)
+			var way := along[n] / along[last]
+			st.set_normal(Vector3(across.x, 0.0, across.y).normalized() * corner.y)
+			st.set_uv(Vector2(part + way, corner.y))
+			st.set_uv2(Vector2(way * dashes, across.length()))
+			st.add_vertex(Vector3(line[n].x + shift.x, 0.0, line[n].y + shift.y))
 
 
 static func _band(mesh: ArrayMesh, around: PackedVector2Array, from: float, to: float) -> void:

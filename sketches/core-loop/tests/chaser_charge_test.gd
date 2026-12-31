@@ -4,7 +4,8 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # A chaser's charge on a ball too slow to ram gives the ball its written shove and no more: the body carries 32 m/s and
 # a solid touch would throw the ball at 40. Beside its lane it gives nothing.
 
-# PLANT --plant-solid -> red: the charging body stays solid.
+# With --plant-solid the charging body stays solid.
+# PLANT --plant-solid
 
 const Chaser := preload("res://src/combat/chaser.gd")
 const FROM_M := 7.0

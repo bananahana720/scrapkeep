@@ -3,6 +3,7 @@ extends RefCounted
 # Puts salvage together: bars, plates and rods of a few materials, drawn as one mesh for each
 # material, with a plain solid shape where a ball can meet them.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -104,6 +105,7 @@ static func _scanned(row: Array, vertical_grain := false, dirty := true) -> Mate
 	if not cloth:
 		made.set_shader_parameter("look", load(PLATE if row[0] == "nb3_rusted_salvaged_plate_worn" else PBR % [row[0], "albedo"]))
 		made.set_shader_parameter("vertical_grain", vertical_grain)
+		made.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 	made.set_shader_parameter("relief", load(PBR % [row[0], "normal"]))
 	made.set_shader_parameter("rough", load(PBR % [row[0], "roughness"]))
 	var tint: Color = row[2].srgb_to_linear()

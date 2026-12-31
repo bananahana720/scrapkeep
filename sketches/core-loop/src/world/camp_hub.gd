@@ -46,6 +46,8 @@ const HUB_ORIGIN := Vector3(3000.0, 0.0, 3000.0)
 const ZONE_RADIUS := 2.5
 const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radio"]
 const FALL_BELOW := -12.0
+# Whoever got over the open rim and rolls on comes back from here, long before the land ends.
+const TOO_FAR_M := 500.0
 const RESCUE_FADE_S := [0.16, 0.12, 0.4]
 
 const CREW_ZONE_M := 6.0
@@ -416,9 +418,11 @@ func leave_walk() -> void:
 	darken_yard()
 	var player = game.player
 	player.set_frozen(true)
-	var home: Vector3 = game.ctx.terrain.spawn_point(1)
-	player.reset_to(home)
-	game.camera.snap(game.ctx.terrain.entry_heading(1))
+	# A park that does not stand would be built on the spot, all of it in one picture.
+	var home: int = 1 if game.ctx.terrain.is_ready(1) else game.ctx.terrain.stage
+	if game.ctx.terrain.is_ready(home):
+		player.reset_to(game.ctx.terrain.spawn_point(home))
+	game.camera.snap(game.ctx.terrain.entry_heading(home))
 	var stage = _title_stage()
 	if stage != null:
 		stage.set_camp_walk(false)
@@ -436,7 +440,7 @@ func _place_ball() -> void:
 	game.camera.snap(Vector3(0.0, 0.0, -1.0))
 
 
-func _title_stage():
+func _title_stage() -> Variant:
 	var presentation = game.get("presentation")
 	return presentation.get("title_stage") if presentation != null else null
 
@@ -553,7 +557,7 @@ func _physics_process(delta: float) -> void:
 		_camp_activity(near, "shop")
 	var here := to_local_point(game.player.ball_position())
 	var going: Vector3 = game.player.planar_velocity()
-	var steered: Vector3 = game.player.drive_heading()
+	var steered: Vector3 = game.player.held_heading()
 	# Nobody leaves in the dark that brings a fallen ball back.
 	var ready := _takes_station_input() and _rescue == null
 	if gate.step(delta, here, going, ready, _motion_enabled(), steered):
@@ -561,7 +565,8 @@ func _physics_process(delta: float) -> void:
 	elif ready and Gate.leaves(here, going, steered):
 		game.launch_from_gate(false)
 	fence.step(delta, here, going)
-	if here.y < land.height(here.x, here.z) + FALL_BELOW and _rescue == null and not game.launch_take.busy():
+	var lost := here.y < land.height(here.x, here.z) + FALL_BELOW or maxf(absf(here.x), absf(here.z)) > TOO_FAR_M
+	if lost and _rescue == null and not game.launch_take.busy():
 		_rescue_ball()
 
 

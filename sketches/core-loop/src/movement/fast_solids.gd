@@ -49,9 +49,17 @@ func _physics_process(delta: float) -> void:
 		var id := body.get_instance_id()
 		now[id] = at
 		# One that becomes solid in this very tick strikes with this tick's step too.
-		if body.collision_layer == 0 or not _was.has(id) or at.origin.distance_squared_to(ball) > NEAR_M * NEAR_M:
+		if not _was.has(id):
+			continue
+		if body.collision_layer == 0 or at.origin.distance_squared_to(ball) > NEAR_M * NEAR_M:
+			_exceptions.take_back(body)
+			if not _exceptions.lent(body):
+				_unmet.erase(id)
 			continue
 		var stride := stride_at(ball, _was[id], at)
+		# Slow enough, solid and owed nothing: nearly every machine in every step.
+		if stride <= throws and not _unmet.has(id) and not _exceptions.lent(body):
+			continue
 		var big: bool = body.has_method("is_big_body") and body.is_big_body()
 		if stride > most or (stride > throws and not big and (_exceptions.lent(body) or _comes_at(body, ball, _was[id], at, reach))):
 			if not _exceptions.holding(body):

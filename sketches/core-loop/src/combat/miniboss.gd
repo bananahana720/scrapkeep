@@ -106,6 +106,9 @@ const POSES := {
 	"turn": {"body": 0.12, "lean": 0.3, "splay": 0.45, "tuck": 0.0, "shield_in": 0.7, "shield_drop": 0.0, "hazard": false},
 	"cue": {"body": -0.05, "lean": -0.12, "splay": 0.35, "tuck": 0.0, "shield_in": 0.3, "shield_drop": 0.35, "hazard": false},
 }
+# The crack on each leaf of the armour, from its hinge towards the middle.
+const CRACK_AT := Vector3(1.02, 0.15, -0.48)
+const CRACK_SIZE := 1.6
 const CORE_SOCKET := Vector3(0.0, 0.6, -RADIUS * 0.75)
 const MODEL_PATH := "res://assets/models/world_one/enemy_miniboss.glb"
 const MODEL_PARTS := ["MinibossHull", "MinibossArmour", "MinibossCore"]
@@ -517,6 +520,8 @@ func _build_model() -> bool:
 			"MinibossCore":
 				_core = mi
 				mi.set_surface_override_material(0, _core_material)
+	for side: float in [-1.0, 1.0]:
+		_crack_leaf(_pose_rig, "MinibossPlateLeft" if side < 0.0 else "MinibossPlateRight", Vector3(-side * CRACK_AT.x, CRACK_AT.y, CRACK_AT.z), Vector3.FORWARD, CRACK_SIZE)
 	_init_motion_rig()
 	_model_pose(0.0)
 	return true
@@ -864,7 +869,7 @@ func _primitive_pose(delta: float) -> void:
 		plate.rotation.y = lerpf(plate.rotation.y, side * 0.9 * open, 1.0 - exp(-14.0 * delta))
 	var pulse := 1.0 + 0.12 * sin(SimClock.display_msec() * 0.018) if weak else 1.0
 	_core.scale = Vector3.ONE * (1.5 * pulse if weak else 0.8)
-	_core_material.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0) if weak else 1.2
+	_core_material.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0) if weak else FlashGuard.emit(1.2)
 	_halo.visible = weak
 	if weak:
 		_halo.rotate_y(delta * 5.0)

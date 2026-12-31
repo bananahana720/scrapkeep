@@ -142,7 +142,7 @@ var _clock := 0.0
 var _rim_heat := 0.0
 
 
-static func attach(owner_module):
+static func attach(owner_module) -> Variant:
 	var dress = new()
 	if not dress._prepare():
 		dress.free()

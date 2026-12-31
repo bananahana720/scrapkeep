@@ -1,4 +1,5 @@
 extends "res://tests/support/stay_company_rig.gd"
+# smoke: timeout=300s
 
 const Lean := preload("res://src/core/lean.gd")
 const SteamPuff := preload("res://src/world/steam_puff.gd")
@@ -9,7 +10,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 # A wheel on a post answers every touch (src/core/lean.gd): the storm rod's in the Crown and the drift valve in the
 # Sinkhole lean over the way the ball goes, shake and stand straight again, also when the touch raises or opens
 # nothing. The ball loses nothing by it.
-# smoke: timeout=300s
 
 var _knocks := 0
 var _clouds := []

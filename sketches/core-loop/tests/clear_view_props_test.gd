@@ -32,6 +32,7 @@ func _initialize() -> void:
 	t.check("unmarked mesh and physical body stay intact", shared.material == paint and body.collision_layer == 1
 		and a.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	_keeps_screen_colours(t)
+	_keeps_rim(t)
 	_lights_both_sides(t)
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	t.check("leave transparent paint alone", ClearViewProps.material(paint) == paint)
@@ -47,6 +48,20 @@ func _keeps_screen_colours(t: T) -> void:
 		source.vertex_color_is_srgb = flagged and not T.plant_active("--plant-colours")
 		var finish := ClearViewProps.material(source) as ShaderMaterial
 		t.eq("mesh colours stay %s" % ("screen colours" if flagged else "as they were"), finish.get_shader_parameter("vertex_srgb"), flagged)
+
+
+# Metal rim lighting is carried through when enabled. `-- --plant-rim` drops it on the way.
+func _keeps_rim(t: T) -> void:
+	for enabled: bool in [true, false]:
+		var source := StandardMaterial3D.new()
+		source.rim_enabled = enabled and not T.plant_active("--plant-rim")
+		source.rim = 0.65
+		source.rim_tint = 0.65
+		var finish := ClearViewProps.material(source) as ShaderMaterial
+		t.near("rim stays %s" % ("on" if enabled else "off"), float(finish.get_shader_parameter("rim")), 0.65 if enabled else 0.0, 0.0001)
+		if enabled:
+			var tint: Variant = finish.get_shader_parameter("rim_tint")
+			t.check("rim tint survives", tint != null and is_equal_approx(tint, 0.65), str(tint))
 
 
 # A back face turned twice shows its unlit side to the sun: warm planks came out near black.

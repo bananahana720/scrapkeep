@@ -6,19 +6,21 @@ const Arena := preload("res://src/boss/arena.gd")
 
 # Wave 37, ruling cv (one ride through a world): both world 1 launches, dam to flume and flume to the Slag Bowl,
 # through the real flow with a scripted ball. At each cut the ball's heading and the camera's yaw on the last tick of
-# the flight are set beside the first tick after it: the rail turns both in flight to the heading the next place is
-# entered on, so neither moves more than YAW_MAX_DEG at the cut. Horizontal speed after the cut is at least the flight's
+# the flight are set beside the first tick after it. The next place has its own heading, and the ball rides over the crest
+# into it: ball and view turn there by the same angle, so on the screen the ball keeps its way within YAW_MAX_DEG. Horizontal speed after the cut is at least the flight's
 # last reading (the stage entry keeps it exactly; the bowl raises a slow ball to cruise). The flume launch comes down
 # inside the bowl, where the forecast said.
 #
-# Planted: a second run takes the dam launch with the rail's turn switched off (Launch.aim with no heading); its cut
-# must snap by more than YAW_MAX_DEG, or the measure cannot see a snap.
+# Planted: in a second run the view stays as it was while the ball turns at the dam cut; the measure must see that as
+# more than YAW_MAX_DEG, or it cannot see a snap.
 
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
 # Another speed in front of the arch: --approach=MPS
 const APPROACH_SPEED := 21.0
 const YAW_MAX_DEG := 5.0
+# The crest may lead the ball into the next place at an angle, but not round a corner.
+const TURN_MAX_DEG := 45.0
 const PAD_TOLERANCE := 6.0
 const TICK_LIMIT := 90 * 90
 
@@ -130,10 +132,10 @@ func _seam(before: Dictionary, after: Dictionary) -> bool:
 	var name := "dam_to_flume" if after["state"] != "boss" else "flume_to_bowl"
 	var row := {"seam": name, "planted": _planted,
 		"ball": absf(rad_to_deg(angle_difference(before["ball"], after["ball"]))),
-		"camera": absf(rad_to_deg(angle_difference(before["camera"], after["camera"]))),
+		"apart": absf(rad_to_deg(angle_difference(before["camera"] - before["ball"], (before["camera"] if _planted else after["camera"]) - after["ball"]))),
 		"before": before["speed"], "after": after["speed"]}
 	_seams.append(row)
-	print("SEAM %s planted=%s ball_yaw_jump=%.1f camera_yaw_jump=%.1f speed %.2f -> %.2f" % [name, _planted, row["ball"], row["camera"], row["before"], row["after"]])
+	print("SEAM %s planted=%s ball_yaw_jump=%.1f ball_against_view=%.1f speed %.2f -> %.2f" % [name, _planted, row["ball"], row["apart"], row["before"], row["after"]])
 	if _planted:
 		return true
 	if name == "flume_to_bowl":
@@ -148,9 +150,6 @@ func _seam(before: Dictionary, after: Dictionary) -> bool:
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_source.hold = {}
-	if _planted and stage == 1:
-		# The turn switched off: the rail keeps the launch's heading and the cut snaps it.
-		_game.world.launch.aim(Vector3.ZERO)
 	if stage == 1:
 		_phase = "to_beacon"
 		_wait = 0
@@ -199,8 +198,9 @@ func _judge_live() -> void:
 		if not _report("%s measured" % name, rows.size() == 1, "%d cut(s) seen" % rows.size()):
 			continue
 		var r: Dictionary = rows[0]
-		_report("%s ball heading at the cut" % name, r["ball"] < YAW_MAX_DEG, "the ball's heading moved %.1f degrees between the last tick of the flight and the first after the cut (under %.0f)" % [r["ball"], YAW_MAX_DEG])
-		_report("%s camera at the cut" % name, r["camera"] < YAW_MAX_DEG, "the camera's yaw moved %.1f degrees at the cut (under %.0f)" % [r["camera"], YAW_MAX_DEG])
+		_report("%s the ball keeps its way on the screen at the cut" % name, r["apart"] < YAW_MAX_DEG,
+			"ball and view turned %.1f degrees apart at the cut (under %.0f); the ball turned %.1f" % [r["apart"], YAW_MAX_DEG, r["ball"]])
+		_report("%s the ball turns by less than a corner" % name, r["ball"] <= TURN_MAX_DEG, "%.1f degrees of at most %.0f" % [r["ball"], TURN_MAX_DEG])
 		_report("%s speed carried" % name, r["after"] >= r["before"] - 0.05, "%.2f m/s horizontal on the last tick of the flight, %.2f on the first after the cut" % [r["before"], r["after"]])
 	var arena = _game.boss.arena if _game.boss != null and "arena" in _game.boss else null
 	var pad: Vector3 = _bowl.get("pad", Vector3.INF)
@@ -216,9 +216,9 @@ func _judge_live() -> void:
 
 func _judge_planted() -> void:
 	var rows := _seams.filter(func(r: Dictionary): return r["planted"])
-	var snapped: bool = rows.size() == 1 and rows[0]["ball"] > YAW_MAX_DEG and rows[0]["camera"] > YAW_MAX_DEG
-	_report("planted: turn switched off snaps at the dam cut", snapped,
-		("ball %.1f, camera %.1f degrees at the cut (must exceed %.0f)" % [rows[0]["ball"], rows[0]["camera"], YAW_MAX_DEG]) if rows.size() == 1 else "%d planted cut(s) seen" % rows.size())
+	var snapped: bool = rows.size() == 1 and rows[0]["apart"] > YAW_MAX_DEG
+	_report("planted: a view that stays behind snaps at the dam cut", snapped,
+		("%.1f degrees apart at the cut (must exceed %.0f)" % [rows[0]["apart"], YAW_MAX_DEG]) if rows.size() == 1 else "%d planted cut(s) seen" % rows.size())
 
 
 func _done() -> bool:

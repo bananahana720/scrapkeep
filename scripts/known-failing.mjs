@@ -164,6 +164,18 @@ export function judgeLines({ listed, unlisted }) {
   return lines;
 }
 
+export function findLedgerXpasses(passedNames, rows) {
+  const passed = new Set([...passedNames].map(testName));
+  return rows.filter((row) => row.kind === "red" && passed.has(row.test));
+}
+
+export function xpassLines(rows) {
+  return rows.map(
+    (row) =>
+      `XPASS ${row.test} (red; owner ${row.owner}; review ${row.review}): passed unexpectedly; remove the red row from ${LEDGER_FILE} or inspect why its failing check did not trip`,
+  );
+}
+
 export function renderLedger(rows) {
   const checks = rows.some((row) => row.checks);
   const lines = [

@@ -112,16 +112,6 @@ static func variant_def(variant_id: StringName, pool: Array = []) -> Dictionary:
 	return (cat[variant_id] as Dictionary).duplicate(true)
 
 
-static func min_cost_for_tier(hazard_tier: int, pool: Array = []) -> float:
-	var cat := catalog_from_pool(pool)
-	var best := INF
-	for key in cat:
-		var def: Dictionary = cat[key]
-		if int(def["min_tier"]) <= hazard_tier:
-			best = minf(best, float(def["credit_cost"]))
-	return best
-
-
 static func eligible_variants(
 		hazard_tier: int,
 		credit_budget: float,

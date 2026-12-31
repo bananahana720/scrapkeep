@@ -35,6 +35,9 @@ const CLIP_TIMING_OVERRIDES := {
 	"boom_tender": {"attack": CLIP_ATTACK_CAP},
 	"pit_jaw": {"attack": CLIP_ATTACK_CAP},
 	"anchor_crew": {"attack": CLIP_ATTACK_CAP},
+	# These two warn 0.9 s. Their wind-up is filmed shorter and plays slower, so it still ends with the warning.
+	"line_cutter": {"windup": 0.75},
+	"kite_drone": {"windup": 0.8},
 }
 
 const RECOVERY := 0.75
@@ -243,15 +246,6 @@ static func resolve_id(id_or_kind: String) -> String:
 		if String(SPECIAL_WINDOWS[id]["kind"]) == id_or_kind:
 			return id
 	return ""
-
-
-static func startup_seconds(id_or_kind: String) -> float:
-	var id := resolve_id(id_or_kind)
-	if ROWS.has(id):
-		return float(ROWS[id].get("pre_shoot", 0.0))
-	if SPECIAL_WINDOWS.has(id):
-		return float(SPECIAL_WINDOWS[id].get("startup", 0.0))
-	return 0.0
 
 
 static func active_seconds(id_or_kind: String) -> float:

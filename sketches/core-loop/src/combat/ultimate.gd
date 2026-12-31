@@ -8,7 +8,7 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stakes := preload("res://src/combat/stakes.gd")
-const BallTuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 
 const IDLE := "idle"
 const WINDUP := "windup"
@@ -20,6 +20,8 @@ const PLANT_STOP_SECONDS := 0.15
 
 var _plant_from := 0.0
 const RECOVER_SECONDS := 0.25
+# The jump key held this long ends the flight. A tap does nothing: it is what a player does who wants to jump.
+const END_HOLD_S := 0.35
 const FLIGHT_SPEED := 18.0
 const FLIGHT_MIN := 1.6
 const FLIGHT_MAX := 3.2
@@ -86,6 +88,9 @@ var _ult_rows := {
 }
 var last_plan := {}
 
+# The jump key was pressed in this flight and is still down, and for how long.
+var _ending := false
+var _end_s := 0.0
 var _phase := IDLE
 var _left := 0.0
 var _plan := {}
@@ -125,6 +130,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	ctx.events.dismounted.connect(_outpost_depart)
 	name = "Ultimate"
 	ctx.player.abilities.meter = meter
+	ctx.player.abilities.ultimate_refusal = can_start
 	ctx.player.set_piece_phase = Callable(self, "phase")
 	ctx.run.defend_hook = Callable(self, "defend")
 	ctx.run.ride_hook = Callable(self, "active")
@@ -172,7 +178,7 @@ func active_id() -> String:
 	return _id
 
 
-func knob(name: String, fallback = 0):
+func knob(name: String, fallback = 0) -> Variant:
 	return _knob(name, fallback)
 
 
@@ -197,7 +203,7 @@ func sync_record_meta() -> void:
 	ctx.run.set_meta("ultimate_record", _record)
 
 
-func flight_ride():
+func flight_ride() -> RideRail:
 	return _ride
 
 
@@ -245,6 +251,16 @@ func remaining_flight_seconds() -> float:
 	return left
 
 
+# How much of the running set piece is over, 0 to 1. It runs from the take-off to the landing.
+func progress() -> float:
+	if _phase != FLIGHT:
+		return 1.0 if _phase == RECOVER else 0.0
+	var whole := 0.0
+	for leg in _plan["legs"]:
+		whole += float(leg["seconds"])
+	return clampf(1.0 - remaining_flight_seconds() / maxf(whole, 0.05), 0.0, 1.0)
+
+
 func _on_stage_entered(_stage: int, retry: bool) -> void:
 	_outpost_encore = false
 	_abort("stage")
@@ -277,9 +293,7 @@ func _feed_link(target: Node3D) -> void:
 
 
 func _fills() -> bool:
-	if ctx.flow == null or not ctx.flow.in_play():
-		return false
-	return ctx.terrain == null or not ctx.terrain.has_method("in_bay") or not ctx.terrain.in_bay(ctx.player.ball_position())
+	return ctx.flow != null and ctx.flow.in_play()
 
 
 func _check_full() -> void:
@@ -320,9 +334,7 @@ func _ult_id() -> String:
 
 
 func can_start() -> String:
-	if active() or ctx.flow == null or not ctx.flow.in_play() or ctx.flow.state_name() == "launch" or ctx.player.frozen():
-		return "busy"
-	if ctx.terrain != null and ctx.terrain.has_method("in_bay") and ctx.terrain.in_bay(ctx.player.ball_position()):
+	if active() or ctx.flow == null or not ctx.flow.in_play() or ctx.flow.leaving() or ctx.player.frozen():
 		return "busy"
 	if not meter.full():
 		return "uncharged"
@@ -344,7 +356,7 @@ func press(aim := {}) -> String:
 
 
 func _live_aim() -> Dictionary:
-	return {"origin": ctx.aim_origin(), "forward": ctx.aim_forward(), "harpoon": ctx.player.kit.aim}
+	return {"origin": ctx.aim_origin(), "forward": ctx.aim_forward(), "harpoon": ctx.player.aim_now()}
 
 
 func _heft_index() -> int:
@@ -358,7 +370,7 @@ func _row() -> Dictionary:
 	return AbilityState.ABILITIES.get(_ult_id(), {})
 
 
-func _knob(knob: String, fallback):
+func _knob(knob: String, fallback) -> Variant:
 	if UpgradeTree.KNOBS.has(knob):
 		return ctx.player.tree.knob(knob)
 	return fallback
@@ -440,7 +452,7 @@ func _beat_now() -> float:
 	return maxf(0.0, float(beat_seconds.call())) if beat_seconds.is_valid() else 0.0
 
 
-func _aim_point(aim: Dictionary, reach: float):
+func _aim_point(aim: Dictionary, reach: float) -> Variant:
 	if not aim.has("origin") or not aim.has("forward"):
 		return null
 	var space := _space()
@@ -451,7 +463,7 @@ func _aim_point(aim: Dictionary, reach: float):
 	return hit["position"] if not hit.is_empty() else from + (aim["forward"] as Vector3).normalized() * reach
 
 
-func _ground_hit(aim: Dictionary, reach: float):
+func _ground_hit(aim: Dictionary, reach: float) -> Variant:
 	var space := _space()
 	if space == null or not aim.has("origin"):
 		return null
@@ -512,7 +524,7 @@ func start(p: Dictionary) -> void:
 	_draw_path(p)
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
@@ -566,6 +578,11 @@ func recall() -> void:
 	_end("recall", true)
 
 
+# How far the hold that ends the flight has come, 0 to 1.
+func end_share() -> float:
+	return clampf(_end_s / END_HOLD_S, 0.0, 1.0) if _phase == FLIGHT else 0.0
+
+
 func bail() -> void:
 	if _phase != FLIGHT:
 		return
@@ -604,10 +621,8 @@ func _physics_process(delta: float) -> void:
 func _ult_bufferable() -> bool:
 	if ctx.flow == null or not ctx.flow.in_play() or ctx.player.frozen():
 		return false
-	if ctx.flow.state_name() == "launch":
+	if ctx.flow.leaving():
 		return meter.full()
-	if ctx.terrain != null and ctx.terrain.has_method("in_bay") and ctx.terrain.in_bay(ctx.player.ball_position()):
-		return false
 	return not meter.full() and UltimateMeter.CAP - meter.value <= 5.0
 
 
@@ -629,7 +644,7 @@ func step(delta: float) -> void:
 				_ult_buffer = 0.0
 				press()
 			elif _ult_bufferable():
-				_ult_buffer = BallTuning.ACTION_BUFFER_S
+				_ult_buffer = FeelTuning.live().action_buffer_s
 			else:
 				press()
 		elif had_buffer:
@@ -645,8 +660,8 @@ func step(delta: float) -> void:
 		if _phase == WINDUP:
 			recall()
 			return
-		if _phase == RECOVER and _left <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_ult_buffer = BallTuning.ACTION_BUFFER_S
+		if _phase == RECOVER and _left <= FeelTuning.live().action_buffer_s + 0.0001:
+			_ult_buffer = FeelTuning.live().action_buffer_s
 		else:
 			ctx.events.verb_failed.emit("ultimate", "busy", player.ball_position())
 	match _phase:
@@ -658,6 +673,10 @@ func step(delta: float) -> void:
 				_begin_flight()
 		FLIGHT:
 			if intent.jump_pressed:
+				_ending = true
+			_ending = _ending and intent.jump_held
+			_end_s = _end_s + delta if _ending else 0.0
+			if _end_s >= END_HOLD_S - 0.0001:
 				bail()
 				return
 			_fly(delta)
@@ -672,6 +691,10 @@ func step(delta: float) -> void:
 
 
 func _begin_flight() -> void:
+	# Only a press made in the flight ends it, and the next leg of a flight goes on counting.
+	if _phase != FLIGHT:
+		_ending = false
+		_end_s = 0.0
 	_phase = FLIGHT
 	var leg: Dictionary = _plan["legs"][_leg]
 	_beats = int(leg["beats"])
@@ -681,10 +704,11 @@ func _begin_flight() -> void:
 	_ride = _carrier(ctx.player.ball_position(), leg)
 	_leg_time = 0.0
 	_expected = ctx.player.ball_position()
+	ctx.player.end_smash()
 	ctx.player.set_velocity_now(_ride.velocity_at(0.0), "ultimate")
 
 
-func _carrier(from: Vector3, leg: Dictionary):
+func _carrier(from: Vector3, leg: Dictionary) -> RideRail:
 	var to: Vector3 = leg["to"]
 	var seconds: float = maxf(0.2, float(leg["seconds"]))
 	var ride = RideRail.new()
@@ -742,6 +766,7 @@ func _fly(delta: float) -> void:
 	var steer: float = (want - _offset) / delta if delta > 0.0 else 0.0
 	_offset = want
 	_expected = _ride.point_at(_ride.time) + side * _offset
+	player.end_smash()
 	player.set_velocity_now(v + side * steer, "ultimate")
 
 
@@ -812,7 +837,7 @@ func report_landing(record: Dictionary, id: String, at: Vector3, result: Array) 
 	ctx.events.ultimate_landed.emit(id, at, int(result[0]), float(result[1]))
 
 
-func _encore_target(at: Vector3):
+func _encore_target(at: Vector3) -> Variant:
 	var best = null
 	var gap := ENCORE_REACH
 	for enemy in get_tree().get_nodes_in_group("enemy"):

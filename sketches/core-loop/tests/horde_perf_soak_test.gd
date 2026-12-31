@@ -161,11 +161,20 @@ func _spawn_horde(total_packs: int, ball: Vector3) -> void:
 
 
 func _clear_mobs() -> void:
-	for enemy in _spawned:
+	for enemy in get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy):
+			enemy.remove_from_group("enemy")
+			if _game != null and is_instance_valid(_game) and _game.combat != null:
+				_game.combat.spatial_hash.remove(enemy)
+			enemy.queue_free()
+	for enemy in _spawned:
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
 			enemy.remove_from_group("enemy")
 			enemy.queue_free()
 	_spawned.clear()
+	if _game != null and is_instance_valid(_game) and _game.combat != null:
+		_game.combat.horde_pool.clear()
+		_game.combat.spatial_hash.clear()
 
 
 func _pct(values: Array[float], q: float) -> float:

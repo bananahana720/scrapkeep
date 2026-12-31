@@ -267,7 +267,7 @@ func start(p: Dictionary) -> void:
 	_hold_cloak()
 
 
-func _carrier(from: Vector3, leg: Dictionary):
+func _carrier(from: Vector3, leg: Dictionary) -> RideRail:
 	if String(leg["mode"]) != "hold":
 		return super._carrier(from, leg)
 	var hold := leg.duplicate()
@@ -316,6 +316,7 @@ func _fly(delta: float) -> void:
 	var steer: float = (want - _offset) / delta if delta > 0.0 else 0.0
 	_offset = want
 	_expected = _ride.point_at(_ride.time) + side * _offset
+	player.end_smash()
 	player.set_velocity_now(v + side * steer, "ultimate")
 
 

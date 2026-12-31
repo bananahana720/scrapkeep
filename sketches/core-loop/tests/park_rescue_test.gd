@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # from, and Sable rolling in along that bench at cruise speed and slamming the skip frees Kest without
 # mounting a face. Either rescue fires its quest and unlocks its pilot. Every wait is counted in
 # physics frames; none reads the wall clock.
-# PLANT --plant-loud-cage -> [no marker gives it away], a cage that does not know it is a quiet one
+# PLANT --plant-loud-cage -> [park_dam's cage waits for its machine, and no marker gives it away]: a cage that does not know it is a quiet one
 
 const HOLD_FRAMES := 60
 const ROLL_IN := 15.0

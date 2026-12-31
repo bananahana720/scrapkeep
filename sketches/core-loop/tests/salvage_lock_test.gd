@@ -88,6 +88,9 @@ class Rider extends Node3D:
 	func ball_position() -> Vector3:
 		return ball
 
+	func view_basis() -> Basis:
+		return drive_basis
+
 	func planar_velocity() -> Vector3:
 		return speed
 

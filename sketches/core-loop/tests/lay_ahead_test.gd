@@ -1,8 +1,11 @@
+# PLANT --plant-no-lead -> [jolt layer: a rolling ball is led along its line]
 extends SceneTree
+# smoke: solo timeout=60s
 
 const JoltLayer := preload("res://src/combat/jolt_layer.gd")
 const BoomTender := preload("res://src/combat/boom_tender.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
 # W1-66 (gameplay critique finding 4): the jolt layer lays its mat, and the boom tender aims its lane,
@@ -19,6 +22,8 @@ class Ball extends RefCounted:
 		return at
 	func planar_velocity() -> Vector3:
 		return v
+	func speed_tier() -> int:
+		return SpeedTier.of(v.length(), 14.0)
 
 
 # The commits run for real; only the drawing they hand to the telegraph layer is stubbed, so no world is needed.
@@ -30,6 +35,8 @@ class Mat extends "res://src/combat/jolt_layer.gd":
 
 
 class Boom extends "res://src/combat/boom_tender.gd":
+	func _player():
+		return target
 	func _commit_lane(_type: int, _from: Vector3, _heading: Vector3, _length: float, _width: float,
 			_reach := 3.5, _rush_warn := 0.0) -> Node3D:
 		return null
@@ -56,7 +63,7 @@ func _run() -> void:
 		var name: String = "jolt layer" if kind == JoltLayer else "boom tender"
 		ball.v = Vector3.ZERO
 		_t.eq("%s: a still ball is aimed at as it stands" % name, enemy._ahead(1.0, 12.0), ball.at)
-		ball.v = Vector3(6.0, 0.0, 0.0)
+		ball.v = Vector3.ZERO if T.plant_active("--plant-no-lead") else Vector3(6.0, 0.0, 0.0)
 		_t.check("%s: a rolling ball is led along its line" % name, enemy._ahead(1.0, 12.0).is_equal_approx(ball.at + Vector3(6.0, 0.0, 0.0)), str(enemy._ahead(1.0, 12.0)))
 		ball.v = Vector3(0.0, 0.0, 40.0)
 		var far: Vector3 = enemy._ahead(1.0, 12.0)
@@ -96,5 +103,3 @@ func _run() -> void:
 	_t.check("the mat leads at most two of its radii", JoltLayer.LAY_AHEAD <= 12.0 + 0.001)
 	_t.check("the boom leads no further than its lane plus the cruise of half a sweep", BoomTender.LEAD_REACH <= BoomTender.LANE_LENGTH + 2.0)
 	quit(_t.verdict())
-
-# smoke: solo timeout=60s

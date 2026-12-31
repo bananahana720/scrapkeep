@@ -130,7 +130,7 @@ static func settle() -> void:
 	BackgroundLoads.drop_claims(_claims)
 
 
-static func attach(owner_module):
+static func attach(owner_module) -> Variant:
 	preload("res://src/presentation/quiet_gun.gd").attach(owner_module)
 	var _read := [_take(base_path), _take(kit_path)]
 	var base_scene := BossModel.load_scene(base_path)
@@ -218,6 +218,8 @@ func _process(_delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye != null and is_instance_valid(base) and eye.global_position.distance_to(base.global_position) < SEE_PAST:
 		BossModel.clear_around(_parts, eye.global_position)
+	else:
+		BossModel.give_back(_parts)
 
 
 func _physics_process(delta: float) -> void:
@@ -713,8 +715,10 @@ func dismiss_hired() -> void:
 	_hired = null
 
 
+# The kit may stay behind on the arena's floor.
 func _exit_tree() -> void:
 	dismiss_hired()
+	BossModel.give_back(_parts)
 
 
 func _input(event: InputEvent) -> void:
@@ -781,7 +785,7 @@ class FloorContact extends MeshInstance3D:
 		var ember := Color("b4542c").lerp(Color("392e30"), cooling)
 		heat.albedo_color = ember if spent else Color("ffce77")
 		heat.emission = heat.albedo_color
-		heat.emission_energy_multiplier = 1.3 * (1.0 - cooling) if spent else FlashGuard.spike(1.0, 3.8)
+		heat.emission_energy_multiplier = FlashGuard.emit(1.3 * (1.0 - cooling)) if spent else FlashGuard.spike(1.0, 3.8)
 		if hazard.shape == Hazard.Shape.SECTOR:
 			rotation.y = -hazard.sweep_angle()
 			global_position = hazard.centre + basis.x.normalized() * hazard.r_in + Vector3.UP * 0.15

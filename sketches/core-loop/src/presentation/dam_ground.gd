@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -14,9 +15,13 @@ const SPLASH_FROM := 9.5
 const SPLASH_M := 9.0
 const SPLASH_WIDTH := 16.5
 
+const GROUP := &"yard_water"
+
 # How the water of the last opening runs.
 var pour := GateWater.Pour.new()
 
+var _full := false
+var _bed := Callable()
 var _pool := MeshInstance3D.new()
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
@@ -43,7 +48,11 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
-	_pool.mesh = GateWater.yard(YARD, func(at: Vector3) -> Vector3: return _drape(w, at, 0.18))
+			PaintAhead.on(_glass[-1], _on)
+			PaintAhead.on(_glass[-1], _off)
+	add_to_group(GROUP)
+	_bed = func(at: Vector3) -> Vector3: return _drape(w, at, 0.18)
+	_pool.mesh = GateWater.yard(YARD, _bed)
 	_pool.material_override = GateWater.yard_material()
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
@@ -54,10 +63,11 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 	return at
 
 
-func pose(w, driver, base: Vector3) -> void:
+func pose(w, driver, base: Vector3, dt: float) -> void:
 	var count = driver.count
-	pour.step(count.time, GateWater.runs(count), count.phase, get_physics_process_delta_time())
+	pour.step(count.time, GateWater.runs(count), count.phase, dt)
 	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
+	_full = GateWater.stands(count, driver.in_backwash())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()
 	var lens := camera.global_position if camera != null else Vector3.INF
@@ -85,6 +95,17 @@ func pose(w, driver, base: Vector3) -> void:
 	_warn_splash(w, count, base)
 
 
+# Whether the whole yard is under water. A lane that only runs with it for a moment does not count.
+func is_full() -> bool:
+	return _full and _pool.visible
+
+
+# Whether a place of the world is under water when the yard is.
+func floods_at(at: Vector3) -> bool:
+	var here := to_local(at)
+	return YARD.has_point(Vector2(here.x, here.z)) and GateWater.deep_m(YARD, _bed, here.x, here.z) > 0.0
+
+
 # The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
 func run_off(u: float) -> void:
 	for mark: Node3D in get_children():
@@ -102,6 +123,7 @@ func _warn_steam(w, vent) -> void:
 	if _steam == null or _steam.center.x != vent.centre.x or _steam.center.z != vent.centre.z:
 		_drop(_steam)
 		_steam = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, vent.centre, Vent.RADIUS, Vent.HEIGHT)
+		_steam.struck_by = "warden"
 	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
 
 
@@ -117,6 +139,7 @@ func _warn_splash(w, count, base: Vector3) -> void:
 	if _splash == null or _splash.center.x != from.x or _splash.center.z != from.z:
 		_drop(_splash)
 		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, SPLASH_M, SPLASH_WIDTH, Vent.HEIGHT)
+		_splash.struck_by = "warden"
 	_splash.set_progress(count.time / Count.COUNT)
 
 

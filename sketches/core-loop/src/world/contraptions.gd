@@ -20,7 +20,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
-const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const Strike := preload("res://src/world/events/carried_strike.gd")
+const CableHoop := preload("res://src/world/cable_hoop.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -41,6 +42,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SteelRope := preload("res://src/world/steel_rope.gd")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -86,7 +88,6 @@ class SluicePayDevice extends "res://src/world/device.gd":
 			and owner_contraptions.pay_sluice(valve_id)
 
 
-const GAUGE_REACH := 60.0
 const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
@@ -115,12 +116,12 @@ const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
-const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 # What the ring of a cable row with a "hoop" field is made of. Without one it is plain painted metal.
 const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
 const MAST_PAINTS := {"iron": "res://assets/materials/highdraft/iron_mast.tres"}
 const ZIP_MAST_SOCKET_Y := 10.0
+const ZIP_MAST_R := 0.78
 const ZIP_RING_OUTER_REF_R := 3.9
 const LANDMARK_MODELS := {
 	"sluice_gauge_tower": "res://assets/models/world_props/w1_sluice_gauge_tower.glb",
@@ -133,19 +134,19 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
-static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
 
 
 static func reset_for_tests() -> void:
-	_clear_paints.clear()
 	settle_loads()
 	_loading_glbs.clear()
 	_landmark_scenes.clear()
 	_landmark_mats.clear()
 	_skin_scenes.clear()
 	_grapple_mats.clear()
+	HoopFade.reset_for_tests()
+	SteelRope.reset_for_tests()
 	_zip_mast_scene = null
 	_zip_ring_scene = null
 
@@ -290,6 +291,16 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+const STRIKE_WANTS := ["strike", "strike_once"]
+# A ball that rests in a dark thrower's mouth this long waits there for the storm. A faster one rolls, and is left alone.
+const WAITS_S := 2.5
+const RESTS_MPS := 1.0
+# A ball that has fallen back before a dark thrower for this long gets the help there, not at the one further on.
+const FELL_BACK_S := 3.0
+# So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
+const HAND_ON_S := 1.0
+# Cables whose starts are this near each other start at the same wheel.
+const SAME_WHEEL_M := 1.0
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -360,8 +371,6 @@ const CABLE_HANG := 1.3
 const GRATE_SIZES: Array[float] = [1.0, 0.8, 0.62, 0.5]
 const GRATE_GAP_M := 0.12
 const GRATE_REACH_M := 1.6
-## In these finishes a cable is a taut steel rope, also in a row that gives it no sag.
-const TAUT_ROPE_FINISHES := ["bore"]
 const CABLE_LAND_CLEAR := 1.05
 const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
@@ -382,16 +391,18 @@ const WALL_BITE_UP_M := 3.2
 const KIT_MODEL_PATH := "res://assets/models/%s.glb"
 const MAST_MIN_H := 1.2
 const MAST_MAX_H := 55.0
-const GRAPPLE_POP_SPEED := 6.0
 
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
-var _strike
+var _strike: Strike
+var _rests_at := ""
+var _rested := 0.0
+var _back_at := ""
+var _back := 0.0
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
-var _beckon: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []
@@ -417,10 +428,15 @@ var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
 var _bite_ring_mat: ShaderMaterial
+var _cable_bite_mat: ShaderMaterial
 var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
 var _last_ball := Vector3.ZERO
+var _has_ball := false
+# The last ride on a cable, and how long ago it ended.
+var _cable_ride = null
+var _since_ride := INF
 var _loose_grates: Array[Dictionary] = []
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
@@ -482,6 +498,8 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_loose_grates.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
+	_has_ball = false
+	HoopFade.set_ball(Vector3.ZERO, 0.0)
 	var world_num := _world_for_map(map)
 	_gauge_mat = GuideMarks.make_world_pbr_material(world_num, Palette.SAND, 0.22, 0.72, 2.2)
 	_needle_mat = GuideMarks.make_world_pbr_material(world_num, Palette.CHARCOAL, 0.68, 0.48, 1.8)
@@ -490,6 +508,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
+	_cable_bite_mat = GuideMarks.make_thinning_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
 	_bite_collar_mesh = GuideMarks.shackle_mesh()
@@ -517,26 +536,12 @@ func unbuilt() -> bool:
 	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
 
 
-func building_sheen() -> bool:
-	return not _glaze_job.is_empty()
+func unbuilt_count() -> int:
+	return _unbuilt.size()
 
 
 func is_built() -> bool:
 	return _unbuilt.is_empty() and _glaze_job.is_empty()
-
-
-func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
-	var r2 := radius_m * radius_m
-	var remain: Array = []
-	for spec in _unbuilt:
-		if _spec_pos_xz(spec).distance_squared_to(spawn_xz) <= r2:
-			_build_spec(spec, false)
-		else:
-			remain.append(spec)
-	_unbuilt = remain
-	_setup_caches()
-	reset()
-	_activated = true
 
 
 func next_ready() -> bool:
@@ -795,7 +800,7 @@ func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 	var next := {}
 	var distance := INF
 	for l in launchers:
-		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+		if l.spec.get("wants", "") not in STRIKE_WANTS:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
@@ -811,18 +816,60 @@ static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
 	return (launcher.mouth - ball).dot(launcher.aim) < -float(launcher.spec.radius)
 
 
-# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next.
-func pass_on_rescue(ball: Vector3) -> void:
-	if launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next,
+# one that has fallen back before another gets it there, and so does one that rests in the mouth of another.
+func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
+	var mouth := _dark_mouth(ball)
+	if mouth.is_empty() or mouth != _rests_at or velocity.length() >= RESTS_MPS:
+		_rested = 0.0
+	else:
+		# The last second is the warning, and it runs only when the storm is ready to strike.
+		_rested = minf(_rested + delta, WAITS_S if _strike.storm_ready() else WAITS_S - Strike.HUM_S)
+	_rests_at = mouth
+	if _has_rested() or _has_fallen_back(ball, mouth, delta) or launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
 		_strike.rescue("")
 
 
+# While the storm is about to light the thrower the ball rests in: the share of the warning still to run, from 1 to 0.
+# Below 0 it warns of nothing.
+func storm_warning() -> float:
+	var warned := _rested - (WAITS_S - Strike.HUM_S)
+	return clampf(1.0 - warned / Strike.HUM_S, 0.0, 1.0) if warned > Strike.CLOCK_EPS else -1.0
+
+
+# The clock runs on while the ball rolls through the mouth, but the help moves only once it is out of there.
+func _has_fallen_back(ball: Vector3, mouth: String, delta: float) -> bool:
+	var next := _next_thrower(ball)
+	var id := "" if _strike.rescued().is_empty() or next.is_empty() or _is_shut(next) or _strike.powered(next.spec.id) else String(next.spec.id)
+	_back = _back + delta if id == _back_at and not id.is_empty() else 0.0
+	_back_at = id
+	return _back + Strike.CLOCK_EPS >= FELL_BACK_S and mouth.is_empty()
+
+
+func _has_rested() -> bool:
+	return _rested + Strike.CLOCK_EPS >= WAITS_S
+
+
+# No thrower is lit under a ball that rolls: the storm holds back until the ball is out of the mouth or has rested there.
 func rescue_thrower(ball: Vector3) -> Vector3:
-	var next := _next_thrower(ball, true)
+	var here := _dark_mouth(ball)
+	if not here.is_empty() and not _has_rested():
+		return Vector3.INF
+	var next: Dictionary = _next_thrower(ball, true) if here.is_empty() else launchers.filter(func(l): return l.spec.id == here)[0]
 	if next.is_empty():
 		return Vector3.INF
 	_strike.rescue(next.spec.id)
+	_rested = 0.0
 	return next.mouth
+
+
+# As near as the lit ring would take the ball.
+func _dark_mouth(ball: Vector3) -> String:
+	for l in launchers:
+		if l.spec.get("wants", "") in STRIKE_WANTS and not _strike.powered(l.spec.id) and not _is_shut(l) \
+				and _at_mouth(ball, l.mouth, float(l.spec.radius) + Tuning.RADIUS):
+			return l.spec.id
+	return ""
 
 
 func strike_target(ball: Vector3) -> Vector3:
@@ -842,6 +889,11 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	_rests_at = ""
+	_rested = 0.0
+	_back_at = ""
+	_back = 0.0
+	_cable_ride = null
 	rest_air()
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
@@ -858,7 +910,6 @@ func reset() -> void:
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
 		stand_still(c["spec"]["id"], false)
-		beckon(c["spec"]["id"], false)
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
 		if c.get("car") != null:
@@ -915,7 +966,7 @@ func reset() -> void:
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
 
-static func _base_map(m):
+static func _base_map(m) -> Variant:
 	while m != null and "source" in m and m.source != null:
 		m = m.source
 	return m
@@ -939,12 +990,28 @@ func _seal_cache(d: Dictionary) -> void:
 	s.view.hide()
 	s.set_meta("sealed", String(d["spec"]["id"]))
 	d["cache_site"] = s
+	if _cache_rules.stand_as_left(s, "cache/" + String(d["spec"]["id"])):
+		_stand_unsealed(d)
+
+
+# A continued run finds an opened locker open: the wheel is turned and its door down, or the wall is gone.
+func _stand_unsealed(d: Dictionary) -> void:
+	if d.has("door"):
+		_turn_open(d)
+		d["spin"] = 1.0
+		d["sink"] = 1.0
+		d["wheel"].rotation.z = TAU
+		d["door"].position = (d["door_home"] as Vector3) + Vector3.DOWN * DOOR_SINK
+	elif not d["broken"]:
+		_drop_wall(d, Vector3.ZERO)
 
 
 func _open_cache(d: Dictionary, at: Vector3, facts: Array) -> void:
 	if _cache_rules == null or not d.has("cache_site"):
 		return
 	var s = d["cache_site"]
+	var world = _cache_rules.ctx.root.get("world") if _cache_rules.ctx.root != null else null
+	_cache_rules.piece_owner = world.get("activities") if world != null else null
 	_cache_rules._finish(s, s.pedestal)
 	if d["spec"].has("codex"):
 		facts.append({"kind": "codex", "id": d["spec"]["codex"]["id"], "at": at})
@@ -1027,7 +1094,10 @@ func in_tube(ball: Vector3) -> bool:
 
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
+	var was := _last_ball
 	_last_ball = ball
+	_has_ball = ball.is_finite()
+	_since_ride = 0.0 if riding else _since_ride + delta
 	if not _loose_grates.is_empty():
 		_seat_grates()
 	var facts := []
@@ -1059,10 +1129,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if riding or l["aim"].is_empty() or not _at_mouth(ball, l["home"] + Vector3.UP * LIFT_REST_SINK, float(l["spec"]["radius"]), LIFT_CATCH_M):
 			continue
 		if l["cycle"].trigger():
-			var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
-				{"release_heading": l["aim"]["heading"]})
-			facts.append({"kind": "ride", "ride": ride})
-			facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+			facts.append_array(_lift_throw(l, ball, velocity))
 			_puff(l["home"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	var planar := Vector2(velocity.x, velocity.z).length()
@@ -1108,6 +1175,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			riding = true
 	for c in cables:
 		c["rest"] = maxf(0.0, c["rest"] - delta)
+		c["shunned"] = maxf(0.0, c["shunned"] - delta)
 		var c_bite: Node3D = c.get("bite_body")
 		var hooked_cable: bool = kit != null and c_bite != null and bool(kit.hooked) and kit.anchor_body == c_bite
 		var was_hooked: bool = bool(c.get("bite_was_hooked", false))
@@ -1116,12 +1184,16 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base_r: float = float(c["spec"]["radius"])
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
-		var touch_ride := dist_from <= base_r
+		var shuns: bool = c["shunned"] > 0.0
+		var through := not shuns and CableHoop.goes_through(was, ball, c["from"], c["to"], base_r)
+		var wanted := through or not shuns and _wants_cable(c, was, ball, velocity, held)
 		var car: TramCar = c.get("car")
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
-			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
-		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+			car.step(delta, ball, velocity, hooked_cable or (wanted and not riding))
+		if riding or c["still"] or c["rest"] > 0.0 and not through or not (wanted or grapple_auto or grapple_release):
+			continue
+		if not (grapple_auto or grapple_release) and _heads_for_another(c, velocity):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -1133,6 +1205,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, maxf(c["spec"]["floor"], car.pull() if car != null else 0.0))
 		ride.cable_from = c["from"]
 		ride.cable_to = c["to"]
+		_cable_ride = ride
 		facts.append({"kind": "ride", "ride": ride})
 		facts.append({"kind": "fact", "fact": "ride_grapple_line", "at": c["from"]})
 		if grapple_auto or grapple_release:
@@ -1593,6 +1666,10 @@ func _process(delta: float) -> void:
 
 
 func step_sightline_motion(delta: float) -> void:
+	if _has_ball and _last_ball.is_finite():
+		HoopFade.set_ball(_last_ball, Tuning.RADIUS)
+	else:
+		HoopFade.set_ball(Vector3.ZERO, 0.0)
 	if MotionPrefs.reduced_motion or delta <= 0.0:
 		return
 	_fx_clock += delta
@@ -1824,6 +1901,19 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+# A ball that rolls across an aimed lift on its way elsewhere is let be. One that rests on it or slams onto it wants up.
+func _slammed_lift(l: Dictionary) -> bool:
+	return _slams.any(func(at: Vector3) -> bool:
+		return Vector2(at.x - l["home"].x, at.z - l["home"].z).length() <= float(l["spec"]["radius"]) + Tuning.RADIUS \
+			and absf(at.y - l["home"].y) <= LIFT_CATCH_M)
+
+
+func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
+	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
+		{"release_heading": l["aim"]["heading"]})
+	return [{"kind": "ride", "ride": ride}, {"kind": "fact", "fact": "lift_fired", "at": l["home"]}]
+
+
 func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
 	var cycle: SteamCycle = l["cycle"]
 	var weigh: Dictionary = l["weigh"]
@@ -1833,14 +1923,18 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	var held := out <= radius + LIFT_BESIDE_M
 	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
 		cycle.step(delta)
-	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	var on: bool = not l["still"] and not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
 	# A ball that rolls across fast gets no answer: nothing moves or sounds that could read as a hit.
 	var taken := on and Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
 	if taken and not l["laden"]:
 		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
 	l["laden"] = taken
 	l["rested"] = l["rested"] + delta if taken else 0.0
-	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+	var asks: bool = l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 or not l["aim"].is_empty() and not riding and _slammed_lift(l)
+	if asks and not l["aim"].is_empty() and cycle.trigger():
+		facts.append_array(_lift_throw(l, ball, velocity))
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	elif asks and cycle.trigger():
 		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
 		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
 	_place_lift(l)
@@ -1848,7 +1942,7 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	var hold: float = clampf(l["rested"] / float(weigh["rest_s"]), 0.0, 1.0) if resting else cycle.gauge()
 	_needle(l["needle"], hold)
 	_close_rim(l, hold)
-	_breathe(l, delta, resting and not taken and out <= LIFT_BREATH_NEAR_M)
+	_breathe(l, delta, resting and not taken and not l["still"] and out <= LIFT_BREATH_NEAR_M)
 
 
 func _close_rim(l: Dictionary, share: float) -> void:
@@ -1992,7 +2086,7 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	var home := foot + Vector3.DOWN * LIFT_REST_SINK
 	var needle := _dial(foot + Vector3(float(spec["radius"]) + 1.6, 0.0, 0.0), spec)
 	var item := {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
-		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false}
+		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false, "still": false}
 	if not item["weigh"].is_empty():
 		item.merge({"foot": foot, "breath": 0.0})
 		item.merge(_build_rim(spec, foot))
@@ -2063,9 +2157,28 @@ func _rest_lift(l: Dictionary) -> void:
 	l["laden"] = false
 	l["plate"].position = Vector3.ZERO
 	if not l["weigh"].is_empty():
+		_still_lift(l, false)
 		_close_rim(l, 0.0)
 		_breathe(l, 0.0, false)
 	_place_lift(l)
+
+
+# Weighed lifts within `reach` of a fight throw nobody while it is on. Their plates are dark and their rims gone, or they
+# would be the brightest target on the ground. One that is aimed for somebody keeps working.
+func still_lifts(near: Vector3, reach: float, still: bool) -> void:
+	for l in lifts:
+		if l["weigh"].is_empty() or Vector2(l["home"].x - near.x, l["home"].z - near.z).length() > reach:
+			continue
+		_still_lift(l, still and l["aim"].is_empty())
+
+
+func _still_lift(l: Dictionary, still: bool) -> void:
+	if l["still"] == still:
+		return
+	l["still"] = still
+	l["rim"].visible = not still
+	for view: MeshInstance3D in l["plate"].find_children("*", "MeshInstance3D", true, false):
+		view.material_overlay = _needle_mat if still else null
 
 
 func _place_lift(l: Dictionary) -> void:
@@ -2083,6 +2196,8 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	for l in lifts:
 		if String(l["spec"]["id"]) == id:
 			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
+			if not l["aim"].is_empty():
+				_still_lift(l, false)
 			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK
 	return Vector3.INF
 
@@ -2259,15 +2374,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
 	var roped: bool = spec.has("sag_m")
-	if roped or String(spec.get("finish", "")) in TAUT_ROPE_FINISHES:
-		add_child(SteelRope.build(from, to, float(spec.get("sag_m", 0.0))))
-	else:
-		var cable := MeshInstance3D.new()
-		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
-		cable.material_override = ClearViewProps.material(_needle_mat)
-		cable.position = (from + to) * 0.5
-		cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-		add_child(cable)
+	var sag_m := float(spec.get("sag_m", 0.0))
+	var finish := String(spec.get("finish", ""))
+	var has_bell: bool = not roped and guide_marks != null and is_instance_valid(guide_marks) and from.distance_to(to) >= GuideMarks.LAMP_SPACING_M
+	add_child(SteelRope.build(from, to, sag_m, finish))
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
@@ -2280,13 +2390,13 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		_dress_grapple_glb(ring_node)
 		if spec.has("hoop"):
 			_paint_hoop(ring_node, load(HOOP_PAINTS[spec["hoop"]]))
-		ClearViewProps.mark(ring_node, _clear_paints)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
 		if flat_from_dir.length_squared() > 0.001:
 			ring_node.basis = Basis.looking_at(-flat_from_dir.normalized(), Vector3.UP)
 		ring_node.scale = Vector3.ONE * ring_scale
 		add_child(ring_node)
+		HoopFade.attach(ring_node, float(spec["radius"]))
 	else:
 		var hook := MeshInstance3D.new()
 		hook.mesh = PropMeshes.grapple_target_ring(float(spec["radius"]))
@@ -2308,20 +2418,36 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
+	if collar != null:
+		# It hangs where another cable may end.
+		collar.material_override = _cable_bite_mat
+		HoopFade.attach(collar, GuideMarks.SHACKLE_R_M * collar.scale.x)
 	# A `hung` ring is held by what is built above it.
 	if not spec.get("hung", false):
 		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false, spec.get("mast", ""))
-	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true, spec.get("mast", ""))
+	var mast_sy := _build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true, spec.get("mast", ""))
+	var clamp_node := SteelRope.build_end_clamp(from, to, sag_m, finish, has_bell, mast_sy)
+	clamp_node.name = String(spec["id"]) + "_EndClamp"
+	add_child(clamp_node)
 	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
+	# What hangs at the end thins before the lens and the ball: with the mast, or by itself where none stands.
+	var holds: Node3D = clamp_node
+	if mast_sy > 0.0:
+		holds = get_node(NodePath(String(spec["id"]) + "_MastTo")) as Node3D
+		HoopFade.fix_to_post(holds, clamp_node)
+	else:
+		HoopFade.attach_beam(clamp_node, SteelRope.CLAMP_R_M, (from - to).normalized() * SteelRope.CLAMP_LONG_M)
+	if lamps != null:
+		HoopFade.fix_to_post(holds, GuideMarks.bell_of(lamps))
 	var car: TramCar = null
 	if spec.has("car"):
 		car = TramCar.new()
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "shunned": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
 
 
@@ -2432,29 +2558,38 @@ func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, kit,
 		and (bool(kit.winching) or planar >= VALVE_YANK_MIN_SPEED)
 	if not smashed and not yanked:
 		return
-	v["open"] = true
+	_turn_open(v)
 	v["spin"] = 0.08
 	v["wheel"].rotation.z = 0.5
-	_set_bite_enabled(bite_body, false)
-	if v.get("bite_collar") != null:
-		(v["bite_collar"] as Node3D).visible = false
 	if yanked and kit.has_method("drop_line"):
 		kit.drop_line("yank")
 		facts.append({"kind": "fact", "fact": "valve_yanked", "at": at})
-	var bmat: StandardMaterial3D = v.get("beacon_mat")
-	if bmat != null:
-		bmat.albedo_color = Palette.CHARCOAL
 	facts.append({"kind": "fact", "fact": "valve_smashed", "at": at})
 	facts.append({"kind": "fact", "fact": "route_opened", "at": v["door_home"]})
 	_open_cache(v, at, facts)
 	_puff(at, 5.0)
 	var vent = v["spec"].get("vent")
 	if vent != null:
-		v["plume"].visible = true
 		var vat: Vector2 = vent["at"]
 		facts.append({"kind": "fact", "fact": "reactor_vented", "at": v["plume"].position})
 		if Vector2(ball.x, ball.z).distance_to(vat) > float(vent["radius"]):
 			facts.append({"kind": "codex", "id": "do_not_open_until_clear", "at": at})
+
+
+func _turn_open(v: Dictionary) -> void:
+	v["open"] = true
+	_put_bite_away(v)
+	var bmat: StandardMaterial3D = v.get("beacon_mat")
+	if bmat != null:
+		bmat.albedo_color = Palette.CHARCOAL
+	if v["spec"].get("vent") != null:
+		v["plume"].visible = true
+
+
+func _put_bite_away(d: Dictionary) -> void:
+	_set_bite_enabled(d.get("bite_body"), false)
+	if d.get("bite_collar") != null:
+		(d["bite_collar"] as Node3D).visible = false
 
 
 func _build_sluice_valve(spec: Dictionary) -> Dictionary:
@@ -3004,16 +3139,7 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		var side := absf(rel.dot(body.global_basis.x))
 		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
 			return
-	w["broken"] = true
-	if w.has("shatter"):
-		w["shatter"].call(body.global_transform, Vector3(velocity.x, 0.0, velocity.z).normalized())
-	if w.has("wreck"):
-		(w["wreck"] as Node3D).visible = true
-	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
-	body.visible = false
-	_set_bite_enabled(bite_body, false)
-	if w.get("bite_collar") != null:
-		(w["bite_collar"] as Node3D).visible = false
+	_drop_wall(w, Vector3(velocity.x, 0.0, velocity.z).normalized())
 	if yanked and kit.has_method("drop_line"):
 		kit.drop_line("yank")
 		facts.append({"kind": "fact", "fact": "wall_yanked", "at": centre})
@@ -3025,6 +3151,18 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		facts.append({"kind": "codex", "id": "sprint_through", "at": centre})
 	for k in 5:
 		_puff(centre + Vector3(_puff_rng.randf_range(-3.0, 3.0), _puff_rng.randf_range(-1.5, 2.0), _puff_rng.randf_range(-1.0, 1.0)), 2.5)
+
+
+func _drop_wall(w: Dictionary, along: Vector3) -> void:
+	var body: StaticBody3D = w["body"]
+	w["broken"] = true
+	if w.has("shatter"):
+		w["shatter"].call(body.global_transform, along)
+	if w.has("wreck"):
+		(w["wreck"] as Node3D).visible = true
+	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
+	body.visible = false
+	_put_bite_away(w)
 
 
 func _build_thermal(spec: Dictionary) -> Dictionary:
@@ -3213,7 +3351,25 @@ func bite_bodies() -> Array[Node3D]:
 	return out
 
 
-# A cable that stands still takes nobody, by touch or by hook, and its lamps are out.
+func rode_cable(ride) -> void:
+	_cable_ride = ride
+	_since_ride = 0.0
+
+
+# Whether the ball goes for this cable without a hook and without a way through its hoop. One that begins where the last ride ended, as the wheels do, goes on
+# with the ball whatever way it turns. A ball that let go on purpose is handed to nothing.
+func _wants_cable(c: Dictionary, was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3) -> bool:
+	var from: Vector3 = c["from"]
+	var to: Vector3 = c["to"]
+	var radius := float(c["spec"]["radius"])
+	if CableHoop.starts_in(was, ball, velocity, held, from, to, radius):
+		return true
+	if _cable_ride == null or not _cable_ride.arrived() or _since_ride > HAND_ON_S or ball.distance_to(from) > radius:
+		return false
+	return from.distance_to(_cable_ride.cable_to) <= radius or CableHoop.steers_along(held, from, to)
+
+
+# A cable that stands still takes nobody, by touch or by hook. Its lamps are out and its ring is dark.
 func stand_still(id: String, still: bool) -> void:
 	for c in cables:
 		if String(c["spec"]["id"]) == id and bool(c["still"]) != still:
@@ -3221,21 +3377,35 @@ func stand_still(id: String, still: bool) -> void:
 			_set_bite_enabled(c["bite_body"], not still)
 			if guide_marks != null and is_instance_valid(guide_marks):
 				guide_marks.stand_still(c["lamps"], still)
+			if c["ring"] != null:
+				HoopFade.darken(c["ring"], still)
 
 
-# A slow bright pulse on the ring where this cable takes the ball, for whoever looks for a way up.
-func beckon(id: String, on: bool) -> void:
+# For a moment this cable, or every one without an id, takes no ball that only touches it. A hook still gets on.
+func shun_cable(id := "") -> void:
 	for c in cables:
-		if String(c["spec"]["id"]) != id or c["ring"] == null:
-			continue
-		if on and _beckon == null:
-			_beckon = ShaderMaterial.new()
-			_beckon.shader = RingBeckon
-		if on:
-			_beckon.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
-			_beckon.set_shader_parameter("strength", FlashGuard.info(1.6) if FlashGuard.on else 1.6)
-		for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
-			view.material_overlay = _beckon if on else null
+		if id == "" or String(c["spec"]["id"]) == id:
+			c["shunned"] = CABLE_REST
+
+
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	for c in cables:
+		if ball.distance_to(c["from"]) <= float(c["spec"]["radius"]) and (c["from"] as Vector3).distance_to(but_from) > SAME_WHEEL_M:
+			c["shunned"] = CABLE_REST
+
+
+# Where more than one cable starts at a wheel, the ball takes the one it heads along most.
+func _heads_for_another(cable: Dictionary, velocity: Vector3) -> bool:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var mine := _heads_along(cable, flat)
+	return cables.any(func(c: Dictionary) -> bool:
+		return not is_same(c, cable) and not c["still"] and c["rest"] <= 0.0 and c["shunned"] <= 0.0 \
+			and (c["from"] as Vector3).distance_to(cable["from"]) <= SAME_WHEEL_M and _heads_along(c, flat) > mine + 0.01)
+
+
+static func _heads_along(cable: Dictionary, flat: Vector3) -> float:
+	var way: Vector3 = cable["to"] - cable["from"]
+	return flat.normalized().dot(Vector3(way.x, 0.0, way.z).normalized())
 
 
 func has_cable(id: String) -> bool:
@@ -3362,14 +3532,14 @@ static func _paint_mast(mast: Node3D, paint: Material) -> void:
 			view.set_surface_override_material(i, paint)
 
 
-func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false, paint := "") -> void:
+func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false, paint := "") -> float:
 	if not ground.is_valid():
-		return
+		return 0.0
 	var foot_y := float((ground.call(anchor.x, anchor.z, 0.0) as Vector3).y)
 	var top_y := anchor.y - (0.18 if cradle_cable else ring_r * 0.90)
 	var raw_h := top_y - foot_y
 	if raw_h < MAST_MIN_H or raw_h > MAST_MAX_H:
-		return
+		return 0.0
 	var base_y := foot_y - 1.0
 	var total_h := top_y - base_y
 	var flat_dir := Vector3(face_dir.x, 0.0, face_dir.z)
@@ -3381,9 +3551,6 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		_dress_grapple_glb(mast_node)
 		if paint != "":
 			_paint_mast(mast_node, load(MAST_PAINTS[paint]))
-		ClearViewProps.mark(mast_node, _clear_paints)
-		HordeCover.register_hull(mast_node)
-		HordeCover.NearLens.stand(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -3391,9 +3558,10 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 			mast_node.basis = Basis.looking_at(-flat_dir.normalized(), Vector3.UP)
 		mast_node.scale = Vector3(sxz, sy, sxz)
 		add_child(mast_node)
-		return
+		HoopFade.attach_post(mast_node, ZIP_MAST_R * sxz, ZIP_MAST_SOCKET_Y)
+		return sy
 	if _mast_mat == null:
-		return
+		return 0.0
 	var mesh := _make_anchor_mast_mesh(total_h, ring_r)
 	var mast := MeshInstance3D.new()
 	mast.name = mast_name
@@ -3406,6 +3574,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	mast.add_to_group(HordeCover.HULL_GROUP)
 	HordeCover.NearLens.stand(mast)
 	add_child(mast)
+	return 0.0
 
 
 static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:

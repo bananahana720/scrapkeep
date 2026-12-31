@@ -88,6 +88,7 @@ func _arena_band(label: String, audio, pack: String) -> void:
 func _add_game() -> Game:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	DirAccess.make_dir_recursive_absolute(STORE_DIR)
 	game.run_store_path = STORE
 	root.add_child(game)

@@ -5,13 +5,14 @@ const MAX_WORDS := 5
 
 const ROWS := {
 	"find_activity": {"glyph": "obj_event", "words": "Find an activity"},
+	"park_first": {"glyph": "obj_event", "words": "Find an activity"},
 	"find_warden": {"glyph": "obj_warden", "words": "Find the Warden"},
 	"break_guard": {"glyph": "cat_defense", "words": "Break its guard"},
 	"smash_core": {"glyph": "cat_damage", "words": "Smash the core"},
 	"grow_return": {"glyph": "res_heft", "words": "Get heavy, then ram it"},
 	"break_warden": {"glyph": "obj_warden", "words": "Break the Warden"},
 	"charge_beacon": {"glyph": "obj_beacon", "words": "Charge the beacon"},
-	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a gate"},
+	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a prize arch"},
 	"hold_line": {"glyph": "obj_gate", "words": "Hold your line"},
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
@@ -51,6 +52,19 @@ const ACTIVITY_WORDS := {
 	"curse": "The keeper's gamble",
 	"sacrifice": "The keeper's gamble",
 	"trade_safe": "The foreman's kindness",
+}
+
+# The same place once one that looks like it stands open: the line then means another, and says so.
+const OTHER_WORDS := {
+	"cracked_cache": "Crack open the other cache",
+}
+
+# What the goal line asks for where the lamp shows a thing of the park that is no named activity.
+const LEAD_WORDS := {
+	"elite_arena": "Win the walled fight",
+	"cage": "Break the cage open",
+	"guard": "Take the guard's part",
+	"prize": "Pick up your part",
 }
 
 const DONE_WORDS := {
@@ -95,7 +109,7 @@ const TAGS := {
 }
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
-	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
+	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "lead": false, "yard_locked": false,
 	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false, "asleep": false}
 
 
@@ -107,7 +121,13 @@ static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
 
 
-static func activity_words(kind: String, called := "") -> String:
+static func lead_words(kind: String, another := false) -> String:
+	return String(LEAD_WORDS[kind]) if LEAD_WORDS.has(kind) else activity_words(kind, "", another)
+
+
+static func activity_words(kind: String, called := "", another := false) -> String:
+	if another and OTHER_WORDS.has(kind):
+		return String(OTHER_WORDS[kind])
 	if ACTIVITY_WORDS.has(kind):
 		return String(ACTIVITY_WORDS[kind])
 	return called if called != "" else String(ROWS["find_activity"]["words"])
@@ -174,6 +194,8 @@ static func choose(reading: Dictionary) -> String:
 				return "break_yard_crew"
 			if not r["sealed"]:
 				return "charge_beacon"
+			if not r["engaged"] and r["lead"]:
+				return "park_first"
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
 			if r["asleep"]:

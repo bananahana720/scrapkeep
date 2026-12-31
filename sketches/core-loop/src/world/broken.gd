@@ -4,6 +4,7 @@ extends Node3D
 # in the same spot, and it stays lying there. A wall stops a piece going sideways. Visual
 # only: nothing here touches the ball.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const GRAVITY := 30.0
 const TIP_SECONDS := 0.32
 # A piece that falls this far under the break has gone over an edge.
@@ -126,6 +127,7 @@ func fling(piece: Node3D, size: Vector3, velocity: Vector3, axis: Vector3, turns
 		fallen = -height
 		if (velocity.y <= GRAVITY * time and under <= ground) or fallen > GONE_M:
 			break
+	LoosePaint.wear(piece)
 	_moving.append({"node": piece, "from": from, "rest": rest, "velocity": velocity, "halt": halt,
 		"axis": axis.normalized(), "turns": turns, "time": time, "low": ground + thick,
 		"gone": from.origin.y - ground > GONE_M})

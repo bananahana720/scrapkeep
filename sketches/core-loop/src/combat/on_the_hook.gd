@@ -4,6 +4,7 @@ extends RefCounted
 # (AttackBudget refuses it) and stands where it is, what it had begun breaks off
 # in the frame the hook bites, and its friends' shots land on it.
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const Augments := preload("res://src/movement/augments.gd")
 
 
 static func holds(unit: Node) -> bool:
@@ -25,13 +26,30 @@ static func bite(body: Node3D, _at: Vector3) -> void:
 		body.drop_everything()
 
 
+# The machine gives the hook nothing to hold any more. The ball rolls on as it was.
+static func let_off(unit: Node) -> void:
+	if holds(unit):
+		_player(unit.get("target")).cut_line("passed")
+
+
+# Where a hook that was thrown and found no hold meets this machine; Vector3.INF when it flies past or never gets there.
+static func bounces_off(unit: PhysicsBody3D) -> Vector3:
+	var player = _player(unit.get("target"))
+	if player == null:
+		return Vector3.INF
+	var ball: Vector3 = player.ball_position()
+	var hit := unit.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ball,
+		ball + player.kit.empty_way * (float(player.kit.empty_reach) + 0.5), Augments.WORLD_MASK | Augments.ENEMY_MASK))
+	return hit.position if hit.get("collider") == unit else Vector3.INF
+
+
 # How near a flying shot has to pass to land on the machine instead of going by.
 static func in_the_way(body: Node3D, from: Vector3, to: Vector3, shot_radius: float) -> bool:
 	var near := Geometry3D.get_closest_point_to_segment(body.global_position, from, to)
 	return near.distance_to(body.global_position) <= maxf(float(body.get("radius")), float(body.get("half_height"))) + shot_radius
 
 
-static func _player(target):
+static func _player(target) -> Variant:
 	if target == null or not is_instance_valid(target):
 		return null
 	return target.player if "player" in target else target

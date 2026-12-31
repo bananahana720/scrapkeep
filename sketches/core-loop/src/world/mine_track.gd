@@ -174,6 +174,15 @@ static func _rail_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+## The pictures it wears, for whoever asks for them before they are needed.
+static func files() -> Array[String]:
+	var out: Array[String] = []
+	for texture in ["nb3_w2_quarry_iron", "w2_timber_beam"]:
+		for map in ["albedo", "normal"]:
+			out.append(TEXTURES % [texture, map])
+	return out
+
+
 static func _material(texture: String, tint: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint

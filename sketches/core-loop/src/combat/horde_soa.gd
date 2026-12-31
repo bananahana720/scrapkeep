@@ -3,8 +3,13 @@ extends RefCounted
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+# TURNED of ground_squares.gd: a square of the ground that is split from its north-west to its south-east corner.
+const TURNED_SQUARE := 4
 
 const FLAG_ALIVE := EnemyBase.SOA_FLAG_ALIVE
+# Out past the first distance a machine that is drawn in full steps more rarely, inside the second it is itself again.
+const AFAR_M := 70.0
+const AFAR_BACK_M := 60.0
 const FLAG_PRIORITY := EnemyBase.SOA_FLAG_PRIORITY
 const FLAG_STD_FAR := EnemyBase.SOA_FLAG_STD_FAR
 const FLAG_CHASER := EnemyBase.SOA_FLAG_CHASER
@@ -86,6 +91,7 @@ var _hf_ground: Variant = null
 var _hf_revision := -1
 var _hf_offsets: Array[float] = []
 var _hf_ready := false
+var _hf_refused := false
 var _sync_f := PackedFloat32Array()
 var _sync_i := PackedInt32Array()
 var _dirty_queue := PackedInt32Array()
@@ -139,7 +145,6 @@ var _cell_head := PackedInt32Array()
 var _cell_next := PackedInt32Array()
 var _cell_cx := PackedInt32Array()
 var _cell_cz := PackedInt32Array()
-var _grid_built_tick := -1
 
 # Archetype MultiMesh batch table (indices stored in batch_id)
 var _batches: Array[InstanceBuffer] = []
@@ -233,13 +238,13 @@ func clear() -> void:
 	_last_rank_tick = -100
 	_last_rank_ball = Vector3.INF
 	_last_uncloaked = true
-	_grid_built_tick = -1
 	_native_synced = false
 	_native_active = false
 	_hf_ground = null
 	_hf_revision = -1
 	_hf_offsets.clear()
 	_hf_ready = false
+	_hf_refused = false
 	_dirty_queue.clear()
 	_dirty_mark.fill(0)
 
@@ -768,7 +773,6 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 									pos_y[pi] = pos3[o3 + 1]
 									pos_z[pi] = pos3[o3 + 2]
 						_build_spatial_grid(count)
-						_grid_built_tick = tick
 						grid_ready = true
 					var sx := steer_x[idx]
 					var sz := steer_z[idx]
@@ -981,6 +985,8 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		var dz := pos_z[idx] - bz
 		var d2 := dx * dx + dy * dy + dz * dz
 		dist_sq[idx] = d2
+		var limit := AFAR_BACK_M if eb.is_afar() else AFAR_M
+		eb.set_afar(d2 > limit * limit)
 		var sticky_bias := 0.85 if tier[idx] == EnemyBase.LodTier.NEAR else 1.0
 		var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFF)
 		var tree_ord := mini(eb.get_index() if eb.is_inside_tree() else serial[idx], 0xFFFF)
@@ -1250,6 +1256,8 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	# and keeping GDScript and native C++ parity for pack_centre() and spatial queries).
 	if horde_on:
 		_step_near_roster(tick_dt, slot_tick, player_ref, flow_cb, uncloaked, direct_mode)
+	else:
+		_step_afar(tick_dt, slot_tick, player_ref, flow_cb, uncloaked)
 
 	# 2. Option B fast path: native C++ GDExtension hot-loop stepper (before O(N) GDScript scan!)
 	if try_native:
@@ -1267,7 +1275,6 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 
 	if need_grid:
 		_build_spatial_grid(n)
-		_grid_built_tick = slot_tick
 
 	_fast_idx.clear()
 	_fast_dt.clear()
@@ -1571,6 +1578,18 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			_batch_dirty[b_idx] = 0
 
 
+# In a small crowd every near machine steps by itself, and only those that stand afar take turns.
+func _step_afar(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> void:
+	for i in _near_indices:
+		if i >= count or tier[i] != EnemyBase.LodTier.NEAR or (flags[i] & FLAG_ALIVE) == 0 or (flags[i] & FLAG_FROZEN) != 0:
+			continue
+		var eb := nodes[i]
+		if is_instance_valid(eb) and eb.is_afar():
+			eb.step_near_due(tick_dt, slot_tick)
+			# Always: nobody else notes where it is now, and by that it is called back.
+			_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+
+
 func _step_near_roster(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Callable,
 		uncloaked: bool, direct_mode: bool) -> void:
 	if direct_mode:
@@ -1698,8 +1717,14 @@ func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
 		flash_dirty[i] = 0
 
 
+# A library built before height_at() takes every square of the ground for split the same way. That holds in most parks.
+static func knows_ground(native: Object, squares: PackedByteArray) -> bool:
+	return native.has_method("height_at") or not squares.has(TURNED_SQUARE)
+
+
 func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
-	if ground_ref == null:
+	# One built before height_at() takes every square of the ground for split the same way.
+	if ground_ref == null or not native.has_method("height_at"):
 		_hf_ready = false
 		return false
 	var terr: Variant = ground_ref
@@ -1723,14 +1748,22 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 	var stg := int(terr.get("stage"))
 	var revision: int = terr.stage_revision()
 	var offsets: Array[float] = terr.roof_offsets(stg)
-	if _hf_ready and terr == _hf_ground and revision == _hf_revision and offsets == _hf_offsets:
-		return true
+	var is_known: bool = terr == _hf_ground and revision == _hf_revision and offsets == _hf_offsets
+	if is_known and (_hf_ready or _hf_refused):
+		return _hf_ready
 	var parts: Dictionary = terr.native_floor_parts(stg)
 	var h_arr: PackedFloat32Array = parts.get("heights", PackedFloat32Array())
 	if h_arr.is_empty():
 		_hf_ready = false
 		return false
 	var holes: PackedByteArray = parts.get("holes", PackedByteArray())
+	_hf_refused = not knows_ground(native, holes)
+	if _hf_refused:
+		_hf_ready = false
+		_hf_ground = terr
+		_hf_revision = revision
+		_hf_offsets = offsets
+		return false
 	var under: PackedFloat32Array = parts.get("under", PackedFloat32Array())
 	var park_side := int(terr.PARK_SIDE)
 	var half: float
@@ -2080,7 +2113,6 @@ func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick
 							pos_y[pi] = snap3[o3 + 1]
 							pos_z[pi] = snap3[o3 + 2]
 					_build_spatial_grid(count)
-					_grid_built_tick = slot_tick
 					if (f & FLAG_CHASER) != 0:
 						if (f & FLAG_FLANKER) == 0:
 							var stx := steer_x[i]

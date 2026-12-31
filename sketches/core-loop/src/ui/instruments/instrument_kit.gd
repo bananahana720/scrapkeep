@@ -15,9 +15,6 @@ const FOLDER := "res://assets/ui/instruments/%s.png"
 const BRASS := Color("c99a52")
 const STEEL := Color("a9aaa5")
 const COPPER := Color("c27a56")
-const ENAMEL_CREAM := Color("e8dcc0")
-const ENAMEL_BLACK := Color("22262a")
-const ENAMEL_GREEN := Color("1f4a40")
 const OXIDE := Color("8b4a37")
 const CARD := Color("dcc9a0")
 # The inks of makers.gd, so a panel and an instrument are printed in one shop.

@@ -2,6 +2,7 @@ extends Node3D
 
 # In the furnace phase he clears his own hold at the ball. Every crate comes down on the spot
 # the ball reaches if it keeps its line, so rolling on is no answer and any turn is.
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const CRATE := preload("res://assets/models/world_one/yard_crate.glb")
 const WRECK := preload("res://assets/models/world_one/yard_crate_broken.glb")
@@ -31,6 +32,11 @@ var _air: Array[Dictionary] = []
 func build(burst: Callable) -> void:
 	name = "CrateToss"
 	_burst = burst
+	for scene: PackedScene in [CRATE, WRECK]:
+		var piece := scene.instantiate() as Node3D
+		piece.scale = Vector3.ONE * _fit(piece)
+		LoosePaint.prepare(piece, self)
+		piece.free()
 
 
 func open(first: float) -> void:
@@ -55,6 +61,7 @@ func throw(mark, deck: Node3D, from: Vector3, clock: float) -> void:
 	var crate := CRATE.instantiate() as Node3D
 	add_child(crate)
 	crate.scale = Vector3.ONE * _fit(crate)
+	LoosePaint.wear(crate)
 	crate.global_position = deck.to_global(from)
 	_air.append({"mark": mark, "crate": crate, "deck": deck, "from": from})
 
@@ -162,6 +169,7 @@ func _break(crate: Node3D, at: Vector3) -> void:
 	var planks := WRECK.instantiate() as Node3D
 	add_child(planks)
 	planks.scale = Vector3.ONE * _fit(planks)
+	LoosePaint.wear(planks)
 	planks.global_position = at
 	planks.rotation.y = at.x
 	var tween := planks.create_tween()

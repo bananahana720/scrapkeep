@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=420s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,7 +14,6 @@ const Interact := preload("res://src/world/interact.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const T := preload("res://tests/support/t.gd")
 
-# smoke: timeout=420s
 # The key of a craft turn, beside the ball (turn_moves.gd, first_steps.gd, key_glyphs.gd):
 #   - it is the player's own, a pad's when a pad was used last; of two the first, and the second once that is pressed;
 #   - it stands there only while the move would do something, six seconds at most, and never again once it was done;
@@ -280,8 +280,16 @@ func _others_first() -> void:
 	_t.check("and the move's own follows", await _until_keys(true))
 	_profile.glyph_uses["roll"] = 0
 	_lessons.new_run()
+	_player.set_velocity_now(Vector3.ZERO)
+	_lessons.step(_lessons.DRIVE_WAIT)
 	await _pass_time(0.1)
-	_t.check("the steering keys come first while they are still to learn", _keys().is_empty() and "roll" in _lessons.shown_ids(), str(_lessons.shown_ids()))
+	# _hush() takes the screen each step, and the lessons look again every third: one of three steps shows them.
+	var steering := false
+	for i in 3:
+		_hush()
+		await physics_frame
+		steering = steering or "roll" in _lessons.shown_ids()
+	_t.check("the steering keys come first while they are still to learn", _keys().is_empty() and steering, str(_lessons.shown_ids()))
 	_profile.glyph_uses["roll"] = 99
 	_t.check("and give it back", await _until_keys(true))
 	var flow = _game.flow

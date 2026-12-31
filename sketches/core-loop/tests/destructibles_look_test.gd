@@ -463,7 +463,7 @@ func _build_warmth() -> void:
 	t.eq("F: a tier and size share one mesh, so 20 pieces build five meshes", meshes.size(), 5)
 	var pool_ok := true
 	for node in mod.pool_nodes():
-		pool_ok = pool_ok and node.mesh != null and node.material_override == mat
+		pool_ok = pool_ok and node.mesh != null and node.material_override == mod.flying_material()
 	t.check("F: the shard and puff pool is built, meshed and on the one material", pool_ok and mod.pool_nodes().size() == Destructibles.SHARD_POOL + Destructibles.PUFF_POOL, "%d nodes" % mod.pool_nodes().size())
 	var families := {}
 	for node in mod.pool_nodes():
@@ -495,10 +495,10 @@ func _tick_cost() -> void:
 	# Twenty intact pieces on the Mac Studio, a ball weaving through them at a speed under every bar, so
 	# each tick scans and the cue-bump path runs: the worst a tick costs with nothing breaking.
 	var mod := _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
-	var x := -6.0
+	var x := [-6.0]
 	var ball_tick := func(i: int) -> void:
-		x += 6.0 * DT
-		mod.on_ball(Vector3(x, 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
+		x[0] += 6.0 * DT
+		mod.on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
 	var warm := _mean_ms(30, ball_tick)
 	var mean := _mean_ms(200, ball_tick)
 	print("F: fixture tick, 20 intact pieces, 200 ticks: mean %.4f ms (warm-up %.4f ms), cap %.1f ms" % [mean, warm, TICK_CAP_MS])
@@ -571,7 +571,7 @@ func _leaks() -> void:
 		for node in again.pool_nodes():
 			if node.visible:
 				shrinks = shrinks or node.scale.x < 1.0
-				opaque_through = opaque_through and node.material_override == again.material() and _law_material(again.material()) == "" and node.scale.x >= EnemyMotion.SPECK - 0.0001
+				opaque_through = opaque_through and node.material_override == again.flying_material() and _law_material(again.flying_material()) == "" and node.scale.x >= EnemyMotion.SPECK - 0.0001
 	t.check("F: a live shard shrinks toward SPECK on an opaque material and never fades", shrinks and opaque_through, "")
 	again.queue_free()
 	mod.queue_free()

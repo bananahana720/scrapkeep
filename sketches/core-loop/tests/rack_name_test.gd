@@ -1,12 +1,19 @@
 # smoke: fixed-fps=60
 extends SceneTree
 
-# A rack names the one piece the ball is heading for before the hit, and the ball says what it got right after it.
+# A rack names the one piece the ball is heading for before the hit, with its price, the purse and the key that buys it, and the ball says what it got right after it.
 # The name comes at 25 m and goes at 29 m, never lies on a price light or on the ball, and says in at most five words what the piece does.
 # The words at the ball are gone 1.2 s after the hit, also while a new kit is being shown.
 # The piece itself flies from its hook onto the ball, over it and in the picture, and stays out of the picture's middle road.
 # In a fight it does so without a word, half as high and a third smaller.
 # The gift rack goes dark the moment its gift is taken.
+# A price light is a cream cog, for amber is the goal's: one that is not covered yet is a smaller grey cog.
+# PLANT --plant-amber-price -> [a price light is cream]
+# A sign that sells says how much every buy at this rack adds to the next price.
+# PLANT --plant-silent-rise -> [the sign names the rise the next buy really brings]
+# The paid sign is there again in the last metres, where the player decides.
+# PLANT --plant-hidden-late -> [a paid piece: its sign is there again right before the buy]
+# PLANT --plant-round-price -> [a price light is a cog]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -18,12 +25,19 @@ const RackWords := preload("res://src/ui/rack_words.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const Palette := preload("res://src/core/palette.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const T := preload("res://tests/support/t.gd")
 
 const AT := Vector2(-62.0, -70.0)
 const APPROACH := 22.0
 const SPEED := 24.0
 const ANSWER_S := 0.3
+# The ball is right in front of the piece.
+const KEY_AT := 2.0
+# The ball hides the sign on the way in. This near, where the player decides, it is there again.
+const LATE_M := 2.6
+const KEY_WELL_BEFORE_M := 15.0
 const GONE_S := 1.2
 const VIEW := Vector2(1280.0, 720.0)
 
@@ -37,6 +51,9 @@ var _wait := 0
 var _want := {}
 var _seen_before := false
 var _sold := 0
+var _key_seen := false
+var _key_from := 0.0
+var _seen_late := false
 var _since := -1
 var _piece: Node3D
 var _way := []
@@ -67,10 +84,13 @@ func _physics_process(_delta: float) -> bool:
 				_judge_words()
 				_judge_heading()
 				_judge_spot()
+				_judge_lights()
+				_judge_rise()
 				_start_roll("shop")
 		"shop":
 			if _roll_done():
 				_judge_roll("a paid piece")
+				_t.check("a paid piece: its sign is there again right before the buy", _seen_late)
 				_start_roll("fight")
 		"fight":
 			if _roll_done():
@@ -86,6 +106,7 @@ func _physics_process(_delta: float) -> bool:
 				var lit: Array = _rack.hooks.map(func(hook) -> int: return hook.lit)
 				_t.eq("what winds up unhad shines no more", lit, [0, 0, 0])
 				_t.check("and is named no more", _racks.ahead().is_empty(), str(_racks.ahead()))
+				_t.check("nor does it hang in sight out of reach", _rack.hooks.all(func(hook) -> bool: return not hook.visible or hook.part == null))
 				quit(_t.verdict())
 				return true
 	return false
@@ -143,6 +164,11 @@ func _judge_heading() -> void:
 		_t.eq("%s: a small weave does not change the name" % kind, _named(from.call(20.0, first * 0.4), way), 0)
 		_t.eq("%s: a real turn does" % kind, _named(from.call(20.0), way), 1)
 		_t.eq("%s: rolling away names nothing" % kind, _named(from.call(20.0), -way), -1)
+		# Five metres before the rack the middle piece is nearer, but the ball turns to the one beside it.
+		_named(from.call(30.0), -way)
+		var turning := Vector3(first, 0.0, 6.0).normalized() * SPEED
+		_t.eq("%s: the sign names the piece the ball turns to" % kind, _named(from.call(5.0, first * 0.4), turning), 0)
+		_t.check("%s: and the key takes that one, not the nearest" % kind, _racks.on_the_key() == _rack.hooks[0].row, str(_racks.on_the_key().get("id")))
 
 
 # The name stands clear of all five lights of its piece from the farthest place to the nearest, at a rack and beside the gates.
@@ -193,8 +219,73 @@ func _judge_spot() -> void:
 	var name_rect := Rect2(100.0, 100.0, 280.0, 56.0)
 	var ball := Vector2(80.0, 80.0)
 	var room := func(gap: float, was: bool) -> bool: return RackName.on_ball(name_rect, Rect2(Vector2(200.0, 156.0 + gap), ball), was)
+	_judge_aside(name_rect)
 	_t.eq("a name goes at the ball and comes back with clear room only", [room.call(-20.0, false), room.call(3.0, false), room.call(15.0, false), room.call(15.0, true), room.call(40.0, true)],
 		[true, true, false, true, false])
+
+
+# Another name comes over this one from the right, a pixel at a time, and goes back: how far this one moves each time.
+func _judge_aside(name_rect: Rect2) -> void:
+	var space := Rect2(0.0, 0.0, 1280.0, 720.0)
+	var moved := func(left: float, was: float) -> float:
+		var others: Array[Rect2] = [Rect2(left, 120.0, 200.0, 40.0)]
+		return RackName.aside(name_rect, others, space, was)
+	_t.eq("a name stays on its beam beside another", moved.call(name_rect.end.x + RackName.GAP, 0.0), 0.0)
+	_t.eq("where the two meet it moves until they are apart", moved.call(name_rect.end.x - 28.0, 0.0), -28.0 - RackName.GAP)
+	var was := 0.0
+	var jumps := 0
+	var lost := []
+	for left in range(400, 200, -1) + range(200, 400):
+		var now: float = moved.call(float(left), was)
+		jumps += int(not is_inf(now) and not is_inf(was) and absf(now - was) > 1.5)
+		if is_inf(now) != is_inf(was):
+			lost.append(left)
+		was = now
+	_t.check("it slides without a jump, at the edge of the picture it goes", jumps == 0 and lost.size() == 2 and lost[1] >= lost[0] and was == 0.0, "%d jumps, gone and back at %s, last %s" % [jumps, lost, was])
+	var both: Array[Rect2] = [Rect2(-150.0, 120.0, 240.0, 40.0), Rect2(300.0, 120.0, 300.0, 40.0)]
+	_t.eq("between two names without room it goes", RackName.aside(name_rect, both, space, 0.0), INF)
+
+
+# On a piece the purse covers in part, so that both kinds of light hang there.
+func _judge_lights() -> void:
+	_hang("shop")
+	var dearest: int = _rack.hooks.map(func(hook) -> int: return _rack.price(hook.row)).max()
+	_game.run.cogs = dearest * 3 / 5 + 1
+	_named(_foot() + Vector3(0.0, 1.05, -20.0), Vector3.BACK * SPEED)
+	var full := []
+	var part := []
+	for hook in _rack.hooks:
+		for i in hook.holes.size():
+			var hole: MeshInstance3D = hook.holes[i]
+			if T.plant_active("--plant-amber-price"):
+				hole.material_override = Palette.solid(Palette.AMBER, 1.2, false)
+			if T.plant_active("--plant-round-price"):
+				hole.mesh = CylinderMesh.new()
+			(full if i < hook.lit else part).append(hole)
+	_t.check("both kinds of price light hang there", not full.is_empty() and not part.is_empty(), "%d covered, %d not" % [full.size(), part.size()])
+	var paint := func(hole: MeshInstance3D) -> Color: return (hole.material_override as StandardMaterial3D).albedo_color
+	_t.check("a price light is cream", full.all(func(hole) -> bool: return paint.call(hole).is_equal_approx(Palette.LEDGER_CREAM)), str(full.map(paint)))
+	_t.check("one not covered yet is grey and smaller", part.all(func(hole) -> bool: return paint.call(hole).is_equal_approx(Palette.SLATE) and hole.scale.x < full[0].scale.x), str(part.map(paint)))
+	_t.check("a price light is a cog", (full + part).all(func(hole) -> bool: return hole.mesh == SignMeshes.plate("cog", HookRacks.HOLE_R * 2.0)))
+
+
+# The sign names the rise, and the next price is just that much higher.
+func _judge_rise() -> void:
+	_hang("shop")
+	var row: Dictionary = _rack.hooks[1].row
+	var said := []
+	var real := []
+	for buys in 3:
+		_rack.purchases = buys
+		var before: int = _rack.price(row)
+		said.append(0 if T.plant_active("--plant-silent-rise") else _rack.rise(row))
+		_rack.purchases = buys + 1
+		real.append(roundi((float(_rack.price(row)) / before - 1.0) * 100.0))
+	_t.eq("the sign names the rise the next buy really brings", said, real)
+	_rack.purchases = 0
+	_rack.spared = 1
+	_t.eq("a buy that makes nothing dearer says nothing", _rack.rise(row), 0)
+	_t.eq("a gift and a dear piece never do", ["gift", "dear"].map(func(kind: String) -> int: return _rack.rise({"kind": kind, "id": "", "tier": 3})), [0, 0])
 
 
 func _hang(kind: String) -> void:
@@ -210,6 +301,8 @@ func _start_roll(kind: String) -> void:
 	_hang(kind)
 	_want = RackWords.of(_rack.hooks[1].row)
 	_seen_before = false
+	_key_seen = false
+	_seen_late = false
 	_since = -1
 	_sold = _racks.sold
 	_piece = _rack.hooks[1].part
@@ -232,7 +325,16 @@ func _roll_done() -> bool:
 	if _phase == "gift" and _racks.sold == _sold:
 		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
-		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == [_want["name"], _want["effect"]]
+		var lines: Array = [_want["name"], _want["effect"]]
+		lines.append("Free" if _phase == "gift" else "%d cogs, next +60%%, you have %d" % [_rack.price(_rack.hooks[1].row), _game.run.cogs])
+		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == lines
+		if not _key_seen and plate.visible and plate.keycap != "":
+			_key_seen = true
+			_key_from = AT.y - _game.player.shown_position().z
+		var left: float = AT.y - _game.player.shown_position().z
+		_seen_late = _seen_late or left < LATE_M and plate.visible and not T.plant_active("--plant-hidden-late")
+		if _game.player.shown_position().z > AT.y - KEY_AT:
+			_source.press["mount_pressed"] = true
 		return _wait > 3 * Engine.physics_ticks_per_second
 	_since += 1
 	if _since == 0:
@@ -296,6 +398,9 @@ func _put_the_ball_under(plate) -> void:
 
 
 func _judge_answer(what: String) -> void:
+	_t.check("%s: the sign shows the key" % what, _key_seen)
+	if _phase == "gift":
+		_t.check("a gift has its key well before the ball is there", _key_from >= KEY_WELL_BEFORE_M, "%.1f m" % _key_from)
 	_t.check("%s is named before the hit" % what, _seen_before, str(_want))
 	var name_plate = _game.hud.part_name
 	_t.eq("%s: name and effect stand at the ball %.1f s after the hit" % [what, ANSWER_S], Array(name_plate.drawn_words()) if name_plate.visible else [], [_want["name"], _want["effect"]])

@@ -7,8 +7,8 @@ extends SceneTree
 #   - that costs no strike: there are as many as when nobody does it;
 #   - no beat comes any more: the warning goes out and nothing strikes;
 #   - with no needle in reach nobody asks for a beat, so the late one still comes.
-# Planted faults, each must fail: `-- --plant-count-on-late` (the forecast counts on a late beat that then stays away),
-# `-- --plant-never-wait` (a needle strikes when its second is over, beat or not).
+# PLANT --plant-count-on-late -> [and no strike is lost, put off once the warning runs, free kites, 60 Hz]: the forecast counts on a late beat that then stays away
+# PLANT --plant-never-wait -> [every strike falls on a beat, gives way while the park catches up, free kites, 60 Hz]: a needle strikes when its second is over, beat or not
 
 const WorkTick := preload("res://src/core/work_tick.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")

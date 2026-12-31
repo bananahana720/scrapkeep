@@ -26,7 +26,7 @@ export const MENU_WAIT_S = 60;
 export const LAUNCH_BUDGET_S = 5;
 export const EXIT_DRAIN_MS = 250;
 const STEP_TIMEOUT_MS = 8 * 60 * 60_000;
-const KILL_GRACE_MS = 3000;
+export const KILL_GRACE_MS = 3000;
 const TAIL_LINES = 12;
 const EXPORTS = path.join(root, "artifacts/local/core-loop-export");
 
@@ -367,7 +367,7 @@ function waitGroupDead(pgid, budgetMs = 1500) {
   });
 }
 
-function stopGroup(child) {
+function stopGroup(child, killGraceMs = KILL_GRACE_MS) {
   const pgid = child.pid;
   return new Promise((resolve) => {
     const signal = (sig) => {
@@ -382,7 +382,7 @@ function stopGroup(child) {
     if (child.exitCode !== null || child.signalCode !== null) {
       return finishKill();
     }
-    const force = setTimeout(() => signal("SIGKILL"), KILL_GRACE_MS);
+    const force = setTimeout(() => signal("SIGKILL"), killGraceMs);
     child.once("exit", () => {
       clearTimeout(force);
       finishKill();
@@ -401,6 +401,7 @@ export function launchAppImage(
   {
     seconds = LAUNCH_BUDGET_S,
     menuWaitSeconds = MENU_WAIT_S,
+    killGraceMs = KILL_GRACE_MS,
     env = process.env,
     clock = Date.now,
   } = {},
@@ -414,7 +415,7 @@ export function launchAppImage(
     let menuMs = null;
     let exited = null;
     let drainTimer = null;
-    const child = spawn(appimage, [], {
+    const child = spawn(appimage, ["--audio-driver", "Dummy"], {
       env: launchEnv(env, profile.env),
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -426,7 +427,7 @@ export function launchAppImage(
       clearTimeout(menuTimer);
       clearTimeout(drainTimer);
       const ms = clock() - started;
-      if (child.pid) await stopGroup(child);
+      if (child.pid) await stopGroup(child, killGraceMs);
       child.stdout?.destroy();
       child.stderr?.destroy();
       try {
@@ -508,15 +509,18 @@ export function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
     }, timeoutMs);
     child.stdout.on("data", (c) => (output += c));
     child.stderr.on("data", (c) => (output += c));
+    let done = false;
+    let exitTimer = null;
     child.on("error", (error) => {
       clearTimeout(timer);
+      clearTimeout(exitTimer);
       resolve({ exit: null, output, error: error.message });
     });
-    let done = false;
     const settle = async (code) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearTimeout(exitTimer);
       if (stopping) await stopping;
       else if (child.pid) await stopGroup(child);
       child.stdout.destroy();
@@ -524,7 +528,9 @@ export function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
       resolve({ exit: timedOut ? null : code, output });
     };
     child.on("close", settle);
-    child.on("exit", (code) => setTimeout(() => settle(code), 2000));
+    child.on("exit", (code) => {
+      if (!done) exitTimer = setTimeout(() => settle(code), 2000);
+    });
   });
 }
 

@@ -4,6 +4,7 @@ extends RefCounted
 # world-specific destructible fronts drawn at natural scale (1, 1, 1), or
 # "own" when a park builds the place itself. Rows without "front" are untouched.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -21,9 +22,7 @@ const MAX_BRICK_M := 1.5
 const PREP_BUDGET_USEC := 2000
 const SWING_OPEN_DEG := 78.0
 const SWING_S := 0.45
-const HOUSING_OUTER := Vector3(20.0, 11.0, 14.0)
 const HOUSING_OPEN_CLEAR_M := 25.0
-const HOUSING_WALL_THICK := 1.0
 const HOUSING_LOD_MID_M := 110.0
 const HOUSING_LOD_FAR_M := 260.0
 const HOUSING_LOD_MARGIN_M := 8.0
@@ -336,10 +335,6 @@ static func known_housing(id: String) -> bool:
 	return HOUSINGS.has(id)
 
 
-static func housing_spec(id: String) -> Dictionary:
-	return HOUSINGS.get(id, {})
-
-
 static func known(id: String) -> bool:
 	return id == OWN or FRONTS.has(id)
 
@@ -565,6 +560,7 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		ticket.site = site
 		ticket.state = state
 		ticket.step_fn = Callable(_step_prep)
+		ticket.drop_fn = Callable(_drop_job)
 		site.add_child(ticket)
 	return state
 
@@ -668,6 +664,11 @@ static func _clear_partial_prep(state: Dictionary) -> void:
 	if rubble != null and is_instance_valid(rubble):
 		rubble.queue_free()
 	state["rubble"] = null
+	_drop_job(state)
+
+
+# Lets go of what a half-done preparation holds outside the site: its loads and the pieces it copies from.
+static func _drop_job(state: Dictionary) -> void:
 	var job: Dictionary = state.get("prep_job", {})
 	var claims: Dictionary = job.get("claims", {})
 	if not claims.is_empty():
@@ -793,6 +794,7 @@ static func brick_batch_material(paint: Material) -> Material:
 		var mat := paint.duplicate() as BaseMaterial3D
 		# The pieces are one unit box stretched to size: the texture has to lie by the world, not the box.
 		mat.uv1_world_triplanar = mat.uv1_triplanar
+		LoosePaint.own(mat)
 		return mat
 	return paint
 
@@ -1582,6 +1584,7 @@ class FrontPrepTicket extends Node:
 	var site: Node3D
 	var state: Dictionary
 	var step_fn: Callable
+	var drop_fn: Callable
 
 	func _ready() -> void:
 		set_process(false)
@@ -1598,11 +1601,10 @@ class FrontPrepTicket extends Node:
 			host.add_child.call_deferred(queue)
 		queue.enqueue(site, state)
 
+	# Nobody comes back to a site that is taken down, so its front is not made any further.
 	func _exit_tree() -> void:
-		var job: Dictionary = state.get("prep_job", {})
-		var claims: Dictionary = job.get("claims", {})
-		if not claims.is_empty():
-			BackgroundLoads.drop_claims(claims)
+		drop_fn.call(state)
+		state["prep_done"] = true
 
 
 class FrontPrepQueue extends Node:

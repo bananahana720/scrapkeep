@@ -14,9 +14,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ENGINE_TESTS,
   EXCLUDED_TESTS,
   FFMPEG_TESTS,
   buildNodeTestArgs,
+  discoverCiTestFiles,
   discoverRepoTestFiles,
   estimateFileMs,
   partitionDurationShards,
@@ -222,8 +224,9 @@ test("CLI skips empty shards without running bare node --test and fails closed o
       path.join(tmp, "tests/ok.test.mjs"),
       'import { writeFileSync } from "node:fs";\nimport test from "node:test";\ntest("ok", () => writeFileSync("ran.txt", "ok"));\n',
     );
+    mkdirSync(path.join(tmp, "tests/fixtures"), { recursive: true });
     writeFileSync(
-      path.join(tmp, "decoy.test.mjs"),
+      path.join(tmp, "tests/fixtures/decoy.test.mjs"),
       'import assert from "node:assert/strict";\nimport test from "node:test";\ntest("decoy", () => assert.fail("bare node --test ran"));\n',
     );
 
@@ -310,4 +313,78 @@ test("sparse-checkout full-asset tests stay out of CI node-tests and run via ske
     }),
     ["scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
   );
+});
+
+test("the node tests that need Godot run once in the full Godot job and nowhere without a project", () => {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.ok(ENGINE_TESTS.length > 0);
+  for (const file of ENGINE_TESTS) {
+    assert.ok(resolveTestFiles(pkg.scripts.test, root).includes(file), file);
+    assert.ok(!resolveCiTestFiles(pkg.scripts.test, root).includes(file), file);
+  }
+  const jobs = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8").split(
+    /^ {2}(?=\S)/m,
+  );
+  const running = jobs.filter((text) => text.includes("scripts/ci/node-tests.mjs --engine"));
+  assert.deepEqual(
+    running.map((text) => text.split(":")[0]),
+    ["godot-full"],
+  );
+  assert.match(running[0], /== "1" \]\]; then node scripts\/ci\/node-tests\.mjs --engine/);
+  const { stdout } = spawnSync(
+    process.execPath,
+    ["scripts/ci/node-tests.mjs", "--engine", "--dry-run"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.deepEqual(JSON.parse(stdout).firstFiles, [...ENGINE_TESTS]);
+});
+
+test("discoverCiTestFiles covers all repo tests minus exclusions without package.json glob coupling", () => {
+  const ci = discoverCiTestFiles(root);
+  const repo = discoverRepoTestFiles(root);
+  assert.deepEqual([...ci, ...Object.keys(EXCLUDED_TESTS)].sort(), repo);
+  for (const ff of FFMPEG_TESTS) {
+    assert.ok(ci.includes(ff), `${ff} must be in discoverCiTestFiles(root)`);
+  }
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-autodiscover-"));
+  try {
+    for (const rel of [
+      "scripts/ci/node-tests.mjs",
+      "scripts/ensure-node-modules.mjs",
+      "scripts/stems-sync.mjs",
+      "scripts/lib/git.mjs",
+      "scripts/lib/cli.mjs",
+      "scripts/lib/fs-walk.mjs",
+    ]) {
+      const dst = path.join(tmp, rel);
+      mkdirSync(path.dirname(dst), { recursive: true });
+      copyFileSync(path.join(root, rel), dst);
+    }
+    mkdirSync(path.join(tmp, "scripts/new-area"), { recursive: true });
+    mkdirSync(path.join(tmp, ".agents/teamwork"), { recursive: true });
+    writeFileSync(
+      path.join(tmp, "package.json"),
+      JSON.stringify({ type: "module", scripts: { test: "node --test tests/*.test.mjs" } }),
+    );
+    writeFileSync(path.join(tmp, "scripts/new-area/fresh.test.mjs"), "");
+    writeFileSync(path.join(tmp, ".agents/teamwork/meta.test.mjs"), "");
+
+    assert.deepEqual(discoverCiTestFiles(tmp), ["scripts/new-area/fresh.test.mjs"]);
+
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"),
+    );
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(tmp, "scripts/ci/node-tests.mjs"), "--dry-run"],
+      { cwd: tmp, env, encoding: "utf8" },
+    );
+    assert.equal(ran.status, 0, ran.stderr);
+    const summary = JSON.parse(ran.stdout.trim());
+    assert.equal(summary.totalFiles, 1);
+    assert.deepEqual(summary.firstFiles, ["scripts/new-area/fresh.test.mjs"]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

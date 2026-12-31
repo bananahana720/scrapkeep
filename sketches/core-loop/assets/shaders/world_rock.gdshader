@@ -3,6 +3,7 @@ shader_type spatial;
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 uniform bool loose = false;
 // Off for a model whose vertex colours are plain paint and no mask.
@@ -36,7 +37,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	// Unpainted glTF vertices arrive white. A painted mask stores
 	// dust on ledges, wet pockets and dark varnish, respectively.
 	// Smoothed edges read the paint a little outside a thin triangle, where it runs far past 0 and 1.

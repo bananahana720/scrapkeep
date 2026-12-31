@@ -3,6 +3,7 @@ render_mode cull_back;
 
 // Iron, plate, timber and stone.
 #include "res://assets/park/camp/camp_scrap.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 void vertex() {
 	vec3 n = abs(NORMAL);
@@ -15,7 +16,7 @@ void vertex() {
 
 void fragment() {
 	// The tarp and the pipes open when they come between the lens and the ball.
-	if (!carried && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!carried && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || (!IN_SHADOW_PASS && lens_cut(VERTEX, FRAGCOORD.xy))) {
 		discard;
 	}
 	vec3 dirt = COLOR.rgb * weathered;

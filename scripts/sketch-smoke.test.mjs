@@ -2135,7 +2135,7 @@ test("a test stopped at its time limit is neither a pass nor a fail", async () =
   const hung = await smoke.spawnCollect(
     process.execPath,
     ["-e", 'console.log("[early check] -> PASS"); setTimeout(() => {}, 60_000)'],
-    { timeoutMs: 1500 },
+    { timeoutMs: 450 },
   );
   assert.equal(hung.timedOut, true);
   const job = { label: "core-loop res://tests/hung_test.gd", test: "res://tests/hung_test.gd" };
@@ -2173,7 +2173,7 @@ test("a batch limit is four times its measured time, not the sum of its single l
   assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, undefined)), 960_000);
 });
 
-test("a test that says it plants N script errors is green only when exactly N come", () => {
+test("a test that says it plants N script errors is green only when exactly N come", async () => {
   assert.equal(smoke.plantedScriptErrors("extends SceneTree\n# smoke: script-errors=2 boom\n"), 2);
   assert.equal(smoke.plantedScriptErrors("a\nb\nc\nd\ne\n# smoke: script-errors=2\n"), 0);
   assert.equal(smoke.batchable("# smoke: script-errors=1\nextends SceneTree\n"), false);
@@ -2210,31 +2210,53 @@ setTimeout(() => console.log(stem + ": PASS (1 checks)"), 300);
 `,
       { mode: 0o755 },
     );
-    for (const name of Object.keys(tests)) {
-      const ran = spawnSync(
-        process.execPath,
-        [
-          path.join(dir, "scripts/sketch-smoke.mjs"),
-          "--sketch",
-          "core-loop",
-          "--test",
-          `${name}_test`,
-        ],
-        {
-          encoding: "utf8",
-          timeout: 20_000,
-          env: {
-            ...process.env,
-            GODOT_BIN: fake,
-            SMOKE_JOBS: "1",
-            SMOKE_SLOTS: "6",
-            SCRAPKEEP_LOCK_DIR: dir,
-            SMOKE_LOG_DIR: path.join(dir, "logs"),
-            SMOKE_FLAGS: "",
+    const runCase = (name) =>
+      new Promise((resolve, reject) => {
+        const child = spawn(
+          process.execPath,
+          [
+            path.join(dir, "scripts/sketch-smoke.mjs"),
+            "--sketch",
+            "core-loop",
+            "--test",
+            `${name}_test`,
+          ],
+          {
+            stdio: ["ignore", "pipe", "pipe"],
+            env: {
+              ...process.env,
+              GODOT_BIN: fake,
+              SMOKE_JOBS: "1",
+              SMOKE_SLOTS: "6",
+              SCRAPKEEP_LOCK_DIR: path.join(dir, `lock-${name}`),
+              SMOKE_LOG_DIR: path.join(dir, `logs-${name}`),
+              SMOKE_FLAGS: "",
+            },
           },
-        },
+        );
+        let stdout = "";
+        let stderr = "";
+        child.stdout.setEncoding("utf8");
+        child.stderr.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => (stdout += chunk));
+        child.stderr.on("data", (chunk) => (stderr += chunk));
+        const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
+        child.on("error", (error) => {
+          clearTimeout(timer);
+          reject(error);
+        });
+        child.on("close", (status) => {
+          clearTimeout(timer);
+          resolve({ name, status, stdout, stderr });
+        });
+      });
+    const runs = await Promise.all(Object.keys(tests).map(runCase));
+    for (const ran of runs) {
+      assert.equal(
+        ran.status,
+        ran.name === "kept" ? 0 : 1,
+        `${ran.name}\n${ran.stdout}${ran.stderr}`,
       );
-      assert.equal(ran.status, name === "kept" ? 0 : 1, `${name}\n${ran.stdout}${ran.stderr}`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -2296,4 +2318,119 @@ console.log(${JSON.stringify(objects.trim())});
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a test with a measured time of up to two minutes shares a game start", () => {
+  const source = "extends SceneTree\n";
+  assert.equal(smoke.sharesStart(source, undefined), true);
+  assert.equal(smoke.sharesStart(source, 100_000), true);
+  assert.equal(smoke.sharesStart(source, 121_000), false);
+  assert.equal(smoke.sharesStart(source, 100_000, "tests/on_the_hook_test.gd"), false);
+  assert.equal(smoke.sharesStart(`# smoke: solo\n${source}`, 100_000), false);
+});
+
+test("a hung test in a shared start is stopped at its own limit, and only it and those after it run again", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-hung-batch-"));
+  try {
+    copySmokeScripts(dir);
+    const runner = path.join(dir, "scripts/sketch-smoke.mjs");
+    const source = readFileSync(runner, "utf8");
+    assert.match(source, /const TIMEOUT_MS = 180_000;/);
+    writeFileSync(
+      runner,
+      source.replace("const TIMEOUT_MS = 180_000;", "const TIMEOUT_MS = 1_000;"),
+    );
+    const names = ["a", "b", "c", "d"].map((name) => `tests/hang_${name}_test.gd`);
+    writeFileSync(
+      path.join(dir, "scripts/sketch-fast.timings.json"),
+      JSON.stringify({ tests: Object.fromEntries(names.map((name, i) => [name, 5_000 - i])) }),
+    );
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    mkdirSync(path.join(sketch, "tools"), { recursive: true });
+    writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
+    writeFileSync(path.join(sketch, "tools/test_batch.gd"), "extends SceneTree\n");
+    for (const name of names) writeFileSync(path.join(sketch, name), "extends SceneTree\n");
+    const fake = path.join(dir, "godot");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { appendFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("fake"); process.exit(0); }
+if (args.includes("--import")) { process.exit(0); }
+const script = args[args.indexOf("--script") + 1];
+const stemOf = (rel) => rel.split("/").pop().replace(/\\.gd$/, "");
+const note = (line) => appendFileSync(process.env.FIXTURE_LOG, line + "\\n");
+if (script === "res://tools/test_batch.gd") {
+  const list = process.env.SCRAPKEEP_TEST_BATCH.split(",");
+  note("shared " + list.map(stemOf).join(","));
+  for (const rel of list) {
+    console.log("BATCH START " + rel);
+    if (rel.includes("hang_b")) await new Promise((done) => setTimeout(done, 60_000));
+    await new Promise((done) => setTimeout(done, 120));
+    const red = rel.includes("hang_a");
+    if (red) console.log("[the ball rolls on] stopped -> FAIL");
+    console.log(stemOf(rel) + (red ? ": FAIL" : ": PASS (1 checks)"));
+    console.log("BATCH END " + rel + " exit=" + (red ? 1 : 0) + " ms=120");
+  }
+  console.log("BATCH DONE " + list.length + " tests");
+  process.exit(0);
+}
+note("alone " + stemOf(script));
+if (script.includes("hang_b")) await new Promise((done) => setTimeout(done, 60_000));
+console.log(stemOf(script) + ": PASS (1 checks)");
+`,
+      { mode: 0o755 },
+    );
+    const logFile = path.join(dir, "events.log");
+    const ran = spawnSync(process.execPath, [runner, "--sketch", "core-loop", "--test", "hang_*"], {
+      encoding: "utf8",
+      timeout: 40_000,
+      env: {
+        ...process.env,
+        GODOT_BIN: fake,
+        SMOKE_JOBS: "1",
+        SMOKE_SLOTS: "6",
+        SCRAPKEEP_LOCK_DIR: dir,
+        SMOKE_FLAGS: "",
+        FIXTURE_LOG: logFile,
+      },
+    });
+    assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
+      "shared hang_a_test,hang_b_test,hang_c_test,hang_d_test",
+      "alone hang_a_test",
+      "alone hang_b_test",
+      "shared hang_c_test,hang_d_test",
+    ]);
+    assert.match(
+      ran.stdout,
+      /^RED IN A SHARED START, GREEN ALONE \S+ res:\/\/tests\/hang_a_test\.gd\n(?: {2}>> .*\n)* {2}>> .*\[the ball rolls on\] stopped -> FAIL$/m,
+    );
+    assert.match(ran.stdout, /^1 tests were red in a shared start and green alone:$/m);
+    const heads = ran.stdout.split("\n").filter((line) => /hang_\w_test\.gd/.test(line));
+    for (const name of ["a", "c", "d"])
+      assert.ok(
+        heads.some((line) => line.startsWith("PASS") && line.includes(`hang_${name}`)),
+        ran.stdout,
+      );
+    assert.ok(
+      heads.some((line) => /^NO VERDICT .*hang_b/.test(line)),
+      ran.stdout,
+    );
+    assert.notEqual(ran.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every '# smoke:' line stands where the runner reads it", () => {
+  const dir = path.resolve(import.meta.dirname, "../sketches/core-loop/tests");
+  const late = readdirSync(dir)
+    .filter((name) => name.endsWith(".gd"))
+    .filter((name) => {
+      const lines = readFileSync(path.join(dir, name), "utf8").split("\n");
+      return lines.slice(smoke.MARKER_LINES).some((line) => /^#\s*smoke:/.test(line));
+    });
+  assert.deepEqual(late, [], `move the line into the first ${smoke.MARKER_LINES}`);
 });

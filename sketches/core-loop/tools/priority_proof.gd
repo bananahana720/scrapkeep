@@ -522,7 +522,6 @@ func _step_model(delta: float) -> void:
 		for enemy in _driver.crew:
 			if PriorityDriver.alive(enemy):
 				_game.combat._shred.erase(enemy.get_instance_id())
-				_game.combat._show_shred(enemy, 0.0)
 	if model.has("spawn_every") and _model_clock >= float(_settings.get("spawn-every", model["spawn_every"])):
 		_model_clock = 0.0
 		var standing := 0

@@ -219,7 +219,7 @@ static func furnace_site(world_last: bool, boss_kind: String, showing: bool, foo
 	return {"key": "furnace", "kind": "furnace", "at": foot}
 
 
-static func furnace_foot(terrain, stage: int):
+static func furnace_foot(terrain, stage: int) -> Variant:
 	if terrain == null or not terrain.has_method("height") or not terrain.has_method("map_for"):
 		return null
 	var map = terrain.map_for(stage)

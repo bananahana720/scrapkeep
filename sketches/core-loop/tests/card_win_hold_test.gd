@@ -1,22 +1,29 @@
+# smoke: fixed-fps=60 timeout=360s
 # After the blow that breaks a Warden or a world's boss the fall is there to be seen (screen_busy.gd WIN_S): for
 # four seconds of game time no pick of an upgrade, no award card and no banner comes up, whether the pick fell due
 # before the blow, with it or after it. A pause, a death or a save inside those seconds loses nothing.
 # After a Warden the ball rides out to the gates, and the game keeps a pick for the next park; so a
-# pick is checked twice: nothing may open one for the four seconds, and it comes in the next park.
+# pick is checked twice: nothing may open one for the four seconds, and it comes in the next park, once the player
+# has steered there for a while (core/choice_wait.gd).
 # A live game whose Warden is engaged and broken, with no body that reports falling.
-# smoke: fixed-fps=60
 extends SceneTree
 
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
+const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const BallCarry := preload("res://src/core/ball_carry.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A pick waits for the ball to be down as well, so it may open a little after the hold.
 const LATE_S := 0.6
 const BEFORE_S := 3.95
 const COMES_WITHIN_S := 12.0
+# In a park it has only just reached, the ball rolls on a deck high above the ground while the player steers.
+const DECK := Vector3(0.0, 901.5, 0.0)
+const STEERS_WITHIN_S := 45.0
 
 var _t := T.new("card_win_hold_test")
 var _run
@@ -33,6 +40,7 @@ func _initialize() -> void:
 func _go() -> void:
 	_clock_at_each_rate()
 	_run = ContinuedRun.new(self, "card_win_hold")
+	_deck()
 	for due: float in [-1.0, 0.0, 2.0]:
 		await _pick_due(due)
 	await _banner_and_award()
@@ -96,6 +104,8 @@ func _fresh() -> void:
 	while tree.pending():
 		tree.pick(String(tree.offered(tree.class_id, tree.next_depth())[0]["id"]))
 	_game.ctx.calm = true
+	# A pilot's first words go before any card that waits, and would be timed here in its place.
+	ClearScreen.openings_heard(_game)
 	for site in _game.world.activities.sites:
 		if site.brute != null and is_instance_valid(site.brute):
 			site.brute.queue_free()
@@ -114,11 +124,12 @@ func _stand_fight() -> void:
 	_t.check("planted control: the Warden is engaged", _game.flow.sealed and _game.flow.engaged(), "")
 
 
-func _owe() -> void:
+# The beaten Warden's weight makes an upgrade due by itself, a moment after the fall. Before that nothing may be due.
+func _owe(after_weight := false) -> void:
 	var tree = _game.player.tree
 	var before: bool = tree.pending()
 	tree.open_checkpoint()
-	_t.check("planted control: an upgrade falls due", not before and tree.pending(), "allowed %d of %d" % [tree.allowed, tree.max_depth])
+	_t.check("planted control: an upgrade falls due", before == after_weight and tree.pending(), "allowed %d of %d" % [tree.allowed, tree.max_depth])
 
 
 func _break_warden() -> void:
@@ -133,14 +144,33 @@ func _break_warden() -> void:
 	_t.check("planted control: the Warden is broken", not _game.flow.sealed, _game.flow.state_name())
 
 
-# Seconds from now until the pick is up, or -1.
-func _pick_after(seconds: float) -> float:
+func _deck() -> void:
+	var deck := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6000.0, 1.0, 6000.0)
+	shape.shape = box
+	deck.add_child(shape)
+	root.add_child(deck)
+	deck.global_position = DECK + Vector3.DOWN * 1.5
+
+
+# Seconds of a player's steering from now until the pick is up, or -1.
+func _pick_after_steering() -> float:
+	_game.player.source.hold = {"move": Vector2(0.0, 1.0)}
+	_game.player.reset_to(DECK)
+	_game.player.set_velocity_now(Vector3.FORWARD * 25.0, "test")
 	var tick := 1.0 / Engine.physics_ticks_per_second
-	for i in roundi(seconds / tick):
+	for i in roundi(STEERS_WITHIN_S / tick):
 		if _shop().pick.is_open():
 			return i * tick
 		await physics_frame
 	return -1.0
+
+
+# It comes, and not before the player has had the park to themselves for a while.
+func _kept(name: String, at: float, since: String) -> void:
+	_t.check(name, at >= ChoiceWait.STEERED_S - 0.1, "%.2f s %s" % [at, since])
 
 
 # `due` is when the upgrade falls due, in seconds from the blow.
@@ -155,7 +185,7 @@ func _pick_due(due: float) -> void:
 	if due >= 0.0:
 		if due > 0.0:
 			await _wait_s(due)
-		_owe()
+		_owe(due > Flow.WEIGHT_AFTER_S)
 	var free := await _free_after(COMES_WITHIN_S)
 	var after := float(Engine.get_physics_frames() - _blow) / Engine.physics_ticks_per_second
 	_t.check("%s: nothing may open the pick for four seconds" % name, free >= 0.0 and after >= BEFORE_S and after <= 4.0 + LATE_S,
@@ -177,8 +207,8 @@ func _comes_in_next_park(name: String) -> void:
 	if not _shop().pick.is_open():
 		_game.ctx.calm = true
 		_game.flow.enter_stage(_game.run.stage + 1, Vector3.ZERO, false)
-	var at := await _pick_after(COMES_WITHIN_S)
-	_t.check("%s: the pick is not lost" % name, at >= 0.0, "%.2f s in the next park" % at)
+	_kept("%s: the pick is not lost" % name, await _pick_after_steering(), "in the next park")
+
 
 # The banner, and the gate the reward card goes through, on a quiet screen: at once without a win, after the
 # hold with one. After a real Warden the ride to the gates delays both anyway, so the win is told here
@@ -254,15 +284,13 @@ func _died() -> void:
 	await _wait_s(1.0)
 	_t.check("planted control: a pick due in the fight waits", not _shop().pick.is_open(), "")
 	_game.flow.retry_stage()
-	var back := await _pick_after(COMES_WITHIN_S)
-	_t.check("a death with a pick waiting loses no pick", back >= 0.0, "%.2f s after the retry" % back)
+	_kept("a death with a pick waiting loses no pick", await _pick_after_steering(), "after the retry")
 	await _stand_fight()
 	await _break_warden()
 	_owe()
 	await _wait_s(1.0)
 	_game.flow.retry_stage()
-	var at := await _pick_after(COMES_WITHIN_S)
-	_t.check("a death inside the hold loses no pick", at >= 0.0, "%.2f s after the retry" % at)
+	_kept("a death inside the hold loses no pick", await _pick_after_steering(), "after the retry")
 
 
 func _saved() -> void:

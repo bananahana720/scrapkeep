@@ -768,7 +768,11 @@ export function seedGodotCache({
     const srcGodot = path.join(srcSketch, ".godot");
     if (!existsSync(srcGodot)) continue;
     if (!checkImportStamp(src, sketch, { verifySidecars: false }).ok) continue;
-    if (headSketchTree && sketchState(src, sketch).tree !== headSketchTree) continue;
+    if (
+      headSketchTree &&
+      sketchState(src, sketch, { includeDigest: false }).tree !== headSketchTree
+    )
+      continue;
     try {
       copyDirFast(srcGodot, dstGodot, platform);
       const { missingSidecar } = syncImportSidecars(srcSketch, dstSketch);
@@ -962,6 +966,7 @@ const kinds = {
       });
       if (ci !== 0) return ci;
     }
+    if (!(await importOnce(ctx.wt, ctx.env, path.join(dir, "import")))) return 3;
     const exit = await runLogged("npm", ["test"], {
       cwd: ctx.wt,
       env: { ...ctx.env, SCRAPKEEP_WHOLE_TESTS: "1" },

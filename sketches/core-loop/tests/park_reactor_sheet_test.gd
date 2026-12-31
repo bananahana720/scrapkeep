@@ -1,3 +1,4 @@
+# PLANT --plant-no-lift -> [60 Hz at 0 m lifts on the visible water]
 extends SceneTree
 
 const Dam := preload("res://src/combat/warden_dam.gd")
@@ -37,6 +38,9 @@ class Yard extends Node:
 	var world: Yard:
 		get: return self
 
+	func held_heading() -> Vector3:
+		return Vector3.ZERO
+
 	func engaged() -> bool: return true
 	func shut_launcher(_id: String, _shut: bool) -> void: pass
 	func shown_position() -> Vector3: return at
@@ -47,7 +51,7 @@ class Yard extends Node:
 	func events(): return facts
 	func family_point_at() -> Vector3: return home
 	func posture_model(): return posture
-	func add_external_accel(a: Vector3) -> void: lift += a.y
+	func add_external_accel(a: Vector3) -> void: lift += 0.0 if T.plant_active("--plant-no-lift") else a.y
 	# The game turns every marked blow's push by the ball's own roll before it lands.
 	func deal_big_hit(push: Vector3) -> bool:
 		shoves.append(DamageRule.shove(linear_velocity, push))

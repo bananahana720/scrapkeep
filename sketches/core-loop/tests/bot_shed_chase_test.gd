@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=60s
 
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
@@ -11,7 +12,6 @@ const T := preload("res://tests/support/t.gd")
 # Evidence limit: a fake boss lists the piles; the choice alone is checked, not a fight. The fight
 # outcomes (park seeds 16 and 3 rebuild for a break, park seed 0 from mass 0 stops circling the
 # Furnace, bot_brindle_short_test's bare ball is fed) come from bot sweeps recorded on the PR.
-# smoke: timeout=60s
 
 
 class FakePlayer:

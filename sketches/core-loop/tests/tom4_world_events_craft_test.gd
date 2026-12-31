@@ -411,9 +411,9 @@ func _watch(roof_y: float, hz: float) -> Array[Dictionary]:
 	return out
 
 
-# PLANT --plant-sky    -> under open sky the stones come from above after all
-# PLANT --plant-thrown -> they are thrown twice as high
-# PLANT --plant-roof   -> under rock the drop no longer asks how low the rock is
+# PLANT --plant-sky -> [open sky: no stone shows before the floor breaks]: under open sky the stones come from above after all
+# PLANT --plant-thrown -> [open sky: they rise about as high as the ball]: they are thrown twice as high
+# PLANT --plant-roof -> [rock 4 m up: the stones start below it], [rock 7 m up: the stones start below it]: under rock the drop no longer asks how low the rock is
 func _view_script() -> GDScript:
 	var module: GDScript = CaveInView
 	var code := module.source_code

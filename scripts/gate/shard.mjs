@@ -14,9 +14,11 @@ import path from "node:path";
 import {
   LEDGER_FILE,
   TIME_OUT,
+  findLedgerXpasses,
   judgeFailures,
   parseLedger,
   uncoveredChecks,
+  xpassLines,
 } from "../known-failing.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "../lib/cli.mjs";
 import { gitExec } from "../lib/git.mjs";
@@ -26,6 +28,7 @@ import {
   scratchHomeEnv,
   withGodotBin,
 } from "../lib/godot-runtime.mjs";
+import { FALLBACK_MS } from "../ci/shard-plan.mjs";
 import { WEEKLY_FILE, weeklyNames as readWeeklyNames } from "./weekly.mjs";
 
 export { WEEKLY_FILE, WEEKLY_HEADER, parseWeekly } from "./weekly.mjs";
@@ -145,11 +148,12 @@ function readShardTimings(file = TIMINGS_FILE) {
   }
 }
 
+// quirk: an untimed test that counts as 0 never fills its lane, so one lane got them all and ran twice as long.
 export function orderChunksByDuration(names, size, timings = {}) {
   if (names.length === 0) return [];
   const durationOf = (name) => {
     const raw = timings[`tests/${name}.gd`];
-    return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : FALLBACK_MS;
   };
   const sorted = [...names].sort(
     (a, b) => durationOf(b) - durationOf(a) || (a < b ? -1 : a > b ? 1 : 0),
@@ -181,6 +185,18 @@ export function parseSmokeLog(text) {
     );
   }
   return results;
+}
+
+export function parseSharedReds(text) {
+  const reds = [];
+  let open = null;
+  for (const line of text.split("\n")) {
+    const head = /^RED IN A SHARED START, GREEN ALONE \S+ res:\/\/tests\/(\w+)\.gd$/.exec(line);
+    if (head) reds.push((open = { test: head[1], lines: [] }));
+    else if (open && line.startsWith("  >> ")) open.lines.push(line.slice(5));
+    else open = null;
+  }
+  return reds;
 }
 
 export function errorCounts(text) {
@@ -315,7 +331,17 @@ export function soloTests(failed, ledgerRows, firstRun) {
   });
 }
 
-export function shardVerdict(failures) {
+// quirk: one failed run alone makes a test without a ledger row a new red, also when the next run passes. A time-out
+// quirk: counts as such a failure only when the machine was at most half loaded; above that it may be the machine's.
+export function soloSettles(failedRun, rowKind, threads) {
+  if (rowKind === "flake") return false;
+  if (!failedRun.timedOut && failedRun.failLines > 0) return true;
+  return (
+    rowKind === null && !(failedRun.timedOut && failedRun.load > threads * SUSPECT_LOAD_FACTOR)
+  );
+}
+
+export function shardVerdict(failures, xpasses = []) {
   const count = (call) => failures.filter((failure) => failure.call === call).length;
   const named = (call) =>
     failures
@@ -329,6 +355,10 @@ export function shardVerdict(failures) {
     );
   if (count("mismatch") > 0)
     blocking.push(`${count("mismatch")} listed as a flake but red alone (${named("mismatch")})`);
+  if (xpasses.length > 0)
+    blocking.push(
+      `${xpasses.length} XPASS red row${xpasses.length === 1 ? "" : "s"} (${xpasses.map((r) => r.test).join(", ")})`,
+    );
   const suspect =
     count("suspect-load") > 0
       ? `${count("suspect-load")} time-out(s) under load (${named("suspect-load")})`
@@ -372,7 +402,9 @@ export function renderReceipt({
   steps,
   results,
   failures,
+  xpasses = [],
   counts,
+  shared_reds = [],
   slow,
   verdict,
   startedAt,
@@ -417,6 +449,13 @@ export function renderReceipt({
         "```",
       );
   }
+  if (xpasses.length > 0) {
+    lines.push("", "## Unexpected passes (XPASS)", "");
+    for (const line of xpassLines(xpasses)) lines.push(`- ${line}`);
+  }
+  lines.push("", "## Red in a shared start, green alone", "");
+  if (shared_reds.length === 0) lines.push("None.");
+  for (const red of shared_reds) lines.push(`- ${red.test}: ${red.lines.join(" | ")}`);
   lines.push(
     "",
     "## Error lines in every test's log",
@@ -958,6 +997,9 @@ async function run(options) {
   const results = groups.flatMap((_, index) =>
     parseSmokeLog(readFileSync(path.join(options.out, groupName(index) + ".log"), "utf8")),
   );
+  const sharedReds = groups.flatMap((_, index) =>
+    parseSharedReds(readFileSync(path.join(options.out, groupName(index) + ".log"), "utf8")),
+  );
   const seen = new Set(results.map((result) => result.test));
   const missing = names.filter((name) => !seen.has(name));
   const failed = [
@@ -986,7 +1028,7 @@ async function run(options) {
       load: state.steps[name].load_start ?? 0,
     });
   };
-  const flakeRow = (test) => judgeFailures([test], ledger.rows).listed[0]?.kind === "flake";
+  const rowKind = (test) => judgeFailures([test], ledger.rows).listed[0]?.kind ?? null;
   const firstRun = (test) => {
     const result = results.find((entry) => entry.test === test);
     return result
@@ -999,8 +1041,9 @@ async function run(options) {
   for (const test of soloTests(failed, ledger.rows, firstRun)) {
     for (let attempt = 1; attempt <= options.solo; attempt++) {
       await soloRun(test, attempt);
+      if (solo.get(test).at(-1)) continue;
       const last = soloEvidence.get(test).runs.at(-1);
-      if (!solo.get(test).at(-1) && !last.timedOut && last.failLines > 0 && !flakeRow(test)) break;
+      if (soloSettles(last, rowKind(test), state.threads)) break;
     }
     if (
       classifyFailure(test, solo.get(test), ledger.rows, soloEvidence.get(test)).call === "mismatch"
@@ -1055,10 +1098,14 @@ async function run(options) {
     : "";
   const limitMsOf = (test) =>
     testTimeoutMs(readFileSync(path.join(sketchDir, "tests", test + ".gd"), "utf8"), scale);
+  const xpasses = findLedgerXpasses(
+    results.filter((r) => r.ok).map((r) => r.test),
+    ledger.rows,
+  );
   const verdict =
     missing.length === names.length
       ? { ok: false, line: "RED: no test produced a verdict line; read the first log" }
-      : shardVerdict(failures);
+      : shardVerdict(failures, xpasses);
   const summary = {
     title: `Gate shard: ${options.weekly ? "weekly " : ""}${options.bots ? "bots" : "tests"} ${options.window} on ${head.slice(0, 8)}`,
     head,
@@ -1070,6 +1117,8 @@ async function run(options) {
     steps: state.steps,
     results,
     failures,
+    xpasses,
+    shared_reds: sharedReds,
     counts: errorCounts(allLogs),
     slow: nearLimit(results, limitMsOf),
     verdict,
@@ -1078,6 +1127,9 @@ async function run(options) {
   };
   writeJsonAtomic(path.join(options.out, "shard.json"), summary);
   writeFileSync(path.join(options.out, "receipt.md"), renderReceipt(summary));
+  for (const line of xpassLines(xpasses)) console.log(line);
+  for (const { test, lines } of sharedReds)
+    console.log(`red in a shared start, green alone: ${test}: ${lines.join(" | ")}`);
   console.log(
     `${summary.title}: ${verdict.line}. Receipt: ${path.join(options.out, "receipt.md")}`,
   );

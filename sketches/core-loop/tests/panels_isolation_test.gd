@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,7 +17,6 @@ const T := preload("res://tests/support/t.gd")
 #    and the ball draws the plates.
 # 4. The run keeps them: a retry restores the stage-start list and pity count, and the entrance document
 #    round-trips the pickup order (a doc with an unknown panel is refused).
-# smoke: solo timeout=180s
 
 const START_TICKS := 30
 const GRANT := 60

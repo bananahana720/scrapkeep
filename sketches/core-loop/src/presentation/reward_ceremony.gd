@@ -112,7 +112,8 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	_embers.draw.connect(_draw_handoff)
 	view.add_child(_embers)
 	var events = ctx.events
-	events.part_gained.connect(_on_part_gained)
+	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Dictionary:
+		return {"held": ctx.run.parts.duplicate(), "flew": events.part_on_its_way_s > 0.0})
 	if events.has_signal("maker_set_completed"):
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
@@ -221,11 +222,13 @@ static func payoff_fact(part_id: String) -> String:
 	return "enemy_struck"
 
 
-func _on_part_gained(part_id: String, source: String) -> void:
+func _on_part_gained(part_id: String, source: String, gain: Dictionary) -> void:
 	# The half that closes a hunted pair belongs to its lock.
-	if Hunts.closes(part_id, ctx.run.parts):
+	if Hunts.closes(part_id, gain.held):
 		return
-	var find := find_of(part_id, source)
+	var find := find_with(part_id, source, gain.held)
+	if gain.flew:
+		find["flew"] = true
 	# The half that opens the hole is heard; the hole on the ball says the rest.
 	if Hunts.pair_of(part_id) != "":
 		find["tier"] = "common"
@@ -242,7 +245,11 @@ func _on_maker_set(maker: String, bonus: String) -> void:
 
 
 func find_of(part_id: String, source: String) -> Dictionary:
-	var held: Array = ctx.run.parts.duplicate() if ctx.run != null else []
+	return find_with(part_id, source, ctx.run.parts.duplicate() if ctx.run != null else [])
+
+
+# The find as it was when `held` were the parts on the ball.
+func find_with(part_id: String, source: String, held: Array) -> Dictionary:
 	var before := held.duplicate()
 	var at := before.rfind(part_id)
 	if at >= 0:
@@ -357,7 +364,9 @@ func _flare(find: Dictionary) -> void:
 		var ball: Vector3 = ctx.player.shown_position()
 		var tint := RewardGates.rarity_color(find["rarity"])
 		vfx.glyph("reward_rare", ball + Vector3.UP * 0.3, 1.0, float(row["ring_m"]), float(row["flare_s"]), Vector3.ZERO, "ring", tint)
-		vfx.glyph("reward_rare", ball + Vector3.UP * 2.4, 0.4, 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
+		# A part that flew here has a ring of its own where it landed.
+		if not find.get("flew", false):
+			vfx.glyph("reward_rare", ball + Vector3.UP * 2.4, 0.4, 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
 
 
 func _demote(find: Dictionary) -> void:
@@ -389,7 +398,7 @@ func _next_card() -> void:
 	_arm(find)
 
 
-func _busy():
+func _busy() -> Variant:
 	return ctx.get("screen_busy") if ctx != null else null
 
 
@@ -397,7 +406,7 @@ func _take_slot(find: Dictionary) -> bool:
 	if _busy() == null:
 		return true
 	var key := "find:" + String(find["part"])
-	if not _busy().may_show_gift(key):
+	if _busy().gives_way(key, view.card_box()) or not _busy().may_show_gift(key):
 		return false
 	_slot = key
 	return true
@@ -560,6 +569,8 @@ func advance(delta: float) -> void:
 		view.card = {}
 	if not view.card.is_empty() and not view.card.get("ceremony", false):
 		var c: Dictionary = view.card
+		if _slot != "" and _busy() != null and _busy().gives_way(_slot, view.card_box()):
+			return
 		if now - int(c["start_ms"]) > int((float(c["in_s"]) + float(c["hold_s"]) + float(c["out_s"])) * 1000.0):
 			_next_card()
 	view.flashes = view.flashes.filter(func(f: Dictionary): return now - int(f["start_ms"]) < int(float(f["life_s"]) * 1000.0))
@@ -850,7 +861,7 @@ func flush_pending() -> void:
 		return
 	if not _merge_seen() or not _pending_seen:
 		return
-	var err := SafeStore.write_atomic(_seen_path, JSON.stringify(_seen.keys()))
+	var err := SafeStore.write_kept(_seen_path, JSON.stringify(_seen.keys()))
 	_pending_seen = err != OK
 	last_error = "" if err == OK else "cannot save %s: %s" % [_seen_path, error_string(err)]
 

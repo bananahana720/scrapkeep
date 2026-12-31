@@ -1,12 +1,19 @@
 extends RefCounted
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
+const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Burrower := preload("res://src/combat/burrower.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const CampWishes := preload("res://src/core/camp_wishes.gd")
 const Game := preload("res://src/game.gd")
 const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
@@ -22,6 +29,7 @@ const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const Footing := preload("res://src/combat/footing.gd")
+const WeatheredBeam := preload("res://src/movement/weathered_beam.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const MineWater := preload("res://src/presentation/mine_water.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
@@ -56,7 +64,10 @@ const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
+const IslandBallast := preload("res://src/combat/island_ballast.gd")
+const IslandRope := preload("res://src/combat/island_rope.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const WardenWreck := preload("res://src/presentation/warden_wreck.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -69,6 +80,7 @@ const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -77,6 +89,7 @@ const StakeDevices := preload("res://src/world/stake_devices.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const GroundBlot := preload("res://src/combat/ground_blot.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
 const SteamPuff := preload("res://src/world/steam_puff.gd")
@@ -100,6 +113,7 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const RivetedIron := preload("res://src/presentation/riveted_iron.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Screens := preload("res://src/ui/screens.gd")
@@ -115,6 +129,7 @@ const ReactorRelic := preload("res://src/combat/reactor_relic.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
+const DriverCache := preload("res://src/core/driver_cache.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PreviewStage := preload("res://src/ui/preview_stage.gd")
@@ -158,7 +173,6 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
-const CraftShowcaseAssembly := preload("res://src/presentation/craft/craft_showcase_assembly.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -172,10 +186,14 @@ const SiloBattery := preload("res://src/combat/actives/silo_battery.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const SteelRope := preload("res://src/world/steel_rope.gd")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
+const LensWatch := preload("res://src/world/lens_watch.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const DigSurfaces := preload("res://src/presentation/dig_surfaces.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
@@ -183,6 +201,7 @@ const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitLight := preload("res://src/presentation/hit_light.gd")
 const NoMarks := preload("res://src/presentation/no_marks.gd")
@@ -226,6 +245,9 @@ var root_size := Vector2i.ZERO
 var content_scale_size := Vector2i.ZERO
 var content_scale_aspect := Window.CONTENT_SCALE_ASPECT_KEEP
 var mouse_mode := Input.MOUSE_MODE_VISIBLE
+var smoothing: bool
+var jitter_fix: float
+var buses: AudioBusLayout
 
 
 func _init(owner: SceneTree, list: Array) -> void:
@@ -235,6 +257,9 @@ func _init(owner: SceneTree, list: Array) -> void:
 	content_scale_size = tree.root.content_scale_size
 	content_scale_aspect = tree.root.content_scale_aspect
 	mouse_mode = Input.mouse_mode
+	smoothing = tree.physics_interpolation
+	jitter_fix = Engine.physics_jitter_fix
+	buses = AudioServer.generate_bus_layout()
 
 
 func finish(code: int) -> void:
@@ -255,7 +280,14 @@ func _schedule_next(callback: Callable) -> void:
 	tree.root.add_child(_NextGate.new(tree, callback))
 
 
+# A game lets go of the sound buses and the keys only when the test's script is gone, so they go back after that.
+func reset_engine() -> void:
+	AudioServer.set_bus_layout(buses)
+	InputMap.load_from_project_settings()
+
+
 func next() -> void:
+	reset_engine()
 	index += 1
 	if index >= paths.size():
 		tree.set_script(null)
@@ -301,10 +333,20 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	Engine.physics_jitter_fix = jitter_fix
+	if tree.physics_interpolation != smoothing:
+		tree.physics_interpolation = smoothing
+	GroundTouch.reset_for_tests()
+	CameraTuning.reset_for_tests()
+	FeelTuning.reset_for_tests()
 	FrameArrivals.reset_for_tests()
+	InPieces.reset_for_tests()
+	DriverCache.reset_for_tests()
+	FarLand.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
+	HordeCover.reset_for_tests()
 	Burrower.reset_for_tests()
 	CampWishes.reset_for_tests()
 	Game.set_motion_statics(false)
@@ -319,6 +361,7 @@ func _reset() -> void:
 	UiDraw.reset_for_tests()
 	InstrumentKit.reset_for_tests()
 	ToolFace.reset_for_tests()
+	ShellRelief.reset_for_tests()
 	Parts.reset_for_tests()
 	WarningBound.reset_for_tests()
 	Footing.test_climbs_anything = false
@@ -337,6 +380,7 @@ func _reset() -> void:
 	EndingPlaces.reset_for_tests()
 	Requisition.reset_for_tests()
 	MindDress.reset_for_tests()
+	WeatheredBeam.reset_for_tests()
 	MindSurfaces.reset_for_tests()
 	MindHand.reset_for_tests()
 	SpillwayScenery.reset_for_tests()
@@ -373,6 +417,9 @@ func _reset() -> void:
 	SimClock.reset_for_tests()
 	PaintKeep.reset_for_tests()
 	WardenIron.reset_for_tests()
+	IslandBallast.reset_for_tests()
+	IslandRope.reset_for_tests()
+	WardenWreck.reset_for_tests()
 	PitHoistLook.reset_for_tests()
 	RadioTakes.reset_for_tests()
 	MusicCredit.reset_for_tests()
@@ -391,11 +438,15 @@ func _reset() -> void:
 	WorldSurface.reset()
 	RivetedIron.reset()
 	ParkTerrain.reset_for_tests()
+	GroundSquares.reset_for_tests()
 	StageMap.reset_for_tests()
 	Terrain.reset_for_tests()
 	Screens.reset_for_tests()
 	ArenaMindDress.reset_for_tests()
 	HighdraftScenery.reset_for_tests()
+	SteelRope.reset_for_tests()
+	HoopFade.reset_for_tests()
+	LensWatch.reset_for_tests()
 	Arena.reset_for_tests()
 	UpgradeTree.reset_for_tests()
 	Harmony.reset_for_tests()
@@ -407,6 +458,7 @@ func _reset() -> void:
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
 	BackgroundLoads._reset()
+	LayeredTextures._reset()
 	AttackBudget._reset()
 	LandingBook._reset()
 	WayOut._reset()
@@ -437,9 +489,9 @@ func _reset() -> void:
 	ParkRecipes._reset()
 	World23ChunkCraft._reset()
 	DeathLeavings._reset()
+	IsleRig._reset()
 	GroundBlot._reset()
 	CampWork._reset()
-	CraftShowcaseAssembly.reset_for_tests()
 	Enemy.reset_for_tests()
 	ImpactLook.reset_for_tests()
 	WaveCross.reset_for_tests()
@@ -455,6 +507,7 @@ func _reset() -> void:
 	EnemyClips.reset_for_tests()
 	MachineBody.reset_for_tests()
 	WornPaint.reset_for_tests()
+	LoosePaint.reset_for_tests()
 	WeakPart.reset_for_tests()
 	CuttingTorch.reset_for_tests()
 	GlassLance.reset_for_tests()
@@ -469,6 +522,7 @@ func _reset() -> void:
 	EnemyCampBodies.reset_for_tests()
 	Stoplogs.reset_for_tests()
 	PieceSurfaces.reset_for_tests()
+	DigSurfaces.reset_for_tests()
 	CampSurfaces.reset_for_tests()
 	SiteBeats.reset_for_tests()
 	TroughCourse.reset_for_tests()

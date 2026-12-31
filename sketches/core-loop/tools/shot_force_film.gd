@@ -1,3 +1,4 @@
+# old map: only the rig's other start has one; this tool names the park itself
 extends "res://tools/capture_rig.gd"
 
 # Films shots landing in the Dam and writes down what each one moved.

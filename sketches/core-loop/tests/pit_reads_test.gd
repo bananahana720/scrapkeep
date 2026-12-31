@@ -1,4 +1,4 @@
-# smoke: timeout=300s fixed-fps=90 (the real Pit, the real ball, headless)
+# smoke: timeout=300s fixed-fps=15 (the real Pit, the real ball, headless)
 extends SceneTree
 
 # What the hoist tells a player who has never seen it, at every tick rate: the mark stays on the skip the ball is on its
@@ -35,7 +35,7 @@ const PASSES := [
 ]
 const TOLD := ["hoist_struck", "hoist_weak", "hoist_tap"]
 
-var t := T.new("pit_reads_test")
+var t
 var game
 var player
 var warden
@@ -44,14 +44,16 @@ var heard: Array[String] = []
 
 
 func _initialize() -> void:
+	t = T.new("pit_reads_test")
+	if t.refused:
+		return
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		game.events.world_fact.connect(func(kind: String, _at: Vector3): heard.append(kind))
 		var rate := Engine.physics_ticks_per_second
-		var parts := OS.get_cmdline_user_args()
 		for hz: int in RATES:
 			# `60`, `90` or `120` after `--` asks at that rate alone.
-			if not parts.is_empty() and not str(hz) in parts:
+			if not T.plays(str(hz)):
 				continue
 			Engine.physics_ticks_per_second = hz
 			for row: Array in PASSES:

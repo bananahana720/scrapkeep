@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -45,6 +46,7 @@ func build(seat: Vector3, cached: Callable) -> void:
 	hot.emission = Palette.ANCIENT
 	hot.vertex_color_use_as_albedo = true
 	hot.vertex_color_is_srgb = true
+	LoosePaint.own(hot)
 	_glass = _piece("PressureGlass", cached.call("cockpit_glass", _lens), hot)
 	_crack = _piece("Split", cached.call("cockpit_split", _split), Palette.unshaded(Palette.CHARCOAL))
 	_jets = _piece("ReliefJets", cached.call("cockpit_jets", _vents), Palette.unshaded(Palette.LEDGER_CREAM))

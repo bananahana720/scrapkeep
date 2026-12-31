@@ -145,7 +145,8 @@ async function checkDocNpmScripts(docs, files) {
   try {
     const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
     scripts = new Set(Object.keys(pkg.scripts ?? {}));
-  } catch {
+  } catch (error) {
+    docs.fail("npm-scripts", "package.json", 1, `invalid package.json: ${error?.message ?? error}`);
     return 0;
   }
   let checked = 0;
@@ -372,6 +373,8 @@ async function main() {
       " agent findings, " +
       waveFindings +
       " wave-state findings, " +
+      sittingKitFindings +
+      " sitting-kit findings, " +
       ledgerFindings +
       " known-failing findings, " +
       failures.length +

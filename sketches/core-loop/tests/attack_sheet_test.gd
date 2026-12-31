@@ -110,6 +110,10 @@ func _initialize() -> void:
 		for n in row.get("notices", []):
 			print("NOTICE %s / %s: %s" % [row["group"], row["attack"], n])
 	print("attack_sheet_test: %d rows, %d flagged (reported, not failed)" % [sheet["rows"].size(), flagged])
+	if DirAccess.dir_exists_absolute(dir):
+		for f in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir.path_join(f))
+		DirAccess.remove_absolute(dir)
 	quit(t.verdict())
 
 

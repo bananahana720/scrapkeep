@@ -12,6 +12,8 @@ const T := preload("res://tests/support/t.gd")
 
 const SEEN_WITHIN_S := 3.0
 
+const RATES := [60, 90, 120]
+
 var _t := T.new("arrival_pack_sight_test")
 var _game
 var _ball := Vector3.ZERO
@@ -76,11 +78,17 @@ func _run() -> void:
 	var beacon: Vector3 = _game.flow.beacon.global_position
 	_ball = _game.ctx.terrain.drop_point(beacon.x, beacon.z - 125.0, 1.05)
 	await _frames(120)
-	for enemy in get_nodes_in_group("enemy"):
-		enemy.free()
-	var both: float = await _seen_after(14.0, 10.0, 7001)
-	_t.check("a pack in full view is seen", both >= 0.0, "%.2f s" % both)
-	var split: float = await _seen_after(-30.0, 10.0, 7002)
-	_t.check("so is the one in view when its pack mate is behind the camera", split >= 0.0, "%.2f s" % split)
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _pass("%d Hz: " % hz)
 	_game.free()
 	quit(_t.verdict())
+
+
+func _pass(rate: String) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var both: float = await _seen_after(14.0, 10.0, 7001 + Engine.physics_ticks_per_second * 10)
+	_t.check(rate + "a pack in full view is seen", both >= 0.0, "%.2f s" % both)
+	var split: float = await _seen_after(-30.0, 10.0, 7002 + Engine.physics_ticks_per_second * 10)
+	_t.check(rate + "so is the one in view when its pack mate is behind the camera", split >= 0.0, "%.2f s" % split)

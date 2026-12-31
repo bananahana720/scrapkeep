@@ -248,24 +248,23 @@ func _create_game() -> void:
 	root.add_child(game)
 
 func _parallel_runtime() -> void:
-	for first in range(0, SEEDS, 4):
-		var jobs := []
-		for seed_value in range(first, mini(first + 4, SEEDS)):
-			var args := ["--section=runtime", "--seed=%d" % seed_value]
-			if record:
-				args.append("--record-base")
-			jobs.append({"script": "res://tests/run_tier_test.gd", "args": args})
-		# 300 s per batch of four (70 s before RT-CAP, then 150 s): the cap catches a hang, not a slow machine. A child
-		# runs 83 s alone and 158-164 s four at a time on the w30 gate box, where 150 s killed all 20.
-		var results := ChildRuns.run(jobs, 300.0)
-		for i in results.size():
-			var result: Dictionary = results[i]
-			var summary := ChildRuns.summary(result)
-			for line in String(result.log).split("\n"):
-				if line.begins_with("MEASURE "):
-					print(line)
-			var good: bool = not result.timed_out and result.code == 0 and summary.errors.is_empty()
-			t.check("runtime child seed %d" % (first + i), good, "exit=%s timeout=%s" % [result.code, result.timed_out])
+	var jobs := []
+	for seed_value in SEEDS:
+		var args := ["--section=runtime", "--seed=%d" % seed_value]
+		if record:
+			args.append("--record-base")
+		jobs.append({"script": "res://tests/run_tier_test.gd", "args": args})
+	# 300 s per child, up to four at a time (70 s before RT-CAP, then 150 s): the cap catches a hang, not a slow machine.
+	# A child runs 83 s alone and 158-164 s four at a time on the w30 gate box, where 150 s killed all 20.
+	var results := ChildRuns.run(jobs, 300.0, 4)
+	for i in results.size():
+		var result: Dictionary = results[i]
+		var summary := ChildRuns.summary(result)
+		for line in String(result.log).split("\n"):
+			if line.begins_with("MEASURE "):
+				print(line)
+		var good: bool = not result.timed_out and result.code == 0 and summary.errors.is_empty()
+		t.check("runtime child seed %d" % i, good, "exit=%s timeout=%s" % [result.code, result.timed_out])
 
 func _hash(value) -> String:
 	var digest := HashingContext.new()
@@ -338,7 +337,7 @@ func _component(seed_value: int, tier_value: int) -> Dictionary:
 			var last_tier := d.tier()
 			var coeff := d.difficulty_coefficient()
 			var coeff_bonus := int(floor(maxf(0.0, coeff - 1.0) * 6.0))
-			var cap_expected := mini(d.total_cap(), roundi((6 + 2 * last_tier + coeff_bonus) * row.threat * row.pressure.pack_scale * config.cap_weight))
+			var cap_expected := mini(mini(roundi(Director.Cards.CROWD_STOPS * config.cap_weight), d.total_cap()), roundi((6 + 2 * last_tier + coeff_bonus) * row.threat * row.pressure.pack_scale * config.cap_weight))
 			var stage_pace := ChallengeDials.stage_mult("mobs.interval_scale", d.dial_stage)
 			var interval_expected := maxf(Director.MIN_INTERVAL, (Director.BASE_INTERVAL - 0.45 * float(last_tier)) / (row.threat * (0.75 + 0.25 * maxf(1.0, coeff))) * row.pressure.interval_scale * stage_pace * config.interval_weight)
 			t.eq("independent cap seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], measured.cap, cap_expected)

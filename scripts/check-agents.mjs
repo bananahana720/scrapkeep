@@ -1,6 +1,6 @@
-import { access, readFile, readdir } from "node:fs/promises";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT } from "./lib/cli.mjs";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 
 const scriptRoot = REPO_ROOT;
 
@@ -29,6 +29,10 @@ const RETIRED_SCRIPT_TOKENS = [
     message: "retired 'claude-opus-4-6' model pin; update to a current supported model",
   },
 ];
+const RETIRED_SCRIPT_PREFILTER = new RegExp(
+  RETIRED_SCRIPT_TOKENS.map(({ pattern }) => `(?:${pattern.source})`).join("|"),
+  "i",
+);
 const SCRIPT_EXTS = new Set([".mjs", ".js", ".sh", ".py"]);
 const ENTRYPOINT_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
 const MAX_ENTRYPOINT_BYTES = 4_096;
@@ -52,17 +56,12 @@ function parseArguments(argv) {
   return options;
 }
 
-async function exists(file) {
-  try {
-    await access(file);
-    return true;
-  } catch {
-    return false;
-  }
+function normalizeLineEndings(text) {
+  return text.includes("\r") ? text.replace(/\r\n/g, "\n") : text;
 }
 
-async function readNormalized(file) {
-  return (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
+function readNormalized(file) {
+  return normalizeLineEndings(readFileSync(file, "utf8"));
 }
 
 class Findings {
@@ -77,13 +76,13 @@ class Findings {
   }
 }
 
-async function checkHooksFile(findings, root) {
+function checkHooksFile(findings, root) {
   const hooksRel = ".agents/hooks.json";
   const hooksPath = path.join(root, hooksRel);
-  if (!(await exists(hooksPath))) return;
+  if (!existsSync(hooksPath)) return;
   let parsed;
   try {
-    parsed = JSON.parse(await readFile(hooksPath, "utf8"));
+    parsed = JSON.parse(readFileSync(hooksPath, "utf8"));
   } catch (err) {
     findings.fail("hooks", hooksRel, 1, `invalid JSON: ${err.message}`);
     return;
@@ -147,7 +146,7 @@ async function checkHooksFile(findings, root) {
           }
           for (const m of handler.command.matchAll(/(?:^|\s)\.\/([^\s"'`]+)/g)) {
             const target = path.join(root, ".agents", m[1]);
-            if (!(await exists(target))) {
+            if (!existsSync(target)) {
               findings.fail(
                 "hooks",
                 hooksRel,
@@ -162,13 +161,11 @@ async function checkHooksFile(findings, root) {
   }
 }
 
-async function walkAgentMarkdownFiles(root, dir, out = []) {
-  const absDir = path.join(root, dir);
-  if (!(await exists(absDir))) return out;
-  for (const e of await readdir(absDir, { withFileTypes: true })) {
+function walkAgentMarkdownFiles(absDir, dir, out = []) {
+  for (const e of readdirSync(absDir, { withFileTypes: true })) {
     const rel = `${dir}/${e.name}`;
     if (e.isDirectory()) {
-      await walkAgentMarkdownFiles(root, rel, out);
+      walkAgentMarkdownFiles(path.join(absDir, e.name), rel, out);
     } else if (e.isFile() && e.name.endsWith(".md")) {
       if (rel.endsWith("/references/lessons.md")) continue;
       out.push(rel);
@@ -177,11 +174,15 @@ async function walkAgentMarkdownFiles(root, dir, out = []) {
   return out;
 }
 
-async function checkEntrypointsAndAstack(findings, root) {
+function checkEntrypointsAndAstack(findings, root) {
+  const entrypointText = new Map();
   for (const entry of ENTRYPOINT_FILES) {
     const abs = path.join(root, entry);
-    if (!(await exists(abs))) continue;
-    const raw = await readFile(abs);
+    if (!existsSync(abs)) {
+      entrypointText.set(entry, null);
+      continue;
+    }
+    const raw = readFileSync(abs);
     if (raw.byteLength > MAX_ENTRYPOINT_BYTES) {
       findings.fail(
         "entrypoints",
@@ -190,7 +191,9 @@ async function checkEntrypointsAndAstack(findings, root) {
         `${entry} exceeds ${MAX_ENTRYPOINT_BYTES} bytes (${raw.byteLength})`,
       );
     }
-    const lines = raw.toString("utf8").replace(/\r\n/g, "\n").split("\n");
+    const normalized = normalizeLineEndings(raw.toString("utf8"));
+    entrypointText.set(entry, normalized);
+    const lines = normalized.split("\n");
     if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
     const lineCount = lines.length;
     if (lineCount > MAX_ENTRYPOINT_LINES) {
@@ -204,12 +207,21 @@ async function checkEntrypointsAndAstack(findings, root) {
   }
 
   const liveFiles = [...ENTRYPOINT_FILES, "README.md"];
-  await walkAgentMarkdownFiles(root, ".agents", liveFiles);
+  const agentsDir = path.join(root, ".agents");
+  if (existsSync(agentsDir)) walkAgentMarkdownFiles(agentsDir, ".agents", liveFiles);
 
   for (const rel of [...new Set(liveFiles)].sort()) {
-    const abs = path.join(root, rel);
-    if (!(await exists(abs))) continue;
-    const lines = (await readNormalized(abs)).split("\n");
+    let text;
+    if (entrypointText.has(rel)) {
+      text = entrypointText.get(rel);
+      if (text === null) continue;
+    } else {
+      const abs = path.join(root, rel);
+      if (!existsSync(abs)) continue;
+      text = readNormalized(abs);
+    }
+    if (!ASTACK_PATTERN.test(text) && !LOCAL_PATH_PATTERN.test(text)) continue;
+    const lines = text.split("\n");
     for (let i = 0; i < lines.length; i += 1) {
       if (ASTACK_PATTERN.test(lines[i])) {
         findings.fail(
@@ -231,13 +243,11 @@ async function checkEntrypointsAndAstack(findings, root) {
   }
 }
 
-async function walkScriptFiles(root, dir, out = []) {
-  const absDir = path.join(root, dir);
-  if (!(await exists(absDir))) return out;
-  for (const e of await readdir(absDir, { withFileTypes: true })) {
+function walkScriptFiles(absDir, dir, out = []) {
+  for (const e of readdirSync(absDir, { withFileTypes: true })) {
     const rel = `${dir}/${e.name}`;
     if (e.isDirectory()) {
-      await walkScriptFiles(root, rel, out);
+      walkScriptFiles(path.join(absDir, e.name), rel, out);
     } else if (e.isFile() && SCRIPT_EXTS.has(path.extname(e.name))) {
       if (rel.includes(".test.") || rel === "scripts/check-agents.mjs") continue;
       out.push(rel);
@@ -246,13 +256,16 @@ async function walkScriptFiles(root, dir, out = []) {
   return out;
 }
 
-async function checkScriptTokens(findings, root) {
+function checkScriptTokens(findings, root) {
   const files = [];
   for (const dir of ["scripts", "tools", "sketches/core-loop/tools"]) {
-    await walkScriptFiles(root, dir, files);
+    const absDir = path.join(root, dir);
+    if (existsSync(absDir)) walkScriptFiles(absDir, dir, files);
   }
   for (const rel of files.sort()) {
-    const lines = (await readNormalized(path.join(root, rel))).split("\n");
+    const raw = readFileSync(path.join(root, rel), "utf8");
+    if (!RETIRED_SCRIPT_PREFILTER.test(raw)) continue;
+    const lines = normalizeLineEndings(raw).split("\n");
     for (let i = 0; i < lines.length; i += 1) {
       for (const { pattern, message } of RETIRED_SCRIPT_TOKENS) {
         if (pattern.test(lines[i])) findings.fail("tokens", rel, i + 1, message);
@@ -261,13 +274,13 @@ async function checkScriptTokens(findings, root) {
   }
 }
 
-async function checkClaudeSettings(findings, root) {
+function checkClaudeSettings(findings, root) {
   const rel = ".claude/settings.json";
   const abs = path.join(root, rel);
-  if (!(await exists(abs))) return;
+  if (!existsSync(abs)) return;
   let parsed;
   try {
-    parsed = JSON.parse(await readNormalized(abs));
+    parsed = JSON.parse(readNormalized(abs));
   } catch (err) {
     findings.fail("settings", rel, 0, `invalid JSON: ${err.message}`);
     return;
@@ -285,7 +298,7 @@ async function checkClaudeSettings(findings, root) {
           if (typeof handler?.command !== "string") continue;
           for (const m of handler.command.matchAll(/"?\$CLAUDE_PROJECT_DIR"?\/([^\s"'`]+)/g)) {
             const target = path.join(root, m[1]);
-            if (!(await exists(target))) {
+            if (!existsSync(target)) {
               findings.fail("settings", rel, 0, `hook ${eventName} script does not exist: ${m[1]}`);
             }
           }
@@ -295,7 +308,16 @@ async function checkClaudeSettings(findings, root) {
   }
 }
 
-async function main() {
+export function checkAgents(root = scriptRoot) {
+  const findings = new Findings();
+  checkHooksFile(findings, root);
+  checkEntrypointsAndAstack(findings, root);
+  checkScriptTokens(findings, root);
+  checkClaudeSettings(findings, root);
+  return findings.list;
+}
+
+function main() {
   let options;
   try {
     options = parseArguments(process.argv.slice(2));
@@ -304,35 +326,32 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  if (!(await exists(options.root))) {
+  if (!existsSync(options.root)) {
     console.error("--root does not exist: " + options.root);
     process.exitCode = 2;
     return;
   }
 
-  const findings = new Findings();
-  await checkHooksFile(findings, options.root);
-  await checkEntrypointsAndAstack(findings, options.root);
-  await checkScriptTokens(findings, options.root);
-  await checkClaudeSettings(findings, options.root);
-
-  const failures = findings.list.filter((f) => f.level === "failure");
+  const list = checkAgents(options.root);
+  const failures = list.filter((f) => f.level === "failure");
   if (options.json) {
-    console.log(JSON.stringify(findings.list, null, 2));
+    console.log(JSON.stringify(list, null, 2));
   } else {
-    for (const f of findings.list) {
+    for (const f of list) {
       console.log(`${f.level.toUpperCase()} ${f.check} ${f.file}:${f.line} ${f.message}`);
     }
     console.log(
-      `check:agents ${failures.length ? "fail" : "pass"}: ${findings.list.length} findings (${failures.length} failures, ${findings.list.length - failures.length} warnings).`,
+      `check:agents ${failures.length ? "fail" : "pass"}: ${list.length} findings (${failures.length} failures, ${list.length - failures.length} warnings).`,
     );
   }
   process.exitCode = failures.length ? 1 : 0;
 }
 
-try {
-  await main();
-} catch (err) {
-  console.error("check:agents internal error: " + (err?.stack ?? err));
-  process.exitCode = 2;
+if (isMain(import.meta.url)) {
+  try {
+    main();
+  } catch (err) {
+    console.error("check:agents internal error: " + (err?.stack ?? err));
+    process.exitCode = 2;
+  }
 }

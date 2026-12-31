@@ -1,3 +1,4 @@
+# PLANT --plant-turned-away -> [device: a full hold mends once, arms once and fires once]
 extends SceneTree
 
 const HullMark := preload("res://src/world/hull_mark.gd")
@@ -35,6 +36,9 @@ class FakePlayer:
 
 	func ball_position() -> Vector3:
 		return Vector3.ZERO
+
+	func view_basis() -> Basis:
+		return drive_basis.rotated(Vector3.UP, PI if "--plant-turned-away" in OS.get_cmdline_user_args() else 0.0)
 
 
 class FakeCtx:

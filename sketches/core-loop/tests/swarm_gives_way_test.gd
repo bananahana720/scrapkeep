@@ -63,6 +63,15 @@ func _run() -> void:
 	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 	_home = _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 	var before := Engine.physics_ticks_per_second
+	# With the Warden gone the gates stand, and nobody strikes there until the player has struck a machine.
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	for i in 2 * before:
+		await physics_frame
+	var struck = _game.combat.spawn_enemy("plated_brute", _home + Vector3(-12.0, 1.0, 0.0))
+	_game.combat.strike(struck, "ram", 1.0)
+	await physics_frame
+	struck.free()
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		await _stands(hz, false)
@@ -88,6 +97,8 @@ func _guard(way: Vector3, off: float, hunts := false):
 	AttackBudget.reset_tree(self)
 	_game.player.reset_to(_home)
 	_game.ctx.calm = false
+	# Whoever comes into a park has some seconds without a blow. Here the dives are wanted at once.
+	AttackBudget.end_peace()
 	var post := _home - way * off
 	var from: Vector3 = post - way * Swarm.GUARD_RADIUS
 	var start: Vector3 = _game.ctx.terrain.drop_point(from.x, from.z, 1.0)

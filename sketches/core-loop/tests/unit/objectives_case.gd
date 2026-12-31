@@ -25,6 +25,7 @@ const DT := 0.1
 # The reading that reaches each row, and nothing else does.
 const CASES := {
 	"find_activity": {"state": "stage", "sealed": true, "engaged": false, "site_at_hand": true, "fight": "posture"},
+	"park_first": {"state": "stage", "sealed": true, "engaged": false, "lead": true, "fight": "posture"},
 	"find_warden": {"state": "stage", "sealed": true, "fight": "posture", "engaged": false},
 	"break_guard": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true},
 	"smash_core": {"state": "beacon", "sealed": true, "fight": "posture", "engaged": true, "staggered": true},
@@ -200,6 +201,15 @@ func _rows(t) -> void:
 	t.eq("every named site keeps to five words", Objectives.ACTIVITY_WORDS.keys().filter(func(kind):
 		return WordBudget.words_in(Objectives.ACTIVITY_WORDS[kind]) > Objectives.MAX_WORDS), [])
 	t.eq("a kind with no words of its own keeps the row's", Objectives.activity_words("no_such_kind"), Objectives.words("find_activity"))
+	t.eq("what the lamp shows of a park keeps to five words", Objectives.LEAD_WORDS.values().filter(func(w):
+		return WordBudget.words_in(w) < 1 or WordBudget.words_in(w) > Objectives.MAX_WORDS), [])
+	t.eq("a site the lamp shows goes by its own words", Objectives.lead_words("enemy_camp"), Objectives.activity_words("enemy_camp"))
+	@warning_ignore("unsafe_method_access")
+	t.eq("a second place of a kind keeps to five words and is not the first one's line", Objectives.OTHER_WORDS.keys().filter(func(kind: Variant) -> Variant:
+		var w := Objectives.activity_words(kind, "", true)
+		return WordBudget.words_in(w) > Objectives.MAX_WORDS or w == Objectives.activity_words(kind) or w != Objectives.lead_words(kind, true)), [])
+	@warning_ignore("unsafe_method_access")
+	t.eq("a kind without such words keeps its own", Objectives.activity_words("enemy_camp", "", true), Objectives.activity_words("enemy_camp"))
 	# Trade spots go by their ruled names (ruling ci); a drawn pocket by what its marker calls it.
 	t.eq("the risky trade spots are the keeper's gamble", ["trade_risk", "curse", "sacrifice"].map(func(kind): return Objectives.activity_words(kind)).filter(func(w): return w != "The keeper's gamble"), [])
 	t.eq("the safe trade spot is the foreman's kindness", Objectives.activity_words("trade_safe"), "The foreman's kindness")
@@ -239,7 +249,7 @@ func _reached_once(t) -> void:
 	for id in CASES:
 		t.eq("reading reaches " + id, Objectives.choose(CASES[id]), id)
 	var reached := {}
-	var extras := MOUNTS + PHASES + JOBS
+	var extras := MOUNTS + PHASES + JOBS + [{"lead": true}]
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "lesson": "", "distance": 0.0,
 		"site_at_hand": false, "yard_locked": false}

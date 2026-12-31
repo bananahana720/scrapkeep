@@ -1,3 +1,4 @@
+# old map: only the rig's other start has one; this tool names the park itself
 extends "res://tools/capture_rig.gd"
 
 # Where a ball meets the Pit's and the Sinkhole's Warden: his real fight, the real ball, a picture from the side at the tick

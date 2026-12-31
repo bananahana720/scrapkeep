@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -112,6 +113,7 @@ var expired_values: Array[int] = []
 const COG_LINE_EVERY := 2
 const COG_LINE_VALUE := 2
 const COG_LINE_SIDE := 1.5
+const LINE_WIDE_M := 1.5
 const COG_RING := 1.8
 var cog_values: Array[int] = []
 var _panels := {}
@@ -304,6 +306,8 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("body_tone", 0.72)
 	material.set_shader_parameter("ink_strength", 0.94)
 	material.set_shader_parameter("glint_strength", 0.42)
+	# It bursts out of a wreck and flies past the lens.
+	LoosePaint.own(material)
 	return _track_flash_material(material)
 
 
@@ -586,7 +590,7 @@ func lay_again(left: Array) -> void:
 	_finish_drop()
 
 
-# Where the trail's pieces still on the field float, in the order laid.
+# Where the trail's pieces still on the field float, in no fixed order once keep_clear has removed one.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for item in _items:
@@ -1102,6 +1106,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
+# Everything already flying to the ball is there at once.
+func bring_caught(ball: Vector3) -> void:
+	for item in _caught:
+		item.global_position = ball
+
+
 # Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
 # cache is tied to its lamp post and stays.
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
@@ -1298,15 +1308,18 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 
 
 # A Warden's cogs along the same line as its scrap, offset to one side.
-func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -> void:
+func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, wide := COG_LINE_SIDE) -> void:
 	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
-	var side := flat.cross(Vector3.UP).normalized() * COG_LINE_SIDE
+	var side := flat.cross(Vector3.UP).normalized()
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
-		var spot := at + flat * length * t + side
+		var spot := at + flat * length * t + side * (wide if wide <= COG_LINE_SIDE else lerpf(-wide, wide, fposmod(i * 0.618034, 1.0)))
 		# A Warden's line reaches far: each piece drops onto its own place in it.
-		_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), spot, spot)
+		if wide > COG_LINE_SIDE:
+			_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), at, spot, i)
+		else:
+			_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), spot, spot)
 	_fold_gears()
 	_batch_depth -= 1
 	_sync_multimeshes()
@@ -1619,14 +1632,18 @@ func pull_scale() -> float:
 	return heft_reach() / MAGNET_PER_ROOT_HEFT
 
 
-# Scrap scattered along a line, for a Warden's payout thrown toward the gates.
-func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: RandomNumberGenerator) -> void:
+# Scrap scattered along a line, for a Warden's payout thrown toward the gates. `wide` is how far off it a piece may lie.
+func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: RandomNumberGenerator, wide := LINE_WIDE_M) -> void:
 	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
-		var spot := at + flat * length * t + Vector3(rng.randf_range(-1.5, 1.5), FALL_FROM, rng.randf_range(-1.5, 1.5))
-		_burst(_add(spot), Vector3(spot.x, at.y, spot.z), spot)
+		var spot := at + flat * length * t + Vector3(rng.randf_range(-wide, wide), FALL_FROM, rng.randf_range(-wide, wide))
+		if wide > LINE_WIDE_M:
+			# So many pieces so far apart would stand in the air like a sheet until each has its ground.
+			_burst(_add(spot), at, spot, i)
+		else:
+			_burst(_add(spot), Vector3(spot.x, at.y, spot.z), spot)
 	_fold_pieces()
 	_batch_depth -= 1
 	_sync_multimeshes()

@@ -191,7 +191,7 @@ func setup(hub_ref, records_ref = null) -> void:
 		hub.walk_left.connect(_on_walk_left)
 
 
-func _profile():
+func _profile() -> Variant:
 	return hub.get("camp_store") if hub != null else null
 
 

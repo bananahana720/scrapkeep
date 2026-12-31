@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   slower and never past the launch ceiling, at 60, 90 and 120 Hz, and it hurts machines less;
 # - "wait for it": no charge goes off by fuse, by touch or by being one too many, a machine carries
 #   the one it touches, and the line sets all of them off in a roll, wherever they are.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [five charges lie out], [in the air: one tap, one throw at 60 Hz]: both sides are played without the turn
 
 const KEST := "demolitions_caster"
 const RIDE := "turn_k_ride"

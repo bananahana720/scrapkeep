@@ -163,7 +163,7 @@ static func paint_returned_pod(pod: MeshInstance3D) -> void:
 	EnemyBossCraft.apply_pair(pod, hull_mat, band_mat)
 
 
-static func _get_special_cues():
+static func _get_special_cues() -> Variant:
 	if not _special_cues_checked:
 		_special_cues_checked = true
 		if ResourceLoader.exists(SPECIAL_CUES):
@@ -538,10 +538,7 @@ func _go_live() -> void:
 			if add != null:
 				if "_rest" in add:
 					add._rest = 0.0
-				add.scrap_value = 0
-				add.set_meta("dispatched_by", get_instance_id())
-				adds.append(add)
-				dispatched.emit(add)
+				_take_on(add)
 		return
 	if ring.contains(_real_ball()):
 		landed_hits += 1
@@ -557,9 +554,15 @@ func _go_live() -> void:
 		return
 	if "_rest" in add:
 		add._rest = 0.0
+	_take_on(add)
+
+
+# It is off the list the moment it dies: in a crowd the same body comes back later as somebody else's machine.
+func _take_on(add: Node3D) -> void:
 	add.scrap_value = 0
 	add.set_meta("dispatched_by", get_instance_id())
 	adds.append(add)
+	add.died.connect(func(_at, _scrap): adds.erase(add), CONNECT_ONE_SHOT)
 	dispatched.emit(add)
 
 
@@ -613,7 +616,7 @@ func _pose() -> void:
 		else:
 			_signal_material.emission_enabled = warn or escalation > 0
 			_signal_material.emission = Palette.AMBER
-			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.6 * escalation, 2.5 * clampf(_t / SUCK, 0.0, 1.0)) if warn else 0.6 * escalation
+			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.6 * escalation, 2.5 * clampf(_t / SUCK, 0.0, 1.0)) if warn else FlashGuard.emit(0.6 * escalation)
 	if warn and _flush_active and _t < suck_s:
 		_siren_fx_t += get_physics_process_delta_time()
 		if _siren_fx_t >= 0.35 and world_root != null and is_inside_tree():

@@ -1,4 +1,4 @@
-# smoke: solo timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,12 +9,13 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 
-var t := T.new("dam_ride_test")
+var t
 var game
 var samples: Array = []
 var writes := 0
 # The ball never comes nearer than this to the flare pipe on the crest.
 const PIPE_GAP_M := 1.0
+const PICKUP_MS := 10.0
 var crest := Vector3.ZERO
 var crest_at := Vector3.ZERO
 var aim := Vector2.ZERO
@@ -24,6 +25,9 @@ var lens_gap := INF
 
 
 func _initialize() -> void:
+	t = T.new("dam_ride_test")
+	if t.refused:
+		return
 	SimClock.ticks = true
 	_run.call_deferred()
 
@@ -103,6 +107,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 	var ticks := 0
 	var climbing := 0
 	var held := 0
+	var card_ms := 0.0
 	while game.run.stage == 1 and ticks < hz * (44 if idle else 14):
 		if matrix:
 			_step_lanes(hz)
@@ -119,6 +124,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 		if game.run.stage == 1 and player.shown_position().y > at.y + 10.0:
 			climbing += 1
 			held += int(game.flow.ride_carrying() and game.ctx.screen_busy.held_back())
+		if idle and card_ms == 0.0 and game.flow.state == game.flow.LAUNCH:
+			card_ms = player.state.velocity.length()
 		if idle and ticks == 18 * hz and T.plant_active("--plant-early"):
 			game.build.gates.close()
 			game.events.reward_chosen.emit("")
@@ -133,6 +140,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 			print("ride ", game.flow.state_name(), " ", player.shown_position(), " ", player.state.velocity)
 	if idle:
 		t.check("dry yard waits for idle pickup", ticks >= hz * 20)
+		# The pickup alone pushes at up to PICKUP_MS. Through the arch the river itself has the ball.
+		t.check("after the idle pickup the river takes the ball through the arch", card_ms > PICKUP_MS + 2.0, "%.1f m/s at the card" % card_ms)
 	if matrix:
 		_finish_lanes(hz)
 	if T.plant_active("--plant-cut"):

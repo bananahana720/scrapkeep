@@ -2,8 +2,9 @@ extends SceneTree
 # smoke: fixed-fps=60
 # The ramp plate and the pit jaw go thin while they stand between the lens and the ball: ball and danger ring can be
 # read through them. Whole again when they are out of the way, without a flicker at the edge. Drawn, it also counts dots.
-# Plant: -- --plant=solid (the part never thins), --plant=edge (one threshold instead of two) or --plant=rim (the rim
-# stays over the ball too).
+# Planted only for a drawn run, without a screen its check is skipped: --plant=rim, the rim stays over the ball too.
+# PLANT --plant=solid -> [60 Hz: it is thin with its far edge before the ball too]: the part never thins
+# PLANT --plant=edge -> [60 Hz: a lens that trembles at the edge changes it once]: one threshold instead of two
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")

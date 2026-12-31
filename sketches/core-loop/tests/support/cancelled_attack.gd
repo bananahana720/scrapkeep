@@ -91,7 +91,8 @@ func _clear() -> void:
 		for node in get_nodes_in_group(group):
 			if is_instance_valid(node):
 				node.free()
-	root.remove_meta("attack_budget_last") if root.has_meta("attack_budget_last") else null
+	if root.has_meta("attack_budget_last"):
+		root.remove_meta("attack_budget_last")
 
 
 func _case(kind: String, affix: String, how: String) -> void:

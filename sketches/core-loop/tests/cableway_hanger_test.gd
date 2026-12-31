@@ -86,15 +86,13 @@ func _run() -> void:
 	var hang: float = Contraptions.CABLE_HANG
 	_t.near("landing end rides 1.3 m under the cable", hang, 1.3)
 	for planar in SPEEDS:
-		for start in [Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, -2.5)]:
-			var tag := "%.0f m/s, start %s" % [planar, str(start)]
-			var ball := Vector3(from.x, Gorge.flank(from.z + start.z) + 1.0, from.z + start.z)
-			var facts: Array = c.step(_tick, ball, Vector3(planar, 0.0, 0.0), null, false)
-			var rides := facts.filter(func(f): return f["kind"] == "ride")
-			_t.eq("boards (%s)" % tag, rides.size(), 1)
-			if rides.is_empty():
+		for aside: float in [0.0, 2.5]:
+			var tag := "%.0f m/s, %.1f m beside the middle" % [planar, aside]
+			var boarded := _through_the_hoop(c, planar, aside)
+			if not _t.check("boards (%s)" % tag, not boarded.is_empty()):
 				continue
-			var ride = rides[0]["ride"]
+			var ball: Vector3 = boarded["ball"]
+			var ride = boarded["ride"]
 			_t.check("the ride carries its cable ends (%s)" % tag, ride.cable_from == from and ride.cable_to == to)
 			_t.check("the held path ends hanging under the cable end (%s)" % tag, ride.target.is_equal_approx(to - Vector3.UP * hang))
 			var got := _ride(ride, view, player, ball, from, to, hero, pod)
@@ -117,7 +115,7 @@ func _run() -> void:
 	var bad := _ride(old, view, player, Vector3(from.x, Gorge.flank(from.z) + 1.0, from.z), from, to)
 	_t.check("control: the old target fails clear-of-cable, min %.2f m" % bad["min_clear"], bad["min_clear"] < Tuning.RADIUS + CABLE_RADIUS)
 	_t.check("control: the old target ends with the cable inside the ball, max over %.2f m" % bad["max_over"], bad["max_over"] > -Tuning.RADIUS)
-	_guard(map, specs[0], from, to)
+	_guard(map, specs[0], to)
 	_world_order()
 	_census()
 	pod.free()
@@ -130,8 +128,22 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# Rolls a ball through the cable's hoop, 1 m over the ground there. The ride and where the ball was taken, or nothing.
+func _through_the_hoop(c, planar: float, aside: float) -> Dictionary:
+	var from: Vector3 = c.cables[0]["from"]
+	var to: Vector3 = c.cables[0]["to"]
+	var way := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+	var ball := Vector3(from.x, Gorge.flank(from.z) + 1.0, from.z) + way.cross(Vector3.UP) * aside - way * 3.0
+	for i in ceili(4.0 / (planar * _tick)):
+		var rides: Array = c.step(_tick, ball, way * planar, null, false).filter(func(f): return f["kind"] == "ride")
+		if not rides.is_empty():
+			return {"ride": rides[0]["ride"], "ball": ball}
+		ball += way * planar * _tick
+	return {}
+
+
 # A cable end 1.5 m over the ground: the guard cuts the hang so the landing centre keeps 1.05 m.
-func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
+func _guard(map, spec: Dictionary, to: Vector3) -> void:
 	var low: Dictionary = spec.duplicate()
 	var end := Vector3(to.x, Gorge.flank(to.z) + 1.5, to.z)
 	low["to"] = end
@@ -141,13 +153,12 @@ func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
 	var c = Contraptions.new()
 	world.add_child(c)
 	c.setup(map, Callable(self, "_ground"), 14.0, 26.0)
-	var ball := Vector3(from.x, Gorge.flank(from.z) + 1.0, from.z)
-	var rides: Array = c.step(_tick, ball, Vector3(24.0, 0.0, 0.0), null, false).filter(func(f): return f["kind"] == "ride")
-	_t.eq("low end boards", rides.size(), 1)
-	if not rides.is_empty():
-		var landing: float = rides[0]["ride"].target.y - Gorge.flank(to.z)
+	var boarded := _through_the_hoop(c, 24.0, 0.0)
+	if _t.check("low end boards", not boarded.is_empty()):
+		var ride = boarded["ride"]
+		var landing: float = ride.target.y - Gorge.flank(to.z)
 		_t.check("low end (1.5 m up) lands %.2f m over ground, at least 1.05" % landing, landing >= Contraptions.CABLE_LAND_CLEAR - 0.001)
-		_t.check("low end hang is reduced, %.2f m" % (end.y - rides[0]["ride"].target.y), end.y - rides[0]["ride"].target.y < Contraptions.CABLE_HANG - 0.1)
+		_t.check("low end hang is reduced, %.2f m" % (end.y - ride.target.y), end.y - ride.target.y < Contraptions.CABLE_HANG - 0.1)
 	var unguarded := 1.5 - Contraptions.CABLE_HANG
 	_t.check("control: the unguarded hang lands %.2f m up and fails 1.05" % unguarded, unguarded < Contraptions.CABLE_LAND_CLEAR)
 	_t.near("an end 2.4 m up keeps the full hang", Contraptions.cable_hang(2.4, 0.0), Contraptions.CABLE_HANG)

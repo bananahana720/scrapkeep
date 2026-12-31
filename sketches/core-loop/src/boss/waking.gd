@@ -302,9 +302,7 @@ func lead_back(flat: Vector3, clearance: float) -> void:
 # Where the player looks, level with the deck. The machine moves itself into this
 # view. The view is never moved to the machine.
 func _gaze() -> Vector3:
-	if ctx.camera == null or not ctx.camera.has_method("yaw_basis"):
-		return Vector3.FORWARD
-	return -ctx.camera.yaw_basis().z
+	return ctx.heading()
 
 
 # A slam that hit nothing that counts. A dull knock, dust where it fell, and the leaf that
@@ -480,7 +478,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_discover("plate_drop", at + floors.work_at())
 			_clear_strips()
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
-	if phase == 3 and floors.age >= WakingFloors.BROOM_START and floors.reversing <= 0.0:
+	if active() and phase == 3 and floors.age >= WakingFloors.BROOM_START and floors.reversing <= 0.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
 		var turn := floori(floors.broom / TAU)
 		if turn != _swing_pass:
@@ -523,6 +521,7 @@ func _shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 func _commit_blow(bite: bool) -> void:
 	_clear_blow()
 	var mark := Hazard.new()
+	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = FAIR_WARN
 	mark.ground = Callable(self, "ground_height_at")
 	# Off the climb the slab comes for a ball on the deck, also under the planks.
@@ -574,6 +573,7 @@ func _step_strips(delta: float) -> void:
 	if strip.is_empty():
 		return
 	var mark := Hazard.new()
+	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = 0.0
 	mark.fine_lines = true
 	mark.hatched = true
@@ -670,6 +670,9 @@ func _hurt(kind: String, push: Vector3) -> void:
 		_trace("spared_" + kind)
 		return
 	_trace("hit_" + kind)
+	# The blow that takes the last health ends the run, and the arena goes with it before the hit returns.
+	if not active():
+		return
 	floors.thrown = floors.age
 	ctx.player.add_velocity(DamageRule.shove(ctx.player.state.velocity, push))
 
@@ -700,7 +703,7 @@ func _trace(event: String) -> void:
 			ctx.run.hp, _last_speed if event == "break" else ctx.player.planar_velocity().length(), str(ctx.player.shown_position() - _center), ctx.run.mass])
 
 
-func _audio():
+func _audio() -> Variant:
 	var view = ctx.root.get("presentation") if ctx != null else null
 	return view.audio if view != null else null
 
@@ -861,10 +864,6 @@ func _deck() -> Vector3:
 
 func arena_center() -> Vector3:
 	return _center
-
-
-func dropping_floor() -> int:
-	return phase if floors.opening >= 0 else 0
 
 
 # After the last blow nothing winds up any more, so the deck shows no mark of it either.

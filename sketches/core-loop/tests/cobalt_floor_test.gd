@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=120s
 
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -12,7 +13,6 @@ const T := preload("res://tests/support/t.gd")
 # W1-64: the floor's cobalt changes behaviour (a trigger, a pattern or an element), so a pair
 # whose only rare is a stat line has that rare replaced, keeping the pair's harder hitter. A relic
 # outranks the floor and is never traded down.
-# smoke: timeout=120s
 
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const SEEDS := 60

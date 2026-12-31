@@ -1,6 +1,7 @@
 # smoke: bots timeout=1200s (real duels in child processes: a 12-duel table, an idle control, a pack duel and a 30 s capped pack duel that must outlast the beacon charge, two perched duels (park and mast); 264 s alone on the base, 701 s and 894 s beside a lab table, killed at the 360 s solo ceiling in sketch:fast on 2026-10-20, so it joins the bot tier like alpha_posture_bands_test)
 extends SceneTree
 
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Lab := preload("res://tools/matchup_lab.gd")
 const PocketArena := preload("res://tools/pocket_arena.gd")
 
@@ -12,12 +13,15 @@ const KINDS_SMALL := ["chaser", "lobber", "plated_brute"]
 const SEEDS_SMALL := [1, 2]
 
 var _failures := 0
+var _out_dir := ""
+var _lab_results := {}
 
 
 func _initialize() -> void:
 	_synthetic()
 	_pocket_pure()
 	_lookup()
+	_run_lab_children()
 	_real_run()
 	_damage_control()
 	_packs_pure()
@@ -28,6 +32,87 @@ func _initialize() -> void:
 	_perched_duel()
 	print("matchup_lab_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _run_lab_children() -> void:
+	_out_dir = OS.get_user_data_dir().path_join("matchup_lab_test")
+	DirAccess.make_dir_recursive_absolute(_out_dir)
+	var kind_path := _out_dir.path_join("from_kinds.ndjson")
+	var pack_path := _out_dir.path_join("from_packs.ndjson")
+	var wall_path := _out_dir.path_join("from_wall.ndjson")
+	var perched_from_path := _out_dir.path_join("from_perched.ndjson")
+	var f := FileAccess.open(kind_path, FileAccess.WRITE)
+	for s in [1, 2]:
+		f.store_line(JSON.stringify(_row("tarn", "lobber", s, 2.0)))
+		f.store_line(JSON.stringify(_row("tarn", "chaser", s, 2.0)))
+	f.close()
+	f = FileAccess.open(pack_path, FileAccess.WRITE)
+	for s in [1, 2]:
+		f.store_line(JSON.stringify(_row("tarn", "pack:grounded", s, 6.0)))
+		f.store_line(JSON.stringify(_row("tarn", "pack:run_down", s, 7.0)))
+	f.close()
+	f = FileAccess.open(wall_path, FileAccess.WRITE)
+	for s in [1, 2]:
+		for pilot in ["tarn", "tally"]:
+			f.store_line(JSON.stringify(_row(pilot, "chaser", s, 2.0)))
+			f.store_line(JSON.stringify(_row(pilot, "pack:plate_press_draft", s, -1.0)))
+			f.store_line(JSON.stringify(_row(pilot, "pack:plate_press_crown", s, -1.0)))
+		f.store_line(JSON.stringify(_row("tarn", "pack:half_wall", s, -1.0)))
+		f.store_line(JSON.stringify(_row("tally", "pack:half_wall", s, 9.0)))
+	f.close()
+	f = FileAccess.open(perched_from_path, FileAccess.WRITE)
+	for s in [1, 2]:
+		f.store_line(JSON.stringify(_row("tarn", "dispatcher@mast", s, 9.0)))
+		f.store_line(JSON.stringify(_row("tarn", "dispatcher@park", s, 3.0)))
+		f.store_line(JSON.stringify(_row("tarn", "pack:grounded", s, 6.0)))
+		f.store_line(JSON.stringify(_row("tarn", "lobber", s, 2.0)))
+	f.close()
+	for name in ["small.ndjson", "idle.ndjson", "pack.ndjson", "pack_close.ndjson", "pack_capped.ndjson", "perched.ndjson"]:
+		var out_file := _out_dir.path_join(name)
+		if FileAccess.file_exists(out_file):
+			DirAccess.remove_absolute(out_file)
+	# ChildRuns.memory_ceiling() counts only direct children, not each lab child's --procs=N duel
+	# grandchildren. Running at most 2 lab children at once with real_run (--procs=3) first and
+	# damage_control (--procs=2) after the single-proc duels bounds live grandchildren to <= 5
+	# (and typically <= 4) under every scheduling order.
+	var specs := [
+		{"key": "real_run", "args": [
+			"--out=" + _out_dir.path_join("small.ndjson"), "--procs=3", "--seeds=1,2",
+			"--pilots=" + ",".join(PILOTS_SMALL), "--kinds=" + ",".join(KINDS_SMALL),
+			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]},
+		{"key": "idle_pack_capped", "args": [
+			"--out=" + _out_dir.path_join("pack_capped.ndjson"), "--procs=1", "--seeds=1", "--cap=30",
+			"--idle=1", "--pilots=tarn", "--packs=run_down", "--answer=0",
+			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1", "--range=45"]},
+		{"key": "idle_pack_close", "args": [
+			"--out=" + _out_dir.path_join("pack_close.ndjson"), "--procs=1", "--seeds=1", "--cap=30",
+			"--idle=1", "--pilots=tarn", "--packs=run_down", "--answer=0",
+			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]},
+		{"key": "perched_duel", "args": [
+			"--out=" + _out_dir.path_join("perched.ndjson"), "--procs=1", "--seeds=4", "--cap=10",
+			"--pilots=tarn", "--kinds=dispatcher", "--perched=park,mast", "--answer=0",
+			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]},
+		{"key": "pack_duel", "args": [
+			"--out=" + _out_dir.path_join("pack.ndjson"), "--procs=1", "--seeds=1", "--cap=15",
+			"--pilots=tarn", "--packs=run_down", "--answer=0",
+			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]},
+		{"key": "damage_control", "args": [
+			"--out=" + _out_dir.path_join("idle.ndjson"), "--procs=2", "--seeds=1", "--idle=1",
+			"--range=6", "--cap=12", "--pilots=tarn", "--kinds=plated_brute,lobber", "--answer=0",
+			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]},
+		{"key": "merge_from", "args": [
+			"--from=" + pack_path + "," + kind_path, "--out=" + _out_dir.path_join("from_merge.txt")]},
+		{"key": "wall_rows", "args": [
+			"--from=" + wall_path, "--out=" + _out_dir.path_join("from_wall.txt")]},
+		{"key": "perched_pure", "args": [
+			"--from=" + perched_from_path, "--out=" + _out_dir.path_join("from_perched.txt")]},
+	]
+	var jobs := []
+	for spec in specs:
+		jobs.append({"script": "res://tools/matchup_lab.gd", "args": spec["args"]})
+	var results := ChildRuns.run(jobs, 600.0, 2)
+	for i in specs.size():
+		_lab_results[specs[i]["key"]] = results[i]
 
 
 func _row(pilot: String, kind: String, seed_value: int, ttk: float) -> Dictionary:
@@ -246,17 +331,11 @@ func _lookup() -> void:
 
 
 func _real_run() -> void:
-	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("small.ndjson")
-	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
-	if FileAccess.file_exists(out):
-		DirAccess.remove_absolute(out)
-	var output := []
-	var args := ["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--out=" + out, "--procs=3", "--seeds=1,2", "--pilots=" + ",".join(PILOTS_SMALL), "--kinds=" + ",".join(KINDS_SMALL),
-			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
-	var text := "\n".join(output)
-	_check("the lab exits 0", code == 0)
+	var out := _out_dir.path_join("small.ndjson")
+	var res: Dictionary = _lab_results["real_run"]
+	var code: int = int(res["code"])
+	var text := String(res["log"])
+	_check("the lab exits 0", code == 0 and not bool(res["timed_out"]))
 	_check("the lab printed a heatmap and a gate verdict", "matchup_lab: heatmap" in text and "matchup_lab: gate verdict" in text)
 	_check("with no answers tags, hard cells report pending and the arm does not fail", "no answers tags on this base" in text or "hard cells" in text)
 	var rows := []
@@ -291,15 +370,10 @@ func _damage_control() -> void:
 	_check("planted negative: rows with no hits, damage or hull lost show no damage",
 		not Lab.damage_seen([{"hits": 0.0, "damage_taken": 0.0, "hull_lost": 0.0}, {}]))
 	_check("damage_seen reads a hit", Lab.damage_seen([{"hits": 1.0, "damage_taken": 0.0, "hull_lost": 0.0}]))
-	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("idle.ndjson")
-	if FileAccess.file_exists(out):
-		DirAccess.remove_absolute(out)
-	var output := []
-	var args := ["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--out=" + out, "--procs=2", "--seeds=1", "--idle=1", "--range=6", "--cap=12", "--pilots=tarn", "--kinds=plated_brute,lobber", "--answer=0",
-			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
-	_check("the idle damage control exits 0", code == 0)
+	var out := _out_dir.path_join("idle.ndjson")
+	var res: Dictionary = _lab_results["damage_control"]
+	var code: int = int(res["code"])
+	_check("the idle damage control exits 0", code == 0 and not bool(res["timed_out"]))
 	var rows := []
 	if FileAccess.file_exists(out):
 		for line in FileAccess.get_file_as_string(out).split("\n", false):
@@ -381,27 +455,10 @@ func _child_args_and_empty() -> void:
 
 # --from merge order: kind rows (default kinds order) first, then pack rows in first-seen order.
 func _merge_from() -> void:
-	var dir := OS.get_user_data_dir().path_join("matchup_lab_test")
-	DirAccess.make_dir_recursive_absolute(dir)
-	var kind_path := dir.path_join("from_kinds.ndjson")
-	var pack_path := dir.path_join("from_packs.ndjson")
-	var out_path := dir.path_join("from_merge.txt")
-	var f := FileAccess.open(kind_path, FileAccess.WRITE)
-	for s in [1, 2]:
-		f.store_line(JSON.stringify(_row("tarn", "lobber", s, 2.0)))
-		f.store_line(JSON.stringify(_row("tarn", "chaser", s, 2.0)))
-	f.close()
-	f = FileAccess.open(pack_path, FileAccess.WRITE)
-	for s in [1, 2]:
-		f.store_line(JSON.stringify(_row("tarn", "pack:grounded", s, 6.0)))
-		f.store_line(JSON.stringify(_row("tarn", "pack:run_down", s, 7.0)))
-	f.close()
-	var output := []
-	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--from=" + pack_path + "," + kind_path, "--out=" + out_path]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
-	var text := "\n".join(output)
-	_check("--from merges a pack file and a kind file and exits 0", code == 0 and "matchup_lab: heatmap" in text)
+	var res: Dictionary = _lab_results["merge_from"]
+	var code: int = int(res["code"])
+	var text := String(res["log"])
+	_check("--from merges a pack file and a kind file and exits 0", code == 0 and not bool(res["timed_out"]) and "matchup_lab: heatmap" in text)
 	var chaser := text.find("chaser ")
 	var lobber := text.find("lobber ")
 	var grounded := text.find("+grounded")
@@ -413,25 +470,10 @@ func _merge_from() -> void:
 # WALL guard: a row a pilot ran and no pilot killed is marked WALL, fails the gate line and names
 # its id; a row one pilot killed is not. Synthetic saved rows through --from, no duels.
 func _wall_rows() -> void:
-	var dir := OS.get_user_data_dir().path_join("matchup_lab_test")
-	DirAccess.make_dir_recursive_absolute(dir)
-	var path := dir.path_join("from_wall.ndjson")
-	var out_path := dir.path_join("from_wall.txt")
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	for s in [1, 2]:
-		for pilot in ["tarn", "tally"]:
-			f.store_line(JSON.stringify(_row(pilot, "chaser", s, 2.0)))
-			f.store_line(JSON.stringify(_row(pilot, "pack:plate_press_draft", s, -1.0)))
-			f.store_line(JSON.stringify(_row(pilot, "pack:plate_press_crown", s, -1.0)))
-		f.store_line(JSON.stringify(_row("tarn", "pack:half_wall", s, -1.0)))
-		f.store_line(JSON.stringify(_row("tally", "pack:half_wall", s, 9.0)))
-	f.close()
-	var output := []
-	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--from=" + path, "--out=" + out_path]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
-	var text := "\n".join(output)
-	_check("--from with wall rows exits 0", code == 0)
+	var res: Dictionary = _lab_results["wall_rows"]
+	var code: int = int(res["code"])
+	var text := String(res["log"])
+	_check("--from with wall rows exits 0", code == 0 and not bool(res["timed_out"]))
 	_check("the gate line fails and names both wall rows", "wall rows: pack:plate_press_draft, pack:plate_press_crown" in text)
 	_check("the verdict is FAIL with a wall row", "gate verdict FAIL" in text)
 	_check("wall rows carry WALL in the heatmap, the chaser and half-killed rows do not",
@@ -473,15 +515,10 @@ func _row_text(text: String, label: String) -> String:
 
 # One small real pack duel: run_down (3 chasers + a lobber), one pilot, one seed, a low cap.
 func _pack_duel() -> void:
-	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("pack.ndjson")
-	if FileAccess.file_exists(out):
-		DirAccess.remove_absolute(out)
-	var output := []
-	var args := ["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--out=" + out, "--procs=1", "--seeds=1", "--cap=15", "--pilots=tarn", "--packs=run_down", "--answer=0",
-			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
-	_check("the pack duel exits 0", code == 0)
+	var out := _out_dir.path_join("pack.ndjson")
+	var res: Dictionary = _lab_results["pack_duel"]
+	var code: int = int(res["code"])
+	_check("the pack duel exits 0", code == 0 and not bool(res["timed_out"]))
 	var rows := []
 	if FileAccess.file_exists(out):
 		for line in FileAccess.get_file_as_string(out).split("\n", false):
@@ -511,16 +548,9 @@ func _pack_capped() -> void:
 
 
 func _idle_pack(distant: bool) -> void:
-	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("pack_capped.ndjson" if distant else "pack_close.ndjson")
-	if FileAccess.file_exists(out):
-		DirAccess.remove_absolute(out)
-	var output := []
-	var args := ["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--out=" + out, "--procs=1", "--seeds=1", "--cap=30", "--idle=1", "--pilots=tarn", "--packs=run_down", "--answer=0",
-			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]
-	if distant:
-		args.append("--range=45")
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
+	var out := _out_dir.path_join("pack_capped.ndjson" if distant else "pack_close.ndjson")
+	var res: Dictionary = _lab_results["idle_pack_capped" if distant else "idle_pack_close"]
+	var code: int = int(res["code"]) if not bool(res["timed_out"]) else -1
 	var rows := []
 	if FileAccess.file_exists(out):
 		for line in FileAccess.get_file_as_string(out).split("\n", false):
@@ -561,40 +591,24 @@ func _perched_pure() -> void:
 		and Lab.build_table([np], ["a"], ["dispatcher@park"], 40.0)["cells"]["a|dispatcher@park"]["runs"] == 0)
 	_check("perched labels stay distinct in 9 chars", Lab.row_label("dispatcher@park") == "disp@park" and Lab.row_label("dispatcher@mast") == "disp@mast")
 	# --from: kind rows, then pack rows, then perched rows, each first-seen.
-	var dir := OS.get_user_data_dir().path_join("matchup_lab_test")
-	DirAccess.make_dir_recursive_absolute(dir)
-	var path := dir.path_join("from_perched.ndjson")
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	for s in [1, 2]:
-		f.store_line(JSON.stringify(_row("tarn", "dispatcher@mast", s, 9.0)))
-		f.store_line(JSON.stringify(_row("tarn", "dispatcher@park", s, 3.0)))
-		f.store_line(JSON.stringify(_row("tarn", "pack:grounded", s, 6.0)))
-		f.store_line(JSON.stringify(_row("tarn", "lobber", s, 2.0)))
-	f.close()
-	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--from=" + path, "--out=" + dir.path_join("from_perched.txt")], output, true)
-	var text := "\n".join(output)
+	var res: Dictionary = _lab_results["perched_pure"]
+	var code: int = int(res["code"])
+	var text := String(res["log"])
 	var lobber := text.find("lobber ")
 	var pack := text.find("+grounded")
 	var mast := text.find("disp@mast")
 	var park := text.find("disp@park")
-	_check("--from lists kind, pack, then perched rows in first-seen order", code == 0 and lobber >= 0 and pack > lobber and mast > pack and park > mast)
+	_check("--from lists kind, pack, then perched rows in first-seen order", code == 0 and not bool(res["timed_out"]) and lobber >= 0 and pack > lobber and mast > pack and park > mast)
 
 
 # Two real perched duels (1 pilot, seed 4 and a low cap). Seed 4's standoff is both clear and under the top on park_dam with the canyon walls
 # (#488, read at 814a53ad: 15 m out, the Dispatcher 11.5 m over the ball); seed 2, pinned before them, now finds no standoff spot (not_perched). The park row stands the Dispatcher on a real
 # perch top with no mast; the mast row, planted as the negative, builds one.
 func _perched_duel() -> void:
-	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("perched.ndjson")
-	if FileAccess.file_exists(out):
-		DirAccess.remove_absolute(out)
-	var output := []
-	var args := ["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/matchup_lab.gd", "--",
-			"--out=" + out, "--procs=1", "--seeds=4", "--cap=10", "--pilots=tarn", "--kinds=dispatcher", "--perched=park,mast", "--answer=0",
-			"--bot-no-mix=1", "--bot-no-visuals=1", "--bot-no-pilot-tracks=1"]
-	var code := OS.execute(OS.get_executable_path(), args, output, true)
-	_check("the perched duels exit 0", code == 0)
+	var out := _out_dir.path_join("perched.ndjson")
+	var res: Dictionary = _lab_results["perched_duel"]
+	var code: int = int(res["code"])
+	_check("the perched duels exit 0", code == 0 and not bool(res["timed_out"]))
 	var by := {}
 	if FileAccess.file_exists(out):
 		for line in FileAccess.get_file_as_string(out).split("\n", false):

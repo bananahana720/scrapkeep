@@ -16,6 +16,7 @@ const CraneDrive := preload("res://src/boss/crane_drive.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
 const CraneScorch := preload("res://src/boss/crane_scorch.gd")
 const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -191,7 +192,9 @@ func _build_hull(boss) -> void:
 	_deck.name = "Suspension"
 	add_child(_deck)
 	hull = Target.new()
-	hull.set_meta("head", "brindle")
+	# The sign at the edge of the picture leads to the machine. With the face of the admiral, who hangs in plain sight and
+	# cannot be hurt, it seemed to mean him.
+	hull.set_meta("head", "rogue_crane")
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
 	add_child(hull)
@@ -913,8 +916,11 @@ func _dress() -> void:
 		var panel := model.find_child("Armour%d" % i, true, false) as MeshInstance3D
 		panel.set_surface_override_material(0, _plate_mats[i])
 		_model_armour.append(panel)
+		PaintAhead.glow(panel, _plate_mats[i])
 	for i in _cap_mats.size():
-		(model.find_child("Cap%d" % i, true, false) as MeshInstance3D).set_surface_override_material(0, _cap_mats[i])
+		var cap := model.find_child("Cap%d" % i, true, false) as MeshInstance3D
+		cap.set_surface_override_material(0, _cap_mats[i])
+		PaintAhead.glow(cap, _cap_mats[i])
 	_cue("idle_roll", 0)
 
 
@@ -1150,7 +1156,8 @@ func _build_phase_assemblies() -> void:
 			var angle := TAU * float(k) / 4.0
 			var pivot := Node3D.new()
 			pivot.name = "CapShutterPivot%d_%d" % [i, k]
-			pivot.rotation.y = angle
+			# A turn of -angle points the leaf's +X at (cos, 0, sin), away from the core.
+			pivot.rotation.y = -angle
 			pivot.position = Vector3(cos(angle) * 0.78, 0.04, sin(angle) * 0.78)
 			holder.add_child(pivot)
 			var leaf := MeshInstance3D.new()
@@ -1716,6 +1723,11 @@ static func warm(views_only := false) -> bool:
 		_dressing.erase(path)
 		return false
 	return true
+
+
+static func scooter_geometry() -> Array[Node]:
+	var scene: Node3D = _ahead.get(scooter_path)
+	return scene.find_children("*", "GeometryInstance3D", true, false) if scene != null else []
 
 
 static func drop_ahead() -> void:

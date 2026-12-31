@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -18,6 +18,7 @@ import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { goneNames, renderGone } from "./gone-names.mjs";
 import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
+import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 import { defaultBase } from "./preflight.mjs";
@@ -34,7 +35,8 @@ An untyped use of a name that was removed loads without a word. So it also names
 uses one, see scripts/gone-names.mjs; the push check runs that for itself.
 
 Ends with 0 when all is read and loads, 1 when a script does not load, 3 when nothing read is broken
-but a script that uses a changed one was not read.
+but a script that uses a changed one was not read, 4 when this computer is measuring: then no engine
+starts and nothing is said about the scripts.
 
   --base <ref>   check what differs from this commit (default: where your branch left its base)
   --all          load every script, and look for constants no script declares any more; this
@@ -55,6 +57,7 @@ const SLOWEST_PER_S = 4;
 const HUNG_S = 120;
 const SLOWEST = 4;
 export const NOT_COMPLETE = 3;
+export const MEASURING = 4;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
 const STAND_INS = [
@@ -282,6 +285,17 @@ export function hangGuard(seconds, needed, slower) {
   return reading + STARTUP_S * slower;
 }
 
+class Measuring extends Error {}
+
+function refuseWhileMeasuring(file = quietFile()) {
+  const until = quietUntil(file);
+  if (!until) return;
+  const time = until.toTimeString().slice(0, 5);
+  throw new Measuring(
+    `load check: NOT RUN, this computer is measuring until ${time}. This is no pass; run it again after that time.`,
+  );
+}
+
 const godotRun = (binary, args, options) =>
   new Promise((resolve) => {
     execFile(binary, args, options, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
@@ -356,10 +370,32 @@ async function loadScripts({
 }
 
 export function textsAt(root, base, files, sketch = DEFAULT_SKETCH) {
-  return files.flatMap((rel) => {
-    const text = gitOptional(["show", `${base}:${sketch}/${rel}`], { cwd: root, trim: false });
-    return text === null ? [] : [[rel, text]];
+  if (!files.length) return [];
+  const specs = files.map((rel) => `${base}:${sketch}/${rel}`);
+  const ran = spawnSync("git", ["cat-file", "--batch"], {
+    cwd: root,
+    input: `${specs.join("\n")}\n`,
+    encoding: null,
+    maxBuffer: 256 * 1024 * 1024,
   });
+  if (ran.error || ran.status !== 0 || !Buffer.isBuffer(ran.stdout)) return [];
+  const buf = ran.stdout;
+  const out = [];
+  let off = 0;
+  for (let i = 0; i < files.length && off < buf.length; i += 1) {
+    const nl = buf.indexOf(10, off);
+    if (nl < 0) break;
+    const header = buf.subarray(off, nl).toString("utf8");
+    off = nl + 1;
+    if (header.endsWith(" missing") || header.endsWith(" ambiguous")) continue;
+    const parts = header.split(" ");
+    const type = parts[1];
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size) || size < 0 || off + size > buf.length) break;
+    if (type === "blob") out.push([files[i], buf.subarray(off, off + size).toString("utf8")]);
+    off += size + 1;
+  }
+  return out;
 }
 
 const key = ({ file, line, message }) => `${file}:${line}:${message}`;
@@ -389,6 +425,7 @@ export async function loadCheck(
     load = os.loadavg()[0],
     threads = os.availableParallelism(),
     room = () => roomForMore(os.freemem()),
+    quiet = quietFile(),
   },
 ) {
   const slower = slowdown(load, threads);
@@ -397,14 +434,16 @@ export async function loadCheck(
   // quirk: the loader stays as it is now; its old self would read other arguments.
   const old = changed.filter((rel) => rel !== LOADER);
   const earlier = base && !all ? textsAt(root, base, old, sketch) : [];
+  const risky = all ? [] : atRisk(users, texts, earlier);
+  const riskySet = new Set(risky);
   const list = all
     ? [...first, ...every.filter((rel) => !first.includes(rel) && rel !== LOADER)]
-    : [...first, ...atRiskFirst(users, texts, earlier)];
+    : [...first, ...riskySet, ...users.filter((rel) => !riskySet.has(rel))];
   // quirk: what the time limit may not cut: the changed scripts, always. After a merge also every script
   // quirk: that uses one; a push of a few scripts, those that name something the change declares.
   let must = first.length;
   if (!all && !push) must = list.length;
-  else if (!all && first.length <= LARGE_PUSH) must += atRisk(users, texts, earlier).length;
+  else if (!all && first.length <= LARGE_PUSH) must += risky.length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
   planned(list.length);
   const scratch = path.join(root, "artifacts", "local", "load-check");
@@ -429,8 +468,11 @@ export async function loadCheck(
     };
     const seconds =
       budget ?? (all ? ALL_BUDGET_S : (BUDGET_S + Math.ceil(first.length / 4)) * slower);
-    const run = (name, more) =>
-      loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
+    // quirk: a measurement may begin while this check waits or between two of its engine starts.
+    const run = (name, more) => {
+      refuseWhileMeasuring(quiet);
+      return loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
+    };
     const now = await run("project", { plan: grouped, must });
     const alone = loadedAlone(texts, changed);
     const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
@@ -584,6 +626,7 @@ async function main() {
     allowPositionals: true,
   });
   if (values.help) return console.log(HELP);
+  refuseWhileMeasuring();
   if (values.all) await enterQueue({ cores: CORES.headless, kind: "headless", label: "load" });
   const started = performance.now();
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
@@ -625,4 +668,12 @@ async function main() {
   process.exitCode = exitCode(result) || (gone.length ? 1 : 0);
 }
 
-if (isMain(import.meta.url)) await main();
+if (isMain(import.meta.url)) {
+  try {
+    await main();
+  } catch (error) {
+    if (!(error instanceof Measuring)) throw error;
+    console.error(error.message);
+    process.exitCode = MEASURING;
+  }
+}

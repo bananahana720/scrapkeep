@@ -68,10 +68,10 @@ func knocked(ball: Vector3, velocity: Vector3) -> String:
 	return sign_post.knock_fact()
 
 
-func near(ball: Vector3) -> void:
+func near(ball: Vector3, steps := 1) -> void:
 	if sign_post == null or not shown:
 		return
-	sign_post.turn_to(ball)
+	sign_post.turn_to(ball, steps)
 	var reach := word_reach + (WORD_RELEASE_M if speaking else 0.0)
 	speaking = Vector2(ball.x - global_position.x, ball.z - global_position.z).length_squared() <= reach * reach
 	if speaking and _tell_audio != null and not _tell_heard:
@@ -81,6 +81,14 @@ func near(ball: Vector3) -> void:
 func running(on: bool) -> void:
 	if shown and sign_post != null:
 		sign_post.set_state(CrewSign.RUNNING if on else CrewSign.WAITING)
+
+
+# A site that starts once the ball has stayed, and then fills while it stays: its post and its ring show how far it
+# has woken and how full it is. Neither takes back what the other has shown.
+func wake(share: float, full := 0.0) -> void:
+	if shown and sign_post != null:
+		sign_post.climb(share, full)
+		ring.wake(share, full)
 
 
 # The shape of the phase a site has reached, on a second plate under its own.
@@ -105,6 +113,7 @@ func finish(won := false) -> void:
 		ring.visible = false
 	if sign_post != null:
 		sign_post.set_state(CrewSign.DONE)
+		sign_post.climb(0.0)
 
 
 # A place that was never a job to be done, such as a find, carries no sign at all.
@@ -112,6 +121,11 @@ func clear_mark() -> void:
 	finish()
 	if sign_post != null:
 		sign_post.visible = false
+
+
+# Moves the sign's post to another place, in this view's own measures.
+func stand_sign(at: Vector3) -> void:
+	sign_post.position = at
 
 
 func say(line: String) -> void:
@@ -126,7 +140,9 @@ func status() -> String:
 func ring_role(role: String) -> void:
 	if ring == null:
 		return
-	ring.material_override = _paint(EventKinds.role_color(role))
+	var paint := _paint(EventKinds.role_color(role))
+	if ring.material_override != paint:
+		ring.material_override = paint
 
 
 func lit() -> bool:
@@ -142,7 +158,15 @@ static func _paint(color: Color) -> StandardMaterial3D:
 
 
 class Ring extends MultiMeshInstance3D:
+	const WOKEN_WIDE := 4.0
+	# A dash is as long as the gap behind it: twice as long, it meets the next one.
+	const CLOSED_LONG := 2.0
+
 	var radius: float
+	# How many of its dashes are broad now, and how many meet the next one.
+	var woken := 0
+	var closed := 0
+	var _ground := Callable()
 
 	func dash(index: int, ground: Callable) -> Transform3D:
 		var angle := TAU * index / RING_DASHES
@@ -159,8 +183,27 @@ class Ring extends MultiMeshInstance3D:
 		return Transform3D(axes, at)
 
 	func seat(ground := Callable()) -> void:
+		_ground = ground
 		for index in multimesh.instance_count:
-			multimesh.set_instance_transform(index, dash(index, ground))
+			multimesh.set_instance_transform(index, _pose(index))
+
+	# Dash after dash grows broad, as far round as `share` goes: something in the ring wakes. Then the gaps close as
+	# far round as it is `full`, and a closed ring is a full one.
+	func wake(share: float, full := 0.0) -> void:
+		var count := multimesh.instance_count
+		var broad := ceili(clampf(share, 0.0, 1.0) * count)
+		var long := floori(clampf(full, 0.0, 1.0) * count)
+		if broad == woken and long == closed:
+			return
+		var changed := range(mini(broad, woken), maxi(broad, woken)) + range(mini(long, closed), maxi(long, closed))
+		woken = broad
+		closed = long
+		for index in changed:
+			multimesh.set_instance_transform(index, _pose(index))
+
+	func _pose(index: int) -> Transform3D:
+		return dash(index, _ground).scaled_local(Vector3(WOKEN_WIDE if index < woken else 1.0, 1.0,
+			CLOSED_LONG if index < closed else 1.0))
 
 
 static func make_ring(radius: float, color: Color) -> Ring:

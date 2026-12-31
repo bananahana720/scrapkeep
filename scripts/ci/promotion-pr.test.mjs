@@ -92,6 +92,7 @@ test("workflow concurrency isolates pushes by run_id and godot-affected wires CI
   );
   assert.match(job, /--width "\$\(nproc\)"/);
   assert.match(job, /--ci-godot-only/);
+  assert.doesNotMatch(job, /--no-base-check/);
   assert.match(job, /--shard "\$\{MATRIX_SHARD\}\/\$\{GODOT_SHARDS\}"/);
   assert.match(job, /uses: actions\/cache\/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
   assert.match(job, /uses: actions\/cache\/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
@@ -113,4 +114,232 @@ test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmp
     "utf8",
   );
   assert.match(setupGodot, /import-stamp\.mjs check --restore-sidecars/);
+});
+
+function importSeedProblems(text) {
+  const problems = [];
+  const branches = text.match(/\n {2}push:\n {4}branches:\n((?: {6}.*\n)+)/)?.[1] ?? "";
+  if (!/^ {6}- t3\/trunk$/m.test(branches)) problems.push("a push to t3/trunk starts nothing");
+  const save = text.match(/- name: Save Godot import cache\n\s+if: (.*)\n/)?.[1] ?? "";
+  if (!save.includes("github.event_name == 'push'")) problems.push("a push keeps no import");
+  if (/refs\/heads\/main|ref_name == 'main'/.test(save))
+    problems.push("only main keeps its import");
+  return problems;
+}
+
+test("a push to the trunk keeps its import for the pull requests against it", () => {
+  assert.deepEqual(importSeedProblems(workflow), []);
+  assert.deepEqual(importSeedProblems(workflow.replace("      - t3/trunk\n", "")), [
+    "a push to t3/trunk starts nothing",
+  ]);
+  assert.deepEqual(
+    importSeedProblems(
+      workflow.replace(
+        "if: github.event_name == 'push' && steps.import-cache",
+        "if: github.ref_name == 'main' && steps.import-cache",
+      ),
+    ),
+    ["a push keeps no import", "only main keeps its import"],
+  );
+});
+
+function jobBlockFrom(text, name) {
+  const start = text.indexOf(`\n  ${name}:\n`);
+  if (start < 0) return null;
+  const rest = text.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z][a-z0-9-]*:\n/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+function lintGuardProblems(text) {
+  const problems = [];
+  const lintJob = jobBlockFrom(text, "lint");
+  if (!lintJob) return ["missing lint job"];
+  const allEventChecks = [
+    [
+      "check:doubles",
+      "node scripts/ci/check-budget.mjs --label check:doubles --budget 5 -- node scripts/double-keys.mjs",
+    ],
+    [
+      "asked-constants",
+      "node scripts/ci/check-budget.mjs --label asked-constants --budget 5 -- node scripts/asked-names.mjs --constants",
+    ],
+    [
+      "sketch:ui-audit",
+      "node scripts/ci/check-budget.mjs --label sketch:ui-audit --budget 5 -- node scripts/ui-audit.mjs",
+    ],
+    [
+      "known-failing",
+      "node scripts/ci/check-budget.mjs --label known-failing --budget 5 -- node scripts/known-failing.mjs --promotion",
+    ],
+  ];
+  for (const [label, cmd] of allEventChecks) {
+    if (!lintJob.includes(cmd)) problems.push(`lint missing ${label}`);
+  }
+  const prBlockMatch = lintJob.match(
+    /if \[\[ "\$EVENT_NAME" == "pull_request" && -n "\$PR_BASE_SHA" \]\]; then([\s\S]*?)fi/,
+  );
+  if (!prBlockMatch) {
+    problems.push("lint missing pull_request guard block");
+  } else {
+    const prBlock = prBlockMatch[1];
+    if (
+      !prBlock.includes(
+        'node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"',
+      )
+    ) {
+      problems.push("lint missing PR asked-names check");
+    }
+    if (
+      !prBlock.includes(
+        'node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr',
+      )
+    ) {
+      problems.push("lint missing PR gone-names --pr check");
+    }
+  }
+  if (lintJob.includes("deep-sweep.mjs")) {
+    problems.push("lint must not wire advisory deep-sweep.mjs");
+  }
+  return problems;
+}
+
+function modelCheckProblems(text) {
+  const problems = [];
+  const changesJob = jobBlockFrom(text, "changes");
+  if (!changesJob?.includes("models: ${{ steps.select.outputs.models }}")) {
+    problems.push("changes missing models output");
+  }
+  const job = jobBlockFrom(text, "model-check");
+  if (!job) return [...problems, "missing model-check job"];
+  if (!/needs:\s*changes\b/.test(job)) problems.push("model-check must depend on changes");
+  if (!job.includes("if: needs.changes.outputs.models == 'true'")) {
+    problems.push("model-check missing conditional models output guard");
+  }
+  if (
+    !job.includes(
+      "node scripts/ci/check-budget.mjs --label model-check --budget 120 -- node scripts/model-check.mjs --no-cache",
+    )
+  ) {
+    problems.push("model-check missing budgeted --no-cache run");
+  }
+  for (const required of [
+    "sketches/core-loop/assets/models",
+    "sketches/core-loop/assets/registry.json",
+    "sketches/core-loop/src/presentation/spillway_scenery.gd",
+    "sketches/core-loop/src/presentation/dig_scenery.gd",
+    "sketches/core-loop/src/world/enemy_camp_bodies.gd",
+  ]) {
+    if (!job.includes(required)) problems.push(`model-check checkout missing ${required}`);
+  }
+  const gate = jobBlockFrom(text, "ci-gate") ?? "";
+  if (!/needs:\s*\[[^\]]*\bmodel-check\b[^\]]*\]/.test(gate)) {
+    problems.push("ci-gate needs missing model-check");
+  }
+  if (!gate.includes('"model-check:$MODEL_CHECK_RESULT"')) {
+    problems.push("ci-gate loop missing model-check result");
+  }
+  return problems;
+}
+
+function godotReadyProblems(text) {
+  const problems = [];
+  const job = jobBlockFrom(text, "godot-ready");
+  if (!job) return ["missing godot-ready job"];
+  if (
+    !job.includes(
+      "if: needs.changes.outputs.ready == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk'))",
+    )
+  ) {
+    problems.push("godot-ready must run on pull_request and push to refs/heads/t3/trunk");
+  }
+  if (!job.includes("BEFORE_SHA: ${{ github.event.before }}")) {
+    problems.push("godot-ready missing BEFORE_SHA push base resolution");
+  }
+  if (!job.includes("0000000000000000000000000000000000000000")) {
+    problems.push("godot-ready missing all-zero BEFORE_SHA fallback guard");
+  }
+  if (!job.includes("clean-on-push-miss: false")) {
+    problems.push("godot-ready must set clean-on-push-miss: false");
+  }
+  if (job.includes("Save Godot import cache")) {
+    problems.push("godot-ready must not duplicate Save Godot import cache");
+  }
+  if (!job.includes('node scripts/ready.mjs --full --base "$READY_BASE_SHA"')) {
+    problems.push("godot-ready must pass $READY_BASE_SHA to ready.mjs");
+  }
+  return problems;
+}
+
+test("Tier 1 CI guards in lint, model-check and godot-ready hold and catch planted faults", () => {
+  assert.deepEqual(lintGuardProblems(workflow), []);
+  assert.deepEqual(modelCheckProblems(workflow), []);
+  assert.deepEqual(godotReadyProblems(workflow), []);
+
+  assert.ok(
+    lintGuardProblems(workflow.replace(" --pr\n", "\n")).includes(
+      "lint missing PR gone-names --pr check",
+    ),
+  );
+  assert.ok(
+    lintGuardProblems(workflow.replace("node scripts/double-keys.mjs", "true")).includes(
+      "lint missing check:doubles",
+    ),
+  );
+  assert.ok(
+    lintGuardProblems(
+      workflow.replace("node scripts/asked-names.mjs --constants", "true"),
+    ).includes("lint missing asked-constants"),
+  );
+  assert.ok(
+    lintGuardProblems(workflow.replace("node scripts/ui-audit.mjs", "true")).includes(
+      "lint missing sketch:ui-audit",
+    ),
+  );
+  assert.ok(
+    lintGuardProblems(
+      workflow.replace("node scripts/known-failing.mjs --promotion", "true"),
+    ).includes("lint missing known-failing"),
+  );
+  assert.ok(
+    lintGuardProblems(
+      workflow.replace(
+        'node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"\n',
+        "",
+      ),
+    ).includes("lint missing PR asked-names check"),
+  );
+
+  assert.ok(
+    modelCheckProblems(workflow.replace('"model-check:$MODEL_CHECK_RESULT" \\\n', "")).includes(
+      "ci-gate loop missing model-check result",
+    ),
+  );
+  assert.ok(
+    modelCheckProblems(
+      workflow.replace("node scripts/model-check.mjs --no-cache", "true"),
+    ).includes("model-check missing budgeted --no-cache run"),
+  );
+
+  assert.ok(
+    godotReadyProblems(
+      workflow.replace("clean-on-push-miss: false", "clean-on-push-miss: true"),
+    ).includes("godot-ready must set clean-on-push-miss: false"),
+  );
+  assert.ok(
+    godotReadyProblems(
+      workflow.replace(
+        'node scripts/ready.mjs --full --base "$READY_BASE_SHA"',
+        'node scripts/ready.mjs --full --base "$PR_BASE_SHA"',
+      ),
+    ).includes("godot-ready must pass $READY_BASE_SHA to ready.mjs"),
+  );
+  assert.ok(
+    godotReadyProblems(
+      workflow.replace(
+        "|| (github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk')",
+        "",
+      ),
+    ).includes("godot-ready must run on pull_request and push to refs/heads/t3/trunk"),
+  );
 });

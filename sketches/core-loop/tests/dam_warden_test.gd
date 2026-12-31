@@ -1,8 +1,8 @@
 # smoke: solo timeout=300s
 extends SceneTree
 
-# Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
-# --plant-always-swollen (it is large all the time).
+# PLANT --plant-no-call -> [the sign swells once and stays]: the wave's sign does not swell when the water starts
+# PLANT --plant-always-swollen -> [before the water runs its sign stands calm at the edge]: it is large all the time
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")

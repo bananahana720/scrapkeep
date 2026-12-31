@@ -86,7 +86,6 @@ const PULSE_MAX := 0.22
 const SHELL_SWING := 0.15
 
 const SPRING := 420.0
-const DAMPING := 17.0
 const MAX_SQUASH := 0.50
 const SPRING_STEP := 1.0 / 120.0
 const MAX_SPRING_STEPS := 64
@@ -132,6 +131,8 @@ var hit_stop_log: Array = []
 var hit_stop_sink: Callable
 var localized_stop_sink: Callable
 var _pending_localized := {}
+# A weak point's longer hold waits for the blow that found it. A shot holds nothing, there too.
+var _weak_stop_ms := 0.0
 var resolve_of: Callable
 var plating_of: Callable
 var heft_of: Callable
@@ -225,6 +226,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "beacon_unsealed", _on_unsealed)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
+	SignalWire.listen(events, "weight_lifted", _on_weight_lifted)
 	SignalWire.listen(events, "heft_class_dropped", _on_heft_class)
 	SignalWire.listen(events, "boss_weak_point_hit", _on_weak_point)
 	SignalWire.listen(events, "enemy_rebounded", _on_rebounded)
@@ -232,7 +234,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "scrap_lost", _on_scrap_lost)
 	SignalWire.listen(events, "sticky_detonated", _on_detonated)
 	SignalWire.listen(events, "rocket_jumped", _on_rocket_jumped)
-	SignalWire.listen(events, "part_gained", _on_part)
+	SignalWire.listen_part_shown(events, _on_part)
 	SignalWire.listen(events, "core_gained", _on_core)
 	SignalWire.listen(events, "quick_break", _on_quick_break)
 	SignalWire.listen(events, "harpoon_bit", _on_harpoon_bit)
@@ -716,8 +718,11 @@ func flush() -> void:
 	if camera != null and shake > 0.0:
 		request_shake(shake, 0.3 if float(landed["shake"]) > float(struck["shake"]) else 0.2, String(landed["fact"]) if float(landed["shake"]) > float(struck["shake"]) else "enemy_struck")
 	var stop := maxf(float(landed["stop"]), float(struck["stop"]))
-	if stop > 0.0:
+	if stop > 0.0 and _weak_stop_ms > stop:
+		request_hit_stop(_weak_stop_ms / 1000.0, "boss_weak_point_hit")
+	elif stop > 0.0:
 		request_hit_stop(stop / 1000.0, String(landed["fact"]) if float(landed["stop"]) > float(struck["stop"]) else "enemy_struck")
+	_weak_stop_ms = 0.0
 	_pending_localized.clear()
 	_flush_kills()
 
@@ -871,7 +876,8 @@ func _on_weak_point(_point_id: String) -> void:
 	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
 	impact_zoom("boss_weak_point_hit")
 	rumble("boss_weak_point_hit")
-	request_hit_stop(_escalate_heavy_stop(stop_ms_for(30.0, true)) / 1000.0, "boss_weak_point_hit")
+	_weak_stop_ms = _escalate_heavy_stop(stop_ms_for(30.0, true))
+	_queue_flush()
 
 
 func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
@@ -953,7 +959,6 @@ func _flush_kills() -> void:
 	for mark in [2, 4, 8]:
 		if before < mark and _multi_size >= mark:
 			_log_push(multi_log, [mark, now])
-			request_hit_stop(float(row["multi_stop_ms"]) / 1000.0, "multi_kill")
 			rumble("multi_kill", minf(0.5 + mark / 8.0, 1.0))
 			_camera("punch_fov", "multi_kill", Vector3.ZERO, -2.0 - mark * 0.5, 0.3)
 			if audio != null:
@@ -1124,6 +1129,12 @@ func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
 	squash(-float(row["squash"]), Vector3.UP)
 
 
+func _on_weight_lifted(_heft: float) -> void:
+	squash(0.32, Vector3.UP)
+	rumble("heft_class_changed")
+	_log_push(hook_log, ["weight_lifted", "heft_class_changed"])
+
+
 func _on_heft_class(heft_class: int, _heft: float) -> void:
 	if heft_class > _heft_class:
 		squash(0.32, Vector3.UP)
@@ -1268,7 +1279,8 @@ func request_hit_stop(seconds: float, fact: String) -> void:
 	if not in_play or not spaced or wanted < STOP_FLOOR_MS or sent < minf(wanted, STOP_TRIM_FLOOR_MS):
 		_log_push(hit_stop_log, [seconds, 0.0, fact, now])
 		return
-	_stops.append([now, sent])
+	if not _only_wrecks():
+		_stops.append([now, sent])
 	_log_push(hit_stop_log, [seconds, sent / 1000.0, fact, now])
 	_log_push(hook_log, ["hit_stop", fact])
 	if hit_stop_sink.is_valid():
@@ -1281,6 +1293,12 @@ func request_hit_stop(seconds: float, fact: String) -> void:
 			_pending_localized.get("at", Vector3.ZERO),
 			bool(_pending_localized.get("shear", false))
 		)
+
+
+# A wreck is not held, so a blow that only left wrecks leaves the next machine its hold.
+func _only_wrecks() -> bool:
+	var targets: Array = _pending_localized.get("targets", [])
+	return not targets.is_empty() and targets.all(func(body): return not is_instance_valid(body) or (body.has_method("is_dead") and body.is_dead()))
 
 
 func reset_stops() -> void:

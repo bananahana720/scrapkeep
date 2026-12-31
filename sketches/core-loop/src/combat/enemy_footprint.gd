@@ -125,24 +125,34 @@ static func attach(body: CharacterBody3D, kind: String, height: float, factor :=
 	return owners
 
 
+# For each part, whether it is too thin for a solid on a body of this size.
+static func thin_parts(kind: String, size: float) -> Array:
+	return PARTS[kind].map(func(part: Array) -> bool: return not stands(part, size))
+
+
 static func has_loose_parts(kind: String) -> bool:
 	return PARTS.get(kind, []).any(func(part: Array) -> bool: return part.size() > 2)
 
 
 # Makes solid what is there and lets go of what is not. A part that comes back waits until the ball at
 # `ball` is `clear` metres away from it, so it never appears inside the ball. Of a part that hangs into a hillside
-# only what is above the ground is solid, or the hill would lift the machine off its wheels.
-static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float, turn: int) -> void:
+# only what is above the ground is solid, or the hill would lift the machine off its wheels. `thin`: thin_parts() at its size.
+static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float, turn: int, thin: Array) -> void:
 	var changed := false
 	# Asking for the ground is the dear part, so a part that stays out is measured when it is its turn.
+	var rows: Array = PARTS[kind]
+	var due := turn % owners.size() if clear > 0.0 else -1
 	for i in owners.size():
-		var part: Array = PARTS[kind][i]
+		var part: Array = rows[i]
 		if part.size() < 3:
+			continue
+		# Not its turn, and it is there or away as it should be.
+		if clear > 0.0 and i != due and (thin[i] or body.solid_part_out(part[2])) == body.is_shape_owner_disabled(owners[i]):
 			continue
 		var above := _levelled(_part_box(part, height, 1.0), height, body.global_basis.y.length())
 		var out: bool = above.size.y < THIN or body.solid_part_out(part[2])
 		var was_out := body.is_shape_owner_disabled(owners[i])
-		if out and was_out or not out and not was_out and clear > 0.0 and i != turn % owners.size():
+		if out and was_out or not out and not was_out and clear > 0.0 and i != due:
 			continue
 		if not out:
 			var foot := clampf(_ground_under(body, above), above.position.y, above.end.y)
@@ -358,3 +368,13 @@ static func mount(body: CharacterBody3D, at: Vector3, shape: Shape3D) -> int:
 	body.shape_owner_add_shape(id, shape)
 	body.shape_owner_set_transform(id, Transform3D(Basis.IDENTITY, at))
 	return id
+
+
+# Turns one box about a pivot in the body's own space, both for the ball and for a shot.
+static func turn_part(body: CharacterBody3D, id: int, part: int, turn: Quaternion, pivot: Vector3, factor: float) -> void:
+	var row: Array = PARTS[body.kind][part]
+	var size: Vector3 = row[1] * factor
+	var at: Vector3 = row[0] * factor - Vector3.UP * body.half_height
+	var turned := Transform3D(Basis(turn), pivot + turn * (at - pivot))
+	body.shape_owner_set_transform(id, turned)
+	body.part_boxes[part] = turned * AABB(size * -0.5, size)

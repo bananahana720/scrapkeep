@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -10,21 +11,24 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # (a) wherever the second half came from it closes once, a moment after it locked, with its own sound and
 #     without the ordinary pickup's; the ordinary marks of a woken pair and the discovery card stay away;
 #     a run loaded with both halves closes nothing; neither half puts a card or, in a fight, its name on the screen.
-#     Planted: an ordinary part's name does come up there;
+#     Planted: an ordinary part's name does come up there, also when a guard wore it, and not when it was bought. A part still flying to the ball is heard as what it was
+#     when it was gained, whatever comes after it, and not at all past the end of the run;
 # (b) the first ram after the lock reaches 11 m, once, and hits what it shows; every later one 6 m;
 # (c) a wave runs out to its edge, stands on the ground, and ends; with reduced motion it stands still;
 # (d) the ball rolls as if none of it happened. Planted: a small push shows;
 # (e) the big wave comes once in a run: a pair paid away and bought back closes without it; Continue and a park begun
 #     again know whether it is still to come, and Continue knows that the guard is behind.
-# smoke: timeout=180s
 
 const PAIR := "wrecking_ball"
 const ORDINARY := "loose_trigger"
+const FROM_GUARD := "re_rack"
+const BOUGHT := "magnet_spool"
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const NEAR_M := 4.0
 const FAR_M := 9.0
 const SMALL_M := 6.0
 const BIG_M := 11.0
+const FLIGHT_S := 0.3
 
 var t := preload("res://tests/support/t.gd").new("hunt_lock_test")
 var _game
@@ -85,15 +89,22 @@ func _run() -> void:
 	_game.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		if kind == "synergy":
 			_struck.append(enemy))
-	_player.reset_to(_on_shelf(0.0, 24.0, 1.1))
-	await _sim(0.4)
+	await _to_the_start()
 	await _closes()
+	# On this slope the ball has rolled on meanwhile. Among the machines it would spend the big wave by itself.
+	await _to_the_start()
 	await _hits()
 	await _once()
 	await _runs()
 	await _names()
+	await _ends_in_flight()
 	_game.free()
 	quit(t.verdict())
+
+
+func _to_the_start() -> void:
+	_player.reset_to(_on_shelf(0.0, 24.0, 1.1))
+	await _sim(0.4)
 
 
 func _on_shelf(dx: float, dz: float, lift: float) -> Vector3:
@@ -120,16 +131,19 @@ func _wordless(what: String) -> void:
 	t.eq("(a) %s: no card" % what, [_first, _second].filter(func(id): return _game.presentation.has_find_card(id)), [])
 
 
-# A find's name waits out a fight and then comes up at the ball; a hunt half is never named there.
+# A find's name waits out a fight and then comes up at the ball; a hunt half is never named there, nor what was chosen.
 func _names() -> void:
 	var busy = _game.ctx.screen_busy
-	_game.run.parts.clear()
-	for part: String in [ORDINARY, _first, _second]:
+	for row: Array in [[ORDINARY, "drop", true], [FROM_GUARD, "guard", true], [BOUGHT, "shop", false], [_first, "drop", false],
+			[_second, "drop", false], [_first, "guard", false], [_second, "guard", false]]:
+		var part: String = row[0]
+		var source: String = row[1]
+		_game.run.parts.clear()
 		busy.drop_all()
 		_game.hud.part_name.clear()
 		_game.events.fight_phase_changed.emit("a fight", 1, 2)
-		_game.run.add_part(part, "drop")
-		t.eq("(a) in a fight %s is not named" % part, _game.hud.part_name.drawn_words().is_empty(), true)
+		_game.run.add_part(part, source)
+		t.eq("(a) in a fight %s (%s) is not named" % [part, source], _game.hud.part_name.drawn_words().is_empty(), true)
 		busy.fight_over()
 		var named := false
 		for i in 60:
@@ -138,7 +152,7 @@ func _names() -> void:
 			await _sim(0.1)
 			# A find that has a card of its own is named by it, any other at the ball.
 			named = not _game.hud.part_name.drawn_words().is_empty() or _game.presentation.has_find_card(part)
-		t.eq("(a) after the fight %s is named" % part, named, part == ORDINARY)
+		t.eq("(a) after the fight %s (%s) is named" % [part, source], named, row[2])
 
 
 func _closes() -> void:
@@ -156,6 +170,10 @@ func _closes() -> void:
 		t.check("(a) %s: it burns" % source, _build.pair_seat.charged())
 		t.eq("(a) %s: the lock is heard, the pickup is not" % source, [_heard("hunt_closed") - locks, _heard("part_gained") - pickups], [1, 0])
 		t.eq("(a) %s: no marks of an ordinary pair" % source, _armed, [])
+	await _closes_in_flight()
+	_open_again()
+	_game.run.add_part(_second, "test")
+	await _turn_home()
 	_game.run.add_part(_second, "test")
 	await _turn_home()
 	t.eq("(a) a second copy closes nothing", _closed, [PAIR])
@@ -167,6 +185,47 @@ func _closes() -> void:
 	_build.recompute(true)
 	await _turn_home()
 	t.eq("(a) loaded with both, it closes nothing", _closed, [PAIR])
+
+
+# A part that still flies to the ball is heard when it lands, as what it was when it was gained.
+func _closes_in_flight() -> void:
+	for ride in [["the second half", [_second], [1, 0]], ["the second half, then an ordinary part", [_second, ORDINARY], [1, 1]],
+			["the first half, then the second", [_first, _second], [1, 1]]]:
+		_open_again()
+		if _first in ride[1]:
+			_game.run.parts.clear()
+			_build.recompute()
+		var pickups := _heard("part_gained")
+		var locks := _heard("hunt_closed")
+		_fly(ride[1])
+		await _turn_home()
+		await _land()
+		t.eq("(a) in flight, %s: locks and pickups heard" % ride[0], [_heard("hunt_closed") - locks, _heard("part_gained") - pickups], ride[2])
+
+
+# Last of all: the run is over after it.
+func _ends_in_flight() -> void:
+	_open_again()
+	var before := _heard("part_gained")
+	_fly([ORDINARY])
+	_game.events.run_ended.emit(false)
+	await _land()
+	t.eq("(a) in flight at the end of a run: nothing is heard", _heard("part_gained") - before, 0)
+
+
+func _fly(parts: Array) -> void:
+	_game.events.part_on_its_way_s = FLIGHT_S
+	_game.run.add_part(parts[0], "drop")
+	_game.events.part_on_its_way_s = 0.0
+	for part in parts.slice(1):
+		_game.run.add_part(part, "drop")
+
+
+func _land() -> void:
+	var left := FLIGHT_S * 1.5
+	while left > 0.0:
+		await process_frame
+		left -= root.get_process_delta_time()
 
 
 func _ram(at: Vector3) -> Array:

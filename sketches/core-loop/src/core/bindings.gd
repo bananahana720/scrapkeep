@@ -58,7 +58,6 @@ static var _consumable_pad_down := false
 static var _consumable_pad_chord_used := false
 const SELECT_ACTIONS := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 const UI_PAD := {"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
-const VERB_FIELDS := ["intent", "fail", "glyph", "label", "icon", "actions"]
 const DISPLAY_NAMES := {
 	"roll": "Move",
 	"look": "Look",
@@ -125,11 +124,6 @@ static func _pad_claimed_elsewhere(button: int) -> bool:
 	return false
 
 
-static func claim_consumable_chord() -> void:
-	_consumable_pad_down = true
-	_consumable_pad_chord_used = true
-
-
 static func step_consumable_pad_state(l3_down: bool, r3_down: bool) -> bool:
 	if l3_down:
 		if not _consumable_pad_down:
@@ -157,8 +151,12 @@ static func consumable_just_pressed() -> bool:
 		return true
 	var l3_down := false
 	var r3_down := false
+	var pads := Input.get_connected_joypads()
+	# Who else holds the button is a long question, asked in every step only while the button is in play.
+	if not _consumable_pad_down and not Input.is_joy_button_pressed(0, CONSUMABLE_PAD) \
+			and not pads.any(func(pad_id): return Input.is_joy_button_pressed(pad_id, CONSUMABLE_PAD)):
+		return step_consumable_pad_state(false, false)
 	if not _pad_claimed_elsewhere(CONSUMABLE_PAD):
-		var pads := Input.get_connected_joypads()
 		if pads.is_empty():
 			l3_down = Input.is_joy_button_pressed(0, CONSUMABLE_PAD)
 			r3_down = Input.is_joy_button_pressed(0, SITTING_CHORD_PAD)

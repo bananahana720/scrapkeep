@@ -168,7 +168,17 @@ func reading(row_id := "") -> bool:
 	if not playing or (row_id != "" and id != row_id):
 		return false
 	var quiet := float(Rows.row(id).get("quiet", 0.0))
-	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
+	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and not _left_out(piece) and clock < float(piece.at) + float(piece["for"]) + quiet)
+
+
+# What this playing does not draw holds nothing either: no card, no voice.
+func _left_out(piece: Dictionary) -> bool:
+	return _ticketless and piece.get("slot", "") == "ticket"
+
+
+# Whether a crew's words are being read on the screen. A row that runs without its ticket says nothing.
+func speaking() -> bool:
+	return reading() and not _live.is_empty() and _layer.visible
 
 
 func holding_rout() -> bool:
@@ -242,7 +252,7 @@ func _run_seed() -> int:
 	return 0
 
 
-func _profile():
+func _profile() -> Variant:
 	return ctx.get("profile") if ctx != null else null
 
 
@@ -259,7 +269,7 @@ func _process(delta: float) -> void:
 			_finish("expired")
 
 
-func _busy():
+func _busy() -> Variant:
 	return ctx.get("screen_busy") if ctx != null else null
 
 
@@ -289,6 +299,12 @@ func _has_card() -> bool:
 # A crew member's card is what the player gets for the deed: it is never let go unseen.
 static func _gives(row_id: String) -> bool:
 	return Rows.row(row_id).has("pilot")
+
+
+# The card that had the slot is still fading: taking the slot started that, so the words wait it out.
+func _old_card_leaving() -> bool:
+	var busy = _busy()
+	return busy != null and reading() and busy.clearing(SLOT)
 
 
 func _slot_free() -> bool:
@@ -351,7 +367,7 @@ func _sync_layer() -> bool:
 		_free_card()
 		_gave_way = true
 	_behind_card = not paused and not covering and _gave_way and not _slot_free()
-	_card_waiting = covering or _behind_card or (not paused and not _has_card())
+	_card_waiting = covering or _behind_card or (not paused and (not _has_card() or _old_card_leaving()))
 	if not paused and not _card_waiting:
 		_gave_way = false
 	paused = paused or _card_waiting
@@ -423,7 +439,7 @@ func _advance(delta: float) -> void:
 				continue
 			if not _started[i] and clock >= float(piece.at):
 				_started[i] = true
-				var node := _build(piece) if not (_ticketless and piece.get("slot", "") == "ticket") else null
+				var node := _build(piece) if not _left_out(piece) else null
 				if node != null:
 					node.set_meta("flourish_kind", String(piece.kind))
 					_live.append({"piece": piece, "node": node, "end": float(piece.at) + float(piece["for"])})

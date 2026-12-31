@@ -410,6 +410,7 @@ def _bake_kept_actions(arm):
     actions = []
     for clip, frames in KEPT_CLIPS.items():
         act = bpy.data.actions.new(clip)
+        act.use_fake_user = True
         arm.animation_data.action = act
         for k, frame in enumerate(frames):
             _pose_kept(arm, clip, k)

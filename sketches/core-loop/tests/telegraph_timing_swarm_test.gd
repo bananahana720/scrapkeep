@@ -17,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 
 const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
 const RUNS := 20
+const SPEED := 8
 const SHAKE_HITS := 30
 const SHAKE_SECONDS := 3.0
 # The impact shake's own clamp (chase_camera.gd), the cap when no camera row is active.
@@ -32,6 +33,9 @@ var _damage_frames: Array = []
 var _facts: Array = []
 var _out := Vector3.LEFT
 var _sim_seconds := 0.0
+var _base_ticks := 0
+var _base_max_steps := 0
+var _paused_nodes: Array = []
 
 
 func _physics_process(delta: float) -> bool:
@@ -48,6 +52,8 @@ func _report(label: String, ok: bool, detail: String) -> void:
 func _initialize() -> void:
 	if T.new("telegraph_timing_swarm_test").refused:
 		return
+	_base_ticks = Engine.physics_ticks_per_second
+	_base_max_steps = Engine.max_physics_steps_per_frame
 	_run()
 
 
@@ -57,27 +63,79 @@ func _frames(count: int) -> void:
 
 
 func _ticks(seconds: float) -> int:
-	return roundi(seconds * Engine.physics_ticks_per_second)
+	return roundi(seconds * float(_base_ticks))
 
 
 func _tick() -> float:
-	return 1.0 / Engine.physics_ticks_per_second
+	return 1.0 / float(_base_ticks)
+
+
+func _set_fast(on: bool) -> void:
+	if on:
+		_pause_unused()
+		Engine.physics_ticks_per_second = _base_ticks * SPEED
+		Engine.max_physics_steps_per_frame = maxi(_base_max_steps, SPEED * 2)
+		Engine.time_scale = float(SPEED)
+	else:
+		Engine.time_scale = 1.0
+		Engine.physics_ticks_per_second = _base_ticks
+		Engine.max_physics_steps_per_frame = _base_max_steps
+		_resume_unused()
+
+
+func _pause_unused() -> void:
+	if not _paused_nodes.is_empty() or _game == null:
+		return
+	var nodes: Array = [
+		_game.presentation,
+		_game.presentation.audio if _game.presentation != null else null,
+		_game.hud,
+		_game.screens,
+		_game.notes,
+		_game.panel,
+		_game.camera,
+		_game.world,
+		_game.world.activities if _game.world != null else null,
+		_game.build,
+		_game.boss,
+		_game.beacon,
+		_game.run_log,
+		_game.codex,
+		_game.progress,
+	]
+	for node in nodes:
+		if node != null and is_instance_valid(node) and node.process_mode != Node.PROCESS_MODE_DISABLED:
+			_paused_nodes.append([node, node.process_mode])
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _resume_unused() -> void:
+	for entry in _paused_nodes:
+		if is_instance_valid(entry[0]):
+			entry[0].process_mode = entry[1]
+	_paused_nodes.clear()
 
 
 func _start(stage: int) -> bool:
-	_game = Game.new()
-	_game.test_mode = true
-	_game.table = "alpha"
-	root.add_child(_game)
-	while _game.flow == null:
-		await physics_frame
-	_game.ctx.calm = true
-	_game.flow.force_warden = true
-	_player = _game.player
-	_player.source = _source
-	_combat = _game.ctx.spawner
-	_game.flow.press_start()
-	_game.flow.choose_class(1)
+	if _game == null:
+		_game = Game.new()
+		_game.test_mode = true
+		# old map: in the two parks with this machine its pulse never comes, their own fights take its place
+		_game.table = "alpha"
+		root.add_child(_game)
+		while _game.flow == null:
+			await physics_frame
+		_game.ctx.calm = true
+		_game.flow.force_warden = true
+		_player = _game.player
+		_player.source = _source
+		_combat = _game.ctx.spawner
+		_game.flow.press_start()
+		_game.flow.choose_class(1)
+		_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append({"kind": kind, "frame": Engine.get_physics_frames()}))
+	else:
+		_set_fast(false)
+		await _frames(2)
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	await _frames(_ticks(0.4))
 	_game.run.set_max_hp(99999.0)
@@ -93,7 +151,6 @@ func _start(stage: int) -> bool:
 	_warden.hit_player.connect(func(amount: float, _push: Vector3):
 		if amount > 0.0:
 			_damage_frames.append(Engine.get_physics_frames()))
-	_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append({"kind": kind, "frame": Engine.get_physics_frames()}))
 	_warden.set_harpoon_anchor(true)
 	_warden.set_mount_driver(load(DRIVER_PATH).new())
 	_warden._pulse_clock = 0.0
@@ -103,9 +160,11 @@ func _start(stage: int) -> bool:
 
 func _end() -> void:
 	_source.hold = {}
+	_set_fast(false)
 	if _game != null:
-		_game.free()
-	_game = null
+		_game.queue_free()
+		_game = null
+		await process_frame
 	await _frames(2)
 
 
@@ -127,12 +186,17 @@ func _matched_force() -> float:
 func _run() -> void:
 	if await _start(3):
 		await _shake()
+		_set_fast(true)
+		await _frames(2)
 		await _pulse()
+		_set_fast(false)
 	else:
 		_report("stage 3 hive with the swarm driver", false, "no Warden or no %s" % DRIVER_PATH)
-	await _end()
 	if await _start(4):
+		_set_fast(true)
+		await _frames(2)
 		await _pool_swell()
+		_set_fast(false)
 	else:
 		_report("stage 4 nest with the swarm driver", false, "no Warden or no %s" % DRIVER_PATH)
 	await _end()

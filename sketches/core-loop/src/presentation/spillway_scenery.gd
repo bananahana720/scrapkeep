@@ -304,9 +304,10 @@ void vertex() {
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 #ifdef RIDES_PIECE
@@ -573,6 +574,7 @@ static func _w1_set_material(kind: String, shader: Shader) -> ShaderMaterial:
 	mat.set_shader_parameter("base_roughness", float(spec["roughness"]))
 	mat.set_shader_parameter("base_metallic", float(spec["metallic"]))
 	mat.set_shader_parameter("kind_id", int(spec["kind_id"]))
+	mat.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
 	var albedo := w1_pbr_texture(tex_key, "albedo", tex_dir)
 	if albedo != null:
 		mat.set_shader_parameter("albedo_tex", albedo)
@@ -1178,14 +1180,6 @@ static func prepare_park_frame(stage_root: Node3D) -> bool:
 	return true
 
 
-static func finish_park(stage_root: Node3D) -> void:
-	if stage_root == null or not is_instance_valid(stage_root):
-		return
-	var ahead := stage_root.get_node_or_null("SpillwayScenery/ParkBuild")
-	if ahead != null and not ahead.is_queued_for_deletion():
-		ahead.finish()
-
-
 static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	for row in ctx.stages.DEFS:
 		if int(row["stage"]) != stage:
@@ -1778,7 +1772,7 @@ static func _merge_opaque(parent: Node3D) -> void:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
-	var material: StandardMaterial3D
+	var material: StandardMaterial3D = null
 	for child in parent.get_children():
 		var mat = child.material_override
 		if not mat is StandardMaterial3D or mat.emission_enabled or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:

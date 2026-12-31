@@ -34,8 +34,6 @@ const INK := Color(0.07, 0.07, 0.08)
 
 const RENDER_PRIORITY := -4
 
-const MIGHT_TIERS := ["small", "rising", "grown", "mighty"]
-
 const READ_SIZE := 0.46
 const STACK_LOW := 1.8
 const STACK_TOP := 3.8
@@ -86,6 +84,7 @@ var camera
 var vfx
 var root: Node3D
 var _word_root: Node3D
+var _word_guard: PauseGuard
 var reduced_motion := false
 var spawned := {}
 
@@ -144,9 +143,9 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 	_word_root = Node3D.new()
 	_word_root.name = "Words"
 	root.add_child(_word_root)
-	var pause_guard := PauseGuard.new()
-	pause_guard.root = _word_root
-	add_child(pause_guard)
+	_word_guard = PauseGuard.new()
+	_word_guard.root = _word_root
+	add_child(_word_guard)
 	_font = word_font()
 	for i in WORD_POOL:
 		_words.append(_make_word())
@@ -190,7 +189,6 @@ const DUNK_PIPS := 3
 const DUNK_PIP_RADIUS := 0.11
 const DUNK_EMISSION := 1.1
 const DUNK_PIP_EMISSION := 1.5
-const DUNK_BASE := 0.35
 const DUNK_HOLD_SPEED := 1.5
 
 var _dunk_coil: StandardMaterial3D
@@ -504,6 +502,10 @@ func _make_word() -> Dictionary:
 	label.visible = false
 	_word_root.add_child(label)
 	return {"node": label, "t": 1.0, "id": "", "tilt": 0.0, "size": 1.0, "at": Vector3.ZERO}
+
+
+func hide_words() -> void:
+	_word_guard.hide_root()
 
 
 static func word_label(font: Font = null) -> Label3D:
@@ -1905,10 +1907,15 @@ func _process(delta: float) -> void:
 
 class PauseGuard extends Node:
 	var root: Node3D
+	var _hidden := false
 
 	func _init() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
+	func hide_root() -> void:
+		_hidden = true
+		root.visible = false
+
 	func _process(_delta: float) -> void:
 		if root != null and is_instance_valid(root):
-			root.visible = not get_tree().paused
+			root.visible = not _hidden and not get_tree().paused

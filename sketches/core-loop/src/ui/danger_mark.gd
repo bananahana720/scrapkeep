@@ -2,6 +2,7 @@ extends Control
 
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WayOut := preload("res://src/combat/way_out.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
@@ -23,6 +24,9 @@ var way := Vector2.ZERO
 var ball_box := Rect2()
 var run := -1.0
 var _pointer_latched := false
+# Where the blow comes from and a point on the clear side.
+var _source := Vector3.ZERO
+var _clear := Vector3.ZERO
 
 
 func _init() -> void:
@@ -42,12 +46,13 @@ func shown() -> bool:
 	return run >= 0.0
 
 
-func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
+func aim(cam: Camera3D, ball: Vector3, escape: Dictionary, velocity := Vector3.ZERO) -> void:
 	var dir := Vector2.ZERO
 	var out := Vector2.ZERO
 	var box := Rect2()
 	if cam != null and escape.has("source"):
 		var source: Vector3 = escape["source"]
+		_source = source
 		var threshold := POINTER_HIDE_PX if _pointer_latched else POINTER_MIN_PX
 		dir = _screen_dir_threshold(cam, ball, source, threshold)
 		_pointer_latched = dir != Vector2.ZERO
@@ -56,8 +61,9 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 			var clear: Vector3 = escape.get("dir", Vector3.ZERO)
-			if clear != Vector3.ZERO:
-				out = screen_dir(cam, ball, ball + clear * 3.0)
+			if clear != Vector3.ZERO and not WayOut.asks_back(clear, velocity):
+				_clear = ball + clear * 3.0
+				out = screen_dir(cam, ball, _clear)
 	else:
 		_pointer_latched = false
 	if dir != pointer or box != ball_box or out != way:
@@ -91,6 +97,16 @@ func wedge() -> PackedVector2Array:
 	var base := tip + dir * LENGTH
 	var side := dir.orthogonal() * HALF * lerpf(0.8, 1.3, run)
 	return PackedVector2Array([tip, base + side, base - side])
+
+
+# What it takes up round the ball, the wedge first, then the arrowheads: the direction on the screen and the point in the world.
+func sides() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if is_visible_in_tree() and not wedge().is_empty():
+		out.append({"drawn": pointer if pointer != Vector2.ZERO else Vector2.UP, "at": _source})
+		if way != Vector2.ZERO:
+			out.append({"drawn": way, "at": _clear})
+	return out
 
 
 # The outlines of the arrowheads, inner one first.

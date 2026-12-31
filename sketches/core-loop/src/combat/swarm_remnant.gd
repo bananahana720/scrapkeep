@@ -49,7 +49,6 @@ const SEAM_DIM := 0.3
 var swarm
 var fleet
 var index := 0
-var pins_led := 0
 var _seam: MeshInstance3D
 var _body: MeshInstance3D
 var _slab: Node3D
@@ -74,7 +73,6 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	weight = 0.4
 	radius = SIZE
 	half_height = 0.3
-	pins_led = 0
 	_seamless = false
 	_flight = Vector3.ZERO
 	_wing_state = -1
@@ -107,7 +105,6 @@ func reset_for_pool() -> void:
 	is_swarm = false
 	fleet = null
 	index = 0
-	pins_led = 0
 	_seamless = false
 	_flight = Vector3.ZERO
 	_wing_state = -1
@@ -268,7 +265,6 @@ func _lead_into_pin() -> void:
 		to.y = 0.0
 		if to.length() - float(enemy.get("radius")) > PIN_REACH:
 			continue
-		pins_led += 1
 		_knock = to.normalized() * (Weapons.PIN_MIN_SPEED + PIN_LAUNCH)
 		velocity = Vector3(_knock.x, velocity.y, _knock.z)
 		_track_knocked()
@@ -320,13 +316,6 @@ func soa_finish_swarm_scatter_fast(slot_tick: int, elapsed: float, move_dt: floa
 	var nz := pos.z + desired.z * move_dt
 	var ground: float = terrain.height(nx, nz) if terrain != null else pos.y - HOVER
 	_apply_hover(move_dt, desired, ground)
-
-
-func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: bool) -> void:
-	var dt := _lod_motion_dt
-	_lod_motion_dt = 0.0
-	var ground: float = ground_y if has_ground_y else (terrain.height(nx, nz) if terrain != null else global_position.y - HOVER)
-	_apply_hover(dt, Vector3(velocity.x, 0.0, velocity.z), ground)
 
 
 func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:

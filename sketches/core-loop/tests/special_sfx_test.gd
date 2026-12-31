@@ -1,6 +1,6 @@
-# PLANT --plant=missing -> [no expected sound is missing: ["hoist_miss"]]
-# PLANT --plant=played -> [no sound counted as not played is played: ["gap_net_charge_live"]]
-# PLANT --plant=extra -> [no sound is there that nobody expects: ["planted_sound"]]
+# PLANT --plant=missing -> [no expected sound is missing]
+# PLANT --plant=played -> [no sound counted as not played is played]
+# PLANT --plant=extra -> [no sound is there that nobody expects]
 extends SceneTree
 
 const Synth := preload("res://src/presentation/synth.gd")
@@ -30,7 +30,7 @@ const EXPECTED := [
 	"prop_crew_strain", "prop_crew_collapse", "ring_out_fall", "pigs_loose", "isle_down", "offshift_sit", "pool_low_swell",
 	"arena_lock_slam", "warden_gate_release", "lob_draw", "leave_spot", "thermal_updraft_swell", "net_throw_snap",
 	# Blows, given and taken
-	"hook_slack", "hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "warden_wrong_way", "armor_holds", "armor_gives",
+	"hook_slack", "hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "armor_holds", "armor_gives",
 	"bomb_blast_1", "bomb_blast_2", "bomb_blast_3",
 	# The hoist
 	"hoist_nudge", "hoist_prop_out", "hoist_miss", "hoist_struck", "hoist_through",
@@ -58,14 +58,14 @@ func _initialize() -> void:
 		listed.append("planted_sound")
 	var missing := (EXPECTED + NOT_PLAYED).filter(func(id): return not id in listed)
 	var extra := listed.filter(func(id): return not id in EXPECTED + NOT_PLAYED)
-	_t.check("no expected sound is missing: %s" % [missing], missing.is_empty())
-	_t.check("no sound is there that nobody expects: %s" % [extra], extra.is_empty())
+	_t.check("no expected sound is missing", missing.is_empty(), str(missing))
+	_t.check("no sound is there that nobody expects", extra.is_empty(), str(extra))
 	# A sound that no row and no line of the game names is a fact of the bank alone.
 	var facts := TwinsTest.universe(Twins.RELAY)
 	if _plant == "played":
 		facts.erase("bank:gap_net_charge_live")
 	var played := NOT_PLAYED.filter(func(id): return not facts.has("bank:" + id))
-	_t.check("no sound counted as not played is played: %s" % [played], played.is_empty())
+	_t.check("no sound counted as not played is played", played.is_empty(), str(played))
 	_t.check("signing and backing out have distinct recordings",
 		SfxBank.samples("field_sign") != SfxBank.samples("field_withdraw"))
 	for id in ids:

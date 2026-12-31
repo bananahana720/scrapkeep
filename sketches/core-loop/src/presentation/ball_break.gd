@@ -3,6 +3,7 @@ extends Node3D
 # The end of a run on the ball itself: the shell bursts into curved plates, away from the blow, and the
 # pilot drops out of it onto the ground. It plays on while the world stands still behind the picture.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const RollingShell := preload("res://src/movement/rolling_shell.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -50,11 +51,23 @@ func setup(ctx_ref) -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_paint = _enamel()
+	LoosePaint.own(_paint, 0.0, true)
 	set_process(false)
 	_ctx.events.player_died.connect(func(): burst(_blow_from()))
 	_ctx.events.flow_changed.connect(func(state: String):
 		if state not in BROKEN_IN:
 			mend())
+
+
+# A plate in the paint of a breaking ball, for the warm-up: no other thing in the game wears it.
+static func warm_views() -> Array[Node3D]:
+	var plate := MeshInstance3D.new()
+	plate.mesh = _plate_mesh(_cut_shell()[0], CREAM)
+	plate.material_override = _enamel()
+	LoosePaint.own(plate.material_override, 0.0)
+	var spray := ShellBurst.new()
+	spray.show()
+	return [plate, spray]
 
 
 func broken() -> bool:

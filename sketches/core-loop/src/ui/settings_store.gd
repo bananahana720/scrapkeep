@@ -8,14 +8,12 @@ const FILE := "settings.json"
 const FULLSCREEN := "fullscreen"
 const QUALITY := "quality"
 const REDUCED_MOTION := "reduced_motion"
-const REDUCED_FLASH := 0.25
 const REDUCE_FLASHES := "reduce_flashes"
 const FRAME_SMOOTHING := "frame_smoothing"
 const WIDE_PICTURE := "wide_picture"
 const PUNCH := "punch"
 const PUNCH_DEFAULT := 0.5
 const PUNCH_LEVELS := [0.0, 0.5, 1.0]
-const PUNCH_MODES := ["comic", "snap", "overdrive"]
 const DEFAULTS := {
 	"comfort": {
 		PUNCH: PUNCH_DEFAULT,
@@ -208,5 +206,5 @@ func save() -> void:
 		data["look"] = look
 	if not bindings.is_empty():
 		data["bindings"] = bindings
-	var err := SafeStore.write_atomic(path, JSON.stringify(data, "  "))
+	var err := SafeStore.write_kept(path, JSON.stringify(data, "  "))
 	last_error = "" if err == OK else error_string(err)

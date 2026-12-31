@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Footing := preload("res://src/combat/footing.gd")
 # A loose part leaves a face too steep to lie on at this speed.
 const SLIDE_OFF := 4.0
@@ -15,13 +16,8 @@ const ImpactLook := preload("res://src/combat/impact_look.gd")
 
 
 const REST_SWAY := {"style": "sway", "amplitude": 0.045, "beats": 3.0}
-const IDLE_STYLES := ["bob", "sway", "breathe", "hover", "tick"]
-const DEATH_STYLES := ["scatter", "collapse", "spin_down", "pop"]
-const AMPLITUDE_MIN := 0.02
-const AMPLITUDE_MAX := 0.08
 const PARTS_MIN := 3
 const PARTS_MAX := 8
-const SECONDS_MIN := 0.4
 const SECONDS_MAX := 0.7
 const REST_CLOCK := 1.0
 const LOW_PART_CAP := 4
@@ -264,6 +260,7 @@ static func _build_tag_material() -> StandardMaterial3D:
 	_tag_material.albedo_texture = Palette.painted_texture()
 	_tag_material.uv1_triplanar = true
 	_tag_material.uv1_scale = Vector3.ONE / 1.4
+	LoosePaint.own(_tag_material, 0.0, true)
 	return _tag_material
 
 
@@ -352,18 +349,6 @@ static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land 
 
 static func active() -> bool:
 	return headless_idle or not AppShell.headless()
-
-
-static func valid_idle(idle: Dictionary) -> bool:
-	return String(idle.get("style", "")) in IDLE_STYLES and _number(idle, "amplitude") \
-		and float(idle.amplitude) >= AMPLITUDE_MIN and float(idle.amplitude) <= AMPLITUDE_MAX \
-		and _number(idle, "beats") and float(idle.beats) > 0.0
-
-
-static func valid_death(death: Dictionary) -> bool:
-	return String(death.get("style", "")) in DEATH_STYLES and death.get("parts") is int \
-		and int(death.parts) >= PARTS_MIN and int(death.parts) <= PARTS_MAX \
-		and _number(death, "seconds") and float(death.seconds) >= SECONDS_MIN and float(death.seconds) <= SECONDS_MAX
 
 
 static func _number(row: Dictionary, field: String) -> bool:
@@ -678,6 +663,7 @@ static func _open_round_ball(wreckage: Node3D) -> void:
 	for view: MeshInstance3D in wreckage.find_children("*", "MeshInstance3D", true, false):
 		if not view is ShellBurst:
 			EnemyModelKit.wear(view)
+			LoosePaint.wear_view(view, LoosePaint.size_of(view, [view]))
 
 
 # One part of an older body on its own, off a machine that may still be alive.
@@ -737,6 +723,7 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var world := view.transform
 		var rolls: bool = held[i].rolls and land.is_valid()
 		var piece := MeshInstance3D.new()
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(piece)
 		var box := _hold(piece, view, world, rolls)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

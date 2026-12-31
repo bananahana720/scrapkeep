@@ -6,8 +6,11 @@ extends "res://src/combat/rogue.gd"
 # What all of them share: it opens only for a ball in reach and stays open for one run-up,
 # every good ram staggers it and tears a piece off, and while it fights the rest look on.
 
+signal beaten_off(at: Vector3, scrap: int)
+
 const Ground := preload("res://src/combat/rival_ground.gd")
 const Scrap := preload("res://src/combat/rival_scrap.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 
 const LEAVE_AT := 0.5
 const SLIDE_TOP_MPS := 25.0
@@ -24,6 +27,8 @@ const LOST_S := 1.5
 
 const GOOD_RAM := 14.0
 const RAM_APART_S := 0.4
+# So long after a ram the player is still at it, wherever the two have rolled.
+const AT_IT_S := 6.0
 const RUSH_FADE := 120.0
 const SHARE_SHUT := 0.7
 const SHARE_OPEN := 1.4
@@ -49,8 +54,7 @@ const BACK_AT := 8.0
 const ROLLS_ON := 4.0
 
 var meeting := 1
-var leaving := false
-var place := {}
+var _beside := Callable()
 var started := false
 var good_rams := 0
 var has_arrived := false
@@ -78,8 +82,9 @@ func meet(which: int) -> void:
 	meeting = which
 
 
-func take_place(row_of_place: Dictionary) -> void:
-	place = row_of_place
+# `beside` takes a place and a body's radius, and answers with the nearest place that leaves the ball's rides free.
+func keep_beside(beside: Callable) -> void:
+	_beside = beside
 
 
 # Whether the ball has come far enough, and rolled for long enough, for it to begin.
@@ -205,7 +210,7 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	var way := -_flat_to_ball()
 	_lean_way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
 	_lean = 1.0
-	_tear_off(_lean_way * _rush * 0.6 + Vector3.UP * 9.0)
+	tear_off(_lean_way * _rush * 0.6 + Vector3.UP * 9.0)
 	_rammed_well()
 
 
@@ -213,8 +218,17 @@ func _rammed_well() -> void:
 	pass
 
 
+# A piece in the paint it flies in. On the machine it wears another one.
+static func torn_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = _box_mesh(Vector3.ONE)
+	view.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.6)
+	LoosePaint.wear_view(view, 1.0)
+	return view
+
+
 # A piece that comes off: the one nearest to where the ball hit.
-func _tear_off(way: Vector3) -> void:
+func tear_off(way: Vector3) -> void:
 	var best: MeshInstance3D = null
 	for piece in _loose:
 		if best == null or piece.global_position.distance_to(_ball()) < best.global_position.distance_to(_ball()):
@@ -320,7 +334,29 @@ func take_damage(amount: float) -> float:
 			_die()
 	elif hp <= floor_hp + 0.01:
 		break_off()
+		beaten_off.emit(global_position, pays())
 	return removed
+
+
+# How much of this fight is left: in the first meeting it gives up long before it breaks.
+func fight_left() -> float:
+	var least := max_hp * LEAVE_AT if meeting == 1 else 0.0
+	return clampf((hp - least) / maxf(max_hp - least, 1.0), 0.0, 1.0)
+
+
+func gave_up() -> bool:
+	return leaving and not sent_home
+
+
+# Beaten off in the first meeting it leaves its share of the scrap, as much as it lost of its health.
+func pays() -> int:
+	if leaving and fight_left() > 0.0:
+		return 0
+	return ceili(scrap_value * (1.0 - LEAVE_AT)) if meeting == 1 else scrap_value
+
+
+func at_grips() -> bool:
+	return _since_ram < AT_IT_S
 
 
 # It has had enough, or something bigger begins: it leaves.
@@ -331,11 +367,13 @@ func break_off() -> void:
 	_start_leaving()
 
 
-func _start_leaving() -> void:
-	pass
+func keeps() -> Dictionary:
+	return super.keeps().merged({"hurt": _hurt, "hurt_by": _hurt_by, "pieces": _loose.size()})
 
 
-func _gone() -> void:
-	left.emit(global_position, wound())
-	remove_from_group("enemy")
-	queue_free()
+func take_up(kept: Dictionary) -> void:
+	super.take_up(kept)
+	_hurt = kept.get("hurt", {})
+	_hurt_by = String(kept.get("hurt_by", ""))
+	while _loose.size() > int(kept.get("pieces", _loose.size())):
+		_loose.pop_back().queue_free()

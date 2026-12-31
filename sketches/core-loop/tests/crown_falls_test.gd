@@ -1,7 +1,7 @@
 extends SceneTree
 
 # A fall off the Crown never costs much: from any deck's edge, at any speed and with any steering, the net has the ball
-# back on ground that leads on to the summit after at most two throws and 12 seconds.
+# back on ground that leads on to the summit after at most two throws and 10 seconds.
 #   - six falls that once took 13 to 26 seconds or ended on a dead end;
 #   - 500 seeded falls at each of 60, 90 and 120 Hz, a quarter each with the stick let go, held outward, held any way
 #     and turned every second (tools/catch_net_probe.gd flies them with the real ball);
@@ -17,7 +17,7 @@ const FALLS := 500
 const CHILDREN := 2
 const PLANTED := 40
 const MOST_THROWS := 2
-const LONGEST_S := 12.0
+const LONGEST_S := 10.0
 const WALL_S := 170.0
 
 var _t := T.new("crown_falls_test")

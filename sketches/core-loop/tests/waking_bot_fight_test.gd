@@ -1,22 +1,25 @@
-# smoke: solo timeout=360s (one fixed-90-fps child; bots fight the Waking with its own attacks; two runs, 240 s simulated budget each)
+# smoke: solo timeout=360s (two fixed-90-fps children in parallel; bots fight the Waking with its own attacks; two runs, 240 s simulated budget each)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
+const WonRun := preload("res://tests/support/won_run.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
-# Enter through the stage Warden as before, then use ordinary pilot inputs.
+# The park's Warden has fallen; the bot takes a gate, rides the park's way out, then fights with ordinary pilot inputs.
 # Floor work replaces the first-stagger band. Measure each descent and the ramp.
 const BUDGET := 240.0
+const CHILD_TIMEOUT_S := 340.0
+const CHECKS_PER_RUN := 5
 const RUNS := [["skipper", 0, 4], ["completionist", 1, 4]]
 # WAKING_BOT_RUNS="skipper:0:3,completionist:1:4" measures other policy:class:seed runs.
 var _runs: Array = RUNS
 
 var _game
 var _driver
-var _t := T.new("waking_bot_fight_test")
+var _t
 var _run := -1
 var _seconds := 0.0
 var _boss_seconds := 0.0
@@ -42,25 +45,70 @@ var _inside := {}
 
 
 func _initialize() -> void:
-	# The runs play in a fixed-90-fps child with hit-stop on the tick count and seed(1), as
+	_t = T.new("waking_bot_fight_test")
+	if _t.refused:
+		return
+	# Each run plays in its own fixed-90-fps child with hit-stop on the tick count and seed(1), as
 	# bot_run.gd plays: on the wall clock the same seed's first stagger moved by up to 40 s.
-	if not OS.get_cmdline_user_args().has("--child"):
-		var results := ChildRuns.run([{"script": "res://tests/waking_bot_fight_test.gd", "args": ["--child"]}], 340.0)
-		var result: Dictionary = results[0]
-		print(result["log"])
-		_t.check("child ran clean", result["code"] == 0 and not result["timed_out"] and ChildRuns.summary(result)["errors"].is_empty(),
-			"exit %s, timed out %s" % [result["code"], result["timed_out"]])
+	var user_args := OS.get_cmdline_user_args()
+	if not user_args.has("--child"):
+		var runs := _parse_runs(OS.get_environment("WAKING_BOT_RUNS"))
+		var jobs := []
+		for idx in runs.size():
+			var spec: Array = runs[idx]
+			jobs.append({
+				"script": "res://tests/waking_bot_fight_test.gd",
+				"args": ["--child", "--run-index=%d" % idx],
+				"env": {"WAKING_BOT_RUNS": "%s:%d:%d" % [spec[0], spec[1], spec[2]]},
+			})
+		var parallel := mini(2, maxi(1, OS.get_processor_count()))
+		var results := ChildRuns.run(jobs, CHILD_TIMEOUT_S, parallel)
+		var bad := []
+		for idx in results.size():
+			var result: Dictionary = results[idx]
+			print(result["log"])
+			var summary := ChildRuns.summary(result)
+			var passed := 0
+			var failed := 0
+			for line in summary["checks"]:
+				if String(line).ends_with(" -> PASS"):
+					passed += 1
+				elif String(line).ends_with(" -> FAIL"):
+					failed += 1
+			var ok: bool = result["code"] == 0 and not result["timed_out"] \
+				and summary["errors"].is_empty() \
+				and summary["verdict"].ends_with(": PASS") \
+				and passed == CHECKS_PER_RUN and failed == 0
+			if not ok:
+				bad.append("run %d (%s:%d:%d): exit %s, timed out %s, checks %d pass/%d fail (want %d), verdict %s, errors %s" % [
+					idx, runs[idx][0], runs[idx][1], runs[idx][2],
+					result["code"], result["timed_out"], passed, failed, CHECKS_PER_RUN,
+					summary["verdict"], summary["errors"].slice(0, 3)])
+		_t.check("children ran clean", not runs.is_empty() and bad.is_empty(),
+			"no runs configured" if runs.is_empty() else ("; ".join(bad) if not bad.is_empty() else "%d children, %d checks each" % [results.size(), CHECKS_PER_RUN]))
 		quit(_t.verdict())
 		return
 	SimClock.ticks = true
 	seed(1)
-	var spec := OS.get_environment("WAKING_BOT_RUNS")
-	if spec != "":
-		_runs = []
-		for part in spec.split(","):
-			var f := part.split(":")
-			_runs.append([f[0], int(f[1]), int(f[2])])
+	var run_index := 0
+	for arg in user_args:
+		if arg.begins_with("--run-index="):
+			run_index = maxi(0, int(arg.trim_prefix("--run-index=")))
+	# Preserve sequential draw order: each prior run's Game.new() drew once for _session_seed.
+	for _i in run_index:
+		var _skip := randi()
+	_runs = _parse_runs(OS.get_environment("WAKING_BOT_RUNS"))
 	_next()
+
+
+func _parse_runs(spec: String) -> Array:
+	if spec == "":
+		return RUNS.duplicate()
+	var parsed := []
+	for part in spec.split(",", false):
+		var f := part.strip_edges().split(":")
+		parsed.append([f[0], int(f[1]), int(f[2])])
+	return parsed
 
 
 func _next() -> void:
@@ -89,6 +137,7 @@ func _next() -> void:
 	_inside = {}
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
@@ -122,10 +171,8 @@ func _physics_process(delta: float) -> bool:
 				_slabs[_game.ctx.boss.phase] = _slabs.get(_game.ctx.boss.phase, 0) + 1)
 		return false
 	_seconds += delta
-	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden):
-		_game.player.smash_landing = flow.warden
-		_game.ctx.spawner.strike(flow.warden, "slam", 1.0e6)
-		_game.player.smash_landing = null
+	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden) and not flow.warden.is_queued_for_deletion():
+		WonRun.fell(flow.warden)
 	if flow.state_name() == "boss":
 		if not _entered:
 			_entered = true

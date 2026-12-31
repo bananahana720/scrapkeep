@@ -4,11 +4,18 @@ extends SceneTree
 #   - over the Islands, seeded falls from anywhere at 60, 90 and 120 Hz: one throw each, onto a deck, inside the map,
 #     within 8 seconds, still fast (tools/catch_net_probe.gd holds the falls and flies far more of them by hand);
 #   - with a place ahead and one behind, the ball goes to the one ahead;
+#   - thrown back by a cliff while the net stops its fall, it still goes on the way it came; turned round by the stick or by a
+#     dash, it goes where it was turned;
+#   - struck by an enemy in that fall, from any side, it comes down on a deck in one throw and rolls. A blow that turns it round is
+#     taken like a cliff, after any other blow it goes on as the blow sent it;
 #   - with every place behind it swings round and comes back;
 #   - what the arc did not need of its speed it has back after a second on the deck;
 #   - it has back what the impact took, also when the impact shows a tick after the touch;
 #   - a ball that flew out over the gate comes down rolling toward it;
 #   - a slow ball that falls off a deck is never set down on an earlier one, and no other fall is changed by that;
+#   - a ball is not thrown onto the landmark's deck from another one, except on its third fall in a row with no new deck
+#     between them if it knows the deck before the landmark's, or with nothing else in reach;
+#   - and except after a leap: fast and straight at it, from the deck before it, and caught beyond the middle of that gap;
 #   - planted: a place that stands over open sky is never thrown at.
 
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -42,10 +49,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_goes_ahead()
+	_goes_on_after_a_cliff()
+	_lands_after_a_blow()
 	_pays_after_the_impact()
 	_swings_round()
 	_never_over_open_sky()
 	_keeps_the_order_of_the_decks()
+	_spares_the_landmark()
+	_catches_a_leap()
 	_falls_over_the_islands()
 	quit(_t.verdict())
 
@@ -96,6 +107,8 @@ func _net(spots: Array, there: Array, onward := Vector2.ZERO) -> CatchNet:
 	for spot: Vector2 in spots:
 		places.at.append(Vector3(spot.x, DECK_Y, spot.y))
 		places.onward.append(onward)
+		places.deck.append(places.deck.size())
+		places.step.append(0)
 	return CatchNet.new(AIR, GRAVITY, _ground.bind(there), places, WORLD, 14.0)
 
 
@@ -108,7 +121,7 @@ func _ground(points: PackedVector2Array, decks: Array) -> PackedFloat64Array:
 
 # Flies a point through gravity, the air's drag and the net's push until it stands on a deck for a second. The impact
 # leaves it this share of its flat speed, and may show so many ticks after the ball first touches the deck.
-func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0, facing := Vector3.BACK) -> Dictionary:
+func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0, facing := Vector3.BACK, turn := Callable()) -> Dictionary:
 	var ball := Vector3(0.0, 29.0, 0.0)
 	var throws := 0
 	var clock := 0.0
@@ -120,6 +133,8 @@ func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late :=
 		throws += int(CatchNet.THROW in net.facts)
 		var speed := velocity.length()
 		velocity += (push + Vector3.DOWN * GRAVITY - velocity.normalized() * BallRules.air_drag(speed, 16.1)) * TICK
+		if turn.is_valid():
+			velocity = turn.call(clock, velocity)
 		ball += velocity * TICK
 		clock += TICK
 		if velocity.y < 0.0 and ball.y < DECK_Y + 1.0 and _ground(PackedVector2Array([Vector2(ball.x, ball.z)]), decks)[0] > 0.0 and ball.y > DECK_Y - 4.0:
@@ -155,6 +170,36 @@ func _goes_ahead() -> void:
 	_t.check("one throw lands on a deck", lost == 0, "%d of 60 do not" % lost)
 	_t.check("a deck ahead always goes before one behind", back == 0, "%d of 60 went back" % back)
 	_t.check("after a second on the deck it has its speed back", short == 0, "%d of 60 are slower" % short)
+
+
+func _goes_on_after_a_cliff() -> void:
+	var spots := [Vector2(0.0, 240.0), Vector2(0.0, -240.0)]
+	var once := func(clock: float, at: float) -> bool: return clock <= at and clock + TICK > at
+	var turns := {
+		"a cliff": [240.0, func(clock: float, v: Vector3) -> Vector3: return Vector3(v.x, v.y, v.z * -0.3) if once.call(clock, 0.1) else v],
+		"the stick": [-240.0, func(clock: float, v: Vector3) -> Vector3: return v + Vector3.FORWARD * 120.0 * TICK if clock < 0.3 else v],
+		"a dash": [-240.0, func(clock: float, v: Vector3) -> Vector3: return Vector3(v.x, v.y, -30.0) if once.call(clock, 0.1) else v],
+	}
+	for what: String in turns:
+		var done := _fly(_net(spots, spots), Vector3(0.0, -40.0, 24.0), spots, 1.0, 0, Vector3.BACK, turns[what][1])
+		_t.check("turned round by %s it comes down on the right side" % what, done["at"].is_finite() and signf(done["at"].z) == signf(turns[what][0]), str(done["at"]))
+
+
+func _lands_after_a_blow() -> void:
+	var spots := [Vector2(0.0, 240.0), Vector2(0.0, -240.0), Vector2(240.0, 0.0), Vector2(-240.0, 0.0)]
+	var lost := []
+	var turned := []
+	for speed: float in [16.0, 30.0, 50.0]:
+		for part in 12:
+			var after := Vector2.from_angle(TAU * part / 12.0) * (speed - 8.0)
+			var blow := func(clock: float, v: Vector3) -> Vector3: return Vector3(after.x, v.y, after.y) if clock <= 0.1 and clock + TICK > 0.1 else v
+			var done := _fly(_net(spots, spots), Vector3(0.0, -40.0, speed), spots, 1.0, 0, Vector3.BACK, blow)
+			if not done["at"].is_finite() or done["throws"] != 1 or done["speed"] < FAST_ENOUGH:
+				lost.append([speed, part * 30, done])
+			elif after.y < -1.0 and done["at"].z < -DECK_M:
+				turned.append([speed, part * 30, done["at"]])
+	_t.check("struck from any side in the fall the ball lands in one throw and rolls", lost.is_empty(), str(lost))
+	_t.check("a blow that turns it round does not send it back", turned.is_empty(), str(turned))
 
 
 # The physics tells of the touch a tick before the impact at some clocks. The ball gets back what the impact took either way.
@@ -202,13 +247,79 @@ func _keeps_the_order_of_the_decks() -> void:
 			_after(spots, 0, goes_on, Vector3.BACK, true) == _after(spots, 0, goes_on, Vector3.BACK, false))
 
 
+# A far deck, one behind the ball and the landmark's ahead of it. The ball falls toward the landmark each time.
+func _spares_the_landmark() -> void:
+	var far := Vector2(0.0, -700.0)
+	var near := Vector2(0.0, -150.0)
+	var goal := Vector2(0.0, 170.0)
+	var spots := [far, near, goal]
+	_t.eq("planted, without its rule the first fall goes to the landmark", _lands_on(spots, _known(spots, [near], -1, 1), 1), [goal])
+	_t.eq("two falls lead back, the third may go over", _lands_on(spots, _known(spots, [near], 2, 1), 3), [near, near, goal])
+	_t.eq("then the ball belongs to the landmark's deck", _lands_on(spots, _known(spots, [near, goal], 2, 1), 2), [goal, goal])
+	_t.eq("who does not know the deck before the landmark's never goes over", _lands_on(spots, _known(spots, [near], 2, 0), 5), [near, near, near, near, near])
+	var net := _known(spots, [near], 2, 1)
+	_lands_on(spots, net, 2)
+	_roll(net, far)
+	_roll(net, near)
+	_t.eq("a deck it did not know starts the count again", _lands_on(spots, net, 3), [near, near, goal])
+	net = _known(spots, [far, near], 2, 1)
+	_lands_on(spots, net, 2)
+	_roll(net, far)
+	_roll(net, near)
+	_t.eq("one it did know does not", _lands_on(spots, net, 1), [goal])
+	spots = [far, goal]
+	_t.eq("with nothing else in reach the landmark's deck is taken", _lands_on(spots, _known(spots, [far], 1, 0), 1), [goal])
+
+
+func _catches_a_leap() -> void:
+	var far := Vector2(0.0, -700.0)
+	var near := Vector2(0.0, -150.0)
+	for row: Array in [["a leap that falls beyond the middle goes on to the landmark", near, 130.0, Vector3.BACK * 30.0, true],
+			["the same leap that falls before it comes back", near, 170.0, Vector3.BACK * 30.0, false],
+			["one that slipped off slowly comes back", near, 130.0, Vector3.BACK * 10.0, false],
+			["one that left to the side comes back", near, 130.0, Vector3(30.0, 0.0, 10.0), false],
+			["a leap from the deck before that one goes to the next deck", far, -300.0, Vector3.BACK * 30.0, false]]:
+		var goal := Vector2(0.0, 130.0) if row[1] == far else Vector2(0.0, row[2])
+		var spots := [far, near, goal]
+		var net := _known(spots, [], 2, 1)
+		_roll(net, row[1], row[3])
+		_t.eq(row[0], _lands_on(spots, net, 1), [goal if row[4] else near])
+
+
+# A net that has seen the ball roll on these decks, one after the other.
+func _known(spots: Array, rolled: Array, landmark: int, before: int) -> CatchNet:
+	var places := _row(spots, true)
+	places.landmark_deck = landmark
+	places.deck_before = before
+	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), places, WORLD, 14.0)
+	for deck: Vector2 in rolled:
+		_roll(net, deck)
+	return net
+
+
+func _roll(net: CatchNet, deck: Vector2, velocity := Vector3.ZERO) -> void:
+	net.step(TICK, Vector3(deck.x, DECK_Y + 1.0, deck.y), velocity, Vector3.BACK)
+
+
+func _lands_on(spots: Array, net: CatchNet, falls: int) -> Array:
+	var out := []
+	for i in falls:
+		var at: Vector3 = _fly(net, Vector3(0.0, -30.0, 30.0), spots)["at"]
+		out.append_array(spots.filter(func(d: Vector2) -> bool: return Vector2(at.x, at.z).distance_to(d) < DECK_M))
+	return out
+
+
 func _after(spots: Array, left: int, velocity: Vector3, facing: Vector3, in_order: bool) -> Vector3:
+	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), _row(spots, in_order), WORLD, 14.0)
+	net.step(TICK, Vector3(spots[left].x, DECK_Y + 1.0, spots[left].y), Vector3.ZERO, facing)
+	return _fly(net, velocity, spots, 1.0, 0, facing)["at"]
+
+
+func _row(spots: Array, in_order: bool) -> LandingPlaces:
 	var places := LandingPlaces.new(null, 0.0, Vector2.ZERO, Vector2.ZERO)
 	for i in spots.size():
 		places.at.append(Vector3(spots[i].x, DECK_Y, spots[i].y))
 		places.onward.append(spots[mini(i + 1, spots.size() - 1)])
 		places.deck.append(i)
 		places.step.append(i if in_order else 0)
-	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), places, WORLD, 14.0)
-	net.step(TICK, Vector3(spots[left].x, DECK_Y + 1.0, spots[left].y), Vector3.ZERO, facing)
-	return _fly(net, velocity, spots, 1.0, 0, facing)["at"]
+	return places

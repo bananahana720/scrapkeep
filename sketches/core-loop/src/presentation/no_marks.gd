@@ -200,11 +200,15 @@ func stamp(target: Node3D, at: Vector3, back: Vector3, share := 1.0) -> void:
 	# The dust sits in the upper part of its quad.
 	_puffs.append({"node": puff, "from": spot + Vector3.DOWN * 0.5 * share, "back": back, "share": share, "age": 0.0})
 	# It goes where the machine goes, and is drawn the puff's way: a decal does not take on a machine's plates.
+	# It is no part of the machine: a machine looks through all its parts again whenever one comes or goes.
 	var scrape := _make_scrape()
-	target.add_child(scrape)
-	scrape.global_position = spot + Vector3.UP * SCRAPE_ABOVE_M * on_plate
-	scrape.scale = Vector3.ONE * on_plate
-	_scrapes.append({"node": scrape, "age": 0.0})
+	scrape.top_level = true
+	add_child(scrape)
+	var place := Transform3D(Basis.from_scale(Vector3.ONE * on_plate),
+		target.to_local(spot + Vector3.UP * SCRAPE_ABOVE_M * on_plate))
+	_scrapes.append({"node": scrape, "age": 0.0, "on": weakref(target), "place": place})
+	if not target.visibility_changed.is_connected(_drop_lost):
+		target.visibility_changed.connect(_drop_lost)
 	while _puffs.size() > KEPT:
 		_drop(_puffs.pop_front())
 	while _scrapes.size() > KEPT:
@@ -219,7 +223,7 @@ func puffs() -> int:
 
 
 func scuffs() -> int:
-	return _scrapes.filter(func(row): return is_instance_valid(row.node)).size()
+	return _scrapes.size()
 
 
 func clear() -> void:
@@ -228,6 +232,16 @@ func clear() -> void:
 	_puffs.clear()
 	_scrapes.clear()
 	set_process(false)
+
+
+# A scrape ends with the machine it is on. One that dies in a crowd is hidden and may stand up again elsewhere before
+# the next frame, so this is also called the moment a machine is hidden.
+func _drop_lost() -> void:
+	for row: Dictionary in _scrapes.duplicate():
+		var target: Node3D = row.on.get_ref()
+		if target == null or not target.is_visible_in_tree():
+			_drop(row)
+			_scrapes.erase(row)
 
 
 func _drop(row: Dictionary) -> void:
@@ -247,6 +261,7 @@ func step(delta: float) -> void:
 		_drop(_puffs.pop_front())
 	while not _scrapes.is_empty() and _scrapes[0].age >= SCRAPE_S:
 		_drop(_scrapes.pop_front())
+	_drop_lost()
 	_draw()
 	if _puffs.is_empty() and _scrapes.is_empty():
 		set_process(false)
@@ -270,7 +285,9 @@ func _draw() -> void:
 		mat.set_shader_parameter("age", 0.0 if MotionPrefs.reduced_motion else row.age)
 		mat.set_shader_parameter("alpha", 1.0 - smoothstep(PUFF_FADE_S, PUFF_S, row.age))
 	for row: Dictionary in _scrapes:
-		if is_instance_valid(row.node):
+		var target: Node3D = row.on.get_ref()
+		if target != null and target.is_inside_tree():
+			row.node.global_transform = target.get_global_transform_interpolated() * row.place
 			_clear_of(row.node)
 			(row.node.material_override as ShaderMaterial).set_shader_parameter("alpha",
 				1.0 - smoothstep(SCRAPE_HOLD_S, SCRAPE_S, row.age))

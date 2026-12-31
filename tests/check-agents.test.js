@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { checkAgents } from "../scripts/check-agents.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts/check-agents.mjs");
@@ -387,6 +388,61 @@ test("entrypoint budget fails when CLAUDE.md or GEMINI.md exceeds byte or line l
       ),
     );
   } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("exported checkAgents(root) matches CLI findings without mutating process.exitCode", async () => {
+  const savedExitCode = process.exitCode;
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-api-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    assert.deepEqual(checkAgents(repo), []);
+    assert.equal(process.exitCode, savedExitCode);
+
+    await mkdir(path.join(repo, "scripts/sub"), { recursive: true });
+    const overLinesWithAstack = `${Array.from({ length: 61 }, (_, i) => `line ${i + 1}`).join("\r\n")}\r\nSee astack at /home/alice/x\r\n`;
+    await writeFile(path.join(repo, "AGENTS.md"), overLinesWithAstack);
+    await writeFile(
+      path.join(repo, "scripts/sub/mixed.mjs"),
+      'const ok = "GPT-6-ASTRA";\r\nconst bad = "AStack claude-opus-4-6";\r\n',
+    );
+    await writeFile(path.join(repo, "scripts/sub/clean.mjs"), 'export const ok = "pstack";\n');
+
+    const apiFindings = checkAgents(repo);
+    assert.equal(process.exitCode, savedExitCode);
+
+    const cli = runCheck(repo);
+    assert.equal(cli.status, 1);
+    assert.deepEqual(apiFindings, cli.findings);
+    assert.ok(apiFindings.some((f) => f.check === "entrypoints" && f.file === "AGENTS.md"));
+    assert.ok(apiFindings.some((f) => f.check === "astack" && f.file === "AGENTS.md"));
+    assert.ok(apiFindings.some((f) => f.check === "local-path" && f.file === "AGENTS.md"));
+    assert.ok(
+      apiFindings.some(
+        (f) =>
+          f.check === "tokens" &&
+          f.file === "scripts/sub/mixed.mjs" &&
+          f.line === 2 &&
+          f.message.includes("astack"),
+      ),
+    );
+    assert.ok(
+      apiFindings.some(
+        (f) =>
+          f.check === "tokens" &&
+          f.file === "scripts/sub/mixed.mjs" &&
+          f.line === 2 &&
+          f.message.includes("claude-opus-4-6"),
+      ),
+    );
+    assert.ok(
+      !apiFindings.some(
+        (f) => f.file === "scripts/sub/mixed.mjs" && f.message.includes("gpt-6-astra"),
+      ),
+    );
+  } finally {
+    process.exitCode = savedExitCode;
     await rm(tmp, { recursive: true, force: true });
   }
 });

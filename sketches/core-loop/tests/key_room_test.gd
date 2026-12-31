@@ -1,6 +1,6 @@
-# PLANT --plant-fickle -> [the key changes its place once at most]: every frame is a new attack
-# PLANT --plant-restless -> [in a crowd a hidden key]: every frame asks for another key
-# PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
+# PLANT --plant-fickle -> [60 Hz: from 0 degrees the key changes its place once at most]: every frame is a new attack
+# PLANT --plant-restless -> [in a crowd a hidden key costs at most every second frame]: every frame asks for another key
+# PLANT --plant-unseen -> [(1280, 720) the escape key is off the machine]: the machines are in no group
 extends SceneTree
 
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -50,6 +50,18 @@ class Controls:
 	func slam_key_busy() -> bool:
 		return true
 
+	func is_frozen() -> bool:
+		return false
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+	func waits(_what: String) -> bool:
+		return false
+
+	func showing() -> String:
+		return ""
+
 	func shown_position() -> Vector3:
 		asked += 1
 		return ball
@@ -72,6 +84,14 @@ class Display:
 	var hurt_mark := Mark.new()
 	var first_steps
 	var key_glyphs
+	var prompt_rects := {}
+	var gauges: Array[Rect2] = []
+
+	func gauge_rects() -> Array[Rect2]:
+		return gauges
+
+	func boss_bar_up() -> bool:
+		return false
 
 
 class Crowd:
@@ -102,6 +122,8 @@ class Play:
 	var flow := camera
 	var player := camera
 	var events := camera
+	var opening := camera
+	var ctx := {"screen_busy": camera}
 
 
 var _t := T.new("key_room_test")
@@ -150,8 +172,10 @@ func _run() -> void:
 		_escape(size)
 		_new_move(size)
 		_steer_keys(size)
+		_hot_shell(size)
 	_view_port.size = Vector2i(1600, 900)
 	_finds()
+	_gauges()
 	for hz in [60, 90, 120]:
 		_edge(hz)
 		for start in 4:
@@ -286,11 +310,58 @@ func _new_move(size: Vector2i) -> void:
 	_t.check("%s and comes back when they are gone" % size, _keys.word_rects().size() == 1 and _keys.shown_glyphs().size() == 1)
 
 
+# The shell is about to go off: its key is there in a crowd too, off the ball, the red mark and the striker, and does not jump about.
+func _hot_shell(size: Vector2i) -> void:
+	_keys.new_run()
+	_place([])
+	var hot := _view()
+	hot["too_hot"] = true
+	_keys.step(0.016, hot)
+	var cam := _game.camera.cam
+	var ball := cam.unproject_position(_game.player.ball)
+	var hull := Rect2(ball, Vector2.ZERO).grow(cam.unproject_position(_game.player.ball + Vector3.RIGHT).distance_to(ball))
+	@warning_ignore("return_value_discarded")
+	_t.check("%s the hot shell's key stands beside the ball" % size, KeyGlyphs.VENT_WORD in _keys.drawn_words() and _keys.word_rects().size() == 1, str(_keys.drawn_words()))
+	_place([Vector2(1.3, -0.2)])
+	@warning_ignore("return_value_discarded")
+	_t.check("%s it goes to the free side of a machine" % size, _clear(_keys.word_rects()), "%s, machine %s" % [_keys.word_rects(), _covers()])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
+	var among := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
+	_t.check("%s with machines all round it is still there, off the ball" % size, among.size() == 1 and not among[0].intersects(hull)
+		and _view_port.get_visible_rect().encloses(among[0]), "%s, machines %s" % [among, _covers()])
+	for i in 2:
+		LandingBook.claim(_machines[i], 0.5)
+		var key := _keys.word_rects()
+		@warning_ignore("return_value_discarded")
+		_t.check("%s and off striker %d" % [size, i], key.size() == 1 and not key[0].intersects(_covers()[i]), "%s, striker %s" % [key, _covers()[i]])
+		LandingBook.cancel(_machines[i])
+	var changes := 0
+	var was := _side()
+	var wide := hull.size.x
+	var ticks := 2 * Engine.physics_ticks_per_second
+	for i in ticks:
+		for j in _machines.size():
+			_machines[j].global_position = cam.project_position(ball + Vector2.from_angle(TAU * (float(i) / ticks + j / 4.0)) * Vector2(1.5, 1.0) * wide, 12.0)
+		_keys.step(2.0 / ticks, hot)
+		changes += int(_side() != was)
+		was = _side()
+	@warning_ignore("return_value_discarded")
+	_t.check("%s with four machines circling for two seconds it changes its place at most four times" % size, changes <= 4, "%d times" % changes)
+	_game.build.gates.words.append(Rect2(Vector2.ZERO, size))
+	@warning_ignore("return_value_discarded")
+	_t.eq("%s it never lies on a find's words" % size, _keys.word_rects().size(), 0)
+	_game.build.gates.words.clear()
+	_place([])
+
+
 func _steer_keys(size: Vector2i) -> void:
 	_keys.new_run()
 	_place([])
 	_game.camera.used.clear()
 	_steps.new_run()
+	# The driving keys come to a ball that has lain still for a while.
+	_steps.step(FirstSteps.DRIVE_WAIT)
 	_steps.step(0.016)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()
@@ -298,6 +369,41 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([Vector2(-1.3, 0.0)])
 	var moved := _steps.word_rects()
 	_t.check("%s and right of it with a machine there" % size, _clear(moved) and moved[0].position.x > ball.x, "%s, machine %s" % [moved, _covers()])
+	_steps.shown.clear()
+
+
+# The gauges in their corner: a key beside the ball and the driving lesson go to its other side, one on a thing goes up.
+func _gauges() -> void:
+	var gauges := _game.hud.gauges
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(0.016, _view())
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	gauges.append(_keys.word_rects()[0])
+	var moved := _keys.word_rects()
+	_t.check("a gauge on the right of the ball: the key stands on the left", moved.size() == 1 and moved[0].end.x < ball.x, "%s, gauge %s" % [moved, gauges])
+	gauges.clear()
+	_keys.new_run()
+	var aimed := _view({"harpoon": true})
+	aimed.points["harpoon"] = _game.player.ball
+	_keys.step(0.016, aimed)
+	var hook := _keys.word_rects()[0]
+	gauges.append(hook.grow(6.0))
+	var up := _keys.word_rects()
+	_t.check("a gauge where the hook's key stands: it stands on top of it", up.size() == 1 and is_equal_approx(up[0].end.y, gauges[0].position.y) and is_equal_approx(up[0].position.x, hook.position.x),
+		"%s, gauge %s" % [up, gauges])
+	gauges.clear()
+	_keys.new_run()
+	_steps.new_run()
+	# The driving keys come to a ball that has lain still for a while.
+	_steps.step(FirstSteps.DRIVE_WAIT)
+	_steps.step(0.016)
+	gauges.append(_steps.word_rects()[0])
+	var steer := _steps.word_rects()
+	_t.check("a gauge where the steering keys stand: they go to the other side", steer.size() == 1 and steer[0].position.x > ball.x, "%s, gauge %s" % [steer, gauges])
+	gauges.clear()
 	_steps.shown.clear()
 
 

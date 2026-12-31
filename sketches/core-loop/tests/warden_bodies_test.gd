@@ -51,6 +51,8 @@ const PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const STAGGER_CLIP := {"swarm": "stagger_open", "mind": "grip_falter"}
 # How many shapes stop the ball while he lives: a hand has one on each bone, the others a single one.
 const SHAPES := {"reactor": 1, "swarm": 1, "mind": 21}
+# His lamps take a second and a half to go out.
+const LAMPS_OUT_S := 1.6
 const FINAL_CLIP := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
 
 var _t := T.new("warden_bodies_test")
@@ -527,15 +529,15 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 		if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree():
 			break
 		lain += 1
-		if case.family == "swarm" and lain <= hz:
+		if case.family == "swarm" and lain <= roundi(LAMPS_OUT_S * hz):
 			lit.append(_lit_lamps(rec.skeleton))
-			if lain == hz:
-				_t.check(label + ": he lies on his side a second after the last hit", body.global_basis.y.angle_to(stood) > 1.2)
+			if lain == roundi(LAMPS_OUT_S * hz):
+				_t.check(label + ": he lies on his side soon after the last hit", body.global_basis.y.angle_to(stood) > 1.2)
 				_t.check(label + ": all his lamps are out by then", lit[0] > 0 and lit[-1] == 0, "%d, then %d" % [lit[0], lit[-1]])
 				var steps := range(1, lit.size()).map(func(at_tick): return lit[at_tick - 1] - lit[at_tick])
 				_t.check(label + ": they went out one after another", steps.min() >= 0 and steps.max() * 4 < lit[0], str(steps.max()))
 				var wreck := _hull_light(rec)
-				_t.check(label + ": his hull is darker than while he lived", wreck < alive, "%.3f alive, %.3f a second after" % [alive, wreck])
+				_t.check(label + ": his hull is darker than while he lived", wreck < alive, "%.3f alive, %.3f then" % [alive, wreck])
 		aside = maxf(aside, Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length())
 		var box: AABB = _box(body)
 		air = box.position.y - _game.ctx.terrain.height(box.get_center().x, box.get_center().z)

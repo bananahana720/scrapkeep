@@ -270,11 +270,6 @@ func drawn_marks() -> bool:
 	return visible and not _tubes.is_empty()
 
 
-func full_rect() -> Rect2:
-	var full := Vector2(PITCH * MAX_TUBES, HEIGHT)
-	return Rect2(_anchor - full, full)
-
-
 func housing_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for tube in _tubes:
@@ -761,10 +756,6 @@ func _draw() -> void:
 	draw_multiline(screw_slits, ink, 0.9, false)
 
 
-func _draw_housing(_tube: Dictionary, _at: Vector2, _cathodes: bool) -> void:
-	pass
-
-
 func _append_digit_segs(digit: int, at: Vector2, color: Color, pts: PackedVector2Array, cols: PackedColorArray) -> void:
 	var box := Rect2(at + Vector2((HOUSING.x - DIGIT_WIDTH) * 0.5, DIGIT_TOP), Vector2(DIGIT_WIDTH, DIGIT_HEIGHT))
 	for stroke in NIXIE_STROKES[digit]:
@@ -777,12 +768,3 @@ func _append_digit_segs(digit: int, at: Vector2, color: Color, pts: PackedVector
 				pts.append(cur)
 				cols.append(color)
 			prev = cur
-
-
-func _draw_digit(digit: int, at: Vector2, color: Color, width: float, antialiased := true) -> void:
-	var box := Rect2(at + Vector2((HOUSING.x - DIGIT_WIDTH) * 0.5, DIGIT_TOP), Vector2(DIGIT_WIDTH, DIGIT_HEIGHT))
-	for stroke in NIXIE_STROKES[digit]:
-		var pts := PackedVector2Array()
-		for p in stroke:
-			pts.append(box.position + Vector2(p.x * box.size.x, p.y * box.size.y))
-		draw_polyline(pts, color, width, antialiased)

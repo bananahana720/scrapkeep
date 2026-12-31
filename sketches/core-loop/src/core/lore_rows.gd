@@ -755,10 +755,6 @@ const WAKING_INTRO_CARD := {
 }
 
 
-static func world_two_cold_open(landmark_kind: String) -> Dictionary:
-	return WORLD_TWO_COLD_OPEN.get(landmark_kind, {})
-
-
 # What Moss says first in a park with this landmark, after everybody's hello. Empty: nothing.
 static func arrival_line(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, WORLD_THREE_COLD_OPEN.get(landmark_kind, {}))

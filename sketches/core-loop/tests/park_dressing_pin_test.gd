@@ -69,13 +69,15 @@ const LitterKits := preload("res://src/presentation/litter_kits.gd")
 # their scatter keep-outs went with them. The others unchanged.
 # 2026-12-22 stage 4 re-recorded after the corkscrew hill and approach replaced the upper wash
 # and its keep-outs. All 13 Sinkhole batches remain. The other five pins are unchanged.
+# 2026-12-26 all six re-recorded: since 22 December the rubble and tufts are real pieces in cells of 100 m, each with its
+# own batch, where one clutter kind was one batch for the whole park. The parks' ground moved with them.
 const PINS := {
-	1: ["park_dam", 13],
-	2: ["park_flume", 13],
-	3: ["park_pit", 13],
-	4: ["park_sinkhole", 13],
-	5: ["park_islands", 13],
-	6: ["park_crown", 13],
+	1: ["park_dam", 923],
+	2: ["park_flume", 1245],
+	3: ["park_pit", 1010],
+	4: ["park_sinkhole", 888],
+	5: ["park_islands", 767],
+	6: ["park_crown", 576],
 }
 
 var _t := T.new("park_dressing_pin_test")

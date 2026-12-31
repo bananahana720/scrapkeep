@@ -1,5 +1,6 @@
 extends "res://src/combat/creature_counter.gd"
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -34,7 +35,6 @@ const WALL_RAM_RADIUS_MULT := 1.35
 
 var prop_up := true
 var drops := 0
-var jack_hammers := 0
 var wall_ram_collapses := 0
 var last_collapse_mult := 1.0
 var jack_primed := false
@@ -204,7 +204,6 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 
 func _go_live() -> void:
-	jack_hammers += 1
 	var ring := telegraph()
 	if ring == null:
 		return
@@ -361,6 +360,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 		# It comes down right behind the ball that broke the prop, in front of the camera.
 		for view in slab.find_children("*", "MeshInstance3D", true, false):
 			EnemyModelKit.wear(view)
+	LoosePaint.wear(slab)
 	if _prop != null:
 		if _prop_from_glb:
 			_prop.rotation.x = PI * 0.4

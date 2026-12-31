@@ -311,7 +311,7 @@ func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
 
 
 # A changed bank must not leave the loose gravel in mid-air or buried under the rideable surface.
-# PLANT --plant-lifted-gravel -> [gravel hugs the ground], every stone 10 cm higher
+# PLANT --plant-lifted-gravel -> [stage 1 gravel hugs the ground], [stage 2 gravel hugs the ground]: every stone 10 cm higher
 func _check_gravel(terrain, stage: int) -> void:
 	var ground: Callable = terrain.ground_callable(stage)
 	var map_id: String = terrain.map_for(stage).title

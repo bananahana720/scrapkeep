@@ -19,14 +19,12 @@ const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
+const ARRIVAL_META := "arrival_state"
 const HOLD_MOST_S := 3.0
 # How long one that has left the waiting ring has to get its turn before it gives way to the next, and
 # how long ago it may last have asked and still count as out there.
 const COME_IN_S := 3.0
 const COME_IN_LAPSE_S := 0.5
-# One that has not asked for this long has no turn to wait for: it was knocked down, hooked or lost its reason.
-const QUEUE_LAPSE_S := 0.5
-const ASKED_META := "attack_budget_asked"
 const ALLY_ATTACKING := "ally_attack_budget"
 const ALLY_WAITING := "ally_attack_budget_wait"
 const ALLY_LAST_META := "ally_attack_budget_last"
@@ -362,14 +360,13 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 			var head_ticket := _ticket_for(head, group)
 			if _before(head_ticket, mine):
 				return false
-			# `unit` joined this frame with a lower instance id than the cached head.
+			# `unit` joined this frame and stands before the cached head in the tree.
 			_head_cache[meta_key] = [root_id, frame, unit.get_instance_id()]
 			return true
 	var best: Node = unit
 	var best_ticket := mine
-	var lapsed := frame - ceili(QUEUE_LAPSE_S * Engine.physics_ticks_per_second)
 	for other in tree.get_nodes_in_group(group):
-		if other == unit or not is_instance_valid(other) or int(other.get_meta(ASKED_META, frame)) < lapsed:
+		if other == unit or not is_instance_valid(other):
 			continue
 		var ticket := _ticket_for(other, group)
 		if _before(ticket, best_ticket):
@@ -391,7 +388,7 @@ static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = nul
 
 
 static func _ticket_for(unit: Node, group: String) -> Array:
-	return [int(unit.get_meta(group, 0)), unit.get_instance_id()]
+	return [int(unit.get_meta(group, 0)), unit]
 
 
 static func volley_of(unit: Node) -> Array:
@@ -433,6 +430,10 @@ static func make_peace(seconds: float) -> void:
 	_peace_until = maxf(_peace_until, LandingBook.now() + LandingBook.ticks(seconds))
 
 
+static func end_peace() -> void:
+	_peace_until = -INF
+
+
 static func at_peace() -> bool:
 	return LandingBook.now() < _peace_until
 
@@ -446,8 +447,9 @@ static func clock_out(unit: Node, seconds: float) -> void:
 	unit.set_meta(CLOCKED_OUT_META, maxi(until, int(unit.get_meta(CLOCKED_OUT_META, 0))))
 
 
+# Also out: one that the player has neither seen nor heard yet (enemy.gd, _step_arrival), however rarely it is stepped.
 static func clocked_out(unit: Node) -> bool:
-	return Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
+	return String(unit.get_meta(ARRIVAL_META, "")) == "entering" or Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
 
 
 # The attack is over or broken off: whatever had not landed never will.
@@ -474,18 +476,14 @@ static func _gap_open(tree: SceneTree) -> bool:
 
 
 static func _queue(unit: Node) -> void:
-	unit.set_meta(ASKED_META, Engine.get_physics_frames())
 	if not unit.is_in_group(WAITING):
 		unit.set_meta(WAITING, Engine.get_physics_frames())
 		unit.add_to_group(WAITING)
 
 
-static func _ticket(unit: Node) -> Array:
-	return [int(unit.get_meta(WAITING, 0)), unit.get_instance_id()]
-
-
+# Who asked first goes first. Of two that asked on one tick, the first in the tree.
 static func _before(a: Array, b: Array) -> bool:
-	return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+	return a[0] < b[0] or (a[0] == b[0] and b[1].is_greater_than(a[1]))
 
 
 static func ally_cap_at(heft_class: int) -> int:
@@ -557,11 +555,6 @@ static func _ally_gap_open(tree: SceneTree) -> bool:
 
 
 static func _queue_ally(unit: Node) -> void:
-	unit.set_meta(ASKED_META, Engine.get_physics_frames())
 	if not unit.is_in_group(ALLY_WAITING):
 		unit.set_meta(ALLY_WAITING, Engine.get_physics_frames())
 		unit.add_to_group(ALLY_WAITING)
-
-
-static func _ally_ticket(unit: Node) -> Array:
-	return [int(unit.get_meta(ALLY_WAITING, 0)), unit.get_instance_id()]

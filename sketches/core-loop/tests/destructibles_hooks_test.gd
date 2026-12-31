@@ -151,8 +151,9 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_combat = _game.combat
 	await _sim(0.4)
+	_game.world.clear_destructibles()
 	_t.eq("00 the run starts at class I", _ctx.run.heft_class(), 1)
-	_t.check("01 no stage rows, no module: the Spillway hosts nothing today", not is_instance_valid(_ctx.destructibles),
+	_t.check("01 with the stage's own cleared away no module stands", not is_instance_valid(_ctx.destructibles),
 		str(_ctx.destructibles))
 	_t.check("02 a blast with no module standing is a safe no-op", _noop_without_module())
 
@@ -256,6 +257,12 @@ func _aim_at(point: Vector3) -> Dictionary:
 	return {"state": Augments.AIM_REACH, "point": point, "normal": Vector3.UP, "body": null}
 
 
+# The last picture showed this very point, as the ball notes it when it draws one.
+func _show_aim(point: Vector3) -> void:
+	_player.kit.shown_aim = {"state": Augments.AIM_REACH, "point": point, "normal": Vector3.UP}
+	_player.kit.shown_tick = Engine.get_physics_frames()
+
+
 # The ring a remote source would commit: wide enough to reach the piece at `at`.
 func _blast_on(d: Spy, at: Vector3) -> void:
 	d.on_blast(at, 4.0, "scrap_rocket", 1, 2)
@@ -269,9 +276,11 @@ func _grapple() -> void:
 	# 1. An aim on a piece that breaks before the press: the press finds nothing and latches nothing.
 	var d := _host([_row("slab", 2, at), _row("neighbour", 2, at + Vector3(40.0, 0.0, 0.0))])
 	kit.aim = _aim_at(at + Vector3(0.0, 0.0, 0.5))
+	_show_aim(at + Vector3(0.0, 0.0, 0.5))
 	_blast_on(d, at)
 	_t.eq("T9 the aimed piece is shattered", d.state_of("slab"), "shattered")
 	_t.eq("T9 its aim is cleared the same tick", kit.aim.get("state"), Augments.AIM_NONE)
+	_t.check("T9 the picture's aim is cleared with it", kit.shown_aim.is_empty(), str(kit.shown_aim))
 	_player._press_harpoon()
 	_t.check("T9 a press on the same tick latches nothing", not kit.hooked)
 	kit.aim = _aim_at(at + Vector3(40.0, 0.0, 0.5))

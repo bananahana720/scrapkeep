@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -113,6 +114,7 @@ func _throw_bale(from: Vector3, into: Node3D) -> void:
 		band.material_override = Palette.unshaded(ctx.player.class_color())
 		bale.add_child(band)
 	ctx.root.add_child(bale)
+	LoosePaint.wear(bale)
 	bale.global_position = from + Vector3.UP * Weapons.BALE_SIZE * 0.5
 	_flights.append({"body": bale, "into": into, "at": into.global_position, "left": Weapons.TIE_SECONDS, "bale": true, "pin": false})
 	combat.effects.arc(from, into.global_position, ctx.player.class_color())

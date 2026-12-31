@@ -15,6 +15,7 @@ const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
+const LevelLane := preload("res://tests/support/level_lane.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The remembered cannon through the real game (calm, stage 1): the class row and the
@@ -42,6 +43,7 @@ var _fails: Array = []
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 
@@ -86,8 +88,8 @@ func _boot() -> void:
 		[_noop, 1, _check_kit],
 		[_lane_start, int(0.35 * tps), _lane_release],
 		[_noop, 2, _check_lane_shape],
-		[_noop, int(1.0 * tps), _check_lane_warn],
-		[_noop, int(1.4 * tps), _check_lane_landed],
+		[_noop, 2, _check_lane_warn],
+		[_noop, int(0.3 * tps), _check_lane_landed],
 		[_recoil_start, 1, _recoil_press],
 		[_noop, 2, _check_recoil],
 		[_noop, 2, _check_recoil_cooling],
@@ -268,7 +270,7 @@ func _check_lane_shape() -> void:
 	_t.eq("lane shape", h.shape, Hazard.Shape.LANE)
 	_t.eq("lane half width is the Mind's", h.half_width, MindAttacks.LANE_HALF)
 	_t.check("lane length is reach - LANE_HALF", is_equal_approx(h.length, reach - MindAttacks.LANE_HALF), "length %.3f reach %.3f" % [h.length, reach])
-	_t.check("lane warn is the Mind's at phase 1", is_equal_approx(h.warn_seconds, MindAttacks.LANE_WARN), "warn %.3f" % h.warn_seconds)
+	_t.check("the lane strikes a tenth of a second after letting go", is_equal_approx(h.warn_seconds, Weapons.LANE_SHOT_WARN) and h.warn_seconds <= 0.1, "warn %.3f" % h.warn_seconds)
 	_t.check("lane heads down the aim", h.heading.dot(_record["aim"]) > 0.99, "dot %.3f" % h.heading.dot(_record["aim"]))
 	_t.eq("rail lane draws in bone (Palette.SAND)", h.color, Palette.SAND)
 	_t.check("lane is not a threat", not h.is_in_group(Threat.GROUP), "in Threat.GROUP")
@@ -276,7 +278,7 @@ func _check_lane_shape() -> void:
 	var d: Dictionary = MindAttacks.lane(entry["seed"], entry["target"], entry["centre"], entry["phase"], entry["radius"])[0]
 	var same: bool = h.centre == d["from"] and h.heading == Vector3(d["dir"].x, 0.0, d["dir"].z).normalized() \
 			and h.back == d["behind"] and h.length == d["ahead"] and h.half_width == d["half"] and h.reach == d["height"] \
-			and h.warn_seconds == maxf(Hazard.MIN_WARN, d["warn"]) and h.live_seconds == d["live"] and h.type == d["type"]
+			and h.live_seconds == d["live"] and h.type == d["type"]
 	_t.check("the lane equals MindAttacks.lane rebuilt from its seed", same, "hazard %s vs descriptor %s" % [
 		[h.centre, h.heading, h.back, h.length, h.half_width, h.reach, h.warn_seconds, h.live_seconds, h.type], d])
 
@@ -479,12 +481,20 @@ func _check_phase() -> void:
 	var lanes := _hazards("lane")
 	_game.run.stage = _record["stage"]
 	_t.check("a world 3 stage exists", _game.ctx.stages.world_of(_record["world_three"]) == 3, "stage %d" % _record["world_three"])
-	_t.check("a world 3 lane warns LANE_WARN - 0.2", lanes.size() == 1 and is_equal_approx(lanes[0].warn_seconds, MindAttacks.LANE_WARN - 0.2),
+	_t.check("a world 3 lane strikes as fast", lanes.size() == 1 and is_equal_approx(lanes[0].warn_seconds, Weapons.LANE_SHOT_WARN),
 		"lanes %d warn %s" % [lanes.size(), lanes[0].warn_seconds if not lanes.is_empty() else "none"])
 
 
+# Both machines stand on level ground: a lane does not climb the hill ahead of the park's start.
 func _line_charge_start() -> void:
 	_as_class("remembered_cannon")
+	var place := LevelLane.find(_game, 24.0)
+	if not _t.check("the first park has level ground for the cable lane", not place.is_empty()):
+		return
+	_player.reset_to(place["at"])
+	_player.body().global_position = place["at"]
+	_game.camera.snap(place["dir"])
+	_game.camera._process(0.0)
 	var aim := _aim_flat()
 	var target := _target(_ball_flat() + aim * 10.0)
 	target.global_position.y += 8.0

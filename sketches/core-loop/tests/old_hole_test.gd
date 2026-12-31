@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 timeout=600s
+# smoke: fixed-fps=15 timeout=600s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -23,14 +23,21 @@ const HOLE_WAIT_S := 20.0
 const SKIP_AFTER_S := 2.5
 
 var _game
-var _t := T.new("old_hole_test")
+var _t
 
 
 func _initialize() -> void:
+	_t = T.new("old_hole_test")
+	if _t.refused:
+		return
 	DirAccess.make_dir_recursive_absolute(DIR)
+	_clear_dir()
+	_run.call_deferred()
+
+
+func _clear_dir() -> void:
 	for name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + name)
-	_run.call_deferred()
 
 
 func _frames(n: int) -> void:
@@ -42,15 +49,22 @@ func _seconds(s: float) -> void:
 	await _frames(int(s * Engine.physics_ticks_per_second))
 
 
-# From a fresh game to a live ball over the hole.
+# From a fresh game (or synchronous title -> class select reset on reuse) to a live ball over the hole.
 func _to_the_hole() -> void:
-	_game = Game.new()
-	_game.test_mode = true
-	_game.run_store_path = DIR + "run.json"
-	root.add_child(_game)
-	await _frames(2)
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
+	_clear_dir()
+	if _game == null:
+		_game = Game.new()
+		_game.test_mode = true
+		_game.run_store_path = DIR + "run.json"
+		root.add_child(_game)
+		await _frames(2)
+		_game.flow.press_start()
+		_game.flow.choose_class(0)
+	else:
+		# Zero awaits between these three so Screens._process() never launches serve_owed_supper() over title.
+		_game.flow.show_title()
+		_game.flow.press_start()
+		_game.flow.choose_class(0)
 	await _frames(5)
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
 	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
@@ -67,9 +81,10 @@ func _to_the_hole() -> void:
 
 
 func _leave_game() -> void:
-	_game.free()
-	for name in DirAccess.get_files_at(DIR):
-		DirAccess.remove_absolute(DIR + name)
+	if _game != null:
+		_game.free()
+		_game = null
+	_clear_dir()
 
 
 func _run() -> void:
@@ -80,8 +95,10 @@ func _run() -> void:
 		await _hands_off(hz, [])
 		await _hands_off(hz, [Vector2(8.0, 22.0), Vector3(-6.0, 0.0, 0.0)])
 	Engine.physics_ticks_per_second = rate
-	await _drive_out_and_gate()
+	# _menu_leaves() runs before _drive_out_and_gate() because BotDriver.wire(false) permanently wires events.
 	await _menu_leaves()
+	await _drive_out_and_gate()
+	_leave_game()
 	quit(_t.verdict())
 
 
@@ -90,7 +107,6 @@ func _throws(hz: int) -> void:
 	var lap = _game.flow.lap
 	if lap == null:
 		_t.check("%d Hz: reached the hole" % hz, false, _game.flow.state_name())
-		_leave_game()
 		return
 	var centre: Vector3 = lap.centre()
 	var vent: Vector3 = lap.vent_point()
@@ -129,7 +145,6 @@ func _throws(hz: int) -> void:
 				failed.append("%d m/s heading %d: apex %.0f, down at r %.0f, rescues %d" % [speed, heading, apex, out, lap.rescues - rescued])
 	_t.check("%d Hz: every throw clears the rim and comes down inside the bowl" % hz, failed.is_empty(),
 		"lowest apex %.0f m over the rim, widest landing r %.0f of %.0f %s" % [lowest_apex, widest, Shape.RIM_R, failed])
-	_leave_game()
 
 
 # Nobody at the controls. enter, when given, is a spot and speed the ball is put at after two throws,
@@ -151,7 +166,6 @@ func _hands_off(hz: int, enter: Array) -> void:
 		await physics_frame
 	_t.check("%d Hz: left alone%s, the third throw carries the ball home" % [hz, "" if enter.is_empty() else " from the side"],
 		_game.flow.state_name() == "summary" and thrown == 3, "%s after %d throws" % [_game.flow.state_name(), thrown])
-	_leave_game()
 
 
 # From rest on the floor the walls take the ball to the gate, and the gate is the way out.
@@ -186,7 +200,6 @@ func _drive_out_and_gate() -> void:
 		"%.1f s, flow %s, ball %s" % [took, _game.flow.state_name(), _game.player.ball_position()])
 	await _seconds(4.0)
 	_t.eq("leaving ends the ride on the summary", _game.flow.state_name(), "summary")
-	_leave_game()
 
 
 func _menu_leaves() -> void:
@@ -208,4 +221,3 @@ func _menu_leaves() -> void:
 	menu.press("head_home")
 	await _seconds(4.0)
 	_t.eq("Head home ends the ride on the summary", _game.flow.state_name(), "summary")
-	_leave_game()

@@ -115,11 +115,12 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 func backfill_rewards() -> int:
 	if _profile == null:
 		return 0
+	var active: Dictionary = _active_rows if not _active_rows.is_empty() else (Achievements.all_rows() if rows == Achievements.ROWS else rows)
 	var owed: Array = []
-	for id in rows:
+	for id in active:
 		if not _profile.earned(id):
 			continue
-		var reward: Dictionary = rows[id].get("reward", {})
+		var reward: Dictionary = active[id].get("reward", {})
 		for kind in reward:
 			if _paid_in_memory(id, String(kind), String(reward[kind])):
 				_grant_reward_now(id, String(kind), String(reward[kind]))
@@ -230,8 +231,8 @@ static func cage_opened(profile, quest: String) -> bool:
 
 # The share of all deeds this profile has done, 0 to 1.
 static func deeds_share(profile) -> float:
-	var done: int = Achievements.ROWS.keys().filter(func(id: String) -> bool: return profile.earned(id)).size()
-	return float(done) / Achievements.ROWS.size()
+	var ids := Achievements.ROWS.keys().filter(func(id: String) -> bool: return not Secrets.out_of_reach(id, profile))
+	return float(ids.filter(func(id: String) -> bool: return profile.earned(id)).size()) / ids.size()
 
 
 func settle(id: String, save := true) -> bool:

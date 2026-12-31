@@ -2,7 +2,8 @@ extends SceneTree
 # smoke: fixed-fps=60 (the lines follow the game's clock, and the start of a game is played at two paces)
 
 # A new player who never lets the ball rest hears the pilot's first words within WITHIN_S of the start, fast or slow, on
-# calm ground. Words never come in a fight: where one is on, they come within AFTER_FIGHT_S of its end.
+# calm ground. The first park's machines stand near its start; here they do nothing, and machines that do nothing are no
+# fight (screen_busy.gd).
 #   --pace=6   plays one pace
 
 const Game := preload("res://src/game.gd")
@@ -13,8 +14,7 @@ const T := preload("res://tests/support/t.gd")
 
 const PACES := [12.0, 6.0]
 const WITHIN_S := 40.0
-const AFTER_FIGHT_S := 5.0
-const LONGEST_S := 120.0
+const NEAR_M := 60.0
 const STEP := 1.0 / 30.0
 
 var _t := T.new("first_words_rolling_test")
@@ -39,6 +39,7 @@ func _run() -> void:
 func _ride(pace: float) -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await process_frame
@@ -63,20 +64,26 @@ func _ride(pace: float) -> void:
 		if moment == "opening" and words[0] < 0.0:
 			words[0] = clock[0])
 	var fight_end := -1.0
-	var until := WITHIN_S
-	while clock[0] < minf(until, LONGEST_S) + 1.0 and words[0] < 0.0:
+	var near_for := 0.0
+	while clock[0] < WITHIN_S + 1.0 and words[0] < 0.0:
 		var ball = game.player
+		var by := false
+		for machine in get_nodes_in_group("enemy"):
+			machine.process_mode = Node.PROCESS_MODE_DISABLED
+			by = by or machine.global_position.distance_to(ball.shown_position()) < NEAR_M
 		var way := Vector3(cos(clock[0] * 0.5), 0.0, sin(clock[0] * 0.5)) * pace
 		ball.set_velocity_now(way + Vector3.UP * ball.state.velocity.y)
 		await process_frame
 		clock[0] += game.get_process_delta_time()
 		if bubble.in_combat():
 			fight_end = clock[0]
-			until = maxf(until, clock[0] + AFTER_FIGHT_S)
+		if by:
+			near_for += game.get_process_delta_time()
 	_t.check("%.0f m/s: the crew's hello comes first" % pace, hello[0] >= 0.0 and (words[0] < 0.0 or hello[0] < words[0]), "hello at %.1f s" % hello[0])
+	_t.check("%.0f m/s: machines stand near the ball for a while" % pace, near_for > 5.0, "%.1f s" % near_for)
 	_t.check("%.0f m/s: the ride has no fight" % pace, fight_end < 0.0, "one counts until %.1f s" % fight_end)
-	_t.check("%.0f m/s: the pilot's first words within %.0f s, or soon after a fight" % [pace, WITHIN_S], words[0] >= 0.0 and words[0] <= until,
-		"at %.1f s, wanted by %.1f" % [words[0], until] if words[0] >= 0.0 else "not in %.0f s" % clock[0])
+	_t.check("%.0f m/s: the pilot's first words within %.0f s" % [pace, WITHIN_S], words[0] >= 0.0 and words[0] <= WITHIN_S,
+		"at %.1f s" % words[0] if words[0] >= 0.0 else "not in %.0f s" % clock[0])
 	game.bot_driven = true
 	game.free()
 	await process_frame

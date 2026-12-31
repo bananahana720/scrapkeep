@@ -103,7 +103,38 @@ func _run() -> void:
 			no.puffs == 1 and no.scuffs == 1 and no.cues.has("strike_deflected"), str(no))
 		_t.check("%s while it turns: no hit sound, spark or sand square" % kind, not no.cues.has("enemy_struck")
 			and not no.cues.has("hit_on_beat") and no.sparks == 0 and no.squares == 0, str(no))
+	await _scrape_ends_with_its_machine()
 	quit(_t.verdict())
+
+
+# The scrape is drawn on the machine and is no part of it, and goes when the machine does.
+func _scrape_ends_with_its_machine() -> void:
+	var marks: Node = _game.presentation.dull_hit.marks
+	marks.clear()
+	var machine: Node3D = _game.ctx.spawner.spawn_enemy("chaser", _game.player.shown_position() + Vector3(0.0, 0.0, 14.0))
+	machine.set_physics_process(false)
+	await process_frame
+	var parts := machine.find_children("*", "", true, false).size()
+	marks.stamp(machine, machine.global_position, Vector3.BACK)
+	_t.eq("a scrape adds no part to the machine", machine.find_children("*", "", true, false).size(), parts)
+	var scrape: Node3D = marks.get_child(marks.get_child_count() - 1)
+	var off := scrape.global_position - machine.global_position
+	machine.global_position += Vector3(3.0, 0.0, 0.0)
+	machine.reset_physics_interpolation()
+	marks.step(0.0)
+	_t.check("it goes where the machine goes", (scrape.global_position - machine.global_position).distance_to(off) < 0.01,
+		"%s, was %s" % [scrape.global_position - machine.global_position, off])
+	# As a crowd machine dies and is used again between two frames.
+	machine.visible = false
+	machine.visible = true
+	_t.eq("it is gone when the machine was hidden and stands again", marks.scuffs(), 0)
+	marks.stamp(machine, machine.global_position, Vector3.BACK)
+	_t.eq("a machine used again can be scraped again", marks.scuffs(), 1)
+	machine.free()
+	marks.step(0.0)
+	_t.eq("it is gone when the machine is freed", marks.scuffs(), 0)
+	await process_frame
+	_t.check("and nothing of it is left to draw", not is_instance_valid(scrape))
 
 
 # What one blow sounded like and threw, on the frame it landed.
