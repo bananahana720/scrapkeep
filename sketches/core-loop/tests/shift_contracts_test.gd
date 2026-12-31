@@ -60,9 +60,10 @@ func _check_dispatch(file: String) -> void:
 	Shifts.force([Shifts.CREW_SHORT])
 	_t.eq("A scripted run can still force a different shift", Shifts.active(_fresh(reloaded)), [Shifts.CREW_SHORT])
 	Shifts.clear_force()
-	reloaded.earn("brindle_routed", 1.0)
+	reloaded.earn("warden_broken", 1.0)
 	var run := _fresh(reloaded)
-	_t.eq("The signed shift and another unlocked debut share the first run", Shifts.active(run), [Shifts.OVERTIME, Shifts.DAM_NIGHT_SHIFT])
+	_t.eq("The signed shift and another unlocked debut share the first run, which is the first time of both",
+		[Shifts.active(run), Shifts.debut_needed(Shifts.OVERTIME, reloaded)], [[Shifts.OVERTIME, Shifts.DAM_NIGHT_SHIFT], false])
 	_t.eq("The fresh run collected the signature", Board.next_contract(reloaded), {})
 	_t.check("Saving a departure works", reloaded.save())
 	var after := Profile.new(file)

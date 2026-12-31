@@ -278,5 +278,5 @@ func _pool() -> void:
 func _seeds() -> void:
 	var store := _fresh()
 	_t.eq("a fresh profile opens no seed", ShiftBoard.open_seeds(store), [])
-	store.earn("brindle_routed", 1.0)
-	_t.check("routing Brindle opens the dam's night shift seed", ShiftBoard.open_seeds(store).has("dam_night_shift"), str(ShiftBoard.open_seeds(store)))
+	store.earn("warden_broken", 1.0)
+	_t.check("breaking a Warden opens the dam's night shift seed", ShiftBoard.open_seeds(store).has("dam_night_shift"), str(ShiftBoard.open_seeds(store)))

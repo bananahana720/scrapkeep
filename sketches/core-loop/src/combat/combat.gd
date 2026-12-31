@@ -4813,7 +4813,8 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 			entry["recital_checked"] = true
 			if options.get("recoil", false):
 				cannon_turns.recoil_hit()
-			if entry["source"] != "item_proc":
+			# The set piece fires all four families by itself: that is no recital.
+			if entry["source"] != "item_proc" and not options.has("budget"):
 				_cannon_recital(entry["family"], enemy.global_position)
 			if options.has("discovery"):
 				_discover("cannon_lane_charge", enemy.global_position)
