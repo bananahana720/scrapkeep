@@ -5,7 +5,6 @@ extends Node3D
 
 const Parts := preload("res://src/build/parts.gd")
 const Palette := preload("res://src/core/palette.gd")
-const BallLooks := preload("res://src/presentation/ball_looks.gd")
 # So many parts of one kind turn the belt. With this many of each it shows both.
 const LEANS_AT := 3
 const BOTH_AT := 2
@@ -91,7 +90,4 @@ static func _row(mesh: Mesh, color: Color) -> MultiMeshInstance3D:
 	row.multimesh.visible_instance_count = 0
 	row.material_override = Palette.solid(color)
 	row.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The rolling shell cuts away what faces the camera, so that the pilot shows. The belt stands beside the window.
-	row.set_meta(BallLooks.RIDER_META, true)
-	row.set_meta("no_ink", true)
 	return row
