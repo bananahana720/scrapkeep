@@ -375,7 +375,7 @@ func held_heading() -> Vector3:
 
 # Where a boost pressed now would go.
 func boost_heading() -> Vector3:
-	return Rules.boost_way(state.velocity, drive_heading(), -view_basis().z)
+	return Rules.boost_way(state, drive_heading(), -view_basis().z)
 
 
 func add_external_accel(accel: Vector3) -> void:
