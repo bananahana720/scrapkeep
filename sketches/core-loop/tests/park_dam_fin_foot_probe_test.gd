@@ -60,8 +60,9 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	t.eq("real Game plays the dam on the park table", game.ctx.terrain.map().title, "park_dam")
-	var floor_y: float = game.ctx.terrain.height(REST.x, REST.z)
-	t.check("the ball starts on the ground, not in it", REST.y - floor_y >= Tuning.RADIUS - 0.05 and REST.y - floor_y < Tuning.RADIUS + 0.5, "%.2f m over it" % (REST.y - floor_y))
+	var ground: Object = game.ctx.terrain
+	var floor_y: float = ground.call(&"height", REST.x, REST.z)
+	var _starts: Variant = t.check("the ball starts on the ground, not in it", REST.y - floor_y >= Tuning.RADIUS - 0.05 and REST.y - floor_y < Tuning.RADIUS + 0.5, "%.2f m over it" % (REST.y - floor_y))
 	var to_goal := Vector3(GOAL.x - REST.x, 0.0, GOAL.z - REST.z).normalized()
 	var shots := {
 		"square": Vector3(0.0, 0.0, 1.0),
@@ -100,8 +101,9 @@ func _shot(want: Vector3, from: Vector3) -> Dictionary:
 		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 		source.hold = {"move": Vector2(want.dot(right), want.dot(forward)).normalized()}
 		await physics_frame
-		max_z = maxf(max_z, player.ball_position().z)
-		max_x = maxf(max_x, player.ball_position().x)
+		var at: Vector3 = player.ball_position()
+		max_z = maxf(max_z, at.z)
+		max_x = maxf(max_x, at.x)
 	source.hold = {}
 	var end: Vector3 = player.ball_position()
 	return {"end": end, "moved": Vector2(end.x - from.x, end.z - from.z).length(), "max_z": max_z, "max_x": max_x}

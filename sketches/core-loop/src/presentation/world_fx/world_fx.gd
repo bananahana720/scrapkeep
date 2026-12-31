@@ -73,12 +73,11 @@ static func install(parent: Node, world_index: int, is_low := false, is_reduced 
 
 static func hook(ctx) -> Node3D:
 	var fx := install(ctx.root, -1, false, preferred)
-	ctx.events.stage_entered.connect(fx._on_stage_entered.bind(ctx))
-	ctx.events.flow_changed.connect(fx._on_flow_changed)
-	ctx.events.world_fact.connect(fx._on_world_fact)
-	ctx.events.event_started.connect(fx._on_event_started.bind(ctx))
-	ctx.events.event_progress.connect(fx._on_event_progress.bind(ctx))
-	ctx.events.event_ended.connect(fx._on_event_ended.bind(ctx))
+	var events: Object = ctx.events
+	var hears := {"stage_entered": [ctx], "flow_changed": [], "world_fact": [], "event_started": [ctx], "event_progress": [ctx], "event_ended": [ctx]}
+	for heard: String in hears:
+		var extra: Array = hears[heard]
+		var _joined := events.connect(heard, Callable(fx, "_on_" + heard).bindv(extra))
 	load("res://src/presentation/graphics_preset.gd").register_dressing_host(fx)
 	return fx
 

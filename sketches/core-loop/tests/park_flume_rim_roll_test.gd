@@ -70,6 +70,7 @@ func _run() -> void:
 	for side: String in FOOT:
 		t.check("the play rect meets the %s wall's foot" % side, absf(float(edges[side]) - float(FOOT[side])) <= RECT_GAP_M,
 				"rect %.0f, foot %.0f" % [edges[side], FOOT[side]])
+	var ground: Object = terrain
 	var low := INF
 	var low_at := ""
 	var behind: Array[String] = []
@@ -78,7 +79,9 @@ func _run() -> void:
 			var foot := _point([side], s, 0.0)
 			var crest := _point([side], s, -RISE_M)
 			var inner := _point([side], s, BLUFF_IN_M)
-			var bluff_over: float = terrain.height(inner.x, inner.y) - terrain.height(crest.x, crest.y)
+			var bluff_y: float = ground.call(&"height", inner.x, inner.y)
+			var crest_y: float = ground.call(&"height", crest.x, crest.y)
+			var bluff_over := bluff_y - crest_y
 			if bluff_over > 0.0:
 				behind.append("%s %d" % [side, s])
 				continue
@@ -87,7 +90,7 @@ func _run() -> void:
 				low = rise
 				low_at = "%s %d" % [side, s]
 	t.check("every wall's crest stands at least %.0f m over its foot" % RISE_MIN_M, low >= RISE_MIN_M, "lowest %.1f m at %s" % [low, low_at])
-	t.check("a bluff leans on the wall only where it is meant to", behind == BEHIND_BLUFF, str(behind))
+	var _leans: Variant = t.check("a bluff leans on the wall only where it is meant to", behind == BEHIND_BLUFF, str(behind))
 	for corner: Array in CORNERS:
 		await _corner(corner)
 	game.free()
