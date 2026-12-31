@@ -173,6 +173,9 @@ func metres_to_go() -> float:
 func _leave(part_id: String, at: Vector3, ctx) -> void:
 	_ctx = ctx
 	_from = at - ctx.player.shown_position()
+	# A part that lies in the middle of the ball has no side to come from: it comes from above.
+	if _from.length() < 0.01:
+		_from = Vector3.UP * 0.01
 	var aside := Vector3(_from.x, 0.0, _from.z)
 	_seat = (aside.limit_length(1.0) * LAND_ASIDE + Vector3.UP * LAND_UP) * Tuning.RADIUS
 	_ball_was = ctx.player.roll_node().global_basis.orthonormalized()

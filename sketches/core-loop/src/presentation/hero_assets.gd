@@ -427,6 +427,9 @@ func _on_arena_child(node: Node) -> void:
 
 
 func _watch_gates(gates: Node) -> void:
+	# Read now: the gates come up in the picture of the blow that ends the fight.
+	for piece: String in ["Arch", "GlyphPlate1", topper_name("common"), topper_name("rare"), topper_name("relic")]:
+		var _read := mesh_named(GATE_PATH, piece)
 	_watch_host_child(gates, _on_gate_child)
 	for child in gates.get_children():
 		_on_gate_child(child)
