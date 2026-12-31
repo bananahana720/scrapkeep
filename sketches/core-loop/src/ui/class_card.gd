@@ -15,6 +15,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const Profile := preload("res://src/core/profile.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const Makers := preload("res://src/ui/makers.gd")
@@ -294,9 +295,9 @@ func _dress_made() -> void:
 	if not _made:
 		return
 	_backing.visible = false
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	for label: Label in [_name_label, _role_label, _line, _tradeoff] + _cells.map(func(cell): return cell.get("label_node")):
+	for label: Label in [_name_label, _role_label, _line, _tradeoff] + _cells.map(func(cell: Dictionary) -> Label: return cell.get("label_node")):
 		if label != null:
 			label.add_theme_color_override("font_color", Makers.PRINT)
 	if _role_label != null:
@@ -305,12 +306,12 @@ func _dress_made() -> void:
 	_hint.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_hint.add_theme_color_override("font_color", Makers.FLAP_INK)
 	_fade_rect.visible = false
-	_name_label.item_rect_changed.connect(queue_redraw)
+	var _moved := _name_label.item_rect_changed.connect(queue_redraw)
 	_top = Control.new()
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_top.material = Makers.ink(0.42)
-	_top.draw.connect(_draw_stamp)
+	var _drawn := _top.draw.connect(_draw_stamp)
 	add_child(_top)
 
 
@@ -683,7 +684,9 @@ func bind_profile(profile, sitting := false) -> void:
 	if _live != null:
 		_live.profile = profile
 	if profile != null and def != null:
-		_shifts = int(profile.stat("habit.pilot_runs." + String(def.id)))
+		var worked: Profile = profile
+		var pilot: ClassDef = def
+		_shifts = int(worked.stat("habit.pilot_runs." + String(pilot.id)))
 	queue_redraw()
 	if _paint_row == null:
 		return

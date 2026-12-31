@@ -382,12 +382,14 @@ func setup(target_ref, tuning_ref) -> void:
 
 
 func apply_look_settings(store) -> void:
+	# Movement may not know a page's script, so it asks by name.
+	var wishes: Object = store
 	stick_sensitivity = store.stick_sensitivity()
 	mouse_sensitivity = store.mouse_sensitivity()
 	invert_y = store.invert_y()
-	mouse_invert_y = store.mouse_invert_y()
+	mouse_invert_y = bool(wishes.call("mouse_invert_y"))
 	aim_assist = store.aim_assist()
-	view_add = store.shown("view_add")
+	view_add = float(wishes.call("shown", "view_add"))
 	for action in ["cl_look_left", "cl_look_right", "cl_look_up", "cl_look_down"]:
 		if InputMap.has_action(action):
 			InputMap.action_set_deadzone(action, store.stick_deadzone())

@@ -4,6 +4,9 @@ extends RefCounted
 const SafeStore := preload("res://src/core/safe_store.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 
+# A choice about the picture was made, or a row went back to how the game came: the game shows it at once.
+signal changed(id: String)
+
 const FILE := "settings.json"
 const FULLSCREEN := "fullscreen"
 const QUALITY := "quality"
@@ -94,9 +97,9 @@ func load_saved() -> void:
 	var aiming: Dictionary = parsed.get("look", {})
 	for id in aiming:
 		look[String(id)] = _look_value(String(id), float(aiming[id]))
-	var shown: Dictionary = parsed.get("display", {})
-	for id in shown:
-		display[String(id)] = _display_value(String(id), float(shown[id]))
+	var picture: Dictionary = parsed.get("display", {})
+	for id: String in picture:
+		display[id] = _display_value(id, float(picture[id]))
 	var rebound: Dictionary = parsed.get("bindings", {})
 	for action in rebound:
 		bindings[String(action)] = String(rebound[action])
@@ -120,6 +123,7 @@ func set_look(id: String, value: float) -> void:
 func set_display(id: String, value: float) -> void:
 	display[id] = _display_value(id, value)
 	save()
+	changed.emit(id)
 
 
 func shown(id: String) -> float:
@@ -259,15 +263,18 @@ func clear_binding(action: String) -> void:
 
 # Back to how the game came, in one write.
 func forget(comfort_ids: Array, look_ids: Array, buses: Array, display_ids := []) -> void:
-	for id: String in comfort_ids:
-		comfort.erase(id)
-	for id: String in look_ids:
-		look.erase(id)
-	for bus: String in buses:
-		volumes.erase(bus)
-	for id: String in display_ids:
-		display.erase(id)
+	_drop(comfort, comfort_ids)
+	_drop(look, look_ids)
+	_drop(volumes, buses)
+	_drop(display, display_ids)
 	save()
+	for id: String in comfort_ids + look_ids + display_ids:
+		changed.emit(id)
+
+
+func _drop(from: Dictionary, ids: Array) -> void:
+	for id: String in ids:
+		var _was_set := from.erase(id)
 
 
 func save() -> void:
@@ -282,3 +289,8 @@ func save() -> void:
 		data["bindings"] = bindings
 	var err := SafeStore.write_kept(path, JSON.stringify(data, "  "))
 	last_error = "" if err == OK else error_string(err)
+
+
+# How large the words stand now: the player's size, or less while a page would not fit at it.
+static func hold_text_size(window: Window, wish: float, most: float) -> void:
+	window.content_scale_factor = clampf(minf(wish, most), 1.0, float(DISPLAY[TEXT_SIZE].most))

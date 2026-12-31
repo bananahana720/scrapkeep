@@ -70,7 +70,7 @@ static func lamp_line() -> PackedVector2Array:
 	var w := ARROW.x
 	var h := ARROW.y
 	var tip := h * 0.62
-	var line := [Vector2(-w * 0.5, -h * 0.32), Vector2(w * 0.5 - tip, -h * 0.32), Vector2(w * 0.5 - tip, -h * 0.5), Vector2(w * 0.5, 0.0),
+	var line: Array[Vector2] = [Vector2(-w * 0.5, -h * 0.32), Vector2(w * 0.5 - tip, -h * 0.32), Vector2(w * 0.5 - tip, -h * 0.5), Vector2(w * 0.5, 0.0),
 		Vector2(w * 0.5 - tip, h * 0.5), Vector2(w * 0.5 - tip, h * 0.32), Vector2(-w * 0.5, h * 0.32)]
 	var around := 0.0
 	for i in line.size():
@@ -78,12 +78,12 @@ static func lamp_line() -> PackedVector2Array:
 	var pitch := around / LAMPS
 	var ahead := pitch * 0.5
 	for i in line.size():
-		var a: Vector2 = line[i]
-		var b: Vector2 = line[(i + 1) % line.size()]
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
 		var length := a.distance_to(b)
 		while ahead < length and out.size() < LAMPS:
 			var at := a.lerp(b, ahead / length)
-			out.append(Vector2(at.x * (1.0 - 19.0 / w) - (5.0 if at.x > w * 0.3 else 0.0), at.y * (1.0 - 19.0 / h)) / ARROW)
+			var _full := out.append(Vector2(at.x * (1.0 - 19.0 / w) - (5.0 if at.x > w * 0.3 else 0.0), at.y * (1.0 - 19.0 / h)) / ARROW)
 			ahead += pitch
 		ahead -= length
 	return out
@@ -182,15 +182,15 @@ class Row extends Control:
 		set_anchors_preset(PRESET_FULL_RECT)
 		_line = Flaps.new(PLAY_CELLS if first else ROW_CELLS)
 		host.custom_minimum_size = Vector2(WIDTH, (POST_PLAY_H if Makers.title == "post" else PLAY_H) if first else ROW_H)
-		host.mouse_entered.connect(func():
+		var _over := host.mouse_entered.connect(func() -> void:
 			if not host.disabled:
 				host.grab_focus())
 		var plain := StyleBoxEmpty.new()
-		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 			host.add_theme_stylebox_override(state, plain)
-		for word in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_disabled_color", "font_hover_pressed_color"]:
+		for word: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_disabled_color", "font_hover_pressed_color"]:
 			host.add_theme_color_override(word, Color.TRANSPARENT)
-		host.pressed.connect(func(): _down = 1.0)
+		var _knocked := host.pressed.connect(func() -> void: _down = 1.0)
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
@@ -225,7 +225,8 @@ class Row extends Control:
 		var last: Variant = post.get_meta(&"arrow_row") if post.has_meta(&"arrow_row") else null
 		if lit or (primary and not is_instance_valid(last)):
 			if last != self and is_instance_valid(last):
-				last.let_go()
+				var before: Row = last
+				before.let_go()
 				post.set_meta(&"arrow_moves", not UiTokens.reduced_motion)
 			post.set_meta(&"arrow_row", self)
 		var here: bool = post.has_meta(&"arrow_row") and post.get_meta(&"arrow_row") == self
@@ -313,4 +314,4 @@ class Row extends Control:
 		if face == "":
 			return
 		var tint := Color(Makers.FLAP_INK.r * light, Makers.FLAP_INK.g * light, Makers.FLAP_INK.b * light)
-		Keycap.draw(self, at, face, tint, height, Color("16191a"), Color("7d7a70"))
+		var _cap := Keycap.draw(self, at, face, tint, height, Color("16191a"), Color("7d7a70"))

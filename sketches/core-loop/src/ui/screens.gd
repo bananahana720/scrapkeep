@@ -4,6 +4,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
 const BUILD_READOUT_PATH := "res://src/ui/build_readout.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const SettingsStore := preload("res://src/ui/settings_store.gd")
 
 const Palette := preload("res://src/core/palette.gd")
 const SUMMARY_ROWS_PATH := "res://src/ui/summary_rows.gd"
@@ -2432,14 +2433,14 @@ func _fit_text() -> void:
 	if page != _text_page or game.text_size != _text_wish:
 		_text_page = page
 		_text_wish = game.text_size
-		game.hold_text_size(game.text_size)
+		SettingsStore.hold_text_size(get_tree().root, _text_wish, _text_wish)
 	if not open:
 		return
 	var need := _content.get_combined_minimum_size()
 	var screen := _screen()
 	var fit := minf(screen.x / maxf(need.x, 1.0), screen.y / maxf(need.y, 1.0))
 	if fit < 1.0:
-		game.hold_text_size(get_tree().root.content_scale_factor * fit)
+		SettingsStore.hold_text_size(get_tree().root, _text_wish, get_tree().root.content_scale_factor * fit)
 
 
 func _fit_actions() -> void:

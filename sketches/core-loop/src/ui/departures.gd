@@ -28,17 +28,18 @@ var _lit := false
 static func on(button: Button) -> Control:
 	var row: Control = button.get_node_or_null("Departure")
 	if row == null:
-		row = new()
+		var made := new()
+		made.host = button
+		row = made
 		row.name = "Departure"
-		row.host = button
 		row.mouse_filter = MOUSE_FILTER_IGNORE
 		row.set_anchors_preset(PRESET_FULL_RECT)
 		var plain := StyleBoxEmpty.new()
-		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 			button.add_theme_stylebox_override(state, plain)
-		for word in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_disabled_color", "font_hover_pressed_color"]:
+		for word: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_disabled_color", "font_hover_pressed_color"]:
 			button.add_theme_color_override(word, Color.TRANSPARENT)
-		for word in ["icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_disabled_color"]:
+		for word: String in ["icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_disabled_color"]:
 			button.add_theme_color_override(word, Color.TRANSPARENT)
 		button.add_child(row)
 	return row

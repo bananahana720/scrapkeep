@@ -33,8 +33,9 @@ func stack() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_lower = chevron_rect(-1).has_point(event.position)
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		_lower = chevron_rect(-1).has_point(click.position)
 
 
 # True once after a click on the left chevron: the row goes down a step instead of up.

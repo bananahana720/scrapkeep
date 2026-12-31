@@ -104,7 +104,7 @@ func title_row(primary: bool) -> void:
 func made_of(piece: String) -> void:
 	_backing.piece = piece
 	_ink = Makers.PRINT
-	for word in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+	for word: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		add_theme_color_override(word, _ink)
 	_backing.queue_redraw()
 

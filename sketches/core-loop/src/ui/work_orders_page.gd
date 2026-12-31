@@ -432,8 +432,10 @@ func _show_contracts() -> void:
 		btn.get_node("Action").text = action
 		btn.accessibility_description = action
 		if Makers.pages != "":
-			btn.get_node("Action").hide()
-			Departures.on(btn).announce(row.title, action, detail, btn.icon, open)
+			var word: Label = btn.get_node("Action")
+			word.hide()
+			var board: Departures = Departures.on(btn)
+			board.announce(row.title, action, detail, btn.icon, open)
 			continue
 		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
 

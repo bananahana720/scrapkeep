@@ -43,7 +43,7 @@ class PlateBacking extends Node2D:
 		box.expand_margin_top = base.expand_margin_top
 		box.expand_margin_bottom = base.expand_margin_bottom
 		if Makers.pages != "":
-			Makers.dress_box(box, "glass" if which == UiTokens.Hand.OLD_WORKS else "board")
+			var _dressed := Makers.dress_box(box, "glass" if which == UiTokens.Hand.OLD_WORKS else "board")
 		var floor_margin := ScrapFrame.inner_margin(which)
 		box.content_margin_left = maxf(pad_h, floor_margin)
 		box.content_margin_right = maxf(pad_h, floor_margin)
@@ -68,7 +68,7 @@ class PlateBacking extends Node2D:
 				tint = Color(0.68, 0.70, 0.72, 0.78)
 		var box := make_hand_nine_patch(which, left, top, tint)
 		if Makers.pages != "" and which != UiTokens.Hand.OLD_WORKS:
-			Makers.dress_box(box, "switch")
+			var _dressed := Makers.dress_box(box, "switch")
 		box.content_margin_left = maxf(left, float(ScrapFrame.FRAME_THICKNESS.get(which, 24.0)))
 		box.content_margin_right = maxf(right, float(ScrapFrame.FRAME_THICKNESS.get(which, 24.0)))
 		box.content_margin_top = top
@@ -178,7 +178,7 @@ class PlateBacking extends Node2D:
 			Makers.draw(self, "plate", rect, Color(tone.r * 1.05, tone.g * 0.72, tone.b * 0.34))
 		else:
 			Makers.draw(self, "glass" if company else ("switch" if pressable else "board"), rect, tone)
-		_draw_standing(rect)
+		var _stands := _draw_standing(rect)
 		if state == "focus" or highlighted:
 			Makers.draw_focus(self, rect.grow(-4.0), 7.0)
 		elif state == "hover":

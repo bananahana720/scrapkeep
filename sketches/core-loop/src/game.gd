@@ -297,7 +297,7 @@ var progress
 var _progress_ready := false
 var storage_dir := "user://"
 var run_store_path := ""
-var _settings_store
+var _settings_store: SettingsStore
 
 var _pause_toggled := false
 var _notes_held := false
@@ -2846,9 +2846,10 @@ func reset_bindings() -> void:
 		camera.apply_look_settings(store)
 
 
-func settings_store(reload := false) -> Variant:
+func settings_store(reload := false) -> SettingsStore:
 	if _settings_store == null:
 		_settings_store = SettingsStore.new(storage_dir)
+		var _heard := _settings_store.changed.connect(_show_setting)
 	elif reload:
 		_settings_store.load_saved()
 	return _settings_store
@@ -2856,22 +2857,47 @@ func settings_store(reload := false) -> Variant:
 
 func apply_saved_display(args: Array = []) -> void:
 	var launch: Array = args if not args.is_empty() else Array(AppShell.cli_args(true))
-	var saved = settings_store(true)
+	var saved := settings_store(true)
 	if not launch.any(func(arg): return String(arg).begins_with("--preset=") and String(arg).trim_prefix("--preset=") in QUALITY_PRESETS):
 		set_quality(saved.quality())
 	if launches_fullscreen(saved.fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
-	set_reduced_motion(saved.reduced_motion())
-	set_reduce_flashes(saved.reduce_flashes(), saved.flash_step() == 1)
-	set_frame_smoothing(saved.frame_smoothing())
-	set_wide_picture(saved.wide_picture())
-	set_text_size(saved.shown(SettingsStore.TEXT_SIZE))
-	set_colour_help(saved.shown(SettingsStore.COLOUR_HELP) >= 0.5)
+	for id: String in [SettingsStore.REDUCED_MOTION, SettingsStore.REDUCE_FLASHES, SettingsStore.FRAME_SMOOTHING, SettingsStore.WIDE_PICTURE,
+			SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP]:
+		_show_setting(id)
 	# Only what the player chose: a start that asks the engine for its own pace keeps it.
-	if saved.display.has(SettingsStore.VSYNC):
-		set_vsync(saved.shown(SettingsStore.VSYNC) >= 0.5)
-	if saved.display.has(SettingsStore.FRAME_LIMIT):
-		set_frame_limit(int(saved.shown(SettingsStore.FRAME_LIMIT)))
+	for id: String in [SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT]:
+		if saved.display.has(id):
+			_show_setting(id)
+
+
+# What the store holds under this name, put to work.
+func _show_setting(id: String) -> void:
+	var saved := settings_store()
+	match id:
+		SettingsStore.FULLSCREEN:
+			set_fullscreen(saved.fullscreen())
+		SettingsStore.QUALITY:
+			set_quality(saved.quality())
+		SettingsStore.REDUCED_MOTION:
+			set_reduced_motion(saved.reduced_motion())
+		SettingsStore.REDUCE_FLASHES:
+			set_reduce_flashes(saved.reduce_flashes(), saved.flash_step() == 1)
+		SettingsStore.FRAME_SMOOTHING:
+			set_frame_smoothing(saved.frame_smoothing())
+		SettingsStore.WIDE_PICTURE:
+			set_wide_picture(saved.wide_picture())
+		SettingsStore.TEXT_SIZE:
+			set_text_size(saved.shown(id))
+		SettingsStore.COLOUR_HELP:
+			set_colour_help(saved.shown(id) >= 0.5)
+		SettingsStore.VSYNC:
+			set_vsync(saved.shown(id) >= 0.5)
+		SettingsStore.FRAME_LIMIT:
+			set_frame_limit(int(saved.shown(id)))
+		_:
+			if id == SettingsStore.VIEW_ADD or SettingsStore.LOOK_DEFAULTS.has(id):
+				apply_look()
 
 
 func set_quality(level: int) -> void:
@@ -3001,13 +3027,8 @@ func set_colour_help(on: bool) -> void:
 
 func set_text_size(size: float) -> void:
 	text_size = size
-	hold_text_size(size)
-
-
-# A page that would not fit at the player's size asks for less while it is open.
-func hold_text_size(most: float) -> void:
 	if is_inside_tree():
-		get_tree().root.content_scale_factor = clampf(minf(text_size, most), 1.0, SettingsStore.DISPLAY[SettingsStore.TEXT_SIZE].most)
+		SettingsStore.hold_text_size(get_tree().root, size, size)
 
 
 func set_wide_picture(on: bool) -> void:
