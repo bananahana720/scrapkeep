@@ -45,7 +45,7 @@ func _process(_d: float) -> void:
 func _name(m) -> String:
 	if m is ShaderMaterial:
 		if m.shader == null: return "none"
-		return "S:" + (m.shader.resource_path if m.shader.resource_path != "" else "code%d" % hash(m.shader.code))
+		return "S:" + (m.shader.resource_path if m.shader.resource_path != "" else "code%d#%d" % [hash(m.shader.code), m.shader.get_instance_id() % 1000003])
 	if m is StandardMaterial3D:
 		return "P:%d" % hash(PK._set_of(m))
 	return m.get_class()
