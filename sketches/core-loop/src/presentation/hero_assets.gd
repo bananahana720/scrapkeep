@@ -3718,7 +3718,9 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 		if part.skin != null:
 			view = part
 	var coat := WonPieces.coat_of(enamel, LOOSE_M)
+	coat.emission = Palette.LEDGER_CREAM
 	PaintKeep.hold(coat)
+	var worn := {enamel: coat}
 	for ring: String in WARDEN_BODIES.swarm.shed_rings:
 		var bones: Array[String] = []
 		var spots := PackedVector3Array()
@@ -3729,7 +3731,16 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		out.append({"mesh": WonPieces.cut(view, skel, bones, spots, enamel, coat), "coat": coat, "faces": faces})
+		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat)
+		for i in mesh.get_surface_count():
+			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
+			if lamp == null or lamp == coat:
+				continue
+			if not worn.has(lamp):
+				worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
+				PaintKeep.hold(worn[lamp])
+			mesh.surface_set_material(i, worn[lamp])
+		out.append({"mesh": mesh, "coat": coat, "faces": faces})
 	return out
 
 
@@ -4398,6 +4409,8 @@ func _warden_stage_entered(_stage: int, _retry: bool) -> void:
 	for child in get_children():
 		if child.has_meta("warden_flight"):
 			_clear_warden_fragment(child)
+		elif child is WonPieces:
+			child.queue_free()
 	_clear_fallen_wardens()
 
 

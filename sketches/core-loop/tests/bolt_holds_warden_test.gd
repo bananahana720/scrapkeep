@@ -37,6 +37,9 @@ const LEAST_SHARE := 0.1
 const AT_BALL := 2.0
 const ASTRAY_BEHIND_DEG := 45.0
 const ASTRAY_DEG := 10.0
+# Another bolt, away from all this, and how long it shows at least.
+const OTHER := Vector3(900.0, 0.0, 900.0)
+const OTHER_S := 0.3
 const MOST_OF_FALL := 0.5
 const GONE_S := 0.5
 const AFTER_S := 1.2
@@ -108,6 +111,8 @@ class Watch extends Node:
 	# many bolts are drawn, wherever they lead, and how long the one from the ball to him is.
 	var rows: Array[Dictionary] = []
 	var now_s := 0.0
+	# Until when the ball had its bolt.
+	var held_until := INF
 
 	func _init() -> void:
 		process_priority = 1000
@@ -120,6 +125,8 @@ class Watch extends Node:
 		var disc := lens.unproject_position(world.player.shown_position())
 		for point in drawn:
 			var _more := away.append(disc * 2.0 - point)
+		if field.carry.seconds_left() > 0.0:
+			held_until = now_s
 		rows.append({"s": now_s, "left": world.warden.chunks_left(), "held": field.carry.seconds_left() > 0.0,
 			"bolts": drawn.size() >> 1, "long": to_warden(drawn), "away": to_warden(away)})
 
@@ -271,13 +278,23 @@ func _ride(look: Vector3, pace: float, bolt: bool, wide: bool) -> Array[Dictiona
 	player.reset_to(from, Vector3.BACK * pace)
 	camera.snap(look)
 	world.add_child(watch)
+	var other_s := 0.0
 	var ends_s := IDLE_S if wide or not bolt else LIMIT_S
 	var whole := world.warden.chunks_left()
+	var thrown := -1.0
 	while watch.now_s < ends_s:
 		await process_frame
+		# Another bolt flashes in the middle of the fall, as the storm's own do.
+		if bolt and not wide and thrown < 0.0 and watch.now_s - watch.held_until > 0.5:
+			thrown = watch.now_s
+			field.relay.bolt.emit(OTHER, OTHER + Vector3.UP)
+		if thrown >= 0.0 and OTHER in field.arcs:
+			other_s = watch.now_s - thrown
 		if world.warden.chunks_left() < whole:
 			whole = 0
 			ends_s = watch.now_s + AFTER_S
+	if thrown >= 0.0:
+		var _ok := t.check("another bolt in the same second keeps its own time", other_s >= OTHER_S, "%.2f s, want %.2f" % [other_s, OTHER_S])
 	var rows := watch.rows
 	world.queue_free()
 	await process_frame

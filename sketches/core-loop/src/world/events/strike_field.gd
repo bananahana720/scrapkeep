@@ -55,6 +55,9 @@ var arcs: Array[Vector3] = []
 var _arc_left := 0.0
 # How long a bolt has held a falling Warden, where he was last, and how long the sign that a piece broke still shows.
 var _held_s := 0.0
+# The ball's own bolt on a Warden it tears down, two points a line, the first line from the ball. Apart from `arcs`, so that
+# it takes no other bolt's time.
+var hold_line: Array[Vector3] = []
 var _held_at := Vector3.INF
 var broke_left := 0.0
 var _world
@@ -248,6 +251,9 @@ func release() -> void:
 	carry.reset()
 	_pops.clear()
 	arcs.clear()
+	hold_line.clear()
+	_held_s = 0.0
+	broke_left = 0.0
 	_contacts.clear()
 	bite_left = 0.0
 	if _voice != null:
@@ -485,23 +491,28 @@ func _arc(from: Vector3, to: Vector3) -> void:
 func _hold_on(delta: float, ball: Vector3) -> void:
 	broke_left = maxf(0.0, broke_left - delta)
 	var at := relay.pulled() if relay != null else Vector3.INF
+	hold_line.clear()
 	if at.is_finite():
+		if _held_s == 0.0:
+			_drop_delivery()
 		_held_s += delta
 		_held_at = at
-		arcs.assign([ball, relay.struck(), relay.struck(), at] if _held_s < ARC_S else [ball, at])
-		_arc_left = ARC_S
+		hold_line.assign([ball, relay.struck(), relay.struck(), at] if _held_s < ARC_S else [ball, at])
 	elif _held_s > 0.0:
 		_held_s = 0.0
 		broke_left = BROKE_S
-		arcs.clear()
 	if broke_left > 0.0:
-		arcs.assign([ball, _held_at])
-		_arc_left = broke_left
+		hold_line.assign([ball, _held_at])
 
 
-# Whether the first bolt drawn now is the ball's own, on a Warden it has torn down.
-func holds() -> bool:
-	return _held_s > 0.0 or broke_left > 0.0
+# The two bolts of the delivery stay where they were struck. The held one takes their place and goes along with the ball.
+func _drop_delivery() -> void:
+	var others: Array[Vector3] = []
+	for i in range(0, arcs.size(), 2):
+		if arcs[i] != relay.struck() and arcs[i + 1] != relay.struck():
+			others.append(arcs[i])
+			others.append(arcs[i + 1])
+	arcs = others
 
 
 func _crack(at: Vector3) -> void:

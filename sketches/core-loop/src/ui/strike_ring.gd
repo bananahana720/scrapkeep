@@ -88,13 +88,14 @@ func track(cam: Camera3D, ball: Vector3, field: StrikeField) -> void:
 			_target = cam.unproject_position(at) - position
 			_live = field.strikes_now()
 			_waits = carry.waiting()
-	for i in range(0, field.arcs.size(), 2):
-		var own: bool = i == 0 and field.holds()
-		_add_line(cam, ball if own else field.arcs[i], field.arcs[i + 1], own)
-	if not _lashes.has(true):
-		_lash_way = Vector2.ZERO
+	for i in range(0, field.hold_line.size(), 2):
+		_add_line(cam, ball if i == 0 else field.hold_line[i], field.hold_line[i + 1], i == 0)
 	_broke = field.broke_left / field.BROKE_S
 	_broke_at = _lines[1] if _broke > 0.0 and not _lines.is_empty() else Vector2.INF
+	for i in range(0, field.arcs.size(), 2):
+		_add_line(cam, field.arcs[i], field.arcs[i + 1], false)
+	if not _lashes.has(true):
+		_lash_way = Vector2.ZERO
 	visible = visible or _target.is_finite() or not _lines.is_empty()
 	if visible:
 		queue_redraw()
@@ -188,7 +189,7 @@ func _draw_lash(path: PackedVector2Array) -> void:
 
 # Where the bolt ends as the piece breaks: rays that fly apart, in its own colour, and thin out.
 func _draw_broke() -> void:
-	var out := 1.0 - _broke
+	var out := 0.6 if MotionPrefs.reduced_motion else 1.0 - _broke
 	var near := lerpf(10.0, BROKE_PX * 0.6, out)
 	var far := near + BROKE_PX * 0.5 * sin(PI * lerpf(0.35, 1.0, out))
 	for i in BROKE_RAYS:

@@ -14,6 +14,7 @@ const Events := preload("res://src/core/game_events.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Warden := preload("res://src/combat/warden.gd")
 
@@ -160,6 +161,14 @@ func _run() -> void:
 	await process_frame
 	var _ok := t.check("one kind of Warden wears his dress and one does not", dressed.all(func(w: Warden) -> bool: return w.has_node("HeroWarden"))
 		and not bare.any(func(w: Warden) -> bool: return w.has_node("HeroWarden")))
+	var ready := 0
+	var all := 0
+	for one: Dictionary in hook.warden_of(dressed[0]).pieces:
+		var mesh: Mesh = one.mesh
+		for i in mesh.get_surface_count():
+			all += 1
+			ready += int(LoosePaint.of(mesh.surface_get_material(i)) == mesh.surface_get_material(i))
+	_ok = t.check("every paint of all his pieces, the last one's too, is mixed before the blow", all > 0 and ready == all, "%d of %d" % [ready, all])
 	var rate := Engine.physics_ticks_per_second
 	var flight := 0
 	for hz: int in RATES:

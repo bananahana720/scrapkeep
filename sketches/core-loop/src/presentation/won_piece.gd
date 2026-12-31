@@ -193,11 +193,10 @@ static func _patch(tool: SurfaceTool, corners: PackedVector3Array, colour: Color
 		tool.add_vertex(at)
 
 
-# What it wears of his plates: a paint of its own that thins before the lens, ready before the first piece flies.
+# His paint as a loose piece wears it: one of its own that thins before the lens, ready before the first piece flies.
 static func coat_of(paint: BaseMaterial3D, size: float) -> BaseMaterial3D:
 	var coat := paint.duplicate() as BaseMaterial3D
 	var more := LoosePaint.clearance(size)
-	coat.emission = Palette.LEDGER_CREAM
 	coat.next_pass = LoosePaint.of(paint.next_pass, more)
 	LoosePaint.own(coat, more)
 	return coat
