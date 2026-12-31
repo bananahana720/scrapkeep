@@ -1342,7 +1342,7 @@
     "sketches/core-loop/src/combat/sticky.gd": 5,
     "sketches/core-loop/src/combat/struck_cream.gd": 1,
     "sketches/core-loop/src/combat/swarm_remnant.gd": 10,
-    "sketches/core-loop/src/combat/swarm.gd": 10,
+    "sketches/core-loop/src/combat/swarm.gd": 9,
     "sketches/core-loop/src/combat/swatter.gd": 7,
     "sketches/core-loop/src/combat/swing_arc.gd": 2,
     "sketches/core-loop/src/combat/tally_kit.gd": 32,
