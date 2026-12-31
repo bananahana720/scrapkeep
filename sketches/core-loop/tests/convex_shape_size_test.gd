@@ -56,6 +56,7 @@ func _run() -> void:
 	var faces: Array = SectorCarver.convex_faces_uncached(_largest)
 	_report("the largest one's search ends", not faces.is_empty(), "%d faces" % faces.size())
 	print("flat shapes: %s" % (", ".join(_flat) if not _flat.is_empty() else "none"))
+	print("convex_shape_size_test: %s" % ("PASS" if _failures == 0 else "FAIL"))
 	quit(1 if _failures > 0 else 0)
 
 
