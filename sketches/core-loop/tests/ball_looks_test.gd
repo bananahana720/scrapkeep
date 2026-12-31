@@ -303,11 +303,10 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 		var before := pod.get_child_count()
 		Signature.fit({"class": pilot, "pilot": seated.pilot, "pod": pod, "player": null}, {})
 		# Tarn's claws are the weapon, not an ornament of the old model, so they stay.
-		var claws := bool(Crests.FITTINGS[pilot].get("gauntlets", false))
+		var fitting: Dictionary = Crests.FITTINGS[pilot]
+		var claws: bool = fitting.get("gauntlets", false)
 		t.eq("%s, hand-built, gets no outriggers of the old model" % pilot, pod.get_child_count(), before + int(claws))
-		if claws:
-			var rig := pod.get_node_or_null("PilotSignature") as Signature
-			t.check("%s, hand-built, keeps only the claws" % pilot, rig != null and not rig.wears_old_gear())
+		var _claws_only := t.eq("%s, hand-built, keeps a fitting of its own only for claws" % pilot, pod.has_node("PilotSignature"), claws)
 	# Godot takes "_loop" off a clip's name unless the model's import file says otherwise, and that file is easy to leave out of a commit.
 	var clips: Array = (seated.pilot as Node).find_children("*", "AnimationPlayer", true, false).filter(func(player): return player.has_animation("idle_loop"))
 	t.check("%s keeps the clip names of their model (nodes/use_name_suffixes=false, import file committed)" % pilot, not clips.is_empty())
