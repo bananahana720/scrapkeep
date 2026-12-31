@@ -79,9 +79,12 @@ func _stalls(hz: int) -> void:
 	_check_count("%d Hz, into the fight" % hz, audio, band0)
 	label = "%d Hz, a %.0f s stall past the catch-up's reach" % [hz, PAST_REACH_USEC / 1000000.0]
 	_device_usec += PAST_REACH_USEC + tick
+	# The players run on in real time: on a busy machine they would be ahead before they are read.
+	AudioServer.lock()
 	audio.advance_device(PAST_REACH_USEC, false)
 	audio.advance_device(tick)
 	var seek: Dictionary = audio.pump_telemetry()
+	AudioServer.unlock()
 	t.check("%s: the band's players are back at the band's place" % label,
 		int(seek.get("band_players", 0)) > 0 and float(seek.get("band_players_off_ms", INF)) <= MAX_SEEK_OFF_MS,
 		"%d players, the furthest %.1f ms from its voice" % [int(seek.get("band_players", 0)), float(seek.get("band_players_off_ms", INF))])
