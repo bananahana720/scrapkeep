@@ -2,6 +2,7 @@ extends SceneTree
 # smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Build := preload("res://src/build/build.gd")
