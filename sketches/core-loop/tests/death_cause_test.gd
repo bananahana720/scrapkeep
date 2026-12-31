@@ -33,7 +33,7 @@ func _run() -> void:
 	_lines()
 	await _game_path()
 	await _warden_blow("pluck", "Scrapped by a whipping rope.", "The rope lies down across your way before it strikes. Jump it.", T.plant_active("--plant-rope-tip"))
-	await _warden_blow("ballast", "Scrapped by a ballast stone.", "The stone hangs over your line before it falls. Shoot it there, or turn off its ring.", T.plant_active("--plant-stone-tip"))
+	await _warden_blow("ballast", "Scrapped by a ballast stone.", "The stone hangs before it falls. Shoot it there, or turn off its ring.", T.plant_active("--plant-stone-tip"))
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
 

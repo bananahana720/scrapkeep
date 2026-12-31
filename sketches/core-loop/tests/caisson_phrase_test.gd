@@ -293,6 +293,8 @@ class Yard:
 
 	func close() -> void:
 		boss.fleet.bus.free()
+		if is_instance_valid(fight.cage) and fight.cage.get_parent() == null:
+			fight.cage.free()
 		arena.free()
 
 
