@@ -703,4 +703,4 @@ func _look() -> void:
 	t.check("the unread face stands apart from its rim", DefenceBars.cie76(Palette.AMBER, Palette.CHARCOAL) >= APART)
 	var spent := DefenceBars.cie76(Palette.COPPER, Palette.AMBER)
 	print("LOOK read face=%.1f from unread, %.1f from rim" % [spent, DefenceBars.cie76(Palette.COPPER, Palette.CHARCOAL)])
-	t.check("the read face differs from the unread face", spent >= READ_APART, "%.1f" % spent)
+	var _apart: bool = t.check("the read face differs from the unread face", spent >= READ_APART, "%.1f" % spent)

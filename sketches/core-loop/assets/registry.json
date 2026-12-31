@@ -59801,6 +59801,22 @@
    "exception_why": "Uses sluice_iron and signal_orange (2 draws)."
   },
   {
+   "id": "yard_drum_broken",
+   "path": "res://assets/models/world_one/yard_drum_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard crushed tar drum remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     3.02,
+     0.39,
+     3.1
+    ],
+    "note": "Crushed steel drum over tar spill under 0.5 m high, 1 draw."
+   }
+  },
+  {
    "id": "yard_drum_chunks",
    "path": "res://assets/models/world_one/yard_drum_chunks.glb",
    "class": "prop",
@@ -59821,22 +59837,6 @@
     "draws": 3
    },
    "exception_why": "Hull stays while Lid and Strip fly on their own (3 draws)."
-  },
-  {
-   "id": "yard_drum_broken",
-   "path": "res://assets/models/world_one/yard_drum_broken.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard crushed tar drum remains)",
-   "provenance": {
-    "recipe": "tools/blender/world_one/yard_stores.py",
-    "solid_box": [
-     3.02,
-     0.39,
-     3.1
-    ],
-    "note": "Crushed steel drum over tar spill under 0.5 m high, 1 draw."
-   }
   },
   {
    "id": "yard_mooring_eye",
