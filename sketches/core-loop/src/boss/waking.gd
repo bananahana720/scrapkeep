@@ -288,10 +288,12 @@ func _physics_process(delta: float) -> void:
 	_publish_posture()
 
 
-# A ball in the air that was thrown out over the rim. The rope is the player's, and what touches something is not in the air.
+# A ball that was thrown out over the rim, in the air or racing along the slope behind the lip. The rope is the player's, and a
+# ball that lies on that slope or creeps over it is left alone.
 func lead_back(flat: Vector3, clearance: float) -> void:
 	var player = ctx.player
-	if player.kit.hooked or player.state.grounded or player.in_set_piece() or player.body().get_contact_count() > 0:
+	var touches: bool = player.state.grounded or player.body().get_contact_count() > 0
+	if player.kit.hooked or player.in_set_piece() or touches and player.planar_velocity().length() < rim.racing:
 		rim.let_go()
 		return
 	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
