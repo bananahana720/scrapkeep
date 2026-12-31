@@ -112,7 +112,7 @@ func _check_colours() -> void:
 		shapes[rung] = topper.mesh.get_meta("topper_shape", topper.mesh.get_class())
 		heights[rung] = topper.mesh.get_aabb().size.y
 		topper.free()
-	_t.check("the gate topper is a slab for common and a prism for rare and relic",
+	var _topper_ok := _t.check("the gate topper is a slab for common and a prism for rare and relic",
 		shapes == {"common": "slab", "rare": "prism", "relic": "prism"} and float(heights["rare"]) > float(heights["common"]) + 0.5 and float(heights["relic"]) > float(heights["rare"]) + 0.3,
 		"shapes %s heights %s" % [shapes, heights])
 	var twins := {"a": {"color": Color.RED, "width": 2.0, "double": false, "notches": "", "dashed": false},
@@ -136,7 +136,7 @@ func _lit_kind(world: Node3D, tone: Color) -> int:
 
 
 func _hazard(colour: Color, by := "") -> Node3D:
-	var h: Node3D = Hazard.new()
+	var h := Hazard.new()
 	h.struck_by = by
 	h.ground = func(_p: Vector3) -> float: return 0.0
 	h.color = colour
