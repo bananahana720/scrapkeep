@@ -61,6 +61,8 @@ var lunch: RefCounted
 var stages = StageDefs
 var root: Node3D
 var destructibles: Node
+# Told of every stretch a shot of the player's has flown. Unset while no park stands.
+var shot_passed: Callable
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node

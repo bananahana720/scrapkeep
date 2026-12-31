@@ -63,7 +63,6 @@ func _commit_all() -> void:
 	lane.owner_voice = "boss_telegraph"
 	var sweep: Node3D = Hazard.new()
 	sweep.ground = func(_p: Vector3) -> float: return at.y
-	sweep.color = Palette.BRASS
 	sweep.commit_sector("crane_test", Threat.Type.WAVE, at, Vector2(3.0, 20.0), 0.0, 1.2, 5.0, 1.4, 1.2)
 	_game.add_child(sweep)
 	Telegraph.ring(_game, ground, Threat.Type.PROJECTILE, at + Vector3(0.0, 0.0, 6.0), 3.6, 3.5, Palette.AMBER)

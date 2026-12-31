@@ -47,7 +47,7 @@ func _geometry(state: Dictionary) -> void:
 	_sample_geometry(state, "completed after clearance holds", fill_s)
 	t.check("completed permanent collapse releases capacity", _capacity_available(dstate))
 	t.eq("completed permanent collapse stays LIVE", dstate.phase, Director.LIVE)
-	await _real_ray("completed after clearance holds", 1.0)
+	await _real_ray("completed after clearance holds", 1.0, state)
 
 func _capacity_available(dstate: Dictionary) -> bool:
 	# A proposed row uses all other slots; the tested collapse must retain the last one.

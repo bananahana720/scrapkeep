@@ -9,7 +9,11 @@ extends SceneTree
 # (5 mm, 0.5 degrees or 0.01 scale per frame). So a stepped track (a clock hand that ticks on
 # the beat grid, kill_first_rig.py) or a footfall that reverses mid-clip may reverse at the
 # seam too, while a smooth clip that arrives moving and leaves reversed fails.
-# Looped clips come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
+# LOOPS is the hand-kept list. found_loops() adds what the game loops by a rule: clips named *_loop or imported as
+# looping, the wildlife (all but react), Brindle's own list, a machine's idle and move, sails, fans and rising air.
+# LOOP_SETTERS holds every script that sets a clip to loop: a new one is red until its clips are covered here.
+# It does not see a new clip in a script that is already on the list: add that one to LOOPS by hand.
+# Looped clips in LOOPS come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
 # hero_assets.gd idle replay and BossModel.loop_clip (boss_model.gd:72, LOOP_LINEAR): Brindle's
 # idle_roll (requisition.gd:253) and the scooter's chase (requisition.gd:321), and the Mind
 # kit's attention (mind_dress.gd:93). The Waking's `sleeping` is not here: the fight
@@ -49,6 +53,11 @@ const LOOPS := [
 # loops were the last two (fixed in brindle_animation.py as whole numbers of turns).
 const KNOWN := {
 }
+
+const LOOP_SETTERS := ["boss/boss_model.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
+	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
+const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
+const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
 var t := T.new("rig_loop_seam_test")
 var _known_seen := {}
@@ -140,6 +149,58 @@ func compare(anim: Animation) -> Dictionary:
 	return {"tracks": tracks, "failures": failures}
 
 
+func _files(folder: String, ending: String) -> Array[String]:
+	var out: Array[String] = []
+	for sub in DirAccess.get_directories_at(folder):
+		out.append_array(_files(folder.path_join(sub), ending))
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(ending):
+			out.append(folder.path_join(file))
+	return out
+
+
+func _is_loop(path: String, clip: String, anim: Animation) -> bool:
+	var file := path.get_file()
+	if clip.ends_with("_loop") or anim.loop_mode != Animation.LOOP_NONE:
+		return true
+	if path.begins_with(M + "ambient/"):
+		return not clip.ends_with("react")
+	if file == "brindle.glb":
+		return clip in BrindleFigure.LOOPS
+	if file.ends_with("_clips.glb"):
+		return clip in ["idle", "move"]
+	return clip in SCENERY_LOOPS.get(file, [])
+
+
+func _check_found() -> void:
+	var seen := 0
+	for path in _files("res://assets", ".glb"):
+		# Reading the names first keeps thousands of still models from being loaded.
+		var head := FileAccess.open(path, FileAccess.READ)
+		if head == null:
+			continue
+		head.seek(12)
+		var json := head.get_buffer(head.get_32() + 4).get_string_from_utf8()
+		if not "\"animations\"" in json:
+			continue
+		var scene := load(path) as PackedScene
+		if scene == null:
+			continue
+		var model := scene.instantiate()
+		var player := _find_player(model)
+		for clip in player.get_animation_list() if player != null else PackedStringArray():
+			var anim := player.get_animation(clip)
+			if not _is_loop(path, clip, anim):
+				continue
+			seen += 1
+			var label := path.get_file().get_basename() + " " + clip
+			var fails: Array = compare(anim)["failures"]
+			if not fails.is_empty():
+				var _ok := t.check(label + " loops seamlessly", false, " | ".join(PackedStringArray(fails.slice(0, 4))))
+		model.free()
+	var _enough := t.check("the rule finds the game's loops", seen >= 140, str(seen))
+
+
 func _planted() -> Animation:
 	var a := Animation.new()
 	a.length = 1.0
@@ -227,6 +288,13 @@ func _run() -> void:
 		else:
 			t.check(label + " loops seamlessly", fails.is_empty(), detail)
 		inst.queue_free()
+	_check_found()
+	var setters: Array[String] = []
+	for file in _files("res://src", ".gd"):
+		if "Animation.LOOP_LINEAR" in FileAccess.get_file_as_string(file):
+			setters.append(file.trim_prefix("res://src/"))
+	setters.sort()
+	var _covered := t.check("every script that loops a clip has its clips covered here", setters == LOOP_SETTERS, str(setters))
 	for label in KNOWN:
 		t.check("KNOWN row was visited: " + label, _known_seen.has(label), "a KNOWN label no LOOPS entry produced is stale")
 	quit(t.verdict())
