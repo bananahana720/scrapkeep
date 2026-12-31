@@ -60,6 +60,7 @@ const SHARED := {
 	"core_slam": {"count": 2, "why": "the ball's own hardest blow: a slam into the ground and a blow the Mind takes"},
 	"anchor_clunk": {"count": 2, "why": "iron biting home: the harpoon in a wall and the Mind's hand locking back up; neither pays or warns"},
 	"breach_crack": {"count": 3, "why": "the ball breaking something that stood: a breach wall, the Mind's card cabinet and a prop of the hoist"},
+	"line_twang": {"count": 2, "why": "a loaded rope that speaks: a warp of the loom and the rope a load of ore hangs on; neither pays"},
 	"zipline_snap": {"count": 2, "why": "what a taut line held comes away: a warp of the loom and a machine the ball tears off by its line"},
 	"flood_drop": {"count": 2, "why": "water breaking through: a flood and the timbers that held it back; both risks"},
 	"destructible_wood": {"count": 2, "why": "the player's own knock on wood: a thing in Camp and a plank sign"},

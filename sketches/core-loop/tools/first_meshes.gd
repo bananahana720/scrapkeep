@@ -11,6 +11,10 @@ var file := FirstMeshes.new()
 var _kinds := {}
 
 
+func kinds() -> Dictionary:
+	return _kinds
+
+
 func take_files(paths: PackedStringArray) -> void:
 	for path in paths:
 		var scene := load(path) as PackedScene
@@ -24,27 +28,73 @@ func take_files(paths: PackedStringArray) -> void:
 					take(value)
 
 
+# Every mesh that stands under `top`, with the material it wears there.
+func take_views(top: Node) -> void:
+	for view: GeometryInstance3D in top.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = null
+		var single := view as MeshInstance3D
+		var many := view as MultiMeshInstance3D
+		var cloud := view as GPUParticles3D
+		if single != null:
+			mesh = single.mesh
+		elif many != null and many.multimesh != null:
+			mesh = many.multimesh.mesh
+		elif cloud != null:
+			mesh = cloud.draw_pass_1
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var paint: Material = view.material_override
+			if paint == null and single != null:
+				paint = single.get_active_material(i)
+			elif paint == null:
+				paint = mesh.surface_get_material(i)
+			while paint != null:
+				_take(mesh, i, paint)
+				paint = paint.next_pass
+
+
+# These are left out.
+func skip(others: Dictionary) -> void:
+	_kinds.merge(others)
+
+
+# False when it was known already.
+func know(paint: Material, format: int) -> bool:
+	var kind := "%s %x" % [Materials.kind_of(paint), format]
+	var is_new := not _kinds.has(kind)
+	_kinds[kind] = true
+	return is_new
+
+
 func take(mesh: ArrayMesh) -> void:
 	for i in mesh.get_surface_count():
-		var paint := mesh.surface_get_material(i)
-		if paint == null or mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		# Two that differ only in their pictures have the same shader.
-		paint = Materials.bare(paint)
-		var kind := "%s %x" % [Materials.kind_of(paint), mesh.surface_get_format(i)]
-		if _kinds.has(kind):
-			continue
-		_kinds[kind] = true
-		var one := _triangle(mesh, i)
-		assert(one.surface_get_format(0) == mesh.surface_get_format(i))
-		var surface := RenderingServer.mesh_get_surface(one.get_rid(), 0)
-		surface.erase("material")
-		file.materials.append(_paint(paint))
-		file.surfaces.append(surface)
+		_take(mesh, i, mesh.surface_get_material(i))
 
 
-func save() -> void:
-	print("FIRST_MESHES count=%d error=%d" % [file.materials.size(), ResourceSaver.save(file, OUT)])
+func _take(any: Mesh, i: int, paint: Material) -> void:
+	if paint == null or any is PointMesh or (any is ArrayMesh and (any as ArrayMesh).surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES):
+		return
+	# Two that differ only in their pictures have the same shader.
+	paint = Materials.bare(paint)
+	# The engine lays out the shapes of its own itself.
+	var mesh := any as ArrayMesh
+	if mesh == null:
+		mesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, any.surface_get_arrays(i))
+		i = 0
+	if not know(paint, mesh.surface_get_format(i)):
+		return
+	var one := _triangle(mesh, i)
+	assert(one.surface_get_format(0) == mesh.surface_get_format(i))
+	var surface := RenderingServer.mesh_get_surface(one.get_rid(), 0)
+	surface.erase("material")
+	file.materials.append(_paint(paint))
+	file.surfaces.append(surface)
+
+
+func save(to := OUT) -> void:
+	print("FIRST_MESHES count=%d error=%d %s" % [file.materials.size(), ResourceSaver.save(file, to), to])
 
 
 # Several layouts share one material.

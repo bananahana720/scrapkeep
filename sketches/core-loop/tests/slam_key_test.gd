@@ -1,4 +1,4 @@
-# smoke: timeout=600s (the real Pit, the real ball, headless)
+# smoke: timeout=600s fixed-fps=60 (the real Pit, the real ball, headless)
 extends SceneTree
 # guards: src/ui/key_glyphs.gd step
 # guards: src/ui/class_kit.gd keys

@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addedByHand, findUnused, shrunkList, unusedFindings } from "./unused-names.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import {
+  addedByHand,
+  findUnused,
+  partFindings,
+  shrunkList,
+  unusedFindings,
+} from "./unused-names.mjs";
 
 const found = (src, elsewhere = {}) =>
   findUnused({
@@ -154,4 +164,33 @@ test("a function that writes another object's property is no lead", () => {
       'var text := ""\nfunc paint(l: Label) -> void:\n\tl.text = "x"\nfunc _ready() -> void:\n\tpaint($L)\n',
   };
   assert.deepEqual(names(src), ["text"]);
+});
+
+test("the whole lint and the line of its own say the same: unused names, and names put on the list by hand", () => {
+  const unused = [{ rel: "src/a.gd", name: "idle", line: 3, why: "nothing uses it" }];
+  const listed = { "src/b.gd": ["sneaked"] };
+  const rows = (trunkList) =>
+    partFindings({ unused, trunkList }, listed).map(({ rule, rel }) => `${rule} ${rel}`);
+  assert.deepEqual(rows(null), ["L75 src/a.gd", "BASELINE src/b.gd"]);
+  assert.deepEqual(rows({}), ["L75 src/a.gd", "BASELINE src/b.gd", "L75 src/b.gd"]);
+});
+
+test("the line of its own fails on an unused name and passes without one", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "unused-names-"));
+  try {
+    const src = path.join(root, "sketches/core-loop/src");
+    mkdirSync(src, { recursive: true });
+    for (const file of ["project.godot", "main.tscn"])
+      writeFileSync(path.join(src, "..", file), "");
+    const run = (text) => {
+      writeFileSync(path.join(src, "a.gd"), text);
+      const script = path.join(import.meta.dirname, "unused-names.mjs");
+      const { status, stdout } = spawnSync(process.execPath, [script, root], { encoding: "utf8" });
+      return [status, /src\/a\.gd:\d+ (\w+): /.exec(stdout)?.[1]];
+    };
+    assert.deepEqual(run("class_name A\nvar idle := 1\n"), [1, "idle"]);
+    assert.deepEqual(run("class_name A\n"), [0, undefined]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
