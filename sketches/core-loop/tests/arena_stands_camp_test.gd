@@ -20,6 +20,8 @@ const Arena := preload("res://src/boss/arena.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const FairLayout := preload("res://src/world/camp_fair_layout.gd")
 const Site := preload("res://src/world/rescue_site.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Flow := preload("res://src/core/flow.gd")
 const T := preload("res://tests/support/t.gd")
 
 const YARD_GLB := "res://assets/models/bosses/arena_bowl_yard.glb"
@@ -45,6 +47,8 @@ class VoiceStub extends RefCounted:
 
 func _initialize() -> void:
 	game = Game.new()
+	# The parks the game ships with. The old maps a test gets without a word have a cage that takes no guest.
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()
@@ -291,6 +295,16 @@ func _cage() -> void:
 	game.events.run_started.emit("pylon_engineer")
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await process_frame
+	var rescue: Site = game.world.rescue
+	@warning_ignore("return_value_discarded")
+	t.check("a pilot who is free is not caged again in a new run", rescue.cage("rivet") == null)
+	# With one of the park's neighbours in it the cage stands again, shut and without the scarf.
+	rescue.guests = func(_map: String) -> Dictionary: return {"kind": "weir_keeper", "who": "dam_judge"}
+	var events: GameEvents = game.events
+	events.run_started.emit("pylon_engineer")
+	var flow: Flow = game.flow
+	flow.enter_stage(1, Vector3.ZERO, false)
+	await process_frame
 	var fresh = game.world.rescue.cage("rivet")
 	var gone := _scarf_state(fresh) if fresh != null else null
-	t.check("a new run cages the pilot again, scarf hidden", fresh != null and not fresh.spent and gone != null and not gone.visible)
+	t.check("a new run shuts the cage again, scarf hidden", fresh != null and not fresh.spent and gone != null and not gone.visible)
