@@ -42,3 +42,14 @@ static func _beside(f: Dictionary, p: Vector2) -> Vector2:
 	if out_u < out_v:
 		return p + f["along"] * (out_u if u > 0.0 else -out_u)
 	return p + f["across"] * (out_v if v > 0.0 else -out_v)
+
+
+# Whether a road laid by hand runs within `room` of this spot. No rim, wall or mast stands across a road.
+static func on_road(roads: Array, at: Vector2, room: float) -> bool:
+	for row: Dictionary in roads:
+		var path: Array = row["lay"]["path"]
+		for i in path.size() - 1:
+			var near := Geometry2D.get_closest_point_to_segment(at, Vector2(path[i][0], path[i][1]), Vector2(path[i + 1][0], path[i + 1][1]))
+			if at.distance_to(near) < float(row["size"][2]) * 0.5 + room:
+				return true
+	return false

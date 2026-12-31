@@ -20,6 +20,8 @@ const WORLD := 3
 const TILE_M := 20.0
 const CELL_M := 2.0
 const STRIP_M := 5.0
+# The ground still bends this far beside a road that hangs between two decks. The cloth ends there.
+const BESIDE_ROAD_M := 2.0
 # How high the planks of an edge lie over the deck. Round a hole the rock comes up between them, so they lie higher.
 const EDGE_UP_M := 0.06
 const HOLE_EDGE_UP_M := 0.11
@@ -96,6 +98,10 @@ static func pieces(parent: Node3D, map, ground: Callable) -> Array[Callable]:
 	var rows: Array = map.park.get("park_rows", [])
 	# Cloth and planks that end at a terrace run on into the foot of its wall.
 	var deck := DeckGround.without_terraces(rows, ground)
+	var roads := rows.filter(func(row: Dictionary) -> bool:
+		var lay: Dictionary = row.get("lay", {})
+		return not lay.is_empty() and lay.get("blend_m", 1.0) == 0.0)
+	root.set_meta("roads", roads)
 	var out: Array[Callable] = []
 	for row: Dictionary in rows:
 		if String(row["stamp"]) == "butte" and row.has("catch"):
@@ -212,6 +218,7 @@ static func _sheet(sheet: Dictionary, root: Node3D, row: Dictionary, ground: Cal
 			y += v * float(row["catch"]["foot_slope"])
 		return Vector3(p.x, y, p.y)
 	sheet["at"] = at
+	sheet["roads"] = root.get_meta("roads", [])
 	return [_sew.bind(sheet, root, ground, length, width, label, material),
 		func() -> void: _hang(root, at, lie, width, sheet["end"], label, material, ropes),
 		_spars.bind(sheet, lie, length, width, kit)]
@@ -226,14 +233,19 @@ static func _sew(sheet: Dictionary, root: Node3D, ground: Callable, length: floa
 	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var long_cells := int(ceilf((length - end) / CELL_M))
 	var wide_cells := int(ceilf(width / CELL_M))
+	var roads: Array = sheet["roads"]
+	var bare := {}
 	for j in long_cells + 1:
 		var v := minf(end + j * CELL_M, length)
 		for i in wide_cells + 1:
 			var u := minf(-half + i * CELL_M, half)
 			cloth.set_uv(Vector2(u, v))
 			cloth.set_color(Color.BLACK)
-			cloth.add_vertex(at.call(u, v))
-	_weld(cloth, wide_cells, long_cells)
+			var corner: Vector3 = at.call(u, v)
+			cloth.add_vertex(corner)
+			if DeckGround.on_road(roads, Vector2(corner.x, corner.z), BESIDE_ROAD_M):
+				bare[j * (wide_cells + 1) + i] = true
+	_weld(cloth, wide_cells, long_cells, 0, bare)
 	_show(root, "Sheet_" + label, cloth, material)
 
 
@@ -250,8 +262,15 @@ static func _spars(sheet: Dictionary, lie: Callable, length: float, width: float
 		var high: Vector3 = at.call(u, length - 1.0)
 		var out := _out(lie, u)
 		var edge: Vector2 = (lie.call(u + 1.0, 0.0) - lie.call(u - 1.0, 0.0)).normalized()
-		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
-		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
+		if not _across_road(sheet["roads"], low, edge):
+			_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
+		if not _across_road(sheet["roads"], high, edge):
+			_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
+
+
+# Whether a spar that lies along `edge` with its middle at `at` would bar a hanging road.
+static func _across_road(roads: Array, at: Vector3, edge: Vector2) -> bool:
+	return [-1.0, 0.0, 1.0].any(func(way: float) -> bool: return DeckGround.on_road(roads, Vector2(at.x, at.z) + edge * way * SPAR_HALF_M, BESIDE_ROAD_M))
 
 
 # The cloths of uneven length that hang down before an edge, each on its own ropes. `at` and `lie` as for a sheet, `end` is the
@@ -588,11 +607,14 @@ static func _add(kit: Dictionary, piece: String, at: Transform3D) -> void:
 	kit[piece] = rows
 
 
-static func _weld(tool: SurfaceTool, wide: int, long: int, first := 0) -> void:
+# A cell with a corner in `bare` stays open.
+static func _weld(tool: SurfaceTool, wide: int, long: int, first := 0, bare := {}) -> void:
 	for j in long:
 		for i in wide:
 			var a := first + j * (wide + 1) + i
 			var b := a + wide + 1
+			if bare.has(a) or bare.has(b) or bare.has(a + 1) or bare.has(b + 1):
+				continue
 			for index in [a, b, a + 1, a + 1, b, b + 1]:
 				tool.add_index(index)
 

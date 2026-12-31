@@ -70,7 +70,7 @@ const ROWS := {
 	"event_started": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "event_start", "hud": "{event}", "objective": "", "priority": 2},
 	"event_ended": {"group": "event", "color": Palette.VERDIGRIS, "shape": "wave", "sound": "event_end", "hud": "{event} lost", "objective": "", "priority": 2},
 	"event_progress": {"group": "event", "color": Palette.VERDIGRIS, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
-	"table_shot": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "chevron", "sound": "line_bite", "hud": "", "objective": "", "priority": 1},
+	"table_shot": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
 	"table_phase": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
 	"table_chain_ended": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ultimate_land", "hud": "", "objective": "", "priority": 0},
 	"launched": {"group": "flow", "color": Palette.AMBER, "shape": "arrow", "sound": "launch_roar", "hud": "", "objective": "Hold your line", "priority": 3},
@@ -155,6 +155,7 @@ const ROWS := {
 	"line_skill_loaded": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "lock_tick", "sound_next": "line_load", "hud": "", "objective": "", "priority": 1},
 	"line_skill_fired": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "line_bite", "sound_next": "motif_line", "hud": "", "objective": "", "priority": 1},
 	"line_skill_expired": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "dry_tick", "hud": "", "objective": "", "priority": 1},
+	"machine_thrown": {"group": "combat", "color": Palette.ARC, "shape": "arrow", "sound": "throw_plain", "hud": "", "objective": "", "priority": 1},
 	"active_fired": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_scrap_rocket", "hud": "", "objective": "", "priority": 1},
 	"active_heat": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_cutting_torch_heat", "hud": "", "objective": "", "priority": 1},
 	"ultimate_ready": {"group": "combat", "color": Palette.ARC, "shape": "ring", "sound": "found_chime", "sound_next": "ultimate_ready", "hud": "", "objective": "", "priority": 1},
@@ -383,6 +384,7 @@ const WEIGHTED := {
 
 const WEIGHT_EXEMPT := {
 	"line_skill_fired": "The line skill's bite; its landed strike is enemy_struck.",
+	"machine_thrown": "The throw's own cue; what the machine strikes on its way is enemy_struck.",
 	"active_fired": "The active's launch cue; its landed strikes are enemy_struck.",
 	"active_heat": "A building heat tick under the active's sound row; it lands no hit, its cut is enemy_struck.",
 	"achievement_earned": "Reward and economy ladders own the cue; rewards never stop time.",

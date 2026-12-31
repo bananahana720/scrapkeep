@@ -10,12 +10,14 @@ extends "res://tests/graze_test.gd"
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const RAM_MPS := 24.0
 const BEAT_S := 0.4
 const WAIT_S := 0.3
 const ROW_M := 4.0
 
 var _weak := false
+var _sturdy := false
 var _source := Hands.Scripted.new()
 var _since_beat := 0.0
 var _hit: Array[int] = []
@@ -47,10 +49,16 @@ func _all() -> void:
 			_t.check(label + "a press after a ram throws the machine", beat.threw == [true], str(beat.threw))
 			_t.check(label + "on the beat it goes through several and wrecks", beat.row >= 2 and beat.wrecked >= 2, "%d met, %d wrecked" % [beat.row, beat.wrecked])
 			_t.check(label + "the throw does not touch the ball", beat.going.distance_to(idle.going) < 0.6, "%s and %s" % [beat.going, idle.going])
+			# A machine that breaks here would roll on into the next one, which is no doing of the throw.
+			_sturdy = true
 			var off := await _play(hz, side, BEAT_S * 0.5, "press")
+			_sturdy = false
 			_t.check(label + "off the beat it is thrown too", off.threw == [false], str(off.threw))
-			_t.check(label + "and stops in the first machine", off.row >= 1 and off.first and off.row < beat.row and off.wrecked < beat.wrecked, "%d met, %d wrecked" % [off.row, off.wrecked])
+			_t.check(label + "and stops in the first machine", off.row == 1 and off.first, "%d met, %d wrecked" % [off.row, off.wrecked])
 		await _thrown_back(hz)
+		for mps: float in [12.0, 24.0, 34.0]:
+			await _wreck_rides(hz, mps)
+		await _play_ends(hz)
 		for launch: float in [RAM_MPS, 13.0]:
 			await _turned_away(hz, launch)
 	_window()
@@ -98,7 +106,11 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 			var rings: Object = _game.combat.machine_throw.ringing
 			var from: Vector3 = rings.at() if rings != null else _game.player.ball_position() + Vector3.BACK * 4.0
 			for n in 3:
-				ids.append(_still(from + way * (6.0 + ROW_M * n)).get_instance_id())
+				var stands := _still(from + way * (6.0 + ROW_M * n))
+				if _sturdy:
+					stands.max_hp = 1000.0
+					stands.hp = 1000.0
+				ids.append(stands.get_instance_id())
 			_game.camera.snap((instance_from_id(ids[0]).global_position - _game.player.ball_position()).slide(Vector3.UP))
 		if i == met + due + 1 and does == "press":
 			_source.press = {"fire_pressed": true}
@@ -110,6 +122,79 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 	var struck := ids.filter(func(id: int) -> bool: return id in _hit)
 	return {"threw": _threw.duplicate(), "row": struck.size(), "first": not ids.is_empty() and ids[0] in struck, "going": going,
 		"wrecked": struck.filter(func(id: int) -> bool: return not is_instance_id_valid(id) or instance_from_id(id).is_dead()).size()}
+
+
+# A machine that the ram wrecks rides before the ball in one piece until its ring ends, however fast the ball is.
+func _wreck_rides(hz: int, mps: float) -> void:
+	EnemyClips.headless = true
+	_source.hold = {}
+	_game.player.reset_to(_spot("open"))
+	_clear_away()
+	var spot := _spot("open")
+	var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+	first.hp = 5.0
+	var body: Array[Node] = []
+	first.died.connect(func(_at: Vector3, _worth: int) -> void: body.append(first.seated_clips()))
+	for i in 2:
+		await physics_frame
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, mps))
+	var rang := 0.0
+	var off := 0.0
+	var behind := 0
+	for i in 3 * hz:
+		await physics_frame
+		var ring: RefCounted = _game.combat.machine_throw.ringing
+		if ring == null or ring.wreck.is_empty():
+			if rang > 0.0:
+				break
+			continue
+		rang += 1.0 / hz
+		if not body.is_empty() and is_instance_valid(body[0]):
+			# The toss of the ram is over by then.
+			var shown := body[0].get_parent() as Node3D
+			if not shown.is_visible_in_tree():
+				off = INF
+			elif rang > 0.8:
+				off = maxf(off, (shown.get_parent() as Node3D).global_position.distance_to(ring.at()))
+		else:
+			off = INF
+		behind += int(ring.at().z < _game.player.ball_position().z)
+	EnemyClips.headless = false
+	_t.check("%d Hz, at %.0f m/s the wreck's ring lasts" % [hz, mps], rang >= 1.1 and behind == 0, "%.2f s, %d steps behind the ball" % [rang, behind])
+	_t.check("%d Hz, at %.0f m/s its body rides with it in one piece" % [hz, mps], off < 1.6, "%.1f m apart at most" % off)
+
+
+# Play ends while a thrown wreck flies: its body breaks up and does not hang in the air.
+func _play_ends(hz: int) -> void:
+	EnemyClips.headless = true
+	_source.hold = {}
+	_game.player.reset_to(_spot("open"))
+	_clear_away()
+	var spot := _spot("open")
+	var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+	first.hp = 5.0
+	var body: Array[Node] = []
+	first.died.connect(func(_at: Vector3, _worth: int) -> void: body.append(first.seated_clips()))
+	for i in 2:
+		await physics_frame
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
+	_threw.clear()
+	var since := 0
+	for i in 3 * hz:
+		await physics_frame
+		since = since + 1 if not body.is_empty() else 0
+		if since == int(0.6 * hz):
+			_source.press = {"fire_pressed": true}
+		if not _threw.is_empty():
+			break
+	await physics_frame
+	var flew: bool = not body.is_empty() and is_instance_valid(body[0]) and (body[0].get_parent() as Node3D).is_visible_in_tree()
+	_game.combat.machine_throw.clear()
+	for i in int(0.2 * hz):
+		await physics_frame
+	var hangs: bool = is_instance_valid(body[0]) and (body[0].get_parent() as Node3D).is_visible_in_tree() if not body.is_empty() else true
+	EnemyClips.headless = false
+	_t.check("%d Hz, when play ends a thrown wreck does not hang in the air" % hz, flew and not hangs, "flew %s, hangs %s" % [flew, hangs])
 
 
 # The ball turns round right after the ram. The wreck flies out and is gone, and a press after that throws nothing.

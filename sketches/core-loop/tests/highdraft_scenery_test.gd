@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/presentation/highdraft_scenery.gd on_road
+# guards: src/world/park/deck_ground.gd on_road
 # PLANT --plant-mast-on-road -> [crown park: no mast, rim tile or end wall stands across a road]
 
 const T := preload("res://tests/support/t.gd")
@@ -370,7 +370,7 @@ func _cloud_deck() -> void:
 
 
 # The shipped crown park: the ground outline of every placed mast, rim tile and end wall keeps off every road's own strip.
-# Read from the placed pieces and the park rows, never from Scenery.on_road().
+# Read from the placed pieces and the park rows, never from DeckGround.on_road().
 func _roads_stay_open() -> void:
 	var scene := Node3D.new()
 	root.add_child(scene)

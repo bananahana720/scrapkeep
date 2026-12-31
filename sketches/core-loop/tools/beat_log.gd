@@ -87,8 +87,8 @@ func _physics_process(delta: float) -> bool:
 					var to := (enemy.global_position - ball).slide(Vector3.UP)
 					_told({"k": "died", "kind": enemy.get("kind"), "light": enemy.call("lets_through"), "far": snappedf(to.length(), 0.1),
 						"ahead": snappedf(to.normalized().dot(rolls.normalized()), 0.01), "mps": snappedf(rolls.length(), 0.1)})))
-		var _throws := bus.connect("machine_thrown", func(_enemy: Node3D, _from: Vector3, _way: Vector3, on_beat: bool) -> void:
-			_told({"k": "thrown", "on_beat": on_beat}))
+		var _throws := bus.connect("machine_thrown", func(thrown: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
+			_told({"k": "thrown", "on_beat": on_beat, "lives": thrown != null and not thrown.call("is_dead"), "before": _stand_before(thrown, from, way)}))
 		var _pins := bus.connect("enemy_pinned", func(_victim: Node3D, damage: float) -> void: _told({"k": "pinned", "damage": snappedf(damage, 0.1)}))
 		var _strikes := bus.connect("enemy_struck", func(enemy: Node3D, kind: String, force: float) -> void:
 			if kind in ["ram", "slam", "stomp"]:
@@ -101,6 +101,20 @@ func _physics_process(delta: float) -> bool:
 			answers.rams = _settings.has("rams")
 			_game.player.source = answers
 	return over
+
+
+# The machines a throw could have gone for: how far off, and how many degrees beside its way, nearest its way first.
+func _stand_before(thrown: Node3D, from: Vector3, way: Vector3) -> Array:
+	var stand: Array = []
+	for enemy: Node3D in _game.get_tree().get_nodes_in_group("enemy"):
+		var to := (enemy.global_position - from).slide(Vector3.UP)
+		if enemy == thrown or to.length() > 60.0 or enemy.call("is_dead"):
+			continue
+		var beside := rad_to_deg(way.slide(Vector3.UP).angle_to(to))
+		if beside < 60.0:
+			stand.append([snappedf(beside, 1.0), snappedf(to.length(), 1.0), snappedf(enemy.global_position.y - from.y, 1.0), str(enemy.get("kind"))])
+	stand.sort()
+	return stand.slice(0, 3)
 
 
 func _told(row: Dictionary) -> void:
