@@ -23,6 +23,8 @@ function readJobs(text) {
   return jobs;
 }
 
+const GATE_IF = "${{ !cancelled() || github.base_ref == 'main' }}";
+
 const jobLines = (text) =>
   text
     .slice(text.indexOf("\njobs:\n") + 7)
@@ -58,7 +60,8 @@ function wiringProblems(text) {
       problems.push(`${name} reports success when it fails`);
   }
   for (const name of JOBS) if (!jobs[name]) problems.push(`the row ${name} has no job`);
-  if (jobKey(gate, "if") !== "always()") problems.push("ci-gate does not always run");
+  if (jobKey(gate, "if") !== GATE_IF)
+    problems.push("ci-gate has to judge every run that no newer push replaced");
   if (/^ {6,8}(?:- )?(?:if|continue-on-error):/m.test(gate))
     problems.push("a step of ci-gate can be passed over");
   for (const line of jobLines(text))
@@ -166,8 +169,8 @@ test("every job of ci.yml is wired into the gate, and a forgotten one is caught"
   assert.deepEqual(wiringProblems(planted("  lint:\n", "  lint:\n    continue-on-error: true\n")), [
     "lint reports success when it fails",
   ]);
-  assert.deepEqual(wiringProblems(planted("    if: always()\n    runs-on", "    runs-on")), [
-    "ci-gate does not always run",
+  assert.deepEqual(wiringProblems(planted(`    if: ${GATE_IF}\n`, "    if: always()\n")), [
+    "ci-gate has to judge every run that no newer push replaced",
   ]);
   const step = "      - name: Require every job this run needed\n";
   for (const line of ["if: github.event_name == 'push'", "continue-on-error: true"])
