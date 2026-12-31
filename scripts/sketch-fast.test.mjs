@@ -2101,6 +2101,12 @@ test("CLI sketch:fast runs ui-audit and known-failing review dates and fails lou
     const uiFailRun = runCli();
     assert.equal(uiFailRun.status, 1, uiFailRun.stdout + uiFailRun.stderr);
     assert.match(uiFailRun.stdout, /FAIL ui-audit .*lesson owed: "small-text"/);
+
+    mkdirSync(path.join(dir, "sketches/core-loop/src/new"), { recursive: true });
+    writeFileSync(path.join(dir, "sketches/core-loop/src/new/a.gd"), "extends Node\n");
+    const unseenRun = runCli();
+    assert.equal(unseenRun.status, 2, "a new folder that is not committed stops the run");
+    assert.match(unseenRun.stderr, /src\/new\/a\.gd/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

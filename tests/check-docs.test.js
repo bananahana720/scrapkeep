@@ -321,7 +321,7 @@ test("a guide that names a script, test or scene that is gone fails check:docs, 
     await writeFile(path.join(docsRoot, "scripts/build/here.mjs"), "");
     await writeFile(
       path.join(docsRoot, ".claude/skills/look/SKILL.md"),
-      "Run `node scripts/build/here.mjs` or here.mjs, then make <file>.gd.\n\nThen `gone_test.gd` and `npm run gone`.\n",
+      "Run `node scripts/build/here.mjs` or here.mjs, then make <file>.gd, `artifacts/local/out.py`, `npm run a:*`.\n\nThen `gone_test.gd` and `npm run gone`.\n\nOr `res://src/lost.gd` and `./scripts/lost.mjs`.\n",
     );
     const child = spawnSync(
       process.execPath,
@@ -341,6 +341,8 @@ test("a guide that names a script, test or scene that is gone fails check:docs, 
       [
         ["npm-scripts", 3],
         ["named-files", 3],
+        ["named-files", 5],
+        ["named-files", 5],
       ],
       child.stdout,
     );

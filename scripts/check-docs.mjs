@@ -154,7 +154,7 @@ async function checkDocNpmScripts(docs, files) {
     const { content } = await docs.load(file);
     const lines = content.replace(/\r\n?/g, "\n").split("\n");
     for (const [index, line] of lines.entries()) {
-      for (const match of line.matchAll(/\bnpm run ([a-z0-9][a-z0-9:_-]*)/g)) {
+      for (const match of line.matchAll(/\bnpm run ([a-z0-9][a-z0-9:_-]*)(?![\w:*-])/g)) {
         const scriptName = match[1];
         checked++;
         if (!scripts.has(scriptName)) {
@@ -172,8 +172,8 @@ async function checkDocNpmScripts(docs, files) {
 }
 
 const NAMED_FILE =
-  /(?<![\w*./<-])((?:[\w-]+\/)*[\w-][\w.-]*\.(?:mjs|gd|py|sh|tscn|tres))\b(?![\w(])/g;
-const notCode = (dir) => /(?:^|\/)(?:\.godot|node_modules|__pycache__|addons|assets)$/.test(dir);
+  /(?<![\w*./<-])(?:res:\/\/|\.\/)?((?:[\w-]+\/)*[\w-][\w.-]*\.(?:mjs|gd|py|sh|tscn|tres))\b(?![\w(])/g;
+const notCode = (dir) => /(?:^|\/)(?:\.godot|node_modules|__pycache__|addons)$/.test(dir);
 const CODE_FOLDERS = ["scripts", "tests", "tools", "sketches/core-loop", ".agents", ".claude"];
 
 async function checkNamedFiles(docs, files) {
@@ -191,7 +191,7 @@ async function checkNamedFiles(docs, files) {
       for (let i = 0; i < parts.length; i++) paths.add(parts.slice(i).join("/"));
     }
   for (const { file, line, name } of named)
-    if (!paths.has(name) && !(await docs.hasFile(name)))
+    if (!name.startsWith("artifacts/") && !paths.has(name) && !(await docs.hasFile(name)))
       docs.fail("named-files", file, line, `names ${name}, which is not in the repository`);
   return named.length;
 }

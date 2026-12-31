@@ -1,19 +1,20 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+const NO_SECRET = "a workflow of this public repository gets no secret";
 const RULES = [
   [
     /\bpull_request_target\b/,
     "pull_request_target runs a stranger's branch with our rights: use pull_request",
   ],
+  [/\bsecrets\s*(?:\.(?!GITHUB_TOKEN\b)|\[)|\(\s*secrets\s*\)/, NO_SECRET],
+  [/\bsecrets["']?\s*:\s*inherit\b/, NO_SECRET],
   [
-    /\$\{\{[^}]*\bsecrets\b(?!\.GITHUB_TOKEN\b)/,
-    "a workflow of this public repository gets no secret",
+    /runs-on.*\bself-hosted\b|^\s*-\s*["']?self-hosted\b/,
+    "never run this public repository's jobs on a machine of ours",
   ],
-  [/^\s*secrets\s*:\s*inherit\b/, "a workflow of this public repository gets no secret"],
-  [/\bself-hosted\b/, "never run this public repository's jobs on a machine of ours"],
 ];
-const USES = /^\s*(?:-\s*)?uses:\s*["']?([^\s"'#]+)/;
+const USES = /(?:^|[\s{,])["']?uses["']?\s*:\s*["']?([^\s"'#,}]+)/;
 const PINNED = /@[0-9a-f]{40}$|^docker:\/\/.+@sha256:[0-9a-f]{64}$/;
 
 export function workflowFindings(file, text) {

@@ -223,11 +223,13 @@ test("L79: object decoding, other programs, links and the whole clock keep to th
     "OS.shell_open(address)",
     "Engine.time_scale = 0.05",
     "Engine.time_scale *= 0.5",
+    'Engine.set("time_scale", 0.1)',
+    "worker.start(OS.execute)",
   ].join("\n");
   const at = (rel, text) => lintOutsideReach("f.gd", rel, text).map((f) => [f.rule, f.line]);
   assert.deepEqual(
     at("src/combat/x.gd", bad),
-    [1, 2, 3, 4, 5].map((n) => ["L79", n]),
+    [1, 2, 3, 4, 5, 6, 7].map((n) => ["L79", n]),
   );
   assert.deepEqual(at("src/game.gd", "Engine.time_scale = base * scale"), []);
   const clean = [
@@ -235,6 +237,7 @@ test("L79: object decoding, other programs, links and the whole clock keep to th
     "if Engine.time_scale == 1.0:",
     "# never write Engine.time_scale = 0.1",
     'say("OS.execute(x)")',
+    "func get_var(name):",
   ].join("\n");
   assert.deepEqual(at("src/combat/x.gd", clean), []);
 });

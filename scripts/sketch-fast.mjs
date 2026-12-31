@@ -2279,7 +2279,8 @@ export function uncommittedCode(status) {
   return status
     .split("\n")
     .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|py|sh)"?$/.test(line))
-    .map((line) => line.slice(3));
+    .map((line) => line.slice(3))
+    .filter((file) => !file.startsWith("artifacts/"));
 }
 
 export function unseenWork(loose, committed) {
@@ -2377,7 +2378,7 @@ async function runMain(registerCleanup) {
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const loose = namedMode
     ? []
-    : uncommittedCode(gitOptional(["status", "--porcelain"], { trim: false }) ?? "");
+    : uncommittedCode(gitOptional(["status", "--porcelain", "-uall"], { trim: false }) ?? "");
   const unseen = unseenWork(loose, changedPaths.length);
   if (unseen) console.error(unseen.text);
   if (unseen?.stop) process.exit(2);
