@@ -93,20 +93,25 @@ func _check_lamp_cages(arena: Node3D) -> void:
 		var painted := false
 		var screen_colours := false
 		if material is StandardMaterial3D:
-			colour = material.albedo_color
-			lit = material.emission_enabled
-			painted = material.vertex_color_use_as_albedo
-			screen_colours = material.vertex_color_is_srgb
-		elif material is ShaderMaterial and material.shader == ClearViewProps.PAINT:
-			colour = material.get_shader_parameter("paint")
-			lit = material.get_shader_parameter("energy") != 0.0
-			painted = material.get_shader_parameter("vertex_paint")
-			screen_colours = material.get_shader_parameter("vertex_srgb")
+			var plain: StandardMaterial3D = material
+			colour = plain.albedo_color
+			lit = plain.emission_enabled
+			painted = plain.vertex_color_use_as_albedo
+			screen_colours = plain.vertex_color_is_srgb
+		elif material is ShaderMaterial:
+			var paint_of: ShaderMaterial = material
+			if paint_of.shader != ClearViewProps.PAINT:
+				loud += PackedStringArray(["a material this check cannot read"])
+				continue
+			colour = paint_of.get_shader_parameter("paint")
+			lit = paint_of.get_shader_parameter("energy") != 0.0
+			painted = paint_of.get_shader_parameter("vertex_paint")
+			screen_colours = paint_of.get_shader_parameter("vertex_srgb")
 		else:
-			loud.append("a material this check cannot read")
+			loud += PackedStringArray(["a material this check cannot read"])
 			continue
 		if lit:
-			loud.append("lit")
+			loud += PackedStringArray(["lit"])
 			continue
 		var paints := [Color.WHITE]
 		if painted:
@@ -115,8 +120,9 @@ func _check_lamp_cages(arena: Node3D) -> void:
 		for paint: Color in paints:
 			var shown := (base * (paint.srgb_to_linear() if screen_colours else paint)).linear_to_srgb()
 			if shown.v > 0.83 or shown.s > 0.65:
-				loud.append("#" + shown.to_html(false))
+				loud += PackedStringArray(["#" + shown.to_html(false)])
 				break
+	@warning_ignore("return_value_discarded")
 	t.check("mast lamp cages show a muted, unlit colour", not lamps.is_empty() and loud.is_empty(),
 		"%d lamps, loud: %s" % [lamps.size(), ", ".join(loud)])
 

@@ -8,7 +8,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # Keep the last wet seam inside the marked runoff at 41.75 m.
 const WATER_EDGE := 41.5
-const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Parts := preload("res://src/presentation/brindle_parts.gd")
 const Perch := preload("res://src/presentation/brindle_perch.gd")
 var chair := Perch.new()

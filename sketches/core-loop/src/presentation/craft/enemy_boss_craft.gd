@@ -479,14 +479,14 @@ static func quench_vent_basin(radius: float) -> ArrayMesh:
 
 # The still water in a vent of the bowl. Its shader reads the place on the disc, no picture coordinates.
 static func bowl_vent_pool(radius: float) -> ArrayMesh:
-	return _cached("bowl_vent_pool:%.2f" % radius, func(surfaces: Dictionary, order: Array[String]):
+	return _cached("bowl_vent_pool:%.2f" % radius, func(surfaces: Dictionary, order: Array[String]) -> void:
 		_bevel_cyl(_slot_st(surfaces, order, "pool"), Vector3.ZERO, radius, radius, 0.02, 48, 0.004)
 	)
 
 
 # The pale iron frame that lies round it, bolted down.
 static func bowl_vent_rim(inner: float, outer: float) -> ArrayMesh:
-	return _cached("bowl_vent_rim:%.2f:%.2f" % [inner, outer], func(surfaces: Dictionary, order: Array[String]):
+	return _cached("bowl_vent_rim:%.2f:%.2f" % [inner, outer], func(surfaces: Dictionary, order: Array[String]) -> void:
 		var st := _slot_st(surfaces, order, "rim")
 		_bevel_ring(st, Vector3.ZERO, inner, outer, 0.154, 48, 0.036, 0.4)
 		_bolt_ring(st, Vector3(0.0, 0.085, 0.0), (inner + outer) * 0.5, 12, 0.055, 0.04)
@@ -495,7 +495,7 @@ static func bowl_vent_rim(inner: float, outer: float) -> ArrayMesh:
 
 # The work lamp on a crane mast. Surface 0 is the glass, surface 1 its iron cap, foot and guard bars.
 static func bowl_mast_lamp(radius: float) -> ArrayMesh:
-	return _cached("bowl_mast_lamp:%.2f" % radius, func(surfaces: Dictionary, order: Array[String]):
+	return _cached("bowl_mast_lamp:%.2f" % radius, func(surfaces: Dictionary, order: Array[String]) -> void:
 		_bevel_cyl(_slot_st(surfaces, order, "glass"), Vector3.ZERO, radius * 0.86, radius * 0.78, radius * 2.0, 12, radius * 0.24)
 		var iron := _slot_st(surfaces, order, "iron")
 		_bevel_cyl(iron, Vector3.UP * radius * 1.12, radius * 1.12, radius * 0.7, radius * 0.34, 12, radius * 0.08)
@@ -508,7 +508,7 @@ static func bowl_mast_lamp(radius: float) -> ArrayMesh:
 
 # One flat sheet that faces up: stone behind the bowl's bank, where the bank is cut away before the lens.
 static func bowl_bank_lining(side: float) -> ArrayMesh:
-	return _cached("bowl_bank_lining:%.2f" % side, func(surfaces: Dictionary, order: Array[String]):
+	return _cached("bowl_bank_lining:%.2f" % side, func(surfaces: Dictionary, order: Array[String]) -> void:
 		var h := side * 0.5
 		_add_quad(_slot_st(surfaces, order, "stone"), Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(h, 0.0, h), Vector3(-h, 0.0, h), Vector3.UP, Color.WHITE)
 	)

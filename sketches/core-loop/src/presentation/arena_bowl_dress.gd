@@ -2,7 +2,6 @@ extends RefCounted
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
-const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
