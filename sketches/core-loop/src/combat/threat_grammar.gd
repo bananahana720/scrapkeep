@@ -105,8 +105,9 @@ const SHELL_AREA_ALPHA := 0.24
 const LENS_CLEAR := 1.0
 const LENS_FULL := 3.0
 const RAIL_ALPHA := 0.7
-const OWNER_STEP := PI / 6.0
 const OWNER_SPACING := 4.0
+# Round a full circle never fewer than these, or its rim shows no owner.
+const OWNER_LEAST := 4
 # How far a tooth goes in from the rim, and half its width. Never out: nothing hits there.
 const OWNER_IN := 2.0
 const OWNER_HALF := 0.3
@@ -1037,19 +1038,30 @@ static func _owner_ticks(d: Dictionary, grow: float) -> PackedVector3Array:
 		return tris
 	var c: Vector3 = d["centre"]
 	var r: float = d["r_out"]
-	var a0: float = d["a0"]
 	var a1: float = d["a1"]
 	if d.has("fine_lines") and int(d["type"]) == Type.WAVE and not is_full(d):
 		# Only the stop stays on the rim for the entire sweep.
 		return _spoke(c, a1, r - _owner_depth(r), r, OWNER_HALF + grow)
-	var count := int(floor(absf(a1 - a0) / OWNER_STEP + 0.001))
+	var within: float = d["r_in"]
+	var deep := _owner_depth((r - within) * 0.5 if within > 0.0 else r)
+	_rim_teeth(tris, d, r, r - deep, grow)
+	# Whoever stands inside a ring sees its inner rim, not the far one.
+	if within > 0.0:
+		_rim_teeth(tris, d, within, within + deep, grow)
+	return tris
+
+
+# As far apart as on a lane: by the angle they crowd a small circle and get lost on a wide one.
+static func _rim_teeth(tris: PackedVector3Array, d: Dictionary, rim: float, tip: float, grow: float) -> void:
+	var a0: float = d["a0"]
+	var a1: float = d["a1"]
+	var step := TAU / maxf(OWNER_LEAST, roundf(TAU * rim / OWNER_SPACING))
+	var count := int(floor(absf(a1 - a0) / step + 0.001))
 	var sweep := signf(a1 - a0) if a1 != a0 else 1.0
 	for i in count + (0 if is_full(d) else 1):
-		var a := a0 + sweep * OWNER_STEP * i
-		if _is_open(d.get("open", []), a):
-			continue
-		_seg(tris, _at(c, a, r - _owner_depth(r)), _at(c, a, r), OWNER_HALF + grow)
-	return tris
+		var a := a0 + sweep * step * i
+		if not _is_open(d.get("open", []), a):
+			_seg(tris, _at(d["centre"], a, tip), _at(d["centre"], a, rim), OWNER_HALF + grow)
 
 
 static func _radial_chevrons(c: Vector3, r: float, grow: float) -> PackedVector3Array:

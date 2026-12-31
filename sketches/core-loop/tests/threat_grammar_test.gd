@@ -237,6 +237,17 @@ func _check_stances() -> void:
 	_report("a boss's teeth on a narrow lane keep apart in the middle", nearest > 0.7 and nearest < 1.2,
 		"%.2f m from the middle of a lane 1.6 m to each side" % nearest)
 	narrow.free()
+	for size: Vector2 in [Vector2(0.0, 3.4), Vector2(16.0, 21.0), Vector2(27.0, 44.0)]:
+		var ring := Hazard.new()
+		ring.struck_by = String(Worlds.BOSSES.values()[0]["kind"])
+		ring.ground = func(_p: Vector3) -> float: return 0.0
+		ring.commit_annulus("ring", Threat.Type.INSTANT, Vector3.ZERO, size, 1.8, 2.5, 6.0)
+		_world.add_child(ring)
+		var drawn: PackedVector3Array = _mark(ring.descriptor(), "owner")["tris"]
+		var teeth := drawn.size() / 6.0
+		_report("a boss's teeth stand as far apart on a mark of %.1f to %.1f m as on a lane" % [size.x, size.y],
+			absf(TAU * (size.x + size.y) / teeth - Threat.OWNER_SPACING) < 0.8, "%.0f teeth" % teeth)
+		ring.free()
 	for node in [lift, mine]:
 		node.free()
 
