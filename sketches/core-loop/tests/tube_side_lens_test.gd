@@ -5,7 +5,7 @@ extends SceneTree
 # from its place outside. The lens walks there:
 # - with the look along the roll it does not step against the ball after the change, in its own directions
 # - with that look, and with one far to a side, the ball is hidden no longer than by a lens that steps there at once
-# Not asked: with the look to a side the lens still steps where the wall hides the ball on its walk. The
+# Not asked: with the look to a side the lens still steps once the wall has hidden the ball for two pictures of its walk. The
 # longest of those is printed.
 # Plants: a lens that does not walk through the mouth steps by metres, and one that stays where it was leaves the ball
 # hidden behind the wall.
