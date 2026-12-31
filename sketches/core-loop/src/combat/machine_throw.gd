@@ -20,12 +20,16 @@ const FAR_M := 24.0
 const NEAR_M := 20.0
 const BEFORE := 0.2
 const ROLLS_MPS := 3.0
+# A blow that counts as a ram but came from farther than this, such as a blast, rings nothing.
+const TOUCHES_M := 3.0
 # m/s over the ball's own speed, off and on the beat.
 const PLAIN_MPS := 6.0
 const BEAT_MPS := 13.0
 const LEAST_MPS := 18.0
 const BEAT_HITS := 2.5
 const LIFT_MPS := 2.0
+const ASIDE_MPS := 14.0
+const ASIDE_AHEAD := 0.6
 # A wreck stays this many seconds in the air once it is thrown.
 const FLIES_S := 1.1
 # It goes for the machine nearest the line of sight, if one stands within this angle of it, or straight on.
@@ -92,13 +96,13 @@ static func pin_damage(speed: float) -> float:
 
 
 func clear() -> void:
-	ringing = null
+	_let_go()
 	_flying.clear()
 
 
 # A ram, told before it does its damage.
 func rammed(enemy: EnemyBase) -> void:
-	if not on() or not enemy.lets_through() or enemy.is_dead():
+	if not on() or not enemy.lets_through() or enemy.is_dead() or enemy.global_position.distance_to(player.ball_position()) > Tuning.RADIUS + enemy.radius + TOUCHES_M:
 		return
 	_ring(enemy, {})
 	# It starts no blow of its own while the player has it.
@@ -136,6 +140,7 @@ func _let_go() -> void:
 		return
 	if ringing.held:
 		_set_down(ringing)
+		_make_way(ringing)
 	if ringing.wreck.has("rides"):
 		ringing.wreck["left"] = 0.0
 		var _rode: bool = ringing.wreck.erase("rides")
@@ -162,6 +167,22 @@ func step(delta: float) -> void:
 		_ride(delta, line)
 
 
+# Whether the ball rolls toward it. A ball that a heavy machine threw back must not have it pulled through itself.
+func _ahead() -> bool:
+	var rolls := player.state.velocity.slide(Vector3.UP)
+	return rolls.length() > ROLLS_MPS and (ringing.at() - player.ball_position()).dot(rolls) > 0.0
+
+
+# One that nobody threw falls beside the ball's way, or the ball would ram it a second time.
+func _make_way(held: Ring) -> void:
+	if not is_instance_valid(held.enemy) or held.enemy.is_dead():
+		return
+	var rolls := player.state.velocity.slide(Vector3.UP).normalized()
+	var side := rolls.cross(Vector3.UP)
+	var off := held.enemy.global_position - player.ball_position()
+	held.enemy.redirect_knock((side if off.dot(side) >= 0.0 else -side) + rolls * ASIDE_AHEAD, ASIDE_MPS, LIFT_MPS)
+
+
 func _set_down(held: Ring) -> void:
 	if is_instance_valid(held.enemy):
 		held.enemy.clear_field_velocity()
@@ -172,11 +193,17 @@ func _set_down(held: Ring) -> void:
 func _ride_alive(delta: float, sight: Vector3) -> void:
 	var enemy := ringing.enemy
 	if not ringing.held:
-		if enemy.knocked_speed() > player.state.velocity.length() or enemy.is_big_body():
+		if enemy.knocked_speed() > player.state.velocity.length() or enemy.is_big_body() or not _ahead():
 			return
 		ringing.held = true
 		enemy.end_throw()
+		# What it was about to do is off.
+		enemy.knockdown(ringing.left, Vector3.UP, 0.01)
 		player.hold_ahead(enemy)
+	elif not _ahead():
+		_set_down(ringing)
+		ringing.held = false
+		return
 	enemy.apply_field_velocity(_along(delta, sight), 0.0, 0.0, 0.05)
 	enemy.velocity.y = clampf((player.ball_position().y + OVER_M - enemy.global_position.y) / CATCH_UP_S, -CATCH_UP_MPS, CATCH_UP_MPS)
 
@@ -186,7 +213,10 @@ func _ride(delta: float, sight: Vector3) -> void:
 	var hulk := ringing.wreck
 	var speed: Vector3 = hulk["vel"]
 	var left: float = hulk["left"]
-	if hulk.has("rides") or left <= delta * 2.0 or speed.length() <= Weapons.PIN_MIN_SPEED + 1.0:
+	if not _ahead():
+		if hulk.has("rides"):
+			_let_go()
+	elif hulk.has("rides") or left <= delta * 2.0 or speed.length() <= Weapons.PIN_MIN_SPEED + 1.0:
 		hulk["rides"] = true
 		hulk["left"] = 1.0
 		hulk["vel"] = _along(delta, sight)

@@ -2166,6 +2166,7 @@ func _physics_process(delta: float) -> void:
 	var seen: Context = ctx
 	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
+		machine_throw.clear()
 		return
 	_clock += delta
 	_since_slingshot += delta
@@ -6126,6 +6127,8 @@ func _take_wreck(enemy: EnemyBase) -> void:
 	var way := rolls.slide(Vector3.UP)
 	var hulk := bowl_hulk(enemy, way, maxf(way.length(), Weapons.PIN_MIN_SPEED + 1.0))
 	if not hulk.is_empty():
+		# It hits nothing until it is thrown: only a ram sends a wreck on by itself.
+		hulk["rides"] = true
 		machine_throw.wrecked(enemy, hulk)
 
 

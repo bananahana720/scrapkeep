@@ -15,6 +15,7 @@ const BEAT_S := 0.4
 const WAIT_S := 0.3
 const ROW_M := 4.0
 
+var _weak := false
 var _source := Hands.Scripted.new()
 var _since_beat := 0.0
 var _hit: Array[int] = []
@@ -34,19 +35,22 @@ func _all() -> void:
 	_game.events.machine_thrown.connect(func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void: _threw.append(on_beat))
 	for hz: int in _rates():
 		Engine.physics_ticks_per_second = hz
+		# To the right the ram wrecks the machine, so its wreck is thrown.
 		for side: float in [-30.0, 40.0]:
-			var label := "%d Hz, %.0f degrees aside: " % [hz, side]
+			_weak = side > 0.0
+			var label := "%d Hz, %s, %.0f degrees aside: " % [hz, "a wreck" if _weak else "a machine", side]
 			var idle := await _play(hz, side, 0.0, "")
 			_t.check(label + "without a press nothing is thrown", idle.threw.is_empty())
 			var held := await _play(hz, side, 0.0, "held")
 			_t.check(label + "held fire throws nothing", held.threw.is_empty(), str(held.threw))
 			var beat := await _play(hz, side, 0.0, "press")
 			_t.check(label + "a press after a ram throws the machine", beat.threw == [true], str(beat.threw))
-			_t.check(label + "on the beat it goes through several and wrecks", beat.row >= 2 and beat.wrecked >= 1, "%d met, %d wrecked" % [beat.row, beat.wrecked])
+			_t.check(label + "on the beat it goes through several and wrecks", beat.row >= 2 and beat.wrecked >= 2, "%d met, %d wrecked" % [beat.row, beat.wrecked])
 			_t.check(label + "the throw does not touch the ball", beat.going.distance_to(idle.going) < 0.6, "%s and %s" % [beat.going, idle.going])
 			var off := await _play(hz, side, BEAT_S * 0.5, "press")
 			_t.check(label + "off the beat it is thrown too", off.threw == [false], str(off.threw))
-			_t.check(label + "and stops in the first machine", off.row >= 1 and off.first and off.wrecked < beat.wrecked, "%d met, %d wrecked" % [off.row, off.wrecked])
+			_t.check(label + "and stops in the first machine", off.row >= 1 and off.first and off.row < beat.row and off.wrecked < beat.wrecked, "%d met, %d wrecked" % [off.row, off.wrecked])
+		await _thrown_back(hz)
 	_window()
 
 
@@ -65,6 +69,8 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 	_clear_away()
 	var spot := _spot("open")
 	var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+	if _weak:
+		first.hp = 5.0
 	for i in 2:
 		await physics_frame
 	_since_beat = since
@@ -102,6 +108,38 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 	var struck := ids.filter(func(id: int) -> bool: return id in _hit)
 	return {"threw": _threw.duplicate(), "row": struck.size(), "first": not ids.is_empty() and ids[0] in struck, "going": going,
 		"wrecked": struck.filter(func(id: int) -> bool: return not is_instance_id_valid(id) or instance_from_id(id).is_dead()).size()}
+
+
+# A heavy machine that lives throws the ball back. It is not pulled after the ball, and the ball meets it once.
+func _thrown_back(hz: int) -> void:
+	var ends: Array[Vector3] = []
+	var nearest := INF
+	for dial: float in [0.0, 1.0]:
+		ChallengeDials.set_overrides({"beat.answer": dial}, true)
+		_source.hold = {}
+		_game.player.reset_to(_spot("open"))
+		_clear_away()
+		var spot := _spot("open")
+		var heavy: Node3D = _game.ctx.spawner.spawn_enemy("ballast_heavy", spot + Vector3(0.0, 30.0, 9.0))
+		heavy.max_hp = 100000.0
+		heavy.hp = heavy.max_hp
+		heavy.set_physics_process(false)
+		_stand(heavy, spot.x, spot.z + 9.0)
+		for i in 2:
+			await physics_frame
+		_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
+		var met := false
+		for i in 2 * hz:
+			await physics_frame
+			if not met and heavy.hp < heavy.max_hp:
+				met = true
+				heavy.set_physics_process(true)
+			if met and dial > 0.0 and i > hz * 0.7:
+				nearest = minf(nearest, heavy.global_position.distance_to(_game.player.ball_position()))
+		ends.append(_game.player.state.velocity)
+	ChallengeDials.set_overrides({"beat.answer": 1.0}, true)
+	_t.check("%d Hz, a ball that a heavy machine threw back rolls on as it would" % hz, ends[1].distance_to(ends[0]) < 1.5 and nearest > 3.0,
+		"%s and %s, %.1f m apart at least" % [ends[0], ends[1], nearest])
 
 
 func _window() -> void:
