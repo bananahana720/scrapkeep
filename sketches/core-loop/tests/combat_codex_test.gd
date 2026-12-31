@@ -4,6 +4,7 @@ extends SceneTree
 const TailLoader := preload("res://src/combat/tail_loader.gd")
 const Pourer := preload("res://src/combat/pourer.gd")
 const PowderCar := preload("res://src/combat/powder_car.gd")
+const BigDrum := preload("res://src/combat/big_drum.gd")
 const Toller := preload("res://src/combat/toller.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
@@ -309,7 +310,14 @@ func _crew_machine_tricks(home: Vector3) -> void:
 	for i in 40:
 		var _on := bell._live(1.0 / 60.0)
 	_report("bell_tip", known.has("bell_tip") and bell.toppled >= 1, "a rammed bell's ring laid its own crew flat (%d)" % bell.toppled)
-	for unit: Node3D in [tail, pot, car, bell, mate]:
+	var drum := _w9_spawn("big_drum", home + Vector3(-30.0, 0.0, 30.0)) as BigDrum
+	drum._throw = Vector3(0.0, 0.0, 16.0)
+	drum._jump_left = BigDrum.JUMP_S
+	drum._listen(true)
+	_game.events.jumped.emit(false)
+	_report("drum_vault", known.has("drum_vault") and drum.vaults == 1, "a jump as the drum's skin threw the ball (%d)" % drum.vaults)
+	_game.player.reset_to(home)
+	for unit: Node3D in [tail, pot, car, bell, mate, drum]:
 		unit.queue_free()
 
 
