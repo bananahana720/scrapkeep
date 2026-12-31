@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
-// Teeth of a ring round an open core, always seen flat on. They stand up one after the other, and close to one whole ring.
+// Teeth of a ring round an open core, always seen flat on. They stand up one after the other, the first with the first hit, and close to one whole ring.
 uniform vec4 mine : source_color;
 uniform vec4 edge : source_color;
 uniform float stored;
@@ -24,7 +24,7 @@ void fragment() {
 	float r = length(at);
 	float turn = fract(atan(at.x, -at.y) / TAU + 1.0) * TEETH;
 	bool whole = stored > 0.999;
-	bool stands = whole || floor(turn) < floor(stored * TEETH + 0.001);
+	bool stands = whole || floor(turn) < ceil(stored * TEETH - 0.001);
 	// The gap between two teeth in the measure of the ring, so that it is as wide outside as inside.
 	float side = whole ? 1.0 : (0.5 - abs(fract(turn) - 0.5)) * TAU * r / TEETH - 0.03;
 	float inside = min(min(OUTER - r, r - (whole ? INNER - 0.06 : INNER)), side);

@@ -427,7 +427,7 @@ const WEIGHT_EXEMPT := {
 	"enemy_fell": "Its own fall deals no damage; the thud and the dust are juice.gd's.",
 	"enemy_walled": "A thrown body stopped by a wall deals no damage; its thud, dust and stagger are juice.gd's and enemy.gd's.",
 	"launched": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
-	"core_loaded": "The open core's own light owns it; the blow that uses it is posture_changed.",
+	"core_loaded": "The ring round the open core owns it; the blow that uses it is posture_changed.",
 	"line_skill_loaded": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"line_state_changed": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"milestone_won": "Reward and economy ladders own the cue; rewards never stop time.",
