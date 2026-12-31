@@ -16,6 +16,9 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+@warning_ignore_start("return_value_discarded")
+
+
 func _run() -> void:
 	var probes: Array[String] = []
 	_find("res://src", probes)
@@ -38,10 +41,13 @@ func _run() -> void:
 	air.ambient_light_energy = 0.28
 	air.ambient_light_sky_contribution = 0.25
 	var out := HallLight.mixed(air, 0.0)
-	_t.check("at the wall nothing jumps", (out.color as Color).is_equal_approx(air.ambient_light_color)
+	var near: Color = out.color
+	_t.check("at the wall nothing jumps", near.is_equal_approx(air.ambient_light_color)
 		and is_equal_approx(out.energy, 0.28) and is_equal_approx(out.sky, 0.25))
 	var deep := HallLight.mixed(air, 1.0)
-	var light: Color = (deep.color as Color).srgb_to_linear() * float(deep.energy)
+	var energy: float = deep.energy
+	var far: Color = deep.color
+	var light := far.srgb_to_linear() * energy
 	var walls := HallLight.LIGHT.srgb_to_linear()
 	_t.check("inside only the walls give light", absf(light.r - walls.r) < 0.001 and absf(light.g - walls.g) < 0.001
 		and absf(light.b - walls.b) < 0.001 and deep.sky == 0.0)
@@ -50,6 +56,9 @@ func _run() -> void:
 	_t.check("the walls' own shader has the same light and the same depth",
 		shader.contains("hall_ambient : source_color = " + said) and shader.contains("/ %.1f, 0.0, 1.0)" % HallLight.BLEND_M))
 	quit(_t.verdict())
+
+
+@warning_ignore_restore("return_value_discarded")
 
 
 func _find(folder: String, found: Array[String]) -> void:
