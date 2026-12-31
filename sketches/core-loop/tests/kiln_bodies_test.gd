@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-cold-kiln -> [each part of it takes its own heat]
 # PLANT --plant-door-vanishes -> [a door that gives way falls in lumps, outward, and stays down]
 # PLANT --plant-early-shards -> [a stack of boxes falls whole and breaks where it lands]
+# PLANT --plant-few-embers -> [fire shows in rows all round the crater]
 # PLANT --plant-low-vault -> [the great kiln leaves its road to the ball]
 
 # A bottle kiln is drawn as a built thing, and where the ball meets its wall (presentation/kiln_bodies.gd against
@@ -225,5 +226,12 @@ func _road(t: T) -> void:
 							wrong += 1
 							where = here
 	works.free()
+	# In each of twelve directions from the middle there are several.
+	var ways := PackedInt32Array()
+	var _sized := ways.resize(12)
+	for at in Road.embers(Road.crests(land), land):
+		if not T.plant_active("--plant-few-embers"):
+			ways[floori(fposmod(atan2(at.x, at.z), TAU) / TAU * 12.0)] += 1
+	var _r3 := t.check("fire shows in rows all round the crater", Array(ways).min() >= 5, str(ways))
 	var _r1 := t.check("the great kiln stands over the deep part of its road", chambers >= LEAST_CHAMBERS, "%d chambers" % chambers)
 	var _r2 := t.check("the great kiln leaves its road to the ball", wrong == 0, "%d points in the way, one at %s" % [wrong, where])
