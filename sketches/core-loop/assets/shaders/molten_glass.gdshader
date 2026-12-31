@@ -10,6 +10,10 @@ uniform vec3 straw : source_color = vec3(1.0, 0.80, 0.36);
 uniform vec3 ember : source_color = vec3(1.0, 0.40, 0.07);
 uniform vec3 chill : source_color = vec3(0.23, 0.095, 0.05);
 uniform float motion = 1.0;
+// Which way it is swung aside, in its own widths, by the wind of a ball that goes by.
+instance uniform vec3 push = vec3(0.0);
+// 1 while it is small and still hangs together at the neck like a pear, 0 when it is round.
+instance uniform float pear = 0.0;
 
 varying vec3 at;
 varying vec3 eye;
@@ -21,10 +25,18 @@ void vertex() {
 	float t = TIME * motion + own * 40.0;
 	// It hangs from its neck: what is farthest from that sinks and swings the most, and never quite settles.
 	float loose = smoothstep(-0.45, 0.45, VERTEX.y - 0.6 * VERTEX.z);
-	float sag = 0.055 + 0.028 * sin(t * 1.3);
-	VERTEX.y -= sag * loose;
-	VERTEX.x += 0.035 * sin(t * 0.9 + 1.0) * loose;
-	VERTEX.xz *= 1.0 + 0.045 * sin(t * 1.3 + VERTEX.y * 3.0) * (1.0 - abs(VERTEX.y) * 1.6);
+	vec3 axis = normalize(vec3(0.0, 0.46, -0.38));
+	float along = dot(VERTEX, axis);
+	VERTEX -= (VERTEX - axis * along) * pear * 0.52 * (1.0 - smoothstep(-0.40, 0.30, along));
+	VERTEX += axis * pear * 0.12 * loose;
+	// Four and a half swings in six seconds. The far end comes a quarter of a second after the neck.
+	float late = t * 4.4 - 1.1 * loose;
+	VERTEX.y -= (0.060 + 0.022 * sin(late)) * loose;
+	VERTEX.x += 0.030 * sin(late * 0.5 + 1.0) * loose;
+	VERTEX.xz *= 1.0 + 0.030 * sin(late + VERTEX.y * 3.0) * (1.0 - abs(VERTEX.y) * 1.6);
+	// Pushed aside it bends from the neck, and sinks as far as that takes it.
+	VERTEX += push * loose * (0.5 + 0.5 * loose);
+	VERTEX.y -= dot(push, push) * 0.6 * loose;
 	at = VERTEX;
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 }

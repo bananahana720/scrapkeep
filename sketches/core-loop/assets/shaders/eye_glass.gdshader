@@ -14,6 +14,11 @@ uniform vec3 below : source_color = vec3(1.0, 0.76, 0.46);
 uniform vec3 night : source_color = vec3(0.17, 0.33, 0.36);
 // 0.12 at rest, up to 3 when a blow lights the shaft.
 uniform float light = 0.12;
+// How much of a blow is left, 1 to 0, and how much there was. The light runs from the middle to the rim, and leaves the rim first.
+uniform float share = 0.0;
+uniform float peak = 1.0;
+// From one end of a blow to the other, in the time the light takes to the rim.
+uniform float runs = 5.0;
 
 varying vec3 at;
 varying vec3 eye;
@@ -58,7 +63,10 @@ void fragment() {
 	vec2 floor_at = at.xz + run * shaft_m;
 	float off = length(floor_at) / radius;
 	float fire = exp(-off * off * 1.6) * (0.65 + 0.6 * world_patch(floor_at * 0.45));
-	float lit = max(light, 0.0);
+	float front = (peak - share) * runs * 1.4;
+	float there = 1.0 - smoothstep(front - 0.30, front + 0.10, r);
+	float stays = smoothstep(r * 0.45, r * 0.45 + 0.30, share / max(peak, 0.01));
+	float lit = 0.12 + max(light - 0.12, 0.0) * there * stays;
 	vec3 deep = night * (0.75 + 1.1 * exp(-off * 1.2)) + below * fire * lit * 0.85;
 	vec3 iron = vec3(0.028, 0.027, 0.03);
 	vec3 seen = mix(deep, iron * 0.9 + below * 0.05 * lit, flank);

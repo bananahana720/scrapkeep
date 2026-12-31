@@ -92,9 +92,19 @@ func _run() -> void:
 	works.beat_struck(2)
 	view._process(1.0 / 60.0)
 	t.check("a beat lights the eye", _shine(pictures[5].material_override) > dark * 5.0)
+	# A ball goes by a bubble, first beside it and then into it.
+	ball.at = Vector3(3.5, 1, 296)
+	view._process(1.0 / 60.0)
+	for i in 20:
+		ball.at.z += 0.4
+		view._process(1.0 / 60.0)
+	var push: Variant = pictures[4].get_instance_shader_parameter("push")
+	t.check("hot glass swings aside from a ball that goes by", push is Vector3 and push.x < -0.03, str(push))
+	var puffs := _steam(view)
 	ball.at = Vector3(0, 1, 300)
 	go.call(0.1)
 	t.check("a burst bubble is gone", not pictures[4].visible)
+	t.check("and steams where it was", _steam(view) == puffs + 1, "%d clouds before, %d after" % [puffs, _steam(view)])
 	ball.at = Vector3(0, 1, 200)
 	works.rows[3].wait = 0.05
 	go.call(0.2)
@@ -148,6 +158,11 @@ func _edges(t: T) -> void:
 		var _r4 := t.check("the coals end there too, %s" % where, half_m.is_equal_approx(Vector2(half.x, half.z)))
 		bed.free()
 		works.free()
+
+
+# Clouds that are let off once.
+static func _steam(view: Node3D) -> int:
+	return view.get_children().filter(func(part: Node) -> bool: return part is GPUParticles3D and (part as GPUParticles3D).one_shot).size()
 
 
 # How much light a glass gives off, whatever it is painted with.

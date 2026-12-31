@@ -20,13 +20,29 @@ const PIECES_S := 1.3
 # So long the glass takes to be blown again, from this share of its size.
 const BLOWN_S := 0.9
 const BLOWN_FROM := 0.18
+# It is a pear until here and round from there on.
+const ROUND_FROM := 0.45
+# What is left on the pipe goes on glowing: dull after the first, clear after the second.
+const DULL_S := 1.2
+const CLEAR_S := 3.0
+const DULL := 0.35
+# A ball that goes by within so many metres swings the glass aside, by so much at most, in shares of its width.
+const WIND_M := 4.5
+const WIND_FROM_MS := 5.0
+const WIND_PER_MS := 0.9
+const SWINGS := 0.24
+# It swings back in 0.8 s, once over the middle.
+const STIFF := 62.0
+const DAMP := 5.5
 
-# For each bubble: its row "r", the glass "hot", what is "left" of it once it has burst, and how far it is "blown".
+# For each bubble: its row "r", the glass "hot", what is "left" of it once it has burst, how far it is "blown",
+# for how long that "cools", and how far it is pushed aside and how fast it swings.
 var _bubbles: Array[Dictionary] = []
 var _pieces: Array[GPUParticles3D] = []
 var _next := 0
 var _hall := GlassHall.new()
 var _ground := Callable()
+var _ball_was := Vector3.INF
 
 
 func _ready() -> void:
@@ -98,7 +114,7 @@ func _gather(r: Dictionary) -> MeshInstance3D:
 	for glass: MeshInstance3D in [hot, left]:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hot.transform = left.transform
-	_bubbles.append({"r": r, "hot": hot, "left": left, "blown": 1.0})
+	_bubbles.append({"r": r, "hot": hot, "left": left, "blown": 1.0, "cools": CLEAR_S, "push": Vector3.ZERO, "swings": Vector3.ZERO})
 	return hot
 
 
@@ -146,15 +162,59 @@ func _shatter(at: Vector3) -> void:
 
 func show_now(delta: float, at: Vector3) -> void:
 	_hall.show_now(delta, at)
+	var goes := (at - _ball_was) / maxf(delta, 0.0001) if _ball_was.is_finite() else Vector3.ZERO
+	_ball_was = at
 	for b in _bubbles:
 		var r: Dictionary = b.r
 		var left: MeshInstance3D = b.left
 		if left.visible != r.open:
 			left.visible = r.open
 			b.blown = 0.0
+			b.cools = 0.0
+			b.push = Vector3.ZERO
+			b.swings = Vector3.ZERO
+		if r.open:
+			_cool(b, delta)
+			continue
+		_swing(b, at, goes, delta)
 		if b.blown < 1.0 and not r.open:
 			b.blown = minf(1.0, b.blown + delta / BLOWN_S)
 			var hot: MeshInstance3D = b.hot
 			var share := lerpf(BLOWN_FROM, 1.0, smoothstep(0.0, 1.0, float(b.blown)))
+			hot.set_instance_shader_parameter("pear", 1.0 - smoothstep(ROUND_FROM, 1.0, float(b.blown)))
 			# It grows from the pipe's nose, not from its own middle.
 			hot.global_transform = glass_at(r).translated_local(NOSE * (1.0 - share)).scaled_local(Vector3.ONE * share)
+
+
+static func _cool(b: Dictionary, delta: float) -> void:
+	if b.cools >= CLEAR_S:
+		return
+	b.cools = minf(CLEAR_S, b.cools + delta)
+	var t: float = b.cools
+	var left: MeshInstance3D = b.left
+	left.set_instance_shader_parameter("warm", lerpf(1.0, DULL, t / DULL_S) if t < DULL_S else DULL * (1.0 - (t - DULL_S) / (CLEAR_S - DULL_S)))
+
+
+# The wind of a ball that passes takes it along and aside, away from the ball. Then it swings back.
+static func _swing(b: Dictionary, at: Vector3, goes: Vector3, delta: float) -> void:
+	var hot: MeshInstance3D = b.hot
+	var off := hot.global_position - at
+	off.y = 0.0
+	var speed := Vector2(goes.x, goes.z).length()
+	var near := 1.0 - off.length() / (WIND_M + hot.global_basis.x.length() * 0.5)
+	if near > 0.0 and speed > WIND_FROM_MS and speed < 200.0:
+		var way := off.normalized() + Vector3(goes.x, 0.0, goes.z) / speed
+		b.swings += hot.global_basis.orthonormalized().inverse() * way * near * speed * WIND_PER_MS * delta
+	var push: Vector3 = b.push
+	var swings: Vector3 = b.swings
+	if push.length_squared() + swings.length_squared() < 0.000001:
+		return
+	var part := minf(delta, 0.03)
+	swings += (-push * STIFF - swings * DAMP) * part
+	push = (push + swings * part).limit_length(SWINGS)
+	if push.length_squared() + swings.length_squared() < 0.00001:
+		push = Vector3.ZERO
+		swings = Vector3.ZERO
+	b.push = push
+	b.swings = swings
+	hot.set_instance_shader_parameter("push", push)

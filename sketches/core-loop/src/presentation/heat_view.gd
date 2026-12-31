@@ -18,6 +18,8 @@ const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
+# How hard a bubble steams when it bursts, 1 is a pool.
+const POPS := 0.4
 const STEAM_THIN_M := Vector2(6.0, 26.0)
 const FLAME_MPS := 6.0
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
@@ -72,6 +74,8 @@ func show_works(ball_ref, from: HeatWorks, ground := Callable()) -> void:
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
+	# Steam where a bubble bursts.
+	var _steams := works.popped.connect(_puff.bind(POPS))
 	works.burst.connect(func(at: Vector3) -> void:
 		for i in 5:
 			_puff(at + Vector3(sin(i * TAU / 5.0) * 7.0, 0.0, cos(i * TAU / 5.0) * 7.0), 1.0))

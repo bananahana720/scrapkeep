@@ -31,7 +31,7 @@ const SILL_M := 0.55
 const LAMP_BIG := 1.9
 const SEEN_M := 260.0
 const SMALL_SEEN_M := 130.0
-const GOING_S := 0.75
+const GOING_S := 1.15
 
 # The room that everything in the house takes, by the names of its pieces, in world metres.
 var stands: Dictionary[String, Array] = {}
