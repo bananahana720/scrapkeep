@@ -139,6 +139,9 @@ var terrain = null
 var paused := false
 var _held_by := {}
 var arrivals: Array[Dictionary] = []
+# Steps from one landing to the next. At 0 all whose time has come land at once.
+var land_every := 0
+var _land_wait := 0
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
 var crowd := {}
@@ -511,6 +514,30 @@ func _succeed(fallen: Dictionary, due: Array[Dictionary]) -> void:
 	heir["rank"] = PackMuster.promote(heir["rank"], fallen["rank"])
 
 
+# Whether somebody's time to land has come who does not stand yet.
+func still_landing() -> bool:
+	return arrivals.any(func(a: Dictionary) -> bool: return a["left"] <= 0.0)
+
+
+# Those who may land in this step. Making a machine takes a good part of a picture's time, so in the game a group comes
+# down one by one and each stays on its way until then. A leader goes first: if it falls out, the others can still inherit.
+func _whose_turn() -> Array[Dictionary]:
+	if land_every <= 0:
+		return arrivals.duplicate()
+	_land_wait -= 1
+	if _land_wait > 0:
+		return []
+	var first: Array[Dictionary] = []
+	for a in arrivals:
+		if a["left"] > 0.0:
+			continue
+		if bool(a.get("rank", {}).get("lead", false)):
+			return [a]
+		if first.is_empty():
+			first = [a]
+	return first
+
+
 func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := Vector2.ZERO,
 		forward := Vector2(0.0, 1.0), home_alive := {}) -> Array[Dictionary]:
 	stage_time += delta
@@ -524,7 +551,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	for a in arrivals:
 		a["left"] -= delta
 	var fallen: Array[Dictionary] = []
-	for a in arrivals.duplicate():
+	for a in _whose_turn():
 		if a["left"] <= 0.0:
 			arrivals.erase(a)
 			if a.has("home") and not home_live(a.home):
@@ -554,6 +581,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 				if a.has("perch"):
 					spawn["perch"] = a["perch"]
 				due.append(spawn)
+				_land_wait = land_every
 			else:
 				fallen.append(a)
 	for a in fallen:
@@ -1547,18 +1575,29 @@ static func facing(heading: Vector2, to: Vector2, cone: float) -> bool:
 	return heading == Vector2.ZERO or to == Vector2.ZERO or absf(heading.angle_to(to)) <= cone
 
 
-func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
+# Every spot a group may be sent to on these lines, in their order.
+static func spots_ahead(lines: Array, ball: Vector2, heading: Vector2) -> Array[Vector2]:
 	var ahead: Array[Vector2] = []
-	for line in _corridors.pilot_lines():
+	for line in lines:
 		for i in range(1, line.size()):
 			var a: Vector2 = line[i - 1]
 			var b: Vector2 = line[i]
-			var steps := maxi(1, int(a.distance_to(b) / LINE_STEP))
+			var long := a.distance_to(b)
+			# Every spot of this piece is nearer or further than a group may be.
+			var gap := Geometry2D.get_closest_point_to_segment(ball, a, b).distance_to(ball)
+			if gap > LINE_AHEAD.y + 0.1 or maxf(a.distance_to(ball), b.distance_to(ball)) < LINE_AHEAD.x - 0.1:
+				continue
+			var steps := maxi(1, int(long / LINE_STEP))
 			for k in steps:
 				var p := a.lerp(b, float(k + 1) / steps)
 				var d := p.distance_to(ball)
 				if d >= LINE_AHEAD.x and d <= LINE_AHEAD.y and facing(heading, p - ball, AHEAD_CONE):
 					ahead.append(p)
+	return ahead
+
+
+func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
+	var ahead := spots_ahead(_corridors.pilot_lines(), ball, heading)
 	if ahead.is_empty():
 		return Vector2.INF
 	for _i in TRIES:
@@ -1752,12 +1791,9 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
-	for line in _corridors.pilot_lines():
-		for i in range(1, line.size()):
-			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
-			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
-				return false
-	return not _over_a_wall(spot, ball)
+	@warning_ignore("unsafe_method_access")
+	var on_a_line: bool = _corridors.on_a_line(spot)
+	return not on_a_line and not _over_a_wall(spot, ball)
 
 
 func scale(key: String) -> float:
