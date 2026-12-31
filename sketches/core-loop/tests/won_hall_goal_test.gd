@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 timeout=300s
 # PLANT --plant-no-line -> [hall 1: the goal line asks for one of the arches]
 # PLANT --plant-no-lamp -> [hall 1: a lamp points to the place to go], [hall 2: a lamp points to the place to go]
+# PLANT --plant-under-speech -> [hall 2: the lamp keeps clear of the speech box]
 # PLANT --plant-aside -> [hall 1: the goal line stands in the middle, after a second win too]
 # PLANT --plant-early -> [hall 2: the first moments after the win stay quiet]
 # PLANT --plant-sent-back -> [hall 2: a ball that has left is not sent back]
@@ -24,7 +25,10 @@ const QUIET_S := 1.5
 const GUIDED_S := 3.5
 const WATCH_S := 5.0
 # Hall 2 clears the display for its last scene. The lamp stays through it, until the hall lets go.
-const SCENE_S := 8.0
+const SCENE_S := 9.0
+# From then on somebody speaks there, and the view turns until the way out lies left of the picture, where the box stands.
+const TURNS_S := 7.5
+const LEFT_RAD := deg_to_rad(75.0)
 const LEFT_S := 1.0
 # After a second win a card takes the line's place for a while. The watch ends after the line is back.
 const AGAIN_S := 5.5
@@ -92,9 +96,11 @@ func _hall(world: int) -> void:
 	var watched := 0
 	var unlit := 0
 	var unsaid := 0
+	var spoken := 0
+	var under := 0
 	for i in int((WATCH_S if world == 1 else SCENE_S) * HZ):
 		var goals := _goals()
-		_look_away(middle, goals)
+		_look_away(middle, goals, (PI - LEFT_RAD) * smoothstep(TURNS_S, SCENE_S, float(i) / HZ))
 		await physics_frame
 		if T.plant_active("--plant-no-line"):
 			_goal_line.hide()
@@ -106,20 +112,26 @@ func _hall(world: int) -> void:
 		elif at >= GUIDED_S and not goals.is_empty() and _game.flow.state_name() == "victory":
 			watched += 1
 			unlit += int(not _lamp())
+			var speech: Array = _game.get_node("Workshop").bubble.card_rects()
+			spoken += int(not speech.is_empty())
+			under += int(speech.any(_lamp_touches))
 			unsaid += int(_line() != Objectives.words("roll_gate"))
 			if world == 1:
 				_look_aside()
 	_t.check(tag + "the first moments after the win stay quiet", early == 0, "%.1f s with a sign" % (float(early) / HZ))
 	_t.check(tag + "there is a place to go to", watched >= HZ, "%.1f s" % (float(watched) / HZ))
 	_t.check(tag + "a lamp points to the place to go", unlit == 0, "%.1f s without" % (float(unlit) / HZ))
+	if world == 2:
+		_t.check(tag + "the lamp keeps clear of the speech box", spoken > 0 and under == 0,
+			"spoken for %.1f s, touched for %.1f s" % [float(spoken) / HZ, float(under) / HZ])
 	if world == 1:
 		_t.check(tag + "the goal line asks for one of the arches", unsaid == 0, "%.1f s without" % (float(unsaid) / HZ))
 
 
-func _look_away(middle: Vector3, goals: Array) -> void:
+func _look_away(middle: Vector3, goals: Array, turned := 0.0) -> void:
 	if not goals.is_empty():
 		_game.player.reset_to(middle, Vector3.ZERO)
-		_game.camera.snap(((middle - goals[0]) * Vector3(1.0, 0.0, 1.0)).normalized())
+		_game.camera.snap(((middle - goals[0]) * Vector3(1.0, 0.0, 1.0)).normalized().rotated(Vector3.UP, turned))
 
 
 # The second win in one game finds the line where the second fight had put it.
@@ -176,6 +188,14 @@ func _goals() -> Array:
 
 func _line() -> String:
 	return _goal_line.words if _goal_line.is_visible_in_tree() and _goal_line.modulate.a > 0.5 else ""
+
+
+func _lamp_touches(box: Rect2) -> bool:
+	var marks = _game.hud.edge_markers
+	if T.plant_active("--plant-under-speech"):
+		return true
+	return marks.shown().any(func(mark: Dictionary) -> bool:
+		return mark.has("dir") and box.intersects(marks.edge_footprint(mark["at"], mark["dir"], mark["size"])))
 
 
 func _lamp() -> bool:

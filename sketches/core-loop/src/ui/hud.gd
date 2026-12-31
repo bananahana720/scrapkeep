@@ -2392,6 +2392,26 @@ func objective_reading() -> Dictionary:
 		"step": -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
 
 
+# The panels a mark at the edge makes way for.
+func _signs_up() -> Array[Rect2]:
+	var signs: Array[Rect2] = []
+	for panel in corner_rects():
+		signs.append(panel.rect)
+	if not edge_markers.gate_points.is_empty():
+		signs.append_array(game.build.gates.keep_clear_rects())
+	var flourish = game.presentation.flourish if game.presentation != null else null
+	if flourish != null and flourish.playing:
+		signs.append_array(flourish.keep_clear_rects())
+	if way_picture.shown():
+		signs.append(way_picture.rect())
+	if miss_sign.shown():
+		signs.append(miss_sign.rect())
+	var crew = game.get_node_or_null("Workshop")
+	if crew != null:
+		signs.append_array(crew.bubble.card_rects())
+	return signs
+
+
 # The line for the arches a won fight offers, as after a Warden. It is empty until they stand.
 func _say_choice() -> void:
 	var goal := objective_reading()
@@ -2700,6 +2720,8 @@ func _process(delta: float) -> void:
 		carried_note.clear()
 		if choosing:
 			_say_choice()
+		if way_on:
+			edge_markers.sign_rects = _signs_up()
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.096 if flow_arena else 0.144
@@ -2747,22 +2769,7 @@ func _process(delta: float) -> void:
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		edge_markers.corner_rects.assign(instrument_display.corners())
-		var signs: Array[Rect2] = []
-		for panel in corner_rects():
-			signs.append(panel.rect)
-		if not edge_markers.gate_points.is_empty():
-			signs.append_array(game.build.gates.keep_clear_rects())
-		var flourish = game.presentation.flourish if game.presentation != null else null
-		if flourish != null and flourish.playing:
-			signs.append_array(flourish.keep_clear_rects())
-		if way_picture.shown():
-			signs.append(way_picture.rect())
-		if miss_sign.shown():
-			signs.append(miss_sign.rect())
-		var crew = game.get_node_or_null("Workshop")
-		if crew != null:
-			signs.append_array(crew.bubble.card_rects())
-		edge_markers.sign_rects = signs
+		edge_markers.sign_rects = _signs_up()
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
 		var world_stages: int = tbl.last_of(world) - tbl.first_of(world) + 1
