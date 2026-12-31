@@ -110,6 +110,7 @@ func _hangs(turn: float, speed: float, scrap: float) -> void:
 	pressure.strike = terrain.drop_point(ball.shown_position().x, ball.shown_position().z, 0.0)
 	pressure.warning = Pressure.WARN
 	var agrees := 1.0
+	var forward := 1.0
 	var arrows := 0
 	var off := 0.0
 	var held := true
@@ -121,6 +122,8 @@ func _hangs(turn: float, speed: float, scrap: float) -> void:
 		if tick > 3 and ways != Vector3.ZERO and ball.kit.hooked:
 			arrows += 1
 			agrees = minf(agrees, ways.dot(driver.held_pull(warden)["round"]))
+			var out_from := (ball.shown_position() - pressure.origin).slide(Vector3.UP).normalized()
+			forward = minf(forward, ways.dot(Vector3(-out_from.z, 0.0, out_from.x) * turn))
 		if tick >= roundi(REACTS * hz) and ways != Vector3.ZERO:
 			camera.snap(ways)
 			ball.source.hold = {"harpoon_held": true, "move": Vector2(0, 1)}
@@ -128,6 +131,7 @@ func _hangs(turn: float, speed: float, scrap: float) -> void:
 		held = held and ball.kit.hooked
 		off = (ball.shown_position() - pressure.strike).slide(Vector3.UP).length()
 	var _ok := t.check(what + ": the arrows point the way the pull asks for", arrows > floori(hz / 4.0) and agrees > 0.95, "%d ticks, %.2f" % [arrows, agrees])
+	_ok = t.check(what + ": and that is the way that winds", forward > 0.5, "%.2f" % forward)
 	_ok = t.check(what + ": whoever follows them is out in time", off > Pressure.RADIUS, "%.1f m from the middle, on the line %s" % [off, held])
 	ball.source.hold = {}
 	await _frames(floori(hz / 2.0))

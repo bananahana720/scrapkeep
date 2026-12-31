@@ -737,6 +737,8 @@ func held_pull(w) -> Dictionary:
 
 # The way the line lets the ball go: round the pump as it winds, or as the ball goes while both ways wind.
 func _way_round(pilot: PlayerBall) -> Vector3:
+	if swing.turn != 0.0:
+		return _way_back(pilot)
 	var out: Vector3 = (pilot.shown_position() - pressure.origin).slide(Vector3.UP).normalized()
 	var across: Vector3 = pilot.planar_velocity().slide(out)
 	return (across.normalized() - out * TURNS_IN).normalized() if across.length() > TURN_SPEED else Vector3.ZERO
