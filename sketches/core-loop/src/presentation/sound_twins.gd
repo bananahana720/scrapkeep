@@ -58,7 +58,7 @@ const ACT := [
 	{"facts": ["WORLD_ROWS:surge_loose"], "traced": true, "what": "the tank rolls out of its chocks before the same call reports it",
 		"script": "res://src/world/surge_tank.gd", "fn": "_let_go", "token": "tank.roll(tank.at, way * PACE"},
 	{"facts": ["WORLD_ROWS:rake_let_go"], "traced": true, "what": "the load drops from the rake, drawn where it is on every frame of its fall",
-		"script": "res://src/world/canal_rake.gd", "fn": "_process", "token": "_load.global_position = Vector3(_fall_from.x, _drop_y"},
+		"script": "res://src/world/canal_rake.gd", "fn": "_process", "token": "_load.global_position = scrap_point()"},
 	{"facts": ["site:throw_line.gd:top:clank"], "traced": true, "what": "the machine to hit next rings: its lamp was lit by the hit before it, and the lamp of every other one is dark",
 		"script": "res://src/world/throw_mark.gd", "fn": "light", "token": "_lamp.material_override = _on if on",
 		"also": [{"script": "res://src/world/throw_line.gd", "fn": "step", "token": "_rigs[hit[\"id\"]].hit()", "what": "the machine that threw the ball strikes in the call that clanks"}]},

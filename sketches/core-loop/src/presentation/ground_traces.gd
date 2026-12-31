@@ -9,6 +9,7 @@ extends RefCounted
 #   scratches  nine short starts side by side, "at" in their middle
 #   dent     where it came down hard on open ground
 #   knocks   a row of dents low on a wall. "at" is on the wall, "yaw_deg" the way the ball went into it
+#   chalk    a line somebody drew by hand along "points", worn by what rolled over it
 #   arrow    chalk, low on a wall or a post. "at" is on it, "yaw_deg" the way the arrow points
 # "beside" may name a small mark or a thing that stands at "beside_at", turned the way the ball rolled. trace_things.gd
 # lets a thing fly off when the ball touches it. The kinds that lie on cloth are in highdraft_cloth.gd.
@@ -28,6 +29,9 @@ const RING_TILE_M := 2.5
 const SKID_TILE_M := 8.3
 const RUNS := ["run_a", "run_b"]
 const SKID := ["skid_a", "skid_b"]
+# Every fourth piece of a chalk line is worn away.
+const CHALK_LINES := ["line_a", "line_b", "line_a", ""]
+const CHALK_LINE_WIDE_M := 0.8
 # Metres across and along of the tiles that stand alone.
 const SINGLES := {
 	"scratch": Vector2(2.4, 5.0), "dent": Vector2(4.0, 4.0), "boot_print": Vector2(1.0, 1.6), "grease": Vector2(2.4, 2.4),
@@ -144,6 +148,8 @@ static func _draw(row: Dictionary, root: Node3D, ground: Callable, surface: Call
 			tiles = _run(way(row["points"]))
 		"circle":
 			tiles = _run(way(row["points"]), false, false, RING_TILE_M)
+		"chalk":
+			tiles = _chalk_line(way(row["points"]))
 		"skid":
 			tiles = _skid(row)
 		"stop":
@@ -268,6 +274,17 @@ static func _run(curve: Curve2D, held_from := false, held_to := false, tile_m :=
 	return out
 
 
+static func _chalk_line(curve: Curve2D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var long := curve.get_baked_length()
+	var count := maxi(1, roundi(long / TILE_M))
+	for k in count:
+		var tile: String = CHALK_LINES[k % CHALK_LINES.size()]
+		if tile != "":
+			out.append({"tile": tile, "from": curve.sample_baked(long * k / count), "to": curve.sample_baked(long * (k + 1) / count)})
+	return out
+
+
 static func _skid(row: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var ahead := _ahead(row)
@@ -368,6 +385,9 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 	var size := Vector2(WIDE_M, back.distance_to(front) + LAP_M)
 	if tile["tile"] in SINGLES:
 		size = SINGLES[tile["tile"]]
+	if tile["tile"] in CHALK_LINES:
+		kind = WALL
+		size = Vector2(CHALK_LINE_WIDE_M, back.distance_to(front))
 	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
 	return _project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
 
