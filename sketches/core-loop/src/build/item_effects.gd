@@ -71,6 +71,7 @@ var _clock := 0.0
 var _ready_at := {}
 var _timers := {}
 var _armed_hit := 0.0
+var _wound_hit := 0.0
 var _pin_until := {}
 var _pins: Array = []
 var _recent_pins: Array = []
@@ -459,6 +460,7 @@ func reset_stage() -> void:
 	_clear_buff("item_drone")
 	_ready_at = {}
 	_armed_hit = 0.0
+	_wound_hit = 0.0
 	if _last_word_pending:
 		_last_word_used = false
 		_last_word_pending = false
@@ -583,6 +585,20 @@ func resolve(c, draw: float) -> void:
 		resolve_entry(entry, c, draw)
 
 
+# A shot in its window, or let go at full charge. It loads the hit the clock has wound: whatever lands next, bolt or ram.
+func timed_shot() -> void:
+	if _wound_hit <= 0.0:
+		return
+	_armed_hit = maxf(_armed_hit, _wound_hit)
+	_wound_hit = 0.0
+	_show_wound(2)
+
+
+func _show_wound(steps: int) -> void:
+	_post_buff("item_armed_hit", {"icon": "cat_damage", "tone": Palette.AMBER, "duration_s": 0.0,
+		"kind": BuffLedger.KIND_COUNT, "stacks": steps, "max_stacks": 2})
+
+
 func has_armed_hit() -> bool:
 	return _armed_hit > 0.0
 
@@ -624,6 +640,12 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 			build.share_hit(c.enemy, c.amount * fx.get("mult", 1.0), element)
 			return true
 		"arm_hit":
+			if String(fx.get("by", "")) == "timed_shot":
+				if _armed_hit > 0.0:
+					return false
+				_wound_hit = maxf(_wound_hit, power)
+				_show_wound(1)
+				return true
 			_armed_hit = maxf(_armed_hit, power)
 			_post_buff("item_armed_hit", {
 				"icon": "cat_damage",

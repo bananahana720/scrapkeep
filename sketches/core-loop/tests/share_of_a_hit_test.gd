@@ -4,9 +4,14 @@ extends SceneTree
 # An item that adds a share of a blow adds that share: once, whatever the build's weapon damage, its curses or
 # the ball's weight. A blow already carries its modifiers, and a ram announces its speed, not its damage.
 
+# A power hit that a timed shot loads is wound by the clock, and lands with the hit after the shot, ram or bolt.
+# PLANT --plant-by-itself -> [a wound power hit waits for a timed shot]
+# PLANT --plant-any-charge -> [half a charge does not load it]
+
 const T := preload("res://tests/support/t.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Triggers := preload("res://src/build/triggers.gd")
+const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const Parts := preload("res://src/build/parts.gd")
 
@@ -57,6 +62,7 @@ func _physics_process(_delta: float) -> bool:
 	for mass in [0.0, 1350.0]:
 		_game.run.mass = mass
 		_near("armed ram at heft %.1f" % _game.run.heft(), _armed([], "ram"), 0.6)
+	_timed_power()
 	_game.free()
 	quit(_t.verdict())
 	return true
@@ -64,6 +70,37 @@ func _physics_process(_delta: float) -> bool:
 
 func _near(label: String, share: float, wanted: float) -> void:
 	_t.check(label, absf(share - wanted) < 0.001, "added %.3f of the blow, wanted %.3f" % [share, wanted])
+
+
+func _timed_power() -> void:
+	var half := {"kind": WeaponDriver.SHOT_CHARGED, "charge": 1.0 if T.plant_active("--plant-any-charge") else 0.5}
+	var full := {"kind": WeaponDriver.SHOT_CHARGED, "charge": 1.0}
+	var given := {"kind": WeaponDriver.SHOT_CHARGED, "charge": 1.0, "instant_charge": true}
+	var snap := {"kind": WeaponDriver.SHOT_SNAP}
+	_near("a wound power hit waits for a timed shot", _power({}, "ram"), 0.0)
+	_near("half a charge does not load it", _power(half, "ram"), 0.0)
+	_near("a charge that a part gives does not load it", _power(given, "ram"), 0.0)
+	_near("a full charge loads the next ram", _power(full, "ram"), 1.0)
+	_near("a timed shot loads the next ram", _power(snap, "ram"), 1.0)
+	_near("a timed shot loads the next bolt", _power(snap, "weapon"), 1.0)
+	_near("a timed shot before the clock has wound it loads nothing", _power(snap, "ram", 3.0), 0.0)
+
+
+# The share the power part adds to the blow after `shot`. No shot: the clock alone.
+func _power(shot: Dictionary, kind: String, wait_s := 6.1) -> float:
+	var target := _target(["sunforged_core"])
+	for _i in int(wait_s / Measurement.DT):
+		_game.build._physics_process(Measurement.DT)
+	if T.plant_active("--plant-by-itself"):
+		_game.build.effects.timed_shot()
+	if not shot.is_empty():
+		_game.combat.call("_step_cadence_micro", "arc_caster", null, [shot])
+	var before: float = target.hp
+	if kind == "ram":
+		_game.combat.strike(target, "ram", RAM_MPS)
+	else:
+		_game.combat.strike(target, "runner", _shot(), "", "weapon")
+	return _share(target, before)
 
 
 func _target(held: Array) -> Node3D:

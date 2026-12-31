@@ -6977,6 +6977,11 @@ func _on_boosted_micro(_dir: Vector3) -> void:
 		_boost_active_left = maxf(_boost_active_left, float(_micro_row("boost_coil").get("window_s", 0.5)))
 
 
+static func _full_charge(shot: Dictionary) -> bool:
+	return String(shot.get("kind", "")) == WeaponDriver.SHOT_CHARGED and float(shot.get("charge", 0.0)) >= 0.99 \
+		and not bool(shot.get("instant_charge", false))
+
+
 func _step_cadence_micro(weapon: String, p: Resource, shots: Array) -> void:
 	var wsnap: Dictionary = weapon_driver.state_snapshot()
 	var cur_state := String(wsnap.get("window", WeaponDriver.WINDOW_IDLE))
@@ -6987,6 +6992,8 @@ func _step_cadence_micro(weapon: String, p: Resource, shots: Array) -> void:
 			if bool(shot.get("overclock_skilled", false)) or kind in [WeaponDriver.SHOT_SNAP, WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]:
 				skilled_hit = true
 				break
+	if skilled_hit or shots.any(_full_charge):
+		ctx.build.effects.timed_shot()
 	if skilled_hit and _has_micro_mutation("loose_trigger") and p != null and p.window_s.y > p.window_s.x:
 		var extend_frac := float(_micro_row("loose_trigger").get("window_extend", 0.25))
 		var widened: Resource = p.copy()
