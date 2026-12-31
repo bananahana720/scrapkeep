@@ -143,20 +143,19 @@ func _heap(i: int) -> Vector3:
 
 
 func _pose() -> void:
-	var delta := get_physics_process_delta_time()
 	if phase == Phase.WARN and _thrown < 0.0 and _t >= warn_seconds - FLIGHT:
 		_thrown = 0.0
 		_from = body.mouth()
 		_loaded = 0.0
 		body.show_load(0.0)
 	elif _thrown >= 0.0:
-		_thrown += delta
+		_thrown += passed
 		if _thrown > FLIGHT + SINK_S:
 			_thrown = -1.0
 			for rock in _rocks:
 				rock.visible = false
 	elif phase == Phase.ROAM and _loaded < 1.0 and not stunned() and not recovering():
-		_loaded = minf(1.0, _loaded + delta / RELOAD_S)
+		_loaded = minf(1.0, _loaded + passed / RELOAD_S)
 		body.show_load(_loaded)
 	if _thrown >= 0.0:
 		_fly()

@@ -65,13 +65,18 @@ func _build_tool() -> void:
 	_pot = body.skeleton.find_bone("Pot")
 	var hung: Transform3D = body.skeleton.get_bone_global_rest(_pot)
 	_lip = hung.affine_inverse() * (hung.origin + LIP)
-	slag = SlagTongue.new()
-	var _a := slag.burned.connect(_on_burned)
-	var _b := slag.burns_crew.connect(_burn_crew)
-	add_child(slag)
+	_lay_slag()
 	_melt = _glows(_disc(), _melt_look)
 	_stream = _glows(_ribbon(), _stream_look)
 	_stream.visible = false
+
+
+func _lay_slag() -> void:
+	slag = SlagTongue.new()
+	slag.ball = _real_ball
+	var _a := slag.burned.connect(_on_burned)
+	var _b := slag.burns_crew.connect(_burn_crew)
+	add_child(slag)
 
 
 func _glows(mesh: Mesh, look: ShaderMaterial) -> MeshInstance3D:
@@ -151,12 +156,10 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 
 
 func _pose() -> void:
-	var delta := get_physics_process_delta_time()
-	slag.step(delta, _real_ball())
 	if phase == Phase.LIVE:
 		_fill = maxf(0.0, 1.0 - _t / POURS_S)
 	elif phase == Phase.ROAM and not stunned() and not recovering():
-		_fill = minf(1.0, _fill + delta / REFILL_S)
+		_fill = minf(1.0, _fill + passed / REFILL_S)
 	_show_melt()
 
 
@@ -181,6 +184,14 @@ func _show_melt() -> void:
 	var fall := maxf(0.1, lip.y - Telegraph.ground_under(terrain, lip) - 0.05)
 	_stream.global_transform = Transform3D(Basis(Vector3.UP, atan2(_heading.x, _heading.z)).scaled_local(Vector3(0.8 * pouring * body_size, fall, 1.0)), lip)
 	_stream_look.set_shader_parameter("flow", 3.0)
+
+
+# Broken, it leaves its slag behind, which goes cold at once.
+func _die() -> void:
+	if slag.lies() and world_root != null:
+		slag.go_cold(world_root)
+		_lay_slag()
+	super()
 
 
 func _reset_tool_for_pool() -> void:

@@ -5,6 +5,13 @@ const Foe := preload("res://src/combat/enemy.gd")
 const Mark := preload("res://src/combat/telegraph.gd")
 
 var body: EnemyClips.MachineBody
+# Seconds since its last step. In a crowd it is not stepped on every tick.
+var passed := 0.0
+
+
+func _step_counter(delta: float, tick_dt: float) -> void:
+	passed = delta
+	super(delta, tick_dt)
 
 
 func _build_tool() -> void:

@@ -155,7 +155,6 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 
 
 func _pose() -> void:
-	var delta := get_physics_process_delta_time()
 	match swing:
 		Swing.HANGS:
 			if phase == Phase.ROAM and _rest <= 0.0 and not stunned() and not recovering() and target != null and _flat_to_ball().length() < HEARS_M:
@@ -163,12 +162,12 @@ func _pose() -> void:
 				_climbs = 0
 				_turning = -_speed_for(CLIMB[0])
 		Swing.STANDS:
-			_stood += delta
+			_stood += passed
 			turned = PI - _off_top(warn_seconds) + sin(_stood * 9.0) * 0.012 * _creature_motion()
 		Swing.FALLS:
 			turned = PI - _off_top(maxf(0.0, warn_seconds - _t))
 			_turning = -2.0 * PACE * cos(turned * 0.5)
-	var left := minf(delta, 0.1)
+	var left := passed
 	while left > 0.0:
 		var dt := minf(left, STEP)
 		left -= dt

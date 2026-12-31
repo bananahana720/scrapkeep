@@ -27,6 +27,8 @@ var heading := Vector3.FORWARD
 var length := 10.0
 var width := 2.6
 var age := -1.0
+# Where the ball is. The slag asks on every tick, however seldom its machine is stepped.
+var ball: Callable
 var _terrain: Object
 var _floor := HotFloor.new()
 var _touched := false
@@ -44,6 +46,10 @@ func _init() -> void:
 	add_child(_mesh)
 
 
+func _ready() -> void:
+	set_physics_process(false)
+
+
 func run_out(terrain_ref: Object, start: Vector3, way: Vector3, metres: float, across: float) -> void:
 	_terrain = terrain_ref
 	from = start
@@ -57,12 +63,21 @@ func run_out(terrain_ref: Object, start: Vector3, way: Vector3, metres: float, a
 	global_transform = Transform3D(Basis.IDENTITY, start)
 	_lay()
 	visible = true
+	set_physics_process(true)
 	_draw()
 
 
 func stop() -> void:
 	age = -1.0
 	visible = false
+	set_physics_process(false)
+
+
+# Its machine is gone. It burns nobody any more, sinks away and frees itself.
+func go_cold(world: Node) -> void:
+	ball = Callable()
+	age = maxf(age, BURNS_S)
+	reparent(world)
 
 
 func lies() -> bool:
@@ -89,30 +104,33 @@ func contains(point: Vector3) -> bool:
 	return (flat - heading * along).length() <= width * 0.5 * hot_share() and above > -1.0 and above <= REACH
 
 
-func step(delta: float, ball: Vector3) -> void:
-	if age < 0.0:
-		return
+func _physics_process(delta: float) -> void:
 	age += delta
 	if age >= BURNS_S + SINKS_S:
 		stop()
+		if not ball.is_valid():
+			queue_free()
 		return
-	var on := contains(ball)
+	_draw()
+	if not ball.is_valid():
+		return
+	var at: Vector3 = ball.call()
+	var on := contains(at)
 	if on and not _touched:
 		_touched = true
-		burned.emit(true, _out(ball))
+		burned.emit(true, _out(at))
 	elif _floor.step(delta, on):
-		burned.emit(false, _out(ball))
+		burned.emit(false, _out(at))
 	_pack_wait -= delta
 	if _pack_wait <= 0.0 and hot_share() > 0.0:
 		_pack_wait = PACK_EVERY_S
 		burns_crew.emit()
-	_draw()
 
 
 # The short way off it.
-func _out(ball: Vector3) -> Vector3:
+func _out(at: Vector3) -> Vector3:
 	var side := heading.cross(Vector3.UP)
-	return side * (1.0 if (ball - from).dot(side) >= 0.0 else -1.0)
+	return side * (1.0 if (at - from).dot(side) >= 0.0 else -1.0)
 
 
 func _draw() -> void:
