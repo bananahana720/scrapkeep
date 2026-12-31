@@ -49,6 +49,9 @@ const HEAVY_HOP := 3.75
 const SKID := 0.55
 const SETTLE_SPEED := 0.8
 const LAND_REST := 0.9
+# A part as big as a machine is seen to get smaller. It lies longer and goes down into the ground, in its own size.
+const SINK_REST := 3.4
+const SINK_S := 0.7
 const SPIN_STILL := 0.01
 const TIP_PULL := 26.0
 const FALLS_FROM := 0.6
@@ -768,7 +771,10 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var piece := MeshInstance3D.new()
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(piece)
-		var box := _hold(piece, view, world, rolls)
+		# A part that keeps a bent shape brings the points of it: its mesh only knows the straight one.
+		var given: Dictionary = held[i]
+		var bent: PackedVector3Array = given.get("points", PackedVector3Array())
+		var box := _hold(piece, view, world, rolls, bent)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Without a shadow a heavy wreck seems to hover. One each, and none once many break together.
 		if i == 0 and Thunder.on and lone and GraphicsPreset.current != "low":
@@ -776,12 +782,15 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var lane: float = FLING_SIDE[i % FLING_SIDE.size()]
 		# A heavy piece takes none of the ball's speed: it drops behind instead of going down the road with it.
 		var carried := speed * 0.45 if float(held[i].weight) <= 1.0 else 0.0
-		var touch: PackedVector3Array = view.transform * edges(view.mesh)
+		var touch: PackedVector3Array = view.transform * (edges(view.mesh) if bent.is_empty() else bent)
 		if not rolls:
 			piece.set_meta("edges", touch)
 		var flight := {"node": piece, "turn": piece.basis, "aabb": box, "edges": touch, "landed": false, "bounced": false, "dust": false,
 			"velocity": (way * (4.0 + carried) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
 			"spin": (way.cross(Vector3.UP) * -9.0 + Vector3.UP * lane * 0.4) * light * motion_scale}
+		if given.has("sinks") and land.is_valid():
+			flight.sinks = true
+			node.set("rest", SINK_REST)
 		if rolls:
 			var grown := world.basis.get_scale().x
 			var rim := Vector2(maxf(box.size.y, box.size.z), box.size.x) * 0.5
@@ -809,7 +818,7 @@ const PLATE_RUSH := 18.0
 
 # Sparks and chunks where the plate sat, and the plate flies off the machine, away from the ball. Takes the plate over.
 # Null without a plate to show, or without a world to fly in.
-static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable()) -> Node3D:
+static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable(), falls := {}) -> Node3D:
 	if stage == null or not machine.is_inside_tree():
 		if plate != null:
 			plate.free()
@@ -823,7 +832,7 @@ static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: 
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.1 else -machine.global_basis.z
 	# It leaves with the blow and lies on the ground like every other part.
-	return fling_parts([{"node": plate, "weight": 1.0, "rolls": false}], stage, dir, land, PLATE_RUSH)
+	return fling_parts([{"node": plate, "weight": 1.0, "rolls": false}.merged(falls)], stage, dir, land, PLATE_RUSH)
 
 
 static func live_parts() -> int:
@@ -872,8 +881,12 @@ static func _wear_own(piece: MeshInstance3D, source: MeshInstance3D) -> AABB:
 
 # The piece turns about the middle of what it holds, not about the machine it
 # sat on. A round part is held with its axle, its thinnest side, along x.
-static func _hold(piece: MeshInstance3D, view: MeshInstance3D, world: Transform3D, round_part: bool) -> AABB:
+static func _hold(piece: MeshInstance3D, view: MeshInstance3D, world: Transform3D, round_part: bool, bent := PackedVector3Array()) -> AABB:
 	var box := view.mesh.get_aabb()
+	if not bent.is_empty():
+		box = AABB(bent[0], Vector3.ZERO)
+		for point in bent:
+			box = box.expand(point)
 	var middle := box.get_center()
 	var turn := Basis.IDENTITY
 	if round_part:
@@ -1023,15 +1036,20 @@ func life() -> float:
 
 func _physics_process(delta: float) -> void:
 	t += delta
-	var size := clampf((1.0 - t / life()) / SHRINK, SPECK, 1.0) if rest == 0.0 \
+	var left := clampf((1.0 - t / life()) / SHRINK, SPECK, 1.0) if rest == 0.0 \
 		else clampf((life() - t) / (seconds * SHRINK), SPECK, 1.0)
 	var spin_mult := 3.0 if style == "spin_down" else 1.0
 	var has_ground := ground.is_valid()
 	var world := global_transform
 	for piece in _pieces:
 		var mi: MeshInstance3D = piece.node
+		# One that never came to lie has no ground to go into, so it goes like the others.
+		var sinks: bool = "sinks" in piece and piece.landed
+		var size := 1.0 if sinks else left
 		if piece.landed:
-			if size < 1.0:
+			if sinks:
+				_sink(piece)
+			elif size < 1.0:
 				# It shrinks down to the ground it lies on, not round its middle in the air.
 				if not piece.has("lies"):
 					piece.lies = mi.position.y
@@ -1072,6 +1090,19 @@ func _physics_process(delta: float) -> void:
 		piece.velocity = v
 	if t >= life():
 		queue_free()
+
+
+# Slowly at first, until the ground closes over its highest point.
+func _sink(piece: Dictionary) -> void:
+	var gone := clampf(1.0 - (life() - t) / SINK_S, 0.0, 1.0)
+	if gone <= 0.0:
+		return
+	var mi: MeshInstance3D = piece.node
+	if not piece.has("lies"):
+		piece.lies = mi.position.y
+		var turn: Basis = piece.turn
+		piece.low = _low(turn, piece.edges) + _low(turn * -1.0, piece.edges)
+	mi.position.y = float(piece.lies) - float(piece.low) * gone * gone
 
 
 # On its rim it runs like a wheel: downhill faster, uphill slower, and once it

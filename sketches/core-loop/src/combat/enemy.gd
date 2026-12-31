@@ -2870,7 +2870,7 @@ func _paint_flash() -> void:
 	var w := FlashGuard.whiten(light)
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
-	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
+	var spot := cream_spot()
 	var reach_m := hit_cream_reach()
 	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, reach_m))
 	if _too_big_to_repaint():
@@ -2880,6 +2880,11 @@ func _paint_flash() -> void:
 		_material.emission_enabled = true
 		_material.emission = emit_c
 		_material.emission_energy_multiplier = energy
+
+
+# The middle of a hit's cream, in the world.
+func cream_spot() -> Vector3:
+	return to_global(_flash_spot) if is_inside_tree() else _flash_spot
 
 
 func hit_cream_reach() -> float:
