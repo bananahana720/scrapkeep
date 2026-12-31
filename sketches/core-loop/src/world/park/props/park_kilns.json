@@ -1,0 +1,1003 @@
+{
+ "schema": "scrapkeep-park-props/1",
+ "map": "park_kilns",
+ "kit": "res://assets/models/park/props/kilns/manifest.json",
+ "templates": {
+  "cooling": {
+   "story": "Ware set out to cool where the night air moves, counted and lit by one lamp.",
+   "props": [
+    {
+     "kind": "pot_stack",
+     "v": "a",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "pot_stack",
+     "v": "c",
+     "at": [
+      -3.6,
+      1.2
+     ],
+     "yaw_deg": 35,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "pot_stack",
+     "v": "b",
+     "at": [
+      3.5,
+      1.0
+     ],
+     "yaw_deg": -25,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "post_lamp",
+     "v": "a",
+     "at": [
+      1.8,
+      -2.6
+     ],
+     "yaw_deg": 90,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "drying": {
+   "story": "Racks of bowls drying beside the tub the clay came out of.",
+   "props": [
+    {
+     "kind": "ware_rack",
+     "v": "a",
+     "at": [
+      0,
+      1.4
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "ware_rack",
+     "v": "b",
+     "at": [
+      -3.8,
+      0.6
+     ],
+     "yaw_deg": 28,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "clay_tub",
+     "v": "a",
+     "at": [
+      3.4,
+      0.4
+     ],
+     "yaw_deg": -20,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "post_lamp",
+     "v": "b",
+     "at": [
+      -1.6,
+      -2.6
+     ],
+     "yaw_deg": 90,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "rest_bench",
+     "v": "a",
+     "at": [
+      2.6,
+      -2.7
+     ],
+     "yaw_deg": 170,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "firing": {
+   "story": "Everything a fire asks for within an arm of the shovel: coal, split wood, tongs.",
+   "props": [
+    {
+     "kind": "coal_heap",
+     "v": "a",
+     "at": [
+      0,
+      1.2
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "timber_rick",
+     "v": "a",
+     "at": [
+      -4.2,
+      0.4
+     ],
+     "yaw_deg": 12,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "tool_rack",
+     "v": "a",
+     "at": [
+      3.4,
+      0.6
+     ],
+     "yaw_deg": -15,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "post_lamp",
+     "v": "b",
+     "at": [
+      1.4,
+      -2.4
+     ],
+     "yaw_deg": 90,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "small_fire": {
+   "story": "A small fire's share of coal and the tools for it, set down by its mouth.",
+   "props": [
+    {
+     "kind": "coal_heap",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 10,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "tool_rack",
+     "v": "b",
+     "at": [
+      2.8,
+      0.2
+     ],
+     "yaw_deg": -20,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "timber_rick",
+     "v": "b",
+     "at": [
+      -2.8,
+      0.1
+     ],
+     "yaw_deg": 15,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "boxes": {
+   "story": "Clay boxes filled and stacked for the next firing, one barrow still loaded.",
+   "props": [
+    {
+     "kind": "saggar_row",
+     "v": "a",
+     "at": [
+      0,
+      0.8
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "saggar_row",
+     "v": "c",
+     "at": [
+      -4.4,
+      0.4
+     ],
+     "yaw_deg": 14,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "hand_barrow",
+     "v": "a",
+     "at": [
+      3.6,
+      -0.4
+     ],
+     "yaw_deg": 150,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "brick_pile",
+     "v": "c",
+     "at": [
+      1.0,
+      -2.6
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "bricks": {
+   "story": "Brick to mend an arch with, rope to swing it up.",
+   "props": [
+    {
+     "kind": "brick_pile",
+     "v": "a",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 8,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "brick_pile",
+     "v": "b",
+     "at": [
+      -3.0,
+      0.6
+     ],
+     "yaw_deg": -12,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "hand_barrow",
+     "v": "b",
+     "at": [
+      3.2,
+      0.4
+     ],
+     "yaw_deg": 160,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "rope_coil",
+     "v": "a",
+     "at": [
+      0.4,
+      -2.6
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "waste": {
+   "story": "Broken pots swept together, to be ground small for the next clay.",
+   "props": [
+    {
+     "kind": "sherd_heap",
+     "v": "c",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "sherd_heap",
+     "v": "a",
+     "at": [
+      -3.6,
+      1.1
+     ],
+     "yaw_deg": 40,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "broom_rack",
+     "v": "b",
+     "at": [
+      3.2,
+      0.8
+     ],
+     "yaw_deg": -12,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "glazing": {
+   "story": "The board of test tiles, and the pots it was read from.",
+   "props": [
+    {
+     "kind": "glaze_board",
+     "v": "a",
+     "at": [
+      0,
+      1.2
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "pot_stack",
+     "v": "b",
+     "at": [
+      -3.4,
+      0.2
+     ],
+     "yaw_deg": 20,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "clay_tub",
+     "v": "b",
+     "at": [
+      3.2,
+      -0.2
+     ],
+     "yaw_deg": -30,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "post_lamp",
+     "v": "a",
+     "at": [
+      -0.8,
+      -2.4
+     ],
+     "yaw_deg": 90,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "salt": {
+   "story": "Salt raked off the pans and bagged where the slope is kind.",
+   "props": [
+    {
+     "kind": "salt_sacks",
+     "v": "a",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "salt_sacks",
+     "v": "b",
+     "at": [
+      -2.7,
+      0.7
+     ],
+     "yaw_deg": 35,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "rope_coil",
+     "v": "a",
+     "at": [
+      2.4,
+      0.4
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "mending": {
+   "story": "Where the shift sits down: a bench, its cups, and what has been swept up.",
+   "props": [
+    {
+     "kind": "rest_bench",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "sherd_heap",
+     "v": "b",
+     "at": [
+      3.0,
+      0.4
+     ],
+     "yaw_deg": 20,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "rope_coil",
+     "v": "b",
+     "at": [
+      -2.8,
+      0.2
+     ],
+     "yaw_deg": -15,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "sweeping": {
+   "story": "Brooms for the long way round, and the bench beside them.",
+   "props": [
+    {
+     "kind": "broom_rack",
+     "v": "a",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "rest_bench",
+     "v": "a",
+     "at": [
+      3.4,
+      0.2
+     ],
+     "yaw_deg": -15,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "hand_barrow",
+     "v": "b",
+     "at": [
+      -3.4,
+      0.2
+     ],
+     "yaw_deg": 165,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  }
+ },
+ "spots": [
+  {
+   "id": "firing_1",
+   "template": "firing",
+   "at": [
+    -37.3,
+    -450.4
+   ],
+   "yaw_deg": -53.5,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "bricks_2",
+   "template": "bricks",
+   "at": [
+    29.6,
+    -457.2
+   ],
+   "yaw_deg": 54.9,
+   "near": "the arch it mends"
+  },
+  {
+   "id": "mending_3",
+   "template": "mending",
+   "at": [
+    29.5,
+    -517.1
+   ],
+   "yaw_deg": 34.5,
+   "near": "the way past"
+  },
+  {
+   "id": "sweeping_4",
+   "template": "sweeping",
+   "at": [
+    -29.4,
+    -537.3
+   ],
+   "yaw_deg": -52.3,
+   "near": "the way they sweep"
+  },
+  {
+   "id": "firing_5",
+   "template": "firing",
+   "at": [
+    45.0,
+    -318.0
+   ],
+   "yaw_deg": 91.3,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "cooling_6",
+   "template": "cooling",
+   "at": [
+    -48.0,
+    -322.0
+   ],
+   "yaw_deg": -95.9,
+   "near": "the fire it came from"
+  },
+  {
+   "id": "salt_7",
+   "template": "salt",
+   "at": [
+    -29.1,
+    -373.2
+   ],
+   "yaw_deg": -69.6,
+   "near": "the pan it was raked from"
+  },
+  {
+   "id": "salt_8",
+   "template": "salt",
+   "at": [
+    30.2,
+    -394.9
+   ],
+   "yaw_deg": 109.8,
+   "near": "the pan it was raked from"
+  },
+  {
+   "id": "drying_9",
+   "template": "drying",
+   "at": [
+    49.0,
+    -294.4
+   ],
+   "yaw_deg": 83.5,
+   "near": "the clay tub"
+  },
+  {
+   "id": "bricks_10",
+   "template": "bricks",
+   "at": [
+    -50.0,
+    -296.0
+   ],
+   "yaw_deg": -85.4,
+   "near": "the arch it mends"
+  },
+  {
+   "id": "firing_11",
+   "template": "firing",
+   "at": [
+    -31.0,
+    -255.1
+   ],
+   "yaw_deg": -126.7,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "glazing_12",
+   "template": "glazing",
+   "at": [
+    59.8,
+    -248.8
+   ],
+   "yaw_deg": 125.0,
+   "near": "the pots it names"
+  },
+  {
+   "id": "salt_13",
+   "template": "salt",
+   "at": [
+    -36.5,
+    -106.4
+   ],
+   "yaw_deg": -61.8,
+   "near": "the pan it was raked from"
+  },
+  {
+   "id": "firing_14",
+   "template": "firing",
+   "at": [
+    37.0,
+    -114.7
+   ],
+   "yaw_deg": 48.9,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "waste_15",
+   "template": "waste",
+   "at": [
+    41.4,
+    -102.5
+   ],
+   "yaw_deg": 60.4,
+   "near": "the way past"
+  },
+  {
+   "id": "boxes_16",
+   "template": "boxes",
+   "at": [
+    -84.0,
+    42.0
+   ],
+   "yaw_deg": -54.0,
+   "near": "the kiln they go into"
+  },
+  {
+   "id": "firing_17",
+   "template": "firing",
+   "at": [
+    -70.0,
+    56.0
+   ],
+   "yaw_deg": -71.2,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "bricks_18",
+   "template": "bricks",
+   "at": [
+    -88.0,
+    14.0
+   ],
+   "yaw_deg": -114.8,
+   "near": "the arch it mends"
+  },
+  {
+   "id": "cooling_19",
+   "template": "cooling",
+   "at": [
+    -40.0,
+    8.0
+   ],
+   "yaw_deg": 129.3,
+   "near": "the fire it came from"
+  },
+  {
+   "id": "firing_20",
+   "template": "firing",
+   "at": [
+    76.0,
+    18.0
+   ],
+   "yaw_deg": 77.5,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "boxes_21",
+   "template": "boxes",
+   "at": [
+    80.0,
+    48.0
+   ],
+   "yaw_deg": 70.0,
+   "near": "the kiln they go into"
+  },
+  {
+   "id": "drying_22",
+   "template": "drying",
+   "at": [
+    44.0,
+    66.0
+   ],
+   "yaw_deg": -28.3,
+   "near": "the clay tub"
+  },
+  {
+   "id": "glazing_23",
+   "template": "glazing",
+   "at": [
+    86.0,
+    30.0
+   ],
+   "yaw_deg": 109.7,
+   "near": "the pots it names"
+  },
+  {
+   "id": "firing_24",
+   "template": "firing",
+   "at": [
+    72.1,
+    -46.7
+   ],
+   "yaw_deg": 36.2,
+   "near": "the fire it feeds"
+  },
+  {
+   "id": "bricks_25",
+   "template": "bricks",
+   "at": [
+    13.4,
+    -83.6
+   ],
+   "yaw_deg": -142.5,
+   "near": "the arch it mends"
+  },
+  {
+   "id": "cooling_26",
+   "template": "cooling",
+   "at": [
+    18.9,
+    -39.1
+   ],
+   "yaw_deg": -25.9,
+   "near": "the fire it came from"
+  },
+  {
+   "id": "mending_27",
+   "template": "mending",
+   "at": [
+    -34.0,
+    -60.0
+   ],
+   "yaw_deg": -150.5,
+   "near": "the way past"
+  },
+  {
+   "id": "drying_28",
+   "template": "drying",
+   "at": [
+    -70.0,
+    -30.0
+   ],
+   "yaw_deg": -113.2,
+   "near": "the clay tub"
+  },
+  {
+   "id": "waste_29",
+   "template": "waste",
+   "at": [
+    -16.3,
+    -83.5
+   ],
+   "yaw_deg": -169.0,
+   "near": "the way past"
+  },
+  {
+   "id": "mending_30",
+   "template": "mending",
+   "at": [
+    40.0,
+    90.0
+   ],
+   "yaw_deg": 24.0,
+   "near": "the way past"
+  },
+  {
+   "id": "cooling_31",
+   "template": "cooling",
+   "at": [
+    -46.0,
+    96.0
+   ],
+   "yaw_deg": -25.6,
+   "near": "the fire it came from"
+  },
+  {
+   "id": "sweeping_32",
+   "template": "sweeping",
+   "at": [
+    -90.0,
+    -60.0
+   ],
+   "yaw_deg": -123.7,
+   "near": "the way they sweep"
+  },
+  {
+   "id": "drying_33",
+   "template": "drying",
+   "at": [
+    96.0,
+    -10.0
+   ],
+   "yaw_deg": 142.8,
+   "near": "the clay tub"
+  },
+  {
+   "id": "boxes_34",
+   "template": "boxes",
+   "at": [
+    -115.7,
+    -8.7
+   ],
+   "yaw_deg": 58.2,
+   "near": "the kiln they go into"
+  },
+  {
+   "id": "waste_35",
+   "template": "waste",
+   "at": [
+    -111.4,
+    -45.1
+   ],
+   "yaw_deg": 111.4,
+   "near": "the way past"
+  },
+  {
+   "id": "glazing_36",
+   "template": "glazing",
+   "at": [
+    -114.0,
+    -32.8
+   ],
+   "yaw_deg": 94.4,
+   "near": "the pots it names"
+  },
+  {
+   "id": "sweeping_37",
+   "template": "sweeping",
+   "at": [
+    94.0,
+    383.7
+   ],
+   "yaw_deg": 120.9,
+   "near": "the way they sweep"
+  },
+  {
+   "id": "small_fire_38",
+   "template": "small_fire",
+   "at": [
+    251.2,
+    43.9
+   ],
+   "yaw_deg": -58.0,
+   "near": "its own small kiln"
+  },
+  {
+   "id": "small_fire_39",
+   "template": "small_fire",
+   "at": [
+    -304.2,
+    161.3
+   ],
+   "yaw_deg": -44.9,
+   "near": "its own small kiln"
+  },
+  {
+   "id": "small_fire_40",
+   "template": "small_fire",
+   "at": [
+    123.3,
+    -303.8
+   ],
+   "yaw_deg": -127.9,
+   "near": "its own small kiln"
+  },
+  {
+   "id": "small_fire_41",
+   "template": "small_fire",
+   "at": [
+    286.2,
+    -149.7
+   ],
+   "yaw_deg": 32.0,
+   "near": "its own small kiln"
+  },
+  {
+   "id": "sweeping_42",
+   "template": "sweeping",
+   "at": [
+    -141.8,
+    128.5
+   ],
+   "yaw_deg": 29.7,
+   "near": "the way they sweep"
+  },
+  {
+   "id": "waste_43",
+   "template": "waste",
+   "at": [
+    -157.0,
+    107.7
+   ],
+   "yaw_deg": 28.3,
+   "near": "the way past"
+  },
+  {
+   "id": "bricks_44",
+   "template": "bricks",
+   "at": [
+    100.6,
+    163.4
+   ],
+   "yaw_deg": -77.5,
+   "near": "the arch it mends"
+  },
+  {
+   "id": "glazing_45",
+   "template": "glazing",
+   "at": [
+    113.8,
+    -46.3
+   ],
+   "yaw_deg": 10.8,
+   "near": "the pots it names"
+  },
+  {
+   "id": "drying_46",
+   "template": "drying",
+   "at": [
+    29.4,
+    -104.3
+   ],
+   "yaw_deg": -74.2,
+   "near": "the clay tub"
+  },
+  {
+   "id": "boxes_47",
+   "template": "boxes",
+   "at": [
+    153.7,
+    111.1
+   ],
+   "yaw_deg": 177.6,
+   "near": "the kiln they go into"
+  },
+  {
+   "id": "waste_48",
+   "template": "waste",
+   "at": [
+    184.3,
+    58.2
+   ],
+   "yaw_deg": -62.4,
+   "near": "the way past"
+  }
+ ],
+ "litter": {
+  "kinds": [
+   {
+    "kind": "sherds",
+    "weight": 3
+   },
+   {
+    "kind": "brick_bits",
+    "weight": 2
+   }
+  ],
+  "spacing_m": 26,
+  "band_m": [
+   7,
+   24
+  ],
+  "seed": 41
+ },
+ "pin": 4046540279
+}
