@@ -35,6 +35,7 @@ func _init() -> void:
 		var tube := _pipe(thick, thick, long, IRON)
 		tube.position.y = long * 0.5
 		piece.add_child(tube)
+		# danger: a horde that lands here in three seconds
 		var collar := _pipe(thick + 0.3, thick + 0.3, 1.2, Palette.HAZARD, 0.4)
 		collar.position.y = long - 0.6
 		piece.add_child(collar)
@@ -47,6 +48,7 @@ func _init() -> void:
 	ball.radial_segments = 16
 	ball.rings = 8
 	lamp.mesh = ball
+	# danger: a horde that lands here in three seconds
 	lamp.material_override = Palette.unshaded(Palette.HAZARD)
 	Palette.fade_scenery(lamp.material_override)
 	_head.add_child(lamp)
