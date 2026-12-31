@@ -55,6 +55,7 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 # How far outside the wing of a trough's mouth its sign stands.
 const SIGN_BESIDE_M := 2.5
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -1960,7 +1961,7 @@ func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.name = "FindTell"
 	p.stream = SfxBank.loop_stream(id)
-	p.bus = "SFX"
+	p.bus = PlaceBus.LANE
 	p.volume_db = SfxBank.trim_db(id)
 	p.unit_size = reach * 0.25
 	p.max_distance = reach
@@ -2996,8 +2997,6 @@ func pump_loop(origin: Vector3) -> SurgeCourse.SurgeRun:
 	for i in 49:
 		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
 	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
-	surge.front_start = -1.5 * surge.front_speed
-	surge.begin()
 	return surge
 
 

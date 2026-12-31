@@ -29,6 +29,7 @@ import {
   formatCensusSummaryLine,
   formatPerfSummaryLine,
   hardenGamescopeLaunch,
+  softwareVulkanEnv,
   parseArgs,
   RECIPES,
   REPO_ROOT,
@@ -289,9 +290,21 @@ describe("buildGodotLaunchSpec", () => {
     assert.equal(amd.env.XDG_RUNTIME_DIR, "/run/user/7");
 
     const xvfb = { ...spec, wrapper: "xvfb-run" };
-    assert.deepEqual(hardenGamescopeLaunch(xvfb, { A: "1" }, { exists, uid: 1000 }).env, {
-      A: "1",
+    const own = { A: "1", VK_DRIVER_FILES: "/mine.json" };
+    assert.deepEqual(hardenGamescopeLaunch(xvfb, own, { exists, uid: 1000 }).env, own);
+  });
+
+  it("names the cloud's software Vulkan only where no other driver is installed", () => {
+    const icd = "/soft.json";
+    const at = (files) => ({
+      icd,
+      exists: (p) => p === icd || p === "/etc/vulkan/icd.d",
+      list: () => files,
     });
+    assert.equal(softwareVulkanEnv({}, at([])).VK_DRIVER_FILES, icd);
+    assert.deepEqual(softwareVulkanEnv({}, at(["nvidia.json"])), {});
+    const chosen = { VK_ICD_FILENAMES: "/mine.json" };
+    assert.deepEqual(softwareVulkanEnv(chosen, at([])), chosen);
   });
 
   it("falls back to xvfb-run on linux --drawn when gamescope is absent", () => {

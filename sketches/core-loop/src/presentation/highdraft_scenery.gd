@@ -27,6 +27,7 @@ const WorldThreeScenes := preload("res://src/presentation/world3_scenes.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -1705,7 +1706,7 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 		clank = AudioStreamPlayer3D.new()
 		clank.name = "ShelterBangSound"
 		clank.stream = stream
-		clank.bus = "SFX"
+		clank.bus = FoleyAudio.sfx_bus()
 		clank.volume_db = -6.0
 		clank.unit_size = 18.0
 		clank.max_distance = 75.0
