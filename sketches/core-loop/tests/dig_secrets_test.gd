@@ -5,6 +5,8 @@ extends "res://tests/support/stay_company_rig.gd"
 # it is built, the road network comes to it, and a real ball at speed opens it and files it.
 # PLANT --plant-off-road -> [pit_sealed_portal_cache: the way from the drop-in comes to it]: the place is moved half a kilometre away
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration")
+
 const Secrets := preload("res://src/core/secrets.gd")
 const Codex := preload("res://src/core/codex.gd")
 const CampMenu := preload("res://src/ui/camp_menu.gd")

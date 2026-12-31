@@ -99,8 +99,6 @@ static func hang_steps(gallery: Node3D, fx: DigFx, plan: Dictionary, frame: Tran
 			gallery.free()
 			return
 		fx.add_child(gallery)
-		gallery._rumble = Anchor.make("ore_trolley")
-		gallery.add_child(gallery._rumble)
 		gallery._dress(plan)
 		gallery._rake(plan, fx.lamp_centres)
 		gallery._move(0.0)
@@ -109,6 +107,8 @@ static func hang_steps(gallery: Node3D, fx: DigFx, plan: Dictionary, frame: Tran
 
 
 func _dress(plan: Dictionary) -> void:
+	_rumble = Anchor.make("ore_trolley")
+	add_child(_rumble)
 	if _roofed:
 		for label: String in OF_THE_ARCH:
 			for part in find_children(label, "Node3D", true, false):

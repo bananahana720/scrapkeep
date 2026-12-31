@@ -330,6 +330,7 @@ static func _longest_hidden(line: Curve2D, ground: Callable, sight: Vector3, roc
 	return longest
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 # The nearest carrier that is drawn is the one that is heard, and a line that stands is silent.
 func _check_rumble(id: String, room: Node3D, fx: Node, bins: MultiMesh, lamps: Array) -> void:
 	var eye := Camera3D.new()
@@ -353,6 +354,7 @@ func _check_rumble(id: String, room: Node3D, fx: Node, bins: MultiMesh, lamps: A
 		room._process(1.0)
 		t.check(id + " a line that stands is silent", rolling and not rumble.visible)
 	eye.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
 
 func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: int) -> void:

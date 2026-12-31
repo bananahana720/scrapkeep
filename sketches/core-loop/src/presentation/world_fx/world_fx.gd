@@ -93,9 +93,9 @@ func has_shallows() -> bool:
 	return is_instance_valid(_shallows)
 
 
-static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT) -> void:
+static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT, size := 1.0) -> void:
 	if is_instance_valid(current):
-		current.play(hook, at, tint)
+		current.play(hook, at, tint, size)
 
 
 # Builds what `hook` needs, so that its first firing in a fight builds nothing.
@@ -469,8 +469,9 @@ func _rank() -> void:
 	for row in rows:
 		var a = row[1]
 		var within: bool = row[0] <= a.lod_m()
-		a.set_range(row[0], within and (slots > 0 or a.emitters.is_empty()))
-		if within and not a.emitters.is_empty():
+		var drawn: Array = a.emitters
+		a.set_range(row[0], within and (slots > 0 or drawn.is_empty()))
+		if within and not drawn.is_empty():
 			slots -= 1
 		if a.has_voice() and a.slotted and not resting:
 			if not nearest.has(a.set_id):
@@ -519,12 +520,12 @@ func _step_wake(delta: float) -> void:
 
 
 # The ball goes into a pool that only the ground's paint knows, so nobody here watches its water.
-static func enter_pool(hook: String, at: Vector3, velocity: Vector3, tint: Color) -> void:
-	if not is_instance_valid(current) or current.resting or WAKE_WORLDS.has(current.world):
+static func enter_pool(splash: String, at: Vector3, velocity: Vector3, tint: Color) -> void:
+	if not is_instance_valid(current) or current.get("resting") or WAKE_WORLDS.has(current.get("world")):
 		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed >= SPLASH_SPEED or velocity.y <= -SPLASH_DROP:
-		current.play(hook, at, tint, _splash_size(speed, velocity))
+		fire(splash, at, tint, _splash_size(speed, velocity))
 
 
 static func _splash_size(speed: float, velocity: Vector3) -> float:

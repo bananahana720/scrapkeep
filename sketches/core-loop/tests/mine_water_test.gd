@@ -119,6 +119,7 @@ func _crown(fx: Node) -> GPUParticles3D:
 	return null
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast")
 # Going in fast throws a crown and sounds, once, and harder for a faster ball.
 func _splashes(rows: Array, row: Dictionary, rate: int) -> void:
 	var stage := Node3D.new()
@@ -157,6 +158,7 @@ func _splashes(rows: Array, row: Dictionary, rate: int) -> void:
 	water.free()
 	stage.free()
 	await process_frame
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast")
 
 
 func _stones(water: MineWater) -> void:

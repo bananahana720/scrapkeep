@@ -81,8 +81,10 @@ func _reading() -> void:
 	_t.eq("a stamped rung moves the plate on", ChasePlate.reading(profile, 1, none)["next"], "first_warden")
 	var said := ChasePlate.said(ChasePlate.reading(profile, 1, two))
 	_t.eq("the plate as words", said, "Warden Breaker. Break a Warden's core in the Spillway. A new look. Spillway secrets 2 of %d." % Secrets.WORLD_CODEX[1].size())
+	@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration")
 	_t.eq("the Dig's secrets are counted too", ChasePlate.reading(profile, 2, func(id): return id == "pit_adit_valve_cache")["secrets"],
 		{"world": 2, "name": "The Dig", "found": 1, "total": 8})
+	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration")
 	var later := ChasePlate.reading(profile, 3, none)
 	_t.check("a world with no secret rows shows the rung alone", (later["secrets"] as Dictionary).is_empty() and ChasePlate.shows(later), str(later))
 	var full := _fresh()

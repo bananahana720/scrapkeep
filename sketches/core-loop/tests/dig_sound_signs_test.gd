@@ -6,6 +6,8 @@ extends SceneTree
 # real in the yard, and its sign is looked for on every tick from the sound's start to the blow.
 # PLANT --plant-no-sign -> [its lane lies on the ground from the sound to the dive]: nothing that is drawn is found
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration")
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")

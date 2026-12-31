@@ -135,14 +135,16 @@ func _world_secrets() -> void:
 		for find: Dictionary in Secrets.all_finds().values() + [Secrets.DOOR]:
 			if int(find["world"]) == world:
 				filed[String(find["codex"]["id"])] = find["map"]
-		for row in ParkDefs.DEFS:
+		for row: Dictionary in ParkDefs.DEFS:
 			if int(row["world"]) == world:
 				var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % row["map"]))
 				_collect_codex(park["contraption_rows"], String(row["map"]), filed)
-		var counted: Array = Secrets.WORLD_CODEX[world].duplicate()
+		var counted := Array(Secrets.WORLD_CODEX[world])
+		counted = counted.duplicate()
 		var found: Array = filed.keys()
 		counted.sort()
 		found.sort()
+		@warning_ignore("return_value_discarded")
 		_t.eq("world %d counts exactly the secrets its parks file" % world, counted, found)
 
 

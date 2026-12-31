@@ -695,7 +695,11 @@ func clear_rings() -> void:
 
 # Whether a sign of this shape and colour stands in the world now.
 func sign_up(shape: String, color: Color) -> bool:
-	return _glyphs.any(func(g): return g["node"].is_visible_in_tree() and g["node"].mesh == _meshes[shape] and g["color"] == color)
+	for g: Dictionary in _glyphs:
+		var node: MeshInstance3D = g["node"]
+		if node.is_visible_in_tree() and node.mesh == _meshes[shape] and g["color"] == color:
+			return true
+	return false
 
 
 func clear() -> void:

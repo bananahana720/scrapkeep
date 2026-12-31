@@ -102,6 +102,7 @@ func _files() -> void:
 			t.check("%s puff is shorter than its fastest pulse" % key, s.get_length() < fastest, "%.2f s vs %.2f s" % [s.get_length(), fastest])
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
 func _places() -> void:
 	for def in ParkDefs.DEFS:
 		# The Crown still names a rope it no longer has.
@@ -142,6 +143,7 @@ func _falloff() -> void:
 	t.near("twice unit_m is 6 dB down", WorldSound.falloff_db(20.0, 10.0, 100.0), -6.02, 0.01)
 	t.check("the last metre is quiet before the cut", WorldSound.falloff_db(99.0, 10.0, 100.0) < -55.0)
 	t.check("past reach_m it is silent", WorldSound.falloff_db(120.0, 10.0, 100.0) <= -80.0)
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
 
 
 func _runtime() -> void:
@@ -258,6 +260,7 @@ func _runtime() -> void:
 	t.eq("a roof without the set's voice stays silent", fake.count("steam_breath"), muted)
 	house.queue_free()
 
+	@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
 	# What is only heard has nothing to draw, so it takes no place from what is seen.
 	var lake := Anchor.make("still_lake")
 	stage.add_child(lake)
@@ -294,6 +297,7 @@ func _runtime() -> void:
 		t.eq("two and a half turns, two creaks at %d Hz" % hz, fake.count("headframe_creak") - creaks, 2)
 		frame.free()
 
+	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
 	# The splash sounds once per hook, louder for a harder entry; resting skips it.
 	var splashes := fake.count("spill_splash")
 	fx.play("ball_splash", Vector3(0, 0, -6), Color.TRANSPARENT, 1.3)

@@ -290,6 +290,7 @@ func _edge() -> void:
 	_drop(lake, ball)
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 # The water is heard at the shore nearest to the ear, not out on the lake.
 func _laps(lake: StillLake) -> void:
 	var eye := Camera3D.new()
@@ -307,6 +308,7 @@ func _laps(lake: StillLake) -> void:
 		off += int(not SHORE.grow(3.0).has_point(flat) or SHORE.grow(-3.0).has_point(flat) or eye.position.distance_to(at) > least + 0.01)
 	t.check("the water laps at its nearest shore", off == 0 and lake._laps.size() > 20, "%d off, %d places" % [off, lake._laps.size()])
 	eye.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
 
 # The water is drawn with bays and round corners, never out over the bank, and a hollow in the bed is never drawn bare.
