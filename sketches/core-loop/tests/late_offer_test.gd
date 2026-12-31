@@ -291,13 +291,13 @@ func _initialize() -> void:
 	button.grab_focus()
 	for i in 40:
 		await process_frame
-	t.check("7b the pointer rests on the poster and the keys choose the swap: the poster is not framed too", late_card.is_hovered() and lit_first == 1.0 and late_card.focus_lift() == 0.0,
+	var _one_frame := t.check("7b the pointer rests on the poster and the keys choose the swap: the poster is not framed too", late_card.is_hovered() and lit_first == 1.0 and late_card.focus_lift() == 0.0,
 		"hovered %s, frame %.2f then %.2f" % [late_card.is_hovered(), lit_first, late_card.focus_lift()])
 	late_card.hang = Vector3(0.0, -300.0, 0.0)
-	t.check("7c the prompt comes down with its poster", is_equal_approx(button.get_global_rect().position.y, prompt.position.y - 300.0), str(button.get_global_rect()))
+	var _comes_down := t.check("7c the prompt comes down with its poster", is_equal_approx(button.get_global_rect().position.y, prompt.position.y - 300.0), str(button.get_global_rect()))
 	late_card.hang = Vector3.ZERO
 	late_card.tear(0.4)
-	t.check("7d and is gone before the torn poster has fallen", button.modulate.a == 0.0 and button.get_global_rect().position.is_equal_approx(prompt.position), str(button.modulate.a))
+	var _is_gone := t.check("7d and is gone before the torn poster has fallen", button.modulate.a == 0.0 and button.get_global_rect().position.is_equal_approx(prompt.position), str(button.modulate.a))
 	late_card.queue_free()
 	pair_card.queue_free()
 	var skipper = _fresh("tarn", true, null)

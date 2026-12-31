@@ -387,7 +387,11 @@ func _put_the_ball_under(plate) -> void:
 	var names = _game.hud.rack_name
 	if _wait == 10:
 		_t.check("the gift is named on the way in", plate.visible)
-		_t.check("the place kept clear for a name holds the whole plate it lies on", names.rect().encloses(plate.get_global_rect().grow_individual(15.0, 7.0, 15.0, 7.0).grow(-0.6)), "%s for %s" % [names.rect(), plate.get_global_rect()])
+		var named: RackName = names
+		var board: Control = plate
+		var kept := named.rect()
+		var words := board.get_global_rect()
+		var _kept_clear := _t.check("the place kept clear for a name holds the whole plate it lies on", kept.encloses(words.grow_individual(15.0, 7.0, 15.0, 7.0).grow(-0.6)), "%s for %s" % [kept, words])
 		_t.check("it keeps off the drawn ball", names.ball_box == _game.hud.ball_rect)
 		var over: Rect2 = names.rect()
 		names.ball_box = func() -> Rect2: return over
