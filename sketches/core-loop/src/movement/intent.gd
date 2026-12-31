@@ -121,6 +121,7 @@ class Keyboard:
 			enabled = on
 	var held := false
 	var walk := false
+	var sandbox_firing := false
 	var tuning
 	var _consumed := {}
 	var _spent: Array = []
@@ -162,9 +163,10 @@ class Keyboard:
 		if walk:
 			out.mount_pressed = false
 			out.mount_held = false
-			out.fire_pressed = false
-			out.fire_held = false
-			out.fire_released = false
+			if not sandbox_firing:
+				out.fire_pressed = false
+				out.fire_held = false
+				out.fire_released = false
 			out.harpoon_pressed = false
 			out.harpoon_held = false
 			out.harpoon_released = false

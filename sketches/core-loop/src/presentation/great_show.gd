@@ -1,7 +1,6 @@
 extends Node3D
-# The great ball as it is seen, heard and felt: its worn skin, its glow, its two knocks, the dust and steam of a push, what
-# breaks, the second small ball beside the player's, and the daylight that falls in at the end. All places are the world's.
-# Its fires and its glow never follow the run's lamps. The daylight does not either.
+# The view and sound of the great ball: skin, glow, knocks, dust, steam, shards, a second small ball and one light from above.
+# All places are the world's. None of its lights follow the run's lamps.
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
@@ -21,11 +20,11 @@ const FAINTER_M := 45.0
 # Its glow on the walls round it, and how much more once it has taken fire.
 const GLOW_M := 120.0
 const GLOW_HOT := 7.0
-# How wide the light from the hole falls.
+# How wide the light from above falls.
 const DAY_ROUND_M := 19.0
 const DAY := Color(0.86, 0.93, 1.0)
 const DAY_S := 3.0
-# The air of the open hole, all there is to hear up there: how loud, how long until it comes round again, and how dull.
+# The sound of the updraft: how loud, how long until it comes round again, and how dull.
 const AIR_DB := -32.0
 const AIR_S := 6.0
 const AIR_RATE := 22050
@@ -198,7 +197,7 @@ func _steam(at: Vector3, way: Vector3, spread: float) -> void:
 	cloud_from(at, 90, Vector2(3.5, 3.5), STEAM, STEAM_GONE, way, spread, Vector2(16.0, 34.0), 0.9)
 
 
-# Daylight comes in over the stone that lies at `at`.
+# The light from above comes on over `at`.
 func let_day_in(at: Vector3) -> void:
 	_daylight.global_position = at + Vector3.UP * GreatRest.HOLE_UP_M
 	_shaft.global_position = at + Vector3.UP * (GreatRest.HOLE_UP_M * 0.5 - GreatBall.RADIUS)
@@ -261,7 +260,7 @@ func shards(at: Vector3, count: int, colour: Color, size: Vector3) -> void:
 		bit.angular_velocity = out * 5.0
 
 
-# A round of daylight from the hole above, and the dust that shows it.
+# The cone of that light, and the dust in it.
 func _open_roof() -> void:
 	_daylight = SpotLight3D.new()
 	_daylight.light_color = DAY

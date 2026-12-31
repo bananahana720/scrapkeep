@@ -3,11 +3,17 @@ extends RefCounted
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Cage := preload("res://src/combat/caisson_cage.gd")
+const Phrase := preload("res://src/combat/caisson_phrase.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
+const VALVE_TURNS := "relief_valve"
+const VALVE_SHUTS := "relief_valve_shut"
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
 # The longest a ball needs from anywhere on the bowl floor to a lit mouth, however it is turned.
@@ -25,8 +31,12 @@ const STEPS := [[0.15, 13.0], [0.45, 19.0], [0.75, 26.0]]
 const BY_MOUTH_S := 1.1
 const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
-const ANSWER_GAP := 0.94
 const LONG := 2
+# How far beside the ball's line each half of a gate lands.
+const GATE_M := 11.0
+# No mark's middle lies nearer to a lit mouth than this along the way in, so the last ten metres are always free.
+const LAST_RUN_M := Rig.DANGER + Tuning.RADIUS + 10.0
+const UNDER_VALVE_M := 5.0
 # The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
 # still counts, at its nearest point.
 const TOUCH := 0.5
@@ -85,7 +95,9 @@ var _steps := 0
 var _echo_below := Vector3.INF
 var _below_delay := 0.0
 var _left := 4
-var _vent := false
+var phrase := Phrase.new()
+# How long the valve has turned.
+var _turned := 0.0
 var _next_mark := 6.0
 var _nest := 0.0
 var _brood
@@ -160,6 +172,7 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	warden.set_harpoon_anchor(false)
 	# Its bar is the pieces alone: the time left to ram is shown on the Warden.
 	warden.set_meta("guardless", true)
+	SignalLifetime.listen(rig, warden.fleet.events().shot_fired, shot)
 	_meet = centre + Vector3.UP * 10.0
 	_warden = warden
 	cage = Cage.new()
@@ -172,7 +185,7 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 
 # Whether he is shut, so that a blow on him costs him nothing. It does not say so to the ball that has just broken him.
 func shut() -> bool:
-	return is_instance_valid(_warden) and not _warden.staggered() and _since_break > AFTER_BREAK_S
+	return is_instance_valid(_warden) and not _lies_open() and _since_break > AFTER_BREAK_S
 
 
 func warning() -> bool:
@@ -245,7 +258,11 @@ func targets(warden) -> Array:
 			# The lamps alone tell the tubes apart: the marks read the same.
 			# Both tubes are lit and either will do, but one mark that stays is easier to follow than one that jumps.
 			var tube := pointed if pointed in [lit, alternate] else lit
-			return [{"what": "tube", "at": approach(tube, warden.target.shown_position()), "go": true}]
+			var at := approach(tube, warden.target.shown_position())
+			# The valve over the way in is a thing to hit, so the mark stands clear of it.
+			if valve_turns():
+				at += Vector3.DOWN * UNDER_VALVE_M
+			return [{"what": "tube", "at": at, "go": true}]
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
 
@@ -299,6 +316,8 @@ func step(warden, delta: float) -> void:
 	_since_break += delta
 	cage.pose(delta, warden.staggered())
 	rig.pose(delta, lit, _age, alternate)
+	_turned = _turned + delta if valve_turns() else 0.0
+	rig.turn_valves(delta, [lit, alternate] if valve_turns() else [])
 	rig.hang(delta, ways, lit, alternate, ball)
 	rig.beckon(wants_knock())
 	if not warden.staggered():
@@ -402,48 +421,125 @@ func _on_line(ball: Vector3, speed: Vector3) -> bool:
 	return line.length() <= 64.0 and line.dot(speed) >= 0.5 * line.length() * speed.length()
 
 
-# The first answer splits the climb. Read the vent, jump it or take
-# either side. After a break the tender leads the roll with the next
-# blow. At the bottom the roof also comes down on the line behind it.
+# The next call of the phrase. It waits until the marks it needs have room.
 func _mark(warden, ball: Vector3) -> void:
 	var travel: Vector3 = warden.target.planar_velocity()
-	var aim := ball + travel.limit_length(18.0) * Rig.WARN
-	if _left == 4 and _vent:
-		aim = centre + ways[lit].first.z * 24.0
-	elif travel.length() < 5.0:
-		aim = ball
-	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
-	aim = centre + stride
-	if not rig.loosen(warden.terrain, aim, _vent):
-		return
-	var at: Vector3 = rig.falls.back().ring.center
-	if _vent:
-		warden.fleet.events().world_fact.emit("caisson_vent", at)
+	var what := phrase.now(_left)
+	var aim := _in_bowl(ball + (travel.limit_length(18.0) * Rig.WARN if travel.length() >= 5.0 else Vector3.ZERO))
+	if what == Phrase.VENT and _left == 4 and lit >= 0:
+		aim = _in_bowl(centre + ways[lit].first.z * 24.0)
+	if what == Phrase.GATE:
+		if not rig.falls.is_empty():
+			return
+		var ahead_of: Vector3 = travel.normalized() if travel.length() >= 5.0 else ways[maxi(lit, 0)].first.z
+		for side: float in [-1.0, 1.0]:
+			var post := _in_bowl(aim + ahead_of.cross(Vector3.UP) * side * GATE_M)
+			if ((post - aim) * Vector3(1, 0, 1)).length() > Rig.DANGER + 1.0:
+				var _marked := _roof(post)
+	elif what == Phrase.ROOF:
+		if not _roof(aim):
+			return
 	else:
-		warden.fleet.events().caisson_roof.emit(at + Vector3.UP * 23.0)
-	if _left == 1 and _vent:
-		# Two distinct places, even if the ball stopped after landing.
-		var other := ball
-		if ((ball - aim) * Vector3(1, 0, 1)).length() < 18.0:
-			var inward := (centre - aim).normalized() if aim != centre else Vector3.BACK
-			other = aim + inward * 19.0
-		if rig.loosen(warden.terrain, other):
-			var roof: Vector3 = rig.falls.back().ring.center
-			warden.fleet.events().caisson_roof.emit(roof + Vector3.UP * 23.0)
-			if lit < 0 and _age < 1.5:
+		if not rig.loosen(warden.terrain, aim, true):
+			return
+		var at: Vector3 = rig.falls.back().ring.center
+		_events().world_fact.emit("caisson_vent", at)
+		if what == Phrase.BOTH:
+			# Two distinct places, even if the ball stopped after landing.
+			var other := _in_bowl(ball)
+			if ((ball - aim) * Vector3(1, 0, 1)).length() < 18.0:
+				other = aim + ((centre - aim).normalized() if aim != centre else Vector3.BACK) * 19.0
+			if _roof(other) and lit < 0 and _age < 1.5:
 				_sound(warden, at, 22.0)
-				_echo_below = roof
+				_echo_below = rig.falls.back().ring.center
 				_below_delay = ECHO
-	_vent = not _vent
-	_next_mark = ANSWER_GAP if _left < 4 else 2.4
+	if not phrase.calling() and lit >= 0:
+		_events().world_fact.emit(VALVE_TURNS, rig.valves[lit].at())
+	_next_mark = phrase.done(_left)
+
+
+func _events() -> GameEvents:
+	var said: GameEvents = _warden.fleet.events()
+	return said
+
+
+func _roof(at: Vector3) -> bool:
+	if not rig.loosen(_warden.terrain, at):
+		return false
+	var over: Vector3 = rig.falls.back().ring.center
+	_warden.fleet.events().caisson_roof.emit(over + Vector3.UP * 23.0)
+	return true
+
+
+# Inside the rim, and never on the last run into a lit mouth: whoever has got that far gets in.
+func _in_bowl(at: Vector3) -> Vector3:
+	var place := centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	for i: int in [lit, alternate]:
+		if i < 0:
+			continue
+		var along: Vector3 = ways[i].first.z
+		var into := along.slide(Vector3.UP).normalized()
+		var short := (mouth(i) - place) * Vector3(1, 0, 1)
+		var beside := (short - into * short.dot(into)).length()
+		if beside < LAST_RUN_M:
+			place -= into * maxf(0.0, LAST_RUN_M - short.dot(into))
+	return place
+
+
+# The valve over a lit mouth turns while he calls and until what he called has come down, but not while he lies open.
+func valve_turns() -> bool:
+	return lit >= 0 and flying < 0 and not _lies_open() and (phrase.calling() or not rig.falls.is_empty())
+
+
+# The turning valve nearest to `ball` and how long it has turned, or an empty dictionary.
+func hanging(ball: Vector3) -> Dictionary:
+	if _turned <= 0.0 or lit < 0:
+		return {}
+	var at := rig.valves[lit].at()
+	if alternate >= 0 and rig.valves[alternate].at().distance_to(ball) < at.distance_to(ball):
+		at = rig.valves[alternate].at()
+	return {"at": at, "age": _turned}
+
+
+func _lies_open() -> bool:
+	return _warden.staggered()
+
+
+# A player's shot from one point to another. One that hits a turning valve shuts it.
+func shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	if not valve_turns():
+		return
+	for i: int in [lit, alternate]:
+		if i >= 0 and rig.valves[i].struck(from, to, weapon):
+			_next_mark = phrase.hush(_left)
+			rig.call_off()
+			rig.valves[i].shut()
+			_events().world_fact.emit(VALVE_SHUTS, rig.valves[i].at())
+			return
+
+
+# The next blow that comes where the ball will be, and how far its mark has filled. Empty while none does.
+func coming_blow() -> Dictionary:
+	var next := {}
+	var target: Object = _warden.target
+	var ball: Vector3 = target.call("shown_position")
+	var run: Vector3 = target.call("planar_velocity")
+	var soonest := INF
+	for fall: Dictionary in rig.falls:
+		var left: float = Rig.WARN - fall.age
+		var at: Vector3 = fall.ring.center
+		if left < soonest and (ball + run * left - at).slide(Vector3.UP).length() < Rig.DANGER:
+			soonest = left
+			next = {"at": at, "share": clampf(fall.age / Rig.WARN, 0.0, 1.0)}
+	return next
 
 
 func _answer(warden, ball: Vector3) -> void:
 	_reply = -1.0
 	_age = 0.0
 	lit = answering if answering >= 0 else ahead(ball, warden.target.planar_velocity())
+	phrase.begin()
 	if _left == 4:
-		_vent = true
 		_next_mark = 0.80
 	if _left == 1:
 		lit = LONG
@@ -513,6 +609,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 			return
 		flying = riding
 		riding = -1
+		phrase.begin()
 		_nearest = INF
 		_age = 0.0
 		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
@@ -673,4 +770,4 @@ func lose(left: int) -> void:
 	_inside = left == 1 and _last.distance_to(centre) < KNOCK_REACH + 2.5
 	_echo_below = Vector3.INF
 	_next_mark = 6.0 if left == 4 else 0.48
-	_vent = left != 2
+	phrase.begin()

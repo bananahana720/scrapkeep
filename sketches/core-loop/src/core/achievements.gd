@@ -4,6 +4,7 @@ extends RefCounted
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const MetaOptions := preload("res://src/core/meta_options.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 
 const FIELDS := ["name", "text", "on", "where", "at_least", "sum", "count", "need", "min", "max", "hidden", "beat", "pilot", "kit", "reward"]
@@ -125,7 +126,7 @@ const ROWS := {
 		"at_least": {"pieces": 3}, "count": 1, "reward": {"cosmetic": "paint_any_overflow"}},
 	# --- pylon_engineer (Sable): P-C Sable adds its grant rows here ---
 	"ach_sable_cable_runs": {"name": "Cable Runner", "text": "Land three Cable Runs in one run.", "on": "synergy_discovered", "where": {"synergy_id": "sable_cable_runs"}, "count": 1, "reward": {"cosmetic": "trail_sable_cable"}},
-	"ach_sable_parting_shot": {"name": "Parting Shot", "text": "Kill a machine within a second of a pylon slingshot.", "on": "synergy_discovered", "where": {"synergy_id": "parting_shot"}, "count": 1, "reward": {"cosmetic": "decal_sable_spool"}},
+	"ach_sable_parting_shot": {"name": "Parting Shot", "text": "Slingshot, then shoot down a machine within a second.", "on": "synergy_discovered", "where": {"synergy_id": "parting_shot"}, "count": 1, "reward": {"cosmetic": "decal_sable_spool"}},
 	"ach_sable_switchback": {"name": "Switchback", "text": "Bank Shot off a stake your Cable Run left.", "on": "synergy_discovered", "where": {"synergy_id": "switchback"}, "count": 1, "hidden": true, "reward": {"cosmetic": "shell_sable_felt"}},
 	# --- end pylon_engineer ---
 	# --- runner_gunner (Rivet): P-C Rivet adds its grant rows here ---
@@ -266,11 +267,18 @@ static func toast_text(id: String) -> String:
 	var beat := beat_of(id)
 	if beat != "":
 		return "%s\n%s" % [title, beat]
+	var opens := opens_text(id)
 	var item := String(reward_of(id).get("cosmetic", ""))
 	if item != "" and not Cosmetics.is_pending(item) and not Cosmetics.row(item).is_empty() \
 			and not ClassDef.waits_for_body(String(Cosmetics.row(item).get("pilot", ""))):
-		return "%s\nNew look: %s" % [title, Cosmetics.row(item)["name"]]
-	return title
+		return "%s\nNew look: %s%s" % [title, Cosmetics.row(item)["name"], "" if opens == "" else ". " + opens]
+	return title if opens == "" else "%s\n%s" % [title, opens]
+
+
+# "New kit: Point Blank", for a row that opens another way to play a pilot who can be played.
+static func opens_text(id: String) -> String:
+	var alt := MetaOptions.alt_loadout(MetaOptions.alt_opened_by(id))
+	return "" if alt.is_empty() or ClassDef.waits_for_body(str(alt["pilot"])) else "New kit: %s" % alt["name"]
 
 
 # The one pilot who can earn a row, "" when anybody can: "pilot" has to ride for it, "kit" owns the move it asks for.

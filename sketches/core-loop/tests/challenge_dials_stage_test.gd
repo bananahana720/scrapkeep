@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 # The per-stage lists (`*_by_stage`, six entries): parse and validation, the 1.0 read for any stage
-# outside the list, stage_mult() as the global mult times the stage's entry, and two wire points
+# a short list leaves out, the last entry of a whole list for the stages behind it, stage_mult() as the global mult times the stage's entry, and two wire points
 # driven for real: mobs.damage_by_stage through combat's enemy-hit door and
 # warden.pulse_damage_by_stage through a Warden of that stage.
 #
@@ -71,7 +71,9 @@ func _rules() -> void:
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [2, 1, 1, 1, 1, 1], "mobs.damage_mult": 1.5})
 	_t.near("stage_mult multiplies the global mult and the stage entry", ChallengeDials.stage_mult("mobs.damage", 1), 3.0)
 	_t.near("another stage reads the global mult alone", ChallengeDials.stage_mult("mobs.damage", 3), 1.5)
-	_t.near("a stage past the list reads the global mult alone", ChallengeDials.stage_mult("mobs.damage", 7), 1.5)
+	ChallengeDials.set_overrides({"mobs.damage_by_stage": [1, 1, 1, 1, 1, 2], "mobs.damage_mult": 1.5})
+	for stage in [6, 7, 8]:
+		_t.near("stage %d is as hard as the last one listed" % stage, ChallengeDials.stage_mult("mobs.damage", stage), 3.0)
 	ChallengeDials.set_overrides({"mobs.pack_scale_by_stage": [1, 1, 1]})
 	_t.near("a short list reads 1.0 past its end", ChallengeDials.by_stage("mobs.pack_scale_by_stage", 5), 1.0)
 	ChallengeDials.reset()
@@ -144,7 +146,7 @@ func _run() -> void:
 	_t.near("planted: at identity the dam's cycle is the base cycle", Warden.pulse_cycle(1), Warden.PULSE_CYCLE, 0.001)
 	# Warden: the pulse on a stage 1 and a stage 3 Warden.
 	ChallengeDials.set_overrides({"warden.pulse_damage_by_stage": [2, 1, 1, 1, 1, 1], "warden.pulse_cycle_by_stage": [1, 1, 0.5, 1, 1, 1]})
-	for stage in [1, 3]:
+	for stage: int in [1, 3]:
 		var amount := _pulse_at(stage)
 		_t.near("stage %d pulse with warden.pulse_damage_by_stage [2,1,..]" % stage, amount, DamageRule.marked() * (2.0 if stage == 1 else 1.0))
 	_t.near("stage 1 pulse cycle is unmoved", Warden.pulse_cycle(1), Warden.PULSE_CYCLE)

@@ -50,8 +50,10 @@ var _lamp_ram_frame := -100
 var _listening := false
 
 
-# The next rock of the Pit's roof that lands where the ball will be.
+# The next blow from above or below that comes where the ball will be.
 func coming_blow() -> Dictionary:
+	if caisson != null:
+		return caisson.coming_blow()
 	return pit.ore.coming_blow() if pit != null and pit.ore != null else {}
 
 

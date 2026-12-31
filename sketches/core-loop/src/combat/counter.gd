@@ -56,7 +56,7 @@ const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
 # Their solid parts lie where they are drawn, so solid and picture turn as one, also while they only watch the ball.
 # A turn that would press a part into the ball waits.
-const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
+const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm", "tail_loader", "powder_car", "toller", "pourer"]
 # So long after a blow its pose stays (SPENT_HOLD in machine_body.gd).
 const SPENT_S := 0.6
 # So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
@@ -373,8 +373,9 @@ func _look_along_miss() -> bool:
 	return _look_on > 0.0
 
 
-# The body turns to its mark during the warning. The model of one that may have looked on goes there ahead of it, to the
-# end of the warning, whatever becomes of its part meanwhile.
+# The solid turns to its mark during the warning. The model is there already, or goes there ahead of it: in step with the
+# solid it would first swing away from the ball, as far as the solid had lagged behind it on the walk. An attack that
+# turns to nothing has no mark: the one before it may have left its own.
 func _look_at_mark() -> void:
 	if _keeps_to_mark and _gait != null and is_finite(_aim_yaw):
 		_gait.aim(_aim_yaw)
@@ -748,6 +749,7 @@ func attack_strike(to_ball: Vector3) -> float:
 
 
 func _warn(to_ball: Vector3) -> void:
+	_keeps_to_mark = false
 	var tele := _commit(to_ball)
 	if tele == null:
 		AttackBudget.release(self)
@@ -761,7 +763,6 @@ func _warn(to_ball: Vector3) -> void:
 	if _gait != null:
 		_gait.hold()
 	_look_on_left = 0.0
-	_keeps_to_mark = _look_on > 0.0
 	_look_at_mark()
 	_t = 0.0
 
@@ -996,6 +997,7 @@ func _cylinder(r: float, h: float, color: Color, at: Vector3, energy := 0.0, par
 func _facing(to_ball: Vector3) -> void:
 	if to_ball.length() > 0.5:
 		_aim_yaw = _facing_yaw(to_ball)
+		_keeps_to_mark = true
 		if _gait != null:
 			_gait.committed()
 

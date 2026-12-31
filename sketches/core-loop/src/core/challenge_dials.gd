@@ -4,6 +4,8 @@ extends RefCounted
 const AppShell := preload("res://src/core/app_shell.gd")
 
 const TELL_FLOOR := 0.6
+# A whole list has a value for each of these stages. A stage behind them is as hard as the last one.
+const LISTED := 6
 const WARN_GAP := 0.2
 
 const ONES4 := [1.0, 1.0, 1.0, 1.0]
@@ -54,7 +56,7 @@ const DEFAULTS := {
 	"warden.counter_telegraph_by_stage": [0.8, 0.8, 0.8, 0.8, 0.8, 0.8],
 	"warden.counter_delay_by_stage": ONES6,
 	"mobs.clock_tiers_by_stage": [3.0, 3.0, 2.0, 2.0, 2.0, 2.0],
-	"mobs.rhythm": 0.0, "mobs.damage_mult": 1.0, "mobs.pack_scale_mult": 1.0, "mobs.interval_scale_mult": 1.0, "mobs.elite_rate_mult": 1.0,
+	"mobs.rhythm": 1.0, "mobs.damage_mult": 1.0, "mobs.pack_scale_mult": 1.0, "mobs.interval_scale_mult": 1.0, "mobs.elite_rate_mult": 1.0,
 	"mobs.damage_by_stage": ONES6, "mobs.pack_scale_by_stage": ONES6, "mobs.interval_scale_by_stage": INTERVAL_W1, "mobs.elite_rate_by_stage": ONES6,
 	"mobs.chaser_speed_by_stage": CHASER_SPEED_W1,
 	"pack.lead_by_stage": LEAD_W1, "pack.lead_cruise_by_stage": LEAD_CRUISE_W1, "pack.crew_extra_by_stage": ZEROS6, "pack.rest_by_stage": ONES6,
@@ -280,12 +282,13 @@ static func by_phase(key: String, phase: int) -> float:
 
 
 static func by_stage(key: String, stage: int) -> float:
-	var a: Array = value(key)
-	return float(a[stage - 1]) if stage >= 1 and stage <= a.size() else 1.0
+	return by_stage_or(key, stage, 1.0)
 
 
 static func by_stage_or(key: String, stage: int, outside: float) -> float:
 	var a: Array = value(key)
+	if stage > LISTED and a.size() == LISTED:
+		return float(a[LISTED - 1])
 	return float(a[stage - 1]) if stage >= 1 and stage <= a.size() else outside
 
 

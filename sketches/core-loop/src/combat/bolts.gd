@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 
@@ -22,11 +23,11 @@ const SPENT_S := 0.05
 const MIN_STREAK := 0.8
 # How a gun's shot looks where it differs: times as wide, share as long, its own tone. "mouth" is how high over the ball
 # the gun's visible mouth sits; a gun that has one shows a light there, leaves a "trail" that many metres wide from
-# there to the contact, and throws light off a machine it hits, both in the tone "light". Rivet's is a slug from the
-# two side guns, Sable's a thin line from each of her two prongs. "stay" is how long that line stands after the contact, all
-# but its last moment at full strength, and then it starts where the prongs are now, for the ball has rolled on.
+# there to the contact, and throws light off a machine it hits, both in the tone "light". Rivet's is a slug from one of
+# the two side guns, Sable's a thin line from each of her two prongs. "stay" is how long that line stands after the contact, all
+# but its last moment at full strength, and then it starts where the mouths are now, for the ball has rolled on.
 const LOOKS := {
-	"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND, "mouth": 0.0, "trail": 0.16, "light": Palette.LEDGER_CREAM},
+	"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND, "mouth": 0.0, "trail": 0.16, "stay": 0.1, "light": Palette.LEDGER_CREAM},
 	"arc_caster": {"mouth": 1.4, "trail": 0.07, "stay": 0.1, "light": Palette.ARC},
 }
 const LINES := 8
@@ -96,6 +97,46 @@ void fragment() {
 	ALPHA = COLOR.a * step(sqrt(p.x) * 0.35 + p.x * 0.65 + p.y, 1.0) * shot_coverage(VERTEX, horde_ball_view);
 }
 """
+# The ticks round the point where a shot bit: four that jump apart and fade, eight and larger for a shot let go at speed,
+# in the colour of what is the player's own, edged in ink so they stand off any paint.
+# The ball hides the way of a shot fired straight ahead, so this is what tells the player that it landed. Their size is
+# a share of the screen's height, so they read at any distance. A shot that a machine shrugs off draws none.
+const TICKS := 6
+const TICK_S := 0.22
+const TICK_TALL := 0.065
+const TICK_FAST := 1.4
+const TICK_SHARE_M := 2.0
+const TICK_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying flat vec2 state;
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	state = INSTANCE_CUSTOM.xy;
+	vec3 at = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	float tall = 2.0 * max(-at.z, 0.05) / abs(PROJECTION_MATRIX[1][1]);
+	float half_size = length(MODEL_MATRIX[1].xyz) * tall;
+	MODELVIEW_MATRIX = mat4(1.0);
+	VERTEX = at + vec3((UV.x - 0.5) * 2.0 * half_size, (0.5 - UV.y) * 2.0 * half_size, 0.0);
+}
+float mark(vec2 p, float turn, float gone, float rim) {
+	p = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * p;
+	p = abs(p);
+	p = p.x > p.y ? p : p.yx;
+	float inner = mix(0.3, 0.62, gone);
+	float edge = 0.09 * (1.0 - smoothstep(inner, 1.0, p.x) * 0.7);
+	return step(inner - rim, p.x) * step(p.x, inner + 0.3 + rim) * step(p.y, edge + rim);
+}
+void fragment() {
+	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;
+	float gone = 1.0 - (1.0 - state.x) * (1.0 - state.x);
+	float on = max(mark(p, 0.7854, gone, 0.0), state.y * mark(p, 0.0, gone, 0.0));
+	float ink = max(mark(p, 0.7854, gone, 0.055), state.y * mark(p, 0.0, gone, 0.055));
+	ALBEDO = COLOR.rgb * on;
+	ALPHA = COLOR.a * ink * (1.0 - smoothstep(0.55, 1.0, state.x)) * shot_coverage(VERTEX, horde_ball_view);
+}
+"""
 const ALPHA_FULL := 0.9
 const ALPHA_CROWDED := 0.4
 const CROWD_START := 16
@@ -129,6 +170,7 @@ var on_stop: Callable
 var on_world_hit: Callable
 var on_bounce: Callable
 var on_flight: Callable
+var on_bolt_end: Callable
 var peak_live := 0
 var retired := 0
 var fired := 0
@@ -138,6 +180,8 @@ var _spent: Array = []
 var _lines: MultiMesh
 var _lights: Array = []
 var _light_view: MultiMesh
+var _ticks: Array = []
+var _tick_view: MultiMesh
 var _dark_for := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
@@ -233,6 +277,10 @@ func setup() -> void:
 	var light_view := _flat_view(LIGHTS, LIGHT_SHADER)
 	_light_view = light_view.multimesh
 	add_child(light_view)
+	var tick_view := _flat_view(TICKS, TICK_SHADER)
+	(tick_view.material_override as ShaderMaterial).render_priority = PRIORITY
+	_tick_view = tick_view.multimesh
+	add_child(tick_view)
 
 
 static func _flat_view(count: int, code: String) -> MultiMeshInstance3D:
@@ -261,7 +309,7 @@ static func _flat_view(count: int, code: String) -> MultiMeshInstance3D:
 # Each flat material on one instance, for the warm-up behind the loading cover.
 static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for code: String in [LINE_SHADER, LIGHT_SHADER]:
+	for code: String in [LINE_SHADER, LIGHT_SHADER, TICK_SHADER]:
 		var view := _flat_view(1, code)
 		view.multimesh.visible_instance_count = 1
 		view.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
@@ -292,6 +340,8 @@ func _mouths(bolt: Dictionary, from_arms: bool) -> PackedVector3Array:
 	var arms := PackedVector3Array()
 	if from_arms and gun_mouths.is_valid():
 		arms = gun_mouths.call()
+	if arms.size() == 2 and bolt.has("mouth_side"):
+		return PackedVector3Array([arms[int(bolt["mouth_side"])]])
 	return arms if not arms.is_empty() else PackedVector3Array([bolt["line_from"]])
 
 
@@ -307,6 +357,23 @@ func _light(bolt: Dictionary) -> void:
 	if _lights.size() >= LIGHTS:
 		_lights.pop_front()
 	_lights.append({"at": bolt["line_from"], "tone": _light_tone(bolt), "left": MOUTH_S})
+
+
+# Marks the place where the bolt bit. The bolts of one volley share a mark.
+func tick(bolt: Dictionary, at: Vector3) -> void:
+	var fast := int(bolt.get("ball_tier", SpeedTier.WALK)) >= SpeedTier.FAST
+	for held: Dictionary in _ticks:
+		var held_at: Vector3 = held["at"]
+		if held["age"] <= 0.0 and held_at.distance_squared_to(at) < TICK_SHARE_M * TICK_SHARE_M:
+			held["fast"] = held["fast"] or fast
+			return
+	if _ticks.size() >= TICKS:
+		_ticks.pop_front()
+	_ticks.append({"at": at, "fast": fast, "age": 0.0})
+
+
+func ticks() -> Array:
+	return _ticks
 
 
 # What a hit of this bolt throws up has the pilot's own colour, whatever bits it carries.
@@ -334,12 +401,14 @@ func clear() -> void:
 	_bolts.clear()
 	_spent.clear()
 	_lights.clear()
+	_ticks.clear()
 	_dark_for = 0.0
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
 		_lines.visible_instance_count = 0
 		_light_view.visible_instance_count = 0
+		_tick_view.visible_instance_count = 0
 
 
 func fire(bolt: Dictionary) -> void:
@@ -360,7 +429,18 @@ func fire(bolt: Dictionary) -> void:
 	bolt["draw_offset"] = _initial_draw_offset(bolt)
 	bolt["travelled"] = 0.0
 	bolt["age"] = 0.0
-	bolt["shown"] = bolt["origin"]
+	bolt["leg_t"] = 0.0
+	bolt["leg_v0"] = float(bolt["speed"])
+	bolt["vel_dir"] = dir
+	var shape_mode := String(bolt.get("shape_mode", ""))
+	if shape_mode == "crescent":
+		var ev0 := eval_leg(bolt, 0.0)
+		bolt["shown"] = ev0["pos"]
+	elif shape_mode == "pinch":
+		var evp := eval_leg(bolt, 0.0)
+		bolt["shown"] = evp["pos"]
+	else:
+		bolt["shown"] = bolt["origin"]
 	bolt["line_from"] = _line_from(bolt)
 	bolt["pierce"] = int(bolt.get("pierce", 0))
 	bolt["exclude"] = (bolt.get("exclude", []) as Array).duplicate()
@@ -383,6 +463,7 @@ func _initial_draw_offset(bolt: Dictionary) -> Vector3:
 	if String(bolt.get("weapon_id", "")) == "rapid_laser" and String(bolt.get("source", "weapon")) == "weapon":
 		var side := -1.0 if (_rivet_muzzle_shot % 2) == 0 else 1.0
 		_rivet_muzzle_shot += 1
+		bolt["mouth_side"] = 0 if side < 0.0 else 1
 		return (bolt["right"] as Vector3) * (side * RIVET_MUZZLE_SIDE_M)
 	return Vector3.ZERO
 
@@ -399,9 +480,10 @@ static func _from_gun(bolt: Dictionary) -> bool:
 
 static func child(parent: Dictionary, overrides: Dictionary) -> Dictionary:
 	var out := parent.duplicate()
-	for key in ["travelled", "age", "shown", "right", "up", "exclude", "draw_origin", "draw_offset", "bounces", "ricochet_curved",
+	for key in ["travelled", "age", "leg_t", "leg_v0", "vel_dir", "shown", "right", "up", "exclude", "draw_origin", "draw_offset", "bounces", "ricochet_curved",
 			"boomerang", "boomerang_pause", "boomerang_returned", "boomerang_pause_s", "boomerang_damage_mult", "boomerang_width_mult", "whiplash_pull",
-			"railgun_ricochet", "railgun_speed_mult", "railgun_damage_mult", "railgun_max_stacks", "railgun_boosts", "railgun_boosted_last", "dress"]:
+			"railgun_ricochet", "railgun_speed_mult", "railgun_damage_mult", "railgun_max_stacks", "railgun_boosts", "railgun_boosted_last",
+			"skipped", "wp_pierce_used", "shape_mode", "ballistic", "gravity", "accel", "skip_bounces", "dress"]:
 		out.erase(key)
 	for key in overrides:
 		out[key] = overrides[key]
@@ -478,6 +560,103 @@ static func drawn_width(bolt: Dictionary) -> float:
 	return width(bolt)
 
 
+static func leg_axial(v0: float, accel: float, v_min: float, v_max: float, t: float) -> Dictionary:
+	var tt := maxf(t, 0.0)
+	var start_v := clampf(v0, maxf(v_min, 0.1), maxf(v_max, v_min))
+	if absf(accel) <= 0.0001 or tt <= 0.0:
+		return {"s": start_v * tt, "v": start_v}
+	var target_v := v_max if accel > 0.0 else v_min
+	var t_sat := (target_v - start_v) / accel
+	if t_sat <= 0.0:
+		return {"s": target_v * tt, "v": target_v}
+	if tt <= t_sat:
+		return {"s": start_v * tt + 0.5 * accel * tt * tt, "v": start_v + accel * tt}
+	var s_sat := start_v * t_sat + 0.5 * accel * t_sat * t_sat
+	return {"s": s_sat + target_v * (tt - t_sat), "v": target_v}
+
+
+static func leg_time(v0: float, accel: float, v_min: float, v_max: float, dist: float) -> float:
+	var d := maxf(dist, 0.0)
+	var start_v := clampf(v0, maxf(v_min, 0.1), maxf(v_max, v_min))
+	if d <= 0.0:
+		return 0.0
+	if absf(accel) <= 0.0001:
+		return d / start_v
+	var target_v := v_max if accel > 0.0 else v_min
+	var t_sat := (target_v - start_v) / accel
+	if t_sat <= 0.0:
+		return d / maxf(target_v, 0.1)
+	var s_sat := start_v * t_sat + 0.5 * accel * t_sat * t_sat
+	if d >= s_sat:
+		return t_sat + (d - s_sat) / maxf(target_v, 0.1)
+	# Closed-form Citardauq root of 0.5*a*t^2 + v0*t - d = 0 (numerically stable for small a).
+	var disc := maxf(start_v * start_v + 2.0 * accel * d, 0.0)
+	return (2.0 * d) / maxf(start_v + sqrt(disc), 0.0001)
+
+
+static func eval_leg(bolt: Dictionary, t: float) -> Dictionary:
+	var origin: Vector3 = bolt["origin"]
+	var dir: Vector3 = bolt["dir"]
+	var right: Vector3 = bolt.get("right", Vector3.RIGHT)
+	var up: Vector3 = bolt.get("up", Vector3.UP)
+	var v0 := float(bolt.get("leg_v0", bolt["speed"]))
+	var accel := float(bolt.get("accel", 0.0))
+	var v_min := float(bolt.get("min_speed", 10.0))
+	var v_max := float(bolt.get("max_speed", 320.0))
+	var max_d := float(bolt["max_dist"])
+	var g := float(bolt.get("gravity", 0.0))
+	var shape := String(bolt.get("shape_mode", ""))
+
+	var ax := leg_axial(v0, accel, v_min, v_max, t)
+	var s := minf(float(ax["s"]), max_d)
+	var t_eff := t
+	if float(ax["s"]) > max_d and max_d > 0.0:
+		t_eff = leg_time(v0, accel, v_min, v_max, max_d)
+	var v := float(ax["v"])
+
+	if shape == "crescent":
+		var u := clampf(s / maxf(max_d, 0.01), 0.0, 1.0)
+		var a0 := deg_to_rad(float(bolt.get("arc_start_deg", -40.0)))
+		var a1 := deg_to_rad(float(bolt.get("arc_end_deg", 38.0)))
+		var r0 := float(bolt.get("arc_r_start", 1.3))
+		var r1 := float(bolt.get("arc_r_end", max_d))
+		var ang := lerpf(a0, a1, u)
+		var rad := lerpf(r0, r1, u)
+		var tilt := deg_to_rad(float(bolt.get("arc_cant_deg", 0.0)))
+		var plane_r := right * cos(tilt) + up * sin(tilt)
+		var local_dir := dir * cos(ang) + plane_r * sin(ang)
+		var arc_pos := origin + local_dir * rad + Vector3.DOWN * (0.5 * g * t_eff * t_eff)
+		var da := a1 - a0
+		var dr := r1 - r0
+		var tang := (local_dir * dr + (-dir * sin(ang) + plane_r * cos(ang)) * (rad * da))
+		return {"pos": arc_pos, "s": s, "v": v, "t_eff": t_eff, "tangent": tang.normalized() if tang.length_squared() > 0.0001 else dir}
+
+	var pos := origin + dir * s + Vector3.DOWN * (0.5 * g * t_eff * t_eff)
+	var vel_vec := dir * v + Vector3.DOWN * (g * t_eff)
+
+	if shape == "pinch":
+		var side := float(bolt.get("pinch_side", 0.0))
+		var off0 := float(bolt.get("pinch_offset_m", 0.0))
+		var focus := maxf(float(bolt.get("pinch_focus_m", 18.0)), 1.0)
+		var conv := 1.0 - clampf(s / focus, 0.0, 1.0)
+		pos += right * (side * off0 * conv)
+		var b_amp := float(bolt.get("braid_amp", 0.0))
+		var b_hz := float(bolt.get("braid_hz", 0.0))
+		if b_amp > 0.0 and b_hz > 0.0:
+			var ang_b := TAU * b_hz * t_eff + float(bolt.get("phase", 0.0))
+			var env := sin(clampf(s / focus, 0.0, 1.0) * PI)
+			pos += (right * cos(ang_b) + up * sin(ang_b)) * (b_amp * env)
+	else:
+		var amp := float(bolt.get("wave_amp", 0.0))
+		if amp > 0.0:
+			var ramp := clampf(s / WAVE_RAMP, 0.0, 1.0)
+			var angle: float = TAU * float(bolt.get("wave_hz", 0.0)) * float(bolt.get("age", t_eff)) + float(bolt.get("phase", 0.0))
+			pos += (right * cos(angle) + up * sin(angle)) * (amp * ramp)
+
+	var tan_dir := vel_vec.normalized() if vel_vec.length_squared() > 0.0001 else dir
+	return {"pos": pos, "s": s, "v": v, "t_eff": t_eff, "tangent": tan_dir}
+
+
 # What of a bolt's looks holds from picture to picture, read anew only when what it is made of has changed.
 static func _dress(bolt: Dictionary) -> Dictionary:
 	var had: Dictionary = bolt.get("dress", {})
@@ -503,7 +682,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 	var survivors: Array = []
 	var spawned: Array = []
 	var index: SpatialHash = enemies if enemies is SpatialHash else null
-	for bolt in _bolts:
+	for bolt: Dictionary in _bolts:
 		if float(bolt.get("boomerang_pause", 0.0)) > 0.0:
 			bolt["age"] += delta
 			bolt["boomerang_pause"] = maxf(0.0, float(bolt["boomerang_pause"]) - delta)
@@ -514,8 +693,19 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 		var from: Vector3 = bolt["shown"]
 		var before: float = bolt["travelled"]
 		bolt["age"] += delta
-		bolt["travelled"] = minf(bolt["travelled"] + bolt["speed"] * delta, bolt["max_dist"])
-		var to := _position(bolt)
+		var is_bal: bool = bool(bolt.get("ballistic", false)) or String(bolt.get("shape_mode", "")) != ""
+		var to: Vector3
+		if is_bal:
+			var next_t := float(bolt.get("leg_t", 0.0)) + delta
+			bolt["leg_t"] = next_t
+			var ev := eval_leg(bolt, next_t)
+			bolt["travelled"] = float(ev["s"])
+			bolt["speed"] = float(ev["v"])
+			bolt["vel_dir"] = ev["tangent"]
+			to = ev["pos"]
+		else:
+			bolt["travelled"] = minf(bolt["travelled"] + bolt["speed"] * delta, bolt["max_dist"])
+			to = _position(bolt)
 		var end := to
 		var blocked := false
 		var normal := Vector3.ZERO
@@ -543,12 +733,16 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			var hit_id: int = target["enemy"].get_instance_id()
 			var acts := 0
 			var hit_used := before + from.distance_to(target["point"])
+			if String(target["part"]) != "" and int(bolt.get("pierce_on_weakpoint", 0)) > 0 \
+					and not bool(bolt.get("wp_pierce_used", false)):
+				bolt["pierce"] = int(bolt["pierce"]) + int(bolt["pierce_on_weakpoint"])
+				bolt["wp_pierce_used"] = true
 			if int(bolt["pierce"]) < 1 and _pierce_bit_ready(bolt):
 				acts = ShotBits.union(acts, ShotBits.bit("pierce"))
 			if bit_ready(bolt, "split") and float(bolt["max_dist"]) - hit_used > 0.05:
 				acts = ShotBits.union(acts, ShotBits.bit("split"))
 			bolt["acts"] = acts
-			bolt.erase("face")
+			var _faceless := bolt.erase("face")
 			if on_hit.is_valid():
 				on_hit.call(bolt, target["enemy"], target["point"], target["part"])
 			bolt["acts"] = 0
@@ -557,6 +751,20 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 				bolt["spent"] = ShotBits.union(int(bolt["spent"]), ShotBits.bit("split"))
 			if bolt["pierce"] > 0:
 				bolt["pierce"] -= 1
+				if is_bal:
+					bolt["damage"] = float(bolt["damage"]) * float(bolt.get("pierce_damage_keep", 0.90))
+					var keep_v := float(bolt.get("pierce_speed_keep", 0.90))
+					if keep_v < 0.999:
+						var left_p := maxf(float(bolt["max_dist"]) - hit_used, 0.1)
+						var v_dir: Vector3 = bolt.get("vel_dir", bolt["dir"])
+						bolt["origin"] = target["point"]
+						bolt["dir"] = v_dir.normalized() if v_dir.length_squared() > 1e-6 else bolt["dir"]
+						bolt["leg_v0"] = maxf(float(bolt.get("min_speed", 10.0)), float(bolt["speed"]) * keep_v)
+						bolt["speed"] = float(bolt["leg_v0"])
+						bolt["leg_t"] = 0.0
+						bolt["max_dist"] = left_p
+						bolt["travelled"] = 0.0
+						bolt["shown"] = target["point"]
 			elif _pierce_bit_ready(bolt):
 				bolt["spent"] = ShotBits.union(int(bolt["spent"]), ShotBits.bit("pierce"))
 			else:
@@ -572,6 +780,8 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 		if on_flight.is_valid():
 			on_flight.call(bolt, from, flown)
 		if stopped:
+			if on_bolt_end.is_valid():
+				on_bolt_end.call(bolt, flown, "hit")
 			continue
 		if blocked:
 			if on_world_hit.is_valid():
@@ -582,12 +792,16 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			_spend(bolt, end, before + from.distance_to(end))
 			if on_stop.is_valid():
 				on_stop.call(end, bolt["color"])
+			if on_bolt_end.is_valid():
+				on_bolt_end.call(bolt, end, "wall")
 			continue
 		if bolt["travelled"] >= bolt["max_dist"]:
 			if bool(bolt.get("boomerang", false)) and not bool(bolt.get("boomerang_returned", false)):
 				bolt["shown"] = to
 				bolt["boomerang_pause"] = maxf(0.01, float(bolt.get("boomerang_pause_s", BOOMERANG_PAUSE_S)))
 				survivors.append(bolt)
+			elif on_bolt_end.is_valid():
+				on_bolt_end.call(bolt, to, "range")
 			continue
 		bolt["shown"] = to
 		survivors.append(bolt)
@@ -606,7 +820,7 @@ func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
 	bolt["travelled"] = flown
 	bolt["spent_left"] = SPENT_S
 	bolt["draw_slot"] = -1
-	bolt["trail"] = float(_look(bolt).get("trail", 0.0))
+	bolt["trail"] = float(_look(bolt).get("trail", 0.0)) * float(bolt.get("width_scale", 1.0))
 	if bolt["trail"] > 0.0:
 		bolt["trail_tone"] = _light_tone(bolt)
 	bolt["line_stay"] = float(_look(bolt).get("stay", SPENT_S)) if _from_gun(bolt) else SPENT_S
@@ -616,23 +830,36 @@ func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
 
 func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, targets = []) -> bool:
 	var left := float(bolt["max_dist"]) - used
-	var bounce_ready := bit_ready(bolt, "bounce")
-	var extra := clampi(int(bolt.get("extra_bounces", 0)), 0, MAX_EXTRA_BOUNCES)
-	if (not bounce_ready and extra <= 0) or normal.length_squared() < 0.0001 or left <= 0.0:
+	if normal.length_squared() < 0.0001 or left <= 0.0:
 		return false
 	var n := normal.normalized()
-	var dir: Vector3 = (bolt["dir"] as Vector3).bounce(n).normalized()
+	var incoming: Vector3 = (bolt.get("vel_dir", bolt["dir"]) as Vector3).normalized()
+	var bounce_ready := bit_ready(bolt, "bounce")
+	var extra := clampi(int(bolt.get("extra_bounces", 0)), 0, MAX_EXTRA_BOUNCES)
+	var skip_left := int(bolt.get("skip_bounces", 0))
+	var use_skip := false
+	if not bounce_ready and extra <= 0:
+		if skip_left <= 0:
+			return false
+		var graze_deg := rad_to_deg(asin(clampf(absf(incoming.dot(n)), 0.0, 1.0)))
+		if graze_deg > float(bolt.get("skip_max_grazing_deg", 38.0)) + 0.001:
+			return false
+		use_skip = true
+	var dir: Vector3 = incoming.bounce(n).normalized()
 	if bounce_ready:
 		bolt["spent"] = ShotBits.union(int(bolt["spent"]), ShotBits.bit("bounce"))
-	else:
+	elif extra > 0:
 		bolt["extra_bounces"] = extra - 1
+	else:
+		bolt["skip_bounces"] = skip_left - 1
 	var lift_origin := at + n * BOUNCE_LIFT
-	if bool(bolt.get("ricochet_home", false)):
-		var home_reach := float(bolt.get("ricochet_home_reach", RICOCHET_HOME_REACH))
+	var do_home := bool(bolt.get("ricochet_home", false)) or (use_skip and float(bolt.get("skip_home_turn", 0.0)) > 0.0)
+	if do_home:
+		var home_reach := float(bolt.get("skip_home_reach_m", RICOCHET_HOME_REACH)) if use_skip else float(bolt.get("ricochet_home_reach", RICOCHET_HOME_REACH))
+		var home_turn := float(bolt.get("skip_home_turn", RICOCHET_HOME_TURN)) if use_skip else float(bolt.get("ricochet_home_turn", RICOCHET_HOME_TURN))
 		var ricochet_pool: Array = targets.query_radius(lift_origin, home_reach, 0.0) if targets is SpatialHash else targets
 		if not ricochet_pool.is_empty():
-			var curved := _ricochet_curve(dir, lift_origin, ricochet_pool, bolt.get("exclude", []),
-				home_reach, float(bolt.get("ricochet_home_turn", RICOCHET_HOME_TURN)))
+			var curved := _ricochet_curve(dir, lift_origin, ricochet_pool, bolt.get("exclude", []), home_reach, home_turn)
 			if not curved.is_equal_approx(dir):
 				dir = curved
 				bolt["ricochet_curved"] = true
@@ -640,20 +867,37 @@ func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, target
 	bolt["origin"] = lift_origin
 	bolt["line_from"] = lift_origin
 	bolt["dir"] = dir
+	bolt["vel_dir"] = dir
 	bolt["max_dist"] = left
 	bolt["travelled"] = 0.0
+	bolt["leg_t"] = 0.0
 	bolt["shown"] = bolt["origin"]
 	bolt.erase("draw_origin")
 	bolt["draw_offset"] = Vector3.ZERO
 	var up_hint := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 	bolt["right"] = dir.cross(up_hint).normalized()
 	bolt["up"] = (bolt["right"] as Vector3).cross(dir).normalized()
+	if use_skip:
+		bolt["skipped"] = true
+		var next_spd := clampf(float(bolt["speed"]) * float(bolt.get("skip_speed_mult", 0.92)),
+			float(bolt.get("min_speed", 10.0)), float(bolt.get("max_speed", 320.0)))
+		bolt["speed"] = next_spd
+		bolt["leg_v0"] = next_spd
+		bolt["damage"] = float(bolt["damage"]) * float(bolt.get("skip_damage_mult", 1.15))
+		var chain_add := int(bolt.get("skip_chain_bonus", 0))
+		if chain_add > 0:
+			bolt["chain_jumps"] = int(bolt.get("chain_jumps", 0)) + chain_add
+		if String(bolt.get("shape_mode", "")) == "pinch":
+			bolt["shape_mode"] = ""
+	else:
+		bolt["leg_v0"] = float(bolt["speed"])
 	if bool(bolt.get("railgun_ricochet", false)):
 		var max_boosts := clampi(int(bolt.get("railgun_max_stacks", RAILGUN_MAX_BOOSTS)), 1, RAILGUN_MAX_BOOSTS)
 		var boosts := int(bolt.get("railgun_boosts", 0))
 		if boosts < max_boosts:
 			bolt["railgun_boosts"] = boosts + 1
 			bolt["speed"] = float(bolt["speed"]) * float(bolt.get("railgun_speed_mult", 1.40))
+			bolt["leg_v0"] = float(bolt["speed"])
 			bolt["damage"] = float(bolt["damage"]) * float(bolt.get("railgun_damage_mult", 1.35))
 			bolt["color"] = Palette.LEDGER
 			bolt["railgun_boosted_last"] = true
@@ -676,8 +920,11 @@ func _flip_boomerang(bolt: Dictionary) -> void:
 	bolt["boomerang_returned"] = true
 	bolt["boomerang_pause"] = 0.0
 	bolt["dir"] = back_dir
+	bolt["vel_dir"] = back_dir
 	bolt["origin"] = bolt["shown"]
 	bolt["travelled"] = 0.0
+	bolt["leg_t"] = 0.0
+	bolt["leg_v0"] = float(bolt["speed"])
 	bolt["exclude"] = []
 	bolt["damage"] = float(bolt["damage"]) * dmg_mult
 	bolt["width_scale"] = float(bolt.get("width_scale", 1.0)) * wid_mult
@@ -687,6 +934,7 @@ func _flip_boomerang(bolt: Dictionary) -> void:
 	bolt["spent"] = 0
 	bolt["chain_jumps"] = 0
 	bolt["extra_bounces"] = 0
+	bolt["skip_bounces"] = 0
 	bolt["railgun_ricochet"] = false
 	bolt["railgun_boosts"] = 0
 	bolt["railgun_boosted_last"] = false
@@ -866,7 +1114,25 @@ func show_for(delta: float) -> void:
 		_lights[i]["left"] -= delta
 		if _lights[i]["left"] <= 0.001:
 			_lights.remove_at(i)
+	for i in range(_ticks.size() - 1, -1, -1):
+		_ticks[i]["age"] += delta
+		if _ticks[i]["age"] >= TICK_S:
+			_ticks.remove_at(i)
 	_dark_for -= delta
+
+
+static func tick_tall(held: Dictionary) -> float:
+	return TICK_TALL * (TICK_FAST if held["fast"] else 1.0)
+
+
+func _draw_ticks() -> void:
+	if _tick_view.visible_instance_count != _ticks.size():
+		_tick_view.visible_instance_count = _ticks.size()
+	for i in _ticks.size():
+		var held: Dictionary = _ticks[i]
+		_tick_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * tick_tall(held)), held["at"]))
+		_tick_view.set_instance_color(i, Color(Palette.ARC.srgb_to_linear(), 0.6 if reduce_flashes else 1.0))
+		_tick_view.set_instance_custom_data(i, Color(float(held["age"]) / TICK_S, 1.0 if held["fast"] else 0.0, 0.0, 0.0))
 
 
 func _draw_lines() -> void:
@@ -895,6 +1161,7 @@ func _draw_lights() -> void:
 func _draw_bolts() -> void:
 	_draw_lines()
 	_draw_lights()
+	_draw_ticks()
 	var live_count := _bolts.size()
 	# A line may outlast its bolt; bolts go in the order they landed, so those whose time is up stand first.
 	var over := 0
@@ -947,7 +1214,7 @@ static func drawn_color(bolt: Dictionary, alpha: float) -> Color:
 
 
 static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
-	var dir: Vector3 = bolt["dir"]
+	var dir: Vector3 = bolt.get("vel_dir", bolt["dir"])
 	if dir.length_squared() < 1e-6:
 		dir = Vector3.FORWARD
 	else:

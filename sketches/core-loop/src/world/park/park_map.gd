@@ -11,12 +11,15 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const BreatherRows := preload("res://src/world/breather_rows.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 
 const LANE_REACH_M := 8.0
 const LANE_LINEAR_ASPECT := 2.0
 const FIXTURE := "res://src/world/park/park_test.json"
 const LINES_PATH := "res://assets/park/%s/lines.json"
 const TRAIL_GAP_MARGIN_M := 1.0
+# How far round its middle a load of the mines stands in the way, by its kind. The others hang over the road.
+const LOAD_M := {"ore_cart": 3.0, "log_rick": 3.0, "ore_bin": 5.5}
 const PLAIN_SLOPES := ["bank", "drop", "ground", "sky_island"]
 # How high over the ground a ball in the ring may be and still start the Warden's fight. `start_high_m` in the
 # landmark row sets another height for one park.
@@ -273,8 +276,10 @@ func _scrap_trail() -> Dictionary:
 	var row = line.get("scrap")
 	if not row is Dictionary:
 		return {}
+	var scrap: Dictionary = row
 	var points := PackedVector2Array()
-	for point in line.get("waypoints", []):
+	# A waymark may be the middle of a wide place, off the road: then the trail names its own points.
+	for point in scrap.get("waypoints", line.get("waypoints", [])):
 		var at := place_of(park, point) if point is String else _v2(point)
 		if at == Vector2.INF:
 			push_warning("park_map: %s floor waypoint %s resolves to no place, so no scrap trail" % [lines_path, point])
@@ -285,10 +290,7 @@ func _scrap_trail() -> Dictionary:
 				points.append(points[-1].lerp(at, t))
 			break
 		points.append(at)
-	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
-	var open_sky := sky_below() > -INF
-	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return (String(r["element"]) == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and String(r["verb"]) == "glide"))
+	var ramps := trail_blocks(park)
 	var gaps := []
 	var along := 0.0
 	var inside := false
@@ -306,7 +308,41 @@ func _scrap_trail() -> Dictionary:
 			inside = on_ramp
 		along += leg.length()
 	return {"points": points, "spacing_m": float(row["spacing_m"]), "phrase": int(row["phrase"]), "rest": int(row["rest"]),
-		"gaps": gaps}
+		"roadside": String(scrap.get("roadside", "")), "gaps": gaps}
+
+
+# Where no piece lies: over a kicker, over a glide in a park with open sky, under a launcher's
+# flight, in a water tube and in a load of the mines.
+static func trail_blocks(park_data: Dictionary) -> Array:
+	var sky: Dictionary = park_data.get("air", {})
+	var open_sky := sky.has("net_y")
+	var out: Array = park_data["park_rows"].filter(func(r: Dictionary) -> bool:
+		return (String(r["element"]) == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and String(r["verb"]) == "glide"))
+	for r: Dictionary in park_data.get("contraption_rows", []):
+		if String(r["kind"]) == "water_tube":
+			var course := WaterTube.Course.new(r)
+			var from := course.frame(-course.mouth_m).origin
+			var to := course.frame(course.total).origin
+			var middle := (from + to) * 0.5
+			out.append({"at": [middle.x, middle.z], "size": [Vector2(from.x, from.z).distance_to(Vector2(to.x, to.z)), 0.0, maxf(course.mouth.x, course.lip.x) * 2.0],
+				"yaw_deg": float(r["heading_deg"])})
+		elif String(r["kind"]) == "launcher":
+			var vent := _v2(r["at"])
+			var flight := Vector2(r["target"][0], r["target"][2]) - vent
+			var middle := vent + flight * 0.5
+			out.append({"at": [middle.x, middle.y], "size": [flight.length(), 0.0, float(r["radius"]) * 2.0],
+				"yaw_deg": rad_to_deg(atan2(flight.x, flight.y))})
+	for load_row: Dictionary in standing_loads(park_data):
+		var at: Vector2 = load_row["at"]
+		var wide := float(load_row["r"]) * 2.0
+		out.append({"at": [at.x, at.y], "size": [wide, 0.0, wide], "yaw_deg": 0.0})
+	return out
+
+
+static func standing_loads(park_data: Dictionary) -> Array:
+	var falls: Array = park_data.get("fall_rows", [])
+	return falls.filter(func(r: Dictionary) -> bool: return LOAD_M.has(String(r["kind"]))).map(
+		func(r: Dictionary) -> Dictionary: return {"at": _v2(r["at"]), "r": float(LOAD_M[String(r["kind"])])})
 
 
 func line_within(at: Vector2, reach_m: float) -> bool:

@@ -6,6 +6,7 @@ signal hurled
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -968,6 +969,23 @@ func _step_pendulum_guard() -> void:
 		if lacks > 0.0:
 			# The speed is that of the tick before, so the push makes it up over several ticks and never overshoots.
 			ctx.player.add_external_accel(tangent * minf(lacks / Weapons.TARN_PENDULUM_TURN_S, Weapons.TARN_PENDULUM_STRAFE_ACCEL))
+
+
+func extend_frontal_armor(extra_s: float, facing: Vector3) -> void:
+	if extra_s <= 0.0:
+		return
+	var dir := Vector3(facing.x, 0.0, facing.z)
+	var gun: Object = combat
+	dir = dir.normalized() if dir.length_squared() > 0.0001 else gun.call("flat_aim")
+	if beat3_lunge.is_empty():
+		beat3_lunge = {"dir": dir, "left": 0.0, "armor_left": extra_s}
+	else:
+		beat3_lunge["dir"] = dir
+		beat3_lunge["armor_left"] = maxf(float(beat3_lunge.get("armor_left", 0.0)), 0.0) + extra_s
+	var hfx: Object = _hero_fx()
+	if hfx != null and hfx.has_method("add_tarn_guard_arc"):
+		var pilot: PlayerBall = ctx.player
+		hfx.call("add_tarn_guard_arc", pilot.ball_position(), dir, 1.9)
 
 
 func frontal_armor_scale(shove: Vector3) -> float:

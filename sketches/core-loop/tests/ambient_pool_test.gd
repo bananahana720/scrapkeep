@@ -164,7 +164,10 @@ func _react() -> void:
 	var spot := Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)
 	_run_for(keeper, 3.0, _input(Vector3(0.0, 0.0, 100.0), threat))
 	var after := Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)
-	_t.check("duck kind stays put and hides", spot.distance_to(after) < 0.01 and keeper.members[0].state == "hidden" and keeper.drawn().is_empty())
+	_t.check("duck kind stays put and stays down, in full size, while the danger lasts",
+		spot.distance_to(after) < 0.01 and keeper.members[0].loop == "react" and keeper.members[0].fade > 0.99 and keeper.drawn().size() == 1)
+	_run_for(keeper, 2.0, _input(Vector3(0.0, 0.0, 100.0)))
+	var _stood := _t.check("duck kind stands up again after the danger", keeper.members[0].state == "idle" and keeper.members[0].loop == "idle", keeper.members[0].state)
 	# A hide run never heads at the ball, even with the threat beyond the member (the run from it points at the ball):
 	# straight beyond it (boxed in, the run breaks sideways) and off to one side (the run keeps its sideways part).
 	for case in [[Vector3(8.0, 0.0, 0.0), "straight"], [Vector3(4.0, 0.0, 8.0), "oblique"]]:

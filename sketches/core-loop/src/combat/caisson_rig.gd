@@ -2,6 +2,7 @@ extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
@@ -20,6 +21,10 @@ const ROOF_DEG := 35.0
 const WARN := 1.2
 const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
+# The relief valve hangs this high in its mouth, a little on the bowl's side of the arch.
+const VALVE_UP := 11.0
+const PIPE_ENDS_M := 0.8
+const VALVE_OUT := 1.6
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
 # What clear_view() hid is given back when nobody has asked for it this long, however the fight ended.
@@ -93,6 +98,8 @@ var kicks := []
 # Per tube: the bars, their arrows, where each rests, and the seconds since the blow set out (below
 # zero while none has).
 var seams := []
+# One per mouth.
+var valves: Array[ReliefValve] = []
 var _dust := QuadMesh.new()
 var _spray := QuadMesh.new()
 var deck := Deck.new()
@@ -111,6 +118,16 @@ var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
 var _iron: StandardMaterial3D
 var _globe := SphereMesh.new()
+
+
+# What was made with it and never got a place in the park goes with it.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	if is_instance_valid(water) and water.get_parent() == null:
+		water.free()
+	if is_instance_valid(deck) and deck.get_parent() == null:
+		deck.free()
 
 
 func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
@@ -158,6 +175,9 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		curtains.append(_curtain(way, terrain, curtains.size() == 2))
 		curtained.append(1.0)
 		roofs.append(_roof(way))
+		var tube: Object = way
+		var sill: PackedVector3Array = tube.call("ring", -way.mouth_m)
+		_valve(lip, sill[0].y, way.first.z, arches.size() == 3)
 		seams.append(_seam(lip.origin, terrain, bar, arrow))
 		kicks.append(1.0)
 		var puff := []
@@ -436,6 +456,28 @@ func _climb(way, terrain) -> Array:
 			pairs[k].append(bulb)
 			last = at
 	return pairs
+
+
+# A valve on a pipe that comes down from the crown of the arch, its wheel towards the bowl.
+func _valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
+	var valve := ReliefValve.new()
+	valve.name = "Valve%d" % (valves.size() + 1)
+	add_child(valve)
+	var out := -into.slide(Vector3.UP).normalized()
+	var at := lip.origin + out * VALVE_OUT
+	at.y = floor_y + VALVE_UP
+	valve.global_transform = Transform3D(Basis.looking_at(-out, Vector3.UP), at)
+	var crown := (POINTED_CROWN if pointed else ROUND_CROWN)[-1].y
+	# The pipe comes down out of the arch onto its foot and ends inside the arch.
+	var foot := valve.body.global_position
+	_beam(valve, foot + Vector3.DOWN * 0.3, Vector3(foot.x, floor_y + crown - PIPE_ENDS_M, foot.z))
+	valves.append(valve)
+
+
+# The wheels of these mouths turn slowly open and show their target.
+func turn_valves(delta: float, open: Array) -> void:
+	for i in valves.size():
+		valves[i].turn(delta, i in open)
 
 
 func _beam(holder: Node3D, from: Vector3, to: Vector3) -> void:

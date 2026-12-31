@@ -1,10 +1,14 @@
 extends Node
 
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
 const HeatSounds := preload("res://src/presentation/heat_sounds.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
+const StokerView := preload("res://src/presentation/stoker_view.gd")
+const SweeperView := preload("res://src/presentation/sweeper_view.gd")
+const GreatView := preload("res://src/presentation/great_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -37,7 +41,6 @@ const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PitHoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 const PitPlateGlass := preload("res://src/presentation/pit_plate_glass.gd")
-const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const Neighbours := preload("res://src/presentation/neighbours.gd")
@@ -48,6 +51,7 @@ const StoneMarks := preload("res://src/presentation/stone_marks.gd")
 const HeavyKnock := preload("res://src/presentation/heavy_knock.gd")
 const TraceSight := preload("res://src/presentation/trace_sight.gd")
 const TraceThings := preload("res://src/presentation/trace_things.gd")
+const TrailRide := preload("res://src/presentation/trail_ride.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -78,6 +82,7 @@ const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
+const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -93,6 +98,7 @@ var juice
 var vfx
 var machine_fx
 var player_fx
+var weapon_eject: WeaponEjectFx
 var line_view
 var dull_hit
 var grapple_rig
@@ -132,6 +138,8 @@ const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
+const CREW_HEARD_M := 55.0
+const CREW_FAINTER_M := 45.0
 const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
 
 
@@ -151,6 +159,14 @@ func light_hole(ride: Node, on: bool) -> void:
 		load(CRATER_SCENERY).take_surface(ride)
 	else:
 		GraphicsPreset.clear_lighting(environment, "hole")
+
+
+# A crew is heard from far off: its sound comes from its own side, close enough to be let through, and fainter with the way.
+func _hear_crew(at: Vector3, db: float, pitch: float, sound: String) -> void:
+	var here: Vector3 = ctx.player.shown_position()
+	var far := maxf(0.0, at.distance_to(here) - CREW_HEARD_M)
+	var sounds: Object = audio
+	sounds.call("play_at", "boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -212,6 +228,17 @@ func setup(ctx_ref, staged := false) -> void:
 		heat_sounds.setup(ball_at, audio.play_at)
 		@warning_ignore("unsafe_method_access", "return_value_discarded")
 		ctx.events.heat_laid.connect(heat_sounds.listen)
+		SignalLifetime.listen(self, ctx.events.crews_laid, func(crews: Node3D) -> void:
+			var at_work: Array = crews.get("crews")
+			for i: int in at_work.size():
+				StokerView.new().show_crew(at_work[i], _hear_crew, i + 1)
+			var rounds: Array = crews.get("rounds")
+			for i: int in rounds.size():
+				var one: Dictionary = rounds[i]
+				var view := GreatView.new()
+				view.show_signs(one.stone, _hear_crew, ctx.player.shown_position, Callable(ctx.terrain, "height"))
+				view.show_ball(ctx.camera.shake, one.roads)
+				SweeperView.new().show_crew(one.crew, _hear_crew, ctx.camera.shake, i + 1))
 		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
 			var show := GreatShow.new()
 			ball.add_child(show)
@@ -233,6 +260,9 @@ func setup(ctx_ref, staged := false) -> void:
 	await player_fx.setup(ctx, vfx, staged)
 	if staged:
 		await get_tree().process_frame
+	weapon_eject = WeaponEjectFx.new()
+	add_child(weapon_eject)
+	weapon_eject.setup(ctx)
 	audio.hit_on_beat.connect(player_fx.on_beat_hit)
 	line_view = LineView.new()
 	add_child(line_view)
@@ -240,6 +270,7 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	juice.weapon_eject = weapon_eject
 	dull_hit = DullHit.new()
 	add_child(dull_hit)
 	dull_hit.setup(ctx, juice)
@@ -328,6 +359,9 @@ func setup(ctx_ref, staged := false) -> void:
 	add_child(trace_things)
 	trace_things.setup(ctx)
 	trace_things.prop_kicked.connect(juice.on_prop_kicked)
+	var trail_ride := TrailRide.new()
+	add_child(trail_ride)
+	trail_ride.setup(ctx)
 	conduit_cable = ConduitCable.new()
 	add_child(conduit_cable)
 	conduit_cable.setup(ctx, site_markers)
@@ -398,7 +432,8 @@ func _process(_delta: float) -> void:
 	else:
 		_last_eye = Vector3.INF
 	if _last_eye.is_finite():
-		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, ctx.player.shown_position(), _delta)
+		var player: Object = ctx.player
+		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, player.call("shown_position"), _delta)
 	else:
 		_indoors.show_all()
 	var passes: float = ctx.camera.passes_ground() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
@@ -518,6 +553,14 @@ func _read_windups(enemy) -> void:
 		_on_windup_phase(enemy.attack_facts(), enemy)
 	if enemy.has_signal("pressure_cue") and not enemy.is_connected("pressure_cue", _on_pressure_cue):
 		enemy.connect("pressure_cue", _on_pressure_cue)
+	var bell: Node = enemy
+	if bell.has_signal("tolled") and not bell.is_connected("tolled", _on_tolled):
+		var _joined := Signal(bell, &"tolled").connect(_on_tolled)
+
+
+func _on_tolled(at: Vector3, loud: float) -> void:
+	var speaker: Node = audio
+	speaker.call(&"play_at", "slammed", at, linear_to_db(loud), 1.0, "SFX", "bell_toll")
 
 
 func _on_pressure_cue(cue: String, at: Vector3, seconds_until: float) -> Dictionary:

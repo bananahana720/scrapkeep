@@ -435,17 +435,6 @@ func _check_articulated_parts() -> void:
 	_t.check("prop_crew heaves overhead canopy in WARN", roof_heave > 0.15, "heave %.3f m" % roof_heave)
 	prop.free()
 
-	var jaw = _spawn("pit_jaw", -24.0)
-	jaw.set_physics_process(false)
-	jaw._jaw.top_level = true
-	jaw._jaw_set = jaw.global_position
-	jaw.phase = jaw.Phase.WARN
-	jaw._t = jaw.warn_seconds * 0.9
-	jaw._pose()
-	var gape_y: float = jaw._jaw.scale.y
-	_t.check("pit_jaw gapes mandibles in WARN", gape_y > 1.4, "scale.y %.2f" % gape_y)
-	jaw.free()
-
 	var burrow = _spawn("burrower", -18.0)
 	burrow.set_physics_process(false)
 	burrow.phase = burrow.Phase.WARN
@@ -473,7 +462,7 @@ func _check_planted_traps() -> void:
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 0.0
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	var still = _spawn("pit_jaw", -70.0)
+	var still = _spawn("gap_net", -70.0)
 	await _frames(2)
 	var driver = still._clips
 	var joint := _driver_joint(driver)

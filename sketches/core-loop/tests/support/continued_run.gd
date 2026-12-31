@@ -13,6 +13,9 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 # These may differ by what passes between two reads, or by design.
 const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp", "wear_accum"]
 
+# A game stands there, before anything is asked of it.
+signal booted(game: Game)
+
 var tree: SceneTree
 var path := ""
 var table: String = Game.LAUNCH_TABLE
@@ -42,6 +45,7 @@ func boot():
 		DirAccess.make_dir_recursive_absolute(dir)
 		put_file(dir.path_join(PROFILE), _profile)
 	tree.root.add_child(game)
+	booted.emit(game)
 	game.player.source = Intent.Scripted.new()
 	return game
 
