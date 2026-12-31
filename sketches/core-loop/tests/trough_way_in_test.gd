@@ -1,5 +1,7 @@
 # smoke: solo (it rolls the real ball down the flume at wall pace)
 extends SceneTree
+# guards: src/world/trough.gd beside_mouth seat_ground_line
+# guards: src/world/activities.gd _build_surge
 
 # The first minute of the flume's ride in the running game, with the ball under a player's hands: W held, and the camera
 # turned towards a place further along, which cuts every corner.

@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/presentation/arena_bowl_lighting.gd mount
+# guards: src/presentation/brindle_river.gd fit
+# guards: src/boss/brindle_works.gd build
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")

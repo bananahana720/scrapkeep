@@ -437,7 +437,7 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot, how = {}) {
 
   const targetRepo = findRepoRootForPath(absPath);
   if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
-    if (isSiblingCheckout(absPath, targetRepo, repoRoot, how)) return null;
+    if (isSiblingCheckout(absPath, targetRepo, repoRoot, { ...how, written: text })) return null;
     return "Modifying another git repository outside this repo root requires explicit user approval.";
   }
 

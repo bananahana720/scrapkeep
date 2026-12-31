@@ -1,5 +1,8 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/ui/screen_busy.gd step leaving
+# guards: src/ui/moss_bubble.gd hush _mark_leaving
+# guards: src/presentation/flourish_player.gd _old_card_leaving
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

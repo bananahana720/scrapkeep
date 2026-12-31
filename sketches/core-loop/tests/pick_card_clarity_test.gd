@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 (the pulse on the socket lasts a set time, and is read a set number of frames on)
 extends SceneTree
+# guards: src/ui/hud.gd confirm_kit _tools _process
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

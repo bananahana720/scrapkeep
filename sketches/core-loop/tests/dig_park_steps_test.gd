@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _step_glaze_job _start_glaze_sheen
 
 # Rule (perf lane D): a Dig park stage built ahead on worker threads takes its park pass a step a
 # frame (dig_scenery.gd ParkBuild) instead of all in its entry frame, and the result is the one the

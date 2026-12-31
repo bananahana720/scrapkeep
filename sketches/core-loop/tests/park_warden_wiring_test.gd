@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/core/beacon.gd reset_for_tests place
+# guards: src/core/flow.gd _place_beacon
 # smoke: solo timeout=300s
 
 const Game := preload("res://src/game.gd")

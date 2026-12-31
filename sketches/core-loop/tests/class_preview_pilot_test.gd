@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/preview_stage.gd target outcrop
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")

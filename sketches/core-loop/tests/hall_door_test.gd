@@ -1,5 +1,6 @@
 # smoke: solo timeout=300s (about 100 short rolls at the hall's two doors)
 extends SceneTree
+# guards: src/world/destructibles.gd on_ball _register
 # The Dam's hall_door_west is drawn half torn open, so a ball that rolls into it goes through:
 #  - at 12, 16, 20, 24 and 42 m/s with forward held, as the lightest and the heaviest ball, at 60, 90 and 120 steps a
 #    second, the door breaks and takes no more than MAY_LOSE of the ball's speed. A ball far above cruise slows down

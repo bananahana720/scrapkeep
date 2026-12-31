@@ -1,5 +1,6 @@
 # smoke: fixed-fps=15
 extends SceneTree
+# guards: src/boss/mind_below.gd _bare
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

@@ -1,5 +1,8 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/ui/screens.gd accepts_yet _on_flow_changed
+# guards: src/game.gd pad_screen_key screen_key
+# guards: src/core/flow.gd _forget_last_run
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

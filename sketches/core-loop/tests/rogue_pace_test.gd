@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/rogue.gd _let_it_be_solid _slide_body _rescue
 # smoke: fixed-fps=60 timeout=240s
 
 # However a rogue is held back, wedged or set down again, the ball never meets it faster than a solid may be.

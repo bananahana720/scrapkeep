@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/core/flow.gd _apply_tree_picks
+# guards: src/core/upgrade_tree.gd restore_turns open_turns
 # smoke: timeout=300s (seven pilots, each through a park and a Continue)
 
 const Continued := preload("res://tests/support/continued_run.gd")
