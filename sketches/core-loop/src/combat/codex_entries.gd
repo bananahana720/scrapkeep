@@ -91,6 +91,12 @@ const ENTRIES := [
 		"text": "Tips its pot and closes the ground before it with slag that burns for four seconds. Jump it, or cross at its edge when it has cooled. Ram it from behind while it tips, and it boils itself.",
 	},
 	{
+		"id": "keg_back", "name": "Return to Sender",
+		"hint": "The keg goes off when the handle goes down. Until then it is only a barrel.",
+		"clue": "a ram on a powder car's loose keg + its own crew where it comes down",
+		"text": "Rolls a keg of powder into your way and sets it off with the handle at its back. Ram the keg before the handle goes down and it goes off among its own crew. Break the cart and every keg on it blows.",
+	},
+	{
 		"id": "belt_throw", "name": "Stop the Belt",
 		"hint": "What it throws comes off its back. What it eats goes in at its front.",
 		"clue": "a tail loader with its tail up + a ram on its open nose",
@@ -404,6 +410,7 @@ const DETECTORS := {
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
 	"bell_tip": {"kind": "toller", "script": "res://src/combat/toller.gd"},
 	"slag_spill": {"kind": "pourer", "script": "res://src/combat/pourer.gd"},
+	"keg_back": {"kind": "powder_car", "script": "res://src/combat/powder_car.gd"},
 	"belt_throw": {"kind": "tail_loader", "script": "res://src/combat/tail_loader.gd"},
 	"lure_bloom": {"kind": "lamp_swarm", "script": "res://src/combat/lamp_swarm.gd"},
 	"jaw_slam": {"kind": "pit_jaw", "script": "res://src/combat/pit_jaw.gd"},
@@ -472,6 +479,7 @@ const FLAVOUR := {
 	"bore_breach": {"speaker": "kest", "text": "Dropped straight onto a live drill rig. Saved us two timber props."},
 	"bell_tip": {"speaker": "dig_crew", "text": "It is waiting for its moment. Give it a different one."},
 	"slag_spill": {"speaker": "dig_crew", "text": "Hot stuff does not care whose boots it finds."},
+	"keg_back": {"speaker": "dig_crew", "text": "Powder does not care who rolled it. Mind which way it is going."},
 	"belt_throw": {"speaker": "dig_crew", "text": "It loads at the front and empties at the back. Stand accordingly."},
 	"lure_bloom": {"speaker": "caisson_crew", "text": "Nice lamps, terrible steering advice. Boost straight through."},
 	"jaw_slam": {"speaker": "tarn", "text": "Closed the pit jaw from above. Gently, all things considered."},

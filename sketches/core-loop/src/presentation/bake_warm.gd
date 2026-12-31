@@ -126,7 +126,7 @@ const WORLD_KITS := {
 		preload("res://src/combat/burrower.gd"), preload("res://src/combat/drill_crew.gd"),
 		preload("res://src/combat/lamp_swarm.gd"), preload("res://src/combat/pit_jaw.gd"),
 		preload("res://src/combat/prop_crew.gd"), preload("res://src/combat/swarm_remnant.gd"),
-		preload("res://src/combat/tail_loader.gd"),
+		preload("res://src/combat/tail_loader.gd"), preload("res://src/combat/powder_car.gd"),
 		preload("res://src/combat/foreman.gd"), preload("res://src/combat/plated_brute.gd"),
 		preload("res://src/combat/catch_trap.gd"), preload("res://src/combat/dispatcher.gd"),
 		preload("res://src/combat/lobber.gd"), preload("res://src/combat/deflector.gd"),

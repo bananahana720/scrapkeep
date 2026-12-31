@@ -40,6 +40,7 @@ const ROWS := {
 	"drill_crew": "The drill took the floor away. Smash it while it's still boring.",
 	"toller": "The bell stood on its head and you stood there with it. Crack, one, jump.",
 	"pourer": "You rolled into the slag. If it glows, it is not a road.",
+	"powder_car": "That keg was a present. You were meant to send it back.",
 	"tail_loader": "It turned its back and you followed. The rock comes out there. Try the front.",
 	"lamp_swarm": "You followed the pretty lamps. Boost straight through them.",
 	"line_cutter": "It cut your line in mid-air. Hook on again, quick.",

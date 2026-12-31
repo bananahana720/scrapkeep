@@ -119,6 +119,8 @@ const ROWS := {
 		"recovery_before": 0.0, "reason": "A low wave: the bell is at the bottom 1.0 s after its stay cracks, and the front then runs out at 17 m/s. A jump clears it."},
 	"E43": {"kind": "pourer", "pre_shoot": 1.2, "cooldown": 3.4, "radius": 1.5, "length": 11.0, "marker": "line", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "The lip glows as the pot tips: 1.2 s to leave a strip three metres wide. It lies for 4 s and cools from its edges."},
+	"E44": {"kind": "powder_car", "pre_shoot": 1.7, "cooldown": 1.5, "radius": 4.6, "length": 0.0, "marker": "circle", "band": "area_burst",
+		"recovery_before": 0.0, "reason": "The keg rolls for 0.8 s and lies for 0.7 s: long enough to leave the ring, or to take a run at the keg."},
 }
 
 const ACTIVE_SECONDS := {
@@ -155,6 +157,7 @@ const ACTIVE_SECONDS := {
 	"E41": 0.15,
 	"E42": 1.38,
 	"E43": 0.8,
+	"E44": 0.12,
 }
 
 const SPECIAL_WINDOWS := {

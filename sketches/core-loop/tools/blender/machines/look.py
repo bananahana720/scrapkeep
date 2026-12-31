@@ -13,11 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 import tail_loader
 import pourer
+import powder_car
 import toller
 import world_one
 import world_two
 
-ALL = {**world_one.ALL, **world_two.ALL, **tail_loader.ALL, **toller.ALL, **pourer.ALL}
+ALL = {**world_one.ALL, **world_two.ALL, **tail_loader.ALL, **toller.ALL, **pourer.ALL, **powder_car.ALL}
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 out = argv[0]

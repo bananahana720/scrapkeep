@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_belt", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -124,7 +124,7 @@ const TRIM_DB := {
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
 	"threat_tick": -9.2, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -8.2, "threat_tear": -8.5, "stop_rev": -3.1,
-	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
+	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
 	"flank_call": -6.0, "boil_rumble": -10.4,
@@ -1388,6 +1388,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_bore()
 		"warn_belt":
 			return _warn_belt()
+		"warn_keg":
+			return _warn_keg()
 		"warn_stay":
 			return _warn_stay()
 		"warn_pour":
@@ -2474,6 +2476,19 @@ static func _warn_bore() -> PackedFloat32Array:
 		parts.append([_tone(0.06, _hz(44), _hz(44), "square_dark", 35.0), Synth.seconds(at), 0.25])
 	parts.append([_fm(0.26, _hz(56), 1.41, 3.0, 7.0), Synth.seconds(0.28), 0.35])
 	parts.append([_noise(0.26, 1800.0, 3200.0, 5.0, 0.01), Synth.seconds(0.28), 0.9])
+	return _mix(parts, true)
+
+
+# Wood that tumbles down a ramp, slower with each turn, while a toothed bar is pulled up through it.
+static func _warn_keg() -> PackedFloat32Array:
+	var parts := []
+	var at := 0.0
+	for i in 4:
+		parts.append([_fm(0.11, _hz(38 - i), 1.41, 1.2, 20.0), Synth.seconds(at), 0.9 - 0.12 * i])
+		parts.append([_noise(0.05, 260.0, 700.0, 1.6, 0.02), Synth.seconds(at), 0.5])
+		at += 0.10 + 0.035 * i
+	for i in 7:
+		parts.append([_bite(2100.0 + 170.0 * i, 1300.0, 0.03), Synth.seconds(0.06 + 0.075 * i), 0.38 + 0.04 * i])
 	return _mix(parts, true)
 
 

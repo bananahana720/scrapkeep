@@ -13,7 +13,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "tail_loader", "toller", "pourer"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "tail_loader", "toller", "pourer", "powder_car"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -156,6 +156,8 @@ var _rot: Array[Quaternion] = []
 var _from_off := PackedVector3Array()
 var _from_rot: Array[Quaternion] = []
 var _wheels := PackedFloat32Array()
+# How far its enemy has moved a part from its place, by bone.
+var _slides: Dictionary[int, Vector3] = {}
 var _strike_age := -1.0
 var _notice_left := 0.0
 var _was_working := false
@@ -640,6 +642,12 @@ func turn_part(part_name: String, angle: float) -> void:
 	_wheels[names.find(part_name)] = angle
 
 
+# A part that its enemy moves along: right, up and back, in metres.
+func slide_part(part_name: String, off: Vector3) -> void:
+	var names: PackedStringArray = _row.names
+	_slides[names.find(part_name)] = off
+
+
 # How much of what it throws is lying ready, 0 to 1.
 func show_load(amount: float) -> void:
 	_load = clampf(amount, 0.0, 1.0)
@@ -1032,6 +1040,8 @@ func _write() -> void:
 				off.y += _give
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
+		if _slides.has(i):
+			off += _slides[i]
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
@@ -1153,7 +1163,7 @@ func _shrink(bone_name: String, size: float) -> void:
 func parts() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for part_name in _row.pieces:
-		if not _gone.has(part_name) and (part_name != LOAD or _load > 0.5):
+		if not _gone.has(part_name) and not _lent.has(part_name) and (part_name != LOAD or _load > 0.5):
 			out.append(_part(part_name))
 	return out
 

@@ -650,6 +650,8 @@ const ATTACK_ROWS := {
 		"pose": "e42_stay_cracks", "warn": "atk_e42_warn", "release": "atk_e42_release", "floor": "B", "open": []},
 	"E43": {"label": "Pourer slag", "group": "enemy", "owner_kind": "roster", "owner": "pourer", "allegiance": "hostile", "threat": "threat_lane", "glyph": "bar", "color": Palette.HAZARD,
 		"pose": "e43_pot_tips", "warn": "atk_e43_warn", "release": "atk_e43_release", "floor": "B", "open": []},
+	"E44": {"label": "Powder car keg", "group": "enemy", "owner_kind": "roster", "owner": "powder_car", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,
+		"pose": "e44_handle_up", "warn": "atk_e44_warn", "release": "atk_e44_release", "floor": "B", "open": []},
 	"W01": {"label": "Warden pulse", "group": "warden", "owner_kind": "faction", "owner": "reactor", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,
 		"pose": "w01_vents_lift", "warn": "atk_w01_warn", "release": "atk_w01_release", "floor": "B", "open": []},
 	"W02": {"label": "Hive Warden pulse", "group": "warden", "owner_kind": "faction", "owner": "swarm", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,

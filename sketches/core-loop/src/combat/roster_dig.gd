@@ -2,7 +2,7 @@ extends RefCounted
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const DIG_KINDS := ["burrower", "drill_crew", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader"]
+const DIG_KINDS := ["burrower", "drill_crew", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "powder_car"]
 const DRAIN_BUDGET_USEC := 8000
 
 const FITTINGS := {
@@ -35,6 +35,10 @@ const ROWS := {
 		"breaks": ["ram"], "tag": "", "tests": "steer", "script": "res://src/combat/tail_loader.gd", "world": 2,
 		"job": "Was a belt loader that cleared the rock after a blast.",
 		"line": "Turns its back on you, runs rock up its tail and throws it off behind. Get round to its open nose and ram the belt to a stop, or let it bury its own crew."},
+	"powder_car": {"faction": "fleet", "role": "punisher", "mechanic": "keg_back", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"breaks": ["ram"], "tag": "", "tests": "charge", "script": "res://src/combat/powder_car.gd", "world": 2,
+		"job": "Was a blaster's cart that brought powder to the rock face.",
+		"line": "Rolls a keg of powder into your way and sets it off with the handle at its back. Ram the keg before the handle goes down and it goes off among its own crew. Break the cart and every keg on it blows."},
 	"pit_jaw": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",

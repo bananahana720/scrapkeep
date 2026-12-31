@@ -54,6 +54,8 @@ const PARTS := {
 		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
 		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
+	# The tub with its kegs, the gate at its nose is thin.
+	"powder_car": [[Vector3(0, 1.0, 0.0), Vector3(1.8, 1.2, 2.8)], [Vector3(0, 1.45, -1.68), Vector3(0.7, 1.0, 0.6)]],
 	# The hull on its wheels, the pan at the nose, and the tail while it is down.
 	"tail_loader": [
 		[Vector3(0, 0.74, -0.1), Vector3(2.1, 0.84, 2.5)],

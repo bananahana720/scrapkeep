@@ -32,7 +32,7 @@ const MOB_TYPE := {
 	"bola_thrower": "PROJECTILE", "dispatcher": "PROJECTILE", "splitter_pod": "INSTANT", "ballast_heavy": "INSTANT",
 	"hooker": "LANE", "mag_trapper": "INSTANT", "netcaster": "INSTANT", "winch_drone": "LANE", "gyro_jammer": "INSTANT",
 	"deflector": "LANE", "ramp_flipper": "INSTANT", "catch_trap": "INSTANT", "anchor_crew": "LANE", "gap_net": "LANE",
-	"jolt_layer": "INSTANT", "boom_tender": "LANE", "tail_loader": "INSTANT", "toller": "WAVE", "pourer": "LANE",
+	"jolt_layer": "INSTANT", "boom_tender": "LANE", "tail_loader": "INSTANT", "powder_car": "INSTANT", "toller": "WAVE", "pourer": "LANE",
 }
 const NO_VOICE := ["chaser", "lobber"]
 const DIRECTOR_SCALED := ["Mind hand", "Swarm", "Miniboss", "Elite affixes", "Mobs"]
@@ -119,6 +119,7 @@ static func rows() -> Array:
 		["kite_drone", "E24", "dive", ["kite_drone", "DIVE"], ["kite_drone", "DIVE_DAMAGE"], null, null, ""],
 		["swatter", "E13", "swing", null, "zero", null, null, "The paddle never damages; it knocks."],
 		["drill_crew", "E20", "breach", null, ["drill_crew", "BORE_DAMAGE"], null, null, ""],
+		["powder_car", "E44", "keg", null, ["powder_car", "DAMAGE"], null, null, "Goes off when the handle is home; a rammed keg does SENT_DAMAGE to its own crew."],
 		["tail_loader", "E41", "rock throw", null, ["tail_loader", "ROCK_DAMAGE"], null, null, "Thrown off its back; PACK_DAMAGE hurts its own crew in the fan."],
 		["burrower", "E19", "burst", null, ["burrower", "BURST_DAMAGE"], null, null, ""],
 		["pit_jaw", "E30", "bite", null, ["pit_jaw", "BITE_DAMAGE"], null, null, "Hurts and spits a slow ball straight up; a rolling ball is past it."],

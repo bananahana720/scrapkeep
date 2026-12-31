@@ -40,6 +40,7 @@ const MACHINE_MOUNT_Y := {
 	# World 2
 	"drill_crew": 0.50,
 	"tail_loader": 0.62,
+	"powder_car": 0.75,
 	"toller": 2.9,
 	"pourer": 1.9,
 	"burrower": 2.05,

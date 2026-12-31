@@ -65,6 +65,7 @@ const PICTURES := {
 	"splitter_pod": preload("res://assets/ui/signs/foes/splitter_pod.png"),
 	"swarm_remnant": preload("res://assets/ui/signs/foes/swarm_remnant.png"),
 	"swatter": preload("res://assets/ui/signs/foes/swatter.png"),
+	"powder_car": preload("res://assets/ui/signs/foes/powder_car.svg"),
 	"tail_loader": preload("res://assets/ui/signs/foes/tail_loader.svg"),
 	"toller": preload("res://assets/ui/signs/foes/toller.svg"),
 	"pourer": preload("res://assets/ui/signs/foes/pourer.svg"),
