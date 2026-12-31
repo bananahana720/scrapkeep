@@ -7,7 +7,7 @@ extends SceneTree
 # Every park of the launch table is ridden straight on, past its own machines and mortar crews and a chaser put beside the
 # road, for the first seconds of most parks are empty. Mortar crews that came one after the other also strike one after
 # the other when the peace ends, also crews that had fired before a Warden fell. `--hz=60` rides at one tick rate only.
-# PLANT --plant-no-peace -> [nobody starts a blow, no danger mark shows]
+# PLANT --plant-no-peace -> [nobody starts a blow], [no danger mark shows]
 # PLANT --plant-crews-together -> [the mortar crews do not fire as one]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

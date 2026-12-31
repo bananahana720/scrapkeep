@@ -22,6 +22,7 @@ var _scrap_sources := {}
 var _slow_scrap := 0.0
 var _fast_scrap := 0.0
 var _killing = null
+var _told: Array[String] = []
 var _slow_s := 0.0
 var _fast_s := 0.0
 var _slow_hull := 0.0
@@ -200,11 +201,19 @@ func hit(source: String, hull: float, warning_id := 0) -> void:
 	_hull[bucket] = float(_hull[bucket]) + hull
 	_sources[source] = float(_sources.get(source, 0.0)) + hull
 	_killing = {"source": source, "bucket": bucket}
+	_told.append(bucket)
 	if _fast:
 		_fast_hull += hull
 	else:
 		_slow_hull += hull
 	_note_first_hit()
+
+
+## For each hit since the last call, in order, whether a warning stood long enough: see `classify`.
+func take_told() -> Array[String]:
+	var out := _told
+	_told = []
+	return out
 
 
 func _charge(source: String, warning_id: int, spent: Dictionary) -> String:
