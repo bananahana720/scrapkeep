@@ -12,6 +12,7 @@ const GreatStone := preload("res://src/presentation/great_stone.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const ClimbLamps := preload("res://src/presentation/climb_lamps.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # A phase begins, GreatBout.GROOVE to GreatBout.THROWN, by itself or by `begin`. THROWN is the climb.
@@ -30,7 +31,7 @@ const RING := Color(0.95, 0.66, 0.28)
 # Half the way between two posts, from middle to middle.
 const GATE_HALF := 9.5
 # The walled ways are shut with the same brick as those of the park.
-const MOUTH: PackedScene = preload("res://assets/models/park/track_mouth.glb")
+const MOUTH: PackedScene = preload("res://assets/models/world_four/track_brick.glb")
 const SILL_M := -1.0
 const POST_UP := 24.0
 const RING_WIDE := 2.6
@@ -44,6 +45,7 @@ var bout := GreatBout.new()
 var climb := GreatClimb.new()
 var rest := GreatRest.new()
 var show := GreatShow.new()
+var lamps := ClimbLamps.new()
 var player
 var _ground: GreatGround
 var _plan := {}
@@ -75,6 +77,12 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	_set_bowl(plan.bout)
 	_set_climb(plan.climb, int(plan.climb_turns))
 	begin(GreatBout.GROOVE)
+
+
+# `open` says for each siding of the round below whether the great ball broke its arch open.
+func light_climb(open: Array[bool]) -> void:
+	lamps.stand(_ground.height, open)
+	add_child(lamps)
 
 
 func _set_bowl(plan: Dictionary) -> void:

@@ -18,6 +18,8 @@ from mathutils.bvhtree import BVHTree
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["/tmp/track_parts"]
 OUT = ARGS[0]
+# Half as wide as a gateway over a siding, and as high as where its round begins.
+ARCH = 11.0
 # In the order of the table in assets/shaders/track_finish.gdshader.
 FINISHES = ("track_stone", "track_clay", "track_bronze", "track_timber", "track_glaze", "track_lamp", "track_dark")
 AO_RAYS = 18
@@ -426,18 +428,29 @@ def bell_frame():
     for i in range(7):
         p.lathe([(0.0, 1.035), (0.030, 1.035), (0.038, 1.06), (0.034, 1.062), (0.026, 1.045), (0.0, 1.045)], "track_clay", at=((i - 3) * 0.30, 0, 0), segs=10)
     p.finish()
+    # Out: a low black wick in each cup. Burning: a flame a quarter as tall as the gate, so the two differ from afar by shape too.
     lamps = Piece("Lamps")
     for i in range(7):
-        lamps.lathe([(0.0, 1.045), (0.026, 1.05), (0.030, 1.072), (0.018, 1.10), (0.0, 1.115)], "track_lamp", at=((i - 3) * 0.30, 0, 0), segs=10)
+        lamps.lathe([(0.0, 1.045), (0.026, 1.05), (0.024, 1.062), (0.0, 1.066)], "track_dark", at=((i - 3) * 0.30, 0, 0), segs=8)
     lamps.finish(ao=False, grain=0.0)
+    flames = Piece("Flames", smooth_deg=70)
+    for i in range(7):
+        flame(flames, ((i - 3) * 0.30, 1.05, 0), 0.27 if i % 2 else 0.23)
+    flames.finish(ao=False, grain=0.0)
+
+
+def flame(p, foot, tall):
+    """A steady flame, three times as tall as wide."""
+    row = [(0.0, 0.0), (0.10, 0.04), (0.165, 0.16), (0.170, 0.28), (0.13, 0.46), (0.075, 0.68), (0.03, 0.88), (0.0, 1.0)]
+    p.lathe([(r * tall, y * tall) for r, y in row], "track_lamp", at=foot, segs=10, tone=1.1)
 
 
 # --- walled mouths ---
 
 def mouth():
-    """A gateway in the valley wall, 24 m clear and 24 m high, shut with glazed brick. It looks along +z."""
+    """A gateway over a siding's bed, 22 m clear and 22 m high. The great ball comes at its front, the side of +z."""
     p = Piece("Mouth")
-    arch, spring = 11.0, 11.0
+    arch, spring = ARCH, ARCH
     rng = random.Random(3)
     # The jambs: courses of big pale blocks, each a little further back than the one below.
     for s in (-1, 1):
@@ -467,8 +480,9 @@ def mouth():
     for s in (-1, 1):
         for i in range(6):
             p.box((s * (arch + 0.95), -1.4 + (i + 0.5) * 2.07, -0.9), (1.9, 1.99, 5.0), "track_clay", bevel=0.12, tone=rng.uniform(0.9, 1.1))
-    line = [(-arch - 0.02, -2.0, 1.45)] + [(math.cos(math.pi - math.pi * i / 28) * arch, spring + math.sin(math.pi * i / 28) * arch, 1.45) for i in range(29)] + [(arch + 0.02, -2.0, 1.45)]
-    p.tube(line, 0.26, "track_bronze", segs=8, tone=0.95)
+    for z in (1.45, -3.35):
+        line = [(-arch - 0.02, -2.0, z)] + [(math.cos(math.pi - math.pi * i / 28) * arch, spring + math.sin(math.pi * i / 28) * arch, z) for i in range(29)] + [(arch + 0.02, -2.0, z)]
+        p.tube(line, 0.26, "track_bronze", segs=8, tone=0.95)
     # A flat coping with a gutter, so rain runs off to the sides.
     p.box((0, 25.6, -1.8), (45.0, 1.1, 5.4), "track_clay", bevel=0.2)
     p.box((0, 26.35, -2.2), (41.0, 0.5, 4.4), "track_bronze", bevel=0.1, tone=0.75)
@@ -477,6 +491,21 @@ def mouth():
         p.lathe([(1.25, -1.0), (1.25, 0.8), (1.05, 1.1), (0.95, 3.2), (0.5, 3.9), (0.0, 4.0)], "track_bronze", at=(s * (arch + 1.6), 0, 3.0), segs=20)
     p.finish()
 
+    # Its two piers, the wall over the arch and, bit by bit, the shoulders of the arch itself.
+    boxes = [((s * 16.0, 11.5, -1.6), (9.8, 27.0, 4.4), 0, 0, 0) for s in (-1, 1)] + [((0, 24.0, -1.6), (41.0, 2.4, 4.4), 0, 0, 0)]
+    for s in (-1, 1):
+        boxes.append(((s * 12.6, 0.75, 3.0), (2.3, 5.5, 2.3), 0.4, 0, 0))
+        for deg in (22, 40, 58):
+            a = math.radians(deg)
+            r = arch + 1.3
+            boxes.append(((s * math.cos(a) * r, spring + math.sin(a) * r, -1.6), (2.6, 4.6, 4.4), 0, 0, s * a))
+    solid("mouth", boxes)
+
+
+def brick_wall():
+    """What shuts such a gateway: courses of glazed brick, and a dark sheet of clay in their middle that shuts the joints."""
+    arch, spring = ARCH, ARCH
+    rng = random.Random(3)
     wall = Piece("Brick", smooth_deg=30)
     tall, long = 0.95, 2.7
     y, k = -1.9, 0
@@ -495,9 +524,97 @@ def mouth():
             x += long
         y += tall
         k += 1
-    wall.box((0, 9.9, -0.35), (arch * 2 - 0.5, 23.5, 0.3), "track_dark", bevel=0.0)
+    wall.box((0, 9.9, 0.4), (arch * 2 - 0.5, 23.5, 0.3), "track_dark", bevel=0.0)
     wall.finish()
-    solid("mouth", [((0, 11.5, -1.6), (41, 27, 4.4), 0, 0, 0), ((-12.6, 0.75, 3.0), (2.3, 5.5, 2.3), 0.4, 0, 0), ((12.6, 0.75, 3.0), (2.3, 5.5, 2.3), 0.4, 0, 0)])
+
+
+def loose_brick():
+    """One brick of such a wall by itself, one metre long for the game to lay at its length, and the sheet between them, as wide as
+    the arch and round at the top. A brick is of glaze, and the game's own colour for each makes it another."""
+    p = Piece("Loose", smooth_deg=30)
+    p.box((0, 0, 0), (1.0, 0.90, 0.90), "track_glaze", bevel=0.06, tone=1.1)
+    p.finish(ao=False, grain=0.0)
+    p = Piece("Sheet")
+    half = ARCH - 0.15
+    rim = [(-half, -1.9)] + [(math.cos(math.pi - math.pi * i / 24) * half, ARCH + math.sin(math.pi * i / 24) * half) for i in range(25)] + [(half, -1.9)]
+    n = len(rim)
+    verts = [g(x, y, z) for z in (-0.12, 0.12) for x, y in rim]
+    faces = [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+    p.take(verts, faces, "track_dark")
+    p.finish(ao=False, grain=0.0)
+
+
+# --- the points of a siding ---
+
+def points_post():
+    """What stands where the two ways part: a post of 9 m with a turning head, on a drum of clay."""
+    p = Piece("Post")
+    p.lathe([(1.45, -1.5), (1.40, 0.55), (1.25, 0.75), (0.75, 0.80), (0.70, 1.25), (0.42, 1.35)], "track_clay", segs=24)
+    p.lathe([(0.42, 1.3), (0.40, 1.9), (0.30, 2.0), (0.24, 8.6), (0.34, 8.7), (0.34, 8.95), (0.55, 9.0), (0.55, 9.16), (0.0, 9.2)], "track_bronze", segs=20)
+    for y in (4.2, 6.9):
+        p.lathe([(0.27, y - 0.12), (0.36, y - 0.1), (0.36, y + 0.1), (0.27, y + 0.12)], "track_bronze", segs=20, tone=1.1)
+    for i in range(8):
+        a = math.tau * i / 8
+        p.rivet((math.sin(a) * 1.0, 0.79, math.cos(a) * 1.0), (0, 1, 0), 0.09)
+    p.finish()
+
+
+def points_hand():
+    """The pointer on top, long and flat, its head towards +z, with a weight behind. It turns about the origin."""
+    p = Piece("Hand")
+
+    def flat(rim, y0, y1, mat, tone=1.0):
+        n = len(rim)
+        verts = [g(x, y, z) for y in (y0, y1) for x, z in rim]
+        p.take(verts, [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], mat, tone)
+
+    def arrow(k):
+        return [(-0.42 - k, -1.6 - k), (0.42 + k, -1.6 - k), (0.42 + k, 3.4 - k), (1.9 + k * 2.2, 3.4 - k), (0.0, 7.2 + k * 1.8), (-1.9 - k * 2.2, 3.4 - k), (-0.42 - k, 3.4 - k)]
+
+    # Pale faces above and below, and a pale fin on edge, so that it reads from the ground and from the side.
+    flat(arrow(0.14), 0.26, 0.46, "track_bronze")
+    flat(arrow(0.0), 0.20, 0.52, "track_lamp", 1.1)
+    rim = [(-0.4, 0.5), (3.6, 0.5), (3.6, 1.55), (7.0, 0.42), (7.0, 0.30), (3.6, -0.85), (3.6, 0.2), (-0.4, 0.2)]
+    n = len(rim)
+    verts = [g(x, y, z) for x in (-0.09, 0.09) for z, y in rim]
+    p.take(verts, [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], "track_lamp", 1.05)
+    p.lathe([(0.0, -0.04), (0.5, -0.02), (0.5, 0.62), (0.3, 0.8), (0.0, 0.84)], "track_bronze", segs=20)
+    p.lathe([(0.0, -0.75), (0.45, -0.7), (0.62, -0.45), (0.62, 0.45), (0.45, 0.7), (0.0, 0.75)], "track_bronze", at=(0, 0.36, -2.1), segs=20, turn=Matrix.Rotation(math.pi * 0.5, 3, "Z"), tone=0.9)
+    p.finish()
+
+
+def points_plate():
+    """One link of the tongue that lies on the bed. Its head goes into the next one's tail. Thin enough to roll over unfelt."""
+    p = Piece("Plate")
+
+    def link(k):
+        return [(-1.7 + k, -1.75), (0.0, -0.75 + k * 1.6), (1.7 - k, -1.75), (1.7 - k, 0.75 - k), (0.0, 1.75 - k * 1.6), (-1.7 + k, 0.75 - k)]
+
+    for k, y0, y1, mat in ((0.0, -0.10, 0.05, "track_bronze"), (0.22, 0.0, 0.08, "track_lamp")):
+        rim = link(k)
+        n = len(rim)
+        verts = [g(x, y, z) for y in (y0, y1) for x, z in rim]
+        p.take(verts, [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], mat, 1.05)
+    p.finish(ao=False)
+
+
+def points_bar():
+    """The mark of a siding: one, two or three of these."""
+    p = Piece("Bar")
+    p.box((0, 0, 0), (2.4, 0.42, 0.60), "track_lamp", bevel=0.06, tone=1.05)
+    for s in (-1, 1):
+        p.box((s * 1.2, 0, 0), (0.14, 0.52, 0.70), "track_bronze", bevel=0.03)
+    p.finish(ao=False)
+
+
+def siding_lamp():
+    """A dish of oil on a thin rod, 5 m up, beside a siding. Its flame is a piece by itself."""
+    p = Piece("Lamp")
+    p.lathe([(0.55, -0.8), (0.50, 0.25), (0.22, 0.36), (0.13, 0.4), (0.09, 4.5), (0.2, 4.62), (0.62, 4.86), (0.80, 5.12), (0.76, 5.14), (0.5, 4.96), (0.0, 4.9)], "track_bronze", segs=14)
+    p.finish()
+    f = Piece("Flame", smooth_deg=70)
+    flame(f, (0, 0, 0), 2.7)
+    f.finish(ao=False, grain=0.0)
 
 
 # --- the seesaw ---
@@ -541,6 +658,27 @@ def seesaw():
         k = min(1.0, (z + half) / 7.0)
         for s in (-1, 1):
             p.box(at(s * 3.72, 0.22 * k, z), (0.36, 0.95 * max(k, 0.3), 0.5), "track_bronze", pitch=-lean, bevel=0.06, tone=0.75)
+    # It is a road: a pale line on each edge from end to end, inside and out, so its slope shows from every side, and inlaid
+    # arrows up its middle, as thin as a coat of paint. The raised end has a pale lip above and below.
+    for s in (-1, 1):
+        for i in range(24):
+            z = -half + 3.0 + (SEESAW_M - 3.0) * (i + 0.5) / 24
+            k = min(1.0, (z + half) / 7.0)
+            long = (SEESAW_M - 3.0) / 24 + 0.02
+            p.box(at(s * 3.72, 0.60 * k, z), (0.44, 0.16, long), "track_lamp", pitch=-lean, bevel=0.03, tone=1.08)
+            p.box(at(s * 3.80, 0.10 * k - 0.05, z), (0.24, 0.30, long), "track_lamp", pitch=-lean, bevel=0.03, tone=1.0)
+    for i in range(10):
+        z = -half + 5.0 + i * 5.5
+        rim = [(-2.3, -1.0), (0.0, 0.9), (2.3, -1.0), (2.3, 0.0), (0.0, 1.9), (-2.3, 0.0)]
+        lift = lambda x: 0.025 + 0.05 * (abs(x) / 1.6 if abs(x) < 1.6 else 1.0) + (max(0.0, abs(x) - 1.6) * 0.193)
+        verts = [g(*at(x, lift(x), z + dz)) for x, dz in rim]
+        p.take(verts, [[0, 1, 4, 5], [1, 2, 3, 4]], "track_lamp", 1.1)
+    p.box(at(0, 0.0, half - 0.12), (7.2, 0.5, 0.3), "track_lamp", pitch=-lean, bevel=0.05, tone=1.1)
+    # Before its foot the ground is laid with slabs as wide as a road, flush, and paler towards the beam.
+    p.box((0, -0.55, -half - 3.2), (9.2, 1.0, 8.0), "track_dark", bevel=0.0)
+    for i in range(3):
+        for j in range(4):
+            p.box(((j - 1.5) * 2.35, -0.46, -half - 1.2 - i * 2.35), (2.28, 1.0, 2.28), "track_clay", bevel=0.05, tone=1.08 - 0.10 * i)
     # The axle and its cradle, and a stop of clay under the raised end.
     p.lathe([(0.0, -5.2), (0.75, -5.2), (0.85, -5.1), (0.85, 5.1), (0.75, 5.2), (0.0, 5.2)], "track_bronze", at=(0, up - 1.9, 0), segs=24, turn=Matrix.Rotation(math.pi * 0.5, 3, "Z"))
     for s in (-1, 1):
@@ -708,7 +846,8 @@ def mould():
 
 
 PARTS = {
-    "track_great_ball": [great_ball], "track_bell": [bell, clapper, bell_frame], "track_mouth": [mouth], "track_seesaw": [seesaw],
+    "track_great_ball": [great_ball], "track_bell": [bell, clapper, bell_frame], "track_mouth": [mouth], "track_brick": [brick_wall, loose_brick],
+    "track_points": [points_post, points_hand, points_plate, points_bar, siding_lamp], "track_seesaw": [seesaw],
     "track_gnomon": [gnomon], "track_star_rings": [star_rings], "track_ladle_crane": [ladle_crane], "track_mould": [mould],
 }
 

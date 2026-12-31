@@ -5,10 +5,12 @@ extends "res://src/world/great_ball.gd"
 # its way is flattened, crews as well as the player.
 #
 # `row` (great_rows.gd): "way" names the park's way it rolls, "meets" [x, z] where the first pass is, "in_s" how far up the
-# line it stands, in seconds at its own speed, "crew_damage" and "crew_toss" what it does to a crew.
+# line it stands, in seconds at its own speed, "sidings" the ways beside the round ("id", "way"),
+# "crew_damage" and "crew_toss" what it does to a crew.
 
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const ParkLand := preload("res://src/world/park/park_land.gd")
+const GreatWays := preload("res://src/world/great_ways.gd")
 
 # It went over something of the crews.
 signal flattened(at: Vector3)
@@ -32,6 +34,8 @@ const COMING_FROM := 3.0
 const PAST_M := 40.0
 
 var run
+# The same as `path`, with what only a round with sidings knows.
+var ways: GreatWays
 var _meets := Vector3.INF
 var _crew_damage := 0.0
 var _crew_toss := 0.0
@@ -43,7 +47,9 @@ var _ticks := 0
 
 func roll(ball_ref, run_ref, park: Dictionary, row: Dictionary) -> void:
 	run = run_ref
-	setup(ball_ref, ParkLand.way(park, row.way).map(func(p: Array) -> Array: return [p[0], p[2], p[1], p[3]]))
+	ways = ways_of(park, row)
+	path = ways
+	put(ball_ref)
 	_meets = path.points[0]
 	var spot := Vector2(row.meets[0], row.meets[1])
 	for p in path.points:
@@ -56,6 +62,19 @@ func roll(ball_ref, run_ref, park: Dictionary, row: Dictionary) -> void:
 	clock = fposmod(path.wait_for(_meets, 0.0) - float(row.in_s), path.lap_s())
 	knocked.connect(func(_kind: String, _at: Vector3) -> void: _under.clear())
 	_stand()
+
+
+static func ways_of(park: Dictionary, row: Dictionary) -> GreatWays:
+	var out := GreatWays.new()
+	out.setup(_rows(park, row.way))
+	for siding: Dictionary in row.get("sidings", []):
+		# Its first and its last bit only lead the curve in and out of the round's.
+		out.add_siding(siding.id, _rows(park, siding.way).slice(ParkLand.STEPS, -ParkLand.STEPS))
+	return out
+
+
+static func _rows(park: Dictionary, way: String) -> Array:
+	return ParkLand.way(park, way).map(func(p: Array) -> Array: return [p[0], p[2], p[1], p[3]])
 
 
 # It has not set off yet.
@@ -74,6 +93,7 @@ func step(delta: float) -> void:
 		_stand()
 		return
 	super(delta)
+	ways.forget(clock)
 	_ticks += 1
 	if _ticks % CREW_EVERY_TICKS == 0 and now.speed > THROW_FROM:
 		_flatten()

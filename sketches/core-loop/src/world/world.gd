@@ -31,8 +31,11 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
+const GreatSidings := preload("res://src/world/great_sidings.gd")
+const ArchPrize := preload("res://src/world/arch_prize.gd")
 const TrackBells := preload("res://src/world/track_bells.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
@@ -157,6 +160,7 @@ var discoveries: Array = []
 var contraptions := {}
 var great_ball: GreatRound
 var track_bells: TrackBells
+var great_sidings: GreatSidings
 var heat_works: HeatWorks
 const PARK_PARTS := 5
 const ROWS_A_PIECE := 24
@@ -661,6 +665,32 @@ func _roll_great_ball(stage: int, m) -> void:
 	great_ball.add_child(prize)
 	prize.ride(ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
 	ctx.events.prizes_hung.emit(prize)
+	_lay_sidings(row.get("sidings", []))
+
+
+func _lay_sidings(rows: Array) -> void:
+	if rows.is_empty():
+		return
+	var given: ParkGiven = ctx.given
+	great_sidings = GreatSidings.new()
+	great_ball.add_child(great_sidings)
+	great_sidings.lay(great_ball, rows, Callable(terrain, "height"), given.taken, given.take)
+	for i in great_sidings.sidings.size():
+		if great_sidings.sidings[i].open:
+			_draw_air(i)
+	var _opened := great_sidings.opened.connect(_draw_air)
+	var bus: Object = ctx.events
+	bus.call("lay_sidings", great_sidings)
+	var prizes := ArchPrize.new()
+	great_sidings.add_child(prizes)
+	prizes.hang(ctx.player, great_sidings, _had_find, _pay_find)
+	ctx.events.prizes_hung.emit(prizes)
+
+
+# An open siding draws air, with what heat does in this park.
+func _draw_air(which: int) -> void:
+	for row in great_sidings.draughts(which):
+		var _built := heat_works.add(row)
 
 
 func _hang_bells(stage: int, rows: Array) -> void:
@@ -676,6 +706,11 @@ func _hang_bells(stage: int, rows: Array) -> void:
 	track_bells.hang(ctx.player, rows, Callable(terrain, "height"))
 	var bus: Object = ctx.events
 	bus.call("hang_bells", track_bells)
+	if not is_instance_valid(great_sidings):
+		return
+	var _rung := track_bells.rung.connect(func(which: int, hard: float, _way: Vector3) -> void: great_sidings.ring(track_bells.bells[which].sets, hard))
+	var _dark := great_sidings.fell_back.connect(func(_which: int) -> void: track_bells.light(""))
+	var _lit := great_sidings.set_to.connect(func(which: int, _seconds: float) -> void: track_bells.light(great_sidings.sidings[which].id))
 
 
 func strike_field() -> Variant:

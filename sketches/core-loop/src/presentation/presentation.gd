@@ -3,6 +3,7 @@ extends Node
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
+const SidingsView := preload("res://src/presentation/sidings_view.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
@@ -132,6 +133,7 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
 const CREW_FAINTER_M := 45.0
+const SHAKE_FELT_M := 170.0
 const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
 
 
@@ -159,6 +161,16 @@ func _hear_crew(at: Vector3, db: float, pitch: float, sound: String) -> void:
 	var far := maxf(0.0, at.distance_to(here) - CREW_HEARD_M)
 	var sounds: Object = audio
 	sounds.call("play_at", "boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
+
+
+# Something heavy far away is hardly felt.
+func _shake_from(much: float, seconds: float, at: Vector3) -> void:
+	var player: Object = ctx.player
+	var camera: Object = ctx.camera
+	var here: Vector3 = player.call("shown_position")
+	var near := clampf(1.0 - at.distance_to(here) / SHAKE_FELT_M, 0.0, 1.0)
+	if near > 0.0:
+		camera.call("shake", much * near * near, seconds)
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -226,8 +238,17 @@ func setup(ctx_ref, staged := false) -> void:
 			var _flat := ball.flattened.connect(show.flattened)
 			var groove := GrooveView.new()
 			ball.add_child(groove)
-			groove.lay(ball.path, Callable(ctx.terrain, "height")))
-		SignalLifetime.listen(self, ctx.events.bells_hung, func(bells: Node3D) -> void: BellView.new().show_bells(bells, _hear_crew))
+			groove.lay(ball.path, Callable(ctx.terrain, "height"))
+			# Its shadow runs before it, the grit hops and it rumbles, on the round and on every siding.
+			GreatView.new().show_signs(ball, _hear_crew, Callable(ctx.player, "shown_position"), Callable(ctx.terrain, "height")))
+		SignalLifetime.listen(self, ctx.events.sidings_laid, func(sidings: Node3D) -> void:
+			var points := SidingsView.new()
+			points.show_sidings(sidings, _hear_crew, _shake_from, Callable(ctx.terrain, "height"))
+			_points = points)
+		SignalLifetime.listen(self, ctx.events.bells_hung, func(bells: Node3D) -> void:
+			BellView.new().show_bells(bells, _hear_crew)
+			if is_instance_valid(_points):
+				_points.mark_bells(bells))
 		ctx.events.prizes_hung.connect(func(prizes: Node3D) -> void:
 			var show := PrizeView.new()
 			prizes.add_child(show)
@@ -513,6 +534,7 @@ func drop_raised() -> void:
 
 
 var _boils_wired := false
+var _points: SidingsView
 var _boil_marker := {}
 var _boil_marker_at := Vector3.ZERO
 
