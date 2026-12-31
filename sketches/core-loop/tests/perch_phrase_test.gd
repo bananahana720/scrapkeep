@@ -48,7 +48,7 @@ class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
 	func shut(at: Vector3) -> void:
 		super(at)
 		if T.plant_active("--plant-forgets"):
-			_keep_off = []
+			_calls = []
 
 
 # Planted fault: a hand that never says it is in flight.
