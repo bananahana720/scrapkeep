@@ -32,37 +32,26 @@ const ALIASES := {
 
 static var mode: String = DEFAULT_MODE
 static var _cache: Dictionary[String, WeaponFeelProfile] = {}
-static var _mode_rev: int = 0
 
 
 static func reset_for_tests() -> void:
 	mode = DEFAULT_MODE
 	_cache.clear()
-	_mode_rev = 0
 
 
 static func is_new() -> bool:
 	return mode == MODE_NEW
 
 
-static func mode_rev() -> int:
-	return _mode_rev
-
-
 static func set_mode(next_mode: String) -> String:
 	var clean := MODE_OLD if next_mode == MODE_OLD or next_mode == "legacy" else MODE_NEW
 	if clean != mode:
 		mode = clean
-		_mode_rev += 1
 	return mode
 
 
 static func toggle_mode() -> String:
 	return set_mode(MODE_OLD if is_new() else MODE_NEW)
-
-
-static func mode_label() -> String:
-	return "New hardware" if is_new() else "Old baseline"
 
 
 static func canonical_id(weapon_id: String) -> String:
@@ -98,14 +87,3 @@ static func profile_for(weapon_id: String) -> WeaponFeelProfile:
 	if not is_new():
 		return null
 	return raw_profile_for(weapon_id)
-
-
-static func reload_all() -> void:
-	_cache.clear()
-	for cid: String in PROFILE_PATHS:
-		var path := String(PROFILE_PATHS[cid])
-		if ResourceLoader.exists(path):
-			var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as WeaponFeelProfile
-			if loaded != null:
-				_cache[cid] = loaded
-	_mode_rev += 1

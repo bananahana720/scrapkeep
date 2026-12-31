@@ -287,10 +287,10 @@ func _apply_heat_glow() -> void:
 	var rest_energy := 0.22
 	var peak_energy := lerpf(rest_energy, 2.1, _heat)
 	var safe_energy := FlashGuard.spike(rest_energy, peak_energy)
-	var hot_col := Palette.COPPER.lerp(Palette.AMBER, clampf(_heat * 1.15, 0.0, 1.0))
+	var hot_col := Palette.COPPER.lerp(Palette.LEDGER_CREAM, clampf(_heat * 1.15, 0.0, 1.0))
 	if _cfg_heat_tint is Color:
 		var tint: Color = _cfg_heat_tint
-		hot_col = tint.lerp(Palette.AMBER, clampf(_heat * 0.65, 0.0, 1.0))
+		hot_col = tint.lerp(Palette.LEDGER_CREAM, clampf(_heat * 0.65, 0.0, 1.0))
 	for mat in _heat_materials:
 		if not is_instance_valid(mat):
 			continue
@@ -580,7 +580,7 @@ func _make_gyro_muzzle() -> Node3D:
 	var gyro_z := -(front_r + 0.825)
 	var clamp_mat := _mat(Palette.CHARCOAL.lerp(Palette.SLATE, 0.22), 0.34, 0.74)
 	var brass_mat := _mat(Palette.BRASS.lerp(Palette.COPPER, 0.25), 0.48, 0.56)
-	var core_mat := _mat(Palette.COPPER.lerp(Palette.AMBER, 0.35), 0.32, 0.48, 0.42, true)
+	var core_mat := _mat(Palette.COPPER.lerp(Palette.LEDGER_CREAM, 0.35), 0.32, 0.48, 0.42, true)
 	var bridge_mesh := _cached_mesh("mod_gyro_bridge", func(st: SurfaceTool) -> void:
 		CraftedGear.add_beveled_box(st, Transform3D.IDENTITY, Vector3(0.06, 0.06, 0.10), 0.010,
 			Color(0.78, 0.79, 0.80), Color(0.95, 0.94, 0.90))

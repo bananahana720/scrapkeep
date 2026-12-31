@@ -57,10 +57,6 @@ const BRACKET_H := 4.5
 const BRACKET_SERIF := 2.0
 const BRACKET_HIT := 1.4
 const MARK_BACK := 2.0
-const ACK_WIDTH := 2.0
-const HIT_TICK_WIDTH := 2.6
-const KILL_TICK_WIDTH := 3.4
-const DEFLECT_WIDTH := 2.6
 const OUTER_MECH_R := 14.8
 
 var player

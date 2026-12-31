@@ -210,7 +210,6 @@ var _kest_wall_kick_faces := {}
 var _kest_wall_aim := {}
 var last_kest_wall_kick := {}
 var last_spire_vault := {}
-var last_recoil_impulse := Vector3.ZERO
 var _recoil_air_shots := 0
 
 
@@ -456,7 +455,6 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_kest_wall_aim = {}
 	last_kest_wall_kick = {}
 	last_spire_vault = {}
-	last_recoil_impulse = Vector3.ZERO
 	_recoil_air_shots = 0
 	_rigid.external_accel = Vector3.ZERO
 	_rigid.teleport(point, velocity)
@@ -1205,7 +1203,6 @@ const RECOIL_FULL_COS := 0.82 # 35 degrees
 
 
 func apply_recoil_impulse(aim_dir: Vector3, raw_mps: float, opts: Dictionary = {}) -> Vector3:
-	last_recoil_impulse = Vector3.ZERO
 	if _frozen or raw_mps <= 0.0001 or not aim_dir.is_finite() or aim_dir.length_squared() < 0.0001:
 		return Vector3.ZERO
 	var sign_dir: float = float(opts.get("recoil_sign", -1.0))
@@ -1245,7 +1242,6 @@ func apply_recoil_impulse(aim_dir: Vector3, raw_mps: float, opts: Dictionary = {
 		return Vector3.ZERO
 	if not grounded and not mounted:
 		_recoil_air_shots += 1
-	last_recoil_impulse = push
 	add_velocity(push)
 	return push
 

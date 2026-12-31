@@ -75,7 +75,6 @@ var _slots := {}
 var _yard_centre := Vector3.ZERO
 var _entry := Vector3.ZERO
 var _bench_at := Vector3.ZERO
-var _bench_node: Node3D
 var _bench_new_mark: MeshInstance3D
 var _bench_old_mark: MeshInstance3D
 var _pilot_index := 0
@@ -203,7 +202,10 @@ func stand(kind: String, at: Vector3, health := 1.0) -> Node3D:
 	enemy.hit_player.connect(_on_hit.bind(kind))
 	if enemy.has_signal("fired"):
 		enemy.fired.connect(_on_fired.bind(enemy))
-	enemy.died.connect(func(_where: Vector3, _scrap: int): _forget(enemy))
+	enemy.died.connect(func(where: Vector3, _scrap: int):
+		var guns: Combat = combat
+		guns.pass_mark_on(enemy, where)
+		_forget(enemy))
 	enemy.set_meta("sandbox_slot", true)
 	live.append(enemy)
 	ctx.events.enemy_spawned.emit(enemy, kind)
@@ -663,7 +665,6 @@ func _build_feel_bench() -> void:
 	_bench_old_mark.position = Vector3(0.0, 1.12, 0.0)
 	_bench_old_mark.material_override = Palette.solid(Palette.SANDSTONE, 0.2)
 	holder.add_child(_bench_old_mark)
-	_bench_node = holder
 	_sync_feel_bench()
 
 

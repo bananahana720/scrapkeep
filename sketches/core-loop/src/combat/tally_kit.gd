@@ -528,8 +528,8 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 		ledger_hit(enemy, damage, point, knock, source)
 		hits += 1
 		if paid:
-			combat.effects.ring(enemy.global_position, 1.35, Palette.AMBER)
-			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
+			combat.effects.ring(enemy.global_position, 1.35, Palette.LEDGER_CREAM)
+			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.LEDGER_CREAM)
 		if not is_proc:
 			_settle_ink(enemy)
 	var hfx = _hero_fx()
@@ -562,13 +562,13 @@ func resolve_stamp_impact(point: Vector3, bolt: Dictionary) -> int:
 		var _dealt := ledger_hit(enemy, damage, point, knock, source)
 		hits += 1
 		if paid:
-			effects.ring(enemy.global_position, 1.55 if audit_close else 1.35, Palette.AMBER)
-			effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
+			effects.ring(enemy.global_position, 1.55 if audit_close else 1.35, Palette.LEDGER_CREAM)
+			effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.LEDGER_CREAM)
 		if source == "weapon":
 			_settle_ink(enemy)
 	effects.ring(point, radius, cue_color)
 	if paid:
-		effects.ring(point, radius * 0.72, Palette.AMBER)
+		effects.ring(point, radius * 0.72, Palette.LEDGER_CREAM)
 		effects.shockwave(point, radius, Palette.LEDGER_CREAM)
 	var hfx: Object = _hero_fx()
 	if hfx != null and hfx.has_method("add_tally_ledger_lock"):

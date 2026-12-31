@@ -1,5 +1,7 @@
 extends Resource
 
+const Palette := preload("res://src/core/palette.gd")
+
 const MECHANIC_LEGACY := "legacy"
 const MECHANIC_COIL_PEAK := "coil_peak"
 const MECHANIC_IRON_HEAT := "iron_heat"
@@ -45,13 +47,11 @@ const VALID_EJECT_POOLS := [EJECT_NONE, EJECT_HARDWARE, EJECT_FLAT_CARD]
 @export_group("Identity")
 @export var weapon_id: String = ""
 @export var display_name: String = ""
-@export var alias_ids: PackedStringArray = PackedStringArray()
 
 @export_group("Active Mechanics")
 @export var active_mechanics_enabled: bool = true
 @export_enum("legacy", "coil_peak", "iron_heat", "primer_skim", "piston_latch", "escapement_snap", "breech_cycle", "phase_snap")
 var mechanic_kind: String = MECHANIC_LEGACY
-@export_range(0.0, 0.20, 0.01) var input_buffer_s: float = 0.10
 @export_range(0.0, 0.12, 0.01) var mobility_window_bonus_s: float = 0.04
 
 @export_subgroup("Sweet-Spot & Overcharge")
@@ -184,7 +184,6 @@ var delivery_mode: String = DELIVERY_STANDARD
 
 @export_subgroup("Physical Ejection")
 @export_enum("none", "hardware", "flat_card") var eject_pool: String = EJECT_NONE
-@export var eject_port_markers: PackedStringArray = PackedStringArray()
 @export var eject_fallback_local: Vector3 = Vector3(0.45, 0.05, 0.15)
 @export var eject_mesh_scale: Vector3 = Vector3(0.016, 0.042, 0.016)
 @export var eject_color: Color = Color("c9a24b")
@@ -208,7 +207,6 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.0, 3.0, 0.25) var alt_shot_semitones: float = 0.0
 @export_range(0.0, 1.0, 0.05) var rumble_weak: float = 0.22
 @export_range(0.0, 1.0, 0.05) var rumble_strong: float = 0.06
-@export_range(20, 140, 5) var rumble_ms: int = 38
 
 @export_subgroup("Weapon Rig & Reticle")
 @export_range(0.05, 0.30, 0.01) var rig_recoil_kick: float = 0.19
@@ -218,7 +216,7 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(1.0, 8.0, 0.2) var rig_spin_decay: float = 3.4
 @export_range(0.05, 0.60, 0.02) var rig_heat_kick: float = 0.24
 @export_range(0.15, 1.20, 0.05) var rig_heat_decay: float = 0.55
-@export var rig_heat_tint: Color = Color("e0963b")
+@export var rig_heat_tint: Color = Palette.COPPER
 
 
 func validate() -> Array[String]:

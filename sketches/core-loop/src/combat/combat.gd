@@ -1109,6 +1109,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if not _clamped.is_empty(): _clamped.erase(id)
 		if not _heated.is_empty(): _heated.erase(id)
 		if not _exposed.is_empty():
+			pass_mark_on(enemy, where)
 			_drop_exposed(id)
 			_drop_exposed(_arc_key(id))
 		if not _boss_add_ids.is_empty(): _boss_add_ids.erase(id)
@@ -2684,7 +2685,7 @@ func _handle_mech_events(weapon: String) -> void:
 	var pilot: PlayerBall = ctx.player
 	var sparks: Effects = effects
 	if ev in ["breech_lock", "coil_blowback", "ribbon_jam", "thermal_lock", "lead_whip", "overcook"]:
-		sparks.spark(pilot.ball_position() + Vector3.UP * 0.6, Palette.HAZARD)
+		sparks.spark(pilot.ball_position() + Vector3.UP * 0.6, Palette.LEDGER_CREAM)
 	elif ev in ["vent_hit", "breech_cycle", "return_vent", "coil_overcharge", "short_circuit"]:
 		sparks.spark(pilot.ball_position() + Vector3.UP * 0.6, Palette.ARC)
 
@@ -3704,8 +3705,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		_resolve_rivet_armor_ricochet(bolt, enemy, point, part)
 	if bolt["chain_jumps"] > 0:
 		_chain(enemy, from, bolt)
-	if int(bolt.get("live_mark_jumps", 0)) > 0 and feels and is_instance_valid(enemy) and not _is_down(enemy):
-		set_mark_live(enemy, int(bolt["live_mark_jumps"]))
+	if int(bolt.get("live_mark_jumps", 0)) > 0 and feels:
+		_mark_or_next(enemy, point, int(bolt["live_mark_jumps"]), LIVE_MARK_SECONDS)
 	if orbitals != null:
 		orbitals.on_bolt_hit(bolt, enemy, point, part)
 
@@ -4123,7 +4124,9 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	var push := Vector3(direction.x, 0.0, direction.z)
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
 	var imp: Dictionary = EventKinds.impact(impact if impact != "" else kind)
-	enemy.knock(push + Vector3.UP * float(imp["lift"]), knock)
+	# A pylon's stake can be struck and has nothing to shove.
+	if enemy.has_method("knock"):
+		enemy.call("knock", push + Vector3.UP * float(imp["lift"]), knock)
 	var eb := enemy as EnemyBase
 	if eb != null:
 		eb.react(String(imp["react"]), push, true)
@@ -5322,11 +5325,29 @@ func _arc_mark(enemy: Node3D) -> void:
 		"live_until": before.get("live_until", -INF), "jumps": before.get("jumps", 0)}
 
 
-func set_mark_live(enemy: Node3D, jumps: int) -> void:
+# A timed shot is never wasted on a machine that dies of it: the mark goes to the nearest one still standing.
+func _mark_or_next(enemy: Node3D, at: Vector3, jumps: int, seconds: float) -> void:
+	var takes := enemy
+	if DamageDoor.dead(enemy):
+		takes = nearest_enemy(at, LIVE_MARK_RANGE_M, [enemy])
+		if takes == null:
+			return
+		var fx: Effects = effects
+		fx.arc(at, takes.global_position, Palette.ARC)
+	set_mark_live(takes, jumps, seconds)
+
+
+func pass_mark_on(enemy: Node3D, at: Vector3) -> void:
+	var left := live_mark_left(enemy)
+	if left > 0.0:
+		_mark_or_next(enemy, at, _spend_live_mark(enemy), left)
+
+
+func set_mark_live(enemy: Node3D, jumps: int, seconds := LIVE_MARK_SECONDS) -> void:
 	if not _arc_marked(enemy):
 		_arc_mark(enemy)
 	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
-	row["live_until"] = _clock + LIVE_MARK_SECONDS
+	row["live_until"] = _clock + seconds
 	row["jumps"] = jumps
 	# The ground ring alone is lost at speed, so a live mark also rings the machine at its middle.
 	var mark: MeshInstance3D = row["mark"]

@@ -628,6 +628,13 @@ func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
 		await physics_frame
 	_eq("the mark runs out by itself", combat.live_mark_left(marked), 0.0)
 	_eq("a mark left too long is spent", ram.call(24.0), 0.0)
+	var extra: Node3D = sandbox.spawn("chaser")
+	extra.set_physics_process(false)
+	extra.global_position = marked.global_position + Vector3(-3.0, 0.0, 0.0)
+	await physics_frame
+	combat.set_mark_live(extra, 3)
+	extra.call("take_damage", 99999.0)
+	_check("the mark of a machine that dies goes to the next one", combat.live_mark_left(marked) > 2.0)
 	for other: Node3D in others:
 		other.queue_free()
 
