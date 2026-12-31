@@ -4,6 +4,8 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { isMain, REPO_ROOT } from "./lib/cli.mjs";
+import { readGlb } from "./lib/glb-motion.mjs";
+import { moments as keyTimes } from "./lib/motion-measure.mjs";
 import { launch, played } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { hasTrouble, settleState } from "./lib/run-state.mjs";
@@ -13,6 +15,7 @@ const HELP = `Look at one clip of one model slowly, from the front.
   node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb idle_loop
   node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb idle_loop --numbers
   node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb smash --at 0,0.1,0.18,0.3,0.6
+  node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb smash --every
 
 The paths are inside sketches/core-loop. A wrong clip name prints the names there are.
 Leaves in artifacts/local/clip-look/<model>-<clip>:
@@ -27,10 +30,14 @@ Prints one word about the new start:
   holds      a pose stands for two pictures: end the clip one picture before its first pose
   jumps      the last pose does not lead into the first
   rests      the clip stands still there anyway
+--every draws only this, and every key of the clip: every-1.jpg, every-2.jpg and so on, in reading order, each key from the
+front, from its left and from its right. The printed times are those of the first key in each row.
 --numbers draws nothing. You see its back? Add --front 0.
 Ends with 1 for holds and jumps (only a fault if the game loops this clip), 3 when the tool itself failed.`;
 
 const PICTURES = 16;
+const KEYS_A_ROW = 4;
+const ROWS = 6;
 
 export function pick(count, wanted = PICTURES) {
   if (count <= wanted) return [...Array(count).keys()];
@@ -48,6 +55,7 @@ async function main() {
     options: {
       at: { type: "string", default: "" },
       front: { type: "string", default: "180" },
+      every: { type: "boolean", default: false },
       numbers: { type: "boolean", default: false },
       help: { type: "boolean" },
     },
@@ -57,6 +65,12 @@ async function main() {
     console.log(HELP);
     process.exitCode = values.help ? 0 : 3;
     return;
+  }
+  let at = values.at;
+  if (values.every) {
+    const file = path.join(REPO_ROOT, "sketches/core-loop", model.replace(/^res:\/\//, ""));
+    const found = readGlb(file).clips.get(clip);
+    if (found) at = keyTimes(found).join(",");
   }
   const kind = values.numbers ? "headless" : "drawn";
   await enterQueue({ cores: CORES[kind], kind, label: "clip-look" });
@@ -72,7 +86,8 @@ async function main() {
       `--clip=${clip}`,
       `--out=${out}`,
       `--front=${values.front}`,
-      `--at=${values.at}`,
+      `--at=${at}`,
+      ...(values.every ? ["--every"] : []),
     ],
   });
   const code = await played(child);
@@ -85,7 +100,16 @@ async function main() {
     );
   settleState(path.join(out, "state"), { logs: [log] });
   const seam = JSON.parse(readFileSync(file, "utf8"));
-  if (!values.numbers) {
+  if (values.every && !values.numbers) {
+    const times = at.split(",").map(Number);
+    const sheet = `scale=300:-1,tile=${3 * KEYS_A_ROW}x${ROWS}:padding=2`;
+    ffmpeg("-i", path.join(out, "every/%d.jpg"), "-vf", sheet, "-q:v", "2", `${out}/every-%d.jpg`);
+    for (let i = 0; i < times.length; i += KEYS_A_ROW)
+      console.log(
+        `every-${1 + Math.floor(i / KEYS_A_ROW / ROWS)}.jpg row ${1 + ((i / KEYS_A_ROW) % ROWS)}: from ${times[i].toFixed(2)} s`,
+      );
+    rmSync(path.join(out, "every"), { recursive: true });
+  } else if (!values.numbers) {
     const count = Number(/clip_look: (\d+) pictures/.exec(text)?.[1]);
     if (!count) throw new Error(`no pictures, see ${log}`);
     const slow = path.join(out, "slow/%05d.jpg");

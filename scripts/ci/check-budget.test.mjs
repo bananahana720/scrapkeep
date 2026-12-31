@@ -109,26 +109,31 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
   }
 });
 
-test("a short check is too slow only when a second measurement is too; a long one is not run twice", () => {
+test("a short check is too slow only when a second measurement is too; a long one runs once and only warns", () => {
   const go = (budget, seconds, status = [0, 0]) => {
     let clock = 0;
     let runs = 0;
+    let warned = false;
     const { exit } = runWithBudget(["--label", "x", "--budget", String(budget), "--", "cmd"], {
       spawn: () => {
         clock += seconds[runs] * 1000;
-        return { status: status[runs++], signal: null };
+        const code = status[runs++];
+        return { status: code, signal: code === null ? "SIGKILL" : null };
       },
       now: () => clock,
       summaryPath: null,
-      log: () => {},
+      log: (line) => (warned ||= line.startsWith("::warning")),
       errLog: () => {},
     });
-    return { exit, runs };
+    return { exit, runs, warned };
   };
-  assert.deepEqual(go(5, [5.2, 4.1]), { exit: 0, runs: 2 });
-  assert.deepEqual(go(5, [5.2, 5.3]), { exit: 1, runs: 2 });
-  assert.deepEqual(go(5, [5.2, 4.1], [0, 1]), { exit: 1, runs: 2 });
-  assert.deepEqual(go(5, [4.0]), { exit: 0, runs: 1 });
-  assert.deepEqual(go(5, [5.2], [1]), { exit: 1, runs: 1 });
-  assert.deepEqual(go(900, [901]), { exit: 1, runs: 1 });
+  assert.deepEqual(go(5, [5.2, 4.1]), { exit: 0, runs: 2, warned: false });
+  assert.deepEqual(go(5, [5.2, 5.3]), { exit: 1, runs: 2, warned: false });
+  assert.deepEqual(go(5, [5.2, 4.1], [0, 1]), { exit: 1, runs: 2, warned: false });
+  assert.deepEqual(go(5, [4.0]), { exit: 0, runs: 1, warned: false });
+  assert.deepEqual(go(5, [5.2], [1]), { exit: 1, runs: 1, warned: false });
+  assert.deepEqual(go(900, [901]), { exit: 0, runs: 1, warned: true });
+  assert.deepEqual(go(900, [901], [1]), { exit: 1, runs: 1, warned: false });
+  assert.deepEqual(go(900, [901], [null]), { exit: 1, runs: 1, warned: false });
+  assert.deepEqual(go(900, [899]), { exit: 0, runs: 1, warned: false });
 });

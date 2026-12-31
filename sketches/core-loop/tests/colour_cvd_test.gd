@@ -70,9 +70,11 @@ func _check_colours() -> void:
 	_t.check("Sable's screen accent is told from every meaning colour by every eye", sable_worst >= FLOOR,
 		"%.1f vs %s" % [sable_worst, sable_nearest])
 	_t.eq("the relic reward's frame carries bolt heads", ShopTile.RARITY["relic"]["notches"], "bolt")
-	var boss_hazard := _hazard(Palette.BRASS)
+	var boss_hazard := _hazard(Palette.HAZARD, "brindle")
 	var plain_hazard := _hazard(Palette.HAZARD)
-	_t.check("a brass-owned hazard draws brass rim ticks on a danger-toned warning", _owner_mark(boss_hazard.descriptor()).get("tone") == Color(Palette.BRASS, 1.0) and boss_hazard.descriptor()["tone"] == Palette.HAZARD)
+	_t.check("a boss's hazard draws dark teeth on a danger-toned warning", _owner_mark(boss_hazard.descriptor()).get("tone") == Color(Palette.CHARCOAL, 1.0) and boss_hazard.descriptor()["tone"] == Palette.HAZARD)
+	var teeth_de: float = closest(Palette.CHARCOAL, Palette.HAZARD)["de"]
+	_t.check("the teeth are told from the warning's red by every eye", teeth_de >= FLOOR, "%.1f" % teeth_de)
 	_t.check("a plain danger hazard draws no rim ticks", _owner_mark(plain_hazard.descriptor()).is_empty())
 	boss_hazard.free()
 	plain_hazard.free()
@@ -110,7 +112,7 @@ func _check_colours() -> void:
 		shapes[rung] = topper.mesh.get_meta("topper_shape", topper.mesh.get_class())
 		heights[rung] = topper.mesh.get_aabb().size.y
 		topper.free()
-	_t.check("the gate topper is a slab for common and a prism for rare and relic",
+	var _topper_ok := _t.check("the gate topper is a slab for common and a prism for rare and relic",
 		shapes == {"common": "slab", "rare": "prism", "relic": "prism"} and float(heights["rare"]) > float(heights["common"]) + 0.5 and float(heights["relic"]) > float(heights["rare"]) + 0.3,
 		"shapes %s heights %s" % [shapes, heights])
 	var twins := {"a": {"color": Color.RED, "width": 2.0, "double": false, "notches": "", "dashed": false},
@@ -133,8 +135,9 @@ func _lit_kind(world: Node3D, tone: Color) -> int:
 	return kind
 
 
-func _hazard(colour: Color) -> Node3D:
-	var h: Node3D = Hazard.new()
+func _hazard(colour: Color, by := "") -> Node3D:
+	var h := Hazard.new()
+	h.struck_by = by
 	h.ground = func(_p: Vector3) -> float: return 0.0
 	h.color = colour
 	h.commit_annulus("cvd_test", Threat.Type.INSTANT, Vector3(60.0, 0.0, -90.0), Vector2(8.0, 14.0), 1.8, 2.5, 6.0)
