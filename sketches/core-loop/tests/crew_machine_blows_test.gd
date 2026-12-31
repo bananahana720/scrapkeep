@@ -75,6 +75,10 @@ const COMES_MPS: Array[float] = [20.0, 6.0]
 const SIDE_MPS := 3.0
 const BESIDE_M := 4.0
 const NEAR_MPS := 0.05
+const CROWD_BALLS := 6
+const CROWD_MPS := 30.0
+# Their tricks, which tests/combat_codex_test.gd leaves to this test.
+const PAGES := ["bell_tip", "slag_spill", "belt_throw", "keg_back", "drum_vault"]
 
 var _t := T.new("crew_machine_blows_test")
 var _arena := Node3D.new()
@@ -187,9 +191,10 @@ class Strikes extends Node:
 
 class Fleet extends Node:
 	var combat := Strikes.new()
+	var known: Array[String] = []
 
-	func discover(_id: String, _at: Vector3) -> void:
-		pass
+	func discover(id: String, _at: Vector3) -> void:
+		known.append(id)
 
 
 func _initialize() -> void:
@@ -238,6 +243,10 @@ func _play() -> void:
 	await _drum_jump()
 	await _drum_stunned()
 	await _drum_dies_holding()
+	await _drum_jump_early()
+	await _drum_in_a_crowd()
+	for id in PAGES:
+		_check("the logbook hears of %s" % id, id in _fleet.known)
 	_arena.free()
 	quit(_t.verdict())
 
@@ -792,6 +801,7 @@ func _drum_dies_holding() -> void:
 	var met: bool = await _until(func() -> bool: return drum.thrown > 0, 1.0)
 	await _tick()
 	var _dealt: Variant = drum.take_damage(drum.max_hp * 10.0)
+	_near("big drum: broken under the ball it still gives the throw", _ball.speed.length(), COMES_MPS[0] * 0.9, NEAR_MPS)
 	await _tick()
 	_ball.speed = Vector3.RIGHT
 	for i in 20:
@@ -799,3 +809,41 @@ func _drum_dies_holding() -> void:
 	_check("big drum: broken while it holds the ball it lets it go", met and _ball.speed == Vector3.RIGHT, str(_ball.speed))
 	_ball_rests()
 	await _clear([drum])
+
+
+# Jump is pressed while the skin still holds the ball.
+func _drum_jump_early() -> void:
+	var drum: Drum = await _drum_up()
+	_comes_at(drum, drum.skin_way() * -COMES_MPS[0], 3.0)
+	var met: bool = await _until(func() -> bool: return drum.thrown > 0, 1.0)
+	_holds.ctx.events.jumped.emit(false)
+	_eq("big drum: a jump on the way in waits for the throw", [met, drum.vaults], [true, 0])
+	var _let: bool = await _let_go(drum)
+	_check("big drum: and is taken with it", drum.vaults == 1 and _holds.refunds == 1 and _ball.speed.y > 3.0, str(_ball.speed))
+	_ball_rests()
+	await _clear([drum])
+
+
+# Far down a crowd a machine has its turn every tenth tick. The skin still meets every ball, whichever tick it comes on.
+func _drum_in_a_crowd() -> void:
+	var met := 0
+	for late in CROWD_BALLS:
+		var drum := Drum.new()
+		_spawn(drum, "big_drum")
+		var _stands: bool = await _until(func() -> bool: return drum.is_on_floor(), 1.0)
+		# It lies there and does not start a beat of its own.
+		drum.attack_range = 0.0
+		drum.walk_speed = 0.0
+		_into_crowd(drum)
+		_ball.rolls = true
+		_ball.speed = Vector3.ZERO
+		_ball.global_position = drum.skin_middle() + drum.skin_way() * 40.0
+		for i in 12 + late:
+			await _tick()
+		_comes_at(drum, drum.skin_way() * -CROWD_MPS, 14.0)
+		var came: bool = await _let_go(drum)
+		met += int(came)
+		_crowded = null
+		_ball_rests()
+		await _clear([drum])
+	_eq("big drum: in a crowd its skin meets every ball", met, CROWD_BALLS)

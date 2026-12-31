@@ -1,11 +1,6 @@
 extends SceneTree
 # F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
-const TailLoader := preload("res://src/combat/tail_loader.gd")
-const Pourer := preload("res://src/combat/pourer.gd")
-const PowderCar := preload("res://src/combat/powder_car.gd")
-const BigDrum := preload("res://src/combat/big_drum.gd")
-const Toller := preload("res://src/combat/toller.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -257,8 +252,6 @@ func _w9_tricks() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 
-	_crew_machine_tricks(home)
-
 	# A rammed prop drops its roof on the drill crew sheltering under it. The roof lands
 	# after its warning, so it reports beside the shell (step 3).
 	var shoring: Node3D = _w9_spawn("prop_crew", home + Vector3(-16.0, 0.0, -12.0))
@@ -283,42 +276,6 @@ func _w9_tricks() -> void:
 	var away := Vector3(0.0, 0.0, -4.0)
 	_game.player.reset_to(home + away, away.normalized() * 1.2 * ctx.tuning.f("cruise"))
 	_clock = 0.0
-
-
-# The machines that hit their own crew. tests/crew_machine_blows_test.gd plays their whole blows.
-func _crew_machine_tricks(home: Vector3) -> void:
-	var known: Dictionary = _combat.discovered
-	var tail := _w9_spawn("tail_loader", home + Vector3(14.0, 0.0, 14.0)) as TailLoader
-	tail.phase = TailLoader.Phase.WARN
-	tail._heading = -_w9_to(tail).normalized()
-	tail.on_struck("ram", "", {})
-	_report("belt_throw", known.has("belt_throw") and tail.jams == 1, "a ram on a tail loader's open nose (jams %d)" % tail.jams)
-	var pot := _w9_spawn("pourer", home + Vector3(-14.0, 0.0, 14.0)) as Pourer
-	pot.phase = Pourer.Phase.WARN
-	pot._heading = -_w9_to(pot).normalized()
-	pot.on_struck("ram", "", {})
-	_report("slag_spill", known.has("slag_spill") and pot.boiled == 1, "a ram from behind on a pourer that tips (boiled %d)" % pot.boiled)
-	var car := _w9_spawn("powder_car", home + Vector3(-14.0, 0.0, -14.0)) as PowderCar
-	car._tell_sent(car.global_position)
-	_report("keg_back", known.has("keg_back"), "a keg sent back went off among its crew")
-	var bell := _w9_spawn("toller", home + Vector3(30.0, 0.0, 30.0)) as Toller
-	var mate := _w9_spawn("chaser", bell.global_position + Vector3(4.0, 0.0, 0.0))
-	bell._tips = true
-	bell._warn(_w9_to(bell))
-	bell.phase = Toller.Phase.LIVE
-	bell._go_live()
-	for i in 40:
-		var _on := bell._live(1.0 / 60.0)
-	_report("bell_tip", known.has("bell_tip") and bell.toppled >= 1, "a rammed bell's ring laid its own crew flat (%d)" % bell.toppled)
-	var drum := _w9_spawn("big_drum", home + Vector3(-30.0, 0.0, 30.0)) as BigDrum
-	drum._throw = Vector3(0.0, 0.0, 16.0)
-	drum._jump_left = BigDrum.JUMP_S
-	drum._listen(true)
-	_game.events.jumped.emit(false)
-	_report("drum_vault", known.has("drum_vault") and drum.vaults == 1, "a jump as the drum's skin threw the ball (%d)" % drum.vaults)
-	_game.player.reset_to(home)
-	for unit: Node3D in [tail, pot, car, bell, mate, drum]:
-		unit.queue_free()
 
 
 func _w9_after_move() -> void:
@@ -545,7 +502,8 @@ func _warden_tricks() -> void:
 			continue
 		# Two tricks need their own park: the Flume's wave and the Crown's three posts.
 		# tests/flume_wave_trick_test.gd and tests/perch_relay_test.gd open them.
-		if id in ["flood_ride", "bolt_home"]:
+		# Those of the machines that hit their own crew are found in whole blows: tests/crew_machine_blows_test.gd.
+		if id in ["flood_ride", "bolt_home", "belt_throw", "bell_tip", "slag_spill", "keg_back", "drum_vault"]:
 			continue
 		# 2026-10-04 (wave 9): detector-pending entries declare a hint but no enemy fires them yet.
 		if CodexEntries.DETECTOR_PENDING.has(id):
