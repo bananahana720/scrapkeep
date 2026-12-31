@@ -35,6 +35,8 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # A dent: how wide in radii of the machine, how deep in shares of its width, how much wider after a second blow, and how
 # crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
+# What is thrown, and the collar in the sand that a digger comes out of.
+const NO_SHEET := [LOAD, "BurrowMarker"]
 const DENT := {"wide": 0.7, "deep": 0.6, "again": 1.3, "turn": 0.22, "sheet": 0.3}
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
@@ -1219,7 +1221,7 @@ func dent(at: Vector3, way: Vector3, radius: float) -> void:
 	var spot: Vector3 = struck.at
 	var frame := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
 	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (frame.basis.inverse() * way).normalized(),
-		"wide": radius * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)}
+		"wide": radius / skeleton.global_basis.get_scale().x * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)}
 	var turn := Vector3.UP.cross(into.basis * way)
 	if _head_bone >= 0 and not turn.is_zero_approx():
 		_askew = Quaternion(turn.normalized(), DENT.turn)
@@ -1260,7 +1262,7 @@ func _is_sheet(bone_name: String) -> bool:
 	for part_name: String in _row.pieces:
 		var piece: Dictionary = _row.pieces[part_name]
 		if piece.bone == bone_name:
-			return not (piece.rolls or piece.tool or part_name == LOAD)
+			return not (piece.rolls or piece.tool or part_name in NO_SHEET)
 	return false
 
 

@@ -35,7 +35,10 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	await physics_frame
 	for kind: String in MachineBody.BUILT:
-		await _keeps_its_dent(kind)
+		var small := await _keeps_its_dent(kind, 1.0)
+		var big := await _keeps_its_dent(kind, 1.8)
+		@warning_ignore("return_value_discarded")
+		t.check("%s: a dent on a leader takes the same share of it" % kind, absf(big / small - 1.0) < 0.05, "%.3f against %.3f" % [big, small])
 	quit(t.verdict())
 
 
@@ -44,9 +47,11 @@ func _dent_on(view: MeshInstance3D) -> Vector4:
 	return dent if dent is Vector4 else Vector4.ZERO
 
 
-func _keeps_its_dent(kind: String) -> void:
+# How wide the dent is, in the machine's own measure.
+func _keeps_its_dent(kind: String, size: float) -> float:
 	var ball: Vector3 = game.player.ball_position()
 	var enemy: Enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 15.0, ball.z, 2.1))
+	enemy.take_rank({"size": size})
 	for i in 3:
 		await physics_frame
 	enemy.set_physics_process(false)
@@ -78,6 +83,7 @@ func _keeps_its_dent(kind: String) -> void:
 				firm = firm or part.tool or part.rolls
 		loose.free()
 	machine.settle()
+	kind += " x%.1f" % size
 	@warning_ignore_start("return_value_discarded")
 	t.check("%s takes no dent from a shot" % kind, shot.w == 0.0)
 	t.check("%s shows a dent near the blow" % kind, spot.w > 0.0 and off < enemy.radius * 2.0, "%.2f m off, %.2f m wide" % [off, spot.w])
@@ -86,3 +92,4 @@ func _keeps_its_dent(kind: String) -> void:
 	t.check("%s starts its next life whole" % kind, _dent_on(machine.skin).w == 0.0)
 	@warning_ignore_restore("return_value_discarded")
 	enemy.free()
+	return spot.w
