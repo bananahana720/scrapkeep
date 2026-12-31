@@ -5514,7 +5514,7 @@ func _on_player_hit(amount: float, source: String) -> void:
 # Whether this is one more tick of a harm that lasts, and not a hit (MixRows.HURT_GOES_ON).
 func _harm_goes_on(amount: float, source: String) -> bool:
 	var row: Dictionary = MixRows.HURT_GOES_ON["sources"].get(source, MixRows.HURT_GOES_ON)
-	return amount <= float(row["tick_hp"]) and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
+	return amount <= float(row["tick_hp"]) * _blow_size() and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
 
 
 func _tell_harm() -> void:
@@ -5527,7 +5527,12 @@ func _tell_harm() -> void:
 
 func _ordinary_hit() -> float:
 	var run = ctx.get("run")
-	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
+	return LandingBook.ordinary_hit(int(run.stage) if run != null else 1, _blow_size())
+
+
+func _blow_size() -> float:
+	var run: Object = ctx.get("run")
+	return float(run.call(&"blow_size")) if run != null else 1.0
 
 
 # Being hurt a lot makes a wider hole in the music than a blow of the player's own, but blows in a row must not hold it open.

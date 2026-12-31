@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -37,10 +38,16 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 # A director on a real run state and a real scrap field, baked, with an empty cue log.
+# The hits below are named in the size their rows give; a run doubles them (RunTier.BLOW_SIZE).
+func _row_sized() -> void:
+	ChallengeDials.set_rung({})
+
+
 func _rig(armor: bool) -> Dictionary:
 	var events := GameEvents.new()
 	var run := RunState.new(events)
 	run.begin(load("res://src/core/class_def.gd").new())
+	_row_sized()
 	run.armor_mode = armor
 	var field := ScrapField.new()
 	field.setup()
@@ -128,6 +135,7 @@ func _shed_and_hurt() -> void:
 	# hull hit must still be heard.
 	var old_total: float = run.metrics["hull_damage"]
 	run.begin(load("res://src/core/class_def.gd").new())
+	_row_sized()
 	run.armor_mode = true
 	run.mass = 0.0
 	var second := _played(rig["audio"], func(): run.damage(2.0, "t"))
@@ -137,6 +145,7 @@ func _shed_and_hurt() -> void:
 	# previous run's total must still sound.
 	var before_total: float = run.metrics["hull_damage"]
 	run.begin(load("res://src/core/class_def.gd").new())
+	_row_sized()
 	run.armor_mode = true
 	run.mass = 0.0
 	rig["events"].run_started.emit("sable")

@@ -78,34 +78,34 @@ func _check_hits(armor: bool) -> void:
 		published.append(run.escape_window_active and run.companion["escape_spent"]))
 	run.max_hp = 200.0
 	run.hp = 60.0
-	run.damage(9.0, "above")
+	run.damage(9.0 / run.blow_size(), "above")
 	_report("above threshold", run.hp == 51.0 and windows.is_empty() and _read(run).escape_ready(),
 		"armour %s: 51/200 hull keeps the charge" % armor)
-	run.damage(1.0, "threshold")
+	run.damage(1.0 / run.blow_size(), "threshold")
 	_report("survived boundary fires once", run.hp == 50.0 and windows == [2.0]
 		and published == [true] and run.escape_window_active and _read(run).escape_spent(),
 		"armour %s: 50/200 hull, events %s, committed before publishing %s" % [armor, windows, published])
 	_report("retry facts untouched", run.retries == 3 and run.retries_spent == {1: 2, 2: 1},
 		"opening the window spends/refills no retry")
 	run.advance(0.75)
-	run.damage(1.0, "second")
+	run.damage(1.0 / run.blow_size(), "second")
 	_report("second low-hull hit stays spent", windows == [2.0] and run.escape_window_left == 1.25,
 		"armour %s: events %s, %.2f seconds left; no refresh" % [armor, windows, run.escape_window_left])
 	run.advance(1.25)
 	_report("sim expiry", not run.escape_window_active and run.escape_window_left == 0.0,
 		"stepped exactly two seconds; charge remains spent")
-	run.damage(1.0, "expired")
+	run.damage(1.0 / run.blow_size(), "expired")
 	_report("expiry does not recharge", windows == [2.0] and _read(run).escape_spent(),
 		"another low hit after expiry still publishes nothing")
 	run.events.stage_entered.emit(run.stage, true)
-	run.damage(1.0, "retry")
+	run.damage(1.0 / run.blow_size(), "retry")
 	_report("retry does not recharge", windows == [2.0] and _read(run).escape_spent(),
 		"retry entry keeps the zone's spent charge")
 	run.events.stage_entered.emit(2, false)
 	_report("new zone rearms", _read(run).escape_ready() and not _read(run).escape_spent()
 		and not run.escape_window_active and run.companion["future_field"] == "keep",
 		"non-retry stage entry resets spent and retains opaque fields")
-	run.damage(1.0, "next_zone")
+	run.damage(1.0 / run.blow_size(), "next_zone")
 	_report("new zone fires once", windows == [2.0, 2.0] and run.escape_window_active,
 		"events %s" % str(windows))
 	run.events.stage_entered.emit(2, true)
@@ -115,14 +115,14 @@ func _check_hits(armor: bool) -> void:
 		var absorbed := _run(true)
 		absorbed.hp = 20.0
 		absorbed.mass = 100.0
-		absorbed.damage(1.0, "absorbed")
+		absorbed.damage(1.0 / absorbed.blow_size(), "absorbed")
 		_report("shared hit at low hull", is_equal_approx(absorbed.hp, 20.0 - (1.0 - DamageRule.ARMOUR_SHARE))
 			and absorbed.mass < 100.0 and absorbed.escape_window_active,
 			"the armour takes its share, the hull the rest, and the low hull opens the window")
 		var deflected := _run(true)
 		deflected.hp = 20.0
 		deflected.deflect_hook = func(_source: String) -> bool: return true
-		deflected.damage(1.0, "deflected")
+		deflected.damage(1.0 / deflected.blow_size(), "deflected")
 		_report("deflected hit at low hull", deflected.hp == 20.0 and deflected.escape_window_active,
 			"a hit that costs nothing still counts as a hit")
 
@@ -134,7 +134,7 @@ func _check_kill(armor: bool) -> void:
 	run.events.escape_window.connect(func(seconds: float): windows.append(seconds))
 	run.events.player_died.connect(func(): deaths.append(true))
 	run.hp = 10.0
-	run.damage(10.0, "killing")
+	run.damage(10.0 / run.blow_size(), "killing")
 	_report("killing hit never escapes", run.hp == 0.0 and not run.alive() and windows.is_empty()
 		and deaths == [true] and not _read(run).escape_spent() and not run.escape_window_active,
 		"armour %s: dead, one death, zero windows or charge spent" % armor)
@@ -142,8 +142,8 @@ func _check_kill(armor: bool) -> void:
 		"escape hook never revives or alters retry bookkeeping")
 	var active := _run(armor)
 	active.hp = 26.0
-	active.damage(1.0, "open")
-	active.damage(25.0, "kill_after_open")
+	active.damage(1.0 / active.blow_size(), "open")
+	active.damage(25.0 / active.blow_size(), "kill_after_open")
 	_report("death closes prior window", active.hp == 0.0 and active.escape_window_left == 0.0
 		and not active.escape_window_active, "a previously open window cannot survive death")
 
@@ -155,7 +155,7 @@ func _check_unassembled() -> void:
 		var windows := []
 		run.events.escape_window.connect(func(seconds: float): windows.append(seconds))
 		run.hp = 26.0
-		run.damage(1.0, "no_escape")
+		run.damage(1.0 / run.blow_size(), "no_escape")
 		_report("no escape socket", windows.is_empty() and not run.escape_window_active,
 			"empty or ram/primer assembly opens nothing")
 	var owned := _model()
@@ -171,7 +171,7 @@ func _check_unassembled() -> void:
 	run.companion = _model().to_dict()
 	run.companion["sockets"] = []
 	run.hp = 26.0
-	run.damage(1.0, "owned_only")
+	run.damage(1.0 / run.blow_size(), "owned_only")
 	_report("unassembled hit", not run.escape_window_active and not _read(run).escape_spent(),
 		"acquiring without equipping never fires")
 
@@ -179,7 +179,7 @@ func _check_unassembled() -> void:
 func _check_round_trip() -> void:
 	var run := _run()
 	run.hp = 26.0
-	run.damage(1.0, "save")
+	run.damage(1.0 / run.blow_size(), "save")
 	var model := _read(run)
 	var copy := Companion.new()
 	var parsed = JSON.parse_string(JSON.stringify(model.to_dict()))
@@ -202,7 +202,7 @@ func _check_round_trip() -> void:
 	_report("entrance keeps spent", loaded.from_entrance_doc(doc) and _read(loaded).escape_spent()
 		and loaded.companion["future_field"] == "keep" and not loaded.escape_window_active,
 		"opaque companion survives entrance JSON; transient window is not saved")
-	loaded.damage(1.0, "loaded")
+	loaded.damage(1.0 / loaded.blow_size(), "loaded")
 	_report("loaded charge cannot fire", not loaded.escape_window_active,
 		"loading a spent companion leaves it spent")
 	copy.reset()
@@ -216,8 +216,8 @@ func _check_reentrancy() -> void:
 	run.events.escape_window.connect(func(seconds: float):
 		windows.append(seconds)
 		if windows.size() == 1:
-			run.damage(1.0, "listener_hit"))
+			run.damage(1.0 / run.blow_size(), "listener_hit"))
 	run.hp = 26.0
-	run.damage(1.0, "open")
+	run.damage(1.0 / run.blow_size(), "open")
 	_report("listener cannot proc recursively", windows == [2.0] and run.hp == 24.0 and _read(run).escape_spent(),
 		"reentrant hit sees the committed spent flag, one window only")
