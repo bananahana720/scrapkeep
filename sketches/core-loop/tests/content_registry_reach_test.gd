@@ -73,4 +73,7 @@ func _scaling_table_checks(tables: Dictionary) -> void:
 
 	var bad_parts := (tables["parts.rows"] as Dictionary).duplicate(true)
 	bad_parts["unlisted_probe"] = (bad_parts["hot_rivets"] as Dictionary).duplicate(true)
+	var lost: Array = ContentRegistry.validate_table("parts.rows", tables["parts.rows"], tables, false) \
+		.filter(func(i: Dictionary) -> bool: return i.rule == "reachable").map(func(i: Dictionary) -> String: return i.row)
+	var _lost := _t.eq("no finished part is missing from the parks unnoticed", lost, [])
 	_t.check("unaccounted parts.rows entry caught by SG-10 cross-check", ContentRegistry.validate_table("parts.rows", bad_parts, tables, false).any(func(i): return i.rule == "reachable" and i.row == "unlisted_probe"))

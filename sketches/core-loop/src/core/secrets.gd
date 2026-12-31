@@ -148,6 +148,8 @@ const PLATE_NUDGES := {
 	"dam_dedication_plaque": [0, 10],
 	"ancient_eye_marks": [1.5, 0],
 	"dam_era_lookout_log": [8, -8],
+	"dam_era_boom_tag": [9, -5],
+	"dam_era_trestle_tag": [-4, 2],
 }
 
 const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
