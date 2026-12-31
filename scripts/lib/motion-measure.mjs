@@ -457,10 +457,29 @@ export function feetFaults(found, tall, most = SLIP * tall) {
     }));
 }
 
+export function checkHolds(rig, holds = {}) {
+  for (const [joint, { at, clips }] of Object.entries(holds)) {
+    if (at?.length !== 3) throw new Error(`${joint} holds nothing: its place 'at' is missing`);
+    const wrong = [
+      ...Object.keys(clips).filter((name) => !rig.clips.has(name)),
+      ...[...rig.clips.keys()].filter((name) => !(name in clips)),
+    ];
+    if (wrong.length)
+      throw new Error(
+        `${joint}: the holds and the model do not have the same clips: ${wrong.join(", ")}`,
+      );
+  }
+}
+
 export function holdsOf(holds = {}, clip) {
   const slack = clip.step / 2;
   return Object.entries(holds).flatMap(([joint, { at, most_m, clips }]) => {
-    const spans = clips[clip.name] === "all" ? [[0, clip.length]] : (clips[clip.name] ?? []);
+    const spans = clips[clip.name] === "all" ? [[0, clip.length]] : clips[clip.name];
+    const lost = spans.find(
+      ([from, to]) => !moments(clip).some((t) => t > from - slack && t < to + slack),
+    );
+    if (lost)
+      throw new Error(`${clip.name} has no picture from ${lost.join(" to ")} s for ${joint}`);
     return spans.map(([from, to]) => ({ joint, at, most_m, from: from - slack, to: to + slack }));
   });
 }

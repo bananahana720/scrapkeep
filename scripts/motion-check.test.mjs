@@ -260,7 +260,13 @@ test("a hand has to be at its lever at the times that are written down", () => {
   assert.deepEqual(hold([[0, 0.05]]), []);
   assert.deepEqual(hold([[1, 1]]), ["ride grip hand.L"]);
   assert.deepEqual(hold([[0, 0.05]], 0.02), ["ride grip hand.L"]);
-  assert.deepEqual(hold(undefined, 0.02), []);
+  assert.deepEqual(hold([], 0.02), []);
+  assert.throws(() => hold([[9, 10]]), /no picture from 9 to 10/);
+  assert.throws(() => hold([[0.5, 0]]), /no picture/);
+  table.models.boxes.holds["hand.L"].clips = {};
+  assert.throws(() => found(clips, table, { model: "boxes" }), /same clips: ride/);
+  table.models.boxes.holds["hand.L"].clips = { ride: "all", rdie: "all" };
+  assert.throws(() => found(clips, table, { model: "boxes" }), /same clips: rdie/);
 });
 
 test("an arm that goes through the chest, but not one that rests on it", () => {

@@ -50,6 +50,7 @@ export function check(rig, { model = "", clips = [], loop = false, table = TABLE
     if (!rig.clips.has(name))
       throw new Error(`no clip '${name}'. It has: ${[...rig.clips.keys()].join(", ")}`);
   const rows = measure.tableFor(rig, table, model);
+  measure.checkHolds(rig, rows.holds);
   const box = measure.box(rig);
   const tall = measure.height(rig);
   const out = { model, family: rows.family, tall, box, clips: [] };
