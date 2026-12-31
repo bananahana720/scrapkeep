@@ -229,6 +229,7 @@ func _arrival(map_id: String) -> void:
 	_t.eq(map_id + ": no cache shows the road its back", backward, [])
 
 
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
 # The ball is held at one spot beyond the first thing and rolls away from it there: only the stick tells the two cases apart.
 func _rolling_past(map_id: String) -> void:
 	var lead = _game.world.park_lead
@@ -271,6 +272,7 @@ func _slide(spot: Vector3, from: Vector3, back: bool, seconds: float) -> void:
 		_game.player.reset_to(spot, away * 28.0)
 		await physics_frame
 	_game.player.source.hold = {}
+@warning_ignore_restore("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
 
 
 func _handing_over() -> void:

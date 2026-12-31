@@ -130,6 +130,7 @@ func _rows(t) -> void:
 		t.check(id + ": every limit has a farther one to leave by", row.take_m < row.leave_m and row.warden_m < row.warden_clear_m \
 			and row.ahead_m > 0.0 and row.pass_m > row.near_m)
 		var on := Vector2(row.get("on_m", INF), row.get("on_s", INF))
+		@warning_ignore("unsafe_method_access")
 		t.check(id + ": a ball that rolls on lets go sooner than one that lingers", on.x > row.near_m and on.x < row.pass_m and on.y > 0.0 and on.y < row.pass_s)
 	t.eq("a place without the row asks for its Warden", LockRows.park_first("no_such_park"), {})
 

@@ -50,7 +50,9 @@ func run(t: T) -> void:
 				round_about += int(not want)
 				if RoadWithin.holds(graph, from, to, most * (0.8 if T.plant_active("--plant-tight-limit") else 1.0)) != want:
 					wrong.append("%s to %s: %.2f m, limit %.2f" % [from, to, road[graph.nearest(to)], most])
+		@warning_ignore("return_value_discarded")
 		t.eq(id + ": the short search says the same as the long one", wrong, [])
+	@warning_ignore("return_value_discarded")
 	t.check("both answers come often", mini(near, round_about) >= LEAST, "%d near, %d a long way round" % [near, round_about])
 
 

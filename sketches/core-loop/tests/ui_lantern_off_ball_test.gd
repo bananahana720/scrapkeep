@@ -46,7 +46,9 @@ func _run() -> void:
 	for i in 120:
 		await process_frame
 	# At the arrival, a kilometre from the goal: from 120 m on the lantern is at its largest.
+	@warning_ignore("unsafe_method_access")
 	var start: Vector3 = _game.ctx.terrain.spawn_point(_game.run.stage)
+	@warning_ignore("unsafe_method_access")
 	player.reset_to(_game.ctx.terrain.drop_point(start.x, start.z, Tuning.RADIUS + 0.05))
 	for i in 60:
 		await process_frame

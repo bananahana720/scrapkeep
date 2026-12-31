@@ -6,6 +6,7 @@ extends Node
 const ParkFirst := preload("res://src/core/park_first.gd")
 const GoalStops := preload("res://src/core/goal_stops.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RoadWithin := preload("res://src/world/road_within.gd")
 const Activities := preload("res://src/world/activities.gd")
 
@@ -79,7 +80,8 @@ func _physics_process(delta: float) -> void:
 	if not _asks():
 		ctx.flow.lead_to(Vector3.INF, true)
 		return
-	var ball: Vector3 = ctx.player.shown_position()
+	var player: PlayerBall = ctx.player
+	var ball := player.shown_position()
 	var warden_m: float = ball.distance_to(ctx.flow.warden.global_position)
 	var left: float = _graph.d_landmark(_ground(ball))
 	var part: Dictionary = ctx.flow.gate.second_part() if ctx.flow.gate != null else {}
@@ -93,7 +95,7 @@ func _physics_process(delta: float) -> void:
 		_pass_stops(ball, left)
 		if part.is_empty() or _fetching():
 			var was: String = _choice.leading().get("key", "")
-			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "steers": ctx.player.drive_heading(), "left": left,
+			_choice.look({"at": ball, "velocity": player.planar_velocity(), "steers": player.drive_heading(), "left": left,
 				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty(),
 				"behind_rock": _behind_rock.bind(ball)}, open)
 			if was != "" and was != _choice.leading().get("key", "") and _stops.at().is_finite() \
