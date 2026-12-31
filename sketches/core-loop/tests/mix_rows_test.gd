@@ -400,8 +400,8 @@ func _beside_the_director(audio, fresh: Callable) -> void:
 		var harmless: Array = heard.call(sound, fall.bind(false))
 		_check("%s warns the ball in the warnings' lane" % sound, roam.size() == 1 and roam[0][0] == "SfxWarn" and roam[0][1] == FoleyAudio.TRIM_DB[sound], str(roam))
 		_check("%s gets back in a fight what the lane takes" % sound, fight.size() == 1 and fight[0][0] == "SfxWarn" and fight[0][1] - roam[0][1] >= 3.0 and fight[0][1] - roam[0][1] <= 6.0, str(fight))
-		_check("%s that cannot hit the ball is no warning" % sound, harmless == [["SFX", FoleyAudio.TRIM_DB[sound]]], str(harmless))
-	for part: Array in [["tell", "SfxWarn"], ["break", "SFX"]]:
+		_check("%s that cannot hit the ball is no warning" % sound, harmless == [[MixRows.REST_BUS, FoleyAudio.TRIM_DB[sound]]], str(harmless))
+	for part: Array in [["tell", "SfxWarn"], ["break", MixRows.REST_BUS]]:
 		var got: Array = heard.call("Jolt_" + part[0], func(stage): JoltLayerAudio.one_shot(part[0], stage, Vector3.ZERO))
 		_check("the jolt layer's %s plays on %s" % part, got.size() == 1 and got[0][0] == part[1], str(got))
 	audio.tend_fight_room("roam", 10.0)

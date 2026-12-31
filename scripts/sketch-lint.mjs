@@ -37,6 +37,7 @@ import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
@@ -3834,6 +3835,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintShaderText(godotFiles, read),
     ...lintSignalRed(godotFiles, read),
     ...lintOldLook(godotFiles, read),
+    ...lintPlaceBus(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
       imports: imports.map(inside),

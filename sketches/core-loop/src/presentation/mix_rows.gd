@@ -1,5 +1,7 @@
 extends RefCounted
 
+const PlaceBus := preload("res://src/core/place_bus.gd")
+
 const BUS_DB := {"Music": -1.0, "SFX": -9.0, "UI": -8.0, "Ambient": -7.0}
 
 # Godot's compressor reads twice the overshoot: from a ratio of about 1.9 on, a louder sound comes out quieter.
@@ -72,7 +74,7 @@ static func low_health_after(was: bool, share: float) -> bool:
 # in "hits" (what the ball strikes, lands on, hooks and breaks) or, when a shot is its cause, in "shots",
 # and every other effect in REST_BUS. In a fight FIGHT_MIXES thins out the last and takes the lows from
 # warnings and shots.
-const REST_BUS := "SfxRest"
+const REST_BUS := PlaceBus.LANE
 # Shots and the rest pass through one bus of their own, so that a hurt can treat them together.
 const OTHERS_BUS := "SfxOthers"
 const LANES := {

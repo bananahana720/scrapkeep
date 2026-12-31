@@ -10,6 +10,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const FrontRubble := preload("res://src/world/front_rubble.gd")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 
 const OWN := "own"
 const SIZE_TOL_M := 0.25
@@ -646,7 +647,7 @@ static func break_open(
 			var p := AudioStreamPlayer3D.new()
 			p.name = "FrontBreakSfx"
 			p.stream = stream
-			p.bus = "SFX"
+			p.bus = PlaceBus.small()
 			p.volume_db = -4.0
 			p.unit_size = 18.0
 			p.max_distance = 80.0
