@@ -1,0 +1,98 @@
+extends RefCounted
+
+# The rules of a park that plays as a pinball table, without a park: docs/DESIGN.md, "The park as a table".
+# It counts seconds and ids and knows no node, so the same presses give the same result at every tick rate.
+
+const FAST_MPS := 14.0
+const LINK_S := 15.0
+const WRECK_S := 1.0
+const MOST := 5
+const MODE_SHOTS := 3
+const MODE_S := 45.0
+const PEAK_WRECKS := 6
+const PEAK_S := 30.0
+# What a machine beaten in a chain adds for each step above x1, as a share of its own worth.
+const STEP_PAY := 0.5
+# Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
+const PIECES := 2
+
+const NONE := ""
+const MODE := "mode"
+const PEAK := "peak"
+
+var ids: Array = []
+# The shots of the running chain, in the order they were made. They are dark until it ends.
+var chain: Array[String] = []
+# Every shot made in this park so far.
+var made := {}
+var mult := 0
+var left_s := 0.0
+var phase := NONE
+var phase_left_s := 0.0
+var wrecks := 0
+var pot := 0.0
+var peaks := 0
+
+
+func _init(shot_ids: Array) -> void:
+	ids = shot_ids
+
+
+# A ball went through a shot at speed. False when it is no new one in this chain.
+func shoot(id: String) -> bool:
+	if not id in ids or id in chain:
+		return false
+	chain.append(id)
+	# All of them are dark: the rest light up again and the chain runs on.
+	if chain.size() == ids.size():
+		chain = [id]
+	made[id] = true
+	mult = mini(mult + 1, MOST)
+	left_s = LINK_S
+	if phase == NONE and mult >= MODE_SHOTS:
+		phase = MODE
+		phase_left_s = MODE_S
+		wrecks = 0
+	return true
+
+
+func wreck(worth: float) -> void:
+	if mult > 0:
+		left_s = minf(left_s + WRECK_S, LINK_S)
+		pot += worth * STEP_PAY * float(mult - 1)
+	if phase == MODE:
+		wrecks += 1
+		if wrecks >= PEAK_WRECKS:
+			phase = PEAK
+			peaks += 1
+			phase_left_s = PEAK_S
+
+
+# What the chain that ended just now pays, else 0. A mode that ends lets the next one wait for three new shots.
+func tick(delta: float) -> float:
+	if phase != NONE:
+		phase_left_s -= delta
+		if phase_left_s <= 0.0:
+			phase = NONE
+			return _end_chain()
+	if mult == 0:
+		return 0.0
+	left_s -= delta
+	return _end_chain() if left_s <= 0.0 else 0.0
+
+
+func lit(id: String) -> bool:
+	return not id in chain
+
+
+func all_made() -> bool:
+	return not ids.is_empty() and made.size() == ids.size()
+
+
+func _end_chain() -> float:
+	var pay := pot
+	pot = 0.0
+	mult = 0
+	left_s = 0.0
+	chain.clear()
+	return pay

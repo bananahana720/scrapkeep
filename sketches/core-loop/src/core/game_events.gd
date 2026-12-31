@@ -80,6 +80,11 @@ signal event_started(event_id: String)
 signal event_ended(event_id: String, outcome: String)
 signal event_progress(event_id: String, fraction: float)
 signal launched(velocity: Vector3)
+# A park that plays as a table (world/park_table.gd): a lit shot was made and the chain stands at `mult`; the mode or the
+# peak has begun ("mode", "peak") or is over (""); the chain ended and paid.
+signal table_shot(id: String, at: Vector3, mult: int)
+signal table_phase(phase: String)
+signal table_chain_ended(mult: int, pay: float)
 signal pressure_changed(pressure: float)
 signal threat_rose(tier: int)
 

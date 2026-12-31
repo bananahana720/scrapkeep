@@ -4314,6 +4314,8 @@ func _connect_all(events) -> void:
 	events.blow_glanced.connect(_on_blow_glanced)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
+	# One note more of the phrase for every shot of the chain, the whole phrase at its top.
+	events.table_shot.connect(func(_id: String, _at: Vector3, mult: int): cannon_line(mult))
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))

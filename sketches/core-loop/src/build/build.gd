@@ -40,6 +40,7 @@ const PanelShell := preload("res://src/build/panel_shell.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
 
 
 const GATE_CHOICES := 2
@@ -1889,6 +1890,9 @@ func _on_flow_changed(state: String) -> void:
 		picks += Parts.roll_high_impact(_offer_rng("challenge_stake"), stake_rarities, _class_id(), ctx.run.parts, stake_rolls, picks, prior, stage, stake_rolls >= 2, tree)
 	if ctx.run.override_on("warden_extra_cobalt"):
 		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
+	# Every shot of the park's table was made: one more part to choose from.
+	if ctx.get("given") != null and ctx.given.taken(ParkTable.CLEARED):
+		picks += Parts.roll_high_impact(_offer_rng("park_table"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
 	for part_id in picks:
 		note_offered(part_id)
 	picks += _hotwire_gate_ids()
