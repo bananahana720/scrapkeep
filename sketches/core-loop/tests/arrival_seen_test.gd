@@ -125,6 +125,9 @@ func _start() -> void:
 	game.flow.choose_class(0)
 	for i in 30:
 		await physics_frame
+	# The cases are about one machine's own warning. A horde comes ten seconds or so into a park and its marks cover
+	# sides of the ring.
+	game.world.director.rhythm = null
 
 
 func _unseen(hz: int, label: String, crowd: bool) -> void:

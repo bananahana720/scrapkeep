@@ -27,6 +27,7 @@ const Rows := preload("res://src/world/light_crowd_rows.gd")
 const Director := preload("res://src/world/director.gd")
 const Rhythm := preload("res://src/world/crowd_rhythm.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 
 const ROW_STAGE := 2
 # All the surges of one horde have come in by then.
@@ -87,6 +88,9 @@ class Ctx:
 
 
 func _initialize() -> void:
+	_t.eq("no light crowd pours in a run unless a dial asks for it", float(ChallengeDials.value("mobs.light_crowd")), 0.0)
+	# It is off by default, and everything below is about the crowd itself.
+	ChallengeDials.set_overrides({"mobs.light_crowd": 1.0})
 	_rates()
 	_nipping()
 	_blows()

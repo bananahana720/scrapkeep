@@ -11,9 +11,9 @@ const Cards := preload("res://src/world/director_cards.gd")
 const Sight := preload("res://src/world/late_sight.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 
-const MOST := 64
-# The same for the harder grades a player can pick: a quarter to not quite half more, as their card says.
-const MOST_BY_GRADE := [64, 80, 83, 86, 90, 93]
+# One number at every grade a player can pick: what a park costs to draw does not grow with the grade.
+const MOST := 24
+const MOST_BY_GRADE := [MOST, MOST, MOST, MOST, MOST, MOST]
 # From here on the park counts as full.
 const FULL := 0.8
 const FAR_M := 200.0
@@ -37,6 +37,7 @@ func _initialize() -> void:
 
 
 func _limit() -> void:
+	var may_grow := 0
 	for row in Parks.DEFS:
 		for tier in 6:
 			var d := Director.new(3)
@@ -63,10 +64,14 @@ func _limit() -> void:
 			d.spike = false
 			d.stage_time = 0.0
 			_t.check("%s, tier %d: a small crowd at the start counts for as much as it is" % [row.map, tier], is_equal_approx(d.pressure(d.asked_crowd()), 0.7), "%.2f" % d.pressure(d.asked_crowd()))
-			_t.eq("%s, tier %d: a crowd that may still grow sends nobody away" % [row.map, tier], _sends_away(d, 0.0), false)
+			# A park whose clock asks for more than MOST from its first seconds has no time in which its crowd may still grow.
+			var grown := _sends_away(d, 0.0)
+			_t.check("%s, tier %d: a crowd that may still grow sends nobody away" % [row.map, tier], grown == (d.asked_crowd() > MOST), "%s, asked %d after 10 s" % [grown, d.asked_crowd()])
+			may_grow += int(d.asked_crowd() <= MOST)
 			_t.eq("%s, tier %d: a crowd that may not grow does" % [row.map, tier], _sends_away(d, 900.0), true)
 			d.authored = row.packs.filter(func(pack: Dictionary) -> bool: return pack.kinds.size() > 1)
 			_t.eq("%s, tier %d: one place left is not enough for a pack, so somebody goes" % [row.map, tier], _sends_away(d, 900.0, 1), true)
+	_t.check("there is a park and grade whose crowd still grows at the start", may_grow > 0, "%d" % may_grow)
 	_t.check("machines called for by Overtime still find room", Cards.horde_cap_for(1, 1.0 + 900.0 * Cards.ELAPSED_COEFF_RATE) > MOST)
 
 
@@ -118,6 +123,8 @@ func _run() -> void:
 	while n < MOST and _game.world.director_held() < MOST:
 		close.append_array(_pack(9100 + n, Vector3(cos(n * 2.4), 0.0, sin(n * 2.4)), NEAR_M, 1))
 		n += 1
+	# This is about the clock and the room it makes. A horde has rules of its own (horde_packs_test.gd).
+	_game.world.director.rhythm = null
 	_game.world.director.paused = false
 	var most := 0
 	for i in int(WAIT_S * Engine.physics_ticks_per_second):

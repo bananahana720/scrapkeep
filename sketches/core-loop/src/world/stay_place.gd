@@ -165,10 +165,14 @@ func _coming(at_step: int) -> Array:
 	return _company.filter(func(group): return int(group.row.from_step) == at_step)
 
 
+# Who stays asked for more, so more come than a park holds otherwise.
+const STAY_MORE := 8
+
+
 # How many machines the park still takes, with those on their way.
 func _room() -> int:
 	var director = _world().director
-	return director.total_cap() - _world().director_held() - director.arrivals.size()
+	return director.total_cap() + STAY_MORE - _world().director_held() - director.arrivals.size()
 
 
 # Whether each group of the next step finds room for one machine at least, after those before it.

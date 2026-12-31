@@ -98,8 +98,11 @@ func _as_before(row: Dictionary) -> void:
 		var told := _yard(row, seed_value)
 		if _planted("everywhere"):
 			told.d.beacon_crowd = {"groups": GROUPS}
-		told.run(20.0)
 		var plain := _yard(row, seed_value, false)
+		# The case is about the field. A horde comes on the rhythm's own time and stands still under a charge.
+		told.d.rhythm = null
+		plain.d.rhythm = null
+		told.run(20.0)
 		plain.run(20.0, false)
 		same = same and told.packs == plain.packs
 		came += plain.packs.size()

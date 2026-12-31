@@ -322,41 +322,47 @@ func _director(stage: int, world: int) -> void:
 	var live = _game.world.director
 	var row: Dictionary = ParkDefs.DEFS[stage - 1]
 	var tours := _tour()
-	var packs := {}
-	var singles := []
-	for run_seed in SEEDS:
-		var d := Director.new(run_seed * 7919 + stage)
-		d.author(row, ParkDefs)
-		d.use_row(row)
-		d.play_rect = live.play_rect
-		d.terrain = _game.ctx.terrain
-		d.threat = float(row.threat)
-		for second in DIRECTOR_S:
-			var ball: Vector2 = tours[(second / 6) % tours.size()]
-			if second == 60:
-				singles.append(d.request_arrivals("deflector", 9, ball, Vector2.DOWN))
-			for spawn in d.advance(1.0, 0, ball, Vector2(0.0, -14.0), Vector2(0.0, -1.0)):
-				var key := "%d/%d" % [run_seed, spawn.pack]
-				if not packs.has(key):
-					packs[key] = []
-				packs[key].append(spawn)
-	_t.check("stage %d requested reinforcements arrive within the pack limit" % stage,
-		singles.min() > 0 and singles.max() <= PackMuster.MAX_PACK, str(singles))
-	var strangers := {}
-	var crowds := []
-	var headless := []
-	for key in packs:
-		var sent: Array = packs[key]
-		for spawn in sent:
-			var kind: String = Director.KIND_NAMES[spawn.kind]
-			if not PackMuster.lives(kind, world, stage):
-				strangers[kind] = int(strangers.get(kind, 0)) + 1
-		if sent.size() > PackMuster.MAX_PACK:
-			crowds.append(key)
-		if sent.filter(func(spawn: Dictionary) -> bool: return spawn.get("rank", {}).get("lead", false)).size() != 1:
-			headless.append([key, sent.map(func(spawn: Dictionary) -> String: return Director.KIND_NAMES[spawn.kind])])
-	_t.check("stage %d director, %d seeds" % [stage, SEEDS], packs.size() > SEEDS * 5 and strangers.is_empty() and crowds.is_empty() and headless.is_empty(),
-		"%d packs; strangers %s, over six %s, leaderless %s" % [packs.size(), strangers, crowds, headless.slice(0, 4)])
+	# Twice: the clock alone, whose packs are six at most, and with the hordes of the rhythm, whose groups are bigger.
+	for horde: bool in [false, true]:
+		var packs := {}
+		var singles := []
+		var most := Director.HORDE_PACK.y if horde else PackMuster.MAX_PACK
+		var by := "with its hordes" if horde else "on the clock"
+		for run_seed in SEEDS:
+			var d := Director.new(run_seed * 7919 + stage)
+			d.author(row, ParkDefs)
+			d.use_row(row)
+			if not horde:
+				d.rhythm = null
+			d.play_rect = live.play_rect
+			d.terrain = _game.ctx.terrain
+			d.threat = float(row.threat)
+			for second in DIRECTOR_S:
+				var ball: Vector2 = tours[(second / 6) % tours.size()]
+				if second == 60:
+					singles.append(d.request_arrivals("deflector", 9, ball, Vector2.DOWN))
+				for spawn in d.advance(1.0, 0, ball, Vector2(0.0, -14.0), Vector2(0.0, -1.0)):
+					var key := "%d/%d" % [run_seed, spawn.pack]
+					if not packs.has(key):
+						packs[key] = []
+					packs[key].append(spawn)
+		_t.check("stage %d requested reinforcements arrive within the pack limit %s" % [stage, by],
+			singles.min() > 0 and singles.max() <= PackMuster.MAX_PACK, str(singles))
+		var strangers := {}
+		var crowds := []
+		var headless := []
+		for key in packs:
+			var sent: Array = packs[key]
+			for spawn in sent:
+				var kind: String = Director.KIND_NAMES[spawn.kind]
+				if not PackMuster.lives(kind, world, stage):
+					strangers[kind] = int(strangers.get(kind, 0)) + 1
+			if sent.size() > most:
+				crowds.append(key)
+			if sent.filter(func(spawn: Dictionary) -> bool: return spawn.get("rank", {}).get("lead", false)).size() != 1:
+				headless.append([key, sent.map(func(spawn: Dictionary) -> String: return Director.KIND_NAMES[spawn.kind])])
+		_t.check("stage %d director %s, %d seeds" % [stage, by, SEEDS], packs.size() > SEEDS * 5 and strangers.is_empty() and crowds.is_empty() and headless.is_empty(),
+			"%d packs; strangers %s, over %d %s, leaderless %s" % [packs.size(), strangers, most, crowds.slice(0, 8), headless.slice(0, 4)])
 
 
 func _tour() -> Array:

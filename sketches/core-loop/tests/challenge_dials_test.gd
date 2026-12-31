@@ -112,6 +112,9 @@ func _rules() -> void:
 		# Wave 37's other world 1 defaults, each pinned below: chasers run at 9 m/s (unit D2).
 		if key in W37_TUNED:
 			continue
+		# A switch, off since the horde became full machines alone; pinned below.
+		if key == "mobs.light_crowd":
+			continue
 		var d: Variant = ChallengeDials.DEFAULTS[key]
 		var ident: bool = true
 		if d is Array:
@@ -122,6 +125,7 @@ func _rules() -> void:
 			ident = float(d) == 1.0 or key == "brindle.combo" or key.ends_with(".combo") or key.ends_with(".weak_points")
 		if not ident:
 			_t.check("identity default " + key, false)
+	_t.eq("the light crowd is off unless a dial asks for it", ChallengeDials.value("mobs.light_crowd"), 0.0)
 	_t.eq("wave 37 D4: terrain stops shells across all stages", ChallengeDials.value("hazard.shell_cover_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("wave 37 D4: lobbers lead 0.75 across all stages", ChallengeDials.value("mobs.lobber_lead_by_stage"), [0.75, 0.75, 0.75, 0.75, 0.75, 0.75])
 	_t.eq("wave 37 D4: the lobber share step ships at the old 0.07 on every stage", ChallengeDials.value("mobs.lobber_share_step_by_stage"), [0.07, 0.07, 0.07, 0.07, 0.07, 0.07])

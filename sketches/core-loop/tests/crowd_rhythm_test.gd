@@ -201,44 +201,56 @@ func _drives_up() -> void:
 	told = _t.check("the world tells the director where the packs are", held.contains("\tcrowd.tell_pack(") and held.contains("\tcrowd.pack_near = false"), "")
 
 
-# A director at the start of a horde that has come in by the rhythm's own way, so that its waves are still to come.
+# A director with the dam's packs at the start of a horde that has come in by the rhythm's own way, so that the rest of
+# it is still to come. Its groups find room as long as nobody is told to be alive.
 func _in_horde() -> Director:
 	var director := Director.new(5)
+	director.author(ParkDefs.DEFS[0], ParkDefs)
+	director.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
 	director.rhythm = Rhythm.new(5)
 	while director.rhythm.phase != Rhythm.Phase.HORDE:
 		var _due := director.advance(1.0 / 60.0, 0)
 	return director
 
 
-# The seconds at which more machines were sent, with one of the pack always near so that the horde stays on.
-func _sent_at(director: Director, seconds: float) -> Array[float]:
-	var out: Array[float] = []
+# The seconds at which more machines were sent, and how many each time, with one of the pack always near so that the
+# horde stays on.
+func _sent_at(director: Director, seconds: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
 	for i in roundi(seconds * 60):
 		var before := director.arrivals.size()
 		director.tell_pack(Vector2(10.0, 0.0), Vector2.ZERO)
 		var due := director.advance(1.0 / 60.0, 0)
-		if director.arrivals.size() + due.size() > before:
-			out.append((i + 1) / 60.0)
+		var more := director.arrivals.size() + due.size() - before
+		if more > 0:
+			out.append(Vector2((i + 1) / 60.0, more))
 	return out
+
+
+func _machines(sent: Array[Vector2]) -> int:
+	return int(sent.reduce(func(sum: float, one: Vector2) -> float: return sum + one.y, 0.0))
 
 
 func _waves() -> void:
 	# The fight and its fade, and no further: the next horde has waves of its own.
+	var all_s := Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0
 	var director := _in_horde()
-	var at := _sent_at(director, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0)
+	var at := _sent_at(director, all_s)
 	var gaps: Array[float] = []
 	for i in range(1, at.size()):
-		gaps.append(snappedf(at[i] - at[i - 1], 0.01))
-	told = _t.eq("a horde sends WAVES more and stops", at.size(), Director.WAVES)
-	told = _t.check("WAVE_S apart", at.size() > 1 and absf(at[0] - Director.WAVE_S) < 0.1 and gaps.all(func(gap: float) -> bool: return absf(gap - Director.WAVE_S) < 0.05), "first after %.2f s, then %s" % [at[0] if not at.is_empty() else -1.0, gaps])
+		gaps.append(snappedf(at[i].x - at[i - 1].x, 0.01))
+	var whole := _machines(at)
+	told = _t.check("a horde sends more groups and then stops", at.size() >= 3 and whole < Director.HORDE_COUNT and at.back().x < 20.0, "%d groups, %d machines after the sign, the last at %.1f s" % [at.size(), whole, at.back().x if not at.is_empty() else -1.0])
+	told = _t.check("WAVE_S apart", at.size() > 1 and absf(at[0].x - Director.WAVE_S) < 0.1 and gaps.all(func(gap: float) -> bool: return absf(gap - Director.WAVE_S) < 0.05), "first after %.2f s, then %s" % [at[0].x if not at.is_empty() else -1.0, gaps])
 	for hold: String in ["charging", "away"]:
 		var held := _in_horde()
 		held.set(hold, true)
 		var meanwhile := _sent_at(held, 20.0).size()
 		held.set(hold, false)
-		var after := _sent_at(held, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0).size()
-		# At a beacon the clock still sends its own, so what says no wave came is that all are still to come.
-		told = _t.eq("%s: no wave is spent, all come after it" % hold, after, Director.WAVES)
+		var after := _machines(_sent_at(held, all_s))
+		# At a beacon the clock still sends its own, so what says nothing was spent is that all is still to come.
+		# Groups are drawn anew, so the last one may run over by another number.
+		told = _t.check("%s: none of the horde is spent, all come after it" % hold, absi(after - whole) <= Director.HORDE_PACK.y, "%d against %d" % [after, whole])
 		if hold == "away":
 			told = _t.eq("and at a gate nobody at all is sent", meanwhile, 0)
 	var resting := _in_horde()
@@ -269,10 +281,13 @@ func _spent() -> void:
 	while director.rhythm.phase == Rhythm.Phase.SIGN:
 		var _due := director.advance(1.0 / 60.0, 0)
 	var strikes := director.horde_strikes()
-	var again := _sent_at(director, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0).size()
-	told = _t.check("the next horde strikes and has its waves again", strikes and again == Director.WAVES, "strikes %s, %d waves" % [strikes, again])
+	var again := _machines(_sent_at(director, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0))
+	told = _t.check("the next horde strikes and has its waves again", strikes and again >= 24, "strikes %s, %d machines" % [strikes, again])
+	# No room while the fight lasts, so that the groups are still to come when it fades.
 	var clocked := _in_horde()
+	clocked.alive_in_all = 24
 	var _early := _sent_at(clocked, Rhythm.HORDE_MOST_S + 0.1)
+	clocked.alive_in_all = 0
 	var faded := clocked.rhythm.phase == Rhythm.Phase.FADE
 	var still := clocked.horde_strikes()
 	var later := _sent_at(clocked, 15.0).size()
