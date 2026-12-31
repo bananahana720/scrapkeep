@@ -14,7 +14,7 @@ extends SceneTree
 # Planted by hand: a picture's piece left out in setting() when set out ahead -> FAIL on "the same as built at once"
 # Planted by hand: EndingSequence.set_out_step finishing the list -> FAIL on "more than one piece" and "bigger than one model"
 # Planted by hand: EndingAhead._bring claiming two files -> FAIL on "more than one file"
-# Planted by hand: EndingAhead._bring without MusicCredit.know -> FAIL on "no music manifest"
+# Planted by hand: RadioDeck.setup without MusicCredit.read_ahead -> FAIL on "read by a worker" and "no music manifest"
 # Planted by hand: EndingSequence._build_stage without msaa_3d -> FAIL on "the smoothing the engine"
 # Planted by hand: EndingAhead.release not releasing the far lands -> FAIL on "a quit leaves nothing"
 
@@ -167,6 +167,8 @@ func _paint(material: Material) -> String:
 
 func _start() -> void:
 	await _boot()
+	_t.check("the music manifests are read by a worker while the game starts", await _until(MusicCredit.all_read))
+	MusicCredit.read_in_place = 0
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	await _frames(3)
@@ -202,7 +204,6 @@ func _run() -> void:
 	_t.check("and what they were built from", await _until(func() -> bool: return FarLand.brought_ahead().is_empty() and _prep().held() == 0, 600))
 
 	await _arena()
-	MusicCredit.reset_for_tests()
 	physics_frame.connect(_weigh)
 	_fight(EndingPrep.QUIET_S + 1.0)
 	_t.check("the second try brings them again", await _wait_for_all(), str(FarLand.brought_ahead()))
