@@ -120,3 +120,9 @@ func _by_the_clock() -> void:
 	var _wait := _until(Rhythm.Phase.REST)
 	_go(1)
 	told = _t.eq("the clock's own horde says so, and that it was left behind", _heard, [["called", false], ["begun", false], ["ended", false, 0, true]])
+	_fresh()
+	var plain := _until(Rhythm.Phase.SIGN) * STEP
+	_fresh()
+	_director.rhythm.shots_call()
+	var waits := _until(Rhythm.Phase.SIGN) * STEP
+	told = _t.check("where shots call the horde the clock leaves time for them", waits >= plain * Rhythm.SHOTS_WAIT - 0.2, "%.0f s, else %.0f" % [waits, plain])

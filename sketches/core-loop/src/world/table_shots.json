@@ -6,7 +6,7 @@
 		"apron_kicker",
 		{"id": "yard_west", "at": [-45, 492]},
 		"apron_overlook_geyser",
-		"pool_geyser"
+		"haul_geyser"
 	],
 	"park_flume": [
 		"flume_slabs",

@@ -6,6 +6,7 @@ extends Node3D
 # closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
 
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
+const CrowdRhythm := preload("res://src/world/crowd_rhythm.gd")
 const Palette := preload("res://src/core/palette.gd")
 const TableRows := preload("res://src/world/table_rows.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
@@ -83,6 +84,9 @@ func _physics_process(delta: float) -> void:
 	if not _ctx.flow.in_stage():
 		_last_ball = Vector3.INF
 		return
+	var rhythm: CrowdRhythm = _ctx.root.world.director.rhythm
+	if rhythm != null:
+		rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()
 	var before := _last_ball
 	_last_ball = ball

@@ -100,6 +100,10 @@ func _rows(map_id: String) -> void:
 	for shot in shots:
 		t.check("%s %s: a ball that made it has a second to turn before the Warden's ring" % [map_id, shot.id],
 			shot.at.distance_to(warden) - ParkTable.REACH_M - float(park.landmark.reach_m) >= TURN_M, "%.0f m" % shot.at.distance_to(warden))
+	for row: Dictionary in park.contraption_rows:
+		if row.has("target") and shots.any(func(s): return s.id == row.id):
+			t.check("%s %s: it throws the ball clear of the Warden's ring" % [map_id, row.id],
+				Vector2(row.target[0], row.target[2]).distance_to(warden) > float(park.landmark.reach_m))
 	t.check("%s: two kinds or more" % map_id, kinds.size() >= 2)
 	t.check("%s: no two shots share ground" % map_id, nearest > ParkTable.REACH_M * 2.0, "%.0f m" % nearest)
 	t.check("%s: three within one chain of each other" % map_id, most_together >= TableRules.MODE_SHOTS, str(most_together))
