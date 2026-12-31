@@ -705,6 +705,8 @@ func _lifted() -> void:
 			if run.away > drum + LATER or run.touched > HELD_SECONDS:
 				print("  its way, from the Warden's feet, speed, touching him: %s" % [run.track])
 	t.eq("no ball on the lid is held when the cage comes up", held, [])
+	# Fixed frames hide one start, 3.75 m off the middle at 135 degrees: without them a ball there needs 1 to 2 s to get
+	# away, longer than with the drum, though the Warden never touches it.
 	t.eq("none gets away later than from the same start with the drum", slow, [])
 
 
