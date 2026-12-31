@@ -2,8 +2,6 @@ extends RefCounted
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const OWNER_OUT := 0.4
-const OWNER_HALF := 0.2
 const CHEVRON_AHEAD_GAP := 0.3
 const BRACKET_HALF_BASE := 0.14
 const BRACKET_HALF_PER_M := 0.015
@@ -20,7 +18,7 @@ static func reset_for_tests() -> void:
 const GROW := Threat.UNDERLAY
 
 const CHEVRON_PAD := Threat.WAVE_EDGE + CHEVRON_AHEAD_GAP + Threat.CHEVRON_DEPTH + Threat.CHEVRON_LINE + GROW
-const LANE_PAD := maxf(Threat.RAIL + GROW, OWNER_OUT + OWNER_HALF + GROW)
+const LANE_PAD := maxf(Threat.RAIL + GROW, Threat.OWNER_HALF + GROW)
 
 
 const Y_ALLOWANCE := Threat.UNDERLAY
@@ -96,7 +94,7 @@ static func _flight_box(d: Dictionary, c: Vector3) -> AABB:
 
 
 static func _rim_pad(d: Dictionary) -> float:
-	return maxf(maxf(GROW, OWNER_OUT + OWNER_HALF + GROW), Threat.edge_width(d) * 0.5 + GROW)
+	return maxf(maxf(GROW, Threat.OWNER_HALF + GROW), Threat.edge_width(d) * 0.5 + GROW)
 
 
 static func _sector_span(d: Dictionary, span: Array) -> void:

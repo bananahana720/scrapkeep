@@ -20,6 +20,7 @@ import { answer, callLines, decide, writtenRoots } from "../.agents/hooks/ready-
 import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
+  FILES_READ,
   BROKEN,
   WARNING_DEFAULTS,
   addedRows,
@@ -131,6 +132,14 @@ test("what the game itself found wanting, and what it leaves behind, is red", ()
     judge({ part: { name: "tests-1", reads: true }, log: left, code: 0 }).faults.length,
     0,
   );
+});
+
+test("what the engine itself leaves behind on every Mac is no fault there, and everything else is", () => {
+  const dummy = `${PLAYED}ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.\n   at: ~RID_Alloc (./core/templates/rid_owner.h:521)\n`;
+  assert.equal(say(dummy, { platform: "darwin" }).faults.length, 0);
+  assert.equal(say(dummy, { platform: "linux" }).faults.length, 1);
+  const broken = `${dummy}SCRIPT ERROR: Invalid call\n`;
+  assert.equal(say(broken, { platform: "darwin" }).faults.length, 1);
 });
 
 const OLD = `ERROR: Can't open dynamic library: /x/native/horde/bin/libhorde.linux.x86_64.so. Error: /lib/libm.so.6: version \`GLIBC_2.43' not found (required by /x/native/horde/bin/libhorde.linux.x86_64.so).
@@ -1745,4 +1754,11 @@ process.stdout.write("READY begins\\nREADY done: scripts\\nREADY end, 0 failed\\
     rmSync(root, { recursive: true, force: true });
     rmSync(receipts, { recursive: true, force: true });
   }
+});
+
+test("every scene, resource and shader is read, and an include only through the shaders that use it", () => {
+  const read = ["a.tscn", "a.tres", "a.gdshader", "a.gdshaderinc", "a.gd"].filter((file) =>
+    FILES_READ.test(file),
+  );
+  assert.deepEqual(read, ["a.tscn", "a.tres", "a.gdshader"]);
 });
