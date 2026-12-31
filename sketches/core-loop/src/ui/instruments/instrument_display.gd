@@ -297,7 +297,7 @@ func look_at_tools(delta: float) -> void:
 
 
 func _cooling() -> bool:
-	var keys := _game.hud.key_glyphs as KeyGlyphs
+	var keys: KeyGlyphs = _game.hud.key_glyphs
 	return keys != null and keys.cooling()
 
 

@@ -64,7 +64,7 @@ func _shown() -> bool:
 # How many tools show their key once they are all just back, which is when a key is worth a look.
 func _tool_keys() -> int:
 	@warning_ignore("unsafe_method_access")
-	var display := game.hud.instrument_display as InstrumentDisplay
+	var display: InstrumentDisplay = game.hud.instrument_display
 	for tool in display.reading.tools:
 		tool.back_for = 0.0
 	display.look_at_tools(0.0)

@@ -1935,7 +1935,8 @@ func order_up() -> bool:
 # In a named fight a new order waits until whoever speaks has done. One that is up already stands, and the talk waits
 # for it (moss_bubble.gd _has_room): there is one thing to read.
 func foe_talks_over(words: String) -> bool:
-	return _busy != null and _busy.named_fight() and _busy.showing() == "moss" and words != _objective.words
+	var busy: ScreenBusy = _busy
+	return busy != null and busy.named_fight() and busy.showing() == "moss" and words != _objective.words
 
 
 # A job's line counts while the ball is at it. Each new number in it is the same order, and the line stands.

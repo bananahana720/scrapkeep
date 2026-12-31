@@ -436,10 +436,11 @@ func _boss_line() -> void:
 	_bubble._end_intro()
 
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
 # guards: src/ui/hud.gd foe_talks_over
 # guards: src/ui/moss_bubble.gd _order_up
 func _orders() -> void:
-	var hud := _game.hud as Hud
+	var hud: Hud = _game.hud
 	var line: ObjectiveView = null
 	for node in hud.find_children("*", "Control", true, false):
 		if node is ObjectiveView:
@@ -470,3 +471,4 @@ func _orders() -> void:
 	busy.drop_all()
 	_t.check("O4 and comes when they have done", not hud.foe_talks_over("Do that"), "holder '%s'" % busy.showing())
 	busy.fight_over()
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
