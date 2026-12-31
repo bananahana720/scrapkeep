@@ -5,6 +5,7 @@ extends Node3D
 # more the better each; a blow that costs something tears them off; a slow ball sheds them.
 # Last two: the ball wears the weapons of the last two machines it wrecked, and its next ram or stomp fires both, the
 # older one first. The second goes off where the first one ended.
+# A ram that meets a machine in the later half of its wind-up fires the weapons and keeps them.
 # With both on the weapons are the newest two pieces, and the rest of the load makes them reach further.
 # Neither ever touches how the ball rolls or where the player looks.
 
@@ -17,6 +18,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const RATTLE_FLAG := "--rattle"
 const LAST_TWO_FLAG := "--last-two"
 const BALL := ["ram", "stomp", "slam"]
+# Specials, discs and the ultimate deal rams and slams too; only what the ball itself touched counts.
+const BALL_SOURCES := ["", "ram_or_contact", "drop_or_slam"]
 const FIRES := ["ram", "stomp"]
 # Which weapon a machine leaves. Whoever is not named leaves the spear; the empty ones leave nothing.
 const WEAPONS := {
@@ -34,8 +37,11 @@ const SHED_S := 0.5
 # Below this share of health a pay-out also mends.
 const LOW_HULL := 1.0 / 3.0
 const MEND_SHARE := 0.03
+# How far a wind-up must be for a ram into it to keep the weapons, and how near the ball it is watched.
+const TIMED_FROM := 0.5
+const WATCH := {"reach": 16.0, "most": 6}
 const APART_S := 0.3
-const SPEAR := {"mps": 34.0, "reach": 20.0, "cone": 0.35, "blind": 10.0, "radius": 0.8}
+const SPEAR := {"mps": 34.0, "reach": 20.0, "cone": 0.35, "blind": 10.0, "radius": 0.8, "damage": 25.0, "knock": 20.0, "flight_s": 0.55}
 const BURST := {"radius": 5.0, "damage": 30.0, "knock": 14.0, "most": 8}
 const PULL := {"radius": 12.0, "damage": 4.0, "mps": 22.0, "most": 6}
 # What each piece of the load beyond the two weapons adds.
@@ -59,6 +65,7 @@ signal paid(count: int, cogs: int, mended: float)
 signal torn(count: int)
 signal shed(count: int)
 signal fired(weapon: String, met: int, order: int)
+signal kept(count: int)
 
 static var rattle := false
 static var last_two := false
@@ -67,6 +74,8 @@ var ctx: Variant
 # Oldest first: {"weapon", "live"}. A fired weapon stays as a dead piece while the rattle rule is on.
 var _load: Array[Dictionary] = []
 var _struck := {}
+# Machines near the ball in the later half of a wind-up at the last step: the ram's own shove ends it before the hit is told.
+var _wound := {}
 var _volley: Array[Dictionary] = []
 var _clock := 0.0
 var _slow := 0.0
@@ -76,6 +85,8 @@ var _blows: Array[Dictionary] = []
 # Machines a pull has thrown: not solid for the ball from the throw until they are clear of it, so it never runs into them.
 var _thrown: Array[Dictionary] = []
 var _shell: Node3D
+var _thrown_views: Array[Node3D] = []
+var _next_view := 0
 var _side: Node3D
 var _pieces: Array[MeshInstance3D] = []
 var _worn: Array[Node3D] = []
@@ -123,10 +134,18 @@ func setup(game_ctx: Variant) -> void:
 		weapon.position = at
 		weapon.basis = Basis.from_euler(Vector3(TILT.x, -signf(at.x) * TILT.y, 0.0))
 		_worn.append(weapon)
+	for i in LIVE * 2:
+		var view := _weapon_views()
+		view.top_level = true
+		view.visible = false
+		add_child(view)
+		_thrown_views.append(view)
 	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.enemy_killed.connect(_on_killed)
 	ctx.events.player_blow.connect(_on_blow)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.stage_content_cleared.connect(_on_park_won)
+	ctx.events.player_died.connect(clear)
 
 
 func count() -> int:
@@ -156,6 +175,13 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	clear()
 
 
+# What still hangs on the ball when the park is won is paid out.
+func _on_park_won(_reason: String) -> void:
+	if rattle:
+		_pay()
+	clear()
+
+
 func _fast() -> bool:
 	return ctx.player.speed_tier() >= SpeedTier.FAST
 
@@ -164,7 +190,7 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if not any_on() or not is_instance_valid(enemy):
 		return
 	var id := enemy.get_instance_id()
-	if kind not in BALL:
+	if kind not in BALL or ctx.spawner.pending_strike_source() not in BALL_SOURCES:
 		# Somebody else's blow came last, so the wreck is not the ball's.
 		_struck.erase(id)
 		return
@@ -243,10 +269,15 @@ func _fire(enemy: Node3D) -> void:
 	way = way.normalized() if way.length() > 0.01 else Vector3.FORWARD
 	var weapons := live()
 	var more := maxi(0, _load.size() - weapons.size())
-	for piece in _load:
-		piece.live = false
-	if not rattle:
-		_load.clear()
+	if _wound.has(enemy.get_instance_id()):
+		_wound.clear()
+		_sound(SOUNDS.load, ctx.player.shown_position())
+		kept.emit(weapons.size())
+	else:
+		for piece in _load:
+			piece.live = false
+		if not rattle:
+			_load.clear()
 	for i in weapons.size():
 		_volley.append({"weapon": weapons[i], "due": _clock + APART_S * i, "order": i, "at": at, "way": way, "more": more,
 			"skip": enemy.get_instance_id(), "from": _worn[i].global_transform})
@@ -258,7 +289,7 @@ func _physics_process(delta: float) -> void:
 	if not _thrown.is_empty():
 		_let_go()
 	if not any_on():
-		if not _load.is_empty() or not _volley.is_empty():
+		if not (_load.is_empty() and _volley.is_empty() and _blows.is_empty()):
 			clear()
 		return
 	if _pay_due:
@@ -269,10 +300,21 @@ func _physics_process(delta: float) -> void:
 		_land(_blows.pop_front())
 	if rattle and not _load.is_empty():
 		_shed(delta)
+	if last_two:
+		_watch()
 	if _struck.size() > 32:
 		for id in _struck.keys():
 			if _clock - float(_struck[id].at) > FALL_S:
 				_struck.erase(id)
+
+
+func _watch() -> void:
+	_wound.clear()
+	if live().is_empty():
+		return
+	for enemy: Node3D in ctx.spawner.nearest_enemies(ctx.player.ball_position(), WATCH.reach, WATCH.most):
+		if enemy.has_method("windup_share") and enemy.windup_share() >= TIMED_FROM:
+			_wound[enemy.get_instance_id()] = true
 
 
 func _shed(delta: float) -> void:
@@ -315,13 +357,16 @@ func _spear(shot: Dictionary) -> int:
 	var goal: Node3D = null
 	for enemy: Node3D in ctx.spawner.nearest_enemies(shot.at, reach, 12):
 		var to := _flat(enemy.global_position - shot.at)
-		if enemy.get_instance_id() != shot.skip and to.length() > 0.5 and to.normalized().dot(shot.way) > SPEAR.cone:
+		if enemy.get_instance_id() != shot.skip and to.length() > 0.5 and to.normalized().dot(shot.way) > SPEAR.cone and _open(shot.at, enemy):
 			goal = enemy
 			break
 	var way: Vector3 = _flat(goal.global_position - shot.at).normalized() if goal != null else shot.way
-	ctx.spawner.bowl_body(shot.at + way * 0.6, way * SPEAR.mps, SPEAR.radius)
-	_fly("spear", shot.from.origin if shot.order == 0 else shot.at, shot.at + way * SPEAR.mps * 0.55)
-	shot.at = goal.global_position if goal != null else shot.at + way * SPEAR.blind
+	var flight := _free_way(shot.at, way, SPEAR.mps * SPEAR.flight_s)
+	# With enough bodies rolling already it lands as a plain blow.
+	if not ctx.spawner.bowl_body(shot.at + way * 0.6, way * flight / SPEAR.flight_s, SPEAR.radius) and goal != null:
+		_blows.append({"enemy": goal, "damage": SPEAR.damage, "way": way + Vector3.UP * 0.2, "knock": SPEAR.knock})
+	_fly("spear", shot.from.origin if shot.order == 0 else shot.at, shot.at + way * flight)
+	shot.at = goal.global_position if goal != null else shot.at + way * minf(SPEAR.blind, flight)
 	shot.way = way
 	return 1 if goal != null else 0
 
@@ -345,7 +390,7 @@ func _pull(shot: Dictionary) -> int:
 	var met := 0
 	for enemy: Node3D in ctx.spawner.nearest_enemies(shot.at, radius, PULL.most + shot.more * LOAD_MOST):
 		var to := _flat(shot.at - enemy.global_position)
-		if to.length() < 1.5 or not _open(shot.at, enemy):
+		if to.length() < 1.5 or not enemy.has_method("is_big_body") or enemy.is_big_body() or not _open(shot.at, enemy):
 			continue
 		var weight: Variant = enemy.get("weight")
 		ctx.spawner.effects.bolt(enemy.global_position + Vector3.UP * 0.6, shot.at + Vector3.UP * 0.6, Palette.LEDGER_CREAM, 0.35)
@@ -359,6 +404,13 @@ func _pull(shot: Dictionary) -> int:
 func _land(blow: Dictionary) -> void:
 	if is_instance_valid(blow.enemy) and not blow.enemy.is_dead():
 		ctx.spawner.deal_proc_hit(blow.enemy, "debris", blow.damage, blow.way, blow.knock)
+
+
+# How far something thrown gets before a wall.
+func _free_way(from: Vector3, way: Vector3, most: float) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.8, from + Vector3.UP * 0.8 + way * most, WALLS)
+	var wall := get_world_3d().direct_space_state.intersect_ray(ray)
+	return most if wall.is_empty() else from.distance_to(wall.position)
 
 
 # No blow goes through a wall.
@@ -376,11 +428,14 @@ func _pass_through(enemy: Node3D) -> void:
 
 func _let_go() -> void:
 	for row in _thrown.duplicate():
-		if not is_instance_valid(row.body):
-			_thrown.erase(row)
-		elif _clock - float(row.since) > APART_S and ctx.player.exceptions.clear_of(row.body):
-			ctx.player.exceptions.release(row.body)
-			_thrown.erase(row)
+		if is_instance_valid(row.body):
+			if _clock - float(row.since) < APART_S:
+				continue
+			# One that stands in the ball walks out of it, and is solid again once it is clear.
+			if not ctx.player.exceptions.clear_of(row.body):
+				row.body.steps_off_ball()
+			ctx.player.exceptions.let_go(row.body)
+		_thrown.erase(row)
 
 
 static func _flat(v: Vector3) -> Vector3:
@@ -404,13 +459,15 @@ func _process(delta: float) -> void:
 		view.global_position = shot.from.lerp(shot.to, share)
 		if share >= 1.0:
 			_flying.erase(shot)
-			view.queue_free()
+			view.visible = false
 
 
 func _fly(weapon: String, from: Vector3, to: Vector3) -> void:
-	var view := _weapon_views()
-	view.top_level = true
-	add_child(view)
+	var view := _thrown_views[_next_view]
+	_next_view = (_next_view + 1) % _thrown_views.size()
+	_flying = _flying.filter(func(shot): return shot.view != view)
+	view.visible = true
+	view.basis = Basis.IDENTITY
 	_wear(view, weapon)
 	view.global_position = from
 	if from.distance_to(to) > 0.1 and absf((to - from).normalized().y) < 0.95:

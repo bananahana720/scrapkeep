@@ -12,6 +12,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 #   c  a slam that strikes pays for all of them at once, more for each the more there are, and mends only a low ball
 #   d  a blow that costs something tears them all off, one that glances off does not; a slow ball sheds them one by one
 #   e  last two: the ball holds two weapons, the newest two; a ram fires both, the older first, and a slam fires none
+#      a ram into the later half of a wind-up fires them and keeps them, an earlier one does not
 #   f  the order counts: a pull before a burst catches more than a burst before a pull
 #   g  what a weapon wrecks leaves nothing, so nothing goes on by itself
 #   h  both at once: the ram spends the weapons and the pieces stay for the slam
@@ -60,6 +61,8 @@ func _run() -> void:
 		await _pays(hz)
 		await _loses(hz)
 		await _two(hz)
+		await _reaches(hz)
+		await _timed(hz)
 		await _order(hz)
 		await _joined(hz)
 	Engine.physics_ticks_per_second = 90
@@ -126,6 +129,9 @@ func _clamps(hz: int) -> void:
 	await _wait(0.05)
 	t.check("b %d the gun ended that one" % hz, not is_instance_valid(shared) or shared.is_dead())
 	t.eq("b %d a rammed machine that a gun ends does not" % hz, _junk.count(), 1)
+	_game.ctx.spawner.strike(_machine("chaser", Vector3(60.0, 0.0, 90.0), 1.0), "ram", FAST_MPS, "", "special")
+	await _wait(0.05)
+	t.eq("b %d nor what a special rams" % hz, _junk.count(), 1)
 	_roll(8.0)
 	await _wreck("chaser", "ram", 2)
 	t.eq("b %d a slow ball's wreck does not" % hz, _junk.count(), 1)
@@ -218,6 +224,49 @@ func _ring_met(first: String, second: String) -> int:
 		if row[0] == "burst":
 			out = row[1]
 	return out
+
+
+# The body the spear throws must meet the machine ahead, and a pulled one is solid for the ball again afterwards.
+func _reaches(hz: int) -> void:
+	await _fresh(false, true)
+	await _wreck("chaser", "slam")
+	var ahead := _machine("plated_brute", Vector3(0.0, 0.0, -40.0))
+	await _wait(0.05)
+	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
+	await _wait(0.6)
+	t.check("e %d the spear hurts the machine ahead" % hz, ahead.hp < 500.0, str(ahead.hp))
+	await _fresh(false, true)
+	await _wreck("mag_trapper", "slam")
+	var pulled := _machine("chaser", Vector3(8.0, 0.0, -30.0))
+	await _wait(0.05)
+	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
+	await _wait(0.1)
+	var held = _game.player.exceptions
+	t.check("i %d the ball passes a pulled machine" % hz, held.holding(pulled))
+	await _wait(0.4)
+	held.step(1.0)
+	t.check("i %d until it is clear of the ball" % hz, not held.holding(pulled))
+
+
+func _timed(hz: int) -> void:
+	for late: bool in [false, true]:
+		await _fresh(false, true)
+		await _wreck("lobber", "slam")
+		_game.ctx.calm = false
+		var enemy: Node3D = _game.ctx.spawner.spawn_enemy("chaser", _game.player.ball_position() + Vector3(0.0, 0.0, -7.0))
+		enemy.hp = 500.0
+		var share := -1.0
+		for i in 12 * hz:
+			await physics_frame
+			share = enemy.windup_share()
+			if share >= (0.7 if late else 0.05) and (late or share < 0.3):
+				break
+		t.check("e %d it winds up (%.2f)" % [hz, share], share > 0.0)
+		_game.ctx.spawner.strike(enemy, "ram", FAST_MPS)
+		await _wait(0.1)
+		_game.ctx.calm = true
+		t.eq("e %d the weapon fires" % hz, _fired.size(), 1)
+		t.eq("e %d and stays only for good timing" % hz, _junk.live(), ["burst"] if late else [])
 
 
 func _order(hz: int) -> void:
