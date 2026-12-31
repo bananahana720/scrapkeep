@@ -144,7 +144,8 @@ class BadRig extends BareRig:
 	func hang_valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
 		_valve(lip, floor_y, into, pointed)
 		# The pipe is the valve's one mesh of its own.
-		for pipe: MeshInstance3D in valves.back().find_children("*", "MeshInstance3D", false, false):
+		var valve: Node3D = valves.back()
+		for pipe: MeshInstance3D in valve.find_children("*", "MeshInstance3D", false, false):
 			if T.plant_active("--plant-pipe-off"):
 				pipe.global_position += Vector3.RIGHT * 1.5
 			if T.plant_active("--plant-pipe-tall"):
@@ -537,7 +538,7 @@ func _way_mark(hz: int) -> void:
 	var _a := yard.tick()
 	var place := fight.approach(0, yard.ball.at)
 	var before := fight.targets(yard.boss)
-	var still := not fight.valve_turns() and before.size() == 1 and (before[0]["at"] as Vector3).is_equal_approx(place)
+	var still := not fight.valve_turns() and before.size() == 1 and _at(before[0]).is_equal_approx(place)
 	fight.due_in(0.0)
 	var turning := yard.until_turning() and fight.valve_turns()
 	var marks := fight.targets(yard.boss)
@@ -552,10 +553,15 @@ func _way_mark(hz: int) -> void:
 			break
 	var _d := yard.tick()
 	var after := fight.targets(yard.boss)
-	var back := not fight.valve_turns() and after.size() == 1 and (after[0]["at"] as Vector3).is_equal_approx(place)
+	var back := not fight.valve_turns() and after.size() == 1 and _at(after[0]).is_equal_approx(place)
 	var _e := t.check("%d Hz: before he calls and in the quiet the way mark is at its place" % hz, still and back,
 		"%s and %s for %s" % [before, after, place])
 	yard.close()
+
+
+func _at(mark: Dictionary) -> Vector3:
+	var at: Vector3 = mark["at"]
+	return at
 
 
 # Each valve's pipe stands on its foot and ends under the crown of its arch.
@@ -581,7 +587,9 @@ func _pipes() -> void:
 			high = swap
 		if _flat(low - foot).length() > 0.6 or absf(low.y - foot.y) > 0.6:
 			off.append("valve %d: %.2f m across, %.2f m in height" % [i, _flat(low - foot).length(), low.y - foot.y])
-		var floor_y: float = yard.fight.ways[i].ring(0.0)[0].y
+		var way: Object = yard.fight.ways[i]
+		var sill: PackedVector3Array = way.call("ring", 0.0)
+		var floor_y := sill[0].y
 		var crown: float = floor_y + (Rig.POINTED_CROWN if i == 2 else Rig.ROUND_CROWN)[-1].y
 		if high.y >= crown or high.y <= foot.y:
 			tall.append("valve %d: ends at %.2f, crown %.2f, foot %.2f" % [i, high.y, crown, foot.y])
