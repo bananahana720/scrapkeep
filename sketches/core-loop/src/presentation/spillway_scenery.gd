@@ -1393,9 +1393,12 @@ class ParkPass extends RefCounted:
 						Scenery._dress_park_row_node(child)
 					if not blocking and Time.get_ticks_usec() >= deadline:
 						return true
-				rows.set_meta("w1_pbr_hooked", true)
-				rows.child_entered_tree.connect(Scenery._dress_park_row_node)
-				_dress_rows.clear()
+				# The park may still be growing: rows that came in since the list was made get their coat too.
+				_dress_rows = rows.get_children().filter(func(row: Node) -> bool: return row is Node3D and not row.get_meta("w1_pbr_dressed", false))
+				_dress_index = 0
+				if not _dress_rows.is_empty():
+					return true
+				Scenery.dress_park_architecture(_stage_root)
 				_phase = 8
 		return _phase < 8
 

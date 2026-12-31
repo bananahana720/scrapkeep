@@ -167,17 +167,17 @@ func _hazards(ground_name: String) -> void:
 		"lane INSTANT": [func(h: Node3D) -> void: h.commit_lane("t_li", Threat.Type.INSTANT, at, heading, 0.0, 12.0, 6.0, 3.0, 1.0, 1.0)],
 	}
 	for label in specs:
-		# Plain, and again with the owner's brass rim ticks (Brindle's attacks).
+		# Plain, and again with the boss's teeth across the rim (Brindle's attacks).
 		for owner in [false, true]:
 			_quench[0] = label == "annulus INSTANT quenched"
 			var hazard := Hazard.new()
 			hazard.ground = func(point: Vector3) -> float: return ground.height_at(point) if ground.has_method("height_at") else ground.height(point.x, point.z)
 			if owner:
-				hazard.color = Palette.BRASS
+				hazard.struck_by = "brindle"
 			specs[label][0].call(hazard)
 			_world.add_child(hazard)
 			await _frames(1)
-			var name := "hazard %s%s / %s" % [label, " brass" if owner else "", ground_name]
+			var name := "hazard %s%s / %s" % [label, " boss" if owner else "", ground_name]
 			var warn: float = hazard.warn_seconds
 			var live: float = hazard.live_seconds
 			# Progress 0, half, 1; then LIVE at the middle and just before it ends.

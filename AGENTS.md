@@ -22,17 +22,19 @@ Every model call re-reads the whole conversation: put independent reads, searche
 
 A second small agent writes the quickest check (type or lint rule before test, 60 s at most) and shows it red without the change. Commit line `Check: <test>` if one exists, `No-check: <why>` if nothing can turn red. `npm run prove:check` proves it.
 
+A draft pull request skips affected Godot tests: push finished pieces, mark it ready, and join on a green `CI gate`.
+
 ## Verification map
 
 - `npm run preflight` (10 s) — run first.
-- `npm run states:clear` — lists game folders left by old runs; `-- --yes` removes them.
-- `npm run worktree:deps` — link `node_modules` in a fresh worktree; a fresh clone needs `npm ci` (`node scripts/import-stamp.mjs import` for Godot imports).
-- `npm run sketch:ready` — **required before you call work on the game done**, also in the cloud: scripts and warnings, scene files. It plays nothing: after a change to what happens in play, run `-- --full` too. The stop hook, a cloud push and the pull request ask for a pass for exactly your files; the trunk and the pull request need `-- --full`. Not finished? `-- --unfinished "<why>"`. Exit 3: the check is broken, not the game.
-- `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
+- `npm run states:clear` — lists folders of old runs; `-- --yes` removes them.
+- `npm run worktree:deps` — `node_modules` in a new worktree; new clone: `npm ci` (`node scripts/import-stamp.mjs import` for Godot imports).
+- `npm run sketch:ready` — **required before you call work on the game done**, also in the cloud: scripts and warnings, scene files. It plays nothing: after a change to what happens in play, run `-- --full` too. The stop hook and a cloud push ask for a pass for exactly your files; trunk and pull request need `-- --full`. Not finished? `-- --unfinished "<why>"`. Exit 3: the check is broken, not the game.
+- `npm run sketch:lint` — GDScript, layer and word-budget lint.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
 - `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test its code does not lead to says `# guards: src/a.gd func_name`.
-- `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
+- `npm run dev:console -- recipe combat-visual-check` — combat, HUD, FlashGuard.
 - PC: `~/.local/bin/cpuq` gives every job its turn at the graphics card. Frame times count only alone: `npm run sketch:frametime`, or `cpuq --cores 4 --kind timing --limit <minutes> --name <name> -- <command>`.
-- `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
-- `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
+- `npm run gauntlet:eyes` — drawn gauntlet.
+- `npm run sketch:ui-audit` — UI finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).

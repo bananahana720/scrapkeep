@@ -12,6 +12,11 @@ func _batch_quit(exit_code: int = 0) -> void:
 	batch.finish(exit_code)
 
 
+# For a helper that has to end the test it is given. The tree's own quit would end the whole batch.
+func end_early(exit_code: int) -> void:
+	_batch_quit(exit_code)
+
+
 func _process(delta: float) -> bool:
 	if not _batch_done and has_method("_batch_process") and call("_batch_process", delta):
 		_batch_quit(0)
