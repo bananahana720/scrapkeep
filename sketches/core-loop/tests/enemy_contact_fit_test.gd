@@ -41,6 +41,8 @@ const WARDENS := [
 	{"family": "swarm", "stage": 3, "mounting": "headframe", "heights": [-0.5, 2.0, 5.0]},
 	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "heights": [-0.5, 2.0, 5.0]},
 ]
+# Its tool hangs at its side, so that side is turned to the ball's lines. In a blow it reaches out over the ball.
+const HANGS_ASIDE := ["anchor_crew"]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
@@ -376,6 +378,8 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 	var enemy = game.ctx.spawner.muster(PackMuster.recruit(kind), Vector3.UP * FLOOR_Y)
 	enemy.set_physics_process(false)
 	enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
+	if kind in HANGS_ASIDE:
+		enemy.rotation.y = PI * 0.5
 	EnemyClips.seat(enemy)
 	var machine = enemy.machine
 	machine.set_physics_process(false)
@@ -407,7 +411,7 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 		game.player.reset_to(Vector3(-40.0, FLOOR_Y, 0.0))
 		for i in hz * 2:
 			machine._physics_process(1.0 / hz)
-		t.check("%s %s arm gives way at %d Hz" % [kind, pose, hz], deepest <= BLOW_LIMIT and met > 0 and absf(machine.arm_turn()) < 0.01,
+		t.check("%s %s arm gives way at %d Hz" % [kind, pose, hz], deepest <= BLOW_LIMIT and (met > 0 or (kind in HANGS_ASIDE and pose == "strike" and deepest <= 0.0)) and absf(machine.arm_turn()) < 0.01,
 			"ball %.3f m deep in it, %d ticks swung, at most %.2f rad, afterwards %.2f" % [deepest, met, most, machine.arm_turn()])
 	enemy.free()
 	EnemyClips.headless = false

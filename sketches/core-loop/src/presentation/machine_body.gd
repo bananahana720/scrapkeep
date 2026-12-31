@@ -12,11 +12,11 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "line_cutter", "kite_drone"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "line_cutter", "kite_drone", "anchor_crew"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
-	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12}
+	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12, "haul": 0.2, "heave": 0.2, "release": 0.3}
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -41,6 +41,7 @@ const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 const WAITS := {
 	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
+	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3.BACK, 1.5, 5.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 }
 # What these throw, or they themselves, are still on the way when their warning is over, and their mark on the ground runs
@@ -55,6 +56,23 @@ const WING_BEAT := 0.11
 const WING_RATE := 4.2
 const TAIL_WAVE := 0.26
 const TAIL_RATE := 6.0
+# This whirls what hangs from it round over its head while it winds up: so many half turns, which leave it straight up
+# when it lets go. Slow at first, then ever faster: the end of 2 m of chain passes 27 m/s, as a thrown hammer does.
+const WHIRLS := {"anchor_crew": "AnchorChain"}
+const WHIRL_HALF_TURNS := 3.0
+const WHIRL_EASE := 1.8
+# Let go it falls back and swings out as a weight does on a chain of this length, slowed by this share of its speed a second.
+const SWING_LENGTH := 1.9
+# As heavy as everything that falls here.
+const SWING_GRAVITY := 26.0
+const SWING_DAMP := 2.0
+const SWING_MOST := 7.0
+# Wound home, what hangs from it drops off the pull and swings back with this speed.
+const SWING_HOME := 2.4
+# How much it hangs back when the machine drives off or stops, against the lean of the machine itself.
+const SWING_DRAG := 0.05
+# The drum its chain comes off.
+const REELS := {"anchor_crew": "AnchorDrum"}
 # It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
 const WAITS_AFTER := 1.0
 const WAITS_IN := 1.2
@@ -70,14 +88,14 @@ const SHUFFLE_LAG_ROLL := 0.24
 const SHUFFLE_LAG_PITCH := 0.11
 # Landed badly, it reels from side to side this often, less each time.
 const REEL_S := 0.8
-const REELS := 2.0
+const REEL_TIMES := 2.0
 const REEL := 0.24
 # While it answers a ball like this its head stays on that ball.
 const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open", "stumble", "gather"]
 # It looks a little over the ball, at whoever sits behind it.
 const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
-const RED := ["gather", "windup", "strike"]
+const RED := ["gather", "windup", "strike", "release"]
 # The dark half of a flicker: nearly out, and not yet a lamp that stays out.
 const FLICKER_DIM := -0.9
 const LAMP_RATE := Vector2(14.0, 5.0)
@@ -128,7 +146,7 @@ const GROUND_TURN := 4.0
 const LIFT_UP := 50.0
 const LIFT_DOWN := 25.0
 # Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
-const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack"}
+const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack", "anchor_crew": "AnchorMast"}
 # These are hoisted instead, and only while they hang: in a blow and after it they are down and solid.
 const HOISTED := ["mag_trapper"]
 const HOIST_OVER := 0.4
@@ -190,6 +208,18 @@ var _lean := Vector2.ZERO
 # How far it lies over in a turn, told by one that flies.
 var bank := 0.0
 var _spin := 0.0
+# How far what hangs from it has gone round, how fast that swings, and how it lags fore and aft.
+var _whirl := 0.0
+var _whirl_speed := 0.0
+var _lag := 0.0
+var _lag_speed := 0.0
+# What it threw comes back, and it holds its arm up for it.
+var _catching := false
+# What it threw is still out on its chain, and how hard it pulls just now, 0 to 1.
+var _hauling := false
+var _tug := 0.0
+# So far its drum has turned, in radians, told by whoever pays out the chain.
+var reeled := 0.0
 var _lean_speed := Vector2.ZERO
 # How much of its waiting it shows, 0 to 1.
 var _waits := 0.0
@@ -487,6 +517,14 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	bank = 0.0
 	_spin = 0.0
+	_whirl = 0.0
+	_whirl_speed = 0.0
+	_lag = 0.0
+	_lag_speed = 0.0
+	_catching = false
+	_hauling = false
+	_tug = 0.0
+	reeled = 0.0
 	_lean_speed = Vector2.ZERO
 	_waits = 0.0
 	_load = 1.0
@@ -681,6 +719,12 @@ func _physics_process(delta: float) -> void:
 	if next != _pose:
 		_from_off = _off.duplicate()
 		_from_rot = _rot.duplicate()
+		if next == "strike" and _whirl != 0.0:
+			# From here on it tips over forward with the mast. Seen from the front it is the same either way round.
+			var names: PackedStringArray = _row.names
+			var hang := names.find(String(WHIRLS[kind]))
+			_from_rot[hang] = _from_rot[hang] * Quaternion(Vector3.BACK, _whirl) * Quaternion(Vector3.UP, PI)
+			_whirl = 0.0
 		if next == "windup":
 			_risen_from = "gather" if _pose == "gather" else "notice"
 		_pose = next
@@ -692,6 +736,8 @@ func _physics_process(delta: float) -> void:
 	_aim(_pull())
 	if SPINS_UP.has(kind):
 		_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
+	if WHIRLS.has(kind):
+		_swing(delta)
 	_wait(delta)
 	_turn_head(delta)
 	_give_way(delta)
@@ -705,6 +751,61 @@ func _physics_process(delta: float) -> void:
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
+
+
+# What hangs from it goes round with the warning. While its chain is out it points along the mast. Otherwise it falls
+# and swings by its own weight.
+func _swing(delta: float) -> void:
+	var still := EnemyMotion.motion_scale <= 0.0
+	if _pose == "windup":
+		var turns := 1.0 if still else WHIRL_HALF_TURNS
+		var before := _whirl
+		_whirl = PI * turns * pow(clampf(_warned(), 0.0, 1.0), WHIRL_EASE)
+		_whirl_speed = (_whirl - before) / maxf(delta, 0.0001)
+	elif _pose == "strike" or _hauling:
+		_whirl = 0.0
+		_whirl_speed = 0.0
+	else:
+		_whirl = wrapf(_whirl, -PI, PI)
+		if still:
+			_whirl = move_toward(_whirl, 0.0, SWING_MOST * delta)
+			_whirl_speed = 0.0
+		else:
+			_whirl_speed = clampf(_whirl_speed, -SWING_MOST, SWING_MOST)
+			_whirl_speed -= (SWING_GRAVITY / SWING_LENGTH * sin(_whirl) + SWING_DAMP * _whirl_speed) * delta
+			_whirl += _whirl_speed * delta
+	var held: bool = _pose in ["windup", "strike"] or _hauling or still
+	var push := 0.0 if held else (_lean.x / LEAN) * SWING_DRAG
+	_lag_speed += ((push - _lag) * SWING_GRAVITY / SWING_LENGTH - SWING_DAMP * _lag_speed) * delta
+	_lag = move_toward(_lag, 0.0, 6.0 * delta) if held else _lag + _lag_speed * delta
+
+
+# How far round what hangs from it is, in radians: 0 hangs down, PI stands straight up along its mast.
+func whirled() -> float:
+	return _whirl
+
+
+# It holds its arm where it let go, for what comes back to it.
+func catches(coming: bool) -> void:
+	_catching = coming
+
+
+# What it threw is out on its chain, and it pulls it home: `tug` from 0, paid out, to 1, heaving.
+func haul(out: bool, tug := 0.0) -> void:
+	if _hauling and not out:
+		_lag_speed = -SWING_HOME * EnemyMotion.motion_scale
+	_hauling = out
+	_tug = clampf(tug, 0.0, 1.0)
+
+
+# What it is painted with, for a part of it that something else draws.
+func paint() -> Material:
+	return WornPaint.material()
+
+
+# Where one of its sockets is now, in the world.
+func socket_at(socket_name: String) -> Vector3:
+	return (skeleton.get_node("On%s/%s" % [socket_name, socket_name]) as Node3D).global_position
 
 
 func _wait(delta: float) -> void:
@@ -879,6 +980,9 @@ func _free_from(from: PackedFloat32Array, to: PackedFloat32Array, way: float) ->
 
 func _choose(delta: float) -> String:
 	var phase: String = enemy.attack_phase_now()
+	if _catching:
+		_strike_age = STRIKE_HOLD
+		return "release"
 	if phase == TelegraphRecord.PHASE_STARTUP:
 		_strike_age = -1.0
 		if kind in OUTLASTS_WARNING and String(enemy.call(&"state_name")) == "live":
@@ -886,6 +990,9 @@ func _choose(delta: float) -> String:
 		return "windup" if _throws_at >= 1.0 or enemy.attack_progress() < _arm_falls_at else "strike"
 	if _strike_age >= 0.0:
 		_strike_age += delta
+		if _hauling and _strike_age >= STRIKE_HOLD:
+			_strike_age = STRIKE_HOLD
+			return "haul"
 		if phase != "" or _strike_age < STRIKE_HOLD:
 			return "strike"
 		if _pose == "strike":
@@ -925,6 +1032,9 @@ func _pull() -> float:
 func _aim(pull: float) -> void:
 	var goal: Array = _row.poses[_pose]
 	var near: Array = _row.poses[_risen_from]
+	if _pose == "haul":
+		near = _row.poses["heave"]
+		pull = 1.0 - _tug
 	var swing := 0.0
 	var top: Array = goal
 	if _pose == "windup" and _row.poses.has("release"):
@@ -1009,7 +1119,7 @@ func _write() -> void:
 			if _pose == "windup":
 				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
 			if _answer == "open" and clip_time < REEL_S:
-				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
+				shake += REEL * sin(clip_time / REEL_S * REEL_TIMES * TAU) * (1.0 - clip_time / REEL_S) * sway
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
 			if gait > 0.0:
 				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
@@ -1051,6 +1161,10 @@ func _write() -> void:
 				off.y += _give
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
+		if bone_name == WHIRLS.get(kind, ""):
+			rot = rot * Quaternion(Vector3.BACK, _whirl) * Quaternion(Vector3.RIGHT, _lag)
+		elif bone_name == REELS.get(kind, ""):
+			rot = Quaternion(Vector3.RIGHT, reeled) * rot
 		if _spin != 0.0 and bone_name == SPINS_UP[kind]:
 			rot *= Quaternion(Vector3.UP, _spin)
 		elif not sails.is_empty():

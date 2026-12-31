@@ -4,7 +4,7 @@ against dark rock. No red outside the warning lamp.
 """
 import math
 
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 
 import kit
 from kit import Machine, circle, frame
@@ -274,4 +274,176 @@ def kite_drone():
     return m
 
 
-ALL = {f.__name__: f for f in (line_cutter, kite_drone)}
+def _link(p, at, along, flat, long=0.30, wide=0.17, r=0.040):
+    """One link of chain, welded shut. `flat` is the side it lies on: the next one stands on edge."""
+    at, u, n = Vector(at), Vector(along).normalized(), Vector(flat).normalized()
+    v = n.cross(u)
+    ring = [(0.5, 0.25), (0.5, -0.25), (0.22, -0.5), (-0.22, -0.5), (-0.5, -0.25), (-0.5, 0.25), (-0.22, 0.5), (0.22, 0.5)]
+    p.tube([at + u * a * long + v * b * wide for a, b in ring], r, 4, "cast", close=True, wear=0.45)
+
+
+def _chain(p, points, pitch=0.215, **size):
+    """Links from point to point, each turned a quarter against the last."""
+    points = [Vector(q) for q in points]
+    k, left = 0, 0.0
+    for a, b in zip(points, points[1:]):
+        way, length = (b - a).normalized(), (b - a).length
+        side = way.cross(Vector((0, 0, 1)) if abs(way.z) < 0.9 else Vector((0, 1, 0))).normalized()
+        while left <= length:
+            _link(p, a + way * left, way, side if k % 2 else way.cross(side), **size)
+            k, left = k + 1, left + pitch
+        left -= length
+
+
+def anchor_crew():
+    """A deck winch that throws its anchor: a low round carriage, and one mast that heels to its right with the anchor
+    hanging at its side. It hauls the mast upright and whirls the anchor over its head like a hammer, then the mast
+    whips over and lets it go down the lane. Then it winds it home, pull by pull.
+
+    Numbers. Size: 2.3 m wide and 1.2 m high to the deck, mast head 4 m up; an anchor of 1.7 m, 1.5 m over its
+    flukes, about 500 kg (estimate). Seconds and degrees of the blow:
+      wind-up  1.0 s       mast from 30 right to upright in five pulls, 10 back; the anchor goes round 540, slow at
+                           first, and passes 27 m/s at the end, as a thrown hammer does
+      strike   0.06 s      mast to 70 forward, the carriage dives 7 and slides 0.12 m
+      flight   0.4 s       18 m of lane at 45 m/s
+      haul     1.3 s       five pulls: mast between 60 and 38 forward, the drum turns as fast as the chain comes in
+      recovery 0.6 + 0.75  thrown back 6, then upright and over to its right, the anchor swings out under it
+    What it can never do: the mast has one step and goes 75 forward, 20 back, 35 to a side. Chain only pulls."""
+    m = Machine("anchor_crew")
+    b = m.part("AnchorDeck", (0, 0, 0.45))
+    # A round iron deck, like the bed of a gun turret, with a bulwark in plates.
+    b.lathe([(0, 0), (0, 0.72), (0.10, 0.78), (0.20, 0.80), (0.28, 1.11), (0.34, 1.13), (0.37, 1.10)], (0, 0, 0.18), None, 18, "cast")
+    b.lathe([(0, 1.10), (0.02, 1.13), (0.40, 1.07), (0.42, 1.10), (0.49, 1.10), (0.52, 1.05), (0.52, 0.92), (0.40, 0.90), (0.40, 0)], (0, 0, 0.54), None, 18, "painted", "petrol", smooth=20)
+    for i in range(10):
+        g = math.tau * (i + 0.5) / 10
+        c, s = math.cos(g), math.sin(g)
+        if s < -0.8:
+            continue
+        b.beam((1.13 * c, 1.13 * s, 0.54), (1.085 * c, 1.085 * s, 0.98), 0.11, 0.06, "cast", ch=0.0, up=(c, s, 0))
+    b.box((0.62, 0.09, 0.40), (0, 1.10, 0.76), (-6, 0, 0), "painted", "cream", ch=0.015)
+    b.number((0, 1.152, 0.765), (0, 1, 0.1), 0.32)
+    # Its own chain lies round it in swags.
+    for s in (-1, 1):
+        _chain(b, [(s * 0.42, 1.07, 0.93), (s * 0.56, 0.92, 0.72), (s * 0.79, 0.73, 0.70), (s * 1.02, 0.46, 0.93)], 0.24, long=0.33, r=0.040)
+    for s in (-1, 1):
+        b.box((0.14, 1.20, 0.16), (s * 0.84, 0, 0.36), mat="cast", ch=0.02)
+        for y in (-0.37, 0.37):
+            b.rod((s * 0.74, y, 0.31), (s * 1.11, y, 0.31), 0.06, 8, "steel")
+    # Mast step: two cheeks with the pin through them.
+    for s in (-1, 1):
+        cheek = [(-0.46, 0.90), (0.34, 0.90), (0.16, 1.40), (-0.02, 1.52), (-0.28, 1.52), (-0.40, 1.36)]
+        b.plate(cheek, 0.09, Matrix(((0, 0, 1, s * 0.27), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "cream", 0.015, edge=0.03)
+        b.disc((s * 0.33, -0.15, 1.30), (1, 0, 0), 0.13, 0.06, 12, "brass")
+    b.rod((-0.36, -0.15, 1.30), (0.36, -0.15, 1.30), 0.06, 8, "steel")
+    # Bearings of the winch behind it, with a boiler plate between.
+    for s in (-1, 1):
+        cheek = [(-1.36, 0.80), (-0.72, 0.80), (-0.84, 1.48), (-0.94, 1.58), (-1.16, 1.58), (-1.26, 1.48)]
+        b.plate(cheek, 0.08, Matrix(((0, 0, 1, s * 0.50), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "petrol", 0.015, edge=0.03)
+        b.disc((s * 0.56, -1.05, 1.36), (1, 0, 0), 0.12, 0.08, 12, "brass")
+    b.box((1.06, 0.62, 0.30), (0, -1.02, 0.78), mat="cast", ch=0.03)
+    b.lathe([(0, 0.085), (0.62, 0.085), (0.62, 0.13), (0.76, 0.13), (0.76, 0.07), (0.60, 0.06)], (-0.72, -0.52, 0.92), None, 10, "rust")
+    m.socket("Exhaust", (-0.72, -0.52, 1.70), "AnchorDeck", (0, 0, 1))
+    b.grease((0, -0.15, 1.30), 0.5)
+    b.grease((0, -1.05, 1.36), 0.5)
+    for name, s, y in (("WheelFL", -1, 0.37), ("WheelFR", 1, 0.37), ("WheelBL", -1, -0.37), ("WheelBR", 1, -0.37)):
+        w = m.part(name, (s * 1.00, y, 0.31), "AnchorDeck")
+        w.spoked((s * 1.00, y, 0.31), (1, 0, 0), 0.31, 0.16, 4, "steel", tyre="cast", hub=0.10, rim=0.08, segs=14)
+        m.roll(name, 0.31)
+
+    # The drum. Cream arms on its dark cheeks show how it turns.
+    d = m.part("AnchorDrum", (0, -1.05, 1.36), "AnchorDeck")
+    d.rod((-0.62, -1.05, 1.36), (0.62, -1.05, 1.36), 0.06, 8, "steel")
+    wound = [(0, 0)]
+    for i in range(5):
+        wound += [(0.62 * i / 5, 0.27), (0.62 * (i + 0.5) / 5, 0.33)]
+    d.lathe(wound + [(0.62, 0.27), (0.62, 0)], (-0.31, -1.05, 1.36), (1, -1.05, 1.36), 14, "cast", smooth=70, wear=0.4)
+    for s in (-1, 1):
+        d.disc((s * 0.37, -1.05, 1.36), (1, 0, 0), 0.46, 0.06, 18, "cast")
+        for i in range(3):
+            g = math.tau * i / 3
+            y, z = math.cos(g), math.sin(g)
+            d.beam((s * 0.425, -1.05 + 0.10 * y, 1.36 + 0.10 * z), (s * 0.425, -1.05 + 0.42 * y, 1.36 + 0.42 * z), 0.13, 0.05, "painted", "cream", ch=0.01, up=(1, 0, 0))
+
+    # The mast stands upright here.
+    head = Vector((0, 0.36, 3.97))
+    a = m.part("AnchorMast", (0, -0.15, 1.30), "AnchorDeck")
+    a.rod((0, -0.15, 1.12), (0, -0.15, 4.11), 0.135, 12, "timber", r2=0.095)
+    for z, r in ((1.34, 0.155), (1.95, 0.148), (2.62, 0.140), (3.35, 0.130)):
+        a.disc((0, -0.15, z), (0, 0, 1), r, 0.09, 12, "cast")
+    a.lathe([(0, 0.135), (0.42, 0.128), (0.42, 0)], (0, -0.15, 2.03), None, 12, "painted", "cream")
+    a.lathe([(0, 0.128), (0.42, 0.120), (0.42, 0)], (0, -0.15, 2.63), None, 12, "painted", "petrol")
+    # Its head: a short bracket to the front with the chain wheel in it, clear of the mast by a hand.
+    for s in (-1, 1):
+        cheek = [(-0.30, 3.67), (-0.02, 3.67), (0.46, 3.91), (0.50, 4.11), (0.36, 4.31), (0.10, 4.35), (-0.30, 4.17)]
+        a.plate(cheek, 0.06, Matrix(((0, 0, 1, s * 0.15), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "cream", 0.012, edge=0.03)
+    a.disc((0, 0.26, 4.11), (1, 0, 0), 0.17, 0.12, 14, "steel")
+    a.rod((-0.21, 0.26, 4.11), (0.21, 0.26, 4.11), 0.045, 8, "brass")
+    # The chain comes up the back of the mast and over the wheel.
+    _chain(a, [(0, -0.33, 1.42), (0, -0.29, 3.95), (0, -0.10, 4.27)], 0.36, long=0.47, r=0.036)
+
+    # What hangs from it: a stub of chain, and on that the anchor.
+    h = m.part("AnchorChain", head, "AnchorMast")
+    _chain(h, [head + Vector((0, 0, 0.06)), head - Vector((0, 0, 0.62))])
+    ring = head - Vector((0, 0, 0.78))
+    n = m.part("AnchorIron", ring, "AnchorChain")
+    with n.on(Matrix.Translation(ring) @ Matrix.Scale(1.2, 4)):
+        n.tube([(0.13 * math.cos(math.tau * i / 8), 0, -0.02 + 0.13 * math.sin(math.tau * i / 8)) for i in range(8)], 0.04, 5, "steel", close=True, wear=0.7)
+        n.beam((0, 0, -0.10), (0, 0, -1.20), 0.17, 0.14, "cast", ch=0.03, up=(0, 1, 0))
+        n.rod((0, -0.27, -0.26), (0, 0.27, -0.26), 0.055, 8, "timber")
+        for s in (-1, 1):
+            n.disc((0, s * 0.27, -0.26), (0, 1, 0), 0.075, 0.06, 8, "cast")
+            n.tube([(0, 0, -1.22), (s * 0.24, 0, -1.17), (s * 0.42, 0, -1.00), (s * 0.52, 0, -0.76)], [0.13, 0.115, 0.10, 0.06], 7, "cast", wear=0.5)
+            # A fluke is a barb from the front and a spade from the side.
+            barb = [(0.55, -0.98), (0.62, -0.56), (0.30, -0.76), (0.36, -0.94)]
+            n.plate([(s * u, v) for u, v in barb], 0.10, Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "steel", 0, 0.015, edge=0.03)
+            up, out = Vector((s * 0.16, 0, 0.99)).normalized(), Vector((0, 1, 0))
+            palm = Matrix((out, up, out.cross(up))).transposed().to_4x4()
+            palm.translation = (s * 0.50, 0, -0.80)
+            n.plate([(-0.17, -0.14), (0.17, -0.14), (0.15, 0.06), (0.0, 0.26), (-0.15, 0.06)], 0.05, palm, "steel", 0, 0.012, edge=0.04)
+        n.lathe([(0, 0), (0.05, 0.11), (0.16, 0.14), (0.24, 0.10)], (0, 0, -1.38), None, 8, "cast", wear=0.7)
+
+    m.lamp("AnchorDeck", (-0.68, 0.62, 1.50), (0, 1, -0.05), 1.30, (-0.60, 0.50, 1.00))
+    m.socket("Muzzle", ring, "AnchorChain", (0, 0, -1))
+
+    m.load = "AnchorIron"
+    m.look.append(["load", "AnchorIron", 1.2])
+    m.breaks = [["Part_Deck", "AnchorDeck", 1.8], ["Part_Mast", "AnchorMast", 0.9], ["Part_Drum", "AnchorDrum", 0.8], ["Part_WheelFL", "WheelFL", 0.3], ["Part_WheelFR", "WheelFR", 0.3],
+                ["Part_WheelBL", "WheelBL", 0.3], ["Part_WheelBR", "WheelBR", 0.3]]
+    m.rolling, m.tools = ["Part_Drum", "Part_WheelFL", "Part_WheelFR", "Part_WheelBL", "Part_WheelBR"], ["Part_Mast"]
+
+    def stand(name, deck=((0, 0, 0), (0, 0, 0)), mast=(0, 30, 0), up=0.0, hang=None, drum=0):
+        """The anchor hangs plumb whichever way the mast leans, unless it is told otherwise. `up`: so much chain is in."""
+        moves = {"AnchorDeck": deck, "AnchorMast": ((0, 0, 0), mast), "AnchorDrum": ((0, 0, 0), (drum, 0, 0))}
+        if hang is None:
+            q = (Euler([math.radians(g) for g in deck[1]]).to_matrix() @ Euler([math.radians(g) for g in mast]).to_matrix()).inverted()
+            hang = [math.degrees(g) for g in q.to_euler()]
+        moves["AnchorChain"] = ((0, 0, up), hang)
+        m.pose(name, **moves)
+
+    # In the warning the game turns the anchor round the mast head, from hanging along the mast to straight up on it.
+    # In the blow it is thrown over forward, and while it hauls the stub points down the lane.
+    along = (0, 0, 0)
+    stand("rest")
+    stand("notice", mast=(0, 24, 0), up=0.10)
+    stand("windup", ((0, -0.08, 0), (4, 0, 0)), (10, 0, 0), 0.22, along, -150)
+    stand("release", ((0, 0.04, 0), (-2, 0, 0)), (-34, 0, 0), 0.22, along, -150)
+    stand("strike", ((0, 0.12, 0), (-7, 0, 0)), (-63, 0, 0), 0.0, (170, 0, 0), 0)
+    stand("haul", ((0, 0.10, 0), (-6, 0, 0)), (-54, 0, 0), 0.0, (95, 0, 0), 0)
+    stand("heave", ((0, -0.10, 0), (5, 0, 0)), (-43, 0, 0), 0.0, (73, 0, 0), 0)
+    stand("spent", ((0, -0.06, 0), (6, 0, 4)), (-6, 12, 0), 0.0)
+    stand("work", mast=(0, 18, 0), up=0.20, drum=-90)
+    stand("off", ((0, 0, 0), (-3, 3, 0)), (-40, 26, 0))
+    stand("crouch", ((0.05, 0, 0), (0, 5, 0)), (8, 14, 0))
+    stand("stumble", ((0, 0, 0), (-6, -9, 12)), (-14, 30, 0))
+    stand("wave", ((0, 0, 0), (0, 0, 12)), (0, 14, 0), 0.10)
+    stand("brace", ((0, -0.08, 0), (4, 0, 0)), (14, 20, 0))
+    stand("gather", mast=(0, 12, 0), up=0.18)
+    stand("hang", ((0, 0, 0), (0, 0, -10)), (0, 20, 0))
+    stand("lean", ((0.14, 0, 0), (0, 14, 0)), (0, -8, 0))
+    stand("hop", ((0, 0, 0.14), (6, 5, 0)), (6, 20, 0))
+    stand("open", ((-0.04, 0, 0), (-4, -8, 8)), (-10, 34, 0))
+    stand("dragged", ((0, 0, 0), (0, 0, 0)), (-66, 0, 0), 0.0, along)
+    return m
+
+
+ALL = {f.__name__: f for f in (line_cutter, kite_drone, anchor_crew)}

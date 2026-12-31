@@ -11020,6 +11020,42 @@
    }
   },
   {
+   "id": "machine_anchor_crew.glb",
+   "path": "res://assets/models/machines/anchor_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in anchor_crew.json"
+   }
+  },
+  {
+   "id": "machine_anchor_crew_far.glb",
+   "path": "res://assets/models/machines/anchor_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_anchor_crew_parts.glb",
+   "path": "res://assets/models/machines/anchor_crew_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_boom_tender.glb",
    "path": "res://assets/models/machines/boom_tender.glb",
    "class": "enemy",
@@ -11272,6 +11308,42 @@
    }
   },
   {
+   "id": "machine_kite_drone.glb",
+   "path": "res://assets/models/machines/kite_drone.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in kite_drone.json"
+   }
+  },
+  {
+   "id": "machine_kite_drone_far.glb",
+   "path": "res://assets/models/machines/kite_drone_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_kite_drone_parts.glb",
+   "path": "res://assets/models/machines/kite_drone_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_lamp_swarm.glb",
    "path": "res://assets/models/machines/lamp_swarm.glb",
    "class": "enemy",
@@ -11298,6 +11370,42 @@
   {
    "id": "machine_lamp_swarm_parts.glb",
    "path": "res://assets/models/machines/lamp_swarm_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_line_cutter.glb",
+   "path": "res://assets/models/machines/line_cutter.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in line_cutter.json"
+   }
+  },
+  {
+   "id": "machine_line_cutter_far.glb",
+   "path": "res://assets/models/machines/line_cutter_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_line_cutter_parts.glb",
+   "path": "res://assets/models/machines/line_cutter_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -11514,78 +11622,6 @@
   {
    "id": "machine_ramp_flipper_parts.glb",
    "path": "res://assets/models/machines/ramp_flipper_parts.glb",
-   "class": "machine_parts",
-   "ships": true,
-   "loader": "res://src/presentation/machine_body.gd",
-   "provenance": {
-    "recipe": "tools/blender/machines/build.py",
-    "source": "original",
-    "note": "the named parts that can come off, each about its own middle"
-   }
-  },
-  {
-   "id": "machine_kite_drone.glb",
-   "path": "res://assets/models/machines/kite_drone.glb",
-   "class": "enemy",
-   "ships": true,
-   "loader": "res://src/presentation/machine_body.gd",
-   "provenance": {
-    "recipe": "tools/blender/machines/build.py",
-    "source": "original",
-    "note": "skinned, one bone for each part; poses and pieces in kite_drone.json"
-   }
-  },
-  {
-   "id": "machine_kite_drone_far.glb",
-   "path": "res://assets/models/machines/kite_drone_far.glb",
-   "class": "enemy",
-   "ships": true,
-   "loader": "res://src/presentation/machine_body.gd",
-   "provenance": {
-    "recipe": "tools/blender/machines/build.py",
-    "source": "original",
-    "note": "the crowd's batch, at rest"
-   }
-  },
-  {
-   "id": "machine_kite_drone_parts.glb",
-   "path": "res://assets/models/machines/kite_drone_parts.glb",
-   "class": "machine_parts",
-   "ships": true,
-   "loader": "res://src/presentation/machine_body.gd",
-   "provenance": {
-    "recipe": "tools/blender/machines/build.py",
-    "source": "original",
-    "note": "the named parts that can come off, each about its own middle"
-   }
-  },
-  {
-   "id": "machine_line_cutter.glb",
-   "path": "res://assets/models/machines/line_cutter.glb",
-   "class": "enemy",
-   "ships": true,
-   "loader": "res://src/presentation/machine_body.gd",
-   "provenance": {
-    "recipe": "tools/blender/machines/build.py",
-    "source": "original",
-    "note": "skinned, one bone for each part; poses and pieces in line_cutter.json"
-   }
-  },
-  {
-   "id": "machine_line_cutter_far.glb",
-   "path": "res://assets/models/machines/line_cutter_far.glb",
-   "class": "enemy",
-   "ships": true,
-   "loader": "res://src/presentation/machine_body.gd",
-   "provenance": {
-    "recipe": "tools/blender/machines/build.py",
-    "source": "original",
-    "note": "the crowd's batch, at rest"
-   }
-  },
-  {
-   "id": "machine_line_cutter_parts.glb",
-   "path": "res://assets/models/machines/line_cutter_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -71578,6 +71614,9 @@
   "lunch_tin_string",
   "lunch_tin_string_lod1",
   "lunch_tin_string_lod2",
+  "machine_anchor_crew.glb",
+  "machine_anchor_crew_far.glb",
+  "machine_anchor_crew_parts.glb",
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
@@ -71599,9 +71638,15 @@
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",
+  "machine_kite_drone.glb",
+  "machine_kite_drone_far.glb",
+  "machine_kite_drone_parts.glb",
   "machine_lamp_swarm.glb",
   "machine_lamp_swarm_far.glb",
   "machine_lamp_swarm_parts.glb",
+  "machine_line_cutter.glb",
+  "machine_line_cutter_far.glb",
+  "machine_line_cutter_parts.glb",
   "machine_lobber.glb",
   "machine_lobber_far.glb",
   "machine_lobber_parts.glb",

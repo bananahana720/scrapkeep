@@ -356,6 +356,8 @@ func _live_boomerang(lane: Node3D) -> bool:
 				grazed += 1
 		return true
 	returning_disc = true
+	if machine != null:
+		machine.call(&"catches", true)
 	var rfrac := clampf((_t - BOOMERANG_OUT) / BOOMERANG_RETURN, 0.0, 1.0)
 	var home := global_position + Vector3.UP * HEIGHT * body_size
 	var rside := _boom_dir.cross(Vector3.UP).normalized()
@@ -451,6 +453,7 @@ func _rest_disc(home := true) -> void:
 		_disc.position = Vector3(0.0, CREW_HALF + 1.0, 0.0)
 		_disc.basis = Basis.IDENTITY
 		if machine != null:
+			machine.call(&"catches", false)
 			_disc.visible = false
 			if home and _reload >= RELOAD_AFTER + RELOAD_S:
 				machine.call(&"show_load", 1.0)
