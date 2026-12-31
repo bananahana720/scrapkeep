@@ -1,4 +1,4 @@
-# PLANT --plant-shadow -> [enemy_motion: death debris pieces disable shadow casting]
+# PLANT --plant-shadow -> [enemy_motion: only the heaviest piece of a wreck casts a shadow]
 extends SceneTree
 
 const MachineBody := preload("res://src/presentation/machine_body.gd")
@@ -485,11 +485,12 @@ func _check_live_combat_and_vfx() -> void:
 	# A piece's carrier has no mesh of its own and draws nothing.
 	var debris_meshes := scatter.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
 	if T.plant_active("--plant-shadow"):
-		debris_meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var debris_shadow_off := debris_meshes.all(func(m: MeshInstance3D) -> bool:
-		return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	_t.check("enemy_motion: death debris pieces disable shadow casting",
-		not debris_meshes.is_empty() and debris_shadow_off)
+		for m in debris_meshes:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var shadows := debris_meshes.filter(func(m: MeshInstance3D) -> bool:
+		return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
+	_t.check("enemy_motion: only the heaviest piece of a wreck casts a shadow",
+		debris_meshes.size() > 1 and shadows <= 1, "%d of %d pieces" % [shadows, debris_meshes.size()])
 	scatter.free()
 
 	var combat = _game.combat
