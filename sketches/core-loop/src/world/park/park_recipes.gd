@@ -1987,7 +1987,7 @@ static func _baked_hulls(key: String, fit: Array) -> Array:
 		if flat.is_empty():
 			return null
 		var points := PackedVector3Array()
-		var _size := points.resize(flat.size() / 3)
+		var _size := points.resize(floori(flat.size() / 3.0))
 		for i in points.size():
 			points[i] = Vector3(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2])
 		var hull := ConvexPolygonShape3D.new()
