@@ -9,6 +9,8 @@ extends Node3D
 #   height, foot, lean         face height, radius of the rounded foot, how far the top hangs over
 #   taper_m                    length over which the end sinks away, 0 where it stands against something
 #   end_share                  how much of the wall is left at that end, 0 to 1 (0 unless given)
+#   nose_m                     how far the end runs on, down to a point in the ground: for an end that a ball rolls past
+#                              (0 unless given: the end is cut square, against something)
 #   rise_m                     length over which the start grows out of the ground, as a bank a ball rides over
 #                              and never as a step it hits (0 unless given: the wall stands at once)
 #   grip                       the face's friction, 0 where a ball pressed against it must still slide on
@@ -91,7 +93,14 @@ func build(spec: Dictionary, ground: Callable) -> void:
 		else:
 			rock.join(last, row, Vector2(s - length / steps, s), turn < 0.0, false)
 		last = row
-	rock.join(last, _shut(last), Vector2(length, length + BACK_M), turn < 0.0, false)
+	var tip := _shut(last)
+	var nose := float(spec.get("nose_m", 0.0))
+	if nose > 0.0:
+		var under := middle + out.rotated(Vector3.UP, turn + signf(turn) * nose / radius) * (radius + BACK_M * 0.25)
+		var on_land: Vector3 = ground.call(under.x, under.z, 0.0)
+		under.y = on_land.y
+		tip.fill(Vector3(under.x, minf(under.y, floors[steps]) - SUNK_M, under.z))
+	rock.join(last, tip, Vector2(length, length + BACK_M), turn < 0.0, false)
 	add_child(rock.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, float(spec.get("grip", -1.0))))
 	add_child(SweptRock.view("Face", [rock.arrays()]))
 
