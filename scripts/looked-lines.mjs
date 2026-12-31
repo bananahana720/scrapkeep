@@ -2,24 +2,34 @@ import path from "node:path";
 
 const GAME = "sketches/core-loop/";
 const PICTURE =
-  /^assets\/.+\.(?:gdshader|gdshaderinc|glb|png|jpg|webp|svg|exr|hdr|tres|tscn|res|bin|heights)$/;
+  /^assets\/.+\.(?:gdshader|gdshaderinc|glb|png|jpg|webp|svg|exr|hdr|tres|tscn|res|bin|heights|ttf|otf)(?:\.import)?$/;
+const SETTINGS = /^(?:main\.tscn|project\.godot)$/;
 const SHADER = /^src\/.+\.(?:gdshader|gdshaderinc|tscn|heights)$/;
 const DRAWS = /^src\/(?:presentation|ui)\/.+\.gd$/;
 const HEARD = /(?:^|[/_])(?:audio|sfx|music|sound|synth|foley|mix|harmony|voice)/;
+const COLOURS =
+  /\bColor8?\(|set_shader_parameter|\b(?:albedo|emission|modulate|light_energy|light_color)/;
+const NOTHING = /^nothing to see, \S+/;
 const ROLE_AND_WHAT = /^[^,:]{3,40}[,:]\s*\S+(?:\s+\S+){2,}/;
 
 // quirk: a baked map is a look, because the player sees another place; a bake that changes nothing to see says so in a "Not-looked:" line.
 export function isLook(file) {
   const inside = file.startsWith(GAME) ? file.slice(GAME.length) : "";
-  if (PICTURE.test(inside) || SHADER.test(inside)) return true;
+  if (PICTURE.test(inside) || SHADER.test(inside) || SETTINGS.test(inside)) return true;
   return DRAWS.test(inside) && !HEARD.test(inside);
+}
+
+// quirk: code anywhere in the game sets colours, so there the changed lines decide, not the folder.
+export function setsColours(old, now) {
+  const [before, after] = [old, now].map((text) => new Set(text.split("\n")));
+  return [...before.symmetricDifference(after)].some((line) => COLOURS.test(line));
 }
 
 export function lookLines({ text, files }) {
   return [...text.matchAll(/^(Not-l|L)ooked: *(\S.*)$/gm)].map(([, kind, say]) => {
     const isSeen = kind === "L";
     const isFull = isSeen ? ROLE_AND_WHAT.test(say) : /\S\s+\S/.test(say);
-    return { isSeen, isFull, say: say.trim(), files };
+    return { isSeen, isFull, isNothing: !isSeen && NOTHING.test(say), say: say.trim(), files };
   });
 }
 
@@ -57,18 +67,24 @@ const grouped = (rows) => {
 };
 
 export function judgeLooks(files, commits, bareCode) {
-  const isSame = ({ file, old, now }) =>
-    /\.(?:gd|gdshader|gdshaderinc)$/.test(file) && bareCode(file, old) === bareCode(file, now);
+  const isSeenChange = ({ file, old, now }) => {
+    if (!/\.(?:gd|gdshader|gdshaderinc)$/.test(file)) return isLook(file);
+    const [before, after] = [bareCode(file, old), bareCode(file, now)];
+    if (before === after) return false;
+    return isLook(file) || (file.startsWith(`${GAME}src/`) && setsColours(before, after));
+  };
   const rows = files
-    .filter((change) => isLook(change.file) && !isSame(change))
+    .filter(isSeenChange)
     .map(({ file }) => ({ file, line: lineFor(file, commits) }));
   const full = rows.filter(({ line }) => line?.isFull);
   const bare = rows.filter(({ line }) => !line?.isFull);
-  const notSeen = full.filter(({ line }) => !line.isSeen);
+  const nothing = full.filter(({ line }) => line.isNothing);
+  const notSeen = full.filter(({ line }) => !line.isSeen && !line.isNothing);
   const says = [
     ...grouped(full.filter(({ line }) => line.isSeen)).map(
       (say) => `says it was looked at: ${say}`,
     ),
+    ...grouped(nothing).map((say) => `says there is nothing to see: ${say}`),
     ...grouped(notSeen).map((say) => `not checked by eye: ${say}`),
   ];
   if (bare.length === 0) return { ok: true, says, notSeen: notSeen.length };
@@ -81,6 +97,7 @@ export function judgeLooks(files, commits, bareCode) {
     `looked fail: ${names} can change what the player sees, and ${why}. Look at it, then write in a commit message:
   Looked: <role>, <what, and which moments>      Looked: fresh reviewer, lamp.gd before, during and after the flash
   Not-looked: <why>                               Not-looked: this machine cannot draw it
+  Not-looked: nothing to see, <why>               Not-looked: nothing to see, only a type
 A line speaks for the files of its own commit and for the files or folders it names, as they were then.
 These messages are public: a role, never a name or a machine, and nothing of the story.`,
   );

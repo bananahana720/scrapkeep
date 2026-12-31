@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { rangeCommits } from "./lib/git.mjs";
 import { isLook, judgeLooks, lineFor } from "./looked-lines.mjs";
 import { bareCode } from "./prove-check.mjs";
 
@@ -58,9 +63,69 @@ test("comments and sentences are no look, sound is none, a baked map is one", ()
     "assets/models/pilot.glb",
     "src/ui/card.gd",
     "src/boss/a.gdshader",
+    "assets/fonts/Kalam-Regular.ttf",
+    "assets/models/pilot.glb.import",
+    "project.godot",
+    "main.tscn",
   ];
   for (const file of looks) assert.equal(isLook(game + file), true, file);
   const none = ["src/presentation/sfx_bank.gd", "src/core/clock.gd", "tests/lamp_test.gd"];
-  for (const file of [...none, "assets/sfx/hit.wav"])
+  for (const file of [...none, "assets/sfx/hit.wav", "assets/sfx/hit.wav.import"])
     assert.equal(isLook(game + file), false, file);
+});
+
+test("code outside the drawing folders counts when a line that sets a colour changes", () => {
+  const palette = `${game}src/core/palette.gd`;
+  const red = change(palette, 'const RED := Color("f00")', 'const RED := Color("f30")');
+  assert.equal(judge([red], commit("a", palette)).ok, false);
+  const other = change(
+    palette,
+    'const RED := Color("f00")\nvar a = 1',
+    'const RED := Color("f00")',
+  );
+  assert.equal(judge([other], commit("a", palette)).ok, true);
+});
+
+test("nothing to see: it says why, passes, and does not join the unchecked", () => {
+  const out = judge([change(lamp)], commit("a\n\nNot-looked: nothing to see, only a type", lamp));
+  assert.deepEqual([out.ok, out.notSeen], [true, 0]);
+  assert.match(out.says[0], /^says there is nothing to see: lamp\.gd/);
+  const bare = judge([change(lamp)], commit("a\n\nNot-looked: nothing to see", lamp));
+  assert.equal(bare.notSeen, 1);
+});
+
+test("a look changed by hand while joining two branches needs a line after the join", () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "looked-"));
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  const save = (glowText, message, file = "glow") => {
+    writeFileSync(path.join(cwd, file), glowText);
+    git("add", ".");
+    git("commit", "-qm", message);
+  };
+  try {
+    git("init", "-qb", "trunk");
+    save("one\n", "start");
+    git("switch", "-qc", "mine");
+    save("two\n", "mine\n\nLooked: author, glow before and after");
+    git("switch", "-q", "trunk");
+    save("three\n", "theirs");
+    git("switch", "-q", "mine");
+    assert.throws(() => git("merge", "-q", "trunk"));
+    save("four\n", "join");
+    assert.equal(lineFor("glow", rangeCommits("trunk", { cwd, merges: true })), null);
+    assert.notEqual(lineFor("glow", rangeCommits("trunk", { cwd })), null);
+    save("x", "note\n\nLooked: author, glow before and after", "note");
+    assert.notEqual(lineFor("glow", rangeCommits("trunk", { cwd, merges: true })), null);
+    git("switch", "-q", "trunk");
+    save("y", "elsewhere", "other");
+    git("switch", "-q", "mine");
+    git("merge", "-q", "trunk");
+    assert.notEqual(lineFor("glow", rangeCommits("trunk", { cwd, merges: true })), null);
+  } finally {
+    rmSync(cwd, { recursive: true });
+  }
 });

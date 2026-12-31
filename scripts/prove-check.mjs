@@ -24,6 +24,7 @@ Park maps and scenes count as code. Changes to comments and to sentences in quot
 A change to what the player sees also needs somebody who looked at it, or a word on why nobody could:
   Looked: fresh reviewer, idle_loop from the front at a quarter of the speed, both sides of the seam
   Not-looked: this machine cannot draw it
+  Not-looked: nothing to see, only a type
 It is a claim, so it is printed as one. A change after it needs a new line.
 
 A test that is red only because it calls something the change adds is let through, labelled WEAK, not proven.
@@ -289,7 +290,9 @@ async function main(argv) {
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
   const commits = rangeCommits(base, { cwd: root });
-  const looks = values.godot ? { ok: true, says: [] } : judgeLooks(files, commits, bareCode);
+  const looks = values.godot
+    ? { ok: true, says: [] }
+    : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
   for (const say of looks.says) console.log(say);
   if (looks.notSeen > 0 && process.env.GITHUB_ACTIONS)
     console.log(`::warning title=Not checked by eye::${looks.notSeen} file(s), see the log`);
