@@ -1,7 +1,9 @@
+# smoke: fixed-fps=90 (one picture for each step: the hook looks for its aim once a picture, and a slow machine put a whole wait of four steps into one)
 extends SceneTree
 
 const AimPose := preload("res://tools/support/aim_pose.gd")
 const Game := preload("res://src/game.gd")
+const T := preload("res://tests/support/t.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -61,6 +63,8 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("harpoon_canon_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

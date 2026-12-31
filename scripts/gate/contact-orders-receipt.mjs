@@ -9,7 +9,7 @@ export const PINNED_SETS = 5;
 export const MODE = "block";
 export const PLANT_ENV = { CONTACT_PLANT: "nosort" };
 export const EXCLUDED =
-  "not claimed: a pickup with any damage in the same tick ends in a state that depends on which lands first (the scrap armours the hull against any damage; the test tries a hazard); whether a same-tick pickup always lands first is a design call waiting on Andrew";
+  "not claimed: a pickup with any damage in the same tick ends in a state that depends on which lands first (the scrap armours the hull against any damage; the test tries a hazard); a machine's hit told before the crash slides off the ball's speed, so those orders are compared among themselves, and the test proves on real physics that the game tells the crash first; whether a same-tick pickup always lands first is a design call waiting on Andrew";
 
 const jsonLine = (text, tag) => {
   const line = text.split("\n").find((l) => l.startsWith(`${tag} {`));
