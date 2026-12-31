@@ -5,7 +5,9 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 
 # The goal lamp at the edge of the picture keeps one goal: it does not flicker between two that are
 # about as far, does not turn back to a place the ball has just rolled past, and an announced event
-# never takes it. The goal line waits while nobody can see it.
+# never takes it. The goal line waits while nobody can see it, and is not read twice for one goal.
+#
+# PLANT --plant-says-it-twice -> [the same goal behind a card is no news]
 
 const SIZE := Vector2(1280.0, 720.0)
 
@@ -100,5 +102,26 @@ func _run() -> void:
 	line.unseen = false
 	line._process(ObjectiveView.SAY_S + ObjectiveView.FADE_S)
 	_t.check("and goes once it has been read", not line.saying())
+	# A card takes the line away for two seconds and gives the same goal back.
+	line.remembers = "--plant-says-it-twice" not in OS.get_cmdline_user_args()
+	line.set_objective("", "", Color.WHITE)
+	line.set_objective("", "Find the Warden", Color.WHITE)
+	@warning_ignore("return_value_discarded")
+	_t.check("the same goal behind a card is no news", not line.saying())
+	line.set_objective("", "Clear the outpost", Color.WHITE)
+	line._process(1.0)
+	line.set_objective("", "", Color.WHITE)
+	line._process(60.0)
+	line.set_objective("", "Clear the outpost", Color.WHITE)
+	line._process(ObjectiveView.SAY_S - 1.5)
+	var rest := line.saying()
+	line._process(ObjectiveView.FADE_S + 0.6)
+	@warning_ignore("return_value_discarded")
+	_t.eq("one cut off by a card is read to its end, and no longer", [rest, line.saying()], [true, false])
+	line.set_objective("", "", Color.WHITE)
+	line.forget()
+	line.set_objective("", "Clear the outpost", Color.WHITE)
+	@warning_ignore("return_value_discarded")
+	_t.check("in the next park it is said again", line.saying())
 	line.free()
 	quit(_t.verdict())

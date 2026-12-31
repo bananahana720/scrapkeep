@@ -20,6 +20,8 @@ const PLANT_STOP_SECONDS := 0.15
 
 var _plant_from := 0.0
 const RECOVER_SECONDS := 0.25
+# The jump key held this long ends the flight. A tap does nothing: it is what a player does who wants to jump.
+const END_HOLD_S := 0.35
 const FLIGHT_SPEED := 18.0
 const FLIGHT_MIN := 1.6
 const FLIGHT_MAX := 3.2
@@ -86,6 +88,9 @@ var _ult_rows := {
 }
 var last_plan := {}
 
+# The jump key was pressed in this flight and is still down, and for how long.
+var _ending := false
+var _end_s := 0.0
 var _phase := IDLE
 var _left := 0.0
 var _plan := {}
@@ -573,6 +578,11 @@ func recall() -> void:
 	_end("recall", true)
 
 
+# How far the hold that ends the flight has come, 0 to 1.
+func end_share() -> float:
+	return clampf(_end_s / END_HOLD_S, 0.0, 1.0) if _phase == FLIGHT else 0.0
+
+
 func bail() -> void:
 	if _phase != FLIGHT:
 		return
@@ -663,6 +673,10 @@ func step(delta: float) -> void:
 				_begin_flight()
 		FLIGHT:
 			if intent.jump_pressed:
+				_ending = true
+			_ending = _ending and intent.jump_held
+			_end_s = _end_s + delta if _ending else 0.0
+			if _end_s >= END_HOLD_S - 0.0001:
 				bail()
 				return
 			_fly(delta)
@@ -677,6 +691,10 @@ func step(delta: float) -> void:
 
 
 func _begin_flight() -> void:
+	# Only a press made in the flight ends it, and the next leg of a flight goes on counting.
+	if _phase != FLIGHT:
+		_ending = false
+		_end_s = 0.0
 	_phase = FLIGHT
 	var leg: Dictionary = _plan["legs"][_leg]
 	_beats = int(leg["beats"])

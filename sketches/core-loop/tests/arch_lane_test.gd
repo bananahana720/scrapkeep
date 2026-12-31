@@ -126,7 +126,8 @@ func _creep(place: String, arch: int, back: bool, mps: float) -> void:
 	var way: Vector3 = offer["facing"] * (-1.0 if back else 1.0)
 	var line: Vector3 = offer["at"]
 	var id: String = offer["part_id"]
-	var from: Vector3 = line - way * 0.15
+	# Half a second before the line: an arch gives nothing to a ball with the hand off that has not headed for it a moment.
+	var from: Vector3 = line - way * mps * 0.5
 	player.reset_to(game.ctx.terrain.drop_point(from.x, from.z, player.tuning.RADIUS + 0.02), way * mps)
 	# A tick for the arch to see the ball there: what counts is its roll, not how it was put down.
 	await physics_frame
