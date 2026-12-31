@@ -483,6 +483,9 @@ static func _weapon_views(part_view: Callable) -> Node3D:
 		view.visible = false
 		out.add_child(view)
 		var part: MeshInstance3D = part_view.call(row.kind, row.part)
+		if part == null:
+			# With the crews' machines switched off there is nothing to tear off.
+			continue
 		view.add_child(part)
 		var box: AABB = part.mesh.get_aabb()
 		var turn := Basis.from_euler(row.turn).scaled(Vector3.ONE * float(row.size) / box.get_longest_axis_size())

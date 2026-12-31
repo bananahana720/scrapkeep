@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/build.gd setup, src/build/torn_tools.gd
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")

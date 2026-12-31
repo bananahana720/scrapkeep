@@ -119,6 +119,14 @@ func strike(enemy: Node3D, kind: String, force: float) -> void:
 			_die(enemy)
 
 
+func pending_strike_source() -> String:
+	return ""
+
+
+func nearest_enemies(at: Vector3, reach: float, limit: int, exclude: Array = []) -> Array[Node3D]:
+	return []
+
+
 func pending_strike_result(enemy: Node3D) -> Dictionary:
 	return _strike.result if _strike.get("enemy") == enemy else {}
 

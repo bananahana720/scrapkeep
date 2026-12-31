@@ -1,4 +1,6 @@
 extends SceneTree
+# slow: every rule of the two tools at 60, 90 and 120 Hz, and a tool lies its whole time
+# guards: src/build/torn_tools.gd
 
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
