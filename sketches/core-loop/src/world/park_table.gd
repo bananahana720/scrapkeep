@@ -5,8 +5,9 @@ extends Node3D
 # A lit shot is a ring of cream arrow heads that point in, set flush like the inserts of a playfield. A made one is a
 # closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
 
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
-const CrowdRhythm := preload("res://src/world/crowd_rhythm.gd")
+const Context := preload("res://src/core/context.gd")
+const Director := preload("res://src/world/director.gd")
+const Horde := preload("res://src/world/horde.gd")
 const Palette := preload("res://src/core/palette.gd")
 const TableRows := preload("res://src/world/table_rows.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
@@ -35,9 +36,21 @@ const DROP_S := 0.18
 const FLASH_S := 0.35
 const BEAT_S := 0.5
 
+# One place and what is drawn there. Without a picture the lights are missing.
+class Shot:
+	var id := ""
+	var at := Vector3.ZERO
+	var inside := false
+	var flash := 0.0
+	var up := 1.0
+	var lit: MeshInstance3D
+	var dark: MeshInstance3D
+	var targets: Array[Node3D] = []
+
+
 var rules: TableRules
-var _ctx: Variant
-var _shots: Array[Dictionary] = []
+var _ctx: Context
+var _shots: Array[Shot] = []
 var _last_ball := Vector3.INF
 var _clock := 0.0
 var _iron := _paint(Color(0.2, 0.2, 0.22))
@@ -54,39 +67,49 @@ static func _paint(color: Color) -> StandardMaterial3D:
 static func rows_in(park: Dictionary) -> Array:
 	if ChallengeDials.f(DIAL) <= 0.0:
 		return []
-	var shots := TableRows.shots_of(park)
-	return [] if shots.is_empty() else [{"shots": shots}]
+	var places := TableRows.shots_of(park)
+	return [] if places.is_empty() else [{"shots": places}]
 
 
-func setup(ctx_ref: Variant, row: Dictionary, draw: bool) -> void:
+func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	name = "ParkTable"
 	top_level = true
 	_ctx = ctx_ref
-	rules = TableRules.new(row.shots.map(func(shot: Dictionary) -> String: return shot.id))
-	for given: Dictionary in row.shots:
-		var at := Vector3(given.at.x, float(given.get("y", _ctx.terrain.height(given.at.x, given.at.y))), given.at.y)
-		var shot := {"id": given.id, "at": at, "inside": false, "flash": 0.0, "up": 1.0}
+	var ids: Array[String] = []
+	var places: Array = row.shots
+	for place: Dictionary in places:
+		var flat: Vector2 = place.at
+		var shot := Shot.new()
+		shot.id = place.id
+		var high: float = place.get("y", _height(flat.x, flat.y))
+		shot.at = Vector3(flat.x, high, flat.y)
 		if draw:
-			shot["lit"] = _light(at, _heads(at))
-			shot["dark"] = _light(at, _band(at))
-			shot["targets"] = _targets(at)
+			shot.lit = _light(shot.at, _heads(shot.at))
+			shot.dark = _light(shot.at, _band(shot.at))
+			shot.targets = _targets(shot.at)
 		_shots.append(shot)
+		ids.append(shot.id)
+	rules = TableRules.new(ids)
 	_show(0.0)
-	_ctx.events.enemy_killed.connect(_on_killed)
-	_ctx.events.crowd_mown.connect(_on_mown)
+	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
+	var _mown := _ctx.events.crowd_mown.connect(_on_mown)
 
 
-func shots() -> Array[Dictionary]:
+func _height(x: float, z: float) -> float:
+	return _ctx.terrain.call(&"height", x, z)
+
+
+func shots() -> Array[Shot]:
 	return _shots
 
 
 func _physics_process(delta: float) -> void:
-	if not _ctx.flow.in_stage():
+	if not _ctx.flow.call(&"in_stage"):
 		_last_ball = Vector3.INF
 		return
-	var rhythm: CrowdRhythm = _ctx.root.world.director.rhythm
-	if rhythm != null:
-		rhythm.shots_call()
+	var crowd: Director = _world().get(&"director")
+	if crowd.rhythm != null:
+		crowd.rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()
 	var before := _last_ball
 	_last_ball = ball
@@ -103,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	var pay := rules.tick(delta)
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
-			_ctx.build.give_cogs(ball, pay)
+			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
 		_ctx.events.table_chain_ended.emit(reached, pay)
 	_tell_phase(phase)
 	_show(delta)
@@ -120,7 +143,7 @@ func thrown(before: Vector3, now: Vector3) -> void:
 			_shoot(shot)
 
 
-func _shoot(shot: Dictionary) -> void:
+func _shoot(shot: Shot) -> void:
 	var phase := rules.phase
 	if not rules.shoot(shot.id):
 		return
@@ -128,7 +151,7 @@ func _shoot(shot: Dictionary) -> void:
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)
 	if rules.all_made():
-		_ctx.build.table_cleared()
+		var _said: Variant = _ctx.build.call(&"table_cleared")
 
 
 func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
@@ -144,22 +167,27 @@ func _on_mown(_at: Vector3, count: int) -> void:
 	_tell_phase(phase)
 
 
+func _world() -> Node:
+	return _ctx.root.get(&"world")
+
+
 func _tell_phase(before: String) -> void:
 	if rules.phase != before:
 		_ctx.events.table_phase.emit(rules.phase)
 		# The horde keeps its own siren, rest and limits. While it rests the mode runs with the machines that are there.
 		if rules.phase == TableRules.MODE:
-			_ctx.root.world.horde.call_horde(_ctx.player.shown_position())
+			var horde: Horde = _world().get(&"horde")
+			var _comes := horde.call_horde(_ctx.player.shown_position())
 		if rules.phase == TableRules.PEAK and not _ctx.given.taken(PIECE % rules.peaks) and rules.peaks <= TableRules.PIECES:
 			_ctx.given.take(PIECE % rules.peaks)
-			_ctx.build.job_paid(_ctx.player.shown_position())
+			var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position())
 
 
 func _show(delta: float) -> void:
 	_clock += delta
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	for shot in _shots:
-		if not shot.has("lit"):
+		if shot.lit == null:
 			return
 		shot.flash = maxf(0.0, shot.flash - delta / FLASH_S)
 		var lit := rules.lit(shot.id)
@@ -183,7 +211,7 @@ func _targets(at: Vector3) -> Array[Node3D]:
 	for i in TARGETS:
 		var turn := TAU * (i + 0.5) / TARGETS
 		var foot := Vector3(at.x + cos(turn) * TARGET_OUT_M, 0.0, at.z + sin(turn) * TARGET_OUT_M)
-		foot.y = _ctx.terrain.height(foot.x, foot.z)
+		foot.y = _height(foot.x, foot.z)
 		var stand := Node3D.new()
 		stand.position = foot
 		add_child(stand)
@@ -237,7 +265,7 @@ func _light(at: Vector3, mesh: ArrayMesh) -> MeshInstance3D:
 func _corner(st: SurfaceTool, at: Vector3, turn: float, far: float, side: float, proud: float) -> void:
 	var out := Vector2(cos(turn), sin(turn))
 	var flat := out * far + Vector2(-out.y, out.x) * side
-	var high: float = _ctx.terrain.height(at.x + flat.x, at.z + flat.y) + proud
+	var high: float = _height(at.x + flat.x, at.z + flat.y) + proud
 	st.add_vertex(Vector3(flat.x, high - at.y, flat.y))
 
 

@@ -22,7 +22,12 @@ static func shots_of(park: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for shot: Variant in of(String(park.get("map", ""))):
 		if shot is Dictionary:
-			out.append({"id": shot.id, "kind": LANE, "at": Vector2(shot.at[0], shot.at[-1])}.merged({"y": shot.at[1]} if shot.at.size() == 3 else {}))
+			var free: Dictionary = shot
+			var spot: Array = free.at
+			var place := {"id": free.id, "kind": LANE, "at": Vector2(spot[0], spot[-1])}
+			if spot.size() == 3:
+				place["y"] = spot[1]
+			out.append(place)
 			continue
 		var id := String(shot)
 		for section: String in SECTIONS:

@@ -2422,7 +2422,8 @@ func _raise_crowd() -> void:
 	light_horde.nip = Callable(spawner, &"crowd_nips") if spawner != null and spawner.has_method(&"crowd_nips") else Callable()
 	light_horde.fell = func(at: Vector3, count: int) -> void:
 		horde.count_fallen(count)
-		ctx.events.crowd_mown.emit(at, count)
+		var bus: GameEvents = ctx.events
+		bus.crowd_mown.emit(at, count)
 		_park_sfx("clank", at, -10.0 + minf(8.0, count), 1.25)
 	light_horde.came_in = horde.count_sent
 	light_horde.way_in = _crowd_way_in
@@ -2490,7 +2491,8 @@ func _step_director(delta: float) -> void:
 	director.charging = stands == "beacon"
 	var pack_mind: Director = director
 	pack_mind.away = stands in ["gates", "launch"]
-	pack_mind.fighting = ctx.flow.big_fight_on()
+	var flow: Node = ctx.flow
+	pack_mind.fighting = flow.call(&"big_fight_on")
 	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
