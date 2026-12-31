@@ -29,6 +29,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
@@ -622,6 +623,9 @@ func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
 	if is_instance_valid(_clips) and _impact_look.has("beat"):
 		_clips.hold_contact(_impact_look.beat.hold)
+		if Thunder.on and Thunder.is_ball(hit) and _impact_look.through and int(_impact_look.beat.rank) >= 2 and _clips.has_method("dent"):
+			@warning_ignore("unsafe_method_access")
+			_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
 	if _reaction_handed:
 		_reaction_handed = false
 		return
