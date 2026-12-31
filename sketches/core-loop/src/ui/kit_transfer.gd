@@ -28,7 +28,6 @@ var _picture: Texture2D
 var _mark: Texture2D
 var _ink := Color.WHITE
 var _t := 0.0
-var _part: Texture2D
 var _family := {}
 # The mark as the poster printed it. A node of its own because ink takes a shader.
 var _print := TextureRect.new()
@@ -58,10 +57,9 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vecto
 	_picture = emblem.get("picture")
 	_mark = emblem.texture
 	_ink = emblem.ink
-	_part = emblem.get("part")
 	_family = emblem.get("family", {})
 	_print.texture = _mark
-	_print.visible = Makers.cards != "" and not _family.is_empty() and _part == null
+	_print.visible = Makers.cards != "" and not _family.is_empty()
 	if card.has_method("picture_rect") and Makers.cards != "":
 		_socket = from * card.picture_rect()
 	show()
@@ -131,15 +129,11 @@ func _drop_part() -> void:
 
 func _thing(at: Vector2, side: float, turn: float) -> void:
 	draw_set_transform(at, turn, Vector2.ONE)
-	var seat := Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side)
-	if _part != null:
-		draw_texture_rect(_part, seat.grow(side * 0.08), false)
-	else:
-		draw_colored_polygon(JobCard.shape(_family.shape, Vector2.ZERO, side * 0.46), _family.ink)
-		_print.size = Vector2.ONE * side * 0.72
-		_print.pivot_offset = _print.size * 0.5
-		_print.position = at - _print.pivot_offset
-		_print.rotation = turn
+	draw_colored_polygon(JobCard.shape(_family.shape, Vector2.ZERO, side * 0.46), _family.ink)
+	_print.size = Vector2.ONE * side * 0.72
+	_print.pivot_offset = _print.size * 0.5
+	_print.position = at - _print.pivot_offset
+	_print.rotation = turn
 	draw_set_transform(Vector2.ZERO)
 
 

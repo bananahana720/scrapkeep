@@ -205,8 +205,6 @@ func _init() -> void:
 	_later.mouse_entered.connect(func():
 		if not _later.disabled:
 			_later.grab_focus())
-	if Makers.cards != "":
-		_later.made_of("tag")
 	_foot.add_child(_later)
 	add_child(_transfer)
 
@@ -547,7 +545,7 @@ func _deal(delta: float) -> void:
 # The line comes down with its posters, passes its place a little and swings out.
 func _let_down(t: float) -> void:
 	for i in _dealing.size():
-		var card = _dealing[i]
+		var card: TreeCard = _dealing[i]
 		card.modulate.a = 1.0
 		var u := clampf(t * 1.12 - i * 0.12, 0.0, 1.0)
 		var back := 1.0 + 2.2 * pow(u - 1.0, 3.0) + 1.2 * pow(u - 1.0, 2.0)
