@@ -1,6 +1,5 @@
 extends "res://src/combat/counter.gd"
 
-const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
@@ -658,7 +657,8 @@ func _fling_plate() -> void:
 	if _plate == null or world_root == null or not is_inside_tree():
 		return
 	var drawn := _plate.mesh != null and not _plate.mesh is PrimitiveMesh
-	var flung := EnemyMotion.fling_plate(_plate_shard() if drawn else null, _plate.global_transform, self, world_root, _real_ball(), _shed_floor())
+	var ground := Callable(terrain, "height") if terrain != null and terrain.has_method("height") else Callable()
+	var flung := EnemyMotion.fling_plate(_plate_shard() if drawn else null, _plate.global_transform, self, world_root, _real_ball(), ground)
 	if flung != null:
 		flung.name = "FlungBrutePlate"
 
@@ -680,8 +680,8 @@ func warm_later() -> Array[Node3D]:
 	var bright := _plate_shard()
 	bright.material_override = _plate.material_override.duplicate()
 	bright.material_override.emission_enabled = not bright.material_override.emission_enabled
-	LoosePaint.wear(shard)
-	LoosePaint.wear(bright)
+	EnemyMotion.dress_loose(shard)
+	EnemyMotion.dress_loose(bright)
 	return [shard, bright]
 
 

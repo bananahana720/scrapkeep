@@ -81,8 +81,14 @@
    "loader": "src/presentation/flume_gate_view.gd",
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
-    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
-   }
+    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 3 draws, 440 tris, shared WebP textures."
+   },
+   "exception": {
+    "tris": 490,
+    "verts": 885,
+    "draws": 3
+   },
+   "exception_why": "Drawn whole. The arm swings on its own beside the two-material sill, so three draws; about a tenth of room."
   },
   {
    "id": "drum_flap_sill_lod1",
@@ -94,7 +100,13 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
-   }
+   },
+   "exception": {
+    "tris": 360,
+    "verts": 695,
+    "draws": 3
+   },
+   "exception_why": "Drawn whole. The same three parts as the near model: the arm swings on its own; about a tenth of room."
   },
   {
    "id": "drum_flap_sill_lod2",
@@ -105,7 +117,7 @@
    "loader": "src/presentation/flume_gate_view.gd",
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
-    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
+    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill, its two near plain colours as one (zero texture bindings)."
    }
   },
   {

@@ -51,19 +51,16 @@ func _answers(touch: SceneTouch, holder: Node3D) -> void:
 	var middle: Vector3 = near.global_transform * near.get_aabb().get_center()
 	var across := holder.global_basis.z if kind != "spin" else holder.global_basis.x
 	var rest := near.basis
-	if kind == "roll":
-		_check(touch.step(STEP, middle, across * 20.0, Tuning.RADIUS).is_empty() and touch.moving() == 0, "%s: the log lies still in its pile" % id)
-		return
 	_check(touch.step(STEP, middle, across * 2.0, Tuning.RADIUS).is_empty(), "%s: a ball that creeps moves nothing" % id)
 	_check(touch.step(STEP, middle + across * 40.0, across * 20.0, Tuning.RADIUS).is_empty(), "%s: a ball far away moves nothing" % id)
 	var struck := touch.step(STEP, middle, across * 20.0, Tuning.RADIUS)
 	_check(struck.size() == 1 and struck[0]["kind"] == kind, "%s: the ball strikes it once" % id)
-	_plays_out(touch, parts, rest, id + " after the ball")
+	_plays_out(touch, parts, rest, kind, id + " after the ball")
 	rest = near.basis
 	var way := (holder.global_basis.z if near.get_aabb().size.x > 0.3 else holder.global_basis.x).normalized()
 	_check(touch.shot(middle - way * 9.0 + Vector3.UP * 9.0, middle + way * 9.0 + Vector3.UP * 9.0).is_empty(), "%s: a shot over it moves nothing" % id)
 	_check(touch.shot(middle - way * 2.0, middle + way * 2.0).size() == 1, "%s: a shot strikes it" % id)
-	_plays_out(touch, parts, rest, id + " after the shot")
+	_plays_out(touch, parts, rest, kind, id + " after the shot")
 	var usual := _under_fire(touch, near, middle, way, 1)
 	var hammered := _under_fire(touch, near, middle, way, 12)
 	_check(hammered <= usual * SceneTouch.FULL_SPEED / SceneTouch.SHOT_SPEED * 1.05, "%s: under steady fire it never jumps (%.2f rad a tick, %.2f after one shot)" % [id, hammered, usual])
@@ -87,7 +84,7 @@ func _under_fire(touch: SceneTouch, part: Node3D, middle: Vector3, way: Vector3,
 	return most
 
 
-func _plays_out(touch: SceneTouch, parts: Array[Node], rest: Basis, label: String) -> void:
+func _plays_out(touch: SceneTouch, parts: Array[Node], rest: Basis, kind: String, label: String) -> void:
 	var furthest := 0.0
 	for i in 900:
 		var _none := touch.step(STEP, Vector3.UP * 900.0, Vector3.ZERO, Tuning.RADIUS)
@@ -95,7 +92,26 @@ func _plays_out(touch: SceneTouch, parts: Array[Node], rest: Basis, label: Strin
 	var same := parts.all(func(part: Node3D) -> bool: return part.basis.is_equal_approx((parts[0] as Node3D).basis))
 	_check(furthest > 0.2, "%s: it moves (%.2f rad)" % [label, furthest])
 	_check(touch.moving() == 0 and same, "%s: it stands still again, alike at every distance" % label)
-	_check((parts[0] as Node3D).basis.is_equal_approx(rest), "%s: it hangs as before" % label)
+	_check((parts[0] as Node3D).basis.is_equal_approx(rest), "%s: it lies or hangs as before" % label)
+	if kind == "roll":
+		_stays_on_the_pile(touch, parts[0], label)
+
+
+# It lies flat on a pile: a corner lifts, and none goes into what is under it.
+func _stays_on_the_pile(touch: SceneTouch, beam: MeshInstance3D, label: String) -> void:
+	var body := beam.get_aabb()
+	var under := (beam.transform * body).position.y
+	var across := beam.global_basis * Vector3.BACK * 2.0
+	var middle := beam.global_transform * body.get_center()
+	var _struck := touch.shot(middle + across, middle - across)
+	var lifted := 0.0
+	var sunk := 0.0
+	for i in 600:
+		var _none := touch.step(STEP, Vector3.UP * 900.0, Vector3.ZERO, Tuning.RADIUS)
+		var now := beam.transform * body
+		sunk = maxf(sunk, under - now.position.y)
+		lifted = maxf(lifted, (beam.transform * body.get_center()).y - under - body.size.y * 0.5)
+	_check(lifted > 0.03 and sunk < 0.001, "%s: it lifts %.2f m and sinks %.3f m into the pile" % [label, lifted, sunk])
 
 
 # The bell over the Flume's trough rings for a rider high on the wall and not for one on the floor.

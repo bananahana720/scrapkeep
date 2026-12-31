@@ -6,7 +6,7 @@ extends SceneTree
 #   auger    the drill turns while the crew waits
 #   teeth    the ground is cut up where the bore will come down, and closes after it
 #   rattle   a hit that leaves the plate on shakes it
-#   plate    a full hit throws the plate, in the paint of a loose piece, and it lands and goes
+#   plate    a full hit throws the plate, in the paint of a loose piece, and it comes to lie on the ground
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -223,16 +223,19 @@ func _drill() -> void:
 	_eq("a full hit throws the plate", plates.size(), 1)
 	_eq("it is off the machine", _on_it(body, ["Part_Shield"]), 0)
 	if plates.size() == 1:
-		var plate: Node3D = plates[0]
+		var plate: MeshInstance3D = plates[0].find_children("*", "MeshInstance3D", true, false)[0]
 		var from := plate.global_position
-		_check("in the paint of a loose piece", plate.is_in_group(LoosePaint.PIECES))
+		var drawn: MeshInstance3D = plate if plate.mesh != null else plate.find_children("*", "MeshInstance3D", true, false)[0]
+		var paint: Material = drawn.material_override if drawn.material_override != null else drawn.get_active_material(0)
+		# A paint that is worn loose already is handed back as it is. Any other comes back as a copy.
+		_check("in the paint of a loose piece", paint != null and LoosePaint.of(paint) == paint and LoosePaint.refused().is_empty())
 		await _frames(15)
 		var went := plate.global_position - from
 		_check("away from the ball", went.length() > 1.5 and went.dot(drill.global_position - player.ball_position()) > 0.0, "%.1f m" % went.length())
 		await _frames(75)
-	_eq("and is gone within a second", _plates().size(), 0)
+		_check("and it lies on the ground, not under it", absf(plate.global_position.y - drill.global_position.y) < 1.5, "%.1f m" % (plate.global_position.y - drill.global_position.y))
 	drill.free()
 
 
 func _plates() -> Array:
-	return root.find_children("*", "Node3D", true, false).filter(func(one: Node) -> bool: return one is EnemyMotion.FlungPlate)
+	return root.find_children("*", "Node3D", true, false).filter(func(one: Node) -> bool: return one.name.begins_with("FlungDrillPlate"))

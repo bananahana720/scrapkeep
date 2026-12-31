@@ -51,6 +51,12 @@ static func faces_of(shape: Shape3D) -> PackedVector3Array:
 	return shape.points if shape.has_meta(TRIANGLES) else PackedVector3Array()
 
 
+## The corners whose faces somebody has to search for, or none: a closed mesh brings its faces along.
+static func corners_to_search(shape: Shape3D) -> PackedVector3Array:
+	var convex := shape as ConvexPolygonShape3D
+	return PackedVector3Array() if convex == null or convex.has_meta(TRIANGLES) else convex.points
+
+
 static func seal_static(body: PhysicsBody3D) -> void:
 	body.set_meta(STATIC_SEALED, true)
 
