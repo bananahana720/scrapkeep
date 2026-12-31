@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-beaten-slips -> [the line that bites holds what was beaten for good]
 # PLANT --plant-calls -> [the call lasts from the first mark to the last burst]
 # PLANT --plant-deaf -> [the shot ends the three, once]
+# PLANT --plant-torn-draws -> [a torn cap draws no mark]
 # PLANT --plant-died-on -> [the call of the flood ends with the player]
 # PLANT --plant-everywhere -> [no threes in this round]
 # PLANT --plant-hush-deaf -> [the whistle ends when he lies open]
@@ -152,6 +153,9 @@ class BadSwing extends Swing:
 
 
 class BadDriver extends Driver:
+	func _draws(i: int) -> bool:
+		return true if T.plant_active("--plant-torn-draws") else super(i)
+
 	func valve_turns() -> bool:
 		return swing.phase == 2 if T.plant_active("--plant-quiet-shot") else super()
 
@@ -622,11 +626,20 @@ func _real() -> void:
 	await _valve(cap)
 	await _shots()
 	await _lies_open()
+	await _torn()
 	await _hidden(3)
 	await _flood()
 	await _ends()
 	game.free()
 	await physics_frame
+
+
+func _torn() -> void:
+	var was: bool = driver.booms.standing[0]
+	driver.booms.standing[0] = false
+	await _frames(2)
+	var _a := t.eq("the pump: a torn cap draws no mark", driver.pressure.caps.has(driver.foot(0)), false)
+	driver.booms.standing[0] = was
 
 
 func _hidden(phase: int) -> void:
