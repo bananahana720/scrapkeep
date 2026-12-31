@@ -21,6 +21,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
+const Horde := preload("res://src/world/horde.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -125,6 +126,8 @@ var ctx
 var terrain
 var flood
 var director
+## The one horde of the game: its call, its signals.
+var horde := Horde.new()
 var events
 var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
@@ -854,7 +857,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		CampWork.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
-	_forget_horde()
+	horde.forget(view)
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -2115,6 +2118,7 @@ func _on_player_blow(blow: Dictionary) -> void:
 
 
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
+	horde.count_fallen(1)
 	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
 
@@ -2202,9 +2206,6 @@ func _hold_crowd() -> void:
 # How long one count of the free machines holds.
 const ATTACKERS_S := 0.1
 var _attackers := 0
-# The rhythm whose horde was told and has not begun yet. A new park has a new one.
-var _horde_told: Director.CrowdRhythm = null
-var _horde_at := Vector3.INF
 var _attackers_until := -1
 
 
@@ -2386,47 +2387,22 @@ func _ball_now() -> Vector3:
 # A horde is told by the siren, by the alarm mast that goes up where its first machine lands, and by a mark at the picture's
 # edge if that place is out of sight.
 func tell_horde() -> void:
-	var crowd: Director = director
-	if crowd.rhythm == null or ctx.calm:
-		_forget_horde()
-		return
-	var bus: GameEvents = ctx.events
-	var drawn: Object = view
 	var ball := _ball_now()
-	var at := crowd.take_horde(Vector2(ball.x, ball.z))
-	if at.is_finite():
-		_horde_told = crowd.rhythm
-		var ground: Object = terrain
-		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
-		_horde_at = place
-		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
-		if drawn != null:
-			drawn.call(&"show_horde", true, place)
-	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
-		if _horde_told == crowd.rhythm:
-			bus.event_started.emit("horde")
-		_forget_horde()
-
-
-# The horde is there, or its park is over: no sign of it stays.
-func _forget_horde() -> void:
-	if _horde_told == null:
-		return
-	_horde_told = null
-	var drawn: Object = view
-	if drawn != null:
-		drawn.call(&"show_horde", false)
+	var ground: Object = terrain
+	horde.step(director, Vector2(ball.x, ball.z), Callable(ground, &"drop_point"), ctx.events, view, ctx.calm)
 
 
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.
 func coming_horde() -> Dictionary:
-	return {"at": _horde_at, "share": _horde_told.sign_share()} if _horde_told != null else {}
+	return horde.coming()
 
 
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
 	director.charging = ctx.flow.state_name() == "beacon"
+	var pack_mind: Director = director
+	pack_mind.away = ctx.flow.state_name() in ["gates", "launch"]
 	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta

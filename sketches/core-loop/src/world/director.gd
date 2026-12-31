@@ -156,6 +156,9 @@ var strike_near := false
 var pack_near := false
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
+## No fight here: the player picks a gate or flies to the next park.
+var away := false
+var _called_to := Vector2.INF
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
 var _horde_spots: Array = []
@@ -612,8 +615,16 @@ func tell_pack(spot: Vector2, ball: Vector2) -> void:
 	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
 
 
+## The next horde comes now, from the side of `at`. False while none can.
+func call_horde(at: Vector2) -> bool:
+	if rhythm == null or not rhythm.bring_forward():
+		return false
+	_called_to = at
+	return true
+
+
 func _rhythm_held() -> bool:
-	return charging or not _held_by.is_empty() or not crowd.is_empty()
+	return away or charging or not _held_by.is_empty() or not crowd.is_empty()
 
 
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
@@ -628,6 +639,10 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 		return
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
+	if _called_to.is_finite() and _called_to.distance_to(then) > 1.0:
+		forward = then.direction_to(_called_to)
+		velocity = forward * maxf(velocity.length(), SLOW + 1.0)
+	_called_to = Vector2.INF
 	var tries := groups * 3
 	var asked := groups
 	while groups > 0 and tries > 0:
