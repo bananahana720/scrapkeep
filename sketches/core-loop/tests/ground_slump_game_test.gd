@@ -1,3 +1,4 @@
+# PLANT --plant-low -> [elapsed 2.0 real rays match the entire ramp, and nothing new lies on it]: the slide lies 5 cm too low
 extends SceneTree
 
 const Sample := preload("res://tests/support/park_sample.gd")
