@@ -177,6 +177,8 @@ var _shards: Array = []
 var _puffs: Array = []
 var _camp_debris: Array = []
 var _blinked_at := -INF
+# The ground's height at (x, z), where whoever builds the pieces knows it.
+var _height := Callable()
 var _dust_clouds: Array = []
 var _active_dust: Array[Shard] = []
 var _active_shards: Array[Shard] = []
@@ -1674,7 +1676,6 @@ func _register(row: Dictionary) -> Piece:
 			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
 	p.fuse_s = float(row.get("fuse_s", 0.0))
-	p.shot_breaks = p.tier == TIER_MIN and p.max_hp <= 0.0 and p.only_by == ""
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))
@@ -1694,6 +1695,8 @@ func _register(row: Dictionary) -> Piece:
 				_animate(p)
 	p.order = _order.size()
 	p.drop_mps = float(row.get("drop_mps", 0.0))
+	p.shot_breaks = bool(row.get("shot_breaks", false)) and p.tier == TIER_MIN and p.max_hp <= 0.0 and p.only_by == "" and p.break_by == "" \
+			and p.drop_mps <= 0.0
 	var box := AABB()
 	var first := true
 	for sx in [-1.0, 1.0]:
@@ -2169,6 +2172,8 @@ func _run_fx(delta: float) -> void:
 		# A plate on its edge stands as high as it is wide, and sinks as it falls over.
 		var lies := absf(cos(cd.node.rotation.x - cd.rest) * cos(cd.node.rotation.z)) if cd.flat else 1.0
 		var under := cd.half_h + PLATE_M * sqrt(maxf(0.0, 1.0 - lies * lies))
+		if cd.flat and _height.is_valid():
+			cd.ground = _height.call(cd.pos.x, cd.pos.z)
 		if cd.pos.y <= cd.ground + under and cd.vel.y < 0.0:
 			cd.pos.y = cd.ground + under
 			var skid := 0.82 if cd.roll else 0.52
@@ -2178,8 +2183,9 @@ func _run_fx(delta: float) -> void:
 				cd.vel.y = 0.0
 			cd.spin *= skid
 			if cd.flat:
-				cd.node.rotation.x = lerp_angle(cd.node.rotation.x, cd.rest + roundf((cd.node.rotation.x - cd.rest) / PI) * PI, 0.3)
-				cd.node.rotation.z = lerp_angle(cd.node.rotation.z, roundf(cd.node.rotation.z / PI) * PI, 0.3)
+				var settle := 1.0 - pow(0.7, delta * 60.0)
+				cd.node.rotation.x = lerp_angle(cd.node.rotation.x, cd.rest + roundf((cd.node.rotation.x - cd.rest) / PI) * PI, settle)
+				cd.node.rotation.z = lerp_angle(cd.node.rotation.z, roundf(cd.node.rotation.z / PI) * PI, settle)
 		cd.node.position = cd.pos
 		cd.node.rotation += cd.spin * delta
 		var fade_from := cd.life * 0.65
@@ -2227,6 +2233,8 @@ func last_shattered_id() -> String:
 
 func _bind(ctx: Variant) -> void:
 	_no_visuals = bool(_ctx_get(ctx, "no_visuals", false))
+	_height = _ctx_get(ctx, "height", Callable())
+	_blinked_at = -INF
 	scrap_cap = int(_ctx_get(ctx, "scrap_cap", SCRAP_CAP))
 	cog_cap = int(_ctx_get(ctx, "cog_cap", COG_CAP))
 	var raw_ctx: Variant = (ctx as Dictionary).get("ctx", ctx) if ctx is Dictionary else ctx

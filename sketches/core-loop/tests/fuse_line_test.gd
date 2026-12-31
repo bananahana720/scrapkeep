@@ -6,11 +6,13 @@ extends SceneTree
 #   a row without a fuse still takes its neighbour along at once;
 #   a drum with a blast hurts the machine beside it once and not the one farther off;
 #   a shot by the player's own hand breaks a piece that a roll would break, and one that a companion fires does not;
+#   drums that go off close together flash once, and not at all for a player who asked for fewer flashes;
 #   the park is torn down while a fuse burns, and nothing in the next one breaks.
 #   a drum that goes off leaves its hull open and low on the ground, throws its lid higher than the ball rolls, and the lid lands flat.
 # And in the Flume's own rows every line reaches its last piece from either end.
 
 const Destructibles := preload("res://src/world/destructibles.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BLAST_M := 6.0
 const TICK := 1.0 / 60.0
 const FUSE_S := 0.09
@@ -89,6 +91,7 @@ func _run() -> void:
 	_blast(mod)
 	_shot(mod)
 	_lid(mod)
+	_flash(mod)
 	mod.teardown()
 	mod.free()
 	_flume_lines()
@@ -122,13 +125,21 @@ func _shot(mod: Destructibles) -> void:
 	heavy["tier"] = 2
 	var gate := _row("gate", 120.0, [], 0.0)
 	gate["only_by"] = "slam"
-	_build(mod, [_row("a", 0.0, [], 0.0), heavy, gate])
+	var grate := _row("grate", 160.0, [], 0.0)
+	grate["drop_mps"] = 10.0
+	var plate := _row("plate", 200.0, [], 0.0)
+	plate["break_by"] = "slam"
+	var rows := [_row("a", 0.0, [], 0.0), heavy, gate, grate, plate]
+	for row: Dictionary in rows:
+		row["shot_breaks"] = true
+	_build(mod, rows + [_row("boss_part", 240.0, [], 0.0)])
 	var _own := mod.on_damage(Vector3(-0.9, 1.0, 0.0), 1.0, 5.0, Destructibles.BY_ITSELF, Vector3.RIGHT)
 	_t.check("a companion's shot leaves it whole", _broken(mod, ["a"]) == 0)
-	for x: float in [0.0, 80.0, 120.0]:
+	for x: float in [0.0, 80.0, 120.0, 160.0, 200.0, 240.0]:
 		var _hit := mod.on_damage(Vector3(x - 0.9, 1.0, 0.0), 1.0, 5.0, "damage", Vector3.RIGHT)
 	_t.check("the player's own shot breaks it", _broken(mod, ["a"]) == 1)
-	_t.check("but nothing heavier, and no gate that asks for a slam", _broken(mod, ["heavy", "gate"]) == 0)
+	_t.check("but nothing heavier, and nothing that asks for a slam or a drop", _broken(mod, ["heavy", "gate", "grate", "plate"]) == 0)
+	_t.check("nor a light piece that some fight or event built", _broken(mod, ["boss_part"]) == 0)
 
 
 # The Flume's own drum row, drawn.
@@ -140,7 +151,8 @@ func _lid(mod: Destructibles) -> void:
 			row = each.duplicate(true)
 	row["at"] = [0.0, 1.16, 0.0]
 	row["sets_off"] = []
-	mod.build([row], {"root": root})
+	var slope := func(x: float, _z: float) -> float: return 0.4 * x
+	mod.build([row], {"root": root, "height": slope})
 	mod.finish_build()
 	_break(mod, String(row["id"]))
 	var lid: Node3D = mod.find_child("Lid", true, false)
@@ -159,7 +171,26 @@ func _lid(mod: Destructibles) -> void:
 		top = maxf(top, lid.global_position.y)
 		still = lid.global_position.y
 	_t.check("it flies up", top > 6.0 and top < 12.0, "%.1f m" % top)
-	_t.check("and comes down flat", still < 0.4 and absf(lid.global_basis.y.normalized().y) > 0.95, "%.2f m up, %.2f" % [still, lid.global_basis.y.normalized().y])
+	_t.check("and comes down flat on a slope", absf(still - 0.4 * lid.global_position.x) < 0.3 and absf(lid.global_basis.y.normalized().y) > 0.95, "%.2f m up, %.2f" % [still, lid.global_basis.y.normalized().y])
+
+
+# Three drums inside a third of a second: one white flash, and none for a player who asked for fewer.
+func _flash(mod: Destructibles) -> void:
+	for spare: bool in [false, true]:
+		FlashGuard.on = spare
+		var rows := [_row("a", 0.0, [], 0.0), _row("b", 40.0, [], 0.0), _row("c", 80.0, [], 0.0)]
+		for row: Dictionary in rows:
+			row["blast_m"] = BLAST_M
+		mod.build(rows, {"root": root})
+		mod.finish_build()
+		var flashes := {}
+		for id: String in ["a", "b", "c"]:
+			_break(mod, id)
+			flashes[mod.get(&"_blinked_at")] = true
+			_wait(mod, 0.1)
+		FlashGuard.on = false
+		flashes.erase(-INF)
+		_t.check("no flash at all" if spare else "one flash for three drums", flashes.size() == (0 if spare else 1), "%d" % flashes.size())
 
 
 func _flume_lines() -> void:
