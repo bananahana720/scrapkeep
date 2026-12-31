@@ -16,6 +16,23 @@
     "draws": 12
    },
    "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
+   "id": "kilns_glass_hall",
+   "path": "res://assets/models/kilns/glass_hall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_works.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glass_hall.py",
+    "note": "The glass hall from within: brick piers and cast-iron columns, pierced ribs, glazing bars, a pot furnace, a bench with its tools, shelves of crates, pipes and ware, and the lamps at the way out."
+   },
+   "exception": {
+    "tris": 40000,
+    "verts": 120000,
+    "draws": 27
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
   }
  ]
 }

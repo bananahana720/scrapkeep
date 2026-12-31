@@ -4,6 +4,7 @@ extends Node3D
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const GlassWare := preload("res://src/presentation/glass_ware.gd")
+const GlassHall := preload("res://src/presentation/glass_hall.gd")
 const GATHER := preload("res://assets/models/kilns/glass_gather.glb")
 const MOLTEN := preload("res://assets/shaders/molten_glass.gdshader")
 
@@ -22,6 +23,7 @@ const BLOWN_FROM := 0.18
 var _bubbles: Array[Dictionary] = []
 var _pieces: Array[GPUParticles3D] = []
 var _next := 0
+var _hall := GlassHall.new()
 
 
 func _ready() -> void:
@@ -29,7 +31,10 @@ func _ready() -> void:
 
 
 # Everything that stays. What comes and goes with its row is made by view(). `ground` gives the height at x and z, if there is any.
-func dress(works: HeatWorks, _ground: Callable) -> void:
+func dress(works: HeatWorks, ground: Callable) -> void:
+	_hall.name = "GlassHall"
+	add_child(_hall)
+	_hall.dress(works.rows, ground)
 	var stands: Array[Transform3D] = []
 	for r in works.rows:
 		if r.kind == "bubble":
@@ -46,12 +51,16 @@ func dress(works: HeatWorks, _ground: Callable) -> void:
 func view(r: Dictionary) -> Node3D:
 	if r.kind == "bubble":
 		return _gather(r)
+	if GlassHall.is_pane(r):
+		return GlassHall.pane(r)
+	if GlassHall.is_bench(r):
+		return GlassHall.bench(r)
 	return null
 
 
 # What gives light besides the rows themselves, as heat_view.gd shares it out.
 func lights() -> Array:
-	return []
+	return _hall.lights()
 
 
 # The foot of a row, on the ground.
@@ -126,7 +135,8 @@ func _shatter(at: Vector3) -> void:
 	out.restart()
 
 
-func show_now(delta: float, _at: Vector3) -> void:
+func show_now(delta: float, at: Vector3) -> void:
+	_hall.show_now(delta, at)
 	for b in _bubbles:
 		var r: Dictionary = b.r
 		var left: MeshInstance3D = b.left

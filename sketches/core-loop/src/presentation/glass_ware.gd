@@ -13,6 +13,9 @@ const IRON_ROUGH := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_roughn
 const TIMBER_ALBEDO := preload("res://assets/textures/pbr/w1_timber_albedo.png")
 const TIMBER_NORMAL := preload("res://assets/textures/pbr/w1_timber_normal.png")
 const TIMBER_ROUGH := preload("res://assets/textures/pbr/w1_timber_roughness.png")
+const SAND_ALBEDO := preload("res://assets/textures/sand_ground/sand_ground_albedo.png")
+const SAND_NORMAL := preload("res://assets/textures/sand_ground/sand_ground_normal.png")
+const SAND_ROUGH := preload("res://assets/textures/sand_ground/sand_ground_roughness.png")
 
 const LAMP := Color(1.0, 0.90, 0.70)
 const LAMP_GLOWS := 2.2
@@ -25,7 +28,7 @@ const STUFFS := {
 	"fired_brick": ["brick", Color(0.95, 0.68, 0.52), 0.4, 0.0, 1.0],
 	"soot_brick": ["brick", Color(0.46, 0.36, 0.32), 0.4, 0.0, 1.0],
 	"lava_old": ["brick", Color(0.34, 0.35, 0.38), 0.13, 0.0, 1.0],
-	"salt": ["brick", Color(2.3, 2.75, 3.0), 0.09, 0.0, 0.8],
+	"salt": ["sand", Color(1.6, 2.5, 4.9), 0.5, 0.0, 1.0],
 	"lamp_pale": ["timber", LAMP, 0.2, 0.0, 0.5],
 	"clay": ["timber", Color(0.95, 0.80, 0.50), 1.6, 0.0, 1.0],
 }
@@ -33,6 +36,7 @@ const SCANS := {
 	"brick": [FiredClay.ALBEDO, FiredClay.NORMAL, FiredClay.ROUGHNESS],
 	"iron": [IRON_ALBEDO, IRON_NORMAL, IRON_ROUGH],
 	"timber": [TIMBER_ALBEDO, TIMBER_NORMAL, TIMBER_ROUGH],
+	"sand": [SAND_ALBEDO, SAND_NORMAL, SAND_ROUGH],
 }
 
 static var _paints := {}

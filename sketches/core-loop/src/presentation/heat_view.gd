@@ -12,7 +12,6 @@ const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
 const BLUE := Color(0.03, 0.14, 1.0)
-const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
 const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
@@ -104,7 +103,7 @@ func _view(r: Dictionary) -> Node3D:
 	var up := 0.0
 	match r.kind:
 		"melt":
-			color = GLAZE if r.row.get("form", "") == "glass" else WAX
+			color = WAX
 			glow = 0.12
 			if r.row.has("loose"):
 				_door_frame(r, view)
