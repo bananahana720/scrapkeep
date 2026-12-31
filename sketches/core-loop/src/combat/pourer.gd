@@ -123,7 +123,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 func _go_live() -> void:
 	pours += 1
-	slag.run_out(terrain, _start, _heading, grown(LENGTH), grown(WIDTH))
+	slag.run_out(terrain, _mark(), grown(LENGTH), grown(WIDTH))
 	body.burst("timber_dust", _start)
 
 
@@ -133,7 +133,7 @@ func _on_burned(hard: bool, out: Vector3) -> void:
 
 
 func _burn_crew() -> void:
-	for foe in _crew_near(slag.from + _heading * slag.length * 0.5, slag.length):
+	for foe in _crew_near(slag.from + slag.heading * slag.length * 0.5, slag.length):
 		if slag.contains(foe.global_position):
 			_hit_crew(foe, PACK_BURN)
 			_found("slag_spill", foe.global_position)

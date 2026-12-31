@@ -128,6 +128,9 @@ func _jam() -> void:
 	jams += 1
 	broken_by = "jammed"
 	_loaded = 0.0
+	_thrown = -1.0
+	for rock in _rocks:
+		rock.visible = false
 	body.show_load(0.0)
 	body.burst("crack_debris", global_position - global_basis.orthonormalized().z * 1.6 + Vector3.UP, 16)
 	_found("belt_throw", global_position)

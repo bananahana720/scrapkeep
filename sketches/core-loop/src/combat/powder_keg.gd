@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Foe := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
+const MINE := Palette.TURQUOISE
 const RADIUS := 0.5
 const HALF := 0.62
 const REACH := 3.5
@@ -95,7 +96,7 @@ func send(world: Node, to: Vector3, seconds: float, radius: float, damage: float
 	var way := (_to - _from) * Vector3(1.0, 0.0, 1.0)
 	if way.length() > 0.2:
 		_axis = Vector3.UP.cross(way).normalized()
-	_ring = Telegraph.own_ring(world, _terrain, to, radius, REACH, Palette.AMBER) as Telegraph
+	_ring = Telegraph.own_ring(world, _terrain, to, radius, REACH, MINE) as Telegraph
 	set_physics_process(true)
 
 
@@ -119,7 +120,7 @@ func _blow() -> void:
 			if foe != null and not foe.is_dead() and _ring.contains(foe.global_position) and is_instance_valid(_combat):
 				hit = true
 				_combat.call(&"strike", foe, "shell", _damage)
-		show_blast(_combat, _ring.center, _ring.radius, Palette.AMBER)
+		show_blast(_combat, _ring.center, _ring.radius, MINE)
 		_ring.queue_free()
 	if hit:
 		hit_crew.emit(global_position)

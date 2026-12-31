@@ -3,6 +3,7 @@ extends Node3D
 # cools from its edges: what no longer glows no longer burns.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const Reach := preload("res://src/combat/reach.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const SHADER := preload("res://assets/shaders/slag.gdshader")
 
@@ -30,6 +31,8 @@ var age := -1.0
 # Where the ball is. The slag asks on every tick, however seldom its machine is stepped.
 var ball: Callable
 var _terrain: Object
+# The floor its warning covered: over a ledge or behind a wall there was no mark, so no slag lies there.
+var _reach := Reach.new()
 var _floor := HotFloor.new()
 var _touched := false
 var _pack_wait := 0.0
@@ -50,21 +53,26 @@ func _ready() -> void:
 	set_physics_process(false)
 
 
-func run_out(terrain_ref: Object, start: Vector3, way: Vector3, metres: float, across: float) -> void:
+func run_out(terrain_ref: Object, mark: Telegraph, metres: float, across: float) -> void:
 	_terrain = terrain_ref
-	from = start
-	heading = way
+	from = mark.center
+	heading = mark.dir
+	_reach.lay(mark.descriptor(), _ground)
 	length = metres
 	width = across
 	age = 0.0
 	_floor = HotFloor.new()
 	_touched = false
 	_pack_wait = 0.0
-	global_transform = Transform3D(Basis.IDENTITY, start)
+	global_transform = Transform3D(Basis.IDENTITY, from)
 	_lay()
 	visible = true
 	set_physics_process(true)
 	_draw()
+
+
+func _ground(point: Vector3) -> float:
+	return Telegraph.ground_under(_terrain, point)
 
 
 func stop() -> void:
@@ -100,8 +108,8 @@ func contains(point: Vector3) -> bool:
 	var along := flat.dot(heading)
 	if hot_share() <= 0.0 or along < 0.0 or along > front():
 		return false
-	var above: float = point.y - Telegraph.ground_under(_terrain, point)
-	return (flat - heading * along).length() <= width * 0.5 * hot_share() and above > -1.0 and above <= REACH
+	var above: float = point.y - _ground(point)
+	return _reach.reaches(point, _ground) and (flat - heading * along).length() <= width * 0.5 * hot_share() and above > -1.0 and above <= REACH
 
 
 func _physics_process(delta: float) -> void:
@@ -150,12 +158,15 @@ func _lay() -> void:
 			var x := lerpf(-1.0, 1.0, float(col) / ACROSS)
 			var y := length * row / ROWS
 			var at := from + heading * y + side * x * width * 0.5
-			at.y = Telegraph.ground_under(_terrain, at) + LIES_OVER
+			at.y = _ground(at) + LIES_OVER
 			tool.set_normal(Vector3.UP)
 			tool.set_uv(Vector2(x, y))
 			tool.add_vertex(at - from)
 	for row in ROWS:
 		for col in ACROSS:
+			var x := lerpf(-1.0, 1.0, (col + 0.5) / ACROSS)
+			if not _reach.reaches(from + heading * length * (row + 0.5) / ROWS + side * x * width * 0.5, _ground):
+				continue
 			var i := row * (ACROSS + 1) + col
 			for corner: int in [i, i + 1, i + ACROSS + 1, i + 1, i + ACROSS + 2, i + ACROSS + 1]:
 				tool.add_index(corner)

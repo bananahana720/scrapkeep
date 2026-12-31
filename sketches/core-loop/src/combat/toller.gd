@@ -33,7 +33,9 @@ const TIPPED_STUN := 2.6
 const PACE := 4.6
 # So high each half swing goes on the way up, in degrees from hanging. The last one carries it to the stay.
 const CLIMB := [52.0, 104.0, 148.0]
-const DRAG := 0.55
+const DRAG := 0.8
+# Below this height, in degrees, it takes the next pull instead of swinging out.
+const PULLS_AGAIN := 40.0
 # A swing smaller than this stops.
 const STILL := 0.05
 # The clapper hangs in the bell and lags. It strikes when it has swung this far to one side of it.
@@ -157,10 +159,8 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 func _pose() -> void:
 	match swing:
 		Swing.HANGS:
-			if phase == Phase.ROAM and _rest <= 0.0 and not stunned() and not recovering() and target != null and _flat_to_ball().length() < HEARS_M:
-				swing = Swing.RINGS_UP
-				_climbs = 0
-				_turning = -_speed_for(CLIMB[0])
+			if _rings_again():
+				_first_pull()
 		Swing.STANDS:
 			_stood += passed
 			turned = PI - _off_top(warn_seconds) + sin(_stood * 9.0) * 0.012 * _creature_motion()
@@ -179,6 +179,17 @@ func _pose() -> void:
 	body.lend("Part_Stay", swing in [Swing.FALLS, Swing.RINGS_DOWN])
 
 
+func _rings_again() -> bool:
+	return phase == Phase.ROAM and _rest <= 0.0 and not stunned() and not recovering() and target != null and _flat_to_ball().length() < HEARS_M
+
+
+# The first pull at its wheel, always to the same side: three more, and it stands on the other.
+func _first_pull() -> void:
+	swing = Swing.RINGS_UP
+	_climbs = 0
+	_turning = -_speed_for(CLIMB[0])
+
+
 # The speed at the bottom that carries it so many degrees up.
 static func _speed_for(degrees: float) -> float:
 	return 2.0 * PACE * sin(deg_to_rad(degrees) * 0.5)
@@ -192,6 +203,9 @@ func _swing(dt: float) -> void:
 	turned += _turning * dt
 	if swing == Swing.RINGS_DOWN:
 		# It never goes over the top: the wheel's rope holds it.
+		if before > 0.0 and turned <= 0.0 and -_turning < _speed_for(PULLS_AGAIN) and _rings_again():
+			_first_pull()
+			return
 		if absf(turned) < STILL and absf(_turning) < STILL * PACE:
 			swing = Swing.HANGS
 			turned = 0.0
