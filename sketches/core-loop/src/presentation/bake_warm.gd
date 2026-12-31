@@ -678,16 +678,17 @@ func _step_extra(step: Dictionary) -> Node3D:
 				_held[gp] = load(gp)
 			return null
 		"boss_meshes":
-			# What the arena adds is asked for while the park before it still loads, one kind of mesh at a time.
+			# What the arena adds is asked for after all that this park needs itself, one kind of mesh at a time.
 			if ResourceLoader.exists(String(step["path"])):
 				_boss_meshes = _held.get(String(step["path"]), null)
 				if _boss_meshes == null:
 					_boss_meshes = load(String(step["path"]))
 				for i in _boss_meshes.surfaces.size():
-					_extra_queue.push_front({"kind": "boss_mesh", "id": i})
+					_extra_queue.append({"kind": "boss_mesh", "id": i})
 			return null
 		"boss_mesh":
 			_asked_meshes.append(_boss_meshes.ask(int(step["id"])))
+			_line.ask_again()
 			return null
 		"paint":
 			# Never drawn: standing in the world is enough for the shader to compile, off the frame.
