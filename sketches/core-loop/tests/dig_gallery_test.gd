@@ -364,10 +364,10 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: in
 			misses += 1
 	t.check(id + " the ore stays under the rail through the return bends", misses == 0, str(misses))
 	if cages == 0:
-		t.check(id + " the swinging loads stay above the player", clearance > 15.0 and open > 200, "%.1f m, %d of 340 in the open" % [clearance, open])
+		var _clear := t.check(id + " the swinging loads stay above the player", clearance > 15.0 and open > 200, "%.1f m, %d of 340 in the open" % [clearance, open])
 	else:
 		# The whole loop, without the cave's gaps in it, dips to the park's floor in the halls the cave closes off.
-		t.check(id + " planted: loads that hang low are seen", clearance < 5.0, "%.1f m" % clearance)
+		var _seen := t.check(id + " planted: loads that hang low are seen", clearance < 5.0, "%.1f m" % clearance)
 	t.check(id + " ore travels from the high district to the lower mine", area.size.x > 500 and area.size.z > 800 and area.size.y > 16, str(area.size))
 
 
