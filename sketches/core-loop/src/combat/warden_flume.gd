@@ -560,10 +560,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	var rel := ball - pressure.origin
 	var circling := swing.hooked and swing.winds(Vector2(rel.x, rel.z).cross(Vector2(v.x, v.z)))
 	pressure.shows = _shows.bind(w)
-	pressure.caps.clear()
-	for i: int in booms.COUNT:
-		if booms.standing[i]:
-			pressure.caps.append(pressure.origin + booms.horn_point(i).slide(Vector3.UP))
+	pressure.caps.assign(range(booms.COUNT).filter(_draws).map(_foot))
 	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling,
 			swing.ready()):
 		_hurt(w, "burst", Vector3.ZERO)
@@ -589,6 +586,15 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 			_cue(w, "ride")
 			if w.fleet != null:
 				w.fleet.discover("flood_ride", ball)
+
+
+# A torn cap is no goal any more and draws no mark.
+func _draws(i: int) -> bool:
+	return booms.standing[i]
+
+
+func _foot(i: int) -> Vector3:
+	return pressure.origin + booms.horn_point(i).slide(Vector3.UP)
 
 
 # The relief valve beside the pump's neck turns while the three marks come, but not while he lies open.
