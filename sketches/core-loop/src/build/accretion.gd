@@ -10,7 +10,6 @@ const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
-const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 
 signal stood_on_ring(piece: Node3D)
 
@@ -62,6 +61,9 @@ const ASIDE_FAR := deg_to_rad(30.0)
 const ASIDE_MOST := 0.42
 const INNER_EDGE := "inner_edge"
 const SLOPE_FREE := "slope_free"
+# A slope under this one is level ground, and this near to the middle nothing touches it.
+const LEVEL := 0.0005
+const OFF_GROUND_M := 0.99
 # The lean at which the lower row stands as high as the feet of the gun.
 const RISEN := deg_to_rad(20.0)
 const CHUNK_PER_ROOT_SCRAP := 2.2
@@ -353,13 +355,14 @@ func hold_level(level: Basis, gun_turn := NAN, ground := Vector3.UP) -> void:
 # By the steepness alone, whichever way the slope faces: so the parts never jump while the ball turns on it.
 func _lean(face: Vector3) -> Basis:
 	var slope := Vector3.UP.angle_to(face)
-	if slope < CarrierBank.FLAT or _pieces.is_empty():
+	var over := Vector3.UP.cross(face)
+	if over.length() < LEVEL or _pieces.is_empty():
 		return Basis.IDENTITY
 	if is_nan(_slope_free):
 		_slope_free = PI
 		for i in _pieces.size():
 			_slope_free = minf(_slope_free, _free_of(_pieces[i], i))
-	return CarrierBank.basis_for(face, slope - _slope_free)
+	return Basis(over.normalized(), maxf(0.0, slope - _slope_free))
 
 
 # A point beyond the ball's own size meets the ground before the slope is square under it. The part counts at home and
@@ -372,8 +375,8 @@ func _free_of(part: Node3D, index: int) -> float:
 			for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
 				for point in at * _in_part(part, view) * view.mesh.get_faces():
 					var far := point.length()
-					if far > CarrierBank.LIMIT:
-						free = minf(free, Vector3.DOWN.angle_to(point) - acos(CarrierBank.LIMIT / far))
+					if far > OFF_GROUND_M:
+						free = minf(free, Vector3.DOWN.angle_to(point) - acos(OFF_GROUND_M / far))
 		part.set_meta(SLOPE_FREE, maxf(free, 0.0))
 	return part.get_meta(SLOPE_FREE)
 
