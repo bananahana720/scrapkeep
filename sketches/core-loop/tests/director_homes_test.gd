@@ -266,9 +266,11 @@ func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 	return false
 
 
+# Ahead by the road and near in a straight line: a pack sent to a home beyond HOLD_M is taken away as it lands.
 func _window_home(home: Dictionary) -> bool:
-	var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(_at(_sites[home.site]))
-	return ahead >= 60.0 and ahead <= 250.0
+	var at := _at(_sites[home.site])
+	var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(at)
+	return ahead >= 60.0 and ahead <= 250.0 and at.distance_to(_ball) <= Director.HOLD_M
 
 
 func _check_corridor(at: Vector2) -> void:
