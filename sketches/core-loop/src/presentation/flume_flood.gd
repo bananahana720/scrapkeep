@@ -40,6 +40,7 @@ func _init() -> void:
 	_water.shader = preload("res://src/presentation/flume_pool.gdshader")
 	_water.set_shader_parameter("erosion", EROSION)
 	_water.set_shader_parameter("radius", Pressure.SHORE)
+	# danger: the boiling water burns the ball
 	_water.set_shader_parameter("danger_color", Palette.HAZARD)
 	_water.render_priority = -2
 	_pool.name = "Basin"
@@ -48,6 +49,7 @@ func _init() -> void:
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
 	_shore_paint.shader = preload("res://src/presentation/flume_shore.gdshader")
+	# danger: the line up to which the boiling water burns the ball
 	_shore_paint.set_shader_parameter("danger_color", Palette.HAZARD)
 	_shore_paint.set_shader_parameter("top", Pressure.WATER_TOP)
 	_shore.name = "Shore"
@@ -65,6 +67,7 @@ func _init() -> void:
 		mat.set_shader_parameter("erosion", EROSION)
 		mat.set_shader_parameter("top", Pressure.WATER_TOP)
 		mat.set_shader_parameter("vapour", steam)
+		# danger: the wave that throws the ball
 		mat.set_shader_parameter("danger_color", Palette.HAZARD)
 		mat.render_priority = 0 if steam else -1
 		_sheets.append(mat)

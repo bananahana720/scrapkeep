@@ -48,7 +48,7 @@ const SKIRT_RINGS: Array[Vector2] = [Vector2(8.0, -1.0), Vector2(8.0, 3.0), Vect
 const THUD_SPEED := 6.0
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
-const Warden := preload("res://src/combat/warden.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -347,7 +347,9 @@ func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
 	if _takes_line:
 		w.set_meta(Augments.BODY_FROM, grip_foot())
-	_catch(w, dt)
+	var body: Node3D = w
+	var stunned: bool = body.call(&"staggered")
+	_catch(w.fleet.ctx.player, stunned and not _line_on(w), dt)
 	if is_instance_valid(_view):
 		_view.pose(w, self)
 	if gate != null:
@@ -462,10 +464,9 @@ func step(w, dt: float) -> void:
 
 
 # Before the picture is posed, so the horn is solid where it is drawn, however fast it leans.
-func _catch(w: Warden, dt: float) -> void:
-	var pilot: PlayerBall = w.fleet.ctx.player
+func _catch(pilot: PlayerBall, free: bool, dt: float) -> void:
 	var tuning: Tuning = pilot.tuning
-	_thrown = _thrown and w.staggered() and not _line_on(w) and booms.catch(dt, pilot.shown_position() - pressure.origin,
+	_thrown = _thrown and free and booms.catch(dt, pilot.shown_position() - pressure.origin,
 			pilot.state.velocity, tuning.f("gravity"))
 
 
@@ -571,7 +572,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 
 # Whether a place on the floor is in the picture. Whoever backs away from the pump looks at the pump: the way ahead of that
 # ball lies behind the lens.
-func _shows(place: Vector3, w: Warden) -> bool:
+func _shows(place: Vector3, w: Enemy) -> bool:
 	var view: Camera3D = w.get_viewport().get_camera_3d()
 	var ground: RefCounted = w.terrain
 	var mark: Vector3 = ground.call(&"drop_point", place.x, place.z, 0.5)
@@ -730,23 +731,20 @@ func held_pull(w) -> Dictionary:
 	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
 	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
 	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.counts(),
-			"times": pulls_done, "asks": true, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO,
-			"round": _way_round(w) if swing.hooked else Vector3.ZERO}
+			"times": pulls_done, "asks": true, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w.fleet.ctx.player) if swing.hooked and _wrong else Vector3.ZERO,
+			"round": _way_round(w.fleet.ctx.player) if swing.hooked else Vector3.ZERO}
 
 
 # The way the line lets the ball go: round the pump as it winds, or as the ball goes while both ways wind.
-func _way_round(w: Warden) -> Vector3:
-	if swing.turn != 0.0:
-		return _way_back(w)
-	var pilot: PlayerBall = w.fleet.ctx.player
+func _way_round(pilot: PlayerBall) -> Vector3:
 	var out: Vector3 = (pilot.shown_position() - pressure.origin).slide(Vector3.UP).normalized()
 	var across: Vector3 = pilot.planar_velocity().slide(out)
 	return (across.normalized() - out * TURNS_IN).normalized() if across.length() > TURN_SPEED else Vector3.ZERO
 
 
 # From where the ball is, the right way round the pump. The line lets it turn only inwards, so the way leans in.
-func _way_back(w) -> Vector3:
-	var out: Vector3 = ((w.fleet.ctx.player.shown_position() - pressure.origin) * Vector3(1.0, 0.0, 1.0)).normalized()
+func _way_back(pilot: PlayerBall) -> Vector3:
+	var out: Vector3 = ((pilot.shown_position() - pressure.origin) * Vector3(1.0, 0.0, 1.0)).normalized()
 	return (Vector3(-out.z, 0.0, out.x) * swing.turn - out * TURNS_IN).normalized()
 
 
