@@ -9,7 +9,8 @@ const TOKENS = "src/ui/ui_tokens.gd";
 const NUMBER = String.raw`\s*(\d*\.?\d+|\d+\.)\s*`;
 const COLOURS = new RegExp(
   [
-    String.raw`\b(?<alias>\w+)\.(?<name>[A-Z][A-Z_]+)\b`,
+    // quirk: meaningOfMatch reads the word before the dot. Asked for here, it would be tried at every word of the source.
+    String.raw`\.(?<name>[A-Z][A-Z_]+)\b`,
     String.raw`"(?<row>AMBER|HAZARD)"`,
     String.raw`\.of\("(?<meaning>danger)"`,
     String.raw`["'=]#?(?<hex>[0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?["'\]]`,
@@ -65,9 +66,11 @@ export function meaningOf(r, g, b) {
   return readsAmber(...parts) ? "amber" : "";
 }
 
-function meaningOfMatch({ groups, ...found }, line, tokens) {
-  const { alias, name, row, meaning, hex, long, maker } = groups;
+function meaningOfMatch(found, line, tokens) {
+  const { groups } = found;
+  const { name, row, meaning, hex, long, maker } = groups;
   if (name) {
+    const alias = /\w*$/.exec(found.input.slice(Math.max(0, found.index - 9), found.index))[0];
     if (alias === "UiTokens") return tokens.get(name) ?? "";
     return ENGINE_NAMES.has(name) === (alias === "Color") ? (NAMED[name] ?? "") : "";
   }
@@ -75,7 +78,7 @@ function meaningOfMatch({ groups, ...found }, line, tokens) {
   if (meaning) return "red";
   if (hex ?? long) return meaningOf(...fromHex(hex ?? long));
   const scale = maker === "Color8" || maker === ".from_rgba8" ? 255 : 1;
-  const [r, g, b] = [found[8], found[9], found[10]].map((v) => Number(v) / scale);
+  const [r, g, b] = [found[7], found[8], found[9]].map((v) => Number(v) / scale);
   // quirk: a shader's (1, 0, 0) is a direction, and worn edges are baked as (0.88, 0.06, 0). Nobody sees either as red.
   if (b === 0 && g <= 0.16 && (maker.startsWith("vec") || BAKED.test(line))) return "";
   return meaningOf(r, g, b);
@@ -144,7 +147,11 @@ export function lintColourKeeps(rels, read) {
     let lines;
     let danger;
     for (const match of text.matchAll(COLOURS)) {
-      const around = text.slice(text.lastIndexOf("\n", match.index) + 1).split("\n", 1)[0];
+      const end = text.indexOf("\n", match.index);
+      const around = text.slice(
+        text.lastIndexOf("\n", match.index) + 1,
+        end < 0 ? text.length : end,
+      );
       const colour = meaningOfMatch(match, around, tokens);
       if (!colour) continue;
       if (!code) {

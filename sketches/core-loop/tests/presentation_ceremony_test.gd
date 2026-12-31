@@ -1,6 +1,7 @@
 extends SceneTree
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const Codex := preload("res://src/core/codex.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -282,6 +283,9 @@ func _physics_process(_delta: float) -> bool:
 			_game.presentation.flourish.stop_all()
 			# This ball lies still. A player who has never steered would get the driving lesson over the cards.
 			ClearScreen.arrived(_game)
+			# Rammed while it winds up, the chaser shows a trick this player has not seen, and that card can come first.
+			var codex: Codex = _game.codex
+			var _new := codex.mark_discovered("counter_ram")
 			_ceremony = _game.presentation.ceremony
 			_check_unlocks()
 			_ceremony.set_process(false)
