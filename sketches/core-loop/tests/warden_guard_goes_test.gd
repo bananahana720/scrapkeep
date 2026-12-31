@@ -7,8 +7,8 @@ extends SceneTree
 # pay. The crews of the park live on, but what they had begun is called off, and for eight seconds they have their lamps
 # out. They go on moving, and a hit on them counts. Nothing pulls, hits, marks the ground or warns meanwhile. Afterwards they fight again. A pack that
 # presses a ball at rest beside the fallen Warden stops too.
-# PLANT --plant-hold-off -> [nothing marks the ground for eight seconds]
-# PLANT --plant-guard-stays -> [a second later only a crew of the park still stands]
+# PLANT --plant-hold-off -> [120 Hz, a pack round a ball at rest: nothing marks the ground for eight seconds]
+# PLANT --plant-guard-stays -> [120 Hz, his lure runs: a second later only a crew of the park still stands]
 # Evidence limit: the Warden is a second one, set up beside the ball and killed by its own last breath, not by a ram.
 
 const Game := preload("res://src/game.gd")
