@@ -62,12 +62,9 @@ const DEFAULTS := {
 	"hazard.boil_stall_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 	"hazard.boil_from_s_by_stage": [180.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	"hazard.hits_enemies_by_stage": ONES6,
-	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
+	"pilot.win_back_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
-	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 }
-
-const RULED_PILOT := ["pilot.regen_rolling_by_stage"]
 
 static var _overrides := {}
 static var _rung := {}
@@ -111,7 +108,7 @@ static func set_overrides(d: Dictionary, allow_unruled := false) -> void:
 		if not DEFAULTS.has(k):
 			_unknown(k)
 			continue
-		if k.begins_with("pilot.") and not k in RULED_PILOT and not allow_unruled and not _unruled():
+		if k.begins_with("pilot.") and not allow_unruled and not _unruled():
 			_reject(k, "pilot dials are not allowed levers yet (no ruling)")
 			continue
 		var v: Variant = d[key]
@@ -156,7 +153,7 @@ static func parse(spec: String) -> Dictionary:
 		if not DEFAULTS.has(k):
 			_unknown(k)
 			continue
-		if k.begins_with("pilot.") and not k in RULED_PILOT and not _unruled():
+		if k.begins_with("pilot.") and not _unruled():
 			_reject(k, "pilot dials are not allowed levers yet (no ruling); add --tune-unruled to override")
 			continue
 		var raw := pair.substr(eq + 1).strip_edges()

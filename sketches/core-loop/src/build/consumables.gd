@@ -419,7 +419,6 @@ static func fire_w50(cid: String, ctx, combat, at: Vector3) -> Dictionary:
 					var loss := roundf(float(ctx.run.max_hp) * float(row.get("hull_cost_share", 0.05)))
 					if float(ctx.run.hp) > floor_hp:
 						ctx.run.hp = maxf(floor_hp, float(ctx.run.hp) - loss)
-						ctx.run.since_damage = 0.0
 					paid_cost = "hull"
 			if combat != null and combat.get("effects") != null:
 				combat.effects.ring(at, 4.5, row.get("color", Palette.BRASS))

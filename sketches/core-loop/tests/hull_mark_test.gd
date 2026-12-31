@@ -11,7 +11,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 # in calm:
 #   - flag off: a health price marks nothing, and the offer reads as before;
 #   - flag on: the device reads `--marked-hull=on`, the price says "max HP", paying lowers max
-#     hull by the price, regen fills only to the mark, and the build sheet keeps the mark when it
+#     hull by the price, a mend fills only to the mark, and the build sheet keeps the mark when it
 #     re-applies;
 #   - the HUD's hull bar spans the unmarked max and caps at the mark (gauge set_cap);
 #   - a retry's rewind, the entrance doc round trip and its validation carry the mark;
@@ -63,7 +63,6 @@ func _rng() -> RandomNumberGenerator:
 
 func _full(run) -> void:
 	run.hp = run.max_hp
-	run.since_damage = 99.0
 
 
 func _run_checks() -> void:
@@ -97,10 +96,9 @@ func _run_checks() -> void:
 	_check("stake", bool(r.get("ok", false)) and is_equal_approx(HullMark.held(run), cost) and is_equal_approx(run.max_hp, sheet_max - cost),
 		"paid %d: mark %.1f, max %.1f (sheet %.1f)" % [int(cost), HullMark.held(run), run.max_hp, sheet_max])
 
-	# Regen fills only to the mark.
-	run.since_damage = 99.0
-	run.advance(60.0)
-	_check("regen to mark", is_equal_approx(run.hp, run.max_hp) and run.hp < sheet_max - cost + 0.01, "hp %.1f of marked max %.1f" % [run.hp, run.max_hp])
+	# A mend fills only to the mark.
+	run.heal(9999.0)
+	_check("mend to mark", is_equal_approx(run.hp, run.max_hp) and run.hp < sheet_max - cost + 0.01, "hp %.1f of marked max %.1f" % [run.hp, run.max_hp])
 
 	# The sheet re-applies without wiping the mark.
 	_game.build.sheet.apply(tuning, run)

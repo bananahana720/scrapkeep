@@ -99,7 +99,6 @@ func _gauge_at_work(delta: float) -> bool:
 		_late = "mending"
 		_late_s = -1.5
 		run.hp = run.max_hp * 0.6
-	run.since_damage = 99.0 if _late == "mending" else 0.0
 	if _late == "mending":
 		run.hp += run.max_hp * 0.02 * delta
 	var was := _late_s

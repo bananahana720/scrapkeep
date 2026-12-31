@@ -16,11 +16,11 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
-# Each lever and the way a harder rung moves it: up (hits, waits before regen) or down (cadence, regen rate).
+# Each lever and the way a harder rung moves it: up (hits, pace) or down (cadence, health to win back).
 const HARDER_UP := ["mobs.damage_mult", "warden.pulse_damage_mult", "brindle.damage_mult", "waking.damage_mult",
-	"mind.damage_mult", "mobs.elite_rate_mult", "pilot.regen_delay_mult"]
+	"mind.damage_mult", "mobs.elite_rate_mult"]
 const HARDER_DOWN := ["brindle.period_mult", "waking.period_mult", "mind.period_mult", "waking.punish_mult",
-	"mind.punish_mult", "warden.pulse_cycle_mult", "mobs.interval_scale_mult", "pilot.regen_rate_mult"]
+	"mind.punish_mult", "warden.pulse_cycle_mult", "mobs.interval_scale_mult", "pilot.win_back_mult"]
 
 var t := T.new("hard_ladder_test")
 
@@ -54,8 +54,8 @@ func _data() -> void:
 			if d.has(key):
 				t.check("rung %d %s at least as hard" % [rung, key],
 					float(d[key]) >= float(previous[key]) if key in HARDER_UP else float(d[key]) <= float(previous[key]))
-		var regen := d.has("pilot.regen_delay_mult") or d.has("pilot.regen_rate_mult")
-		t.check("rung %d: regen cut on the top rungs only" % rung, not regen or rung >= RunTier.TOP - 1)
+		var cut := d.has("pilot.win_back_mult")
+		t.check("rung %d: less to win back on the top rungs only" % rung, not cut or rung >= RunTier.TOP - 1)
 		var row := RunTier.row(rung)
 		var below := RunTier.row(rung - 1)
 		t.check("rung %d crowd at least the rung below" % rung, float(row.cap_weight) >= float(below.cap_weight))
@@ -65,7 +65,7 @@ func _data() -> void:
 		t.eq("rung %d keeps the hard elite plating" % rung, row.elite_stats, Cards.RUN_TIERS[1].elite_stats)
 		previous = d
 	t.eq("top rung pays the cap", float(RunTier.row(RunTier.TOP).event_core_multiplier), RunTier.PAY_GAIN_CAP)
-	t.check("the top rung cuts regen", RunTier.dials(RunTier.TOP).has("pilot.regen_rate_mult"))
+	t.check("the top rung leaves less to win back", RunTier.dials(RunTier.TOP).has("pilot.win_back_mult"))
 	t.eq("a tier past the top reads the top row", RunTier.row(RunTier.TOP + 3), RunTier.row(RunTier.TOP))
 	# Ruling al: no tier raises enemy health.
 	for row in Park.DEFS:
@@ -95,18 +95,19 @@ func _dials_follow_tier() -> void:
 	t.eq("rung 1 clears them", _dial("mobs.damage_mult"), base_damage)
 	run.run_tier = RunTier.TOP
 	run.run_tier = RunTier.BASE
-	t.eq("the base tier clears them", _dial("pilot.regen_rate_mult"), 1.0)
-	# Regen at the top rung: later and slower than at the base tier, from the same hit.
-	var healed := []
+	t.eq("the base tier clears them", _dial("pilot.win_back_mult"), 1.0)
+	# The same blow, answered at once: the top rung gives half of it back.
+	var won := []
 	for tier_value in [RunTier.BASE, RunTier.TOP]:
 		run.run_tier = tier_value
 		run.hp = run.max_hp * 0.5
-		run.since_damage = 0.0
-		for i in 600:
-			run.advance(1.0 / 60.0)
-		healed.append(run.hp - run.max_hp * 0.5)
-	t.check("top rung regen heals less in 10 s", healed[1] < healed[0] * 0.5, "base %s top %s" % healed)
-	t.check("base regen heals", healed[0] > 0.0)
+		run.win_back.forget()
+		run.win_back.took(30.0, _dial("pilot.win_back_mult"))
+		run.advance(1.0 / 60.0, true)
+		for i in 5:
+			run.answer_blow(Vector3.ZERO)
+		won.append(run.hp - run.max_hp * 0.5)
+	t.check("the top rung wins half as much back", won[0] > 0.0 and is_equal_approx(won[1], won[0] * 0.5), "base %s top %s" % won)
 	run.run_tier = RunTier.BASE
 	ChallengeDials.reset()
 
@@ -161,7 +162,7 @@ func _locked(game) -> void:
 		t.check(label + " has no ladder", card.tier_button(0) == null and card.tier_button(1) == null and not card.ladder_shown())
 		t.check(label + " keeps the reroll", card.reroll_button != null)
 		t.check(label + " reports the same words", card.UNLOCK_WORDS in card.drawn_words()
-			and not Array(card.drawn_words()).any(func(w): return String(w) in ["Tier", "Crowd", "Hits", "Regen", "Pay"]),
+			and not Array(card.drawn_words()).any(func(w): return String(w) in ["Tier", "Crowd", "Hits", "Health", "Pay"]),
 			"words %s" % [card.drawn_words()])
 		if not closed:
 			game.run.close_run_tier()
@@ -184,7 +185,7 @@ func _unlock(game) -> void:
 	t.check("the ladder shows", card.ladder_shown())
 	t.check("one opened rung: pips for the base tier and rung 1 only", card.tier_button(0) != null and card.tier_button(1) != null and card.tier_button(2) == null)
 	# At rest: the word, the selected rung's numeral and the four gauges, counted as the word budget counts.
-	t.eq("the ladder's words at rest", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Regen", "Pay"])
+	t.eq("the ladder's words at rest", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Health", "Pay"])
 	t.check("and no more than the held tier's line, so the ladder costs the page no more words than a held tier does",
 		WordBudget.words_in(" ".join(Array(card.drawn_words()).slice(-6))) <= WordBudget.words_in("Tier 0 held for this run"))
 	t.eq("the card writes no sentence under the tiles", _labels(card), [])
@@ -192,13 +193,13 @@ func _unlock(game) -> void:
 	# The rung looked at (the focus stands in for the mouse here): its numeral, and its contract in words.
 	card.tier_button(1).grab_focus()
 	t.eq("a looked-at rung adds its numeral and its two lines", Array(card.drawn_words()).slice(-9),
-		["Tier", "0", "1", "Crowd", "Hits", "Regen", "Pay", RunTier.threat_text(1), RunTier.pay_text(1)])
-	t.check("rung 1's lines say crowd, pace, plated elite brutes and pay, and no slower regen", "more crowd" in RunTier.threat_text(1)
-		and "shorter intervals" in RunTier.threat_text(1) and "plated elite brutes" in RunTier.threat_text(1) and not "slower regen" in RunTier.threat_text(1))
+		["Tier", "0", "1", "Crowd", "Hits", "Health", "Pay", RunTier.threat_text(1), RunTier.pay_text(1)])
+	t.check("rung 1's lines say crowd, pace, plated elite brutes and pay, and no smaller win back", "more crowd" in RunTier.threat_text(1)
+		and "shorter intervals" in RunTier.threat_text(1) and "plated elite brutes" in RunTier.threat_text(1) and not "less health to win back" in RunTier.threat_text(1))
 	card.tier_button(0).grab_focus()
 	t.eq("the base tier's line", Array(card.drawn_words()).slice(-1), ["The standard shift."])
 	card.tier_button(0).release_focus()
-	t.eq("looking away takes the lines off", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Regen", "Pay"])
+	t.eq("looking away takes the lines off", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Health", "Pay"])
 	_gauges()
 	# A won run on rung 1, through flow's own run end.
 	game.flow.choose_run_tier(1)
@@ -218,7 +219,7 @@ func _unlock(game) -> void:
 	t.check("every rung has a pip", range(RunTier.TOP + 1).all(func(tier): return card.tier_button(tier) != null))
 	card.tier_button(RunTier.TOP).grab_focus()
 	t.check("the top rung's lines disclose it", RunTier.threat_text(RunTier.TOP) in card.drawn_words()
-		and RunTier.pay_text(RunTier.TOP) in card.drawn_words() and "slower regen" in RunTier.threat_text(RunTier.TOP))
+		and RunTier.pay_text(RunTier.TOP) in card.drawn_words() and "less health to win back" in RunTier.threat_text(RunTier.TOP))
 	var picked := []
 	for tier in [2, 5, 0, 3]:
 		card.tier_button(tier).grab_focus()
@@ -365,25 +366,25 @@ func _sorted(values: Array) -> Array:
 
 
 # The gauges (RunTier.meters): the base tier reads at its mark on every gauge; up the ladder the works'
-# gauges and the pay never shrink and regen never grows; the top rung fills crowd, hits and pay.
+# gauges and the pay never shrink and the win back never grows; the top rung fills crowd, hits and pay.
 func _gauges() -> void:
 	var names: Array = RunTier.meters(0).map(func(m): return m["name"])
 	t.eq("four gauges, the works' two then the pilot's two", [names, RunTier.meters(0).map(func(m): return m["yours"])],
-		[["Crowd", "Hits", "Regen", "Pay"], [false, false, true, true]])
+		[["Crowd", "Hits", "Health", "Pay"], [false, false, true, true]])
 	t.check("the base tier reads at its mark", RunTier.meters(0).all(func(m): return is_equal_approx(m["fill"], m["base"])))
 	var ok := true
 	for tier in range(1, RunTier.TOP + 1):
 		var was: Array = RunTier.meters(tier - 1)
 		var now: Array = RunTier.meters(tier)
 		for i in now.size():
-			if now[i]["name"] == "Regen":
+			if now[i]["name"] == "Health":
 				ok = ok and now[i]["fill"] <= was[i]["fill"] + 0.0001
 			else:
 				ok = ok and now[i]["fill"] >= was[i]["fill"] - 0.0001
 			ok = ok and now[i]["fill"] <= 1.0001 and now[i]["fill"] > 0.0
-	t.check("up the ladder crowd, hits and pay never shrink and regen never grows", ok)
+	t.check("up the ladder crowd, hits and pay never shrink and the win back never grows", ok)
 	var top: Array = RunTier.meters(RunTier.TOP)
-	t.check("the top rung fills crowd, hits and pay and cuts regen", [0, 1, 3].all(func(i): return is_equal_approx(top[i]["fill"], 1.0)) and top[2]["fill"] < top[2]["base"],
+	t.check("the top rung fills crowd, hits and pay and cuts the win back", [0, 1, 3].all(func(i): return is_equal_approx(top[i]["fill"], 1.0)) and top[2]["fill"] < top[2]["base"],
 		"top %s" % [top])
 	t.check("rung 1 adds crowd and pay but no harder hits", RunTier.meters(1)[0]["fill"] > RunTier.meters(1)[0]["base"]
 		and is_equal_approx(RunTier.meters(1)[1]["fill"], RunTier.meters(1)[1]["base"]) and RunTier.meters(1)[3]["fill"] > RunTier.meters(1)[3]["base"])
@@ -393,7 +394,7 @@ func _gauges() -> void:
 	# or a line in the contract before this list takes it.
 	var read := ["mobs.damage_mult", "mobs.elite_rate_mult", "mobs.interval_scale_mult", "warden.pulse_damage_mult", "warden.pulse_cycle_mult",
 		"brindle.damage_mult", "brindle.period_mult", "waking.damage_mult", "waking.period_mult",
-		"mind.damage_mult", "mind.period_mult", "pilot.regen_delay_mult", "pilot.regen_rate_mult"]
+		"mind.damage_mult", "mind.period_mult", "pilot.win_back_mult"]
 	var contracted := ["waking.punish_mult", "mind.punish_mult"]
 	var turned := {}
 	for rung in RunTier.LADDER:

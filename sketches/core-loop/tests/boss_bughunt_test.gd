@@ -236,7 +236,7 @@ func _bare_hull_crane_damage_check() -> void:
 		_game.run.mass = 0.0
 		_game.run.scrap = 0
 		_game.run.hp = _game.run.max_hp
-		_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
+		_game.run.advance(DamageRule.BIG_HIT_GAP_S)
 		var committed := _sweep_over_ball(i)
 		var lost: float = _game.run.max_hp - _game.run.hp
 		if T.plant_active("--plant-soft-crane"):
@@ -254,7 +254,7 @@ func _crane_kill_teardown_check() -> void:
 	_boss._next_attack = _boss.clock + 100.0
 	_game.run.mass = 0.0
 	_game.run.scrap = 0
-	_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
+	_game.run.advance(DamageRule.BIG_HIT_GAP_S)
 	_game.run.hp = 1.0
 	var committed := _sweep_over_ball(0)
 	_t.check("W46-S1 killing phase 1 crane hit inside _step_cranes tears down cleanly with store != null",

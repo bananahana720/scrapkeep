@@ -45,7 +45,7 @@ func _initialize() -> void:
 	run.events_won.append("ev1")
 	run.run_time = 42.5
 	run.stage_time = 11.0
-	run.since_damage = 0.5
+	run.win_back.took(30.0)
 	run.retries = 2
 	run.over = true
 	run.anomalies.append({"kind": "drift"})
@@ -104,7 +104,7 @@ func _initialize() -> void:
 	_t.check("events_won resets empty", run.events_won.is_empty())
 	_t.near("run_time resets to 0.0", run.run_time, 0.0)
 	_t.near("stage_time resets to 0.0", run.stage_time, 0.0)
-	_t.near("since_damage resets to 99.0", run.since_damage, 99.0)
+	_t.near("nothing is left to win back", run.win_back.loose, 0.0)
 	_t.eq("retries resets to 0", run.retries, 0)
 	_t.check("over resets to false", not run.over)
 	_t.check("anomalies resets empty", run.anomalies.is_empty())

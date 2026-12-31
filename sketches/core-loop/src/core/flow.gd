@@ -1945,7 +1945,7 @@ func physics_step(delta: float) -> void:
 	if _pick_waits and _start_pick_may_open():
 		show_start_card()
 		return
-	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, big_fight_on())
+	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.FAST)
 	_pay_for_pieces()
 	if state == BEACON or state == GATES or state == LAUNCH:
 		_read_boss_ahead()
@@ -2120,6 +2120,7 @@ func _on_boss_defeated() -> void:
 		_save_profile("profile_door_save")
 	# His blows have taken much of what the Warden before him gave.
 	_lift_weight()
+	ctx.run.heal(ctx.run.max_hp)
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
 
@@ -2451,9 +2452,12 @@ func _unseal() -> void:
 # Once a park, also for a run that was closed before the weight was on the ball.
 func _take_warden_weight() -> void:
 	_weight_wait = 0.0
-	if ctx.given.taken(WARDEN_WEIGHT) or not _lift_weight():
+	if ctx.given.taken(WARDEN_WEIGHT):
 		return
-	ctx.given.take(WARDEN_WEIGHT)
+	# A Warden beaten makes the ball whole again. Between two of them health has to be won.
+	ctx.run.heal(ctx.run.max_hp, _warden_at)
+	if _lift_weight():
+		ctx.given.take(WARDEN_WEIGHT)
 
 
 # At least what the next park's own plan asks for. False where nothing is to be had: runs without scrap, stages without a fight.

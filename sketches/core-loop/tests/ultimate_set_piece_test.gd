@@ -305,7 +305,6 @@ func _run() -> void:
 	_fill()
 	_ult.press(_aim_at(target))
 	await _sim(0.1)
-	# Set right before the hit: the hull regenerates between ticks.
 	run.hp = 50.0
 	var ordinary: float = DamageRule.ordinary(LandingBook.hit_share(run.stage))
 	_combat._on_player_hit(20.0, Vector3.ZERO, "test")

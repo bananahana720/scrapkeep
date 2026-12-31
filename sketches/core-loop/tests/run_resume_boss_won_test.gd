@@ -111,8 +111,10 @@ func _run() -> void:
 	var held_cogs: int = run.cogs
 	var held_parts: Array = Array(run.parts)
 	_game.codex.mark_known("set_piece")
+	run.hp = run.max_hp * 0.3
 	_game.events.boss_defeated.emit()
 	await _frames(60)
+	_report("a beaten boss makes the ball whole", is_equal_approx(run.hp, run.max_hp), "%.1f of %.1f" % [run.hp, run.max_hp])
 	var in_beat: bool = _game.flow.state_name() == "victory"
 	_game.free()
 

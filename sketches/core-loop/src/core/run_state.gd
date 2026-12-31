@@ -3,6 +3,7 @@ extends RefCounted
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
+const WinBack := preload("res://src/core/win_back.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Relics := preload("res://src/build/relics.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -22,8 +23,6 @@ const CONSUMABLE_SLOTS_MAX := 2
 const ONE_SHOT_GUARD := true
 const SCRIPTED_KILL := 9999.0
 const GROWN_BLOW_SHARE := 2.0 / 3.0
-const REGEN_DELAY := 5.0
-const REGEN_RATE := 6.0
 const ESCAPE_LOW_HULL := 0.25
 const ESCAPE_WINDOW_SECONDS := 2.0
 const HEFT_PER_MASS := 1.0 / 450.0
@@ -84,7 +83,7 @@ var run_time := 0.0
 var _tallies := {}
 var _seen_wardens := {}
 var stage_time := 0.0
-var since_damage := 99.0
+var win_back := WinBack.new()
 var _big_hit_wait := 0.0
 var retries := 0
 var over := false
@@ -288,7 +287,7 @@ func begin(chosen_class: Resource) -> void:
 	for key in _tallies:
 		_tallies[key] = 0
 	stage_time = 0.0
-	since_damage = 99.0
+	win_back = WinBack.new()
 	_big_hit_wait = 0.0
 	retries = 0
 	over = false
@@ -343,24 +342,25 @@ func base_max_hp() -> float:
 	return base
 
 
-func advance(delta: float, rolling := true, big_fight := false) -> void:
+func advance(delta: float, fast := false) -> void:
 	if not alive():
 		return
 	run_time += delta
 	stage_time += delta
 	escape_window_left = maxf(0.0, escape_window_left - maxf(0.0, delta))
 	consumable_grace_left = maxf(0.0, consumable_grace_left - maxf(0.0, delta))
-	since_damage += delta
 	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
-	if since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and hp < max_hp and (rolling or not regen_needs_roll()):
-		var share := ChallengeDials.f("pilot.regen_calm_mult")
-		if big_fight:
-			share = minf(share, DamageRule.FIGHT_MEND_SHARE)
-		hp = minf(max_hp, hp + REGEN_RATE * share * ChallengeDials.f("pilot.regen_rate_mult") * delta)
+	win_back.step(delta, fast)
 
 
-func regen_needs_roll() -> bool:
-	return ChallengeDials.by_stage_or("pilot.regen_rolling_by_stage", stage, 0.0) > 0.0
+## A machine took a hard hit from the ball. Soon after its blow, at speed, that knocks health back on.
+func answer_blow(at: Vector3, struck: Object = null, heavy := false) -> void:
+	heal(win_back.hit(struck, heavy), at)
+
+
+static func _dealer_of(blow: Dictionary) -> Object:
+	var by: Variant = blow.get("by")
+	return by as Object if is_instance_valid(by) else null
 
 
 # `weight` is the share of it that stays on the ball: 1.0 for what was the ball's own before.
@@ -851,8 +851,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	var before := hp
 	hp = _after_hit(amount)
 	var hull := before - hp
+	win_back.took(hull, ChallengeDials.f("pilot.win_back_mult"), _dealer_of(blow))
 	_try_death_save()
-	since_damage = 0.0
 	_tell(amount, source, blow, amount, hull)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
@@ -894,7 +894,6 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		share = 1.0 - (1.0 - share) * (1.0 - brace)
 	var deflected: bool = deflect_hook.is_valid() and bool(deflect_hook.call(source))
 	var left := 0.0 if deflected else amount * (1.0 - share)
-	since_damage = 0.0
 	if left <= 0.0:
 		_tell(amount, source, blow.merged({"side": Vector3.INF}, true), 0.0)
 		_try_escape_window()
@@ -922,6 +921,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		metrics["hull_damage"] += hp - after
 		hp = after
 	var hull := before - hp
+	win_back.took(hull, ChallengeDials.f("pilot.win_back_mult"), _dealer_of(blow))
 	_try_death_save()
 	_tell(amount, source, blow, left, hull, absorbed)
 	_try_escape_window()
@@ -1400,7 +1400,7 @@ func restore() -> void:
 	_parts_ref = load("res://src/build/parts.gd")
 	_parts_ref.bind_run(self)
 	stage_time = 0.0
-	since_damage = 99.0
+	win_back.forget()
 	_big_hit_wait = 0.0
 	retries += 1
 	over = false
@@ -1879,7 +1879,7 @@ func from_entrance_doc(doc) -> bool:
 	var v: Array = doc["entry_velocity"]
 	over = false
 	stage_time = 0.0
-	since_damage = 99.0
+	win_back.forget()
 	_big_hit_wait = 0.0
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()

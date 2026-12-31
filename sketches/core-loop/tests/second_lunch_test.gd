@@ -244,7 +244,6 @@ func _run() -> void:
 	run.add_consumable(Consumables.CAP_CHARGE)
 
 	run.hp = run.max_hp * 0.5
-	run.since_damage = 0.0
 	Input.action_press(Bindings.CONSUMABLE_ACTION)
 	await _sim(5)
 	_t.check("tin ready: nothing is used on the press", run.has_consumable())
@@ -268,7 +267,6 @@ func _run() -> void:
 	player.reset_to(player.shown_position() + Vector3.UP * 30.0, Vector3(14.0, 0.0, 0.0))
 	await _sim(10)
 	run.hp = run.max_hp * 0.5
-	run.since_damage = 0.0
 	await _key(1.0)
 	_t.check("in the air, a hold eats it", eaten[0] == 1 and run.hp == run.max_hp and not player.state.grounded)
 	_t.check("and the item stays", run.has_consumable())
@@ -374,11 +372,9 @@ func _one_press(ctx, combat) -> void:
 				run.clear_consumables()
 				run.add_consumable(Consumables.CAP_CHARGE)
 				run.hp = run.max_hp * float(row[1])
-				run.since_damage = 0.0
 				_key_down(pad, true)
 				await _tick(pocket, hz, 0.3)
 				run.hp = run.max_hp * float(row[2])
-				run.since_damage = 0.0
 				await _tick(pocket, hz, row[3])
 				_key_down(pad, false)
 				await _tick(pocket, hz, 0.1)
@@ -408,7 +404,6 @@ func _sign_up(ctx, combat) -> void:
 			run.clear_consumables()
 			run.add_consumable(Consumables.CAP_CHARGE)
 			run.hp = run.max_hp * 0.28
-			run.since_damage = 0.0
 			await _tick(pocket, hz, 0.1)
 			_key_down(pad, true)
 			await _tick(pocket, hz, 0.1)
@@ -424,7 +419,6 @@ func _sign_up(ctx, combat) -> void:
 			run.extra.erase(SecondLunch.KEY)
 			run.add_consumable(Consumables.CAP_CHARGE)
 			run.hp = run.max_hp * 0.28
-			run.since_damage = 0.0
 			await _tick(pocket, hz, 0.1)
 			_key_down(pad, true)
 			await _tick(pocket, hz, 0.1)
@@ -436,7 +430,6 @@ func _sign_up(ctx, combat) -> void:
 			run.hp = run.max_hp * 0.28
 			@warning_ignore("unsafe_method_access")
 			run.extra.erase(SecondLunch.KEY)
-			run.since_damage = 0.0
 			@warning_ignore("unsafe_method_access")
 			ctx.player.reset_to(ctx.player.shown_position() + Vector3.UP * 20.0, Vector3.FORWARD * 33.0)
 			@warning_ignore("unsafe_method_access")

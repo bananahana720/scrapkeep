@@ -2,6 +2,7 @@ extends RefCounted
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const WinBack := preload("res://src/core/win_back.gd")
 
 
 const PATHS := {
@@ -290,7 +291,7 @@ func header() -> Dictionary:
 	var tier := _constants("res://src/core/run_tier.gd")
 	if not tier.has("DAMAGE_DIAL_CAP"):
 		problems.append("missing constant core/run_tier.gd:DAMAGE_DIAL_CAP")
-	var need := ["SCRAP_PER_HP", "REGEN_DELAY", "REGEN_RATE", "MAX_HP", "SPILL_SHARE"]
+	var need := ["SCRAP_PER_HP", "MAX_HP", "SPILL_SHARE"]
 	for n in need:
 		if not run.has(n):
 			problems.append("missing constant run_state.gd:%s" % n)
@@ -306,7 +307,7 @@ func header() -> Dictionary:
 		problems.append("audio.gd _on_boss_telegraph no longer plays unquantized; the sound column is stale")
 	return {"hull_min": h["min"], "hull_min_id": h["min_id"], "hull_max": h["max"], "hull_max_id": h["max_id"],
 		"scrap_per_hp": run.get("SCRAP_PER_HP", NAN), "spill_share": run.get("SPILL_SHARE", NAN),
-		"damage_dial_cap": tier.get("DAMAGE_DIAL_CAP", NAN), "regen_delay": run.get("REGEN_DELAY", NAN), "regen_rate": run.get("REGEN_RATE", NAN), "run_max_hp": run.get("MAX_HP", NAN),
+		"damage_dial_cap": tier.get("DAMAGE_DIAL_CAP", NAN), "run_max_hp": run.get("MAX_HP", NAN),
 		"audio": checks}
 
 
@@ -530,7 +531,7 @@ static func markdown(sheet: Dictionary) -> String:
 	lines.append("- Scrap armour: while it lasts it takes %s%% of a hit (`damage_rule.gd` ARMOUR_SHARE), %s scrap for each 1 HP (SCRAP_PER_HP); %s of removed scrap spills (SPILL_SHARE). The shares below ignore scrap armour." % [
 		_fmt(DamageRule.ARMOUR_SHARE * 100.0, 0), _fmt(h["scrap_per_hp"], 0), _fmt(h["spill_share"], 2)])
 	lines.append("- Tier: the shares are base tier. Enemy hits (rows marked in the JSON `director_scaled`: Mind hand, Swarm, Miniboss, Elite affixes, Mobs) are multiplied by `director.damage_scale()` (combat.gd `_on_player_hit`) up to x%s (`run_tier.gd` DAMAGE_DIAL_CAP) on the hardest dial; boss hazard damage (Brindle, Waking, Mind) and Warden hits are unscaled by it. HARD ladder rungs 2 to 5 multiply mob hits, Brindle's damage and the Warden pulse further (`run_tier.gd` LADDER, through `challenge_dials.gd`)." % _fmt(h["damage_dial_cap"], 2))
-	lines.append("- Regen: %s HP/s after %s s without damage (`run_state.gd` REGEN_RATE, REGEN_DELAY). Hits to kill ignore regen." % [_fmt(h["regen_rate"], 0), _fmt(h["regen_delay"], 1)])
+	lines.append("- Health does not mend by itself. %s%% of what a blow took can be won back with %d hard hits at speed within %s s (`win_back.gd`). Hits to kill ignore that." % [_fmt(WinBack.SHARE * 100.0, 0), WinBack.HITS, _fmt(WinBack.WINDOW_S, 0)])
 	lines.append("- Tell is the tightest reachable: clamped to the floor of its mark (hazard.gd MIN_WARN, for the Waking waking.gd FAIR_WARN), and the Mind's counts at its fastest tempo (mind_beat.gd TRACK_BPM).")
 	lines.append("- Sound: `audio.gd` `_warn_threat` plays a threat's type sound (threat_tick instant, threat_whoosh wave, threat_whistle projectile, threat_hum lane) and the owner voice and mechanic tag on the game frame the threat is declared, not on the beat; a lane's hum holds until it goes live, where threat_tear plays; `boss_attack_telegraphed` is unquantized too. Sync says whether sound starts with the tell or later. The reserved `atk_*_warn` cues are %s." % (
 		"played" if h["audio"]["atk_cues_played"] else "not played by audio.gd yet, so they are not in the sound column"))

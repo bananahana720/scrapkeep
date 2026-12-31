@@ -27,7 +27,6 @@ const W37_TUNED := [
 	"hazard.shell_cover_by_stage",  # D4
 	"mobs.lobber_lead_by_stage",  # D4
 	"mobs.lobber_share_step_by_stage",  # D4: ships at its old 0.07, which is not 1
-	"pilot.regen_rolling_by_stage",  # D7
 	"warden.pulse_ratchet_by_stage",  # W1-67 (13 Nov): world 1 Wardens tighten per chunk lost
 	"mobs.interval_scale_by_stage",  # W1-31: the flume's crowd comes sooner
 ]
@@ -141,7 +140,6 @@ func _rules() -> void:
 	_t.eq("the first park holds its boils back for three minutes, no other park", ChallengeDials.value("hazard.boil_from_s_by_stage"), [180.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	_t.eq("W44: hazards hit enemies across all stages", ChallengeDials.value("hazard.hits_enemies_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("W1-31: the director's spawn interval is x0.7 on the flume and untouched elsewhere", ChallengeDials.value("mobs.interval_scale_by_stage"), [1.0, 0.7, 1.0, 1.0, 1.0, 1.0])
-	_t.eq("the hull regenerates only while rolling across all stages", ChallengeDials.value("pilot.regen_rolling_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("weak points ship on for both W2 and W3 bosses", [ChallengeDials.value("waking.weak_points"), ChallengeDials.value("mind.weak_points")], [1.0, 1.0])
 	_t.near("default tell is the base", ChallengeDials.tell("brindle", Rules.CRANE_WARN), Rules.CRANE_WARN, 0.0)
 
@@ -208,12 +206,12 @@ func _rules() -> void:
 	_t.eq("a negative multiplier is ignored", ChallengeDials.parse("mind.damage_mult=-1").size(), 0)
 	_t.eq("a bad entry in a by-phase list is ignored", ChallengeDials.parse("mind.damage_by_phase=1/x/2/3").size(), 0)
 	_t.eq("a negative by-phase entry is ignored", ChallengeDials.parse("mind.damage_by_phase=1/-1/2/3").size(), 0)
-	_t.eq("pilot dials are refused without --tune-unruled", ChallengeDials.parse("pilot.regen_rate_mult=2").size(), 0)
+	_t.eq("pilot dials are refused without --tune-unruled", ChallengeDials.parse("pilot.win_back_mult=2").size(), 0)
 	_t.eq("a good entry beside a bad one is kept", ChallengeDials.parse("mind.damage_mult=abc,mind.combo=1"), {"mind.combo": 1.0})
-	ChallengeDials.set_overrides({"mind.damage_mult": -1.0, "mind.combo": "abc", "pilot.regen_rate_mult": 2.0, "mind.punish_mult": 3.0})
+	ChallengeDials.set_overrides({"mind.damage_mult": -1.0, "mind.combo": "abc", "pilot.win_back_mult": 2.0, "mind.punish_mult": 3.0})
 	_t.eq("set_overrides refuses negative, non-numeric and pilot values", ChallengeDials.describe(), {"mind.punish_mult": 3.0})
-	ChallengeDials.set_overrides({"pilot.regen_rate_mult": 2.0}, true)
-	_t.eq("set_overrides takes a pilot dial only with the opt-in", ChallengeDials.describe(), {"pilot.regen_rate_mult": 2.0})
+	ChallengeDials.set_overrides({"pilot.win_back_mult": 2.0}, true)
+	_t.eq("set_overrides takes a pilot dial only with the opt-in", ChallengeDials.describe(), {"pilot.win_back_mult": 2.0})
 	_t.eq("each refused entry is recorded once per refusal", ChallengeDials.rejected.size(), 9)
 	_t.check("the refusals name their dials", ChallengeDials.rejected.all(func(m): return m.begins_with("challenge_dials: dial '")))
 	ChallengeDials.reset()

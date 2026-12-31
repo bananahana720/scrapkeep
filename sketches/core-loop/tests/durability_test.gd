@@ -133,17 +133,17 @@ func _unit_checks() -> void:
 	_check("spiral metrics", spiral.metrics["class_drops"] >= 1 and spiral.metrics["heft_at_hits"].size() == 1
 			and spiral.metrics["min_heft"] > 0.0 and spiral.metrics["min_heft"] == spiral.heft(),
 		"drops %d, heft at hits %s, min heft %.2f" % [spiral.metrics["class_drops"], spiral.metrics["heft_at_hits"], spiral.metrics["min_heft"]])
-	# Hull regeneration never regenerates scrap, and wear never touches the hull.
-	var regen := _run(true, true)
-	regen.grant_start_mass(100.0)
-	regen.damage(25.0 / ChallengeDials.blow_size(), "t")
-	regen.since_damage = 99.0
-	regen.advance(4.0)
-	var mass_after_regen := regen.mass
-	regen.hp = 50.0
-	regen.wear_step(10.0, 14.0, 14.0, true)
-	_check("regen and wear split", mass_after_regen == 0.0 and regen.hp == 50.0 and regen.metrics["wear_loss"] == 0.0,
-		"regen left mass %.0f; wear on empty mass left hp %.0f" % [mass_after_regen, regen.hp])
+	# A blow won back brings no scrap, and wear never touches the hull.
+	var answered := _run(true, true)
+	answered.grant_start_mass(100.0)
+	answered.damage(25.0 / ChallengeDials.blow_size(), "t")
+	answered.advance(0.1, true)
+	answered.answer_blow(Vector3.ZERO)
+	var mass_after := answered.mass
+	answered.hp = 50.0
+	answered.wear_step(10.0, 14.0, 14.0, true)
+	_check("win back and wear split", mass_after == 0.0 and answered.hp == 50.0 and answered.metrics["wear_loss"] == 0.0,
+		"the win back left mass %.0f; wear on empty mass left hp %.0f" % [mass_after, answered.hp])
 	# Flag off: the base game on the same inputs.
 	var base := _run(false)
 	base.grant_start_mass(100.0)
