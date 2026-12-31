@@ -1,4 +1,4 @@
-# smoke: timeout=600s (the real Pit, the real ball, headless)
+# smoke: timeout=360s fixed-fps=60 (the real Pit, the real ball, headless)
 extends SceneTree
 
 # The Pit fight end to end. The real ball is rolled at the real skips on the real ground at three speeds and three
@@ -10,6 +10,7 @@ extends SceneTree
 # `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- fast`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -21,6 +22,14 @@ const Fight := preload("res://src/combat/pit_fight.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 
+# Which file plays which parts when none is named. A named part runs from any of them.
+const SHARES := {
+	"pit_fight_test": ["seated", "wake", "lid", "blows", "rolls", "lens", "ore", "retry", "fight"],
+	"pit_fight_ramps_test": ["ramps"],
+	"pit_fight_slams_test": ["skip0", "skip1", "bar"],
+	"pit_fight_fast_test": ["fast"],
+	"pit_fight_misses_test": ["lifted", "slants", "sides", "misses"],
+}
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
 # What a pilot with a run's cards behind them brings. So fast a ball lands past the skip's lip.
@@ -100,7 +109,7 @@ class RollWatch:
 			where = player.shown_position()
 
 
-var t := T.new("pit_fight_test")
+var t := T.new(Shares.suite(self))
 var game
 var player
 var warden
@@ -121,6 +130,8 @@ func _initialize() -> void:
 			Engine.physics_ticks_per_second = int(arg.trim_prefix("hz="))
 	_whole = Array(T.own_words()).all(func(arg: String): return arg.begins_with("hz="))
 	await _open()
+	if Shares.mine(self, SHARES.keys()) == 0:
+		t.eq("every share has its file", Shares.missing(SHARES.keys()), [])
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		if _plays("seated"):
 			_seated()
@@ -165,7 +176,10 @@ func _initialize() -> void:
 
 # A clock alone names no part.
 func _plays(part: String) -> bool:
-	return T.plays(part) or _whole
+	if not SHARES.values().any(func(parts: Array) -> bool: return part in parts):
+		t.check("some file plays the part " + part, false)
+	var ours: bool = part in SHARES[Shares.suite(self)]
+	return T.plays(part, ours) or _whole and ours
 
 
 func _open() -> void:
