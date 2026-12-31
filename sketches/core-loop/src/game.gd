@@ -1019,7 +1019,9 @@ func _setup_gameplay_presentation() -> void:
 	await module.setup(ctx, not test_mode and not AppShell.headless())
 	presentation = module
 	# The title's stage came while Camp is being shown.
+	@warning_ignore("unsafe_method_access")
 	if morning_playing() and camp_morning.covers() and presentation.title_stage != null:
+		@warning_ignore("unsafe_method_access")
 		presentation.title_stage.set_camp_walk(true)
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
@@ -2082,6 +2084,7 @@ func _process(delta: float) -> void:
 	if _camp_wanted:
 		_step_camp()
 	if morning_playing() and world != null:
+		@warning_ignore("unsafe_method_access")
 		world.raise_a_pipe_row()
 	if _gameplay_ready and _pending_pilot >= 0:
 		_step_morning()
@@ -2486,7 +2489,9 @@ func _raise_first_park() -> void:
 	var first = ctx.terrain.map_for(1)
 	if presentation != null and "park" in first:
 		var rows: Array = first.park.get("pipe_rows", [])
+		@warning_ignore("unsafe_method_access")
 		presentation.raise_pipe_works(rows, ctx.terrain.still_height(1))
+		@warning_ignore("unsafe_method_access")
 		world.raise_pipes_ahead(rows, ctx.terrain.still_height(1))
 
 

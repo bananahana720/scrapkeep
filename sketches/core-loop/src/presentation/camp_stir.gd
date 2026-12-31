@@ -33,10 +33,10 @@ const SETS_OFF_S := 9.0
 # How far the ball leans to the side, in radians.
 var rock := 0.0
 
-var _hub
+var _hub: Variant
 var _boom: Node3D
 var _load: Node3D
-var _live
+var _live: Variant
 var _animator: AnimationPlayer
 var _rng := RandomNumberGenerator.new()
 var _bag: Array[String] = []
@@ -53,7 +53,8 @@ var _swing_speed := 0.0
 
 
 # `live` moves the pilot's head and may be null, `animator` too.
-func _init(hub, live, animator: AnimationPlayer, day: int) -> void:
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access")
+func _init(hub: Variant, live: Variant, animator: AnimationPlayer, day: int) -> void:
 	_hub = hub
 	_boom = hub.yard.boom()
 	_load = _boom.get_node("Load") if _boom != null else null

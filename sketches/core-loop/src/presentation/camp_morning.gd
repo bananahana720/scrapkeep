@@ -101,11 +101,9 @@ const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &
 
 # All of it stands and nobody sees it yet: the moment for work that would jerk it.
 signal readied
-# The picture is black. What stood there before is hidden.
-signal darkened
 
-var _hub
-var _game
+var _hub: Variant
+var _game: Variant
 var _t := 0.0
 var _shot := ""
 var _short := false
@@ -146,14 +144,15 @@ var _enough := false
 var _line: LaunchTake.Preparation
 # What goes on meanwhile. Null until the ball has to wait, and for whoever wants less motion.
 var _stir: Stir
-var _live
+var _live: Variant
 var _last_ms := 0
 var _cup_rest := Transform3D.IDENTITY
 var _tin_rest: Array[Transform3D] = []
 var _hid: Array[Node3D] = []
 
 
-func setup(hub, game) -> void:
+@warning_ignore_start("unsafe_method_access", "shadowed_variable")
+func setup(hub: Variant, game: Variant) -> void:
 	name = "CampMorning"
 	_hub = hub
 	_game = game
@@ -234,7 +233,7 @@ func play(day: int, pilot: Resource, then: Callable, short := false, waits := Ca
 	_to_do.clear()
 	_dark_from = 0.0
 	# The title is a picture of its own over the world. Without it the world would be seen getting ready.
-	var stage = _stage()
+	var stage: Variant = _stage()
 	_behind = stage != null and stage.active
 	_pulled = false
 	_punched = false
@@ -279,7 +278,7 @@ func leave() -> void:
 		_to_do.pop_front().call()
 	_up = false
 	_covered = false
-	var beat = _game.ctx.deep_beat
+	var beat: Variant = _game.ctx.deep_beat
 	beat.struck.disconnect(_on_struck)
 	beat.in_scene = false
 	beat.drop()
@@ -308,7 +307,7 @@ func leave() -> void:
 	_hub.darken_yard()
 	_game.camera.cam.current = true
 	_game.cover_park(false)
-	var stage = _stage()
+	var stage: Variant = _stage()
 	if stage != null:
 		stage.set_camp_walk(false)
 	_game.screens.show_again()
@@ -426,10 +425,9 @@ func _cover() -> void:
 	if seat != null:
 		seat.queue_free()
 	screens.visible = false
-	var stage = _stage()
+	var stage: Variant = _stage()
 	if stage != null:
 		stage.set_camp_walk(true)
-	darkened.emit()
 
 
 # Each is one frame's work while somebody still looks at the title.
@@ -543,7 +541,7 @@ func _stand_ball() -> void:
 	_hub.root.add_child(_ball)
 	_ball.global_transform = _ball_rest()
 	_ball.add_child(_shade())
-	var stage = _stage()
+	var stage: Variant = _stage()
 	if stage == null or not stage.has_method("seat_shell") or _pilot == null:
 		return
 	_shell = stage.seat_shell(_ball, String(stage.PILOT_ALIASES.get(String(_pilot.id), String(_pilot.id))), _pilot.color)

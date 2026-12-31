@@ -22,6 +22,7 @@ var _t := T.new("first_park_ahead_test")
 var _game
 
 
+@warning_ignore_start("unsafe_method_access", "return_value_discarded", "untyped_declaration", "unsafe_property_access", "unsafe_call_argument")
 func _initialize() -> void:
 	if T.plant_active("--plant-unhung"):
 		var code := PipeLook as GDScript

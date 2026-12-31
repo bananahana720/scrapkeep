@@ -58,6 +58,7 @@ class LoadingGame extends "res://src/game.gd":
 		_step_morning()
 
 
+@warning_ignore_start("unsafe_method_access", "return_value_discarded", "untyped_declaration", "unsafe_property_access", "unsafe_call_argument")
 func _initialize() -> void:
 	_run.call_deferred()
 

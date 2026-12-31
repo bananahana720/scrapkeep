@@ -135,9 +135,9 @@ var _warden_total := BossPosture.CHUNKS
 var _warden_phase := 0
 var view
 var launch
-var pipe_works: Node3D
+var pipe_works: PipeWorks
 # Those of a park nobody is in yet, asleep and unseen until it opens.
-var _pipes_ahead: Node3D
+var _pipes_ahead: PipeWorks
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
 # The plan the rogue that is out now came from.
@@ -1338,6 +1338,7 @@ func raise_pipes_ahead(rows: Array, ground: Callable) -> void:
 	_pipes_ahead.name = "PipeWorksAhead"
 	_pipes_ahead.visible = false
 	_pipes_ahead.process_mode = Node.PROCESS_MODE_DISABLED
+	@warning_ignore("unsafe_method_access")
 	ctx.root.add_child(_pipes_ahead)
 	_pipes_ahead.begin(rows, ctx.player, ctx.run, ground)
 
@@ -1346,7 +1347,7 @@ func raise_a_pipe_row() -> bool:
 	return _pipes_ahead != null and _pipes_ahead.build_a_row()
 
 
-func _take_pipes_ahead(rows: Array) -> Node3D:
+func _take_pipes_ahead(rows: Array) -> PipeWorks:
 	var ahead := _pipes_ahead
 	if ahead == null or ahead.plan()[0] != rows or ahead.rider() != ctx.player or ahead.payer() != ctx.run:
 		_drop_pipes_ahead()
