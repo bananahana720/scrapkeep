@@ -604,9 +604,9 @@ func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
 	var hp := func() -> float: return others.reduce(func(sum: float, e: Node3D) -> float: return sum + maxf(0.0, float(e.get("hp"))), 0.0)
 	for body: Node3D in others + [marked]:
 		body.set("hp", 9000.0)
-	var shoot := func(kind: String) -> void:
+	var shoot := func(kind: String, charge := 1.0) -> void:
 		var rec := {"dir": Vector3.FORWARD, "max_dist": 40.0, "damage": 1.0}
-		combat.stamp_ballistic_bolt(rec, feel, {"kind": kind}, Vector3.ZERO)
+		combat.stamp_ballistic_bolt(rec, feel, {"kind": kind, "charge": charge}, Vector3.ZERO)
 		if int(rec.get("live_mark_jumps", 0)) > 0:
 			combat.set_mark_live(marked, int(rec["live_mark_jumps"]))
 	var ram := func(speed: float) -> float:
@@ -615,6 +615,8 @@ func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
 		return before - float(hp.call())
 	shoot.call(WeaponDriver.SHOT_PLAIN)
 	_eq("a ram after a quick spark stays on its machine", ram.call(24.0), 0.0)
+	shoot.call(WeaponDriver.SHOT_CHARGED, 0.4)
+	_eq("and so does one after a half charge", ram.call(24.0), 0.0)
 	shoot.call(WeaponDriver.SHOT_CHARGED)
 	var small: float = ram.call(24.0)
 	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
@@ -642,6 +644,9 @@ func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
 		await physics_frame
 	_eq("the mark runs out by itself", combat.live_mark_left(marked), 0.0)
 	_eq("a mark left too long is spent", ram.call(24.0), 0.0)
+	combat.set_mark_live(marked, 3)
+	_check("a new mark on an old one gets its whole time", combat.live_mark_left(marked) > 2.9, "%.2f" % combat.live_mark_left(marked))
+	combat.strike(marked, "ram", 24.0)
 	var extra: Node3D = sandbox.spawn("chaser")
 	extra.set_physics_process(false)
 	extra.global_position = marked.global_position + Vector3(-3.0, 0.0, 0.0)

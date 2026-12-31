@@ -2853,7 +2853,7 @@ func stamp_ballistic_bolt(rec: Dictionary, feel: WeaponFeelProfile, shot_desc: D
 		rec["pierce_on_weakpoint"] = int(feel.pierce_on_weakpoint)
 	if int(feel.timed_ram_jumps) > 0 and timed_shot(shot_desc):
 		rec["live_mark_jumps"] = int(feel.timed_ram_jumps)
-	elif int(feel.timed_ram_jumps) > 0 and kind == WeaponDriver.SHOT_CHARGED:
+	elif int(feel.timed_ram_jumps) > 0 and kind == WeaponDriver.SHOT_CHARGED and float(shot_desc.get("charge", 0.0)) >= 0.999:
 		rec["live_mark_jumps"] = 1
 	rec["pierce_speed_keep"] = float(feel.pierce_speed_keep)
 	rec["pierce_damage_keep"] = float(feel.pierce_damage_keep)
@@ -5372,8 +5372,8 @@ func pass_mark_on(enemy: Node3D, at: Vector3) -> void:
 
 
 func set_mark_live(enemy: Node3D, jumps: int, seconds := LIVE_MARK_SECONDS) -> void:
-	if not _arc_marked(enemy):
-		_arc_mark(enemy)
+	# Anew each time, so that an older mark's end never cuts this one short.
+	_arc_mark(enemy)
 	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
 	row["live_until"] = _clock + seconds
 	row["jumps"] = jumps
@@ -5394,7 +5394,7 @@ func live_mark_left(enemy: Node3D) -> float:
 	if not _arc_marked(enemy):
 		return 0.0
 	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
-	return maxf(0.0, float(row.get("live_until", -INF)) - _clock)
+	return maxf(0.0, minf(float(row.get("live_until", -INF)), float(row["until"])) - _clock)
 
 
 # A ram beside a marked machine sets its mark off as well, so nobody has to turn back for it.
@@ -6229,7 +6229,6 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false, frac :
 	devices.set_cap(Devices.STICKY, live_cap if sticky.waits else live_cap * count)
 	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
 	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled) and not tail_drop
-	var bopts := _sticky_ballistic_opts(feel, landing, frac, primer_hot) if use_bal else {}
 	var eff_win: Vector2 = weapon_driver.state_snapshot().get("window_range", p.window_s if p != null else Vector2.ZERO)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
 	for i in count:
@@ -6242,6 +6241,7 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false, frac :
 		if count > 1:
 			var angle := TAU * float(i) / float(count)
 			spot = landing + Vector3(cos(angle), 0.0, sin(angle)) * scatter_r
+		var bopts := _sticky_ballistic_opts(feel, spot, frac, primer_hot) if use_bal else {}
 		var thrown: Dictionary = sticky.throw(origin, spot, damage, radius, _knob("sticky_fuse"), crit,
 			_knob("sticky_reach"), _clock, _knob("sticky_ride"), tail_drop, bopts)
 		thrown["_source"] = "weapon"
