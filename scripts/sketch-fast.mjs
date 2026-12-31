@@ -107,6 +107,9 @@ export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
 export const NEW_TEST_MAX_MS = 60_000;
+// quirk: the minute is the PC's; GitHub's machines take longer over the same test.
+export const newTestLimitMs = ({ ciGodotOnly }) =>
+  NEW_TEST_MAX_MS * (ciGodotOnly ? GITHUB_SLOWNESS : 1);
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -1234,9 +1237,10 @@ export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
   }));
 }
 
-export function slowNewTests(results, isNew, sourceOfTest) {
+export function slowNewTests(results, isNew, sourceOfTest, options) {
+  const limitMs = newTestLimitMs(options);
   return results
-    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > NEW_TEST_MAX_MS)
+    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > limitMs)
     .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
 }
@@ -3202,10 +3206,10 @@ async function runMain(registerCleanup) {
     });
   }
   if (!namedMode && results.some(({ test }) => newTests.has(test))) {
-    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test));
+    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
     stage("new tests are quick", slow.length === 0, {
       note: slow.length
-        ? `${slow.join(", ")}; ${NEW_TEST_MAX_MS / 1000} s is the limit, or say why near its top: # slow: <why>`
+        ? `${slow.join(", ")}; ${Math.round(newTestLimitMs(options) / 1000)} s is the limit, or say why near its top: # slow: <why>`
         : undefined,
     });
   }

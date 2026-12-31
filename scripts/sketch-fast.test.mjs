@@ -3496,9 +3496,11 @@ test("a new test has a minute, a slower one says why, an old one is left alone",
   ];
   const source = (name) =>
     name === "said" ? "# slow: rides a whole park\n" : "extends SceneTree\n";
-  assert.deepEqual(slowNewTests(rows, new Set(["new", "said", "quick"]), source), [
-    "new took 70 s",
-  ]);
+  const isNew = new Set(["new", "said", "quick"]);
+  const slowAt = (ciGodotOnly, all = rows) => slowNewTests(all, isNew, source, { ciGodotOnly });
+  assert.deepEqual(slowAt(false), ["new took 70 s"]);
+  assert.deepEqual(slowAt(true), [], "GitHub takes 1.68 times as long over the same test");
+  assert.deepEqual(slowAt(true, [{ test: "new", ok: true, ms: 110_000 }]), ["new took 110 s"]);
 });
 
 test("the plant line tells the dead ones of the trunk from the caught ones", () => {

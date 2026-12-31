@@ -117,7 +117,8 @@ test("a short check is too slow only when a second measurement is too; a long on
     const { exit } = runWithBudget(["--label", "x", "--budget", String(budget), "--", "cmd"], {
       spawn: () => {
         clock += seconds[runs] * 1000;
-        return { status: status[runs++], signal: null };
+        const code = status[runs++];
+        return { status: code, signal: code === null ? "SIGKILL" : null };
       },
       now: () => clock,
       summaryPath: null,
@@ -133,5 +134,6 @@ test("a short check is too slow only when a second measurement is too; a long on
   assert.deepEqual(go(5, [5.2], [1]), { exit: 1, runs: 1, warned: false });
   assert.deepEqual(go(900, [901]), { exit: 0, runs: 1, warned: true });
   assert.deepEqual(go(900, [901], [1]), { exit: 1, runs: 1, warned: false });
+  assert.deepEqual(go(900, [901], [null]), { exit: 1, runs: 1, warned: false });
   assert.deepEqual(go(900, [899]), { exit: 0, runs: 1, warned: false });
 });
