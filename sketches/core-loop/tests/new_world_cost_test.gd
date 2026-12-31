@@ -43,7 +43,7 @@ const PATTERNS := {
 # flow.gd, game.gd, world_fx_specs.gd, screens.gd, and park_schema.gd (99 sites in 32 files).
 # Re-pinned on t3/trunk a6a948d3 (29 Dec 2026): synced PINS to exact live counts after line_rows,
 # thing_rows, park_events, ending_places (moved from ending_sequence 9 -> 1), dust_rows, far_land,
-# beat_rows, and W1-W3 park tables landed (449 sites in 60 files).
+# beat_rows, and W1-W3 park tables landed (449 sites in 60 files). park_events.gd names one map less: 448.
 const PINS := {
 	"res://src/combat/burrower.gd": 2,
 	"res://src/combat/camp_acts.gd": 3,
