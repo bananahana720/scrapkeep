@@ -9,6 +9,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const BANK_BEYOND := 14.0
@@ -437,7 +438,7 @@ func _mark(warden, ball: Vector3) -> void:
 		if not rig.loosen(warden.terrain, aim, true):
 			return
 		var at: Vector3 = rig.falls.back().ring.center
-		_tell("caisson_vent", at)
+		_events().world_fact.emit("caisson_vent", at)
 		if what == Phrase.BOTH:
 			# Two distinct places, even if the ball stopped after landing.
 			var other := _in_bowl(ball)
@@ -448,13 +449,13 @@ func _mark(warden, ball: Vector3) -> void:
 				_echo_below = rig.falls.back().ring.center
 				_below_delay = ECHO
 	if not phrase.calling() and lit >= 0:
-		_tell(VALVE_TURNS, rig.valve_at(lit))
+		_events().world_fact.emit(VALVE_TURNS, rig.valve_at(lit))
 	_next_mark = phrase.done(_left)
 
 
-func _tell(fact: String, at: Vector3) -> void:
-	var facts: Signal = _warden.fleet.events().world_fact
-	facts.emit(fact, at)
+func _events() -> GameEvents:
+	var said: GameEvents = _warden.fleet.events()
+	return said
 
 
 func _roof(at: Vector3) -> bool:
@@ -508,7 +509,7 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 			_next_mark = phrase.hush(_left)
 			rig.call_off()
 			rig.shut_valve(i)
-			_tell(VALVE_SHUTS, rig.valve_at(i))
+			_events().world_fact.emit(VALVE_SHUTS, rig.valve_at(i))
 			return
 
 
