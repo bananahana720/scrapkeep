@@ -138,11 +138,11 @@ func _check_made_focus_ring() -> void:
 		var _joined := plate.draw.connect(func() -> void: drawn.append(plate.rings()))
 		row.grab_focus()
 		await _frames()
-		_t.eq("a %s row draws its ring when the focus comes" % kind, drawn, [true] as Array[bool])
+		var _comes := _t.eq("a %s row draws its ring when the focus comes" % kind, drawn, [true] as Array[bool])
 		drawn.clear()
 		row.release_focus()
 		await _frames()
-		_t.eq("a %s row drops its ring when the focus goes" % kind, drawn, [false] as Array[bool])
+		var _goes := _t.eq("a %s row drops its ring when the focus goes" % kind, drawn, [false] as Array[bool])
 		row.free()
 	Makers.reset_for_tests()
 

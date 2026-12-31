@@ -78,30 +78,32 @@ func _press_left_chevron(row: SettingRow) -> void:
 
 # The stick let go while the page is closed, and a mouse press that ends beside its row.
 func _check_left_over_input() -> void:
+	var game: Game = _game
+	var page: SettingsPages = _page
 	_stick_down(1.0)
-	_t.eq("a push of the stick moves the focus", _page.focused_id(), "invert_y")
+	var _pushed := _t.eq("a push of the stick moves the focus", page.focused_id(), "invert_y")
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_stick_down(0.0)
-	_game.screen_key(KEY_G)
+	var _took := game.screen_key(KEY_G)
 	await _frames(2)
-	_t.eq("the page opens on its first row again", _page.focused_id(), "stick_sensitivity")
+	var _opened := _t.eq("the page opens on its first row again", page.focused_id(), "stick_sensitivity")
 	_stick_down(1.0)
-	_t.eq("the first push after opening again moves the focus", _page.focused_id(), "invert_y")
+	var _again := _t.eq("the first push after opening again moves the focus", page.focused_id(), "invert_y")
 	_stick_down(0.0)
 
-	var row: SettingRow = _page.row("stick_sensitivity")
-	_game.settings_store().set_look(SettingsStore.STICK_SENSITIVITY, 2.6)
+	var row: SettingRow = page.row("stick_sensitivity")
+	game.settings_store().set_look(SettingsStore.STICK_SENSITIVITY, 2.6)
 	_press_left_chevron(row)
 	_mouse_left(row.get_global_transform() * row.chevron_rect(-1).get_center(), false)
-	_t.near("a click on the left chevron steps down", _saved().stick_sensitivity(), 2.47)
+	var _lower := _t.near("a click on the left chevron steps down", _saved().stick_sensitivity(), 2.47)
 	_press_left_chevron(row)
 	var outside := row.get_global_rect().end + Vector2(40.0, 40.0)
 	_drag_to(outside)
 	_mouse_left(outside, false)
-	_t.near("a press dragged off the row changes nothing", _saved().stick_sensitivity(), 2.47)
+	var _same := _t.near("a press dragged off the row changes nothing", _saved().stick_sensitivity(), 2.47)
 	Push.key(root, KEY_ENTER)
-	_t.near("Enter after it steps up", _saved().stick_sensitivity(), 2.6)
+	var _higher := _t.near("Enter after it steps up", _saved().stick_sensitivity(), 2.6)
 
 
 func _walk(page) -> Array:
