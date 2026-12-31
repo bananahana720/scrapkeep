@@ -288,12 +288,6 @@ func boards() -> Array[Transform3D]:
 	return _drift.boards()
 
 
-# How far behind the front the water takes the ball to be, below 0 while it has yet to come.
-func ball_back() -> float:
-	var water: ShaderMaterial = _sheets[0].material_override
-	return water.get_shader_parameter("ball_back_m")
-
-
 func jets() -> Array:
 	return _rims.map(func(a): return a.position)
 
