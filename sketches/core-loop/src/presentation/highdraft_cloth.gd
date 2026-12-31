@@ -740,6 +740,8 @@ uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform bool show_patches = true;
 uniform bool left_half = true;
 
+global uniform float cloth_sway;
+
 varying float v_loose;
 varying float v_is_fray;
 
@@ -758,7 +760,7 @@ void vertex() {
 	v_is_fray = COLOR.g;
 	float amp = v_is_fray > 0.5 ? 0.35 : (v_loose * v_loose * 0.45);
 	float sway = sin(TIME * 1.45 + UV.y * 2.2 + (left_half ? 0.0 : 1.7)) + 0.45 * sin(TIME * 3.1 + UV.y * 5.0);
-	VERTEX += NORMAL * sway * amp;
+	VERTEX += NORMAL * sway * amp * cloth_sway;
 }
 
 void fragment() {

@@ -6,6 +6,7 @@ extends SceneTree
 
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const Field := preload("res://src/world/events/strike_field.gd")
+const Natural := preload("res://src/world/events/natural.gd")
 const Machines := preload("res://src/world/contraptions.gd")
 const Pieces := preload("res://src/world/destructibles.gd")
 const Events := preload("res://src/core/game_events.gd")
@@ -166,6 +167,34 @@ func _hardware(hz: int) -> void:
 	var pivot := rod.find_child("Bend", true, false) as Node3D
 	var lamp := rod.find_child("Lamp", true, false) as MeshInstance3D
 	var dark := lamp.material_override
+	fixture.at = Vector3(0, 1, -300)
+	field.tell(2.0 * Field.TELL_S)
+	var lit := 0
+	var changes := 0
+	var was := dark
+	for i in ceili(3.0 * Field.TELL_S * hz):
+		await physics_frame
+		lit += int(lamp.material_override != dark)
+		changes += int(lamp.material_override != was)
+		was = lamp.material_override
+	@warning_ignore("return_value_discarded")
+	t.near("the lamp is lit half of the time the storm is announced %d" % hz, lit / float(hz), Field.TELL_S, 0.1)
+	@warning_ignore("return_value_discarded")
+	t.check("it blinks, and is dark once the announcement is over %d" % hz, changes == 4 and lamp.material_override == dark, str(changes))
+	# The park's own announcement reaches the lamps, and its end stops them.
+	var natural := Natural.new()
+	natural.field = field
+	var row := {"id": "storm", "kind": "lightning", "telegraph": {"lead_s": Field.TELL_S}, "effect": {"needles": []}}
+	natural.handle("telegraph", row, {})
+	await physics_frame
+	await physics_frame
+	t.check("the park's announcement lights the lamps %d" % hz, lamp.material_override != dark)
+	natural.handle("land", row, {})
+	await physics_frame
+	await physics_frame
+	t.check("the storm's start stops the blinking %d" % hz, lamp.material_override == dark)
+	natural.field = null
+	natural.free()
 	fixture.at = Vector3(0, 1, -10)
 	fixture.speed = Vector3.BACK * 9
 	await physics_frame

@@ -109,6 +109,8 @@ func _braced() -> void:
 			and opening[1] == MindHand.Phase.LIVE and is_equal_approx(opening[2], MindHand.BRACE)
 			and absf(_hand.last_warn - MindHand.WARN) < 0.05,
 		"weak_point_opened %s after a %.2f s warn" % [_opened, _hand.last_warn])
+	var swollen := _hand.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return is_equal_approx(part.scale.x, 1.5))
+	_report("commit %d: the lens is seen to open" % n, swollen.size() == 1, "%d parts at one and a half times their size" % swollen.size())
 	var plating: float = _hand.plating
 	var ram: float = _hand.plating_for("ram", "")
 	var shot: float = _hand.plating_for("runner", "")

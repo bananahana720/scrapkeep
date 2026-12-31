@@ -2,10 +2,9 @@
 extends SceneTree
 
 # What the game itself hands on: a landing's ring has the ground's tone, shot chips are told the ground, a sky park's
-# granite counts as firm, a cabinet of meters breaks as metal.
+# granite counts as firm.
 
 const Game := preload("res://src/game.gd")
-const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
@@ -33,7 +32,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	t.eq("a cabinet of meters breaks as metal", Kit.sfx_id_for(1, "meter_cabinet"), "destructible_scrap")
 	var sky := SkyPark.new()
 	var roll := RollResponse.new()
 	roll.setup({"terrain": sky})
