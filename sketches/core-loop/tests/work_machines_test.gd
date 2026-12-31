@@ -63,6 +63,8 @@ func _main() -> void:
 		return
 	_placement("park_dam")
 	_placement("park_flume")
+	_placement("park_pit")
+	_coat()
 	_cycle()
 	await _view()
 	_source()
@@ -92,6 +94,19 @@ func _placement(map_id: String) -> void:
 		_t.check("%s %s: no scatter prop stands inside it" % [map_id, row.id], j.props_inside.is_empty(), str(j.props_inside))
 		_t.check("%s %s: clear of every built row" % [map_id, row.id], j.rows.is_empty(), str(j.rows))
 		_t.check("%s %s: no tall row within %d m to hide it" % [map_id, row.id, int(TALL_CLEAR_M)], j.tall.is_empty(), str(j.tall))
+
+
+# Teal is the player's: a painted row carries none of the petrol coat, and an unpainted one keeps its own.
+func _coat() -> void:
+	for paint in ["", "75654f"]:
+		var root: Node3D = load(WorkMachines.KINDS.derrick.model).instantiate()
+		WorkMachines.dress(root, paint)
+		var petrol := 0
+		for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			for c in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
+				petrol += int(minf(c.g, c.b) > c.r * 1.5)
+		_t.check("a derrick with the coat \"%s\" has %s petrol on it" % [paint, "its own" if paint.is_empty() else "no"], (petrol > 0) == paint.is_empty(), str(petrol))
+		root.free()
 
 
 const STEP_MAX := {"slew_deg": 2.0, "drop_m": 0.25, "lift_m": 0.1, "run_m": 0.1}

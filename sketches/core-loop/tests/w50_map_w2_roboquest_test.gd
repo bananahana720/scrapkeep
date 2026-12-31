@@ -3,7 +3,7 @@ extends SceneTree
 # W50-MAP-W2-ROBOQUEST: Roboquest + RoR2 parity verification for World 2 (park_pit & park_sinkhole).
 # Validates schema, bake/graph freshness, 3 named districts per map, 0-pack cable_rows + new high-speed
 # zipline contraption cables (>= 2.35 m landing clearance), 2 survival arenas with rim escapes per map,
-# expanded destructible_rows (pit: 14, sinkhole: 12, clear of PF-41/43),
+# expanded destructible_rows (pit: 26, sinkhole: 12, clear of PF-41/43),
 # expanded activity_rows (5 each, 0 graph breaches), seamless handover math (pit -> sinkhole -> waking_shaft),
 # approach horizon cues, landmark sight, verticality, and planted failing controls.
 
@@ -78,7 +78,7 @@ func _run() -> void:
 	_check_activities("park_pit", pit, 5)
 	_check_activities("park_sinkhole", sink, 5)
 
-	_check_destructibles("park_pit", pit, 14, 4, false)
+	_check_destructibles("park_pit", pit, 26, 4, false)
 	# The Sinkhole's smash points: its kit rows filled out as the world builds them, the walking lamp aside.
 	_check_destructibles("park_sinkhole", sink, 34, 0, true)
 	_check_short_cut(sink)
@@ -183,13 +183,11 @@ func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min
 	var rows: Array = SmashKits.rows(park.get("destructible_rows", []), func(_x: float, _z: float) -> float: return 0.0, false)
 	t.eq("%s has %d destructible_rows" % [map_id, want_count], rows.size(), want_count)
 	var taken := {}
-	var shortcuts := 0
+	var shortcuts: int = park.destructible_rows.filter(func(row: Dictionary) -> bool: return bool(row.get("shortcut", false))).size()
 	for row: Dictionary in rows:
 		var why := Destructibles.validate_row(row, taken)
 		t.eq("%s destructible %s passes Destructibles.validate_row" % [map_id, row.get("id", "")], why, "")
 		taken[String(row["id"])] = true
-		if bool(row.get("shortcut", false)):
-			shortcuts += 1
 		var p := Vector2(float(row["at"][0]), float(row["at"][2]))
 		if check_works:
 			# Keep sinkhole destructibles clear of PF-41 junction (-78.9, -2.9) and PF-43 caisson core (0, 350).
