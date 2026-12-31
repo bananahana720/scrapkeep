@@ -15,7 +15,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARK := 4
-const STEPS := 30000
+const STEPS := 3000
 
 var _t := T.new("wash_lay_test")
 var _asked_on_main := 0
@@ -27,6 +27,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# The worker needs time and an empty picture takes none.
+	Engine.max_fps = 120
 	_land = Terrain.new(ParkDefs)
 	var world := Node3D.new()
 	root.add_child(world)
@@ -45,8 +47,6 @@ func _run() -> void:
 	var waited := 0
 	for i in STEPS:
 		await process_frame
-		# The worker needs time and an empty picture takes none.
-		OS.delay_msec(1)
 		if placer.is_ready():
 			break
 		for view in _pieces(behind):
@@ -76,8 +76,6 @@ func _given_up(map) -> void:
 	var met := false
 	for i in STEPS:
 		await process_frame
-		# The worker needs time and an empty picture takes none.
-		OS.delay_msec(1)
 		if _pieces(behind).any(_not_yet):
 			met = true
 			break
