@@ -2425,6 +2425,11 @@ func _step_landing(ball: Vector3) -> void:
 	_land(next, ball)
 
 
+# How many of a group whose time has come do not stand yet.
+func yet_to_land() -> int:
+	return _landing.size()
+
+
 func _land(spawn: Dictionary, ball: Vector3) -> void:
 	if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
 		return

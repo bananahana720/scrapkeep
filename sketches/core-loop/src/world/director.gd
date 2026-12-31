@@ -1473,9 +1473,10 @@ static func facing(heading: Vector2, to: Vector2, cone: float) -> bool:
 	return heading == Vector2.ZERO or to == Vector2.ZERO or absf(heading.angle_to(to)) <= cone
 
 
-func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
+# Every spot a group may be sent to on these lines, in their order.
+static func spots_ahead(lines: Array, ball: Vector2, heading: Vector2) -> Array[Vector2]:
 	var ahead: Array[Vector2] = []
-	for line in _corridors.pilot_lines():
+	for line in lines:
 		for i in range(1, line.size()):
 			var a: Vector2 = line[i - 1]
 			var b: Vector2 = line[i]
@@ -1490,6 +1491,11 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 				var d := p.distance_to(ball)
 				if d >= LINE_AHEAD.x and d <= LINE_AHEAD.y and facing(heading, p - ball, AHEAD_CONE):
 					ahead.append(p)
+	return ahead
+
+
+func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
+	var ahead := spots_ahead(_corridors.pilot_lines(), ball, heading)
 	if ahead.is_empty():
 		return Vector2.INF
 	for _i in TRIES:
