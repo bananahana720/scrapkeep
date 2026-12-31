@@ -77,8 +77,9 @@ func _on_child_exiting(node: Node) -> void:
 		sound = null
 
 
+# A place with nothing to draw is there as far as it is heard.
 func lod_m() -> float:
-	var m := 0.0
+	var m := float(WorldSound.row(set_id).get("reach_m", 0.0)) if emitters.is_empty() else 0.0
 	for p in emitters:
 		m = maxf(m, float(Specs.SPECS[p.get_meta("world_fx")].get("lod_m", 200.0)))
 	return m

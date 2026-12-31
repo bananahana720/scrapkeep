@@ -4,6 +4,7 @@ extends RefCounted
 # glass, and for every tool its filament, its charge and how far it is bolted on.
 
 const Needle := preload("res://src/ui/instruments/needle.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 
 const FIT_S := 0.8
 # It rises, is turned into its socket, and sits at this share of the time.
@@ -27,8 +28,8 @@ const ASLEEP := 0.40
 # At full speed the hand trembles this much of its way.
 const TREMBLE := 0.010
 # The flag comes up below the first share of the hull and goes down above the second.
-const LOW := 0.25
-const LOW_UNTIL := 0.35
+const LOW: float = MixRows.LOW_HEALTH["from"]
+const LOW_UNTIL: float = MixRows.LOW_HEALTH["until"]
 # Hairlines at the rim, up to this. The dense web comes below LOW and is gone above WEB_UNTIL.
 const FEW := 0.22
 const WEB := 0.6

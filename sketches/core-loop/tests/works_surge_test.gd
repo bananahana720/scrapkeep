@@ -407,7 +407,7 @@ func _check_ram_warn_crew_props_and_stopped_ball() -> void:
 	t.eq("destructible prop outside the lane stayed intact", destructibles.state_of("side_crate"), "intact")
 	t.eq("shattered prop collider left layer 1", destructibles.body_of("lane_crate").collision_layer, 0)
 	t.check("shattered prop paid its tier loot once", destructibles.loot()["scrap"] == 2 and destructibles.loot()["cogs"] == 1, str(destructibles.loot()))
-	t.check("stopped ball in the lane lost hull", run.hp < hp_before and is_equal_approx(hp_before - run.hp, Contraptions.SURGE_BALL_DAMAGE), "%.1f -> %.1f" % [hp_before, run.hp])
+	t.check("stopped ball in the lane lost hull", run.hp < hp_before and is_equal_approx(hp_before - run.hp, Contraptions.SURGE_BALL_DAMAGE * ChallengeDials.blow_size()), "%.1f -> %.1f" % [hp_before, run.hp])
 	t.eq("stopped ball was hit and tossed once (not every live tick)", player.toss_count, 1)
 	t.check("stopped ball was tossed down the lane and upward", player.velocity.z >= Contraptions.SURGE_BALL_TOSS - 0.1 and player.velocity.y >= Contraptions.SURGE_BALL_LIFT - 0.1, str(player.velocity))
 	t.eq("the surge never sets the ball's velocity, so the line stays", player.sets, 0)
@@ -466,7 +466,7 @@ func _check_rolling_ball_spared_and_slow_ball_bitten() -> void:
 	c2.step(DT, Vector3(0.0, 1.0, 0.0), Vector3(CRUISE, 0.0, 0.0), null, false)
 	for _i in 120:
 		c2.step(DT, Vector3(0.0, 1.0, 10.0), Vector3(0.0, 0.0, slow_speed), null, false)
-	t.check("ball below cruise in the lane loses hull", run2.hp < hp2 and is_equal_approx(hp2 - run2.hp, Contraptions.SURGE_BALL_DAMAGE), "%.1f -> %.1f" % [hp2, run2.hp])
+	t.check("ball below cruise in the lane loses hull", run2.hp < hp2 and is_equal_approx(hp2 - run2.hp, Contraptions.SURGE_BALL_DAMAGE * ChallengeDials.blow_size()), "%.1f -> %.1f" % [hp2, run2.hp])
 	t.eq("ball below cruise in the lane is tossed once", player2.toss_count, 1)
 	await process_frame
 	_drop_rig(slow_rig)

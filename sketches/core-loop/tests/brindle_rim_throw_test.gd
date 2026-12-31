@@ -494,7 +494,7 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	var landed: bool = not _hits.is_empty() and _hits[0].source == source
 	var valid: bool = mark != null and mark.warn_seconds >= 0.9
 	var share := 1.0 - DamageRule.ARMOUR_SHARE if armored else 1.0
-	var expected: float = DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
+	var expected: float = ChallengeDials.blow_size() * DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
 	# Scrap picked up in the very step of the hit is armour already and takes its share. Then the hit itself is read.
 	_game.events.scrap_collected.disconnect(feed)
 	valid = valid and landed and (is_equal_approx(cost, expected) or (not armored and fed[0] > 0 and cost < expected and is_equal_approx(_hits[0].amount, expected)))
