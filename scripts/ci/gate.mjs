@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+
+import { isMain } from "../lib/cli.mjs";
+
+const isPull = (run) => run.event === "pull_request";
+const isPush = (run) => run.event === "push";
+const isStagePromotion = (run) =>
+  isPull(run) && run.baseRef === "main" && run.headRef.startsWith("stage/");
+
+// quirk: this repeats the `if:` of every job in ci.yml on purpose, so an `if:` that goes wrong alone turns the gate red.
+export const JOB_RULES = {
+  lint: {},
+  docs: { asks: "docs" },
+  "node-tests": { asks: "node" },
+  "model-check": { asks: "models" },
+  "godot-ready": {
+    asks: "ready",
+    on: (run) => isPull(run) || (isPush(run) && run.ref === "refs/heads/t3/trunk"),
+  },
+  "godot-affected": {
+    asks: "godot",
+    on: (run) => (isPull(run) || isPush(run)) && !isStagePromotion(run),
+  },
+  "godot-full": {
+    on: (run) =>
+      run.event === "merge_group" || (run.event === "workflow_dispatch" && run.fullSuite === true),
+  },
+};
+
+export function jobWanted(name, run, outputs) {
+  const { asks, on = () => true } = JOB_RULES[name];
+  return on(run) && (!asks || outputs[asks] === "true");
+}
+
+export function judgeGate({ needs, run }) {
+  const { result, outputs = {} } = needs.changes ?? {};
+  if (result !== "success")
+    return { problems: [`changes ended with ${result ?? "no result"}`], notes: [] };
+  const problems = [];
+  const notes = [];
+  for (const name of Object.keys(needs)) {
+    if (name !== "changes" && !JOB_RULES[name])
+      problems.push(`${name} has no row in JOB_RULES (scripts/ci/gate.mjs)`);
+  }
+  for (const [name, { asks }] of Object.entries(JOB_RULES)) {
+    const ended = needs[name]?.result;
+    if (!ended) problems.push(`${name} is not in the gate's needs`);
+    else if (asks && !["true", "false"].includes(outputs[asks]))
+      problems.push(`${name} cannot be judged: changes gave no answer for "${asks}"`);
+    else if (ended === "skipped" && jobWanted(name, run, outputs))
+      problems.push(`${name} was skipped, but this ${run.event} needed it: look at its if:`);
+    else if (ended === "skipped") notes.push(`${name} did not run: not needed here`);
+    else if (ended !== "success") problems.push(`${name} ended with ${ended}`);
+  }
+  return { problems, notes };
+}
+
+if (isMain(import.meta.url)) {
+  const { NEEDS, EVENT_NAME, REF, BASE_REF, HEAD_REF, FULL_SUITE } = process.env;
+  const { problems, notes } = judgeGate({
+    needs: JSON.parse(NEEDS),
+    run: {
+      event: EVENT_NAME,
+      ref: REF,
+      baseRef: BASE_REF ?? "",
+      headRef: HEAD_REF ?? "",
+      fullSuite: FULL_SUITE === "true",
+    },
+  });
+  for (const line of notes) console.log(line);
+  for (const line of problems) console.error(`CI gate: ${line}`);
+  if (problems.length) process.exitCode = 1;
+  else console.log("CI gate: every job this run needed passed.");
+}

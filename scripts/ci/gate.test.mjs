@@ -1,0 +1,282 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { classifyAffected } from "./affected.mjs";
+import { JOB_RULES, jobWanted, judgeGate } from "./gate.mjs";
+
+const read = (file) => readFileSync(path.join(REPO_ROOT, file), "utf8");
+const workflow = read(".github/workflows/ci.yml");
+const JOBS = Object.keys(JOB_RULES);
+
+function planted(from, to) {
+  assert.ok(workflow.includes(from), `ci.yml holds ${from}`);
+  return workflow.replace(from, () => to);
+}
+
+function readJobs(text) {
+  const parts = text.slice(text.indexOf("\njobs:\n") + 6).split(/^ {2}([\w-]+):.*\n/m);
+  const jobs = {};
+  for (let i = 1; i < parts.length; i += 2) jobs[parts[i]] = parts[i + 1];
+  return jobs;
+}
+
+function jobKey(block, key) {
+  const [, first, more] =
+    block.match(new RegExp(`^ {4}${key}:(.*)\\n((?: {6}.*\\n|\\n)*)`, "m")) ?? [];
+  if (first === undefined) return undefined;
+  const value = /^\s*[>|]?-?\s*$/.test(first) ? more : first.replace(/\s#.*/, "");
+  return value.replace(/\s+/g, " ").trim();
+}
+
+const needsOf = (block) => (jobKey(block, "needs") ?? "").match(/[\w-]{2,}/g) ?? [];
+
+function wiringProblems(text) {
+  const jobs = readJobs(text);
+  const gate = jobs["ci-gate"];
+  const needs = needsOf(gate);
+  const problems = [];
+  for (const [name, block] of Object.entries(jobs)) {
+    if (name !== "ci-gate" && !needs.includes(name))
+      problems.push(`${name} is not in ci-gate's needs`);
+    if (!["changes", "ci-gate"].includes(name) && !JOB_RULES[name])
+      problems.push(`${name} has no row in JOB_RULES`);
+    if (/^ {4}continue-on-error:/m.test(block))
+      problems.push(`${name} reports success when it fails`);
+  }
+  for (const name of JOBS) if (!jobs[name]) problems.push(`the row ${name} has no job`);
+  if (jobKey(gate, "if") !== "always()") problems.push("ci-gate does not always run");
+  return problems;
+}
+
+// quirk: GitHub's own startsWith ignores case.
+const functions = {
+  startsWith: (text, start) =>
+    String(text ?? "")
+      .toLowerCase()
+      .startsWith(start.toLowerCase()),
+  toJSON: JSON.stringify,
+};
+
+function evaluate(expression, { github, inputs = {}, needs }) {
+  const context = { github, inputs, needs, ...functions };
+  const source = expression.replace(/^\$\{\{(.*)\}\}$/, "$1");
+  return new Function(...Object.keys(context), `return (${source});`)(...Object.values(context));
+}
+
+const event = (event_name, ref, more) => ({
+  github: { event_name, ref, base_ref: "", head_ref: "", event: {}, ...more },
+});
+const pull = (base, head) =>
+  event("pull_request", "refs/pull/7/merge", {
+    base_ref: base,
+    head_ref: head,
+    event: { pull_request: { base: { ref: base }, head: { ref: head } } },
+  });
+const dispatch = (full_suite) => ({
+  ...event("workflow_dispatch", "refs/heads/t3/trunk"),
+  inputs: { full_suite },
+});
+const SITUATIONS = {
+  "pull request into the trunk": pull("t3/trunk", "some-work"),
+  "pull request into main": pull("main", "some-work"),
+  "stage promotion": pull("main", "stage/x"),
+  "push to main": event("push", "refs/heads/main"),
+  "push to the trunk": event("push", "refs/heads/t3/trunk"),
+  "push to a stage": event("push", "refs/heads/stage/x"),
+  "merge queue": event("merge_group", "refs/heads/gh-readonly-queue/main/pr-7"),
+  "full dispatch": dispatch(true),
+  "small dispatch": dispatch(false),
+};
+const CHANGES = {
+  everything: classifyAffected([], { full: true }),
+  docs: classifyAffected(["README.md"]),
+  script: classifyAffected(["scripts/sketch-fast.mjs"]),
+  game: classifyAffected(["sketches/core-loop/src/ui/badge.gd"]),
+  model: classifyAffected(["sketches/core-loop/assets/models/park/bench.glb"]),
+  workflow: classifyAffected([".github/workflows/ci.yml"]),
+  unrelated: classifyAffected(["LICENSE"]),
+};
+
+const asOutputs = (result) =>
+  Object.fromEntries(Object.entries(result).map(([key, value]) => [key, String(value)]));
+const runOf = ({ github, inputs }) => ({
+  event: github.event_name,
+  ref: github.ref,
+  baseRef: github.base_ref,
+  headRef: github.head_ref,
+  fullSuite: inputs?.full_suite === true,
+});
+
+function ifProblems(text) {
+  const problems = [];
+  const jobs = readJobs(text);
+  for (const [where, situation] of Object.entries(SITUATIONS)) {
+    for (const [what, result] of Object.entries(CHANGES)) {
+      const outputs = asOutputs(result);
+      const context = { ...situation, needs: { changes: { result: "success", outputs } } };
+      for (const name of JOBS) {
+        const runs = Boolean(evaluate(jobKey(jobs[name], "if") ?? "true", context));
+        const wanted = jobWanted(name, runOf(situation), outputs);
+        if (runs !== wanted)
+          problems.push(`${name}, ${where}, ${what}: if: says ${runs}, gate says ${wanted}`);
+      }
+    }
+  }
+  return problems;
+}
+
+function gateNeeds(results = {}, outputs = {}) {
+  const all = { ...asOutputs(CHANGES.everything), ...outputs };
+  const needs = { changes: { result: "success", outputs: all } };
+  for (const name of JOBS) needs[name] = { result: results[name] ?? "success", outputs: {} };
+  return needs;
+}
+const judge = (needs, where = "pull request into the trunk") =>
+  judgeGate({ needs, run: runOf(SITUATIONS[where]) });
+const whereNeeded = (name) => (name === "godot-full" ? "merge queue" : undefined);
+
+test("every job of ci.yml is wired into the gate, and a forgotten one is caught", () => {
+  assert.deepEqual(wiringProblems(workflow), []);
+  assert.deepEqual(
+    wiringProblems(planted("\n  ci-gate:\n", "\n  new-job:\n    needs: changes\n\n  ci-gate:\n")),
+    ["new-job is not in ci-gate's needs", "new-job has no row in JOB_RULES"],
+  );
+  assert.deepEqual(wiringProblems(planted("  lint:\n", "  lint:\n    continue-on-error: true\n")), [
+    "lint reports success when it fails",
+  ]);
+  assert.deepEqual(wiringProblems(planted("    if: always()\n    runs-on", "    runs-on")), [
+    "ci-gate does not always run",
+  ]);
+});
+
+test("the if: of every job says the same as the gate, and a wrong one is caught", () => {
+  assert.deepEqual(ifProblems(workflow), []);
+  for (const [name, from, to] of [
+    ["docs", "outputs.docs == 'true'", "outputs.docs == 'yes'"],
+    ["godot-ready", "changes.outputs.ready ==", "changes.outputs.raedy =="],
+    ["godot-ready", "github.ref == 'refs/heads/t3/trunk'", "github.ref == 'refs/heads/trunk'"],
+    ["godot-affected", "&& !(github.event_name", "&& (github.event_name"],
+  ]) {
+    const problems = ifProblems(planted(from, to));
+    assert.ok(problems.length > 0, `${to} is caught`);
+    for (const line of problems) assert.ok(line.startsWith(`${name}, `), line);
+  }
+});
+
+test("every output the gate asks for is the one of the same name in changes", () => {
+  const { changes } = readJobs(workflow);
+  for (const { asks } of Object.values(JOB_RULES)) {
+    if (asks)
+      assert.ok(changes.includes(`\n      ${asks}: \${{ steps.select.outputs.${asks} }}\n`));
+  }
+});
+
+test("the gate is green when a job was skipped for a good reason", () => {
+  for (const name of JOBS.filter((job) => JOB_RULES[job].asks)) {
+    const needs = gateNeeds({ [name]: "skipped" }, { [JOB_RULES[name].asks]: "false" });
+    assert.deepEqual(judge(needs), {
+      problems: [],
+      notes: [`${name} did not run: not needed here`],
+    });
+  }
+  const goodSkips = {
+    "godot-ready": [
+      "push to main",
+      "push to a stage",
+      "merge queue",
+      "full dispatch",
+      "small dispatch",
+    ],
+    "godot-affected": ["stage promotion", "merge queue", "full dispatch", "small dispatch"],
+    "godot-full": [
+      "pull request into the trunk",
+      "pull request into main",
+      "stage promotion",
+      "push to main",
+      "push to the trunk",
+      "push to a stage",
+      "small dispatch",
+    ],
+  };
+  for (const [name, places] of Object.entries(goodSkips)) {
+    for (const where of places)
+      assert.deepEqual(judge(gateNeeds({ [name]: "skipped" }), where).problems, [], where);
+  }
+});
+
+function assertOneLine({ problems }, name, says) {
+  assert.equal(problems.length, 1, `${name}: ${JSON.stringify(problems)}`);
+  assert.ok(problems[0].startsWith(`${name} `), problems[0]);
+  assert.match(problems[0], says);
+  assert.doesNotMatch(problems[0], /\n/);
+}
+
+test("the gate is red, in one line that names the job, for everything else", () => {
+  for (const name of JOBS) {
+    const where = whereNeeded(name);
+    assertOneLine(judge(gateNeeds({ [name]: "skipped" }), where), name, /was skipped, but/);
+    for (const result of ["failure", "cancelled"])
+      assertOneLine(judge(gateNeeds({ [name]: result }), where), name, new RegExp(result));
+
+    const without = gateNeeds();
+    delete without[name];
+    assertOneLine(judge(without, where), name, /not in the gate's needs/);
+
+    const { asks } = JOB_RULES[name];
+    if (!asks) continue;
+    for (const answer of ["", undefined])
+      assertOneLine(judge(gateNeeds({ [name]: "skipped" }, { [asks]: answer })), name, /no answer/);
+  }
+  assertOneLine(judge({ ...gateNeeds(), changes: { result: "failure" } }), "changes", /failure/);
+  assertOneLine(judge({}), "changes", /no result/);
+  assertOneLine(
+    judge({ ...gateNeeds(), "new-job": { result: "success" } }),
+    "new-job",
+    /no row in JOB_RULES/,
+  );
+});
+
+const gateBlock = readJobs(workflow)["ci-gate"];
+const gateStep = gateBlock.slice(gateBlock.indexOf("- name: Require every job"));
+const stepEnv = [...gateStep.matchAll(/^ {10}([A-Z_]+): (.*)$/gm)].map((found) => found.slice(1));
+
+function runGate(where, skipped) {
+  const context = { ...SITUATIONS[where], needs: gateNeeds({ [skipped]: "skipped" }) };
+  const env = { ...process.env };
+  for (const [name, expression] of stepEnv) env[name] = String(evaluate(expression, context) ?? "");
+  return spawnSync(process.execPath, ["scripts/ci/gate.mjs"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env,
+  });
+}
+
+test("the command of the gate step, with the env of the step, ends 0 or 1", () => {
+  assert.match(gateStep, /^ {8}run: node scripts\/ci\/gate\.mjs$/m);
+  const green = runGate("stage promotion", "godot-affected");
+  assert.equal(green.status, 0, green.stderr);
+  for (const [where, skipped] of [
+    ["push to the trunk", "godot-ready"],
+    ["full dispatch", "godot-full"],
+  ]) {
+    const red = runGate(where, skipped);
+    assert.equal(red.status, 1, red.stdout);
+    assert.match(red.stderr, new RegExp(`^CI gate: ${skipped} was skipped.*\\n$`));
+  }
+});
+
+test("the gate step sets the env the script reads and checks out what it imports", () => {
+  const [, names] = read("scripts/ci/gate.mjs").match(/const \{([^}]+)\} = process\.env/);
+  assert.deepEqual(stepEnv.map(([name]) => name).sort(), names.match(/\w+/g).sort());
+
+  const files = new Set(["scripts/ci/gate.mjs"]);
+  for (const file of files) {
+    for (const [, target] of read(file).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g))
+      files.add(path.posix.join(path.posix.dirname(file), target));
+  }
+  const [, listed] = gateBlock.match(/sparse-checkout: \|\n((?: {12}.*\n)+)/);
+  assert.deepEqual(listed.trim().split(/\s+/).sort(), [...files].sort());
+});
