@@ -63,6 +63,7 @@ func _initialize() -> void:
 	for hz: int in [60, 90, 120]:
 		_player_turns(t, hz, wide, middle, both)
 		_under_the_ball(t, hz, wide, both)
+		_shaking_spike(t, hz)
 	quit(t.verdict())
 
 
@@ -216,6 +217,37 @@ func _under_the_ball(t: T, hz: int, view: Rect2, corner: Array[Rect2]) -> void:
 	t.eq("%d Hz: and in the picture" % hz, out, 0)
 	@warning_ignore("return_value_discarded")
 	t.check("%d Hz: it goes round the ball without a jump" % hz, longest < 40.0, "%.1f px in a sixtieth of a second" % longest)
+
+
+# A spike's edge shakes over the border of the lamp's place under the ball, as a machine that circles does. The lamp makes way
+# once, stays away, and comes down again once the spike is gone, at a pace all the way.
+func _shaking_spike(t: T, hz: int) -> void:
+	var marks := EdgeMarkers.new()
+	var spike: Array[Rect2] = []
+	marks.danger_rooms = func() -> Array[Rect2]: return spike
+	var tips: Array[float] = []
+	for frame in 6 * hz:
+		spike.clear()
+		if frame >= hz and frame < 4 * hz:
+			spike.append(Rect2(823.0 + (frame % 2) * 6.0, 700.0, 80.0, 100.0))
+		var row: Array[Dictionary] = [{"at": Vector2(800, 800), "dir": Vector2.DOWN, "scale": 1.0}]
+		marks.hang_under(row, Vector2(800, 680), 110.0, Vector2(1600, 900), 1.0 / hz)
+		var tip: Vector2 = row[0].at
+		tips.append(tip.y)
+	marks.free()
+	var longest := 0.0
+	var turns := 0
+	var way := 0.0
+	for i in range(1, tips.size()):
+		var step := tips[i] - tips[i - 1]
+		longest = maxf(longest, absf(step) * hz)
+		if step != 0.0 and signf(step) != way:
+			way = signf(step)
+			turns += 1
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: the lamp under the ball makes way for a red spike and comes back" % hz, tips[hz - 1] > 850.0 and tips[3 * hz] == 800.0 and tips[-1] == tips[hz - 1], "%s %s %s" % [tips[hz - 1], tips[3 * hz], tips[-1]])
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: once, for a spike that shakes, and without a jump" % hz, turns == 2 and longest < 1100.0, "%d turns, %.0f px a second" % [turns, longest])
 
 
 func _on_ball(mark: Dictionary, middle: Vector2, rim: float) -> bool:

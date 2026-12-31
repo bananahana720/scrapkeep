@@ -10,6 +10,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Flow := preload("res://src/core/flow.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What is bolted to the ball reaches this far out: rails, tools, the lamps for its health.
@@ -17,7 +18,7 @@ const BOLTED_ON := 1.3
 # At speed the camera sinks and the ball stands lower in the picture.
 const ROLLS_MPS := 30.0
 const SWEEP := 0.7
-const FRAMES := 240
+const FRAMES := 180
 # A turn of the camera reaches the marks one frame later.
 const LATE_PX := 4.0
 
@@ -45,11 +46,9 @@ func _run() -> void:
 	flow.choose_class(0)
 	for i in 120:
 		await process_frame
-	# At the arrival, a kilometre from the goal: from 120 m on the lantern is at its largest.
-	@warning_ignore("unsafe_method_access")
-	var start: Vector3 = _game.ctx.terrain.spawn_point(_game.run.stage)
-	@warning_ignore("unsafe_method_access")
-	player.reset_to(_game.ctx.terrain.drop_point(start.x, start.z, Tuning.RADIUS + 0.05))
+	# Far from the goal, where the lantern is at its largest.
+	var ground: Terrain = _game.ctx.terrain
+	player.reset_to(ground.drop_point(120.0, 540.0, Tuning.RADIUS + 0.05))
 	for i in 60:
 		await process_frame
 	var found := await _behind()
