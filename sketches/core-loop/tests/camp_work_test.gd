@@ -1,5 +1,6 @@
 # PLANT --plant-throw -> [a ball that meets the one on the barrel is not thrown]
 # PLANT --plant-saved-fall -> [chaser and chaser: nobody drops like a stone when the ball is noticed, 90 Hz]
+# smoke: timeout=600s (every trade at 60, 90 and 120 Hz)
 extends SceneTree
 # guards: src/world/world.gd _step_camp_posts _read_maps _on_stage_entered
 # guards: src/combat/enemy.gd _turn_body should_step_lod _lod_base_step
@@ -72,13 +73,12 @@ func _run() -> void:
 	await _frames(1.0)
 	ball = game.player.shown_position()
 	# A quick look at one scene alone.
-	if "--only=throws" in OS.get_cmdline_user_args():
+	if "--only=throws" in OS.get_cmdline_user_args() or T.plant_active("--plant-throw"):
 		await _the_ball_is_not_thrown()
 		quit(t.verdict())
 		return
 	if "--only=falls" in OS.get_cmdline_user_args() or T.plant_active("--plant-saved-fall"):
 		await _no_fall_is_saved_up()
-		await _the_ball_is_not_thrown()
 		quit(t.verdict())
 		return
 	if "--only=canal" in OS.get_cmdline_user_args():

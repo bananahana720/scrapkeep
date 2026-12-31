@@ -1,3 +1,4 @@
+# smoke: timeout=600s (every kind of machine on the hook)
 extends SceneTree
 
 # An enemy on the hook does nothing but be on the hook, whatever kind it is. Each
