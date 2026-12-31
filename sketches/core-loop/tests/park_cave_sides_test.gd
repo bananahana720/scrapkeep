@@ -8,6 +8,7 @@ extends SceneTree
 # ball, and the drawn rock stays by it.
 # PLANT --plant-open -> [across east at 15, 60 Hz: never under the ground], [floor east at 28, 60 Hz: gets out]: the hole has no sides
 # PLANT --plant-loose -> [loose on the lid, lid down 2.5 m]: what lies on the lid does not know that it does
+# Planted by hand: lower_roof that moves the shapes of the lid -> [it sinks as one body, no shape moves within one]
 # Headless draws nothing: look at the sides in a drawn run.
 
 const Terrain := preload("res://src/world/terrain.gd")
@@ -76,8 +77,12 @@ func _run() -> void:
 	var sides: StaticBody3D = roof.sides
 	var shape := sides.get_child(1) as CollisionShape3D
 	t.check("under the whole lid the sides are not solid", shape.disabled)
+	var stood := _places_in_bodies()
 	EventGround.lower_roof(roof, 0.01)
 	t.check("once the lid starts down they are", not shape.disabled)
+	# A shape moved within its body has the engine build that body anew: 320 times a step it left 5 pictures a second.
+	@warning_ignore("return_value_discarded")
+	t.check("it sinks as one body, no shape moves within one", not stood.is_empty() and stood == _places_in_bodies(), "%d shapes" % stood.size())
 	EventGround.lower_roof(roof, 0.0)
 
 	_loose_things()
@@ -115,6 +120,11 @@ func _run() -> void:
 
 
 # What lies on the lid goes down with it and comes back with it; what lies beside the hole stays.
+func _places_in_bodies() -> Array:
+	var body: Node = roof.body
+	return body.find_children("*", "CollisionShape3D", true, false).map(func(shape: CollisionShape3D) -> Vector3: return shape.position)
+
+
 func _loose_things() -> void:
 	var places: Array[Vector2] = [CENTRE, CENTRE + Vector2(HALF.x + 3.0, 0.0)]
 	var buffer := PackedFloat32Array()
