@@ -48,6 +48,7 @@ func _all() -> void:
 			_t.check(label + "and hits no harder the second time", beat.mults.size() < 2 or is_equal_approx(beat.mults[0], beat.mults[1]), str(beat))
 			_t.check(label + "the ball rolls on as without the reel", beat.going.distance_to(plain.going) < 0.6, "%s and %s" % [beat.going, plain.going])
 		await _bounces_once(hz)
+		await _play_stops(hz)
 	_hold([])
 	MusicBeat.heard = Callable()
 
@@ -154,6 +155,23 @@ func _bounces_once(hz: int) -> void:
 		await physics_frame
 	_t.check("%d Hz, it bounces off one wall, not off two" % hz, _walled == 1, "%d walls" % _walled)
 	_tear_down()
+
+
+# What flew when play ended is gone when play goes on.
+func _play_stops(hz: int) -> void:
+	_hold(["yo_yo_reel"])
+	_since_beat = 0.0
+	var _from := await _rings_at(hz, true)
+	await _press(Vector3.BACK.rotated(Vector3.UP, deg_to_rad(20.0)))
+	for i in int(0.2 * hz):
+		await physics_frame
+	var throws: RefCounted = _game.combat.machine_throw
+	throws.clear()
+	var back := false
+	for i in hz:
+		await physics_frame
+		back = back or (throws.ringing != null and throws.ringing.id == _first)
+	_t.check("%d Hz, what flew when play ended does not come back" % hz, _threw.size() == 1 and not back)
 
 
 func _again(hz: int, weak: bool, parts: Array, since: float) -> Dictionary:

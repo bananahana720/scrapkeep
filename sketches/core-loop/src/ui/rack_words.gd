@@ -23,7 +23,7 @@ const SHORT := {
 	"impact_driver": "Bounces hit like a shot", "last_word": "Near death, next hit doubles", "slipstream": "Speeding up speeds you more",
 	"rebound_skin": "Bounces blunt the next hits", "salvage_drone": "Kills sometimes triple your magnet", "par_chip": "Clock shows your best split",
 	"barbed_reel": "Harpoon smashes arc onward", "boomerang_spool": "Shots come back once", "slag_furnace": "Every fifth kill drops slag",
-	"cushion_rail": "Thrown machines bounce off walls", "yo_yo_reel": "Beat throws come back once",
+	"cushion_rail": "Throws bounce off one wall", "yo_yo_reel": "Beat throws come back once",
 	"basalt_ram": "Breaking walls cracks the ground", "storm_capacitor": "Air hits charge your landing",
 }
 

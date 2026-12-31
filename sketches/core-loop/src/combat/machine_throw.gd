@@ -117,6 +117,8 @@ func clear() -> void:
 	for hulk in sent:
 		breaks_up(hulk)
 		hulk["left"] = 0.0
+		# Nor may it come back when play goes on.
+		var _over: bool = hulk.erase("thrown")
 	sent.clear()
 
 
@@ -466,7 +468,7 @@ func _off(speed: Vector3, normal: Vector3, at: Vector3, met: Dictionary) -> Vect
 
 
 # Whether a wreck whose flight is over comes back to the ball and rings again. Only a throw on the beat does, only once,
-# and never past a machine that the player rammed since.
+# and never while another one rings.
 func comes_back(hulk: Dictionary) -> bool:
 	if not hulk.has("thrown") or hulk["once"] or hulk.get("back", false) or not _calls_back(hulk["at"]):
 		return false

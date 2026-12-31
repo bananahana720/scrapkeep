@@ -209,7 +209,7 @@ const TABLE := {
 		"tags": ["mass", "kinetic"], "bits": [], "verb": "Thrown machines bounce off one wall", "text": "A thrown machine bounces once, then flies on",
 		"effect": {"do": "throw_bank"}},
 	"yo_yo_reel": {"name": "Yo-Yo Reel", "maker": "moss", "touches": "haul", "base": "weapon", "rarity": "rare", "stack": "capped", "cap": 1,
-		"tags": ["anchor", "mass"], "bits": [], "verb": "Throws on the beat come back", "text": "On the beat, a throw comes back once",
+		"tags": ["anchor", "mass"], "bits": [], "verb": "Throws on the beat come back", "text": "A beat throw returns once while you roll",
 		"effect": {"do": "throw_return"}},
 }
 
