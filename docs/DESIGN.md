@@ -47,6 +47,9 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 
 - Weathered, physically based materials under grounded light. Study photographs of the real thing first, then compare your render with them side by side.
 - Form follows play: a pilot, tool or enemy looks like what it does.
+- Pilots are one cast. Sable and Rivet set the measure, and every pilot keeps to it: the same seat, joints and clip names; a large head, a short body, short bent legs, bent elbows and both hands on the controls at rest; round wet eyes with lids; fur in clumps, worn cloth, leather and metal from the same recipes (`tools/blender/pilots/`).
+- A pilot's animal reads from its outline at 20 metres, by at most three marks. The marks differ between pilots: no two share an ear shape, a tail or a head shape. Colour helps, but never carries it alone.
+- A pilot's body moves in order: hips, chest, head, then arms, then whatever hangs loose. The eyes stay level while the body turns. No joint bends past what its animal and a seated worker could do.
 - Small fakes are noticed, even one tree in the background. No grey boxes, floating props, hard seams or flicker.
 - A big thing between the camera and the ball gives up its surface, not the ball's place and not the camera's.
 
