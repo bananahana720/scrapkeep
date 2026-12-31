@@ -325,10 +325,14 @@ func show_horde(coming: bool, gate := Vector3.ZERO) -> void:
 	if _horde_mast == null:
 		_horde_mast = HordeMast.new()
 		add_child(_horde_mast)
-	var way: Vector3 = gate - (player.shown_position() if player != null else Vector3.ZERO)
+	var way := gate
+	if player != null:
+		var ball: Vector3 = player.call(&"shown_position")
+		way -= ball
 	way.y = 0.0
 	var spot: Vector3 = gate + way.normalized() * MAST_BEHIND_M
-	_horde_mast.raise_at(terrain.drop_point(spot.x, spot.z, 0.0))
+	var ground: Vector3 = terrain.call(&"drop_point", spot.x, spot.z, 0.0)
+	_horde_mast.raise_at(ground)
 
 
 func set_vault(at: Vector3, standing: bool, plating := -1.0) -> void:

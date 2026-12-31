@@ -12,6 +12,7 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const SIZE := Vector2(1280.0, 720.0)
 
 var _t := preload("res://tests/support/t.gd").new("ui_goal_steady_test")
+var _told := true
 var _cam := Camera3D.new()
 var _marks := Marks.new()
 var _ball := Ball.new()
@@ -68,11 +69,11 @@ func _horde() -> void:
 	for x: float in [-60.0, 90.0]:
 		park.horde = {"at": Vector3(x, 1.0, 0.0), "share": 0.5}
 		var red := _marks.markers(SIZE).filter(func(mark: Dictionary) -> bool: return mark.get("head", "") == EdgeMarkers.BLOW)
-		_t.check("a horde from x %.0f has one red mark on its side, half full" % x, red.size() == 1 and signf(red[0].dir.x) == signf(x) and is_equal_approx(red[0].share, 0.5), str(red))
+		_told = _t.check("a horde from x %.0f has one red mark on its side, half full" % x, red.size() == 1 and signf(red[0].dir.x) == signf(x) and is_equal_approx(red[0].share, 0.5), str(red))
 	park.horde = {"at": Vector3(1.0, 1.0, -5.0), "share": 0.5}
-	_t.eq("in the picture its mast says it, and no mark", _marks.markers(SIZE).size(), 1)
+	_told = _t.eq("in the picture its mast says it, and no mark", _marks.markers(SIZE).size(), 1)
 	_marks.note_incoming(EdgeMarkers.HORDE, 3.0, Vector3(1.0, 1.0, -5.0))
-	_t.eq("and it is no place to go to", _marks.incoming_targets().size(), 0)
+	_told = _t.eq("and it is no place to go to", _marks.incoming_targets().size(), 0)
 	park.horde = {}
 
 

@@ -2387,13 +2387,13 @@ func tell_horde() -> void:
 		_horde_at = place
 		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
 		if view != null:
-			view.show_horde(true, place)
+			view.call(&"show_horde", true, place)
 	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
 		if _horde_told == crowd.rhythm:
 			bus.event_started.emit("horde")
 		_horde_told = null
 		if view != null:
-			view.show_horde(false)
+			view.call(&"show_horde", false)
 
 
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.

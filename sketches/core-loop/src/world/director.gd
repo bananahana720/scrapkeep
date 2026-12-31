@@ -628,7 +628,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 			break
 		if arrivals.size() > stood:
 			groups -= 1
-			for warning in arrivals.slice(stood):
+			for warning: Dictionary in arrivals.slice(stood):
 				warning["lead"] = CrowdRhythm.SIGN_S
 			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
 	_arrival_s = ARRIVAL
