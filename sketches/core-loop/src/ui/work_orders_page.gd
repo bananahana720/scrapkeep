@@ -73,6 +73,11 @@ func _init() -> void:
 	add_theme_constant_override("separation", UiTokens.GAP_M)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var top_pad := Control.new()
+	top_pad.custom_minimum_size.y = UiTokens.GAP_S
+	top_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_pad)
+
 	var header := PanelContainer.new()
 	header.name = "DispatchHeader"
 	header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

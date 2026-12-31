@@ -347,7 +347,20 @@ static func hush_radio_toasts(page: Control) -> void:
 	sync.call()
 
 
+# The room a plate's rivets take beside the words.
+const MADE_RIVETS := 14.0
+
+
 static func dress_inset_row(btn: Button, active := false, pad_v := UiTokens.GAP_S, left := UiTokens.GAP_L) -> void:
+	if Makers.pages != "":
+		# What can be pressed is a plate, what is locked an empty place in the board.
+		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+			btn.add_theme_stylebox_override(state, _transparent_button_box(left + MADE_RIVETS, left + MADE_RIVETS, pad_v, pad_v))
+		var backing := attach_plate_backing(btn, UiTokens.Hand.KEEPER)
+		backing.piece = "well" if btn.disabled else ""
+		backing.active_tab = active
+		backing.queue_redraw()
+		return
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var raised: bool = state == "hover" or state == "pressed"
 		var edge := Palette.AMBER if active or raised else Color(Palette.COPPER, 0.52)
@@ -419,6 +432,9 @@ static func focus_ring_overlay(control: Control, color := Palette.AMBER, width :
 		if control.has_focus():
 			var rect := Rect2(Vector2.ZERO, control.size)
 			if rect.size.x < 16.0 or rect.size.y < 12.0:
+				return
+			if Makers.pages != "":
+				Makers.draw_focus(control, rect.grow_individual(-8.0, -7.0, -8.0, -7.0), 6.0)
 				return
 			var inset := 6.0
 			var inner := rect.grow_individual(-inset, -2.0, -inset, -2.0)

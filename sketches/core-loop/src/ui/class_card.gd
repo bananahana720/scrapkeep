@@ -329,16 +329,6 @@ func _draw_stock() -> void:
 		Makers.draw_focus(self, body, 6.0)
 
 
-# The name of a pilot who is not here yet was in pencil once, and somebody rubbed it out.
-func _draw_rubbed() -> void:
-	var at := _heading.position + _name_label.position if _compact else _window.position + _box.position + _heading.position + _name_label.position
-	var box := Rect2(at, _name_label.size)
-	for i in 5:
-		var y := box.position.y + box.size.y * (0.28 + 0.11 * i)
-		var lean := 7.0 * sin(float(_serial % 97) + i * 2.1)
-		draw_line(Vector2(box.position.x - 12.0 + lean, y + 4.0), Vector2(box.end.x + 12.0 + lean, y - 4.0), Color(Makers.FLAP_INK, 0.11), 7.0, true)
-
-
 func _draw_stamp() -> void:
 	if _stamped < 0.0:
 		return
@@ -648,8 +638,8 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		for state in ["normal", "hover", "pressed", "focus"]:
 			_styles[state] = get_theme_stylebox(state)
 	if _made:
-		_portrait.visible = not locked and _live == null or not locked and _portrait.visible
-		_name_label.add_theme_color_override("font_color", Color(Makers.FLAP_INK, 0.42) if locked else Makers.PRINT)
+		_portrait.visible = locked or _live == null or _portrait.visible
+		_name_label.add_theme_color_override("font_color", Makers.FLAP_INK if locked else Makers.PRINT)
 	elif locked:
 		add_theme_stylebox_override("normal", _frame(Color(edge, 0.7), 2))
 		add_theme_stylebox_override("hover", _frame(edge, 3))
@@ -1121,15 +1111,12 @@ func _draw() -> void:
 	var tint: Color = ClassDef.screen_color(def.color) if def != null else Palette.SAND
 	if _made:
 		_draw_stock()
-		tint = Makers.PRINT
+		tint = Makers.FLAP_INK if locked else Makers.PRINT
 	var draw_key := ("pad_a" if is_open() else "") if Glyphs.is_pad() else key
 	if draw_key != "":
 		Keycap.draw(self, Vector2(PAD + Keycap.size_of(draw_key, KEY_H).x * 0.5, PAD + KEY_H * 0.5), draw_key,
 			Color.WHITE if is_open() else Palette.SAND, KEY_H)
 	if def == null:
-		return
-	if _made and locked:
-		_draw_rubbed()
 		return
 	_backdrop(tint)
 	if locked or openness < 0.5:

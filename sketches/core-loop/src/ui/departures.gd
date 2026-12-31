@@ -11,6 +11,7 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const WHERE_CELLS := 21
 const STATE_CELLS := 8
 const PICTURE := 84.0
+const LAMP_PX := 28.0
 const EDGE := 14.0
 const FLAP_H := 54.0
 const LETTER := 38
@@ -80,5 +81,17 @@ func _draw() -> void:
 	for line in _detail.split("\n"):
 		draw_string(font, Vector2(left + 2.0, y), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - left - EDGE, Makers.CAPTION, Color(Makers.FLAP_INK, 1.0 if open else 0.72))
 		y += 23.0
+	_draw_lamp(Vector2(size.x - EDGE * 2.0 - LAMP_PX * 0.5, (EDGE + FLAP_H + size.y) * 0.5), light)
 	if _lit:
 		Makers.draw_focus(self, body.grow(-3.0), 7.0)
+
+
+# A lamp burns under the word of a row that can be taken; a closed row has an empty socket.
+func _draw_lamp(at: Vector2, light: float) -> void:
+	if not open:
+		draw_circle(at, LAMP_PX * 0.32, Color(0.0, 0.0, 0.0, 0.55))
+		draw_arc(at, LAMP_PX * 0.32, 0.0, TAU, 24, Color(Makers.FLAP_INK, 0.35), 2.0, true)
+		return
+	for i in 4:
+		draw_circle(at, LAMP_PX * (0.6 + 0.22 * i), Color(Makers.LAMP, 0.09))
+	Makers.draw(self, "lamp", Rect2(at - Vector2.ONE * LAMP_PX * 0.5, Vector2.ONE * LAMP_PX), Color(light, light, light))
