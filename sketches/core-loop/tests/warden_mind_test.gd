@@ -1,5 +1,8 @@
 extends SceneTree
 
+# PLANT --plant-stays-up -> [falls: a hand broken on its post is on the ground within 1 s and stays]
+# PLANT --plant-behind-tower -> [falls: no flight between the posts touches the tower]
+
 const Game := preload("res://src/game.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const Terrain := preload("res://src/world/terrain.gd")

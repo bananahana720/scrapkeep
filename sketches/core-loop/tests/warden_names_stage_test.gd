@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-family-name -> [stage 8's plate reads the name in its row]
+
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")

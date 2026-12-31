@@ -13,6 +13,7 @@ const Profile := preload("res://src/core/profile.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 
+# slow: the game is closed and started again at each point of the way, and stands in its last parks every time
 # PLANT --plant-six-stages -> [Continue goes on into the next world]
 # PLANT --plant-lost-file -> [7: open gates stay open]
 # PLANT --plant-old-save -> [an older save of the fallen boss still brings the first win]

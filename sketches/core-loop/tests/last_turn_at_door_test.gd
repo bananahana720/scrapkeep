@@ -1,5 +1,8 @@
 extends SceneTree
 
+# slow: the whole game, and three parks built in it: the last one for a pilot with a last turn and for one without, and the last of the world before
+# guards: src/world/world.gd _offer_at_door
+# guards: src/world/world.gd offer_last_turn
 # PLANT --plant-never -> [the way out is open: the last turn is offered]
 # PLANT --plant-in-the-air -> [a ball in the air is not held up]
 
@@ -7,7 +10,6 @@ extends SceneTree
 # is down, and never before. The parks before it and a pilot without a last turn get none.
 
 const Game := preload("res://src/game.gd")
-const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 const Flow := preload("res://src/core/flow.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -33,8 +35,6 @@ func _run() -> void:
 	game.table = "beyond"
 	root.add_child(game)
 	await process_frame
-	Harness.boot(game)
-	await physics_frame
 	var classes: Array = _flow().classes
 	var ids: Array = classes.map(func(c: ClassDef) -> Variant: return c.id)
 	await _start(ids.find(SABLE), THREE, LAST)

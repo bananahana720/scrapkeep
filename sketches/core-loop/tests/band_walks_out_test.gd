@@ -1,5 +1,6 @@
 extends SceneTree
 
+# guards: src/presentation/audio.gd band_walks_out
 # PLANT --plant-drums-first -> [90 Hz: for the great ball the drums are the last to go]
 # PLANT --plant-all-at-once -> [90 Hz: they leave a bar apart, the first on a bar]
 
