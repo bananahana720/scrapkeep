@@ -1,6 +1,6 @@
 extends SceneTree
 
-# PLANT --plant-dark-hall -> [light falls into the hall from both sides]
+# PLANT --plant-dark-hall -> [light falls into the hall from both sides and from above]
 
 # What the player sees follows what the heat works do (presentation/heat_view.gd): glass that let go is gone and comes
 # back, a gate opens, a burst kiln leaves its stump, a fuse turns black, and a kiln that is fired lights up. Under a glass roof
@@ -179,7 +179,7 @@ func _hall(t: T) -> void:
 	for x: float in [-24.0, -12.0, 0.0, 12.0, 24.0]:
 		for z: float in [-40.0, -20.0, 0.0, 20.0]:
 			dark += int(not lights.any(func(light: OmniLight3D) -> bool: return Vector3(x, 0, z).distance_to(light.position) < light.omni_range))
-	var _r2 := t.check("light falls into the hall from both sides", dark <= 9 and lights.size() >= 4, "%d of 20 places dark, %d lights" % [dark, lights.size()])
+	var _r2 := t.check("light falls into the hall from both sides and from above", dark == 0 and lights.size() >= 5, "%d of 20 places dark, %d lights" % [dark, lights.size()])
 	var on_floor := []
 	var house := works.find_child("GlassHall", true, false)
 	var stands: Dictionary = house.get("stands") if house != null else {}

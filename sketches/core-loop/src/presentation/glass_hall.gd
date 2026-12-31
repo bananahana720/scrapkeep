@@ -9,6 +9,8 @@ const PANE := preload("res://assets/shaders/old_pane.gdshader")
 
 const FIRELIGHT := Color(1.0, 0.52, 0.16)
 const LAMPLIGHT := Color(1.0, 0.90, 0.70)
+# What comes down through the panes, so that one sees the floor. [colour, energy, range, over the floor]
+const MOONFALL := [Color(0.46, 0.62, 1.0), 26.0, 58.0, 18.0]
 # The model of the glazing bars is made for a pane of this size.
 const BARS_FOR := Vector2(78.0, 22.8)
 # A roof is this wide at least. Anything smaller is a pane on its own, without a house.
@@ -137,6 +139,9 @@ func _build(roof: Array[Dictionary], ground: Callable) -> void:
 		lamps.append(at)
 		_lights.append([at * Vector3(0.0, -0.4, 1.4), LAMPLIGHT, 4.0, 26.0])
 	_stand(kit, "Lantern", lamps, SEEN_M)
+	for z: float in [along[0] + half, along[-1] - half]:
+		var from: Transform3D = place.call(0.0, z, floor_y + MOONFALL[3], 0.0)
+		_lights.append([from.origin, MOONFALL[0], MOONFALL[1], MOONFALL[2]])
 	if ground.is_valid():
 		_shelve(kit, along, floor_y, place, ground)
 
