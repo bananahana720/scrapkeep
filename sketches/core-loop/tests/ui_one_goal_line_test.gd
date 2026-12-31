@@ -13,7 +13,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 # Warden, and one in which every place but the first lies in the Warden's ring, where none takes the line.
 
 const OTHERS_CLEAR := 1
-const OTHERS_BY_WARDEN := 7
+const OTHERS_BY_WARDEN := 6
 
 var _t := preload("res://tests/support/t.gd").new("ui_one_goal_line_test")
 var _game
