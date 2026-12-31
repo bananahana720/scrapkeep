@@ -1,4 +1,5 @@
 extends "res://tests/graze_test.gd"
+# smoke: solo fixed-fps=60 timeout=180s
 
 # Is the throw of a rammed machine a shot that a player can place? Players of a fixed kind ram a light machine among
 # twenty others and answer. Each picks one machine 8 to 14 m off, up to 70 degrees to the side.
@@ -14,7 +15,8 @@ const HAND_S := 0.04
 const HAND_DEG := 4.0
 const REACT_S := 0.3
 
-var _trials := 24
+# Few by default, so that a run with no words ends well within a minute or two. A number to quote needs --trials=60.
+var _trials := 4
 var _tempo := 172.0
 var _mps := 24.0
 var _source := Hands.Scripted.new()
@@ -64,7 +66,7 @@ func _still(at: Vector3) -> Node3D:
 
 func _plays(who: String) -> void:
 	var luck := RandomNumberGenerator.new()
-	var sum := {"thrown": 0, "beat": 0, "hit": 0, "bodies": 0, "wrecked": 0, "hurt": 0.0, "slowed": 0, "rode": 0}
+	var sum := {"thrown": 0, "beat": 0, "hit": 0, "bodies": 0, "wrecked": 0, "hurt": 0.0, "slowed": 0, "rode": 0, "nobody": 0}
 	var last := [false, false]
 	var note := func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void:
 		last[0] = true
@@ -124,15 +126,18 @@ func _plays(who: String) -> void:
 			least = minf(least, _game.player.state.velocity.slide(Vector3.UP).length())
 			if target == null and now >= minf(due, met + 0.6) - 1.0 / Engine.physics_ticks_per_second:
 				var ball: Vector3 = _game.player.ball_position()
-				var near := field.filter(func(e: Node3D) -> bool:
+				var near := field.filter(func(e: Variant) -> bool:
 					if not is_instance_valid(e) or e.is_dead():
 						return false
-					var to := (e.global_position - ball).slide(Vector3.UP)
+					var to: Vector3 = (e.global_position - ball).slide(Vector3.UP)
 					return to.length() >= 8.0 and to.length() <= 14.0 and to.angle_to(Vector3.BACK) < deg_to_rad(70.0))
 				if near.is_empty():
 					print("NOBODY near %s" % (ball - spot))
+					sum["nobody"] += 1
 					break
 				target = near[int(picks * near.size())]
+				# What the ram itself did to the field is no throw.
+				struck.clear()
 				dist = (target.global_position - ball).slide(Vector3.UP).length()
 				for e in field:
 					if is_instance_valid(e):
@@ -163,6 +168,6 @@ func _plays(who: String) -> void:
 	_game.events.machine_thrown.disconnect(note)
 	_game.events.enemy_pinned.disconnect(pinned)
 	var n := maxf(1.0, sum["rode"])
-	print("PROOF %s: %d plays, thrown %d, on beat %d, its machine hit %.0f %%, machines hit %.2f, wrecked %.2f, damage %.0f, ball slowed %d" % [who, sum["rode"], sum["thrown"], sum["beat"],
-		100.0 * sum["hit"] / n, sum["bodies"] / n, sum["wrecked"] / n, sum["hurt"] / n, sum["slowed"]])
+	print("PROOF %s: %d plays, thrown %d, on beat %d, its machine hit %.0f %%, machines hit %.2f, wrecked %.2f, damage %.0f, ball slowed %d, nobody near %d" % [who, sum["rode"], sum["thrown"], sum["beat"],
+		100.0 * sum["hit"] / n, sum["bodies"] / n, sum["wrecked"] / n, sum["hurt"] / n, sum["slowed"], sum["nobody"]])
 	_t.check(who + " played", sum["rode"] > 0)
