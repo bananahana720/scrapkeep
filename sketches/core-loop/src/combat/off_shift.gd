@@ -208,14 +208,19 @@ static func manner_of(enemy_kind: String) -> String:
 	return String(row.get("manner", MANNER_OF.get(int(row.get("world", 0)), "")))
 
 
+static func _says(enemy_kind: String, what: String) -> bool:
+	var row: Dictionary = MANNERS.get(manner_of(enemy_kind), {})
+	return row.has(what)
+
+
 # The blow itself knocks it over.
 static func struck_over(enemy_kind: String) -> bool:
-	return bool((MANNERS.get(manner_of(enemy_kind), {}) as Dictionary).get("struck_over", false))
+	return _says(enemy_kind, "struck_over")
 
 
 # Its paint comes off as it lies there.
 static func loses_paint(enemy_kind: String) -> bool:
-	return bool((MANNERS.get(manner_of(enemy_kind), {}) as Dictionary).get("paint_off", false))
+	return _says(enemy_kind, "paint_off")
 
 
 static func shed(enemy_kind: String) -> Dictionary:
@@ -737,7 +742,8 @@ static func bent_points(view: MeshInstance3D) -> PackedVector3Array:
 			if bone < 0:
 				bone = rig.find_bone(view.skin.get_bind_name(bind))
 		var pose := rig.get_bone_global_pose(bone) * view.skin.get_bind_pose(bind) if bone >= 0 else Transform3D.IDENTITY
-		out.append_array(pose * (points[bind] as PackedVector3Array))
+		var held: PackedVector3Array = points[bind]
+		out.append_array(pose * held)
 	return out
 
 

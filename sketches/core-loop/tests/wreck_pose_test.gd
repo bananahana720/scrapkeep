@@ -193,7 +193,7 @@ func _goes_down(kind: String) -> void:
 	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
 	_rests(body, kind)
 	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
-	if OffShift.loses_paint(body.kind):
+	if OffShift.loses_paint(kind):
 		_number(kind, skin)
 	var lamp := body.find_child("BreakLamp", true, false) as MeshInstance3D
 	if lamp != null:

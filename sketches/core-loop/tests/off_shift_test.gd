@@ -139,8 +139,9 @@ func _beat(kind: String, away := 14.0, put_back := false) -> Node3D:
 	var enemy = game.combat.spawn_enemy(kind, at)
 	await _frames(0.3)
 	if put_back:
-		if enemy.has_method("strip_outer_plate"):
-			enemy.strip_outer_plate()
+		if kind == "plated_brute":
+			var brute: Node3D = enemy
+			var _off: bool = brute.call("strip_outer_plate")
 		enemy.global_position = Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + enemy.half_height, at.z)
 	enemy.take_damage(99999.0)
 	await _frames(0.8)
@@ -479,7 +480,7 @@ func _stands_where_it_fell() -> void:
 		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
 		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
 		if OffShift.MANNERS[OffShift.manner_of(kind)].falls:
-			t.check("the %s falls flat" % kind, upright < 0.35, "%.2f" % upright)
+			var _flat := t.check("the %s falls flat" % kind, upright < 0.35, "%.2f" % upright)
 			continue
 		t.check("the %s goes over to one side, not onto its back" % kind, upright > 0.75 and upright < 0.97, "%.2f" % upright)
 	Engine.physics_ticks_per_second = before

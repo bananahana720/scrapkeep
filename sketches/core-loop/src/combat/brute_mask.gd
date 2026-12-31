@@ -239,7 +239,7 @@ func _leg() -> void:
 		var ring := PackedVector3Array()
 		for index in 8:
 			var angle := TAU * index / 8.0
-			ring.append(Vector3(0.34 + cos(angle) * section.y, section.x, sin(angle) * section.y))
+			var _full := ring.append(Vector3(0.34 + cos(angle) * section.y, section.x, sin(angle) * section.y))
 		if not last.is_empty():
 			_bridge(last, ring, STEEL if section == LEG[3] else RUBBER)
 		last = ring

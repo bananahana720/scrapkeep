@@ -6,6 +6,8 @@ extends SceneTree
 
 # The armoured brute once its armour is off: the armour leaves in the shape it was struck in and keeps it and its size,
 # the pot stays joined to its boots in every pose of its slam, and a hit does not turn its feet white. The last blow knocks it over in front of the lens.
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -127,13 +129,11 @@ func _armour_keeps_its_shape() -> void:
 	var changed := 0.0
 	var ticks := 0
 	var top := INF
-	var last := Vector3.INF
 	while is_instance_valid(flung) and not flung.is_queued_for_deletion() and ticks < 1200:
 		await physics_frame
 		ticks += 1
 		if not is_instance_valid(flung) or flung.is_queued_for_deletion():
 			break
-		last = shard.global_position
 		if ticks % 9 == 0:
 			changed = maxf(changed, _most_changed(worn, _spread(_drawn(shard))))
 			top = -INF

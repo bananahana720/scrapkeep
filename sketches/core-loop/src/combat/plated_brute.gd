@@ -675,8 +675,8 @@ func _fling_plate() -> void:
 	var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
 	var ground := Callable(terrain, "height") if terrain != null and terrain.has_method("height") else Callable()
 	# It leaves with the blow and lies on the ground like every other part.
-	var row := {"node": shard, "weight": 1.0, "rolls": false, "sinks": true, "points": OffShift.bent_points(_plate)}
-	var flung := EnemyMotion.fling_parts([row], world_root, dir, ground, PLATE_RUSH)
+	var loose := {"node": shard, "weight": 1.0, "rolls": false, "sinks": true, "points": OffShift.bent_points(_plate)}
+	var flung := EnemyMotion.fling_parts([loose], world_root, dir, ground, PLATE_RUSH)
 	if flung != null:
 		flung.name = "FlungBrutePlate"
 
@@ -691,7 +691,7 @@ func _plate_shard() -> MeshInstance3D:
 	var joints := Skeleton3D.new()
 	joints.name = "Joints"
 	for bone in _windup_rig.get_bone_count():
-		joints.add_bone(_windup_rig.get_bone_name(bone))
+		var _index := joints.add_bone(_windup_rig.get_bone_name(bone))
 		joints.set_bone_rest(bone, _windup_rig.get_bone_global_pose(bone))
 	joints.reset_bone_poses()
 	view.add_child(joints)

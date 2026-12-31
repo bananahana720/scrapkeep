@@ -744,7 +744,8 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(piece)
 		# A part that keeps a bent shape brings the points of it: its mesh only knows the straight one.
-		var bent: PackedVector3Array = held[i].get("points", PackedVector3Array())
+		var given: Dictionary = held[i]
+		var bent: PackedVector3Array = given.get("points", PackedVector3Array())
 		var box := _hold(piece, view, world, rolls, bent)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Without a shadow a heavy wreck seems to hover. One each, and none once many break together.
@@ -759,9 +760,9 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var flight := {"node": piece, "turn": piece.basis, "aabb": box, "edges": touch, "landed": false, "bounced": false, "dust": false,
 			"velocity": (way * (4.0 + carried) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
 			"spin": (way.cross(Vector3.UP) * -9.0 + Vector3.UP * lane * 0.4) * light * motion_scale}
-		if held[i].get("sinks", false) and land.is_valid():
+		if given.has("sinks") and land.is_valid():
 			flight.sinks = true
-			node.rest = SINK_REST
+			node.set("rest", SINK_REST)
 		if rolls:
 			var grown := world.basis.get_scale().x
 			var rim := Vector2(maxf(box.size.y, box.size.z), box.size.x) * 0.5
@@ -991,9 +992,10 @@ func _physics_process(delta: float) -> void:
 	var world := global_transform
 	for piece in _pieces:
 		var mi: MeshInstance3D = piece.node
-		var size := 1.0 if piece.has("sinks") else left
+		var sinks: bool = "sinks" in piece
+		var size := 1.0 if sinks else left
 		if piece.landed:
-			if piece.has("sinks"):
+			if sinks:
 				_sink(piece)
 			elif size < 1.0:
 				# It shrinks down to the ground it lies on, not round its middle in the air.
@@ -1046,7 +1048,8 @@ func _sink(piece: Dictionary) -> void:
 	var mi: MeshInstance3D = piece.node
 	if not piece.has("lies"):
 		piece.lies = mi.position.y
-		piece.low = _low(piece.turn, piece.edges) + _low((piece.turn as Basis) * -1.0, piece.edges)
+		var turn: Basis = piece.turn
+		piece.low = _low(turn, piece.edges) + _low(turn * -1.0, piece.edges)
 	mi.position.y = float(piece.lies) - float(piece.low) * gone * gone
 
 
