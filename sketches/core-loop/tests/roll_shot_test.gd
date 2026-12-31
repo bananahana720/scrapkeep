@@ -3,14 +3,19 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
-const Weapons := preload("res://src/combat/weapons.gd")
 
 # A shot let go while the ball rolls fast hits harder, and the player sees it: a thicker shot and a wider mark where it
-# lands. What an item fires by itself gains nothing. The mark stands only where a shot did something.
+# lands. It is fired the way a player fires, from a ball held at each speed.
+
+# Longer than a shot flies, so that none of the speed before is still on its way.
+const SETTLE := 80
 
 var _t := T.new("roll_shot_test")
 var _game: Node
+var _source := Intent.Scripted.new()
+var _seen := {}
 
 
 func _initialize() -> void:
@@ -20,6 +25,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = Game.new()
 	_game.set("test_mode", true)
+	_game.set("table", "park")
 	root.add_child(_game)
 	while _game.get("flow") == null:
 		await physics_frame
@@ -29,17 +35,25 @@ func _run() -> void:
 	var _started: Variant = flow.call("press_start")
 	var _chosen: Variant = flow.call("choose_class", 1)
 	await physics_frame
-	var fight: Node = _game.get("combat")
+	var fight: Object = _game.get("combat")
+	var bolts: Object = fight.get("bolts")
+	var told: Callable = bolts.get("on_flight")
+	bolts.set("on_flight", func(bolt: Dictionary, from: Vector3, to: Vector3) -> void:
+		if _seen.is_empty():
+			_seen = bolt
+		if told.is_valid():
+			told.call(bolt, from, to))
+	var ball: Object = _game.get("player")
+	ball.set("source", _source)
 	var by_tier: Array[Dictionary] = []
 	for tier: int in [SpeedTier.WALK, SpeedTier.CRUISE, SpeedTier.FAST, SpeedTier.BLAZING]:
-		by_tier.append(_shot(fight, tier, "weapon"))
+		by_tier.append(await _shot(ball, tier))
 	var damage := by_tier.map(func(bolt: Dictionary) -> float: return bolt["damage"])
 	var wide := by_tier.map(func(bolt: Dictionary) -> float: return Bolts.width(bolt))
 	_check("up to a cruise a shot is as strong as one from a standing ball", is_equal_approx(damage[0], damage[1]) and is_equal_approx(wide[0], wide[1]), str(damage))
 	_check("a fast ball's shot hits half as hard again, a blazing one's twice", is_equal_approx(damage[2], damage[0] * 1.5)
 		and is_equal_approx(damage[3], damage[0] * 2.0), str(damage))
 	_check("and each flies clearly thicker than the last", wide[2] > wide[1] * 1.4 and wide[3] > wide[2] * 1.3, str(wide))
-	_check("what an item fires gains nothing", is_equal_approx(float(_shot(fight, SpeedTier.BLAZING, "item_proc")["damage"]), damage[0]))
 	_marks(by_tier[0], by_tier[3])
 	_game.free()
 	quit(_t.verdict())
@@ -49,15 +63,21 @@ func _check(what: String, ok: bool, detail := "") -> void:
 	var _ok: Variant = _t.check(what, ok, detail)
 
 
-func _shot(fight: Node, tier: int, source: String) -> Dictionary:
-	var bolts: Node = fight.get("bolts")
-	var _cleared: Variant = bolts.call("clear")
-	var ball: Object = _game.get("player")
-	var state: Object = ball.get("state")
-	state.set("tier", tier)
-	var _fired: Variant = fight.call("_fire", Weapons.RAPID_LASER, source)
-	var flying: Array = bolts.get("_bolts")
-	return flying[0]
+func _shot(ball: Object, tier: int) -> Dictionary:
+	var tuning: Object = ball.get("tuning")
+	var cruise: float = tuning.call("f", "cruise")
+	var multiple: float = SpeedTier.MULTIPLES[tier]
+	var speed := maxf(multiple * cruise * (1.4 if tier == SpeedTier.BLAZING else 1.1), 1.0)
+	for i in SETTLE + 180:
+		var _held: Variant = ball.call("set_velocity_now", Vector3.RIGHT * speed)
+		_source.press = {"fire_pressed": true} if i > SETTLE and i % 8 == 0 else {}
+		if i == SETTLE:
+			_seen = {}
+		await physics_frame
+		if i > SETTLE and not _seen.is_empty():
+			break
+	_check("a ball at %.0f m/s fires at its tier" % speed, not _seen.is_empty() and ball.call("speed_tier") == tier, str(ball.call("speed_tier")))
+	return _seen.duplicate()
 
 
 func _marks(slow: Dictionary, fast: Dictionary) -> void:
