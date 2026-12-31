@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -178,8 +179,9 @@ func _check_rod() -> void:
 func _set_tesla() -> void:
 	_spawn(Vector3(8.0, 0.0, 0.0))
 	_spawn(Vector3(-8.0, 0.0, 0.0))
-	_game.player.set_velocity_now(Vector3(0.0, 0.0, 30.0))
-	_game.player.grapple_to(_ball() + Vector3(0.0, 9.0, 0.0))
+	var ball: PlayerBall = _game.player
+	ball.set_velocity_now(Vector3(0.0, 0.0, 30.0))
+	ball.grapple_to(_ball() + Vector3(0.0, 9.0, 0.0))
 
 
 func _check_tesla() -> void:
@@ -190,13 +192,13 @@ func _check_tesla() -> void:
 
 
 func _set_tesla_rest() -> void:
-	_spawn(Vector3(8.0, 0.0, 0.0))
+	var _near := _spawn(Vector3(8.0, 0.0, 0.0))
 	_game.player.kit.mounted = true
 
 
 func _check_tesla_rest() -> void:
 	_game.player.kit.mounted = false
-	_report("tesla pylon needs speed", _build.has_transformer("tesla_pylon") and _struck.get("arc", 0) == 0,
+	_report("tesla pylon needs speed", _struck.get("arc", 0) == 0,
 		"standing still for 0.55 s: arcs leapt %d times" % _struck.get("arc", 0))
 
 

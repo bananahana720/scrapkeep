@@ -1,5 +1,6 @@
 extends RefCounted
 
+const T := preload("res://tests/support/t.gd")
 const Gauge := preload("res://src/ui/ball_gauge.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
@@ -34,6 +35,7 @@ func run(t) -> void:
 	t.check("a new run forgets them", gauge.beds() == 0)
 	gauge.free()
 	_causes(t)
+	_open(t)
 	UiTokens.reduced_motion = reduced
 
 
@@ -48,6 +50,19 @@ func _give(gauge, from := Vector2.INF) -> void:
 		gauge.gift(from)
 
 
+func _open(t: T) -> void:
+	var gauge: Gauge = _gauge_at(80.0)
+	gauge.set_health(50.0, 100.0, 0.0, 18.0)
+	for i in 180:
+		gauge.set_health(50.0, 100.0, 0.0, 18.0)
+		gauge._process(1.0 / 60.0)
+	var _lit := t.near("what striking back would win stays lit", gauge.lost().y, 0.68, 0.001)
+	for i in 60:
+		gauge.set_health(50.0, 100.0, 0.0)
+		gauge._process(1.0 / 60.0)
+	var _out := t.check("and goes out when it is too late", gauge.lost() == Vector2.ZERO)
+	gauge.free()
+
 func _causes(t) -> void:
 	UiTokens.reduced_motion = false
 	var gauge = _gauge_at(60.0)
@@ -58,18 +73,6 @@ func _causes(t) -> void:
 	t.near("and settles", gauge.gift_glow(), 0.5, 0.01)
 	gauge._process(Gauge.GIFT_S * 0.5 + 0.001)
 	t.check("in four tenths of a second", is_equal_approx(Gauge.GIFT_S, 0.4) and gauge.gift_glow() == 0.0)
-	gauge.free()
-
-	gauge = _gauge_at(80.0)
-	gauge.set_health(50.0, 100.0, 0.0, 18.0)
-	for i in 180:
-		gauge.set_health(50.0, 100.0, 0.0, 18.0)
-		gauge._process(1.0 / 60.0)
-	t.near("what striking back would win stays lit", gauge.lost().y, 0.68, 0.001)
-	for i in 60:
-		gauge.set_health(50.0, 100.0, 0.0)
-		gauge._process(1.0 / 60.0)
-	t.check("and goes out when it is too late", gauge.lost() == Vector2.ZERO)
 	gauge.free()
 
 	gauge = _gauge_at(60.0)

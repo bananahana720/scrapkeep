@@ -2,6 +2,8 @@ extends SceneTree
 # guards: src/dev/dev_fight.gd _cmd_hull register_extra
 # guards: src/ui/instruments/cog_counter.gd _init
 
+const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -46,11 +48,17 @@ func _process(_delta: float) -> bool:
 		return false
 	var hud = _game.hud
 	var gauge = hud._health
-	_game.run.hp = _game.run.max_hp * 0.8
-	_game.run.set("_wound", 10.0)
-	_game.run.set("_wound_left", 5.0)
-	hud._process(0.0)
-	_report("the gauge is told what striking back would win", gauge._wound > gauge.fraction, "open to %.2f of %.2f" % [gauge._wound, gauge.fraction])
+	var run: RunState = _game.run
+	run.hp = run.max_hp
+	run.armor_mode = false
+	run.damage(run.max_hp * 0.2, "test")
+	run.armor_mode = true
+	var screen: Node = hud
+	screen._process(0.0)
+	# Long after the blow, only what can still be won is lit.
+	var dial: BallGauge = gauge
+	dial.propagate_call("_process", [3.0])
+	_report("the gauge is told what striking back would win", dial.lost().y > dial.fraction, "open to %.2f of %.2f" % [dial.lost().y, dial.fraction])
 	var chip = hud._cogs
 	var said: Dictionary = WordBudget.count(gauge)
 	_report("the gauge says it without a word", int(said["hud"]) == 0, "%s" % [said["items"]])

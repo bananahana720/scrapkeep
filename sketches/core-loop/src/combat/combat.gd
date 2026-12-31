@@ -1,5 +1,6 @@
 extends Node
 
+const RunState := preload("res://src/core/run_state.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
@@ -1281,7 +1282,8 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 
 # A ram at full roll, a slam or a timed shot of the player's own wins the last blow back. Plain fire does not.
 func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> void:
-	if ctx.run.wound() <= 0.0 or not is_instance_valid(enemy):
+	var run: RunState = ctx.run
+	if run.wound() <= 0.0 or not is_instance_valid(enemy):
 		return
 	var shot := cls == "weapon"
 	var tuning: Tuning = ctx.tuning
@@ -1289,7 +1291,7 @@ func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> voi
 	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
 		return
 	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
-	if ctx.run.strike_back(enemy, heavy) <= 0.0:
+	if run.strike_back(enemy, heavy) <= 0.0:
 		return
 	_discover("strike_back", enemy.global_position)
 	if shot:
