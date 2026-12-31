@@ -32,7 +32,11 @@ const FEET_M := 8.1
 const LEVEL_M := 1.4
 
 
-static func listen(ctx: Context) -> void:
+# A test may set the world up on less than a whole context: then nothing is left behind.
+static func listen(with: RefCounted) -> void:
+	var ctx := with as Context
+	if ctx == null:
+		return
 	var events: GameEvents = ctx.events
 	events.player_died.connect(leave.bind(ctx))
 
@@ -73,8 +77,8 @@ static func _keep(ctx: Context) -> void:
 		progress.keep_profile()
 
 
-# Not finite where the park has no such ground.
-static func place(map: ParkMap, fell: Vector2) -> Vector2:
+# Not finite where the park has no such ground. `taken` are posts that stand there besides those of guard_rows.gd.
+static func place(map: ParkMap, fell: Vector2, taken: Array[Vector2] = []) -> Vector2:
 	var park := str(map.park["map"])
 	var graph: ParkGraph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park)
 	if graph == null:
@@ -85,6 +89,8 @@ static func place(map: ParkMap, fell: Vector2) -> Vector2:
 		away.append(Vector3(hangs.x, hangs.y, FROM_RACK_M))
 	for row: Dictionary in GuardRows.of(park):
 		away.append(Vector3(row["at"][0], row["at"][1], FROM_GUARD_M))
+	for post: Vector2 in taken:
+		away.append(Vector3(post.x, post.y, FROM_GUARD_M))
 	var best := Vector2.INF
 	var nearest := INF
 	for node: int in graph.node_count():
