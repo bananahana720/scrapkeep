@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -50,6 +51,8 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# The tools torn off the last wrecks would strike the next machine as well.
+	TornTools.on = false
 	for i in 40:
 		await physics_frame
 	_juice = _game.presentation.juice

@@ -50,6 +50,8 @@ func _initialize() -> void:
 # Figure and ball of a hand-built pilot are loaded with the park.
 func _look_at_held_ready() -> void:
 	var painter: HeroAssets = HeroAssets.previewing()
+	var switches: Tuning = painter.ctx.tuning
+	var _set: bool = switches.set_option(Tuning.BALL_LOOK_KEY, CraftBall.LOOK)
 	for pilot: String in HeroAssets.PILOTS:
 		var ready: Array[String] = painter.shell_warm_paths_for(pilot)
 		var stem := String(CraftBall.KITS.get(pilot, ""))

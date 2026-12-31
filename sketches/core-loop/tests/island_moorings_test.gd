@@ -408,6 +408,11 @@ func _rhythm(player: Player, driver: Islands, hz: int, pause: float, ear: Ear) -
 	while driver.threats() > 0:
 		await physics_frame
 	player.reset_to(Vector3(-40, 47, 480), Vector3.ZERO)
+	# He takes a ball for standing after 2 s. The shorter quiet can end before that, and then one more stone falls.
+	for i in ceili(Islands.STANDS_S * hz):
+		await physics_frame
+	while driver.threats() > 0:
+		await physics_frame
 	var stand := await _listen(player, driver, hz, 15.0, false)
 	t.check("standing still is no shelter", stand.kinds.length() >= 4, str(stand))
 	t.check("each rope meets a ball that stands", stand.met >= stand.ends.size() and stand.met > 0, str(stand))

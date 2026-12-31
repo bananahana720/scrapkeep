@@ -93,7 +93,7 @@ func _check_live_pilot() -> void:
 	if pilot == null:
 		return
 	var gear: Array = (pilot as Node).find_children("CraftGear_*", "BoneAttachment3D", true, false)
-	_t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n): return n.name)))
+	_t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n: Node) -> StringName: return n.name)))
 	var live = rec.get("liveliness")
 	_t.check("live pilot carries PilotLiveliness", live != null and is_instance_valid(live))
 	if live == null:
