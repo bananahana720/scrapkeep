@@ -11,6 +11,7 @@ const Director := preload("res://src/world/director.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -370,7 +371,10 @@ func _returned_machine() -> void:
 	var parts := unit.shader_instances()
 	var glows := func(part: GeometryInstance3D) -> bool:
 		var paint: Variant = part.get_instance_shader_parameter("inst_flash_albedo")
-		return paint is Vector4 and (paint as Vector4).w > 0.0
+		if not paint is Vector4:
+			return false
+		var white: Vector4 = paint
+		return white.w > 0.0
 	var lit := parts.any(glows)
 	var holder := unit.get_parent()
 	holder.remove_child(unit)
@@ -378,7 +382,8 @@ func _returned_machine() -> void:
 	for tick in 60:
 		await physics_frame
 	var _ok := _t.check("A hit machine taken out of the tree and put back loses its white", lit and unit.flash_amount() == 0.0 and not parts.any(glows), str([lit, unit.flash_amount()]))
-	_game.combat.spatial_hash.remove(unit)
+	var near: SpatialHash = _game.combat.spatial_hash
+	near.remove(unit)
 	unit.free()
 
 
