@@ -293,7 +293,9 @@ func _physics_process(delta: float) -> void:
 func lead_back(flat: Vector3, clearance: float) -> void:
 	var player = ctx.player
 	var touches: bool = player.state.grounded or player.body().get_contact_count() > 0
-	if player.kit.hooked or player.in_set_piece() or touches and player.planar_velocity().length() < rim.racing:
+	@warning_ignore("unsafe_method_access")
+	var speed: float = player.planar_velocity().length()
+	if player.kit.hooked or player.in_set_piece() or touches and speed < rim.racing:
 		rim.let_go()
 		return
 	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
