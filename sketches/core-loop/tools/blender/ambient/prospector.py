@@ -217,11 +217,11 @@ life.cycle("move", 1.8, tracks([
 ]))
 
 # Takes cover under the pan: it goes up in front of the face and over the hat while the body folds over the knees.
-COVER = dict(lean=52, sink=0.02, head=-14, both=112, fold=10, pan=(0.0, 0.685, 0.215), turn=172)
+COVER = dict(lean=52, sink=0.02, head=-14, both=122, fold=4, pan=(0.0, 0.775, 0.205), turn=172)
 life.oneshot("react", 2.0, tracks([
     (0, pose()), (3, pose(lean=-5, sink=-0.012, head=12, hat=4, both=8, pan=(0.0, 0.05, 0.01), turn=8)),
     (8, pose(lean=8, head=-8, both=56, fold=6, pan=(0.0, 0.33, -0.07), turn=50)),
-    (12, pose(lean=26, sink=0.01, head=-14, both=92, fold=8, pan=(0.0, 0.62, 0.07), turn=122)),
+    (12, pose(lean=26, sink=0.01, head=-14, both=98, fold=6, pan=(0.0, 0.71, -0.02), turn=122)),
     (18, pose(**{**COVER, "lean": 56})), (24, pose(**COVER)), (42, pose(**{**COVER, "lean": 50.5, "breath": 0.02})), (60, pose(**COVER)),
 ]), loop_from=0.8)
 

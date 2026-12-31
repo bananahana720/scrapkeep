@@ -79,7 +79,7 @@
    "verts": 4253,
    "draws": 1,
    "joints": 10,
-   "sha256": "5c720f684ab61fa70f8498fded7b3efaffd8d44b672edeb81005daee9e102db4",
+   "sha256": "5572a1ad6e5ca89dc5e482832221d95e2f9ea3a80a4b3fffb5bd1a43a0269cb9",
    "reference": "NB3 PR-01B ambient_prospector_ref.png"
   },
   {
@@ -109,7 +109,7 @@
    "verts": 4644,
    "draws": 1,
    "joints": 9,
-   "sha256": "2caf231a4f122320b5e840dd20f6e1ba14e790dd2ddfe1609e0f70f39e5ae6be",
+   "sha256": "c997e7b6bbb359aa7f2865a6342b856cc6059f7df4a83b6cb0aa55374ad060b6",
    "reference": "NB3 PR-01B ambient_weir_keeper_ref.png"
   }
  ]

@@ -205,10 +205,10 @@ life.cycle("move", 1.8, tracks([
     (48, pose(head=-1, lift=1)),
 ]))
 
-DUCKED = dict(lean=40, sink=0.03, head=-30, hat=-6, lift=118, bend=74, sway=52, over=20, rod_arm=-8, rod=26, tail=10)
+DUCKED = dict(lean=40, sink=0.03, head=-30, hat=-6, lift=118, bend=74, sway=52, over=20, rod_arm=-8, rod=46, tail=10)
 life.oneshot("react", 2.0, tracks([
     (0, pose()), (3, pose(lean=-5, head=12, sink=-0.012, lift=10, rod=-8, tail=-14, hat=4)),
-    (9, pose(lean=20, sink=0.014, head=-20, lift=60, bend=40, sway=10, rod_arm=-6, rod=20, tail=4, hat=-10)),
+    (9, pose(lean=20, sink=0.014, head=-20, lift=60, bend=40, sway=10, rod_arm=-6, rod=24, tail=4, hat=-10)),
     (17, pose(**{**DUCKED, "lean": 43, "head": -32})), (24, pose(**DUCKED)), (42, pose(**{**DUCKED, "lean": 38.5, "breath": 0.02})), (60, pose(**DUCKED)),
 ]), loop_from=0.8)
 
