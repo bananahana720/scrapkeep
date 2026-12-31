@@ -42,7 +42,10 @@ static func _look(blow: Dictionary, ctx: Context, seen: Callable) -> void:
 		return
 	var player: Player = ctx.player
 	var terrain: Terrain = ctx.terrain
-	var combat: Combat = ctx.spawner
+	# A test may set a stand-in out there: it knows no ground.
+	var combat := ctx.spawner as Combat
+	if combat == null:
+		return
 	seen.call(find(marks(player.get_tree()), terrain, player.ball_position(), player.state.velocity, combat.ball_can_roll), int(blow["frame"]))
 
 
