@@ -5,11 +5,14 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SteelRope := preload("res://src/world/steel_rope.gd")
 const RimCut := preload("res://src/presentation/rim_cut.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Stone := preload("res://src/presentation/rim_vault.gdshader")
 const Metal := preload("res://src/presentation/rim_pump.gdshader")
 const Beam := preload("res://src/presentation/rim_sun.gdshader")
 const Dust := preload("res://src/presentation/rim_haze.gdshader")
 const HINGE := Vector3(0, -1.29, 0)
+# The line has stopped, as it does under reduced motion, when it has not moved for this long.
+const RUMBLE_S := 0.25
 
 class Spur:
 	var middle: Transform3D
@@ -39,6 +42,8 @@ var _ground := Callable()
 var _roofed := false
 # From where to where along the rail, in metres, carts are drawn. Empty: everywhere.
 var _in_sight: Array = []
+var _rumble: Node3D
+var _still_s := 0.0
 
 # The gallery's own roof and all that hangs from it or shines through it. In a place with a rock roof of its own it would
 # close every opening of that roof from above, or hang there from nothing.
@@ -94,6 +99,8 @@ static func hang_steps(gallery: Node3D, fx: DigFx, plan: Dictionary, frame: Tran
 			gallery.free()
 			return
 		fx.add_child(gallery)
+		gallery._rumble = Anchor.make("ore_trolley")
+		gallery.add_child(gallery._rumble)
 		gallery._dress(plan)
 		gallery._rake(plan, fx.lamp_centres)
 		gallery._move(0.0)
@@ -189,7 +196,16 @@ func _view(label: String, batch: MultiMesh, finish: Material) -> void:
 		GraphicsPreset.register_scenery(view)
 
 
+func _process(delta: float) -> void:
+	_still_s += delta
+	_rumble.visible = _still_s < RUMBLE_S
+
+
 func _move(seconds: float) -> void:
+	_still_s = 0.0
+	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var ear := to_local(lens.global_position) if lens != null else Vector3.ZERO
+	var nearest := INF
 	var loop := _rail.get_baked_length()
 	var drawn := 0
 	for i in _cars.instance_count:
@@ -210,6 +226,10 @@ func _move(seconds: float) -> void:
 		var bin := Transform3D(plumb, trolley * HINGE - plumb * HINGE)
 		_cars.set_instance_transform(drawn, bin)
 		_spill.move_pool(drawn, bin.origin + Vector3.DOWN * 7.5)
+		var far := trolley.origin.distance_squared_to(ear)
+		if far < nearest:
+			nearest = far
+			_rumble.position = trolley.origin
 		drawn += 1
 	if not _in_sight.is_empty():
 		for batch: MultiMesh in [_trolleys, _cars, _spill.multimesh]:

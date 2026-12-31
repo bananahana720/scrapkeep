@@ -79,6 +79,8 @@ func _on_child_exiting(node: Node) -> void:
 
 func lod_m() -> float:
 	var m := 0.0
+	if emitters.is_empty():
+		return float(WorldSound.row(set_id).get("reach_m", 0.0))
 	for p in emitters:
 		m = maxf(m, float(Specs.SPECS[p.get_meta("world_fx")].get("lod_m", 200.0)))
 	return m

@@ -8,6 +8,7 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const BEAM_ROOT := "beam_root"
 const META_FADE := "recipe_fade"
 const ROWS := {
@@ -269,6 +270,10 @@ static func place_effect(parent: Node3D, map_id: String, key: String, id: String
 		var anchor := Anchor.make(spot["set"])
 		anchor.position = at + spot.get("local", Vector3.ZERO)
 		parent.add_child(anchor)
+
+
+static func headframe_creak(wheel: Vector3) -> void:
+	WorldFx.fire("headframe_creak", wheel)
 
 
 static func place_landmark_effects(parent: Node3D, model: Node, origin: Vector3) -> void:

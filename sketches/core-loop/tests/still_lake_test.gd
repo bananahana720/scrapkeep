@@ -283,10 +283,30 @@ func _edge() -> void:
 			off += int(not shut.has_point(at) or middle.has_point(at) or point.y < level)
 		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
 		_drawn_edge(lake)
+		_laps(lake)
 		var banks := lake.get_node("Mirror/Roof/Banks") as MeshInstance3D
 		t.check("the mirror has the banks, and no other eye", banks != null and banks.get_world_3d() != lake.get_world_3d())
 		t.check("they reach far behind the lake all round", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 3.0, 50), Vector3(330, 0, 230))))
 	_drop(lake, ball)
+
+
+# The water is heard at the shore nearest to the ear, not out on the lake.
+func _laps(lake: StillLake) -> void:
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.current = true
+	var off := 0
+	for from: Vector2 in [Vector2(0, 165), Vector2(-60, 150), Vector2(60, 190), Vector2(0, 100)]:
+		eye.position = Vector3(from.x, level + 4.0, from.y)
+		lake._process(0.02)
+		var at := (lake.get_node("WorldFx_still_lake") as Node3D).global_position
+		var flat := Vector2(at.x, at.z)
+		var least := INF
+		for lap: Vector3 in lake._laps:
+			least = minf(least, eye.position.distance_to(lap))
+		off += int(not SHORE.grow(3.0).has_point(flat) or SHORE.grow(-3.0).has_point(flat) or eye.position.distance_to(at) > least + 0.01)
+	t.check("the water laps at its nearest shore", off == 0 and lake._laps.size() > 20, "%d off, %d places" % [off, lake._laps.size()])
+	eye.free()
 
 
 # The water is drawn with bays and round corners, never out over the bank, and a hollow in the bed is never drawn bare.

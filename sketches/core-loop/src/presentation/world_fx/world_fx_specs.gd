@@ -335,6 +335,10 @@ const SETS := {
 	"dig_ledge": ["dig_rockfall", "dig_rockfall_dust"],
 	"dig_vent": ["dig_vent_steam"],
 	"dig_lamp": ["dig_lamp_moths"],
+	"cave_vent": ["dig_vent_steam"],
+	# Only heard: what is seen there moves by itself.
+	"ore_trolley": [],
+	"still_lake": [],
 	"hd_cable": ["hd_cable_flutter"],
 	"landmark_dam": ["lm_dam_curtain", "lm_dam_foot_mist"],
 	"landmark_penstock_tower": ["lm_penstock_vent"],
@@ -387,6 +391,7 @@ const HOOKS := {
 	"camp_cup": {"effects": []},
 	"camp_clock": {"effects": []},
 	"camp_tin": {"effects": []},
+	"headframe_creak": {"effects": []},
 	"title_slam": {"effects": ["title_slam_lines", "title_slam_puffs"]},
 	"summary_win": {"effects": ["summary_win_popper", "summary_win_sparks"]},
 }
@@ -431,6 +436,12 @@ const SOUNDS := {
 	"spill_surge_lip": {"file": "spill_falls", "play": "loop", "db": 0.0, "quiet_db": -8.0, "unit_m": 14.0, "reach_m": 120.0},
 	"spill_surge_ball": {"file": "spill_wake", "play": "loop", "db": 1.0, "quiet_db": -8.0, "unit_m": 10.0, "reach_m": 60.0},
 	"spill_surge_lift": {"file": "spill_falls", "play": "loop", "db": 2.0, "quiet_db": -10.0, "unit_m": 22.0, "reach_m": 160.0},
+	"landmark_headframe": {"file": "headframe_rope", "play": "loop", "db": -3.0, "unit_m": 30.0, "reach_m": 240.0},
+	"headframe_creak": {"file": "headframe_creak", "play": "once", "db": -5.0, "unit_m": 30.0, "reach_m": 240.0},
+	"landmark_sinkhole": {"file": "sinkhole_breath", "play": "loop", "db": -3.0, "unit_m": 40.0, "reach_m": 200.0},
+	"cave_vent": {"file": "cave_vent", "play": "loop", "db": -8.0, "unit_m": 8.0, "reach_m": 70.0},
+	"ore_trolley": {"file": "ore_trolley", "play": "loop", "db": -2.0, "unit_m": 14.0, "reach_m": 110.0},
+	"still_lake": {"file": "lake_lap", "play": "loop", "db": -6.0, "unit_m": 8.0, "reach_m": 45.0},
 }
 
 const AMBIENT_CEILING := 330

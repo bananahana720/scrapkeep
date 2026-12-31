@@ -21,8 +21,8 @@
     },
     {
       "mount": "recipe",
-      "set": "dig_vent",
-      "contraption": "cone_thermal"
+      "set": "cave_vent",
+      "contraption": "cave_breath"
     }
   ]
 }

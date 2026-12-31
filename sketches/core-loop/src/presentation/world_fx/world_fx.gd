@@ -469,8 +469,8 @@ func _rank() -> void:
 	for row in rows:
 		var a = row[1]
 		var within: bool = row[0] <= a.lod_m()
-		a.set_range(row[0], within and slots > 0)
-		if within:
+		a.set_range(row[0], within and (slots > 0 or a.emitters.is_empty()))
+		if within and not a.emitters.is_empty():
 			slots -= 1
 		if a.has_voice() and a.slotted and not resting:
 			if not nearest.has(a.set_id):
