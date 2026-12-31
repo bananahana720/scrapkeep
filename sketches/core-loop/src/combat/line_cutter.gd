@@ -12,6 +12,8 @@ const GAP_HEIGHT := 5.0
 const REBITE_WINDOW := 0.5
 const REBITE_KICK := 4.0
 const LANDING_DAMAGE := 8.0
+# A throw counts as dodged when the ball was on its mark, or this near to its edge as it landed.
+const CLOSE_M := 1.5
 const HEIGHT := 2.2
 const STING := 4.0
 const HP := 38.0
@@ -46,6 +48,7 @@ var _launch := Vector3.ZERO
 var _target := Vector3.ZERO
 var _bump := 0.0
 var _landed := false
+var _was_on_mark := false
 var _boomerang := false
 var _boom_dir := Vector3.FORWARD
 var _boom_apex := Vector3.ZERO
@@ -257,6 +260,8 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_launch = global_position + Vector3.UP * HEIGHT * body_size
 	_bump = Threat.lob_bump(GRAVITY, FLIGHT)
 	ring.set_flight(_launch, _bump)
+	@warning_ignore("unsafe_method_access")
+	_was_on_mark = ring.contains(_real_ball())
 	return ring
 
 
@@ -287,6 +292,8 @@ func _live(_delta: float) -> bool:
 		_disc.global_position = Threat.flight_point(_launch, _target, _bump, _t / FLIGHT)
 		_disc.rotate_y(SPIN_RATE)
 		ring.set_progress(_t / FLIGHT)
+		@warning_ignore("unsafe_method_access")
+		_was_on_mark = _was_on_mark or ring.contains(_real_ball())
 		return true
 	if _landed:
 		return false
@@ -304,7 +311,7 @@ func _live(_delta: float) -> bool:
 		if ring.contains(ball) and player.state.grounded:
 			landing_hits += 1
 			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
-		else:
+		elif _was_on_mark or ring.gap_to(ball) <= CLOSE_M:
 			_dodge(ball)
 		return false
 	@warning_ignore("unsafe_method_access")

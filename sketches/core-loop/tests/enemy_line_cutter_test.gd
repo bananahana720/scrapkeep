@@ -1,5 +1,8 @@
 extends SceneTree
 
+# guards: src/combat/line_cutter.gd _landing _dodge
+# PLANT --plant-aims-here -> [a ball that rolls on as it did is hit], [the mark lies where the ball rolls to]
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -7,6 +10,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # How long a throw at a ball on the ground may take, from the machine's arrival to its landing.
 const LONGEST_S := 10.0
+const ROLLS_MPS := 5.0
 
 var game
 var t := T.new("enemy_line_cutter_test")
@@ -125,6 +129,7 @@ func _run() -> void:
 	@warning_ignore("unsafe_method_access")
 	unit.free()
 	await _on_the_ground()
+	await _ahead_of_the_ball()
 	game.free()
 	quit(t.verdict())
 
@@ -164,5 +169,63 @@ func _on_the_ground() -> void:
 			"frame %d, %d frames off the floor, aim %s, mark on the ball %s" % [warned, air, unit.aim, on_ball])
 		@warning_ignore("return_value_discarded", "unsafe_property_access")
 		t.eq("%s is hit" % who, hits, [] if leaves else [unit.LANDING_DAMAGE])
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
+		t.eq("%s has dodged the throw" % who, unit.dodged, int(leaves))
 		game.player.source.hold = {}
 		unit.free()
+
+
+# It throws at where a rolling ball will be. One that rolls on as it did is hit. One that stops at once was never near the
+# mark, so that miss is nobody's dodge.
+func _ahead_of_the_ball() -> void:
+	var rolls := _level_way() * ROLLS_MPS
+	for stops: bool in [false, true]:
+		@warning_ignore("unsafe_method_access")
+		game.player.set_frozen(false)
+		@warning_ignore("unsafe_method_access")
+		game.player.reset_to(ball)
+		game.player.source.hold = {}
+		var unit: Node3D = _spawn()
+		var hits := []
+		@warning_ignore("unsafe_method_access", "unsafe_property_access")
+		unit.hit_player.connect(func(amount: float, _shove: Vector3) -> void: hits.append(amount))
+		@warning_ignore("unsafe_property_access")
+		unit._rest = 99.0
+		for frame in 20:
+			@warning_ignore("unsafe_method_access")
+			game.player.set_velocity_now(rolls + Vector3.DOWN)
+			await physics_frame
+		@warning_ignore("unsafe_method_access")
+		unit._warn(unit._flat_to_ball())
+		@warning_ignore("unsafe_method_access")
+		var ring: Node3D = unit.telegraph()
+		@warning_ignore("unsafe_method_access")
+		var from: Vector3 = game.player.ball_position()
+		if T.plant_active("--plant-aims-here"):
+			ring.center = Vector3(from.x, ring.center.y, from.z)
+		var ahead: Vector3 = (ring.center - from).slide(Vector3.UP)
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
+		t.near("the mark lies where the ball rolls to", ahead.distance_to(rolls * (unit.PRIMARY_WARN + unit.FLIGHT)), 0.0, 0.5)
+		for frame in int(LONGEST_S * Engine.physics_ticks_per_second):
+			@warning_ignore("unsafe_method_access")
+			game.player.set_velocity_now((Vector3.ZERO if stops else rolls) + Vector3.DOWN)
+			await physics_frame
+			@warning_ignore("unsafe_property_access")
+			if unit.phase == unit.Phase.ROAM:
+				break
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
+		t.eq("a ball that stops far from the mark is not hit" if stops else "a ball that rolls on as it did is hit", hits, [] if stops else [unit.LANDING_DAMAGE])
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
+		t.eq("a throw %s is no dodge" % ("that lands far away" if stops else "that hits"), unit.dodged, 0)
+		unit.free()
+
+
+# The way along which the ground under the ball stays most level.
+func _level_way() -> Vector3:
+	var ways := range(16).map(func(n: int) -> Vector3: return Vector3.FORWARD.rotated(Vector3.UP, TAU * n / 16.0))
+	var steps := ways.map(func(way: Vector3) -> float:
+		return range(1, 14).map(func(m: int) -> float:
+			var at := ball + way * m
+			@warning_ignore("unsafe_method_access")
+			return absf(game.ctx.terrain.height(at.x, at.z) - ball.y + 1.05)).max())
+	return ways[steps.find(steps.min())]
