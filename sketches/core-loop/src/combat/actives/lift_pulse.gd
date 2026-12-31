@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const RANGE := 10.0
@@ -15,6 +16,10 @@ const BONUS_KNOCK := 0.2
 const ECHO_GAP := 0.2
 const ECHO_SHARE := 0.6
 const FAN_RADIUS := 1.6
+const WAVE_S := 0.24
+# Of the fan: how far out and how high, in shares of its reach and in metres.
+const FAN_ROWS: Array[Vector2] = [Vector2(0.55, 0.06), Vector2(0.74, 0.16), Vector2(0.88, 0.32), Vector2(1.0, 0.62)]
+const FAN_SHADER: Shader = preload("res://assets/shaders/shock_fan.gdshader")
 const EDGE_STEP := 1.25
 const CHAIN_RANGE := 8.0
 const CHAIN_FALLOFF := 0.7
@@ -148,6 +153,8 @@ func step(delta: float) -> void:
 				var f := 1.0 - float(w["left"]) / float(w["span"])
 				var r := lerpf(FAN_RADIUS, float(w["reach"]), smoothstep(0.0, 1.0, f))
 				(node as Node3D).scale = Vector3(r, 1.0 - 0.35 * f, r)
+				var look: ShaderMaterial = w["look"]
+				look.set_shader_parameter(&"age", f)
 				live_waves.append(w)
 		_waves = live_waves
 	if echoes.is_empty():
@@ -199,47 +206,37 @@ func _draw(shape: Dictionary) -> void:
 	_spawn_shock_wave(origin, forward, reach, half)
 
 
+# A low bowl of air, from a tail near the ball to a lip at its edge. How it looks is in shock_fan.gdshader.
 static func build_shock_fan_mesh(half_rad: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 14
-	var c_ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.88))
-	var c_crest := ActiveFx.peak(Color(Palette.ANCIENT.r, Palette.ANCIENT.g, Palette.ANCIENT.b, 0.90))
-	var c_front := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.80))
-	var c_tail := ActiveFx.peak(Color(Palette.VERDIGRIS.r, Palette.VERDIGRIS.g, Palette.VERDIGRIS.b, 0.14))
 	for i in segs:
-		var a0 := lerpf(-half_rad, half_rad, float(i) / float(segs))
-		var a1 := lerpf(-half_rad, half_rad, float(i + 1) / float(segs))
-		var d0 := Vector3(sin(a0), 0.0, -cos(a0))
-		var d1 := Vector3(sin(a1), 0.0, -cos(a1))
-		var rim0 := d0 * 1.0 + Vector3(0.0, 0.42, 0.0)
-		var rim1 := d1 * 1.0 + Vector3(0.0, 0.42, 0.0)
-		var out0 := d0 * 0.94 + Vector3(0.0, 0.38, 0.0)
-		var out1 := d1 * 0.94 + Vector3(0.0, 0.38, 0.0)
-		var mid0 := d0 * 0.84 + Vector3(0.0, 0.28, 0.0)
-		var mid1 := d1 * 0.84 + Vector3(0.0, 0.28, 0.0)
-		var in0 := d0 * 0.68 + Vector3(0.0, 0.12, 0.0)
-		var in1 := d1 * 0.68 + Vector3(0.0, 0.12, 0.0)
-		st.set_color(c_tail); st.add_vertex(in0)
-		st.set_color(c_tail); st.add_vertex(in1)
-		st.set_color(c_front); st.add_vertex(mid1)
-		st.set_color(c_tail); st.add_vertex(in0)
-		st.set_color(c_front); st.add_vertex(mid1)
-		st.set_color(c_front); st.add_vertex(mid0)
-		st.set_color(c_front); st.add_vertex(mid0)
-		st.set_color(c_front); st.add_vertex(mid1)
-		st.set_color(c_crest); st.add_vertex(out1)
-		st.set_color(c_front); st.add_vertex(mid0)
-		st.set_color(c_crest); st.add_vertex(out1)
-		st.set_color(c_crest); st.add_vertex(out0)
-		st.set_color(c_crest); st.add_vertex(out0)
-		st.set_color(c_crest); st.add_vertex(out1)
-		st.set_color(c_ink); st.add_vertex(rim1)
-		st.set_color(c_crest); st.add_vertex(out0)
-		st.set_color(c_ink); st.add_vertex(rim1)
-		st.set_color(c_ink); st.add_vertex(rim0)
-	st.generate_normals()
+		for row in FAN_ROWS.size() - 1:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var part := float(i + corner.x) / segs
+				var turn := lerpf(-half_rad, half_rad, part)
+				var ring: Vector2 = FAN_ROWS[row + corner.y]
+				st.set_uv(Vector2(part, inverse_lerp(FAN_ROWS[0].x, FAN_ROWS[-1].x, ring.x)))
+				st.add_vertex(Vector3(sin(turn) * ring.x, ring.y, -cos(turn) * ring.x))
 	return st.commit()
+
+
+static func _front_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = FAN_SHADER
+	mat.set_shader_parameter(&"tint", ActiveFx.peak(COLOR))
+	mat.set_shader_parameter(&"white", FlashGuard.whiten(1.0))
+	mat.render_priority = 1
+	return mat
+
+
+static func warm_view() -> Node3D:
+	var view := MeshInstance3D.new()
+	view.mesh = build_shock_fan_mesh(0.6)
+	view.material_override = _front_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
 func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad: float) -> void:
@@ -248,13 +245,7 @@ func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad
 	var node := MeshInstance3D.new()
 	node.name = "LiftPulseWave"
 	node.mesh = build_shock_fan_mesh(half_rad)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.render_priority = 1
+	var mat := _front_material()
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	combat.add_child(node)
@@ -267,4 +258,4 @@ func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad
 		combat.add_child(coil)
 		coil.global_position = origin + Vector3.UP * 0.25
 		coil.rotation.y = atan2(-forward.x, -forward.z)
-	_waves.append({"node": node, "coil": coil, "left": 0.24, "span": 0.24, "reach": reach})
+	_waves.append({"look": mat, "node": node, "coil": coil, "left": WAVE_S, "span": WAVE_S, "reach": reach})

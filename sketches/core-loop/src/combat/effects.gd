@@ -9,19 +9,24 @@ const Palette := preload("res://src/core/palette.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const ShotChips := preload("res://src/combat/shot_chips.gd")
 
+const CORE_SHARE := 0.35
+const CORE_HEAT := 0.7
 const PRIORITY := 1
 const ARC_LIFE := 0.16
 const RING_LIFE := 0.24
 const SPARK_LIFE := 0.12
 # Widths in metres of the stroke with its glow; the hot core is a third of it.
 const ARC_WIDTH := 0.44
+# A short arc, such as one step of a rocket's trail, is no wider than this share of its length.
+const ARC_SLIM := 0.2
 const HULL_ARC_WIDTH := 0.18
 const RING_WIDTH := 0.42
 const SPARK_WIDTH := 0.15
 const SPARK_REACH := 0.95
 const BEAM_WIDTH := 0.30
 const FLAIR_WIDTH := 0.20
-const BOLT_CORNERS := 7
+# A bolt's light reaches past its core.
+const BOLT_SHEATH := 2.4
 const HOOP_SEGMENTS := 28
 const BIT_LIFE := 0.16
 const PAYOFF_LIFE := 0.3
@@ -107,11 +112,23 @@ static func _material() -> StandardMaterial3D:
 	mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
+	mat.albedo_texture = _soft_sides()
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	mat.distance_fade_min_distance = LENS_GONE_M
 	mat.distance_fade_max_distance = LENS_WHOLE_M
 	return mat
+
+
+# Across a thick line: solid in the middle, gone at both sides, so it has no cut edge.
+static func _soft_sides() -> GradientTexture1D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.42, 0.58, 1.0])
+	gradient.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.0), Color.WHITE, Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	var texture := GradientTexture1D.new()
+	texture.gradient = gradient
+	texture.width = 64
+	return texture
 
 
 static func warm_views() -> Array[Node3D]:
@@ -120,6 +137,7 @@ static func warm_views() -> Array[Node3D]:
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material())
 	for corner in [Vector3.ZERO, Vector3.UP * 0.5, Vector3.RIGHT * 0.5]:
 		im.surface_set_color(Color.WHITE)
+		im.surface_set_uv(Vector2.ZERO)
 		im.surface_add_vertex(corner)
 	im.surface_end()
 	view.mesh = im
@@ -149,8 +167,13 @@ func _seed() -> float:
 	return floorf(_arc_rng.randf_range(0.0, 512.0))
 
 
+static func arc_width(from: Vector3, to: Vector3) -> float:
+	return minf(ARC_WIDTH, from.distance_to(to) * ARC_SLIM)
+
+
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
-	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE, "width": ARC_WIDTH, "seed": _seed()})
+	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE,
+		"width": arc_width(from, to), "seed": _seed()})
 	set_process(true)
 
 
@@ -187,15 +210,10 @@ func beam(from: Vector3, to: Vector3, color: Color, life: float) -> void:
 	set_process(true)
 
 
-# A thick bolt of lightning. It keeps one shape and fades, so it is seen at speed and does not flicker.
+# A thick bolt of lightning. Its channel stands and fades, so it is seen at speed; only its small kinks shift.
 func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
-	var points := PackedVector3Array([from])
-	var jitter := minf(1.6, from.distance_to(to) * 0.08)
-	for i in range(1, BOLT_CORNERS):
-		points.append(from.lerp(to, float(i) / BOLT_CORNERS)
-			+ Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter)
-	points.append(to)
-	ribbon(points, color, width)
+	_arcs.append({"from": from, "to": to, "color": color, "life": BOLT_LIFE, "span": BOLT_LIFE, "width": width * BOLT_SHEATH, "seed": _seed()})
+	set_process(true)
 
 
 # A thick line through these points, seen from every side, that fades.
@@ -288,7 +306,7 @@ func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Colo
 		for i in 6:
 			var t := float(i) / 5.0
 			points.append(at + way * (1.4 - 2.2 * t * t) + (row[0] as Vector3) * reach * t + Vector3.UP * (reach * float(row[1]) * sin(t * PI * 0.6) + 0.2))
-		ribbon(points, row[2], row[3])
+		_add_ribbon({"points": points, "color": row[2], "width": row[3], "life": BOLT_LIFE, "thins": true})
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
@@ -407,7 +425,7 @@ func _draw_strokes() -> void:
 	_strokes.begin()
 	for entry: Dictionary in _arcs:
 		var from: Vector3 = entry["from"]
-		_strokes.add(Strokes.Kind.ARC, from, entry["to"] - from, entry["width"], Color(entry["color"], arc_alpha(entry)), entry["seed"], _spent(entry, ARC_LIFE))
+		_strokes.add(Strokes.Kind.ARC, from, entry["to"] - from, entry["width"], Color(entry["color"], arc_alpha(entry)), entry["seed"], _spent(entry, _arc_span(entry)))
 	for entry: Dictionary in _rings:
 		_strokes.add(Strokes.Kind.RING, entry["at"] + Vector3.UP * 0.4, Vector3.RIGHT * float(entry["radius"]), RING_WIDTH,
 			Color(entry["color"], ring_alpha(entry)), entry["seed"], _spent(entry, RING_LIFE))
@@ -435,8 +453,19 @@ static func _mild(alpha: float) -> float:
 	return minf(alpha, FlashGuard.info(1.0))
 
 
+static func _arc_span(entry: Dictionary) -> float:
+	return entry.get("span", ARC_LIFE)
+
+
 static func arc_alpha(entry: Dictionary) -> float:
-	return _mild(entry["color"].a * clampf(entry["life"] / ARC_LIFE, 0.0, 1.0))
+	# A bolt stays longer than an arc, so with flashes reduced it is a sign: dimmed all the way, not only at its top.
+	if entry.has("span"):
+		return FlashGuard.info(entry["color"].a * BOLT_ALPHA * _left(entry))
+	return _mild(entry["color"].a * _left(entry))
+
+
+static func _left(entry: Dictionary) -> float:
+	return clampf(entry["life"] / _arc_span(entry), 0.0, 1.0)
 
 
 static func ring_alpha(entry: Dictionary) -> float:
@@ -485,10 +514,11 @@ static func _age(list: Array, delta: float) -> Array:
 	return kept
 
 
-# Two crossed ribbons, so it has the same width from every side.
+# A flat strip that turns its width to the eye, with a hotter core.
 func _draw_bolt(entry: Dictionary) -> void:
 	var points: PackedVector3Array = entry["points"]
 	var color := Color(entry["color"], bolt_alpha(entry))
+	var hot := color.lightened(FlashGuard.whiten(CORE_HEAT))
 	var half := float(entry["width"]) * 0.5
 	var lens := get_viewport().get_camera_3d()
 	var eye := Vector3.ZERO
@@ -509,10 +539,10 @@ func _draw_bolt(entry: Dictionary) -> void:
 		var b := base + points[i + 1]
 		if a.is_equal_approx(b):
 			continue
-		var along := (b - a).normalized()
-		var across := along.cross(Vector3.RIGHT if absf(along.y) > 0.9 else Vector3.UP).normalized()
-		var half_a := half
-		var half_b := half
+		var way_a := _across(points, i, base, eye, lens != null, entry.has("upright"))
+		var way_b := _across(points, i + 1, base, eye, lens != null, entry.has("upright"))
+		var half_a := half * _thinned(entry, float(i) / (points.size() - 1))
+		var half_b := half * _thinned(entry, float(i + 1) / (points.size() - 1))
 		if lens != null:
 			var deep_a := (a - eye).dot(way)
 			var deep_b := (b - eye).dot(way)
@@ -523,19 +553,46 @@ func _draw_bolt(entry: Dictionary) -> void:
 				a = a.lerp(b, (LENS_CUT_M - deep_a) / (deep_b - deep_a))
 			elif deep_b < LENS_CUT_M:
 				b = b.lerp(a, (LENS_CUT_M - deep_b) / (deep_a - deep_b))
-			half_a = minf(half, maxf(deep_a, LENS_CUT_M) * per_metre)
-			half_b = minf(half, maxf(deep_b, LENS_CUT_M) * per_metre)
+			half_a = minf(half_a, maxf(deep_a, LENS_CUT_M) * per_metre)
+			half_b = minf(half_b, maxf(deep_b, LENS_CUT_M) * per_metre)
 		if not _thick_open:
 			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
 			_thick_open = true
-		# A plate stands upright. Any other line is two faces crossed, so that it is thick from every side.
-		var faces := [along.cross(across)] if entry.has("upright") else [across, along.cross(across)]
-		for side: Vector3 in faces:
-			var from := side * half_a
-			var to := side * half_b
-			for corner in [a - from, a + from, b + to, a - from, b + to, b - to]:
-				_mesh.surface_set_color(color)
-				_mesh.surface_add_vertex(corner)
+		_strip(a, b, way_a * half_a, way_b * half_b, color)
+		# Its core is hotter than its sheath. With flashes reduced it would only add light.
+		if not FlashGuard.on:
+			_strip(a, b, way_a * half_a * CORE_SHARE, way_b * half_b * CORE_SHARE, hot)
+
+
+# Which way a thick line is wide at one of its points: across the look of the eye, or upright for a plate. The two
+# pieces that meet there share it, so a corner has no gap.
+static func _across(points: PackedVector3Array, i: int, base: Vector3, eye: Vector3, seen: bool, upright: bool) -> Vector3:
+	var last := points.size() - 1
+	var before := points[maxi(i - 1, 0)]
+	var after := points[mini(i + 1, last)]
+	if last > 2 and points[0].is_equal_approx(points[last]) and (i == 0 or i == last):
+		before = points[last - 1]
+		after = points[1]
+	var along := (after - before).normalized()
+	if upright or not seen:
+		var flat := along.cross(Vector3.RIGHT if absf(along.y) > 0.9 else Vector3.UP).normalized()
+		return along.cross(flat) if upright else flat
+	var out := along.cross(base + points[i] - eye).normalized()
+	return out if out != Vector3.ZERO else Vector3.UP
+
+
+# A wave thrown off a blow comes up out of nothing, is thickest early and runs out to a point.
+static func _thinned(entry: Dictionary, part: float) -> float:
+	return minf(1.0, part * 4.0 + 0.3) * (1.0 - part * part) if entry.has("thins") else 1.0
+
+
+func _strip(a: Vector3, b: Vector3, from: Vector3, to: Vector3, color: Color) -> void:
+	for corner: Array in [[a - from, 0.0], [a + from, 1.0], [b + to, 1.0], [a - from, 0.0], [b + to, 1.0], [b - to, 0.0]]:
+		var across: float = corner[1]
+		var at: Vector3 = corner[0]
+		_mesh.surface_set_color(color)
+		_mesh.surface_set_uv(Vector2(across, 0.5))
+		_mesh.surface_add_vertex(at)
 
 
 static func flair_lines(entry: Dictionary) -> Array:

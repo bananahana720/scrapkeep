@@ -102,6 +102,8 @@ const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const LiftPulse := preload("res://src/combat/actives/lift_pulse.gd")
+const CuttingTorch := preload("res://src/combat/actives/cutting_torch.gd")
 const HitLight := preload("res://src/presentation/hit_light.gd")
 const NoMarks := preload("res://src/presentation/no_marks.gd")
 const StruckCream := preload("res://src/combat/struck_cream.gd")
@@ -1008,7 +1010,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var epart := int(group_id.trim_prefix("fx_element_"))
 			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
 		"fx_effects":
-			_add_warm_views(holder, Effects.warm_views())
+			_add_warm_views(holder, Effects.warm_views() + [LiftPulse.warm_view(), CuttingTorch.warm_view()])
 			_add_warm_views(holder, Bolts.warm_views())
 		"fx_shells":
 			_add_warm_views(holder, Projectile.warm_views())
