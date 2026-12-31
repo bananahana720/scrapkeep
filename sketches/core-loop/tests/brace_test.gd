@@ -73,6 +73,9 @@ func _run() -> void:
 			run.run_seed = seed_now
 			var row := AnswerPost.row_in(ctx, map, none)
 			var stands := Vector2(row["at"][0], row["at"][1]) if not row.is_empty() else Vector2.INF
+			for row_hot: Dictionary in LeftPost.heat(map):
+				if stands.is_finite() and LeftPost.burns(row_hot, stands):
+					close.append("%d at %s" % [seed_now, row_hot["id"]])
 			for device: Vector2 in devices:
 				if stands.distance_to(device) < LeftPost.FROM_DEVICE_M:
 					close.append("%d at %s" % [seed_now, device])
@@ -139,8 +142,12 @@ func _stops(game: Game, way: String) -> void:
 	var sums := RunHabit.of(run.extra)
 	var tell := func(enemy: Node3D, _kind: String, _force: float) -> void: _told = combat.pending_strike_result(enemy).duplicate()
 	ctx.events.enemy_struck.connect(tell)
+	# The ball lights a machine up at the contact, before the hit is judged.
+	guard.flash()
+	_t.check("(f) %s: it can light up" % way, guard.crowd_flash() > 0.0)
 	_blow(combat, guard, way)
 	_t.check("(f) %s: told as nothing" % way, _told.get("futile", false), str(_told))
+	_t.eq("(f) %s: and it does not stay lit" % way, guard.crowd_flash(), 0.0)
 	_t.near("(c) %s: the steel stops it" % way, guard.hp, full, 0.01)
 	_t.near("(a) %s: a stopped blow does not count" % way, RunHabit.of(run.extra)[way], sums[way], 0.01)
 	player.reset_to(guard.global_position - front)

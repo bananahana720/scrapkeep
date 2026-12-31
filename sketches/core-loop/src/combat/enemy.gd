@@ -1256,6 +1256,16 @@ func flash() -> void:
 	_paint_flash()
 
 
+# The blow it lit up for turned out to cost it nothing.
+func put_out() -> void:
+	if _flash <= 0.0:
+		return
+	_flush_soa_clocks()
+	_flash = 0.0
+	soa_dirty = true
+	_paint_flash()
+
+
 # Where the blow being told of landed, or else the side the ball is on, in this body's own space.
 func _struck_spot() -> Vector3:
 	var at: Vector3 = _impact_look.get("at", Vector3.INF)
