@@ -13,7 +13,8 @@ const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SOUNDS := ["threat_tick", "threat_hum", "stop_rev", "warn_winch", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "sluice_valve_warning", "rock_grind_dust_hiss",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_dive", "boil_rumble"]
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_dive", "boil_rumble",
+	"warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack"]
 # These hold a low tone or an engine until the blow, so only their start has to be up there.
 const HELD := ["threat_hum", "stop_rev"]
 const ROOM_DB := 9.0

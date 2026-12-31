@@ -60,6 +60,7 @@ var _made: Array = []
 func _initialize() -> void:
 	_row_checks()
 	_world_entry_checks()
+	_world_gate_checks()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -160,17 +161,17 @@ func _world_entry_checks() -> void:
 	var asked := func() -> Array:
 		return audio.cue_log.filter(func(cue: Array): return cue[0] == "world_entered")
 	var counts: Array = []
-	for world in [1, 2, 3]:
+	for world in [1, 2, 3, 4]:
 		events.world_entered.emit(world)
 		audio._flush_flow()
 		audio._flush_flow()
 		counts.append(asked.call().size())
 	var cues: Array = asked.call()
-	_t.eq("one world request per emit", counts, [1, 2, 3])
+	_t.eq("one world request per emit", counts, [1, 2, 3, 4])
 	var sounds := {}
 	for cue in cues:
 		sounds[cue[1]] = true
-	_t.eq("three distinct world requests", sounds.size(), 3)
+	_t.eq("four distinct world requests", sounds.size(), 4)
 	_t.check("world requests are on a beat", cues.all(func(cue: Array): return cue[2] == "beat" and int(cue[3]) >= 0), str(cues))
 	_t.eq("world one requests the row sound", cues[0][1], row["sound"])
 	_t.check("every world sound is a baked grid stinger", sounds.keys().all(func(id: String): return SfxBank.has_recipe(id) and SfxBank.STINGER_BEATS.has(id)), str(sounds.keys()))
@@ -200,6 +201,23 @@ func _world_entry_checks() -> void:
 	_t.check("launch landing: world stinger sounds, stage hit left to the landing",
 		starts.call("world_entered").size() == 1 and starts.call("stage_entered").is_empty(), str(audio.cue_log))
 	audio._disarm_launch()
+
+
+# A gate that opens sounds like the world the run stands in, also after it moved on, and clanks without a run.
+func _world_gate_checks() -> void:
+	var audio := _director(SixZones)
+	audio.sound_ready = true
+	var events: GameEvents = audio.ctx.events
+	var heard: Array[String] = []
+	for stage: int in [1, 3, 5, 7, 0]:
+		if stage == 0:
+			audio.ctx.run = null
+		else:
+			audio.ctx.run.stage = stage
+		audio.clear_sound_gap()
+		events.world_fact.emit("gate_unbarred", Vector3.ZERO)
+		heard.append(audio.cue_log[-1][1])
+	var _own := _t.eq("a gate follows the run's world", heard, ["foley_w1_gate", "foley_w2_gate", "foley_w3_gate", "foley_w4_gate", "clank"])
 
 
 # A stage table whose rows name packages the module does not have.

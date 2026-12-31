@@ -164,5 +164,5 @@ func _run() -> void:
 func _last(source: String) -> float:
 	for i in range(_hits.size() - 1, -1, -1):
 		if _hits[i][0] == source:
-			return float(_hits[i][1])
+			return float(_hits[i][1]) / ChallengeDials.blow_size()
 	return -1.0

@@ -137,6 +137,7 @@ func _check_roll(kind: String, ball: Vector3) -> void:
 		var centre: Vector3 = mark.centre
 		var at: Vector3 = game.ctx.terrain.drop_point(centre.x, centre.z, 1.0)
 		game.player.reset_to(at, way_out * 14.0 if roll else Vector3.ZERO)
+		game.run.hp = game.run.max_hp
 		var before: float = game.run.hp
 		await _frames(0.1)
 		t.check("%s marks the landing" % kind, mark.committed() and mark.hazard.is_hostile() == armed and mark.hazard.warn_seconds >= 1.0 and mark.global_position.is_zero_approx())
