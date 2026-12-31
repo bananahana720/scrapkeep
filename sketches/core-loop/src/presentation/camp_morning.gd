@@ -141,6 +141,8 @@ var _waits := Callable()
 # How long the ball has stood waiting, whether somebody ended the scene meanwhile, and the line that says why.
 var _held_s := 0.0
 var _enough := false
+# Somebody pressed a key before the first picture stood.
+var _ends_soon := false
 var _line: LaunchTake.Preparation
 # What goes on meanwhile. Null until the ball has to wait, and for whoever wants less motion.
 var _stir: Stir
@@ -228,6 +230,7 @@ func play(day: int, pilot: Resource, then: Callable, short := false, waits := Ca
 	_waits = waits
 	_held_s = 0.0
 	_enough = false
+	_ends_soon = false
 	_line = null
 	_covered = false
 	_to_do.clear()
@@ -498,6 +501,8 @@ func _begin() -> void:
 	_first_ms = SimClock.display_msec()
 	_last_ms = _first_ms
 	_cut("clock" if _short else "cup")
+	if _ends_soon:
+		_end()
 
 
 func _cut(shot: String) -> void:
@@ -739,7 +744,11 @@ func _end() -> void:
 
 
 # A key ends the telling, not the work behind it: straight to the ball beside the stove, with everything in it.
+# One that comes while Camp is still getting ready waits until it is.
 func _wait_by_the_fire() -> void:
+	if _shot == "":
+		_ends_soon = true
+		return
 	if _enough:
 		return
 	_enough = true

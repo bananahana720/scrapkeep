@@ -328,6 +328,8 @@ var _park_patience := Patience.new()
 var _park_asked_ms := 0
 # Since when everything of the game is there, for the safety net of a first start.
 var _ready_since_ms := -1
+# It was ready once since Play. Then the run begins, whatever the driver finds to do after that.
+var _park_came := false
 var _pending_play_action := ""
 var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
@@ -2422,6 +2424,7 @@ func pick_pilot(index: int) -> void:
 		_take_off(index)
 		return
 	_pending_pilot = index
+	_park_came = false
 	_pending_since_ms = Time.get_ticks_msec()
 	_step_morning()
 
@@ -2470,7 +2473,8 @@ func _step_morning() -> void:
 # a safety net for a driver that never becomes free, not a time anybody is meant to wait.
 func _park_still_comes() -> bool:
 	const NET_MS := 180000
-	if first_park().state != &"coming":
+	if _park_came or first_park().state != &"coming":
+		_park_came = true
 		return false
 	if _gameplay_ready and _ready_since_ms < 0:
 		_ready_since_ms = SimClock.display_msec()

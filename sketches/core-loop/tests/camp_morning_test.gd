@@ -337,6 +337,7 @@ func _run() -> void:
 	_day.leave()
 	await process_frame
 
+	await _an_early_key()
 	await _first_start_waits_for_park()
 
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
@@ -366,6 +367,34 @@ func _run() -> void:
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())
+
+
+# A key at any step before the first picture: Camp comes all the same, and the ball waits in it.
+func _an_early_key() -> void:
+	for titled: bool in [true, false]:
+		var stage = _game.presentation.title_stage
+		if not titled:
+			_game.presentation.title_stage = null
+		var lost: Array[int] = []
+		var at := 0
+		var before := true
+		while before and at < 200:
+			_day.play(3, _game.flow.classes[0], func(): _calls += 1, false, func() -> bool: return true)
+			_day.set_process(false)
+			for i in at:
+				_day.step(0.05)
+			before = not _day.seen()
+			_day.skip()
+			for i in 60:
+				_day.step(0.05)
+			if not _day.covers() or _day.shot() != "ball" or not _day.stands():
+				lost.append(at)
+			_day.leave()
+			at += 1
+		_t.check("a key before the first picture still leads to the ball by the stove (%s)" % ("over the title" if titled else "in the dark"),
+				lost.is_empty() and at > 5, "%d steps tried, lost at %s" % [at, lost])
+		_game.presentation.title_stage = stage
+	await process_frame
 
 
 # On a first start, Game waits for the park rather than Camp's patience timeout, and when Camp is ready it holds the ball by the fire until the park arrives.
@@ -412,6 +441,26 @@ func _first_start_waits_for_park() -> void:
 		await process_frame
 		frames += 1
 	_t.check("first start: the park is there and the run begins", loading.taken == 1)
+	loading.camp_morning.leave()
+
+	# Nobody presses a key, and the driver finds new work as soon as the ball rolls.
+	loading.taken = 0
+	loading.comes = true
+	await process_frame
+	loading.pick_pilot(0)
+	frames = 0
+	while not loading.camp_morning.stirs() and frames < 1500:
+		await process_frame
+		frames += 1
+	loading.comes = false
+	for i in 20:
+		await process_frame
+	loading.comes = true
+	frames = 0
+	while loading.taken == 0 and frames < 240:
+		await process_frame
+		frames += 1
+	_t.check("first start: a park that was there once lets the run begin", loading.taken == 1, "%d frames" % frames)
 	loading.camp_morning.leave()
 	loading.first_draws.finish()
 	loading.first_draws = null
