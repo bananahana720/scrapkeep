@@ -620,9 +620,9 @@ func setup(game_ref, menu_profile = null) -> void:
 			# In a fight the piece that flies onto the ball says it alone.
 			if _busy != null and _busy.fighting():
 				return
-			part_name.show_bought(RackWords.of(row))
-			_seat_part_name())
+			part_name.show_bought(RackWords.of(row)))
 	part_name = PartName.new()
+	part_name.place = _seat_part_name
 	add_child(part_name)
 	part_name.said.connect(func(id: String): _tools_unsaid.erase(id))
 	boss_spot = BossSpot.new()
@@ -1757,7 +1757,6 @@ func _say_won(part_id: String) -> void:
 		return
 	var label: PartName = part_name
 	label.show_bought(RackWords.of({"id": part_id}), PartName.WON_SECONDS)
-	_seat_part_name()
 
 
 func _name_part(part_id: String) -> void:
@@ -2802,8 +2801,6 @@ func _process(delta: float) -> void:
 		_step_ultimate(tint)
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
-	if (hud_mid or not playing) and part_name.visible:
-		_seat_part_name()
 	if (hud_mid or hud_slow or not playing) and not _piece_sizes_match():
 		layout(size)
 

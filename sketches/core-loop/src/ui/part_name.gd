@@ -22,11 +22,17 @@ const FADE := 0.25
 const LIFT := Vector2(0.0, -28.0)
 const SIDE := 34.0
 const AVOID_GAP := 4.0
+# It takes its place after the camera has taken its own, or it trails the ball in every hard turn.
+const AFTER_LENS := 120
+# So far it stays inside the picture.
+const EDGE := 12.0
 
 # The name of `part_id` has stood its whole time. A name taken down early says nothing.
 signal said(part_id: String)
 
 var avoid := Rect2()
+# Seats it at the ball, in every drawn frame it is up.
+var place := Callable()
 var beside_tool := false
 
 # A piece just hit off a rack or won from a guard: it waits for no card.
@@ -43,8 +49,14 @@ var _pieces: Array = []
 
 
 func _init() -> void:
+	process_priority = AFTER_LENS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+
+
+func _process(_delta: float) -> void:
+	if visible and place.is_valid():
+		place.call()
 
 
 static func name_of(part_id: String) -> String:
@@ -63,8 +75,7 @@ func show_bought(words: Dictionary, seconds := SHOW_SECONDS) -> void:
 	_mark = words["mark"]
 	_whole = seconds
 	left = seconds
-	visible = true
-	queue_redraw()
+	_come_up()
 
 
 func show_part(part_id: String) -> void:
@@ -76,7 +87,13 @@ func show_part(part_id: String) -> void:
 	if _mark == null or _pieces.has(null):
 		_pieces.clear()
 	left = SHOW_SECONDS
+	_come_up()
+
+
+func _come_up() -> void:
 	visible = true
+	if place.is_valid():
+		place.call()
 	queue_redraw()
 
 
@@ -107,8 +124,12 @@ func clear() -> void:
 
 func follow(ball_top: Vector2) -> void:
 	var at := (ball_top + LIFT).round()
-	if _box(at).intersects(avoid):
-		at.y = floorf(avoid.position.y - _box(at).size.y * 0.5 - AVOID_GAP)
+	var half := _box(at).size * 0.5
+	# Above the ring all the time, not only while it would touch it: that made it hop.
+	if avoid.has_area() and at.x + half.x > avoid.position.x and at.x - half.x < avoid.end.x:
+		at.y = minf(at.y, floorf(avoid.position.y - half.y - AVOID_GAP))
+	if size.x > half.x * 2.0 + EDGE * 2.0 and size.y > half.y * 2.0 + EDGE * 2.0:
+		at = at.clamp(half + Vector2.ONE * EDGE, size - half - Vector2.ONE * EDGE)
 	if at != _at:
 		_at = at
 		queue_redraw()
@@ -160,19 +181,20 @@ func _draw() -> void:
 	if not speaks():
 		return
 	var color := EventKinds.role_color("amber")
-	color.a = clampf(left / FADE, 0.0, 1.0)
+	# Plate, picture, letters and their dark rim go as one.
+	self_modulate.a = clampf(left / FADE, 0.0, 1.0)
 	var plate := rect()
-	UiDraw.pill(self, plate, UiDraw.OUTLINE, color, color.a)
+	UiDraw.pill(self, plate, UiDraw.OUTLINE, color)
 	var x := plate.position.x + 10.0
 	var y := _at.y
 	if effect != "":
 		y -= EFFECT_ROW * 0.5
-		UiDraw.text(self, x, y + 20.0 + EFFECT_ROW * 0.4, effect, FONT, Color(Palette.LEDGER_CREAM, color.a))
+		UiDraw.text(self, x, y + 20.0 + EFFECT_ROW * 0.4, effect, FONT, Palette.LEDGER_CREAM)
 	if _pieces.size() == 2:
 		var pop := 0.0 if UiTokens.reduced_motion else sin(clampf((SHOW_SECONDS - left) / 0.22, 0.0, 1.0) * PI)
 		EquipmentMarks.draw_pair(self, Vector2(x, _at.y), _pieces, _mark, color, pop)
 		x += 160.0
 	elif _mark != null:
-		draw_texture_rect(_mark, Rect2(x - 4.0, y - SIDE * 0.5, SIDE, SIDE), false, Color(Color.WHITE, color.a))
+		draw_texture_rect(_mark, Rect2(x - 4.0, y - SIDE * 0.5, SIDE, SIDE), false)
 		x += SIDE + 4.0
 	UiDraw.text(self, x, y, text, FONT, color)
