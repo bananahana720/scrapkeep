@@ -1,12 +1,12 @@
 # smoke: solo timeout=300s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
 # `-- --only-lens` runs the part about the lens alone, `-- --only-glass` the one about parts that turn to glass.
-# PLANT --plant=marks -> [... right before the lens ...: not hidden as well]
+# PLANT --plant=marks -> [not hidden as well]
 # PLANT --plant=lost-part -> [no part is gone]
 # PLANT --plant=lost-horn -> [no part is gone]
-# PLANT --plant=thick-lines -> [... a horn hides the ball for a blink at most]
-# PLANT --plant=solid-horn -> [... a horn hides the ball for a blink at most]
+# PLANT --plant=thick-lines -> [a horn hides the ball for a blink at most]
+# PLANT --plant=solid-horn -> [a horn hides the ball for a blink at most]
 # PLANT --plant=nervous-glass -> [glass does not flicker]
-# PLANT --plant=paint -> [dark wheel right before the lens ...: does not stay solid]
+# PLANT --plant=paint -> [does not stay solid]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -531,7 +531,7 @@ func _glass() -> void:
 	# On the edge of the skirt the picture stays calm: the ball in and out of sight ten times a second changes nothing.
 	game.player.reset_to(_at(2.0, 12.0))
 	await _frames(2)
-	game.camera.cam.global_position = _at(2.0, 25.0) + Vector3.UP * 3.0
+	game.camera.cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 	for i in 2:
 		driver.clock += 1.0
 		view.pose(w, driver)
@@ -539,11 +539,12 @@ func _glass() -> void:
 	var turns := 0
 	var was := view.glass(bell)
 	var rising := true
+	var most := 0.0
 	for look in 40:
 		game.player.reset_to(_at(2.0, -12.0 if look % 2 == 0 else 12.0))
 		await _frames(2)
 		# The game's own camera follows the ball. Only the ball moves here.
-		game.camera.cam.global_position = _at(2.0, 25.0) + Vector3.UP * 3.0
+		game.camera.cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 		driver.clock += 1.0 if T.plant_active("--plant=nervous-glass") else 0.05
 		view.pose(w, driver)
 		var now := view.glass(bell)
@@ -551,6 +552,8 @@ func _glass() -> void:
 			turns += 1
 			rising = not rising
 		was = now
+		most = maxf(most, now)
+	var _thins := t.check("the skirt thins as the ball goes in and out of sight", most > 0.5, "%.2f" % most)
 	t.eq("glass does not flicker", turns, 0)
 
 
