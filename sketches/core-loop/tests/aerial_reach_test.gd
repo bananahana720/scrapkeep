@@ -115,10 +115,12 @@ func _until_spent(enemy, parked: bool, release := false, budget := 900) -> Dicti
 
 
 # Metres of air between the ball and the enemy, below 0 where they overlap. The enemy is a standing capsule.
-func _between(enemy, at: Vector3) -> float:
-	var spine: Vector3 = Vector3.UP * (enemy.half_height - enemy.radius)
+func _between(enemy: Node3D, at: Vector3) -> float:
+	var radius: float = enemy.get("radius")
+	var half_height: float = enemy.get("half_height")
+	var spine: Vector3 = Vector3.UP * (half_height - radius)
 	var nearest := Geometry3D.get_closest_point_to_segment(at, enemy.global_position - spine, enemy.global_position + spine)
-	return at.distance_to(nearest) - Tuning.RADIUS - enemy.radius
+	return at.distance_to(nearest) - Tuning.RADIUS - radius
 
 
 func _covers(tele) -> bool:
