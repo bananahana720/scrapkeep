@@ -905,7 +905,10 @@ static func planned_overlay(world, plan: Dictionary, id: String) -> Dictionary:
 
 # The fill and the line of footprint_mark(), as the plan of an item with "marked" holds them. Empty: draw them now.
 static func planned_mark(world: Variant, plan: Dictionary, id: String) -> Array:
-	return [] if planned_overlay(world, plan, id).is_empty() else plan.out.get(id + "_mark", [])
+	if planned_overlay(world, plan, id).is_empty():
+		return []
+	var made: Dictionary = plan["out"]
+	return made.get(id + "_mark", [])
 
 
 static func mark_arrays(world: Variant, geometry: Dictionary) -> Array:
