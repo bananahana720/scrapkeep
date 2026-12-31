@@ -230,7 +230,7 @@ func _wait_again(item: Array) -> void:
 	# It counts as seen already, so it has to say itself which kind of card it is.
 	item[4] = _style_name
 	_queue.push_front(item)
-	_busy.request(item[6], item[8])
+	_busy.give_back(item[6])
 
 
 func showing() -> bool:

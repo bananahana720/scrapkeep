@@ -1,5 +1,8 @@
 extends SceneTree
 
+# smoke: fixed-fps=90
+# At this rate a hint used to go before the find that had waited longer.
+
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

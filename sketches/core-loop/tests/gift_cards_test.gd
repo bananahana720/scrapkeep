@@ -53,6 +53,8 @@ func _run() -> void:
 		_in_turn(hz)
 		_warned(hz)
 		_earned(hz)
+		_kept_place(hz)
+		_left_the_line(hz)
 	await _in_the_game()
 	quit(_t.verdict())
 
@@ -117,6 +119,72 @@ func _earned(hz: int) -> void:
 	busy.done(GIFTS[0])
 	_t.check("%d Hz: what was worked for does not wait out the rest" % hz, not busy.may_show_gift(GIFTS[2]) and busy.may_show_gift(GIFTS[1], true))
 	busy.free()
+
+
+# Who waits out the rest keeps the place, by either way of standing in line, and that is no asking.
+func _kept_place(hz: int) -> void:
+	for refused: bool in [true, false]:
+		var way := "refused" if refused else "standing in line"
+		var busy := _queue()
+		_until(busy, GIFTS[0], hz)
+		# It has asked while another card was up, as an owner does.
+		if refused:
+			var _ok: bool = busy.may_show_gift(GIFTS[1])
+		busy.done(GIFTS[0])
+		var came := ""
+		var talk := true
+		for i in roundi(LONG_S * hz):
+			# The younger one joins after a second and then asks first in every frame.
+			if i >= hz and busy.may_show_gift(GIFTS[2]):
+				came = GIFTS[2]
+			elif refused or i > roundi(ScreenBusy.GIFT_REST_S * hz):
+				if busy.may_show_gift(GIFTS[1]):
+					came = GIFTS[1]
+			else:
+				busy.stand_in_line(GIFTS[1])
+			if came != "":
+				break
+			# Once the rest is over, asking is asking again.
+			if i < roundi(ScreenBusy.GIFT_REST_S * hz) - 1:
+				talk = talk and not busy.card_waiting()
+			busy.step(1.0 / hz)
+		_t.eq("%d Hz, %s: the one that waited longest comes first" % [hz, way], came, GIFTS[1])
+		_t.check("%d Hz, %s: keeping a place is no asking" % [hz, way], talk)
+		busy.free()
+
+
+func _left_the_line(hz: int) -> void:
+	var busy := _queue()
+	_until(busy, GIFTS[0], hz)
+	busy.done(GIFTS[0])
+	for i in roundi(ScreenBusy.GIFT_REST_S * hz):
+		busy.stand_in_line(GIFTS[1])
+		busy.step(1.0 / hz)
+	_t.check("%d Hz: a gift that stands in line holds up no note" % hz, busy.may_show("note", ScreenBusy.SETTLE, ScreenBusy.Rank.NOTE))
+	busy.done("note")
+	_t.near("%d Hz: one that stands in line no longer holds nobody up for long" % hz, _until(busy, GIFTS[2], hz), ScreenBusy.ASK_WINDOW, 0.05)
+	busy.free()
+
+
+# A card that a warning takes down unread goes back before what stands in line behind it.
+func _back_in_front(owner: String, raise: Callable) -> void:
+	var busy = _game.ctx.screen_busy
+	raise.call()
+	var title := await _next_up("a card of the %s" % owner)
+	var key: String = busy.showing()
+	busy.request("find:later")
+	await _settle(0.4)
+	var warning := Node.new()
+	warning.add_to_group(Threat.GROUP)
+	root.add_child(warning)
+	await _settle(0.1)
+	_t.eq("the %s's card, taken down unread, is first in line" % owner, busy.waiting(), [key, "find:later"])
+	warning.free()
+	busy.done("find:later")
+	_t.eq("and the %s brings it again" % owner, await _next_up("that card again"), title)
+	await _settle(ScreenBusy.GIFT_READ_S + 0.2)
+	while not _up().is_empty():
+		await _settle(0.1)
 
 
 func _settle(seconds: float) -> void:
@@ -208,6 +276,8 @@ func _in_the_game() -> void:
 	var listed: Array = BuildReadout.describe(_game.run.parts, _game.run.extra).synergies
 	_t.check("the pause page names every trick", tricks.all(func(id): return Synergies.ROWS[id].name in listed), str(listed))
 	_t.eq("no gift is left waiting", _game.ctx.screen_busy.waiting(), [])
+	await _back_in_front("ceremony", func(): _game.events.maker_set_completed.emit(maker, MakerSets.SETS[maker].bonus))
+	await _back_in_front("banner", func(): banner.show_discovery("Again", "build", "", "New synergy", "part:again"))
 
 
 func _drive_key() -> void:
