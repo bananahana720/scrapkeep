@@ -43,7 +43,7 @@ const KINDS := {
 	},
 	"dam_swift": {
 		"world": 1, "role": "critter",
-		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.22, "tris": [900, 4000],
+		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.1, "tris": [900, 4000],
 		"palette": {
 			"body": Color("75858e"), "body_shade": Color("63737e"), "wing": Color("8c8073"),
 			"wing_dark": Color("6e6256"), "belly": Color("bfb39e"),
@@ -153,9 +153,9 @@ const KINDS := {
 		"world": 3, "role": "critter",
 		"model": MODEL_DIR + "bighorn_lamb.glb", "height_m": 0.7, "tris": [1500, 5000],
 		"palette": {
-			"wool": Color("e3d6bd"), "wool_shade": Color("cabaa0"), "face": Color("988573"),
-			"face_dark": Color("796758"), "horn": Color("a99e8d"), "horn_groove": Color("8e8375"),
-			"hoof": Color("5e483a"), "cream": Color("f0e7d6"), "eye": Color("2a221d"),
+			"wool": Color("bba488"), "wool_shade": Color("9c866c"), "face": Color("988573"),
+			"face_dark": Color("796758"), "horn": Color("a99e8d"), "horn_groove": Color("5a4a3c"),
+			"hoof": Color("5e483a"), "cream": Color("ddd0ba"), "eye": Color("2a221d"),
 		},
 		"sound": {"call": SOUND_DIR + "bighorn_lamb_call.wav", "react": SOUND_DIR + "bighorn_lamb_react.wav"},
 		"voice": {"call": "bleat", "react": "hoof_taps"},

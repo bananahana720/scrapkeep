@@ -18,7 +18,8 @@ const AWAY_MIN := 0.0
 const BOXED_IN := 0.7
 const BOXED_AWAY := 0.6
 const HIDE_SINK_S := 0.5
-const DUCK_HOLD_S := 0.5
+# Who ducks stays down while the danger lasts, and this much longer.
+const DUCK_CALM_S := 1.5
 const SCATTER_CLIMB := Vector2(12.0, 18.0)
 const SCATTER_CLIMB_RATE := 6.0
 const SCATTER_ORBIT_M := 8.0
@@ -232,6 +233,11 @@ func _tick(m: Member, dt: float, input: Dictionary) -> void:
 			and (m.state == "idle" or m.state == "perch" or m.state == "wander" or m.state == "sleep"):
 		m.state = "flee"
 		m.jitter_t = 0.0
+	if m.state == "react" and m.react_kind == "duck":
+		m.calm_t = 0.0 if combat else m.calm_t + dt
+		if m.calm_t >= DUCK_CALM_S:
+			m.react_kind = ""
+			_idle(m)
 	if m.state == "hidden" or (m.state == "react" and m.react_kind == "scatter"):
 		if combat or d_ball <= float(m.row["flee_m"]) * FLEE_CLEAR:
 			m.calm_t = 0.0
@@ -422,9 +428,7 @@ func _react_tick(m: Member, dt: float, _flat_pos: Vector2) -> float:
 		"duck":
 			m.loop = "react"
 			m.vel = Vector3.ZERO
-			if m.t > DUCK_HOLD_S and m.fade <= 0.001:
-				_hide(m)
-			return 1.0 if m.t <= DUCK_HOLD_S else 0.0
+			return 1.0
 		"hide":
 			m.loop = "move" if m.t <= HIDE_RUN_S else "react"
 			m.loop_speed = 1.4

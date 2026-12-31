@@ -1,14 +1,13 @@
-"""The Dig tube bat (ambient life record, ambient_kinds.gd "tube_bat"; NB3 Tier-1 earth-tone rebuild).
+"""The Dig tube bat (ambient life record, ambient_kinds.gd "tube_bat").
 
-A unified ultra-plump spherical dusty taupe-brown cave furball hanging upside down from ceiling origin (0, 0, 0) into
--Y (about 0.20 m from grip feet to ear tips). Topped at the ceiling grip by chunky feet with warm-cream circular paw
-pads, crowned at the hanging head by closely-set cupped teardrop ears with cream inner hollows, a warm-cream face patch
-tucked neatly on the front with glossy catchlit espresso eyes and tiny button nose, and folded scalloped parchment-taupe
-leathery cape wings sculpted with raised radiating umber wing-bone ribs and a 3-lobe scalloped hem.
+A small bat that hangs head down from the origin (0, 0, 0) into -Y: narrow furry body, short snout, ears as long as the
+head, and wings of skin between an arm and three long fingers. Hanging, arm and hand close round the body like a coat.
+Built with the wings spread flat across X; about 0.20 m from the claws to the ear tips, 0.46 m across.
 
-Bones: root (grip point), torso (sways & carries wings), body (furball, face, feet; pitches into flight), ear_l, ear_r,
-wing_l, wing_r.
-Clips: idle (2.8 s), move (1.2 s: flight wingbeats), react (2.0 s: shiver, unfold, drop & hover; hold loop from 0.8 s).
+Bones: root (the grip), torso (carries everything), body, head, ear_l / ear_r, feet, wing_l / wing_r (shoulder to wrist),
+hand_l / hand_r (wrist and fingers).
+Clips: idle (3 s: hangs, breathes, sways, one ear turns), move (1.2 s: three beats; down wide and tight, up with the wrist
+first and the hand folded), react (2 s: shivers, opens the coat, lets go head first, first deep beat; from 0.8 s it flutters).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/tube_bat.py -- [--out FILE] [--stills DIR]
 """
@@ -17,168 +16,134 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bmesh
-from mathutils import Vector
-from _life import Critter, _B, args
+from _life import Critter, pair, tracks
 
 life = Critter("tube_bat")
-CY = -0.102
 
-# Smooth unified spherical dusty taupe-brown furball (zero back VC blotch!)
-life.ellipsoid("body", "body", (0, CY, 0.0), (0.066, 0.068, 0.065), subsurf=1, u=12, v=8)
+life.tube("body", "body", [(0, -0.040, 0.002), (0, -0.064, 0.0), (0, -0.095, -0.002), (0, -0.122, -0.002)], [0.013, 0.023, 0.029, 0.021],
+          sides=8, subsurf=1, cap=0.7)
+life.ellipsoid("body", "body_shade", (0, -0.092, 0.009), (0.024, 0.038, 0.021), subsurf=1)
+life.ellipsoid("body", "cream", (0, -0.100, -0.014), (0.018, 0.028, 0.0165), subsurf=1)
+life.ellipsoid("head", "body", (0, -0.143, -0.007), (0.021, 0.021, 0.021), subsurf=1, u=10)
+life.ellipsoid("head", "body_shade", (0, -0.148, -0.025), (0.011, 0.0095, 0.012), subsurf=0, u=10, v=7)
+life.ellipsoid("head", "eye", (0, -0.149, -0.0365), (0.0055, 0.004, 0.0035), subsurf=0, u=6, v=4)
+for s, ear in ((-1, "ear_l"), (1, "ear_r")):
+    life.ellipsoid("head", "eye", (0.0125 * s, -0.142, -0.0225), (0.0045, 0.0045, 0.0045), subsurf=0)
+    life.ellipsoid(ear, "wing_rib", (0.0165 * s, -0.176, -0.004), (0.0105, 0.022, 0.0055), rot=(0, 0, 17 * s), subsurf=0, u=10, v=7)
+    life.ellipsoid(ear, "cream", (0.0165 * s, -0.175, -0.0085), (0.006, 0.0145, 0.003), rot=(0, 0, 17 * s), subsurf=0)
+    life.capsule("feet", "wing_rib", (0.010 * s, -0.045, 0.002), (0.009 * s, -0.012, 0.001), 0.0055, 0.0035, subsurf=0)
+    life.capsule("feet", "wing_rib", (0.009 * s, -0.008, 0.004), (0.009 * s, -0.003, -0.008), 0.0035, 0.0025, subsurf=0)
 
-# Warm cream face patch tucked cleanly on front, glossy catchlit espresso eyes & tiny button nose
-life.ellipsoid("body", "cream", (0, -0.124, -0.049), (0.033, 0.029, 0.018), rot=(-18, 0, 0), subsurf=0, u=10, v=6)
-life.ellipsoid("body", "eye", (0, -0.132, -0.065), (0.0072, 0.0056, 0.0056), subsurf=0, u=6, v=4)
-for s in (-1, 1):
-    life.ellipsoid("body", "eye", (0.019 * s, -0.115, -0.059), (0.0085, 0.0092, 0.0064), subsurf=0, u=8, v=5)
-    life.ellipsoid("body", "cream", (0.022 * s, -0.112, -0.064), (0.0024, 0.0026, 0.0018), subsurf=0, u=5, v=3)
+Z = 0.006
+SHOULDER, WRIST = (0.018, -0.121), (0.092, -0.142)
+TIPS = [(0.232, -0.112), (0.196, -0.052), (0.138, -0.030)]  # of the three fingers, front to back
+HIP = (0.012, -0.040)
 
-# Two clean smooth rounded hanging grip feet DEEPLY rooted into the top of the furball (zero floating air gap!)
-for s in (-1, 1):
-    fx = 0.021 * s
-    life.ellipsoid("body", "wing_rib", (fx, -0.032, -0.004), (0.015, 0.028, 0.016), subsurf=0, u=10, v=6)
-    life.ellipsoid("body", "cream", (fx, -0.022, -0.017), (0.0082, 0.0105, 0.0050), subsurf=0, u=8, v=5)
 
-# Closely-set cupped teardrop ears DEEPLY rooted into the hanging crown (zero floating air gap from any angle!)
-for s, bone in ((-1, "ear_l"), (1, "ear_r")):
-    life.ellipsoid(bone, "wing_rib", (0.034 * s, -0.156, -0.015), (0.022, 0.035, 0.015), rot=(0, 0, 16 * s), subsurf=0, u=10, v=6)
-    life.ellipsoid(bone, "cream", (0.034 * s, -0.160, -0.027), (0.012, 0.020, 0.005), rot=(0, 0, 16 * s), subsurf=0, u=8, v=5)
+def sag(a, b, n, deep):
+    """From a to b with the hem drawn in between, as skin hangs between two fingers."""
+    mx, my = -(b[1] - a[1]), b[0] - a[0]
+    return [(a[0] + (b[0] - a[0]) * i / n + mx * deep * math.sin(math.pi * i / n), a[1] + (b[1] - a[1]) * i / n + my * deep * math.sin(math.pi * i / n)) for i in range(n + 1)]
 
-# Hero hook: continuous watertight scalloped parchment-taupe folded bat-cape wings with flush sculpted umber ribs
-# (zero detached rods, zero poking prongs, zero separated slabs!)
-NU, NV = 15, 6
-RIB_COLS = (0, 5, 10, 15)
-for s, bone in ((-1, "wing_l"), (1, "wing_r")):
-    wp = life.part(bone)
-    with wp.region(bevel=0, subsurf=0, detail=1):
-        outer, inner = [], []
-        for i in range(NU + 1):
-            u = i / NU
-            # 3 smooth scalloped hem arches peaking at rib lines i = 0, 5, 10, 15
-            seg_u = (i % 5) / 5.0
-            scallop = 0.011 * math.sin(math.pi * seg_u) if i < NU else 0.0
-            is_rib = min(abs(i - r) for r in RIB_COLS) == 0
-            rib_bump = 0.0026 if is_rib else 0.0
-            length = (0.094 - 0.024 * u) - scallop
-            col_o, col_i = [], []
-            for j in range(NV + 1):
-                v = j / NV
-                y = -0.068 - v * length
-                z = -0.010 + u * (0.020 + 0.050 * v)
-                # Taper top wing shoulder smoothly into the furball contour (zero flat 90-deg horizontal top shelf!)
-                dy = (y - CY) / 0.064
-                dz = z / 0.063
-                body_x = 0.063 * math.sqrt(max(0.0, 1.0 - dy * dy - dz * dz))
-                shoulder_blend = min(1.0, v / 0.28)
-                cape_x = (0.066 - 0.014 * u) * (1.0 - 0.14 * (v - 0.35) ** 2)
-                xo = body_x * (1.0 - shoulder_blend) + max(body_x + 0.0045, cape_x) * shoulder_blend + rib_bump * (0.25 + 0.75 * v)
-                thick = 0.0058 * shoulder_blend * (1.0 - 0.40 * v) + 0.0018
-                xi = xo - thick
-                col_o.append(wp.bm.verts.new(_B @ Vector((xo * s, y, z))))
-                col_i.append(wp.bm.verts.new(_B @ Vector((xi * s, y, z))))
-            outer.append(col_o)
-            inner.append(col_i)
-        rib_faces, wing_faces, all_faces = [], [], []
-        for i in range(NU):
-            paint_rib = i in (0, 4, 5, 9, 10, 14)
-            for j in range(NV):
-                fo = wp.bm.faces.new((outer[i][j], outer[i + 1][j], outer[i + 1][j + 1], outer[i][j + 1]))
-                fi = wp.bm.faces.new((inner[i][j], inner[i][j + 1], inner[i + 1][j + 1], inner[i + 1][j]))
-                all_faces.extend((fo, fi))
-                if paint_rib:
-                    rib_faces.append(fo)
-                    wing_faces.append(fi)
-                else:
-                    wing_faces.extend((fo, fi))
-        # Close all 4 perimeter edges watertight (top, scalloped hem, leading edge, trailing edge)
-        for i in range(NU):
-            ft = wp.bm.faces.new((outer[i][0], inner[i][0], inner[i + 1][0], outer[i + 1][0]))
-            fb = wp.bm.faces.new((outer[i][NV], outer[i + 1][NV], inner[i + 1][NV], inner[i][NV]))
-            all_faces.extend((ft, fb))
-            rib_faces.append(fb)
-            wing_faces.append(ft)
-        for j in range(NV):
-            fl = wp.bm.faces.new((outer[0][j], outer[0][j + 1], inner[0][j + 1], inner[0][j]))
-            fr = wp.bm.faces.new((outer[NU][j], inner[NU][j], inner[NU][j + 1], outer[NU][j + 1]))
-            all_faces.extend((fl, fr))
-            rib_faces.extend((fl, fr))
-        bmesh.ops.recalc_face_normals(wp.bm, faces=all_faces)
-        wp.paint(wing_faces, "critter", life.col("wing"))
-        wp.paint(rib_faces, "critter", life.col("wing_rib"))
+
+def fan(front, hem, s, rows=2):
+    """Skin from a front edge to a hem with as many points."""
+    return [[((f[0] + (h[0] - f[0]) * r / rows) * s, f[1] + (h[1] - f[1]) * r / rows, Z + 0.006 * math.sin(math.pi * r / rows))
+             for f, h in zip(front, hem)] for r in range(rows + 1)]
+
+
+for s, arm, hand in ((-1, "wing_l", "hand_l"), (1, "wing_r", "hand_r")):
+    n = 6
+    front = [(SHOULDER[0] + (WRIST[0] - SHOULDER[0]) * i / n, SHOULDER[1] + (WRIST[1] - SHOULDER[1]) * i / n) for i in range(n + 1)]
+    life.skin(arm, "wing", fan(front, sag(HIP, TIPS[2], n, -0.17), s))
+    life.capsule(arm, "wing_rib", (SHOULDER[0] * s, SHOULDER[1], Z), (WRIST[0] * s, WRIST[1], Z), 0.0060, 0.0042, subsurf=0)
+    life.capsule(arm, "wing_rib", (WRIST[0] * s, WRIST[1], Z), (TIPS[2][0] * s, TIPS[2][1], Z), 0.0036, 0.0018, subsurf=0)
+    hem = [(TIPS[2][0] + 0.0005, TIPS[2][1])] + sag(TIPS[2], TIPS[1], 5, -0.16)[1:-1] + sag(TIPS[1], TIPS[0], 5, -0.13)
+    near = [(WRIST[0] + (h[0] - WRIST[0]) * 0.03, WRIST[1] + (h[1] - WRIST[1]) * 0.03) for h in hem]
+    life.skin(hand, "wing", fan(near, hem, s))
+    life.capsule(hand, "wing_rib", (WRIST[0] * s, WRIST[1], Z), (0.178 * s, -0.140, Z), 0.0042, 0.0030, subsurf=0)
+    life.capsule(hand, "wing_rib", (0.178 * s, -0.140, Z), (TIPS[0][0] * s, TIPS[0][1], Z), 0.0030, 0.0014, subsurf=0)
+    life.capsule(hand, "wing_rib", (WRIST[0] * s, WRIST[1], Z), (TIPS[1][0] * s, TIPS[1][1], Z), 0.0036, 0.0016, subsurf=0)
+    life.capsule(hand, "wing_rib", (WRIST[0] * s, WRIST[1], Z), (0.098 * s, -0.163, Z - 0.004), 0.0036, 0.0014, subsurf=0)  # the thumb
 
 life.rig([
     ("root", (0, 0, 0), None),
-    ("torso", (0, CY, 0), "root"),
-    ("body", (0, CY, 0), "torso"),
-    ("ear_l", (-0.036, -0.152, -0.016), "body"),
-    ("ear_r", (0.036, -0.152, -0.016), "body"),
-    ("wing_l", (-0.058, -0.072, 0), "torso"),
-    ("wing_r", (0.058, -0.072, 0), "torso"),
+    ("torso", (0, 0, 0), "root"),
+    ("body", (0, -0.095, 0), "torso"),
+    ("head", (0, -0.125, -0.002), "body"),
+    ("ear_l", (-0.012, -0.158, -0.005), "head"),
+    ("ear_r", (0.012, -0.158, -0.005), "head"),
+    ("feet", (0, -0.045, 0.002), "body"),
+    ("wing_l", (-SHOULDER[0], SHOULDER[1], Z), "body"),
+    ("wing_r", (SHOULDER[0], SHOULDER[1], Z), "body"),
+    ("hand_l", (-WRIST[0], WRIST[1], Z), "wing_l"),
+    ("hand_r", (WRIST[0], WRIST[1], Z), "wing_r"),
 ])
 
-REST = {}
-FLY = (90, 0, 180)
+
+def coat(sway=0.0, breath=0.0, open_=0.0, nod=0.0, ear=0.0):
+    """Hangs. The arms stand like posts beside the body and the hands close in front; open_ from 0 to 1 spreads them."""
+    shut = 1.0 - open_
+    # The skin gathers as the fingers close, so a shut wing is half as wide.
+    arms = pair("wing_l", "wing_r", yaw=-60 * shut)
+    for pose in arms.values():
+        pose["scale"] = (1 - 0.62 * shut, 1, 1)
+    hands = pair("hand_l", "hand_r", yaw=-128 * shut)
+    for pose in hands.values():
+        pose["scale"] = (1 - 0.60 * shut, 1, 1)
+    return {
+        "torso": {"rot": (0, 0, sway)},
+        "body": {"scale": (1 + breath, 1, 1 + breath)},
+        "head": {"rot": (nod, 0, 0)},
+        "ear_l": {"rot": (0, 0, 0)}, "ear_r": {"rot": (0, 0, ear)},
+        "feet": {"rot": (0, 0, 0)},
+        **arms,
+        **hands,
+    }
 
 
-def wings(angle, yaw=0.0, tuck=1.0):
-    """wing_l / wing_r keys' poses for a roll of `angle` (right wing +, left mirrored)."""
-    return ({"rot": (0, -yaw, -angle), "scale": (1, tuck, 1)}, {"rot": (0, yaw, angle), "scale": (1, tuck, 1)})
+life.cycle("idle", 3.0, tracks([
+    (0, coat(0)), (15, coat(2.2, 0.03, 0, 2)), (30, coat(0.4, 0.0, 0, 0)), (36, coat(-1.0, 0.012, 0, 0, 16)), (40, coat(-1.6, 0.02, 0, 0, -7)),
+    (45, coat(-2.2, 0.03, 0.05, -4)), (52, coat(-1.6, 0.015, 0.12, -6)), (60, coat(-0.8, 0.0, 0.03, -2)), (75, coat(1.0, 0.025, 0, 3)),
+]))
+
+# Flying, the head goes first: the hanging body is laid down flat. Its front then looks at the ground.
+# (share, arm up, arm back, hand up, hand back, twist, body lift, pitch)
+BEAT = [
+    (0.00, 46, 2, 10, 4, 0, 0.000, 0),
+    (0.18, 24, -6, 22, -2, 8, 0.004, -2),
+    (0.38, -8, -9, 16, -4, 10, 0.011, -4),
+    (0.55, -38, -2, -4, 4, 4, 0.015, -3),
+    (0.68, -30, 14, -40, 40, -8, 0.011, 1),
+    (0.84, 12, 18, -14, 26, -8, 0.003, 4),
+]
 
 
-life.cycle("idle", 2.8, {
-    "torso": [(0, REST), (0.7, {"rot": (0, 0, 2.5), "loc": (0, 0.002, 0)}), (1.4, REST),
-              (2.1, {"rot": (0, 0, -2.5), "loc": (0, 0.002, 0)})],
-    "body": [(0, REST), (0.7, {"scale": (1.035, 1.045, 1.035), "rot": (3, 0, 0)}), (1.4, REST),
-             (2.1, {"scale": (1.035, 1.045, 1.035), "rot": (-3, 0, 0)})],
-    "wing_l": [(0, REST), (0.7, {"rot": (0, 0, -2.5), "scale": (1.03, 1.0, 1.03)}), (1.4, REST),
-               (2.1, {"rot": (0, 0, -1.0), "scale": (1.03, 1.0, 1.03)})],
-    "wing_r": [(0, REST), (0.7, {"rot": (0, 0, 2.5), "scale": (1.03, 1.0, 1.03)}), (1.4, REST),
-               (2.1, {"rot": (0, 0, 1.0), "scale": (1.03, 1.0, 1.03)})],
-    "ear_l": [(0, REST), (1.7, REST), (1.85, {"rot": (0, 0, 14)}), (2.0, {"rot": (0, 0, -6)}), (2.2, REST)],
-    "ear_r": [(0, REST), (0.4, {"rot": (0, 0, 4)}), (0.9, REST)],
-})
+def flies(up, back, hand_up, hand_back, twist, lift, pitch, ears=0.0, laid=1.0):
+    def limb(left, right, raised, swept, turned):
+        # Laid down, the wing's plane is X and Y: up is a turn about Y, back is a turn about Z.
+        return {left: {"rot": (turned, raised, -swept)}, right: {"rot": (turned, -raised, swept)}}
+    return {
+        "torso": {"loc": (0, -0.095 + lift, 0), "rot": (0, 0, 0)},
+        "body": {"rot": (90 * laid + pitch, 0, 180 * laid), "scale": (1, 1, 1), "loc": (0, 0.095, 0)},
+        "head": {"rot": (-38 * laid - pitch, 0, 0)},
+        "ear_l": {"rot": (0, 0, ears)}, "ear_r": {"rot": (0, 0, -ears)},
+        "feet": {"rot": (14 * laid + pitch, 0, 0)},
+        **limb("wing_l", "wing_r", up, back, twist),
+        **limb("hand_l", "hand_r", hand_up, hand_back, 0),
+    }
 
-up_l, up_r = wings(125, 8)
-dn_l, dn_r = wings(55, -8)
-flap = {"wing_l": [], "wing_r": [], "torso": [], "ear_l": [], "ear_r": []}
-for i in range(6):
-    t = round(i * 0.2, 4)
-    a_l, a_r = (up_l, up_r) if i % 2 == 0 else (dn_l, dn_r)
-    flap["wing_l"].append((t, a_l))
-    flap["wing_r"].append((t, a_r))
-    flap["torso"].append((t, {"loc": (0, -0.012 if i % 2 == 0 else 0.012, 0.0), "rot": (-6 if i % 2 == 0 else 6, 0, 0)}))
-    flap["ear_l"].append((t, {"rot": (0, 0, 10 if i % 2 else -6)}))
-    flap["ear_r"].append((t, {"rot": (0, 0, -10 if i % 2 else 6)}))
-flap["body"] = [(0, {"rot": FLY}), (0.6, {"rot": (86, 0, 180)})]
-life.cycle("move", 1.2, flap)
 
-hu_l, hu_r = wings(115, 6)
-hd_l, hd_r = wings(65, -6)
-react = {
-    "torso": [(0, REST), (0.06, {"rot": (0, 0, 4)}), (0.12, {"rot": (0, 0, -4)}), (0.18, {"rot": (0, 0, 3)}),
-              (0.24, {"rot": (0, 0, -3)}), (0.3, REST), (0.5, {"loc": (0, -0.03, 0)}),
-              (0.8, {"loc": (0, -0.012, 0), "rot": (-4, 0, 0)}), (1.1, {"loc": (0, 0.01, 0), "rot": (4, 0, 0)}),
-              (1.4, {"loc": (0, -0.012, 0), "rot": (-4, 0, 0)}), (1.7, {"loc": (0, 0.01, 0), "rot": (4, 0, 0)}),
-              (2.0, {"loc": (0, -0.012, 0), "rot": (-4, 0, 0)})],
-    "body": [(0, REST), (0.12, {"scale": (1.07, 1.07, 1.07)}), (0.3, REST), (0.5, {"rot": (45, 0, 90)}),
-             (0.8, {"rot": FLY}), (2.0, {"rot": FLY})],
-    "wing_l": [(0, REST), (0.3, {"rot": (0, 0, -6)}), (0.5, wings(95, 0)[0]), (0.8, hu_l), (1.1, hd_l), (1.4, hu_l),
-               (1.7, hd_l), (2.0, hu_l)],
-    "wing_r": [(0, REST), (0.3, {"rot": (0, 0, 6)}), (0.5, wings(95, 0)[1]), (0.8, hu_r), (1.1, hd_r), (1.4, hu_r),
-               (1.7, hd_r), (2.0, hu_r)],
-    "ear_l": [(0, REST), (0.12, {"rot": (0, 0, 16)}), (0.5, {"rot": (0, 0, -10)}), (0.8, {"rot": (0, 0, 8)}),
-              (1.4, {"rot": (0, 0, -6)}), (2.0, {"rot": (0, 0, 8)})],
-    "ear_r": [(0, REST), (0.12, {"rot": (0, 0, -16)}), (0.5, {"rot": (0, 0, 10)}), (0.8, {"rot": (0, 0, -8)}),
-              (1.4, {"rot": (0, 0, 6)}), (2.0, {"rot": (0, 0, -8)})],
-}
-life.oneshot("react", 2.0, react, loop_from=0.8)
+def beats(first, count, frames, deep=1.0):
+    return [(first + (n + b[0]) * frames, flies(b[1] * deep, *b[2:], ears=6 if n % 2 else -4)) for n in range(count) for b in BEAT]
 
-want_stills = args()["stills"]
-if want_stills:
-    i = sys.argv.index("--stills")
-    del sys.argv[i:i + 2]
+
+life.cycle("move", 1.2, tracks(beats(0, 3, 12)))
+
+DROP = [
+    (0, coat(0)), (2, coat(4, 0.05)), (4, coat(-4, 0.05)), (6, coat(3, 0.02, 0.1, -10, 12)), (10, coat(0, 0.0, 1.0, -18)),
+    (15, {**flies(-46, -6, 0, 0, 4, 0.010, -6), "torso": {"loc": (0, -0.13, 0), "rot": (0, 0, 0)}}),
+    (19, {**flies(6, 16, -30, 44, -8, 0.0, 6), "torso": {"loc": (0, -0.11, 0), "rot": (0, 0, 0)}}),
+]
+life.oneshot("react", 2.0, tracks(DROP + [(24 + f, p) for f, p in beats(0, 4, 9, 1.1)] + [(60, flies(46 * 1.1, *BEAT[0][2:], ears=-4))]), loop_from=0.8)
 life.finish()
-if want_stills:
-    life.root.location.z += life.row["height_m"]
-    life.stills(want_stills)
