@@ -38,7 +38,7 @@ export function paired(old, now) {
 export function answers(text) {
   const out = new Map();
   for (const line of text.split("\n")) {
-    const row = /^\s*(\d{3})\s*\|\s*(same|left|right|both)\s*\|\s*(.*)$/i.exec(line);
+    const row = /^\s*(\d{3})\s*\|\s*(same|left|right|both|differs)\s*\|\s*(.*)$/i.exec(line);
     if (row) out.set(row[1], { worse: row[2].toLowerCase(), what: row[3].trim() });
   }
   return out;

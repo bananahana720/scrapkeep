@@ -35,7 +35,7 @@ The first call makes two throwaway checkouts, films both without window or sound
   look      it changed: pairs/NNNa.jpg, b, c show both versions side by side, and nobody is told which one is new
   apart     the two versions do not show the same moment. The call fails
 Then give a fresh agent, one that built nothing of this, the file pairs/ASK.md. It writes its answers down.
-The second call says which side was which: one line for each moment, yes or no, with the pair. It fails when
+The second call says which side was which: one line for each moment, yes, no or ask, with the pair. It fails when
 something got worse, when an answer is missing, and when a moment was apart.
 
   --only       sessions to film, e.g. --only stages=3,4 --only bosses=brindle (all: ${SESSIONS.join(" ")})
@@ -65,9 +65,11 @@ stones, the exact place where a broken part lies, the shadow of something that m
 Do not read any other file, and no history of the project. Write answers.txt beside this folder with one line for each
 number, and nothing else:
 
-  NNN | same, left, right or both | what is wrong with that side, in one sentence
+  NNN | same, left, right, both or differs | what you see, in one sentence
 
-\`left\` means the left side is worse. \`both\` means the same fault on both sides. When you are not sure, write \`same\`.
+\`left\` means the left side is worse. \`both\` means the same fault on both sides. \`differs\` means that a colour, a shape or a
+thing is clearly not the same on both sides and you cannot say which one is wrong: name what differs. When nothing but the
+things above differs, write \`same\`.
 `;
 
 function run(command, args, options = {}) {
@@ -192,10 +194,8 @@ function verdict(out, file) {
   const { key, apart } = JSON.parse(readFileSync(path.join(out, "key.json"), "utf8"));
   const rows = verdicts(key, answers(readFileSync(file, "utf8")));
   for (const row of rows) {
-    const good = !["worse", "missing"].includes(row.verdict);
-    console.log(
-      `${good ? "yes" : "NO "}  ${row.name}  ${row.verdict}  pairs/${row.pair}a.jpg  ${row.what}`,
-    );
+    const word = { worse: "NO ", missing: "NO ", differs: "ask" }[row.verdict] ?? "yes";
+    console.log(`${word}  ${row.name}  ${row.verdict}  pairs/${row.pair}a.jpg  ${row.what}`);
   }
   for (const line of apart) console.log(`NO   ${line}`);
   const bad =

@@ -69,12 +69,16 @@ test("the key turns left and right back into old and new", () =>
       { pair: "002", name: "b", left: "old" },
       { pair: "003", name: "c", left: "old" },
       { pair: "004", name: "d", left: "old" },
+      { pair: "005", name: "e", left: "old" },
     ];
     const file = path.join(dir, "answers.txt");
-    writeFileSync(file, "001 | left | black floor\n002 | left | too bright\n003 | same |\n");
+    writeFileSync(
+      file,
+      "001 | left | black floor\n002 | left | too bright\n003 | same |\n005 | differs | the chips are blue on the left\n",
+    );
     const rows = verdicts(key, answers(readFileSync(file, "utf8")));
     assert.deepEqual(
       rows.map((row) => row.verdict),
-      ["worse", "better", "same", "missing"],
+      ["worse", "better", "same", "missing", "differs"],
     );
   }));

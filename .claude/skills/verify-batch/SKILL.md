@@ -27,7 +27,7 @@ Start a new agent that built nothing in the batch. Give it this and nothing else
 
 `node scripts/batch-look.mjs --verdict <out> --answers <out>/answers.txt`
 
-It turns left and right back into old and new: one line for each moment, `yes` or `NO`, with the pair. It ends with 1 when something got worse, when an answer is missing and when a moment was apart. Open every pair with a `NO` yourself. A change somebody wanted is no fault: say which pull request wanted it.
+It turns left and right back into old and new: one line for each moment, `yes`, `NO` or `ask`, with the pair. `ask` means that something clearly differs and the judge could not say which side is wrong: if nobody in the batch wanted that change, it is a fault. It ends with 1 when something got worse, when an answer is missing and when a moment was apart. Open every pair with a `NO` yourself. A change somebody wanted is no fault: say which pull request wanted it.
 
 ## Is the judge awake?
 
