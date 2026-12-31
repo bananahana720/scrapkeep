@@ -124,10 +124,10 @@ func _plays(who: String) -> void:
 			least = minf(least, _game.player.state.velocity.slide(Vector3.UP).length())
 			if target == null and now >= minf(due, met + 0.6) - 1.0 / Engine.physics_ticks_per_second:
 				var ball: Vector3 = _game.player.ball_position()
-				var near := field.filter(func(e: Node3D) -> bool:
+				var near := field.filter(func(e: Variant) -> bool:
 					if not is_instance_valid(e) or e.is_dead():
 						return false
-					var to := (e.global_position - ball).slide(Vector3.UP)
+					var to: Vector3 = (e.global_position - ball).slide(Vector3.UP)
 					return to.length() >= 8.0 and to.length() <= 14.0 and to.angle_to(Vector3.BACK) < deg_to_rad(70.0))
 				if near.is_empty():
 					print("NOBODY near %s" % (ball - spot))
