@@ -1073,10 +1073,10 @@ static func _point_of(open: bool) -> float:
 	return OPEN_POINT if open else HEAD_POINT
 
 
-# The blow a boss has marked on the floor, while that mark is out of the picture. It comes at the
+# The blow a boss or a Warden has marked on the floor, while that mark is out of the picture. It comes at the
 # border and goes only well inside it, like the machine's own head.
 func _blow_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
-	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else game.flow.warden
 	var coming: Dictionary = boss.coming_blow() if is_instance_valid(boss) and boss.has_method("coming_blow") else {}
 	if coming.is_empty():
 		_blow_away = false

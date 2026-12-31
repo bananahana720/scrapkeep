@@ -2,10 +2,12 @@ extends RefCounted
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 
-# With the Riveted Shell a scrap saves twice the health, and armour takes this much of a hit.
+# With the Riveted Shell a scrap saves twice the health, and armour takes this much of a hit while the ball rolls fast.
 const RIVETED_ARMOUR := 2.0
 const RIVETED_SHARE := 0.75
 const RIVETED_AIR_FACTOR := 0.75
+# The shell stays shut this long after the ball drops out of speed, so a ram that slows it is still a fast blow.
+const RIVETED_LINGER_S := 0.4
 
 
 const PART := "spark_tread"

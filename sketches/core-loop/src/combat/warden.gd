@@ -245,6 +245,15 @@ func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
 
+# The next marked blow of his ground that lands where the ball will be, for the mark at the edge of the picture.
+func coming_blow() -> Dictionary:
+	var driver: Object = mount_driver
+	if driver == null or not driver.has_method("coming_blow"):
+		return {}
+	var next: Dictionary = driver.call("coming_blow")
+	return next
+
+
 func seconds_since_pulse() -> float:
 	return _since_pulse
 

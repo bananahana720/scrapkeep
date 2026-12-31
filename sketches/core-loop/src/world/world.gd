@@ -802,6 +802,9 @@ func _start_events(def: Dictionary, stage: int) -> void:
 	var lost: Variant = ctx.given.kept(ROGUE_LOST)
 	if lost is Dictionary and lost.get("kept") is Dictionary and lost.get("site") == rogue_plan.get("site"):
 		rogue_plan["kept"] = lost.kept
+	if not rogue_plan.is_empty():
+		var spawner: Object = ctx.spawner
+		spawner.call("read_ahead", String(rogue_plan.kind))
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()

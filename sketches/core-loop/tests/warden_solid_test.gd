@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=600s
+# smoke: solo fixed-fps=90 timeout=360s
 extends SceneTree
 
 # What you see is what you hit. The real ball flies through and beside a dressed Warden from eight sides at 14, 24 and
@@ -14,7 +14,10 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
+# One Warden to a file, in the order of CASES.
+const FILES := ["warden_solid_test", "warden_solid_spires_test", "warden_solid_headframe_test", "warden_solid_sinkhole_test"]
 const SLACK := 0.5
 const OUT := 16.0
 const SPEEDS := [14.0, 24.0, 30.0]
@@ -36,7 +39,7 @@ const AFTER_SPEED := 14.0
 const LIGHT := 0.1
 const SIDES := [0.0, -1.6, 2.4, -3.4, 4.6]
 
-var _t := T.new("warden_solid_test")
+var _t := T.new(Shares.suite(self))
 var _game
 var _player
 var _drum := false
@@ -51,7 +54,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var before := Engine.physics_ticks_per_second
-	var only := ""
+	var share := Shares.mine(self, FILES)
+	var only: String = CASES[share].mounting
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("hz="):
 			Engine.physics_ticks_per_second = int(arg.trim_prefix("hz="))
@@ -85,8 +89,10 @@ func _run() -> void:
 			enemy.queue_free()
 	await _ticks(0.1)
 	_check_lid()
+	if share == 0:
+		Shares.all_there(_t, FILES, CASES.size())
 	for case in CASES:
-		if only == "" or only == case.mounting:
+		if only == case.mounting:
 			# The rolls come first. The flights take minutes, and a Warden set up after them has vanished half way.
 			var parts := int(_rolls) + 2 * int(_rolls and case.has("stands")) + int(not _speeds.is_empty())
 			_ended = 0

@@ -1813,6 +1813,13 @@ test("parseSkipsAndXfails separates SKIP, XFAIL, and XPASS without polluting cou
   );
 });
 
+test("the ball's handling is measured whatever changed", () => {
+  const measures = ["tests/handling_numbers_test.gd", "tests/handling_hits_test.gd"];
+  const index = files({ "src/ui/hud.gd": "", [measures[0]]: "", [measures[1]]: "" });
+  const { picked } = selectTests(index, ["src/ui/hud.gd"]);
+  for (const measure of measures) assert.equal(picked.get(measure)?.tier, 0, measure);
+});
+
 test("PATH_RULES route colour, save-store, and test-batch edits to guard tests and ALWAYS includes presentation_random_lint_test", () => {
   const index = files({
     "src/ui/hud.gd": "",
