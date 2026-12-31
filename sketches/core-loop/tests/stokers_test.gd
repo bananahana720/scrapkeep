@@ -2,7 +2,7 @@ extends SceneTree
 
 # PLANT --plant-hard-cart -> [no push takes speed from the ball, 60 Hz]
 # PLANT --plant-lie-there -> [nothing they knock over is between ball and camera, 26 m/s, 60 Hz]
-# PLANT --plant-burns-anywhere -> [below_the_steps: they stay out of the round glass in the middle]
+# PLANT --plant-burns-anywhere -> [a cart that gets away straight at the first bottle tips before it]
 # PLANT --plant-rolls-in -> [a cart that gets away straight at the third bottle tips before it]
 # PLANT --plant-no-strip -> [below_the_steps: no cart and no coal in front of a bottle's door, 60 Hz]
 # PLANT --plant-moved-bottle -> [each bottle stands in its own free place]
