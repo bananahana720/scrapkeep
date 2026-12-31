@@ -128,7 +128,7 @@ func _rules() -> void:
 	_t.eq("mob hits ship at identity: the damage rule sizes them", ChallengeDials.value("mobs.damage_by_stage"), ChallengeDials.ONES6)
 	_t.eq("and that lead is gone at cruise across all stages", ChallengeDials.value("pack.lead_cruise_by_stage"), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	_t.eq("W46-S1: crews lead 0.7 on stage 1 and 0.5 on stages 2 to 6", ChallengeDials.value("pack.lead_by_stage"), [0.7, 0.5, 0.5, 0.5, 0.5, 0.5])
-	_t.eq("the light crowd is off until its pictures are quick enough", ChallengeDials.value("mobs.light_crowd"), 0.0)
+	var _pinned: bool = _t.eq("the light crowd is off until its pictures are quick enough", ChallengeDials.value("mobs.light_crowd"), 0.0)
 	_t.eq("chasers run at 9 m/s across all stages", ChallengeDials.value("mobs.chaser_speed_by_stage"), [9.0, 9.0, 9.0, 9.0, 9.0, 9.0])
 	_t.eq("Warden pulse damage ships at identity", ChallengeDials.value("warden.pulse_damage_by_stage"), ChallengeDials.ONES6)
 	_t.eq("Warden slag damage ships at identity", ChallengeDials.value("warden.slag_damage_by_stage"), ChallengeDials.ONES6)
