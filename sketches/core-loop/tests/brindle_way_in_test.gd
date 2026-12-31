@@ -21,6 +21,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
@@ -236,8 +237,9 @@ func _admiral(hz: int) -> void:
 	for i in hz:
 		_boss.advance(dt)
 	# The words of the round's beginning have been read.
-	_boss.works.wait_anew()
-	var begun: String = _boss.works.telling(1)
+	var works: Works = _boss.works
+	works.wait_anew()
+	var begun := works.telling(1)
 	var chair = _boss.arena.get_node("RiverIntake").chair
 	var at: Vector3 = chair.middle()
 	var from: Vector3 = _game.player.shown_position()
@@ -254,7 +256,7 @@ func _admiral(hz: int) -> void:
 		_game.events.shot_fired.emit("arc_caster", from, from.move_toward(Vector3(at.x, from.y, at.z), 4.0))
 	_t.check("%d Hz a shot that falls short of him leaves no mark, and he points" % hz,
 		_boss.works.dull_hits == 0 and chair.pointing() and _boss.plate_reading().stuck, "%d" % _boss.works.dull_hits)
-	var _asked := _t.check("%d Hz and the words come once more" % hz, _boss.works.telling(1) != begun)
+	var _asked := _t.check("%d Hz and the words come once more" % hz, works.telling(1) != begun)
 	if not _planted(hz, "--plant-mute-admiral"):
 		for i in 2:
 			_game.events.shot_fired.emit("rapid_laser", from, at.lerp(from, -0.5))
