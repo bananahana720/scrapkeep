@@ -53,7 +53,7 @@ const PINS := {
 	"res://src/core/brindle_jobs.gd": 2,
 	# Each row of the wish table names the park its thing waits in, as its data.
 	"res://src/core/camp_wishes.gd": 3,
-	"res://src/core/dust_rows.gd": 7,
+	"res://src/core/dust_rows.gd": 6,
 	"res://src/core/lake_rows.gd": 1,
 	"res://src/core/line_rows.gd": 272,
 	"res://src/core/park_events.gd": 8,
