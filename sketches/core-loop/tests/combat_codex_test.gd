@@ -502,7 +502,8 @@ func _warden_tricks() -> void:
 			continue
 		# Two tricks need their own park: the Flume's wave and the Crown's three posts.
 		# tests/flume_wave_trick_test.gd and tests/perch_relay_test.gd open them.
-		if id in ["flood_ride", "bolt_home"]:
+		# Those of the machines that hit their own crew are found in whole blows: tests/crew_machine_blows_test.gd.
+		if id in ["flood_ride", "bolt_home", "belt_throw", "bell_tip", "slag_spill", "keg_back"]:
 			continue
 		# 2026-10-04 (wave 9): detector-pending entries declare a hint but no enemy fires them yet.
 		if CodexEntries.DETECTOR_PENDING.has(id):

@@ -376,6 +376,8 @@ test("chunk and detail overlay files skip L35 but still report L33 and L34", () 
   assert.equal(isDetailOverlayFile("park/liner_meander_detail2.glb"), true);
   assert.equal(isDetailOverlayFile("valve_wheel_detail1m.glb"), true);
   assert.equal(isDetailOverlayFile("world_one/valve_door.glb"), false);
+  assert.equal(isDetailOverlayFile("models/machines/toller_parts.glb"), true);
+  assert.equal(isDetailOverlayFile("models/machines/toller.glb"), false);
 
   const chunkGlb = makeGlb({
     nodes: [
