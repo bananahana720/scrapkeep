@@ -279,6 +279,9 @@ func _tower() -> void:
 		_horns.append(_mount(_frame, HORN))
 		var throat := _horns[i].find_child("Throat", true, false) as MeshInstance3D
 		throat.material_override = _paint("1c1613")
+		# Nobody holds the paints it wore before. Left on it, they would be gone before it is.
+		for surface in throat.mesh.get_surface_count():
+			throat.set_surface_override_material(surface, null)
 		_veils[throat] = [throat.material_override]
 		_glass.erase(throat)
 		_set_glass(throat, 0.0)
